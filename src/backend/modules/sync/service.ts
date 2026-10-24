@@ -92,6 +92,7 @@ import { rowScopesOf, scopedLookup } from './scopes';
 import type { SecretStore } from '../../app/secrets';
 import { isStationHistory, stationDataOf } from './station';
 import type { RealignOutcome } from './realign';
+import { annotateRecoveryOutcome } from './recovery';
 import { workspacePaths } from '../../workspace/layout';
 import type { WorkspaceSession } from '../../workspace/session';
 
@@ -1355,6 +1356,15 @@ export class SyncService {
     for (const id of new Set(tx.notices.map((n) => n.entityId))) {
       this.s.db.run('INSERT INTO sync_received_entities (op_id, entity_id, account_id) VALUES (?, ?, ?) ON CONFLICT (op_id, entity_id) DO NOTHING', tx.operationId, id, r.accountId);
     }
+    // Écriture de ce poste dont un réalignement avait retiré l'effet (`effect_absent`, T1c) : marque levée et entrée
+    // annotée **dans la transaction du rejeu** (mineur 3 de la relecture de T1c) — un arrêt entre le rejeu et la suite du
+    // tirage ne la fait jamais rejouer une seconde fois (au tirage suivant, elle est « connue »). Limite : un rejeu qui
+    // échoue **après** une transaction validée (aucun module ne le produit aujourd'hui) laisse la marque levée ; le tirage
+    // (plus bas) passe alors `sync_received` à `failed` et annote l'entrée « rejeu raté » — jamais un second rejeu.
+    if (this.effectAbsent(tx.operationId)) {
+      this.s.db.run(`UPDATE sync_ops SET effect_absent = 0 WHERE id = ?`, tx.operationId);
+      annotateRecoveryOutcome(this.s.db, tx.operationId, 'retained', { keep: true });
+    }
     if (this.s.db.get('SELECT 1 AS x FROM sync_received WHERE id = ?', tx.operationId)) return;
     this.s.db.run(
       `INSERT INTO sync_received (id, point_seq, method, account_name, account_id, outcome, error, received_at) VALUES (?, ?, ?, ?, ?, 'applied', NULL, ?)`,
@@ -1819,7 +1829,12 @@ export class SyncService {
   async reapplyAfterRealign(): Promise<{ applied: number; atReturn: number; present: number }> {
     const out = { applied: 0, atReturn: 0, present: 0 };
     if (!this.replay) return out;
-    const rows = this.s.db.all<{ id: string; method: string; params: string | null; created_ids: string; account_id: string; account_name: string; at: string; reason: string | null }>(`SELECT * FROM sync_ops WHERE state = 'pending' ORDER BY local_seq`);
+    // Écriture renvoyable dont le réalignement a retiré l'effet (`effect_absent`, T1c, D-SD-9 A), renvoyée depuis : jamais
+    // rejouée ici — son effet n'est appliqué que si le point la sert au tirage (une valeur plus récente de l'équipe n'est
+    // jamais écrasée sur ce poste).
+    const rows = this.s.db
+      .all<{ id: string; method: string; params: string | null; created_ids: string; account_id: string; account_name: string; at: string; reason: string | null; effect_absent?: number | null }>(`SELECT * FROM sync_ops WHERE state = 'pending' ORDER BY local_seq`)
+      .filter((r) => !r.effect_absent);
     const idTables = this.idKeyedTables();
     const markAtReturn = (id: string, error: { code: string; message: string }): void => {
       out.atReturn += 1;
@@ -2813,6 +2828,21 @@ export class SyncService {
               if (r.status === 'duplicate' && abandoned.has(r.id) && publishMethods.has(op.method)) for (const id of JSON.parse(op.created_ids) as string[]) presenceDue(resent, id);
               this.s.db.run(`UPDATE sync_ops SET state = 'applied', point_seq = ?, error = NULL, updated_at = ? WHERE id = ?`, r.seq, now, r.id);
               this.dropOpEntity(r.id);
+              // Écriture renvoyable dont l'effet a été retiré de ce poste par un réalignement (T1c, D-SD-9 A) : `applied`, ou
+              // doublon servi après l'état de cette copie → la marque reste, le tirage la rejoue à son passage ; doublon déjà
+              // dans l'état servi (`seq` ≤ dernier numéro tiré) → rien n'est appliqué, marque levée, « déjà retenue ailleurs ».
+              if (this.effectAbsent(r.id)) {
+                if (r.status === 'duplicate') {
+                  if (r.seq !== null && r.seq <= Number(this.stateGet('last_seq') ?? '0')) {
+                    this.s.db.run(`UPDATE sync_ops SET effect_absent = 0 WHERE id = ?`, r.id);
+                    annotateRecoveryOutcome(this.s.db, r.id, 'retained-elsewhere');
+                  } else annotateRecoveryOutcome(this.s.db, r.id, 'retained-elsewhere');
+                }
+              } else {
+                // Écriture déjà versée au dossier (en attente sur un projet perdu au réalignement) puis acceptée par le
+                // point (droit rendu entre-temps) : entrée annotée « retenue », jamais retirée ; sans entrée : rien.
+                annotateRecoveryOutcome(this.s.db, r.id, 'retained', { keep: true });
+              }
               if (r.seq !== null) {
                 this.s.db.run(
                   `INSERT INTO sync_received (id, point_seq, method, account_name, account_id, outcome, received_at) VALUES (?, ?, ?, ?, ?, 'own', ?) ON CONFLICT (id) DO NOTHING`,
@@ -2830,6 +2860,12 @@ export class SyncService {
               // Refus d'origine rendu à l'identique à une reprise (doublon), conflit compris (revue MC10-K-3).
               const error = r.status === 'refused' ? { code: r.code, message: r.message } : { code: r.code ?? 'CONFLICT', message: r.message ?? 'Opération déjà refusée par le point.' };
               this.s.db.run(`UPDATE sync_ops SET state = 'refused', error = ?, updated_at = ? WHERE id = ?`, JSON.stringify(error), now, r.id);
+              // Renvoi refusé d'une écriture dont l'effet a été retiré par un réalignement (T1c) : rien n'est appliqué, marque
+              // levée, entrée annotée (jamais retirée).
+              if (this.effectAbsent(r.id)) {
+                this.s.db.run(`UPDATE sync_ops SET effect_absent = 0 WHERE id = ?`, r.id);
+                annotateRecoveryOutcome(this.s.db, r.id, 'refused', { message: error.code });
+              }
               if ((r.status === 'refused' || r.status === 'duplicate') && r.conflict) {
                 // Entité qui n'est pas un objet (T6) : conflit présenté avec l'entité de l'écriture et un texte lisible.
                 const shown = this.withOpEntity(r.id, r.conflict, error.message);
@@ -2934,7 +2970,11 @@ export class SyncService {
           // « À appliquer au retour » (L2-c) : écriture de ce poste revenue du point après réalignement — reçue
           // comme une opération nouvelle malgré sa ligne au journal ; sa marque est effacée au rejeu ci-dessous.
           const atReturn = this.s.db.get<{ x: number }>(`SELECT 1 AS x FROM sync_ops WHERE id = ? AND reason = 'at-return'`, op.id);
-          const known = !atReturn && this.s.db.get<{ x: number }>('SELECT 1 AS x FROM sync_received WHERE id = ? UNION SELECT 1 FROM sync_ops WHERE id = ?', op.id, op.id);
+          // Écriture de ce poste dont un réalignement a retiré l'effet (`effect_absent`, T1c, D-SD-9 A) : rejouée à son
+          // passage malgré sa ligne au journal, qu'elle vienne de ce nœud (renvoi accepté) ou d'un autre dossier (même
+          // identifiant, envoyée après l'état servi de cette copie) ; jamais tenue pour « connue ».
+          const absent = this.effectAbsent(op.id);
+          const known = !atReturn && !absent && this.s.db.get<{ x: number }>('SELECT 1 AS x FROM sync_received WHERE id = ? UNION SELECT 1 FROM sync_ops WHERE id = ?', op.id, op.id);
           if (!known) {
             // Référence de fichier portée par l'opération (C5, L4.7) : son contenu est requis au magasin avant le
             // rejeu — reçu du point ici, sinon l'opération attend et le tirage s'arrête sur elle (ordre gardé) ;
@@ -2983,7 +3023,26 @@ export class SyncService {
               // Un échec garde la marque : l'effet reste à appliquer, dit au journal.
               this.s.tx(() => this.s.db.run(`UPDATE sync_ops SET reason = NULL, updated_at = ? WHERE id = ? AND reason = 'at-return'`, new Date().toISOString(), op.id));
             }
-            if (row || r.ok) received += 1;
+            if (absent) {
+              if (r.ok) {
+                // Effet appliqué : marque levée, entrée annotée (« retenue ailleurs » déjà posée au renvoi : gardée). Déjà fait
+                // dans la transaction du rejeu (`receiveInReplay`) ; ici pour un rejeu sans aucune écriture (effet déjà là).
+                this.s.tx(() => {
+                  this.s.db.run(`UPDATE sync_ops SET effect_absent = 0 WHERE id = ?`, op.id);
+                  annotateRecoveryOutcome(this.s.db, op.id, 'retained', { keep: true });
+                });
+              } else {
+                // Rejeu raté : la marque reste, l'échec est consigné (ligne « own » de la réception passée à `failed`, avec son
+                // motif) et compté « reçue non appliquée » — jamais compté reçu ; entrée annotée, rien n'est retiré. (Rejeu
+                // raté **après** une transaction validée — aucun module ne le produit pour une opération reçue aujourd'hui :
+                // la marque a été levée par cette transaction, l'effet est en partie là ; l'entrée dit « rejeu raté ».)
+                this.s.tx(() => {
+                  this.s.db.run(`UPDATE sync_received SET outcome = 'failed', error = ? WHERE id = ?`, JSON.stringify({ code: r.error.code, message: r.error.message }), op.id);
+                  annotateRecoveryOutcome(this.s.db, op.id, 'replay-failed', { message: r.error.message });
+                });
+              }
+            }
+            if (absent ? r.ok : row || r.ok) received += 1;
             else receivedFailed += 1;
             if (r.ok) this.notePointState(op);
           }
@@ -3111,10 +3170,12 @@ export class SyncService {
     // sont ceux rendus par le réalignement.
     let lastSeq = Number(this.stateGet('last_seq') ?? '0');
     let realigned: boolean | undefined;
+    let recovered: number | undefined;
     if (scopeDrift && this.realigner) {
       try {
         const rr = await this.realigner();
         realigned = rr.realigned;
+        if (rr.recovered !== undefined) recovered = rr.recovered;
         if (rr.message) parts.push(rr.message);
         if (rr.realigned) {
           scopeDrift = false;
@@ -3126,7 +3187,16 @@ export class SyncService {
       }
     }
     if (scopeDrift) parts.push('portée de la copie différente de celle que le compte lit au point : réalignement de la copie requis');
-    return { ok: true, message: `${parts.join(', ')}.`, sent, refused, received, receivedFailed, waiting, lastSeq, ...(scopeDrift ? { needsRealign: true } : {}), ...(realigned === undefined ? {} : { realigned }) };
+    return { ok: true, message: `${parts.join(', ')}.`, sent, refused, received, receivedFailed, waiting, lastSeq, ...(scopeDrift ? { needsRealign: true } : {}), ...(realigned === undefined ? {} : { realigned }), ...(recovered === undefined ? {} : { recovered }) };
+  }
+
+  /** Marque `effect_absent` d'une écriture de ce poste (T1c) ; faux sans la colonne (espace non migré). */
+  private effectAbsent(opId: string): boolean {
+    try {
+      return !!this.s.db.get<{ x: number }>(`SELECT 1 AS x FROM sync_ops WHERE id = ? AND effect_absent = 1`, opId);
+    } catch {
+      return false;
+    }
   }
 
   /** Nombre d'objets créés au point et absents de ce poste (conflits « objet présent d'un seul côté », MC16-K-8). */
@@ -3643,7 +3713,19 @@ export class SyncService {
   conflicts(state: 'open' | 'resolved', limit: number): SyncConflict[] {
     return this.s.db
       .all<ConflictRow>('SELECT * FROM sync_conflicts WHERE state = ? AND (account_id IS NULL OR account_id = ?) ORDER BY detected_at DESC, id LIMIT ?', state, this.s.actor.id, limit)
-      .map((r) => toConflict(r, this.originParams(r)));
+      .map((r) => this.withRecoveryItem(toConflict(r, this.originParams(r))));
+  }
+
+  /** Conflit reporté par un réalignement (T1c) : entrée du dossier de récupération qui garde la valeur de ce poste. */
+  private withRecoveryItem(c: SyncConflict): SyncConflict {
+    if (c.resolution !== 'realigned') return c;
+    let id: string | null = null;
+    try {
+      id = this.s.db.get<{ id: string }>(`SELECT id FROM sync_recovery_items WHERE kind = 'refused-value' AND origin_operation_id = ? AND item_key = ?`, c.opId, c.id)?.id ?? null;
+    } catch {
+      id = null;
+    }
+    return { ...c, recoveryItemId: id };
   }
 
   /** Conflit ouvert du compte choisi (ou écart de référence), avec ses choix d'arbitrage. */
@@ -4191,7 +4273,7 @@ interface ConflictRow {
   account_id: string | null;
   detected_at: string;
   state: 'open' | 'resolved';
-  resolution: 'mine' | 'theirs' | 'manual' | 'acknowledge' | null;
+  resolution: 'mine' | 'theirs' | 'manual' | 'acknowledge' | 'realigned' | null;
   resolved_by: string | null;
   resolved_at: string | null;
 }

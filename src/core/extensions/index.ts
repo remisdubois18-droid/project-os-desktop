@@ -8,3 +8,4 @@ export * from './permissions';
 export * from './signature';
 export * from './panel';
 export * from './sensitive';
+export * from './platform';

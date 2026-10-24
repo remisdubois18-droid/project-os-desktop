@@ -6,10 +6,15 @@
  * Rien n'est synchronisé à la création : la première synchronisation passe par l'analyse puis la confirmation.
  * Transport (lot P2) : fichier sur ce poste, ou le même fichier sur un serveur WebDAV (adresse, authentification,
  * identifiant ; le secret se saisit ensuite et reste dans le coffre du poste).
+ * Source d'enregistrements (tranche CF1a, fiche `connecteurs-familles` §3.2, point 11) : le choix « Depuis un outil »
+ * n'est rendu, pour un tableur, que si le catalogue chargé offre un genre de source (`offeredSourceKinds`) : **jamais en
+ * CF1a**, faute d'entrée activable. Pour une source, l'envoi passe par `sourceCreateRequest` (sens entrant, maîtres « la
+ * source », colonne des identifiants distants) et rien d'autre.
  */
 import { useEffect, useId, useRef, useState } from 'react';
 import {
   CONNECTOR_DEFAULT_SHEET,
+  SOURCE_REMOTE_KINDS,
   type OutgoingCalendarConfig,
   type ConnectorInspection,
   type ConnectorKind,
@@ -17,10 +22,12 @@ import {
   type ConnectorSummary,
   type ConnectorTransport,
   type RemoteKind,
+  type SourceRemoteKind,
   type SpreadsheetConfig,
   type WebdavAuth,
 } from '../../../core/contracts/api/connectors';
 import { remoteKindSlot, type SourceValues } from './sources/registry';
+import { offeredSourceKinds, sourceCreateRequest } from './sources/source-choice';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, FormField } from '../../components/ui';
@@ -48,6 +55,9 @@ function rowsFrom(inspection: ConnectorInspection, config: SpreadsheetConfig | n
 export function ConnectionForm({ existing, onDone, onCancel }: { existing?: ConnectorSummary; onDone: (c: ConnectorSummary) => void; onCancel: () => void }) {
   const uid = useId();
   const projects = useQuery(() => call('projects.list', { status: ['active'] }), []);
+  /** Catalogue des connecteurs : genres de source proposés (vide sans entrée activable, donc choix caché en CF1a). */
+  const catalog = useQuery(() => call('connectors.catalog'), []);
+  const offeredSources = offeredSourceKinds(catalog.data ?? []);
   const [projectId, setProjectId] = useState(existing?.projectId ?? '');
   const [kind, setKind] = useState<ConnectorKind>(existing?.kind ?? 'spreadsheet');
   const [label, setLabel] = useState(existing?.label ?? '');
@@ -62,6 +72,7 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
   /** Valeurs d'une source REST (`remote.source`), saisies par son sous-formulaire (vide en CF0). */
   const [sourceValues, setSourceValues] = useState<SourceValues | null>(existing?.remote?.source ?? null);
   const SourceForm = transport === 'webdav' ? remoteKindSlot(remoteKind).Form : null;
+  const isSource = transport === 'webdav' && (SOURCE_REMOTE_KINDS as readonly string[]).includes(remoteKind);
   const [auth, setAuth] = useState<WebdavAuth>(existing?.remote?.auth ?? 'basic');
   const [username, setUsername] = useState(existing?.remote?.username ?? '');
   const [allowInsecure, setAllowInsecure] = useState(existing?.remote?.allowInsecure ?? false);
@@ -186,7 +197,14 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
           : { filePath };
       const result = existing
         ? await call('connectors.update', { id: existing.id, rev: existing.rev, label: label.trim(), ...where, ...payload })
-        : await call('connectors.create', { projectId, kind, label: label.trim(), ...where, ...payload });
+        : isSource
+          ? // Source d'enregistrements : la requête exacte de `sourceCreateRequest`, et rien d'autre (sens, maîtres, identifiant).
+            await call('connectors.create', sourceCreateRequest({
+              projectId, label: label.trim(), typeKey, kind: remoteKind as SourceRemoteKind, url: filePath.trim(), auth,
+              username: username.trim() || undefined, timeoutSeconds: timeoutSeconds.trim() ? Number(timeoutSeconds) : undefined, allowInsecure,
+              source: sourceValues, fields: (fields ?? []).filter((f) => f.enabled).map((f) => ({ target: f.target, column: f.column.trim() })),
+            }))
+          : await call('connectors.create', { projectId, kind, label: label.trim(), ...where, ...payload });
       savedSnapshot.current = snapshot;
       onDone(result);
     } catch (e) {
@@ -258,6 +276,11 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
             <label>
               <input type="radio" name={`${uid}-transport`} disabled={incoming} checked={transport === 'webdav' && (kind !== 'calendar' || remoteKind === 'webdav')} onChange={() => { setTransport('webdav'); setRemoteKind('webdav'); setFilePath(''); }} /> Sur un serveur WebDAV (dont Nextcloud)
             </label>
+            {kind === 'spreadsheet' && offeredSources.length > 0 && (
+              <label>
+                <input type="radio" name={`${uid}-transport`} checked={isSource} onChange={() => { setTransport('webdav'); setRemoteKind(offeredSources[0]!); setFilePath(''); }} /> Depuis un outil
+              </label>
+            )}
             {kind === 'calendar' && (
               <label>
                 <input type="radio" name={`${uid}-transport`} disabled={incoming} checked={transport === 'webdav' && remoteKind === 'caldav'} onChange={() => { setTransport('webdav'); setRemoteKind('caldav'); setFilePath(''); }} /> Dans un agenda CalDAV
@@ -285,7 +308,7 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
       ) : (
         <>
           <FormField
-            label={kind === 'spreadsheet' ? 'Adresse du fichier d’échange sur le serveur (.csv ou .xlsx)' : remoteKind === 'caldav' ? 'Adresse de l’agenda CalDAV (collection, terminée par « / »)' : 'Adresse du fichier d’agenda sur le serveur (.ics)'}
+            label={isSource ? 'Adresse de base de l’outil (API)' : kind === 'spreadsheet' ? 'Adresse du fichier d’échange sur le serveur (.csv ou .xlsx)' : remoteKind === 'caldav' ? 'Adresse de l’agenda CalDAV (collection, terminée par « / »)' : 'Adresse du fichier d’agenda sur le serveur (.ics)'}
             htmlFor={`${uid}-url`}
             required
             hint={
@@ -297,7 +320,7 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
             <input id={`${uid}-url`} value={filePath} onChange={(e) => setFilePath(e.target.value)} placeholder="https://…" />
           </FormField>
           {/* Emplacement du sous-formulaire d'une source (tranche CF0) : vide, rempli par la tranche de chaque genre. */}
-          {SourceForm && <SourceForm value={sourceValues} onChange={(v) => { touched.current = true; setSourceValues(v); }} idBase={`${uid}-source`} />}
+          {SourceForm && <SourceForm value={sourceValues} onChange={(v) => { touched.current = true; setSourceValues(v); }} idBase={`${uid}-source`} catalog={catalog.data ?? []} />}
           <div className="connectors-grid">
             <FormField label="Authentification" htmlFor={`${uid}-auth`}>
               <select id={`${uid}-auth`} value={auth} onChange={(e) => setAuth(e.target.value as WebdavAuth)}>
