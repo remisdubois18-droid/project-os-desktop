@@ -79,6 +79,14 @@ Zone inscrite par la coordination le 2026-10-23 (`70102898`, `REP-20261023-STU-S
   équivalente (`call` ne lève jamais `SupersededLoadError`). Limites : coût des `meetings.get` (F-6, un appel par réunion de la semaine ou
   source de proposition, séquentiel, à chaque relecture) ; l'en-tête de `src/core/access/designation.ts` dit « sans appelant », devenu faux
   (fichier d'une autre zone, non modifié : à corriger par son responsable, F-10).
+- 2026-10-24 : seconde relecture de la reprise de PIL-M (Opus 5.5, xhigh) : **« approuvée sous réserves »**, G1 à G8 (G1 : mode figé par
+  personne sans essai, trois mutations survivantes ; G2 : note de repli sur l'état figé ; G3 : identité absente ; G4 : pas d'`ensureCurrent`
+  avant l'identité ; G5 : `meetings.get` lu même sans résolveur, relecture des droits par projet ; G6 : erreurs ≠ droits ; G7 : fiche ;
+  G8 : `MY_WORK_ENCARTS`). Reprise (`d2e3ffec`) : mémoire du mode en fonctions pures (`nextScopeMemory`, `scopeOf`, `defaultScope`,
+  `personKeyOf`) avec essais — les trois mutations sont maintenant repérées (vérifié) ; note calculée sur les données du moment ; rien de
+  figé sans identité ; `ensureCurrent` avant l'identité ; droits sans `meetings.get` quand l'écran ne demande pas l'identité (relecture
+  des droits par projet évitée, MC73-UB-7) ; `mineCoverage` distingue droits et erreurs (les erreurs ont déjà leur note) ; §4.3 à jour.
+  unit-web : 332/332.
 - 2026-10-23 : **PIL-CR-0 v2** : seconde relecture hostile « approuvée sous réserves » (L1 à L12, §13) ; **§4.6 v2.1** : réserves
   intégrées (marque déclarative contrôlée, `typeKey: 'cr.sections'`, copie qui garde les correspondances, filtrage à la source sans toucher
   packs ni extensions, contrôles avant dépôt, export sans trace, `checkServiceWrite`, ancienne version refusant `generated` [V]) ;
@@ -344,9 +352,14 @@ Léa saisit « Carla » ; la charge de Carla n'est pas coupée en deux ; « Soph
   (`data.ts:104`, `:122-127`). **PIL-M ne change pas ce comportement** (v3.2, constat M-2 : appeler ces lectures modifierait les
   messages de lecture partielle et les essais « zéro refus » d'autres zones) : pour ce compte, « Ce qui me concerne » est vide et le
   dit. Limite R-8, à reprendre avec la grille (« seulement ce qui le concerne »).
-- Rien ne me concerne (fréquent en individuel, où « responsable » est souvent vide) : au premier affichage, l'écran montre « Tous mes
-  projets » avec la note « Rien ne vous est attribué dans vos projets actifs : tous vos projets sont affichés. » ; le bouton « Ce qui me
-  concerne » reste disponible. Même règle en équipe et en individuel.
+- Rien ne me concerne (fréquent en individuel, où « responsable » est souvent vide) : au premier chargement **avec projets** de la
+  personne, l'écran montre « Tous mes projets » ; le mode ainsi choisi est figé pour cette personne (une relecture ne le change pas ;
+  un changement de compte le remet à zéro ; sans identité connue, rien n'est figé). Note de repli, calculée sur les données du moment
+  (textes construits) : « Rien de ce qui vous concerne ne demande votre attention dans vos projets actifs : tous vos projets sont
+  affichés. » ; « …, parmi ce que votre compte peut lire : … » si une lecture est sautée faute de droit ou si les participants ne sont pas
+  lisibles ; « Votre compte ou votre nom n'est pas connu de cet écran : tous vos projets sont affichés. » sans identité. En mode « Ce qui me
+  concerne », « « Ce qui me concerne » ne couvre que ce que votre compte peut lire. » dans les mêmes cas de droit. Seuls les encarts
+  affichés (disposition R-51) comptent.
 
 **Fichiers.** `src/renderer/features/my-work/{data.ts,MyWorkPage.tsx,MyWorkFullList.tsx}` (passage C-3, zone IDENTITE, D-PIL-7) ;
 `src/renderer/components/permissions.ts` **non modifié** ; essais `tests/unit-web/pil-mon-travail-moi.test.ts`, `tests/e2e/pil-mon-travail.spec.ts`.
