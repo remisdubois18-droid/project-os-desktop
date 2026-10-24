@@ -5,8 +5,16 @@
  * (`access.myPermissions`) : une fois pour l'espace, puis par projet seulement si une lecture n'est pas accordée pour
  * l'espace entier (`readProjectRights`, MC73-UB-7) ; une méthode refusée n'est pas appelée, rien n'est inscrit au
  * Journal. Un chargement dépassé ou un écran quitté n'appelle plus le noyau (LIV-20261006-0735-U).
+ *
+ * « Ce qui me concerne » (tranche PIL-M, REV-PI-5 c) : même définition que la grille (D-PIL-3), sans troisième sens — élément
+ * désigné par `designatedOn` (champ « personne » d'un type `action` égal au nom exact du compte, Q-DES (b)), réunion dont la
+ * personne est participante (REV-DR-10), proposition d'une telle réunion. Identité : compte courant en équipe (participant
+ * reconnu par son compte), nom du profil hors équipe (participant reconnu par son nom). Calculé sur les données déjà lues ;
+ * les participants sont lus par `meetings.get` (droit vérifié sans trace) pour les réunions de la semaine et les réunions
+ * sources des propositions, sans changer les lectures « sautées » ni le mode « Tous mes projets ».
  */
 import type { MeetingSummary } from '../../../core/contracts/api/meetings';
+import { designatedOn } from '../../../core/access/designation';
 import type { ProjectSummary, Proposal } from '../../../core/contracts/entities';
 import { computeCockpit, type CockpitEntry } from '../../../core/domain/cockpit';
 import { addDays, formatDateFr, toIsoDate } from '../../../core/domain/dates';
@@ -15,6 +23,14 @@ import { loadGenerations, readProjectRights, SupersededLoadError, type ProjectRi
 
 /** Lectures faites par projet. */
 const READS = ['projects.get', 'items.list', 'meetings.list', 'proposals.list'] as const;
+/** Droits lus : les lectures, plus `meetings.get` (participants, PIL-M), qui n'entre jamais dans les lectures sautées. */
+const RIGHTS = [...READS, 'meetings.get'] as const;
+
+/** Personne de l'écran : compte courant (équipe) ou nom du profil (individuel) ; `null` si aucun compte n'est choisi. */
+export interface Me {
+  name: string;
+  accountId: string | null;
+}
 
 export interface ProjectWork {
   project: ProjectSummary;
@@ -26,6 +42,8 @@ export interface ProjectWork {
   skipped: string[];
   /** Méthodes dont l'appel a échoué (erreur, pas un refus de droit). */
   failed: string[];
+  /** Ce qui me concerne (PIL-M) : éléments désignés et réunions où je suis participant, parmi ce qui est lu ; absent = rien. */
+  mine?: { itemIds: string[]; meetingIds: string[] };
 }
 
 export interface MyWork {
@@ -34,6 +52,42 @@ export interface MyWork {
   projects: ProjectWork[];
   /** Projets actifs listés (avant lecture du détail). */
   activeCount: number;
+  /** Personne de l'écran (PIL-M) ; absente ou `null` : rien ne la concerne. */
+  me?: Me | null;
+}
+
+export type MyWorkScope = 'mine' | 'all';
+
+/** Proposition d'une réunion où je suis participant. */
+function proposalIsMine(p: ProjectWork, proposal: Proposal): boolean {
+  return proposal.sourceKind === 'meeting' && proposal.sourceId !== null && (p.mine?.meetingIds ?? []).includes(proposal.sourceId);
+}
+
+/**
+ * Vue de « Mon travail » selon le mode (PIL-M) : `all` rend les données telles quelles ; `mine` ne garde que ce qui me concerne,
+ * projet par projet (états de lecture inchangés). Aucune donnée n'est recalculée : seulement filtrée.
+ */
+export function scopeWork(w: MyWork, scope: MyWorkScope): MyWork {
+  if (scope === 'all') return w;
+  return {
+    ...w,
+    projects: w.projects.map((p) => {
+      const items = new Set(p.mine?.itemIds ?? []);
+      const meetings = new Set(p.mine?.meetingIds ?? []);
+      return {
+        ...p,
+        overdue: p.overdue.filter((e) => items.has(e.id)),
+        decisions: p.decisions.filter((e) => items.has(e.id)),
+        meetings: p.meetings.filter((m) => meetings.has(m.item.id)),
+        proposals: p.proposals.filter((x) => proposalIsMine(p, x)),
+      };
+    }),
+  };
+}
+
+/** Vrai si au moins une ligne d'un encart me concerne (sinon l'écran montre « Tous mes projets » au premier affichage). */
+export function hasMine(w: MyWork): boolean {
+  return scopeWork(w, 'mine').projects.some((p) => p.overdue.length + p.decisions.length + p.meetings.length + p.proposals.length > 0);
 }
 
 /**
@@ -101,22 +155,32 @@ export async function loadMyWork(): Promise<MyWork> {
   const isLatest = generations.start();
   const today = toIsoDate(new Date());
   const weekEnd = addDays(today, 6);
-  const rights = await readProjectRights(READS, isLatest);
+  const rights = await readProjectRights(RIGHTS, isLatest);
+  const me = await currentPerson();
+  rights.ensureCurrent();
   const projects = await call('projects.list', { status: ['active'] });
   // Projets lus en parallèle (chargement court : moins de temps exposé à un changement de compte, mesuré,
   // LIV-20261006-0735-U) ; aucun appel d'un chargement dépassé.
-  const rows = await Promise.all(projects.map((project) => loadProject(project, rights, today, weekEnd)));
-  return { today, weekEnd, projects: rows, activeCount: projects.length };
+  const rows = await Promise.all(projects.map((project) => loadProject(project, rights, today, weekEnd, me)));
+  return { today, weekEnd, projects: rows, activeCount: projects.length, me };
 }
 
-async function loadProject(project: ProjectSummary, rights: ProjectRights, today: string, weekEnd: string): Promise<ProjectWork> {
+/** Compte courant en équipe ; nom du profil hors équipe ; `null` en équipe sans compte choisi ou sans nom. */
+async function currentPerson(): Promise<Me | null> {
+  const status = await call('access.status');
+  if (status.team) return status.currentAccount ? { name: status.currentAccount.name, accountId: status.currentAccount.id } : null;
+  const name = (await call('profile.get')).name.trim();
+  return name ? { name, accountId: null } : null;
+}
+
+async function loadProject(project: ProjectSummary, rights: ProjectRights, today: string, weekEnd: string, me: Me | null): Promise<ProjectWork> {
   let can: (method: string) => boolean;
   try {
     can = await rights.forProject(project.id, project.copy === true);
   } catch (e) {
     if (e instanceof SupersededLoadError) throw e;
     // Un projet devenu illisible ne masque pas les autres projets de l'espace ; signaler les lectures manquantes.
-    return { project, overdue: [], decisions: [], meetings: [], proposals: [], skipped: [], failed: [...READS] };
+    return { project, overdue: [], decisions: [], meetings: [], proposals: [], skipped: [], failed: [...READS], mine: { itemIds: [], meetingIds: [] } };
   }
   const skipped: string[] = [];
   const failed: string[] = [];
@@ -139,13 +203,34 @@ async function loadProject(project: ProjectSummary, rights: ProjectRights, today
   const cockpit = detail ? computeCockpit(detail.method.definition, items, today) : null;
   const meetings = await ifCan('meetings.list', () => call('meetings.list', { projectId: project.id }), [] as MeetingSummary[]);
   const proposals = await ifCan('proposals.list', () => call('proposals.list', { projectId: project.id, status: ['pending'] }), [] as Proposal[]);
+  const week = meetings.filter((m) => !!m.date && m.date >= today && m.date <= weekEnd && m.category !== 'cancelled');
+  // Ce qui me concerne (PIL-M) : éléments désignés parmi les éléments lus ; réunions dont je suis participant, parmi celles de la
+  // semaine et les sources des propositions (participants lus seulement si `meetings.get` est permis ; refus ou échec : non compté,
+  // sans toucher aux lectures sautées ni en échec).
+  const def = detail?.method.definition;
+  const itemIds = me && def ? items.filter((i) => designatedOn({ typeKey: i.typeKey, subject: { fields: i.fields } }, me.name, def)).map((i) => i.id) : [];
+  const toCheck = [...new Set([...week.map((m) => m.item.id), ...proposals.filter((x) => x.sourceKind === 'meeting' && x.sourceId).map((x) => x.sourceId!)])];
+  const meetingIds: string[] = [];
+  if (me && toCheck.length > 0 && can('meetings.get')) {
+    for (const meetingId of toCheck) {
+      rights.ensureCurrent();
+      try {
+        const detail = await call('meetings.get', { meetingId });
+        const isMe = (p: { accountId: string | null; name: string }) => (me.accountId ? p.accountId === me.accountId : p.name === me.name);
+        if (detail.participants.some(isMe)) meetingIds.push(meetingId);
+      } catch (e) {
+        if (e instanceof SupersededLoadError) throw e;
+      }
+    }
+  }
   return {
     project,
     overdue: cockpit?.overdue ?? [],
     decisions: cockpit?.pendingDecisions ?? [],
-    meetings: meetings.filter((m) => !!m.date && m.date >= today && m.date <= weekEnd && m.category !== 'cancelled'),
+    meetings: week,
     proposals,
     skipped,
     failed,
+    mine: { itemIds, meetingIds },
   };
 }
