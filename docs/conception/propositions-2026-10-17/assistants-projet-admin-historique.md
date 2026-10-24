@@ -6,7 +6,9 @@ garde, déplacés **sans changement** depuis la v13 (commit `de282bd5`, avec la 
 textes que la v14 retire des sections actives : la note de pause ; les anciens §0 ; l'état réel et le contrôle des
 chevauchements détaillés de la v13 ; la conception gelée des tranches classées « après la v1 » (REV-IA-4) ; les
 questions et demandes levées ; l'estimation de la v13 ; l'historique des relectures (§9) ; les réponses aux relectures
-(§10) ; les contrôles automatiques des v12 à v13 (ancien §11) ; l'annexe de la relecture de la v12.
+(§10) ; les contrôles automatiques des v12 à v13 (ancien §11) ; l'annexe de la relecture de la v12. La v14.1
+(2026-10-24, tête `adbd4213`) y ajoute la partie M : les textes de la v14 qu'elle remplace (en-tête, §0, §2.6, T19, §4.4,
+O-27, contrôle automatique du §11), copiés sans changement depuis `adbd4213`.
 
 **Zone** : ce fichier relève de la section « Fichiers attribués (session AP, UC-41) » de la fiche, qui le cite.
 **Rapport du constructeur d'`ap-T0p`** (`pause-2026-10-20/ap-T0p-rapport-constructeur.md`, cité en partie A) : hors
@@ -2181,3 +2183,193 @@ Chaque défaut a été relu au code et aux documents de la tête `80250b0c` avan
 endroits qui désignent la chaîne (§1.2, §2.11, T17, §5), D7 restant cité mot pour mot. **Non vérifié** : aucun essai
 de produit relancé pour la v12.1, sauf `tests/unit/access.test.ts` (24 sur 24, à `80250b0c`). Les résultats de T17
 autres que cet essai sont ceux du rapport du constructeur, transmis par la coordination.
+
+---
+
+# M. Textes de la v14 remplacés par la v14.1
+
+Textes de la v14 (commit `adbd4213`, 2026-10-23) que la v14.1 (2026-10-24) remplace, après les réponses du propriétaire
+à Q-AP-1, Q-AP-2 et Q-AP-3 (`docs/DECISIONS.md:239-241`). Copiés sans changement, sauf les titres, qui gardent leur
+niveau et reçoivent la mention « (v14) ». Leurs renvois (« §N », « l. N », « registre l. N ») visent la v14 et le
+registre à `9969e0f5`. **Aucun n'est une règle active** : la fiche v14.1 fait foi (§0, §2.6, T19, §4.4, O-27, O-31, §11).
+
+## M.1 En-tête de la v14 (l. 1-7)
+
+> **Proposition de conception v14, révisée le 2026-10-23 par la session de domaine AP (UC-41), tête `9969e0f5`.** Statut :
+> **à relire par l'architecte.** La v14 réduit la fiche à la première version (v1) que le propriétaire a choisie (REV-IA-4,
+> « Simplifier la v1 (Recommandé) ») et reporte les décisions de la revue du 2026-10-20 qui la touchent (REV-IA-1, REV-IA-2,
+> REV-IA-5 c et d, REV-DR-9). Tranches : `ap-T0` et `ap-T17` **intégrées** ; `ap-T0p` **en reprise** après une relecture
+> hostile non approuvée (autre session, code non relu ici) ; T3 prête [P] après T0p. Questions au propriétaire : deux
+> nouvelles, écrites au §4.4 et non posées (Q-AP-1, Q-AP-2). L'historique (v4 à v13, relectures, réponses, annexes,
+> conception gelée de l'après-v1) est dans le fichier compagnon `assistants-projet-admin-historique.md`.
+
+## M.2 §0 de la v14
+
+## 0. Ce qui change depuis la v13 (v14)
+
+1. **Périmètre réduit à la v1** (REV-IA-4, §1.1). Classement de chaque tranche au §3.1. **Après la v1** : T9 (propositions
+   de création), T11 (brouillon de méthode), T12 (aide à partir du guide), T14 (publication des propositions dans
+   l'équipe), T18 (budget, phases, réunions), et T10, déjà reportée : 17 points sur 43, comme l'annonçait la revue.
+   **En v1** : T0, T0p, T3, T1, T2, T4, T6, T5, T7, T8, T15, T16, T17, plus la tranche nouvelle T19. Leur conception figée
+   pour l'après-v1 est gardée dans le compagnon (partie E) ; la fiche n'en garde qu'un résumé (§3.2).
+2. **Q-RO-IA reportée** (REV-DR-9) : retirée de T1, T3 et T5 ; l'essai `providers-extraction-partielle` de T3 est retiré.
+   La fiche ne fige plus rien sur l'extraction par un compte de portée partielle ; la fiche `uc08-visibilite` la refuse en
+   v1 (§2.2.1, point 1).
+3. **Tranche nouvelle T19** (REV-IA-1) : connexions d'IA réglées « pour toute l'équipe » ou « pour ce PC », clés dans le
+   coffre de chaque PC. Le mode « PC par PC » est le code d'aujourd'hui [V] ; le mode « équipe » est à construire.
+   Deux questions au propriétaire la bloquent (Q-AP-1 : qui saisit la clé ; Q-AP-2 : ce que couvre le choix), §4.4.
+4. **T8 réécrite** (REV-IA-5 c) : essais des droits par défaut de la ligne « Utilisation de l'IA » dans les neuf modèles.
+   Les défauts sont dans `src/core/access/presets.ts`, hors de la zone AP ; demande **O-26** à la coordination (§2.7, §6).
+5. **REV-IA-5 d** : le code n'estime aucun prix [V, §1.2] ; pas de tranche nouvelle ; un essai le fige dans T1 et T3.
+6. **REV-IA-2** : l'essai avec un vrai compte est reporté ; aucune connexion n'est « vérifiée sur un compte réel » en v1
+   (§2.11).
+7. **T6** sans colonne `justifications` (D8 suit les propositions, après la v1) ; **T15** sans sources de modules, sans
+   dépendance à T8, T9 ni T14.
+8. **`uc08-E2-b` intégrée** [V] : commit de tranche `5be81fe9`, intégration `45794a5f` sur `claude/cool-curie-c6snmd`
+   (`git merge-base --is-ancestor`). T3 est débloquée sur `service.ts`. Le registre ne la marque pas encore « intégré »
+   avec son empreinte (règle O-20) : demande **O-25**. Les numéros de ligne de `service.ts` sont relus (E2-b ajoute 14
+   lignes au début de `run()`).
+9. **Liste du 20 octobre** : corrections vérifiées une à une au §4.3 ; écart du contrôle automatique signalé (demande
+   **O-23**).
+10. **Relecture hostile d'`ap-T0p`** (non approuvée ; reprise dans une autre session, sur l'essai de confinement et
+    l'en-tête d'`index.ts`) : règle « Interdit » du §2.2.1 réécrite selon la lecture large retenue ; renvois à
+    `providers/index.ts` corrigés (+2 lignes après la reprise) ; vérifications du constructeur résumées au §11, sans renvoi
+    au rapport, que la coordination supprime au commit de livraison ; demandes **O-24** (le coffre d'un module lisible par
+    tout autre, `backend-app.ts:114`), **O-30** (annonce P-6 à M) ; **O-23** complétée (renvois `service.ts:1046` et
+    `index.ts:60` du registre) ; ligne du journal proposée pour T0p corrigée (« v14 », non « v12 »).
+11. **Écarts relevés dans les documents de la revue** (demande **O-29**) : le détail de REV-IA-4 (ce qui est en v1, ce qui
+    vient après) n'est pas dans `docs/DECISIONS.md` (l. 325 : « Plan AP à réduire. ») mais dans
+    `domaine-F-2026-10-20.md:344-349` ; D1, D2, D5 (a) et D8 (l. 135, 136, 139, 142) ne portent pas la mention « reportée
+    après la v1 ». La lecture de REV-IA-1 figure parmi les lectures « à confirmer en fin de revue »
+    (`PLAN_REPRISE_2026-10-20.md`, (e) 2) ; aucune trace de cette confirmation n'a été trouvée [O].
+12. **Simplification** : la note de pause, les anciens §0 et §0.1, la section inactive « Ancienne zone en attente »,
+    l'ancien §1.5 détaillé (AC-1 à AC-24), l'ancien §4.4, les demandes levées (O-11 à O-16, O-18 à O-21), l'estimation de
+    la v13, les §9 et §10, les contrôles automatiques des v12 à v13 et l'annexe sont dans le compagnon. La section
+    « Fichiers attribués » est gardée intacte ; seule sa première puce cite en plus le compagnon, pour qu'elle couvre les
+    deux fichiers. Son paragraphe d'ouverture garde les renvois de la v13 (« §1.5 (AC-21) » : compagnon, partie D ;
+    « §2.7 » : §2.8 de la v14). Le §11 est gardé.
+
+## M.3 §2.6 de la v14
+
+### 2.6 Connexions d'IA : pour toute l'équipe ou pour ce PC (REV-IA-1, T19) (v14)
+
+[D] REV-IA-1 : « laissé le choix » ; lecture : « Réglage commun à l'équipe ou PC par PC, au choix de l'administrateur ;
+secrets dans le coffre de chaque PC. »
+
+- **Aujourd'hui** [V, §1.2] : chaque PC a ses connexions (tables propres au poste, méthodes non captées, retirées à la
+  jonction) ; seul l'administrateur les règle (`catalog.ts:414-420`) ; la clé est dans le coffre du PC, liée à l'adresse.
+  Le mode « PC par PC » est donc **déjà construit** : l'administrateur règle chaque PC en y ouvrant son compte.
+- **Mode « équipe »** [P, à construire et à chiffrer, T19] :
+  - une connexion « pour toute l'équipe » est une ligne **répliquée** de portée espace (table nouvelle, par exemple
+    `provider_shared_configs`) : fournisseur, adresse, modèle, options sans clé (délai, jetons, version d'API, liaison non
+    chiffrée acceptée, coûts saisis), activation et accord par assistant (§2.4) ; dernière ligne gagnante par révision ;
+  - écritures par des méthodes **captées** hors de `providers.*` (espace `assistantSettings.*`, comme T15), réservées à
+    l'administrateur (REV-DR-12 f, ligne de la grille : O-26), sous R-TIT ; le point vérifie le droit du compte, comme
+    pour toute opération captée ;
+  - sur chaque PC, la connexion d'équipe apparaît dans « Fournisseurs » et sert comme une connexion du poste ; elle n'est
+    utilisable qu'avec une clé dans le coffre **de ce PC** (`providers/<connexion>`, liée à l'adresse) ; sans clé, le
+    message existant : « Aucune clé enregistrée dans le coffre du poste pour cette connexion. » ; un moteur local
+    (Ollama, LM Studio) n'a pas de clé ;
+  - **la clé ne voyage jamais** (D-23, REV-IA-1) : ni dans la ligne répliquée, ni au point, ni dans les sauvegardes ;
+  - qui saisit la clé sur le PC de Léa : **Q-AP-1** ; ce que couvre le choix (connexion par connexion ou espace entier,
+    données envoyées) : **Q-AP-2** ;
+  - « Tester la connexion » se fait sur chaque PC, avec sa clé (UC08-TEST-ASSIST) ;
+  - changement d'adresse ou de modèle : accord retiré sur tous les PC ; la clé liée à l'ancienne adresse n'est plus
+    envoyée (`secret-binding.ts`) ;
+  - poste plus ancien : « Opération inconnue », jamais repris.
+- **Choix de forme** [H, au moment A de T19] : table répliquée lue avec les tables du poste, ou projection locale dans
+  `provider_configs` (qui garde la clé étrangère `provider_runs.config_id`). À trancher avec la mesure, sans changer le
+  comportement décrit.
+- **Même mécanisme pour les connexions et les extensions** : la question 1 de la revue couvrait aussi les connexions
+  (CF) et les extensions (SEC) (`domaine-F-2026-10-20.md:289-307`, annexe C l. 499-501). Un seul contrat de « réglage
+  d'équipe » est souhaitable avant T19 : demande **O-27** à la coordination.
+
+## M.4 Tranche T19 de la v14
+
+### T19 — Connexions d'IA pour toute l'équipe ou pour ce PC (REV-IA-1) — nouvelle (v14)
+
+- **Décisions** : REV-IA-1 [D, lecture à confirmer : O], REV-DR-12 (f), D6, D-23 [D] ; R-TIT [C]. **Bloquée** par
+  Q-AP-1 et Q-AP-2 (§4.4), par la ligne de la grille des méthodes nouvelles (O-26) et par le choix d'un mécanisme commun
+  avec CF et SEC (O-27).
+- **Dépend de** : T15 (contrat `assistantSettings.ts`, migrations, `catalog.ts`, `recovery-fields.ts`, dans cet ordre) ;
+  T4 (cases d'accord réutilisées) ; `service.ts` (`openAssistant`, `secretFor`, `list`) : rang à demander dans la file de
+  `service.ts` à son moment A ; `ProvidersPage.tsx` : rang à demander à son moment A.
+- **Ce qui existe** [V] : le mode « PC par PC » (§2.6). La tranche n'y change rien.
+- **Au moment A** : la clé reste lue par `service.ts` seul (`shared-connections.ts` ne nomme ni `secrets` ni
+  `ProviderService`, règle « Interdit ») ; le texte des puces de `catalog.ts`, `connectors-*` et `recovery-fields.ts` de
+  la section « Fichiers attribués » ajoute T19 (leurs motifs de chemins couvrent déjà ces fichiers).
+- **Fichiers** [P] : `providers/migrations.ts` (`000N_shared_configs`) ; `providers/index.ts` (table répliquée de portée
+  espace, méthodes captées) ; `providers/shared-connections.ts` (nouveau) ; `service.ts` (connexion d'équipe lue comme une
+  connexion du poste ; clé du coffre de ce PC) ; `assistantSettings.ts`, `providers.ts` (portée d'une connexion) ;
+  `catalog.ts` ; `recovery-fields.ts` ; `connectors-portees.test.ts`, `connectors-station.test.ts` ; `ProviderDialog.tsx`,
+  `ProvidersPage.tsx` ; essais `tests/integration/providers-connexions-equipe.test.ts`,
+  `tests/e2e/providers-connexions-equipe.spec.ts`.
+- **Essais** [P] (deux postes et un point) : Marc crée une connexion « pour toute l'équipe » → elle apparaît sur le PC de
+  Léa, sans clé : envoi refusé avec le message existant, aucune requête ; clé saisie selon Q-AP-1 → envoi admis ; la clé
+  n'est ni dans `sync_ops`, ni au point, ni sur l'autre poste, ni dans une sauvegarde (recherche brute) ; changement
+  d'adresse par Marc → accord retiré et clé non envoyée sur les deux PC ; Léa (non administratrice) ne peut ni créer ni
+  modifier une connexion d'équipe (refus, aucune opération) ; R-TIT ; connexion « pour ce PC » : invisible sur l'autre
+  poste ; poste plus ancien : « Opération inconnue » ; moteur local sans clé utilisable sur chaque PC.
+- **Terminé** : critère écran sur l'assemblage (deux postes) ; l'essai à deux vrais PC reste reporté (REV-EQ-5).
+  **Taille** : 5 points [H], à chiffrer au moment A.
+
+## M.5 §4.4 de la v14 (questions écrites, non posées ; posées ensuite et répondues)
+
+### 4.4 Questions au propriétaire (v14)
+
+Deux questions, écrites ici pour la coordination ou la session qui les posera ; **non posées**. Elles bloquent T19 seule
+(Q-AP-2 touche T15 seulement par son option 3).
+
+**Q-AP-1 (REV-IA-1). Quand Marc règle l'IA « une fois pour toute l'équipe », qui saisit la clé d'API sur le PC de Léa ?**
+
+Vous avez choisi de laisser à l'administrateur le choix entre un réglage pour toute l'équipe et un réglage PC par PC, et
+les clés restent dans le coffre de chaque PC. Une clé ne voyage donc jamais d'un PC à l'autre : il faut la saisir sur
+chaque PC. Exemple : Marc règle « Mistral » pour toute l'équipe ; sur son PC, Léa voit l'assistant prêt, mais sans clé.
+
+1. **Léa elle-même (recommandé).** Toute personne qui a la ligne « Utilisation de l'IA » colle, sur son propre PC, la clé
+   d'une connexion que Marc a réglée pour l'équipe ; elle ne peut rien changer d'autre (adresse, modèle, données
+   envoyées, accord). Exemple : Marc remet la clé à Léa hors du logiciel ; Léa la colle une fois ; Bruno, sans la ligne,
+   ne voit pas le champ. Léa pourrait aussi y mettre sa propre clé du même service.
+2. **Marc seulement.** Marc ouvre son compte sur chaque PC et y saisit la clé. Exemple : pour dix PC, Marc passe dix fois.
+3. **Au choix de Marc, connexion par connexion**, entre 1 et 2. Exemple : Léa saisit la clé de « Mistral », mais seul
+   Marc saisit celle d'« Azure ».
+
+**Q-AP-2 (REV-IA-1). Le choix « pour toute l'équipe » ou « PC par PC » se fait-il connexion par connexion ou une fois pour
+tout l'espace, et vaut-il aussi pour les données envoyées ?**
+
+Les données envoyées sont les cases de votre décision du 18 octobre : textes longs, personnes, montants. Exemple : Marc
+veut « Mistral » pour toute l'équipe, et Léa veut en plus le moteur local « Ollama » sur son seul PC.
+
+1. **Connexion par connexion ; les données envoyées valent toujours pour toute l'équipe (recommandé).** À la création
+   d'une connexion, Marc choisit « pour toute l'équipe » ou « pour ce PC ». Exemple : « Mistral » pour l'équipe,
+   « Ollama » sur le seul PC de Léa ; les cases « montants » ou « personnes » cochées par Marc valent sur tous les PC.
+2. **Une fois pour tout l'espace, pour les connexions seulement.** Toutes les connexions sont d'équipe, ou toutes sont
+   propres à chaque PC ; les cases des données valent partout. Exemple : en « PC par PC », Marc règle « Mistral » sur
+   chacun des dix PC, mais coche « montants » une seule fois.
+3. **Une fois pour tout l'espace, pour tout.** En « PC par PC », les connexions et les cases des données se règlent sur
+   chaque PC. Exemple : Marc coche « montants » sur le PC de Léa seulement.
+
+**Questions déjà répondues** : Q-AP-ADM (2026-10-20, « Autoriser ») ; texte entier dans `docs/DECISIONS.md:238` et dans le
+compagnon (partie F). **Aucune autre question métier ne bloque une tranche de la v1** : les autres choix sont techniques
+et réversibles ([C]) ou des actes de la coordination (§6).
+
+## M.6 Demande O-27 de la v14
+
+- **O-27 (nouveau) — à la coordination** : REV-IA-1 couvre aussi les connexions (CF) et les extensions (SEC) ; fixer un
+  seul mécanisme de « réglage d'équipe » (table répliquée, méthodes captées, clé jamais répliquée, R-TIT) avant T19, et
+  inscrire une ligne de fonction pour T19 au registre (par exemple `UC41.connexions-equipe`).
+
+## M.7 Contrôle automatique de la v14 (ancien §11, paragraphe)
+
+**Contrôle automatique de la v14** [V, arbre de travail à `9969e0f5`, fiche et compagnon non commités ; les contrôles des
+v12, v12.1 et v13 sont dans le compagnon, partie K] :
+- `npm run lint:overlaps` : **code 0**, « aucun chevauchement trouvé » ; 0 bloquant nouveau, 0 bloquant déjà connu, 130
+  « à examiner », 7 informations, comme avant la révision (mesuré aussi sur la v13, même arbre). Les constats qui
+  touchent AP sont ceux déjà conclus : partages avec K, Q et IDENTITE (`access.test.ts`, `recovery-fields.ts`,
+  `parcours3`, `catalog.ts`), `TECH.contrat-k14-c5` sur `contracts/api/index.ts`, `UC_PARTAGE` UC-40 et UC-41, six
+  informations `ATTRIBUTION_DOUBLE · CH-104` et le partage conditionnel K–AP de `sync/**`. Le chemin du compagnon,
+  ajouté à la première puce, ne crée aucun constat.
+- **Portée** : ce code 0 ne couvre ni les entrées de « Chevauchements connus » après CH-59 ni les rangées de la table des
+  responsabilités après `UC30.conservation-audit` (§3, O-23) ; il ne lit pas le code d'`ap-T0p`.
+- `check-overlaps --chantier AP --base origin/claude/cool-curie-c6snmd` n'est pas lancé : il lirait la fiche poussée
+  (v13), pas cette révision non commitée.
