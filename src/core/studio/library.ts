@@ -1,0 +1,54 @@
+/**
+ * Bibliothèque des méthodes prêtes à l'emploi vue par le Studio (stu-T3a) : origine affichée, état d'une entrée dans
+ * l'espace, résumé du contenu. Logique pure ; l'ajout passe par `methods.importDefinition` (aucune API nouvelle).
+ */
+import type { MethodVersionSummary } from '../contracts/entities';
+import type { MethodDefinition } from '../contracts/method';
+import { METHOD_LIBRARY, METHOD_LIBRARY_PREFIX, type MethodLibraryEntry } from '../methods/library';
+import { canonicalJson } from '../domain/canonical';
+import { starterItems } from './starter-items';
+
+/** La clé appartient-elle à l'espace réservé de la bibliothèque ? */
+export function isLibraryKey(key: string): boolean {
+  return key.startsWith(METHOD_LIBRARY_PREFIX);
+}
+
+/** Entrée de la bibliothèque de cette installation pour une clé et une version, s'il y en a une. */
+export function libraryEntry(key: string, version: string): MethodLibraryEntry | undefined {
+  return METHOD_LIBRARY.find((e) => e.definition.key === key && e.definition.version === version);
+}
+
+/**
+ * La définition est-elle exactement celle de la bibliothèque (même clé, version et contenu) ? Comparaison du contenu
+ * canonique, indépendante de l'ordre des propriétés.
+ */
+export function matchesLibrary(def: MethodDefinition): boolean {
+  const entry = libraryEntry(def.key, def.version);
+  return !!entry && canonicalJson(entry.definition) === canonicalJson(def);
+}
+
+/** État d'une entrée de la bibliothèque dans l'espace, pour le dialogue d'ajout. */
+export type LibraryEntryState = 'absent' | 'added' | 'deprecated' | 'key_taken';
+
+/**
+ * État d'une entrée d'après le catalogue de l'espace (`methods.list({ includeDrafts: true })`) et, si la même clé et version
+ * existent, l'égalité du contenu (`sameContent`, lue par `methods.get`). « key_taken » : la clé et la version existent avec
+ * un autre contenu, ou seulement en brouillon (méthode créée avant la réservation, pack importé, sauvegarde ancienne).
+ */
+export function libraryEntryState(entry: MethodLibraryEntry, methods: MethodVersionSummary[], sameContent: boolean | null): LibraryEntryState {
+  const found = methods.find((m) => m.key === entry.definition.key && m.version === entry.definition.version);
+  if (!found) return 'absent';
+  if (found.status === 'draft' || sameContent === false) return 'key_taken';
+  return found.status === 'deprecated' ? 'deprecated' : 'added';
+}
+
+/** Résumé du contenu d'une méthode, montré avant l'ajout. */
+export function librarySummary(def: MethodDefinition): { types: string[]; phases: string[]; meetings: string[]; starters: number } {
+  const meetings = (def.modules?.meetings as { meetingTypes?: { label?: unknown }[] } | undefined)?.meetingTypes ?? [];
+  return {
+    types: def.objectTypes.map((t) => t.pluralLabel),
+    phases: def.phases.map((p) => p.label),
+    meetings: meetings.map((m) => String(m.label ?? '')).filter(Boolean),
+    starters: starterItems(def).length,
+  };
+}

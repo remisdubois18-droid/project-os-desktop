@@ -15,6 +15,9 @@ import { CreateDialog, type CreateRequest } from './CreateDialogs';
 import { DraftEditor } from './DraftEditor';
 import { MethodViewer } from './MethodViewer';
 import { ExportDialog, ImportDialog } from './PackDialogs';
+import { LibraryDialog } from './LibraryDialog';
+import { isLibraryKey } from '../../../core/studio/library';
+import { isAllowed } from '../../components/permissions';
 import { ORIGIN_LABELS, STATUS_LABELS, STATUS_TONES } from './labels';
 import './studio.css';
 
@@ -57,7 +60,7 @@ function VersionPage({ methodKey, version, methods, onBack, onCreate, onExport }
           {summary && (
             <>
               <Button onClick={() => onCreate({ kind: 'copy', from: summary })}>Copier</Button>
-              {summary.origin !== 'builtin' && <Button onClick={() => onCreate({ kind: 'version', from: summary })}>Nouvelle version</Button>}
+              {summary.origin !== 'builtin' && !isLibraryKey(summary.key) && <Button onClick={() => onCreate({ kind: 'version', from: summary })}>Nouvelle version</Button>}
               {summary.status !== 'draft' && <Button onClick={() => onExport(summary)}>Exporter…</Button>}
               {summary.status === 'published' && <Button onClick={() => setDeprecating(true)}>Déprécier…</Button>}
               {summary.status === 'deprecated' && <Button onClick={() => void reinstate()}>Remettre en service</Button>}
@@ -125,6 +128,19 @@ export function StudioPage() {
   const [create, setCreate] = useState<CreateRequest | null>(null);
   const [exporting, setExporting] = useState<MethodVersionSummary | null>(null);
   const [importing, setImporting] = useState(false);
+  const [library, setLibrary] = useState(false);
+  // Ajouter une méthode prête à l'emploi = importer une méthode (administration) ; lecture du droit sans trace.
+  const [canAddLibrary, setCanAddLibrary] = useState(false);
+  useEffect(() => {
+    let live = true;
+    isAllowed('methods.importDefinition').then(
+      (ok) => live && setCanAddLibrary(ok),
+      () => live && setCanAddLibrary(false),
+    );
+    return () => {
+      live = false;
+    };
+  }, [methods.data]);
 
   // R12, U-11 : nouveau clic sur « Méthodes » → retour au catalogue. Le cadre de l'espace a déjà consulté la garde de
   // sortie de l'éditeur (seul point de décision : la confirmation de `DraftEditor`) ; un refus ne change pas le compteur.
@@ -165,6 +181,17 @@ export function StudioPage() {
     <>
       {create && <CreateDialog request={create} methods={methods.data ?? []} onClose={() => setCreate(null)} onCreated={openCreated} />}
       {exporting && <ExportDialog method={exporting} onClose={() => setExporting(null)} />}
+      {library && (
+        <LibraryDialog
+          methods={methods.data ?? []}
+          canAdd={canAddLibrary}
+          onClose={() => setLibrary(false)}
+          onAdded={(r) => {
+            setLibrary(false);
+            setScreen({ kind: 'view', key: r.key, version: r.version });
+          }}
+        />
+      )}
       {importing && (
         <ImportDialog
           onClose={() => setImporting(false)}
@@ -217,6 +244,7 @@ export function StudioPage() {
           </p>
         </div>
         <div className="create-group">
+          <Button onClick={() => setLibrary(true)}>Méthodes prêtes à l’emploi…</Button>
           <Button onClick={() => setImporting(true)}>Importer un pack…</Button>
           <Button variant="primary" onClick={() => setCreate({ kind: 'blank' })}>
             Nouvelle méthode
@@ -263,7 +291,7 @@ export function StudioPage() {
                         <Badge tone={STATUS_TONES[m.status]}>{STATUS_LABELS[m.status]}</Badge>
                       </td>
                       <td>
-                        {ORIGIN_LABELS[m.origin]}
+                        {isLibraryKey(m.key) && m.origin === 'imported' ? <span data-origin="pret">Prête à l’emploi</span> : ORIGIN_LABELS[m.origin]}
                         {origins.method(m.key, m.version) && <div className="muted small" data-origin="extension">{origins.method(m.key, m.version)}</div>}
                       </td>
                       <td>{m.projectCount}</td>
@@ -285,7 +313,7 @@ export function StudioPage() {
                             <Button size="sm" aria-label={`Copier ${label}`} onClick={() => setCreate({ kind: 'copy', from: m })}>
                               Copier
                             </Button>
-                            {m.origin !== 'builtin' && i === 0 && (
+                            {m.origin !== 'builtin' && !isLibraryKey(m.key) && i === 0 && (
                               <Button size="sm" aria-label={`Nouvelle version de ${label}`} onClick={() => setCreate({ kind: 'version', from: m })}>
                                 Nouvelle version
                               </Button>
