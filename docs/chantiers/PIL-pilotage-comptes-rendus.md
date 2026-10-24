@@ -79,6 +79,19 @@ Zone inscrite par la coordination le 2026-10-23 (`70102898`, `REP-20261023-STU-S
   équivalente (`call` ne lève jamais `SupersededLoadError`). Limites : coût des `meetings.get` (F-6, un appel par réunion de la semaine ou
   source de proposition, séquentiel, à chaque relecture) ; l'en-tête de `src/core/access/designation.ts` dit « sans appelant », devenu faux
   (fichier d'une autre zone, non modifié : à corriger par son responsable, F-10).
+- 2026-10-24 : **pil-PIL-M livrée sur la branche** (à intégrer par la coordination ; commits `5d60e2a3`, `ce301494`, `d2e3ffec`).
+  - UC : UC-15 ; décision REV-PI-5 c ; « me concerne » = D-PIL-3.
+  - Fichiers : passage C-3 sur `src/renderer/features/my-work/{data.ts,MyWorkPage.tsx,MyWorkFullList.tsx}` (zone IDENTITE) ; essais
+    `tests/unit-web/pil-mon-travail-moi.test.ts` (16), `tests/e2e/pil-mon-travail.spec.ts` (1) ; aucun témoin d'une autre zone modifié.
+  - Vérifications sur `d2e3ffec` : `npm run check` : typecheck, `lint:boundaries`, `lint:overlaps` conformes ; 5 562 essais verts, **7 rouges
+    antérieurs** (formats ONE, mêmes que sur la base, rejoués le 2026-10-23) ; `npm run test:e2e` : 149 verts, 5 ignorés, **1 rouge antérieur**
+    (`documents-one.spec.ts`). Essais capables d'échouer : unitaire et e2e rouges sans le code ; mutations du mode (gel à 0 projet,
+    pas de remise à zéro, aucun gel) repérées.
+  - Limites : coût des `meetings.get` (un appel séquentiel par réunion de la semaine ou source de proposition, à chaque chargement) ;
+    lecteur `partial` : « me concerne » vide et dit incomplet (R-8) ; décision dont on n'est que décideur exclue (D-PIL-3, à confirmer
+    par le propriétaire si besoin) ; en-tête de `designation.ts` « sans appelant » devenu faux (autre zone) ; identité lue à part des
+    droits (fenêtre de changement de compte, limite connue de `permissions.ts`).
+  - Suite : PIL-B attend l'intégration de PIL-M (même rangée de file, O-20).
 - 2026-10-24 : seconde relecture de la reprise de PIL-M (Opus 5.5, xhigh) : **« approuvée sous réserves »**, G1 à G8 (G1 : mode figé par
   personne sans essai, trois mutations survivantes ; G2 : note de repli sur l'état figé ; G3 : identité absente ; G4 : pas d'`ensureCurrent`
   avant l'identité ; G5 : `meetings.get` lu même sans résolveur, relecture des droits par projet ; G6 : erreurs ≠ droits ; G7 : fiche ;
