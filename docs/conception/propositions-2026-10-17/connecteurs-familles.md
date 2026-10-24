@@ -64,6 +64,11 @@
 >   point 55), messagerie : réglage des comptes et usage distingués ; restes corrigés (§0, §2.14, §2.18, §3.4, §3.5, §6) ;
 >   responsable proposé pour la fonction « domaine vu en entier » et lignes de registre proposées pour CF-G et CF-RC, comme demandes
 >   à la coordination (§5, point 54 ; §6) ; précondition REV-DR-11 de CF1b écrite dans son détail (§3.3). Aucun code du dépôt changé.
+> - **Construction de CF-V, partie code (2026-10-24, session CF, branche locale `cfv-build`, partie de `415815a0`, non poussée)** [V] :
+>   `70434736` (essais d’abord) et `1020bc10` (code) ; 27 cas (les 21 de la reprise 2 et six demandés par la relecture 5, défaut M1 : V-3 (l) à (p),
+>   V-5 (d)) ; 29 défauts nommés (D1 à D23 de la fiche, E1 à E5 et E7 de la relecture 5) joués sur le code construit : **29 rouges,
+>   chacun sur exactement les cas prévus** ; aucune entrée du catalogue ne reçoit l'attribut (D-CF-1 : aucune recette réelle), aucun
+>   libellé ne change ; `ProvidersPage.tsx`, `status.ts` et les contrats non touchés (§3.3, « Construction » ; « Livraisons à intégrer »).
 
 # Fiche de conception `connecteurs-familles` v13 : un connecteur testé par famille d'outils (UC-39, R-18, R-26, R-30)
 
@@ -294,7 +299,8 @@ proposition de cette fiche ; **[O]** point ouvert.
   R-5 b arrêté à la première mesure sous le seuil, les deux défauts du pic rouges ; trois passages des 43 fichiers des connecteurs et
   des fuites d'accès, 589 sur 589) ; M3 fait (fiche ; `defauts-injectes.md` et `reprise-3.md` par `913bed62`). Chaque essai a été rouge
   avec son défaut nommé (tableau du §3.2). Restent à la livraison : les e2e, non rejoués depuis la reprise 2, et la suite complète.
-- **Tranche prête (finition 3 ; plan d'essais refait par la reprise 2)** (§3.5) : **CF-V, partie code** (attribut de vérification et
+- **CF-V, partie code : construite le 2026-10-24, à intégrer** [V] (`70434736` (essais d’abord) et `1020bc10` (code) ; §3.3, « Construction » ; « Livraisons à intégrer » ;
+  aucun connecteur ne devient « vérifié »). Texte d'avant la construction : **tranche prête (finition 3 ; plan d'essais refait par la reprise 2)** (§3.5) : **CF-V, partie code** (attribut de vérification et
   libellé qualifié, `src/core/connectors/catalog.ts` et un essai nouveau) ; chaque cas V-1 à V-5 et chaque contrôle de
   `verificationComplete` a son défaut nommé (D1 à D23), joué rouge par la sonde `sonde-cfv` sur un prototype minimal hors du dépôt
   (§3.3) ; le libellé « vérifié » des connecteurs est à CF (`UC39.libelle-verifie`, issue (a) « libellé seul » du point 19 ; ligne
@@ -3056,7 +3062,8 @@ suffit pas » de `DELIVERY_PLAN.md`). D-CF-9 est sans objet. »
   `src/core/connectors/catalog.ts` et l'essai nouveau de CF-V) ; `TECH.etats-integration` (`src/core/providers/status.ts`) est à AP
   (l. 227) et n'est pas touchée : son commentaire est « mis à jour par la coordination à l'exécution de CF-V (C-3, annonce P-6 à AP) ».
   C'est l'issue (a), « libellé seul », du point 19, recommandée par la fiche et choisie par la coordination le 2026-10-20 (`c08a1ac9`,
-  `e6403753`). **La partie code de CF-V est prête** (§3.3, §3.5). (Finitions 1 et 2 : la fonction était tenue par M au registre, et la
+  `e6403753`). **La partie code de CF-V est prête** (§3.3, §3.5) ; **construite le 2026-10-24** [V] (`70434736` (essais d’abord) et `1020bc10` (code) ;
+  « Livraisons à intégrer ») : aucune entrée ne porte l'attribut, aucun connecteur n'est « vérifié ». (Finitions 1 et 2 : la fonction était tenue par M au registre, et la
   partie code n'était pas déclarée prête ; la finition 2 disait encore `TECH.etats-integration` à M.)
 - **La limite de « testé sur serveur simulé »** (§2.17) subsiste et reste affichée : le profil est écrit d'après la documentation
   (`checkedAgainst`), pas contre le service réel.
@@ -3189,7 +3196,7 @@ de la lecture de REV-IA-1 par la coordination (`PLAN_REPRISE_2026-10-20.md`, §(
 | CF7 | Git en lecture des références | CF1a, CF-T | CF-T | D-CF-3, D-CF-12 | 0,7–1 | après CF-T (facultative) ; n'attend plus CF-C (la note ne choisit rien pour Git) |
 | CF8 | Écritures répliquées (tableur, agenda, messagerie et T0 de CF-W), références du point, poste ancien, dossier de récupération, R-ECR-7a, R-ECR-7b et inventaire de T0n | CF1a, CF-E1b ; T0n et T0r de `sync-documents` | — | D-CF-6 = B | 3,4–5,4 | après CF1a, CF-E1b, T0n et T0r (choix techniques au moment A) |
 | CF-RC | Réglages des connexions une fois pour l'équipe ou PC par PC, au choix de l'administrateur (finition 3, §2.11 point 16) : connexion à un serveur ou à un outil répliquée comme réglage commun (adresse, descripteur et valeurs, sens, politique), secret dans le coffre de chaque PC, connexion à un fichier du PC propre au PC ; liens et application d'une connexion commune sans doublon | CF8, CF-G ; mécanisme commun de réglage d'équipe (COORD, avec AP et SEC) ; réplication (SD) ; **confirmation de la lecture de REV-IA-1 par le propriétaire** (tenue par la coordination, reprise 2) | CF8 | REV-IA-1, REV-DR-12 (f), REV-IA-5 (b), D-CF-6 | 1,0–1,8 [H] | après CF8, CF-G, le mécanisme commun et cette confirmation |
-| CF-V | Passage à « vérifié » : exécution hébergée qualifiante par connecteur, recette humaine pour les connecteurs à fichier Office, attribut de vérification, libellé, textes (§2.23) | CF0 (intégrée) ; une exécution hébergée accordée | — | D-CF-1 = A, **Q-CF-B** | 0,6–1,0 + recette | **partie code prête** (finition 3 : libellé à CF, `UC39.libelle-verifie` ; plan d'essais refait par la reprise 2, défauts D1 à D23 joués rouges sur prototype ; §3.3, §3.5) ; chaque exécution attend l'accord du propriétaire pour une exécution facturable |
+| CF-V | Passage à « vérifié » : exécution hébergée qualifiante par connecteur, recette humaine pour les connecteurs à fichier Office, attribut de vérification, libellé, textes (§2.23) | CF0 (intégrée) ; une exécution hébergée accordée | — | D-CF-1 = A, **Q-CF-B** | 0,6–1,0 + recette | **partie code construite le 2026-10-24, à intégrer** (`70434736`, `1020bc10` ; « Livraisons à intégrer ») ; prête depuis la finition 3 (finition 3 : libellé à CF, `UC39.libelle-verifie` ; plan d'essais refait par la reprise 2, défauts D1 à D23 joués rouges sur prototype ; §3.3, §3.5) ; chaque exécution attend l'accord du propriétaire pour une exécution facturable |
 | CF-XC | Connecteurs à code par les extensions exécutables | X4 validé (isolement Windows) | — | D-CF-10 | non estimée | **non prête** |
 | CF-E1c | Réglage facultatif « la colonne des références vient d'un autre outil » (§5, point 16) | CF-E1a (intégrée) | — | aucune | 0,3–0,5 | optionnelle [P], après la mesure du §5 point 16 |
 
@@ -3937,7 +3944,8 @@ conservé au dossier de récupération ; bandeaux retirés ; essai d'inventaire 
 **CF-V — Passage à « vérifié »** (session CF pour le code ; COORD pour les textes ; D-CF-1 = A [D] ; **Q-CF-B [D]** ; §2.23) :
 deux parties [P, v13].
 
-- **CF-V, partie code — PRÊTE (finition 3 ; plan d'essais refait et sondé par la reprise 2)** [P pour la forme, vérifiée sur un
+- **CF-V, partie code — CONSTRUITE le 2026-10-24, à intégrer** (prête depuis la finition 3 ; plan d'essais refait et sondé par la
+  reprise 2) [V : construite telle que décrite ci-dessous, `70434736` (essais d’abord) et `1020bc10` (code), détail « Construction » à la fin de ce bloc ; forme vérifiée d'abord sur un
   prototype minimal hors du dépôt ; faits du code relus à `1e6f63f7`, identiques à `913bed62`]. Responsable : session CF
   (`UC39.libelle-verifie`, registre l. 203 ; §2.23). `TECH.etats-integration` (AP) n'est pas touchée. Critère de « prête » (§3.5) : aucune
   question ouverte ; fichiers disjoints ; intégrable seule ; chaque essai capable d'échouer avec un défaut nommé (vérification au §3.5).
@@ -3948,7 +3956,7 @@ deux parties [P, v13].
     (`src/core/contracts/api/connectors.ts:564-565`) ; l'écran affiche `statusLabel` (`ProvidersPage.tsx:330`) sans le calculer ; aucune
     entrée n'a l'état `verified` (`tests/unit/connectors-policy.test.ts:84`).
   - **Fichier 1 — `src/core/connectors/catalog.ts`** (noyau ; n'importe que `src/core/**`, règle de `scripts/check-boundaries.mjs`) ;
-    forme vérifiée par le prototype de la sonde (reprise 2, `…/scratchpad/cf1a/fiche-reprise-2/prototype/catalog.diff`, hors du dépôt :
+    [V, `1020bc10` : forme du prototype reprise telle quelle (+60 / −1 selon `git diff --stat`), plus quatre lignes de commentaire d'en-tête ; +64 / −1 en tout] ; forme vérifiée par le prototype de la sonde (reprise 2, `…/scratchpad/cf1a/fiche-reprise-2/prototype/catalog.diff`, hors du dépôt :
     55 lignes ajoutées, une remplacée) :
     1. type exporté `ConnectorVerification = { date: string; run: string; head: string; e2e: readonly string[]; platform: 'windows';
        basis: 'serveur simulé' | 'tests du dépôt'; humanRecipe?: { date: string; by: string } }` (`basis` : « serveur simulé » pour un
@@ -3976,7 +3984,8 @@ deux parties [P, v13].
        `tests/unit-web/connectors-source-form.test.ts:52`) [V, contrôle de types de la sonde à 0]. Le libellé qualifié ne contient
        jamais « compte réel » (V-5 (c)) ; l'état `verified` reste réservé aux fournisseurs (`connectors-policy.test.ts:84`) ;
        `connectorActivatable` n'est pas touché : l'attribut ne rend rien activable (V-5 (b)).
-  - **Fichier 2 — `tests/unit/connectors-verification.test.ts`** (nouveau ; cas refaits par la reprise 2, 21 essais ; relecture de la
+  - **Fichier 2 — `tests/unit/connectors-verification.test.ts`** (nouveau ; cas refaits par la reprise 2, 21 essais, **27 à la
+    construction** [V, `70434736`] avec les six sous-cas de la relecture 5, défaut M1 ; relecture de la
     finition 3, défaut 1 ; texte du prototype : `…/scratchpad/cf1a/fiche-reprise-2/prototype/connectors-verification.test.ts`) :
     - V-1 : catalogue de la version : aucune entrée ne porte `verification` (liste des identifiants qui le portent : vide) ; la liste des
       paires `[id, connectorStatusLabel(d)]` du catalogue est égale à la liste écrite dans l'essai, entrée par entrée (13 entrées, relevées
@@ -3989,7 +3998,9 @@ deux parties [P, v13].
       (`02/11/2026`) ; (d) date invalide (`2026-02-30`) ; (e) tête non hexadécimale (`zzzzzzz`) ; (f) tête trop courte (`abc12`) ;
       (g) aucun e2e ; (h) e2e de mauvaise forme (`providers`) ; (i) `platform` autre (`linux`, hors du type) ; (j) recette humaine
       incomplète (auteur fait de blancs) sur une entrée qui n'est pas un fichier Office ; (k) entrée sans identifiant
-      (`{ status, transport, verification }`) ;
+      (`{ status, transport, verification }`) ; **construction (relecture 5, M1)** [V] : (l) tête en majuscules (`ABCDEF1`) ; (m) tête de
+      41 caractères ; (n) deux e2e dont un mal formé (`tests/e2e/connectors.spec.ts`, `providers`) ; (o) `run` sans chiffre en tête
+      (`a39000000000`) ; (p) recette humaine de date invalide (`2026-02-30`) sur l'entrée réseau d'essai, qui n'est pas un fichier Office ;
     - V-4 : `file-spreadsheet` (fichier local) et `webdav` (réseau), entrées réelles du catalogue complétées d'un attribut : (a) attribut
       complet sans `humanRecipe` → leurs libellés d'aujourd'hui ; (b) avec `humanRecipe` → exactement « vérifié (tests du dépôt,
       application assemblée, recette Windows du 2026-11-02, exécution 39000000000, recette humaine du 2026-11-05) » et « vérifié (serveur
@@ -4005,7 +4016,9 @@ deux parties [P, v13].
       `vi.doUnmock` et `vi.resetModules()` ensuite (bloc `finally`), si bien que V-1 et les autres cas lisent le catalogue de la
       version ; (c) aucun libellé ne contient « compte réel », sur le catalogue de la version **et** sur toutes les entrées d'essai de V-2
       à V-5 (reprise 2 : c'est ce qui rend V-5 rouge avec D3 ; la forme précédente ne portait que sur le catalogue, où aucune entrée ne
-      porte l'attribut).
+      porte l'attribut) ; **(d) (construction, relecture 5, M1)** [V] : entrée d'essai `verified` (état des fournisseurs) qui porte
+      l'attribut complet, recette comprise → `verificationComplete` faux, libellé « vérifié sur un compte réel » (celui de l'état,
+      inchangé) ; V-5 (c) ne la compte pas, son libellé étant par construction celui des fournisseurs.
   - **Défauts nommés, chacun joué rouge sur son cas** [V, sonde de la reprise 2] : copie `git archive` de `913bed62` sous
     `…/scratchpad/cf1a/sonde-cfv` (retirée ensuite), `node_modules` en dossier de liens vers le dépôt principal sans `.vite` ni
     `.vite-temp`, `TMPDIR` du bloc-notes ; prototype des deux fichiers ci-dessus recopié dans la copie (hors du dépôt) ; pour chaque
@@ -4037,6 +4050,12 @@ deux parties [P, v13].
     | D20 « recette humaine omise du libellé » | complément « , recette humaine du … » retiré | V-4 (b) |
     | D21 « attribut rend activable » | `connectorActivatable` vrai pour une entrée qui porte l'attribut | V-5 (b) (« expected true to be false ») |
     | D22 « identifiant non contrôlé » | entrée sans identifiant qualifiée | V-3 (k) |
+    | E1 « tête en majuscules acceptée » (relecture 5, construction) | `/^[0-9a-fA-F]{7,40}$/` | V-3 (l) [V, construction] |
+    | E2 « tête sans borne haute » (idem) | `/^[0-9a-f]{7,}$/` | V-3 (m) |
+    | E3 « `some` au lieu de `every` sur les e2e » (idem) | `v.e2e.some(…)` | V-3 (n) |
+    | E4 « `run` sans ancre de début » (idem) | `/\d+$/` | V-3 (o) |
+    | E5 « date de la recette contrôlée pour les seuls fichiers Office » (idem) | date de `humanRecipe` lue seulement si `OFFICE_FILE_ENTRIES` contient `d.id` | V-3 (p) |
+    | E7 « état `verified` accepté » (idem) | seul `designed` refusé | V-5 (d) |
     | D23 « présence de l'attribut non contrôlée » | contrôle de présence retiré | contrôle de types rouge (11 erreurs « 'v' is possibly 'undefined' ») ; V-1 et V-5 (c) (« Cannot read properties of undefined (reading 'date') ») |
 
     **Chaque contrôle a son défaut** : état (D5), présence (D23), identifiant (D22), date (D2, D10), `run` (D1, D9), `head` (D11, D12),
@@ -4060,7 +4079,22 @@ deux parties [P, v13].
     additif ; une version antérieure ignore le champ) ; texte proposé de `docs/exploitation/RECETTE_CONNECTEURS.md` (exécution
     qualifiante, consignation, recette humaine des connecteurs à fichier Office), livré dans l'entrée « Livraisons à intégrer », fichier
     hors de la zone CF ; commentaire de `status.ts` à l'exécution (C-3, annonce P-6 à AP), pas dans cette partie.
-  - **Terminé** : chaque défaut nommé, D1 à D23, rejoué par la tranche sur le code construit et rouge sur son cas (D23 : contrôle de
+  - **Construction (2026-10-24)** [V] : arbre isolé `…/scratchpad/wt-cfv` (branche locale `cfv-build`, partie de `415815a0`,
+    `node_modules` en dossier de liens sans `.vite` ni `.vite-temp` ; caches du dépôt principal non touchés, relevé dans
+    `…/scratchpad/cfv/depot-principal-avant.txt`). Essais d'abord (`70434736`) : à la tête, **21 rouges, 6 verts** sur 27
+    (`verificationComplete` absente ; ce rouge ne compte pas, critère (4)) ; code (`1020bc10`) : 27 sur 27, 40 sur 40 avec
+    `connectors-policy.test.ts`. **Défauts joués sur le code construit** (script `…/scratchpad/cfv/scripts/defauts_cfv.py`, repris de
+    la sonde de la reprise 2 ; pour chacun : contrôle de types, les deux essais en rapport JSON, rétablissement contrôlé octet pour
+    octet) : **D1 à D23, E1 à E5, E7 : 29 rouges sur 29, chacun exactement sur les cas prévus** (prédiction mise à jour pour les
+    sous-cas nouveaux : D1 et D9 rendent aussi V-3 (o) rouge, D10 et D18 V-3 (p), D11 V-3 (l) et (m), D12 V-3 (m), D14 V-3 (n),
+    D19 V-3 (p), D5 V-5 (d)) ; contrôle de types à 0 sauf D23 (11 erreurs « 'v' is possibly 'undefined' », comme prévu) ; tableau dans
+    `…/scratchpad/cfv/defauts-injectes.md`. **Chaque propriété écrite de la forme a désormais son cas** (relecture 5, M1, levé).
+    Rejoués : 50 fichiers `tests/{unit,integration,unit-web}/connectors*` et `providers*` : 645 sur 645 ; `npm run typecheck` code 0 ;
+    `lint:boundaries` conformes ; `lint:overlaps` « aucun chevauchement trouvé », code 0 ; `node scripts/build.mjs` code 0 ; e2e
+    `providers`, `connectors`, `connectors-webdav`, `connectors-mail`, `connectors-sources` : 7 sur 7 (Electron 44.7.0, `TMPDIR` par
+    défaut). `ProvidersPage.tsx` non touché : la fiche ne le demande pas (v13) et la table d'ordre de passage du registre ne compte
+    plus `cf-CF-V` dans sa file.
+  - **Terminé** (fait pour la partie code le 2026-10-24 [V], ci-dessus ; reste l'intégration par la coordination) : chaque défaut nommé, D1 à D23, rejoué par la tranche sur le code construit et rouge sur son cas (D23 : contrôle de
     types et V-1), puis vert ; sorties consignées dans la livraison ; aucun connecteur affiché « vérifié » ; aucun libellé changé à
     l'écran ; contrôles verts, e2e `providers.spec.ts` compris. **Taille** [H] : 0,2 à 0,3 (inchangée : le prototype de la sonde couvre
     l'essentiel du code, 55 lignes ajoutées, et l'essai, 176 lignes et 21 cas).
@@ -4256,7 +4290,8 @@ du registre de la branche de coordination. Dans la zone CF, la file commune (§3
 | `uc08-RO-1` (UC08) | lancée | `src/core/access/partial-write.ts`, essai `acces-lecture-seule-regle` | aucun |
 | `sd-T1c`, `uc08-FRR`, `uc08-ACC-1b`, `uc08-E2-b`, `uc08-RJ`, `uc08-RO-2` | en file | `sync/**`, `access/service.ts`, `access/catalog.ts`, `recovery-fields.ts`… | aucun ; `sd-T1c` rejoue les essais de réalignement de CF-E1b (§2.11) |
 
-**Finition 3 : CF1a construite et relue, à intégrer ; prête : CF-V (partie code).** CF1a n'est plus « prête » : elle est construite
+**Finition 3 : CF1a construite et relue, à intégrer ; prête : CF-V (partie code).** (CF-V, partie code, construite depuis, le
+2026-10-24 : « Livraisons à intégrer ».) CF1a n'est plus « prête » : elle est construite
 (`4cd5738a..ec0ea5d3`), relue (relecture adverse 4 approuvée le 2026-10-23) et inscrite à « Livraisons à intégrer » ; M1 et M2 corrigés
 par les finitions (`913bed62`) ; e2e et suite complète avant la livraison. Registre relu à `1e6f63f7` (coordination fusionnée jusqu'à `976bcdce` ; table d'ordre de passage,
 l. 560-582). **CF-V (partie code) remplit le critère** :
@@ -4300,7 +4335,7 @@ numéros du registre cités dans cette fiche sont ceux de `1e6f63f7` (à `701028
 | Ordre | Tranche | Fichiers attribués (code et essais) | Question ouverte ? | Intégrable seule | Essai rouge à la tête, et défaut injecté qui doit le faire échouer | Fichier partagé (registre l. 87) | Taille |
 |---|---|---|---|---|---|---|---|
 | — (construite, à intégrer) | **CF1a** (§3.2) | section « Fichiers attribués » (CF1a) ; liste exacte à la livraison | **aucune** ; Q-CF-F appliquée | oui : aucune entrée activable ; équivalence du sens et règle 6 dans la tranche ; une version CF0 refuse une source rangée par CF1a (règle 1) ; aucun contrat ni migration [V] | chaque essai rouge avec son défaut nommé, **constaté** (tableau du §3.2) ; N3 rouge depuis les finitions (`913bed62`) | **aucun** [V, `git diff --stat 4cd5738a ec0ea5d3`] | 2,9–4,1 |
-| 1 | **CF-V, partie code** (§3.3) | `src/core/connectors/catalog.ts` (`ConnectorVerification`, `OFFICE_FILE_ENTRIES`, `verificationComplete`, `connectorStatusLabel`) ; essai `tests/unit/connectors-verification.test.ts` (nouveau) ; texte proposé de `docs/exploitation/RECETTE_CONNECTEURS.md` (hors zone, livré à la coordination) | **aucune** (Q-CF-B tranchée ; point 19 inscrit : `UC39.libelle-verifie` à CF) ; l'exécution hébergée suit la règle décidée | oui : aucune entrée ne reçoit l'attribut, aucun libellé ne change | défauts nommés D1 à D23 (§3.3), au moins un par cas et par sous-cas, et un par contrôle de `verificationComplete` ; **chacun joué rouge** par la sonde de la reprise 2 sur un prototype hors du dépôt ; à rejouer par la tranche | aucun fichier partagé de la ligne CF ; ligne du journal des contrats (`ConnectorCatalogEntry` étend le descripteur) par COORD | 0,2–0,3 |
+| 1 | **CF-V, partie code** (§3.3 ; **construite le 2026-10-24**, `70434736`, `1020bc10`, à intégrer) | `src/core/connectors/catalog.ts` (`ConnectorVerification`, `OFFICE_FILE_ENTRIES`, `verificationComplete`, `connectorStatusLabel`) ; essai `tests/unit/connectors-verification.test.ts` (nouveau) ; texte proposé de `docs/exploitation/RECETTE_CONNECTEURS.md` (hors zone, livré à la coordination) | **aucune** (Q-CF-B tranchée ; point 19 inscrit : `UC39.libelle-verifie` à CF) ; l'exécution hébergée suit la règle décidée | oui : aucune entrée ne reçoit l'attribut, aucun libellé ne change | défauts nommés D1 à D23 (§3.3), au moins un par cas et par sous-cas, et un par contrôle de `verificationComplete` ; **chacun joué rouge** par la sonde de la reprise 2 sur un prototype hors du dépôt ; à rejouer par la tranche ; **rejoués sur le code construit avec E1 à E5 et E7 de la relecture 5 : 29 rouges sur 29** [V] | aucun fichier partagé de la ligne CF ; ligne du journal des contrats (`ConnectorCatalogEntry` étend le descripteur) par COORD | 0,2–0,3 |
 
 Disjonction vérifiée [V, registre relu, `git worktree list`, P-8 du §1.9] :
 - **entre elles** : aucun fichier commun (relu en finition 3 : CF1a ne touche pas `src/core/connectors/catalog.ts`) ;
@@ -4319,7 +4354,7 @@ Google après le point 50), CF-W2 (CF-W), CF-IA (CF-D, CF-S, T0, T3, T4 et T6 de
 
 | Vague | Peuvent partir ensemble | Condition | Fichiers (disjonction) |
 |---|---|---|---|
-| 1 (prêtes) | CF1a (construite, à intégrer ; file) ; CF-V (partie code, prête) en parallèle | CF1a : M1 et M2 faits (`913bed62`) ; e2e et suite complète par la session, puis intégration par la coordination ; CF-V : aucune | ci-dessus |
+| 1 (prêtes) | CF1a (construite, à intégrer ; file) ; CF-V (partie code, construite le 2026-10-24, à intégrer) en parallèle | CF1a : M1 et M2 faits (`913bed62`) ; e2e et suite complète par la session, puis intégration par la coordination ; CF-V : aucune | ci-dessus |
 | 2 | CF-T (file) ∥ CF-R | après CF1a | CF-R : `types.ts`, `backend-app.ts`, `main.ts`, `remote.ts`, `providers/http.ts` (`providers/**` hors des fichiers d'`ap-T0`) |
 | 3 | CF-S (file) ∥ CF3 ∥ CF3b ∥ CF-F ∥ CF7 | après CF-T ; CF-F en parallèle de CF3b seulement sans composant XML (`package.json`) ; CF-F et CF7 l'une après l'autre sur `catalog.ts` ; CF-S seule sur `ProvidersPage.tsx` (fichier partagé) | CF3 : `sources/carddav.ts`, `caldav.ts`, `catalog/carddav.ts`, `CarddavForm.tsx`, `connectors-usage-guard-carddav.test.ts`, essais ; CF3b : `sources/ldap.ts`, `LdapForm.tsx`, `catalog/ldap.ts`, `connectors-usage-guard-ldap.test.ts`, `package.json` ; CF-F : `sources/feed.ts`, `FeedForm.tsx`, `catalog/feed.ts`, `catalog.ts`, `connectors-usage-guard-feed.test.ts` ; CF7 : `sources/git.ts`, `GitForm.tsx`, `catalog/git.ts`, `catalog.ts`, `connectors-usage-guard-git.test.ts` |
 | 2 bis | CF-G (file) | après le contrat de la grille (COORD) ; sur `service.ts`, après la tranche précédente de la file ; **avant CF1b** | `service.ts`, `connectors-grille.test.ts`, `connectors-lecteur-partiel.test.ts` ; `access/catalog.ts` si besoin (file du registre, l. 574) |
@@ -4869,8 +4904,8 @@ est retirée (ou marquée « intégrée, `<commit>` ») quand la coordination l'
 construction : 1 refusée, 2 approuvée, 3 refusée, **4 approuvée le 2026-10-23** ; reprises 1 à 3 faites ; **M1 et M2 corrigés par les
 finitions** (`913bed62`) ; M3 fait (fiche : `b25248e4`, `913bed62`, puis cette reprise ; `defauts-injectes.md` et `reprise-3.md` :
 `913bed62`) ; restent à la session, avant la poussée, les e2e et la suite complète. CF0 et CF-E1b sont intégrées (`5b6cd1a6`,
-`43d0b2ad`, journal et statut par `c48c2955`). CF-V (partie code) est prête (§3.5 ; plan d'essais refait et sondé par la reprise 2),
-non construite. Les titres des
+`43d0b2ad`, journal et statut par `c48c2955`). CF-V (partie code) est prête (§3.5 ; plan d'essais refait et sondé par la reprise 2) et **construite le 2026-10-24**
+(entrée `cf-CF-V` ci-dessous). Les titres des
 commits de livraison portent l'identifiant de la tranche (O-20) : `cf-CF1a …`.
 
 **Tranche `cf-CF1a`** — Moteur des sources entrantes réseau, REST en lecture seule, aucune entrée activable (UC-39) — construite le
@@ -4981,6 +5016,74 @@ commit de livraison de la session** (e2e et suite complète) :
   conflit ; REV-DR-11 absente des connecteurs (constat préexistant, témoins T2 et T3 ; CF-G, précondition de CF1b) ; aucun essai sous
   Windows ; essais de la reprise 3 lancés dans un arbre qui liait `node_modules` (écriture dans `node_modules/.vite/` du dépôt principal,
   §5 point 57) ; **statut d'UC-39 inchangé**.
+
+**Tranche `cf-CF-V`** — Passage à « vérifié », partie code : attribut de vérification et libellé qualifié des connecteurs, aucun
+connecteur vérifié (UC-39, `UC39.libelle-verifie`) — construite le 2026-10-24 par la session CF ; **relecture adverse de la
+construction : à faire** ; prête à intégrer après elle :
+- **Commits** [V, `git log --oneline 415815a0..cfv-build`, branche locale `cfv-build` partie de `415815a0` =
+  `claude/chantier-cf-connecteurs`, **non poussée**] : `70434736` « cf-CF-V : essais d'abord — attribut de vérification et libellé
+  qualifié (rouges à la tête) » ; `1020bc10` « cf-CF-V : attribut de vérification, verificationComplete et libellé qualifié (UC-39,
+  UC39.libelle-verifie) » ; et le commit de la fiche (« cf-CF-V : fiche — construction, défauts joués, livraison »).
+- **Fichiers** [V, `git diff --numstat 415815a0 1020bc10`] : `src/core/connectors/catalog.ts` (+64 / −1) ;
+  `tests/unit/connectors-verification.test.ts` (nouveau, 188 lignes, 27 cas) ; et cette fiche. Fichiers partagés de la ligne CF
+  touchés : **aucun** ; hors de la zone CF : **aucun**. Non touchés [V, `git diff --stat 415815a0 HEAD -- …` vide] :
+  `docs/CONTRACTS.md`, `docs/STATUS.md`, `docs/chantiers/**`, `docs/DECISIONS.md`, `src/core/contracts/**`, migrations,
+  `src/core/access/catalog.ts`, `tests/unit/access.test.ts`, `src/core/providers/status.ts` (AP), `ProvidersPage.tsx` (la fiche ne le
+  demande pas depuis la v13 ; la table d'ordre de passage du registre ne compte plus `cf-CF-V` dans sa file), `package.json`, les
+  fichiers `catalog/<outil>.ts` (aucune entrée ne reçoit l'attribut).
+- **Ce qui change** [V] : type `ConnectorVerification` (`date`, `run`, `head`, `e2e`, `platform: 'windows'`, `basis`, `humanRecipe?`) ;
+  champ facultatif `ConnectorCatalogDescriptor.verification?` ; `OFFICE_FILE_ENTRIES = ['file-spreadsheet', 'webdav']` (lecture [P] de
+  Q-CF-B, §2.23) ; type `ConnectorLabelInput` ; `verificationComplete(d)` ; `connectorStatusLabel(d: ConnectorLabelInput)` rend
+  « vérifié (<base>, application assemblée, recette Windows du <date>, exécution <run>[, recette humaine du <date>]) » pour un attribut
+  complet sur une entrée `simulated`, sinon le libellé d'aujourd'hui. `PROVIDER_STATUSES`, `PROVIDER_STATUS_LABELS`,
+  `connectorActivatable` inchangés ; l'attribut ne rend rien activable ; le libellé qualifié ne contient jamais « compte réel ».
+- **Ligne proposée pour le journal des contrats** (`docs/CONTRACTS.md` §8) : `| <date d'intégration> | src/core/connectors/catalog.ts
+  (ConnectorCatalogDescriptor.verification? de type ConnectorVerification ; OFFICE_FILE_ENTRIES, ConnectorLabelInput,
+  verificationComplete ; connectorStatusLabel(d: ConnectorLabelInput)) et, par extension, ConnectorCatalogEntry de
+  src/core/contracts/api/connectors.ts, qui étend le descripteur (fichier non modifié) (CF ; tranche CF-V, partie code, de la fiche
+  connecteurs-familles) | Attribut facultatif de vérification d'un connecteur : exécution hébergée Windows consignée (date, numéro
+  d'exécution, tête, e2e joués sur l'application installée, plateforme, base « serveur simulé » ou « tests du dépôt », recette humaine
+  facultative, exigée pour file-spreadsheet et webdav) ; libellé qualifié « vérifié (…) » calculé seulement pour un attribut complet
+  sur une entrée testée sur serveur simulé ; aucune entrée ne le porte | Additif ; une version antérieure ignore le champ ;
+  connectorStatusLabel reste compatible avec les appels { status, transport } ; PROVIDER_STATUSES et connectorActivatable inchangés |`
+- **Ligne proposée pour `docs/STATUS.md`, UC-39** (à ajouter ; **statut d'UC-39 inchangé**) : « **Tranche CF-V (partie code)
+  intégrée le <date> (`<commit>`)** (fiche `connecteurs-familles` v13) : attribut de vérification et libellé qualifié des connecteurs
+  (D-CF-1 = A, Q-CF-B) — « vérifié (serveur simulé ou tests du dépôt, application assemblée, recette Windows du …, exécution …) »,
+  complété de la recette humaine pour un connecteur à fichier Office —, calculé dans le catalogue des connecteurs ; **aucun connecteur
+  n'est vérifié** : aucune entrée ne porte l'attribut, aucun libellé ne change à l'écran ; « vérifié sur un compte réel » reste
+  l'état des fournisseurs. Un connecteur passera à « vérifié » après son exécution hébergée Windows consignée (accord du
+  propriétaire pour chaque exécution facturable) et, pour `file-spreadsheet` et `webdav`, la recette humaine sur Windows 11.
+  Vérifié sous Linux (essais unitaires et e2e) ; aucun essai sous Windows. »
+- **Autres documents de la coordination** : registre : `UC39.libelle-verifie` « intégré » avec l'empreinte du commit d'intégration ;
+  `docs/coordination/ECARTS.md` : aucun ; guide : aucun (rien de visible). **Restent à la coordination, à l'exécution de CF-V et non
+  dans cette partie** : `DELIVERY_PLAN.md:5`, `STATUS.md:86` (au passage d'un connecteur), `FOURNISSEURS.md:104-105`, commentaire de
+  `status.ts` (C-3, annonce P-6 à AP), et `docs/exploitation/RECETTE_CONNECTEURS.md`, dont la session propose le plan [P] : (1)
+  exécution qualifiante (recette hébergée `windows-2022`, installateur NSIS en installation silencieuse, e2e du connecteur sur
+  l'application installée contre son serveur simulé, 0 échec) ; (2) consignation (date `AAAA-MM-JJ`, numéro d'exécution, tête,
+  e2e joués) et écriture de l'attribut dans `catalog/<id>.ts` par la tranche d'exécution ; (3) recette humaine sur Windows 11 (date,
+  auteur) pour `file-spreadsheet`, `webdav` avec un classeur XLSX et un connecteur de coédition ; (4) accord du propriétaire pour
+  chaque exécution facturable, plusieurs connecteurs par exécution.
+- **Commandes de vérification et résultats** (arbre `…/scratchpad/wt-cfv`, `node_modules` en dossier de liens sans `.vite` ni
+  `.vite-temp` ; `TMPDIR=…/scratchpad/cfv/tmp` pour Vitest ; sorties sous `…/scratchpad/cfv/`) :
+  - essai nouveau à la tête (`70434736`, sans le code) : 21 rouges, 6 verts sur 27 (`tete-essai-rouge.txt`) ; ce rouge ne compte pas
+    (critère (4)) ;
+  - code (`1020bc10`) : `connectors-verification` et `connectors-policy` : 40 sur 40 (`vert-essai.txt`) ;
+  - **défauts nommés** : D1 à D23 de la fiche et E1 à E5, E7 de la relecture 5 (M1), joués un à un sur le code construit puis
+    rétablis octet pour octet : **29 rouges sur 29, chacun exactement sur ses cas prévus** ; contrôle de types à 0 sauf D23 (11
+    erreurs, voulu) (`defauts-injectes.md`, `defauts-journal.txt`, `defauts/`) ;
+  - `npm run typecheck` code 0 ; `npm run lint:boundaries` « conformes », code 0 ; `npm run lint:overlaps` « aucun chevauchement
+    trouvé », code 0, bloquants 0 et 0 (`typecheck.txt`, `boundaries.txt`, `overlaps.txt`) ;
+  - essais voisins : les 50 fichiers `tests/{unit,integration,unit-web}/connectors*` et `providers*` (dont `connectors-policy`,
+    `connectors-contract`, `providers-textes`, `connectors-webdav`, `connectors-caldav`, `connectors-mail`, `connectors-source-form`,
+    `connectors-descriptor-source`) : **645 sur 645** (`essais-voisins.txt`) ;
+  - `node scripts/build.mjs` code 0 ; e2e `providers`, `connectors`, `connectors-webdav`, `connectors-mail`, `connectors-sources` :
+    **7 sur 7** (Electron 44.7.0, `TMPDIR` par défaut ; `build.txt`, `e2e.txt`).
+- **Limites et points ouverts laissés** : relecture adverse de la construction à faire ; suite Vitest complète et `npm run verify`
+  non joués (à la coordination, sur l'assemblage) ; aucun essai sous Windows ; aucune exécution hébergée (facturable, accord du
+  propriétaire exécution par exécution) : **aucun connecteur n'est « vérifié »** et aucun ne peut l'être avant son exécution
+  consignée ; `OFFICE_FILE_ENTRIES` est une lecture [P] de Q-CF-B (une entrée de coédition s'y ajoutera par sa tranche) ; la forme
+  `tests/e2e/<nom>.spec.ts` accepte un nom fait de points (`..spec.ts`), sans effet (pas de barre oblique) ; textes de la
+  coordination ci-dessus ; `CLAUDE.md:22` (exception de D-CF-1 pour les connecteurs) au propriétaire ou à la coordination [O].
 
 Gabarit d'une entrée :
 
