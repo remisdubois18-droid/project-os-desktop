@@ -1,4 +1,27 @@
-> **Fiche de conception `sync-documents`, v18.3, à relire** (session de domaine SD, 2026-10-24 au soir). La v18.3 corrige
+> **Fiche de conception `sync-documents`, v18.4, à relire** (session de domaine SD, 2026-10-24 au soir ; **la v18.3 n'est
+> pas encore relue** : la prochaine relecture couvre les deux). Petite révision, sans code : la tranche **`sd-T1c`**
+> (dossier de récupération, D-SD-9 A, UC-42) est **finie et livrée, en attente d'intégration** (`5c63a0f`, `b7298bd`,
+> `b76f36a7`, `a117fb67`, `72854ef2` sur la branche SD ; première relecture hostile refusée, seconde approuvée avec cinq
+> mineurs, corrigés par `72854ef2`) :
+> - **§2.8 et spécification de T1c** : règles retenues par la construction, confrontées au code à `73fc43c9` [V] : forme
+>   `whole` (« valeur entière ») des notes de réunion ; clé `phases.{phaseKey}.plannedEnd` et essai (20 bis) sur chaîne
+>   réelle ; conflit d'une opération reçue laissé ouvert, sans entrée ; dédoublonnage dans les deux sens ; export selon la
+>   règle commune R-41 ; limite du rejeu raté après une transaction validée ; cloison entre comptes limitée à l'affichage,
+>   à l'API et à l'export ; saisies de réunion non classées gardées seulement au journal (demande à T0m) ; essais ajoutés
+>   par les reprises ;
+> - **§3.5** : rangée de livraison de `sd-T1c` (neuf fichiers de code, onze d'essai ; lignes proposées pour le journal des
+>   contrats, `STATUS.md`, le registre et `migrations-frozen.test.ts`, quatre empreintes recalculées [V]) ; écarts écrits
+>   (contrat changé dans un commit de construction, commit PAUSE livré tel quel) ; **condition** : `sd-T3a-f` est encore
+>   « prévu » au registre (l. 343 à `34932a51`) alors qu'intégrée (`fdb6bc69`) : la coordination la marque « intégré »
+>   **avant** d'intégrer `sd-T1c` (demande 12 renouvelée ; demande 23 nouvelle).
+> **Ordre de la session** (§3.3) : **T1c livrée** (en attente d'intégration) → **`sd-FUITE-PC`** (après `uc08-REGEN` sur
+> `documents/service.ts`, demande 13, et après l'intégration de `sd-T1c` sur `recovery-fields.ts`, demande 21) →
+> **`sd-SRV-VERIF`** (après `uc08-LIRE` et la validation du chiffrage).
+> **Questions au propriétaire** : aucune nouvelle ; D-FUITE-1 et D-CH-1 à D-CH-5 restent préparées, non posées (§4.4).
+> Conditions humaines et taille : celles de la v18.3 (ci-dessous), inchangées.
+> Les chemins `/tmp/…` et `/dev/shm/…` cités désignent des sondes ou des témoins de sessions de conception, non conservés.
+>
+> *En-tête de la v18.3 (historique) :* Fiche de conception `sync-documents`, v18.3, à relire (session de domaine SD, 2026-10-24 au soir). La v18.3 corrige
 > le défaut majeur et les mineurs A2 à A6 de la partie (A), et le défaut majeur et les mineurs B2 à B4 de la partie (B),
 > de la relecture hostile de la v18.2 et du chiffrage (tous deux refusés le 2026-10-24 ; texte complet à l'annexe qui
 > suit la section 18 ter ; réponses à la section 18 quater) :
@@ -82,7 +105,15 @@
 > vrais PC (REV-EQ-5 (b) : reporté ; UC-42 non « vérifié »).
 > Les chemins `/tmp/…` et `/dev/shm/…` cités désignent des sondes ou des témoins de sessions de conception, non conservés.
 
-# Fiche de conception `sync-documents` v18.3 : documents et pièces synchronisés par empreinte (UC-42, lot C5)
+# Fiche de conception `sync-documents` v18.4 : documents et pièces synchronisés par empreinte (UC-42, lot C5)
+
+**Lecture de la v18.4** (2026-10-24 au soir, session de domaine SD). Branche `claude/chantier-sd-documents` à `73fc43c9`
+(fusion de la fiche v18.3 et des commits de `sd-T1c` jusqu'à `72854ef2`) [V, `git log`] ; `git fetch --all --prune` :
+intégration `origin/claude/cool-curie-c6snmd` toujours à `34932a51`. La v18.4 ne modifie que cette fiche ; aucun code ;
+les essais ont été rejoués dans un arbre jetable à `73fc43c9` (`node_modules` lié depuis l'arbre de construction de T1c,
+`package-lock.json` identique), retiré ensuite. Sections changées : en-tête (celui de la v18.3 est gardé en historique) ;
+titre ; ce paragraphe ; §0 (découpage, ordre) ; **§2.8** ; §3.1 (introduction, **T1c**, T0m) ; §3.3 (rangée 1) ; §3.5
+(introduction, **rangée de `sd-T1c`**, demandes 12 et 23) ; section 18 quinquies (nouvelle).
 
 **Lecture de la v18.3** (2026-10-24 au soir, session de domaine SD). Arbre principal de la session, branche
 `claude/chantier-sd-documents` à `0a75f449` (fusion de l'intégration `34932a51` dans la branche) [V, `git log -1`] ;
@@ -553,8 +584,8 @@ la liste « Intégrées depuis la v16 » s'arrête à `28479a52` (depuis : T12b 
   total jusqu'à la validation du propriétaire) : intégrées : T1, T1b (à corriger par T1c), T6, **T6b**, **T2b**, **T12**, **T3a**
   (`7129ee55`), **T2c** (`dd69c3ab`), **T12b** (`128724b4` ; documentaire, sans objet pour la construction depuis
   Q-SD-22) et **T3a-f** (`fdb6bc69` ; registre encore « prévu », §3.5 demande 12) ; des fiches voisines, `cf-CF0`,
-  `cf-E1b`, `ap-T0`, `ap-T17` (`bdf95890`), `uc08-E2-b` et `uc08-FRR` (`45794a5`) ; **en construction** : T1c (reprise
-  depuis `2bed432`, non livrée) ; **retirée** : T13s (T13s-O, T13s-C ; Q-SD-22, REV-EQ-1) ; **nouvelle** : `sd-FUITE-PC` ;
+  `cf-E1b`, `ap-T0`, `ap-T17` (`bdf95890`), `uc08-E2-b` et `uc08-FRR` (`45794a5`) ; **livrée, en attente d'intégration** (v18.4) :
+  T1c (`72854ef2`, §3.5 ; v18.3 : en construction) ; **retirée** : T13s (T13s-O, T13s-C ; Q-SD-22, REV-EQ-1) ; **nouvelle** : `sd-FUITE-PC` ;
   **chiffrées** (étape 3 du plan de reprise ; estimations hors total, chiffrage §8 ; v18.3 : la v18.2 écrivait encore
   ici « à chiffrer (…, aucune estimation ici) », relecture de la v18.2, minor A6) : `sd-SRV-VERIF`, `sd-ECRIT-COPIE`,
   `sd-PC-COLLEGUE`, `sd-JETON-PC`, `sd-HEBERGE`, `sd-CERT`, `sd-DOC-ECRAN`, et la première version allégée des documents
@@ -564,11 +595,12 @@ la liste « Intégrées depuis la v16 » s'arrête à `28479a52` (depuis : T12b 
   propriétaire ; **T13 attend l'avis juridique** sur le lien entre le connecteur et un serveur AGPL (condition humaine ;
   T13m n'en dépend que par T13) et des tranches non construites ; `sd-SRV-VERIF` et `sd-ECRIT-COPIE` attendent la
   validation de leur chiffrage par le propriétaire (plan de reprise, (e) 4).
-- **Ordre de la session** (§3.3, **v18.3**) : (1) **T1c**, en construction ; (2) **`sd-FUITE-PC`**, après son moment A
+- **Ordre de la session** (§3.3, **v18.4**) : (1) **T1c**, **livrée** (en attente d'intégration ; la coordination
+  marque d'abord `sd-T3a-f` « intégré », demandes 12 et 23) ; (2) **`sd-FUITE-PC`**, après son moment A
   (D-FUITE-1 posée avant), son tour sur `documents/service.ts` (`uc08-REGEN` d'abord, demande 13) et sur
   `recovery-fields.ts` (après `sd-T1c`, demande 21) ; (3) **`sd-SRV-VERIF`**, après `uc08-LIRE` et la validation de son
   chiffrage ; le chiffrage, corrigé après la relecture hostile, est à relire puis à livrer (demande 20) ; il ne retarde
-  pas la fuite. Ordre de la v18.2 (historique) : le même, sans la file de `recovery-fields.ts`. Ordre de la v18.1 (historique) : (1) **T1c**, en construction (reprise depuis `2bed432`) : elle est la
+  pas la fuite. Ordre de la v18.3 (historique) : le même, T1c en construction. Ordre de la v18.2 (historique) : le même, sans la file de `recovery-fields.ts`. Ordre de la v18.1 (historique) : (1) **T1c**, en construction (reprise depuis `2bed432`) : elle est la
   suivante sur `catalog.ts` et `access.test.ts` (`ap-T17` intégrée `bdf95890` ; registre à `976bcdce`, l. 574) et la
   première sur `recovery-fields.ts` (l. 578) ; elle est **livrée** après sa relecture hostile, et seulement quand
   `sd-T3a-f` est marquée « intégré » au registre avec son empreinte (O-20 ; fusion `fdb6bc69` faite [V], marque à écrire,
@@ -2588,20 +2620,46 @@ choix γ « garder celle du point », ce qui laissait trois retraits sans choix 
     |---|---|---|---|
     | `contents` | K (T1c) | réalignement : contenu du magasin d'une écriture non acceptée et non reportée (version en attente, pièce jointe) | l'octet-fichier, empreinte, nom, taille |
     | `operation` | K (T1c) | réalignement : toute écriture de ce poste dont l'effet n'est, après le report, **ni accepté ni réappliqué** : état `refused` ; état `local` pour toute raison sauf `in-point-state` (`out-of-scope`, `too-large`, `multi-transaction`, `stopped`, `undeclared`, `declared`, `local-path`, `external`, `secret`, `binary`) ; état `interrupted` avec `transactions > 0` ; écriture renvoyable d'un projet gardé dont le réalignement a retiré l'effet (ci-dessous). **Sauf** : méthode classée « sans effet répliqué » dans la liste des champs saisis ; écriture qui a déjà une entrée `refused-value` par son conflit | le libellé de la méthode (catalogue d'accès), le genre et l'identifiant de l'entité, la date, le motif (raison du journal), **les seuls champs déclarés saisis** pour la méthode (ou pour sa méthode désignante, `sync_ops.designated_by`) **que l'opération a réellement écrits** (règle ci-dessous), les identifiants des objets créés, et les **fichiers de ces objets** présents dans la copie d'origine sous un dossier `objectFileDirs` et absents de la copie préparée (copiés sous `files/recovery/<id>/`). **Jamais** un autre champ des paramètres (défaut majeur 4 de la relecture de la v9 ; majeur 1 de la relecture de la v10) |
-    | `refused-value` | K (T1c pour le réalignement) ; K avec le module (T0r pour β et γ) | réalignement : chaque `sync_conflicts` ouvert, ou résolu par « prendre acte », d'un projet gardé dont la valeur du poste diffère de l'état servi ; réception d'une écriture qui recouvre une saisie refusée (β) ; « garder celle du point » (γ) | les champs `mine` (clé, valeur saisie), le genre et l'identifiant de l'entité, le motif ; **jamais** `theirs` |
+    | `refused-value` | K (T1c pour le réalignement) ; K avec le module (T0r pour β et γ) | réalignement : chaque `sync_conflicts` ouvert, ou résolu par « prendre acte », d'un projet gardé dont la valeur du poste diffère de l'état servi **et dont l'opération est une écriture de ce poste** (présente au journal `sync_ops` de la copie d'origine, avec un compte ; v18.4) ; réception d'une écriture qui recouvre une saisie refusée (β) ; « garder celle du point » (γ) | les champs `mine` (clé, valeur saisie), le genre et l'identifiant de l'entité, le motif ; **jamais** `theirs` |
     | `station-row` | K (T1d) pour chaque module qui déclare `recoverableStation` | réalignement : ligne d'une table propre au poste déclarée, d'un projet perdu (au lieu de son retrait, étape 6) | la ligne (colonnes déclarées), le compte auteur |
     | `working-copy` | FORMATS (T2) par `recoverableStation` | réalignement : copie de travail modifiée et non enregistrée d'un projet perdu | l'octet-fichier |
     | `document` | FORMATS (T3c) | « garder celle du point » d'un document créé puis refusé | copie de travail, versions en attente, métadonnées |
 
     Le conflit reporté par le réalignement est marqué résolu (`resolution` = `realigned`, avec l'identifiant de l'entrée du
     dossier) : l'écran du journal dit « valeur du point rétablie ; votre valeur est dans le dossier de récupération ».
+    **v18.4** (reprise de T1c, majeur 3 de sa relecture) [V, `sync/recovery.ts:334-340`] : un conflit d'une opération
+    **reçue** (proposition acceptée au point, non appliquée ici : conflit sans compte, opération absente du journal
+    `sync_ops` de ce poste) n'est pas un travail de ce poste jamais accepté : sa valeur `mine` est la valeur en place,
+    peut-être une valeur du point ; il reste reporté et **ouvert**, présenté et arbitrable comme avant T1c, **sans
+    entrée** (essai (14 ter), `tests/integration/sync-dossier-recuperation.test.ts:593`). Une saisie de ce poste sur la
+    même clé a son propre chemin (écriture refusée : son conflit, au compte de son auteur, donne une `refused-value` ;
+    écriture en attente : réappliquée). Le texte du conflit `realigned` est présenté dans le dossier, sur la page de
+    synchronisation, avec « Consulter la valeur gardée » (`RecoveryFolder.tsx:144-167`, rendu `:244`), et non dans la
+    liste des conflits du journal : emplacement et libellé à fixer par U [P] (O5 de la seconde relecture de T1c).
   - **Liste des champs saisis** (K, T1c, `src/backend/modules/sync/recovery-fields.ts` ; majeur 1 de la relecture de la
     v10 ; mécanisme demandé aussi par `assistants-projet-admin`, O-4 (d)) [P] :
     - une entrée par méthode : `{ fields: string[] }` (chemins des champs **saisis par la personne**, par exemple
       `title`, `fields.*`, `comment`, `reserves`, `label`), ou `{ fields: [], counts?: string[] }` (rien de saisi :
       libellé, date, motif et, au plus, le **nombre** d'éléments d'un tableau, comme `proposals` d'
       `assistantProposals.publish`), ou `'no-replicated-effect'` (méthode qui n'écrit que des tables propres au poste,
-      avec sa raison écrite) ;
+      avec sa raison écrite) ; **ou forme `whole`** (« valeur entière » ; v18.4, reprise de T1c, majeur 2 de sa
+      relecture) [V, `sync/recovery-fields.ts:18-23, 57, 65`] : méthode dont l'événement ne porte qu'un résumé (pas de
+      changements par clé), qui écrit tel quel le paramètre saisi (normalisation déclarée) et n'écrit rien quand tous ses
+      paramètres écrits (`writes`) égalent la valeur en place ; un champ est versé **seulement si l'opération a écrit**
+      (`sync_ops.transactions > 0`) **et s'il est le seul paramètre de `writes` présent** (`recovery-fields.ts:346-353`) ;
+      plusieurs paramètres écrits présents : rien n'est versé (l'un d'eux peut être la valeur en place, renvoyée telle
+      quelle). Une transaction n'est comptée que si elle a écrit l'historique ou des lignes (`workspace/session.ts:264,
+      285`) ; les deux méthodes classées sortent sans écrire quand tout est égal (`meetings/service.ts:584`, `:690`).
+      Classées ainsi : `meetings.updateNotes` (`generalNotes` ; `recovery-fields.ts:121`) et `meetings.updateAgendaPoint`
+      (`title` normalisé `trim`, `notes` ; `writes` : `title`, `notes`, `uncertain` ; `:124`). Chaque appel des écrans à
+      une méthode `whole` porte **exactement un** paramètre écrit (`SessionPanel.tsx:35, 41, 70`,
+      `PreparationPanel.tsx:30`) ; l'essai de garde (16b-src) est étendu en conséquence
+      (`tests/unit/recovery-fields-ecrans.test.ts:127-147` : liste des méthodes `whole` épinglée, tous les écrans de
+      `src/renderer` relus, rouge si un appel porte deux paramètres écrits ou aucun). **Limite** :
+      `meetings.saveMinutesDraft` (texte fusionné, sections non changées possibles), `meetings.updateParticipant` et
+      `meetings.setMeetingType` restent `{ fields: [] }` (`none()` dans le code, `recovery-fields.ts:138, 128, 119`) :
+      leur texte saisi n'est gardé **qu'au journal** (`sync_ops.params`), pas au dossier ; **demande à T0m** : des
+      événements des réunions qui portent leurs changements par clé, pour les classer `update` (§3.1, T0m) ;
     - une opération désignée prend les champs de sa **méthode désignante** (`sync_ops.designated_by`, colonne de T0) :
       `applyDivergence` déclare `{ fields: [] }`, car la valeur reportée est lue dans une version du document ; ses
       opérations désignées `items.update` et `projects.update` ne versent donc aucune valeur ;
@@ -2620,6 +2678,10 @@ choix γ « garder celle du point », ce qui laissait trois retraits sans choix 
         v12) ; l'essai de structure (20) refuse une clé paramétrée dont le paramètre n'existe pas dans le schéma ;
         `assignRole` n'a pas de `params.id` : ses changements viennent de la seule entité notifiée qui n'est pas un objet
         (`changesOf`, `sync/service.ts:1236-1257` ; ici le projet), ce que l'essai (13) vérifie [H, non sondé] ;
+        **v18.4** (reprise de T1c, majeur 1 de sa relecture) [V] : `phases.plan` déclare
+        `{ path: 'plannedEnd', key: 'phases.{phaseKey}.plannedEnd' }` (`sync/recovery-fields.ts:101`), la clé que le
+        module écrit (`modules/core/phases.ts:263`) ; la première construction déclarait la clé par défaut `plannedEnd`,
+        jamais écrite : la date saisie n'était jamais gardée ; essais (13 ter) et (20 bis) ;
       - **normalisation** : une méthode peut normaliser la valeur avant de l'écrire (`trim` du titre, `core/items.ts:264` ;
         du nom, du code et de la description, `core/projects.ts:291-293` ; de la personne, `core/phases.ts:197`). Chaque
         champ `update` déclare la normalisation de sa méthode (`normalize: 'trim'` ou `'trim-empty-null'`) ; une clé ne
@@ -2644,6 +2706,10 @@ choix γ « garder celle du point », ce qui laissait trois retraits sans choix 
       `undeclared` ou `local-path`, et versées au dossier : au moins `documents.importFile`, `create`, champ `title`)
       n'est pas classée ; un champ déclaré n'existe pas dans le schéma des paramètres de la méthode ; (à partir de T0) un
       champ déclaré saisi figure dans `pinnedFields` de la méthode ; (à partir de T0n) il figure dans `pointFields` ;
+      **(20 bis)** (v18.4, majeur 1 de la relecture de T1c) [V, `tests/integration/sync-dossier-recuperation.test.ts:863`] :
+      chaîne réelle : chacune des neuf méthodes `update` de la liste est exécutée, la clé déclarée de chaque champ doit
+      figurer dans `sync_ops.changes` et la valeur être versée ; rouge aussi si une méthode `update` est ajoutée sans
+      recette (l'essai (20) ne compare que le schéma des paramètres, pas les clés réellement écrites) ;
     - chaque tranche qui ajoute une méthode captée la classe dans la même tranche (T0n, T0j, T0m, T3, T4, T4p, T7, T8, CF8
       de la fiche `connecteurs`, T14 d'`assistants-projet-admin`), comme l'inventaire de R-ECR-7a ; le fichier est partagé
       dans l'ordre du §3.2 ;
@@ -2685,6 +2751,14 @@ choix γ « garder celle du point », ce qui laissait trois retraits sans choix 
         marque **reste**, l'échec est consigné (ligne `own` de `sync_received` passée à `failed` avec son motif) et compté
         dans « reçue(s) non appliquée(s) ici », l'entrée est annotée `outcome = 'replay-failed'` avec le motif ; rien n'est
         retiré ; le tirage suivant ne la sert plus (`last_seq` avancé) : l'effet reste absent, comme le dit l'entrée ;
+        **v18.4** (reprise de T1c, mineur 3 de ses deux relectures) [V, `sync/service.ts:1359-1368`, `:3036-3043`] : la
+        marque est levée et l'entrée annotée `retained` **dans la transaction du rejeu** (`receiveInReplay`) ; un arrêt
+        entre le rejeu et la suite du tirage ne la fait donc jamais rejouer (au tirage suivant, elle est « connue » ; essai
+        (16j)). « La marque reste » ne vaut que pour un rejeu qui échoue **avant** toute transaction validée. Un rejeu qui
+        échoue **après** une transaction validée (aucun module ne le produit aujourd'hui : une opération servie a une seule
+        transaction, `core/sync/journal.ts:38`) laisse la marque levée, `sync_received` à `failed` et l'entrée annotée
+        « rejeu raté » : **jamais un second rejeu** ; l'effet peut être en partie appliqué ici, il est au point (limite
+        écrite ; la garde qui remettait la marque aurait fait rejouer une transaction déjà appliquée : retirée) ;
       - `duplicate` dont l'original est `applied` et dont le numéro `seq` rendu par le point est au plus le dernier numéro
         tiré (`last_seq`) : son effet est déjà dans l'état servi ; **rien n'est appliqué** ; la marque est levée ;
         `outcome = 'retained-elsewhere'` (« déjà retenue par l'équipe, envoyée depuis un autre dossier ») ;
@@ -2708,6 +2782,12 @@ choix γ « garder celle du point », ce qui laissait trois retraits sans choix 
     retiré » et « objet de ce projet » (R-48 : « chaque poste ne reçoit que les projets qu'il peut lire », SEC-B-17). Un
     titre ou un nom **que la personne a elle-même saisi** (création, renommage) est une saisie comme une autre : il est
     gardé, montré à elle seule et exporté. L'export JSON ne contient que la ligne stockée, donc aucune donnée du point.
+    **Limite** (v18.4, mineur 7 de la relecture de T1c) [V] : la cloison entre comptes d'un même poste est une cloison
+    de **présentation** (API, écran, export) ; sur le disque, `files/recovery/` est commun aux comptes, qui partagent
+    l'utilisateur du système ; « Ouvrir le fichier gardé » d'une entrée ouvre son chemin (`shell.openPath`,
+    `RecoveryFolder.tsx:253-254` ; chemin rendu par `sync/recovery.ts:674`), pour une écriture son dossier dans le
+    gestionnaire de fichiers, d'où les entrées des autres comptes sont atteignables ; seules les pièces `contents` sont
+    en lecture seule (`recovery.ts:545`). Une cloison réelle (chiffrement par compte) serait une autre décision [O].
     **Regroupement à l'écran** [P] : les entrées `operation` d'une même méthode, d'un même projet et d'un même jour sont
     montrées sur une seule ligne dépliable (« 12 synchronisations du connecteur « Tableur RH », le 19 octobre ») ; le
     stockage reste une entrée par opération (dédoublonnage, export, effacement une à une ou par groupe). Fréquence réelle
@@ -2724,12 +2804,29 @@ choix γ « garder celle du point », ce qui laissait trois retraits sans choix 
     (`sync.*`, `STATION_METHOD_PATTERNS`) : jamais captées.
   - **Dédoublonnage** : une écriture `refused` ou `out-of-scope` reste au journal et passerait à chaque réalignement. La
     clé unique (`origin_operation_id`, `kind`, `item_key`) et l'insertion « si absente » versent chaque entrée une seule
-    fois ; une entrée effacée garde sa ligne vide (`erased_at`) et n'est pas versée de nouveau.
+    fois ; une entrée effacée garde sa ligne vide (`erased_at`) et n'est pas versée de nouveau. **v18.4** (reprise de
+    T1c : bloquant 1 de sa relecture, minor 1 de la seconde) [V, `sync/recovery.ts:349`, `:404`, `:416-417`] : **une
+    seule entrée par écriture, dans les deux sens**, lu dans la table de la copie préparée (entrée d'un réalignement
+    précédent reportée, **ligne effacée comprise**), pas seulement dans les conflits relus : une écriture qui a une
+    entrée `refused-value` ne reçoit pas d'entrée `operation`, et une écriture qui a une entrée `operation` ne reçoit pas
+    d'entrée `refused-value` ; son conflit est alors laissé tel quel (ouvert, ou pris en acte), sans `realigned`. Essais
+    (17 bis) et (17 ter) (`tests/integration/sync-dossier-recuperation.test.ts:538`, `:561`).
   - **Actions de la personne** : consulter (fichier ouvert en lecture seule ; écriture lue en texte), **exporter** (fichier
-    pour un `contents`, JSON lisible pour une écriture ou une valeur, vers un dossier qu'elle choisit), **effacer** (une
+    pour un `contents`, JSON lisible pour une écriture ou une valeur, vers un dossier qu'elle choisit, selon la règle
+    commune des exports ci-dessous), **effacer** (une
     entrée ou tout, avec confirmation, irréversible). Aucune autre purge, automatique ou non (R-14 : « aucune purge
     automatique sans choix explicite »). Rien ne se réapplique tout seul si l'accès revient (« hors de votre portée » reste
     une écriture jamais renvoyée, `realign.ts:851-866`).
+  - **Export** (v18.4, reprise de T1c, majeur 4 de sa relecture ; minor 2 de la seconde) [V, `sync/recovery.ts:686-724`,
+    `:779-799`] : règle commune des exports (R-41, V7-08, `util/export-target.ts`) : chemin complet d'un dossier
+    existant (`sync.recoveryExport.destination`, 1024 caractères au plus, `api/sync.ts:534-538`, comme `filePath` de
+    `api/backup.ts:14`) ; **jamais dans le dossier de l'espace ouvert** (chemin réel, même à travers un lien :
+    `VALIDATION`) ; nom libre « nom (n) », **jamais un remplacement** : un nom pris par une entrée existante, lien pendant
+    compris, est testé par `lstat` et jamais suivi ; chaque fichier contrôlé par `prepareExportTarget` puis créé de façon
+    atomique (`writeExportFile`, `copyExportFile`, `copyFileAtomic`) ; un lien dans un fichier ou un dossier gardé est
+    refusé (`CONFLICT`) ; **tout est contrôlé avant la première écriture**. Essais (3 bis) et (3 ter)
+    (`tests/integration/sync-dossier-recuperation.test.ts:419`, `:354`). Un nom déjà pris donne un nom libre plutôt qu'un
+    `CONFLICT` (les noms sont choisis par le logiciel ; choix de la construction, approuvé par la seconde relecture).
   - **Place** : le dossier compte dans l'espace du poste ; l'écran dit sa taille.
 - **Règle du report du magasin** (reprise par T1b, §2.8 de la v7) : un contenu de `files/.contents` est reporté s'il est
   désigné (a) par une ligne de la copie préparée ; (b) par une ligne de la copie d'origine dont le projet est gardé ;
@@ -3265,11 +3362,16 @@ fusionnée dans la branche d'intégration par `128724b4`) et **T3a-f** (`3fc1dfe
 **v18.1** : T12b et T3a-f sont **intégrées** (`128724b4`, `fdb6bc69` ; registre « prévu » pour T3a-f, §3.5 demande 12) ;
 T1c est en construction ; **T13s est retirée** ; **`sd-FUITE-PC`** et les **tranches à chiffrer** de la revue du
 2026-10-20 sont nouvelles (après T3a-f). **v18.2** : `sd-FUITE-PC` est reconçue selon Q-SD-24 ; les tranches de la
-revue sont **chiffrées** (chiffrage du 2026-10-23, intégré par renvoi).
+revue sont **chiffrées** (chiffrage du 2026-10-23, intégré par renvoi). **v18.4** : **T1c est livrée** (`72854ef2`, en
+attente d'intégration ; §3.5).
 
-**T1c — Dossier de récupération** (nouvelle ; K ; D-SD-9 A ; **en construction** depuis le 2026-10-20, reprise le
+**T1c — Dossier de récupération** (nouvelle ; K ; D-SD-9 A ; **livrée le 2026-10-24, en attente d'intégration** (v18.4 :
+`5c63a0f`, `b7298bd`, `b76f36a7`, `a117fb67`, `72854ef2` ; rangée du §3.5) ; construite depuis le 2026-10-20, reprise le
 2026-10-23 depuis `2bed432` dans un arbre isolé ; **condition unique de livraison** (v18.1, mineur 2 de la relecture de
-la v18, O-20) : relecture hostile approuvée **et** `sd-T3a-f` marquée « intégré » au registre avec son empreinte ; §3.3)
+la v18, O-20) : relecture hostile approuvée **et** `sd-T3a-f` marquée « intégré » au registre avec son empreinte ; §3.3 ;
+**v18.4** : la relecture est approuvée (seconde relecture hostile du 2026-10-24, cinq mineurs corrigés par `72854ef2`) ;
+la marque de `sd-T3a-f` manque encore (registre l. 343 et 626 à `34932a51`) [V] : la tranche est remise à la
+coordination, qui écrit cette marque **avant** le moment C (intégration) de `sd-T1c`, demandes 12 et 23)
 - Contenu (§2.8) :
   - table `sync_recovery_items` et dossier `files/recovery/` (§2.3), **déclarés dans `stationTables` et `stationFileDirs`
     du module `sync`** (`sync/index.ts:849-871`), reportés entiers au réalignement avec les tables `sync_*` (hors étape 6) ;
@@ -3285,7 +3387,9 @@ la v18, O-20) : relecture hostile approuvée **et** `sd-T3a-f` marquée « inté
     normalisation déclarée (`trim`, `trim-empty-null`) ; **un champ n'est versé que si l'opération l'a réellement écrit**
     (entité créée, ou clé de `sync_ops.changes` avec `normalize(before)` ≠ `after` ; `before` jamais versé) ; une opération désignée prend les
     champs de sa méthode désignante (à partir de T0, qui ajoute `sync_ops.designated_by`) ; `connectors.*` classé méthode
-    par méthode selon ses tables ;
+    par méthode selon ses tables ; **v18.4** (§2.8) : forme `whole` (`meetings.updateNotes`,
+    `meetings.updateAgendaPoint`) ; `phases.plan` à la clé `phases.{phaseKey}.plannedEnd` ; saisies de
+    `meetings.saveMinutesDraft`, `updateParticipant` et `setMeetingType` gardées au journal seulement (demande à T0m) ;
   - **travail sans fichier et écritures locales** : pour chaque écriture de ce poste dont l'effet n'est ni accepté ni
     réappliqué après le report (`refused` ; `local` sauf `in-point-state` ; `interrupted` avec `transactions > 0` ; projet
     perdu **ou gardé**), une entrée `operation` lisible : libellé de la méthode, genre et identifiant de l'entité, date,
@@ -3297,17 +3401,25 @@ la v18, O-20) : relecture hostile approuvée **et** `sd-T3a-f` marquée « inté
     appliqué au tirage seulement si le point sert l'opération (`applied`, ou `duplicate` d'origine `applied` dont le
     `seq` dépasse le dernier tiré), marque levée sans rien appliquer sur un `duplicate` déjà dans l'état servi ou sur un
     refus ; **rejeu raté au tirage : marque gardée, échec consigné (`sync_received` à `failed`, motif) et compté « reçue
-    non appliquée », entrée annotée `replay-failed`** ; entrée annotée (`outcome`), jamais retirée ;
+    non appliquée », entrée annotée `replay-failed`** ; entrée annotée (`outcome`), jamais retirée ; **v18.4** (§2.8) :
+    marque levée et entrée annotée dans la transaction du rejeu ; « marque gardée » seulement pour un rejeu qui échoue
+    avant toute transaction validée ; après une transaction validée (aucun module aujourd'hui) : marque levée,
+    `failed`, « rejeu raté », jamais un second rejeu ;
   - **valeurs gardées** : pour chaque `sync_conflicts` ouvert, ou résolu par « prendre acte », d'un projet gardé dont la
     valeur du poste diffère de l'état servi, une entrée `refused-value` (champs `mine` seulement) ; le conflit reporté est
-    marqué résolu `realigned` (valeur nouvelle de `resolution`, type à `sync/service.ts:4149`) avec l'identifiant de
-    l'entrée ;
+    marqué résolu `realigned` (valeur nouvelle de `resolution`, type à `sync/service.ts:4149` ; `:4276` à `73fc43c9`) avec
+    l'identifiant de l'entrée ; **v18.4** (§2.8) : seulement pour un conflit dont l'opération est une écriture de ce poste
+    (conflit d'une opération reçue : reporté et ouvert, sans entrée) ; une seule entrée par écriture, dans les deux sens,
+    lu dans la table (ligne effacée comprise) ;
   - écriture du dossier **avant** l'échange des copies, réalignement arrêté si elle échoue ; méthodes
     `sync.recoveryList`, `sync.recoveryOpen`, `sync.recoveryExport`, `sync.recoveryErase`, **déclarées `always` dans
     `core/access/catalog.ts`** (motif écrit ; plafond de `tests/unit/access.test.ts:108` relevé de 61 à 65), qui ne servent
     que les entrées du compte choisi ; écran « Travail non retenu par l'équipe », entrées regroupées par méthode, projet
     et jour ; bilan « N élément(s) … gardé(s) dans le dossier de récupération » ; nom du projet et titre de l'objet en
-    place lus à l'affichage, seulement si le compte les lit encore.
+    place lus à l'affichage, seulement si le compte les lit encore. **v18.4** (§2.8) : export selon la règle commune des
+    exports (R-41 ; `destination` de 1024 caractères au plus) ; cloison entre comptes de présentation seulement (API,
+    écran, export ; limite écrite) ; conflit `realigned` présenté dans le dossier, avec « Consulter la valeur gardée » ;
+    dossier présenté aussi après une sortie d'équipe s'il n'est pas vide.
   - T1c **ne touche pas `types.ts`** : la liste des champs saisis est un fichier de K ; la déclaration
     `recoverableStation` est la tranche T1d ; `pinnedFields` (T0) et `pointFields` (T0n) sont ajoutés à l'essai de
     structure par ces tranches.
@@ -3320,6 +3432,17 @@ la v18, O-20) : relecture hostile approuvée **et** `sd-T3a-f` marquée « inté
   `tests/integration/recovery-fields-inventory.test.ts`, `tests/unit/recovery-fields-ecrans.test.ts` ; à l'intégration,
   l'entrée de la nouvelle migration de `sync` (après `sync.0015_received_account`, `sync/index.ts:290`) dans la liste
   `INTEGRATED` de `tests/unit/migrations-frozen.test.ts` (l. 126 ; règle 11 des chantiers, en tête du fichier).
+  **v18.4, fichiers réels** [V, `git show --stat` des cinq commits] : code (9) : `sync/{recovery,recovery-fields}.ts`
+  (nouveaux), `sync/{realign,service,index}.ts` (migration `sync.0016_recovery`, `sync/index.ts:313` ; déclarations
+  propres au poste `:872-899`), `api/sync.ts`, `catalog.ts`, `RecoveryFolder.tsx` (nouveau), `SyncPage.tsx` ; **`station.ts`
+  n'est pas touché** ; essais (11) : `tests/unit/access.test.ts` (`:108-112`), `tests/integration/sync-dossier-recuperation.test.ts`,
+  `-renvoi.test.ts`, `-echec.test.ts`, `tests/integration/recovery-fields-inventory.test.ts`,
+  `tests/unit/recovery-fields-ecrans.test.ts`, `tests/unit-web/sync-dossier-recuperation-{ecran,page}.test.ts` (l'essai
+  d'écran importe `RecoveryFolder.tsx` : hors de `tests/integration`, dont le projet de `typecheck` n'a pas de DOM),
+  `tests/e2e/sync-dossier-recuperation.spec.ts`, et deux essais de T1b adaptés (`contentsUnsentDropped` → `recovered`,
+  `b7298bd`) : `tests/integration/sync-realign-sauvegardes-magasin.test.ts` et `tests/unit/realign-magasin-sauvegardes.test.ts`,
+  **hors de la zone SD** (essais `sync*`, registre l. 88) : à inscrire (§3.5, demande 23). L'entrée de la migration va
+  après `sync.0015_received_account` (`migrations-frozen.test.ts:234, 261, 277` à `34932a51`).
 - Essais : (1) pièce jointe en attente d'un projet perdu : contenu dans le dossier, plus de `contentsUnsentDropped` (le
   contenu est compté retiré à la tête [V, lecture de `realign.ts:631`]) ; (2) écriture du dossier impossible (disque
   plein, droit) : réalignement arrêté, copie d'origine entière ; (3) exporter : octets égaux, empreinte égale ; JSON lisible
@@ -3384,7 +3507,27 @@ la v18, O-20) : relecture hostile approuvée **et** `sd-T3a-f` marquée « inté
   paramétrée nomme un paramètre absent, ou si une entrée `update` n'a pas de clé de changement** ; **(21) écran : douze entrées `operation` d'une
   même méthode de connecteur, d'un même projet et d'un même jour sont présentées sur une ligne dépliable ; effacer le
   groupe retire les douze ; l'export les garde une à une**.
-- Terminé quand : (1) à (21) verts sur l'assemblage, (16i) compris ; suites `sync-realign*`, `sync-etat-reduit*`,
+  **v18.4, essais ajoutés par les reprises** (relectures hostiles de T1c) [V, titres et lignes à `73fc43c9`, fichier
+  `tests/integration/sync-dossier-recuperation.test.ts` sauf mention] : **(3 bis)** export selon R-41 : destination dans
+  l'espace, dans `files/` ou par un lien vers l'espace, chemin relatif : `VALIDATION`, arbre de l'espace inchangé ; lien
+  pendant au nom : jamais suivi, nom libre ; export répété : « (3) », rien remplacé ; lien à la place d'un fichier gardé :
+  `CONFLICT` (`:419`) ; **(3 ter)** lien dans le dossier gardé d'une écriture : `CONFLICT`, destination vide (`:354`) ;
+  **(13 bis)** textes des réunions d'un projet perdu, par les écrans réels : notes générales et notes d'un point gardées ;
+  appel `{ titre en place, notes }` : rien versé ; titre seul : titre `trim` versé (`:373`) ; **(13 ter)** date d'un jalon
+  (`phases.plan`) d'un projet perdu gardée (`:402`) ; **(14 ter)** conflit d'une opération reçue puis réalignement : aucune
+  entrée, conflit ouvert et présenté (`:593`) ; **(16h bis)** doublon dont le numéro dépasse le dernier tiré : marque
+  gardée au renvoi, effet appliqué au tirage, « retenue ailleurs » (`sync-dossier-recuperation-renvoi.test.ts:287`) ;
+  **(16j)** arrêt simulé entre le rejeu et la suite du tirage : jamais un second rejeu (`…-renvoi.test.ts:308`) ;
+  **(16k)** entrée déjà versée, écriture acceptée ensuite : annotée « retenue », jamais retirée (`:743`) ; **(17 bis)** et
+  **(17 ter)** dédoublonnage dans les deux sens, après effacement rien de versé (`:538`, `:561`) ; **(20 bis)** chaîne
+  réelle des neuf méthodes `update` (`:863`) ; **(16b-src)** étendu à la forme `whole`
+  (`tests/unit/recovery-fields-ecrans.test.ts:127-147`) ; écran : `tests/unit-web/sync-dossier-recuperation-ecran.test.ts`
+  ((21)) et `tests/unit-web/sync-dossier-recuperation-page.test.ts` (`SyncPage` entière : dossier après une sortie
+  d'équipe, rien en mode individuel sans entrée, conflit `realigned` ; `:90, 102, 108`) ; parcours
+  `tests/e2e/sync-dossier-recuperation.spec.ts`. Simulations : (2) par un chemin trop long (`ENAMETOOLONG`, Linux ; disque
+  plein non essayé) ; (16i) par un déclencheur SQLite témoin ; (16j) par une erreur levée à la transaction qui suit le
+  rejeu (pas un arrêt du processus).
+- Terminé quand : (1) à (21) verts sur l'assemblage, (16i) compris, et les essais ajoutés par la v18.4 ; suites `sync-realign*`, `sync-etat-reduit*`,
   `sync-replication*`, `backup*`, `access*` vertes ; essais de réalignement de `cf-E1b` rejoués si elle est intégrée avant
   (registre).
 - Dépend de : T1b intégrée. Aucune décision du propriétaire (D-SD-9 A). **Après T3a sur `sync/service.ts`** (fichier
@@ -3435,6 +3578,19 @@ la v18, O-20) : relecture hostile approuvée **et** `sd-T3a-f` marquée « inté
       point 31) ;
   - **essai à deux vrais PC** : reporté jusqu'au matériel (REV-EQ-5 (b)) ; UC-42 n'est pas « vérifié » (B3 maintenu) ;
     T1c se vérifie, comme les tranches précédentes, sur des PC simulés et, à la recette, sur Windows loué.
+  **v18.4 (livraison)** :
+  - **REV-EQ-5 (e)** : écart inchangé : T1c ne verse une écriture refusée qu'**au réalignement** ; le versement **au refus
+    même** est T0r (avec `sd-ECRIT-COPIE` pour la copie partielle) ; aujourd'hui, une écriture refusée sans réalignement
+    reste au journal (`sync.journal`, avec son motif) et dans les conflits quand le point en décrit un ;
+  - **commits PAUSE** : la v18.1 écrivait « ne sont pas livrés tels quels » ; ils le sont : `b7298bd` (titre porteur de
+    `sd-T1c`) est livré tel quel, ses fichiers de travail `pause-2026-10-20/sd-T1c/scratch/` étant retirés par `b76f36a7` ;
+    historique non réécrit (écart écrit, §3.5) ;
+  - **contrat** : écart au §2.12 écrit à la rangée du §3.5 (`destination` passée à 1024 caractères dans `a117fb67`) ;
+  - **observations non corrigées** (relectures, sans correction exigée) : O1 (conflit né du rejeu d'une écriture de ce
+    poste : sa valeur `mine`, peut-être d'un autre compte du poste, est rangée chez l'auteur de l'opération) ; O2 (nom
+    exporté fait du début de l'identifiant, un horodatage) ; O3 (consultation qui ne renvoie pas à `saisie.json`) ; O4
+    (`RealignedConflicts` lit au plus 200 conflits résolus) ; observations O1 et O2 de la première relecture (écriture
+    arbitrée « garder la mienne » qui reçoit une entrée « non retenu » ; `totalBytes` sans `saisie.json`) [O].
 
 **T1d — Tables propres au poste versées au dossier, ou gardées** (nouvelle ; COORD pour le contrat, K ; D-SD-9 A ;
 D-AP-1, D-AP-2)
@@ -3659,7 +3815,12 @@ l'appel au retour ; majeur 2 de la relecture de la v10 ; **D-SD-16 A [D]**)
   essais (ix) et (x) ; **A2 et A3** : `meetings.updateAgendaPoint` et `meetings.updateNotes` écrivent des événements qui
   portent leurs `changes` par clé et notifient le point d'ordre du jour (ou la réunion) comme entité, pour que la
   détection de T6 les voie (`sync-capacites-equipe.test.ts:1005-1027`) ; classement des méthodes des réunions dans la
-  liste des champs saisis ; `meeting_minutes_drafts` reste hors de cette fiche (§2.16).
+  liste des champs saisis ; `meeting_minutes_drafts` reste hors de cette fiche (§2.16). **v18.4** (demande de T1c,
+  §2.8, forme `whole`) : avec A2 et A3, T0m reclasse `meetings.updateNotes` et `meetings.updateAgendaPoint` de `whole`
+  en `update` (clés écrites) ; elle porte aussi les changements par clé de `meetings.updateParticipant` et
+  `meetings.setMeetingType` et les classe `update` (aujourd'hui `{ fields: [] }` : saisie gardée au journal seulement) ;
+  chaque méthode reclassée reçoit sa recette dans l'essai (20 bis) ; `meetings.saveMinutesDraft` (brouillon fusionné,
+  `meeting_minutes_drafts`) reste `{ fields: [] }` tant que ce brouillon est hors de la fiche [O].
 - **Sous-tranche T0m-p — publication d'un compte rendu** (D-SD-16 A [D]) : `publishMinutes` (`:1340-1362`, ligne figée,
   version et sections lues sur le poste) suit la même règle que T0j : à l'appel, contrôles complets (dont le motif d'une
   version suivante, `:1349-1351`) et ligne `meeting_pending_publications` ; sections portées (`pinParams` ; `pinnedFields` :
@@ -5735,11 +5896,11 @@ d'intégration par `128724b4`) et **T3a-f** (`3fc1dfe`, `c76c0dd`, en attente d'
 **intégrées** (`128724b4`, `fdb6bc69`).
 
 **Ordre de la session à la reprise** (v18.1 ; **v18.2** : rangée 2 recentrée selon le plan, rangée 3 refaite ; **v18.3** :
-rangées 2 et 3 mises à jour après la relecture de la v18.2 ; plan de reprise, l. 67-68 ; consigne de la session) :
+rangées 2 et 3 mises à jour après la relecture de la v18.2 ; **v18.4** : rangée 1 livrée ; plan de reprise, l. 67-68 ; consigne de la session) :
 
 | Ordre | Travail | Fichiers | Décision ouverte ? | Intégrable seule | Essais qui peuvent échouer |
 |---|---|---|---|---|---|
-| 1 | **T1c** (K), en construction ; **livraison** après sa relecture hostile **et** la marque « intégré » de `sd-T3a-f` au registre (O-20 ; §3.5, demande 12) | ceux de la rangée de la v18 ci-dessous | aucune | oui (rangée de la v18) | ceux de la rangée de la v18 |
+| 1 | **T1c** (K), **livrée** (v18.4 : `72854ef2`, en attente d'intégration ; seconde relecture hostile approuvée le 2026-10-24, cinq mineurs corrigés) ; **intégration** par la coordination après la marque « intégré » de `sd-T3a-f` au registre (O-20 ; §3.5, demandes 12 et 23) ; v18.3 : en construction | fichiers réels au §3.1 (T1c, v18.4) et à la rangée du §3.5 : ceux de la rangée de la v18 ci-dessous, sans `station.ts`, plus les essais `unit-web`, e2e et les deux essais de T1b adaptés | aucune | oui (rangée de la v18) ; fusion à blanc sur `34932a51` sans conflit [V] | ceux de la rangée de la v18, et ceux ajoutés par les reprises (§3.1) |
 | 2 | **Chiffrage** (étape 3 du plan de reprise : « chiffrage REV-DR-6, 7, 9 », c'est-à-dire `sd-SRV-VERIF` et `sd-ECRIT-COPIE`) : **fait** le 2026-10-23 (`4a7e33c3`), **relu** le 2026-10-24 (v18.2), **refusé** par la relecture hostile demandée par la coordination (REP-20261024, §3) et **corrigé** (v18.3 : D-CH-1 et D-CH-2 exclusives, coût « avant la sortie » tout compris, files du registre à `34932a51`, archive de SAV, D-CH-3 à choix multiple, D-CH-5), **à relire**, puis **à livrer** à la coordination (§3.5, demande 20), validé par le propriétaire avant toute construction de ces deux tranches (plan, (e) 4). **v18.2** (relecture de la v18.1, mineur 7) : la v18.1 chiffrait huit sujets **avant** `sd-FUITE-PC` ; le plan ne met avant la fuite que REV-DR-6, 7 et 9 ; les autres sujets (`sd-PC-COLLEGUE`, `sd-JETON-PC`, `sd-HEBERGE`, `sd-CERT`, `sd-DOC-ECRAN`, version allégée) sont chiffrés dans le même document, déjà fait : ils ne retardent pas `sd-FUITE-PC` ; la version allégée est **présentée au propriétaire par la coordination**, et rien n'est retiré de D-SD-0 sans son accord (D-CH-2) | `docs/conception/propositions-2026-10-17/sync-documents-chiffrage-2026-10-23.md` | D-CH-1 à D-CH-5 préparées, non posées (§4.4) ; lectures REV-EQ-2 à 4 à confirmer (§4.3 point 34) | — (documentaire) | — |
 | 3 | **`sd-FUITE-PC`** (FORMATS, zone SD ; K pour une entrée de `recovery-fields.ts`), **reconçue en v18.2 selon Q-SD-24**, **marque bornée en v18.3**, après son moment A, son tour sur `documents/service.ts` (après REGEN) et sur `recovery-fields.ts` (après la livraison et l'intégration de T1c) | `src/backend/modules/documents/{service,index,migrations}.ts`, `src/core/contracts/api/documents.ts`, `src/renderer/features/documents/{DocumentView,DocumentsTab}.tsx`, **une entrée de `src/backend/modules/sync/recovery-fields.ts`** (v18.3), `tests/integration/documents-pc-partage.test.ts` (nouveau), `tests/integration/documents-pc-partage-poste.test.ts` (nouveau, (R5)), `tests/unit-web/documents-releve-droit.test.ts` (nouveau), `tests/unit-web/documents-releve.test.ts` (adapté), `tests/e2e/documents.spec.ts` si l'essai (10) y passe ; entrée de `migrations-frozen.test.ts` | **Q-SD-24** [D] (règle « auteur inconnu » ; v18.1 : « question à poser avant le moment A » selon la relecture, mineur 1 : posée et répondue) ; **D-FUITE-1** (§4.4), préparée, réécrite en v18.3, à poser avant le moment A | oui : un contrat additif, une migration (table propre au poste), une déclaration `replication` sans méthode captée, une entrée « sans effet répliqué », aucun fichier d'une autre tranche prise | **rouges à la tête, exécutés** : (1), (2), (3), (3b), (4), (4b), (5) ×3, (6), (6b) ×3, (11), et en v18.3 (R1), (R1b), (R2), (R3), (R6), (R8), (R9), (11b) ; **rouges à la tête par lecture** : (3) (champ du contrat), (6c), (7), (9), (10) ; **gardes** vertes à la tête, rouges sous leur mutation : (8b), (8c), (8d), (8e) (mutation exécutée), (8f), (9b), et en v18.3 (6d), (R2b), (R5), (R7), (R8b), (11c) ; (12) : essai de REGEN, vert à `5b62df41` avec le prototype par-dessus (§3.1) ; huit mutations de la v18.3 exécutées |
 | 4 | **`sd-SRV-VERIF`** (K), après `uc08-LIRE` et la validation de son chiffrage | chiffrage §1.3 (v18.2) : `-a` essais au point seulement (`tests/integration/point-verifie-tout*.ts`) ; `-b` `sync-server/authority.ts`, `sync/service.ts`, commit de contrat (genre de conflit) ; `-c` `authority.ts` (dépôt) ; `-d` avec T3 | aucune (REV-DR-7, REV-DR-8) ; chiffrage à valider | oui, sous-tranche par sous-tranche (chiffrage §1.3) | chiffrage §1.5 : au minimum le constat de la revue (écriture envoyée avec le jeton de Carla sur une décision qu'elle ne voit pas : refusée ; acceptée à la tête [V de la coordination]) ; inventaire rouge si une méthode captée manque |
@@ -5906,15 +6067,23 @@ autre arbre). Statut relu à `34932a51` (après `git fetch --all --prune`) : la 
 propriétaire ensuite, avec celui de SAV) : faite, refusée, corrigée (demande 20) ; `sd-T3a-f` encore « prévu »
 (l. 343 et 626) : demande 12 gardée ; **`uc08-REGEN` poussée (`5b62df41`) sans cession inscrite** : demande 13 complétée
 selon `PROCEDURE.md` ; demandes nouvelles 21 (file de `recovery-fields.ts`) et 22 (archive de SAV).
+**v18.4 (2026-10-24 au soir)** : **`sd-T1c` est livrée** (rangée ci-dessous) : construite, reprise deux fois, seconde
+relecture hostile approuvée, cinq mineurs corrigés (`72854ef2`). Statut relu après `git fetch --all --prune` :
+intégration toujours à `34932a51` ; `sd-T3a-f` y est encore « prévu » (l. 343 et 626) alors que `c76c0dd` est dans la
+branche d'intégration (`fdb6bc69`) [V, `git merge-base --is-ancestor`] : **demande 12 renouvelée**, à faire **avant**
+l'intégration de `sd-T1c` (O-20) ; **demande 23 nouvelle** (intégration de `sd-T1c` : registre, contrats, `STATUS.md`,
+migration). Les textes de la fiche que la construction proposait (rapports du constructeur) sont portés par la session
+dans cette fiche (§2.8, §3.1), non par la coordination (minor 5 (a) de la seconde relecture).
 
 | Tranche | Commit | Fichiers | Ligne proposée pour le journal des contrats | Ligne proposée pour `STATUS.md` | Commandes et résultats |
 |---|---|---|---|---|---|
 | T12b (SD, documentaire) | `5d79c39`, `b3a33b6`, `4ca7f52` et le commit de livraison qui suit sur `claude/chantier-sd-documents` | `docs/conception/COEDITION_SERVEUR_FOURNI.md` (nouveau) ; `docs/juridique/POINTS_A_VALIDER_LICENCE.md` (rangée n° 18 ; fichier sans responsable au registre, demande 8) | aucune (aucun contrat touché) | « T12b (UC-26) : évaluation du serveur de coédition fourni ; verdicts point courant ONLYOFFICE et Collabora `non établi` (cas (ii)) ; aucune construction de T13s avant la réponse du propriétaire et l'avis juridique » | bloc de vérifications de T12b (fiche v17.1, extrait par script) : sortie vide, code 0 ; `npm run lint:overlaps` : aucun chevauchement ; 27 `fichier:ligne` relus ; trois relectures adverses (refusée, refusée, approuvée) |
 | T3a-f (SD ; K pour `sync/service.ts`, FORMATS pour l'essai des documents ; UC-42, UC-26) | `3fc1dfe`, `c76c0dd` sur `claude/chantier-sd-documents` (absents de la branche d'intégration à `128724b4` ; fusion sans conflit) | `src/backend/modules/sync/service.ts` (ligne du bilan et son commentaire, `:3036-3073`) ; `tests/integration/sync-depot-ecrivain-limite.test.ts` (option `second` de `chain()`, titre de (12), essais (13) et (14)) ; `tests/integration/documents-one-gros.test.ts` (en-tête, gardes de course par lien (c1), (c2)) | aucune (texte du bilan seulement ; ni contrat, ni migration, ni écran) | « T3a-f intégrée (`<hash>`) : bilan des dépôts refusés exact sur un poste à plusieurs comptes ; gardes de course par lien (c1), (c2) des gros `.one`. » (texte du rapport du constructeur) | essais ciblés (`sync-depot-ecrivain-limite`, `documents-one-gros`) : 2 fichiers, **40/40 verts** à `c76c0dd` (39/39 à `3fc1dfe`) ; `npm run typecheck` : 0 ; `npm run lint:boundaries` : « conformes » (aux deux commits) ; `npm run lint:overlaps` : « aucun chevauchement trouvé » (à `3fc1dfe`) ; **suite complète** (à `3fc1dfe`, `TMPDIR=/dev/shm/t3af npx vitest run --maxWorkers=3`) : 5524 essais, **5370 verts**, **10 rouges d'environnement connus** (lecteur OneNote facultatif absent, chemins sous `/dev`), 5 échecs attendus, 139 ignorés ; les 6 fichiers rouges rejoués sans la modification rendent les mêmes 10 rouges ; mutations : (13) rouge à la tête et si le compte de l'écriture trouvée est nommé, (11) rouge si la première forme est toujours rendue, (c1) et (c2) rouges sans `noFollow` (`documents/service.ts:1829`, `:2017`), (14) rouge sans le prédicat `carries` ; contrôles de texte : 5 `it.skipIf(process.platform === 'win32')`, en-tête « cinq », « droit rendu » absent ; **relecture hostile approuvée**, 2 mineurs corrigés par `c76c0dd` (essai (14) ; borne `LIMIT 2000` dite dans le commentaire) ; suite complète et `lint:overlaps` non relancés à `c76c0dd` (un commentaire et un essai du même fichier) [V du constructeur et du relecteur] |
+| `sd-T1c` (SD ; K pour `sync/**`, contrat `api/sync.ts`, `catalog.ts` ; UC-42, D-SD-9 A) | `5c63a0f` (contrat, en tête de tranche), `b7298bd` (PAUSE : construction interrompue, livrée telle quelle, écart ci-contre), `b76f36a7` (construction finie), `a117fb67` (reprise après la relecture refusée), `72854ef2` (finitions après la seconde relecture) sur `claude/chantier-sd-documents` (tête `73fc43c9`) ; les cinq titres portent `sd-T1c` (O-20) [V, `git log`] ; absents de la branche d'intégration à `34932a51` ; fusion à blanc `git merge-tree --write-tree origin/claude/cool-curie-c6snmd 73fc43c9` : code 0 [V] | **code (9)** : `src/backend/modules/sync/recovery.ts` et `recovery-fields.ts` (nouveaux), `sync/realign.ts`, `sync/service.ts`, `sync/index.ts` (migration `sync.0016_recovery`, `:313`), `src/core/contracts/api/sync.ts`, `src/core/access/catalog.ts` (quatre précisions `always`, `:578-581`), `src/renderer/features/sync/RecoveryFolder.tsx` (nouveau), `SyncPage.tsx` ; **essais (11)** : `tests/unit/access.test.ts` (plafond 65), `tests/integration/sync-dossier-recuperation.test.ts`, `-renvoi.test.ts`, `-echec.test.ts`, `tests/integration/recovery-fields-inventory.test.ts`, `tests/unit/recovery-fields-ecrans.test.ts`, `tests/unit-web/sync-dossier-recuperation-ecran.test.ts`, `-page.test.ts`, `tests/e2e/sync-dossier-recuperation.spec.ts`, `tests/integration/sync-realign-sauvegardes-magasin.test.ts` et `tests/unit/realign-magasin-sauvegardes.test.ts` (adaptés, `b7298bd` ; le second **hors de la zone SD**, demande 23) ; `a117fb67` en touche neuf ; `sync/station.ts`, prévu par la fiche, non touché. **À l'intégration** (règle 11), dans `tests/unit/migrations-frozen.test.ts` [V, empreintes recalculées par la v18.4 à `73fc43c9` : `MIGRATIONS_FINGERPRINTS_OUT=… npx vitest run tests/unit/migrations-frozen.test.ts` et un essai temporaire pour la fonction partagée, qui retrouve aussi l'empreinte inscrite de `upgradeStationRangesForRealign`, `0ff7f9ff…`, preuve de la même méthode ; égales à celles du constructeur] : `INTEGRATED` `'sync.0016_recovery': '920d48eddf434473acce014947aba6eb0fd2a2a8bdc19918d589f1790894b998'` ; `INTEGRATED_READS` `'sync.0016_recovery': 'f5f22dd11028431fa466f627ce89d33d14d531ec5c2c60704ec35d1dc1fc9685'` ; `INTEGRATED_SOURCES` `'sync.0016_recovery': '0317ca6e743c9c1b5c072b688039a7b95aa9a8a59cdcea1e55cded2028b28baf'` ; `INTEGRATED_HELPERS` `'sync.0016_recovery → ensureRecoveryTables': { fn: () => ensureRecoveryTables.toString(), hash: '54c9bc76a15710e0b4f754e363cf86204b6880bd2bdbf223e29d5f8aaff4d8dc' }` (import depuis `src/backend/modules/sync/recovery`, `recovery.ts:55`) ; commentaire proposé : « Tranche T1c (fiche `sync-documents`, K) : `sync_recovery_items` (propre au poste) et `sync_ops.effect_absent` ; CREATE IF NOT EXISTS, ALTER gardé par une lecture de schéma ; DDL réel dans `ensureRecoveryTables`, partagé avec le report du réalignement. » **Ligne de registre proposée** (colonnes séparées ici par « ; ») : `UC42.dossier-recuperation` ; UC-42 ; dossier de récupération (D-SD-9 A, tranche `sd-T1c`) ; SD ; `claude/chantier-sd-documents` ; livré, relu (approuvé), à intégrer ; les neuf fichiers de code et les onze essais ci-dessus ; commits `5c63a0f`, `b7298bd`, `b76f36a7`, `a117fb67`, `72854ef2` ; couplage `cf-E1b` : essais de réalignement rejoués, verts | **Journal des contrats, §8** (colonnes séparées ici par « ; ») : 2026-10-24 ; `src/core/contracts/api/sync.ts`, `src/core/access/catalog.ts`, migration `sync.0016_recovery` (K ; tranche T1c de la fiche `sync-documents`, D-SD-9 A) ; « Méthodes `sync.recoveryList`, `sync.recoveryOpen`, `sync.recoveryExport`, `sync.recoveryErase` (entrées du compte choisi seulement, `NOT_FOUND` pour celles d'un autre compte ; `always` dans le catalogue, lecture pour les trois premières, écriture pour l'effacement, confirmé et irréversible) ; `sync.recoveryExport.destination` : chemin complet d'un dossier existant (1024 caractères au plus), règle commune des exports R-41 / V7-08 (jamais dans l'espace ouvert, aucun fichier remplacé, aucun lien suivi) ; types `SyncRecoveryItem`, `SyncRecoveryList`, `SyncRecoveryOpened`, `SYNC_RECOVERY_KINDS`, `SYNC_RECOVERY_OUTCOMES` ; `SyncConflict.resolution` gagne `realigned` et `recoveryItemId?` ; `SyncRunResult.recovered?`. Table propre au poste `sync_recovery_items` et dossier `files/recovery/` (jamais servis, ni dans l'état initial ni dans `sync.join`, reportés entiers au réalignement, gardés par `sync.leave`, les restaurations et les sauvegardes) ; colonne `sync_ops.effect_absent`. Liste des champs saisis `sync/recovery-fields.ts` (fichier de K ; formes `create`, `update`, `whole`, `none`, `no-replicated-effect` ; chaque tranche qui ajoute une méthode d'écriture la classe, ordre de passage du registre ; une méthode `update` ajoutée exige sa recette dans l'essai (20 bis)). » ; Additif [V, `api/sync.ts:249-358, 530-582`, `catalog.ts:578-581`]. Et §9 (règle du report du magasin, T1b) : « (d) le contenu d'une écriture de ce poste non acceptée et non reportée est copié au dossier de récupération (T1c), plus compté retiré ; `contentsUnsentDropped` est remplacé par `recovered` / `recoveredByKind` dans la trace `sync.realigned`. » **Écart au §2.12** (minor 5 (b) de la seconde relecture) : le passage de `destination` de `max(4096)` (`5c63a0f`) à `max(1024)`, avec sa règle écrite (`api/sync.ts:534-538`), est fait dans le commit de construction `a117fb67`, non dans le commit de contrat en tête de tranche ; **historique non réécrit** ; rien de T1c n'est intégré : pour la branche principale, le contrat reste additif (la forme finale est celle de la ligne ci-dessus) | « **2026-10-24** : dossier de récupération (tranche `sd-T1c`, D-SD-9 A) intégré (`<hash>`), après une relecture hostile refusée (1 bloquant, 4 majeurs, 7 mineurs) puis une seconde approuvée (5 mineurs corrigés) : travail jamais accepté par le point (pièces ; écritures avec ou sans fichier, **dans la limite des champs déclarés saisis et réellement écrits** ; valeurs d'un conflit de ce poste remplacées par le point) gardé sur le poste au réalignement, présenté au seul compte auteur (cloison de présentation, pas de chiffrement), exportable selon la règle commune des exports, effaçable ; écritures « ancien nœud » jamais rejouées au réalignement. **Non gardés** (au journal seulement) : texte du compte rendu en brouillon (`meetings.saveMinutesDraft`), participants modifiés, type de réunion ; conflits d'opérations reçues (restent ouverts). Écritures refusées hors réalignement (REV-EQ-5 e) : non couvertes (T0r). UC-42 reste « en développement » (aucun essai à deux vrais PC). » (ajout à la colonne d'état de la ligne UC-42, sans changer son état) | **Exécutés par la v18.4 à `73fc43c9`** (arbre jetable, `TMPDIR=/dev/shm/v184`) [V] : essais ciblés T1c (`npx vitest run --maxWorkers=3 tests/integration/sync-dossier-recuperation tests/integration/recovery-fields-inventory tests/unit/recovery-fields-ecrans tests/unit-web/sync-dossier-recuperation tests/unit/access.test.ts`) : **8 fichiers, 80/80 verts** ; voisins (18 fichiers : `sync-realign*`, `sync-etat-reduit*`, `sync-conflicts*`, `meetings*`, `connectors-acces-realignement` et `connectors-equipe-constat` (couplage `cf-E1b`), `tests/unit/realign*`) : **200/200 verts** ; `npm run typecheck` : 0 ; `npm run lint:boundaries` : « conformes » ; `npm run lint:overlaps` : « aucun chevauchement trouvé » ; empreintes de `migrations-frozen` (ci-contre). **Du constructeur** [V du constructeur] : à `72854ef2`, mêmes 80/80, typecheck, deux contrôles ; **suite complète** (`TMPDIR=/dev/shm/t1c4 npx vitest run --maxWorkers=3`) : 526 fichiers, 517 verts, 3 sautés, 6 rouges = **10 essais, tous de la liste d'environnement connue** (documents-one 4, extensions-x3-securite 2, extensions-x3 1, formats-pieces 1 + 1, formats-matrix 1) ; **5555 verts** ; à `a117fb67` : voisins larges 114 fichiers (1028 verts), `node scripts/build.mjs` 0, **e2e 8/8** (`sync-dossier-recuperation`, `sync`, `sync-conflicts`, `sync-move-leave`, `sync-capacites`) ; build et e2e non relancés à `72854ef2` (une garde de `recovery.ts`, un commentaire, deux essais) ; mutations X01 à X19 et X09b (17 rouges ; X09 et X12 vertes, gardes doublées par `prepareExportTarget` ; X17 verte, garde retirée), F01 à F03 rouges ; mutations de la première construction M01 à M29 rouges. **Relectures hostiles** : la première **refusée** (2026-10-23 ; 1 bloquant, 4 majeurs, 7 mineurs ; tous corrigés ou écrits par `a117fb67`) ; la seconde **approuvée** (2026-10-24, sur `a117fb67` ; 200/200 voisins, build, e2e 2/2, douze mutations dont six inventées, R3 verte d'où le minor 2 ; cinq mineurs, corrigés par `72854ef2` : essais (17 ter), (3 ter), garde `whole`, commentaire, textes de la fiche portés par cette v18.4 et écart §2.12 écrit) [V du relecteur]. **Limites** : aucun essai à deux vrais PC ; disque plein non essayé ; (2), (16i), (16j) simulés ; observations O1 à O4 non corrigées (§3.1) ; REV-EQ-5 (e) : versement au refus même = T0r |
 
 **Demandes à la coordination** (fichiers qui ne sont pas à la session SD ; rien n'y est modifié par la v17, la v18, la
-v18.1, la v18.2 ni la v18.3 ; points 10 et 11 nouveaux en v18 ; 12 à 19 nouveaux en v18.1 ; 20 nouveau en v18.2, 13
-complété ; **21 et 22 nouveaux en v18.3, 13 et 20 complétés** ; statut de chacune à `976bcdce`, relu à `70102898` en
+v18.1, la v18.2, la v18.3 ni la v18.4 ; points 10 et 11 nouveaux en v18 ; 12 à 19 nouveaux en v18.1 ; 20 nouveau en v18.2, 13
+complété ; **21 et 22 nouveaux en v18.3, 13 et 20 complétés** ; **23 nouveau en v18.4, 12 renouvelé** ; statut de chacune à `976bcdce`, relu à `70102898` en
 v18.2 et à `34932a51` en v18.3 : inchangé, sauf la réponse sur le chiffrage, demande 20) :
 1. **`docs/formats/LECTEUR_ONE.md`, l. 11** (note du constructeur de T2c, notes du 2026-10-20, l. 129) : texte actuel [V] :
    « … la même capture par descripteur, limitée à 16 Mio » ; ajout proposé, mot pour mot : « Au-delà de 16 Mio (taille
@@ -5990,7 +6159,9 @@ v18.2 et à `34932a51` en v18.3 : inchangé, sauf la réponse sur le chiffrage, 
     des intégrations (« Inscrite, prévu », l. 597-600), avec la ligne de `STATUS.md` proposée à la rangée de T3a-f
     ci-dessus (`<hash>` = `fdb6bc69`). Fait [V] : `git merge-base --is-ancestor c76c0dd origin/claude/cool-curie-c6snmd` :
     vrai ; le plan de reprise l'écrit « intégrée » (`PLAN_REPRISE_2026-10-20.md:6-7`, l. 68). C'est la condition de
-    livraison de T1c (§3.1, T1c).
+    livraison de T1c (§3.1, T1c). **v18.4** : toujours « prévu » (registre à `34932a51`, l. 343 et 626 ; après
+    `git fetch --all --prune` le 2026-10-24 au soir) [V] ; `sd-T1c` est livrée : **la marque est à écrire avant
+    l'intégration de `sd-T1c`** (demande 23).
 13. **Cession à `uc08-REGEN` du passage de `src/backend/modules/documents/service.ts`** (v18.1 ; plan de reprise, l. 16 :
     « UC08 (tranche REGEN, passage C-3 de `documents/service.ts` cédé par SD) »). Procédure suivie :
     `docs/chantiers/controle/PROCEDURE.md` (P-1 : un responsable par fonction ; P-6 : fichiers d'un autre ; moment B :
@@ -6119,6 +6290,18 @@ v18.2 et à `34932a51` en v18.3 : inchangé, sauf la réponse sur le chiffrage, 
     processus du point. Demande : la rattacher à une tranche de SAV (P-9 : demande recopiée dans la fiche SAV et livrée à
     sa session), ou donner à `sd-HEBERGE` un passage C-3 sur `backup/archive.ts` après SAV-1b (file `backup/index.ts`,
     l. 608) ; le chiffrage compte 1 cycle pour elle dans `sd-HEBERGE`.
+23. **Intégration de `sd-T1c`** (v18.4 ; rangée ci-dessus) : (1) **d'abord** la demande 12 (`sd-T3a-f` « intégré »
+    `fdb6bc69`, l. 343 et 626) : condition O-20 de l'intégration de `sd-T1c` sur `sync/service.ts` ; (2) moment C :
+    fusion des commits `5c63a0f` à `72854ef2` (fusion à blanc sur `34932a51` : code 0 [V]) ; `sd-T1c` est la suivante
+    sur `catalog.ts` et `access.test.ts` (l. 594 : `ap-T17` intégrée → `sd-T1c` → `uc08-RJ`) et la première de la file de
+    `recovery-fields.ts` (l. 598) ; (3) **inscrire** la ligne de registre proposée (`UC42.dossier-recuperation`, aucune
+    ligne n'existe pour `sd-T1c`), avec `tests/unit/realign-magasin-sauvegardes.test.ts`, **hors de la zone SD** (essais
+    `sync*`, l. 88) et touché par `b7298bd` : élargissement à inscrire (P-6, moment B) ou cession à constater ; (4) écrire
+    la ligne du journal des contrats (§8) et la phrase du §9, la ligne UC-42 de `STATUS.md` (`<hash>` = commit
+    d'intégration) et les quatre entrées de `migrations-frozen.test.ts` (empreintes ci-dessus) ; (5) prendre acte des
+    écarts : contrat changé dans `a117fb67` (§2.12), commit PAUSE `b7298bd` livré tel quel, historique non réécrit ;
+    (6) rejouer, sur l'assemblage, les essais de réalignement de `cf-E1b` (couplage du registre, l. 531) et la suite
+    complète. La session SD ne modifie ni le registre, ni `CONTRACTS.md`, ni `STATUS.md`, ni `migrations-frozen.test.ts`.
 
 ---
 
@@ -10524,3 +10707,67 @@ rouvre l'espace dans le même processus (pas un redémarrage de l'application) ;
 (9b), (10) toujours non exécutés ; suite complète et `lint:overlaps` non relancés ; `uc08-REGEN-f` (`ba3586e3`) non
 visible [N] ; demandes 12, 13, 20, 21 et 22 sans réponse de la coordination ; D-FUITE-1 et D-CH-1 à D-CH-5 non posées ;
 le chiffrage corrigé est à relire avant sa présentation ; clone superficiel.
+
+## 18 quinquies. Livraison de `sd-T1c` et règles de la construction portées au §2.8 (v18.4)
+
+**Consigne de la v18.4** (session SD, 2026-10-24 au soir) : porter au §2.8 et à la spécification de T1c les textes
+proposés par le constructeur de `sd-T1c` (ses deux rapports : textes pour la coordination, textes pour la fiche,
+finitions) et demandés par les deux relectures hostiles de la tranche (la première **refusée** le 2026-10-23 : 1
+bloquant, 4 majeurs, 7 mineurs ; la seconde **approuvée** le 2026-10-24 avec cinq mineurs, corrigés par `72854ef2`),
+après les avoir confrontés au code ; écrire la rangée de livraison du §3.5 ; ordre du §3.3. Base :
+`claude/chantier-sd-documents` à `73fc43c9` ; un seul commit ; rien n'est poussé ; aucun code. La v18.3 n'est pas encore
+relue : la prochaine relecture couvre la v18.3 et la v18.4.
+
+**Porté** (chaque texte relu contre le code à `73fc43c9` ; [V] par `sed -n` et par le script des renvois) :
+- **forme `whole`** et sa limite (textes des réunions gardés seulement au journal, demande à T0m) : §2.8 (liste des
+  champs saisis), T1c (contenu), T0m ; règle tenue par `recovery-fields.ts:346-353`, transactions comptées par
+  `workspace/session.ts:264, 285`, méthodes qui n'écrivent rien quand tout est égal (`meetings/service.ts:584`, `:690`),
+  appels des écrans à un seul paramètre écrit et leur garde (16b-src) ;
+- **clé `phases.{phaseKey}.plannedEnd`** et essai **(20 bis)** : §2.8 ; `recovery-fields.ts:101`,
+  `modules/core/phases.ts:263` ;
+- **conflit d'une opération reçue laissé ouvert, sans entrée** : §2.8 (table et paragraphe du conflit `realigned`),
+  T1c ; `recovery.ts:334-340` ; emplacement du texte du conflit `realigned` (O5) : [P], à fixer par U ;
+- **dédoublonnage dans les deux sens**, lu dans la table, ligne effacée comprise : §2.8 ; `recovery.ts:349, 404,
+  416-417` ;
+- **export selon R-41** (nom libre, rien remplacé, aucun lien suivi, tout contrôlé avant la première écriture) : §2.8
+  (paragraphe nouveau « Export »), T1c ; `recovery.ts:686-724, 779-799`, `api/sync.ts:534-538` ;
+- **limite du rejeu raté** après une transaction validée (marque levée dans la transaction du rejeu, jamais un second
+  rejeu) : §2.8 (renvoi `applied`), T1c (contenu) ; `service.ts:1359-1368`, `:3036-3043`, `core/sync/journal.ts:38` ;
+- **cloison entre comptes limitée à l'affichage, à l'API et à l'export** : §2.8 (présentation) ;
+  `RecoveryFolder.tsx:253-254`, `recovery.ts:545, 674` ;
+- **essais ajoutés par les reprises** et **fichiers réels** de la tranche : T1c (essais, fichiers) ;
+- **écarts** : REV-EQ-5 (e) inchangé (versement au refus même = T0r) ; commit PAUSE `b7298bd` livré tel quel ; contrat
+  changé dans `a117fb67` et non dans le commit de contrat en tête de tranche (§2.12), historique non réécrit ;
+  observations non corrigées des relectures listées (T1c, « v18.4 (livraison) »).
+
+**Faits relevés en confrontant les textes au code** : le code nomme `none()` la forme que la fiche écrit
+`{ fields: [] }` (dit au §2.8) ; `sync/station.ts`, prévu par la spécification, n'est pas touché ; le type de
+`resolution` est désormais à `sync/service.ts:4276` (la fiche citait `:4149`, ligne d'avant T1c) ; l'essai
+`tests/unit/realign-magasin-sauvegardes.test.ts`, touché par `b7298bd`, est hors de la zone SD (demande 23). Aucun texte
+proposé n'a été trouvé contraire au code.
+
+**Livraison** (§3.5) : rangée `sd-T1c` (commits, neuf fichiers de code et onze d'essai, lignes proposées pour le journal
+des contrats et `STATUS.md`, ligne de registre, quatre entrées de `migrations-frozen.test.ts`, commandes et résultats,
+relectures) ; demande 12 renouvelée (`sd-T3a-f` encore « prévu », l. 343 et 626 à `34932a51`, à marquer « intégré »
+**avant** l'intégration de `sd-T1c`) ; demande 23 nouvelle (intégration de `sd-T1c`). Ordre du §3.3 : T1c livrée, en
+attente d'intégration ; puis `sd-FUITE-PC`, puis `sd-SRV-VERIF`.
+
+**Vérifications de la v18.4** (exécutées le 2026-10-24 au soir) :
+1. **Essais** dans un arbre jetable à `73fc43c9` (`…/sd/v18-4/wt`, `node_modules` lié depuis l'arbre de construction de
+   T1c, `package-lock.json` identique ; `TMPDIR=/dev/shm/v184`) : essais ciblés de T1c, **8 fichiers, 80/80** ; voisins,
+   **18 fichiers, 200/200** (couplage `cf-E1b` compris) ; `npm run typecheck` 0 ; `npm run lint:boundaries` « conformes » ;
+   `npm run lint:overlaps` « aucun chevauchement trouvé ».
+2. **Empreintes** de `sync.0016_recovery` recalculées par la méthode du dépôt (`MIGRATIONS_FINGERPRINTS_OUT`, 83 essais
+   verts) et, pour `ensureRecoveryTables`, par un essai temporaire (retiré) qui retrouve aussi l'empreinte inscrite de
+   `upgradeStationRangesForRealign` : les quatre égales à celles du rapport du constructeur.
+3. **Fusion à blanc** `git merge-tree --write-tree origin/claude/cool-curie-c6snmd 73fc43c9` : code 0 ;
+   `git merge-base --is-ancestor c76c0dd origin/claude/cool-curie-c6snmd` : vrai ; `72854ef2` n'y est pas.
+4. **`fichier:ligne`** : `python3 -I …/sd/v18-4/renvois.py` : **84 renvois** nouveaux de la v18.4 relus à `73fc43c9`,
+   `5c63a0f` et `34932a51` : **0 écart**.
+5. **Bloc de T12b** : extrait par script de cette fiche, exécuté à la racine par `bash` puis par `sh` : **code 0, sortie
+   vide**.
+6. **Périmètre** : seules les sections annoncées changent (comparaison par section avec `73fc43c9`, par script).
+
+**Limites** : build, e2e et suite complète non relancés par la v18.4 (résultats du constructeur à `72854ef2` et à
+`a117fb67`, et du relecteur à `a117fb67`) ; mutations non rejouées ici ; aucun essai à deux vrais PC ; demandes 12, 13,
+20 à 23 sans réponse de la coordination ; D-FUITE-1 et D-CH-1 à D-CH-5 non posées ; clone superficiel.
