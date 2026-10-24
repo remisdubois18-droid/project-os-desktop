@@ -7,6 +7,10 @@ import type { Condition, MethodDefinition } from '../../contracts/method';
 const closed: Condition = { op: 'in', field: 'category', values: ['done', 'cancelled'] };
 const done: Condition = { op: 'eq', field: 'category', value: 'done' };
 const EX = 'Valeurs d’exemple, modifiables dans Méthodes ; aucune n’est une règle de votre organisation.';
+/** Document validé d'une nature donnée. */
+const docDone = (nature: string): Condition => ({ op: 'all', conditions: [done, { op: 'eq', field: 'nature', value: nature }] });
+/** Cas de test d'un autre niveau, ou de ce niveau et terminé (réussi ou abandonné). */
+const levelClosed = (niveau: string): Condition => ({ op: 'any', conditions: [closed, { op: 'neq', field: 'niveau', value: niveau }] });
 
 export const cycleV_1_0_0: MethodDefinition = {
   format: 'project-os/method',
@@ -80,7 +84,8 @@ export const cycleV_1_0_0: MethodDefinition = {
           key: 'niveau',
           label: 'Niveau',
           type: 'enum',
-          defaultValue: 'validation',
+          required: true,
+          description: 'Préparé en miroir : validation pendant les exigences, intégration pendant la conception générale, unitaire pendant la conception détaillée.',
           options: [
             { key: 'unitaire', label: 'Test unitaire' },
             { key: 'integration', label: 'Test d’intégration' },
@@ -444,7 +449,7 @@ export const cycleV_1_0_0: MethodDefinition = {
       key: 'exigences',
       label: 'Exigences',
       description: 'Recueillir et valider les exigences, chacune avec son critère de vérification.',
-      deliverableTypes: ['exigence', 'document'],
+      deliverableTypes: ['exigence', 'document', 'cas_test'],
       suggestedDurationDays: 30,
       ownerRole: 'chef_projet',
       exit: {
@@ -460,29 +465,29 @@ export const cycleV_1_0_0: MethodDefinition = {
     {
       key: 'conception_generale',
       label: 'Conception générale',
-      description: 'Décrire l’architecture et le découpage du système.',
-      deliverableTypes: ['document', 'action'],
+      description: 'Décrire l’architecture et le découpage du système ; préparer les tests d’intégration.',
+      deliverableTypes: ['document', 'action', 'cas_test'],
       suggestedDurationDays: 20,
       ownerRole: 'chef_projet',
       exit: {
         label: 'Validation : conception générale',
         derogable: true,
         deciderRole: 'moa',
-        checks: [{ kind: 'min_items', typeKeys: ['document'], scope: 'phase', min: 1, condition: done, message: 'Le dossier de conception générale est validé.' }],
+        checks: [{ kind: 'min_items', typeKeys: ['document'], scope: 'project', min: 1, condition: docDone('conception_generale'), message: 'Un dossier de conception générale est validé.' }],
       },
     },
     {
       key: 'conception_detaillee',
       label: 'Conception détaillée',
-      description: 'Décrire chaque composant précisément.',
-      deliverableTypes: ['document', 'action'],
+      description: 'Décrire chaque composant précisément ; préparer les tests unitaires.',
+      deliverableTypes: ['document', 'action', 'cas_test'],
       suggestedDurationDays: 20,
       ownerRole: 'chef_projet',
       exit: {
         label: 'Validation : conception détaillée',
         derogable: true,
         deciderRole: 'chef_projet',
-        checks: [{ kind: 'min_items', typeKeys: ['document'], scope: 'phase', min: 1, condition: done, message: 'Le dossier de conception détaillée est validé.' }],
+        checks: [{ kind: 'min_items', typeKeys: ['document'], scope: 'project', min: 1, condition: docDone('conception_detaillee'), message: 'Un dossier de conception détaillée est validé.' }],
       },
     },
     {
@@ -497,7 +502,7 @@ export const cycleV_1_0_0: MethodDefinition = {
         deciderRole: 'chef_projet',
         checks: [
           { kind: 'all_items', typeKeys: ['action'], scope: 'phase', condition: closed, message: 'Toutes les actions de réalisation sont terminées ou annulées.' },
-          { kind: 'all_items', typeKeys: ['cas_test'], scope: 'phase', condition: closed, message: 'Les tests unitaires de la phase sont réussis ou abandonnés.' },
+          { kind: 'all_items', typeKeys: ['cas_test'], scope: 'project', condition: levelClosed('unitaire'), message: 'Tous les tests unitaires sont réussis ou abandonnés.' },
         ],
       },
     },
@@ -512,7 +517,7 @@ export const cycleV_1_0_0: MethodDefinition = {
         label: 'Système intégré',
         derogable: true,
         deciderRole: 'chef_projet',
-        checks: [{ kind: 'all_items', typeKeys: ['cas_test'], scope: 'phase', condition: closed, message: 'Les tests d’intégration sont réussis ou abandonnés.' }],
+        checks: [{ kind: 'all_items', typeKeys: ['cas_test'], scope: 'project', condition: levelClosed('integration'), message: 'Tous les tests d’intégration sont réussis ou abandonnés.' }],
       },
     },
     {
@@ -527,7 +532,8 @@ export const cycleV_1_0_0: MethodDefinition = {
         derogable: true,
         deciderRole: 'moa',
         checks: [
-          { kind: 'all_items', typeKeys: ['cas_test'], scope: 'phase', condition: closed, message: 'Les tests de validation sont réussis ou abandonnés.' },
+          { kind: 'min_items', typeKeys: ['cas_test'], scope: 'project', min: 1, condition: { op: 'all', conditions: [done, { op: 'eq', field: 'niveau', value: 'validation' }] }, message: 'Au moins un test de validation est réussi.' },
+          { kind: 'all_items', typeKeys: ['cas_test'], scope: 'project', condition: levelClosed('validation'), message: 'Tous les tests de validation sont réussis ou abandonnés.' },
           {
             kind: 'all_items',
             typeKeys: ['anomalie'],
@@ -535,7 +541,7 @@ export const cycleV_1_0_0: MethodDefinition = {
             condition: { op: 'any', conditions: [closed, { op: 'neq', field: 'gravite', value: 'bloquante' }] },
             message: 'Aucune anomalie bloquante ne reste ouverte.',
           },
-          { kind: 'min_items', typeKeys: ['document'], scope: 'phase', min: 1, condition: done, message: 'Le procès-verbal de recette est validé.' },
+          { kind: 'min_items', typeKeys: ['document'], scope: 'project', min: 1, condition: docDone('pv_recette'), message: 'Le procès-verbal de recette est validé.' },
         ],
       },
     },
@@ -549,7 +555,7 @@ export const cycleV_1_0_0: MethodDefinition = {
       exit: {
         label: 'Système en service',
         deciderRole: 'moa',
-        checks: [{ kind: 'min_items', typeKeys: ['document'], scope: 'phase', min: 1, condition: done, message: 'Le dossier de mise en service est validé.' }],
+        checks: [{ kind: 'min_items', typeKeys: ['document'], scope: 'project', min: 1, condition: docDone('dossier_mise_en_service'), message: 'Le dossier de mise en service est validé.' }],
       },
     },
   ],
@@ -652,7 +658,7 @@ export const cycleV_1_0_0: MethodDefinition = {
         { key: 'premiere_exigence', typeKey: 'exigence', title: 'Première exigence (à réécrire)', phase: 'exigences', checked: false },
         { key: 'plan_tests', typeKey: 'document', title: 'Établir le plan de tests', phase: 'exigences', fields: { nature: 'plan_tests', description: 'Niveaux de test, environnements, critères d’arrêt.' } },
         { key: 'conception_generale', typeKey: 'document', title: 'Rédiger le dossier de conception générale', phase: 'conception_generale', fields: { nature: 'conception_generale' } },
-        { key: 'lancement', typeKey: 'reunion', title: 'Réunion de lancement', meetingType: 'comite' },
+        { key: 'lancement', typeKey: 'reunion', title: 'Comité de lancement', meetingType: 'comite' },
       ],
     },
   },

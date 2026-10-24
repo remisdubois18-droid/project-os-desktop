@@ -108,7 +108,7 @@ export const etapes_1_0_0: MethodDefinition = {
       pluralLabel: 'Problèmes',
       refPrefix: 'PB',
       description: 'Écart, difficulté ou demande à traiter, y compris une demande de changement. ' + EX,
-      traits: ['change'],
+      traits: [],
       workflow: 'probleme',
       fields: [
         {
@@ -123,11 +123,12 @@ export const etapes_1_0_0: MethodDefinition = {
         },
         { key: 'description', label: 'Description', type: 'longtext' },
         { key: 'emetteur', label: 'Émetteur', type: 'person' },
+        { key: 'responsable', label: 'Responsable du traitement', type: 'person' },
         { key: 'impact_delai', label: 'Impact sur le délai (jours)', type: 'number' },
         { key: 'impact_cout', label: 'Impact sur le coût', type: 'number' },
         { key: 'hors_tolerance', label: 'Hors tolérance', type: 'boolean', description: 'Coché quand l’écart dépasse les tolérances : le comité doit trancher.' },
       ],
-      roles: { assignee: 'emetteur', description: 'description' },
+      roles: { assignee: 'responsable', description: 'description' },
     },
     {
       key: 'enseignement',
@@ -251,13 +252,13 @@ export const etapes_1_0_0: MethodDefinition = {
           label: 'Nature du document',
           type: 'enum',
           options: [
-            { key: 'mandat', label: 'Mandat de projet' },
+            { key: 'lettre_mission', label: 'Lettre de mission' },
             { key: 'dossier_justification', label: 'Dossier de justification' },
             { key: 'plan_projet', label: 'Plan de projet' },
             { key: 'plan_etape', label: 'Plan d’étape' },
             { key: 'rapport_avancement', label: 'Rapport d’avancement' },
             { key: 'rapport_fin_etape', label: 'Rapport de fin d’étape' },
-            { key: 'rapport_exception', label: 'Rapport d’exception' },
+            { key: 'rapport_ecart', label: 'Rapport d’écart hors tolérance' },
             { key: 'rapport_fin_projet', label: 'Rapport de fin de projet' },
             { key: 'autre', label: 'Autre' },
           ],
@@ -426,19 +427,19 @@ export const etapes_1_0_0: MethodDefinition = {
     },
   ],
   projectRoles: [
-    { key: 'comite', label: 'Comité de pilotage', description: 'Commanditaire, représentant des utilisateurs et représentant des fournisseurs : décide de poursuivre à chaque fin d’étape. Information seulement.' },
+    { key: 'comite', label: 'Comité de pilotage', description: 'Commanditaire et personnes qu’il associe : décide de poursuivre à chaque fin d’étape. Information seulement.' },
     { key: 'chef_projet', label: 'Chef de projet', description: 'Conduit le projet au quotidien dans les tolérances. Information seulement.' },
   ],
   phases: [
     {
       key: 'lancement',
       label: 'Lancement',
-      description: 'Vérifier que le projet est justifié et prêt à démarrer : mandat, justification, organisation.',
+      description: 'Vérifier que le projet est justifié et prêt à démarrer : lettre de mission, justification, organisation.',
       deliverableTypes: ['document', 'decision'],
       suggestedDurationDays: 15,
       ownerRole: 'chef_projet',
       exit: {
-        label: 'Autorisation d’initialiser',
+        label: 'Lancement accepté',
         derogable: true,
         deciderRole: 'comite',
         checks: [
@@ -448,28 +449,45 @@ export const etapes_1_0_0: MethodDefinition = {
       },
     },
     {
-      key: 'initialisation',
-      label: 'Initialisation',
+      key: 'preparation',
+      label: 'Préparation',
       description: 'Établir le plan de projet, les tolérances, les registres et le dossier de justification détaillé.',
       deliverableTypes: ['document', 'produit', 'risque'],
       suggestedDurationDays: 30,
       ownerRole: 'chef_projet',
       exit: {
-        label: 'Autorisation du projet',
+        label: 'Plan approuvé',
         derogable: true,
         deciderRole: 'comite',
         checks: [
-          { kind: 'min_items', typeKeys: ['document'], scope: 'phase', min: 1, condition: done, message: 'Au moins un document de l’initialisation est validé (par exemple le plan de projet).' },
+          { kind: 'min_items', typeKeys: ['document'], scope: 'project', min: 1, condition: { op: 'all', conditions: [done, { op: 'eq', field: 'nature', value: 'plan_projet' }] }, message: 'Le plan de projet est validé.' },
           { kind: 'min_items', typeKeys: ['risque'], scope: 'project', min: 1, message: 'Au moins un risque est identifié.' },
           { kind: 'project', condition: { op: 'filled', field: 'enveloppe_budgetaire' }, message: 'L’enveloppe budgétaire est renseignée.' },
         ],
       },
     },
     {
-      key: 'livraison',
-      label: 'Étapes de livraison',
-      description: 'Produire les produits, étape par étape ; à chaque fin d’étape, le comité décide de poursuivre.',
-      deliverableTypes: ['produit', 'action', 'probleme'],
+      key: 'etape_1',
+      label: 'Étape de livraison 1',
+      description: 'Produire les produits de l’étape ; à la fin, le comité décide de poursuivre. Exemple de deux étapes : copiez la méthode pour en ajouter.',
+      deliverableTypes: ['produit', 'action', 'probleme', 'document'],
+      ownerRole: 'chef_projet',
+      exit: {
+        label: 'Poursuite décidée',
+        derogable: true,
+        deciderRole: 'comite',
+        checks: [
+          { kind: 'all_items', typeKeys: ['produit'], scope: 'phase', condition: closed, message: 'Tous les produits de l’étape sont approuvés ou abandonnés.' },
+          { kind: 'all_items', typeKeys: ['probleme'], scope: 'project', condition: { op: 'neq', field: 'state', value: 'remonte' }, message: 'Aucun problème n’attend une décision du comité.' },
+          { kind: 'project', condition: { op: 'filled', field: 'justification' }, message: 'La justification du projet est tenue à jour.' },
+        ],
+      },
+    },
+    {
+      key: 'etape_2',
+      label: 'Étape de livraison 2',
+      description: 'Produire les produits de l’étape ; à la fin, le comité décide de poursuivre. Exemple de deux étapes : copiez la méthode pour en ajouter.',
+      deliverableTypes: ['produit', 'action', 'probleme', 'document'],
       ownerRole: 'chef_projet',
       exit: {
         label: 'Fin des étapes de livraison',
@@ -478,6 +496,7 @@ export const etapes_1_0_0: MethodDefinition = {
         checks: [
           { kind: 'all_items', typeKeys: ['produit'], scope: 'phase', condition: closed, message: 'Tous les produits de l’étape sont approuvés ou abandonnés.' },
           { kind: 'all_items', typeKeys: ['probleme'], scope: 'project', condition: { op: 'neq', field: 'state', value: 'remonte' }, message: 'Aucun problème n’attend une décision du comité.' },
+          { kind: 'project', condition: { op: 'filled', field: 'justification' }, message: 'La justification du projet est tenue à jour.' },
         ],
       },
     },
@@ -489,7 +508,7 @@ export const etapes_1_0_0: MethodDefinition = {
       suggestedDurationDays: 15,
       ownerRole: 'chef_projet',
       exit: {
-        label: 'Autorisation de clore',
+        label: 'Clôture approuvée',
         deciderRole: 'comite',
         checks: [{ kind: 'min_items', typeKeys: ['enseignement'], scope: 'project', min: 1, message: 'Au moins un enseignement est consigné.' }],
       },
@@ -502,6 +521,7 @@ export const etapes_1_0_0: MethodDefinition = {
       { kind: 'all_items', typeKeys: ['action'], scope: 'project', condition: closed, message: 'Aucune action ne reste ouverte.' },
       { kind: 'all_items', typeKeys: ['decision'], scope: 'project', condition: closed, message: 'Aucune décision ne reste à instruire.' },
       { kind: 'all_items', typeKeys: ['probleme'], scope: 'project', condition: closed, message: 'Aucun problème ne reste ouvert.' },
+      { kind: 'all_items', typeKeys: ['produit'], scope: 'project', condition: closed, message: 'Tous les produits sont approuvés ou abandonnés.' },
     ],
   },
   views: [
@@ -549,20 +569,20 @@ export const etapes_1_0_0: MethodDefinition = {
     },
     starter: {
       items: [
-        { key: 'mandat', typeKey: 'document', title: 'Rédiger le mandat de projet', phase: 'lancement', fields: { nature: 'mandat', description: 'Pourquoi le projet, pour qui, avec quelles limites.' } },
+        { key: 'lettre_mission', typeKey: 'document', title: 'Rédiger la lettre de mission', phase: 'lancement', fields: { nature: 'lettre_mission', description: 'Pourquoi le projet, pour qui, avec quelles limites.' } },
         { key: 'justification', typeKey: 'document', title: 'Rédiger le dossier de justification', phase: 'lancement', fields: { nature: 'dossier_justification' } },
         { key: 'comite', typeKey: 'decision', title: 'Désigner le comité de pilotage', phase: 'lancement' },
-        { key: 'plan_projet', typeKey: 'document', title: 'Établir le plan de projet', phase: 'initialisation', fields: { nature: 'plan_projet' } },
-        { key: 'risques_initiaux', typeKey: 'action', title: 'Identifier les premiers risques', phase: 'initialisation', fields: { priorite: 'haute' } },
-        { key: 'lancement', typeKey: 'reunion', title: 'Réunion de lancement', meetingType: 'point_equipe' },
+        { key: 'plan_projet', typeKey: 'document', title: 'Établir le plan de projet', phase: 'preparation', fields: { nature: 'plan_projet' } },
+        { key: 'risques_initiaux', typeKey: 'action', title: 'Identifier les premiers risques', phase: 'preparation', fields: { priorite: 'haute' } },
+        { key: 'lancement', typeKey: 'reunion', title: 'Comité de lancement', meetingType: 'comite' },
       ],
     },
     meetings: {
       meetingTypes: [
         {
           key: 'comite',
-          label: 'Comité de pilotage de fin d’étape',
-          description: 'Exemple : décider de poursuivre, d’ajuster ou d’arrêter le projet. À adapter librement.',
+          label: 'Comité de pilotage',
+          description: 'Exemple : au lancement et à chaque fin d’étape, décider de poursuivre, d’ajuster ou d’arrêter le projet. À adapter librement.',
           agenda: ['Bilan de l’étape écoulée', 'Justification du projet à jour', 'Plan de l’étape suivante', 'Décision de poursuivre'],
           sections: [
             { key: 'participants', kind: 'participants', title: 'Participants' },
@@ -574,8 +594,8 @@ export const etapes_1_0_0: MethodDefinition = {
           ],
         },
         {
-          key: 'exception',
-          label: 'Revue d’exception',
+          key: 'ecart',
+          label: 'Revue d’écart',
           description: 'Exemple : réunion convoquée quand un écart dépasse les tolérances. À adapter librement.',
           agenda: ['Écart constaté', 'Options', 'Décision'],
           sections: [

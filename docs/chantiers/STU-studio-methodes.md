@@ -119,7 +119,7 @@ pas l'avis ; la question juridique reste posée (demande STU-1).
 Proposition de rangée **n° 20** pour `docs/juridique/POINTS_A_VALIDER_LICENCE.md` (fichier de la coordination ; la n° 19
 existe) :
 
-> | 20 | Noms des méthodes prêtes à l'emploi inspirées de référentiels connus (REV-PI-4, Q-STU-1) | Le logiciel propose des méthodes **inspirées** de pratiques connues, écrites avec un vocabulaire générique, sans aucun texte des manuels officiels ni du Guide Scrum. Par choix du propriétaire du 2026-10-23, leur nom affiché contient une mention courte « (inspirée de PRINCE2®) » (de même ITIL®, PeopleCert, et PMBOK® Guide, PMI) et leur description commence par « PRINCE2® est une marque déposée de PeopleCert ; cette méthode n'est ni affiliée ni approuvée par PeopleCert ; aucun texte officiel n'est repris. » (1) Ces mentions sont-elles un usage permis d'une marque pour désigner l'objet du produit (règlement (UE) 2017/1001, art. 14 ; CPI, art. L. 713-6), dans un logiciel vendu ou distribué gratuitement (D-29), ou faut-il une licence du titulaire (programme payant de PeopleCert) ? (2) Si elle n'est pas permise, quelle forme l'est (description seulement, aucune mention) ? (3) Les termes « Scrum », « sprint », « carnet de produit », « Kanban », « cycle en V » sont-ils libres ? Le Guide Scrum est sous CC BY-SA 4.0 : sans aucune phrase reprise, aucune obligation n'en découle-t-elle ? (4) Les méthodes exportées par les utilisateurs (D-29) peuvent-elles circuler avec ces mentions ? |
+> | 20 | Noms des méthodes prêtes à l'emploi inspirées de référentiels connus (REV-PI-4, Q-STU-1) | Le logiciel propose des méthodes **inspirées** de pratiques connues, écrites avec un vocabulaire générique, sans aucun texte des manuels officiels ni du Guide Scrum. Par choix du propriétaire du 2026-10-23, leur nom affiché contient une mention courte « (inspirée de PRINCE2®) » (de même ITIL®, PeopleCert, et PMBOK® Guide, PMI) et leur description commence par « PRINCE2® est une marque déposée de PeopleCert ; cette méthode n'est ni affiliée ni approuvée par PeopleCert ; aucun texte officiel n'est repris. » (1) Ces mentions sont-elles un usage permis d'une marque pour désigner l'objet du produit (règlement (UE) 2017/1001, art. 14 ; CPI, art. L. 713-6), dans un logiciel vendu ou distribué gratuitement (D-29), ou faut-il une licence du titulaire (programme payant de PeopleCert) ? (2) Si elle n'est pas permise, quelle forme l'est (description seulement, aucune mention) ? (3) Les termes « Scrum », « sprint », « carnet de produit », « Kanban », « cycle en V » sont-ils libres ? Le Guide Scrum est sous CC BY-SA 4.0 : sans aucune phrase reprise, aucune obligation n'en découle-t-elle ? (4) Les méthodes exportées par les utilisateurs (D-29) peuvent-elles circuler avec ces mentions ? (5) Le vocabulaire de la méthode « Étapes contrôlées » (« tolérances », « dossier de justification », « plan d'étape », « rapport de fin d'étape », « registre des enseignements », comité qui décide de poursuivre à chaque fin d'étape) est-il libre ? Les termes les plus propres au manuel (« mandat de projet », « rapport d'exception », « autorisation d'initialiser / du projet / de clore ») ont déjà été remplacés par des termes génériques. |
 
 ## 3. Contenu : les méthodes prêtes à l'emploi
 
@@ -218,7 +218,9 @@ création, chez U) ; stu-T2 (après le contrat de la grille, comme le veut le pl
   premier niveau** : `createDraft` refuse une clé `pret.*` et traite une source `pret.*` comme une source `builtin.*`
   (copie, jamais « nouvelle version », `core/methods.ts:205`) ; `importDefinition` appelé depuis un écran n'accepte une clé
   `pret.*` que si clé, version et empreinte égalent une entrée de la bibliothèque de cette installation ; `studio.importPack`
-  (`targetKey`) et `CreateDialogs.tsx` refusent le préfixe ; « Nouvelle version » masquée pour une méthode `pret.*`.
+  (`targetKey`) et `CreateDialogs.tsx` refusent le préfixe ; « Nouvelle version » masquée et refusée pour **toute** méthode
+  `pret.*`, quelle que soit son origine (choix de construction, relecture du code : une méthode `pret.*` créée avant la
+  réservation se copie). Le refus de `createDraft` sur une clé `pret.*` ne s'applique pas au rejeu.
 - **Au rejeu** (opération reçue d'un autre poste, ou sur le point ; `sync/service.ts:2950-2975`), la réservation ne refuse
   que le cas sûr : clé et version **connues** de la bibliothèque locale avec une empreinte différente. Une entrée inconnue
   (bibliothèque locale plus ancienne) est acceptée telle quelle : la définition complète voyage, comme en v2. Un point ou un
@@ -226,8 +228,9 @@ création, chez U) ; stu-T2 (après le contrat de la grille, comme le veut le pl
   projet créé ensuite accepté) ; point N−1 (idem) ; rejeu d'une `pret.etapes@1.0.0` falsifiée (refusé et visible).
 - Parcours d'un refus en équipe (cas falsifié seulement) : l'ajout s'écrit d'abord sur le poste puis est capté ; un refus du
   point arrive au tirage suivant, dans la liste des refus de la synchronisation et le dossier de récupération (même parcours
-  que tout refus du point), jamais dans le dialogue ; la ligne locale reste et le dialogue l'affiche « en conflit avec le
-  point ». Essai sur ce parcours.
+  que tout refus du point), jamais dans le dialogue ; la ligne locale reste. **Limite** (relecture du code, sonde S7) : le
+  dialogue n'a pas d'état « en conflit avec le point » ; il affiche « Déjà dans l'espace », et la même clé et version a
+  alors deux contenus dans l'équipe (O-STU-8). Essai sur ce parcours : refus compté par `sync.syncNow().refused`.
 - Origine affichée : enregistrée `imported` (colonne à valeurs fermées, `core/migrations.ts:26`) ; affichée « Prête à
   l'emploi » quand la clé commence par `pret.` (la réservation garantit l'empreinte) : aucune empreinte à ajouter au résumé ;
   libellé du Journal « méthode prête à l'emploi ajoutée » (`core/methods.ts:338-344`, données de l'événement ; libellé dans
@@ -237,10 +240,13 @@ création, chez U) ; stu-T2 (après le contrat de la grille, comme le veut le pl
   quand la clé et la version existent) : absente → « Ajouter » ; ajoutée (même empreinte) → « Déjà dans l'espace » ;
   dépréciée → « Remettre en service » (`methods.reinstate`, administration) ; **clé déjà prise** par une méthode de l'espace
   (créée avant la réservation, pack importé, sauvegarde ancienne : empreinte différente) → « Clé déjà utilisée par une
-  méthode de l'espace », ajout impossible, explication ; en conflit avec le point → voir ci-dessus. Pas d'échec silencieux.
+  méthode de l'espace », ajout impossible, explication ; pendant la lecture « Lecture… », après un échec « État inconnu »
+  (aucune action). « Remettre en service » suit le droit `methods.reinstate`, « Ajouter » le droit
+  `methods.importDefinition`.
 - Méthodes `pret.*` déjà présentes et différentes de la bibliothèque : affichées avec leur origine réelle (« Importée » ou
   « De l'espace »), pas « Prête à l'emploi » (affichage selon l'empreinte au `methods.get`, la liste se contente du préfixe
-  et la fiche de consultation corrige) ; elles gardent « Nouvelle version » seulement si leur origine est `user`.
+  et la fiche de consultation corrige) ; elles ne reçoivent pas de « Nouvelle version » (voir plus haut) ; leur
+  publication n'est pas contrôlée (limite : seul un brouillon créé avant la réservation est concerné).
 - Un projet passe à une version plus récente de la bibliothèque par la migration habituelle (même clé).
 - stu-T3a : bibliothèque, écran, `pret.etapes`, `pret.iterations_courtes`, `pret.flux`, `pret.cycle_v` ; stu-T3b : les
   quatre autres.
@@ -264,6 +270,8 @@ création, chez U) ; stu-T2 (après le contrat de la grille, comme le veut le pl
     entrée inconnue → acceptée ; définition `pret.*` falsifiée au rejeu → refus dans la liste des refus de la synchronisation ; deux administrateurs qui ajoutent la même
     méthode hors ligne : le second rejeu est sans effet, et l'écart `created_by`/`created_at` entre postes est mesuré
     (empreintes de tables) et soit corrigé (ajout idempotent qui garde la première trace), soit écrit comme limite.
+    **Écrit comme limite** (sonde S8 de la relecture du code) : le second ajout est sans effet, mais `created_at` et
+    `created_by` de la ligne `method_versions` diffèrent d'un poste à l'autre, et chaque Journal montre son propre auteur.
   - `tests/e2e/stu-bibliotheque.spec.ts` : Marc ajoute « Scrum » et « Cycle en V », crée un projet de chacune ; onglets
     Risques, Budget, Réunions, Phases alimentés ; redémarrage réel ; Olga (Observatrice) ne voit pas « Ajouter ».
   - Les essais existants qui appliquent une règle à `BUILTIN_METHODS` sont étendus à la bibliothèque (simulation,
@@ -441,6 +449,10 @@ Posées et répondues le 2026-10-23 (§ Origine) : Q-STU-1 à Q-STU-7. Aucune au
 - O-STU-6 : avis juridique (STU-1) : si défavorable, nouvelle version de chaque méthode sans mention ; portée réelle du
   repli au §2 (la version 1.0.0, les projets épinglés, les copies et packs exportés gardent la mention).
 - O-STU-7 : une copie importée d'un autre espace n'est pas une cible de changement de méthode (filiation non transportée).
+- O-STU-8 : un poste qui refuse une opération que le point a déjà acceptée (méthode `pret.*` falsifiée, sonde S7) garde une
+  divergence durable avec le point ; la fiche l'accepte comme limite ; décision à confirmer par la coordination ou par SD.
+- O-STU-9 : « valeurs d'exemple » ne peut pas être marqué dans les blocs de modules (risques, budget, réunions) : le contrat
+  n'a pas de champ de description pour ces blocs ; seule la description de la méthode et des types porte la mention.
 
 ## 9. Modèle et effort des agents (tableau de `docs/chantiers/README.md`)
 
@@ -498,6 +510,30 @@ Posées et répondues le 2026-10-23 (§ Origine) : Q-STU-1 à Q-STU-7. Aucune au
 | m5 estimation | 17 à 20 h partout |
 | m6 fichiers omis | `action-labels.ts`, `ModulesEditor.tsx` ; extensions `pret.*` dans STU-9 |
 | m7 STU-2b | réécrite (résultat v3 seul, décisions de registre attendues) |
+
+### Relecture hostile du code de stu-T3a (2026-10-24, sur `9651b371`)
+
+Verdict : « approuvable après corrections », aucun bloquant, 5 majeurs et 11 mineurs ; corrections de contenu faites avant
+le gel des 1.0.0 (empreintes ré-épinglées).
+
+| Constat | Suite |
+|---|---|
+| M1 écran et guide annoncent les éléments de départ | « prévus ; leur proposition à la création d'un projet arrive dans une prochaine version » ; guide : « un projet démarre vide » (stu-T7) |
+| M2 Cycle en V : tests contrôlés par phase | contrôles sur tout le projet filtrés par niveau ; au moins un test de validation réussi à la recette ; niveau obligatoire sans valeur par défaut ; tests préparés en miroir (livrables des phases Exigences et Conception) ; essai d'intégration |
+| M3 Étapes : pas de décision à chaque fin d'étape | deux phases d'exemple « Étape de livraison 1 et 2 », chacune décidée par le comité (produits de l'étape, aucun problème remonté, justification tenue à jour) ; essai |
+| M4 prérequis qui ne vérifient pas la nature du document | condition « validé et de la nature attendue » (Kanban, Cycle en V, Étapes : plan de projet) ; amélioration « en essai » seulement ; essais Kanban et Cycle en V |
+| M5 essais manquants | e2e : assistant sans méthode prête avant ajout, onglet Réunions (type de la méthode), projet Cycle en V, Olga observatrice sans « Ajouter » ; intégration : poste B à bibliothèque ancienne qui reçoit puis crée un projet, jalon refusé puis accepté ; S8 écrit comme limite |
+| m6 état « en conflit avec le point » | écrit comme limite (§4, O-STU-8) |
+| m7 écarts fiche/code | fiche alignée (« Nouvelle version » refusée pour toute `pret.*`) ; refus de `createDraft` levé au rejeu ; publication d'un ancien brouillon `pret.*` : limite |
+| m8 marque dans le nom et la clé d'une copie par l'API | fonction commune `copyName` (`core/studio/library.ts`) pour le noyau et l'écran ; essai |
+| m9 messages du dialogue de création | préfixes réservés cités ; explication de copie pour une méthode prête à l'emploi |
+| m10 défauts du dialogue | états « Lecture… » et « État inconnu » ; texte sur le droit réglable ; « Remettre en service » selon `methods.reinstate` ; nom accessible commençant par le libellé visible ; badge hors du titre |
+| m11 Scrum | lancement compte prêts, commencés et terminés ; « Sprint 1 » sans objectif prérempli ; acceptation sans commentaire obligatoire ; durée de sprint 30 jours au plus ; champ « Incrément » du sprint ; accords au masculin. Rôle « Développeurs » non ajouté : un rôle cité par aucune phase est une alerte de simulation (zéro exigé) |
+| m12 Kanban | champ « Échéance » distinct de « Fin » (durée de traversée) ; limite d'en-cours sans valeur par défaut |
+| m13 Étapes | « Problème » sans le trait « change » (ne vaut plus demande de changement approuvée) ; responsable du traitement distinct de l'émetteur ; produits contrôlés à la clôture |
+| m14 vocabulaire propre au manuel | « lettre de mission », « rapport d'écart hors tolérance », « Lancement accepté », « Préparation », « Plan approuvé », « Clôture approuvée », comité sans composition imposée ; question (5) ajoutée à la rangée n° 20 |
+| m15 types de réunion de départ | « Comité de lancement » de type comité (Cycle en V, Étapes) |
+| m16 essai unitaire | témoin tautologique retiré ; complétude point par point partielle (états, règles) : couverte par les essais d'intégration sur projet réel ; marquage « exemple » des blocs de modules impossible (O-STU-9) |
 
 ## Annexe A — Questions posées au propriétaire le 2026-10-23 et réponses (mot pour mot)
 
@@ -651,3 +687,7 @@ Posées par la session STU (outil de question à choix), options recommandées e
   chevauchements statiques conformes ; 5 558 essais réussis ; **7 échecs, tous du lecteur ONE**, identiques à la base (environnement
   du conteneur). Aucun écran : pas d'e2e propre ; suite e2e non relancée (aucun fichier d'interface touché). Ligne du journal des
   contrats proposée plus haut (à inscrire par la coordination) ; demande STU-13 à transmettre à AP.
+- 2026-10-24 : relecture hostile du code de stu-T3a (agent Opus 5.5, xhigh, lecture seule, sondes S1 à S8 sur application et
+  point réels) : approuvable après corrections ; suites au §10. Contenu des quatre méthodes corrigé avant le gel ; empreintes
+  ré-épinglées. Essais : 6 nouveaux essais d'intégration, tous en échec sur le contenu précédent (vérifié en rétablissant les
+  fichiers de `HEAD`) ; e2e `stu-bibliotheque` vert.

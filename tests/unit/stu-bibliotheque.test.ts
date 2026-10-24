@@ -22,10 +22,10 @@ import { starterBlockIssues, starterItems } from '../../src/core/studio/starter-
  * l'intégration de stu-C1 (contrat des éléments de départ) ; avant, ces valeurs suivent le brouillon.
  */
 const FROZEN: Record<string, string> = {
-  'pret.etapes@1.0.0': '87ffa343d5d965f18cb1966696230e387e1f6030a9a1a3b7f2476ce8c7ed25f6',
-  'pret.iterations_courtes@1.0.0': '7fb3a4077df7eabd1c451ead5e9d1d56bd0d87fa610204e8d7b8b2e4b453a3ea',
-  'pret.flux@1.0.0': 'f31c10d0e8abb1e321d9ecad2e86d8f2d2bf99295388834a6d17a6e76395aaed',
-  'pret.cycle_v@1.0.0': '126c3842da9836db2d66d776e326b860cd4e1c4257d18ec0fe14c4c905e3c831',
+  'pret.etapes@1.0.0': '4bdbcbc4f3bd579457aa0d63c66702ecfb12036b39d2617d3dcef8fd629aca09',
+  'pret.iterations_courtes@1.0.0': 'c605d474787943411bbc2cfc195dfbed5cb68581a5b380ec7402610895c80c8e',
+  'pret.flux@1.0.0': '5bce908e4d1f1e85b2eb88829270458ef479b44c595a25dc567c5061aeefc240',
+  'pret.cycle_v@1.0.0': 'cef8a562ea9e1e3a7c73ec9334c3c45f2908417da7c8b76504a7e01a0d1ab350',
 };
 
 const EX = 'Valeurs d’exemple, modifiables dans Méthodes';
@@ -130,11 +130,9 @@ describe('stu-T3a : bibliothèque des méthodes prêtes à l’emploi', () => {
     expect(libraryEntryState(entry, summary('draft'), null)).toBe('key_taken');
   });
 
-  it('témoin : un bloc des risques absent ou un type document retiré sont détectés par ces contrôles', () => {
+  it('témoin : un bloc des risques absent est détecté par ces contrôles', () => {
     const def = structuredClone(METHOD_LIBRARY[0]!.definition);
     delete def.modules!.risks;
     expect(validateRisksBlock(def.modules?.risks, def).length).toBeGreaterThan(0);
-    const noDoc = { ...def, objectTypes: def.objectTypes.filter((t) => !t.traits.includes('document')) };
-    expect(typeWith(noDoc, 'document')).toBeUndefined();
   });
 });

@@ -11,6 +11,7 @@ import { canonicalJson } from '../../../core/domain/canonical';
 import { ApiError, call, toApiError } from '../../api/client';
 import { Badge, Button, ErrorBanner, Modal } from '../../components/ui';
 import { useToast } from '../../components/toast';
+import { isAllowed } from '../../components/permissions';
 
 const STATE_LABELS: Record<LibraryEntryState, { text: string; tone: string }> = {
   absent: { text: 'Pas encore dans l’espace', tone: 'neutral' },
@@ -31,28 +32,35 @@ async function readStates(methods: MethodVersionSummary[]): Promise<LibraryEntry
   );
 }
 
-function EntryCard({ entry, state, canAdd, busy, onAdd, onReinstate }: {
+function EntryCard({ entry, state, failed, canAdd, canReinstate, busy, onAdd, onReinstate }: {
   entry: MethodLibraryEntry;
+  /** `undefined` pendant la lecture de l'espace. */
   state: LibraryEntryState | undefined;
+  /** La lecture de l'état a échoué : aucun état affiché, aucune action. */
+  failed: boolean;
   canAdd: boolean;
+  canReinstate: boolean;
   busy: boolean;
   onAdd: () => void;
   onReinstate: () => void;
 }) {
   const def = entry.definition;
   const summary = librarySummary(def);
-  const label = STATE_LABELS[state ?? 'absent'];
+  const label = state ? STATE_LABELS[state] : failed ? { text: 'État inconnu', tone: 'neutral' } : { text: 'Lecture…', tone: 'neutral' };
   return (
     <li className="studio-card" data-library={def.key}>
       <h3>
-        {def.name} <span className="muted small">v{def.version}</span> <Badge tone={label.tone}>{label.text}</Badge>
+        {def.name} <span className="muted small">v{def.version}</span>
       </h3>
+      <p>
+        <Badge tone={label.tone}>{label.text}</Badge>
+      </p>
       <p>{entry.idea}</p>
       <ul className="small">
         <li>Éléments : {summary.types.join(', ')}</li>
         <li>Phases : {summary.phases.join(' → ') || 'aucune'}</li>
         <li>Réunions : {summary.meetings.join(', ') || 'type générique'}</li>
-        <li>{summary.starters} élément(s) de départ proposés à la création d’un projet</li>
+        <li>{summary.starters} élément(s) de départ prévus ; leur proposition à la création d’un projet arrive dans une prochaine version</li>
       </ul>
       <details className="studio-details">
         <summary>Description complète</summary>
@@ -66,11 +74,11 @@ function EntryCard({ entry, state, canAdd, busy, onAdd, onReinstate }: {
       )}
       <div className="studio-card-actions">
         {canAdd && state === 'absent' && (
-          <Button variant="primary" disabled={busy} aria-label={`Ajouter « ${def.name} » à l’espace`} onClick={onAdd}>
+          <Button variant="primary" disabled={busy} aria-label={`Ajouter à l’espace « ${def.name} »`} onClick={onAdd}>
             Ajouter à l’espace
           </Button>
         )}
-        {canAdd && state === 'deprecated' && (
+        {canReinstate && state === 'deprecated' && (
           <Button disabled={busy} aria-label={`Remettre en service « ${def.name} »`} onClick={onReinstate}>
             Remettre en service
           </Button>
@@ -87,7 +95,7 @@ export function LibraryDialog({
   onAdded,
 }: {
   methods: MethodVersionSummary[];
-  /** Le compte peut-il importer une méthode (droit d'administration) ? Sinon, consultation seulement. */
+  /** Le compte peut-il importer une méthode (droit réglable dans la grille) ? Sinon, consultation seulement. */
   canAdd: boolean;
   onClose: () => void;
   onAdded: (record: MethodVersionRecord) => void;
@@ -96,6 +104,18 @@ export function LibraryDialog({
   const [states, setStates] = useState<LibraryEntryState[] | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
+  const [canReinstate, setCanReinstate] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    isAllowed('methods.reinstate').then(
+      (ok) => live && setCanReinstate(ok),
+      () => live && setCanReinstate(false),
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
 
   useEffect(() => {
     let live = true;
@@ -145,7 +165,7 @@ export function LibraryDialog({
       </p>
       <p className="small muted">
         L’ajout est définitif (une version ajoutée peut ensuite être dépréciée) ; en équipe, il est partagé avec les autres postes.
-        {canAdd ? '' : ' Votre compte peut consulter ces méthodes ; leur ajout est réservé à l’administrateur.'}
+        {canAdd ? '' : ' Votre compte peut consulter ces méthodes ; il n’a pas le droit de les ajouter (droit réglé dans la grille des droits).'}
       </p>
       <ul className="studio-list" aria-label="Méthodes prêtes à l’emploi">
         {METHOD_LIBRARY.map((entry, i) => (
@@ -153,7 +173,9 @@ export function LibraryDialog({
             key={`${entry.definition.key}@${entry.definition.version}`}
             entry={entry}
             state={states?.[i]}
+            failed={states === null && error !== null}
             canAdd={canAdd}
+            canReinstate={canReinstate}
             busy={busy || states === null}
             onAdd={() => void add(entry)}
             onReinstate={() => void reinstate(entry)}
