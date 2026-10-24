@@ -4,7 +4,8 @@
 > déjà validées (LIRE et la fuite de l'historique) se construisent tout de suite ; la proposition de grille est corrigée et relue une
 > fois de plus ; **aucune grille n'est construite avant que la relecture l'approuve et que la coordination valide le format**.
 > Statut : **à relire (v19, dernier tour accordé par UC08-V18-SUITE)**. Branche `claude/chantier-uc08-visibilite`, tête **`5b62df41`**
-> (poussée ; REGEN y est tirée) ; assemblage de coordination lu : `origin/claude/cool-curie-c6snmd` **`70102898`**. Seul ce fichier
+> (poussée ; REGEN y est tirée ; la session a depuis commité un brouillon de cette fiche, `96e57bcf`, seul changement) ; assemblage
+> de coordination lu : `origin/claude/cool-curie-c6snmd` **`70102898`**. Seul ce fichier
 > est modifié, sans commit ; aucun code du dépôt n'est changé. Sondes dans un arbre détaché de `5b62df41` sous `/dev/shm/uc08v19/`
 > (`node_modules` relié), retiré ensuite ; scripts et sorties sous
 > `/tmp/claude-0/-home-user-project-os-desktop/7ce8c1c8-8b01-572d-afee-6538344bbc7f/scratchpad/v19/` (hors dépôt).
@@ -18,7 +19,7 @@ mot ; **[C]** choix de la coordination (réversible) ; **[H]** hypothèse ; **[P
 
 1. **Fuites d'abord** [D UC08-V18-SUITE]. **LIRE** (pour modifier, il faut voir ; refus de service vidé, M8) et **HIST** (`history.list`
    filtré par la lecture de chaque élément, D-SEC-5) sont en construction par un autre agent ; **REGEN** est approuvée au second tour
-   et tirée sur la branche (`5b62df41`), ses finitions `uc08-REGEN-f` sont en cours ; **ACCEPT**, refusée au premier tour, est en
+   et tirée sur la branche (`5b62df41`), ses finitions `uc08-REGEN-f` sont commitées dans leur arbre (`ba3586e3`), à relire ; **ACCEPT**, refusée au premier tour, est en
    finitions. Nouvelle tranche de fuite **LST** : `items.list` et `links.list` filtrés objet par objet. La sonde S1 montre que la fuite
    existe **aujourd'hui, sans la grille** : un rôle fait de groupes seulement lit par `links.list` l'identifiant d'un élément qu'il ne
    lit pas ; avec une permission avancée, `items.list` et l'export d'une vue rendent tout (§1.4).
@@ -133,8 +134,9 @@ sorties `out-sans.txt`, `out-0.txt`, `out-1.txt`, `out-lst.txt`, `out-mut.txt`) 
 | **S8** charge : 1 500 actions de plus, Carla puis Lea | 15 ms ; 18 ms | Carla : 501 éléments en 96 ms ; Lea : 12 ms (raccourci « lecteur de tout ») |
 | Mutation « une seule extrémité du lien suffit » (`UC08_LST_ENDS=one`) | — | **S7 rouge** : Tia reçoit de nouveau l'identifiant de la décision |
 
-**Essais existants sous la garde LST** : la suite complète, lancée sous la charge de deux autres suites, a été arrêtée faute de temps
-(environ 90 fichiers en 40 min, sans échec dû à la garde ; `full-lst.txt`). Relevé fait sur les **43 fichiers** qui appellent
+**Essais existants sous la garde LST** : la suite complète, lancée sous la charge d'une autre suite, a été arrêtée après 40 minutes ;
+sa sortie partielle (`full-lst.txt`) ne montre que les 10 échecs d'environnement connus (`documents-one`, `formats-*`,
+`extensions-x3*`) et 2 délais dépassés (`controle-chevauchements-portee`). Relevé fait sur les **43 fichiers** qui appellent
 `items.list`, `links.list`, l'export de vue ou le courtier des extensions en mode équipe (`cibles.txt` ; `UC08_LST=1 … npx vitest run
 --maxWorkers=2 $(cat cibles.txt)`, 122 s) : **406 réussis, 1 échec, 58 ignorés** ; 26 filtrages journalisés (`lst.log`). Le seul échec,
 `acces-fuites-balayage-complet.test.ts` l. 579, est voulu : l'essai verrouille la limite écrite « `links.list` : liens rendus sans
@@ -161,9 +163,9 @@ tranches (`access/**`, `core/access/**`, `api/access.ts`, `session.ts`, `meeting
 | `claude/chantier-pil-pilotage-cr` | `467bcd21` | aucun ; PIL-V « dans `access.check` », une seule fonction « lit chaque élément vivant du projet », port pour REGEN et STU-10 (fiche l. 351-364) |
 | `claude/chantier-stu-studio-methodes` | `30d4a690` | aucun ; STU-4 option A (fiche l. 419) ; `stu-C1` en cours (contrats de méthode, hors des fichiers d'UC08) |
 | `claude/chantier-sav-sauvegarde-export`, `-ap-assistants`, `-cf-connecteurs` | `746f42ea`, `adbd4213`, `1e6f63f7` | aucun |
-| arbre `agent-a287c302c7e58775d` (REGEN) | `20fc84d2` + modifications non commitées | `uc08-REGEN-f` : lecture SQL des références, erreurs du module ramenées au refus unique, commentaire du saut au rejeu, essais (mineurs e à h de `rev-regen2.md`) |
-| arbre `agent-ab1526228d2dfe169` (ACCEPT) | `91c19b20` + modification non commitée de `core/proposals.ts` | `assertAcceptance` déplacée dans le noyau pour les deux voies (§3.4) |
-| arbre `agent-aba4886dc6f31217f` (verrouillé), `/dev/shm/asm2/tree` | `5b62df41`, propres | arbres de LIRE et HIST (autre agent) et d'un assemblage |
+| arbre `agent-a287c302c7e58775d` (REGEN) | **`ba3586e3`** (`uc08-REGEN-f`, parent `20fc84d2`, non poussé, 2026-10-24 20:41 UTC) | `documents/service.ts`, `acces-regeneration.test.ts` (22 cas) : mineurs (e) à (h) de `rev-regen2.md` |
+| arbre `agent-ab1526228d2dfe169` (ACCEPT) | `91c19b20` + modifications non commitées de `core/proposals.ts`, `meetings/service.ts` et de l'essai | `assertAcceptance` déplacée dans le noyau pour les deux voies (§3.4) |
+| arbre `agent-aba4886dc6f31217f` (verrouillé), `/dev/shm/asm2/tree` | `5b62df41`, propres | [H] arbre de LIRE et HIST (autre agent) et arbre d'assemblage ; rien à lire à cette heure |
 | branches anciennes (`devin/*`, `codex/*`, `reprise/*`) | — | plus récent commit non intégré sur ces fichiers : 2026-10-13 |
 
 `check-overlaps.mjs --chantier UC08 --base origin/claude/cool-curie-c6snmd` : « vérification incomplète » (fiche sans section
@@ -311,8 +313,8 @@ export const CONCERNS_RULE: Condition = {                                       
   reçue ne change pas pour eux (M2-3).
 - **« Le concerne » est une règle** (M1). Le code d'aujourd'hui l'évalue toujours à faux (`in` sur une liste vide) : un poste ou un point
   ancien qui reçoit cette règle accorde moins, jamais plus, sans exception [V : S5]. Tous les sites qui tiennent `rule === null` pour
-  « sans condition » (`reach.ts`, `delegation.ts`, `readGranted`, `readsEveryItem`, garde du renommage…) la traitent déjà en
-  condition : rien ne la confond avec une permission sans règle. Elle porte « @moi » : la garde du renommage s'applique d'office
+  « sans condition » la traitent déjà en condition : rien ne la confond avec une permission sans règle [V : S5 pour la délégation,
+  l'aperçu et le renommage ; lecture du code pour `reach.ts` l. 62 et 76, `readGranted`, `readsEveryItem`]. Elle porte « @moi » : la garde du renommage s'applique d'office
   [V : S5]. Le code nouveau la reconnaît à sa forme exacte et l'évalue par le port `concerns` (§2.2.3) ; sans port ou sans objet
   visé, elle est fausse (refus prudent).
 - **Changement de `decide`** : une seule branche — si la règle d'une attribution est `CONCERNS_RULE`, la décision appelle
@@ -579,9 +581,10 @@ Intégrées : T0 (`0489843f`), T1e (`53108180`), T8 (`989041f2`), E2 (`c674e4a3`
 ### 3.3 REGEN : générer exige de lire chaque élément que le modèle utilise (UC08-REGEN, REV-DO-3 a) — approuvée, livrée sur la branche
 
 - **État** : approuvée au second tour (`rev-regen2.md` : 0 bloquant, 0 majeur, 7 mineurs) ; commit de branche **`5b62df41`**, même code
-  que `20fc84d2` approuvé [V] ; **finitions `uc08-REGEN-f` en cours** dans l'arbre `agent-a287c302c7e58775d` (mineurs (e) lecture SQL
-  des références et raccourci pour le lecteur de tout l'espace, (f) toute erreur du module ramenée au refus unique, (g) essais N1 et
-  N2, (h) commentaire du saut au rejeu reçu).
+  que `20fc84d2` approuvé [V] ; **finitions `uc08-REGEN-f`** commitées dans l'arbre `agent-a287c302c7e58775d` (`ba3586e3`, non tirées
+  sur la branche, non relues) : (e) lecture SQL des références hors des éléments vivants et raccourci pour le lecteur de tout l'espace
+  (20 000 références : 0,4 à 0,8 s ; Lea : 4 décisions), (f) toute erreur pendant la décision d'un identifiant ramenée au refus unique,
+  (g) cas N1 et N2 posés en base, (h) commentaire du saut au rejeu reçu ; essai à 22 cas [V : `git show ba3586e3`].
 - **Règle construite** (m13) : `documents.generate` (régénération et création) n'est permis qu'au compte qui lit chaque élément que
   le remplissage reprend : la fiche si une correspondance lit `project.*` ; le document si une correspondance lit `doc.*` ; tous les
   éléments vivants des types listés, quel que soit le filtre ; **tout identifiant brut d'un champ « référence » repris — vivant,
@@ -604,7 +607,8 @@ Intégrées : T0 (`0489843f`), T1e (`53108180`), T8 (`989041f2`), E2 (`c674e4a3`
 ### 3.4 ACCEPT : accepter exige le droit d'écrire ou de valider l'élément, tel qu'il est et tel qu'il serait, et de le voir (REV-RE-1) — en finitions
 
 - **État** : refusée au premier tour (`rev-accept.md`, 2 majeurs) ; finitions en cours dans l'arbre `agent-ab1526228d2dfe169`
-  (`91c19b20` + `core/proposals.ts` modifié, non commité) [V : `git diff`].
+  (`91c19b20` + `core/proposals.ts`, `meetings/service.ts` et l'essai modifiés, non commités) [V : `git status`, `git diff` de
+  `core/proposals.ts` : la fonction et l'appel de la voie noyau].
 - **Règle des finitions** (m13 de la v18 ; MAJ-1, min-1, min-2 de `rev-accept.md`) : une seule fonction
   `assertAcceptance(session, proposition, modifications, voie)` dans `core/proposals.ts`, appelée **sur les deux voies** —
   `meetings.acceptProposal` (voie « réunion ») et `proposals.accept` (voie « noyau ») — avant toute écriture, à blanc pour le compte
@@ -617,7 +621,7 @@ Intégrées : T0 (`0489843f`), T1e (`53108180`), T8 (`989041f2`), E2 (`c674e4a3`
     « Accepter une proposition ») — `items.create` sur l'élément à créer, ou `items.update` / `items.transition` sur l'élément tel qu'il
     est **et** tel qu'il serait (min-2).
   - Refus `FORBIDDEN`, un message unique par voie, `reason: 'proposal_acceptance'`.
-- **MAJ-2** : un cas d'essai prouve le **refus au point** (Tia accepte sur son poste après le retrait de son rôle au point : `refused: 1`,
+- **MAJ-2** : les finitions ajoutent le cas qui prouve le **refus au point** (Tia accepte sur son poste après le retrait de son rôle au point : `refused: 1`,
   la proposition reste en attente au point ; mutation « contrôle sauté au rejeu au point » rouge).
 - **Limites** : min-5 (après un refus au point, la proposition reste « acceptée » sur le poste, conflit ouvert) ; la voie noyau exige
   désormais la lecture de l'élément à créer : la limite « jusqu'à G1b » de la v18 tombe.
@@ -729,7 +733,7 @@ rouvrir un défaut, essais capables d'échouer.
 |---|---|---|---|---|
 | 1 | **LIRE** | en construction (autre agent) | FRR (intégrée) | O-20 (C-35) avant l'intégration |
 | 2 | **HIST** | en construction (autre agent) | LIRE (file) | — |
-| 3 | **REGEN-f** | en construction | REGEN (livrée `5b62df41`) | — |
+| 3 | **REGEN-f** | commitée dans son arbre (`ba3586e3`), à relire | REGEN (livrée `5b62df41`) | — |
 | 4 | **ACCEPT** | en finitions | — | seconde relecture |
 | 5 | **LST** | **prête si cette relecture l'approuve** | HIST (file) | — |
 | 6 | SWR | prête si approuvée | LST | — |
@@ -873,7 +877,8 @@ bibliothèque nouvelle.
   `ln -s <dépôt>/node_modules /dev/shm/uc08v19/tree/node_modules` ; `python3 -I sonde-lst.py /dev/shm/uc08v19/tree` ; copier l'essai
   dans `tests/integration/` ; `UC08_OUT=<sortie> TMPDIR=/dev/shm/uc08v19/tmp npx vitest run tests/integration/zz-uc08v19-sondes.test.ts`
   (sans garde), puis avec `UC08_LST=1`, puis `UC08_LST=1 UC08_LST_ENDS=one` (mutation) ; suite complète : `UC08_LST=1 UC08_LOG=<journal>
-  npx vitest run --maxWorkers=2` ; `python3 -I classify19.py ../v18/rev/rules.json` ; `git worktree remove --force
+  npx vitest run --maxWorkers=2` (arrêtée) ; relevé ciblé : `UC08_LST=1 UC08_LOG=<journal> npx vitest run --maxWorkers=2 $(cat cibles.txt)`,
+  témoin sans la variable ; `python3 -I classify19.py ../v18/rev/rules.json` ; `git worktree remove --force
   /dev/shm/uc08v19/tree`.
 - **Sondes v18 et de sa relecture** : `…/scratchpad/v18/` et `…/v18/rev/`.
 - **À rejouer avant chaque tranche** : la sonde de la tranche à la tête de sa file ; avant G1b : `acces-sens-inchange`.
@@ -890,7 +895,7 @@ bibliothèque nouvelle.
 | **M4** écritures | Les cinq modèles comparés à `presets.ts` (essai de G1a), aux seuls écarts décidés ; Valideur avec ses gestes précis en avancé ; Responsable garde Extensions (ligne nouvelle), `providers.test` (IA), Import ; liens seulement à qui modifie tout (Secrétaire : aucun) ; ligne Charge à part pour le Contributeur | §2.2.1, §2.2.4 |
 | **M5** couverture | Tables A et B complètes ; 304 sur 304, 0 orpheline, 0 double [V : `classify19.py`] ; `shell.*`, `projects.list`, `imports.*Status`, `extensions.inspect`, `origins`, `sync.contentDeliveries` placés ; Carla ouvre le devis lié (`shell.openPath` suit la ligne Documents et « le concerne ») ; plus de jokers ; l'essai porte sur une place par capacité, familles comprises | §2.2.1 |
 | **M6** `anyScope` | D-SEC-3 citée (portefeuille d'un projet après `sec-SEC-2a-cat`) ; colonne « effet sur un projet » ; filtres et intégrité du journal : espace, à voir avec SEC-2c (C-36) | §2.2.1, §4.3 |
-| **M7** copie en lecture seule | Portée reçue changée seulement pour les rôles à grille ; rôles sans grille inchangés jusqu'à G1r-b, après `sd-ECRIT-COPIE` ; aucun compte d'aujourd'hui ne perd l'écriture depuis son PC ; le Gestionnaire financier lit tout (`entire`) | §2.2.6, §3.8 |
+| **M7** copie en lecture seule | Portée reçue changée seulement pour les rôles à grille ; rôles sans grille inchangés jusqu'à G1r-b, après `sd-ECRIT-COPIE` ; aucun compte d'aujourd'hui ne perd l'écriture depuis son PC ; le Gestionnaire financier lit tout (`entire`). Dépendance à SD écrite : l'Intervenante et le Secrétaire n'écrivent depuis leur propre PC qu'avec `sd-ECRIT-COPIE-a` et `-b` (REV-DR-6) ; avant, ils écrivent depuis le PC qui détient le projet ; la recette « depuis son PC » de ces deux modèles attend SD | §2.2.6, §3.8 |
 | **M8** refus de LIRE | Dans LIRE (consigne de construction) : détails vidés, `session.ts` dans ses fichiers, essai et mutation | §3.1 |
 | **M9** P-8, PIL-V, fonction commune | P-8 refait (126 branches, PIL, SAV, SEC, STU, SD lues) ; PIL-V et HIST dans la file ; SEC-2c retirée de la file ; prédicat commun dans `access` par PIL-V, port D-SEC-4, REGEN-P (C-32) ; D-SEC-11 (SWR) | §1.5, §3.3, §3.6, §3.11 |
 | **M10** conversion | Écart sur le triplet, élargissements nommés, conversion refusée sans confirmation de chacun ; portée d'objet gardée en avancé | §2.2.6, G3 |
@@ -941,7 +946,7 @@ Commandes et résultats : acces-regeneration 17/17 (13 rouges sur la base) ; 24 
   tour (rev-regen2.md : 0 bloquant, 0 majeur, 7 mineurs) ; npm run verify après fusion à blanc sur la coordination : à faire.
 Limites et décisions ouvertes : serveur (SD, sd-SRV-VERIF-d) ; document cible illisible non repris → LIRE ; oracles résiduels (au
   moins un élément caché, temps faible) ; refus non tracé ; défaut antérieur de la transaction de generate (à SD) ; cession C-3 de
-  documents/service.ts à inscrire ; previewTemplate plus large ; mineurs (e) à (h) → uc08-REGEN-f, en cours.
+  documents/service.ts à inscrire ; previewTemplate plus large ; mineurs (e) à (h) → uc08-REGEN-f (ba3586e3 dans son arbre, à relire).
 ```
 
 **ACCEPT**, **LIRE**, **HIST** : livraison à venir, même gabarit.
