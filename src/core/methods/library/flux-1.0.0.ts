@@ -359,7 +359,10 @@ export const flux_1_0_0: MethodDefinition = {
         label: 'Arrêt du flux',
         derogable: true,
         deciderRole: 'demandeur',
-        checks: [{ kind: 'all_items', typeKeys: ['carte'], scope: 'project', condition: closed, message: 'Aucune carte ne reste sur le tableau.' }],
+        checks: [
+          { kind: 'min_items', typeKeys: ['carte'], scope: 'project', min: 1, condition: done, message: 'Au moins une carte a traversé le flux.' },
+          { kind: 'all_items', typeKeys: ['carte'], scope: 'project', condition: closed, message: 'Aucune carte ne reste sur le tableau.' },
+        ],
       },
     },
   ],

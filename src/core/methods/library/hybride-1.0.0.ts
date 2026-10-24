@@ -531,6 +531,7 @@ export const hybride_1_0_0: MethodDefinition = {
         derogable: true,
         deciderRole: 'porteur',
         checks: [
+          { kind: 'min_items', typeKeys: ['iteration'], scope: 'project', min: 1, condition: done, message: 'Au moins une itération est terminée.' },
           { kind: 'all_items', typeKeys: ['iteration'], scope: 'project', condition: closed, message: 'Aucune itération ne reste en cours ou planifiée.' },
           { kind: 'all_items', typeKeys: ['tache'], scope: 'project', condition: closed, message: 'Aucune tâche ne reste ouverte.' },
         ],
@@ -549,7 +550,8 @@ export const hybride_1_0_0: MethodDefinition = {
         deciderRole: 'porteur',
         checks: [
           { kind: 'min_items', typeKeys: ['version_produit'], scope: 'project', min: 1, condition: done, message: 'Au moins une version est livrée.' },
-          { kind: 'all_items', typeKeys: ['document'], scope: 'phase', condition: closed, message: 'Les documents de recette sont validés ou abandonnés.' },
+          { kind: 'min_items', typeKeys: ['document'], scope: 'project', min: 1, condition: { op: 'all', conditions: [done, { op: 'eq', field: 'nature', value: 'pv_recette' }] }, message: 'Le procès-verbal de recette est validé.' },
+          { kind: 'all_items', typeKeys: ['document'], scope: 'phase', condition: closed, message: 'Les documents de la recette sont validés ou abandonnés.' },
         ],
       },
     },
@@ -563,7 +565,7 @@ export const hybride_1_0_0: MethodDefinition = {
       exit: {
         label: 'Projet clos',
         deciderRole: 'porteur',
-        checks: [{ kind: 'all_items', typeKeys: ['document'], scope: 'phase', condition: closed, message: 'Le bilan est validé ou abandonné.' }],
+        checks: [{ kind: 'min_items', typeKeys: ['document'], scope: 'project', min: 1, condition: { op: 'all', conditions: [done, { op: 'eq', field: 'nature', value: 'bilan' }] }, message: 'Le bilan de projet est validé.' }],
       },
     },
   ],
@@ -617,7 +619,7 @@ export const hybride_1_0_0: MethodDefinition = {
         warningRatio: 0.9,
         envelopeField: 'enveloppe_budgetaire',
       },
-      workload: { types: [{ typeKey: 'tache', loadField: 'charge' }], period: 'week', unit: 'j' },
+      workload: { types: [{ typeKey: 'tache', loadField: 'charge' }, { typeKey: 'action', loadField: 'charge' }], period: 'week', unit: 'j' },
     },
     meetings: {
       meetingTypes: [

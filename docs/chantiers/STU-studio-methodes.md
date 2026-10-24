@@ -119,7 +119,7 @@ pas l'avis ; la question juridique reste posée (demande STU-1).
 Proposition de rangée **n° 20** pour `docs/juridique/POINTS_A_VALIDER_LICENCE.md` (fichier de la coordination ; la n° 19
 existe) :
 
-> | 20 | Noms des méthodes prêtes à l'emploi inspirées de référentiels connus (REV-PI-4, Q-STU-1) | Le logiciel propose des méthodes **inspirées** de pratiques connues, écrites avec un vocabulaire générique, sans aucun texte des manuels officiels ni du Guide Scrum. Par choix du propriétaire du 2026-10-23, leur nom affiché contient une mention courte « (inspirée de PRINCE2®) » (de même ITIL®, PeopleCert, et PMBOK® Guide, PMI) et leur description commence par « PRINCE2® est une marque déposée de PeopleCert ; cette méthode n'est ni affiliée ni approuvée par PeopleCert ; aucun texte officiel n'est repris. » (1) Ces mentions sont-elles un usage permis d'une marque pour désigner l'objet du produit (règlement (UE) 2017/1001, art. 14 ; CPI, art. L. 713-6), dans un logiciel vendu ou distribué gratuitement (D-29), ou faut-il une licence du titulaire (programme payant de PeopleCert) ? (2) Si elle n'est pas permise, quelle forme l'est (description seulement, aucune mention) ? (3) Les termes « Scrum », « sprint », « carnet de produit », « Kanban », « cycle en V » sont-ils libres ? Le Guide Scrum est sous CC BY-SA 4.0 : sans aucune phrase reprise, aucune obligation n'en découle-t-elle ? (4) Les méthodes exportées par les utilisateurs (D-29) peuvent-elles circuler avec ces mentions ? (5) Le vocabulaire de la méthode « Étapes contrôlées » (« tolérances », « dossier de justification », « plan d'étape », « rapport de fin d'étape », « registre des enseignements », comité qui décide de poursuivre à chaque fin d'étape) est-il libre ? Les termes les plus propres au manuel (« mandat de projet », « rapport d'exception », « autorisation d'initialiser / du projet / de clore ») ont déjà été remplacés par des termes génériques. Même question pour « erreur connue », « plan de management du projet », « registre des parties prenantes » et la définition courte d'un problème (« cause inconnue d'un ou plusieurs incidents ») des méthodes inspirées d'ITIL® et du PMBOK® Guide. |
+> | 20 | Noms des méthodes prêtes à l'emploi inspirées de référentiels connus (REV-PI-4, Q-STU-1) | Le logiciel propose des méthodes **inspirées** de pratiques connues, écrites avec un vocabulaire générique, sans aucun texte des manuels officiels ni du Guide Scrum. Par choix du propriétaire du 2026-10-23, leur nom affiché contient une mention courte « (inspirée de PRINCE2®) » (de même ITIL®, PeopleCert, et PMBOK® Guide, PMI) et leur description commence par « PRINCE2® est une marque déposée de PeopleCert ; cette méthode n'est ni affiliée ni approuvée par PeopleCert ; aucun texte officiel n'est repris. » (1) Ces mentions sont-elles un usage permis d'une marque pour désigner l'objet du produit (règlement (UE) 2017/1001, art. 14 ; CPI, art. L. 713-6), dans un logiciel vendu ou distribué gratuitement (D-29), ou faut-il une licence du titulaire (programme payant de PeopleCert) ? (2) Si elle n'est pas permise, quelle forme l'est (description seulement, aucune mention) ? (3) Les termes « Scrum », « sprint », « carnet de produit », « Kanban », « cycle en V » sont-ils libres ? Le Guide Scrum est sous CC BY-SA 4.0 : sans aucune phrase reprise, aucune obligation n'en découle-t-elle ? (4) Les méthodes exportées par les utilisateurs (D-29) peuvent-elles circuler avec ces mentions ? (5) Le vocabulaire de la méthode « Étapes contrôlées » (« tolérances », « dossier de justification », « plan d'étape », « rapport de fin d'étape », « registre des enseignements », comité qui décide de poursuivre à chaque fin d'étape) est-il libre ? Les termes les plus propres au manuel (« mandat de projet », « rapport d'exception », « autorisation d'initialiser / du projet / de clore ») ont déjà été remplacés par des termes génériques. Même question pour « erreur connue », « plan de management du projet », « registre des parties prenantes » et la définition courte d'un problème (« cause inconnue d'un ou plusieurs incidents ») des méthodes inspirées d'ITIL® et du PMBOK® Guide, ainsi que pour les catégories de changement « standard / normal / urgent », la suite « préparation du service, mise en œuvre, démarrage et amélioration », la suite « initialisation, planification, exécution et maîtrise, clôture » et la « charte de projet ». |
 
 ## 3. Contenu : les méthodes prêtes à l'emploi
 
@@ -536,6 +536,30 @@ le gel des 1.0.0 (empreintes ré-épinglées).
 | m15 types de réunion de départ | « Comité de lancement » de type comité (Cycle en V, Étapes) |
 | m16 essai unitaire | témoin tautologique retiré ; complétude point par point partielle (états, règles) : couverte par les essais d'intégration sur projet réel ; marquage « exemple » des blocs de modules impossible (O-STU-9) |
 
+### Relecture hostile du contenu de stu-T3b (2026-10-24, sur `9b9674df`)
+
+Verdict : « approuvable après corrections », aucun bloquant, 5 majeurs et 7 mineurs (sondes S1 à S10 sur application réelle).
+
+| Constat | Suite |
+|---|---|
+| M1 Hybride : réalisation passée sans itération | « Au moins une itération est terminée » (Hybride et Agile) |
+| M2 jalons de fin vrais à vide, nature non vérifiée | Hybride : procès-verbal de recette et bilan de projet exigés ; Agile : guide utilisateur exigé à la clôture |
+| M3 Management de projet : « Livrables acceptés » vrai sans livrable, lot abandonné compté | au moins un livrable accepté ; lots non abandonnés ; procès-verbal d'acceptation exigé |
+| M4 Services : mise en service sans changement autorisé, pas d'échec ni de retrait | « Démarrer » une mise en production exige le changement ; au moins un changement clos après revue ; états « Retiré » et « Échoué, retour arrière » ; essai positif et négatif |
+| M5 essais trop faibles | essai générique « projet vide : aucun jalon validable directement » sur **les huit méthodes** ; essais Services et charge d'Hybride ; e2e : projet Hybride. Tous en échec sur le contenu précédent (vérifié) |
+| m6 trait `change` sur le changement d'exploitation | retiré (comme m13 de stu-T3a) |
+| m7 élément de départ qui contourne « Convenir » | cible non préremplie |
+| m8 affectation au demandeur | champ « Responsable du changement » / « Responsable de l'instruction » (Services, Management) |
+| m9 « standard : préautorisé » contredit le cycle | transition « Autoriser (changement standard) » sans évaluation, plan de retour exigé ; description réécrite |
+| m10 charge des actions d'Hybride non comptée | type `action` ajouté au bloc charge |
+| m11 vocabulaire des manuels | phases de Services renommées (« Préparation du service », « Mise en œuvre ») ; reste porté par la question (5) de la rangée n° 20 |
+| m12 promesses non contrôlées | mesure constatée exigée pour chaque engagement convenu ; charte exigée à l'initialisation ; enseignement « écarté » ne compte plus ; rapport de clôture exigé |
+
+**Correction après livraison de stu-T3a** (non intégrée, aucun espace ne porte ces versions) : l'essai générique a trouvé le même
+défaut dans trois de ses méthodes — Scrum (« Sprints », « Clôture »), Kanban (« Fonctionnement »), Cycle en V (« Réalisation »,
+« Intégration ») validables sur un projet vide. Ajouts : au moins un sprint terminé, notes de version validées à la clôture ; au
+moins une carte terminée ; au moins un test unitaire, puis d'intégration, réussi. Empreintes ré-épinglées.
+
 ## Annexe A — Questions posées au propriétaire le 2026-10-23 et réponses (mot pour mot)
 
 Posées par la session STU (outil de question à choix), options recommandées en premier.
@@ -706,4 +730,6 @@ Posées par la session STU (outil de question à choix), options recommandées e
   `docs/guide/**` en file partagée → demande STU-14. **Écart à la procédure** : construction commencée pendant la revue (commit
   `9b9674df`, fichiers de la zone STU seulement). Nom de `pret.cinq_temps` aligné dans la fiche (§3.1) sur le code : « Management
   de projet (inspirée du PMBOK® Guide) » (clé inchangée). Question (5) de la rangée n° 20 étendue au vocabulaire ITIL®/PMBOK®.
+- 2026-10-24 : relecture hostile du contenu de stu-T3b (agent Opus 5.5, xhigh, lecture seule) : approuvable après corrections ;
+  suites au §10, avec une correction des versions 1.0.0 de stu-T3a (livrée, non intégrée) révélée par le nouvel essai générique.
 

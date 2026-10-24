@@ -159,6 +159,9 @@ describe('stu-T3a : chaque méthode pilote un projet réel', () => {
   }
 });
 
+/** Méthodes soumises à l'essai « projet vide » (toutes : relecture hostile de stu-T3b, M5). */
+const VIDE_CONTROLE: string[] = METHOD_LIBRARY.map((e) => e.definition.key);
+
 const lib = (key: string) => METHOD_LIBRARY.find((e) => e.definition.key === key)!.definition;
 
 /** Projet d'une méthode de la bibliothèque, ajoutée à l'espace. */
@@ -279,6 +282,55 @@ describe('stu-T3a : les prérequis vérifient ce qu’ils annoncent (relecture h
     await move(h.id, 'prete');
     await move(h.id, 'en_cours');
     expect((await check('Au moins un élément du carnet est prêt (ou déjà commencé).'))?.ok).toBe(true);
+  });
+
+  // Projet vide : aucun jalon n'est validable directement (un prérequis vrai à zéro élément n'est pas un contrôle).
+  for (const entry of METHOD_LIBRARY.filter((e) => VIDE_CONTROLE.includes(e.definition.key))) {
+    it(`${entry.definition.key} : projet vide, aucun jalon validable directement`, async () => {
+      const { app, project, derogate } = await projectWith(entry.definition.key);
+      const passables: string[] = [];
+      for (const phase of entry.definition.phases) {
+        if ((await app.call('phases.overview', { projectId: project.id })).canApprove) passables.push(phase.key);
+        if (phase.exit?.derogable === false || phase === entry.definition.phases.at(-1)) break;
+        await derogate(phase.key);
+      }
+      expect(passables).toEqual([]);
+    });
+  }
+
+  it('stu-T3b Services : changement autorisé avant la mise en production ; standard sans évaluation ; échec et retrait possibles', async () => {
+    const { app, project, move, check, derogate } = await projectWith('pret.services');
+    await derogate('conception');
+    const create = (title: string, fields: Record<string, unknown>) => app.call('items.create', { projectId: project.id, typeKey: 'changement', title, fields: fields as never });
+    // Mise en production sans changement : ne démarre pas.
+    const mep = await app.call('items.create', { projectId: project.id, typeKey: 'mise_en_production', title: 'MEP 1' });
+    await expect(move(mep.id, 'en_cours')).rejects.toMatchObject({ code: 'TRANSITION_BLOCKED' });
+    // Changement normal : pas d'autorisation sans évaluation ; standard : autorisé directement, avec un plan de retour.
+    const normal = await create('Ajouter un serveur', { categorie: 'normal', plan_retour: 'Restaurer.' });
+    await expect(move(normal.id, 'autorise')).rejects.toMatchObject({ code: 'TRANSITION_BLOCKED' });
+    const standard = await create('Ajouter un compte', { categorie: 'standard', plan_retour: 'Supprimer le compte.' });
+    await move(standard.id, 'autorise');
+    // Un changement autorisé peut être retiré ; un changement réalisé peut échouer : ni l'un ni l'autre ne compte comme clos.
+    await move(standard.id, 'retire', 'Plus nécessaire');
+    expect((await app.call('items.get', { id: standard.id })).state).toBe('retire');
+    const msg = 'Au moins un changement est clos après revue.';
+    expect((await check(msg))?.ok).toBe(false);
+    const autre = await create('Mettre à jour', { categorie: 'standard', plan_retour: 'Revenir.' });
+    await move(autre.id, 'autorise');
+    await move(autre.id, 'realise');
+    await move(autre.id, 'echoue', 'Retour arrière fait');
+    expect((await check(msg))?.ok).toBe(false);
+    // Mise en production d'un changement : démarre.
+    const m = await app.call('items.get', { id: mep.id });
+    await app.call('items.update', { id: m.id, rev: m.rev, fields: { changement: autre.id } as never });
+    await move(mep.id, 'en_cours');
+    expect(lib('pret.services').objectTypes.find((t) => t.key === 'changement')!.traits).not.toContain('change');
+  });
+
+  it('stu-T3b Hybride : la charge des actions est comptée avec celle des tâches', async () => {
+    const { app, project } = await projectWith('pret.hybride');
+    await app.call('items.create', { projectId: project.id, typeKey: 'action', title: 'Former', fields: { responsable: 'Lou Martin', charge: 4, debut: '2026-11-02', echeance: '2026-11-06' } as never });
+    expect(JSON.stringify(await app.call('finance.workload', { projectId: project.id }))).toContain('Lou Martin');
   });
 
   it('copie par l’API : la marque ne passe ni dans le nom ni dans la clé', async () => {
