@@ -53,7 +53,8 @@ vi.mock('../../src/renderer/api/client', async (orig) => ({
 
 const { ToastProvider } = await import('../../src/renderer/components/toast');
 const { NavigationContext } = await import('../../src/renderer/shell/navigation');
-const { PhasesTab, usePilotRights } = await import('../../src/renderer/features/projects/PhasesTab');
+const { PhasesTab } = await import('../../src/renderer/features/projects/PhasesTab');
+const { usePilotRights } = await import('../../src/renderer/components/pilot-rights');
 const { ClosurePanel } = await import('../../src/renderer/features/projects/ClosurePanel');
 const { BaselinesTab } = await import('../../src/renderer/features/projects/BaselinesTab');
 const { WorkloadTab } = await import('../../src/renderer/features/finance/WorkloadTab');
@@ -211,14 +212,16 @@ describe('PIL-B — lecture réelle des droits (`usePilotRights`)', () => {
     expect(['phases.decide', 'projects.archive', 'finance.setCapacity'].every((m) => can(m))).toBe(true);
   });
 
-  it('droits relus au changement de compte ou de droits, pas pour une modification d’élément (B2)', () => {
+  it('droits relus au changement de compte, de droits, d’élément ou de réunion (B2, revu par PIL-V : voir tout le projet dépend des éléments)', () => {
     rights = allow();
     render(createElement(BaselinesTab, { ctx: ctx('active') }));
     expect(capturedReload).not.toBeNull();
     expect(capturedReload!([{ entityKind: 'access_account' }])).toBe(true);
     expect(capturedReload!([{ entityKind: 'access_assignment' }])).toBe(true);
     expect(capturedReload!([{ entityKind: 'workspace' }])).toBe(true);
-    expect(capturedReload!([{ entityKind: 'item' }])).toBe(false);
+    expect(capturedReload!([{ entityKind: 'item' }])).toBe(true);
+    expect(capturedReload!([{ entityKind: 'meeting' }])).toBe(true);
+    expect(capturedReload!([{ entityKind: 'document' }])).toBe(false);
   });
 
   it('lecture des droits en échec : refus non certain, boutons gardés (le noyau décide), aucune note (B3)', () => {
