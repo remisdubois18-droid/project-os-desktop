@@ -190,3 +190,10 @@ SCR-F4 (0,30 $) : `meetings.spec.ts` adapté à la console, 6/6 e2e verts selon 
 ## Résultat de SCR-V3 (2026-10-25, ~18:25Z, coût 0,44 $)
 
 Vérification complète sur l'assemblage final (tête `a19d9216`) : build OK ; vitest 6 310 passés, **7 échecs tous OneNote connus, aucun nouveau** ; **e2e sur les 121 fichiers : 163 passés, 2 échoués, 5 ignorés** (1 OneNote connu, **1 nouveau** `studio.spec.ts:23` : sélecteur non exact « Ajouter une condition » devenu ambigu avec le bouton « … sur les objets liés » ajouté par SCR-A1 ; défaut du test). `meetings.spec.ts:17` passe (SCR-F4 confirmé). 5 ignorés = composants facultatifs absents. SCR-F5 lancée pour corriger le sélecteur.
+
+## Bilan final (2026-10-25, ~18:35Z)
+
+SCR-F5 (0,22 $) fusionnée : `studio.spec.ts` 3/3 verts selon la session. Assemblage final = `claude/scr-integration` (aussi recopié sur `claude/orchestration-base`). Dernières vérifications ORCH : typecheck propre, lint:boundaries conforme, `check-overlaps --statique` : aucun chevauchement trouvé. Preuve la plus large : SCR-V3 sur la tête `a19d9216` (vitest 6 310 passés, 7 échecs OneNote connus, 0 nouveau ; e2e 163/170 dont 1 nouveau corrigé depuis par SCR-F5).
+Coût des 23 sessions de chantier ≈ 15 $ (hors la présente session d'orchestration).
+Décisions restantes pour le propriétaire : droits de « objets liés » ; dérogation du pack SCR-P ; validation du pack et des catégories d'acteur (pack DSI) ; fusion vers `claude/cool-curie-c6snmd` ; second écran ; diapositives rendues ; plan v1 Communications ; `format.ts`/UC10 traité par SCR-A1c.
+Limites : dialogue natif « Enregistrer sous » non exercé ; Windows non essayé ; OneNote, Access, ODB, LibreOffice, bac à sable, DPAPI non qualifiés ; écrans vus par e2e automatisé mais jamais à la main par un humain ; essai sur deux postes réels jamais fait ; V3 n'a pas rejoué la base.
