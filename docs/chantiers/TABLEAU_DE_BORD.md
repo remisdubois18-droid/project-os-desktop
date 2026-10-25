@@ -82,3 +82,14 @@ Relu en entier : `RECADRAGE` (RC-1 à RC-24), `PLAN_V1_RECADREE`, `ETAT_REEL`, `
 5. **Non décidés, hors de ce lot** : console de séance (4-6 %), diapositives (10-15 % ou plus), pack de méthode DSI, droits du N+1 (lecture seule décidée, RC-23).
 6. **À réutiliser** : la logique de la 1re version (`meeting-report-versioning.js`, 11 Ko) est dans l'archive FPD, hors dépôt, jamais exécutée ; à relire avant reprise.
 7. **Cohérent avec les réponses D2, D3** : la 1re version avait déjà brouillon 0.x puis validée 1.0, refus si les données ont changé, génération à la clôture.
+
+## Lancement de la vague 1 (2026-10-25, ~11:27Z)
+
+| Chantier | Session | Branche | État | Estimation [H] |
+|---|---|---|---|---|
+| SCR-A1 condition « objets liés » | `session_018KMbh7G9aMFB3KsRBw87NX` | `claude/scr-a1-condition-objets-lies` | lancé | 3-5 h |
+| SCR-A3 section par type | `session_01SaYPNWPcmMo8kanQhzpwLR` | `claude/scr-a3-section-par-type` | lancé | 1,5-3 h |
+
+Moment A fait par ORCH : recherche sur 127 branches (aucune implémentation `linked` ni nature `items`), `check-overlaps` sans bloquant après passages accordés sur les fichiers de DATA, CF, K et R (arrêt général, aucun commit non intégré sur ces fichiers). Revue indépendante complète **non faite** (économie) : le contrôle est un grep des branches + le script.
+
+Vague 2 (pas lancée ; dépend de l'intégration de A1/A3 et partage `meetings/service.ts`, donc **en série**) : A4 empreinte + conservation de la version validée ; A2 contrôles de clôture (après A1) ; A7 génération automatique en brouillon ; A5 export (pièce jointe + chemin choisi). A6 DOCX reporté (économie). Budget visé : 20 % du quota au plus pour tout le lot.
