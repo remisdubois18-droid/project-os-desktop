@@ -18,14 +18,18 @@ import { simulateMethod } from '../../src/core/studio/simulation';
 import { starterBlockIssues, starterItems } from '../../src/core/studio/starter-items';
 
 /**
- * Empreintes des versions livrées : une version figée ne change plus. Gel effectif à la livraison de stu-T3a, après
- * l'intégration de stu-C1 (contrat des éléments de départ) ; avant, ces valeurs suivent le brouillon.
+ * Empreintes des versions livrées : une version figée ne change plus. Gel effectif à la livraison de chaque tranche
+ * (stu-T3a, stu-T3b), intégration seulement après celle de stu-C1 (contrat des éléments de départ).
  */
 const FROZEN: Record<string, string> = {
   'pret.etapes@1.0.0': '4bdbcbc4f3bd579457aa0d63c66702ecfb12036b39d2617d3dcef8fd629aca09',
-  'pret.iterations_courtes@1.0.0': 'c605d474787943411bbc2cfc195dfbed5cb68581a5b380ec7402610895c80c8e',
-  'pret.flux@1.0.0': '5bce908e4d1f1e85b2eb88829270458ef479b44c595a25dc567c5061aeefc240',
-  'pret.cycle_v@1.0.0': 'cef8a562ea9e1e3a7c73ec9334c3c45f2908417da7c8b76504a7e01a0d1ab350',
+  'pret.iterations_courtes@1.0.0': '321decec3f194bb6c2e25a9303adb97acbc293d7f34bbaa47f8efad4aa98006c',
+  'pret.flux@1.0.0': 'c1df5288fa8adc4dd06c84c3c7cd75699721fb51101e335258e11363d85bcff1',
+  'pret.cycle_v@1.0.0': '7f25da1e4ad82cc2e950e619ba4297aeca0a0a4f78aed555741c3e1aa56a4d6e',
+  'pret.services@1.0.0': '90054e0433dee7308030d880e08d7e5495a17c0078d3c1425f262fad68a51b85',
+  'pret.agile@1.0.0': '1c6221c87aa3904bf0012a7bafc31233496bc34deb1384765016226cad1a5949',
+  'pret.cinq_temps@1.0.0': 'bdcb78efe48a5192ef187d46c546854f68ee4bd2175430fae53cf79a7dc6d9c6',
+  'pret.hybride@1.0.0': 'a3ef9a1517d9bf2e1fab3dd0de464f34e055a115ec4da7d8a30a313a861b10eb',
 };
 
 const EX = 'Valeurs d’exemple, modifiables dans Méthodes';
@@ -34,8 +38,9 @@ const all = METHOD_LIBRARY.map((e) => e.definition);
 const typeWith = (def: MethodDefinition, trait: Trait) => def.objectTypes.find((t) => t.traits.includes(trait));
 
 describe('stu-T3a : bibliothèque des méthodes prêtes à l’emploi', () => {
-  it('quatre méthodes de stu-T3a, clés réservées `pret.`, jamais parmi les méthodes installées d’office (Q-STU-6)', () => {
+  it('huit méthodes (stu-T3a et stu-T3b), clés réservées `pret.`, jamais parmi les méthodes installées d’office (Q-STU-6)', () => {
     expect(all.map((d) => `${d.key}@${d.version}`)).toEqual(expect.arrayContaining(Object.keys(FROZEN)));
+    expect(Object.keys(FROZEN)).toHaveLength(8);
     for (const d of all) expect(d.key.startsWith(METHOD_LIBRARY_PREFIX) && isLibraryKey(d.key)).toBe(true);
     expect(BUILTIN_METHODS.some((m) => isLibraryKey(m.key))).toBe(false);
     const ids = all.map((d) => `${d.key}@${d.version}`);
@@ -100,8 +105,8 @@ describe('stu-T3a : bibliothèque des méthodes prêtes à l’emploi', () => {
         expect(JSON.stringify(rest)).not.toMatch(MARKS);
         const mark = name.match(MARKS)?.[0];
         if (mark) {
-          expect(name).toMatch(new RegExp(`\\(inspirée d[eu] (?:la |du )?${mark}®[^)]*\\)$`));
-          expect(description.startsWith(`${mark}® est une marque déposée de `)).toBe(true);
+          expect(name).toMatch(new RegExp(`\\(inspirée (?:de |du |d’)${mark}®[^)]*\\)$`));
+          expect(description).toMatch(new RegExp(`^${mark}® est une marque déposée (?:de |du )`));
           expect(description).toContain('n’est ni affiliée ni approuvée');
         } else {
           expect(description).not.toMatch(MARKS);

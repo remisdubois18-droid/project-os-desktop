@@ -79,6 +79,30 @@ Zone inscrite par la coordination le 2026-10-23 (`70102898`, `REP-20261023-STU-S
   équivalente (`call` ne lève jamais `SupersededLoadError`). Limites : coût des `meetings.get` (F-6, un appel par réunion de la semaine ou
   source de proposition, séquentiel, à chaque relecture) ; l'en-tête de `src/core/access/designation.ts` dit « sans appelant », devenu faux
   (fichier d'une autre zone, non modifié : à corriger par son responsable, F-10).
+- 2026-10-24 22:30Z : message de la coordination reçu (déclencheur « COORD → PIL : PIL-M intégrée »), vérifié : **pil-PIL-M intégrée**
+  (`1bd09f37`, assemblage `9cb46cde`, fusionné). Moment A de **pil-PIL-B** : contrôle ciblé 0 bloquant ; revue indépendante « aucun
+  chevauchement trouvé » (K4, K5 pour la coordination : inscrire `sd-T0j` après `pil-PIL-B` dans la file l. 609, y marquer PIL-P et PIL-M
+  « intégrées » ; K6 : essai unitaire en `.ts`).
+- 2026-10-24 : **pil-PIL-B livrée sur la branche** (à intégrer par la coordination ; commits `a57705ce`, `73fe4d7a`).
+  - UC : UC-18, UC-19, UC-20, UC-21, UC-22 ; décisions REV-PI-5 a, b ; D-UC08-3 ; vocabulaire neutre (D-PIL-0).
+  - Construction : `usePilotRights` (droits du pilotage lus par `readProjectRights`, `partial` = refus certain pour ces méthodes à cible
+    projet, relus au changement de compte ou de droits ; lecture en échec = boutons gardés, le noyau décide) et `NoRightNote` exportés de
+    `PhasesTab.tsx` (pas de fichier nouveau hors zone ; emplacement `components/` proposé à la coordination, B7) ; boutons absents avec une
+    note : décider le jalon, date prévue et « Utiliser cette date », rôles du projet, clôturer, rouvrir, archiver, sortir des archives,
+    créer une référence, capacités du projet (valeur seule) et capacités partagées (`permissionFor`, portée espace) ; bulle des
+    références : constat annoncé sur un projet actif. Relecture hostile (Opus 5.5, xhigh) : « approuvée sous réserves », B1 à B7, tous
+    traités (`73fe4d7a`). Défaut réel trouvé par l'e2e avant commit : une fonction rendue par `useQuery` était appelée par React comme
+    mise à jour d'état (droit rendu dans un objet, essai qui le fige).
+  - Fichiers : passages C-3 sur `src/renderer/features/projects/{PhasesTab,ClosurePanel,BaselinesTab}.tsx`,
+    `src/renderer/features/finance/WorkloadTab.tsx`, `src/renderer/features/portfolio/WorkloadPanel.tsx` ; essais
+    `tests/unit-web/pil-boutons-droits.test.ts` (15), `tests/integration/pil-cible-projet.test.ts` (refus d'accès réel pour 9 méthodes ×
+    4 portées, témoin positif), `tests/integration/pil-reference-constat.test.ts` (2), `tests/e2e/pil-boutons-droits.spec.ts` (Olga,
+    Dana, Rita ; aucun refus au journal).
+  - Vérifications sur `73fe4d7a` : `npm run check` : 6 009 verts, **7 rouges antérieurs** (formats ONE) ; `npm run test:e2e` : 154 verts,
+    5 ignorés, **1 rouge antérieur** (`documents-one.spec.ts`). Essais capables d'échouer : unitaire (9/11 rouges sans le code) et e2e rouges
+    sans le code ; mutations de la relecture repérées.
+  - Limites : notes définitives au contrat de la grille (D-PIL-1) ; premier affichage d'un onglet sans boutons le temps de lire les droits ;
+    le refus reste vérifié par le noyau (un appel direct est refusé et tracé, comme avant).
 - 2026-10-24 : **pil-PIL-M livrée sur la branche** (à intégrer par la coordination ; commits `5d60e2a3`, `ce301494`, `d2e3ffec`).
   - UC : UC-15 ; décision REV-PI-5 c ; « me concerne » = D-PIL-3.
   - Fichiers : passage C-3 sur `src/renderer/features/my-work/{data.ts,MyWorkPage.tsx,MyWorkFullList.tsx}` (zone IDENTITE) ; essais

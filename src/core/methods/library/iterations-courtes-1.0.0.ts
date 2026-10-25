@@ -5,6 +5,7 @@
 import type { Condition, MethodDefinition } from '../../contracts/method';
 
 const closed: Condition = { op: 'in', field: 'category', values: ['done', 'cancelled'] };
+const done: Condition = { op: 'eq', field: 'category', value: 'done' };
 const EX = 'Valeurs d’exemple, modifiables dans Méthodes ; aucune n’est une règle de votre organisation.';
 
 export const iterationsCourtes_1_0_0: MethodDefinition = {
@@ -448,6 +449,7 @@ export const iterationsCourtes_1_0_0: MethodDefinition = {
         derogable: true,
         deciderRole: 'responsable_produit',
         checks: [
+          { kind: 'min_items', typeKeys: ['sprint'], scope: 'project', min: 1, condition: done, message: 'Au moins un sprint est terminé.' },
           { kind: 'all_items', typeKeys: ['sprint'], scope: 'project', condition: closed, message: 'Aucun sprint ne reste en cours ou planifié.' },
           { kind: 'all_items', typeKeys: ['obstacle'], scope: 'project', condition: closed, message: 'Aucun obstacle ne reste ouvert.' },
         ],
@@ -463,7 +465,10 @@ export const iterationsCourtes_1_0_0: MethodDefinition = {
       exit: {
         label: 'Produit remis',
         deciderRole: 'commanditaire',
-        checks: [{ kind: 'all_items', typeKeys: ['document'], scope: 'phase', condition: closed, message: 'Les documents de clôture sont validés ou abandonnés.' }],
+        checks: [
+          { kind: 'min_items', typeKeys: ['document'], scope: 'project', min: 1, condition: { op: 'all', conditions: [done, { op: 'eq', field: 'nature', value: 'notes_version' }] }, message: 'Les notes de la dernière version sont validées.' },
+          { kind: 'all_items', typeKeys: ['document'], scope: 'phase', condition: closed, message: 'Les documents de clôture sont validés ou abandonnés.' },
+        ],
       },
     },
   ],

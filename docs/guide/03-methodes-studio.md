@@ -38,21 +38,39 @@ La zone « Validation de la méthode » signale les erreurs en continu ; cliquer
 
 ## Méthodes prêtes à l’emploi
 
-> Chantier STU, tranche stu-T3a : sur la branche du chantier, non intégré. Essais automatiques sous Linux
+> Chantier STU, tranches stu-T3a et stu-T3b : sur la branche du chantier, non intégrées. Essais automatiques sous Linux
 > (`stu-bibliotheque`) ; jamais essayé par une personne ni sous Windows.
 
 **Méthodes prêtes à l’emploi…** (en haut du catalogue) présente des méthodes complètes, inspirées des approches les plus
 utilisées : **Étapes contrôlées (inspirée de PRINCE2®)**, **Scrum : itérations courtes**, **Kanban : flux continu**,
-**Cycle en V**. Chacune apporte actions, décisions, réunions (avec leurs propres types de réunion), documents, risques,
-budget, charge, phases et jalons. Chacune décrit aussi quelques éléments de départ ; leur proposition à la création d’un
-projet n’est pas encore construite (tranche stu-T7) : aujourd’hui, un projet démarre vide. Aucune n’est installée
+**Cycle en V**, **Services et changements (inspirée d’ITIL®)**, **Agile itératif**, **Management de projet (inspirée du
+PMBOK® Guide)** et **Hybride : jalons et itérations**. Chacune apporte actions, décisions, réunions (avec leurs propres types de réunion), documents, risques,
+budget, charge, phases et jalons, et quelques éléments de départ proposés à la création d’un projet (voir plus bas). Aucune n’est installée
 d’office : un compte qui a le droit d’importer une méthode (par défaut l’administrateur) clique sur **Ajouter à l’espace** ; l’ajout est définitif (une version ajoutée peut être dépréciée, puis remise en
 service) et partagé avec les autres postes en équipe. Au catalogue, son origine est **Prête à l’emploi**.
 
 Toutes les valeurs sont des exemples : pour les adapter, **copiez** la méthode (une méthode prête à l’emploi ne reçoit
 pas de nouvelle version dans l’espace, comme une méthode fournie). Les clés commençant par `pret.` sont réservées à ces
-méthodes. PRINCE2® est une marque de son titulaire ; ces méthodes n’en reprennent aucun
+méthodes. ITIL®, PRINCE2® (PeopleCert) et PMBOK® (Project Management Institute) sont des marques de leurs titulaires ; ces méthodes n’en reprennent aucun
 texte et ne sont ni affiliées ni approuvées.
+
+## Éléments de départ
+
+> Chantier STU, tranche stu-T7 : sur la branche du chantier, non intégrée. Essais automatiques sous Linux (`stu-depart`) ;
+> jamais essayé par une personne ni sous Windows.
+
+Une méthode peut proposer des **éléments de départ** : documents à rédiger, premières actions, première réunion… À la création
+d’un projet, une **étape 3 « Éléments de départ »** les liste, cochés sauf ceux que la méthode propose décochés : décochez ceux
+dont vous n’avez pas besoin, renseignez la date d’une réunion ou une personne si on vous la demande, puis **Créer les
+éléments cochés**. Le projet est déjà créé à cette étape : **Passer cette étape** ne crée rien de plus. Un élément qui ne peut
+pas être créé (droit manquant, valeur refusée) est signalé avec sa raison, sans annuler le projet ni les autres éléments ;
+**Réessayer les éléments en échec** le recrée. Une méthode sans éléments de départ garde un assistant en deux étapes.
+
+Au Studio, onglet **Modules**, section **Éléments de départ** : **Type du nouvel élément de départ**, **Titre du nouvel élément
+de départ** et **Ajouter l’élément de départ** ; pour chacun, la phase, le type de réunion, des valeurs d’exemple et
+**Proposé coché à la création d’un projet**. Un élément de départ ne nomme aucune personne et ne fixe aucune date. Au
+Studio, les problèmes empêchent la publication de la méthode ; une méthode importée d’un fichier n’est pas encore contrôlée
+(limite). Un élément venu d’une version plus récente du logiciel est conservé tel quel.
 
 ## Types d’objets et champs
 
