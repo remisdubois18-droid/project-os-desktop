@@ -106,6 +106,41 @@ examiner », dans l’onglet et au tableau de bord.
 
 ![Version à examiner](images/d06-a-examiner.webp)
 
+## Ranger les documents dans un dossier partagé de l’entreprise
+
+Menu **Dossier des documents** (réglage de **ce poste**, UC-25 et UC-27). Par défaut, les fichiers des documents et des
+modèles sont dans l’espace. Vous pouvez les ranger dans un dossier partagé de l’entreprise :
+
+1. **Choisir un dossier…** : un dossier **vide** (ou déjà rempli par ProjectOS à partir d’un autre poste), en dehors du
+   dossier de l’espace. ProjectOS le contrôle (joignable, droit d’écrire) puis **copie** les documents existants en
+   vérifiant leur empreinte. Il n’écrase rien et ne supprime rien : en cas de fichier différent déjà présent, la copie est
+   refusée et le réglage reste inchangé. Les anciennes copies restent dans l’espace, inutilisées.
+2. Les documents générés, importés ou versionnés sont ensuite écrits dans ce dossier, et lus depuis lui.
+3. **Ranger de nouveau les documents dans l’espace** : les fichiers sont recopiés dans l’espace (refusé s’il en manque).
+
+Seuls les documents et les modèles sont concernés : les pièces jointes de réunion, les fichiers d’import et les
+enregistrements restent dans l’espace. ProjectOS ne synchronise aucun fichier.
+
+**Si le dossier est injoignable** (lecteur réseau coupé, dossier déplacé) : l’espace s’ouvre quand même, l’écran signale
+« dossier injoignable », les documents ne peuvent pas être lus, et **toute écriture de document est refusée** — rien
+n’est jamais écrit dans l’espace à la place.
+
+**Limites** :
+
+- **Pas de coédition ni de verrou entre postes** : deux postes qui modifient le même fichier en même temps ne sont pas
+  protégés l’un de l’autre.
+- **Le dossier est sauvegardé par l’entreprise, pas par ProjectOS.** Une sauvegarde de l’espace n’inclut pas ces fichiers
+  (message « N documents non inclus »). Restaurer une sauvegarde ne les rend pas : la restauration est refusée sur un
+  poste qui n’a pas réglé le « Dossier des documents » de cet espace (et refusée en « copie »).
+- Les **droits** sur les fichiers sont ceux du partage de l’entreprise : ProjectOS contrôle les droits par projet à
+  l’ouverture, mais n’empêche pas l’Explorateur de lire ou de modifier le dossier.
+- Chaque poste règle son propre dossier ; un poste qui a déjà ses copies locales (après avoir rejoint l’espace) garde
+  ces copies, inutilisées, une fois le dossier réglé.
+- **Non vérifié** : chemins réseau Windows (`\\serveur\partage`), casse et chemins longs ; un partage coupé peut bloquer
+  une écriture synchrone (le délai maximal ne borne que les contrôles de l’écran).
+- Un poste sans fichier local ne peut pas régler le dossier **avant** d’ouvrir l’espace, et l’espace ne s’ouvre pas sans
+  ses fichiers de documents tant que le dossier n’est pas réglé : point ouvert, voir `docs/chantiers/P4B-dossier-partage.md`.
+
 ## Formats pris en charge
 
 Menu **Formats pris en charge** : ce que l’application sait importer, prévisualiser, générer et exporter, format par

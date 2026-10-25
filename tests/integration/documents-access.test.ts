@@ -2,12 +2,14 @@
  * Chantier L, relance 1 (réponse K-3) — cible d'un appel `documents.*` pour le contrôle d'accès : document, version,
  * modèle → projet ou espace ; appel sans identifiant du module ou identifiant inconnu → `undefined`.
  */
+import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { documentsModule } from '../../src/backend/modules/documents';
 import type { WorkspaceSession } from '../../src/backend/workspace/session';
 import type { Binding } from '../../src/core/contracts/api/documents';
+import { writeDocx } from '../fixtures/documents/docx-builder';
 import { NOTE_BINDINGS, NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -54,5 +56,35 @@ describe('resolveAccessTarget du module Documents (K-3)', () => {
     expect(target('documents.inspectFile', { sourcePath: '/x.odt' })).toBeUndefined();
     expect(target('documents.library', undefined)).toBeUndefined();
     expect(target('items.get', { id: documentId, documentId })).toBeUndefined();
+  });
+});
+
+describe('dossier des documents réglé : accès par chemin (P4B)', () => {
+  it('un fichier du dossier partagé reste rattaché au projet de son document : le lecteur d’un autre projet est refusé', async () => {
+    const shared = join(env.root, 'partage');
+    mkdirSync(shared, { recursive: true });
+    const alpha = (await app.call('projects.create', { name: 'Alpha', code: 'A', methodKey: NOTE_METHOD_KEY })).id;
+    const beta = (await app.call('projects.create', { name: 'Bêta', code: 'B', methodKey: NOTE_METHOD_KEY })).id;
+    await app.call('documents.setFolder', { folder: shared });
+    const docA = await app.call('documents.importFile', { projectId: alpha, typeKey: 'note', sourcePath: writeDocx(join(env.root, 'a.docx')), title: 'Document d’Alpha' });
+    const docB = await app.call('documents.importFile', { projectId: beta, typeKey: 'note', sourcePath: writeDocx(join(env.root, 'b.docx')), title: 'Document de Bêta' });
+    const fileA = docA.versions[0]!.absolutePath;
+    const fileB = docB.versions[0]!.absolutePath;
+    expect(fileB.startsWith(shared)).toBe(true);
+
+    await app.call('access.enableTeam', { confirm: true });
+    const lou = await app.call('access.createAccount', { name: 'Lou' });
+    const role = await app.call('access.createRole', { name: 'Lecteur', permissions: [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' } }] });
+    await app.call('access.assign', { accountId: lou.id, roleId: role.id, scope: { kind: 'project', projectId: alpha } });
+    await app.call('access.selectAccount', { accountId: lou.id });
+
+    const code = (p: Promise<unknown>) => p.then(() => 'OK', (e: { code: string }) => e.code);
+    // `UNSUPPORTED` : permis (hors application de bureau, l'ouverture n'existe pas) ; `FORBIDDEN` : refusé par les droits.
+    expect({
+      ouvreAlpha: await code(app.call('shell.openPath', { path: fileA })),
+      ouvreBeta: await code(app.call('shell.openPath', { path: fileB })),
+      lireAlpha: await code(app.call('documents.inspectFile', { sourcePath: fileA })),
+      lireBeta: await code(app.call('documents.inspectFile', { sourcePath: fileB })),
+    }).toEqual({ ouvreAlpha: 'UNSUPPORTED', ouvreBeta: 'FORBIDDEN', lireAlpha: 'OK', lireBeta: 'FORBIDDEN' });
   });
 });
