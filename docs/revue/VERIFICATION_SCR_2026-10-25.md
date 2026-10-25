@@ -43,8 +43,8 @@ Lignes 200-207 du registre (`UC10.condition-objets-lies`, `UC32.section-par-type
 
 ## Limites
 
-- Aucune règle de la fiche (« ne lance pas la suite complète ») n'a été suivie : la consigne de lancement et la mission demandaient la suite complète sur les deux branches ; la fiche est contradictoire sur ce point. Coût : ≈ 28 min de test.
-- Seuls 12 des 18 fichiers e2e touchant réunion / compte rendu / clôture ont tourné ; les autres (connecteurs, documents, extensions, imports, providers, sec2b, team-setup, ux-gains-rapides, etc.) ne sont pas exécutés. L'e2e n'a pas été lancé sur la base.
+- La fiche se contredit : sa mission demande la suite complète, ses « Règles de travail » l'interdisent. J'ai suivi la mission et la consigne de lancement (suite complète sur les deux branches), au prix d'environ 28 min de test.
+- Seuls 8 des 18 fichiers e2e mentionnant réunion / compte rendu / clôture ont tourné ; les 10 autres (connecteurs, documents, extensions, imports, providers, sec2b, team-setup, ux-gains-rapides, pil-voir-tout, recordings-micro) ne sont pas exécutés. L'e2e n'a pas été lancé sur la base.
 - Typecheck et frontières non lancés sur la base.
 - `npm ci --ignore-scripts` : aucun script d'installation joué ; le binaire Electron présent a suffi pour l'e2e.
 - Les composants facultatifs (OneNote, micro réel, LibreOffice, Windows) ne sont pas qualifiés ici.
