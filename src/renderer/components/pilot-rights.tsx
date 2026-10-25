@@ -11,7 +11,8 @@ import { readProjectRights } from './permissions';
  * Écritures du pilotage (tranche PIL-B, REV-PI-5 b, D-UC08-3) : leurs boutons sont absents, avec une note, quand le refus est
  * certain. Ces méthodes ont une cible « projet » seule : une permission « selon l'élément » (`partial`) y est toujours refusée à
  * l'appel, d'où la lecture par `readProjectRights` (`partial` = refus ; essai `tests/integration/pil-cible-projet.test.ts`).
- * Droits lus sans trace ; relus au changement de compte ou de droits ; hors équipe, tout est permis.
+ * Droits lus sans trace ; relus au changement de compte, de droits, d'éléments ou de participants (PIL-V : décider, clôturer, photographier
+ * demandent de voir tout le projet, l'aperçu le dit) ; hors équipe, tout est permis.
  */
 export const PILOT_WRITES = [
   'phases.decide',
@@ -39,7 +40,7 @@ export function usePilotRights(project: { id: string; copy?: true }): PilotRight
       return { can: (m) => can(m) };
     },
     [project.id, project.copy],
-    (n) => n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'workspace'),
+    (n) => n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'workspace' || x.entityKind === 'item' || x.entityKind === 'meeting'),
   );
   if (q.error && !q.data) return () => true;
   return q.data?.can ?? null;
