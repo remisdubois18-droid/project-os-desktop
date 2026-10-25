@@ -174,3 +174,7 @@ Cinq chantiers disjoints, une session chacun : SCR-G (guide utilisateur), SCR-E3
 
 Fusionnées dans `claude/scr-integration` (sans conflit) : SCR-G guide (0,68 $, 7 captures à reprendre), SCR-E3 parcours e2e (0,92 $ : **parcours complet vert sur l'application réelle**, 2 défauts mineurs), SCR-A1c packs (0,38 $), SCR-A5b doublon (0,27 $), SCR-P pack brouillon (0,78 $, dérogation à trancher par le propriétaire). Vérifié par ORCH : typecheck propre, lint:boundaries conforme, 70 essais ciblés verts.
 Défauts E3 : SCR-F2 (message de clôture affiché deux fois) et SCR-F3 (champ « Motif » inutile) lancées en parallèle. SCR-V2 (suite complète finale) en cours.
+
+## Vague 6 intégrée (2026-10-25, ~17:35Z)
+
+SCR-F2 (0,32 $) message de refus de clôture affiché une seule fois ; SCR-F3 (0,33 $) champ « Motif » seulement s'il y a une différence à publier. Fusionnées dans `claude/scr-integration`. Reste : SCR-V2 (suite complète finale) en cours.
