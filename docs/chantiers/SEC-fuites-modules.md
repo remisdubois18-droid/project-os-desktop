@@ -236,7 +236,7 @@ responsabilités de la coordination (`UC21.export-graphe`, `TECH.capture-operati
 
 **Intégrées le 2026-10-24** par la coordination (fusion `536fd49c`, jusqu'à `eaadadfe`) : SEC-2a, 2c, 2d, 2e, 2f, 2g ;
 dérogation `declareQualificationHost` relue et acceptée ; lenteur de SEC-2a écrite comme limite (STATUS UC-21) jusqu'à
-D-SEC-11 (UC08). **Reste à intégrer : SEC-2b** (`e3b7f8f5`, `7fafbee9`, `46b02e96`, `67123e98`, fiche `52cb7528`) ; suite
+D-SEC-11 (UC08). **SEC-2b intégrée le 2026-10-25** (fusion `67e3949b`, jusqu'à `ada18f85`, e2e `sec2b-import-dossier` vert) — anciennement à intégrer : (`e3b7f8f5`, `7fafbee9`, `46b02e96`, `67123e98`, fiche `52cb7528`) ; suite
 complète sur `52cb7528` : 5 701 passés, 10 échecs d'environnement connus seulement (`documents-one`, `formats-*`,
 `extensions-x3*`). Assemblage `9cb46cde` fusionné ensuite (`ce25bff3`). Suivante : SEC-3r, après le contrat de la grille.
 
