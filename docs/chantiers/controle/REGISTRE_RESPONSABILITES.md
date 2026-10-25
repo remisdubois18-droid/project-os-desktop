@@ -113,6 +113,7 @@ ce contrôle. Les lettres de modules de planification de `docs/ANALYSE.md` §4 n
 | SCR-F3 | Séance et compte rendu : Motif de correction affiché seulement quand il y a quelque chose à publier | `claude/scr-f3-motif` | `docs/chantiers/SCR-F3-motif.md` | clos | Lancé le 2026-10-25 par ORCH (moment A, vague 6 en parallèle). Base `claude/scr-integration`. |
 | SCR-F4 | Séance et compte rendu : e2e des réunions adapté à la console | `claude/scr-f4-e2e-reunions` | `docs/chantiers/SCR-F4-e2e-reunions.md` | clos | Lancé le 2026-10-25 par ORCH (échec nouveau relevé par SCR-V2). |
 | SCR-F5 | Séance et compte rendu : sélecteur de l'e2e du Studio | `claude/scr-f5-e2e-studio` | `docs/chantiers/SCR-F5-e2e-studio.md` | clos | Lancé le 2026-10-25 par ORCH (échec nouveau relevé par SCR-V3). |
+| P0-INT | Plan v1 point 0 : intégration de « pour modifier, il faut voir » (LIRE), historique filtré (HIST) et PIL-V2 | `claude/p0-int-droits-historique` | `docs/chantiers/P0-INT-droits-historique.md` | actif | Lancé le 2026-10-25 par ORCH (moment A ; cadrage `docs/revue/cadrages/CADRAGE_P0-INT.json`). Base `claude/scr-integration`. Fusionne `559da466` seulement (jamais le sommet de la branche UC08). |
 
 ## Responsabilités
 
