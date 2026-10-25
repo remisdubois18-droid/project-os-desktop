@@ -1,5 +1,12 @@
 # Chantier STU — Studio et méthodes complètes
 
+> **PAUSE — note de reprise (2026-10-25 08:04Z, arrêt général demandé par le propriétaire).** Aucun travail en cours ni
+> non commité. Intégrées : stu-T1, C1, T3a, T3b, T7, T7-b, T2a, T6, C2, T4 (non finie), T4-c, T5a (assemblage `6e93f0b1`).
+> À reprendre : **stu-T2b** (boutons selon les droits) après l'écriture du contrat de la grille (G0 d'UC08, C-34) ;
+> **stu-T5b** (conflit de brouillon entre deux PC, publication connectée) après STU-5 c/d chez SD ; fin de **stu-T4** :
+> STU-5 b (SD), STU-19 (`pil-PIL-V2`, PIL), O-STU-13. Demandes ouvertes : STU-13, STU-20 (ligne `CONTRACTS.md`,
+> signalement `createDraft({from})`). Points ouverts §8. Recette humaine et Windows jamais faites (O-STU-5).
+
 Créée le 2026-10-23 par la coordination ; tenue ensuite par la session du chantier (branche `claude/chantier-stu-studio-methodes`,
 session lancée par `session_01DicSTsgHcvBZyier39WbgU`). C'est l'état de reprise si la session s'arrête.
 
