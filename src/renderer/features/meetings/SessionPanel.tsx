@@ -5,6 +5,7 @@ import { call, hasBridge } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { plural } from '../../components/text';
 import { Badge, Button, ErrorBanner, formatDateTime } from '../../components/ui';
+import { unqualifiedAttendanceReason, unqualifiedAttendees } from '../../../core/meetings/closure';
 import type { ProjectContext } from '../types';
 import { formatSize, useRecoverableText, useRunner } from './common';
 import { Participants } from './Participants';
@@ -204,8 +205,14 @@ function Attachments({ detail, onRefresh }: { detail: MeetingDetail; onRefresh?:
 export function SessionPanel({ detail, ctx, onRefresh }: { detail: MeetingDetail; ctx: ProjectContext; onRefresh?: () => void }) {
   const [proposing, setProposing] = useState<ProposalSource | null>(null);
   const editable = detail.editable.content;
+  const blocking = detail.category === 'done' ? null : unqualifiedAttendanceReason(unqualifiedAttendees(detail.participants));
   return (
     <div className="meetings-session">
+      {blocking && (
+        <div className="banner" role="status" data-closure-blocker>
+          <strong>À faire avant de tenir la réunion.</strong> {blocking}
+        </div>
+      )}
       <Participants detail={detail} />
       <section className="meetings-block" aria-labelledby="meetings-points-h">
         <h3 id="meetings-points-h">Notes par point</h3>

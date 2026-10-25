@@ -34,7 +34,8 @@ import { PosError } from '../../../core/contracts/errors';
 import type { MethodDefinition, ObjectTypeDef, StateCategory } from '../../../core/contracts/method';
 import { toIsoDate } from '../../../core/domain/dates';
 import { portableFileName } from '../../../core/domain/archive-paths';
-import { findType, stateCategory, typesWithTrait } from '../../../core/domain/method-model';
+import { findType, findWorkflow, stateCategory, typesWithTrait } from '../../../core/domain/method-model';
+import { isDerogableTransition, unqualifiedAttendanceReason, unqualifiedAttendees } from '../../../core/meetings/closure';
 import { buildGuestDocument } from '../../../core/meetings/guest';
 import { mergeMinutesSections } from '../../../core/meetings/merge';
 import { fingerprintMinutesSource } from '../../../core/meetings/fingerprint';
@@ -1236,6 +1237,26 @@ export class MeetingService {
     const meetingType = this.meetingTypeFor(c);
     const input = this.minutesInput(c, meetingType, this.details(c.meeting.id)?.general_notes ?? '');
     return fingerprintMinutesSource(input, sha256) !== draft.sourceFingerprint;
+  }
+
+  /**
+   * Contrôle de clôture propre aux réunions (UC-30) : passage d'une réunion à un état « terminé » refusé tant que des
+   * participants ont une présence non qualifiée, sauf dérogation motivée si la transition est dérogeable. Lecture seule,
+   * appelée avant `items.transition` (crochet `guardApi`) ; ne concerne ni les autres objets ni les autres états.
+   */
+  assertClosureAllowed(itemId: string, to: string, derogationReason?: string): void {
+    let c: MeetingContext;
+    try {
+      c = this.context(itemId);
+    } catch {
+      return; // pas une réunion, ou introuvable : le noyau répond lui-même
+    }
+    if (stateCategory(c.def, c.meeting.typeKey, to) !== 'done') return;
+    const reason = unqualifiedAttendanceReason(unqualifiedAttendees(this.participants(itemId)));
+    if (!reason) return;
+    const derogable = isDerogableTransition(findWorkflow(c.def, c.meeting.typeKey), c.meeting.state ?? '', to);
+    if (derogable && derogationReason?.trim()) return;
+    throw new PosError('TRANSITION_BLOCKED', reason, { reasons: [reason], derogable });
   }
 
   generateMinutes(meetingId: string): MinutesDraft {

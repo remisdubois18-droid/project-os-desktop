@@ -67,6 +67,17 @@ export const meetingsModule: BackendModule = {
   validateMethodBlock: (block) => validateMeetingsConfig(block).issues,
   migrations: meetingsMigrations,
   createHandlers: createMeetingsHandlers,
+  /**
+   * Clôture (UC-30) : avant `items.transition`, refuse de tenir une réunion dont des présences ne sont pas qualifiées
+   * (dérogation motivée possible). Contrôle en lecture seule ; la transition elle-même reste celle du noyau.
+   */
+  guardApi: (ctx) => (call) => {
+    if (call.method !== 'items.transition') return;
+    const session = ctx.app.currentSession;
+    if (!session || session.isClosed) return;
+    const p = call.params as { id: string; to: string; derogation?: { reason: string } };
+    session.service('meetings', (s) => new MeetingService(s)).assertClosureAllowed(p.id, p.to, p.derogation?.reason);
+  },
   resolveAccessTarget: resolveMeetingsAccessTarget,
   /**
    * Portées (R-48, lot L0) : toutes de portée projet, par la réunion (objet du noyau).

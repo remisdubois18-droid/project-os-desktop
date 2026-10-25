@@ -2,7 +2,7 @@
  * Compte rendu (UC-32) : brouillon généré par sections selon le type de réunion, corrigeable,
  * publié en version figée ; une correction publiée crée une nouvelle version motivée.
  */
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { MeetingDetail, MinutesDraft } from '../../../core/contracts/api/meetings';
 import { changedSections } from '../../../core/meetings/minutes';
 import { call } from '../../api/client';
@@ -178,6 +178,17 @@ export function MinutesPanel({ detail }: { detail: MeetingDetail }) {
   const { run, error, busy } = useRunner();
   const draft = detail.minutesDraft;
   const versions = [...detail.minutesVersions].reverse();
+  // Réunion tenue sans brouillon ni version : le brouillon se génère seul, une fois par ouverture de l'écran. Un échec
+  // n'empêche rien : il s'affiche ci-dessous et le bouton « Générer le brouillon » relance. (Complément de la génération
+  // à la clôture : le noyau n'offre pas encore de crochet après `items.transition`, voir fiche SCR-A2.)
+  const auto = useRef(false);
+  const meetingId = detail.meeting.id;
+  const mustGenerate = detail.category === 'done' && detail.editable.content && !draft && detail.minutesVersions.length === 0;
+  useEffect(() => {
+    if (!mustGenerate || auto.current) return;
+    auto.current = true;
+    void run(() => call('meetings.generateMinutes', { meetingId }), 'Brouillon du compte rendu généré à la clôture');
+  }, [mustGenerate, meetingId, run]);
   return (
     <div className="meetings-minutes">
       {draft ? (
