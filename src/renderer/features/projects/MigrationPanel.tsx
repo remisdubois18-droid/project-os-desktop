@@ -262,7 +262,8 @@ function MigrationDialog({ project, target, onClose }: { project: Project; targe
 export function MigrationPanel({ project, methodName }: { project: Project; methodName: string }) {
   const toast = useToast();
   const concerns = (n: { projectId: string | null; entityKind: string }[]) => n.some((x) => x.projectId === project.id || x.entityKind === 'method');
-  const versions = useQuery(() => call('methods.list'), [], (n) => n.some((x) => x.entityKind === 'method'));
+  // Brouillons compris : une copie faite depuis un brouillon garde sa filiation (même règle que le noyau, `ancestorsOf`).
+  const versions = useQuery(() => call('methods.list', { includeDrafts: true }), [], (n) => n.some((x) => x.entityKind === 'method'));
   const migrations = useQuery(() => call('projects.migrations', { id: project.id }), [project.id], concerns);
   const [target, setTarget] = useState<Target | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
@@ -270,10 +271,13 @@ export function MigrationPanel({ project, methodName }: { project: Project; meth
     .filter((m) => m.key === project.methodKey && m.status === 'published' && m.version !== project.methodVersion)
     .sort((a, b) => compareSemver(b.version, a.version));
   const newer = others.filter((m) => compareSemver(m.version, project.methodVersion) > 0);
-  // Copies descendantes (stu-T4) : la version publiée la plus récente de chacune.
+  // Copies descendantes (stu-T4) : la version publiée la plus récente de chacune qui porte elle-même la filiation (une version
+  // importée sous la clé d'une copie n'en a pas : jamais proposée, comme au noyau).
   const descendants = descendantKeys(versions.data ?? [], project.methodKey);
   const copies = [...descendants]
-    .map((key) => (versions.data ?? []).filter((m) => m.key === key && m.status === 'published').sort((a, b) => compareSemver(b.version, a.version))[0])
+    .map((key) =>
+      (versions.data ?? []).filter((m) => m.key === key && m.status === 'published' && m.derivedFromKey).sort((a, b) => compareSemver(b.version, a.version))[0],
+    )
     .filter((m): m is MethodVersionSummary => m !== undefined)
     .sort((a, b) => a.name.localeCompare(b.name, 'fr'));
   const nameOf = (key: string) => (versions.data ?? []).find((m) => m.key === key)?.name ?? key;

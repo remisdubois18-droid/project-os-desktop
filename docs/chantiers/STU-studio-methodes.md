@@ -633,6 +633,28 @@ Verdict : « approuvable après corrections », 1 moyen et 5 faibles.
 | 5 doublon défensif | boucle des validateurs de modules : `starter` sauté |
 | 6 navigation vers une valeur interdite | carte de l'élément identifiée (`studio-modules-starter-items-<i>`) |
 
+### Relecture hostile du code de stu-T4 (2026-10-25, sur `73f31266`)
+
+Verdict : « approuvable après corrections », 3 majeurs et 7 mineurs (sondes).
+
+| Constat | Suite |
+|---|---|
+| M1 rattrapage de 0011 : mauvaise source pour une clé réutilisée | rattrapage version par version (égalité exacte, index `events_entity`, dernier `draft_created`) ; héritage seulement par une nouvelle version de la même clé ; essai (clé réutilisée, version importée) |
+| M2 version importée sous la clé d'une copie proposée et acceptée | la version cible doit porter elle-même la filiation (noyau `targetKey`, écran par version) ; essai |
+| M3 état des phases incohérent après passage, annulation, nouveau passage | état des phases (`project_phases`) dans l'instantané, rendu à l'annulation ; essai du scénario exact (échoue avec l'ancien code, vérifié) |
+| m4 brouillon intermédiaire : écran et noyau en désaccord | écran : filiation calculée brouillons compris ; limite : un brouillon intermédiaire supprimé rompt la filiation (noyau et écran refusent alors) |
+| m5 messages qui ne nomment pas la méthode | plan (type ou phase absents de « la méthode « … » v… ») et version dépréciée nommés ; **non fait** : textes de l'historique (`history-text.ts`, zone U : « Version de méthode a → b ») |
+| m6 modèles de documents touchés non listés | **limite** : avertissement générique seulement (la liste des modèles d'une méthode relève des documents, zone SD ; à reprendre avec la réponse à STU-5 b) |
+| m7 performance de 0011 | réglée par M1 (égalité exacte, index) |
+| m8 `role_assignments` hors plan et instantané | **limite** (déjà vraie pour une migration de version) : un rôle retiré par la copie reste attribué |
+| m9 essais manquants | ajoutés : valeurs perdues confirmées, version importée refusée, phases (deux scénarios), annulation répliquée et nouveau passage en équipe, lignes répliquées identiques sur A, B et le point (hors horodatages et `event_seq`, voir ci-dessous). Non fait : lecteur partiel (PIL-V, accepté) |
+| m10 limites | gardées (STU-5 b, tableau de bord personnel, O-STU-13, O-STU-2) |
+
+Constat incident, antérieur à stu-T4, pour SD : au rejeu, l'heure d'écriture (`created_at`, `published_at`, `at`) d'une
+version de méthode ou d'une migration peut différer d'une milliseconde entre postes et point, et `project_migrations.event_seq`
+est le numéro local du journal de chaque base : `replicatedFingerprints` diffère donc sur `method_versions` et
+`project_migrations` même sans stu-T4 (essai d'équipe de stu-T4 : comparaison hors de ces colonnes).
+
 ## Annexe A — Questions posées au propriétaire le 2026-10-23 et réponses (mot pour mot)
 
 Posées par la session STU (outil de question à choix), options recommandées en premier.
@@ -951,4 +973,6 @@ Posées par la session STU (outil de question à choix), options recommandées e
   (`usePreferences.ts` non modifié : à faire avec U) ; copie importée d'un autre espace non proposée (O-STU-7) ; poste plus
   ancien que le point (O-STU-13) ; rattrapage de la filiation impossible sur un journal tronqué ou réduit (O-STU-2 ; avis de SD
   demandé).
+- 2026-10-25 : relecture hostile du code de stu-T4 (agent Opus 5.5, xhigh, lecture seule, sondes) : approuvable après
+  corrections ; suites au §10 ; constat incident pour SD (horodatages et `event_seq` au rejeu).
 

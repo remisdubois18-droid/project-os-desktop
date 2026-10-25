@@ -29,8 +29,18 @@ interface MigrationRow {
   to_key: string | null;
 }
 
+interface PhaseRowSnapshot {
+  phase_key: string;
+  position: number;
+  status: string;
+  entered_at: string | null;
+  exited_at: string | null;
+}
+
 interface Snapshot {
   project: { method_key?: string; method_version: string; fields: FieldValues; rev: number; current_phase?: string | null };
+  /** État des phases avant la migration (stu-T4) ; absent d'un instantané plus ancien. */
+  phases?: PhaseRowSnapshot[];
   items: { id: string; fields: FieldValues; state: string | null; rev: number; phase?: string | null }[];
 }
 
@@ -45,9 +55,11 @@ export class ProjectMigrationService {
    * Méthode cible : la même clé (`toKey` absent ou égal), ou une copie descendante. Refus explicite d'une clé sans filiation
    * vers celle du projet (méthode sans lien, ancêtre, copie importée d'un autre espace : O-STU-7).
    */
-  private targetKey(project: Project, toKey: string | undefined): string {
+  private targetKey(project: Project, toKey: string | undefined, toVersion: string): string {
     if (toKey === undefined || toKey === project.methodKey) return project.methodKey;
-    if (!this.s.methods.ancestorsOf(toKey).includes(project.methodKey)) {
+    // Filiation portée par la version cible elle-même : une version importée sous la clé d'une copie n'en a pas (O-STU-7).
+    const parent = this.s.methods.get(toKey, toVersion).derivedFromKey;
+    if (!parent || ![parent, ...this.s.methods.ancestorsOf(parent)].includes(project.methodKey)) {
       throw new PosError(
         'VALIDATION',
         `La méthode « ${toKey} » n’est pas une copie de la méthode du projet (${project.methodKey}) : un projet ne passe qu’à une version de sa méthode ou à une copie qui en descend.`,
@@ -59,11 +71,14 @@ export class ProjectMigrationService {
 
   plan(projectId: string, toVersion: string, mappings: StateMappings = {}, toKey?: string): MigrationPlan {
     const project = this.s.projects.get(projectId);
-    const key = this.targetKey(project, toKey);
+    const key = this.targetKey(project, toKey, toVersion);
     if (key === project.methodKey && toVersion === project.methodVersion) throw new PosError('VALIDATION', 'Le projet utilise déjà cette version de la méthode.');
     const target = this.s.methods.get(key, toVersion);
     if (target.status === 'draft') throw new PosError('VALIDATION', 'Seule une version publiée peut être cible d’une migration.');
-    if (target.status === 'deprecated') throw new PosError('VALIDATION', `La version ${toVersion} est dépréciée : elle ne peut pas être la cible d’une migration.`);
+    if (target.status === 'deprecated') {
+      const what = key === project.methodKey ? `La version ${toVersion}` : `La version ${toVersion} de « ${target.name} »`;
+      throw new PosError('VALIDATION', `${what} est dépréciée : elle ne peut pas être la cible d’une migration.`);
+    }
     const from = this.s.projects.methodOf(project);
     const plan = planMethodMigration({
       projectId,
@@ -89,7 +104,7 @@ export class ProjectMigrationService {
       requireRev(project.rev, params.rev);
       this.s.authorizeServiceWrite('migrate', 'projects.migrate', { projectId: project.id });
       const mappings = params.stateMappings ?? {};
-      const toKey = this.targetKey(project, params.toKey);
+      const toKey = this.targetKey(project, params.toKey, params.toVersion);
       const plan = this.plan(project.id, params.toVersion, mappings, toKey);
       if (plan.blocking.length) throw new PosError('VALIDATION', plan.blocking[0]!, plan.blocking.map((message) => ({ message })));
       const missing = plan.stateMappings.filter((m) => {
@@ -114,6 +129,10 @@ export class ProjectMigrationService {
       const snapshot: Snapshot = {
         project: { method_key: project.methodKey, method_version: project.methodVersion, fields: project.fields, rev: project.rev, current_phase: project.currentPhase },
         items: items.map((i) => ({ id: i.id, fields: i.fields, state: i.state, rev: i.rev, phase: i.phase })),
+        phases: this.s.db.all<PhaseRowSnapshot>(
+          'SELECT phase_key, position, status, entered_at, exited_at FROM project_phases WHERE project_id = ? ORDER BY position',
+          project.id,
+        ),
       };
       const now = this.s.now();
       const who = this.s.actor.name;
@@ -281,9 +300,24 @@ export class ProjectMigrationService {
         project.id,
       );
       this.s.db.run('UPDATE project_migrations SET reverted_at = ?, reverted_by = ? WHERE id = ?', now, who, row.id);
-      // Méthode d'origine rétablie : état des phases complété pour elle (phase courante rendue par l'instantané).
-      const restored = this.s.projects.get(project.id);
-      this.s.phases.sync(restored, this.s.projects.methodOf(restored));
+      // État des phases rendu tel qu'avant la migration (stu-T4) ; instantané plus ancien : complété pour la méthode rétablie.
+      if (snap.phases) {
+        this.s.db.run('DELETE FROM project_phases WHERE project_id = ?', project.id);
+        for (const ph of snap.phases) {
+          this.s.db.run(
+            'INSERT INTO project_phases (project_id, phase_key, position, status, entered_at, exited_at) VALUES (?, ?, ?, ?, ?, ?)',
+            project.id,
+            ph.phase_key,
+            ph.position,
+            ph.status,
+            ph.entered_at,
+            ph.exited_at,
+          );
+        }
+      } else {
+        const restored = this.s.projects.get(project.id);
+        this.s.phases.sync(restored, this.s.projects.methodOf(restored));
+      }
       this.s.record({
         projectId: project.id,
         entityKind: 'project',

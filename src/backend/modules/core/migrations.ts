@@ -341,17 +341,21 @@ export const coreMigrations: Migration[] = [
           from_key = (SELECT method_key FROM projects WHERE projects.id = project_migrations.project_id),
           to_key = (SELECT method_key FROM projects WHERE projects.id = project_migrations.project_id);
 
-        -- Rattrapage : une copie (source d'une autre clé) inscrite au journal ; toutes les versions de la clé portent le parent.
-        -- Un journal tronqué ou réduit laisse la filiation vide (limite O-STU-2) : jamais devinée.
+        -- Rattrapage, version par version (égalité exacte : index events_entity ; dernier draft_created de la version, une clé
+        -- supprimée puis recréée ne garde pas l'ancienne source). Source d'une autre clé = copie : parent. Source de la même
+        -- clé = nouvelle version : elle hérite du parent de sa clé. Aucun draft_created (version importée, journal tronqué
+        -- ou réduit, limite O-STU-2) : rien, jamais deviné.
         UPDATE method_versions SET derived_from_key = (
           SELECT json_extract(e.data, '$.from.key') FROM events e
-          WHERE e.entity_kind = 'method' AND e.action = 'draft_created'
-            AND e.entity_id LIKE method_versions.method_key || '@%'
-            AND substr(e.entity_id, 1, length(method_versions.method_key) + 1) = method_versions.method_key || '@'
-            AND json_extract(e.data, '$.from.key') IS NOT NULL
-            AND json_extract(e.data, '$.from.key') <> method_versions.method_key
-          ORDER BY e.seq LIMIT 1
+          WHERE e.entity_id = method_versions.method_key || '@' || method_versions.version
+            AND e.entity_kind = 'method' AND e.action = 'draft_created'
+          ORDER BY e.seq DESC LIMIT 1
         );
+        UPDATE method_versions SET derived_from_key = (
+          SELECT m2.derived_from_key FROM method_versions m2
+          WHERE m2.method_key = method_versions.method_key AND m2.derived_from_key IS NOT NULL AND m2.derived_from_key <> m2.method_key
+          ORDER BY m2.created_at, m2.version LIMIT 1
+        ) WHERE derived_from_key = method_key;
 
         -- Invariant : une version publiée est immuable, filiation comprise.
         DROP TRIGGER method_versions_immutable;
