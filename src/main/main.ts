@@ -13,7 +13,7 @@ import { registerExtensionHost } from '../backend/modules/extensions/host-port';
 import { IPC_EVENT_CHANNEL, IPC_INVOKE_CHANNEL, type AppEventMap } from '../core/contracts/bridge';
 import { createExtensionHost } from './extension-host';
 import { ElectronHtmlPrinter } from './print-host';
-import { createShellHandlers } from './shell-handlers';
+import { createCommunicationsHandlers, createShellHandlers } from './shell-handlers';
 import { deferQuitForSecret, SecretClipboard } from './secret-clipboard';
 import { devUrlOk, IPC_PARAMS_MAX_BYTES, isTrustedSender as trustedUrl, measureIpcBytes, weakeningSwitchesPresent } from './trust';
 
@@ -256,6 +256,8 @@ if (!app.requestSingleInstanceLock()) {
       ),
       { override: true },
     );
+    // Copie des communications (COM-1a) : seule `communications.copy` est remplacée, les autres méthodes restent au backend.
+    b.registerHandlers(createCommunicationsHandlers(), { override: true });
     ipcMain.handle(IPC_INVOKE_CHANNEL, async (event, payload: { method?: unknown; params?: unknown; expectedAccountId?: unknown }) => {
       if (!event.senderFrame || !isTrustedSender(event.senderFrame.url)) {
         return { ok: false, error: { code: 'FORBIDDEN', message: 'Origine non autorisée.' } };
