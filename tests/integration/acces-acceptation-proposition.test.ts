@@ -169,6 +169,8 @@ async function world() {
   await add('Hid', { Réunions: MEET, Actions: [{ ...ruled('items.get', 'priorite', 'haute'), grant: READ }, { grant: { kind: 'capability', method: 'items.update' }, scope: type('action') }] });
   await add('Avw', { Réunions: [...MEET, READ_ALPHA], Actions: [ruled('proposals.accept', 'priorite', 'normale'), { grant: { kind: 'capability', method: 'items.update' }, scope: type('action') }] });
   await add('Ini', { Réunions: MEET, Actions: [{ ...ruled('items.get', 'state', 'a_faire'), grant: READ }, { grant: { kind: 'capability', method: 'items.create' }, scope: type('action') }] });
+  // Relecture d'ACCEPT-f (mineur B7) : lit seulement les actions « à faire », en change l'état.
+  await add('Rht', { Réunions: MEET, Actions: [{ ...ruled('items.get', 'state', 'a_faire'), grant: READ }, { grant: { kind: 'capability', method: 'items.transition' }, scope: type('action') }] });
   await a.call('access.selectAccount', { accountId: camille.id });
 
   const crea = (await a.call('meetings.createProposal', { meetingId: copil.id, targetTypeKey: 'action', title: 'Action proposée en Copil', fields: { priorite: 'haute' } })).proposal;
@@ -467,6 +469,21 @@ describe('uc08-ACCEPT-f : finitions de la seconde relecture (n-2, n-3)', () => {
     await w.as('Ini');
     expect((await w.a.call('meetings.acceptProposal', { id: w.crea.id })).item.state).toBe('a_faire');
   }, 60_000);
+
+  it('garde (relecture d’ACCEPT-f, B7) : Rht (lit seulement les actions « à faire », change l’état des actions) accepte en réunion le passage de SECRETE de « à faire » à « en cours », comme son appel direct `items.transition` — lecture décidée sur l’élément tel qu’il est', async () => {
+    const w = await world();
+    await w.as('Rht');
+    expect((await w.a.call('items.get', { id: w.secrete.id })).state).toBe('a_faire');
+    expect((await w.a.call('items.transition', { id: w.secrete.id, rev: w.secrete.rev, to: 'en_cours' })).state).toBe('en_cours');
+    const w2 = await world();
+    await w2.as('Rht');
+    const before = snapshot(w2);
+    expect((await w2.a.call('meetings.acceptProposal', { id: w2.trans.id })).item.state).toBe('en_cours');
+    const after = snapshot(w2);
+    expect(after.secrete?.state).toBe('en_cours');
+    expect(after.secrete?.rev).toBe(before.secrete!.rev + 1);
+    expect(after.accepted).toBe(before.accepted + 1);
+  }, 120_000);
 });
 
 /** Point réel ouvert sur l'état du poste A (inscrit sous le jeton de l'administratrice) ; `station` joint un poste. */
