@@ -156,3 +156,8 @@ SCR-A6 (0,51 $) export Word fusionné ; SCR-E2 (0,82 $) essai fusionné (rapport
 
 1. Saisie rapide : **bouton dans l'écran de séance** (option A, objet = point de l'ordre du jour). 2. Acteur : **liste de valeurs + affichage** dans le compte rendu (option `fields`). 3. Console : **panneau** dans la même fenêtre. 4. Diapositives : **ouvrir le .pptx joint** suffit. Reste à valider par le propriétaire : les catégories de remarques par acteur (pack DSI, hors noyau).
 SCR-S1 lancée (~16:30Z) sur `claude/scr-s1-saisie`. SCR-V toujours en cours.
+
+## Résultat de SCR-V (2026-10-25, ~16:40Z, coût 0,55 $)
+
+Rapport : `docs/revue/VERIFICATION_SCR_2026-10-25.md` (fusionné). Suite complète sur l'assemblage : 6 268 essais passés, 9 échoués, 141 ignorés ; base : 6 226 passés, 7 échoués. **7 échecs connus** identiques sur la base (lecteur OneNote facultatif absent). **2 échecs nouveaux**, côté test : `acces-canaux-reunion.test.ts` G1 (`meetings.exportMinutes` non classée) et C8 (clôture refusée : présences non qualifiées). E2E : 13/13 réunions passés + 7/7 enregistrements, phases, jalons. Typecheck, frontières, build : OK. Limites : 10 fichiers e2e voisins non lancés ; OneNote, micro réel, LibreOffice, Windows non qualifiés.
+Suite : SCR-F1 lancée (mise à jour de l'essai d'accès, test seulement). Le registre est corrigé (les 7 lignes SCR passent à « intégré » : les 7 bloquants de `lint:overlaps` disparaissent).
