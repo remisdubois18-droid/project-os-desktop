@@ -340,6 +340,29 @@ export interface DocumentVersion {
 /** État de la copie de travail (fichier ouvert dans l'éditeur du poste). */
 export type WorkingCopyStatus = 'unchanged' | 'modified' | 'missing';
 
+/**
+ * Auteur d'une copie de travail modifiée, pour le compte qui lit (tranche `sd-FUITE-PC`, Q-SD-24, UC-42) : `known` quand
+ * un seul auteur est possible depuis la dernière version, ou quand ce compte a ouvert la copie par « Ouvrir pour
+ * modifier » dans la même ouverture de Project OS sans laisser la place à un autre compte ; sinon `unknown` (« modifié
+ * hors du logiciel, auteur inconnu ») : rien n'est enregistré tout seul, seul « Enregistrer comme nouvelle version »
+ * l'enregistre, au nom de qui dépose, avec la mention « modification faite hors du logiciel ».
+ */
+export type WorkingCopyAuthor = 'known' | 'unknown';
+
+/** Ouverture pour modification de la dernière version, sur ce poste (marque propre au poste, `sd-FUITE-PC`). */
+export interface DocumentEditOpening {
+  accountId: string;
+  accountName: string;
+  at: Timestamp;
+}
+
+/**
+ * Raison d'une ouverture en consultation (`documents.pathToOpen` sans version, `sd-FUITE-PC`) : `cannot-write` (le
+ * compte ne peut pas modifier ce document), `modified-unknown-author` (copie modifiée hors du logiciel, auteur inconnu :
+ * à déposer d'abord), `working-copy-locked` (copie de travail illisible, ouverte ailleurs).
+ */
+export type DocumentOpenReason = 'cannot-write' | 'modified-unknown-author' | 'working-copy-locked';
+
 export interface DocumentSummary {
   item: Item;
   typeLabel: string;
@@ -350,6 +373,10 @@ export interface DocumentSummary {
   currentVersion: number | null;
   archived: boolean;
   workingCopy: WorkingCopyStatus;
+  /** Auteur de la copie modifiée pour le compte qui lit ; absent quand la copie n'est pas modifiée (`sd-FUITE-PC`). */
+  workingCopyAuthor?: WorkingCopyAuthor;
+  /** Ouverture pour modification de la dernière version sur ce poste ; absente sans marque (`sd-FUITE-PC`). */
+  openedForEdit?: DocumentEditOpening;
   /**
    * Le document est dans un état « terminé » (validé) mais sa version courante est postérieure à la dernière
    * version validée : nouvelle version à examiner. Signal seulement : aucun statut n'est changé automatiquement.
@@ -715,7 +742,8 @@ export interface DocumentsResults {
   'documents.importFile': DocumentDetail;
   'documents.importVersion': DocumentDetail;
   'documents.syncExternal': { documentId: string; ref: string; version: number }[];
-  'documents.pathToOpen': { path: string; readOnly: boolean };
+  /** `reason` : seulement pour une ouverture sans version rendue en consultation (`sd-FUITE-PC`). */
+  'documents.pathToOpen': { path: string; readOnly: boolean; reason?: DocumentOpenReason };
   'documents.previewFile': { version: number; fileName: string; paragraphs: string[]; one?: OnePreviewMetadata };
   'documents.oneStatus': OneReaderStatus;
   'documents.search': SearchHit[];
