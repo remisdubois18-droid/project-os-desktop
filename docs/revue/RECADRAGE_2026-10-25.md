@@ -81,6 +81,13 @@ fin) ; le PMO ou la DSI lit tout (droit de lecture sur l'espace, donné par l'ad
 moteur sans être montrés ; l'écran de partage ne propose que Lecture et Modification. Plan : point 1 réécrit en « Partage simple d'un projet »
 dans `docs/revue/PLAN_V1_RECADREE_2026-10-25.md`.
 
+| RC-17 | Gestion des accès et changement de propriétaire | « Non, le propriétaire seul, mais il faut prévoir alors la possibilité ou on peut changer le propriétaire du projet (suite a un départ dfe l'entreprise par exemple ou arrêt maladie longue durée ou autre) » |
+
+Lecture [C] : seul le propriétaire (et l'administrateur) gère la liste des accès ; la personne en Modification (le relais) ne la change pas.
+**Changement de propriétaire** prévu : par le propriétaire lui-même s'il est disponible, sinon par l'administrateur (départ, arrêt
+maladie longue durée, autre) ; l'ancien propriétaire peut garder un accès (Lecture ou Modification) ou le perdre ; l'historique du projet
+garde qui était propriétaire et quand.
+
 Lecture [C] : famille budget, achats et ressources ajoutée à la liste (voie fichiers recommandée) ; famille « messagerie, agenda, équipes » retirée (la communication à copier-coller la remplace, plus d'OAuth à construire) ; famille « portefeuille » retirée de la liste des connecteurs ; règle de tri écrite dans la liste.
 
 ## 4. Questions ouvertes
