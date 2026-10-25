@@ -1,0 +1,392 @@
+/**
+ * Liste des champs saisis par la personne, méthode par méthode (tranche T1c de la fiche `sync-documents`, §2.8 ; décision
+ * D-SD-9 A ; responsable K). Le dossier de récupération ne verse d'une écriture de ce poste non retenue par l'équipe que
+ * les champs déclarés ici **et réellement écrits** par l'opération ; jamais un autre champ des paramètres (liste blanche,
+ * jamais une liste d'exclusions), jamais une valeur d'avant l'écriture.
+ *
+ * Une entrée par méthode :
+ * - `create` : l'opération crée l'entité qu'elle décrit ; un champ déclaré présent dans les paramètres est versé si
+ *   l'opération a bien créé son entité (`sync_ops.created_ids` non vide, lu dans la copie d'origine) ;
+ * - `update` : l'opération modifie une entité existante ; un champ déclaré présent dans les paramètres n'est versé que si
+ *   les changements de l'opération (`sync_ops.changes`, lus dans l'événement de sa transaction) portent sa **clé de
+ *   changement** avec `normalize(before)` ≠ `after` ; la valeur versée est `after`, `before` n'est jamais versé. Clé par
+ *   défaut : le chemin lui-même (`title` → `title`, `fields.*` → `fields.<clé>`) ; une clé peut être **paramétrée** par la
+ *   valeur d'un autre paramètre (`roles.{roleKey}`). Normalisation déclarée de la méthode (`trim`, `trim-empty-null`) :
+ *   sans elle, une valeur du point stockée sans `trim` (import, connecteur) et renvoyée telle quelle par un écran
+ *   (`ItemEditor.tsx`, `ProjectSheet.tsx`) serait comptée écrite. Changements absents (opération qui touche plusieurs
+ *   entités, ou bornée) : aucune valeur, seulement le libellé, la date et le motif (limite écrite) ;
+ * - `whole` (« valeur entière », majeur 2 de la relecture de T1c) : méthode dont l'événement ne porte qu'un résumé (pas de
+ *   changements par clé : réunions), mais qui **écrit tel quel** (normalisation déclarée) le paramètre saisi et **n'écrit
+ *   rien** quand tous les paramètres qu'elle écrit (`writes`) égalent la valeur en place. Un champ déclaré est versé
+ *   seulement si l'opération a écrit (au moins une transaction comptée : `sync_ops.transactions > 0`) **et** s'il est le
+ *   **seul** paramètre de `writes` présent : il est alors forcément celui qui a changé. Plusieurs paramètres de `writes`
+ *   présents : rien n'est versé (l'un d'eux peut être la valeur en place, renvoyée telle quelle) ;
+ * - `none` : rien de saisi à verser (libellé, date, motif ; au plus le **nombre** d'éléments de tableaux nommés) ;
+ * - `no-replicated-effect` : la méthode n'écrit que des données propres au poste (tables `stationTables`, dossiers
+ *   `stationFileDirs`, coffre du poste) ou rien du tout : le réalignement ne lui retire aucun effet, aucune entrée.
+ *
+ * Classement initial (T1c) : toutes les méthodes d'écriture (nature `write` ou `admin` du catalogue d'accès) hors méthodes
+ * du poste (`STATION_METHOD_PATTERNS`, jamais journalisées), modules sans `replication` compris (`documents.*`, `imports.*`,
+ * `packs.*`, `studio.*` : journalisées « locales », `undeclared` ou `local-path`). Une méthode absente de la liste ne verse
+ * rien (liste blanche) ; l'essai de structure `tests/integration/recovery-fields-inventory.test.ts` refuse une méthode non
+ * classée, un champ absent du schéma de ses paramètres, une clé paramétrée par un paramètre absent. Chaque tranche qui
+ * ajoute une méthode d'écriture la classe dans la même tranche (ordre de passage du registre). Les changements des
+ * réunions ne sont pas tenus par leurs événements (résumé seul) : `meetings.updateNotes` et `meetings.updateAgendaPoint`
+ * sont classées `whole` ; `meetings.saveMinutesDraft` (texte fusionné, sections non changées possibles),
+ * `meetings.updateParticipant` et `meetings.setMeetingType` restent `none` : **limite écrite**, leur texte saisi n'est
+ * gardé qu'au journal (`sync_ops.params`) tant que le module des réunions n'écrit pas ses changements par clé (demande à
+ * la tranche des réunions, T0m).
+ */
+import { sameValue } from '../../../core/sync/conflicts';
+
+/** Normalisation appliquée par la méthode avant d'écrire une valeur (comparée à `after`). */
+export type RecoveryNormalize = 'trim' | 'trim-empty-null';
+
+/** Champ saisi : chemin dans les paramètres, clé de changement (`update`), normalisation. */
+export interface RecoveryFieldSpec {
+  /** Chemin de premier niveau des paramètres ; `fields.*` : chaque clé de l'objet `fields`. */
+  path: string;
+  /** Clé de changement (`update`) : défaut le chemin ; `{param}` est remplacé par la valeur du paramètre nommé. */
+  key?: string;
+  normalize?: RecoveryNormalize;
+}
+
+export type RecoveryFields =
+  | { kind: 'create'; fields: readonly (string | RecoveryFieldSpec)[]; counts?: readonly string[] }
+  | { kind: 'update'; fields: readonly (string | RecoveryFieldSpec)[]; counts?: readonly string[] }
+  | { kind: 'whole'; fields: readonly (string | RecoveryFieldSpec)[]; writes: readonly string[]; counts?: readonly string[] }
+  | { kind: 'none'; counts?: readonly string[] }
+  | { kind: 'no-replicated-effect'; reason: string };
+
+const create = (...fields: (string | RecoveryFieldSpec)[]): RecoveryFields => ({ kind: 'create', fields });
+const update = (...fields: (string | RecoveryFieldSpec)[]): RecoveryFields => ({ kind: 'update', fields });
+const none = (counts?: readonly string[]): RecoveryFields => (counts ? { kind: 'none', counts } : { kind: 'none' });
+const station = (reason: string): RecoveryFields => ({ kind: 'no-replicated-effect', reason });
+const whole = (writes: readonly string[], ...fields: (string | RecoveryFieldSpec)[]): RecoveryFields => ({ kind: 'whole', fields, writes });
+const trim = (path: string): RecoveryFieldSpec => ({ path, normalize: 'trim' });
+
+const STATION_CONNECTION = 'n’écrit que les connexions de ce poste (`connector_connections`, `connector_links`, `connector_syncs`, dossier `files/connectors`), propres au poste';
+const STATION_PROVIDER = 'n’écrit que les fournisseurs de ce poste (`provider_configs`, `provider_tests`, `provider_runs`) ou son coffre, propres au poste';
+const STATION_HOSTING = 'point lancé sur ce poste (`hosting_local_point`, dossier du point hors de l’espace), propre au poste';
+const STATION_RECORDING = 'enregistrements de ce poste (`recordings`, `recording_*` propres au poste, dossier `files/recordings`)';
+const SECRET = 'coffre des secrets de ce poste : jamais dans l’espace';
+const READING = 'lecture seule (nature « administration » du catalogue) : aucune écriture';
+
+/**
+ * Classement des méthodes d'écriture. Ordre : modules du registre. `none` est le choix prudent quand la méthode écrit une
+ * table répliquée sans saisie simple à verser (identifiants, choix, définitions entières).
+ */
+export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
+  /* ------------------------------------------------------------ Noyau (`core`) */
+  'methods.createDraft': create('key', 'version', 'name'),
+  'methods.updateDraft': none(),
+  'methods.deleteDraft': none(),
+  'methods.publish': none(),
+  'methods.deprecate': none(),
+  'methods.reinstate': none(),
+  'methods.importDefinition': none(),
+  'projects.create': create('name', 'code', 'description', 'fields.*'),
+  // `core/projects.ts` : nom et description `trim`, code `trim` ou nul (`params.code?.trim() || null`).
+  'projects.update': update(trim('name'), { path: 'code', normalize: 'trim-empty-null' }, trim('description'), 'fields.*'),
+  'projects.migrate': none(),
+  'projects.close': none(),
+  'projects.reopen': none(),
+  'projects.archive': none(),
+  'projects.unarchive': none(),
+  'projects.revertMigration': none(),
+  'baselines.capture': create('label'),
+  'phases.decide': create('kind', 'comment', 'reserves'),
+  // `core/phases.ts` : clé `phases.<phaseKey>.plannedEnd` (changement du projet, seule entité notifiée) ; majeur 1 de la
+  // relecture de T1c (la clé par défaut `plannedEnd` n'était jamais écrite : la date saisie n'était jamais gardée).
+  'phases.plan': update({ path: 'plannedEnd', key: 'phases.{phaseKey}.plannedEnd' }),
+  // `core/phases.ts` : `person?.trim() || null`, clé `roles.<roleKey>` (changement de la seule entité notifiée, le projet).
+  'phases.assignRole': update({ path: 'person', key: 'roles.{roleKey}', normalize: 'trim-empty-null' }),
+  'items.create': create('title', 'fields.*', 'phase'),
+  // `core/items.ts` : titre `trim` ; champs et phase comparés tels quels.
+  'items.update': update(trim('title'), 'fields.*', 'phase'),
+  'items.transition': update({ path: 'to', key: 'state' }),
+  'items.delete': none(),
+  'items.restore': none(),
+  'links.create': create('kind'),
+  'links.delete': none(),
+  'proposals.create': none(),
+  'proposals.accept': none(),
+  'proposals.reject': none(),
+  /* ------------------------------------------------------------ Atelier (`studio`, sans réplication) */
+  'studio.importPack': none(),
+  /* ------------------------------------------------------------ Réunions */
+  'meetings.schedule': create('title', 'date', 'meetingType', 'fields.*'),
+  'meetings.setMeetingType': none(),
+  // `meetings/service.ts` : `generalNotes` écrit tel quel, rien si égal (majeur 2 de la relecture de T1c).
+  'meetings.updateNotes': whole(['generalNotes'], 'generalNotes'),
+  'meetings.addAgendaPoint': create('title'),
+  // `meetings/service.ts` : `title?.trim() || title en place`, `notes` tel quel, `uncertain` ; rien si tout est égal.
+  'meetings.updateAgendaPoint': whole(['title', 'notes', 'uncertain'], trim('title'), 'notes'),
+  'meetings.moveAgendaPoint': none(),
+  'meetings.removeAgendaPoint': none(),
+  'meetings.addParticipant': create('name', 'role', 'attendance'),
+  'meetings.updateParticipant': none(),
+  'meetings.removeParticipant': none(),
+  // Le contenu de la pièce est versé à part (sorte `contents`) ; le nom du fichier est dans la référence.
+  'meetings.addAttachment': create('fileRef'),
+  'meetings.removeAttachment': none(),
+  'meetings.restoreAttachmentFile': station('remet en place, depuis le magasin, le fichier d’une pièce déjà désignée : aucune ligne écrite'),
+  'meetings.createProposal': create('title', 'fields.*', 'excerpt'),
+  'meetings.acceptProposal': none(),
+  'meetings.rejectProposal': none(),
+  'meetings.generateMinutes': none(),
+  'meetings.saveMinutesDraft': none(),
+  'meetings.publishMinutes': none(),
+  /* ------------------------------------------------------------ Documents (sans réplication : écritures locales) */
+  'documents.importTemplate': create('name', 'description', 'sourcePath'),
+  'documents.addFromLibrary': create('name'),
+  'documents.copyTemplate': create('name'),
+  'documents.associateTemplate': none(),
+  'documents.dissociateTemplate': none(),
+  'documents.importTemplateVersion': create('note', 'sourcePath'),
+  'documents.updateTemplate': none(),
+  'documents.setBindings': none(),
+  'documents.publishTemplateVersion': none(),
+  'documents.discardTemplateDraft': none(),
+  'documents.generate': create('title', 'fields.*'),
+  // `sourcePath` : chemin gardé sur ce poste seulement (fiche §2.8).
+  'documents.importFile': create('title', 'fields.*', 'sourcePath'),
+  'documents.importVersion': create('note', 'sourcePath'),
+  'documents.syncExternal': none(),
+  'documents.setArchived': none(),
+  // Méthode désignante : la valeur reportée est lue dans une version du document, jamais versée (fiche §2.8).
+  'documents.applyDivergence': none(),
+  /* ------------------------------------------------------------ Finance et portefeuille */
+  'finance.setCapacity': update('capacity'),
+  'portfolio.setCapacity': update('capacity'),
+  /* ------------------------------------------------------------ Imports (sans réplication) */
+  'imports.execute': create('sourcePath'),
+  'imports.revert': none(),
+  'imports.recordDocuments': none(['results']),
+  /* ------------------------------------------------------------ Extensions (registre ni répliqué ni propre au poste) */
+  'extensions.install': none(),
+  'extensions.disable': none(),
+  'extensions.enable': none(),
+  'extensions.uninstall': none(),
+  'extensions.create': none(),
+  'extensions.grant': station('accords de l’extension sur ce poste (`extension_grants`), propres au poste'),
+  'extensions.revoke': station('accords de l’extension sur ce poste (`extension_grants`), propres au poste'),
+  'extensions.run': none(),
+  'extensions.stop': station('exécution sur ce poste (`extension_runs`), propre au poste'),
+  'extensions.setPolicy': none(),
+  'extensions.panelAction': none(),
+  /* ------------------------------------------------------------ Connecteurs (méthode par méthode selon ses tables) */
+  'connectors.create': station(STATION_CONNECTION),
+  'connectors.update': station(STATION_CONNECTION),
+  'connectors.archive': station(STATION_CONNECTION),
+  'connectors.testRemote': station(STATION_CONNECTION),
+  'connectors.setPolicy': station(STATION_CONNECTION),
+  // Relevé appliqué : objets créés ou modifiés (tables répliquées du noyau).
+  'connectors.apply': none(),
+  'connectors.run': none(),
+  'connectors.setSecret': station(SECRET),
+  'connectors.clearSecret': station(SECRET),
+  // Messagerie : `connector_mail_*`, ni répliquées ni propres au poste (reprises de l'état servi au réalignement).
+  'connectors.mailCreate': none(),
+  'connectors.mailArchive': none(),
+  'connectors.mailSetSecret': station(SECRET),
+  'connectors.mailTest': none(),
+  'connectors.mailMessages': none(),
+  'connectors.mailPropose': none(),
+  'connectors.mailPreviewSend': none(),
+  'connectors.mailSend': none(),
+  /* ------------------------------------------------------------ Accès */
+  'access.enableTeam': none(),
+  'access.disableTeam': none(),
+  'access.selectAccount': station('choix du compte sur ce poste (`access_local_choices`), propre au poste'),
+  'access.leaveAccount': station('choix du compte sur ce poste (`access_local_choices`), propre au poste'),
+  'access.setAccountCode': station(SECRET),
+  'access.clearAccountCode': station(SECRET),
+  'access.setStationPolicy': station('réglage de ce poste (`access_station_settings`), propre au poste'),
+  'access.catalog': station(READING),
+  'access.presets': station(READING),
+  'access.accounts': station(READING),
+  'access.roles': station(READING),
+  'access.assignments': station(READING),
+  'access.effective': station(READING),
+  'access.createAccount': create('name', 'note'),
+  'access.updateAccount': update('name', 'note', 'active'),
+  'access.createRole': create('name', 'description'),
+  'access.updateRole': update('name', 'description'),
+  'access.deleteRole': none(),
+  'access.assign': none(),
+  'access.unassign': none(),
+  /* ------------------------------------------------------------ Fournisseurs et assistants */
+  'providers.create': station(STATION_PROVIDER),
+  'providers.update': station(STATION_PROVIDER),
+  'providers.archive': station(STATION_PROVIDER),
+  'providers.test': station(STATION_PROVIDER),
+  'providers.enable': station(STATION_PROVIDER),
+  'providers.disable': station(STATION_PROVIDER),
+  'providers.setKey': station(SECRET),
+  'providers.clearKey': station(SECRET),
+  // Propositions créées dans le projet (table répliquée du noyau).
+  'providers.run': none(),
+  'providers.transcribe': station(STATION_RECORDING),
+  'providers.ask': station(STATION_PROVIDER),
+  /* ------------------------------------------------------------ Enregistrements */
+  'recordings.setNotice': station(STATION_RECORDING),
+  'recordings.setRetention': station(STATION_RECORDING),
+  'recordings.setAutoRetention': station(STATION_RECORDING),
+  'recordings.applyRetention': station(STATION_RECORDING),
+  'recordings.recordConsent': station(STATION_RECORDING),
+  'recordings.importAudio': station(STATION_RECORDING),
+  'recordings.transcribe': station(STATION_RECORDING),
+  'recordings.redeemSendConsent': station(STATION_RECORDING),
+  'recordings.startCapture': station(STATION_RECORDING),
+  'recordings.appendCapture': station(STATION_RECORDING),
+  'recordings.pauseCapture': station(STATION_RECORDING),
+  'recordings.resumeCapture': station(STATION_RECORDING),
+  'recordings.stopCapture': station(STATION_RECORDING),
+  'recordings.abortCapture': station(STATION_RECORDING),
+  'recordings.recoverCapture': station(STATION_RECORDING),
+  // Propositions créées dans le projet (table répliquée du noyau).
+  'recordings.extractActions': none(),
+  'recordingShares.setAuthorization': none(),
+  'recordingShares.requestGrant': none(),
+  'recordingShares.decideGrant': none(),
+  'recordingShares.publish': none(),
+  'recordingShares.stop': none(),
+  'recordingShares.stopAsManager': none(),
+  'recordingShares.purge': none(),
+  'recordingShares.purgeAsManager': none(),
+  'recordingShares.setAutoRetention': none(),
+  'recordingShares.publishProposals': none(['proposals']),
+  'recordingShares.preview': station('copie reçue sur ce poste (`recording_share_contents`), propre au poste'),
+  'recordingShares.retireNow': station('copie reçue sur ce poste (`recording_share_contents`), propre au poste'),
+  /* ------------------------------------------------------------ Paquets (sans réplication) */
+  'packs.create': none(),
+  'packs.import': none(),
+  /* ------------------------------------------------------------ Point lancé sur ce poste */
+  'hosting.createLocal': station(STATION_HOSTING),
+  'hosting.startLocal': station(STATION_HOSTING),
+  'hosting.stopLocal': station(STATION_HOSTING),
+  'hosting.renewBootstrapToken': station(STATION_HOSTING),
+  'hosting.forgetLocal': station(STATION_HOSTING),
+  'hosting.backupPoint': station(STATION_HOSTING),
+  'hosting.restorePoint': station(STATION_HOSTING),
+  /* ------------------------------------------------------------ Disposition de l'interface */
+  // `ui_preferences` et `ui_team_templates` ne sont ni répliquées ni propres au poste : reprises de l'état servi.
+  'ui.setPreferences': none(),
+  'ui.resetPreferences': none(),
+  'ui.adoptTemplate': none(),
+  'ui.setStationPreferences': station('préférences de ce poste (`ui_station_preferences`), propres au poste'),
+  'ui.publishTeamTemplate': none(),
+  'ui.retireTeamTemplate': none(),
+};
+
+/** Changement d'une opération (`sync_ops.changes`). */
+export interface RecoveryChange {
+  key: string;
+  before: unknown;
+  after: unknown;
+}
+
+const specOf = (f: string | RecoveryFieldSpec): RecoveryFieldSpec => (typeof f === 'string' ? { path: f } : f);
+
+/** Valeur normalisée comme la méthode l'écrit (chaînes seulement). */
+function normalized(v: unknown, how: RecoveryNormalize | undefined): unknown {
+  if (typeof v !== 'string' || !how) return v ?? null;
+  const t = v.trim();
+  return how === 'trim-empty-null' && t === '' ? null : t;
+}
+
+const same = (a: unknown, b: unknown): boolean => sameValue(a ?? null, b ?? null);
+
+/** Clé de changement d'un champ `update`, paramètres substitués ; `null` si un paramètre nommé manque. */
+export function changeKeyOf(spec: RecoveryFieldSpec, params: Record<string, unknown>): string | null {
+  const template = spec.key ?? spec.path;
+  let missing = false;
+  const key = template.replace(/\{([A-Za-z_][A-Za-z0-9_]*)\}/g, (_, name: string) => {
+    const v = params[name];
+    if (typeof v !== 'string' && typeof v !== 'number') {
+      missing = true;
+      return '';
+    }
+    return String(v);
+  });
+  return missing ? null : key;
+}
+
+/** Paramètres nommés dans une clé paramétrée (`roles.{roleKey}` → `roleKey`). */
+export function keyParamsOf(spec: RecoveryFieldSpec): string[] {
+  return [...(spec.key ?? '').matchAll(/\{([A-Za-z_][A-Za-z0-9_]*)\}/g)].map((m) => m[1]!);
+}
+
+/** Champs déclarés d'une entrée (vide pour `none` et `no-replicated-effect`). */
+export function declaredFieldsOf(entry: RecoveryFields): RecoveryFieldSpec[] {
+  return entry.kind === 'create' || entry.kind === 'update' || entry.kind === 'whole' ? entry.fields.map(specOf) : [];
+}
+
+/**
+ * Valeurs saisies d'une opération à verser au dossier de récupération : seuls les champs déclarés pour sa méthode, et
+ * seulement ceux que l'opération a réellement écrits (règle en tête du fichier). Méthode non classée : rien (liste
+ * blanche). `counts` : nombre d'éléments des tableaux déclarés.
+ */
+export function enteredValues(
+  method: string,
+  rawParams: unknown,
+  facts: { created: boolean; changes: readonly RecoveryChange[] | null; transactions?: number },
+): { values: Record<string, unknown>; counts: Record<string, number> } {
+  const values: Record<string, unknown> = {};
+  const counts: Record<string, number> = {};
+  const entry = Object.prototype.hasOwnProperty.call(RECOVERY_FIELDS, method) ? RECOVERY_FIELDS[method]! : null;
+  const params = rawParams !== null && typeof rawParams === 'object' && !Array.isArray(rawParams) ? (rawParams as Record<string, unknown>) : null;
+  if (!entry || !params || entry.kind === 'no-replicated-effect') return { values, counts };
+  for (const c of entry.counts ?? []) {
+    const v = params[c];
+    if (Array.isArray(v)) counts[c] = v.length;
+  }
+  if (entry.kind === 'none') return { values, counts };
+  if (entry.kind === 'whole') {
+    // Écrit au moins une fois, et seul paramètre écrit présent : c'est lui qui a changé ; valeur telle que la méthode l'écrit.
+    if (!(Number(facts.transactions ?? 0) > 0)) return { values, counts };
+    const present = entry.writes.filter((w) => params[w] !== undefined);
+    if (present.length !== 1) return { values, counts };
+    const spec = entry.fields.map(specOf).find((f) => f.path === present[0]);
+    if (spec) values[spec.path] = normalized(params[spec.path], spec.normalize);
+    return { values, counts };
+  }
+  const fieldsParam = params.fields !== null && typeof params.fields === 'object' && !Array.isArray(params.fields) ? (params.fields as Record<string, unknown>) : {};
+  if (entry.kind === 'create') {
+    if (!facts.created) return { values, counts };
+    for (const spec of entry.fields.map(specOf)) {
+      if (spec.path === 'fields.*') {
+        for (const [k, v] of Object.entries(fieldsParam)) if (v !== undefined) values[`fields.${k}`] = v;
+      } else if (params[spec.path] !== undefined) values[spec.path] = params[spec.path];
+    }
+    return { values, counts };
+  }
+  // `update` : la clé de changement doit porter une valeur réellement changée.
+  if (!facts.changes) return { values, counts };
+  const byKey = new Map(facts.changes.map((c) => [c.key, c]));
+  const written = (key: string, how: RecoveryNormalize | undefined): RecoveryChange | null => {
+    const c = byKey.get(key);
+    return c && !same(normalized(c.before, how), c.after) ? c : null;
+  };
+  for (const spec of entry.fields.map(specOf)) {
+    if (spec.path === 'fields.*') {
+      for (const k of Object.keys(fieldsParam)) {
+        const c = written(`fields.${k}`, spec.normalize);
+        if (c) values[`fields.${k}`] = c.after ?? null;
+      }
+      continue;
+    }
+    if (params[spec.path] === undefined) continue;
+    const key = changeKeyOf(spec, params);
+    if (key === null) continue;
+    const c = written(key, spec.normalize);
+    if (c) values[key] = c.after ?? null;
+  }
+  return { values, counts };
+}
+
+/** Vrai si la méthode n'a aucun effet répliqué que le réalignement retirerait (aucune entrée `operation`). */
+export function hasNoReplicatedEffect(method: string): boolean {
+  return Object.prototype.hasOwnProperty.call(RECOVERY_FIELDS, method) && RECOVERY_FIELDS[method]!.kind === 'no-replicated-effect';
+}

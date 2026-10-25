@@ -1,6 +1,7 @@
 /**
  * Format chiffré « POSENC » des fichiers de données qui quittent l'espace (CH-85 / SEC-01, constats
- * D-4 et E-6) : `.posbackup` manuelles, export JSON (`backup.exportData`), export CSV du journal
+ * D-4 et E-6) : `.posbackup` manuelles, export JSON chiffré (`backup.exportData` avec mot de passe ; l'export
+ * en clair choisi après avertissement, REV-DE-2, n'a pas d'enveloppe), export CSV du journal
  * (`backup.auditExportCsv`) et sauvegardes automatiques avant migration.
  *
  * Format v1 (voir `docs/formats/POSENC.md`) :
