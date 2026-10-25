@@ -96,6 +96,7 @@ import type { SecretStore } from '../../app/secrets';
 import type { BackendModule, MeetingGuestPorts, ServiceWriteDecision, ServiceWriteInput, StationCopiesPorts } from '../types';
 import { checksumOf } from '../../util/hash';
 import { relativeWithin } from '../../util/paths';
+import { documentsFolderOf } from '../../workspace/integrity';
 import { copyReadGranted, guestReadGranted, projectReach } from './reach';
 import { levelOf, ownerAssignments, projectSystemAssignments, sharesView } from './sharing';
 import { citedItemOf, creationRecordOf, meetingCreations, proposalFor, reducedCreations, type CreationEventRow, type CreationRecord } from './citations';
@@ -479,7 +480,15 @@ export class AccessService {
       this.s.db.get<{ project_id: string }>('SELECT project_id FROM events WHERE entity_id = ? AND project_id IS NOT NULL ORDER BY seq LIMIT 1', id)?.project_id ?? null,
     knownEntity: (id) => !!this.s.db.get('SELECT 1 AS x FROM events WHERE entity_id = ? LIMIT 1', id),
     // Règle commune `TECH.chemin-dans-dossier` (coordination), lecture seule : aucune seconde règle (revue R2-K-1).
-    relativeFile: (path) => relativeWithin(this.s.info.directory, path),
+    // Dossier des documents réglé sur ce poste (P4B) : un fichier de ce dossier est vu comme `files/documents/…` de
+    // l'espace — même élément, même projet, mêmes droits que s'il était rangé dans l'espace.
+    relativeFile: (path) => {
+      const inside = relativeWithin(this.s.info.directory, path);
+      if (inside !== null) return inside;
+      const folder = documentsFolderOf(this.s.db);
+      const rel = folder === null ? null : relativeWithin(folder, path);
+      return rel === null ? null : rel === '' ? 'files/documents' : `files/documents/${rel}`;
+    },
     // Proposition (table du noyau, lecture seule ; P36-2) : objet visé ou objet à créer.
     proposal: (id) => {
       const r = this.s.db.get<{ project_id: string; kind: string; target_item_id: string | null; target_type_key: string; payload: string }>(

@@ -6,6 +6,26 @@ import { PosError } from '../../core/contracts/errors';
 import { quoteIdent, type Db } from '../db/sqlite';
 
 export interface RequiredFile { path: string; sha256: string | null; size: number | null; table: string }
+
+/** Dossier des documents (P4B) : fichiers de documents rangés hors de l'espace, sous `files/documents/`. */
+export const DOCUMENTS_FILES_PREFIX = 'files/documents/';
+/** Clé de `workspace_meta` écrite dans l'instantané d'une sauvegarde : liste des chemins de documents non inclus. */
+export const EXCLUDED_DOCUMENTS_META = 'documents_hors_sauvegarde';
+const DOCUMENT_TABLES: readonly string[] = ['document_versions', 'document_template_versions'];
+const documentsFolders = new WeakMap<Db, string>();
+/** Rattache (ou retire, `null`) le dossier des documents réglé sur ce poste à la base ouverte : lu par la sauvegarde. */
+export function attachDocumentsFolder(db: Db, folder: string | null): void {
+  if (folder === null) documentsFolders.delete(db);
+  else documentsFolders.set(db, folder);
+}
+export const documentsFolderOf = (db: Db): string | null => documentsFolders.get(db) ?? null;
+/**
+ * Fichiers de documents à ne pas exiger dans le dossier de l'espace : `true` = tous (dossier réglé ailleurs sur ce poste,
+ * leur contrôle relève du dossier réglé), ou la liste exacte des chemins notés dans une sauvegarde.
+ */
+export type SkippedDocuments = boolean | ReadonlySet<string>;
+const isSkipped = (file: RequiredFile, skip: SkippedDocuments | undefined): boolean =>
+  !!skip && DOCUMENT_TABLES.includes(file.table) && file.path.startsWith(DOCUMENTS_FILES_PREFIX) && (skip === true || (skip as ReadonlySet<string>).has(file.path));
 const invalid = (message: string, details: unknown) => new PosError('WORKSPACE_INVALID',
   `${message} Les données originales ont été conservées. Faites une copie du dossier de l’espace pour sa récupération ; cette copie ne constitue pas une sauvegarde validée.`, details);
 const columnsOf = (db: Db, table: string) => new Set(db.all<{ name: string }>(`PRAGMA table_info(${quoteIdent(table)})`).map((r) => r.name));
@@ -40,7 +60,7 @@ export function requireDataIntegrity(db: Db): void {
  * Audio purgé explicitement et captures inachevées ne sont pas des fichiers conservés.
  * Les copies de travail régénérables ne remplacent jamais une version manquante.
  */
-export function requiredFiles(db: Db): RequiredFile[] {
+export function requiredFiles(db: Db, skipDocuments?: SkippedDocuments): RequiredFile[] {
   const declarations = [
     { table: 'document_versions', path: 'relative_path', hash: 'sha256', size: 'size' },
     { table: 'document_template_versions', path: 'relative_path', hash: 'sha256', size: 'size' },
@@ -61,7 +81,8 @@ export function requiredFiles(db: Db): RequiredFile[] {
       if (!rel.startsWith('files/') || rel.includes('\\') || rel.split('/').some((p) => !p || p === '.' || p === '..') || rel.includes('\0')) {
         throw invalid('Le chemin d’un fichier conservé est invalide.', { integrity: 'file_path', table: d.table });
       }
-      out.push({ path: rel, sha256: row.sha256, size: row.size === null ? null : Number(row.size), table: d.table });
+      const file = { path: rel, sha256: row.sha256, size: row.size === null ? null : Number(row.size), table: d.table };
+      if (!isSkipped(file, skipDocuments)) out.push(file);
     }
   }
   return out;
@@ -78,8 +99,8 @@ export function requireFileInventory(required: readonly RequiredFile[], actual: 
 }
 
 /** Lecture bornée (256 Kio), sans suivre de lien dans le chemin d'un contenu conservé. */
-export function requireFilesOnDisk(db: Db, directory: string): void {
-  const required = requiredFiles(db);
+export function requireFilesOnDisk(db: Db, directory: string, skipDocuments?: SkippedDocuments): void {
+  const required = requiredFiles(db, skipDocuments);
   const actual = new Map<string, { size: number; sha256: string }>();
   for (const file of required) {
     if (actual.has(file.path)) continue;

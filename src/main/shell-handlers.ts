@@ -65,8 +65,10 @@ export async function chooseSaveTarget(
  * (le `PreviewStore` n'y écrit jamais de sous-dossier). Chemins réels dans les deux cas (liens résolus, casse
  * ignorée sous Windows).
  */
-export function canShowItemInFolder(path: string, workspaceDir: string | null, tmpDir: string = tmpdir()): boolean {
+export function canShowItemInFolder(path: string, workspaceDir: string | null, tmpDir: string = tmpdir(), documentsDir: string | null = null): boolean {
   if (workspaceDir && isWithinDirectory(workspaceDir, path, { strict: true })) return true;
+  // « Dossier des documents » réglé sur ce poste (P4B) : ses fichiers s'ouvrent comme ceux de l'espace.
+  if (documentsDir && isWithinDirectory(documentsDir, path, { strict: true })) return true;
   const fold = (p: string) => (process.platform === 'win32' ? p.toLowerCase() : p);
   const rel = relative(fold(realPathOf(tmpDir)), fold(realPathOf(path)));
   const parts = rel.split(sep);
@@ -78,6 +80,7 @@ export function createShellHandlers(
   getWorkspaceDir: () => string | null,
   secretClipboard: SecretClipboard,
   reminders?: DesktopReminders,
+  getDocumentsDir: () => string | null = () => null,
 ): Handlers<keyof ShellApi & string> {
   const withWindow = <T>(fn: (w: BrowserWindow | undefined) => Promise<T>) => fn(getWindow() ?? undefined);
   return {
@@ -103,8 +106,9 @@ export function createShellHandlers(
     'shell.openPath': async (p) => {
       const dir = getWorkspaceDir();
       // Chemin réel (écart EC-32) : un lien de l'espace vers un fichier extérieur n'ouvre pas ce fichier.
-      if (!dir || !isWithinDirectory(dir, p.path, { strict: true })) {
-        throw new PosError('FORBIDDEN', 'Seuls les fichiers de l’espace de travail ouvert peuvent être ouverts ainsi.');
+      const documentsDir = getDocumentsDir();
+      if (!(dir && isWithinDirectory(dir, p.path, { strict: true })) && !(documentsDir && isWithinDirectory(documentsDir, p.path, { strict: true }))) {
+        throw new PosError('FORBIDDEN', 'Seuls les fichiers de l’espace de travail ouvert, ou de son dossier des documents, peuvent être ouverts ainsi.');
       }
       const error = await shell.openPath(resolve(p.path));
       if (error) throw new PosError('INTERNAL', `Impossible d’ouvrir le fichier : ${error}`);
@@ -112,7 +116,7 @@ export function createShellHandlers(
     },
     'shell.showItemInFolder': (p) => {
       // Confiné (SEC-A-5) : fichiers de l'espace ouvert, ou aperçus produits par l'application (aperçu PDF).
-      if (!canShowItemInFolder(p.path, getWorkspaceDir())) {
+      if (!canShowItemInFolder(p.path, getWorkspaceDir(), tmpdir(), getDocumentsDir())) {
         throw new PosError('FORBIDDEN', 'Seuls les fichiers de l’espace ouvert ou les aperçus produits par l’application peuvent être montrés ainsi.');
       }
       shell.showItemInFolder(resolve(p.path));

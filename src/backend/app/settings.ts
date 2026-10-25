@@ -14,10 +14,12 @@ const SettingsSchema = z.object({
   lastWorkspace: z.string().nullable(),
   /** « Rappels de bureau » (P3a) : réglage de ce poste, jamais synchronisé ; absent d'un ancien fichier = activé. */
   desktopReminders: z.boolean().default(true),
+  /** « Dossier des documents » (P4B) : réglage de ce poste, clé = identifiant d'espace, jamais synchronisé ni sauvegardé ; absent = dans l'espace. */
+  documentsFolders: z.record(z.string(), z.string()).default({}),
 });
 export type AppSettings = z.infer<typeof SettingsSchema>;
 
-const DEFAULTS: AppSettings = { version: 1, profile: null, recent: [], lastWorkspace: null, desktopReminders: true };
+const DEFAULTS: AppSettings = { version: 1, profile: null, recent: [], lastWorkspace: null, desktopReminders: true, documentsFolders: {} };
 export const MAX_RECENT = 10;
 
 export class AppSettingsStore {

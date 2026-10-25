@@ -15,7 +15,7 @@ import { ACL_MARKER_FILE, aclJournalAction, aclStatusMessage, hardenDirectory } 
 import { TEMP_SUFFIX, writeFileAtomic } from '../util/files';
 import { explainWorkspaceFsFailure } from './fs-failure';
 import { WorkspaceLock, type LockTakeOver } from './lock';
-import { requireDataIntegrity, requireFilesOnDisk } from './integrity';
+import { attachDocumentsFolder, requireDataIntegrity, requireFilesOnDisk } from './integrity';
 import { isNetworkDirectory } from './network';
 import {
   MANIFEST_FILE,
@@ -58,6 +58,8 @@ export interface ManagerOptions {
    * disponibilité du coffre (comportement CH-85).
    */
   vaultInfo?: () => { usable: boolean; locked: boolean; riskAccepted: boolean };
+  /** Dossier des documents réglé sur ce poste pour l'espace d'identifiant donné (P4B) ; `null` : documents dans l'espace. */
+  documentsFolderOf?: (workspaceId: string) => string | null;
 }
 
 function readMeta(db: Db): Record<string, string> {
@@ -258,7 +260,10 @@ export class WorkspaceManager {
         });
       }
       requireDataIntegrity(db);
-      requireFilesOnDisk(db, directory);
+      // Documents rangés hors de l'espace (P4B) : leur contrôle relève du dossier réglé, leur absence ne bloque pas l'ouverture.
+      const documentsFolder = this.opts.documentsFolderOf?.(manifest.id) ?? null;
+      attachDocumentsFolder(db, documentsFolder);
+      requireFilesOnDisk(db, directory, documentsFolder !== null);
       const pending = pendingMigrations(db, this.migrations());
       if (pending.length > 0) {
         const report = (step: BeforeMigrateStep, cancellable = true) => opts.onProgress?.({ ...step, cancellable });

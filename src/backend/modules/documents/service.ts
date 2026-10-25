@@ -71,6 +71,7 @@ import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import { ADAPTERS, adapterFor, adapterOf } from './adapters';
 import { CONVERTED_PIECES } from './conversions';
+import { assertFolderWritable, resolveDocumentPath, whereMissing } from './folder';
 import { writeLibraryPackage } from './docx';
 import { isToolCapacityError, previewTooLarge, READ_TOOL_MAX_BYTES, textTooLargeNote } from './package';
 import { readerFor } from './readers';
@@ -625,8 +626,15 @@ export class DocumentService {
 
   constructor(private readonly s: WorkspaceSession) {}
 
+  /** `files/documents/…` se résout sous le « Dossier des documents » de ce poste s'il est réglé (P4B), le reste dans l'espace. */
   private abs(relative: string): string {
-    return join(this.s.info.directory, ...relative.split('/'));
+    return resolveDocumentPath(this.s.db, this.s.info.directory, relative);
+  }
+
+  /** Chemin d'un fichier qu'on va écrire : dossier réglé injoignable = écriture refusée, jamais repliée dans l'espace. */
+  private absWrite(relative: string): string {
+    assertFolderWritable(this.s.db);
+    return this.abs(relative);
   }
 
   /**
@@ -664,7 +672,7 @@ export class DocumentService {
   private restoreWorkingCopy(r: VersionRow, target: string, purpose: string): void {
     const path = this.abs(r.relative_path);
     copyCheckedTo(path, target, { size: Number(r.size), sha256: r.sha256 }, `la copie de travail n’a pas été recréée`, {
-      missing: (outcome) => new PosError('NOT_FOUND', `Le fichier de la version ${r.version} est ${outcome === 'absent' ? 'introuvable' : 'illisible'} dans l’espace : ${purpose}.`, { path }),
+      missing: (outcome) => new PosError('NOT_FOUND', `Le fichier de la version ${r.version} est ${outcome === 'absent' ? 'introuvable' : 'illisible'} ${whereMissing(this.s.db)} : ${purpose}.`, { path }),
       altered: () => new PosError('WORKSPACE_INVALID', `Le fichier de la version ${r.version} a été altéré sur le disque : il ne correspond plus à son empreinte ; ${purpose}.`, { path }),
     });
   }
@@ -855,7 +863,7 @@ export class DocumentService {
     }
     const fileName = opts.fileName ?? safeFileName(basename(sourcePath), `modele${adapter.extensions[0]}`);
     const relativePath = `files/documents/modeles/${templateId}/v${version}-${fileName}`;
-    const target = this.abs(relativePath);
+    const target = this.absWrite(relativePath);
     let removed: string[] = [];
     if (opts.anonymize) {
       mkdirSync(join(target, '..'), { recursive: true });
@@ -989,7 +997,7 @@ export class DocumentService {
     if (!lib) throw new PosError('NOT_FOUND', 'Ce modèle ne figure pas (ou plus) dans la bibliothèque de cette version de l’application.', { key: p.libraryKey });
     const id = newId();
     const fileName = safeFileName(`${lib.name}.docx`);
-    const dir = this.abs(`files/documents/modeles/${id}`);
+    const dir = this.absWrite(`files/documents/modeles/${id}`);
     mkdirSync(dir, { recursive: true });
     const built = join(dir, '.bibliotheque.docx');
     removeQuietly(built);
@@ -1340,7 +1348,7 @@ export class DocumentService {
   private templateFile(v: TemplateVersionRow): string {
     const path = this.abs(v.relative_path);
     const check = this.checkFile(path, v, false);
-    if (check === 'missing' || check === 'unreadable') throw new PosError('NOT_FOUND', `Le fichier du modèle (version ${v.version}) est ${check === 'missing' ? 'introuvable' : 'illisible'} dans l’espace.`, { path });
+    if (check === 'missing' || check === 'unreadable') throw new PosError('NOT_FOUND', `Le fichier du modèle (version ${v.version}) est ${check === 'missing' ? 'introuvable' : 'illisible'} ${whereMissing(this.s.db)}.`, { path });
     if (check !== 'same') throw new PosError('WORKSPACE_INVALID', `Le fichier du modèle (version ${v.version}) a été modifié sur le disque : il ne correspond plus à la version enregistrée.`, { path });
     return path;
   }
@@ -1930,7 +1938,7 @@ export class DocumentService {
         // sources n'ont pas été résolues avant la conservation — avant le premier fichier écrit.
         if (!readsChecked) this.assertReadsEveryUsedItem(bindings, ctx);
         const { relativePath, fileName } = this.versionPath(details, version);
-        const target = this.abs(relativePath);
+        const target = this.absWrite(relativePath);
         mkdirSync(join(target, '..'), { recursive: true });
         const temp = `${target}.gen`;
         written.push(temp);
@@ -1943,7 +1951,7 @@ export class DocumentService {
         const readBack = adapter.read(target);
         const issues = validateBindings(bindings, slots, { def, docTypeKey: t.type_key });
         const report = this.report(t, tv, def.version, rendered, issues, built.rows, built.missing);
-        const workingPath = this.abs(details.working_path);
+        const workingPath = this.absWrite(details.working_path);
         writeFileAtomic(workingPath, content, { readOnly: false, replaceReadOnly: true, failure: WRITE_FAILURE });
         this.digests.delete(workingPath);
         const versionId = newId();
@@ -2018,7 +2026,7 @@ export class DocumentService {
     const oneRefusal = () => new PosError('UNSUPPORTED', 'L’import OneNote nécessite le lecteur asynchrone. Aucun document n’a été créé.');
     if (isOne && (converted || !oneBeyondReader(sourcePath))) throw oneRefusal();
     if (isOne) {
-      const temp = join(this.abs('files/documents'), `.import-${randomUUID()}${TEMP_SUFFIX}`);
+      const temp = join(this.absWrite('files/documents'), `.import-${randomUUID()}${TEMP_SUFFIX}`);
       const copied = copyToNewFile(sourcePath, temp, 'le document n’a pas été importé', { noFollow: true });
       if (typeof copied !== 'object') throw new PosError('NOT_FOUND', 'Fichier introuvable ou illisible.', { path: sourcePath });
       // Fichier remplacé par un plus petit entre le relevé et la copie : il relève du lecteur, refus comme avant.
@@ -2029,7 +2037,7 @@ export class DocumentService {
       return { content: { path: temp, ...copied }, text: '', note: ONE_TOO_LARGE_NOTE };
     }
     fileSize(sourcePath);
-    const temp = join(this.abs('files/documents'), `.import-${randomUUID()}${TEMP_SUFFIX}`);
+    const temp = join(this.absWrite('files/documents'), `.import-${randomUUID()}${TEMP_SUFFIX}`);
     const copied = copyToNewFile(sourcePath, temp, 'le document n’a pas été importé');
     if (typeof copied !== 'object') throw new PosError('NOT_FOUND', 'Fichier introuvable ou illisible.', { path: sourcePath });
     const staged: StagedFile = { path: temp, ...copied };
@@ -2086,13 +2094,13 @@ export class DocumentService {
   private addFileVersion(item: Item, details: DetailsRow, content: Buffer | StagedFile, source: VersionSource, text: string, note: string | null, written: string[], oneUndo?: { undo: (() => void)[]; discard: string[] }): number {
     const version = this.nextVersion(item.id);
     const { relativePath, fileName } = this.versionPath(details, version);
-    const target = this.abs(relativePath);
+    const target = this.absWrite(relativePath);
     const stored = Buffer.isBuffer(content) ? { size: content.length, sha256: sha256(content) } : { size: content.size, sha256: content.sha256 };
     if (Buffer.isBuffer(content)) writeFileAtomic(target, content, { readOnly: true, failure: WRITE_FAILURE });
     else publishVersionFile(content, target);
     written.push(target);
     if (source !== 'external') {
-      const workingPath = this.abs(details.working_path);
+      const workingPath = this.absWrite(details.working_path);
       if (oneUndo) {
         let previous: string | null = null;
         if (existsSync(workingPath)) {
@@ -2206,7 +2214,7 @@ export class DocumentService {
     const oneRefusal = () => new PosError('UNSUPPORTED', 'Cette copie OneNote a changé. Actualisez les documents pour la relire avant de créer une version ; la copie modifiée est conservée.');
     if (isOne && !oneBeyondReader(workingPath)) throw oneRefusal();
     // Copie en flux à côté des versions (même volume : publiée ensuite par lien, sans recopie).
-    const temp = this.abs(`files/documents/${details.document_id}/versions/.releve-${randomUUID()}${TEMP_SUFFIX}`);
+    const temp = this.absWrite(`files/documents/${details.document_id}/versions/.releve-${randomUUID()}${TEMP_SUFFIX}`);
     const copied = copyToNewFile(workingPath, temp, 'la modification n’a pas été enregistrée comme version et reste sur le disque', isOne ? { noFollow: true } : {});
     if (typeof copied !== 'object') {
       // Verrou posé entre le contrôle et la lecture (éditeur qui enregistre), copie disparue ou changée pendant la
@@ -2400,7 +2408,7 @@ export class DocumentService {
       const path = this.abs(r.relative_path);
       // Contrôle avant ouverture, aperçu ou export (`versionFile`) : octets relus, jamais une empreinte mémorisée.
       const check = this.checkFile(path, r, false);
-      if (check === 'missing' || check === 'unreadable') throw new PosError('NOT_FOUND', `Le fichier de la version ${r.version} est ${check === 'missing' ? 'introuvable' : 'illisible'} dans l’espace.`, { path });
+      if (check === 'missing' || check === 'unreadable') throw new PosError('NOT_FOUND', `Le fichier de la version ${r.version} est ${check === 'missing' ? 'introuvable' : 'illisible'} ${whereMissing(this.s.db)}.`, { path });
       if (check !== 'same') throw new PosError('WORKSPACE_INVALID', `Le fichier de la version ${r.version} a été altéré sur le disque : il ne correspond plus à son empreinte.`, { path });
       return { path, readOnly: true };
     }
@@ -2511,7 +2519,7 @@ export class DocumentService {
         return unavailable(message, new PosError('WORKSPACE_INVALID', message, { path }));
       }
       if (check !== 'same') {
-        const message = `Le fichier de la version ${target.version} est ${check === 'missing' ? 'introuvable' : 'illisible'} dans l’espace : aucune de ses valeurs n’est comparée ni reportée.`;
+        const message = `Le fichier de la version ${target.version} est ${check === 'missing' ? 'introuvable' : 'illisible'} ${whereMissing(this.s.db)} : aucune de ses valeurs n’est comparée ni reportée.`;
         return unavailable(message, new PosError('NOT_FOUND', message, { path }));
       }
       controls = adapter.read(path).controls;
