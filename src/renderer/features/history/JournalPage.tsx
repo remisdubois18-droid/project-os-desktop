@@ -23,6 +23,7 @@ const KIND_LABELS: Record<string, string> = {
   proposal: 'Proposition',
   meeting: 'Réunion',
   finance_capacity: 'Capacité',
+  communication: 'Communication',
   document: 'Document',
   document_template: 'Modèle de document',
   portfolio_capacity: 'Capacité partagée',
