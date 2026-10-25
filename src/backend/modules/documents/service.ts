@@ -77,6 +77,12 @@ import { readerFor } from './readers';
 import { ONE_TOO_LARGE_NOTE, oneBeyondReader } from './one';
 
 export const DOCUMENT_ENTITY = 'document';
+/**
+ * Identifiant qui ne désigne aucun élément : cible non résolue du raccourci « lecteur de tout l'espace » (REGEN). Plus
+ * long que tout identifiant valide (`idSchema` : 64 caractères au plus) : aucun élément, copie, invitation ou portée
+ * objet ne peut le porter.
+ */
+export const UNRESOLVED_REFERENCE = 'uc08-regen:aucun-element:identifiant-volontairement-plus-long-que-tout-identifiant-valide';
 export const TEMPLATE_ENTITY = 'document_template';
 
 /** Résultat interne de la lecture d’une copie privée par le convertisseur ; jamais fourni par l’API publique. */
@@ -1455,11 +1461,14 @@ export class DocumentService {
    * même décision qu'un appel direct de cette lecture, permissions dérivées comprises (`authorizeServiceWrite`).
    * Charge : par type listé, une décision sur le type dans le projet (cible sans objet), accordée seulement à une lecture
    * sans condition de tout le type ; sinon une décision par élément. Refus : `FORBIDDEN`, un seul message qui ne nomme ni
-   * l'élément illisible, ni son type, ni leur nombre (aucun oracle). Jamais au rejeu reçu (le point fait foi). Mode
+   * l'élément illisible, ni son type, ni leur nombre (aucun oracle). Rejeu reçu : sauté (voir le saut ci-dessous). Mode
    * individuel : toute lecture accordée, comportement inchangé.
    */
   private assertReadsEveryUsedItem(bindings: Binding[], ctx: DataContext): void {
     const info = this.s.callInfo();
+    // Rejeu reçu : saut par principe, comme les autres modules (`attachmentCheckedHere`) — aujourd'hui sans effet,
+    // `documents.*` n'étant ni capté ni rejoué. Il est plus large que la règle d'`access` (`receivedReplayCovers` : seule
+    // une portée transmise qui couvre la cible dispense de la décision) ; à revoir si `documents.*` devient répliqué.
     if (info.replayed && info.replaySource === 'received') return;
     const actor = this.s.actor;
     type WriteCheck = Parameters<WorkspaceSession['checkServiceWrite']>[0];
@@ -1530,16 +1539,41 @@ export class DocumentService {
     // du projet (texte rendu « réf. — titre »), supprimé, d'un autre projet ou inconnu (rendu tel quel) — la décision ne
     // dépend que de l'identifiant, jamais du texte rendu (même règle que `filterDivergences`) : accepter la génération
     // pour un élément supprimé et la refuser pour un élément vivant dirait au compte, qui ne le lit pas, s'il existe.
+    // Hors des éléments vivants du projet : ligne lue par SQL (comme `checkReferences`, sans la validation complète de
+    // `items.get`), décidée comme `items.get` sur elle. Ligne absente ou champs illisibles : cible non résolue, comme
+    // `items.get`. Toute erreur pendant la décision : refus, même message unique.
+    // Raccourci : un lecteur sans condition de tout l'espace lit tout élément, même introuvable ; il est reconnu par une
+    // seule décision sur une cible non résolue (aucune règle, invitation ni copie partielle ne la couvre :
+    // `authorizeServiceWrite`, `copyReadGranted`).
+    const unresolved = (id: string): WriteCheck['target'] => ({ projectId: null, objectId: id });
+    let everyObject: boolean | undefined;
     const readsDesignated = (id: string) => {
       const it = byId.get(id);
       if (it) return readsItem(it);
-      let found: Item | null = null;
-      try {
-        found = this.s.items.get(id);
-      } catch (e) {
-        if (!PosError.is(e) || e.code !== 'NOT_FOUND') throw e;
+      if (everyObject === undefined) everyObject = reads('items.get', unresolved(UNRESOLVED_REFERENCE));
+      if (everyObject) return true;
+      const row = this.s.db.get<{ project_id: string; type_key: string; title: string; state: string | null; fields: string }>(
+        'SELECT project_id, type_key, title, state, fields FROM items WHERE id = ?',
+        id,
+      );
+      let target = unresolved(id);
+      if (row) {
+        try {
+          const fields = JSON.parse(row.fields) as unknown;
+          if (fields && typeof fields === 'object' && !Array.isArray(fields)) {
+            target = { projectId: row.project_id, typeKey: row.type_key, objectId: id, subject: { title: row.title, state: row.state, fields: fields as FieldValues } };
+          }
+        } catch {
+          // Champs illisibles : cible non résolue.
+        }
       }
-      return reads('items.get', found ? itemTarget(found) : { projectId: null, objectId: id });
+      try {
+        return reads('items.get', target);
+      } catch {
+        // Décision impossible sur un élément altéré (type disparu de la méthode, champs illisibles…) : refus prudent,
+        // avec le même message — jamais une autre erreur qui dirait l'état de cet élément.
+        return false;
+      }
     };
     const unread =
       (sheet && !reads('projects.get', { projectId: ctx.project.id })) ||

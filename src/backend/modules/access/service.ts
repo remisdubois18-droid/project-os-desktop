@@ -116,6 +116,9 @@ export const ACCESS_NOTICES: string[] = [
 /** Délai pendant lequel un refus identique n'est pas réinscrit (le suivant indique le nombre de répétitions). */
 const DENIAL_REPEAT_MS = 60_000;
 
+/** Refus d'une lecture décidée à blanc (D-SEC-11) : texte fixe, jamais rendu au client, sans nom ni élément. */
+const BLANK_READ_REFUSAL = 'Lecture refusée (décision à blanc).';
+
 /** Libellé d'un projet absent de la liste des projets du compte, dans un refus ou un aperçu (R3-K-4, M2R1-K-1). */
 const MASKED_PROJECT = '(projet non visible)';
 
@@ -392,6 +395,16 @@ const toAssignment = (r: AssignmentRow): AccessAssignment => ({
 
 const same = (a: string, b: string) => a.localeCompare(b, 'fr', { sensitivity: 'base' }) === 0;
 
+/**
+ * Écritures qui contrôlent ou photographient tout le projet (PIL-V, REV-PI-5 d) : refusées au compte qui ne voit pas tout le projet,
+ * même avec le droit ; valeur = début du message de refus.
+ */
+const FULL_VIEW_WRITES: Readonly<Record<string, string>> = {
+  'phases.decide': 'décider un jalon',
+  'projects.close': 'clôturer le projet',
+  'baselines.capture': 'prendre une référence',
+};
+
 export class AccessService {
   private state: AccessState | null = null;
   private teamCache: { team: boolean; enabledAt: string | null; enabledBy: string | null } | null = null;
@@ -626,6 +639,9 @@ export class AccessService {
     // Décision sans résoudre les noms (second tour d'`acces-resume-projet`, charge : `UNRESOLVED_NAMES`) ; un refus
     // est redécidé (logique pure, même sens) avec la règle de la liste des projets du compte (`listsProject`).
     if (decideServiceWrite({ ...common, projectName: UNRESOLVED_NAMES }).allowed) return { allowed: true };
+    // D-SEC-11 (tranche uc08-BLANC) : une lecture décidée à blanc et refusée n'a pas de message rendu (les modules n'en
+    // gardent que le sens) — il n'est pas fabriqué (liste des projets du compte, noms) : même sens, sans son coût.
+    if (readRule && readRule.nature === 'read' && readRule.status !== 'always') return { allowed: false, message: BLANK_READ_REFUSAL };
     const visible = this.listedMemo(account);
     const verdict = decideServiceWrite({ ...common, projectName: (id) => (visible(id) ? this.projectName(id) : MASKED_PROJECT) });
     return verdict.allowed ? verdict : { allowed: false, message: verdict.message, details: verdict.details };
@@ -767,6 +783,7 @@ export class AccessService {
     let decision = decide({ rule, target, account, state: this.load(), projectName: UNRESOLVED_NAMES });
     let refusedTarget = target;
     let fileRefusal = false;
+    let fullViewRefusal = false;
     // Permission dérivée « invité » (R-48, ADR-K11 (b) ; arbitrage REP-20261008-1700-K-L3, point 4) : portée « objet »,
     // lecture seule, ni rôle ni attribution enregistrés — accordée par le port `guestsOf` du module des réunions,
     // fourni au lot L4 seulement ; tant qu'aucun module ne le fournit, jamais accordée. `access` ne lit jamais les
@@ -822,10 +839,23 @@ export class AccessService {
         break;
       }
     }
+    // Voir tout ce que cela reprend (tranche PIL-V, REV-PI-5 d, REV-DR-8) : décider un jalon, clôturer ou prendre une référence
+    // contrôle ou photographie tout le projet ; un compte qui ne lit pas chaque élément vivant du projet (ou sa fiche) est refusé,
+    // même avec le droit. Prédicat « lit chaque élément », jamais « portée `entire` » ; raccourci : lecteur sans condition du projet.
+    // Le rejeu reçu est sorti plus haut (`receivedReplayCovers`) : la règle n'est jamais refaite pour une opération reçue.
+    if (decision.allowed && target.projectId && Object.hasOwn(FULL_VIEW_WRITES, method) && !this.readsWholeProject(account, target.projectId)) {
+      decision = {
+        allowed: false,
+        outcome: 'denied',
+        reasons: [],
+        message: `Opération refusée : ${FULL_VIEW_WRITES[method]} demande de voir tous les éléments du projet${account ? ` ; le compte « ${account.name} » ne les voit pas tous` : ''}.`,
+      };
+      fullViewRefusal = true;
+    }
     if (decision.allowed) return;
     // Refus de la décision ordinaire (ni invité, ni copie ne l'ont changé) : même décision (logique pure, même sens),
     // message avec les noms masqués — un refus ne nomme que les projets de la liste du compte.
-    if (!fileRefusal) decision = decide({ rule, target, account, state: this.load(), projectName: shownName });
+    if (!fileRefusal && !fullViewRefusal) decision = decide({ rule, target, account, state: this.load(), projectName: shownName });
     const target_ = refusedTarget;
     this.recordDenial(rule, target_, account, decision.message);
     const shown = !target_.projectId || visible(target_.projectId);
@@ -1581,6 +1611,24 @@ export class AccessService {
    */
   private readsAllLiveItems(account: AccessAccount | null, projectId: string): boolean {
     return this.readsAllItems(account, projectId, false);
+  }
+
+  /**
+   * Le compte voit-il tout le projet : sa fiche (`projects.get`) et chaque élément vivant (`readsAllLiveItems`) ? Fonction unique
+   * de la règle « voir tout ce que cela reprend » (PIL-V, D-PIL-2, D-PIL-16) : `uc08-REGEN-P` et STU-10 (`projects.migrate`) la
+   * brancheront par un port. Hors équipe : vrai (le propriétaire voit tout). Raccourci sans lecture des objets : lecteur sans
+   * condition de tout le projet (`readsEveryItem`) ; sinon décision `items.get` de chaque objet vivant, permissions dérivées
+   * « invité » comprises (`itemReader`, comme le prédicat de REGEN). Le port « invité » relit les modules du dernier contrôle
+   * (`guardModules`) : un appelant hors `check` doit l'avoir posé.
+   */
+  readsWholeProject(account: AccessAccount | null, projectId: string): boolean {
+    if (!this.isTeam()) return true;
+    if (!account || !account.active) return false;
+    if (!this.decideFor('projects.get', { projectId }, account).allowed) return false;
+    if (this.readsEveryItem(account, projectId)) return true;
+    const ids = this.s.db.all<{ id: string }>('SELECT id FROM items WHERE project_id = ? AND deleted_at IS NULL', projectId).map((r) => r.id);
+    const reads = this.itemReader(account, ids);
+    return ids.every((id) => reads.item(id));
   }
 
   /** Comme `readsAllLiveItems`, objets supprimés compris si `withDeleted` (données d'historique). */
@@ -3283,6 +3331,9 @@ export class AccessService {
       const ordinary = individual
         ? { method: rule.method, label: rule.label, nature: rule.nature, group: rule.group, status: rule.status, decision: 'granted' as const, reasons: [], explanation: 'Mode individuel : le propriétaire de l’espace a toutes les capacités.' }
         : effectiveCapability({ rule, account: account ?? null, state, projectName, projectId: projectId ?? null });
+      // Décider, clôturer, photographier (PIL-V) : refusés à l'appel à qui ne voit pas tout le projet ; l'aperçu dit de même.
+      if (!copy && projectId && account && ordinary.decision === 'granted' && Object.hasOwn(FULL_VIEW_WRITES, rule.method) && !this.readsWholeProject(account, projectId))
+        return { ...ordinary, decision: 'denied' as const, reasons: [], explanation: `Refusé : ${FULL_VIEW_WRITES[rule.method]} demande de voir tous les éléments du projet ; ce compte ne les voit pas tous.` };
       if (!copy || rule.status === 'always') return ordinary;
       const granted = copies && copyReadGranted({
         account: individual ? { id: this.s.actor.id, active: true } : account ?? null,

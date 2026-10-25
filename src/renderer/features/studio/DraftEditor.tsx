@@ -12,7 +12,6 @@ import type { MethodDefinition } from '../../../core/contracts/method';
 import type { BindingIssue } from '../../../core/contracts/api/documents';
 import { canonicalJson } from '../../../core/domain/canonical';
 import { simulateMethod, type SimulationReport } from '../../../core/studio/simulation';
-import { starterBlockIssues } from '../../../core/studio/starter-items';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, Modal, Spinner, Tabs } from '../../components/ui';
@@ -255,10 +254,7 @@ export function DraftEditor({
       call('methods.validate', { definition: def }).then(
         (r) => {
           if (!cancelled) {
-            // Éléments de départ (stu-T7) : contrôlés ici en attendant leur branchement dans `methods.validate` (file `core/**`,
-            // demande STU-16) ; sans doublon une fois branchés (chemins `modules.starter…` déjà rendus par le noyau).
-            const own = r.issues.some((i) => i.path?.startsWith('modules.starter')) ? [] : starterBlockIssues(def);
-            setIssues([...r.issues, ...own]);
+            setIssues(r.issues);
             setValidating(false);
           }
         },

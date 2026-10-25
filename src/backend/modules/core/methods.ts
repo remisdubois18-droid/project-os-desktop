@@ -11,6 +11,7 @@ import {
   METHOD_KEY_PATTERN,
   MethodDefinitionSchema,
   SEMVER_PATTERN,
+  STARTER_MODULE_ID,
   type MethodDefinition,
   type MethodOrigin,
   type MethodStatus,
@@ -20,6 +21,7 @@ import { bumpMinor, compareSemver, maxSemver } from '../../../core/domain/semver
 import { slugify } from '../../../core/domain/text';
 import { BUILTIN_METHODS } from '../../../core/methods/builtin';
 import { copyName, isLibraryKey, libraryEntry, matchesLibrary } from '../../../core/studio/library';
+import { starterPublicationIssues } from '../../../core/studio/starter-items';
 import { checksumOf } from '../../util/hash';
 import type { WorkspaceSession } from '../../workspace/session';
 import { notFound } from './errors';
@@ -175,10 +177,13 @@ export class MethodService {
   /**
    * Problèmes des blocs `modules.<id>` selon les modules installés (EC-15). Un bloc d'un module absent de cette
    * installation n'est pas contrôlé (méthode venue d'une installation plus riche) : il est conservé tel quel.
+   * Éléments de départ (`modules.starter`, contrat stu-C1, tranche stu-T7-b) : contrôlés par le noyau lui-même, propriétés et
+   * éléments d'une version plus récente ignorés (`starterPublicationIssues`) ; à la publication, jamais au rejeu (`publish`).
    */
   moduleBlockIssues(def: MethodDefinition): Issue[] {
-    const issues: Issue[] = [];
+    const issues: Issue[] = starterPublicationIssues(def);
     for (const [id, block] of Object.entries(def.modules ?? {})) {
+      if (id === STARTER_MODULE_ID) continue; // contrôlé ci-dessus ; aucun module ne porte cet identifiant (garde de stu-C1)
       const validate = this.s.methodBlockValidators.get(id);
       if (!validate) continue;
       for (const issue of validate(block, def)) {
@@ -381,8 +386,17 @@ export class MethodService {
       const v = validateMethodDefinition(JSON.parse(row.definition));
       if (!v.ok) throw new PosError('VALIDATION', 'La méthode contient des erreurs à corriger avant publication.', v.issues);
       // Blocs de modules : une version publiée est immuable, un bloc invalide y serait figé (EC-15).
-      const moduleIssues = v.definition ? this.moduleBlockIssues(v.definition) : [];
-      if (moduleIssues.length) throw new PosError('VALIDATION', 'La configuration d’un module contient des erreurs à corriger avant publication.', moduleIssues);
+      // Éléments de départ : jamais refusés au rejeu (publication faite sur un autre poste, plus ancien ou plus récent : appliquée).
+      const replayed = this.s.callInfo().replayed;
+      const moduleIssues = (v.definition ? this.moduleBlockIssues(v.definition) : []).filter((i) => !(replayed && i.path?.startsWith(`modules.${STARTER_MODULE_ID}`)));
+      if (moduleIssues.length) {
+        const starterOnly = moduleIssues.every((i) => i.path?.startsWith(`modules.${STARTER_MODULE_ID}`));
+        throw new PosError(
+          'VALIDATION',
+          starterOnly ? 'Les éléments de départ contiennent des erreurs à corriger avant publication.' : 'La configuration d’un module contient des erreurs à corriger avant publication.',
+          moduleIssues,
+        );
+      }
       const latest = this.latestReleased(key);
       if (latest && compareSemver(version, latest) <= 0) {
         throw new PosError('VALIDATION', `La version doit être supérieure à la dernière version publiée (${latest}).`);
