@@ -16,7 +16,7 @@ import { Button, ErrorBanner, Spinner } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import type { ProjectContext } from '../types';
 import { NotConfigured } from './BudgetTab';
-import { NoRightNote, usePilotRights } from '../projects/PhasesTab';
+import { NoRightNote, usePilotRights } from '../../components/pilot-rights';
 
 function useSaveCapacity(projectId: string) {
   const toast = useToast();

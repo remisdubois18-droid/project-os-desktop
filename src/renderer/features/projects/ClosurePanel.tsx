@@ -6,7 +6,8 @@ import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import type { ProjectContext } from '../types';
-import { CheckList, DECISION_LABELS, DecisionDialog, DecisionHistory, NoRightNote, usePilotRights } from './PhasesTab';
+import { CheckList, DECISION_LABELS, DecisionDialog, DecisionHistory } from './PhasesTab';
+import { NoRightNote, usePilotRights } from '../../components/pilot-rights';
 
 export function ClosurePanel({ ctx, project }: { ctx: ProjectContext; project: Project }) {
   const toast = useToast();
