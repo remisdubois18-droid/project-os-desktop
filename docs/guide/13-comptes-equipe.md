@@ -72,6 +72,66 @@ l’application). L’échec est inscrit au journal comme un refus.
 > retire son code en prouvant le code actuel. Sur un poste partagé, la première pose d’un code déclare le compte
 > comme étant le vôtre : posez le vôtre tôt.
 
+## Partager un projet : propriétaire, Lecture, Modification
+
+Dans un espace d’équipe, **toute personne qui a un compte crée ses propres projets** (sans rôle à lui donner) et en est le
+**propriétaire**. Le propriétaire décide seul de qui a accès, dans l’onglet **Partage** du projet (cet onglet n’existe pas
+en mode individuel). Deux niveaux seulement, sur **tout le projet** :
+
+- **Lecture** : voir tout le projet, sans rien modifier ;
+- **Modification** : tout le projet, sauf la liste des accès et le changement de propriétaire. C’est le niveau du
+  « relais » pendant une absence.
+
+Dans l’onglet : **Donner accès** (choisir la personne et le niveau), changer le niveau d’une ligne, **Retirer**. Seuls le
+propriétaire et les administrateurs de l’espace voient et changent cette liste ; un compte en Modification ou en Lecture
+voit seulement le rappel de la règle.
+
+### Changer le propriétaire
+
+Un projet a **toujours un propriétaire** : on ne peut pas retirer le dernier, ni le laisser vacant en désactivant son compte
+sans passer par un transfert. **Changer le propriétaire** (propriétaire actuel ou administrateur) demande le **Nouveau
+propriétaire**, ce que l’**ancien propriétaire garde** (Lecture, Modification ou aucun accès) et un **Motif** obligatoire,
+conservé au Journal du projet. Les projets qui existaient avant le passage en équipe ont pour propriétaire le compte
+administrateur.
+
+Quand un propriétaire part (compte **désactivé**) ou disparaît, ses projets restent sans personne pour gérer les accès.
+L’administrateur les voit dans **Membres et rôles**, onglet **Comptes**, encadré **Projets sans propriétaire actif** :
+pour chaque projet, il choisit le nouveau propriétaire, ce que garde l’ancien et le motif, puis **Transférer** (c’est le même
+transfert que dans l’onglet Partage).
+
+### PMO, DSI : lire tout l’espace
+
+Une personne qui doit **tout lire** (PMO, DSI) reçoit la case **Lit tout l’espace** dans l’onglet **Comptes** (lecture
+seule, sur tous les projets). Elle ne modifie rien par ce moyen.
+
+### Responsable (N+1) : lecture seule de l’équipe
+
+L’administrateur renseigne, pour chaque compte, son **Responsable (N+1)** (colonne du même nom, onglet **Comptes**). Le
+responsable **lit, en lecture seule**, les projets de son équipe :
+
+- l’**équipe** est toute la chaîne : ses subordonnés directs, et leurs subordonnés, et ainsi de suite ;
+- un **projet de l’équipe** est un projet dont un subordonné est propriétaire ou à qui un accès a été donné sur ce projet ;
+- le responsable **ne modifie rien** et n’a aucun droit sur la liste des accès. Pour qu’il prenne le relais, le propriétaire
+  lui donne **Modification** sur ce projet, comme à n’importe qui ;
+- son droit de lecture **n’est pas enregistré comme une attribution** : il est recalculé à chaque appel d’après la hiérarchie.
+  Il n’y a donc rien à retirer à la main ; si l’administrateur retire le responsable ou coupe la chaîne, la lecture disparaît
+  aussitôt, sur tous les postes après synchronisation ;
+- le propriétaire d’un projet voit, dans l’onglet **Partage**, la mention « Lecture seule par la hiérarchie » avec les noms ;
+- c’est **en plus** de **Lit tout l’espace** (PMO, DSI), pas à la place ;
+- un compte ne peut pas devenir son propre supérieur (directement ou par la chaîne) : le changement est refusé avec un
+  message ; le responsable doit être un compte actif.
+
+### Limites
+
+- Comme tous les droits de l’espace, ces règles sont **locales et sans authentification** : elles organisent l’usage dans
+  l’application, elles ne protègent pas contre une personne qui accède directement aux fichiers de l’espace ni contre quelqu’un
+  qui choisit un autre compte sur le poste (le code local facultatif limite ce second cas).
+- Pas de niveau plus fin que Lecture et Modification, ni d’accès partiel à un projet par ce moyen.
+- Un subordonné ajouté à un projet en simple Lecture en fait un projet de son équipe : son responsable le lit aussi.
+- Aucune notification n’est envoyée à la personne à qui on donne accès.
+- L’échange entre deux postes physiques n’est pas prouvé ; les essais utilisent un point et deux postes en processus sur une
+  même machine.
+
 ## Refus et aperçu des permissions
 
 Tout ce qui n’est pas accordé est refusé. Le refus est expliqué et tracé au journal :
