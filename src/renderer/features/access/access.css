@@ -22,3 +22,6 @@
 .access .access-invited { margin: 8px 0; }
 .access .access-invited-list { margin: 4px 0 0; padding-left: 18px; }
 .access .access-invited-list li { margin: 2px 0; }
+.access .access-ownerless { border: 1px solid var(--border); border-left-width: 4px; border-radius: var(--radius); padding: 8px 12px; margin: 8px 0 16px; background: var(--surface-2); }
+.access .access-ownerless h2 { margin-top: 0; }
+.access .access-ownerless input { min-width: 160px; }
