@@ -1,15 +1,17 @@
 /**
  * SAV-5 (R-14, REV-DE-1) : rotation « garder les N dernières » de la sauvegarde programmée. Rien n'est effacé sans le choix
- * explicite ; jamais la sauvegarde qui vient d'être écrite ; seuls les fichiers de la liste de l'état, à l'identité prouvée,
- * dans l'ordre réel d'écriture (jamais l'horloge) ; liste incohérente → rien effacé. Essais issus de la relecture hostile du
- * 2026-10-24 (tranche d'abord refusée : horloge reculée, doublons, noms hostiles, lecture seule).
+ * explicite ; jamais la sauvegarde qui vient d'être écrite ; seuls les fichiers de la liste de l'état, à l'identité prouvée
+ * deux fois (sous leur nom, puis sous le nom de mise à l'écart), dans l'ordre réel d'écriture (jamais l'horloge). Essais
+ * issus des deux relectures hostiles du 2026-10-24 (horloge, doublons, noms hostiles, lecture seule, puis remise en place
+ * sans écrasement, reprise des mises à l'écart, anomalie qui ne bloque pas, arriéré, clés en alternance).
  */
-import { appendFileSync, chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { appendFileSync, chmodSync, copyFileSync, existsSync, linkSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { peekPosencHeader } from '../../src/backend/modules/backup/crypto';
-import { ROTATION_LIST_MARGIN, ROTATION_MAX_DELETIONS, pruneScheduledFiles } from '../../src/backend/modules/backup/schedule';
-import type { ScheduleWrittenFile } from '../../src/backend/modules/backup/schedule-store';
+import { ROTATION_MAX_DELETIONS, pruneScheduledFiles, pruneScheduledFilesForTests, type PruneHooks, type PruneInput } from '../../src/backend/modules/backup/schedule';
+import { SCHEDULE_FILES_MAX, type ScheduleWrittenFile } from '../../src/backend/modules/backup/schedule-store';
 import { realPathOf } from '../../src/backend/util/paths';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -19,6 +21,9 @@ let env: TestEnv;
 afterEach(() => env?.cleanup());
 
 const nameOf = (i: number) => `Espace 2026-10-${String(10 + i).padStart(2, '0')} 12h00m00 abcdefgh (programmée).posbackup`;
+const names = (items: ReadonlyArray<{ name: string }>) => items.map((x) => x.name);
+const fsError = (code: string) => Object.assign(new Error(code), { code });
+const parkedLeft = (dir: string) => readdirSync(dir).filter((n) => n.startsWith('.efface-'));
 
 async function setup(count: number, dates?: string[]) {
   env = testEnv();
@@ -33,16 +38,33 @@ async function setup(count: number, dates?: string[]) {
     files.push({ directory: realPathOf(dest), name: nameOf(i), size: statSync(info.path).size, createdAt: dates?.[i] ?? `2026-10-${String(10 + i).padStart(2, '0')}T10:00:00.000Z`, salt: h.kdf.salt, noncePrefix: h.cipher.noncePrefix });
   }
   const workspaceDir = app.requireSession().info.directory;
-  const prune = (over: Partial<Parameters<typeof pruneScheduledFiles>[0]> = {}, unlink?: (p: string) => void, afterPark?: (p: string) => void) =>
-    pruneScheduledFiles({ files, justWritten: files[files.length - 1]!, keep: 2, destination: dest, workspaceDir, now: NOW, ...over }, unlink, afterPark);
-  return { app, dest, files, workspaceDir, prune };
+  const prune = (over: Partial<PruneInput> = {}, hooks?: PruneHooks) => {
+    const list = over.files ?? files;
+    const input: PruneInput = { files, justWritten: list[list.length - 1]!, keep: 2, destination: dest, workspaceDir, now: NOW, ...over };
+    return hooks ? pruneScheduledFilesForTests(input, hooks) : pruneScheduledFiles(input);
+  };
+  /** Copies de la première sauvegarde sous d'autres noms (même identité), dans l'ordre de la liste. */
+  const copies = (count: number) =>
+    Array.from({ length: count }, (_, i) => {
+      const name = `copie-${String(i).padStart(3, '0')}.posbackup`;
+      copyFileSync(join(dest, files[0]!.name), join(dest, name));
+      return { ...files[0]!, name, createdAt: new Date(Date.parse('2026-09-01T00:00:00.000Z') + i * 60_000).toISOString() };
+    });
+  return { app, dest, files, workspaceDir, prune, copies };
+}
+
+/** Réécrit la première ligne (en-tête) d'un fichier, octets suivants inchangés. */
+function rewriteHeader(path: string, edit: (header: string) => string): void {
+  const buf = readFileSync(path);
+  const nl = buf.indexOf(0x0a);
+  writeFileSync(path, Buffer.concat([Buffer.from(edit(buf.subarray(0, nl).toString('utf8')), 'utf8'), buf.subarray(nl)]));
 }
 
 describe('rotation « garder les N dernières » (SAV-5)', () => {
-  it('tout garder (par défaut) : rien n’est touché', async () => {
-    const { dest, prune } = await setup(3);
+  it('tout garder (par défaut) : rien n’est touché, aucune cohérence exigée (dates incohérentes acceptées)', async () => {
+    const { dest, prune } = await setup(3, ['2030-01-01T00:00:00.000Z', '2020-01-01T00:00:00.000Z', '2026-10-12T10:00:00.000Z']);
     const r = prune({ keep: null });
-    expect(r).toMatchObject({ deleted: [], dropped: [], kept: [], anomaly: null });
+    expect(r).toMatchObject({ deleted: [], dropped: [], kept: [], frozen: [], parked: [], anomaly: null });
     expect(r.files).toHaveLength(3);
     expect(readdirSync(dest)).toHaveLength(3);
   });
@@ -52,8 +74,9 @@ describe('rotation « garder les N dernières » (SAV-5)', () => {
     await app.call('backup.create', { destination: join(dest, 'manuelle.posbackup'), password: PW });
     writeFileSync(join(dest, 'notes.txt'), 'à moi');
     const r = prune();
-    expect(r).toMatchObject({ deleted: [files[0]!.name, files[1]!.name], dropped: [], kept: [], anomaly: null });
-    expect(r.files.map((f) => f.name)).toEqual([files[2]!.name, files[3]!.name]);
+    expect(r).toMatchObject({ dropped: [], kept: [], frozen: [], parked: [], anomaly: null });
+    expect(r.deleted).toEqual([files[0]!, files[1]!].map((f) => ({ directory: f.directory, name: f.name })));
+    expect(names(r.files)).toEqual([files[2]!.name, files[3]!.name]);
     expect(readdirSync(dest).sort()).toEqual([files[2]!.name, files[3]!.name, 'manuelle.posbackup', 'notes.txt'].sort());
   });
 
@@ -65,59 +88,114 @@ describe('rotation « garder les N dernières » (SAV-5)', () => {
 });
 
 describe('la sauvegarde qui vient d’être écrite n’est jamais effacée (B1)', () => {
-  it('horloge revenue en arrière (date la plus ancienne en dernier) : liste incohérente, rien effacé', async () => {
-    const { dest, prune } = await setup(3, ['2026-10-10T10:00:00.000Z', '2026-10-11T10:00:00.000Z', '2020-01-01T10:00:00.000Z']);
+  it('horloge revenue en arrière (date la plus ancienne en dernier) : entrées d’avant gelées, rien effacé', async () => {
+    const { dest, files, prune } = await setup(3, ['2026-10-10T10:00:00.000Z', '2026-10-11T10:00:00.000Z', '2020-01-01T10:00:00.000Z']);
     for (const keep of [1, 2]) {
       const r = prune({ keep, now: new Date('2020-01-01T12:00:00.000Z') });
       expect(r).toMatchObject({ deleted: [], dropped: [], anomaly: 'order' });
+      expect(names(r.frozen)).toEqual([files[0]!.name, files[1]!.name]);
       expect(r.files).toHaveLength(3);
     }
     expect(readdirSync(dest)).toHaveLength(3);
   });
 
-  it('date postérieure à maintenant (horloge avancée puis corrigée) : rien effacé', async () => {
+  it('date postérieure à maintenant : rien effacé, même la sauvegarde écrite est gelée', async () => {
     const { dest, prune } = await setup(3, ['2026-10-10T10:00:00.000Z', '2030-01-01T00:00:00.000Z', '2030-01-02T00:00:00.000Z']);
-    expect(prune({ keep: 1 })).toMatchObject({ deleted: [], anomaly: 'order' });
+    const r = prune({ keep: 1 });
+    expect(r).toMatchObject({ deleted: [], anomaly: 'order' });
+    expect(r.frozen).toHaveLength(3);
     expect(readdirSync(dest)).toHaveLength(3);
   });
 
   it('sauvegarde écrite absente de la liste, ou pas en dernier : rien effacé', async () => {
     const { dest, files, prune } = await setup(3);
-    expect(prune({ files: files.slice(0, 2), keep: 1 })).toMatchObject({ deleted: [], anomaly: 'just-written-missing' });
-    expect(prune({ files: [files[0]!, files[2]!, files[1]!], keep: 1 })).toMatchObject({ deleted: [], anomaly: 'just-written-missing' });
+    expect(prune({ files: files.slice(0, 2), justWritten: files[2]!, keep: 1 })).toMatchObject({ deleted: [], anomaly: 'just-written-missing' });
+    expect(prune({ files: [files[0]!, files[2]!, files[1]!], justWritten: files[2]!, keep: 1 })).toMatchObject({ deleted: [], anomaly: 'just-written-missing' });
     expect(readdirSync(dest)).toHaveLength(3);
   });
 
   it('ordre de la liste et non de la chaîne de date (formats ISO mélangés) : la plus récente reste', async () => {
     const { dest, files, prune } = await setup(2, ['2026-10-10T10:00:00Z', '2026-10-10T10:00:00.500Z']);
     const r = prune({ keep: 1 });
-    expect(r.deleted).toEqual([files[0]!.name]);
+    expect(names(r.deleted)).toEqual([files[0]!.name]);
     expect(existsSync(join(dest, files[1]!.name))).toBe(true);
   });
 });
 
-describe('liste incohérente ou forgée (M1, M2)', () => {
-  it('entrée en double (y compris par la casse sous Windows et macOS) : rien effacé', async () => {
+describe('une incohérence ne bloque pas la rotation pour toujours (seconde relecture, point 3)', () => {
+  it('pile du BIOS (horloge à 2000) puis horloge corrigée : la suite cohérente est tournée à chaque passage, les entrées d’avant restent gelées', async () => {
+    const dates = ['2026-10-10T10:00:00.000Z', '2026-10-11T10:00:00.000Z', '2026-10-12T10:00:00.000Z', '2000-01-01T10:00:00.000Z', '2000-01-08T10:00:00.000Z', '2026-11-06T10:00:00.000Z'];
+    const { dest, files, prune } = await setup(6, dates);
+    const first = prune({ files: files.slice(0, 5), keep: 1, now: new Date('2000-01-08T12:00:00.000Z') });
+    expect(first.anomaly).toBe('order');
+    expect(names(first.frozen)).toEqual(names(files.slice(0, 3)));
+    expect(names(first.deleted)).toEqual([files[3]!.name]);
+    const second = prune({ files: [...first.files, files[5]!], keep: 1, now: new Date('2026-11-06T12:00:00.000Z') });
+    expect(second.anomaly).toBe('order');
+    expect(names(second.deleted)).toEqual([files[4]!.name]);
+    expect(names(second.frozen)).toEqual(names(files.slice(0, 3)));
+    expect(readdirSync(dest).sort()).toEqual([...names(files.slice(0, 3)), files[5]!.name].sort());
+  });
+
+  it('date future (horloge avancée puis corrigée) : la suite écrite après la correction est tournée', async () => {
+    const dates = ['2026-10-10T10:00:00.000Z', '2030-01-01T00:00:00.000Z', '2026-10-13T10:00:00.000Z', '2026-10-14T10:00:00.000Z'];
+    const { dest, files, prune } = await setup(4, dates);
+    const r = prune({ keep: 1 });
+    expect(r.anomaly).toBe('order');
+    expect(names(r.frozen)).toEqual([files[0]!.name, files[1]!.name]);
+    expect(names(r.deleted)).toEqual([files[2]!.name]);
+    expect(existsSync(join(dest, files[0]!.name))).toBe(true);
+  });
+
+  it('dates qui reculent au milieu : seules les entrées d’avant le recul sont gelées', async () => {
+    const { dest, files, prune } = await setup(4, ['2026-10-10T10:00:00.000Z', '2026-10-12T10:00:00.000Z', '2026-10-11T10:00:00.000Z', '2026-10-13T10:00:00.000Z']);
+    const r = prune({ keep: 1 });
+    expect(r).toMatchObject({ anomaly: 'order' });
+    expect(names(r.frozen)).toEqual([files[0]!.name, files[1]!.name]);
+    expect(names(r.deleted)).toEqual([files[2]!.name]);
+    expect(readdirSync(dest)).toHaveLength(3);
+  });
+});
+
+describe('liste incohérente ou forgée', () => {
+  it('entrée en double : rien d’avant le doublon n’est effacé', async () => {
     const { dest, files, prune } = await setup(2);
-    expect(prune({ files: [files[0]!, files[1]!, files[1]!], keep: 1 })).toMatchObject({ deleted: [], anomaly: 'duplicate' });
+    const r = prune({ files: [files[0]!, files[1]!, files[1]!], keep: 1 });
+    expect(r).toMatchObject({ deleted: [], anomaly: 'duplicate' });
+    expect(names(r.frozen)).toEqual([files[0]!.name, files[1]!.name]);
     expect(readdirSync(dest)).toHaveLength(2);
   });
 
-  it.each(['../a-garder/x.posbackup', 'archives/x.posbackup', '..', '.', 'x.posbackup.', '/etc/x', 'a\\b.posbackup', 'C:x'])('nom non sûr « %s » : sorti de la liste, rien effacé hors du dossier', async (bad) => {
+  it('doublon par la casse : reconnu quand le système ignore la casse (Windows, macOS), pas sinon', async () => {
     const { dest, files, prune } = await setup(2);
-    // Une sauvegarde rangée par la personne dans un dossier voisin, avec la même identité que l'entrée forgée.
-    const keepDir = join(env.root, 'a-garder');
-    mkdirSync(join(dest, 'archives'), { recursive: true });
-    mkdirSync(keepDir, { recursive: true });
-    copyFileSync(join(dest, files[0]!.name), join(keepDir, 'x.posbackup'));
-    copyFileSync(join(dest, files[0]!.name), join(dest, 'archives', 'x.posbackup'));
-    const forged = [{ ...files[0]!, name: bad }, files[1]!];
-    const r = prune({ files: forged, keep: 1 });
-    expect(r.deleted).toEqual([]);
-    expect(r.dropped).toEqual([bad]);
-    expect(existsSync(join(keepDir, 'x.posbackup'))).toBe(true);
-    expect(existsSync(join(dest, 'archives', 'x.posbackup'))).toBe(true);
+    const upper = { ...files[1]!, name: files[1]!.name.toUpperCase() };
+    const folded = prune({ files: [files[0]!, upper, files[1]!], keep: 1 }, { foldCase: true });
+    expect(folded).toMatchObject({ deleted: [], anomaly: 'duplicate' });
+    expect(names(folded.frozen)).toEqual([files[0]!.name, upper.name]);
+    expect(readdirSync(dest)).toHaveLength(2);
+    const strict = prune({ files: [files[0]!, upper, files[1]!], keep: 1 }, { foldCase: false });
+    expect(strict.anomaly).toBeNull();
+    expect(names(strict.deleted)).toEqual([files[0]!.name]);
+    expect(strict.kept).toEqual([{ directory: upper.directory, name: upper.name, reason: 'absent' }]);
   });
+
+  it.each(['../a-garder/x.posbackup', 'archives/x.posbackup', '..', '.', 'x.posbackup.', '/etc/x', 'a\\b.posbackup', 'C:x', 'x\u0000.posbackup', 'a\u0001b.posbackup', `${'é'.repeat(101)}.posbackup`])(
+    'nom non sûr « %s » : sorti de la liste, rien effacé hors du dossier',
+    async (bad) => {
+      const { dest, files, prune } = await setup(2);
+      // Une sauvegarde rangée par la personne dans un dossier voisin, avec la même identité que l'entrée forgée.
+      const keepDir = join(env.root, 'a-garder');
+      mkdirSync(join(dest, 'archives'), { recursive: true });
+      mkdirSync(keepDir, { recursive: true });
+      copyFileSync(join(dest, files[0]!.name), join(keepDir, 'x.posbackup'));
+      copyFileSync(join(dest, files[0]!.name), join(dest, 'archives', 'x.posbackup'));
+      const r = prune({ files: [{ ...files[0]!, name: bad }, files[1]!], keep: 1 });
+      expect(r.deleted).toEqual([]);
+      expect(r.dropped).toEqual([{ directory: files[0]!.directory, name: bad, reason: 'unsafe' }]);
+      expect(existsSync(join(keepDir, 'x.posbackup'))).toBe(true);
+      expect(existsSync(join(dest, 'archives', 'x.posbackup'))).toBe(true);
+    },
+  );
 
   it('fichier dans le dossier de l’espace : jamais effacé', async () => {
     const { files, workspaceDir, prune } = await setup(2);
@@ -131,7 +209,7 @@ describe('liste incohérente ou forgée (M1, M2)', () => {
 });
 
 describe('identité non prouvée : jamais effacé', () => {
-  it('sauvegarde étrangère de même taille, taille différente, lien : sortis de la liste', async () => {
+  it('sauvegarde étrangère de même taille, autre contenu, lien : sortis de la liste', async () => {
     const { app, dest, files, prune } = await setup(5);
     const foreign = await app.call('backup.create', { destination: join(env.root, 'autre.posbackup'), password: PW });
     renameSync(join(dest, files[0]!.name), join(env.root, 'mis-de-cote'));
@@ -145,7 +223,7 @@ describe('identité non prouvée : jamais effacé', () => {
     symlinkSync(precious, join(dest, files[2]!.name));
     const r = prune();
     expect(r.deleted).toEqual([]);
-    expect(r.dropped.sort()).toEqual([files[0]!.name, files[1]!.name, files[2]!.name].sort());
+    expect(r.dropped.map((d) => `${d.name}:${d.reason}`).sort()).toEqual([files[0]!, files[1]!, files[2]!].map((f) => `${f.name}:other-file`).sort());
     for (const f of files.slice(0, 3)) expect(existsSync(join(dest, f.name))).toBe(true);
     expect(existsSync(precious)).toBe(true);
   });
@@ -153,116 +231,298 @@ describe('identité non prouvée : jamais effacé', () => {
   it('même en-tête, taille différente (octets ajoutés)', async () => {
     const { dest, files, prune } = await setup(2);
     appendFileSync(join(dest, files[0]!.name), 'x');
-    expect(prune({ keep: 1 })).toMatchObject({ deleted: [], dropped: [files[0]!.name] });
+    expect(prune({ keep: 1 })).toMatchObject({ deleted: [], dropped: [{ name: files[0]!.name, reason: 'other-file' }] });
     expect(existsSync(join(dest, files[0]!.name))).toBe(true);
   });
 
   it.each(['salt', 'noncePrefix'] as const)('en-tête qui ne diffère que par « %s » (même taille)', async (field) => {
     const { dest, files, prune } = await setup(2);
     const path = join(dest, files[0]!.name);
-    const buf = readFileSync(path);
-    const nl = buf.indexOf(0x0a);
-    const header = buf.subarray(0, nl).toString('utf8');
     const value = field === 'salt' ? files[0]!.salt : files[0]!.noncePrefix;
     // Premier caractère changé dans l'alphabet base64 (le dernier porte des bits contraints) : l'en-tête reste valide.
     const swapped = (value[0] === 'A' ? 'B' : 'A') + value.slice(1);
-    writeFileSync(path, Buffer.concat([Buffer.from(header.replace(value, swapped), 'utf8'), buf.subarray(nl)]));
+    rewriteHeader(path, (h) => h.replace(value, swapped));
     expect(peekPosencHeader(path)?.[field === 'salt' ? 'kdf' : 'cipher']).toMatchObject({ [field]: swapped });
-    expect(prune({ keep: 1 })).toMatchObject({ deleted: [], dropped: [files[0]!.name] });
+    expect(prune({ keep: 1 })).toMatchObject({ deleted: [], dropped: [{ name: files[0]!.name, reason: 'other-file' }] });
     expect(existsSync(path)).toBe(true);
   });
 
-  it('fichier mis en lecture seule par la personne : jamais effacé, sorti de la liste (M3)', async () => {
+  it('autre type d’en-tête POSENC (export chiffré, même sel, même taille) : sorti, jamais effacé', async () => {
+    const { dest, files, prune } = await setup(2);
+    const path = join(dest, files[0]!.name);
+    // « posbackup » → « export » : trois caractères de moins, rendus par des espaces JSON après l'accolade.
+    rewriteHeader(path, (h) => h.replace('"posbackup"', '"export"').replace('{', '{   '));
+    expect(statSync(path).size).toBe(files[0]!.size);
+    expect(peekPosencHeader(path)?.kind).toBe('export');
+    expect(prune({ keep: 1 })).toMatchObject({ deleted: [], dropped: [{ name: files[0]!.name, reason: 'other-file' }] });
+    expect(existsSync(path)).toBe(true);
+  });
+
+  it('en-tête POSENC illisible (même taille) : sorti, jamais effacé', async () => {
+    const { dest, files, prune } = await setup(2);
+    const path = join(dest, files[0]!.name);
+    rewriteHeader(path, (h) => h.replace('"kdf":', '"kdf";'));
+    expect(() => peekPosencHeader(path)).toThrow(expect.objectContaining({ code: 'VALIDATION' }));
+    expect(prune({ keep: 1 })).toMatchObject({ deleted: [], dropped: [{ name: files[0]!.name, reason: 'other-file' }] });
+    expect(existsSync(path)).toBe(true);
+  });
+
+  it('fichier mis en lecture seule par la personne : jamais effacé, sorti de la liste', async () => {
     const { dest, files, prune } = await setup(3);
     chmodSync(join(dest, files[0]!.name), 0o444);
     const r = prune({ keep: 1 });
-    expect(r.protectedFiles).toEqual([files[0]!.name]);
-    expect(r.deleted).toEqual([files[1]!.name]);
+    expect(names(r.protectedFiles)).toEqual([files[0]!.name]);
+    expect(names(r.deleted)).toEqual([files[1]!.name]);
     expect(existsSync(join(dest, files[0]!.name))).toBe(true);
-    expect(r.files.map((f) => f.name)).toEqual([files[2]!.name]);
+    expect(names(r.files)).toEqual([files[2]!.name]);
+  });
+
+  it('lecture impossible (erreur inconnue) : gardé dans la liste, jamais effacé, jamais sorti', async () => {
+    const { dest, files, prune } = await setup(2);
+    const r = prune({ keep: 1 }, {
+      open: () => {
+        throw fsError('EIO');
+      },
+    });
+    expect(r).toMatchObject({ deleted: [], dropped: [], kept: [{ name: files[0]!.name, reason: 'error' }] });
+    expect(r.files).toHaveLength(2);
+    expect(readdirSync(dest)).toHaveLength(2);
+  });
+
+  it('un tube nommé sous le nom d’une entrée : jamais lu en attente, sorti de la liste', async () => {
+    const { dest, files, prune } = await setup(2);
+    renameSync(join(dest, files[0]!.name), join(env.root, 'mis-de-cote'));
+    execFileSync('mkfifo', [join(dest, files[0]!.name)]);
+    const r = prune({ keep: 1 });
+    expect(r).toMatchObject({ deleted: [], dropped: [{ name: files[0]!.name, reason: 'other-file' }] });
+    expect(existsSync(join(dest, files[0]!.name))).toBe(true);
   });
 });
 
-describe('dossier, erreurs, comptes', () => {
-  it('destination par un lien vers le même dossier, déplacée, absente : rien effacé, liste gardée', async () => {
+describe('fichier absent, autre dossier, deux clés en alternance (seconde relecture, point 5)', () => {
+  it('fichier absent (autre clé au même chemin) : gardé dans la liste, effacé quand sa clé revient', async () => {
+    const { dest, files, prune } = await setup(4);
+    const elsewhere = join(env.root, 'cle-A-retiree');
+    mkdirSync(elsewhere);
+    renameSync(join(dest, files[0]!.name), join(elsewhere, files[0]!.name));
+    const onB = prune({ keep: 1 });
+    expect(onB.kept).toEqual([{ directory: files[0]!.directory, name: files[0]!.name, reason: 'absent' }]);
+    expect(onB.dropped).toEqual([]);
+    expect(names(onB.deleted)).toEqual([files[1]!.name, files[2]!.name]);
+    expect(names(onB.files)).toEqual([files[0]!.name, files[3]!.name]);
+    renameSync(join(elsewhere, files[0]!.name), join(dest, files[0]!.name));
+    const onA = prune({ files: onB.files, keep: 1 });
+    expect(names(onA.deleted)).toEqual([files[0]!.name]);
+    expect(readdirSync(dest)).toEqual([files[3]!.name]);
+  });
+
+  it('destination par un lien, déplacée, absente : rien effacé, liste gardée (« ailleurs »)', async () => {
     const { dest, files, prune } = await setup(3);
     const link = join(env.root, 'lien-cle');
     symlinkSync(dest, link);
     expect(prune({ keep: 1, destination: link }).deleted).toEqual([]);
     const absent = prune({ keep: 1, destination: join(env.root, 'clé-retirée') });
-    expect(absent).toMatchObject({ deleted: [], dropped: [], kept: [files[0]!.name, files[1]!.name] });
+    expect(absent).toMatchObject({ deleted: [], dropped: [] });
+    expect(absent.kept.map((k) => `${k.name}:${k.reason}`)).toEqual([files[0]!, files[1]!].map((f) => `${f.name}:elsewhere`));
     expect(absent.files).toHaveLength(3);
     expect(readdirSync(dest)).toHaveLength(3);
   });
+});
 
-  it('effacement refusé (fichier retenu) : le fichier reprend son nom et reste dans la liste', async () => {
+describe('mise à l’écart, remise en place et reprise (seconde relecture, points 1 et 2)', () => {
+  it('l’effacement ne reçoit jamais le nom d’origine ; refusé, le fichier reprend son nom et reste dans la liste', async () => {
     const { dest, files, prune } = await setup(3);
-    const r = prune({ keep: 1 }, () => {
-      throw Object.assign(new Error('retenu'), { code: 'EBUSY' });
-    });
-    expect(r).toMatchObject({ deleted: [], dropped: [], kept: [files[0]!.name, files[1]!.name] });
-    expect(readdirSync(dest).sort()).toEqual(files.map((f) => f.name).sort());
-  });
-
-  it('fichier remplacé juste avant l’effacement : l’autre fichier reprend sa place, rien effacé', async () => {
-    const { dest, files, prune } = await setup(2);
-    // L'effacement injecté vérifie qu'il ne reçoit jamais le nom d'origine : la course se joue sur le nom de mise à l'écart.
     const seen: string[] = [];
-    const r = prune({ keep: 1 }, (p) => {
-      seen.push(p);
-      throw Object.assign(new Error('refus'), { code: 'EPERM' });
+    const r = prune({ keep: 1 }, {
+      unlink: (p) => {
+        seen.push(p);
+        throw fsError('EBUSY');
+      },
     });
-    expect(seen).toHaveLength(1);
-    expect(seen[0]).not.toBe(join(dest, files[0]!.name));
-    expect(seen[0]!.startsWith(join(realPathOf(dest), '.efface-'))).toBe(true);
-    expect(r.kept).toEqual([files[0]!.name]);
-    expect(existsSync(join(dest, files[0]!.name))).toBe(true);
-    expect(readdirSync(dest).filter((n) => n.startsWith('.efface-'))).toEqual([]);
+    expect(seen).toHaveLength(2);
+    for (const p of seen) expect(p.startsWith(join(realPathOf(dest), '.efface-'))).toBe(true);
+    expect(r).toMatchObject({ deleted: [], dropped: [], parked: [] });
+    expect(r.kept.map((k) => `${k.name}:${k.reason}`)).toEqual([files[0]!, files[1]!].map((f) => `${f.name}:error`));
+    expect(readdirSync(dest).sort()).toEqual(names(files).sort());
   });
 
-  it('au plus ROTATION_MAX_DELETIONS effacements par passage ; liste bornée à N + 20 ; comptes disjoints', async () => {
-    const { dest, files, prune } = await setup(1);
-    const old = Array.from({ length: 30 }, (_, i) => ({ ...files[0]!, directory: join(env.root, 'ancienne-cle'), name: `vieux-${i}.posbackup`, createdAt: `2026-09-${String(1 + (i % 28)).padStart(2, '0')}T00:00:00.000Z` }));
-    old.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-    const r = prune({ files: [...old, files[0]!], keep: 1 });
+  it('mise à l’écart refusée (fichier retenu) : gardé, à sa place', async () => {
+    const { dest, files, prune } = await setup(2);
+    const r = prune({ keep: 1 }, {
+      rename: () => {
+        throw fsError('EPERM');
+      },
+    });
+    expect(r).toMatchObject({ deleted: [], kept: [{ name: files[0]!.name, reason: 'error' }] });
+    expect(readdirSync(dest).sort()).toEqual(names(files).sort());
+  });
+
+  it('effacement refusé et un document apparu sous le nom d’origine : jamais écrasé, la sauvegarde va sous un nom voisin', async () => {
+    const { dest, files, prune } = await setup(2);
+    const original = join(dest, files[0]!.name);
+    const r = prune({ keep: 1 }, {
+      unlink: () => {
+        writeFileSync(original, 'D2, document de la personne');
+        throw fsError('EBUSY');
+      },
+    });
+    expect(readFileSync(original, 'utf8')).toBe('D2, document de la personne');
+    const recovered = files[0]!.name.replace(/\.posbackup$/, ' (récupéré).posbackup');
+    expect(r.parked).toEqual([expect.objectContaining({ name: recovered, outcome: 'renamed' })]);
+    expect(peekPosencHeader(join(dest, recovered))?.kdf.salt).toBe(files[0]!.salt);
+    expect(parkedLeft(dest)).toEqual([]);
+  });
+
+  it('remplacé après la mise à l’écart par un fichier de même taille : revérifié sous ce nom, rien effacé, il reprend sa place', async () => {
+    const { dest, files, prune } = await setup(2);
+    const sameSize = Buffer.alloc(files[0]!.size, 0x41);
+    let unlinked = 0;
+    const r = prune({ keep: 1 }, {
+      unlink: () => {
+        unlinked++;
+      },
+      afterPark: (parked) => {
+        renameSync(parked, join(env.root, 'vraie-sauvegarde'));
+        writeFileSync(parked, sameSize);
+      },
+    });
+    expect(unlinked).toBe(0);
+    expect(r).toMatchObject({ deleted: [], dropped: [{ name: files[0]!.name, reason: 'other-file' }], parked: [] });
+    expect(readFileSync(join(dest, files[0]!.name)).equals(sameSize)).toBe(true);
+    expect(parkedLeft(dest)).toEqual([]);
+  });
+
+  it('remplacé après la mise à l’écart pendant qu’un document prend le nom d’origine : aucun des deux n’est écrasé ni effacé', async () => {
+    const { dest, files, prune } = await setup(2);
+    const original = join(dest, files[0]!.name);
+    const r = prune({ keep: 1 }, {
+      afterPark: (parked) => {
+        renameSync(parked, join(env.root, 'vraie-sauvegarde'));
+        writeFileSync(parked, 'D1, document pris dans la course');
+        writeFileSync(original, 'D2, document de la personne');
+      },
+    });
     expect(r.deleted).toEqual([]);
-    expect(r.files.length).toBe(1 + ROTATION_LIST_MARGIN);
-    expect(r.files.map((f) => f.name)).toContain(files[0]!.name);
-    const kept = new Set(r.kept);
-    for (const n of r.dropped) expect(kept.has(n)).toBe(false);
+    expect(readFileSync(original, 'utf8')).toBe('D2, document de la personne');
+    const recovered = files[0]!.name.replace(/\.posbackup$/, ' (récupéré).posbackup');
+    expect(readFileSync(join(dest, recovered), 'utf8')).toBe('D1, document pris dans la course');
+    expect(r.parked).toEqual([expect.objectContaining({ name: recovered, outcome: 'renamed' })]);
+  });
+
+  it('remise en place impossible : signalée (« stuck »), puis reprise et effacée au passage suivant', async () => {
+    const { dest, files, prune } = await setup(2);
+    const first = prune({ keep: 1 }, {
+      unlink: () => {
+        throw fsError('EBUSY');
+      },
+      publish: () => {
+        throw fsError('EIO');
+      },
+    });
+    expect(first.parked).toEqual([expect.objectContaining({ name: files[0]!.name, outcome: 'stuck' })]);
+    expect(parkedLeft(dest)).toEqual([first.parked[0]!.parkedName]);
+    expect(names(first.kept)).toEqual([files[0]!.name]);
+    const second = prune({ files: first.files, keep: 1 });
+    expect(second.parked).toEqual([expect.objectContaining({ name: files[0]!.name, outcome: 'restored' })]);
+    expect(names(second.deleted)).toEqual([files[0]!.name]);
+    expect(readdirSync(dest)).toEqual([files[1]!.name]);
+  });
+
+  it('arrêt brutal entre la mise à l’écart et l’effacement : repris au passage suivant', async () => {
+    const { dest, files, prune } = await setup(2);
+    expect(() =>
+      prune({ keep: 1 }, {
+        afterPark: () => {
+          throw new Error('arrêt brutal');
+        },
+      }),
+    ).toThrow('arrêt brutal');
+    expect(parkedLeft(dest)).toHaveLength(1);
+    expect(existsSync(join(dest, files[0]!.name))).toBe(false);
+    const next = prune({ keep: 1 });
+    expect(next.parked).toEqual([expect.objectContaining({ name: files[0]!.name, outcome: 'restored' })]);
+    expect(names(next.deleted)).toEqual([files[0]!.name]);
+    expect(readdirSync(dest)).toEqual([files[1]!.name]);
+  });
+
+  it('mise à l’écart d’un document de la personne : remis sous son nom, ou un nom voisin, jamais effacé (même « tout garder »)', async () => {
+    const { dest, files, prune } = await setup(1);
+    writeFileSync(join(dest, '.efface-0123456789ab-notes.txt'), 'notes perdues');
+    writeFileSync(join(dest, '.efface-ba9876543210-rapport.txt'), 'rapport caché');
+    writeFileSync(join(dest, 'rapport.txt'), 'rapport visible');
+    writeFileSync(join(dest, '.efface-pas-un-nom-de-mise-a-l-ecart'), 'ignoré');
+    const r = prune({ keep: null });
+    expect(r.parked.map((p) => `${p.name}:${p.outcome}`).sort()).toEqual(['notes.txt:restored', 'rapport (récupéré).txt:renamed']);
+    expect(readFileSync(join(dest, 'notes.txt'), 'utf8')).toBe('notes perdues');
+    expect(readFileSync(join(dest, 'rapport.txt'), 'utf8')).toBe('rapport visible');
+    expect(readFileSync(join(dest, 'rapport (récupéré).txt'), 'utf8')).toBe('rapport caché');
+    expect(readFileSync(join(dest, '.efface-pas-un-nom-de-mise-a-l-ecart'), 'utf8')).toBe('ignoré');
     expect(existsSync(join(dest, files[0]!.name))).toBe(true);
   });
 
-  it(`au plus ${ROTATION_MAX_DELETIONS} effacements par passage, le reste au passage suivant`, async () => {
-    const { dest, files, prune } = await setup(1);
-    const copies = Array.from({ length: ROTATION_MAX_DELETIONS + 5 }, (_, i) => {
-      const name = `copie-${String(i).padStart(2, '0')}.posbackup`;
-      copyFileSync(join(dest, files[0]!.name), join(dest, name));
-      return { ...files[0]!, name, createdAt: `2026-10-01T${String(i % 24).padStart(2, '0')}:00:00.000Z` };
-    });
-    copies.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-    const list = [...copies, files[0]!];
+  it('second nom d’un fichier déjà remis en place : seul ce second nom disparaît, le fichier reste', async () => {
+    const { dest, files, prune } = await setup(2);
+    linkSync(join(dest, files[1]!.name), join(dest, `.efface-00000000abcd-${files[1]!.name}`));
+    const r = prune({ keep: 1 });
+    expect(r.parked).toEqual([expect.objectContaining({ name: files[1]!.name, outcome: 'extra-link-removed' })]);
+    expect(readdirSync(dest)).toEqual([files[1]!.name]);
+    expect(peekPosencHeader(join(dest, files[1]!.name))?.kdf.salt).toBe(files[1]!.salt);
+  });
+});
+
+describe('plafond, arriéré et borne de la liste (seconde relecture, point 4)', () => {
+  it(`au plus ${ROTATION_MAX_DELETIONS} effacements par passage, le reste gardé (« cap ») et effacé au passage suivant`, async () => {
+    const { dest, files, prune, copies } = await setup(1);
+    const list = [...copies(ROTATION_MAX_DELETIONS + 5), files[0]!];
     const first = prune({ files: list, keep: 1 });
     expect(first.deleted).toHaveLength(ROTATION_MAX_DELETIONS);
     expect(first.kept).toHaveLength(5);
+    expect(first.kept.every((k) => k.reason === 'cap')).toBe(true);
     const second = prune({ files: first.files, keep: 1 });
     expect(second.deleted).toHaveLength(5);
     expect(readdirSync(dest)).toEqual([files[0]!.name]);
   });
+
+  it('« tout garder » puis « garder 10 » avec un arriéré de 70 : aucun orphelin, il en reste 10', async () => {
+    const { dest, files, prune, copies } = await setup(1);
+    let list = [...copies(69), files[0]!];
+    expect(prune({ files: list, keep: null }).deleted).toEqual([]);
+    let passes = 0;
+    for (; passes < 10; passes++) {
+      const r = prune({ files: list, keep: 10 });
+      expect(r.dropped).toEqual([]);
+      list = r.files;
+      if (r.deleted.length === 0) break;
+    }
+    expect(passes).toBe(3);
+    expect(list).toHaveLength(10);
+    expect(readdirSync(dest).sort()).toEqual(names(list).sort());
+  });
+
+  it(`liste au-delà de ${SCHEDULE_FILES_MAX} : seules les plus anciennes sortent (« list-full »), jamais effacées`, async () => {
+    const { dest, files, prune } = await setup(1);
+    const old = Array.from({ length: SCHEDULE_FILES_MAX + 5 }, (_, i) => ({ ...files[0]!, directory: join(env.root, 'ancienne-cle'), name: `vieux-${String(i).padStart(3, '0')}.posbackup`, createdAt: new Date(Date.parse('2026-01-01T00:00:00.000Z') + i * 60_000).toISOString() }));
+    for (const keep of [1, null]) {
+      const r = prune({ files: [...old, files[0]!], keep });
+      expect(r.deleted).toEqual([]);
+      expect(r.files).toHaveLength(SCHEDULE_FILES_MAX);
+      expect(r.dropped.map((d) => `${d.name}:${d.reason}`)).toEqual(old.slice(0, 6).map((f) => `${f.name}:list-full`));
+      expect(names(r.files)).toContain(files[0]!.name);
+      if (keep !== null) {
+        expect(r.kept).toHaveLength(SCHEDULE_FILES_MAX - 1);
+        expect(r.kept.every((k) => k.reason === 'elsewhere')).toBe(true);
+      }
+    }
+    expect(existsSync(join(dest, files[0]!.name))).toBe(true);
+  });
 });
 
 describe('contrôles isolés (relecture des mutations)', () => {
-  it('dates qui reculent dans le passé (ordre de la liste contredit) : rien effacé', async () => {
-    const { dest, prune } = await setup(3, ['2026-10-10T10:00:00.000Z', '2026-10-12T10:00:00.000Z', '2026-10-11T10:00:00.000Z']);
-    expect(prune({ keep: 1 })).toMatchObject({ deleted: [], anomaly: 'order' });
-    expect(readdirSync(dest)).toHaveLength(3);
-  });
-
   it('copie identique sous un nom non portable (point final) : jamais effacée', async () => {
     const { dest, files, prune } = await setup(2);
     copyFileSync(join(dest, files[0]!.name), join(dest, 'x.posbackup.'));
     const r = prune({ files: [{ ...files[0]!, name: 'x.posbackup.' }, files[1]!], keep: 1 });
-    expect(r).toMatchObject({ deleted: [], dropped: ['x.posbackup.'] });
+    expect(r).toMatchObject({ deleted: [], dropped: [{ name: 'x.posbackup.', reason: 'unsafe' }] });
     expect(existsSync(join(dest, 'x.posbackup.'))).toBe(true);
   });
 
@@ -271,26 +531,7 @@ describe('contrôles isolés (relecture des mutations)', () => {
     const parentLink = join(env.root, 'lien-parent');
     symlinkSync(env.root, parentLink);
     const r = prune({ keep: 1, destination: join(parentLink, 'cle') });
-    expect(r.deleted).toEqual([files[0]!.name]);
+    expect(names(r.deleted)).toEqual([files[0]!.name]);
     expect(existsSync(join(dest, files[1]!.name))).toBe(true);
-  });
-
-  it('fichier remplacé juste après la mise à l’écart : l’autre fichier reprend sa place, rien effacé', async () => {
-    const { dest, files, prune } = await setup(2);
-    let unlinked = 0;
-    const r = prune(
-      { keep: 1 },
-      () => {
-        unlinked++;
-      },
-      (parked) => {
-        // Un autre fichier prend ce nom à cet instant (simulation d'une course).
-        renameSync(parked, join(env.root, 'vraie-sauvegarde'));
-        writeFileSync(parked, 'document de la personne');
-      },
-    );
-    expect(unlinked).toBe(0);
-    expect(r).toMatchObject({ deleted: [], dropped: [files[0]!.name] });
-    expect(readFileSync(join(dest, files[0]!.name), 'utf8')).toBe('document de la personne');
   });
 });

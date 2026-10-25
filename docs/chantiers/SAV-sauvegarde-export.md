@@ -146,8 +146,11 @@ Contrôle automatique `node scripts/controle/check-overlaps.mjs --chantier SAV` 
    liste garde nom, taille, date, **sel et préfixe de nonce de l'en-tête POSENC** (tirés au sort par fichier,
    `crypto.ts` l. 105-113). Un fichier n'est effacé que si : dossier de destination inchangé et pas un lien ni une jonction
    (chemin réel égal au chemin enregistré), fichier ordinaire (pas un lien), même taille, en-tête `kind: 'posbackup'` avec le
-   même sel et le même préfixe. Sinon il est retiré de la liste **sans être effacé**. Liste bornée à N + 20 (« tout garder » :
-   200) ; au-delà, les plus anciennes sortent de la liste sans effacement. Un effacement qui échoue (fichier retenu, `EBUSY`,
+   même sel et le même préfixe, identité **revérifiée sous le nom de mise à l'écart** juste avant l'effacement. Identité réfutée
+   (autre fichier sous ce nom) : retiré de la liste **sans être effacé** ; seulement reportée (plafond de 20 effacements par
+   passage, erreur, fichier absent, autre dossier) : **gardé dans la liste**. Liste bornée à 200 (`SCHEDULE_FILES_MAX`) ; au-delà,
+   les plus anciennes sortent de la liste sans effacement (révisé le 2026-10-25 : la borne N + 20 rendait des fichiers
+   orphelins, § SAV-5). Un effacement qui échoue (fichier retenu, `EBUSY`,
    clé retirée) ne met pas la sauvegarde en échec : le fichier reste dans la liste et sera retenté après la réussite suivante. Jamais une sauvegarde manuelle, d'un autre espace, d'un autre PC, renommée ou
    étrangère. Chaque effacement au journal (`backup.pruned`, nom). Baisser N : l'écran demande confirmation (« 8 sauvegardes
    seront effacées après la prochaine réussite ») ; rien n'est effacé avant la sauvegarde suivante réussie.
@@ -340,9 +343,10 @@ de relecture et de reprise par tranche.
 | **SAV-7** | « À la fermeture » (après D-4). | fermeture → sauvegarde puis sortie ; « Fermer sans sauvegarder » → sortie, rien de partiel ; échec → fermeture jamais bloquée. | 1 j |
 | **SAV-8** | Boutons absents (après le contrat de la grille et D-1). | compte sans droit en équipe : cartes absentes, « Vérifier » présente ; usage seul : tout présent. | 0,5 j |
 | **SAV-9** | Intégration : texte du guide (D-6), `npm run verify` sur l'assemblage, fiche, registre. | suite complète verte. | 0,5 j |
+| **SAV-10** | Archive d'état initial sans données du poste pour `sd-HEBERGE` (D-28), après SAV-2 à SAV-6 et SAV-1b ; contenu écrit par SD. | à écrire avec SD : l'archive ne contient aucune donnée du poste ; refus hors de l'appelant prévu. | à chiffrer |
 
 Ordre : SAV-1 (après le passage de SEC sur `backup.ts` et `index.ts`, ou avant lui selon [O-5]) → SAV-1b (si [O-6]) → SAV-2 →
-SAV-3 → SAV-4 → SAV-5 → SAV-6 ; SAV-7 et SAV-8 dès leurs dépendances levées ; SAV-9.
+SAV-3 → SAV-4 → SAV-5 → SAV-6 ; SAV-7 et SAV-8 dès leurs dépendances levées ; SAV-9 ; SAV-10 quand `sd-HEBERGE` est validée (D-28).
 Total ≈ **10,5 jours** de session, hors attente des demandes.
 
 ## 8. Limites, risques, hypothèses
@@ -376,6 +380,13 @@ Total ≈ **10,5 jours** de session, hors attente des demandes.
 - [O-5] Ordre de passage avec SEC sur `index.ts` et `backup.ts`.
 - [O-6] Sauvegarde complète en clair réservée aux appels internes (SAV-1b, REV-DE-2) : comportement dont dépendent P et O.
 - [O-7] REV-DE-1 n'est « fait » qu'avec le bandeau en tête d'écran (D-3) ; d'ici là le panneau en bas de page est une limite.
+- [O-8] Rotation, entrées gelées après une incohérence de dates (horloge du poste) : gelées pour toujours (choix actuel [P],
+  jamais effacées) ou prise d'acte « reprendre la rotation » à l'écran (état en version 2). Décision du propriétaire.
+- [O-9] Rotation avec plusieurs clés : « N en tout » (choix actuel [P]) ou « N par clé » (identité du volume à enregistrer).
+  Décision du propriétaire.
+- [O-10] Recette Windows de la rotation : lecture seule (`0o444`), FAT32 et exFAT (liens refusés, renommage), `.efface-*`.
+- [O-11] Sauvegardes sorties de la liste de 200 en « tout garder » : jamais tournées en passant à « garder N » (choix actuel)
+  ou recherchées dans le dossier par leur nom (« (programmée) ») et leur en-tête. Décision du propriétaire.
 
 ## 12. Relecture hostile
 
@@ -649,6 +660,13 @@ distincts ; autres appelants de `createArchive` inchangés). Repris dans le comm
 - Essais : 25 (dont processus enfants dans quatre fuseaux, bornes, annonce de la réservation, annonce qui lève, dernier nom
   libre, longueur) ; mutations : 12 détectées sur 13 (la 13e, « date illisible », est équivalente).
 - **D-27** (COORD, `core/domain/archive-paths.ts`) : `portableFileName` garde U+202E, la largeur nulle et DEL.
+- **D-28** (COORD, SD ; reçue le 2026-10-25, REP-20261025-INTEGRATION-NUIT et message de la coordination, demande 22 de SD) :
+  archive d'état initial **sans données du poste** pour `sd-HEBERGE` (serveur commun installé ailleurs), dans la zone
+  `backup/**`. **Inscrite** comme tranche **SAV-10** (§ 7), au rang demandé, **après SAV-2 à SAV-6** : rien ne demande qu'elle
+  passe avant (`sd-HEBERGE` attend encore la validation du propriétaire, l'attribution de `hosting/**` et la lecture de
+  REV-EQ-2 et 3). Elle suit aussi SAV-1b (même famille : archive pour un usage interne, jamais une sauvegarde de la
+  personne). Contenu exact (tables et fichiers exclus, chiffrement, appelant) à écrire par SD, recopié ici par la
+  coordination ; construite seulement quand `sd-HEBERGE` est validée.
 
 ### SAV-5, partie libre (2026-10-24)
 
@@ -691,6 +709,65 @@ fichier mis en lecture seule par la personne était effacé ; M4 : essais et fic
   de `justWritten` parmi les candidats (déjà exclue par la règle « en dernier » et N ≥ 1).
 - **Nouvelle relecture hostile demandée** avant tout branchement.
 
+**Seconde relecture hostile (`cc357e44`, 2026-10-25)** : agent distinct, Opus 5.5 xhigh, lecture seule, 10 sondes sur de vraies
+sauvegardes, 35 mutations (12 survivantes). Verdict **« approuvée sous réserve des corrections listées »**, aucun bloquant ;
+B1 et M1 à M3 de la première relecture confirmés corrigés sous Linux. Majeurs et reprises (commit suivant) :
+1. **Remise en place qui écrasait un fichier** (`renameSync(parked, path)`, sonde S3) → remise en place par
+   `publishWithoutReplace` (jamais de remplacement ; nom pris → « nom (récupéré).ext », puis « (récupéré 2) »…), renommages
+   refaits sur erreur passagère (`renameWithRetrySync`, publication refaite de même).
+2. **Mise à l'écart sans trace ni reprise** (S4, S4b, S5) → nom de mise à l'écart `.efface-<12 hex>-<nom d'origine>` ;
+   **chaque passage commence par reprendre** les `.efface-*` du dossier : remis sous leur nom, sans remplacement, ou sous un nom
+   voisin visible ; **rien n'y est effacé** (sauf le second nom d'un fichier déjà remis en place : même fichier, aucune donnée
+   perdue) ; la rotation qui suit l'efface s'il le faut, après les mêmes contrôles. Résultat : champ `parked` (`restored`,
+   `renamed`, `extra-link-removed`, `stuck` à signaler). Fonctionne aussi en « tout garder ».
+3. **Anomalie qui bloquait pour toujours** (S1) → seule la **suite cohérente qui finit la liste** est tournée ; les entrées
+   d'avant la dernière incohérence sont **gelées** (`frozen`, jamais effacées) et `anomaly` le dit ; la rotation reprend
+   d'elle-même sur les sauvegardes suivantes (essais sur deux passages : pile du BIOS puis horloge corrigée ; date future).
+   Aucune cohérence exigée en « tout garder ». Contrat écrit : `now` pris **après** l'écriture. **[P]**, décision ouverte
+   (O-8) : prise d'acte « reprendre la rotation » pour les entrées gelées.
+4. **Borne N + 20 et plafond qui rendaient des fichiers orphelins** (S8 : 150 sur un passage « tout garder » → « garder
+   10 ») → borne N + 20 supprimée : une entrée **seulement reportée** (plafond, erreur, absente, autre dossier) reste dans la
+   liste ; seule la borne de 200 s'applique (`list-full`, les plus anciennes). Essai : arriéré de 70, « garder 10 » → 3
+   passages, 10 restent, aucun orphelin.
+5. **Deux clés en alternance** (S6 : entrées de l'autre clé sorties dès le premier passage) → un fichier **absent** alors que
+   le dossier est là est **gardé** (`kept`, `absent`) et effacé quand sa clé revient. Sémantique écrite : **« N en tout »**
+   (avec deux clés au même chemin, chacune garde à peu près N/2 sauvegardes). **[P]**, décision ouverte (O-9) : « N par clé »
+   demanderait l'identité du volume dans l'état (version 2 du magasin).
+6. **Numéro de nœud sur FAT32 et exFAT** (hypothèse non vérifiée) → le contrôle ne s'appuie **plus du tout** sur `dev`/`ino` :
+   identité de contenu (taille, type, sel, préfixe de nonce, écriture permise) relue sur un seul descripteur ouvert sans
+   suivre de lien, **sous le nom d'origine puis sous le nom de mise à l'écart** ; c'est ce second nom qui est effacé. Reste à
+   vérifier sous Windows (recette, O-10) : lecture seule rendue en `0o444` par libuv (un fichier protégé serait sinon effacé,
+   l'effacement de libuv ignorant l'attribut), refus de `linkSync` sur FAT32 (repli de `publishWithoutReplace`), `.efface-*`
+   visible mais sans extension.
+7. **Essais insuffisants** → 49 essais (18 nouveaux : casse repliée, course de même taille, document pris sous le nom
+   d'origine pendant la course, remise en place impossible puis reprise, arrêt brutal, document de la personne mis à l'écart,
+   second nom, autre type d'en-tête, en-tête illisible, erreur de lecture inconnue, tube nommé, fichier absent puis revenu,
+   arriéré de 70, borne de 200, deux passages après incohérence, noms à caractère de contrôle et trop longs) ; mutations
+   nommées ci-dessous.
+- Mineurs repris : code mort `TRANSIENT` retiré ; `safeName` refuse les caractères de contrôle, `*?"<>|`, et plus de 200 octets
+  (un nom à octet nul n'est plus « à refaire » pour toujours) ; points d'injection d'essai sortis de la signature publique
+  (`pruneScheduledFilesForTests`, convention `…ForTests` du dépôt) ; en-tête lu sur le descripteur des attributs ;
+  attributs en `bigint` ; comparaison du dossier par `relative()` (racine d'un partage) ; résultats nommés par dossier **et**
+  nom ; `kept` donne la raison (`cap`, `error`, `absent`, `elsewhere`).
+- Non repris, écrit : verrou macOS (`uchg`) → renommage refusé, rien effacé, reste « à refaire » (`error`) au lieu de
+  « protégé » ; montage réseau en lecture seule → tout « protégé » (sorti de la liste, rien effacé) ; erreur d'E/S pendant
+  la lecture de l'en-tête → normalisée en en-tête invalide par `readPosencHeader`, l'entrée sort de la liste (rien effacé).
+- Limites écrites : les sauvegardes sorties de la liste de 200 (en « tout garder » notamment) ne sont plus jamais tournées
+  (décision ouverte O-11) ; une sauvegarde effacée à la main reste « absente » dans la liste jusqu'à en sortir par
+  l'ancienneté ; course résiduelle entre la seconde vérification et l'effacement (quelques microsecondes ; il faut un acteur
+  qui écrive un fichier de même identité sous un nom aléatoire).
+- Mutations : 36 nommées (liste et résultats ajoutés au commit suivant ; première série interrompue par la limite de temps de la commande, aucun résultat retenu).
+- **Contre-relecture ciblée demandée** avant tout branchement.
+
+### État de livraison des tranches (pour la coordination, 2026-10-25)
+
+| Tranche | État | Ce qui est livré | Ce qui attend |
+|---|---|---|---|
+| SAV-2 (partie libre) | **livrée** | `schedule-store.ts` (magasin du réglage, hors coffre), relu (approuvé sous réserve) puis corrigé | branchement dans `index.ts`, `backup.ts`, écran : D-23 |
+| SAV-3 (parties libres) | **livrée** | `schedule.ts` (échéances, nom des fichiers) et `publishOnReservedName` dans `archive.ts`, relus puis corrigés | idem (D-23), D-25 |
+| SAV-5 (partie libre) | **en relecture** | rotation corrigée après la seconde relecture ; contre-relecture lancée | « livrée » après la contre-relecture ; branchement D-23 |
+| SAV-6 (partie libre) | **livrée** | `synced-folder.ts` (dossier synchronisé, dossier local proposé), relu puis corrigé | écran d'accueil (D-2), D-23 |
+
 ## Journal
 
 - 2026-10-23 : lectures obligatoires et revue ; état réel relevé ; 295 essais rejoués, verts ; fiche v1 poussée (`ffbea6ed`).
@@ -709,3 +786,4 @@ fichier mis en lecture seule par la personne était effacé ; M4 : essais et fic
 - 2026-10-24 : SAV-3 (parties libres) relue (approuvée sous réserve), corrigée.
 - 2026-10-24 : moment A de SAV-5 (partie libre) : aucun chevauchement ; rotation construite.
 - 2026-10-25 : SAV-5 refusée à la relecture (B1, M1 à M4), refaite ; nouvelle relecture lancée.
+- 2026-10-25 : seconde relecture de SAV-5 : approuvée sous réserve ; majeurs 1 à 7 repris ; contre-relecture lancée.
