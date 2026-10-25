@@ -41,7 +41,7 @@ beforeEach(async () => {
   await app.call('documents.setBindings', { versionId: t.versions[0]!.id, bindings: NOTE_BINDINGS as unknown as Binding[] });
   await app.call('documents.publishTemplateVersion', { versionId: t.versions[0]!.id });
   templateId = t.id;
-  await app.call('documents.setFolder', { folder: shared });
+  await app.call('documents.setFolder', { folderPath: shared });
 });
 afterEach(() => env.cleanup());
 
@@ -98,7 +98,7 @@ describe('sauvegarde avec le dossier des documents réglé', () => {
 
   it('les copies locales d’avant le réglage restent dans l’archive ; retour dans l’espace : plus aucune note, restauration complète', async () => {
     const g = await app.call('documents.generate', { projectId, templateId, title: 'Doc' });
-    await app.call('documents.setFolder', { folder: null });
+    await app.call('documents.setFolder', { folderPath: null });
     const archive = join(env.root, 'locale.zip');
     await app.call('backup.create', { destination: archive });
     const manifest = await readArchiveManifest(archive);
@@ -115,7 +115,7 @@ describe('sauvegarde avec le dossier des documents réglé', () => {
 describe('sans dossier réglé, rien ne change', () => {
   it('un fichier de version manquant fait toujours échouer la sauvegarde', async () => {
     const g = await app.call('documents.generate', { projectId, templateId, title: 'Doc' });
-    await app.call('documents.setFolder', { folder: null });
+    await app.call('documents.setFolder', { folderPath: null });
     const local = (await app.call('documents.get', { documentId: g.document.item.id })).versions[0]!.absolutePath;
     rmSync(local);
     expect(await codeOf(app.call('backup.create', { destination: join(env.root, 'echec.zip') }))).toMatch(/^[A-Z_]+: .*absent/);

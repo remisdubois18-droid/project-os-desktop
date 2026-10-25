@@ -199,13 +199,13 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
     'documents.applyDivergence': (p) => d().applyDivergence(p.documentId, p.versionId, p.key),
     // « Dossier des documents » de ce poste (P4B) : réglage hors espace (`app/settings.ts`), clé = identifiant d'espace.
     'documents.getFolder': () => folderState(ctx.requireSession().db),
-    'documents.checkFolder': (p) => folderState(ctx.requireSession().db, p.folder),
+    'documents.checkFolder': (p) => folderState(ctx.requireSession().db, p.folderPath),
     'documents.setFolder': async (p) => {
       const s = ctx.requireSession();
       const change = await changeFolder({
         db: s.db,
         workspaceDir: s.info.directory,
-        folder: p.folder,
+        folder: p.folderPath,
         store: (folder) =>
           ctx.app.settings.update((draft) => {
             if (folder === null) delete draft.documentsFolders[s.info.id];
@@ -219,7 +219,7 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
           entityKind: 'workspace',
           entityId: s.info.id,
           action: 'documents.folder.changed',
-          data: { summary: p.folder === null ? 'Dossier des documents retiré sur un poste : les documents sont dans l’espace' : 'Dossier des documents réglé sur un poste : les documents sont rangés hors de l’espace', copied: change.copied },
+          data: { summary: p.folderPath === null ? 'Dossier des documents retiré sur un poste : les documents sont dans l’espace' : 'Dossier des documents réglé sur un poste : les documents sont rangés hors de l’espace', copied: change.copied },
         }),
       );
       return change;

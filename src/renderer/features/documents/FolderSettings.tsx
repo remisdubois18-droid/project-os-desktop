@@ -32,7 +32,7 @@ export function FolderSettings() {
     setError(null);
     setDone(null);
     try {
-      const r = await call('documents.setFolder', { folder });
+      const r = await call('documents.setFolder', { folderPath: folder });
       setDone(r);
       setState(r);
     } catch (e) {
