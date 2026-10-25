@@ -5058,7 +5058,8 @@ chacune. `npm run lint:overlaps` avec cette section : code 0, « aucun chevauche
 
 - **UC** : UC-39
 - CF1a, noyau : `src/core/connectors/descriptor.ts`, `src/core/connectors/paging.ts`, `src/core/connectors/rate-limit.ts`,
-  `src/core/connectors/descriptors/index.ts`, `src/core/connectors/spreadsheet.ts`
+  `src/core/connectors/descriptors/index.ts`
+- CF1a, noyau, `src/core/connectors/spreadsheet.ts` uniquement hors de l'appel à `checkTransition` (passage accordé à SCR-A1 le 2026-10-25 par ORCH, P-6 ; CF est en arrêt général, aucun commit non intégré sur ce fichier ; à prévenir à la reprise de CF)
 - CF1a, service : `src/backend/modules/connectors/remote.ts`, `src/backend/modules/connectors/usable.ts`,
   `src/backend/modules/connectors/service.ts`, `src/backend/modules/connectors/descriptor-source.ts`,
   `src/backend/modules/connectors/sources/`

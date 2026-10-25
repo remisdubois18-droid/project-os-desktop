@@ -50,7 +50,7 @@ vérifié ».
 ## Fichiers attribués (seuls modifiables)
 
 - R1 : `src/backend/modules/core/history.ts`, `tests/integration/history-amont*.test.ts`, `tests/e2e/history-amont*.spec.ts` — l'écran `ProjectHistory.tsx` est **transféré à U** le 2026-10-09 (mission MC119 : extraction de la table d'historique pour la vue copie ; la règle U4 « fichiers de R non modifiés » est levée pour ce fichier, coordination)
-- R2 : `src/core/domain/text.ts`, `src/core/studio/editing.ts`, `src/core/meetings/similarity.ts`, `src/core/meetings/config.ts`, `src/renderer/features/studio/ModulesEditor.tsx`, `src/core/portfolio/workload.ts`, `tests/unit/text*.test.ts`
+- R2 : `src/core/domain/text.ts`, `src/core/studio/editing.ts`, `src/core/meetings/similarity.ts`, `src/core/meetings/config.ts`, `src/renderer/features/studio/ModulesEditor.tsx`, `src/core/portfolio/workload.ts`, `tests/unit/text*.test.ts` — uniquement hors des fonctions cédées à SCR-A3 le 2026-10-25 (passage accordé par ORCH, P-6 ; chantier sans commit non intégré sur ces fichiers ; à prévenir à la reprise)
 - R3 (registre `UC25.remplacer-export`, V7-08, LIV-20260930-1540-R) : `src/backend/util/export-target.ts`, `src/core/contracts/api/shell.ts` (ajout seul), `src/main/shell-handlers.ts`, `tests/unit/save-dialog*.test.ts`, `tests/e2e/save-dialog*.spec.ts`
 - R4 : `src/core/portfolio/indicators.ts`, `src/backend/modules/portfolio/service.ts`, `tests/integration/portfolio-bench*.test.ts`, `scripts/bench/**`
 - R5 : `src/core/domain/baselines.ts`, `src/backend/modules/core/baselines.ts`, `src/renderer/features/projects/BaselinesTab.tsx`, `src/core/finance/budget.ts`, `src/backend/modules/finance/service.ts`, `tests/integration/baselines-cost*.test.ts`, `tests/e2e/baselines-cost*.spec.ts`
