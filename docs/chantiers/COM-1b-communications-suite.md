@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/com-1b-communications-suite` (depuis `claude/scr-integration`)
 - **UC** : UC-23 à UC-25, UC-42
-- **État** : actif — lancé le 2026-10-25 par ORCH (vague 14)
+- **État** : à intégrer (travail terminé et poussé le 2026-10-25) — lancé le 2026-10-25 par ORCH (vague 14)
 - **Source** : `docs/revue/cadrages/CADRAGE_P2-COMM.md` (D1, D2), `REVUE_P2-COMM.md`, `docs/chantiers/COM-1a-communications.md` (demande 4) ; RC-7, RC-9
 - **Estimation** [H] : 3-6 h d'agent.
 
@@ -30,9 +30,14 @@ Fichiers partagés (catalogue, `recovery-fields`, `migrations-frozen`, journal d
 
 2026-10-25 — Fiche écrite par ORCH (moment A). P1a, P1a-fix, COM-1a, P3a, P4a, P8a sont intégrées dans `claude/scr-integration` ; P3b, P8b, P4B sont en cours et partagent `catalog.ts`, `recovery-fields.ts`, `CONTRACTS.md`, `migrations-frozen.test.ts` : ajouts seulement, la coordination résout les conflits d'ajout.
 
+2026-10-25 — COM-1b, commit 1 : réplication de `communications` (module : `replication` + `tableScopes` projet ; `recovery-fields` : 4 entrées, sans migration) ; `tests/integration/communications-deux-postes.test.ts` (3 essais : deux postes création/copie/modification/archivage sans « Rejeu divergent », trois espaces identiques ; droits Lecture ; portée projet) — rouge sans la déclaration (mutation vérifiée).
+2026-10-25 — COM-1b, commit 1 (suite) : dix modèles ajoutés à la bibliothèque (16 au total, BROUILLON à valider, aucune règle Montluçon) ; unitaires des rendus dans 4 formats, valeurs absentes ; intégration des 16 copies sans altération de la bibliothèque ; e2e `communications.spec.ts` vert.
+
 ## Demandes au coordinateur
 
-(aucune)
+1. **`tests/integration/sync-portees-coordination.test.ts`** (non attribué) est rouge avant et après ce chantier : il attend les seules portées de `imports` sans `import_mappings` (ajoutée par P4a). À corriger par la coordination.
+2. **Guide** `docs/guide/15-communications.md` : mentionner la liste des 16 modèles et la synchronisation entre postes (fichier non attribué à COM-1b).
+3. **Portée `workspace` des modèles communs** : `project_id` nullable ; une ligne à `project_id` nul serait de portée espace (remise à tous les postes). Aucun écran n'en crée aujourd'hui ; à reconsidérer si des modèles communs sont ajoutés.
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 
