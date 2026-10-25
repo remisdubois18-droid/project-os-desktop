@@ -2,9 +2,12 @@
 
 Cas d’usage : UC-23 à UC-25, UC-32. [Retour au sommaire](README.md)
 
-**État** : livré par les chantiers COM-1a et COM-1b, pas encore reporté au tableau d’état du dépôt (rien n’est annoncé
-ici comme « terminé »). Preuves : essais unitaires et d’intégration, essai à deux postes, parcours e2e sous Linux
-(presse-papiers lu côté principal). Non vérifié : le collage dans Outlook, Teams et Word réels.
+**État (source : `STATUS.md`, commit `0b22c44`)** : livré par les chantiers COM-1a et COM-1b et reporté au tableau
+d’état du dépôt aux lignes UC-23 à UC-25 et UC-32 (rien n’est annoncé ici comme terminé). Preuves : essais unitaires
+et d’intégration ; parcours e2e `communications.spec.ts` sous Linux (presse-papiers lu côté principal) ; la réplication
+des modèles entre deux postes n’est prouvée qu’en intégration (essai à deux postes en processus, aucun e2e, aucun essai
+sur deux postes réels). Non vérifié : le collage dans Outlook, Teams et Word réels ; les 16 modèles standard sont des
+brouillons à valider par le propriétaire.
 
 ## À quoi ça sert
 

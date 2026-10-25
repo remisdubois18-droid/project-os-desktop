@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/doc-v6-statut-guide` (depuis `claude/scr-integration`, rapports V6 inclus)
 - **UC** : UC-02, UC-03, UC-06, UC-08, UC-10, UC-18, UC-23, UC-24, UC-25, UC-27, UC-30, UC-31, UC-32, UC-33, UC-36, UC-42
-- **État** : lancé le 2026-10-25 par ORCH (vague 17)
+- **État** : livré le 2026-10-25 (session DOC-V6), poussé sur `claude/doc-v6-statut-guide`, sans pull request ; lancé par ORCH (vague 17)
 - **Source** : `docs/revue/VERIFICATION_V6A_2026-10-25.md`, `VERIFICATION_V6B1_…`, `VERIFICATION_V6B2_…` (preuves), `docs/chantiers/TABLEAU_DE_BORD.md` et les fiches des chantiers du lot (SCR-*, P0-INT, P1a, P1a-fix, P1b, COM-1a, COM-1b, P3a, P3b, P4a, P4B, P8a, P8b, P8c, F6, F7a à F7d)
 - **Estimation** [H] : 2-3 h d'agent.
 
@@ -26,10 +26,16 @@ CLAUDE.md : « Mets à jour la documentation si l'architecture ou le statut chan
 ## Journal
 
 2026-10-25 — Fiche écrite par ORCH (moment A). Preuves : V6a (vitest complet, 7 échecs OneNote connus, 0 nouveau) ; V6b1 et V6b2 (e2e complets).
+2026-10-25 — Contrôle de départ : `git fetch origin claude/scr-integration` → tête `49f0caa` (rapports V6 et fiche présents, branche de travail déjà à cette tête, aucun fichier manquant) ; lecture de CLAUDE.md, `DELIVERY_PLAN.md`, fiche, tableau de bord, rapports V6a, V6b1, V6b2.
+2026-10-25 — Décision des états : pour chaque fonction nouvelle du lot, recherche de l'e2e dans `tests/e2e` (126 fichiers) et dans les rapports V6b. E2e réussi (V6b1/V6b2) : séance et compte rendu (`scr-seance-compte-rendu`), partage simple et N+1 (`partage-projet`), Communications (`communications`), rappel (`rappels`), liste à cocher (`checklist`), budget par fichier (`budget-import`), sauvegarde programmée et messages de rotation (`sauvegarde-programmee`), dossier partagé (`documents-dossier-partage`). Sans e2e (aucune occurrence dans `tests/e2e`) : condition « objets liés » (UC-10 passe à « vérifié (Linux) ; condition « objets liés » intégrée (Linux, sans e2e) »), réplication des communications entre deux postes (COM-1b, intégration `communications-deux-postes.test.ts`), empreinte de la source du compte rendu, liste de 200 sauvegardes.
+2026-10-25 — `docs/STATUS.md` : 16 lignes UC (02, 03, 06, 08, 10, 18, 23, 24, 25, 27, 30, 31, 32, 33, 36, 42) précédées d'un paragraphe daté avec preuves et limites du lot ; phrase « Mis à jour le … » complétée ; « Lecture du tableau » recomptée par programme (36 « vérifié », 5 « intégré », 1 « en développement » ; UC-10 ajouté aux lignes à partie intégrée). Un seul état change (UC-10) ; UC-31, UC-36 et UC-42 gardent « intégré (Linux) », « intégré (Linux) » et « en développement ». Commit `0b22c44` (`STATUS.md` seul).
+2026-10-25 — Guide, commit suivant : `etats.md` aligné sur STATUS.md (UC-01, 06, 08, 10, 22, 23, 28, 30, 31 : état recopié ; mentions de UC-06, 10, 22, 28, 31 réalignées) ; référence `0b22c44` dans README.md (date 2026-10-25), `etats.md` et les 14 chapitres ; en-tête du chapitre 03 remis au format contrôlé ; chapitre 15 : en-tête d'état au format contrôlé et réécrit (il disait « pas encore reporté au tableau d'état ») ; citations UC-30 (chapitre 09) et formats R6 (chapitre 10) recopiées de STATUS.md. Relecture adversariale de mon diff (une seule) : un remplacement global avait aussi changé trois références historiques à `afef7f9` (recettes d'agent du 2026-10-07 dans README.md, `etats.md` et le chapitre 13, et un nom de rapport) : rétablies.
+2026-10-25 — `node docs/guide/verifier-guide.mjs` → sortie 0 : « Guide : liens et images valides (119 images citées, 2.71 Mio ; 42 états identiques à STATUS.md ; 45 citations retrouvées ; 25 extraits du produit retrouvés ; référence 0b22c44). » (avant : sortie 1, 13 lignes d'écart.)
+2026-10-25 — `node scripts/controle/check-overlaps.mjs --statique` → sortie 0 : « Bloquants nouveaux (0) », « Bloquants déjà connus (registre) (0) », **Verdict : aucun chevauchement trouvé** ; notes : ATTRIBUTION_DOUBLE STU/DOC-V6 sur `docs/guide/**` (attribution conditionnelle partagée) et CH-104 (UC31.transcription : `src/core/providers/catalog.ts` hors des fichiers attribués à M), déjà listés avant ce lot.
 
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+- Prose des chapitres du guide hors citations (hors « Fichiers attribués ») : le chapitre 09 (fin de la section « capture ») dit encore que « le micro réel et Windows ne sont pas vérifiés » alors que STATUS.md parle maintenant d'un faux périphérique Chromium sous Linux et Windows hébergé ; le propriétaire du guide (S) peut réaligner ce paragraphe. Le guide n'a pas de texte nouveau pour les fonctions du lot en dehors des chapitres 08, 13 et 15 déjà écrits par leurs chantiers.
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 
