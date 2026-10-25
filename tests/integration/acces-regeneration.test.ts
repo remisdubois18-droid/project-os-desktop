@@ -449,6 +449,31 @@ describe('uc08-REGEN — raccourci « lecteur de tout l’espace » : seule une 
     expect(out).toEqual({ other: 'FORBIDDEN', 'other+lit': 'ok', unknown: 'FORBIDDEN' });
   }, 300_000);
 
+  it('deux décisions d’un autre projet désignées (fiche, puis document), lecture d’un seul objet : refusée quel que soit l’objet lu, même réponse ; les deux lus : acceptée', async () => {
+    // Relecture de REGEN-f (mineur S4) : le raccourci décidé sur le premier identifiant désigné hors du projet, au lieu de
+    // la sentinelle, s'ouvrirait pour qui lit ce seul objet (portée objet) et accepterait le second sans le décider.
+    const out: Record<string, string> = {};
+    for (const reads of ['premier', 'second', 'les deux'] as const) {
+      env?.cleanup();
+      const s = await setup({ sheetRef: true, docRef: 'other', noSecret: true });
+      const db = s.app.requireSession().db;
+      // Premier identifiant désigné (emplacement « responsable », avant « redacteur ») : une décision de « Autre » posée
+      // dans le champ « référence » de la fiche ; second : la décision de « Autre » que désigne le document.
+      const first = (await s.app.call('items.create', { projectId: s.otherProjectId!, typeKey: 'decision', title: `Décision ${SECRET_SHEET}` })).id;
+      db.run("UPDATE projects SET fields = json_set(fields, '$.ref_decision', ?) WHERE id = ?", first, s.projectId);
+      const second = db.get<{ id: string }>("SELECT json_extract(fields, '$.dec') AS id FROM items WHERE id = ?", s.docId)!.id;
+      expect(db.get<{ project_id: string }>('SELECT project_id FROM items WHERE id = ?', second)!.project_id).toBe(s.otherProjectId);
+      const object = (objectId: string): AccessPermission => ({ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'object', objectId } });
+      const objects = reads === 'premier' ? [first] : reads === 'second' ? [second] : [first, second];
+      const r = await attempt(s, 'Obj', [readProject, readType('note'), readType('action'), writeType('note'), ...objects.map(object)]);
+      out[reads] = JSON.stringify(r.result);
+      if (!r.result.ok) expect(r.after).toBe(r.before);
+    }
+    expect(JSON.parse(out.premier!)).toEqual(expectedRefusal('Obj'));
+    expect(out.second).toBe(out.premier);
+    expect(JSON.parse(out['les deux']!)).toEqual({ ok: true });
+  }, 300_000);
+
   it('la sentinelle du raccourci ne peut être aucun identifiant valide (plus de 64 caractères, refusée par idSchema)', () => {
     expect(UNRESOLVED_REFERENCE.length).toBeGreaterThan(64);
     expect(idSchema.safeParse(UNRESOLVED_REFERENCE).success).toBe(false);
