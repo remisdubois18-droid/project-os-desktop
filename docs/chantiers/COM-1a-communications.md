@@ -38,6 +38,8 @@ Décisions par défaut retenues (non bloquantes) : `project_id` nullable dans la
 
 2026-10-25 — Fiche écrite par ORCH (moment A ; mission corrigée par la contre-revue indépendante). Passages accordés (P-6) sur les fichiers de chantiers à l'arrêt ou sans branche poussée ; P1a (en cours) partage `catalog.ts`, `CONTRACTS.md`, `migrations-frozen.test.ts` : sérialisation à l'intégration par la coordination.
 
+2026-10-25 — COM-1a, commit 1 : noyau pur `src/core/communications/` (modèle, variables, contexte depuis `computeCockpit`, 4 rendus, 6 standards) ; `tests/unit/communications.test.ts` 19 essais verts, tsc noeud et `lint:boundaries` propres.
+
 ## Demandes au coordinateur
 
 (aucune)
