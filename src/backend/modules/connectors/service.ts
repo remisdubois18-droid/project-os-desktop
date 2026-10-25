@@ -1035,6 +1035,13 @@ export class ConnectorService {
       }
       const remote = p.remote ? { ...p.remote, url: p.remote.url.trim() } : this.remoteOf(r);
       const previousRemote = this.remoteOf(r);
+      // Genre d'une connexion déjà synchronisée (D-CF-12 ; CF-Ta, relecture 2 de la construction, défaut 1) : une source garde
+      // ses bases en empreinte, un fichier en clair ; passer de l'un à l'autre ferait comparer des valeurs à des empreintes
+      // (« tout a changé »). Même règle que le sens et le type d'un agenda.
+      if (isSourceKind(previousRemote?.kind) !== isSourceKind(remote?.kind) &&
+        (this.lastSync(r.id, 'applied') || this.s.db.get('SELECT 1 FROM connector_links WHERE connection_id = ? LIMIT 1', r.id))) {
+        throw new PosError('VALIDATION', 'Le genre d’une connexion déjà synchronisée ne change pas (source d’enregistrements ou fichier) : créez une nouvelle connexion.');
+      }
       // Le secret ne suit jamais un changement d'hôte (ou d'identifiant) sans être ressaisi (revue du moment C, m2).
       dropSecret = !!previousRemote && !!remote && (originOf(previousRemote.url) !== originOf(remote.url) || accountOf(previousRemote) !== accountOf(remote));
       // Règle d'usage (tranche CF0) sur les valeurs **après fusion** avec la connexion rangée : une modification qui

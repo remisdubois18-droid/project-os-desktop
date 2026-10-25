@@ -4,7 +4,8 @@
  * connexion, rangée au coffre du poste ; le planificateur compare des empreintes ; chaque état du coffre a son issue
  * (verrouillé, hors service, clé illisible, coffre illisible, clé présente mais qui n'est pas celle des liens — T-5 e et
  * T-5 f, avec le `VaultManager` du produit), jamais une comparaison silencieuse. Hors des sources
- * (tableur local, fichier WebDAV, agenda ICS entrant), rien ne change et le marqueur `hmac1:` n'est jamais lu (T-6 c).
+ * (tableur local, fichier WebDAV, agenda ICS entrant), rien ne change et le marqueur `hmac1:` n'est jamais lu (T-6 c) ; le
+ * genre d'une connexion déjà synchronisée ne passe ni de source à fichier ni de fichier à source (T-7).
  *
  * Coffre de l'essai : les classes du produit, sans remplacer `get` ni `set` — `DelegatingSecretStore` autour d'un
  * `MemorySecretStore`, dont le coffre actif est changé comme en session (`AppVaultSecretStore` créé puis verrouillé,
@@ -12,6 +13,7 @@
  * Source : serveur REST simulé, profil générique, descripteur injecté comme dans `connectors-rest.test.ts` (aucune entrée
  * de source n'est activable dans la version).
  */
+import { createHmac } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -151,6 +153,36 @@ describe('CF-Ta : trace sans valeur reçue (D-CF-12)', () => {
     const text = JSON.stringify(db().get<Record<string, unknown>>('SELECT * FROM connector_syncs WHERE id = ?', s.id));
     expect({ ancien: text.includes(`${SENT}-P`), nouveau: text.includes(`${SENT}-Q`) }).toEqual({ ancien: false, nouveau: false });
   });
+
+  it('T-1 d : conflit d’une source tranché « source » → la trace ne garde ni la valeur locale ni la valeur reçue', async () => {
+    g.rest!.issues.push(...genericIssues(1));
+    const id = await createSource();
+    await sync(id);
+    const item = (await g.app.call('items.list', { projectId: g.projectId }))[0]!;
+    await g.app.call('items.update', { id: item.id, rev: item.rev, title: `Local ${SENT}-L` });
+    g.rest!.issues[0]!.title = `Distant ${SENT}-D`;
+    const a = await g.app.call('connectors.analyse', { id });
+    const c = a.rows[0]!.changes.find((x) => x.target === 'title')!;
+    expect(c.direction).toBe('conflict');
+    const s = await sync(id, { conflicts: { [c.conflictId!]: 'file' } } as SyncChoices);
+    const d = await g.app.call('connectors.getSync', { id: s.id });
+    expect(d.rows[0]!.changes.find((x) => x.target === 'title')!.direction).toBe('conflict');
+    const text = JSON.stringify(db().get<Record<string, unknown>>('SELECT * FROM connector_syncs WHERE id = ?', s.id));
+    expect({ local: text.includes(`${SENT}-L`), distant: text.includes(`${SENT}-D`) }).toEqual({ local: false, distant: false });
+  });
+
+  it('T-1 e : statut changé dans l’outil (opened → closed) → la trace ne garde pas le statut visé (state nul)', async () => {
+    g.rest!.issues.push(...genericIssues(1));
+    const id = await createSource();
+    await sync(id);
+    g.rest!.issues[0]!.state = 'closed';
+    const a = await g.app.call('connectors.analyse', { id });
+    expect(a.rows[0]!.state).not.toBeNull(); // l'analyse montre la transition (écran, hors de la question)
+    const s = await sync(id);
+    const d = await g.app.call('connectors.getSync', { id: s.id });
+    expect(d.rows.map((r) => r.status)).toEqual(['update']);
+    expect(d.rows.map((r) => r.state)).toEqual([null]);
+  });
 });
 
 describe('CF-Ta : base des liens en empreinte, comparaison par empreintes', () => {
@@ -239,6 +271,18 @@ describe('CF-Ta : base des liens en empreinte, comparaison par empreintes', () =
     const k2 = g.secrets.get(name);
     expect(k2).toMatch(/^[A-Za-z0-9_-]{43}$/);
     expect(k2).not.toBe(k1);
+  });
+
+  it('T-4 f : identifiant de clé = HMAC(clé, « project-os/link-key-id »), jamais un morceau de la clé', async () => {
+    g.rest!.issues.push(...genericIssues(1));
+    const id = await createSource();
+    await sync(id);
+    const k = g.secrets.get(`connectors/${id}.link-key`)!;
+    const kid = createHmac('sha256', k).update('project-os/link-key-id').digest('base64url').slice(0, 8);
+    const vals = bases(id).flatMap((b) => Object.values(JSON.parse(b) as Record<string, string>));
+    expect(vals.length).toBeGreaterThan(0);
+    expect(vals.every((v) => v.startsWith(`hmac1:${kid}:`))).toBe(true);
+    expect(vals.some((v) => v.includes(k.slice(0, 8)))).toBe(false);
   });
 
   it('T-4 d : première analyse dont la lecture échoue (jeton absent) → problème montré, aucune clé tirée', async () => {
@@ -367,6 +411,61 @@ describe('CF-Ta : clé présente mais qui n’est pas celle des liens (VaultMana
     const { id, mgr } = await keyAThenLinksUnderB();
     mgr.forget();
     await refusedAsForeignKey(id, mgr);
+  });
+});
+
+describe('CF-Ta : genre d’une connexion déjà synchronisée (source ↔ fichier)', () => {
+  const davSheet = (name: string) => ({
+    remote: { kind: 'webdav' as const, url: `${g.dav.url}/dav/${name}`, auth: 'none' as const },
+    spreadsheet: { typeKey: 'action', idColumn: 'Référence', fields: [{ target: 'title' as const, column: 'Titre', master: 'file' as const }] },
+  });
+  const tryUpdate = (p: Record<string, unknown>) =>
+    g.app.call('connectors.update', p as never).then(
+      () => ({ refused: false as const }),
+      (e: { code?: string; message?: string }) => ({ refused: true as const, code: e.code, message: e.message }),
+    );
+
+  it('T-7 : source synchronisée changée en fichier WebDAV par connectors.update → refus VALIDATION, connexion et liens inchangés', async () => {
+    g.rest!.issues.push(...genericIssues(1));
+    const id = await createSource({ auth: 'none' });
+    await sync(id);
+    g.dav.set({ auth: null });
+    g.dav.put('/dav/t7.csv', CSV_BOM + csvLines([['Référence', 'Titre'], ['1', 'Ticket 1 renommé dans le fichier']]));
+    const c = await g.app.call('connectors.get', { id });
+    const before = state(id);
+    const r = await tryUpdate({ id, rev: c.rev, ...davSheet('t7.csv') });
+    expect(r).toMatchObject({ refused: true, code: 'VALIDATION', message: expect.stringMatching(/genre d’une connexion déjà synchronisée/) });
+    expect((await g.app.call('connectors.get', { id })).remote?.kind).toBe('rest');
+    expect(state(id)).toEqual(before);
+    const a = await g.app.call('connectors.analyse', { id });
+    expect([a.problems, a.rows.map((x) => x.status)]).toEqual([[], ['unchanged']]);
+  });
+
+  it('T-7 b : fichier WebDAV synchronisé changé en source par connectors.update → refus VALIDATION, base en clair inchangée', async () => {
+    g.dav.set({ auth: null });
+    g.dav.put('/dav/t7b.csv', CSV_BOM + csvLines([['Référence', 'Titre'], ['', `Ligne ${SENT}-W`]]));
+    const f = await g.app.call('connectors.create', { projectId: g.projectId, kind: 'spreadsheet', label: 'Partagé', ...davSheet('t7b.csv') });
+    await sync(f.id);
+    const before = state(f.id);
+    expect(before.bases.some((b) => b.includes(`${SENT}-W`))).toBe(true);
+    const src = sourceCreateRequest({
+      projectId: g.projectId, label: 'Partagé', typeKey: 'action', kind: 'rest', url: g.rest!.base, auth: 'none',
+      source: { descriptor: GENERIC_DESCRIPTOR.id, version: 1, params: { projet: GENERIC_PROJECT } },
+      fields: [{ target: 'title', column: 'Titre' }],
+    });
+    const c = await g.app.call('connectors.get', { id: f.id });
+    const r = await tryUpdate({ id: f.id, rev: c.rev, remote: src.remote, spreadsheet: src.spreadsheet });
+    expect(r).toMatchObject({ refused: true, code: 'VALIDATION', message: expect.stringMatching(/genre d’une connexion déjà synchronisée/) });
+    expect((await g.app.call('connectors.get', { id: f.id })).remote?.kind).toBe('webdav');
+    expect(state(f.id)).toEqual(before);
+    expect(linkKeys()).toEqual([]);
+  });
+
+  it('T-7 c : source jamais synchronisée changée en fichier WebDAV → acceptée (aucun lien, aucune base à relire)', async () => {
+    const id = await createSource({ auth: 'none' });
+    const c = await g.app.call('connectors.get', { id });
+    expect(await tryUpdate({ id, rev: c.rev, ...davSheet('t7c.csv') })).toEqual({ refused: false });
+    expect((await g.app.call('connectors.get', { id })).remote?.kind).toBe('webdav');
   });
 });
 
