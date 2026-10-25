@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SqliteDb } from '../../src/backend/db/sqlite';
-import { requireFilesOnDisk } from '../../src/backend/workspace/integrity';
+import { requiredFiles, requireFilesOnDisk } from '../../src/backend/workspace/integrity';
 import { ZipReader, ZipWriter } from '../../src/backend/util/zip';
 import { BACKUP_MANIFEST_ENTRY, DB_ENTRY } from '../../src/core/backup/format';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -126,6 +126,26 @@ describe('ARCH-001 : intégrité référentielle et fichiers conservés', () => 
     await app.call('workspace.open', { directory: restored });
     expect(await app.call('items.get', { id: item.id })).toMatchObject({ title: item.title, fields: item.fields });
     expect(readFileSync(join(restored, versionPath))).toEqual(sourceBytes);
+  });
+
+  it('documents rangés hors de l’espace (P4B) : écartés du contrôle, seulement ceux du dossier réglé ou notés par une sauvegarde', () => {
+    const db = new SqliteDb(':memory:');
+    try {
+      db.exec(`CREATE TABLE document_versions(relative_path TEXT, sha256 TEXT, size INTEGER);
+        CREATE TABLE document_template_versions(relative_path TEXT, sha256 TEXT, size INTEGER);
+        CREATE TABLE import_batches(stored_path TEXT, file_sha256 TEXT, size INTEGER);`);
+      db.run('INSERT INTO document_versions VALUES (?, ?, ?)', 'files/documents/d1/versions/v1.docx', '0'.repeat(64), 10);
+      db.run('INSERT INTO document_template_versions VALUES (?, ?, ?)', 'files/documents/modeles/m1/v1.docx', '1'.repeat(64), 10);
+      db.run('INSERT INTO import_batches VALUES (?, ?, ?)', 'files/imports/lot.zip', '2'.repeat(64), 10);
+      expect(() => requireFilesOnDisk(db, env.root)).toThrow(/fichier conservé.*absent/);
+      // Dossier réglé : les documents ne sont plus exigés dans l'espace, mais un fichier d'import manquant l'est toujours.
+      expect(requiredFiles(db, true).map((f) => f.table)).toEqual(['import_batches']);
+      expect(() => requireFilesOnDisk(db, env.root, true)).toThrow(/fichier conservé.*absent/);
+      db.run('DELETE FROM import_batches');
+      expect(() => requireFilesOnDisk(db, env.root, true)).not.toThrow();
+      // Liste notée par une sauvegarde : seuls ces chemins-là sont écartés.
+      expect(requiredFiles(db, new Set(['files/documents/d1/versions/v1.docx'])).map((f) => f.path)).toEqual(['files/documents/modeles/m1/v1.docx']);
+    } finally { db.close(); }
   });
 
   it('ne réclame pas un audio déjà purgé ni le contenu d’un partage distant', () => {
