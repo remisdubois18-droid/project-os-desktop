@@ -69,6 +69,10 @@ n'apparaissent qu'à l'ouverture du logiciel). Ni le catalogue UC-01 à UC-42 ni
 Pistes économiques [P] : relances et alertes rédigées dans l'espace « Communications » ; notification de bureau au lancement pour les
 éléments en retard ; liste de cases à cocher libre sur une action.
 
+| RC-15 | Pistes rappels | « oui je pense qu'il faut le rajouter et on aura tout je pense. » (relances et alertes dans « Communications », notification de bureau au lancement pour les retards, liste de cases à cocher libre sur une action) |
+
+Lecture [C] : les trois pistes entrent dans le périmètre de la v1 ; plan et coûts dans `docs/revue/PLAN_V1_RECADREE_2026-10-25.md`.
+
 Lecture [C] : famille budget, achats et ressources ajoutée à la liste (voie fichiers recommandée) ; famille « messagerie, agenda, équipes » retirée (la communication à copier-coller la remplace, plus d'OAuth à construire) ; famille « portefeuille » retirée de la liste des connecteurs ; règle de tri écrite dans la liste.
 
 ## 4. Questions ouvertes
