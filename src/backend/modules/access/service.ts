@@ -414,6 +414,8 @@ const FULL_VIEW_WRITES: Readonly<Record<string, string>> = {
   'phases.decide': 'décider un jalon',
   'projects.close': 'clôturer le projet',
   'baselines.capture': 'prendre une référence',
+  'projects.migrate': 'changer la méthode du projet',
+  'projects.revertMigration': 'annuler le changement de méthode',
 };
 
 export class AccessService {
