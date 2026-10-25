@@ -137,4 +137,48 @@ describe('P1a : partage simple d’un projet sur deux postes et un point', () =>
     // Max, nouveau propriétaire, gère maintenant la liste depuis son poste.
     expect((await w.m.x.call('access.projectShares', { projectId: created.id })).ownerId).toBe(w.max.id);
   }, 180_000);
+
+  it('P1b : le N+1 reçoit et lit le projet de son équipe sur son poste, sans pouvoir y écrire ; retiré du N+1, il le perd partout', async () => {
+    const w = await world();
+    const ACCOUNTS = (x: BackendApp) => x.requireSession().db.all<{ id: string; manager_id: string | null }>('SELECT id, manager_id FROM access_accounts ORDER BY id');
+    const refusedHere = async (p: Promise<unknown>) => expect(p).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    // L'administratrice (poste A) fait de Max le N+1 de Nina ; le lien est une opération répliquée comme les autres.
+    await w.a.call('access.updateAccount', { id: w.nina.id, rev: w.nina.rev, managerId: w.max.id });
+    expect(await w.a.call('sync.syncNow')).toMatchObject({ ok: true, receivedFailed: 0 });
+    // Nina crée son projet et y met une tâche ; Max (poste M) le reçoit parce que Nina est dans son équipe.
+    const created = await w.n.x.call('projects.create', { name: 'Projet de Nina', methodKey: 'builtin.simple' });
+    const task = await w.n.x.call('items.create', { projectId: created.id, typeKey: 'action', title: 'Tâche de Nina' });
+    expect(await w.n.x.call('sync.syncNow')).toMatchObject({ ok: true, receivedFailed: 0 });
+    for (const s of [w.n.x, w.m.x]) {
+      const run = await s.call('sync.syncNow');
+      expect(run).toMatchObject({ ok: true, receivedFailed: 0 });
+      expect(run.realigned ?? false).toBe(false);
+      expect(failedHere(s)).toEqual([]);
+    }
+    expect(ACCOUNTS(w.m.x)).toEqual(ACCOUNTS(w.p));
+    expect(ACCOUNTS(w.n.x)).toEqual(ACCOUNTS(w.p));
+    expect(ACCOUNTS(w.p).find((r) => r.id === w.nina.id)?.manager_id).toBe(w.max.id);
+    // Poste de Max : le projet est là, il le lit, il n'écrit rien (et aucune attribution n'a été créée pour lui).
+    expect((await w.m.x.call('projects.list')).map((p) => p.name)).toEqual(['Projet de Nina']);
+    expect((await w.m.x.call('items.list', { projectId: created.id })).map((i) => i.title)).toEqual(['Tâche de Nina']);
+    await refusedHere(w.m.x.call('items.create', { projectId: created.id, typeKey: 'action', title: 'Intrus' }));
+    await refusedHere(w.m.x.call('items.update', { id: task.id, rev: task.rev, title: 'Réécrit' }));
+    await refusedHere(w.m.x.call('access.shareProject', { projectId: created.id, accountId: w.max.id, level: 'write' }));
+    expect(PROJECT_ROWS(w.m.x).filter((r) => r.account_id === w.max.id)).toEqual([]);
+    expect(PROJECT_ROWS(w.m.x)).toEqual(PROJECT_ROWS(w.p));
+    // Rien écrit côté Max : le point n'a reçu aucune opération de son poste.
+    expect(await w.m.x.call('sync.syncNow')).toMatchObject({ ok: true, sent: 0, receivedFailed: 0 });
+
+    // Retiré du N+1 sur le poste A : Max perd la lecture sur son poste après synchronisation, sans divergence.
+    const nina = (await w.a.call('access.accounts')).find((a) => a.id === w.nina.id)!;
+    await w.a.call('access.updateAccount', { id: nina.id, rev: nina.rev, managerId: null });
+    expect(await w.a.call('sync.syncNow')).toMatchObject({ ok: true, receivedFailed: 0 });
+    const after = await w.m.x.call('sync.syncNow');
+    expect(after).toMatchObject({ ok: true, receivedFailed: 0 });
+    expect(failedHere(w.m.x)).toEqual([]);
+    expect(ACCOUNTS(w.m.x)).toEqual(ACCOUNTS(w.p));
+    expect(await w.m.x.call('projects.list')).toEqual([]);
+    await refusedHere(w.m.x.call('projects.get', { id: created.id }));
+    await refusedHere(w.m.x.call('items.list', { projectId: created.id }));
+  }, 180_000);
 });

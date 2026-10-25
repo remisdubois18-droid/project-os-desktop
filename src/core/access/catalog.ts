@@ -679,6 +679,8 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'access.projectShares': a('Voir qui a accès à un projet', 'access', project()),
   'access.shareProject': a('Partager un projet (Lecture ou Modification)', 'access', project()),
   'access.transferProjectOwner': a('Changer le propriétaire d’un projet', 'access', project()),
+  // Projets sans propriétaire actif (P1b) : liste d'administration, cible = l'espace ; appelle ensuite le transfert existant.
+  'access.ownerlessProjects': a('Lister les projets sans propriétaire actif', 'access'),
 
   /* ---------------------------------------------------------------- Communications (COM-1a) : lecture / modification du projet */
   'communications.list': r('Lire les communications du projet', 'communications', project()),

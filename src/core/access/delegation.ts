@@ -8,6 +8,7 @@ import type { AccessPermission, AccessScope, CapabilitySelector } from '../contr
 import type { Condition } from '../contracts/method';
 import type { CapabilityRule } from './catalog';
 import { intersectScope, scopeText, selectorCovers, selectorText, type AccessState, type EffectiveScope, type ProjectNames } from './decision';
+import { MANAGER_READ_PERMISSIONS } from './sharing';
 import type { TargetLookup } from './targets';
 
 /** Permission telle qu'elle s'appliquerait (portée effective, après l'éventuelle attribution). */
@@ -29,6 +30,10 @@ export function heldPermissions(state: AccessState, accountId: string): Held[] {
       const scope = intersectScope(asg.scope, p.scope);
       if (scope) out.push({ grant: p.grant, scope, rule: p.rule ?? null });
     }
+  }
+  for (const d of state.derivedReads ?? []) {
+    if (d.accountId !== accountId) continue;
+    for (const p of MANAGER_READ_PERMISSIONS) out.push({ grant: p.grant, scope: { kind: 'project', projectId: d.projectId }, rule: null });
   }
   return out;
 }

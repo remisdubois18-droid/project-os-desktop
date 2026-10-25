@@ -125,7 +125,7 @@ ce contrôle. Les lettres de modules de planification de `docs/ANALYSE.md` §4 n
 | P1a-fix | Plan v1 : Essais d’accès en échec après P1a + P3a : retard de test ou régression ? | `claude/p1a-fix-essais-acces` | `docs/chantiers/P1a-fix-essais-acces.md` | clos | Lancé le 2026-10-25 par ORCH (moment A). Base `claude/scr-integration`. |
 | F6 | Plan v1 : Essais et libellés en retard après P1a et COM-1a | `claude/f6-retards-tests-libelles` | `docs/chantiers/F6-retards-tests-libelles.md` | clos | Lancé le 2026-10-25 par ORCH (moment A). Base `claude/scr-integration`. |
 | COM-1b | Plan v1 : Communications : réplication entre postes et bibliothèque standard complète | `claude/com-1b-communications-suite` | `docs/chantiers/COM-1b-communications-suite.md` | clos | Lancé le 2026-10-25 par ORCH (moment A). Base `claude/scr-integration`. |
-| P1b | Plan v1 : Responsable N+1 (lecture seule), guide du partage, projets sans propriétaire actif | `claude/p1b-n-plus-un` | `docs/chantiers/P1b-n-plus-un.md` | actif | Lancé le 2026-10-25 par ORCH (moment A). Base `claude/scr-integration`. |
+| P1b | Plan v1 : Responsable N+1 (lecture seule), guide du partage, projets sans propriétaire actif | `claude/p1b-n-plus-un` | `docs/chantiers/P1b-n-plus-un.md` | clos | Lancé le 2026-10-25 par ORCH (moment A). Base `claude/scr-integration`. |
 
 ## Responsabilités
 
