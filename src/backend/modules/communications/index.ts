@@ -3,7 +3,9 @@
  * Migrations : identifiants `communications.NNNN_nom`. Méthodes d'API : `communications.*` (contrat :
  * src/core/contracts/api/communications.ts). La copie dans le presse-papiers (`communications.copy`) n'existe que dans
  * le processus principal, qui remplace ici le gestionnaire par l'implémentation native (src/main/shell-handlers.ts).
- * Réplication non déclarée en COM-1a : les communications restent propres au poste (limite écrite dans la fiche).
+ * Réplication (COM-1b, décision de coordination RC-7) : la table `communications` suit le projet entre les postes, portée
+ * projet ; `create`, `copyStandard`, `update` et `archive` sont captées et rejouées (identifiant imposé au rejeu par
+ * `newEntityId()`, heure et auteur de l'opération). `communications.copy` (presse-papiers) est une lecture : jamais captée.
  */
 import type { CommunicationsApi } from '../../../core/contracts/api';
 import { PosError } from '../../../core/contracts/errors';
@@ -29,4 +31,6 @@ export const communicationsModule: BackendModule = {
   id: 'communications',
   migrations: communicationsMigrations,
   createHandlers: createCommunicationsHandlers,
+  replication: { replicatedTables: ['communications'] },
+  tableScopes: { communications: { kind: 'project', project: { column: 'project_id' } } },
 };
