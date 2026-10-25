@@ -88,7 +88,11 @@ describe('SEC-2f — nom d’un projet listé affiché dans l’aperçu d’impo
     const actions = { kind: 'type' as const, typeKey: 'action', projectId: s.alpha.id };
     const ivy = await member(s.app, s.owner.id, 'Ivy', [...IMPORTS_ONLY, { grant: READ, scope: actions }, { grant: WRITE, scope: actions }]);
     const kim = await member(s.app, s.owner.id, 'Kim', [...IMPORTS_ONLY, { grant: READ, scope: { kind: 'object', objectId: s.action.id } }]);
-    for (const acc of [ivy, kim]) {
+    // Tia : lit (capacité `items.get`) et écrit les actions d'Alpha, sans la capacité « Lister les projets ». Depuis P1a (RC-16)
+    // `projects.list` est permise à tout compte actif et rend les projets dont le compte lit un objet : Alpha est listé, le nom
+    // est montré (SEC-9 : nom montré ⟺ listé), la fiche reste refusée.
+    const tia = await member(s.app, s.owner.id, 'Tia', [...IMPORTS_ONLY, cap('items.get', actions), { grant: WRITE, scope: actions }]);
+    for (const acc of [ivy, kim, tia]) {
       await as(s.app, acc.id);
       const v = await look(s.app, s.alpha.id, s.params);
       expect({ listed: v.listed, opens: v.opens }).toEqual({ listed: true, opens: false });
@@ -121,15 +125,9 @@ describe('SEC-2f — nom d’un projet listé affiché dans l’aperçu d’impo
     const rob = await member(s.app, s.owner.id, 'Rob', [...IMPORTS_ONLY, cap('projects.list'), { grant: READ, scope: WS, rule: { op: 'eq', field: 'title', value: 'Action SECRET-ACTION' } }]);
     // Pia : lit tous les objets d'Alpha (capacité `items.get` de portée projet) sans « Lire un projet ».
     const pia = await member(s.app, s.owner.id, 'Pia', [...IMPORTS_ONLY, cap('projects.list'), cap('items.get', { kind: 'project', projectId: s.alpha.id })]);
-    // Tia : lit (capacité `items.get`) et écrit les actions d'Alpha, sans « Lister les projets » : aucune liste.
-    // Point ouvert P-2 (module `access`, hors zone) : SANS l'écriture, le refus de simulation de la ligne nomme Alpha
-    // (`listsProject` ne demande pas « Lister les projets ») alors que `projects.list` lui est refusée et que
-    // `project.name` est neutre ; l'écriture accordée ici isole la règle du module.
-    const tiaActions = { kind: 'type' as const, typeKey: 'action', projectId: s.alpha.id };
-    const tia = await member(s.app, s.owner.id, 'Tia', [...IMPORTS_ONLY, cap('items.get', tiaActions), { grant: WRITE, scope: tiaActions }]);
-    const expected = { ole: [false, false], ned: [false, false], dee: [false, false], rob: [false, false], pia: [false, false], tia: [false, false] };
+    const expected = { ole: [false, false], ned: [false, false], dee: [false, false], rob: [false, false], pia: [false, false] };
     const seen: Record<string, [boolean, boolean]> = {};
-    for (const [n, acc] of Object.entries({ ole, ned, dee, rob, pia, tia })) {
+    for (const [n, acc] of Object.entries({ ole, ned, dee, rob, pia })) {
       await as(s.app, acc.id);
       const v = await look(s.app, s.alpha.id, s.params);
       seen[n] = [v.listed, v.opens];
@@ -215,12 +213,13 @@ describe('SEC-2f — nom d’un projet listé affiché dans l’aperçu d’impo
     expect(await s.app.call('imports.preview', s.params)).toEqual(s.individual);
   }, 60_000);
 
-  it('fiche lue sans « Lister les projets » → nom montré (règle SEC-2e inchangée : projects.get rend déjà le nom)', async () => {
+  it('fiche lue sans la capacité « Lister les projets » → listé (RC-16), nom montré (règle SEC-2e inchangée : projects.get rend déjà le nom)', async () => {
     const s = await setup();
     const quinn = await member(s.app, s.owner.id, 'Quinn', [...IMPORTS_ONLY, cap('projects.get', { kind: 'project', projectId: s.alpha.id })]);
     await as(s.app, quinn.id);
     const v = await look(s.app, s.alpha.id, s.params);
-    expect({ listed: v.listed, opens: v.opens }).toEqual({ listed: false, opens: true });
+    // RC-16 : « Lister les projets » est permise à tout compte actif ; la fiche lue rend Alpha listé.
+    expect({ listed: v.listed, opens: v.opens }).toEqual({ listed: true, opens: true });
     expect((await s.app.call('projects.get', { id: s.alpha.id })).project.name).toBe(`Alpha ${SECRET}`);
     expect(v.preview.project).toEqual(s.individual.project);
   }, 60_000);

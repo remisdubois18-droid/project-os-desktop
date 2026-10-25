@@ -1,10 +1,11 @@
 /**
  * Chantier K — comptes, rôles et permissions (UC-36) dans l'application assemblée (Electron réel) : passage en équipe
  * → rôle personnalisé (copie d'un préréglage, puis modifié) → attribution par projet → changement de compte → action
- * permise → action refusée avec message clair → aperçu des permissions → relance : état conservé.
+ * permise → action refusée avec message clair (suppression d'un objet ; la création de projet est permise depuis RC-16) → aperçu des permissions → relance : état conservé.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
+import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
 
 const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
@@ -85,29 +86,42 @@ test('espace d’équipe : rôle personnalisé, attribution, changement de compt
   await expect(dialog).toBeHidden();
   await expect(page.locator('.view-list')).toContainText('Action de Bob');
 
-  // Action refusée : créer un projet, avec un message qui dit quelle permission manque.
+  // RC-16 : « Créer un projet » est permis à tout compte actif ; Bob crée son projet et n'obtient rien sur les autres.
   await nav(page, 'Projets');
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Méthode simple/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
-  await page.getByLabel('Nom du projet').fill('Refusé');
+  await page.getByLabel('Nom du projet').fill('Projet de Bob');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  const refusal = page.getByRole('dialog').getByRole('alert');
-  await expect(refusal).toContainText('Opération refusée : le compte « Bob » n’a pas la permission « Créer un projet » (projects.create)');
-  await shot(page, 'access-02-refus');
-  await page.keyboard.press('Escape');
-  // Saisie modifiée : Échap ouvre la garde de sortie ; abandonner ferme l'assistant.
-  await page.getByRole('dialog', { name: 'Quitter sans enregistrer ?' }).getByRole('button', { name: 'Abandonner les modifications' }).click();
-  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(page.getByRole('heading', { name: /Projet de Bob/ })).toBeVisible();
+
+  // Action refusée : supprimer un objet d'Alpha (Bob n'y a que « Créer un objet »), avec un message qui dit quelle permission manque.
+  const refusal = await page.evaluate(async () => {
+    const b = (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs;
+    const projects = await b.invoke('projects.list', undefined);
+    if (!projects.ok) return `projects.list : ${projects.error.message}`;
+    const alpha = (projects.data as { id: string; name: string }[]).find((p) => p.name === 'Alpha');
+    if (!alpha) return 'Alpha absent de la liste';
+    const items = await b.invoke('items.list', { projectId: alpha.id } as never);
+    if (!items.ok) return `items.list : ${items.error.message}`;
+    const mine = (items.data as { id: string; rev: number; title: string }[]).find((i) => i.title === 'Action de Bob');
+    if (!mine) return 'Action de Bob absente';
+    const r = await b.invoke('items.delete', { id: mine.id, rev: mine.rev } as never);
+    return r.ok ? 'SUPPRIMÉ' : r.error.message;
+  });
+  expect(refusal).toContain('Opération refusée : le compte « Bob » n’a pas la permission « Supprimer un objet » (items.delete)');
 
   // Aperçu de ses permissions : le pourquoi.
   await nav(page, 'Membres et rôles');
   const table = page.getByRole('table', { name: 'Permissions effectives' });
-  await expect(table.locator('tr[data-method="projects.create"]')).toContainText('refusée');
+  await expect(table.locator('tr[data-method="projects.create"]')).toContainText('accordée');
   await expect(table.locator('tr[data-method="items.create"]')).toContainText('le projet « Alpha »');
   await page.getByLabel('Pour', { exact: true }).selectOption({ label: 'Projet « Alpha »' });
   await expect(table.locator('tr[data-method="items.create"]')).toContainText('accordée');
   await expect(table.locator('tr[data-method="items.create"]')).toContainText('rôle « Lecteur contributeur »');
+  // Suppression : accordée seulement sur le projet de Bob, pas sur Alpha (le refus réel est prouvé plus haut).
+  await expect(table.locator('tr[data-method="items.delete"]')).toContainText('accordée ailleurs ou sous condition');
+  await expect(table.locator('tr[data-method="items.delete"]')).toContainText('seulement pour le projet « Projet de Bob »');
   // Règles et limites du contrôle, affichées avec l'aperçu (revue R1-K-12).
   await page.getByText('Règles et limites du contrôle des droits').click();
   await expect(page.locator('.access-notices')).toContainText('Pas d’élévation de privilèges');
@@ -119,7 +133,7 @@ test('espace d’équipe : rôle personnalisé, attribution, changement de compt
   ({ app, page } = await launch(s));
   await nav(page, 'Membres et rôles');
   await expect(page.getByTestId('access-current-account')).toHaveText('Bob');
-  await expect(page.getByRole('table', { name: 'Permissions effectives' }).locator('tr[data-method="projects.create"]')).toContainText('refusée');
+  await expect(page.getByRole('table', { name: 'Permissions effectives' }).locator('tr[data-method="projects.create"]')).toContainText('accordée');
 
   // Retour au compte administrateur : le refus est tracé dans le journal (libellé et sujet lisibles, demande K-1 ;
   // assertions adaptées par la coordination à l'intégration de K).
@@ -127,11 +141,11 @@ test('espace d’équipe : rôle personnalisé, attribution, changement de compt
   await page.getByRole('button', { name: 'Utiliser ce compte' }).click();
   await expect(page.getByTestId('access-current-account')).toHaveText('Camille Test');
   await nav(page, 'Journal');
-  const row = page.getByRole('row').filter({ hasText: 'Refus d’accès · Refus : « Créer un projet » (projects.create)' });
+  const row = page.getByRole('row').filter({ hasText: 'Refus d’accès · Refus : « Supprimer un objet » (items.delete)' });
   await expect(row).toContainText('Bob');
   await expect(row).toContainText('Comptes et droits');
   await row.getByRole('button', { name: /Détail/ }).click();
-  await expect(page.locator('.history-audit-detail')).toContainText('Refus : « Créer un projet » (projects.create) pour le compte « Bob »');
+  await expect(page.locator('.history-audit-detail')).toContainText('Refus : « Supprimer un objet » (items.delete) pour le compte « Bob »');
   // Aucun refus parasite pendant l'administration : seuls les refus des actions de Bob sont tracés.
   await expect(page.getByRole('row').filter({ hasText: /Refus d’accès · Refus : « [^»]* » \(access\./ })).toHaveCount(0);
   await shot(page, 'access-04-journal');
