@@ -8,9 +8,9 @@
  * alors vérifiés à ce moment-là, pas ici. Les références que vérifie `items.create` ne peuvent pas l'être ici (aucune
  * référence n'est permise).
  *
- * Branchement : Studio et essais appellent `starterBlockIssues` ; l'assistant de création appelle `starterRequest` (stu-T7) ;
- * l'avertissement à l'import et le refus à la publication (sémantique des blocs de modules, écart EC-15, `core/methods.ts`)
- * attendent l'inscription de stu-T7 dans la file `core/**` (demande STU-16).
+ * Branchement : l'assistant de création appelle `starterRequest` (stu-T7) ; le noyau appelle `starterPublicationIssues` dans la
+ * validation des blocs de modules (`core/methods.ts`, stu-T7-b : problèmes au Studio, avertissement à l'import, refus à la
+ * publication, sauf au rejeu) ; `starterBlockIssues` (schéma strict) signale en plus les propriétés inconnues.
  */
 import type { Issue } from '../contracts/errors';
 import {
@@ -121,6 +121,18 @@ export function withStarterItems(def: MethodDefinition, block: Record<string, un
   if (Object.keys(modules).length > 0) next.modules = modules;
   else delete next.modules;
   return next;
+}
+
+/**
+ * Problèmes qui empêchent la publication (noyau, stu-T7-b) : ceux de `starterBlockIssues`, mais les propriétés inconnues
+ * (version plus récente) sont ignorées, comme le veut la règle d'évolution du contrat (stu-C1) ; elles restent conservées.
+ */
+export function starterPublicationIssues(def: MethodDefinition): Issue[] {
+  const raw = def.modules?.[STARTER_MODULE_ID];
+  if (!isRecord(raw)) return starterBlockIssues(def);
+  const known = (it: unknown) => (isRecord(it) ? Object.fromEntries(Object.entries(it).filter(([k]) => KNOWN_ITEM_PROPS.has(k))) : it);
+  const items = Array.isArray(raw.items) ? raw.items.map(known) : raw.items;
+  return starterBlockIssues({ ...def, modules: { ...def.modules, [STARTER_MODULE_ID]: { items } } });
 }
 
 /** L'élément de départ est-il une réunion (type au trait `meeting`) ? Elle se crée alors par `meetings.schedule`. */

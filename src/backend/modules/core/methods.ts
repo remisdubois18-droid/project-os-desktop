@@ -20,6 +20,7 @@ import { bumpMinor, compareSemver, maxSemver } from '../../../core/domain/semver
 import { slugify } from '../../../core/domain/text';
 import { BUILTIN_METHODS } from '../../../core/methods/builtin';
 import { copyName, isLibraryKey, libraryEntry, matchesLibrary } from '../../../core/studio/library';
+import { starterPublicationIssues } from '../../../core/studio/starter-items';
 import { checksumOf } from '../../util/hash';
 import type { WorkspaceSession } from '../../workspace/session';
 import { notFound } from './errors';
@@ -175,9 +176,11 @@ export class MethodService {
   /**
    * Problèmes des blocs `modules.<id>` selon les modules installés (EC-15). Un bloc d'un module absent de cette
    * installation n'est pas contrôlé (méthode venue d'une installation plus riche) : il est conservé tel quel.
+   * Éléments de départ (`modules.starter`, contrat stu-C1, tranche stu-T7-b) : contrôlés par le noyau lui-même, propriétés
+   * futures ignorées ; jamais au rejeu (une publication faite sur un autre poste, plus ancien ou plus récent, est appliquée).
    */
   moduleBlockIssues(def: MethodDefinition): Issue[] {
-    const issues: Issue[] = [];
+    const issues: Issue[] = this.s.callInfo().replayed ? [] : starterPublicationIssues(def);
     for (const [id, block] of Object.entries(def.modules ?? {})) {
       const validate = this.s.methodBlockValidators.get(id);
       if (!validate) continue;

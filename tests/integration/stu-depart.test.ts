@@ -99,6 +99,20 @@ describe('stu-T7 : éléments de départ dans un projet réel', () => {
     expect((await app.call('items.list', { projectId: project.id })).map((i) => i.title).sort()).toEqual(['Choisir le pilotage', 'Note de cadrage']);
   });
 
+  it('stu-T7-b : le noyau contrôle le bloc — problème au Studio, avertissement à l’import, refus à la publication', async () => {
+    const app = await workspace();
+    const bad = { items: [{ key: 'action', typeKey: 'action', title: 'Recenser', fields: { responsable: 'Jean Dupont' } }] };
+    const draft = await app.call('methods.createDraft', { from: { key: 'builtin.phases', version: '1.0.0' }, key: 'user.depart', name: 'Départ' });
+    const definition = { ...draft.definition, modules: { ...(draft.definition.modules ?? {}), [STARTER_MODULE_ID]: bad } };
+    const issues = (await app.call('methods.validate', { definition })).issues;
+    expect(issues.map((i) => i.path)).toEqual(['modules.starter.items[0].fields.responsable']);
+    await app.call('methods.updateDraft', { key: draft.key, version: draft.version, definition });
+    await expect(app.call('methods.publish', { key: draft.key, version: draft.version })).rejects.toMatchObject({ code: 'VALIDATION' });
+    const imported = await app.call('methods.importDefinition', { definition: { ...definition, key: 'venue.depart' } });
+    expect(imported.created).toBe(true);
+    expect(imported.warnings?.map((w) => w.path)).toEqual(['modules.starter.items[0].fields.responsable']);
+  });
+
   it('méthode sans éléments de départ : rien à proposer', () => {
     expect(starterItems(phasesMethod_1_0_0)).toEqual([]);
   });
