@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/p0-int-droits-historique` (depuis `claude/scr-integration`)
 - **UC** : UC-36, UC-08 (visibilité), UC-14 (migration de méthode)
-- **État** : actif — lancé le 2026-10-25 par ORCH (vague 10)
+- **État** : livré localement — poussé le 2026-10-25, en attente d'intégration par ORCH (vague 10)
 - **Source** : `docs/revue/cadrages/CADRAGE_P0-INT.json` (cadrage détaillé, preuves fichier:ligne, risques) ; `docs/revue/PLAN_V1_RECADREE_2026-10-25.md` point 0.
 - **Lecture de la coordination [C]** : le message du propriétaire du 2026-10-25 (« lance tout ») vaut go pour ce point 0 : intégration d'un travail déjà relu, aucune règle métier nouvelle.
 - **Estimation** [H] : 60-150 lignes écrites + 1 068 lignes fusionnées, 1,5-2,5 h.
@@ -33,10 +33,31 @@
 ## Journal
 
 2026-10-25 — Fiche écrite par ORCH (moment A). Passages accordés (P-6) sur `src/backend/workspace/session.ts` (DATA, R, COORD), `src/backend/modules/access/service.ts` (IDENTITE, UC08, PIL pour PIL-V2) et les essais d'accès (K, COORD, STU, SD) : tous ces chantiers sont à l'arrêt, sans commit non intégré sur ces fichiers.
+2026-10-25 — Étape 1-2 : `git fetch --all --prune`, cadrage lu. `git merge --no-ff 559da466` (42c2be23) : 0 conflit, 9 fichiers, +1 068/-20 comme attendu. Écart noté : l'arbre est `294d20c3` et non `6b742549` ; `origin/claude/scr-integration` a avancé depuis le cadrage (écart de `docs/` seulement) et `git merge-tree --write-tree origin/claude/scr-integration 559da466` redonne bien `294d20c3`. Aucun écart de code : pas d'arrêt.
+2026-10-25 — Étape 3, preuves sur l'arbre fusionné : `npm ci` puis `npm run typecheck` sans erreur ; `npm run lint:boundaries` conforme ; `check-overlaps.mjs --statique` « aucun chevauchement trouvé » (un ATTRIBUTION_DOUBLE PIL/P0-INT sur `access/service.ts` est listé en note de ligne : attribution conditionnelle partagée, à lever par ORCH au registre). Vitest ciblé (`acces-*`, `access-*`, `sec-*`, `history*`, `pil-*`, `stu-migration-copie`, `meetings*`, `scr-*`, `proposals*`, `portfolio*`, unit `access*`) : 95 fichiers passés, 1 ignoré ; 677 essais passés, 6 ignorés, 0 échec (dont `acces-canaux-reunion`, `access-recordings`, `scr-a2b-hook`). Les 7 échecs OneNote connus n'apparaissent pas (hors cible). Aucun échec de `scr-*` ou `meetings*` : aucune adaptation P-6 nécessaire. e2e après `node scripts/build.mjs` : `access`, `permissions`, `history-amont`, `meetings`, `uc08-lecture-limitee`, `uc08-copie-regle`, `copie-partielle`, `pil-voir-tout`, `stu-migration-copie`, `scr-seance-compte-rendu` : 15 passés, 1 ignoré (`imports-access`, ignoré d'office), 0 échec.
+2026-10-25 — Étape 4, PIL-V2 (80aa0327, commit séparé) : `projects.migrate` et `projects.revertMigration` ajoutées à `FULL_VIEW_WRITES`. Cas ajouté dans `stu-migration-copie.test.ts` : rouge avant le changement (migration acceptée pour un lecteur partiel), rouge aussi avec seule l'entrée d'annulation retirée, vert ensuite (8/8). Rejoué : typecheck, lint:boundaries, e2e `stu-migration-copie` et `pil-voir-tout` (3/3).
+2026-10-25 — Relecture de mon propre diff : 2 lignes de code, une table partagée par `check` et par l'aperçu (`myPermissions`), donc le refus et le bouton grisé restent d'accord. Rien de plus.
+
+## Limites connues (décisions de la coordination, mission point 5)
+
+- LST (`abc36fbd`, une liste ne rend que ce que le compte lit) **non intégrée** : non relue, laissée sur la branche UC08. La note de reprise et le patch G0 (`d705ade1`) ne sont pas pris.
+- Deux sens de « voir » non unifiés : l'invitation compte pour PIL-V et REGEN, pas pour LIRE ni HIST (choix H2, D-PIL-2) ; mis de côté par RC-2 et RC-16.
+- Les règles du Journal sont recopiées dans `access/service.ts` (HIST) et `backup/audit.ts` (SEC-2c, `NEUTRAL_DENIAL_MESSAGE`) : à modifier ensemble ; l'essai `acces-historique-lecture` compare déjà les deux.
+- `links.create`/`links.delete` restent « modifier sans voir » (cible = le projet) ; `baselines.capture` avec `changeId` dit le type et l'état d'une demande non lue.
+- Observé pendant PIL-V2 [V] : un refus tracé (événement `access_denial` rattaché au projet) compte comme « modification depuis la migration » (`project-migration.ts:230`) et rend l'annulation automatique impossible. Comportement antérieur, non modifié ; à décider (compter ou non les refus tracés).
+- Guide (`docs/guide/**`) non mis à jour : point 7 du plan.
+
+## Lignes proposées (je n'édite ni le registre, ni STATUS, ni CONTRACTS)
+
+**Registre** : (a) fonction `uc08-LIRE` « en équipe, écrire ou administrer un élément exige de le lire » : intégrée, P0-INT, 74dfbb7e + 6b25b800 via 559da466, relue rev-lh2 ; (b) fonction `uc08-HIST` « history.list et GET /v1/history ne rendent que ce que le compte lit ; règles du Journal dont SEC-5 » : intégrée, P0-INT, c4b7c6d1 + 5346048c, relue rev-hist3 ; (c) `pil-PIL-V2` : transférée de PIL à P0-INT, livrée 80aa0327 ; (d) partage accepté : `access/service.ts` (UC08) et `backup/audit.ts` (SEC), règles du Journal à modifier ensemble ; (e) `uc08-LST` : non intégrée, à décider après le point 1 du plan ; (f) lever l'ATTRIBUTION_DOUBLE PIL/P0-INT sur `access/service.ts` et annoter CORR-DATA / CORR-IDENTITE (passage accordé à P0-INT).
+
+**docs/STATUS.md** : UC-08 : « pour modifier, il faut voir » (LIRE) et historique filtré par élément lisible (HIST) intégrés ; LST non intégrée. UC-36 : mêmes deux fonctions ; deux sens de « voir » non unifiés. UC-14 : changer ou annuler la méthode exige de voir tout le projet (PIL-V2) ; retirer l'ancienne limite ; ajouter la limite « un refus tracé rend l'annulation automatique impossible ».
+
+**docs/CONTRACTS.md** (journal des contrats, aucun contrat modifié ici) : `FORBIDDEN.details.readRequired` pour le refus de LIRE ; `FORBIDDEN.details.target` vaut toujours `null` pour un refus d'écriture de service (passage C-39) ; `history.list` sans projet réservé à l'administrateur (SEC-5) ; motifs de refus d'autres comptes neutres.
 
 ## Demandes au coordinateur
 
-(aucune)
+(aucune bloquante) — voir les lignes proposées ci-dessus pour le registre.
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 
