@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/scr-a5b-doublon` (depuis `claude/scr-integration`)
 - **UC** : UC-32
-- **État** : actif — lancé le 2026-10-25 par ORCH (vague 5, en parallèle)
+- **État** : terminé côté chantier — poussé le 2026-10-25, en attente d'intégration par ORCH
 - **Source** : limites du journal de `docs/chantiers/SCR-A5-export.md`
 - **Estimation** [H] : 0,5-1 h
 
@@ -19,6 +19,10 @@ Limite signalée par SCR-A5 : deux « Ranger dans la réunion » simultanés de 
 ## Journal
 
 2026-10-25 — Fiche écrite par ORCH (moment A).
+2026-10-25 — Cause : vérification « pièce déjà rangée ? » puis ajout séparés par des attentes, donc deux demandes simultanées passaient toutes deux. Défaut reproduit (2 essais sur 3 en échec sans correctif).
+2026-10-25 — Correctif dans `minutes-export.ts` : les rangements d'une même réunion, d'un même nom de pièce et d'un même espace passent l'un après l'autre (file par clé, un échec ne bloque pas la suite) ; la pièce est relue dans le tour avant ajout, la seconde demande rend l'existante. Export vers un chemin choisi et formats inchangés.
+2026-10-25 — Essais : `scr-a5b-doublon` (3 rangements parallèles, 2 formats × 2 en parallèle, échec puis succès), plus A5, A6, réunions, pièces jointes : 26/26. Typecheck, lint:boundaries, lint:overlaps verts.
+2026-10-25 — Limite : la file est en mémoire du processus ; suffisant tant qu'un seul processus backend écrit l'espace.
 
 ## Demandes au coordinateur
 
