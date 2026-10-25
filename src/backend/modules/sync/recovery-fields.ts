@@ -295,6 +295,12 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   'checklist.toggle': none(),
   'checklist.remove': none(),
   'checklist.move': none(),
+  /* ------------------------------------------------------------ Communications (COM-1b ; copie : lecture, aucune entrée) */
+  'communications.create': create('title', 'subject', 'body'),
+  // Le contenu vient du standard de la bibliothèque, pas d'une saisie : rien à verser.
+  'communications.copyStandard': none(),
+  'communications.update': update('title', 'subject', 'body'),
+  'communications.archive': none(),
 };
 
 /** Changement d'une opération (`sync_ops.changes`). */

@@ -119,3 +119,19 @@ describe('droits (mode équipe) : lecture et modification du projet', () => {
     expect(await verdict(app.call('communications.archive', { projectId: alpha, id: seeded.id, archived: true }))).toBe('permis');
   });
 });
+
+describe('COM-1b : les seize standards', () => {
+  it('chacun se copie dans le projet à l’identique, sans jamais modifier la bibliothèque', async () => {
+    const before = JSON.stringify(STANDARD_COMMUNICATIONS);
+    expect(STANDARD_COMMUNICATIONS).toHaveLength(16);
+    for (const s of STANDARD_COMMUNICATIONS) {
+      const copy = await app.call('communications.copyStandard', { projectId: alpha, standardKey: s.key });
+      expect(copy).toMatchObject({ title: s.title, subject: s.subject, body: s.body, standardKey: s.key, projectId: alpha });
+      await app.call('communications.update', { projectId: alpha, id: copy.id, title: `${s.title} (modifié)`, subject: s.subject, body: `${s.body}\nPS`, rev: copy.rev });
+    }
+    expect(JSON.stringify(STANDARD_COMMUNICATIONS)).toBe(before);
+    expect(await app.call('communications.list', { projectId: alpha })).toHaveLength(16);
+    expect(await app.call('communications.list', { projectId: beta })).toHaveLength(0);
+  });
+});
+
