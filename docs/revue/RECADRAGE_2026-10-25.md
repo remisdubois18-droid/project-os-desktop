@@ -73,6 +73,14 @@ Pistes économiques [P] : relances et alertes rédigées dans l'espace « Commun
 
 Lecture [C] : les trois pistes entrent dans le périmètre de la v1 ; plan et coûts dans `docs/revue/PLAN_V1_RECADREE_2026-10-25.md`.
 
+| RC-16 | Droits simplifiés | « on a pas besoin de toues les roles du coup. Chaque personne ayant un compte peux créer ces propres projet et peux décider qui a accès et gérer les droits de sont projet. Juste on ne fait pas dans le détail soit c'est en lecture sur l'ensemble, soit modification sur l'ensemble du projet » |
+
+Lecture [C] : **remplace** la lecture « trois cas » du §2 pour les droits. Modèle : tout compte crée ses projets et en est le propriétaire ;
+le propriétaire donne à d'autres comptes, projet par projet, soit **Lecture**, soit **Modification**, sur tout le projet (rien de plus
+fin) ; le PMO ou la DSI lit tout (droit de lecture sur l'espace, donné par l'administrateur). Les cinq rôles actuels restent dans le
+moteur sans être montrés ; l'écran de partage ne propose que Lecture et Modification. Plan : point 1 réécrit en « Partage simple d'un projet »
+dans `docs/revue/PLAN_V1_RECADREE_2026-10-25.md`.
+
 Lecture [C] : famille budget, achats et ressources ajoutée à la liste (voie fichiers recommandée) ; famille « messagerie, agenda, équipes » retirée (la communication à copier-coller la remplace, plus d'OAuth à construire) ; famille « portefeuille » retirée de la liste des connecteurs ; règle de tri écrite dans la liste.
 
 ## 4. Questions ouvertes
