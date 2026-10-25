@@ -684,9 +684,9 @@ export const documentsParams = {
   /** « Dossier des documents » de ce poste (P4B) : état du réglage et du dossier. */
   'documents.getFolder': z.strictObject({}),
   /** Règle (chemin absolu choisi par `shell.chooseDirectory`) ou retire (`null`) le dossier des documents de ce poste. */
-  'documents.setFolder': z.strictObject({ folder: z.string().min(1).max(1024).nullable() }),
-  /** Contrôle un dossier candidat (`folder`) ou, sans paramètre, le dossier réglé : joignable, inscriptible. */
-  'documents.checkFolder': z.strictObject({ folder: z.string().min(1).max(1024).optional() }),
+  'documents.setFolder': z.strictObject({ folderPath: z.string().min(1).max(1024).nullable() }),
+  /** Contrôle un dossier candidat (`folderPath`) ou, sans paramètre, le dossier réglé : joignable, inscriptible. */
+  'documents.checkFolder': z.strictObject({ folderPath: z.string().min(1).max(1024).optional() }),
 } as const;
 
 /**
