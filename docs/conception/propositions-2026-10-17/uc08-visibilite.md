@@ -1,48 +1,51 @@
-> **Proposition de conception, version 19.2, rédigée le 2026-10-25** dans la session UC08, **approuvée par sa relecture du même jour**
-> (`…/scratchpad/v19/relecture-v192.md`, sonde `…/v19/rev192/zz-rev192-n4.test.ts` ; résumé en annexe) avec trois mineurs, reportés
-> ici (m1 à m3, §8.0). Elle corrige la v19.1 (`ffb7d69e`) selon sa
-> vérification (`…/scratchpad/v19/relecture-v191.md`, sondes `…/v19/rev191/`) : N1, N3 et les 15 mineurs de la relecture v19 sont
-> corrigés, LST est approuvable seule ; la correction de N2 a créé un **majeur nouveau, N4** (élévation par délégation), corrigé ici
-> avec les mineurs (a) à (d). La v19.1 corrigeait la v19 (`0568e518` ; relecture `relecture-v19.md` : 0 bloquant, 3 majeurs, 15
-> mineurs). Cadre : **UC08-V18-SUITE** (`docs/DECISIONS.md` l. 223) : « Fuites d'abord + un tour (Recommandé) » ; **aucune grille n'est
-> construite avant que la relecture l'approuve et que la coordination valide le format** : la relecture approuve ; restent la
-> validation du format (C-34) et celle du chiffrage (Q-UC08-COUT, §4.4). Statut : **approuvée (v19.2, relecture du 2026-10-25),
-> mineurs reportés**.
-> Branche `claude/chantier-uc08-visibilite`, tête **`17835fda`**, **poussée** (`origin` à `17835fda`) : assemblage de la coordination
-> `73a39f98` fusionné (`ce648495`), REGEN-f (`a2bc1c02`), ACCEPT (`60b9bbd9`), ACCEPT-f (`d8e83285`), BLANC (`1cbae785`), puis trois
-> commits de cette fiche (`542f2436`, `ffb7d69e`, `17835fda`), sans changement de `src/` ni de `tests/`. Seul ce fichier est modifié
-> (report des mineurs m1 à m3), sans commit.
-> Sondes de la v19.1 dans un arbre détaché de `1cbae785` (retiré) ; sorties sous
-> `/tmp/claude-0/-home-user-project-os-desktop/7ce8c1c8-8b01-572d-afee-6538344bbc7f/scratchpad/v191/` (et `…/v19/` pour la v19).
+> **Proposition de conception, version 19.3, rédigée le 2026-10-25** dans la session UC08. **La v19.2 est approuvée** (relecture du
+> 2026-10-25, `…/scratchpad/v19/relecture-v192.md`, résumé en annexe ; mineurs m1 à m3 reportés, §8.1) **et intégrée** par la
+> coordination (`4b6057c5`, branche jusqu'à `1195eee6`). La v19.3 reporte, **avant G0**, les choix de la coordination sur le format
+> de la grille : C-34 est **validé avec choix** (`docs/coordination/reponses/REP-20261025-POINT-0344.md` §3, points (1) à (9), défauts
+> D1 à D3 de G0) ; le point (8) change la conception de LST (§3.5). Les numéros de ligne sont refaits à la tête. Cadre :
+> **UC08-V18-SUITE** (`docs/DECISIONS.md` l. 223) : « Fuites d'abord + un tour (Recommandé) » ; **aucune grille n'est construite avant
+> que la relecture l'approuve et que la coordination valide le format** : les deux sont faits ; reste la validation du chiffrage
+> (Q-UC08-COUT, posée au propriétaire par la coordination, §4.4) avant G1a. Statut : **approuvée (v19.2) ; v19.3 : choix C-34
+> reportés**.
+> Branche `claude/chantier-uc08-visibilite`, tête **`1079ea7f`** (celle de la coordination `claude/cool-curie-c6snmd`), **poussée**
+> (`origin` à `1079ea7f`) : intégration d'UC08 (`4b6057c5`), de `stu-C2` (`9e9208de`) et de `pil-PIL-V` (`28891d29`), REP
+> (`1079ea7f`). Seul ce fichier est modifié, sans commit. Aucune sonde nouvelle : les choix sont reportés tels que le REP les écrit ;
+> numéros de ligne relus à la tête (`git diff -U0 1cbae785 1079ea7f`, `sed -n`).
 
-**Légende.** **[V]** vérifié (fichier:ligne à `1cbae785`, sources identiques à la tête `17835fda` ; commande ou sonde nommée) ; **[D]** décision du propriétaire, citée mot pour
+**Légende.** **[V]** vérifié (fichier:ligne à la tête `1079ea7f` ; commande ou sonde nommée) ; **[D]** décision du propriétaire, citée mot pour
 mot ; **[C]** choix de la coordination (réversible) ; **[H]** hypothèse ; **[P]** proposition de cette conception ; **[O]** point ouvert.
 
-# Fiche de conception `uc08-visibilite`, version 19.2 : UC-08 et UC-36, la grille des droits fait foi
+# Fiche de conception `uc08-visibilite`, version 19.3 : UC-08 et UC-36, la grille des droits fait foi
 
 ## 0. Synthèse
 
 1. **Fuites d'abord** [D UC08-V18-SUITE]. État au 2026-10-25 (§3) :
-   - **REGEN** intégrée par la coordination (`c0e0344e`) ; **REGEN-f**, **ACCEPT**, **ACCEPT-f** et **BLANC** (D-SEC-11) approuvées et
-     livrées sur la branche ;
-   - **LIRE** et **HIST** refusées au premier tour (`rev-lhb.md`), reprise en cours par un autre agent : la lecture est décidée
-     **avant** la capacité ; tout refus d'écriture de service est vidé ; les événements rattachés suivent leur élément ;
-   - **LST** (listes filtrées objet par objet) : N3 corrigé, raccourci de `links.list` limité au lecteur de tout l'espace ;
-     approuvable seule (vérification de la v19.1), **prête dès l'intégration de LIRE et HIST**.
-2. **Grille** (§2.2), rien n'est construit : N1 (création de projet bornée aux portées projet et espace), N2 (état de décision distinct
-   de `load()`, la grille développée n'est jamais enregistrée), **N4** (toute délégation se calcule sur les permissions développées :
-   `assign`, `unassign`, copie d'un rôle ou d'un modèle, rétablissement d'un modèle, réactivation et désactivation d'un compte,
-   choix du rôle du créateur : m1 à m3) et les mineurs n1 à n15 sont corrigés ; 304 capacités sur 304 classées à
-   la tête, avec 45 exceptions.
-3. **Tranches dans l'ordre** (§3.12) : `access/service.ts` : FRR (intégrée) → BLANC (livrée) → LIRE → HIST → LST → PIL-V → FIP-a → chaîne
-   de la grille ; finitions d'essais **uc08-FF** (REGEN S4, ACCEPT Rht) ; puis RJ, PW, G4a ; la grille seulement après l'approbation, la
-   validation du format (C-34) et du chiffrage (§4.4).
-4. **Questions au propriétaire** : aucune nouvelle ; Q-UC08-COUT (validation du chiffrage, plan de reprise (e) 4) reste prête au §4.4.
-   **Réponses à la coordination** au §4.6 (ACCEPT et la file `core/**` ; D-PIL-19).
+   - **REGEN** intégrée (`c0e0344e`) ; **REGEN-f**, **ACCEPT**, **ACCEPT-f** et **BLANC** (D-SEC-11) intégrées par `4b6057c5` ;
+     `pil-PIL-V` intégrée (`28891d29`) ;
+   - **LIRE** et **HIST** rebâties sur l'assemblage (`444d36ae`, `4a7c0c40`, branche locale `uc08-lh-asm` sur `1079ea7f`), **en seconde
+     relecture** : la lecture est décidée **avant** la capacité ; tout refus d'écriture de service est vidé ; les événements rattachés
+     suivent leur élément ;
+   - **LST** (listes filtrées objet par objet) : conception approuvée (v19.2), **changée par le point (8) de la coordination** : une
+     dépendance vers un élément d'un autre projet que le compte ne lit pas n'est plus retirée ni masquée ; elle est montrée par son
+     titre et son état [D R-48 Q-12, Q-13] (§3.5) ; **prête dès l'intégration de LIRE et HIST**.
+2. **Grille** (§2.2), rien n'est construit : **format validé par la coordination avec neuf choix** (§2.2.8) et trois corrections de G0
+   (D1 à D3) ; N1 (création de projet bornée aux portées projet et espace, par un champ `createScope` lu par une seule fonction), N2
+   (état de décision distinct de `load()`), N4 (toute délégation se calcule sur les permissions développées) ; 304 capacités sur 304
+   classées, avec 45 exceptions (aucune méthode nouvelle depuis : `git diff 1cbae785 1079ea7f`).
+3. **Tranches dans l'ordre** (§3.12) : `access/service.ts` : FRR, BLANC, PIL-V (intégrées) → LIRE → HIST → LST → FIP-a → chaîne de la
+   grille. **G0 devient prête** : UC08 la construit (REP §3, « corrections de G0 demandées à UC08 avant son commit de contrat ») ;
+   G1a attend la validation du chiffrage. Finitions d'essais **uc08-FF** (REGEN S4, ACCEPT Rht), PW, G4a : prêtes ; RJ en file.
+4. **Questions au propriétaire** : aucune nouvelle de cette fiche. Q-UC08-COUT (chiffrage) et les mots de la case `validate` sont posés
+   par la coordination (REP §4). **Réponses à la coordination** au §4.6.
 
 ## 1. État réel vérifié
 
 ### 1.1 Décisions qui font cette version
+
+**Nouveau en v19.3** : (a) [C] **C-34 validé avec choix** (`REP-20261025-POINT-0344.md` §3, 2026-10-25) : neuf choix (§2.2.8) et trois
+corrections de G0 (D1 à D3, §3.8) ; (b) [D] **R-48 Q-12, Q-13** (2026-10-05) : « Dépendance vers un projet qu'on ne lit pas : on en voit
+le titre et l'état » (réponse en bref, `docs/revue/droits-themes-2026-10-20.md` l. 151, verdict « reste valable » le 2026-10-20) ;
+le REP en tire le refus du retrait et du masquage de n4 (§3.5).
 
 Revue du 2026-10-20 (`docs/revue/REVUE_2026-10-20.md`, lignes citées ; reprises dans `docs/DECISIONS.md`, section « Revue complète ») :
 
@@ -70,11 +73,14 @@ D-UC08-ACC, Q-VIS abandonnées ; Q-COPY, Q-ACC-W remplacées par REV-DR-6 ; UC08
 UC08-REGEN réglée par REV-DR-8 et REV-DO-3 (a) ; Q-RO-IA reportée ; UC08-RJ-TOUS, UC08-TRANSCRIRE, Q-RO-SH, UC08-TEST-ASSIST, Q-AP-ADM,
 D-UC08-3, 5, 6, 7 (1), 8, I-3, D9, D-SD-8, Q-DOC, D5 (b) : restent valables.
 
-### 1.2 Code existant (fichier:ligne à `1cbae785`)
+### 1.2 Code existant (fichier:ligne à `1079ea7f`)
 
-Depuis la v19, `access/service.ts` a 6 lignes de plus (BLANC, après l. 603), `catalog.ts` 13 (quatre méthodes `sync.recovery*`
-toujours permises de `sd-T1c`), `core/proposals.ts` et `meetings/service.ts` portent ACCEPT ; les 304 capacités précisées sont les
-mêmes [V : `buildRules` à `1cbae785`, `v191/rules-head.json` : 369 capacités, 65 toujours permises].
+Depuis `1cbae785` (v19.2) [V : `git diff -U0 1cbae785 1079ea7f`] : `access/service.ts` a **45 lignes de plus** (PIL-V : après les
+l. 397, 775, 830, 1591 et 3291 de `1cbae785` ; décalage +10 de la l. 398 à 775, +11 jusqu'à 830, +24 jusqu'à 1591, +42 jusqu'à 3291),
+`core/handlers.ts` 14 (stu-C2 : +1 avant la l. 77), `entities.ts` 20 (stu-C2) ; `catalog.ts`, `decision.ts`, `presets.ts`,
+`core/proposals.ts`, `meetings/**`, `documents/service.ts`, `session.ts` inchangés ; aucune méthode nouvelle (`api/core.ts` : paramètre
+`toKey` seulement), donc les mêmes 369 capacités, dont 65 toujours permises et 304 précisées [V : `buildRules` à `1cbae785`,
+`v191/rules-head.json`, catalogue et paramètres inchangés depuis].
 
 - **Catalogue** (`src/core/access/catalog.ts`, 702 lignes) : 369 capacités, dont 65 toujours permises et 304 précisées
   (`buildRules`, relevé `v191/rules-head.json`) ; `items.list` l. 189 (cible projet, type si une seule clé `typeKeys`),
@@ -88,15 +94,18 @@ mêmes [V : `buildRules` à `1cbae785`, `v191/rules-head.json` : 369 capacités,
   accepte une permission sans règle de n'importe quelle portée pour une cible d'espace). **Condition** : `evaluateCondition`
   (`src/core/domain/conditions.ts` l. 78-141, opérations `all`, `any`, `not`, `filled`, comparaisons, `in`) ; schéma `ConditionSchema`
   (`src/core/contracts/method.ts` l. 107-127, union stricte). **Délégation** : `canDelegate` (`delegation.ts` l. 73).
-- **Service d'accès** (`src/backend/modules/access/service.ts`, 3 333 lignes) : `load()` l. 556 (rôles lus tels quels, `toRole`
-  l. 378), lu par 54 sites, décisions et éditions mêlées (§2.2.2) ; `authorizeServiceWrite` l. 603 ; `accountWritesInProject` l. 707 ;
-  `accountReadsItem` l. 723 (sans les modules, utilisé par le point) ; `check()` l. 749 ; **`filterResult` l. 922-1095** : ni
-  `items.list` ni `links.list` n'y ont de cas, la branche par défaut rend le résultat tel quel (l. 1092-1093) ; `itemReader` l. 1660 ;
-  `readGranted` l. 1745 ; `readsAllLiveItems` l. 1588 ; `readsEveryItem` l. 1904 ; **`filterHistoryEvents` l. 2002-2027** : tout
-  événement d'un projet est gardé dès que `history.list` y est accordé (l. 2011) ; `isReplacementEnd` l. 2153 ; garde du renommage
-  « @moi » l. 2942 ; `roles()` l. 2983 ; `createRole` l. 3050 (copie `fromRole` l. 3063-3066) ; `updateRole` l. 3077 (`permsChanged`
-  l. 3090, écriture l. 3105).
-- **Gestionnaires du noyau** (`core/handlers.ts`) : `itemsList` l. 77-93 (aucun filtre) ; `assertLinkKindCreatable` l. 135-143 : en
+- **Service d'accès** (`src/backend/modules/access/service.ts`, 3 384 lignes) : `load()` l. 566 (rôles lus tels quels, `toRole`
+  l. 378), lu par 54 sites, décisions et éditions mêlées (§2.2.2) ; `authorizeServiceWrite` l. 613 ; `accountWritesInProject` l. 717 ;
+  `accountReadsItem` l. 733 (sans les modules, utilisé par le point) ; `check()` l. 759 (refus de PIL-V l. 842-855) ;
+  **`filterResult` l. 946-1119** : ni `items.list` ni `links.list` n'y ont de cas, la branche par défaut rend le résultat tel quel
+  (l. 1116-1117) ; `portfolio.dependencies` y est masqué par `maskDependencies` (l. 949, l. 2171-2187, prédicat MC24-K-1) ;
+  `readsAllLiveItems` l. 1612 ; `itemReader` l. 1702 ; `readGranted` l. 1787 ; `readsEveryItem` l. 1946 ;
+  **`filterHistoryEvents` l. 2044-2069** : tout événement d'un projet est gardé dès que `history.list` y est accordé (l. 2053) ;
+  `filterHistoryForAccount` l. 2152 ; `isReplacementEnd` l. 2195 ; `readsProjectDependencies` l. 2208 ; `readableItemsOf` l. 2262 ;
+  garde du renommage « @moi » l. 2981-2993 ; délégation de la (dés)activation l. 2995-2998 ; `roles()` l. 3025 ; `createRole` l. 3092
+  (`fromPreset` l. 3099-3104, copie `fromRole` l. 3105-3110, délégation l. 3113) ; `updateRole` l. 3119 (`permsChanged` l. 3132,
+  écriture l. 3147) ; `assign` l. 3228 (`wanted` l. 3243) ; `unassign` l. 3250.
+- **Gestionnaires du noyau** (`core/handlers.ts`) : `itemsList` l. 78-94 (aucun filtre) ; `assertLinkKindCreatable` l. 136-144 : en
   équipe, `links.create` refuse le genre `produced_by` (`VALIDATION`, règle 1 d'E2).
 - **Appels imbriqués** : `documents.exportView` lit les éléments par `ctx.app.call('items.list', …)` (`export-view.ts` l. 82) ; le
   courtier des extensions aussi (`extensions/broker.ts` l. 420). Les deux reçoivent le résultat après `filterResult`
@@ -106,6 +115,12 @@ mêmes [V : `buildRules` à `1cbae785`, `v191/rules-head.json` : 369 capacités,
 - **Portée reçue** (`access/reach.ts`) : `projectReach` l. 54-94 (`entire` dès « Lire un projet » sans règle, l. 62-66) ;
   `COPY_READ_METHODS` l. 155.
 - **Concordance** (`sync/concordance.ts` l. 28-42) : empreinte de chaque ligne répliquée sur `SELECT *`, colonnes comprises.
+- **Dépendances** : `links.list` (`core/links.ts` l. 64-89) rend les liens du projet et, avec `includeIncoming`, les liens entrants
+  d'autres projets ; la charge `toEnd` (D8 : référence, titre, état, catégorie, supprimé ; jamais projet, type ni dates,
+  `entities.ts` l. 509-547) n'est servie que si la cible est absente du poste. La vue des dépendances (`portfolio.dependencies`,
+  `portfolio/service.ts` l. 617-639, `buildEdges` de `core/portfolio/dependencies.ts` l. 109) est masquée extrémité par extrémité
+  (`masking.ts`, `maskEnd` : ni référence, ni titre, ni état ; `nature: 'masked'`), sauf (a) élément lu, (b) projet lu, (c) « Lire les
+  dépendances » sans condition sur ce projet, et l'extrémité de remplacement (`replacementEnd`, l. 47, `nature: 'replacement'`).
 - **REGEN** (`documents/service.ts`) : `regenerationSources` l. 1424 ; `assertReadsEveryUsedItem` l. 1467 ; appel avant `syncOne`
   l. 1876, ou dans la transaction l. 1931. **ACCEPT** : `assertAcceptance` (`core/proposals.ts` l. 264), `decidedForCaller` l. 162.
 - **Écritures de service** : `session.authorizeServiceWrite` (`src/backend/workspace/session.ts` l. 343), hors de la zone d'UC08
@@ -118,7 +133,7 @@ mêmes [V : `buildRules` à `1cbae785`, `v191/rules-head.json` : 369 capacités,
 |---|---|---|---|
 | E1, E1-b | Un compte qui écrit un élément sans le lire le modifie et reçoit l'élément entier (Wil, WilP, Wo) ; un refus d'écriture de service transmet les valeurs actuelles de l'élément (M8) | [V : sonde v18 ; relecture v18, `zz-rev18-lire` ; `rev-lhb.md` M2 : tout refus de service] | **LIRE** (reprise) |
 | H | `history.list` garde tout événement d'un projet dès que l'historique y est accordé : un compte qui ne lit pas la décision reçoit son titre et sa description | [V : S4 v19, rôle fait de groupes ; relecture v18 B2 ; SEC sonde 2c ; `rev-lhb.md` M1, M2 : événements rattachés, voie « projet »] | **HIST** (reprise, D-SEC-5) |
-| L | `items.list`, `links.list` et `baselines.list` (`changeId`) ne sont pas filtrés : `links.list` rend l'identifiant d'un élément illisible, y compris d'un projet que le compte ne lit pas (rôle fait de groupes) ; avec une permission « Lister les objets » plus large que « Lire un objet », la liste et l'export d'une vue rendent les éléments illisibles | [V : S1, S2 v19] | **LST** (nouvelle) |
+| L | `items.list`, `links.list` et `baselines.list` (`changeId`) ne sont pas filtrés : `links.list` rend l'identifiant d'un élément illisible du projet (rôle fait de groupes) ; avec une permission « Lister les objets » plus large que « Lire un objet », la liste et l'export d'une vue rendent les éléments illisibles. Une dépendance vers un élément d'un autre projet non lu reste montrée, par son titre et son état [D R-48 Q-12, Q-13 ; point (8) du REP] | [V : S1, S2 v19] | **LST** (§3.5, v19.3) |
 | M1-h | `documents.generate` remplit le modèle avec ce que le compte ne lit pas | [V : sondes du tour 3] | **REGEN** (intégrée `c0e0344e`) ; REGEN-f (livrée `a2bc1c02`) |
 | ACC | `meetings.acceptProposal` décidé sur la proposition : Max crée une action sans « Créer un objet » | [V : sonde v18] | **ACCEPT** (livrée `60b9bbd9`, `d8e83285`) ; oracle d'un bit sur `proposals.accept` (Ora) : LIRE |
 | D-SEC-11 | Un refus de lecture à blanc fabrique son message : `portfolio.overview` d'un compte partiel en 20,9 s | [V : SEC ; `rev-lhb.md`] | **BLANC** (livrée `1cbae785`) : 0,7 s |
@@ -139,7 +154,7 @@ sorties `out-sans.txt`, `out-0.txt`, `out-1.txt`, `out-lst.txt`, `out-mut.txt`) 
 | **S2** Wil, permission avancée « Lister les objets » sur l'espace, « Lire un objet » sur le type action, export de vue | **`items.list` rend SECRET-DEC, SECRET-D1, SECRET-ACTION, SECRET-A2** ; **`documents.exportView` (vue « décisions ») écrit un fichier qui contient SECRET-DEC** | liste : l'action seulement ; fichier sans la décision |
 | **S3** Carla, Objets en lecture sous « @moi » | `items.list` refusé, avec ou sans type (règle sans objet) | — |
 | **S4** Tia, Objets en lecture sur le type action, Historique en lecture | **`history.list` rend SECRET-DEC et SECRET-D1** (B2, avec un rôle d'aujourd'hui) | hors LST (HIST) |
-| **S5** règle « le concerne » (forme du §2.2.2) lue par le code d'aujourd'hui | `access.createRole` accepté ; `items.get` et `items.update` de l'action qui nomme Carla refusés (moins de droits, jamais plus) ; listes refusées sans exception ; aperçu « partiel » ; délégation de « Objets » sans condition par un titulaire de la règle refusée, de la même règle accordée. **Renommage** : le refus cité en v19 venait du schéma (appel sans `rev`, faux positif relevé par n2) ; avec `rev`, la garde l. 2942 refuse en `FORBIDDEN` le renommage par un gestionnaire sans « toutes les capacités » (la règle porte « @moi »), accorde le témoin sans règle et Marc [V : relecture v19, `zz-rev19-concerne.test.ts`, cas 1] | — |
+| **S5** règle « le concerne » (forme du §2.2.2) lue par le code d'aujourd'hui | `access.createRole` accepté ; `items.get` et `items.update` de l'action qui nomme Carla refusés (moins de droits, jamais plus) ; listes refusées sans exception ; aperçu « partiel » ; délégation de « Objets » sans condition par un titulaire de la règle refusée, de la même règle accordée. **Renommage** : le refus cité en v19 venait du schéma (appel sans `rev`, faux positif relevé par n2) ; avec `rev`, la garde (l. 2984 à la tête) refuse en `FORBIDDEN` le renommage par un gestionnaire sans « toutes les capacités » (la règle porte « @moi »), accorde le témoin sans règle et Marc [V : relecture v19, `zz-rev19-concerne.test.ts`, cas 1] | — |
 | **S5b** opération nouvelle `{ op: 'concerns' }` | refusée par le schéma de `createRole` ; écrite en base, **`items.get` lève une erreur interne** (« Le contrôle des droits a échoué ») | — |
 | **S6** Carla participante de Copil ; action « SECRET-PROD » créée par une proposition acceptée en réunion | **`guestsOf(action)` contient Carla**, qui n'y est pas nommée ; `links.create` d'un `produced_by` par l'administratrice : refusé (`VALIDATION`) | — |
 | **S7** Carla : « Lister les objets » et « Lister les liens » sans condition, « Lire un objet » sous « @moi » (forme compilée du §2.2.2) | la liste rend les trois éléments du projet | **sa seule action ; aucun lien** ; Lea (toutes les lectures) : 3 éléments et 2 liens, inchangés |
@@ -164,20 +179,23 @@ verts : la charge D8 n'est pas touchée.
 - **N3, raccourci de `links.list`** (`zz-v191-n3.test.ts`, garde de la relecture `sonde-lst-n3.diff` sur `1cbae785`, sortie
   `n3-out.txt`) : Léa lit tout « Travaux » ; `depends_on` entrant de « Secret » et sortant vers lui, plus un lien interne. Sans LST : 3
   liens, les deux identifiants de « Secret » rendus ; **raccourci limité à l'espace** : 1 lien, l'interne, aucun identifiant de « Secret » ;
-  **mutation « raccourci au projet »** (texte de la v19) : 3 liens, les deux identifiants rendus.
+  **mutation « raccourci au projet »** (texte de la v19) : 3 liens, les deux identifiants rendus. **Depuis le point (8) du REP
+  (v19.3)**, ce résultat-là est le résultat attendu pour les deux `depends_on` de « Secret » (gardés, identifiants seuls sur le PC) ;
+  le raccourci au projet redevient juste (§3.5). De même pour S1 : le lien vers l'action de « Fermé » (dépendance vers un autre
+  projet) est gardé ; celui vers la décision illisible du projet reste retiré.
 - **Couverture à la tête** (`classify191.py` sur `rules-head.json`) : 304 sur 304, 0 orpheline, 0 double, **45 exceptions**
   (`documents.inspectFile` passe à Modèles, n12).
 
 **Relevé de LST par la relecture v19** : sous la garde, **tous** les fichiers d'essai qui activent le mode équipe (149, dont les 43 de
 la v19) : 146 réussis, 5 échecs dont 4 d'environnement (`documents-one`) et le seul changement annoncé, `acces-fuites-balayage-complet`
-l. 579 (C-37) [V : relecture v19, annexe C]. `filterResult` rend la réponse telle quelle hors du mode équipe (l. 923) : la garde ne peut
+l. 579 (C-37) [V : relecture v19, annexe C]. `filterResult` rend la réponse telle quelle hors du mode équipe (l. 947 à la tête) : la garde ne peut
 pas agir ailleurs.
 
 **Sondes antérieures encore valables** : relevé de LIRE (v18 §1.4, rejoué par la relecture v18 : un seul cas rouge, Wo l. 279) ; cas
 rouges de LIRE et M8 (`zz-rev18-lire.test.ts`) ; `mine-probe.ts` (M1, forme « champ ») ; REGEN (tour 3 et `rev-regen2.md`) ;
 ACCEPT (`rev-accept.md`, sondes S1 à S7) ; RJ (`t2-RJ`, `full-rj.txt`).
 
-### 1.5 Branches, arbres, registre (P-8, refait le 2026-10-25 après le redémarrage du conteneur)
+### 1.5 Branches, arbres, registre (P-8, refait le 2026-10-25 à `1079ea7f`)
 
 `git fetch --all --prune` : **126** branches distantes [V]. `git log --no-merges HEAD..<branche> --` sur les fichiers des tranches
 (`access/**`, `core/access/**`, `api/access.ts`, `session.ts`, `meetings/**`, `core/{proposals,handlers,projects}.ts`,
@@ -185,12 +203,12 @@ ACCEPT (`rev-accept.md`, sondes S1 à S7) ; RJ (`t2-RJ`, `full-rj.txt`).
 
 | Branche ou arbre | Tête | Recoupement |
 |---|---|---|
-| coordination `claude/cool-curie-c6snmd` | `73a39f98` (fusionnée dans la branche, `ce648495`) | REGEN intégrée `c0e0344e` ; `REP-20261025-POINT-0158` §3 (D-PIL-19 ; question sur `core/**`, §4.6) ; registre : `access/service.ts` l. 597, `catalog.ts` l. 595, `documents/service.ts` l. 600, `core/**` l. 605, intégrations l. 794 |
-| `claude/chantier-uc08-visibilite` | `ffb7d69e`, poussée | REGEN-f `a2bc1c02`, ACCEPT `60b9bbd9`, ACCEPT-f `d8e83285`, fusion `ce648495`, BLANC `1cbae785`, fiche `542f2436`, `ffb7d69e` |
-| `claude/chantier-pil-pilotage-cr` | **`5b44a2e2`** | **`bccd2f7f` (`pil-PIL-V`, 2026-10-25 02:28, « construction, relecture hostile en cours »)** : `access/service.ts` (`check()`, +37) et `tests/integration/pil-voir-tout.test.ts` ; bâti **sans BLANC** dessous [V : `git merge-base --is-ancestor 1cbae785 bccd2f7f` faux], en parallèle de la reprise de LIRE et HIST sur la même fonction : contraire à C-30 et à « une tranche à la fois » ; demande C-42 |
+| coordination `claude/cool-curie-c6snmd` | **`1079ea7f`** (= tête de la branche UC08) | intégration d'UC08 `4b6057c5` (REGEN-f, ACCEPT, ACCEPT-f, BLANC, fiche v19.2 `1195eee6`), `stu-C2` `9e9208de`, `pil-PIL-V` `28891d29` (branche PIL jusqu'à `4c73bcd6`, **après** BLANC) ; `REP-20261025-POINT-0344` (C-34 validé avec choix) ; registre : `access/service.ts` l. 597, `catalog.ts` l. 595, `documents/service.ts` l. 600, `docs/guide/**` l. 603, `core/**` l. 605, intégrations l. 769-775 (point de 03:44Z) et l. 802 (REGEN) |
+| `claude/chantier-uc08-visibilite` | `1079ea7f`, poussée | intégrée telle quelle par la coordination ; fiche v19.3 non commitée |
+| `claude/chantier-pil-pilotage-cr` | `1079ea7f` | `pil-PIL-V` intégrée (`28891d29`) : C-42 sans objet (§4.3) |
+| branche locale `uc08-lh-asm` (LIRE, HIST) | `4a7c0c40` sur `1079ea7f` | **LIRE** `444d36ae` (`access/service.ts` +107, `session.ts`, essais) et **HIST** `4a7c0c40` rebâties sur l'assemblage, en seconde relecture |
 | `claude/chantier-stu-studio-methodes` | `901e2896` | `stu-T7-b` en cours (non livré) : `core/methods.ts`, `docs/guide/03-methodes-studio.md` — conforme aux files `core/**` et `docs/guide/**` |
 | SD `73a39f98`, SEC `363ef095`, SAV `d26881b7`, AP `d3a56573`, CF `6878e434` | — | aucun commit non intégré sur ces fichiers |
-| arbre `agent-aba4886dc6f31217f` (LIRE, HIST) | `524b183f` sur `0c4a53f0` (LIRE), base `1cbae785` ; `access/service.ts`, `session.ts`, `acces-lire-pour-modifier`, `acces-acceptation-proposition` modifiés, non commités | reprise de LIRE et HIST après `rev-lhb.md` |
 | arbres `agent-a287c302c7e58775d` (REGEN), `agent-ab1526228d2dfe169` (ACCEPT) | `48e7f862`, `8677421f` | copiés sur la branche (`a2bc1c02` ; `60b9bbd9`, `d8e83285`), diffs identiques (`rev-ff.md`) |
 | `/dev/shm/asm4/tree` | `1cbae785` | arbre d'assemblage |
 | branches anciennes (`devin/*`, `codex/*`, `reprise/*`) | — | plus récent commit non intégré sur ces fichiers : 2026-10-13 |
@@ -214,7 +232,8 @@ ACCEPT (`rev-accept.md`, sondes S1 à S7) ; RJ (`t2-RJ`, `full-rj.txt`).
 
 ### 2.2 Format de la grille : contrat proposé à la coordination (G0)
 
-Ce qui suit est la proposition de cette fiche ; la coordination la valide (C-34) avant G1a. **Changements de la v19.1** : création de
+Ce qui suit est la proposition de cette fiche, **validée par la coordination avec neuf choix** (C-34, `REP-20261025-POINT-0344.md` §3,
+reportés en v19.3 : §2.2.1 à §2.2.8, §3.8) ; G0 en est le commit de contrat. **Changements de la v19.1** : création de
 projet bornée (N1), état de décision distinct (N2), mineurs n1, n7, n11 à n15. **Changements de fond depuis la v18** :
 plus de portée « trait » (M2), plus de champ `mine` (M1), plus de colonne `grid` (m6), table de correspondance complète (M5),
 modèles fidèles à l'existant et aux décisions (M3, M4), listes filtrées (B1).
@@ -241,7 +260,7 @@ qui lui sont rattachés dans la méthode de chaque projet.
 | `creer-projet` | Créer un projet [D REV-DE-3 b] | **oui**, par une permission de portée projet ou espace seulement (G1c, N1) | M | non |
 | `methodes` | Méthodes et Studio [D REV-ST-2 ; STU-4 option A] | non (espace) | V/M/Publier | non |
 | `modeles` | Modèles de documents [D REV-DO-1] | non | V/M (publier compris) | non |
-| `comptes` | Comptes et droits | non | M | non |
+| `comptes` | Comptes et droits [C, point (4) : trois lignes d'administration, REV-DE-3 (a), REV-DR-12 (f)] | non | M | non |
 | `sauvegardes` | Sauvegardes et export [D REV-DE-3 a] | non | V/M | non |
 | `reglages` | Connexions et réglages [D REV-DR-12 f, REV-RE-5 b, REV-IA-5 b] | non | V/M | non |
 
@@ -263,6 +282,9 @@ par ligne d'éléments), **L** (listes) et **K** (liens) sont décrites à la r�
 - **Socle commun** (14, Voir, sans donnée de projet) : `projects.list`, `sync.status`, `sync.profiles`, `sync.test`, `hosting.localStatus`,
   `recordings.settings`, `providers.catalog`, `providers.list`, `providers.get`, `connectors.catalog`, `imports.accessStatus`,
   `imports.odbStatus`, `documents.converterStatus`, `documents.oneStatus` — accordées à tout rôle dont une case est au moins sur Voir.
+  **Pas de ligne** pour le socle [C, point (6)] : une case « Aucun » casserait le menu ; la grille porte une **note fixe** (« lectures
+  communes accordées à tout rôle qui voit quelque chose ») et la liste est lisible, sans case, dans les modes personnalisation et
+  avancé.
   Treize ont `anyScope` ; `recordings.settings` (cible espace, sans `anyScope`) ne serait pas reçu par un rôle attribué sur un projet :
   G1b lui donne `anyScope` (file de `catalog.ts`) (n11).
 - **E** : `proposals.accept`, `proposals.reject` (Valider). `documents.inspectFile` reste à Modèles (table A) : son seul appelant est la
@@ -317,47 +339,53 @@ Contrat (additif ; `src/core/contracts/api/access.ts` et `src/core/access/domain
 ```ts
 export const ACCESS_LEVELS = ['none', 'view', 'edit'] as const;                       // Aucun, Voir, Modifier
 export type AccessLevel = (typeof ACCESS_LEVELS)[number];
-export interface AccessGridCell { level: AccessLevel; mine?: true; validate?: true }     // « le concerne », « Valider »
+export interface AccessGridCell { level: AccessLevel; concerns?: true; validate?: true } // « le concerne » (D3), clé neutre « validate » [C (5)]
 export interface AccessGrid { format: 'project-os/access-grid'; version: 1; cells: Record<string, AccessGridCell> } // clé = ligne
 // Méthodes nouvelles : access.setRoleGrid { roleId, rev, grid: AccessGrid | null } ; access.setGridLines { lines | null } ;
 // access.previewRoleConversion { roleId, grid } (G3) ; access.setCreatorRole { roleId: string | null } (G1c, m2). Résultats : AccessRole.grid?: AccessGrid | null ; AccessPreset.grid?: AccessGrid.
 // Inchangés : AccessScope (portée unique du produit, extensions comprises : CH-35), AccessPermission, CapabilitySelector, Condition.
-export const CONCERNS_RULE: Condition = {                                                 // domains.ts : « seulement ce qui le concerne »
+export const CONCERNS_RULE: Condition = {          // api/access.ts (D2, point (1)) : condition existante, ConditionSchema inchangé
   op: 'all', message: 'Seulement ce qui concerne ce compte (règle « le concerne »).',
   conditions: [{ op: 'in', field: 'state', values: [] }, { op: 'eq', field: 'title', value: '@moi' }],
 };
 ```
 
-- **Cases** : une case absente vaut Aucun ; `mine` n'existe que sur les lignes marquées « oui » ; `validate` seulement sur Phases, les
-  lignes d'éléments et Méthodes, et accorde aussi Voir. Le schéma refuse une ligne inconnue et un `mine` ou un `validate` mal placé.
+- **Cases** : une case absente vaut Aucun ; `concerns` (renommé de `mine` avant de figer le format enregistré, D3) n'existe que sur les
+  lignes marquées « oui » ; `validate` seulement sur Phases, les lignes d'éléments et Méthodes, et accorde aussi Voir. La clé
+  `validate` est neutre et figée par G0 ; **les mots affichés** (« Valider » sur les éléments et « Publier » sur Méthodes, recommandé,
+  ou « Valider » partout) **sont posés au propriétaire par la coordination** (REP §4) et repris par G2 [C, point (5)]. Le schéma refuse
+  à l'écriture une ligne inconnue, une `version` différente de 1 et un `concerns` ou un `validate` mal placé.
 - **Stockage** (m6) : la grille d'un rôle est rangée dans `access_settings`, clé `role_grid:<roleId>` (JSON ci-dessus) ; les lignes
   personnalisées sous `grid_lines`. **Aucune colonne ni migration** : les tables répliquées gardent leur forme, donc la concordance
-  (`SELECT *`) d'un poste et d'un point de versions différentes ne change pas. `access.deleteRole` retire aussi la clé.
+  (`SELECT *`) d'un poste et d'un point de versions différentes ne change pas. `access.deleteRole` retire aussi la clé. **Règles de
+  lecture** [C, point (2)] : une clé `role_grid:<roleId>` **orpheline** (aucun rôle de cet identifiant) est ignorée ; une grille de
+  `version` différente de 1 ou qui porte une ligne inconnue est **refusée à l'écriture** (`setRoleGrid`, `VALIDATION`) et **ignorée à la
+  décision** (le rôle n'a que ses permissions avancées : moins de droits, jamais plus).
 - **Révisions** (n15) : `access.setRoleGrid` exige le `rev` du rôle, l'incrémente (`access_roles.rev`) et invalide l'état : l'éditeur
   avancé (`updateRole`) et l'écran de la grille ne s'écrasent pas sans conflit. `access.setGridLines` exige aussi une révision
   (`access_settings`, clé `grid_lines_rev`), refus `CONFLICT` si elle a changé.
 - **Développement dans un état de décision distinct** (M2, **N2**). `load()` reste tel qu'il est : les lignes enregistrées. Un état
   nouveau, `decisionState()`, remplace pour un rôle à grille ses permissions par `compileGrid(grille, lignes, types des projets)` ∪
-  ses permissions avancées ; **il n'est jamais écrit ni rendu**. Répartition des 54 lectures de `load()` [V : `grep`, l. 556] :
+  ses permissions avancées ; **il n'est jamais écrit ni rendu**. Répartition des 54 lectures de `load()` [V : `grep` à `1cbae785` ; `load()` l. 566 à la tête] :
   - **`decisionState()`** (décider) : `decideFor`, `check`, `readGranted`, `readsEveryItem`, `itemReader`, `readsWithin`,
     `readsProjectDependencies`, `filterPortfolioOverview`, `authorizeServiceWrite`, `accountWritesInProject`, `accountReadsItem`,
     `accountReadsProject`, `accountReach`, `reachFor`, `consequences`, `effective` (aperçu), `projectReaderCount`,
-    `accountManagesWorkspace`, `assertManageable`, `readableItemsOf` (l. 2220, `grantsFor` l. 2228), `assertDelegation`
+    `accountManagesWorkspace`, `assertManageable`, `readableItemsOf` (l. 2262, `grantsFor` l. 2270), `assertDelegation`
     (permissions détenues par le délégant), et dans `updateAccount` la garde du renommage ;
-  - **permissions développées pour le `wanted` d'une délégation** (**N4**, m1 à m3) : `assign` (l. 3186, `wanted` l. 3201),
-    `unassign` (l. 3208), `createRole({ fromRole })` (l. 3063-3071), `createRole({ fromPreset })` d'un modèle à grille
-    (`AccessPreset.grid` ; l. 3057-3062, « Ajouter les modèles manquants », m1), « Rétablir le modèle d'origine » (§2.2.4, m1),
-    `setCreatorRole` (§2.2.4, m2) et, dans `updateAccount` (l. 2955, même garde), la réactivation **et la désactivation** d'un compte
+  - **permissions développées pour le `wanted` d'une délégation** (**N4**, m1, m3) : `assign` (l. 3228, `wanted` l. 3243),
+    `unassign` (l. 3250), `createRole({ fromRole })` (l. 3105-3113), `createRole({ fromPreset })` d'un modèle à grille
+    (`AccessPreset.grid` ; l. 3099-3104, « Ajouter les modèles manquants », m1), « Rétablir le modèle d'origine » (§2.2.4, m1) et,
+    dans `updateAccount` (l. 2997, même garde), la réactivation **et la désactivation** d'un compte
     (m3) calculent ce que le geste accorde ou retire sur les permissions **développées** du rôle, du modèle ou du compte
     (`decisionState()`), grille comprise ; calculé sur `load()` (ou sur `preset.permissions` seules), ce `wanted` ne verrait que les
     permissions avancées enregistrées, et un gestionnaire sans « toutes les capacités » attribuerait, retirerait, copierait, créerait,
     rétablirait, rendrait ou ôterait un rôle à grille dont il ne détient pas les droits (élévation, contraire à `ACCESS_NOTICES`
     « pas d'élévation ») ;
   - **`load()`** (lire ou écrire les rôles tels qu'enregistrés) : `roles()`, `createRole` (`fromRole` : grille et permissions
-    avancées enregistrées de la source, l. 3063-3066), `updateRole` (permissions courantes l. 3087, comparaison l. 3090, écriture
-    l. 3105), `deleteRole`, `freeRoleName`, `assignments()`, `accounts()`, la lecture et l'écriture des lignes dans `assign` et
+    avancées enregistrées de la source, l. 3105-3108), `updateRole` (permissions courantes l. 3129, comparaison l. 3132, écriture
+    l. 3147), `deleteRole`, `freeRoleName`, `assignments()`, `accounts()`, la lecture et l'écriture des lignes dans `assign` et
     `unassign`, `createAccount`, `selectAccount`, `currentAccount`, `callerAccount`, `status`, `setAccountCode`, `clearAccountCode`,
-    `pinAccountIds`, `enableTeam`, `filterHistoryForAccount` (l. 2110 : comptes seulement).
+    `pinAccountIds`, `enableTeam`, `filterHistoryForAccount` (l. 2152 : comptes seulement).
   Classement à confirmer site par site par G1b. **Essais de N4** (G1b) : un gestionnaire qui a le groupe `access` sans « toutes les
   capacités », et sans les droits de la grille du modèle Responsable, est refusé pour `assign` de ce rôle à grille, pour son
   `unassign`, pour `createRole({ fromRole })` de ce rôle, pour `createRole({ fromPreset: 'responsable-projet' })` (m1), pour la
@@ -381,10 +409,14 @@ export const CONCERNS_RULE: Condition = {                                       
   ancien qui reçoit cette règle accorde moins, jamais plus, sans exception [V : S5]. Tous les sites qui tiennent `rule === null` pour
   « sans condition » la traitent déjà en condition : rien ne la confond avec une permission sans règle [V : S5 pour la délégation
   et l'aperçu ; lecture du code pour `reach.ts` l. 62 et 76, `readGranted`, `readsEveryItem`]. Elle porte « @moi » : la garde du renommage s'applique d'office
-  [V : relecture v19, `zz-rev19-concerne.test.ts`]. Le code nouveau la reconnaît à sa forme exacte et l'évalue par le port `concerns`
-  (§2.2.3) ; sans port ou sans objet visé, elle est fausse (refus prudent). Son `message` est lisible (n13) : un poste ancien écrit
-  « règle du rôle « … » non remplie : Seulement ce qui concerne ce compte… », pas un jeton.
-- **Changement de `decide`** : une seule branche — si la règle d'une attribution est `CONCERNS_RULE`, la décision appelle
+  [V : relecture v19, `zz-rev19-concerne.test.ts`]. **Forme validée** [C, point (1)] : une **condition existante** (`all` de
+  `in state []` et `eq title '@moi'`), sans toucher `ConditionSchema` (partagé avec les méthodes) ; la constante est dans
+  `src/core/contracts/api/access.ts` (D2 : pas dans `domains.ts`, que G1a crée). Le code nouveau la reconnaît **par sa structure**
+  (`op` et `conditions`, sans tenir compte de `message`), **avant `bindMe`** (qui remplacerait « @moi » par le nom du compte,
+  `decision.ts` l. 233), et l'évalue par le port `concerns` (§2.2.3) ; sans port ou sans objet visé, elle est fausse (refus prudent).
+  Son `message` est lisible (n13) : un poste ancien écrit « règle du rôle « … » non remplie : Seulement ce qui concerne ce compte… »,
+  pas un jeton ; son texte définitif est fixé avec la maquette de G2.
+- **Changement de `decide`** : une seule branche, placée avant `bindMe` — si la règle d'une attribution a la structure de `CONCERNS_RULE`, la décision appelle
   `DecideInput.concerns(target)` au lieu d'`evaluateCondition`. Le reste du modèle ne change pas : attributions, union, refus par
   défaut, `grantsFor`, aperçu, délégation sans élévation, portée reçue. Pourquoi pas une opération nouvelle `{ op: 'concerns' }` : le
   schéma ancien la refuse, et un rôle reçu par un poste ancien fait lever une erreur interne à chaque décision [V : S5b].
@@ -406,14 +438,18 @@ export const CONCERNS_RULE: Condition = {                                       
    construction). Un enregistrement suit sa réunion (règle 6).
 
 En équipe, un `produced_by` ne naît que de l'acceptation d'une proposition de réunion : `links.create` le refuse [V : S6 ;
-`handlers.ts` l. 135-143]. Le débordement de `guestsOf` viendrait donc d'acceptations ordinaires, d'où le port borné.
+`handlers.ts` l. 136-144]. Le débordement de `guestsOf` viendrait donc d'acceptations ordinaires, d'où le port borné.
 
 **Ce que « Modifier » compile avec « le concerne »** [D REV-DR-10 « sans créer ni supprimer » ; REV-DO-3 (b)] : `items.update`,
 `items.transition`, `proposals.create` d'une modification ou d'une transition (une création ne concerne personne) ; pour Documents,
 `documents.importVersion` et `documents.syncExternal` (nouvelle version) ; pour Réunions, `meetings.updateNotes`, `setMeetingType`,
-`updateAgendaPoint`, `moveAgendaPoint`, `updateParticipant`, `generateMinutes`, `saveMinutesDraft` — jamais `schedule`, `add*`,
-`remove*`, `restoreAttachmentFile`, `createProposal`, `acceptProposal`, `rejectProposal`, `publishMinutes`, ni `items.create`,
-`delete`, `restore`, `documents.generate`, `importFile`, `setArchived` (m10 ; liste exacte tranchée avec G0, §2.2.8 (3)).
+`updateAgendaPoint`, `moveAgendaPoint`, `generateMinutes`, `saveMinutesDraft` — jamais `schedule`, `add*`, `remove*`,
+**`updateParticipant`** (relier un compte à un participant revient à inviter et élargit l'accès [C, point (3)]),
+`restoreAttachmentFile`, `createProposal`, `acceptProposal`, `rejectProposal`, `publishMinutes`, ni `items.create`, `delete`,
+`restore`, `documents.generate`, `importFile`, `setArchived` (m10 ; listes Éléments et Documents gardées par la coordination,
+REV-DR-10, REV-DO-3 b). **Limite écrite** [C, point (3)] : `documents.syncExternal` appelé sur **tout le projet** (`{ projectId }`,
+sans document désigné) est refusé sous « le concerne » ; il reste permis document par document (`{ documentId }`), pour un document qui
+concerne le compte.
 
 **Une seule définition** (n7) : `concerns` est la référence de « ce qui me concerne ». « Mon travail » (PIL-M, intégrée `1bd09f37`)
 s'appuie aujourd'hui sur `designatedOn`, donc sur les seuls types à trait `action`, plus les propositions des réunions (D-PIL-3) :
@@ -421,7 +457,7 @@ un risque dont Carla est propriétaire la concerne pour la grille, pas pour « M
 quand G1b est intégrée ; d'ici là, l'écart est une limite écrite des deux côtés.
 
 **Où** : `concerns` est un port du service d'accès, appelé par `decide` (poste et point) et par `accountReadsItem`, qui reçoit les
-modules du point (aujourd'hui il décide sans eux, l. 717). Mémo par appel. Pour une création, `concerns` est faux. Exemples : Carla
+modules du point (aujourd'hui il décide sans eux, l. 733-738). Mémo par appel. Pour une création, `concerns` est faux. Exemples : Carla
 (Intervenante) fait avancer « Relancer le fournisseur », qui la nomme, et dépose la nouvelle version du devis lié à cette action ; elle
 ne supprime pas l'action, n'en crée pas, ne dépose pas de version du compte rendu du Copil où elle était.
 
@@ -486,9 +522,12 @@ intégrée (B2) ; le Gestionnaire financier, qui lit tout, l'a sur Voir.
 de `projects.create`, une permission **sans règle** qui couvre la capacité accorde la création si sa portée effective est **l'espace
 ou un projet** ; jamais une portée de type ni d'objet, ni une permission à règle. Léa, responsable de « Travaux » seulement, crée
 « Travaux 2 » ; Tia (écriture sur le type action) et Obj (écriture sur un seul objet) ne créent pas [V : `v191/g1c-borne-out.txt` ;
-le `anyScope` générique de la v19 les accordait]. Forme : une précision nouvelle du catalogue, `anyScope: 'project'` (portée projet
-ou espace), lue par `decide` et par l'aperçu (`effectiveCapability`), ou une branche propre à `projects.create` ; au choix de la
-coordination (§2.2.8). **Rôles sans grille** : seuls ceux qui détiennent déjà `projects.create` (capacité, groupe `projects` en
+le `anyScope` générique de la v19 les accordait]. **Forme validée** [C, point (7)] : ni `anyScope: 'project'` ni branche propre à
+`projects.create`, mais un **champ distinct** de la précision du catalogue, `createScope: 'project'` (portée projet ou espace), lu par
+**une seule fonction** du noyau (`createScopeCovers`, `decision.ts`), commune à `decide`, à l'aperçu (`effectiveCapability`) et au
+service (`readGranted`). Raison : `anyScope` est testé par vérité à quatre endroits (`decision.ts` l. 238 et 274, `service.ts`
+l. 1797, texte de `catalog.ts` l. 694), où une valeur `'project'` serait prise pour `true` sans erreur de type. Une mutation par
+endroit (G1c). **Rôles sans grille** : seuls ceux qui détiennent déjà `projects.create` (capacité, groupe `projects` en
 écriture ou nature écriture) sur une attribution de projet gagnent la création — c'est l'ouverture décidée ; l'essai
 `acces-sens-inchange` l'inscrit comme seul écart. À la création,
 dans la même opération, une attribution (créateur, « rôle du créateur », portée le projet créé) est écrite. Le « rôle du créateur »
@@ -496,10 +535,10 @@ est le rôle issu du modèle Responsable (`fromPreset: 'responsable-projet'`), t
 été supprimé, ou s'il contient « toutes les capacités » ou une capacité du groupe `access`, aucune attribution n'est écrite et
 l'écran le dit (pas d'élévation par la création). L'administrateur peut choisir un autre rôle (`access_settings`, clé `creator_role`)
 par une méthode nouvelle du contrat, **`access.setCreatorRole { roleId: string | null }`** (m2 ; `null` revient au rôle issu du modèle
-Responsable). Choisir ce rôle revient à l'attribuer à chaque futur créateur : **garde = délégation sur les permissions développées du
-rôle choisi** (`assertDelegation` sur `decisionState()`, grille comprise), qu'un détenteur de « toutes les capacités » passe toujours
-[P ; la coordination peut préférer exiger `all`, §2.2.8 (9)] ; un rôle qui contient « toutes les capacités » ou une capacité du groupe
-`access` est refusé (`VALIDATION`), puisque la création n'en écrirait pas l'attribution ; le choix est journalisé.
+Responsable). Choisir ce rôle revient à l'attribuer à chaque futur créateur : **garde = « toutes les capacités » sur l'espace, sans
+règle** [C, point (9)], comme `setGridLines` (`assertDelegation` avec `all`) ; s'y ajoute le refus (`VALIDATION`) d'un rôle qui contient
+« toutes les capacités » ou une capacité de gestion des comptes (groupe `access`), puisque la création n'en écrirait pas
+l'attribution ; le choix est journalisé. Garde desserrable plus tard (vers la délégation sur les permissions développées du rôle).
 
 #### 2.2.5 Mode personnalisation
 
@@ -509,14 +548,15 @@ rôle choisi** (`assertDelegation` sur `decisionState()`, grille comprise), qu'u
   à 7 (une place par capacité, familles, ligne dépendante). Une capacité retirée de toute ligne n'est plus accordée que par une
   permission avancée ou par « toutes les capacités ».
 - **`access.setGridLines` exige « toutes les capacités » sur l'espace, sans règle** (M11) : un changement de lignes change les droits
-  compilés de tous les rôles ; même garde que le renommage d'un compte qui détient « @moi » (`assertDelegation` avec `all`, l. 2936-2944).
+  compilés de tous les rôles ; même garde que le renommage d'un compte qui détient « @moi » (`assertDelegation` avec `all`, l. 2981-2993) ;
+  `setCreatorRole` a la même garde (§2.2.4).
   Essai : un gestionnaire qui a le groupe `access` sans `all` est refusé ; mutation « garde retirée » → il déplace `backup.exportData`
   dans Voir de Projet et l'obtient.
 - **Rôles** : `access.setRoleGrid` est soumis à la délégation sans élévation : chaque permission que la grille nouvelle ajoute ou
   retire, une fois développée, doit être détenue par le délégant (`canDelegate`), comme une permission avancée [V : S5, la forme
   « règle » passe déjà par cette vérification]. De même pour **attribuer, retirer, copier un rôle à grille, en
-  créer un depuis un modèle à grille, rétablir un modèle, choisir le rôle du créateur, réactiver ou désactiver un compte** (N4, m1 à
-  m3, §2.2.2, §2.2.4) : le contrôle porte sur les permissions développées.
+  créer un depuis un modèle à grille, rétablir un modèle, réactiver ou désactiver un compte** (N4, m1, m3, §2.2.2, §2.2.4) : le
+  contrôle porte sur les permissions développées.
 - **Interdits** : « modifier sans voir » n'est pas réglable [D REV-DR-8] ; aucun droit par champ [D REV-DR-12 h] ; aucune vue
   réservée [D D-UC08-6].
 
@@ -559,14 +599,19 @@ rôle choisi** (`assertDelegation` sur `decisionState()`, grille comprise), qu'u
   ni à régler la grille ni les rôles [D REV-DR-12 g ; D2] (m8).
 - CDC partiel [D REV-DR-12 c] ; droits par champ [D REV-DR-12 h] ; vue réservée [D D-UC08-6].
 
-#### 2.2.8 Points que la coordination tranche avec le contrat (C-34)
+#### 2.2.8 Points tranchés par la coordination (C-34, `REP-20261025-POINT-0344.md` §3, 2026-10-25) [C]
 
-(1) forme exacte de `CONCERNS_RULE` (proposée ci-dessus) ou opération nouvelle, avec son coût sur les postes anciens [V : S5b] ;
-(2) stockage de la grille dans `access_settings` ou table nouvelle (avec l'effet sur la concordance, m6) ; (3) liste exacte de ce qui
-« fait avancer » ; (4) une ou trois lignes d'espace pour l'administration ; (5) libellés (« Valider », « Publier ») ; (6) le socle
-commun (14 lectures) en ligne visible ou non ; (7) forme de la règle bornée de `projects.create` (`anyScope: 'project'` ou branche
-propre, N1) ; (8) rendu d'une dépendance entre projets illisible (retrait, limite écrite avec C-37, n4) ; (9) garde de
-`setCreatorRole` : délégation sur les permissions développées du rôle choisi (proposée) ou « toutes les capacités » (m2).
+| Point | Choix de la coordination | Où dans la fiche |
+|---|---|---|
+| (1) `CONCERNS_RULE` | condition existante, sans toucher `ConditionSchema` ; constante dans `api/access.ts` ; reconnue par sa structure (`op`, `conditions`, sans `message`), avant `bindMe` ; texte du `message` fixé avec la maquette G2 | §2.2.2 |
+| (2) stockage | `access_settings`, clé `role_grid:<roleId>`, sans migration ; clé orpheline ignorée ; `version` ≠ 1 ou ligne inconnue : refusée à l'écriture, ignorée à la décision | §2.2.2 |
+| (3) « fait avancer » | listes Éléments et Documents gardées ; `meetings.updateParticipant` retiré ; `syncExternal` sur tout le projet refusé sous « le concerne » (limite) | §2.2.3, §4.2 |
+| (4) administration | trois lignes (`comptes`, `sauvegardes`, `reglages`) | §2.2.1 |
+| (5) libellés | clé neutre `validate` figée par G0 ; mots posés au propriétaire par la coordination, repris par G2 | §2.2.2, §4.4 |
+| (6) socle commun | pas de ligne ; note fixe dans la grille ; liste lisible dans les modes personnalisation et avancé | §2.2.1 |
+| (7) `projects.create` borné | champ distinct `createScope`, lu par une seule fonction (`decide`, aperçu, service) ; une mutation par endroit | §2.2.4, §3.8 (G1c) |
+| (8) dépendance vers un projet illisible | titre et état montrés [D R-48 Q-12, Q-13, reconfirmée le 2026-10-20] ; retrait et masquage de n4 refusés ; LST et G4a s'alignent | §3.5, §3.7 |
+| (9) `setCreatorRole` | garde « toutes les capacités », plus le refus des rôles qui contiennent `all` ou une capacité de gestion des comptes ; desserrable plus tard | §2.2.4, §3.8 (G1c) |
 
 ### 2.3 Contenus d'une réunion : une règle par information (FRR intégrée, FIP)
 
