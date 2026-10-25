@@ -3,12 +3,14 @@
  * projet ; le propriétaire non administrateur partage seul ; Modification ne gère pas la liste ; l'administrateur
  * transfère ; jamais zéro propriétaire ; rôles système non modifiables.
  */
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import { SHARING_ROLE_IDS } from '../../src/core/access';
 import { PosError } from '../../src/core/contracts/errors';
+import { encodeWindows1252 } from '../../src/core/imports';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;
@@ -205,5 +207,33 @@ describe('changement de propriétaire et jamais zéro propriétaire', () => {
     await refused(app.call('access.updateRole', { id: owner.id, rev: owner.rev, permissions: [] }));
     await refused(app.call('access.updateRole', { id: owner.id, rev: owner.rev, name: 'Autre' }));
     await refused(app.call('access.deleteRole', { id: owner.id, rev: owner.rev }));
+  });
+});
+
+describe('projet créé par un import', () => {
+  it('l’import qui crée un projet donne Propriétaire à son auteur ; un compte sans droit d’import reste refusé', async () => {
+    const { app, admin, account, as } = await setup();
+    const csv = join(env.root, 'reprise.csv');
+    writeFileSync(csv, encodeWindows1252(['N°;Intitulé;Statut', 'T-1;Recenser les besoins;À faire', 'T-2;Rédiger le cahier;À faire'].join('\r\n')));
+    const target = { newProject: { name: 'Projet repris', methodKey: 'builtin.simple' } };
+    const ines = await account('Inès');
+    const role = await app.call('access.createRole', {
+      name: 'Imports',
+      permissions: [{ grant: { kind: 'group', group: 'imports' }, scope: { kind: 'workspace' } }, { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' } }],
+    });
+    await app.call('access.assign', { accountId: ines.id, roleId: role.id, scope: { kind: 'workspace' } });
+    await as(ines.id);
+    const preview = await app.call('imports.preview', { target, sourcePath: csv, typeKey: 'action' });
+    const batch = await app.call('imports.execute', { target, sourcePath: csv, typeKey: 'action', fingerprint: preview.fingerprint });
+    expect(await app.call('access.status').then((st) => st.currentAccount!.id)).toBe(ines.id);
+    await as(admin.id);
+    expect(await app.call('access.projectShares', { projectId: batch.projectId })).toMatchObject({ ownerId: ines.id });
+    // Inès, propriétaire, y travaille et le partage ; la lecture de l'espace entier ne vient que de son rôle d'import.
+    await as(ines.id);
+    expect((await app.call('items.list', { projectId: batch.projectId })).length).toBe(2);
+    // Un compte sans aucun droit d'import ne peut pas créer de projet par cette voie.
+    const nina = await account('Nina');
+    await as(nina.id);
+    await refused(app.call('imports.preview', { target, sourcePath: csv, typeKey: 'action' }));
   });
 });
