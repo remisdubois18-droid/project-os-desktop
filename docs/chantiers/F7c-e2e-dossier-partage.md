@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/f7c-e2e-dossier-partage` (depuis `claude/scr-integration`)
 - **UC** : UC-02, UC-23
-- **État** : lancé le 2026-10-25 par ORCH (vague 16)
+- **État** : livré et poussé le 2026-10-25 (e2e vert 2 fois de suite, aucun défaut produit constaté) — en attente de la revue de la coordination
 - **Source** : `docs/revue/VERIFICATION_V5B_2026-10-25.md` (« Sans aucun e2e : dossier partagé de l'entreprise »), `docs/chantiers/P4B-dossier-partage.md` (limites : « pas d'essai e2e de l'écran lui-même »)
 - **Estimation** [H] : 2-3 h d'agent.
 
@@ -19,9 +19,18 @@ CLAUDE.md : « un écran seul ou un test simulé ne clôt pas un cas d'usage ».
 
 2026-10-25 — Fiche écrite par ORCH (moment A). F7d renomme en parallèle le paramètre `folder` en `folderPath` des méthodes `documents.setFolder`/`checkFolder` : l'e2e passe par l'écran, il n'est pas touché ; si tu appelles ces méthodes directement, ne le fais pas (utilise l'écran).
 
+2026-10-25 — F7c : `tests/e2e/documents-dossier-partage.spec.ts` écrit (parcours par l'écran uniquement, aucun appel direct à `documents.setFolder/checkFolder`). Dialogue natif contourné comme `documents.spec.ts` (`dialog.showOpenDialog` simulé dans le processus principal, pont existant, rien inventé).
+2026-10-25 — Vérifié : `npm ci`, `node scripts/build.mjs`, `node scripts/run-e2e.mjs tests/e2e/documents-dossier-partage.spec.ts` : 1/1 vert, relancé une seconde fois : 1/1 vert (stable) ; `tsc -p tsconfig.node.json` sans erreur. Suite complète non lancée (consigne).
+
+## Couverture (UC-02, UC-23)
+
+Modèle publié → écran « Dossier des documents » (état par défaut : copie locale) → dossier situé dans l'espace refusé (message en français, réglage inchangé) → dossier « partage » réglé (1 fichier copié, empreinte vérifiée, « joignable », vérifié sur le disque) → document généré : copie de travail et version 1 dans le partage, aucun fichier dans l'espace → l'écran dit « pas inclus dans les sauvegardes » → partage renommé : « dossier injoignable », bandeau « rien n'est écrit dans l'espace à la place », génération refusée (« …dans le dossier des documents, qui est injoignable »), rien écrit dans l'espace, pas de second document → partage rétabli, contrôle « joignable » → « Ranger de nouveau les documents dans l'espace » : état « copie locale », fichiers du document de nouveau dans l'espace, rien supprimé dans le partage.
+
+Non couvert : dialogue natif réel (simulé), Windows (UNC, droits d'un vrai partage, casse, chemins longs), deux postes sur le même partage (intégration seulement), ouverture d'un document par l'éditeur du poste depuis le partage, sauvegarde/restauration avec dossier réglé (intégration seulement).
+
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+Aucune demande. Aucun défaut du produit révélé par le parcours. Remarque (non-défaut) : `node scripts/build.mjs` exige `npm ci` préalable dans un conteneur neuf ; `eslint` direct sur le fichier échoue sur la configuration du dépôt (migration ESLint), `tsc` passe.
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 
