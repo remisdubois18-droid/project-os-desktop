@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/scr-a5-export` (depuis `claude/scr-integration` après fusion de SCR-A2)
 - **UC** : UC-32, UC-23, UC-25
-- **État** : actif — lancé le 2026-10-25 par ORCH
+- **État** : réalisé et poussé le 2026-10-25, en attente d'intégration par ORCH (aucune pull request)
 - **Source** : `docs/revue/ESSAI_SEANCE_CR_2026-10-25.md` point 4 et A5 (le Word/PDF de PIL est mis de côté ; DOCX reporté).
 - **Estimation** [H] : 100-150 lignes, 2-3 h.
 
@@ -33,6 +33,8 @@ Hors périmètre : DOCX/PDF (reporté), migration de marquage des pièces géné
 ## Journal
 
 2026-10-25 — Fiche lancée par ORCH (moment A ; A2 intégrée et vérifiée : typecheck, lint:boundaries, 68 essais ciblés).
+2026-10-25 — SCR-A5 réalisée : `minutes-print.ts` (pur), `minutes-export.ts`, opération `meetings.exportMinutes` (contrat, gestionnaire, clé du catalogue : lecture sur la réunion), deux boutons par version publiée dans `MinutesPanel`. Vérifié : `npm run typecheck`, `npm run lint:boundaries`, 6 essais nouveaux + 44 essais existants des réunions et de l'accès verts. Relecture adversariale faite (code mort retiré).
+Limites : DOCX/PDF non faits (hors périmètre) ; le rangement exige « Modifier » par le circuit `addAttachment` (réunion annulée ou projet clos : refus) ; deux rangements simultanés de la même version pourraient créer deux pièces (non traité) ; écran non essayé dans l'application assemblée (seul le typecheck le couvre).
 
 ## Demandes au coordinateur
 

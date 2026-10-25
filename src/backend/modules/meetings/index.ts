@@ -10,6 +10,7 @@ import type { BackendModule, Handlers, ModuleContext, ProjectPath } from '../typ
 import { resolveMeetingsAccessTarget } from './access';
 import { meetingGuestPorts } from './guests';
 import { meetingsMigrations } from './migrations';
+import { exportMinutes } from './minutes-export';
 import { MeetingService } from './service';
 
 function createMeetingsHandlers(ctx: ModuleContext): Handlers<keyof MeetingsApi & string> {
@@ -53,6 +54,7 @@ function createMeetingsHandlers(ctx: ModuleContext): Handlers<keyof MeetingsApi 
     'meetings.generateMinutes': (p) => m().generateMinutes(p.meetingId),
     'meetings.saveMinutesDraft': (p) => m().saveMinutesDraft(p),
     'meetings.publishMinutes': (p) => m().publishMinutes(p.meetingId, p.reason),
+    'meetings.exportMinutes': (p) => exportMinutes(ctx, p),
     // R-48 (lot L4.1, lecture des copies en L4.5) : réunions invitées remises à ce poste (`sync_copy_documents`).
     'meetings.listInvited': (p) => m().listInvited(p),
     'meetings.getGuestCopy': (p) => m().getGuestCopy(p.meetingId),
