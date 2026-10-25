@@ -862,3 +862,19 @@ Posées par la session STU (outil de question à choix), options recommandées e
   `tests/integration/stu-partage-import.test.ts` (5) et `tests/e2e/stu-partage-import.spec.ts` (écran réel, puis envoi au point ;
   échoue avec l'ancien écran, vérifié) ; `studio.spec.ts` vert. `npm run check` : conformes ; 6 105 réussis ; 7 échecs du lecteur
   ONE (environnement). Limites : §4 stu-T6. Jamais essayé par une personne ni sous Windows (O-STU-5).
+- 2026-10-25 02:15Z : message de la coordination : **stu-T6 intégrée** (fusion `6d1f5ef0` jusqu'à `c0b1a18e`) ; réponse à STU-18
+  (REP-20261025-POINT-0158 §3) : stu-T4 avant stu-T2b ; file `core/**` provisoire `uc08-ACCEPT` (s'il touche ces fichiers) →
+  `stu-T7-b` → `stu-T4` → `stu-T5` → `uc08-G1c` ; migration `core.0011_method_derivation` réservée à stu-T4 ; `stu-C2` acceptée ;
+  droit « voir tout le projet » hors de T4, accepté. Assemblage `73a39f98` fusionné sans conflit.
+- 2026-10-25 : moment A de **stu-T7-b** (contrôle automatique : 0 bloquant, vérification incomplète pour les 7 branches `codex/*` ;
+  revue indépendante, agent Sonnet, lecture seule) : aucun chevauchement ; `uc08-ACCEPT` ne touche aucun fichier de
+  `modules/core` (branche UC08 vérifiée), stu-T7-b passe donc en tête de la file ; deux points à régler dans la tranche :
+  propriétés futures (règle d'évolution de stu-C1) et rejeu.
+- 2026-10-25 : stu-T7-b construite : `starterPublicationIssues` (`core/studio/starter-items.ts`, propriétés inconnues ignorées)
+  branché dans `moduleBlockIssues` (`core/methods.ts`) sauf au rejeu ; contrôle de l'écran retiré de `DraftEditor.tsx` (le noyau
+  le rend) ; éditeur et dialogue de la bibliothèque alignés. **Correction d'un compte rendu antérieur** : les « (s) » de
+  `StarterItemsEditor.tsx` (« Propriété(s) inconnue(s) », « problème(s) ») et de `LibraryDialog.tsx` n'avaient pas été corrigés
+  avec `de2714c9` contrairement à ce qui a été dit (seul l'assistant l'était ; l'essai de la règle ne couvre que les fichiers de
+  U) : corrigés ici. Essais : `stu-depart` (contrôle par le noyau), `stu-depart-rejeu` (publication d'un poste plus ancien
+  appliquée au point ; échoue sans l'exemption, vérifié), `stu-starter` (propriétés futures tolérées) verts.
+

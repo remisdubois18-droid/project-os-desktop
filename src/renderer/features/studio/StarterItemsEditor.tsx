@@ -1,8 +1,8 @@
 /**
  * Éléments de départ d'une méthode au Studio (Q-STU-4, tranche stu-T7) : édition guidée du bloc `modules.starter` (contrat
  * stu-C1) — type, titre, phase, valeurs d'exemple, réunion typée, coché ou non par défaut. Ils sont proposés, décochables, à
- * la création d'un projet. Contrôle par `starterBlockIssues` (logique pure du noyau, mêmes règles que `items.create`), lu ici
- * directement : le branchement dans la validation des blocs de modules du noyau attend la file `core/**` (demande STU-16).
+ * la création d'un projet. Contrôle par `starterPublicationIssues` (logique pure du noyau, mêmes règles que `items.create`),
+ * le même que celui du noyau à la publication (stu-T7-b) ; les propriétés d'une version plus récente sont ignorées.
  *
  * Règle d'évolution du contrat : le bloc est modifié **sur place** — un élément illisible (version plus récente) et les
  * propriétés inconnues du bloc ou d'un élément sont conservés tels quels ; seul l'élément touché est réécrit.
@@ -12,8 +12,9 @@ import type { FieldValue } from '../../../core/contracts/entities';
 import { STARTER_MODULE_ID, type MethodDefinition, type StarterItemDef } from '../../../core/contracts/method';
 import { resolveMeetingsConfig } from '../../../core/meetings/config';
 import { move, uniqueKey } from '../../../core/studio/editing';
-import { starterBlockIssues, starterExampleFields, starterRows, unknownStarterProps, withStarterItems } from '../../../core/studio/starter-items';
+import { starterExampleFields, starterPublicationIssues, starterRows, unknownStarterProps, withStarterItems } from '../../../core/studio/starter-items';
 import { FieldInput } from '../../components/FieldInput';
+import { plural } from '../../components/text';
 import { Badge, Button } from '../../components/ui';
 import { fid } from './paths';
 
@@ -107,7 +108,8 @@ function StarterItemCard({
       ))}
       {unknownStarterProps(item).length > 0 && (
         <p className="banner banner-warning">
-          Propriété(s) inconnue(s) de cette version du logiciel : {unknownStarterProps(item).join(', ')}. Elles empêchent la publication.{' '}
+          {unknownStarterProps(item).length > 1 ? 'Propriétés inconnues' : 'Propriété inconnue'} de cette version du logiciel :{' '}
+          {unknownStarterProps(item).join(', ')}. Conservées telles quelles et ignorées par cette version.{' '}
           <Button
             size="sm"
             onClick={() => {
@@ -159,7 +161,7 @@ export function StarterItemsEditor({
 }) {
   const { block, rows } = starterRows(def);
   const raws = rows.map((r) => r.raw);
-  const issues = starterBlockIssues(def);
+  const issues = starterPublicationIssues(def);
   // Un type qui exige une référence ne peut pas servir d'élément de départ (refusé par le contrôle) : non proposé.
   const types = def.objectTypes.filter((t) => !t.fields.some((f) => f.required && f.type === 'reference' && !f.formula));
   const [typeKey, setTypeKey] = useState(types[0]?.key ?? '');
@@ -185,7 +187,7 @@ export function StarterItemsEditor({
       </p>
       {issues.length > 0 && (
         <div className="banner banner-error">
-          <strong>{issues.length} problème(s) dans les éléments de départ :</strong>
+          <strong>{plural(issues.length, 'problème', 'problèmes')} dans les éléments de départ :</strong>
           <ul className="studio-issues">
             {issues.map((i, n) => (
               <li key={n}>

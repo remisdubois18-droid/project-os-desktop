@@ -68,9 +68,9 @@ pas être créé (droit manquant, valeur refusée) est signalé avec sa raison, 
 
 Au Studio, onglet **Modules**, section **Éléments de départ** : **Type du nouvel élément de départ**, **Titre du nouvel élément
 de départ** et **Ajouter l’élément de départ** ; pour chacun, la phase, le type de réunion, des valeurs d’exemple et
-**Proposé coché à la création d’un projet**. Un élément de départ ne nomme aucune personne et ne fixe aucune date. Au
-Studio, les problèmes empêchent la publication de la méthode ; une méthode importée d’un fichier n’est pas encore contrôlée
-(limite). Un élément venu d’une version plus récente du logiciel est conservé tel quel.
+**Proposé coché à la création d’un projet**. Un élément de départ ne nomme aucune personne et ne fixe aucune date. Leurs
+problèmes empêchent la publication de la méthode ; une méthode importée qui en contient est ajoutée avec un avertissement. Un
+élément ou une propriété venus d’une version plus récente du logiciel sont conservés tels quels et ignorés.
 
 ## Types d’objets et champs
 
