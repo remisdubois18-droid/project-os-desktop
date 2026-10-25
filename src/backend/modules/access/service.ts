@@ -837,7 +837,7 @@ export class AccessService {
     // contrôle ou photographie tout le projet ; un compte qui ne lit pas chaque élément vivant du projet (ou sa fiche) est refusé,
     // même avec le droit. Prédicat « lit chaque élément », jamais « portée `entire` » ; raccourci : lecteur sans condition du projet.
     // Le rejeu reçu est sorti plus haut (`receivedReplayCovers`) : la règle n'est jamais refaite pour une opération reçue.
-    if (decision.allowed && target.projectId && FULL_VIEW_WRITES[method] && !this.readsWholeProject(account, target.projectId)) {
+    if (decision.allowed && target.projectId && Object.hasOwn(FULL_VIEW_WRITES, method) && !this.readsWholeProject(account, target.projectId)) {
       decision = {
         allowed: false,
         outcome: 'denied',
@@ -1610,12 +1610,19 @@ export class AccessService {
   /**
    * Le compte voit-il tout le projet : sa fiche (`projects.get`) et chaque élément vivant (`readsAllLiveItems`) ? Fonction unique
    * de la règle « voir tout ce que cela reprend » (PIL-V, D-PIL-2, D-PIL-16) : `uc08-REGEN-P` et STU-10 (`projects.migrate`) la
-   * brancheront par un port. Raccourci sans lecture des objets : lecteur sans condition de tout le projet (`readsEveryItem`).
+   * brancheront par un port. Hors équipe : vrai (le propriétaire voit tout). Raccourci sans lecture des objets : lecteur sans
+   * condition de tout le projet (`readsEveryItem`) ; sinon décision `items.get` de chaque objet vivant, permissions dérivées
+   * « invité » comprises (`itemReader`, comme le prédicat de REGEN). Le port « invité » relit les modules du dernier contrôle
+   * (`guardModules`) : un appelant hors `check` doit l'avoir posé.
    */
   readsWholeProject(account: AccessAccount | null, projectId: string): boolean {
+    if (!this.isTeam()) return true;
     if (!account || !account.active) return false;
     if (!this.decideFor('projects.get', { projectId }, account).allowed) return false;
-    return this.readsEveryItem(account, projectId) || this.readsAllLiveItems(account, projectId);
+    if (this.readsEveryItem(account, projectId)) return true;
+    const ids = this.s.db.all<{ id: string }>('SELECT id FROM items WHERE project_id = ? AND deleted_at IS NULL', projectId).map((r) => r.id);
+    const reads = this.itemReader(account, ids);
+    return ids.every((id) => reads.item(id));
   }
 
   /** Comme `readsAllLiveItems`, objets supprimés compris si `withDeleted` (données d'historique). */
@@ -3318,6 +3325,9 @@ export class AccessService {
       const ordinary = individual
         ? { method: rule.method, label: rule.label, nature: rule.nature, group: rule.group, status: rule.status, decision: 'granted' as const, reasons: [], explanation: 'Mode individuel : le propriétaire de l’espace a toutes les capacités.' }
         : effectiveCapability({ rule, account: account ?? null, state, projectName, projectId: projectId ?? null });
+      // Décider, clôturer, photographier (PIL-V) : refusés à l'appel à qui ne voit pas tout le projet ; l'aperçu dit de même.
+      if (!copy && projectId && account && ordinary.decision === 'granted' && Object.hasOwn(FULL_VIEW_WRITES, rule.method) && !this.readsWholeProject(account, projectId))
+        return { ...ordinary, decision: 'denied' as const, reasons: [], explanation: `Refusé : ${FULL_VIEW_WRITES[rule.method]} demande de voir tous les éléments du projet ; ce compte ne les voit pas tous.` };
       if (!copy || rule.status === 'always') return ordinary;
       const granted = copies && copyReadGranted({
         account: individual ? { id: this.s.actor.id, active: true } : account ?? null,

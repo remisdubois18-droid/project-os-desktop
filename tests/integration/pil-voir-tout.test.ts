@@ -48,6 +48,9 @@ describe('PIL-V : voir tout ce que cela reprend', () => {
     await app.call('access.assign', { accountId: lou.id, roleId: partial.id, scope: { kind: 'workspace' } });
     const before = (await app.call('history.list', { limit: 1 }))[0]?.seq ?? 0;
     await app.call('access.selectAccount', { accountId: lou.id });
+    // L'aperçu (boutons de PIL-B) dit le refus avant l'appel, sans trace.
+    const view = (await app.call('access.myPermissions', { projectId: project.id })).capabilities;
+    for (const m of WRITES) expect(view.find((c) => c.method === m)?.decision, `aperçu de ${m}`).toBe('denied');
     const p = await app.call('projects.get', { id: project.id });
     const calls: Record<(typeof WRITES)[number], () => Promise<unknown>> = {
       'phases.decide': () => app.call('phases.decide', { projectId: project.id, rev: p.project.rev, phaseKey: phasesMethod.phases[0]!.key, kind: 'rejected', comment: 'Non' }),
@@ -74,6 +77,8 @@ describe('PIL-V : voir tout ce que cela reprend', () => {
     const full = await app.call('access.createRole', { name: 'Pilote complet', permissions: [...writes, readProject, { grant: capability('items.get'), scope }, { grant: capability('items.list'), scope }] });
     await app.call('access.assign', { accountId: zoe.id, roleId: full.id, scope: { kind: 'workspace' } });
     await app.call('access.selectAccount', { accountId: zoe.id });
+    const zoeView = (await app.call('access.myPermissions', { projectId: project.id })).capabilities;
+    for (const m of WRITES) expect(zoeView.find((c) => c.method === m)?.decision, `aperçu de ${m} (Zoé)`).toBe('granted');
     await calls['phases.decide']();
     await calls['baselines.capture']();
     const fresh = await app.call('projects.get', { id: project.id });
@@ -114,7 +119,61 @@ describe('PIL-V : voir tout ce que cela reprend', () => {
     const role = await app.call('access.createRole', { name: 'Sans fiche', permissions: [{ grant: capability('baselines.capture'), scope }, { grant: capability('items.get'), scope }] });
     await app.call('access.assign', { accountId: ana.id, roleId: role.id, scope: { kind: 'workspace' } });
     await app.call('access.selectAccount', { accountId: ana.id });
-    await expect(app.call('baselines.capture', { projectId: project.id, label: 'X' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(app.call('baselines.capture', { projectId: project.id, label: 'X' })).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+      message: expect.stringContaining('demande de voir tous les éléments du projet'),
+      details: expect.objectContaining({ capability: 'baselines.capture' }),
+    });
+  });
+
+  it('élément supprimé : il ne compte pas ; rétabli : il compte de nouveau ; projet vide : accepté', async () => {
+    const { app, project } = await setup();
+    await app.call('items.create', { projectId: project.id, typeKey: 'action', title: 'Commander' });
+    const hidden = await app.call('items.create', { projectId: project.id, typeKey: 'decision', title: 'Choisir' });
+    const empty = await app.call('projects.create', { name: 'Vide', methodKey: phasesMethod.key, methodVersion: phasesMethod.version });
+    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
+    const lou = await app.call('access.createAccount', { name: 'Lou' });
+    const perms = (projectId: string): AccessPermission[] => [
+      { grant: capability('baselines.capture'), scope: { kind: 'project', projectId } },
+      { grant: capability('projects.get'), scope: { kind: 'project', projectId } },
+      { grant: capability('items.get'), scope: { kind: 'type', typeKey: 'action', projectId } },
+    ];
+    const role = await app.call('access.createRole', { name: 'Actions seulement', permissions: [...perms(project.id), ...perms(empty.id)] });
+    await app.call('access.assign', { accountId: lou.id, roleId: role.id, scope: { kind: 'workspace' } });
+    const capture = (projectId: string, label: string) => app.call('baselines.capture', { projectId, label });
+    await app.call('access.selectAccount', { accountId: lou.id });
+    await expect(capture(project.id, 'Avec la décision')).rejects.toMatchObject({ code: 'FORBIDDEN', details: expect.objectContaining({ capability: 'baselines.capture' }) });
+    await expect(capture(empty.id, 'Projet vide')).resolves.toMatchObject({ number: 1 });
+    await app.call('access.selectAccount', { accountId: owner.id });
+    const gone = await app.call('items.delete', { id: hidden.id, rev: hidden.rev });
+    await app.call('access.selectAccount', { accountId: lou.id });
+    await expect(capture(project.id, 'Sans la décision')).resolves.toMatchObject({ number: 1 });
+    await app.call('access.selectAccount', { accountId: owner.id });
+    await app.call('items.restore', { id: hidden.id, rev: gone.rev });
+    await app.call('access.selectAccount', { accountId: lou.id });
+    await expect(capture(project.id, 'Décision rétablie')).rejects.toMatchObject({ code: 'FORBIDDEN', details: expect.objectContaining({ capability: 'baselines.capture' }) });
+  });
+
+  it('invité d’une réunion du projet (permission dérivée « invité ») : la réunion compte comme lue ; accepté', async () => {
+    const { app } = await setup();
+    const project = await app.call('projects.create', { name: 'Simple', methodKey: 'builtin.simple' });
+    await app.call('items.create', { projectId: project.id, typeKey: 'action', title: 'Commander' });
+    const { meeting } = await app.call('meetings.schedule', { projectId: project.id, title: 'Copil', date: '2026-10-10' });
+    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
+    const lou = await app.call('access.createAccount', { name: 'Lou' });
+    const scope = { kind: 'project' as const, projectId: project.id };
+    const role = await app.call('access.createRole', {
+      name: 'Actions et invitations',
+      permissions: [{ grant: capability('baselines.capture'), scope }, { grant: capability('projects.get'), scope }, { grant: capability('items.get'), scope: { kind: 'type', typeKey: 'action', projectId: project.id } }],
+    });
+    await app.call('access.assign', { accountId: lou.id, roleId: role.id, scope: { kind: 'workspace' } });
+    await app.call('access.selectAccount', { accountId: lou.id });
+    await expect(app.call('baselines.capture', { projectId: project.id, label: 'Pas invitée' })).rejects.toMatchObject({ code: 'FORBIDDEN', details: expect.objectContaining({ capability: 'baselines.capture' }) });
+    await app.call('access.selectAccount', { accountId: owner.id });
+    await app.call('meetings.addParticipant', { meetingId: meeting.id, accountId: lou.id });
+    await app.call('access.selectAccount', { accountId: lou.id });
+    await expect(app.call('items.get', { id: meeting.id })).resolves.toBeTruthy();
+    await expect(app.call('baselines.capture', { projectId: project.id, label: 'Invitée' })).resolves.toMatchObject({ number: 1 });
   });
 
   it('hors équipe : aucune règle nouvelle (le propriétaire décide, photographie, clôture)', async () => {
