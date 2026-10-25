@@ -105,3 +105,7 @@ Vague 1 : SCR-A1 (`1b4571b0`, 568 essais verts selon la session) et SCR-A3 (`dfa
 
 Ensuite, en série (même fichier `meetings/service.ts`) : SCR-A2 (contrôles de clôture + génération automatique en brouillon, A2 et A7 réunis car même endroit du code), puis SCR-A5 (export).
 Point ouvert pour le propriétaire : droits de la condition « objets liés » (choix actuel de A1 : les objets non lisibles par le compte comptent quand même, pour qu'un contrôle de clôture ne se contourne pas).
+
+## Vague 2 terminée, A2 lancée (2026-10-25, ~12:55Z)
+
+SCR-A4 (0,60 $) et SCR-A1b (1,03 $) livrées et fusionnées dans `claude/scr-integration`. Vérifié par ORCH : typecheck propre, lint:boundaries conforme, 13 fichiers d'essais ciblés, 110 essais verts (suite complète non lancée). Points ouverts de A1b : `format.ts` à traiter par UC10 (non fait, hors fichiers attribués). SCR-A2 lancée (contrôles de clôture + brouillon automatique) ; SCR-A5 (export) à suivre après intégration de A2.
