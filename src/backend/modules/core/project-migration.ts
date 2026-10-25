@@ -183,11 +183,15 @@ export class ProjectMigrationService {
   }
 
   private record(row: MigrationRow): MigrationRecord {
+    // stu-C2 : avant le changement de méthode (stu-T4, colonnes `from_key`/`to_key`), une migration reste dans la méthode du projet.
+    const key = this.s.projects.get(row.project_id).methodKey;
     return {
       id: row.id,
       projectId: row.project_id,
       fromVersion: row.from_version,
       toVersion: row.to_version,
+      fromKey: key,
+      toKey: key,
       at: row.at,
       by: row.by,
       revertedAt: row.reverted_at,
