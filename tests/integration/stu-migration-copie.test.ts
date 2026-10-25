@@ -19,6 +19,21 @@ describe('stu-C2 : `toKey` refusé tant que stu-T4 n’est pas construite', () =
     await app.call('methods.publish', { key: copy.key, version: copy.version });
     await expect(app.call('projects.migrationPlan', { id: project.id, toVersion: '1.0.0', toKey: 'user.mairie' })).rejects.toMatchObject({ code: 'UNSUPPORTED' });
     await expect(app.call('projects.migrate', { id: project.id, rev: project.rev, toVersion: '1.0.0', toKey: 'user.mairie' })).rejects.toMatchObject({ code: 'UNSUPPORTED' });
-    expect((await app.call('projects.get', { id: project.id })).project.methodKey).toBe('builtin.simple');
+    const after = (await app.call('projects.get', { id: project.id })).project;
+    expect(after.methodKey).toBe('builtin.simple');
+    expect(after.rev).toBe(project.rev);
+    expect(await app.call('projects.migrations', { id: project.id })).toEqual([]);
+  });
+
+  it('résultats : plan et historique nomment les deux méthodes ; `toKey` égal à la clé du projet vaut l’absence', async () => {
+    env = testEnv();
+    const app = env.makeApp();
+    await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });
+    const project = await app.call('projects.create', { name: 'Ancien', methodKey: 'builtin.simple', methodVersion: '1.2.0' });
+    const plan = await app.call('projects.migrationPlan', { id: project.id, toVersion: '1.3.0', toKey: 'builtin.simple' });
+    expect([plan.methodKey, plan.toKey]).toEqual(['builtin.simple', 'builtin.simple']);
+    await app.call('projects.migrate', { id: project.id, rev: project.rev, toVersion: '1.3.0', toKey: 'builtin.simple', acceptDataLoss: true });
+    const [record] = await app.call('projects.migrations', { id: project.id });
+    expect(record).toMatchObject({ fromVersion: '1.2.0', toVersion: '1.3.0', fromKey: 'builtin.simple', toKey: 'builtin.simple' });
   });
 });
