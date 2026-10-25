@@ -406,6 +406,27 @@ export interface Divergence {
   notApplicableReason: string | null;
 }
 
+/** Réglage « Dossier des documents » de ce poste (P4B) : jamais synchronisé ni sauvegardé avec l'espace. */
+export interface DocumentsFolderState {
+  /** Dossier contrôlé (réglé sur ce poste, ou candidat) ; `null` : les documents sont dans l'espace. */
+  folder: string | null;
+  /** `none` : documents dans l'espace ; `reachable` ; `unreachable` : dossier absent, non inscriptible ou trop lent. */
+  status: 'none' | 'reachable' | 'unreachable';
+  /** Raison en français quand le dossier est injoignable, sinon `null`. */
+  message: string | null;
+  /** Documents (versions de documents et de modèles) rangés dans le dossier réglé : non inclus dans les sauvegardes. */
+  notInBackups: number;
+}
+
+export interface DocumentsFolderChange extends DocumentsFolderState {
+  /** Fichiers copiés (empreinte vérifiée) vers le nouveau dossier. */
+  copied: number;
+  /** Fichiers déjà présents à l'identique (rien n'est écrasé). */
+  alreadyThere: number;
+  /** Documents enregistrés dont le fichier manque encore dans le nouveau dossier. */
+  missing: number;
+}
+
 export interface DivergenceReport {
   documentId: string;
   versionId: string;
@@ -660,6 +681,12 @@ export const documentsParams = {
   'documents.divergences': z.strictObject({ documentId: idSchema, versionId: idSchema.optional() }),
   /** Reporte la valeur lue dans le document vers la donnée de référence (écriture par le noyau, tracée). */
   'documents.applyDivergence': z.strictObject({ documentId: idSchema, versionId: idSchema, key: z.string().min(1).max(300) }),
+  /** « Dossier des documents » de ce poste (P4B) : état du réglage et du dossier. */
+  'documents.getFolder': z.strictObject({}),
+  /** Règle (chemin absolu choisi par `shell.chooseDirectory`) ou retire (`null`) le dossier des documents de ce poste. */
+  'documents.setFolder': z.strictObject({ folder: z.string().min(1).max(1024).nullable() }),
+  /** Contrôle un dossier candidat (`folder`) ou, sans paramètre, le dossier réglé : joignable, inscriptible. */
+  'documents.checkFolder': z.strictObject({ folder: z.string().min(1).max(1024).optional() }),
 } as const;
 
 /**
@@ -722,6 +749,9 @@ export interface DocumentsResults {
   'documents.setArchived': DocumentDetail;
   'documents.divergences': DivergenceReport;
   'documents.applyDivergence': { divergences: DivergenceReport; issues: Issue[] };
+  'documents.getFolder': DocumentsFolderState;
+  'documents.setFolder': DocumentsFolderChange;
+  'documents.checkFolder': DocumentsFolderState;
 }
 
 export type DocumentsApi = ModuleApi<typeof documentsParams, DocumentsResults>;

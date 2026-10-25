@@ -333,6 +333,10 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'documents.setArchived': w('Archiver un document', 'documents', item('documentId')),
   'documents.divergences': r('Lire les écarts d’un document', 'documents', item('documentId')),
   'documents.applyDivergence': w('Reporter un écart de document', 'documents', item('documentId')),
+  // P4B : réglage propre au poste (hors espace) ; lecture ouverte à qui travaille dans l'espace, changement explicite.
+  'documents.getFolder': r('Lire le dossier des documents de ce poste', 'documents', WS, { anyScope: true }),
+  'documents.checkFolder': r('Contrôler le dossier des documents', 'documents', WS, { anyScope: true }),
+  'documents.setFolder': w('Régler le dossier des documents de ce poste', 'documents', WS),
 
   /* ---------------------------------------------------------------- Risques, budget, portefeuille */
   'risks.config': r('Lire la configuration des risques', 'risks', project()),

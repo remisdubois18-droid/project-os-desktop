@@ -156,6 +156,10 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   'documents.setArchived': none(),
   // Méthode désignante : la valeur reportée est lue dans une version du document, jamais versée (fiche §2.8).
   'documents.applyDivergence': none(),
+  // P4B : réglage du poste, hors espace, jamais capturé.
+  'documents.getFolder': none(),
+  'documents.setFolder': none(),
+  'documents.checkFolder': none(),
   /* ------------------------------------------------------------ Finance et portefeuille */
   'finance.setCapacity': update('capacity'),
   'portfolio.setCapacity': update('capacity'),

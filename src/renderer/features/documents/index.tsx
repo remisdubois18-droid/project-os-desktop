@@ -9,6 +9,7 @@ import type { FeatureModule } from '../types';
 import { DocumentsCockpitCard } from './DocumentsCockpitCard';
 import { DocumentsTab } from './DocumentsTab';
 import { ExportViewAction } from './ExportViewAction';
+import { FolderSettings } from './FolderSettings';
 import { FormatsPage } from './FormatsPage';
 import { TemplatesPage } from './TemplatesPage';
 import './documents.css';
@@ -19,6 +20,8 @@ export const documentsFeature: FeatureModule = {
     { key: 'documents', label: 'Modèles de documents', order: 20, render: () => <TemplatesPage /> },
     // Lot FMT-0 : matrice des formats en lecture seule (mêmes données que docs/formats/MATRICE.md).
     { key: 'documents-formats', label: 'Formats pris en charge', order: 21, render: () => <FormatsPage /> },
+    // P4B : « Dossier des documents » de ce poste (documents rangés dans un dossier partagé de l'entreprise).
+    { key: 'documents-folder', label: 'Dossier des documents', order: 22, render: () => <FolderSettings /> },
   ],
   projectTabs: [
     {
