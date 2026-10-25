@@ -119,7 +119,7 @@ pas l'avis ; la question juridique reste posée (demande STU-1).
 Proposition de rangée **n° 20** pour `docs/juridique/POINTS_A_VALIDER_LICENCE.md` (fichier de la coordination ; la n° 19
 existe) :
 
-> | 20 | Noms des méthodes prêtes à l'emploi inspirées de référentiels connus (REV-PI-4, Q-STU-1) | Le logiciel propose des méthodes **inspirées** de pratiques connues, écrites avec un vocabulaire générique, sans aucun texte des manuels officiels ni du Guide Scrum. Par choix du propriétaire du 2026-10-23, leur nom affiché contient une mention courte « (inspirée de PRINCE2®) » (de même ITIL®, PeopleCert, et PMBOK® Guide, PMI) et leur description commence par « PRINCE2® est une marque déposée de PeopleCert ; cette méthode n'est ni affiliée ni approuvée par PeopleCert ; aucun texte officiel n'est repris. » (1) Ces mentions sont-elles un usage permis d'une marque pour désigner l'objet du produit (règlement (UE) 2017/1001, art. 14 ; CPI, art. L. 713-6), dans un logiciel vendu ou distribué gratuitement (D-29), ou faut-il une licence du titulaire (programme payant de PeopleCert) ? (2) Si elle n'est pas permise, quelle forme l'est (description seulement, aucune mention) ? (3) Les termes « Scrum », « sprint », « carnet de produit », « Kanban », « cycle en V » sont-ils libres ? Le Guide Scrum est sous CC BY-SA 4.0 : sans aucune phrase reprise, aucune obligation n'en découle-t-elle ? (4) Les méthodes exportées par les utilisateurs (D-29) peuvent-elles circuler avec ces mentions ? (5) Le vocabulaire de la méthode « Étapes contrôlées » (« tolérances », « dossier de justification », « plan d'étape », « rapport de fin d'étape », « registre des enseignements », comité qui décide de poursuivre à chaque fin d'étape) est-il libre ? Les termes les plus propres au manuel (« mandat de projet », « rapport d'exception », « autorisation d'initialiser / du projet / de clore ») ont déjà été remplacés par des termes génériques. |
+> | 20 | Noms des méthodes prêtes à l'emploi inspirées de référentiels connus (REV-PI-4, Q-STU-1) | Le logiciel propose des méthodes **inspirées** de pratiques connues, écrites avec un vocabulaire générique, sans aucun texte des manuels officiels ni du Guide Scrum. Par choix du propriétaire du 2026-10-23, leur nom affiché contient une mention courte « (inspirée de PRINCE2®) » (de même ITIL®, PeopleCert, et PMBOK® Guide, PMI) et leur description commence par « PRINCE2® est une marque déposée de PeopleCert ; cette méthode n'est ni affiliée ni approuvée par PeopleCert ; aucun texte officiel n'est repris. » (1) Ces mentions sont-elles un usage permis d'une marque pour désigner l'objet du produit (règlement (UE) 2017/1001, art. 14 ; CPI, art. L. 713-6), dans un logiciel vendu ou distribué gratuitement (D-29), ou faut-il une licence du titulaire (programme payant de PeopleCert) ? (2) Si elle n'est pas permise, quelle forme l'est (description seulement, aucune mention) ? (3) Les termes « Scrum », « sprint », « carnet de produit », « Kanban », « cycle en V » sont-ils libres ? Le Guide Scrum est sous CC BY-SA 4.0 : sans aucune phrase reprise, aucune obligation n'en découle-t-elle ? (4) Les méthodes exportées par les utilisateurs (D-29) peuvent-elles circuler avec ces mentions ? (5) Le vocabulaire de la méthode « Étapes contrôlées » (« tolérances », « dossier de justification », « plan d'étape », « rapport de fin d'étape », « registre des enseignements », comité qui décide de poursuivre à chaque fin d'étape) est-il libre ? Les termes les plus propres au manuel (« mandat de projet », « rapport d'exception », « autorisation d'initialiser / du projet / de clore ») ont déjà été remplacés par des termes génériques. Même question pour « erreur connue », « plan de management du projet », « registre des parties prenantes » et la définition courte d'un problème (« cause inconnue d'un ou plusieurs incidents ») des méthodes inspirées d'ITIL® et du PMBOK® Guide, ainsi que pour les catégories de changement « standard / normal / urgent », la suite « préparation du service, mise en œuvre, démarrage et amélioration », la suite « initialisation, planification, exécution et maîtrise, clôture » et la « charte de projet ». |
 
 ## 3. Contenu : les méthodes prêtes à l'emploi
 
@@ -133,7 +133,7 @@ existe) :
 | `pret.agile` | Agile itératif | Vision, versions, histoires utilisateur, itérations, démonstrations |
 | `pret.flux` | Kanban : flux continu | Flux à colonnes, classes de service, durée de traversée calculée, revue du flux |
 | `pret.cycle_v` | Cycle en V | Exigences, conceptions, réalisation, tests, intégration, validation, mise en service ; exigences reliées aux cas de test |
-| `pret.cinq_temps` | Management en cinq temps (inspirée du PMBOK® Guide) | Initialisation, planification, exécution, maîtrise, clôture ; parties prenantes, lots de travaux, changements, enseignements |
+| `pret.cinq_temps` | Management de projet (inspirée du PMBOK® Guide) | Initialisation, planification, exécution, maîtrise, clôture ; parties prenantes, lots de travaux, changements, enseignements |
 | `pret.hybride` | Hybride : jalons et itérations | Cadrage et clôture par jalons, réalisation en itérations |
 
 Ni règle ni nom Montluçon ; pas de livrable « Expression de besoin » (l'exigence du cycle en V est un type d'élément).
@@ -311,7 +311,9 @@ création, chez U) ; stu-T2 (après le contrat de la grille, comme le veut le pl
 - Chaque bouton du Studio, de la bibliothèque des packs (`features/packs/LibraryPage.tsx`, zone G/COORD : demande) et
   « Insérer depuis un pack » n'apparaît que si le compte a la capacité, via `renderer/components/permissions.ts` ;
   correspondance ligne « Méthodes » → capacités donnée par le contrat de la grille.
-- Case « Exporter sans mon nom » dans `PackDialogs.tsx`.
+- Case « Exporter sans mon nom » dans `PackDialogs.tsx` — **découpée en stu-T2a** (2026-10-24, demande STU-17) : sans lien avec
+  les droits, construite avant le contrat de la grille ; e2e `tests/e2e/stu-export-anonyme.spec.ts`. Le reste (boutons selon
+  les droits) devient **stu-T2b**, toujours après le contrat de la grille.
 - Essais : `tests/e2e/stu-boutons.spec.ts` en équipe : Observatrice avec rôle sur tout l'espace (voit « Exporter »,
   `catalog.ts:222`) puis sur un seul projet (ne le voit pas) ; Responsable (brouillons, pas « Publier ») ; Administrateur
   (tout). Export sans nom **à l'écran** (case cochée, fichier sans auteur ; l'essai de service existant ne suffit pas).
@@ -433,6 +435,10 @@ si R et COORD l'acceptent) ; lignes nouvelles : `UC04.methodes-pretes`, `UC04.el
 | STU-10 | accepté : fonction unique du module d'accès, écrite par PIL ou UC08 (REP §1.11) | À PIL : réutiliser le prédicat « lit chaque élément du projet » (D-PIL-2) pour la migration | T4 |
 | STU-11 | accepté en partie : report dans `DECISIONS.md` fait ; `QUESTIONS.md` et `ECHELLES.md` reportés (REP §1.12) | Reporter dans `DECISIONS.md` (et `QUESTIONS.md`, canal unique P-10) les réponses Q-STU-1 à Q-STU-7 avec le texte des questions (annexe A) ; noter leurs effets : écart au plan (avis juridique avant construction), dérogation à R-06 pour les méthodes prêtes à l'emploi, précision de REV-RE-5 c ; faire mettre à jour `ERGO.echelles-seuils` et le statut de `docs/ergonomie/ECHELLES.md` (U ou coordination) | avant le moment A |
 | STU-12 | transmis à SD (REP §1.13) | Placer dans la file de SD les demandes STU-5 b (dépendance dure de stu-T4) et STU-5 c | fin de T4, partie équipe de T5 |
+| STU-14 | nouvelle (moment A de stu-T3b) | Tour de file `docs/guide/**` pour la section « Méthodes prêtes à l'emploi » étendue aux huit méthodes (stu-T3b) ; à défaut, intégrer stu-T3b sans la section du guide (texte gardé dans la fiche) | intégration de stu-T3b |
+| STU-17 | nouvelle (moment A de stu-T2a, 2026-10-24) | Découpage de stu-T2 : `stu-T2a` (case « Exporter sans mon nom », `PackDialogs.tsx` seul, ligne `UC13.export-anonyme`) prend le rang de `stu-T2` (registre l. 604) ; `stu-T2b` (boutons selon les droits, ligne `UC13.boutons-droits`) garde ce rang avec les passages G et P (l. 611) et la condition du contrat de la grille | intégration de stu-T2a |
+| STU-16 | nouvelle (moment A de stu-T7, 2026-10-24) | (1) Inscrire stu-T7 dans la file `core/**` (registre l. 603) pour brancher `starterBlockIssues` dans `moduleBlockIssues` (`core/methods.ts:179` : validation au Studio, avertissement à l'import, refus à la publication), et la placer par rapport à `uc08-ACCEPT` ; (2) tour dans la file `docs/guide/**` (le guide dit « un projet démarre vide ») ; (3) confirmer O-STU-10 avant l'intégration de stu-T3b et de stu-T7 | branchement du contrôle ; intégration de T7 |
+| STU-15 | nouvelle (moment A de stu-T6, 2026-10-24) | (1) Ordre des tranches (registre l. 604 : `T1 → T3a → T3b → T7 → T2 → T4 → T6`) : permettre stu-T6 juste après stu-T3b, ou confirmer l'ordre ; (2) file des contrats (registre l. 606) : ajouter stu-T6 (champ facultatif `definition` de `PackPreview`, `contracts/api/studio.ts`, ajout additif) ; (3) `docs/CONTRACTS.md` §8 : une ligne pour stu-T6 et la ligne de stu-C1, intégré sans ligne au journal ; (4) droits : `methods.importDefinition` (groupe `methods`) remplace `studio.importPack` (groupe `studio`) pour l'import depuis un fichier : un compte délégué par « Studio (packs de méthodes) » perdrait cet import (à traiter avec STU-4) | lancement de stu-T6 |
 | STU-13 | en attente d'une réponse | À AP (P-9) : le bloc `modules.starter` (stu-C1) n'est pas un bloc « non reconnu » ; le message de l'assistant d'administration qui l'annonce « non envoyé » devient inexact (revue du moment A de stu-C1, C7) | rien chez STU |
 
 ## 7. Questions au propriétaire
@@ -451,6 +457,13 @@ Posées et répondues le 2026-10-23 (§ Origine) : Q-STU-1 à Q-STU-7. Aucune au
 - O-STU-7 : une copie importée d'un autre espace n'est pas une cible de changement de méthode (filiation non transportée).
 - O-STU-8 : un poste qui refuse une opération que le point a déjà acceptée (méthode `pret.*` falsifiée, sonde S7) garde une
   divergence durable avec le point ; la fiche l'accepte comme limite ; décision à confirmer par la coordination ou par SD.
+- O-STU-10 : stu-T3a est intégrée avec l'ancien contenu de `pret.iterations_courtes`, `pret.flux` et `pret.cycle_v` en 1.0.0 ;
+  stu-T3b change ce contenu **sous le même numéro** (accepté par la coordination le 2026-10-24 : « livre ce correctif dans
+  stu-T3b »). Sans danger tant qu'aucun espace réel ne porte l'assemblage du 2026-10-24 au soir. Sinon, un poste à l'ancien contenu
+  et un point au nouveau se refuseraient mutuellement l'ajout (contrôle « falsifiée » au rejeu) : il faudrait alors publier ces
+  trois corrections en **1.0.1** et rétablir les 1.0.0 intégrées. À confirmer par la coordination avant l'intégration de stu-T3b.
+- O-STU-11 : l'export d'un pack d'éléments de la bibliothèque (`features/packs/LibraryPage.tsx:208`, zone G) n'a pas la case
+  « Exporter sans mon nom » ; REV-ST-3 g la couvre-t-elle aussi ? À traiter avec le passage de stu-T2b sur ce fichier si oui.
 - O-STU-9 : « valeurs d'exemple » ne peut pas être marqué dans les blocs de modules (risques, budget, réunions) : le contrat
   n'a pas de champ de description pour ces blocs ; seule la description de la méthode et des types porte la mention.
 
@@ -534,6 +547,48 @@ le gel des 1.0.0 (empreintes ré-épinglées).
 | m14 vocabulaire propre au manuel | « lettre de mission », « rapport d'écart hors tolérance », « Lancement accepté », « Préparation », « Plan approuvé », « Clôture approuvée », comité sans composition imposée ; question (5) ajoutée à la rangée n° 20 |
 | m15 types de réunion de départ | « Comité de lancement » de type comité (Cycle en V, Étapes) |
 | m16 essai unitaire | témoin tautologique retiré ; complétude point par point partielle (états, règles) : couverte par les essais d'intégration sur projet réel ; marquage « exemple » des blocs de modules impossible (O-STU-9) |
+
+### Relecture hostile du contenu de stu-T3b (2026-10-24, sur `9b9674df`)
+
+Verdict : « approuvable après corrections », aucun bloquant, 5 majeurs et 7 mineurs (sondes S1 à S10 sur application réelle).
+
+| Constat | Suite |
+|---|---|
+| M1 Hybride : réalisation passée sans itération | « Au moins une itération est terminée » (Hybride et Agile) |
+| M2 jalons de fin vrais à vide, nature non vérifiée | Hybride : procès-verbal de recette et bilan de projet exigés ; Agile : guide utilisateur exigé à la clôture |
+| M3 Management de projet : « Livrables acceptés » vrai sans livrable, lot abandonné compté | au moins un livrable accepté ; lots non abandonnés ; procès-verbal d'acceptation exigé |
+| M4 Services : mise en service sans changement autorisé, pas d'échec ni de retrait | « Démarrer » une mise en production exige le changement ; au moins un changement clos après revue ; états « Retiré » et « Échoué, retour arrière » ; essai positif et négatif |
+| M5 essais trop faibles | essai générique « projet vide : aucun jalon validable directement » sur **les huit méthodes** ; essais Services et charge d'Hybride ; e2e : projet Hybride. Tous en échec sur le contenu précédent (vérifié) |
+| m6 trait `change` sur le changement d'exploitation | retiré (comme m13 de stu-T3a) |
+| m7 élément de départ qui contourne « Convenir » | cible non préremplie |
+| m8 affectation au demandeur | champ « Responsable du changement » / « Responsable de l'instruction » (Services, Management) |
+| m9 « standard : préautorisé » contredit le cycle | transition « Autoriser (changement standard) » sans évaluation, plan de retour exigé ; description réécrite |
+| m10 charge des actions d'Hybride non comptée | type `action` ajouté au bloc charge |
+| m11 vocabulaire des manuels | phases de Services renommées (« Préparation du service », « Mise en œuvre ») ; reste porté par la question (5) de la rangée n° 20 |
+| m12 promesses non contrôlées | mesure constatée exigée pour chaque engagement convenu ; charte exigée à l'initialisation ; enseignement « écarté » ne compte plus ; rapport de clôture exigé |
+
+**Correction après livraison de stu-T3a** (non intégrée, aucun espace ne porte ces versions) : l'essai générique a trouvé le même
+défaut dans trois de ses méthodes — Scrum (« Sprints », « Clôture »), Kanban (« Fonctionnement »), Cycle en V (« Réalisation »,
+« Intégration ») validables sur un projet vide. Ajouts : au moins un sprint terminé, notes de version validées à la clôture ; au
+moins une carte terminée ; au moins un test unitaire, puis d'intégration, réussi. Empreintes ré-épinglées.
+
+### Relecture hostile du code de stu-T7 (2026-10-24, sur `a899a4f8`)
+
+Verdict : « approuvable après corrections », aucun bloquant, 3 majeurs et 8 mineurs (sondes unitaires, d'intégration et e2e).
+
+| Constat | Suite |
+|---|---|
+| M1 étape 3 fermée sans avertir, saisie perdue ; Échap pendant la création | fermeture impossible pendant la création ; Échap, croix ou fond avec des éléments cochés non créés → confirmation ; « Passer cette étape » sans modification → sans confirmation ; e2e |
+| M2 champ obligatoire vide envoyé, raison perdue | contrôle des champs demandés avant tout envoi (« Obligatoire. », `aria-invalid`, focus) ; problèmes du noyau affichés et reliés au champ ; bandeau du nombre d'échecs ; focus sur le premier échec ; e2e |
+| M3 éditeur qui perd un élément ou une propriété d'une version future | modification sur place (`starterRows`, `withStarterItems` dans `core/studio/starter-items.ts`) : élément illisible conservé (retirable), propriétés inconnues du bloc et des éléments gardées ; essai unitaire |
+| m1 le noyau publie un bloc invalide ; guide trop affirmatif | limite assumée (STU-16) ; guide : « au Studio », import par fichier non contrôlé |
+| m2 propriété future : publication bloquée sans correction possible | bouton « Retirer ces propriétés » sur l'élément (clé gardée) |
+| m3 réunion avec phase rattachée à la phase courante | `thenPhase` : phase donnée par `items.update` après `meetings.schedule` ; essai d'intégration |
+| m4 élément « hors phase » indistinct | option « Hors phase (transverse) » au Studio ; « hors phase » dans l'assistant |
+| m5 écritures parasites | `checked` absent quand coché ; liste vide retirée (un « non » explicite d'une case oui/non reste une valeur) |
+| m6 définition relue pendant l'étape 3 | définition figée au moment de `projects.create` |
+| m7 « Enregistrer et fermer » saute l'étape 3 | non proposé quand la méthode a des éléments de départ |
+| m8 essais et accessibilité | libellé « <champ> — <élément> » ; bandeau d'erreur de l'éditeur sans `role="alert"` ; types exigeant une référence non proposés ; e2e « date manquante », « Échap » ; guide modifié en attente du tour STU-16 (2) : à retirer de l'intégration si le tour n'est pas accordé. Non couverts par un essai : droits `no`/`partial` à l'écran (mêmes fonctions que les autres écrans), réessai à l'écran (couvert en intégration) |
 
 ## Annexe A — Questions posées au propriétaire le 2026-10-23 et réponses (mot pour mot)
 
@@ -697,3 +752,65 @@ Posées par la session STU (outil de question à choix), options recommandées e
   `npm run test:e2e` : 149 réussis, 5 ignorés, **1 échec : `documents-one`** (même cause, connu). Versions 1.0.0 figées
   (empreintes épinglées dans `tests/unit/stu-bibliotheque.test.ts`). **Intégration seulement après celle de stu-C1** (contrat des
   éléments de départ, partie bloquée du moment A). Jamais essayé par une personne ni sous Windows (O-STU-5).
+- 2026-10-24 : moment A de stu-T3b. Contrôle automatique : 0 bloquant ; « vérification incomplète » : 7 branches
+  `codex/corrections-*` introuvables sur le distant (leurs fiches et lignes au registre ne citent aucun fichier de T3b). Revue
+  indépendante (agent Opus 5.5, xhigh, lecture seule) : « chevauchement à résoudre » limité à la dépendance déjà connue — gel
+  des empreintes `pret.{services,agile,cinq_temps,hybride}@1.0.0` et intégration après stu-C1 (et stu-T3a) ; construction libre ;
+  aucune autre implémentation sur les 126 branches distantes ; fichiers à STU en propre (§5, registre `UC04.methodes-pretes`) ;
+  `docs/guide/**` en file partagée → demande STU-14. **Écart à la procédure** : construction commencée pendant la revue (commit
+  `9b9674df`, fichiers de la zone STU seulement). Nom de `pret.cinq_temps` aligné dans la fiche (§3.1) sur le code : « Management
+  de projet (inspirée du PMBOK® Guide) » (clé inchangée). Question (5) de la rangée n° 20 étendue au vocabulaire ITIL®/PMBOK®.
+- 2026-10-24 : relecture hostile du contenu de stu-T3b (agent Opus 5.5, xhigh, lecture seule) : approuvable après corrections ;
+  suites au §10, avec une correction des versions 1.0.0 de stu-T3a (livrée, non intégrée) révélée par le nouvel essai générique.
+
+- 2026-10-24 : **stu-T3b livrée sur la branche** (commits `9b9674df`, `5e3da4d4`, `0c6b63fd` et ce commit de livraison), avec la
+  correction des 1.0.0 de stu-T3a. UC-04 : les huit méthodes prêtes à l'emploi de Q-STU-2. `npm run check` : typage, frontières,
+  chevauchements conformes ; 5 637 essais réussis ; **7 échecs, tous du lecteur ONE** (environnement, identiques à la base).
+  E2e : `stu-bibliotheque` vert (projet Hybride compris) ; suite e2e entière non relancée (aucun fichier d'interface touché depuis
+  la passe complète de stu-T3a : 149 réussis, 1 échec connu `documents-one`). Versions 1.0.0 des huit méthodes figées (empreintes).
+  **Intégration seulement après celle de stu-C1**, avec ou après stu-T3a ; section du guide selon la demande STU-14. Jamais essayé
+  par une personne ni sous Windows (O-STU-5).
+- 2026-10-24 22:29Z : message de la coordination : **stu-T3a intégrée** (fusion `e1edf134` jusqu'à `f219f7db` ; stu-T3b exclu ;
+  REP-20261024-INTEGRATION-SOIR). La correction des 1.0.0 de stu-T3a (Scrum, Kanban, Cycle en V) est livrée dans stu-T3b, sur
+  l'assemblage. Assemblage `9cb46cde` fusionné (`02b3c67b`) sans conflit ; typage 0 ; essais STU 106/106.
+- 2026-10-24 : moment A de stu-T6 (revue indépendante, agent Opus 5.5, xhigh, lecture seule) : « chevauchement à résoudre — libre »
+  côté code (aucun doublon ; `PackPreview` lu par SEC sans comparaison entière ; capture de `methods.importDefinition` au premier
+  niveau confirmée ; garde de l'aperçu sans perte), mais **ordre des tranches et file des contrats** à régler par la coordination
+  (demande STU-15). stu-T6 n'est pas lancée ; essais prévus revus : passer par `studio.readPack` puis `preview.definition`, contraste
+  avec `studio.importPack` resté sur le poste (motif `local-path`), e2e de l'import ; relancer `studio.spec.ts`. Tranche suivante
+  dans l'ordre : stu-T7.
+- 2026-10-24 : moment A de stu-T7. Contrôle automatique : 0 bloquant (vérification incomplète : 7 branches `codex/*` absentes).
+  Revue indépendante (agent Opus 5.5, xhigh, lecture seule) : « chevauchement à résoudre » — **libres** : étape de l'assistant
+  (`NewProjectWizard.tsx`, passage C-3), éditeur du Studio (`StarterItemsEditor.tsx`, `ModulesEditor.tsx`, file de STU), essais ;
+  **bloqué** : branchement de `starterBlockIssues` dans `core/methods.ts` (stu-T7 absente de la file `core/**`, demande STU-16) ;
+  `method-validation.ts` écarté (refuserait l'import d'un bloc futur, contre la règle d'évolution du contrat). REV-DE-3 b (G1c, UC08)
+  non construite : droit calculé après `projects.create` ; « partiel » affiché « selon le type », un refus va à la liste des échecs.
+  Contraintes : étape montrée seulement si la méthode a des éléments de départ (`ux-premier-projet` attend « Étape 1 sur 2 ») ;
+  `ProjectsPage.tsx` et `MyWorkPage.tsx` non modifiés (`onCreated` différé dans l'assistant) ; `module-blocks.ts` non modifié.
+  Intégration de T7 après celle de T3b.
+- 2026-10-24 : relecture hostile du code de stu-T7 (agent Opus 5.5, xhigh, lecture seule) : approuvable après corrections ;
+  suites au §10.
+
+- 2026-10-24 : **stu-T7 livrée sur la branche** (commits `a899a4f8`, `54edd9b0`, `de2714c9` et ce commit de livraison). UC-04
+  (`UC04.elements-depart`) : éléments de départ proposés, décochables, à la création d'un projet ; édités au Studio. Fichiers :
+  `src/core/studio/starter-items.ts`, `src/renderer/features/studio/StarterItemsEditor.tsx` (nouveau) ; passages
+  `NewProjectWizard.tsx` (C-3), `ModulesEditor.tsx`, `DraftEditor.tsx`, `LibraryDialog.tsx` ; guide (en attente du tour STU-16 (2)) ;
+  essais `stu-depart` (unitaire, intégration, e2e), `stu-bibliotheque.spec.ts` adapté. `npm run check` : typage, frontières,
+  chevauchements conformes ; 6 047 réussis ; 8 échecs : 7 du lecteur ONE (environnement, identiques à la base) et 1 de la règle
+  des textes de U (« (s) », causé par cette tranche) **corrigé** ensuite (`de2714c9` ; essai et `tests/unit-web` : 349/349).
+  `npm run test:e2e` après correction : 154 réussis, 5 ignorés, 1 échec connu `documents-one`. **Non fait** : contrôle du bloc à
+  l'import et à la publication par le noyau (STU-16 (1)). Intégration après celle de stu-T3b (même branche, O-STU-10). Jamais
+  essayé par une personne ni sous Windows (O-STU-5).
+- 2026-10-24 : moment A de stu-T2a (revue indépendante, agent Sonnet, lecture seule) : « aucun chevauchement » ; aucune autre
+  branche ne construit la case ; `PackDialogs.tsx` touché seulement par STU depuis le 2026-10-23 ; rang de stu-T2 atteint (T1, T3a,
+  T3b, T7 livrées) ; découpage annoncé ici et demandé à la coordination (STU-17) ; aucun changement de contrat (`anonymous` existe).
+- 2026-10-24 : relecture hostile de stu-T2a (agent Sonnet, lecture seule) : approuvable après corrections ; corrigé : texte
+  d'introduction (« son auteur, sauf si… »), aide reliée à la case (`aria-describedby`), aide exacte (« le champ auteur reste
+  vide ; un nom écrit dans la méthode y reste »), e2e du remplacement d'un fichier existant case cochée ; O-STU-11 ouvert.
+
+- 2026-10-24 : **stu-T2a livrée sur la branche** (commits `610bf41f`, `0b8b21b2` et ce commit de livraison). UC-13
+  (`UC13.export-anonyme`, REV-ST-3 g) : case « Exporter sans mon nom » à l'écran. Fichier : `PackDialogs.tsx` (passage de stu-T2) ;
+  e2e `stu-export-anonyme` (avec nom, sans nom, remplacement case cochée, aide reliée) et `studio.spec.ts` verts. `npm run check` :
+  conformes ; 6 048 réussis ; 7 échecs du lecteur ONE (environnement). Corrections de la relecture faites ensuite (texte et e2e
+  seulement ; typage 0, e2e vert). Découpage à confirmer par la coordination (STU-17). Jamais essayé par une personne ni sous
+  Windows (O-STU-5).
