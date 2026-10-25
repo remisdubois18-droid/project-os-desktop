@@ -328,4 +328,45 @@ export const coreMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'core.0011_method_derivation',
+    description:
+      'Changement de méthode vers une copie (stu-T4, REV-ST-1, contrat stu-C2) : filiation par clé `method_versions.derived_from_key` (parent direct, porté par toutes les versions de la clé, rattrapé depuis `draft_created.data.from`, immuable sur une version publiée) ; `project_migrations.from_key`/`to_key` (remplis pour les migrations existantes, toutes dans la même méthode)',
+    up(db) {
+      db.exec(`
+        ALTER TABLE method_versions ADD COLUMN derived_from_key TEXT;
+        ALTER TABLE project_migrations ADD COLUMN from_key TEXT;
+        ALTER TABLE project_migrations ADD COLUMN to_key TEXT;
+        UPDATE project_migrations SET
+          from_key = (SELECT method_key FROM projects WHERE projects.id = project_migrations.project_id),
+          to_key = (SELECT method_key FROM projects WHERE projects.id = project_migrations.project_id);
+
+        -- Rattrapage : une copie (source d'une autre clé) inscrite au journal ; toutes les versions de la clé portent le parent.
+        -- Un journal tronqué ou réduit laisse la filiation vide (limite O-STU-2) : jamais devinée.
+        UPDATE method_versions SET derived_from_key = (
+          SELECT json_extract(e.data, '$.from.key') FROM events e
+          WHERE e.entity_kind = 'method' AND e.action = 'draft_created'
+            AND e.entity_id LIKE method_versions.method_key || '@%'
+            AND substr(e.entity_id, 1, length(method_versions.method_key) + 1) = method_versions.method_key || '@'
+            AND json_extract(e.data, '$.from.key') IS NOT NULL
+            AND json_extract(e.data, '$.from.key') <> method_versions.method_key
+          ORDER BY e.seq LIMIT 1
+        );
+
+        -- Invariant : une version publiée est immuable, filiation comprise.
+        DROP TRIGGER method_versions_immutable;
+        CREATE TRIGGER method_versions_immutable
+        BEFORE UPDATE ON method_versions
+        WHEN OLD.status <> 'draft' AND (
+          NEW.definition IS NOT OLD.definition OR NEW.checksum IS NOT OLD.checksum
+          OR NEW.method_key IS NOT OLD.method_key OR NEW.version IS NOT OLD.version
+          OR NEW.derived_from_key IS NOT OLD.derived_from_key
+          OR NEW.status = 'draft'
+        )
+        BEGIN
+          SELECT RAISE(ABORT, 'IMMUTABLE: version de méthode publiée');
+        END;
+      `);
+    },
+  },
 ];

@@ -1,7 +1,8 @@
 /**
- * Migration d'un projet vers une autre version publiée de sa méthode (UC-14). Le projet garde sa version
- * tant que la migration n'est pas acceptée ; un instantané permet le retour arrière tant que rien n'a été
- * modifié depuis. Chaque objet transformé reçoit un événement d'historique (valeurs perdues comprises).
+ * Migration d'un projet vers une autre version publiée de sa méthode (UC-14), ou vers une **copie** de sa méthode (stu-T4,
+ * REV-ST-1 : `toKey`, clé dont la filiation remonte, par copies successives, à celle du projet ; jamais l'inverse). Le projet
+ * garde sa méthode tant que la migration n'est pas acceptée ; un instantané permet le retour arrière (clé, version et phase)
+ * tant que rien n'a été modifié depuis. Chaque objet transformé reçoit un événement d'historique (valeurs perdues comprises).
  */
 import { PosError } from '../../../core/contracts/errors';
 import type { FieldValues, Item, MigrationPlan, MigrationRecord, Project } from '../../../core/contracts/entities';
@@ -23,10 +24,13 @@ interface MigrationRow {
   event_seq: number;
   reverted_at: string | null;
   reverted_by: string | null;
+  /** core.0011 (stu-T4) ; nuls seulement sur une base d'avant la migration (lecture prudente). */
+  from_key: string | null;
+  to_key: string | null;
 }
 
 interface Snapshot {
-  project: { method_version: string; fields: FieldValues; rev: number; current_phase?: string | null };
+  project: { method_key?: string; method_version: string; fields: FieldValues; rev: number; current_phase?: string | null };
   items: { id: string; fields: FieldValues; state: string | null; rev: number; phase?: string | null }[];
 }
 
@@ -37,10 +41,27 @@ export class ProjectMigrationService {
     return this.s.items.list({ projectId, includeDeleted: true });
   }
 
-  plan(projectId: string, toVersion: string, mappings: StateMappings = {}): MigrationPlan {
+  /**
+   * Méthode cible : la même clé (`toKey` absent ou égal), ou une copie descendante. Refus explicite d'une clé sans filiation
+   * vers celle du projet (méthode sans lien, ancêtre, copie importée d'un autre espace : O-STU-7).
+   */
+  private targetKey(project: Project, toKey: string | undefined): string {
+    if (toKey === undefined || toKey === project.methodKey) return project.methodKey;
+    if (!this.s.methods.ancestorsOf(toKey).includes(project.methodKey)) {
+      throw new PosError(
+        'VALIDATION',
+        `La méthode « ${toKey} » n’est pas une copie de la méthode du projet (${project.methodKey}) : un projet ne passe qu’à une version de sa méthode ou à une copie qui en descend.`,
+        [{ path: 'toKey', message: 'Méthode sans filiation avec celle du projet.' }],
+      );
+    }
+    return toKey;
+  }
+
+  plan(projectId: string, toVersion: string, mappings: StateMappings = {}, toKey?: string): MigrationPlan {
     const project = this.s.projects.get(projectId);
-    if (toVersion === project.methodVersion) throw new PosError('VALIDATION', 'Le projet utilise déjà cette version de la méthode.');
-    const target = this.s.methods.get(project.methodKey, toVersion);
+    const key = this.targetKey(project, toKey);
+    if (key === project.methodKey && toVersion === project.methodVersion) throw new PosError('VALIDATION', 'Le projet utilise déjà cette version de la méthode.');
+    const target = this.s.methods.get(key, toVersion);
     if (target.status === 'draft') throw new PosError('VALIDATION', 'Seule une version publiée peut être cible d’une migration.');
     if (target.status === 'deprecated') throw new PosError('VALIDATION', `La version ${toVersion} est dépréciée : elle ne peut pas être la cible d’une migration.`);
     const from = this.s.projects.methodOf(project);
@@ -55,10 +76,11 @@ export class ProjectMigrationService {
       currentPhase: project.currentPhase,
     });
     if (project.status !== 'active') plan.blocking.push('Le projet est clôturé ou archivé : il ne peut pas changer de version de méthode.');
+    // Limite (STU-5 b, SD) : les modèles de documents de l'ancienne méthode ne servent plus à ce projet après un changement de clé.
     return plan;
   }
 
-  migrate(params: { id: string; rev: number; toVersion: string; stateMappings?: StateMappings | undefined; acceptDataLoss?: boolean | undefined }): {
+  migrate(params: { id: string; rev: number; toVersion: string; toKey?: string | undefined; stateMappings?: StateMappings | undefined; acceptDataLoss?: boolean | undefined }): {
     project: Project;
     migration: MigrationRecord;
   } {
@@ -67,7 +89,8 @@ export class ProjectMigrationService {
       requireRev(project.rev, params.rev);
       this.s.authorizeServiceWrite('migrate', 'projects.migrate', { projectId: project.id });
       const mappings = params.stateMappings ?? {};
-      const plan = this.plan(project.id, params.toVersion, mappings);
+      const toKey = this.targetKey(project, params.toKey);
+      const plan = this.plan(project.id, params.toVersion, mappings, toKey);
       if (plan.blocking.length) throw new PosError('VALIDATION', plan.blocking[0]!, plan.blocking.map((message) => ({ message })));
       const missing = plan.stateMappings.filter((m) => {
         const target = mappings[m.typeKey]?.[m.fromState];
@@ -85,11 +108,11 @@ export class ProjectMigrationService {
       }
 
       const from = this.s.projects.methodOf(project);
-      const to = this.s.methods.definition(project.methodKey, params.toVersion);
+      const to = this.s.methods.definition(toKey, params.toVersion);
       const items = this.allItems(project.id);
       const migrationId = this.s.newEntityId();
       const snapshot: Snapshot = {
-        project: { method_version: project.methodVersion, fields: project.fields, rev: project.rev, current_phase: project.currentPhase },
+        project: { method_key: project.methodKey, method_version: project.methodVersion, fields: project.fields, rev: project.rev, current_phase: project.currentPhase },
         items: items.map((i) => ({ id: i.id, fields: i.fields, state: i.state, rev: i.rev, phase: i.phase })),
       };
       const now = this.s.now();
@@ -122,14 +145,15 @@ export class ProjectMigrationService {
           entityId: item.id,
           action: 'migrated',
           changes,
-          data: { ref: item.ref, fromVersion: project.methodVersion, toVersion: params.toVersion, dropped },
+          data: { ref: item.ref, fromVersion: project.methodVersion, toVersion: params.toVersion, ...(toKey !== project.methodKey ? { fromKey: project.methodKey, toKey } : {}), dropped },
           correlationId: migrationId,
         });
       }
       const projectValues = migrateFieldValues(from.projectFields, to.projectFields, project.fields, project.name);
       const currentPhase = to.phases.length === 0 ? null : project.currentPhase;
       this.s.db.run(
-        'UPDATE projects SET method_version = ?, fields = ?, current_phase = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?',
+        'UPDATE projects SET method_key = ?, method_version = ?, fields = ?, current_phase = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?',
+        toKey,
         params.toVersion,
         JSON.stringify(projectValues.values),
         currentPhase,
@@ -142,7 +166,11 @@ export class ProjectMigrationService {
         entityKind: 'project',
         entityId: project.id,
         action: 'migrated',
-        changes: [{ field: 'methodVersion', before: project.methodVersion, after: params.toVersion }, ...diffRecords(project.fields, projectValues.values, 'fields.')],
+        changes: [
+          ...(toKey !== project.methodKey ? [{ field: 'methodKey', before: project.methodKey, after: toKey }] : []),
+          { field: 'methodVersion', before: project.methodVersion, after: params.toVersion },
+          ...diffRecords(project.fields, projectValues.values, 'fields.'),
+        ],
         data: {
           migrationId,
           stateMappings: mappings,
@@ -156,7 +184,7 @@ export class ProjectMigrationService {
       // Méthode cible à phases : état des phases créé ou complété (phase courante inchangée si elle existe).
       this.s.phases.sync(this.s.projects.get(project.id), to);
       this.s.db.run(
-        `INSERT INTO project_migrations (id, project_id, from_version, to_version, at, by, snapshot, event_seq) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO project_migrations (id, project_id, from_version, to_version, at, by, snapshot, event_seq, from_key, to_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         migrationId,
         project.id,
         project.methodVersion,
@@ -165,6 +193,8 @@ export class ProjectMigrationService {
         who,
         JSON.stringify(snapshot),
         ev.seq,
+        project.methodKey,
+        toKey,
       );
       return { project: this.s.projects.get(project.id), migration: this.record(this.row(migrationId)) };
     });
@@ -183,15 +213,15 @@ export class ProjectMigrationService {
   }
 
   private record(row: MigrationRow): MigrationRecord {
-    // stu-C2 : avant le changement de méthode (stu-T4, colonnes `from_key`/`to_key`), une migration reste dans la méthode du projet.
-    const key = this.s.projects.get(row.project_id).methodKey;
+    // Colonnes de core.0011 (stu-T4) ; repli prudent sur la clé du projet si elles sont vides.
+    const key = row.from_key && row.to_key ? null : this.s.projects.get(row.project_id).methodKey;
     return {
       id: row.id,
       projectId: row.project_id,
       fromVersion: row.from_version,
       toVersion: row.to_version,
-      fromKey: key,
-      toKey: key,
+      fromKey: row.from_key ?? key!,
+      toKey: row.to_key ?? key!,
       at: row.at,
       by: row.by,
       revertedAt: row.reverted_at,
@@ -239,8 +269,10 @@ export class ProjectMigrationService {
         );
         this.s.record({ projectId: project.id, entityKind: 'item', entityId: saved.id, action: 'migration_reverted', changes, data: { ref: current.ref }, correlationId: row.id });
       }
+      const backKey = snap.project.method_key ?? row.from_key ?? project.methodKey;
       this.s.db.run(
-        'UPDATE projects SET method_version = ?, fields = ?, current_phase = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?',
+        'UPDATE projects SET method_key = ?, method_version = ?, fields = ?, current_phase = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?',
+        backKey,
         snap.project.method_version,
         JSON.stringify(snap.project.fields),
         snap.project.current_phase ?? null,
@@ -249,12 +281,18 @@ export class ProjectMigrationService {
         project.id,
       );
       this.s.db.run('UPDATE project_migrations SET reverted_at = ?, reverted_by = ? WHERE id = ?', now, who, row.id);
+      // Méthode d'origine rétablie : état des phases complété pour elle (phase courante rendue par l'instantané).
+      const restored = this.s.projects.get(project.id);
+      this.s.phases.sync(restored, this.s.projects.methodOf(restored));
       this.s.record({
         projectId: project.id,
         entityKind: 'project',
         entityId: project.id,
         action: 'migration_reverted',
-        changes: [{ field: 'methodVersion', before: project.methodVersion, after: snap.project.method_version }],
+        changes: [
+          ...(backKey !== project.methodKey ? [{ field: 'methodKey', before: project.methodKey, after: backKey }] : []),
+          { field: 'methodVersion', before: project.methodVersion, after: snap.project.method_version },
+        ],
         data: { migrationId: row.id },
         correlationId: row.id,
       });
