@@ -99,7 +99,7 @@ ce contrôle. Les lettres de modules de planification de `docs/ANALYSE.md` §4 n
 | SCR-A2 | Séance et compte rendu : contrôles de clôture et brouillon automatique | `claude/scr-a2-cloture` | `docs/chantiers/SCR-A2-cloture.md` | clos | Lancé le 2026-10-25 par ORCH (moment A). Base `claude/scr-integration` (A1, A1b, A3, A4 fusionnés, vérifiés). |
 | SCR-A5 | Séance et compte rendu : export du compte rendu en fichier | `claude/scr-a5-export` | `docs/chantiers/SCR-A5-export.md` | clos | Lancé le 2026-10-25 par ORCH (moment A). Base `claude/scr-integration` (A1, A1b, A2, A3, A4 fusionnés, vérifiés). |
 | SCR-A2b | Séance et compte rendu : crochet après transition, brouillon à la clôture | `claude/scr-a2b-crochet` | `docs/chantiers/SCR-A2b-crochet.md` | clos | Lancé le 2026-10-25 par ORCH (moment A). Base `claude/scr-integration`. |
-| SCR-V | Séance et compte rendu : vérification complète de l'assemblage | `claude/scr-v-verification` | `docs/chantiers/SCR-V-verification.md` | actif | Lancé le 2026-10-25 par ORCH ; aucune fonction nouvelle, correctifs de régression limités aux fichiers déjà modifiés par SCR-A1 à A5. |
+| SCR-V | Séance et compte rendu : vérification complète de l'assemblage | `claude/scr-v-verification` | `docs/chantiers/SCR-V-verification.md` | clos | Lancé le 2026-10-25 par ORCH ; aucune fonction nouvelle, correctifs de régression limités aux fichiers déjà modifiés par SCR-A1 à A5. |
 | SCR-A6 | Séance et compte rendu : export Word du compte rendu | `claude/scr-a6-docx` | `docs/chantiers/SCR-A6-docx.md` | clos | Lancé le 2026-10-25 par ORCH (moment A). Reprend les fichiers de SCR-A5 (clos). |
 | SCR-E2 | Séance et compte rendu : essai saisie en séance et console | `claude/scr-e2-saisie-seance` | `docs/chantiers/SCR-E2-saisie-seance.md` | clos | Lancé le 2026-10-25 par ORCH ; lecture et un essai, aucun fichier de `src/`. |
 | SCR-S1 | Séance et compte rendu : saisie rapide en séance, champs affichés, panneau console | `claude/scr-s1-saisie` | `docs/chantiers/SCR-S1-saisie-seance.md` | clos | Lancé le 2026-10-25 par ORCH (moment A, décisions du propriétaire du 2026-10-25). Base `claude/scr-integration`. |
@@ -111,6 +111,7 @@ ce contrôle. Les lettres de modules de planification de `docs/ANALYSE.md` §4 n
 | SCR-P | Séance et compte rendu : Pack de méthode « réunions de projet » : brouillon à valider | `claude/scr-p-pack-brouillon` | `docs/chantiers/SCR-P-pack-brouillon.md` | clos | Lancé le 2026-10-25 par ORCH (moment A, vague 5 en parallèle). Base `claude/scr-integration`. |
 | SCR-F2 | Séance et compte rendu : Refus de clôture : message affiché une seule fois | `claude/scr-f2-message-cloture` | `docs/chantiers/SCR-F2-message-cloture.md` | clos | Lancé le 2026-10-25 par ORCH (moment A, vague 6 en parallèle). Base `claude/scr-integration`. |
 | SCR-F3 | Séance et compte rendu : Motif de correction affiché seulement quand il y a quelque chose à publier | `claude/scr-f3-motif` | `docs/chantiers/SCR-F3-motif.md` | clos | Lancé le 2026-10-25 par ORCH (moment A, vague 6 en parallèle). Base `claude/scr-integration`. |
+| SCR-F4 | Séance et compte rendu : e2e des réunions adapté à la console | `claude/scr-f4-e2e-reunions` | `docs/chantiers/SCR-F4-e2e-reunions.md` | actif | Lancé le 2026-10-25 par ORCH (échec nouveau relevé par SCR-V2). |
 
 ## Responsabilités
 
