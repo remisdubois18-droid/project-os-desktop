@@ -98,6 +98,12 @@ export interface MethodVersionSummary {
    * migration ; les projets qui l'utilisent continuent de fonctionner. Réversible (`methods.reinstate`).
    */
   deprecation: { at: Timestamp; by: string; reason: string } | null;
+  /**
+   * Filiation (stu-C2, REV-ST-1) : clé de la méthode dont celle-ci est une copie, enregistrée à la copie et répliquée ; absente
+   * pour une méthode sans origine connue (créée vide, importée, copiée avant la filiation, ou servie par une version plus
+   * ancienne). Une nouvelle version d'une même clé n'est pas une copie.
+   */
+  derivedFromKey?: string;
 }
 
 export interface MethodVersionRecord extends MethodVersionSummary {
@@ -191,6 +197,12 @@ export interface MigrationPlan {
   methodKey: string;
   fromVersion: string;
   toVersion: string;
+  /**
+   * Changement de méthode (stu-C2) : clés d'origine et de destination quand elles diffèrent (`toKey` demandé) ; absentes pour
+   * une nouvelle version de la même méthode (`methodKey`).
+   */
+  fromKey?: string;
+  toKey?: string;
   itemCount: number;
   types: { typeKey: string; label: string; change: 'kept' | 'added' | 'removed'; itemCount: number }[];
   /**
@@ -229,6 +241,9 @@ export interface MigrationRecord {
   projectId: Id;
   fromVersion: string;
   toVersion: string;
+  /** Changement de méthode (stu-C2) : clés d'origine et de destination ; absentes pour une migration de version de la même méthode. */
+  fromKey?: string;
+  toKey?: string;
   at: Timestamp;
   by: string;
   revertedAt: Timestamp | null;
