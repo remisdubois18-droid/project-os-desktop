@@ -13,7 +13,7 @@
 - `src/backend/workspace/lock.ts`
 - `src/backend/workspace/integrity.ts`
 - `src/backend/util/json.ts`
-- `src/backend/modules/core/items.ts`
+- `src/backend/modules/core/items.ts` (uniquement hors de l'appel à `checkTransition` de `items.transition`, passage accordé à SCR-A1 le 2026-10-25)
 - `tests/unit/workspace-lock.test.ts`
 - `tests/integration/workspace-lock.test.ts`
 - `tests/unit/audit-data*.test.ts`
@@ -260,3 +260,5 @@ vers backend/util/bounded-file.ts ; l’export boundedAccessFile reste compatibl
 (par défaut ses messages Access). Service ODB utilise le même helper avec libellé
 générique, aucun deuxième lecteur de fichiers. Tests Access restent la régression.
 Aucun éditeur DATA concurrent dans ce chemin ; revue A/B complémentaire.
+
+2026-10-25 — ORCH (P-6, annoncé) : passage accordé à SCR-A1 sur `items.ts`, appel à `checkTransition` seulement ; DATA est en arrêt général, aucun commit non intégré sur ce fichier (branche `codex/corrections-access` non poussée). À prévenir à la reprise de DATA.
