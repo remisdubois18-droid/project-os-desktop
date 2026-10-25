@@ -6,7 +6,7 @@ import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import type { ProjectContext } from '../types';
-import { CheckList, DECISION_LABELS, DecisionDialog, DecisionHistory } from './PhasesTab';
+import { CheckList, DECISION_LABELS, DecisionDialog, DecisionHistory, NoRightNote, usePilotRights } from './PhasesTab';
 
 export function ClosurePanel({ ctx, project }: { ctx: ProjectContext; project: Project }) {
   const toast = useToast();
@@ -16,6 +16,8 @@ export function ClosurePanel({ ctx, project }: { ctx: ProjectContext; project: P
   const [reopening, setReopening] = useState(false);
   const [reason, setReason] = useState('');
   const [error, setError] = useState<ApiError | null>(null);
+  // Boutons absents quand le refus est certain (PIL-B, D-UC08-3) ; aucun bouton tant que les droits ne sont pas lus.
+  const can = usePilotRights(project);
   const o = overview.data;
   if (!o) return null;
   const kinds: MilestoneDecisionKind[] = o.canClose ? ['approved', 'approved_with_reserves'] : o.derogable ? ['derogation'] : [];
@@ -41,25 +43,40 @@ export function ClosurePanel({ ctx, project }: { ctx: ProjectContext; project: P
         <>
           {!o.phasesComplete && <p className="small">Toutes les phases doivent d’abord avoir passé leur jalon (onglet « Phases et jalons »).</p>}
           <CheckList checks={o.checks} ctx={ctx} />
-          <p>
-            <Button variant="primary" disabled={kinds.length === 0} onClick={() => setClosing(true)}>
-              Clôturer le projet…
-            </Button>
-            {kinds.length === 0 && <span className="small muted"> Clôture impossible tant que les prérequis ne sont pas remplis.</span>}
-          </p>
+          {can?.('projects.close') && (
+            <p>
+              <Button variant="primary" disabled={kinds.length === 0} onClick={() => setClosing(true)}>
+                Clôturer le projet…
+              </Button>
+              {kinds.length === 0 && <span className="small muted"> Clôture impossible tant que les prérequis ne sont pas remplis.</span>}
+            </p>
+          )}
+          {can && !can('projects.close') && <NoRightNote>Vous pouvez consulter les contrôles de clôture ; vous n’avez pas le droit de clôturer le projet.</NoRightNote>}
         </>
       )}
-      {project.status === 'closed' && (
+      {project.status === 'closed' && can && (can('projects.reopen') || can('projects.archive')) && (
         <p className="closure-actions">
-          <Button onClick={() => setReopening(true)}>Rouvrir le projet…</Button>
-          <Button onClick={() => void act(() => call('projects.archive', { id: project.id, rev: project.rev }), 'Projet archivé')}>Archiver</Button>
+          {can('projects.reopen') && <Button onClick={() => setReopening(true)}>Rouvrir le projet…</Button>}
+          {can('projects.archive') && (
+            <Button onClick={() => void act(() => call('projects.archive', { id: project.id, rev: project.rev }), 'Projet archivé')}>Archiver</Button>
+          )}
         </p>
       )}
-      {project.status === 'archived' && (
+      {project.status === 'closed' && can && !(can('projects.reopen') && can('projects.archive')) && (
+        <NoRightNote>
+          {!can('projects.reopen') && !can('projects.archive')
+            ? 'Vous n’avez pas le droit de rouvrir ni d’archiver le projet.'
+            : !can('projects.reopen')
+              ? 'Vous n’avez pas le droit de rouvrir le projet.'
+              : 'Vous n’avez pas le droit d’archiver le projet.'}
+        </NoRightNote>
+      )}
+      {project.status === 'archived' && can?.('projects.unarchive') && (
         <p>
           <Button onClick={() => void act(() => call('projects.unarchive', { id: project.id, rev: project.rev }), 'Projet sorti des archives')}>Sortir des archives</Button>
         </p>
       )}
+      {project.status === 'archived' && can && !can('projects.unarchive') && <NoRightNote>Vous n’avez pas le droit de sortir le projet des archives.</NoRightNote>}
       <h3>Décisions de clôture</h3>
       <DecisionHistory decisions={o.decisions} label={() => 'clôture'} />
       {closing && (
