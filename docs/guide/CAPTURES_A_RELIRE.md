@@ -38,3 +38,17 @@ Points communs à vérifier sur toutes (non répétés dans le tableau) :
   réputées relues.
 - Un FAIL : ne pas corriger l'image soi-même — le régénérer relève du chantier S (captures produites
   par `npm run test:e2e` puis `node docs/guide/reduire-captures.mjs`). Décrire l'écart constaté.
+
+## Écrans à recapturer — lot séance et compte rendu (SCR-G, 2026-10-25)
+
+Aucune capture n'a été prise pour ce lot (parcours non rejoué à l'écran). À produire par le chantier S :
+
+| Écran | Chapitre | À montrer |
+|---|---|---|
+| Console de séance | `09-reunions-enregistrements.md`, § « Le point courant et le minuteur » | Bandeau « Point n sur N », « Suivant : … », minuteur, Précédent / Suivant |
+| Saisie d'un objet en séance | idem, § « Saisir un objet en séance » | Dialogue « Saisir un objet depuis … » |
+| Bandeau de clôture | idem, § « Avant de tenir la réunion » | « À faire avant de tenir la réunion » avec les noms ; dialogue de dérogation |
+| Brouillon à données modifiées | idem, § « Rédiger et publier » | Avertissement « Données modifiées depuis la génération » et Publier inactif |
+| Export d'une version | idem, § « Exporter un compte rendu publié » | Choix du format, **Ranger dans la réunion**, **Enregistrer sous…** |
+| Conditions sur les objets liés | `03-methodes-studio.md` | Bloc **Objets liés** d'une transition |
+| Section « Liste d'objets d'un type » | `03-methodes-studio.md`, § « Sections de compte rendu qui listent des objets » | Type, états, champs affichés, genre de lien |
