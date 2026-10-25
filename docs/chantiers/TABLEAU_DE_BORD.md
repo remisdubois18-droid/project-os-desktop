@@ -93,3 +93,47 @@ Relu en entier : `RECADRAGE` (RC-1 à RC-24), `PLAN_V1_RECADREE`, `ETAT_REEL`, `
 Moment A fait par ORCH : recherche sur 127 branches (aucune implémentation `linked` ni nature `items`), `check-overlaps` sans bloquant après passages accordés sur les fichiers de DATA, CF, K et R (arrêt général, aucun commit non intégré sur ces fichiers). Revue indépendante complète **non faite** (économie) : le contrôle est un grep des branches + le script.
 
 Vague 2 (pas lancée ; dépend de l'intégration de A1/A3 et partage `meetings/service.ts`, donc **en série**) : A4 empreinte + conservation de la version validée ; A2 contrôles de clôture (après A1) ; A7 génération automatique en brouillon ; A5 export (pièce jointe + chemin choisi). A6 DOCX reporté (économie). Budget visé : 20 % du quota au plus pour tout le lot.
+
+## Vague 1 terminée, vague 2 lancée (2026-10-25, ~12:45Z)
+
+Vague 1 : SCR-A1 (`1b4571b0`, 568 essais verts selon la session) et SCR-A3 (`dfa3353b`, 145 essais verts) livrées (coût des sessions : 1,41 $ et 0,70 $). **Vérifié par ORCH** sur l'assemblage `claude/scr-integration` (A1 + A3 fusionnées sans conflit) : `npm run typecheck` propre, `lint:boundaries` conforme, 52 essais ciblés verts (A1, A3, essai séance, réunions). Suite complète non lancée.
+
+| Chantier | Session | Branche | État |
+|---|---|---|---|
+| SCR-A4 empreinte + trace version validée | voir ci-dessous | `claude/scr-a4-empreinte-source` | lancé |
+| SCR-A1b suites de A1 (validation, tableur, contrat) | voir ci-dessous | `claude/scr-a1b-suites` | lancé |
+
+Ensuite, en série (même fichier `meetings/service.ts`) : SCR-A2 (contrôles de clôture + génération automatique en brouillon, A2 et A7 réunis car même endroit du code), puis SCR-A5 (export).
+Point ouvert pour le propriétaire : droits de la condition « objets liés » (choix actuel de A1 : les objets non lisibles par le compte comptent quand même, pour qu'un contrôle de clôture ne se contourne pas).
+
+## Vague 2 terminée, A2 lancée (2026-10-25, ~12:55Z)
+
+SCR-A4 (0,60 $) et SCR-A1b (1,03 $) livrées et fusionnées dans `claude/scr-integration`. Vérifié par ORCH : typecheck propre, lint:boundaries conforme, 13 fichiers d'essais ciblés, 110 essais verts (suite complète non lancée). Points ouverts de A1b : `format.ts` à traiter par UC10 (non fait, hors fichiers attribués). SCR-A2 lancée (contrôles de clôture + brouillon automatique) ; SCR-A5 (export) à suivre après intégration de A2.
+
+## A2 intégrée, A5 lancée (2026-10-25, ~13:08Z)
+
+SCR-A2 (0,92 $) livrée et fusionnée dans `claude/scr-integration`. Vérifié par ORCH : typecheck propre, lint:boundaries conforme, 68 essais ciblés verts.
+**Écart avec la décision D3** : la clôture est contrôlée (présences non qualifiées, dérogation possible), mais le brouillon n'est **pas** encore généré par le serveur à la clôture : il se génère à l'ouverture de l'onglet compte rendu d'une réunion tenue (palliatif écran, une fois). Cause : la transition « tenue » est `items.transition` (noyau) et il n'y a aucun crochet après transition ; la session a refusé de contourner par `filterApiResult` (écriture non répliquée, doublons possibles entre postes). Suite proposée **SCR-A2b** : crochet générique `afterItemTransition` dans le noyau (`items.ts`, `modules/types.ts`), à lancer après A5 (même fichier `meetings/index.ts` et `MinutesPanel.tsx`). Point d'attention : une clôture rejouée depuis un autre poste est refusée si les présences y sont encore inconnues.
+SCR-A5 (export : pièce jointe + chemin choisi) lancée.
+
+## A5 intégrée, A2b lancée (2026-10-25, ~13:20Z)
+
+SCR-A5 (0,78 $) livrée et fusionnée. Vérifié par ORCH : typecheck propre, lint:boundaries conforme, 61 essais ciblés verts. Limites de la session : DOCX/PDF non faits ; rangement exige « Modifier » ; deux rangements simultanés pourraient créer deux pièces ; **écran non essayé dans l'application assemblée**. SCR-A2b (crochet après transition, brouillon serveur à la clôture) lancée.
+
+## Bilan du lot séance + compte rendu (2026-10-25, ~13:45Z)
+
+Assemblage final : branche `claude/scr-integration` (A1, A1b, A2, A2b, A3, A4, A5 fusionnées, sans conflit). **Vérifié par ORCH** sur cet assemblage : `npm run typecheck` propre, `lint:boundaries` conforme, 60 fichiers d'essais (essais SCR, réunions, invités, items, toute la synchronisation) : 593 verts, 5 échecs attendus (déjà marqués), 1 ignoré. **Non fait** : suite complète (6 000+ essais), e2e, essai des écrans dans l'application assemblée, essai sur deux postes réels.
+
+| Session | Rôle | Coût |
+|---|---|---|
+| SCR-A1 | condition « objets liés » | 1,41 $ |
+| SCR-A3 | section de compte rendu par type | 0,70 $ |
+| SCR-A4 | empreinte de la source, refus si changée | 0,60 $ |
+| SCR-A1b | validation, tableur, contrat | 1,03 $ |
+| SCR-A2 | contrôle des présences à la clôture | 0,92 $ |
+| SCR-A5 | export (pièce jointe + chemin choisi) | 0,78 $ |
+| SCR-A2b (analyse) | arrêt avant code, demande de périmètre | 0,39 $ |
+| SCR-A2b (reprise) | crochet après transition, brouillon à la clôture | 0,61 $ |
+| **Total** | 8 sessions | **≈ 6,44 $** |
+
+Décisions restantes pour le propriétaire : (1) droits de la condition « objets liés » (choix actuel : les objets illisibles pour le compte comptent) ; (2) fusion de `claude/scr-integration` vers la branche d'assemblage `claude/cool-curie-c6snmd` ; (3) DOCX/PDF (reporté) ; (4) console de séance, diapositives, pack de méthode DSI ; (5) `format.ts` à traiter par UC10 (signalé par A1b) ; (6) rappel : les passages accordés sur les fichiers de DATA, CF, K, R, U, G sont à signaler à leur reprise.
