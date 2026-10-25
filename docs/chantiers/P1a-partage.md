@@ -49,11 +49,16 @@ Décisions par défaut retenues par la coordination (non bloquantes, à consigne
 
 2026-10-25 — Commit 1-2 (session P1a) : crochet `afterProjectCreate` (types/session/manager/projects), migration `access.0003` (3 rôles système à identifiants fixes, figée dans `migrations-frozen`), `anyAccount` (4 méthodes), méthodes `access.projectShares/shareProject/transferProjectOwner`, garde « jamais zéro propriétaire », rôles système non modifiables, propriétaire des projets existants au passage en équipe. Décisions de détail prises : (a) noms stockés des rôles « Partage : Lecture / Modification / Propriétaire » (un rôle libre nommé « Lecture » existe dans des espaces et dans les essais) ; (b) les trois méthodes sont de nature « administration » (ni Lecture ni Modification ne les ont) ; (c) « désactivation de compte » : la propriété est conservée, l'administrateur transfère ensuite (la liste des projets sans propriétaire actif relève de P1b) ; (d) l'adoption des projets existants est inscrite au journal de l'espace, pas à celui du projet (dernière activité inchangée).
 
+2026-10-25 — Commit 3-4 (session P1a) : onglet « Partage » (`SharingTab.tsx`, visible en équipe seulement par `hasProjectData` du module `access`), case « Lit tout l'espace » dans Comptes (rôle système Lecture sur l'espace, via `access.assign/unassign`), rôles système marqués et non modifiables à l'écran, ligne `docs/CONTRACTS.md`, essais deux postes (`partage-projet-deux-postes`), import de projet, e2e `partage-projet.spec.ts` (vert). Reste hors P1a : voir « Demandes ».
+
 ## Demandes au coordinateur
 
 - **Essais existants hors liste, devenus faux par la décision RC-16 (tout compte crée ses projets / liste les projets) et par les trois rôles système présents dès la migration** — à corriger par leur responsable ou à m'accorder le passage (modifications mécaniques, 6 assertions) :
   - `tests/integration/access.test.ts` : l. 77 (`access.roles` attendu = un seul rôle ; il y a maintenant 3 rôles « Partage : … » en plus), l. 140 (`projects.list` refusé à un compte sans attribution : désormais permis, résultat vide), l. 246 (`access.assignments` de longueur 1 : le compte administrateur reçoit aussi Propriétaire des 2 projets existants), l. 296 (`methods.get` refusé : désormais permis à tout compte).
   - `tests/integration/acces-copies.test.ts` l. 154 (`projects.list` refusé : désormais permis, liste vide).
+  - `tests/integration/sec2f-nom-projet-liste.test.ts` (2 essais : un compte qui lit la fiche d'un projet sans « Lister les projets » le voit désormais dans la liste, `listed: true`).
+  - `tests/e2e/access.spec.ts` l. 94-96, 106, 122, 130-134 (refus de « Créer un projet » à Bob : désormais permis ; l'aperçu dit « accordée » pour `projects.create`) ; `tests/e2e/uc08-lecture-limitee.spec.ts` (message « Votre compte ne peut pas lister les projets de cet espace » : `projects.list` n'est plus refusée).
+  - Modifications faites par P1a dans `tests/unit/access.test.ts` (fichier attribué) : deux assertions qui prenaient `projects.create` comme exemple de méthode d'espace refusée prennent `access.createRole`.
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 
