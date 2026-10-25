@@ -1,0 +1,134 @@
+/**
+ * Source REST décrite, en lecture seule (fiche `connecteurs-familles` §2.3 à §2.6, tranche CF1a).
+ *
+ * `readRest` lit toutes les pages par l'échange borné unique (`exchange` de `remote.ts` : jamais `fetch` ici), en `GET`
+ * seulement, avec `accept: application/json` et les en-têtes fixes du descripteur :
+ * - **une seule borne d'octets** : chaque échange reçoit `maxBytes` = budget restant (10 Mio pour toute la lecture) ;
+ *   l'échange s'arrête dès que la page dépasse ce reste, sans la lire au-delà ; la somme des corps lus sert seulement à
+ *   calculer ce reste ;
+ * - chaque page est convertie aussitôt en lignes (`recordsOfPage`) ; le corps brut n'est pas gardé ; les cellules des
+ *   colonnes reliées coupées à `SOURCE_CELL_MAX` caractères sont comptées (`cut`), et l'analyse le signale ;
+ * - plus de 5 000 enregistrements : lecture arrêtée avec son motif (avant de demander la page suivante) ;
+ * - pagination par `nextPage` (50 pages au plus ; adresse suivante contrôlée par l'échange avant l'envoi) ;
+ * - quota : une seule attente si elle tient en 10 s et dans le budget de temps, sinon arrêt (`rateDecision`) ;
+ * - toute lecture incomplète (borne, échec en route, page coupée) est un refus : rien n'est conclu, aucune disparition.
+ * Rend le tableau dans l'ordre canonique et la forme canonique (identifiant et colonnes reliées), dont l'empreinte est
+ * celle de la source. Jamais un en-tête envoyé, ni le secret, dans un motif.
+ *
+ * `probeRest` (test de connexion) : un `GET` de la première page, jamais `PROPFIND`.
+ */
+import { CONNECTOR_MAX_ROWS } from '../../../../core/contracts/api/connectors';
+import { PosError } from '../../../../core/contracts/errors';
+import { descriptorHeaders, recordsOfPage, resourceUrl, sourceTable, type RestSourceDescriptor } from '../../../../core/connectors/descriptor';
+import { nextPage, pagingState } from '../../../../core/connectors/paging';
+import { quotaOf, rateDecision } from '../../../../core/connectors/rate-limit';
+import { countText } from '../../../../core/connectors/spreadsheet';
+import { hostOf } from '../../../../core/providers/endpoint';
+import type { BoundedResponse } from '../../../../core/providers/transport';
+import { sha256 } from '../../../util/hash';
+import { exchange, remoteProblems } from '../remote';
+import type { ProbeStep, SourceModule, SourceReadContext, SourceReading } from './index';
+
+const NOTHING = 'rien n’est conclu ni écrit.';
+
+/** En-têtes d'une requête de lecture : JSON attendu, puis les en-têtes fixes du descripteur (jamais l'authentification). */
+function requestHeaders(d: RestSourceDescriptor): Record<string, string> {
+  return { accept: 'application/json', ...Object.fromEntries(Object.entries(d.headers ?? {}).map(([k, v]) => [k.toLowerCase(), v])) };
+}
+
+/** Motif d'une réponse autre que 200 (le corps et les en-têtes ne sont jamais repris). */
+function statusProblem(status: number, host: string): string {
+  if (status === 401 || status === 403) return `Lecture de la source « ${host} » : accès refusé par l’outil (${status}). Vérifiez le jeton ou le mot de passe enregistré ; ${NOTHING}`;
+  if (status === 404) return `Lecture de la source « ${host} » : ressource introuvable (404). Vérifiez l’adresse de base et les paramètres ; ${NOTHING}`;
+  if (status >= 300 && status < 400) return `Lecture de la source « ${host} » : l’outil répond par une redirection (${status}), jamais suivie automatiquement. Vérifiez l’adresse ; ${NOTHING}`;
+  if (status >= 500) return `Lecture de la source « ${host} » : erreur de l’outil (${status}). Réessayez plus tard ; ${NOTHING}`;
+  return `Lecture de la source « ${host} » : réponse inattendue de l’outil (${status}) ; ${NOTHING}`;
+}
+
+function jsonOf(res: BoundedResponse, host: string): unknown {
+  try {
+    return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(res.body));
+  } catch {
+    throw new PosError('VALIDATION', `Lecture de la source « ${host} » : réponse illisible (JSON attendu) ; ${NOTHING}`);
+  }
+}
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+export async function readRest(ctx: SourceReadContext): Promise<SourceReading> {
+  const d = ctx.descriptor;
+  const host = hostOf(ctx.remote.url);
+  let url = resourceUrl(ctx.remote.url, d, ctx.values);
+  const state = pagingState(url);
+  const rows: string[][] = [];
+  let left = ctx.budget.maxBytes;
+  let waited = false;
+  let quotaRemaining: number | null = null;
+  let cut = 0;
+  for (;;) {
+    if (Date.now() >= ctx.budget.deadline) throw new PosError('CONFLICT', `Lecture de la source « ${host} » : temps de lecture épuisé ; ${NOTHING}`);
+    const res = await exchange(ctx.remote, ctx.secret, 'GET', requestHeaders(d), undefined, url, { maxBytes: left });
+    const quota = quotaOf(res.status, res.headers, Date.now());
+    if (quota.remaining !== null) quotaRemaining = quota.remaining;
+    if (quota.limited) {
+      const decision = rateDecision(quota, ctx.budget.deadline - Date.now());
+      if (decision.kind === 'wait' && !waited) {
+        waited = true;
+        await sleep(decision.ms);
+        continue;
+      }
+      throw new PosError('CONFLICT', decision.kind === 'stop' ? decision.reason : `Quota de l’outil atteint de nouveau après une attente : lecture arrêtée, ${NOTHING} Réessayez plus tard.`);
+    }
+    if (res.status !== 200) throw new PosError('CONFLICT', statusProblem(res.status, host));
+    left -= res.body.length;
+    const body = jsonOf(res, host);
+    const page = recordsOfPage(d, body, ctx.linked);
+    rows.push(...page.rows);
+    cut += page.cut;
+    state.pages++;
+    if (rows.length > CONNECTOR_MAX_ROWS) {
+      throw new PosError('VALIDATION', `La source compte plus de ${countText(CONNECTOR_MAX_ROWS)} enregistrements : lecture arrêtée, ${NOTHING}`);
+    }
+    const step = nextPage(d.pagination, { url, headers: res.headers, body, records: page.rows.length + page.skipped }, state);
+    if (step.kind === 'problem') throw new PosError('VALIDATION', step.reason);
+    if (step.kind === 'end') break;
+    url = step.url;
+  }
+  const { table, canonical } = sourceTable(descriptorHeaders(d), rows, ctx.linked);
+  const bytes = new TextEncoder().encode(canonical);
+  return { table, canonical, sha256: sha256(bytes), size: bytes.length, pages: state.pages, records: rows.length, quotaRemaining, cut };
+}
+
+/** Test de connexion : adresse, puis un `GET` de la première page (accès, réponse lisible). Aucune écriture. */
+export async function probeRest(ctx: SourceReadContext): Promise<ProbeStep[]> {
+  const steps: ProbeStep[] = [];
+  const problems = remoteProblems(ctx.remote);
+  steps.push({ label: 'Adresse', ok: problems.length === 0, detail: problems.length ? problems.join(' ') : hostOf(ctx.remote.url) });
+  if (problems.length) return steps;
+  const host = hostOf(ctx.remote.url);
+  const res = await exchange(ctx.remote, ctx.secret, 'GET', requestHeaders(ctx.descriptor), undefined, resourceUrl(ctx.remote.url, ctx.descriptor, ctx.values), { maxBytes: ctx.budget.maxBytes });
+  const quota = quotaOf(res.status, res.headers, Date.now());
+  if (quota.limited) {
+    const d = rateDecision(quota, Number.POSITIVE_INFINITY);
+    steps.push({ label: 'Source', ok: false, detail: d.kind === 'stop' ? d.reason : 'Quota de l’outil atteint : réessayez dans quelques secondes.' });
+    return steps;
+  }
+  if (res.status !== 200) {
+    steps.push({ label: 'Source', ok: false, detail: statusProblem(res.status, host) });
+    return steps;
+  }
+  try {
+    const page = recordsOfPage(ctx.descriptor, jsonOf(res, host), ctx.linked);
+    const left = quota.remaining === null ? 'quota restant inconnu' : `quota restant annoncé : ${quota.remaining}`;
+    steps.push({ label: 'Source', ok: true, detail: `Accès accordé, lecture seule : ${page.rows.length} enregistrement(s) sur la première page (${left}).` });
+  } catch (e) {
+    steps.push({ label: 'Source', ok: false, detail: e instanceof Error ? e.message : String(e) });
+  }
+  return steps;
+}
+
+export const restSource: SourceModule = {
+  capabilities: { implemented: true, writes: false },
+  read: readRest,
+  probe: probeRest,
+};

@@ -94,6 +94,13 @@ const EXTRACTION_NOTE = 'demande aussi « Préparer une demande à un assistant 
 const ACCOUNT = 'Nécessaire pour choisir son compte et connaître ses propres droits.';
 /** Préférences d'interface (ADR-U1, R-51 ; MC71-UC-15, MC73-UA-5) : toujours celles du compte courant ou du poste. */
 const OWN_LAYOUT = 'Concerne la disposition de l’interface du compte courant ou de ce poste (menu, accueil, tableaux de bord), jamais celle d’un autre compte ni les données des projets.';
+/**
+ * Dossier de récupération (T1c de `sync-documents`, D-SD-9 A) : sans précision, ces méthodes prendraient la règle par
+ * défaut (écriture, portée espace) et un compte en lecture seule ou dont l'écriture a été retirée ne pourrait ni lister, ni
+ * exporter, ni effacer son propre travail non retenu.
+ */
+const RECOVERY =
+  'Présente sur ce poste, à la personne seule, son propre travail jamais accepté par le point (dossier de récupération propre au poste), même après un retrait de droits, comme le journal et les conflits ; seules les entrées du compte choisi, aucune donnée du point (nom du projet et titre en place lus seulement si le compte les lit encore).';
 
 /**
  * Précisions par méthode. Une méthode absente relève de la règle par défaut. Les portées plus fines demandées par un
@@ -566,6 +573,12 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
     'Arbitre les conflits du compte choisi seulement ; « garder celle du point » n’écrit rien, et chaque autre choix écrit par les méthodes ordinaires, contrôlées pour l’objet visé.',
     'write',
   ),
+  // Dossier de récupération (tranche T1c de `sync-documents`, D-SD-9 A) : travail de ce poste jamais accepté par le point,
+  // du compte choisi seulement, même après un retrait de droits (le cas même de D-SD-9 A), comme le journal et les conflits.
+  'sync.recoveryList': always('Lister son travail non retenu par l’équipe', 'sync', RECOVERY),
+  'sync.recoveryOpen': always('Consulter une entrée de son travail non retenu', 'sync', RECOVERY),
+  'sync.recoveryExport': always('Exporter son travail non retenu par l’équipe', 'sync', RECOVERY),
+  'sync.recoveryErase': always('Effacer son travail non retenu par l’équipe', 'sync', `${RECOVERY} Effacer est la seule action qui retire une entrée, avec confirmation.`, 'write'),
   'sync.issueAccountToken': a('Émettre le jeton d’un compte (premier administrateur)', 'sync'),
   // REP-20261009-2230 (MC118b) : lectures à la demande auprès du point, sous l'identité du compte du **jeton** de
   // ce poste — le point filtre et décide ; rien n'est accordé ici que le jeton ne permette déjà.

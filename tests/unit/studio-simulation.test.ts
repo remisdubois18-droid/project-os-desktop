@@ -304,6 +304,15 @@ describe('contrat UC-11 : comparaison entre champs, dérogations, contrôles', (
     expect(f[1]!.message).toContain('sera toujours affichée');
   });
 
+  it('prérequis de jalon jamais remplissable : signalé sous impossible_condition (stu-T1)', async () => {
+    const { phasesMethod_1_0_0 } = await import('../../src/core/methods/builtin');
+    const def = structuredClone(phasesMethod_1_0_0);
+    def.phases[0]!.exit!.checks.push({ kind: 'min_items', typeKeys: ['reunion'], scope: 'phase', min: 1, condition: { op: 'eq', field: 'category', value: 'active' }, message: 'Une réunion en cours' });
+    const f = simulateMethod(def).findings.filter((x) => x.rule === 'impossible_condition');
+    expect(f.map((x) => x.path)).toEqual(['phases[0].exit.checks[2]']);
+    expect(f[0]!.severity).toBe('warning');
+  });
+
   it('les méthodes fournies (toutes versions) restent sans alerte', async () => {
     const { BUILTIN_METHODS } = await import('../../src/core/methods/builtin');
     for (const m of BUILTIN_METHODS) expect(simulateMethod(m).warnings, `${m.key}@${m.version}`).toBe(0);

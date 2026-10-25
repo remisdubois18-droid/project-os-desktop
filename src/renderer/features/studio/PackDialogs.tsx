@@ -2,13 +2,16 @@
  * Packs de méthode (UC-13) : export d'une version publiée vers un fichier choisi, import avec
  * aperçu (contenu, validation, simulation, conflits) et sans remplacement silencieux.
  */
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import type { PackPreview } from '../../../core/contracts/api/studio';
 import type { MethodVersionRecord, MethodVersionSummary } from '../../../core/contracts/entities';
 import { METHOD_KEY_PATTERN } from '../../../core/contracts/method';
 import { ApiError, call, toApiError } from '../../api/client';
 import { Badge, Button, ErrorBanner, FormField, Modal, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
+import { plural } from '../../components/text';
+import { isAllowed } from '../../components/permissions';
+import { isLibraryKey } from '../../../core/studio/library';
 import { FindingsList } from './SimulationPanel';
 import { ORIGIN_LABELS, STATUS_LABELS } from './labels';
 
@@ -25,13 +28,15 @@ export function ExportDialog({ method, onClose }: { method: MethodVersionSummary
   const [error, setError] = useState<ApiError | null>(null);
   const [existing, setExisting] = useState(false);
   const [busy, setBusy] = useState(false);
+  // REV-ST-3 g (stu-T2a) : export sans le nom de la personne comme auteur (paramètre `anonymous` du contrat).
+  const [anonymous, setAnonymous] = useState(false);
   const fileName = `${method.key}-${method.version}.json`;
 
   const run = async (overwrite: boolean) => {
     setBusy(true);
     setError(null);
     try {
-      const r = await call('studio.exportPack', { key: method.key, version: method.version, path: path.trim(), overwrite });
+      const r = await call('studio.exportPack', { key: method.key, version: method.version, path: path.trim(), overwrite, ...(anonymous ? { anonymous: true } : {}) });
       toast.success(`Pack exporté : ${r.path}`);
       onClose();
     } catch (e) {
@@ -72,8 +77,14 @@ export function ExportDialog({ method, onClose }: { method: MethodVersionSummary
       <form id="studio-export-form" onSubmit={submit}>
         <ErrorBanner error={error} />
         <p className="muted">
-          Le pack contient la définition complète de cette version, son auteur, sa date et son empreinte d’intégrité. Il peut être importé dans un autre espace
+          Le pack contient la définition complète de cette version, son auteur (sauf si vous cochez « Exporter sans mon nom »), sa date et son empreinte d’intégrité. Il peut être importé dans un autre espace
           sans remplacer aucune version existante.
+        </p>
+        <label className="studio-check">
+          <input type="checkbox" checked={anonymous} disabled={busy} aria-describedby="studio-export-anon-hint" onChange={(e) => setAnonymous(e.target.checked)} /> Exporter sans mon nom
+        </label>
+        <p className="hint small" id="studio-export-anon-hint">
+          Coché, le champ « auteur » du pack reste vide. Un nom écrit dans la méthode elle-même (description, textes) y reste.
         </p>
         <FormField label="Fichier de destination" htmlFor="studio-export-path" hint={`Chemin complet, par exemple …/${fileName}`}>
           <div className="input-row">
@@ -152,6 +163,19 @@ export function ImportDialog({ onClose, onImported }: { onClose: () => void; onI
   const [targetKey, setTargetKey] = useState('');
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
+  // Partage en équipe (stu-T6) : import par `methods.importDefinition` (groupe « Méthodes »). Un compte qui n'a que le droit du
+  // groupe « Studio » importe par `studio.importPack` : la méthode reste sur ce poste (dit à l'écran), sans régression.
+  const [canShare, setCanShare] = useState<boolean | null>(null);
+  useEffect(() => {
+    let live = true;
+    isAllowed('methods.importDefinition').then(
+      (ok) => live && setCanShare(ok),
+      () => live && setCanShare(false),
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
 
   const read = async (e?: FormEvent) => {
     e?.preventDefault();
@@ -170,15 +194,24 @@ export function ImportDialog({ onClose, onImported }: { onClose: () => void; onI
   };
 
   const needsOtherKey = preview?.install === 'conflict' || preview?.install === 'reserved';
-  const keyInvalid = needsOtherKey && (!METHOD_KEY_PATTERN.test(targetKey) || targetKey.startsWith('builtin.') || targetKey === preview?.key);
+  const keyInvalid = needsOtherKey && (!METHOD_KEY_PATTERN.test(targetKey) || targetKey.startsWith('builtin.') || isLibraryKey(targetKey) || targetKey === preview?.key);
 
   const doImport = async () => {
     if (!preview) return;
     setBusy(true);
     setError(null);
     try {
-      const r = await call('studio.importPack', { path: preview.path, checksum: preview.checksum, ...(needsOtherKey ? { targetKey } : {}) });
-      toast.success(r.created ? `Méthode importée : ${r.record.name} v${r.record.version}` : 'Méthode déjà présente à l’identique : rien n’a été modifié.');
+      // stu-T6 (REV-ST-3 d) : la définition lue est importée au premier niveau (`methods.importDefinition`), donc partagée en
+      // équipe ; `studio.importPack` (chemin local, jamais répliqué) ne sert plus qu'à un aperçu d'une version plus ancienne.
+      const r = preview.definition && canShare
+        ? await call('methods.importDefinition', { definition: needsOtherKey ? { ...preview.definition, key: targetKey } : preview.definition })
+        : await call('studio.importPack', { path: preview.path, checksum: preview.checksum, ...(needsOtherKey ? { targetKey } : {}) });
+      const warnings = (r as { warnings?: unknown[] }).warnings?.length ?? 0;
+      toast.success(
+        r.created
+          ? `Méthode importée : ${r.record.name} v${r.record.version}${canShare ? '' : ' (sur ce poste seulement, non partagée avec l’équipe)'}${warnings > 0 ? ` — ${plural(warnings, 'configuration de module à revoir', 'configurations de modules à revoir')} (signalées dans les projets et dans une copie de la méthode)` : ''}`
+          : 'Méthode déjà présente à l’identique : rien n’a été modifié.',
+      );
       onImported(r.record);
     } catch (err) {
       setError(toApiError(err));
@@ -197,7 +230,7 @@ export function ImportDialog({ onClose, onImported }: { onClose: () => void; onI
       footer={
         <>
           <Button onClick={onClose}>Annuler</Button>
-          <Button variant="primary" disabled={busy || !preview || preview.issues.length > 0 || keyInvalid} onClick={() => void doImport()}>
+          <Button variant="primary" disabled={busy || canShare === null || !preview || preview.issues.length > 0 || keyInvalid} onClick={() => void doImport()}>
             {needsOtherKey ? 'Importer sous la nouvelle clé' : 'Importer'}
           </Button>
         </>
@@ -229,6 +262,12 @@ export function ImportDialog({ onClose, onImported }: { onClose: () => void; onI
       {preview && (
         <>
           <Preview preview={preview} />
+          {canShare === false && (
+            <p className="banner banner-warning" role="note">
+              Votre compte n’a pas le droit « Importer une définition de méthode » : la méthode sera importée sur ce poste seulement,
+              sans être partagée avec l’équipe.
+            </p>
+          )}
           <div className={`banner ${tone === 'warning' ? 'banner-warning' : 'studio-banner-info'}`} role="status">
             <Badge tone={tone}>{preview.install === 'absent' ? 'Nouvelle version' : preview.install === 'identical' ? 'Déjà présente' : 'Conflit'}</Badge> {preview.installMessage}
           </div>

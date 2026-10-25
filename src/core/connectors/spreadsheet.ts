@@ -108,8 +108,20 @@ export function sheetText(parts: SheetPart[], delimiter: string): string {
 }
 
 export interface SheetInput {
-  /** Agenda local entrant : UID exact, aucun rapprochement ni écriture du fichier. */
-  mode?: 'calendar-incoming';
+  /**
+   * Tableau entrant (rien n'est jamais écrit dans le fichier ni la source ; identifiant exact, aucun rapprochement par
+   * référence ni par titre ; tous les maîtres valent la source) : `calendar-incoming`, agenda local entrant (clé `UID`,
+   * annulations) ; `incoming`, source d'enregistrements entrante (tranche CF1a, fiche `connecteurs-familles` §2.3 : clé
+   * donnée par la configuration, l'identifiant distant).
+   */
+  mode?: 'calendar-incoming' | 'incoming';
+  /**
+   * Empreinte d'une valeur (source entrante, D-CF-12 ; tranche CF-Ta de la fiche `connecteurs-familles`) : donnée, la base
+   * des liens est faite d'empreintes (`hmac1:…`), jamais montrée ; le changement de chaque côté se lit en comparant
+   * l'empreinte de la valeur à la base, et la base nouvelle reçoit l'empreinte de la valeur retenue. Absente : comparaison
+   * par valeurs, comme toujours pour un tableur ou un agenda.
+   */
+  fingerprint?: (target: string, value: TargetValue | undefined) => string;
   cancelledKeys?: ReadonlySet<string>;
   def: MethodDefinition;
   type: ObjectTypeDef;
@@ -289,15 +301,26 @@ function chosen(allowed: ConnectorRowDecision[], proposed: ConnectorRowDecision,
   return requested && allowed.includes(requested) ? requested : proposed;
 }
 
+/** Tableau entrant (agenda local ou source d'enregistrements) : rien n'est écrit dans le fichier ni dans la source. */
+const isIncoming = (input: Pick<SheetInput, 'mode'>) => input.mode === 'calendar-incoming' || input.mode === 'incoming';
+
 export function planSheetSync(input: SheetInput): SheetPlan {
   const { def, type, config, table, items, first, choices } = input;
-  const incoming = input.mode === 'calendar-incoming';
+  const calendarIncoming = input.mode === 'calendar-incoming';
+  const incoming = calendarIncoming || input.mode === 'incoming';
+  const what = calendarIncoming ? 'Agenda entrant' : 'Source entrante';
   const keyOf = (key: string) => incoming ? key : key.toUpperCase();
   const ctx: ValueContext = { def, type, items, valueMappings: config.valueMappings };
   const problems = [...configProblems(def, type, config)];
-  if (incoming && (config.idColumn !== 'UID' || config.fields.some((f) => f.master !== 'file'))) problems.push('Agenda entrant : UID est la clé et le fichier est maître des champs associés.');
-  if (incoming && Object.values(choices.conflicts ?? {}).some((choice) => choice === 'project')) problems.push('Agenda entrant : prenez la valeur du fichier ou ignorez le conflit ; le fichier ne peut pas être réécrit.');
-  if (incoming && Object.values(choices.rows ?? {}).some((choice) => !['create', 'skip', 'keep'].includes(choice))) problems.push('Agenda entrant : aucune écriture du fichier ni suppression d’objet n’est permise.');
+  if (calendarIncoming && (config.idColumn !== 'UID' || config.fields.some((f) => f.master !== 'file'))) problems.push('Agenda entrant : UID est la clé et le fichier est maître des champs associés.');
+  // Source seulement (mode `incoming`) : des liens gardés en empreinte ne se comparent pas sans la clé de la connexion ;
+  // jamais une comparaison silencieuse qui verrait « tout a changé ». Hors des sources, le marqueur n'est jamais lu : une
+  // valeur qui commence par `hmac1:` y est une valeur.
+  if (input.mode === 'incoming' && !input.fingerprint && input.links.some((l) => Object.values(l.base).some((v) => typeof v === 'string' && v.startsWith('hmac1:'))))
+    problems.push('Clé de comparaison absente : les liens de cette connexion sont gardés en empreinte.');
+  if (input.mode === 'incoming' && config.fields.some((f) => f.master !== 'file')) problems.push('Source entrante : la source est maître de tous les champs associés.');
+  if (incoming && Object.values(choices.conflicts ?? {}).some((choice) => choice === 'project')) problems.push(`${what} : prenez la valeur ${calendarIncoming ? 'du fichier' : 'de la source'} ou ignorez le conflit ; ${calendarIncoming ? 'le fichier' : 'la source'} ne peut pas être réécrit${calendarIncoming ? '' : 'e'}.`);
+  if (incoming && Object.values(choices.rows ?? {}).some((choice) => !['create', 'skip', 'keep'].includes(choice))) problems.push(`${what} : aucune écriture ${calendarIncoming ? 'du fichier' : 'de la source'} ni suppression d’objet n’est permise.`);
   const warnings: string[] = [];
   if (!input.projectWritable) problems.push('Ce projet est clôturé ou archivé : il est consultable mais plus modifiable, la synchronisation est impossible.');
 
@@ -422,8 +445,10 @@ export function planSheetSync(input: SheetInput): SheetPlan {
         } else if (live.length === 0 && orphanKeys.has(k)) {
           held = {
             error: false,
-            why: incoming
+            why: calendarIncoming
               ? 'Événement relié à un objet qui n’est plus sur ce poste (retiré par un réalignement) : il n’est ni rapproché d’un autre objet ni recréé. Rien n’est écrit pour lui.'
+              : incoming
+              ? 'Enregistrement de la source relié à un objet qui n’est plus sur ce poste (retiré par un réalignement) : il n’est ni rapproché d’un autre objet ni recréé. Rien n’est écrit pour lui.'
               : 'Ligne reliée à un objet qui n’est plus sur ce poste (retiré par un réalignement) : elle n’est ni rapprochée d’un autre objet ni recréée. Rien n’est écrit pour elle. Pour la reprendre, retirez-la du fichier ou videz sa référence.',
           };
         } else if (live.length > 1) {
@@ -481,7 +506,7 @@ export function planSheetSync(input: SheetInput): SheetPlan {
     linkOp: null,
     ...over,
   });
-  const cancelled = (i: number) => incoming && input.cancelledKeys?.has(cellsOf(i)[idIdx]!);
+  const cancelled = (i: number) => calendarIncoming && input.cancelledKeys?.has(cellsOf(i)[idIdx]!);
   const cancelledRow = (i: number, item?: Item) => base({
     id: item ? `item:${item.id}` : `line:${table!.rows[i]!.line}`, kind: 'event',
     title: item?.title ?? cellsOf(i)[columnIndex(headers, 'Titre')] ?? '(sans titre)',
@@ -497,7 +522,7 @@ export function planSheetSync(input: SheetInput): SheetPlan {
         if (!pair) return;
         const n = rowNotes.get(i);
         const planned = cancelled(i) ? cancelledRow(i, pair.item) : pair.item.deletedAt
-          ? deletedRow(pair.item, r.line, i, n?.warnings ?? [], choices, incoming)
+          ? deletedRow(pair.item, r.line, i, n?.warnings ?? [], choices, incoming, calendarIncoming)
           : compareRow(ctx, input, pair.item, r.line, i, cellsOf(i), idIdx, colIdx, linkByItem.get(pair.item.id) ?? null, pair.by, n);
         rows.push(!first && pair.by === 'ref' && planned.kind === 'matched' ? refMatchRow(planned, pair.item, choices) : planned);
       });
@@ -519,7 +544,7 @@ export function planSheetSync(input: SheetInput): SheetPlan {
           allowed,
           decision,
           warnings: [
-            incoming ? `L’événement relié à ${item.ref} a disparu de l’agenda : objet conservé, absence signalée à nouveau à la prochaine analyse.` : `La ligne de ${item.ref} a disparu du fichier. Rien n’est supprimé sans votre choix : garder (signalé à nouveau), remettre la ligne, supprimer l’objet ou ne plus le synchroniser.`,
+            calendarIncoming ? `L’événement relié à ${item.ref} a disparu de l’agenda : objet conservé, absence signalée à nouveau à la prochaine analyse.` : incoming ? `L’enregistrement relié à ${item.ref} n’est plus dans la source : objet conservé, jamais supprimé ; absence signalée à nouveau à la prochaine analyse.` : `La ligne de ${item.ref} a disparu du fichier. Rien n’est supprimé sans votre choix : garder (signalé à nouveau), remettre la ligne, supprimer l’objet ou ne plus le synchroniser.`,
           ],
           op: decision === 'delete_item' ? { kind: 'delete', itemId: item.id, rev: item.rev } : null,
           fileOp: decision === 'restore_row' ? { kind: 'fill' } : null,
@@ -871,7 +896,7 @@ function fieldChange(
   return { target: f.target, label: targetLabel(ctx.type, f.target), master: f.master, base: baseShown, project, file, result, direction, conflictId, resolution, note: noteText };
 }
 
-function deletedRow(item: Item, line: number, fileIndex: number, warnings: string[], choices: SyncChoices, incoming = false): PlannedSheetRow {
+function deletedRow(item: Item, line: number, fileIndex: number, warnings: string[], choices: SyncChoices, incoming = false, calendarIncoming = incoming): PlannedSheetRow {
   const allowed: ConnectorRowDecision[] = incoming ? ['keep'] : ['keep', 'remove_row'];
   const id = `item:${item.id}`;
   const decision = chosen(allowed, 'keep', choices.rows?.[id]);
@@ -888,7 +913,7 @@ function deletedRow(item: Item, line: number, fileIndex: number, warnings: strin
     decision,
     allowed,
     errors: [],
-    warnings: [...warnings, incoming ? `${item.ref} a été supprimé dans Project OS : l’événement source est conservé, l’objet n’est pas recréé.` : `${item.ref} a été supprimé dans Project OS : sa ligne est conservée dans le fichier, sauf si vous choisissez de la retirer.`],
+    warnings: [...warnings, calendarIncoming ? `${item.ref} a été supprimé dans Project OS : l’événement source est conservé, l’objet n’est pas recréé.` : incoming ? `${item.ref} a été supprimé dans Project OS : l’enregistrement de la source est conservé, l’objet n’est pas recréé.` : `${item.ref} a été supprimé dans Project OS : sa ligne est conservée dans le fichier, sauf si vous choisissez de la retirer.`],
     decisionTaken: false,
     fileIndex,
     op: null,
@@ -936,7 +961,10 @@ function compareRow(
       fileV = read.value;
     }
     const baseV = link && Object.prototype.hasOwnProperty.call(link.base, f.target) ? link.base[f.target] : undefined;
-    const shown = { base: baseV === undefined ? null : showTarget(ctx, f.target, baseV), project: showTarget(ctx, f.target, posV), file: idx < 0 ? '' : showTarget(ctx, f.target, fileV) };
+    const fp = input.fingerprint;
+    // Avec des empreintes, la base n'est jamais montrée et chaque côté se compare par l'empreinte de sa valeur.
+    const changedSince = (v: TargetValue, b: TargetValue | undefined) => (fp ? fp(f.target, v) !== b : !sameValue(v, b));
+    const shown = { base: baseV === undefined || fp ? null : showTarget(ctx, f.target, baseV), project: showTarget(ctx, f.target, posV), file: idx < 0 ? '' : showTarget(ctx, f.target, fileV) };
     let final: TargetValue | undefined;
     let direction: ConnectorFieldChange['direction'] = 'none';
     let noteText: string | null = null;
@@ -953,8 +981,8 @@ function compareRow(
           ? `Première synchronisation : ${MASTER_LABEL[f.master]} est maître de ce champ.`
           : `Ligne encore jamais synchronisée par cette connexion : ${MASTER_LABEL[f.master]} est maître de ce champ.`;
     } else {
-      const posChanged = !sameValue(posV, baseV);
-      const fileChanged = !sameValue(fileV, baseV);
+      const posChanged = changedSince(posV, baseV);
+      const fileChanged = changedSince(fileV, baseV);
       if (posChanged && fileChanged) {
         direction = 'conflict';
         conflictId = `${id}|${f.target}`;
@@ -974,7 +1002,7 @@ function compareRow(
       }
     }
     if (final !== undefined) {
-      newBase[f.target] = final;
+      newBase[f.target] = fp ? fp(f.target, final) : final;
       if (!sameValue(final, posV)) projectPatch[f.target] = final;
       if (idx < 0 || !sameValue(final, fileV)) filePatch[f.target] = final;
     }
@@ -986,7 +1014,7 @@ function compareRow(
   }
 
   const idCell = idIdx >= 0 ? cells[idIdx]!.trim() : '';
-  const needsId = input.mode !== 'calendar-incoming' && (idIdx < 0 || idCell.toUpperCase() !== item.ref.toUpperCase());
+  const needsId = !isIncoming(input) && (idIdx < 0 || idCell.toUpperCase() !== item.ref.toUpperCase());
   if (needsId && !idCell) warnings.push(`La référence ${item.ref} sera écrite dans la colonne « ${input.config.idColumn} ».`);
   if (needsId && idCell) {
     warnings.push(`Réécriture : l’identifiant « ${idCell} » de la colonne « ${input.config.idColumn} » sera remplacé par la référence ${item.ref}.`);
@@ -1043,7 +1071,7 @@ function compareRow(
   }
   if (Object.keys(filePatch).length || needsId) row.fileOp = { kind: 'set', values: filePatch, id: needsId };
   row.linkOp = { kind: 'set', base: newBase };
-  row.status = row.op || row.fileOp ? 'update' : input.mode === 'calendar-incoming' && changes.some((c) => c.direction === 'conflict') ? 'signal' : 'unchanged';
+  row.status = row.op || row.fileOp ? 'update' : isIncoming(input) && changes.some((c) => c.direction === 'conflict') ? 'signal' : 'unchanged';
   return row;
 }
 
@@ -1102,9 +1130,9 @@ function newFileRow(
   };
   if (cells.every((c) => c.trim() === '')) return { ...row, status: 'skip' };
   if (errors.length === 0) {
-    // Tableur : les blancs seront remplis avec les valeurs initiales du noyau. Agenda entrant :
+    // Tableur : les blancs seront remplis avec les valeurs initiales du noyau. Agenda ou source entrants :
     // rien ne sera réécrit, donc une valeur vide associée doit être respectée dès la création.
-    const incoming = input.mode === 'calendar-incoming';
+    const incoming = isIncoming(input);
     const patch = Object.fromEntries(Object.entries(values).filter(([k, v]) => incoming || !((k === 'state' || k === 'phase') && v === null)));
     const check = checkWrite(ctx.def, ctx.type, null, patch, incoming);
     row.warnings.push(...check.warnings);
@@ -1128,15 +1156,15 @@ function newFileRow(
           // Référence d'origine d'un autre outil : conservée dans la provenance (comme l'import).
           sourceLabel: `${input.fileName}, ligne ${line}${originalId ? ` (référence d’origine « ${originalId} »)` : ''}`,
         };
-        if (originalId && input.mode !== 'calendar-incoming') {
+        if (originalId && !incoming) {
           row.warnings.push(`Réécriture : l’identifiant « ${originalId} » sera remplacé par la référence Project OS de l’objet créé ; il reste dans la provenance de l’objet.`);
           // CF-E1a, R3 h : hors première synchronisation, la politique n'applique jamais cette création (à confirmer).
           if (!input.first) row.replacesId = true;
         }
-        if (input.mode !== 'calendar-incoming') row.fileOp = { kind: 'fill' };
+        if (!incoming) row.fileOp = { kind: 'fill' };
         // Toutes les valeurs écrites vers le fichier, annoncées avant confirmation (NOUVEAU-J2-1) : état initial,
         // valeurs et phase par défaut du noyau comprises (NOUVEAU-J2-2).
-        const written = input.mode === 'calendar-incoming' ? [] : describeFill(fillEntries(ctx, input.config, colIdx, idIdx, cells, predictedItem(ctx.def, ctx.type, row.op, input.currentPhase, 'X-0')));
+        const written = incoming ? [] : describeFill(fillEntries(ctx, input.config, colIdx, idIdx, cells, predictedItem(ctx.def, ctx.type, row.op, input.currentPhase, 'X-0')));
         if (written.length) row.warnings.push(`Écriture dans le fichier (cellules de la ligne) : ${written.join(' ; ')}.`);
         row.linkOp = { kind: 'fromItem' };
       } else {

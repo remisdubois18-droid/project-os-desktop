@@ -77,7 +77,7 @@ import { isMspdi, mspdiResourceTable, mspdiTaskTable, parseMspdi } from '../../.
 import { type AccessResult } from '../../../core/imports/access';
 import { readAccess, WORK_DIRECTORY_LEFT } from './access';
 import { readOdb } from './odb';
-import { readDecider, type ReadDecider } from './reads';
+import { readDecider, type GuestPort, type ReadDecider } from './reads';
 import type { OdbResult } from '../../../core/imports/odb';
 import { typedCellDisplay, typedMappingDiagnostics, typedTableToCsv } from '../../../core/imports/typed-table';
 import { readBoundedFile } from '../../util/bounded-file';
@@ -86,6 +86,9 @@ import type { AccessComponentIdentity, OdbComponentIdentity, TypedImportDiagnost
 import { parseVCards, vcardTable } from '../../../core/imports/vcard';
 
 export const IMPORT_ENTITY = 'import';
+
+/** Nom rendu pour un projet que le compte ne liste pas (SEC-2e, SEC-9) : même mot que les refus du contrôle d'accès. */
+const UNREAD_PROJECT_NAME = '(projet non visible)';
 
 interface BatchRow {
   id: string;
@@ -178,6 +181,14 @@ const PARTIAL_IMPORT_REFUSAL =
 const PARTIAL_DOCUMENT_REFUSAL =
   'Ce compte ne peut, par import, que rattacher des fichiers aux documents qu’il voit : ce fichier ne correspond à aucun d’eux, il n’est pas importé. Créez le document à l’écran, ou faites faire l’import complet par un compte qui voit tout le projet.';
 
+/**
+ * Fichier d'un dossier refusé à un compte qui peut créer des documents sans pouvoir enregistrer le lot (tranche SEC-2b ;
+ * REV-DO-3 c, « un dossier = ligne Import ») : l'écran créerait les documents puis verrait le lot refusé (documents sans
+ * trace d'import). Un seul message par fichier ; il ne parle que des droits du compte, jamais des données du projet.
+ */
+const NO_BATCH_DOCUMENT_REFUSAL =
+  'Ce compte n’a pas la permission « Enregistrer des documents importés » sur ce projet : l’import d’un dossier lui est fermé, ce fichier n’est pas importé et aucun document n’est créé. Faites faire l’import par un compte qui a ce droit (ligne Import).';
+
 /** Fichier rattaché, pour un compte partiel, au document lu de même titre (SEC-4) : non importé à nouveau. */
 const attachedDocument = (m: { ref: string; title: string }): string =>
   `Rattaché au document ${m.ref} « ${m.title} », déjà présent : non importé à nouveau (ce compte ne crée pas de document par import).`;
@@ -263,7 +274,15 @@ const CSV_MAX_RECORDS = 2 * (IMPORT_MAX_ROWS + 1);
 const fr = (n: number): string => n.toLocaleString('fr-FR');
 
 export class ImportService {
-  constructor(private readonly s: WorkspaceSession, private readonly assertActive: () => void = () => {}) {}
+  /**
+   * `guests` : port des invitations du poste (`meetingGuests`, fourni par `index.ts` depuis `ctx.app.modules`, comme le
+   * portefeuille) ; omis, inconnu — refus prudent dans la règle « projet listé » (`reads.narrow`, `listedProject`).
+   */
+  constructor(
+    private readonly s: WorkspaceSession,
+    private readonly assertActive: () => void = () => {},
+    private readonly guests?: GuestPort,
+  ) {}
 
   private checkActive(): void {
     if (this.s.isClosed) throw new PosError('CONFLICT', 'L’espace a été fermé pendant la lecture ; relancez l’aperçu.');
@@ -513,8 +532,37 @@ export class ImportService {
    * Conservateur : un compte qui lit tout par une règle (même toujours vraie) ou par des portées « objet » est partiel.
    */
   private partialAccount(projectId: string, def: MethodDefinition): { reads: ReadDecider; partial: boolean } {
-    const reads = readDecider(this.s, 'import');
+    const reads = readDecider(this.s, 'import', this.guests);
     return { reads, partial: !def.objectTypes.every((t) => reads.allOfType(projectId, t.key)) };
+  }
+
+  /**
+   * Le projet figure-t-il dans la liste des projets du compte (`projects.list`) ? Décision SEC-9 du propriétaire
+   * (2026-10-24) : le nom d'un projet listé est montré dans l'aperçu, même si le compte ne lit pas sa fiche. Règle de
+   * `projects.list` (`filterResult` et `listsProject` du module `access`, sans port de lecture — D-SEC-4) reproduite
+   * comme la règle « projet vu » du portefeuille (`PortfolioService.seenItems`, tranche SEC-2a), décisions à blanc sans
+   * trace : jamais plus large que `projects.list`, plus étroite en cas de doute (nom masqué). Nom montré si
+   * - « Lire un projet » est accordé (`reads.project`, même décision que le filtre de la liste) : le compte lit déjà le
+   *   nom par `projects.get` ; règle de la tranche SEC-2e, inchangée — y compris pour un compte, atypique, qui lirait la
+   *   fiche sans « Lister les projets » (seul écart « plus que `projects.list` », sans rien révéler que `projects.get`
+   *   ne rende) ;
+   * - sinon, si la liste des projets est accordée (`reads.lists`) et, sans lecture sans condition de tous les objets
+   *   (`allItems` refusé ; accordé sans la fiche : non listé, prudent), un objet vivant (`objects` : `items.list` sans les supprimés) dont le type est lu sans
+   *   condition (`allOfType` : seule une permission sans règle de portée « type » l'accorde alors), ou un objet lu dont
+   *   la lecture ordinaire de portée « type » ou « objet », hors invitation, est prouvée (`reads.narrow`).
+   * Une invitation de réunion, `items.list` seule sur un objet, une lecture de portée espace ou projet (avec ou sans
+   * règle) ne rendent donc jamais le nom. Écarts connus, toujours « moins listé » : ceux de `seenItems` (dont le projet
+   * détenu en copie partielle, listé par `projects.list` mais non ici). Décision qui échoue : non listé.
+   */
+  private listedProject(projectId: string, objects: readonly Item[], reads: ReadDecider): boolean {
+    if (reads.project(projectId)) return true;
+    if (!reads.lists() || reads.allItems(projectId)) return false;
+    for (const i of objects) {
+      if (i.deletedAt) continue;
+      if (reads.allOfType(projectId, i.typeKey)) return true;
+      if (reads.reads(i) && reads.narrow(i)) return true;
+    }
+    return false;
   }
 
   private targetContext(target: ImportTarget, typeKey: string): Analysis['context'] {
@@ -625,9 +673,14 @@ export class ImportService {
     }
 
     const rows = plan.rows.map(toPreviewRow);
+    // Nom du projet (tranches SEC-2e, SEC-2f ; décision SEC-9) : rendu au compte qui voit le projet dans sa liste des
+    // projets (`listedProject` : même décision que `projects.list`, plus étroite en cas de doute ; une invitation de
+    // réunion n'y entre pas) ; sinon mention neutre, même mot que les refus du contrôle d'accès. Forme du contrat
+    // inchangée ; mode individuel, administrateur et lecteur de tout : nom réel, réponse inchangée.
+    const projectName = project ? (this.listedProject(project.id, all, account!.reads) ? project.name : UNREAD_PROJECT_NAME) : '';
     const preview: Omit<ImportPreview, 'fingerprint'> = {
       project: project
-        ? { id: project.id, name: project.name, methodKey: method.key, methodVersion: method.version, isNew: false }
+        ? { id: project.id, name: projectName, methodKey: method.key, methodVersion: method.version, isNew: false }
         : { id: null, name: 'newProject' in p.target ? p.target.newProject.name : '', methodKey: method.key, methodVersion: method.version, isNew: true },
       type: { key: type.key, label: type.label },
       source: {
@@ -1152,6 +1205,11 @@ export class ImportService {
     // nouveau. Aucun fichier n'est alors importable : l'assistant ne coche ni n'importe un fichier qui porte un motif.
     // Non partiel (mode individuel, lecteur de tout) : réponse inchangée.
     const account = this.partialAccount(project.id, def);
+    // Tranche SEC-2b : un compte qui peut créer des documents (`documents.importFile`, ligne Documents) sans pouvoir
+    // enregistrer le lot (`imports.recordDocuments`, ligne Import) créerait les documents avant le refus du lot : aucun
+    // fichier ne lui est importable. Décisions à blanc, sans trace. Un compte qui ne peut créer aucun document n'est pas
+    // concerné (rien ne serait créé) : réponse inchangée.
+    const untraceable = !this.mayWrite('imports.recordDocuments', { projectId: project.id }) && this.mayWrite('documents.importFile', { projectId: project.id, typeKey: type.key });
     const all = this.s.items.list({ projectId: project.id, typeKeys: [type.key] });
     const existing = account.partial ? all.filter((i) => account.reads.row(i)) : all;
     const byTitle = new Map(existing.map((i) => [normalizeLabel(i.title), i]));
@@ -1165,9 +1223,25 @@ export class ImportService {
       if (name.startsWith('~$') || name.startsWith('.')) problem = 'Fichier temporaire ou caché : non importé.';
       else if (size === 0) problem = 'Fichier vide : non importé.';
       else if (account.partial) problem = same ? attachedDocument(same) : PARTIAL_DOCUMENT_REFUSAL;
+      else if (untraceable) problem = NO_BATCH_DOCUMENT_REFUSAL;
       return { fileName: name, path, size, extension, title: title.slice(0, 500), match: same ? { itemId: same.id, ref: same.ref, title: same.title } : null, problem };
     });
     return { batchId: newId(), directory: p.directory, types: types.map((t) => ({ key: t.key, label: t.label })), typeKey: type.key, files };
+  }
+
+  /**
+   * Le compte de l'appel peut-il appeler la méthode d'écriture `method` sur `target` (création) ? Décision à blanc
+   * (`checkServiceWrite`, décision ordinaire d'un appel direct), sans trace ni écriture ; mode individuel : oui. Une
+   * décision qui échoue vaut refus.
+   */
+  private mayWrite(method: 'imports.recordDocuments' | 'documents.importFile', target: { projectId: string; typeKey?: string }): boolean {
+    const actor = this.s.actor;
+    const operation = { kind: 'import' as const, operationId: this.s.callInfo().operationId ?? newId(), accountId: actor.id, accountName: actor.name };
+    try {
+      return this.s.checkServiceWrite({ operation, action: 'create', method, target }).allowed;
+    } catch {
+      return false;
+    }
   }
 
   recordDocuments(p: {

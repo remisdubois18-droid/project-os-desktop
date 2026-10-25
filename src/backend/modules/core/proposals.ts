@@ -14,10 +14,12 @@
  * RC-01, RC-04) distincte d'une validation humaine (mode, politique, opération, compte ; jamais pour une proposition
  * d'IA ni vers un état terminé ; événement `policy_applied`) ; source lisible écrite par le module qui ouvre l'opération de service.
  */
+import { CAPABILITY_PRECISIONS, resolveTarget, type CallTarget, type TargetLookup } from '../../../core/access';
 import { sensitiveOperationLabel } from '../../../core/contracts/sensitive-operations';
 import { PosError } from '../../../core/contracts/errors';
 import type { FieldValues, Item, Proposal, ProposalDecisionMode, ProposalExpected, ProposalKind, ProposalStatus, Provenance } from '../../../core/contracts/entities';
 import { jsonEqual } from '../../../core/domain/canonical';
+import { applyFormulas } from '../../../core/domain/expressions';
 import { applyFieldPatch, initialFieldValues } from '../../../core/domain/fields';
 import { findState, findType, findWorkflow } from '../../../core/domain/method-model';
 import { parseJson } from '../../util/json';
@@ -168,6 +170,114 @@ export function decidedForCaller(s: WorkspaceSession, action: ServiceWriteAction
     label,
   };
   return s.checkServiceWrite({ operation, action, method, target }).allowed;
+}
+
+/* ------------------------------------------------------------------ Acceptation (tranche uc08-ACCEPT) */
+
+/** Modifications apportées à l'acceptation (titre, champs). */
+export type AcceptanceOverrides = { title?: string | undefined; fields?: FieldValues | undefined } | undefined;
+
+/** Refus unique de l'acceptation, par voie : aucun titre, aucune référence, aucune valeur (aucun oracle). */
+export const ACCEPTANCE_REFUSED = {
+  meeting:
+    'Acceptation refusée : accepter cette proposition demande « Accepter une proposition » ou de pouvoir faire soi-même l’écriture qu’elle porte (créer, modifier ou changer l’état de l’élément), et de pouvoir lire cet élément. Demandez ces permissions à une personne qui gère les droits de l’espace.',
+  core: 'Acceptation refusée : accepter cette proposition demande « Accepter une proposition » sur l’élément tel qu’il est et tel qu’il sera écrit, et de pouvoir le lire. Demandez ces permissions à une personne qui gère les droits de l’espace.',
+} as const;
+
+/**
+ * Recherches de la règle de cible `proposal` du catalogue (`resolveTarget`) pour une proposition déjà lue : mêmes lignes
+ * que `lookup` du module `access` (élément brut par `designatedObject` ; champs illisibles : élément sans sujet, donc
+ * cible non typée du projet, refus prudent pour une permission de type ou à règle).
+ */
+function acceptanceLookup(s: WorkspaceSession, p: Proposal): TargetLookup {
+  return {
+    item: (id) => {
+      const t = designatedObject(s, id).target;
+      return t.projectId && t.typeKey && t.subject ? { projectId: t.projectId, typeKey: t.typeKey, subject: t.subject } : null;
+    },
+    isProject: (id) => !!s.db.get('SELECT 1 AS x FROM projects WHERE id = ?', id),
+    projectOfEntity: () => null,
+    proposal: (id) =>
+      id === p.id
+        ? { projectId: p.projectId, kind: p.kind, targetItemId: p.targetItemId, targetTypeKey: p.targetTypeKey, title: p.payload.title ?? '', fields: p.payload.fields ?? {} }
+        : null,
+  };
+}
+
+function writeTarget(t: CallTarget): ServiceWriteTarget {
+  if (t.projectId === null) return t.unresolved || t.objectId ? { projectId: null, objectId: (t.unresolved ?? t.objectId)! } : { projectId: null };
+  return { projectId: t.projectId, ...(t.typeKey ? { typeKey: t.typeKey } : {}), ...(t.objectId ? { objectId: t.objectId } : {}), ...(t.subject ? { subject: t.subject } : {}) };
+}
+
+/**
+ * Élément visé tel qu'il est (`current`, absent pour une création) et tel qu'il serait écrit (`next`) avec les valeurs
+ * retenues : proposition et modifications de l'acceptation ; création : état initial du workflow et champs calculés ;
+ * modification : valeurs après modification (titre seulement s'il est proposé ou retenu, comme `decide`) ; transition :
+ * l'élément tel qu'il est (`next === current`, voir plus bas). Élément visé introuvable : cible non résolue (seule une
+ * permission sur tout l'espace la couvre).
+ */
+function acceptanceStates(s: WorkspaceSession, p: Proposal, overrides: AcceptanceOverrides): { current: ServiceWriteTarget | null; next: ServiceWriteTarget } {
+  if (p.kind === 'create') {
+    const def = s.projects.methodOf(s.projects.get(p.projectId));
+    const type = findType(def, p.targetTypeKey);
+    const title = overrides?.title?.trim() || p.payload.title;
+    const given = { ...p.payload.fields, ...(overrides?.fields ?? {}) };
+    const fields = type ? applyFormulas(type.fields, initialFieldValues(type.fields, given).values, title) : given;
+    const state = type ? (findWorkflow(def, type.key)?.initial ?? null) : null;
+    return { current: null, next: { projectId: p.projectId, typeKey: p.targetTypeKey, subject: { title, state, fields } } };
+  }
+  // Ligne brute (`designatedObject`) : jamais `ItemService.get`, qui répondrait autrement (introuvable, ligne corrompue)
+  // avant la décision.
+  const current: ServiceWriteTarget = p.targetItemId ? designatedObject(s, p.targetItemId).target : { projectId: null, objectId: p.id };
+  // Transition (choix de la session, finition `uc08-ACCEPT-f`, n-2) : décidée sur l'élément **tel qu'il est**, comme
+  // l'appel direct `items.transition` (dispatcher, cible `item`) ; décider aussi sur l'état visé empêcherait un compte
+  // sous la règle « état = à faire » de faire avancer la moindre action.
+  if (p.kind === 'transition') return { current, next: current };
+  let next: ServiceWriteTarget = current;
+  if (current.subject && current.projectId && current.typeKey) {
+    const type = findType(s.projects.methodOf(s.projects.get(current.projectId)), current.typeKey);
+    const title = overrides?.title?.trim() || (p.expected?.title !== undefined ? p.payload.title : current.subject.title);
+    const patch = { ...p.payload.fields, ...(overrides?.fields ?? {}) };
+    const fields = type ? applyFormulas(type.fields, applyFieldPatch(type.fields, current.subject.fields, patch).values, title) : { ...current.subject.fields, ...patch };
+    next = { ...current, subject: { title, state: current.subject.state, fields } };
+  }
+  return { current, next };
+}
+
+/**
+ * Tranche `uc08-ACCEPT` (UC-08 ; REV-RE-1, REV-DR-8, UC08-E1-LIRE ; plan de reprise du 2026-10-20, §a ; relecture
+ * hostile de `91c19b20`). Décision à blanc, pour le compte de l'appel (`decidedForCaller` : décision ordinaire, permissions
+ * dérivées comprises pour la lecture, toujours accordée en mode individuel), **avant toute écriture** ; jamais refaite au
+ * rejeu d'une opération reçue (le point fait foi), faite à l'origine et au point. Accordée si :
+ * - « Lire un objet » (`items.get`) est accordé sur l'élément tel qu'il est (modification, transition) **et** tel qu'il
+ *   serait écrit (valeurs retenues ; création comprise : REV-DR-8, « Modifier comprend Voir ») ; une transition est
+ *   décidée, partout, sur l'élément tel qu'il est seulement (comme `items.transition` en appel direct) ;
+ * - **et** l'une des branches (REV-RE-1 : « Valider » ou « Modifier ») :
+ *   - « Valider » : la décision de `proposals.accept` sur sa cible du catalogue (règle de cible du catalogue elle-même,
+ *     `resolveTarget` : élément visé, ou projet, type et valeurs proposées d'une création) **et** sur la même cible avec
+ *     l'élément tel qu'il serait écrit (valeurs retenues, modifications de l'acceptation comprises) ;
+ *   - « écriture » (voie `meeting` seulement ; la voie du noyau est déjà décidée sur « Accepter une proposition » par le
+ *     dispatcher) : `items.create` sur l'élément à créer ; `items.update` sur l'élément tel qu'il est **et** tel qu'il
+ *     serait ; `items.transition` sur l'élément tel qu'il est.
+ * Refus : `FORBIDDEN`, un message unique par voie (`ACCEPTANCE_REFUSED`), `reason: 'proposal_acceptance'`.
+ */
+export function assertAcceptance(s: WorkspaceSession, p: Proposal, overrides: AcceptanceOverrides, path: 'meeting' | 'core'): void {
+  if (!attachmentCheckedHere(s)) return;
+  const label = `Acceptation d’une proposition (${p.id})`;
+  const allowed = (action: ServiceWriteAction, method: string, target: ServiceWriteTarget) => decidedForCaller(s, action, method, target, label);
+  const { current, next } = acceptanceStates(s, p, overrides);
+  const states = current ? (next === current ? [current] : [current, next]) : [next];
+  const catalog = writeTarget(resolveTarget(CAPABILITY_PRECISIONS['proposals.accept']!.target, { id: p.id }, acceptanceLookup(s, p)));
+  const written: ServiceWriteTarget = catalog.subject && next.subject ? { ...catalog, subject: next.subject } : catalog;
+  const reads = () => states.every((t) => allowed('update', 'items.get', t));
+  const validates = () => allowed('decide', 'proposals.accept', catalog) && allowed('decide', 'proposals.accept', written);
+  const writes = () =>
+    path === 'meeting' &&
+    (p.kind === 'create'
+      ? allowed('create', 'items.create', next)
+      : states.every((t) => (p.kind === 'transition' ? allowed('transition', 'items.transition', t) : allowed('update', 'items.update', t))));
+  if (reads() && (validates() || writes())) return;
+  throw new PosError('FORBIDDEN', ACCEPTANCE_REFUSED[path], { reason: 'proposal_acceptance' });
 }
 
 const STALE_MESSAGE = 'Proposition périmée : l’objet a changé depuis la proposition. Rien n’a été modifié ; rejetez-la ou demandez une nouvelle proposition.';
@@ -377,10 +487,23 @@ export class ProposalService {
     return { projectId: p.projectId, typeKey: p.targetTypeKey, ...(p.targetItemId ? { objectId: p.targetItemId } : {}), proposalKind: p.kind };
   }
 
-  /** Validation par une personne (D-08) : l'acteur courant accepte, avec ou sans modification. */
-  accept(params: { id: string; overrides?: { title?: string | undefined; fields?: FieldValues | undefined } | undefined; note?: string | undefined }): { proposal: Proposal; item: Item } {
+  /**
+   * Validation par une personne (D-08) : l'acteur courant accepte, avec ou sans modification. Tranche `uc08-ACCEPT` :
+   * décision de l'acceptation (`assertAcceptance`, voie du noyau) avant toute écriture — « Accepter une proposition »
+   * aussi sur l'élément tel qu'il sera écrit (valeurs retenues), et lecture de l'élément. `acceptanceDecided` : réservé
+   * au module Réunions, qui vient de prendre cette décision pour sa voie (jamais passé par l'API : le gestionnaire
+   * `proposals.accept` ne transmet que les paramètres).
+   */
+  accept(
+    params: { id: string; overrides?: { title?: string | undefined; fields?: FieldValues | undefined } | undefined; note?: string | undefined },
+    options?: { acceptanceDecided?: boolean },
+  ): { proposal: Proposal; item: Item } {
     this.assertHumanDecision();
-    return this.s.tx(() => this.decide(this.get(params.id), { mode: 'human', decidedBy: this.s.actor.name, note: params.note?.trim() || null, overrides: params.overrides }));
+    return this.s.tx(() => {
+      const p = this.get(params.id);
+      if (!options?.acceptanceDecided) assertAcceptance(this.s, p, params.overrides, 'core');
+      return this.decide(p, { mode: 'human', decidedBy: this.s.actor.name, note: params.note?.trim() || null, overrides: params.overrides });
+    });
   }
 
   /**

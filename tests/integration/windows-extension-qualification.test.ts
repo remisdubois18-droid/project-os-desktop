@@ -56,6 +56,9 @@ describe('WIN-X4 — guards and evidence protocol (not Windows OS proof)', () =>
         platform: 'node', format: 'cjs', target: 'node22', external: ['electron'], outfile: join(dir, 'main.cjs'), metafile: true, logLevel: 'silent' });
       const inputs = Object.keys(result.metafile!.inputs);
       for (const path of ['src/backend/app/backend-app.ts', 'src/backend/modules/extensions/broker.ts', 'src/main/extension-host/host.ts', 'src/main/extension-host/probe.ts', 'src/main/extension-host/sandbox-page.ts']) expect(inputs).toContain(path);
+      // Reprise SEC-2d (C-2) : la recette lève la règle « code refusé sous Windows » par la seule déclaration de son hôte.
+      expect(inputs).toContain('src/backend/modules/extensions/code-rule.ts');
+      expect(readFileSync('tests/fixtures/extensions/windows-qualification/qualification-host.ts', 'utf8')).toMatch(/declareQualificationHost\(this\);/);
       expect(inputs.some((p) => p.includes('fake-host'))).toBe(false);
       expect(readFileSync('tests/fixtures/extensions/windows-qualification/qualification-host.ts', 'utf8')).not.toMatch(/probe\s*:/);
       expect(readFileSync(join(dir, 'main.cjs')).byteLength).toBeGreaterThan(10_000);

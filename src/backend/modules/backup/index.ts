@@ -1,5 +1,6 @@
 /**
- * Module backend « backup » — responsable : Chantier A — Résilience de l'espace (UC-03, UC-37).
+ * Module backend « backup » — responsable : chantier SAV (UC-03, depuis le 2026-10-23 ; auparavant A, clos) ;
+ * gestionnaires `backup.audit*` (Journal, UC-37) : chantier SEC, par passage.
  * Migrations : aucune (le module ne stocke rien en base ; les sauvegardes automatiques sont des fichiers
  * sous `files/backup/auto/`). Méthodes d'API : `backup.*` (contrat : src/core/contracts/api/backup.ts).
  */
@@ -29,7 +30,12 @@ function refuseInsideWorkspace(ctx: ModuleContext, target: string, what: string)
 }
 
 const knownMigrations = (ctx: ModuleContext) => ctx.app.modules.flatMap((m) => m.migrations.map((x) => x.id));
-const audit = (s: WorkspaceSession) => s.service('backup.audit', (x) => new AuditService(x));
+/**
+ * Service du Journal de la session ; port des invités du module des réunions relu des modules installés (SEC-2c, reprise
+ * B-1 : une lecture tenue de la seule invitation n'ouvre pas le Journal — voir `audit.ts`).
+ */
+const audit = (ctx: ModuleContext, s: WorkspaceSession) =>
+  s.service('backup.audit', (x) => new AuditService(x, ctx.app.modules.find((m) => m.meetingGuests)?.meetingGuests ?? null));
 const autoDir = (directory: string) => join(directory, ...AUTO_BACKUP_DIR.split('/'));
 
 /** Causes liées à la longueur du chemin, pour lesquelles la longueur est citée (revue MC79-CO-9). */
@@ -363,7 +369,18 @@ export const backupModule: BackendModule = {
             what: 'L’export',
             example: 'C:\\Users\\vous\\Documents\\export.json',
           });
-          const r = await exportData(s, target, ctl, p.privacy, { password: p.password });
+          // Export au choix (REV-DE-2) : chiffré par mot de passe, ou en clair seulement sur demande explicite
+          // (`plain: true`, après l'avertissement de l'écran). Le contrat exige l'un des deux ; vérifié encore ici :
+          // aucun chemin ne produit de clair faute de mot de passe.
+          if ((p.password !== undefined) === (p.plain === true)) {
+            throw new PosError('VALIDATION', 'Choisissez un export chiffré (mot de passe) ou en clair, l’un des deux seulement.');
+          }
+          // Un export en clair ne porte jamais un nom réservé aux fichiers chiffrés : il paraîtrait protégé.
+          const lower = basename(target.path).toLowerCase();
+          if (p.plain === true && (lower.endsWith('.posexport') || lower.endsWith(`.${BACKUP_EXTENSION}`))) {
+            throw new PosError('VALIDATION', 'Un export en clair ne peut pas porter l’extension d’un fichier chiffré (.posexport, .posbackup) : choisissez par exemple un nom en « .json ».', { path: target.path });
+          }
+          const r = await exportData(s, target, ctl, p.privacy, p.password !== undefined ? { password: p.password } : null);
           if (ctx.app.currentSession === s && !s.isClosed) {
             s.tx(() =>
               s.record({
@@ -372,9 +389,13 @@ export const backupModule: BackendModule = {
                 entityId: s.info.id,
                 action: 'data.exported',
                 data: {
-                  path: r.path,
+                  // Export en clair : le Journal, lisible par tout compte qui lit l'espace, n'indique pas où trouver
+                  // le fichier lisible (nom seul ; relecture SAV-1, demande D-8 à SEC pour le reste du Journal).
+                  ...(r.encrypted ? { path: r.path } : {}),
                   fileName: basename(r.path),
                   counts: r.counts,
+                  // REV-DE-2 : forme de l'export tracée dans les deux cas.
+                  encrypted: r.encrypted,
                   ...(r.replaced ? { replaced: true } : {}),
                   // EC-61 bis : l'export anonymisé est tracé comme tel (les pseudonymes ne livrent rien).
                   ...(r.anonymized ? { anonymized: true } : {}),
@@ -388,8 +409,8 @@ export const backupModule: BackendModule = {
       'backup.progress': () => ops.progress(),
       'backup.cancel': () => ({ cancelled: ops.cancel() }),
 
-      'backup.auditQuery': (p) => audit(ctx.requireSession()).query(p),
-      'backup.auditFacets': () => audit(ctx.requireSession()).facets(),
+      'backup.auditQuery': (p) => audit(ctx, ctx.requireSession()).query(p),
+      'backup.auditFacets': () => audit(ctx, ctx.requireSession()).facets(),
       'backup.auditExportCsv': (p) =>
         // Opération longue comme les autres exports (CH-100) : progression consultable, annulation
         // coopérative — le temporaire interrompu est supprimé, jamais de CSV partiel à destination.
@@ -408,11 +429,11 @@ export const backupModule: BackendModule = {
           // clair sur disque, jamais le document entier en mémoire — un lot de lignes à la fois.
           let rows = 0;
           const written = await writePosencExport(target, 'audit-csv', p.password, 'Impossible d’écrire le fichier à l’emplacement choisi.', (emit) => {
-            rows = audit(s).streamCsv(filters, emit, ctl);
+            rows = audit(ctx, s).streamCsv(filters, emit, ctl);
           });
           return { path: written.path, rows, replaced: written.replaced, encrypted: true };
         }),
-      'backup.auditIntegrity': () => audit(ctx.requireSession()).integrity(ctx.app.modules),
+      'backup.auditIntegrity': () => audit(ctx, ctx.requireSession()).integrityForCaller(ctx.app.modules),
     };
   },
 };
