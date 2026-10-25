@@ -109,8 +109,8 @@ ce contrôle. Les lettres de modules de planification de `docs/ANALYSE.md` §4 n
 | SCR-A1c | Séance et compte rendu : Validation de condition « objets liés » dans les packs | `claude/scr-a1c-packs` | `docs/chantiers/SCR-A1c-packs.md` | clos | Lancé le 2026-10-25 par ORCH (moment A, vague 5 en parallèle). Base `claude/scr-integration`. |
 | SCR-A5b | Séance et compte rendu : Export du compte rendu : une seule pièce par version et format | `claude/scr-a5b-doublon` | `docs/chantiers/SCR-A5b-doublon.md` | clos | Lancé le 2026-10-25 par ORCH (moment A, vague 5 en parallèle). Base `claude/scr-integration`. |
 | SCR-P | Séance et compte rendu : Pack de méthode « réunions de projet » : brouillon à valider | `claude/scr-p-pack-brouillon` | `docs/chantiers/SCR-P-pack-brouillon.md` | clos | Lancé le 2026-10-25 par ORCH (moment A, vague 5 en parallèle). Base `claude/scr-integration`. |
-| SCR-F2 | Séance et compte rendu : Refus de clôture : message affiché une seule fois | `claude/scr-f2-message-cloture` | `docs/chantiers/SCR-F2-message-cloture.md` | actif | Lancé le 2026-10-25 par ORCH (moment A, vague 6 en parallèle). Base `claude/scr-integration`. |
-| SCR-F3 | Séance et compte rendu : Motif de correction affiché seulement quand il y a quelque chose à publier | `claude/scr-f3-motif` | `docs/chantiers/SCR-F3-motif.md` | actif | Lancé le 2026-10-25 par ORCH (moment A, vague 6 en parallèle). Base `claude/scr-integration`. |
+| SCR-F2 | Séance et compte rendu : Refus de clôture : message affiché une seule fois | `claude/scr-f2-message-cloture` | `docs/chantiers/SCR-F2-message-cloture.md` | clos | Lancé le 2026-10-25 par ORCH (moment A, vague 6 en parallèle). Base `claude/scr-integration`. |
+| SCR-F3 | Séance et compte rendu : Motif de correction affiché seulement quand il y a quelque chose à publier | `claude/scr-f3-motif` | `docs/chantiers/SCR-F3-motif.md` | clos | Lancé le 2026-10-25 par ORCH (moment A, vague 6 en parallèle). Base `claude/scr-integration`. |
 
 ## Responsabilités
 
