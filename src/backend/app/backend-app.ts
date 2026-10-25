@@ -144,6 +144,7 @@ export class BackendApp {
       // CH-87 : et l'état du coffre au moment de l'appel (repli en clair seulement sous acceptation
       // tracée ; coffre verrouillé → erreur dédiée, déverrouillage paresseux).
       ...(vault ? { vaultInfo: () => vault.state() } : {}),
+      documentsFolderOf: (workspaceId) => this.settings.get().documentsFolders[workspaceId] ?? null,
       ...(opts.clock ? { clock: opts.clock } : {}),
     });
     const contexts = new Map<BackendModule, ModuleContext>(

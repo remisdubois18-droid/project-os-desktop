@@ -359,7 +359,8 @@ export const backupModule: BackendModule = {
           refuseInsideWorkspace(ctx, directory, 'Le dossier de restauration');
           // Comme copie (R-14, écart EC-35) : nouvel identifiant et nom distinct ; auteur = profil local du poste.
           const copy = p.copy ? { name: p.copy.name, actor: ctx.app.profile(), at: ctx.app.opts.clock?.() ?? new Date() } : undefined;
-          const r = await restoreArchive(resolve(p.path), directory, knownMigrations(ctx), ctx.app.modules, ctl, copy, decrypt(p.password));
+          // Documents du dossier partagé (P4B) : la restauration exige que ce poste ait réglé le « Dossier des documents » de l'espace.
+          const r = await restoreArchive(resolve(p.path), directory, knownMigrations(ctx), ctx.app.modules, ctl, copy, decrypt(p.password), (id) => ctx.app.settings.get().documentsFolders[id] ?? null);
           return { directory: r.directory, workspace: r.workspace, summary: r.manifest.summary, copiedFrom: r.copiedFrom };
         }),
       'backup.exportData': (p) =>
