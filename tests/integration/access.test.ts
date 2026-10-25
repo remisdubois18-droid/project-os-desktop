@@ -74,7 +74,10 @@ describe('espace d’équipe', () => {
     const owner = status.currentAccount!;
     // Le propriétaire devient le premier compte administrateur (copie du préréglage).
     const roles = await app.call('access.roles');
-    expect(roles).toEqual([expect.objectContaining({ name: 'Administrateur', fromPreset: 'administrateur' })]);
+    // Suivent les trois rôles système du partage de projet (P1a, migration `access.0003`, identifiants fixes).
+    expect(roles.filter((r) => r.fromPreset === 'administrateur')).toEqual([expect.objectContaining({ name: 'Administrateur' })]);
+    expect(roles.map((r) => r.id).filter((id) => id.startsWith('systeme-')).sort()).toEqual(['systeme-lecture', 'systeme-modification', 'systeme-proprietaire']);
+    expect(roles).toHaveLength(4);
     await expect(app.call('access.enableTeam', { confirm: true })).rejects.toMatchObject({ code: 'CONFLICT' });
 
     const bob = await app.call('access.createAccount', { name: 'Bob' });
@@ -104,11 +107,13 @@ describe('espace d’équipe', () => {
     // K-10 (a) : Bob ne touche Bêta par aucune permission : ni son nom ni son identifiant (la trace garde le projet).
     expect(refusedBeta.details).toMatchObject({ capability: 'items.create', account: { name: 'Bob' }, projectId: null });
     expect(JSON.stringify(refusedBeta.details)).not.toContain(beta.id);
-    await forbidden(app.call('projects.create', { name: 'Gamma', methodKey: 'builtin.simple' }));
+    // P1a (RC-16) : tout compte actif crée ses projets et en devient propriétaire ; cela n'ouvre ni Bêta ni l'espace.
+    const gamma = await app.call('projects.create', { name: 'Gamma', methodKey: 'builtin.simple' });
+    expect((await app.call('access.projectShares', { projectId: gamma.id })).ownerId).toBe(bob.id);
     await forbidden(app.call('access.accounts'));
     await forbidden(app.call('access.enableTeam', { confirm: true }));
     // Listes utiles à tous : accordées ; la liste des projets ne montre que ceux que Bob peut lire (K-4).
-    expect((await app.call('projects.list')).map((p) => p.name)).toEqual(['Alpha']);
+    expect((await app.call('projects.list')).map((p) => p.name).sort()).toEqual(['Alpha', 'Gamma']);
     await app.call('methods.list');
     await app.call('items.list', { projectId: alpha.id });
     await forbidden(app.call('items.list', { projectId: beta.id }));
@@ -118,7 +123,11 @@ describe('espace d’équipe', () => {
     const mine = await app.call('access.myPermissions', { projectId: alpha.id });
     const create = mine.capabilities.find((c) => c.method === 'items.create')!;
     expect(create).toMatchObject({ decision: 'granted', reasons: [expect.objectContaining({ roleName: 'Contributeur Alpha', scopeText: 'le projet « Alpha »' })] });
-    expect(mine.capabilities.find((c) => c.method === 'items.delete')!.decision).toBe('denied');
+    // Bob possède Gamma (RC-16) : la suppression n'est plus « refusée » partout, mais accordée sur Gamma seulement — jamais sur Alpha.
+    const del = mine.capabilities.find((c) => c.method === 'items.delete')!;
+    expect(del.decision).toBe('partial');
+    expect(del.explanation).toContain('Gamma');
+    expect(del.explanation).not.toContain('Alpha');
 
     // Retour au compte administrateur : refus tracés dans l'historique, aperçu d'un autre compte.
     await app.call('access.selectAccount', { accountId: owner.id });
@@ -137,17 +146,23 @@ describe('espace d’équipe', () => {
     await app.call('access.enableTeam', { confirm: true });
     const eve = await app.call('access.createAccount', { name: 'Ève' });
     await app.call('access.selectAccount', { accountId: eve.id });
-    await forbidden(app.call('projects.list'));
+    // P1a (RC-16) : tout compte actif liste les projets et en crée ; la liste est filtrée, sans attribution elle est vide.
+    // Le refus qui compte reste entier : ni fiche, ni historique, ni objets d'un projet qu'on ne lit pas.
+    expect(await app.call('projects.list')).toEqual([]);
     await forbidden(app.call('projects.get', { id: alpha.id }));
+    await forbidden(app.call('items.list', { projectId: alpha.id }));
     await forbidden(app.call('history.list'));
     await app.call('app.info');
     await app.call('access.status');
     const mine = await app.call('access.myPermissions');
-    expect(mine.counts.granted).toBe(0);
+    // Seules les quatre méthodes `anyAccount` (RC-16) sont accordées sans attribution : créer et lister les projets
+    // (résultat filtré), lister et lire les méthodes. Rien d'autre.
+    expect(mine.capabilities.filter((c) => c.decision === 'granted').map((c) => c.method).sort()).toEqual(['methods.get', 'methods.list', 'projects.create', 'projects.list']);
     expect(mine.counts.always).toBeGreaterThan(0);
     // Aucun compte choisi : refus avec la marche à suivre.
     await app.call('access.leaveAccount');
     const e = await forbidden(app.call('projects.list'));
+    await forbidden(app.call('projects.create', { name: 'Sans compte', methodKey: 'builtin.simple' }));
     expect(e.message).toMatch(/aucun compte n’est choisi sur ce poste.*« Membres et rôles »/);
   });
 
@@ -235,15 +250,20 @@ describe('espace d’équipe', () => {
     const { app } = await setup();
     const status = await app.call('access.enableTeam', { confirm: true });
     const owner = status.currentAccount!;
-    const [admin] = await app.call('access.roles');
-    const [asg] = await app.call('access.assignments');
-    await expect(app.call('access.unassign', { id: asg!.id })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/plus aucun compte actif ne détiendrait « toutes les capacités »/) });
+    const admin = (await app.call('access.roles')).find((r) => r.fromPreset === 'administrateur')!;
+    const assignments = await app.call('access.assignments');
+    // P1a : l'administrateur reçoit aussi Propriétaire des 2 projets existants (3 attributions en tout).
+    expect(assignments).toHaveLength(3);
+    const asg = assignments.find((a) => a.roleId === admin.id)!;
+    const ownerAsg = assignments.find((a) => a.roleId === 'systeme-proprietaire')!;
+    await expect(app.call('access.unassign', { id: ownerAsg.id })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/n’aurait plus de propriétaire/) });
+    await expect(app.call('access.unassign', { id: asg.id })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/plus aucun compte actif ne détiendrait « toutes les capacités »/) });
     await expect(app.call('access.updateRole', { id: admin!.id, rev: admin!.rev, permissions: [] })).rejects.toMatchObject({ code: 'VALIDATION' });
     const ownerAccount = (await app.call('access.accounts')).find((a) => a.id === owner.id)!;
     await expect(app.call('access.updateAccount', { id: owner.id, rev: ownerAccount.rev, active: false })).rejects.toMatchObject({ code: 'VALIDATION' });
     await expect(app.call('access.deleteRole', { id: admin!.id, rev: admin!.rev })).rejects.toMatchObject({ code: 'CONFLICT' });
     // Rien n'a changé.
-    expect(await app.call('access.assignments')).toHaveLength(1);
+    expect(await app.call('access.assignments')).toHaveLength(3);
     const zoe = await app.call('access.createAccount', { name: 'Zoé' });
     await app.call('access.updateAccount', { id: zoe.id, rev: zoe.rev, active: false });
     await expect(app.call('access.selectAccount', { accountId: zoe.id })).rejects.toMatchObject({ code: 'VALIDATION' });
@@ -286,14 +306,19 @@ describe('espace d’équipe', () => {
   });
 
   it('appels imbriqués d’un module : contrôlés pour le compte courant', async () => {
-    const { app } = await setup();
+    const { app, alpha } = await setup();
     await app.call('access.enableTeam', { confirm: true });
     const lea = await app.call('access.createAccount', { name: 'Léa' });
     const role = await app.call('access.createRole', { name: 'Extensions seulement', permissions: [{ grant: { kind: 'capability', method: 'extensions.list' }, scope: WS }] });
     await app.call('access.assign', { accountId: lea.id, roleId: role.id, scope: WS });
     await app.call('access.selectAccount', { accountId: lea.id });
     await app.call('extensions.list');
-    await forbidden(app.call('methods.get', { key: 'builtin.simple', version: '1.3.0' }));
+    // P1a (RC-16, cadrage) : lister et lire les méthodes est permis à tout compte (l'assistant de création en a besoin) ;
+    // le reste reste contrôlé pour le compte courant : ni projet, ni historique, ni écriture de méthode.
+    await app.call('methods.get', { key: 'builtin.simple', version: '1.3.0' });
+    await forbidden(app.call('projects.get', { id: alpha.id }));
+    await forbidden(app.call('history.list'));
+    await forbidden(app.call('methods.createDraft', { from: { key: 'builtin.simple', version: '1.3.0' }, key: 'essai.lea', version: '1.0.0', name: 'Essai' }));
   });
 
   it('aucun secret ni empreinte d’authentification dans l’espace (export et sauvegarde copient ses tables)', async () => {

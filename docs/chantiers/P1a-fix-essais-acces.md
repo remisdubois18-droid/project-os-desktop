@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/p1a-fix-essais-acces` (depuis `claude/scr-integration`)
 - **UC** : UC-36, UC-08
-- **État** : actif — lancé le 2026-10-25 par ORCH (vague 13)
+- **État** : terminé le 2026-10-25 (6/6 qualifiés, aucune régression produit) — lancé par ORCH (vague 13)
 - **Source** : Vérification ORCH de l'assemblage après fusion de P1a, P3a, P8a (6 échecs)
 - **Estimation** [H] : 1-3 h d'agent.
 
@@ -30,9 +30,26 @@ Six essais échouent sur l'assemblage `claude/scr-integration` (tête après fus
 
 2026-10-25 — Fiche écrite par ORCH (moment A ; mission corrigée par la contre-revue indépendante lorsqu'elle existe). Passages accordés (P-6) sur les fichiers de chantiers à l'arrêt ; P1a, P3a, P8a sont intégrées dans `claude/scr-integration` ; COM-1a est en cours et partage `catalog.ts`, `CONTRACTS.md`, `migrations-frozen.test.ts` : modifications en ajout seulement, la coordination résout les conflits d'ajout.
 
+2026-10-25 — Session P1a-fix. Méthode : worktree `933ad7fc` (avant P1a) : les 3 fichiers d'essais (40 essais) y passent tous ; sur la tête, 6 échouent. Lecture du diff `933ad7fc..HEAD` sur `decision.ts`, `catalog.ts`, `projects.ts`. Cause unique des refus disparus : l'indicateur `anyAccount` (`src/core/access/catalog.ts` : `projects.list`, `projects.create`, `methods.list`, `methods.get`) et sa branche `src/core/access/decision.ts:239-246`, limitée à une cible d'espace (`target.projectId === null`) et à un compte actif choisi (les cas « aucun compte » et « compte désactivé » sortent avant). Voulu par RC-16 (cadrage JSON, contre-revue problème 3). Aucun changement de produit. Essais adaptés en gardant (et en ajoutant) les assertions de sécurité.
+
+2026-10-25 — Vérifié : `tsc` (node + web) et `lint:boundaries` propres ; 40/40 sur `tests/unit/access.test.ts`, `tests/integration/access.test.ts`, `acces-copies.test.ts` ; 52 fichiers / 455 essais sur `tests/integration/acces*`, `access*`, `partage-projet*`, `tests/unit/access*`, `recovery-fields-inventory`, `partage-projet`, `sec2f*` : tout passe sauf les 2 essais de `sec2f-nom-projet-liste` (hors fichiers attribués, voir Demandes) ; e2e `partage-projet` après `node scripts/build.mjs` : 1/1.
+
+## Tableau de qualification
+
+| # | Essai | Verdict | Preuve | Correctif |
+|---|---|---|---|---|
+| 1 | `tests/unit/access.test.ts` « méthodes toujours permises » (66 > 65) | **Retard** | Diff catalogue `933ad7fc..HEAD` : une seule entrée `always(` ajoutée, `shell.notifyDesktop` (P3a, `catalog.ts:140`). Les 3 méthodes de partage sont `a(...)` (administration) et `anyAccount` n'est pas `always`. | Plafond 66 ; assertions ajoutées : `shell.notifyDesktop` présente, aucune méthode `access.*Share*/*Owner*` « toujours permise ». |
+| 2 | `access.test.ts` « parcours complet » (liste des rôles) | **Retard** | Migration `access.0003` : `systeme-lecture`, `systeme-modification`, `systeme-proprietaire` (changement voulu P1a). | Attente : un seul rôle `administrateur` + exactement ces 3 identifiants, 4 rôles en tout. Deux autres attentes du même essai, masquées derrière la première : `projects.create` par Bob désormais permis (RC-16) → on vérifie qu'il en est propriétaire (`projectShares.ownerId`) et que Bêta reste fermé ; `items.delete` « partial » (accordé sur Gamma, jamais sur Alpha). |
+| 3 | `access.test.ts` « refus par défaut… » | **Retard** (refus de la liste levé, par décision ; pas de fuite) | `decision.ts:239-246`. Sonde : un compte sans attribution reçoit `projects.list` = `[]`, `projects.get`, `items.list`, `history.list` restent FORBIDDEN, sans compte choisi tout reste refusé (aussi `projects.create`). | `projects.list` attendue vide ; refus de fiche, objets, historique conservés ; `myPermissions` : les seules capacités accordées sans attribution sont exactement `methods.get`, `methods.list`, `projects.create`, `projects.list`. |
+| 4 | `access.test.ts` « anti-blocage… » | **Retard** | L'administrateur reçoit aussi `Propriétaire` des 2 projets existants (3 attributions). `assignments[0]` n'est plus forcément celle de l'administrateur. | Attribution de l'administrateur retrouvée par `roleId` ; 3 attributions attendues ; ajouté : retirer l'attribution du dernier Propriétaire est refusé (`service.ts:3576`, « n’aurait plus de propriétaire »), le refus d'anti-blocage administrateur est conservé. Le message « Changement refusé : le projet… » est la garde voulue, pas une régression. |
+| 5 | `access.test.ts` « appels imbriqués… » | **Retard** | `methods.get` est `anyAccount` (cadrage JSON, mission P1a ; l'assistant de création en a besoin). | `methods.get` accordée, et les refus du compte courant sont prouvés sur `projects.get`, `history.list`, `methods.createDraft`. |
+| 6 | `acces-copies.test.ts` « sans port `stationCopies` » | **Retard** (pas de fuite) | Même cause ; la liste reste filtrée par `filterResult` (`access/service.ts:1117`). Sans port, ni la copie reçue ni le projet réel n'apparaissent. | `projects.list` attendue `[]` (copie ignorée) ; `projects.get`/`items.get` toujours FORBIDDEN, repli du gestionnaire inchangé. |
+| 7 (hors liste) | `sec2f-nom-projet-liste` (2 essais) | **Retard** | Sonde sur les 6 comptes du scénario « ne liste pas » : 5 restent masqués (Ole, Ned, Dee, Rob, Pia) ; seule Tia (lit les actions d'Alpha sans la capacité `projects.list`) est listée et voit le nom, et `projects.list` lui rend bien Alpha : la règle SEC-9 « nom montré ⟺ listé » tient. Quinn (fiche lue sans « Lister ») est listé de même. | Non modifié (fichier non attribué) : voir Demandes. |
+
 ## Demandes au coordinateur
 
-(aucune)
+- `tests/integration/sec2f-nom-projet-liste.test.ts` (fichier non attribué) : 2 essais à adapter par leur responsable. Essai « compte qui ne liste pas le projet » : sortir **Tia** de la liste des comptes masqués et la placer avec Ivy/Kim (listée, nom affiché, `projects.list` rend Alpha) ; essai « fiche lue sans Lister les projets » (Quinn) : attendre `listed: true`. Les cinq autres comptes masqués restent à `[false, false]` : ne pas affaiblir.
+- `tests/e2e/access.spec.ts` et `tests/e2e/uc08-lecture-limitee.spec.ts` : non rejoués ici, déjà signalés par P1a (refus de « Créer un projet » / « Lister les projets » levé par RC-16).
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 
