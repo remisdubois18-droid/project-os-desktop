@@ -48,7 +48,7 @@ function StarterItemCard({
     onChange(next);
   };
   return (
-    <li className="studio-card" data-starter-item={item.key} aria-label={`Élément de départ « ${item.title} »`}>
+    <li className="studio-card" id={fid('modules', STARTER_MODULE_ID, 'items', index)} data-starter-item={item.key} aria-label={`Élément de départ « ${item.title} »`}>
       <p className="muted small">
         {type?.label ?? item.typeKey} <code className="studio-key">{item.key}</code>
       </p>
@@ -109,7 +109,8 @@ function StarterItemCard({
       {unknownStarterProps(item).length > 0 && (
         <p className="banner banner-warning">
           {unknownStarterProps(item).length > 1 ? 'Propriétés inconnues' : 'Propriété inconnue'} de cette version du logiciel :{' '}
-          {unknownStarterProps(item).join(', ')}. Conservées telles quelles et ignorées par cette version.{' '}
+          {unknownStarterProps(item).join(', ')}.{' '}
+          {unknownStarterProps(item).length > 1 ? 'Conservées telles quelles et ignorées' : 'Conservée telle quelle et ignorée'} par cette version.{' '}
           <Button
             size="sm"
             onClick={() => {
@@ -218,7 +219,7 @@ export function StarterItemsEditor({
           ) : (
             <li key={`illisible-${i}`} className="studio-card" data-starter-item-unreadable="">
               <p className="banner banner-warning">
-                Élément de départ illisible par cette version du logiciel (créé par une version plus récente ?) : il est conservé tel quel.
+                Élément de départ illisible par cette version du logiciel (créé par une version plus récente ?) : il est conservé tel quel, ignoré par cette version et jamais proposé à la création d’un projet.
               </p>
               <Button size="sm" variant="danger" aria-label={`Retirer l’élément de départ illisible ${i + 1}`} onClick={() => onChange(withStarterItems(def, block, raws.filter((_, j) => j !== i)))}>
                 Retirer
