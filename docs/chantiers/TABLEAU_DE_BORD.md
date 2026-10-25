@@ -93,3 +93,15 @@ Relu en entier : `RECADRAGE` (RC-1 à RC-24), `PLAN_V1_RECADREE`, `ETAT_REEL`, `
 Moment A fait par ORCH : recherche sur 127 branches (aucune implémentation `linked` ni nature `items`), `check-overlaps` sans bloquant après passages accordés sur les fichiers de DATA, CF, K et R (arrêt général, aucun commit non intégré sur ces fichiers). Revue indépendante complète **non faite** (économie) : le contrôle est un grep des branches + le script.
 
 Vague 2 (pas lancée ; dépend de l'intégration de A1/A3 et partage `meetings/service.ts`, donc **en série**) : A4 empreinte + conservation de la version validée ; A2 contrôles de clôture (après A1) ; A7 génération automatique en brouillon ; A5 export (pièce jointe + chemin choisi). A6 DOCX reporté (économie). Budget visé : 20 % du quota au plus pour tout le lot.
+
+## Vague 1 terminée, vague 2 lancée (2026-10-25, ~12:45Z)
+
+Vague 1 : SCR-A1 (`1b4571b0`, 568 essais verts selon la session) et SCR-A3 (`dfa3353b`, 145 essais verts) livrées (coût des sessions : 1,41 $ et 0,70 $). **Vérifié par ORCH** sur l'assemblage `claude/scr-integration` (A1 + A3 fusionnées sans conflit) : `npm run typecheck` propre, `lint:boundaries` conforme, 52 essais ciblés verts (A1, A3, essai séance, réunions). Suite complète non lancée.
+
+| Chantier | Session | Branche | État |
+|---|---|---|---|
+| SCR-A4 empreinte + trace version validée | voir ci-dessous | `claude/scr-a4-empreinte-source` | lancé |
+| SCR-A1b suites de A1 (validation, tableur, contrat) | voir ci-dessous | `claude/scr-a1b-suites` | lancé |
+
+Ensuite, en série (même fichier `meetings/service.ts`) : SCR-A2 (contrôles de clôture + génération automatique en brouillon, A2 et A7 réunis car même endroit du code), puis SCR-A5 (export).
+Point ouvert pour le propriétaire : droits de la condition « objets liés » (choix actuel de A1 : les objets non lisibles par le compte comptent quand même, pour qu'un contrôle de clôture ne se contourne pas).
