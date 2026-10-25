@@ -8,8 +8,9 @@
  * alors vérifiés à ce moment-là, pas ici. Les références que vérifie `items.create` ne peuvent pas l'être ici (aucune
  * référence n'est permise).
  *
- * Branchement : Studio et essais appellent `starterBlockIssues` ; l'avertissement à l'import et le refus à la publication
- * (sémantique des blocs de modules, écart EC-15, `core/methods.ts`) viennent avec la tranche `stu-T7`, dans la file `core/**`.
+ * Branchement : Studio et essais appellent `starterBlockIssues` ; l'assistant de création appelle `starterRequest` (stu-T7) ;
+ * l'avertissement à l'import et le refus à la publication (sémantique des blocs de modules, écart EC-15, `core/methods.ts`)
+ * attendent l'inscription de stu-T7 dans la file `core/**` (demande STU-16).
  */
 import type { Issue } from '../contracts/errors';
 import {
@@ -17,6 +18,7 @@ import {
   StarterBlockReadSchema,
   StarterBlockSchema,
   StarterItemReadSchema,
+  StarterItemSchema,
   type FieldDef,
   type MethodDefinition,
   type ObjectTypeDef,
@@ -65,6 +67,120 @@ export function starterFieldsToAsk(def: MethodDefinition, item: StarterItemDef):
   if (!type) return [];
   const persons = personFields(def, type);
   return type.fields.filter((f) => f.required && !f.formula && (f.type === 'date' || persons.has(f.key)) && isEmpty((item.fields ?? {})[f.key] as never));
+}
+
+/**
+ * Champs d'un type où un élément de départ peut porter une valeur d'exemple (éditeur du Studio) : ni personne, ni date,
+ * ni référence, ni champ calculé — les interdits de `starterBlockIssues`.
+ */
+export function starterExampleFields(def: MethodDefinition, typeKey: string): FieldDef[] {
+  const type = def.objectTypes.find((t) => t.key === typeKey);
+  if (!type) return [];
+  const persons = personFields(def, type);
+  return type.fields.filter((f) => !f.formula && !persons.has(f.key) && f.type !== 'date' && f.type !== 'reference');
+}
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const KNOWN_ITEM_PROPS = new Set(Object.keys(StarterItemSchema.shape));
+
+/** Propriétés d'un élément inconnues de cette version du contrat (version plus récente, ou faute de frappe). */
+export function unknownStarterProps(item: StarterItemDef): string[] {
+  return Object.keys(item).filter((k) => !KNOWN_ITEM_PROPS.has(k));
+}
+
+/** Ligne de l'éditeur : élément lisible (propriétés inconnues gardées), ou élément brut illisible (conservé tel quel). */
+export type StarterRow = { ok: true; item: StarterItemDef; raw: unknown } | { ok: false; raw: unknown };
+
+/**
+ * Lecture du bloc pour une modification **sur place** (éditeur du Studio, règle d'évolution du contrat) : le bloc brut et
+ * chacun de ses éléments, lisibles ou non, dans l'ordre.
+ */
+export function starterRows(def: MethodDefinition): { block: Record<string, unknown> | null; rows: StarterRow[] } {
+  const raw = def.modules?.[STARTER_MODULE_ID];
+  const block = isRecord(raw) ? raw : null;
+  const rawItems = Array.isArray(block?.items) ? (block.items as unknown[]) : [];
+  return {
+    block,
+    rows: rawItems.map((r): StarterRow => {
+      const parsed = StarterItemReadSchema.safeParse(r);
+      return parsed.success ? { ok: true, item: parsed.data as StarterItemDef, raw: r } : { ok: false, raw: r };
+    }),
+  };
+}
+
+/**
+ * Bloc réécrit avec ces éléments bruts, propriétés du bloc conservées ; plus aucun élément ni autre propriété → bloc retiré
+ * (le contrat exige au moins un élément).
+ */
+export function withStarterItems(def: MethodDefinition, block: Record<string, unknown> | null, items: unknown[]): MethodDefinition {
+  const others = Object.fromEntries(Object.entries(block ?? {}).filter(([k]) => k !== 'items'));
+  const modules: Record<string, unknown> = { ...(def.modules ?? {}) };
+  if (items.length === 0 && Object.keys(others).length === 0) delete modules[STARTER_MODULE_ID];
+  else modules[STARTER_MODULE_ID] = { ...others, items };
+  const next: MethodDefinition = { ...def };
+  if (Object.keys(modules).length > 0) next.modules = modules;
+  else delete next.modules;
+  return next;
+}
+
+/** L'élément de départ est-il une réunion (type au trait `meeting`) ? Elle se crée alors par `meetings.schedule`. */
+export function isStarterMeeting(def: MethodDefinition, item: StarterItemDef): boolean {
+  return def.objectTypes.find((t) => t.key === item.typeKey)?.traits.includes('meeting') ?? false;
+}
+
+/** Proposé coché à la création d'un projet, sauf `checked: false` (Q-STU-4 : décochable). */
+export function starterCheckedByDefault(item: StarterItemDef): boolean {
+  return item.checked !== false;
+}
+
+/** Appel qui crée un élément de départ dans un projet (stu-T7), au nom de la personne et avec ses droits. */
+export type StarterRequest =
+  | {
+      method: 'items.create';
+      params: { projectId: string; typeKey: string; title: string; fields?: Record<string, unknown>; phase?: string | null };
+    }
+  | {
+      method: 'meetings.schedule';
+      params: { projectId: string; typeKey: string; title: string; date?: string; meetingType?: string; fields?: Record<string, unknown> };
+      /** Phase à donner ensuite par `items.update` (`meetings.schedule` n'en a pas) ; absente : phase courante. */
+      thenPhase?: string | null;
+    };
+
+/**
+ * Appel de création d'un élément de départ : valeurs d'exemple de la méthode, puis valeurs demandées à la création
+ * (`asked`, champs de `starterFieldsToAsk`). Une réunion passe par `meetings.schedule` : sa date (rôle `date` du type)
+ * devient le paramètre `date` ; `meetings.schedule` n'a pas de phase : elle est donnée ensuite (`thenPhase`, par `items.update`).
+ */
+export function starterRequest(def: MethodDefinition, item: StarterItemDef, projectId: string, asked: Record<string, unknown> = {}): StarterRequest {
+  const filled = Object.fromEntries(Object.entries(asked).filter(([, v]) => !isEmpty(v as never)));
+  const fields: Record<string, unknown> = { ...(item.fields ?? {}), ...filled };
+  if (isStarterMeeting(def, item)) {
+    const dateKey = def.objectTypes.find((t) => t.key === item.typeKey)?.roles?.date;
+    const date = dateKey ? fields[dateKey] : undefined;
+    if (dateKey) delete fields[dateKey];
+    return {
+      method: 'meetings.schedule',
+      params: {
+        projectId,
+        typeKey: item.typeKey,
+        title: item.title,
+        ...(typeof date === 'string' && date ? { date } : {}),
+        ...(item.meetingType ? { meetingType: item.meetingType } : {}),
+        ...(Object.keys(fields).length ? { fields } : {}),
+      },
+      ...(item.phase !== undefined ? { thenPhase: item.phase } : {}),
+    };
+  }
+  return {
+    method: 'items.create',
+    params: {
+      projectId,
+      typeKey: item.typeKey,
+      title: item.title,
+      ...(Object.keys(fields).length ? { fields } : {}),
+      ...(item.phase !== undefined ? { phase: item.phase } : {}),
+    },
+  };
 }
 
 /** Interdits d'une valeur d'exemple ; `null` si elle est permise. Une valeur vide ne fixe rien : elle est permise. */
