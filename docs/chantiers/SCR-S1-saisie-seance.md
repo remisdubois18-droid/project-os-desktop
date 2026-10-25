@@ -35,6 +35,9 @@ Hors périmètre : catégories de remarques par acteur (contenu de pack DSI, à 
 ## Journal
 
 2026-10-25 — Fiche écrite par ORCH (moment A ; fichiers de SCR-A2/A3/A5/A6/E2 clos repris ici ; `meetings/**` et `core/meetings/**` : passages accordés aux chantiers C, K, U à l'arrêt).
+2026-10-25 — M1 (saisie rapide) : `QuickObjectDialog` + boutons « Saisir un objet… » par point et sur les notes générales ; essai d'intégration `scr-s1-saisie` vert ; typecheck vert.
+2026-10-25 — M2 (champs affichés) : option `fields` (contrat, schéma, `minutes.ts`, saisie au Studio) ; le service n'a pas besoin de changer (les champs des objets sont déjà lus et dans l'empreinte). Essais `minutes-items-fields` (5) et `scr-s1-saisie` verts.
+2026-10-25 — Console (découpage 1) : `SessionConsole` (point courant/suivant, minuteur, Précédent/Suivant ; tous les points restent montés, un seul visible) dans l'étape « Tenue » ; relecture adversariale : « Saisir un objet… » masqué quand l'ordre du jour est figé (objet créé sans pouvoir être inscrit). Essai `session-console` vert. Fichiers non modifiés : `MeetingView.tsx`, `service.ts` (inutiles). Étape poussée sur `claude/scr-s1-saisie`.
 
 ## Demandes au coordinateur
 

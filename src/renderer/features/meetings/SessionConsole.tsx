@@ -1,0 +1,84 @@
+/**
+ * Console de séance (UC-30) : le point courant et le suivant, un minuteur et Précédent / Suivant, dans l'étape
+ * « Tenue » de la même fenêtre. Le point courant et le minuteur sont un état local de l'écran : aucune donnée
+ * n'est enregistrée par la console. Les notes du point et les accès « Saisir un objet… » / « Proposer… » sont ceux
+ * du point courant, fournis par l'appelant.
+ */
+import { useEffect, useState, type ReactNode } from 'react';
+import type { AgendaPoint } from '../../../core/contracts/api/meetings';
+import { Button } from '../../components/ui';
+
+/** Durée écoulée en « mm:ss » (« h:mm:ss » au-delà d'une heure). */
+export function formatElapsed(totalSeconds: number): string {
+  const s = Math.max(0, Math.floor(totalSeconds));
+  const h = Math.floor(s / 3600);
+  const mm = String(Math.floor((s % 3600) / 60)).padStart(h > 0 ? 2 : 1, '0');
+  const ss = String(s % 60).padStart(2, '0');
+  return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
+}
+
+/** Index du point courant : celui de l'identifiant retenu, sinon le premier (point retiré ou jamais choisi). */
+export function currentIndex(points: AgendaPoint[], currentId: string | null): number {
+  const i = currentId ? points.findIndex((p) => p.id === currentId) : -1;
+  return i >= 0 ? i : 0;
+}
+
+export function SessionConsole({ points, children }: { points: AgendaPoint[]; children: (point: AgendaPoint, index: number, current: boolean) => ReactNode }) {
+  const [currentId, setCurrentId] = useState<string | null>(null);
+  const [seconds, setSeconds] = useState(0);
+  const [running, setRunning] = useState(false);
+  useEffect(() => {
+    if (!running) return;
+    const t = setInterval(() => setSeconds((s) => s + 1), 1000);
+    return () => clearInterval(t);
+  }, [running]);
+
+  if (points.length === 0) {
+    return <p className="muted">L’ordre du jour est vide : ajoutez des points dans l’étape « Préparation ».</p>;
+  }
+  const index = currentIndex(points, currentId);
+  const point = points[index]!;
+  const next = points[index + 1];
+  const go = (to: number) => {
+    setCurrentId(points[to]!.id);
+    setSeconds(0);
+  };
+  return (
+    <div className="meetings-console" data-console>
+      <div className="meetings-console-bar">
+        <div>
+          <div className="small muted">
+            Point {index + 1} sur {points.length}
+          </div>
+          <div className="meetings-console-current" data-console-current>
+            {point.title}
+          </div>
+          <div className="small muted" data-console-next>
+            {next ? `Suivant : ${next.title}` : 'Dernier point de l’ordre du jour'}
+          </div>
+        </div>
+        <div className="meetings-console-timer" role="group" aria-label="Minuteur du point">
+          <output className="meetings-console-time" aria-live="off">
+            {formatElapsed(seconds)}
+          </output>
+          <Button size="sm" onClick={() => setRunning(!running)} aria-pressed={running}>
+            {running ? 'Pause' : seconds > 0 ? 'Reprendre' : 'Démarrer'}
+          </Button>
+          <Button size="sm" variant="ghost" disabled={seconds === 0} onClick={() => { setRunning(false); setSeconds(0); }}>
+            Remettre à zéro
+          </Button>
+        </div>
+        <div className="meetings-console-nav">
+          <Button size="sm" disabled={index === 0} onClick={() => go(index - 1)}>
+            Précédent
+          </Button>
+          <Button size="sm" variant="primary" disabled={!next} onClick={() => go(index + 1)}>
+            Suivant
+          </Button>
+        </div>
+      </div>
+      {/* Tous les points restent montés (seul le courant est visible) : changer de point ne perd aucune saisie non enregistrée. */}
+      <ol className="meetings-points">{points.map((p, i) => children(p, i, i === index))}</ol>
+    </div>
+  );
+}
