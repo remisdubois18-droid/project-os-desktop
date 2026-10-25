@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/scr-p-pack-brouillon` (depuis `claude/scr-integration`)
 - **UC** : UC-13, UC-30, UC-32
-- **État** : actif — lancé le 2026-10-25 par ORCH (vague 5, en parallèle)
+- **État** : livré en brouillon le 2026-10-25 (à valider par le propriétaire ; en attente d'intégration par ORCH)
 - **Source** : décision du propriétaire (pack DSI facultatif à valider) ; `COMPARAISON_FPD_V19600_2026-10-25.md`
 - **Estimation** [H] : 1,5-2,5 h
 
@@ -19,10 +19,13 @@
 ## Journal
 
 2026-10-25 — Fiche écrite par ORCH (moment A).
+2026-10-25 — Lecture : fiche, comparaison FPD, essai séance/CR ; A1 (`linked`) et A3 (section `items`) déjà intégrées sur la base ; le lien réunion→objet est `meetings.agenda_item` (le champ `reference` n'est pas lu par les sections `items`).
+2026-10-25 — Pack écrit (`docs/packs/reunions-projet-brouillon.pack.json`, construit par `construire()` dans l'essai) : Réserve, Remarque (acteur, 9 catégories), clôture `linked` x4, type de réunion `reunion_projet`. Tout marqué « à valider par le propriétaire ».
+2026-10-25 — Note `docs/packs/LISEZ-MOI.md`. Essai `tests/integration/scr-p-pack.test.ts` : 4 verts (dérive, marquage « à valider », pack non inclus par défaut, import → clôture refusée puis acceptée → brouillon). `tsc` (node + web), `lint:boundaries`, `lint:overlaps` : OK. Rien dans `src/`.
 
 ## Demandes au coordinateur
 
-(aucune)
+- **Demande (noyau, SCR-A3)** : option générique d'une section `items` pour **grouper ou filtrer par valeur de champ** (ex. une section par acteur). Sans elle, les remarques sont listées par référence, l'acteur affiché sur chaque ligne. Non faite ici (hors fichiers attribués).
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 
