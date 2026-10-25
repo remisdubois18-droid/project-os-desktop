@@ -425,7 +425,13 @@ describe('uc08-ACCEPT : relecture hostile (S1 à S6, cas Cara) — valeurs reten
     const before = snapshot(w);
     const maj = await failure(w.a.call('proposals.accept', { id: w.maj.id }));
     const crea = await failure(w.a.call('proposals.accept', { id: w.crea.id }));
-    expect([maj, crea]).toEqual([REFUSED_CORE, REFUSED_CORE]);
+    // Tranche uc08-LIRE (annonce P-6, relecture LHB B1) : la modification vise SECRETE, que Vic ne lit pas — « pour modifier,
+    // il faut voir » la refuse avant `assertAcceptance` (refus `readRequired`, sans rien de l'élément) ; la création n'a pas
+    // d'élément enregistré et garde le refus unique d'ACCEPT.
+    expect(maj).toMatchObject({ code: 'FORBIDDEN', details: { capability: 'proposals.accept', readRequired: true } });
+    expect(String(maj.message)).toContain('le compte « Vic » ne peut pas lire cet élément ; pour modifier, il faut voir');
+    expect(maj.details).not.toHaveProperty('objectId');
+    expect(crea).toEqual(REFUSED_CORE);
     expect(leaks([maj, crea], w)).toEqual([]);
     expect(snapshot(w)).toEqual(before);
   }, 60_000);

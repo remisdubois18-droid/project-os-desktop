@@ -64,6 +64,7 @@ import {
   buildRules,
   decide,
   decideServiceWrite,
+  SERVICE_OPERATION_LABELS,
   effectiveCapability,
   findPreset,
   permissionText,
@@ -118,6 +119,10 @@ const DENIAL_REPEAT_MS = 60_000;
 
 /** Refus d'une lecture décidée à blanc (D-SEC-11) : texte fixe, jamais rendu au client, sans nom ni élément. */
 const BLANK_READ_REFUSAL = 'Lecture refusée (décision à blanc).';
+
+/** Refus de LIRE (« pour modifier, il faut voir ») : un seul texte, sans rien de l'élément. */
+const readRequiredMessage = (account: AccessAccount | null) =>
+  `le compte « ${account?.name ?? 'inconnu'} » ne peut pas lire cet élément ; pour modifier, il faut voir. Demandez la lecture à une personne qui gère les droits de l’espace.`;
 
 /** Libellé d'un projet absent de la liste des projets du compte, dans un refus ou un aperçu (R3-K-4, M2R1-K-1). */
 const MASKED_PROJECT = '(projet non visible)';
@@ -638,6 +643,9 @@ export class AccessService {
     };
     // Décision sans résoudre les noms (second tour d'`acces-resume-projet`, charge : `UNRESOLVED_NAMES`) ; un refus
     // est redécidé (logique pure, même sens) avec la règle de la liste des projets du compte (`listsProject`).
+    // LIRE au point (2), décidée avant la capacité (relecture LHB, M1 : aucun oracle par la condition d'une permission).
+    const unread = this.serviceReadRequired(input, account);
+    if (unread) return unread;
     if (decideServiceWrite({ ...common, projectName: UNRESOLVED_NAMES }).allowed) return { allowed: true };
     // D-SEC-11 (tranche uc08-BLANC) : une lecture décidée à blanc et refusée n'a pas de message rendu (les modules n'en
     // gardent que le sens) — il n'est pas fabriqué (liste des projets du compte, noms) : même sens, sans son coût.
@@ -645,6 +653,81 @@ export class AccessService {
     const visible = this.listedMemo(account);
     const verdict = decideServiceWrite({ ...common, projectName: (id) => (visible(id) ? this.projectName(id) : MASKED_PROJECT) });
     return verdict.allowed ? verdict : { allowed: false, message: verdict.message, details: verdict.details };
+  }
+
+  /**
+   * LIRE au point (2) (fiche `uc08-visibilite` §3.1) : écriture de service sur un élément enregistré que le compte
+   * (actif) de l'opération ne lit pas → refus `readRequired`, décidé avant la capacité, sans rien de l'élément (ni
+   * titre, ni valeur, ni projet ; `session.authorizeServiceWrite` ne joint la cible à aucun refus, M8 et M2). Mêmes cibles que l'appel direct de la méthode : ni
+   * lien (l'objet de départ n'est pas la cible de `links.*`), ni source d'une proposition de création, ni écriture
+   * dont l'appel direct vise le projet ou l'espace (`baselines.capture`). Jamais au rejeu reçu. `null` : accordée.
+   */
+  private serviceReadRequired(input: ServiceWriteInput, account: AccessAccount | null): ServiceWriteDecision | null {
+    const rule = ACCESS_RULES.get(input.method);
+    const t = input.target;
+    if (!rule || rule.nature === 'read' || rule.status === 'always' || !t.objectId || !account?.active || this.receivedReplay()) return null;
+    if (input.method.startsWith('links.') || t.proposalKind === 'create' || ['workspace', 'project', 'optionalProject', 'newItem'].includes(rule.target.kind)) return null;
+    const element = this.elementOf({ projectId: t.projectId, objectId: t.objectId });
+    if (!element || this.readsElement(account, element)) return null;
+    const what = SERVICE_OPERATION_LABELS[input.operation.kind] ?? `l’opération « ${input.operation.kind} »`;
+    return {
+      allowed: false,
+      message: `Écriture refusée pendant ${what} : ${readRequiredMessage(account)}`,
+      details: { capability: input.method, account: account ? { id: account.id, name: account.name } : null, operation: input.operation.kind, readRequired: true },
+    };
+  }
+
+  /** Rejeu sur ce poste d'une opération reçue du point (déjà acceptée par lui) : LIRE n'y est jamais refaite. */
+  private receivedReplay(): boolean {
+    const info = this.s.callInfo();
+    return info.replayed && info.replaySource === 'received';
+  }
+
+  /**
+   * Élément enregistré visé (LIRE) : `target.objectId` s'il a une ligne dans la table `items` (suppression logique
+   * comprise), reconnue **par sa ligne brute** — ses champs ne sont analysés qu'ensuite, sans lever (une ligne illisible
+   * donne un élément sans valeurs : une lecture à règle ne le couvre pas) ; sinon, avec `entityParam`, l'élément que
+   * rend le module qui connaît l'identifiant (réunion d'un point d'ordre du jour, d'un participant, d'une pièce jointe,
+   * d'une proposition de réunion). `null` : aucun élément (création, cible de projet ou d'espace, lien, connexion…).
+   */
+  private elementOf(target: CallTarget, method?: string, entityParam?: string, modules: readonly BackendModule[] = []): (CallTarget & { projectId: string; typeKey: string; objectId: string }) | null {
+    const id = target.objectId;
+    if (!id) return null;
+    const row = (x: string) => this.s.db.get<{ project_id: string; type_key: string }>('SELECT project_id, type_key FROM items WHERE id = ?', x);
+    let objectId = id;
+    let found = row(id);
+    if (!found && method && entityParam) {
+      const owner = this.lookupWith(modules).moduleTarget?.(method, { [entityParam]: id })?.objectId;
+      if (owner) [objectId, found] = [owner, row(owner)];
+    }
+    if (!found) return null;
+    let subject = objectId === id ? target.subject : undefined;
+    if (!subject) {
+      try {
+        subject = this.lookup.item(objectId)?.subject;
+      } catch {
+        subject = undefined;
+      }
+    }
+    return { projectId: found.project_id, typeKey: found.type_key, objectId, subject };
+  }
+
+  /**
+   * « Pour modifier, il faut voir » (UC08-E1-LIRE, UC08-DESIGNE-LIT, REV-DR-8) : le compte lit-il cet élément par la
+   * décision ordinaire de sa lecture — `items.get`, ou, pour un type au trait `meeting`, `meetings.get`, au trait
+   * `document`, `documents.get` (la lecture qui rend l'élément dans son module) ? Aucune permission dérivée (invité,
+   * copie) n'en tient lieu. Réemployée par `filterHistoryEvents` (un événement d'un élément suit sa lecture).
+   */
+  private readsElement(account: AccessAccount | null, element: CallTarget & { projectId: string; typeKey: string }): boolean {
+    if (this.decideFor('items.get', element, account).allowed) return true;
+    let traits: readonly string[] = [];
+    try {
+      traits = findType(this.s.projects.methodOf(this.s.projects.get(element.projectId)), element.typeKey)?.traits ?? [];
+    } catch {
+      return false;
+    }
+    if (traits.includes('meeting') && this.decideFor('meetings.get', element, account).allowed) return true;
+    return traits.includes('document') && this.decideFor('documents.get', element, account).allowed;
   }
 
   /** Compte choisi sur ce poste (profil local), s'il existe encore. */
@@ -778,6 +861,30 @@ export class AccessService {
     // La trace du refus garde le projet réel.
     const visible = this.listedMemo(account);
     const shownName = (id: string) => (visible(id) ? this.projectName(id) : MASKED_PROJECT);
+    // LIRE (UC08-E1-LIRE, REV-DR-8 ; fiche `uc08-visibilite` §3.1) : une écriture ou une administration sur un élément
+    // enregistré exige que le compte lise cet élément (`readsElement`). Décidée **avant** la capacité (relecture LHB, M1) :
+    // un compte qui ne lit pas l'élément reçoit ce refus quelle que soit la valeur de ses champs — le refus ordinaire
+    // d'une permission à règle dirait la condition non remplie (oracle). Refus avant le gestionnaire (rien n'est rendu),
+    // tracé, détails habituels sans l'identifiant de l'élément, plus `readRequired`. Compte absent ou désactivé : refus ordinaire
+    // (texte fixe). Jamais au rejeu reçu.
+    if (rule.nature !== 'read' && account?.active && !this.receivedReplay()) {
+      const entityParam = rule.target.kind === 'entity' || rule.target.kind === 'moduleEntity' ? rule.target.param : undefined;
+      const element = this.elementOf(target, method, entityParam, modules);
+      if (element && !this.readsElement(account, element)) {
+        const message = `Modification refusée : ${readRequiredMessage(account)}`;
+        this.recordDenial(rule, target, account, message);
+        const shown = !target.projectId || visible(target.projectId);
+        throw new PosError('FORBIDDEN', message, {
+          capability: method,
+          label: rule.label,
+          account: { id: account.id, name: account.name },
+          projectId: shown ? target.projectId : null,
+          // Jamais l'identifiant : la cible peut être un élément que l'appel ne nommait pas (objet visé par une
+          // proposition, réunion d'un point d'ordre du jour) et que le compte ne lit pas.
+          readRequired: true,
+        });
+      }
+    }
     // Second tour d'`acces-resume-projet` (charge) : la décision est prise sans résoudre les noms (`UNRESOLVED_NAMES`) ;
     // le nom masqué n'est résolu qu'au refus, où le message est recalculé (plus bas).
     let decision = decide({ rule, target, account, state: this.load(), projectName: UNRESOLVED_NAMES });
