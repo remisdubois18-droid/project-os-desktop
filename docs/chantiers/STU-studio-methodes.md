@@ -361,6 +361,9 @@ création, chez U) ; stu-T2 (après le contrat de la grille, comme le veut le pl
 - Fichiers : `methods.ts` (file `core/**`), `contracts/api/core.ts`, `features/studio/DraftEditor.tsx` (avec AP T11 :
   même fichier et même appel, demande STU-9) ; essais `tests/integration/stu-brouillon-conflit.test.ts` (un poste, puis
   deux points simulés hors ligne), `tests/e2e/stu-brouillon-conflit.spec.ts`.
+- **Découpage (2026-10-25, demande STU-20)** : `stu-T5a` (partie sur un poste : contrat `baseChecksum`, contrôle du noyau
+  levé au rejeu, choix à l'écran) prend le rang de `stu-T5` dans la file `core/**` ; `stu-T5b` (conflit entre deux PC,
+  publication connectée) attend STU-5 c et d chez SD et ne touche pas ces fichiers avant leur réponse.
 
 ### stu-T6 — Partage en équipe (REV-ST-3 d) — 3 à 4 h, 1 cycle
 
@@ -442,6 +445,7 @@ si R et COORD l'acceptent) ; lignes nouvelles : `UC04.methodes-pretes`, `UC04.el
 | STU-11 | accepté en partie : report dans `DECISIONS.md` fait ; `QUESTIONS.md` et `ECHELLES.md` reportés (REP §1.12) | Reporter dans `DECISIONS.md` (et `QUESTIONS.md`, canal unique P-10) les réponses Q-STU-1 à Q-STU-7 avec le texte des questions (annexe A) ; noter leurs effets : écart au plan (avis juridique avant construction), dérogation à R-06 pour les méthodes prêtes à l'emploi, précision de REV-RE-5 c ; faire mettre à jour `ERGO.echelles-seuils` et le statut de `docs/ergonomie/ECHELLES.md` (U ou coordination) | avant le moment A |
 | STU-12 | transmis à SD (REP §1.13) | Placer dans la file de SD les demandes STU-5 b (dépendance dure de stu-T4) et STU-5 c | fin de T4, partie équipe de T5 |
 | STU-14 | nouvelle (moment A de stu-T3b) | Tour de file `docs/guide/**` pour la section « Méthodes prêtes à l'emploi » étendue aux huit méthodes (stu-T3b) ; à défaut, intégrer stu-T3b sans la section du guide (texte gardé dans la fiche) | intégration de stu-T3b |
+| STU-20 | nouvelle (moment A de stu-T5a, 2026-10-25) | (1) Découpage de stu-T5 : `stu-T5a` (un poste, `UC13.brouillon-conflit` partie poste) prend le rang de `stu-T5` dans la file `core/**` (registre l. 605) et dans celle de `DraftEditor.tsx` (l. 607 ; `ap-T11` intégrée, sans commit en attente) ; `stu-T5b` (entre deux PC, publication connectée) attend STU-5 c/d chez SD ; (2) contrat : `baseChecksum` facultatif (empreinte de 64 caractères hexadécimaux) sur `methods.updateDraft`, ajout additif ; ligne de `docs/CONTRACTS.md` à écrire par la coordination ; (3) règle STU-8 : un poste plus ancien que le point refuse `baseChecksum` (schéma strict) : le point d'abord ; au rejeu le contrôle est levé (la dernière écriture reste appliquée entre deux PC jusqu'à stu-T5b) | intégration de stu-T5a |
 | STU-19 | nouvelle (2026-10-25) | PIL-V intégrée (`access/service.ts`, `FULL_VIEW_WRITES`) : ajouter `projects.migrate` et `projects.revertMigration` à la liste (« changer la méthode ou la version du projet demande de voir tous ses éléments », REV-DR-8, fiche §4 stu-T4) ; une ligne dans un fichier de la file d'`access/service.ts` (PIL ou coordination) ; STU fournit l'essai `tests/integration/stu-migration-copie.test.ts` à étendre | fin de stu-T4 (droit) |
 | STU-18 | nouvelle (moment A de stu-T4, 2026-10-25) | (1) Ordre : confirmer STU-17 (T2a au rang de T2) ou déroger pour placer stu-T4 avant stu-T2b ; (2) file `core/**` : confirmer que `uc08-ACCEPT` ne touche pas `core/{methods,project-migration,migrations,handlers,phases,projects}.ts`, et placer le passage de stu-T7 (STU-16 (1)) avant stu-T4 ; ordre proposé : ACCEPT (si chevauchement) → passage de T7 → T4 → T5 → `uc08-G1c` ; (3) réserver la migration `core.0011_method_derivation` (colonne `derived_from_key`, figée sur une version publiée par le déclencheur `method_versions_immutable`) ; `migrations-frozen.test.ts` reste à la coordination (`INTEGRATED` et `INTEGRATED_READS`) ; (4) tranche de contrat `stu-C2` (`toKey` sur `projects.migrationPlan` / `projects.migrate`, filiation dans `MethodVersionSummary`) dans la file des contrats, ligne de `docs/CONTRACTS.md` ; (5) avis de SD (sans passage de fichier) sur le rattrapage de la filiation depuis `events` (tronquée ou réduite) et l'empreinte des tables ; (6) le droit « voir tout le projet » attend PIL-V et le contrat D-SEC-4 : stu-T4 sera construite sans lui et le signalera | lancement de stu-T4 |
 | STU-17 | nouvelle (moment A de stu-T2a, 2026-10-24) | Découpage de stu-T2 : `stu-T2a` (case « Exporter sans mon nom », `PackDialogs.tsx` seul, ligne `UC13.export-anonyme`) prend le rang de `stu-T2` (registre l. 604) ; `stu-T2b` (boutons selon les droits, ligne `UC13.boutons-droits`) garde ce rang avec les passages G et P (l. 611) et la condition du contrat de la grille | intégration de stu-T2a |
@@ -989,3 +993,11 @@ Posées par la session STU (outil de question à choix), options recommandées e
   à STU-5 b (modèles de documents) ; droit « voir tout le projet » (demande STU-19, PIL-V désormais intégrée) ; tableau de bord
   personnel (U) ; O-STU-13. Jamais essayé par une personne ni sous Windows (O-STU-5). Ligne de `docs/CONTRACTS.md` : celle de
   stu-C2 (aucun changement de contrat dans stu-T4).
+
+- 2026-10-25 : **moment A de stu-T5a** (« brouillon jamais écrasé », partie sur un poste). Assemblage `1079ea7f` déjà fusionné ;
+  `check-overlaps --chantier STU --base origin/claude/cool-curie-c6snmd` : 0 bloquant, 45 « à examiner » (attributions déjà
+  connues : R, S, U, G, responsabilités de la coordination sur les fichiers de la file) ; aucune branche non intégrée (UC08, SEC,
+  PIL, AP, SD) ne modifie `core/methods.ts`, `core/handlers.ts`, `contracts/api/core.ts` ni `DraftEditor.tsx` ; aucune autre
+  implémentation de `baseChecksum` dans les branches (`git log --all -S baseChecksum`). Ligne `UC13.brouillon-conflit` (STU,
+  prévu). Demande STU-20 (découpage, contrat, règle du point d'abord).
+
