@@ -1,0 +1,57 @@
+# P1b — Responsable N+1 (lecture seule), guide du partage, projets sans propriétaire actif
+
+- **Branche** : `claude/p1b-n-plus-un` (depuis `claude/scr-integration`)
+- **UC** : UC-36, UC-08
+- **État** : actif — lancé le 2026-10-25 par ORCH (vague 14)
+- **Source** : `docs/revue/cadrages/CADRAGE_P1-PARTAGE.json` et `REVUE_P1-PARTAGE.md` (P1b) ; RC-21, RC-23 ; `docs/chantiers/P1a-partage.md`
+- **Estimation** [H] : 4-7 h d'agent.
+
+## Mission
+
+Suite de P1a (intégrée). (1) **N+1** (RC-21, RC-23) : un champ « responsable (N+1) » sur chaque compte (colonne additive, migration `access.0004` en dernier) ; le N+1 voit en **LECTURE SEULE** tous les projets de son équipe, sans rien modifier ; le relais en modification se donne projet par projet par le propriétaire (RC-16/17, inchangé). Décisions par défaut de la coordination (non bloquantes, à consigner) : portée = **toute la chaîne des subordonnés** (directs et indirects), lecture seule ; « projets de son équipe » = projets dont un subordonné est propriétaire ou a un accès ; c'est l'**administrateur** qui renseigne le N+1 (écran Membres et rôles) ; aucun cycle possible (refus si un compte devient son propre supérieur) ; N+1 = en plus de « Lit tout l'espace » (PMO/DSI), pas à la place. Choisis le plus petit mécanisme (calcul à la décision vs attributions dérivées matérialisées : décris l'option retenue et pourquoi ; si dérivées, lignes non retirables à la main) et prouve-le en deux postes. (2) **Projets sans propriétaire actif** (compte désactivé ou supprimé) : liste visible de l'administrateur, avec action de transfert existante. (3) **Guide** `docs/guide/13-comptes-equipe.md` : partage simple, propriétaire, transfert, PMO/DSI, N+1, limites. Preuves : unitaires (chaîne, cycle), intégration (N+1 lit, n'écrit pas ; retiré du N+1 = perd la lecture), deux postes, e2e du parcours, typecheck, lint:boundaries ; les essais d'accès existants restent verts.
+
+Fichiers partagés (catalogue, `recovery-fields`, `action-labels`, `migrations-frozen`, journal du contrat) : ajouts seulement.
+
+## Fichiers attribués (seuls modifiables)
+
+- `src/core/access/sharing.ts`
+- `src/backend/modules/access/sharing.ts`
+- `src/renderer/features/access/SharingTab.tsx`
+- `src/renderer/features/access/MembersPage.tsx`
+- `src/renderer/features/access/access.css`
+- `tests/unit/partage-projet.test.ts`
+- `tests/integration/partage-projet.test.ts`
+- `tests/integration/partage-projet-deux-postes.test.ts`
+- `tests/e2e/partage-projet.spec.ts`
+- `docs/guide/13-comptes-equipe.md`
+- `src/core/access/decision.ts` (uniquement le N+1 (champ, décision de lecture seule, écran) ; passage accordé le 2026-10-25 par ORCH, P-6)
+- `src/core/access/catalog.ts` (uniquement le N+1 (champ, décision de lecture seule, écran) ; passage accordé le 2026-10-25 par ORCH, P-6)
+- `src/core/access/index.ts` (uniquement le N+1 (champ, décision de lecture seule, écran) ; passage accordé le 2026-10-25 par ORCH, P-6)
+- `src/core/contracts/api/access.ts` (uniquement le N+1 (champ, décision de lecture seule, écran) ; passage accordé le 2026-10-25 par ORCH, P-6)
+- `src/backend/modules/access/service.ts` (uniquement le N+1 (champ, décision de lecture seule, écran) ; passage accordé le 2026-10-25 par ORCH, P-6)
+- `src/backend/modules/access/index.ts` (uniquement le N+1 (champ, décision de lecture seule, écran) ; passage accordé le 2026-10-25 par ORCH, P-6)
+- `src/backend/modules/access/migrations.ts` (uniquement le N+1 (champ, décision de lecture seule, écran) ; passage accordé le 2026-10-25 par ORCH, P-6)
+- `src/backend/modules/sync/recovery-fields.ts` (uniquement si une méthode est ajoutée ; passage accordé le 2026-10-25 par ORCH, P-6)
+- `src/core/journal/action-labels.ts` (uniquement les libellés ; passage accordé le 2026-10-25 par ORCH, P-6)
+- `tests/unit/migrations-frozen.test.ts` (uniquement l'empreinte `access.0004` ; passage accordé le 2026-10-25 par ORCH, P-6)
+- `tests/unit/access.test.ts` (uniquement les cas du N+1 ; passage accordé le 2026-10-25 par ORCH, P-6)
+- `docs/CONTRACTS.md` (uniquement la ligne du journal ; passage accordé le 2026-10-25 par ORCH, P-6)
+- `docs/chantiers/P1b-n-plus-un.md`
+
+## Journal
+
+2026-10-25 — Fiche écrite par ORCH (moment A). P1a, P1a-fix, COM-1a, P3a, P4a, P8a sont intégrées dans `claude/scr-integration` ; P3b, P8b, P4B sont en cours et partagent `catalog.ts`, `recovery-fields.ts`, `CONTRACTS.md`, `migrations-frozen.test.ts` : ajouts seulement, la coordination résout les conflits d'ajout.
+
+## Demandes au coordinateur
+
+(aucune)
+
+## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
+
+- Session neuve, une seule relecture adversariale de ton propre diff avant de pousser ; **ne lance pas la suite complète** (6 000 tests) : `npx tsc --noEmit` (ou le typecheck du dépôt), le lint, les essais ciblés que tu ajoutes ou touches, et les essais existants des fichiers modifiés.
+- Ne modifie que les « Fichiers attribués ». Tout autre fichier : écris la demande dans « Demandes au coordinateur » de cette fiche et continue sans.
+- Aucun code Exempleville/DSI dans le noyau ; réserve, remarque, acteur = pack de méthode, hors de ce chantier. Les méthodes prêtes à l'emploi (empreintes figées) ne changent pas.
+- Messages d'erreur et textes d'écran en français clair. Aucune dépendance nouvelle.
+- Si tu dépasses 1,5 fois l'estimation d'heures ou si une décision manque : arrête, commit, pousse, écris l'état en tête de la fiche. Ne devine pas une règle métier.
+- Pas de pull request. Pousse sur ta branche. Rends : UC couverts, fichiers modifiés, commandes exécutées et résultats, limites, points ouverts (CLAUDE.md « Restitution »).
+- Le journal de cette fiche reçoit une ligne par étape.
