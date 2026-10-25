@@ -76,7 +76,7 @@ test('parcours 2 : méthode personnalisée, de la copie à la nouvelle version',
   await page.getByLabel('Vers', { exact: true }).selectOption({ label: 'En validation' });
   await page.getByRole('button', { name: 'Ajouter la transition' }).click();
   const transition = page.getByRole('group', { name: 'Transition En cours → En validation' });
-  await transition.getByRole('button', { name: 'Ajouter une condition' }).click();
+  await transition.getByRole('button', { name: 'Ajouter une condition', exact: true }).click();
   await transition.getByLabel('Champ de la condition 1').selectOption({ label: 'Responsable' });
   await expect(transition.getByLabel('Opérateur de la condition 1')).toHaveValue('filled');
   await expect(transition).toContainText('Résumé : Responsable est renseigné.');
