@@ -679,6 +679,21 @@ est le numéro local du journal de chaque base : `replicatedFingerprints` diffè
 | F13 | remarque | Verdict de l'outil absent du journal | corrigé |
 | F14 | remarque | Ordre de la file : stu-T4 avant stu-T5 | STU-20 (1) |
 
+### Relecture hostile du code de stu-T4-c (2026-10-25, sur `1700be9b`)
+
+| Id | Gravité | Constat | Suite |
+|---|---|---|---|
+| F1 | majeur | La portée `dashboard:<clé>` vaut pour tous les projets du compte sur la copie : un projet déjà sur la copie voyait son tableau de bord changé, et l'annulation n'y revenait pas ; texte « vos autres projets gardent la leur » faux | corrigé : reprise seulement si aucun projet de l'espace n'utilise la copie ; texte exact ; annulation qui garde la disposition écrite (écran, guide) ; second e2e (mutation vérifiée) |
+| F2 | mineur | À version égale (copie 1.3.0 d'une 1.3.0), aucun bandeau | corrigé : version vue marquée `+reprise`, jamais égale à une version |
+| F3 | mineur | Clé de copie longue (portée de plus de 90 caractères) : reprise annoncée puis refusée, cause jetée | corrigé : condition `uiScopeSchema` comme au tableau de bord ; raison montrée dans le message |
+| F4 | mineur | e2e sans garde de « copiée, jamais déplacée » ni du cas déjà utilisé | corrigé : disposition d'origine vérifiée après annulation ; second e2e |
+| F5 | mineur | Guide : stu-T4 « intégré » sans ses limites, STU-19 absent, source du tableau | corrigé |
+| F6 | mineur | Pas d'entrée de livraison au journal | corrigé (ci-dessous) |
+| F7 | remarque | Guide sans les conditions (copie non utilisée, mode « poste ») | corrigé |
+| F8 | remarque | Nouveau passage après annulation : disposition déjà copiée gardée | accepté (la copie est alors utilisée ou garde la disposition reprise ; « Revenir à la méthode » la retire) |
+| F9 | remarque | Disposition de la copie arrivée pendant le passage (synchronisation du même compte) écrasable | accepté (fenêtre très courte, la synchronisation ne tourne pas pendant le dialogue) |
+| F10 | remarque | « cette méthode » ambigu | corrigé : « la méthode actuelle » |
+
 ## Annexe A — Questions posées au propriétaire le 2026-10-23 et réponses (mot pour mot)
 
 Posées par la session STU (outil de question à choix), options recommandées en premier.
@@ -1045,4 +1060,6 @@ Posées par la session STU (outil de question à choix), options recommandées e
   autres projets de la méthode d'origine), seulement si la copie n'en a pas déjà une, pour le compte qui fait le passage ;
   version vue gardée, donc la mention « La méthode a changé… » invite à la revoir ; un échec d'enregistrement est signalé
   sans annuler le passage. Limite : les autres comptes ne retrouvent pas leur disposition sur la copie.
+- 2026-10-25 : relecture hostile du code de stu-T4-c (agent Opus 5.5, xhigh, lecture seule, sondes) sur `1700be9b` : « à
+  reprendre avant intégration » (F1 majeur) ; suites au §10, toutes corrigées ou acceptées.
 
