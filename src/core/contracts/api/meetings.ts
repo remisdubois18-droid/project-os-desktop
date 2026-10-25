@@ -180,6 +180,10 @@ export interface MinutesDraft {
   updatedAt: Timestamp;
   updatedBy: string;
   rev: number;
+  /** Empreinte des données de la réunion à la génération ; `null` : brouillon antérieur, publiable sans contrôle. */
+  sourceFingerprint?: string | null | undefined;
+  /** Vrai si les données de la réunion ont changé depuis la génération : régénérer avant de publier. */
+  sourceChanged?: boolean | undefined;
 }
 
 /** Version publiée du compte rendu : figée (modification refusée par la base). */

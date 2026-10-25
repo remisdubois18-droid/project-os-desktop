@@ -37,11 +37,12 @@ import { portableFileName } from '../../../core/domain/archive-paths';
 import { findType, stateCategory, typesWithTrait } from '../../../core/domain/method-model';
 import { buildGuestDocument } from '../../../core/meetings/guest';
 import { mergeMinutesSections } from '../../../core/meetings/merge';
-import { buildMinutes } from '../../../core/meetings/minutes';
+import { fingerprintMinutesSource } from '../../../core/meetings/fingerprint';
+import { buildMinutes, type MinutesInput } from '../../../core/meetings/minutes';
 import { buildPreparation, meetingDate } from '../../../core/meetings/preparation';
 import { meetingTypeOf, resolveMeetingsConfig } from '../../../core/meetings/config';
 import { proposalAlerts } from '../../../core/meetings/similarity';
-import { checksumOf } from '../../util/hash';
+import { checksumOf, sha256 } from '../../util/hash';
 import { parseJson } from '../../util/json';
 import { assertAcceptance } from '../core/proposals';
 import type { FilesPort } from '../types';
@@ -104,6 +105,7 @@ interface DraftRow {
   updated_at: string;
   updated_by: string;
   rev: number;
+  source_fingerprint: string | null;
 }
 interface MinutesRow {
   id: string;
@@ -157,6 +159,8 @@ const toDraft = (r: DraftRow): MinutesDraft => ({
   updatedAt: r.updated_at,
   updatedBy: r.updated_by,
   rev: Number(r.rev),
+  sourceFingerprint: r.source_fingerprint ?? null,
+  sourceChanged: false,
 });
 const toVersion = (r: MinutesRow): MinutesVersion => ({
   id: r.id,
@@ -484,7 +488,7 @@ export class MeetingService {
       attachments: this.attachments(meetingId),
       proposals: this.meetingProposals(c),
       produced: this.produced(c),
-      minutesDraft: this.draft(meetingId),
+      minutesDraft: this.draftWithFreshness(c, meetingId),
       minutesVersions: this.versions(meetingId),
     };
   }
@@ -1198,51 +1202,75 @@ export class MeetingService {
     return out;
   }
 
+  /** Données de la réunion dont le brouillon est tiré : source unique de la génération et de l'empreinte. */
+  private minutesInput(c: MeetingContext, meetingType: MeetingTypeConfig, generalNotes: string): MinutesInput {
+    const meetingId = c.meeting.id;
+    const proposals = this.s.proposals.list({ projectId: c.project.id, sourceKind: MEETING_SOURCE_KIND, sourceId: meetingId });
+    const resultItems = new Map<string, Item>();
+    for (const p of proposals) {
+      const item = p.resultItemId ? this.safeItem(p.resultItemId) : null;
+      if (item) resultItems.set(item.id, item);
+    }
+    return {
+      method: c.def,
+      meetingType,
+      meeting: c.meeting,
+      agenda: this.agenda(meetingId),
+      participants: this.participants(meetingId),
+      generalNotes,
+      proposals,
+      resultItems,
+      sectionItems: this.linkedItemsBySection(c, meetingType),
+    };
+  }
+
+  /** Brouillon avec l'indicateur « données modifiées depuis la génération » pour l'écran. */
+  private draftWithFreshness(c: MeetingContext, meetingId: string): MinutesDraft | null {
+    const draft = this.draft(meetingId);
+    return draft ? { ...draft, sourceChanged: this.draftSourceChanged(c, draft) } : null;
+  }
+
+  /** Brouillon périmé : les données de la réunion ont changé depuis sa génération (`false` sans empreinte : brouillon ancien). */
+  private draftSourceChanged(c: MeetingContext, draft: MinutesDraft): boolean {
+    if (!draft.sourceFingerprint) return false;
+    const meetingType = this.meetingTypeFor(c);
+    const input = this.minutesInput(c, meetingType, this.details(c.meeting.id)?.general_notes ?? '');
+    return fingerprintMinutesSource(input, sha256) !== draft.sourceFingerprint;
+  }
+
   generateMinutes(meetingId: string): MinutesDraft {
     return this.s.tx(() => {
       const c = this.context(meetingId);
       this.assertContentWritable(c);
       const details = this.ensureDetails(c);
       const meetingType = this.meetingTypeFor(c);
-      const proposals = this.s.proposals.list({ projectId: c.project.id, sourceKind: MEETING_SOURCE_KIND, sourceId: meetingId });
-      const resultItems = new Map<string, Item>();
-      for (const p of proposals) {
-        const item = p.resultItemId ? this.safeItem(p.resultItemId) : null;
-        if (item) resultItems.set(item.id, item);
-      }
-      const sections = buildMinutes({
-        method: c.def,
-        meetingType,
-        meeting: c.meeting,
-        agenda: this.agenda(meetingId),
-        participants: this.participants(meetingId),
-        generalNotes: details.general_notes,
-        proposals,
-        resultItems,
-        sectionItems: this.linkedItemsBySection(c, meetingType),
-      });
+      const input = this.minutesInput(c, meetingType, details.general_notes);
+      const sections = buildMinutes(input);
+      const fingerprint = fingerprintMinutesSource(input, sha256);
       const now = this.s.now();
       const existing = this.draft(meetingId);
       if (existing) {
         this.rememberMinutesBase(meetingId, existing.rev, existing.sections);
         this.s.db.run(
-          'UPDATE meeting_minutes_drafts SET meeting_type = ?, sections = ?, generated_at = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE meeting_id = ?',
+          'UPDATE meeting_minutes_drafts SET meeting_type = ?, sections = ?, generated_at = ?, updated_at = ?, updated_by = ?, source_fingerprint = ?, rev = rev + 1 WHERE meeting_id = ?',
           meetingType.key,
           JSON.stringify(sections),
           now,
           now,
           this.s.actor.name,
+          fingerprint,
           meetingId,
         );
       } else {
         this.s.db.run(
-          'INSERT INTO meeting_minutes_drafts (meeting_id, meeting_type, sections, generated_at, updated_at, updated_by, rev) VALUES (?, ?, ?, ?, ?, ?, 1)',
+          'INSERT INTO meeting_minutes_drafts (meeting_id, meeting_type, sections, generated_at, updated_at, updated_by, source_fingerprint, rev) VALUES (?, ?, ?, ?, ?, ?, ?, 1)',
           meetingId,
           meetingType.key,
           JSON.stringify(sections),
           now,
           now,
           this.s.actor.name,
+          fingerprint,
         );
       }
       this.record(c, 'minutes_generated', `Brouillon du compte rendu généré (${meetingType.label})`);
@@ -1372,6 +1400,11 @@ export class MeetingService {
       this.assertCanPublish(c);
       const draft = this.draft(meetingId);
       if (!draft) throw new PosError('NOT_FOUND', 'Aucun brouillon de compte rendu : générez-le d’abord.');
+      if (this.draftSourceChanged(c, draft)) {
+        throw new PosError('CONFLICT', 'Les données de la réunion ont changé depuis la génération du brouillon : régénérez le compte rendu avant de le publier.', {
+          reason: 'minutes_source_changed',
+        });
+      }
       const versions = this.versions(meetingId);
       const last = versions.at(-1);
       const motive = reason?.trim() || null;

@@ -34,6 +34,8 @@ Hors périmètre : génération à la clôture et contrôles de clôture (SCR-A2
 
 2026-10-25 — Fiche écrite par ORCH (moment A : l'« empreinte de la source » n'existe sur aucune branche ; `checksumOf` de `service.ts` est la somme de contrôle du texte publié, à ne pas confondre).
 
+2026-10-25 — SCR-A4 réalisé : `fingerprint.ts` (empreinte pure, hachage injecté), migration `meetings.0004` (colonne `source_fingerprint` nullable), `generateMinutes` stocke l'empreinte, `publishMinutes` refuse (code `CONFLICT`, détail `minutes_source_changed`) si la source a changé, `MinutesDraft.sourceChanged` + bandeau et bouton Publier bloqué dans `MinutesPanel`. Essais : unitaires + intégration (refus, régénération, v1 intacte) verts ; typecheck et lint:boundaries conformes. Limites : brouillon ancien (sans empreinte) non couvert par un essai dédié ; l'indicateur d'écran est calculé avec les droits de lecture de l'utilisateur courant.
+
 ## Demandes au coordinateur
 
 (aucune)
