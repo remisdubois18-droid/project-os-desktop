@@ -80,9 +80,9 @@ export interface PackPreview {
   /** Clé proposée pour importer sans conflit (si `install` vaut `conflict` ou `reserved`). */
   suggestedKey: string | null;
   /**
-   * Définition contenue dans le pack (ajout additif, stu-T6, REV-ST-3 d) : l'écran l'importe par `methods.importDefinition` au
-   * premier niveau, opération captée et répliquée en équipe (`studio.importPack`, chemin local, reste sur le poste). Absente
-   * d'une réponse d'une version plus ancienne.
+   * Définition contenue dans le pack, seulement s'il est sans erreur (ajout additif, stu-T6, REV-ST-3 d) : l'écran l'importe par
+   * `methods.importDefinition` au premier niveau, opération captée et répliquée en équipe (`studio.importPack`, chemin local,
+   * reste sur le poste). Facultative par précaution : l'écran sait s'en passer.
    */
   definition?: MethodDefinition;
 }
