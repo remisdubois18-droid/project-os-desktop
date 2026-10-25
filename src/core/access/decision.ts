@@ -21,6 +21,7 @@ import type {
 import type { Condition } from '../contracts/method';
 import { evaluateCondition } from '../domain/conditions';
 import { DEFAULT_GROUP, NATURE_LABELS, groupLabel, type CapabilityRule } from './catalog';
+import { MANAGER_READ_PERMISSIONS, MANAGER_READ_ROLE_ID, MANAGER_READ_ROLE_NAME, type DerivedRead } from './sharing';
 import type { CallTarget } from './targets';
 
 /** Valeur de règle qui désigne le compte courant (son nom, tel qu'utilisé dans les champs « personne »). */
@@ -139,6 +140,11 @@ export interface AccessState {
   accounts: AccessAccount[];
   roles: AccessRole[];
   assignments: AccessAssignment[];
+  /**
+   * Lectures dérivées du responsable (N+1, P1b) : calculées par l'appelant à partir des comptes et des attributions
+   * (`derivedReads`), jamais enregistrées. Lecture seule : uniquement les permissions du rôle Lecture, sur un projet.
+   */
+  derivedReads?: readonly DerivedRead[] | undefined;
 }
 
 export interface Grant extends AccessGrantReason {
@@ -167,6 +173,23 @@ export function grantsFor(state: AccessState, accountId: string, rule: Capabilit
         scopeText: scopeText(scope, projectName),
         rule: perm.rule ?? null,
         ruleText: ruleText(perm.rule),
+      });
+    });
+  }
+  for (const d of state.derivedReads ?? []) {
+    if (d.accountId !== accountId) continue;
+    MANAGER_READ_PERMISSIONS.forEach((perm, index) => {
+      if (!selectorCovers(perm.grant, rule)) return;
+      const scope: EffectiveScope = { kind: 'project', projectId: d.projectId };
+      out.push({
+        assignmentId: `${MANAGER_READ_ROLE_ID}:${d.viaAccountId}:${d.projectId}`,
+        roleId: MANAGER_READ_ROLE_ID,
+        roleName: MANAGER_READ_ROLE_NAME,
+        permissionIndex: index,
+        scope,
+        scopeText: scopeText(scope, projectName),
+        rule: null,
+        ruleText: null,
       });
     });
   }

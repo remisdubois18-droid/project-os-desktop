@@ -5,7 +5,7 @@
  */
 import { useId, useState } from 'react';
 import type { AccessAccount, AccessRole, AccessStatus } from '../../../core/contracts/api/access';
-import { SHARING_ROLE_IDS, isSharingRole, scopeText } from '../../../core/access';
+import { LEVEL_LABELS, SHARING_ROLE_IDS, isSharingRole, scopeText, subordinatesOf } from '../../../core/access';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Modal, Spinner, Tabs, formatDateTime } from '../../components/ui';
@@ -455,6 +455,101 @@ function CurrentAccount({ status, onChanged, onBeforeChange }: { status: AccessS
   );
 }
 
+type Former = 'read' | 'write' | 'none';
+const FORMER_LABELS: Record<Former, string> = { read: LEVEL_LABELS.read, write: LEVEL_LABELS.write, none: 'Aucun accès' };
+const OWNERLESS_REASONS = { inactive: 'propriétaire désactivé', missing: 'propriétaire introuvable', none: 'aucun propriétaire' } as const;
+
+/**
+ * Projets sans propriétaire actif (P1b) : compte propriétaire désactivé ou disparu. Seul l'administrateur voit cette liste
+ * (Comptes) ; l'action est le transfert existant (`access.transferProjectOwner`, motif obligatoire, historique au Journal).
+ */
+function OwnerlessProjects({ accounts, onDone }: { accounts: AccessAccount[]; onDone: () => void }) {
+  const id = useId();
+  const list = useQuery(() => call('access.ownerlessProjects'), [], (n) => n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'project'));
+  const action = useAction();
+  const [picked, setPicked] = useState<Record<string, { owner: string; former: Former; motif: string }>>({});
+  const active = accounts.filter((a) => a.active).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+  const rows = list.data ?? [];
+  if (rows.length === 0) return <ErrorBanner error={list.error} />;
+  const of = (projectId: string) => picked[projectId] ?? { owner: '', former: 'none' as Former, motif: '' };
+  const set = (projectId: string, patch: Partial<{ owner: string; former: Former; motif: string }>) => setPicked((p) => ({ ...p, [projectId]: { ...of(projectId), ...patch } }));
+  return (
+    <section className="access-ownerless" data-ownerless="liste" aria-label="Projets sans propriétaire actif">
+      <h2>Projets sans propriétaire actif</h2>
+      <p className="small muted">
+        Le propriétaire de ces projets est désactivé ou absent : personne ne peut plus y gérer la liste des accès. Choisissez un nouveau propriétaire ; le motif est conservé au
+        Journal.
+      </p>
+      <ErrorBanner error={list.error ?? action.error} />
+      <div className="table-wrap">
+        <table className="table" aria-label="Projets sans propriétaire actif">
+          <thead>
+            <tr>
+              <th>Projet</th>
+              <th>Situation</th>
+              <th>Nouveau propriétaire</th>
+              <th>L’ancien garde</th>
+              <th>Motif</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => {
+              const v = of(r.projectId);
+              return (
+                <tr key={r.projectId} data-project={r.projectName}>
+                  <td>
+                    <strong>{r.projectName}</strong>
+                  </td>
+                  <td className="small">
+                    {OWNERLESS_REASONS[r.reason]}
+                    {r.ownerName ? ` : ${r.ownerName}` : ''}
+                  </td>
+                  <td>
+                    <select aria-label={`Nouveau propriétaire de ${r.projectName}`} value={v.owner} onChange={(e) => set(r.projectId, { owner: e.target.value })}>
+                      <option value="">— choisir —</option>
+                      {active.map((a) => (
+                        <option key={a.id} value={a.id}>
+                          {a.name}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
+                  <td>
+                    <select aria-label={`Accès conservé par l’ancien propriétaire de ${r.projectName}`} value={v.former} onChange={(e) => set(r.projectId, { former: e.target.value as Former })}>
+                      {(['none', 'read', 'write'] as const).map((f) => (
+                        <option key={f} value={f}>
+                          {FORMER_LABELS[f]}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
+                  <td>
+                    <input id={`${id}-${r.projectId}`} aria-label={`Motif du transfert de ${r.projectName}`} value={v.motif} onChange={(e) => set(r.projectId, { motif: e.target.value })} />
+                  </td>
+                  <td>
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      disabled={action.busy || !v.owner || !v.motif.trim()}
+                      onClick={async () => {
+                        const ok = await action.run(() => call('access.transferProjectOwner', { projectId: r.projectId, newOwnerId: v.owner, formerAccess: v.former, motif: v.motif.trim() }));
+                        if (ok) (list.reload(), onDone());
+                      }}
+                    >
+                      Transférer
+                    </Button>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
 function AccountsTab() {
   const id = useId();
   const accounts = useQuery(() => call('access.accounts'), []);
@@ -469,6 +564,11 @@ function AccountsTab() {
   const hasCodeOf = (accountId: string) => status.data?.selectableAccounts.find((a) => a.id === accountId)?.hasCode ?? null;
   // « Lit tout l'espace » (PMO/DSI, RC-4) : rôle système de lecture attribué sur tout l'espace, sans choisir de rôle.
   const readsAll = (accountId: string) => assignments.data?.find((x) => x.accountId === accountId && x.roleId === SHARING_ROLE_IDS.read && x.scope.kind === 'workspace');
+  // Responsable (N+1, lecture seule) : jamais soi-même ni un subordonné (le serveur refuse aussi tout cycle) ; le responsable actuel reste proposé même désactivé.
+  const managerChoices = (a: AccessAccount) => {
+    const below = subordinatesOf(accounts.data ?? [], a.id);
+    return (accounts.data ?? []).filter((m) => m.id !== a.id && !below.has(m.id) && (m.active || m.id === a.managerId));
+  };
   const toggleReadsAll = (accountId: string, on: boolean) =>
     action.run(async () => {
       const held = readsAll(accountId);
@@ -478,6 +578,7 @@ function AccountsTab() {
   return (
     <div>
       <ErrorBanner error={accounts.error ?? assignments.error ?? action.error} />
+      {accounts.data && <OwnerlessProjects accounts={accounts.data} onDone={assignments.reload} />}
       <div className="access-row">
         <FormField label="Nouveau compte" htmlFor={`${id}-name`} hint="Aucun mot de passe n’est demandé ni stocké dans l’espace ; un code local facultatif peut protéger son choix sur ce poste (colonne « Code… », coffre du poste).">
           <input id={`${id}-name`} value={name} onChange={(e) => setName(e.target.value)} />
@@ -495,6 +596,7 @@ function AccountsTab() {
                 <th>État</th>
                 <th>Créé</th>
                 <th>Lit tout l’espace</th>
+                <th>Responsable (N+1)</th>
                 <th />
               </tr>
             </thead>
@@ -524,6 +626,21 @@ function AccountsTab() {
                       <span className="small muted">lecture seule</span>
                     </label>
                   </td>
+                  <td>
+                    <select
+                      aria-label={`Responsable (N+1) de ${a.name}`}
+                      value={a.managerId ?? ''}
+                      disabled={action.busy}
+                      onChange={(e) => action.run(() => call('access.updateAccount', { id: a.id, rev: a.rev, managerId: e.target.value || null }))}
+                    >
+                      <option value="">— aucun —</option>
+                      {managerChoices(a).map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.name}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
                   <td className="access-actions">
                     <Button size="sm" onClick={() => (setRenaming(a), setNewName(a.name))}>
                       Renommer
@@ -543,6 +660,10 @@ function AccountsTab() {
           </table>
         </div>
       )}
+      <p className="small muted">
+        Le responsable (N+1) lit, en <strong>lecture seule</strong>, les projets de son équipe : ceux où l’un de ses subordonnés (directs ou non) est propriétaire ou a un accès. Il ne
+        modifie rien ; le relais en modification se donne projet par projet par le propriétaire, dans l’onglet Partage.
+      </p>
       {renaming && (
         <Modal
           title={`Renommer « ${renaming.name} »`}

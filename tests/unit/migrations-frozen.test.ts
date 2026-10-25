@@ -243,6 +243,8 @@ const INTEGRATED: Record<string, string> = {
   'access.0002_station_settings': '98793e21edb05fd8d2f3316dffdc6598ed51367e0e6166653d5992ec56a51f27',
   // P1a (2026-10-25) : insertion des trois rôles système du partage (règle 11).
   'access.0003_sharing_roles': 'd79fa17b7e0abdc53a8fe4d9ca7fb51530387b85cd8d57b89b84b6d48d8c1316',
+  // P1b (2026-10-25) : responsable (N+1) d'un compte, colonne additive (règle 11).
+  'access.0004_manager': 'd8b3fb6a337f795c3d1549de56a51056139c52b7000e9686594f309f8efc9ec3',
   'recordings.0009_audio_purge': 'd187898b75bc29d7c6a12844dc4c33d13004a5bbb709227c6ee157d8dc50ca84',
   'sync.0016_recovery': '920d48eddf434473acce014947aba6eb0fd2a2a8bdc19918d589f1790894b998',
   // Moment C de la coordination (2026-10-25, 05:34Z) : stu-T4 (migration réservée par REP-20261025-POINT-0158 §3).
@@ -299,6 +301,8 @@ const INTEGRATED_SOURCES: Record<string, string> = {
   'core.0011_method_derivation': '5be94e134224380d02037179c6ee693f4b74750576d8639ea38e69ca36cbdf58',
   // P1a (2026-10-25) : rôles système du partage simple d'un projet, lignes à identifiants fixes (INSERT OR IGNORE).
   'access.0003_sharing_roles': '16fdd1f73a2bf46deecf2535a785ab12cbaa3b6ae61b4085e1667d46dbb79d24',
+  // P1b (2026-10-25) : responsable (N+1) d'un compte, colonne additive (le texte, commentaires compris, est figé).
+  'access.0004_manager': '306c933c0f0a1f20fc468e697973cec82950c255a255be74fc8d8ab8e136fed3',
   // P4a (2026-10-25) : table des correspondances d'import enregistrées.
   'imports.0002_saved_mappings': '3983d68d4d2f69379dc97da8bc6f9993b1c7e18165671a6361aff3c81f529ec4',
 };

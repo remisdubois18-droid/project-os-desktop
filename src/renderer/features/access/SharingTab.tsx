@@ -84,6 +84,12 @@ function SharingManager({ ctx }: { ctx: ProjectContext }) {
             Propriétaire : <strong>{owner ? owner.name : 'aucun'}</strong>
             {owner && !owner.active ? ' (compte désactivé)' : ''}
           </p>
+          {view.managerReaders.length > 0 && (
+            <p className="small muted" data-sharing="n-plus-un">
+              Lecture seule par la hiérarchie (rien à gérer ici) :{' '}
+              {view.managerReaders.map((r) => `${r.name} (équipe de ${r.viaName})`).join(', ')}.
+            </p>
+          )}
           <div className="table-wrap">
             <table className="table" aria-label="Accès au projet">
               <thead>

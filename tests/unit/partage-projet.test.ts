@@ -13,7 +13,12 @@ import {
   WORKSPACE_TARGET,
   buildRules,
   decide,
+  derivedReads,
+  effectiveCapability,
+  heldPermissions,
   levelOfRole,
+  subordinatesOf,
+  wouldCreateCycle,
   type AccessState,
   type SharingRoleId,
 } from '../../src/core/access';
@@ -125,5 +130,111 @@ describe('lectures de l’état d’accès', () => {
     expect(view.shares.map((x) => [x.name, x.level])).toEqual([['Olga', 'owner'], ['Max', 'write'], ['Lou', 'read']]);
     expect(view.candidates).toEqual([{ accountId: 'z', name: 'Zoé' }]);
     expect(sharesView(s, P2)).toMatchObject({ ownerId: null });
+  });
+});
+
+/* ------------------------------------------------------------ Responsable (N+1), lecture seule (P1b ; RC-21, RC-23) */
+
+describe('responsable (N+1) : chaîne, cycle, lecture dérivée', () => {
+  const P3 = 'p3';
+  const accM = (id: string, name: string, managerId: string | null = null, active = true): AccessAccount => ({ ...acc(id, name, active), managerId });
+  // Direction (dir) > chef de service (chef) > Anne ; chef > Ben ; Zoé hors équipe (autre branche : dir2).
+  const accounts = [accM('dir', 'Dir'), accM('chef', 'Chef', 'dir'), accM('anne', 'Anne', 'chef'), accM('ben', 'Ben', 'chef'), accM('dir2', 'Dir2'), accM('zoe', 'Zoé', 'dir2')];
+  const assignments = [
+    asg('1', 'anne', SHARING_ROLE_IDS.owner, P1),
+    asg('2', 'ben', SHARING_ROLE_IDS.write, P2),
+    asg('3', 'zoe', SHARING_ROLE_IDS.owner, P3),
+  ];
+  const withDerived = (accs = accounts, asgs = assignments): AccessState => ({ ...state(accs, asgs), derivedReads: derivedReads(accs, asgs) });
+
+  it('toute la chaîne des subordonnés, directs et indirects, jamais le compte lui-même ni ses supérieurs', () => {
+    expect([...subordinatesOf(accounts, 'dir')].sort()).toEqual(['anne', 'ben', 'chef']);
+    expect([...subordinatesOf(accounts, 'chef')].sort()).toEqual(['anne', 'ben']);
+    expect([...subordinatesOf(accounts, 'anne')]).toEqual([]);
+    expect([...subordinatesOf(accounts, 'dir2')]).toEqual(['zoe']);
+  });
+
+  it('cycle : refusé pour soi-même, pour un subordonné direct ou indirect ; autorisé pour un compte hors équipe', () => {
+    expect(wouldCreateCycle(accounts, 'chef', 'chef')).toBe(true);
+    expect(wouldCreateCycle(accounts, 'dir', 'chef')).toBe(true);
+    expect(wouldCreateCycle(accounts, 'dir', 'anne')).toBe(true);
+    expect(wouldCreateCycle(accounts, 'anne', 'dir')).toBe(false);
+    expect(wouldCreateCycle(accounts, 'anne', 'zoe')).toBe(false);
+  });
+
+  it('un cycle déjà présent dans les données (réplication fautive) ne boucle pas et ne rend rien de plus', () => {
+    const broken = [accM('a', 'A', 'b'), accM('b', 'B', 'a')];
+    expect([...subordinatesOf(broken, 'a')]).toEqual(['b']);
+    expect(derivedReads(broken, [asg('1', 'b', SHARING_ROLE_IDS.owner, P1)])).toEqual([{ accountId: 'a', projectId: P1, viaAccountId: 'b' }]);
+  });
+
+  it('projets de l’équipe : ceux où un subordonné a une attribution de projet ; rien pour un accès d’espace', () => {
+    const reads = derivedReads(accounts, [...assignments, asg('4', 'ben', SHARING_ROLE_IDS.read, P1), { ...asg('5', 'anne', SHARING_ROLE_IDS.read, ''), scope: { kind: 'workspace' } }]);
+    const of = (id: string) => reads.filter((r) => r.accountId === id).map((r) => r.projectId).sort();
+    expect(of('dir')).toEqual([P1, P2]);
+    expect(of('chef')).toEqual([P1, P2]);
+    expect(of('anne')).toEqual([]);
+    expect(of('dir2')).toEqual([P3]);
+    // Un seul témoin par projet, même quand deux subordonnés y ont accès.
+    expect(reads.filter((r) => r.accountId === 'dir' && r.projectId === P1)).toHaveLength(1);
+  });
+
+  it('le N+1 lit les projets de son équipe, rien d’autre : ni écriture, ni administration, ni autre équipe, ni espace', () => {
+    const s = withDerived();
+    for (const m of ['projects.get', 'items.list', 'history.list']) {
+      expect(can(m, s, 'dir', P1), `${m} P1`).toBe(true);
+      expect(can(m, s, 'dir', P2), `${m} P2`).toBe(true);
+      expect(can(m, s, 'dir', P3), `${m} P3 (autre équipe)`).toBe(false);
+    }
+    for (const m of ['items.create', 'items.update', 'projects.update', 'projects.close', 'access.shareProject', 'access.transferProjectOwner', 'access.projectShares', 'access.assign']) {
+      expect(can(m, s, 'dir', P1), `${m} refusé`).toBe(false);
+    }
+    expect(can('portfolio.overview', s, 'dir', null)).toBe(false);
+    // Sens unique : un subordonné ne lit pas les projets de son responsable ni de son collègue.
+    expect(can('projects.get', s, 'anne', P2)).toBe(false);
+    expect(can('projects.get', s, 'chef', P3)).toBe(false);
+  });
+
+  it('même étendue que le rôle Lecture : aucune méthode de plus, aucune de moins', () => {
+    const viaManager = withDerived([accM('m', 'M'), accM('s', 'S', 'm')], [asg('1', 's', SHARING_ROLE_IDS.owner, P1)]);
+    const viaRole = state([accM('m', 'M')], [asg('1', 'm', SHARING_ROLE_IDS.read, P1)]);
+    const effective = (st: AccessState) => [...RULES.values()].filter((r) => can(r.method, st, 'm', P1)).map((r) => r.method);
+    expect(effective(viaManager)).toEqual(effective(viaRole));
+  });
+
+  it('lien retiré, ou compte hors de l’équipe : plus de lecture ; responsable désactivé : aucune décision accordée', () => {
+    const unlinked = withDerived(accounts.map((a) => (a.id === 'chef' ? { ...a, managerId: null } : a)));
+    expect(can('projects.get', unlinked, 'dir', P1)).toBe(false);
+    expect(can('projects.get', unlinked, 'chef', P1)).toBe(true);
+    const off = withDerived(accounts.map((a) => (a.id === 'dir' ? { ...a, active: false } : a)));
+    expect(can('projects.get', off, 'dir', P1)).toBe(false);
+  });
+
+  it('subordonné désactivé : sa chaîne et ses projets restent lus par son responsable', () => {
+    const s = withDerived(accounts.map((a) => (a.id === 'anne' ? { ...a, active: false } : a)));
+    expect(can('projects.get', s, 'chef', P1)).toBe(true);
+  });
+
+  it('explication et aperçu : le rôle fictif est nommé, la portée est le projet, l’aperçu ne dit « accordée » qu’en lecture', () => {
+    const s = withDerived();
+    const d = decide({ rule: RULES.get('items.list')!, target: { projectId: P1 }, account: s.accounts[0]!, state: s, projectName: (id) => id });
+    expect(d.reasons).toEqual([expect.objectContaining({ roleName: 'Responsable (N+1) : lecture seule', scopeText: 'le projet « p1 »' })]);
+    const eff = (method: string) => effectiveCapability({ rule: RULES.get(method)!, account: s.accounts[0]!, state: s, projectName: (id) => id, projectId: P1 }).decision;
+    expect(eff('items.list')).toBe('granted');
+    expect(eff('items.create')).toBe('denied');
+    // Ce que le N+1 « détient » pour la délégation : des lectures de projet seulement.
+    expect(heldPermissions(s, 'dir').every((h) => h.scope.kind === 'project' && h.grant.kind === 'nature' && h.grant.nature === 'read' && h.rule === null)).toBe(true);
+  });
+});
+
+describe('migration access.0004', () => {
+  it('ajoute une colonne manager_id nullable, sans toucher aux lignes existantes', () => {
+    const sqls: string[] = [];
+    const db = { exec: (q: string) => void sqls.push(q), run: () => ({ changes: 0, lastInsertRowid: 0 }) };
+    const m = accessMigrations.find((x) => x.id === 'access.0004_manager')!;
+    expect(accessMigrations.at(-1)).toBe(m);
+    m.up(db as never);
+    expect(sqls.join(' ')).toMatch(/ALTER TABLE access_accounts ADD COLUMN manager_id TEXT;/);
+    expect(sqls.join(' ')).not.toMatch(/NOT NULL|UPDATE|DELETE/);
   });
 });

@@ -85,6 +85,8 @@ export interface AccessAccount {
   /** Faux : compte désactivé, ne peut plus être choisi ; ses attributions sont conservées. */
   active: boolean;
   note: string;
+  /** Responsable (N+1) : compte qui lit, en lecture seule, les projets de son équipe ; `null` ou absent : aucun. Renseigné par l'administrateur. */
+  managerId?: string | null | undefined;
   createdAt: string;
   createdBy: string;
   rev: number;
@@ -206,6 +208,18 @@ export interface ProjectSharesView {
   shares: ProjectShareEntry[];
   /** Comptes actifs qui n'ont pas encore d'accès à ce projet (choix des personnes à inviter). */
   candidates: { accountId: string; name: string }[];
+  /** Responsables (N+1) qui lisent ce projet en lecture seule parce qu'un membre de leur équipe y a accès (rien à gérer ici). */
+  managerReaders: { accountId: string; name: string; viaName: string }[];
+}
+
+/** Projet dont le propriétaire n'est plus actif (compte désactivé ou disparu), ou qui n'en a aucun : à transférer par l'administrateur. */
+export interface OwnerlessProject {
+  projectId: string;
+  projectName: string;
+  /** `inactive` : propriétaire désactivé ; `missing` : propriétaire inconnu de l'espace ; `none` : aucun propriétaire. */
+  reason: 'inactive' | 'missing' | 'none';
+  ownerId: string | null;
+  ownerName: string | null;
 }
 
 export interface AccessStatus {
@@ -318,6 +332,8 @@ export const accessParams = {
     name: name.optional(),
     note: z.string().trim().max(2000).optional(),
     active: z.boolean().optional(),
+    /** Responsable (N+1) du compte (`null` : le retirer) ; refus si un compte devenait son propre supérieur. */
+    managerId: idSchema.nullable().optional(),
   }),
 
   'access.roles': noParams,
@@ -355,6 +371,8 @@ export const accessParams = {
 
   /** Liste des accès d'un projet (propriétaire du projet ou administrateur seulement). */
   'access.projectShares': z.strictObject({ projectId: idSchema }),
+  /** Projets sans propriétaire actif (administrateur) : de quoi appeler `access.transferProjectOwner`. */
+  'access.ownerlessProjects': noParams,
   /** Donne, change ou retire (`none`) l'accès Lecture ou Modification d'un compte à un projet ; jamais le propriétaire. */
   'access.shareProject': z.strictObject({ projectId: idSchema, accountId: idSchema, level: z.enum(['read', 'write', 'none']) }),
   /**
@@ -394,6 +412,7 @@ export interface AccessResults {
   'access.myPermissions': EffectivePermissions;
   'access.projectReaderCount': { count: number };
   'access.projectShares': ProjectSharesView;
+  'access.ownerlessProjects': OwnerlessProject[];
   'access.shareProject': ProjectSharesView;
   'access.transferProjectOwner': ProjectSharesView;
 }
