@@ -2,7 +2,7 @@
  * Processus principal Electron : fenêtre sécurisée, pont IPC vers le backend, capacités natives.
  * Aucune logique métier ici : elle vit dans src/backend et src/core.
  */
-import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, safeStorage, session, type MenuItemConstructorOptions } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, Notification, safeStorage, session, type MenuItemConstructorOptions } from 'electron';
 import { userInfo } from 'node:os';
 import { join } from 'node:path';
 import { BackendApp } from '../backend/app/backend-app';
@@ -12,6 +12,7 @@ import { refusedSecrets, VaultManager } from '../backend/app/vault';
 import { registerExtensionHost } from '../backend/modules/extensions/host-port';
 import { IPC_EVENT_CHANNEL, IPC_INVOKE_CHANNEL, type AppEventMap } from '../core/contracts/bridge';
 import { createExtensionHost } from './extension-host';
+import { DesktopReminders, electronNotificationPort, recordingNotificationPort } from './desktop-reminders';
 import { ElectronHtmlPrinter } from './print-host';
 import { createShellHandlers } from './shell-handlers';
 import { deferQuitForSecret, SecretClipboard } from './secret-clipboard';
@@ -37,7 +38,7 @@ app.commandLine.appendSwitch('lang', 'fr');
 
 // Aiguillages de développement présents mais ignorés en empaqueté : relevés, jamais honorés (SEC-A-1).
 if (app.isPackaged) {
-  const ignored = ['PROJECT_OS_DEV_URL', 'PROJECT_OS_USER_DATA', 'PROJECT_OS_WORKSPACES_DIR', 'PROJECT_OS_SIMULATE_ACL_FAILURE'].filter((v) => process.env[v]);
+  const ignored = ['PROJECT_OS_DEV_URL', 'PROJECT_OS_USER_DATA', 'PROJECT_OS_WORKSPACES_DIR', 'PROJECT_OS_SIMULATE_ACL_FAILURE', 'PROJECT_OS_FAKE_NOTIFICATION'].filter((v) => process.env[v]);
   if (ignored.length > 0) console.warn(`[securite] variables de développement ignorées en mode empaqueté : ${ignored.join(', ')}.`);
 }
 
@@ -64,6 +65,13 @@ const trustContext = { devOrigin: DEV_ORIGIN, appDir: join(__dirname, '../render
 
 function isTrustedSender(url: string): boolean {
   return trustedUrl(url, trustContext);
+}
+
+function fakeNotificationPort() {
+  const raw = app.isPackaged ? undefined : process.env.PROJECT_OS_FAKE_NOTIFICATION;
+  if (!raw) return null;
+  const unsupported = raw.endsWith(':unsupported');
+  return recordingNotificationPort(unsupported ? raw.slice(0, -':unsupported'.length) : raw, { unsupported });
 }
 
 function safeUserName(): string {
@@ -253,6 +261,19 @@ if (!app.requestSingleInstanceLock()) {
         () => mainWindow,
         () => b.currentSession?.info.directory ?? null,
         secretClipboard,
+        // Rappel de bureau au lancement (P3a). Aiguillage de développement (ignoré en empaqueté) : `PROJECT_OS_FAKE_NOTIFICATION=<fichier>`
+        // remplace la notification du système par une ligne JSON écrite dans ce fichier (`…:unsupported` simule un poste sans notification).
+        new DesktopReminders({
+          port: fakeNotificationPort() ?? electronNotificationPort(Notification),
+          enabled: () => b.settings.get().desktopReminders,
+          focusWindow: () => {
+            if (!mainWindow) return;
+            if (mainWindow.isMinimized()) mainWindow.restore();
+            mainWindow.show();
+            mainWindow.focus();
+          },
+          title: APP_NAME,
+        }),
       ),
       { override: true },
     );

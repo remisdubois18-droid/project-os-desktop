@@ -12,10 +12,12 @@ const SettingsSchema = z.object({
   profile: z.object({ id: z.string(), name: z.string() }).nullable(),
   recent: z.array(z.object({ directory: z.string(), name: z.string(), lastOpenedAt: z.string() })),
   lastWorkspace: z.string().nullable(),
+  /** « Rappels de bureau » (P3a) : réglage de ce poste, jamais synchronisé ; absent d'un ancien fichier = activé. */
+  desktopReminders: z.boolean().default(true),
 });
 export type AppSettings = z.infer<typeof SettingsSchema>;
 
-const DEFAULTS: AppSettings = { version: 1, profile: null, recent: [], lastWorkspace: null };
+const DEFAULTS: AppSettings = { version: 1, profile: null, recent: [], lastWorkspace: null, desktopReminders: true };
 export const MAX_RECENT = 10;
 
 export class AppSettingsStore {

@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/p3a-rappels` (depuis `claude/scr-integration`)
 - **UC** : UC-31, transversal
-- **État** : actif — lancé le 2026-10-25 par ORCH (vague 11)
+- **État** : livré sur la branche, à intégrer — 3 demandes au coordinateur ci-dessous (dont 1 essai existant qui échoue tant que son plafond n'est pas relevé)
 - **Source** : `docs/revue/cadrages/CADRAGE_P3-RAPPELS.md` et contre-revue `REVUE_P3-RAPPELS.md` ; RC-14, RC-15
 - **Estimation** [H] : 3-5 h d'agent.
 
@@ -31,9 +31,14 @@ Décisions par défaut retenues (non bloquantes) : rappel une fois par lancement
 
 2026-10-25 — Fiche écrite par ORCH (moment A ; mission corrigée par la contre-revue indépendante). Passages accordés (P-6) sur les fichiers de chantiers à l'arrêt ou sans branche poussée ; P1a (en cours) partage `catalog.ts`, `CONTRACTS.md`, `migrations-frozen.test.ts` : sérialisation à l'intégration par la coordination.
 
+2026-10-25 — P3a livré : contrat `shell.notifyDesktop` (entiers bornés), service `desktop-reminders.ts` (texte, garde par lancement, réglage), réglage `desktopReminders` (`.default(true)`), déclencheur du shell, ligne de catalogue, ligne du journal de contrat, essais unitaires (17) et e2e (3, double injecté). Affichage réel par le système non vérifié.
+
 ## Demandes au coordinateur
 
-(aucune)
+1. **`tests/unit/access.test.ts` (ligne 112)** : le plafond des méthodes « toujours permises » passe de 65 à 66 (`expect(always.length).toBeLessThanOrEqual(65)`) ; ajouter à son commentaire « 66 (P3a) : `shell.notifyDesktop`, rappel de bureau du poste, deux nombres bornés, aucune donnée de l'espace ». Fichier non attribué : **cet essai échoue sur cette seule assertion** tant que ce n'est pas fait (constaté : `expected 66 to be less than or equal to 65`). Alternative si la coordination refuse le relèvement : retirer la ligne du catalogue (alors la méthode serait soumise aux droits d'équipe, ce qui n'a pas de sens pour un rappel du poste).
+2. **`docs/chantiers/controle/REGISTRE_RESPONSABILITES.md`** : inscrire `RAPPEL.notification-bureau` (fichiers : `src/main/desktop-reminders.ts`, `src/renderer/shell/launch-reminder.ts`).
+3. **Interrupteur à l'écran** : le réglage `desktopReminders` existe dans `settings.json` (lu à chaque rappel) mais aucune méthode ni écran ne le modifie (`profile.*`/réglages du poste hors fichiers attribués). À décider : une méthode `profile.update` élargie ou un écran de réglages du poste.
+4. **Collision de chargement avec « Mon travail »** : `loadMyWork` n'admet qu'un chargement actif (compteur de génération privé de `data.ts`). Le rappel attend 2,5 s et reprend une fois s'il est dépassé, mais sa lecture peut encore faire échouer un chargement de l'écran « Mon travail » en cours au même instant (l'écran afficherait une erreur jusqu'à sa relecture). Remède propre, chez le responsable de `data.ts` (IDENTITE) : un paramètre pour ne pas dépasser un chargement actif.
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 

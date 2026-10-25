@@ -130,6 +130,8 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   // concerne le poste, aucune donnée de l'espace lue ni écrite. Écriture (presse-papiers modifié).
   'shell.copySecret': always('Copier un secret dans le presse-papiers du poste', 'workspace', PRESSE_PAPIERS, 'write'),
   'shell.clearCopiedSecret': always('Vider le presse-papiers du secret copié', 'workspace', PRESSE_PAPIERS, 'write'),
+  // P3a : rappel de bureau au lancement ; deux nombres bornés reçus, texte composé par le processus principal, aucune donnée de l'espace lue.
+  'shell.notifyDesktop': always('Afficher un rappel de bureau (nombres seulement)', 'workspace', POSTE),
   // Coffre des secrets du poste (CH-87, SEC-01) : réglage du poste lui-même, jamais les données de l'espace.
   'vault.status': always('Lire l’état du coffre des secrets', 'workspace', POSTE),
   'vault.create': always('Créer un coffre applicatif', 'workspace', POSTE, 'write'),
