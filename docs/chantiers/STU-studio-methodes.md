@@ -1063,3 +1063,10 @@ Posées par la session STU (outil de question à choix), options recommandées e
 - 2026-10-25 : relecture hostile du code de stu-T4-c (agent Opus 5.5, xhigh, lecture seule, sondes) sur `1700be9b` : « à
   reprendre avant intégration » (F1 majeur) ; suites au §10, toutes corrigées ou acceptées.
 
+- 2026-10-25 : **stu-T4-c livrée sur la branche, non intégrée** (commits `1700be9b`, `8ff087df` et ce commit de livraison ;
+  `MigrationPanel.tsx`, `tests/e2e/stu-migration-copie.spec.ts`, guide, fiche). Vérifications sur `8ff087df` : `npm run check` :
+  typage, frontières, chevauchements conformes ; 6 223 réussis ; 7 échecs du lecteur ONE (environnement, connus). E2e entière :
+  163 réussis, 5 ignorés, 1 échec connu `documents-one`. Mutations : enregistrement de la reprise retiré, condition « copie
+  inutilisée » retirée : chacune fait échouer l'e2e. **Limites** : seul le compte qui fait le passage retrouve sa disposition ;
+  jamais de reprise vers une copie déjà utilisée ; l'annulation garde la disposition reprise ; jamais essayé par une personne
+  ni sous Windows (O-STU-5). Restent de stu-T4 : STU-5 b (SD), STU-19 (PIL, `pil-PIL-V2`), O-STU-13.
