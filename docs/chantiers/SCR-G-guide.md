@@ -20,6 +20,7 @@ Mettre à jour le guide utilisateur pour tout ce que le lot séance + compte ren
 ## Journal
 
 2026-10-25 — Fiche écrite par ORCH (moment A).
+2026-10-25 — Code relu (MinutesPanel, SessionPanel, SessionConsole, QuickObjectDialog, WorkflowsEditor, ModulesEditor, service réunions) ; chapitres 03 et 09 mis à jour ; 7 écrans listés dans CAPTURES_A_RELIRE.md ; `verifier-guide.mjs` : sortie en échec (code 1) avant et après mes changements, sortie identique (écarts etats.md/STATUS.md et commit afef7f9 inconnu, hors fichiers attribués).
 
 ## Demandes au coordinateur
 
