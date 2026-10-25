@@ -1,0 +1,58 @@
+# Tableau de bord d'orchestration — séance et compte rendu
+
+Tenu par la session ORCH (`session_0135WLGnCEnWVgubsVypGtC6`, branche `claude/orchestration-base`). Date : 2026-10-25.
+Règle du propriétaire : **un chantier ou une action = une session séparée** ; ORCH ne garde que ce tableau et n'exécute aucun chantier.
+Source : `docs/revue/ESSAI_SEANCE_CR_2026-10-25.md` (résultat vérifié), `RECADRAGE_2026-10-25.md` (RC-20 à RC-24).
+
+**Aucune session de chantier n'est lancée** : attente de la validation de ce tableau et des décisions D1 à D4 par le propriétaire.
+
+## Contexte vérifié (2026-10-25)
+
+- Arrêt général demandé par le propriétaire le 2026-10-25 : les sessions de domaine (CF, SD, UC08, AP, SEC, STU, SAV, PIL) sont en « PAUSE (non livré) », leurs branches gardent le travail (`docs/chantiers/README.md`, en tête).
+- `git fetch --all --prune` fait : 127 branches distantes. Contrôle automatique `node scripts/controle/check-overlaps.mjs --statique` : « aucun chevauchement trouvé » (il ne voit que des signes, PROCEDURE.md).
+- Sessions existantes liées : `ESSAI` (`session_017Bacj1JodoNHbCpVfxC79y`, terminée), `PIL` (`session_01QoYNqNXPuTcauJe2rArdeW`, terminée/pause), `STU` (`session_01F6BeQHFWuenvmwnqaVrSLd`, terminée/pause), `SAV` (`session_01RnDD3hWEAQPNf9uFEEqCKK`, terminée/pause), `SEC` (bloquée), `UC08`. Branche `claude/chantier-c-reunions` : chantier C clos.
+
+## Chevauchements trouvés (moment A, lecture seule — verdict de ORCH, **revue indépendante pas encore faite**)
+
+| Id | Chantiers proposés | Registre / fiche | Constat | Action proposée |
+|---|---|---|---|---|
+| CHV-1 | A5 (export HTML rangé dans la réunion), A6 (DOCX) | `UC32.compte-rendu-fichier` → **PIL** (prévu ; PIL-CR-0 à CR-2 ; fiche PIL §4.6, D-PIL-8/11/15) | PIL a déjà conçu « Créer le fichier » Word/ODT/PDF depuis la version publiée, rangé en pièce jointe de la réunion, avec marque (origine, version, format, empreinte). Aucun code livré (PIL-CR « en attente du contrat »). Même fonction. | **Ne pas créer A5/A6.** Décider : PIL reprend A5/A6 (modèle Word/ODT/PDF déjà dessiné) ou la fonction est déplacée (ligne déplacée, PIL prévenue). Voir D5. |
+| CHV-2 | A4 (empreinte de la source) | Fiche PIL §4.6 : empreinte de la **pièce générée** ; `meetings/migrations.ts:78-88` : empreinte du compte rendu publié | Deux « empreintes » différentes (pièce fichier / données source). Probablement pas un doublon, mais le même fichier de migration `meetings` est visé par D-PIL-15 et A4. | Un seul responsable des migrations `meetings` à la fois ; A4 après PIL-CR-0 ou fusionné avec lui. |
+| CHV-3 | A3 (section de compte rendu par type) | D-PIL-11 : liste `typeKey: 'cr.sections'` (balises de modèle) | Recouvrement possible entre la nature de section « liste d'objets d'un type » (A3) et les balises de liste du modèle PIL. Non tranché : comportements non comparés. | Revue indépendante avant d'attribuer A3. |
+| CHV-4 | A1 (condition « objets liés ») | `UC10.moteur-workflow` et `UC10.portee-transitions` → COORD ; zone STU (Studio, contrat de méthode) | Touche `src/core/domain/{workflow,conditions}.ts`, `src/core/contracts/method.ts` et trois appelants de `checkTransition` (`items.ts`, `sync/service.ts`, `connectors/spreadsheet.ts`). Un seul responsable de contrat à la fois (CLAUDE.md). | A1 attribué à une session nouvelle, contrat inscrit au registre ; STU prévenue (Studio). |
+| CHV-5 | A2, A7 | `meetings/**` : COORD/UC08, U (`SessionPanel`, `MinutesPanel`) ; PIL-CR-2 sur les mêmes fichiers | Fichiers `meetings/**` partagés avec PIL-CR-2 et U. | Attribution des fichiers au moment B avant lancement. |
+
+Non vérifié : comportements comparés ligne à ligne ; branches `devin/*` non rattachées ; contenu des branches STU/PIL au-delà des messages de pause.
+
+## Chantiers proposés (une session chacun, ordre conseillé)
+
+| Id | Chantier | Estimation (non mesurée) | Session responsable | État | Dépend de | Décision ouverte |
+|---|---|---|---|---|---|---|
+| A1 | Condition de transition « objets liés » (contrat de méthode, Studio) | 150-250 l., 3-5 h | à créer | proposé, non lancé | CHV-4 | — |
+| A2 | Contrôle présences/décisions/actions à la clôture | 60-100 l., 1-2 h | à créer | proposé | A1 ; D1 | D1 |
+| A3 | Section de compte rendu « liste des objets d'un type » | 80-120 l. | à créer | proposé | CHV-3 | D1 |
+| A4 | Empreinte de la source, refus si les données ont changé | 100-150 l. + migration | à créer | proposé | A3 ; CHV-2 | D2 |
+| A5 | Export HTML du compte rendu rangé dans la réunion | 100-150 l. | **PIL** (PIL-CR-2) si D5 = oui | **chevauchement CHV-1** | A3, A4 | D4, D5 |
+| A6 | Export DOCX (facultatif) | 80-150 l. | **PIL** (PIL-CR-1) si D5 = oui | **chevauchement CHV-1** | A5 | D5 |
+| A7 | Génération à la clôture | ~30 l. | à créer | proposé | A5 | D3 |
+| P | Pack de méthode DSI (réserve, remarque, catégories par acteur) | configuration | à créer | après validation du propriétaire | A1-A3 | contenu à valider |
+
+Total estimé de l'essai : 8-14 h d'agent, jusqu'à 20 h avec DOCX et génération à la clôture.
+
+## Décisions ouvertes (une par une, avec recommandation)
+
+| Id | Question | Recommandation de ORCH | Réponse |
+|---|---|---|---|
+| D1 | Lien réunion ↔ actions/décisions : champ `reference` ou lien `meetings.agenda_item` ? | Lien `meetings.agenda_item` : déjà prévu par le module réunions, traçable ; `reference` est un texte libre. À confirmer par l'essai (non regardé). | — |
+| D2 | Empreinte à la 2e version du compte rendu : refuser ou demander de régénérer ? | Demander de régénérer, avec message clair ; ne jamais publier en silence des données périmées. | — |
+| D3 | Génération à la clôture : automatique ou proposée ? | Proposée (accord humain ; cohérent avec « pas de validation à la place d'un humain »). | — |
+| D4 | Export : pièce jointe de l'espace, ou chemin choisi (R-41) ? | Chemin choisi pour l'export hors espace (R-41) ; pièce jointe de la réunion pour la copie de référence, comme prévu par PIL. | — |
+| D5 | (nouvelle) Qui fait l'export fichier : PIL (déjà conçu) ou nouvelle session ? | PIL, par une session de PIL relancée (moment A, P-7) : évite un doublon. | — |
+| D6 | Reprise malgré l'arrêt général du 2026-10-25 (« pas les moyens de finir ») : quels chantiers, dans quelle limite de coût ? | À décider par le propriétaire avant tout lancement ; sinon rester sur A1-A3. | — |
+
+Autres points déjà ouverts (recadrage) : droits du N+1 (RC-23, lecture seule décidée), console de séance, diapositives.
+
+## Prochaine action
+
+1. Propriétaire : valider ce tableau, répondre à D1-D6.
+2. ORCH ensuite : revue indépendante (PROCEDURE.md, moment A) pour CHV-1 à CHV-5, mise à jour du registre, puis une session par chantier.
