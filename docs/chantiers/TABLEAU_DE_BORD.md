@@ -115,3 +115,7 @@ SCR-A4 (0,60 $) et SCR-A1b (1,03 $) livrées et fusionnées dans `claude/scr-int
 SCR-A2 (0,92 $) livrée et fusionnée dans `claude/scr-integration`. Vérifié par ORCH : typecheck propre, lint:boundaries conforme, 68 essais ciblés verts.
 **Écart avec la décision D3** : la clôture est contrôlée (présences non qualifiées, dérogation possible), mais le brouillon n'est **pas** encore généré par le serveur à la clôture : il se génère à l'ouverture de l'onglet compte rendu d'une réunion tenue (palliatif écran, une fois). Cause : la transition « tenue » est `items.transition` (noyau) et il n'y a aucun crochet après transition ; la session a refusé de contourner par `filterApiResult` (écriture non répliquée, doublons possibles entre postes). Suite proposée **SCR-A2b** : crochet générique `afterItemTransition` dans le noyau (`items.ts`, `modules/types.ts`), à lancer après A5 (même fichier `meetings/index.ts` et `MinutesPanel.tsx`). Point d'attention : une clôture rejouée depuis un autre poste est refusée si les présences y sont encore inconnues.
 SCR-A5 (export : pièce jointe + chemin choisi) lancée.
+
+## A5 intégrée, A2b lancée (2026-10-25, ~13:20Z)
+
+SCR-A5 (0,78 $) livrée et fusionnée. Vérifié par ORCH : typecheck propre, lint:boundaries conforme, 61 essais ciblés verts. Limites de la session : DOCX/PDF non faits ; rangement exige « Modifier » ; deux rangements simultanés pourraient créer deux pièces ; **écran non essayé dans l'application assemblée**. SCR-A2b (crochet après transition, brouillon serveur à la clôture) lancée.
