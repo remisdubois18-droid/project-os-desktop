@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/f7a-droits-sauvegarde-essais` (depuis `claude/scr-integration`, tête `96bab4d7`)
 - **UC** : UC-03, UC-36, UC-42, UC-23
-- **État** : lancé le 2026-10-25 par ORCH (vague 15)
+- **État** : PARTIEL — point (2) fait ; point (1) suspendu sur décision du propriétaire (voir « Demandes au coordinateur ») ; point (3) fait
 - **Source** : demandes au coordinateur de `docs/chantiers/P8b-sauvegarde-branchement.md` (n° 1) et de `docs/chantiers/COM-1b-communications-suite.md` (n° 1 et 2)
 - **Estimation** [H] : 1 h d'agent.
 
@@ -21,10 +21,15 @@ Trois corrections, sans autre changement de comportement. (1) **Droits de la sau
 ## Journal
 
 2026-10-25 — Fiche écrite par ORCH (moment A). Sur la tête `96bab4d7`, `tests/integration/sync-portees-coordination.test.ts` est en échec (import_mappings en trop dans la portée reçue) : confirmé par ORCH avant lancement.
+2026-10-25 — Session F7a : `npm ci` ; échec de `sync-portees-coordination.test.ts` reproduit (import_mappings reçu en plus).
+2026-10-25 — Essai de portées : `import_mappings: byProject` ajouté à la portée attendue de `imports` ; l'essai passe.
+2026-10-25 — Catalogue : cinq lignes `backup.schedule*`/`freshness` essayées (r/w, groupe `backup`) ; `tests/integration/backup-schedule-run.test.ts:305` échoue (contributeur devenu autorisé sur `scheduleGet`). Changement annulé, rien poussé du catalogue.
+2026-10-25 — Guide `15-communications.md` : 16 modèles listés (titres du code), synchronisation par projet, collage Outlook/Teams/Word non vérifié.
 
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+1. **Décision requise (point 1 de la mission)** — Déclarer `backup.scheduleGet`/`backup.freshness` en lecture et `backup.scheduleSet`/`scheduleClear`/`scheduleRunNow` en écriture ouvre ces méthodes à un compte « contributeur » en équipe. `tests/integration/backup-schedule-run.test.ts` (l. 304-306, « seul l'administrateur règle et lance ») exige aujourd'hui `FORBIDDEN` pour ce compte sur `scheduleGet`, `scheduleRunNow`, `scheduleClear`, `freshness`. Le fichier n'est pas attribué et la fiche interdit d'affaiblir une assertion de sécurité. Choix : (a) garder l'accès réservé à l'administrateur et déclarer les cinq méthodes en `a(...)` (visibles à l'écran des droits, aucun élargissement ; `catalog.ts` seul) ; (b) accepter l'élargissement et attribuer `backup-schedule-run.test.ts` pour adapter l'essai. Recommandation : (a).
+2. (Info) Les « modèles communs » du point 3 n'existent pas dans le code : la synchronisation COM-1b est par projet ; le guide le dit.
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 
