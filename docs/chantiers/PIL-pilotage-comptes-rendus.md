@@ -80,6 +80,21 @@ Zone inscrite par la coordination le 2026-10-23 (`70102898`, `REP-20261023-STU-S
   équivalente (`call` ne lève jamais `SupersededLoadError`). Limites : coût des `meetings.get` (F-6, un appel par réunion de la semaine ou
   source de proposition, séquentiel, à chaque relecture) ; l'en-tête de `src/core/access/designation.ts` dit « sans appelant », devenu faux
   (fichier d'une autre zone, non modifié : à corriger par son responsable, F-10).
+- 2026-10-25 : **pil-PIL-V livrée sur la branche** (`bccd2f7f`, `3033a901`, `474beaf5`), à intégrer par la coordination. Relecture hostile
+  (Opus 5.5, xhigh) : 0 bloquant, 3 à corriger (tous corrigés), 7 remarques. Corrections : (1) invité de réunion compté (décision
+  `items.get` de chaque élément vivant par `itemReader`, permission dérivée « invité » comprise, comme le prédicat de REGEN) ; (2) aperçu
+  (`access.effective` / `access.myPermissions` avec un projet) aligné sur l'appel : les trois écritures passent à « refusé », donc les
+  boutons de PIL-B sont absents avec leur note ; `usePilotRights` relit aussi à la modification d'un élément ou d'une réunion (B2 de
+  PIL-B revu, essai unitaire adapté) ; (3) `readsWholeProject` vrai hors équipe (port). Essais : `tests/integration/pil-voir-tout.test.ts`
+  9/9 (sur le code d'avant : 4 rouges, puis 2 sur le code `bccd2f7f` pour l'aperçu et l'invité) ; e2e `tests/e2e/pil-voir-tout.spec.ts`
+  vert, rouge sur le code d'avant PIL-V. Suite complète sur `474beaf5` : `npm run check` 6 114 verts, 7 échecs connus (ONE, identiques
+  sur la base) ; e2e 160 verts, 1 échec connu (`documents-one`).
+  Limites et points ouverts : le refus révèle à qui a les droits qu'un élément lui est caché (inhérent à la règle) ; la clé de
+  dédoublonnage de `recordDenial` ne porte pas le motif (un refus « voir tout » à moins de 60 s d'un refus ordinaire de la même
+  méthode n'est pas inscrit) ; **point ouvert pour le propriétaire** : la règle est « fiche + éléments » ; la référence reprend aussi
+  les dates prévues des jalons et décider suppose de voir les prérequis (`phases.overview`), non exigés ; relecture des droits à chaque
+  modification d'élément : deux `access.myPermissions` par écran du pilotage ouvert (coût non mesuré à l'écran) ; port vers
+  `uc08-REGEN-P` et STU-10 pas encore écrit (le port « invité » relit `guardModules`, posé par `check`).
 - 2026-10-25 : **pil-PIL-V, moment A** (`check-overlaps` + revue indépendante) : aucun chevauchement trouvé, sous conditions V1 à V6 :
   V1 la parité avec le prédicat de REGEN (`documents/service.ts`) reste à vérifier par un essai à `uc08-REGEN-P` (port D-SEC-4 ; C-32
   à trancher par la coordination) ; V2 à signaler à la coordination : PIL-V passe aussi avant `uc08-FIP-a` (non lancée ; UC08 v19
