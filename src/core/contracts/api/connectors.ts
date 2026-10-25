@@ -548,6 +548,12 @@ export interface ConnectorSyncDetail extends ConnectorSync {
   /** Lignes telles qu'analysées et appliquées (changements, conflits et choix, erreurs). */
   rows: ConnectorSyncRow[];
   warnings: string[];
+  /**
+   * Source entrante (D-CF-12 ; tranche CF-Ta de la fiche `connecteurs-familles`, additif) : aucune valeur reçue n'est
+   * gardée dans la trace — titres remplacés par l'identifiant distant, valeurs et dernier état vides, erreurs comptées ;
+   * restent le champ, le sens et l'issue. Absent : trace ordinaire (tableur, agenda).
+   */
+  valuesWithheld?: true;
 }
 
 export interface ConnectorInspection {
