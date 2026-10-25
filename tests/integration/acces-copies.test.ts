@@ -151,7 +151,9 @@ describe('lectures dérivées des copies détenues (L5-3b)', () => {
     await sansPort.call('access.selectAccount', { accountId: lou2.id });
     await forbidden(sansPort.call('projects.get', { id: P_COPIE }));
     await forbidden(sansPort.call('items.get', { id: OBJET_C1.id }));
-    await forbidden(sansPort.call('projects.list'));
+    // P1a (RC-16) : `projects.list` est permise à tout compte actif, mais filtrée — sans port, ni la copie reçue ni le
+    // projet réel (aucun objet lu par la règle « @moi ») n'y paraissent : liste vide, jamais une fuite.
+    expect(await sansPort.call('projects.list')).toEqual([]);
     // Le port est aussi celui du repli du gestionnaire : sans lui, même l'administratrice obtient NOT_FOUND.
     await sansPort.call('access.selectAccount', { accountId: admin.id });
     await expect(sansPort.call('projects.get', { id: P_COPIE })).rejects.toMatchObject({ code: 'NOT_FOUND' });
