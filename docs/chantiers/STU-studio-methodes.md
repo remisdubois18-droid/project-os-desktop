@@ -931,3 +931,10 @@ Posées par la session STU (outil de question à choix), options recommandées e
   point) ; essais d'exécution (projet inchangé, aucune migration inscrite, plan et historique) à la place d'une tautologie de
   types. O-STU-13 ouvert (rejeu sur un poste plus ancien que le point). 45 essais des migrations verts.
 
+- 2026-10-25 : **stu-C2 livrée sur la branche** (commits `c39a9fa5`, `f0b4c9ab` et ce commit de livraison). Contrat du
+  changement de méthode vers une copie (préalable à stu-T4). Fichiers : `contracts/api/core.ts`, `contracts/entities.ts`,
+  `core/domain/migration.ts` (passage de T4), `core/project-migration.ts` et `core/handlers.ts` (file `core/**`) ; essais
+  `tests/unit/stu-migration-copie-contrat.test.ts`, `tests/integration/stu-migration-copie.test.ts`. `npm run check` : conformes ;
+  6 112 réussis ; 7 échecs du lecteur ONE (environnement). E2e `migration`, `phases`, `module-data`, `opening-progress`,
+  `finance-capacity-unit`, `sync-capacites` : 11/11. Ligne de `docs/CONTRACTS.md` proposée plus haut (révisée). O-STU-13 à décider
+  avec SD avant l'intégration de stu-T4.
