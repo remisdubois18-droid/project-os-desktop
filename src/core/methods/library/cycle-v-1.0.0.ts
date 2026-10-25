@@ -502,6 +502,7 @@ export const cycleV_1_0_0: MethodDefinition = {
         deciderRole: 'chef_projet',
         checks: [
           { kind: 'all_items', typeKeys: ['action'], scope: 'phase', condition: closed, message: 'Toutes les actions de réalisation sont terminées ou annulées.' },
+          { kind: 'min_items', typeKeys: ['cas_test'], scope: 'project', min: 1, condition: { op: 'all', conditions: [done, { op: 'eq', field: 'niveau', value: 'unitaire' }] }, message: 'Au moins un test unitaire est réussi.' },
           { kind: 'all_items', typeKeys: ['cas_test'], scope: 'project', condition: levelClosed('unitaire'), message: 'Tous les tests unitaires sont réussis ou abandonnés.' },
         ],
       },
@@ -517,7 +518,10 @@ export const cycleV_1_0_0: MethodDefinition = {
         label: 'Système intégré',
         derogable: true,
         deciderRole: 'chef_projet',
-        checks: [{ kind: 'all_items', typeKeys: ['cas_test'], scope: 'project', condition: levelClosed('integration'), message: 'Tous les tests d’intégration sont réussis ou abandonnés.' }],
+        checks: [
+          { kind: 'min_items', typeKeys: ['cas_test'], scope: 'project', min: 1, condition: { op: 'all', conditions: [done, { op: 'eq', field: 'niveau', value: 'integration' }] }, message: 'Au moins un test d’intégration est réussi.' },
+          { kind: 'all_items', typeKeys: ['cas_test'], scope: 'project', condition: levelClosed('integration'), message: 'Tous les tests d’intégration sont réussis ou abandonnés.' },
+        ],
       },
     },
     {
