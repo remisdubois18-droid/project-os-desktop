@@ -25,8 +25,9 @@ import { hostingParams, type HostingApi } from './hosting';
 import { recordingSharesParams, type RecordingSharesApi } from './recordingShares';
 import { uiParams, type UiApi } from './ui';
 import { vaultParams, type VaultApi } from './vault';
+import { checklistParams, type ChecklistApi } from './checklists';
 
-export type ApiSpec = CoreApi & ShellApi & BackupApi & StudioApi & MeetingsApi & DocumentsApi & RisksApi & FinanceApi & PortfolioApi & ImportsApi & ExtensionsApi & ConnectorsApi & AccessApi & ProvidersApi & SyncApi & RecordingsApi & PacksApi & HostingApi & RecordingSharesApi & UiApi & VaultApi;
+export type ApiSpec = CoreApi & ShellApi & BackupApi & StudioApi & MeetingsApi & DocumentsApi & RisksApi & FinanceApi & PortfolioApi & ImportsApi & ExtensionsApi & ConnectorsApi & AccessApi & ProvidersApi & SyncApi & RecordingsApi & PacksApi & HostingApi & RecordingSharesApi & UiApi & VaultApi & ChecklistApi;
 export type ApiMethod = keyof ApiSpec & string;
 export type ApiParams<M extends ApiMethod> = ApiSpec[M]['params'];
 export type ApiParsedParams<M extends ApiMethod> = ApiSpec[M]['parsed'];
@@ -59,10 +60,12 @@ export const API_MODULE_PARAMS: Record<string, ParamSchemas> = {
   ui: uiParams,
   // Coffre des secrets du poste (CH-87, SEC-01) : méthodes du poste gérées par l'application elle-même.
   vault: vaultParams,
+  // Liste à cocher libre sur une action (P3b, UC-31) : module `checklists`.
+  checklist: checklistParams,
 };
 
 /** Toutes les méthodes connues → schéma de paramètres. */
 export const API_PARAM_SCHEMAS: ParamSchemas = Object.assign({}, ...Object.values(API_MODULE_PARAMS));
 
-export { coreParams, shellParams, backupParams, studioParams, meetingsParams, documentsParams, risksParams, financeParams, portfolioParams, importsParams, extensionsParams, connectorsParams, accessParams, providersParams, syncParams, recordingsParams, packsParams, hostingParams, recordingSharesParams, uiParams, vaultParams };
-export type { CoreApi, ShellApi, BackupApi, StudioApi, MeetingsApi, DocumentsApi, RisksApi, FinanceApi, PortfolioApi, ImportsApi, ExtensionsApi, ConnectorsApi, AccessApi, ProvidersApi, SyncApi, RecordingsApi, PacksApi, HostingApi, RecordingSharesApi, UiApi, VaultApi };
+export { coreParams, shellParams, backupParams, studioParams, meetingsParams, documentsParams, risksParams, financeParams, portfolioParams, importsParams, extensionsParams, connectorsParams, accessParams, providersParams, syncParams, recordingsParams, packsParams, hostingParams, recordingSharesParams, uiParams, vaultParams, checklistParams };
+export type { CoreApi, ShellApi, BackupApi, StudioApi, MeetingsApi, DocumentsApi, RisksApi, FinanceApi, PortfolioApi, ImportsApi, ExtensionsApi, ConnectorsApi, AccessApi, ProvidersApi, SyncApi, RecordingsApi, PacksApi, HostingApi, RecordingSharesApi, UiApi, VaultApi, ChecklistApi };

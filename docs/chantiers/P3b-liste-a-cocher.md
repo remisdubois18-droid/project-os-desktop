@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/p3b-liste-a-cocher` (depuis `claude/scr-integration`)
 - **UC** : UC-31, transversal
-- **État** : actif — lancé le 2026-10-25 par ORCH (vague 13)
+- **État** : livré sur la branche, en attente d'intégration — lancé le 2026-10-25 par ORCH (vague 13) ; réalisé 2026-10-25 (voir Journal)
 - **Source** : `CADRAGE_P3-RAPPELS.md` + `REVUE_P3-RAPPELS.md` ; RC-14, RC-15
 - **Estimation** [H] : 5-8 h d'agent.
 
@@ -35,9 +35,14 @@ Décision par défaut retenue (non bloquante) : table répliquée `checklist_ite
 
 2026-10-25 — Fiche écrite par ORCH (moment A ; mission corrigée par la contre-revue indépendante lorsqu'elle existe). Passages accordés (P-6) sur les fichiers de chantiers à l'arrêt ; P1a, P3a, P8a sont intégrées dans `claude/scr-integration` ; COM-1a est en cours et partage `catalog.ts`, `CONTRACTS.md`, `migrations-frozen.test.ts` : modifications en ajout seulement, la coordination résout les conflits d'ajout.
 
+2026-10-25 — P3b réalisé (session P3b). Module `checklists` (table répliquée `checklist_items`, portée projet, migration `checklists.0001_init` en dernier du registre), méthodes `checklist.list/add/toggle/rename/remove/move`, contrat `src/core/contracts/api/checklists.ts`, catalogue des droits, `recovery-fields`, libellé du Journal, bloc « Liste à cocher » + compteur dans `ItemEditor.tsx`, empreinte de migration figée, ligne `CONTRACTS.md`. Essais : `tests/integration/checklists.test.ts` (6), `tests/integration/checklists-deux-postes.test.ts` (1), `tests/e2e/checklist.spec.ts` (1). Détails et limites au compte rendu de la session.
+2026-10-25 — Écart de fiche relevé : le paragraphe « Mission » ci-dessus décrit le rappel de bureau (P3a, déjà intégré), pas la liste à cocher ; la mission appliquée est la « Mission CORRIGÉE P3b » de `REVUE_P3-RAPPELS.md` et la décision par défaut du même texte.
+
 ## Demandes au coordinateur
 
-(aucune)
+1. **Corriger le paragraphe « Mission »** de cette fiche (texte de P3a recopié par erreur).
+2. **Bloc d'interface dans `ItemEditor.tsx`** : `scripts/check-boundaries.mjs` interdit à `features/projects` d'importer un autre module d'interface ; le composant est donc écrit dans `ItemEditor.tsx` (seul point d'accroche attribué) et `src/renderer/features/checklists/` n'existe pas. Si la coordination préfère un point d'extension de fiche (`features/types.ts`), le composant pourra y être déplacé.
+3. **`partial-write.ts` non modifié** : un compte de portée partielle, même désigné sur l'action, ne peut pas cocher (refus par défaut, règle 8). L'ajouter à `DESIGNATED_WRITES` casserait l'essai de listes fermées `tests/unit/acces-lecture-seule-regle.test.ts` (fichier hors attribution) : décision du propriétaire à prendre (une personne désignée sur une action peut-elle cocher ses cases ?).
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 

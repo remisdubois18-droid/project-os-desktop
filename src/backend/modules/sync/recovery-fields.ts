@@ -282,6 +282,13 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   'ui.setStationPreferences': station('préférences de ce poste (`ui_station_preferences`), propres au poste'),
   'ui.publishTeamTemplate': none(),
   'ui.retireTeamTemplate': none(),
+  /* ------------------------------------------------------------ Listes à cocher (P3b, table répliquée `checklist_items`) */
+  'checklist.add': create('text'),
+  // `checklists/service.ts` : `text` écrit `trim`, rien si égal au texte en place (événement sans changements par clé).
+  'checklist.rename': whole(['text'], trim('text')),
+  'checklist.toggle': none(),
+  'checklist.remove': none(),
+  'checklist.move': none(),
 };
 
 /** Changement d'une opération (`sync_ops.changes`). */
