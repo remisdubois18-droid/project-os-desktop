@@ -7,6 +7,17 @@ C'est l'état de reprise si la session s'arrête.
 
 - **UC** : UC-08, UC-12, UC-19, UC-21, UC-36, UC-37, UC-38
 
+
+## Arrêt général du 2026-10-25 (note de reprise)
+
+Arrêt demandé par le propriétaire (relayé par la coordination le 2026-10-25) : aucune tranche en cours, rien de non commité,
+aucun agent actif. **SEC-1, SEC-2a à SEC-2g : intégrées** dans l'assemblage de la coordination. **SEC-3r** (SEC-3/SEC-4 refaits
+par domaine, REV-DR-11) : non commencée, attend le contrat G0 de la grille (UC08) et la validation du chiffrage Q-UC08-COUT.
+**Question ouverte au propriétaire** (liée à SEC-7) : le nom du fichier inscrit dans une ligne « déjà présent » d'un lot
+d'import laisse deviner qu'un document de ce titre existe ; faut-il aussi le masquer ? Restent chez d'autres sessions :
+D-SEC-1 (SD, `documents.importFile` en appel direct), D-SEC-5 (UC08, `history.list`). La session n'a créé aucun rappel
+programmé. Dernier état poussé : voir le journal de la branche `claude/chantier-sec-fuites-modules`.
+
 ## Reprise du 2026-10-23 (après la revue complète du propriétaire)
 
 - **SEC-1 intégrée** par la coordination (`e4b4f8d8`, suite complète verte). Fusion de la coordination `eb3b7ab0` (tête lue
