@@ -805,6 +805,11 @@ suivant) :
 - Mutations sur `2e18afff` (copie isolée, 38 nommées) : survivantes n03 (doublon de nom à sel différent) et n21 (document
   repris sous un nom voisin) → essais ajoutés ; n10 sans objet (la fenêtre ne sort plus rien) ; n23 (`nlink` du second nom)
   équivalente sous Linux. Essais : 70.
+- Mutations sur `2bd8c80b` (11 ciblées sur ces reprises, copie isolée) : 6 détectées d'emblée ; survivantes p02 (taille),
+  p03 (inscriptible), p11 (lien) dans la fenêtre des N, p08 (suivi d'un nom voisin non vérifié), p10 (budget de la
+  reprise) → essais ajoutés (`bf9b55de`). **Rejeu des 9 survivantes des deux séries** (p02, p03, p08, p10, p11, n03, n21,
+  n27, n28) avec les essais finaux : **9 sur 9 détectées**. Restent équivalentes sous Linux : m22/m23 (type et lien doublés
+  par la taille et `O_NOFOLLOW`), n23 (`nlink` du second nom). Essais : 76 ; suite « sauvegarde » : 369, verte.
 
 ### État de livraison des tranches (pour la coordination, 2026-10-25)
 
