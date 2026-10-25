@@ -354,3 +354,22 @@ et verdicts par ancienne décision : `docs/revue/droits-themes-2026-10-20.md`, `
 | REV-IA-3 | Le Journal suit la grille | Fuite du Journal de l'espace à fermer. |
 | REV-IA-4 | Simplifier la v1 des assistants | Plan AP à réduire. |
 | REV-IA-5 | Bloc a à d acté | Extensions à code désactivées sous Windows et macOS ; fichier = ligne Import, connexion = ligne administrateur ; « Utilisation de l'IA » ouverte à Admin et Responsable ; aucun prix estimé. |
+
+### Chiffrages et grille (questions de la coordination, 2026-10-25)
+
+Posées par la coordination le 2026-10-25 vers 07:40Z, options recommandées en premier ; réponses du propriétaire reprises telles
+qu'il les a choisies.
+
+| Id | Question (abrégée) | Réponse du propriétaire, mot pour mot | Effet |
+|---|---|---|---|
+| Q-UC08-COUT | Construire la grille des droits (Aucun / Voir / Modifier / « seulement ce qui le concerne », 9 modèles), 32 à 49 h d'agent ? | « Oui, dans l'ordre (Recommandé) » | UC08 construit G0 → G1a… : contrat, noyau, écran, puis conversion des espaces existants. |
+| Q-GRILLE-MOTS | Mots de la troisième case de la grille (au-delà de « Modifier ») | « Valider / Publier (Recommandé) » | « Valider » sur les éléments et les phases, « Publier » sur Méthodes ; clé `validate` (C-34). |
+| D-CH-1 | Ce que Carla (vue partielle) peut modifier depuis son PC en v1 | « Ses éléments et réunions (Recommandé) » | `sd-ECRIT-COPIE-a`, `-b`, `-c` (dépôt d'un document lié compris) ; créer ou supprimer depuis une copie après la v1. 19 à 30 cycles. |
+| D-CH-2 | Documents en équipe : que garde-t-on pour la sortie ? | « Version allégée (Recommandé) » | 77 à 117 cycles avant la sortie ; gros fichiers, modèles qui voyagent, packs, présence, coédition après (47 à 65). |
+| D-CH-3 | Façons de démarrer le serveur commun sans le logiciel (plusieurs choix possibles) | « Kit d'installation (Recommandé) » (seul choix coché) | `sd-HEBERGE` avec le kit seul ; ni installation du service par le logiciel, ni démarrage à l'ouverture de session. 6 à 9 cycles. |
+| D-CH-4 | Qui peut retirer un PC de l'équipe ? | « Admin et la personne (Recommandé) » | L'administrateur, et la personne pour ses propres PC (`sd-JETON-PC`, 4,5 à 7 cycles). |
+| D-CH-5 | Carla peut-elle mettre le nom de Bruno à la place du sien sur une action qu'elle fait avancer ? | « Oui, comme les autres champs (Recommandé) » | « Faire avancer » comprend les personnes nommées ; avertissement à l'écran ; historique gardé ; aucun droit par champ. |
+
+Chiffrage de SD (`docs/conception/propositions-2026-10-17/sync-documents-chiffrage-2026-10-23.md`) **validé** par ces réponses
+(plan de reprise, (e) 4) : avant la sortie, options retenues, environ 117,5 à 183,5 cycles [H], à recalculer par SD avec D-CH-3
+réduit au kit.
