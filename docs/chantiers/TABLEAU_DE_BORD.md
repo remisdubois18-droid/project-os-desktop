@@ -66,7 +66,19 @@ Autres points déjà ouverts (recadrage) : droits du N+1 (RC-23, lecture seule d
 | D2 | Demander de **régénérer** ; si la version précédente avait été **validée**, **garder une trace de cette première version** (historique conservé, jamais écrasé). |
 | D3 | Le compte rendu se **génère tout seul** à la clôture, en **brouillon** ; l'humain valide ensuite le contenu. |
 | D4 | **Les deux** : copie rangée dans la réunion + enregistrement à un chemin choisi (R-41). |
-| D5 | **PIL** fait l'export fichier (A5/A6), pas de nouvelle session. |
+| D5 | **À RECONFIRMER** : réponse donnée sur ma recommandation, qui ignorait que `PIL-CR` est mis de côté (voir correction ci-dessous). |
 
 Conséquence : A7 passe de « facultatif » à retenu (génération automatique en brouillon) ; A4 inclut la conservation de la version validée.
 Prochaine action de ORCH : revue indépendante des chevauchements CHV-1 à CHV-5, puis une session par chantier, A1 d'abord.
+
+## Correction après relecture des documents des sessions « architecture » et « essai » (2026-10-25)
+
+Relu en entier : `RECADRAGE` (RC-1 à RC-24), `PLAN_V1_RECADREE`, `ETAT_REEL`, `COMPARAISON_FPD_V19600`, `ESSAI_SEANCE_CR`. Je n'ai accès qu'à ce que ces sessions ont **écrit dans le dépôt**, pas à leurs conversations.
+
+1. **PIL-CR est mis de côté** (ETAT_REEL §C, PLAN_V1 « mis de côté », COMPARAISON : le lot séance + compte rendu « remplace `PIL-CR` »). Ma recommandation D5 « PIL fait l'export » était donc fausse. Le registre dit encore PIL : à corriger au moment A.
+2. **Mode de travail voulu** (COMPARAISON, « Comment la baisser ») : session neuve, modèle économique, effort moyen, une seule relecture ; ne pas réveiller les grosses sessions de domaine. Le tableau doit le respecter.
+3. **Le lot est aussi le « go » du plan v1** : `PLAN_V1_RECADREE` attend encore l'accord du propriétaire ; ce lot (essai RC-24) est le seul autorisé à démarrer. Budget visé : 4 à 7 % du quota (hypothèse), pas 8 à 12 %.
+4. **Chevauchement non vu avant** : le compte rendu est aussi une « communication » de l'espace Communications (plan v1, point 2). À séparer : ici la génération et la validation ; là le collage mis en forme.
+5. **Non décidés, hors de ce lot** : console de séance (4-6 %), diapositives (10-15 % ou plus), pack de méthode DSI, droits du N+1 (lecture seule décidée, RC-23).
+6. **À réutiliser** : la logique de la 1re version (`meeting-report-versioning.js`, 11 Ko) est dans l'archive FPD, hors dépôt, jamais exécutée ; à relire avant reprise.
+7. **Cohérent avec les réponses D2, D3** : la 1re version avait déjà brouillon 0.x puis validée 1.0, refus si les données ont changé, génération à la clôture.
