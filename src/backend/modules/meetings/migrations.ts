@@ -125,4 +125,15 @@ export const meetingsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'meetings.0004_minutes_source_fingerprint',
+    description: 'Réunions : empreinte de la source du brouillon de compte rendu (publication refusée si les données ont changé, SCR-A4)',
+    up(db) {
+      db.exec(`
+        -- Empreinte des données de la réunion à la génération du brouillon ; NULL : brouillon antérieur,
+        -- publié comme avant (sans contrôle). Les versions publiées (meeting_minutes) ne sont pas touchées.
+        ALTER TABLE meeting_minutes_drafts ADD COLUMN source_fingerprint TEXT;
+      `);
+    },
+  },
 ];
