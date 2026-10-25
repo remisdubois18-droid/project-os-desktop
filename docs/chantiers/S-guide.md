@@ -27,7 +27,7 @@
 
 ## Fichiers attribués (seuls modifiables)
 
-- `docs/guide/**`
+- `docs/guide/**` — uniquement hors des fichiers cédés à SCR-G / SCR-A1c le 2026-10-25 (passage accordé par ORCH, P-6 ; chantier à l'arrêt sans commit non intégré sur ces fichiers ; à prévenir à la reprise)
 - `docs/chantiers/S-guide.md`
 
 ## Demandes au coordinateur

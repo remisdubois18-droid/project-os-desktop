@@ -3,8 +3,9 @@
  * Aucune exécution de code arbitraire : seules les opérations du contrat sont reconnues.
  */
 import type { FieldValue, FieldValues } from '../contracts/entities';
-import type { Condition, FieldDef, Scalar } from '../contracts/method';
+import type { Condition, FieldDef, LinkedCondition, MethodDefinition, Scalar } from '../contracts/method';
 import { isEmpty } from './fields';
+import { findState, findType, findWorkflow } from './method-model';
 
 export interface ConditionSubject {
   title: string;
@@ -25,6 +26,99 @@ export interface ConditionContext {
   fields?: FieldDef[];
   /** Libellés d'états (pour `state`). */
   stateLabels?: Record<string, string>;
+  /**
+   * Objets liés à l'objet évalué, fournis par l'appelant (le noyau n'accède pas à la base) ; requis par la condition
+   * `linked`. Absent, ou résultat `null` : la condition ne peut pas être évaluée ici et échoue (jamais un passage silencieux).
+   */
+  linked?: LinkedResolver;
+}
+
+/** Objets liés d'un type donné, avec de quoi écrire des messages lisibles. */
+export interface LinkedResult {
+  objects: ConditionSubject[];
+  typeLabel: string;
+  pluralLabel: string;
+  stateLabels: Record<string, string>;
+  fields: FieldDef[];
+}
+export type LinkedResolver = (query: Pick<LinkedCondition, 'typeKey' | 'via' | 'states'>) => LinkedResult | null;
+
+/** Objet candidat à être « lié » : tout objet du projet, supprimés compris (ils sont ignorés). */
+export interface LinkedCandidate {
+  id: string;
+  typeKey: string;
+  title: string;
+  state: string | null;
+  fields: FieldValues;
+  deletedAt: string | null;
+}
+export interface LinkedLink {
+  fromId: string;
+  toId: string;
+  kind: string;
+}
+
+/**
+ * Résolveur d'objets liés à `sourceId` à partir des objets et liens du projet (règle unique pour les trois appelants de
+ * `checkTransition`). Un lien compte dans un sens ou dans l'autre ; un champ `reference` de l'objet lié vers la source
+ * est l'autre manière de relier. `links` absent : la voie « lien » est indisponible (`null`), pas « aucun lien ».
+ */
+export function linkedResolver(
+  def: MethodDefinition,
+  sourceId: string | null,
+  pool: { items: readonly LinkedCandidate[]; links?: readonly LinkedLink[] | undefined },
+): LinkedResolver {
+  return (q) => {
+    const type = findType(def, q.typeKey);
+    if (!type) return null;
+    const workflow = findWorkflow(def, q.typeKey);
+    let ids: Set<string> | null = null;
+    if ('link' in q.via) {
+      if (!pool.links) return null;
+      ids = new Set<string>();
+      for (const l of pool.links) {
+        if (l.kind !== q.via.link) continue;
+        if (l.fromId === sourceId) ids.add(l.toId);
+        else if (l.toId === sourceId) ids.add(l.fromId);
+      }
+    }
+    const reference = 'reference' in q.via ? q.via.reference : null;
+    const objects = pool.items
+      .filter((i) => i.typeKey === q.typeKey && !i.deletedAt && sourceId !== null && i.id !== sourceId)
+      .filter((i) => (ids ? ids.has(i.id) : i.fields[reference!] === sourceId))
+      .filter((i) => !q.states || (i.state !== null && q.states.includes(i.state)))
+      .map((i) => ({ title: i.title, state: i.state, fields: i.fields, category: findState(workflow, i.state)?.category ?? null }));
+    return {
+      objects,
+      typeLabel: type.label,
+      pluralLabel: type.pluralLabel,
+      stateLabels: Object.fromEntries((workflow?.states ?? []).map((st) => [st.key, st.label])),
+      fields: type.fields,
+    };
+  };
+}
+
+function evaluateLinked(cond: LinkedCondition, ctx: ConditionContext): ConditionResult {
+  const res = ctx.linked?.({ typeKey: cond.typeKey, via: cond.via, states: cond.states });
+  if (!res) return { ok: false, reasons: ['Les objets liés ne peuvent pas être vérifiés ici : la condition n’est évaluée qu’à la transition d’un objet existant.'] };
+  const states = cond.states?.map((k) => res.stateLabels[k] ?? k).join(' ou ');
+  const where = states ? ` à l’état « ${states} »` : '';
+  const objects = (k: number) => `${k === 1 ? 'objet' : 'objets'} « ${res.typeLabel} »`;
+  const out = (n: number, reason: string): ConditionResult => ({ ok: false, reasons: [cond.message ? cond.message.replaceAll('{n}', String(n)) : reason] });
+  const n = res.objects.length;
+  switch (cond.require) {
+    case 'none':
+      return n === 0 ? { ok: true, reasons: [] } : out(n, `Il ne doit rester aucun objet « ${res.typeLabel} »${where} lié (${n} trouvé${n > 1 ? 's' : ''}).`);
+    case 'min':
+      return n >= cond.count ? { ok: true, reasons: [] } : out(n, `Il faut au moins ${cond.count} ${objects(cond.count)}${where} lié${cond.count > 1 ? 's' : ''} (${n} trouvé${n > 1 ? 's' : ''}).`);
+    case 'filled': {
+      const bad = res.objects.filter((o) => isEmpty(valueOf(o, cond.field)));
+      const label = labelOf(cond.field, { fields: res.fields });
+      return bad.length === 0
+        ? { ok: true, reasons: [] }
+        : out(bad.length, `Le champ « ${label} » est à renseigner sur ${bad.length} ${objects(bad.length)}${where} : ${bad.slice(0, 3).map((o) => `« ${o.title} »`).join(', ')}${bad.length > 3 ? '…' : ''}.`);
+    }
+  }
 }
 
 function valueOf(subject: ConditionSubject, field: string): FieldValue | undefined {
@@ -96,6 +190,8 @@ export function evaluateCondition(cond: Condition, subject: ConditionSubject, ct
       const r = evaluateCondition(cond.condition, subject, ctx);
       return r.ok ? fail('Une condition d’exclusion est remplie.') : { ok: true, reasons: [] };
     }
+    case 'linked':
+      return evaluateLinked(cond, ctx);
     case 'filled':
       return isEmpty(valueOf(subject, cond.field))
         ? fail(`Le champ « ${labelOf(cond.field, ctx)} » doit être renseigné.`)
@@ -155,6 +251,8 @@ export function conditionFields(cond: Condition): string[] {
       return cond.conditions.flatMap(conditionFields);
     case 'not':
       return conditionFields(cond.condition);
+    case 'linked':
+      return []; // les champs cités (`filled`) sont ceux du type lié, pas de l'objet évalué
     default:
       return 'otherField' in cond ? [cond.field, cond.otherField] : [cond.field];
   }

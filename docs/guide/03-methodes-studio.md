@@ -12,7 +12,7 @@ Cas d’usage : UC-07 à UC-14. [Retour au sommaire](README.md)
 | Simulation — UC-12 | Vérifié sous Linux (e2e `studio.spec.ts`) |
 | Publication, versions, dépréciation, packs de méthode — UC-13 | Vérifié sous Linux (e2e `studio.spec.ts`, `method-deprecation.spec.ts`) |
 | Packs d’éléments (workflows, formulaires) — UC-13 | Vérifié sous Linux (e2e `packs.spec.ts`) ; dernière relance levée selon `STATUS.md` (« relance 5 intégrée le 2026-09-30 (levée) ») ; **limites** : « aucune e2e n’installe une vraie extension qui apporte un pack (MC11-G-3) » ; « chemin absolu du fichier encore écrit dans l’historique d’un import fait par la personne (MC11-G-2, relance de G) » |
-| Blocs de modules Risques, Budget, Réunions | Vérifié sous Linux (e2e `studio-2.spec.ts`) |
+| Blocs de modules Risques, Budget, Réunions | Vérifié sous Linux (e2e `studio-2.spec.ts`) ; conditions « objets liés » et sections « liste d’objets » : décrites d’après le code de l’écran, parcours non rejoué à l’écran pour ce texte |
 | Migration d’un projet vers une nouvelle version — UC-14 | Vérifié sous Linux (e2e `migration.spec.ts`) |
 | Passage d’un projet à une copie de sa méthode — UC-14 (stu-T4) | Intégré le 2026-10-25, non fini (REP-20261025-POINT-0534 : modèles de documents de l’ancienne méthode, STU-5 b ; droit « voir tout le projet » non exigé, STU-19) ; e2e `stu-migration-copie.spec.ts` sous Linux ; reprise du tableau de bord personnel (stu-T4-c) : branche STU, non intégrée |
 | Brouillon modifié ailleurs : jamais écrasé en silence, choix proposé (stu-T5a, sur un poste) | Intégré le 2026-10-25 (REP-20261025-POINT-0534) ; e2e `stu-brouillon-conflit.spec.ts` sous Linux (l’écriture « ailleurs » y est simulée : sur un poste, aucun parcours ne modifie aujourd’hui un brouillon ouvert) ; **limite** : entre deux PC, aucun choix n’est proposé et les deux PC peuvent garder des versions différentes du brouillon |
@@ -113,6 +113,23 @@ dans la méthode puis librement modifiable. Ces modèles sont des propositions, 
 
 ![Modèle de workflow copié](images/ec37-01-modele-copie.webp)
 
+### Conditions sur les objets liés
+
+Sous les conditions d’une transition, le bloc **Objets liés** pose une règle sur *d’autres* objets reliés à celui qui change
+d’état. Exemple : pas de clôture d’une réunion tant qu’il reste une réserve bloquante ouverte. **Ajouter une condition
+sur les objets liés** puis :
+
+- **Type d’objet lié** (réserve, action…, selon les types de votre méthode) ;
+- **Relié par** : un lien (genre de lien à indiquer) ou un champ « référence » de l’objet lié ;
+- **Règle** : « aucun objet ne doit être dans ces états », « au moins un nombre d’objets » (**Nombre minimum**) ou « chaque
+  objet a un champ renseigné » (**Champ à renseigner**) ;
+- **États des objets liés** (aucun coché : tous) ;
+- **Message d’explication** (« {n} » est remplacé par le nombre d’objets concernés).
+
+Quand la condition n’est pas remplie, la transition est refusée avec ce message ; si elle est dérogeable, **Déroger…**
+reste possible avec une justification. Les types, états et genres de lien sont ceux de **votre** méthode : le noyau n’en
+impose aucun.
+
 ## Contrôles et dérogations
 
 Un **contrôle** empêche une saisie incohérente (par exemple « L’échéance ne peut pas précéder la date de début. ») ou
@@ -136,6 +153,19 @@ l’exemple recommandé** remplit des valeurs marquées « Valeurs d’exemple n
 adapter. Les seuils incohérents sont refusés.
 
 ![Module Risques](images/studio2-03-risques.webp)
+
+### Sections de compte rendu qui listent des objets
+
+Dans le bloc **Réunions**, chaque type de réunion a ses **Sections du compte rendu**. Pour une section, la **Nature**
+« Liste d’objets d’un type » fait lister dans le compte rendu les objets d’un type de votre méthode. Réglez :
+
+- **Type d’objet listé** ;
+- **États retenus** (aucun coché : tous les états) ;
+- **Champs affichés dans la ligne du compte rendu** : ceux que vous cochez sont ajoutés à la ligne de chaque objet, avec leur libellé ;
+- **Genre de lien** (facultatif) : vide, la section reprend les objets de l’ordre du jour de la réunion ; sinon, ceux reliés par ce genre de lien.
+
+Changer le type remet à zéro les états et champs choisis. Une section de cette nature sans type est refusée.
+Les objets saisis en séance (chapitre [Réunions](09-reunions-enregistrements.md)) rejoignent l’ordre du jour et donc ces listes.
 
 ## Simuler
 

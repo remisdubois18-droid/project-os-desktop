@@ -3,13 +3,14 @@
  * publié en version figée ; une correction publiée crée une nouvelle version motivée.
  */
 import { useState } from 'react';
-import type { MeetingDetail, MinutesDraft } from '../../../core/contracts/api/meetings';
+import type { MeetingDetail, MinutesDraft, MinutesVersion } from '../../../core/contracts/api/meetings';
 import { changedSections } from '../../../core/meetings/minutes';
 import { call } from '../../api/client';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, formatDateTime } from '../../components/ui';
 import { clearLocalCopy, readLocalCopy, useRunner, writeLocalCopy, type LocalCopy } from './common';
 import { RecoveredBanner } from './RecoveredBanner';
 import { plural } from '../../components/text';
+import { useToast } from '../../components/toast';
 
 const CHANGE_LABELS = { modified: 'modifiée', added: 'ajoutée', removed: 'retirée' } as const;
 
@@ -88,6 +89,12 @@ function DraftEditor({ detail, draft }: { detail: MeetingDetail; draft: MinutesD
             : 'Le brouillon reste corrigeable jusqu’à sa publication.'}
       </p>
       <ErrorBanner error={error} />
+      {draft.sourceChanged === true && editable && (
+        <div className="meetings-confirm" role="alert" data-source-changed>
+          Données modifiées depuis la génération du brouillon : la publication est refusée tant que le compte rendu n’est pas régénéré. Utilisez « Régénérer à partir de la réunion »
+          {last ? ` ; la version ${last.version} publiée reste conservée` : ''}.
+        </div>
+      )}
       {recovered && editable && (
         <RecoveredBanner
           what={`corrections du compte rendu (${plural(Object.keys(recovered.bodies).length, 'section', 'sections')})`}
@@ -153,12 +160,12 @@ function DraftEditor({ detail, draft }: { detail: MeetingDetail; draft: MinutesD
             )}
           </div>
           <div className="meetings-publish">
-            {isCorrection && (
+            {isCorrection && !nothingToPublish && (
               <FormField label="Motif de la correction" htmlFor="meetings-min-reason" required hint={`La version ${nextVersion - 1} reste consultable telle quelle.`}>
                 <input id="meetings-min-reason" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={2000} />
               </FormField>
             )}
-            <Button variant="primary" disabled={busy || nothingToPublish || (isCorrection && !reason.trim())} onClick={() => void publish()}>
+            <Button variant="primary" disabled={busy || nothingToPublish || draft.sourceChanged === true || (isCorrection && !reason.trim())} onClick={() => void publish()}>
               Publier la version {nextVersion}
             </Button>
           </div>
@@ -168,10 +175,54 @@ function DraftEditor({ detail, draft }: { detail: MeetingDetail; draft: MinutesD
   );
 }
 
+/** Export d'une version publiée (SCR-A5) : copie rangée dans la réunion, ou fichier à un emplacement choisi hors de l'espace (R-41). */
+function VersionExport({ detail, version }: { detail: MeetingDetail; version: MinutesVersion }) {
+  const { run, error, busy } = useRunner();
+  const toast = useToast();
+  const meetingId = detail.meeting.id;
+  const [format, setFormat] = useState<'html' | 'docx'>('html');
+  const docx = format === 'docx';
+  const store = () => run(() => call('meetings.exportMinutes', { meetingId, version: version.version, format }), (r) => `Copie rangée dans la réunion : ${r.fileName}`);
+  const saveAs = async () => {
+    const r = await run(
+      async () => {
+        const target = await call('shell.chooseSaveTarget', {
+          title: `Enregistrer le compte rendu (version ${version.version})`,
+          defaultPath: `CR-${detail.meeting.ref}-v${version.version}.${format}`,
+          filters: [docx ? { name: 'Document Word (DOCX)', extensions: ['docx'] } : { name: 'Page web (HTML)', extensions: ['html'] }],
+        });
+        if (!target) return null;
+        return call('meetings.exportMinutes', { meetingId, version: version.version, format, targetPath: target.path, overwrite: target.replaceConfirmed });
+      },
+    );
+    if (r) toast.success(`Compte rendu enregistré : ${r.written?.path ?? r.fileName}`);
+  };
+  return (
+    <div className="meetings-version-export">
+      <label>
+        Format{' '}
+        <select value={format} onChange={(e) => setFormat(e.target.value === 'docx' ? 'docx' : 'html')} disabled={busy}>
+          <option value="html">Page web (HTML)</option>
+          <option value="docx">Document Word (DOCX)</option>
+        </select>
+      </label>{' '}
+      <Button disabled={busy || !detail.editable.content} onClick={() => void store()}>
+        Ranger dans la réunion
+      </Button>{' '}
+      <Button disabled={busy} onClick={() => void saveAs()}>
+        Enregistrer sous…
+      </Button>
+      <ErrorBanner error={error} />
+    </div>
+  );
+}
+
 export function MinutesPanel({ detail }: { detail: MeetingDetail }) {
   const { run, error, busy } = useRunner();
   const draft = detail.minutesDraft;
   const versions = [...detail.minutesVersions].reverse();
+  // Le brouillon est généré à la clôture par le crochet du module (SCR-A2b) ; en cas d'échec, le bouton « Générer le
+  // brouillon » ci-dessous relance.
   return (
     <div className="meetings-minutes">
       {draft ? (
@@ -208,6 +259,7 @@ export function MinutesPanel({ detail }: { detail: MeetingDetail }) {
                   <p className="meetings-pre">{s.body}</p>
                 </div>
               ))}
+              <VersionExport detail={detail} version={v} />
             </details>
           ))
         )}

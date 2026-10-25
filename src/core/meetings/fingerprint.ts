@@ -1,0 +1,50 @@
+/**
+ * Empreinte de la source d'un compte rendu (UC-32) : résume les données de la réunion dont le brouillon est tiré
+ * (participants et présences, ordre du jour, notes, propositions, objets des sections `items`). Calculée à la
+ * génération puis à la publication : si elle diffère, le brouillon est périmé et la publication est refusée.
+ * Pure et déterministe ; le hachage est injecté (le noyau n'a pas accès aux modules de hachage du backend).
+ * Ne pas confondre avec la somme de contrôle du texte publié.
+ */
+import type { MinutesInput } from './minutes';
+import { canonicalJson } from '../domain/canonical';
+
+const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+const sortedBy = <T>(list: T[], key: (t: T) => string): T[] => [...list].sort((a, b) => cmp(key(a), key(b)));
+
+type ItemLike = NonNullable<MinutesInput['sectionItems']> extends Map<string, (infer I)[]> ? I : never;
+const itemSource = (i: ItemLike) => ({ id: i.id, ref: i.ref, typeKey: i.typeKey, title: i.title, state: i.state, fields: i.fields, deleted: !!i.deletedAt });
+
+/** Données normalisées de la source, indépendantes de l'ordre d'insertion non significatif. */
+export function minutesSourceSnapshot(input: MinutesInput): unknown {
+  return {
+    meetingType: input.meetingType.key,
+    // Présences : l'ordre d'affichage n'est pas significatif, le contenu l'est.
+    participants: sortedBy(
+      input.participants.map((p) => ({ name: p.name, role: p.role, attendance: p.attendance })),
+      (p) => `${p.name}\u0000${p.role ?? ''}\u0000${p.attendance}`,
+    ),
+    // Ordre du jour : l'ordre des points est significatif (numérotation du compte rendu).
+    agenda: [...input.agenda].sort((a, b) => a.position - b.position).map((p) => ({ title: p.title, itemId: p.itemId, notes: p.notes, uncertain: p.uncertain })),
+    generalNotes: input.generalNotes,
+    proposals: sortedBy(input.proposals, (p) => p.id).map((p) => ({
+      id: p.id,
+      status: p.status,
+      targetTypeKey: p.targetTypeKey,
+      payload: p.payload,
+      sourceExcerpt: p.sourceExcerpt,
+      decidedBy: p.decidedBy,
+      decisionNote: p.decisionNote,
+      resultItemId: p.resultItemId,
+    })),
+    resultItems: sortedBy([...input.resultItems.values()], (i) => i.id).map(itemSource),
+    sectionItems: sortedBy([...(input.sectionItems ?? new Map<string, ItemLike[]>()).entries()], ([k]) => k).map(([key, items]) => ({
+      key,
+      items: sortedBy(items, (i) => i.id).map(itemSource),
+    })),
+  };
+}
+
+/** Empreinte (texte hexadécimal choisi par `hash`) de la source du compte rendu. */
+export function fingerprintMinutesSource(input: MinutesInput, hash: (canonicalText: string) => string): string {
+  return hash(canonicalJson(minutesSourceSnapshot(input)));
+}

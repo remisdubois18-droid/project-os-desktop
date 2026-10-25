@@ -4,12 +4,12 @@
  * (notes), ce qui a été validé par un humain, ce qui reste proposé et les points incertains.
  * Le brouillon reste corrigeable avant publication.
  */
-import type { AgendaPoint, MeetingTypeConfig, MinutesSection, MinutesSectionKind, Participant } from '../contracts/api/meetings';
+import type { AgendaPoint, MeetingTypeConfig, MinutesSection, MinutesSectionConfig, Participant } from '../contracts/api/meetings';
 import type { Item, Proposal } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { formatDateFr, isIsoDate } from '../domain/dates';
 import { displayValue } from '../domain/fields';
-import { findType, roleField, roleValue } from '../domain/method-model';
+import { findState, findType, findWorkflow, roleField, roleValue } from '../domain/method-model';
 
 export const EMPTY_SECTION = 'Aucun élément.';
 
@@ -24,6 +24,8 @@ export interface MinutesInput {
   proposals: Proposal[];
   /** Objets créés par acceptation (par identifiant). */
   resultItems: Map<string, Item>;
+  /** Pour chaque section `items` (par clé de section) : objets du projet reliés à la réunion, déjà lus avec les droits du compte. */
+  sectionItems?: Map<string, Item[]> | undefined;
 }
 
 const indent = (text: string) =>
@@ -70,7 +72,47 @@ function participantsBody(participants: Participant[]): string {
   return lines.join('\n');
 }
 
-function sectionBody(kind: MinutesSectionKind, input: MinutesInput): string {
+/**
+ * Champs choisis par la section (`items.fields`), en « libellé : valeur » dans l'ordre configuré. Un champ inconnu du
+ * type, vide ou déjà donné par un rôle (responsable, échéance, date) est ignoré : jamais deux fois la même valeur.
+ */
+function chosenFacts(method: MethodDefinition, item: Item, keys: string[] | undefined, already: Set<string>): string[] {
+  const type = findType(method, item.typeKey);
+  const parts: string[] = [];
+  for (const key of keys ?? []) {
+    const f = type?.fields.find((x) => x.key === key);
+    const v = item.fields[key];
+    if (!f || already.has(key) || v === undefined || v === null || v === '' || (Array.isArray(v) && v.length === 0)) continue;
+    parts.push(`${f.label} : ${displayValue(f, v)}`);
+  }
+  return parts;
+}
+
+/** Ligne d'un objet d'une section `items` : référence, titre, faits clés, champs choisis, état. */
+function itemLine(method: MethodDefinition, item: Item, fields?: string[]): string {
+  const state = findState(findWorkflow(method, item.typeKey), item.state)?.label ?? item.state;
+  const type = findType(method, item.typeKey);
+  const byRole = new Set((['assignee', 'due', 'date'] as const).flatMap((r) => (roleField(type, r) ? [roleField(type, r)!.key] : [])));
+  const parts = [...keyFactsParts(method, item.typeKey, item.fields), ...chosenFacts(method, item, fields, byRole)];
+  return `- ${item.ref} ${item.title}${parts.length ? ` (${parts.join(', ')})` : ''}${state ? ` — état : ${state}` : ''}`;
+}
+
+const byRef = (a: Item, b: Item) => a.ref.localeCompare(b.ref, 'fr', { numeric: true });
+
+/** Objets du type visé (et des états retenus, tous si absent), triés par référence. */
+function itemsBody(section: MinutesSectionConfig, input: MinutesInput): string {
+  const opts = section.items;
+  if (!opts) return '';
+  const states = opts.states?.length ? new Set(opts.states) : null;
+  return (input.sectionItems?.get(section.key) ?? [])
+    .filter((i) => i.typeKey === opts.typeKey && !i.deletedAt && (!states || (i.state !== null && states.has(i.state))))
+    .sort(byRef)
+    .map((i) => itemLine(input.method, i, opts.fields))
+    .join('\n');
+}
+
+function sectionBody(section: MinutesSectionConfig, input: MinutesInput): string {
+  const kind = section.kind;
   const { method, agenda } = input;
   const typeLabel = (key: string) => findType(method, key)?.label ?? key;
   switch (kind) {
@@ -112,12 +154,14 @@ function sectionBody(kind: MinutesSectionKind, input: MinutesInput): string {
         .join('\n');
     case 'free':
       return '';
+    case 'items':
+      return itemsBody(section, input);
   }
 }
 
 export function buildMinutes(input: MinutesInput): MinutesSection[] {
   return input.meetingType.sections.map((s) => {
-    const body = sectionBody(s.kind, input);
+    const body = sectionBody(s, input);
     return { key: s.key, kind: s.kind, title: s.title, body: body || (s.kind === 'free' ? '' : EMPTY_SECTION) };
   });
 }

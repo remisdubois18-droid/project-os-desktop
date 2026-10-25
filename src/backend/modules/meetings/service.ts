@@ -34,14 +34,16 @@ import { PosError } from '../../../core/contracts/errors';
 import type { MethodDefinition, ObjectTypeDef, StateCategory } from '../../../core/contracts/method';
 import { toIsoDate } from '../../../core/domain/dates';
 import { portableFileName } from '../../../core/domain/archive-paths';
-import { findType, stateCategory, typesWithTrait } from '../../../core/domain/method-model';
+import { findType, findWorkflow, stateCategory, typesWithTrait } from '../../../core/domain/method-model';
+import { isDerogableTransition, unqualifiedAttendanceReason, unqualifiedAttendees } from '../../../core/meetings/closure';
 import { buildGuestDocument } from '../../../core/meetings/guest';
 import { mergeMinutesSections } from '../../../core/meetings/merge';
-import { buildMinutes } from '../../../core/meetings/minutes';
+import { fingerprintMinutesSource } from '../../../core/meetings/fingerprint';
+import { buildMinutes, type MinutesInput } from '../../../core/meetings/minutes';
 import { buildPreparation, meetingDate } from '../../../core/meetings/preparation';
 import { meetingTypeOf, resolveMeetingsConfig } from '../../../core/meetings/config';
 import { proposalAlerts } from '../../../core/meetings/similarity';
-import { checksumOf } from '../../util/hash';
+import { checksumOf, sha256 } from '../../util/hash';
 import { parseJson } from '../../util/json';
 import { assertAcceptance } from '../core/proposals';
 import type { FilesPort } from '../types';
@@ -104,6 +106,7 @@ interface DraftRow {
   updated_at: string;
   updated_by: string;
   rev: number;
+  source_fingerprint: string | null;
 }
 interface MinutesRow {
   id: string;
@@ -157,6 +160,8 @@ const toDraft = (r: DraftRow): MinutesDraft => ({
   updatedAt: r.updated_at,
   updatedBy: r.updated_by,
   rev: Number(r.rev),
+  sourceFingerprint: r.source_fingerprint ?? null,
+  sourceChanged: false,
 });
 const toVersion = (r: MinutesRow): MinutesVersion => ({
   id: r.id,
@@ -484,7 +489,7 @@ export class MeetingService {
       attachments: this.attachments(meetingId),
       proposals: this.meetingProposals(c),
       produced: this.produced(c),
-      minutesDraft: this.draft(meetingId),
+      minutesDraft: this.draftWithFreshness(c, meetingId),
       minutesVersions: this.versions(meetingId),
     };
   }
@@ -1178,50 +1183,139 @@ export class MeetingService {
     for (const r of revs.slice(MeetingService.MINUTES_BASE_KEEP)) mem.delete(r);
   }
 
+  /**
+   * Objets reliés à la réunion pour chaque section `items` (lien réunion → objet, genre configuré ou
+   * `AGENDA_LINK_KIND`), lus par les opérations publiques avec les droits du compte.
+   */
+  private linkedItemsBySection(c: { project: Project; meeting: Item }, meetingType: MeetingTypeConfig): Map<string, Item[]> {
+    const out = new Map<string, Item[]>();
+    const links = new Map<string, Set<string>>();
+    for (const sec of meetingType.sections) {
+      if (sec.kind !== 'items' || !sec.items) continue;
+      const kind = sec.items.linkKind ?? AGENDA_LINK_KIND;
+      if (!links.has(kind)) {
+        const ids = this.s.links.list({ projectId: c.project.id, itemId: c.meeting.id, kind }).filter((l) => l.fromId === c.meeting.id).map((l) => l.toId);
+        links.set(kind, new Set(ids));
+      }
+      const ids = [...links.get(kind)!];
+      out.set(sec.key, ids.length ? this.s.items.list({ projectId: c.project.id, ids, typeKeys: [sec.items.typeKey] }) : []);
+    }
+    return out;
+  }
+
+  /** Données de la réunion dont le brouillon est tiré : source unique de la génération et de l'empreinte. */
+  private minutesInput(c: MeetingContext, meetingType: MeetingTypeConfig, generalNotes: string): MinutesInput {
+    const meetingId = c.meeting.id;
+    const proposals = this.s.proposals.list({ projectId: c.project.id, sourceKind: MEETING_SOURCE_KIND, sourceId: meetingId });
+    const resultItems = new Map<string, Item>();
+    for (const p of proposals) {
+      const item = p.resultItemId ? this.safeItem(p.resultItemId) : null;
+      if (item) resultItems.set(item.id, item);
+    }
+    return {
+      method: c.def,
+      meetingType,
+      meeting: c.meeting,
+      agenda: this.agenda(meetingId),
+      participants: this.participants(meetingId),
+      generalNotes,
+      proposals,
+      resultItems,
+      sectionItems: this.linkedItemsBySection(c, meetingType),
+    };
+  }
+
+  /** Brouillon avec l'indicateur « données modifiées depuis la génération » pour l'écran. */
+  private draftWithFreshness(c: MeetingContext, meetingId: string): MinutesDraft | null {
+    const draft = this.draft(meetingId);
+    return draft ? { ...draft, sourceChanged: this.draftSourceChanged(c, draft) } : null;
+  }
+
+  /** Brouillon périmé : les données de la réunion ont changé depuis sa génération (`false` sans empreinte : brouillon ancien). */
+  private draftSourceChanged(c: MeetingContext, draft: MinutesDraft): boolean {
+    if (!draft.sourceFingerprint) return false;
+    const meetingType = this.meetingTypeFor(c);
+    const input = this.minutesInput(c, meetingType, this.details(c.meeting.id)?.general_notes ?? '');
+    return fingerprintMinutesSource(input, sha256) !== draft.sourceFingerprint;
+  }
+
+  /**
+   * Contrôle de clôture propre aux réunions (UC-30) : passage d'une réunion à un état « terminé » refusé tant que des
+   * participants ont une présence non qualifiée, sauf dérogation motivée si la transition est dérogeable. Lecture seule,
+   * appelée avant `items.transition` (crochet `guardApi`) ; ne concerne ni les autres objets ni les autres états.
+   */
+  assertClosureAllowed(itemId: string, to: string, derogationReason?: string): void {
+    let c: MeetingContext;
+    try {
+      c = this.context(itemId);
+    } catch {
+      return; // pas une réunion, ou introuvable : le noyau répond lui-même
+    }
+    if (stateCategory(c.def, c.meeting.typeKey, to) !== 'done') return;
+    const reason = unqualifiedAttendanceReason(unqualifiedAttendees(this.participants(itemId)));
+    if (!reason) return;
+    const derogable = isDerogableTransition(findWorkflow(c.def, c.meeting.typeKey), c.meeting.state ?? '', to);
+    if (derogable && derogationReason?.trim()) return;
+    // Le message porte déjà la phrase complète : `reasons` vide, sinon la bannière l'affiche deux fois (E3-1).
+    throw new PosError('TRANSITION_BLOCKED', reason, { reasons: [], derogable });
+  }
+
+  /**
+   * Brouillon automatique à la clôture (D3, SCR-A2b) : appelé dans la transaction de `items.transition`, donc rejoué
+   * avec elle. Rien si l'objet n'est pas une réunion, si `to` n'est pas « tenue » (catégorie `done`), ou s'il existe
+   * déjà un brouillon ou une version (pas de doublon, clé `meeting_id`). Un échec n'annule que ce sous-`tx` : la
+   * clôture reste valide, l'événement `minutes_generation_failed` le dit, le bouton « Générer » relance.
+   */
+  generateMinutesOnClosure(meetingId: string, to: string): void {
+    let c: MeetingContext;
+    try {
+      c = this.context(meetingId);
+    } catch {
+      return; // pas une réunion
+    }
+    if (stateCategory(c.def, c.meeting.typeKey, to) !== 'done') return;
+    if (this.draft(meetingId) || this.versions(meetingId).length > 0) return;
+    try {
+      this.generateMinutes(meetingId);
+    } catch (e) {
+      const reason = e instanceof Error ? e.message : String(e);
+      this.record(c, 'minutes_generation_failed', `Le brouillon du compte rendu n’a pas pu être généré à la clôture (${reason}). Utilisez « Générer le brouillon ».`, { reason });
+    }
+  }
+
   generateMinutes(meetingId: string): MinutesDraft {
     return this.s.tx(() => {
       const c = this.context(meetingId);
       this.assertContentWritable(c);
       const details = this.ensureDetails(c);
       const meetingType = this.meetingTypeFor(c);
-      const proposals = this.s.proposals.list({ projectId: c.project.id, sourceKind: MEETING_SOURCE_KIND, sourceId: meetingId });
-      const resultItems = new Map<string, Item>();
-      for (const p of proposals) {
-        const item = p.resultItemId ? this.safeItem(p.resultItemId) : null;
-        if (item) resultItems.set(item.id, item);
-      }
-      const sections = buildMinutes({
-        method: c.def,
-        meetingType,
-        meeting: c.meeting,
-        agenda: this.agenda(meetingId),
-        participants: this.participants(meetingId),
-        generalNotes: details.general_notes,
-        proposals,
-        resultItems,
-      });
+      const input = this.minutesInput(c, meetingType, details.general_notes);
+      const sections = buildMinutes(input);
+      const fingerprint = fingerprintMinutesSource(input, sha256);
       const now = this.s.now();
       const existing = this.draft(meetingId);
       if (existing) {
         this.rememberMinutesBase(meetingId, existing.rev, existing.sections);
         this.s.db.run(
-          'UPDATE meeting_minutes_drafts SET meeting_type = ?, sections = ?, generated_at = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE meeting_id = ?',
+          'UPDATE meeting_minutes_drafts SET meeting_type = ?, sections = ?, generated_at = ?, updated_at = ?, updated_by = ?, source_fingerprint = ?, rev = rev + 1 WHERE meeting_id = ?',
           meetingType.key,
           JSON.stringify(sections),
           now,
           now,
           this.s.actor.name,
+          fingerprint,
           meetingId,
         );
       } else {
         this.s.db.run(
-          'INSERT INTO meeting_minutes_drafts (meeting_id, meeting_type, sections, generated_at, updated_at, updated_by, rev) VALUES (?, ?, ?, ?, ?, ?, 1)',
+          'INSERT INTO meeting_minutes_drafts (meeting_id, meeting_type, sections, generated_at, updated_at, updated_by, source_fingerprint, rev) VALUES (?, ?, ?, ?, ?, ?, ?, 1)',
           meetingId,
           meetingType.key,
           JSON.stringify(sections),
           now,
           now,
           this.s.actor.name,
+          fingerprint,
         );
       }
       this.record(c, 'minutes_generated', `Brouillon du compte rendu généré (${meetingType.label})`);
@@ -1351,6 +1445,11 @@ export class MeetingService {
       this.assertCanPublish(c);
       const draft = this.draft(meetingId);
       if (!draft) throw new PosError('NOT_FOUND', 'Aucun brouillon de compte rendu : générez-le d’abord.');
+      if (this.draftSourceChanged(c, draft)) {
+        throw new PosError('CONFLICT', 'Les données de la réunion ont changé depuis la génération du brouillon : régénérez le compte rendu avant de le publier.', {
+          reason: 'minutes_source_changed',
+        });
+      }
       const versions = this.versions(meetingId);
       const last = versions.at(-1);
       const motive = reason?.trim() || null;
