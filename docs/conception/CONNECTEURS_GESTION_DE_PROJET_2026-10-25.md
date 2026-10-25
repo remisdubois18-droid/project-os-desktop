@@ -19,9 +19,17 @@ les capacités d'API, les formes d'authentification et les prix sont à vérifie
 | Planning et Gantt | Microsoft Project (fichiers XML / MPX), GanttProject (`.gan`), ProjectLibre, Primavera P6 (XER / XML), TeamGantt, Smartsheet, Excel | fichiers (déjà là pour MPX et XML) ; API pour Smartsheet | nul à faible |
 | Agile et développement | Jira, Azure DevOps, GitHub Projects et Issues, GitLab, Linear, YouTrack | API REST ; Git déjà là | faible à moyen |
 | Libres, auto-hébergés | OpenProject, Redmine, Taiga, Kanboard, Planka, Wekan, Leantime | API REST ou JSON-RPC, sans abonnement | faible par outil |
-| Portefeuille (PPM) | Planview, Clarity (Broadcom), ServiceNow SPM, Project Online / Project Server (retrait annoncé par l'éditeur, à vérifier) | API lourdes, souvent sous contrat | élevé |
 | Support et service informatique | GLPI, ServiceNow, Jira Service Management | API REST | faible à moyen |
 | Messagerie, agenda, équipes | Outlook, Teams, Planner et To Do (Microsoft Graph), Slack (webhooks), Google Agenda | OAuth interactif (Microsoft, Google) : **chantier à part** ; Slack et ICS plus simples | moyen à élevé |
+
+## Règle posée par le propriétaire le 2026-10-25 [D, mot pour mot : « cette partie la correspond a projectOS donc sa fait doublon je vais pas intégré un outil dans mon outil qui me concurrence ? »]
+
+La famille **« Portefeuille (PPM) »** (Planview, Clarity, ServiceNow SPM, Project Online) est **retirée** : elle fait le métier de ProjectOS
+(portefeuille, UC-21). Règle de tri qui en découle [C] : on connecte ProjectOS aux outils **où vivent des données que ProjectOS ne
+remplace pas** (tickets du service informatique, agenda et messagerie, tableurs, sources de données, outils d'équipes techniques) ;
+on ne branche pas un outil dont ProjectOS fait déjà le travail. Pour les kanban, plannings et Gantt généralistes, qui recoupent en
+partie ProjectOS, la connexion sert de **passerelle de lecture ou d'import** (récupérer l'avancement d'une équipe qui travaille ailleurs,
+ou migrer des projets existants), pas de cohabitation durable ; le propriétaire arbitre outil par outil.
 
 ## Recommandation de la coordination [C]
 
