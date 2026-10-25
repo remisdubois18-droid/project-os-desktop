@@ -2,7 +2,8 @@
  * Valeurs reçues d'une source entrante (UC-39, D-CF-12 = B2, S1 ; tranche CF-Ta de la fiche `connecteurs-familles`, §3.5) :
  * la trace ne garde aucune valeur reçue ; la base des liens les garde en empreinte HMAC-SHA-256 sous une clé propre à la
  * connexion, rangée au coffre du poste ; le planificateur compare des empreintes ; chaque état du coffre a son issue
- * (verrouillé, hors service, clé illisible, coffre illisible), jamais une comparaison silencieuse. Hors des sources
+ * (verrouillé, hors service, clé illisible, coffre illisible, clé présente mais qui n'est pas celle des liens — T-5 e et
+ * T-5 f, avec le `VaultManager` du produit), jamais une comparaison silencieuse. Hors des sources
  * (tableur local, fichier WebDAV, agenda ICS entrant), rien ne change et le marqueur `hmac1:` n'est jamais lu (T-6 c).
  *
  * Coffre de l'essai : les classes du produit, sans remplacer `get` ni `set` — `DelegatingSecretStore` autour d'un
@@ -15,7 +16,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FileSecretStore, MemorySecretStore, type SecretCipher } from '../../src/backend/app/secrets';
-import { AppVaultSecretStore, DelegatingSecretStore, refusedSecrets } from '../../src/backend/app/vault';
+import { AppVaultSecretStore, DelegatingSecretStore, VaultManager, refusedSecrets } from '../../src/backend/app/vault';
 import { ConnectorService } from '../../src/backend/modules/connectors/service';
 import type { UsageContext } from '../../src/backend/modules/connectors/usable';
 import type { SyncChoices } from '../../src/core/contracts/api/connectors';
@@ -65,7 +66,7 @@ async function createSource(opts: { auth?: 'bearer' | 'none'; token?: boolean; l
 const db = () => g.access.requireSession().db;
 const bases = (id: string) => db().all<{ base: string }>('SELECT base FROM connector_links WHERE connection_id = ? ORDER BY entry_key', id).map((l) => l.base);
 const hashedOnly = (id: string) =>
-  bases(id).length > 0 && bases(id).every((b) => Object.values(JSON.parse(b) as Record<string, unknown>).every((v) => typeof v === 'string' && /^hmac1:[A-Za-z0-9_-]{43}$/.test(v)));
+  bases(id).length > 0 && bases(id).every((b) => Object.values(JSON.parse(b) as Record<string, unknown>).every((v) => typeof v === 'string' && /^hmac1:[A-Za-z0-9_-]{8}:[A-Za-z0-9_-]{43}$/.test(v)));
 const state = (id: string) => ({
   bases: bases(id),
   syncs: db().get<{ n: number }>('SELECT COUNT(*) AS n FROM connector_syncs WHERE connection_id = ?', id)!.n,
@@ -134,6 +135,21 @@ describe('CF-Ta : trace sans valeur reçue (D-CF-12)', () => {
     const rows = db().all<Record<string, unknown>>("SELECT * FROM connector_syncs WHERE connection_id = ? AND outcome = 'failed'", id);
     expect(rows.length).toBe(1);
     expect(JSON.stringify(rows).includes(`${SENT}-F`)).toBe(false);
+    expect((await g.app.call('connectors.getSync', { id: rows[0]!.id as string })).valuesWithheld).toBe(true);
+  });
+
+  it('T-1 c : mise à jour d’une source → la trace ne garde ni la valeur nouvelle ni l’ancienne (côté Project OS)', async () => {
+    const issues = genericIssues(1);
+    issues[0]!.title = `Ancien ${SENT}-P`;
+    g.rest!.issues.push(...issues);
+    const id = await createSource();
+    await sync(id);
+    g.rest!.issues[0]!.title = `Nouveau ${SENT}-Q`;
+    const s = await sync(id);
+    const d = await g.app.call('connectors.getSync', { id: s.id });
+    expect(d.rows.map((r) => r.status)).toEqual(['update']);
+    const text = JSON.stringify(db().get<Record<string, unknown>>('SELECT * FROM connector_syncs WHERE id = ?', s.id));
+    expect({ ancien: text.includes(`${SENT}-P`), nouveau: text.includes(`${SENT}-Q`) }).toEqual({ ancien: false, nouveau: false });
   });
 });
 
@@ -148,6 +164,17 @@ describe('CF-Ta : base des liens en empreinte, comparaison par empreintes', () =
     g.rest!.issues[0]!.title = `Renommé ${SENT}-H`;
     await sync(id);
     expect({ hashed: hashedOnly(id), clear: bases(id).some((b) => b.includes(SENT)) }).toEqual({ hashed: true, clear: false });
+  });
+
+  it('T-2 b : même valeur dans deux champs → empreintes différentes (la cible entre dans le texte comparé)', async () => {
+    const issues = genericIssues(1);
+    issues[0]!.title = 'a_faire'; // le statut « opened » devient « a_faire » par la correspondance de valeurs
+    g.rest!.issues.push(...issues);
+    const id = await createSource();
+    await sync(id);
+    const b = JSON.parse(bases(id)[0]!) as Record<string, string>;
+    expect(b.title).toMatch(/^hmac1:/);
+    expect(b.title).not.toBe(b.state);
   });
 
   it('T-3 : changement distant puis changement local → vers Project OS, sans conflit ; dernier état jamais montré', async () => {
@@ -197,6 +224,21 @@ describe('CF-Ta : base des liens en empreinte, comparaison par empreintes', () =
     const c = await g.app.call('connectors.get', { id });
     await g.app.call('connectors.archive', { id, rev: c.rev, reason: 'fin' });
     expect(linkKeys()).toEqual([]);
+  });
+
+  it('T-4 e : clé tirée au hasard → retirée avec les liens, la clé tirée de nouveau a 43 caractères et diffère', async () => {
+    g.rest!.issues.push(...genericIssues(1));
+    const id = await createSource();
+    await sync(id);
+    const name = `connectors/${id}.link-key`;
+    const k1 = g.secrets.get(name);
+    expect(k1).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    db().run('DELETE FROM connector_links WHERE connection_id = ?', id);
+    expect(g.secrets.delete(name)).toBe(true);
+    await g.app.call('connectors.analyse', { id });
+    const k2 = g.secrets.get(name);
+    expect(k2).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(k2).not.toBe(k1);
   });
 
   it('T-4 d : première analyse dont la lecture échoue (jeton absent) → problème montré, aucune clé tirée', async () => {
@@ -284,6 +326,47 @@ describe('CF-Ta : issue de chaque état du coffre', () => {
     expect(o).toMatchObject({ resolved: false, code: 'INTERNAL', details: { file } });
     expect((o as { details: Record<string, unknown> }).details.linkKeyMissing).toBeUndefined();
     expect(state(id)).toEqual(before);
+  });
+});
+
+describe('CF-Ta : clé présente mais qui n’est pas celle des liens (VaultManager du produit)', () => {
+  /**
+   * Coffre du poste tel que `main.ts` le monte : `VaultManager` dont le trousseau est un `FileSecretStore` d'essai
+   * (`secrets.json`) ; le coffre de l'application lui délègue. Une analyse sous le trousseau tire la clé A ; le coffre
+   * applicatif créé, l'application tire la clé B et fait les liens sous B ; puis (e) la migration guidée recopie A sur B,
+   * ou (f) le retrait de la déclaration rend le trousseau, qui garde A. Changement distant seul : jamais un conflit inventé.
+   */
+  async function keyAThenLinksUnderB(): Promise<{ id: string; mgr: VaultManager }> {
+    const settings = join(g.env.root, 'reglages');
+    const mgr = new VaultManager({ settingsDir: settings, osStore: new FileSecretStore(join(settings, 'secrets.json'), plainCipher(() => false)) });
+    vault.current = mgr.store;
+    g.rest!.issues.push(...genericIssues(1));
+    const id = await createSource({ auth: 'none' });
+    await g.app.call('connectors.analyse', { id }); // clé A, dans le trousseau ; rien n'est appliqué
+    mgr.create({ password: 'mot-de-passe-essai' }); // coffre applicatif actif, vide
+    await sync(id); // clé B dans le coffre applicatif ; liens sous B
+    expect(hashedOnly(id)).toBe(true);
+    return { id, mgr };
+  }
+  async function refusedAsForeignKey(id: string, mgr: VaultManager) {
+    g.rest!.issues[0]!.title = 'Ticket 1 renommé dans l’outil';
+    const before = state(id);
+    const o = await outcome(id);
+    mgr.dispose();
+    expect(o).toMatchObject({ resolved: false, code: 'VALIDATION', details: { linkKeyMissing: true, linkKeyMismatch: true }, message: expect.stringMatching(/n’est pas celle des liens/) });
+    expect(state(id)).toEqual(before);
+  }
+
+  it('T-5 e : migration guidée du trousseau vers le coffre applicatif (la clé A remplace B) → refus linkKeyMismatch, rien d’écrit', async () => {
+    const { id, mgr } = await keyAThenLinksUnderB();
+    expect(mgr.migrateSecrets().migratedKeys).toBe(1);
+    await refusedAsForeignKey(id, mgr);
+  });
+
+  it('T-5 f : retrait de la déclaration du coffre applicatif (retour au trousseau, clé A) → refus linkKeyMismatch, rien d’écrit', async () => {
+    const { id, mgr } = await keyAThenLinksUnderB();
+    mgr.forget();
+    await refusedAsForeignKey(id, mgr);
   });
 });
 
