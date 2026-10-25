@@ -2213,8 +2213,9 @@ export class AccessService {
   /**
    * Règles du Journal pour un compte qui n'administre pas l'espace (N-H1 ; SEC-2c, relectures C-1 et M2-1), appliquées
    * aux événements gardés et réduits :
-   * - refus d'accès (`access_*` portant un motif) d'un **autre** compte : motif remplacé par `NEUTRAL_DENIAL_MESSAGE`
-   *   (rédigé pour le compte refusé, il nomme ce que lui voit) ; le refus du compte lui-même reste tel quel ;
+   * - refus d'accès (`access_*` portant un motif) : motif remplacé par `NEUTRAL_DENIAL_MESSAGE` (rédigé pour le compte
+   *   refusé, il nomme ce que lui voyait alors) — refus du compte lui-même compris, comme le Journal (finition HIST-f,
+   *   sonde R3 de la relecture) ;
    * - hors contenu d'objet (`OBJECT_CONTENT_EVENTS`), événement dont les données ou les changements nomment un autre
    *   projet que le compte ne lit pas (`projects.get`), par son nom actuel ou passé : rendu neutre. Comparaison par
    *   inclusion du nom (un faux positif rend neutre un événement lisible, jamais l'inverse).
@@ -2233,7 +2234,7 @@ export class AccessService {
       const action = typeof x.action === 'string' ? x.action : '';
       let out = e;
       const data = eventData(x);
-      if (kind.startsWith('access_') && 'message' in data && data.accountId !== account?.id) out = { ...out, data: { ...data, message: NEUTRAL_DENIAL_MESSAGE } };
+      if (kind.startsWith('access_') && 'message' in data) out = { ...out, data: { ...data, message: NEUTRAL_DENIAL_MESSAGE } };
       if (OBJECT_CONTENT_EVENTS.has(`${kind}:${action}`)) return out;
       const others = unreadProjects().filter((p) => p.id !== e.projectId);
       if (others.length === 0) return out;
