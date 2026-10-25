@@ -2,7 +2,7 @@
  * Phases et jalons (UC-09, UC-20) : phase courante, livrables attendus, prérequis contrôlés avec explications,
  * décision humaine (validation, réserves, refus, dérogation motivée) et historique des décisions.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { CheckResult, MilestoneDecision, MilestoneDecisionKind, PhaseOverview, ProjectRoleView } from '../../../core/contracts/entities';
 import { findType } from '../../../core/domain/method-model';
 import { formatDateFr } from '../../../core/domain/dates';
@@ -12,6 +12,7 @@ import { Badge, Button, EmptyState, ErrorBanner, FormField, Modal, Spinner, form
 import { useToast } from '../../components/toast';
 import { PersonInput } from '../../components/PersonInput';
 import { choiceNamed, usePeople } from '../../components/people-context';
+import { readProjectRights } from '../../components/permissions';
 import type { ProjectContext } from '../types';
 import { StateBadge } from './StateBadge';
 import { findWorkflow } from '../../../core/domain/method-model';
@@ -22,6 +23,53 @@ export const DECISION_LABELS: Record<MilestoneDecisionKind, string> = {
   rejected: 'Refusé',
   derogation: 'Passage par dérogation',
 };
+
+/**
+ * Écritures du pilotage (tranche PIL-B, REV-PI-5 b, D-UC08-3) : leurs boutons sont absents, avec une note, quand le refus est
+ * certain. Ces méthodes ont une cible « projet » seule : une permission « selon l'élément » (`partial`) y est toujours refusée à
+ * l'appel, d'où la lecture par `readProjectRights` (`partial` = refus ; essai `tests/integration/pil-cible-projet.test.ts`).
+ * Droits lus sans trace ; relus au changement de compte ou de droits ; hors équipe, tout est permis.
+ */
+export const PILOT_WRITES = [
+  'phases.decide',
+  'phases.plan',
+  'phases.assignRole',
+  'projects.close',
+  'projects.reopen',
+  'projects.archive',
+  'projects.unarchive',
+  'baselines.capture',
+  'finance.setCapacity',
+] as const;
+export type PilotWrite = (typeof PILOT_WRITES)[number];
+export type PilotRights = (method: PilotWrite) => boolean;
+
+/**
+ * Droits du pilotage du compte courant sur ce projet ; `null` tant qu'ils ne sont pas lus (aucun bouton d'écriture affiché). Lecture
+ * des droits en échec : le refus n'est plus certain, les boutons restent (comportement d'avant PIL-B ; le noyau décide à l'appel).
+ */
+export function usePilotRights(project: { id: string; copy?: true }): PilotRights | null {
+  // Rendu dans un objet : une fonction rendue telle quelle serait prise par `setState` pour une mise à jour et appelée.
+  const q = useQuery(
+    async (): Promise<{ can: PilotRights }> => {
+      const can = await (await readProjectRights(PILOT_WRITES)).forProject(project.id, project.copy === true);
+      return { can: (m) => can(m) };
+    },
+    [project.id, project.copy],
+    (n) => n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'workspace'),
+  );
+  if (q.error && !q.data) return () => true;
+  return q.data?.can ?? null;
+}
+
+/** Note qui remplace des boutons retirés faute de droit (vocabulaire neutre jusqu'au contrat de la grille, D-PIL-0). */
+export function NoRightNote({ children }: { children: ReactNode }) {
+  return (
+    <p className="small muted" role="note" data-pilot-note>
+      {children}
+    </p>
+  );
+}
 
 export function PhaseStepper({ overview }: { overview: PhaseOverview }) {
   return (
@@ -193,11 +241,12 @@ function PlannedDateInput({ label, value, onCommit }: { label: string; value: st
  * Date suggérée par la méthode (durée indicative, décision R-11, écart EC-38) : affichée avec son calcul, appliquée
  * seulement sur action de l'utilisateur, puis libre de changer ; chaque modification est tracée.
  */
-function MilestonePlanning({ ctx, overview }: { ctx: ProjectContext; overview: PhaseOverview }) {
+function MilestonePlanning({ ctx, overview, can }: { ctx: ProjectContext; overview: PhaseOverview; can: PilotRights | null }) {
   const toast = useToast();
   const [error, setError] = useState<ApiError | null>(null);
   const def = ctx.method.definition;
-  const writable = ctx.project.status === 'active';
+  const allowed = !!can?.('phases.plan');
+  const writable = ctx.project.status === 'active' && allowed;
   const plan = async (phaseKey: string, plannedEnd: string | null, suggested = false) => {
     setError(null);
     try {
@@ -210,6 +259,7 @@ function MilestonePlanning({ ctx, overview }: { ctx: ProjectContext; overview: P
   return (
     <section className="card" aria-labelledby="milestone-planning-title">
       <h2 id="milestone-planning-title">Planning des jalons</h2>
+      {ctx.project.status === 'active' && can && !allowed && <NoRightNote>Vous pouvez consulter les dates prévues ; vous n’avez pas le droit de les modifier.</NoRightNote>}
       <ErrorBanner error={error} />
       <div className="table-wrap">
         <table className="table milestone-planning">
@@ -263,11 +313,12 @@ function MilestonePlanning({ ctx, overview }: { ctx: ProjectContext; overview: P
  * Rôles de projet (UC-09, ADR-R7) : rôles déclarés par la méthode, attribués ici à une personne ; information seulement,
  * aucun droit donné ni retiré. Un rôle retiré de la méthode reste listé (« absent de la version ») tant qu'il est attribué.
  */
-function ProjectRoles({ ctx, roles }: { ctx: ProjectContext; roles: ProjectRoleView[] }) {
+function ProjectRoles({ ctx, roles, can }: { ctx: ProjectContext; roles: ProjectRoleView[]; can: PilotRights | null }) {
   const toast = useToast();
   const [error, setError] = useState<ApiError | null>(null);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
-  const writable = ctx.project.status === 'active';
+  const allowed = !!can?.('phases.assignRole');
+  const writable = ctx.project.status === 'active' && allowed;
   // Personnes proposées (PIL-P) : un nom choisi parmi les comptes de l'équipe relie le rôle à ce compte (`accountId`).
   const people = usePeople();
   const assign = async (r: ProjectRoleView, person: string | null) => {
@@ -287,6 +338,7 @@ function ProjectRoles({ ctx, roles }: { ctx: ProjectContext; roles: ProjectRoleV
     <section className="card" aria-labelledby="project-roles-title" data-phases="roles">
       <h2 id="project-roles-title">Rôles du projet</h2>
       <p className="small muted">Rôles prévus par la méthode ; information seulement : ils ne donnent ni ne retirent aucun droit.</p>
+      {ctx.project.status === 'active' && can && !allowed && <NoRightNote>Vous n’avez pas le droit d’attribuer les rôles du projet.</NoRightNote>}
       <ErrorBanner error={error} />
       <div className="table-wrap">
         <table className="table">
@@ -355,6 +407,8 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
   const concerns = (n: { projectId: string | null }[]) => n.some((x) => x.projectId === ctx.project.id);
   const overview = useQuery(() => call('phases.overview', { projectId: ctx.project.id }), [ctx.project.id], concerns);
   const [deciding, setDeciding] = useState(false);
+  // Droits du pilotage (PIL-B) : lus une fois pour l'onglet, passés au planning et aux rôles.
+  const can = usePilotRights(ctx.project);
   const def = ctx.method.definition;
   const o = overview.data;
   if (!o) return overview.error ? <ErrorBanner error={overview.error} /> : <Spinner />;
@@ -415,7 +469,8 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
           })()}
           <h3>Jalon : {o.milestoneLabel}</h3>
           <CheckList checks={o.checks} ctx={ctx} />
-          {ctx.project.status === 'active' && (
+          {ctx.project.status === 'active' && can && !can('phases.decide') && <NoRightNote>Vous pouvez suivre ce jalon ; vous n’avez pas le droit de le décider.</NoRightNote>}
+          {ctx.project.status === 'active' && can?.('phases.decide') && (
             <p>
               <Button variant="primary" onClick={() => setDeciding(true)}>
                 Décider le jalon…
@@ -425,8 +480,8 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
           )}
         </section>
       )}
-      <MilestonePlanning ctx={ctx} overview={o} />
-      {(o.roles ?? []).length > 0 && <ProjectRoles ctx={ctx} roles={o.roles!} />}
+      <MilestonePlanning ctx={ctx} overview={o} can={can} />
+      {(o.roles ?? []).length > 0 && <ProjectRoles ctx={ctx} roles={o.roles!} can={can} />}
       <section className="card">
         <h2>Décisions de jalon</h2>
         <DecisionHistory decisions={o.decisions} label={(d) => `jalon « ${labelOf(d.phaseKey)} »`} />
