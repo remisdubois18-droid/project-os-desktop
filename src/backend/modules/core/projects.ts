@@ -265,7 +265,9 @@ export class ProjectService {
         action: 'created',
         data: { name: params.name.trim(), code, method: `${method.key}@${method.version}`, fields: values },
       });
-      return this.get(id);
+      const created = this.get(id);
+      for (const hook of this.s.projectCreateHooks.values()) hook(this.s, { project: created });
+      return created;
     });
   }
 

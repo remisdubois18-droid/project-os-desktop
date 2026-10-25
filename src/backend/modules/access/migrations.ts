@@ -73,4 +73,36 @@ export const accessMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'access.0003_sharing_roles',
+    description: 'Rôles système du partage simple d’un projet (P1a) : Lecture, Modification, Propriétaire, à identifiants fixes',
+    up(db) {
+      // Lignes identiques sur tous les postes (identifiants et dates fixes, aucun identifiant tiré au sort) : insertion
+      // idempotente, rien à rejouer. Contenu gelé ici (`SHARING_ROLE_PERMISSIONS` de `core/access/sharing.ts` le reflète).
+      const ws = '"scope":{"kind":"workspace"}';
+      const reads = `{"grant":{"kind":"nature","nature":"read"},${ws}}`;
+      const writes = `{"grant":{"kind":"nature","nature":"write"},${ws}}`;
+      const share = (m: string) => `{"grant":{"kind":"capability","method":"${m}"},${ws}}`;
+      const rows: [string, string, string, string][] = [
+        ['systeme-lecture', 'Partage : Lecture', 'Voir tout le projet, sans rien modifier. Rôle système.', `[${reads}]`],
+        ['systeme-modification', 'Partage : Modification', 'Tout le projet, sauf la gestion de la liste des accès et le changement de propriétaire. Rôle système.', `[${reads},${writes}]`],
+        [
+          'systeme-proprietaire',
+          'Partage : Propriétaire',
+          'Modification, plus la gestion de la liste des accès et le changement de propriétaire. Rôle système.',
+          `[${reads},${writes},${share('access.projectShares')},${share('access.shareProject')},${share('access.transferProjectOwner')}]`,
+        ],
+      ];
+      for (const [id, name, description, permissions] of rows) {
+        db.run(
+          `INSERT OR IGNORE INTO access_roles (id, name, description, permissions, from_preset, created_at, created_by, updated_at, updated_by, rev)
+           VALUES (?, ?, ?, ?, NULL, '2026-10-25T00:00:00.000Z', 'système', '2026-10-25T00:00:00.000Z', 'système', 1)`,
+          id,
+          name,
+          description,
+          permissions,
+        );
+      }
+    },
+  },
 ];
