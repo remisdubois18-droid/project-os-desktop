@@ -297,6 +297,19 @@ describe('LIRE : écriture de service (point 2) et rejeu', () => {
     expect((await w.adminGet(w.secret.id)).rev).toBe(w.secret.rev);
   }, 60_000);
 
+  it('écriture de service `proposals.*` de Wil (proposition de modification, rejet) sur une action qu’il ne lit pas : refus de LIRE (relecture LH2, LM4)', async () => {
+    const w = await world();
+    await w.as('Marc');
+    const s = w.a.requireSession();
+    const operation = { kind: 'import' as const, operationId: newId(), accountId: w.accounts['Wil']!.id, accountName: 'Wil' };
+    const target = { projectId: w.p.id, typeKey: 'action', objectId: w.secret.id, proposalKind: 'update' as const };
+    for (const [action, method] of [['propose', 'proposals.create'], ['decide', 'proposals.reject']] as const) {
+      const d = s.checkServiceWrite({ operation, action, method, target });
+      expect(d).toMatchObject({ allowed: false, details: { capability: method, readRequired: true } });
+      expect(leaks(d)).toEqual([]);
+    }
+  }, 60_000);
+
   it('Lec (lit tout, n’écrit rien) : refus ordinaire d’une écriture de service — la cible n’est plus jointe (M2) ; le message reste', async () => {
     const w = await world();
     await w.as('Marc');
