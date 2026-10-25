@@ -1,3 +1,21 @@
+> **Reprise après l'arrêt général du 2026-10-25 (08 h Z)** — demandé par le propriétaire (« Stop tout les chantier j'aurai
+> pas les moyens de finir l'applicztion »), relayé par la coordination. Session SD arrêtée, rien de perdu.
+> - **Intégrées** au produit assemblé : `sd-T12b`, `sd-T3a-f`, `sd-T1c` ; fiche v18.6 et chiffrage (validé par les
+>   réponses D-CH-1 à D-CH-5 du 2026-10-25). **Livrée non intégrée** : aucune.
+> - **En cours, non livré** : `sd-FUITE-PC` (correction de la fuite du PC partagé, Q-SD-24, Q-SD-25) : contrat additif
+>   `9dcfad41` ; reste du code sauvegardé tel quel dans `cb6a028d` (« PAUSE (non livré) », fusionné en `4ff74b59`) :
+>   `documents/{index,migrations,service}.ts`, `sync/recovery-fields.ts`, `DocumentView.tsx`, `DocumentsTab.tsx` ; non relu,
+>   aucun essai nouveau écrit ni exécuté. Fiche **v18.7** non écrite : seul le chiffrage a commencé à être révisé (`41a91ecf`,
+>   « PAUSE (non livré) », partiel).
+> - **Prochaine étape à la reprise** : (1) fiche v18.7 : reporter D-CH-1 à D-CH-5 et Q-SD-25 (D-FUITE-1, « Demander
+>   aussi ») mot pour mot, réduire `sd-HEBERGE` au kit d'installation (D-CH-3) et refaire les totaux par script, corriger
+>   les trois minors de la relecture approuvée de la v18.6 (A'''1 clause « réalignement » dans T2/T3 ; A'''2 ancre des
+>   documents importés, `documents/service.ts:2032`, essai Z6 ; A'''3 §3.3), clore le point « PC revenu au mode
+>   individuel » (impossible), donner l'avis demandé par STU (STU-18 (5) : filiation des méthodes depuis `events`) ;
+>   relecture hostile ; (2) finir `sd-FUITE-PC` depuis `4ff74b59` (essais de la fiche et des relectures v18.5 et v18.6,
+>   mutations, suite complète), relecture hostile, livraison ; (3) `sd-SRV-VERIF` après `uc08-LIRE`.
+> - Agents arrêtés : révision v18.7 et construction de `sd-FUITE-PC`. Aucune question au propriétaire en attente.
+
 > **Fiche de conception `sync-documents`, v18.6, à relire** (session de domaine SD, 2026-10-25). Petite révision, sans
 > code, de la seule tranche **`sd-FUITE-PC`**, après la relecture hostile de la v18.5 (fiche **refusée** : un majeur
 > A''1, aucun minor, cinq observations ; texte complet à l'annexe qui suit la section 18 sexies ; réponses à la section
