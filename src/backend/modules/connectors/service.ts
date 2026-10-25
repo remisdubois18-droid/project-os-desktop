@@ -23,6 +23,7 @@
  *   champs variables d'une lecture (quota restant, pages) n'entrent pas dans l'empreinte d'application. L'application
  *   relit la source ; son passage à blanc doit rendre « rien à écrire ». Confirmation manuelle seulement (`SOURCE_MANUAL`).
  */
+import { createHmac, randomBytes } from 'node:crypto';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, extname, isAbsolute, join, relative } from 'node:path';
 import type {
@@ -85,6 +86,7 @@ import { usageProblem, type UsageContext } from './usable';
 import { usageContextFor } from './descriptor-source';
 import { sourceOf, type SourceReadContext, type SourceReading } from './sources/index';
 import { SOURCE_CELL_MAX, SOURCE_ID_COLUMN, descriptorHeaders } from '../../../core/connectors/descriptor';
+import { comparisonText } from '../../../core/connectors/values';
 import { jsonEqual } from '../../../core/domain/canonical';
 import { findType, findWorkflow } from '../../../core/domain/method-model';
 import { importTargets, suggestMapping } from '../../../core/imports';
@@ -334,7 +336,16 @@ interface Analysis {
    * `incomingUids` : clé exacte de chaque ligne d'un tableau entrant (UID d'un agenda local, identifiant distant d'une
    * source), rangée dans le lien ; `incomingKind` dit lequel.
    */
-  sheet?: { type: ObjectTypeDef; config: SpreadsheetConfig; file: ExchangeFile | null; rows: PlannedSheetRow[]; incomingUids?: string[]; incomingKind?: 'calendar' | 'source' };
+  sheet?: {
+    type: ObjectTypeDef;
+    config: SpreadsheetConfig;
+    file: ExchangeFile | null;
+    rows: PlannedSheetRow[];
+    incomingUids?: string[];
+    incomingKind?: 'calendar' | 'source';
+    /** Source entrante (CF-Ta) : empreinte des valeurs sous la clé de la connexion ; la base des liens n'en garde pas d'autre. */
+    fingerprint?: Fingerprint;
+  };
   calendar?: { config: OutgoingCalendarConfig; ics: (stamp: string) => string; links: Map<string, CalendarLinkBase & { itemId: string | null }> };
   fileSha: string | null;
   /** Changement d'encodage annoncé par l'analyse (`null` : aucun) ; l'application refuse un encodage réel différent. */
@@ -344,6 +355,22 @@ interface Analysis {
 }
 
 const EMPTY_COUNTS: ConnectorSyncCounts = { toProject: 0, toFile: 0, unchanged: 0, conflicts: 0, unresolved: 0, errors: 0, signals: 0 };
+
+/**
+ * Empreinte d'une valeur sous la clé de comparaison d'une connexion : `hmac1:<kid>:<mac>`, où `mac` est l'HMAC-SHA-256 en
+ * base64url du texte comparé et `kid` l'identifiant de la clé (`linkKeyId`) : rien de la valeur, mais assez pour voir qu'une
+ * base vient d'une autre clé.
+ */
+type Fingerprint = (target: string, value: TargetValue | undefined) => string;
+
+/** Marqueur des bases de liens gardées en empreinte (source entrante, D-CF-12). */
+const HASHED_PREFIX = 'hmac1:';
+
+/** Clé de comparaison d'une connexion dans le coffre du poste (`connectors/<id>.link-key` : le motif des clés refuse un second « / »). */
+const linkKeyName = (connectionId: string) => `connectors/${connectionId}.link-key`;
+
+/** Identifiant d'une clé de comparaison : huit caractères base64url de `HMAC(clé, « project-os/link-key-id »)`. */
+const linkKeyId = (key: string) => createHmac('sha256', key).update('project-os/link-key-id').digest('base64url').slice(0, 8);
 
 /** Ligne publique (sans les données d'exécution). */
 function publicRow(r: ConnectorSyncRow & Partial<PlannedSheetRow>): ConnectorSyncRow {
@@ -385,6 +412,84 @@ export class ConnectorService {
   private sourceLabel(r: ConnectionRow): string {
     const remote = this.remoteOf(r);
     return (remote?.source ? this.usage.descriptorOf?.(remote.source.descriptor)?.descriptor.label : undefined) ?? hostOf(r.file_path);
+  }
+
+  /**
+   * Comparaison d'une source entrante (D-CF-12 = B2, S1 ; tranche CF-Ta de la fiche `connecteurs-familles`, §3.5) : la
+   * base des liens garde des empreintes HMAC-SHA-256 sous une clé propre à la connexion, rangée au coffre du poste, jamais
+   * dans l'espace. Chaque état du coffre a son issue, dans cet ordre, et jamais une comparaison silencieuse :
+   * a. aucun coffre en service → refus `vaultUnavailable` ;
+   * b. lecture de la clé : coffre verrouillé → `vaultLocked` tel quel (l'écran ouvre l'invite et rejoue) ; clé
+   *    indéchiffrable sur ce poste → refus `linkKeyMissing` et `linkKeyUnreadable` ; toute autre erreur (fichier du coffre
+   *    illisible) remonte telle quelle, jamais lue comme une clé absente ;
+   * c. clé absente et liens en empreinte → refus `linkKeyMissing` ;
+   * d. clé absente, aucun lien en empreinte : clé tirée si la lecture de la source a réussi (`canDraw`) ; sinon ni clé ni
+   *    empreinte (l'analyse montre le problème de lecture, aucune ligne) ;
+   * e. clé présente, mais une base en empreinte porte un autre identifiant de clé (coffre applicatif créé puis secrets
+   *    migrés, déclaration retirée, deux copies locales de l'espace) → refus `linkKeyMissing` et `linkKeyMismatch` : une
+   *    autre clé verrait « tout a changé ».
+   * Rend la fonction d'empreinte, ou `undefined` dans le cas d sans lecture réussie.
+   */
+  private linkFingerprint(conn: ConnectionRow, links: readonly LinkRow[], canDraw: boolean): Fingerprint | undefined {
+    const name = linkKeyName(conn.id);
+    if (!this.secrets.available())
+      throw new PosError(
+        'VALIDATION',
+        'Aucun coffre des secrets n’est en service sur ce poste : la comparaison d’une source garde sa clé dans ce coffre. Ouvrez « Coffre des secrets » pour en créer ou en déclarer un, puis relancez l’analyse. Rien n’est comparé ni écrit.',
+        { vaultUnavailable: true },
+      );
+    let key: string | null;
+    try {
+      key = this.secrets.get(name);
+    } catch (e) {
+      if (PosError.is(e) && e.code === 'INTERNAL' && (e.details as { key?: unknown } | undefined)?.key === name)
+        throw new PosError(
+          'VALIDATION',
+          'La clé de comparaison de cette connexion ne peut pas être déchiffrée sur ce poste (autre session ou autre poste) : les liens ne peuvent plus être comparés. Rien n’est comparé ni écrit.',
+          { linkKeyMissing: true, linkKeyUnreadable: true },
+        );
+      throw e;
+    }
+    const hashedBases = links.flatMap((l) => Object.values(parseJson<Record<string, unknown>>(l.base, {})).filter((v): v is string => typeof v === 'string' && v.startsWith(HASHED_PREFIX)));
+    if (!key) {
+      const hashed = hashedBases.length > 0;
+      if (hashed)
+        throw new PosError('VALIDATION', 'Clé de comparaison absente sur ce poste : les liens de cette connexion sont gardés en empreinte. Rien n’est comparé ni écrit.', { linkKeyMissing: true });
+      if (!canDraw) return undefined;
+      key = randomBytes(32).toString('base64url');
+      this.secrets.set(name, key);
+    }
+    const k = key;
+    const own = `${HASHED_PREFIX}${linkKeyId(k)}:`;
+    if (hashedBases.some((v) => !v.startsWith(own)))
+      throw new PosError(
+        'VALIDATION',
+        'La clé de comparaison rangée sur ce poste n’est pas celle des liens de cette connexion (coffre des secrets créé, migré ou retiré depuis la dernière synchronisation) : les liens ne peuvent pas être comparés. Rien n’est comparé ni écrit.',
+        { linkKeyMissing: true, linkKeyMismatch: true },
+      );
+    return (target, value) => `${own}${createHmac('sha256', k).update(comparisonText(target, value)).digest('base64url')}`;
+  }
+
+  /**
+   * Lignes de trace d'une source, sans valeur reçue (D-CF-12, §2.20) : titre remplacé par l'identifiant distant (seule
+   * chose citée d'une ligne), statut retiré, erreurs remplacées par leur nombre, avertissements retirés ; dans chaque
+   * changement, valeurs vides et note d'une erreur remplacée (elle cite la cellule reçue). Restent le champ, le sens et
+   * l'issue.
+   */
+  private withheldRows(rows: readonly ConnectorSyncRow[], a: Analysis): ConnectorSyncRow[] {
+    const uids = a.sheet?.incomingUids;
+    const uidOf = new Map((a.sheet?.rows ?? []).map((r) => [r.id, r.fileIndex !== null && uids ? (uids[r.fileIndex] ?? null) : null]));
+    return rows.map((r) => {
+      const uid = uidOf.get(r.id) ?? null;
+      return {
+        ...r,
+        title: uid ? `Identifiant distant « ${uid} »` : '',
+        state: null,
+        errors: r.errors.length ? [`${r.errors.length} valeur(s) reçue(s) illisible(s) : non conservée(s).`] : [],
+        warnings: [],
+        changes: r.changes.map((c) => ({ ...c, base: null, project: '', file: '', result: '', note: c.direction === 'error' ? 'Valeur reçue illisible : non conservée.' : c.note })),
+      };
+    });
   }
 
   /** Connexion à une source d'enregistrements (genre réseau de source), d'après la forme rangée. */
@@ -930,6 +1035,13 @@ export class ConnectorService {
       }
       const remote = p.remote ? { ...p.remote, url: p.remote.url.trim() } : this.remoteOf(r);
       const previousRemote = this.remoteOf(r);
+      // Genre d'une connexion déjà synchronisée (D-CF-12 ; CF-Ta, relecture 2 de la construction, défaut 1) : une source garde
+      // ses bases en empreinte, un fichier en clair ; passer de l'un à l'autre ferait comparer des valeurs à des empreintes
+      // (« tout a changé »). Même règle que le sens et le type d'un agenda.
+      if (isSourceKind(previousRemote?.kind) !== isSourceKind(remote?.kind) &&
+        (this.lastSync(r.id, 'applied') || this.s.db.get('SELECT 1 FROM connector_links WHERE connection_id = ? LIMIT 1', r.id))) {
+        throw new PosError('VALIDATION', 'Le genre d’une connexion déjà synchronisée ne change pas (source d’enregistrements ou fichier) : créez une nouvelle connexion.');
+      }
       // Le secret ne suit jamais un changement d'hôte (ou d'identifiant) sans être ressaisi (revue du moment C, m2).
       dropSecret = !!previousRemote && !!remote && (originOf(previousRemote.url) !== originOf(remote.url) || accountOf(previousRemote) !== accountOf(remote));
       // Règle d'usage (tranche CF0) sur les valeurs **après fusion** avec la connexion rangée : une modification qui
@@ -1006,6 +1118,7 @@ export class ConnectorService {
     });
     try {
       this.secrets.delete(`connectors/${p.id}`);
+      this.secrets.delete(linkKeyName(p.id));
     } catch {
       /* coffre illisible : la connexion reste retirée, le secret ne sert plus */
     }
@@ -1093,6 +1206,9 @@ export class ConnectorService {
     const def = this.s.projects.methodOf(project);
     const items = this.s.items.list({ projectId: project.id, includeDeleted: true });
     const links = this.s.db.all<LinkRow>('SELECT * FROM connector_links WHERE connection_id = ? ORDER BY entry_key', id);
+    // Source (CF-Ta) : état du coffre jugé à chaque analyse, avant l'examen de la lecture ; une clé n'est tirée que sur une
+    // lecture réussie. Hors des sources, ni clé ni empreinte.
+    const fingerprint = isSrc ? this.linkFingerprint(conn, links, reading !== null) : undefined;
     const lastApplied = this.lastSync(id, 'applied');
     const first = !lastApplied;
     const cfg = this.config(conn);
@@ -1138,6 +1254,7 @@ export class ConnectorService {
         config,
         ...(incoming ? { mode: 'calendar-incoming' as const, cancelledKeys: new Set(agenda?.table.rows.filter((r) => r.cells[7]?.toUpperCase() === 'CANCELLED').map((r) => r.cells[0]!) ?? []) } : {}),
         ...(isSrc ? { mode: 'incoming' as const } : {}),
+        ...(fingerprint ? { fingerprint } : {}),
         table: problems.length ? { headers: [], headerLine: 0, rows: [], emptyLines: 0, issues: [] } : agenda?.table ?? reading?.table ?? file?.table ?? null,
         unreadable: problems.length > 0,
         items,
@@ -1231,6 +1348,7 @@ export class ConnectorService {
           rows,
           ...(incoming ? { incomingUids: agenda?.table.rows.map((r) => r.cells[0]!) ?? [], incomingKind: 'calendar' as const } : {}),
           ...(isSrc ? { incomingUids: reading?.table.rows.map((r) => r.cells[0]!) ?? [], incomingKind: 'source' as const } : {}),
+          ...(fingerprint ? { fingerprint } : {}),
         },
         public: {
           connection: summary,
@@ -1548,7 +1666,11 @@ export class ConnectorService {
           previous_copy: previousCopy,
           counts: JSON.stringify(counts),
           pending_conflicts: pending,
-          details: JSON.stringify({ rows: rows.map(publicRow), warnings: pub.warnings, origin: remote ? originOf(a.conn.file_path) : null }),
+          details: JSON.stringify(
+            a.sheet?.incomingKind === 'source'
+              ? { rows: this.withheldRows(rows.map(publicRow), a), warnings: pub.warnings, origin: remote ? originOf(a.conn.file_path) : null, valuesWithheld: true }
+              : { rows: rows.map(publicRow), warnings: pub.warnings, origin: remote ? originOf(a.conn.file_path) : null },
+          ),
           decision_confirmation: decisionConfirmation ? JSON.stringify(decisionConfirmation) : null,
           mode: io.mode,
           policy: policyApplied ? JSON.stringify(policyApplied) : null,
@@ -1632,8 +1754,12 @@ export class ConnectorService {
         this.s.db.run('DELETE FROM connector_links WHERE connection_id = ? AND entry_key = ?', conn.id, item.id);
         continue;
       }
+      // Base reprise de l'objet : pour une source, en empreinte comme celle du planificateur.
+      const fp = sheet!.fingerprint;
       const base: Record<string, TargetValue> =
-        link.kind === 'set' ? link.base : Object.fromEntries(sheet!.config.fields.map((f) => [f.target, itemValue(item, f.target)]));
+        link.kind === 'set'
+          ? link.base
+          : Object.fromEntries(sheet!.config.fields.map((f) => [f.target, fp ? fp(f.target, itemValue(item, f.target)) : itemValue(item, f.target)]));
       const sourceUid = sheet!.incomingUids && row.fileIndex !== null ? sheet!.incomingUids[row.fileIndex] : undefined;
       if (sheet!.incomingUids && !sourceUid) throw new PosError('INTERNAL', 'UID absent du lien entrant : synchronisation annulée.');
       this.s.db.run(
@@ -1833,7 +1959,11 @@ export class ConnectorService {
           previous_copy: file?.previousCopy ?? null,
           counts: JSON.stringify(a.public.counts),
           pending_conflicts: 0,
-          details: JSON.stringify({ rows: a.public.rows, warnings: a.public.warnings }),
+          details: JSON.stringify(
+            a.sheet?.incomingKind === 'source'
+              ? { rows: this.withheldRows(a.public.rows, a), warnings: a.public.warnings, valuesWithheld: true }
+              : { rows: a.public.rows, warnings: a.public.warnings },
+          ),
           decision_confirmation: null,
           mode: how.mode,
           policy: how.policy ? JSON.stringify(how.policy) : null,
@@ -1885,7 +2015,7 @@ export class ConnectorService {
   getSync(id: string): ConnectorSyncDetail {
     const r = this.s.db.get<SyncRow>('SELECT * FROM connector_syncs WHERE id = ?', id);
     if (!r) throw new PosError('NOT_FOUND', `Synchronisation introuvable : ${id}`);
-    const details = parseJson<{ rows: ConnectorSyncRow[]; warnings: string[] }>(r.details, { rows: [], warnings: [] });
-    return { ...this.toSync(r), rows: details.rows, warnings: details.warnings };
+    const details = parseJson<{ rows: ConnectorSyncRow[]; warnings: string[]; valuesWithheld?: true }>(r.details, { rows: [], warnings: [] });
+    return { ...this.toSync(r), rows: details.rows, warnings: details.warnings, ...(details.valuesWithheld ? { valuesWithheld: true as const } : {}) };
   }
 }
