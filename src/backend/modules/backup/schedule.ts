@@ -425,6 +425,30 @@ function coherentStart(files: readonly ScheduleWrittenFile[], now: Date, foldCas
 }
 
 /**
+ * Passage **à blanc** de la rotation, pour l'écran (D-30, O-8 et O-11) : ni effacement, ni mise à l'écart, ni écriture, et
+ * aucune nouvelle version du fichier d'état. `frozen` : entrées de la liste que la rotation ne touchera plus jamais (avant la
+ * dernière incohérence, ou de même identité qu'une telle entrée) et dont le fichier est encore là sous ce nom ; `listFull` :
+ * la liste suivie a atteint `SCHEDULE_FILES_MAX`, les plus anciennes sortent de la liste sans être effacées. Rotation
+ * inactive (`keep` nul) : rien à dire.
+ */
+export function previewRotation(files: readonly ScheduleWrittenFile[], keep: number | null, now: Date): { frozen: number; listFull: number } {
+  if (keep === null) return { frozen: 0, listFull: 0 };
+  const foldCase = process.platform === 'win32' || process.platform === 'darwin';
+  const { start } = coherentStart(files, now, foldCase);
+  const salts = new Set(files.slice(0, start).map((f) => f.salt));
+  const present = (f: ScheduleWrittenFile) => {
+    if (!safeName(f.name)) return false;
+    try {
+      return lstatSync(join(f.directory, f.name)).isFile();
+    } catch {
+      return false;
+    }
+  };
+  const frozen = files.filter((f, i) => (i < start || salts.has(f.salt)) && present(f)).length;
+  return { frozen, listFull: files.length >= SCHEDULE_FILES_MAX ? files.length : 0 };
+}
+
+/**
  * Rotation « garder les N dernières » (R-14, REV-DE-1 : rien n'est effacé sauf ce choix explicite). À appeler **seulement
  * après une sauvegarde programmée réussie et relue**, `justWritten`, déjà ajoutée **en dernier** à `files`, avec `now` pris
  * **après** l'écriture. `keep: null` (tout garder, par défaut) : rien n'est effacé, aucune cohérence n'est exigée.
@@ -676,6 +700,13 @@ const STATUS_MESSAGES: Record<Exclude<ScheduleStatus, 'off' | 'ready'>, string> 
   newer: 'Le réglage a été écrit par une version plus récente de Project OS : mettez le logiciel à jour.',
 };
 
+/** Messages de rotation de l'écran : champs ajoutés seulement quand ils valent plus que zéro (absents = zéro). */
+function rotationNotes(entry: ScheduleEntry | null | undefined, now: Date): { frozenCount?: number; listFullCount?: number } {
+  if (!entry) return {};
+  const { frozen, listFull } = previewRotation(entry.files, entry.keep, now);
+  return { ...(frozen > 0 ? { frozenCount: frozen } : {}), ...(listFull > 0 ? { listFullCount: listFull } : {}) };
+}
+
 const sameHost = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 const oneLine = (text: string, max = 1000) => (text.replace(/\s+/g, ' ').trim() || 'Échec sans précision.').slice(0, max);
 
@@ -808,6 +839,7 @@ export class ScheduleRunner {
       lastError: entry?.lastError ?? null,
       failureStreak: entry?.failureStreak ?? 0,
       lastFileName: entry?.files.at(-1)?.name ?? null,
+      ...rotationNotes(entry, now),
       automatic: this.ctx.app.opts.desktop === true,
       synced: synced ? { service: synced.service, root: synced.root } : null,
       localAlternative: alternative,
