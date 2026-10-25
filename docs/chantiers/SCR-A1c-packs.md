@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/scr-a1c-packs` (depuis `claude/scr-integration`)
 - **UC** : UC-10, UC-14
-- **État** : actif — lancé le 2026-10-25 par ORCH (vague 5, en parallèle)
+- **État** : terminé (à intégrer) — lancé le 2026-10-25 par ORCH (vague 5, en parallèle)
 - **Source** : point ouvert de SCR-A1b (journal de `docs/chantiers/SCR-A1b-suites.md`)
 - **Estimation** [H] : 0,5-1 h
 
@@ -21,6 +21,8 @@ Dans `src/core/packs/format.ts`, `workflowElementIssues` contrôle un workflow d
 ## Journal
 
 2026-10-25 — Fiche écrite par ORCH (moment A).
+2026-10-25 — `PACK_PROBE_KEY` retiré ; option `ValidationOptions.skipLinkedCitations` ajoutée à `validateMethodDefinition`, passée uniquement par `workflowElementIssues`.
+2026-10-25 — Essais ajoutés (`packs-linked`, `method-validation-linked`) ; typecheck, lint:boundaries, essais ciblés et `builtin-frozen` verts ; relecture adversariale faite (`forbidLinked` et contrôles de champs inchangés).
 
 ## Demandes au coordinateur
 
