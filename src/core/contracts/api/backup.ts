@@ -260,6 +260,10 @@ export interface ScheduleView {
   failureStreak: number;
   /** Dernier fichier écrit par la programmation (nom seul). */
   lastFileName: string | null;
+  /** Sauvegardes gelées après une incohérence de dates, présentes dans le dossier, jamais effacées par le logiciel (D-30, O-8) ; absent = zéro. */
+  frozenCount?: number;
+  /** Taille de la liste suivie quand elle a atteint son plafond (200) : les plus anciennes en sortent sans être effacées (D-30, O-11) ; absent = zéro. */
+  listFullCount?: number;
   /** Le minuteur interne tourne (application de bureau) ; sinon seul « Sauvegarder maintenant » exécute. */
   automatic: boolean;
   /** Le dossier est synchronisé par un service de nuage : à dire (jamais un refus). */
