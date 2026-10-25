@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/scr-a6-docx` (depuis `claude/scr-integration`)
 - **UC** : UC-32, UC-23, UC-25
-- **État** : actif — lancé le 2026-10-25 par ORCH
+- **État** : livré sur la branche, en attente d'intégration par ORCH (2026-10-25) — ouverture dans Word non testée
 - **Source** : `docs/revue/ESSAI_SEANCE_CR_2026-10-25.md` point 4 (A6) ; A5 a livré l'export HTML.
 - **Estimation** [H] : 80-150 lignes, 1,5-3 h.
 
@@ -25,6 +25,8 @@ Preuve : le DOCX produit est relu par le lecteur DOCX du dépôt (texte et secti
 ## Journal
 
 2026-10-25 — Fiche écrite par ORCH (moment A ; SCR-A5 close, ses fichiers repris ici).
+2026-10-25 — Code : `minutes-docx.ts` (corps WordprocessingML construit avec `wordml-build` : espace de noms et paquet minimal réutilisés ; le moteur n'a pas de bloc « paragraphes/tableau rempli », donc pas de second moteur mais un constructeur de corps) ; paramètre `format` (`html` par défaut | `docx`) ; `minutes-export.ts` (même flux R-41 et pièce jointe, nom `CR-<réf>-v<n>.docx`) ; sélecteur de format dans `MinutesPanel.tsx`. `minutes-print.ts` inchangé (titres réutilisés).
+2026-10-25 — Vérifié : `npm run typecheck` et `lint:boundaries` propres ; vitest ciblé (minutes-docx, minutes-print, scr-a6-docx, scr-a5-export) : 12/12. Relecture adversariale du diff faite : rien à corriger.
 
 ## Demandes au coordinateur
 

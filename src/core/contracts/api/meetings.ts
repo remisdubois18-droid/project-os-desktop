@@ -421,6 +421,8 @@ export const meetingsParams = {
   'meetings.exportMinutes': z.strictObject({
     meetingId: idSchema,
     version: z.number().int().min(1),
+    /** Format du fichier : `html` par défaut, `docx` (Word, SCR-A6 ; nom `CR-<référence>-v<n>.docx`). */
+    format: z.enum(['html', 'docx']).optional(),
     targetPath: z.string().min(1).max(4096).optional(),
     overwrite: z.boolean().optional(),
   }),
