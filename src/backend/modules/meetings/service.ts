@@ -1178,6 +1178,26 @@ export class MeetingService {
     for (const r of revs.slice(MeetingService.MINUTES_BASE_KEEP)) mem.delete(r);
   }
 
+  /**
+   * Objets reliés à la réunion pour chaque section `items` (lien réunion → objet, genre configuré ou
+   * `AGENDA_LINK_KIND`), lus par les opérations publiques avec les droits du compte.
+   */
+  private linkedItemsBySection(c: { project: Project; meeting: Item }, meetingType: MeetingTypeConfig): Map<string, Item[]> {
+    const out = new Map<string, Item[]>();
+    const links = new Map<string, Set<string>>();
+    for (const sec of meetingType.sections) {
+      if (sec.kind !== 'items' || !sec.items) continue;
+      const kind = sec.items.linkKind ?? AGENDA_LINK_KIND;
+      if (!links.has(kind)) {
+        const ids = this.s.links.list({ projectId: c.project.id, itemId: c.meeting.id, kind }).filter((l) => l.fromId === c.meeting.id).map((l) => l.toId);
+        links.set(kind, new Set(ids));
+      }
+      const ids = [...links.get(kind)!];
+      out.set(sec.key, ids.length ? this.s.items.list({ projectId: c.project.id, ids, typeKeys: [sec.items.typeKey] }) : []);
+    }
+    return out;
+  }
+
   generateMinutes(meetingId: string): MinutesDraft {
     return this.s.tx(() => {
       const c = this.context(meetingId);
@@ -1199,6 +1219,7 @@ export class MeetingService {
         generalNotes: details.general_notes,
         proposals,
         resultItems,
+        sectionItems: this.linkedItemsBySection(c, meetingType),
       });
       const now = this.s.now();
       const existing = this.draft(meetingId);
