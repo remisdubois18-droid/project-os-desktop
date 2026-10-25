@@ -11,7 +11,7 @@
 import type { ImportTargetOption } from '../contracts/api/imports';
 import type { FieldValue, Item } from '../contracts/entities';
 import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../contracts/method';
-import { jsonEqual } from '../domain/canonical';
+import { canonicalJson, jsonEqual } from '../domain/canonical';
 import { displayValue } from '../domain/fields';
 import { findState, findWorkflow } from '../domain/method-model';
 import { importTargets, readTargetCell } from '../imports';
@@ -36,10 +36,21 @@ export function itemValue(item: Pick<Item, 'title' | 'state' | 'phase' | 'fields
   return item.fields[target.slice(6)] ?? null;
 }
 
-/** Forme de comparaison : l'ordre des options multiples ne compte pas. */
+/** Forme de comparaison : l'ordre des options multiples ne compte pas ; `undefined` vaut `null`. */
+const canon = (v: TargetValue | undefined) => (Array.isArray(v) ? [...v].sort() : v ?? null);
+
 export function sameValue(a: TargetValue | undefined, b: TargetValue | undefined): boolean {
-  const canon = (v: TargetValue | undefined) => (Array.isArray(v) ? [...v].sort() : v ?? null);
   return jsonEqual(canon(a), canon(b));
+}
+
+/**
+ * Texte comparé d'une valeur, pour son empreinte (source entrante, D-CF-12 ; tranche CF-Ta de la fiche
+ * `connecteurs-familles`) : cible, séparateur nul, puis la **même forme** que `sameValue` en JSON canonique. Deux valeurs
+ * égales pour `sameValue` ont le même texte ; la cible entre dans le texte pour qu'une même valeur n'ait pas la même
+ * empreinte dans deux champs.
+ */
+export function comparisonText(target: string, value: TargetValue | undefined): string {
+  return `${target}\u0000${canonicalJson(canon(value))}`;
 }
 
 export interface ValueContext {
