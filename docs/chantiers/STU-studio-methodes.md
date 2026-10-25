@@ -471,6 +471,9 @@ Posées et répondues le 2026-10-23 (§ Origine) : Q-STU-1 à Q-STU-7. Aucune au
   trois corrections en **1.0.1** et rétablir les 1.0.0 intégrées. À confirmer par la coordination avant l'intégration de stu-T3b.
 - O-STU-11 : l'export d'un pack d'éléments de la bibliothèque (`features/packs/LibraryPage.tsx:208`, zone G) n'a pas la case
   « Exporter sans mon nom » ; REV-ST-3 g la couvre-t-elle aussi ? À traiter avec le passage de stu-T2b sur ce fichier si oui.
+- O-STU-12 : marqueur de format du bloc `modules.starter` : le contrat (stu-C1) exige un marqueur pour tout changement de sens,
+  sans en réserver le nom ; une version présente ne peut donc pas reconnaître un bloc d'un format plus récent. Proposition :
+  réserver `format` (absent = 1) dans une tranche de contrat, et signaler un problème si `format` est supérieur.
 - O-STU-9 : « valeurs d'exemple » ne peut pas être marqué dans les blocs de modules (risques, budget, réunions) : le contrat
   n'a pas de champ de description pour ces blocs ; seule la description de la méthode et des types porte la mention.
 
@@ -611,6 +614,19 @@ Verdict : « approuvable après corrections », 1 majeur et 7 mineurs.
 | m6 phrase du contrat trompeuse | « facultative par précaution : l'écran sait s'en passer » |
 | m7 essais fragiles | e2e : `sync.journal` au lieu de la table interne ; renvoi seulement pour le motif `not-registered` ; intégration : cas « déjà présente », « réservé », pack invalide, compte limité. Non fait : `try/finally` de l'e2e (nettoyage en cas d'échec seulement) |
 | m8 « alerte(s) » hors du diff | inchangé (antérieur, hors tranche) |
+
+### Relecture hostile du code de stu-T7-b (2026-10-25, sur `901e2896`)
+
+Verdict : « approuvable après corrections », 1 moyen et 5 faibles.
+
+| Constat | Suite |
+|---|---|
+| 1 élément illisible qui bloque la publication et masque les autres problèmes | décidé : un élément illisible (forme plus récente) est ignoré et conservé, comme à la lecture ; les éléments lisibles sont contrôlés un par un, chemins à l'indice d'origine ; texte de la carte « illisible » de l'éditeur aligné ; essai |
+| 2 marqueur de format non réservé | O-STU-12 (tranche de contrat à demander) |
+| 3 historique de l'import différent au rejeu | le contrôle s'applique partout ; seul le refus de `publish` est levé au rejeu (avertissements identiques) |
+| 4 accords et message de refus | singulier et pluriel de l'éditeur, « Aucun élément de départ » dans la bibliothèque ; refus « Les éléments de départ contiennent des erreurs… » quand seuls eux sont en cause |
+| 5 doublon défensif | boucle des validateurs de modules : `starter` sauté |
+| 6 navigation vers une valeur interdite | carte de l'élément identifiée (`studio-modules-starter-items-<i>`) |
 
 ## Annexe A — Questions posées au propriétaire le 2026-10-23 et réponses (mot pour mot)
 
@@ -877,4 +893,6 @@ Posées par la session STU (outil de question à choix), options recommandées e
   avec `de2714c9` contrairement à ce qui a été dit (seul l'assistant l'était ; l'essai de la règle ne couvre que les fichiers de
   U) : corrigés ici. Essais : `stu-depart` (contrôle par le noyau), `stu-depart-rejeu` (publication d'un poste plus ancien
   appliquée au point ; échoue sans l'exemption, vérifié), `stu-starter` (propriétés futures tolérées) verts.
+- 2026-10-25 : relecture hostile du code de stu-T7-b (agent Opus 5.5, high, lecture seule) : approuvable après corrections ; suites
+  au §10 ; O-STU-12 ouvert.
 
