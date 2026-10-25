@@ -24,6 +24,8 @@ Exigences (non négociables) :
 - `src/backend/modules/meetings/index.ts`
 - `src/backend/modules/meetings/service.ts` (uniquement l'appel de génération à la clôture)
 - `src/renderer/features/meetings/MinutesPanel.tsx`
+- `src/backend/workspace/session.ts` (uniquement le champ `itemTransitionHooks` et l'option du constructeur)
+- `src/backend/workspace/manager.ts` (uniquement la ligne de `startSession`)
 - `tests/integration/scr-a2b-hook.test.ts`
 - `docs/chantiers/SCR-A2b-crochet.md`
 
@@ -34,6 +36,8 @@ Exigences (non négociables) :
 ## Demandes au coordinateur
 
 (aucune)
+
+2026-10-25 — ORCH : demande 1 accordée (session.ts et manager.ts, ajouts minimes ci-dessus) ; conception de la demande 2 approuvée, y compris l'essai de rejeu sur un autre poste.
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 

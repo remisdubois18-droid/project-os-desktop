@@ -8,8 +8,8 @@
 
 ## Fichiers attribués (seuls modifiables)
 
-- `src/backend/workspace/session.ts`
-- `src/backend/workspace/manager.ts`
+- `src/backend/workspace/session.ts` (uniquement hors de l'ajout du crochet `itemTransitionHooks`, passage accordé à SCR-A2b le 2026-10-25)
+- `src/backend/workspace/manager.ts` (uniquement hors de l'ajout du crochet `itemTransitionHooks`, passage accordé à SCR-A2b le 2026-10-25)
 - `src/backend/workspace/lock.ts`
 - `src/backend/workspace/integrity.ts`
 - `src/backend/util/json.ts`
@@ -262,3 +262,5 @@ générique, aucun deuxième lecteur de fichiers. Tests Access restent la régre
 Aucun éditeur DATA concurrent dans ce chemin ; revue A/B complémentaire.
 
 2026-10-25 — ORCH (P-6, annoncé) : passage accordé à SCR-A1 sur `items.ts`, appel à `checkTransition` seulement ; DATA est en arrêt général, aucun commit non intégré sur ce fichier (branche `codex/corrections-access` non poussée). À prévenir à la reprise de DATA.
+
+2026-10-25 — ORCH (P-6, annoncé) : passage accordé à SCR-A2b sur `workspace/session.ts` (champ et option du constructeur) et `workspace/manager.ts` (une ligne dans `startSession`) ; DATA en arrêt général, aucun commit non intégré.
