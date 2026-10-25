@@ -45,6 +45,7 @@ import { applyFormulas } from '../domain/expressions';
 import { applyFieldPatch, initialFieldValues, missingRequired } from '../domain/fields';
 import { findState, findWorkflow } from '../domain/method-model';
 import { evaluateRules } from '../domain/rules';
+import { linkedResolver, type LinkedLink, type LinkedResolver } from '../domain/conditions';
 import { checkTransition } from '../domain/workflow';
 import { csvLines, csvVerbatim, type CsvVerbatim } from '../domain/csv';
 import { buildPlan, columnValueChoices, isBlankRecord, normalizeLabel, statePath, type CsvRecord, type CsvTable } from '../imports';
@@ -136,6 +137,12 @@ export interface SheetInput {
   /** Objets du projet, supprimés compris. */
   items: Item[];
   links: SheetLink[];
+  /**
+   * Liens du projet (table des liens), pour les conditions de transition `linked` par genre de lien. Absents : une
+   * telle condition échoue avec un message clair (jamais un passage silencieux) ; la voie par champ `reference`
+   * n'en a pas besoin. À fournir par l'appelant (demande au coordinateur, fiche SCR-A1).
+   */
+  projectLinks?: LinkedLink[];
   /** Aucune synchronisation réussie auparavant. */
   first: boolean;
   choices: SyncChoices;
@@ -232,6 +239,7 @@ interface CheckResult {
  * bloquants de la méthode, puis chaque étape du workflow jusqu'au statut visé (conditions de transition).
  */
 function checkWrite(
+  linked: LinkedResolver,
   def: MethodDefinition,
   type: ObjectTypeDef,
   current: { title: string; state: string | null; fields: FieldValues } | null,
@@ -268,7 +276,7 @@ function checkWrite(
       else {
         let cur = startState;
         for (const step of p) {
-          const check = checkTransition(workflow, { title, state: cur, fields: values, category: findState(workflow, cur)?.category ?? null }, step, type.fields, type.key);
+          const check = checkTransition(workflow, { title, state: cur, fields: values, category: findState(workflow, cur)?.category ?? null }, step, type.fields, type.key, linked);
           if (!check.allowed) {
             errors.push(`Passage de « ${label(cur)} » à « ${label(step)} » impossible : ${check.reasons.join(' ; ')}`);
             break;
@@ -301,6 +309,13 @@ function chosen(allowed: ConnectorRowDecision[], proposed: ConnectorRowDecision,
   return requested && allowed.includes(requested) ? requested : proposed;
 }
 
+/** Liens du projet de la synchronisation en cours, par contexte (même règle que `itemLinkedResolver` du service des objets). */
+const PROJECT_LINKS = new WeakMap<ValueContext, readonly LinkedLink[] | undefined>();
+function linkedOf(ctx: ValueContext, itemId: string | null): LinkedResolver {
+  // Un objet à créer n'a encore aucun lien : la voie « lien » est alors évaluée sur une table vide.
+  return linkedResolver(ctx.def, itemId, { items: ctx.items, links: itemId === null ? [] : PROJECT_LINKS.get(ctx) });
+}
+
 /** Tableau entrant (agenda local ou source d'enregistrements) : rien n'est écrit dans le fichier ni dans la source. */
 const isIncoming = (input: Pick<SheetInput, 'mode'>) => input.mode === 'calendar-incoming' || input.mode === 'incoming';
 
@@ -311,6 +326,7 @@ export function planSheetSync(input: SheetInput): SheetPlan {
   const what = calendarIncoming ? 'Agenda entrant' : 'Source entrante';
   const keyOf = (key: string) => incoming ? key : key.toUpperCase();
   const ctx: ValueContext = { def, type, items, valueMappings: config.valueMappings };
+  PROJECT_LINKS.set(ctx, input.projectLinks);
   const problems = [...configProblems(def, type, config)];
   if (calendarIncoming && (config.idColumn !== 'UID' || config.fields.some((f) => f.master !== 'file'))) problems.push('Agenda entrant : UID est la clé et le fichier est maître des champs associés.');
   // Source seulement (mode `incoming`) : des liens gardés en empreinte ne se comparent pas sans la clé de la connexion ;
@@ -1049,7 +1065,7 @@ function compareRow(
     return row;
   }
   if (Object.keys(projectPatch).length) {
-    const check = checkWrite(ctx.def, ctx.type, item, projectPatch);
+    const check = checkWrite(linkedOf(ctx, item.id), ctx.def, ctx.type, item, projectPatch);
     row.warnings.push(...check.warnings);
     if (check.errors.length) {
       row.errors.push(...check.errors);
@@ -1134,7 +1150,7 @@ function newFileRow(
     // rien ne sera réécrit, donc une valeur vide associée doit être respectée dès la création.
     const incoming = isIncoming(input);
     const patch = Object.fromEntries(Object.entries(values).filter(([k, v]) => incoming || !((k === 'state' || k === 'phase') && v === null)));
-    const check = checkWrite(ctx.def, ctx.type, null, patch, incoming);
+    const check = checkWrite(linkedOf(ctx, null), ctx.def, ctx.type, null, patch, incoming);
     row.warnings.push(...check.warnings);
     row.errors.push(...check.errors);
     row.state = check.state;
