@@ -10,7 +10,7 @@ import { WORKLOAD_PERIODS, type BudgetTypeConfig, type FinanceConfig, type Workl
 import { MINUTES_SECTION_KINDS, type MeetingsConfig, type MeetingTypeConfig, type MinutesSectionKind } from '../../../core/contracts/api/meetings';
 import type { RiskLevelConfig, RisksConfig, RiskTypeConfig } from '../../../core/contracts/api/risks';
 import type { Issue } from '../../../core/contracts/errors';
-import type { FieldDef, FieldType, MethodDefinition } from '../../../core/contracts/method';
+import { STARTER_MODULE_ID, type FieldDef, type FieldType, type MethodDefinition } from '../../../core/contracts/method';
 import { canonicalJson } from '../../../core/domain/canonical';
 import { MINUTES_KIND_LABELS } from '../../../core/meetings/config';
 import { move } from '../../../core/studio/editing';
@@ -35,6 +35,7 @@ import {
 } from '../../../core/studio/module-blocks';
 import { Badge, Button } from '../../components/ui';
 import { fid } from './paths';
+import { StarterItemsEditor } from './StarterItemsEditor';
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
@@ -638,7 +639,8 @@ export function ModulesEditor({
   const finance = moduleBlock(def, 'finance');
   const meetings = moduleBlock(def, 'meetings');
   const minimalRisks = newRisksBlock(def);
-  const otherModules = Object.keys(def.modules ?? {}).filter((k) => !['risks', 'finance', 'meetings'].includes(k));
+  // `starter` (éléments de départ, stu-C1) a son éditeur (stu-T7) : il n'est plus un « autre bloc conservé tel quel ».
+  const otherModules = Object.keys(def.modules ?? {}).filter((k) => !['risks', 'finance', 'meetings', STARTER_MODULE_ID].includes(k));
   return (
     <div className="studio-panel">
       <p className="muted">
@@ -688,6 +690,7 @@ export function ModulesEditor({
           <Unrecognized block={meetings} />
         )}
       </ModuleCard>
+      <StarterItemsEditor def={def} onChange={onChange} onNavigate={onNavigate} />
       {otherModules.length > 0 && (
         <p className="muted small">
           Autres blocs conservés tels quels (modules sans éditeur dans le Studio) : {otherModules.map((k) => <code key={k} className="studio-key">{k}</code>)}.

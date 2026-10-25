@@ -16,6 +16,7 @@ import { Button, ErrorBanner, Spinner } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import type { ProjectContext } from '../types';
 import { NotConfigured } from './BudgetTab';
+import { NoRightNote, usePilotRights } from '../projects/PhasesTab';
 
 function useSaveCapacity(projectId: string) {
   const toast = useToast();
@@ -129,7 +130,7 @@ function useSharedCapacities(w: WorkloadSummary): Map<string, number> {
   return out;
 }
 
-function Grid({ w, ctx, writable }: { w: WorkloadSummary; ctx: ProjectContext; writable: boolean }) {
+function Grid({ w, ctx, writable, canEdit }: { w: WorkloadSummary; ctx: ProjectContext; writable: boolean; canEdit: boolean }) {
   const { save, error, busy } = useSaveCapacity(ctx.project.id);
   const shared = useSharedCapacities(w);
   const periodWord = w.period === 'week' ? 'semaine' : 'mois';
@@ -178,14 +179,19 @@ function Grid({ w, ctx, writable }: { w: WorkloadSummary; ctx: ProjectContext; w
                       <span className="muted small">sans objet</span>
                     ) : (
                       <>
-                        <CapacityInput
-                          key={`${r.label}:${r.capacity}`}
-                          r={r}
-                          unit={w.unit}
-                          period={periodWord}
-                          disabled={!writable || busy}
-                          onSave={(v) => save(r.resource!, v)}
-                        />
+                        {canEdit ? (
+                          <CapacityInput
+                            key={`${r.label}:${r.capacity}`}
+                            r={r}
+                            unit={w.unit}
+                            period={periodWord}
+                            disabled={!writable || busy}
+                            onSave={(v) => save(r.resource!, v)}
+                          />
+                        ) : (
+                          // Sans le droit de saisir (PIL-B) : la valeur seule, sans champ ni bouton.
+                          <span data-finance="capacite-lecture">{r.capacity === null ? '—' : `${formatAmount(r.capacity)} ${w.unit}`}</span>
+                        )}
                         {shared.has(r.resource.trim()) && (
                           <span className="finance-shared-capacity muted small" data-finance="capacite-partagee">
                             Capacité partagée (portefeuille) : {formatAmount(shared.get(r.resource.trim())!)} {w.unit} — non appliquée ici
@@ -277,13 +283,16 @@ function NewCapacity({ onSave, busy, unit, period }: { onSave: (r: string, v: nu
 }
 
 export function WorkloadTab({ ctx }: { ctx: ProjectContext }) {
+  // Saisie des capacités absente quand le refus est certain (PIL-B, D-UC08-3) ; aucune saisie tant que les droits ne sont pas lus.
+  const can = usePilotRights(ctx.project);
   const concerns = (n: ChangeNotice[]) => n.some((x) => x.projectId === ctx.project.id);
   const q = useQuery(() => call('finance.workload', { projectId: ctx.project.id }), [ctx.project.id], concerns);
   const w = q.data;
   if (q.error) return <ErrorBanner error={q.error} title="Impossible de calculer la charge." />;
   if (!w) return <Spinner />;
   if (!w.configured) return <NotConfigured what="Charge" text={w.explanations[0] ?? ''} issues={w.issues} testId="charge-non-configure" />;
-  const writable = ctx.project.status === 'active';
+  const allowed = !!can?.('finance.setCapacity');
+  const writable = ctx.project.status === 'active' && allowed;
   return (
     <div className="finance">
       <section className={`finance-block ${w.alerts.length ? 'finance-block-danger' : ''}`} aria-labelledby="finance-overload-title" data-finance="surcharges">
@@ -300,7 +309,8 @@ export function WorkloadTab({ ctx }: { ctx: ProjectContext }) {
           </ul>
         )}
       </section>
-      <Grid w={w} ctx={ctx} writable={writable} />
+      {ctx.project.status === 'active' && can && !allowed && <NoRightNote>Vous pouvez consulter la charge ; vous n’avez pas le droit de saisir les capacités du projet.</NoRightNote>}
+      <Grid w={w} ctx={ctx} writable={writable} canEdit={allowed} />
       {w.unscheduled.length > 0 && (
         <section className="finance-block" aria-labelledby="finance-unscheduled-title" data-finance="non-planifiee">
           <h2 id="finance-unscheduled-title">Charge non planifiée (objets sans date)</h2>

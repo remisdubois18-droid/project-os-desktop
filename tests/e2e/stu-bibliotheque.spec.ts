@@ -30,7 +30,8 @@ test('ajout de méthodes prêtes à l’emploi, projet réel, redémarrage', asy
 
   await page.getByRole('button', { name: 'Méthodes prêtes à l’emploi…' }).click();
   const list = dialog.getByRole('list', { name: 'Méthodes prêtes à l’emploi' });
-  await expect(list.locator('[data-library]')).toHaveCount(4);
+  await expect(list.locator('[data-library]')).toHaveCount(8);
+  await expect(list.locator('[data-library="pret.services"]')).toContainText('Services et changements (inspirée d’ITIL®)');
   await expect(list.locator('[data-library="pret.etapes"]')).toContainText('Étapes contrôlées (inspirée de PRINCE2®)');
   await expect(list.locator('[data-library="pret.etapes"]')).toContainText('Pas encore dans l’espace');
   await dialog.getByRole('button', { name: 'Ajouter à l’espace « Scrum : itérations courtes »' }).click();
@@ -49,6 +50,10 @@ test('ajout de méthodes prêtes à l’emploi, projet réel, redémarrage', asy
   await page.getByRole('button', { name: 'Retour au catalogue' }).click();
   await expect(page.locator('tr[data-method="pret.cycle_v@1.0.0"] [data-origin="pret"]')).toHaveText('Prête à l’emploi');
   await expect(page.getByRole('button', { name: /^Nouvelle version de « Cycle en V »/ })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Méthodes prêtes à l’emploi…' }).click();
+  await dialog.getByRole('button', { name: 'Ajouter à l’espace « Hybride : jalons et itérations »' }).click();
+  await expect(dialog).toBeHidden();
+  await page.getByRole('button', { name: 'Retour au catalogue' }).click();
 
   // Projet Scrum : onglets des modules alimentés par la méthode.
   await nav.getByRole('button', { name: 'Projets', exact: true }).click();
@@ -57,6 +62,7 @@ test('ajout de méthodes prêtes à l’emploi, projet réel, redémarrage', asy
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Portail habitants');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Passer cette étape' }).click();
   await expect(page.getByRole('list', { name: 'Phases du projet' }).locator('[aria-current="step"]')).toContainText('Lancement');
   await page.getByRole('tab', { name: 'Risques', exact: true }).click();
   await expect(page.locator('[data-risks="registre"]')).toContainText('Aucun risque');
@@ -88,15 +94,28 @@ test('ajout de méthodes prêtes à l’emploi, projet réel, redémarrage', asy
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Refonte de la billetterie');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Passer cette étape' }).click();
   await expect(page.getByRole('list', { name: 'Phases du projet' }).locator('[aria-current="step"]')).toContainText('Exigences');
   await page.getByRole('tab', { name: 'Phases et jalons' }).click();
   await expect(page.locator('.check-ko').first()).toContainText('Au moins une exigence est validée.');
+
+  // Projet Hybride (stu-T3b) : cadrage par jalon, prérequis de la méthode.
+  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
+  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await page.getByRole('radio', { name: /Hybride : jalons et itérations/ }).check();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByLabel('Nom du projet').fill('Portail des associations');
+  await page.getByRole('button', { name: 'Créer le projet' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Passer cette étape' }).click();
+  await expect(page.getByRole('list', { name: 'Phases du projet' }).locator('[aria-current="step"]')).toContainText('Cadrage');
+  await page.getByRole('tab', { name: 'Phases et jalons' }).click();
+  await expect(page.locator('.check-ko').first()).toContainText('Objectifs et périmètre sont écrits.');
 
   // Redémarrage : méthodes et projet conservés.
   await app.close();
   ({ app, page } = await launch(s));
   await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Méthodes', exact: true }).click();
-  await expect(page.locator('[data-origin="pret"]')).toHaveCount(2);
+  await expect(page.locator('[data-origin="pret"]')).toHaveCount(3);
 
   // Olga, observatrice : consulte la bibliothèque, sans bouton d'ajout (droit réglé dans la grille).
   await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Membres et rôles', exact: true }).click();

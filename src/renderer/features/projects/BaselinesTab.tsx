@@ -14,6 +14,7 @@ import { useQuery } from '../../api/hooks';
 import { Button, EmptyState, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import type { ProjectContext } from '../types';
+import { NoRightNote, usePilotRights } from './PhasesTab';
 
 /** Vrai si la méthode du projet porte des demandes de changement (onglet affiché). */
 export function hasChangeType(ctx: ProjectContext): boolean {
@@ -251,7 +252,7 @@ function CaptureDialog({ ctx, baselines, onClose }: { ctx: ProjectContext; basel
       <FormField
         label="Demande de changement approuvée"
         htmlFor="baseline-change"
-        hint={candidates.length === 0 ? 'Aucune demande approuvée sans référence : la référence ne sera liée à aucun changement.' : 'Laissez « Aucune » pour une référence initiale ou de simple constat.'}
+        hint={candidates.length === 0 ? 'Aucune demande approuvée sans référence : la référence ne sera liée à aucun changement.' : 'Choisissez « Aucune » pour une référence initiale ou de simple constat.'}
       >
         <select
           id="baseline-change"
@@ -281,6 +282,8 @@ export function BaselinesTab({ ctx }: { ctx: ProjectContext }) {
   const baselines = useQuery(() => call('baselines.list', { projectId: ctx.project.id }), [ctx.project.id], concerns);
   const [selected, setSelected] = useState<string | null>(null);
   const [capturing, setCapturing] = useState(false);
+  // Bouton absent quand le refus est certain (PIL-B, D-UC08-3) ; une référence de simple constat reste permise à qui a le droit.
+  const can = usePilotRights(ctx.project);
   const list = baselines.data;
   const current = list && list.length > 0 ? (list.find((b) => b.id === selected) ?? list[0]!) : null;
   const comparison = useQuery(
@@ -298,15 +301,17 @@ export function BaselinesTab({ ctx }: { ctx: ProjectContext }) {
       <section className="card" aria-labelledby="baselines-title">
         <div className="section-header">
           <h2 id="baselines-title">Références du projet</h2>
-          {ctx.project.status === 'active' && (
+          {ctx.project.status === 'active' && can?.('baselines.capture') && (
             <Button variant="primary" onClick={() => setCapturing(true)}>
               Créer une référence…
             </Button>
           )}
         </div>
+        {ctx.project.status === 'active' && can && !can('baselines.capture') && <NoRightNote>Vous pouvez consulter et comparer les références ; vous n’avez pas le droit d’en créer.</NoRightNote>}
         <p className="small muted">
-          Une référence fige le périmètre et le planning à un instant donné. Une demande de changement approuvée fonde une nouvelle référence ; les
-          précédentes restent consultables et comparables.
+          Une référence fige le périmètre et le planning à un instant donné. Une demande de changement approuvée fonde une nouvelle référence
+          {ctx.project.status === 'active' ? ' ; une référence de simple constat, sans demande de changement, est aussi possible à tout moment' : ''}.
+          Les précédentes restent consultables et comparables.
         </p>
         {pending.length > 0 && (
           <div className="banner banner-info" role="status">
