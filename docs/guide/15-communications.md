@@ -1,0 +1,60 @@
+# 15. Communications
+
+Cas d’usage : UC-23 à UC-25, UC-32. [Retour au sommaire](README.md)
+
+**État** : livré par le chantier COM-1a sur sa branche, pas encore reporté au tableau d’état du dépôt (rien n’est
+annoncé ici comme « terminé »). Preuves : essais unitaires et d’intégration, parcours e2e sous Linux (presse-papiers lu
+côté principal). Non essayé : le collage dans Outlook, Teams et Word réels.
+
+## À quoi ça sert
+
+L’onglet **Communications** d’un projet prépare des textes **prêts à copier** : point d’avancement, relance, alerte de
+retard, alerte de risque, demande de décision, compte rendu. Vous choisissez un modèle, l’application remplit les valeurs
+réelles du projet, vous cliquez sur **Copier**, puis vous collez dans votre messagerie, Teams ou Word.
+
+L’application **n’envoie rien** et ne planifie rien : pas d’adresse, pas d’annuaire, aucune connexion à une messagerie.
+
+## Modèles standard et modèles à vous
+
+- **Modèle standard** → **Ajouter ce standard** copie un modèle dans le projet ; vous le modifiez ensuite librement. Les six
+  standards fournis sont génériques et **proposés à titre de brouillon** : ils ne sont pas une règle.
+- **Nouvelle communication** crée un modèle vide. **Archiver** le retire de la liste (case **Afficher les archivées**).
+- Un modèle = un **titre** (pour le retrouver), un **objet** et un **corps**. Dans le corps, `## ` devant une ligne fait un
+  intertitre, `- ` une puce, et `{{nom}}` est remplacé par une valeur du projet. **Insérer une valeur** propose la liste.
+
+Valeurs disponibles : projet, phase, date, auteur, avancement, retards, éléments bloqués, décisions attendues, prochaine
+réunion, prochaine action, responsable, retards du responsable, risques ouverts, réunion, version et sections du compte rendu.
+
+## Valeurs absentes
+
+Une valeur qui n’existe pas (pas de réunion à venir, auteur inconnu, risques non configurés…) est écrite **« à compléter »**
+dans le texte copié et signalée au-dessus de l’aperçu : l’application n’invente jamais de valeur. Une liste vide mais connue
+(aucun retard) s’écrit « Aucun élément en retard. ».
+
+## Relance et compte rendu
+
+- **Relance** : choisissez le **Responsable à relancer** ; le texte reprend ses seuls éléments en retard.
+- **Compte rendu** : choisissez la réunion ; le texte reprend la **dernière version publiée** du compte rendu, section par
+  section, telle quelle. Ce module ne génère pas de compte rendu : publiez-le d’abord dans l’onglet Réunions.
+
+## Choisir le format puis copier
+
+| Format | Ce qui est copié |
+|---|---|
+| Texte brut | Le corps, intertitres en clair, puces « - » |
+| Mail (objet + corps) | « Objet : … » puis le corps |
+| Teams (Markdown simple) | Objet et intertitres en gras (`**…**`), puces « - » |
+| Word (mise en forme riche) | Texte et HTML ensemble : intertitres, listes à puces, collage mis en forme dans Word |
+
+La copie est faite par l’application elle-même (pas par la page). Le texte copié est celui de l’aperçu, enregistré ou non.
+
+## Droits
+
+Lire et copier les communications d’un projet demande de pouvoir **lire** le projet ; en créer, copier un standard, modifier
+ou archiver demande le droit de **modification** du projet. Sans ce droit, les boutons d’écriture n’apparaissent pas.
+
+## Limites connues
+
+- Les communications restent **sur ce poste** : elles ne sont pas encore partagées par la synchronisation d’équipe.
+- Le collage dans Outlook, Teams et Word réels n’a pas été essayé ici : à vérifier sur votre poste.
+- Aucun modèle commun à plusieurs projets pour l’instant (la base le prévoit : `project_id` peut être vide).
