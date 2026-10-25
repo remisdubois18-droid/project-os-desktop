@@ -43,6 +43,7 @@ import { meetingTypeOf, resolveMeetingsConfig } from '../../../core/meetings/con
 import { proposalAlerts } from '../../../core/meetings/similarity';
 import { checksumOf } from '../../util/hash';
 import { parseJson } from '../../util/json';
+import { assertAcceptance } from '../core/proposals';
 import type { FilesPort } from '../types';
 import type { WorkspaceSession } from '../../workspace/session';
 
@@ -1104,13 +1105,20 @@ export class MeetingService {
   /**
    * Validation humaine explicite (UC-33) : seul un appel de l'utilisateur crée l'objet officiel.
    * Les alertes éventuelles n'empêchent pas l'acceptation mais sont enregistrées avec la décision.
+   *
+   * Tranche `uc08-ACCEPT` (UC-08 ; REV-RE-1, REV-DR-8 ; plan de reprise du 2026-10-20, §a) : la méthode est décidée sur
+   * la proposition (`entity()`, résolue au projet), donc ouverte à tout rédacteur des réunions du projet, et l'écriture
+   * qu'elle porte passe par les services du noyau hors opération de service, sans décision. L'acceptation est donc
+   * décidée ici, avant toute écriture, par `assertAcceptance` (voie `meeting` : « Valider » **ou** l'écriture portée,
+   * et la lecture de l'élément), puis la voie du noyau n'est pas redécidée (`acceptanceDecided`).
    */
   acceptProposal(params: { id: string; overrides?: { title?: string | undefined; fields?: FieldValues | undefined } | undefined; note?: string | undefined }): { proposal: Proposal; item: Item } {
     return this.s.tx(() => {
       const { proposal, c } = this.meetingOfProposal(params.id);
       this.s.projects.assertWritable(c.project);
+      assertAcceptance(this.s, proposal, params.overrides, 'meeting');
       const alerts = proposal.status === 'pending' ? this.alertsAtDecision(c, proposal) : [];
-      const result = this.s.proposals.accept(params);
+      const result = this.s.proposals.accept(params, { acceptanceDecided: true });
       if (findType(c.def, proposal.targetTypeKey)?.traits.includes('decision')) {
         this.s.links.create({ projectId: c.project.id, fromId: result.item.id, toId: c.meeting.id, kind: 'decided_in' });
       }
