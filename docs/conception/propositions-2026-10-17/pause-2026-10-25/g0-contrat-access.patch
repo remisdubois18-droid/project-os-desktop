@@ -1,0 +1,277 @@
+diff --git a/src/core/contracts/api/access.ts b/src/core/contracts/api/access.ts
+index 2b8a3a14..dfbe392b 100644
+--- a/src/core/contracts/api/access.ts
++++ b/src/core/contracts/api/access.ts
+@@ -99,6 +99,12 @@ export interface AccessRole {
+   fromPreset: string | null;
+   createdAt: string;
+   rev: number;
++  /**
++   * Grille des droits du rôle (UC-08, G0), telle qu'enregistrée ; `null` ou absente : rôle sans grille, qui décide par
++   * ses seules `permissions`. Avec une grille, `permissions` reste la liste des permissions avancées enregistrées
++   * (jamais la grille développée). Renseignée à partir de G1b.
++   */
++  grid?: AccessGrid | null | undefined;
+ }
+ 
+ export interface AccessAssignment {
+@@ -116,6 +122,8 @@ export interface AccessPreset {
+   name: string;
+   description: string;
+   permissions: AccessPermission[];
++  /** Grille fournie du modèle (UC-08, G0 ; neuf modèles de G1a), en plus de ses permissions avancées. */
++  grid?: AccessGrid | undefined;
+ }
+ 
+ /** Entrée du catalogue des capacités, déduit de toutes les méthodes de l'API (RC-03). */
+@@ -212,6 +220,141 @@ export interface AccessStatus {
+   limitNotice: string;
+ }
+ 
++/* ------------------------------------------------------- Grille des droits (UC-08, tranche G0) */
++/*
++ * Contrat de la grille des droits (REV-DR-3, REV-DR-9 ; fiche `uc08-visibilite` §2.2 ; format validé par la
++ * coordination, C-34, `REP-20261025-POINT-0344.md` §3, avec les corrections D1 à D3). Contrat partagé tenu par la
++ * coordination, écrit par UC08 (G0). **Contrat seulement** : aucun code n'écrit, ne lit ni ne compile encore de grille.
++ * La correspondance capacité → ligne (tables A et B), la compilation et les neuf modèles relèvent de G1a
++ * (`src/core/access/{domains,grid}.ts`) ; la décision, de G1b.
++ *
++ * Méthodes (D1, option (b) : le passage C-3 sur `access/index.ts` n'est pas accordé) : aucune n'est déclarée ici ;
++ * chacune entre dans `accessParams` avec la tranche qui construit son gestionnaire (`Handlers<keyof AccessApi>` est
++ * exhaustif), sa précision au catalogue et ses essais. Signatures validées (fiche §2.2.2) :
++ * - `access.setRoleGrid { roleId, rev, grid: AccessGrid | null }` → `AccessRole` (G1b ; `accessGridSchema` à l'écriture,
++ *   refus `VALIDATION` ; délégation sans élévation sur les permissions développées) ;
++ * - `access.setGridLines { rev, lines | null }` (G1b ; garde « toutes les capacités » sur l'espace, sans règle) ;
++ * - `access.setCreatorRole { roleId: string | null }` (G1c ; même garde, plus le refus d'un rôle qui contient « toutes
++ *   les capacités » ou une capacité du groupe `access`, point (9)) ;
++ * - `access.previewRoleConversion { roleId, grid }` (G3).
++ * Lecture : la grille d'un rôle est rendue par `access.roles` (`AccessRole.grid`), celle d'un modèle par `access.presets`
++ * (`AccessPreset.grid`).
++ */
++
++/** Niveaux d'une case : Aucun, Voir, Modifier (Modifier comprend Voir, REV-DR-8). */
++export const ACCESS_LEVELS = ['none', 'view', 'edit'] as const;
++export type AccessLevel = (typeof ACCESS_LEVELS)[number];
++
++/**
++ * Ligne de la grille, du point de vue du format : sa clé et les options que sa case admet. `concerns` : « seulement ce
++ * qui le concerne » ; `validate` : troisième case (« Valider », « Publier » sur Méthodes, Q-GRILLE-MOTS).
++ */
++export interface AccessGridLineSpec {
++  key: string;
++  concerns: boolean;
++  validate: boolean;
++}
++
++/**
++ * Les 22 lignes de la grille par défaut (fiche §2.2.1 ; point (4) : trois lignes d'administration ; point (6) : aucune
++ * ligne pour le socle commun). Clés figées : une clé n'est jamais réutilisée pour une autre ligne. « Le concerne » existe
++ * sur les lignes d'éléments sauf Budget ; Enregistrements suit celui de Réunions (règle 6) et n'a pas de case propre.
++ * La troisième case existe sur Phases, les sept lignes d'éléments et Méthodes. Lignes personnalisées : `grid_lines` (G1b).
++ */
++export const ACCESS_GRID_LINES = [
++  { key: 'projet', concerns: false, validate: false },
++  { key: 'phases', concerns: false, validate: true },
++  { key: 'actions', concerns: true, validate: true },
++  { key: 'decisions', concerns: true, validate: true },
++  { key: 'risques', concerns: true, validate: true },
++  { key: 'budget', concerns: false, validate: true },
++  { key: 'autres', concerns: true, validate: true },
++  { key: 'reunions', concerns: true, validate: true },
++  { key: 'documents', concerns: true, validate: true },
++  { key: 'charge', concerns: false, validate: false },
++  { key: 'enregistrements', concerns: false, validate: false },
++  { key: 'import', concerns: false, validate: false },
++  { key: 'ia', concerns: false, validate: false },
++  { key: 'historique', concerns: false, validate: false },
++  { key: 'portefeuille', concerns: false, validate: false },
++  { key: 'extensions', concerns: false, validate: false },
++  { key: 'creer-projet', concerns: false, validate: false },
++  { key: 'methodes', concerns: false, validate: true },
++  { key: 'modeles', concerns: false, validate: false },
++  { key: 'comptes', concerns: false, validate: false },
++  { key: 'sauvegardes', concerns: false, validate: false },
++  { key: 'reglages', concerns: false, validate: false },
++] as const satisfies readonly AccessGridLineSpec[];
++export type AccessGridLineKey = (typeof ACCESS_GRID_LINES)[number]['key'];
++
++/**
++ * Case d'une ligne. Une case absente vaut Aucun. `concerns` (D3 : nom définitif, jamais `mine`) restreint toute la case
++ * à ce qui concerne le compte (règle `CONCERNS_RULE`) ; `validate` accorde la troisième case, et Voir avec elle.
++ */
++export interface AccessGridCell {
++  level: AccessLevel;
++  concerns?: true | undefined;
++  validate?: true | undefined;
++}
++
++export const ACCESS_GRID_FORMAT = 'project-os/access-grid';
++export const ACCESS_GRID_VERSION = 1;
++
++/** Grille d'un rôle ou d'un modèle : une case par clé de ligne (point (2) : version 1 seulement). */
++export interface AccessGrid {
++  format: typeof ACCESS_GRID_FORMAT;
++  version: typeof ACCESS_GRID_VERSION;
++  cells: Record<string, AccessGridCell>;
++}
++
++/**
++ * Règle « seulement ce qui le concerne » (point (1), D2) : une **condition existante**, acceptée par `ConditionSchema`
++ * inchangé. Un poste ou un point qui ne la reconnaît pas l'évalue comme une condition ordinaire, toujours fausse
++ * (`in` sur une liste vide) : moins de droits, jamais plus, avec un message lisible (texte définitif fixé avec G2).
++ * Le code qui la reconnaît le fait par `isConcernsRule`, **avant** `bindMe` (qui remplacerait « @moi »).
++ */
++export const CONCERNS_RULE: Condition = {
++  op: 'all',
++  message: 'Seulement ce qui concerne ce compte (règle « le concerne »).',
++  conditions: [
++    { op: 'in', field: 'state', values: [] },
++    { op: 'eq', field: 'title', value: '@moi' },
++  ],
++};
++
++/** Clés définies d'un objet (une clé de valeur `undefined` compte comme absente). */
++function definedKeys(o: object): string[] {
++  return Object.entries(o)
++    .filter(([, v]) => v !== undefined)
++    .map(([k]) => k)
++    .sort();
++}
++const sameKeys = (o: object, keys: readonly string[]): boolean => definedKeys(o).join('\u0000') === [...keys].sort().join('\u0000');
++
++/**
++ * Vrai si `rule` a la structure de `CONCERNS_RULE` : `op` et `conditions` identiques, sans tenir compte du `message`
++ * (point (1)). Toute autre forme (une condition de plus, un `message` intérieur, « @moi » déjà remplacé par un nom…)
++ * n'est pas reconnue : elle reste une condition ordinaire, toujours fausse ici, donc refusée.
++ */
++export function isConcernsRule(rule: Condition | null | undefined): boolean {
++  if (!rule || rule.op !== 'all' || !sameKeys(rule, rule.message === undefined ? ['op', 'conditions'] : ['op', 'conditions', 'message'])) return false;
++  if (rule.conditions.length !== 2) return false;
++  const [state, title] = rule.conditions;
++  if (!state || state.op !== 'in' || !sameKeys(state, ['op', 'field', 'values']) || state.field !== 'state' || state.values.length !== 0) return false;
++  if (!title || title.op !== 'eq' || !('value' in title) || !sameKeys(title, ['op', 'field', 'value'])) return false;
++  return title.field === 'title' && title.value === '@moi';
++}
++
++/**
++ * Champ de précision du catalogue, distinct d'`anyScope` (point (7), N1) : `'project'` = la cible d'espace de la
++ * capacité est accordée par une permission **sans règle** dont la portée effective est l'espace ou un projet, jamais un
++ * type ni un objet. Lu par une seule fonction du noyau (`createScopeCovers`, commune à la décision, à l'aperçu et au
++ * service) ; posé sur `projects.create` par G1c (file de `catalog.ts`). Champ distinct, jamais une valeur d'`anyScope` :
++ * `anyScope` est testé par vérité à quatre endroits, où `'project'` serait pris pour `true` sans erreur de type.
++ */
++export const CAPABILITY_CREATE_SCOPES = ['project'] as const;
++export type CapabilityCreateScope = (typeof CAPABILITY_CREATE_SCOPES)[number];
++
+ /* --------------------------------------------------------------- Schémas */
+ 
+ const name = z.string().trim().min(1).max(120);
+@@ -244,6 +387,108 @@ export const accessPermissionSchema: z.ZodType<AccessPermission> = z.strictObjec
+ 
+ const permissions = z.array(accessPermissionSchema).max(500);
+ 
++/** Case stricte : toute autre propriété (dont l'ancien nom `mine`, D3) est refusée ; `concerns` et `validate` valent `true` ou sont absents. */
++export const accessGridCellSchema: z.ZodType<AccessGridCell> = z.strictObject({
++  level: z.enum(ACCESS_LEVELS),
++  concerns: z.literal(true).optional(),
++  validate: z.literal(true).optional(),
++});
++
++/**
++ * Schéma d'écriture d'une grille pour un jeu de lignes (les 22 lignes par défaut, ou les lignes personnalisées de
++ * l'espace à partir de G1b). Refuse (point (2), fiche §2.2.2) : un autre format, une `version` différente de 1, une
++ * ligne inconnue, `concerns` ou `validate` sur une ligne qui ne l'admet pas, toute propriété inconnue.
++ */
++export function accessGridSchemaFor(lines: readonly AccessGridLineSpec[]): z.ZodType<AccessGrid> {
++  const byKey = new Map(lines.map((l) => [l.key, l]));
++  const shape = z
++    .strictObject({
++      format: z.literal(ACCESS_GRID_FORMAT),
++      version: z.literal(ACCESS_GRID_VERSION),
++      cells: z.record(z.string().min(1).max(120), accessGridCellSchema),
++    })
++    .superRefine((grid, ctx) => {
++      for (const [lineKey, cell] of Object.entries(grid.cells)) {
++        const line = byKey.get(lineKey);
++        if (!line) continue;
++        const path = ['cells', lineKey];
++        if (cell.concerns && !line.concerns) ctx.addIssue({ code: 'custom', path, message: `« Seulement ce qui le concerne » n’existe pas sur la ligne « ${lineKey} ».` });
++        if (cell.validate && !line.validate) ctx.addIssue({ code: 'custom', path, message: `La troisième case n’existe pas sur la ligne « ${lineKey} ».` });
++      }
++    });
++  // Lignes inconnues lues sur l'entrée brute : `z.record` retire sans erreur une clé `__proto__`, qui doit être refusée
++  // comme toute autre ligne inconnue.
++  return z
++    .unknown()
++    .superRefine((raw, ctx) => {
++      const cells = raw !== null && typeof raw === 'object' ? (raw as { cells?: unknown }).cells : undefined;
++      if (cells === null || typeof cells !== 'object' || Array.isArray(cells)) return;
++      for (const lineKey of Object.keys(cells)) {
++        if (!byKey.has(lineKey)) ctx.addIssue({ code: 'custom', path: ['cells', lineKey], message: `Ligne inconnue de la grille : « ${lineKey} ».` });
++      }
++    })
++    .pipe(shape);
++}
++
++/** Schéma d'écriture d'une grille sur les lignes par défaut. */
++export const accessGridSchema: z.ZodType<AccessGrid> = accessGridSchemaFor(ACCESS_GRID_LINES);
++
++/*
++ * Stockage (point (2) : `access_settings`, sans colonne ni migration, la concordance des tables répliquées ne change
++ * pas). Clés : `role_grid:<roleId>` (grille d'un rôle, JSON d'`AccessGrid`), `grid_lines` et `grid_lines_rev` (lignes
++ * personnalisées et leur révision, G1b), `creator_role` (rôle du créateur d'un projet, G1c).
++ */
++export const ROLE_GRID_SETTING_PREFIX = 'role_grid:';
++export const GRID_LINES_SETTING_KEY = 'grid_lines';
++export const GRID_LINES_REV_SETTING_KEY = 'grid_lines_rev';
++export const CREATOR_ROLE_SETTING_KEY = 'creator_role';
++
++/** Clé d'`access_settings` de la grille d'un rôle. */
++export const roleGridSettingKey = (roleId: string): string => `${ROLE_GRID_SETTING_PREFIX}${roleId}`;
++
++/** Identifiant de rôle d'une clé `role_grid:<roleId>`, sinon `null`. */
++export function roleIdOfGridSettingKey(settingKey: string): string | null {
++  if (!settingKey.startsWith(ROLE_GRID_SETTING_PREFIX)) return null;
++  const roleId = settingKey.slice(ROLE_GRID_SETTING_PREFIX.length);
++  return idSchema.safeParse(roleId).success ? roleId : null;
++}
++
++/**
++ * Lecture d'une grille enregistrée, à la décision (point (2)) : `null` (grille **ignorée** : le rôle n'a que ses
++ * permissions avancées, moins de droits, jamais plus) si la valeur n'est pas du JSON, n'est pas une grille de version 1
++ * ou porte une ligne inconnue ou une case mal placée pour `lines`.
++ */
++export function parseStoredAccessGrid(value: string, lines: readonly AccessGridLineSpec[] = ACCESS_GRID_LINES): AccessGrid | null {
++  let raw: unknown;
++  try {
++    raw = JSON.parse(value);
++  } catch {
++    return null;
++  }
++  const parsed = (lines === ACCESS_GRID_LINES ? accessGridSchema : accessGridSchemaFor(lines)).safeParse(raw);
++  return parsed.success ? parsed.data : null;
++}
++
++/**
++ * Grilles des rôles lues dans les lignes d'`access_settings` (point (2)) : une clé orpheline (aucun rôle de cet
++ * identifiant dans `roleIds`) est ignorée, de même qu'une grille illisible (`parseStoredAccessGrid`) ; les autres clés
++ * ne sont pas lues.
++ */
++export function storedRoleGrids(
++  rows: readonly { key: string; value: string }[],
++  roleIds: ReadonlySet<string>,
++  lines: readonly AccessGridLineSpec[] = ACCESS_GRID_LINES,
++): Map<string, AccessGrid> {
++  const out = new Map<string, AccessGrid>();
++  for (const row of rows) {
++    const roleId = roleIdOfGridSettingKey(row.key);
++    if (roleId === null || !roleIds.has(roleId)) continue;
++    const grid = parseStoredAccessGrid(row.value, lines);
++    if (grid) out.set(roleId, grid);
++  }
++  return out;
++}
++
+ export const accessParams = {
+   /** État du contrôle d'accès et compte courant sur ce poste (toujours permis). */
+   'access.status': noParams,
