@@ -1,19 +1,19 @@
-> **Proposition de conception, version 19.1, rédigée le 2026-10-25** dans la session UC08. Elle corrige la v19 (`0568e518`) selon sa
-> relecture hostile (non approuvée : 0 bloquant, **3 majeurs nouveaux** N1, N2, N3, 15 mineurs ; tous les défauts de la v18 traités ;
-> rapport hors dépôt `…/scratchpad/v19/relecture-v19.md`, sondes `…/v19/rev/`). Cadre : **UC08-V18-SUITE** (`docs/DECISIONS.md`
-> l. 223) : « Fuites d'abord + un tour (Recommandé) » ; **aucune grille n'est construite avant que la relecture l'approuve et que la
-> coordination valide le format**. Statut : **à relire (v19.1 : corrections des trois majeurs de la relecture v19)**.
-> Branche `claude/chantier-uc08-visibilite`, tête locale **`1cbae785`** (non poussée ; `origin` est à `0568e518`) : assemblage de la
-> coordination **`73a39f98`** fusionné (`ce648495`), puis REGEN-f (`a2bc1c02`), ACCEPT (`60b9bbd9`), ACCEPT-f (`d8e83285`) et BLANC
-> (`1cbae785`) posées dessus ; la session a depuis commité un brouillon de cette fiche (`542f2436`), seul changement. Seul ce fichier est
-> modifié, sans commit. Sondes de cette version dans un arbre détaché de `1cbae785` sous
-> `/dev/shm/uc08v191/`, retiré ensuite ; scripts et sorties sous
+> **Proposition de conception, version 19.2, rédigée le 2026-10-25** dans la session UC08. Elle corrige la v19.1 (`ffb7d69e`) selon sa
+> vérification (`…/scratchpad/v19/relecture-v191.md`, sondes `…/v19/rev191/`) : N1, N3 et les 15 mineurs de la relecture v19 sont
+> corrigés, LST est approuvable seule ; la correction de N2 a créé un **majeur nouveau, N4** (élévation par délégation), corrigé ici
+> avec les mineurs (a) à (d). La v19.1 corrigeait la v19 (`0568e518` ; relecture `relecture-v19.md` : 0 bloquant, 3 majeurs, 15
+> mineurs). Cadre : **UC08-V18-SUITE** (`docs/DECISIONS.md` l. 223) : « Fuites d'abord + un tour (Recommandé) » ; **aucune grille n'est
+> construite avant que la relecture l'approuve et que la coordination valide le format**. Statut : **à relire (v19.2 : N4)**.
+> Branche `claude/chantier-uc08-visibilite`, tête **`ffb7d69e`**, **poussée** (`origin` à `ffb7d69e`) : assemblage de la coordination
+> `73a39f98` fusionné (`ce648495`), REGEN-f (`a2bc1c02`), ACCEPT (`60b9bbd9`), ACCEPT-f (`d8e83285`), BLANC (`1cbae785`), puis deux
+> commits de cette fiche (`542f2436`, `ffb7d69e`), sans changement de `src/` ni de `tests/`. Seul ce fichier est modifié, sans commit.
+> Sondes de la v19.1 dans un arbre détaché de `1cbae785` (retiré) ; sorties sous
 > `/tmp/claude-0/-home-user-project-os-desktop/7ce8c1c8-8b01-572d-afee-6538344bbc7f/scratchpad/v191/` (et `…/v19/` pour la v19).
 
-**Légende.** **[V]** vérifié (fichier:ligne à `5b62df41`, commande ou sonde nommée) ; **[D]** décision du propriétaire, citée mot pour
+**Légende.** **[V]** vérifié (fichier:ligne à `1cbae785`, sources identiques à la tête `ffb7d69e` ; commande ou sonde nommée) ; **[D]** décision du propriétaire, citée mot pour
 mot ; **[C]** choix de la coordination (réversible) ; **[H]** hypothèse ; **[P]** proposition de cette conception ; **[O]** point ouvert.
 
-# Fiche de conception `uc08-visibilite`, version 19.1 : UC-08 et UC-36, la grille des droits fait foi
+# Fiche de conception `uc08-visibilite`, version 19.2 : UC-08 et UC-36, la grille des droits fait foi
 
 ## 0. Synthèse
 
@@ -22,9 +22,11 @@ mot ; **[C]** choix de la coordination (réversible) ; **[H]** hypothèse ; **[P
      livrées sur la branche ;
    - **LIRE** et **HIST** refusées au premier tour (`rev-lhb.md`), reprise en cours par un autre agent : la lecture est décidée
      **avant** la capacité ; tout refus d'écriture de service est vidé ; les événements rattachés suivent leur élément ;
-   - **LST** (listes filtrées objet par objet) : N3 corrigé, raccourci de `links.list` limité au lecteur de tout l'espace.
+   - **LST** (listes filtrées objet par objet) : N3 corrigé, raccourci de `links.list` limité au lecteur de tout l'espace ;
+     approuvable seule (vérification de la v19.1), **prête dès l'intégration de LIRE et HIST**.
 2. **Grille** (§2.2), rien n'est construit : N1 (création de projet bornée aux portées projet et espace), N2 (état de décision distinct
-   de `load()`, la grille développée n'est jamais enregistrée) et les mineurs n1 à n15 sont corrigés ; 304 capacités sur 304 classées à
+   de `load()`, la grille développée n'est jamais enregistrée), **N4** (toute délégation se calcule sur les permissions développées :
+   `assign`, `unassign`, copie d'un rôle, réactivation d'un compte) et les mineurs n1 à n15 sont corrigés ; 304 capacités sur 304 classées à
    la tête, avec 45 exceptions.
 3. **Tranches dans l'ordre** (§3.12) : `access/service.ts` : FRR (intégrée) → BLANC (livrée) → LIRE → HIST → LST → PIL-V → FIP-a → chaîne
    de la grille ; finitions d'essais **uc08-FF** (REGEN S4, ACCEPT Rht) ; puis RJ, PW, G4a ; la grille seulement après l'approbation, la
@@ -178,9 +180,10 @@ ACCEPT (`rev-accept.md`, sondes S1 à S7) ; RJ (`t2-RJ`, `full-rj.txt`).
 | Branche ou arbre | Tête | Recoupement |
 |---|---|---|
 | coordination `claude/cool-curie-c6snmd` | `73a39f98` (fusionnée dans la branche, `ce648495`) | REGEN intégrée `c0e0344e` ; `REP-20261025-POINT-0158` §3 (D-PIL-19 ; question sur `core/**`, §4.6) ; registre : `access/service.ts` l. 597, `catalog.ts` l. 595, `documents/service.ts` l. 600, `core/**` l. 605, intégrations l. 794 |
-| `claude/chantier-uc08-visibilite` | locale `1cbae785`, `origin` `0568e518` | non poussés : REGEN-f `a2bc1c02`, ACCEPT `60b9bbd9`, ACCEPT-f `d8e83285`, fusion `ce648495`, BLANC `1cbae785` |
+| `claude/chantier-uc08-visibilite` | `ffb7d69e`, poussée | REGEN-f `a2bc1c02`, ACCEPT `60b9bbd9`, ACCEPT-f `d8e83285`, fusion `ce648495`, BLANC `1cbae785`, fiche `542f2436`, `ffb7d69e` |
+| `claude/chantier-pil-pilotage-cr` | **`5b44a2e2`** | **`bccd2f7f` (`pil-PIL-V`, 2026-10-25 02:28, « construction, relecture hostile en cours »)** : `access/service.ts` (`check()`, +37) et `tests/integration/pil-voir-tout.test.ts` ; bâti **sans BLANC** dessous [V : `git merge-base --is-ancestor 1cbae785 bccd2f7f` faux], en parallèle de la reprise de LIRE et HIST sur la même fonction : contraire à C-30 et à « une tranche à la fois » ; demande C-42 |
 | `claude/chantier-stu-studio-methodes` | `901e2896` | `stu-T7-b` en cours (non livré) : `core/methods.ts`, `docs/guide/03-methodes-studio.md` — conforme aux files `core/**` et `docs/guide/**` |
-| SD `73a39f98`, SEC `363ef095`, PIL `5e1d2429`, SAV `2bd8c80b`, AP `d3a56573`, CF `6878e434` | — | aucun commit non intégré sur ces fichiers |
+| SD `73a39f98`, SEC `363ef095`, SAV `d26881b7`, AP `d3a56573`, CF `6878e434` | — | aucun commit non intégré sur ces fichiers |
 | arbre `agent-aba4886dc6f31217f` (LIRE, HIST) | `524b183f` sur `0c4a53f0` (LIRE), base `1cbae785` ; `access/service.ts`, `session.ts`, `acces-lire-pour-modifier`, `acces-acceptation-proposition` modifiés, non commités | reprise de LIRE et HIST après `rev-lhb.md` |
 | arbres `agent-a287c302c7e58775d` (REGEN), `agent-ab1526228d2dfe169` (ACCEPT) | `48e7f862`, `8677421f` | copiés sur la branche (`a2bc1c02` ; `60b9bbd9`, `d8e83285`), diffs identiques (`rev-ff.md`) |
 | `/dev/shm/asm4/tree` | `1cbae785` | arbre d'assemblage |
@@ -333,13 +336,24 @@ export const CONCERNS_RULE: Condition = {                                       
   - **`decisionState()`** (décider) : `decideFor`, `check`, `readGranted`, `readsEveryItem`, `itemReader`, `readsWithin`,
     `readsProjectDependencies`, `filterPortfolioOverview`, `authorizeServiceWrite`, `accountWritesInProject`, `accountReadsItem`,
     `accountReadsProject`, `accountReach`, `reachFor`, `consequences`, `effective` (aperçu), `projectReaderCount`,
-    `accountManagesWorkspace`, `assertManageable`, `assertDelegation` (permissions détenues par le délégant), et dans `updateAccount`
-    la garde du renommage et la délégation d'une réactivation ;
+    `accountManagesWorkspace`, `assertManageable`, `readableItemsOf` (l. 2220, `grantsFor` l. 2228), `assertDelegation`
+    (permissions détenues par le délégant), et dans `updateAccount` la garde du renommage ;
+  - **permissions développées pour le `wanted` d'une délégation** (**N4**) : `assign` (l. 3186, `wanted` l. 3201), `unassign`
+    (l. 3208), `createRole({ fromRole })` (l. 3063-3071) et la réactivation d'un compte dans `updateAccount` (l. 2955) calculent ce
+    que le geste accorde ou retire sur les permissions **développées** du rôle ou du compte (`decisionState()`), grille comprise ;
+    calculé sur `load()`, ce `wanted` ne verrait que les permissions avancées enregistrées, et un gestionnaire sans « toutes les
+    capacités » attribuerait, retirerait, copierait ou rendrait un rôle à grille dont il ne détient pas les droits (élévation,
+    contraire à `ACCESS_NOTICES` « pas d'élévation ») ;
   - **`load()`** (lire ou écrire les rôles tels qu'enregistrés) : `roles()`, `createRole` (`fromRole` : grille et permissions
     avancées enregistrées de la source, l. 3063-3066), `updateRole` (permissions courantes l. 3087, comparaison l. 3090, écriture
-    l. 3105), `deleteRole`, `freeRoleName`, `assignments()`, `accounts()`, `assign`, `unassign`, `createAccount`, `selectAccount`,
-    `currentAccount`, `callerAccount`, `status`, `setAccountCode`, `clearAccountCode`, `pinAccountIds`, `enableTeam`.
-  Classement à confirmer site par site par G1b. **Essais** (G1b, avec mutation « `load()` développé ») : renommer un rôle à grille
+    l. 3105), `deleteRole`, `freeRoleName`, `assignments()`, `accounts()`, la lecture et l'écriture des lignes dans `assign` et
+    `unassign`, `createAccount`, `selectAccount`, `currentAccount`, `callerAccount`, `status`, `setAccountCode`, `clearAccountCode`,
+    `pinAccountIds`, `enableTeam`, `filterHistoryForAccount` (l. 2110 : comptes seulement).
+  Classement à confirmer site par site par G1b. **Essais de N4** (G1b) : un gestionnaire qui a le groupe `access` sans « toutes les
+  capacités », et sans les droits de la grille du modèle Responsable, est refusé pour `assign` de ce rôle à grille, pour son
+  `unassign`, pour `createRole({ fromRole })` de ce rôle et pour la réactivation d'un compte qui le détient ; il est accordé pour un
+  rôle à grille dont il détient tout ; mutation « `wanted` sur `load()` » : les quatre refus deviennent des accords. **Essais de N2**
+  (G1b, avec mutation « `load()` développé ») : renommer un rôle à grille
   (`updateRole` sans permissions), puis réduire sa grille : la capacité retirée est perdue, et `access_roles.permissions` est
   inchangé ; `createRole({ fromRole })` d'un rôle à grille : la copie reçoit la grille et les seules permissions avancées
   enregistrées de la source ; après réduction de la grille de la copie, la capacité est perdue.
@@ -479,7 +493,8 @@ l'écran le dit (pas d'élévation par la création). L'administrateur peut choi
   dans Voir de Projet et l'obtient.
 - **Rôles** : `access.setRoleGrid` est soumis à la délégation sans élévation : chaque permission que la grille nouvelle ajoute ou
   retire, une fois développée, doit être détenue par le délégant (`canDelegate`), comme une permission avancée [V : S5, la forme
-  « règle » passe déjà par cette vérification].
+  « règle » passe déjà par cette vérification]. De même pour **attribuer, retirer, copier un rôle à grille et réactiver un compte**
+  (N4, §2.2.2) : le contrôle porte sur les permissions développées.
 - **Interdits** : « modifier sans voir » n'est pas réglable [D REV-DR-8] ; aucun droit par champ [D REV-DR-12 h] ; aucune vue
   réservée [D D-UC08-6].
 
@@ -661,7 +676,8 @@ medium ; **toute relecture hostile, Opus 5.5 xhigh**.
   identifiants d'éléments illisibles par les liens, dont une décision du projet « Secret » ; Sec et SecO reçoivent l'alerte retirée ;
   **essai commun HIST/LST** sur un lien ; mutations H1 (réunion illisible gardée), H2 (sans permissions dérivées), H3 (documents
   ignorés), H4 (ligne d'un autre projet gardée), « voie projet non réduite », « une extrémité suffit ».
-- **Rang** : après LIRE, avant le Journal de SEC (SEC-2c ne touche pas `access/service.ts` ; elle s'aligne sur HIST).
+- **Rang** : après LIRE. Le Journal de SEC (SEC-2c) est **intégré** (`536fd49c`) et ne touche pas `access/service.ts` : c'est **HIST
+  qui s'aligne sur la règle du Journal** (événements rattachés et liens retirés de la même façon), et l'essai de HIST compare les deux.
 
 ### 3.3 REGEN : générer exige de lire chaque élément que le modèle utilise (UC08-REGEN, REV-DO-3 a) — intégrée ; REGEN-f livrée
 
@@ -740,7 +756,8 @@ medium ; **toute relecture hostile, Opus 5.5 xhigh**.
     (MC24-K-1) : trois rendus, retenus tels quels avec C-37 (§2.2.8 (8)) ;
   - **n5** : l'avertissement avant suppression (« N éléments en dépendent », `ItemEditor.tsx` l. 259) ne compte plus les dépendants
     illisibles (le nombre serait un oracle).
-- **Rang** : après HIST. Opus 5.5 xhigh ; relecture xhigh ; 1,5 à 3 h.
+- **Rang** : après HIST. **Approuvable seule** (vérification de la v19.1) ; **prête dès l'intégration de LIRE et HIST**, qui la
+  précèdent sur `access/service.ts`. Opus 5.5 xhigh ; relecture xhigh ; 1,5 à 3 h.
 
 ### 3.6 uc08-BLANC (livrée) et uc08-FF (finitions d'essais)
 
@@ -776,7 +793,7 @@ medium ; **toute relecture hostile, Opus 5.5 xhigh**.
 |---|---|---|---|---|
 | **G0** (coordination) | contrat du §2.2.2 (types, `setRoleGrid`, `setGridLines`, `previewRoleConversion`, `CONCERNS_RULE`), ports (`participantsOf`, créateur), ligne du journal | `api/access.ts`, `modules/types.ts`, `docs/CONTRACTS.md` | `tests/unit/access-contract.test.ts` (**nouveau**) : grille valide, ligne inconnue, `mine` ou `validate` mal placé refusés | approbation de cette relecture ; validation du format (C-34) |
 | **G1a** (noyau pur) | `domains.ts` (22 lignes, tables A et B, familles, socle, `CONCERNS_RULE`, neuf modèles en **constante nouvelle**, `presets.ts` inchangé, m5) ; `grid.ts` (`compileGrid`, resserrement) ; `personFieldsOf` | `src/core/access/{domains,grid,designation}.ts` | `acces-grille-compilation.test.ts` (nouveau) : instantané des 304 places ; « Modifier » compile « Voir » ; « le concerne » ne compile ni création ni suppression ; K seulement si tout est sur Modifier ; **cinq modèles compilés = `presets.ts`, aux seuls écarts décidés du §2.2.4 près** ; Admin = `all` ; **`tests/integration/acces-sens-inchange.test.ts` (nouveau, m14)** : décisions d'aujourd'hui sur un jeu fixe, instantané | G0 ; validation du chiffrage (§4.4) |
-| **G1b** (branchement) | développement dans l'état de décision `decisionState()`, distinct de `load()` (N2, §2.2.2) ; `anyScope` de `recordings.settings` (n11) ; branche `CONCERNS_RULE` de `decide` et port `concerns` (participants, liens) ; `accountReadsItem` avec les modules ; `setRoleGrid`, `setGridLines` (garde `all`), délégation des grilles ; aperçu (`effective`) ; neuf modèles à l'activation (`presets.ts` lit la constante de G1a ; `access.test.ts` l. 227) ; écritures `meetings.*` en `entity()` et `acceptProposal` passées en `moduleEntity()` ; IA refusée au compte `partial` (§2.2.7) ; portée reçue des rôles à grille (§2.2.6) | `src/core/access/{decision,delegation,presets,catalog}.ts`, `src/backend/modules/access/{service,reach,index}.ts`, `meetings/guests.ts` | `acces-grille-decision.test.ts` (nouveau) : Carla avance son action et dépose la version du devis lié, ne crée ni ne supprime, **ne modifie pas l'action produite par le Copil où elle était** (mutation : `guestsOf` au lieu de `participantsOf`), ne dépose pas de version du compte rendu ; Rémi rédige, publie, transcrit, rejette, n'accepte pas ; Hugo (grille sans Décisions) ; Direction ; ValM ; Valideur à grille : décisions d'aujourd'hui aux écarts décidés près ; listes de Rémi filtrées (LST) ; `setGridLines` refusé sans `all` (mutation) ; **renommer un rôle à grille puis réduire sa grille : capacité perdue, `access_roles.permissions` inchangé ; copie (`fromRole`) d'un rôle à grille : grille copiée, permissions avancées enregistrées seulement** (mutation « `load()` développé », N2) ; `setRoleGrid` et `setGridLines` en conflit sur une révision périmée (n15) ; grille reçue par un poste ancien (limite n1) ; portée reçue `partial` d'un rôle à grille qui ne lit pas tout, `entire` inchangée pour un rôle sans grille (mutations) ; `acces-sens-inchange` vert ; rejeu au point réel ; essais `sec2*` rejoués | G1a ; LIRE, HIST, LST, FIP-a (file) ; ACCEPT ; RJ (`catalog.ts`) |
+| **G1b** (branchement) | développement dans l'état de décision `decisionState()`, distinct de `load()` (N2, §2.2.2) ; `anyScope` de `recordings.settings` (n11) ; branche `CONCERNS_RULE` de `decide` et port `concerns` (participants, liens) ; `accountReadsItem` avec les modules ; `setRoleGrid`, `setGridLines` (garde `all`), délégation des grilles ; aperçu (`effective`) ; neuf modèles à l'activation (`presets.ts` lit la constante de G1a ; `access.test.ts` l. 227) ; écritures `meetings.*` en `entity()` et `acceptProposal` passées en `moduleEntity()` ; IA refusée au compte `partial` (§2.2.7) ; portée reçue des rôles à grille (§2.2.6) | `src/core/access/{decision,delegation,presets,catalog}.ts`, `src/backend/modules/access/{service,reach,index}.ts`, `meetings/guests.ts` | `acces-grille-decision.test.ts` (nouveau) : Carla avance son action et dépose la version du devis lié, ne crée ni ne supprime, **ne modifie pas l'action produite par le Copil où elle était** (mutation : `guestsOf` au lieu de `participantsOf`), ne dépose pas de version du compte rendu ; Rémi rédige, publie, transcrit, rejette, n'accepte pas ; Hugo (grille sans Décisions) ; Direction ; ValM ; Valideur à grille : décisions d'aujourd'hui aux écarts décidés près ; listes de Rémi filtrées (LST) ; `setGridLines` refusé sans `all` (mutation) ; **renommer un rôle à grille puis réduire sa grille : capacité perdue, `access_roles.permissions` inchangé ; copie (`fromRole`) d'un rôle à grille : grille copiée, permissions avancées enregistrées seulement** (mutation « `load()` développé », N2) ; **gestionnaire qui a le groupe `access` sans « toutes les capacités » : attribuer, retirer, copier (`fromRole`) ou réactiver un compte portant un rôle à grille refusé, accordé pour un rôle dont il détient toute la grille** (mutation « `wanted` sur `load()` », N4) ; `setRoleGrid` et `setGridLines` en conflit sur une révision périmée (n15) ; grille reçue par un poste ancien (limite n1) ; portée reçue `partial` d'un rôle à grille qui ne lit pas tout, `entire` inchangée pour un rôle sans grille (mutations) ; `acces-sens-inchange` vert ; rejeu au point réel ; essais `sec2*` rejoués | G1a ; LIRE, HIST, LST, FIP-a (file) ; ACCEPT ; RJ (`catalog.ts`) |
 | **G1c** (créateur responsable) | règle bornée de `projects.create` (portée projet ou espace, sans règle, N1) ; attribution du créateur dans la même opération (§2.2.4) | `catalog.ts`, `core/projects.ts`, `access/service.ts`, `modules/types.ts` (port) | `acces-createur-responsable.test.ts` (nouveau) : Léa sur Travaux crée Travaux 2 et en est responsable ; Bruno (Contributeur) ne crée pas ; **Tia (écriture sur le type action) et Obj (écriture sur un objet) ne créent pas ; Rul (écriture sous « @moi ») non plus** (mutation « `anyScope` générique » : Tia et Obj accordés [V : `v191/g1c-borne-out.txt`]) ; cas inscrit dans `acces-sens-inchange` (seul écart des rôles sans grille) ; modèle modifié : rôle modifié donné ; modèle supprimé ou rôle avec `all` : aucune attribution, message ; rejeu au point (même attribution) | G1b ; file `core/**` |
 | **G2** (écran) | grille dans « Membres et rôles », cases « le concerne » et « Valider », modèles, lecture approchée, mode personnalisation, mode avancé ; R-51 | `src/renderer/features/access/**` | `ux-grille-droits.test.ts`, e2e `grille-droits.spec.ts` | G1b ; maquette montrée au propriétaire |
 | **G3** (espaces existants) | « Ajouter les modèles manquants » ; conversion avec écart par triplet et confirmation de chaque élargissement (§2.2.6) ; point ancien | `access/service.ts`, `RoleEditor.tsx` | `acces-grille-conversion.test.ts` : « @moi » → élargissement listé, conversion refusée sans confirmation, acceptée avec ; mutation « écart par capacité » | G2 |
@@ -832,7 +849,7 @@ rouvrir un défaut, essais capables d'échouer.
 | — | REGEN-f, ACCEPT, ACCEPT-f, BLANC | **approuvées, livrées** (`a2bc1c02`, `60b9bbd9`, `d8e83285`, `1cbae785`) | — | intégration ; C-38 (n-2) ; registre (BLANC) |
 | 1 | **LIRE** | refusée, reprise en cours (autre agent) | BLANC | C-39 (`session.ts`), O-20 (C-35) |
 | 2 | **HIST** | refusée, reprise en cours (autre agent) | LIRE | — |
-| 3 | **LST** | **prête si cette relecture l'approuve** | HIST (file) | C-37 |
+| 3 | **LST** | approuvable seule ; **prête dès l'intégration de LIRE et HIST** | HIST (file) | C-37 |
 | 4 | **uc08-FF** | prête | LIRE (essai d'ACCEPT) | — |
 | 5 | PW, G4a | prêtes | — | — |
 | 6 | RJ | en file | `cf-CF-Tb` (file de `catalog.ts`) | — |
@@ -928,6 +945,10 @@ ACC-1b, ACC-3, ACC-4.
   `meetings.acceptProposal` a été refusé au point (même `params.id`) ; aujourd'hui la proposition reste « acceptée » sur le poste refusé,
   avec un conflit ouvert, le point restant l'autorité ; (b) **n1** : que le réalignement reprenne aussi `access_settings` (grille d'un
   rôle reçue par un poste ancien, puis mis à jour).
+- **C-42** (PIL-V, P-8) : `pil-PIL-V` `bccd2f7f` (branche PIL, `5b44a2e2`) modifie `check()` dans `access/service.ts` en parallèle de la
+  reprise de LIRE et HIST, et sans BLANC dessous : contraire à C-30 (PIL-V après LST) et à « une tranche à la fois sur ce fichier ».
+  Demande : que PIL-V attende, ou se rebâtisse sur LIRE, HIST et LST intégrées (BLANC comprise), avant sa relecture finale et son
+  intégration.
 - C-1, C-2, C-5, C-8, C-10, C-15, C-17, C-19 : inchangées ; C-11 : reprise par LIRE ; C-16 : sans objet.
 
 ### 4.4 Questions au propriétaire
@@ -1021,6 +1042,17 @@ Grille (G0 à G4b) : **32 à 49 h** ; fuites restantes (reprises de LIRE et HIST
 - **À rejouer avant chaque tranche** : la sonde de la tranche à la tête de sa file ; avant G1b : `acces-sens-inchange`.
 
 ## 8. Réponses aux relectures
+
+### 8.0 Vérification de la v19.1 (`relecture-v191.md` : N1, N3 et les 15 mineurs corrigés ; LST approuvable ; majeur nouveau N4)
+
+| Constat | Réponse | Où |
+|---|---|---|
+| **N4** élévation par délégation | `wanted` d'`assign`, `unassign`, `createRole({ fromRole })` et de la réactivation calculé sur les permissions développées (`decisionState()`) ; essais avec un gestionnaire sans `all`, mutation « `wanted` sur `load()` » | §2.2.2, §2.2.5, §3.8 (G1b) |
+| (a) deux appels non classés | `readableItemsOf` (l. 2220) → `decisionState()` ; `filterHistoryForAccount` (l. 2110) → `load()` | §2.2.2 |
+| (b) HIST et le Journal | SEC-2c est intégrée : HIST s'aligne sur le Journal | §3.2 |
+| (c) en-tête et légende | tête `ffb7d69e`, poussée ; lignes datées à `1cbae785` (sources identiques) | en-tête, légende |
+| (d) PIL-V en parallèle | C-42 ; §1.5 corrigé (PIL à `5b44a2e2`) | §1.5, §4.3, §9 |
+| LST | prête dès l'intégration de LIRE et HIST | §0, §3.5, §3.12 |
 
 ### 8.1 Relecture de la v19 (`relecture-v19.md` : 0 bloquant, 3 majeurs, 15 mineurs)
 
@@ -1131,6 +1163,8 @@ Limites : ×4,5 du mode individuel ; une mutation survit (court-circuit limité 
 ```
 
 **Notes pour SD** (C-41) : (a) min-5 d'ACCEPT, `sync/service.ts` bloc MC18-K-1 ; (b) réalignement d'`access_settings` (n1).
+**Note pour la coordination** (C-42) : `pil-PIL-V` `bccd2f7f` touche `check()` d'`access/service.ts` en parallèle de LIRE et HIST, sans
+BLANC dessous : qu'elle attende ou se rebâtisse sur LIRE, HIST et LST intégrées.
 **Note pour la coordination** (C-39) : passage C-3 sur `src/backend/workspace/session.ts` pour LIRE, et inscription de LIRE, HIST, BLANC
 dans la file d'`access/service.ts` (l. 597).
 
