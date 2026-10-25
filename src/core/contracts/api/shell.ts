@@ -16,6 +16,9 @@ const filters = z
 /** Titre et chemin proposé d'un dialogue (SEC-D-7) : la borne des paramètres de dossier (`workspace.create`). */
 const dialogText = z.string().max(1024).optional();
 
+/** Borne des nombres d'un rappel de bureau. */
+export const REMINDER_COUNT_MAX = 100_000;
+
 export const shellParams = {
   'shell.chooseDirectory': z.strictObject({ title: dialogText, defaultPath: dialogText }).optional(),
   'shell.chooseFile': z
@@ -42,6 +45,14 @@ export const shellParams = {
   'shell.copySecret': z.strictObject({ secret: z.string().min(1).max(4096) }),
   /** Vide le presse-papiers s'il contient encore le dernier secret copié par `shell.copySecret`. */
   'shell.clearCopiedSecret': noParams,
+  /**
+   * Rappel de bureau au lancement (P3a, RC-14/RC-15) : deux entiers bornés, aucun texte. Le processus principal compose
+   * lui-même la phrase (nombres seulement, jamais un titre d'objet) et émet la notification, une fois par lancement.
+   */
+  'shell.notifyDesktop': z.strictObject({
+    overdue: z.number().int().min(0).max(REMINDER_COUNT_MAX),
+    decisions: z.number().int().min(0).max(REMINDER_COUNT_MAX),
+  }),
 } as const;
 
 /** Destination choisie ; `replaceConfirmed` : la cible existe et son remplacement a été confirmé (EC-51). */
@@ -49,6 +60,9 @@ export interface SaveTarget {
   path: string;
   replaceConfirmed: boolean;
 }
+
+/** Raison pour laquelle aucun rappel n'a été affiché (`shell.notifyDesktop`). */
+export type DesktopReminderSkip = 'disabled' | 'unsupported' | 'already' | 'nothing';
 
 export interface ShellResults {
   'shell.chooseDirectory': string | null;
@@ -60,6 +74,8 @@ export interface ShellResults {
   'shell.copySecret': { clearAfterSeconds: number };
   /** `cleared` : le presse-papiers contenait encore le secret et a été vidé. */
   'shell.clearCopiedSecret': { cleared: boolean };
+  /** `shown` faux : `reason` dit pourquoi (réglage coupé, système sans notification, déjà fait ce lancement, rien à signaler). */
+  'shell.notifyDesktop': { shown: boolean; reason?: DesktopReminderSkip };
 }
 
 export type ShellApi = ModuleApi<typeof shellParams, ShellResults>;
