@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/scr-f3-motif` (depuis `claude/scr-integration`)
 - **UC** : UC-30, UC-32
-- **État** : actif — lancé le 2026-10-25 par ORCH (vague 6, en parallèle)
+- **État** : terminé, poussé — lancé le 2026-10-25 par ORCH (vague 6, en parallèle)
 - **Source** : `docs/revue/E2E_SEANCE_2026-10-25.md`
 - **Estimation** [H] : 10-30 lignes, 0,5 h.
 
@@ -19,6 +19,7 @@ Défaut E3-2 de `docs/revue/E2E_SEANCE_2026-10-25.md` : après une première pub
 ## Journal
 
 2026-10-25 — Fiche écrite par ORCH (moment A).
+2026-10-25 — SCR-F3 : `MinutesPanel.tsx` n'affiche le champ « Motif de la correction » que si `isCorrection && !nothingToPublish` ; règle du service inchangée. Essai `tests/unit-web/minutes-motif.test.ts` (3 cas : 1re publication, version sans différence, brouillon modifié). Vérifié : sans le correctif le cas « sans différence » échoue ; `npm run typecheck`, `lint:boundaries` et `tests/unit-web` OK.
 
 ## Demandes au coordinateur
 
