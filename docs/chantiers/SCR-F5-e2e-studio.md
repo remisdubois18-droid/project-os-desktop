@@ -18,6 +18,7 @@
 ## Journal
 
 2026-10-25 — Fiche écrite par ORCH.
+2026-10-25 — `studio.spec.ts:79` : sélecteur rendu exact (`exact: true`). Aucun autre sélecteur « Ajouter une condition » dans `tests/e2e`. `npm ci`, `node scripts/build.mjs` puis `node scripts/run-e2e.mjs tests/e2e/studio.spec.ts` : 3 réussis sur 3, dont le parcours 2 en entier (simulation et nouvelle version comprises).
 
 ## Demandes au coordinateur
 
