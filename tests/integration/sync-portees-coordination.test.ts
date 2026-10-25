@@ -71,6 +71,7 @@ describe('portées des modules de la coordination', () => {
     expect(moduleOf('portfolio').tableScopes).toEqual({ portfolio_capacities: ws });
     expect(moduleOf('imports').tableScopes).toEqual({
       import_batches: byProject,
+      import_mappings: byProject,
       import_rows: { kind: 'project', project: { column: 'batch_id', via: [{ table: 'import_batches', key: 'id', column: 'project_id' }] } },
     });
 
