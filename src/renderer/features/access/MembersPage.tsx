@@ -5,7 +5,7 @@
  */
 import { useId, useState } from 'react';
 import type { AccessAccount, AccessRole, AccessStatus } from '../../../core/contracts/api/access';
-import { scopeText } from '../../../core/access';
+import { SHARING_ROLE_IDS, isSharingRole, scopeText } from '../../../core/access';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Modal, Spinner, Tabs, formatDateTime } from '../../components/ui';
@@ -460,15 +460,24 @@ function AccountsTab() {
   const accounts = useQuery(() => call('access.accounts'), []);
   // État du code local par compte (CH-96) : `access.status` (toujours permise) le donne pour les comptes actifs.
   const status = useQuery(() => call('access.status'), []);
+  const assignments = useQuery(() => call('access.assignments'), []);
   const [name, setName] = useState('');
   const [renaming, setRenaming] = useState<AccessAccount | null>(null);
   const [newName, setNewName] = useState('');
   const [codeAccount, setCodeAccount] = useState<{ account: AccessAccount; hasCode: boolean } | null>(null);
   const action = useAction();
   const hasCodeOf = (accountId: string) => status.data?.selectableAccounts.find((a) => a.id === accountId)?.hasCode ?? null;
+  // « Lit tout l'espace » (PMO/DSI, RC-4) : rôle système de lecture attribué sur tout l'espace, sans choisir de rôle.
+  const readsAll = (accountId: string) => assignments.data?.find((x) => x.accountId === accountId && x.roleId === SHARING_ROLE_IDS.read && x.scope.kind === 'workspace');
+  const toggleReadsAll = (accountId: string, on: boolean) =>
+    action.run(async () => {
+      const held = readsAll(accountId);
+      if (on && !held) await call('access.assign', { accountId, roleId: SHARING_ROLE_IDS.read, scope: { kind: 'workspace' } });
+      if (!on && held) await call('access.unassign', { id: held.id });
+    });
   return (
     <div>
-      <ErrorBanner error={accounts.error ?? action.error} />
+      <ErrorBanner error={accounts.error ?? assignments.error ?? action.error} />
       <div className="access-row">
         <FormField label="Nouveau compte" htmlFor={`${id}-name`} hint="Aucun mot de passe n’est demandé ni stocké dans l’espace ; un code local facultatif peut protéger son choix sur ce poste (colonne « Code… », coffre du poste).">
           <input id={`${id}-name`} value={name} onChange={(e) => setName(e.target.value)} />
@@ -485,6 +494,7 @@ function AccountsTab() {
                 <th>Compte</th>
                 <th>État</th>
                 <th>Créé</th>
+                <th>Lit tout l’espace</th>
                 <th />
               </tr>
             </thead>
@@ -501,6 +511,18 @@ function AccountsTab() {
                   </td>
                   <td className="small">
                     {formatDateTime(a.createdAt)} par {a.createdBy}
+                  </td>
+                  <td>
+                    <label className="access-check">
+                      <input
+                        type="checkbox"
+                        checked={!!readsAll(a.id)}
+                        disabled={action.busy || !assignments.data}
+                        onChange={(e) => toggleReadsAll(a.id, e.target.checked)}
+                        aria-label={`${a.name} lit tout l’espace`}
+                      />
+                      <span className="small muted">lecture seule</span>
+                    </label>
                   </td>
                   <td className="access-actions">
                     <Button size="sm" onClick={() => (setRenaming(a), setNewName(a.name))}>
@@ -602,12 +624,18 @@ function RolesTab({ catalog }: { catalog: Catalog }) {
                     )}
                   </td>
                   <td className="access-actions">
-                    <Button size="sm" onClick={() => setEditing(r)} aria-label={`Modifier le rôle ${r.name}`}>
-                      Modifier
-                    </Button>
-                    <Button size="sm" variant="danger" onClick={() => action.run(() => call('access.deleteRole', { id: r.id, rev: r.rev }))} aria-label={`Supprimer le rôle ${r.name}`}>
-                      Supprimer
-                    </Button>
+                    {isSharingRole(r.id) ? (
+                      <Badge tone="muted">rôle système du partage</Badge>
+                    ) : (
+                      <>
+                        <Button size="sm" onClick={() => setEditing(r)} aria-label={`Modifier le rôle ${r.name}`}>
+                          Modifier
+                        </Button>
+                        <Button size="sm" variant="danger" onClick={() => action.run(() => call('access.deleteRole', { id: r.id, rev: r.rev }))} aria-label={`Supprimer le rôle ${r.name}`}>
+                          Supprimer
+                        </Button>
+                      </>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -659,7 +687,7 @@ function AssignmentsTab() {
         <FormField label="Rôle" htmlFor={`${id}-role`}>
           <select id={`${id}-role`} value={roleId} onChange={(e) => setRoleId(e.target.value)}>
             <option value="">— choisir —</option>
-            {roles.data?.map((r) => (
+            {roles.data?.filter((r) => r.id !== SHARING_ROLE_IDS.owner).map((r) => (
               <option key={r.id} value={r.id}>
                 {r.name}
               </option>

@@ -19,6 +19,13 @@ export interface CapabilityPrecision {
    * si le compte a cette capacité sur au moins une portée. Les résultats ne sont pas filtrés (limite écrite).
    */
   anyScope?: boolean;
+  /**
+   * Accordée à tout compte actif de l'équipe (P1a, RC-16 : tout compte crée ses projets), même sans aucune attribution
+   * (un compte neuf n'a aucune permission « de n'importe quelle portée » : `anyScope` ne suffit pas). Réservé aux
+   * méthodes qui n'ouvrent aucune donnée de projet : créer un projet, lister les projets (résultat filtré), lister et
+   * lire les méthodes. Aucune méthode « toujours permise » en plus.
+   */
+  anyAccount?: boolean;
   /** Motif d'une méthode **toujours permise** (liste courte et justifiée). */
   always?: string;
   /**
@@ -146,8 +153,8 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'shell.showItemInFolder': r('Montrer un fichier de l’espace', 'files', { kind: 'path', param: 'path', outside: 'unresolved' }, { anyScope: true }),
 
   /* ---------------------------------------------------------------- Méthodes */
-  'methods.list': r('Lister les méthodes', 'methods', WS, { anyScope: true }),
-  'methods.get': r('Lire une méthode', 'methods', WS, { anyScope: true }),
+  'methods.list': r('Lister les méthodes', 'methods', WS, { anyScope: true, anyAccount: true }),
+  'methods.get': r('Lire une méthode', 'methods', WS, { anyScope: true, anyAccount: true }),
   'methods.validate': r('Contrôler une définition de méthode', 'methods'),
   'methods.createDraft': w('Créer un brouillon de méthode', 'methods'),
   'methods.updateDraft': w('Modifier un brouillon de méthode', 'methods'),
@@ -158,10 +165,10 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'methods.importDefinition': a('Importer une définition de méthode', 'methods'),
 
   /* ---------------------------------------------------------------- Projets */
-  'projects.list': r('Lister les projets', 'projects', WS, { anyScope: true }),
+  'projects.list': r('Lister les projets', 'projects', WS, { anyScope: true, anyAccount: true }),
   'projects.get': r('Lire un projet', 'projects', project('id')),
   'projects.columnValues': r('Lire les colonnes calculées', 'projects', project()),
-  'projects.create': w('Créer un projet', 'projects'),
+  'projects.create': w('Créer un projet', 'projects', WS, { anyAccount: true }),
   'projects.update': w('Modifier un projet', 'projects', project('id')),
   'projects.migrationPlan': r('Préparer une migration de méthode', 'projects', project('id')),
   'projects.migrate': w('Migrer un projet vers une autre version de méthode', 'projects', project('id')),
@@ -646,6 +653,12 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'access.assign': { ...a('Attribuer un rôle', 'access'), target: optProject('scope.projectId') },
   'access.unassign': { ...a('Retirer une attribution', 'access'), target: entity() },
   'access.effective': a('Voir les permissions effectives d’un compte', 'access'),
+  // Partage simple d'un projet (P1a) : nature « administration » (ni Lecture ni Modification ne les ont), cible = le
+  // projet ; le rôle système Propriétaire les accorde, et le service vérifie en plus que l'appelant est propriétaire
+  // du projet ou administrateur de l'espace.
+  'access.projectShares': a('Voir qui a accès à un projet', 'access', project()),
+  'access.shareProject': a('Partager un projet (Lecture ou Modification)', 'access', project()),
+  'access.transferProjectOwner': a('Changer le propriétaire d’un projet', 'access', project()),
 };
 
 /** Capacité qui gère les droits : au moins un compte actif doit la garder sur l'espace (anti-blocage). */
