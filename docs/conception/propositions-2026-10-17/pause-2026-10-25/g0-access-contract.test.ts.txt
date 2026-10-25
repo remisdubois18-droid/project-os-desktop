@@ -1,0 +1,231 @@
+/**
+ * uc08-G0 — Contrat de la grille des droits (UC-08 ; fiche `uc08-visibilite` §2.2 ; format validé par la coordination,
+ * C-34, `REP-20261025-POINT-0344.md` §3, corrections D1 à D3). Contrat seulement : schémas stricts, valeurs refusées,
+ * version 1 seule, ligne inconnue refusée à l'écriture et ignorée à la lecture (point (2)), règle `CONCERNS_RULE`
+ * acceptée par `ConditionSchema` inchangé et reconnue par sa structure (point (1)), case `concerns` (D3).
+ */
+import { describe, expect, it } from 'vitest';
+import {
+  ACCESS_GRID_FORMAT,
+  ACCESS_GRID_LINES,
+  ACCESS_LEVELS,
+  CONCERNS_RULE,
+  CREATOR_ROLE_SETTING_KEY,
+  GRID_LINES_REV_SETTING_KEY,
+  GRID_LINES_SETTING_KEY,
+  accessGridCellSchema,
+  accessGridSchema,
+  accessGridSchemaFor,
+  accessParams,
+  isConcernsRule,
+  parseStoredAccessGrid,
+  roleGridSettingKey,
+  roleIdOfGridSettingKey,
+  storedRoleGrids,
+  type AccessGrid,
+  type AccessGridCell,
+  type AccessPreset,
+  type AccessRole,
+} from '../../src/core/contracts/api/access';
+import { ConditionSchema, type Condition } from '../../src/core/contracts/method';
+import { bindMe } from '../../src/core/access/decision';
+import { evaluateCondition, type ConditionSubject } from '../../src/core/domain/conditions';
+
+const grid = (cells: Record<string, unknown>, extra: Record<string, unknown> = {}): unknown => ({ format: ACCESS_GRID_FORMAT, version: 1, cells, ...extra });
+const ok = (g: unknown) => accessGridSchema.safeParse(g).success;
+
+/** Grille du modèle Intervenant (fiche §2.2.4), cases explicites. */
+const INTERVENANT: AccessGrid = {
+  format: 'project-os/access-grid',
+  version: 1,
+  cells: {
+    actions: { level: 'edit', concerns: true },
+    risques: { level: 'edit', concerns: true },
+    autres: { level: 'edit', concerns: true },
+    decisions: { level: 'view', concerns: true },
+    reunions: { level: 'view', concerns: true },
+    documents: { level: 'edit', concerns: true },
+    methodes: { level: 'view' },
+    modeles: { level: 'view' },
+    sauvegardes: { level: 'view' },
+  },
+};
+
+describe('uc08-G0 : lignes et niveaux', () => {
+  it('22 lignes, clés uniques, options de la fiche §2.2.1 (« le concerne », troisième case)', () => {
+    const keys = ACCESS_GRID_LINES.map((l) => l.key);
+    expect(keys).toHaveLength(22);
+    expect(new Set(keys).size).toBe(22);
+    expect(ACCESS_GRID_LINES.filter((l) => l.concerns).map((l) => l.key)).toEqual(['actions', 'decisions', 'risques', 'autres', 'reunions', 'documents']);
+    expect(ACCESS_GRID_LINES.filter((l) => l.validate).map((l) => l.key)).toEqual(['phases', 'actions', 'decisions', 'risques', 'budget', 'autres', 'reunions', 'documents', 'methodes']);
+    // Point (4) : trois lignes d'administration ; point (6) : aucune ligne pour le socle commun.
+    expect(keys).toEqual(expect.arrayContaining(['comptes', 'sauvegardes', 'reglages']));
+    expect(keys).not.toContain('socle');
+    expect(ACCESS_LEVELS).toEqual(['none', 'view', 'edit']);
+  });
+});
+
+describe('uc08-G0 : schéma d’écriture de la grille (strict)', () => {
+  it('grilles valides : Intervenant, Valideur (Voir + Valider), Publier sur Méthodes, grille vide (tout à Aucun)', () => {
+    expect(ok(INTERVENANT)).toBe(true);
+    expect(ok(grid({ phases: { level: 'view', validate: true }, actions: { level: 'view', validate: true }, budget: { level: 'edit', validate: true } }))).toBe(true);
+    expect(ok(grid({ methodes: { level: 'edit', validate: true }, projet: { level: 'none' } }))).toBe(true);
+    expect(ok(grid({}))).toBe(true);
+  });
+
+  it('version différente de 1, autre format, propriété inconnue : refus', () => {
+    expect(ok(grid({}, { version: 2 }))).toBe(false);
+    expect(ok(grid({}, { version: 0 }))).toBe(false);
+    expect(ok(grid({}, { version: '1' }))).toBe(false);
+    expect(ok({ format: ACCESS_GRID_FORMAT, cells: {} })).toBe(false);
+    expect(ok(grid({}, { format: 'project-os/method' }))).toBe(false);
+    expect(ok(grid({}, { lines: [] }))).toBe(false);
+    expect(ok(grid({}, { cells: [] }))).toBe(false);
+  });
+
+  it('ligne inconnue refusée à l’écriture (point (2)), y compris le socle et les familles internes', () => {
+    for (const unknown of ['socle', 'E', 'L', 'K', 'Projet', ' projet', 'reunion', '__proto__', 'toString', '']) {
+      expect(ok(grid({ [unknown]: { level: 'view' } })), unknown).toBe(false);
+    }
+    const r = accessGridSchema.safeParse(grid({ actions: { level: 'view' }, inconnue: { level: 'view' } }));
+    expect(r.success).toBe(false);
+    expect(r.error?.issues.map((i) => i.message)).toEqual(['Ligne inconnue de la grille : « inconnue ».']);
+  });
+
+  it('niveau hors liste refusé ; `concerns` et `validate` valent `true` ou sont absents', () => {
+    for (const level of ['validate', 'admin', 'read', 'write', '', null, 1]) expect(ok(grid({ actions: { level } })), String(level)).toBe(false);
+    expect(ok(grid({ actions: {} }))).toBe(false);
+    expect(ok(grid({ actions: { level: 'edit', concerns: false } }))).toBe(false);
+    expect(ok(grid({ actions: { level: 'edit', validate: 'oui' } }))).toBe(false);
+  });
+
+  it('D3 : la case s’appelle `concerns`, jamais `mine` ; toute autre propriété de case refusée', () => {
+    expect(ok(grid({ actions: { level: 'edit', mine: true } }))).toBe(false);
+    expect(ok(grid({ actions: { level: 'edit', concerns: true } }))).toBe(true);
+    expect(accessGridCellSchema.safeParse({ level: 'view', publish: true }).success).toBe(false);
+  });
+
+  it('« le concerne » mal placé : refusé hors des lignes d’éléments (Budget, Enregistrements, Projet, Méthodes…)', () => {
+    for (const line of ACCESS_GRID_LINES) {
+      expect(ok(grid({ [line.key]: { level: 'edit', concerns: true } })), line.key).toBe(line.concerns);
+    }
+    expect(ok(grid({ budget: { level: 'view', concerns: true } }))).toBe(false);
+    expect(ok(grid({ enregistrements: { level: 'view', concerns: true } }))).toBe(false);
+  });
+
+  it('troisième case mal placée : refusée hors de Phases, des lignes d’éléments et de Méthodes', () => {
+    for (const line of ACCESS_GRID_LINES) {
+      expect(ok(grid({ [line.key]: { level: 'view', validate: true } })), line.key).toBe(line.validate);
+    }
+    expect(ok(grid({ modeles: { level: 'edit', validate: true } }))).toBe(false);
+    expect(ok(grid({ 'creer-projet': { level: 'edit', validate: true } }))).toBe(false);
+  });
+
+  it('lignes personnalisées : le schéma suit le jeu de lignes donné', () => {
+    const lines = [...ACCESS_GRID_LINES, { key: 'contrats', concerns: true, validate: false }];
+    const custom = grid({ contrats: { level: 'edit', concerns: true } });
+    expect(accessGridSchemaFor(lines).safeParse(custom).success).toBe(true);
+    expect(ok(custom)).toBe(false);
+    expect(accessGridSchemaFor(lines).safeParse(grid({ contrats: { level: 'edit', validate: true } })).success).toBe(false);
+  });
+
+  it('types de résultat : `AccessRole.grid` (grille ou `null`) et `AccessPreset.grid` facultatifs', () => {
+    const role: AccessRole = { id: 'r1', name: 'Intervenant', description: '', permissions: [], fromPreset: null, createdAt: '', rev: 1, grid: INTERVENANT };
+    const legacy: AccessRole = { id: 'r2', name: 'Ancien', description: '', permissions: [], fromPreset: null, createdAt: '', rev: 1 };
+    const preset: AccessPreset = { key: 'intervenant', name: 'Intervenant', description: '', permissions: [], grid: INTERVENANT };
+    const cell: AccessGridCell = { level: 'none' };
+    expect([role.grid, legacy.grid ?? null, preset.grid, cell.level]).toEqual([INTERVENANT, null, INTERVENANT, 'none']);
+  });
+});
+
+describe('uc08-G0 : stockage dans `access_settings` (point (2))', () => {
+  it('clés : `role_grid:<roleId>`, `grid_lines`, `grid_lines_rev`, `creator_role` ; aucune collision avec les clés existantes', () => {
+    expect(roleGridSettingKey('01ABC')).toBe('role_grid:01ABC');
+    expect(roleIdOfGridSettingKey('role_grid:01ABC')).toBe('01ABC');
+    for (const other of ['team', 'enabled_at', 'enabled_by', GRID_LINES_SETTING_KEY, GRID_LINES_REV_SETTING_KEY, CREATOR_ROLE_SETTING_KEY, 'role_grid:', 'role_grid', 'xrole_grid:r1', `role_grid:${'x'.repeat(65)}`]) {
+      expect(roleIdOfGridSettingKey(other), other).toBeNull();
+    }
+    expect(new Set([GRID_LINES_SETTING_KEY, GRID_LINES_REV_SETTING_KEY, CREATOR_ROLE_SETTING_KEY]).size).toBe(3);
+  });
+
+  it('lecture à la décision : une grille de version 1 valide est rendue ; sinon elle est ignorée (`null`)', () => {
+    expect(parseStoredAccessGrid(JSON.stringify(INTERVENANT))).toEqual(INTERVENANT);
+    const ignored = [
+      '',
+      '{',
+      'null',
+      '[]',
+      JSON.stringify({ ...INTERVENANT, version: 2 }),
+      JSON.stringify({ ...INTERVENANT, cells: { ...INTERVENANT.cells, inconnue: { level: 'edit' } } }),
+      JSON.stringify({ ...INTERVENANT, cells: { budget: { level: 'edit', concerns: true } } }),
+      JSON.stringify({ ...INTERVENANT, cells: { actions: { level: 'edit', mine: true } } }),
+      JSON.stringify({ ...INTERVENANT, format: 'autre' }),
+    ];
+    for (const value of ignored) expect(parseStoredAccessGrid(value), value).toBeNull();
+  });
+
+  it('clé orpheline ignorée ; grille illisible ignorée ; autres clés non lues', () => {
+    const rows = [
+      { key: 'team', value: '1' },
+      { key: roleGridSettingKey('r1'), value: JSON.stringify(INTERVENANT) },
+      { key: roleGridSettingKey('orpheline'), value: JSON.stringify(INTERVENANT) },
+      { key: roleGridSettingKey('r2'), value: JSON.stringify({ ...INTERVENANT, version: 2 }) },
+      { key: roleGridSettingKey('r3'), value: JSON.stringify({ ...INTERVENANT, cells: { inconnue: { level: 'view' } } }) },
+      { key: GRID_LINES_SETTING_KEY, value: '[]' },
+    ];
+    const grids = storedRoleGrids(rows, new Set(['r1', 'r2', 'r3', 'r4']));
+    expect([...grids.keys()]).toEqual(['r1']);
+    expect(grids.get('r1')).toEqual(INTERVENANT);
+  });
+});
+
+describe('uc08-G0 : règle « le concerne » (point (1), D2)', () => {
+  it('condition existante : acceptée par `ConditionSchema` inchangé ; aucune opération nouvelle', () => {
+    expect(ConditionSchema.safeParse(CONCERNS_RULE).success).toBe(true);
+    expect(ConditionSchema.safeParse({ op: 'concerns' }).success).toBe(false);
+    // Une permission qui la porte passe le schéma des rôles d'aujourd'hui.
+    const perm = { grant: { kind: 'group', group: 'items', nature: 'write' }, scope: { kind: 'workspace' }, rule: CONCERNS_RULE };
+    expect(accessParams['access.createRole'].safeParse({ name: 'R', permissions: [perm] }).success).toBe(true);
+  });
+
+  it('reconnue par sa structure, sans tenir compte du `message`', () => {
+    expect(isConcernsRule(CONCERNS_RULE)).toBe(true);
+    const { message: _m, ...withoutMessage } = CONCERNS_RULE as Extract<Condition, { op: 'all' }>;
+    expect(isConcernsRule(withoutMessage)).toBe(true);
+    expect(isConcernsRule({ ...CONCERNS_RULE, message: 'Autre texte affiché sur un poste ancien.' })).toBe(true);
+    // Relue d'une base : ordre des clés différent, même structure.
+    expect(isConcernsRule(JSON.parse('{"conditions":[{"values":[],"field":"state","op":"in"},{"value":"@moi","op":"eq","field":"title"}],"op":"all"}') as Condition)).toBe(true);
+  });
+
+  it('toute autre forme n’est pas reconnue (dont la règle après `bindMe` : reconnaissance avant `bindMe`)', () => {
+    const others: (Condition | null | undefined)[] = [
+      null,
+      undefined,
+      bindMe(CONCERNS_RULE, 'Carla'),
+      { op: 'eq', field: 'title', value: '@moi' },
+      { op: 'any', conditions: [{ op: 'in', field: 'state', values: [] }, { op: 'eq', field: 'title', value: '@moi' }] },
+      { op: 'all', conditions: [{ op: 'eq', field: 'title', value: '@moi' }, { op: 'in', field: 'state', values: [] }] },
+      { op: 'all', conditions: [{ op: 'in', field: 'state', values: ['todo'] }, { op: 'eq', field: 'title', value: '@moi' }] },
+      { op: 'all', conditions: [{ op: 'in', field: 'state', values: [] }, { op: 'eq', field: 'responsable', value: '@moi' }] },
+      { op: 'all', conditions: [{ op: 'in', field: 'state', values: [] }, { op: 'neq', field: 'title', value: '@moi' }] },
+      { op: 'all', conditions: [{ op: 'in', field: 'state', values: [] }, { op: 'eq', field: 'title', otherField: 'owner' }] },
+      { op: 'all', conditions: [{ op: 'in', field: 'state', values: [], message: 'x' }, { op: 'eq', field: 'title', value: '@moi' }] },
+      { op: 'all', conditions: [{ op: 'in', field: 'state', values: [] }, { op: 'eq', field: 'title', value: '@moi' }, { op: 'filled', field: 'title' }] },
+      { op: 'all', conditions: [{ op: 'in', field: 'state', values: [] }] },
+    ];
+    for (const rule of others) expect(isConcernsRule(rule), JSON.stringify(rule)).toBe(false);
+  });
+
+  it('poste ancien : évaluée comme une condition ordinaire, toujours fausse, avec un message lisible (moins de droits)', () => {
+    const subjects: ConditionSubject[] = [
+      { title: 'Carla', state: 'todo', fields: {} },
+      { title: 'Carla', state: null, fields: {} },
+      { title: '@moi', state: '', fields: { responsable: 'Carla' } },
+    ];
+    for (const subject of subjects) {
+      const r = evaluateCondition(bindMe(CONCERNS_RULE, 'Carla'), subject);
+      expect(r.ok).toBe(false);
+      expect(r.reasons).toEqual(['Seulement ce qui concerne ce compte (règle « le concerne »).']);
+    }
+  });
+});

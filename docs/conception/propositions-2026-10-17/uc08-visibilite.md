@@ -1,3 +1,22 @@
+## Reprise après l'arrêt général du 2026-10-25 (session UC08)
+
+Arrêt demandé par le propriétaire le 2026-10-25 vers 08:04Z (« Stop tout les chantier j'aurai pas les moyens de finir
+l'applicztion »). Rien n'est perdu ; tout est sur `claude/chantier-uc08-visibilite`.
+
+| Tranche | Relue | État | Commit |
+|---|---|---|---|
+| uc08-FF | oui (mineurs de rev-ff fermés) | **livrée, à intégrer** | `29a26eb1` |
+| uc08-LIRE | oui, approuvée (rev-lh2) | **livrée, à intégrer** ; condition : C-39 (passage C-3 sur `session.ts`) | `74dfbb7e` |
+| uc08-LIRE-f | oui, approuvée (rev-hist3) | **livrée, à intégrer** | `6b25b800` |
+| uc08-HIST | oui, approuvée (rev-hist3) | **livrée, à intégrer** | `c4b7c6d1` |
+| uc08-HIST-f | finition des mineurs de rev-hist3, essais rejoués par la session (24/24) | **livrée, à intégrer** | `5346048c` |
+| uc08-LST | **non** | construite et vérifiée par le constructeur (suite 6 258 passés, 10 échecs d'environnement ; mutations rouges), **non livrable avant relecture hostile** ; limite (a) et demande C-3 sur `access/index.ts` | `PAUSE` après cette note (voir `git log`) |
+| uc08-G0 | non | **à moitié** : agent arrêté pendant la construction ; diff non commité sauvegardé dans `pause-2026-10-25/g0-contrat-access.patch` (`src/core/contracts/api/access.ts`) et `g0-access-contract.test.ts.txt` ; ni vérifié ni relu | — |
+
+Prochaine étape à la reprise : fusionner l'assemblage ; relecture hostile de LST, puis livraison ; reprendre G0 depuis le
+`.patch` (à relire, pas à appliquer tel quel), avec D1 à D3 et la vérification de D-CH-5 contre le choix (3) ; puis G1a. Rapports des
+dernières relectures et des constructeurs : `pause-2026-10-25/`. Aucune question au propriétaire en attente.
+
 > **Proposition de conception, version 19.3, rédigée le 2026-10-25** dans la session UC08. **Livrées le 2026-10-25, à intégrer (approuvées) : uc08-FF, uc08-LIRE, uc08-LIRE-f, uc08-HIST, uc08-HIST-f** (branche jusqu'à `5346048c`, §9) ; uc08-LST en construction. **La v19.2 est approuvée** (relecture du
 > 2026-10-25, `…/scratchpad/v19/relecture-v192.md`, résumé en annexe ; mineurs m1 à m3 reportés, §8.1) **et intégrée** par la
 > coordination (`4b6057c5`, branche jusqu'à `1195eee6`). La v19.3 reporte, **avant G0**, les choix de la coordination sur le format
