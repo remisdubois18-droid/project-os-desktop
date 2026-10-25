@@ -186,3 +186,7 @@ Assemblage vérifié (état antérieur aux vagues 5 et 6) : vitest 6 296 passés
 ## F4 intégrée, vérification finale V3 lancée (2026-10-25, ~17:55Z)
 
 SCR-F4 (0,30 $) : `meetings.spec.ts` adapté à la console, 6/6 e2e verts selon la session ; fusionnée. Mes contrôles : typecheck propre, lint:boundaries conforme. L'assemblage contient maintenant tout le lot (A1 à A6, S1, G, P, F1 à F4, E3, V). SCR-V3 : suite complète et e2e sur cet état final, dans une session dédiée.
+
+## Résultat de SCR-V3 (2026-10-25, ~18:25Z, coût 0,44 $)
+
+Vérification complète sur l'assemblage final (tête `a19d9216`) : build OK ; vitest 6 310 passés, **7 échecs tous OneNote connus, aucun nouveau** ; **e2e sur les 121 fichiers : 163 passés, 2 échoués, 5 ignorés** (1 OneNote connu, **1 nouveau** `studio.spec.ts:23` : sélecteur non exact « Ajouter une condition » devenu ambigu avec le bouton « … sur les objets liés » ajouté par SCR-A1 ; défaut du test). `meetings.spec.ts:17` passe (SCR-F4 confirmé). 5 ignorés = composants facultatifs absents. SCR-F5 lancée pour corriger le sélecteur.
