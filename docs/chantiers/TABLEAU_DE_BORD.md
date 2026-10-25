@@ -151,3 +151,8 @@ Non lancés (décisions du propriétaire requises) : pack de méthode DSI (conte
 ## Vague 3 : A6 et E2 intégrées (2026-10-25, ~16:05Z)
 
 SCR-A6 (0,51 $) export Word fusionné ; SCR-E2 (0,82 $) essai fusionné (rapport `docs/revue/ESSAI_SAISIE_SEANCE_2026-10-25.md`, 6 décisions posées au propriétaire). Vérifié par ORCH : typecheck propre, lint:boundaries conforme, 14 essais ciblés verts. SCR-V (vérification complète) en cours.
+
+## Décisions saisie en séance (propriétaire, 2026-10-25)
+
+1. Saisie rapide : **bouton dans l'écran de séance** (option A, objet = point de l'ordre du jour). 2. Acteur : **liste de valeurs + affichage** dans le compte rendu (option `fields`). 3. Console : **panneau** dans la même fenêtre. 4. Diapositives : **ouvrir le .pptx joint** suffit. Reste à valider par le propriétaire : les catégories de remarques par acteur (pack DSI, hors noyau).
+SCR-S1 lancée (~16:30Z) sur `claude/scr-s1-saisie`. SCR-V toujours en cours.
