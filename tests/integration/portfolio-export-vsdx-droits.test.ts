@@ -2,6 +2,11 @@
  * MC20-K-1 (demande K-17, option a) : l'export `.vsdx` du graphe des dépendances lit les dépendances par l'API, donc
  * masquées comme l'onglet (MC19-K-8) : le fichier d'un compte qui ne lit pas un projet ne contient ni le titre, ni la
  * référence, ni le nom de ce projet ; il garde le lien, vers « élément d'un projet non accessible ». Le propriétaire voit tout.
+ *
+ * Adapté par la tranche LST (annonce P-6 ; fiche `uc08-visibilite` §3.5 v19.3, point (8) de `REP-20261025-POINT-0344`,
+ * R-48 Q-12/13) : l'objet d'un projet illisible **lié à un objet en clair** est réduit à sa référence, son titre et son
+ * état (et « supprimé ») — dans le fichier, sa charge seule, « hors de la copie détenue » à la place du projet ; jamais
+ * le nom ni l'identifiant du projet illisible.
  */
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -22,8 +27,8 @@ function everything(file: string): string {
   }
 }
 
-describe('MC20-K-1 : export .vsdx, objets d’un projet non lisible masqués dans le fichier', () => {
-  it('Lou (Alpha seulement) : rien de Beta dans le fichier ; le propriétaire exporte les vrais titres', async () => {
+describe('MC20-K-1 : export .vsdx, objets d’un projet non lisible réduits dans le fichier (LST)', () => {
+  it('Lou (Alpha seulement) : l’objet de Beta par sa référence et son titre, sans le projet ; le propriétaire exporte les vrais titres', async () => {
     env = testEnv();
     const app = env.makeApp();
     await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });
@@ -42,10 +47,9 @@ describe('MC20-K-1 : export .vsdx, objets d’un projet non lisible masqués dan
     const louFile = join(env.root, 'lou.vsdx');
     const r = await app.call('portfolio.exportDependenciesVsdx', { today, projectId: alpha.id, targetPath: louFile });
     expect(r).toMatchObject({ nodes: 2, edges: 1 });
-    expect(readerFor(louFile)!.paragraphs(louFile)).toEqual(['Page 1', 'élément d’un projet non accessible', `${down.ref} — Action Alpha (Alpha)`]);
+    expect(readerFor(louFile)!.paragraphs(louFile)).toEqual(['Page 1', `${up.ref} — Livrable secret (hors de la copie détenue)`, `${down.ref} — Action Alpha (Alpha)`]);
     const all = everything(louFile);
-    expect(all).not.toMatch(/Livrable secret|Beta/);
-    // Les références sont propres à chaque projet (« A-1 » des deux côtés) : le libellé masqué n'en porte aucune (ci-dessus).
+    expect(all).not.toMatch(/Beta/);
     expect(all).not.toContain(up.id);
     expect(all).not.toContain(beta.id);
 
@@ -54,7 +58,7 @@ describe('MC20-K-1 : export .vsdx, objets d’un projet non lisible masqués dan
     await app.call('portfolio.exportDependenciesVsdx', { today, projectId: alpha.id, targetPath: ownerFile });
     expect(readerFor(ownerFile)!.paragraphs(ownerFile)).toEqual(['Page 1', `${up.ref} — Livrable secret (Beta)`, `${down.ref} — Action Alpha (Alpha)`]);
   });
-  it('aval masqué et objet supprimé masqué : deux nœuds distincts, ni « Beta » ni « [supprimé] » (MC20-COORD-2)', async () => {
+  it('aval et objet supprimé d’un projet illisible : deux nœuds distincts réduits, « [supprimé] » gardé, ni « Beta » ni identifiant (MC20-COORD-2, LST)', async () => {
     env = testEnv();
     const app = env.makeApp();
     await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });
@@ -75,9 +79,9 @@ describe('MC20-K-1 : export .vsdx, objets d’un projet non lisible masqués dan
     const file = join(env.root, 'lou-aval.vsdx');
     const r = await app.call('portfolio.exportDependenciesVsdx', { today: '2026-10-01', projectId: alpha.id, targetPath: file });
     expect(r).toMatchObject({ nodes: 3, edges: 2 });
-    expect(readerFor(file)!.paragraphs(file)).toEqual(['Page 1', `${a.ref} — Socle Alpha (Alpha)`, 'élément d’un projet non accessible', 'élément d’un projet non accessible']);
+    expect(readerFor(file)!.paragraphs(file)).toEqual(['Page 1', `${a.ref} — Socle Alpha (Alpha)`, `${b1.ref} — Aval secret (hors de la copie détenue)`, `${b2.ref} — Supprimé secret (hors de la copie détenue) [supprimé]`]);
     const all = everything(file);
-    expect(all).not.toMatch(/Beta|secret|supprimé/);
+    expect(all).not.toMatch(/Beta/);
     for (const id of [beta.id, b1.id, b2.id]) expect(all).not.toContain(id);
   });
 

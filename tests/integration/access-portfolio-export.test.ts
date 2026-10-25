@@ -2,6 +2,13 @@
  * MC18-K-7 : `portfolio.exportDependenciesVsdx` au catalogue d'accès — même règle que `portfolio.dependencies` (lecture,
  * projet ou espace) : un compte qui lit les dépendances de son projet peut les exporter ; tout le portefeuille reste
  * refusé avec un message clair (libellé de la capacité, portée accordée).
+ *
+ * Adapté par la tranche LST (annonce P-6 ; fiche `uc08-visibilite` §3.5 v19.3, point (8) de `REP-20261025-POINT-0344`,
+ * R-48 Q-12/13 « dépendance vers un projet qu'on ne lit pas : on en voit le titre et l'état » ; demande C-37 (b)) :
+ * une extrémité qui n'est pas en clair, **d'un autre projet** que l'extrémité en clair de la même arête, est **réduite**
+ * (référence, titre, état, « supprimé » ; ni type, ni dates, ni nom ni statut de projet ; `nature: 'replacement'`) au
+ * lieu d'être masquée ; une arête sans extrémité en clair reste masquée. Les règles « en clair » (MC24-K-1 : objet lu,
+ * projet lu, « Lire les dépendances » sans condition sur ce projet) sont inchangées.
  */
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -11,6 +18,10 @@ import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;
 afterEach(() => env.cleanup());
+
+const MASKED_TITLE = 'élément d’un projet non accessible';
+/** Extrémité réduite (LST) : charge de la dépendance seule, comme sur une copie. */
+const reduced = (title: string) => ({ title, nature: 'replacement', typeLabel: '', start: null, due: null, projectName: 'projet non accessible', projectStatus: 'active' });
 
 describe('MC18-K-7 : export du graphe des dépendances', () => {
   it('lecture du projet : export permis pour ce projet ; tout le portefeuille : refus clair', async () => {
@@ -40,7 +51,7 @@ describe('MC18-K-7 : export du graphe des dépendances', () => {
 });
 
 describe('MC19-K-8 : graphe des dépendances, objets d’un projet non lisible masqués', () => {
-  it('Lou (Alpha seulement) : l’extrémité de Beta est masquée ; Camille (tout l’espace) la voit', async () => {
+  it('Lou (Alpha seulement) : l’extrémité de Beta est réduite à sa référence, son titre et son état (LST, R-48) ; le propriétaire la voit entière', async () => {
     env = testEnv();
     const app = env.makeApp();
     await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });
@@ -60,15 +71,15 @@ describe('MC19-K-8 : graphe des dépendances, objets d’un projet non lisible m
     };
     const forLou = await seenBy(lou.id);
     expect(forLou.downstream.title).toBe('Action Alpha');
-    expect(forLou.upstream).toMatchObject({ title: 'élément d’un projet non accessible', ref: '—', projectName: 'projet non accessible' });
-    expect(JSON.stringify(forLou)).not.toMatch(/Livrable Beta|Beta/);
+    expect(forLou.upstream).toMatchObject({ ...reduced('Livrable Beta'), ref: up.ref, stateLabel: 'À faire', category: 'todo', deleted: false });
+    expect(JSON.stringify(forLou)).not.toContain('"Beta"');
     const forOwner = await seenBy(owner.id);
     expect(forOwner.upstream.title).toBe('Livrable Beta');
   });
 });
 
 describe('MC20-COORD-5 : lecture des dépendances d’un projet sans « Lire un projet »', () => {
-  it('les objets de ce projet restent visibles ; ceux d’un projet non lu restent masqués', async () => {
+  it('les objets de ce projet restent visibles ; ceux d’un projet non lu sont réduits (LST)', async () => {
     env = testEnv();
     const app = env.makeApp();
     await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });
@@ -84,7 +95,7 @@ describe('MC20-COORD-5 : lecture des dépendances d’un projet sans « Lire un 
     await app.call('access.selectAccount', { accountId: max.id });
     const e = (await app.call('portfolio.dependencies', { today: '2026-10-01', projectId: alpha.id })).edges[0]!;
     expect(e.downstream.title).toBe('Action Alpha');
-    expect(e.upstream.title).toBe('élément d’un projet non accessible');
+    expect(e.upstream).toMatchObject(reduced('Livrable Beta'));
   });
 });
 
@@ -128,7 +139,7 @@ describe('MC21-K-1, MC21-K-2 : règle de masquage par objet (essais KM2, KM3, KM
   const today = '2026-10-01';
   const titles = (o: { edges: { downstream: { title: string }; upstream: { title: string } }[] }) => [...new Set(o.edges.flatMap((e) => [e.downstream.title, e.upstream.title]))].sort();
 
-  it('KM3 : lecture d’un seul objet de Beta : cet objet en clair, les autres objets de Beta masqués (réponse et fichier)', async () => {
+  it('KM3 : lecture d’un seul objet de Beta : cet objet en clair, les autres objets de Beta liés à Alpha réduits (réponse et fichier)', async () => {
     const w = await world();
     const lou = await w.account('Lou2', [{ grant: READ, scope: { kind: 'workspace' } }], { kind: 'project', projectId: w.alpha.id });
     // Lecture d'un objet de Beta : attribution d'un rôle de lecture limité à l'objet b4.
@@ -138,16 +149,19 @@ describe('MC21-K-1, MC21-K-2 : règle de masquage par objet (essais KM2, KM3, KM
     await w.app.call('access.selectAccount', { accountId: lou.id });
     await expect(w.app.call('items.get', { id: w.b1.id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
     const o = await w.app.call('portfolio.dependencies', { today, projectId: w.alpha.id });
-    expect(titles(o)).toEqual(['Action Alpha', 'Lisible PLOVER', 'élément d’un projet non accessible'].sort());
+    expect(titles(o)).toEqual(['Action Alpha', 'Lisible PLOVER', 'Livrable XYZZY', 'Décision LISIBLE'].sort());
+    expect(o.edges.find((e) => e.upstream.itemId === w.b1.id)!.upstream).toMatchObject(reduced('Livrable XYZZY'));
+    expect(o.edges.find((e) => e.upstream.itemId === w.b4.id)!.upstream).toMatchObject({ title: 'Lisible PLOVER', projectName: 'BetaSecret', nature: 'real' });
     const file = join(env.root, 'km3.vsdx');
     await w.app.call('portfolio.exportDependenciesVsdx', { today, projectId: w.alpha.id, targetPath: file });
     const text = fileText(file);
-    // Le projet d'un objet lisible est nommé avec lui ; rien des objets illisibles.
-    expect(text).not.toMatch(/XYZZY|Décision LISIBLE|QUUX/);
+    // Le projet d'un objet lisible est nommé avec lui ; un objet illisible lié à Alpha : sa charge seule ; rien de Gamma.
+    expect(text).not.toMatch(/QUUX|GammaSecret/);
     expect(text).toMatch(/Lisible PLOVER/);
+    expect(text).toMatch(/Livrable XYZZY \(hors de la copie détenue\)/);
   });
 
-  it('KM3t : lecture du type « décision » de Beta : les actions de Beta restent masquées', async () => {
+  it('KM3t : lecture du type « décision » de Beta : les actions de Beta liées à Alpha sont réduites (LST)', async () => {
     const w = await world();
     const lou = await w.account('Lou3', [{ grant: READ, scope: { kind: 'workspace' } }], { kind: 'project', projectId: w.alpha.id });
     await w.app.call('access.selectAccount', { accountId: w.owner.id });
@@ -155,13 +169,14 @@ describe('MC21-K-1, MC21-K-2 : règle de masquage par objet (essais KM2, KM3, KM
     await w.app.call('access.assign', { accountId: lou.id, roleId: typeRole.id, scope: { kind: 'workspace' } });
     await w.app.call('access.selectAccount', { accountId: lou.id });
     const o = await w.app.call('portfolio.dependencies', { today, projectId: w.alpha.id });
-    expect(titles(o)).toEqual(['Action Alpha', 'Décision LISIBLE', 'élément d’un projet non accessible'].sort());
+    expect(titles(o)).toEqual(['Action Alpha', 'Décision LISIBLE', 'Livrable XYZZY', 'Lisible PLOVER'].sort());
+    for (const id of [w.b1.id, w.b4.id]) expect(o.edges.find((e) => e.upstream.itemId === id)!.upstream).toMatchObject({ nature: 'replacement', typeLabel: '', projectName: 'projet non accessible' });
     const file = join(env.root, 'km3t.vsdx');
     await w.app.call('portfolio.exportDependenciesVsdx', { today, projectId: w.alpha.id, targetPath: file });
-    expect(fileText(file)).not.toMatch(/XYZZY|PLOVER|QUUX/);
+    expect(fileText(file)).not.toMatch(/QUUX|GammaSecret/);
   });
 
-  it('KM2 : lecture des dépendances de tout l’espace et d’Alpha seulement : Beta et Gamma masqués dans le portefeuille', async () => {
+  it('KM2 : lecture des dépendances de tout l’espace et d’Alpha seulement : Beta réduit sur les arêtes d’Alpha, l’arête Beta → Gamma masquée', async () => {
     const w = await world();
     const max = await w.account('Max', [{ grant: { kind: 'group', group: 'portfolio', nature: 'read' }, scope: { kind: 'workspace' } }], { kind: 'workspace' });
     await w.app.call('access.selectAccount', { accountId: w.owner.id });
@@ -169,10 +184,12 @@ describe('MC21-K-1, MC21-K-2 : règle de masquage par objet (essais KM2, KM3, KM
     await w.app.call('access.assign', { accountId: max.id, roleId: alphaRole.id, scope: { kind: 'project', projectId: w.alpha.id } });
     await w.app.call('access.selectAccount', { accountId: max.id });
     const o = await w.app.call('portfolio.dependencies', { today });
-    expect(titles(o)).toEqual(['Action Alpha', 'élément d’un projet non accessible'].sort());
+    expect(titles(o)).toEqual(['Action Alpha', 'Livrable XYZZY', 'Lisible PLOVER', 'Décision LISIBLE', MASKED_TITLE].sort());
+    const beyond = o.edges.find((e) => e.upstream.itemId === w.g1.id)!;
+    expect([beyond.downstream.title, beyond.upstream.title]).toEqual([MASKED_TITLE, MASKED_TITLE]);
     const file = join(env.root, 'km2.vsdx');
     await w.app.call('portfolio.exportDependenciesVsdx', { today, targetPath: file });
-    expect(fileText(file)).not.toMatch(/XYZZY|PLOVER|LISIBLE|QUUX|BetaSecret|GammaSecret/);
+    expect(fileText(file)).not.toMatch(/QUUX|BetaSecret|GammaSecret/);
   });
 });
 
@@ -203,26 +220,40 @@ describe('MC23-K-1 : « Lire les dépendances » sur tout l’espace ne lève pa
     await app.call('access.assign', { accountId: max.id, roleId: portfolio.id, scope: { kind: 'workspace' } });
     const reader = await app.call('access.createRole', { name: 'Lecture', permissions: [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' } }] });
     await app.call('access.assign', { accountId: max.id, roleId: reader.id, scope: { kind: 'project', projectId: alpha.id } });
-    return { app, alpha, beta, gamma, a1, b1, b4, bd, owner, max };
+    return { app, alpha, beta, gamma, a1, b1, b3, b4, bd, g1, owner, max };
   };
   const today = '2026-10-01';
-  const SECRETS = /XYZZY|PLUGH|FROBOZZ|PLOVER|LISIBLE|QUUX|BetaSecret|GammaSecret|\[supprimé\]/;
+  /** Jamais rendus à Max : l'objet de Gamma (arête sans extrémité en clair) et les noms des projets illisibles. */
+  const SECRETS = /QUUX|BetaSecret|GammaSecret/;
+  /** Objets de Beta liés à Alpha : réduits pour Max (LST, R-48) — référence, titre, état. */
+  const BETA_TITLES = ['Livrable XYZZY', 'Aval PLUGH', 'Supprime FROBOZZ', 'Lisible PLOVER', 'Décision LISIBLE'];
   const ends = (o: { edges: { downstream: DependencyEndLike; upstream: DependencyEndLike }[] }) => o.edges.flatMap((e) => [e.downstream, e.upstream]);
   type DependencyEndLike = { projectId: string; title: string; projectName: string; ref: string };
   const clearTitles = (o: { edges: { downstream: DependencyEndLike; upstream: DependencyEndLike }[] }) =>
     [...new Set(ends(o).map((e) => e.title))].filter((t) => t !== 'élément d’un projet non accessible').sort();
 
-  it('KL6 : onglet et export de Beta demandés par Max : tout Beta et Gamma masqués, Alpha en clair, page sans le nom de Beta', async () => {
+  it('KL6 : onglet et export de Beta demandés par Max : Beta réduit sur les arêtes d’Alpha, Beta → Gamma masqué, Alpha en clair, page sans le nom de Beta', async () => {
     const w = await world();
     await w.app.call('access.selectAccount', { accountId: w.max.id });
     expect((await w.app.call('projects.list', {})).map((p: { name: string }) => p.name)).toEqual(['Alpha']);
     await expect(w.app.call('items.get', { id: w.b1.id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
     const o = await w.app.call('portfolio.dependencies', { today, projectId: w.beta.id });
     expect(o.edges.length).toBe(6);
-    for (const end of ends(o)) {
-      if (end.projectId === w.alpha.id) expect(end.title).toBe('Action Alpha');
-      else expect(end).toMatchObject({ title: 'élément d’un projet non accessible', ref: '—', projectName: 'projet non accessible' });
+    for (const e of o.edges) {
+      const touchesAlpha = e.downstream.projectId === w.alpha.id || e.upstream.projectId === w.alpha.id;
+      for (const end of [e.downstream, e.upstream]) {
+        if (end.projectId === w.alpha.id) expect(end.title).toBe('Action Alpha');
+        else if (touchesAlpha) {
+          expect(end).toMatchObject(reduced(end.title));
+          expect(end.ref).not.toBe('—');
+          expect(BETA_TITLES).toContain(end.title);
+        }
+        else expect(end).toMatchObject({ title: MASKED_TITLE, ref: '—', projectName: 'projet non accessible' });
+      }
     }
+    expect(clearTitles(o)).toEqual(['Action Alpha', ...BETA_TITLES].sort());
+    // L'objet supprimé de Beta garde son indicateur « supprimé » (charge D8).
+    expect(ends(o).find((x) => (x as { itemId?: string }).itemId === w.b3.id)).toMatchObject({ deleted: true, title: 'Supprime FROBOZZ' });
     expect(JSON.stringify(o)).not.toMatch(SECRETS);
     const file = join(env.root, 'kl6.vsdx');
     await w.app.call('portfolio.exportDependenciesVsdx', { today, projectId: w.beta.id, targetPath: file });
@@ -231,7 +262,7 @@ describe('MC23-K-1 : « Lire les dépendances » sur tout l’espace ne lève pa
     expect(text).toMatch(/Action Alpha/);
   });
 
-  it('clause (b) par « Lire un projet » : Max lit aussi Beta (projets.get sur Beta, sans lecture de ses objets) : l’onglet de Beta montre Beta, Gamma reste masqué', async () => {
+  it('clause (b) par « Lire un projet » : Max lit aussi Beta (projets.get sur Beta, sans lecture de ses objets) : l’onglet de Beta montre Beta, Gamma est réduit (LST)', async () => {
     const w = await world();
     const projectRead = await w.app.call('access.createRole', { name: 'Lire Beta', permissions: [{ grant: { kind: 'capability', method: 'projects.get' }, scope: { kind: 'workspace' } }] });
     await w.app.call('access.assign', { accountId: w.max.id, roleId: projectRead.id, scope: { kind: 'project', projectId: w.beta.id } });
@@ -239,17 +270,17 @@ describe('MC23-K-1 : « Lire les dépendances » sur tout l’espace ne lève pa
     await expect(w.app.call('items.get', { id: w.b1.id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
     const o = await w.app.call('portfolio.dependencies', { today, projectId: w.beta.id });
     for (const end of ends(o)) {
-      if (end.projectId === w.gamma.id) expect(end.title).toBe('élément d’un projet non accessible');
-      else expect(end.title).not.toBe('élément d’un projet non accessible');
+      if (end.projectId === w.gamma.id) expect(end).toMatchObject(reduced('Gamma QUUX'));
+      else expect(end.title).not.toBe(MASKED_TITLE);
     }
     expect(JSON.stringify(o)).toMatch(/XYZZY/);
-    expect(JSON.stringify(o)).not.toMatch(/QUUX|GammaSecret/);
+    expect(JSON.stringify(o)).not.toMatch(/GammaSecret/);
     // Forme définitive (MC24-K-4) : la règle ne dépend pas du projet demandé ; le portefeuille entier montre aussi Beta.
     const all = await w.app.call('portfolio.dependencies', { today });
     expect(clearTitles(all)).toEqual(clearTitles(o));
   });
 
-  it('KM2s : portefeuille entier avec les projets clôturés : tout ce qui est hors d’Alpha est masqué, auteur « — » sur les liens à aval masqué', async () => {
+  it('KM2s : portefeuille entier avec les projets clôturés : hors d’Alpha, réduit sur les arêtes d’Alpha, masqué sinon ; auteur « — » sur les liens à aval qui n’est pas en clair', async () => {
     const w = await world();
     const betaRev = (await w.app.call('projects.get', { id: w.beta.id })).project.rev;
     const closed = await w.app.call('projects.close', { id: w.beta.id, rev: betaRev, kind: 'approved', comment: 'Clôture pour l’essai.' });
@@ -259,8 +290,9 @@ describe('MC23-K-1 : « Lire les dépendances » sur tout l’espace ne lève pa
     expect(o.edges.length).toBe(6);
     for (const end of ends(o)) {
       if (end.projectId === w.alpha.id) expect(end.title).toBe('Action Alpha');
-      else expect(end.title).toBe('élément d’un projet non accessible');
+      else expect([...BETA_TITLES, MASKED_TITLE]).toContain(end.title);
     }
+    expect(clearTitles(o)).toEqual(['Action Alpha', ...BETA_TITLES].sort());
     const maskedDown = o.edges.filter((e: { downstream: DependencyEndLike }) => e.downstream.projectId !== w.alpha.id);
     expect(maskedDown.length).toBe(2);
     for (const e of maskedDown) expect(e.createdBy).toBe('—');
@@ -277,9 +309,12 @@ describe('MC24-K-1, MC24-K-2 : règle de masquage, forme définitive (essais KN6
   const today = '2026-10-01';
   const MASKED = 'élément d’un projet non accessible';
   const SECRET_TITLES = ['Livrable XYZZY', 'Aval PLUGH', 'Supprime FROBOZZ', 'Lisible PLOVER', 'Décision LISIBLE', 'Gamma QUUX'];
-  type End = { projectId: string; title: string };
-  const clear = (o: { edges: { downstream: End; upstream: End }[] }) =>
-    [...new Set(o.edges.flatMap((e) => [e.downstream.title, e.upstream.title]))].filter((t) => t !== MASKED).sort();
+  type End = { projectId: string; title: string; nature?: string };
+  /** Titres des extrémités d'une nature (`real` : en clair ; `replacement` : réduites par LST). */
+  const shown = (o: { edges: { downstream: End; upstream: End }[] }, nature: 'real' | 'replacement') =>
+    [...new Set(o.edges.flatMap((e) => [e.downstream, e.upstream]).filter((x) => (x.nature ?? 'real') === nature && x.title !== MASKED).map((x) => x.title))].sort();
+  /** Objets de Beta liés à Alpha (arêtes vues depuis l'action d'Alpha). */
+  const BETA_LINKED = ['Livrable XYZZY', 'Aval PLUGH', 'Supprime FROBOZZ', 'Lisible PLOVER', 'Décision LISIBLE', 'Max'];
 
   /**
    * Même monde que KL6 (Alpha a1 → Beta b1, b3 supprimé, b4, décision ; Beta b2 → a1 ; b1 → Gamma g1), plus l'objet de
@@ -324,16 +359,22 @@ describe('MC24-K-1, MC24-K-2 : règle de masquage, forme définitive (essais KN6
   /**
    * Onglet de Beta, onglet d'Alpha et portefeuille entier : mêmes objets en clair (`expected`), dans la réponse et dans
    * le fichier — la règle ne dépend pas du projet demandé (MC25-K-2). L'onglet d'Alpha ne contient pas Gamma.
+   * LST (P-6, R-48 Q-12/13) : un objet de Beta lié à Alpha qui n'est pas en clair est réduit (référence, titre, état) ;
+   * `beyond` : objet de Gamma réduit (arête Beta → Gamma dont l'aval est en clair), hors de l'onglet d'Alpha. Tout
+   * autre objet reste masqué ou absent.
    */
-  const expectClear = async (w: World, expected: string[], name: string) => {
+  const expectClear = async (w: World, expected: string[], name: string, beyond: string[] = []) => {
     for (const projectId of [w.beta.id, w.alpha.id, undefined]) {
       const o = await w.app.call('portfolio.dependencies', { today, ...(projectId ? { projectId } : {}) });
-      expect(clear(o)).toEqual([...expected].sort());
+      expect(shown(o, 'real')).toEqual([...expected].sort());
+      const reducedHere = [...BETA_LINKED.filter((t) => !expected.includes(t)), ...(projectId === w.alpha.id ? [] : beyond)];
+      expect(shown(o, 'replacement')).toEqual(reducedHere.sort());
+      const visible = [...expected, ...reducedHere];
       const file = join(env.root, `${name}-${projectId === w.beta.id ? 'beta' : projectId ? 'alpha' : 'tout'}.vsdx`);
       await w.app.call('portfolio.exportDependenciesVsdx', { today, ...(projectId ? { projectId } : {}), targetPath: file });
       const text = fileText(file);
-      for (const t of SECRET_TITLES.filter((x) => !expected.includes(x))) expect(text).not.toContain(t);
-      for (const t of SECRET_TITLES.filter((x) => !expected.includes(x))) expect(JSON.stringify(o)).not.toContain(t);
+      for (const t of SECRET_TITLES.filter((x) => !visible.includes(x))) expect(text).not.toContain(t);
+      for (const t of SECRET_TITLES.filter((x) => !visible.includes(x))) expect(JSON.stringify(o)).not.toContain(t);
       expect(text).not.toContain('GammaSecret');
       if (!expected.some((t) => t !== 'Action Alpha')) {
         expect(text).not.toContain('BetaSecret');
@@ -344,7 +385,7 @@ describe('MC24-K-1, MC24-K-2 : règle de masquage, forme définitive (essais KN6
 
   const MOI = (field: string) => ({ op: 'eq' as const, field, value: '@moi' });
 
-  it('KN6 : lecture de Beta sous la règle « titre = @moi » : seul l’objet « Max » est en clair, le reste de Beta masqué', async () => {
+  it('KN6 : lecture de Beta sous la règle « titre = @moi » : seul l’objet « Max » est en clair, le reste de Beta lié à Alpha réduit', async () => {
     const w = await world(({ beta }) => ({ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'project', projectId: beta }, rule: MOI('title') }));
     await expect(w.app.call('projects.get', { id: w.beta.id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
     await expect(w.app.call('items.get', { id: w.b1.id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
@@ -352,26 +393,26 @@ describe('MC24-K-1, MC24-K-2 : règle de masquage, forme définitive (essais KN6
     await expectClear(w, ['Action Alpha', 'Max'], 'kn6');
   });
 
-  it('KN6c : « toutes les capacités » sur Beta sous la condition « responsable = @moi » : tout Beta masqué', async () => {
+  it('KN6c : « toutes les capacités » sur Beta sous la condition « responsable = @moi » : rien de Beta en clair (réduit sur les arêtes d’Alpha)', async () => {
     const w = await world(({ beta }) => ({ grant: { kind: 'all' }, scope: { kind: 'project', projectId: beta }, rule: MOI('responsable') }));
     await expect(w.app.call('items.get', { id: w.b1.id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
     await expectClear(w, ['Action Alpha'], 'kn6c');
   });
 
-  it('KN4 : groupe portefeuille sur Beta sous condition : tout Beta masqué', async () => {
+  it('KN4 : groupe portefeuille sur Beta sous condition : rien de Beta en clair (réduit sur les arêtes d’Alpha)', async () => {
     const w = await world(({ beta }) => ({ grant: { kind: 'group', group: 'portfolio', nature: 'read' }, scope: { kind: 'project', projectId: beta }, rule: MOI('title') }));
     await expectClear(w, ['Action Alpha'], 'kn4');
   });
 
-  it('MC25-K-1 : groupe portefeuille sur Beta sous une condition sans « @moi » (titre ≠ « x », toujours vraie) : tout Beta masqué', async () => {
+  it('MC25-K-1 : groupe portefeuille sur Beta sous une condition sans « @moi » (titre ≠ « x », toujours vraie) : rien de Beta en clair', async () => {
     const w = await world(({ beta }) => ({ grant: { kind: 'group', group: 'portfolio', nature: 'read' }, scope: { kind: 'project', projectId: beta }, rule: { op: 'neq', field: 'title', value: 'x' } }));
     await expectClear(w, ['Action Alpha'], 'kn4b');
   });
 
-  it('témoin (c) : groupe portefeuille sur Beta sans condition : tout Beta en clair, onglet et portefeuille entier', async () => {
+  it('témoin (c) : groupe portefeuille sur Beta sans condition : tout Beta en clair, onglet et portefeuille entier ; Gamma réduit (LST)', async () => {
     const w = await world(({ beta }) => ({ grant: { kind: 'group', group: 'portfolio', nature: 'read' }, scope: { kind: 'project', projectId: beta } }));
     await expect(w.app.call('items.get', { id: w.b1.id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    await expectClear(w, ['Action Alpha', 'Livrable XYZZY', 'Aval PLUGH', 'Supprime FROBOZZ', 'Lisible PLOVER', 'Décision LISIBLE', 'Max'], 'c');
+    await expectClear(w, ['Action Alpha', 'Livrable XYZZY', 'Aval PLUGH', 'Supprime FROBOZZ', 'Lisible PLOVER', 'Décision LISIBLE', 'Max'], 'c', ['Gamma QUUX']);
   });
 
   it('MC24-K-2 (KN7) : lecture du type « décision » de Beta : dans l’onglet de Beta, seule la décision est en clair', async () => {

@@ -330,8 +330,11 @@ describe('remarques de la relecture du quatrième tour : empreinte réduite, cha
  * chacune — jamais une exigence : le jour où la règle ou le module change, cet essai le dit.
  */
 const KNOWN_LIMITS: Record<string, string> = {
-  'links.list': 'coordination REP-20261009-0940 point 6 : liens rendus sans filtre (identifiants des deux bouts)',
-  'portfolio.dependencies': 'règle MC24-K-1 (forme définitive, choix réversible) : extrémité en clair pour le lecteur du projet (« Lire un projet »)',
+  // Tranche LST (annonce P-6, demande C-37 (a)) : la limite « liens rendus sans filtre » (REP-20261009-0940 point 6) est
+  // levée pour les liens du projet ; reste, par décision (R-48 Q-12/13, point (8) de REP-20261025-POINT-0344), la
+  // dépendance vers un objet d'un autre projet que le compte ne lit pas : identifiant seul (vérifié plus bas).
+  'links.list': 'R-48 Q-12/13 : dépendance vers un autre projet gardée, identifiant seul de l’objet de l’autre projet',
+  'portfolio.dependencies': 'règle MC24-K-1 (forme définitive, choix réversible) : extrémité en clair pour le lecteur du projet (« Lire un projet ») ; R-48 (LST) : extrémité d’un autre projet réduite à sa référence, son titre et son état',
   'imports.exportReport': 'rapport CSV écrit par le module depuis le détail non filtré (fichier, hors de la réponse)',
 };
 /**
@@ -576,6 +579,13 @@ describe('balayage complet : comptes qui lisent un seul type (et chaque groupe d
     expect([(individual['recordings.captures'] as unknown[]).length, (individual['providers.runs'] as { warnings: string[] }[])[0]!.warnings.length > 0]).toEqual([1, true]);
     expect(rows.filter((r) => r.leaks.length > 0 && !KNOWN_LIMITS[r.method]).map((r) => [r.name, r.method, r.leaks])).toEqual([]);
     // Les limites écrites fuient encore pour au moins un compte (le jour où elles sont levées, cet essai le dit).
+    // LST : `links.list` d'Alpha ne rend plus que la dépendance de Beta vers la décision d'Alpha, au lecteur des
+    // décisions, par l'identifiant seul de l'action de Beta (R-48) — rien d'Alpha que le compte ne lit pas.
+    expect(rows.filter((r) => r.method === 'links.list').map((r) => [r.name, r.leaks])).toEqual([
+      ['Tia', []],
+      ['Dora', [byKey.actB!.id]],
+      ['Rea', []],
+    ]);
     for (const m of Object.keys(KNOWN_LIMITS)) expect([m, rows.some((r) => r.method === m && r.leaks.length > 0)]).toEqual([m, true]);
     // Lecteur de tout l'espace : mêmes réponses que le mode individuel (hors réponses qui dépendent du compte : motifs
     // d'annulation, actions permises, analyse calculée pour le compte, dernière activité du portefeuille).
