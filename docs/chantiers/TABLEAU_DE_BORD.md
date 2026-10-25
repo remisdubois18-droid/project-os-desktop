@@ -137,3 +137,13 @@ Assemblage final : branche `claude/scr-integration` (A1, A1b, A2, A2b, A3, A4, A
 | **Total** | 8 sessions | **≈ 6,44 $** |
 
 Décisions restantes pour le propriétaire : (1) droits de la condition « objets liés » (choix actuel : les objets illisibles pour le compte comptent) ; (2) fusion de `claude/scr-integration` vers la branche d'assemblage `claude/cool-curie-c6snmd` ; (3) DOCX/PDF (reporté) ; (4) console de séance, diapositives, pack de méthode DSI ; (5) `format.ts` à traiter par UC10 (signalé par A1b) ; (6) rappel : les passages accordés sur les fichiers de DATA, CF, K, R, U, G sont à signaler à leur reprise.
+
+## Vague 3 lancée (2026-10-25, ~13:55Z)
+
+| Chantier | Branche | Rôle |
+|---|---|---|
+| SCR-V | `claude/scr-v-verification` | suite complète + e2e sur l'assemblage vs base, régressions seulement |
+| SCR-A6 | `claude/scr-a6-docx` | export Word du compte rendu |
+| SCR-E2 | `claude/scr-e2-saisie-seance` | essai court (lecture) : saisie en séance, console, options diapositives |
+
+Non lancés (décisions du propriétaire requises) : pack de méthode DSI (contenu à valider), diapositives (moteur de rendu), fusion vers `claude/cool-curie-c6snmd`.
