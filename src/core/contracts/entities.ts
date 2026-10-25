@@ -99,9 +99,10 @@ export interface MethodVersionSummary {
    */
   deprecation: { at: Timestamp; by: string; reason: string } | null;
   /**
-   * Filiation (stu-C2, REV-ST-1) : clé de la méthode dont celle-ci est une copie, enregistrée à la copie et répliquée ; absente
-   * pour une méthode sans origine connue (créée vide, importée, copiée avant la filiation, ou servie par une version plus
-   * ancienne). Une nouvelle version d'une même clé n'est pas une copie.
+   * Filiation (stu-C2, REV-ST-1) : clé du **parent direct**, la méthode dont cette clé est une copie ; enregistrée à la copie,
+   * répliquée, portée par **toutes les versions** de la clé (une nouvelle version d'une même clé n'est pas une copie). La
+   * filiation complète s'obtient en remontant de parent en parent. Absente pour une méthode sans origine connue (créée vide,
+   * importée, copiée avant la filiation, ou servie par une version plus ancienne du logiciel).
    */
   derivedFromKey?: string;
 }
@@ -194,15 +195,16 @@ export type ModuleColumnValues = Record<string, Record<string, ModuleCell>>;
 /** Impact d'un changement de version de méthode sur un projet (UC-14). */
 export interface MigrationPlan {
   projectId: Id;
+  /** Méthode **d'origine** (celle du projet au moment du plan). */
   methodKey: string;
   fromVersion: string;
   toVersion: string;
   /**
-   * Changement de méthode (stu-C2) : clés d'origine et de destination quand elles diffèrent (`toKey` demandé) ; absentes pour
-   * une nouvelle version de la même méthode (`methodKey`).
+   * Méthode **de destination** (stu-C2), toujours remplie : égale à `methodKey` pour une nouvelle version de la même méthode,
+   * différente pour un changement de méthode vers une copie. Une réponse d'une version plus ancienne du logiciel ne la porte
+   * pas : le lecteur prend alors `methodKey`.
    */
-  fromKey?: string;
-  toKey?: string;
+  toKey: string;
   itemCount: number;
   types: { typeKey: string; label: string; change: 'kept' | 'added' | 'removed'; itemCount: number }[];
   /**
@@ -241,9 +243,12 @@ export interface MigrationRecord {
   projectId: Id;
   fromVersion: string;
   toVersion: string;
-  /** Changement de méthode (stu-C2) : clés d'origine et de destination ; absentes pour une migration de version de la même méthode. */
-  fromKey?: string;
-  toKey?: string;
+  /**
+   * Méthodes d'origine et de destination (stu-C2), toujours remplies ; égales pour une migration de version de la même méthode
+   * (toutes celles d'avant le changement de méthode).
+   */
+  fromKey: string;
+  toKey: string;
   at: Timestamp;
   by: string;
   revertedAt: Timestamp | null;
