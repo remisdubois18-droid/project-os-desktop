@@ -4383,6 +4383,32 @@ Les tranches livrent le texte proposé (section « Livraisons à intégrer », a
 du registre de la branche de coordination. Dans la zone CF, la file commune (§3.4 : `service.ts`, `index.ts`, `migrations.ts`,
 `connectors-portees.test.ts`) suit la même règle.
 
+#### État à `7830032e` (tranche cf-CF-V2, 2026-10-25) [V]
+
+Relevé de la tranche `cf-CF-V2` ; il remplace, pour l'état des tranches, les blocs « État de départ » et suivants (vague 3, tours 1 à
+3), gardés pour l'historique. Branche CF : `7830032e` (« Merge branch 'cfta-build' into claude/chantier-cf-connecteurs »), égale à
+`origin/claude/chantier-cf-connecteurs` ; branche de coordination : `origin/claude/cool-curie-c6snmd` à `73a39f98` ; registre relu à
+cette tête (`git show origin/claude/cool-curie-c6snmd:docs/chantiers/controle/REGISTRE_RESPONSABILITES.md`).
+
+- **CF1a et CF-V (partie code) : intégrées** (`89194cf6`, ancêtre de `7830032e` ; registre, « Intégrations du 2026-10-24 au soir
+  (O-20) », l. 793 ; `UC39.libelle-verifie` « intégré », l. 204).
+- **CF-Ta : livrée, à intégrer** (relecture 3 approuvée ; livraison `bc6e0d69`, fusionnée dans la branche CF par `7830032e`, qui
+  n'est pas ancêtre de `73a39f98` : `git merge-base --is-ancestor`, code 1 ; la ligne `UC39.valeurs-recues` n'est pas au registre,
+  DT-4). `cf-CF-V2` (essais seuls, entrée de « Livraisons à intégrer ») est livrée de même, à intégrer.
+- **Aucune tranche prête** (critère ci-dessus).
+- **Attentes** :
+  - **CF-Tb** : DT-1 **accordée** (`docs/coordination/reponses/REP-20261025-POINT-0158.md` §3) ; registre : file de
+    `src/core/access/catalog.ts` (l. 595) `ap-T17` (intégrée) → `sd-T1c` (intégrée, `bf4ba3da`) → `cf-CF-Tb` → `uc08-RJ`, où son tour
+    est venu ; file de `src/backend/modules/sync/recovery-fields.ts` (l. 599) `sd-T1c` (intégrée) → **`sd-FUITE-PC`** → `cf-CF-Tb` →
+    `ap-T15` → `ap-T14`. CF-Tb attend donc `sd-FUITE-PC` sur `recovery-fields.ts` : non intégrée, et non construite (`git log --all
+    --grep FUITE` : deux commits de la fiche SD seulement, `930fc86a`, `b717476c`). Elle se construit ensuite au-dessus de CF-Ta.
+  - **CF-G** : contrat de la grille (coordination, UC08), non écrit (aucune mention dans `docs/CONTRACTS.md` ni dans les réponses de la
+    coordination autre que « attend le contrat de la grille ») ; DT-6 sans réponse.
+  - **CF-R** : DT-2 sans réponse.
+  - **DT-4** (lignes de fonction, dont `UC39.valeurs-recues`) et **DT-5** (CF-G avant toute entrée de source activable) : sans réponse
+    de la coordination (`git grep "DT-[2-6]"` sur `docs/coordination` de `73a39f98` : aucune ligne ; registre : DT-1 seulement, l. 595 et
+    599). DT-3 de même.
+
 #### État de départ [V]
 
 - **La consigne de cette révision part de `57566341`** (« CF1a et CF-V partie code construites, relues et poussées, non encore
@@ -5546,7 +5572,9 @@ est retirée (ou marquée « intégrée, `<commit>` ») quand la coordination l'
 jusqu'à `57566341` ; registre, « Intégrations du 2026-10-24 au soir (O-20) ») : leurs entrées ci-dessous sont marquées « intégrée » et
 gardées pour l'historique. **2026-10-25 : `cf-CF-Ta` construite** (entrée ci-dessous) ; relecture 1 de la construction refusée,
 reprise 1 faite ; relecture 2 approuvée (quatre mineurs), reprise 2 (finitions) faite ; à relire (finitions) puis à intégrer seule ; CF-Tb
-reste « pas prête » (DT-1).
+reste « pas prête » (DT-1). **2026-10-25, à `7830032e`** : CF-Ta livrée (relecture 3 approuvée), à intégrer ; **`cf-CF-V2`** (essais
+seuls, M2 de la relecture 2 de CF-V) livrée, à intégrer ; DT-1 accordée, CF-Tb attend `sd-FUITE-PC` sur `recovery-fields.ts` (§3.5,
+« État à `7830032e` »).
 
 **État au 2026-10-23 (v13, finition 3 et reprise 2 de la fiche)** : **CF1a construite et relue** — relectures adverses de la
 construction : 1 refusée, 2 approuvée, 3 refusée, **4 approuvée le 2026-10-23** ; reprises 1 à 3 faites ; **M1 et M2 corrigés par les
@@ -5651,6 +5679,39 @@ version, la tranche ne rend rien activable :
   absente », « illisible » ou « d'un autre identifiant » : CF-Tb (pas prête, DT-1).
 - **Décisions encore ouvertes** : inscription de `UC39.valeurs-recues` (DT-4) ; CF-Tb dans les files de `catalog.ts` et de
   `recovery-fields.ts` (DT-1) ; journal du contrat et ligne de STATUS (coordination).
+
+**Tranche `cf-CF-V2`** — **construite le 2026-10-25 par la session CF ; essais seuls ; livrée sur `claude/chantier-cf-connecteurs`, à
+intégrer** — Bornes de la tête et de la date de l'attribut de vérification essayées (UC-39, `UC39.libelle-verifie`, déjà « intégré ») ;
+répond au mineur M2 de la relecture 2 de CF-V (`…/scratchpad/cfv/relecture-2.md`, défauts G1 à G5 verts) :
+- **Commits** [V] : un commit sur la branche locale `cfv2-build`, partie de `7830032e` (= `origin/claude/chantier-cf-connecteurs`),
+  **non poussée** : « cf-CF-V2 : bornes de la tête et de la date essayées ; fiche à jour » (essai et cette fiche).
+- **Fichier** [V, `git diff --numstat 7830032e`] : `tests/unit/connectors-verification.test.ts` (+26 / −2 ; 244 lignes, 45 cas au lieu
+  de 36) ; et cette fiche. **Aucun changement de code** : `src/core/connectors/catalog.ts` est juste (sonde de la relecture 2, §2 bis ;
+  `git diff --quiet 7830032e -- src/core/connectors/catalog.ts`, code 0). Fichiers partagés de la ligne CF touchés : **aucun** ; hors de
+  la zone CF : **aucun** ; non touchés : `docs/CONTRACTS.md`, `docs/STATUS.md`, `docs/chantiers/**`, `docs/DECISIONS.md`,
+  `src/core/contracts/**`, migrations, `src/core/access/catalog.ts`.
+- **Cas ajoutés** : V-2 (b) tête de 7 caractères et V-2 (c) tête de 40 caractères (libellé qualifié exact) ; V-3 (y) tête de 6,
+  (z) date `2026-1-02`, (aa) date `2026-11-2`, (ab) date `20260-11-02`, et pour la date de la recette humaine (hors fichier Office)
+  (ac) `2026-1-05`, (ad) `2026-11-5`, (ae) `20260-11-05`. La tête de 41 caractères est le sous-cas existant (m) (défaut G2b rouge). Les
+  entrées de V-2 (b) et (c) sont ajoutées à V-5 (c) (aucun « compte réel »).
+- **Ligne proposée pour le journal des contrats** : aucune — la tranche ne touche aucun contrat.
+- **Ligne proposée pour `docs/STATUS.md`** : **aucune — statut inchangé** (essais seuls ; aucun comportement nouveau).
+- **Autres documents de la coordination** : aucun (registre : `UC39.libelle-verifie` reste « intégré » ; `ECARTS.md`, guide : aucun).
+- **Commandes de vérification et résultats** (arbre `…/scratchpad/wt-cfv2`, `node_modules` en liens sans `.vite` ;
+  `TMPDIR=…/scratchpad/cfv2/tmp` ; sorties sous `…/scratchpad/cfv2/`) :
+  - **défauts joués** (`defauts.md`, `scripts/defauts_cfv2.py`, journaux `defauts-journal-avant.txt` et `defauts-journal-apres.txt`) :
+    G1 à G5 de la relecture 2 et G2b, G4b, G4c, G4v, G5v, H4, H4b, H4c, H5 (variantes par champ, équivalents pour la recette humaine) ;
+    contre l'essai de `7830032e` : 13 verts sur 14 (G2b rouge par (m)) ; contre l'essai de cette tranche : **14 rouges sur 14, chacun
+    exactement sur ses cas prévus** ; contrôle de types 0 pour chacun ; `catalog.ts` et l'essai rétablis octet pour octet (empreintes
+    identiques) ;
+  - essai ciblé `tests/unit/connectors-verification.test.ts` : **45 sur 45** (`essai-cible.txt`) ;
+  - essais `connectors*` (`tests/{unit,integration,unit-web}/connectors*`, 39 fichiers d'essai, l'aide `connectors-usage-guard-commun.ts`
+    mise à part) : **587 sur 587** (`connectors-essais.txt`) ;
+  - `npm run typecheck` code 0 ; `npm run lint:boundaries` « conformes », code 0 ; `npm run lint:overlaps` « aucun chevauchement
+    trouvé », code 0 (`typecheck.txt`, `boundaries.txt`, `overlaps.txt`).
+- **Limites et points ouverts laissés** : tranche non relue ; suite Vitest complète, `npm run verify` et e2e non joués (aucun code
+  changé ; à la coordination, sur l'assemblage) ; les gardes hors du type (information I2 de la relecture 2 : G6 à G9, G13) et le
+  gestionnaire `connectors.catalog` (I1, G11) restent sans cas, comme la relecture 2 l'acceptait ; aucun essai sous Windows.
 
 **Tranche `cf-CF1a`** — **intégrée, `89194cf6`** — Moteur des sources entrantes réseau, REST en lecture seule, aucune entrée activable (UC-39) — construite le
 2026-10-20 (décision Q-CF-F : « Construire, corriger en route ») ; relecture adverse 4 approuvée le 2026-10-23 ; finitions `913bed62` (M1, M2) ; **à intégrer après le
@@ -5765,13 +5826,14 @@ commit de livraison de la session** (e2e et suite complète) :
 connecteur vérifié (UC-39, `UC39.libelle-verifie`) — construite le 2026-10-24 par la session CF ; **relecture adverse de la
 construction : relecture 1 approuvée le 2026-10-24** (deux mineurs, M1 et M2, traités par les finitions 1 ; informations I1, I2 et I5
 faites, I3, I4 et I6 laissées [P] ci-dessous) ; **relecture 2 (finitions 1) approuvée le 2026-10-24** (aucun bloquant ni
-majeur, aucun essai incapable d'échouer ; deux mineurs écrits ci-dessous en limites, sans correction de code) ; prête à intégrer :
+majeur, aucun essai incapable d'échouer ; deux mineurs écrits ci-dessous en limites, sans correction de code ; M2 couvert depuis
+par `cf-CF-V2`) ; prête à intégrer :
 - **Couplage d'essais (relecture 2, M1)** : V-6 lit `connectorCatalog()` de `src/backend/modules/connectors/service.ts` (fichier de
   la file commune). Toute tranche qui touche `service.ts` rejoue `tests/unit/connectors-verification.test.ts` et met V-6 à jour si
   elle change le catalogue servi.
-- **Limite des essais (relecture 2, M2)** [V, sonde de la relecture] : les bornes « 7 à 40 caractères » de la tête et les
-  quantificateurs de la date `AAAA-MM-JJ` n'ont pas de cas propre (défauts G1 à G5 verts ; le code est juste). À couvrir par deux
-  cas positifs et trois sous-cas avant la tranche d'exécution de CF-V, qui écrira le premier attribut réel.
+- **Limite des essais (relecture 2, M2)** : **couverte par cf-CF-V2** (bornes « 7 à 40 caractères » de la tête et quantificateurs
+  de la date `AAAA-MM-JJ`, y compris celle de la recette humaine : V-2 (b), V-2 (c), V-3 (y) à (ae) ; G1 à G5 rouges ; entrée
+  `cf-CF-V2` ci-dessus).
 - **Suite complète** (session, 2026-10-24, copie `git archive` de `1ca4185f` sous `/dev/shm`, `node_modules` en liens sans `.vite`) :
   530 fichiers, **5 696 réussis**, 10 échecs : 9 d'environnement connus (`documents-one` ×4, `formats-pieces` ×2, `formats-matrix` ×1,
   `extensions-x3*` ×3) et `formats-excel-production` ×1, propre à la copie (« not a git repository » ; 8 sur 8 dans l'arbre).
