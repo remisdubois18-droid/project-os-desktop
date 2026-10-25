@@ -80,6 +80,14 @@ Zone inscrite par la coordination le 2026-10-23 (`70102898`, `REP-20261023-STU-S
   équivalente (`call` ne lève jamais `SupersededLoadError`). Limites : coût des `meetings.get` (F-6, un appel par réunion de la semaine ou
   source de proposition, séquentiel, à chaque relecture) ; l'en-tête de `src/core/access/designation.ts` dit « sans appelant », devenu faux
   (fichier d'une autre zone, non modifié : à corriger par son responsable, F-10).
+- 2026-10-25 05:51Z : message de la coordination reçu (« COORD → PIL : tranche pil-PIL-V2 (STU-19) »), vérifié
+  (`REP-20261025-POINT-0534.md` §2, tête `4e343c4a` ; registre, file d'`access/service.ts`) : tranche **`pil-PIL-V2`** confiée à PIL :
+  `projects.migrate` et `projects.revertMigration` ajoutées à `FULL_VIEW_WRITES` (« changer la méthode ou la version du projet demande
+  de voir tous ses éléments », REV-DR-8) et `tests/integration/stu-migration-copie.test.ts` étendu. Rang : après `uc08-HIST`.
+  Assemblage fusionné (`632b86e6`, stu-T4 comprise). État vérifié : `uc08-LIRE` et `uc08-HIST` construites sur la branche UC08
+  (`74dfbb7e` à `5346048c`), **non intégrées** : PIL-V2 n'est pas commencée (O-20). Préparation en lecture seule : les deux méthodes
+  ont une cible « projet » (`project('id')`, `catalog.ts` l. 167 et 169), donc le contrôle de PIL-V s'applique tel quel ; la branche
+  UC08 ne touche ni `FULL_VIEW_WRITES` ni `readsWholeProject`. L'aperçu (`access.effective`) suivra sans code de plus.
 - 2026-10-25 04:05Z : message de la coordination reçu (« COORD → PIL : PIL-V intégrée »), vérifié : `4c73bcd6` et `5e1d2429` (B7)
   ancêtres de l'assemblage `1079ea7f` ; registre `UC20.voir-tout-pilotage` « intégré » (`28891d29`, REP-20261025-POINT-0344).
   Assemblage fusionné (avance rapide), `typecheck` 0 erreur. **Plus aucune tranche de PIL n'est libre** : PIL-CR-0 attend le contrat
