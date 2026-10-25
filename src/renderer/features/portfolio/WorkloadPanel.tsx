@@ -15,6 +15,8 @@ import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, Spinner } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import { NotApplicable, Rules, SourceLink } from './shared';
+import { permissionFor } from '../../components/permissions';
+import { NoRightNote } from '../projects/PhasesTab';
 
 function useSaveCapacity() {
   const toast = useToast();
@@ -131,7 +133,7 @@ function CapacityInput({ r, unit, periodWord, disabled, onSave }: { r: SharedRes
   );
 }
 
-function GroupTable({ g, period, warned, projectCapacities }: { g: SharedWorkloadGroup; period: WorkloadPeriodKind; warned: Set<string>; projectCapacities: ProjectCapacity[] }) {
+function GroupTable({ g, period, warned, projectCapacities, canEdit }: { g: SharedWorkloadGroup; period: WorkloadPeriodKind; warned: Set<string>; projectCapacities: ProjectCapacity[]; canEdit: boolean }) {
   const { save, error, busy } = useSaveCapacity();
   const periodWord = period === 'week' ? 'semaine' : 'mois';
   const perProject = (resource: string) => projectCapacities.filter((c) => c.unit === g.unit && c.resource === resource.trim());
@@ -177,7 +179,12 @@ function GroupTable({ g, period, warned, projectCapacities }: { g: SharedWorkloa
                     <span className="muted small">sans objet</span>
                   ) : (
                     <>
-                      <CapacityInput key={`${r.label}:${r.capacity}`} r={r} unit={g.unit} periodWord={periodWord} disabled={busy} onSave={(v) => save(r.resource!, g.unit, period, v)} />
+                      {canEdit ? (
+                        <CapacityInput key={`${r.label}:${r.capacity}`} r={r} unit={g.unit} periodWord={periodWord} disabled={busy} onSave={(v) => save(r.resource!, g.unit, period, v)} />
+                      ) : (
+                        // Sans le droit de saisir (PIL-B) : la valeur seule, sans champ ni bouton.
+                        <span data-portfolio="capacite-lecture">{r.capacity === null ? '—' : `${formatAmount(r.capacity)} ${g.unit}`}</span>
+                      )}
                       {perProject(r.resource).length > 0 && (
                         <span className="portfolio-project-capacity muted small" data-portfolio="capacites-projet">
                           Dans les projets (non appliquées ici) :{' '}
@@ -250,7 +257,7 @@ function GroupTable({ g, period, warned, projectCapacities }: { g: SharedWorkloa
           </ul>
         </div>
       )}
-      <NewCapacity unit={g.unit} periodWord={periodWord} busy={busy} onSave={(name, v) => save(name, g.unit, period, v)} />
+      {canEdit && <NewCapacity unit={g.unit} periodWord={periodWord} busy={busy} onSave={(name, v) => save(name, g.unit, period, v)} />}
     </section>
   );
 }
@@ -292,6 +299,16 @@ export function WorkloadPanel({ includeClosed }: { includeClosed: boolean }) {
   const q = useQuery<SharedWorkload>(() => call('portfolio.workload', { period, includeClosed }), [period, includeClosed]);
   const w = q.data;
   const projectCapacities = useProjectCapacities(w?.projects);
+  // Capacité partagée (portée espace) : saisie seulement avec le droit sur l'espace entier ; un droit limité à un projet (`partial`)
+  // est refusé à l'appel (PIL-B, D-UC08-3). Aucune saisie tant que le droit n'est pas lu.
+  const rightQuery = useQuery(
+    () => permissionFor('portfolio.setCapacity'),
+    [],
+    (n) => n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'workspace'),
+  );
+  const right = rightQuery.data;
+  // Lecture du droit en échec : refus non certain, saisie gardée (le noyau décide à l'appel).
+  const canEdit = right === 'yes' || (right === undefined && !!rightQuery.error);
   return (
     <div className="portfolio-panel" data-portfolio="charge">
       <p className="portfolio-applied" role="note" data-portfolio="capacite-appliquee">
@@ -332,6 +349,9 @@ export function WorkloadPanel({ includeClosed }: { includeClosed: boolean }) {
               </ul>
             </section>
           )}
+          {right !== undefined && !canEdit && w.groups.length > 0 && (
+            <NoRightNote>Vous pouvez consulter la charge partagée ; vous n’avez pas le droit de saisir les capacités partagées.</NoRightNote>
+          )}
           {w.groups.length === 0 ? (
             <p className="muted">Aucune charge renseignée dans les projets retenus.</p>
           ) : (
@@ -342,6 +362,7 @@ export function WorkloadPanel({ includeClosed }: { includeClosed: boolean }) {
                 period={period}
                 warned={new Set(w.nameWarnings.filter((n) => n.unit === g.unit && n.kind === 'variants').flatMap((n) => n.names))}
                 projectCapacities={projectCapacities}
+                canEdit={canEdit}
               />
             ))
           )}
