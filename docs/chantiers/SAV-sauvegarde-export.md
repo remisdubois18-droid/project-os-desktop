@@ -150,7 +150,7 @@ Contrôle automatique `node scripts/controle/check-overlaps.mjs --chantier SAV` 
    (autre fichier sous ce nom) : retiré de la liste **sans être effacé** ; seulement reportée (plafond de 20 effacements par
    passage, erreur, fichier absent, autre dossier) : **gardé dans la liste**. Liste bornée à 200 (`SCHEDULE_FILES_MAX`) ; au-delà,
    les plus anciennes sortent de la liste sans effacement (révisé le 2026-10-25 : la borne N + 20 rendait des fichiers
-   orphelins, § SAV-5). Un effacement qui échoue (fichier retenu, `EBUSY`,
+   orphelins, § SAV-5). N compte les sauvegardes **présentes** à l'identité prouvée (révisé le 2026-10-25, O-9). Un effacement qui échoue (fichier retenu, `EBUSY`,
    clé retirée) ne met pas la sauvegarde en échec : le fichier reste dans la liste et sera retenté après la réussite suivante. Jamais une sauvegarde manuelle, d'un autre espace, d'un autre PC, renommée ou
    étrangère. Chaque effacement au journal (`backup.pruned`, nom). Baisser N : l'écran demande confirmation (« 8 sauvegardes
    seront effacées après la prochaine réussite ») ; rien n'est effacé avant la sauvegarde suivante réussie.
@@ -382,8 +382,8 @@ Total ≈ **10,5 jours** de session, hors attente des demandes.
 - [O-7] REV-DE-1 n'est « fait » qu'avec le bandeau en tête d'écran (D-3) ; d'ici là le panneau en bas de page est une limite.
 - [O-8] Rotation, entrées gelées après une incohérence de dates (horloge du poste) : gelées pour toujours (choix actuel [P],
   jamais effacées) ou prise d'acte « reprendre la rotation » à l'écran (état en version 2). Décision du propriétaire.
-- [O-9] Rotation avec plusieurs clés : « N en tout » (choix actuel [P]) ou « N par clé » (identité du volume à enregistrer).
-  Décision du propriétaire.
+- [O-9] Rotation avec plusieurs clés ou des sauvegardes effacées à la main : N compte les sauvegardes **présentes** (choix
+  actuel [P], « N par clé » de fait) ou toutes celles de la liste (« N en tout »). Décision du propriétaire.
 - [O-10] Recette Windows de la rotation : lecture seule (`0o444`), FAT32 et exFAT (liens refusés, renommage), `.efface-*`.
 - [O-11] Sauvegardes sorties de la liste de 200 en « tout garder » : jamais tournées en passant à « garder N » (choix actuel)
   ou recherchées dans le dossier par leur nom (« (programmée) ») et leur en-tête. Décision du propriétaire.
@@ -756,8 +756,36 @@ B1 et M1 à M3 de la première relecture confirmés corrigés sous Linux. Majeur
   (décision ouverte O-11) ; une sauvegarde effacée à la main reste « absente » dans la liste jusqu'à en sortir par
   l'ancienneté ; course résiduelle entre la seconde vérification et l'effacement (quelques microsecondes ; il faut un acteur
   qui écrive un fichier de même identité sous un nom aléatoire).
-- Mutations : 36 nommées (liste et résultats ajoutés au commit suivant ; première série interrompue par la limite de temps de la commande, aucun résultat retenu).
-- **Contre-relecture ciblée demandée** avant tout branchement.
+- Mutations sur `1772afec` (copie isolée du dépôt, `--bail=1`) : m01 à m29 rejouées, **25 détectées** ; survivantes : m22
+  (`isFile` retiré : masqué par la taille, équivalente sous Linux), m23 (contrôle du lien retiré : `O_NOFOLLOW` le double sous
+  Linux, utile sous Windows), m28 (condition du « second nom ») et m29 (sortie de la liste après une course) : essais
+  ajoutés au commit suivant. Série arrêtée à m29 par la contre-relecture (code modifié).
+
+**Contre-relecture ciblée (`1772afec`, 2026-10-25)** : agent distinct, Opus 5.5 xhigh, lecture seule, 16 sondes. Verdict
+**« approuvée sous réserve des corrections listées »**, aucun bloquant ; majeurs 3, 4, 5 corrigés, 1, 2, 6, 7 partiels.
+Défauts nouveaux et reprises (commit suivant) :
+- **A (majeur)** : une erreur passagère à la seconde vérification (sous le nom de mise à l'écart) faisait sortir l'entrée →
+  `other` : sortie ; `protected` : protégée ; `error` : remise en place, gardée ; `absent` (repris par un autre passage) :
+  gardée, **rien remis en place**.
+- **B (majeur)** : la remise en place dépendait encore des liens physiques (repli de `publishWithoutReplace` qui remplace ;
+  `EISDIR` probable sur FAT32 sous Windows, sans repli) → remise en place par **`publishOnReservedName`** (réservation
+  exclusive du nom, renommage sur notre réservation vide ; nom pris : « (2) », « (3) »…), sans lien physique.
+- **C (majeur)** : reprises synchrones sans plafond (9 essais, 1,8 s par fichier refusé) → mise à l'écart **sans reprises**
+  (un fichier verrouillé est refusé tout de suite) ; au plus `ROTATION_MAX_FAILURES` = 3 échecs coûteux (effacement ou
+  remise en place refusés) par passage, le reste attend (`cap`) ; les mises à l'écart réussies comptent dans le plafond de 20.
+- D : second nom dont l'effacement échoue → `stuck`, plus de troisième nom ; E : plafond de reprise compté après le contrôle
+  « fichier ordinaire » ; F : l'entrée **suit** sa sauvegarde remise sous un nom voisin (aussi à la reprise) ; I : même sel
+  sous deux noms = doublon, et une candidate de même sel qu'une entrée gelée est gelée ; J : protégé découvert à la seconde
+  vérification rangé en `protectedFiles` ; L : second nom exigé de même nœud **et** même taille.
+- **H** (proposition du relecteur pour O-9, reprise [P]) : **N compte les sauvegardes présentes** (identité prouvée, en
+  remontant depuis la plus récente ; `justWritten` compte toujours). Une sauvegarde effacée à la main ne fait plus baisser
+  le nombre réel gardé, et deux clés au même chemin gardent chacune N sauvegardes (« N par clé ») sans identité de volume.
+- Écrits comme limites : G (deux passages simultanés sur un dossier partagé : effacement annoncé par les deux, aucune
+  perte) ; K (dossier lu en entier à chaque passage) ; reprise limitée au dossier de destination actuel.
+- Essais : 63 (14 nouveaux : seconde vérification en erreur, absente, protégée ; budget d'échecs ; mise à l'écart refusée
+  sans reprise ; second nom refusé ; mise à l'écart liée à un autre fichier ; dossiers `.efface-*` ; entrée qui suit son
+  nom voisin, à l'effacement refusé et à la reprise ; sauvegardes effacées à la main ; deux clés ; même sel ; course).
+- **Vérification des reprises A à C demandée** (agent distinct) avant « livrée ».
 
 ### État de livraison des tranches (pour la coordination, 2026-10-25)
 

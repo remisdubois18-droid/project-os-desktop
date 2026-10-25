@@ -26,16 +26,14 @@
  * tourne ne vaut qu'après son redémarrage (au pire une sauvegarde de plus ou un décalage de quelques heures).
  */
 import { randomBytes } from 'node:crypto';
-import { type BigIntStats, closeSync, constants, fstatSync, lstatSync, openSync, readdirSync, unlinkSync } from 'node:fs';
+import { type BigIntStats, closeSync, constants, fstatSync, lstatSync, openSync, readdirSync, renameSync, unlinkSync } from 'node:fs';
 import { basename, join, relative } from 'node:path';
 import { isPortableSegment, portableFileName } from '../../../core/domain/archive-paths';
 import { BACKUP_EXTENSION } from '../../../core/backup/format';
-import { isTransientFsError } from '../../../core/backup/errors';
 import { PosError } from '../../../core/contracts/errors';
 import { READ_NONBLOCK } from '../../util/bounded-file';
-import { publishWithoutReplace } from '../../util/files';
 import { isWithinDirectory, realPathOf } from '../../util/paths';
-import { renameWithRetrySync } from './archive';
+import { publishOnReservedName } from './archive';
 import { readPosencHeader } from './crypto';
 import { HHMM, SCHEDULE_FILES_MAX, type ScheduleEntry, type ScheduleRhythm, type ScheduleWrittenFile } from './schedule-store';
 
@@ -168,15 +166,19 @@ export function scheduledFileName(workspaceName: string, workspaceId: string, at
 
 /* ------------------------------------------------------------------ rotation « garder les N dernières » (SAV-5) */
 
-/** Effacements au plus par passage (opérations synchrones : un disque réseau lent ne fige pas l'application longtemps). */
+/** Mises à l'écart au plus par passage (opérations synchrones : un disque réseau lent ne fige pas l'application longtemps). */
 export const ROTATION_MAX_DELETIONS = 20;
 /** Fichiers mis à l'écart repris au plus par passage. */
 export const ROTATION_MAX_RECOVERIES = 20;
+/**
+ * Échecs au plus par passage (effacement refusé, remise en place refusée) : chacun peut coûter jusqu'à 1,8 s de reprises
+ * contre l'antivirus ; au-delà, le passage s'arrête et le reste attend le passage suivant (l'application ne se fige pas).
+ */
+export const ROTATION_MAX_FAILURES = 3;
 /** Préfixe des fichiers mis à l'écart avant effacement : `.efface-<12 hex>-<nom d'origine>`. */
 export const PARKED_PREFIX = '.efface-';
 const PARKED = /^\.efface-[0-9a-f]{12}-(.+)$/;
 const NAME_MAX_BYTES = 200;
-const RESTORE_TRIES = 20;
 
 export type PruneAnomaly = 'order' | 'duplicate' | 'just-written-missing';
 
@@ -199,17 +201,18 @@ export interface PruneResult {
   /** Mis en lecture seule par la personne : jamais effacés, sortis de la liste (la personne a choisi de les garder). */
   protectedFiles: PruneFile[];
   /**
-   * Au-delà de N mais **gardés dans la liste** pour un passage suivant : `cap` (plafond d'effacements du passage atteint),
+   * Au-delà des N gardées mais **gardés dans la liste** pour un passage suivant : `cap` (plafond du passage atteint),
    * `error` (fichier retenu, droits, effacement refusé), `absent` (pas dans ce dossier : autre clé insérée au même chemin, ou
    * effacé à la main), `elsewhere` (autre dossier, ou dossier absent).
    */
   kept: Array<PruneFile & { reason: 'cap' | 'error' | 'absent' | 'elsewhere' }>;
-  /** Avant la dernière incohérence de la liste : jamais effacés tant qu'elle y reste (voir `anomaly`). */
+  /** Avant la dernière incohérence de la liste, ou de même identité qu'une entrée d'avant : jamais effacés (voir `anomaly`). */
   frozen: PruneFile[];
   /**
    * Fichiers trouvés ou laissés sous un nom de mise à l'écart : `restored` (remis sous leur nom), `renamed` (remis sous un
-   * nom visible voisin, leur nom étant pris), `extra-link-removed` (second nom d'un fichier déjà remis en place),
-   * `stuck` (resté sous le nom de mise à l'écart : à signaler).
+   * nom voisin « (2) », « (3) »…, leur nom étant pris ; l'entrée de la liste suit le nouveau nom quand c'est la sauvegarde),
+   * `extra-link-removed` (second nom d'un fichier déjà remis en place), `stuck` (resté sous le nom de mise à l'écart : à
+   * signaler).
    */
   parked: Array<PruneFile & { parkedName: string; outcome: 'restored' | 'renamed' | 'extra-link-removed' | 'stuck' }>;
   /** Incohérence trouvée dans la liste (à signaler à la personne) ; les entrées d'avant sont dans `frozen`. */
@@ -220,7 +223,8 @@ export interface PruneResult {
 export interface PruneHooks {
   unlink?: (path: string) => void;
   rename?: (from: string, to: string) => void;
-  publish?: (from: string, to: string) => void;
+  /** Publication sans remplacement ; rend le chemin final. */
+  publish?: (from: string, to: string) => string;
   afterPark?: (parked: string) => void;
   open?: (path: string, flags: number) => number;
   foldCase?: boolean;
@@ -232,20 +236,6 @@ const safeName = (name: string) =>
   isPortableSegment(name) && basename(name) === name && !CONTROL_OR_RESERVED.test(name) && Buffer.byteLength(name) <= NAME_MAX_BYTES;
 
 const errno = (e: unknown) => (e as NodeJS.ErrnoException)?.code;
-const sleepSync = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
-
-/** Publication sans remplacement, refaite quelques fois si l'antivirus ou l'indexation retient le fichier (Windows). */
-function publishWithRetry(from: string, to: string): void {
-  for (let attempt = 0; ; attempt++) {
-    try {
-      publishWithoutReplace(from, to);
-      return;
-    } catch (e) {
-      if (attempt >= 8 || !isTransientFsError(errno(e))) throw e;
-      sleepSync(50 * (attempt + 1));
-    }
-  }
-}
 
 type Identity = 'match' | 'protected' | 'other' | 'absent' | 'error';
 
@@ -279,35 +269,44 @@ function identityAt(path: string, f: ScheduleWrittenFile, open: (path: string, f
   }
 }
 
-/** Nom visible voisin pour un fichier dont le nom est pris : « nom (récupéré).ext », puis « (récupéré 2) »… */
-function recoveredName(name: string, i: number): string {
-  const dot = name.lastIndexOf('.');
-  const [stem, ext] = dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, ''];
-  return `${stem} (récupéré${i === 1 ? '' : ` ${i}`})${ext}`;
+interface Pass {
+  files: ScheduleWrittenFile[];
+  result: PruneResult;
+  unlink: (path: string) => void;
+  publish: (from: string, to: string) => string;
+  open: (path: string, flags: number) => number;
+  sameText: (a: string, b: string) => boolean;
+  failures: number;
 }
 
-/** Remet un fichier mis à l'écart sous son nom, **sans jamais remplacer** un fichier présent ; sinon sous un nom voisin. */
-function restoreParked(parked: string, dir: string, name: string, publish: (from: string, to: string) => void): { outcome: 'restored' | 'renamed' | 'stuck'; name: string } {
-  for (let i = 0; i <= RESTORE_TRIES; i++) {
-    const target = i === 0 ? name : recoveredName(name, i);
-    if (!safeName(target)) break;
-    try {
-      publish(parked, join(dir, target));
-      return { outcome: i === 0 ? 'restored' : 'renamed', name: target };
-    } catch (e) {
-      if (!(PosError.is(e) && e.code === 'CONFLICT')) break;
-    }
+/**
+ * Remet un fichier mis à l'écart sous son nom, **sans jamais remplacer** un fichier présent ni dépendre des liens physiques
+ * (réservation exclusive du nom, `publishOnReservedName`) ; nom pris : « (2) », « (3) »… Un échec compte dans le budget du
+ * passage.
+ */
+function restoreParked(pass: Pass, parked: string, dir: string, name: string): { outcome: 'restored' | 'renamed' | 'stuck'; name: string } {
+  try {
+    const final = basename(pass.publish(parked, join(dir, name)));
+    return { outcome: final === name ? 'restored' : 'renamed', name: final };
+  } catch {
+    pass.failures++;
+    return { outcome: 'stuck', name };
   }
-  return { outcome: 'stuck', name };
+}
+
+/** L'entrée suit sa sauvegarde remise sous un nom voisin (même identité) : jamais une sauvegarde orpheline. */
+function followRename(pass: Pass, entry: ScheduleWrittenFile, name: string): void {
+  const i = pass.files.indexOf(entry);
+  if (i >= 0) pass.files[i] = { ...entry, name };
 }
 
 /**
  * Reprise des mises à l'écart d'un passage interrompu (arrêt brutal, remise en place refusée) : chaque `.efface-*` du
- * dossier est remis sous son nom d'origine, sans remplacement, ou sous un nom voisin visible ; **rien n'y est effacé**, sauf
- * un second nom d'un fichier déjà remis en place (même fichier, aucune donnée perdue). La rotation qui suit l'efface s'il
- * le faut, après les mêmes contrôles d'identité.
+ * dossier est remis sous son nom d'origine, sans remplacement, ou sous un nom voisin ; **rien n'y est effacé**, sauf un
+ * second nom d'un fichier déjà remis en place (même nœud, même taille : aucune donnée perdue). La rotation qui suit l'efface
+ * s'il le faut, après les mêmes contrôles d'identité.
  */
-function recoverParked(dir: string, result: PruneResult, hooks: Required<Pick<PruneHooks, 'unlink' | 'publish'>>): void {
+function recoverParked(pass: Pass, dir: string): void {
   let names: string[];
   try {
     names = readdirSync(dir);
@@ -316,9 +315,9 @@ function recoverParked(dir: string, result: PruneResult, hooks: Required<Pick<Pr
   }
   let handled = 0;
   for (const parkedName of names) {
+    if (pass.failures >= ROTATION_MAX_FAILURES) return;
     const m = PARKED.exec(parkedName);
     if (!m) continue;
-    if (handled++ >= ROTATION_MAX_RECOVERIES) break;
     const parked = join(dir, parkedName);
     const name = m[1]!;
     let st: BigIntStats;
@@ -328,39 +327,53 @@ function recoverParked(dir: string, result: PruneResult, hooks: Required<Pick<Pr
       continue;
     }
     if (!st.isFile()) continue;
+    if (handled++ >= ROTATION_MAX_RECOVERIES) return;
     if (!safeName(name)) {
-      result.parked.push({ directory: dir, name, parkedName, outcome: 'stuck' });
+      pass.result.parked.push({ directory: dir, name, parkedName, outcome: 'stuck' });
       continue;
     }
+    let extraLink = false;
     try {
       const t = lstatSync(join(dir, name), { bigint: true });
-      if (st.nlink >= 2n && t.dev === st.dev && t.ino === st.ino) {
-        hooks.unlink(parked);
-        result.parked.push({ directory: dir, name, parkedName, outcome: 'extra-link-removed' });
-        continue;
-      }
+      extraLink = st.nlink >= 2n && t.isFile() && t.dev === st.dev && t.ino === st.ino && t.size === st.size;
     } catch {
       /* nom libre ou illisible : remise en place ci-dessous, sans remplacement */
     }
-    const back = restoreParked(parked, dir, name, hooks.publish);
-    result.parked.push({ directory: dir, name: back.name, parkedName, outcome: back.outcome });
+    if (extraLink) {
+      try {
+        pass.unlink(parked);
+        pass.result.parked.push({ directory: dir, name, parkedName, outcome: 'extra-link-removed' });
+      } catch {
+        pass.failures++;
+        pass.result.parked.push({ directory: dir, name, parkedName, outcome: 'stuck' });
+      }
+      continue;
+    }
+    const entry = pass.files.find((f) => pass.sameText(f.directory, dir) && pass.sameText(f.name, name));
+    const ours = entry !== undefined && identityAt(parked, entry, pass.open) === 'match';
+    const back = restoreParked(pass, parked, dir, name);
+    if (ours && back.outcome === 'renamed') followRename(pass, entry, back.name);
+    pass.result.parked.push({ directory: dir, name: back.name, parkedName, outcome: back.outcome });
   }
 }
 
 /**
- * Début de la suite cohérente qui finit la liste : en remontant depuis la fin, la première entrée en double, à date
- * illisible, postérieure à `now` + `FUTURE_SLACK_MS` ou plus récente que la suivante arrête la suite.
+ * Début de la suite cohérente qui finit la liste : en remontant depuis la fin, la première entrée en double (même nom, ou
+ * même sel : une copie de la même sauvegarde), à date illisible, postérieure à `now` + `FUTURE_SLACK_MS` ou plus récente
+ * que la suivante arrête la suite.
  */
 function coherentStart(files: readonly ScheduleWrittenFile[], now: Date, foldCase: boolean): { start: number; anomaly: PruneAnomaly | null } {
   const key = (f: ScheduleWrittenFile) => (foldCase ? `${f.directory}\u0000${f.name}`.toLowerCase() : `${f.directory}\u0000${f.name}`);
   const seen = new Set<string>();
+  const salts = new Set<string>();
   let next = Infinity;
   for (let i = files.length - 1; i >= 0; i--) {
     const f = files[i]!;
-    if (seen.has(key(f))) return { start: i + 1, anomaly: 'duplicate' };
+    if (seen.has(key(f)) || salts.has(f.salt)) return { start: i + 1, anomaly: 'duplicate' };
     const t = Date.parse(f.createdAt);
     if (!Number.isFinite(t) || t > now.getTime() + FUTURE_SLACK_MS || t > next) return { start: i + 1, anomaly: 'order' };
     seen.add(key(f));
+    salts.add(f.salt);
     next = t;
   }
   return { start: 0, anomaly: null };
@@ -372,13 +385,16 @@ function coherentStart(files: readonly ScheduleWrittenFile[], now: Date, foldCas
  * **après** l'écriture. `keep: null` (tout garder, par défaut) : rien n'est effacé, aucune cohérence n'est exigée.
  *
  * Ordre : celui de la liste (ordre réel d'écriture), jamais l'horloge. Seule la suite cohérente qui finit la liste est
- * tournée ; les entrées d'avant la dernière incohérence (doublon, date illisible, reculée ou dans le futur) sont gelées,
- * jamais effacées, et `anomaly` le dit ; la rotation reprend d'elle-même sur les sauvegardes suivantes. N compte les
- * entrées de la suite cohérente, tous dossiers confondus (« N en tout » : avec deux clés en alternance au même chemin,
- * chacune garde à peu près N/2 sauvegardes). `justWritten` absente ou pas en dernier : rien n'est fait. `justWritten`
- * n'est jamais effacée.
+ * tournée ; les entrées d'avant la dernière incohérence (doublon de nom ou de sel, date illisible, reculée ou dans le futur)
+ * sont gelées, jamais effacées, et `anomaly` le dit ; la rotation reprend d'elle-même sur les sauvegardes suivantes.
  *
- * Un fichier n'est effacé que si : son nom est un seul nom de fichier portable ; le dossier de destination est le même
+ * **N compte les sauvegardes présentes** : en remontant depuis la plus récente, seules comptent celles qu'on retrouve dans
+ * le dossier, identité prouvée ; `justWritten` compte toujours. Une sauvegarde absente (autre clé insérée au même chemin,
+ * effacée à la main), illisible ou dans un autre dossier ne compte pas : il en reste N sur la clé insérée (« N par clé »),
+ * jamais moins parce que la personne en a effacé à la main. Les plus anciennes au-delà sont les candidates, dans l'ordre de
+ * la liste ; `justWritten` n'est jamais effacée. `justWritten` absente ou pas en dernier : rien n'est fait.
+ *
+ * Une candidate n'est effacée que si : son nom est un seul nom de fichier portable ; le dossier de destination est le même
  * dossier réel que celui de l'écriture et n'est pas un lien ; le fichier est ordinaire, hors de l'espace, de même taille,
  * **inscriptible** (un fichier mis en lecture seule par la personne n'est jamais effacé), et porte un en-tête POSENC
  * `posbackup` de même sel et même préfixe de nonce. Il est alors renommé `.efface-<aléa>-<nom>` dans le même dossier, son
@@ -387,12 +403,15 @@ function coherentStart(files: readonly ScheduleWrittenFile[], now: Date, foldCas
  *
  * Seules sortent de la liste sans effacement les entrées dont l'identité est **réfutée** (autre fichier sous ce nom, nom
  * non sûr), les protégées, et les plus anciennes au-delà de `SCHEDULE_FILES_MAX` ; une entrée seulement reportée
- * (plafond, erreur, fichier absent, autre dossier) reste. Au plus `ROTATION_MAX_DELETIONS` effacements par passage.
+ * (plafond, erreur, fichier absent, autre dossier) reste. Au plus `ROTATION_MAX_DELETIONS` mises à l'écart et
+ * `ROTATION_MAX_FAILURES` échecs par passage.
  *
  * Limites écrites : une copie conforme sur une autre clé insérée au même chemin, ou dans un dossier recréé au même endroit,
  * peut être effacée (même identité ; aucune donnée unique perdue) ; les sauvegardes sorties de la liste (au-delà de
- * `SCHEDULE_FILES_MAX`, en « tout garder » notamment) ne sont plus jamais tournées ; une sauvegarde effacée à la main reste
- * dans la liste (« absente ») jusqu'à en sortir par l'ancienneté.
+ * `SCHEDULE_FILES_MAX`, en « tout garder » notamment) ne sont plus jamais tournées ; une mise à l'écart dans un ancien
+ * dossier n'est reprise que si la destination y revient ; deux passages simultanés sur un même dossier partagé (deux
+ * postes) peuvent annoncer un effacement que l'autre a fait ; course résiduelle de quelques microsecondes entre la seconde
+ * vérification et l'effacement ; le dossier est lu en entier à chaque passage (reprise).
  */
 export function pruneScheduledFiles(input: PruneInput): PruneResult {
   return prune(input, {});
@@ -413,18 +432,24 @@ export function pruneScheduledFilesForTests(input: PruneInput, hooks: PruneHooks
 }
 
 function prune(input: PruneInput, hooks: PruneHooks): PruneResult {
-  const unlink = hooks.unlink ?? unlinkSync;
-  const rename = hooks.rename ?? renameWithRetrySync;
-  const publish = hooks.publish ?? publishWithRetry;
-  const open = hooks.open ?? ((p: string, flags: number) => openSync(p, flags));
-  const foldCase = hooks.foldCase ?? (process.platform === 'win32' || process.platform === 'darwin');
-  const sameText = (a: string, b: string) => (foldCase ? a.toLowerCase() === b.toLowerCase() : a === b);
-  const sameFile = (a: ScheduleWrittenFile, b: ScheduleWrittenFile) => sameText(a.directory, b.directory) && sameText(a.name, b.name) && a.salt === b.salt;
-  const files = [...input.files];
-  const result: PruneResult = { files, deleted: [], dropped: [], protectedFiles: [], kept: [], frozen: [], parked: [], anomaly: null };
   if (input.keep !== null && !(Number.isInteger(input.keep) && input.keep >= 1 && input.keep <= 99)) {
     throw new PosError('VALIDATION', 'Nombre de sauvegardes à garder invalide (1 à 99).', { keep: input.keep });
   }
+  const keep = input.keep;
+  const rename = hooks.rename ?? renameSync;
+  const foldCase = hooks.foldCase ?? (process.platform === 'win32' || process.platform === 'darwin');
+  const sameText = (a: string, b: string) => (foldCase ? a.toLowerCase() === b.toLowerCase() : a === b);
+  const sameFile = (a: ScheduleWrittenFile, b: ScheduleWrittenFile) => sameText(a.directory, b.directory) && sameText(a.name, b.name) && a.salt === b.salt;
+  const result: PruneResult = { files: [], deleted: [], dropped: [], protectedFiles: [], kept: [], frozen: [], parked: [], anomaly: null };
+  const pass: Pass = {
+    files: [...input.files],
+    result,
+    unlink: hooks.unlink ?? unlinkSync,
+    publish: hooks.publish ?? ((from, to) => publishOnReservedName(from, to)),
+    open: hooks.open ?? ((p, flags) => openSync(p, flags)),
+    sameText,
+    failures: 0,
+  };
   const item = (f: ScheduleWrittenFile): PruneFile => ({ directory: f.directory, name: f.name });
 
   let destinationReal: string | null = null;
@@ -434,44 +459,84 @@ function prune(input: PruneInput, hooks: PruneHooks): PruneResult {
   } catch {
     destinationReal = null;
   }
-  if (destinationReal !== null && !isWithinDirectory(input.workspaceDir, destinationReal)) recoverParked(destinationReal, result, { unlink, publish });
+  if (destinationReal !== null && !isWithinDirectory(input.workspaceDir, destinationReal)) recoverParked(pass, destinationReal);
 
   const leave = new Set<ScheduleWrittenFile>();
-  if (input.keep !== null) {
+  const files = pass.files;
+  if (keep !== null) {
     const last = files[files.length - 1];
-    if (!last || !sameFile(last, input.justWritten)) return { ...result, anomaly: 'just-written-missing' };
+    if (!last || !sameFile(last, input.justWritten)) {
+      result.anomaly = 'just-written-missing';
+      result.files = files;
+      return result;
+    }
     const { start, anomaly } = coherentStart(files, input.now, foldCase);
     result.anomaly = anomaly;
     result.frozen = files.slice(0, start).map(item);
+    const frozenSalts = new Set(files.slice(0, start).map((f) => f.salt));
     const suffix = files.slice(start);
-    // Candidats : les plus anciens de la suite cohérente au-delà de N ; jamais la sauvegarde qui vient d'être écrite.
-    const candidates = suffix.slice(0, Math.max(0, suffix.length - input.keep)).filter((f) => !sameFile(f, input.justWritten));
-    let deletions = 0;
-    for (const f of candidates) {
-      if (!safeName(f.name)) {
-        leave.add(f);
-        result.dropped.push({ ...item(f), reason: 'unsafe' });
+
+    /** Chemin sûr de l'entrée dans le dossier de destination, `'elsewhere'` ou `'unsafe'`. */
+    const locate = (f: ScheduleWrittenFile): string | 'elsewhere' | 'unsafe' => {
+      if (!safeName(f.name)) return 'unsafe';
+      // Dossier changé, absent (clé retirée) ou devenu un lien : rien n'est effacé ; l'entrée reste (le dossier peut revenir).
+      if (destinationReal === null || !sameText(f.directory, destinationReal)) return 'elsewhere';
+      const path = join(destinationReal, f.name);
+      return relative(destinationReal, path) !== f.name || isWithinDirectory(input.workspaceDir, path) ? 'unsafe' : path;
+    };
+    const drop = (f: ScheduleWrittenFile, reason: 'unsafe' | 'other-file') => {
+      leave.add(f);
+      result.dropped.push({ ...item(f), reason });
+    };
+
+    // Les N gardées : en remontant depuis la plus récente, seules comptent les sauvegardes présentes, identité prouvée.
+    let counted = 0;
+    let boundary = 0;
+    for (let i = suffix.length - 1; i >= 0; i--) {
+      if (counted >= keep) {
+        boundary = i + 1;
+        break;
+      }
+      const f = suffix[i]!;
+      if (sameFile(f, input.justWritten)) {
+        counted++;
         continue;
       }
-      // Dossier changé, absent (clé retirée) ou devenu un lien : rien n'est effacé ; l'entrée reste (le dossier peut revenir).
-      if (destinationReal === null || !sameText(f.directory, destinationReal)) {
+      const where = locate(f);
+      if (where === 'unsafe') drop(f, 'unsafe');
+      if (where === 'unsafe' || where === 'elsewhere') continue;
+      const verdict = identityAt(where, f, pass.open);
+      if (verdict === 'match') counted++;
+      else if (verdict === 'other') drop(f, 'other-file');
+      else if (verdict === 'protected') {
+        leave.add(f);
+        result.protectedFiles.push(item(f));
+      }
+    }
+    // Candidates : les plus anciennes au-delà, dans l'ordre de la liste (le plafond efface d'abord les plus anciennes).
+    let parks = 0;
+    for (const f of suffix.slice(0, boundary)) {
+      if (sameFile(f, input.justWritten)) continue;
+      const where = locate(f);
+      if (where === 'unsafe') {
+        drop(f, 'unsafe');
+        continue;
+      }
+      if (where === 'elsewhere') {
         result.kept.push({ ...item(f), reason: 'elsewhere' });
         continue;
       }
-      const path = join(destinationReal, f.name);
-      if (relative(destinationReal, path) !== f.name || isWithinDirectory(input.workspaceDir, path)) {
-        leave.add(f);
-        result.dropped.push({ ...item(f), reason: 'unsafe' });
+      if (frozenSalts.has(f.salt)) {
+        result.frozen.push(item(f));
         continue;
       }
-      if (deletions >= ROTATION_MAX_DELETIONS) {
+      if (parks >= ROTATION_MAX_DELETIONS || pass.failures >= ROTATION_MAX_FAILURES) {
         result.kept.push({ ...item(f), reason: 'cap' });
         continue;
       }
-      const verdict = identityAt(path, f, open);
+      const verdict = identityAt(where, f, pass.open);
       if (verdict === 'other') {
-        leave.add(f);
-        result.dropped.push({ ...item(f), reason: 'other-file' });
+        drop(f, 'other-file');
         continue;
       }
       if (verdict === 'protected') {
@@ -484,33 +549,47 @@ function prune(input: PruneInput, hooks: PruneHooks): PruneResult {
         continue;
       }
       const parkedName = `${PARKED_PREFIX}${randomBytes(6).toString('hex')}-${f.name}`;
-      const parked = join(destinationReal, parkedName);
+      const parked = join(destinationReal!, parkedName);
       try {
-        rename(path, parked);
+        // Sans reprises : un fichier verrouillé (macOS « Verrouillé », partage) est refusé tout de suite, sans figer.
+        rename(where, parked);
       } catch {
         result.kept.push({ ...item(f), reason: 'error' });
         continue;
       }
+      parks++;
       hooks.afterPark?.(parked);
+      const putBack = () => {
+        const back = restoreParked(pass, parked, destinationReal!, f.name);
+        if (back.outcome !== 'restored') result.parked.push({ directory: destinationReal!, name: back.name, parkedName, outcome: back.outcome });
+        return back;
+      };
       // Revérifié sous le nom de mise à l'écart : c'est ce nom-là qui est effacé.
-      if (identityAt(parked, f, open) !== 'match') {
-        // Un autre fichier a pris ce nom entre-temps (ou lecture impossible) : il reprend sa place, rien n'est effacé.
-        const back = restoreParked(parked, destinationReal, f.name, publish);
-        if (back.outcome !== 'restored') result.parked.push({ directory: destinationReal, name: back.name, parkedName, outcome: back.outcome });
-        leave.add(f);
-        result.dropped.push({ ...item(f), reason: 'other-file' });
+      const again = identityAt(parked, f, pass.open);
+      if (again === 'absent') {
+        // Repris entre-temps (autre passage) : rien à remettre, l'entrée reste.
+        result.kept.push({ ...item(f), reason: 'error' });
+        continue;
+      }
+      if (again !== 'match') {
+        putBack();
+        if (again === 'other') drop(f, 'other-file');
+        else if (again === 'protected') {
+          leave.add(f);
+          result.protectedFiles.push(item(f));
+        } else result.kept.push({ ...item(f), reason: 'error' });
         continue;
       }
       try {
-        unlink(parked);
-        deletions++;
+        pass.unlink(parked);
         leave.add(f);
         result.deleted.push(item(f));
       } catch {
-        // Effacement refusé : le fichier reprend son nom et reste dans la liste.
-        const back = restoreParked(parked, destinationReal, f.name, publish);
-        if (back.outcome !== 'restored') result.parked.push({ directory: destinationReal, name: back.name, parkedName, outcome: back.outcome });
-        result.kept.push({ ...item(f), reason: 'error' });
+        // Effacement refusé : le fichier reprend son nom (ou un nom voisin, que l'entrée suit) et reste dans la liste.
+        pass.failures++;
+        const back = putBack();
+        if (back.outcome === 'renamed') followRename(pass, f, back.name);
+        result.kept.push({ ...item(f), name: back.name, reason: 'error' });
       }
     }
   }
@@ -519,9 +598,9 @@ function prune(input: PruneInput, hooks: PruneHooks): PruneResult {
     const out = new Set(left.slice(0, left.length - SCHEDULE_FILES_MAX).filter((f) => !sameFile(f, input.justWritten)));
     for (const f of out) result.dropped.push({ ...item(f), reason: 'list-full' });
     left = left.filter((f) => !out.has(f));
-    const stillThere = new Set(left);
-    result.kept = result.kept.filter((k) => [...stillThere].some((f) => f.directory === k.directory && f.name === k.name));
-    result.frozen = result.frozen.filter((k) => [...stillThere].some((f) => f.directory === k.directory && f.name === k.name));
+    const stillThere = (k: PruneFile) => left.some((f) => f.directory === k.directory && f.name === k.name);
+    result.kept = result.kept.filter(stillThere);
+    result.frozen = result.frozen.filter(stillThere);
   }
   result.files = left;
   return result;
