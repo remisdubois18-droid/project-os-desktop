@@ -1,0 +1,123 @@
+/**
+ * Construction du contexte d'une communication : les valeurs réelles des variables, calculées à partir du cockpit
+ * du projet (`computeCockpit`, règle unique des retards), des champs du projet et, si fournis, des risques et de
+ * la dernière version publiée d'un compte rendu. Une donnée absente reste absente (`null`) : jamais inventée.
+ */
+import type { Cockpit, CockpitEntry } from '../domain/cockpit';
+import type { CommunicationContext, ContextSection } from './model';
+
+export interface ContextRisk {
+  ref: string;
+  title: string;
+  level: string | null;
+  score: number | null;
+}
+
+export interface ContextMinutes {
+  meetingTitle: string;
+  version: number;
+  /** AAAA-MM-JJ (ou horodatage ISO). */
+  publishedAt: string;
+  sections: ContextSection[];
+}
+
+export interface ContextInput {
+  projectName: string;
+  projectCode?: string | null;
+  phase?: string | null;
+  /** Jour de la communication, AAAA-MM-JJ. */
+  today: string;
+  author?: string | null;
+  cockpit: Pick<Cockpit, 'progress' | 'overdue' | 'blocked' | 'nextAction' | 'pendingDecisions' | 'nextMeeting'>;
+  /** Responsable choisi pour une relance. */
+  assignee?: string | null;
+  /** Risques ouverts ; `null` ou absent : module non configuré (variable absente). */
+  risks?: ContextRisk[] | null;
+  /** Dernière version publiée du compte rendu choisi ; absent : variables du compte rendu absentes. */
+  minutes?: ContextMinutes | null;
+}
+
+const MAX_RISKS = 10;
+
+/** AAAA-MM-JJ → JJ/MM/AAAA ; toute autre valeur est rendue telle quelle. */
+export function frenchDate(iso: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : iso;
+}
+
+function dayNumber(iso: string): number | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
+  return m ? Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) / 86_400_000 : null;
+}
+
+const oneLine = (s: string) => s.replace(/\s+/g, ' ').trim();
+const nonEmpty = (s: string | null | undefined): string | null => {
+  const t = s ? oneLine(s) : '';
+  return t === '' ? null : t;
+};
+
+function entryLine(e: CockpitEntry, today: string, kind: 'late' | 'dated'): string {
+  const parts = [`${e.ref} — ${oneLine(e.title)}`];
+  if (e.date) {
+    if (kind === 'late') {
+      const late = (dayNumber(today) ?? NaN) - (dayNumber(e.date) ?? NaN);
+      parts.push(`échéance ${frenchDate(e.date)}${Number.isFinite(late) && late > 0 ? `, ${late} jour${late > 1 ? 's' : ''} de retard` : ''}`);
+    } else parts.push(`le ${frenchDate(e.date)}`);
+  }
+  if (e.assignee) parts.push(`responsable : ${oneLine(e.assignee)}`);
+  return parts.length > 1 ? `${parts[0]} (${parts.slice(1).join(' ; ')})` : parts[0]!;
+}
+
+function singleLine(e: CockpitEntry | null): string | null {
+  if (!e) return null;
+  return e.date ? `${oneLine(e.title)} (le ${frenchDate(e.date)})` : oneLine(e.title);
+}
+
+/** Responsables distincts des éléments en retard (choix d'une relance), par ordre alphabétique. */
+export function overdueAssignees(cockpit: Pick<Cockpit, 'overdue'>): string[] {
+  return [...new Set(cockpit.overdue.map((e) => e.assignee).filter((a): a is string => !!a && a.trim() !== ''))].sort((a, b) => a.localeCompare(b, 'fr'));
+}
+
+export function buildCommunicationContext(input: ContextInput): CommunicationContext {
+  const { cockpit, today } = input;
+  const name = nonEmpty(input.projectName);
+  const code = nonEmpty(input.projectCode);
+  const done = cockpit.progress.reduce((n, p) => n + p.done, 0);
+  const counted = cockpit.progress.reduce((n, p) => n + p.total - p.cancelled, 0);
+  const assignee = nonEmpty(input.assignee);
+  const list = (entries: CockpitEntry[], kind: 'late' | 'dated') => entries.map((e) => entryLine(e, today, kind));
+  const minutes = input.minutes ?? null;
+
+  let risks: string[] | null = null;
+  if (input.risks) {
+    const sorted = [...input.risks].sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
+    risks = sorted.slice(0, MAX_RISKS).map((r) => `${r.ref} — ${oneLine(r.title)}${r.level ? ` (niveau : ${oneLine(r.level)})` : ''}`);
+    if (sorted.length > MAX_RISKS) risks.push(`… et ${sorted.length - MAX_RISKS} autre(s) risque(s) ouvert(s)`);
+  }
+
+  return {
+    projet: { kind: 'text', value: name ? (code ? `${code} — ${name}` : name) : null },
+    phase: { kind: 'text', value: nonEmpty(input.phase) },
+    date: { kind: 'text', value: frenchDate(today) },
+    auteur: { kind: 'text', value: nonEmpty(input.author) },
+    avancement: {
+      kind: 'text',
+      value: counted > 0 ? `${Math.round((done / counted) * 100)} % (${done} élément${done > 1 ? 's' : ''} terminé${done > 1 ? 's' : ''} sur ${counted})` : null,
+    },
+    retards: { kind: 'list', items: list(cockpit.overdue, 'late'), empty: 'Aucun élément en retard.' },
+    blocages: { kind: 'list', items: list(cockpit.blocked, 'dated'), empty: 'Aucun élément bloqué.' },
+    decisions_attendues: { kind: 'list', items: list(cockpit.pendingDecisions, 'dated'), empty: 'Aucune décision en attente.' },
+    prochaine_reunion: { kind: 'text', value: singleLine(cockpit.nextMeeting) },
+    prochaine_action: { kind: 'text', value: singleLine(cockpit.nextAction) },
+    responsable: { kind: 'text', value: assignee },
+    retards_responsable: {
+      kind: 'list',
+      items: assignee ? list(cockpit.overdue.filter((e) => e.assignee === assignee), 'late') : null,
+      empty: assignee ? `Aucun élément en retard pour ${assignee}.` : '',
+    },
+    risques: { kind: 'list', items: risks, empty: 'Aucun risque ouvert.' },
+    reunion: { kind: 'text', value: minutes ? nonEmpty(minutes.meetingTitle) : null },
+    version_compte_rendu: { kind: 'text', value: minutes ? `version ${minutes.version} publiée le ${frenchDate(minutes.publishedAt)}` : null },
+    compte_rendu: { kind: 'sections', sections: minutes ? minutes.sections.map((s) => ({ title: s.title, body: s.body })) : null },
+  };
+}

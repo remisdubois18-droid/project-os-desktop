@@ -1,0 +1,305 @@
+/**
+ * Onglet « Communications » d'un projet (COM-1a) : choisir, créer ou copier un standard, rédiger le modèle (objet et corps
+ * à variables), voir l'aperçu aux valeurs réelles du projet, choisir le format (texte, mail, Teams, Word) et copier.
+ * Aucun envoi ni planification. La copie passe par le processus principal (`communications.copy`).
+ */
+import { useId, useMemo, useRef, useState } from 'react';
+import {
+  COMMUNICATION_FORMAT_LABELS,
+  COMMUNICATION_FORMATS,
+  COMMUNICATION_VARIABLES,
+  overdueAssignees,
+  renderCommunication,
+  STANDARD_COMMUNICATIONS,
+  usedVariables,
+  type CommunicationFormat,
+} from '../../../core/communications';
+import type { CommunicationRecord } from '../../../core/contracts/api/communications';
+import { formatDateFr } from '../../../core/domain/dates';
+import { call, toApiError, type ApiError } from '../../api/client';
+import { useQuery } from '../../api/hooks';
+import { Badge, Button, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
+import { useToast } from '../../components/toast';
+import type { ProjectContext } from '../types';
+import { useCanWrite, useCommunicationContext } from './data';
+
+const variableLabel = (name: string) => COMMUNICATION_VARIABLES.find((v) => v.name === name)?.label ?? name;
+
+interface Draft {
+  title: string;
+  subject: string;
+  body: string;
+}
+
+export function CommunicationsTab({ ctx }: { ctx: ProjectContext }) {
+  const projectId = ctx.project.id;
+  const toast = useToast();
+  const canWrite = useCanWrite(ctx.project);
+  const [showArchived, setShowArchived] = useState(false);
+  const list = useQuery(
+    () => call('communications.list', { projectId, includeArchived: showArchived }),
+    [projectId, showArchived],
+    (n) => n.some((x) => x.entityKind === 'communication'),
+  );
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [standardKey, setStandardKey] = useState(STANDARD_COMMUNICATIONS[0]!.key);
+  const [error, setError] = useState<ApiError | null>(null);
+  const [busy, setBusy] = useState(false);
+  const standardId = useId();
+
+  const records = list.data ?? [];
+  const selected = records.find((r) => r.id === selectedId) ?? null;
+
+  const run = async <T,>(fn: () => Promise<T>): Promise<T | null> => {
+    setBusy(true);
+    setError(null);
+    try {
+      return await fn();
+    } catch (e) {
+      setError(toApiError(e));
+      return null;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const create = async () => {
+    const r = await run(() => call('communications.create', { projectId, title: 'Nouvelle communication', subject: '', body: '' }));
+    if (r) setSelectedId(r.id);
+  };
+  const addStandard = async () => {
+    const r = await run(() => call('communications.copyStandard', { projectId, standardKey }));
+    if (r) {
+      setSelectedId(r.id);
+      toast.success(`« ${r.title} » ajoutée à vos communications`);
+    }
+  };
+
+  if (list.loading && !list.data) return <Spinner />;
+  const standard = STANDARD_COMMUNICATIONS.find((s) => s.key === standardKey);
+
+  return (
+    <div className="comm" data-comm="racine">
+      <aside className="comm-side" aria-label="Vos communications">
+        <h2>Vos communications</h2>
+        <ErrorBanner error={list.error} />
+        {records.length === 0 ? (
+          <p className="small muted">Aucune communication pour ce projet. Ajoutez un modèle standard ou créez le vôtre.</p>
+        ) : (
+          <ul className="comm-list" data-comm="liste">
+            {records.map((r) => (
+              <li key={r.id}>
+                <button type="button" className="comm-item" aria-current={r.id === selectedId} onClick={() => setSelectedId(r.id)}>
+                  {r.title} {r.archived && <Badge>archivée</Badge>}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <label className="small">
+          <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} /> Afficher les archivées
+        </label>
+        {canWrite ? (
+          <>
+            <div className="comm-field">
+              <label htmlFor={standardId}>Modèle standard</label>
+              <select id={standardId} value={standardKey} onChange={(e) => setStandardKey(e.target.value)}>
+                {STANDARD_COMMUNICATIONS.map((s) => (
+                  <option key={s.key} value={s.key}>
+                    {s.title}
+                  </option>
+                ))}
+              </select>
+              {standard && <span className="small muted">{standard.purpose}</span>}
+            </div>
+            <div className="comm-row">
+              <Button size="sm" disabled={busy} onClick={() => void addStandard()}>
+                Ajouter ce standard
+              </Button>
+              <Button size="sm" disabled={busy} onClick={() => void create()}>
+                Nouvelle communication
+              </Button>
+            </div>
+          </>
+        ) : (
+          canWrite === false && <p className="small muted" role="note">Vous pouvez lire et copier les communications ; les modifier demande le droit de modification du projet.</p>
+        )}
+        <ErrorBanner error={error} />
+      </aside>
+      <section className="comm-main" aria-label="Communication">
+        {selected ? (
+          <Editor key={selected.id} ctx={ctx} record={selected} canWrite={canWrite === true} onChanged={(r) => setSelectedId(r.id)} onError={setError} run={run} />
+        ) : (
+          <EmptyState title="Choisissez une communication">Le texte s’affiche avec les valeurs réelles du projet (retards, décisions, prochaine réunion…), prêt à copier.</EmptyState>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function Editor({
+  ctx,
+  record,
+  canWrite,
+  onChanged,
+  onError,
+  run,
+}: {
+  ctx: ProjectContext;
+  record: CommunicationRecord;
+  canWrite: boolean;
+  onChanged: (r: CommunicationRecord) => void;
+  onError: (e: ApiError | null) => void;
+  run: <T>(fn: () => Promise<T>) => Promise<T | null>;
+}) {
+  const projectId = ctx.project.id;
+  const toast = useToast();
+  const ids = { title: useId(), subject: useId(), body: useId(), assignee: useId(), meeting: useId(), variable: useId() };
+  const bodyRef = useRef<HTMLTextAreaElement>(null);
+  const [draft, setDraft] = useState<Draft>({ title: record.title, subject: record.subject, body: record.body });
+  const [format, setFormat] = useState<CommunicationFormat>('text');
+  const [assignee, setAssignee] = useState<string | null>(null);
+  const [meetingChoice, setMeetingChoice] = useState<string | null>(null);
+
+  const dirty = draft.title !== record.title || draft.subject !== record.subject || draft.body !== record.body;
+  const used = useMemo(() => usedVariables({ title: draft.title, subject: draft.subject, body: draft.body }), [draft]);
+  const needs = {
+    risks: used.includes('risques'),
+    minutes: used.some((v) => v === 'compte_rendu' || v === 'reunion' || v === 'version_compte_rendu'),
+  };
+  const wantsAssignee = used.includes('responsable') || used.includes('retards_responsable');
+  const { context, cockpit, published, meetingId, minutesLoading } = useCommunicationContext(ctx, needs, { assignee, meetingId: meetingChoice });
+  const rendered = useMemo(() => renderCommunication(draft, context, format), [draft, context, format]);
+  const assignees = overdueAssignees(cockpit);
+
+  const save = async () => {
+    const r = await run(() => call('communications.update', { projectId, id: record.id, ...draft, rev: record.rev }));
+    if (r) {
+      setDraft({ title: r.title, subject: r.subject, body: r.body });
+      toast.success('Communication enregistrée');
+    }
+  };
+  const archive = async () => {
+    const r = await run(() => call('communications.archive', { projectId, id: record.id, archived: !record.archived }));
+    if (r) onChanged(r);
+  };
+  const copy = async () => {
+    onError(null);
+    const r = await run(() => call('communications.copy', { projectId, text: rendered.text, ...(rendered.html ? { html: rendered.html } : {}) }));
+    if (r) toast.success(r.withHtml ? 'Copié avec mise en forme : collez dans Word' : `Copié (${COMMUNICATION_FORMAT_LABELS[format].toLowerCase()})`);
+  };
+  const insertVariable = (name: string) => {
+    const el = bodyRef.current;
+    const token = `{{${name}}}`;
+    const at = el ? el.selectionStart : draft.body.length;
+    const end = el ? el.selectionEnd : at;
+    setDraft((d) => ({ ...d, body: d.body.slice(0, at) + token + d.body.slice(end) }));
+    el?.focus();
+  };
+
+  return (
+    <>
+      <div className="comm-field">
+        <label htmlFor={ids.title}>Titre</label>
+        <input id={ids.title} value={draft.title} readOnly={!canWrite} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
+      </div>
+      <div className="comm-field">
+        <label htmlFor={ids.subject}>Objet</label>
+        <input id={ids.subject} value={draft.subject} readOnly={!canWrite} onChange={(e) => setDraft({ ...draft, subject: e.target.value })} />
+      </div>
+      <div className="comm-field">
+        <label htmlFor={ids.body}>Corps du message</label>
+        <textarea id={ids.body} ref={bodyRef} className="comm-body" value={draft.body} readOnly={!canWrite} onChange={(e) => setDraft({ ...draft, body: e.target.value })} />
+        <span className="small muted">« ## » devant une ligne en fait un intertitre, « - » une puce, « {'{{nom}}'} » une valeur du projet.</span>
+      </div>
+      {canWrite && (
+        <div className="comm-row">
+          <label htmlFor={ids.variable} className="small">Insérer une valeur</label>
+          <select
+            id={ids.variable}
+            value=""
+            onChange={(e) => {
+              if (e.target.value) insertVariable(e.target.value);
+            }}
+          >
+            <option value="">Choisir…</option>
+            {COMMUNICATION_VARIABLES.map((v) => (
+              <option key={v.name} value={v.name} title={v.description}>
+                {v.label}
+              </option>
+            ))}
+          </select>
+          <Button variant="primary" size="sm" disabled={!dirty || !draft.title.trim()} onClick={() => void save()}>
+            Enregistrer
+          </Button>
+          <Button size="sm" onClick={() => void archive()}>
+            {record.archived ? 'Restaurer' : 'Archiver'}
+          </Button>
+        </div>
+      )}
+
+      <h2>Aperçu et copie</h2>
+      {wantsAssignee && (
+        <div className="comm-field">
+          <label htmlFor={ids.assignee}>Responsable à relancer</label>
+          <select id={ids.assignee} value={assignee ?? ''} onChange={(e) => setAssignee(e.target.value || null)}>
+            <option value="">— choisir —</option>
+            {assignees.map((a) => (
+              <option key={a} value={a}>
+                {a}
+              </option>
+            ))}
+          </select>
+          {assignees.length === 0 && <span className="small muted">Aucun responsable n’a d’élément en retard.</span>}
+        </div>
+      )}
+      {needs.minutes && (
+        <div className="comm-field">
+          <label htmlFor={ids.meeting}>Réunion du compte rendu</label>
+          <select id={ids.meeting} value={meetingId ?? ''} onChange={(e) => setMeetingChoice(e.target.value || null)} disabled={published.length === 0}>
+            {published.length === 0 && <option value="">Aucun compte rendu publié</option>}
+            {published.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.title}
+                {m.date ? ` (${formatDateFr(m.date)})` : ''} — version {m.version}
+              </option>
+            ))}
+          </select>
+          <span className="small muted">La dernière version publiée est reprise telle quelle, section par section.</span>
+        </div>
+      )}
+      <fieldset className="comm-formats">
+        <legend>Format de copie</legend>
+        {COMMUNICATION_FORMATS.map((f) => (
+          <label key={f}>
+            <input type="radio" name={`comm-format-${record.id}`} checked={format === f} onChange={() => setFormat(f)} /> {COMMUNICATION_FORMAT_LABELS[f]}
+          </label>
+        ))}
+      </fieldset>
+      {(rendered.missing.length > 0 || rendered.unknown.length > 0) && (
+        <p className="comm-missing" role="note" data-comm="a-completer">
+          À compléter dans le texte copié :{' '}
+          {[...rendered.missing.map(variableLabel), ...rendered.unknown.map((u) => `« ${u} » (valeur inconnue)`)].join(', ')}.
+        </p>
+      )}
+      {minutesLoading && <Spinner />}
+      <div className="comm-preview" data-comm="apercu" aria-label="Aperçu de la communication à copier">
+        {rendered.html !== null ? (
+          // HTML produit par le noyau : tout texte du projet y est échappé, aucune balise active.
+          <div dangerouslySetInnerHTML={{ __html: rendered.html }} />
+        ) : (
+          <>
+            {format === 'mail' && rendered.subject && <p className="comm-subject">Objet : {rendered.subject}</p>}
+            <pre>{format === 'teams' ? rendered.text : rendered.body}</pre>
+          </>
+        )}
+      </div>
+      <div className="comm-row">
+        <Button variant="primary" onClick={() => void copy()} disabled={!rendered.text.trim()}>
+          Copier
+        </Button>
+        {dirty && <span className="small muted">Le texte copié est celui affiché, enregistré ou non.</span>}
+      </div>
+    </>
+  );
+}

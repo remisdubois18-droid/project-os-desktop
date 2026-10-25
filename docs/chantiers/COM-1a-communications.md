@@ -38,9 +38,21 @@ Décisions par défaut retenues (non bloquantes) : `project_id` nullable dans la
 
 2026-10-25 — Fiche écrite par ORCH (moment A ; mission corrigée par la contre-revue indépendante). Passages accordés (P-6) sur les fichiers de chantiers à l'arrêt ou sans branche poussée ; P1a (en cours) partage `catalog.ts`, `CONTRACTS.md`, `migrations-frozen.test.ts` : sérialisation à l'intégration par la coordination.
 
+2026-10-25 — COM-1a, commit 1 : noyau pur `src/core/communications/` (modèle, variables, contexte depuis `computeCockpit`, 4 rendus, 6 standards) ; `tests/unit/communications.test.ts` 19 essais verts, tsc noeud et `lint:boundaries` propres.
+
+2026-10-25 — COM-1a, commit 2 : contrat `communications.*` (6 méthodes dont `communications.copy`, réalisée par le processus principal), module backend + migration `communications.0001_init` (`project_id` nullable), droits Lecture/Modification du projet (catalogue + groupe `communications`), empreinte figée. `tests/integration/communications.test.ts` (cycle de vie, isolation, conflit, persistance, droits) + access/migrations-frozen + 9 fichiers d'intégration voisins verts.
+
+2026-10-25 — COM-1a, commit 3 : copie par le processus principal (`createCommunicationsHandlers`, remplace la seule `communications.copy`), onglet « Communications » (liste, standards, éditeur, variables, aperçu, 4 formats, copie), `docs/guide/15-communications.md`, ligne du journal des contrats. Essais : `tests/unit/communications-copie.test.ts`.
+2026-10-25 — COM-1a, commit 4 : parcours e2e `tests/e2e/communications.spec.ts` sur l'application assemblée (Electron 44 installé par `node node_modules/electron/install.js`, `node scripts/build.mjs`, `node scripts/run-e2e.mjs`) : retards réels, relance d'un responsable, compte rendu publié, copie texte/mail/Word lue côté principal.
+
 ## Demandes au coordinateur
 
-(aucune)
+Aucun fichier hors des « Fichiers attribués » n'a été modifié. Demandes (fichiers non attribués, non faits) :
+
+1. **Libellés du journal** : `entityKind: 'communication'` (actions `communications.created`, `updated`, `archived`, `restored`) n'a pas de libellé dans `src/renderer/features/history/JournalPage.tsx` ni dans `src/backend/modules/backup/audit.ts` (comme `finance_capacity: 'Capacité'`) : à ajouter par la coordination (suggestion : « Communication »).
+2. **Sommaire du guide** : ajouter la ligne `| 15 | [Communications](15-communications.md) | UC-23 à UC-25, UC-32 |` dans `docs/guide/README.md` et la référence au commit de `STATUS.md` exigée par `docs/guide/verifier-guide.mjs` (la vérification échoue déjà ailleurs dans ce dépôt, commit de référence inconnu de git ici).
+3. **Registre des responsabilités, `STATUS.md`** : lignes proposées dans le compte rendu de la session (registre : `COM.*`, requalification de `UC32.compte-rendu-fichier`).
+4. **Réplication en équipe** : les communications sont propres au poste (aucune déclaration `replication`). Décision à prendre avant COM-1b : répliquer la table `communications` (portée projet, `tableScopes`) ou la laisser locale.
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 

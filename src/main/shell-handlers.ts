@@ -1,5 +1,5 @@
 /** Capacités natives du shell desktop (dialogues, ouverture de fichiers) — contrat ShellApi. */
-import { dialog, shell, type BrowserWindow, type MessageBoxOptions, type MessageBoxReturnValue, type SaveDialogOptions, type SaveDialogReturnValue } from 'electron';
+import { clipboard, ClipboardItem, dialog, shell, type BrowserWindow, type MessageBoxOptions, type MessageBoxReturnValue, type SaveDialogOptions, type SaveDialogReturnValue } from 'electron';
 import { existsSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, relative, resolve, sep } from 'node:path';
@@ -123,6 +123,28 @@ export function createShellHandlers(
     'shell.notifyDesktop': (p) => {
       if (!reminders) throw new PosError('UNSUPPORTED', 'Les rappels de bureau ne sont pas disponibles ici.');
       return reminders.notify(p.overdue, p.decisions);
+    },
+  };
+}
+
+/** Écriture dans le presse-papiers du poste (texte, et HTML pour le collage mis en forme) : remplaçable dans les tests. */
+export type ClipboardWrite = (data: { text: string; html?: string }) => Promise<void>;
+
+/** Écriture par l'API du presse-papiers d'Electron : une seule entrée, texte et HTML validés ensemble (atomique). */
+export const writeElectronClipboard: ClipboardWrite = (data) =>
+  clipboard.write([new ClipboardItem(data.html ? { 'text/plain': data.text, 'text/html': data.html } : { 'text/plain': data.text })]);
+
+/**
+ * Copie d'une communication dans le presse-papiers du poste (COM-1a) : faite par le processus principal, le moteur de
+ * rendu n'ayant volontairement aucune permission de presse-papiers. Texte seul, ou texte et HTML pour le format riche
+ * (collage mis en forme dans Word). Rien n'est gardé ni effacé ensuite : c'est un texte que la personne veut coller.
+ * Seule cette méthode est remplacée : les autres `communications.*` restent au module du backend.
+ */
+export function createCommunicationsHandlers(write: ClipboardWrite = writeElectronClipboard): Handlers<'communications.copy'> {
+  return {
+    'communications.copy': async (p) => {
+      await write(p.html ? { text: p.text, html: p.html } : { text: p.text });
+      return { copied: true, withHtml: !!p.html };
     },
   };
 }
