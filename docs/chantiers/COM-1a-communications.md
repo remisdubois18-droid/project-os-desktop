@@ -40,6 +40,8 @@ Décisions par défaut retenues (non bloquantes) : `project_id` nullable dans la
 
 2026-10-25 — COM-1a, commit 1 : noyau pur `src/core/communications/` (modèle, variables, contexte depuis `computeCockpit`, 4 rendus, 6 standards) ; `tests/unit/communications.test.ts` 19 essais verts, tsc noeud et `lint:boundaries` propres.
 
+2026-10-25 — COM-1a, commit 2 : contrat `communications.*` (6 méthodes dont `communications.copy`, réalisée par le processus principal), module backend + migration `communications.0001_init` (`project_id` nullable), droits Lecture/Modification du projet (catalogue + groupe `communications`), empreinte figée. `tests/integration/communications.test.ts` (cycle de vie, isolation, conflit, persistance, droits) + access/migrations-frozen + 9 fichiers d'intégration voisins verts.
+
 ## Demandes au coordinateur
 
 (aucune)

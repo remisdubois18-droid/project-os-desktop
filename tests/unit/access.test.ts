@@ -397,7 +397,7 @@ describe('T17 (UC-41, D7) : groupe « providers » affiché « Utilisation de l�
     expect(ACCESS_GROUPS.map((g) => g.key)).toEqual([
       'workspace', 'methods', 'projects', 'items', 'links', 'proposals', 'milestones', 'history', 'backup', 'studio', 'packs', 'meetings', 'documents',
       'templates', 'risks', 'finance', 'portfolio', 'imports', 'extensions', 'connectors', 'providers', 'recordings', 'files', 'access', 'sync', 'interface',
-      'default',
+      'communications', 'default',
     ]);
   });
 

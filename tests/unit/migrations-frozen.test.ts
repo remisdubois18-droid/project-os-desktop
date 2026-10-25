@@ -245,6 +245,8 @@ const INTEGRATED: Record<string, string> = {
   'sync.0016_recovery': '920d48eddf434473acce014947aba6eb0fd2a2a8bdc19918d589f1790894b998',
   // Moment C de la coordination (2026-10-25, 05:34Z) : stu-T4 (migration réservée par REP-20261025-POINT-0158 §3).
   'core.0011_method_derivation': '32ad2226eabffbe4ba252b3a6b380d4c6767d1ca52242b85548659713b34f526',
+  // COM-1a (2026-10-25) : table des communications d'un projet, DDL seul (`project_id` nullable) ; figée dès l'intégration (règle 11).
+  'communications.0001_init': '96384e19d8a889c4e832b129a0e8af9b01ee8de3e36f0d171bee172f0c3dfee2',
 };
 
 /**

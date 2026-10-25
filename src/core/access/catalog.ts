@@ -67,6 +67,7 @@ export const ACCESS_GROUPS: AccessGroup[] = [
   { key: 'access', label: 'Comptes et droits' },
   { key: 'sync', label: 'Point de synchronisation de l’équipe' },
   { key: 'interface', label: 'Disposition de l’interface' },
+  { key: 'communications', label: 'Communications' },
   { key: DEFAULT_GROUP, label: 'Méthodes sans précision (règle par défaut)' },
 ];
 
@@ -646,6 +647,15 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'access.assign': { ...a('Attribuer un rôle', 'access'), target: optProject('scope.projectId') },
   'access.unassign': { ...a('Retirer une attribution', 'access'), target: entity() },
   'access.effective': a('Voir les permissions effectives d’un compte', 'access'),
+
+  /* ---------------------------------------------------------------- Communications (COM-1a) : lecture / modification du projet */
+  'communications.list': r('Lire les communications du projet', 'communications', project()),
+  'communications.create': w('Créer une communication du projet', 'communications', project()),
+  'communications.copyStandard': w('Copier une communication standard dans le projet', 'communications', project()),
+  'communications.update': w('Modifier une communication du projet', 'communications', project()),
+  'communications.archive': w('Archiver une communication du projet', 'communications', project()),
+  // La copie ne modifie rien dans l'espace : même droit que la lecture du projet dont le texte est tiré.
+  'communications.copy': r('Copier une communication du projet dans le presse-papiers', 'communications', project()),
 };
 
 /** Capacité qui gère les droits : au moins un compte actif doit la garder sur l'espace (anti-blocage). */
