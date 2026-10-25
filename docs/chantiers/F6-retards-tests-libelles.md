@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/f6-retards-tests-libelles` (depuis `claude/scr-integration`)
 - **UC** : UC-36, UC-23
-- **État** : actif — lancé le 2026-10-25 par ORCH (vague 14)
+- **État** : terminé le 2026-10-25 (4/4 corrections, aucun changement de comportement du produit) — lancé par ORCH (vague 14)
 - **Source** : `docs/chantiers/P1a-fix-essais-acces.md` (demandes au coordinateur) et `docs/chantiers/COM-1a-communications.md` (demandes 1 et 2)
 - **Estimation** [H] : 1-2 h d'agent.
 
@@ -25,6 +25,14 @@ Quatre corrections de retard, sans toucher au comportement du produit. (1) `test
 ## Journal
 
 2026-10-25 — Fiche écrite par ORCH (moment A). P1a, P1a-fix, COM-1a, P3a, P4a, P8a sont intégrées dans `claude/scr-integration` ; P3b, P8b, P4B sont en cours et partagent `catalog.ts`, `recovery-fields.ts`, `CONTRACTS.md`, `migrations-frozen.test.ts` : ajouts seulement, la coordination résout les conflits d'ajout.
+
+2026-10-25 — Session F6. (1) Sonde avant modification, sur le scénario « ne liste pas » : Ole, Ned, Dee, Rob, Pia → `[listed, opens]` = `[false, false]`, nom « (projet non visible) » ; Tia → `[true, false]`, nom « Alpha SECRET-PNAME ». Diagnostic de P1a-fix exact. `sec2f-nom-projet-liste.test.ts` : Tia déplacée avec Ivy/Kim (listée, nom montré, fiche refusée) ; Quinn attend `listed: true` ; les cinq autres restent à `[false, false]`. 7/7.
+
+2026-10-25 — (2) e2e rejoués après `node scripts/build.mjs` : tous deux en échec comme prévu (RC-16). `access.spec.ts` : Bob crée désormais son projet (accordé) ; le refus expliqué et tracé au Journal porte sur `items.delete` d'Alpha (Bob n'y a que « Créer un objet »), obtenu par le pont ; tableau des permissions : `projects.create` accordée, `items.delete` accordée seulement sur le projet de Bob. `uc08-lecture-limitee.spec.ts` : plus de message de liste refusée (Carla, Gil), Alpha absent de la liste de Gil, aucun refus inscrit pendant le parcours. Refus de fiche, d'objets et d'historique conservés. 2/2.
+
+2026-10-25 — (3) Libellé `communication: 'Communication'` dans `JournalPage.tsx` et `backup/audit.ts` (règles du Journal inchangées ; `acces-historique-lecture` passe). (4) Ligne 15 dans `docs/guide/README.md` ; `verifier-guide.mjs` échoue toujours pour une raison ancienne (commit de référence `afef7f9` inconnu de git ; « commit de référence de STATUS.md absent » pour 03 et 15 ; écarts d'états UC-28/30/31) : 13 lignes de sortie avant et après, non corrigé.
+
+2026-10-25 — Vérifié : `npm run typecheck` et `lint:boundaries` propres ; essais touchés (8 fichiers, 56 essais) passent.
 
 ## Demandes au coordinateur
 
