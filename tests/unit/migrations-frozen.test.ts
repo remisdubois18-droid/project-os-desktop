@@ -247,6 +247,8 @@ const INTEGRATED: Record<string, string> = {
   'sync.0016_recovery': '920d48eddf434473acce014947aba6eb0fd2a2a8bdc19918d589f1790894b998',
   // Moment C de la coordination (2026-10-25, 05:34Z) : stu-T4 (migration réservée par REP-20261025-POINT-0158 §3).
   'core.0011_method_derivation': '32ad2226eabffbe4ba252b3a6b380d4c6767d1ca52242b85548659713b34f526',
+  // P3b (2026-10-25) : table répliquée `checklist_items` (liste à cocher libre d'une action), règle 11.
+  'checklists.0001_init': 'cb28144e53c15b2a25615ee5edbf68171cbadca875ecf5e349f16697a6da281c',
 };
 
 /**
