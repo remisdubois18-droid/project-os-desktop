@@ -896,3 +896,13 @@ Posées par la session STU (outil de question à choix), options recommandées e
 - 2026-10-25 : relecture hostile du code de stu-T7-b (agent Opus 5.5, high, lecture seule) : approuvable après corrections ; suites
   au §10 ; O-STU-12 ouvert.
 
+- 2026-10-25 : **stu-T7-b livrée sur la branche** (commits `901e2896`, `2971daba` et ce commit de livraison). UC-04
+  (`UC04.elements-depart`) : contrôle des éléments de départ par le noyau (Studio, import, publication ; jamais refusé au
+  rejeu). Fichiers : `src/core/studio/starter-items.ts`, passage `src/backend/modules/core/methods.ts` (file `core/**`, en tête),
+  `DraftEditor.tsx`, `StarterItemsEditor.tsx`, `LibraryDialog.tsx`, guide (tour accordé, STU-16 (2)) ; essais `stu-depart`,
+  `stu-depart-rejeu` (nouveau), `stu-starter`. `npm run check` : conformes ; 6 108 réussis ; 7 échecs du lecteur ONE (environnement).
+  E2e `stu-depart`, `studio`, `stu-bibliotheque` : 5/5. Ligne proposée pour `docs/CONTRACTS.md` §8 : `| 2026-10-25 | stu-T7-b
+  (STU) | backend/modules/core/methods.ts (comportement) | modules.starter contrôlé par le noyau (starterPublicationIssues) :
+  problèmes dans methods.validate, avertissement de methods.importDefinition, refus de methods.publish ; propriétés et éléments
+  d'une version plus récente ignorés et conservés ; refus jamais au rejeu | plus strict à la publication locale ; formes de
+  l'API inchangées |`. Jamais essayé par une personne ni sous Windows (O-STU-5).
