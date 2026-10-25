@@ -511,3 +511,11 @@ describe('T17 (UC-41, D7) : groupe « providers » affiché « Utilisation de l�
     }
   });
 });
+
+describe('responsable (N+1) : catalogue (P1b)', () => {
+  it('la liste des projets sans propriétaire actif est une méthode d’administration de l’espace, jamais « toujours permise » ; le N+1 n’ajoute aucune méthode « always »', () => {
+    expect(RULES.get('access.ownerlessProjects')).toMatchObject({ nature: 'admin', status: 'precise', target: { kind: 'workspace' } });
+    expect(RULES.get('access.ownerlessProjects')?.anyAccount).toBeFalsy();
+    expect([...RULES.values()].filter((r) => r.status === 'always').map((r) => r.method).filter((m) => /ownerless|manager|updateAccount/.test(m))).toEqual([]);
+  });
+});

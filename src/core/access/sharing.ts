@@ -4,7 +4,7 @@
  * pure : identifiants, permissions et niveaux. Les rôles sont insérés par la migration `access.0003` (mêmes lignes sur
  * tous les postes, aucun identifiant tiré au sort, donc rien à rejouer).
  */
-import type { AccessPermission, AccessRole } from '../contracts/api/access';
+import type { AccessAccount, AccessAssignment, AccessPermission, AccessRole } from '../contracts/api/access';
 
 /** Identifiants fixes des rôles système de partage. */
 export const SHARING_ROLE_IDS = {
@@ -72,4 +72,66 @@ export const LEVEL_LABELS: Readonly<Record<HeldLevel, string>> = { read: 'Lectur
 /** Rôle système lisible tel que stocké (pour comparer à la ligne de la migration dans les essais). */
 export function sharingRole(roleId: SharingRoleId): Pick<AccessRole, 'id' | 'name' | 'permissions'> {
   return { id: roleId, name: SHARING_ROLE_NAMES[roleId], permissions: SHARING_ROLE_PERMISSIONS[roleId].map((p) => structuredClone(p)) };
+}
+
+/* ------------------------------------------------------------ Responsable (N+1), lecture seule (fiche P1b ; RC-21, RC-23) */
+
+/**
+ * Lecture dérivée du N+1 : **calculée à la décision**, jamais enregistrée. Un responsable lit (lecture seule) tout projet
+ * sur lequel un de ses subordonnés — direct ou indirect — a une attribution limitée à ce projet (propriétaire ou accès
+ * partagé). Aucune ligne n'est écrite dans `access_assignments` : rien à retirer à la main, rien à rejouer, et retirer le
+ * lien hiérarchique retire la lecture dans la même transaction.
+ */
+export interface DerivedRead {
+  /** Le responsable (N+1) qui lit. */
+  accountId: string;
+  projectId: string;
+  /** Un subordonné (direct ou non) dont l'attribution fait de ce projet un projet de l'équipe. */
+  viaAccountId: string;
+}
+
+/** Rôle fictif d'explication des lectures dérivées (jamais stocké, jamais attribuable). */
+export const MANAGER_READ_ROLE_ID = 'derive-n-plus-un';
+export const MANAGER_READ_ROLE_NAME = 'Responsable (N+1) : lecture seule';
+
+/** Permissions des lectures dérivées : exactement celles du rôle système Lecture, rien d'autre. */
+export const MANAGER_READ_PERMISSIONS: readonly AccessPermission[] = SHARING_ROLE_PERMISSIONS[SHARING_ROLE_IDS.read];
+
+type Hierarchy = Pick<AccessAccount, 'id' | 'managerId'>;
+
+/** Subordonnés d'un compte : toute la chaîne (directs et indirects), sans lui-même. Sûr même si des données contiennent un cycle. */
+export function subordinatesOf(accounts: readonly Hierarchy[], managerId: string): Set<string> {
+  const children = new Map<string, string[]>();
+  for (const a of accounts) if (a.managerId) children.set(a.managerId, [...(children.get(a.managerId) ?? []), a.id]);
+  const out = new Set<string>();
+  const todo = [managerId];
+  while (todo.length > 0) {
+    for (const child of children.get(todo.pop()!) ?? []) {
+      if (child === managerId || out.has(child)) continue;
+      out.add(child);
+      todo.push(child);
+    }
+  }
+  return out;
+}
+
+/** Vrai si faire de `managerId` le responsable de `accountId` crée un cycle (y compris « son propre responsable »). */
+export function wouldCreateCycle(accounts: readonly Hierarchy[], accountId: string, managerId: string): boolean {
+  return managerId === accountId || subordinatesOf(accounts, accountId).has(managerId);
+}
+
+/** Lectures dérivées de tout l'espace : une entrée par (responsable, projet), avec un subordonné témoin. */
+export function derivedReads(accounts: readonly Hierarchy[], assignments: readonly AccessAssignment[]): DerivedRead[] {
+  const projectsOf = new Map<string, Set<string>>();
+  for (const a of assignments) {
+    if (a.scope.kind !== 'project') continue;
+    (projectsOf.get(a.accountId) ?? projectsOf.set(a.accountId, new Set()).get(a.accountId)!).add(a.scope.projectId);
+  }
+  const out: DerivedRead[] = [];
+  for (const manager of accounts) {
+    const seen = new Map<string, string>();
+    for (const sub of subordinatesOf(accounts, manager.id)) for (const projectId of projectsOf.get(sub) ?? []) if (!seen.has(projectId)) seen.set(projectId, sub);
+    for (const [projectId, viaAccountId] of seen) out.push({ accountId: manager.id, projectId, viaAccountId });
+  }
+  return out;
 }
