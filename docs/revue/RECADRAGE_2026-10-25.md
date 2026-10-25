@@ -52,6 +52,10 @@ bibliothèque de communications standard fournie en exemples, la plus large poss
 décision, relance et alerte, etc.) ; le format de sortie (mail, Teams, Word, texte brut) est choisi par l'utilisateur au moment de
 copier. Liste des outils de gestion de projet : `docs/conception/CONNECTEURS_GESTION_DE_PROJET_2026-10-25.md`.
 
+| RC-11 | Outils concurrents | « cette partie la correspond a projectOS donc sa fait doublon je vais pas intégré un outil dans mon outil qui me concurrence ? » (à propos de Planview, Clarity, ServiceNow SPM, Project Online) |
+
+Lecture [C] : famille « portefeuille » retirée de la liste des connecteurs ; règle de tri écrite dans la liste.
+
 ## 4. Questions ouvertes
 
 Outils à connecter en premier (parmi la liste) ; ordre de reprise des travaux (voir `docs/chantiers/README.md`).
