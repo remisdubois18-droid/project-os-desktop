@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/scr-a2b-crochet` (depuis `claude/scr-integration`)
 - **UC** : UC-30, UC-32
-- **État** : ARRÊTÉ AVANT CODE — le crochet exige deux fichiers hors « Fichiers attribués » (voir Demandes au coordinateur). Lancé le 2026-10-25 par ORCH
+- **État** : CODE ET ESSAIS FAITS (2026-10-25), poussé, en attente d'intégration par ORCH. Lancé le 2026-10-25 par ORCH
 - **Source** : demande 1 de `docs/chantiers/SCR-A2-cloture.md` ; décision du propriétaire D3 (le compte rendu se génère tout seul à la clôture, en brouillon, l'humain valide ensuite).
 - **Estimation** [H] : 60-120 lignes, 2-3 h. Sujet sensible (noyau + réplication) : vérifie avant de coder.
 
@@ -34,6 +34,8 @@ Exigences (non négociables) :
 2026-10-25 — Fiche lancée par ORCH (moment A ; A5 intégrée et vérifiée : typecheck, lint:boundaries, 61 essais ciblés). `items.ts` : passage accordé (DATA, K, R en arrêt, aucun commit non intégré).
 
 2026-10-25 — A2b : lecture de `items.transition`, du dispatcher (`execute` : gardes puis gestionnaire puis filtres, ces deux phases hors opération), de la capture (`session.tx`, `newEntityId`, rejeu) et de `generateMinutes`. Conclusion : le crochet doit s'exécuter dans la transaction de `items.transition` ; il exige `session.ts` et `manager.ts` (hors périmètre). Arrêt, aucun code écrit.
+
+2026-10-25 — Reprise : crochet codé. `types.ts` (`ItemTransitionHooks`, `BackendModule.afterItemTransition`), `session.ts` (champ + option), `manager.ts` (une ligne), `items.ts` (appel après `record`, dans le `tx`), `meetings/index.ts` + `service.ts` (`generateMinutesOnClosure` : sous-`tx` par `generateMinutes`, échec → événement `meetings.minutes_generation_failed`). Essais `tests/integration/scr-a2b-hook.test.ts` : 5 verts (clôture → brouillon ; échec simulé → clôture réussie ; version publiée → rien ; autre transition/objet → rien ; rejeu entre deux postes et le point → un brouillon partout). Palliatif de `MinutesPanel.tsx` retiré après ces essais. Limite : si la génération échoue sur un poste seulement au rejeu, les brouillons divergent (jamais deux brouillons) ; le bouton « Générer » corrige.
 
 ## Demandes au coordinateur
 

@@ -1259,6 +1259,29 @@ export class MeetingService {
     throw new PosError('TRANSITION_BLOCKED', reason, { reasons: [reason], derogable });
   }
 
+  /**
+   * Brouillon automatique à la clôture (D3, SCR-A2b) : appelé dans la transaction de `items.transition`, donc rejoué
+   * avec elle. Rien si l'objet n'est pas une réunion, si `to` n'est pas « tenue » (catégorie `done`), ou s'il existe
+   * déjà un brouillon ou une version (pas de doublon, clé `meeting_id`). Un échec n'annule que ce sous-`tx` : la
+   * clôture reste valide, l'événement `minutes_generation_failed` le dit, le bouton « Générer » relance.
+   */
+  generateMinutesOnClosure(meetingId: string, to: string): void {
+    let c: MeetingContext;
+    try {
+      c = this.context(meetingId);
+    } catch {
+      return; // pas une réunion
+    }
+    if (stateCategory(c.def, c.meeting.typeKey, to) !== 'done') return;
+    if (this.draft(meetingId) || this.versions(meetingId).length > 0) return;
+    try {
+      this.generateMinutes(meetingId);
+    } catch (e) {
+      const reason = e instanceof Error ? e.message : String(e);
+      this.record(c, 'minutes_generation_failed', `Le brouillon du compte rendu n’a pas pu être généré à la clôture (${reason}). Utilisez « Générer le brouillon ».`, { reason });
+    }
+  }
+
   generateMinutes(meetingId: string): MinutesDraft {
     return this.s.tx(() => {
       const c = this.context(meetingId);
