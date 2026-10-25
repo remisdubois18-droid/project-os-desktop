@@ -203,3 +203,9 @@ Limites : dialogue natif « Enregistrer sous » non exercé ; Windows non essay�
 P0-INT (0,75 $) fusionnée dans `claude/scr-integration` : « pour modifier il faut voir », historique filtré, PIL-V2. Vérifié par ORCH : typecheck propre, lint:boundaries conforme, `check-overlaps` aucun chevauchement, **535 essais ciblés verts (70 fichiers : accès, réunions, scr, historique)**.
 Cadrages reçus (0,5 à 1,0 $ chacun) : P2-COMM, P3-RAPPELS, P4-BUDGET, P4B-DOSSIER, P8-SAUVEGARDE ; contre-revue P1 (1,03 $, verdict « à corriger » : mission P1a corrigée, découpée en P1a livrable de bout en bout + P1b N+1).
 Lancés : **P1a** (partage simple), **SCR-V4** (vérification complète de l'assemblage avec P0), cinq **contre-revues indépendantes** (P2, P3, P4, P4B, P8).
+
+## Contre-revues reçues, vague 12 lancée (2026-10-25, ~20:15Z)
+
+Contre-revues (0,6 à 1,1 $ chacune) : P2-COMM, P3-RAPPELS, P4-BUDGET, P4B-DOSSIER, P8-SAUVEGARDE ont toutes rendu « à corriger » et corrigé les missions. Constats utiles : P4B — l'espace ne s'ouvrirait plus et la sauvegarde échouerait si les documents sont rangés hors de l'espace (`integrity.ts`, `archive.ts` à modifier) ; P4-BUDGET — 7 fichiers partagés oubliés dont 5 avec P1a ; P2-COMM — la copie par le presse-papiers passe par le processus principal ; P3-RAPPELS — découpée en P3a (rappel) et P3b (liste à cocher, synchronisation à prévoir) ; P8 — la « décision 7 » du cadrage était fausse (transfert déjà fait) ; la seule vraie question était « lance-t-on la sauvegarde programmée ? » : le « lance tout » du propriétaire vaut oui [C].
+Lancés en parallèle (fichiers partagés : ajouts seulement, intégration en série par la coordination) : **COM-1a** (Communications), **P3a** (rappel de bureau au lancement), **P8a** (sauvegarde programmée : reprise des 9 fichiers livrés). Déjà en cours : P1a, SCR-V4.
+Suite planifiée : P1b (N+1) et P3b (liste à cocher) et P4a (budget) après P1a ; P8b (branchement) après P8a ; P4B (dossier partagé) après P8a.
