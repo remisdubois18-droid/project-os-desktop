@@ -193,6 +193,59 @@ describe('stu-T4 : changement de méthode vers une copie', () => {
   });
 });
 
+describe('stu-T4 : voir tout le projet pour migrer (PIL-V2, STU-19)', () => {
+  it('changer de méthode ou l’annuler exige de voir tous les éléments : refus sans effet pour un lecteur partiel, accepté pour un lecteur de tout', async () => {
+    const app = await workspace();
+    const project = await app.call('projects.create', { name: 'Travaux', methodKey: 'builtin.simple' });
+    await app.call('items.create', { projectId: project.id, typeKey: 'action', title: 'Commander' });
+    await app.call('items.create', { projectId: project.id, typeKey: 'decision', title: 'Choisir le prestataire' });
+    const mairie = await publishedCopy(app, { key: 'builtin.simple', version: '1.3.0' }, 'user.mairie', 'Méthode Mairie', false);
+    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
+    const scope = { kind: 'project' as const, projectId: project.id };
+    const cap = (method: string) => ({ kind: 'capability' as const, method });
+    const rights = ['projects.migrate', 'projects.revertMigration', 'projects.get', 'items.get', 'items.list'];
+
+    const lou = await app.call('access.createAccount', { name: 'Lou' });
+    const partial = await app.call('access.createRole', {
+      name: 'Migration, actions seulement',
+      permissions: rights.map((m) => ({ grant: cap(m), scope: m.startsWith('items.') ? ({ kind: 'type' as const, typeKey: 'action', projectId: project.id }) : scope })),
+    });
+    await app.call('access.assign', { accountId: lou.id, roleId: partial.id, scope: { kind: 'workspace' } });
+    const zoe = await app.call('access.createAccount', { name: 'Zoé' });
+    const full = await app.call('access.createRole', { name: 'Migration complète', permissions: rights.map((m) => ({ grant: cap(m), scope })) });
+    await app.call('access.assign', { accountId: zoe.id, roleId: full.id, scope: { kind: 'workspace' } });
+
+    // Lou ne lit pas la décision : le passage à la copie est refusé, nomme la règle, rien n'est écrit.
+    await app.call('access.selectAccount', { accountId: lou.id });
+    const p0 = (await app.call('projects.get', { id: project.id })).project;
+    await expect(app.call('projects.migrate', { id: project.id, rev: p0.rev, toVersion: mairie.version, toKey: 'user.mairie' })).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+      message: expect.stringContaining('demande de voir tous les éléments du projet'),
+      details: expect.objectContaining({ capability: 'projects.migrate' }),
+    });
+    expect((await app.call('projects.get', { id: project.id })).project.methodKey).toBe('builtin.simple');
+
+    // Zoé lit tout : passage et annulation acceptés. (Un refus tracé est un événement du projet : il rend l'annulation automatique
+    // impossible ; l'essai du refus d'annulation se fait donc sur un second passage, en dernier.)
+    await app.call('access.selectAccount', { accountId: zoe.id });
+    const p1 = (await app.call('projects.get', { id: project.id })).project;
+    const first = await app.call('projects.migrate', { id: project.id, rev: p1.rev, toVersion: mairie.version, toKey: 'user.mairie' });
+    expect((await app.call('projects.revertMigration', { id: project.id, rev: first.project.rev, migrationId: first.migration.id })).methodKey).toBe('builtin.simple');
+    const p2 = (await app.call('projects.get', { id: project.id })).project;
+    const second = await app.call('projects.migrate', { id: project.id, rev: p2.rev, toVersion: mairie.version, toKey: 'user.mairie' });
+
+    // Lou ne peut pas annuler ce second passage : refus nommant la règle, méthode inchangée.
+    await app.call('access.selectAccount', { accountId: lou.id });
+    await expect(app.call('projects.revertMigration', { id: project.id, rev: second.project.rev, migrationId: second.migration.id })).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+      message: expect.stringContaining('demande de voir tous les éléments du projet'),
+      details: expect.objectContaining({ capability: 'projects.revertMigration' }),
+    });
+    expect((await app.call('projects.get', { id: project.id })).project.methodKey).toBe('user.mairie');
+    expect(owner.id).toBeTruthy();
+  });
+});
+
 describe('stu-T4 : en équipe', () => {
   const BOOT = 'jeton-d-amorcage-du-point-0123456789-abcdef';
 
