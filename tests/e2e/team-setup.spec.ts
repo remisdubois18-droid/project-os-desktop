@@ -430,15 +430,35 @@ test('passer en équipe par l’assistant : sauvegarde, renvoi à « Membres et 
     await second.page.getByLabel('Choisir mon compte').selectOption({ label: 'Bob' });
     await second.page.getByRole('button', { name: 'Utiliser ce compte' }).click();
     await expect(second.page.getByTestId('access-current-account')).toHaveText('Bob');
-    const write = await second.page.evaluate(async () => {
-      const r = await (globalThis as unknown as { projectOs: { invoke(m: string, p: unknown): Promise<{ ok: boolean; error?: { code: string; message: string } }> } }).projectOs.invoke('projects.create', {
-        name: 'Écriture refusée',
-        methodKey: 'builtin.simple',
-      });
-      return r.ok ? { code: 'ok', message: '' } : { code: r.error?.code ?? '', message: r.error?.message ?? '' };
-    });
-    expect(write.code).toBe('FORBIDDEN');
-    expect(write.message).toContain('le compte « Bob » n’a pas la permission');
+    // RC-16 : tout compte actif crée un projet et en devient propriétaire (`projects.create` n'est plus refusée à Bob) ;
+    // le refus attendu se déplace sur une écriture qui reste réservée à l'administration (créer un compte).
+    type Reponse = { ok: boolean; data?: unknown; error?: { code: string; message: string } };
+    const appel = (method: string, params: unknown) =>
+      second.page.evaluate(
+        async ([m, p]) => {
+          const r = await (globalThis as unknown as { projectOs: { invoke(m: string, p: unknown): Promise<Reponse> } }).projectOs.invoke(m as string, p);
+          return r;
+        },
+        [method, params] as const,
+      );
+    // Bob ne peut pas lister les comptes (réservé à l'administration) : sonde par son aperçu de permissions et ses projets.
+    const decision = async () => ((await appel('access.myPermissions', {})).data as { capabilities: { method: string; decision: string }[] }).capabilities.find((c) => c.method === 'access.createAccount')?.decision;
+    const nbProjets = async () => ((await appel('projects.list', {})).data as unknown[]).length;
+    // Sonde avant : Bob crée son projet (ce que fait un propriétaire) et y écrit.
+    const projet = await appel('projects.create', { name: 'Projet de Bob', methodKey: 'builtin.simple' });
+    expect(projet.ok, JSON.stringify(projet.error)).toBe(true);
+    const projetId = (projet.data as { id: string }).id;
+    expect((await appel('items.create', { projectId: projetId, typeKey: 'action', title: 'Action de Bob', fields: {} })).ok).toBe(true);
+    // Écriture qui reste interdite : même compte, même session, refus lisible et rien n'est écrit (sonde après).
+    expect(await decision()).toBe('denied');
+    const avant = await nbProjets();
+    const write = await appel('access.createAccount', { name: 'Intrus' });
+    expect(write.ok).toBe(false);
+    expect(write.error?.code).toBe('FORBIDDEN');
+    expect(write.error?.message).toContain('le compte « Bob » n’a pas la permission');
+    expect(await decision()).toBe('denied');
+    expect(await nbProjets()).toBe(avant);
+    expect(avant).toBeGreaterThanOrEqual(1);
     if (secondVault) {
       await secondNav.getByRole('button', { name: 'Point de synchronisation', exact: true }).click();
       await expect(second.page.getByTestId('sync-node-state')).toHaveText(/^poste inscrit( depuis le .+)?$/);
