@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/p8c-sauvegarde-messages-rotation` (depuis `claude/scr-integration`, tête `641afe23`)
 - **UC** : UC-03
-- **État** : lancé le 2026-10-25 par ORCH (vague 15)
+- **État** : livré à la relecture (2026-10-25) — messages O-8 et O-11 affichés, essai du droit perdu ajouté ; pas de pull request
 - **Source** : `docs/chantiers/P8b-sauvegarde-branchement.md` (points ouverts), `docs/chantiers/SAV-sauvegarde-export.md` § 10 (O-8, O-9, O-11), `docs/DECISIONS.md` D-30
 - **Estimation** [H] : 2-3 h d'agent.
 
@@ -28,9 +28,15 @@ Le propriétaire a tranché le 2026-10-25 (D-30) : **O-8 « Garder + message »*
 
 2026-10-25 — Fiche écrite par ORCH (moment A). P8b est intégrée dans `claude/scr-integration` ; F7a (catalogue des droits `backup.schedule*`) tourne en parallèle sur `catalog.ts` et `tests/unit/access.test.ts`, aucun fichier commun.
 
+2026-10-25 — Lecture de la fiche, de P8b, de SAV § 10 et de D-30 ; le calcul à blanc est possible sans toucher au fichier d'état (la liste `files` y est déjà gardée) : pas d'arrêt.
+2026-10-25 — `previewRotation` (schedule.ts) + champs `frozenCount` / `listFullCount` de `ScheduleView` + messages dans la carte (BackupPage.tsx, backup.css).
+2026-10-25 — Essais d'intégration (gelées, liste de 200, droit perdu) ; e2e étendu ; typecheck, frontières, `tests/integration/backup*` (209) et `tests/unit-web/backup*` verts, e2e `sauvegarde-programmee` vert.
+2026-10-25 — Journal des contrats (CONTRACTS.md) ; poussé sur la branche.
+
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+- `docs/DECISIONS.md` D-30 (colonne « Où ») et `docs/chantiers/P8b-sauvegarde-branchement.md` (points ouverts : messages O-8/O-11 et droit `not-allowed`) disent encore « point ouvert » : à mettre à jour (fichiers non attribués à P8c).
+- Limite à connaître : le nombre « sorties de la liste de 200 » n'est pas gardé (pas de version 2 de l'état) ; l'écran dit donc « la liste suivie est de 200 », pas combien en sont déjà sorties.
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 

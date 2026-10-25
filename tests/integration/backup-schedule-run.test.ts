@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { VaultManager } from '../../src/backend/app/vault';
-import { SCHEDULE_FILE, SCHEDULE_DIR } from '../../src/backend/modules/backup/schedule-store';
+import { SCHEDULE_FILE, SCHEDULE_DIR, SCHEDULE_FILES_MAX } from '../../src/backend/modules/backup/schedule-store';
 import { runScheduleTick } from '../../src/backend/modules/backup/schedule';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -322,6 +322,124 @@ describe('équipe', () => {
     await expect(c.app.call('backup.scheduleRunNow')).rejects.toMatchObject({ code: 'VALIDATION' });
     // Le compte qui a programmé reprend la main : la sauvegarde manquée est faite.
     await c.app.call('access.selectAccount', { accountId: owner.id });
+    expect(await runScheduleTick(c.app)).toBe('ran');
+    expect(programmed(c.dest)).toHaveLength(1);
+  });
+});
+
+describe('messages de rotation à l’écran (D-30, O-8 et O-11)', () => {
+  type Raw = { workspaces: Record<string, { files: Array<Record<string, unknown>>; keep: number | null }> };
+  const edit = (c: Ctx, change: (e: Raw['workspaces'][string]) => void) => {
+    const data = JSON.parse(readFileSync(c.settingsFile, 'utf8')) as Raw;
+    for (const e of Object.values(data.workspaces)) change(e);
+    writeFileSync(c.settingsFile, JSON.stringify(data));
+  };
+
+  it('entrées gelées après une incohérence de dates : nombre exact à la lecture, rien écrit ni effacé, rotation inchangée', async () => {
+    const c = await setup();
+    await set(c, { keep: 2 });
+    for (let i = 0; i < 2; i++) {
+      c.clock.t += DAY;
+      expect(await runScheduleTick(c.app)).toBe('ran');
+    }
+    expect(await c.app.call('backup.scheduleGet')).not.toHaveProperty('frozenCount');
+    // La plus ancienne porte une date postérieure aux suivantes : elle est gelée (incohérence d'ordre).
+    edit(c, (e) => (e.files[0]!.createdAt = new Date(c.clock.t + 30 * DAY).toISOString()));
+    const before = readFileSync(c.settingsFile, 'utf8');
+    const names = files(c.dest);
+    const view = await c.app.call('backup.scheduleGet');
+    expect(view.frozenCount).toBe(1);
+    expect(view).not.toHaveProperty('listFullCount');
+    // Passage à blanc : ni écriture du réglage, ni effacement.
+    expect(readFileSync(c.settingsFile, 'utf8')).toBe(before);
+    expect(files(c.dest)).toEqual(names);
+    // La rotation ne change pas : la gelée n'est jamais effacée, les suivantes tournent.
+    for (let i = 0; i < 2; i++) {
+      c.clock.t += DAY;
+      expect(await runScheduleTick(c.app)).toBe('ran');
+    }
+    expect(programmed(c.dest)).toHaveLength(3);
+    expect((await c.app.call('backup.scheduleGet')).frozenCount).toBe(1);
+    // Sans rotation (tout garder), rien à dire.
+    await set(c, { keep: null, password: undefined });
+    expect(await c.app.call('backup.scheduleGet')).not.toHaveProperty('frozenCount');
+  });
+
+  it('liste de 200 atteinte avec « garder N » : le message porte le nombre exact ; pas en dessous ni sans N', async () => {
+    const c = await setup();
+    await set(c, { keep: 2 });
+    c.clock.t += DAY;
+    expect(await runScheduleTick(c.app)).toBe('ran');
+    const real = (JSON.parse(readFileSync(c.settingsFile, 'utf8')) as Raw);
+    const last = Object.values(real.workspaces)[0]!.files.at(-1)!;
+    const fill = (n: number) =>
+      edit(c, (e) => {
+        const old = Array.from({ length: n - 1 }, (_, i) => ({
+          ...last,
+          name: `ancienne-${i}.posbackup`,
+          createdAt: new Date(c.clock.t - (n + 5 - i) * DAY).toISOString(),
+          salt: `sel-${i}`,
+          noncePrefix: `nonce-${i}`,
+        }));
+        e.files = [...old, last];
+      });
+    fill(SCHEDULE_FILES_MAX - 1);
+    expect(await c.app.call('backup.scheduleGet')).not.toHaveProperty('listFullCount');
+    fill(SCHEDULE_FILES_MAX);
+    const view = await c.app.call('backup.scheduleGet');
+    expect(view.listFullCount).toBe(SCHEDULE_FILES_MAX);
+    expect(view).not.toHaveProperty('frozenCount');
+    edit(c, (e) => (e.keep = null));
+    expect(await c.app.call('backup.scheduleGet')).not.toHaveProperty('listFullCount');
+  });
+});
+
+describe('droit perdu (not-allowed)', () => {
+  it('le compte programmateur perd le droit de sauvegarder : état « suspendue », passage refusé, refus tracé une seule fois par heure', async () => {
+    const c = await setup();
+    const owner = (await c.app.call('access.enableTeam', { confirm: true })).currentAccount!;
+    const [adminRole] = await c.app.call('access.roles');
+    const carol = await c.app.call('access.createAccount', { name: 'Carol' });
+    const role = await c.app.call('access.createRole', { name: 'Programmeuse', fromRole: adminRole!.id });
+    await c.app.call('access.assign', { accountId: carol.id, roleId: role.id, scope: { kind: 'workspace' } });
+    await c.app.call('access.selectAccount', { accountId: carol.id });
+    await set(c);
+    c.clock.t += DAY;
+    expect(await c.app.call('backup.scheduleGet')).toMatchObject({ status: 'ready' });
+    // Le propriétaire retire à ce rôle le droit de créer des sauvegardes ; Carol garde la lecture et le lancement du réglage.
+    await c.app.call('access.selectAccount', { accountId: owner.id });
+    const cap = (method: string) => ({ grant: { kind: 'capability', method }, scope: { kind: 'workspace' } }) as const;
+    await c.app.call('access.updateRole', { id: role.id, rev: role.rev, permissions: [cap('backup.scheduleGet'), cap('backup.scheduleRunNow')] });
+    await c.app.call('access.selectAccount', { accountId: carol.id });
+    // Le contrôle du droit n'est refait qu'une fois par heure (le minuteur passe toutes les 5 minutes) : on compte ses appels.
+    const checks = vi.spyOn(c.app, 'checkAccess');
+    const asked = () => checks.mock.calls.filter((a) => a[0] === 'backup.create').length;
+    const view = await c.app.call('backup.scheduleGet');
+    expect(view).toMatchObject({ status: 'not-allowed' });
+    expect(view.statusMessage).toContain('pas le droit');
+    expect(await runScheduleTick(c.app)).toBe('idle');
+    await expect(c.app.call('backup.scheduleRunNow')).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect(programmed(c.dest)).toEqual([]);
+    const first = asked();
+    expect(first).toBe(1);
+    c.clock.t += 20 * MIN;
+    expect(await runScheduleTick(c.app)).toBe('idle');
+    expect(asked()).toBe(first);
+    c.clock.t += 61 * MIN;
+    expect(await runScheduleTick(c.app)).toBe('idle');
+    expect(asked()).toBe(first + 1);
+    // Le refus est inscrit au Journal (lu par le propriétaire), pas de sauvegarde.
+    await c.app.call('access.selectAccount', { accountId: owner.id });
+    const denials = (await c.app.call('history.list', { limit: 500 })).filter((e) => e.action === 'access.denied');
+    expect(denials.length).toBeGreaterThanOrEqual(1);
+    await c.app.call('access.selectAccount', { accountId: carol.id });
+    expect(programmed(c.dest)).toEqual([]);
+    // Le droit revient : la sauvegarde manquée est faite.
+    await c.app.call('access.selectAccount', { accountId: owner.id });
+    await c.app.call('access.updateRole', { id: role.id, rev: (await c.app.call('access.roles')).find((r) => r.id === role.id)!.rev, permissions: [{ grant: { kind: 'all' }, scope: { kind: 'workspace' } }] });
+    await c.app.call('access.selectAccount', { accountId: carol.id });
+    // Le refus mémorisé court jusqu'à la fin de l'heure, puis la sauvegarde manquée est faite.
+    c.clock.t += 61 * MIN;
     expect(await runScheduleTick(c.app)).toBe('ran');
     expect(programmed(c.dest)).toHaveLength(1);
   });

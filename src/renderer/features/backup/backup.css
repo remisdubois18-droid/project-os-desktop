@@ -144,6 +144,9 @@
 .backup-schedule-state {
   margin: 8px 0;
 }
+.backup-rotation-note {
+  margin: 8px 0;
+}
 .backup-fresh-banner {
   margin: 0 0 12px;
 }
