@@ -1,9 +1,11 @@
 /**
  * Version de méthode du projet et migration (UC-14) : impacts présentés avant toute modification,
  * correspondances d'états, pertes de valeurs à confirmer, retour arrière tant que rien n'a changé.
+ * Changement de méthode vers une copie (stu-T4, REV-ST-1) : les copies qui descendent de la méthode du projet (filiation
+ * `derivedFromKey`) sont proposées comme les autres versions ; jamais le retour vers un ancêtre.
  */
 import { useMemo, useState } from 'react';
-import type { MigrationPlan, Project } from '../../../core/contracts/entities';
+import type { MethodVersionSummary, MigrationPlan, Project } from '../../../core/contracts/entities';
 import { TRAIT_LABELS } from '../../../core/domain/method-model';
 import { compareSemver } from '../../../core/domain/semver';
 import { ApiError, call, toApiError } from '../../api/client';
@@ -22,11 +24,43 @@ const CHANGE_LABELS: Record<MigrationPlan['fields'][number]['change'], string> =
   formula_changed: 'Formule modifiée',
 };
 
-function MigrationDialog({ project, toVersion, onClose }: { project: Project; toVersion: string; onClose: () => void }) {
+/** Clés qui descendent de `key` par copies successives, d'après la filiation des méthodes de l'espace. */
+export function descendantKeys(methods: readonly MethodVersionSummary[], key: string): Set<string> {
+  const parent = new Map<string, string>();
+  for (const m of methods) if (m.derivedFromKey) parent.set(m.key, m.derivedFromKey);
+  const out = new Set<string>();
+  for (const k of parent.keys()) {
+    const seen = new Set<string>();
+    for (let p = parent.get(k); p && !seen.has(p); p = parent.get(p)) {
+      if (p === key) {
+        out.add(k);
+        break;
+      }
+      seen.add(p);
+    }
+  }
+  return out;
+}
+
+/** Méthode cible d'une migration : même clé (nouvelle version) ou copie descendante. */
+interface Target {
+  key: string;
+  version: string;
+  name: string;
+}
+
+function MigrationDialog({ project, target, onClose }: { project: Project; target: Target; onClose: () => void }) {
   const toast = useToast();
-  const plan = useQuery(() => call('projects.migrationPlan', { id: project.id, toVersion }), [project.id, toVersion]);
-  // Impact documentaire (demande D-3) : modèles publiés dont une correspondance casse dans la version cible.
-  const documents = useQuery(() => call('documents.checkMethodVersion', { methodKey: project.methodKey, version: toVersion }), [project.methodKey, toVersion]);
+  const toVersion = target.version;
+  const switching = target.key !== project.methodKey;
+  const keyParam = switching ? { toKey: target.key } : {};
+  const plan = useQuery(() => call('projects.migrationPlan', { id: project.id, toVersion, ...keyParam }), [project.id, toVersion, target.key]);
+  // Impact documentaire (demande D-3) : modèles publiés dont une correspondance casse dans la version cible. Après un
+  // changement de méthode, les modèles de l'ancienne méthode ne servent plus à ce projet (limite, demande STU-5 b à SD).
+  const documents = useQuery(
+    () => (switching ? Promise.resolve([]) : call('documents.checkMethodVersion', { methodKey: project.methodKey, version: toVersion })),
+    [project.methodKey, toVersion, switching],
+  );
   const [mappings, setMappings] = useState<Record<string, Record<string, string>>>({});
   const [acceptLoss, setAcceptLoss] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
@@ -43,8 +77,8 @@ function MigrationDialog({ project, toVersion, onClose }: { project: Project; to
     setBusy(true);
     setError(null);
     try {
-      await call('projects.migrate', { id: project.id, rev: project.rev, toVersion, stateMappings: effective, acceptDataLoss: acceptLoss });
-      toast.success(`Projet migré vers la version ${toVersion}`);
+      await call('projects.migrate', { id: project.id, rev: project.rev, toVersion, ...keyParam, stateMappings: effective, acceptDataLoss: acceptLoss });
+      toast.success(switching ? `Projet passé à « ${target.name} » v${toVersion}` : `Projet migré vers la version ${toVersion}`);
       onClose();
     } catch (e) {
       setError(toApiError(e));
@@ -55,14 +89,14 @@ function MigrationDialog({ project, toVersion, onClose }: { project: Project; to
 
   return (
     <Modal
-      title={`Migration vers la version ${toVersion}`}
+      title={switching ? `Changement de méthode vers « ${target.name} » v${toVersion}` : `Migration vers la version ${toVersion}`}
       onClose={onClose}
       wide
       footer={
         <>
           <Button onClick={onClose}>Annuler</Button>
           <Button variant="primary" disabled={busy || !p || p.blocking.length > 0 || (p.dataLoss.length > 0 && !acceptLoss)} onClick={() => void migrate()}>
-            Migrer vers la version {toVersion}
+            {switching ? `Passer à « ${target.name} » v${toVersion}` : `Migrer vers la version ${toVersion}`}
           </Button>
         </>
       }
@@ -72,9 +106,24 @@ function MigrationDialog({ project, toVersion, onClose }: { project: Project; to
       {p && (
         <div className="migration-plan">
           <p>
-            Le projet passe de la version <strong>{p.fromVersion}</strong> à la version <strong>{p.toVersion}</strong> ({plural(p.itemCount, 'élément', 'éléments')}). Rien n’est modifié
-            tant que vous ne confirmez pas ; un retour arrière reste possible tant que le projet n’a pas été modifié.
+            {switching ? (
+              <>
+                Le projet change de méthode : de la version <strong>{p.fromVersion}</strong> de sa méthode actuelle à la version{' '}
+                <strong>{p.toVersion}</strong> de « {target.name} », une copie de sa méthode ({plural(p.itemCount, 'élément', 'éléments')}).
+              </>
+            ) : (
+              <>
+                Le projet passe de la version <strong>{p.fromVersion}</strong> à la version <strong>{p.toVersion}</strong> ({plural(p.itemCount, 'élément', 'éléments')}).
+              </>
+            )}{' '}
+            Rien n’est modifié tant que vous ne confirmez pas ; un retour arrière reste possible tant que le projet n’a pas été modifié.
           </p>
+          {switching && (
+            <p className="banner banner-warning" role="note" data-migration="modeles">
+              Les modèles de documents de la méthode actuelle ne pourront plus servir à ce projet après le changement (les documents
+              déjà générés ne changent pas). Les éléments du projet, leurs valeurs et leur historique sont gardés.
+            </p>
+          )}
           {p.blocking.length > 0 && <ErrorBanner error={{ message: 'Migration impossible en l’état :' }} />}
           {p.blocking.length > 0 && (
             <ul className="reasons">
@@ -213,17 +262,29 @@ function MigrationDialog({ project, toVersion, onClose }: { project: Project; to
 export function MigrationPanel({ project, methodName }: { project: Project; methodName: string }) {
   const toast = useToast();
   const concerns = (n: { projectId: string | null; entityKind: string }[]) => n.some((x) => x.projectId === project.id || x.entityKind === 'method');
-  const versions = useQuery(() => call('methods.list'), [], (n) => n.some((x) => x.entityKind === 'method'));
+  // Brouillons compris : une copie faite depuis un brouillon garde sa filiation (même règle que le noyau, `ancestorsOf`).
+  const versions = useQuery(() => call('methods.list', { includeDrafts: true }), [], (n) => n.some((x) => x.entityKind === 'method'));
   const migrations = useQuery(() => call('projects.migrations', { id: project.id }), [project.id], concerns);
-  const [target, setTarget] = useState<string | null>(null);
+  const [target, setTarget] = useState<Target | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const others = (versions.data ?? [])
     .filter((m) => m.key === project.methodKey && m.status === 'published' && m.version !== project.methodVersion)
     .sort((a, b) => compareSemver(b.version, a.version));
   const newer = others.filter((m) => compareSemver(m.version, project.methodVersion) > 0);
+  // Copies descendantes (stu-T4) : la version publiée la plus récente de chacune qui porte elle-même la filiation (une version
+  // importée sous la clé d'une copie n'en a pas : jamais proposée, comme au noyau).
+  const descendants = descendantKeys(versions.data ?? [], project.methodKey);
+  const copies = [...descendants]
+    .map((key) =>
+      (versions.data ?? []).filter((m) => m.key === key && m.status === 'published' && m.derivedFromKey).sort((a, b) => compareSemver(b.version, a.version))[0],
+    )
+    .filter((m): m is MethodVersionSummary => m !== undefined)
+    .sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+  const nameOf = (key: string) => (versions.data ?? []).find((m) => m.key === key)?.name ?? key;
 
-  const revert = async (migrationId: string, from: string) => {
-    if (!window.confirm(`Revenir à la version ${from} de la méthode ? Les éléments reprendront leurs valeurs d’avant la migration.`)) return;
+  const revert = async (migrationId: string, from: string, fromName: string | null) => {
+    const what = fromName ? `à « ${fromName} » v${from}` : `à la version ${from} de la méthode`;
+    if (!window.confirm(`Revenir ${what} ? Les éléments reprendront leurs valeurs d’avant la migration.`)) return;
     setError(null);
     try {
       await call('projects.revertMigration', { id: project.id, rev: project.rev, migrationId });
@@ -247,12 +308,31 @@ export function MigrationPanel({ project, methodName }: { project: Project; meth
             <li key={m.version}>
               Version {m.version}
               {compareSemver(m.version, project.methodVersion) > 0 ? <Badge tone="info">plus récente</Badge> : <Badge>antérieure</Badge>}
-              <Button size="sm" onClick={() => setTarget(m.version)}>
+              <Button size="sm" onClick={() => setTarget({ key: m.key, version: m.version, name: m.name })}>
                 Examiner la migration vers {m.version}
               </Button>
             </li>
           ))}
         </ul>
+      )}
+      {project.status === 'active' && copies.length > 0 && (
+        <>
+          <h3>Changer pour une copie de cette méthode</h3>
+          <p className="small muted">
+            Copies faites dans cet espace à partir de la méthode du projet, éventuellement retouchées : le projet peut y passer en gardant ses
+            éléments. Le retour vers la méthode d’origine se fait seulement par « Annuler la migration », tant que rien n’a changé.
+          </p>
+          <ul className="migration-targets" aria-label="Copies de la méthode du projet">
+            {copies.map((m) => (
+              <li key={m.key} data-copy={m.key}>
+                {m.name} <Badge>v{m.version}</Badge>
+                <Button size="sm" onClick={() => setTarget({ key: m.key, version: m.version, name: m.name })}>
+                  Examiner le passage à « {m.name} »
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
       {migrations.data && migrations.data.length > 0 && (
         <>
@@ -260,10 +340,11 @@ export function MigrationPanel({ project, methodName }: { project: Project; meth
           <ul className="migration-history">
             {migrations.data.map((m) => (
               <li key={m.id}>
-                {formatDateTime(m.at)} · {m.fromVersion} → {m.toVersion} · {m.by}
+                {formatDateTime(m.at)} ·{' '}
+                {m.fromKey !== m.toKey ? `« ${nameOf(m.fromKey)} » v${m.fromVersion} → « ${nameOf(m.toKey)} » v${m.toVersion}` : `${m.fromVersion} → ${m.toVersion}`} · {m.by}
                 {m.revertedAt && <span className="muted"> · annulée le {formatDateTime(m.revertedAt)} par {m.revertedBy}</span>}
                 {m.revertible && (
-                  <Button size="sm" variant="ghost" onClick={() => void revert(m.id, m.fromVersion)}>
+                  <Button size="sm" variant="ghost" onClick={() => void revert(m.id, m.fromVersion, m.fromKey !== m.toKey ? nameOf(m.fromKey) : null)}>
                     Annuler la migration
                   </Button>
                 )}
@@ -272,7 +353,7 @@ export function MigrationPanel({ project, methodName }: { project: Project; meth
           </ul>
         </>
       )}
-      {target && <MigrationDialog project={project} toVersion={target} onClose={() => setTarget(null)} />}
+      {target && <MigrationDialog project={project} target={target} onClose={() => setTarget(null)} />}
     </section>
   );
 }

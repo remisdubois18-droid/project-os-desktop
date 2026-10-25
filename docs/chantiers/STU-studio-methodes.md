@@ -361,6 +361,9 @@ création, chez U) ; stu-T2 (après le contrat de la grille, comme le veut le pl
 - Fichiers : `methods.ts` (file `core/**`), `contracts/api/core.ts`, `features/studio/DraftEditor.tsx` (avec AP T11 :
   même fichier et même appel, demande STU-9) ; essais `tests/integration/stu-brouillon-conflit.test.ts` (un poste, puis
   deux points simulés hors ligne), `tests/e2e/stu-brouillon-conflit.spec.ts`.
+- **Découpage (2026-10-25, demande STU-20)** : `stu-T5a` (partie sur un poste : contrat `baseChecksum`, contrôle du noyau
+  levé au rejeu, choix à l'écran) prend le rang de `stu-T5` dans la file `core/**` ; `stu-T5b` (conflit entre deux PC,
+  publication connectée) attend STU-5 c et d chez SD et ne touche pas ces fichiers avant leur réponse.
 
 ### stu-T6 — Partage en équipe (REV-ST-3 d) — 3 à 4 h, 1 cycle
 
@@ -442,6 +445,8 @@ si R et COORD l'acceptent) ; lignes nouvelles : `UC04.methodes-pretes`, `UC04.el
 | STU-11 | accepté en partie : report dans `DECISIONS.md` fait ; `QUESTIONS.md` et `ECHELLES.md` reportés (REP §1.12) | Reporter dans `DECISIONS.md` (et `QUESTIONS.md`, canal unique P-10) les réponses Q-STU-1 à Q-STU-7 avec le texte des questions (annexe A) ; noter leurs effets : écart au plan (avis juridique avant construction), dérogation à R-06 pour les méthodes prêtes à l'emploi, précision de REV-RE-5 c ; faire mettre à jour `ERGO.echelles-seuils` et le statut de `docs/ergonomie/ECHELLES.md` (U ou coordination) | avant le moment A |
 | STU-12 | transmis à SD (REP §1.13) | Placer dans la file de SD les demandes STU-5 b (dépendance dure de stu-T4) et STU-5 c | fin de T4, partie équipe de T5 |
 | STU-14 | nouvelle (moment A de stu-T3b) | Tour de file `docs/guide/**` pour la section « Méthodes prêtes à l'emploi » étendue aux huit méthodes (stu-T3b) ; à défaut, intégrer stu-T3b sans la section du guide (texte gardé dans la fiche) | intégration de stu-T3b |
+| STU-20 | nouvelle (moment A de stu-T5a, 2026-10-25) | (1) Découpage de stu-T5 : `stu-T5a` (un poste, `UC13.brouillon-conflit` partie poste) prend le rang de `stu-T5` dans la file `core/**` (registre l. 605) et dans celle de `DraftEditor.tsx` (l. 607 ; `ap-T11` intégrée, sans commit en attente) ; `stu-T5b` (entre deux PC, publication connectée) attend STU-5 c/d chez SD ; le code de stu-T5a ne dépend pas de stu-T4 (vérifié par la relecture : `git apply --check` sur `5f80c27d^`, seul le journal de la fiche diffère) : l'intégrer après stu-T4 si celle-ci l'est, ou seule sinon ; (2) contrat : `baseChecksum` facultatif (64 caractères hexadécimaux) sur `methods.updateDraft`, ajout additif ; CONFLICT avec `details.currentChecksum` seul ; la valeur est retirée des paramètres par le gestionnaire avant toute écriture, donc jamais captée ni répliquée (aucune contrainte de mise à niveau) ; ligne de `docs/CONTRACTS.md` à écrire par la coordination ; un mécanisme déclaratif « paramètre local, non capté » dans la politique de capture serait plus propre (proposition, décision de la coordination) ; (3) signalement au responsable des droits (SEC ou PIL) : `methods.createDraft({ from })` rend le contenu d'un brouillon à un compte qui ne peut pas le lire (antérieur à stu-T5a, relecture F5) ; (4) cas versé à STU-5 c (SD) : deux PC qui modifient le même brouillon gardent des versions différentes (le dernier à écrire rejoue l'écriture reçue de l'autre), essai `stu-brouillon-conflit.test.ts` | intégration de stu-T5a |
+| STU-19 | nouvelle (2026-10-25) | PIL-V intégrée (`access/service.ts`, `FULL_VIEW_WRITES`) : ajouter `projects.migrate` et `projects.revertMigration` à la liste (« changer la méthode ou la version du projet demande de voir tous ses éléments », REV-DR-8, fiche §4 stu-T4) ; une ligne dans un fichier de la file d'`access/service.ts` (PIL ou coordination) ; STU fournit l'essai `tests/integration/stu-migration-copie.test.ts` à étendre | fin de stu-T4 (droit) |
 | STU-18 | nouvelle (moment A de stu-T4, 2026-10-25) | (1) Ordre : confirmer STU-17 (T2a au rang de T2) ou déroger pour placer stu-T4 avant stu-T2b ; (2) file `core/**` : confirmer que `uc08-ACCEPT` ne touche pas `core/{methods,project-migration,migrations,handlers,phases,projects}.ts`, et placer le passage de stu-T7 (STU-16 (1)) avant stu-T4 ; ordre proposé : ACCEPT (si chevauchement) → passage de T7 → T4 → T5 → `uc08-G1c` ; (3) réserver la migration `core.0011_method_derivation` (colonne `derived_from_key`, figée sur une version publiée par le déclencheur `method_versions_immutable`) ; `migrations-frozen.test.ts` reste à la coordination (`INTEGRATED` et `INTEGRATED_READS`) ; (4) tranche de contrat `stu-C2` (`toKey` sur `projects.migrationPlan` / `projects.migrate`, filiation dans `MethodVersionSummary`) dans la file des contrats, ligne de `docs/CONTRACTS.md` ; (5) avis de SD (sans passage de fichier) sur le rattrapage de la filiation depuis `events` (tronquée ou réduite) et l'empreinte des tables ; (6) le droit « voir tout le projet » attend PIL-V et le contrat D-SEC-4 : stu-T4 sera construite sans lui et le signalera | lancement de stu-T4 |
 | STU-17 | nouvelle (moment A de stu-T2a, 2026-10-24) | Découpage de stu-T2 : `stu-T2a` (case « Exporter sans mon nom », `PackDialogs.tsx` seul, ligne `UC13.export-anonyme`) prend le rang de `stu-T2` (registre l. 604) ; `stu-T2b` (boutons selon les droits, ligne `UC13.boutons-droits`) garde ce rang avec les passages G et P (l. 611) et la condition du contrat de la grille | intégration de stu-T2a |
 | STU-16 | nouvelle (moment A de stu-T7, 2026-10-24) | (1) Inscrire stu-T7 dans la file `core/**` (registre l. 603) pour brancher `starterBlockIssues` dans `moduleBlockIssues` (`core/methods.ts:179` : validation au Studio, avertissement à l'import, refus à la publication), et la placer par rapport à `uc08-ACCEPT` ; (2) tour dans la file `docs/guide/**` (le guide dit « un projet démarre vide ») ; (3) confirmer O-STU-10 avant l'intégration de stu-T3b et de stu-T7 | branchement du contrôle ; intégration de T7 |
@@ -632,6 +637,47 @@ Verdict : « approuvable après corrections », 1 moyen et 5 faibles.
 | 4 accords et message de refus | singulier et pluriel de l'éditeur, « Aucun élément de départ » dans la bibliothèque ; refus « Les éléments de départ contiennent des erreurs… » quand seuls eux sont en cause |
 | 5 doublon défensif | boucle des validateurs de modules : `starter` sauté |
 | 6 navigation vers une valeur interdite | carte de l'élément identifiée (`studio-modules-starter-items-<i>`) |
+
+### Relecture hostile du code de stu-T4 (2026-10-25, sur `73f31266`)
+
+Verdict : « approuvable après corrections », 3 majeurs et 7 mineurs (sondes).
+
+| Constat | Suite |
+|---|---|
+| M1 rattrapage de 0011 : mauvaise source pour une clé réutilisée | rattrapage version par version (égalité exacte, index `events_entity`, dernier `draft_created`) ; héritage seulement par une nouvelle version de la même clé ; essai (clé réutilisée, version importée) |
+| M2 version importée sous la clé d'une copie proposée et acceptée | la version cible doit porter elle-même la filiation (noyau `targetKey`, écran par version) ; essai |
+| M3 état des phases incohérent après passage, annulation, nouveau passage | état des phases (`project_phases`) dans l'instantané, rendu à l'annulation ; essai du scénario exact (échoue avec l'ancien code, vérifié) |
+| m4 brouillon intermédiaire : écran et noyau en désaccord | écran : filiation calculée brouillons compris ; limite : un brouillon intermédiaire supprimé rompt la filiation (noyau et écran refusent alors) |
+| m5 messages qui ne nomment pas la méthode | plan (type ou phase absents de « la méthode « … » v… ») et version dépréciée nommés ; **non fait** : textes de l'historique (`history-text.ts`, zone U : « Version de méthode a → b ») |
+| m6 modèles de documents touchés non listés | **limite** : avertissement générique seulement (la liste des modèles d'une méthode relève des documents, zone SD ; à reprendre avec la réponse à STU-5 b) |
+| m7 performance de 0011 | réglée par M1 (égalité exacte, index) |
+| m8 `role_assignments` hors plan et instantané | **limite** (déjà vraie pour une migration de version) : un rôle retiré par la copie reste attribué |
+| m9 essais manquants | ajoutés : valeurs perdues confirmées, version importée refusée, phases (deux scénarios), annulation répliquée et nouveau passage en équipe, lignes répliquées identiques sur A, B et le point (hors horodatages et `event_seq`, voir ci-dessous). Non fait : lecteur partiel (PIL-V, accepté) |
+| m10 limites | gardées (STU-5 b, tableau de bord personnel, O-STU-13, O-STU-2) |
+
+Constat incident, antérieur à stu-T4, pour SD : au rejeu, l'heure d'écriture (`created_at`, `published_at`, `at`) d'une
+version de méthode ou d'une migration peut différer d'une milliseconde entre postes et point, et `project_migrations.event_seq`
+est le numéro local du journal de chaque base : `replicatedFingerprints` diffère donc sur `method_versions` et
+`project_migrations` même sans stu-T4 (essai d'équipe de stu-T4 : comparaison hors de ces colonnes).
+
+### Relecture hostile du code de stu-T5a (2026-10-25, sur `21b07966`)
+
+| Id | Gravité | Constat | Suite |
+|---|---|---|---|
+| F1 | majeur | `baseChecksum` capté dans l'opération : un poste plus ancien la refuse, puis publie son ancien brouillon (même version publiée, deux contenus) | corrigé : retiré des paramètres par le gestionnaire avant toute écriture, jamais capté ; essai sur `sync_ops.params` (mutation vérifiée) ; STU-20 (2) |
+| F2 | majeur | « Publier… » sans modification locale publiait la version enregistrée ailleurs, jamais vue à l'écran | corrigé : relecture et comparaison de l'empreinte à l'ouverture et à la confirmation, choix ouvert sinon ; e2e (mutation vérifiée) ; course résiduelle entre relecture et publication (`baseChecksum` sur `methods.publish` : stu-T5b) |
+| F3 | majeur | Guide et essai affirmaient la convergence entre deux PC ; le dernier PC à écrire garde sa version | corrigé : limite écrite dans le guide et la fiche, assertion de la limite dans l'essai, cas versé à STU-5 c (STU-20 (4)) |
+| F4 | mineur | Sur un poste, rien ne modifie aujourd'hui un brouillon ouvert (instance unique, verrou, synchronisation à la demande) | texte : protection préventive (guide, e2e) ; l'e2e simule l'écriture par le pont, ce n'est pas un parcours réel |
+| F5 | mineur | `details.current` rendait le contenu sans contrôle de lecture | corrigé : `currentChecksum` seul, l'écran relit par `methods.get` ; fuite antérieure par `createDraft({from})` signalée (STU-20 (3)) |
+| F6 | mineur | Copie en deux appels : brouillon orphelin en cas d'échec, erreur cachée derrière la fenêtre | corrigé : brouillon retiré au mieux, erreur affichée dans la fenêtre |
+| F7 | mineur | « celui-ci reprend l'autre version » ambigu | corrigé : « le brouillon ouvert ici reprend l'autre version », libellé complet |
+| F8 | remarque | « Décider plus tard » non décrit | corrigé (fenêtre et guide) |
+| F9 | remarque | Deux messages après une copie | corrigé : un seul message ; pas de lien vers le nouveau brouillon (catalogue) |
+| F10 | remarque | Brouillon publié ou supprimé ailleurs : pas de copie proposée | reporté à stu-T5b |
+| F11 | remarque | Brouillon `pret.*` (rejeu d'un poste ancien) : copie non « nouvelle version » | corrigé : bouton de copie absent pour une clé `pret.` |
+| F12 | remarque | Essais incomplets (prendre, plus tard, publication, lecture de B) | corrigé sauf « Décider plus tard » (sondé par la relecture, P2) |
+| F13 | remarque | Verdict de l'outil absent du journal | corrigé |
+| F14 | remarque | Ordre de la file : stu-T4 avant stu-T5 | STU-20 (1) |
 
 ## Annexe A — Questions posées au propriétaire le 2026-10-23 et réponses (mot pour mot)
 
@@ -938,3 +984,53 @@ Posées par la session STU (outil de question à choix), options recommandées e
   6 112 réussis ; 7 échecs du lecteur ONE (environnement). E2e `migration`, `phases`, `module-data`, `opening-progress`,
   `finance-capacity-unit`, `sync-capacites` : 11/11. Ligne de `docs/CONTRACTS.md` proposée plus haut (révisée). O-STU-13 à décider
   avec SD avant l'intégration de stu-T4.
+- 2026-10-25 : **stu-T4 construite** (moment A du 2026-10-25, STU-18 accepté). Noyau : migration `core.0011_method_derivation`
+  (réservée) ; filiation écrite à la copie et héritée par une nouvelle version (`methods.ts`, `ancestorsOf`) ; `toKey` traité par
+  `project-migration.ts` (plan, migration, annulation qui rend clé, version et phase, état des phases resynchronisé) ; garde de
+  stu-C2 retirée (`handlers.ts`). Écran : `MigrationPanel.tsx` (passage C-3, zone U) : « Changer pour une copie de cette
+  méthode », dialogue qui nomme la méthode et avertit pour les modèles de documents, historique avec les deux méthodes. Guide :
+  page 03 (tour accordé). Essais : `tests/integration/stu-migration-copie.test.ts` (4, dont équipe : lignes identiques sur A, B et
+  le point), `tests/unit/stu-migration-0011.test.ts` (rattrapage, joker « _ », immuabilité, migrations existantes),
+  `tests/e2e/stu-migration-copie.spec.ts` ; `migration.spec.ts` vert. **Limites** : droit « voir tout le projet » non appliqué
+  (PIL-V, D-SEC-4 ; accepté) ; modèles de documents de l'ancienne méthode inutilisables après le passage (STU-5 b chez SD : la
+  tranche n'est pas déclarée finie sans sa réponse) ; tableau de bord personnel non reporté vers la nouvelle clé
+  (`usePreferences.ts` non modifié : à faire avec U) ; copie importée d'un autre espace non proposée (O-STU-7) ; poste plus
+  ancien que le point (O-STU-13) ; rattrapage de la filiation impossible sur un journal tronqué ou réduit (O-STU-2 ; avis de SD
+  demandé).
+- 2026-10-25 : relecture hostile du code de stu-T4 (agent Opus 5.5, xhigh, lecture seule, sondes) : approuvable après
+  corrections ; suites au §10 ; constat incident pour SD (horodatages et `event_seq` au rejeu).
+- 2026-10-25 04:04Z : message de la coordination : **stu-C2 intégrée** (et stu-T7-b), file `core/**` confirmée (UC08 : `uc08-ACCEPT`
+  hors de cette rangée). Assemblage `1079ea7f` fusionné (`698f99ff`) sans conflit ; PIL-V y est intégrée (`FULL_VIEW_WRITES`) :
+  demande STU-19 pour y ranger la migration de projet.
+
+- 2026-10-25 : **stu-T4 livrée sur la branche, non déclarée finie** (commits `eb93892a`, `73f31266`, `9f26e0c3`, fusion
+  `698f99ff` et ce commit de livraison). REV-ST-1 (UC-14) : passage d'un projet à une copie de sa méthode. Migration
+  `core.0011_method_derivation` (réservée ; la coordination la fige). Vérifications sur l'état fusionné : `npm run check` :
+  typage, frontières, chevauchements conformes ; 6 162 réussis ; 7 échecs du lecteur ONE (environnement) et 1 dépassement de
+  délai sous charge de `tests/unit/controle-chevauchements-portee.test.ts` (seul : 4/4, trois fois). E2e entière (avant fusion) :
+  160 réussis, 5 ignorés, 1 échec connu `documents-one` ; e2e ciblés après corrections : 8/8. **Non finie** : réponse de SD
+  à STU-5 b (modèles de documents) ; droit « voir tout le projet » (demande STU-19, PIL-V désormais intégrée) ; tableau de bord
+  personnel (U) ; O-STU-13. Jamais essayé par une personne ni sous Windows (O-STU-5). Ligne de `docs/CONTRACTS.md` : celle de
+  stu-C2 (aucun changement de contrat dans stu-T4).
+
+- 2026-10-25 : **moment A de stu-T5a** (« brouillon jamais écrasé », partie sur un poste). Assemblage `1079ea7f` déjà fusionné ;
+  `check-overlaps --chantier STU --base origin/claude/cool-curie-c6snmd` : 0 bloquant, 45 « à examiner » (attributions déjà
+  connues : R, S, U, G, responsabilités de la coordination sur les fichiers de la file) ; aucune branche non intégrée (UC08, SEC,
+  PIL, AP, SD) ne modifie `core/methods.ts`, `core/handlers.ts`, `contracts/api/core.ts` ni `DraftEditor.tsx` ; aucune autre
+  implémentation de `baseChecksum` dans les branches (`git log --all -S baseChecksum`). Ligne `UC13.brouillon-conflit` (STU,
+  prévu). Demande STU-20 (découpage, contrat, règle du point d'abord).
+  Verdict de l'outil : « vérification incomplète » (branches `codex/*` introuvables, branches sans base commune), comme aux
+  moments A précédents ; revue humaine du comportement faite (ci-dessus) et relecture hostile indépendante (ci-dessous).
+- 2026-10-25 : relecture hostile du code de stu-T5a (agent Opus 5.5, xhigh, lecture seule, sondes) sur `21b07966` :
+  « approuvable après corrections » ; suites au §10.
+- 2026-10-25 : **stu-T5a livrée sur la branche, non intégrée** (commits `21b07966`, `9c71a15c` et ce commit de livraison).
+  REV-ST-3 e, partie sur un poste (UC-13) : `baseChecksum` facultatif sur `methods.updateDraft` (jamais capté), refus
+  CONFLICT avec l'empreinte seule, fenêtre « Brouillon modifié ailleurs » (garder, prendre, copier, plus tard), publication
+  protégée. Vérifications sur `9c71a15c` : `npm run check` : typage, frontières, chevauchements conformes ; 6 166 réussis ;
+  7 échecs du lecteur ONE (environnement, connus). E2e entière : 162 réussis, 5 ignorés, 1 échec connu `documents-one`.
+  Mutations vérifiées : contrôle retiré, exemption au rejeu retirée, retrait du paramètre capté, empreinte non envoyée par
+  l'écran, relecture avant publication retirée : chacune fait échouer un essai. **Limites** : entre deux PC, aucun choix et
+  versions divergentes possibles (STU-5 c, stu-T5b) ; course résiduelle entre la relecture et `methods.publish` ; sur un
+  poste, la protection est préventive (aucun parcours d'écran ne modifie aujourd'hui un brouillon ouvert) ; jamais essayé
+  par une personne ni sous Windows (O-STU-5). Demande STU-20 (découpage, ligne de `docs/CONTRACTS.md`, signalement de
+  `createDraft({from})`).

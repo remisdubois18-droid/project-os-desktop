@@ -243,6 +243,8 @@ const INTEGRATED: Record<string, string> = {
   'access.0002_station_settings': '98793e21edb05fd8d2f3316dffdc6598ed51367e0e6166653d5992ec56a51f27',
   'recordings.0009_audio_purge': 'd187898b75bc29d7c6a12844dc4c33d13004a5bbb709227c6ee157d8dc50ca84',
   'sync.0016_recovery': '920d48eddf434473acce014947aba6eb0fd2a2a8bdc19918d589f1790894b998',
+  // Moment C de la coordination (2026-10-25, 05:34Z) : stu-T4 (migration réservée par REP-20261025-POINT-0158 §3).
+  'core.0011_method_derivation': '32ad2226eabffbe4ba252b3a6b380d4c6767d1ca52242b85548659713b34f526',
 };
 
 /**
@@ -285,6 +287,8 @@ const INTEGRATED_SOURCES: Record<string, string> = {
   'access.0002_station_settings': '2413374ef6760de007727dc38e629b1e40efd22f601feacd378e39fbb4c5bd2e',
   'recordings.0009_audio_purge': 'f527a1ea706de888924156b732a600878b0906bacf95c0d1d759b9df3a3ff028',
   'sync.0016_recovery': '0317ca6e743c9c1b5c072b688039a7b95aa9a8a59cdcea1e55cded2028b28baf',
+  // Moment C de la coordination (2026-10-25, 05:34Z) : stu-T4 (migration réservée par REP-20261025-POINT-0158 §3).
+  'core.0011_method_derivation': '5be94e134224380d02037179c6ee693f4b74750576d8639ea38e69ca36cbdf58',
 };
 
 /**
