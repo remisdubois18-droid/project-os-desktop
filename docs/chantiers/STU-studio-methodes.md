@@ -371,6 +371,12 @@ création, chez U) ; stu-T2 (après le contrat de la grille, comme le veut le pl
 - Limite : une méthode apportée par une extension passe par `studio.importPack` (`extensions/service.ts:779`, zone SEC) et
   reste sur le poste ; écrite comme limite de REV-ST-3 d, demande STU-9.
 - Essai : `tests/integration/stu-partage-import.test.ts` : pack importé sur A, méthode reçue par B, projet créé sur B accepté.
+- Droits (construction, relecture du code) : `methods.importDefinition` relève du groupe « Méthodes », `studio.importPack` du
+  groupe « Studio ». Un compte qui n'a que le second importe par `studio.importPack` : la méthode reste sur ce poste, et
+  l'écran le dit avant et après l'import (aucune régression ; STU-15 (4) reste à trancher avec STU-4).
+- Limites : une opération de plus de 4 Mio reste sur le poste (motif « trop volumineuse »), alors qu'un pack peut peser
+  jusqu'à 5 Mio (seul un pack compact près de la limite est concerné) ; une même clé et version importée ailleurs avec un autre
+  contenu est refusée au point (liste des refus, dossier de récupération) et l'équipe garde deux contenus (comme O-STU-8).
 
 ## Fichiers attribués (§5)
 
@@ -590,6 +596,21 @@ Verdict : « approuvable après corrections », aucun bloquant, 3 majeurs et 8 m
 | m6 définition relue pendant l'étape 3 | définition figée au moment de `projects.create` |
 | m7 « Enregistrer et fermer » saute l'étape 3 | non proposé quand la méthode a des éléments de départ |
 | m8 essais et accessibilité | libellé « <champ> — <élément> » ; bandeau d'erreur de l'éditeur sans `role="alert"` ; types exigeant une référence non proposés ; e2e « date manquante », « Échap » ; guide modifié en attente du tour STU-16 (2) : à retirer de l'intégration si le tour n'est pas accordé. Non couverts par un essai : droits `no`/`partial` à l'écran (mêmes fonctions que les autres écrans), réessai à l'écran (couvert en intégration) |
+
+### Relecture hostile du code de stu-T6 (2026-10-25, sur `12420855`)
+
+Verdict : « approuvable après corrections », 1 majeur et 7 mineurs.
+
+| Constat | Suite |
+|---|---|
+| M1 compte limité au groupe Studio : import refusé (régression) | droit lu à l'ouverture (`isAllowed('methods.importDefinition')`) ; sans lui, repli sur `studio.importPack`, avec un bandeau avant l'import et « sur ce poste seulement, non partagée » après ; essai d'intégration du compte limité |
+| m2 message « onglet Modules » faux | « configurations de modules à revoir (signalées dans les projets et dans une copie de la méthode) » |
+| m3 taille 4 à 5 Mio | limite écrite (§4 stu-T6) |
+| m4 refus au point d'un contenu différent | limite écrite (§4 stu-T6, comme O-STU-8) |
+| m5 définition renvoyée pour un pack invalide | renvoyée seulement sans erreur ; essai |
+| m6 phrase du contrat trompeuse | « facultative par précaution : l'écran sait s'en passer » |
+| m7 essais fragiles | e2e : `sync.journal` au lieu de la table interne ; renvoi seulement pour le motif `not-registered` ; intégration : cas « déjà présente », « réservé », pack invalide, compte limité. Non fait : `try/finally` de l'e2e (nettoyage en cas d'échec seulement) |
+| m8 « alerte(s) » hors du diff | inchangé (antérieur, hors tranche) |
 
 ## Annexe A — Questions posées au propriétaire le 2026-10-23 et réponses (mot pour mot)
 
@@ -833,4 +854,5 @@ Posées par la session STU (outil de question à choix), options recommandées e
   studio.readPack (PackPreview), pour un import par methods.importDefinition au premier niveau, capté et répliqué | même version ;
   une version plus ancienne ne renvoie pas le champ et l'écran retombe sur studio.importPack |`. Rappel : la ligne de stu-C1
   (method.ts, bloc modules.starter) manque toujours (STU-15 (3)).
+- 2026-10-25 : relecture hostile du code de stu-T6 (agent Opus 5.5, high, lecture seule) : approuvable après corrections ; suites au §10.
 
