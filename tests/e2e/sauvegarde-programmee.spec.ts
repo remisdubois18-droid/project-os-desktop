@@ -82,6 +82,19 @@ test('réglage → passage forcé → fichier chiffré → bandeau après 7 jour
     await expect(bandeau).toContainText('Sauvegarde ancienne');
     await expect(bandeau).toContainText('10 jours');
 
+    // Messages de rotation (D-30) : « garder 2 » + une entrée gelée (date reculée) → le nombre exact à l'écran, rien d'effacé.
+    const etat = JSON.parse(readFileSync(fichier, 'utf8')) as { workspaces: Record<string, { keep: number | null; files: Array<{ createdAt: string }> }> };
+    for (const e of Object.values(etat.workspaces)) {
+      e.keep = 2;
+      e.files[0]!.createdAt = new Date(Date.now() + 30 * 86_400_000).toISOString();
+    }
+    writeFileSync(fichier, JSON.stringify(etat));
+    await page.getByRole('button', { name: 'Sauvegarde et restauration' }).click();
+    await expect(page.getByTestId('backup-schedule-frozen')).toContainText('1 ancienne sauvegarde ne sera pas effacée automatiquement');
+    await expect(page.getByTestId('backup-schedule-list-full')).toHaveCount(0);
+    for (const e of Object.values(etat.workspaces)) e.keep = null;
+    writeFileSync(fichier, JSON.stringify(etat));
+
     // Nouvelle sauvegarde forcée : le bandeau disparaît.
     await page.getByRole('button', { name: 'Sauvegarde et restauration' }).click();
     await page.getByTestId('backup-schedule').getByRole('button', { name: 'Sauvegarder maintenant' }).click();
