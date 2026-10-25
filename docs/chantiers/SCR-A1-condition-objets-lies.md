@@ -38,11 +38,16 @@ Hors périmètre : contrôle des présences (SCR-A2), toute section de compte re
 
 ## Journal
 
+2026-10-25 — SCR-A1 réalisé (session claude/scr-a1) : contrat `linked` (additif, formatVersion 1 inchangé, pas de migration) ; `linkedResolver`/`evaluateCondition` purs ; `itemLinkedResolver` partagé par `items.transition`, `items.availableTransitions` et `passageCheck` (sync) ; tableur : `SheetInput.projectLinks` optionnel ; Studio : carte « Objets liés » ; essais : `tests/unit/conditions-linked.test.ts` (7), `tests/integration/scr-a1-linked.test.ts` (3), essai 2 retourné (3 verts). Règle de droits retenue : les objets liés supprimés sont ignorés, tous les autres comptent même s'ils ne sont pas lisibles par le compte (un contrôle de clôture ne doit pas se contourner en masquant des objets) — à confirmer par le propriétaire.
+
 2026-10-25 — Fiche écrite par ORCH (moment A : aucune implémentation `linked` sur les 127 branches, recherche faite ; fichiers de COORD `UC10.moteur-workflow` cédés en passage à SCR-A1).
 
 ## Demandes au coordinateur
 
-(aucune)
+1. **Hors liste, modifiés par nécessité de compilation** (ajout d'une branche `case 'linked'` de 1 à 10 lignes, rien d'autre) : `src/core/packs/remap.ts` (la condition est renvoyée telle quelle : ses clés sont celles du type lié) et `src/core/studio/condition-builder.ts` (`describeLinked`, texte lisible). À valider/intégrer par le responsable de ces fichiers (registre : UC10.studio-workflows).
+2. `src/backend/modules/connectors/service.ts` (~ligne 1251, appel de `planSheetSync`) : passer `projectLinks: <liens du projet>` (`session.links.list({projectId})`). Sans cela, une condition `linked` par genre de lien échoue dans le tableur avec un message clair (la voie par champ `reference` fonctionne déjà).
+3. `src/core/domain/method-validation.ts` : valider qu'une condition `linked` cite un type existant, un champ `reference` de ce type (ou un genre de lien valide), des états du workflow de ce type, et qu'elle n'apparaît que dans les conditions de transition (ailleurs — règles de champ, expressions, prérequis — elle échoue toujours : « non évaluable »).
+4. `docs/CONTRACTS.md` : entrée au journal du contrat (condition `linked`, additif).
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 
