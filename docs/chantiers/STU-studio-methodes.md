@@ -980,3 +980,12 @@ Posées par la session STU (outil de question à choix), options recommandées e
   hors de cette rangée). Assemblage `1079ea7f` fusionné (`698f99ff`) sans conflit ; PIL-V y est intégrée (`FULL_VIEW_WRITES`) :
   demande STU-19 pour y ranger la migration de projet.
 
+- 2026-10-25 : **stu-T4 livrée sur la branche, non déclarée finie** (commits `eb93892a`, `73f31266`, `9f26e0c3`, fusion
+  `698f99ff` et ce commit de livraison). REV-ST-1 (UC-14) : passage d'un projet à une copie de sa méthode. Migration
+  `core.0011_method_derivation` (réservée ; la coordination la fige). Vérifications sur l'état fusionné : `npm run check` :
+  typage, frontières, chevauchements conformes ; 6 162 réussis ; 7 échecs du lecteur ONE (environnement) et 1 dépassement de
+  délai sous charge de `tests/unit/controle-chevauchements-portee.test.ts` (seul : 4/4, trois fois). E2e entière (avant fusion) :
+  160 réussis, 5 ignorés, 1 échec connu `documents-one` ; e2e ciblés après corrections : 8/8. **Non finie** : réponse de SD
+  à STU-5 b (modèles de documents) ; droit « voir tout le projet » (demande STU-19, PIL-V désormais intégrée) ; tableau de bord
+  personnel (U) ; O-STU-13. Jamais essayé par une personne ni sous Windows (O-STU-5). Ligne de `docs/CONTRACTS.md` : celle de
+  stu-C2 (aucun changement de contrat dans stu-T4).
