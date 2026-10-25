@@ -197,3 +197,9 @@ SCR-F5 (0,22 $) fusionnée : `studio.spec.ts` 3/3 verts selon la session. Assemb
 Coût des 23 sessions de chantier ≈ 15 $ (hors la présente session d'orchestration).
 Décisions restantes pour le propriétaire : droits de « objets liés » ; dérogation du pack SCR-P ; validation du pack et des catégories d'acteur (pack DSI) ; fusion vers `claude/cool-curie-c6snmd` ; second écran ; diapositives rendues ; plan v1 Communications ; `format.ts`/UC10 traité par SCR-A1c.
 Limites : dialogue natif « Enregistrer sous » non exercé ; Windows non essayé ; OneNote, Access, ODB, LibreOffice, bac à sable, DPAPI non qualifiés ; écrans vus par e2e automatisé mais jamais à la main par un humain ; essai sur deux postes réels jamais fait ; V3 n'a pas rejoué la base.
+
+## Plan v1 : P0 intégrée, cadrages reçus, vague 11 lancée (2026-10-25, ~20:00Z)
+
+P0-INT (0,75 $) fusionnée dans `claude/scr-integration` : « pour modifier il faut voir », historique filtré, PIL-V2. Vérifié par ORCH : typecheck propre, lint:boundaries conforme, `check-overlaps` aucun chevauchement, **535 essais ciblés verts (70 fichiers : accès, réunions, scr, historique)**.
+Cadrages reçus (0,5 à 1,0 $ chacun) : P2-COMM, P3-RAPPELS, P4-BUDGET, P4B-DOSSIER, P8-SAUVEGARDE ; contre-revue P1 (1,03 $, verdict « à corriger » : mission P1a corrigée, découpée en P1a livrable de bout en bout + P1b N+1).
+Lancés : **P1a** (partage simple), **SCR-V4** (vérification complète de l'assemblage avec P0), cinq **contre-revues indépendantes** (P2, P3, P4, P4B, P8).
