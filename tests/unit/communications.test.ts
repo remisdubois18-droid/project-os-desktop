@@ -175,8 +175,27 @@ describe('compte rendu : version publiée par ses sections', () => {
 });
 
 describe('bibliothèque standard', () => {
-  it('six communications, variables toutes connues, clés uniques', () => {
-    expect(STANDARD_COMMUNICATIONS.map((s) => s.key)).toEqual(['avancement', 'compte_rendu', 'decision', 'relance', 'alerte_retard', 'alerte_risque']);
+  it('seize communications (liste D1), variables toutes connues, clés uniques', () => {
+    expect(STANDARD_COMMUNICATIONS.map((s) => s.key)).toEqual([
+      'avancement',
+      'compte_rendu',
+      'decision',
+      'relance',
+      'alerte_retard',
+      'alerte_risque',
+      'convocation',
+      'ordre_du_jour',
+      'demande_information',
+      'lancement_projet',
+      'cloture_phase',
+      'cloture_projet',
+      'bilan_mensuel',
+      'changement_planning',
+      'escalade',
+      'remerciements',
+    ]);
+    expect(new Set(STANDARD_COMMUNICATIONS.map((s) => s.key)).size).toBe(16);
+    expect(new Set(STANDARD_COMMUNICATIONS.map((s) => s.title)).size).toBe(16);
     for (const s of STANDARD_COMMUNICATIONS) {
       for (const v of usedVariables(s)) expect(COMMUNICATION_VARIABLE_NAMES.has(v), `${s.key} : ${v}`).toBe(true);
     }
@@ -200,5 +219,47 @@ describe('bibliothèque standard', () => {
     expect(relance.text).toContain('Bonjour Alice,');
     expect(relance.text).toContain('A-3');
     expect(relance.text).not.toContain('A-2');
+  });
+});
+
+describe('COM-1b : dix modèles ajoutés (brouillon à valider)', () => {
+  const ADDED = ['convocation', 'ordre_du_jour', 'demande_information', 'lancement_projet', 'cloture_phase', 'cloture_projet', 'bilan_mensuel', 'changement_planning', 'escalade', 'remerciements'];
+  const ctx = buildCommunicationContext({ ...base, assignee: 'Alice' });
+
+  it.each(ADDED)('%s : quatre formats rendus avec les valeurs réelles du projet', (key) => {
+    const t = standardCommunication(key)!;
+    expect(t.purpose.length).toBeGreaterThan(10);
+    expect(t.body).toMatch(/\{\{/);
+    for (const f of COMMUNICATION_FORMATS) {
+      const r = renderCommunication(t, ctx, f);
+      expect(r.unknown, `${key}/${f}`).toEqual([]);
+      expect(r.text, `${key}/${f}`).not.toMatch(/\{\{|\}\}/);
+      expect(r.text, `${key}/${f}`).toContain('Migration');
+    }
+    // Le texte libre à saisir reste visible, jamais une valeur inventée.
+    const text = renderCommunication(t, ctx, 'text').text;
+    expect(text).toContain('Camille');
+  });
+
+  it('les retards réels apparaissent en puces dans les modèles qui les citent', () => {
+    for (const key of ['convocation', 'ordre_du_jour', 'cloture_phase', 'bilan_mensuel', 'changement_planning', 'escalade']) {
+      const text = renderCommunication(standardCommunication(key)!, ctx, 'text').text;
+      expect(text, key).toMatch(/^- .*A-1/m);
+      expect(text, key).toContain('A-3');
+      expect(text, key).not.toContain('A-4');
+    }
+    expect(renderCommunication(standardCommunication('ordre_du_jour')!, ctx, 'rich').html).toContain('<li>');
+  });
+
+  it('valeur absente : « à compléter », jamais inventée (projet sans rien)', () => {
+    const empty = buildCommunicationContext({ projectName: 'Vide', today: TODAY, author: null, cockpit: computeCockpit(def, [], TODAY) });
+    for (const key of ADDED) {
+      const r = renderCommunication(standardCommunication(key)!, empty, 'text');
+      expect(r.unknown, key).toEqual([]);
+      expect(r.text, key).not.toMatch(/\{\{|undefined|null/);
+    }
+    const conv = renderCommunication(standardCommunication('convocation')!, empty, 'mail');
+    expect(conv.text).toContain('à compléter');
+    expect(conv.missing.length).toBeGreaterThan(0);
   });
 });
