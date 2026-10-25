@@ -2,9 +2,9 @@
 
 Cas d’usage : UC-23 à UC-25, UC-32. [Retour au sommaire](README.md)
 
-**État** : livré par le chantier COM-1a sur sa branche, pas encore reporté au tableau d’état du dépôt (rien n’est
-annoncé ici comme « terminé »). Preuves : essais unitaires et d’intégration, parcours e2e sous Linux (presse-papiers lu
-côté principal). Non essayé : le collage dans Outlook, Teams et Word réels.
+**État** : livré par les chantiers COM-1a et COM-1b, pas encore reporté au tableau d’état du dépôt (rien n’est annoncé
+ici comme « terminé »). Preuves : essais unitaires et d’intégration, essai à deux postes, parcours e2e sous Linux
+(presse-papiers lu côté principal). Non vérifié : le collage dans Outlook, Teams et Word réels.
 
 ## À quoi ça sert
 
@@ -16,8 +16,11 @@ L’application **n’envoie rien** et ne planifie rien : pas d’adresse, pas d
 
 ## Modèles standard et modèles à vous
 
-- **Modèle standard** → **Ajouter ce standard** copie un modèle dans le projet ; vous le modifiez ensuite librement. Les six
-  standards fournis sont génériques et **proposés à titre de brouillon** : ils ne sont pas une règle.
+- **Modèle standard** → **Ajouter ce standard** copie un modèle dans le projet ; vous le modifiez ensuite librement. Les
+  **16 standards** fournis sont génériques et **proposés à titre de brouillon** : ils ne sont pas une règle. Ce sont :
+  Point d’avancement, Compte rendu de réunion, Demande de décision, Relance d’éléments en retard, Alerte de retard,
+  Alerte de risque, Convocation de réunion, Ordre du jour, Demande d’information, Lancement de projet, Clôture de phase,
+  Clôture de projet, Bilan mensuel, Changement de planning, Escalade, Remerciements et fin de mission.
 - **Nouvelle communication** crée un modèle vide. **Archiver** le retire de la liste (case **Afficher les archivées**).
 - Un modèle = un **titre** (pour le retrouver), un **objet** et un **corps**. Dans le corps, `## ` devant une ligne fait un
   intertitre, `- ` une puce, et `{{nom}}` est remplacé par une valeur du projet. **Insérer une valeur** propose la liste.
@@ -55,6 +58,9 @@ ou archiver demande le droit de **modification** du projet. Sans ce droit, les b
 
 ## Limites connues
 
-- Les communications restent **sur ce poste** : elles ne sont pas encore partagées par la synchronisation d’équipe.
+- **Synchronisation entre postes (COM-1b)** : les communications d’un projet, donc les modèles que vous y avez ajoutés
+  ou modifiés, suivent le projet d’un poste à l’autre par la synchronisation d’équipe, avec les droits du projet
+  (lecture pour consulter et copier, modification pour écrire). Essai à deux postes passé ; non essayé avec des postes réels.
 - Le collage dans Outlook, Teams et Word réels n’a pas été essayé ici : à vérifier sur votre poste.
-- Aucun modèle commun à plusieurs projets pour l’instant (la base le prévoit : `project_id` peut être vide).
+- Aucun modèle commun à plusieurs projets pour l’instant : la synchronisation se fait projet par projet (la base prévoit
+  un `project_id` vide, mais aucun écran n’en crée ; décision ouverte).
