@@ -61,3 +61,11 @@ projet a un type de document (les méthodes fournies n’en ont pas : voir le [c
 `~$…docx`) sont écartés. Les documents importés gardent leur provenance « import ».
 
 ![Documents importés, tracés à l’historique](images/h07-documents.webp)
+
+## Réutiliser une correspondance (export mensuel)
+
+À l’étape **Correspondances** d’un projet existant, **Enregistrer sous…** mémorise la destination de chaque colonne par
+son **nom** (par projet et type d’élément). Au prochain export, **Appliquer…** reporte ces destinations même si les
+colonnes ont changé d’ordre. Une colonne enregistrée absente du fichier ou une colonne nouvelle est **signalée** et
+reste non importée : rien n’est deviné. Limites : une ligne du fichier correspond à un élément (pas de somme de
+plusieurs lignes) et le rapprochement avec les éléments existants se fait par titre.

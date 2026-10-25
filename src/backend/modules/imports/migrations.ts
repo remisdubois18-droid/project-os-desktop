@@ -52,4 +52,29 @@ export const importsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'imports.0002_saved_mappings',
+    description: 'Import : correspondances de colonnes enregistrées par nom d’en-tête, par projet et type d’objet',
+    up(db) {
+      db.exec(`
+        CREATE TABLE import_mappings (
+          id TEXT PRIMARY KEY,
+          project_id TEXT NOT NULL REFERENCES projects(id),
+          type_key TEXT NOT NULL,
+          name TEXT NOT NULL,
+          -- JSON : [{ header (nom normalisé), target }] ; correspondances de valeurs ; feuille, encodage, séparateur.
+          entries TEXT NOT NULL,
+          value_mappings TEXT NOT NULL,
+          sheet TEXT,
+          encoding TEXT,
+          delimiter TEXT,
+          created_at TEXT NOT NULL,
+          created_by TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          updated_by TEXT NOT NULL,
+          UNIQUE (project_id, type_key, name)
+        );
+      `);
+    },
+  },
 ];
