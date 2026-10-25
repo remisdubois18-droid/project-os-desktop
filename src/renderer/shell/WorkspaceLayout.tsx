@@ -17,6 +17,7 @@ import { workspaceSections } from '../features/registry';
 import { ProjectPage } from '../features/projects/ProjectPage';
 import { ProjectsPage } from '../features/projects/ProjectsPage';
 import { AllMeetingsPage } from '../features/meetings/AllMeetingsPage';
+import { loadMyWork } from '../features/my-work/data';
 import { MyWorkPage } from '../features/my-work/MyWorkPage';
 import { HelpPage } from '../features/help/HelpPage';
 import { resolveMenu } from '../../core/ui/resolve';
@@ -27,6 +28,7 @@ import { MenuModelChoice, showModelChoice } from './menu/MenuModelChoice';
 import { closeWorkspaceGuarded, guardedNavigator, keyOfRoute, routeOf, SHELL_ENTRIES, type GuardedNavigator } from './menu/model';
 import { useMenuRights } from './menu/rights';
 import { DEFAULT_LANDING, PreferencesContext, usePreferences } from './menu/usePreferences';
+import { startLaunchReminder } from './launch-reminder';
 import { NavigationContext, type LeaveGuard, type Route } from './navigation';
 
 export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
@@ -111,6 +113,10 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   const people = useMemo(() => peopleFrom(access.data, profile.data?.name), [access.data, profile.data?.name]);
   const toast = useToast();
   const [editingName, setEditingName] = useState<string | null>(null);
+  // Rappel de bureau au lancement (P3a) : une fois après l'ouverture d'un espace, quel que soit l'écran d'arrivée.
+  const sayRef = useRef(toast.info);
+  sayRef.current = toast.info;
+  useEffect(() => startLaunchReminder({ load: () => loadMyWork(), notify: (counts) => call('shell.notifyDesktop', counts), say: (message) => sayRef.current(message) }), []);
 
   const saveName = async (e: FormEvent) => {
     e.preventDefault();
