@@ -1,0 +1,5 @@
+/** Noyau « Communications » (COM-1a) : modèles, variables, contexte, rendus et bibliothèque standard. */
+export * from './model';
+export * from './context';
+export * from './render';
+export * from './library';
