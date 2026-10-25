@@ -81,8 +81,8 @@ test('lecture limitée sur le poste détenteur : message au lieu d’un chargeme
     const cases: { name: string; id: string; text: string; listRefused: boolean }[] = [
       { name: 'Tia', id: tia.id, text: PARTIAL, listRefused: false },
       { name: 'Oto', id: oto.id, text: PARTIAL, listRefused: false },
-      { name: 'Carla', id: carla.id, text: PARTIAL, listRefused: true },
-      { name: 'Gil', id: gil.id, text: NONE, listRefused: true },
+      { name: 'Carla', id: carla.id, text: PARTIAL, listRefused: false },
+      { name: 'Gil', id: gil.id, text: NONE, listRefused: false },
       { name: 'Mia', id: mia.id, text: PARTIAL, listRefused: false },
     ];
     const notice = page.getByTestId('partial-read-notice');
@@ -98,7 +98,9 @@ test('lecture limitée sur le poste détenteur : message au lieu d’un chargeme
       if (c.name === 'Tia') await shot(page, 'uc08-lecture-limitee-projet');
     }
 
-    // Liste des projets refusée (Carla, Gil) : message expliqué, « Détails » avec le message du noyau ; jamais de refus brut.
+    // Depuis P1a (RC-16), « Lister les projets » est permise à tout compte actif : plus de refus de liste (le message expliqué
+    // `list-refused-notice` reste couvert par ses essais d'unité), jamais de refus brut ni de chargement sans fin ; la liste de
+    // Gil, qui ne lit rien d'Alpha, ne montre pas Alpha.
     for (const c of cases) {
       await api(page, 'access.selectAccount', { accountId: c.id });
       await expect(page.getByTestId('current-account')).toContainText(c.name);
@@ -118,6 +120,7 @@ test('lecture limitée sur le poste détenteur : message au lieu d’un chargeme
         } else {
           await page.waitForTimeout(300);
           await expect(refused, `${entry}, ${c.name}`).toHaveCount(0);
+          if (c.name === 'Gil' && entry === 'Projets') await expect(page.locator('.project-card', { hasText: 'Alpha' }), 'Alpha dans la liste de Gil').toHaveCount(0);
           await expect(page.locator('.page [role="alert"]'), `erreur, ${entry}, ${c.name}`).toHaveCount(0);
         }
         await expect(page.locator('.page .spinner')).toHaveCount(0);
@@ -134,10 +137,10 @@ test('lecture limitée sur le poste détenteur : message au lieu d’un chargeme
     await expect(page.getByRole('tablist', { name: 'Rubriques du projet' })).toBeVisible();
     await expect(notice).toHaveCount(0);
 
-    // Aucun appel contrôlé ajouté : seuls des refus de « Lister les projets » ont été inscrits pendant le parcours.
+    // Aucun appel contrôlé ajouté : aucun refus n'est inscrit pendant le parcours (« Lister les projets » n'est plus refusée).
     const events = await api<{ seq: number; entityKind: string; entityId: string }[]>(page, 'history.list', { limit: 1000 });
     const denied = [...new Set(events.filter((e) => e.seq > fromSeq && e.entityKind === 'access_denial').map((e) => e.entityId))];
-    expect(denied.filter((m) => m !== 'projects.list')).toEqual([]);
+    expect(denied).toEqual([]);
   } finally {
     await app.close();
   }
