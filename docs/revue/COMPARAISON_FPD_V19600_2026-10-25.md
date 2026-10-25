@@ -52,3 +52,20 @@
 | Console de séance sans diapositives | second écran avec notes, participants, décisions, actions, réserves ; le diaporama se projette dans PowerPoint ou Google Slides | 4 à 6 % |
 | Diapositives dans ProjectOS | rendu des diapositives, écran public, pause, synchronisation : le moteur actuel ne traite que le texte [N] | 10 à 15 % ou plus, à chiffrer |
 | Pack de méthode DSI | modèles de réunion, catégories de remarques, questions par jalon repris de `meeting-templates.js`, **après validation par le propriétaire** | 3 à 5 % |
+
+## Pourquoi le coût est élevé (réponse à RC-22) [H, non mesuré]
+
+1. **Le processus, pas le code.** Chaque fonctionnalité de ProjectOS passe par une fiche, une construction, une relecture indépendante, une intégration
+   et la suite complète (plus de 6 000 tests). La première version était un prototype de recette manuelle. Les 8 à 12 % de l'estimation viennent
+   de ce coût par tranche mesuré sur les sessions existantes (50 à 85 $ par tranche, contextes de 250 000 à 560 000 jetons, modèle le plus cher).
+2. **L'architecture.** La première version stockait du JSON derrière un serveur local ; ProjectOS a une base locale, des droits, une
+   synchronisation, des migrations figées. Chaque nouvelle donnée (une « réserve », par exemple) traverse tout cela.
+3. **Mon estimation est grossière** : elle n'a pas de marge mesurée et peut être trop haute.
+
+**Comment la baisser (à confirmer par un essai court, ≈ 1 à 2 %)** :
+- *Configurer plutôt que coder* : une « réserve » et une « remarque » peuvent être des types d'objets du Studio, avec leurs états (ouverte,
+  bloquante, levée) et un champ « acteur » ; les contrôles de clôture peuvent être des règles de transition de la réunion. Il resterait un petit
+  ajout générique (une section de compte rendu qui liste les objets d'un type), l'empreinte de la source et l'export en fichier.
+- *Processus allégé* pour ces lots : session neuve, modèle économique, une seule relecture.
+- *Réutiliser la logique de la première version* (`meeting-report-versioning.js`, 11 Ko ; construction du HTML), propriété du propriétaire, relue avant reprise.
+- Avec ces trois leviers, le lot « séance et compte rendu complets » pourrait tomber vers **4 à 7 %** [H, à vérifier].

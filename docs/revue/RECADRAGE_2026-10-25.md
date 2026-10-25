@@ -118,6 +118,13 @@ Constat [V, `src/backend/modules/documents/pptx.ts`, `src/core/meetings/minutes.
 Lecture [C] : comparaison et coûts dans `docs/revue/COMPARAISON_FPD_V19600_2026-10-25.md`. La « diffusion » de la première version est la
 **projection de la présentation pendant la séance** (console de l'animateur et écran public), pas un envoi : correction du constat RC-19.
 
+| RC-21 | Hiérarchie | « Oui, par la hiérarchie » (réponse à : chaque compte a un responsable N+1 qui voit les projets de son équipe, comme dans la première version ?) |
+| RC-22 | Question sur les coûts | « pourquoi de reprise est aussi élevé ? » (à propos des 8 à 12 % du lot « séance et compte rendu complets ») |
+
+Lecture [C] de RC-21 : un champ « responsable (N+1) » sur chaque compte ; les droits que le N+1 reçoit sur les projets de son équipe (lecture seule
+ou modification) sont **à préciser** ; en plus de RC-4 (PMO et DSI lisent tout), pas à la place. Réponse à RC-22 : voir la section « Pourquoi le coût
+est élevé » de `docs/revue/COMPARAISON_FPD_V19600_2026-10-25.md`.
+
 Lecture [C] : famille budget, achats et ressources ajoutée à la liste (voie fichiers recommandée) ; famille « messagerie, agenda, équipes » retirée (la communication à copier-coller la remplace, plus d'OAuth à construire) ; famille « portefeuille » retirée de la liste des connecteurs ; règle de tri écrite dans la liste.
 
 ## 4. Questions ouvertes
