@@ -16,7 +16,7 @@ import { Button, ErrorBanner, Spinner } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import { NotApplicable, Rules, SourceLink } from './shared';
 import { permissionFor } from '../../components/permissions';
-import { NoRightNote } from '../projects/PhasesTab';
+import { NoRightNote } from '../../components/pilot-rights';
 
 function useSaveCapacity() {
   const toast = useToast();
