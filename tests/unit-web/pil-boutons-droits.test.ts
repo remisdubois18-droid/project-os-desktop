@@ -53,7 +53,8 @@ vi.mock('../../src/renderer/api/client', async (orig) => ({
 
 const { ToastProvider } = await import('../../src/renderer/components/toast');
 const { NavigationContext } = await import('../../src/renderer/shell/navigation');
-const { PhasesTab, usePilotRights } = await import('../../src/renderer/features/projects/PhasesTab');
+const { PhasesTab } = await import('../../src/renderer/features/projects/PhasesTab');
+const { usePilotRights } = await import('../../src/renderer/components/pilot-rights');
 const { ClosurePanel } = await import('../../src/renderer/features/projects/ClosurePanel');
 const { BaselinesTab } = await import('../../src/renderer/features/projects/BaselinesTab');
 const { WorkloadTab } = await import('../../src/renderer/features/finance/WorkloadTab');

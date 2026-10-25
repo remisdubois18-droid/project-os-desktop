@@ -27,6 +27,7 @@ Zone inscrite par la coordination le 2026-10-23 (`70102898`, `REP-20261023-STU-S
 - `tests/e2e/pil-*`
 - `src/renderer/components/PersonInput.tsx`
 - `src/renderer/components/people-context.tsx`
+- `src/renderer/components/pilot-rights.tsx` (tranche PIL-B7, réponse B7 de la coordination)
 - `src/renderer/components/FieldInput.tsx` (seulement le passage de PIL-P, zone U)
 - `src/renderer/shell/WorkspaceLayout.tsx` (seulement le passage de PIL-P, zone U)
 - `src/renderer/features/projects/PhasesTab.tsx` (seulement les passages de PIL-P et PIL-B, zone R)
@@ -79,6 +80,12 @@ Zone inscrite par la coordination le 2026-10-23 (`70102898`, `REP-20261023-STU-S
   équivalente (`call` ne lève jamais `SupersededLoadError`). Limites : coût des `meetings.get` (F-6, un appel par réunion de la semaine ou
   source de proposition, séquentiel, à chaque relecture) ; l'en-tête de `src/core/access/designation.ts` dit « sans appelant », devenu faux
   (fichier d'une autre zone, non modifié : à corriger par son responsable, F-10).
+- 2026-10-25 02:15Z : message de la coordination reçu (« COORD → PIL : D-PIL-18 et 19 »), vérifié (`REP-20261025-POINT-0158.md` §3,
+  `73a39f98`) : `pil-PIL-B7` avant `sd-T0j` ; `pil-PIL-V` avant `uc08-RO-2` ; assemblage fusionné.
+- 2026-10-25 : **pil-PIL-B7** (moment A : contrôle ciblé 0 bloquant, aucune branche sur ces fichiers) : `usePilotRights`, `NoRightNote`,
+  `PILOT_WRITES` déplacés sans changement de comportement de `PhasesTab.tsx` vers `src/renderer/components/pilot-rights.tsx` (nouveau) ;
+  imports des cinq écrans et de l'essai unitaire. Vérifié : `tsc` web 0 erreur, `lint:boundaries` conforme, unit-web 359/359, intégration
+  PIL 3/3, e2e `pil-boutons-droits`, `phases`, `baselines`, `finance`, `portfolio` 6/6.
 - 2026-10-25 00:30Z : message de la coordination reçu (« COORD → PIL : PIL-B intégrée ; K4, K5, B7 »), vérifié : **pil-PIL-B intégrée**
   (`74ac6b82`, registre `UC20.boutons-pilotage-droits` « intégré ») ; K4, K5 faits (`sd-T0j` après `pil-PIL-B`) ; B7 accepté pour une tranche
   suivante ; assemblage `08b92ae4` fusionné. État des files [V] : écrans du pilotage → `sd-T0j` (non lancée) ; `access/service.ts` →
