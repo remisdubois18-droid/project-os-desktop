@@ -88,6 +88,16 @@ Lecture [C] : seul le propriétaire (et l'administrateur) gère la liste des acc
 maladie longue durée, autre) ; l'ancien propriétaire peut garder un accès (Lecture ou Modification) ou le perdre ; l'historique du projet
 garde qui était propriétaire et quand.
 
+| RC-18 | Où vivent les documents générés | « Dossier partagé de l'entreprise (Recommandé) » (réponse à : pour que Marc retrouve ses projets depuis n'importe quel PC, où doivent vivre les documents générés ? Autres options refusées : ProjectOS synchronise lui-même les fichiers ; les documents restent sur le PC) |
+
+Constat [V, `src/backend/modules/documents/index.ts` l. 222-234 et `service.ts` l. 857, 1745, 1767] : les lignes des documents (détails, versions,
+modèles) sont déjà rangées par portée et peuvent suivre le compte entre postes, mais les **fichiers** vivent sous `files/documents/…` **dans
+l'espace local** de chaque poste, sans réplication, et aucun réglage ne permet de les ranger ailleurs. Lecture [C] : il faut un réglage
+par poste « Dossier des documents » (le chemin relatif `files/documents/…` se résout alors dans le dossier partagé, identique pour tous
+les postes), avec contrôle au lancement (dossier joignable et inscriptible) et message clair sinon. Limites à écrire : deux personnes
+n'éditent pas le même document en même temps (pas de coédition) ; le dossier partagé doit être sauvegardé par l'entreprise. Essai sur
+deux vrais PC (`docs/VERIFICATION_DEUX_PC.md`) : à faire par le propriétaire, jamais fait faute de matériel [O].
+
 Lecture [C] : famille budget, achats et ressources ajoutée à la liste (voie fichiers recommandée) ; famille « messagerie, agenda, équipes » retirée (la communication à copier-coller la remplace, plus d'OAuth à construire) ; famille « portefeuille » retirée de la liste des connecteurs ; règle de tri écrite dans la liste.
 
 ## 4. Questions ouvertes
