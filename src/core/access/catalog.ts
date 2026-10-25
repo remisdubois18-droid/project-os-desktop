@@ -75,6 +75,7 @@ export const ACCESS_GROUPS: AccessGroup[] = [
   { key: 'sync', label: 'Point de synchronisation de l’équipe' },
   { key: 'interface', label: 'Disposition de l’interface' },
   { key: 'communications', label: 'Communications' },
+  { key: 'checklist', label: 'Listes à cocher des actions' },
   { key: DEFAULT_GROUP, label: 'Méthodes sans précision (règle par défaut)' },
 ];
 
@@ -632,6 +633,15 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'ui.setStationPreferences': always('Enregistrer sa disposition sur ce poste seulement', 'interface', OWN_LAYOUT, 'write'),
   'ui.publishTeamTemplate': a('Proposer ou modifier un modèle de disposition à l’équipe', 'interface'),
   'ui.retireTeamTemplate': a('Retirer un modèle de disposition de l’équipe', 'interface'),
+
+  /* ---------------------------------------------------------------- Listes à cocher des actions (module `checklists`, P3b) */
+  // Une case se modifie par le droit d'écriture de son action (cible rendue par le module pour `id`).
+  'checklist.list': r('Lire la liste à cocher d’une action', 'checklist', item('itemId')),
+  'checklist.add': w('Ajouter une case à la liste d’une action', 'checklist', item('itemId')),
+  'checklist.toggle': w('Cocher ou décocher une case', 'checklist', entity()),
+  'checklist.rename': w('Renommer une case', 'checklist', entity()),
+  'checklist.remove': w('Retirer une case', 'checklist', entity()),
+  'checklist.move': w('Déplacer une case', 'checklist', entity()),
 
   /* ---------------------------------------------------------------- Comptes et droits */
   'access.status': always('État des droits et compte courant', 'access', ACCOUNT),
