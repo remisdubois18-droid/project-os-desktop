@@ -7,7 +7,7 @@
  */
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { WORKLOAD_PERIODS, type BudgetTypeConfig, type FinanceConfig, type WorkloadTypeConfig } from '../../../core/contracts/api/finance';
-import { MINUTES_SECTION_KINDS, type MeetingsConfig, type MeetingTypeConfig, type MinutesSectionKind } from '../../../core/contracts/api/meetings';
+import { MINUTES_SECTION_KINDS, type MeetingsConfig, type MeetingTypeConfig, type MinutesSectionConfig, type MinutesSectionKind } from '../../../core/contracts/api/meetings';
 import type { RiskLevelConfig, RisksConfig, RiskTypeConfig } from '../../../core/contracts/api/risks';
 import type { Issue } from '../../../core/contracts/errors';
 import { STARTER_MODULE_ID, type FieldDef, type FieldType, type MethodDefinition } from '../../../core/contracts/method';
@@ -491,14 +491,61 @@ function FinanceEditor({ def, block, onBlock }: { def: MethodDefinition; block: 
 
 /* --------------------------------------------------------------------------- Réunions */
 
-function MeetingTypeCard({ type, index, count, onChange, onRemove }: { type: MeetingTypeConfig; index: number; count: number; onChange: (t: MeetingTypeConfig) => void; onRemove: () => void }) {
+/** Section de la nature voulue : les options `items` n'existent que pour la nature « liste d'objets ». */
+function withSectionKind(def: MethodDefinition, s: MinutesSectionConfig, kind: MinutesSectionKind): MinutesSectionConfig {
+  const { items: previous, ...rest } = s;
+  if (kind !== 'items') return { ...rest, kind };
+  return { ...rest, kind, items: previous ?? { typeKey: def.objectTypes[0]?.key ?? '' } };
+}
+
+function ItemsOptions({ def, section, id, label, onChange }: { def: MethodDefinition; section: MinutesSectionConfig; id: string; label: string; onChange: (s: MinutesSectionConfig) => void }) {
+  const opts = section.items;
+  if (!opts) return null;
+  const type = def.objectTypes.find((t) => t.key === opts.typeKey);
+  const states = def.workflows.find((w) => w.key === type?.workflow)?.states ?? [];
+  const set = (next: Partial<NonNullable<MinutesSectionConfig['items']>>) => {
+    const merged = { ...opts, ...next };
+    onChange({ ...section, items: { typeKey: merged.typeKey, ...(merged.states?.length ? { states: merged.states } : {}), ...(merged.linkKind ? { linkKind: merged.linkKind } : {}), ...(merged.fields?.length ? { fields: merged.fields } : {}) } });
+  };
+  return (
+    <div className="studio-grid" id={id}>
+      <TypeSelect id={`${id}-type`} label={`Type d’objet listé (${label})`} value={opts.typeKey} def={def} onChange={(k) => set({ typeKey: k, states: undefined, fields: undefined })} />
+      <fieldset className="studio-label">
+        <legend>États retenus (aucun coché : tous)</legend>
+        {states.length === 0 && <span>Ce type n’a pas de workflow : tous les objets sont listés.</span>}
+        {states.map((st) => (
+          <label key={st.key}>
+            <input type="checkbox" checked={opts.states?.includes(st.key) ?? false} onChange={(e) => set({ states: e.target.checked ? [...(opts.states ?? []), st.key] : (opts.states ?? []).filter((k) => k !== st.key) })} />
+            {st.label}
+          </label>
+        ))}
+      </fieldset>
+      <fieldset className="studio-label">
+        <legend>Champs affichés dans la ligne du compte rendu (avec leur libellé)</legend>
+        {(type?.fields ?? []).length === 0 && <span>Ce type n’a pas de champ.</span>}
+        {(type?.fields ?? []).map((f) => (
+          <label key={f.key}>
+            <input type="checkbox" checked={opts.fields?.includes(f.key) ?? false} onChange={(e) => set({ fields: e.target.checked ? [...(opts.fields ?? []), f.key] : (opts.fields ?? []).filter((k) => k !== f.key) })} />
+            {f.label}
+          </label>
+        ))}
+      </fieldset>
+      <div className="studio-label">
+        <label htmlFor={`${id}-link`}>Genre de lien (facultatif ; vide : objets de l’ordre du jour)</label>
+        <input id={`${id}-link`} value={opts.linkKind ?? ''} maxLength={80} onChange={(e) => set({ linkKind: e.target.value.trim() })} />
+      </div>
+    </div>
+  );
+}
+
+function MeetingTypeCard({ def, type, index, count, onChange, onRemove }: { def: MethodDefinition; type: MeetingTypeConfig; index: number; count: number; onChange: (t: MeetingTypeConfig) => void; onRemove: () => void }) {
   const [title, setTitle] = useState('');
   const [kind, setKind] = useState<MinutesSectionKind>('free');
   const tb = ['modules', 'meetings', 'meetingTypes', index] as const;
   const add = (e: FormEvent) => {
     e.preventDefault();
     if (!title.trim()) return;
-    onChange({ ...type, sections: [...type.sections, newMinutesSection(type.sections, title, kind)] });
+    onChange({ ...type, sections: [...type.sections, withSectionKind(def, newMinutesSection(type.sections, title, 'free'), kind)] });
     setTitle('');
   };
   return (
@@ -532,7 +579,7 @@ function MeetingTypeCard({ type, index, count, onChange, onRemove }: { type: Mee
             <select
               aria-label={`Nature de la section ${j + 1} (${type.label})`}
               value={s.kind}
-              onChange={(e) => onChange({ ...type, sections: type.sections.map((x, k) => (k === j ? { ...x, kind: e.target.value as MinutesSectionKind } : x)) })}
+              onChange={(e) => onChange({ ...type, sections: type.sections.map((x, k) => (k === j ? withSectionKind(def, x, e.target.value as MinutesSectionKind) : x)) })}
             >
               {MINUTES_SECTION_KINDS.map((k) => (
                 <option key={k} value={k}>
@@ -549,6 +596,9 @@ function MeetingTypeCard({ type, index, count, onChange, onRemove }: { type: Mee
             <Button size="sm" variant="danger" aria-label={`Retirer la section ${s.title}`} disabled={type.sections.length <= 1} onClick={() => onChange({ ...type, sections: type.sections.filter((_, k) => k !== j) })}>
               Retirer
             </Button>
+            {s.kind === 'items' && (
+              <ItemsOptions def={def} section={s} id={fid(...tb, 'sections', j, 'items')} label={s.title} onChange={(next) => onChange({ ...type, sections: type.sections.map((x, k) => (k === j ? next : x)) })} />
+            )}
           </li>
         ))}
       </ol>
@@ -587,7 +637,7 @@ function MeetingTypeCard({ type, index, count, onChange, onRemove }: { type: Mee
   );
 }
 
-function MeetingsEditor({ block, onBlock }: { block: MeetingsConfig; onBlock: (b: MeetingsConfig) => void }) {
+function MeetingsEditor({ def, block, onBlock }: { def: MethodDefinition; block: MeetingsConfig; onBlock: (b: MeetingsConfig) => void }) {
   const [label, setLabel] = useState('');
   const add = (e: FormEvent) => {
     e.preventDefault();
@@ -599,6 +649,7 @@ function MeetingsEditor({ block, onBlock }: { block: MeetingsConfig; onBlock: (b
     <>
       {block.meetingTypes.map((t, i) => (
         <MeetingTypeCard
+          def={def}
           key={t.key + i}
           type={t}
           index={i}
@@ -685,7 +736,7 @@ export function ModulesEditor({
         onNavigate={onNavigate}
       >
         {isRecord(meetings) && Array.isArray(meetings.meetingTypes) ? (
-          <MeetingsEditor block={meetings as unknown as MeetingsConfig} onBlock={(b) => onChange(setModuleBlock(def, 'meetings', b))} />
+          <MeetingsEditor def={def} block={meetings as unknown as MeetingsConfig} onBlock={(b) => onChange(setModuleBlock(def, 'meetings', b))} />
         ) : (
           <Unrecognized block={meetings} />
         )}

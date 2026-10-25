@@ -4,7 +4,7 @@
  * déclaratif du contrat de méthode. Toute condition du contrat reste lisible ; celles qui ne
  * tiennent pas dans la forme à plat (imbrications) sont signalées comme « avancées ».
  */
-import type { Condition, Expression, FieldDef, Scalar } from '../contracts/method';
+import type { Condition, Expression, FieldDef, LinkedCondition, Scalar } from '../contracts/method';
 
 export const BUILDER_OPERATORS = ['filled', 'empty', 'eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'in'] as const;
 export type BuilderOperator = (typeof BUILDER_OPERATORS)[number];
@@ -151,6 +151,15 @@ function valueText(field: string, value: Scalar, ctx: DescribeContext): string {
   return typeof value === 'string' ? `« ${value} »` : String(value);
 }
 
+function describeLinked(c: LinkedCondition, ctx: DescribeContext): string {
+  const via = 'link' in c.via ? `par le lien « ${c.via.link} »` : `par leur champ « ${c.via.reference} »`;
+  const states = c.states ? ` à l’état ${c.states.join(' ou ')}` : '';
+  const what = `objets « ${c.typeKey} » reliés ${via}${states}`;
+  if (c.require === 'none') return `aucun des ${what}`;
+  if (c.require === 'min') return `au moins ${c.count} des ${what}`;
+  return `tous les ${what} ont « ${c.field} » renseigné`;
+}
+
 /** Description lisible en français d'une condition du contrat. */
 export function describeCondition(c: Condition, ctx: DescribeContext): string {
   switch (c.op) {
@@ -163,6 +172,8 @@ export function describeCondition(c: Condition, ctx: DescribeContext): string {
       return `non (${describeCondition(c.condition, ctx)})`;
     case 'filled':
       return `${fieldName(c.field, ctx)} est renseigné`;
+    case 'linked':
+      return describeLinked(c, ctx);
     case 'in':
       return `${fieldName(c.field, ctx)} fait partie de ${c.values.map((v) => valueText(c.field, v, ctx)).join(', ') || '(aucune valeur)'}`;
     default:

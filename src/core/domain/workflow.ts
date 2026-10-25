@@ -5,7 +5,7 @@
  */
 import type { FieldDef, TransitionDef, WorkflowDef } from '../contracts/method';
 import type { TransitionOption } from '../contracts/entities';
-import { evaluateAll, type ConditionSubject } from './conditions';
+import { evaluateAll, type ConditionSubject, type LinkedResolver } from './conditions';
 
 export interface TransitionCheck {
   allowed: boolean;
@@ -40,6 +40,8 @@ export function checkTransition(
   to: string,
   fields: FieldDef[] = [],
   typeKey?: string,
+  /** Objets liés à l'objet évalué, pour les conditions `linked` (fournis par l'appelant). */
+  linked?: LinkedResolver,
 ): TransitionCheck {
   const labels = stateLabels(workflow);
   const target = workflow.states.find((s) => s.key === to);
@@ -66,7 +68,7 @@ export function checkTransition(
   let firstFailure: string[] = [];
   let failed: TransitionDef | null = null;
   for (const t of candidates) {
-    const r = evaluateAll(t.conditions, subject, { fields, stateLabels: labels });
+    const r = evaluateAll(t.conditions, subject, { fields, stateLabels: labels, ...(linked ? { linked } : {}) });
     if (r.ok) return { allowed: true, reasons: [], transition: t, commentRequired: t.commentRequired ?? false, derogable: false };
     if (firstFailure.length === 0) {
       firstFailure = r.reasons;
@@ -84,13 +86,13 @@ export function checkTransition(
 }
 
 /** Transitions présentées à l'utilisateur depuis l'état courant, autorisées ou non avec raisons. */
-export function transitionOptions(workflow: WorkflowDef, subject: ConditionSubject, fields: FieldDef[] = [], typeKey?: string): TransitionOption[] {
+export function transitionOptions(workflow: WorkflowDef, subject: ConditionSubject, fields: FieldDef[] = [], typeKey?: string, linked?: LinkedResolver): TransitionOption[] {
   const options: TransitionOption[] = [];
   for (const state of workflow.states) {
     if (state.key === subject.state) continue;
     const declared = workflow.transitions ? matchingTransitions(workflow, subject.state, state.key, typeKey) : [];
     if (workflow.transitions && declared.length === 0) continue; // non prévu (pour ce type) : pas proposé
-    const check = checkTransition(workflow, subject, state.key, fields, typeKey);
+    const check = checkTransition(workflow, subject, state.key, fields, typeKey, linked);
     options.push({
       to: state.key,
       label: declared.find((t) => t.label)?.label ?? state.label,

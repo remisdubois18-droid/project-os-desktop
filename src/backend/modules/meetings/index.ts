@@ -10,6 +10,7 @@ import type { BackendModule, Handlers, ModuleContext, ProjectPath } from '../typ
 import { resolveMeetingsAccessTarget } from './access';
 import { meetingGuestPorts } from './guests';
 import { meetingsMigrations } from './migrations';
+import { exportMinutes } from './minutes-export';
 import { MeetingService } from './service';
 
 function createMeetingsHandlers(ctx: ModuleContext): Handlers<keyof MeetingsApi & string> {
@@ -53,6 +54,7 @@ function createMeetingsHandlers(ctx: ModuleContext): Handlers<keyof MeetingsApi 
     'meetings.generateMinutes': (p) => m().generateMinutes(p.meetingId),
     'meetings.saveMinutesDraft': (p) => m().saveMinutesDraft(p),
     'meetings.publishMinutes': (p) => m().publishMinutes(p.meetingId, p.reason),
+    'meetings.exportMinutes': (p) => exportMinutes(ctx, p),
     // R-48 (lot L4.1, lecture des copies en L4.5) : réunions invitées remises à ce poste (`sync_copy_documents`).
     'meetings.listInvited': (p) => m().listInvited(p),
     'meetings.getGuestCopy': (p) => m().getGuestCopy(p.meetingId),
@@ -67,6 +69,19 @@ export const meetingsModule: BackendModule = {
   validateMethodBlock: (block) => validateMeetingsConfig(block).issues,
   migrations: meetingsMigrations,
   createHandlers: createMeetingsHandlers,
+  /** Clôture (UC-30, SCR-A2b) : brouillon du compte rendu généré dans la transaction de la transition. */
+  afterItemTransition: (session, e) => session.service('meetings', (s) => new MeetingService(s)).generateMinutesOnClosure(e.item.id, e.to),
+  /**
+   * Clôture (UC-30) : avant `items.transition`, refuse de tenir une réunion dont des présences ne sont pas qualifiées
+   * (dérogation motivée possible). Contrôle en lecture seule ; la transition elle-même reste celle du noyau.
+   */
+  guardApi: (ctx) => (call) => {
+    if (call.method !== 'items.transition') return;
+    const session = ctx.app.currentSession;
+    if (!session || session.isClosed) return;
+    const p = call.params as { id: string; to: string; derogation?: { reason: string } };
+    session.service('meetings', (s) => new MeetingService(s)).assertClosureAllowed(p.id, p.to, p.derogation?.reason);
+  },
   resolveAccessTarget: resolveMeetingsAccessTarget,
   /**
    * Portées (R-48, lot L0) : toutes de portée projet, par la réunion (objet du noyau).

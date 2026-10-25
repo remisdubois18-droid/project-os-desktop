@@ -37,9 +37,11 @@ Hors périmètre : empreinte de la source et refus de publication (SCR-A4, **ne 
 
 2026-10-25 — Fiche écrite par ORCH (moment A : aucune nature `items` sur les 127 branches ; `UC32.compte-rendu` de C, clos, cédé en passage à SCR-A3).
 
+2026-10-25 — SCR-A3 : nature `items` (options `{typeKey, states?, linkKind?}`) dans le contrat, la configuration (validation : options obligatoires pour `items`, interdites ailleurs), le rendu pur (`minutes.ts`), `generateMinutes` (lecture via `links.list` + `items.list`) et le Studio (`ModulesEditor.tsx`). Essais : `tests/unit/minutes-items.test.ts`, `tests/integration/scr-a3-minutes-items.test.ts`. `tsc` node+web propres, `lint:boundaries` conforme, 13 fichiers d'essais ciblés verts (145 essais). Relecture adversariale faite.
+
 ## Demandes au coordinateur
 
-(aucune)
+(aucune) — Limites : le type et les états visés ne sont pas recoupés avec la méthode à la validation du bloc (`validateMethodBlock` n'a pas la méthode) ; un type inconnu donne une section vide. Aucun format versionné ajouté : une méthode utilisant `items` est refusée (bloc invalide → configuration par défaut) par une version antérieure de l'application. `examples.ts` inchangé (exemples génériques sans `items`).
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 

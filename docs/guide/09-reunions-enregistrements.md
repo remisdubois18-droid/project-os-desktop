@@ -11,6 +11,7 @@ Cas d’usage : UC-29 à UC-35. [Retour au sommaire](README.md)
 | Transcription par un moteur externe — UC-31 | **Simulé seulement** (serveur simulé ; jamais activée dans le parcours à l’écran) |
 | Transcription locale — UC-31 | **Conçu, non disponible** (moteur non inclus) |
 | Compte rendu par type de réunion — UC-32 | Vérifié sous Linux (rédaction manuelle) |
+| Lot « séance et compte rendu » (clôture contrôlée, saisie en séance, console, brouillon à la clôture, export HTML/Word) — UC-30, UC-32 | Intégré à la branche `claude/scr-integration` ; ce chapitre décrit ce que le code de l’écran et du module fait ; **parcours à l’écran non rejoué par l’auteur de ce texte** (voir `CAPTURES_A_RELIRE.md`) |
 | Examiner les propositions — UC-33, UC-34 | Vérifié sous Linux (e2e `meetings.spec.ts`, `proposals.spec.ts`) |
 | Retrouver les éléments validés dans le projet — UC-35 | Vérifié sous Linux |
 | Gains rapides du lot U1 (ergonomie) | `STATUS.md`, paragraphe sur l’ergonomie : « Vérifié sous Linux (e2e `ux-gains-rapides.spec.ts`, `ux-droits-sans-trace.spec.ts`, essais unitaires de U) » ; **Windows non vérifié** |
@@ -63,6 +64,31 @@ Onglet **Tenue** de la réunion :
 - Si l’application se ferme avant l’enregistrement d’une saisie, elle la retrouve au retour : « Saisie non enregistrée
   retrouvée », bouton **Reprendre la saisie**.
 
+### Le point courant et le minuteur
+
+Dans **Notes par point**, un bandeau indique « Point 2 sur 5 », le point courant et « Suivant : … » (ou « Dernier point
+de l’ordre du jour »). **Précédent** et **Suivant** changent de point ; seul le point courant est affiché, mais une
+note non enregistrée d’un autre point n’est pas perdue. Le **minuteur** (**Démarrer**, **Pause**, **Reprendre**,
+**Remettre à zéro**) mesure la durée du point ; il repart de zéro quand vous changez de point. Le point courant et le
+minuteur ne servent qu’à l’écran : rien n’en est enregistré dans la réunion.
+
+### Saisir un objet en séance
+
+Sous chaque point (et sous les notes générales), **Saisir un objet…** ouvre un formulaire : choisissez la **Nature de
+l’objet** (les types viennent de la méthode du projet, hors le type de la réunion elle-même), le titre et les champs,
+puis **Enregistrer l’objet**. L’objet est créé dans le registre du projet **et** ajouté à l’ordre du jour de la réunion ;
+il apparaîtra dans les sections du compte rendu qui listent ce type. Si l’ajout à l’ordre du jour échoue, l’objet reste
+créé et le bouton devient **Réessayer l’ajout à l’ordre du jour** (il n’est pas créé deux fois). Le bouton n’est
+proposé que si l’ordre du jour n’est pas figé. À la différence d’une proposition (ci-dessous), l’objet est créé tout de suite.
+
+### Avant de tenir la réunion : les présences
+
+Tant qu’un participant a une présence « inconnue », le bandeau **À faire avant de tenir la réunion** les nomme. Le passage
+de la réunion à l’état « Tenue » est refusé avec le même message : indiquez présent, excusé ou absent pour chacun. Si la
+méthode a déclaré cette transition dérogeable, **Déroger…** (dans « Fiche et statut ») permet de passer quand même,
+avec une justification obligatoire inscrite à l’historique. Les autres contrôles de clôture (par exemple une réserve
+bloquante encore ouverte) dépendent de la méthode : voir [Conditions sur les objets liés](03-methodes-studio.md).
+
 ## Proposer des actions et des décisions
 
 Sur un point, **Proposer une action ou une décision** ouvre un dialogue : nature (action ou décision), **Intitulé**,
@@ -76,16 +102,43 @@ des actions du projet est inchangée.
 
 ## Rédiger et publier le compte rendu
 
-Onglet **Compte rendu**, **Générer le brouillon**. Les sections dépendent du type de réunion ; par exemple :
+Quand la réunion passe à l’état « Tenue » (ou autre état terminé), le **brouillon du compte rendu est généré
+automatiquement**, s’il n’en existe pas déjà. Si cette génération échoue, la clôture reste valide, l’historique le note et
+le bouton **Générer le brouillon** (onglet **Compte rendu**) relance. Les sections dépendent du type de réunion ; par exemple :
 « Participants », « Faits et échanges », « Décisions et actions validées », « Propositions en attente », « Points
-incertains ». Corrigez le texte, **Enregistrer les corrections**.
+incertains ». Une section peut aussi lister les objets d’un type (voir le [chapitre 3](03-methodes-studio.md)). Corrigez le
+texte, **Enregistrer les corrections**.
 
 ![Brouillon du compte rendu](images/c03-compte-rendu-brouillon.webp)
 
+**Si les données ont changé** (note, objet, proposition…) depuis la génération du brouillon, un avertissement « Données
+modifiées depuis la génération du brouillon » s'affiche et **Publier est refusé**. Utilisez **Régénérer à partir de la
+réunion** puis **Confirmer la régénération** : les corrections faites à la main dans le brouillon sont alors remplacées. Les
+versions déjà publiées ne sont jamais touchées.
+
 **Publier la version 1** fige le compte rendu. Une correction ultérieure crée une version 2 avec un **Motif de la
-correction** ; la version 1 reste intacte. L’application indique quelles sections changeront avant la publication.
+correction** obligatoire ; la version 1 reste intacte et consultable (toutes les versions publiées sont conservées et
+listées sous « Versions publiées »). L’application indique quelles sections changeront avant la publication, et refuse de
+publier s’il n’y a aucune différence.
 
 ![Compte rendu publié et figé](images/c05-compte-rendu-publie.webp)
+
+### Exporter un compte rendu publié
+
+Sous chaque version publiée, choisissez le **Format** (**Page web (HTML)** ou **Document Word (DOCX)**) puis :
+
+- **Ranger dans la réunion** : une copie est jointe à la réunion (onglet Tenue, Pièces jointes), sous le nom
+  `CR-<référence>-v<version>.html` ou `.docx`. Une seule copie par version et par format ; refaire l’export n’en ajoute pas.
+  Le bouton est inactif si la réunion est en lecture seule ;
+- **Enregistrer sous…** : le fichier est écrit à l’emplacement que vous choisissez, **hors du dossier de l’espace**.
+
+Seules les versions publiées s’exportent, pas le brouillon.
+
+### Ouvrir des diapositives jointes
+
+Un fichier de diapositives (.pptx) se joint comme toute pièce (**Joindre** dans l’onglet **Tenue**). Le bouton **Ouvrir**
+de sa ligne l’ouvre avec le programme de votre poste ; il est inactif si le fichier est indisponible (la ligne dit
+pourquoi). Il n’y a pas de visionneuse de diapositives intégrée à la réunion.
 
 ## Examiner les propositions
 

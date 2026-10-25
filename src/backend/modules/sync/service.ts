@@ -21,6 +21,7 @@ import { API_MODULE_PARAMS } from '../../../core/contracts/api';
 import { newId } from '../../../core/domain/ids';
 import { findType, findWorkflow } from '../../../core/domain/method-model';
 import { checkTransition } from '../../../core/domain/workflow';
+import { itemLinkedResolver } from '../core/items';
 import { evaluateRules } from '../../../core/domain/rules';
 import type { FieldValues, HistoryEvent } from '../../../core/contracts/entities';
 import { guestMeetingDocumentSchema, type GuestMeetingDocument } from '../../../core/contracts/api/meetings';
@@ -4188,7 +4189,7 @@ export function passageCheck(session: WorkspaceSession, itemId: string, from: st
     const workflow = findWorkflow(def, row.type_key);
     if (!type || !workflow) return null;
     const fields = JSON.parse(row.fields) as FieldValues;
-    const check = checkTransition(workflow, { title: row.title, state: from, fields }, to, type.fields, row.type_key);
+    const check = checkTransition(workflow, { title: row.title, state: from, fields }, to, type.fields, row.type_key, itemLinkedResolver(session, def, { id: itemId, projectId: row.project_id }));
     if (!check.allowed) return { allowed: false, reasons: check.reasons, commentRequired: false };
     const rules = evaluateRules(type, { title: row.title, state: to, fields }).errors;
     if (rules.length) return { allowed: false, reasons: rules.map((e) => e.message), commentRequired: false };

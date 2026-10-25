@@ -27,16 +27,30 @@ export const MINUTES_KIND_LABELS: Record<MinutesSectionKind, string> = {
   rejected: 'Propositions écartées',
   uncertain: 'Points incertains',
   free: 'Texte libre',
+  items: 'Liste d’objets d’un type',
 };
 
 const keySchema = z.string().regex(KEY_PATTERN, 'Clé invalide : minuscules, chiffres et « _ », commençant par une lettre.');
 const labelSchema = z.string().trim().min(1, 'Libellé obligatoire.').max(120);
 
-export const MinutesSectionConfigSchema = z.strictObject({
-  key: keySchema,
-  kind: z.enum(MINUTES_SECTION_KINDS),
-  title: labelSchema,
+export const MinutesItemsOptionsSchema = z.strictObject({
+  typeKey: keySchema,
+  states: z.array(keySchema).max(50).optional(),
+  linkKind: z.string().trim().min(1).max(80).optional(),
+  fields: z.array(keySchema).max(30).optional(),
 });
+
+export const MinutesSectionConfigSchema = z
+  .strictObject({
+    key: keySchema,
+    kind: z.enum(MINUTES_SECTION_KINDS),
+    title: labelSchema,
+    items: MinutesItemsOptionsSchema.optional(),
+  })
+  .superRefine((s, ctx) => {
+    if (s.kind === 'items' && !s.items) ctx.addIssue({ code: 'custom', path: ['items'], message: 'Une section « liste d’objets » indique le type d’objet à lister.' });
+    if (s.kind !== 'items' && s.items) ctx.addIssue({ code: 'custom', path: ['items'], message: 'Les options de liste d’objets ne s’appliquent qu’à une section « liste d’objets ».' });
+  });
 
 export const MeetingTypeConfigSchema = z.strictObject({
   key: keySchema,

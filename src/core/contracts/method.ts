@@ -99,10 +99,49 @@ export type Condition =
   | { op: CompareOp; field: string; value: Scalar; message?: string }
   /** Comparaison entre deux champs (ex. échéance ≥ début). Faux si l'un des deux est vide. */
   | { op: CompareOp; field: string; otherField: string; message?: string }
-  | { op: 'in'; field: string; values: Scalar[]; message?: string };
+  | { op: 'in'; field: string; values: Scalar[]; message?: string }
+  /** Objets liés à l'objet évalué (transitions seulement) : voir `LinkedCondition`. */
+  | LinkedCondition;
+
+/**
+ * Condition sur les objets liés à l'objet évalué (UC-10, fiche SCR-A1) : on compte les objets non supprimés de type
+ * `typeKey` reliés à la source, dans les états `states` (tous les états si absent).
+ * - `require: 'none'` : aucun tel objet ne doit exister ;
+ * - `require: 'min'` : au moins `count` objets ;
+ * - `require: 'filled'` : chacun doit avoir le champ `field` renseigné (`title` et `state` admis).
+ * `via` dit comment ils sont reliés : `{ link }` = genre de lien de la table des liens (dans un sens ou l'autre) ;
+ * `{ reference }` = champ `reference` de l'objet lié qui pointe vers la source. Aucune valeur n'est codée dans le noyau.
+ * Dans `message`, `{n}` est remplacé par le nombre d'objets concernés.
+ */
+export type LinkedVia = { link: string } | { reference: string };
+export type LinkedCondition = {
+  op: 'linked';
+  typeKey: string;
+  via: LinkedVia;
+  states?: string[];
+  message?: string;
+} & ({ require: 'none' } | { require: 'min'; count: number } | { require: 'filled'; field: string });
 
 const scalarSchema = z.union([z.string(), z.number(), z.boolean(), z.null()]);
 const fieldRefSchema = z.string().regex(/^[a-z][a-z0-9_]*$/);
+
+const linkedBase = {
+  op: z.literal('linked'),
+  typeKey: keySchema,
+  via: z.union([
+    z.strictObject({ link: z.string().regex(/^[a-z][a-z0-9_]*(\.[a-z0-9_]+)?$/) }),
+    z.strictObject({ reference: fieldRefSchema }),
+  ]),
+  states: z.array(keySchema).min(1).optional(),
+  message: z.string().optional(),
+};
+function linkedSchemas() {
+  return [
+    z.strictObject({ ...linkedBase, require: z.literal('none') }),
+    z.strictObject({ ...linkedBase, require: z.literal('min'), count: z.number().int().min(1).max(10000) }),
+    z.strictObject({ ...linkedBase, require: z.literal('filled'), field: fieldRefSchema }),
+  ] as const;
+}
 
 export const ConditionSchema: z.ZodType<Condition> = z.lazy(() =>
   z.union([
@@ -123,6 +162,7 @@ export const ConditionSchema: z.ZodType<Condition> = z.lazy(() =>
       message: z.string().optional(),
     }),
     z.strictObject({ op: z.literal('in'), field: fieldRefSchema, values: z.array(scalarSchema), message: z.string().optional() }),
+    ...linkedSchemas(),
   ]),
 );
 

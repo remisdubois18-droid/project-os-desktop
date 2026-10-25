@@ -29,15 +29,28 @@ import { fieldValuesSchema, idSchema, jsonDocumentSchema, METHOD_DEFINITION_MAX_
  * - `pending` : propositions en attente d'examen ;
  * - `rejected` : propositions rejetées et motif ;
  * - `uncertain` : points marqués incertains ;
- * - `free` : section libre, vide à la génération.
+ * - `free` : section libre, vide à la génération ;
+ * - `items` : objets du projet d'un type donné reliés à la réunion (options `items` de la section).
  */
-export const MINUTES_SECTION_KINDS = ['participants', 'agenda', 'facts', 'validated', 'pending', 'rejected', 'uncertain', 'free'] as const;
+export const MINUTES_SECTION_KINDS = ['participants', 'agenda', 'facts', 'validated', 'pending', 'rejected', 'uncertain', 'free', 'items'] as const;
 export type MinutesSectionKind = (typeof MINUTES_SECTION_KINDS)[number];
+
+/** Options d'une section `items` : type d'objet visé, états retenus (tous si absent), genre de lien lu. */
+export interface MinutesItemsOptions {
+  typeKey: string;
+  states?: string[] | undefined;
+  /** Genre de lien réunion → objet ; `meetings.agenda_item` (objets de l'ordre du jour) si absent. */
+  linkKind?: string | undefined;
+  /** Champs du type affichés, avec leur libellé, dans la ligne de l'objet (ordre donné) ; absent : seuls les rôles responsable, échéance et date. */
+  fields?: string[] | undefined;
+}
 
 export interface MinutesSectionConfig {
   key: string;
   kind: MinutesSectionKind;
   title: string;
+  /** Obligatoire pour la nature `items`, interdit pour les autres. */
+  items?: MinutesItemsOptions | undefined;
 }
 
 /** Type de réunion (UC-32) : sections de compte rendu et ordre du jour type. Distinct du type d'objet. */
@@ -169,6 +182,10 @@ export interface MinutesDraft {
   updatedAt: Timestamp;
   updatedBy: string;
   rev: number;
+  /** Empreinte des données de la réunion à la génération ; `null` : brouillon antérieur, publiable sans contrôle. */
+  sourceFingerprint?: string | null | undefined;
+  /** Vrai si les données de la réunion ont changé depuis la génération : régénérer avant de publier. */
+  sourceChanged?: boolean | undefined;
 }
 
 /** Version publiée du compte rendu : figée (modification refusée par la base). */
@@ -183,6 +200,13 @@ export interface MinutesVersion {
   /** Motif de correction (obligatoire à partir de la version 2). */
   reason: string | null;
   checksum: string;
+}
+
+/** Résultat de l'export : pièce jointe rangée **ou** fichier écrit au chemin choisi. */
+export interface MinutesExport {
+  fileName: string;
+  attachment: Attachment | null;
+  written: { path: string; size: number; sha256: string; replaced: boolean } | null;
 }
 
 export interface MeetingSummary {
@@ -391,6 +415,19 @@ export const meetingsParams = {
   }),
   /** Publie le brouillon comme nouvelle version figée ; `reason` obligatoire pour une correction. */
   'meetings.publishMinutes': z.strictObject({ meetingId: idSchema, reason: text(2000).optional() }),
+  /**
+   * Exporte une version **publiée** du compte rendu en HTML autonome (SCR-A5). Sans `targetPath` : copie rangée comme
+   * pièce jointe de la réunion (`CR-<référence>-v<n>.html`, une seule par version). Avec `targetPath` : fichier écrit à
+   * ce chemin, jamais dans l'espace ; un fichier existant n'est remplacé que si `overwrite` (fenêtre d'enregistrement).
+   */
+  'meetings.exportMinutes': z.strictObject({
+    meetingId: idSchema,
+    version: z.number().int().min(1),
+    /** Format du fichier : `html` par défaut, `docx` (Word, SCR-A6 ; nom `CR-<référence>-v<n>.docx`). */
+    format: z.enum(['html', 'docx']).optional(),
+    targetPath: z.string().min(1).max(4096).optional(),
+    overwrite: z.boolean().optional(),
+  }),
 
   /* ---- R-48 : invitations et copies de réunion (branché au lot L4 ; copies remises en L4.4+, lues en L4.8) */
   ...meetingsR48Params,
@@ -423,6 +460,7 @@ export interface MeetingsResults extends MeetingsR48Results {
   'meetings.generateMinutes': MinutesDraft;
   'meetings.saveMinutesDraft': MinutesDraft;
   'meetings.publishMinutes': MinutesVersion;
+  'meetings.exportMinutes': MinutesExport;
 }
 
 export type MeetingsApi = ModuleApi<typeof meetingsParams, MeetingsResults>;

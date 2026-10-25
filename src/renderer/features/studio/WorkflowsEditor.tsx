@@ -4,13 +4,150 @@
  * workflow est partagé : écart EC-11).
  */
 import { useState, type FormEvent } from 'react';
-import { STATE_CATEGORIES, type MethodDefinition, type StateCategory, type TransitionDef, type WorkflowDef } from '../../../core/contracts/method';
+import { STATE_CATEGORIES, type LinkedCondition, type MethodDefinition, type StateCategory, type TransitionDef, type WorkflowDef } from '../../../core/contracts/method';
 import { declareAllTransitions, makeFree, move, removeState, removeWorkflow, uniqueKey } from '../../../core/studio/editing';
-import { BLANK_WORKFLOW_MODEL_ID, WORKFLOW_MODELS, workflowFromModel, workflowModel } from '../../../core/studio/workflow-models';
+import { BLANK_WORKFLOW_MODEL_ID, LINKED_REQUIRE_LABELS, WORKFLOW_MODELS, joinLinked, newLinkedCondition, splitLinked, withLinkedRequire, workflowFromModel, workflowModel } from '../../../core/studio/workflow-models';
 import { Button } from '../../components/ui';
 import { ConditionsEditor } from './ConditionsEditor';
 import { CATEGORY_LABELS } from './labels';
 import { fid } from './paths';
+
+/** Conditions sur les objets liés à l'objet qui change d'état (UC-10, fiche SCR-A1) : une carte par condition. */
+function LinkedConditionsEditor({
+  linked,
+  def,
+  idBase,
+  onChange,
+}: {
+  linked: LinkedCondition[];
+  def: MethodDefinition;
+  idBase: (string | number)[];
+  onChange: (linked: LinkedCondition[]) => void;
+}) {
+  const setAt = (i: number, c: LinkedCondition) => onChange(linked.map((x, j) => (j === i ? c : x)));
+  const firstType = def.objectTypes[0];
+  return (
+    <div className="studio-conditions" id={fid(...idBase, 'linked')} role="group" aria-label="Conditions sur les objets liés">
+      <div className="studio-subtitle">Objets liés</div>
+      {linked.length === 0 && <p className="muted small">Aucune condition sur les objets liés (ex. aucune réserve bloquante ouverte avant de clore une réunion).</p>}
+      {linked.map((c, i) => {
+        const type = def.objectTypes.find((t) => t.key === c.typeKey);
+        const workflow = type?.workflow ? def.workflows.find((w) => w.key === type.workflow) : undefined;
+        const refFields = (type?.fields ?? []).filter((f) => f.type === 'reference');
+        const id = (name: string) => fid(...idBase, 'linked', i, name);
+        return (
+          <fieldset key={i} className="studio-card" id={id('card')}>
+            <legend>Condition sur les objets liés {i + 1}</legend>
+            <div className="studio-grid">
+              <div className="studio-label">
+                <label htmlFor={id('type')}>Type d’objet lié</label>
+                // Changer de type repart d'une condition neuve : états, champs et référence d'un autre type ne vaudraient plus.
+                <select id={id('type')} value={c.typeKey} onChange={(e) => setAt(i, newLinkedCondition(e.target.value))}>
+                  {def.objectTypes.map((t) => (
+                    <option key={t.key} value={t.key}>
+                      {t.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="studio-label">
+                <label htmlFor={id('via')}>Relié par</label>
+                <select id={id('via')} value={'link' in c.via ? 'link' : 'reference'} onChange={(e) => setAt(i, { ...c, via: e.target.value === 'link' ? { link: 'produced_by' } : { reference: refFields[0]?.key ?? '' } })}>
+                  <option value="link">Un lien (table des liens)</option>
+                  <option value="reference" disabled={refFields.length === 0}>
+                    Un champ « référence » de l’objet lié
+                  </option>
+                </select>
+              </div>
+              {'link' in c.via ? (
+                <div className="studio-label">
+                  <label htmlFor={id('kind')}>Genre de lien</label>
+                  <input id={id('kind')} value={c.via.link} onChange={(e) => setAt(i, { ...c, via: { link: e.target.value } })} />
+                </div>
+              ) : (
+                <div className="studio-label">
+                  <label htmlFor={id('reference')}>Champ référence</label>
+                  <select id={id('reference')} value={c.via.reference} onChange={(e) => setAt(i, { ...c, via: { reference: e.target.value } })}>
+                    {refFields.map((f) => (
+                      <option key={f.key} value={f.key}>
+                        {f.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+              <div className="studio-label">
+                <label htmlFor={id('require')}>Règle</label>
+                <select id={id('require')} value={c.require} onChange={(e) => setAt(i, withLinkedRequire(c, e.target.value as LinkedCondition['require'], type?.fields[0]?.key ?? 'title'))}>
+                  {(Object.keys(LINKED_REQUIRE_LABELS) as LinkedCondition['require'][]).map((k) => (
+                    <option key={k} value={k}>
+                      {LINKED_REQUIRE_LABELS[k]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              {c.require === 'min' && (
+                <div className="studio-label">
+                  <label htmlFor={id('count')}>Nombre minimum</label>
+                  <input id={id('count')} type="number" min={1} value={c.count} onChange={(e) => setAt(i, { ...c, count: Math.max(1, Math.floor(Number(e.target.value)) || 1) })} />
+                </div>
+              )}
+              {c.require === 'filled' && (
+                <div className="studio-label">
+                  <label htmlFor={id('field')}>Champ à renseigner</label>
+                  <select id={id('field')} value={c.field} onChange={(e) => setAt(i, { ...c, field: e.target.value })}>
+                    <option value="title">Titre</option>
+                    {(type?.fields ?? []).map((f) => (
+                      <option key={f.key} value={f.key}>
+                        {f.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+              <div className="studio-label" role="group" aria-label="États des objets liés" id={id('states')}>
+                <span>États des objets liés (aucun coché : tous)</span>
+                {(workflow?.states ?? []).map((st) => (
+                  <label key={st.key} className="checkbox">
+                    <input
+                      type="checkbox"
+                      checked={c.states?.includes(st.key) ?? false}
+                      onChange={(e) => {
+                        const next = e.target.checked ? [...(c.states ?? []), st.key] : (c.states ?? []).filter((k) => k !== st.key);
+                        const { states: _s, ...rest } = c;
+                        setAt(i, (next.length ? { ...rest, states: next } : rest) as LinkedCondition);
+                      }}
+                    />
+                    {st.label}
+                  </label>
+                ))}
+              </div>
+              <div className="studio-label">
+                <label htmlFor={id('message')}>Message d’explication (« {'{n}'} » = nombre d’objets)</label>
+                <input
+                  id={id('message')}
+                  value={c.message ?? ''}
+                  onChange={(e) => {
+                    const { message: _m, ...rest } = c;
+                    setAt(i, (e.target.value ? { ...rest, message: e.target.value } : rest) as LinkedCondition);
+                  }}
+                />
+              </div>
+            </div>
+            <Button size="sm" variant="danger" aria-label={`Retirer la condition sur les objets liés ${i + 1}`} onClick={() => onChange(linked.filter((_, j) => j !== i))}>
+              Retirer
+            </Button>
+          </fieldset>
+        );
+      })}
+      {firstType && (
+        <Button size="sm" onClick={() => onChange([...linked, newLinkedCondition(firstType.key)])}>
+          Ajouter une condition sur les objets liés
+        </Button>
+      )}
+    </div>
+  );
+}
 
 function TransitionCard({
   t,
@@ -44,6 +181,10 @@ function TransitionCard({
   const uniqueFields = fields.filter((f, i) => fields.findIndex((x) => x.key === f.key) === i);
   const from = t.from === '*' ? null : t.from;
   const typeKeys = t.typeKeys;
+  const setConditions = (conditions: TransitionDef['conditions']) => {
+    const { conditions: _c, ...rest } = t;
+    onChange(conditions ? { ...rest, conditions } : rest);
+  };
   return (
     <fieldset className="studio-card" id={fid(...base)}>
       <legend>
@@ -163,15 +304,13 @@ function TransitionCard({
         )}
       </div>
       <ConditionsEditor
-        conditions={t.conditions}
+        conditions={splitLinked(t.conditions).others}
         fields={uniqueFields}
         states={workflow.states}
         idBase={[...base, 'conditions']}
-        onChange={(conditions) => {
-          const { conditions: _c, ...rest } = t;
-          onChange(conditions ? { ...rest, conditions } : rest);
-        }}
+        onChange={(conditions) => setConditions(joinLinked(conditions, splitLinked(t.conditions).linked))}
       />
+      <LinkedConditionsEditor linked={splitLinked(t.conditions).linked} def={def} idBase={[...base]} onChange={(linked) => setConditions(joinLinked(splitLinked(t.conditions).others, linked))} />
     </fieldset>
   );
 }
