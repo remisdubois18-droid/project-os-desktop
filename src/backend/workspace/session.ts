@@ -345,7 +345,9 @@ export class WorkspaceSession {
     if (!operation) return;
     const decision = this.checkServiceWrite({ operation, action, method, target });
     if (!decision.allowed) {
-      throw new PosError('FORBIDDEN', decision.message, { operation, action, method, target, details: decision.details ?? null });
+      // LIRE (M8, M2 de la relecture LHB) : aucun refus ne transmet la cible (valeurs actuelles d'un élément que le compte
+      // peut ne pas lire) ; le message et les détails de la décision suffisent.
+      throw new PosError('FORBIDDEN', decision.message, { operation, action, method, target: null, details: decision.details ?? null });
     }
   }
 

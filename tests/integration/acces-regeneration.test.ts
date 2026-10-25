@@ -214,11 +214,19 @@ describe('uc08-REGEN — rouges : générer sans lire chaque élément repris es
     expect((await s.app.call('documents.get', { documentId: s.docId })).versions).toHaveLength(1);
   }, 120_000);
 
-  it('Wno (écrit les notes, ne lit rien ; portée none) : régénération refusée', async () => {
+  it('Wno (écrit les notes, ne lit rien ; portée none) : régénération refusée — par LIRE, avant le remplissage (tranche uc08-LIRE)', async () => {
     const s = await setup();
     const r = await attempt(s, 'Wno', [writeType('note')]);
-    expect(r.result).toEqual(expectedRefusal('Wno'));
-    expect(r.after).toBe(r.before);
+    // Wno ne lit pas le document lui-même : « pour modifier, il faut voir » (UC08-E1-LIRE) le refuse avant le gestionnaire ;
+    // le refus de REGEN reste essayé par les comptes qui lisent le document (Zed, Zcr, Rul…).
+    expect(r.result).toMatchObject({ ok: false, code: 'FORBIDDEN', details: { capability: 'documents.generate', readRequired: true } });
+    expect(JSON.stringify(r.result)).not.toContain(SECRET);
+    // Rien d'écrit ; seule la trace du refus au journal des refus (comme tout refus du contrôle d'un appel).
+    const { events: eventsAfter, ...after } = JSON.parse(r.after) as { events: number };
+    const { events: eventsBefore, ...before } = JSON.parse(r.before) as { events: number };
+    expect(after).toEqual(before);
+    expect(eventsAfter).toBe(eventsBefore + 1);
+    expect(s.app.requireSession().db.get<{ n: number }>("SELECT COUNT(*) AS n FROM events WHERE action = 'access.denied' AND entity_id = 'documents.generate'")!.n).toBe(1);
   }, 120_000);
 
   it('Zcr (« Lire un projet », lit les notes, écrit tout) : création refusée, aucun document créé', async () => {

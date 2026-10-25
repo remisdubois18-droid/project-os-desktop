@@ -272,15 +272,15 @@ describe('balayage des réunions : alertes et détail réduits aux objets lisibl
     }
     // Même réponse que la lecture de la réunion par ce compte.
     expect(typed).toEqual(await app.call('meetings.get', { meetingId }));
-    // Compte qui ne fait qu'écrire la réunion, sans la lire : aucun autre objet non plus, ni le titre consigné de
-    // l'objet produit — D-UC08-7 (1) ne vise que « une personne qui lit les réunions » (relecture hostile de FRR, m1) :
-    // retrait d'avant FRR ; la proposition acceptée garde sa seule réduction (champs retirés, i2).
+    // Compte qui ne fait qu'écrire la réunion, sans la lire : tranche uc08-LIRE (UC08-E1-LIRE, REV-DR-8, « pour modifier,
+    // il faut voir ») — l'écriture lui est refusée avant le gestionnaire (`readRequired`), rien n'est rendu ni écrit ;
+    // la limite « Wo garde i2 et i6 » de FRR tombe. Notes inchangées, relues par l'administratrice.
     await member(app, owner.id, 'Wo', [{ grant: WRITE, scope: object(meetingId) }]);
-    const written = await app.call('meetings.updateNotes', { meetingId, generalNotes: 'Notes de Wo' });
-    expect(written.produced).toEqual([]);
-    expect(written.proposals.flatMap((x) => [x.resultItem, ...x.alerts]).filter(Boolean)).toEqual([]);
-    expect(written.proposals.find((x) => x.proposal.resultItemId === result.id)!.proposal.payload).toEqual({ title: 'Action issue du copil', fields: {} });
-    expect(leaks(written, ['Résultat caché', 'Action cachée »', 'Suite cachée'])).toEqual([]);
+    const refused = await failure(app.call('meetings.updateNotes', { meetingId, generalNotes: 'Notes de Wo' }));
+    expect(refused).toMatchObject({ code: 'FORBIDDEN', details: { capability: 'meetings.updateNotes', readRequired: true } });
+    expect(leaks(refused, ['Résultat caché', 'Action cachée', 'Suite cachée', 'Copil', 'Notes de Rui'])).toEqual([]);
+    await app.call('access.selectAccount', { accountId: owner.id });
+    expect((await app.call('meetings.get', { meetingId })).generalNotes).toBe('Notes de Rui');
   }, 60_000);
 
   it('lecteur de l’objet produit : il reste rendu ; lecteur de tout l’espace et administrateur : réponses inchangées', async () => {
