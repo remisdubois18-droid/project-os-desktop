@@ -42,6 +42,12 @@ export const ACTION_LABELS: Record<string, string> = {
   unarchived: 'Sortie des archives',
   'backup.created': 'Sauvegarde',
   'backup.restored_as_copy': 'Restauration comme copie',
+  // Sauvegarde programmée (P8b) : le détail (dossier, rythme, fichier, cause de l'échec) est dans les données de l'événement.
+  'backup.schedule_set': 'Sauvegarde programmée réglée',
+  'backup.schedule_cleared': 'Sauvegarde programmée retirée',
+  'backup.scheduled_created': 'Sauvegarde programmée',
+  'backup.schedule_failed': 'Sauvegarde programmée en échec',
+  'backup.pruned': 'Anciennes sauvegardes programmées retirées',
   'data.exported': 'Export des données',
   lock_taken_over: 'Reprise de l’espace',
   // Fournisseurs et connecteurs (demande M-1).
