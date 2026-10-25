@@ -116,6 +116,8 @@ async function world() {
   await mk('Xs', [{ grant: cap('items.get'), scope: PP }, { grant: cap('projects.get'), scope: PP }, { grant: cap('projects.get'), scope: QQ }, { grant: cap('items.update'), scope: QQ }]);
   // Itm lit tous les objets de l'espace, aucune fiche (HM2 : le raccourci exige aussi `projects.get`).
   await mk('Itm', [{ grant: cap('items.get'), scope: WS }, HISTORY]);
+  // Ges gère les comptes et les droits (groupe `access` entier) sans toutes les capacités d'administration.
+  await mk('Ges', [{ grant: { kind: 'group', group: 'access' }, scope: WS }, HISTORY]);
   // Gus est invité de Copil (participant relié à son compte) : la permission dérivée « invité » ne compte pas.
   await a.call('access.selectAccount', { accountId: owner.id });
   await a.call('meetings.addParticipant', { meetingId: m.meeting.id, accountId: ids['Gus']! });
@@ -201,7 +203,7 @@ describe('uc08-HIST : l’historique suit la lecture de chaque élément', () =>
     expect((await w.a.call('history.list', { limit: 1000 })).filter((e) => e.projectId === null)).toEqual([]);
   }, 60_000);
 
-  it('N-H1 : Carla — aucun événement hors projet (rôle qui nomme « Projet caché », refus d’un autre compte) ; Vp — motif du refus de Xs neutre, événements qui nomment « Projet caché » ou son ancien nom neutres (rouge) ; son propre refus reste', async () => {
+  it('N-H1 : Carla — aucun événement hors projet (rôle qui nomme « Projet caché », refus d’un autre compte) ; Vp — motif du refus de Xs neutre, événements qui nomment « Projet caché » ou son ancien nom neutres (rouge) ; son propre refus neutre aussi, comme le Journal (HIST-f)', async () => {
     const w = await world();
     await w.as('Xs');
     expect((await w.a.call('items.update', { id: w.action.id, rev: w.action.rev, title: 'X' }).catch((e: { message: string }) => e.message)) as string).toContain('« Projet caché »');
@@ -219,13 +221,26 @@ describe('uc08-HIST : l’historique suit la lecture de chaque élément', () =>
     const xs = denials.find((e) => (e.data as { accountId?: unknown }).accountId === w.ids['Xs']);
     expect((xs!.data as { message?: unknown }).message).toBe('Motif du refus non présenté : rédigé pour le compte refusé, il peut nommer ce que ce compte-ci ne lit pas.');
     const own = denials.find((e) => (e.data as { accountId?: unknown }).accountId === w.ids['Vp']);
-    expect((own!.data as { message?: unknown }).message).toMatch(/^Opération refusée : le compte « Vp »/);
+    expect((own!.data as { message?: unknown }).message).toBe('Motif du refus non présenté : rédigé pour le compte refusé, il peut nommer ce que ce compte-ci ne lit pas.');
     for (const id of ['evt-nomme', 'evt-nomme-ancien']) {
       expect(hv.find((e) => e.id === id)).toMatchObject({ changes: [], data: { summary: 'Événement « noted » : détail non présenté (il nomme un projet que ce compte ne lit pas)' } });
     }
-    // Lecteur de tout : les noms ne sont pas neutres pour lui (il lit « Projet caché »).
+    // Lecteur de tout : les noms ne sont pas neutres pour lui (il lit « Projet caché ») ; les motifs des refus d'autres
+    // comptes le restent, raccourci compris (relecture HIST3, NM4).
     await w.as('Tout');
-    expect(JSON.stringify((await w.a.call('history.list', { projectId: w.p.id, limit: 1000 })).filter((e) => e.id === 'evt-nomme'))).toContain('Projet caché');
+    const ht = await w.a.call('history.list', { projectId: w.p.id, limit: 1000 });
+    expect(JSON.stringify(ht.filter((e) => e.id === 'evt-nomme'))).toContain('Projet caché');
+    const motifs = ht.filter((e) => e.entityKind === 'access_denial').map((e) => (e.data as { message?: unknown }).message);
+    expect(motifs.length).toBeGreaterThanOrEqual(2);
+    expect(new Set(motifs)).toEqual(new Set(['Motif du refus non présenté : rédigé pour le compte refusé, il peut nommer ce que ce compte-ci ne lit pas.']));
+  }, 60_000);
+
+  it('Ges (gestionnaire délégué : groupe « Comptes et droits » sur l’espace, historique) : aucun événement hors projet — il n’administre pas l’espace (relecture HIST3, NM2)', async () => {
+    const w = await world();
+    await w.as('Ges');
+    const wide = await w.a.call('history.list', { limit: 1000 });
+    expect(wide.filter((e) => e.projectId === null)).toEqual([]);
+    expect(JSON.stringify(wide)).not.toMatch(/Projet caché|Ancien nom secret/);
   }, 60_000);
 
   it('Itm (lit tous les objets de l’espace, aucune fiche ; historique) : aucun événement de fiche — le raccourci exige `projects.get` (rouge, HM2)', async () => {
