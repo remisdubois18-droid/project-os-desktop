@@ -211,6 +211,10 @@ export function DraftEditor({
   const record = useQuery(() => call('methods.get', { key: methodKey, version }), [methodKey, version], () => false);
   const [def, setDef] = useState<MethodDefinition | null>(null);
   const [saved, setSaved] = useState<string>('');
+  // stu-T5a : empreinte du brouillon tel qu'il a été lu ou enregistré ici ; envoyée à l'enregistrement (jamais d'écrasement
+  // silencieux d'une modification faite ailleurs entre-temps).
+  const [baseChecksum, setBaseChecksum] = useState<string | null>(null);
+  const [conflict, setConflict] = useState<MethodVersionRecord | null>(null);
   const [tab, setTab] = useState<EditorTab>('general');
   const [typeIndex, setTypeIndex] = useState(0);
   const [workflowIndex, setWorkflowIndex] = useState(0);
@@ -242,6 +246,7 @@ export function DraftEditor({
     if (record.data && def === null) {
       setDef(record.data.definition);
       setSaved(canonicalJson(record.data.definition));
+      setBaseChecksum(record.data.checksum);
     }
   }, [record.data, def]);
 
@@ -304,17 +309,50 @@ export function DraftEditor({
     pendingFocus.current = t.ids.length > 0 ? t.ids : [`studio-tab-${t.tab}`];
   };
 
-  const save = async (): Promise<boolean> => {
+  const save = async (base: string | null = baseChecksum): Promise<boolean> => {
     setBusy(true);
     setError(null);
     try {
-      const r = await call('methods.updateDraft', { key: methodKey, version, definition: def });
+      const r = await call('methods.updateDraft', { key: methodKey, version, definition: def, ...(base ? { baseChecksum: base } : {}) });
       setSaved(canonicalJson(r.definition));
+      setBaseChecksum(r.checksum);
+      setConflict(null);
       toast.success('Brouillon enregistré');
       return true;
     } catch (e) {
-      setError(toApiError(e));
+      const err = toApiError(e);
+      const current = (err.details as { current?: MethodVersionRecord } | null | undefined)?.current;
+      if (err.code === 'CONFLICT' && current) setConflict(current);
+      else setError(err);
       return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** Conflit (stu-T5a) : garder la mienne (elle remplace l'autre, en connaissance de cause). */
+  const keepMine = () => void save(conflict?.checksum ?? null);
+  /** Conflit : prendre la version enregistrée ailleurs (mes modifications non enregistrées sont abandonnées). */
+  const takeTheirs = () => {
+    if (!conflict) return;
+    setDef(conflict.definition);
+    setSaved(canonicalJson(conflict.definition));
+    setBaseChecksum(conflict.checksum);
+    setConflict(null);
+    toast.success('Version enregistrée ailleurs reprise');
+  };
+  /** Conflit : copier ma version dans un nouveau brouillon (version suivante de la même méthode), puis reprendre l'autre ici. */
+  const copyMine = async () => {
+    if (!conflict || !def) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const fresh = await call('methods.createDraft', { from: { key: methodKey, version } });
+      await call('methods.updateDraft', { key: fresh.key, version: fresh.version, definition: def, baseChecksum: fresh.checksum });
+      toast.success(`Votre version est copiée dans le brouillon ${fresh.version}`);
+      takeTheirs();
+    } catch (e) {
+      setError(toApiError(e));
     } finally {
       setBusy(false);
     }
@@ -466,6 +504,45 @@ export function DraftEditor({
         )}
       </div>
 
+      {conflict && (
+        <Modal
+          title="Brouillon modifié ailleurs"
+          onClose={() => setConflict(null)}
+          footer={
+            <>
+              <Button onClick={() => setConflict(null)}>Décider plus tard</Button>
+              <Button disabled={busy} onClick={takeTheirs}>
+                Prendre l’autre version
+              </Button>
+              <Button disabled={busy} onClick={() => void copyMine()}>
+                Copier la mienne dans un nouveau brouillon
+              </Button>
+              <Button variant="primary" disabled={busy} onClick={keepMine}>
+                Garder la mienne
+              </Button>
+            </>
+          }
+        >
+          <div data-testid="draft-conflict">
+            <p>
+              Ce brouillon a été enregistré ailleurs (autre fenêtre ou autre personne) depuis que vous l’avez ouvert. Rien n’a été écrasé :
+              choisissez quelle version garder.
+            </p>
+            <ul>
+              <li>
+                <strong>Garder la mienne</strong> : vos modifications remplacent l’autre version.
+              </li>
+              <li>
+                <strong>Prendre l’autre version</strong> : vos modifications non enregistrées sont abandonnées.
+              </li>
+              <li>
+                <strong>Copier la mienne</strong> : vos modifications vont dans un nouveau brouillon de cette méthode ; celui-ci reprend
+                l’autre version.
+              </li>
+            </ul>
+          </div>
+        </Modal>
+      )}
       {publishing && (
         <PublishDialog def={def} issues={issues} report={report} impact={impact} impactError={impactError} busy={busy} error={error} onCancel={() => setPublishing(false)} onConfirm={() => void publish()} />
       )}

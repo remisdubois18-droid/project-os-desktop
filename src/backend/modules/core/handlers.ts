@@ -188,7 +188,7 @@ export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi &
     'methods.get': (p) => s().methods.get(p.key, p.version),
     'methods.validate': (p) => ({ issues: s().methods.validate(p.definition) }),
     'methods.createDraft': (p) => s().methods.createDraft(p),
-    'methods.updateDraft': (p) => s().methods.updateDraft(p.key, p.version, p.definition),
+    'methods.updateDraft': (p) => s().methods.updateDraft(p.key, p.version, p.definition, p.baseChecksum),
     'methods.deleteDraft': (p) => s().methods.deleteDraft(p.key, p.version),
     'methods.publish': (p) => s().methods.publish(p.key, p.version),
     'methods.deprecate': (p) => s().methods.deprecate(p.key, p.version, p.reason),
