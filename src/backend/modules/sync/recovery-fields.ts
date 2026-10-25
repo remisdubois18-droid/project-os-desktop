@@ -163,6 +163,8 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   'imports.execute': create('sourcePath'),
   'imports.revert': none(),
   'imports.recordDocuments': none(['results']),
+  'imports.mappings.save': none(['entries']),
+  'imports.mappings.delete': none(),
   /* ------------------------------------------------------------ Extensions (registre ni répliqué ni propre au poste) */
   'extensions.install': none(),
   'extensions.disable': none(),
