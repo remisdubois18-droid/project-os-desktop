@@ -3,6 +3,17 @@
 Créée le 2026-10-23 par la coordination ; tenue ensuite par la session du chantier (branche `claude/chantier-sav-sauvegarde-export`).
 C'est l'état de reprise si la session s'arrête.
 
+> **PAUSE — arrêt général du 2026-10-25** (demande du propriétaire, relayée par la coordination). Note de reprise :
+> - **Intégrée** : SAV-1 (export chiffré par défaut ou en clair après avertissement, `f36593d4`).
+> - **Livrables, non intégrées** (parties libres, relues et corrigées, essais verts) : SAV-2 (`schedule-store.ts`),
+>   SAV-3 (`schedule.ts` échéances et nom, `publishOnReservedName` dans `archive.ts`), SAV-5 (rotation dans `schedule.ts`,
+>   trois relectures et une vérification, 76 essais, mutations survivantes toutes couvertes ; recette Windows O-10 à faire),
+>   SAV-6 (`synced-folder.ts`). Dernier commit de code : `bf9b55de` ; fiche : `801ce5ec` et suivant.
+> - **Non commencées** (attendent la coordination) : branchement de SAV-2 à SAV-6 dans `index.ts`, `backup.ts` et l'écran
+>   (D-23), SAV-1b (D-19 à D-21), SAV-4, SAV-7 (D-4), SAV-8 (contrat de la grille), SAV-9, SAV-10 (D-28).
+> - Décisions du propriétaire O-8, O-9, O-11 prises le 2026-10-25, à reporter dans `DECISIONS.md` (D-29).
+> - Reprendre par : fusion de l'assemblage, réponses D-19 à D-29, puis moment A du branchement de SAV-2.
+
 - **UC** : UC-03, UC-02, UC-36
 
 UC-03 : sauvegarder, exporter, restaurer. UC-02 : seulement l'avertissement « dossier synchronisé » (REV-DE-3 e). UC-36 :
