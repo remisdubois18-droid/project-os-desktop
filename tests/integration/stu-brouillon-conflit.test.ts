@@ -1,9 +1,11 @@
 /**
  * stu-T5a — Brouillon jamais écrasé en silence (REV-ST-3 e, partie sur un poste) : `methods.updateDraft` avec `baseChecksum`
- * refuse (CONFLICT, version actuelle dans `details.current`) si le brouillon a changé depuis sa lecture ; « garder la mienne »
- * (nouvel envoi avec l'empreinte actuelle), « prendre l'autre » (rien n'est écrit), « copier la mienne » (nouvelle version du
- * brouillon) ; sans `baseChecksum`, comportement inchangé. Au rejeu, le contrôle est levé : deux postes qui modifient le même
- * brouillon voient la dernière écriture appliquée au point, sans refus ni divergence (conflit entre PC : STU-5 c, SD).
+ * refuse (CONFLICT, seule l'empreinte actuelle dans `details.currentChecksum`, le contenu se relisant par `methods.get`)
+ * si le brouillon a changé depuis sa lecture ; « garder la mienne » (nouvel envoi avec l'empreinte actuelle), « prendre
+ * l'autre » (rien n'est écrit), « copier la mienne » (nouvelle version du brouillon) ; sans `baseChecksum`, comportement
+ * inchangé. L'empreinte n'est jamais captée (un poste plus ancien la refuserait). Entre deux PC : pas de refus au point, la
+ * dernière écriture reçue par le point y est appliquée ; limite connue écrite telle quelle : le PC qui a écrit en dernier
+ * garde sa propre version (conflit entre PC : STU-5 c, SD ; stu-T5b).
  */
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -11,7 +13,6 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-server/authority';
 import { createSyncServer } from '../../src/backend/sync-server/server';
-import type { MethodVersionRecord } from '../../src/core/contracts/entities';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;
@@ -44,11 +45,11 @@ describe('stu-T5a : brouillon jamais écrasé en silence sur un poste', () => {
     const mine = { ...draft.definition, description: 'Fenêtre 2' };
     const refused = await app.call('methods.updateDraft', { key: draft.key, version: draft.version, definition: mine, baseChecksum: base }).then(
       () => null,
-      (e: { code: string; details?: { current?: MethodVersionRecord } }) => e,
+      (e: { code: string; details?: Record<string, unknown> }) => e,
     );
     expect(refused?.code).toBe('CONFLICT');
-    expect(refused?.details?.current?.definition.description).toBe('Fenêtre 1');
-    expect(refused?.details?.current?.checksum).toBe(w1.checksum);
+    // Empreinte seule : aucun contenu du brouillon dans le refus (relecture F5).
+    expect(refused?.details).toEqual({ currentChecksum: w1.checksum });
     // Rien n'a été écrasé.
     expect((await app.call('methods.get', { key: draft.key, version: draft.version })).definition.description).toBe('Fenêtre 1');
 
@@ -65,7 +66,7 @@ describe('stu-T5a : brouillon jamais écrasé en silence sur un poste', () => {
     expect((await app.call('methods.get', { key: draft.key, version: draft.version })).definition.description).toBe('Fenêtre 1');
 
     // Garder la mienne : nouvel envoi avec l'empreinte actuelle, en connaissance de cause.
-    const kept = await app.call('methods.updateDraft', { key: draft.key, version: draft.version, definition: mine, baseChecksum: refused!.details!.current!.checksum });
+    const kept = await app.call('methods.updateDraft', { key: draft.key, version: draft.version, definition: mine, baseChecksum: refused!.details!.currentChecksum as string });
     expect(kept.definition.description).toBe('Fenêtre 2');
 
     // Sans empreinte (appel existant) : inchangé, la dernière écriture s'applique.
@@ -81,7 +82,7 @@ describe('stu-T5a : brouillon jamais écrasé en silence sur un poste', () => {
     await expect(app.call('methods.updateDraft', { key: draft.key, version: draft.version, definition: draft.definition, baseChecksum: 'abc' })).rejects.toMatchObject({ code: 'VALIDATION' });
   });
 
-  it('au rejeu, l’empreinte est ignorée : deux postes, la dernière écriture est appliquée au point et reçue', async () => {
+  it('entre deux postes : pas de refus au point, dernière écriture reçue appliquée ; limite : le dernier PC garde la sienne', async () => {
     env = testEnv();
     const app = (name: string) => env.makeApp({ settingsDir: join(env.root, `reglages-${name}`), defaultWorkspacesDir: join(env.root, 'espaces'), defaultUserName: name });
     const a = app('Camille');
@@ -120,13 +121,22 @@ describe('stu-T5a : brouillon jamais écrasé en silence sur un poste', () => {
     // Les deux postes partent de la même empreinte, chacun valide localement.
     await a.call('methods.updateDraft', { key: draft.key, version: draft.version, definition: { ...draft.definition, description: 'Poste A' }, baseChecksum: draft.checksum });
     await b.call('methods.updateDraft', { key: draft.key, version: draft.version, definition: { ...draft.definition, description: 'Poste B' }, baseChecksum: draft.checksum });
+    // L'empreinte n'est jamais captée dans l'opération (un poste plus ancien, au schéma strict, la refuserait ; relecture F1).
+    const captured = a.requireSession().db.all<{ params: string }>(`SELECT params FROM sync_ops WHERE method = 'methods.updateDraft'`);
+    expect(captured).toHaveLength(1);
+    expect(JSON.parse(captured[0]!.params)).not.toHaveProperty('baseChecksum');
+    expect((JSON.parse(captured[0]!.params) as { definition: { description: string } }).definition.description).toBe('Poste A');
     expect(await a.call('sync.syncNow')).toMatchObject({ ok: true, refused: 0 });
-    // B envoie ensuite une empreinte périmée pour le point : appliquée quand même (rejeu), pas refusée.
+    // B envoie ensuite : appliquée au point, pas refusée (l'empreinte, contrôle du poste, n'a pas voyagé).
     expect(await b.call('sync.syncNow')).toMatchObject({ ok: true, refused: 0 });
     const pointDescription = (key: string) =>
       (JSON.parse(p.requireSession().db.get<{ definition: string }>('SELECT definition FROM method_versions WHERE method_key = ?', key)!.definition) as { description: string }).description;
     expect(pointDescription(draft.key)).toBe('Poste B');
     await a.call('sync.syncNow');
     expect((await a.call('methods.get', { key: draft.key, version: draft.version })).definition.description).toBe('Poste B');
+    // Limite connue (relecture F3, comportement antérieur à stu-T5a) : B a rejoué l'écriture de A reçue après la sienne et
+    // garde « Poste A » ; le conflit entre PC présenté avec un choix relève de STU-5 c (SD) et de stu-T5b.
+    await b.call('sync.syncNow');
+    expect((await b.call('methods.get', { key: draft.key, version: draft.version })).definition.description).toBe('Poste A');
   });
 });

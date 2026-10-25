@@ -188,7 +188,13 @@ export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi &
     'methods.get': (p) => s().methods.get(p.key, p.version),
     'methods.validate': (p) => ({ issues: s().methods.validate(p.definition) }),
     'methods.createDraft': (p) => s().methods.createDraft(p),
-    'methods.updateDraft': (p) => s().methods.updateDraft(p.key, p.version, p.definition, p.baseChecksum),
+    'methods.updateDraft': (p) => {
+      // stu-T5a : l'empreinte de lecture est un contrôle du poste qui écrit ; retirée des paramètres avant toute écriture,
+      // elle n'est jamais captée ni répliquée (un poste plus ancien, au schéma strict, refuserait l'opération ; relecture F1).
+      const { baseChecksum } = p;
+      delete p.baseChecksum;
+      return s().methods.updateDraft(p.key, p.version, p.definition, baseChecksum);
+    },
     'methods.deleteDraft': (p) => s().methods.deleteDraft(p.key, p.version),
     'methods.publish': (p) => s().methods.publish(p.key, p.version),
     'methods.deprecate': (p) => s().methods.deprecate(p.key, p.version, p.reason),
