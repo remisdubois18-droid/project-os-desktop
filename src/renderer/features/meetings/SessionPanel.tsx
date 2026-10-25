@@ -11,10 +11,13 @@ import { formatSize, useRecoverableText, useRunner } from './common';
 import { Participants } from './Participants';
 import { RecoveredBanner } from './RecoveredBanner';
 import { ProposalDialog } from './ProposalDialog';
+import { QuickObjectDialog } from './QuickObjectDialog';
 
 type ProposalSource = { agendaId?: string; label: string; excerpt: string };
 
-function PointNotes({ point, index, editable, onPropose }: { point: AgendaPoint; index: number; editable: boolean; onPropose: (s: ProposalSource) => void }) {
+export type { ProposalSource };
+
+function PointNotes({ point, index, editable, onPropose, onCreate }: { point: AgendaPoint; index: number; editable: boolean; onPropose: (s: ProposalSource) => void; onCreate: (label: string) => void }) {
   const text = useRecoverableText(`notes:${point.id}`, point.notes);
   const { value: notes, setValue: setNotes, dirty } = text;
   const { run, error, busy } = useRunner();
@@ -45,6 +48,9 @@ function PointNotes({ point, index, editable, onPropose }: { point: AgendaPoint;
             <Button size="sm" onClick={() => onPropose({ agendaId: point.id, label: point.title, excerpt: notes })} aria-label={`Proposer une action ou une décision depuis « ${point.title} »`}>
               Proposer…
             </Button>
+            <Button size="sm" onClick={() => onCreate(point.title)} aria-label={`Saisir un objet depuis « ${point.title} »`}>
+              Saisir un objet…
+            </Button>
           </>
         )}
         {dirty && <span className="small meetings-dirty">Modifications non enregistrées</span>}
@@ -53,7 +59,7 @@ function PointNotes({ point, index, editable, onPropose }: { point: AgendaPoint;
   );
 }
 
-function GeneralNotes({ detail, onPropose }: { detail: MeetingDetail; onPropose: (s: ProposalSource) => void }) {
+function GeneralNotes({ detail, onPropose, onCreate }: { detail: MeetingDetail; onPropose: (s: ProposalSource) => void; onCreate: (label: string) => void }) {
   const text = useRecoverableText(`general:${detail.meeting.id}`, detail.generalNotes);
   const { value: notes, setValue: setNotes, dirty } = text;
   const { run, error, busy } = useRunner();
@@ -73,6 +79,9 @@ function GeneralNotes({ detail, onPropose }: { detail: MeetingDetail; onPropose:
           </Button>
           <Button size="sm" onClick={() => onPropose({ label: 'Notes générales', excerpt: notes })} aria-label="Proposer une action ou une décision depuis les notes générales">
             Proposer…
+          </Button>
+          <Button size="sm" onClick={() => onCreate('Notes générales')} aria-label="Saisir un objet depuis les notes générales">
+            Saisir un objet…
           </Button>
           {dirty && <span className="small meetings-dirty">Modifications non enregistrées</span>}
         </div>
@@ -204,6 +213,7 @@ function Attachments({ detail, onRefresh }: { detail: MeetingDetail; onRefresh?:
 
 export function SessionPanel({ detail, ctx, onRefresh }: { detail: MeetingDetail; ctx: ProjectContext; onRefresh?: () => void }) {
   const [proposing, setProposing] = useState<ProposalSource | null>(null);
+  const [creating, setCreating] = useState<string | null>(null);
   const editable = detail.editable.content;
   const blocking = detail.category === 'done' ? null : unqualifiedAttendanceReason(unqualifiedAttendees(detail.participants));
   return (
@@ -221,13 +231,16 @@ export function SessionPanel({ detail, ctx, onRefresh }: { detail: MeetingDetail
         ) : (
           <ol className="meetings-points">
             {detail.agenda.map((p, i) => (
-              <PointNotes key={p.id} point={p} index={i} editable={editable} onPropose={setProposing} />
+              <PointNotes key={p.id} point={p} index={i} editable={editable} onPropose={setProposing} onCreate={setCreating} />
             ))}
           </ol>
         )}
       </section>
-      <GeneralNotes detail={detail} onPropose={setProposing} />
+      <GeneralNotes detail={detail} onPropose={setProposing} onCreate={setCreating} />
       <Attachments detail={detail} onRefresh={onRefresh} />
+      {creating !== null && (
+        <QuickObjectDialog ctx={ctx} meetingId={detail.meeting.id} meetingTypeKey={detail.meeting.typeKey} sourceLabel={creating} onClose={() => setCreating(null)} />
+      )}
       {proposing && (
         <ProposalDialog
           ctx={ctx}

@@ -35,6 +35,7 @@ Hors périmètre : catégories de remarques par acteur (contenu de pack DSI, à 
 ## Journal
 
 2026-10-25 — Fiche écrite par ORCH (moment A ; fichiers de SCR-A2/A3/A5/A6/E2 clos repris ici ; `meetings/**` et `core/meetings/**` : passages accordés aux chantiers C, K, U à l'arrêt).
+2026-10-25 — M1 (saisie rapide) : `QuickObjectDialog` + boutons « Saisir un objet… » par point et sur les notes générales ; essai d'intégration `scr-s1-saisie` vert ; typecheck vert.
 
 ## Demandes au coordinateur
 
