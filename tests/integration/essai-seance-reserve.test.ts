@@ -45,11 +45,14 @@ async function projectWithReserveType(): Promise<string> {
       { key: 'levee', label: 'Levée', category: 'done' },
     ],
   });
-  // Seul moyen configurable de « garder » la clôture : un champ de la réunion elle-même.
-  const reunion = def.objectTypes.find((t) => t.key === 'reunion')!;
-  reunion.fields.push({ key: 'reserves_bloquantes', label: 'Réserves bloquantes ouvertes', type: 'number', min: 0 });
+  // Garde de clôture par configuration seule (condition générique `linked`, fiche SCR-A1) : aucune réserve à l'état
+  // « bloquante » ne doit être reliée à la réunion (par le champ `reunion` de la réserve).
   def.workflows.find((w) => w.key === 'reunion')!.transitions = [
-    { from: ['planifiee'], to: 'tenue', conditions: [{ op: 'eq', field: 'reserves_bloquantes', value: 0, message: 'Des réserves bloquantes restent ouvertes.' }] },
+    {
+      from: ['planifiee'],
+      to: 'tenue',
+      conditions: [{ op: 'linked', typeKey: 'reserve', via: { reference: 'reunion' }, states: ['bloquante'], require: 'none', message: '{n} réserve(s) bloquante(s) restent ouvertes.' }],
+    },
     { from: '*', to: 'annulee' },
   ];
   await app.call('methods.updateDraft', { key: draft.key, version: draft.version, definition: def });
@@ -69,21 +72,25 @@ describe('séance : réserve et clôture par configuration seule', () => {
     await expect(app.call('items.create', { projectId, typeKey: 'reserve', title: 'x', fields: { acteur: 'inconnu' } })).rejects.toMatchObject({ code: 'VALIDATION' });
   });
 
-  it('[limite] la garde de clôture ne voit que les champs de la réunion : elle refuse puis accepte sur une saisie manuelle, pas sur les vraies réserves', async () => {
+  it('[essai 2 retourné] avec une vraie réserve bloquante reliée, la clôture est refusée, puis acceptée une fois la réserve levée', async () => {
     const projectId = await projectWithReserveType();
     const m = await app.call('meetings.schedule', { projectId, title: 'Séance', date: '2026-10-10' });
-    // Saisie manuelle « 1 » : la garde refuse.
-    const m1 = await app.call('items.update', { id: m.meeting.id, rev: m.meeting.rev, fields: { reserves_bloquantes: 1 } });
-    await expect(app.call('items.transition', { id: m1.id, rev: m1.rev, to: 'tenue' })).rejects.toMatchObject({ code: 'TRANSITION_BLOCKED' });
-    // Une vraie réserve bloquante reliée à la réunion n’y change rien…
+    // Sans réserve : la clôture passerait ; on relie d'abord une vraie réserve, qui devient bloquante.
     const r = await app.call('items.create', { projectId, typeKey: 'reserve', title: 'Bloquante', fields: { reunion: m.meeting.id } });
-    await app.call('items.transition', { id: r.id, rev: r.rev, to: 'bloquante' });
-    // …la saisie manuelle « 0 » suffit à clôturer malgré la réserve bloquante ouverte : le noyau n’agrège pas les objets liés.
-    const m0 = await app.call('items.update', { id: m1.id, rev: m1.rev, fields: { reserves_bloquantes: 0 } });
-    await expect(app.call('items.transition', { id: m0.id, rev: m0.rev, to: 'tenue' })).resolves.toMatchObject({ state: 'tenue' });
+    const b = await app.call('items.transition', { id: r.id, rev: r.rev, to: 'bloquante' });
+    await expect(app.call('items.transition', { id: m.meeting.id, rev: m.meeting.rev, to: 'tenue' })).rejects.toMatchObject({
+      code: 'TRANSITION_BLOCKED',
+      message: '1 réserve(s) bloquante(s) restent ouvertes.',
+    });
+    // Aucune saisie manuelle sur la réunion ne change ce résultat : seul l'état réel de la réserve compte.
+    const options = await app.call('items.availableTransitions', { id: m.meeting.id });
+    expect(options.find((o) => o.to === 'tenue')).toMatchObject({ allowed: false });
+    // Une fois la réserve levée, la clôture est acceptée.
+    await app.call('items.transition', { id: b.id, rev: b.rev, to: 'levee' });
+    await expect(app.call('items.transition', { id: m.meeting.id, rev: m.meeting.rev, to: 'tenue' })).resolves.toMatchObject({ state: 'tenue' });
   });
 
-  it('[limite] aucune condition ne sait compter les objets liés : un opérateur d’agrégat est refusé par le contrat', async () => {
+  it('[contrat] un opérateur d’agrégat inconnu reste refusé par le contrat (seule `linked` existe)', async () => {
     const draft = await app.call('methods.createDraft', { from: { key: 'builtin.simple', version: '1.2.0' }, key: 'org.essai2', name: 'Essai 2' });
     const def = structuredClone(draft.definition) as MethodDefinition;
     def.workflows.find((w) => w.key === 'reunion')!.transitions = [

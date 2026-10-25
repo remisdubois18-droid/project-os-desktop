@@ -19,7 +19,7 @@
 - `tests/e2e/connectors-mail.spec.ts`
 - `tests/e2e/copie-partielle.spec.ts`
 - `tests/e2e/extensions-host.spec.ts`
-- `tests/e2e/meetings.spec.ts`
+- `tests/e2e/meetings.spec.ts` (uniquement hors de l'adaptation à la console de séance, passage accordé à SCR-F4 le 2026-10-25)
 - `tests/e2e/opening-progress.spec.ts`
 - `tests/e2e/recordings-micro.spec.ts`
 - `tests/e2e/sync.spec.ts`
@@ -87,3 +87,5 @@ COORD a également identifié et repris le défaut produit connexe : un client q
 
 
 Après intégration du correctif serveur COORD `79c48dd9ef1dd76f2aca2c31c1279f496f2afd0e` (merge local `3217260e27a3f2ac0186b88a5572bbb6b6c9acc7`), les **8 scénarios réussissent** (`qa-flux-reprise-vert`, 8,0 s) et le typage complet réussit (`qa-flux-reprise-types-assemblage`). Le cas adversarial passe sans fermeture volontaire préalable du client. Le commit QA contient seulement ce test et cette fiche ; le serveur provient exclusivement de COORD. Les preuves sont sous `/workspace/corrections-project-os-2026-10-12/preuves/qa-flux-reprise-*`. Le log intermédiaire nommé `qa-flux-reprise-serveur-corrige` reste un second rouge sur `5f1b30b8`, comme l’indique son fichier de métadonnées : il a précédé la fusion effective, après le refus du fast-forward ; il ne constitue pas la vérification du serveur corrigé.
+
+2026-10-25 — ORCH (P-6, annoncé) : passage accordé à SCR-F4 sur `tests/e2e/meetings.spec.ts` (adaptation à la console de séance SCR-S1) ; CORR-QA est terminé, aucun commit non intégré sur ce fichier.

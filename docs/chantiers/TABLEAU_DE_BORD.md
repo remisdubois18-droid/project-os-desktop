@@ -137,3 +137,63 @@ Assemblage final : branche `claude/scr-integration` (A1, A1b, A2, A2b, A3, A4, A
 | **Total** | 8 sessions | **≈ 6,44 $** |
 
 Décisions restantes pour le propriétaire : (1) droits de la condition « objets liés » (choix actuel : les objets illisibles pour le compte comptent) ; (2) fusion de `claude/scr-integration` vers la branche d'assemblage `claude/cool-curie-c6snmd` ; (3) DOCX/PDF (reporté) ; (4) console de séance, diapositives, pack de méthode DSI ; (5) `format.ts` à traiter par UC10 (signalé par A1b) ; (6) rappel : les passages accordés sur les fichiers de DATA, CF, K, R, U, G sont à signaler à leur reprise.
+
+## Vague 3 lancée (2026-10-25, ~13:55Z)
+
+| Chantier | Branche | Rôle |
+|---|---|---|
+| SCR-V | `claude/scr-v-verification` | suite complète + e2e sur l'assemblage vs base, régressions seulement |
+| SCR-A6 | `claude/scr-a6-docx` | export Word du compte rendu |
+| SCR-E2 | `claude/scr-e2-saisie-seance` | essai court (lecture) : saisie en séance, console, options diapositives |
+
+Non lancés (décisions du propriétaire requises) : pack de méthode DSI (contenu à valider), diapositives (moteur de rendu), fusion vers `claude/cool-curie-c6snmd`.
+
+## Vague 3 : A6 et E2 intégrées (2026-10-25, ~16:05Z)
+
+SCR-A6 (0,51 $) export Word fusionné ; SCR-E2 (0,82 $) essai fusionné (rapport `docs/revue/ESSAI_SAISIE_SEANCE_2026-10-25.md`, 6 décisions posées au propriétaire). Vérifié par ORCH : typecheck propre, lint:boundaries conforme, 14 essais ciblés verts. SCR-V (vérification complète) en cours.
+
+## Décisions saisie en séance (propriétaire, 2026-10-25)
+
+1. Saisie rapide : **bouton dans l'écran de séance** (option A, objet = point de l'ordre du jour). 2. Acteur : **liste de valeurs + affichage** dans le compte rendu (option `fields`). 3. Console : **panneau** dans la même fenêtre. 4. Diapositives : **ouvrir le .pptx joint** suffit. Reste à valider par le propriétaire : les catégories de remarques par acteur (pack DSI, hors noyau).
+SCR-S1 lancée (~16:30Z) sur `claude/scr-s1-saisie`. SCR-V toujours en cours.
+
+## Résultat de SCR-V (2026-10-25, ~16:40Z, coût 0,55 $)
+
+Rapport : `docs/revue/VERIFICATION_SCR_2026-10-25.md` (fusionné). Suite complète sur l'assemblage : 6 268 essais passés, 9 échoués, 141 ignorés ; base : 6 226 passés, 7 échoués. **7 échecs connus** identiques sur la base (lecteur OneNote facultatif absent). **2 échecs nouveaux**, côté test : `acces-canaux-reunion.test.ts` G1 (`meetings.exportMinutes` non classée) et C8 (clôture refusée : présences non qualifiées). E2E : 13/13 réunions passés + 7/7 enregistrements, phases, jalons. Typecheck, frontières, build : OK. Limites : 10 fichiers e2e voisins non lancés ; OneNote, micro réel, LibreOffice, Windows non qualifiés.
+Suite : SCR-F1 lancée (mise à jour de l'essai d'accès, test seulement). Le registre est corrigé (les 7 lignes SCR passent à « intégré » : les 7 bloquants de `lint:overlaps` disparaissent).
+
+## S1 et F1 intégrées (2026-10-25, ~16:50Z)
+
+SCR-S1 (1,12 $) saisie rapide d'un objet en séance, champs affichés au compte rendu, panneau console ; SCR-F1 (0,31 $) essai d'accès corrigé (34/34 selon la session). Fusionnées dans `claude/scr-integration`. Vérifié par ORCH : typecheck propre, lint:boundaries conforme, `check-overlaps --statique` : aucun chevauchement trouvé. Limite signalée par S1 : **écrans non essayés à la main** (boîte de saisie, Précédent/Suivant, minuteur, case « champs », rendu CSS). Suite complète finale lancée par ORCH.
+
+## Vague 5 lancée en parallèle (2026-10-25, ~17:15Z)
+
+Cinq chantiers disjoints, une session chacun : SCR-G (guide utilisateur), SCR-E3 (parcours e2e de la séance : consigne les défauts, ne corrige pas), SCR-A1c (validation de condition « objets liés » dans les packs), SCR-A5b (export : une seule pièce par version et format), SCR-P (pack de méthode « réunions de projet », **brouillon à valider par le propriétaire**, non inclus par défaut). SCR-V2 (suite complète finale) tourne en parallèle.
+
+## Vague 5 intégrée, vague 6 lancée (2026-10-25, ~17:25Z)
+
+Fusionnées dans `claude/scr-integration` (sans conflit) : SCR-G guide (0,68 $, 7 captures à reprendre), SCR-E3 parcours e2e (0,92 $ : **parcours complet vert sur l'application réelle**, 2 défauts mineurs), SCR-A1c packs (0,38 $), SCR-A5b doublon (0,27 $), SCR-P pack brouillon (0,78 $, dérogation à trancher par le propriétaire). Vérifié par ORCH : typecheck propre, lint:boundaries conforme, 70 essais ciblés verts.
+Défauts E3 : SCR-F2 (message de clôture affiché deux fois) et SCR-F3 (champ « Motif » inutile) lancées en parallèle. SCR-V2 (suite complète finale) en cours.
+
+## Vague 6 intégrée (2026-10-25, ~17:35Z)
+
+SCR-F2 (0,32 $) message de refus de clôture affiché une seule fois ; SCR-F3 (0,33 $) champ « Motif » seulement s'il y a une différence à publier. Fusionnées dans `claude/scr-integration`. Reste : SCR-V2 (suite complète finale) en cours.
+
+## Résultat de SCR-V2 (2026-10-25, ~17:45Z, coût 0,56 $)
+
+Assemblage vérifié (état antérieur aux vagues 5 et 6) : vitest 6 296 passés, **7 échecs, tous OneNote connus, aucun nouveau** ; build OK ; e2e 38 fichiers : 58 passés, 2 échoués (1 OneNote connu, **1 nouveau** `meetings.spec.ts:17` : le test attend tous les points saisissables alors que la console n'affiche que le point courant, comportement voulu), 4 ignorés (composants facultatifs absents). SCR-F4 lancée pour adapter ce test. Rappel : le parcours console/saisie rapide est couvert de bout en bout par l'e2e SCR-E3 (vert), fusionné après V2.
+
+## F4 intégrée, vérification finale V3 lancée (2026-10-25, ~17:55Z)
+
+SCR-F4 (0,30 $) : `meetings.spec.ts` adapté à la console, 6/6 e2e verts selon la session ; fusionnée. Mes contrôles : typecheck propre, lint:boundaries conforme. L'assemblage contient maintenant tout le lot (A1 à A6, S1, G, P, F1 à F4, E3, V). SCR-V3 : suite complète et e2e sur cet état final, dans une session dédiée.
+
+## Résultat de SCR-V3 (2026-10-25, ~18:25Z, coût 0,44 $)
+
+Vérification complète sur l'assemblage final (tête `a19d9216`) : build OK ; vitest 6 310 passés, **7 échecs tous OneNote connus, aucun nouveau** ; **e2e sur les 121 fichiers : 163 passés, 2 échoués, 5 ignorés** (1 OneNote connu, **1 nouveau** `studio.spec.ts:23` : sélecteur non exact « Ajouter une condition » devenu ambigu avec le bouton « … sur les objets liés » ajouté par SCR-A1 ; défaut du test). `meetings.spec.ts:17` passe (SCR-F4 confirmé). 5 ignorés = composants facultatifs absents. SCR-F5 lancée pour corriger le sélecteur.
+
+## Bilan final (2026-10-25, ~18:35Z)
+
+SCR-F5 (0,22 $) fusionnée : `studio.spec.ts` 3/3 verts selon la session. Assemblage final = `claude/scr-integration` (aussi recopié sur `claude/orchestration-base`). Dernières vérifications ORCH : typecheck propre, lint:boundaries conforme, `check-overlaps --statique` : aucun chevauchement trouvé. Preuve la plus large : SCR-V3 sur la tête `a19d9216` (vitest 6 310 passés, 7 échecs OneNote connus, 0 nouveau ; e2e 163/170 dont 1 nouveau corrigé depuis par SCR-F5).
+Coût des 23 sessions de chantier ≈ 15 $ (hors la présente session d'orchestration).
+Décisions restantes pour le propriétaire : droits de « objets liés » ; dérogation du pack SCR-P ; validation du pack et des catégories d'acteur (pack DSI) ; fusion vers `claude/cool-curie-c6snmd` ; second écran ; diapositives rendues ; plan v1 Communications ; `format.ts`/UC10 traité par SCR-A1c.
+Limites : dialogue natif « Enregistrer sous » non exercé ; Windows non essayé ; OneNote, Access, ODB, LibreOffice, bac à sable, DPAPI non qualifiés ; écrans vus par e2e automatisé mais jamais à la main par un humain ; essai sur deux postes réels jamais fait ; V3 n'a pas rejoué la base.

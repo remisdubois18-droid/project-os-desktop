@@ -1,0 +1,672 @@
+{
+  "format": "project-os/method-pack",
+  "formatVersion": 1,
+  "exportedAt": "2026-10-25T00:00:00.000Z",
+  "author": "",
+  "software": {
+    "name": "Project OS",
+    "version": "0"
+  },
+  "checksum": "aad039b63226a9c6d6a0f8ec89ec8a22a3566a59025b508b01dfab6ac01e3aba",
+  "method": {
+    "format": "project-os/method",
+    "formatVersion": 1,
+    "key": "pack.reunions_projet_brouillon",
+    "version": "0.1.0",
+    "name": "Réunions de projet — BROUILLON à valider par le propriétaire",
+    "description": "Pack facultatif proposé d’après la première version de Project OS (FPD V1.96.0). Tout son contenu est un brouillon à valider par le propriétaire : types Réserve et Remarque, catégories d’acteur, état des réserves, type de réunion et conditions de clôture. Il ne fait pas partie du noyau et n’est pas la méthode de la DSI de Montluçon.",
+    "projectFields": [
+      {
+        "key": "objectif",
+        "label": "Objectif",
+        "type": "longtext"
+      },
+      {
+        "key": "responsable",
+        "label": "Responsable du projet",
+        "type": "person"
+      },
+      {
+        "key": "date_debut",
+        "label": "Date de début",
+        "type": "date"
+      },
+      {
+        "key": "date_fin",
+        "label": "Date de fin prévue",
+        "type": "date"
+      }
+    ],
+    "objectTypes": [
+      {
+        "key": "action",
+        "label": "Action",
+        "pluralLabel": "Actions",
+        "refPrefix": "A",
+        "traits": [
+          "action"
+        ],
+        "workflow": "action",
+        "fields": [
+          {
+            "key": "description",
+            "label": "Description",
+            "type": "longtext"
+          },
+          {
+            "key": "responsable",
+            "label": "Responsable",
+            "type": "person"
+          },
+          {
+            "key": "priorite",
+            "label": "Priorité",
+            "type": "enum",
+            "defaultValue": "normale",
+            "options": [
+              {
+                "key": "basse",
+                "label": "Basse"
+              },
+              {
+                "key": "normale",
+                "label": "Normale"
+              },
+              {
+                "key": "haute",
+                "label": "Haute"
+              }
+            ]
+          },
+          {
+            "key": "debut",
+            "label": "Début",
+            "type": "date"
+          },
+          {
+            "key": "echeance",
+            "label": "Échéance",
+            "type": "date"
+          },
+          {
+            "key": "duree",
+            "label": "Durée (jours calendaires)",
+            "type": "number",
+            "description": "Calculée : de la date de début à l’échéance incluses.",
+            "formula": {
+              "op": "add",
+              "args": [
+                {
+                  "op": "days_between",
+                  "from": {
+                    "field": "debut"
+                  },
+                  "to": {
+                    "field": "echeance"
+                  }
+                },
+                {
+                  "value": 1
+                }
+              ]
+            }
+          }
+        ],
+        "roles": {
+          "start": "debut",
+          "due": "echeance",
+          "assignee": "responsable",
+          "priority": "priorite",
+          "description": "description"
+        },
+        "rules": [
+          {
+            "key": "echeance_apres_debut",
+            "severity": "error",
+            "message": "L’échéance ne peut pas précéder la date de début.",
+            "condition": {
+              "op": "any",
+              "conditions": [
+                {
+                  "op": "not",
+                  "condition": {
+                    "op": "filled",
+                    "field": "debut"
+                  }
+                },
+                {
+                  "op": "not",
+                  "condition": {
+                    "op": "filled",
+                    "field": "echeance"
+                  }
+                },
+                {
+                  "op": "gte",
+                  "field": "echeance",
+                  "otherField": "debut"
+                }
+              ]
+            }
+          },
+          {
+            "key": "responsable_si_en_cours",
+            "severity": "warning",
+            "message": "Une action en cours ou bloquée devrait avoir un responsable.",
+            "condition": {
+              "op": "any",
+              "conditions": [
+                {
+                  "op": "not",
+                  "condition": {
+                    "op": "in",
+                    "field": "state",
+                    "values": [
+                      "en_cours",
+                      "bloquee"
+                    ]
+                  }
+                },
+                {
+                  "op": "filled",
+                  "field": "responsable"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "key": "decision",
+        "label": "Décision",
+        "pluralLabel": "Décisions",
+        "refPrefix": "D",
+        "traits": [
+          "decision"
+        ],
+        "workflow": "decision",
+        "fields": [
+          {
+            "key": "description",
+            "label": "Description",
+            "type": "longtext"
+          },
+          {
+            "key": "decideur",
+            "label": "Décideur",
+            "type": "person"
+          },
+          {
+            "key": "date_decision",
+            "label": "Date de décision",
+            "type": "date"
+          }
+        ],
+        "roles": {
+          "date": "date_decision",
+          "assignee": "decideur",
+          "description": "description"
+        }
+      },
+      {
+        "key": "reunion",
+        "label": "Réunion",
+        "pluralLabel": "Réunions",
+        "refPrefix": "R",
+        "traits": [
+          "meeting"
+        ],
+        "workflow": "reunion",
+        "titleLabel": "Objet",
+        "fields": [
+          {
+            "key": "date_reunion",
+            "label": "Date",
+            "type": "date",
+            "required": true
+          },
+          {
+            "key": "lieu",
+            "label": "Lieu",
+            "type": "text"
+          },
+          {
+            "key": "participants",
+            "label": "Participants",
+            "type": "longtext"
+          },
+          {
+            "key": "description",
+            "label": "Description",
+            "type": "longtext"
+          }
+        ],
+        "roles": {
+          "date": "date_reunion",
+          "description": "description"
+        }
+      },
+      {
+        "key": "reserve",
+        "label": "Réserve (à valider par le propriétaire)",
+        "pluralLabel": "Réserves",
+        "refPrefix": "RS",
+        "traits": [],
+        "workflow": "reserve",
+        "fields": [
+          {
+            "key": "description",
+            "label": "Description",
+            "type": "longtext"
+          }
+        ],
+        "roles": {
+          "description": "description"
+        }
+      },
+      {
+        "key": "remarque",
+        "label": "Remarque (à valider par le propriétaire)",
+        "pluralLabel": "Remarques",
+        "refPrefix": "RM",
+        "traits": [],
+        "fields": [
+          {
+            "key": "acteur",
+            "label": "Acteur",
+            "type": "enum",
+            "required": true,
+            "description": "Catégories d’acteur reprises de la première version : liste à valider par le propriétaire.",
+            "options": [
+              {
+                "key": "demandeur",
+                "label": "Demandeur"
+              },
+              {
+                "key": "sponsor",
+                "label": "Sponsor"
+              },
+              {
+                "key": "dsi",
+                "label": "DSI"
+              },
+              {
+                "key": "rssi",
+                "label": "RSSI"
+              },
+              {
+                "key": "dpo",
+                "label": "DPO"
+              },
+              {
+                "key": "exploitation_support",
+                "label": "Exploitation et support"
+              },
+              {
+                "key": "avis_divergent",
+                "label": "Avis divergent"
+              },
+              {
+                "key": "hypothese",
+                "label": "Hypothèse"
+              },
+              {
+                "key": "info_phase_suivante",
+                "label": "Information pour la phase suivante"
+              }
+            ]
+          },
+          {
+            "key": "texte",
+            "label": "Remarque",
+            "type": "longtext"
+          }
+        ],
+        "roles": {
+          "description": "texte"
+        }
+      }
+    ],
+    "workflows": [
+      {
+        "key": "action",
+        "label": "Suivi des actions",
+        "initial": "a_faire",
+        "states": [
+          {
+            "key": "a_faire",
+            "label": "À faire",
+            "category": "todo"
+          },
+          {
+            "key": "en_cours",
+            "label": "En cours",
+            "category": "active"
+          },
+          {
+            "key": "bloquee",
+            "label": "Bloquée",
+            "category": "active",
+            "color": "#b45309",
+            "blocked": true
+          },
+          {
+            "key": "terminee",
+            "label": "Terminée",
+            "category": "done"
+          },
+          {
+            "key": "annulee",
+            "label": "Annulée",
+            "category": "cancelled"
+          }
+        ]
+      },
+      {
+        "key": "decision",
+        "label": "Instruction des décisions",
+        "initial": "a_instruire",
+        "states": [
+          {
+            "key": "a_instruire",
+            "label": "À instruire",
+            "category": "todo"
+          },
+          {
+            "key": "prise",
+            "label": "Prise",
+            "category": "done"
+          },
+          {
+            "key": "abandonnee",
+            "label": "Abandonnée",
+            "category": "cancelled"
+          }
+        ],
+        "transitions": [
+          {
+            "from": [
+              "a_instruire"
+            ],
+            "to": "prise",
+            "label": "Enregistrer la décision",
+            "conditions": [
+              {
+                "op": "filled",
+                "field": "decideur"
+              },
+              {
+                "op": "filled",
+                "field": "date_decision"
+              }
+            ]
+          },
+          {
+            "from": [
+              "a_instruire"
+            ],
+            "to": "abandonnee",
+            "label": "Abandonner",
+            "commentRequired": true
+          },
+          {
+            "from": [
+              "prise",
+              "abandonnee"
+            ],
+            "to": "a_instruire",
+            "label": "Rouvrir",
+            "commentRequired": true
+          }
+        ]
+      },
+      {
+        "key": "reunion",
+        "label": "Cycle des réunions",
+        "initial": "planifiee",
+        "states": [
+          {
+            "key": "planifiee",
+            "label": "Planifiée",
+            "category": "todo"
+          },
+          {
+            "key": "tenue",
+            "label": "Tenue",
+            "category": "done"
+          },
+          {
+            "key": "annulee",
+            "label": "Annulée",
+            "category": "cancelled"
+          }
+        ],
+        "transitions": [
+          {
+            "from": [
+              "planifiee"
+            ],
+            "to": "tenue",
+            "label": "Clore la réunion",
+            "derogable": false,
+            "conditions": [
+              {
+                "op": "linked",
+                "typeKey": "reserve",
+                "via": {
+                  "link": "meetings.agenda_item"
+                },
+                "states": [
+                  "bloquante"
+                ],
+                "require": "none",
+                "message": "{n} réserve(s) bloquante(s) encore ouverte(s) : levez-les ou changez leur état avant de clore la réunion."
+              },
+              {
+                "op": "linked",
+                "typeKey": "action",
+                "via": {
+                  "link": "meetings.agenda_item"
+                },
+                "require": "filled",
+                "field": "responsable",
+                "message": "Au moins une action de la réunion n’a pas de responsable."
+              },
+              {
+                "op": "linked",
+                "typeKey": "action",
+                "via": {
+                  "link": "meetings.agenda_item"
+                },
+                "require": "filled",
+                "field": "echeance",
+                "message": "Au moins une action de la réunion n’a pas d’échéance."
+              },
+              {
+                "op": "linked",
+                "typeKey": "decision",
+                "via": {
+                  "link": "meetings.agenda_item"
+                },
+                "states": [
+                  "a_instruire"
+                ],
+                "require": "none",
+                "message": "{n} décision(s) non finalisée(s) : enregistrez-les ou abandonnez-les avant de clore la réunion."
+              }
+            ]
+          },
+          {
+            "from": "*",
+            "to": "annulee"
+          }
+        ]
+      },
+      {
+        "key": "reserve",
+        "label": "États d’une réserve (à valider par le propriétaire)",
+        "initial": "ouverte",
+        "states": [
+          {
+            "key": "ouverte",
+            "label": "Ouverte",
+            "category": "active"
+          },
+          {
+            "key": "bloquante",
+            "label": "Bloquante",
+            "category": "active",
+            "color": "#b45309",
+            "blocked": true
+          },
+          {
+            "key": "levee",
+            "label": "Levée",
+            "category": "done"
+          }
+        ]
+      }
+    ],
+    "phases": [],
+    "views": [
+      {
+        "key": "actions",
+        "label": "Actions",
+        "kind": "list",
+        "typeKeys": [
+          "action"
+        ],
+        "columns": [
+          "ref",
+          "title",
+          "state",
+          "responsable",
+          "priorite",
+          "echeance"
+        ]
+      },
+      {
+        "key": "kanban",
+        "label": "Kanban",
+        "kind": "kanban",
+        "typeKeys": [
+          "action"
+        ]
+      },
+      {
+        "key": "planning",
+        "label": "Planning",
+        "kind": "timeline",
+        "typeKeys": [
+          "action"
+        ]
+      },
+      {
+        "key": "calendrier",
+        "label": "Calendrier",
+        "kind": "calendar",
+        "typeKeys": [
+          "action",
+          "reunion"
+        ]
+      },
+      {
+        "key": "decisions",
+        "label": "Décisions",
+        "kind": "list",
+        "typeKeys": [
+          "decision"
+        ],
+        "columns": [
+          "ref",
+          "title",
+          "state",
+          "decideur",
+          "date_decision"
+        ]
+      },
+      {
+        "key": "reunions",
+        "label": "Registre des réunions",
+        "kind": "list",
+        "typeKeys": [
+          "reunion"
+        ],
+        "columns": [
+          "ref",
+          "title",
+          "state",
+          "date_reunion",
+          "lieu"
+        ]
+      }
+    ],
+    "modules": {
+      "meetings": {
+        "meetingTypes": [
+          {
+            "key": "reunion_projet",
+            "label": "Réunion de projet (brouillon à valider par le propriétaire)",
+            "description": "Proposition inspirée de la première version : réserves ouvertes et remarques par acteur ; catégories et contrôles à valider par le propriétaire.",
+            "sections": [
+              {
+                "key": "participants",
+                "kind": "participants",
+                "title": "Participants"
+              },
+              {
+                "key": "ordre_du_jour",
+                "kind": "agenda",
+                "title": "Ordre du jour"
+              },
+              {
+                "key": "faits",
+                "kind": "facts",
+                "title": "Faits et échanges"
+              },
+              {
+                "key": "reserves_ouvertes",
+                "kind": "items",
+                "title": "Réserves ouvertes",
+                "items": {
+                  "typeKey": "reserve",
+                  "states": [
+                    "ouverte",
+                    "bloquante"
+                  ]
+                }
+              },
+              {
+                "key": "remarques",
+                "kind": "items",
+                "title": "Remarques (acteur indiqué sur chaque ligne)",
+                "items": {
+                  "typeKey": "remarque",
+                  "fields": [
+                    "acteur"
+                  ]
+                }
+              },
+              {
+                "key": "valide",
+                "kind": "validated",
+                "title": "Décisions et actions validées"
+              },
+              {
+                "key": "en_attente",
+                "kind": "pending",
+                "title": "Propositions en attente"
+              },
+              {
+                "key": "incertain",
+                "kind": "uncertain",
+                "title": "Points incertains"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "dependencies": []
+}

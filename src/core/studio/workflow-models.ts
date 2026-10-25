@@ -7,7 +7,7 @@
  * un champ (un modèle ne suppose aucun champ). Le contenu est une proposition de la coordination, à valider ou
  * compléter par le propriétaire (question R-28) ; en ajouter un ne change aucune méthode existante.
  */
-import type { WorkflowDef } from '../contracts/method';
+import type { Condition, LinkedCondition, WorkflowDef } from '../contracts/method';
 import { uniqueKey } from './editing';
 
 export interface WorkflowModel {
@@ -126,4 +126,40 @@ export function workflowModel(id: string): WorkflowModel | undefined {
 export function workflowFromModel(existing: readonly WorkflowDef[], model: WorkflowModel, label: string): WorkflowDef {
   const copy = structuredClone(model.workflow);
   return { key: uniqueKey(label, existing.map((w) => w.key)), label: label.trim(), ...copy };
+}
+
+/* ------------------------------------------------- Conditions « objets liés » */
+
+/** Libellés de la règle d'une condition `linked`, pour le Studio. */
+export const LINKED_REQUIRE_LABELS: Record<LinkedCondition['require'], string> = {
+  none: 'aucun objet ne doit être dans ces états',
+  min: 'au moins un nombre d’objets',
+  filled: 'chaque objet a un champ renseigné',
+};
+
+/** Sépare les conditions `linked` de premier niveau (saisies à part) des autres (constructeur de conditions). */
+export function splitLinked(conditions: Condition[] | undefined): { others: Condition[] | undefined; linked: LinkedCondition[] } {
+  const linked = (conditions ?? []).filter((c): c is LinkedCondition => c.op === 'linked');
+  const others = (conditions ?? []).filter((c) => c.op !== 'linked');
+  return { others: others.length ? others : undefined, linked };
+}
+
+/** Recompose la liste des conditions d'une transition ; `undefined` si elle est vide. */
+export function joinLinked(others: Condition[] | undefined, linked: LinkedCondition[]): Condition[] | undefined {
+  const all = [...(others ?? []), ...linked];
+  return all.length ? all : undefined;
+}
+
+/** Condition `linked` neuve : aucun objet du type donné, lié par le genre de lien générique « produced_by » (modifiable). */
+export function newLinkedCondition(typeKey: string): LinkedCondition {
+  return { op: 'linked', typeKey, via: { link: 'produced_by' }, require: 'none' };
+}
+
+/** Change la règle en gardant ce qui reste valable (`count` et `field` n'existent que pour leur règle). */
+export function withLinkedRequire(c: LinkedCondition, require: LinkedCondition['require'], fieldKey: string): LinkedCondition {
+  const { op, typeKey, via, states, message } = c;
+  const base = { op, typeKey, via, ...(states ? { states } : {}), ...(message ? { message } : {}) };
+  if (require === 'min') return { ...base, require, count: 1 };
+  if (require === 'filled') return { ...base, require, field: fieldKey };
+  return { ...base, require };
 }

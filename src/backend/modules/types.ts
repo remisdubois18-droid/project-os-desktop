@@ -4,7 +4,7 @@
  */
 import type { ApiMethod, ApiParsedParams, ApiResponse, ApiResult } from '../../core/contracts/api';
 import type { FileRef, UncapturedReason } from '../../core/contracts/capture';
-import type { Actor, FieldValues, LinkEnd, ModuleCell, Project, WorkspaceOpening } from '../../core/contracts/entities';
+import type { Actor, FieldValues, Item, LinkEnd, ModuleCell, Project, WorkspaceOpening } from '../../core/contracts/entities';
 import type { Issue, PosErrorData } from '../../core/contracts/errors';
 import type { GuestMeetingDocument } from '../../core/contracts/api/meetings';
 import type { MethodDefinition } from '../../core/contracts/method';
@@ -735,6 +735,12 @@ export interface BackendModule {
    */
   viewColumnValues?(session: WorkspaceSession, project: Project, definition: MethodDefinition, column: string): Record<string, ModuleCell>;
   /**
+   * Crochet après `items.transition` (fiche SCR-A2b) : appelé dans la transaction de la transition, après `record`.
+   * Ses écritures sont donc captées et rejouées avec la transition (une seule opération). Une erreur levée annule la
+   * transition : le module qui ne doit pas la bloquer rattrape lui-même ses échecs, dans un sous-`tx`.
+   */
+  afterItemTransition?(session: WorkspaceSession, e: { item: Item; from: string | null; to: string }): void;
+  /**
    * Contrôle d'accès fourni par le module (pré-câblage du 2026-09-28 pour le chantier K, décision R-21) : appelé pour
    * chaque appel d'API de tous les modules. Sans module qui en fournit, tout est permis (état actuel : usage
    * individuel, aucun compte).
@@ -777,6 +783,9 @@ export type MethodBlockValidators = ReadonlyMap<string, (block: unknown, definit
 
 /** Indicateurs « le module a des données pour ce projet », par identifiant de module (EC-21). */
 export type ProjectDataProbes = ReadonlyMap<string, (session: WorkspaceSession, projectId: string) => boolean>;
+
+/** Crochets « après transition d'un objet » par module (fiche SCR-A2b) ; appelés dans la transaction de `items.transition`. */
+export type ItemTransitionHooks = ReadonlyMap<string, (session: WorkspaceSession, e: { item: Item; from: string | null; to: string }) => void>;
 
 /** Calcul des colonnes de vue par module, par identifiant de module (EC-09, EC-16). */
 export type ViewColumnProviders = ReadonlyMap<
