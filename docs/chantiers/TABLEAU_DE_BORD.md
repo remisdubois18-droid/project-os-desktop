@@ -161,3 +161,7 @@ SCR-S1 lancée (~16:30Z) sur `claude/scr-s1-saisie`. SCR-V toujours en cours.
 
 Rapport : `docs/revue/VERIFICATION_SCR_2026-10-25.md` (fusionné). Suite complète sur l'assemblage : 6 268 essais passés, 9 échoués, 141 ignorés ; base : 6 226 passés, 7 échoués. **7 échecs connus** identiques sur la base (lecteur OneNote facultatif absent). **2 échecs nouveaux**, côté test : `acces-canaux-reunion.test.ts` G1 (`meetings.exportMinutes` non classée) et C8 (clôture refusée : présences non qualifiées). E2E : 13/13 réunions passés + 7/7 enregistrements, phases, jalons. Typecheck, frontières, build : OK. Limites : 10 fichiers e2e voisins non lancés ; OneNote, micro réel, LibreOffice, Windows non qualifiés.
 Suite : SCR-F1 lancée (mise à jour de l'essai d'accès, test seulement). Le registre est corrigé (les 7 lignes SCR passent à « intégré » : les 7 bloquants de `lint:overlaps` disparaissent).
+
+## S1 et F1 intégrées (2026-10-25, ~16:50Z)
+
+SCR-S1 (1,12 $) saisie rapide d'un objet en séance, champs affichés au compte rendu, panneau console ; SCR-F1 (0,31 $) essai d'accès corrigé (34/34 selon la session). Fusionnées dans `claude/scr-integration`. Vérifié par ORCH : typecheck propre, lint:boundaries conforme, `check-overlaps --statique` : aucun chevauchement trouvé. Limite signalée par S1 : **écrans non essayés à la main** (boîte de saisie, Précédent/Suivant, minuteur, case « champs », rendu CSS). Suite complète finale lancée par ORCH.
