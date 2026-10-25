@@ -773,6 +773,10 @@ C-21 et UC08-SIMPLIFIER : `uc08-RO-1s`, `uc08-RO-2`).
 Non intégrées : `uc08-FF`, `uc08-LIRE`, `uc08-LIRE-f`, `uc08-HIST`, `uc08-HIST-f` (aucune livraison écrite dans la fiche UC08, restée en
 v19.3) ; `SAV-3`, `SAV-5` (idem).
 
+Vérifications sur `f91c62f9` : `typecheck` 0, `lint:boundaries` conformes, `lint:overlaps` « aucun chevauchement trouvé », aucune
+migration à figer ; suite complète 6 268 passés, 4 échecs d'environnement connus (relancés seuls : 40/40 ; `formats-matrix` : preuve
+ODB absente) ; e2e `stu-migration-copie` 2/2.
+
 ## Intégrations du 2026-10-25 (point de 05:34Z, O-20)
 
 | Tranche | Session | Commit livré | Intégration | Ligne de fonction |
