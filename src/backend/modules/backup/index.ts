@@ -23,6 +23,7 @@ import { peekPosencHeader } from './crypto';
 import { OperationTracker, cleanStaleTemps } from './operation';
 import { AuditService } from './audit';
 import { exportData, writePosencExport } from './export';
+import { ScheduleRunner, attachSchedule } from './schedule';
 
 function refuseInsideWorkspace(ctx: ModuleContext, target: string, what: string): void {
   // Règle commune (chemin réel : un lien vers l'espace ou un dossier nommé « ..x » dans l'espace, écart EC-32).
@@ -297,6 +298,9 @@ export const backupModule: BackendModule = {
   },
   createHandlers: (ctx): Handlers<keyof BackupApi & string> => {
     const ops = new OperationTracker();
+    // Sauvegarde programmée (P8b) : minuteur dans l'application de bureau seulement.
+    const schedule = new ScheduleRunner(ctx, ops);
+    attachSchedule(ctx.app, schedule, { timer: ctx.app.opts.desktop });
     const decrypt = (password: string | undefined) => ({
       ...(password !== undefined ? { password } : {}),
       resolveKey: resolveAutoKey(ctx),
@@ -408,6 +412,13 @@ export const backupModule: BackendModule = {
       'backup.listAutomatic': () => listAutomatic(ctx.requireSession(), ctx),
       'backup.progress': () => ops.progress(),
       'backup.cancel': () => ({ cancelled: ops.cancel() }),
+
+      // Sauvegarde programmée (P8b) : logique dans `schedule.ts` (`ScheduleRunner`) ; le mot de passe va au coffre seulement.
+      'backup.scheduleGet': () => schedule.view(),
+      'backup.scheduleSet': (p) => schedule.set(p),
+      'backup.scheduleClear': () => schedule.clear(),
+      'backup.scheduleRunNow': () => schedule.runNow(),
+      'backup.freshness': () => schedule.freshness(),
 
       'backup.auditQuery': (p) => audit(ctx, ctx.requireSession()).query(p),
       'backup.auditFacets': () => audit(ctx, ctx.requireSession()).facets(),

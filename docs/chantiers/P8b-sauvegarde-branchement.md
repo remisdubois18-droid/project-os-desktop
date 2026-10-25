@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/p8b-sauvegarde-branchement` (depuis `claude/scr-integration`)
 - **UC** : UC-03
-- **État** : actif — lancé le 2026-10-25 par ORCH (vague 13)
+- **État** : livré à la relecture — branchement, carte d'écran, bandeau, essais d'intégration et un parcours bureau joués (2026-10-25) ; non qualifié sous Windows ; deux points ouverts ci-dessous
 - **Source** : `CADRAGE_P8-SAUVEGARDE.md` + `REVUE_P8-SAUVEGARDE.md` ; plan v1 (optionnel) ; « lance tout » = oui [C]
 - **Estimation** [H] : 6-10 h d'agent.
 
@@ -32,9 +32,21 @@ Décisions par défaut retenues (non bloquantes) : droits `backup.schedule*` = r
 
 2026-10-25 — Fiche écrite par ORCH (moment A ; mission corrigée par la contre-revue indépendante lorsqu'elle existe). Passages accordés (P-6) sur les fichiers de chantiers à l'arrêt ; P1a, P3a, P8a sont intégrées dans `claude/scr-integration` ; COM-1a est en cours et partage `catalog.ts`, `CONTRACTS.md`, `migrations-frozen.test.ts` : modifications en ajout seulement, la coordination résout les conflits d'ajout.
 
+2026-10-25 — Session P8b : contrat (`scheduleGet/Set/Clear/RunNow`, `freshness`), `ScheduleRunner` + minuteur dans `schedule.ts`, gestionnaires dans `index.ts`, carte « Sauvegarde programmée » (`BackupPage.tsx`), bandeau (`index.tsx`), libellés de journal, lignes CONTRACTS et D-30. Essais : `backup-schedule-run.test.ts` (17, horloge injectée), parcours bureau `sauvegarde-programmee.spec.ts` ; typecheck et `lint:boundaries` verts ; suite complète non lancée (consigne d'économie).
+
 ## Demandes au coordinateur
 
-(aucune)
+1. **Catalogue des droits** (`core/access/catalog.ts`, hors fichiers attribués) : `backup.scheduleGet` et `backup.freshness` sont des lectures mais tombent sous la règle par défaut (écriture, administrateur en équipe). Proposition : les déclarer en lecture du groupe `backup`, et `backup.scheduleSet/Clear/RunNow` en écriture du groupe `backup` avec des libellés lisibles. Sans cela rien ne casse : le bandeau n'appelle `backup.freshness` qu'en mode individuel ou pour un compte qui gère les droits (pas de refus tracé).
+2. **Registre des responsabilités** (`REGISTRE_RESPONSABILITES.md`, COORD) : ligne `UC03.sauvegarde-programmee` à passer de « prévu » à « branché, non qualifié sous Windows ».
+3. **Essai d'accès en échec connu**, non lié à ce chantier : `tests/unit/access.test.ts` « toutes les précisions désignent un groupe connu… » (66 méthodes « toujours permises » pour une borne de 65) ; échoue de même sans mes changements.
+
+## Points ouverts
+
+- **Messages d'écran O-8 et O-11 (D-30)** : « N anciennes sauvegardes ne seront pas effacées automatiquement » et l'avertissement de la liste de 200 ne sont pas affichés ; le résultat de la rotation (`frozen`, `dropped`) n'est pas gardé dans l'état (champ en plus = version 2 du fichier). L'écran dit seulement que la rotation ne touche que ce que la programmation a écrit.
+- **Bandeau** : affiché seulement quand une programmation est réglée ; une sauvegarde manuelle ne le lève pas (règle de `schedule.ts`). À confirmer par le propriétaire.
+- **Droit `not-allowed`** (compte programmateur qui perd le droit de sauvegarder) : code écrit (état + refus retracé une fois par heure), pas d'essai dédié.
+- **Réglage refait pendant un passage** : le fichier écrit par ce passage n'entre pas dans la liste de la rotation (il reste, jamais effacé).
+- **Non qualifié sous Windows** : clé USB (lettre qui change), FAT32/exFAT, `MoveFileExW` sur réservation, antivirus, OneDrive sur la réservation vide, partages SMB, trousseau Windows et déverrouillage du coffre à chaque démarrage, détection OneDrive de `synced-folder.ts`.
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 

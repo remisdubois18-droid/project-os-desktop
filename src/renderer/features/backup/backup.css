@@ -112,3 +112,38 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* Sauvegarde programmée (P8b) */
+.backup-schedule {
+  margin: 16px 0;
+}
+.backup-schedule h2 {
+  font-size: 1rem;
+  margin: 0 0 4px;
+}
+.backup-schedule-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 640px;
+}
+.backup-schedule-form .input-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.backup-schedule-form #backup-schedule-dir {
+  flex: 1;
+  min-width: 220px;
+}
+.backup-keep-n {
+  width: 4.5em;
+  margin: 0 6px;
+}
+.backup-schedule-state {
+  margin: 8px 0;
+}
+.backup-fresh-banner {
+  margin: 0 0 12px;
+}

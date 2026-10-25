@@ -1,5 +1,6 @@
 /**
- * Sauvegarde programmée (REV-DE-1, chantier SAV, tranche SAV-3) : calcul **pur** des échéances et du nom des fichiers.
+ * Sauvegarde programmée (REV-DE-1, chantier SAV, tranche SAV-3) : calcul **pur** des échéances et du nom des fichiers ;
+ * en fin de fichier, le **branchement** (chantier P8b) : `ScheduleRunner` (réglage, passage, rotation) et le minuteur.
  *
  * Rythmes en **heure locale du poste** : chaque jour à HH:MM, ou chaque semaine le jour J (1 = lundi … 7 = dimanche, ISO) à
  * HH:MM. Changements d'heure : une heure qui n'existe pas (passage à l'heure d'été) est reportée à la première minute valide
@@ -26,16 +27,33 @@
  * tourne ne vaut qu'après son redémarrage (au pire une sauvegarde de plus ou un décalage de quelques heures).
  */
 import { randomBytes } from 'node:crypto';
-import { type BigIntStats, closeSync, constants, fstatSync, lstatSync, openSync, readdirSync, readSync, renameSync, unlinkSync } from 'node:fs';
-import { basename, join, relative } from 'node:path';
+import { type BigIntStats, closeSync, constants, fstatSync, lstatSync, openSync, readdirSync, readSync, renameSync, statSync, unlinkSync } from 'node:fs';
+import { basename, dirname, join, relative, resolve } from 'node:path';
 import { isPortableSegment, portableFileName } from '../../../core/domain/archive-paths';
 import { BACKUP_EXTENSION } from '../../../core/backup/format';
+import type { BackupFreshness, ScheduleFailureKind, ScheduleStatus, ScheduleView } from '../../../core/contracts/api/backup';
 import { PosError } from '../../../core/contracts/errors';
+import { isVaultLockedError, vaultLockedError } from '../../app/secrets';
 import { READ_NONBLOCK } from '../../util/bounded-file';
-import { isWithinDirectory, realPathOf } from '../../util/paths';
-import { publishOnReservedName } from './archive';
-import { readPosencHeader } from './crypto';
-import { HHMM, SCHEDULE_FILES_MAX, type ScheduleEntry, type ScheduleRhythm, type ScheduleWrittenFile } from './schedule-store';
+import { isWithinDirectory, realPathOf, refuseInsideDirectory } from '../../util/paths';
+import type { WorkspaceSession } from '../../workspace/session';
+import type { ModuleContext } from '../types';
+import { createArchive, publishOnReservedName } from './archive';
+import { peekPosencHeader, readPosencHeader } from './crypto';
+import type { OperationTracker } from './operation';
+import {
+  HHMM,
+  SCHEDULE_FILES_MAX,
+  ScheduleStore,
+  isPortableAbsolute,
+  scheduleVaultState,
+  schedulePasswordKey,
+  type ScheduleEntry,
+  type ScheduleRhythm,
+  type ScheduleVault,
+  type ScheduleWrittenFile,
+} from './schedule-store';
+import { detectSyncedFolder, suggestLocalAlternative } from './synced-folder';
 
 /** Délai avant la première nouvelle tentative après un échec, application ouverte ; doublé à chaque échec de la série. */
 export const SCHEDULE_RETRY_MS = 30 * 60 * 1000;
@@ -632,4 +650,473 @@ function prune(input: PruneInput, hooks: PruneHooks): PruneResult {
   }
   result.files = left;
   return result;
+}
+
+/* ------------------------------------------------------------------ passage programmé (branchement, P8b) */
+
+/** Au-delà de ce nombre de jours sans réussite, le bandeau « sauvegarde ancienne » s'affiche (REV-DE-1). */
+export const FRESHNESS_DAYS = 7;
+/** Période du minuteur (même gabarit que `hosting/backup-schedule.ts`) et délai du premier passage après l'ouverture. */
+export const SCHEDULE_TICK_MS = 5 * 60 * 1000;
+export const SCHEDULE_FIRST_PASS_MS = 2 * 60 * 1000;
+/** Rythme par défaut proposé à l'écran : vendredi à 12:00 (décision par défaut de la fiche P8b). */
+export const DEFAULT_RHYTHM: ScheduleRhythm = { kind: 'weekly', day: 5, time: '12:00' };
+/** Un refus de droit n'est retracé au journal qu'une fois par heure et par compte (le minuteur passe toutes les 5 minutes). */
+const DENIAL_RETRACE_MS = 60 * 60 * 1000;
+
+const STATUS_MESSAGES: Record<Exclude<ScheduleStatus, 'off' | 'ready'>, string> = {
+  'vault-locked': 'Le coffre du poste est verrouillé : déverrouillez-le (« Coffre et secrets »). Aucune sauvegarde programmée n’est faite tant qu’il l’est ; elle reprend dès son déverrouillage.',
+  'vault-unusable':
+    'Le mot de passe de la sauvegarde programmée ne peut pas être gardé ni relu : aucun coffre chiffré n’est utilisable sur ce poste (ou le stockage en clair a été accepté). Ouvrez « Coffre et secrets », créez ou déclarez un coffre chiffré, puis refaites le réglage.',
+  'other-account': 'Cette sauvegarde a été programmée par un autre compte : seul ce compte la déclenche sur ce poste. Refaites le réglage avec votre compte pour la reprendre.',
+  'not-allowed': 'Votre compte n’a pas le droit de créer des sauvegardes de cet espace : la sauvegarde programmée est suspendue. Demandez le droit à un administrateur.',
+  'other-host': 'Ce réglage a été fait sur un autre poste : il ne sauvegarde pas ici. Refaites le réglage sur ce PC.',
+  moved: 'L’espace n’est plus dans le dossier où la sauvegarde avait été réglée (déplacé ou copié) : refaites le réglage.',
+  unreadable: 'Le réglage de la sauvegarde programmée est illisible (une copie est gardée à côté) : refaites-le.',
+  newer: 'Le réglage a été écrit par une version plus récente de Project OS : mettez le logiciel à jour.',
+};
+
+const sameHost = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+const oneLine = (text: string, max = 1000) => (text.replace(/\s+/g, ' ').trim() || 'Échec sans précision.').slice(0, max);
+
+/** Cause d'un échec de passage, pour un message adapté ; ne cite jamais un mot de passe (aucun n'entre dans une erreur). */
+function classifyFailure(e: unknown): { kind: ScheduleFailureKind; message: string } {
+  const code = String((PosError.is(e) ? (e.details as { code?: unknown } | undefined)?.code : (e as NodeJS.ErrnoException)?.code) ?? '');
+  const text = e instanceof Error ? e.message : String(e);
+  let kind: ScheduleFailureKind = 'other';
+  if (['ENOSPC', 'EDQUOT', 'EFBIG'].includes(code)) kind = 'disk';
+  else if (['EACCES', 'EPERM', 'EROFS'].includes(code)) kind = 'access';
+  else if (['ENOENT', 'ENOTDIR', 'ENODEV', 'ENXIO', 'EIO'].includes(code) || /introuvable|retiré|déconnecté/.test(text)) kind = 'destination';
+  return { kind, message: oneLine(text) };
+}
+
+interface Evaluated {
+  session: WorkspaceSession;
+  entry: ScheduleEntry | null;
+  status: ScheduleStatus;
+  vault: ScheduleVault;
+  read: ReturnType<ScheduleStore['get']>;
+}
+
+/**
+ * Sauvegarde programmée d'une application : réglage, état, passage et minuteur. Un exemplaire par module (`createHandlers`) ;
+ * le suivi des opérations longues (`ops`) est celui des autres sauvegardes : un passage ne croise jamais une sauvegarde
+ * manuelle, une restauration ou un export. Le mot de passe n'est lu qu'au passage et n'est jamais écrit hors du coffre.
+ */
+export class ScheduleRunner {
+  private readonly denials = new Map<string, number>();
+
+  constructor(
+    private readonly ctx: ModuleContext,
+    private readonly ops: OperationTracker,
+    private readonly host?: string,
+  ) {}
+
+  private now = (): Date => this.ctx.app.opts.clock?.() ?? new Date();
+  private store = (): ScheduleStore => new ScheduleStore(this.ctx.app.opts.settingsDir, this.now, this.host);
+
+  /* ---------------------------------------------------------------- contexte */
+
+  private async accountId(): Promise<string | null> {
+    try {
+      const status = await this.ctx.app.call('access.status');
+      return status.team ? (status.currentAccount?.id ?? null) : this.ctx.app.profile().id;
+    } catch (e) {
+      // Module des droits absent (processus sans lui) : mode individuel, profil du poste.
+      if (PosError.is(e) && e.code === 'NOT_FOUND') return this.ctx.app.profile().id;
+      throw e;
+    }
+  }
+
+  private async vaultState(): Promise<ScheduleVault> {
+    let hasVault = true;
+    let status: { status?: string } = {};
+    try {
+      status = (await this.ctx.app.call('vault.status')) as { status?: string };
+    } catch (e) {
+      if (!(PosError.is(e) && e.code === 'NOT_FOUND')) throw e;
+      hasVault = false;
+    }
+    return scheduleVaultState(async () => status, hasVault, () => this.ctx.secrets.available());
+  }
+
+  private async evaluate(): Promise<Evaluated> {
+    const session = this.ctx.requireSession();
+    const read = this.store().get(session.info.id, session.info.createdAt);
+    const vault = await this.vaultState();
+    const base = { session, vault, read, entry: read.entry };
+    if (read.newer) return { ...base, status: 'newer' };
+    if (read.unreadable) return { ...base, status: 'unreadable' };
+    const entry = read.entry;
+    if (!entry) return { ...base, status: 'off' };
+    if (!sameHost(entry.host, this.store().host)) return { ...base, status: 'other-host' };
+    if (entry.workspaceDir !== realPathOf(session.info.directory)) return { ...base, status: 'moved' };
+    if ((await this.accountId()) !== entry.accountId) return { ...base, status: 'other-account' };
+    if (vault === 'locked') return { ...base, status: 'vault-locked' };
+    if (vault !== 'usable') return { ...base, status: 'vault-unusable' };
+    return { ...base, status: 'ready' };
+  }
+
+  /** Droit de sauvegarder pour le compte courant (mode équipe) ; refus retracé au plus une fois par heure. */
+  private async allowed(entry: ScheduleEntry): Promise<boolean> {
+    const key = `${this.ctx.requireSession().info.id}:${entry.accountId}`;
+    const until = this.denials.get(key);
+    if (until !== undefined && until > this.now().getTime()) return false;
+    try {
+      await this.ctx.app.checkAccess('backup.create', { destination: entry.destination });
+      this.denials.delete(key);
+      return true;
+    } catch (e) {
+      if (PosError.is(e) && e.code === 'FORBIDDEN') {
+        this.denials.set(key, this.now().getTime() + DENIAL_RETRACE_MS);
+        return false;
+      }
+      throw e;
+    }
+  }
+
+  /* ---------------------------------------------------------------- lecture */
+
+  private passwordSet(): boolean | null {
+    try {
+      return this.ctx.secrets.get(schedulePasswordKey(this.ctx.requireSession().info.id)) !== null;
+    } catch (e) {
+      if (isVaultLockedError(e)) return null;
+      if (PosError.is(e) && (e.code === 'UNSUPPORTED' || e.code === 'VALIDATION')) return false;
+      throw e;
+    }
+  }
+
+  async view(): Promise<ScheduleView> {
+    const ev = await this.evaluate();
+    const { entry } = ev;
+    let status = ev.status;
+    if (status === 'ready' && entry && !(await this.allowedForView(entry))) status = 'not-allowed';
+    const now = this.now();
+    const synced = entry ? detectSyncedFolder(entry.destination) : null;
+    const alternative = entry && synced ? suggestLocalAlternative(entry.destination, { name: 'Sauvegardes' }) : null;
+    return {
+      status,
+      statusMessage: status === 'off' || status === 'ready' ? null : STATUS_MESSAGES[status],
+      settings: entry ? { destination: entry.destination, rhythm: entry.rhythm, keep: entry.keep, configuredAt: entry.configuredAt } : null,
+      passwordSet: entry ? this.passwordSet() : null,
+      vault: ev.vault,
+      nextSlotAt: entry ? nextSlot(entry.rhythm, now).toISOString() : null,
+      due: entry ? isDue(entry, now).due : false,
+      lastSuccessAt: entry?.lastSuccessAt ?? null,
+      lastAttemptAt: entry?.lastAttemptAt ?? null,
+      lastError: entry?.lastError ?? null,
+      failureStreak: entry?.failureStreak ?? 0,
+      lastFileName: entry?.files.at(-1)?.name ?? null,
+      automatic: this.ctx.app.opts.desktop === true,
+      synced: synced ? { service: synced.service, root: synced.root } : null,
+      localAlternative: alternative,
+    };
+  }
+
+  /** Droit lu sans retracer de refus au journal : seul le mode équipe en a besoin ; le refus est mémorisé comme au passage. */
+  private async allowedForView(entry: ScheduleEntry): Promise<boolean> {
+    try {
+      const team = (await this.ctx.app.call('access.status')).team;
+      return team ? await this.allowed(entry) : true;
+    } catch (e) {
+      if (PosError.is(e) && e.code === 'NOT_FOUND') return true;
+      throw e;
+    }
+  }
+
+  freshness(): BackupFreshness {
+    const session = this.ctx.requireSession();
+    const entry = this.store().get(session.info.id, session.info.createdAt).entry;
+    if (!entry) return { configured: false, lastSuccessAt: null, daysSince: null, thresholdDays: FRESHNESS_DAYS, stale: false };
+    const reference = Date.parse(entry.lastSuccessAt ?? entry.configuredAt);
+    const days = Math.max(0, Math.floor((this.now().getTime() - reference) / 86_400_000));
+    return { configured: true, lastSuccessAt: entry.lastSuccessAt, daysSince: days, thresholdDays: FRESHNESS_DAYS, stale: this.now().getTime() - reference > FRESHNESS_DAYS * 86_400_000 };
+  }
+
+  /* ---------------------------------------------------------------- réglage */
+
+  async set(p: { destination: string; rhythm: ScheduleRhythm; keep: number | null; password?: string | undefined }): Promise<ScheduleView> {
+    const s = this.ctx.requireSession();
+    const destination = resolve(p.destination);
+    if (!isPortableAbsolute(destination)) throw new PosError('VALIDATION', 'Choisissez un dossier avec son chemin complet (par exemple « E:\\Sauvegardes »).', { destination });
+    refuseInsideDirectory(s.info.directory, destination, 'Le dossier des sauvegardes programmées');
+    try {
+      if (!statSync(destination).isDirectory()) throw new Error('pas un dossier');
+    } catch {
+      throw new PosError('VALIDATION', 'Ce dossier n’existe pas (ou n’est pas accessible) : créez-le ou branchez le support, puis choisissez-le de nouveau.', { destination });
+    }
+    // Le coffre doit pouvoir garder le mot de passe : sinon la programmation ne pourrait jamais s'exécuter (REV-DE-1).
+    const vault = await this.vaultState();
+    if (vault === 'locked') throw vaultLockedError();
+    if (vault !== 'usable') {
+      throw new PosError('VALIDATION', STATUS_MESSAGES['vault-unusable'], { vaultRequired: true });
+    }
+    const key = schedulePasswordKey(s.info.id);
+    if (p.password === undefined && this.ctx.secrets.get(key) === null) {
+      throw new PosError('VALIDATION', 'Choisissez un mot de passe pour les sauvegardes programmées : sans lui les fichiers seraient illisibles, aucune récupération possible.');
+    }
+    const accountId = await this.accountId();
+    if (accountId === null) throw new PosError('FORBIDDEN', 'Choisissez d’abord votre compte sur ce poste pour programmer une sauvegarde.');
+    const store = this.store();
+    const previous = store.get(s.info.id, s.info.createdAt).entry;
+    const at = this.now().toISOString();
+    // Le mot de passe va au coffre d'abord : un réglage ne doit jamais exister sans lui.
+    const hadPassword = this.ctx.secrets.get(key) !== null;
+    if (p.password !== undefined) this.ctx.secrets.set(key, p.password);
+    try {
+      this.storeSettings(store, s, { accountId, destination, previous, at, rhythm: p.rhythm, keep: p.keep });
+    } catch (e) {
+      // Réglage non enregistré : un premier mot de passe ne reste pas orphelin dans le coffre.
+      if (!hadPassword && p.password !== undefined) {
+        try {
+          this.ctx.secrets.delete(key);
+        } catch {
+          /* coffre reverrouillé : la clé sera écrasée au prochain réglage */
+        }
+      }
+      throw e;
+    }
+    this.record(s, 'backup.schedule_set', { destination, rhythm: p.rhythm, keep: p.keep, passwordChanged: p.password !== undefined });
+    return this.view();
+  }
+
+  private storeSettings(
+    store: ScheduleStore,
+    s: WorkspaceSession,
+    v: { accountId: string; destination: string; previous: ScheduleEntry | null; at: string; rhythm: ScheduleRhythm; keep: number | null },
+  ): void {
+    const { accountId, destination, previous, at } = v;
+    store.set(s.info.id, {
+      host: store.host,
+      workspaceDir: realPathOf(s.info.directory),
+      accountId,
+      destination,
+      rhythm: v.rhythm,
+      keep: v.keep,
+      configuredAt: at,
+      // Un nouveau réglage garde l'historique des réussites et des fichiers écrits (la rotation et le bandeau y tiennent).
+      lastSuccessAt: previous?.lastSuccessAt ?? null,
+      lastAttemptAt: null,
+      lastError: null,
+      failureStreak: 0,
+      pendingReservation: previous?.pendingReservation ?? null,
+      files: previous?.files ?? [],
+    });
+  }
+
+  async clear(): Promise<ScheduleView> {
+    const s = this.ctx.requireSession();
+    const had = this.store().remove(s.info.id);
+    try {
+      this.ctx.secrets.delete(schedulePasswordKey(s.info.id));
+    } catch (e) {
+      // Coffre verrouillé : le réglage est retiré, le mot de passe resterait ; l'écran le dit (passwordSet).
+      if (!isVaultLockedError(e)) throw e;
+    }
+    if (had) this.record(s, 'backup.schedule_cleared', {});
+    return this.view();
+  }
+
+  /* ---------------------------------------------------------------- passage */
+
+  /** Appelé par le minuteur : un passage si une sauvegarde est due ; jamais d'erreur ni de bruit quand rien n'est dû. */
+  async tick(): Promise<'ran' | 'idle'> {
+    if (!this.ctx.app.currentSession || this.ctx.app.currentSession.isClosed) return 'idle';
+    const ev = await this.evaluate();
+    if (ev.status !== 'ready' || !ev.entry) return 'idle';
+    if (!isDue(ev.entry, this.now()).due) return 'idle';
+    if (!(await this.allowed(ev.entry))) return 'idle';
+    try {
+      await this.pass(ev.session, ev.entry);
+    } catch (e) {
+      // Une autre opération longue est en cours : on réessaie au passage suivant, sans rien écrire.
+      if (PosError.is(e) && e.code === 'CONFLICT') return 'idle';
+      throw e;
+    }
+    return 'ran';
+  }
+
+  /** « Sauvegarder maintenant » : hors échéance ; refus expliqué si le passage ne peut pas se faire. */
+  async runNow(): Promise<ScheduleView> {
+    const ev = await this.evaluate();
+    if (ev.status === 'off' || !ev.entry) throw new PosError('VALIDATION', 'Aucune sauvegarde programmée n’est réglée pour cet espace.');
+    if (ev.status === 'vault-locked') throw vaultLockedError();
+    if (ev.status !== 'ready') throw new PosError('VALIDATION', STATUS_MESSAGES[ev.status as Exclude<ScheduleStatus, 'off' | 'ready'>]);
+    if (!(await this.allowed(ev.entry))) throw new PosError('FORBIDDEN', STATUS_MESSAGES['not-allowed']);
+    await this.pass(ev.session, ev.entry);
+    return this.view();
+  }
+
+  private record(s: WorkspaceSession, action: string, data: Record<string, unknown>): void {
+    // L'espace a pu être fermé pendant le passage : la sauvegarde reste valable, sans inscription au journal.
+    if (this.ctx.app.currentSession !== s || s.isClosed) return;
+    s.tx(() => s.record({ projectId: null, entityKind: 'workspace', entityId: s.info.id, action, data }));
+  }
+
+  /** Écrit l'issue d'un passage selon la « règle d'écriture » de l'en-tête ; sans effet si le réglage a été refait entre-temps. */
+  private writeState(s: WorkspaceSession, entry: ScheduleEntry, fn: Parameters<ScheduleStore['update']>[2]): ScheduleEntry | null {
+    if (this.ctx.app.currentSession !== s || s.isClosed) return null;
+    return this.store().update(s.info.id, entry.configuredAt, fn);
+  }
+
+  private pass(s: WorkspaceSession, entry: ScheduleEntry): Promise<void> {
+    return this.ops.run('create', 'Sauvegarde programmée', async (ctl) => {
+      const store = this.store();
+      const key = schedulePasswordKey(s.info.id);
+      let password: string | null;
+      try {
+        password = this.ctx.secrets.get(key);
+      } catch (e) {
+        // Coffre reverrouillé entre l'évaluation et la lecture : ni échec ni tentative, la sauvegarde reste due.
+        if (isVaultLockedError(e)) return;
+        // Coffre incapable de garder un secret ou clé refusée : le mot de passe est introuvable, échec lisible (jamais silencieux).
+        if (!(PosError.is(e) && (e.code === 'UNSUPPORTED' || e.code === 'VALIDATION'))) throw e;
+        password = null;
+      }
+      const fail = (failure: { kind: ScheduleFailureKind; message: string }) => {
+        const end = this.now().toISOString();
+        const next = this.writeState(s, entry, (st) => ({ ...st, lastAttemptAt: end, lastError: { ...failure, at: end }, failureStreak: st.failureStreak + 1 }));
+        if (next) this.record(s, 'backup.schedule_failed', { kind: failure.kind, message: failure.message, destination: entry.destination, streak: next.failureStreak });
+      };
+      if (password === null) {
+        return fail({ kind: 'vault', message: 'Le mot de passe de la sauvegarde programmée est introuvable dans le coffre de ce poste : refaites le réglage en le saisissant de nouveau.' });
+      }
+      try {
+        refuseInsideDirectory(s.info.directory, entry.destination, 'Le dossier des sauvegardes programmées');
+        let isDirectory = false;
+        try {
+          isDirectory = statSync(entry.destination).isDirectory();
+        } catch {
+          /* absent : message ci-dessous */
+        }
+        if (!isDirectory) {
+          return fail({ kind: 'destination', message: 'Le dossier des sauvegardes est introuvable (support retiré, lecteur réseau déconnecté ?). La sauvegarde sera retentée automatiquement.' });
+        }
+        this.dropEmptyReservation(store, s, entry);
+        const started = this.now();
+        const target = join(entry.destination, scheduledFileName(s.info.name, s.info.id, started));
+        const info = await createArchive(
+          {
+            db: s.db,
+            directory: s.info.directory,
+            destination: target,
+            appVersion: s.appVersion,
+            createdBy: s.actor,
+            reason: 'manual',
+            now: started,
+            encryption: { password },
+            // Jamais de remplacement : le nom est réservé, noté dans l'état, puis l'archive y est renommée.
+            publish: (archive, destination) =>
+              publishOnReservedName(archive, destination, (reserved) => {
+                this.writeState(s, entry, (st) => ({ ...st, pendingReservation: { path: reserved, at: this.now().toISOString() } }));
+              }),
+          },
+          ctl,
+        );
+        const header = peekPosencHeader(info.path);
+        if (!header) throw new PosError('INTERNAL', 'La sauvegarde écrite n’a pas l’en-tête chiffré attendu : elle n’est pas comptée.');
+        const written: ScheduleWrittenFile = {
+          directory: realPathOf(dirname(info.path)),
+          name: basename(info.path),
+          size: statSync(info.path).size,
+          createdAt: info.createdAt,
+          salt: header.kdf.salt,
+          noncePrefix: header.cipher.noncePrefix,
+        };
+        const end = this.now().toISOString();
+        const saved = this.writeState(s, entry, (st) => ({
+          lastSuccessAt: end,
+          lastAttemptAt: end,
+          lastError: null,
+          failureStreak: 0,
+          pendingReservation: null,
+          files: [...st.files, written],
+        }));
+        this.record(s, 'backup.scheduled_created', { fileName: written.name, size: written.size, destination: entry.destination });
+        if (saved && saved.keep !== null) this.rotate(s, saved, written);
+      } catch (e) {
+        if (isVaultLockedError(e)) return;
+        // Espace fermé pendant le passage, ou arrêt : rien n'est écrit, la sauvegarde reste due.
+        if (this.ctx.app.currentSession !== s || s.isClosed) return;
+        if (PosError.is(e) && e.code === 'CANCELLED') {
+          // Annulation demandée par la personne : tentative terminée sans erreur, rien avant l'échéance suivante.
+          const end = this.now().toISOString();
+          this.writeState(s, entry, (st) => ({ ...st, lastAttemptAt: end, lastError: null, pendingReservation: null }));
+          return;
+        }
+        fail(classifyFailure(e));
+      }
+    });
+  }
+
+  /** Réservation vide laissée par un arrêt brutal (nom noté dans l'état) : retirée si c'est encore un fichier vide, jamais autre chose. */
+  private dropEmptyReservation(store: ScheduleStore, s: WorkspaceSession, entry: ScheduleEntry): void {
+    const reserved = entry.pendingReservation;
+    if (!reserved) return;
+    try {
+      const st = lstatSync(reserved.path);
+      if (st.isFile() && st.size === 0 && isWithinDirectory(entry.destination, reserved.path)) unlinkSync(reserved.path);
+    } catch {
+      /* déjà absente ou retenue : rien n'est effacé sans preuve */
+    }
+    store.update(s.info.id, entry.configuredAt, (st) => ({ ...st, pendingReservation: null }));
+  }
+
+  /** Rotation « garder les N dernières » : seulement si N est choisi ; un échec n'invalide pas la sauvegarde qui vient d'être écrite. */
+  private rotate(s: WorkspaceSession, saved: ScheduleEntry, written: ScheduleWrittenFile): void {
+    try {
+      const result = pruneScheduledFiles({ files: saved.files, justWritten: written, keep: saved.keep, destination: saved.destination, workspaceDir: s.info.directory, now: this.now() });
+      this.writeState(s, saved, (st) => ({ ...st, files: result.files }));
+      if (result.deleted.length > 0) this.record(s, 'backup.pruned', { count: result.deleted.length, names: result.deleted.map((f) => f.name).slice(0, 20), keep: saved.keep });
+    } catch (e) {
+      console.error('[backup] rotation de la sauvegarde programmée', e instanceof Error ? e.message : e);
+    }
+  }
+}
+
+/** Minuteurs par application (une fois) ; l'application n'est tenue que faiblement, comme `hosting/backup-schedule.ts`. */
+const timers = new WeakMap<object, { interval: NodeJS.Timeout; first: NodeJS.Timeout | null; off: () => void }>();
+const runners = new WeakMap<object, ScheduleRunner>();
+
+/** Passage du minuteur pour une application (les essais l'appellent directement, horloge injectée). */
+export async function runScheduleTick(app: object): Promise<'ran' | 'idle'> {
+  return (await runners.get(app)?.tick()) ?? 'idle';
+}
+
+/**
+ * Rattache la sauvegarde programmée à l'application. Avec `timer` (application de bureau seulement) : vérification toutes
+ * les 5 minutes et premier passage 2 minutes après l'ouverture d'un espace ; aucune tâche planifiée du système, aucun
+ * minuteur hors de l'application. Sans minuteur (essais, processus du point) : seuls `runScheduleTick` et « Sauvegarder
+ * maintenant » exécutent. `periodMs`/`firstMs` : essais.
+ */
+export function attachSchedule(
+  app: ModuleContext['app'],
+  runner: ScheduleRunner,
+  opts: { timer: boolean; periodMs?: number; firstMs?: number },
+): void {
+  runners.set(app, runner);
+  if (!opts.timer || timers.has(app)) return;
+  const ref = new WeakRef(app);
+  const tick = () => {
+    const current = ref.deref();
+    if (!current) return;
+    void runScheduleTick(current).catch((e: unknown) => {
+      if (current.currentSession && !current.currentSession.isClosed) console.error('[backup] sauvegarde programmée', e instanceof Error ? e.message : e);
+    });
+  };
+  const interval = setInterval(() => {
+    if (!ref.deref()) clearInterval(interval);
+    else tick();
+  }, opts.periodMs ?? SCHEDULE_TICK_MS);
+  interval.unref?.();
+  const entry = { interval, first: null as NodeJS.Timeout | null, off: () => {} };
+  entry.off = app.onWorkspaceChanged((w) => {
+    if (entry.first) clearTimeout(entry.first);
+    entry.first = null;
+    if (!w) return;
+    entry.first = setTimeout(tick, opts.firstMs ?? SCHEDULE_FIRST_PASS_MS);
+    entry.first.unref?.();
+  });
+  timers.set(app, entry);
 }
