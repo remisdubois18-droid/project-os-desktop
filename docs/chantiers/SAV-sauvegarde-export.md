@@ -380,13 +380,15 @@ Total ≈ **10,5 jours** de session, hors attente des demandes.
 - [O-5] Ordre de passage avec SEC sur `index.ts` et `backup.ts`.
 - [O-6] Sauvegarde complète en clair réservée aux appels internes (SAV-1b, REV-DE-2) : comportement dont dépendent P et O.
 - [O-7] REV-DE-1 n'est « fait » qu'avec le bandeau en tête d'écran (D-3) ; d'ici là le panneau en bas de page est une limite.
-- [O-8] Rotation, entrées gelées après une incohérence de dates (horloge du poste) : gelées pour toujours (choix actuel [P],
-  jamais effacées) ou prise d'acte « reprendre la rotation » à l'écran (état en version 2). Décision du propriétaire.
-- [O-9] Rotation avec plusieurs clés ou des sauvegardes effacées à la main : N compte les sauvegardes **présentes** (choix
-  actuel [P], « N par clé » de fait) ou toutes celles de la liste (« N en tout »). Décision du propriétaire.
+- [O-8] **Tranchée le 2026-10-25** (propriétaire, « Garder + message ») : les entrées gelées après une incohérence de dates
+  restent gelées pour toujours, jamais effacées ; **l'écran** (branchement SAV-5) affiche « N anciennes sauvegardes ne seront
+  pas effacées automatiquement : vous pouvez les supprimer vous-même ». Pas de bouton « reprendre », pas de version 2 de l'état.
+- [O-9] **Tranchée le 2026-10-25** (propriétaire, « Les présentes ») : N compte les sauvegardes **présentes** sur la clé
+  branchée (« N par clé » avec deux clés en alternance ; N restent même après un effacement à la main). Comportement actuel.
 - [O-10] Recette Windows de la rotation : lecture seule (`0o444`), FAT32 et exFAT (liens refusés, renommage), `.efface-*`.
-- [O-11] Sauvegardes sorties de la liste de 200 en « tout garder » : jamais tournées en passant à « garder N » (choix actuel)
-  ou recherchées dans le dossier par leur nom (« (programmée) ») et leur en-tête. Décision du propriétaire.
+- [O-11] **Tranchée le 2026-10-25** (propriétaire, « Ne pas y toucher ») : les sauvegardes sorties de la liste de 200 ne
+  sont jamais effacées par le logiciel, qui n'efface que ce qu'il a écrit et suit encore ; la personne les supprime elle-même.
+  Comportement actuel. À dire à l'écran au passage de « tout garder » à « garder N » quand la liste a atteint 200 (branchement).
 
 ## 12. Relecture hostile
 
@@ -528,6 +530,13 @@ limite d'usage) : **« chevauchement à résoudre »**. Aucun code de SAV-1b n'e
 - **C-6 (retenu pour la construction)** : lire la profondeur par le port public `session.callInfo().depth`, pas
   `call-context.ts` ; essai `desktop: true` (refus au premier niveau, `hosting.createLocal` qui passe) et `desktop: false`.
 - **D-12** : `backup/reads.ts` a disparu de la tête SEC (`3dabf50f`) ; la demande est sans objet si SEC le confirme.
+
+### Décisions du propriétaire sur la rotation (2026-10-25)
+
+Posées par la session SAV (AskUserQuestion, option recommandée en premier), réponses du propriétaire : O-8 « Garder +
+message », O-9 « Les présentes », O-11 « Ne pas y toucher » (§ 10). **À reporter par la coordination dans `docs/DECISIONS.md`**
+(demande **D-29**), avec D-22. Le code de `2bd8c80b` applique déjà ces trois choix ; le message de l'écran (O-8, O-11) est à
+faire au branchement de SAV-5.
 
 ### Décision du propriétaire sur le chiffrage (2026-10-24)
 
@@ -841,3 +850,4 @@ suivant) :
 - 2026-10-25 : seconde relecture de SAV-5 : approuvée sous réserve ; majeurs 1 à 7 repris ; contre-relecture lancée.
 - 2026-10-25 : contre-relecture puis vérification de SAV-5 : approuvées sous réserve, reprises ; SAV-5 (partie libre) livrée ;
   assemblage `08b92ae4` fusionné ; D-28 (archive pour `sd-HEBERGE`) inscrite comme SAV-10.
+- 2026-10-25 : décisions du propriétaire sur la rotation (O-8, O-9, O-11) ; demande D-29 (report dans DECISIONS.md).
