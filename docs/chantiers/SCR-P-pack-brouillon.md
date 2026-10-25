@@ -1,0 +1,35 @@
+# SCR-P — Pack de méthode « réunions de projet » : brouillon à valider
+
+- **Branche** : `claude/scr-p-pack-brouillon` (depuis `claude/scr-integration`)
+- **UC** : UC-13, UC-30, UC-32
+- **État** : actif — lancé le 2026-10-25 par ORCH (vague 5, en parallèle)
+- **Source** : décision du propriétaire (pack DSI facultatif à valider) ; `COMPARAISON_FPD_V19600_2026-10-25.md`
+- **Estimation** [H] : 1,5-2,5 h
+
+## Mission
+
+Écrire, **comme proposition à valider par le propriétaire** (CLAUDE.md : la méthodologie DSI n'entre jamais dans le noyau, pack facultatif), un pack de méthode partageable (format de pack existant du Studio, voir `src/core/packs/format.ts` et l'export de pack) qui configure : types « Réserve » (états ouverte, bloquante, levée) et « Remarque » (champ acteur en liste de valeurs), « Décision » et « Action » s'ils manquent, un type de réunion avec sections `items` (réserves ouvertes, remarques par acteur), et les conditions de clôture de la première version (réserves bloquantes ouvertes, actions sans responsable ou échéance, décisions non finalisées) via la condition `linked`. Les catégories d'acteur proposées viennent de `docs/revue/COMPARAISON_FPD_V19600_2026-10-25.md` (demandeur, sponsor, DSI, RSSI, DPO, exploitation et support, avis divergent, hypothèse, information pour la phase suivante) : marque-les **« à valider »** dans le pack et dans une note `docs/packs/LISEZ-MOI.md`. Aucune règle Montluçon inventée, rien dans `src/`, pack **non inclus par défaut**. Essai d'intégration : importer le pack, créer une réunion, une réserve bloquante, vérifier clôture refusée puis acceptée et section du brouillon.
+
+## Fichiers attribués (seuls modifiables)
+
+- `docs/packs/**`
+- `tests/integration/scr-p-pack.test.ts`
+- `docs/chantiers/SCR-P-pack-brouillon.md`
+
+## Journal
+
+2026-10-25 — Fiche écrite par ORCH (moment A).
+
+## Demandes au coordinateur
+
+(aucune)
+
+## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
+
+- Session neuve, une seule relecture adversariale de ton propre diff avant de pousser ; **ne lance pas la suite complète** (6 000 tests) : `npx tsc --noEmit` (ou le typecheck du dépôt), le lint, les essais ciblés que tu ajoutes ou touches, et les essais existants des fichiers modifiés.
+- Ne modifie que les « Fichiers attribués ». Tout autre fichier : écris la demande dans « Demandes au coordinateur » de cette fiche et continue sans.
+- Aucun code Montluçon/DSI dans le noyau ; réserve, remarque, acteur = pack de méthode, hors de ce chantier. Les méthodes prêtes à l'emploi (empreintes figées) ne changent pas.
+- Messages d'erreur et textes d'écran en français clair. Aucune dépendance nouvelle.
+- Si tu dépasses 1,5 fois l'estimation d'heures ou si une décision manque : arrête, commit, pousse, écris l'état en tête de la fiche. Ne devine pas une règle métier.
+- Pas de pull request. Pousse sur ta branche. Rends : UC couverts, fichiers modifiés, commandes exécutées et résultats, limites, points ouverts (CLAUDE.md « Restitution »).
+- Le journal de cette fiche reçoit une ligne par étape.
