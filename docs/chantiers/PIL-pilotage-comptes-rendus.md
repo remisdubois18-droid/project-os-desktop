@@ -27,6 +27,7 @@ Zone inscrite par la coordination le 2026-10-23 (`70102898`, `REP-20261023-STU-S
 - `tests/e2e/pil-*`
 - `src/renderer/components/PersonInput.tsx`
 - `src/renderer/components/people-context.tsx`
+- `src/renderer/components/pilot-rights.tsx` (tranche PIL-B7, réponse B7 de la coordination)
 - `src/renderer/components/FieldInput.tsx` (seulement le passage de PIL-P, zone U)
 - `src/renderer/shell/WorkspaceLayout.tsx` (seulement le passage de PIL-P, zone U)
 - `src/renderer/features/projects/PhasesTab.tsx` (seulement les passages de PIL-P et PIL-B, zone R)
@@ -79,6 +80,43 @@ Zone inscrite par la coordination le 2026-10-23 (`70102898`, `REP-20261023-STU-S
   équivalente (`call` ne lève jamais `SupersededLoadError`). Limites : coût des `meetings.get` (F-6, un appel par réunion de la semaine ou
   source de proposition, séquentiel, à chaque relecture) ; l'en-tête de `src/core/access/designation.ts` dit « sans appelant », devenu faux
   (fichier d'une autre zone, non modifié : à corriger par son responsable, F-10).
+- 2026-10-25 : **pil-PIL-V livrée sur la branche** (`bccd2f7f`, `3033a901`, `474beaf5`), à intégrer par la coordination. Relecture hostile
+  (Opus 5.5, xhigh) : 0 bloquant, 3 à corriger (tous corrigés), 7 remarques. Corrections : (1) invité de réunion compté (décision
+  `items.get` de chaque élément vivant par `itemReader`, permission dérivée « invité » comprise, comme le prédicat de REGEN) ; (2) aperçu
+  (`access.effective` / `access.myPermissions` avec un projet) aligné sur l'appel : les trois écritures passent à « refusé », donc les
+  boutons de PIL-B sont absents avec leur note ; `usePilotRights` relit aussi à la modification d'un élément ou d'une réunion (B2 de
+  PIL-B revu, essai unitaire adapté) ; (3) `readsWholeProject` vrai hors équipe (port). Essais : `tests/integration/pil-voir-tout.test.ts`
+  9/9 (sur le code d'avant : 4 rouges, puis 2 sur le code `bccd2f7f` pour l'aperçu et l'invité) ; e2e `tests/e2e/pil-voir-tout.spec.ts`
+  vert, rouge sur le code d'avant PIL-V. Suite complète sur `474beaf5` : `npm run check` 6 114 verts, 7 échecs connus (ONE, identiques
+  sur la base) ; e2e 160 verts, 1 échec connu (`documents-one`).
+  Limites et points ouverts : le refus révèle à qui a les droits qu'un élément lui est caché (inhérent à la règle) ; la clé de
+  dédoublonnage de `recordDenial` ne porte pas le motif (un refus « voir tout » à moins de 60 s d'un refus ordinaire de la même
+  méthode n'est pas inscrit) ; **point ouvert pour le propriétaire** : la règle est « fiche + éléments » ; la référence reprend aussi
+  les dates prévues des jalons et décider suppose de voir les prérequis (`phases.overview`), non exigés ; relecture des droits à chaque
+  modification d'élément : deux `access.myPermissions` par écran du pilotage ouvert (coût non mesuré à l'écran) ; port vers
+  `uc08-REGEN-P` et STU-10 pas encore écrit (le port « invité » relit `guardModules`, posé par `check`).
+- 2026-10-25 : **pil-PIL-V, moment A** (`check-overlaps` + revue indépendante) : aucun chevauchement trouvé, sous conditions V1 à V6 :
+  V1 la parité avec le prédicat de REGEN (`documents/service.ts`) reste à vérifier par un essai à `uc08-REGEN-P` (port D-SEC-4 ; C-32
+  à trancher par la coordination) ; V2 à signaler à la coordination : PIL-V passe aussi avant `uc08-FIP-a` (non lancée ; UC08 v19
+  l. 715 dit autre chose) ; V3 essais du rejeu reçu/local et du décideur attendu sans droit (faits) ; V4 registre l. 331 : chemin
+  complet du fichier à écrire à l'intégration ; V5 serveur commun : R-4 à transmettre à SD ; V6 D-PIL-19 marquée acceptée.
+  Revue B7 (remarques sans suite bloquante) : préciser au §9 (constat 21) le fichier `pilot-rights.tsx` ; registre l. 330 à compléter à
+  l'intégration. Construction poussée (`bccd2f7f`) : `FULL_VIEW_WRITES` et refus dans `access.check` (un refus tracé par appel,
+  `details.capability`), fonction unique `readsWholeProject` ; essai `tests/integration/pil-voir-tout.test.ts` 7/7 (3 rouges sans le
+  code) ; témoins intégration accès, phases, références, synchronisation + unit accès : 97 fichiers, 924 verts. Relecture hostile et
+  suite complète en cours.
+- 2026-10-25 02:15Z : message de la coordination reçu (« COORD → PIL : D-PIL-18 et 19 »), vérifié (`REP-20261025-POINT-0158.md` §3,
+  `73a39f98`) : `pil-PIL-B7` avant `sd-T0j` ; `pil-PIL-V` avant `uc08-RO-2` ; assemblage fusionné.
+- 2026-10-25 : **pil-PIL-B7** (moment A : contrôle ciblé 0 bloquant, aucune branche sur ces fichiers) : `usePilotRights`, `NoRightNote`,
+  `PILOT_WRITES` déplacés sans changement de comportement de `PhasesTab.tsx` vers `src/renderer/components/pilot-rights.tsx` (nouveau) ;
+  imports des cinq écrans et de l'essai unitaire. Vérifié : `tsc` web 0 erreur, `lint:boundaries` conforme, unit-web 359/359, intégration
+  PIL 3/3, e2e `pil-boutons-droits`, `phases`, `baselines`, `finance`, `portfolio` 6/6.
+- 2026-10-25 00:30Z : message de la coordination reçu (« COORD → PIL : PIL-B intégrée ; K4, K5, B7 »), vérifié : **pil-PIL-B intégrée**
+  (`74ac6b82`, registre `UC20.boutons-pilotage-droits` « intégré ») ; K4, K5 faits (`sd-T0j` après `pil-PIL-B`) ; B7 accepté pour une tranche
+  suivante ; assemblage `08b92ae4` fusionné. État des files [V] : écrans du pilotage → `sd-T0j` (non lancée) ; `access/service.ts` →
+  `uc08-RO-2` (non lancée, aucun commit sur la branche UC08), puis `pil-PIL-V` ; `uc08-REGEN` intégrée (`c0e0344e`) avec son prédicat dans
+  `documents/service.ts`, `uc08-REGEN-P` (port) après PIL-V. **Aucune tranche de PIL n'est libre** : demandes D-PIL-18 et D-PIL-19 ;
+  PIL-CR-1 attend le contrat (D-PIL-11).
 - 2026-10-24 22:30Z : message de la coordination reçu (déclencheur « COORD → PIL : PIL-M intégrée »), vérifié : **pil-PIL-M intégrée**
   (`1bd09f37`, assemblage `9cb46cde`, fusionné). Moment A de **pil-PIL-B** : contrôle ciblé 0 bloquant ; revue indépendante « aucun
   chevauchement trouvé » (K4, K5 pour la coordination : inscrire `sd-T0j` après `pil-PIL-B` dans la file l. 609, y marquer PIL-P et PIL-M
@@ -637,6 +675,8 @@ PIL ne touche ni `core/{phases,baselines}.ts`, ni `permissions.ts`, `catalog.ts`
 | D-PIL-14 | rattaché à EC-05 (REP §3, 13) | Écart : PDF du compte rendu impossible sans LibreOffice (EC-05 ou écart nouveau). | rien |
 | D-PIL-15 | reporté au moment A de PIL-CR-2 (REP §3, 14) : proposition §4.6 v2 | Contrat COORD et C-3 `meetings/**` : marque des pièces jointes générées (origine, version du compte rendu, format, empreinte ; migration du module réunions) et méthode `meetings.exportAttachment({ id, targetPath, overwrite })`. | PIL-CR-2 |
 | D-PIL-17 | en attente d'une réponse | Rangée de la file « PIL » (registre l. 609) : PIL-P, PIL-M et PIL-B touchent des fichiers **disjoints** ; la file vaut-elle fichier par fichier (PIL-M libre dès maintenant sur `my-work/**`) ou rangée entière (PIL-M après l'intégration de PIL-P, règle O-20) ? D'ici la réponse, PIL applique la rangée entière. | PIL-M, PIL-B |
+| D-PIL-18 | accepté (REP-20261025-POINT-0158 §3) : avant `sd-T0j` | Rang de la tranche **`pil-PIL-B7`** (déplacer `usePilotRights` et `NoRightNote` de `PhasesTab.tsx` vers `src/renderer/components/`, imports des cinq écrans du pilotage ; aucun changement de comportement ; essais existants de PIL-B) dans la file des écrans du pilotage : avant `sd-T0j`, qui n'est pas lancée, ou après elle. | PIL-B7 |
+| D-PIL-19 | accepté (REP-20261025-POINT-0158 §3) : avant `uc08-RO-2` | File d'`access/service.ts` : `uc08-RO-2` n'est pas lancée (branche UC08 sans commit au-delà de l'assemblage `08b92ae4`) ; `pil-PIL-V` peut-elle passer avant elle (fichiers disjoints dans `access/service.ts` : `check`, `recordDenial`, une fonction nouvelle « lit chaque élément vivant du projet »), ou attendre ? REGEN (intégrée) a son prédicat dans `documents/service.ts` : PIL-V écrit la fonction unique dans `access` et `uc08-REGEN-P` la branchera (rangée de `documents/service.ts`). | PIL-V |
 | D-PIL-16 | information | À UC08 et STU : la fonction « lit chaque élément vivant du projet » de PIL-V sert aussi REGEN et STU-10 (`projects.migrate`). | rien |
 
 D-PIL-9 (v2) est **retirée** : `'partial'` vaut déjà refus certain pour les méthodes à cible projet (§2.1).
