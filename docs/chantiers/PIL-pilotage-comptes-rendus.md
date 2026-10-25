@@ -80,6 +80,12 @@ Zone inscrite par la coordination le 2026-10-23 (`70102898`, `REP-20261023-STU-S
   équivalente (`call` ne lève jamais `SupersededLoadError`). Limites : coût des `meetings.get` (F-6, un appel par réunion de la semaine ou
   source de proposition, séquentiel, à chaque relecture) ; l'en-tête de `src/core/access/designation.ts` dit « sans appelant », devenu faux
   (fichier d'une autre zone, non modifié : à corriger par son responsable, F-10).
+- 2026-10-25 04:05Z : message de la coordination reçu (« COORD → PIL : PIL-V intégrée »), vérifié : `4c73bcd6` et `5e1d2429` (B7)
+  ancêtres de l'assemblage `1079ea7f` ; registre `UC20.voir-tout-pilotage` « intégré » (`28891d29`, REP-20261025-POINT-0344).
+  Assemblage fusionné (avance rapide), `typecheck` 0 erreur. **Plus aucune tranche de PIL n'est libre** : PIL-CR-0 attend le contrat
+  du compte rendu (D-PIL-11, D-PIL-15, par la coordination ; non écrit à `1079ea7f`) et l'accord de SD ; REV-PI-1 attend la grille
+  d'UC08 (G0 à G1, chiffrage Q-UC08-COUT). Point ouvert de PIL-V à porter au propriétaire par la coordination (règle « fiche +
+  éléments » ; dates prévues des jalons et prérequis non exigés).
 - 2026-10-25 : **pil-PIL-V livrée sur la branche** (`bccd2f7f`, `3033a901`, `474beaf5`), à intégrer par la coordination. Relecture hostile
   (Opus 5.5, xhigh) : 0 bloquant, 3 à corriger (tous corrigés), 7 remarques. Corrections : (1) invité de réunion compté (décision
   `items.get` de chaque élément vivant par `itemReader`, permission dérivée « invité » comprise, comme le prédicat de REGEN) ; (2) aperçu
