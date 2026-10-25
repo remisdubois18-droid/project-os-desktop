@@ -58,6 +58,17 @@ copier. Liste des outils de gestion de projet : `docs/conception/CONNECTEURS_GES
 
 | RC-13 | Budget | « je ne vois pas d'outil pour toutes les partie budget » |
 
+| RC-14 | Check-list, rappels, retards | « il faut voir si on a une partie check list rapel sur les actions a faire les retards etc ... juste confirme moi que cela est pris en comtpe » |
+
+Constat de la coordination [V, lecture du code et de `docs/STATUS.md`, 2026-10-25] : **retards pris en compte** (carte « En retard » du
+cockpit, encart et liste complète « En retard » de « Mon travail », pastille « En retard » sur les vues liste, kanban, calendrier et
+chronologie, indicateurs du portefeuille) ; **actions à faire prises en compte** (« Mon travail », « Prochaine action », décisions
+attendues, carte « À vérifier ») ; **check-list partielle** (conditions à remplir avant de valider un jalon ou de clôturer, pas de liste
+de cases à cocher libre) ; **rappels absents** (aucune notification de bureau, aucun mail, aucun rappel programmé : les retards
+n'apparaissent qu'à l'ouverture du logiciel). Ni le catalogue UC-01 à UC-42 ni la vision produit ne les demandent explicitement [O].
+Pistes économiques [P] : relances et alertes rédigées dans l'espace « Communications » ; notification de bureau au lancement pour les
+éléments en retard ; liste de cases à cocher libre sur une action.
+
 Lecture [C] : famille budget, achats et ressources ajoutée à la liste (voie fichiers recommandée) ; famille « messagerie, agenda, équipes » retirée (la communication à copier-coller la remplace, plus d'OAuth à construire) ; famille « portefeuille » retirée de la liste des connecteurs ; règle de tri écrite dans la liste.
 
 ## 4. Questions ouvertes
