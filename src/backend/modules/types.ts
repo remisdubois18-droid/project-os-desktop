@@ -741,6 +741,12 @@ export interface BackendModule {
    */
   afterItemTransition?(session: WorkspaceSession, e: { item: Item; from: string | null; to: string }): void;
   /**
+   * Crochet après `projects.create` (fiche P1a) : appelé dans la transaction de la création, après l'inscription au
+   * journal. Ses écritures sont donc captées et rejouées avec la création (une seule opération ; les entités répliquées
+   * qu'il crée passent par `newEntityId`). Une erreur levée annule la création du projet.
+   */
+  afterProjectCreate?(session: WorkspaceSession, e: { project: Project }): void;
+  /**
    * Contrôle d'accès fourni par le module (pré-câblage du 2026-09-28 pour le chantier K, décision R-21) : appelé pour
    * chaque appel d'API de tous les modules. Sans module qui en fournit, tout est permis (état actuel : usage
    * individuel, aucun compte).
@@ -785,6 +791,8 @@ export type MethodBlockValidators = ReadonlyMap<string, (block: unknown, definit
 export type ProjectDataProbes = ReadonlyMap<string, (session: WorkspaceSession, projectId: string) => boolean>;
 
 /** Crochets « après transition d'un objet » par module (fiche SCR-A2b) ; appelés dans la transaction de `items.transition`. */
+/** Crochets après création d'un projet, par module (P1a). */
+export type ProjectCreateHooks = ReadonlyMap<string, (session: WorkspaceSession, e: { project: Project }) => void>;
 export type ItemTransitionHooks = ReadonlyMap<string, (session: WorkspaceSession, e: { item: Item; from: string | null; to: string }) => void>;
 
 /** Calcul des colonnes de vue par module, par identifiant de module (EC-09, EC-16). */

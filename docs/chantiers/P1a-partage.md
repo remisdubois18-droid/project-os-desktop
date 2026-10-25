@@ -47,9 +47,13 @@ Décisions par défaut retenues par la coordination (non bloquantes, à consigne
 
 2026-10-25 — Fiche écrite par ORCH (moment A). Passages accordés (P-6) : fichiers `src/backend/modules/access/**` et `src/renderer/features/access/**` (IDENTITE, sans session), `src/core/contracts/api/access.ts` (K), `types.ts`, `session.ts`, `manager.ts` (COORD, DATA, R), `core/projects.ts`, `recovery-fields.ts`, `action-labels.ts` (files de passage de chantiers à l'arrêt) ; `uc08-G1c` retirée. Tous ces chantiers sont à l'arrêt, sans commit non intégré sur ces fichiers.
 
+2026-10-25 — Commit 1-2 (session P1a) : crochet `afterProjectCreate` (types/session/manager/projects), migration `access.0003` (3 rôles système à identifiants fixes, figée dans `migrations-frozen`), `anyAccount` (4 méthodes), méthodes `access.projectShares/shareProject/transferProjectOwner`, garde « jamais zéro propriétaire », rôles système non modifiables, propriétaire des projets existants au passage en équipe. Décisions de détail prises : (a) noms stockés des rôles « Partage : Lecture / Modification / Propriétaire » (un rôle libre nommé « Lecture » existe dans des espaces et dans les essais) ; (b) les trois méthodes sont de nature « administration » (ni Lecture ni Modification ne les ont) ; (c) « désactivation de compte » : la propriété est conservée, l'administrateur transfère ensuite (la liste des projets sans propriétaire actif relève de P1b) ; (d) l'adoption des projets existants est inscrite au journal de l'espace, pas à celui du projet (dernière activité inchangée).
+
 ## Demandes au coordinateur
 
-(aucune)
+- **Essais existants hors liste, devenus faux par la décision RC-16 (tout compte crée ses projets / liste les projets) et par les trois rôles système présents dès la migration** — à corriger par leur responsable ou à m'accorder le passage (modifications mécaniques, 6 assertions) :
+  - `tests/integration/access.test.ts` : l. 77 (`access.roles` attendu = un seul rôle ; il y a maintenant 3 rôles « Partage : … » en plus), l. 140 (`projects.list` refusé à un compte sans attribution : désormais permis, résultat vide), l. 246 (`access.assignments` de longueur 1 : le compte administrateur reçoit aussi Propriétaire des 2 projets existants), l. 296 (`methods.get` refusé : désormais permis à tout compte).
+  - `tests/integration/acces-copies.test.ts` l. 154 (`projects.list` refusé : désormais permis, liste vide).
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 

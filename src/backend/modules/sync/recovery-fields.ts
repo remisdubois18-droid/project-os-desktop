@@ -216,6 +216,10 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   'access.deleteRole': none(),
   'access.assign': none(),
   'access.unassign': none(),
+  // Partage simple d'un projet (P1a) : la liste des accès n'est pas un champ saisi ; le motif d'un transfert est gardé au journal.
+  'access.projectShares': station(READING),
+  'access.shareProject': none(),
+  'access.transferProjectOwner': none(),
   /* ------------------------------------------------------------ Fournisseurs et assistants */
   'providers.create': station(STATION_PROVIDER),
   'providers.update': station(STATION_PROVIDER),

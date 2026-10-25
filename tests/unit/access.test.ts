@@ -175,7 +175,7 @@ describe('décision (refus par défaut, union, portées, règle)', () => {
     const objInP2 = state([[cap('items.update', { kind: 'object', objectId: 'o1' })]], [{ kind: 'project', projectId: P2 }]);
     expect(check('items.update', { projectId: P1, objectId: 'o1' }, objInP2).allowed).toBe(false);
     // Une permission de projet ne couvre pas une méthode de l'espace.
-    expect(check('projects.create', WORKSPACE_TARGET, state([[cap('projects.create')]], [{ kind: 'project', projectId: P1 }])).allowed).toBe(false);
+    expect(check('access.createRole', WORKSPACE_TARGET, state([[cap('access.createRole')]], [{ kind: 'project', projectId: P1 }])).allowed).toBe(false);
   });
 
   it('règle explicite : condition sur l’objet visé, @moi désigne le compte ; sans objet, la règle ne s’applique pas', () => {
@@ -436,7 +436,7 @@ describe('T17 (UC-41, D7) : groupe « providers » affiché « Utilisation de l�
     expect(check('providers.setKey', WORKSPACE_TARGET, s).allowed).toBe(false);
     expect(check('items.create', { projectId: P1 }, s).allowed).toBe(false);
     expect(check('connectors.create', { projectId: P1 }, s).allowed).toBe(false);
-    expect(check('projects.create', WORKSPACE_TARGET, s).allowed).toBe(false);
+    expect(check('access.createRole', WORKSPACE_TARGET, s).allowed).toBe(false);
   });
 
   it('le Journal garde « Fournisseurs » (O-7 : D7 ne vise que le groupe de droits)', async () => {

@@ -25,6 +25,7 @@ import type {
   EffectivePermissions,
   ProjectReach,
   ProjectReachEntry,
+  ProjectSharesView,
 } from '../../../core/contracts/api/access';
 import type {
   Actor,
@@ -59,7 +60,9 @@ import { findType, stateCategory, typesWithTrait } from '../../../core/domain/me
 import { PosError, type Issue } from '../../../core/contracts/errors';
 import {
   ACCESS_GROUPS,
+  LEVEL_LABELS,
   MANAGE_CAPABILITY,
+  SHARING_ROLE_IDS,
   WORKSPACE_TARGET,
   buildRules,
   decide,
@@ -77,6 +80,7 @@ import {
   scopeCovers,
   selectorCovers,
   ME,
+  isSharingRole,
   maskDependencyOverview,
   grantsFor,
   type GrantedPermission,
@@ -93,11 +97,15 @@ import type { BackendModule, MeetingGuestPorts, ServiceWriteDecision, ServiceWri
 import { checksumOf } from '../../util/hash';
 import { relativeWithin } from '../../util/paths';
 import { copyReadGranted, guestReadGranted, projectReach } from './reach';
+import { levelOf, ownerAssignments, projectSystemAssignments, sharesView } from './sharing';
 import { citedItemOf, creationRecordOf, meetingCreations, proposalFor, reducedCreations, type CreationEventRow, type CreationRecord } from './citations';
 import { makePinVerifier, verifyPin } from './pin';
 
 /** Règles de toutes les méthodes connues (catalogue déduit, RC-03), calculées une fois. */
 export const ACCESS_RULES: Map<string, CapabilityRule> = buildRules(API_MODULE_PARAMS);
+
+/** Les rôles de partage (Lecture, Modification, Propriétaire) sont des rôles système (P1a). */
+const systemRoleLocked = () => new PosError('FORBIDDEN', 'Ce rôle est un rôle système du partage de projet : il ne se modifie ni ne se supprime.');
 
 export const LIMIT_NOTICE =
   'Contrôle local : il guide chaque membre et trace les refus, mais il ne protège pas contre une personne qui accède directement aux fichiers de l’espace. Un compte peut être protégé par un code local, conservé comme empreinte dans le coffre du poste (jamais dans l’espace) : choisir ce compte exige alors le code. La protection reste marquée sur ce poste même si le coffre est remplacé ou vidé ; un compte sans code reste choisissable sans preuve. Avec un point de synchronisation, chaque opération envoyée est revalidée par le point pour le compte de son jeton (jeton par compte) ; sans point, le contrôle reste local.';
@@ -2837,6 +2845,8 @@ export class AccessService {
         const role = this.insertRole({ name: this.freeRoleName(preset.name), description: preset.description, permissions: preset.permissions, fromPreset: preset.key });
         this.insertAssignment(account, role, { kind: 'workspace' });
       }
+      // Projets déjà présents (créés avant le passage en équipe, P1a) : le compte administrateur en est le propriétaire.
+      this.adoptOrphanProjects(account);
       for (const [key, value] of [
         ['team', '1'],
         ['enabled_at', now],
@@ -3396,6 +3406,7 @@ export class AccessService {
     this.write(() => {
       const current = this.load().roles.find((r) => r.id === p.id);
       if (!current) throw new PosError('NOT_FOUND', 'Rôle introuvable.');
+      if (isSharingRole(current.id)) throw systemRoleLocked();
       if (current.rev !== p.rev) throw new PosError('CONFLICT', 'Ce rôle a été modifié entre-temps. Rechargez puis recommencez.');
       if (p.name !== undefined && this.load().roles.some((r) => r.id !== p.id && same(r.name, p.name!))) throw new PosError('CONFLICT', `Un rôle porte déjà le nom « ${p.name} ».`);
       if (p.permissions) {
@@ -3450,6 +3461,7 @@ export class AccessService {
     this.write(() => {
       const current = this.load().roles.find((r) => r.id === id);
       if (!current) throw new PosError('NOT_FOUND', 'Rôle introuvable.');
+      if (isSharingRole(current.id)) throw systemRoleLocked();
       if (current.rev !== rev) throw new PosError('CONFLICT', 'Ce rôle a été modifié entre-temps. Rechargez puis recommencez.');
       const used = this.load().assignments.filter((a) => a.roleId === id).length;
       if (used > 0) throw new PosError('CONFLICT', `Le rôle « ${current.name} » est attribué ${used} fois : retirez d’abord ses attributions.`);
@@ -3476,7 +3488,7 @@ export class AccessService {
     return this.load().assignments;
   }
 
-  private insertAssignment(account: AccessAccount, role: AccessRole, scope: AssignmentScope): AccessAssignment {
+  private insertAssignment(account: AccessAccount, role: AccessRole, scope: AssignmentScope, inProjectJournal = true): AccessAssignment {
     const id = this.s.newEntityId();
     this.s.db.run(
       'INSERT INTO access_assignments (id, account_id, role_id, scope_kind, project_id, created_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)',
@@ -3490,7 +3502,7 @@ export class AccessService {
     );
     const where = scopeText(scope, this.projectName);
     this.s.record({
-      projectId: scope.kind === 'project' ? scope.projectId : null,
+      projectId: scope.kind === 'project' && inProjectJournal ? scope.projectId : null,
       entityKind: 'access_assignment',
       entityId: id,
       action: 'access.assigned',
@@ -3509,6 +3521,9 @@ export class AccessService {
       if (!account) throw new PosError('NOT_FOUND', 'Compte introuvable.');
       const role = state.roles.find((r) => r.id === roleId);
       if (!role) throw new PosError('NOT_FOUND', 'Rôle introuvable.');
+      if (role.id === SHARING_ROLE_IDS.owner) {
+        throw new PosError('FORBIDDEN', 'Le rôle « Propriétaire » ne s’attribue pas ici : il est donné à la création du projet, puis changé par « Changer le propriétaire » dans l’onglet Partage du projet.');
+      }
       // Existence du projet cible : pas re-vérifiée pour un rejeu reçu couvrant la cible (lot L3.3, « le point
       // fait foi » — un poste qui ne détient pas le projet applique quand même l'attribution décidée au point).
       if (scope.kind === 'project' && !this.lookup.isProject(scope.projectId) && !this.receivedReplayCovers({ projectId: scope.projectId })) throw new PosError('NOT_FOUND', 'Projet introuvable.');
@@ -3535,6 +3550,7 @@ export class AccessService {
       this.s.db.run('DELETE FROM access_assignments WHERE id = ?', id);
       this.invalidate();
       this.assertManageable();
+      if (asg.roleId === SHARING_ROLE_IDS.owner && asg.scope.kind === 'project') this.assertOwnerRemains(asg.scope.projectId);
       const where = scopeText(asg.scope, this.projectName);
       this.s.record({
         projectId: asg.scope.kind === 'project' ? asg.scope.projectId : null,
@@ -3546,6 +3562,149 @@ export class AccessService {
       });
     });
     return null;
+  }
+
+  /* ------------------------------------------------------------ Partage simple d'un projet (P1a) */
+
+  /** Jamais zéro propriétaire (RC-17) : refus, et annulation par la transaction, si le projet n'en a plus. */
+  private assertOwnerRemains(projectId: string): void {
+    if (!this.isTeam()) return;
+    if (!this.lookup.isProject(projectId)) return;
+    if (ownerAssignments(this.load(), projectId).length === 0) {
+      throw new PosError(
+        'VALIDATION',
+        `Changement refusé : le projet « ${this.projectName(projectId)} » n’aurait plus de propriétaire. Un projet en a toujours un : utilisez « Changer le propriétaire » dans l’onglet Partage du projet.`,
+      );
+    }
+  }
+
+  /**
+   * Contrôle propre aux trois méthodes de partage : l'appelant est propriétaire du projet ou administrateur de l'espace
+   * (qui gère les droits), en plus de la permission du catalogue. Un compte « Modification » ou un rôle libre limité
+   * au projet n'en est pas. Rejeu reçu « le point fait foi » : vérifié au point, pas refait (comme la délégation).
+   */
+  private assertSharingCaller(method: string, projectId: string): void {
+    if (!this.isTeam()) {
+      throw new PosError('VALIDATION', 'Le partage d’un projet demande un espace d’équipe : passez l’espace en équipe dans « Membres et rôles ».');
+    }
+    const replayed = this.receivedReplayCovers({ projectId });
+    if (!this.lookup.isProject(projectId) && !replayed) throw new PosError('NOT_FOUND', 'Projet introuvable.');
+    if (replayed) return;
+    const state = this.load();
+    const caller = state.accounts.find((a) => a.id === this.s.actor.id) ?? null;
+    const owner = !!caller && caller.active && levelOf(state, projectId, caller.id) === 'owner';
+    const admin = !!caller && this.decideFor(MANAGE_CAPABILITY, WORKSPACE_TARGET, caller).allowed;
+    if (owner || admin) return;
+    const message = `Opération refusée : seul le propriétaire du projet ou un administrateur de l’espace peut gérer la liste des accès${caller ? ` ; le compte « ${caller.name} » n’en fait pas partie` : ''}.`;
+    this.pendingDenial = { rule: ACCESS_RULES.get(method)!, target: { projectId }, account: caller, message };
+    throw new PosError('FORBIDDEN', message, { capability: method, reason: 'owner-or-admin', account: caller ? { id: caller.id, name: caller.name } : null });
+  }
+
+  private sharingRole(roleId: string): AccessRole {
+    const role = this.load().roles.find((r) => r.id === roleId);
+    if (!role) throw new PosError('NOT_FOUND', 'Rôle de partage introuvable : l’espace doit être mis à jour.');
+    return role;
+  }
+
+  /** Retire une attribution (ligne et trace au journal) ; les contrôles sont ceux de l'appelant. */
+  private deleteAssignment(asg: AccessAssignment): void {
+    const state = this.load();
+    const account = state.accounts.find((a) => a.id === asg.accountId);
+    const role = state.roles.find((r) => r.id === asg.roleId);
+    this.s.db.run('DELETE FROM access_assignments WHERE id = ?', asg.id);
+    this.invalidate();
+    const where = scopeText(asg.scope, this.projectName);
+    this.s.record({
+      projectId: asg.scope.kind === 'project' ? asg.scope.projectId : null,
+      entityKind: 'access_assignment',
+      entityId: asg.id,
+      action: 'access.unassigned',
+      changes: [{ field: 'assignment', before: `${account?.name} — ${role?.name} — ${where}`, after: null }],
+      data: { summary: `Rôle « ${role?.name ?? '?'} » retiré à « ${account?.name ?? '?'} » sur ${where}`, accountId: asg.accountId, roleId: asg.roleId },
+    });
+  }
+
+  /** Remplace les accès Lecture / Modification d'un compte sur un projet par `roleId` (ou aucun). */
+  private setProjectLevel(account: AccessAccount, projectId: string, roleId: string | null): void {
+    for (const asg of projectSystemAssignments(this.load(), projectId)) {
+      if (asg.accountId === account.id && asg.roleId !== SHARING_ROLE_IDS.owner) this.deleteAssignment(asg);
+    }
+    if (roleId) this.insertAssignment(account, this.sharingRole(roleId), { kind: 'project', projectId });
+  }
+
+  /** Propriétaire d'un projet créé : le créateur (crochet `afterProjectCreate`). Hors équipe ou sans compte : rien. */
+  grantCreatorOwnership(projectId: string): void {
+    if (!this.isTeam()) return;
+    const creator = this.load().accounts.find((a) => a.id === this.s.actor.id && a.active);
+    if (!creator) return;
+    this.write(() => this.insertAssignment(creator, this.sharingRole(SHARING_ROLE_IDS.owner), { kind: 'project', projectId }));
+  }
+
+  /** Passage en équipe : les projets existants sans propriétaire reçoivent le compte administrateur. */
+  private adoptOrphanProjects(admin: AccessAccount): void {
+    const owner = this.sharingRole(SHARING_ROLE_IDS.owner);
+    for (const row of this.s.db.all<{ id: string }>('SELECT id FROM projects ORDER BY created_at, id')) {
+      // Inscrit à l'espace, pas au projet : la dernière activité des projets existants ne change pas au passage en équipe.
+      if (ownerAssignments(this.load(), row.id).length === 0) this.insertAssignment(admin, owner, { kind: 'project', projectId: row.id }, false);
+    }
+  }
+
+  projectShares(projectId: string): ProjectSharesView {
+    this.assertSharingCaller('access.projectShares', projectId);
+    return sharesView(this.load(), projectId);
+  }
+
+  shareProject(p: { projectId: string; accountId: string; level: 'read' | 'write' | 'none' }): ProjectSharesView {
+    this.write(() => {
+      this.assertSharingCaller('access.shareProject', p.projectId);
+      const state = this.load();
+      const account = state.accounts.find((a) => a.id === p.accountId);
+      if (!account) throw new PosError('NOT_FOUND', 'Compte introuvable.');
+      const held = levelOf(state, p.projectId, account.id);
+      if (held === 'owner') throw new PosError('CONFLICT', `« ${account.name} » est propriétaire de ce projet : pour changer de propriétaire, utilisez « Changer le propriétaire ».`);
+      if (p.level !== 'none' && !account.active) throw new PosError('VALIDATION', `Le compte « ${account.name} » est désactivé : réactivez-le avant de partager un projet avec lui.`);
+      if (held === (p.level === 'none' ? null : p.level)) return;
+      this.setProjectLevel(account, p.projectId, p.level === 'none' ? null : p.level === 'read' ? SHARING_ROLE_IDS.read : SHARING_ROLE_IDS.write);
+    });
+    return sharesView(this.load(), p.projectId);
+  }
+
+  transferProjectOwner(p: { projectId: string; newOwnerId: string; formerAccess: 'read' | 'write' | 'none'; motif: string }): ProjectSharesView {
+    this.write(() => {
+      this.assertSharingCaller('access.transferProjectOwner', p.projectId);
+      const state = this.load();
+      const next = state.accounts.find((a) => a.id === p.newOwnerId);
+      if (!next) throw new PosError('NOT_FOUND', 'Compte introuvable.');
+      if (!next.active) throw new PosError('VALIDATION', `Le compte « ${next.name} » est désactivé : il ne peut pas devenir propriétaire.`);
+      const owners = ownerAssignments(state, p.projectId);
+      if (owners.some((o) => o.accountId === next.id)) throw new PosError('CONFLICT', `« ${next.name} » est déjà propriétaire de ce projet.`);
+      const former = owners.map((o) => state.accounts.find((a) => a.id === o.accountId)).filter((a): a is AccessAccount => !!a);
+      // Le nouveau propriétaire est posé avant le retrait de l'ancien : jamais zéro propriétaire, même à l'intérieur de l'opération.
+      this.setProjectLevel(next, p.projectId, null);
+      this.insertAssignment(next, this.sharingRole(SHARING_ROLE_IDS.owner), { kind: 'project', projectId: p.projectId });
+      for (const o of owners) this.deleteAssignment(o);
+      for (const f of former) {
+        if (p.formerAccess !== 'none') this.insertAssignment(f, this.sharingRole(p.formerAccess === 'read' ? SHARING_ROLE_IDS.read : SHARING_ROLE_IDS.write), { kind: 'project', projectId: p.projectId });
+      }
+      this.assertOwnerRemains(p.projectId);
+      const names = former.map((f) => `« ${f.name} »`).join(', ') || 'aucun';
+      const kept = p.formerAccess === 'none' ? 'sans accès' : `en ${LEVEL_LABELS[p.formerAccess]}`;
+      this.s.record({
+        projectId: p.projectId,
+        entityKind: 'project',
+        entityId: p.projectId,
+        action: 'access.owner_changed',
+        changes: [{ field: 'owner', before: former.map((f) => f.name).join(', ') || null, after: next.name }],
+        data: {
+          summary: `Propriétaire du projet « ${this.projectName(p.projectId)} » : ${names} → « ${next.name} » (ancien propriétaire ${kept}). Motif : ${p.motif}`,
+          from: former.map((f) => f.id),
+          to: next.id,
+          formerAccess: p.formerAccess,
+          motif: p.motif,
+        },
+      });
+    });
+    return sharesView(this.load(), p.projectId);
   }
 
   /**

@@ -187,6 +187,27 @@ export interface EffectivePermissions {
   reach: ProjectReachEntry[];
 }
 
+/** Niveau d'accès d'un compte sur un projet (partage simple, P1a). */
+export type ProjectAccessLevel = 'read' | 'write' | 'owner';
+
+export interface ProjectShareEntry {
+  accountId: string;
+  name: string;
+  /** Faux : compte désactivé (son accès est conservé mais il ne peut plus agir). */
+  active: boolean;
+  level: ProjectAccessLevel;
+}
+
+/** Liste des accès d'un projet, avec de quoi choisir une personne sans droit d'administration des comptes. */
+export interface ProjectSharesView {
+  projectId: string;
+  /** Propriétaire du projet (jamais absent dans un espace d'équipe ; `null` seulement si la liste est inconnue). */
+  ownerId: string | null;
+  shares: ProjectShareEntry[];
+  /** Comptes actifs qui n'ont pas encore d'accès à ce projet (choix des personnes à inviter). */
+  candidates: { accountId: string; name: string }[];
+}
+
 export interface AccessStatus {
   /** Vrai si l'espace est passé en équipe (refus par défaut appliqué). */
   team: boolean;
@@ -331,6 +352,21 @@ export const accessParams = {
    * montré avant de partager (« lecteurs »). Nombre seulement, jamais de nom.
    */
   'access.projectReaderCount': z.strictObject({ projectId: idSchema }),
+
+  /** Liste des accès d'un projet (propriétaire du projet ou administrateur seulement). */
+  'access.projectShares': z.strictObject({ projectId: idSchema }),
+  /** Donne, change ou retire (`none`) l'accès Lecture ou Modification d'un compte à un projet ; jamais le propriétaire. */
+  'access.shareProject': z.strictObject({ projectId: idSchema, accountId: idSchema, level: z.enum(['read', 'write', 'none']) }),
+  /**
+   * Change le propriétaire d'un projet (propriétaire du projet ou administrateur) : le motif est obligatoire,
+   * l'ancien propriétaire garde Lecture, Modification ou rien (`formerAccess`). Un projet a toujours un propriétaire.
+   */
+  'access.transferProjectOwner': z.strictObject({
+    projectId: idSchema,
+    newOwnerId: idSchema,
+    formerAccess: z.enum(['read', 'write', 'none']),
+    motif: z.string().trim().min(1).max(2000),
+  }),
 } as const;
 
 export interface AccessResults {
@@ -357,6 +393,9 @@ export interface AccessResults {
   'access.effective': EffectivePermissions;
   'access.myPermissions': EffectivePermissions;
   'access.projectReaderCount': { count: number };
+  'access.projectShares': ProjectSharesView;
+  'access.shareProject': ProjectSharesView;
+  'access.transferProjectOwner': ProjectSharesView;
 }
 
 export type AccessApi = ModuleApi<typeof accessParams, AccessResults>;
