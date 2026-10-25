@@ -373,3 +373,10 @@ qu'il les a choisies.
 Chiffrage de SD (`docs/conception/propositions-2026-10-17/sync-documents-chiffrage-2026-10-23.md`) **validé** par ces réponses
 (plan de reprise, (e) 4) : avant la sortie, options retenues, environ 117,5 à 183,5 cycles [H], à recalculer par SD avec D-CH-3
 réduit au kit.
+
+### Recadrage du propriétaire (2026-10-25)
+
+Détail et lecture de la coordination : `docs/revue/RECADRAGE_2026-10-25.md`. Réponses mot pour mot dans ce fichier (RC-1 à RC-7).
+En bref : arrêt général maintenu ; grille des droits, équipe complète (SD) et connecteurs par familles (CF) en pause ; droits réduits
+aux chefs de projet (relais en modification ou lecture) et au PMO ou à la DSI en lecture ; ProjectOS prépare la communication à
+copier-coller au lieu de diffuser ; accès à ses projets depuis n'importe quel PC avec son compte.
