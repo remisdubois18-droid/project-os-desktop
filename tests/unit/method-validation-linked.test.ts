@@ -49,6 +49,15 @@ describe('SCR-A1b : validation de la condition « objets liés »', () => {
     expect(validateMethodDefinition(formula).issues.map((i) => i.message).join(' ')).toContain('la formule de « Calc »');
   });
 
+  it('l’option skipLinkedCitations est le seul moyen de passer outre ; sans elle une citation fausse reste refusée', () => {
+    const bad = methodWith({ ...LINK, typeKey: 'fantome', states: ['nulle_part'] } as Condition);
+    expect(validateMethodDefinition(bad).issues.map((i) => i.message).join(' ')).toContain('type inconnu : fantome');
+    expect(validateMethodDefinition(bad, { skipLinkedCitations: false }).issues).not.toEqual([]);
+    expect(validateMethodDefinition(bad, { skipLinkedCitations: true }).issues).toEqual([]);
+    // Même une méthode de clé « pack.essai » est désormais contrôlée normalement.
+    expect(validateMethodDefinition({ ...bad, key: 'pack.essai' }).issues).not.toEqual([]);
+  });
+
   it('pack : la condition survit à l’export, à la lecture et au remappage avec les clés du type lié', () => {
     const cond: Condition = { op: 'linked', typeKey: 'action', via: { reference: 'reunion_liee' }, states: ['a_faire'], require: 'filled', field: 'responsable' };
     const content = contentFromMethod(methodWith(cond), { workflows: ['reunion'], forms: [] }, []);
