@@ -785,7 +785,26 @@ Défauts nouveaux et reprises (commit suivant) :
 - Essais : 63 (14 nouveaux : seconde vérification en erreur, absente, protégée ; budget d'échecs ; mise à l'écart refusée
   sans reprise ; second nom refusé ; mise à l'écart liée à un autre fichier ; dossiers `.efface-*` ; entrée qui suit son
   nom voisin, à l'effacement refusé et à la reprise ; sauvegardes effacées à la main ; deux clés ; même sel ; course).
-- **Vérification des reprises A à C demandée** (agent distinct) avant « livrée ».
+
+**Vérification des reprises (`2e18afff`, 2026-10-25)** : agent distinct, Opus 5.5 xhigh, lecture seule, 11 sondes. Verdict
+**« approuvée sous réserve des corrections listées »**, aucun bloquant ; A, B, D, E, I, J, L corrigés ; C et F partiels ;
+H juste (jamais plus d'effacements : les candidates sont toujours un sous-ensemble de l'ancienne règle). Reprises (commit
+suivant) :
+- **Majeur 1** (une lecture manquée dans la fenêtre des N faisait sortir jusqu'à N entrées, orphelines) et **majeur 2**
+  (jusqu'à 99 lectures d'en-tête par passage, téléchargement possible d'un fichier « en ligne seulement ») → la fenêtre
+  compte sur les **attributs seuls** (`presentAt` : fichier ordinaire, même taille, inscriptible), **sans lecture ni sortie
+  de la liste** ; la double preuve complète reste pour les candidates. Risque accepté, écrit : un fichier étranger de même
+  nom et même taille compte comme présent (une sauvegarde de moins gardée, jamais la sauvegarde écrite effacée). Une erreur
+  d'E/S pendant la lecture de l'en-tête donne « erreur » (gardée), plus « autre fichier ».
+- Mineur 3 (C incomplet : remises réussies après reprises non comptées, 28 s mesurées) → **budget de temps** de 2 s par
+  passage (`ROTATION_TIME_BUDGET_MS`), vérifié avant chaque mise à l'écart et chaque reprise ; une opération commencée va à
+  son terme (au plus 1,8 s de reprises en plus).
+- Mineur 4 (F incomplet) → après toute remise sous un nom voisin, l'entrée le suit si l'identité y est prouvée.
+- Mineurs 5 à 7 écrits comme limites (réservation vide après un arrêt brutal ; contenu écrit dans la réservation pendant la
+  remise en place ; deux copies mises à l'écart en même temps).
+- Mutations sur `2e18afff` (copie isolée, 38 nommées) : survivantes n03 (doublon de nom à sel différent) et n21 (document
+  repris sous un nom voisin) → essais ajoutés ; n10 sans objet (la fenêtre ne sort plus rien) ; n23 (`nlink` du second nom)
+  équivalente sous Linux. Essais : 70.
 
 ### État de livraison des tranches (pour la coordination, 2026-10-25)
 
@@ -793,7 +812,7 @@ Défauts nouveaux et reprises (commit suivant) :
 |---|---|---|---|
 | SAV-2 (partie libre) | **livrée** | `schedule-store.ts` (magasin du réglage, hors coffre), relu (approuvé sous réserve) puis corrigé | branchement dans `index.ts`, `backup.ts`, écran : D-23 |
 | SAV-3 (parties libres) | **livrée** | `schedule.ts` (échéances, nom des fichiers) et `publishOnReservedName` dans `archive.ts`, relus puis corrigés | idem (D-23), D-25 |
-| SAV-5 (partie libre) | **en relecture** | rotation corrigée après la seconde relecture ; contre-relecture lancée | « livrée » après la contre-relecture ; branchement D-23 |
+| SAV-5 (partie libre) | **livrée** (sous réserve de la recette Windows, O-10) | `pruneScheduledFiles` dans `schedule.ts` : trois relectures hostiles et une vérification, toutes reprises ; 70 essais | branchement D-23 ; recette Windows (lecture seule, FAT32, exFAT) |
 | SAV-6 (partie libre) | **livrée** | `synced-folder.ts` (dossier synchronisé, dossier local proposé), relu puis corrigé | écran d'accueil (D-2), D-23 |
 
 ## Journal
@@ -815,3 +834,5 @@ Défauts nouveaux et reprises (commit suivant) :
 - 2026-10-24 : moment A de SAV-5 (partie libre) : aucun chevauchement ; rotation construite.
 - 2026-10-25 : SAV-5 refusée à la relecture (B1, M1 à M4), refaite ; nouvelle relecture lancée.
 - 2026-10-25 : seconde relecture de SAV-5 : approuvée sous réserve ; majeurs 1 à 7 repris ; contre-relecture lancée.
+- 2026-10-25 : contre-relecture puis vérification de SAV-5 : approuvées sous réserve, reprises ; SAV-5 (partie libre) livrée ;
+  assemblage `08b92ae4` fusionné ; D-28 (archive pour `sd-HEBERGE`) inscrite comme SAV-10.
