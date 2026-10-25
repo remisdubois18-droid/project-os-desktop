@@ -124,15 +124,27 @@ export function withStarterItems(def: MethodDefinition, block: Record<string, un
 }
 
 /**
- * Problèmes qui empêchent la publication (noyau, stu-T7-b) : ceux de `starterBlockIssues`, mais les propriétés inconnues
- * (version plus récente) sont ignorées, comme le veut la règle d'évolution du contrat (stu-C1) ; elles restent conservées.
+ * Problèmes qui empêchent la publication (noyau, stu-T7-b) : ceux de `starterBlockIssues` sur les éléments **lisibles**, comme
+ * le veut la règle d'évolution du contrat (stu-C1) : une propriété inconnue est ignorée ; un élément illisible par cette
+ * version (forme plus récente) est ignoré comme à la lecture (`starterItems`) ; l'un et l'autre restent conservés. Chaque
+ * élément lisible est contrôlé : un élément illisible ne masque pas les problèmes des autres. Les chemins gardent l'indice
+ * d'origine de l'élément.
  */
 export function starterPublicationIssues(def: MethodDefinition): Issue[] {
   const raw = def.modules?.[STARTER_MODULE_ID];
-  if (!isRecord(raw)) return starterBlockIssues(def);
-  const known = (it: unknown) => (isRecord(it) ? Object.fromEntries(Object.entries(it).filter(([k]) => KNOWN_ITEM_PROPS.has(k))) : it);
-  const items = Array.isArray(raw.items) ? raw.items.map(known) : raw.items;
-  return starterBlockIssues({ ...def, modules: { ...def.modules, [STARTER_MODULE_ID]: { items } } });
+  if (!isRecord(raw) || !Array.isArray(raw.items)) return starterBlockIssues(def);
+  const readable = raw.items.flatMap((it, index) => {
+    if (!StarterItemReadSchema.safeParse(it).success) return [];
+    const known = Object.fromEntries(Object.entries(it as Record<string, unknown>).filter(([k]) => KNOWN_ITEM_PROPS.has(k)));
+    return [{ index, item: known }];
+  });
+  if (readable.length === 0) return raw.items.length > 0 ? [] : starterBlockIssues({ ...def, modules: { ...def.modules, [STARTER_MODULE_ID]: { items: [] } } });
+  const issues = starterBlockIssues({ ...def, modules: { ...def.modules, [STARTER_MODULE_ID]: { items: readable.map((r) => r.item) } } });
+  // Indice dans le bloc filtré → indice d'origine.
+  return issues.map((i) => ({
+    ...i,
+    ...(i.path !== undefined ? { path: i.path.replace(/^modules\.starter\.items\[(\d+)\]/, (_, n: string) => `${PATH}.items[${readable[Number(n)]?.index ?? n}]`) } : {}),
+  }));
 }
 
 /** L'élément de départ est-il une réunion (type au trait `meeting`) ? Elle se crée alors par `meetings.schedule`. */
