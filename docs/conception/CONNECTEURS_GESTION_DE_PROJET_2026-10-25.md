@@ -20,7 +20,6 @@ les capacités d'API, les formes d'authentification et les prix sont à vérifie
 | Agile et développement | Jira, Azure DevOps, GitHub Projects et Issues, GitLab, Linear, YouTrack | API REST ; Git déjà là | faible à moyen |
 | Libres, auto-hébergés | OpenProject, Redmine, Taiga, Kanboard, Planka, Wekan, Leantime | API REST ou JSON-RPC, sans abonnement | faible par outil |
 | Support et service informatique | GLPI, ServiceNow, Jira Service Management | API REST | faible à moyen |
-| Messagerie, agenda, équipes | Outlook, Teams, Planner et To Do (Microsoft Graph), Slack (webhooks), Google Agenda | OAuth interactif (Microsoft, Google) : **chantier à part** ; Slack et ICS plus simples | moyen à élevé |
 
 ## Règle posée par le propriétaire le 2026-10-25 [D, mot pour mot : « cette partie la correspond a projectOS donc sa fait doublon je vais pas intégré un outil dans mon outil qui me concurrence ? »]
 
@@ -31,10 +30,17 @@ on ne branche pas un outil dont ProjectOS fait déjà le travail. Pour les kanba
 partie ProjectOS, la connexion sert de **passerelle de lecture ou d'import** (récupérer l'avancement d'une équipe qui travaille ailleurs,
 ou migrer des projets existants), pas de cohabitation durable ; le propriétaire arbitre outil par outil.
 
+## Seconde règle du propriétaire, 2026-10-25 [D, mot pour mot : « pour sa on a pas besoin de l'intégré dans l'outil directmeent car les entreprises on déja tout d'installer de leur côté »]
+
+La famille **« Messagerie, agenda, équipes »** (Outlook, Teams, Planner, Slack, Google Agenda) est **retirée** : les entreprises ont déjà
+ces outils, et la communication prête à copier-coller (RC-6, RC-9) suffit à y envoyer l'information. Effet [C] : plus aucune connexion
+interactive (OAuth) à construire, ce qui lève le point ouvert sur Microsoft 365 et Google. Restent seulement les échanges **par fichier**
+déjà livrés (agenda ICS, CSV, XLSX), qui ne coûtent rien.
+
 ## Recommandation de la coordination [C]
 
 1. **Gratuit : fichiers.** Tout outil qui exporte en CSV, XLSX, ICS ou XML de projet se branche déjà.
 2. **Premier lot (2 à 3 outils) via le REST générique**, à choisir par le propriétaire parmi ceux que son entreprise utilise vraiment.
    Les libres et auto-hébergés (OpenProject, Redmine, GLPI) sont les moins chers et sans abonnement ; Jira ou Azure DevOps ensuite.
-3. **Microsoft 365 (Outlook, Teams, Planner)** : seulement si l'authentification interactive est nécessaire ; c'est un chantier à part.
+3. **Microsoft 365 et Google : retirés** (voir la seconde règle).
 4. Le reste du plan de CF (familles de connecteurs) reste gelé.
