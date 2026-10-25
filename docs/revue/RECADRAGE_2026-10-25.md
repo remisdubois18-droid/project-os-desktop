@@ -98,6 +98,21 @@ les postes), avec contrôle au lancement (dossier joignable et inscriptible) et 
 n'éditent pas le même document en même temps (pas de coédition) ; le dossier partagé doit être sauvegardé par l'entreprise. Essai sur
 deux vrais PC (`docs/VERIFICATION_DEUX_PC.md`) : à faire par le propriétaire, jamais fait faute de matériel [O].
 
+| RC-19 | Diaporama, commentaires, compte rendu automatique | « un point important confirme moi que l'outil permet la diffusion de pptx ou slide via google ou autre et qu'on peut insérer des commentaire les actions les participant et comme sa le comtpe rendu est généré autoamtiquement avec les actions, remarque, réserve, ou autre tout seul ? comme c'était le cas dans la toute première version ou ma demande de base lors du lancement du projet » |
+
+Constat [V, `src/backend/modules/documents/pptx.ts`, `src/core/meetings/minutes.ts` et `examples.ts`, `docs/guide/09`, `docs/USE_CASES.md` UC-29 à UC-35] :
+- **Diffusion d'un diaporama (Google ou autre) : non.** ProjectOS ne diffuse pas (RC-6). Un `.pptx` peut servir de **modèle** : import, remplissage des
+  paragraphes aux emplacements (rien d'autre ne change : ni graphique, ni tableau), aperçu du texte, export d'une copie. Aucun lien avec Google
+  Slides (on ouvre le fichier à la main). Les présentations n'apparaissent ni dans les 42 cas d'usage ni dans la vision du produit.
+- **Compte rendu : brouillon généré par bouton, sans IA**, à partir de ce qui est saisi (participants présents ou excusés, ordre du jour, notes par
+  point et générales, propositions d'actions et de décisions). Sept sortes de sections : participants, ordre du jour, faits et échanges,
+  validé (décisions et actions), en attente, écarté, à confirmer ; le type de réunion (pilotage, point d'équipe, atelier, ou personnalisé) choisit
+  les sections et leurs titres. Corrigeable, publié en version 1 figée, corrections en version 2 avec motif.
+- **« Tout seul » : non.** Il faut saisir les notes et créer ou accepter les propositions ; l'extraction automatique des actions depuis les notes
+  ou l'audio (assistant « Réunion — actions », transcription) n'est essayée que sur serveur simulé. Pas de catégorie propre « remarques » ou
+  « réserves » : un titre de section de sorte « faits » ou « à confirmer » peut les porter (à vérifier à l'écran de configuration du type).
+  Pas de fil de commentaires libres sur un élément (non trouvé). Pas d'export Word, PDF ou diaporama du compte rendu aujourd'hui.
+
 Lecture [C] : famille budget, achats et ressources ajoutée à la liste (voie fichiers recommandée) ; famille « messagerie, agenda, équipes » retirée (la communication à copier-coller la remplace, plus d'OAuth à construire) ; famille « portefeuille » retirée de la liste des connecteurs ; règle de tri écrite dans la liste.
 
 ## 4. Questions ouvertes
