@@ -237,6 +237,8 @@ describe('EC-60 : création et ouverture d’un espace refusées par le système
       expect(dir.length).toBeGreaterThan(LONG_WORKSPACE_PATH);
       mkdirSync(join(dir, 'files'), { recursive: true }); // pas de manifeste : sa lecture rend ENOENT
       const db = new SqliteDb(':memory:');
+      // Un espace ouvrable a toujours `workspace_meta` (core.0001_init, appliquée avant l'écriture du manifeste).
+      db.exec('CREATE TABLE workspace_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
       try {
         const err = await backupBeforeMigrate({ directory: dir, db, pending: ['demo.0001_table'], appVersion: '0.0.0-test' }).then(
           () => null,
