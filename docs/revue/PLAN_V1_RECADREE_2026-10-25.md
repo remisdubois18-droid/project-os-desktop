@@ -14,10 +14,13 @@
 | 2 | Espace « Communications » | le chef de projet définit les siennes ; bibliothèque de communications standard la plus large possible ; format de sortie choisi à la copie (mail, Teams, Word, texte brut) ; dont relances et alertes (retards) | 8 à 12 % |
 | 3 | Rappels et cases à cocher | notification de bureau au lancement (éléments en retard, décisions attendues) ; liste de cases à cocher libre sur une action | 2 à 4 % |
 | 4 | Budget par fichier | essai de bout en bout : un export du système financier (CSV ou XLSX) remplit prévu, engagé, réalisé, avec correspondance de colonnes enregistrée | 1 à 3 % |
+| 4b | **Documents dans un dossier partagé** (RC-18) | réglage par poste « Dossier des documents » : les fichiers générés et les modèles se rangent dans un dossier réseau de l'entreprise, vu par tous les PC ; contrôle au lancement ; limites écrites. Les lignes des documents suivent déjà le compte entre postes | 3 à 6 % |
 | 5 | Premier lot de connecteurs | 2 ou 3 outils choisis par le propriétaire, par la connexion générique (voir `docs/conception/CONNECTEURS_GESTION_DE_PROJET_2026-10-25.md`) | 5 à 10 % |
 | 6 | Installateur Windows et recette | exige de régler la facturation GitHub Actions, puis le test humain du propriétaire | 2 à 3 % |
 | 7 | Guide utilisateur | mise à jour des chapitres touchés | 1 à 2 % |
-| | **Total** | | **24 à 45 %** |
+| | **Total** | | **27 à 51 %** |
+
+Le haut de la fourchette (51 %) dépasse les 49 % disponibles : on décide du point 5 et du reste après avoir mesuré le coût réel des premiers points.
 
 Optionnel, hors total : sauvegarde programmée (SAV-2 à SAV-6, parties libres déjà construites et relues, à brancher), 5 à 8 %.
 
