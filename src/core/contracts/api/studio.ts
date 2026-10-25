@@ -10,7 +10,7 @@
 import { z } from 'zod';
 import type { MethodVersionRecord } from '../entities';
 import type { Issue } from '../errors';
-import type { MethodStatus, MethodOrigin } from '../method';
+import type { MethodDefinition, MethodStatus, MethodOrigin } from '../method';
 import type { SimulationFinding } from '../../studio/simulation';
 import { type ModuleApi } from './common';
 
@@ -79,6 +79,12 @@ export interface PackPreview {
   installedVersions: { version: string; status: MethodStatus; origin: MethodOrigin; checksum: string }[];
   /** Clé proposée pour importer sans conflit (si `install` vaut `conflict` ou `reserved`). */
   suggestedKey: string | null;
+  /**
+   * Définition contenue dans le pack (ajout additif, stu-T6, REV-ST-3 d) : l'écran l'importe par `methods.importDefinition` au
+   * premier niveau, opération captée et répliquée en équipe (`studio.importPack`, chemin local, reste sur le poste). Absente
+   * d'une réponse d'une version plus ancienne.
+   */
+  definition?: MethodDefinition;
 }
 
 export interface StudioResults {

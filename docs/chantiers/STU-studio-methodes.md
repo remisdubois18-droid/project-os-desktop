@@ -823,4 +823,14 @@ Posées par la session STU (outil de question à choix), options recommandées e
   point d'abord » chez SD (STU-8). `tests/unit/migrations-frozen.test.ts` retiré des fichiers de T4 (reste à la coordination).
   stu-T4 n'est pas lancée. Toutes les tranches restantes de STU attendent une décision ou un contrat d'une autre session :
   T2b (contrat de la grille), T4 (STU-18), T5 (SD, STU-5 c), T6 (STU-15).
+- 2026-10-25 00:29Z : message de la coordination : **stu-T3b, stu-T7 et stu-T2a intégrées** (fusion `7075c2a0` jusqu'à `4a3746b7`,
+  guide compris ; REP-20261025-INTEGRATION-NUIT §3) ; STU-14, STU-16 (2), STU-15, STU-17 et O-STU-10 acceptés ; STU-16 (1) devient
+  la tranche `stu-T7-b` (file `core/**`, ordre des moments A, à situer par rapport à `uc08-ACCEPT`) ; O-STU-11 ouvert. Assemblage
+  `08b92ae4` fusionné (`d1540b19`) sans conflit ; typage 0.
+- 2026-10-25 : **stu-T6 lancée** (moment A du 2026-10-24, ordre et file des contrats accordés par STU-15). Contrat : champ
+  facultatif `definition` de `PackPreview` (`contracts/api/studio.ts`, ajout additif). Ligne proposée pour `docs/CONTRACTS.md` §8 :
+  `| 2026-10-25 | stu-T6 (STU) | api/studio.ts | ajout du champ facultatif definition (MethodDefinition) au résultat de
+  studio.readPack (PackPreview), pour un import par methods.importDefinition au premier niveau, capté et répliqué | même version ;
+  une version plus ancienne ne renvoie pas le champ et l'écran retombe sur studio.importPack |`. Rappel : la ligne de stu-C1
+  (method.ts, bloc modules.starter) manque toujours (STU-15 (3)).
 
