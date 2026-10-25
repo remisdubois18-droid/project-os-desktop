@@ -81,10 +81,12 @@ test('pack importé à l’écran sur A : capté, envoyé au point, reçu par B'
   const a2 = mk('Camille', secretsA);
   await a2.call('workspace.open', { directory: dirA });
   await a2.call('access.selectAccount', { accountId: camille.id });
-  const ops = a2.requireSession().db.all<{ id: string; method: string; state: string }>(`SELECT id, method, state FROM sync_ops WHERE method IN ('methods.importDefinition', 'studio.importPack')`);
-  expect(ops.map((o) => o.method)).toEqual(['methods.importDefinition']);
-  // Sans coffre dans l'application, l'opération peut rester « local » (comme `sync-capacites.spec.ts`) : renvoi explicite.
-  const op = ops[0]!;
+  const entries = (await a2.call('sync.journal', { limit: 1000 })).entries.filter((e) => e.method === 'methods.importDefinition' || e.method === 'studio.importPack');
+  expect(entries.map((e) => e.method)).toEqual(['methods.importDefinition']);
+  // Sans coffre dans l'application, l'opération reste « local » faute d'inscription (comme `sync-capacites.spec.ts`) : renvoi
+  // explicite, seulement pour ce motif.
+  const op = entries[0]!;
+  if (op.state === 'local') expect(op.reason).toBe('not-registered');
   expect(await a2.call('sync.syncNow', op.state === 'local' ? { resend: [op.id] } : undefined)).toMatchObject({ ok: true, sent: 1, refused: 0 });
   await b.call('sync.syncNow');
   expect((await b.call('methods.get', { key: 'user.mairie', version: '1.0.0' })).name).toBe('Méthode Mairie');

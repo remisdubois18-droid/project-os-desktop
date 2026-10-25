@@ -101,6 +101,49 @@ describe('stu-T6 : méthode importée depuis un fichier, partagée en équipe', 
     await expect(b.call('methods.get', { key: 'user.locale', version: '1.0.0' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
   });
 
+  it('aperçu : définition seulement pour un pack sans erreur ; cas « déjà présente » et « réservé » identiques par les deux chemins', async () => {
+    env = testEnv();
+    const a = env.makeApp();
+    await a.call('workspace.create', { directory: join(env.root, 'espaces', 'Seul'), name: 'Seul' });
+    // Déjà présente à l'identique : sans effet.
+    const file = packFile('user.mairie', 'Méthode Mairie');
+    const first = await a.call('studio.readPack', { path: file });
+    await a.call('methods.importDefinition', { definition: first.definition! });
+    const again = await a.call('studio.readPack', { path: file });
+    expect(again.install).toBe('identical');
+    expect((await a.call('methods.importDefinition', { definition: again.definition! })).created).toBe(false);
+    // Clé réservée (`pret.` falsifiée) : refusée sous sa clé, acceptée sous la clé proposée.
+    const forged = await a.call('studio.readPack', { path: packFile('pret.etapes', 'Faux') });
+    expect(forged.install).toBe('reserved');
+    await expect(a.call('methods.importDefinition', { definition: forged.definition! })).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect((await a.call('methods.importDefinition', { definition: { ...forged.definition!, key: forged.suggestedKey! } })).created).toBe(true);
+    // Pack invalide : pas de définition dans l'aperçu.
+    const bad = join(env.root, 'invalide.json');
+    const invalidDef = { ...structuredClone(phasesMethod_1_0_0), key: 'user.invalide', version: '1.0.0', name: 'Invalide', views: [{ key: 'v', label: 'V', kind: 'kanban', typeKeys: ['inconnu'] }] } as MethodDefinition;
+    writeFileSync(bad, serializePack(buildPack(invalidDef, { author: '', exportedAt: '2026-10-25T00:00:00.000Z', software: { name: 'Project OS', version: '0' } }, checksumOf)));
+    const invalid = await a.call('studio.readPack', { path: bad });
+    expect(invalid.issues.length).toBeGreaterThan(0);
+    expect(invalid.definition).toBeUndefined();
+  });
+
+  it('compte limité au groupe Studio : `methods.importDefinition` refusé, `studio.importPack` permis (repli de l’écran, poste seul)', async () => {
+    const { a } = await team();
+    const studioOnly = await a.call('access.createRole', {
+      name: 'Studio seulement',
+      permissions: [
+        { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' } },
+        { grant: { kind: 'group', group: 'studio', nature: 'admin' }, scope: { kind: 'workspace' } },
+      ],
+    });
+    const max = await a.call('access.createAccount', { name: 'Max' });
+    await a.call('access.assign', { accountId: max.id, roleId: studioOnly.id, scope: { kind: 'workspace' } });
+    await a.call('access.selectAccount', { accountId: max.id });
+    const file = packFile('user.studio', 'Méthode du Studio');
+    const preview = await a.call('studio.readPack', { path: file });
+    await expect(a.call('methods.importDefinition', { definition: preview.definition! })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect((await a.call('studio.importPack', { path: file, checksum: preview.checksum })).created).toBe(true);
+  });
+
   it('conflit de clé : import sous la clé proposée, partagé de même', async () => {
     const { a, b } = await team();
     await a.call('methods.importDefinition', { definition: { ...structuredClone(phasesMethod_1_0_0), key: 'user.mairie', version: '1.0.0', name: 'Déjà là' } });
