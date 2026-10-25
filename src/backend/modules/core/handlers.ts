@@ -200,8 +200,10 @@ export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi &
     'projects.columnValues': (p) => s().projects.columnValues(p.projectId, p.keys),
     'projects.create': (p) => s().projects.create(p),
     'projects.update': (p) => write(() => s().projects.update(p)),
-    'projects.migrationPlan': (p) => s().projectMigrations.plan(p.id, p.toVersion),
-    'projects.migrate': (p) => write(() => s().projectMigrations.migrate(p)),
+    // stu-C2 : `toKey` (changement de méthode vers une copie) est au contrat, son traitement vient avec stu-T4 : jusque-là,
+    // refus explicite plutôt qu'une migration silencieuse dans la même méthode.
+    'projects.migrationPlan': (p) => (assertNoMethodSwitch(p.toKey), s().projectMigrations.plan(p.id, p.toVersion)),
+    'projects.migrate': (p) => (assertNoMethodSwitch(p.toKey), write(() => s().projectMigrations.migrate(p))),
     'projects.migrations': (p) => s().projectMigrations.list(p.id),
     'projects.revertMigration': (p) => write(() => s().projectMigrations.revert(p)),
     'projects.closureOverview': (p) => s().phases.closureOverview(p.id),
@@ -254,4 +256,9 @@ export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi &
 
     'history.list': (p) => s().history.list(p ?? {}),
   };
+}
+
+/** Changement de méthode vers une copie (`toKey`, stu-C2) : pas encore traité (stu-T4). */
+function assertNoMethodSwitch(toKey: string | undefined): void {
+  if (toKey !== undefined) throw new PosError('UNSUPPORTED', 'Le changement de méthode vers une copie n’est pas encore disponible dans cette version.');
 }

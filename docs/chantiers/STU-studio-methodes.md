@@ -906,3 +906,12 @@ Posées par la session STU (outil de question à choix), options recommandées e
   problèmes dans methods.validate, avertissement de methods.importDefinition, refus de methods.publish ; propriétés et éléments
   d'une version plus récente ignorés et conservés ; refus jamais au rejeu | plus strict à la publication locale ; formes de
   l'API inchangées |`. Jamais essayé par une personne ni sous Windows (O-STU-5).
+- 2026-10-25 : **stu-C2 construite** (tranche de contrat de stu-T4, acceptée dans la file des contrats, STU-18 (4)) :
+  `contracts/api/core.ts` (`toKey` facultatif sur `projects.migrationPlan` et `projects.migrate`), `contracts/entities.ts`
+  (`MethodVersionSummary.derivedFromKey?`, `MigrationPlan.fromKey?`/`toKey?`, `MigrationRecord.fromKey?`/`toKey?`, tous
+  facultatifs) ; garde `assertNoMethodSwitch` dans `core/handlers.ts` (passage `core/**`) : `toKey` refusé (UNSUPPORTED) tant que
+  stu-T4 ne le traite pas. Essais : `tests/unit/stu-migration-copie-contrat.test.ts` (3), `tests/integration/stu-migration-copie.test.ts`
+  (garde). Ligne proposée pour `docs/CONTRACTS.md` §8 : `| 2026-10-25 | stu-C2 (STU) | api/core.ts, entities.ts | toKey facultatif
+  (1 à 120 caractères) sur projects.migrationPlan et projects.migrate ; champs facultatifs derivedFromKey (MethodVersionSummary),
+  fromKey/toKey (MigrationPlan, MigrationRecord) ; toKey refusé (UNSUPPORTED) jusqu'à stu-T4 | additif ; une installation plus
+  ancienne refuse toKey (schéma strict) : mettre à jour le point d'abord (STU-8) |`.

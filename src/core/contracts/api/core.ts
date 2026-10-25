@@ -132,12 +132,19 @@ export const coreParams = {
   }),
 
   /** Impact d'une migration vers une autre version publiée de la même méthode (UC-14). */
-  'projects.migrationPlan': z.strictObject({ id: idSchema, toVersion: z.string().min(1).max(32) }),
+  /**
+   * `toKey` (facultatif, stu-C2, REV-ST-1) : changer de méthode vers une copie de la méthode du projet (filiation par clé,
+   * `MethodVersionSummary.derivedFromKey`) ; absent = même clé, nouvelle version. Une installation plus ancienne refuse ce
+   * paramètre (schéma strict) : mettre à jour le point d'abord.
+   */
+  'projects.migrationPlan': z.strictObject({ id: idSchema, toVersion: z.string().min(1).max(32), toKey: z.string().min(1).max(120).optional() }),
   /** Migration acceptée explicitement ; `stateMappings[typeKey][ancienÉtat] = nouvelÉtat`. */
   'projects.migrate': z.strictObject({
     id: idSchema,
     rev: revSchema,
     toVersion: z.string().min(1).max(32),
+    /** Méthode cible quand elle n'est pas celle du projet (stu-C2) : copie descendante de la méthode du projet. */
+    toKey: z.string().min(1).max(120).optional(),
     /**
      * SEC-D-7 : une méthode n'a pas 200 types ni un type 200 états ; les clés sont bornées comme les clés de
      * champs. `z.record` ne borne pas le nombre de clés : la cardinalité est contrôlée par `refine`.
