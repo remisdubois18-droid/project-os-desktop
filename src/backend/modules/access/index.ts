@@ -75,6 +75,7 @@ function createAccessHandlers(ctx: ModuleContext): Handlers<keyof AccessApi & st
     },
     'access.projectReaderCount': (p) => svc().projectReaderCount(p.projectId),
     'access.projectShares': (p) => svc().projectShares(p.projectId),
+    'access.ownerlessProjects': () => svc().ownerlessProjects(),
     'access.shareProject': (p) => svc().shareProject(p),
     'access.transferProjectOwner': (p) => svc().transferProjectOwner(p),
   };

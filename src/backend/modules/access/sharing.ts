@@ -35,6 +35,7 @@ export function sharesView(state: AccessState, projectId: string): ProjectShares
     .filter((x): x is { account: AccessAccount; level: ProjectAccessLevel } => x.level !== null)
     .sort((x, y) => ORDER[y.level] - ORDER[x.level] || byName(x.account, y.account))
     .map(({ account, level }) => ({ accountId: account.id, name: account.name, active: account.active, level }));
+  const nameOf = (id: string) => state.accounts.find((a) => a.id === id)?.name ?? id;
   const held = new Set(shares.map((s) => s.accountId));
   const owner = shares.find((s) => s.level === 'owner');
   return {
@@ -45,5 +46,10 @@ export function sharesView(state: AccessState, projectId: string): ProjectShares
       .filter((a) => a.active && !held.has(a.id))
       .sort(byName)
       .map((a) => ({ accountId: a.id, name: a.name })),
+    // Responsables (N+1) qui lisent ce projet par la hiérarchie : information seulement, rien à gérer ici (aucune ligne d'attribution).
+    managerReaders: (state.derivedReads ?? [])
+      .filter((d) => d.projectId === projectId)
+      .map((d) => ({ accountId: d.accountId, name: nameOf(d.accountId), viaName: nameOf(d.viaAccountId) }))
+      .sort((x, y) => x.name.localeCompare(y.name, 'fr', { sensitivity: 'base' })),
   };
 }

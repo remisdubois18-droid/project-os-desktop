@@ -212,7 +212,7 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   'access.assignments': station(READING),
   'access.effective': station(READING),
   'access.createAccount': create('name', 'note'),
-  'access.updateAccount': update('name', 'note', 'active'),
+  'access.updateAccount': update('name', 'note', 'active', 'managerId'),
   'access.createRole': create('name', 'description'),
   'access.updateRole': update('name', 'description'),
   'access.deleteRole': none(),
@@ -222,6 +222,7 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   'access.projectShares': station(READING),
   'access.shareProject': none(),
   'access.transferProjectOwner': none(),
+  'access.ownerlessProjects': station(READING),
   /* ------------------------------------------------------------ Fournisseurs et assistants */
   'providers.create': station(STATION_PROVIDER),
   'providers.update': station(STATION_PROVIDER),

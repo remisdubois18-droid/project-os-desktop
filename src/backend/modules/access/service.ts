@@ -25,6 +25,7 @@ import type {
   EffectivePermissions,
   ProjectReach,
   ProjectReachEntry,
+  OwnerlessProject,
   ProjectSharesView,
 } from '../../../core/contracts/api/access';
 import type {
@@ -77,6 +78,8 @@ import {
   asGranted,
   canDelegate,
   heldPermissions,
+  derivedReads,
+  wouldCreateCycle,
   scopeCovers,
   selectorCovers,
   ME,
@@ -362,6 +365,7 @@ interface AccountRow {
   name: string;
   active: number;
   note: string;
+  manager_id: string | null;
   created_at: string;
   created_by: string;
   rev: number;
@@ -390,6 +394,7 @@ const toAccount = (r: AccountRow): AccessAccount => ({
   name: r.name,
   active: r.active === 1,
   note: r.note,
+  managerId: r.manager_id,
   createdAt: r.created_at,
   createdBy: r.created_by,
   rev: r.rev,
@@ -586,10 +591,14 @@ export class AccessService {
 
   private load(): AccessState {
     if (!this.state) {
+      const accounts = this.s.db.all<AccountRow>('SELECT * FROM access_accounts ORDER BY name COLLATE NOCASE, id').map(toAccount);
+      const assignments = this.s.db.all<AssignmentRow>('SELECT * FROM access_assignments ORDER BY created_at, id').map(toAssignment);
       this.state = {
-        accounts: this.s.db.all<AccountRow>('SELECT * FROM access_accounts ORDER BY name COLLATE NOCASE, id').map(toAccount),
+        accounts,
         roles: this.s.db.all<RoleRow>('SELECT * FROM access_roles ORDER BY name COLLATE NOCASE, id').map(toRole),
-        assignments: this.s.db.all<AssignmentRow>('SELECT * FROM access_assignments ORDER BY created_at, id').map(toAssignment),
+        assignments,
+        // Lectures du responsable (N+1) : calculées ici à chaque relecture de l'état, jamais écrites (fiche P1b).
+        derivedReads: derivedReads(accounts, assignments),
       };
     }
     return this.state;
@@ -3249,7 +3258,7 @@ export class AccessService {
     return this.accounts().find((a) => a.id === id)!;
   }
 
-  updateAccount(p: { id: string; rev: number; name?: string | undefined; note?: string | undefined; active?: boolean | undefined }): AccessAccount {
+  updateAccount(p: { id: string; rev: number; name?: string | undefined; note?: string | undefined; active?: boolean | undefined; managerId?: string | null | undefined }): AccessAccount {
     this.write(() => {
       const current = this.load().accounts.find((a) => a.id === p.id);
       if (!current) throw new PosError('NOT_FOUND', 'Compte introuvable.');
@@ -3257,13 +3266,16 @@ export class AccessService {
       if (p.name !== undefined && this.load().accounts.some((a) => a.id !== p.id && same(a.name, p.name!))) {
         throw new PosError('CONFLICT', `Un compte porte déjà le nom « ${p.name} ».`);
       }
-      const next = { name: p.name ?? current.name, note: p.note ?? current.note, active: p.active ?? current.active };
+      const next = { name: p.name ?? current.name, note: p.note ?? current.note, active: p.active ?? current.active, managerId: p.managerId === undefined ? current.managerId ?? null : p.managerId };
+      const managerName = (id: string | null) => (id ? this.load().accounts.find((a) => a.id === id)?.name ?? id : null);
       const changes = [
         ...(next.name !== current.name ? [{ field: 'name', before: current.name, after: next.name }] : []),
         ...(next.note !== current.note ? [{ field: 'note', before: current.note, after: next.note }] : []),
         ...(next.active !== current.active ? [{ field: 'active', before: current.active, after: next.active }] : []),
+        ...((current.managerId ?? null) !== next.managerId ? [{ field: 'managerId', before: managerName(current.managerId ?? null), after: managerName(next.managerId) }] : []),
       ];
       if (changes.length === 0) return;
+      if ((current.managerId ?? null) !== next.managerId) this.assertManagerChange(current, next.managerId);
       if (next.name !== current.name) {
         // Le nom du compte donne son sens à « @moi » (revues R1-K-2, R2-K-4, décision (a)) : renommer un compte qui détient
         // une règle « @moi », ou lui donner un nom déjà présent comme valeur d'un objet, exige « toutes les capacités ».
@@ -3283,27 +3295,55 @@ export class AccessService {
         this.assertDelegation('access.updateAccount', heldPermissions(this.load(), p.id), next.active ? 'réactiver ce compte (ses permissions lui seraient rendues)' : 'désactiver ce compte (ses permissions lui seraient retirées)', null);
       }
       this.s.db.run(
-        'UPDATE access_accounts SET name = ?, note = ?, active = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?',
+        'UPDATE access_accounts SET name = ?, note = ?, active = ?, manager_id = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?',
         next.name,
         next.note,
         next.active ? 1 : 0,
+        next.managerId,
         this.s.now(),
         this.s.actor.name,
         p.id,
       );
       this.invalidate();
       if (!next.active) this.assertManageable();
-      const what = next.active !== current.active ? (next.active ? 'réactivé' : 'désactivé') : 'modifié';
+      const what = next.active !== current.active ? (next.active ? 'réactivé' : 'désactivé') : (current.managerId ?? null) !== next.managerId && next.name === current.name && next.note === current.note ? 'rattaché à un autre responsable' : 'modifié';
       this.s.record({
         projectId: null,
         entityKind: 'access_account',
         entityId: p.id,
         action: 'access.account_updated',
         changes,
-        data: { summary: `Compte « ${next.name} » ${what}${next.name !== current.name ? ` (ancien nom « ${current.name} »)` : ''}` },
+        data: {
+          summary: `Compte « ${next.name} » ${what}${next.name !== current.name ? ` (ancien nom « ${current.name} »)` : ''}${(current.managerId ?? null) !== next.managerId ? ` — responsable (N+1) : ${managerName(next.managerId) ?? 'aucun'}` : ''}`,
+        },
       });
     });
     return this.accounts().find((a) => a.id === p.id)!;
+  }
+
+  /**
+   * Responsable (N+1) d'un compte (P1b) : le compte existe et est actif, aucun cycle (jamais son propre supérieur,
+   * directement ou par la chaîne), et pas d'élévation de privilèges — le responsable lira les projets de toute l'équipe,
+   * donc l'appelant doit lui-même lire tout l'espace (administrateur). Le N+1 ne donne que la lecture ; les écritures
+   * restent données projet par projet par le propriétaire.
+   */
+  private assertManagerChange(account: AccessAccount, managerId: string | null): void {
+    if (managerId === null) {
+      this.assertManagerGrant();
+      return;
+    }
+    const manager = this.load().accounts.find((a) => a.id === managerId);
+    if (!manager) throw new PosError('NOT_FOUND', 'Responsable introuvable.');
+    if (managerId === account.id) throw new PosError('VALIDATION', `« ${account.name} » ne peut pas être son propre responsable.`);
+    if (!manager.active) throw new PosError('VALIDATION', `Le compte « ${manager.name} » est désactivé : il ne peut pas être responsable (N+1).`);
+    if (wouldCreateCycle(this.load().accounts, account.id, managerId)) {
+      throw new PosError('VALIDATION', `Changement refusé : « ${manager.name} » est déjà placé sous « ${account.name} » dans la hiérarchie ; « ${account.name} » deviendrait son propre supérieur.`);
+    }
+    this.assertManagerGrant();
+  }
+
+  private assertManagerGrant(): void {
+    this.assertDelegation('access.updateAccount', [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' }, rule: null }], 'changer le responsable (N+1) d’un compte (il lirait les projets de son équipe)', null);
   }
 
   /* ------------------------------------------------------------ Rôles */
@@ -3647,6 +3687,30 @@ export class AccessService {
       // Inscrit à l'espace, pas au projet : la dernière activité des projets existants ne change pas au passage en équipe.
       if (ownerAssignments(this.load(), row.id).length === 0) this.insertAssignment(admin, owner, { kind: 'project', projectId: row.id }, false);
     }
+  }
+
+  /**
+   * Projets sans propriétaire actif (P1b) : propriétaire désactivé, propriétaire inconnu de l'espace ou aucun. Lecture
+   * d'administration ; le transfert passe par `transferProjectOwner` (même contrôle, même journal). Vide hors équipe.
+   */
+  ownerlessProjects(): OwnerlessProject[] {
+    if (!this.isTeam()) return [];
+    const state = this.load();
+    const out: OwnerlessProject[] = [];
+    for (const row of this.s.db.all<{ id: string; name: string }>('SELECT id, name FROM projects ORDER BY name COLLATE NOCASE, id')) {
+      const owners = ownerAssignments(state, row.id);
+      const accounts = owners.map((o) => ({ id: o.accountId, account: state.accounts.find((a) => a.id === o.accountId) }));
+      if (accounts.some((o) => o.account?.active)) continue;
+      const first = accounts[0];
+      out.push({
+        projectId: row.id,
+        projectName: row.name,
+        reason: !first ? 'none' : first.account ? 'inactive' : 'missing',
+        ownerId: first?.id ?? null,
+        ownerName: first?.account?.name ?? null,
+      });
+    }
+    return out;
   }
 
   projectShares(projectId: string): ProjectSharesView {
