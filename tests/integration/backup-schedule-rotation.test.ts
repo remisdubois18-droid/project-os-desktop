@@ -826,5 +826,71 @@ describe('relecture des mutations sur 2e18afff', () => {
     expect(names(r.files)).toEqual(names(files));
     expect(readFileSync(join(dest, moved), 'utf8')).toBe('document pris dans une course');
   });
+
+  it('mise à l’écart au nom d’origine non sûr : laissée en place et signalée (n27)', async () => {
+    const { dest, prune } = await setup(1);
+    writeFileSync(join(dest, '.efface-0123456789ab-x.'), 'contenu');
+    const r = prune({ keep: null });
+    expect(r.parked).toEqual([expect.objectContaining({ name: 'x.', outcome: 'stuck' })]);
+    expect(existsSync(join(dest, '.efface-0123456789ab-x.'))).toBe(true);
+    expect(existsSync(join(dest, 'x.'))).toBe(false);
+  });
+
+  it(`reprises refusées en série : au plus ${ROTATION_MAX_FAILURES} essais par passage (n28)`, async () => {
+    const { dest, prune } = await setup(1);
+    for (let i = 0; i < 6; i++) writeFileSync(join(dest, `.efface-00000000000${i}-doc-${i}.txt`), `doc ${i}`);
+    let tries = 0;
+    const r = prune({ keep: null }, {
+      publish: () => {
+        tries++;
+        throw fsError('EBUSY');
+      },
+    });
+    expect(tries).toBe(ROTATION_MAX_FAILURES);
+    expect(r.parked.filter((p) => p.outcome === 'stuck')).toHaveLength(ROTATION_MAX_FAILURES);
+  });
+});
+
+describe('fenêtre des N : seuls comptent les fichiers de même taille et inscriptibles (p02, p03)', () => {
+  it('fichier d’une autre taille sous le nom d’une sauvegarde récente : ne compte pas, la plus ancienne est gardée', async () => {
+    const { dest, files, prune } = await setup(3);
+    writeFileSync(join(dest, files[1]!.name), 'autre contenu');
+    expect(prune({ keep: 2 }).deleted).toEqual([]);
+    expect(existsSync(join(dest, files[0]!.name))).toBe(true);
+  });
+
+  it('sauvegarde récente mise en lecture seule : ne compte pas, la plus ancienne est gardée', async () => {
+    const { dest, files, prune } = await setup(3);
+    chmodSync(join(dest, files[1]!.name), 0o444);
+    expect(prune({ keep: 2 }).deleted).toEqual([]);
+    expect(existsSync(join(dest, files[0]!.name))).toBe(true);
+  });
+
+  it('seconde vérification en erreur et contenu échangé : l’entrée ne suit pas un nom voisin qui n’est pas la sauvegarde (p08)', async () => {
+    const { dest, files, prune } = await setup(2);
+    const original = join(dest, files[0]!.name);
+    const r = prune({ keep: 1 }, {
+      open: (p, flags) => {
+        if (p.includes('.efface-')) throw fsError('EBUSY');
+        return openSync(p, flags);
+      },
+      afterPark: (parked) => {
+        renameSync(parked, join(env.root, 'vraie-sauvegarde'));
+        writeFileSync(parked, 'D1');
+        writeFileSync(original, 'D2');
+      },
+    });
+    expect(r.kept).toEqual([{ directory: files[0]!.directory, name: files[0]!.name, reason: 'error' }]);
+    expect(names(r.files)).toEqual(names(files));
+  });
+
+  it('lien vers une copie de même taille sous le nom d’une sauvegarde récente : ne compte pas (p11)', async () => {
+    const { dest, files, prune } = await setup(3);
+    const copy = join(env.root, 'copie-ailleurs');
+    renameSync(join(dest, files[1]!.name), copy);
+    symlinkSync(copy, join(dest, files[1]!.name));
+    expect(prune({ keep: 2 }).deleted).toEqual([]);
+    expect(existsSync(join(dest, files[0]!.name))).toBe(true);
+  });
 });
 
