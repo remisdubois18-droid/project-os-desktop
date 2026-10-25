@@ -12,8 +12,6 @@ Trois corrections, sans autre changement de comportement. (1) **Droits de la sau
 
 ## Fichiers attribués (seuls modifiables)
 
-- `src/core/access/catalog.ts` (uniquement les cinq lignes `backup.scheduleGet`, `backup.freshness`, `backup.scheduleSet`, `backup.scheduleClear`, `backup.scheduleRunNow` ; passage accordé le 2026-10-25 par ORCH, P-6)
-- `tests/unit/access.test.ts` (uniquement les compteurs et listes qui changent avec ces cinq lignes ; passage accordé le 2026-10-25 par ORCH, P-6)
 - `tests/integration/sync-portees-coordination.test.ts` (uniquement la portée attendue de `import_mappings` ; passage accordé le 2026-10-25 par ORCH, P-6)
 - `docs/guide/15-communications.md`
 - `docs/chantiers/F7a-droits-sauvegarde-essais.md`
