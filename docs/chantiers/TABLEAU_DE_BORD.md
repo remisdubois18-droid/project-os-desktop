@@ -182,3 +182,7 @@ SCR-F2 (0,32 $) message de refus de clôture affiché une seule fois ; SCR-F3 (0
 ## Résultat de SCR-V2 (2026-10-25, ~17:45Z, coût 0,56 $)
 
 Assemblage vérifié (état antérieur aux vagues 5 et 6) : vitest 6 296 passés, **7 échecs, tous OneNote connus, aucun nouveau** ; build OK ; e2e 38 fichiers : 58 passés, 2 échoués (1 OneNote connu, **1 nouveau** `meetings.spec.ts:17` : le test attend tous les points saisissables alors que la console n'affiche que le point courant, comportement voulu), 4 ignorés (composants facultatifs absents). SCR-F4 lancée pour adapter ce test. Rappel : le parcours console/saisie rapide est couvert de bout en bout par l'e2e SCR-E3 (vert), fusionné après V2.
+
+## F4 intégrée, vérification finale V3 lancée (2026-10-25, ~17:55Z)
+
+SCR-F4 (0,30 $) : `meetings.spec.ts` adapté à la console, 6/6 e2e verts selon la session ; fusionnée. Mes contrôles : typecheck propre, lint:boundaries conforme. L'assemblage contient maintenant tout le lot (A1 à A6, S1, G, P, F1 à F4, E3, V). SCR-V3 : suite complète et e2e sur cet état final, dans une session dédiée.
