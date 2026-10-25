@@ -117,7 +117,9 @@ describe('copies partielles réservées au titulaire du jeton (T1e, M1-e)', () =
 
   it('Yan, autre compte choisi sans rôle : copies du titulaire refusées, comme un compte sans lecture', async () => {
     await app.call('access.selectAccount', { accountId: yan.id });
-    await refus(app.call('projects.list'), 'FORBIDDEN');
+    // `projects.list` est accordée à tout compte actif (RC-16) : le refus se déplace sur ce qui reste interdit,
+    // la liste ne montre pas la copie du titulaire (sonde : Lou, lui, la voit — voir la garde ci-dessus).
+    expect(await app.call('projects.list')).toEqual([]);
     await refus(app.call('projects.get', { id: P_COPIE }), 'FORBIDDEN');
     await refus(app.call('items.get', { id: OBJET_C1.id }), 'FORBIDDEN');
     await refus(app.call('items.list', { projectId: P_COPIE }), 'FORBIDDEN');
@@ -130,10 +132,11 @@ describe('copies partielles réservées au titulaire du jeton (T1e, M1-e)', () =
     await refus(app.call('projects.get', { id: 'p-rien' }), 'FORBIDDEN');
   });
 
-  it('aperçu de Yan : `projects.list` refusé ; le projet copié est inconnu pour lui', async () => {
+  it('aperçu de Yan : `projects.list` accordée (RC-16) mais sans la copie ; `projects.get` refusé ; le projet copié est inconnu pour lui', async () => {
     await app.call('access.selectAccount', { accountId: yan.id });
     const apercu = await app.call('access.myPermissions');
-    expect(apercu.capabilities.find((c) => c.method === 'projects.list')?.decision).toBe('denied');
+    expect(apercu.capabilities.find((c) => c.method === 'projects.list')?.decision).toBe('granted');
+    expect(apercu.capabilities.find((c) => c.method === 'projects.get')?.decision).toBe('denied');
     expect(apercu.capabilities.find((c) => c.method === 'items.get')?.decision).toBe('denied');
     // Aperçu ciblé sur le projet copié : même réponse qu'un projet que le poste ne détient pas.
     await refus(app.call('access.myPermissions', { projectId: P_COPIE }), 'NOT_FOUND');

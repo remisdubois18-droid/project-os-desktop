@@ -79,7 +79,7 @@ test('UI-06/UI-10 — six familles, liens directs conservés, liste filtrée rep
 
   // Familles : les six intitulés visibles ; « Documents » masquée (aucun type documentaire dans la méthode).
   const labels = page.locator('.tab-group-label');
-  await expect(labels).toHaveText(['Synthèse', 'Travail', 'Pilotage', 'Réunions', 'Projet']);
+  await expect(labels).toHaveText(['Synthèse', 'Travail', 'Pilotage', 'Réunions', 'Projet', 'Suivi']);
   // Onglets : mêmes clés et libellés, rangés — le lien « tab:meetings » mène à la famille Réunions.
   await expect(page.getByRole('tab')).toHaveText([
     'Tableau de bord',
@@ -94,6 +94,7 @@ test('UI-06/UI-10 — six familles, liens directs conservés, liste filtrée rep
     'Fiche projet',
     'Historique',
     'Imports',
+    'Communications',
   ]);
   await page.getByRole('tab', { name: 'Réunions', exact: true }).click();
   await expect(page.getByRole('tab', { name: 'Réunions', exact: true })).toHaveAttribute('aria-selected', 'true');

@@ -33,6 +33,12 @@ Aucun changement de comportement du produit : les essais suivants sont en retard
 ## Journal
 
 2026-10-25 — Fiche écrite par ORCH (moment A). Base `claude/scr-integration` après fusion de F7a (essai de portées, guide Communications) et des rapports V5a/V5b. F7d (contrat `documents.setFolder`/`checkFolder`, sauvegarde avant migration) et F7c (e2e du dossier partagé) tournent en parallèle sur d'autres fichiers.
+2026-10-25 — F7b (1/6) `copies-titulaire.test.ts` : échec reproduit (2 rouges), adapté RC-16 (`projects.list` accordée à Yan mais liste vide ; `projects.get` reste refusé) ; 8/8 verts.
+2026-10-25 — F7b (2/6) `sync-dossier-recuperation.test.ts` (20 bis) : recette `communications.update` ajoutée ; vert.
+2026-10-25 — F7b (3/6) `recovery-fields-ecrans.test.ts` : `checklist.rename` ajouté aux méthodes `whole` ; vert.
+2026-10-25 — F7b (4/6) `team-setup.spec.ts` : Bob crée et écrit dans son projet ; refus déplacé sur `access.createAccount` (aperçu « denied » avant/après, nombre de projets inchangé) ; vert.
+2026-10-25 — F7b (5/6) e2e `tranche1`, `ux-six-familles`, `ux-mon-travail-liste` : onglet « Communications » (dernier) et famille « Suivi » (dernière, repli après les six familles) ; verts.
+2026-10-25 — F7b (6/6) `catalog.ts` : cinq règles `backup.schedule*`/`backup.freshness` en `a(...)` (administrateur seul) ; `access.test.ts` inchangé (aucun compteur ne bouge) ; `backup-schedule-run.test.ts` vert sans modification.
 
 ## Demandes au coordinateur
 
