@@ -25,6 +25,18 @@ function docxBytes(parts: { name: string; text: string }[]): Buffer {
   return w.bytes();
 }
 
+/** Rangements en cours, par clé : chaque nouvelle demande attend la précédente (réussie ou non) avant de s'exécuter. */
+const pending = new Map<string, Promise<unknown>>();
+function serialized<T>(key: string, job: () => Promise<T>): Promise<T> {
+  const run = (pending.get(key) ?? Promise.resolve()).then(job, job);
+  const tail = run.catch(() => undefined);
+  pending.set(key, tail);
+  void tail.then(() => {
+    if (pending.get(key) === tail) pending.delete(key);
+  });
+  return run;
+}
+
 export async function exportMinutes(ctx: ModuleContext, p: ApiParams<'meetings.exportMinutes'>): Promise<ApiResult<'meetings.exportMinutes'>> {
   const session = ctx.requireSession();
   // Destination contrôlée avant toute lecture ou écriture : refus d'un chemin dans l'espace (R-41).
@@ -52,17 +64,21 @@ export async function exportMinutes(ctx: ModuleContext, p: ApiParams<'meetings.e
     return { fileName, attachment: null, written: { path: w.path, size: w.size, sha256: w.sha256, replaced: w.replaced } };
   }
 
-  // Une seule pièce par version et format : déjà rangée, rien n'est ajouté.
-  const existing = detail.attachments.find((a) => a.fileName === fileName);
-  if (existing) return { fileName, attachment: existing, written: null };
-  // Le magasin lit un fichier : temporaire hors de l'espace, retiré ensuite (le nom du fichier devient le nom de la pièce).
-  const dir = mkdtempSync(join(tmpdir(), 'pos-cr-'));
-  try {
-    const source = join(dir, fileName);
-    writeFileSync(source, content);
-    const attachment = await ctx.app.call('meetings.addAttachment', { meetingId: p.meetingId, sourcePath: source });
-    return { fileName, attachment, written: null };
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+  // Une seule pièce par version et format, y compris si deux rangements arrivent en même temps : ils passent l'un après
+  // l'autre pour la même réunion et le même nom, et le second relit les pièces avant d'ajouter (rend l'existante).
+  return serialized(`${session.info.directory}\u0000${p.meetingId}\u0000${fileName}`, async () => {
+    const current = await ctx.app.call('meetings.get', { meetingId: p.meetingId });
+    const existing = current.attachments.find((a) => a.fileName === fileName);
+    if (existing) return { fileName, attachment: existing, written: null };
+    // Le magasin lit un fichier : temporaire hors de l'espace, retiré ensuite (le nom du fichier devient le nom de la pièce).
+    const dir = mkdtempSync(join(tmpdir(), 'pos-cr-'));
+    try {
+      const source = join(dir, fileName);
+      writeFileSync(source, content);
+      const attachment = await ctx.app.call('meetings.addAttachment', { meetingId: p.meetingId, sourcePath: source });
+      return { fileName, attachment, written: null };
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 }
