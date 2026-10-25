@@ -1,6 +1,6 @@
 /** Écran « Sauvegarde et restauration » (UC-03) : sauvegarder, vérifier, restaurer, exporter. */
-import { useState } from 'react';
-import type { BackupInfo, BackupInspection } from '../../../core/contracts/api/backup';
+import { useEffect, useState } from 'react';
+import type { BackupInfo, BackupInspection, ScheduleRhythmView, ScheduleView } from '../../../core/contracts/api/backup';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, Modal, formatDateTime } from '../../components/ui';
@@ -16,6 +16,257 @@ type Result =
 
 /** Erreur « mot de passe requis » d'un fichier chiffré (details.passwordRequired, module backup). */
 const asksPassword = (e: unknown) => !!(e as { details?: { passwordRequired?: unknown } } | null)?.details?.passwordRequired;
+
+/* ------------------------------------------------------------------ sauvegarde programmée (REV-DE-1, P8b) */
+
+const DAY_NAMES = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
+/** Rythme proposé au premier réglage : chaque vendredi à 12:00. */
+const DEFAULT_RHYTHM: ScheduleRhythmView = { kind: 'weekly', day: 5, time: '12:00' };
+const FAILURE_TITLES = {
+  destination: 'Le dossier des sauvegardes est inaccessible',
+  disk: 'Le support est plein ou refuse l’écriture',
+  vault: 'Le mot de passe est introuvable dans le coffre',
+  access: 'Le système refuse l’écriture dans ce dossier',
+  other: 'La dernière sauvegarde programmée a échoué',
+} as const;
+
+const describeRhythm = (r: ScheduleRhythmView) => (r.kind === 'daily' ? `chaque jour à ${r.time}` : `chaque ${DAY_NAMES[r.day - 1]} à ${r.time}`);
+
+function ScheduleCard({ busy, onRunning }: { busy: boolean; onRunning: (label: string | null) => void }) {
+  const toast = useToast();
+  const view = useQuery(() => call('backup.scheduleGet'), [], (n) => n.some((x) => x.entityKind === 'workspace'));
+  const [error, setError] = useState<ApiError | null>(null);
+  const [destination, setDestination] = useState('');
+  const [rhythm, setRhythm] = useState<ScheduleRhythmView>(DEFAULT_RHYTHM);
+  const [keepAll, setKeepAll] = useState(true);
+  const [keepN, setKeepN] = useState(10);
+  const [pw, setPw] = useState('');
+  const [pw2, setPw2] = useState('');
+  const [confirmClear, setConfirmClear] = useState(false);
+  const data = view.data;
+  const settings = data?.settings ?? null;
+
+  // Le formulaire reprend le réglage enregistré quand il change (chargement, enregistrement, retrait).
+  const savedKey = settings ? JSON.stringify([settings.destination, settings.rhythm, settings.keep]) : 'aucun';
+  useEffect(() => {
+    if (!data) return;
+    setDestination(settings?.destination ?? '');
+    setRhythm(settings?.rhythm ?? DEFAULT_RHYTHM);
+    setKeepAll(settings?.keep == null);
+    if (settings?.keep != null) setKeepN(settings.keep);
+  }, [savedKey, !!data]);
+  // L'état évolue sans geste de la personne (minuteur) : relu chaque minute tant que l'écran est ouvert.
+  useEffect(() => {
+    const t = setInterval(view.reload, 60_000);
+    return () => clearInterval(t);
+  }, [view.reload]);
+
+  const needsPassword = data?.passwordSet !== true;
+  const pwOk = pw.length === 0 ? !needsPassword : pw.length >= 8 && pw === pw2;
+  const canSave = destination.trim() !== '' && pwOk && !busy && data?.status !== 'newer';
+
+  const act = async (label: string, fn: () => Promise<void>) => {
+    onRunning(label);
+    setError(null);
+    try {
+      await fn();
+      view.reload();
+    } catch (e) {
+      setError(toApiError(e));
+      view.reload();
+    } finally {
+      onRunning(null);
+    }
+  };
+
+  const choose = () =>
+    act('Choix du dossier…', async () => {
+      const dir = await call('shell.chooseDirectory', { title: 'Dossier des sauvegardes programmées (clé USB, disque externe…)', defaultPath: destination || '' });
+      if (dir) setDestination(dir);
+    });
+  const save = () =>
+    act('Enregistrement de la programmation…', async () => {
+      await call('backup.scheduleSet', { destination: destination.trim(), rhythm, keep: keepAll ? null : keepN, ...(pw ? { password: pw } : {}) });
+      setPw('');
+      setPw2('');
+      toast.success('Sauvegarde programmée enregistrée');
+    });
+  const runNow = () =>
+    act('Sauvegarde programmée en cours…', async () => {
+      const v = await call('backup.scheduleRunNow');
+      if (v.lastError) toast.error('La sauvegarde a échoué : voir le détail dans la carte');
+      else toast.success('Sauvegarde programmée créée et vérifiée');
+    });
+  const clear = () =>
+    act('Retrait de la programmation…', async () => {
+      await call('backup.scheduleClear');
+      setConfirmClear(false);
+      toast.success('Programmation retirée ; les sauvegardes déjà écrites sont conservées');
+    });
+
+  return (
+    <section className="card backup-schedule" aria-labelledby="backup-schedule-title" data-testid="backup-schedule">
+      <h2 id="backup-schedule-title">Sauvegarde programmée</h2>
+      <p className="muted small">
+        Une copie chiffrée de l’espace est écrite d’elle-même dans le dossier choisi (clé USB, disque externe), tant que l’application est ouverte. Le réglage et le mot de passe restent
+        sur ce PC : ils ne figurent ni dans les sauvegardes, ni dans les exports, ni dans la synchronisation.
+      </p>
+      <ErrorBanner error={view.error} />
+      <ErrorBanner error={error} title={error ? 'L’opération n’a pas abouti' : undefined} />
+      {data && <ScheduleState data={data} />}
+      <div className="backup-schedule-form">
+        <div className="form-field">
+          <label htmlFor="backup-schedule-dir">Dossier des sauvegardes</label>
+          <div className="input-row">
+            <input id="backup-schedule-dir" type="text" value={destination} onChange={(e) => setDestination(e.target.value)} placeholder="E:\Sauvegardes Project OS" autoComplete="off" />
+            <Button onClick={() => void choose()} disabled={busy}>
+              Parcourir…
+            </Button>
+          </div>
+        </div>
+        <fieldset className="form-field">
+          <legend>Rythme</legend>
+          <div className="input-row">
+            <label className="sr-only" htmlFor="backup-schedule-kind">
+              Fréquence
+            </label>
+            <select
+              id="backup-schedule-kind"
+              value={rhythm.kind}
+              onChange={(e) => setRhythm(e.target.value === 'daily' ? { kind: 'daily', time: rhythm.time } : { kind: 'weekly', day: rhythm.kind === 'weekly' ? rhythm.day : 5, time: rhythm.time })}
+            >
+              <option value="daily">Chaque jour</option>
+              <option value="weekly">Chaque semaine</option>
+            </select>
+            {rhythm.kind === 'weekly' && (
+              <>
+                <label className="sr-only" htmlFor="backup-schedule-day">
+                  Jour de la semaine
+                </label>
+                <select id="backup-schedule-day" value={rhythm.day} onChange={(e) => setRhythm({ ...rhythm, day: Number(e.target.value) })}>
+                  {DAY_NAMES.map((n, i) => (
+                    <option key={n} value={i + 1}>
+                      {n}
+                    </option>
+                  ))}
+                </select>
+              </>
+            )}
+            <label htmlFor="backup-schedule-time">à</label>
+            <input id="backup-schedule-time" type="time" aria-label="Heure de la sauvegarde" value={rhythm.time} onChange={(e) => e.target.value && setRhythm({ ...rhythm, time: e.target.value })} />
+          </div>
+          <p className="muted small">Heure de ce PC. Si le PC était éteint ou l’espace fermé à l’heure prévue, une seule sauvegarde est faite à la reprise, même si plusieurs échéances ont été manquées.</p>
+        </fieldset>
+        <fieldset className="form-field">
+          <legend>Anciennes sauvegardes</legend>
+          <label className="checkbox">
+            <input type="radio" name="backup-schedule-keep" checked={keepAll} onChange={() => setKeepAll(true)} /> Tout garder (rien n’est jamais effacé)
+          </label>
+          <label className="checkbox">
+            <input type="radio" name="backup-schedule-keep" checked={!keepAll} onChange={() => setKeepAll(false)} /> Garder seulement les
+            <input
+              type="number"
+              min={1}
+              max={99}
+              value={keepN}
+              aria-label="Nombre de sauvegardes programmées à garder"
+              onChange={(e) => setKeepN(Math.min(99, Math.max(1, Math.floor(Number(e.target.value)) || 1)))}
+              disabled={keepAll}
+              className="backup-keep-n"
+            />{' '}
+            dernières
+          </label>
+          <p className="muted small">
+            Seules les sauvegardes écrites par cette programmation peuvent être retirées. Vos sauvegardes manuelles et tout autre fichier du dossier ne sont jamais touchés.
+          </p>
+        </fieldset>
+        <div className="form-field">
+          <label htmlFor="backup-schedule-pw">{needsPassword ? 'Mot de passe de la programmation' : 'Nouveau mot de passe (laisser vide pour garder l’actuel)'}</label>
+          <input id="backup-schedule-pw" type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} />
+        </div>
+        <div className="form-field">
+          <label htmlFor="backup-schedule-pw2">Confirmer le mot de passe de la programmation</label>
+          <input id="backup-schedule-pw2" type="password" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} />
+        </div>
+        {pw2.length > 0 && pw !== pw2 && <p className="field-error">Les deux mots de passe ne correspondent pas.</p>}
+        <p className="muted small">
+          8 caractères minimum, gardé dans le coffre de ce PC (jamais dans le réglage). Sans ce mot de passe les fichiers sont illisibles : aucune récupération possible. Notez-le ailleurs.
+        </p>
+        <div className="input-row">
+          <Button variant="primary" disabled={!canSave} onClick={() => void save()}>
+            Enregistrer la programmation
+          </Button>
+          <Button disabled={busy || !settings || data?.status !== 'ready'} onClick={() => void runNow()}>
+            Sauvegarder maintenant
+          </Button>
+          {settings && (
+            <Button disabled={busy} onClick={() => setConfirmClear(true)}>
+              Retirer la programmation…
+            </Button>
+          )}
+        </div>
+      </div>
+      {confirmClear && (
+        <Modal
+          title="Retirer la sauvegarde programmée ?"
+          onClose={() => setConfirmClear(false)}
+          footer={
+            <>
+              <Button onClick={() => setConfirmClear(false)}>Annuler</Button>
+              <Button variant="danger" disabled={busy} onClick={() => void clear()}>
+                Retirer
+              </Button>
+            </>
+          }
+        >
+          <p>Les sauvegardes ne se feront plus d’elles-mêmes et le mot de passe sera retiré du coffre de ce PC.</p>
+          <p>Les fichiers déjà écrits dans le dossier ne sont pas touchés : conservez le mot de passe pour pouvoir les relire.</p>
+        </Modal>
+      )}
+    </section>
+  );
+}
+
+/** État lisible de la programmation : réglage, dernière réussite, échec, coffre, dossier synchronisé. */
+function ScheduleState({ data }: { data: ScheduleView }) {
+  const { settings } = data;
+  return (
+    <div className="backup-schedule-state" role="status" data-testid="backup-schedule-state">
+      {data.statusMessage && (
+        <div className="banner banner-warning" data-testid="backup-schedule-warning">
+          {data.statusMessage}
+        </div>
+      )}
+      {data.synced && (
+        <div className="banner banner-info" data-testid="backup-schedule-synced">
+          Ce dossier est synchronisé par {data.synced.service}. Une sauvegarde chiffrée y reste utilisable, mais elle est envoyée dans le nuage
+          {data.localAlternative ? ` ; vous pouvez choisir plutôt un dossier du PC, par exemple ${data.localAlternative}` : ''}.
+        </div>
+      )}
+      {!data.automatic && settings && <p className="muted small">Hors de l’application de bureau, rien ne se lance seul : utilisez « Sauvegarder maintenant ».</p>}
+      {!settings && data.status === 'off' && <p className="muted">Aucune sauvegarde programmée sur ce PC.</p>}
+      {settings && (
+        <dl className="backup-facts">
+          <dt>Programmée</dt>
+          <dd>
+            {describeRhythm(settings.rhythm)} · {settings.keep == null ? 'tout est gardé' : `les ${settings.keep} dernières sont gardées`}
+          </dd>
+          <dt>Dernière réussite</dt>
+          <dd data-testid="backup-schedule-last">{data.lastSuccessAt ? `${formatDateTime(data.lastSuccessAt)}${data.lastFileName ? ` — ${data.lastFileName}` : ''}` : 'aucune pour le moment'}</dd>
+          <dt>Prochaine échéance</dt>
+          <dd>{data.nextSlotAt ? formatDateTime(data.nextSlotAt) : '—'}</dd>
+        </dl>
+      )}
+      {data.lastError && (
+        <div className="banner banner-error" role="alert" data-testid="backup-schedule-error">
+          <strong>{FAILURE_TITLES[data.lastError.kind]}</strong> ({formatDateTime(data.lastError.at)}, {data.failureStreak > 1 ? `${data.failureStreak} tentatives` : '1 tentative'})
+          <div>{data.lastError.message}</div>
+          <div className="small">Une nouvelle tentative a lieu d’elle-même ; « Sauvegarder maintenant » réessaie tout de suite.</div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 export function BackupPage() {
   const ws = useQuery(() => call('workspace.current'), []);
@@ -202,6 +453,8 @@ export function BackupPage() {
           </form>
         </section>
       )}
+
+      <ScheduleCard busy={running} onRunning={setBusy} />
 
       <div className="backup-grid">
         <section className="card backup-card" aria-labelledby="backup-save">

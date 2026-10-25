@@ -1,0 +1,96 @@
+/**
+ * P8b (UC-03, REV-DE-1) — sauvegarde programmée dans l'application de bureau assemblée : réglage (dossier, rythme, mot de
+ * passe au coffre) → « Sauvegarder maintenant » (passage forcé) → fichier chiffré relisible → bandeau « sauvegarde
+ * ancienne » quand la dernière réussite date de plus de 7 jours → il disparaît après une nouvelle sauvegarde. Le minuteur
+ * lui-même (5 min, premier passage à 2 min) est éprouvé en intégration, horloge injectée : pas d'attente réelle ici.
+ * Non qualifié sous Windows (clé USB, OneDrive, antivirus, trousseau du système).
+ */
+import { expect, test, type Page } from '@playwright/test';
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { ensureTestVault, launch, sandbox } from './app';
+
+const PW = 'mot-de-passe-programme-e2e';
+const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
+
+test('réglage → passage forcé → fichier chiffré → bandeau après 7 jours → bandeau levé', async () => {
+  const poste = sandbox();
+  const cle = join(poste.root, 'cle-usb');
+  mkdirSync(cle, { recursive: true });
+  const { app, page } = await launch(poste, { noKeyring: true });
+  try {
+    await page.getByLabel('Nom de l’espace').fill('Espace programmé');
+    await page.getByLabel('Dossier de l’espace').fill(join(poste.workspaces, 'Espace programmé'));
+    await page.getByLabel('Votre nom').fill('Camille Test');
+    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace programmé');
+    await ensureTestVault(page);
+
+    await page.getByRole('button', { name: 'Sauvegarde et restauration' }).click();
+    const card = page.getByTestId('backup-schedule');
+    await expect(card).toContainText('Aucune sauvegarde programmée sur ce PC');
+    // Rythme par défaut proposé : vendredi 12:00.
+    await expect(card.getByLabel('Jour de la semaine')).toHaveValue('5');
+    await expect(card.getByLabel('Heure de la sauvegarde')).toHaveValue('12:00');
+
+    // Dossier absent : l'enregistrement est refusé avec une explication.
+    await card.getByLabel('Dossier des sauvegardes').fill(join(poste.root, 'absent'));
+    await card.getByLabel('Mot de passe de la programmation', { exact: true }).fill(PW);
+    await card.getByLabel('Confirmer le mot de passe de la programmation').fill(PW);
+    await card.getByRole('button', { name: 'Enregistrer la programmation' }).click();
+    await expect(card.getByRole('alert')).toContainText('n’existe pas');
+
+    await card.getByLabel('Dossier des sauvegardes').fill(cle);
+    await card.getByRole('button', { name: 'Enregistrer la programmation' }).click();
+    const state = card.getByTestId('backup-schedule-state');
+    await expect(state).toContainText('chaque vendredi à 12:00');
+    await expect(state).toContainText('tout est gardé');
+    await expect(state.getByTestId('backup-schedule-last')).toHaveText('aucune pour le moment');
+    // Le mot de passe n'est ni dans le réglage du poste ni dans le dossier choisi.
+    const reglage = readFileSync(join(poste.userData, 'backup', 'programmation.json'), 'utf8');
+    expect(reglage).not.toContain(PW);
+    expect(reglage).toContain(cle);
+
+    // Passage forcé : un fichier chiffré apparaît, l'état le dit.
+    await card.getByRole('button', { name: 'Sauvegarder maintenant' }).click();
+    await expect(state.getByTestId('backup-schedule-last')).toContainText('(programmée).posbackup');
+    const ecrits = readdirSync(cle).filter((n) => n.endsWith('.posbackup'));
+    expect(ecrits).toHaveLength(1);
+    const brut = readFileSync(join(cle, ecrits[0]!));
+    expect(JSON.parse(brut.subarray(0, brut.indexOf(0x0a)).toString('utf8'))).toMatchObject({ format: 'project-os/encrypted', kind: 'posbackup' });
+    expect(brut.includes(PW)).toBe(false);
+    await expect(card.getByTestId('backup-schedule-error')).toHaveCount(0);
+
+    // Pas de bandeau : la dernière réussite est du jour.
+    await nav(page, 'Projets');
+    await expect(page.getByTestId('backup-fresh-banner')).toHaveCount(0);
+
+    // La dernière réussite « date » de 10 jours (le réglage du poste est lu à chaque appel) : le bandeau s'affiche.
+    const fichier = join(poste.userData, 'backup', 'programmation.json');
+    const data = JSON.parse(readFileSync(fichier, 'utf8')) as { workspaces: Record<string, { lastSuccessAt: string; configuredAt: string }> };
+    const vieux = new Date(Date.now() - 10 * 86_400_000).toISOString();
+    for (const e of Object.values(data.workspaces)) {
+      e.lastSuccessAt = vieux;
+      e.configuredAt = vieux;
+    }
+    writeFileSync(fichier, JSON.stringify(data));
+    await page.reload();
+    await page.waitForLoadState('domcontentloaded');
+    await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace programmé');
+    await nav(page, 'Projets');
+    const bandeau = page.getByTestId('backup-fresh-banner');
+    await expect(bandeau).toContainText('Sauvegarde ancienne');
+    await expect(bandeau).toContainText('10 jours');
+
+    // Nouvelle sauvegarde forcée : le bandeau disparaît.
+    await page.getByRole('button', { name: 'Sauvegarde et restauration' }).click();
+    await page.getByTestId('backup-schedule').getByRole('button', { name: 'Sauvegarder maintenant' }).click();
+    await expect(page.getByTestId('backup-schedule-state').getByTestId('backup-schedule-last')).not.toHaveText(/aucune/);
+    await expect.poll(() => readdirSync(cle).filter((n) => n.endsWith('.posbackup')).length).toBe(2);
+    await nav(page, 'Projets');
+    await expect(page.getByTestId('backup-fresh-banner')).toHaveCount(0);
+    expect(existsSync(cle)).toBe(true);
+  } finally {
+    await app.close();
+  }
+});
