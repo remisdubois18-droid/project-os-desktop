@@ -251,6 +251,8 @@ const INTEGRATED: Record<string, string> = {
   'communications.0001_init': '96384e19d8a889c4e832b129a0e8af9b01ee8de3e36f0d171bee172f0c3dfee2',
   // P4a (2026-10-25) : correspondances d'import enregistrées par nom de colonne (table `import_mappings`, additive).
   'imports.0002_saved_mappings': '203bb1ecbc152eb99111b47852d383de255cf8fc8bc83ad739e58a712f232fab',
+  // P3b (2026-10-25) : table répliquée `checklist_items` (liste à cocher libre d'une action), règle 11.
+  'checklists.0001_init': 'cb28144e53c15b2a25615ee5edbf68171cbadca875ecf5e349f16697a6da281c',
 };
 
 /**
