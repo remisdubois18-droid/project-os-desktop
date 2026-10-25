@@ -178,3 +178,7 @@ Défauts E3 : SCR-F2 (message de clôture affiché deux fois) et SCR-F3 (champ �
 ## Vague 6 intégrée (2026-10-25, ~17:35Z)
 
 SCR-F2 (0,32 $) message de refus de clôture affiché une seule fois ; SCR-F3 (0,33 $) champ « Motif » seulement s'il y a une différence à publier. Fusionnées dans `claude/scr-integration`. Reste : SCR-V2 (suite complète finale) en cours.
+
+## Résultat de SCR-V2 (2026-10-25, ~17:45Z, coût 0,56 $)
+
+Assemblage vérifié (état antérieur aux vagues 5 et 6) : vitest 6 296 passés, **7 échecs, tous OneNote connus, aucun nouveau** ; build OK ; e2e 38 fichiers : 58 passés, 2 échoués (1 OneNote connu, **1 nouveau** `meetings.spec.ts:17` : le test attend tous les points saisissables alors que la console n'affiche que le point courant, comportement voulu), 4 ignorés (composants facultatifs absents). SCR-F4 lancée pour adapter ce test. Rappel : le parcours console/saisie rapide est couvert de bout en bout par l'e2e SCR-E3 (vert), fusionné après V2.
