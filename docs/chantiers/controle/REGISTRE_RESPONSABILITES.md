@@ -112,6 +112,7 @@ ce contrôle. Les lettres de modules de planification de `docs/ANALYSE.md` §4 n
 | SCR-F2 | Séance et compte rendu : Refus de clôture : message affiché une seule fois | `claude/scr-f2-message-cloture` | `docs/chantiers/SCR-F2-message-cloture.md` | clos | Lancé le 2026-10-25 par ORCH (moment A, vague 6 en parallèle). Base `claude/scr-integration`. |
 | SCR-F3 | Séance et compte rendu : Motif de correction affiché seulement quand il y a quelque chose à publier | `claude/scr-f3-motif` | `docs/chantiers/SCR-F3-motif.md` | clos | Lancé le 2026-10-25 par ORCH (moment A, vague 6 en parallèle). Base `claude/scr-integration`. |
 | SCR-F4 | Séance et compte rendu : e2e des réunions adapté à la console | `claude/scr-f4-e2e-reunions` | `docs/chantiers/SCR-F4-e2e-reunions.md` | clos | Lancé le 2026-10-25 par ORCH (échec nouveau relevé par SCR-V2). |
+| SCR-F5 | Séance et compte rendu : sélecteur de l'e2e du Studio | `claude/scr-f5-e2e-studio` | `docs/chantiers/SCR-F5-e2e-studio.md` | actif | Lancé le 2026-10-25 par ORCH (échec nouveau relevé par SCR-V3). |
 
 ## Responsabilités
 
