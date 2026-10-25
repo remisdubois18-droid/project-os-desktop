@@ -5,8 +5,8 @@ import { minutesPrintDocument } from '../../src/core/meetings/minutes-print';
 
 const version = { version: 2, publishedAt: '2026-10-25T09:30:00.000Z', publishedBy: 'Alex', reason: 'Date corrigée' };
 const sections = [
-  { key: 'notes', kind: 'notes' as const, title: 'Notes', body: 'Première ligne\n\nSeconde <b>ligne</b> & "fin"' },
-  { key: 'vide', kind: 'notes' as const, title: 'Vide', body: '  ' },
+  { key: 'notes', kind: 'free' as const, title: 'Notes', body: 'Première ligne\n\nSeconde <b>ligne</b> & "fin"' },
+  { key: 'vide', kind: 'free' as const, title: 'Vide', body: '  ' },
 ];
 
 describe('minutesPrintDocument', () => {
