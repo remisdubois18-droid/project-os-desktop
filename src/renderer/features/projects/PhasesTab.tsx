@@ -10,6 +10,9 @@ import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
+import { PersonInput } from '../../components/PersonInput';
+import { choiceNamed, usePeople } from '../../components/people-context';
+import { NoRightNote, usePilotRights, type PilotRights } from '../../components/pilot-rights';
 import type { ProjectContext } from '../types';
 import { StateBadge } from './StateBadge';
 import { findWorkflow } from '../../../core/domain/method-model';
@@ -191,11 +194,12 @@ function PlannedDateInput({ label, value, onCommit }: { label: string; value: st
  * Date suggérée par la méthode (durée indicative, décision R-11, écart EC-38) : affichée avec son calcul, appliquée
  * seulement sur action de l'utilisateur, puis libre de changer ; chaque modification est tracée.
  */
-function MilestonePlanning({ ctx, overview }: { ctx: ProjectContext; overview: PhaseOverview }) {
+function MilestonePlanning({ ctx, overview, can }: { ctx: ProjectContext; overview: PhaseOverview; can: PilotRights | null }) {
   const toast = useToast();
   const [error, setError] = useState<ApiError | null>(null);
   const def = ctx.method.definition;
-  const writable = ctx.project.status === 'active';
+  const allowed = !!can?.('phases.plan');
+  const writable = ctx.project.status === 'active' && allowed;
   const plan = async (phaseKey: string, plannedEnd: string | null, suggested = false) => {
     setError(null);
     try {
@@ -208,6 +212,7 @@ function MilestonePlanning({ ctx, overview }: { ctx: ProjectContext; overview: P
   return (
     <section className="card" aria-labelledby="milestone-planning-title">
       <h2 id="milestone-planning-title">Planning des jalons</h2>
+      {ctx.project.status === 'active' && can && !allowed && <NoRightNote>Vous pouvez consulter les dates prévues ; vous n’avez pas le droit de les modifier.</NoRightNote>}
       <ErrorBanner error={error} />
       <div className="table-wrap">
         <table className="table milestone-planning">
@@ -261,15 +266,19 @@ function MilestonePlanning({ ctx, overview }: { ctx: ProjectContext; overview: P
  * Rôles de projet (UC-09, ADR-R7) : rôles déclarés par la méthode, attribués ici à une personne ; information seulement,
  * aucun droit donné ni retiré. Un rôle retiré de la méthode reste listé (« absent de la version ») tant qu'il est attribué.
  */
-function ProjectRoles({ ctx, roles }: { ctx: ProjectContext; roles: ProjectRoleView[] }) {
+function ProjectRoles({ ctx, roles, can }: { ctx: ProjectContext; roles: ProjectRoleView[]; can: PilotRights | null }) {
   const toast = useToast();
   const [error, setError] = useState<ApiError | null>(null);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
-  const writable = ctx.project.status === 'active';
+  const allowed = !!can?.('phases.assignRole');
+  const writable = ctx.project.status === 'active' && allowed;
+  // Personnes proposées (PIL-P) : un nom choisi parmi les comptes de l'équipe relie le rôle à ce compte (`accountId`).
+  const people = usePeople();
   const assign = async (r: ProjectRoleView, person: string | null) => {
     setError(null);
+    const account = person && people ? choiceNamed(person, people) : null;
     try {
-      await call('phases.assignRole', { projectId: ctx.project.id, roleKey: r.key, person });
+      await call('phases.assignRole', { projectId: ctx.project.id, roleKey: r.key, person, ...(account?.accountId ? { accountId: account.accountId } : {}) });
       setDrafts(({ [r.key]: _d, ...rest }) => rest);
       toast.success(person ? `Rôle « ${r.label} » attribué à ${person}` : `Attribution du rôle « ${r.label} » retirée`);
     } catch (e) {
@@ -282,6 +291,7 @@ function ProjectRoles({ ctx, roles }: { ctx: ProjectContext; roles: ProjectRoleV
     <section className="card" aria-labelledby="project-roles-title" data-phases="roles">
       <h2 id="project-roles-title">Rôles du projet</h2>
       <p className="small muted">Rôles prévus par la méthode ; information seulement : ils ne donnent ni ne retirent aucun droit.</p>
+      {ctx.project.status === 'active' && can && !allowed && <NoRightNote>Vous n’avez pas le droit d’attribuer les rôles du projet.</NoRightNote>}
       <ErrorBanner error={error} />
       <div className="table-wrap">
         <table className="table">
@@ -311,8 +321,16 @@ function ProjectRoles({ ctx, roles }: { ctx: ProjectContext; roles: ProjectRoleV
                           void assign(r, draft.trim() || null);
                         }}
                       >
-                        <input aria-label={`Personne du rôle « ${r.label} »`} value={draft} maxLength={200} onChange={(e) => setDrafts({ ...drafts, [r.key]: e.target.value })} />
-                        <Button size="sm" type="submit" disabled={draft.trim() === (r.person ?? '')}>
+                        <PersonInput
+                          id={`project-role-${r.key}`}
+                          aria-label={`Personne du rôle « ${r.label} »`}
+                          value={draft}
+                          maxLength={200}
+                          choices={people}
+                          onChange={(v) => setDrafts({ ...drafts, [r.key]: v })}
+                        />
+                        {/* Aussi pour relier au compte un rôle déjà attribué au même nom sans compte (avant PIL-P). */}
+                        <Button size="sm" type="submit" disabled={draft.trim() === (r.person ?? '') && (choiceNamed(draft, people ?? [])?.accountId ?? null) === (r.accountId ?? null)}>
                           Enregistrer
                         </Button>
                       </form>
@@ -342,6 +360,8 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
   const concerns = (n: { projectId: string | null }[]) => n.some((x) => x.projectId === ctx.project.id);
   const overview = useQuery(() => call('phases.overview', { projectId: ctx.project.id }), [ctx.project.id], concerns);
   const [deciding, setDeciding] = useState(false);
+  // Droits du pilotage (PIL-B) : lus une fois pour l'onglet, passés au planning et aux rôles.
+  const can = usePilotRights(ctx.project);
   const def = ctx.method.definition;
   const o = overview.data;
   if (!o) return overview.error ? <ErrorBanner error={overview.error} /> : <Spinner />;
@@ -402,7 +422,8 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
           })()}
           <h3>Jalon : {o.milestoneLabel}</h3>
           <CheckList checks={o.checks} ctx={ctx} />
-          {ctx.project.status === 'active' && (
+          {ctx.project.status === 'active' && can && !can('phases.decide') && <NoRightNote>Vous pouvez suivre ce jalon ; vous n’avez pas le droit de le décider.</NoRightNote>}
+          {ctx.project.status === 'active' && can?.('phases.decide') && (
             <p>
               <Button variant="primary" onClick={() => setDeciding(true)}>
                 Décider le jalon…
@@ -412,8 +433,8 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
           )}
         </section>
       )}
-      <MilestonePlanning ctx={ctx} overview={o} />
-      {(o.roles ?? []).length > 0 && <ProjectRoles ctx={ctx} roles={o.roles!} />}
+      <MilestonePlanning ctx={ctx} overview={o} can={can} />
+      {(o.roles ?? []).length > 0 && <ProjectRoles ctx={ctx} roles={o.roles!} can={can} />}
       <section className="card">
         <h2>Décisions de jalon</h2>
         <DecisionHistory decisions={o.decisions} label={(d) => `jalon « ${labelOf(d.phaseKey)} »`} />

@@ -11,6 +11,7 @@ import {
   METHOD_KEY_PATTERN,
   MethodDefinitionSchema,
   SEMVER_PATTERN,
+  STARTER_MODULE_ID,
   type MethodDefinition,
   type MethodOrigin,
   type MethodStatus,
@@ -19,6 +20,8 @@ import { validateMethodDefinition } from '../../../core/domain/method-validation
 import { bumpMinor, compareSemver, maxSemver } from '../../../core/domain/semver';
 import { slugify } from '../../../core/domain/text';
 import { BUILTIN_METHODS } from '../../../core/methods/builtin';
+import { copyName, isLibraryKey, libraryEntry, matchesLibrary } from '../../../core/studio/library';
+import { starterPublicationIssues } from '../../../core/studio/starter-items';
 import { checksumOf } from '../../util/hash';
 import type { WorkspaceSession } from '../../workspace/session';
 import { notFound } from './errors';
@@ -38,6 +41,8 @@ interface MethodRow {
   deprecated_at: string | null;
   deprecated_by: string | null;
   deprecation_reason: string | null;
+  /** Filiation (core.0011, stu-T4) : parent direct de la clé. */
+  derived_from_key: string | null;
   project_count: number;
 }
 
@@ -78,7 +83,27 @@ export class MethodService {
       projectCount: Number(row.project_count),
       deprecation:
         row.status === 'deprecated' ? { at: row.deprecated_at ?? '', by: row.deprecated_by ?? '', reason: row.deprecation_reason ?? '' } : null,
+      ...(row.derived_from_key ? { derivedFromKey: row.derived_from_key } : {}),
     };
+  }
+
+  /**
+   * Parents d'une clé, du parent direct à l'ancêtre le plus lointain (filiation par copies successives, stu-T4). Bornée et
+   * protégée des cycles (une filiation n'en forme pas, mais une base altérée ne doit pas boucler).
+   */
+  ancestorsOf(key: string): string[] {
+    const out: string[] = [];
+    let current: string | null = key;
+    for (let i = 0; current && i < 64; i++) {
+      const parent: { derived_from_key: string | null } | undefined = this.s.db.get<{ derived_from_key: string | null }>(
+        'SELECT derived_from_key FROM method_versions WHERE method_key = ? AND derived_from_key IS NOT NULL LIMIT 1',
+        current,
+      );
+      current = parent?.derived_from_key ?? null;
+      if (!current || out.includes(current) || current === key) break;
+      out.push(current);
+    }
+    return out;
   }
 
   private row(key: string, version: string): MethodRow {
@@ -174,10 +199,13 @@ export class MethodService {
   /**
    * Problèmes des blocs `modules.<id>` selon les modules installés (EC-15). Un bloc d'un module absent de cette
    * installation n'est pas contrôlé (méthode venue d'une installation plus riche) : il est conservé tel quel.
+   * Éléments de départ (`modules.starter`, contrat stu-C1, tranche stu-T7-b) : contrôlés par le noyau lui-même, propriétés et
+   * éléments d'une version plus récente ignorés (`starterPublicationIssues`) ; à la publication, jamais au rejeu (`publish`).
    */
   moduleBlockIssues(def: MethodDefinition): Issue[] {
-    const issues: Issue[] = [];
+    const issues: Issue[] = starterPublicationIssues(def);
     for (const [id, block] of Object.entries(def.modules ?? {})) {
+      if (id === STARTER_MODULE_ID) continue; // contrôlé ci-dessus ; aucun module ne porte cet identifiant (garde de stu-C1)
       const validate = this.s.methodBlockValidators.get(id);
       if (!validate) continue;
       for (const issue of validate(block, def)) {
@@ -205,19 +233,22 @@ export class MethodService {
       if (params.key !== undefined) {
         if (!METHOD_KEY_PATTERN.test(params.key)) throw new PosError('VALIDATION', 'Clé de méthode invalide.', [{ path: 'key', message: 'Clé invalide.' }]);
         if (params.key.startsWith('builtin.')) throw new PosError('VALIDATION', 'Le préfixe « builtin. » est réservé aux méthodes fournies.');
+        // Réservation contrôlée à l'appel local seulement : un rejeu reçu d'un poste plus ancien est appliqué tel quel.
+        if (isLibraryKey(params.key) && !this.s.callInfo().replayed) throw new PosError('VALIDATION', 'Le préfixe « pret. » est réservé aux méthodes prêtes à l’emploi.');
       }
       if (params.version !== undefined && !SEMVER_PATTERN.test(params.version)) {
         throw new PosError('VALIDATION', 'Version attendue au format MAJEUR.MINEUR.CORRECTIF.');
       }
 
-      if (source && (params.key === undefined || params.key === source.key) && !source.key.startsWith('builtin.')) {
+      // Une méthode fournie ou prête à l'emploi se copie (nouvelle clé) ; seule une méthode de l'espace reçoit une nouvelle version.
+      if (source && (params.key === undefined || params.key === source.key) && !source.key.startsWith('builtin.') && !isLibraryKey(source.key)) {
         // Nouvelle version d'une méthode de l'utilisateur.
         key = source.key;
         const versions = this.s.db.all<{ version: string }>('SELECT version FROM method_versions WHERE method_key = ?', key).map((r) => r.version);
         version = params.version ?? bumpMinor(maxSemver(versions) ?? source.version);
         definition = { ...structuredClone(source.definition), key, version, name: params.name ?? source.definition.name };
       } else {
-        const name = params.name ?? (source ? `${source.name} (copie)` : 'Nouvelle méthode');
+        const name = params.name ?? (source ? copyName(source.name) : 'Nouvelle méthode');
         key = params.key ?? this.uniqueKey(`user.${slugify(name)}`);
         if (params.key !== undefined && this.s.db.get('SELECT 1 FROM method_versions WHERE method_key = ?', key)) {
           throw new PosError('CONFLICT', `Une méthode utilise déjà la clé ${key}.`);
@@ -231,10 +262,15 @@ export class MethodService {
       if (this.s.db.get('SELECT 1 FROM method_versions WHERE method_key = ? AND version = ?', key, version)) {
         throw new PosError('CONFLICT', `La version ${version} de la méthode ${key} existe déjà.`);
       }
+      // Filiation (stu-T4) : une copie a pour parent la clé copiée ; une nouvelle version garde le parent de sa clé.
+      const derivedFrom =
+        source && source.key !== key
+          ? source.key
+          : (this.s.db.get<{ derived_from_key: string | null }>('SELECT derived_from_key FROM method_versions WHERE method_key = ? AND derived_from_key IS NOT NULL LIMIT 1', key)?.derived_from_key ?? null);
       const now = this.s.now();
       this.s.db.run(
-        `INSERT INTO method_versions (method_key, version, status, origin, name, description, definition, checksum, created_at, created_by)
-         VALUES (?, ?, 'draft', 'user', ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO method_versions (method_key, version, status, origin, name, description, definition, checksum, created_at, created_by, derived_from_key)
+         VALUES (?, ?, 'draft', 'user', ?, ?, ?, ?, ?, ?, ?)`,
         key,
         version,
         definition.name,
@@ -243,6 +279,7 @@ export class MethodService {
         checksumOf(definition),
         now,
         this.s.actor.name,
+        derivedFrom,
       );
       this.s.record({
         projectId: null,
@@ -255,7 +292,7 @@ export class MethodService {
     });
   }
 
-  updateDraft(key: string, version: string, input: unknown): MethodVersionRecord {
+  updateDraft(key: string, version: string, input: unknown, baseChecksum?: string): MethodVersionRecord {
     return this.s.tx(() => {
       const row = this.row(key, version);
       if (row.status !== 'draft') throw new PosError('IMMUTABLE', 'Une version publiée ne peut plus être modifiée : créez une nouvelle version.');
@@ -270,6 +307,14 @@ export class MethodService {
       const definition: MethodDefinition = { ...parsed.data, key, version };
       const checksum = checksumOf(definition);
       if (checksum === row.checksum) return this.record(row);
+      // stu-T5a : brouillon modifié depuis sa lecture (autre fenêtre, autre personne sur ce poste, réception) : jamais écrasé
+      // en silence. Au rejeu, le contrôle est levé : la dernière écriture reste appliquée (conflit entre PC : STU-5 c, SD).
+      if (baseChecksum !== undefined && baseChecksum !== row.checksum && !this.s.callInfo().replayed) {
+        // Seule l'empreinte actuelle est rendue : le contenu se relit par `methods.get`, soumis au droit de lecture (relecture F5).
+        throw new PosError('CONFLICT', 'Ce brouillon a été modifié depuis que vous l’avez ouvert : choisissez quelle version garder.', {
+          currentChecksum: row.checksum,
+        });
+      }
       this.s.db.run(
         'UPDATE method_versions SET name = ?, description = ?, definition = ?, checksum = ? WHERE method_key = ? AND version = ?',
         definition.name,
@@ -310,6 +355,8 @@ export class MethodService {
         if (existing && existing.checksum === checksumOf(def)) return { record: this.record(existing), created: false };
         throw new PosError('VALIDATION', 'Le préfixe « builtin. » est réservé aux méthodes fournies avec le logiciel.');
       }
+      const library = isLibraryKey(def.key);
+      if (library) this.assertLibraryDefinition(def);
       const checksum = checksumOf(def);
       const existing = this.s.db.get<MethodRow>(`${SELECT} WHERE m.method_key = ? AND m.version = ?`, def.key, def.version);
       if (existing) {
@@ -341,11 +388,31 @@ export class MethodService {
         projectId: null,
         entityKind: 'method',
         entityId: `${def.key}@${def.version}`,
-        action: 'imported',
+        // Méthode prête à l'emploi ajoutée depuis la bibliothèque : action distincte au Journal (stu-T3a).
+        ...(library ? { action: 'library_added' } : { action: 'imported' }),
         data: warnings.length ? { checksum, moduleWarnings: warnings.length } : { checksum },
       });
       return warnings.length ? { record: this.get(def.key, def.version), created: true, warnings } : { record: this.get(def.key, def.version), created: true };
     });
+  }
+
+  /**
+   * Espace réservé `pret.` (méthodes prêtes à l'emploi, stu-T3a). Appel qui n'est pas un rejeu, quelle que soit sa
+   * profondeur (écran, extension qui importe un pack) : la définition doit être exactement une entrée de la bibliothèque de
+   * cette installation. Rejeu (opération reçue d'un autre poste, ou sur le point) : seul le cas sûr est refusé — clé et
+   * version connues de la bibliothèque locale avec un autre contenu ; une entrée inconnue (bibliothèque locale plus
+   * ancienne) est acceptée telle quelle, la définition complète voyageant avec l'opération.
+   */
+  private assertLibraryDefinition(def: MethodDefinition): void {
+    const known = libraryEntry(def.key, def.version);
+    if (this.s.callInfo().replayed && !known) return;
+    if (matchesLibrary(def)) return;
+    throw new PosError(
+      'VALIDATION',
+      known
+        ? `La méthode « ${def.key} » ${def.version} ne correspond pas à la méthode prête à l’emploi du même nom : le préfixe « pret. » est réservé, importez-la sous une autre clé.`
+        : `Le préfixe « pret. » est réservé aux méthodes prêtes à l’emploi de cette installation : « ${def.key} » ${def.version} n’en fait pas partie. Mettez à jour le logiciel, ou importez la méthode sous une autre clé.`,
+    );
   }
 
   publish(key: string, version: string): MethodVersionRecord {
@@ -355,8 +422,17 @@ export class MethodService {
       const v = validateMethodDefinition(JSON.parse(row.definition));
       if (!v.ok) throw new PosError('VALIDATION', 'La méthode contient des erreurs à corriger avant publication.', v.issues);
       // Blocs de modules : une version publiée est immuable, un bloc invalide y serait figé (EC-15).
-      const moduleIssues = v.definition ? this.moduleBlockIssues(v.definition) : [];
-      if (moduleIssues.length) throw new PosError('VALIDATION', 'La configuration d’un module contient des erreurs à corriger avant publication.', moduleIssues);
+      // Éléments de départ : jamais refusés au rejeu (publication faite sur un autre poste, plus ancien ou plus récent : appliquée).
+      const replayed = this.s.callInfo().replayed;
+      const moduleIssues = (v.definition ? this.moduleBlockIssues(v.definition) : []).filter((i) => !(replayed && i.path?.startsWith(`modules.${STARTER_MODULE_ID}`)));
+      if (moduleIssues.length) {
+        const starterOnly = moduleIssues.every((i) => i.path?.startsWith(`modules.${STARTER_MODULE_ID}`));
+        throw new PosError(
+          'VALIDATION',
+          starterOnly ? 'Les éléments de départ contiennent des erreurs à corriger avant publication.' : 'La configuration d’un module contient des erreurs à corriger avant publication.',
+          moduleIssues,
+        );
+      }
       const latest = this.latestReleased(key);
       if (latest && compareSemver(version, latest) <= 0) {
         throw new PosError('VALIDATION', `La version doit être supérieure à la dernière version publiée (${latest}).`);

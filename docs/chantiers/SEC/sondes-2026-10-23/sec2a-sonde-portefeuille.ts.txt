@@ -1,0 +1,186 @@
+/**
+ * Chantier SEC, tranche SEC-2a — SONDE (rouge attendue à la tête, aucun correctif) : `portfolio.overview`,
+ * `portfolio.workload`, `portfolio.dependencies` et l'export `.vsdx` pour un compte qui ne voit pas tout.
+ *
+ * Décision visée : REV-PI-2 (`docs/DECISIONS.md`, « Revue complète du propriétaire ») — le portefeuille suit la grille,
+ * totaux cohérents avec ce que le compte voit. La grille n'étant pas encore définie, la sonde n'emploie que les
+ * décisions d'aujourd'hui : un objet est « lu » si `items.get` est accordé ; un nom de projet est « vu » s'il figure dans
+ * `projects.list` du même compte (règle de liste des projets, R-21, R-48 Q-10/Q-11).
+ *
+ * Constats sondés (fiche `docs/chantiers/SEC-fuites-modules.md`, revue `docs/revue/domaine-C-2026-10-20.md`) :
+ * - T1 : `totals` calculés par le module sur tous les projets et tous les objets, lignes filtrées ensuite par le filtre
+ *   d'accès (`filterPortfolioOverview`) — « ligne à 0, total à 1 » ;
+ * - noms de projets non vus : une ligne par projet de l'espace, nom compris ;
+ * - T2 : avancement et « Décisions attendues » comptant des objets non lus ;
+ * - T4b : `portfolio.workload` nomme un projet non vu ;
+ * - `excluded.count` compte les projets clôturés non vus ;
+ * - « Léa privée du portefeuille de son propre projet » : Responsable de projet attribué sur Travaux.
+ * Témoins attendus verts : propriétaire (totaux = somme des lignes), titres d'objets non lus absents, dépendances et
+ * export masqués (MC19-K-8).
+ */
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import type { BackendApp } from '../../src/backend/app/backend-app';
+import { ZipReader } from '../../src/backend/util/zip';
+import type { AccessPermission, AccessScope } from '../../src/core/contracts/api/access';
+import type { PortfolioOverview } from '../../src/core/contracts/api/portfolio';
+import { findPreset } from '../../src/core/access/presets';
+import { computeTotals } from '../../src/core/portfolio';
+import { testEnv, type TestEnv } from '../helpers/backend';
+
+let env: TestEnv;
+afterEach(() => env?.cleanup());
+
+const WS = { kind: 'workspace' } as const;
+const READ: AccessPermission['grant'] = { kind: 'nature', nature: 'read' };
+const group = (g: string): AccessPermission => ({ grant: { kind: 'group', group: g, nature: 'read' }, scope: WS });
+const readType = (typeKey: string, projectId: string): AccessPermission => ({ grant: READ, scope: { kind: 'type', typeKey, projectId } });
+const today = '2026-10-20';
+
+/**
+ * Espace d'équipe : Travaux (A-1 en retard, A-2 terminée, D-1 décision à instruire « SECRET-T »), Voirie (action en
+ * retard et bloquée « SECRET-V »), « Clos » clôturé ; Travaux A-1 dépend de l'action de Voirie.
+ */
+async function world() {
+  env = testEnv();
+  const app = env.makeApp();
+  await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Équipe' });
+  const travaux = await app.call('projects.create', { name: 'Travaux', methodKey: 'builtin.simple' });
+  const voirie = await app.call('projects.create', { name: 'Voirie', methodKey: 'builtin.simple' });
+  const clos = await app.call('projects.create', { name: 'Clos', methodKey: 'builtin.simple' });
+  const a1 = await app.call('items.create', { projectId: travaux.id, typeKey: 'action', title: 'Action en retard', fields: { echeance: '2026-10-01' } });
+  const a2 = await app.call('items.create', { projectId: travaux.id, typeKey: 'action', title: 'Action faite' });
+  await app.call('items.transition', { id: a2.id, rev: a2.rev, to: 'terminee' });
+  const d1 = await app.call('items.create', { projectId: travaux.id, typeKey: 'decision', title: 'Décision SECRET-T' });
+  const v1 = await app.call('items.create', { projectId: voirie.id, typeKey: 'action', title: 'Action SECRET-V', fields: { echeance: '2026-10-02', responsable: 'Marc' } });
+  await app.call('items.transition', { id: v1.id, rev: v1.rev, to: 'bloquee' });
+  await app.call('links.create', { projectId: travaux.id, fromId: a1.id, toId: v1.id, kind: 'depends_on' });
+  const closRev = (await app.call('projects.get', { id: clos.id })).project.rev;
+  await app.call('projects.close', { id: clos.id, rev: closRev, kind: 'approved', comment: 'Clôture pour l’essai.' });
+  const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
+  return { app, owner, travaux, voirie, clos, a1, a2, d1, v1 };
+}
+
+/** Compte créé par le propriétaire, rôle attribué sur la portée donnée, puis choisi sur le poste. */
+async function member(app: BackendApp, ownerId: string, name: string, permissions: AccessPermission[], scope: { kind: 'workspace' } | { kind: 'project'; projectId: string } = WS) {
+  await app.call('access.selectAccount', { accountId: ownerId });
+  const acc = await app.call('access.createAccount', { name });
+  const role = await app.call('access.createRole', { name: `Rôle de ${name}`, permissions });
+  await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope });
+  await app.call('access.selectAccount', { accountId: acc.id });
+  return acc;
+}
+
+/** Noms des projets que le compte voit (liste des projets ; refus = aucun). */
+const seenNames = async (app: BackendApp) => new Set((await app.call('projects.list').catch(() => [])).map((p) => p.name));
+const total = (ov: PortfolioOverview, key: string) => ov.totals.find((t) => t.key === key)!.value;
+const listSum = (ov: PortfolioOverview, k: 'overdue' | 'blocked' | 'pendingDecisions') => ov.rows.reduce((a, r) => a + (r[k].applicable ? r[k].value.length : 0), 0);
+
+describe('SEC-2a — portefeuille de qui ne voit pas tout (sonde)', () => {
+  it('témoin — propriétaire : totaux = règle du module appliquée aux lignes rendues', async () => {
+    const w = await world();
+    const ov = await w.app.call('portfolio.overview', { today });
+    expect(ov.rows.map((r) => r.name)).toEqual(['Travaux', 'Voirie']);
+    expect(ov.totals).toEqual(computeTotals(ov.rows));
+    expect(total(ov, 'overdue')).toBe('2');
+  }, 60_000);
+
+  it('T1 — « Lire le portefeuille » seul : chaque total égale la somme des lignes rendues (ligne à 0, total à 1)', async () => {
+    const w = await world();
+    await member(w.app, w.owner.id, 'Pia', [group('portfolio')]);
+    const ov = await w.app.call('portfolio.overview', { today });
+    // Aucun titre d'objet non lu (déjà filtré à la tête : témoin).
+    expect.soft(JSON.stringify(ov)).not.toMatch(/SECRET/);
+    expect.soft({ overdue: total(ov, 'overdue'), blocked: total(ov, 'blocked'), pendingDecisions: total(ov, 'pendingDecisions') }).toEqual({
+      overdue: String(listSum(ov, 'overdue')),
+      blocked: String(listSum(ov, 'blocked')),
+      pendingDecisions: String(listSum(ov, 'pendingDecisions')),
+    });
+    expect(ov.totals).toEqual(computeTotals(ov.rows));
+  }, 60_000);
+
+  it('noms — « Lire le portefeuille » seul : aucune ligne d’un projet absent de sa liste des projets (hypothèse pré-grille, voir le rapport : modèle Direction)', async () => {
+    const w = await world();
+    await member(w.app, w.owner.id, 'Pia', [group('portfolio')]);
+    const seen = await seenNames(w.app);
+    const ov = await w.app.call('portfolio.overview', { today });
+    expect(ov.rows.map((r) => r.name).filter((n) => !seen.has(n))).toEqual([]);
+  }, 60_000);
+
+  it('T1/T2/noms — Tia lit les actions de Travaux : une ligne (Travaux), avancement et totaux sur ses seuls objets lus', async () => {
+    const w = await world();
+    await member(w.app, w.owner.id, 'Tia', [group('portfolio'), readType('action', w.travaux.id)]);
+    await expect(w.app.call('items.get', { id: w.d1.id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(w.app.call('items.get', { id: w.v1.id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect([...(await seenNames(w.app))]).toEqual(['Travaux']);
+    const ov = await w.app.call('portfolio.overview', { today });
+    expect.soft(JSON.stringify(ov)).not.toMatch(/SECRET/);
+    expect.soft(ov.rows.map((r) => r.name)).toEqual(['Travaux']);
+    const row = ov.rows.find((r) => r.projectId === w.travaux.id)!;
+    // Assertions « soft » : chaque constat est rapporté, même si un précédent échoue.
+    // Avancement de la ligne : A-1 et A-2 seulement (D-1, décision, est un élément de travail non lu).
+    expect.soft(row.progress.applicable && { done: row.progress.value.done, counted: row.progress.value.counted }).toEqual({ done: 1, counted: 2 });
+    expect.soft({ overdue: total(ov, 'overdue'), blocked: total(ov, 'blocked'), pendingDecisions: total(ov, 'pendingDecisions'), progress: total(ov, 'progress'), projects: total(ov, 'projects') }).toEqual({
+      overdue: '1',
+      blocked: '0',
+      pendingDecisions: '0',
+      progress: '50 %',
+      projects: '1',
+    });
+    expect.soft(ov.totals).toEqual(computeTotals(ov.rows));
+    // Projets clôturés écartés par le filtre : seulement ceux que le compte voit (« Clos » ne l'est pas).
+    expect.soft(ov.excluded.count).toBe(0);
+  }, 60_000);
+
+  it('T4b — portfolio.workload (Tia) : aucun nom de projet absent de sa liste des projets', async () => {
+    const w = await world();
+    await member(w.app, w.owner.id, 'Tia', [group('portfolio'), readType('action', w.travaux.id)]);
+    const seen = await seenNames(w.app);
+    const load = await w.app.call('portfolio.workload', { period: 'week' });
+    expect(JSON.stringify(load)).not.toMatch(/SECRET/);
+    expect(load.projects.map((p) => p.projectName).filter((n) => !seen.has(n))).toEqual([]);
+  }, 60_000);
+
+  it('témoin — dépendances du portefeuille et export .vsdx (Tia) : ni titre ni nom de projet non lus', async () => {
+    const w = await world();
+    await member(w.app, w.owner.id, 'Tia', [group('portfolio'), readType('action', w.travaux.id)]);
+    const deps = await w.app.call('portfolio.dependencies', { today });
+    expect(deps.edges).toHaveLength(1);
+    expect(JSON.stringify(deps)).not.toMatch(/SECRET|Voirie/);
+    const file = join(env.root, 'deps.vsdx');
+    await w.app.call('portfolio.exportDependenciesVsdx', { today, targetPath: file });
+    const z = ZipReader.open(file);
+    try {
+      const text = z.entries.map((e) => z.read(e).toString('utf8')).join('\n');
+      expect(text).not.toMatch(/SECRET|Voirie/);
+    } finally {
+      z.close();
+    }
+  }, 60_000);
+
+  it('Léa — Responsable de projet attribué sur Travaux : le portefeuille (et la charge partagée) de Travaux, pas un refus', async () => {
+    const w = await world();
+    const preset = findPreset('responsable-projet')!;
+    const scope: AccessScope & { kind: 'project' } = { kind: 'project', projectId: w.travaux.id };
+    await member(w.app, w.owner.id, 'Léa', preset.permissions, scope);
+    await w.app.call('items.get', { id: w.d1.id }); // Léa lit tout Travaux
+    expect([...(await seenNames(w.app))]).toEqual(['Travaux']);
+    const ov = await w.app.call('portfolio.overview', { today }).catch((e: { code: string; message: string }) => e);
+    expect.soft((ov as { code?: string; message?: string }).code === 'FORBIDDEN' ? (ov as { message: string }).message : 'accordé').toBe('accordé');
+    const view = ov as PortfolioOverview;
+    if (!('rows' in view)) {
+      const load = await w.app.call('portfolio.workload', { period: 'week' }).catch((e: { code: string; message: string }) => e);
+      expect.soft((load as { code?: string; message?: string }).code === 'FORBIDDEN' ? (load as { message: string }).message : 'accordé').toBe('accordé');
+      // Graphe des dépendances de tout le portefeuille (onglet du portefeuille ; celui du projet, `projectId`, est accordé).
+      const deps = await w.app.call('portfolio.dependencies', { today }).catch((e: { code: string; message: string }) => e);
+      expect.soft((deps as { code?: string; message?: string }).code === 'FORBIDDEN' ? (deps as { message: string }).message : 'accordé').toBe('accordé');
+      return;
+    }
+    expect(view.rows.map((r) => r.name)).toEqual(['Travaux']);
+    expect(total(view, 'overdue')).toBe('1');
+    expect(total(view, 'pendingDecisions')).toBe('1');
+    expect(view.totals).toEqual(computeTotals(view.rows));
+    const load = await w.app.call('portfolio.workload', { period: 'week' }).catch((e: { code: string; message: string }) => e);
+    expect.soft((load as { code?: string; message?: string }).code === 'FORBIDDEN' ? (load as { message: string }).message : 'accordé').toBe('accordé');
+  }, 60_000);
+});

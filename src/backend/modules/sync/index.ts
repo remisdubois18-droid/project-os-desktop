@@ -18,6 +18,7 @@ import type { Migration } from '../../db/migrations';
 import { restoreWithoutStationData, upgradeStationRangesForRealign } from './station';
 import { REALIGN_PREPARED_KEY, recoverRealignResidues, realignWorkspace } from './realign';
 import { stationCopiesPorts } from './copies';
+import { ensureRecoveryTables, RECOVERY_DIR, RecoveryService } from './recovery';
 import { checkPointEndpoint, enterableKeys, httpsFetch, passageCheck, HOSTING_PROFILES, isPinMismatch, PIN_MISMATCH_JOIN_MESSAGE, PIN_MISMATCH_MESSAGE, pinOf, pinnedFetch, plainLocalhostFetch, plainLocalhostTarget, stateLabelOf, SyncService, syncBusyResult, syncCycleRunning, syncRunningRefusal, LINK_CHANGES, transportMessage } from './service';
 
 export const syncMigrations: Migration[] = [
@@ -308,6 +309,16 @@ export const syncMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'sync.0016_recovery',
+    description:
+      'Dossier de récupération (tranche T1c de `sync-documents`, décision D-SD-9 A) : table propre au poste `sync_recovery_items` (travail de ce poste jamais accepté par le point, présenté à son compte auteur, exportable et effaçable par lui ; ligne vide gardée après effacement) et marque `sync_ops.effect_absent` (écriture renvoyable dont le réalignement a retiré l’effet, jamais rejouée)',
+    up(db) {
+      // Idempotent (règle du module, comme sync.0013 et sync.0015) : la copie préparée par le réalignement crée la même
+      // table quand l'état servi par un point plus ancien ne l'a pas (`RecoveryPlanner`).
+      ensureRecoveryTables(db);
+    },
+  },
 ];
 
 /**
@@ -351,6 +362,12 @@ function createSyncHandlers(ctx: ModuleContext): Handlers<keyof SyncApi & string
         }, () => realignWorkspace(ctx, serviceOf, s), syncCycles, ctx.files),
     );
   const svc = () => serviceOf(ctx.requireSession());
+  /** Dossier de récupération du compte choisi (T1c) : lectures du nom et du titre sous ses droits, à l'affichage. */
+  const recovery = () =>
+    new RecoveryService(ctx.requireSession(), {
+      projectName: async (id) => (await ctx.app.call('projects.get', { id })).project.name,
+      objectTitle: async (id) => (await ctx.app.call('items.get', { id })).title,
+    });
   /**
    * Changement du lien du poste au point demandé sans session pendant un cycle (échange du réalignement) : refusé. Un
    * changement du lien seul, sans cycle, n'est pas annoncé comme une synchronisation (`syncCycleRunning`).
@@ -443,6 +460,12 @@ function createSyncHandlers(ctx: ModuleContext): Handlers<keyof SyncApi & string
     'sync.remoteHistory': (p) => svc().remoteHistory(p),
     'sync.fetchContent': (p) => svc().fetchContent(p),
     'sync.fetchCopyAttachment': (p) => svc().fetchCopyAttachment(p),
+    // Dossier de récupération (T1c, D-SD-9 A) : entrées du compte choisi seulement ; nom du projet et titre en place lus
+    // par les méthodes ordinaires (contrôle d'accès du compte choisi), jamais stockés.
+    'sync.recoveryList': () => recovery().list(),
+    'sync.recoveryOpen': (p) => recovery().open(p.id),
+    'sync.recoveryExport': (p) => recovery().export(p.ids, p.destination),
+    'sync.recoveryErase': (p) => recovery().erase('all' in p ? { all: true } : { ids: p.ids }),
     'sync.join': async (p) => {
       const check = checkPointEndpoint(p.url);
       if (!check.ok || !check.url) throw new PosError('VALIDATION', check.problems[0] ?? 'Adresse invalide.');
@@ -862,13 +885,18 @@ export const syncModule: BackendModule = {
       'sync_outbox_attempts',
       // Documents de copie du protocole 2 (L2-f) : gardés à la copie, retirés par `withdraw` servi au tirage.
       'sync_copy_documents',
+      // Dossier de récupération (T1c, D-SD-9 A) : jamais dans l'état initial du point ni dans l'archive de `sync.join` ;
+      // reporté entier au réalignement (`RecoveryPlanner`), jamais retiré par une sortie d'équipe.
+      'sync_recovery_items',
     ],
     // Relevé des numéros retirés (lot K-14, K14L-2) : reproduit comme `events`, cumulatif, ni répliqué ni propre au poste.
     reproducedTables: ['sync_station_event_ranges'],
     // Cache des pièces jointes des copies de réunion (`sync.fetchCopyAttachment`, REP-20261009-2230 §4) : propre
     // au poste, récupérable à la demande — jamais transporté par la synchronisation (état, réalignement). Une
     // sauvegarde ou un export de l'espace le porte comme le reste de `files/` (même règle que `recordings`).
-    stationFileDirs: ['.copies'],
+    // Fichiers du dossier de récupération (`files/recovery/<entrée>/`, T1c) : propres au poste, même règle ; aucune ligne
+    // ne les rattache à un projet (colonne `origin_project_id`) : toujours reportés entiers au réalignement.
+    stationFileDirs: ['.copies', RECOVERY_DIR],
   },
   /** Portée (R-48, lot L0) : relevé cumulatif de tout l'espace, gardé partout (lu par le contrôle d'intégrité). */
   tableScopes: { sync_station_event_ranges: { kind: 'workspace' } },

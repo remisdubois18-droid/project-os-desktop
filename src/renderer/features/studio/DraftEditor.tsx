@@ -11,6 +11,7 @@ import type { Issue } from '../../../core/contracts/errors';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import type { BindingIssue } from '../../../core/contracts/api/documents';
 import { canonicalJson } from '../../../core/domain/canonical';
+import { isLibraryKey } from '../../../core/studio/library';
 import { simulateMethod, type SimulationReport } from '../../../core/studio/simulation';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -211,6 +212,11 @@ export function DraftEditor({
   const record = useQuery(() => call('methods.get', { key: methodKey, version }), [methodKey, version], () => false);
   const [def, setDef] = useState<MethodDefinition | null>(null);
   const [saved, setSaved] = useState<string>('');
+  // stu-T5a : empreinte du brouillon tel qu'il a été lu ou enregistré ici ; envoyée à l'enregistrement (jamais d'écrasement
+  // silencieux d'une modification faite ailleurs entre-temps).
+  const [baseChecksum, setBaseChecksum] = useState<string | null>(null);
+  const [conflict, setConflict] = useState<MethodVersionRecord | null>(null);
+  const [conflictError, setConflictError] = useState<ApiError | null>(null);
   const [tab, setTab] = useState<EditorTab>('general');
   const [typeIndex, setTypeIndex] = useState(0);
   const [workflowIndex, setWorkflowIndex] = useState(0);
@@ -242,6 +248,7 @@ export function DraftEditor({
     if (record.data && def === null) {
       setDef(record.data.definition);
       setSaved(canonicalJson(record.data.definition));
+      setBaseChecksum(record.data.checksum);
     }
   }, [record.data, def]);
 
@@ -304,27 +311,94 @@ export function DraftEditor({
     pendingFocus.current = t.ids.length > 0 ? t.ids : [`studio-tab-${t.tab}`];
   };
 
-  const save = async (): Promise<boolean> => {
+  /** Conflit (stu-T5a) : relit la version actuelle (soumise au droit de lecture) et ouvre le choix. */
+  const openConflict = async () => {
+    setConflictError(null);
+    try {
+      setConflict(await call('methods.get', { key: methodKey, version }));
+    } catch (e) {
+      setError(toApiError(e));
+    }
+  };
+
+  const save = async (base: string | null = baseChecksum): Promise<boolean> => {
     setBusy(true);
     setError(null);
+    setConflictError(null);
     try {
-      const r = await call('methods.updateDraft', { key: methodKey, version, definition: def });
+      const r = await call('methods.updateDraft', { key: methodKey, version, definition: def, ...(base ? { baseChecksum: base } : {}) });
       setSaved(canonicalJson(r.definition));
+      setBaseChecksum(r.checksum);
+      setConflict(null);
       toast.success('Brouillon enregistré');
       return true;
     } catch (e) {
-      setError(toApiError(e));
+      const err = toApiError(e);
+      if (err.code === 'CONFLICT') {
+        setPublishing(false);
+        await openConflict();
+      } else if (conflict) setConflictError(err);
+      else setError(err);
       return false;
     } finally {
       setBusy(false);
     }
   };
 
+  /**
+   * Avant de publier un brouillon sans modification locale : la version enregistrée est-elle encore celle que l'écran
+   * montre ? Sinon, le choix s'ouvre au lieu de publier une version jamais vue ici (relecture F2).
+   */
+  const unchangedElsewhere = async (): Promise<boolean> => {
+    if (!baseChecksum) return true;
+    const current = await call('methods.get', { key: methodKey, version });
+    if (current.checksum === baseChecksum) return true;
+    setPublishing(false);
+    setConflictError(null);
+    setConflict(current);
+    return false;
+  };
+
+  /** Conflit : garder la mienne (elle remplace l'autre, en connaissance de cause). */
+  const keepMine = () => void save(conflict?.checksum ?? null);
+  /** Conflit : prendre la version enregistrée ailleurs (mes modifications non enregistrées sont abandonnées). */
+  const takeTheirs = (message = 'Version enregistrée ailleurs reprise') => {
+    if (!conflict) return;
+    setDef(conflict.definition);
+    setSaved(canonicalJson(conflict.definition));
+    setBaseChecksum(conflict.checksum);
+    setConflict(null);
+    setConflictError(null);
+    toast.success(message);
+  };
+  /**
+   * Conflit : copier ma version dans un nouveau brouillon (version suivante de la même méthode), puis reprendre l'autre
+   * ici. Si l'écriture de la copie échoue, le brouillon tout juste créé est retiré (au mieux) : pas de brouillon orphelin.
+   */
+  const copyMine = async () => {
+    if (!conflict || !def) return;
+    setBusy(true);
+    setConflictError(null);
+    let fresh: MethodVersionRecord | null = null;
+    try {
+      fresh = await call('methods.createDraft', { from: { key: methodKey, version } });
+      await call('methods.updateDraft', { key: fresh.key, version: fresh.version, definition: def, baseChecksum: fresh.checksum });
+      takeTheirs(`Votre version est copiée dans le brouillon ${fresh.version} ; ce brouillon reprend l’autre version`);
+    } catch (e) {
+      if (fresh) await call('methods.deleteDraft', { key: fresh.key, version: fresh.version }).catch(() => undefined);
+      setConflictError(toApiError(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const publish = async () => {
-    if (dirty && !(await save())) return;
     setBusy(true);
     setError(null);
     try {
+      if (dirty) {
+        if (!(await save())) return;
+      } else if (!(await unchangedElsewhere())) return;
       const r = await call('methods.publish', { key: methodKey, version });
       toast.success(`Version ${r.version} publiée`);
       setPublishing(false);
@@ -338,7 +412,16 @@ export function DraftEditor({
 
   /** Ouvre la publication : enregistre d'abord le brouillon (l'impact documentaire porte sur la version enregistrée). */
   const openPublish = async () => {
-    if (dirty && !(await save())) return;
+    if (dirty) {
+      if (!(await save())) return;
+    } else {
+      try {
+        if (!(await unchangedElsewhere())) return;
+      } catch (e) {
+        setError(toApiError(e));
+        return;
+      }
+    }
     setImpact(null);
     setImpactError(null);
     setPublishing(true);
@@ -466,6 +549,54 @@ export function DraftEditor({
         )}
       </div>
 
+      {conflict && (
+        <Modal
+          title="Brouillon modifié ailleurs"
+          onClose={() => setConflict(null)}
+          footer={
+            <>
+              <Button onClick={() => setConflict(null)}>Décider plus tard</Button>
+              <Button disabled={busy} onClick={() => takeTheirs()}>
+                Prendre l’autre version
+              </Button>
+              {!isLibraryKey(methodKey) && (
+                <Button disabled={busy} onClick={() => void copyMine()}>
+                  Copier la mienne dans un nouveau brouillon
+                </Button>
+              )}
+              <Button variant="primary" disabled={busy} onClick={keepMine}>
+                Garder la mienne
+              </Button>
+            </>
+          }
+        >
+          <div data-testid="draft-conflict">
+            <ErrorBanner error={conflictError} />
+            <p>
+              Ce brouillon a été enregistré ailleurs depuis que vous l’avez ouvert. Rien n’a été écrasé : choisissez quelle version
+              garder.
+            </p>
+            <ul>
+              <li>
+                <strong>Garder la mienne</strong> : vos modifications remplacent l’autre version.
+              </li>
+              <li>
+                <strong>Prendre l’autre version</strong> : vos modifications non enregistrées sont abandonnées.
+              </li>
+              {!isLibraryKey(methodKey) && (
+                <li>
+                  <strong>Copier la mienne dans un nouveau brouillon</strong> : vos modifications vont dans la version suivante de
+                  cette méthode ; le brouillon ouvert ici reprend l’autre version.
+                </li>
+              )}
+              <li>
+                <strong>Décider plus tard</strong> : vos modifications restent à l’écran ; le choix reviendra au prochain
+                enregistrement.
+              </li>
+            </ul>
+          </div>
+        </Modal>
+      )}
       {publishing && (
         <PublishDialog def={def} issues={issues} report={report} impact={impact} impactError={impactError} busy={busy} error={error} onCancel={() => setPublishing(false)} onConfirm={() => void publish()} />
       )}
