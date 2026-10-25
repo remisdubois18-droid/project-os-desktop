@@ -22,7 +22,16 @@ export type MethodValidation =
   | { ok: true; definition: MethodDefinition; issues: [] }
   | { ok: false; definition: MethodDefinition | null; issues: Issue[] };
 
-export function validateMethodDefinition(input: unknown): MethodValidation {
+export interface ValidationOptions {
+  /**
+   * N'exige pas que les types, champs et états cités par une condition « objets liés » existent dans la méthode.
+   * Réservé au contrôle d'un élément de pack isolé (`packs/format.ts`) : le type lié y est absent par construction.
+   * Les citations sont vérifiées à l'insertion dans un brouillon réel (validation complète, sans cette option).
+   */
+  skipLinkedCitations?: boolean;
+}
+
+export function validateMethodDefinition(input: unknown, options: ValidationOptions = {}): MethodValidation {
   const parsed = MethodDefinitionSchema.safeParse(input);
   if (!parsed.success) {
     return {
@@ -31,7 +40,7 @@ export function validateMethodDefinition(input: unknown): MethodValidation {
       issues: parsed.error.issues.map((i) => ({ path: i.path.map(String).join('.'), message: i.message })),
     };
   }
-  const issues = crossCheck(parsed.data);
+  const issues = crossCheck(parsed.data, options);
   return issues.length === 0
     ? { ok: true, definition: parsed.data, issues: [] }
     : { ok: false, definition: parsed.data, issues };
@@ -110,9 +119,6 @@ function lookups(expr: Expression): Extract<Expression, { op: 'lookup' }>[] {
   }
 }
 
-/** Clé de la méthode d'essai où `packs/format.ts` contrôle un élément de pack isolé. */
-const PACK_PROBE_KEY = 'pack.essai';
-
 /** Conditions `linked` d'une condition (en descendant dans all / any / not). */
 function linkedIn(c: Condition): LinkedCondition[] {
   switch (c.op) {
@@ -156,9 +162,6 @@ function forbidLinked(conds: Condition[], where: string, path: string, issues: I
 
 /** Type, lien ou champ de référence, états : tout ce que cite une condition `linked` de transition doit exister. */
 function checkLinked(c: LinkedCondition, def: MethodDefinition, path: string, issues: Issue[]) {
-  // Un élément de pack est contrôlé seul (`packs/format.ts`, méthode d'essai) : le type lié y est absent par construction.
-  // Les citations sont vérifiées à l'insertion dans un brouillon réel (`insertWorkflow` → validation complète).
-  if (def.key === PACK_PROBE_KEY) return;
   const type = def.objectTypes.find((t) => t.key === c.typeKey);
   if (!type) {
     issues.push({ path, message: `La condition sur les objets liés cite un type inconnu : ${c.typeKey}.` });
@@ -245,7 +248,7 @@ function checkType(t: ObjectTypeDef, i: number, def: MethodDefinition, typeKeys:
   });
 }
 
-function crossCheck(def: MethodDefinition): Issue[] {
+function crossCheck(def: MethodDefinition, options: ValidationOptions): Issue[] {
   const issues: Issue[] = [];
   const typeKeys = new Set(def.objectTypes.map((t) => t.key));
 
@@ -291,7 +294,7 @@ function crossCheck(def: MethodDefinition): Issue[] {
       const scope = t.typeKeys ? users.filter((u) => t.typeKeys!.includes(u.key)) : users;
       const knownFields = new Set(['title', 'state', 'category', ...scope.flatMap((u) => u.fields.map((f) => f.key))]);
       for (const c of t.conditions ?? []) {
-        for (const l of linkedIn(c)) checkLinked(l, def, `${tp}.conditions`, issues);
+        if (!options.skipLinkedCitations) for (const l of linkedIn(c)) checkLinked(l, def, `${tp}.conditions`, issues);
         for (const field of conditionFields(c)) {
           if (!knownFields.has(field)) issues.push({ path: `${tp}.conditions`, message: `La condition utilise un champ inconnu : ${field}.` });
         }

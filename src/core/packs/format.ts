@@ -161,7 +161,7 @@ function refStubs(fields: FieldDef[], taken: string[]): ObjectTypeDef[] {
 /** Problèmes d'un workflow du pack, contrôlé seul avec ses champs (validation du noyau). */
 export function workflowElementIssues(el: WorkflowElement): Issue[] {
   const type: ObjectTypeDef = { key: 'element', label: 'Élément', pluralLabel: 'Éléments', refPrefix: 'E', traits: [], fields: el.fields, workflow: el.workflow.key };
-  return validateMethodDefinition(probeMethod([type, ...refStubs(el.fields, ['element'])], [el.workflow])).issues;
+  return validateMethodDefinition(probeMethod([type, ...refStubs(el.fields, ['element'])], [el.workflow]), { skipLinkedCitations: true }).issues;
 }
 
 /** Problèmes d'un formulaire du pack, contrôlé seul avec ses champs (validation du noyau). */
