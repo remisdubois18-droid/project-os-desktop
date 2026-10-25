@@ -2,7 +2,7 @@
 
 Cas d’usage : UC-07 à UC-14. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `afef7f9`) ; exception, ligne UC-08 : limites tirées de `DECISIONS.md` des 2026-10-18 et 2026-10-19, citées dans la cellule |
+| Fonction | État (source : `STATUS.md`, commit `afef7f9` ; lignes des tranches STU : réponses de la coordination citées dans la cellule) ; exception, ligne UC-08 : limites tirées de `DECISIONS.md` des 2026-10-18 et 2026-10-19, citées dans la cellule |
 |---|---|
 | Catalogue des méthodes, copie, nouvelle méthode | Vérifié sous Linux (e2e `studio.spec.ts`) |
 | Types d’objets, champs, relations — UC-07 | Vérifié sous Linux (e2e `studio.spec.ts`) |
@@ -14,8 +14,8 @@ Cas d’usage : UC-07 à UC-14. [Retour au sommaire](README.md)
 | Packs d’éléments (workflows, formulaires) — UC-13 | Vérifié sous Linux (e2e `packs.spec.ts`) ; dernière relance levée selon `STATUS.md` (« relance 5 intégrée le 2026-09-30 (levée) ») ; **limites** : « aucune e2e n’installe une vraie extension qui apporte un pack (MC11-G-3) » ; « chemin absolu du fichier encore écrit dans l’historique d’un import fait par la personne (MC11-G-2, relance de G) » |
 | Blocs de modules Risques, Budget, Réunions | Vérifié sous Linux (e2e `studio-2.spec.ts`) |
 | Migration d’un projet vers une nouvelle version — UC-14 | Vérifié sous Linux (e2e `migration.spec.ts`) |
-| Passage d’un projet à une copie de sa méthode — UC-14 (stu-T4) | Branche STU, non intégrée ; e2e `stu-migration-copie.spec.ts` sous Linux |
-| Brouillon modifié ailleurs : jamais écrasé en silence, choix proposé (stu-T5a, sur un poste) | Branche STU, non intégrée ; e2e `stu-brouillon-conflit.spec.ts` sous Linux (l’écriture « ailleurs » y est simulée : sur un poste, aucun parcours ne modifie aujourd’hui un brouillon ouvert) ; **limite** : entre deux PC, aucun choix n’est proposé et les deux PC peuvent garder des versions différentes du brouillon |
+| Passage d’un projet à une copie de sa méthode — UC-14 (stu-T4) | Intégré le 2026-10-25, non fini (REP-20261025-POINT-0534 : modèles de documents de l’ancienne méthode, STU-5 b ; droit « voir tout le projet » non exigé, STU-19) ; e2e `stu-migration-copie.spec.ts` sous Linux ; reprise du tableau de bord personnel (stu-T4-c) : branche STU, non intégrée |
+| Brouillon modifié ailleurs : jamais écrasé en silence, choix proposé (stu-T5a, sur un poste) | Intégré le 2026-10-25 (REP-20261025-POINT-0534) ; e2e `stu-brouillon-conflit.spec.ts` sous Linux (l’écriture « ailleurs » y est simulée : sur un poste, aucun parcours ne modifie aujourd’hui un brouillon ouvert) ; **limite** : entre deux PC, aucun choix n’est proposé et les deux PC peuvent garder des versions différentes du brouillon |
 | Garde de sortie du Studio (brouillon modifié : confirmation avant de quitter, nouveau clic sur **Méthodes** = retour au catalogue) | `STATUS.md`, paragraphe sur l’ergonomie : « Studio branché sur la garde de sortie … non vérifié sous Windows » |
 
 Une **méthode** décrit ce que contient un projet : types d’éléments (actions, décisions, risques…), champs,
@@ -40,7 +40,7 @@ La zone « Validation de la méthode » signale les erreurs en continu ; cliquer
 
 ## Méthodes prêtes à l’emploi
 
-> Chantier STU, tranches stu-T3a et stu-T3b : sur la branche du chantier, non intégrées. Essais automatiques sous Linux
+> Chantier STU, tranches stu-T3a et stu-T3b : intégrées (2026-10-24 et 2026-10-25). Essais automatiques sous Linux
 > (`stu-bibliotheque`) ; jamais essayé par une personne ni sous Windows.
 
 **Méthodes prêtes à l’emploi…** (en haut du catalogue) présente des méthodes complètes, inspirées des approches les plus
@@ -58,7 +58,7 @@ texte et ne sont ni affiliées ni approuvées.
 
 ## Éléments de départ
 
-> Chantier STU, tranche stu-T7 : sur la branche du chantier, non intégrée. Essais automatiques sous Linux (`stu-depart`) ;
+> Chantier STU, tranche stu-T7 : intégrée le 2026-10-25. Essais automatiques sous Linux (`stu-depart`) ;
 > jamais essayé par une personne ni sous Windows.
 
 Une méthode peut proposer des **éléments de départ** : documents à rédiger, premières actions, première réunion… À la création
@@ -199,7 +199,7 @@ tant que le projet n’a pas été modifié depuis.
 
 ### Passer à une copie de sa méthode
 
-> Chantier STU, tranche stu-T4 : sur la branche du chantier, non intégrée. Essais automatiques sous Linux
+> Chantier STU, tranche stu-T4 : intégrée le 2026-10-25 ; reprise du tableau de bord (stu-T4-c) sur la branche du chantier. Essais automatiques sous Linux
 > (`stu-migration-copie`) ; jamais essayé par une personne ni sous Windows.
 
 Un projet peut passer à une **copie** de sa méthode faite dans l’espace (par exemple une copie de la Méthode simple
@@ -207,7 +207,13 @@ retouchée pour votre organisation). Dans **Fiche projet**, la section **Changer
 les copies qui en descendent, même par copies successives ; **Examiner le passage à « … »** montre le même impact
 qu’une migration, puis **Passer à « … »** l’applique. Les éléments, leurs valeurs et leur historique sont gardés ;
 l’historique des migrations nomme les deux méthodes. **Annuler la migration** rend la méthode, la version et la phase
-d’origine tant que rien n’a changé. Un projet ne passe jamais à une méthode sans lien avec la sienne, ni de la copie
+d’origine tant que rien n’a changé. Si vous aviez personnalisé le tableau de bord de la méthode d’origine et
+qu’aucun projet n’utilise encore la copie, votre disposition est reprise pour la copie (l’examen l’annonce ; vos projets de
+la méthode d’origine gardent la leur) et un bandeau invite à la revoir ; une annulation du passage ne la retire pas
+(**Revenir à la méthode** dans le tableau de bord le fait). Sur un poste en mode « poste », la disposition reprise reste sur ce
+poste. Un projet ne passe jamais à une méthode sans lien avec la sienne, ni de la copie
 vers la méthode d’origine autrement que par cette annulation. Limites : les modèles de documents de l’ancienne méthode
 ne servent plus au projet (l’écran le dit) ; une copie importée d’un autre espace n’est pas proposée ; en équipe, le
-point de synchronisation doit être mis à jour avant les postes.
+point de synchronisation doit être mis à jour avant les postes ; seule la disposition du tableau de bord de la personne
+qui fait le passage est reprise (les autres comptes retrouvent celui de la méthode sur ce projet) ; le droit « voir tout le
+projet » n’est pas encore exigé pour changer de méthode (demande STU-19, confiée à PIL).
