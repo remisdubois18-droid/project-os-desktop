@@ -24,6 +24,7 @@ import { Badge, Button, ErrorBanner, FormField, Spinner } from '../../components
 import { DELIMITER_LABELS } from '../../../core/imports/csv';
 import { latestPublishedMethods } from '../projects/method-choices';
 import { BatchReport } from './BatchReport';
+import { SavedMappingBar } from './SavedMappingBar';
 
 export const STATUS_LABELS: Record<ImportRowStatus, string> = {
   create: 'À créer',
@@ -266,7 +267,7 @@ export function ImportWizard({ fixedProjectId, onFinished, onOpenProject }: { fi
         </form>
       )}
       {step === 'mapping' && preview && (
-        <MappingStep preview={preview} settings={settings} busy={busy} onChange={(s) => void analyse(s)} onBack={() => setStep('source')} onNext={() => (preview.source.format === 'accdb' || preview.source.format === 'odb') ? void analyse({ ...settings, mapping: preview.columns.map((c) => c.target) }, 'preview') : setStep('preview')} />
+        <MappingStep preview={preview} settings={settings} busy={busy} saved={{ target, sourcePath, typeKey: selectedType }} onChange={(s) => void analyse(s)} onBack={() => setStep('source')} onNext={() => (preview.source.format === 'accdb' || preview.source.format === 'odb') ? void analyse({ ...settings, mapping: preview.columns.map((c) => c.target) }, 'preview') : setStep('preview')} />
       )}
       {step === 'preview' && preview && (
         <PreviewStep preview={preview} settings={settings} busy={busy} onChange={(s) => void analyse(s)} onBack={() => setStep('mapping')} onConfirm={(confirmDecisionsTaken) => void execute(confirmDecisionsTaken)} />
@@ -396,6 +397,7 @@ function MappingStep({
   preview,
   settings,
   busy,
+  saved,
   onChange,
   onBack,
   onNext,
@@ -403,6 +405,7 @@ function MappingStep({
   preview: ImportPreview;
   settings: ImportSettings;
   busy: boolean;
+  saved: { target: ImportTarget | null; sourcePath: string; typeKey: string };
   onChange: (s: ImportSettings) => void;
   onBack: () => void;
   onNext: () => void;
@@ -426,6 +429,7 @@ function MappingStep({
       <h2 id="imports-mapping-title">2. Correspondances</h2>
       <SourceSummary preview={preview} settings={settings} onChange={onChange} />
       <Problems problems={preview.problems} />
+      <SavedMappingBar preview={preview} settings={settings} busy={busy} target={saved.target} sourcePath={saved.sourcePath} typeKey={saved.typeKey} onApply={onChange} />
       <div className="table-wrap">
         <table className="table imports-columns">
           <caption className="sr-only">Correspondance des colonnes du fichier</caption>

@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/p4a-budget` (depuis `claude/scr-integration`)
 - **UC** : UC-06, UC-18
-- **État** : actif — lancé le 2026-10-25 par ORCH (vague 13)
+- **État** : réalisé, en attente d'intégration — lancé le 2026-10-25 par ORCH (vague 13)
 - **Source** : `CADRAGE_P4-BUDGET.md` + `REVUE_P4-BUDGET.md` ; RC-13
 - **Estimation** [H] : 3-5 h d'agent.
 
@@ -38,6 +38,8 @@ Décision de coordination (non bloquante) : table dédiée `import_mappings` (re
 ## Journal
 
 2026-10-25 — Fiche écrite par ORCH (moment A ; mission corrigée par la contre-revue indépendante lorsqu'elle existe). Passages accordés (P-6) sur les fichiers de chantiers à l'arrêt ; P1a, P3a, P8a sont intégrées dans `claude/scr-integration` ; COM-1a est en cours et partage `catalog.ts`, `CONTRACTS.md`, `migrations-frozen.test.ts` : modifications en ajout seulement, la coordination résout les conflits d'ajout.
+
+2026-10-25 — Réalisé : `imports.0002_saved_mappings`, `imports.mappings.list/save/delete`, barre « Enregistrer sous… / Appliquer… », essais unitaire (9), intégration (7, dont XLSX) et e2e (1) verts ; typecheck et `lint:boundaries` conformes. `access/service.ts` non modifié (inutile). Échec connu `tests/unit/access.test.ts` (66 > 65) identique avant mon changement, non corrigé.
 
 ## Demandes au coordinateur
 

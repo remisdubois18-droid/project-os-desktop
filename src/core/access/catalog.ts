@@ -365,6 +365,9 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'imports.exportReport': r('Exporter le rapport d’un import', 'imports', entity()),
   'imports.scanDocuments': r('Examiner un dossier de documents', 'imports', project(), { sources: ['directory'] }),
   'imports.recordDocuments': w('Enregistrer des documents importés', 'imports', project()),
+  'imports.mappings.list': r('Lister les correspondances d’import enregistrées', 'imports', project()),
+  'imports.mappings.save': w('Enregistrer une correspondance d’import', 'imports', project()),
+  'imports.mappings.delete': w('Supprimer une correspondance d’import enregistrée', 'imports', project()),
 
   /* ---------------------------------------------------------------- Extensions */
   'extensions.inspect': r('Examiner une extension', 'extensions', WS, { sources: ['path'] }),
