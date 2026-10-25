@@ -119,3 +119,21 @@ SCR-A5 (export : pièce jointe + chemin choisi) lancée.
 ## A5 intégrée, A2b lancée (2026-10-25, ~13:20Z)
 
 SCR-A5 (0,78 $) livrée et fusionnée. Vérifié par ORCH : typecheck propre, lint:boundaries conforme, 61 essais ciblés verts. Limites de la session : DOCX/PDF non faits ; rangement exige « Modifier » ; deux rangements simultanés pourraient créer deux pièces ; **écran non essayé dans l'application assemblée**. SCR-A2b (crochet après transition, brouillon serveur à la clôture) lancée.
+
+## Bilan du lot séance + compte rendu (2026-10-25, ~13:45Z)
+
+Assemblage final : branche `claude/scr-integration` (A1, A1b, A2, A2b, A3, A4, A5 fusionnées, sans conflit). **Vérifié par ORCH** sur cet assemblage : `npm run typecheck` propre, `lint:boundaries` conforme, 60 fichiers d'essais (essais SCR, réunions, invités, items, toute la synchronisation) : 593 verts, 5 échecs attendus (déjà marqués), 1 ignoré. **Non fait** : suite complète (6 000+ essais), e2e, essai des écrans dans l'application assemblée, essai sur deux postes réels.
+
+| Session | Rôle | Coût |
+|---|---|---|
+| SCR-A1 | condition « objets liés » | 1,41 $ |
+| SCR-A3 | section de compte rendu par type | 0,70 $ |
+| SCR-A4 | empreinte de la source, refus si changée | 0,60 $ |
+| SCR-A1b | validation, tableur, contrat | 1,03 $ |
+| SCR-A2 | contrôle des présences à la clôture | 0,92 $ |
+| SCR-A5 | export (pièce jointe + chemin choisi) | 0,78 $ |
+| SCR-A2b (analyse) | arrêt avant code, demande de périmètre | 0,39 $ |
+| SCR-A2b (reprise) | crochet après transition, brouillon à la clôture | 0,61 $ |
+| **Total** | 8 sessions | **≈ 6,44 $** |
+
+Décisions restantes pour le propriétaire : (1) droits de la condition « objets liés » (choix actuel : les objets illisibles pour le compte comptent) ; (2) fusion de `claude/scr-integration` vers la branche d'assemblage `claude/cool-curie-c6snmd` ; (3) DOCX/PDF (reporté) ; (4) console de séance, diapositives, pack de méthode DSI ; (5) `format.ts` à traiter par UC10 (signalé par A1b) ; (6) rappel : les passages accordés sur les fichiers de DATA, CF, K, R, U, G sont à signaler à leur reprise.
