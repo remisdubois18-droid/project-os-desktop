@@ -402,7 +402,11 @@ export interface ConnectorFieldChange {
   target: string;
   label: string;
   master: ConnectorMaster;
-  /** Valeurs affichées : dernier état synchronisé (`null` = aucun), Project OS, fichier, résultat. */
+  /**
+   * Valeurs affichées : dernier état synchronisé (`null` = aucun), Project OS, fichier, résultat. Source entrante (D-CF-12 ;
+   * tranche CF-Ta, additif) : `base` vaut toujours `null` à l'analyse, même après une synchronisation, et signifie alors
+   * « non conservé » (la base des liens n'est gardée qu'en empreinte, jamais montrée).
+   */
   base: string | null;
   project: string;
   file: string;
@@ -548,6 +552,14 @@ export interface ConnectorSyncDetail extends ConnectorSync {
   /** Lignes telles qu'analysées et appliquées (changements, conflits et choix, erreurs). */
   rows: ConnectorSyncRow[];
   warnings: string[];
+  /**
+   * Source entrante (D-CF-12 ; tranche CF-Ta de la fiche `connecteurs-familles`, additif) : aucune valeur reçue n'est
+   * gardée dans la trace, réussie ou échouée — titres remplacés par l'identifiant distant (ou vides), `state` (dernier
+   * état du flux de travail) `null`, avertissements des lignes retirés, erreurs remplacées par leur nombre ; dans chaque
+   * changement, `base` `null`, `project`, `file`, `result` vides (« non conservé ») et la note d'un changement `error`
+   * remplacée ; restent le champ, le sens et l'issue. Absent : trace ordinaire (tableur, agenda).
+   */
+  valuesWithheld?: true;
 }
 
 export interface ConnectorInspection {

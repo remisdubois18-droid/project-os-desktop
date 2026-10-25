@@ -90,6 +90,11 @@ function fieldChanges(fromDefs: FieldDef[], toDefs: FieldDef[], typeKey: string 
   return changes;
 }
 
+/** Désignation de la cible dans un message : la version (même méthode) ou la méthode et sa version (copie, stu-T4). */
+function targetLabel(from: MethodDefinition, to: MethodDefinition): string {
+  return to.key === from.key ? `la version ${to.version}` : `la méthode « ${to.name} » v${to.version}`;
+}
+
 export function planMethodMigration(input: {
   projectId: string;
   from: MethodDefinition;
@@ -114,7 +119,7 @@ export function planMethodMigration(input: {
     const itemCount = items.filter((i) => i.typeKey === key).length;
     const change = a && b ? 'kept' : b ? 'added' : 'removed';
     if (change === 'removed' && itemCount > 0) {
-      blocking.push(`Le type « ${a!.label} » n’existe plus dans la version ${to.version} alors que ${itemCount} élément(s) l’utilisent.`);
+      blocking.push(`Le type « ${a!.label} » n’existe plus dans ${targetLabel(from, to)} alors que ${itemCount} élément(s) l’utilisent.`);
     }
     return { typeKey: key, label: (b ?? a)!.label, change, itemCount };
   });
@@ -128,7 +133,7 @@ export function planMethodMigration(input: {
 
   if (input.currentPhase && to.phases.length > 0 && !to.phases.some((p) => p.key === input.currentPhase)) {
     const label = from.phases.find((p) => p.key === input.currentPhase)?.label ?? input.currentPhase;
-    blocking.push(`La phase courante « ${label} » n’existe plus dans la version ${to.version}.`);
+    blocking.push(`La phase courante « ${label} » n’existe plus dans ${targetLabel(from, to)}.`);
   }
   for (const item of items) {
     if (item.phase && !to.phases.some((p) => p.key === item.phase)) dataLoss.push({ itemId: item.id, ref: item.ref, field: 'phase', value: item.phase });

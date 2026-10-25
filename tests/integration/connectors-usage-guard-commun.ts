@@ -9,10 +9,13 @@
  * Option `rest` (tranche CF1a) : démarre aussi le serveur REST simulé (profil générique) à côté du serveur WebDAV, le rend
  * en `g.rest`, le remet à zéro avant chaque essai, et `expectRefusedEverywhere` exige alors aussi son journal vide. Sans
  * elle, rien ne change pour les fichiers qui l'emploient (`connectors-rest.test.ts` l'emploie).
+ * Option `secrets` (tranche CF-Ta) : coffre racine du poste donné à l'application (`BackendAppOptions.secrets`), créé avant
+ * chaque essai ; `g.secrets` est toujours la vue du coffre du module `connectors` (clés `connectors/…`).
  */
 import { afterAll, afterEach, beforeAll, beforeEach, expect } from 'vitest';
 import { join } from 'node:path';
 import type { BackendApp } from '../../src/backend/app/backend-app';
+import type { SecretStore } from '../../src/backend/app/secrets';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import { ConnectorService } from '../../src/backend/modules/connectors/service';
 import type { UsageContext } from '../../src/backend/modules/connectors/usable';
@@ -43,6 +46,8 @@ export interface GuardEnv {
   env: TestEnv;
   app: BackendApp;
   access: ModuleContext;
+  /** Vue du coffre du module `connectors` (clés `connectors/…`), celle que reçoit son service. */
+  secrets: SecretStore;
   projectId: string;
 }
 
@@ -74,8 +79,9 @@ function withUsage(m: BackendModule, usage: UsageContext): BackendModule {
  * Inscrit les crochets de l'essai et rend l'environnement courant (serveur commun, espace neuf à chaque essai).
  * `usage` : accès de la règle d'usage au catalogue, à la place de celui de la version (`usageContextFor(session)`).
  * `rest` : serveur REST simulé démarré aussi (`g.rest`).
+ * `secrets` : coffre racine du poste, créé avant chaque essai (sinon celui de l'application d'essai, en mémoire).
  */
-export function useGuardEnvironment(options: { usage?: UsageContext; rest?: boolean } = {}): GuardEnv {
+export function useGuardEnvironment(options: { usage?: UsageContext; rest?: boolean; secrets?: () => SecretStore } = {}): GuardEnv {
   const g = {} as GuardEnv;
   const contexts = new Map<string, ModuleContext>();
   beforeAll(async () => {
@@ -94,12 +100,14 @@ export function useGuardEnvironment(options: { usage?: UsageContext; rest?: bool
     g.env = testEnv();
     contexts.clear();
     g.app = g.env.makeApp({
+      ...(options.secrets ? { secrets: options.secrets() } : {}),
       modules: BACKEND_MODULES.map((m) => (options.usage && m.id === 'connectors' ? withUsage(m, options.usage) : m)).map((m) =>
         m.createHandlers ? { ...m, createHandlers: (ctx) => (contexts.set(m.id, ctx), m.createHandlers!(ctx)) } : m,
       ),
     });
     await g.app.call('workspace.create', { directory: join(g.env.workspacesDir, 'ws'), name: 'Essai de la règle d’usage' });
     g.access = contexts.get('access')!;
+    g.secrets = contexts.get('connectors')!.secrets;
     g.projectId = (await g.app.call('projects.create', { name: 'Projet fictif', methodKey: 'builtin.simple' })).id;
   });
   afterEach(() => g.env.cleanup());

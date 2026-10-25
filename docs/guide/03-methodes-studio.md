@@ -14,6 +14,8 @@ Cas d’usage : UC-07 à UC-14. [Retour au sommaire](README.md)
 | Packs d’éléments (workflows, formulaires) — UC-13 | Vérifié sous Linux (e2e `packs.spec.ts`) ; dernière relance levée selon `STATUS.md` (« relance 5 intégrée le 2026-09-30 (levée) ») ; **limites** : « aucune e2e n’installe une vraie extension qui apporte un pack (MC11-G-3) » ; « chemin absolu du fichier encore écrit dans l’historique d’un import fait par la personne (MC11-G-2, relance de G) » |
 | Blocs de modules Risques, Budget, Réunions | Vérifié sous Linux (e2e `studio-2.spec.ts`) |
 | Migration d’un projet vers une nouvelle version — UC-14 | Vérifié sous Linux (e2e `migration.spec.ts`) |
+| Passage d’un projet à une copie de sa méthode — UC-14 (stu-T4) | Branche STU, non intégrée ; e2e `stu-migration-copie.spec.ts` sous Linux |
+| Brouillon modifié ailleurs : jamais écrasé en silence, choix proposé (stu-T5a, sur un poste) | Branche STU, non intégrée ; e2e `stu-brouillon-conflit.spec.ts` sous Linux (l’écriture « ailleurs » y est simulée : sur un poste, aucun parcours ne modifie aujourd’hui un brouillon ouvert) ; **limite** : entre deux PC, aucun choix n’est proposé et les deux PC peuvent garder des versions différentes du brouillon |
 | Garde de sortie du Studio (brouillon modifié : confirmation avant de quitter, nouveau clic sur **Méthodes** = retour au catalogue) | `STATUS.md`, paragraphe sur l’ergonomie : « Studio branché sur la garde de sortie … non vérifié sous Windows » |
 
 Une **méthode** décrit ce que contient un projet : types d’éléments (actions, décisions, risques…), champs,
@@ -147,6 +149,18 @@ simulateur interactif montre, pour un exemple, quelles transitions sont autoris�
 **Enregistrer le brouillon**, puis **Publier…** : la publication est **irréversible** et affiche la simulation et
 l’**impact sur les modèles de documents** (une correspondance cassée demande une confirmation explicite).
 
+Si le brouillon a été enregistré ailleurs depuis que vous l’avez ouvert, **Enregistrer le brouillon** et **Publier…**
+n’écrasent ni ne publient rien : la fenêtre **Brouillon modifié ailleurs** propose **Garder la mienne** (vos
+modifications remplacent l’autre version), **Prendre l’autre version** (vos modifications non enregistrées sont
+abandonnées), **Copier la mienne dans un nouveau brouillon** (vos modifications vont dans la version suivante de la
+méthode ; le brouillon ouvert reprend l’autre version) ou **Décider plus tard** (vos modifications restent à l’écran ; le
+choix revient au prochain enregistrement). C’est une protection : sur un même poste, aucun parcours ne modifie
+aujourd’hui un brouillon pendant qu’il est ouvert.
+
+**Limite entre deux PC** : si deux PC modifient le même brouillon puis se synchronisent, aucun choix n’est encore
+proposé et chacun peut garder une version différente du brouillon. Ne modifiez pas le même brouillon sur deux PC ; en
+cas de doute, faites-le publier depuis un seul PC.
+
 ![Impact avant publication](images/studio2-04-impact.webp)
 
 Après publication, les projets existants **restent sur leur version**. Une nouvelle version n’affecte que les
@@ -182,3 +196,18 @@ faire correspondre, valeurs perdues à confirmer, usages retirés (les élément
 
 **Migrer vers la version …** applique la migration, avec un instantané. **Annuler la migration** revient en arrière
 tant que le projet n’a pas été modifié depuis.
+
+### Passer à une copie de sa méthode
+
+> Chantier STU, tranche stu-T4 : sur la branche du chantier, non intégrée. Essais automatiques sous Linux
+> (`stu-migration-copie`) ; jamais essayé par une personne ni sous Windows.
+
+Un projet peut passer à une **copie** de sa méthode faite dans l’espace (par exemple une copie de la Méthode simple
+retouchée pour votre organisation). Dans **Fiche projet**, la section **Changer pour une copie de cette méthode** liste
+les copies qui en descendent, même par copies successives ; **Examiner le passage à « … »** montre le même impact
+qu’une migration, puis **Passer à « … »** l’applique. Les éléments, leurs valeurs et leur historique sont gardés ;
+l’historique des migrations nomme les deux méthodes. **Annuler la migration** rend la méthode, la version et la phase
+d’origine tant que rien n’a changé. Un projet ne passe jamais à une méthode sans lien avec la sienne, ni de la copie
+vers la méthode d’origine autrement que par cette annulation. Limites : les modèles de documents de l’ancienne méthode
+ne servent plus au projet (l’écran le dit) ; une copie importée d’un autre espace n’est pas proposée ; en équipe, le
+point de synchronisation doit être mis à jour avant les postes.

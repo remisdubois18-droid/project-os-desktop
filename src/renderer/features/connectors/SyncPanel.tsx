@@ -20,9 +20,10 @@ import type {
   ConnectorSyncRow,
   SyncChoices,
 } from '../../../core/contracts/api/connectors';
+import { SOURCE_REMOTE_KINDS } from '../../../core/contracts/api/connectors';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { Badge, Button, ErrorBanner, Spinner } from '../../components/ui';
-import { SYNC_DECISION_LABELS, SYNC_DIRECTION_LABELS, SYNC_MASTER_LABELS, SYNC_RESOLUTION_LABELS, SYNC_ROW_KIND_LABELS, SYNC_STATUS_LABELS, SYNC_STATUS_TONES } from './labels';
+import { SOURCE_MASTER_LABEL, SOURCE_RESOLUTION_LABELS, SYNC_DECISION_LABELS, SYNC_DIRECTION_LABELS, SYNC_MASTER_LABELS, SYNC_RESOLUTION_LABELS, SYNC_ROW_KIND_LABELS, SYNC_STATUS_LABELS, SYNC_STATUS_TONES } from './labels';
 import { nothingToDoMessage } from './pending-rows';
 import { CountsList } from './SyncHistory';
 import { TeamNotice } from './TeamNotice';
@@ -168,27 +169,7 @@ export function SyncPanel({ connection, onClose }: { connection: ConnectorSummar
               <input type="checkbox" checked={showUnchanged} onChange={(e) => setShowUnchanged(e.target.checked)} /> Afficher aussi les lignes inchangées
             </label>
           )}
-          {visible.length > 0 && (
-            <div className="table-wrap">
-              <table className="table connectors-rows">
-                <caption className="sr-only">Lignes analysées</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Ligne</th>
-                    <th scope="col">Objet</th>
-                    <th scope="col">État</th>
-                    <th scope="col">Changements</th>
-                    <th scope="col">Choix et messages</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {visible.map((r) => (
-                    <SyncRowView key={r.id} row={r} choices={choices} onResolve={resolve} onDecide={decide} incoming={incoming} />
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+          {visible.length > 0 && <SyncRowsTable connection={connection} rows={visible} choices={choices} onResolve={resolve} onDecide={decide} />}
           {analysis.decisionsTaken > 0 && (
             <label className="connectors-check connectors-decisions">
               <input type="checkbox" checked={confirmDecisions} onChange={(e) => setConfirmDecisions(e.target.checked)} />
@@ -228,14 +209,63 @@ export function NothingToDoNotice({ rows }: { rows: readonly ConnectorSyncRow[] 
   );
 }
 
-function SyncRowView({
+/**
+ * Ce qui est en face de Project OS dans l'analyse (tranche CF-Ta) : source entrante (transport `webdav` et genre de source,
+ * le test de `ConnectionForm.tsx`), agenda entrant, ou fichier (tableur local ou WebDAV, agenda CalDAV). Lu sur la
+ * connexion, jamais sur l'analyse (`analysis.source` manque quand la lecture de la source a échoué).
+ */
+export type SyncPeer = 'file' | 'calendar-incoming' | 'source';
+export function syncPeer(connection: Pick<ConnectorSummary, 'transport' | 'remote' | 'calendar'>): SyncPeer {
+  if (connection.transport === 'webdav' && (SOURCE_REMOTE_KINDS as readonly string[]).includes(connection.remote?.kind ?? '')) return 'source';
+  return connection.calendar?.direction === 'incoming' ? 'calendar-incoming' : 'file';
+}
+
+/** Tableau des lignes analysées ; l'état en face (`syncPeer`) est calculé ici et transmis à chaque ligne (tranche CF-Ta). */
+export function SyncRowsTable({
+  connection,
+  rows,
+  choices,
+  onResolve,
+  onDecide,
+}: {
+  connection: ConnectorSummary;
+  rows: readonly ConnectorSyncRow[];
+  choices: SyncChoices;
+  onResolve: (conflictId: string, r: ConnectorResolution) => void;
+  onDecide: (rowId: string, d: ConnectorRowDecision) => void;
+}) {
+  const peer = syncPeer(connection);
+  return (
+    <div className="table-wrap">
+      <table className="table connectors-rows">
+        <caption className="sr-only">Lignes analysées</caption>
+        <thead>
+          <tr>
+            <th scope="col">Ligne</th>
+            <th scope="col">Objet</th>
+            <th scope="col">État</th>
+            <th scope="col">Changements</th>
+            <th scope="col">Choix et messages</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <SyncRowView key={r.id} row={r} choices={choices} onResolve={onResolve} onDecide={onDecide} peer={peer} />
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export function SyncRowView({
   row,
   choices,
   onResolve,
   onDecide,
-  incoming,
+  peer,
 }: {
-  incoming: boolean;
+  peer: SyncPeer;
   row: ConnectorSyncRow;
   /** Choix faits (affichés tout de suite, avant le retour de la nouvelle analyse). */
   choices: SyncChoices;
@@ -243,6 +273,7 @@ function SyncRowView({
   onDecide: (rowId: string, d: ConnectorRowDecision) => void;
 }) {
   const name = row.ref ? `${row.ref} « ${row.title} »` : `« ${row.title} »`;
+  const source = peer === 'source';
   return (
     <tr
       className={row.status === 'error' ? 'connectors-row-error' : row.status === 'conflict' ? 'connectors-row-conflict' : undefined}
@@ -269,12 +300,12 @@ function SyncRowView({
             {row.changes.map((c) => (
               <div key={c.target}>
                 <dt>
-                  {c.label} <span className="muted">(maître : {SYNC_MASTER_LABELS[c.master]})</span>
+                  {c.label} <span className="muted">(maître : {source && c.master === 'file' ? SOURCE_MASTER_LABEL : SYNC_MASTER_LABELS[c.master]})</span>
                 </dt>
                 <dd>
                   {c.direction === 'conflict' ? (
                     <>
-                      dernier état « {c.base ?? ''} » ; Project OS « {c.project} » ; fichier « {c.file} »
+                      {source ? 'dernier état : non conservé' : `dernier état « ${c.base ?? ''} »`} ; Project OS « {c.project} » ; {source ? 'source' : 'fichier'} « {c.file} »
                     </>
                   ) : (
                     <>
@@ -290,9 +321,9 @@ function SyncRowView({
                       <legend>
                         Conflit sur « {c.label} » de {name}
                       </legend>
-                      {((incoming ? ['file', 'ignore'] : ['project', 'file', 'ignore']) as ConnectorResolution[]).map((r) => (
+                      {((peer !== 'file' ? ['file', 'ignore'] : ['project', 'file', 'ignore']) as ConnectorResolution[]).map((r) => (
                         <label key={r}>
-                          <input type="radio" name={c.conflictId!} checked={(choices.conflicts?.[c.conflictId!] ?? c.resolution) === r} onChange={() => onResolve(c.conflictId!, r)} /> {SYNC_RESOLUTION_LABELS[r]}
+                          <input type="radio" name={c.conflictId!} checked={(choices.conflicts?.[c.conflictId!] ?? c.resolution) === r} onChange={() => onResolve(c.conflictId!, r)} /> {source && r !== 'project' ? SOURCE_RESOLUTION_LABELS[r] : SYNC_RESOLUTION_LABELS[r]}
                         </label>
                       ))}
                     </fieldset>
