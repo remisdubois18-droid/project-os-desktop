@@ -112,6 +112,7 @@ export class WorkspaceManager {
       projectDataProbes: new Map(this.opts.modules.flatMap((m) => (m.hasProjectData ? [[m.id, m.hasProjectData.bind(m)] as const] : []))),
       viewColumnProviders: new Map(this.opts.modules.flatMap((m) => (m.viewColumnValues ? [[m.id, m.viewColumnValues.bind(m)] as const] : []))),
       itemTransitionHooks: new Map(this.opts.modules.flatMap((m) => (m.afterItemTransition ? [[m.id, m.afterItemTransition.bind(m)] as const] : []))),
+      projectCreateHooks: new Map(this.opts.modules.flatMap((m) => (m.afterProjectCreate ? [[m.id, m.afterProjectCreate.bind(m)] as const] : []))),
       ...(this.opts.clock ? { clock: this.opts.clock } : {}),
     });
     session.methods.installBuiltins();

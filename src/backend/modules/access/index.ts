@@ -74,6 +74,9 @@ function createAccessHandlers(ctx: ModuleContext): Handlers<keyof AccessApi & st
       return s.effective(s.isTeam() ? (s.currentAccount(profile().id)?.id ?? null) : null, p?.projectId, ctx.app.modules);
     },
     'access.projectReaderCount': (p) => svc().projectReaderCount(p.projectId),
+    'access.projectShares': (p) => svc().projectShares(p.projectId),
+    'access.shareProject': (p) => svc().shareProject(p),
+    'access.transferProjectOwner': (p) => svc().transferProjectOwner(p),
   };
 }
 
@@ -113,6 +116,8 @@ export const accessModule: BackendModule = {
     // À l'ouverture, l'acteur est le profil du poste ; en mode équipe, l'historique porte le compte choisi sur ce poste.
     accessService(session).syncActor(session.actor);
   },
+  /** Le créateur d'un projet en est le propriétaire (P1a, RC-16) ; sans effet hors équipe. */
+  afterProjectCreate: (session, e) => accessService(session).grantCreatorOwnership(e.project.id),
   guardApi: (ctx) => (call) => {
     const session = ctx.app.currentSession;
     if (!session || session.isClosed) return;
