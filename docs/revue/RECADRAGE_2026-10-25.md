@@ -39,6 +39,19 @@ C6, C7 (a) à (c) intégrés). **Jamais essayé sur deux vrais PC** (aucun maté
 **Connecteurs.** Demandés comme grosse partie, mais le plan de CF coûte à lui seul 40 à 80 % d'une semaine de quota [H] : il faut
 choisir les applications cibles avant toute reprise [O].
 
-## 3. Questions ouvertes
+## 3. Réponses complémentaires [D]
 
-Applications à connecter et sens des échanges ; communications à préparer ; formats de collage (voir les réponses ajoutées plus bas).
+| Id | Sujet | Réponse, mot pour mot |
+|---|---|---|
+| RC-8 | Applications à connecter | « alors c'est surout pour tous les logiciels lié a la gestion de projet, comme les kanban, planning, grantt, etc... fait moi la liste de tout ceux que tu trouves » |
+| RC-9 | Communications à préparer | « c'est au chef de projet de le définir il faut donc avoir un espace dédié ou l'utilisateur défini ceux qu'il veut, et on peut avoir des communication standard que tous les projets peuvent utiliser en exemple comme ceux que tu viens de me proposer mais il faut avoir le maximum » |
+| RC-10 | Formats de collage | « laisser le choix a l'utilisateur » |
+
+Lecture [C] : un espace « Communications » où le chef de projet définit ses propres communications (modèles qu'il compose) ; une
+bibliothèque de communications standard fournie en exemples, la plus large possible (point d'avancement, compte rendu, demande de
+décision, relance et alerte, etc.) ; le format de sortie (mail, Teams, Word, texte brut) est choisi par l'utilisateur au moment de
+copier. Liste des outils de gestion de projet : `docs/conception/CONNECTEURS_GESTION_DE_PROJET_2026-10-25.md`.
+
+## 4. Questions ouvertes
+
+Outils à connecter en premier (parmi la liste) ; ordre de reprise des travaux (voir `docs/chantiers/README.md`).
