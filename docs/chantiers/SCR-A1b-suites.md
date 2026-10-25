@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/scr-a1b-suites` (depuis `claude/scr-integration`)
 - **UC** : UC-10
-- **État** : actif — lancé le 2026-10-25 par ORCH
+- **État** : livré sur la branche, en attente d'intégration (2026-10-25) — voir Journal et Demandes au coordinateur
 - **Source** : « Demandes au coordinateur » de `docs/chantiers/SCR-A1-condition-objets-lies.md` (demandes 1 à 4), reprises ici en un petit chantier.
 - **Estimation** [H] : 60-100 lignes, 1 h.
 
@@ -29,10 +29,16 @@ Question laissée au propriétaire, ne pas trancher : droits — les objets lié
 ## Journal
 
 2026-10-25 — Fiche écrite par ORCH. `connectors/service.ts` : passage accordé (CF en arrêt général, appel à `planSheetSync` seulement).
+2026-10-25 — `method-validation.ts` : validation de `linked` (type, champ `reference`, états, champ `filled`, `count` ≥ 1) dans les transitions ; refus hors transition (contrôles, prérequis de jalon/clôture, formules `if`).
+2026-10-25 — `connectors/service.ts` : un seul ajout, `projectLinks: this.s.links.list({ projectId })` à l'appel de `planSheetSync`.
+2026-10-25 — `docs/CONTRACTS.md` : entrée au journal (additif, `formatVersion` inchangé).
+2026-10-25 — `remap.ts` et `condition-builder.ts` : aucun changement nécessaire (clés du type lié conservées) ; essai d'export/lecture/remappage de pack dans `tests/unit/method-validation-linked.test.ts`.
+2026-10-25 — Essais : `tests/unit/method-validation-linked.test.ts` (4), `tests/integration/scr-a1b-linked-sheet.test.ts` (1, échoue sans le correctif de `service.ts`). Relecture adversariale faite (2 retouches).
 
 ## Demandes au coordinateur
 
-(aucune)
+1. **`src/core/packs/format.ts`** (hors liste) : `workflowElementIssues` contrôle un workflow de pack seul, dans une méthode d'essai de clé `pack.essai` où le type lié n'existe pas. Pour ne pas refuser tout pack contenant une condition `linked`, `method-validation.ts` saute la vérification des citations (type, état, champ) pour cette clé (constante `PACK_PROBE_KEY`). Mieux : que `format.ts` passe une option explicite à la validation, puis retirer ce repérage par clé. Responsable : UC10.studio-workflows (registre).
+2. **Question de droits laissée au propriétaire** (non tranchée) : les objets liés illisibles par le compte comptent dans le contrôle (choix actuel de SCR-A1).
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 
