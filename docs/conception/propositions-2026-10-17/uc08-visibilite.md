@@ -1,16 +1,21 @@
-> **Proposition de conception, version 19.2, rédigée le 2026-10-25** dans la session UC08. Elle corrige la v19.1 (`ffb7d69e`) selon sa
+> **Proposition de conception, version 19.2, rédigée le 2026-10-25** dans la session UC08, **approuvée par sa relecture du même jour**
+> (`…/scratchpad/v19/relecture-v192.md`, sonde `…/v19/rev192/zz-rev192-n4.test.ts` ; résumé en annexe) avec trois mineurs, reportés
+> ici (m1 à m3, §8.0). Elle corrige la v19.1 (`ffb7d69e`) selon sa
 > vérification (`…/scratchpad/v19/relecture-v191.md`, sondes `…/v19/rev191/`) : N1, N3 et les 15 mineurs de la relecture v19 sont
 > corrigés, LST est approuvable seule ; la correction de N2 a créé un **majeur nouveau, N4** (élévation par délégation), corrigé ici
 > avec les mineurs (a) à (d). La v19.1 corrigeait la v19 (`0568e518` ; relecture `relecture-v19.md` : 0 bloquant, 3 majeurs, 15
 > mineurs). Cadre : **UC08-V18-SUITE** (`docs/DECISIONS.md` l. 223) : « Fuites d'abord + un tour (Recommandé) » ; **aucune grille n'est
-> construite avant que la relecture l'approuve et que la coordination valide le format**. Statut : **à relire (v19.2 : N4)**.
-> Branche `claude/chantier-uc08-visibilite`, tête **`ffb7d69e`**, **poussée** (`origin` à `ffb7d69e`) : assemblage de la coordination
-> `73a39f98` fusionné (`ce648495`), REGEN-f (`a2bc1c02`), ACCEPT (`60b9bbd9`), ACCEPT-f (`d8e83285`), BLANC (`1cbae785`), puis deux
-> commits de cette fiche (`542f2436`, `ffb7d69e`), sans changement de `src/` ni de `tests/`. Seul ce fichier est modifié, sans commit.
+> construite avant que la relecture l'approuve et que la coordination valide le format** : la relecture approuve ; restent la
+> validation du format (C-34) et celle du chiffrage (Q-UC08-COUT, §4.4). Statut : **approuvée (v19.2, relecture du 2026-10-25),
+> mineurs reportés**.
+> Branche `claude/chantier-uc08-visibilite`, tête **`17835fda`**, **poussée** (`origin` à `17835fda`) : assemblage de la coordination
+> `73a39f98` fusionné (`ce648495`), REGEN-f (`a2bc1c02`), ACCEPT (`60b9bbd9`), ACCEPT-f (`d8e83285`), BLANC (`1cbae785`), puis trois
+> commits de cette fiche (`542f2436`, `ffb7d69e`, `17835fda`), sans changement de `src/` ni de `tests/`. Seul ce fichier est modifié
+> (report des mineurs m1 à m3), sans commit.
 > Sondes de la v19.1 dans un arbre détaché de `1cbae785` (retiré) ; sorties sous
 > `/tmp/claude-0/-home-user-project-os-desktop/7ce8c1c8-8b01-572d-afee-6538344bbc7f/scratchpad/v191/` (et `…/v19/` pour la v19).
 
-**Légende.** **[V]** vérifié (fichier:ligne à `1cbae785`, sources identiques à la tête `ffb7d69e` ; commande ou sonde nommée) ; **[D]** décision du propriétaire, citée mot pour
+**Légende.** **[V]** vérifié (fichier:ligne à `1cbae785`, sources identiques à la tête `17835fda` ; commande ou sonde nommée) ; **[D]** décision du propriétaire, citée mot pour
 mot ; **[C]** choix de la coordination (réversible) ; **[H]** hypothèse ; **[P]** proposition de cette conception ; **[O]** point ouvert.
 
 # Fiche de conception `uc08-visibilite`, version 19.2 : UC-08 et UC-36, la grille des droits fait foi
@@ -26,7 +31,8 @@ mot ; **[C]** choix de la coordination (réversible) ; **[H]** hypothèse ; **[P
      approuvable seule (vérification de la v19.1), **prête dès l'intégration de LIRE et HIST**.
 2. **Grille** (§2.2), rien n'est construit : N1 (création de projet bornée aux portées projet et espace), N2 (état de décision distinct
    de `load()`, la grille développée n'est jamais enregistrée), **N4** (toute délégation se calcule sur les permissions développées :
-   `assign`, `unassign`, copie d'un rôle, réactivation d'un compte) et les mineurs n1 à n15 sont corrigés ; 304 capacités sur 304 classées à
+   `assign`, `unassign`, copie d'un rôle ou d'un modèle, rétablissement d'un modèle, réactivation et désactivation d'un compte,
+   choix du rôle du créateur : m1 à m3) et les mineurs n1 à n15 sont corrigés ; 304 capacités sur 304 classées à
    la tête, avec 45 exceptions.
 3. **Tranches dans l'ordre** (§3.12) : `access/service.ts` : FRR (intégrée) → BLANC (livrée) → LIRE → HIST → LST → PIL-V → FIP-a → chaîne
    de la grille ; finitions d'essais **uc08-FF** (REGEN S4, ACCEPT Rht) ; puis RJ, PW, G4a ; la grille seulement après l'approbation, la
@@ -314,7 +320,7 @@ export type AccessLevel = (typeof ACCESS_LEVELS)[number];
 export interface AccessGridCell { level: AccessLevel; mine?: true; validate?: true }     // « le concerne », « Valider »
 export interface AccessGrid { format: 'project-os/access-grid'; version: 1; cells: Record<string, AccessGridCell> } // clé = ligne
 // Méthodes nouvelles : access.setRoleGrid { roleId, rev, grid: AccessGrid | null } ; access.setGridLines { lines | null } ;
-// access.previewRoleConversion { roleId, grid } (G3). Résultats : AccessRole.grid?: AccessGrid | null ; AccessPreset.grid?: AccessGrid.
+// access.previewRoleConversion { roleId, grid } (G3) ; access.setCreatorRole { roleId: string | null } (G1c, m2). Résultats : AccessRole.grid?: AccessGrid | null ; AccessPreset.grid?: AccessGrid.
 // Inchangés : AccessScope (portée unique du produit, extensions comprises : CH-35), AccessPermission, CapabilitySelector, Condition.
 export const CONCERNS_RULE: Condition = {                                                 // domains.ts : « seulement ce qui le concerne »
   op: 'all', message: 'Seulement ce qui concerne ce compte (règle « le concerne »).',
@@ -338,12 +344,15 @@ export const CONCERNS_RULE: Condition = {                                       
     `accountReadsProject`, `accountReach`, `reachFor`, `consequences`, `effective` (aperçu), `projectReaderCount`,
     `accountManagesWorkspace`, `assertManageable`, `readableItemsOf` (l. 2220, `grantsFor` l. 2228), `assertDelegation`
     (permissions détenues par le délégant), et dans `updateAccount` la garde du renommage ;
-  - **permissions développées pour le `wanted` d'une délégation** (**N4**) : `assign` (l. 3186, `wanted` l. 3201), `unassign`
-    (l. 3208), `createRole({ fromRole })` (l. 3063-3071) et la réactivation d'un compte dans `updateAccount` (l. 2955) calculent ce
-    que le geste accorde ou retire sur les permissions **développées** du rôle ou du compte (`decisionState()`), grille comprise ;
-    calculé sur `load()`, ce `wanted` ne verrait que les permissions avancées enregistrées, et un gestionnaire sans « toutes les
-    capacités » attribuerait, retirerait, copierait ou rendrait un rôle à grille dont il ne détient pas les droits (élévation,
-    contraire à `ACCESS_NOTICES` « pas d'élévation ») ;
+  - **permissions développées pour le `wanted` d'une délégation** (**N4**, m1 à m3) : `assign` (l. 3186, `wanted` l. 3201),
+    `unassign` (l. 3208), `createRole({ fromRole })` (l. 3063-3071), `createRole({ fromPreset })` d'un modèle à grille
+    (`AccessPreset.grid` ; l. 3057-3062, « Ajouter les modèles manquants », m1), « Rétablir le modèle d'origine » (§2.2.4, m1),
+    `setCreatorRole` (§2.2.4, m2) et, dans `updateAccount` (l. 2955, même garde), la réactivation **et la désactivation** d'un compte
+    (m3) calculent ce que le geste accorde ou retire sur les permissions **développées** du rôle, du modèle ou du compte
+    (`decisionState()`), grille comprise ; calculé sur `load()` (ou sur `preset.permissions` seules), ce `wanted` ne verrait que les
+    permissions avancées enregistrées, et un gestionnaire sans « toutes les capacités » attribuerait, retirerait, copierait, créerait,
+    rétablirait, rendrait ou ôterait un rôle à grille dont il ne détient pas les droits (élévation, contraire à `ACCESS_NOTICES`
+    « pas d'élévation ») ;
   - **`load()`** (lire ou écrire les rôles tels qu'enregistrés) : `roles()`, `createRole` (`fromRole` : grille et permissions
     avancées enregistrées de la source, l. 3063-3066), `updateRole` (permissions courantes l. 3087, comparaison l. 3090, écriture
     l. 3105), `deleteRole`, `freeRoleName`, `assignments()`, `accounts()`, la lecture et l'écriture des lignes dans `assign` et
@@ -351,8 +360,10 @@ export const CONCERNS_RULE: Condition = {                                       
     `pinAccountIds`, `enableTeam`, `filterHistoryForAccount` (l. 2110 : comptes seulement).
   Classement à confirmer site par site par G1b. **Essais de N4** (G1b) : un gestionnaire qui a le groupe `access` sans « toutes les
   capacités », et sans les droits de la grille du modèle Responsable, est refusé pour `assign` de ce rôle à grille, pour son
-  `unassign`, pour `createRole({ fromRole })` de ce rôle et pour la réactivation d'un compte qui le détient ; il est accordé pour un
-  rôle à grille dont il détient tout ; mutation « `wanted` sur `load()` » : les quatre refus deviennent des accords. **Essais de N2**
+  `unassign`, pour `createRole({ fromRole })` de ce rôle, pour `createRole({ fromPreset: 'responsable-projet' })` (m1), pour la
+  réactivation et pour la désactivation d'un compte qui le détient (m3) ; il est accordé pour un rôle à grille dont il détient tout ;
+  mutation « `wanted` sur `load()` » (et « `preset.permissions` seules ») : les six refus deviennent des accords. « Rétablir le modèle
+  d'origine » est essayé au G3, `setCreatorRole` au G1c. **Essais de N2**
   (G1b, avec mutation « `load()` développé ») : renommer un rôle à grille
   (`updateRole` sans permissions), puis réduire sa grille : la capacité retirée est perdue, et `access_roles.permissions` est
   inchangé ; `createRole({ fromRole })` d'un rôle à grille : la copie reçoit la grille et les seules permissions avancées
@@ -418,7 +429,12 @@ ne supprime pas l'action, n'en crée pas, ne dépose pas de version du compte re
 
 [D REV-DR-4] modèles modifiables, créables, supprimables. [P] À l'activation du mode équipe, les neuf sont créés comme rôles ordinaires
 (`fromPreset` = leur clé) ; l'administrateur les modifie ou les supprime ; « Rétablir le modèle d'origine » et « Ajouter les modèles
-manquants » relisent la source fournie. A = Aucun, V = Voir, M = Modifier, +c = seulement ce qui le concerne, +v = Valider (Publier).
+manquants » relisent la source fournie (`AccessPreset.grid`, §2.2.2). **Les deux passent par la délégation sur les droits développés**
+(m1) : « Ajouter les modèles manquants » est un `createRole({ fromPreset })` dont le `wanted` est la grille du modèle, développée, plus
+ses permissions avancées (à la tête, l. 3057-3062, `preset.permissions` seules) ; « Rétablir le modèle d'origine » réécrit la grille et
+les permissions avancées du rôle comme `setRoleGrid` et `updateRole` : chaque permission ajoutée ou retirée, une fois développée, doit
+être détenue par le délégant (`canDelegate`). Sans cette garde, rétablir un rôle déjà attribué rendrait à ses titulaires des droits que
+le délégant ne détient pas. Le premier compte, à l'activation du mode équipe, détient « toutes les capacités » et passe toujours. A = Aucun, V = Voir, M = Modifier, +c = seulement ce qui le concerne, +v = Valider (Publier).
 
 | Ligne | Admin. | Resp. | Contrib. | Valideur | Observ. | Intervenant | Secr. de comité | Direction | Gest. financier |
 |---|---|---|---|---|---|---|---|---|---|
@@ -478,7 +494,12 @@ coordination (§2.2.8). **Rôles sans grille** : seuls ceux qui détiennent déj
 dans la même opération, une attribution (créateur, « rôle du créateur », portée le projet créé) est écrite. Le « rôle du créateur »
 est le rôle issu du modèle Responsable (`fromPreset: 'responsable-projet'`), tel que l'administrateur l'a modifié [D REV-DR-4] ; s'il a
 été supprimé, ou s'il contient « toutes les capacités » ou une capacité du groupe `access`, aucune attribution n'est écrite et
-l'écran le dit (pas d'élévation par la création). L'administrateur peut choisir un autre rôle (`access_settings`, clé `creator_role`).
+l'écran le dit (pas d'élévation par la création). L'administrateur peut choisir un autre rôle (`access_settings`, clé `creator_role`)
+par une méthode nouvelle du contrat, **`access.setCreatorRole { roleId: string | null }`** (m2 ; `null` revient au rôle issu du modèle
+Responsable). Choisir ce rôle revient à l'attribuer à chaque futur créateur : **garde = délégation sur les permissions développées du
+rôle choisi** (`assertDelegation` sur `decisionState()`, grille comprise), qu'un détenteur de « toutes les capacités » passe toujours
+[P ; la coordination peut préférer exiger `all`, §2.2.8 (9)] ; un rôle qui contient « toutes les capacités » ou une capacité du groupe
+`access` est refusé (`VALIDATION`), puisque la création n'en écrirait pas l'attribution ; le choix est journalisé.
 
 #### 2.2.5 Mode personnalisation
 
@@ -493,8 +514,9 @@ l'écran le dit (pas d'élévation par la création). L'administrateur peut choi
   dans Voir de Projet et l'obtient.
 - **Rôles** : `access.setRoleGrid` est soumis à la délégation sans élévation : chaque permission que la grille nouvelle ajoute ou
   retire, une fois développée, doit être détenue par le délégant (`canDelegate`), comme une permission avancée [V : S5, la forme
-  « règle » passe déjà par cette vérification]. De même pour **attribuer, retirer, copier un rôle à grille et réactiver un compte**
-  (N4, §2.2.2) : le contrôle porte sur les permissions développées.
+  « règle » passe déjà par cette vérification]. De même pour **attribuer, retirer, copier un rôle à grille, en
+  créer un depuis un modèle à grille, rétablir un modèle, choisir le rôle du créateur, réactiver ou désactiver un compte** (N4, m1 à
+  m3, §2.2.2, §2.2.4) : le contrôle porte sur les permissions développées.
 - **Interdits** : « modifier sans voir » n'est pas réglable [D REV-DR-8] ; aucun droit par champ [D REV-DR-12 h] ; aucune vue
   réservée [D D-UC08-6].
 
@@ -543,7 +565,8 @@ l'écran le dit (pas d'élévation par la création). L'administrateur peut choi
 (2) stockage de la grille dans `access_settings` ou table nouvelle (avec l'effet sur la concordance, m6) ; (3) liste exacte de ce qui
 « fait avancer » ; (4) une ou trois lignes d'espace pour l'administration ; (5) libellés (« Valider », « Publier ») ; (6) le socle
 commun (14 lectures) en ligne visible ou non ; (7) forme de la règle bornée de `projects.create` (`anyScope: 'project'` ou branche
-propre, N1) ; (8) rendu d'une dépendance entre projets illisible (retrait, limite écrite avec C-37, n4).
+propre, N1) ; (8) rendu d'une dépendance entre projets illisible (retrait, limite écrite avec C-37, n4) ; (9) garde de
+`setCreatorRole` : délégation sur les permissions développées du rôle choisi (proposée) ou « toutes les capacités » (m2).
 
 ### 2.3 Contenus d'une réunion : une règle par information (FRR intégrée, FIP)
 
@@ -719,7 +742,7 @@ medium ; **toute relecture hostile, Opus 5.5 xhigh**.
   dans `sync/service.ts`, bloc MC18-K-1, remettre « en attente » aussi une proposition refusée au point par `meetings.acceptProposal`) ;
   cas Rht → uc08-FF (§3.6).
 
-### 3.5 LST : une liste ne rend que les éléments et les liens que le compte lit (B1) — à relire
+### 3.5 LST : une liste ne rend que les éléments et les liens que le compte lit (B1) — conception approuvée (v19.2), prête dès l'intégration de LIRE et HIST
 
 - **UC.** UC-08, UC-16, UC-21, UC-36 ; [D] REV-DR-8 (« partout »), UC08-SIMPLIFIER (« je bouche toutes les fuites »), REV-DR-7.
 - **Constat** [V : S1, S2] : sans la grille, `links.list` rend l'identifiant d'un élément illisible, même d'un projet non lu, à un rôle
@@ -791,12 +814,12 @@ medium ; **toute relecture hostile, Opus 5.5 xhigh**.
 
 | Tranche | Contenu | Fichiers | Essais | Après |
 |---|---|---|---|---|
-| **G0** (coordination) | contrat du §2.2.2 (types, `setRoleGrid`, `setGridLines`, `previewRoleConversion`, `CONCERNS_RULE`), ports (`participantsOf`, créateur), ligne du journal | `api/access.ts`, `modules/types.ts`, `docs/CONTRACTS.md` | `tests/unit/access-contract.test.ts` (**nouveau**) : grille valide, ligne inconnue, `mine` ou `validate` mal placé refusés | approbation de cette relecture ; validation du format (C-34) |
+| **G0** (coordination) | contrat du §2.2.2 (types, `setRoleGrid`, `setGridLines`, `previewRoleConversion`, `setCreatorRole`, `CONCERNS_RULE`), ports (`participantsOf`, créateur), ligne du journal | `api/access.ts`, `modules/types.ts`, `docs/CONTRACTS.md` | `tests/unit/access-contract.test.ts` (**nouveau**) : grille valide, ligne inconnue, `mine` ou `validate` mal placé refusés | approbation de la relecture (faite le 2026-10-25) ; validation du format (C-34) |
 | **G1a** (noyau pur) | `domains.ts` (22 lignes, tables A et B, familles, socle, `CONCERNS_RULE`, neuf modèles en **constante nouvelle**, `presets.ts` inchangé, m5) ; `grid.ts` (`compileGrid`, resserrement) ; `personFieldsOf` | `src/core/access/{domains,grid,designation}.ts` | `acces-grille-compilation.test.ts` (nouveau) : instantané des 304 places ; « Modifier » compile « Voir » ; « le concerne » ne compile ni création ni suppression ; K seulement si tout est sur Modifier ; **cinq modèles compilés = `presets.ts`, aux seuls écarts décidés du §2.2.4 près** ; Admin = `all` ; **`tests/integration/acces-sens-inchange.test.ts` (nouveau, m14)** : décisions d'aujourd'hui sur un jeu fixe, instantané | G0 ; validation du chiffrage (§4.4) |
-| **G1b** (branchement) | développement dans l'état de décision `decisionState()`, distinct de `load()` (N2, §2.2.2) ; `anyScope` de `recordings.settings` (n11) ; branche `CONCERNS_RULE` de `decide` et port `concerns` (participants, liens) ; `accountReadsItem` avec les modules ; `setRoleGrid`, `setGridLines` (garde `all`), délégation des grilles ; aperçu (`effective`) ; neuf modèles à l'activation (`presets.ts` lit la constante de G1a ; `access.test.ts` l. 227) ; écritures `meetings.*` en `entity()` et `acceptProposal` passées en `moduleEntity()` ; IA refusée au compte `partial` (§2.2.7) ; portée reçue des rôles à grille (§2.2.6) | `src/core/access/{decision,delegation,presets,catalog}.ts`, `src/backend/modules/access/{service,reach,index}.ts`, `meetings/guests.ts` | `acces-grille-decision.test.ts` (nouveau) : Carla avance son action et dépose la version du devis lié, ne crée ni ne supprime, **ne modifie pas l'action produite par le Copil où elle était** (mutation : `guestsOf` au lieu de `participantsOf`), ne dépose pas de version du compte rendu ; Rémi rédige, publie, transcrit, rejette, n'accepte pas ; Hugo (grille sans Décisions) ; Direction ; ValM ; Valideur à grille : décisions d'aujourd'hui aux écarts décidés près ; listes de Rémi filtrées (LST) ; `setGridLines` refusé sans `all` (mutation) ; **renommer un rôle à grille puis réduire sa grille : capacité perdue, `access_roles.permissions` inchangé ; copie (`fromRole`) d'un rôle à grille : grille copiée, permissions avancées enregistrées seulement** (mutation « `load()` développé », N2) ; **gestionnaire qui a le groupe `access` sans « toutes les capacités » : attribuer, retirer, copier (`fromRole`) ou réactiver un compte portant un rôle à grille refusé, accordé pour un rôle dont il détient toute la grille** (mutation « `wanted` sur `load()` », N4) ; `setRoleGrid` et `setGridLines` en conflit sur une révision périmée (n15) ; grille reçue par un poste ancien (limite n1) ; portée reçue `partial` d'un rôle à grille qui ne lit pas tout, `entire` inchangée pour un rôle sans grille (mutations) ; `acces-sens-inchange` vert ; rejeu au point réel ; essais `sec2*` rejoués | G1a ; LIRE, HIST, LST, FIP-a (file) ; ACCEPT ; RJ (`catalog.ts`) |
-| **G1c** (créateur responsable) | règle bornée de `projects.create` (portée projet ou espace, sans règle, N1) ; attribution du créateur dans la même opération (§2.2.4) | `catalog.ts`, `core/projects.ts`, `access/service.ts`, `modules/types.ts` (port) | `acces-createur-responsable.test.ts` (nouveau) : Léa sur Travaux crée Travaux 2 et en est responsable ; Bruno (Contributeur) ne crée pas ; **Tia (écriture sur le type action) et Obj (écriture sur un objet) ne créent pas ; Rul (écriture sous « @moi ») non plus** (mutation « `anyScope` générique » : Tia et Obj accordés [V : `v191/g1c-borne-out.txt`]) ; cas inscrit dans `acces-sens-inchange` (seul écart des rôles sans grille) ; modèle modifié : rôle modifié donné ; modèle supprimé ou rôle avec `all` : aucune attribution, message ; rejeu au point (même attribution) | G1b ; file `core/**` |
+| **G1b** (branchement) | développement dans l'état de décision `decisionState()`, distinct de `load()` (N2, §2.2.2) ; `anyScope` de `recordings.settings` (n11) ; branche `CONCERNS_RULE` de `decide` et port `concerns` (participants, liens) ; `accountReadsItem` avec les modules ; `setRoleGrid`, `setGridLines` (garde `all`), délégation des grilles ; aperçu (`effective`) ; neuf modèles à l'activation (`presets.ts` lit la constante de G1a ; `access.test.ts` l. 227) ; écritures `meetings.*` en `entity()` et `acceptProposal` passées en `moduleEntity()` ; IA refusée au compte `partial` (§2.2.7) ; portée reçue des rôles à grille (§2.2.6) | `src/core/access/{decision,delegation,presets,catalog}.ts`, `src/backend/modules/access/{service,reach,index}.ts`, `meetings/guests.ts` | `acces-grille-decision.test.ts` (nouveau) : Carla avance son action et dépose la version du devis lié, ne crée ni ne supprime, **ne modifie pas l'action produite par le Copil où elle était** (mutation : `guestsOf` au lieu de `participantsOf`), ne dépose pas de version du compte rendu ; Rémi rédige, publie, transcrit, rejette, n'accepte pas ; Hugo (grille sans Décisions) ; Direction ; ValM ; Valideur à grille : décisions d'aujourd'hui aux écarts décidés près ; listes de Rémi filtrées (LST) ; `setGridLines` refusé sans `all` (mutation) ; **renommer un rôle à grille puis réduire sa grille : capacité perdue, `access_roles.permissions` inchangé ; copie (`fromRole`) d'un rôle à grille : grille copiée, permissions avancées enregistrées seulement** (mutation « `load()` développé », N2) ; **gestionnaire qui a le groupe `access` sans « toutes les capacités » : attribuer, retirer, copier (`fromRole`), créer depuis un modèle à grille (`fromPreset`, m1), réactiver ou désactiver (m3) un compte portant un rôle à grille refusé, accordé pour un rôle dont il détient toute la grille** (mutation « `wanted` sur `load()` » et « `preset.permissions` seules », N4) ; `setRoleGrid` et `setGridLines` en conflit sur une révision périmée (n15) ; grille reçue par un poste ancien (limite n1) ; portée reçue `partial` d'un rôle à grille qui ne lit pas tout, `entire` inchangée pour un rôle sans grille (mutations) ; `acces-sens-inchange` vert ; rejeu au point réel ; essais `sec2*` rejoués | G1a ; LIRE, HIST, LST, FIP-a (file) ; ACCEPT ; RJ (`catalog.ts`) |
+| **G1c** (créateur responsable) | règle bornée de `projects.create` (portée projet ou espace, sans règle, N1) ; attribution du créateur dans la même opération (§2.2.4) ; `access.setCreatorRole` et sa garde (m2) | `catalog.ts`, `core/projects.ts`, `access/service.ts`, `modules/types.ts` (port) | `acces-createur-responsable.test.ts` (nouveau) : Léa sur Travaux crée Travaux 2 et en est responsable ; Bruno (Contributeur) ne crée pas ; **Tia (écriture sur le type action) et Obj (écriture sur un objet) ne créent pas ; Rul (écriture sous « @moi ») non plus** (mutation « `anyScope` générique » : Tia et Obj accordés [V : `v191/g1c-borne-out.txt`]) ; cas inscrit dans `acces-sens-inchange` (seul écart des rôles sans grille) ; modèle modifié : rôle modifié donné ; modèle supprimé ou rôle avec `all` : aucune attribution, message ; **`setCreatorRole` : gestionnaire sans `all` refusé pour un rôle dont il ne détient pas les permissions développées, accordé pour un rôle dont il détient tout ; rôle avec `all` ou une capacité `access` refusé** (mutation « garde retirée » : il choisit le rôle et Léa le reçoit en créant Travaux 2, m2) ; rejeu au point (même attribution) | G1b ; file `core/**` |
 | **G2** (écran) | grille dans « Membres et rôles », cases « le concerne » et « Valider », modèles, lecture approchée, mode personnalisation, mode avancé ; R-51 | `src/renderer/features/access/**` | `ux-grille-droits.test.ts`, e2e `grille-droits.spec.ts` | G1b ; maquette montrée au propriétaire |
-| **G3** (espaces existants) | « Ajouter les modèles manquants » ; conversion avec écart par triplet et confirmation de chaque élargissement (§2.2.6) ; point ancien | `access/service.ts`, `RoleEditor.tsx` | `acces-grille-conversion.test.ts` : « @moi » → élargissement listé, conversion refusée sans confirmation, acceptée avec ; mutation « écart par capacité » | G2 |
+| **G3** (espaces existants) | « Ajouter les modèles manquants » et « Rétablir le modèle d'origine », par la délégation sur les droits développés (m1) ; conversion avec écart par triplet et confirmation de chaque élargissement (§2.2.6) ; point ancien | `access/service.ts`, `RoleEditor.tsx` | `acces-grille-conversion.test.ts` : « @moi » → élargissement listé, conversion refusée sans confirmation, acceptée avec ; mutation « écart par capacité » ; gestionnaire sans `all` : « Ajouter les modèles manquants » et « Rétablir le modèle d'origine » d'un rôle attribué refusés s'il ne détient pas la grille développée (mutation « `preset.permissions` seules », m1) | G2 |
 | **G4b** (guides) | chapitre `13-comptes-equipe.md`, cellules UC-08 et UC-36 | `docs/guide/**` | attentes et cas négatifs | G2 ; à son tour dans `docs/guide/**` (m4) |
 | **G1r-b** | portée reçue de tous les rôles selon la grille (fin de l'exception des rôles sans grille) | `reach.ts`, `access/service.ts` | Hugo sans grille : `partial`, écrit depuis sa copie | `sd-ECRIT-COPIE-a` à `-d` (SD), relecture de SD |
 
@@ -849,13 +872,13 @@ rouvrir un défaut, essais capables d'échouer.
 | — | REGEN-f, ACCEPT, ACCEPT-f, BLANC | **approuvées, livrées** (`a2bc1c02`, `60b9bbd9`, `d8e83285`, `1cbae785`) | — | intégration ; C-38 (n-2) ; registre (BLANC) |
 | 1 | **LIRE** | refusée, reprise en cours (autre agent) | BLANC | C-39 (`session.ts`), O-20 (C-35) |
 | 2 | **HIST** | refusée, reprise en cours (autre agent) | LIRE | — |
-| 3 | **LST** | approuvable seule ; **prête dès l'intégration de LIRE et HIST** | HIST (file) | C-37 |
+| 3 | **LST** | conception approuvée (v19.2) ; **prête dès l'intégration de LIRE et HIST** | HIST (file) | C-37 |
 | 4 | **uc08-FF** | prête | LIRE (essai d'ACCEPT) | — |
 | 5 | PW, G4a | prêtes | — | — |
 | 6 | RJ | en file | `cf-CF-Tb` (file de `catalog.ts`) | — |
 | 7 | PIL-V (PIL) ; REGEN-P | à PIL ; en file | LST ; PIL-V, D-SEC-4 | — |
 | 8 | FIP-a ; FIP-b | en file | PIL-V ; FIP-a | — |
-| 9 | G0 | à la coordination | approbation de la relecture | validation du format (C-34) |
+| 9 | G0 | à la coordination | approbation de la relecture (faite, v19.2) | validation du format (C-34) |
 | 10 | G1a | en file | G0 | **validation du chiffrage** (§4.4) |
 | 11 | G1b ; G1c | en file | G1a, LIRE, HIST, LST, FIP-a, RJ ; G1b, file `core/**` | idem |
 | 12 | G2 ; G3 ; G4b | en file | G1b ; G2 ; G2 | idem |
@@ -924,7 +947,7 @@ ACC-1b, ACC-3, ACC-4.
   `pil-PIL-V` la réutilise ») : REGEN est arrivée la première, mais hors d'`access` ; le prédicat commun est écrit dans `access` par
   PIL-V, exposé par le port du décideur à blanc (D-SEC-4) ; REGEN-P y fait passer REGEN ; STU-10 l'emploie.
 - **C-33** : C-3 de `partial-write.ts` et de son essai de `uc08-RO-1s` à `uc08-PW`.
-- **C-34** : **valider le format de la grille** (§2.2, points du §2.2.8) et écrire G0 **après l'approbation de cette relecture** ;
+- **C-34** : **valider le format de la grille** (§2.2, points du §2.2.8) et écrire G0 **après l'approbation de cette relecture** (faite le 2026-10-25, v19.2) ;
   transmettre le §2.2.1 à STU (STU-4 A reprise), SEC (SEC-3r, portefeuille, Journal), CF (ligne Import ; distinction fichier du PC /
   serveur dans `connectors.create` et `update`), AP (IA refusée au compte `partial`), SD (portée reçue, `sd-SRV-VERIF-c`, `participantsOf`
   au point), PIL (P-9).
@@ -956,7 +979,7 @@ ACC-1b, ACC-3, ACC-4.
 **Aucune question nouvelle.** Le plan de reprise demande que le propriétaire valide les chiffrages de REV-DR-6, 7 et 9 avant
 construction ((e) 4 ; REVUE l. 54-55). La grille est la part « PC » de REV-DR-9 ; G1a à G4b en dépendent ; G1r-b dépend aussi de la
 validation du chiffrage de SD (écriture depuis une copie, `sync-documents-chiffrage-2026-10-23.md`, non relu). Texte prêt à poser,
-**après l'approbation de cette relecture et la validation du format** (le chiffrage peut encore changer d'ici là) :
+**après la validation du format** (la relecture a approuvé la v19.2 le 2026-10-25 ; le chiffrage peut encore changer d'ici là) :
 
 > **Q-UC08-COUT — Construire la grille des droits ?** La grille donne à l'écran des droits un tableau simple (Aucun, Voir,
 > Modifier, « seulement ce qui le concerne ») et neuf modèles modifiables (tableau du §2.2.4, à joindre). Les rôles d'aujourd'hui
@@ -1012,7 +1035,7 @@ R-52 : « estimations en durée réelle » ; environ une heure par 100 lignes de
 | Tranche | Durée d'agent | Attente |
 |---|---|---|
 | LIRE, HIST (reprises) | 1,5 à 3 h ; 1,5 à 3 h | en cours |
-| LST, uc08-FF | 1,5 à 3 h ; 1 à 2 h | approbation de cette relecture ; LIRE |
+| LST, uc08-FF | 1,5 à 3 h ; 1 à 2 h | intégration de LIRE et HIST ; LIRE |
 | PW, G4a, RJ | 0,5 à 1 h ; 1 à 2 h ; 1 à 2 h | — ; — ; file de `catalog.ts` |
 | FIP-a, FIP-b ; REGEN-P | 3,5 à 5 h ; 2 à 3,5 h ; 1 à 2 h | PIL-V ; FIP-a ; PIL-V |
 | G0, G1a, G1b, G1c, G2, G3, G4b | 1 à 2 h ; 4 à 6 h ; 11 à 16 h (N2 compris) ; 3 à 5 h ; 8 à 12 h ; 3 à 5 h ; 2 à 3 h | validation du format et du chiffrage |
@@ -1043,7 +1066,15 @@ Grille (G0 à G4b) : **32 à 49 h** ; fuites restantes (reprises de LIRE et HIST
 
 ## 8. Réponses aux relectures
 
-### 8.0 Vérification de la v19.1 (`relecture-v191.md` : N1, N3 et les 15 mineurs corrigés ; LST approuvable ; majeur nouveau N4)
+### 8.0 Relecture de la v19.2 (`relecture-v192.md` : approuvée, 0 bloquant, 0 majeur, 3 mineurs ; résumé en annexe)
+
+| Constat | Réponse | Où |
+|---|---|---|
+| m1 `fromPreset` d'un modèle à grille et « Rétablir le modèle d'origine » non nommés | Les deux passent par la délégation sur les droits développés (grille du modèle plus permissions avancées) ; essais au G1b (`fromPreset`) et au G3 (« Ajouter les modèles manquants », « Rétablir ») | §2.2.2, §2.2.4, §2.2.5, §3.8 (G1b, G3) |
+| m2 « rôle du créateur » sans méthode ni garde | `access.setCreatorRole { roleId: string \| null }` ; garde : délégation sur les permissions développées du rôle choisi (ou `all`, au choix de la coordination) ; rôle avec `all` ou `access` refusé ; journalisé ; essais au G1c | §2.2.2 (contrat), §2.2.4, §2.2.8 (9), §3.8 (G0, G1c) |
+| m3 désactivation et en-tête | Désactivation (l. 2955, même garde) ajoutée à N4 et à l'essai de G1b ; en-tête à la tête `17835fda`, poussée | §2.2.2, §3.8 (G1b), en-tête, légende |
+
+### 8.1 Vérification de la v19.1 (`relecture-v191.md` : N1, N3 et les 15 mineurs corrigés ; LST approuvable ; majeur nouveau N4)
 
 | Constat | Réponse | Où |
 |---|---|---|
@@ -1054,7 +1085,7 @@ Grille (G0 à G4b) : **32 à 49 h** ; fuites restantes (reprises de LIRE et HIST
 | (d) PIL-V en parallèle | C-42 ; §1.5 corrigé (PIL à `5b44a2e2`) | §1.5, §4.3, §9 |
 | LST | prête dès l'intégration de LIRE et HIST | §0, §3.5, §3.12 |
 
-### 8.1 Relecture de la v19 (`relecture-v19.md` : 0 bloquant, 3 majeurs, 15 mineurs)
+### 8.2 Relecture de la v19 (`relecture-v19.md` : 0 bloquant, 3 majeurs, 15 mineurs)
 
 | Constat | Réponse | Où |
 |---|---|---|
@@ -1078,7 +1109,7 @@ Grille (G0 à G4b) : **32 à 49 h** ; fuites restantes (reprises de LIRE et HIST
 | n15 révisions | `setRoleGrid` exige et incrémente `rev` ; `setGridLines` a une révision | §2.2.2 |
 | divers | Partage fichier/serveur des connecteurs écrit comme limite (REV-IA-5 b) ; ACCEPT hors de la rangée `core/**` (§4.6) | §4.5, §4.6 |
 
-### 8.2 Relecture de la v18
+### 8.3 Relecture de la v18
 
 
 | Constat | Réponse | Où |
@@ -1179,3 +1210,24 @@ Commandes et résultats : npm run check (<résultat>) ; npx vitest run <essais> 
   npm run verify après fusion à blanc sur la coordination ; revue indépendante : <verdict>
 Limites et décisions ouvertes : …
 ```
+
+## Annexe — Relecture de la v19.2 (2026-10-25), en résumé
+
+Source : `/tmp/claude-0/-home-user-project-os-desktop/7ce8c1c8-8b01-572d-afee-6538344bbc7f/scratchpad/v19/relecture-v192.md`
+(fiche relue à `17835fda`, code identique à `1cbae785`). Constats de la relecture, **non rejoués par cette session**.
+
+- **Verdict : approuvée, avec 3 mineurs** ; ni bloquant ni majeur.
+- **N4 corrigé** : `assign`, `unassign`, `createRole({ fromRole })` et la réactivation dans `updateAccount` délèguent sur les droits
+  complets (`decisionState()`) ; les lignes citées (2955, 3063-3071, 3186, 3201, 3208, 2220/2228, 2110) sont exactes ; (a) à (d)
+  traités, (d) devenu C-42.
+- **L'essai et la mutation de G1b peuvent échouer** (sonde `rev192/zz-rev192-n4.test.ts`) : un gestionnaire du groupe `access` sans
+  `all` est refusé (FORBIDDEN) pour les quatre gestes quand les permissions enregistrées du rôle sont ses droits complets, et accordé
+  pour le même rôle vu par `load()` sans permission avancée (comme le modèle Responsable) : la mutation « `wanted` sur `load()` » est
+  détectable.
+- **Autres voies de délégation vérifiées** : `deleteRole` refuse un rôle attribué ; `disableTeam` et `setGridLines` exigent `all` ;
+  `setRoleGrid` et la conversion G3 passent par `canDelegate` ; `updateRole` ne touche que les permissions avancées ; aucun import de
+  rôles hors `backup.restore` (administrateur) ; un rôle reçu par synchronisation n'est pas redécidé, volontairement (le point fait foi
+  avec le même code).
+- **Mineurs** : m1 (`fromPreset` d'un modèle à grille, « Rétablir le modèle d'origine »), m2 (`creator_role` sans méthode ni garde),
+  m3 (désactivation, en-tête) : reportés dans cette version (§8.0).
+- **Interdits respectés** : arbre `/dev/shm/rev192` retiré, `git worktree prune` passé, dépôt inchangé.
