@@ -95,8 +95,10 @@ export const coreParams = {
   }),
   /**
    * `baseChecksum` (facultatif, stu-T5a, REV-ST-3 e) : empreinte du brouillon tel que l'écran l'a lu ; s'il a changé depuis,
-   * refus CONFLICT avec la version actuelle dans `details.current` (jamais d'écrasement silencieux). Ignoré au rejeu (conflit
-   * entre deux PC : STU-5 c chez SD). Une installation plus ancienne refuse ce paramètre (schéma strict) : point d'abord.
+   * refus CONFLICT avec l'empreinte actuelle dans `details.currentChecksum` (le contenu se relit par `methods.get`, soumis
+   * au droit de lecture) : jamais d'écrasement silencieux. Contrôle du poste qui écrit : retiré des paramètres avant la
+   * capture, jamais répliqué (une installation plus ancienne, au schéma strict, le refuserait) ; ignoré au rejeu d'une
+   * opération qui le porterait. Conflit entre deux PC : STU-5 c chez SD.
    */
   'methods.updateDraft': z.strictObject({
     key: z.string().min(1).max(120),
