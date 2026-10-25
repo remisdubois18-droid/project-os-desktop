@@ -3,11 +3,12 @@
  * correspondances d'états, pertes de valeurs à confirmer, retour arrière tant que rien n'a changé.
  * Changement de méthode vers une copie (stu-T4, REV-ST-1) : les copies qui descendent de la méthode du projet (filiation
  * `derivedFromKey`) sont proposées comme les autres versions ; jamais le retour vers un ancêtre. La disposition personnelle
- * du tableau de bord (rangée par clé de méthode) est reprise pour la copie si la personne n'en a pas déjà une (stu-T4-c).
+ * du tableau de bord (rangée par clé de méthode) est reprise pour la copie si aucun projet ne l'utilise encore (stu-T4-c).
  */
 import { useMemo, useState } from 'react';
 import type { MethodVersionSummary, MigrationPlan, Project } from '../../../core/contracts/entities';
 import { TRAIT_LABELS } from '../../../core/domain/method-model';
+import { uiScopeSchema } from '../../../core/ui/layout';
 import { compareSemver } from '../../../core/domain/semver';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -51,14 +52,21 @@ interface Target {
   name: string;
 }
 
-function MigrationDialog({ project, target, onClose }: { project: Project; target: Target; onClose: () => void }) {
+function MigrationDialog({ project, target, targetInUse, onClose }: { project: Project; target: Target; targetInUse: boolean; onClose: () => void }) {
   const toast = useToast();
   const prefs = usePrefs();
   const toVersion = target.version;
   const switching = target.key !== project.methodKey;
-  // Disposition personnelle du tableau de bord : copiée (jamais déplacée : l'ancienne sert encore aux autres projets) vers
-  // la clé de la copie si elle n'en a pas ; la mention « la méthode a changé » invite ensuite à la revoir (version vue gardée).
-  const dashboardToCarry = switching && prefs?.canSave && !prefs.dashboard(target.key) ? prefs.dashboard(project.methodKey) : null;
+  // Disposition personnelle du tableau de bord : copiée (jamais déplacée : l'ancienne sert encore aux autres projets de la
+  // méthode actuelle) vers la clé de la copie, seulement si aucun projet de l'espace n'utilise encore la copie (la portée vaut
+  // pour tous les projets du compte sur une méthode : elle changerait leur tableau de bord) et si la portée est enregistrable
+  // (clé longue : non personnalisable, comme au tableau de bord). La version vue est marquée « reprise » : jamais égale à
+  // une version, la mention « La méthode a changé… » invite donc à revoir la disposition.
+  const carryScope = `dashboard:${target.key}`;
+  const dashboardToCarry =
+    switching && !targetInUse && prefs?.canSave && uiScopeSchema.safeParse(carryScope).success && !prefs.dashboard(target.key)
+      ? prefs.dashboard(project.methodKey)
+      : null;
   const keyParam = switching ? { toKey: target.key } : {};
   const plan = useQuery(() => call('projects.migrationPlan', { id: project.id, toVersion, ...keyParam }), [project.id, toVersion, target.key]);
   // Impact documentaire (demande D-3) : modèles publiés dont une correspondance casse dans la version cible. Après un
@@ -87,8 +95,12 @@ function MigrationDialog({ project, target, onClose }: { project: Project; targe
       toast.success(switching ? `Projet passé à « ${target.name} » v${toVersion}` : `Projet migré vers la version ${toVersion}`);
       if (dashboardToCarry && prefs) {
         // Le passage est fait : un échec ici ne l'annule pas, il est seulement signalé.
-        await prefs.save(`dashboard:${target.key}`, { ...dashboardToCarry, methodKey: target.key }).catch(() =>
-          toast.error('Votre disposition du tableau de bord n’a pas pu être reprise', ['Le projet a bien changé de méthode ; refaites la disposition depuis son tableau de bord.']),
+        const seen = `${dashboardToCarry.seenMethodVersion}+reprise`.slice(0, 40);
+        await prefs.save(carryScope, { ...dashboardToCarry, methodKey: target.key, seenMethodVersion: seen }).catch((e: Error) =>
+          toast.error('Votre disposition du tableau de bord n’a pas pu être reprise', [
+            'Le projet a bien changé de méthode ; refaites la disposition depuis son tableau de bord.',
+            e.message,
+          ]),
         );
       }
       onClose();
@@ -138,8 +150,8 @@ function MigrationDialog({ project, target, onClose }: { project: Project; targe
           )}
           {dashboardToCarry && (
             <p className="muted" data-migration="tableau-de-bord">
-              Votre disposition du tableau de bord de cette méthode sera reprise pour « {target.name} » (vos autres projets gardent la
-              leur).
+              Votre disposition du tableau de bord de la méthode actuelle sera reprise pour « {target.name} » ; vos projets de la
+              méthode actuelle gardent la leur. Une annulation du passage ne la retire pas.
             </p>
           )}
           {p.blocking.length > 0 && <ErrorBanner error={{ message: 'Migration impossible en l’état :' }} />}
@@ -371,7 +383,14 @@ export function MigrationPanel({ project, methodName }: { project: Project; meth
           </ul>
         </>
       )}
-      {target && <MigrationDialog project={project} target={target} onClose={() => setTarget(null)} />}
+      {target && (
+        <MigrationDialog
+          project={project}
+          target={target}
+          targetInUse={(versions.data ?? []).some((m) => m.key === target.key && m.projectCount > 0)}
+          onClose={() => setTarget(null)}
+        />
+      )}
     </section>
   );
 }
