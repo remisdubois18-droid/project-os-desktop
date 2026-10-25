@@ -867,6 +867,7 @@ describe('T1c — clés de changement réellement écrites (majeur 1 de la relec
     const delta = (await a.call('projects.create', { name: 'Delta', methodKey: 'builtin.phases' })).id;
     const decision = (await a.call('items.create', { projectId: s.alpha, typeKey: 'decision', title: 'Décision Alpha', fields: { decideur: 'Camille', date_decision: '2026-10-20' } })).id;
     const role = await a.call('access.createRole', { name: 'Rôle à renommer', permissions: [...RO] });
+    const communication = await a.call('communications.create', { projectId: s.alpha, title: 'Message initial', subject: 'Objet initial', body: 'Corps initial' });
     const rev = (table: string, id: string) => db.get<{ rev: number }>(`SELECT rev FROM ${table} WHERE id = ?`, id)!.rev;
     const phases = (await a.call('phases.overview', { projectId: delta })).phases.map((p) => p.key);
     const phase = phases[0]!;
@@ -882,6 +883,7 @@ describe('T1c — clés de changement réellement écrites (majeur 1 de la relec
       'portfolio.setCapacity': () => ({ resource: 'Dan', unit: 'j', period: 'week', capacity: 2 }),
       'access.updateAccount': () => ({ id: s.lou.id, rev: rev('access_accounts', s.lou.id), name: 'Lou renommée', note: 'Note saisie', active: false }),
       'access.updateRole': () => ({ id: role.id, rev: rev('access_roles', role.id), name: 'Rôle renommé', description: 'Description du rôle' }),
+      'communications.update': () => ({ projectId: s.alpha, id: communication.id, rev: rev('communications', communication.id), title: 'Message changé', subject: 'Objet changé', body: 'Corps changé' }),
     };
     const updates = Object.entries(RECOVERY_FIELDS).filter(([, e]) => e.kind === 'update').map(([m]) => m).sort();
     // Rouge si une méthode `update` est ajoutée à la liste sans recette ici (sa clé ne serait jamais vérifiée).
