@@ -44,7 +44,7 @@ test('pilote qui ne voit pas tout le projet : boutons absents avec une note, app
   const role = await api<{ id: string }>(page, 'access.createRole', {
     name: 'Pilote, actions seulement',
     permissions: [
-      ...['phases.decide', 'phases.overview', 'projects.close', 'baselines.capture', 'baselines.list', 'projects.get', 'items.list'].map((m) => grant(m)),
+      ...['phases.decide', 'phases.overview', 'projects.close', 'baselines.capture', 'baselines.list', 'projects.get', 'projects.list', 'items.list'].map((m) => grant(m)),
       grant('items.get', { kind: 'type', typeKey: 'action', projectId: voirie.id }),
     ],
   });
@@ -70,6 +70,9 @@ test('pilote qui ne voit pas tout le projet : boutons absents avec une note, app
   await api(page, 'access.selectAccount', { accountId: owner.currentAccount.id });
   await api(page, 'items.delete', { id: hidden.id, rev: hidden.rev });
   await api(page, 'access.selectAccount', { accountId: lou.id });
+  await expect(page.getByTestId('current-account')).toContainText('Lou');
+  // Le changement de compte ramène le projet sur son tableau de bord.
+  await page.getByRole('tab', { name: 'Références', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Créer une référence…' })).toBeVisible();
   await page.getByRole('tab', { name: 'Phases et jalons', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Décider le jalon…' })).toBeVisible();
