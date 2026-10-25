@@ -6,11 +6,11 @@
  * sans écrasement, reprise des mises à l'écart, anomalie qui ne bloque pas, arriéré, clés en alternance).
  */
 import { execFileSync } from 'node:child_process';
-import { appendFileSync, chmodSync, copyFileSync, existsSync, linkSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, statSync, symlinkSync, truncateSync, unlinkSync, writeFileSync } from 'node:fs';
+import { appendFileSync, chmodSync, constants, copyFileSync, existsSync, linkSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, statSync, symlinkSync, truncateSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { peekPosencHeader } from '../../src/backend/modules/backup/crypto';
-import { ROTATION_MAX_DELETIONS, ROTATION_MAX_FAILURES, pruneScheduledFiles, pruneScheduledFilesForTests, type PruneHooks, type PruneInput } from '../../src/backend/modules/backup/schedule';
+import { ROTATION_MAX_DELETIONS, ROTATION_MAX_FAILURES, ROTATION_TIME_BUDGET_MS, pruneScheduledFiles, pruneScheduledFilesForTests, type PruneHooks, type PruneInput } from '../../src/backend/modules/backup/schedule';
 import { SCHEDULE_FILES_MAX, type ScheduleWrittenFile } from '../../src/backend/modules/backup/schedule-store';
 import { realPathOf } from '../../src/backend/util/paths';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -736,3 +736,95 @@ describe('contre-relecture du 2026-10-25 (A à L)', () => {
     expect(names(r.files)).toEqual([files[1]!.name]);
   });
 });
+
+describe('vérification des reprises du 2026-10-25 (majeurs 1 et 2, mineurs 3 et 4)', () => {
+  it('lecture impossible dans la fenêtre des N : aucune entrée ne sort de la liste (majeur 1)', async () => {
+    const { dest, files, prune } = await setup(6);
+    const r = prune({ keep: 5 }, {
+      open: () => {
+        throw fsError('EIO');
+      },
+    });
+    expect(r).toMatchObject({ deleted: [], dropped: [], protectedFiles: [] });
+    expect(names(r.files)).toEqual(names(files));
+    expect(readdirSync(dest)).toHaveLength(6);
+  });
+
+  it('erreur d’E/S pendant la lecture de l’en-tête : « erreur », gardée, pas « autre fichier » (majeur 1)', async () => {
+    const { files, prune } = await setup(2);
+    const r = prune({ keep: 1 }, {
+      open: (p, flags) => {
+        // Descripteur en écriture seule : attributs lisibles, mais la lecture échoue (EBADF) comme sur un support défaillant.
+        if (p.endsWith(files[0]!.name)) return openSync(p, constants.O_WRONLY);
+        return openSync(p, flags);
+      },
+    });
+    expect(r.dropped).toEqual([]);
+    expect(r.kept).toEqual([{ directory: files[0]!.directory, name: files[0]!.name, reason: 'error' }]);
+  });
+
+  it('rien à effacer : aucun contenu lu dans la fenêtre des N (majeur 2)', async () => {
+    const { files, prune } = await setup(4);
+    let opens = 0;
+    const r = prune({ keep: 4 }, {
+      open: (p, flags) => {
+        opens++;
+        return openSync(p, flags);
+      },
+    });
+    expect(r.deleted).toEqual([]);
+    expect(opens).toBe(0);
+    expect(r.files).toHaveLength(files.length);
+  });
+
+  it(`budget de temps de ${ROTATION_TIME_BUDGET_MS} ms par passage : le reste attend (« cap »), rien de perdu (mineur 3)`, async () => {
+    const { files, prune, copies } = await setup(1);
+    const list = [...copies(6), files[0]!];
+    let t = 0;
+    const r = prune({ files: list, keep: 1 }, { clock: () => (t += 900) });
+    expect(r.deleted.length).toBeGreaterThan(0);
+    expect(r.deleted.length).toBeLessThan(6);
+    expect(r.kept.every((k) => k.reason === 'cap')).toBe(true);
+    expect(r.deleted.length + r.kept.length).toBe(6);
+    const next = prune({ files: r.files, keep: 1 });
+    expect(next.deleted).toHaveLength(r.kept.length);
+  });
+
+  it('seconde vérification en erreur et nom d’origine repris : l’entrée suit sa sauvegarde sous « (2) » (mineur 4)', async () => {
+    const { dest, files, prune } = await setup(2);
+    const original = join(dest, files[0]!.name);
+    const r = prune({ keep: 1 }, {
+      open: (p, flags) => {
+        if (p.includes('.efface-')) throw fsError('EBUSY');
+        return openSync(p, flags);
+      },
+      afterPark: () => writeFileSync(original, 'document de la personne'),
+    });
+    const moved = files[0]!.name.replace(/\.posbackup$/, ' (2).posbackup');
+    expect(r.kept).toEqual([{ directory: files[0]!.directory, name: moved, reason: 'error' }]);
+    expect(names(r.files)).toEqual([moved, files[1]!.name]);
+    expect(readFileSync(original, 'utf8')).toBe('document de la personne');
+    expect(names(prune({ files: r.files, keep: 1 }).deleted)).toEqual([moved]);
+  });
+});
+
+describe('relecture des mutations sur 2e18afff', () => {
+  it('même nom sous deux sels (entrée réécrite) : doublon, rien d’avant n’est effacé (n03)', async () => {
+    const { dest, files, prune } = await setup(3);
+    const r = prune({ files: [files[0]!, files[1]!, { ...files[1]!, salt: otherSalt(files[1]!.salt, 0), createdAt: files[2]!.createdAt }, files[2]!], keep: 1 });
+    expect(r.anomaly).toBe('duplicate');
+    expect(r.deleted).toEqual([]);
+    expect(readdirSync(dest)).toHaveLength(3);
+  });
+
+  it('document de la personne repris sous un nom voisin : l’entrée de même nom ne le suit pas (n21)', async () => {
+    const { dest, files, prune } = await setup(2);
+    writeFileSync(join(dest, `.efface-0123456789ab-${files[0]!.name}`), 'document pris dans une course');
+    const r = prune({ keep: null });
+    const moved = files[0]!.name.replace(/\.posbackup$/, ' (2).posbackup');
+    expect(r.parked).toEqual([expect.objectContaining({ name: moved, outcome: 'renamed' })]);
+    expect(names(r.files)).toEqual(names(files));
+    expect(readFileSync(join(dest, moved), 'utf8')).toBe('document pris dans une course');
+  });
+});
+
