@@ -1,7 +1,8 @@
 /**
  * stu-T4 — Migration `core.0011_method_derivation` sur une base d'avant (réservée par la coordination, STU-18) : rattrapage de
  * la filiation depuis `draft_created.data.from` (copie d'une autre clé seulement ; nouvelle version de la même clé ignorée ;
- * clé contenant « _ » sans confusion avec un joker), toutes les versions de la clé ; migrations existantes remplies dans la
+ * clé contenant « _ » sans confusion avec un joker ; clé réutilisée : dernière création), les nouvelles versions de la clé (une
+ * version importée n'hérite pas) ; migrations existantes remplies dans la
  * méthode du projet ; filiation immuable sur une version publiée.
  */
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -56,6 +57,12 @@ describe('stu-T4 : migration core.0011_method_derivation', () => {
     insertMethod(db, 'user.vierge', '1.0.0', 'published');
     created(db, 'user.vierge', '1.0.0', null);
     insertMethod(db, 'user.sans_journal', '1.0.0', 'published'); // journal tronqué : rien
+    // Clé réutilisée : un brouillon copié de la Méthode simple, supprimé, puis la clé recréée par copie de la méthode par phases.
+    created(db, 'user.reprise', '1.0.0', { key: 'builtin.simple', version: '1.3.0' });
+    insertMethod(db, 'user.reprise', '1.0.0', 'published');
+    created(db, 'user.reprise', '1.0.0', { key: 'builtin.phases', version: '1.0.0' });
+    // Version importée sous la clé d'une copie : aucune création au journal, elle n'hérite pas.
+    insertMethod(db, 'user.mairie', '2.0.0', 'published');
 
     coreMigrations.find((m) => m.id === 'core.0011_method_derivation')!.up(db);
     const derived = Object.fromEntries(db.all<{ k: string; d: string | null }>(`SELECT method_key || '@' || version AS k, derived_from_key AS d FROM method_versions`).map((r) => [r.k, r.d]));
@@ -65,6 +72,8 @@ describe('stu-T4 : migration core.0011_method_derivation', () => {
       'user_mairie@1.0.0': null,
       'user.vierge@1.0.0': null,
       'user.sans_journal@1.0.0': null,
+      'user.reprise@1.0.0': 'builtin.phases',
+      'user.mairie@2.0.0': null,
     });
     // Filiation immuable sur une version publiée ; modifiable sur un brouillon.
     expect(() => db.run(`UPDATE method_versions SET derived_from_key = 'autre' WHERE method_key = 'user.mairie' AND version = '1.0.0'`)).toThrow(/IMMUTABLE/);
