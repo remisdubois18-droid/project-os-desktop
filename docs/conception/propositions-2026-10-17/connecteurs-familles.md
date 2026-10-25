@@ -4314,7 +4314,7 @@ fois, après vérification du registre de la branche de coordination.
 | `src/core/connectors/descriptors/index.ts` (nouveau, v13) | **CF1a** (liste vide) → CF1b → CF2 (un sous-lot à la fois) → CF6 (Planner) |
 | `package.json`, `package-lock.json` | une à la fois : CF3b (client LDAP, serveur LDAP simulé), CF-F (seulement si un composant XML est retenu) ; fichiers communs à tout le dépôt : examen de chevauchement au lancement |
 | `tests/unit/connectors-policy.test.ts` | CF-E1a (**intégrée**) ; inchangé ensuite (CF-V le rejoue) |
-| `tests/unit/connectors-verification.test.ts` (nouveau, v12) | CF-V seulement |
+| `tests/unit/connectors-verification.test.ts` (nouveau, v12) | CF-V, puis CF-V2 (essais des bornes) |
 | `tests/integration/connectors-webdav.test.ts:94-102`, `connectors-caldav.test.ts:70-76`, `tests/e2e/providers.spec.ts:55-57` (témoins « conçu », lignes à `bedbb95e`) | CF0 (réécrits sans entrée nommée, **intégrée**) ; aucune autre tranche (CF1a et CF-R rejouent `connectors-webdav` et `connectors-caldav` sans les modifier) |
 | `tests/integration/connectors-portees.test.ts`, `tests/integration/connectors-station.test.ts` (zone CF) | une à la fois : CF-S, **CF-W** (`connector_remote_writes`), CF8, CF-RC (si elle ajoute une table propre au poste ; reprise 2), CF-X, CF4 ; **file du registre** (table d'ordre de passage, l. 580 ; reprise 2 : la finition 3 ne la reprenait pas) : « tranches de CF dans leur ordre ; `ap-T6`, `ap-T15`, `ap-T14` à leur tour, inscrites ici par la coordination à la demande d'AP (O-15) » |
 | `tests/integration/connectors-equipe-constat.test.ts` | CF-E0, CF-E1b (**intégrées** ; R4 inversé) → CF8 ; rejoué par T1c de `sync-documents` |
@@ -5680,8 +5680,8 @@ version, la tranche ne rend rien activable :
 - **Décisions encore ouvertes** : inscription de `UC39.valeurs-recues` (DT-4) ; CF-Tb dans les files de `catalog.ts` et de
   `recovery-fields.ts` (DT-1) ; journal du contrat et ligne de STATUS (coordination).
 
-**Tranche `cf-CF-V2`** — **construite le 2026-10-25 par la session CF ; essais seuls ; livrée sur `claude/chantier-cf-connecteurs`, à
-intégrer** — Bornes de la tête et de la date de l'attribut de vérification essayées (UC-39, `UC39.libelle-verifie`, déjà « intégré ») ;
+**Tranche `cf-CF-V2`** — **construite le 2026-10-25 par la session CF ; essais seuls ; relecture hostile approuvée le 2026-10-25 (quatre mineurs,
+traités ci-dessous) ; livrée sur `claude/chantier-cf-connecteurs` par la fusion de `cfv2-build`, à intégrer** — Bornes de la tête et de la date de l'attribut de vérification essayées (UC-39, `UC39.libelle-verifie`, déjà « intégré ») ;
 répond au mineur M2 de la relecture 2 de CF-V (`…/scratchpad/cfv/relecture-2.md`, défauts G1 à G5 verts) :
 - **Commits** [V] : un commit sur la branche locale `cfv2-build`, partie de `7830032e` (= `origin/claude/chantier-cf-connecteurs`),
   **non poussée** : « cf-CF-V2 : bornes de la tête et de la date essayées ; fiche à jour » (essai et cette fiche).
@@ -5692,7 +5692,7 @@ répond au mineur M2 de la relecture 2 de CF-V (`…/scratchpad/cfv/relecture-2.
   `src/core/contracts/**`, migrations, `src/core/access/catalog.ts`.
 - **Cas ajoutés** : V-2 (b) tête de 7 caractères et V-2 (c) tête de 40 caractères (libellé qualifié exact) ; V-3 (y) tête de 6,
   (z) date `2026-1-02`, (aa) date `2026-11-2`, (ab) date `20260-11-02`, et pour la date de la recette humaine (hors fichier Office)
-  (ac) `2026-1-05`, (ad) `2026-11-5`, (ae) `20260-11-05`. La tête de 41 caractères est le sous-cas existant (m) (défaut G2b rouge). Les
+  (ac) `2026-1-05`, (ad) `2026-11-5`, (ae) `20260-11-05`. Après la relecture (M1 : défauts X1, trois chiffres au mois, et X2, trois chiffres à l'année, verts) : (af) `2026-011-02` et (ag) `202-11-02`, rouges chacun avec son défaut (joués par la session, 47 cas verts sur le code). La tête de 41 caractères est le sous-cas existant (m) (défaut G2b rouge). Les
   entrées de V-2 (b) et (c) sont ajoutées à V-5 (c) (aucun « compte réel »).
 - **Ligne proposée pour le journal des contrats** : aucune — la tranche ne touche aucun contrat.
 - **Ligne proposée pour `docs/STATUS.md`** : **aucune — statut inchangé** (essais seuls ; aucun comportement nouveau).
@@ -11161,3 +11161,8 @@ traces, écrans, essais, défauts, puce et « Terminé ». Les deux défauts ci-
   fichiers de CF-Tb touchés par le tour 3 se limitent à la garde, qui ne lit pas `rekeyed`.
 - Une recherche exhaustive des messages du noyau qui pourraient citer une valeur reçue dans `connector_syncs.error`. Elle relève de la
   limite (i) de la fiche, et je ne l'ai pas faite.
+
+> **Note de la session, 2026-10-25 (relecture de cf-CF-V2, M3)** [V] : la coordination est passée à `1079ea7f`. Les lignes du registre
+> qui concernent CF ne changent pas ; `sd-FUITE-PC` n'est toujours pas intégrée (CF-Tb reste en attente). Le format du contrat de la
+> grille est **validé** par la coordination (REP-20261025-POINT-0344 §3, C-34, choix [C]) ; le contrat lui-même (G0 d'UC08) n'est pas
+> encore construit : CF-G reste en attente du contrat intégré, et non plus de son format.
