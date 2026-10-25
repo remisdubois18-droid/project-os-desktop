@@ -12,6 +12,7 @@ import { applyFormulas } from '../../../core/domain/expressions';
 import { applyFieldPatch, initialFieldValues, missingRequired } from '../../../core/domain/fields';
 import { evaluateRules } from '../../../core/domain/rules';
 import { findType, findWorkflow } from '../../../core/domain/method-model';
+import { linkedResolver, type LinkedResolver } from '../../../core/domain/conditions';
 import { checkTransition, transitionOptions } from '../../../core/domain/workflow';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -91,6 +92,21 @@ export function itemFromCopy(doc: PartialItemDocument): Item {
     rev: doc.rev,
     deletedAt: null,
     copy: true,
+  };
+}
+
+/**
+ * Objets liés à `item` pour les conditions `linked` des transitions (fiche SCR-A1) : règle unique, utilisée par
+ * `items.transition`, `items.availableTransitions` et la synchronisation. Chargement à la demande (seulement si une
+ * condition `linked` est évaluée). Droits : les objets supprimés sont ignorés ; tous les autres comptent, même ceux
+ * que le compte ne peut pas lire, pour qu'un contrôle de clôture ne se contourne pas en masquant des objets
+ * (seuls leur nombre, leurs états et leurs titres de la liste d'échec sont révélés).
+ */
+export function itemLinkedResolver(s: WorkspaceSession, def: MethodDefinition, item: { id: string; projectId: string }): LinkedResolver {
+  return (q) => {
+    const items = s.items.list({ projectId: item.projectId, typeKeys: [q.typeKey] });
+    const links = 'link' in q.via ? s.links.list({ projectId: item.projectId, itemId: item.id, kind: q.via.link, includeIncoming: true }) : undefined;
+    return linkedResolver(def, item.id, { items, links })(q);
   };
 }
 
@@ -309,7 +325,7 @@ export class ItemService {
     const { def, type } = this.context(item.projectId, item.typeKey);
     const workflow = findWorkflow(def, type.key);
     if (!workflow || item.deletedAt) return [];
-    return transitionOptions(workflow, item, type.fields, type.key);
+    return transitionOptions(workflow, item, type.fields, type.key, itemLinkedResolver(this.s, def, item));
   }
 
   /** `correlationId` : option de service, hors API publique (voir `update`). */
@@ -329,7 +345,7 @@ export class ItemService {
       this.s.projects.assertWritable(project);
       const workflow = findWorkflow(def, type.key);
       if (!workflow) throw new PosError('TRANSITION_BLOCKED', `Le type « ${type.label} » n’a pas de workflow.`, { reasons: [] });
-      const check = checkTransition(workflow, current, params.to, type.fields, type.key);
+      const check = checkTransition(workflow, current, params.to, type.fields, type.key, itemLinkedResolver(this.s, def, current));
       const derogationReason = params.derogation?.reason.trim() || null;
       let derogation: { reason: string; unmetConditions: string[] } | null = null;
       if (!check.allowed && check.derogable && derogationReason) {
