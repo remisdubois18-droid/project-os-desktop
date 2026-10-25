@@ -56,7 +56,9 @@ copier. Liste des outils de gestion de projet : `docs/conception/CONNECTEURS_GES
 
 | RC-12 | Messagerie et équipes | « pour sa on a pas besoin de l'intégré dans l'outil directmeent car les entreprises on déja tout d'installer de leur côté » (à propos de Outlook, Teams, Planner, Slack, Google Agenda) |
 
-Lecture [C] : famille « messagerie, agenda, équipes » retirée (la communication à copier-coller la remplace, plus d'OAuth à construire) ; famille « portefeuille » retirée de la liste des connecteurs ; règle de tri écrite dans la liste.
+| RC-13 | Budget | « je ne vois pas d'outil pour toutes les partie budget » |
+
+Lecture [C] : famille budget, achats et ressources ajoutée à la liste (voie fichiers recommandée) ; famille « messagerie, agenda, équipes » retirée (la communication à copier-coller la remplace, plus d'OAuth à construire) ; famille « portefeuille » retirée de la liste des connecteurs ; règle de tri écrite dans la liste.
 
 ## 4. Questions ouvertes
 

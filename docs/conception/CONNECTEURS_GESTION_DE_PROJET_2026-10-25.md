@@ -37,6 +37,27 @@ ces outils, et la communication prête à copier-coller (RC-6, RC-9) suffit à y
 interactive (OAuth) à construire, ce qui lève le point ouvert sur Microsoft 365 et Google. Restent seulement les échanges **par fichier**
 déjà livrés (agenda ICS, CSV, XLSX), qui ne coûtent rien.
 
+## Partie budget, achats et ressources (ajoutée le 2026-10-25 à la remarque du propriétaire : « je ne vois pas d'outil pour toutes les partie budget »)
+
+**Constat [V]** : le plan de connecteurs de CF (`connecteurs-familles.md`) ne prévoyait aucune famille budget, comptabilité ou achats.
+Le module budget de ProjectOS (UC-18, `src/core/contracts/api/finance.ts`) mesure trois valeurs lues dans des champs des objets du
+projet : **prévu**, **engagé** (`committedField`) et **réalisé** (`actualField`), avec seuil d'alerte préventive. Le « réalisé » réel vit
+dans le système financier de l'organisation, que ProjectOS ne remplace pas : il passe donc la règle de tri (on connecte ce qu'on ne remplace pas).
+
+**Outils par famille (de mémoire, noms et capacités d'API à vérifier [N])**
+
+| Famille | Outils | Voie de connexion probable | Coût [H] |
+|---|---|---|---|
+| Comptabilité et gestion financière (engagé, mandaté, payé) | SAP, Oracle, Microsoft Dynamics 365 Finance, Sage, Cegid, Divalto ; secteur public français : Ciril, Berger-Levrault, JVS-Mairistem, Cegid Public | **export périodique CSV ou XLSX** de l'état des engagements et du réalisé (la plupart n'ouvrent pas d'API simple) | nul à faible |
+| Achats et marchés | Coupa, SAP Ariba, Jaggaer ; marchés publics : PLACE, Atexo ; facturation publique : Chorus Pro | export de fichiers ; API possibles mais sous contrat | nul à moyen |
+| Temps passés et ressources | Tempo (Jira), Harvest, Toggl, Clockify, Kimai (libre), Float, Runn | API REST avec jeton ; sinon export CSV | faible par outil |
+| Tableurs budgétaires | Excel, Google Sheets, LibreOffice | CSV et XLSX **déjà livrés**, dans les deux sens | nul |
+
+**Voie la plus économique [C]** : alimenter les champs prévu, engagé et réalisé par l'import de fichiers déjà livré (UC-06, tableur
+d'échange), avec une correspondance de colonnes enregistrée (colonne « engagé » vers le champ engagé, code d'opération vers le projet).
+À confirmer par un essai de bout en bout, pas encore fait [O]. Un connecteur par API n'est justifié que pour les outils de temps et de
+ressources, et seulement si le propriétaire en désigne un.
+
 ## Recommandation de la coordination [C]
 
 1. **Gratuit : fichiers.** Tout outil qui exporte en CSV, XLSX, ICS ou XML de projet se branche déjà.
