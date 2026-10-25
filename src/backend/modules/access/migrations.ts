@@ -105,4 +105,13 @@ export const accessMigrations: Migration[] = [
       }
     },
   },
+  {
+    id: 'access.0004_manager',
+    description: 'Responsable (N+1) d’un compte (P1b) : colonne additive, vide pour tous les comptes existants',
+    up(db) {
+      // Aucune clé étrangère : un compte reçu avant son responsable (réplication) ne doit pas échouer ; les cycles et les
+      // comptes inconnus sont refusés par `access.updateAccount`, et le calcul des lectures dérivées ignore un lien orphelin.
+      db.exec(`ALTER TABLE access_accounts ADD COLUMN manager_id TEXT;`);
+    },
+  },
 ];
