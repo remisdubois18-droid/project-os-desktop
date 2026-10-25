@@ -79,6 +79,12 @@ Zone inscrite par la coordination le 2026-10-23 (`70102898`, `REP-20261023-STU-S
   équivalente (`call` ne lève jamais `SupersededLoadError`). Limites : coût des `meetings.get` (F-6, un appel par réunion de la semaine ou
   source de proposition, séquentiel, à chaque relecture) ; l'en-tête de `src/core/access/designation.ts` dit « sans appelant », devenu faux
   (fichier d'une autre zone, non modifié : à corriger par son responsable, F-10).
+- 2026-10-25 00:30Z : message de la coordination reçu (« COORD → PIL : PIL-B intégrée ; K4, K5, B7 »), vérifié : **pil-PIL-B intégrée**
+  (`74ac6b82`, registre `UC20.boutons-pilotage-droits` « intégré ») ; K4, K5 faits (`sd-T0j` après `pil-PIL-B`) ; B7 accepté pour une tranche
+  suivante ; assemblage `08b92ae4` fusionné. État des files [V] : écrans du pilotage → `sd-T0j` (non lancée) ; `access/service.ts` →
+  `uc08-RO-2` (non lancée, aucun commit sur la branche UC08), puis `pil-PIL-V` ; `uc08-REGEN` intégrée (`c0e0344e`) avec son prédicat dans
+  `documents/service.ts`, `uc08-REGEN-P` (port) après PIL-V. **Aucune tranche de PIL n'est libre** : demandes D-PIL-18 et D-PIL-19 ;
+  PIL-CR-1 attend le contrat (D-PIL-11).
 - 2026-10-24 22:30Z : message de la coordination reçu (déclencheur « COORD → PIL : PIL-M intégrée »), vérifié : **pil-PIL-M intégrée**
   (`1bd09f37`, assemblage `9cb46cde`, fusionné). Moment A de **pil-PIL-B** : contrôle ciblé 0 bloquant ; revue indépendante « aucun
   chevauchement trouvé » (K4, K5 pour la coordination : inscrire `sd-T0j` après `pil-PIL-B` dans la file l. 609, y marquer PIL-P et PIL-M
@@ -637,6 +643,8 @@ PIL ne touche ni `core/{phases,baselines}.ts`, ni `permissions.ts`, `catalog.ts`
 | D-PIL-14 | rattaché à EC-05 (REP §3, 13) | Écart : PDF du compte rendu impossible sans LibreOffice (EC-05 ou écart nouveau). | rien |
 | D-PIL-15 | reporté au moment A de PIL-CR-2 (REP §3, 14) : proposition §4.6 v2 | Contrat COORD et C-3 `meetings/**` : marque des pièces jointes générées (origine, version du compte rendu, format, empreinte ; migration du module réunions) et méthode `meetings.exportAttachment({ id, targetPath, overwrite })`. | PIL-CR-2 |
 | D-PIL-17 | en attente d'une réponse | Rangée de la file « PIL » (registre l. 609) : PIL-P, PIL-M et PIL-B touchent des fichiers **disjoints** ; la file vaut-elle fichier par fichier (PIL-M libre dès maintenant sur `my-work/**`) ou rangée entière (PIL-M après l'intégration de PIL-P, règle O-20) ? D'ici la réponse, PIL applique la rangée entière. | PIL-M, PIL-B |
+| D-PIL-18 | en attente d'une réponse | Rang de la tranche **`pil-PIL-B7`** (déplacer `usePilotRights` et `NoRightNote` de `PhasesTab.tsx` vers `src/renderer/components/`, imports des cinq écrans du pilotage ; aucun changement de comportement ; essais existants de PIL-B) dans la file des écrans du pilotage : avant `sd-T0j`, qui n'est pas lancée, ou après elle. | PIL-B7 |
+| D-PIL-19 | en attente d'une réponse | File d'`access/service.ts` : `uc08-RO-2` n'est pas lancée (branche UC08 sans commit au-delà de l'assemblage `08b92ae4`) ; `pil-PIL-V` peut-elle passer avant elle (fichiers disjoints dans `access/service.ts` : `check`, `recordDenial`, une fonction nouvelle « lit chaque élément vivant du projet »), ou attendre ? REGEN (intégrée) a son prédicat dans `documents/service.ts` : PIL-V écrit la fonction unique dans `access` et `uc08-REGEN-P` la branchera (rangée de `documents/service.ts`). | PIL-V |
 | D-PIL-16 | information | À UC08 et STU : la fonction « lit chaque élément vivant du projet » de PIL-V sert aussi REGEN et STU-10 (`projects.migrate`). | rien |
 
 D-PIL-9 (v2) est **retirée** : `'partial'` vaut déjà refus certain pour les méthodes à cible projet (§2.1).
