@@ -1023,3 +1023,14 @@ Posées par la session STU (outil de question à choix), options recommandées e
   moments A précédents ; revue humaine du comportement faite (ci-dessus) et relecture hostile indépendante (ci-dessous).
 - 2026-10-25 : relecture hostile du code de stu-T5a (agent Opus 5.5, xhigh, lecture seule, sondes) sur `21b07966` :
   « approuvable après corrections » ; suites au §10.
+- 2026-10-25 : **stu-T5a livrée sur la branche, non intégrée** (commits `21b07966`, `9c71a15c` et ce commit de livraison).
+  REV-ST-3 e, partie sur un poste (UC-13) : `baseChecksum` facultatif sur `methods.updateDraft` (jamais capté), refus
+  CONFLICT avec l'empreinte seule, fenêtre « Brouillon modifié ailleurs » (garder, prendre, copier, plus tard), publication
+  protégée. Vérifications sur `9c71a15c` : `npm run check` : typage, frontières, chevauchements conformes ; 6 166 réussis ;
+  7 échecs du lecteur ONE (environnement, connus). E2e entière : 162 réussis, 5 ignorés, 1 échec connu `documents-one`.
+  Mutations vérifiées : contrôle retiré, exemption au rejeu retirée, retrait du paramètre capté, empreinte non envoyée par
+  l'écran, relecture avant publication retirée : chacune fait échouer un essai. **Limites** : entre deux PC, aucun choix et
+  versions divergentes possibles (STU-5 c, stu-T5b) ; course résiduelle entre la relecture et `methods.publish` ; sur un
+  poste, la protection est préventive (aucun parcours d'écran ne modifie aujourd'hui un brouillon ouvert) ; jamais essayé
+  par une personne ni sous Windows (O-STU-5). Demande STU-20 (découpage, ligne de `docs/CONTRACTS.md`, signalement de
+  `createDraft({from})`).
