@@ -474,6 +474,11 @@ Posées et répondues le 2026-10-23 (§ Origine) : Q-STU-1 à Q-STU-7. Aucune au
 - O-STU-12 : marqueur de format du bloc `modules.starter` : le contrat (stu-C1) exige un marqueur pour tout changement de sens,
   sans en réserver le nom ; une version présente ne peut donc pas reconnaître un bloc d'un format plus récent. Proposition :
   réserver `format` (absent = 1) dans une tranche de contrat, et signaler un problème si `format` est supérieur.
+- O-STU-13 : poste plus ancien que le point (règle STU-8 « le point d'abord ») : une opération `projects.migrate` avec `toKey`
+  rejouée sur un poste qui a stu-C2 mais pas stu-T4 est refusée (UNSUPPORTED, message « mettez ce poste à jour ») et inscrite
+  en échec dans les réceptions ; elle n'est pas rejouée après la mise à jour du poste (même nature qu'un poste d'avant stu-C2,
+  refus du schéma strict). À décider avec SD avant l'intégration de stu-T4 : capacité de synchronisation, ou rejeu d'une
+  réception en échec après mise à jour.
 - O-STU-9 : « valeurs d'exemple » ne peut pas être marqué dans les blocs de modules (risques, budget, réunions) : le contrat
   n'a pas de champ de description pour ces blocs ; seule la description de la méthode et des types porte la mention.
 
@@ -911,7 +916,18 @@ Posées par la session STU (outil de question à choix), options recommandées e
   (`MethodVersionSummary.derivedFromKey?`, `MigrationPlan.fromKey?`/`toKey?`, `MigrationRecord.fromKey?`/`toKey?`, tous
   facultatifs) ; garde `assertNoMethodSwitch` dans `core/handlers.ts` (passage `core/**`) : `toKey` refusé (UNSUPPORTED) tant que
   stu-T4 ne le traite pas. Essais : `tests/unit/stu-migration-copie-contrat.test.ts` (3), `tests/integration/stu-migration-copie.test.ts`
-  (garde). Ligne proposée pour `docs/CONTRACTS.md` §8 : `| 2026-10-25 | stu-C2 (STU) | api/core.ts, entities.ts | toKey facultatif
-  (1 à 120 caractères) sur projects.migrationPlan et projects.migrate ; champs facultatifs derivedFromKey (MethodVersionSummary),
-  fromKey/toKey (MigrationPlan, MigrationRecord) ; toKey refusé (UNSUPPORTED) jusqu'à stu-T4 | additif ; une installation plus
-  ancienne refuse toKey (schéma strict) : mettre à jour le point d'abord (STU-8) |`.
+  (garde). Ligne proposée pour `docs/CONTRACTS.md` §8 (révisée après relecture) : `| 2026-10-25 | stu-C2 (STU) |
+  api/core.ts, entities.ts, domain/migration.ts | toKey facultatif (forme d'une clé de méthode, 120 caractères au plus) sur
+  projects.migrationPlan et projects.migrate ; absent ou égal à la clé du projet = même méthode ; MigrationPlan.methodKey désigne
+  la méthode d'origine, MigrationPlan.toKey (nouveau, toujours rempli) la destination ; MigrationRecord.fromKey et toKey
+  (nouveaux, toujours remplis) ; MethodVersionSummary.derivedFromKey (facultatif : parent direct, porté par toutes les versions
+  de la clé) ; toKey différent de la clé du projet refusé (UNSUPPORTED) jusqu'à stu-T4 | additif ; une installation plus
+  ancienne refuse toKey (schéma strict) : mettre à jour le point d'abord, puis les postes ; poste plus ancien que le point :
+  O-STU-13 |`
+- 2026-10-25 : relecture hostile de stu-C2 (agent Opus 5.5, high, lecture seule) : approuvable après corrections. Corrigé :
+  `MigrationRecord.fromKey`/`toKey` et `MigrationPlan.toKey` obligatoires et toujours remplis (`methodKey` du plan = origine,
+  `domain/migration.ts`, passage de T4) ; `derivedFromKey` défini (parent direct, toutes les versions de la clé) ; `toKey` au
+  motif des clés de méthode, égal à la clé du projet = absent ; message de la garde selon l'origine (appel local, rejeu reçu,
+  point) ; essais d'exécution (projet inchangé, aucune migration inscrite, plan et historique) à la place d'une tautologie de
+  types. O-STU-13 ouvert (rejeu sur un poste plus ancien que le point). 45 essais des migrations verts.
+
