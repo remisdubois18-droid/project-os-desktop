@@ -133,6 +133,7 @@ export const MODULE_ACTION_LABELS: Record<string, string> = {
   providers: 'Fournisseurs',
   sync: 'Point de synchronisation',
   recordings: 'Enregistrements',
+  checklist: 'Liste à cocher',
 };
 
 /**
