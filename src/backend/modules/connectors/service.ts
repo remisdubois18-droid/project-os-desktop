@@ -356,7 +356,11 @@ interface Analysis {
 
 const EMPTY_COUNTS: ConnectorSyncCounts = { toProject: 0, toFile: 0, unchanged: 0, conflicts: 0, unresolved: 0, errors: 0, signals: 0 };
 
-/** Empreinte d'une valeur sous la clé de comparaison d'une connexion (`hmac1:` + HMAC-SHA-256 en base64url). */
+/**
+ * Empreinte d'une valeur sous la clé de comparaison d'une connexion : `hmac1:<kid>:<mac>`, où `mac` est l'HMAC-SHA-256 en
+ * base64url du texte comparé et `kid` l'identifiant de la clé (`linkKeyId`) : rien de la valeur, mais assez pour voir qu'une
+ * base vient d'une autre clé.
+ */
 type Fingerprint = (target: string, value: TargetValue | undefined) => string;
 
 /** Marqueur des bases de liens gardées en empreinte (source entrante, D-CF-12). */
@@ -364,6 +368,9 @@ const HASHED_PREFIX = 'hmac1:';
 
 /** Clé de comparaison d'une connexion dans le coffre du poste (`connectors/<id>.link-key` : le motif des clés refuse un second « / »). */
 const linkKeyName = (connectionId: string) => `connectors/${connectionId}.link-key`;
+
+/** Identifiant d'une clé de comparaison : huit caractères base64url de `HMAC(clé, « project-os/link-key-id »)`. */
+const linkKeyId = (key: string) => createHmac('sha256', key).update('project-os/link-key-id').digest('base64url').slice(0, 8);
 
 /** Ligne publique (sans les données d'exécution). */
 function publicRow(r: ConnectorSyncRow & Partial<PlannedSheetRow>): ConnectorSyncRow {
@@ -417,8 +424,11 @@ export class ConnectorService {
    *    illisible) remonte telle quelle, jamais lue comme une clé absente ;
    * c. clé absente et liens en empreinte → refus `linkKeyMissing` ;
    * d. clé absente, aucun lien en empreinte : clé tirée si la lecture de la source a réussi (`canDraw`) ; sinon ni clé ni
-   *    empreinte (l'analyse montre le problème de lecture, aucune ligne).
-   * Rend la fonction d'empreinte, ou `undefined` dans le dernier cas.
+   *    empreinte (l'analyse montre le problème de lecture, aucune ligne) ;
+   * e. clé présente, mais une base en empreinte porte un autre identifiant de clé (coffre applicatif créé puis secrets
+   *    migrés, déclaration retirée, deux copies locales de l'espace) → refus `linkKeyMissing` et `linkKeyMismatch` : une
+   *    autre clé verrait « tout a changé ».
+   * Rend la fonction d'empreinte, ou `undefined` dans le cas d sans lecture réussie.
    */
   private linkFingerprint(conn: ConnectionRow, links: readonly LinkRow[], canDraw: boolean): Fingerprint | undefined {
     const name = linkKeyName(conn.id);
@@ -440,8 +450,9 @@ export class ConnectorService {
         );
       throw e;
     }
+    const hashedBases = links.flatMap((l) => Object.values(parseJson<Record<string, unknown>>(l.base, {})).filter((v): v is string => typeof v === 'string' && v.startsWith(HASHED_PREFIX)));
     if (!key) {
-      const hashed = links.some((l) => Object.values(parseJson<Record<string, unknown>>(l.base, {})).some((v) => typeof v === 'string' && v.startsWith(HASHED_PREFIX)));
+      const hashed = hashedBases.length > 0;
       if (hashed)
         throw new PosError('VALIDATION', 'Clé de comparaison absente sur ce poste : les liens de cette connexion sont gardés en empreinte. Rien n’est comparé ni écrit.', { linkKeyMissing: true });
       if (!canDraw) return undefined;
@@ -449,7 +460,14 @@ export class ConnectorService {
       this.secrets.set(name, key);
     }
     const k = key;
-    return (target, value) => `${HASHED_PREFIX}${createHmac('sha256', k).update(comparisonText(target, value)).digest('base64url')}`;
+    const own = `${HASHED_PREFIX}${linkKeyId(k)}:`;
+    if (hashedBases.some((v) => !v.startsWith(own)))
+      throw new PosError(
+        'VALIDATION',
+        'La clé de comparaison rangée sur ce poste n’est pas celle des liens de cette connexion (coffre des secrets créé, migré ou retiré depuis la dernière synchronisation) : les liens ne peuvent pas être comparés. Rien n’est comparé ni écrit.',
+        { linkKeyMissing: true, linkKeyMismatch: true },
+      );
+    return (target, value) => `${own}${createHmac('sha256', k).update(comparisonText(target, value)).digest('base64url')}`;
   }
 
   /**

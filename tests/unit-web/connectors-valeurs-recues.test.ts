@@ -1,6 +1,6 @@
 /**
  * Écrans des valeurs reçues d'une source (UC-39, D-CF-12 ; tranche CF-Ta de la fiche `connecteurs-familles`, §3.5, essais
- * W-1 à W-3 c). Rendu statique des composants exportés (`renderToStaticMarkup`), comme `connectors-lignes-signalees.test.ts`.
+ * W-1 à W-3 c, W-1 b). Rendu statique des composants exportés (`renderToStaticMarkup`), comme `connectors-lignes-signalees.test.ts`.
  * Historique : un détail `valuesWithheld` ne montre aucune valeur. Analyse : pour une source, « dernier état : non
  * conservé », « source », maître « Source », deux choix ; l'état « source » est calculé par le tableau des lignes à partir
  * de la connexion (`syncPeer`) et transmis à chaque ligne. Tableur local ou WebDAV, agenda entrant, agenda CalDAV : écran de
@@ -67,6 +67,15 @@ describe('CF-Ta : historique d’une source', () => {
     const ordinary = plain(renderToStaticMarkup(createElement(SyncDetailRows, { detail: { rows: [row] } })));
     expect(ordinary).toContain('Titre : TEMOIN');
     expect(ordinary).not.toContain('non conservée');
+  });
+
+  it('W-1 b : conflit tranché « source » d’un détail valuesWithheld → « choix : source », jamais « choix : fichier » ; détail ordinaire → « choix : fichier »', () => {
+    const row = conflict({ status: 'update', changes: [change({ project: '', file: '', resolution: 'file' })] });
+    const withheld = plain(renderToStaticMarkup(createElement(SyncDetailRows, { detail: { rows: [row], valuesWithheld: true } })));
+    expect(withheld).toContain('Titre : conflit (choix : source)');
+    expect(withheld).not.toContain('choix : fichier');
+    const ordinary = plain(renderToStaticMarkup(createElement(SyncDetailRows, { detail: { rows: [row] } })));
+    expect(ordinary).toContain('Titre : conflit (choix : fichier)');
   });
 });
 
