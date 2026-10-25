@@ -292,7 +292,7 @@ export class MethodService {
     });
   }
 
-  updateDraft(key: string, version: string, input: unknown): MethodVersionRecord {
+  updateDraft(key: string, version: string, input: unknown, baseChecksum?: string): MethodVersionRecord {
     return this.s.tx(() => {
       const row = this.row(key, version);
       if (row.status !== 'draft') throw new PosError('IMMUTABLE', 'Une version publiée ne peut plus être modifiée : créez une nouvelle version.');
@@ -307,6 +307,13 @@ export class MethodService {
       const definition: MethodDefinition = { ...parsed.data, key, version };
       const checksum = checksumOf(definition);
       if (checksum === row.checksum) return this.record(row);
+      // stu-T5a : brouillon modifié depuis sa lecture (autre fenêtre, autre personne sur ce poste, réception) : jamais écrasé
+      // en silence. Au rejeu, le contrôle est levé : la dernière écriture reste appliquée (conflit entre PC : STU-5 c, SD).
+      if (baseChecksum !== undefined && baseChecksum !== row.checksum && !this.s.callInfo().replayed) {
+        throw new PosError('CONFLICT', 'Ce brouillon a été modifié depuis que vous l’avez ouvert : choisissez quelle version garder.', {
+          current: this.record(row),
+        });
+      }
       this.s.db.run(
         'UPDATE method_versions SET name = ?, description = ?, definition = ?, checksum = ? WHERE method_key = ? AND version = ?',
         definition.name,

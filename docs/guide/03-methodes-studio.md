@@ -15,6 +15,7 @@ Cas d’usage : UC-07 à UC-14. [Retour au sommaire](README.md)
 | Blocs de modules Risques, Budget, Réunions | Vérifié sous Linux (e2e `studio-2.spec.ts`) |
 | Migration d’un projet vers une nouvelle version — UC-14 | Vérifié sous Linux (e2e `migration.spec.ts`) |
 | Passage d’un projet à une copie de sa méthode — UC-14 (stu-T4) | Branche STU, non intégrée ; e2e `stu-migration-copie.spec.ts` sous Linux |
+| Brouillon modifié ailleurs : jamais écrasé en silence, choix proposé (stu-T5a, sur un poste) | Branche STU, non intégrée ; e2e `stu-brouillon-conflit.spec.ts` sous Linux ; entre deux PC, la dernière écriture reçue l’emporte encore |
 | Garde de sortie du Studio (brouillon modifié : confirmation avant de quitter, nouveau clic sur **Méthodes** = retour au catalogue) | `STATUS.md`, paragraphe sur l’ergonomie : « Studio branché sur la garde de sortie … non vérifié sous Windows » |
 
 Une **méthode** décrit ce que contient un projet : types d’éléments (actions, décisions, risques…), champs,
@@ -147,6 +148,13 @@ simulateur interactif montre, pour un exemple, quelles transitions sont autoris�
 
 **Enregistrer le brouillon**, puis **Publier…** : la publication est **irréversible** et affiche la simulation et
 l’**impact sur les modèles de documents** (une correspondance cassée demande une confirmation explicite).
+
+Si le même brouillon a été enregistré ailleurs pendant que vous le modifiiez (une autre fenêtre, une autre personne sur
+ce poste), **Enregistrer le brouillon** n’écrase rien : la fenêtre **Brouillon modifié ailleurs** propose **Garder la
+mienne** (vos modifications remplacent l’autre version), **Prendre l’autre version** (vos modifications non enregistrées
+sont abandonnées) ou **Copier la mienne dans un nouveau brouillon** (vos modifications vont dans une nouvelle version de la
+méthode, ce brouillon reprend l’autre version). Entre deux PC qui travaillent hors ligne, ce choix n’est pas encore
+proposé : la dernière modification reçue par le point l’emporte.
 
 ![Impact avant publication](images/studio2-04-impact.webp)
 

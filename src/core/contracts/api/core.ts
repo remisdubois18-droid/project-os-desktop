@@ -93,7 +93,17 @@ export const coreParams = {
     version: z.string().min(1).max(32).optional(),
     name: shortText(120).min(1).optional(),
   }),
-  'methods.updateDraft': z.strictObject({ key: z.string().min(1).max(120), version: z.string().min(1).max(32), definition: methodDefinition }),
+  /**
+   * `baseChecksum` (facultatif, stu-T5a, REV-ST-3 e) : empreinte du brouillon tel que l'écran l'a lu ; s'il a changé depuis,
+   * refus CONFLICT avec la version actuelle dans `details.current` (jamais d'écrasement silencieux). Ignoré au rejeu (conflit
+   * entre deux PC : STU-5 c chez SD). Une installation plus ancienne refuse ce paramètre (schéma strict) : point d'abord.
+   */
+  'methods.updateDraft': z.strictObject({
+    key: z.string().min(1).max(120),
+    version: z.string().min(1).max(32),
+    definition: methodDefinition,
+    baseChecksum: z.string().regex(/^[0-9a-f]{64}$/).optional(),
+  }),
   'methods.deleteDraft': methodRef,
   'methods.publish': methodRef,
   /** Déprécie une version publiée (motif obligatoire) : plus proposée pour les nouveaux projets ni les migrations. */
