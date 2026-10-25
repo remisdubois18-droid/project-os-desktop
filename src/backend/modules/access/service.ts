@@ -3696,8 +3696,12 @@ export class AccessService {
   ownerlessProjects(): OwnerlessProject[] {
     if (!this.isTeam()) return [];
     const state = this.load();
+    // Un nom de projet n'est montré qu'à qui le liste (SEC-9) : la permission de cette liste ne donne pas les noms de tous les projets.
+    const caller = state.accounts.find((a) => a.id === this.s.actor.id) ?? null;
+    const lists = this.listedMemo(caller);
     const out: OwnerlessProject[] = [];
     for (const row of this.s.db.all<{ id: string; name: string }>('SELECT id, name FROM projects ORDER BY name COLLATE NOCASE, id')) {
+      if (!caller || !lists(row.id)) continue;
       const owners = ownerAssignments(state, row.id);
       const accounts = owners.map((o) => ({ id: o.accountId, account: state.accounts.find((a) => a.id === o.accountId) }));
       if (accounts.some((o) => o.account?.active)) continue;
