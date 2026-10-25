@@ -18,10 +18,10 @@
  *   l'historique est conservé et la restauration y est inscrite.
  */
 import { createHash } from 'node:crypto';
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, lstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs';
 import { open as openAsync, rename as renameAsync } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join, posix, resolve, sep, win32, type PlatformPath } from 'node:path';
+import { basename, dirname, extname, join, posix, resolve, sep, win32, type PlatformPath } from 'node:path';
 import { fsErrorMessage, formatBytesFr, isTransientFsError } from '../../../core/backup/errors';
 import { LONG_WORKSPACE_PATH, sqliteSystemCode } from '../../workspace/fs-failure';
 import { requireDataIntegrity, requiredFiles, requireFileInventory, type RequiredFile } from '../../workspace/integrity';
@@ -164,7 +164,7 @@ function explain(e: unknown, action: string, details: Record<string, unknown>): 
 const sleepSync = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
 /** Renommage avec nouveaux essais : sous Windows, un antivirus ou l'indexation retient brièvement les fichiers neufs. */
-function renameWithRetrySync(from: string, to: string): void {
+export function renameWithRetrySync(from: string, to: string): void {
   for (let attempt = 0; ; attempt++) {
     try {
       renameSync(from, to);
@@ -257,6 +257,67 @@ export interface CreateArchiveInput {
    * automatiques (jamais la clé elle-même dans le fichier).
    */
   encryption?: { password: string; keyId?: string };
+  /**
+   * Publication de l'archive relue sur sa destination (par défaut : renommage, qui **remplace** un fichier de ce nom —
+   * comportement de la sauvegarde manuelle, dont la fenêtre d'enregistrement a confirmé le nom). La sauvegarde programmée
+   * passe `publishOnReservedName` : jamais de remplacement. Rend le chemin final.
+   */
+  publish?: (archive: string, destination: string) => string;
+}
+
+/** Propositions numérotées essayées au plus pour un nom réservé. */
+export const RESERVED_NAME_TRIES = 100;
+
+/** `<base> (n)<extension>` : numéro inséré avant l'extension (`Espace (2).posbackup`). */
+const numbered = (destination: string, n: number) => {
+  const ext = extname(destination);
+  return n === 1 ? destination : `${destination.slice(0, destination.length - ext.length)} (${n})${ext}`;
+};
+
+/**
+ * Publie `archive` sans jamais remplacer un fichier (sauvegarde programmée, SAV-3) et sans dépendre des liens physiques
+ * (refusés par FAT, exFAT et bien des partages) : le nom est **réservé par création exclusive** (`wx`, fichier vide) — nom
+ * pris : « (2) », « (3) »… au moment de la publication seulement —, puis l'archive est renommée **sur notre réservation**
+ * (reprises contre l'antivirus). `onReserve` reçoit le nom réservé avant le renommage (l'appelant le note dans son état :
+ * une réservation vide laissée par un arrêt brutal est retirée au passage suivant). Échec du renommage, ou `onReserve` qui
+ * lève : la réservation, encore vide, est retirée et l'archive reste en place. Rend le chemin final.
+ *
+ * Limites écrites : un arrêt brutal entre la réservation et l'écriture de l'état par `onReserve` laisse un fichier vide au
+ * nom final, jamais retiré (il n'est pas dans l'état, et rien n'est effacé sans preuve qu'il nous appartient, R-14) ; le
+ * renommage sur une réservation existante (Windows `MoveFileExW`), un antivirus qui la retient, OneDrive qui téléverse la
+ * réservation vide et les partages SMB sont à vérifier à la recette Windows.
+ */
+export function publishOnReservedName(archive: string, destination: string, onReserve?: (path: string) => void): string {
+  let reserved: string | null = null;
+  let lastError: unknown = null;
+  for (let n = 1; n <= RESERVED_NAME_TRIES && reserved === null; n++) {
+    const candidate = numbered(destination, n);
+    try {
+      closeSync(openSync(candidate, 'wx', 0o600));
+      reserved = candidate;
+    } catch (e) {
+      const code = (e as NodeJS.ErrnoException).code;
+      // Nom pris, ou fichier en attente de suppression sous Windows (EPERM, EACCES, EBUSY) : nom suivant.
+      if (code !== 'EEXIST' && code !== 'EPERM' && code !== 'EACCES' && code !== 'EBUSY') throw e;
+      lastError = e;
+    }
+  }
+  if (reserved === null) {
+    if (lastError && (lastError as NodeJS.ErrnoException).code !== 'EEXIST') throw lastError;
+    throw new PosError('CONFLICT', `Aucun nom libre pour la sauvegarde dans le dossier choisi (${RESERVED_NAME_TRIES} essais) : rien n’a été remplacé.`, { destination });
+  }
+  try {
+    onReserve?.(reserved);
+    renameWithRetrySync(archive, reserved);
+  } catch (e) {
+    try {
+      if (statSync(reserved).size === 0) rmSync(reserved, { force: true });
+    } catch {
+      /* réservation déjà absente */
+    }
+    throw e;
+  }
+  return reserved;
 }
 
 /**
@@ -392,8 +453,8 @@ function* createSteps(input: CreateArchiveInput, ctl?: RunControl): Generator<vo
       } finally {
         reread.close();
       }
-      renameWithRetrySync(zipPath, destination);
-      return toInfo(destination, manifest, enc !== null);
+      const published = input.publish ? input.publish(zipPath, destination) : (renameWithRetrySync(zipPath, destination), destination);
+      return toInfo(published, manifest, enc !== null);
     } finally {
       writer.close();
     }

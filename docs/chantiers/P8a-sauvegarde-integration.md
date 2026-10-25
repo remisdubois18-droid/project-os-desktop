@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/p8a-sauvegarde-integration` (depuis `claude/scr-integration`)
 - **UC** : UC-03, UC-02
-- **État** : actif — lancé le 2026-10-25 par ORCH (vague 11)
+- **État** : terminé, poussé — 2026-10-25 (vague 11)
 - **Source** : `docs/revue/cadrages/CADRAGE_P8-SAUVEGARDE.md` et contre-revue `REVUE_P8-SAUVEGARDE.md` ; plan v1 « sauvegarde programmée (optionnelle) » ; le propriétaire a répondu « lance tout » le 2026-10-25 (lecture de la coordination [C] : oui à la sauvegarde programmée)
 - **Estimation** [H] : 1-2 h d'agent.
 
@@ -28,10 +28,11 @@ Tu n'édites pas le registre ni le tableau de bord (la coordination le fait) : r
 ## Journal
 
 2026-10-25 — Fiche écrite par ORCH (moment A ; mission corrigée par la contre-revue indépendante). Passages accordés (P-6) sur les fichiers de chantiers à l'arrêt ou sans branche poussée ; P1a (en cours) partage `catalog.ts`, `CONTRACTS.md`, `migrations-frozen.test.ts` : sérialisation à l'intégration par la coordination.
+2026-10-25 — P8a : 9 fichiers repris de la branche SAV (`git checkout`, sans historique). `archive.ts` : identique à `scr-integration` à la base commune ; seules différences = ajouts SAV (`publish`, `publishOnReservedName`, `renameWithRetrySync` exportée, 3 imports), rien perdu. En-tête de pause de la fiche SAV remplacé par « livré, non branché ». `npm ci`, typecheck et `lint:boundaries` : verts sans correction. Essais : les 4 fichiers programmés (25+60+16+14 = 115) + `backup.test.ts` (11) + 16 fichiers voisins : 293 essais, 21 fichiers, 0 échec (hors `backup-posenc-fuzz`, non rejoué). Non vérifié sous Windows.
 
 ## Demandes au coordinateur
 
-(aucune)
+Registre : ligne `UC03.sauvegarde-programmee` → « intégré, non branché » ; ajouter P8b comme suite. Tableau de bord : P8a terminé.
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 
