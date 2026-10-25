@@ -1259,6 +1259,7 @@ export class ConnectorService {
         unreadable: problems.length > 0,
         items,
         links: links.map((l) => ({ itemId: l.item_id!, rowKey: l.row_key ?? '', base: parseJson<SheetLink['base']>(l.base, {}) })),
+        projectLinks: this.s.links.list({ projectId: project.id }),
         first,
         choices,
         projectWritable: writable,
