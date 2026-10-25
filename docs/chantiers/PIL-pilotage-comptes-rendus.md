@@ -1,5 +1,13 @@
 # Chantier PIL — Pilotage et comptes rendus
 
+> **PAUSE — note de reprise (2026-10-25 08:04Z, arrêt général demandé par le propriétaire).** Aucun travail non commité.
+> Intégrées : PIL-P, PIL-M, PIL-B, PIL-B7, PIL-V (dernier commit de code `474beaf5`, intégré `28891d29`). Branche à `1d3de343`,
+> assemblage `4e343c4a` fusionné. **Non commencées** : `pil-PIL-V2` (STU-19 : ajouter `projects.migrate` et `projects.revertMigration`
+> à `FULL_VIEW_WRITES` dans `access/service.ts`, étendre `tests/integration/stu-migration-copie.test.ts` ; rang après `uc08-HIST`, non
+> intégrée à l'arrêt) ; PIL-CR-0 à 2 (contrat D-PIL-11/15 non écrit, accord SD requis) ; REV-PI-1 (attend la grille d'UC08). Point
+> ouvert pour le propriétaire : règle « voir tout » = fiche + éléments (dates prévues des jalons et prérequis non exigés). Reprise :
+> fusionner l'assemblage, vérifier l'intégration d'`uc08-HIST`, puis moment A de PIL-V2.
+
 Créée le 2026-10-23 par la coordination (session `session_01DicSTsgHcvBZyier39WbgU`) ; tenue ensuite par la session du chantier
 (`session_01QoYNqNXPuTcauJe2rArdeW`, branche `claude/chantier-pil-pilotage-cr`). C'est l'état de reprise si la session s'arrête.
 
