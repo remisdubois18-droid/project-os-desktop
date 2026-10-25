@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/scr-e2-saisie-seance` (depuis `claude/scr-integration`)
 - **UC** : UC-30, UC-33 (essai en lecture, aucun code produit)
-- **État** : actif — lancé le 2026-10-25 par ORCH
+- **État** : terminé — lancé le 2026-10-25 par ORCH ; rapport et essai poussés
 - **Estimation** [H] : 1-2 h, lecture et un essai Vitest.
 
 ## Mission
@@ -25,6 +25,8 @@ Aucun fichier de `src/` ne change.
 ## Journal
 
 2026-10-25 — Fiche écrite par ORCH.
+2026-10-25 — Mesure faite : lecture de SessionPanel, PreparationPanel, service des réunions, minutes ; essai `essai-saisie-seance.test.ts` (4 essais verts avec les deux essais voisins : 8/8).
+2026-10-25 — Rapport `docs/revue/ESSAI_SAISIE_SEANCE_2026-10-25.md` écrit ; 6 décisions à poser au propriétaire. État : terminé, poussé, sans pull request.
 
 ## Demandes au coordinateur
 
