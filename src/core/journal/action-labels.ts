@@ -93,6 +93,8 @@ export const ACTION_LABELS: Record<string, string> = {
   'access.account_code_set': 'Code local de compte défini ou changé',
   'access.account_code_cleared': 'Code local de compte retiré',
   'access.station_policy_set': 'Exigence de code à la sélection réglée',
+  // Partage simple d'un projet (P1a) : l'attribution et le retrait des accès gardent leurs libellés d'origine.
+  'access.owner_changed': 'Propriétaire du projet changé',
   // Modèles d'équipe de l'interface (chantier U, lot U3 ; REP-20261005-1415-U, U-13 (2)).
   'ui.template.published': 'Modèle d’équipe publié',
   'ui.template.retired': 'Modèle d’équipe retiré',

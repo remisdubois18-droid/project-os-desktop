@@ -236,6 +236,15 @@ export function decide(input: DecideInput): Decision {
   }
   // Liste de l'espace utile à tous : accordée par une permission sur n'importe quelle portée.
   if (accepted.length === 0 && rule.anyScope && target.projectId === null && !target.unresolved && grants.length > 0) accepted.push(...grants.filter((g) => !g.rule));
+  // Tout compte actif crée ses projets et lit les listes de l'espace (P1a, RC-16) : aucune attribution n'est exigée.
+  if (accepted.length === 0 && rule.anyAccount && target.projectId === null && !target.unresolved) {
+    return {
+      allowed: true,
+      outcome: 'granted',
+      reasons: [],
+      message: `${what} accordée à « ${account.name} » : permise à tout compte actif de l’équipe.`,
+    };
+  }
   if (accepted.length > 0) {
     return {
       allowed: true,
@@ -274,6 +283,9 @@ export function effectiveCapability(input: Omit<DecideInput, 'target'> & { proje
   const full = grants.filter((g) => !g.rule && (scopeCovers(g.scope, target) || (rule.anyScope && projectId === null)));
   if (full.length > 0) {
     return { ...base, decision: 'granted', reasons: full.map(strip), explanation: `Accordée par ${full.map((g) => `le rôle « ${g.roleName} » (${g.scopeText})`).join(', ')}.` };
+  }
+  if (rule.anyAccount && projectId === null) {
+    return { ...base, decision: 'granted', reasons: [], explanation: 'Permise à tout compte actif de l’équipe.' };
   }
   if (grants.length > 0) {
     const where = grants.map((g) => `${g.scopeText}${g.rule ? ' sous condition' : ''} (rôle « ${g.roleName} »)`);
