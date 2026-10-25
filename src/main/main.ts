@@ -15,7 +15,6 @@ import { createExtensionHost } from './extension-host';
 import { DesktopReminders, electronNotificationPort, recordingNotificationPort } from './desktop-reminders';
 import { ElectronHtmlPrinter } from './print-host';
 import { createCommunicationsHandlers, createShellHandlers } from './shell-handlers';
-import { createShellHandlers } from './shell-handlers';
 import { documentsFolderOf } from '../backend/workspace/integrity';
 import { deferQuitForSecret, SecretClipboard } from './secret-clipboard';
 import { devUrlOk, IPC_PARAMS_MAX_BYTES, isTrustedSender as trustedUrl, measureIpcBytes, weakeningSwitchesPresent } from './trust';
