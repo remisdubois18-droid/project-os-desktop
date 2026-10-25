@@ -3,6 +3,7 @@ import type { ApiParsedParams, CoreApi } from '../../../core/contracts/api';
 import type { Item, ProjectDetail, ProjectSummary, TransitionOption } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import type { Handlers, ModuleContext } from '../types';
+import type { WorkspaceSession } from '../../workspace/session';
 import { itemFromCopy } from './items';
 import { projectDetailFromCopy, projectSummaryFromCopy } from './projects';
 import { attachmentCheckedHere, decidedForCaller, designatedObject, PRODUCED_BY_LINK_KIND } from './proposals';
@@ -200,8 +201,10 @@ export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi &
     'projects.columnValues': (p) => s().projects.columnValues(p.projectId, p.keys),
     'projects.create': (p) => s().projects.create(p),
     'projects.update': (p) => write(() => s().projects.update(p)),
-    'projects.migrationPlan': (p) => s().projectMigrations.plan(p.id, p.toVersion),
-    'projects.migrate': (p) => write(() => s().projectMigrations.migrate(p)),
+    // stu-C2 : `toKey` (changement de méthode vers une copie) est au contrat, son traitement vient avec stu-T4 : jusque-là,
+    // refus explicite plutôt qu'une migration silencieuse dans la même méthode.
+    'projects.migrationPlan': (p) => (assertNoMethodSwitch(s(), p.id, p.toKey), s().projectMigrations.plan(p.id, p.toVersion)),
+    'projects.migrate': (p) => (assertNoMethodSwitch(s(), p.id, p.toKey), write(() => s().projectMigrations.migrate(p))),
     'projects.migrations': (p) => s().projectMigrations.list(p.id),
     'projects.revertMigration': (p) => write(() => s().projectMigrations.revert(p)),
     'projects.closureOverview': (p) => s().phases.closureOverview(p.id),
@@ -254,4 +257,15 @@ export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi &
 
     'history.list': (p) => s().history.list(p ?? {}),
   };
+}
+
+/**
+ * Changement de méthode vers une copie (`toKey`, stu-C2) : pas encore traité (stu-T4). Une clé égale à celle du projet vaut
+ * l'absence. Au rejeu (opération d'une installation plus récente), le message dit quoi mettre à jour.
+ */
+function assertNoMethodSwitch(session: WorkspaceSession, projectId: string, toKey: string | undefined): void {
+  if (toKey === undefined || toKey === session.projects.get(projectId).methodKey) return;
+  const info = session.callInfo();
+  const where = !info.replayed ? 'dans cette version du logiciel' : info.replaySource === 'point' ? 'sur ce point de synchronisation : mettez-le à jour' : 'sur ce poste : mettez-le à jour';
+  throw new PosError('UNSUPPORTED', `Le changement de méthode vers une copie n’est pas encore disponible ${where}.`);
 }

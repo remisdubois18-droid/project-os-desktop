@@ -180,7 +180,8 @@ export function planMethodMigration(input: {
 
   return {
     projectId: input.projectId,
-    methodKey: to.key,
+    methodKey: from.key,
+    toKey: to.key,
     fromVersion: from.version,
     toVersion: to.version,
     itemCount: live.length,

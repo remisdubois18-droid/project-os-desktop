@@ -11,6 +11,7 @@ import { canonicalJson } from '../../../core/domain/canonical';
 import { ApiError, call, toApiError } from '../../api/client';
 import { Badge, Button, ErrorBanner, Modal } from '../../components/ui';
 import { useToast } from '../../components/toast';
+import { plural } from '../../components/text';
 import { isAllowed } from '../../components/permissions';
 
 const STATE_LABELS: Record<LibraryEntryState, { text: string; tone: string }> = {
@@ -60,7 +61,7 @@ function EntryCard({ entry, state, failed, canAdd, canReinstate, busy, onAdd, on
         <li>Éléments : {summary.types.join(', ')}</li>
         <li>Phases : {summary.phases.join(' → ') || 'aucune'}</li>
         <li>Réunions : {summary.meetings.join(', ') || 'type générique'}</li>
-        <li>{summary.starters} élément(s) de départ proposés, décochables, à la création d’un projet</li>
+        <li>{plural(summary.starters, 'élément de départ proposé, décochable,', 'éléments de départ proposés, décochables,', 'Aucun élément de départ proposé')} à la création d’un projet</li>
       </ul>
       <details className="studio-details">
         <summary>Description complète</summary>
