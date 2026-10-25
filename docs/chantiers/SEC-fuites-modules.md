@@ -234,6 +234,12 @@ responsabilités de la coordination (`UC21.export-graphe`, `TECH.capture-operati
 
 ### Tranches SEC-2 livrées à intégrer (état au 2026-10-24)
 
+**2026-10-25** : D-SEC-11 faite par `uc08-BLANC` (intégrée `4b6057c5`) : `portfolio.overview` d'un compte partiel mesuré par
+UC08 à 0,73 s au lieu de 22,7 s ; **limite de lenteur de SEC-2a levée** au STATUS. Format de la grille validé par la
+coordination (`docs/coordination/reponses/REP-20261025-POINT-0344.md` §3) ; **SEC-3r part après le contrat G0 d'UC08**
+(corrections D1 à D3 demandées à UC08, puis validation du chiffrage Q-UC08-COUT par le propriétaire). Assemblage `1079ea7f`
+fusionné ; vérifications après fusion : typecheck 0, lints conformes, essais `sec2*` et `sec-portfolio*` 176 passés.
+
 **Intégrées le 2026-10-24** par la coordination (fusion `536fd49c`, jusqu'à `eaadadfe`) : SEC-2a, 2c, 2d, 2e, 2f, 2g ;
 dérogation `declareQualificationHost` relue et acceptée ; lenteur de SEC-2a écrite comme limite (STATUS UC-21) jusqu'à
 D-SEC-11 (UC08). **SEC-2b intégrée le 2026-10-25** (fusion `67e3949b`, jusqu'à `ada18f85`, e2e `sec2b-import-dossier` vert) — anciennement à intégrer : (`e3b7f8f5`, `7fafbee9`, `46b02e96`, `67123e98`, fiche `52cb7528`) ; suite
