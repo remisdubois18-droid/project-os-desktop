@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/scr-a2b-crochet` (depuis `claude/scr-integration`)
 - **UC** : UC-30, UC-32
-- **État** : actif — lancé le 2026-10-25 par ORCH
+- **État** : ARRÊTÉ AVANT CODE — le crochet exige deux fichiers hors « Fichiers attribués » (voir Demandes au coordinateur). Lancé le 2026-10-25 par ORCH
 - **Source** : demande 1 de `docs/chantiers/SCR-A2-cloture.md` ; décision du propriétaire D3 (le compte rendu se génère tout seul à la clôture, en brouillon, l'humain valide ensuite).
 - **Estimation** [H] : 60-120 lignes, 2-3 h. Sujet sensible (noyau + réplication) : vérifie avant de coder.
 
@@ -33,9 +33,17 @@ Exigences (non négociables) :
 
 2026-10-25 — Fiche lancée par ORCH (moment A ; A5 intégrée et vérifiée : typecheck, lint:boundaries, 61 essais ciblés). `items.ts` : passage accordé (DATA, K, R en arrêt, aucun commit non intégré).
 
+2026-10-25 — A2b : lecture de `items.transition`, du dispatcher (`execute` : gardes puis gestionnaire puis filtres, ces deux phases hors opération), de la capture (`session.tx`, `newEntityId`, rejeu) et de `generateMinutes`. Conclusion : le crochet doit s'exécuter dans la transaction de `items.transition` ; il exige `session.ts` et `manager.ts` (hors périmètre). Arrêt, aucun code écrit.
+
 ## Demandes au coordinateur
 
-(aucune)
+1. **Transmettre le crochet du module à la session (bloquant).** Le noyau (`core/items.ts`) n'a aucun accès aux modules : les points d'accroche existants (`validateMethodBlock`, `hasProjectData`, `viewColumnValues`) sont rassemblés par `src/backend/workspace/manager.ts` (`startSession`, l. 111-113) et passés au constructeur de `WorkspaceSession` (`src/backend/workspace/session.ts`, l. 91-120). Le crochet doit suivre le même chemin. Fichiers à ajouter au périmètre : `src/backend/workspace/session.ts` (champ `itemTransitionHooks` + option du constructeur, ~4 lignes) et `src/backend/workspace/manager.ts` (une ligne de plus dans `startSession`, ~1 ligne). Alternative écartée : un registre global dans `items.ts` (état partagé entre sessions, contournement de l'architecture).
+2. **Conception prévue, une fois le périmètre élargi** (≈ 60-80 lignes) :
+   - `types.ts` : `BackendModule.afterItemTransition?(session, e: { item, from, to })`, appelé dans la transaction de `items.transition`, après `record`, donc **captée avec la transition** (une seule opération, pas de `filterApiResult`).
+   - `meetings` : si la réunion passe à une catégorie « done », qu'il n'existe ni brouillon ni version publiée, appeler `generateMinutes` dans un sous-`tx` (point de sauvegarde) ; en cas d'échec, seul ce sous-`tx` est annulé, la clôture reste valide, un événement `minutes_generation_failed` (message en français) est inscrit, et le bouton « Générer » existant relance.
+   - Pas de doublon : `meeting_minutes_drafts` a pour clé `meeting_id` ; la génération est sautée si un brouillon ou une version existe, donc un rejeu (autre poste, ou clôture rejouée) ne crée rien de plus. `generateMinutes` n'appelle pas `newEntityId`, donc aucune divergence d'identifiants au rejeu.
+   - Risque à prouver par essai : à la clôture rejouée sur un autre poste, la génération y est refaite localement (contenu issu de l'état local) ; un échec d'un seul côté créerait un écart de brouillon, jamais deux brouillons.
+   - `MinutesPanel.tsx` : palliatif retiré seulement après les 4 essais exigés (clôture → brouillon sans ouvrir l'écran ; clôture rejouée → un seul brouillon ; échec simulé → clôture réussie ; version publiée → pas de brouillon).
 
 2026-10-25 — ORCH : demande 1 accordée (session.ts et manager.ts, ajouts minimes ci-dessus) ; conception de la demande 2 approuvée, y compris l'essai de rejeu sur un autre poste.
 
