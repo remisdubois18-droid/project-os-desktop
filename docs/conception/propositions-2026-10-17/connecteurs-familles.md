@@ -5557,12 +5557,12 @@ finitions** (`913bed62`) ; M3 fait (fiche : `b25248e4`, `913bed62`, puis cette r
 commits de livraison portent l'identifiant de la tranche (O-20) : `cf-CF1a …`.
 
 **Tranche `cf-CF-Ta`** — **construite le 2026-10-25 ; relecture 1 de la construction refusée (un majeur, six mineurs) ; reprise 1
-faite ; relecture 2 approuvée (quatre mineurs) ; reprise 2 (finitions) faite ; à relire (finitions)** — Valeurs reçues d'une source : trace sans valeur reçue, base des
+faite ; relecture 2 approuvée (quatre mineurs) ; reprise 2 (finitions) faite ; relecture 3 (finitions) approuvée le 2026-10-25 ; livrée sur `claude/chantier-cf-connecteurs`, à intégrer** — Valeurs reçues d'une source : trace sans valeur reçue, base des
 liens en empreinte HMAC-SHA-256 sous une clé propre à la connexion (coffre du poste), comparaison par empreintes, issue de chaque état
 du coffre, écrans (UC-39 ; D-CF-12 = B2, S1 ; fonction proposée `UC39.valeurs-recues`, DT-4) — construite par la session CF ; relecture
 adverse de la construction : **1 refusée** (`…/scratchpad/cfta/relecture-1.md`), reprise 1 faite (`…/scratchpad/cfta/reprise-1.md`),
 **2 approuvée** (`…/scratchpad/cfta/relecture-2.md`, quatre mineurs ; tranche de sécurité : secrets, coffre), reprise 2 faite
-(`…/scratchpad/cfta/reprise-2.md`), relecture des finitions à faire ; aucune entrée de source n'est activable dans la
+(`…/scratchpad/cfta/reprise-2.md`), **3 approuvée** (finitions ; aucun bloquant, majeur ni essai incapable d'échouer ; un mineur de documentation : la répartition des cas est T 30, U 5, W 9 — et non T 31, W 8 — pour 44 cas ; à la reprise 1, T 24 et W 9, W-1 b ayant été compté en T) ; **vérifications de livraison par la session (2026-10-25)** : suite complète dans une copie propre (`/dev/shm`, `node_modules` en liens sans `.vite`) : 561 fichiers, **6 141 réussis**, 10 échecs d'environnement connus (`documents-one` ×4, `formats-pieces` ×2, `formats-matrix` ×1, `extensions-x3*` ×3) ; `node scripts/build.mjs` code 0 ; e2e `connectors*` et `providers` : **10 sur 10** (TMPDIR par défaut) ; DT-1 accordée par la coordination (REP-20261025-POINT-0158 §3) : `cf-CF-Tb` après `sd-T1c` sur `catalog.ts` et après `sd-FUITE-PC` sur `recovery-fields.ts` ; aucune entrée de source n'est activable dans la
 version, la tranche ne rend rien activable :
 - **Commits** [V, `git log --oneline b7d2645b..cfta-build`, branche locale `cfta-build` partie de `b7d2645b` =
   `claude/chantier-cf-connecteurs`, **non poussée**] : `b0d718d2` « cf-CF-Ta : essais des valeurs reçues d'une source (rouges à la
