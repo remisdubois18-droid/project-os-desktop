@@ -664,10 +664,32 @@ l'effacement ; sinon sorti de la liste sans effacement ; dossier changé ou clé
 d'effacement : gardé dans la liste ; liste bornée à N + 20). Le branchement (appel après une réussite relue, ligne
 `backup.pruned`, confirmation à l'écran quand on baisse N) attend D-23.
 
-Essais `tests/integration/backup-schedule-rotation.test.ts` (10, sur de vraies sauvegardes chiffrées) ; mutations : 10 sur
-12 détectées, les 2 autres équivalentes (contrôle « lien » du dossier, déjà refusé par `lstat` qui ne dit jamais « dossier »
-pour un lien ; contrôle « fichier ordinaire », couvert en pratique par la taille, `lstat` d'un lien donnant la longueur de
-son chemin).
+Essais (première version) : 10 ; la fiche annonçait « 10 sur 12 mutations détectées, les 2 autres équivalentes » sans les
+nommer — affirmation retirée (relecture : 6 survivantes sur 16, dont une non équivalente).
+
+**Relecture hostile (`307482ba`, 2026-10-24) : tranche REFUSÉE.** Bloquant B1 : la sauvegarde qui vient d'être écrite pouvait
+être effacée quand l'horloge du poste recule (ordre par `createdAt` en chaîne, rien ne protégeait le fichier écrit) ; M1 : une
+entrée en double effaçait tout ; M2 : `join(dossier, nom)` sans contrôle du nom pouvait effacer hors du dossier ; M3 : un
+fichier mis en lecture seule par la personne était effacé ; M4 : essais et fiche surestimés. Refait dans le commit suivant :
+- `justWritten` passée par l'appelant, **jamais effacée**, et exigée **en dernier** dans la liste ; ordre = **ordre de la liste**
+  (ordre réel d'écriture), jamais l'horloge ; dates qui contredisent cet ordre, postérieures à `now` + 10 min ou illisibles,
+  entrée en double (casse repliée sous Windows et macOS) : **rien n'est effacé ni retiré** (`anomaly` rendue, à signaler) ;
+- nom exigé : un seul nom de fichier portable, sans séparateur ni `:` ni `..`, et dossier du chemin assemblé égal au dossier
+  réel ; sinon sorti de la liste sans effacement ;
+- fichier **en lecture seule** : jamais effacé (`protectedFiles`), sorti de la liste ;
+- effacement par **mise à l'écart** sous un nom aléatoire du même dossier puis vérification appareil et nœud avant `unlink`
+  (fenêtre de course réduite au renommage) ; effacement refusé : le fichier reprend son nom et reste dans la liste ;
+- erreur passagère (fichier retenu, droits, clé retirée) : gardé dans la liste ; absent alors que le dossier est là, ou
+  identité non prouvée : sorti de la liste ; au plus 20 effacements par passage ; `keep` contrôlé (1 à 99) ; comptes calculés
+  sur la liste finale (`kept` et `dropped` disjoints) ;
+- limites écrites (copie conforme sur une autre clé au même chemin ; deux clés en alternance) ; conditions du branchement
+  (lire `keep` dans `store.update`, ajouter le fichier une seule fois, journal `backup.pruned`, rotation sous le verrou « une
+  opération longue à la fois », message « pour garder une sauvegarde, renommez-la ou mettez-la en lecture seule »).
+- Essais : 31 (horloge reculée et avancée, sauvegarde absente ou pas en dernier, formats ISO mélangés, doublons, 8 noms
+  hostiles, espace, lecture seule, lien parent, effacement refusé, fichier remplacé après la mise à l'écart, plafond par passage
+  sur 25 copies, borne, comptes) ; mutations rejouées : 18 lancées, 17 détectées ; survivante équivalente : le filtre explicite
+  de `justWritten` parmi les candidats (déjà exclue par la règle « en dernier » et N ≥ 1).
+- **Nouvelle relecture hostile demandée** avant tout branchement.
 
 ## Journal
 
@@ -686,3 +708,4 @@ son chemin).
 - 2026-10-24 : moment A de SAV-3 (partie libre) ; `schedule.ts` et la publication par réservation construits.
 - 2026-10-24 : SAV-3 (parties libres) relue (approuvée sous réserve), corrigée.
 - 2026-10-24 : moment A de SAV-5 (partie libre) : aucun chevauchement ; rotation construite.
+- 2026-10-25 : SAV-5 refusée à la relecture (B1, M1 à M4), refaite ; nouvelle relecture lancée.
