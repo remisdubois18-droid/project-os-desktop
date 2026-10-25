@@ -88,6 +88,12 @@ function DraftEditor({ detail, draft }: { detail: MeetingDetail; draft: MinutesD
             : 'Le brouillon reste corrigeable jusqu’à sa publication.'}
       </p>
       <ErrorBanner error={error} />
+      {draft.sourceChanged === true && editable && (
+        <div className="meetings-confirm" role="alert" data-source-changed>
+          Données modifiées depuis la génération du brouillon : la publication est refusée tant que le compte rendu n’est pas régénéré. Utilisez « Régénérer à partir de la réunion »
+          {last ? ` ; la version ${last.version} publiée reste conservée` : ''}.
+        </div>
+      )}
       {recovered && editable && (
         <RecoveredBanner
           what={`corrections du compte rendu (${plural(Object.keys(recovered.bodies).length, 'section', 'sections')})`}
@@ -158,7 +164,7 @@ function DraftEditor({ detail, draft }: { detail: MeetingDetail; draft: MinutesD
                 <input id="meetings-min-reason" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={2000} />
               </FormField>
             )}
-            <Button variant="primary" disabled={busy || nothingToPublish || (isCorrection && !reason.trim())} onClick={() => void publish()}>
+            <Button variant="primary" disabled={busy || nothingToPublish || draft.sourceChanged === true || (isCorrection && !reason.trim())} onClick={() => void publish()}>
               Publier la version {nextVersion}
             </Button>
           </div>
