@@ -392,6 +392,16 @@ const toAssignment = (r: AssignmentRow): AccessAssignment => ({
 
 const same = (a: string, b: string) => a.localeCompare(b, 'fr', { sensitivity: 'base' }) === 0;
 
+/**
+ * Écritures qui contrôlent ou photographient tout le projet (PIL-V, REV-PI-5 d) : refusées au compte qui ne voit pas tout le projet,
+ * même avec le droit ; valeur = début du message de refus.
+ */
+const FULL_VIEW_WRITES: Readonly<Record<string, string>> = {
+  'phases.decide': 'décider un jalon',
+  'projects.close': 'clôturer le projet',
+  'baselines.capture': 'prendre une référence',
+};
+
 export class AccessService {
   private state: AccessState | null = null;
   private teamCache: { team: boolean; enabledAt: string | null; enabledBy: string | null } | null = null;
@@ -767,6 +777,7 @@ export class AccessService {
     let decision = decide({ rule, target, account, state: this.load(), projectName: UNRESOLVED_NAMES });
     let refusedTarget = target;
     let fileRefusal = false;
+    let fullViewRefusal = false;
     // Permission dérivée « invité » (R-48, ADR-K11 (b) ; arbitrage REP-20261008-1700-K-L3, point 4) : portée « objet »,
     // lecture seule, ni rôle ni attribution enregistrés — accordée par le port `guestsOf` du module des réunions,
     // fourni au lot L4 seulement ; tant qu'aucun module ne le fournit, jamais accordée. `access` ne lit jamais les
@@ -822,10 +833,23 @@ export class AccessService {
         break;
       }
     }
+    // Voir tout ce que cela reprend (tranche PIL-V, REV-PI-5 d, REV-DR-8) : décider un jalon, clôturer ou prendre une référence
+    // contrôle ou photographie tout le projet ; un compte qui ne lit pas chaque élément vivant du projet (ou sa fiche) est refusé,
+    // même avec le droit. Prédicat « lit chaque élément », jamais « portée `entire` » ; raccourci : lecteur sans condition du projet.
+    // Le rejeu reçu est sorti plus haut (`receivedReplayCovers`) : la règle n'est jamais refaite pour une opération reçue.
+    if (decision.allowed && target.projectId && FULL_VIEW_WRITES[method] && !this.readsWholeProject(account, target.projectId)) {
+      decision = {
+        allowed: false,
+        outcome: 'denied',
+        reasons: [],
+        message: `Opération refusée : ${FULL_VIEW_WRITES[method]} demande de voir tous les éléments du projet${account ? ` ; le compte « ${account.name} » ne les voit pas tous` : ''}.`,
+      };
+      fullViewRefusal = true;
+    }
     if (decision.allowed) return;
     // Refus de la décision ordinaire (ni invité, ni copie ne l'ont changé) : même décision (logique pure, même sens),
     // message avec les noms masqués — un refus ne nomme que les projets de la liste du compte.
-    if (!fileRefusal) decision = decide({ rule, target, account, state: this.load(), projectName: shownName });
+    if (!fileRefusal && !fullViewRefusal) decision = decide({ rule, target, account, state: this.load(), projectName: shownName });
     const target_ = refusedTarget;
     this.recordDenial(rule, target_, account, decision.message);
     const shown = !target_.projectId || visible(target_.projectId);
@@ -1581,6 +1605,17 @@ export class AccessService {
    */
   private readsAllLiveItems(account: AccessAccount | null, projectId: string): boolean {
     return this.readsAllItems(account, projectId, false);
+  }
+
+  /**
+   * Le compte voit-il tout le projet : sa fiche (`projects.get`) et chaque élément vivant (`readsAllLiveItems`) ? Fonction unique
+   * de la règle « voir tout ce que cela reprend » (PIL-V, D-PIL-2, D-PIL-16) : `uc08-REGEN-P` et STU-10 (`projects.migrate`) la
+   * brancheront par un port. Raccourci sans lecture des objets : lecteur sans condition de tout le projet (`readsEveryItem`).
+   */
+  readsWholeProject(account: AccessAccount | null, projectId: string): boolean {
+    if (!account || !account.active) return false;
+    if (!this.decideFor('projects.get', { projectId }, account).allowed) return false;
+    return this.readsEveryItem(account, projectId) || this.readsAllLiveItems(account, projectId);
   }
 
   /** Comme `readsAllLiveItems`, objets supprimés compris si `withDeleted` (données d'historique). */
