@@ -169,3 +169,8 @@ SCR-S1 (1,12 $) saisie rapide d'un objet en séance, champs affichés au compte 
 ## Vague 5 lancée en parallèle (2026-10-25, ~17:15Z)
 
 Cinq chantiers disjoints, une session chacun : SCR-G (guide utilisateur), SCR-E3 (parcours e2e de la séance : consigne les défauts, ne corrige pas), SCR-A1c (validation de condition « objets liés » dans les packs), SCR-A5b (export : une seule pièce par version et format), SCR-P (pack de méthode « réunions de projet », **brouillon à valider par le propriétaire**, non inclus par défaut). SCR-V2 (suite complète finale) tourne en parallèle.
+
+## Vague 5 intégrée, vague 6 lancée (2026-10-25, ~17:25Z)
+
+Fusionnées dans `claude/scr-integration` (sans conflit) : SCR-G guide (0,68 $, 7 captures à reprendre), SCR-E3 parcours e2e (0,92 $ : **parcours complet vert sur l'application réelle**, 2 défauts mineurs), SCR-A1c packs (0,38 $), SCR-A5b doublon (0,27 $), SCR-P pack brouillon (0,78 $, dérogation à trancher par le propriétaire). Vérifié par ORCH : typecheck propre, lint:boundaries conforme, 70 essais ciblés verts.
+Défauts E3 : SCR-F2 (message de clôture affiché deux fois) et SCR-F3 (champ « Motif » inutile) lancées en parallèle. SCR-V2 (suite complète finale) en cours.
