@@ -37,6 +37,7 @@ export const MinutesItemsOptionsSchema = z.strictObject({
   typeKey: keySchema,
   states: z.array(keySchema).max(50).optional(),
   linkKind: z.string().trim().min(1).max(80).optional(),
+  fields: z.array(keySchema).max(30).optional(),
 });
 
 export const MinutesSectionConfigSchema = z

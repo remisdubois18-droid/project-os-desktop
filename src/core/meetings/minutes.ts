@@ -72,10 +72,29 @@ function participantsBody(participants: Participant[]): string {
   return lines.join('\n');
 }
 
-/** Ligne d'un objet d'une section `items` : référence, titre, faits clés, état. */
-function itemLine(method: MethodDefinition, item: Item): string {
+/**
+ * Champs choisis par la section (`items.fields`), en « libellé : valeur » dans l'ordre configuré. Un champ inconnu du
+ * type, vide ou déjà donné par un rôle (responsable, échéance, date) est ignoré : jamais deux fois la même valeur.
+ */
+function chosenFacts(method: MethodDefinition, item: Item, keys: string[] | undefined, already: Set<string>): string[] {
+  const type = findType(method, item.typeKey);
+  const parts: string[] = [];
+  for (const key of keys ?? []) {
+    const f = type?.fields.find((x) => x.key === key);
+    const v = item.fields[key];
+    if (!f || already.has(key) || v === undefined || v === null || v === '' || (Array.isArray(v) && v.length === 0)) continue;
+    parts.push(`${f.label} : ${displayValue(f, v)}`);
+  }
+  return parts;
+}
+
+/** Ligne d'un objet d'une section `items` : référence, titre, faits clés, champs choisis, état. */
+function itemLine(method: MethodDefinition, item: Item, fields?: string[]): string {
   const state = findState(findWorkflow(method, item.typeKey), item.state)?.label ?? item.state;
-  return `- ${item.ref} ${item.title}${keyFacts(method, item.typeKey, item.fields)}${state ? ` — état : ${state}` : ''}`;
+  const type = findType(method, item.typeKey);
+  const byRole = new Set((['assignee', 'due', 'date'] as const).flatMap((r) => (roleField(type, r) ? [roleField(type, r)!.key] : [])));
+  const parts = [...keyFactsParts(method, item.typeKey, item.fields), ...chosenFacts(method, item, fields, byRole)];
+  return `- ${item.ref} ${item.title}${parts.length ? ` (${parts.join(', ')})` : ''}${state ? ` — état : ${state}` : ''}`;
 }
 
 const byRef = (a: Item, b: Item) => a.ref.localeCompare(b.ref, 'fr', { numeric: true });
@@ -88,7 +107,7 @@ function itemsBody(section: MinutesSectionConfig, input: MinutesInput): string {
   return (input.sectionItems?.get(section.key) ?? [])
     .filter((i) => i.typeKey === opts.typeKey && !i.deletedAt && (!states || (i.state !== null && states.has(i.state))))
     .sort(byRef)
-    .map((i) => itemLine(input.method, i))
+    .map((i) => itemLine(input.method, i, opts.fields))
     .join('\n');
 }
 

@@ -9,18 +9,20 @@ import { unqualifiedAttendanceReason, unqualifiedAttendees } from '../../../core
 import type { ProjectContext } from '../types';
 import { formatSize, useRecoverableText, useRunner } from './common';
 import { Participants } from './Participants';
+import { SessionConsole } from './SessionConsole';
 import { RecoveredBanner } from './RecoveredBanner';
 import { ProposalDialog } from './ProposalDialog';
+import { QuickObjectDialog } from './QuickObjectDialog';
 
 type ProposalSource = { agendaId?: string; label: string; excerpt: string };
 
-function PointNotes({ point, index, editable, onPropose }: { point: AgendaPoint; index: number; editable: boolean; onPropose: (s: ProposalSource) => void }) {
+function PointNotes({ point, index, current, editable, onPropose, onCreate }: { point: AgendaPoint; index: number; current: boolean; editable: boolean; onPropose: (s: ProposalSource) => void; onCreate: ((label: string) => void) | null }) {
   const text = useRecoverableText(`notes:${point.id}`, point.notes);
   const { value: notes, setValue: setNotes, dirty } = text;
   const { run, error, busy } = useRunner();
   const id = `meetings-notes-${point.id}`;
   return (
-    <li className="meetings-point" data-agenda-title={point.title}>
+    <li className="meetings-point" data-agenda-title={point.title} hidden={!current}>
       <label htmlFor={id} className="meetings-point-title">
         {index + 1}. {point.title}
       </label>
@@ -45,6 +47,11 @@ function PointNotes({ point, index, editable, onPropose }: { point: AgendaPoint;
             <Button size="sm" onClick={() => onPropose({ agendaId: point.id, label: point.title, excerpt: notes })} aria-label={`Proposer une action ou une décision depuis « ${point.title} »`}>
               Proposer…
             </Button>
+            {onCreate && (
+              <Button size="sm" onClick={() => onCreate(point.title)} aria-label={`Saisir un objet depuis « ${point.title} »`}>
+                Saisir un objet…
+              </Button>
+            )}
           </>
         )}
         {dirty && <span className="small meetings-dirty">Modifications non enregistrées</span>}
@@ -53,7 +60,7 @@ function PointNotes({ point, index, editable, onPropose }: { point: AgendaPoint;
   );
 }
 
-function GeneralNotes({ detail, onPropose }: { detail: MeetingDetail; onPropose: (s: ProposalSource) => void }) {
+function GeneralNotes({ detail, onPropose, onCreate }: { detail: MeetingDetail; onPropose: (s: ProposalSource) => void; onCreate: ((label: string) => void) | null }) {
   const text = useRecoverableText(`general:${detail.meeting.id}`, detail.generalNotes);
   const { value: notes, setValue: setNotes, dirty } = text;
   const { run, error, busy } = useRunner();
@@ -74,6 +81,11 @@ function GeneralNotes({ detail, onPropose }: { detail: MeetingDetail; onPropose:
           <Button size="sm" onClick={() => onPropose({ label: 'Notes générales', excerpt: notes })} aria-label="Proposer une action ou une décision depuis les notes générales">
             Proposer…
           </Button>
+          {onCreate && (
+            <Button size="sm" onClick={() => onCreate('Notes générales')} aria-label="Saisir un objet depuis les notes générales">
+              Saisir un objet…
+            </Button>
+          )}
           {dirty && <span className="small meetings-dirty">Modifications non enregistrées</span>}
         </div>
       )}
@@ -204,7 +216,10 @@ function Attachments({ detail, onRefresh }: { detail: MeetingDetail; onRefresh?:
 
 export function SessionPanel({ detail, ctx, onRefresh }: { detail: MeetingDetail; ctx: ProjectContext; onRefresh?: () => void }) {
   const [proposing, setProposing] = useState<ProposalSource | null>(null);
+  const [creating, setCreating] = useState<string | null>(null);
   const editable = detail.editable.content;
+  // La saisie d'un objet l'inscrit à l'ordre du jour : elle exige que l'ordre du jour soit modifiable (non figé).
+  const startCreate = editable && detail.editable.agenda ? setCreating : null;
   const blocking = detail.category === 'done' ? null : unqualifiedAttendanceReason(unqualifiedAttendees(detail.participants));
   return (
     <div className="meetings-session">
@@ -216,18 +231,15 @@ export function SessionPanel({ detail, ctx, onRefresh }: { detail: MeetingDetail
       <Participants detail={detail} />
       <section className="meetings-block" aria-labelledby="meetings-points-h">
         <h3 id="meetings-points-h">Notes par point</h3>
-        {detail.agenda.length === 0 ? (
-          <p className="muted">L’ordre du jour est vide : ajoutez des points dans l’étape « Préparation ».</p>
-        ) : (
-          <ol className="meetings-points">
-            {detail.agenda.map((p, i) => (
-              <PointNotes key={p.id} point={p} index={i} editable={editable} onPropose={setProposing} />
-            ))}
-          </ol>
-        )}
+        <SessionConsole points={detail.agenda}>
+          {(p, i, current) => <PointNotes key={p.id} point={p} index={i} current={current} editable={editable} onPropose={setProposing} onCreate={startCreate} />}
+        </SessionConsole>
       </section>
-      <GeneralNotes detail={detail} onPropose={setProposing} />
+      <GeneralNotes detail={detail} onPropose={setProposing} onCreate={startCreate} />
       <Attachments detail={detail} onRefresh={onRefresh} />
+      {creating !== null && (
+        <QuickObjectDialog ctx={ctx} meetingId={detail.meeting.id} meetingTypeKey={detail.meeting.typeKey} sourceLabel={creating} onClose={() => setCreating(null)} />
+      )}
       {proposing && (
         <ProposalDialog
           ctx={ctx}

@@ -41,6 +41,8 @@ export interface MinutesItemsOptions {
   states?: string[] | undefined;
   /** Genre de lien réunion → objet ; `meetings.agenda_item` (objets de l'ordre du jour) si absent. */
   linkKind?: string | undefined;
+  /** Champs du type affichés, avec leur libellé, dans la ligne de l'objet (ordre donné) ; absent : seuls les rôles responsable, échéance et date. */
+  fields?: string[] | undefined;
 }
 
 export interface MinutesSectionConfig {
