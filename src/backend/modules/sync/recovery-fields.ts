@@ -154,6 +154,9 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   'documents.importVersion': create('note', 'sourcePath'),
   'documents.syncExternal': none(),
   'documents.setArchived': none(),
+  // Lecture (catalogue) qui pose la marque d'ouverture de ce poste (tranche `sd-FUITE-PC`, fiche `sync-documents` (g bis)) :
+  // sans cette entrée, chaque « Ouvrir pour modifier » d'un poste inscrit deviendrait une entrée « travail non accepté ».
+  'documents.pathToOpen': station('marque d’ouverture de ce poste (`document_edit_marks`), propre au poste'),
   // Méthode désignante : la valeur reportée est lue dans une version du document, jamais versée (fiche §2.8).
   'documents.applyDivergence': none(),
   /* ------------------------------------------------------------ Finance et portefeuille */

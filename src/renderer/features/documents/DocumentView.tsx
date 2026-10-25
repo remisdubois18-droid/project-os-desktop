@@ -1,9 +1,11 @@
 /** Document sélectionné : statut, ouverture, versions, compte rendu de génération, divergences. */
 import { useState, type FormEvent } from 'react';
-import type { Divergence, DocumentDetail, DocumentVersion } from '../../../core/contracts/api/documents';
+import type { Divergence, DocumentDetail, DocumentOpenReason, DocumentVersion } from '../../../core/contracts/api/documents';
+import type { ChangeNotice } from '../../../core/contracts/entities';
 import { findState, findWorkflow } from '../../../core/domain/method-model';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { permissionFor, type Permission } from '../../components/permissions';
 import { Badge, Button, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../components/ui';
 import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
@@ -13,6 +15,76 @@ import { ExportPdfAction } from './ExportPdfAction';
 import { ExportPlanningPdfAction, ExportProjectXmlAction, isPlanningFile } from './ExportProjectXmlAction';
 import { PreviewFileAction } from './PreviewFileAction';
 import { GenerateDialog } from './GenerateDialog';
+
+/* ------------------------------------------------------------ PC partagé (tranche sd-FUITE-PC, Q-SD-24, REV-DO-3 (d)) */
+
+/**
+ * Le compte choisi change, ou l'espace passe en équipe ou en revient : le droit de modifier et l'auteur d'une copie
+ * modifiée (rendus pour le compte qui lit) sont relus.
+ */
+export const concernsAccount = (n: ChangeNotice[]) => n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'workspace');
+
+/** Bandeau d'une copie modifiée d'auteur inconnu (Q-SD-24). */
+export const UNKNOWN_AUTHOR_TITLE = 'Document modifié hors du logiciel, auteur inconnu';
+/** Phrase dite avant le dépôt, à côté du bouton (Q-SD-24 : la mention). */
+export const DEPOSIT_MENTION_SENTENCE = 'La version sera enregistrée à votre nom, avec la mention « modification faite hors du logiciel ».';
+
+/**
+ * Libellé du bouton d'ouverture : « Consulter » pour qui ne peut pas modifier le document (droit lu sans trace,
+ * `permissionFor`, comme `ItemEditor.tsx`) ou tant que ce droit n'est pas connu, et pour un document figé. Droit « selon
+ * l'élément » (`partial`, permission limitée à un type ou à un objet) : le noyau décide à l'ouverture.
+ */
+export function openLabel(writable: boolean, canEdit: Permission | undefined): 'Ouvrir pour modifier' | 'Consulter' {
+  return writable && (canEdit === 'yes' || canEdit === 'partial') ? 'Ouvrir pour modifier' : 'Consulter';
+}
+
+/** Message après l'ouverture : la raison d'une consultation est dite (`documents.pathToOpen`, `reason`). */
+export function openMessage(target: { readOnly: boolean; reason?: DocumentOpenReason | undefined }): string {
+  if (target.reason === 'modified-unknown-author') {
+    return 'Ce document a été modifié hors du logiciel, auteur inconnu : il s’ouvre en consultation. Pour reprendre la modification, enregistrez d’abord la copie modifiée (« Enregistrer comme nouvelle version », à votre nom, avec la mention « modification faite hors du logiciel »).';
+  }
+  if (target.reason === 'working-copy-locked') return 'La copie de travail est ouverte ailleurs : le document s’ouvre en consultation. Fermez-la, puis réessayez.';
+  if (target.reason === 'cannot-write') return 'Version ouverte en consultation (lecture seule) : votre compte ne peut pas modifier ce document.';
+  return target.readOnly ? 'Version ouverte en consultation (lecture seule)' : 'Document ouvert dans l’éditeur du poste';
+}
+
+/**
+ * Bandeau de la copie de travail modifiée. Auteur inconnu pour le compte qui lit : rien n'est enregistré tout seul ; le
+ * bandeau le dit, nomme l'ouverture pour modification s'il y en a une, et, pour qui peut modifier, propose le dépôt avec
+ * la phrase de la mention. Auteur connu : bandeau d'avant (enregistrement sans mention).
+ */
+export function WorkingCopyBanner({ doc, canEdit, busy, onDeposit }: { doc: DocumentDetail; canEdit: Permission | undefined; busy: boolean; onDeposit: () => void }) {
+  if (doc.workingCopy !== 'modified') return null;
+  const deposit = canEdit === 'yes' || canEdit === 'partial';
+  if (doc.workingCopyAuthor === 'unknown') {
+    return (
+      <div className="banner banner-warning documents-banner" role="status" data-working-copy-author="unknown">
+        <strong>{UNKNOWN_AUTHOR_TITLE}</strong> (depuis la version {doc.currentVersion}).
+        {doc.openedForEdit ? ` Ouvert pour modification par ${doc.openedForEdit.accountName} le ${formatDateTime(doc.openedForEdit.at)}.` : ''} Rien n’est enregistré
+        tout seul.
+        {deposit && (
+          <>
+            {' '}
+            {DEPOSIT_MENTION_SENTENCE}
+            <Button size="sm" disabled={busy} onClick={onDeposit}>
+              Enregistrer comme nouvelle version
+            </Button>
+          </>
+        )}
+      </div>
+    );
+  }
+  return (
+    <div className="banner banner-warning documents-banner" role="status">
+      Le fichier a été modifié hors de l’application depuis la version {doc.currentVersion}.
+      {deposit && (
+        <Button size="sm" disabled={busy} onClick={onDeposit}>
+          Enregistrer comme nouvelle version
+        </Button>
+      )}
+    </div>
+  );
+}
 
 function ImportVersionDialog({ doc, onClose }: { doc: DocumentDetail; onClose: () => void }) {
   const [path, setPath] = useState('');
@@ -175,7 +247,9 @@ function DivergencesPanel({ doc, version, ctx }: { doc: DocumentDetail; version:
 }
 
 export function DocumentView({ documentId, ctx }: { documentId: string; ctx: ProjectContext }) {
-  const detail = useQuery(() => call('documents.get', { documentId }), [documentId], concernsDocuments(ctx.project.id));
+  // Auteur d'une copie modifiée et droit de modifier : rendus pour le compte choisi, relus quand il change.
+  const detail = useQuery(() => call('documents.get', { documentId }), [documentId], (n) => concernsDocuments(ctx.project.id)(n) || concernsAccount(n));
+  const canEdit = useQuery(() => permissionFor('documents.syncExternal', ctx.project.id), [ctx.project.id], concernsAccount).data;
   const [selectedVersion, setSelectedVersion] = useState<string | null>(null);
   const [regenerate, setRegenerate] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -193,7 +267,7 @@ export function DocumentView({ documentId, ctx }: { documentId: string; ctx: Pro
 
   const open = async (versionId?: string) => {
     const target = await run(() => call('documents.pathToOpen', { documentId, ...(versionId ? { versionId } : {}) }));
-    if (target) await run(() => call('shell.openPath', { path: target.path }), target.readOnly ? 'Version ouverte en consultation (lecture seule)' : 'Document ouvert dans l’éditeur du poste');
+    if (target) await run(() => call('shell.openPath', { path: target.path }), openMessage(target));
   };
 
   return (
@@ -221,7 +295,7 @@ export function DocumentView({ documentId, ctx }: { documentId: string; ctx: Pro
         <div className="documents-actions">
           {d.currentVersion !== null && (
             <Button variant="primary" disabled={busy} onClick={() => void open()}>
-              {writable ? 'Ouvrir pour modifier' : 'Consulter'}
+              {openLabel(writable, canEdit)}
             </Button>
           )}
           <Button onClick={() => ctx.openItem(d.item.id)} title="Champs, statut documentaire (workflow) et historique">
@@ -231,13 +305,13 @@ export function DocumentView({ documentId, ctx }: { documentId: string; ctx: Pro
       </header>
       <ErrorBanner error={error} title={error ? 'L’opération n’a pas abouti' : undefined} />
 
-      {d.workingCopy === 'modified' && writable && (
-        <div className="banner banner-warning documents-banner" role="status">
-          Le fichier a été modifié hors de l’application depuis la version {d.currentVersion}.
-          <Button size="sm" disabled={busy} onClick={() => void run(() => call('documents.syncExternal', { documentId }), (r) => (r.length ? `Version ${r[0]!.version} enregistrée` : 'Aucune modification'))}>
-            Enregistrer comme nouvelle version
-          </Button>
-        </div>
+      {writable && (
+        <WorkingCopyBanner
+          doc={d}
+          canEdit={canEdit}
+          busy={busy}
+          onDeposit={() => void run(() => call('documents.syncExternal', { documentId }), (r) => (r.length ? `Version ${r[0]!.version} enregistrée` : 'Aucune modification'))}
+        />
       )}
       {d.workingCopy === 'missing' && d.currentVersion !== null && (
         <div className="banner banner-warning" role="status">
