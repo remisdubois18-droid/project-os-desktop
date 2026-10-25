@@ -1,6 +1,6 @@
 /** Historique des synchronisations d'une connexion (UC-39) : qui, quand, fichier et empreintes, résultats, causes. */
 import { useState } from 'react';
-import type { ConnectorSyncCounts } from '../../../core/contracts/api/connectors';
+import type { ConnectorSyncCounts, ConnectorSyncDetail } from '../../../core/contracts/api/connectors';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, formatDateTime } from '../../components/ui';
@@ -66,26 +66,40 @@ export function SyncHistory({ connectionId }: { connectionId: string }) {
                   Empreinte du fichier lu : {detail.data.fileBefore?.slice(0, 12) ?? 'absent'} ; écrit : {detail.data.fileAfter?.slice(0, 12) ?? '—'}
                   {detail.data.previousCopy ? ` ; version précédente : ${detail.data.previousCopy}` : ''}
                 </p>
-                <ul className="connectors-messages">
-                  {detail.data.rows
-                    .filter((r) => r.status !== 'unchanged')
-                    .map((r) => (
-                      <li key={r.id}>
-                        {r.line ? `Ligne ${r.line} — ` : ''}
-                        {r.ref ? `${r.ref} ` : ''}« {r.title} » : {SYNC_STATUS_LABELS[r.status]}
-                        {r.changes
-                          .filter((c) => c.direction !== 'none')
-                          .map((c) => ` ; ${c.label} : ${c.direction === 'conflict' ? `conflit (${c.resolution ? `choix : ${c.resolution === 'project' ? 'Project OS' : c.resolution === 'file' ? 'fichier' : 'ignoré'}` : 'non tranché'})` : c.result}`)
-                          .join('')}
-                        {r.errors.length ? ` — ${r.errors.join(' ; ')}` : ''}
-                      </li>
-                    ))}
-                </ul>
+                <SyncDetailRows detail={detail.data} />
               </div>
             )}
           </li>
         ))}
       </ol>
+    </>
+  );
+}
+
+/**
+ * Lignes du détail d'une synchronisation. Source entrante (`valuesWithheld`, D-CF-12 ; tranche CF-Ta) : aucune valeur reçue
+ * n'est gardée, seuls le champ, le sens et l'issue sont montrés.
+ */
+export function SyncDetailRows({ detail }: { detail: Pick<ConnectorSyncDetail, 'rows' | 'valuesWithheld'> }) {
+  const withheld = detail.valuesWithheld === true;
+  return (
+    <>
+      {withheld && <p className="muted">Valeurs reçues non conservées : seuls le champ, le sens et l’issue sont gardés.</p>}
+      <ul className="connectors-messages">
+        {detail.rows
+          .filter((r) => r.status !== 'unchanged')
+          .map((r) => (
+            <li key={r.id}>
+              {r.line ? `Ligne ${r.line} — ` : ''}
+              {r.ref ? `${r.ref} ` : ''}« {r.title} » : {SYNC_STATUS_LABELS[r.status]}
+              {r.changes
+                .filter((c) => c.direction !== 'none')
+                .map((c) => ` ; ${c.label} : ${c.direction === 'conflict' ? `conflit (${c.resolution ? `choix : ${c.resolution === 'project' ? 'Project OS' : c.resolution === 'file' ? (withheld ? 'source' : 'fichier') : 'ignoré'}` : 'non tranché'})` : withheld ? 'valeur non conservée' : c.result}`)
+                .join('')}
+              {r.errors.length ? ` — ${r.errors.join(' ; ')}` : ''}
+            </li>
+          ))}
+      </ul>
     </>
   );
 }
