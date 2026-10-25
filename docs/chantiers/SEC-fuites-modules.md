@@ -234,6 +234,12 @@ responsabilités de la coordination (`UC21.export-graphe`, `TECH.capture-operati
 
 ### Tranches SEC-2 livrées à intégrer (état au 2026-10-24)
 
+**Intégrées le 2026-10-24** par la coordination (fusion `536fd49c`, jusqu'à `eaadadfe`) : SEC-2a, 2c, 2d, 2e, 2f, 2g ;
+dérogation `declareQualificationHost` relue et acceptée ; lenteur de SEC-2a écrite comme limite (STATUS UC-21) jusqu'à
+D-SEC-11 (UC08). **Reste à intégrer : SEC-2b** (`e3b7f8f5`, `7fafbee9`, `46b02e96`, `67123e98`, fiche `52cb7528`) ; suite
+complète sur `52cb7528` : 5 701 passés, 10 échecs d'environnement connus seulement (`documents-one`, `formats-*`,
+`extensions-x3*`). Assemblage `9cb46cde` fusionné ensuite (`ce25bff3`). Suivante : SEC-3r, après le contrat de la grille.
+
 Chaque tranche : sonde rouge à la tête, correctif, essais capables d'échouer (défauts réinjectés détectés), relecture
 hostile Opus 5.5 xhigh jusqu'à « approuvé ». Branche fusionnée avec l'assemblage de la coordination `34932a51` (`31fb59e2`,
 `backup/index.ts` fusionné sans conflit après SAV-1).
@@ -248,7 +254,9 @@ hostile Opus 5.5 xhigh jusqu'à « approuvé ». Branche fusionnée avec l'assem
 
 | **SEC-2g** règle de plateforme unique (D-SEC-6) | `af3795ed` | `src/main/extension-host/probe.ts` lit la règle de `src/core/extensions/platform.ts` : une seule liste ; l'hôte n'est jamais plus permissif que la règle (19 valeurs de plateforme), texte affiché identique ; règle seule dans `dist/main`, `declareQualificationHost` absent | approuvé au 1er tour | **livrée** ; passage D-SEC-6 inscrit pour « SEC-2d » : **à étendre à SEC-2g** au registre ; `codex/resolution-windows-x4` porte encore l'ancien `probe.ts` |
 
-SEC-2b (import de dossier sans trace) : **non construite dans la zone SEC** — le correctif est dans `documents.importFile`
+| **SEC-2b** écran d'import de dossier (REV-DO-3 c, e ; D-SEC-2) | `e3b7f8f5`, `7fafbee9`, `46b02e96`, `67123e98` | bouton « Importer des documents… » absent sans les droits de lot et de création ; droits, lecture du dossier et motif de `scanDocuments` (compte partiel SEC-4) vérifiés au clic puis avant chaque fichier ; arrêt si l'écran est quitté ou si le compte change ; « Annuler » bloqué pendant l'import ; plus de doublon ; un refus en cours dit quels documents restent sans lot, rappelés à la réouverture au seul compte du clic ; le lot n'enregistre ni référence ni titre d'un document déjà présent (texte neutre) | approuvée après 3 tours (dernier point corrigé, épinglé par essai) | **livrée** ; passage D-SEC-2. **Limite écrite** : un changement de compte ou de droit pendant l'import laisse sans lot tous les documents déjà créés de cet import (au plus un document créé après le changement) ; le rappel est perdu à la fermeture de l'application. `documents.importFile` en appel direct reste ouvert (D-SEC-1, SD) |
+
+SEC-2b côté serveur (`documents.importFile`) : D-SEC-1, chez SD. Point ouvert pour le propriétaire (lié à SEC-7) : le nom du fichier enregistré dans une ligne « déjà présent » laisse deviner qu'un document de ce titre existe. SEC-3r : attend le contrat de la grille.
 (D-SEC-1, transmis à SD) et l'écran d'import (D-SEC-2, passage accordé, à construire). SEC-3r : attend le contrat de la grille.
 
 **Vérifications sur la branche** (`31fb59e2` puis SEC-2f `ea69dc27`) : `npm run typecheck` 0 erreur ; `lint:boundaries`
