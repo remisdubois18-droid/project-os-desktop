@@ -1,0 +1,44 @@
+# Recadrage du 2026-10-25 — budget et usage réel
+
+- **Auteur** : coordination (`session_01DicSTsgHcvBZyier39WbgU`, branche `claude/cool-curie-c6snmd`)
+- **Contexte** : arrêt général des chantiers demandé par le propriétaire le 2026-10-25 (« Stop tout les chantier j'aurai pas les
+  moyens de finir l'applicztion ») ; quota hebdomadaire à 36 % environ 16 h après la réinitialisation (rythme ≈ 2,2 % par heure
+  avec 8 sessions en parallèle) ; le plan complet restant représentait 3 à 4 semaines de quota complet [H, estimation de la
+  coordination]. Aucune session n'est relancée.
+- Repères : **[D]** décision du propriétaire, mot pour mot ; **[C]** lecture de la coordination ; **[H]** hypothèse ; **[O]** point ouvert.
+
+## 1. Réponses du propriétaire [D]
+
+| Id | Sujet | Réponse, mot pour mot |
+|---|---|---|
+| RC-1 | Architecture et usage | « il faut qu'on revoit l'architecture et l'utilisation exacte de l'application car la j'ai vu trop grand pour mon budget » |
+| RC-2 | Grille des droits | « il faut revoir l'application car on a surement plus besoin de droit » |
+| RC-3 | Équipe (SD) et connecteurs (CF) | « on stop pour le moment » |
+| RC-4 | Qui utilise | « plusieurs collègues qui sont des chefs de projets qui ont chacun accès a leurs projet en modification et on peut donner l'accès en modification ou lecture a un autre chef de projet pour qu'il prenne le relais sur notre proejt en cas d'absence par exemple. Et il peut y avoir le pmo ou le DSI qui a accès a tout en lecture car il leurs faut la vision de tout » |
+| RC-5 | Usage réel | « il faut aussi developper la grosse partie connecteur qui permet de discuter avec les autres applications » ; cochés : Suivre mes projets, Documents depuis des modèles, Réunions et comptes rendus, Portefeuille et tableaux de bord |
+| RC-6 | Diffusion | « c'est la le gros changement projectOS ne sert plus a la diffusion car les utilisateurs ou acteur n'auront pas accès on restreint le périmètre et donc pour la communication on garde ceux que l'entreprise fait de base mais par contre projetOS doit réaliser la mise en forme et le fond de la communication pour que le chef de projet n'est plus qu'a faire un copier coller par exemple » |
+| RC-7 | Postes | « Dans ma vision il faut qu'avec mon compte j'accède a mes projets depuis n'importe quel pc et cela vaut pour tous les utilsiateurs » |
+
+## 2. Lecture de la coordination [C]
+
+**Droits réduits à trois cas.** (1) Un chef de projet modifie ses projets. (2) Il peut donner à un autre chef de projet la modification
+ou la lecture d'un projet précis (relais en cas d'absence). (3) Le PMO ou la DSI lit tout. Personne d'autre n'a de compte : plus
+d'intervenant externe. Sont donc **sans objet pour la v1** (conçus, reportés, rien n'est supprimé) : la grille Aucun / Voir / Modifier
+(UC08 G0 à G4b), le modèle « Intervenant », « seulement ce qui le concerne », la ligne « Importer » par domaine, `SEC-3r`, l'écriture
+depuis une copie partielle (SD, D-CH-1), `stu-T2b`. **À vérifier par un essai, pas encore fait** : que le moteur de droits actuel
+couvre ces trois cas tels quels (rôle de projet sur un seul projet, rôle Direction en lecture sur tout) [O].
+
+**Diffusion remplacée par la préparation.** ProjectOS ne diffuse plus ; il rédige la forme et le fond de la communication, prête à
+copier-coller dans le canal que l'entreprise utilise déjà. Cela remplace `PIL-CR` (compte rendu Word ou PDF) et la part « documents
+en équipe » de SD. Fonction nouvelle à concevoir : « communication prête à copier » [P], bâtie sur les modèles et la génération de
+documents existants (UC-23 à UC-25) et sur les comptes rendus de réunion.
+
+**Mes projets depuis n'importe quel PC.** C'est le rattachement d'un PC avec copie partielle de ce que le compte voit (UC-42, C1 à C4,
+C6, C7 (a) à (c) intégrés). **Jamais essayé sur deux vrais PC** (aucun matériel, décision REV-EQ) [O].
+
+**Connecteurs.** Demandés comme grosse partie, mais le plan de CF coûte à lui seul 40 à 80 % d'une semaine de quota [H] : il faut
+choisir les applications cibles avant toute reprise [O].
+
+## 3. Questions ouvertes
+
+Applications à connecter et sens des échanges ; communications à préparer ; formats de collage (voir les réponses ajoutées plus bas).
