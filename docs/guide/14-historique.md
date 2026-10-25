@@ -2,7 +2,7 @@
 
 Cas d’usage : UC-37. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `afef7f9`) |
+| Fonction | État (source : `STATUS.md`, commit `0b22c44`) |
 |---|---|
 | Journal en ajout seul, filtres, détail avant/après, export CSV, contrôle d’intégrité | Vérifié sous Linux (e2e `resilience.spec.ts`) |
 | Historique d’un projet | Vérifié sous Linux (e2e `tranche1.spec.ts` et suivants) |
