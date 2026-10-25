@@ -257,6 +257,17 @@ function ScheduleState({ data }: { data: ScheduleView }) {
           <dd>{data.nextSlotAt ? formatDateTime(data.nextSlotAt) : '—'}</dd>
         </dl>
       )}
+      {!!data.frozenCount && (
+        <div className="banner banner-info backup-rotation-note" data-testid="backup-schedule-frozen">
+          {data.frozenCount === 1 ? '1 ancienne sauvegarde ne sera pas effacée automatiquement' : `${data.frozenCount} anciennes sauvegardes ne seront pas effacées automatiquement`} :
+          vous pouvez {data.frozenCount === 1 ? 'la' : 'les'} supprimer vous-même.
+        </div>
+      )}
+      {!!data.listFullCount && (
+        <div className="banner banner-info backup-rotation-note" data-testid="backup-schedule-list-full">
+          Le logiciel ne suit que les {data.listFullCount} dernières sauvegardes programmées. Les plus anciennes sortent de cette liste : il ne les efface jamais, vous pouvez les supprimer vous-même.
+        </div>
+      )}
       {data.lastError && (
         <div className="banner banner-error" role="alert" data-testid="backup-schedule-error">
           <strong>{FAILURE_TITLES[data.lastError.kind]}</strong> ({formatDateTime(data.lastError.at)}, {data.failureStreak > 1 ? `${data.failureStreak} tentatives` : '1 tentative'})
