@@ -3,7 +3,9 @@
  * ouvert au Studio ; une autre fenêtre l'enregistre entre-temps (appel par le pont, même contrat que les écrans) ;
  * « Enregistrer le brouillon » ouvre « Brouillon modifié ailleurs » sans rien écraser ; « Copier la mienne dans un nouveau
  * brouillon » range ma version dans la version 1.1.0 et reprend l'autre ici ; second conflit tranché par « Garder la mienne » ;
- * état conservé après redémarrage.
+ * troisième écriture ailleurs sans modification ici : « Publier… » ouvre le choix au lieu de publier une version jamais vue ;
+ * « Prendre l'autre version », publication de ce qui est affiché ; état conservé après redémarrage. L'écriture « ailleurs »
+ * passe par le pont : sur un poste, aucun parcours d'écran ne modifie aujourd'hui un brouillon ouvert (protection préventive).
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
@@ -19,7 +21,7 @@ const invoke = <T = unknown>(page: Page, method: string, params?: unknown): Prom
 
 type Draft = { key: string; version: string; checksum: string; definition: { description: string } & Record<string, unknown> };
 
-test('brouillon modifié ailleurs : rien d’écrasé, copier la mienne puis garder la mienne', async () => {
+test('brouillon modifié ailleurs : rien d’écrasé ; copier, garder, prendre ; publication protégée', async () => {
   const s = sandbox();
   let { app, page } = await launch(s);
   page.on('dialog', (d) => void d.accept());
@@ -65,12 +67,28 @@ test('brouillon modifié ailleurs : rien d’écrasé, copier la mienne puis gar
   await expect(dialog).toBeHidden();
   await expect(page.getByText('Toutes les modifications sont enregistrées')).toBeVisible();
 
-  // Redémarrage : les deux brouillons sont conservés avec leur contenu.
+  // Publication sans modification ici alors que le brouillon a changé ailleurs : le choix s'ouvre au lieu de publier une
+  // version jamais vue à l'écran (relecture F2) ; « Prendre l'autre version », puis publication de ce qui est affiché.
+  const third = await invoke<Draft>(page, 'methods.get', { key: current.key, version: '1.0.0' });
+  await invoke(page, 'methods.updateDraft', { key: current.key, version: '1.0.0', definition: { ...third.definition, description: 'Troisième version' } });
+  await page.getByRole('button', { name: 'Publier…' }).click();
+  await expect(dialog.getByRole('heading', { name: 'Brouillon modifié ailleurs' })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Prendre l’autre version' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(description).toHaveValue('Troisième version');
+  await page.getByRole('button', { name: 'Publier…' }).click();
+  await dialog.getByRole('button', { name: /^Publier définitivement la version/ }).click();
+  await expect(dialog).toBeHidden();
+  const published = await invoke<Draft & { status: string }>(page, 'methods.get', { key: current.key, version: '1.0.0' });
+  expect(published.status).toBe('published');
+  expect(published.definition.description).toBe('Troisième version');
+
+  // Redémarrage : version publiée et brouillon copié conservés avec leur contenu.
   await app.close();
   ({ app, page } = await launch(s));
   await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Méthodes', exact: true }).click();
-  await page.getByRole('button', { name: 'Modifier « Méthode Mairie » v1.0.0' }).click();
-  await expect(page.getByLabel('Description')).toHaveValue('Ma version finale');
-  expect((await invoke<Draft>(page, 'methods.get', { key: current.key, version: '1.1.0' })).definition.description).toBe('Ma version');
+  await page.getByRole('button', { name: 'Modifier « Méthode Mairie » v1.1.0' }).click();
+  await expect(page.getByLabel('Description')).toHaveValue('Ma version');
+  expect((await invoke<Draft>(page, 'methods.get', { key: current.key, version: '1.0.0' })).definition.description).toBe('Troisième version');
   await app.close();
 });
