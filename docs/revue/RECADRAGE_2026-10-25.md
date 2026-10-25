@@ -125,6 +125,9 @@ Lecture [C] de RC-21 : un champ « responsable (N+1) » sur chaque compte ; les 
 ou modification) sont **à préciser** ; en plus de RC-4 (PMO et DSI lisent tout), pas à la place. Réponse à RC-22 : voir la section « Pourquoi le coût
 est élevé » de `docs/revue/COMPARAISON_FPD_V19600_2026-10-25.md`.
 
+| RC-23 | Droits du N+1 | « Lecture seule (Recommandé) » : le responsable (N+1) voit tous les projets de son équipe, sans rien modifier ; le relais en modification se donne projet par projet (RC-16, RC-17) |
+| RC-24 | Essai court | « Oui, on lance l'essai (Recommandé) » : une session neuve mesure, sur le code réel, ce qui se configure dans le Studio (type « réserve », règle de clôture de réunion) et ce qui manque pour le compte rendu complet ; 1 à 2 % du quota ; rien d'autre ne démarre |
+
 Lecture [C] : famille budget, achats et ressources ajoutée à la liste (voie fichiers recommandée) ; famille « messagerie, agenda, équipes » retirée (la communication à copier-coller la remplace, plus d'OAuth à construire) ; famille « portefeuille » retirée de la liste des connecteurs ; règle de tri écrite dans la liste.
 
 ## 4. Questions ouvertes
