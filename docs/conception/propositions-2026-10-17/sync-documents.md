@@ -473,6 +473,29 @@ la liste « Intégrées depuis la v16 » s'arrête à `28479a52` (depuis : T12b 
 - Constat repris du code : T1b a intégré le retrait compté des contenus du travail non envoyé, comme « comportement
   provisoire » jusqu'à D-SD-9. D-SD-9 A le remplace : tranche **T1c** (§3.1).
 
+## Fichiers attribués (session SD, UC-42)
+
+**Section active** (2026-10-25), lue par `scripts/controle/check-overlaps.mjs` : puces seulement ; une puce qui contient
+« seulement » est une attribution conditionnelle (`overlaps-lib.mjs:289-311`). Contenu : celui de la demande 24 (§3.5),
+copie de la zone SD du registre (l. 88, l. 594, l. 598), rien de plus ; écrite par la session sur la consigne de la
+coordination (`docs/coordination/reponses/REP-20261025-INTEGRATION-NUIT.md` §3, point 24). Le transfert de
+`src/backend/modules/sync/**` et des autres chemins encore revendiqués par la fiche de K (CH-56) est fait par la
+coordination à l'intégration.
+
+- **UC** : UC-42, UC-26, UC-27
+- `docs/conception/propositions-2026-10-17/sync-documents.md` (cette fiche)
+- `docs/conception/propositions-2026-10-17/sync-documents-chiffrage-2026-10-23.md` : seulement le chiffrage de la session
+- `src/backend/modules/sync/**`, `src/backend/sync-server/**`, `src/core/sync/**`, `src/renderer/features/sync/**` : seulement les fichiers des tranches de la fiche, une tranche à la fois ; la liste des champs saisis (`src/backend/modules/sync/recovery-fields.ts`) selon sa file (registre l. 598)
+- `src/core/contracts/api/sync.ts` : seulement les commits de contrat, en tête de tranche
+- `src/backend/modules/documents/**`, `src/renderer/features/documents/**` : seulement les fichiers des tranches ; le service des documents (`src/backend/modules/documents/service.ts`) selon sa file (demande 13)
+- `tests/unit/sync*.test.ts`, `tests/integration/sync*.test.ts`, `tests/unit-web/sync*.test.ts`, `tests/e2e/sync*.spec.ts`, `tests/unit/documents*.test.ts`, `tests/integration/documents*.test.ts`, `tests/unit-web/documents*.test.ts`, `tests/e2e/documents*.spec.ts` : seulement ceux des tranches
+- `docs/conception/COEDITION_*.md` : seulement les notes de la fiche
+- `docs/juridique/POINTS_A_VALIDER_LICENCE.md` : seulement la rangée n° 18
+- `src/core/access/catalog.ts`, `tests/unit/access.test.ts` : seulement les lignes et le plafond des tranches, à leur tour (registre l. 594)
+
+Tout autre fichier reste en lecture seule pour la session, dont `tests/unit/migrations-frozen.test.ts` et
+`docs/CONTRACTS.md`.
+
 ---
 
 ## 0. En bref
@@ -6338,6 +6361,9 @@ branche non intégrée qui touche `documents/**` est UC08 (`5b62df41`, REGEN : `
 `acces-regeneration.test.ts`) ; REGEN décide avant `syncOne(…, 'refuse')` : `sd-FUITE-PC` n'a plus rien à écrire dans
 `generate` ; seule la branche SD (T1c) touche `recovery-fields.ts`, d'où l'ordre `sd-T1c` → `sd-FUITE-PC` sur ce
 fichier (demande 21).
+**2026-10-25, ordre reçu de la coordination** (`docs/coordination/reponses/REP-20261025-INTEGRATION-NUIT.md` §3, points 13 et 21) [V, lecture de la réponse] :
+rangée nouvelle de la table d'ordre de passage pour `documents/service.ts` : `uc08-REGEN` (intégrée) → `uc08-REGEN-f` →
+`sd-FUITE-PC` ; la partie `recovery-fields.ts` de `sd-FUITE-PC` est libre (`sd-T1c` intégrée).
 
 **Non prêtes, avec la raison** :
 
@@ -6473,6 +6499,18 @@ migration intégrée n'est pas figée** ; `docs/CONTRACTS.md` sans la ligne du j
 `docs/STATUS.md:89` porte « sd-T1c intégrée (`bf4ba3da`) » ; aucune rangée de `documents/service.ts` dans la table
 d'ordre de passage (demande 13). Demandes 12, 13, 20, 21 et 23 mises à jour ; demande 24 nouvelle (section « Fichiers
 attribués »).
+
+**2026-10-25 : réponses de la coordination** (`docs/coordination/reponses/REP-20261025-INTEGRATION-NUIT.md` §3, « SD (message de 00:20Z) ») [V, lecture de la réponse ;
+registre non relu par cette mise à jour] :
+- **12** : ligne `UC42.depot-bilan-finitions` passée à « intégré » (`fdb6bc69`).
+- **13** : rangée nouvelle pour `documents/service.ts` : `uc08-REGEN` (intégrée) → `uc08-REGEN-f` → `sd-FUITE-PC`.
+- **20** : chiffrage reçu, relu et approuvé ; présenté au propriétaire par la coordination (D-CH-1 à D-CH-5).
+- **21** : la partie `recovery-fields.ts` de `sd-FUITE-PC` est libre (`sd-T1c` intégrée).
+- **22** : archive sans données du poste pour `sd-HEBERGE` transmise à SAV (tranche à inscrire dans sa fiche) [O].
+- **23** : ligne `UC42.dossier-recuperation` créée ; `sync.0016_recovery` figée (§2 de la réponse) ; ligne du journal des
+  contrats pour `api/sync.ts` à proposer par SD dans sa fiche : déjà proposée (demande 23, ci-dessous).
+- **24** : section « Fichiers attribués » à pousser par SD ; transfert de `sync/**` de K à SD et contrôle relancé par la
+  coordination à l'intégration : faite (demande 24, ci-dessous).
 
 | Tranche | Commit | Fichiers | Ligne proposée pour le journal des contrats | Ligne proposée pour `STATUS.md` | Commandes et résultats |
 |---|---|---|---|---|---|
@@ -6745,6 +6783,14 @@ le chiffrage, demande 20, et l'intégration de `sd-T1c` et d'`uc08-REGEN`, deman
     (P-4 : « une vérification incomplète ne vaut pas accord ») ; point 2, `npm run verify` (`check`, puis `test:e2e`) :
     REP §3 en rapporte les parties, avec sept fichiers e2e, non la suite e2e complète ; point 3, **revue indépendante**
     `MOMENT = intégration` : non citée par REP ; la coordination dit si elle a été faite (P-2).
+    **2026-10-25** (`docs/coordination/reponses/REP-20261025-INTEGRATION-NUIT.md` §3, point 23) : ligne `UC42.dossier-recuperation` créée, migration figée ; « journal des
+    contrats : la ligne de `api/sync.ts` (destination ≤ 1024) est à proposer par SD dans sa fiche, la coordination la
+    recopie au prochain passage ». **Déjà proposée** [V, lecture de la fiche] : rangée `sd-T1c` du tableau ci-dessus,
+    colonne « Ligne proposée pour le journal des contrats » (2026-10-24 ; `src/core/contracts/api/sync.ts`,
+    `catalog.ts`, migration `sync.0016_recovery` ; `sync.recoveryExport.destination` : chemin complet d'un dossier
+    existant, 1024 caractères au plus), avec la phrase du §9 et l'écart au §2.12 : le passage de `destination` de
+    `max(4096)` (`5c63a0f`) à `max(1024)` est fait dans le commit de construction `a117fb67`, non dans le commit de
+    contrat ; historique non réécrit. Rien n'est ajouté.
 24. **Section « Fichiers attribués » de cette fiche** (v18.5 ; relecture de la v18.3, minor C'1 ; `PROCEDURE.md`,
     moment A, point 2) : la fiche n'en a pas, et le contrôle le note. **La session ne l'ajoute pas seule** [V] : recopiée
     de la zone SD du registre (l. 88, l. 594, l. 598), toutes ses puces de code et d'essai conditionnelles, puis essayée
@@ -6770,6 +6816,20 @@ le chiffrage, demande 20, et l'intégration de `sd-T1c` et d'`uc08-REGEN`, deman
     `docs/juridique/POINTS_A_VALIDER_LICENCE.md` (seulement la rangée n° 18) ; `src/core/access/catalog.ts` et
     `tests/unit/access.test.ts` (seulement les lignes et le plafond des tranches, à leur tour, l. 594). Tout autre
     fichier reste en lecture seule pour la session, dont `tests/unit/migrations-frozen.test.ts` et `docs/CONTRACTS.md`.
+    **Faite sur la consigne de la coordination du 2026-10-25** (`docs/coordination/reponses/REP-20261025-INTEGRATION-NUIT.md` §3, point 24 : « SD la pousse sur sa branche ;
+    la coordination ajoutera, à l'intégration, l'entrée de chevauchement qui transfère `sync/**` de K (non relancé) à
+    SD, contrôle relancé à ce moment-là ») : section `## Fichiers attribués (session SD, UC-42)` ajoutée avant le §0,
+    avec le contenu prêt ci-dessus, rien de plus (les essais `sync*` et `documents*` écrits en motifs par dossier pour
+    être lus par le contrôle ; essais hors zone des demandes 21 et 23 non ajoutés, non attribués). Contrôle exécuté
+    par la session sur `0de68ffe` [V] : **avant**, `npm run -s lint:overlaps` (mode `--statique`) : code 0, « aucun
+    chevauchement trouvé » (0 bloquant, 203 à examiner) ; `npm run -s overlaps` (mode complet) : code 2, « vérification
+    incomplète » (0 bloquant, 15 vérifications non exécutées : branches `codex/*` introuvables dans ce clone) ;
+    **après**, mode `--statique` : code 1, « chevauchement à résoudre » : **9 bloquants déjà connus « Régression de
+    CH-56 (marqué résolu) »** (K et SD sur `src/backend/modules/sync/**`, `src/backend/sync-server/**`,
+    `src/core/sync/**`, `src/core/contracts/api/sync.ts`, `tests/unit/sync*.test.ts`), 0 bloquant nouveau, 250 à
+    examiner ; mode complet : code 2, « vérification incomplète », mêmes 9 régressions, mêmes 15 vérifications non
+    exécutées, 264 à examiner. **Régression de CH-56 attendue et acceptée par la coordination** jusqu'à son entrée de
+    transfert à l'intégration ; la session ne modifie ni le registre ni la fiche de K.
 
 ---
 
