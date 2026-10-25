@@ -10,14 +10,14 @@
 | # | Élément | Détail | Coût [H] |
 |---|---|---|---|
 | 0 | Intégrer l'existant déjà construit et relu | droits « il faut voir » (LIRE, LIRE-f), historique filtré (HIST, HIST-f), essais FF ; intégration par la coordination elle-même, sans réveiller les grosses sessions | 1 à 2 % |
-| 1 | Vérifier les droits recadrés | essai que le moteur actuel couvre : chef de projet en modification sur ses projets, relais en modification ou lecture sur un projet précis, PMO ou DSI en lecture sur tout | 1 à 2 % |
+| 1 | **Partage simple d'un projet** (RC-16) | tout compte crée ses projets et en est propriétaire ; il donne à d'autres comptes **Lecture** ou **Modification** sur tout le projet, et peut retirer l'accès ; le PMO ou la DSI lit tout. Écran « Partage » du projet avec deux choix seulement. À contrôler par essai (hypothèses) : création de projet par un compte sans droit sur l'espace, gestion des accès par le propriétaire sans passer par l'administrateur | 3 à 6 % |
 | 2 | Espace « Communications » | le chef de projet définit les siennes ; bibliothèque de communications standard la plus large possible ; format de sortie choisi à la copie (mail, Teams, Word, texte brut) ; dont relances et alertes (retards) | 8 à 12 % |
 | 3 | Rappels et cases à cocher | notification de bureau au lancement (éléments en retard, décisions attendues) ; liste de cases à cocher libre sur une action | 2 à 4 % |
 | 4 | Budget par fichier | essai de bout en bout : un export du système financier (CSV ou XLSX) remplit prévu, engagé, réalisé, avec correspondance de colonnes enregistrée | 1 à 3 % |
 | 5 | Premier lot de connecteurs | 2 ou 3 outils choisis par le propriétaire, par la connexion générique (voir `docs/conception/CONNECTEURS_GESTION_DE_PROJET_2026-10-25.md`) | 5 à 10 % |
 | 6 | Installateur Windows et recette | exige de régler la facturation GitHub Actions, puis le test humain du propriétaire | 2 à 3 % |
 | 7 | Guide utilisateur | mise à jour des chapitres touchés | 1 à 2 % |
-| | **Total** | | **21 à 40 %** |
+| | **Total** | | **23 à 44 %** |
 
 Optionnel, hors total : sauvegarde programmée (SAV-2 à SAV-6, parties libres déjà construites et relues, à brancher), 5 à 8 %.
 
