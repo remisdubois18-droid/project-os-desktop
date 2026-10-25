@@ -253,7 +253,7 @@ du moment A ; résumé et limites conservées (R-32) ci-dessous.
   `src/core/meetings/preparation.ts`, et les fichiers nouveaux `src/core/meetings/guest.ts` (document pour invité) et
   `src/core/meetings/merge.ts` (fusion du brouillon) (`config.ts` et `similarity.ts` restent à R, CH-40),
   `src/core/contracts/api/meetings.ts`, `tests/unit/meetings*.test.ts`, `tests/integration/meetings*.test.ts` ; **autorisation ponctuelle pendant L0** :
-  `src/backend/modules/types.ts` (ajouts, et le seul commentaire de règle de `stationEventKinds` (C-6) ; types et signatures existants inchangés) et `docs/CONTRACTS.md` §9
+  `src/backend/modules/types.ts` (ajouts, et le seul commentaire de règle de `stationEventKinds` (C-6) ; types et signatures existants inchangés) et `docs/CONTRACTS.md` §9 — uniquement hors des fonctions cédées à SCR-A3 le 2026-10-25 (passage accordé par ORCH, P-6 ; chantier sans commit non intégré sur ces fichiers ; à prévenir à la reprise)
 - Mission MC118 (R-48 « défauts et limites », arbitrages `REP-20261009-2100-K-BALAYAGE-DUREE`,
   `REP-20261009-2100-K-TRANSPORT-FLUX`, `REP-20261009-2230-K-COPIES-PJ-HISTORIQUE`) : en plus des chemins déjà
   attribués (`src/backend/sync-server/**`, `src/backend/modules/sync/**`, `src/core/sync/**`, essais `sync*`
