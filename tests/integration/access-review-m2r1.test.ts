@@ -43,7 +43,10 @@ describe('M2R1-K-1 : visibilité d’un projet dans un refus', () => {
       (x: PosError) => x,
     );
     expect(e?.code).toBe('FORBIDDEN');
-    expect(e!.message).toContain('(projet non visible)');
+    // Tranche uc08-LIRE (relecture LHB, M1 ; annonce P-6) : Noé ne lit pas l'objet de Bêta — « pour modifier, il faut
+    // voir » est décidé avant la capacité ; son refus ne nomme aucun projet (avant : refus ordinaire, projet masqué).
+    expect(e!.message).toContain('ne peut pas lire cet élément ; pour modifier, il faut voir');
+    expect(e!.details).toMatchObject({ readRequired: true });
     expect(e!.message).not.toContain('Bêta');
     // Ni l'identifiant du projet ni celui de l'objet (le masquage de `objectId` échouerait ici sans la correction).
     expect(e!.details).toMatchObject({ projectId: null });

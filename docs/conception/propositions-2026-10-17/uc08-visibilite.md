@@ -1,4 +1,4 @@
-> **Proposition de conception, version 19.3, rédigée le 2026-10-25** dans la session UC08. **La v19.2 est approuvée** (relecture du
+> **Proposition de conception, version 19.3, rédigée le 2026-10-25** dans la session UC08. **Livrées le 2026-10-25, à intégrer (approuvées) : uc08-FF, uc08-LIRE, uc08-LIRE-f, uc08-HIST, uc08-HIST-f** (branche jusqu'à `5346048c`, §9) ; uc08-LST en construction. **La v19.2 est approuvée** (relecture du
 > 2026-10-25, `…/scratchpad/v19/relecture-v192.md`, résumé en annexe ; mineurs m1 à m3 reportés, §8.1) **et intégrée** par la
 > coordination (`4b6057c5`, branche jusqu'à `1195eee6`). La v19.3 reporte, **avant G0**, les choix de la coordination sur le format
 > de la grille : C-34 est **validé avec choix** (`docs/coordination/reponses/REP-20261025-POINT-0344.md` §3, points (1) à (9), défauts
@@ -1324,8 +1324,51 @@ Limites : ×4,5 du mode individuel ; une mutation survit (court-circuit limité 
 
 **Notes pour SD** (C-41) : (a) min-5 d'ACCEPT, `sync/service.ts` bloc MC18-K-1 ; (b) réalignement d'`access_settings` (n1).
 **Q-UC08-COUT** : posée au propriétaire par la coordination (REP §4), avec les mots de la case `validate` ; G1a l'attend.
-**LIRE et HIST** : rebâties sur l'assemblage, `444d36ae` et `4a7c0c40` (branche locale `uc08-lh-asm` sur `1079ea7f`), **en seconde
-relecture** ; entrées de livraison à écrire après l'approbation. LST est prête dès leur intégration.
+**Livrées le 2026-10-25, à intégrer** (approuvées ; branche `claude/chantier-uc08-visibilite` jusqu'à `5346048c`, poussée) :
+**uc08-FF** `29a26eb1`, **uc08-LIRE** `74dfbb7e`, **uc08-HIST** `c4b7c6d1`, **uc08-LIRE-f** `6b25b800`, **uc08-HIST-f** `5346048c`.
+LST est en construction (non livrée).
+
+```text
+Tranche : FF (UC : UC-08, UC-36) — commit 29a26eb1 sur 4be1c471 (coordination 1079ea7f fusionnée)
+Fichiers : modifiés tests/integration/acces-regeneration.test.ts, tests/integration/acces-acceptation-proposition.test.ts (essais seuls)
+Note pour le journal des contrats : aucune. Note pour STATUS : aucune (essais).
+Commandes et résultats (ff-rapport.md) : deux fichiers 52/52 (rejoués par la session sur la branche) ; mutation S4 de REGEN et B7
+  d'ACCEPT rouges sur le fond ; typecheck, lint:boundaries, lint:overlaps sans erreur ; revue : mineurs de rev-ff.md fermés
+Limites : aucune.
+```
+
+```text
+Tranche : LIRE et LIRE-f (UC : UC-08 M1, E1, UC-36 ; UC08-E1-LIRE, UC08-DESIGNE-LIT, REV-DR-8) — commits 74dfbb7e et 6b25b800
+  (copies de 444d36ae et 2301681c ; base : coordination 1079ea7f, avec REGEN-f, ACCEPT, BLANC, PIL-V)
+Fichiers : modifiés src/backend/modules/access/service.ts, src/backend/workspace/session.ts (une ligne : target: null dans tout refus
+  d'écriture de service), tests/integration/acces-fuites-preparation-divergences.test.ts (Wo), acces-regeneration (Wno),
+  acces-acceptation-proposition (Vic), access-review-m2r1 (V5) — annonces P-6 dans lire-rapport.md ; nouveau
+  tests/integration/acces-lire-pour-modifier.test.ts
+Note pour le journal des contrats : aucun schéma ; toute écriture sur un élément exige sa lecture (items.get, ou meetings.get /
+  documents.get selon le trait), décidée avant la capacité ; refus FORBIDDEN readRequired, sans objectId ni contenu ; tout refus
+  d'écriture de service a target: null
+Note pour STATUS (UC-08) : « pour modifier, il faut voir » tenu sur le poste (appel direct, point (2), écritures de service)
+Commandes et résultats : suite complète sur l'assemblage 1079ea7f + LIRE + HIST : 6 177 réussis, 10 échecs d'environnement connus ;
+  essais ciblés 991/991 (112 fichiers, relecture) ; e2e 21/21 (constructeur, premier tour) ; typecheck, lint:boundaries,
+  lint:overlaps sans erreur ; revue indépendante (rev-lh2.md, rev-hist3.md) : approuvée, 0 bloquant, 0 majeur ; LM4 fermé par LIRE-f
+Limites et décisions ouvertes : C-39 (passage C-3 sur session.ts, à inscrire avant l'intégration) ; links.create/delete restent
+  « modifier sans voir » jusqu'à la grille (ligne K) ; écritures recordings.* exigent la lecture de la réunion (à écrire dans les
+  guides, G4a) ; « voir » compte l'invitation pour PIL-V et REGEN, pas pour LIRE et HIST (à unifier, D-PIL-2)
+```
+
+```text
+Tranche : HIST et HIST-f (UC : UC-08, UC-36 ; D-SEC-5, B2, REV-IA-3) — commits c4b7c6d1 et 5346048c (copies de 78061ecd et ab1ba4d5)
+Fichiers : modifié src/backend/modules/access/service.ts (filterHistoryEvents) ; nouveau tests/integration/acces-historique-lecture.test.ts
+Note pour le journal des contrats : aucun schéma ; history.list et GET /v1/history suivent la lecture de chaque élément (liens : les
+  deux extrémités ; propositions, réunions et enregistrements, documents) et, pour un compte qui n'administre pas l'espace, les règles
+  du Journal (SEC-5 hors projet à l'administrateur seul, motifs de refus neutres, noms de projets non lus neutres)
+Note pour STATUS (UC-36) : l'historique suit la grille de lecture comme le Journal ; D-SEC-5 fermé
+Commandes et résultats : suite complète (constructeur, sur 6b25b800 + HIST-f) : 6 340 essais, 10 échecs d'environnement connus ;
+  essais ciblés 865/865 (94 fichiers) ; deux fichiers d'historique 24/24 rejoués par la session sur la branche ; 41 mutations sur 42
+  rouges (L1b équivalente) ; revue indépendante (rev-hist3.md) : approuvée, 0 bloquant, 0 majeur, mineurs fermés par HIST-f
+Limites et décisions ouvertes : règles du Journal recopiées dans access/service.ts (port commun D-SEC-4 à décider) ; choix H2
+  (l'invitation ne compte pas) à confirmer, et règle 1 du §3.2 à corriger en ce sens ; pil-PIL-V2 (STU-19) peut passer après HIST
+```
 **G0** : prête ; construite par UC08 (REP §3), avec D1 à D3 ; D1 : option (a), ou (b) sans le passage C-43.
 **Note pour la coordination** (C-42) : sans objet (PIL-V intégrée `28891d29`, après BLANC).
 **Note pour la coordination** (C-39) : passage C-3 sur `src/backend/workspace/session.ts` pour LIRE (toujours demandé) ; inscription de
