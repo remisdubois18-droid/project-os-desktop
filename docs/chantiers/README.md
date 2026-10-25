@@ -1,5 +1,12 @@
 # Chantiers parallèles
 
+> **ARRÊT GÉNÉRAL du 2026-10-25 (vers 08:00Z)**, demandé par le propriétaire, mot pour mot : « Stop tout les chantier j'aurai pas les
+> moyens de finir l'applicztion ». Les 8 sessions (CF, SD, UC08, AP, SEC, STU, SAV, PIL) ont reçu l'ordre de commiter leur travail en
+> cours (« PAUSE (non livré) »), d'écrire une note de reprise en tête de leur fiche, de pousser et de s'arrêter. Les points de
+> coordination programmés sont supprimés. Dernier assemblage vérifié : `8df60d85` (suite complète 6 268 passés, échecs
+> d'environnement connus seulement). Rien n'est perdu : chaque branche de chantier garde son travail ; reprise possible à tout moment.
+
+
 > **PAUSE LEVÉE le 2026-10-23 (décision du propriétaire)** : plan de reprise validé (`docs/revue/PLAN_REPRISE_2026-10-20.md`), trois sessions nouvelles STU, SAV et PIL, un tour de relecture de plus pour la fiche UC08. Les avis ci-dessous sont historiques.
 >
 > **PAUSE GÉNÉRALE (décision du propriétaire, 2026-10-20 vers 16:30Z).** Tous les chantiers et sessions de domaine
