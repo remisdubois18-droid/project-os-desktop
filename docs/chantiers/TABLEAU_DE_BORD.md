@@ -56,3 +56,17 @@ Autres points déjà ouverts (recadrage) : droits du N+1 (RC-23, lecture seule d
 
 1. Propriétaire : valider ce tableau, répondre à D1-D6.
 2. ORCH ensuite : revue indépendante (PROCEDURE.md, moment A) pour CHV-1 à CHV-5, mise à jour du registre, puis une session par chantier.
+
+## Réponses du propriétaire (2026-10-25) — décisions confirmées
+
+| Id | Décision |
+|---|---|
+| D6 | Continuer **seulement si cela répond à la nouvelle vision** (RC-19, RC-20 : compte rendu automatique avec actions, remarques, réserves, comme la première version). A1-A4 et A7 y répondent ; A5/A6 (export fichier) aussi mais en second. Rien d'autre ne reprend. |
+| D1 | Lien avec le point de l'ordre du jour (`meetings.agenda_item`) — à confirmer dans le code par la session A2. |
+| D2 | Demander de **régénérer** ; si la version précédente avait été **validée**, **garder une trace de cette première version** (historique conservé, jamais écrasé). |
+| D3 | Le compte rendu se **génère tout seul** à la clôture, en **brouillon** ; l'humain valide ensuite le contenu. |
+| D4 | **Les deux** : copie rangée dans la réunion + enregistrement à un chemin choisi (R-41). |
+| D5 | **PIL** fait l'export fichier (A5/A6), pas de nouvelle session. |
+
+Conséquence : A7 passe de « facultatif » à retenu (génération automatique en brouillon) ; A4 inclut la conservation de la version validée.
+Prochaine action de ORCH : revue indépendante des chevauchements CHV-1 à CHV-5, puis une session par chantier, A1 d'abord.
