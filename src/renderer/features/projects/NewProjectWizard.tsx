@@ -1,16 +1,21 @@
 /**
  * Création guidée d'un projet (UC-04, UC-05) : 1) choix explicite d'une méthode et de sa version,
- * 2) informations minimales, avec paramètres avancés facultatifs sans perte de saisie.
+ * 2) informations minimales, avec paramètres avancés facultatifs sans perte de saisie,
+ * 3) seulement si la méthode en propose : éléments de départ décochables, créés après le projet (Q-STU-4, stu-T7).
  */
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { FieldValue, MethodVersionRecord, MethodVersionSummary } from '../../../core/contracts/entities';
+import type { MethodDefinition, StarterItemDef } from '../../../core/contracts/method';
+import { starterCheckedByDefault, starterFieldsToAsk, starterItems, starterRequest } from '../../../core/studio/starter-items';
 import { applyFormulas } from '../../../core/domain/expressions';
-import { initialFieldValues, missingRequired } from '../../../core/domain/fields';
+import { initialFieldValues, isEmpty, missingRequired } from '../../../core/domain/fields';
 import { compareSemver } from '../../../core/domain/semver';
+import { plural } from '../../../core/domain/text';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { FieldInput } from '../../components/FieldInput';
 import { Button, ConfirmClose, ErrorBanner, FormField, Modal, Spinner } from '../../components/ui';
+import { permissionFor, type Permission } from '../../components/permissions';
 import { fieldDiffers, focusField, issueTargetId, useDirtyGuard } from '../../components/leave-guard';
 import { useExtensionOrigins } from './extension-origins';
 import { latestPublishedMethods } from './method-choices';
@@ -46,9 +51,180 @@ function MethodSummary({ record }: { record: MethodVersionRecord | undefined }) 
   );
 }
 
+/** Résultat de la création d'un élément de départ : créé, ou raison de l'échec (message et problèmes par champ). */
+type StarterOutcome = { ok: true } | { ok: false; message: string; issues: { path?: string | undefined; message: string }[] };
+
+/**
+ * Étape « Éléments de départ » (stu-T7, Q-STU-4) : le projet existe déjà ; chaque élément coché est créé un par un, au nom
+ * de la personne et avec ses droits (droit lu sur le projet créé). Un échec n'annule ni le projet ni les éléments déjà
+ * créés : il est listé avec sa raison et peut être réessayé. Rien n'est créé pour un élément décoché. Fermer l'étape après
+ * l'avoir modifiée demande confirmation (UI-02) ; impossible pendant la création.
+ */
+function StarterItemsStep({ def, projectId, onDone }: { def: MethodDefinition; projectId: string; onDone: () => void }) {
+  const items = useMemo(() => starterItems(def), [def]);
+  const initial = useMemo(() => Object.fromEntries(items.map((i) => [i.key, starterCheckedByDefault(i)])), [items]);
+  const [checked, setChecked] = useState<Record<string, boolean>>(initial);
+  const [asked, setAsked] = useState<Record<string, Record<string, FieldValue>>>({});
+  const [outcomes, setOutcomes] = useState<Record<string, StarterOutcome>>({});
+  const [missing, setMissing] = useState<Set<string>>(new Set());
+  const [rights, setRights] = useState<{ items: Permission; meetings: Permission } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const listRef = useRef<HTMLUListElement>(null);
+  const isMeeting = (i: StarterItemDef) => def.objectTypes.find((t) => t.key === i.typeKey)?.traits.includes('meeting') ?? false;
+  useEffect(() => {
+    let live = true;
+    Promise.all([permissionFor('items.create', projectId), permissionFor('meetings.schedule', projectId)]).then(
+      ([itemsRight, meetingsRight]) => live && setRights({ items: itemsRight, meetings: meetingsRight }),
+      () => live && setRights({ items: 'partial', meetings: 'partial' }),
+    );
+    return () => {
+      live = false;
+    };
+  }, [projectId]);
+  const right = (i: StarterItemDef): Permission | null => (rights ? (isMeeting(i) ? rights.meetings : rights.items) : null);
+  const pending = items.filter((i) => checked[i.key] && outcomes[i.key]?.ok !== true && right(i) !== 'no');
+  const failures = items.filter((i) => outcomes[i.key]?.ok === false);
+  const touched =
+    Object.values(outcomes).some((o) => o.ok) ||
+    items.some((i) => checked[i.key] !== initial[i.key]) ||
+    Object.values(asked).some((vals) => Object.values(vals).some((v) => !isEmpty(v as never)));
+
+  /** `explicit` : bouton « Passer cette étape » / « Terminer » ; sinon Échap, croix ou fond du dialogue. */
+  const close = (explicit: boolean) => {
+    if (busy) return; // création en cours : l'étape reste ouverte jusqu'à la fin
+    const losing = pending.length > 0 && (!explicit || touched);
+    if (losing && !window.confirm('Quitter sans créer les éléments de départ cochés ? Ils ne seront plus proposés pour ce projet.')) return;
+    onDone();
+  };
+
+  const focusFirst = (selector: string) => requestAnimationFrame(() => listRef.current?.querySelector<HTMLElement>(selector)?.focus());
+
+  const createChecked = async () => {
+    // Champs obligatoires demandés (personne, date) : contrôlés avant tout envoi.
+    const empty = new Set<string>();
+    for (const item of pending) {
+      for (const f of starterFieldsToAsk(def, item)) if (isEmpty((asked[item.key]?.[f.key] ?? null) as never)) empty.add(`${item.key}/${f.key}`);
+    }
+    setMissing(empty);
+    if (empty.size > 0) {
+      focusFirst('[aria-invalid="true"]');
+      return;
+    }
+    setBusy(true);
+    const next = { ...outcomes };
+    for (const item of pending) {
+      const req = starterRequest(def, item, projectId, asked[item.key] ?? {});
+      try {
+        if (req.method === 'meetings.schedule') {
+          const created = (await call('meetings.schedule', req.params as never)).meeting;
+          if (req.thenPhase !== undefined && created.phase !== req.thenPhase) await call('items.update', { id: created.id, rev: created.rev, phase: req.thenPhase });
+        } else await call('items.create', req.params as never);
+        next[item.key] = { ok: true };
+      } catch (err) {
+        const e = toApiError(err);
+        next[item.key] = { ok: false, message: e.message, issues: e.issues };
+      }
+      setOutcomes({ ...next });
+    }
+    setBusy(false);
+    if (items.every((i) => !checked[i.key] || next[i.key]?.ok === true || right(i) === 'no')) onDone();
+    else focusFirst('[data-starter-failed] input[type="checkbox"]');
+  };
+
+  return (
+    <Modal
+      title="Nouveau projet — éléments de départ"
+      onClose={() => close(false)}
+      wide
+      footer={
+        <>
+          <Button disabled={busy} onClick={() => close(true)}>
+            {Object.values(outcomes).some((o) => o.ok) ? 'Terminer' : 'Passer cette étape'}
+          </Button>
+          <Button variant="primary" disabled={busy || rights === null || pending.length === 0} onClick={() => void createChecked()}>
+            {busy ? 'Création en cours…' : failures.length > 0 ? 'Réessayer les éléments en échec' : 'Créer les éléments cochés'}
+          </Button>
+        </>
+      }
+    >
+      <p className="muted small" data-testid="wizard-step">
+        Étape 3 sur 3
+      </p>
+      <p>
+        Le projet est créé. La méthode propose ces éléments pour démarrer : décochez ceux dont vous n’avez pas besoin. Ce sont
+        des exemples, modifiables ensuite.
+      </p>
+      {failures.length > 0 && (
+        <p className="banner banner-warning" role="status">
+          {plural(failures.length, 'élément n’a pas pu être créé : la raison est indiquée dessous', 'éléments n’ont pas pu être créés : la raison est indiquée sous chacun')}. Le projet et les autres éléments sont gardés.
+        </p>
+      )}
+      <ul className="starter-items" aria-label="Éléments de départ" ref={listRef}>
+        {items.map((item) => {
+          const type = def.objectTypes.find((t) => t.key === item.typeKey);
+          const phase = typeof item.phase === 'string' ? def.phases.find((p) => p.key === item.phase)?.label : undefined;
+          const r = right(item);
+          const outcome = outcomes[item.key];
+          const toAsk = starterFieldsToAsk(def, item);
+          const fieldIssue = (key: string) =>
+            missing.has(`${item.key}/${key}`)
+              ? 'Obligatoire.'
+              : outcome?.ok === false
+                ? outcome.issues.find((i) => i.path === `fields.${key}` || i.path === key || (key === type?.roles?.date && i.path === 'date'))?.message
+                : undefined;
+          return (
+            <li key={item.key} data-starter={item.key} {...(outcome?.ok === false ? { 'data-starter-failed': '' } : {})}>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={!!checked[item.key] && r !== 'no'}
+                  disabled={busy || r === 'no' || outcome?.ok === true}
+                  onChange={(e) => setChecked({ ...checked, [item.key]: e.target.checked })}
+                />{' '}
+                {item.title}{' '}
+                <span className="muted small">
+                  · {type?.label ?? item.typeKey}
+                  {phase ? ` · phase « ${phase} »` : item.phase === null ? ' · hors phase' : ''}
+                </span>
+              </label>
+              {item.description && <p className="muted small">{item.description}</p>}
+              {r === 'no' && <p className="muted small">Votre compte ne peut pas créer ce type d’élément dans ce projet.</p>}
+              {r === 'partial' && <p className="muted small">Création permise selon le type : un refus éventuel sera signalé.</p>}
+              {checked[item.key] && r !== 'no' && outcome?.ok !== true &&
+                toAsk.map((f) => {
+                  const err = fieldIssue(f.key);
+                  return (
+                    <FormField key={f.key} label={`${f.label} — ${item.title}`} htmlFor={`np-s-${item.key}-${f.key}`} required error={err}>
+                      <FieldInput
+                        def={f}
+                        id={`np-s-${item.key}-${f.key}`}
+                        value={asked[item.key]?.[f.key]}
+                        aria-invalid={err ? true : undefined}
+                        onChange={(v) => setAsked({ ...asked, [item.key]: { ...(asked[item.key] ?? {}), [f.key]: v } })}
+                      />
+                    </FormField>
+                  );
+                })}
+              {outcome?.ok === true && <p className="small">Créé.</p>}
+              {outcome?.ok === false && (
+                <p className="field-error">
+                  Non créé : {outcome.message}
+                  {outcome.issues.length > 0 && ` ${outcome.issues.map((i) => i.message).join(' ')}`}
+                </p>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </Modal>
+  );
+}
+
 export function NewProjectWizard({ onClose, onCreated }: { onClose: () => void; onCreated: (id: string) => void }) {
   const methods = useQuery(() => call('methods.list'), []);
   const [step, setStep] = useState<1 | 2>(1);
+  /** Projet créé dont la méthode propose des éléments de départ : l'étape 3 s'affiche avant `onCreated`. */
+  const [startedProject, setStartedProject] = useState<{ id: string; definition: MethodDefinition } | null>(null);
   const [methodKey, setMethodKey] = useState<string | null>(null);
   const [version, setVersion] = useState<string | null>(null);
   const [name, setName] = useState('');
@@ -93,7 +269,11 @@ export function NewProjectWizard({ onClose, onCreated }: { onClose: () => void; 
   const [confirmExit, setConfirmExit] = useState(false);
   /** « Créer le projet et fermer » proposé seulement à l'étape des informations, formulaire valide (UI-02) —
    *  tous les champs obligatoires de la méthode choisie renseignés, pas seulement le nom (UI-07). */
-  const canSave = step === 2 && name.trim() !== '' && selectedKey !== null && selectedVersion !== null && requiredMissing.length === 0;
+  const starters = useMemo(() => (record.data ? starterItems(record.data.definition) : []), [record.data]);
+  const totalSteps = starters.length > 0 ? 3 : 2;
+  // « Créer le projet et fermer » (garde de sortie) sauterait l'étape des éléments de départ : non proposé si la méthode
+  // en a (stu-T7) ; la garde ne propose alors que de rester ou d'abandonner.
+  const canSave = step === 2 && name.trim() !== '' && selectedKey !== null && selectedVersion !== null && requiredMissing.length === 0 && starters.length === 0;
   const createAndClose = async () => (await create()) !== null;
   useDirtyGuard(() => !createdOk.current && dirty, canSave ? createAndClose : undefined);
   const requestClose = () => {
@@ -132,10 +312,14 @@ export function NewProjectWizard({ onClose, onCreated }: { onClose: () => void; 
     }
   };
 
+
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     const id = await create();
-    if (id) onCreated(id);
+    if (!id) return;
+    // Définition figée au moment de la création : celle de la version du projet, même si une autre est publiée ensuite.
+    if (starters.length > 0 && record.data) setStartedProject({ id, definition: record.data.definition });
+    else onCreated(id);
   };
 
   /** Méthode changée à l'étape 1 : les champs que la nouvelle méthode ne connaît pas sont perdus — averti d'abord. */
@@ -154,6 +338,10 @@ export function NewProjectWizard({ onClose, onCreated }: { onClose: () => void; 
     const known = new Set(record.data.definition.projectFields.map((f) => f.key));
     setFields((fs) => Object.fromEntries(Object.entries(fs).filter(([k]) => known.has(k))));
   }, [record.data, selectedKey, selectedVersion]);
+
+  if (startedProject) {
+    return <StarterItemsStep def={startedProject.definition} projectId={startedProject.id} onDone={() => onCreated(startedProject.id)} />;
+  }
 
   return (
     <>
@@ -185,7 +373,7 @@ export function NewProjectWizard({ onClose, onCreated }: { onClose: () => void; 
     >
       {/* UI-07 : étape annoncée à l'écran (« Étape 1 sur 2 », « Étape 2 sur 2 »). */}
       <p className="muted small" data-testid="wizard-step">
-        Étape {step} sur 2
+        Étape {step} sur {totalSteps}
       </p>
       {methods.loading && !methods.data && <Spinner />}
       <ErrorBanner error={methods.error} />
