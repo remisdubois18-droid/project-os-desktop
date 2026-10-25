@@ -23,10 +23,15 @@ Prouver ou infirmer que l'assemblage `claude/scr-integration` (SCR-A1, A1b, A2, 
 ## Journal
 
 2026-10-25 — Fiche écrite par ORCH.
+2026-10-25 — `npm ci`, typecheck, frontières : OK ; `lint:overlaps` : 7 bloquants registre (0 sur la base).
+2026-10-25 — Suite complète assemblage (9 échecs / 6423) et base (7 échecs / 6379) : 2 échecs nouveaux, 7 connus (lecteur OneNote absent).
+2026-10-25 — E2E réunions et 5 autres parcours : 13/13 passés.
+2026-10-25 — Rapport `docs/revue/VERIFICATION_SCR_2026-10-25.md` écrit. Aucun correctif de code (fichiers hors périmètre).
 
 ## Demandes au coordinateur
 
-(aucune)
+1. `tests/integration/acces-canaux-reunion.test.ts` (hors périmètre SCR-V) : classer `meetings.exportMinutes` dans `CHANNELS` (G1, ligne 970) et qualifier la présence des participants avant `items.transition … 'tenue'` (C8, ligne 802). Voir le rapport.
+2. `docs/chantiers/controle/REGISTRE_RESPONSABILITES.md` lignes 200-207 : passer les 7 fonctions SCR-A1..A5/A1b/A2b à « intégré » (sinon `lint:overlaps` échoue : 7 `RESPONSABLE_CLOS`).
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 
