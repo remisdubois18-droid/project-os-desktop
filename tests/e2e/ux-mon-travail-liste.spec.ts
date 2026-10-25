@@ -187,7 +187,7 @@ test('UI-16 — captures du guide : panneau compact, six familles, liste complè
   await wizard.getByLabel('Nom du projet').fill('Refonte intranet');
   await wizard.getByRole('button', { name: 'Créer le projet' }).click();
   await expect(page.getByRole('heading', { name: /Refonte intranet/ })).toBeVisible();
-  await expect(page.locator('.tab-group-label')).toHaveText(['Synthèse', 'Travail', 'Pilotage', 'Réunions', 'Documents', 'Projet']);
+  await expect(page.locator('.tab-group-label')).toHaveText(['Synthèse', 'Travail', 'Pilotage', 'Réunions', 'Documents', 'Projet', 'Suivi']);
   await shot(page, 'ui-d-02-six-familles', { hideNotifications: true });
 
   // Réunion en trois zones nommées : avant / pendant / après.
