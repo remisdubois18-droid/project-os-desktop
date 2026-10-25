@@ -180,23 +180,32 @@ function VersionExport({ detail, version }: { detail: MeetingDetail; version: Mi
   const { run, error, busy } = useRunner();
   const toast = useToast();
   const meetingId = detail.meeting.id;
-  const store = () => run(() => call('meetings.exportMinutes', { meetingId, version: version.version }), (r) => `Copie rangée dans la réunion : ${r.fileName}`);
+  const [format, setFormat] = useState<'html' | 'docx'>('html');
+  const docx = format === 'docx';
+  const store = () => run(() => call('meetings.exportMinutes', { meetingId, version: version.version, format }), (r) => `Copie rangée dans la réunion : ${r.fileName}`);
   const saveAs = async () => {
     const r = await run(
       async () => {
         const target = await call('shell.chooseSaveTarget', {
           title: `Enregistrer le compte rendu (version ${version.version})`,
-          defaultPath: `CR-${detail.meeting.ref}-v${version.version}.html`,
-          filters: [{ name: 'Page web (HTML)', extensions: ['html'] }],
+          defaultPath: `CR-${detail.meeting.ref}-v${version.version}.${format}`,
+          filters: [docx ? { name: 'Document Word (DOCX)', extensions: ['docx'] } : { name: 'Page web (HTML)', extensions: ['html'] }],
         });
         if (!target) return null;
-        return call('meetings.exportMinutes', { meetingId, version: version.version, targetPath: target.path, overwrite: target.replaceConfirmed });
+        return call('meetings.exportMinutes', { meetingId, version: version.version, format, targetPath: target.path, overwrite: target.replaceConfirmed });
       },
     );
     if (r) toast.success(`Compte rendu enregistré : ${r.written?.path ?? r.fileName}`);
   };
   return (
     <div className="meetings-version-export">
+      <label>
+        Format{' '}
+        <select value={format} onChange={(e) => setFormat(e.target.value === 'docx' ? 'docx' : 'html')} disabled={busy}>
+          <option value="html">Page web (HTML)</option>
+          <option value="docx">Document Word (DOCX)</option>
+        </select>
+      </label>{' '}
       <Button disabled={busy || !detail.editable.content} onClick={() => void store()}>
         Ranger dans la réunion
       </Button>{' '}
