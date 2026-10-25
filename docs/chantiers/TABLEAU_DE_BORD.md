@@ -66,7 +66,7 @@ Autres points déjà ouverts (recadrage) : droits du N+1 (RC-23, lecture seule d
 | D2 | Demander de **régénérer** ; si la version précédente avait été **validée**, **garder une trace de cette première version** (historique conservé, jamais écrasé). |
 | D3 | Le compte rendu se **génère tout seul** à la clôture, en **brouillon** ; l'humain valide ensuite le contenu. |
 | D4 | **Les deux** : copie rangée dans la réunion + enregistrement à un chemin choisi (R-41). |
-| D5 | **À RECONFIRMER** : réponse donnée sur ma recommandation, qui ignorait que `PIL-CR` est mis de côté (voir correction ci-dessous). |
+| D5 | **Reconfirmé** : l'export fichier (A5/A6) est fait par une **session neuve économique**, pas par PIL (`PIL-CR` mis de côté, session PIL endormie). |
 
 Conséquence : A7 passe de « facultatif » à retenu (génération automatique en brouillon) ; A4 inclut la conservation de la version validée.
 Prochaine action de ORCH : revue indépendante des chevauchements CHV-1 à CHV-5, puis une session par chantier, A1 d'abord.
