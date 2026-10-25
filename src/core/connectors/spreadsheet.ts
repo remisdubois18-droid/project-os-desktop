@@ -115,6 +115,13 @@ export interface SheetInput {
    * donnée par la configuration, l'identifiant distant).
    */
   mode?: 'calendar-incoming' | 'incoming';
+  /**
+   * Empreinte d'une valeur (source entrante, D-CF-12 ; tranche CF-Ta de la fiche `connecteurs-familles`) : donnée, la base
+   * des liens est faite d'empreintes (`hmac1:…`), jamais montrée ; le changement de chaque côté se lit en comparant
+   * l'empreinte de la valeur à la base, et la base nouvelle reçoit l'empreinte de la valeur retenue. Absente : comparaison
+   * par valeurs, comme toujours pour un tableur ou un agenda.
+   */
+  fingerprint?: (target: string, value: TargetValue | undefined) => string;
   cancelledKeys?: ReadonlySet<string>;
   def: MethodDefinition;
   type: ObjectTypeDef;
@@ -306,6 +313,11 @@ export function planSheetSync(input: SheetInput): SheetPlan {
   const ctx: ValueContext = { def, type, items, valueMappings: config.valueMappings };
   const problems = [...configProblems(def, type, config)];
   if (calendarIncoming && (config.idColumn !== 'UID' || config.fields.some((f) => f.master !== 'file'))) problems.push('Agenda entrant : UID est la clé et le fichier est maître des champs associés.');
+  // Source seulement (mode `incoming`) : des liens gardés en empreinte ne se comparent pas sans la clé de la connexion ;
+  // jamais une comparaison silencieuse qui verrait « tout a changé ». Hors des sources, le marqueur n'est jamais lu : une
+  // valeur qui commence par `hmac1:` y est une valeur.
+  if (input.mode === 'incoming' && !input.fingerprint && input.links.some((l) => Object.values(l.base).some((v) => typeof v === 'string' && v.startsWith('hmac1:'))))
+    problems.push('Clé de comparaison absente : les liens de cette connexion sont gardés en empreinte.');
   if (input.mode === 'incoming' && config.fields.some((f) => f.master !== 'file')) problems.push('Source entrante : la source est maître de tous les champs associés.');
   if (incoming && Object.values(choices.conflicts ?? {}).some((choice) => choice === 'project')) problems.push(`${what} : prenez la valeur ${calendarIncoming ? 'du fichier' : 'de la source'} ou ignorez le conflit ; ${calendarIncoming ? 'le fichier' : 'la source'} ne peut pas être réécrit${calendarIncoming ? '' : 'e'}.`);
   if (incoming && Object.values(choices.rows ?? {}).some((choice) => !['create', 'skip', 'keep'].includes(choice))) problems.push(`${what} : aucune écriture ${calendarIncoming ? 'du fichier' : 'de la source'} ni suppression d’objet n’est permise.`);
@@ -949,7 +961,10 @@ function compareRow(
       fileV = read.value;
     }
     const baseV = link && Object.prototype.hasOwnProperty.call(link.base, f.target) ? link.base[f.target] : undefined;
-    const shown = { base: baseV === undefined ? null : showTarget(ctx, f.target, baseV), project: showTarget(ctx, f.target, posV), file: idx < 0 ? '' : showTarget(ctx, f.target, fileV) };
+    const fp = input.fingerprint;
+    // Avec des empreintes, la base n'est jamais montrée et chaque côté se compare par l'empreinte de sa valeur.
+    const changedSince = (v: TargetValue, b: TargetValue | undefined) => (fp ? fp(f.target, v) !== b : !sameValue(v, b));
+    const shown = { base: baseV === undefined || fp ? null : showTarget(ctx, f.target, baseV), project: showTarget(ctx, f.target, posV), file: idx < 0 ? '' : showTarget(ctx, f.target, fileV) };
     let final: TargetValue | undefined;
     let direction: ConnectorFieldChange['direction'] = 'none';
     let noteText: string | null = null;
@@ -966,8 +981,8 @@ function compareRow(
           ? `Première synchronisation : ${MASTER_LABEL[f.master]} est maître de ce champ.`
           : `Ligne encore jamais synchronisée par cette connexion : ${MASTER_LABEL[f.master]} est maître de ce champ.`;
     } else {
-      const posChanged = !sameValue(posV, baseV);
-      const fileChanged = !sameValue(fileV, baseV);
+      const posChanged = changedSince(posV, baseV);
+      const fileChanged = changedSince(fileV, baseV);
       if (posChanged && fileChanged) {
         direction = 'conflict';
         conflictId = `${id}|${f.target}`;
@@ -987,7 +1002,7 @@ function compareRow(
       }
     }
     if (final !== undefined) {
-      newBase[f.target] = final;
+      newBase[f.target] = fp ? fp(f.target, final) : final;
       if (!sameValue(final, posV)) projectPatch[f.target] = final;
       if (idx < 0 || !sameValue(final, fileV)) filePatch[f.target] = final;
     }
