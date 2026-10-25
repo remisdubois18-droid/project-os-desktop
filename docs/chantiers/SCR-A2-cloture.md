@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/scr-a2-cloture` (depuis `claude/scr-integration` après fusion de SCR-A4 et SCR-A1b)
 - **UC** : UC-30, UC-31, UC-32
-- **État** : à lancer par ORCH après intégration de SCR-A4
+- **État** : actif — lancé le 2026-10-25 par ORCH
 - **Source** : `docs/revue/ESSAI_SEANCE_CR_2026-10-25.md` points 2 et 3 (A2, A7) ; première version FPD : contrôles à la clôture + compte rendu généré à la clôture.
 - **Estimation** [H] : 90-160 lignes, 2-3 h.
 
@@ -30,7 +30,7 @@ Hors périmètre : export en fichier (SCR-A5), pack de méthode DSI.
 
 ## Journal
 
-(à compléter au lancement)
+2026-10-25 — Fiche lancée par ORCH (moment A : aucun bloquant, SCR-A4 et SCR-A1b intégrées dans claude/scr-integration, vérifiées : typecheck, lint:boundaries, 110 essais ciblés).
 
 ## Demandes au coordinateur
 
