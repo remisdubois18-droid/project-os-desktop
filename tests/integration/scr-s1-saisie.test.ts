@@ -84,4 +84,29 @@ describe('saisie rapide d’un objet en séance (M1)', () => {
     await app.call('meetings.addAgendaPoint', { meetingId: m.meeting.id, itemId: reserve.id });
     await expect(app.call('meetings.addAgendaPoint', { meetingId: m.meeting.id, itemId: reserve.id })).rejects.toMatchObject({ code: 'CONFLICT' });
   });
+
+  it('M2 : l’acteur, liste de valeurs, s’affiche avec son libellé grâce à l’option `fields` ; la réserve levée sort de la section', async () => {
+    const projectId = await projectWith({
+      meetingTypes: [
+        {
+          key: 'seance',
+          label: 'Séance',
+          sections: [
+            { key: 'agenda', kind: 'agenda', title: 'Ordre du jour' },
+            { key: 'reserves', kind: 'items', title: 'Réserves ouvertes', items: { typeKey: 'reserve', states: ['ouverte'], fields: ['acteur'] } },
+          ],
+        },
+      ],
+    });
+    const m = await app.call('meetings.schedule', { projectId, title: 'Séance 3', date: '2026-10-10', meetingType: 'seance' });
+    const meetingId = m.meeting.id;
+    const reserve = await app.call('items.create', { projectId, typeKey: 'reserve', title: 'Hébergement non validé', fields: { acteur: 'sponsor' } });
+    await app.call('meetings.addAgendaPoint', { meetingId, itemId: reserve.id });
+
+    const draft = await app.call('meetings.generateMinutes', { meetingId });
+    expect(draft.sections.find((s) => s.key === 'reserves')!.body).toBe(`- ${reserve.ref} Hébergement non validé (Acteur : Sponsor) — état : Ouverte`);
+
+    await app.call('items.transition', { id: reserve.id, rev: reserve.rev, to: 'levee' });
+    expect((await app.call('meetings.generateMinutes', { meetingId })).sections.find((s) => s.key === 'reserves')!.body).toBe('Aucun élément.');
+  });
 });
