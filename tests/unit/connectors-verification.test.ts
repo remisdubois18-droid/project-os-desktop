@@ -2,7 +2,9 @@
  * CF-V, partie code (fiche `connecteurs-familles` §3.3) : attribut de vérification et libellé qualifié des connecteurs.
  * Chaque cas V-1 à V-5 et chaque contrôle de `verificationComplete` a un défaut nommé qui le rend rouge (D1 à D23 de la
  * fiche, §3.3 ; plus E1 à E5 et E7 de la relecture 5, défaut M1 : sous-cas V-3 (l) à (p) et V-5 (d) ; plus N1 à N5, N11 de
- * la relecture 1 de la construction et F1 à F3 des finitions 1 : sous-cas V-3 (q) à (x) et V-6). Aucune entrée du catalogue
+ * la relecture 1 de la construction et F1 à F3 des finitions 1 : sous-cas V-3 (q) à (x) et V-6 ; plus G1 à G5 de la relecture 2,
+ * défaut M2, et leurs équivalents H4, H4b, H5 pour la date de la recette humaine (cf-CF-V2) : V-2 (b), V-2 (c) et sous-cas
+ * V-3 (y) à (ae)). Aucune entrée du catalogue
  * de la version ne reçoit l'attribut (D-CF-1 : pas de recette réelle) : les essais injectent leurs entrées.
  */
 import { describe, expect, it, vi } from 'vitest';
@@ -53,6 +55,9 @@ function loose(v: Record<string, unknown> | null): ConnectorVerification {
 
 // V-2
 const NETWORK_OK = testEntry({ verification: COMPLETE });
+// Relecture 2, défaut M2 (G1, G2) : bornes écrites de la tête, 7 (empreinte courte par défaut de git) et 40 (empreinte complète).
+const HEAD_7 = testEntry({ verification: { ...COMPLETE, head: '913bed6' } });
+const HEAD_40 = testEntry({ verification: { ...COMPLETE, head: '913bed62'.repeat(5) } });
 // V-3 : un sous-cas par contrôle ; chacun garde le reste complet.
 const V3: [string, ConnectorLabelInput][] = [
   ['(a) sans run', testEntry({ verification: loose({ ...COMPLETE, run: undefined }) })],
@@ -82,6 +87,18 @@ const V3: [string, ConnectorLabelInput][] = [
   // Relecture 1, information I2 (F2, F3) : `null`, hors du type, est refusé sans exception (le catalogue servi calcule chaque libellé).
   ['(w) attribut null', testEntry({ verification: loose(null) })],
   ['(x) recette humaine null hors fichier Office', testEntry({ verification: loose({ ...COMPLETE, humanRecipe: null }) })],
+  // Relecture 2, défaut M2 (cf-CF-V2) : bornes de la tête et nombre de chiffres de la date (G3 à G5) ; mêmes formes pour la date
+  // de la recette humaine (H4, H4b, H5). La tête de 41 caractères est le sous-cas (m).
+  ['(y) tête de 6 caractères', testEntry({ verification: { ...COMPLETE, head: '913bed' } })],
+  ['(z) date au mois d’un chiffre', testEntry({ verification: { ...COMPLETE, date: '2026-1-02' } })],
+  ['(aa) date au jour d’un chiffre', testEntry({ verification: { ...COMPLETE, date: '2026-11-2' } })],
+  ['(ab) date à l’année de cinq chiffres', testEntry({ verification: { ...COMPLETE, date: '20260-11-02' } })],
+  ['(ac) recette humaine au mois d’un chiffre hors fichier Office', testEntry({ verification: { ...COMPLETE, humanRecipe: { date: '2026-1-05', by: RECIPE.by } } })],
+  ['(ad) recette humaine au jour d’un chiffre hors fichier Office', testEntry({ verification: { ...COMPLETE, humanRecipe: { date: '2026-11-5', by: RECIPE.by } } })],
+  ['(ae) recette humaine à l’année de cinq chiffres hors fichier Office', testEntry({ verification: { ...COMPLETE, humanRecipe: { date: '20260-11-05', by: RECIPE.by } } })],
+  // Relecture de cf-CF-V2, M1 : trois chiffres au mois ou à l'année (défauts X1, X2).
+  ['(af) date au mois de trois chiffres', testEntry({ verification: { ...COMPLETE, date: '2026-011-02' } })],
+  ['(ag) date à l’année de trois chiffres', testEntry({ verification: { ...COMPLETE, date: '202-11-02' } })],
 ];
 // V-4
 const SHEET = versionEntry('file-spreadsheet');
@@ -137,6 +154,16 @@ describe('CF-V : attribut de vérification et libellé qualifié', () => {
     expect(verificationComplete(NETWORK_OK)).toBe(true);
     expect(connectorStatusLabel(NETWORK_OK)).toBe('vérifié (serveur simulé, application assemblée, recette Windows du 2026-11-02, exécution 39000000000)');
   });
+  it('V-2 (b) : tête de 7 caractères (borne basse) : libellé qualifié exact', () => {
+    expect(HEAD_7.verification?.head).toHaveLength(7);
+    expect(verificationComplete(HEAD_7)).toBe(true);
+    expect(connectorStatusLabel(HEAD_7)).toBe('vérifié (serveur simulé, application assemblée, recette Windows du 2026-11-02, exécution 39000000000)');
+  });
+  it('V-2 (c) : tête de 40 caractères (borne haute) : libellé qualifié exact', () => {
+    expect(HEAD_40.verification?.head).toHaveLength(40);
+    expect(verificationComplete(HEAD_40)).toBe(true);
+    expect(connectorStatusLabel(HEAD_40)).toBe('vérifié (serveur simulé, application assemblée, recette Windows du 2026-11-02, exécution 39000000000)');
+  });
 
   describe('V-3 : un contrôle par sous-cas ; un attribut incomplet ou mal formé garde le libellé d’aujourd’hui', () => {
     for (const [name, d] of V3) {
@@ -189,7 +216,7 @@ describe('CF-V : attribut de vérification et libellé qualifié', () => {
     }
   });
   it('V-5 (c) : aucun libellé ne contient « compte réel » (catalogue de la version et toutes les entrées d’essai de V-2 à V-5 (a) ; V-5 (d) porte l’état des fournisseurs)', () => {
-    const all: ConnectorLabelInput[] = [...CONNECTOR_CATALOG, NETWORK_OK, ...V3.map(([, d]) => d), ...V4_NO_RECIPE, ...V4_RECIPE, ...V4_CROSSED, ...V4_EMPTY_AUTHOR, ...V4_BAD_RECIPE_DATE, DESIGNED];
+    const all: ConnectorLabelInput[] = [...CONNECTOR_CATALOG, NETWORK_OK, HEAD_7, HEAD_40, ...V3.map(([, d]) => d), ...V4_NO_RECIPE, ...V4_RECIPE, ...V4_CROSSED, ...V4_EMPTY_AUTHOR, ...V4_BAD_RECIPE_DATE, DESIGNED];
     expect(all.map(connectorStatusLabel).filter((l) => l.includes('compte réel'))).toEqual([]);
   });
   it('V-5 (d) : entrée d’essai « verified » (état des fournisseurs) avec attribut complet : non qualifiée, libellé du fournisseur', () => {

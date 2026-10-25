@@ -64,6 +64,10 @@ export const SYNC_RESOLUTION_LABELS: Record<ConnectorResolution, string> = {
   ignore: 'Ignorer (rien n’est écrit)',
 };
 
+/** Source entrante (tranche CF-Ta) : la source tient la place du fichier (maître d'un champ, choix d'un conflit). */
+export const SOURCE_MASTER_LABEL = 'Source';
+export const SOURCE_RESOLUTION_LABELS: Record<'file' | 'ignore', string> = { file: 'Prendre la valeur de la source', ignore: SYNC_RESOLUTION_LABELS.ignore };
+
 export const SYNC_DIRECTION_LABELS: Record<ConnectorFieldChange['direction'], string> = {
   to_project: 'vers Project OS',
   to_file: 'vers le fichier',
