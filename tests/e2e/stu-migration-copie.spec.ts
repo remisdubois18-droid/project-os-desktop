@@ -1,0 +1,71 @@
+/**
+ * stu-T4 — Changer la méthode d'un projet vers une copie (REV-ST-1, UC-14), dans l'application réelle : « Travaux » sur la
+ * Méthode simple ; copie « Méthode Mairie » faite et publiée au Studio ; la fiche du projet propose « Changer pour une copie
+ * de cette méthode » ; examen (avertissement sur les modèles de documents), passage, historique qui nomme les deux méthodes,
+ * annulation qui rend la méthode d'origine ; conservé après redémarrage.
+ */
+import { expect, test } from '@playwright/test';
+import { join } from 'node:path';
+import { launch, sandbox } from './app';
+
+test('passage d’un projet à une copie de sa méthode, puis annulation', async () => {
+  const s = sandbox();
+  let { app, page } = await launch(s);
+  page.on('dialog', (d) => void d.accept());
+  await page.getByLabel('Nom de l’espace').fill('Mairie');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Mairie'));
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.locator('.sidebar-ws-name')).toHaveText('Mairie');
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  const dialog = page.getByRole('dialog');
+
+  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await page.getByRole('radio', { name: /Méthode simple/ }).check();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByLabel('Nom du projet').fill('Travaux');
+  await page.getByRole('button', { name: 'Créer le projet' }).click();
+  await expect(page.getByText('Méthode simple · v1.3.0')).toBeVisible();
+  await page.getByRole('button', { name: '+ Action' }).click();
+  await dialog.getByLabel('Titre').fill('Commander les fournitures');
+  await dialog.getByRole('button', { name: 'Créer' }).click();
+  await expect(dialog).toBeHidden();
+
+  // Copie publiée au Studio.
+  await nav.getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await page.getByRole('button', { name: 'Copier « Méthode simple » v1.3.0' }).click();
+  await dialog.getByLabel('Nom de la méthode').fill('Méthode Mairie');
+  await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
+  await page.getByRole('button', { name: 'Publier…' }).click();
+  await dialog.getByRole('button', { name: /^Publier définitivement la version/ }).click();
+  await expect(dialog).toBeHidden();
+
+  // Fiche du projet : copie proposée, examen, passage.
+  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
+  await page.getByRole('button', { name: /Travaux/ }).first().click();
+  await page.getByRole('tab', { name: 'Fiche projet' }).click();
+  const copies = page.getByRole('list', { name: 'Copies de la méthode du projet' });
+  await expect(copies).toContainText('Méthode Mairie');
+  await copies.getByRole('button', { name: 'Examiner le passage à « Méthode Mairie »' }).click();
+  await expect(dialog.getByRole('heading', { name: 'Changement de méthode vers « Méthode Mairie » v1.0.0' })).toBeVisible();
+  await expect(dialog.locator('[data-migration="modeles"]')).toContainText('ne pourront plus servir à ce projet');
+  await dialog.getByRole('button', { name: 'Passer à « Méthode Mairie » v1.0.0' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText('Méthode Mairie · v1.0.0')).toBeVisible();
+  await expect(page.locator('.migration-history')).toContainText('« Méthode simple » v1.3.0 → « Méthode Mairie » v1.0.0');
+  await expect(page.getByRole('list', { name: 'Copies de la méthode du projet' })).toHaveCount(0);
+
+  // Annulation : retour à la méthode d'origine.
+  await page.getByRole('button', { name: 'Annuler la migration' }).click();
+  await expect(page.getByText('Méthode simple · v1.3.0')).toBeVisible();
+  await expect(page.locator('.migration-history')).toContainText('annulée le');
+
+  // Redémarrage : état conservé, l'action est toujours là.
+  await app.close();
+  ({ app, page } = await launch(s));
+  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
+  await page.getByRole('button', { name: /Travaux/ }).first().click();
+  await expect(page.getByText('Méthode simple · v1.3.0')).toBeVisible();
+  await page.getByRole('tab', { name: 'Actions' }).click();
+  await expect(page.getByRole('button', { name: 'Commander les fournitures' })).toBeVisible();
+  await app.close();
+});
