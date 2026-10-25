@@ -239,6 +239,10 @@ const INTEGRATED: Record<string, string> = {
   // au poste) reconstruite, colonnes copiées par leur nom ; INSERT SELECT dans le même `exec`, aucune lecture préalable
   // (empreinte « lectures » identique).
   'providers.0003_runs_scope': '9f01fbc99b1e9765b2d59ce305bd6a082c8675a131e1c7cb00eb679ff46619f1',
+  // Moment C de la coordination (2026-10-25) : migrations intégrées non encore figées (règle 11), relevées par SD (demande 23).
+  'access.0002_station_settings': '98793e21edb05fd8d2f3316dffdc6598ed51367e0e6166653d5992ec56a51f27',
+  'recordings.0009_audio_purge': 'd187898b75bc29d7c6a12844dc4c33d13004a5bbb709227c6ee157d8dc50ca84',
+  'sync.0016_recovery': '920d48eddf434473acce014947aba6eb0fd2a2a8bdc19918d589f1790894b998',
 };
 
 /**
@@ -259,6 +263,8 @@ const INTEGRATED_READS: Record<string, string> = {
   // CH-99 : `sync.0015` lit `pragma_table_info('sync_received')` (colonne déjà présente ?) avant l'ALTER gardé,
   // puis deux UPDATE de remplissage — son empreinte « lectures » couvre la lecture de schéma.
   'sync.0015_received_account': 'aabbafa8bce5993bca03d8a9766bc08ad791fca2e91dff27818e568cbadc8a53',
+  // Moment C de la coordination (2026-10-25) : migrations intégrées non encore figées (règle 11), relevées par SD (demande 23).
+  'sync.0016_recovery': 'f5f22dd11028431fa466f627ce89d33d14d531ec5c2c60704ec35d1dc1fc9685',
 };
 
 /**
@@ -275,6 +281,10 @@ const INTEGRATED_SOURCES: Record<string, string> = {
   // Revue du 2026-10-14 zone 2 m6 : logique conditionnelle en JS (lecture de schéma, reconstruction gardée).
   'sync.0013_realign_ranges': '1a07eaea8e8b626ed77c8500c8c7a6d568e965eac1ecd81f9e332d1d7c8a1d82',
   'sync.0015_received_account': '2c7cd62558601239100d5722b2af17c04de804021e281632abbe782d4aec5c74',
+  // Moment C de la coordination (2026-10-25) : migrations intégrées non encore figées (règle 11), relevées par SD (demande 23).
+  'access.0002_station_settings': '2413374ef6760de007727dc38e629b1e40efd22f601feacd378e39fbb4c5bd2e',
+  'recordings.0009_audio_purge': 'f527a1ea706de888924156b732a600878b0906bacf95c0d1d759b9df3a3ff028',
+  'sync.0016_recovery': '0317ca6e743c9c1b5c072b688039a7b95aa9a8a59cdcea1e55cded2028b28baf',
 };
 
 /**
