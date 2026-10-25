@@ -152,9 +152,10 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
       if (extname(p.sourcePath).toLowerCase() === '.one') {
         if (oneBeyondReader(p.sourcePath)) {
           // Chemin « trop gros pour le lecteur » (T2c) : la copie de travail modifiée est d'abord conservée, comme ci-dessous.
+          // `conserve` : conservation (mode `refuse`), jamais un dépôt ; auteur inconnu → import refusé (`sd-FUITE-PC`).
           const recheck = afterOneRead(ctx, 'documents.importVersion', p);
           return (async () => {
-            await syncWithOne(documents, { documentId: p.documentId }, recheck);
+            await syncWithOne(documents, { documentId: p.documentId, conserve: true }, recheck);
             await recheck();
             return documents.importVersion(p);
           })();
@@ -165,7 +166,7 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
           await recheck();
           if (!outcome.ok) throw outcome.error;
           const read = outcome.value;
-          await syncWithOne(documents, { documentId: p.documentId }, recheck);
+          await syncWithOne(documents, { documentId: p.documentId, conserve: true }, recheck);
           await recheck();
           return documents.importVersion(p, read.content);
         })();
@@ -216,8 +217,13 @@ export const documentsModule: BackendModule = {
   // Contrôle d'accès (réponse K-3) : projet et objet d'un appel à partir des identifiants du module.
   resolveAccessTarget: resolveDocumentsAccessTarget,
   migrations: documentsMigrations,
+  // Marque d'ouverture pour modification, propre au poste (tranche `sd-FUITE-PC`, fiche `sync-documents` v18.6 (b), (g)) :
+  // jamais copiée vers le point ni par `sync.join`. Déclarer une table propre au poste oblige à déclarer les méthodes non
+  // captées (`modules/types.ts`, `ReplicationDeclaration`) : `documents.*` reste non capté, raison `declared` au lieu de
+  // `undeclared` (modèle du module `ui`) ; T3, qui déclarera les méthodes répliquées, reprend cette déclaration.
+  replication: { stationTables: ['document_edit_marks'], uncapturedMethods: ['documents.*'] },
   // Portées des tables (R-48, proposées par K au lot L0, transmises par LIV-20261006-1610-L) : n'active jamais la capture
-  // des méthodes du module (aucune `replication`). Modèles : tout l'espace ; documents et versions : leur projet.
+  // des méthodes du module (méthodes déclarées non captées). Modèles : tout l'espace ; documents et versions : leur projet.
   tableScopes: {
     document_templates: { kind: 'workspace' },
     document_template_versions: { kind: 'workspace' },

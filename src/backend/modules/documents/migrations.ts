@@ -114,4 +114,26 @@ export const documentsMigrations: Migration[] = [
       db.exec(`ALTER TABLE document_templates ADD COLUMN scope TEXT NOT NULL DEFAULT 'private' CHECK (scope IN ('private', 'library'));`);
     },
   },
+  {
+    id: 'documents.0004_marques_ouverture',
+    description: 'Documents : marque d’ouverture pour modification, propre au poste (PC partagé, sd-FUITE-PC)',
+    up(db) {
+      // Table propre au poste (`replication.stationTables`) : jamais copiée vers le point ni par `sync.join`. Une ligne
+      // par document : compte qui a ouvert la copie de travail par « Ouvrir pour modifier », version de base (identifiant,
+      // jamais le numéro), ouverture de l'espace où la marque a été posée (tirée à chaque ouverture) et numéro d'historique
+      // au moment de la pose (`choice_seq` : un changement de compte inscrit après la rend invalide ; aucune heure comparée).
+      // `at` n'est qu'affiché. Aucune clé étrangère : la marque ne bloque ni la suppression ni le réalignement.
+      db.exec(`
+        CREATE TABLE document_edit_marks (
+          document_id TEXT PRIMARY KEY,
+          account_id TEXT NOT NULL,
+          account_name TEXT NOT NULL,
+          at TEXT NOT NULL,
+          base_version_id TEXT NOT NULL,
+          opening TEXT NOT NULL,
+          choice_seq INTEGER NOT NULL
+        );
+      `);
+    },
+  },
 ];
