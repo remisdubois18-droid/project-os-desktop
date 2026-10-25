@@ -159,6 +159,7 @@ export function readPack(s: WorkspaceSession, path: string): PackPreview {
     installMessage: message,
     installedVersions,
     suggestedKey: install === 'conflict' || install === 'reserved' ? suggestKey(s, def.key) : null,
+    ...(issues.length === 0 ? { definition: def } : {}),
   };
 }
 
