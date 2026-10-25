@@ -4,12 +4,12 @@
  * (notes), ce qui a été validé par un humain, ce qui reste proposé et les points incertains.
  * Le brouillon reste corrigeable avant publication.
  */
-import type { AgendaPoint, MeetingTypeConfig, MinutesSection, MinutesSectionKind, Participant } from '../contracts/api/meetings';
+import type { AgendaPoint, MeetingTypeConfig, MinutesSection, MinutesSectionConfig, Participant } from '../contracts/api/meetings';
 import type { Item, Proposal } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { formatDateFr, isIsoDate } from '../domain/dates';
 import { displayValue } from '../domain/fields';
-import { findType, roleField, roleValue } from '../domain/method-model';
+import { findState, findType, findWorkflow, roleField, roleValue } from '../domain/method-model';
 
 export const EMPTY_SECTION = 'Aucun élément.';
 
@@ -24,6 +24,8 @@ export interface MinutesInput {
   proposals: Proposal[];
   /** Objets créés par acceptation (par identifiant). */
   resultItems: Map<string, Item>;
+  /** Pour chaque section `items` (par clé de section) : objets du projet reliés à la réunion, déjà lus avec les droits du compte. */
+  sectionItems?: Map<string, Item[]> | undefined;
 }
 
 const indent = (text: string) =>
@@ -70,7 +72,28 @@ function participantsBody(participants: Participant[]): string {
   return lines.join('\n');
 }
 
-function sectionBody(kind: MinutesSectionKind, input: MinutesInput): string {
+/** Ligne d'un objet d'une section `items` : référence, titre, faits clés, état. */
+function itemLine(method: MethodDefinition, item: Item): string {
+  const state = findState(findWorkflow(method, item.typeKey), item.state)?.label ?? item.state;
+  return `- ${item.ref} ${item.title}${keyFacts(method, item.typeKey, item.fields)}${state ? ` — état : ${state}` : ''}`;
+}
+
+const byRef = (a: Item, b: Item) => a.ref.localeCompare(b.ref, 'fr', { numeric: true });
+
+/** Objets du type visé (et des états retenus, tous si absent), triés par référence. */
+function itemsBody(section: MinutesSectionConfig, input: MinutesInput): string {
+  const opts = section.items;
+  if (!opts) return '';
+  const states = opts.states?.length ? new Set(opts.states) : null;
+  return (input.sectionItems?.get(section.key) ?? [])
+    .filter((i) => i.typeKey === opts.typeKey && !i.deletedAt && (!states || (i.state !== null && states.has(i.state))))
+    .sort(byRef)
+    .map((i) => itemLine(input.method, i))
+    .join('\n');
+}
+
+function sectionBody(section: MinutesSectionConfig, input: MinutesInput): string {
+  const kind = section.kind;
   const { method, agenda } = input;
   const typeLabel = (key: string) => findType(method, key)?.label ?? key;
   switch (kind) {
@@ -112,12 +135,14 @@ function sectionBody(kind: MinutesSectionKind, input: MinutesInput): string {
         .join('\n');
     case 'free':
       return '';
+    case 'items':
+      return itemsBody(section, input);
   }
 }
 
 export function buildMinutes(input: MinutesInput): MinutesSection[] {
   return input.meetingType.sections.map((s) => {
-    const body = sectionBody(s.kind, input);
+    const body = sectionBody(s, input);
     return { key: s.key, kind: s.kind, title: s.title, body: body || (s.kind === 'free' ? '' : EMPTY_SECTION) };
   });
 }
