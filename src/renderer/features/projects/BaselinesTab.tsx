@@ -14,7 +14,7 @@ import { useQuery } from '../../api/hooks';
 import { Button, EmptyState, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import type { ProjectContext } from '../types';
-import { NoRightNote, usePilotRights } from './PhasesTab';
+import { NoRightNote, usePilotRights } from '../../components/pilot-rights';
 
 /** Vrai si la méthode du projet porte des demandes de changement (onglet affiché). */
 export function hasChangeType(ctx: ProjectContext): boolean {

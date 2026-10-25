@@ -99,6 +99,39 @@ describe('stu-T7 : éléments de départ dans un projet réel', () => {
     expect((await app.call('items.list', { projectId: project.id })).map((i) => i.title).sort()).toEqual(['Choisir le pilotage', 'Note de cadrage']);
   });
 
+  it('stu-T7-b : le noyau contrôle le bloc — problème au Studio, avertissement à l’import, refus à la publication', async () => {
+    const app = await workspace();
+    const bad = { items: [{ key: 'action', typeKey: 'action', title: 'Recenser', fields: { responsable: 'Jean Dupont' } }] };
+    const draft = await app.call('methods.createDraft', { from: { key: 'builtin.phases', version: '1.0.0' }, key: 'user.depart', name: 'Départ' });
+    const definition = { ...draft.definition, modules: { ...(draft.definition.modules ?? {}), [STARTER_MODULE_ID]: bad } };
+    const issues = (await app.call('methods.validate', { definition })).issues;
+    expect(issues.map((i) => i.path)).toEqual(['modules.starter.items[0].fields.responsable']);
+    await app.call('methods.updateDraft', { key: draft.key, version: draft.version, definition });
+    await expect(app.call('methods.publish', { key: draft.key, version: draft.version })).rejects.toMatchObject({ code: 'VALIDATION' });
+    const imported = await app.call('methods.importDefinition', { definition: { ...definition, key: 'venue.depart' } });
+    expect(imported.created).toBe(true);
+    expect(imported.warnings?.map((w) => w.path)).toEqual(['modules.starter.items[0].fields.responsable']);
+  });
+
+  it('stu-T7-b : élément illisible (version plus récente) ignoré et conservé ; il ne masque pas les problèmes des autres', async () => {
+    const app = await workspace();
+    const block = {
+      items: [
+        { key: 'futur', typeKey: 'action', title: 'Venu d’une version plus récente', checked: 'selon_profil' },
+        { key: 'action', typeKey: 'action', title: 'Recenser', fields: { responsable: 'Jean Dupont' } },
+      ],
+    };
+    const draft = await app.call('methods.createDraft', { from: { key: 'builtin.phases', version: '1.0.0' }, key: 'user.futur', name: 'Futur' });
+    const definition = { ...draft.definition, modules: { ...(draft.definition.modules ?? {}), [STARTER_MODULE_ID]: block } };
+    // Le problème de l'élément lisible est rendu, avec son indice d'origine ; l'élément illisible n'en produit pas.
+    expect((await app.call('methods.validate', { definition })).issues.map((i) => i.path)).toEqual(['modules.starter.items[1].fields.responsable']);
+    // Corrigé : publiable, l'élément illisible conservé.
+    const fixed = { ...definition, modules: { ...definition.modules, [STARTER_MODULE_ID]: { items: [block.items[0], { ...block.items[1], fields: {} }] } } };
+    await app.call('methods.updateDraft', { key: draft.key, version: draft.version, definition: fixed });
+    const published = await app.call('methods.publish', { key: draft.key, version: draft.version });
+    expect((published.definition.modules?.[STARTER_MODULE_ID] as { items: unknown[] }).items[0]).toEqual(block.items[0]);
+  });
+
   it('méthode sans éléments de départ : rien à proposer', () => {
     expect(starterItems(phasesMethod_1_0_0)).toEqual([]);
   });

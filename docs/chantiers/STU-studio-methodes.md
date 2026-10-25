@@ -341,7 +341,7 @@ création, chez U) ; stu-T2 (après le contrat de la grille, comme le veut le pl
   d'abord » (règle de mise à niveau, demande STU-8).
 - Fichiers : `src/backend/modules/core/{methods,project-migration,migrations,handlers,phases,projects}.ts` (file `core/**`),
   `src/core/domain/migration.ts`, `contracts/api/core.ts`, `contracts/entities.ts`,
-  `MigrationPanel.tsx` (U), `tests/unit/migrations-frozen.test.ts` ; essais `tests/integration/stu-migration-copie.test.ts`,
+  `MigrationPanel.tsx` (U) ; `tests/unit/migrations-frozen.test.ts` reste à la coordination (moment A, STU-18) ; essais `tests/integration/stu-migration-copie.test.ts`,
   `tests/e2e/stu-migration-copie.spec.ts`.
 - Essais capables d'échouer : Travaux (Méthode simple) → « Méthode Mairie » copiée : états à faire correspondre, valeurs
   perdues confirmées, annulation qui rend clé, version et phase ; refus vers une méthode sans filiation ; refus d'annuler
@@ -371,6 +371,12 @@ création, chez U) ; stu-T2 (après le contrat de la grille, comme le veut le pl
 - Limite : une méthode apportée par une extension passe par `studio.importPack` (`extensions/service.ts:779`, zone SEC) et
   reste sur le poste ; écrite comme limite de REV-ST-3 d, demande STU-9.
 - Essai : `tests/integration/stu-partage-import.test.ts` : pack importé sur A, méthode reçue par B, projet créé sur B accepté.
+- Droits (construction, relecture du code) : `methods.importDefinition` relève du groupe « Méthodes », `studio.importPack` du
+  groupe « Studio ». Un compte qui n'a que le second importe par `studio.importPack` : la méthode reste sur ce poste, et
+  l'écran le dit avant et après l'import (aucune régression ; STU-15 (4) reste à trancher avec STU-4).
+- Limites : une opération de plus de 4 Mio reste sur le poste (motif « trop volumineuse »), alors qu'un pack peut peser
+  jusqu'à 5 Mio (seul un pack compact près de la limite est concerné) ; une même clé et version importée ailleurs avec un autre
+  contenu est refusée au point (liste des refus, dossier de récupération) et l'équipe garde deux contenus (comme O-STU-8).
 
 ## Fichiers attribués (§5)
 
@@ -436,6 +442,7 @@ si R et COORD l'acceptent) ; lignes nouvelles : `UC04.methodes-pretes`, `UC04.el
 | STU-11 | accepté en partie : report dans `DECISIONS.md` fait ; `QUESTIONS.md` et `ECHELLES.md` reportés (REP §1.12) | Reporter dans `DECISIONS.md` (et `QUESTIONS.md`, canal unique P-10) les réponses Q-STU-1 à Q-STU-7 avec le texte des questions (annexe A) ; noter leurs effets : écart au plan (avis juridique avant construction), dérogation à R-06 pour les méthodes prêtes à l'emploi, précision de REV-RE-5 c ; faire mettre à jour `ERGO.echelles-seuils` et le statut de `docs/ergonomie/ECHELLES.md` (U ou coordination) | avant le moment A |
 | STU-12 | transmis à SD (REP §1.13) | Placer dans la file de SD les demandes STU-5 b (dépendance dure de stu-T4) et STU-5 c | fin de T4, partie équipe de T5 |
 | STU-14 | nouvelle (moment A de stu-T3b) | Tour de file `docs/guide/**` pour la section « Méthodes prêtes à l'emploi » étendue aux huit méthodes (stu-T3b) ; à défaut, intégrer stu-T3b sans la section du guide (texte gardé dans la fiche) | intégration de stu-T3b |
+| STU-18 | nouvelle (moment A de stu-T4, 2026-10-25) | (1) Ordre : confirmer STU-17 (T2a au rang de T2) ou déroger pour placer stu-T4 avant stu-T2b ; (2) file `core/**` : confirmer que `uc08-ACCEPT` ne touche pas `core/{methods,project-migration,migrations,handlers,phases,projects}.ts`, et placer le passage de stu-T7 (STU-16 (1)) avant stu-T4 ; ordre proposé : ACCEPT (si chevauchement) → passage de T7 → T4 → T5 → `uc08-G1c` ; (3) réserver la migration `core.0011_method_derivation` (colonne `derived_from_key`, figée sur une version publiée par le déclencheur `method_versions_immutable`) ; `migrations-frozen.test.ts` reste à la coordination (`INTEGRATED` et `INTEGRATED_READS`) ; (4) tranche de contrat `stu-C2` (`toKey` sur `projects.migrationPlan` / `projects.migrate`, filiation dans `MethodVersionSummary`) dans la file des contrats, ligne de `docs/CONTRACTS.md` ; (5) avis de SD (sans passage de fichier) sur le rattrapage de la filiation depuis `events` (tronquée ou réduite) et l'empreinte des tables ; (6) le droit « voir tout le projet » attend PIL-V et le contrat D-SEC-4 : stu-T4 sera construite sans lui et le signalera | lancement de stu-T4 |
 | STU-17 | nouvelle (moment A de stu-T2a, 2026-10-24) | Découpage de stu-T2 : `stu-T2a` (case « Exporter sans mon nom », `PackDialogs.tsx` seul, ligne `UC13.export-anonyme`) prend le rang de `stu-T2` (registre l. 604) ; `stu-T2b` (boutons selon les droits, ligne `UC13.boutons-droits`) garde ce rang avec les passages G et P (l. 611) et la condition du contrat de la grille | intégration de stu-T2a |
 | STU-16 | nouvelle (moment A de stu-T7, 2026-10-24) | (1) Inscrire stu-T7 dans la file `core/**` (registre l. 603) pour brancher `starterBlockIssues` dans `moduleBlockIssues` (`core/methods.ts:179` : validation au Studio, avertissement à l'import, refus à la publication), et la placer par rapport à `uc08-ACCEPT` ; (2) tour dans la file `docs/guide/**` (le guide dit « un projet démarre vide ») ; (3) confirmer O-STU-10 avant l'intégration de stu-T3b et de stu-T7 | branchement du contrôle ; intégration de T7 |
 | STU-15 | nouvelle (moment A de stu-T6, 2026-10-24) | (1) Ordre des tranches (registre l. 604 : `T1 → T3a → T3b → T7 → T2 → T4 → T6`) : permettre stu-T6 juste après stu-T3b, ou confirmer l'ordre ; (2) file des contrats (registre l. 606) : ajouter stu-T6 (champ facultatif `definition` de `PackPreview`, `contracts/api/studio.ts`, ajout additif) ; (3) `docs/CONTRACTS.md` §8 : une ligne pour stu-T6 et la ligne de stu-C1, intégré sans ligne au journal ; (4) droits : `methods.importDefinition` (groupe `methods`) remplace `studio.importPack` (groupe `studio`) pour l'import depuis un fichier : un compte délégué par « Studio (packs de méthodes) » perdrait cet import (à traiter avec STU-4) | lancement de stu-T6 |
@@ -464,6 +471,14 @@ Posées et répondues le 2026-10-23 (§ Origine) : Q-STU-1 à Q-STU-7. Aucune au
   trois corrections en **1.0.1** et rétablir les 1.0.0 intégrées. À confirmer par la coordination avant l'intégration de stu-T3b.
 - O-STU-11 : l'export d'un pack d'éléments de la bibliothèque (`features/packs/LibraryPage.tsx:208`, zone G) n'a pas la case
   « Exporter sans mon nom » ; REV-ST-3 g la couvre-t-elle aussi ? À traiter avec le passage de stu-T2b sur ce fichier si oui.
+- O-STU-12 : marqueur de format du bloc `modules.starter` : le contrat (stu-C1) exige un marqueur pour tout changement de sens,
+  sans en réserver le nom ; une version présente ne peut donc pas reconnaître un bloc d'un format plus récent. Proposition :
+  réserver `format` (absent = 1) dans une tranche de contrat, et signaler un problème si `format` est supérieur.
+- O-STU-13 : poste plus ancien que le point (règle STU-8 « le point d'abord ») : une opération `projects.migrate` avec `toKey`
+  rejouée sur un poste qui a stu-C2 mais pas stu-T4 est refusée (UNSUPPORTED, message « mettez ce poste à jour ») et inscrite
+  en échec dans les réceptions ; elle n'est pas rejouée après la mise à jour du poste (même nature qu'un poste d'avant stu-C2,
+  refus du schéma strict). À décider avec SD avant l'intégration de stu-T4 : capacité de synchronisation, ou rejeu d'une
+  réception en échec après mise à jour.
 - O-STU-9 : « valeurs d'exemple » ne peut pas être marqué dans les blocs de modules (risques, budget, réunions) : le contrat
   n'a pas de champ de description pour ces blocs ; seule la description de la méthode et des types porte la mention.
 
@@ -589,6 +604,34 @@ Verdict : « approuvable après corrections », aucun bloquant, 3 majeurs et 8 m
 | m6 définition relue pendant l'étape 3 | définition figée au moment de `projects.create` |
 | m7 « Enregistrer et fermer » saute l'étape 3 | non proposé quand la méthode a des éléments de départ |
 | m8 essais et accessibilité | libellé « <champ> — <élément> » ; bandeau d'erreur de l'éditeur sans `role="alert"` ; types exigeant une référence non proposés ; e2e « date manquante », « Échap » ; guide modifié en attente du tour STU-16 (2) : à retirer de l'intégration si le tour n'est pas accordé. Non couverts par un essai : droits `no`/`partial` à l'écran (mêmes fonctions que les autres écrans), réessai à l'écran (couvert en intégration) |
+
+### Relecture hostile du code de stu-T6 (2026-10-25, sur `12420855`)
+
+Verdict : « approuvable après corrections », 1 majeur et 7 mineurs.
+
+| Constat | Suite |
+|---|---|
+| M1 compte limité au groupe Studio : import refusé (régression) | droit lu à l'ouverture (`isAllowed('methods.importDefinition')`) ; sans lui, repli sur `studio.importPack`, avec un bandeau avant l'import et « sur ce poste seulement, non partagée » après ; essai d'intégration du compte limité |
+| m2 message « onglet Modules » faux | « configurations de modules à revoir (signalées dans les projets et dans une copie de la méthode) » |
+| m3 taille 4 à 5 Mio | limite écrite (§4 stu-T6) |
+| m4 refus au point d'un contenu différent | limite écrite (§4 stu-T6, comme O-STU-8) |
+| m5 définition renvoyée pour un pack invalide | renvoyée seulement sans erreur ; essai |
+| m6 phrase du contrat trompeuse | « facultative par précaution : l'écran sait s'en passer » |
+| m7 essais fragiles | e2e : `sync.journal` au lieu de la table interne ; renvoi seulement pour le motif `not-registered` ; intégration : cas « déjà présente », « réservé », pack invalide, compte limité. Non fait : `try/finally` de l'e2e (nettoyage en cas d'échec seulement) |
+| m8 « alerte(s) » hors du diff | inchangé (antérieur, hors tranche) |
+
+### Relecture hostile du code de stu-T7-b (2026-10-25, sur `901e2896`)
+
+Verdict : « approuvable après corrections », 1 moyen et 5 faibles.
+
+| Constat | Suite |
+|---|---|
+| 1 élément illisible qui bloque la publication et masque les autres problèmes | décidé : un élément illisible (forme plus récente) est ignoré et conservé, comme à la lecture ; les éléments lisibles sont contrôlés un par un, chemins à l'indice d'origine ; texte de la carte « illisible » de l'éditeur aligné ; essai |
+| 2 marqueur de format non réservé | O-STU-12 (tranche de contrat à demander) |
+| 3 historique de l'import différent au rejeu | le contrôle s'applique partout ; seul le refus de `publish` est levé au rejeu (avertissements identiques) |
+| 4 accords et message de refus | singulier et pluriel de l'éditeur, « Aucun élément de départ » dans la bibliothèque ; refus « Les éléments de départ contiennent des erreurs… » quand seuls eux sont en cause |
+| 5 doublon défensif | boucle des validateurs de modules : `starter` sauté |
+| 6 navigation vers une valeur interdite | carte de l'élément identifiée (`studio-modules-starter-items-<i>`) |
 
 ## Annexe A — Questions posées au propriétaire le 2026-10-23 et réponses (mot pour mot)
 
@@ -814,3 +857,84 @@ Posées par la session STU (outil de question à choix), options recommandées e
   conformes ; 6 048 réussis ; 7 échecs du lecteur ONE (environnement). Corrections de la relecture faites ensuite (texte et e2e
   seulement ; typage 0, e2e vert). Découpage à confirmer par la coordination (STU-17). Jamais essayé par une personne ni sous
   Windows (O-STU-5).
+- 2026-10-25 : moment A de stu-T4 (revue indépendante, agent Opus 5.5, xhigh, lecture seule) : « chevauchement à résoudre ».
+  Aucun doublon sur les 126 branches ; aucune branche active ne touche les fichiers de T4 ; réplication de `method_versions` et
+  `project_migrations` déjà en place (empreinte `SELECT *`, aucun fichier `sync/**` à changer). **Lancement bloqué** jusqu'aux
+  décisions de la coordination (demande STU-18 : ordre, rang dans `core/**`, numéro de migration, tranche de contrat `stu-C2`) ;
+  droit « voir tout le projet » bloqué (PIL-V, D-SEC-4) ; fin de tranche bloquée (STU-5 b chez SD) ; message « mettez à jour le
+  point d'abord » chez SD (STU-8). `tests/unit/migrations-frozen.test.ts` retiré des fichiers de T4 (reste à la coordination).
+  stu-T4 n'est pas lancée. Toutes les tranches restantes de STU attendent une décision ou un contrat d'une autre session :
+  T2b (contrat de la grille), T4 (STU-18), T5 (SD, STU-5 c), T6 (STU-15).
+- 2026-10-25 00:29Z : message de la coordination : **stu-T3b, stu-T7 et stu-T2a intégrées** (fusion `7075c2a0` jusqu'à `4a3746b7`,
+  guide compris ; REP-20261025-INTEGRATION-NUIT §3) ; STU-14, STU-16 (2), STU-15, STU-17 et O-STU-10 acceptés ; STU-16 (1) devient
+  la tranche `stu-T7-b` (file `core/**`, ordre des moments A, à situer par rapport à `uc08-ACCEPT`) ; O-STU-11 ouvert. Assemblage
+  `08b92ae4` fusionné (`d1540b19`) sans conflit ; typage 0.
+- 2026-10-25 : **stu-T6 lancée** (moment A du 2026-10-24, ordre et file des contrats accordés par STU-15). Contrat : champ
+  facultatif `definition` de `PackPreview` (`contracts/api/studio.ts`, ajout additif). Ligne proposée pour `docs/CONTRACTS.md` §8 :
+  `| 2026-10-25 | stu-T6 (STU) | api/studio.ts | ajout du champ facultatif definition (MethodDefinition) au résultat de
+  studio.readPack (PackPreview), pour un import par methods.importDefinition au premier niveau, capté et répliqué | même version ;
+  une version plus ancienne ne renvoie pas le champ et l'écran retombe sur studio.importPack |`. Rappel : la ligne de stu-C1
+  (method.ts, bloc modules.starter) manque toujours (STU-15 (3)).
+- 2026-10-25 : relecture hostile du code de stu-T6 (agent Opus 5.5, high, lecture seule) : approuvable après corrections ; suites au §10.
+
+- 2026-10-25 : **stu-T6 livrée sur la branche** (commits `12420855`, `c2b1fe87` et ce commit de livraison). REV-ST-3 d (UC-13) :
+  méthode importée depuis un fichier partagée en équipe. Fichiers : `contracts/api/studio.ts` (champ facultatif `definition`,
+  ligne de `docs/CONTRACTS.md` proposée plus haut), `backend/modules/studio/packs.ts`, `features/studio/PackDialogs.tsx` ; essais
+  `tests/integration/stu-partage-import.test.ts` (5) et `tests/e2e/stu-partage-import.spec.ts` (écran réel, puis envoi au point ;
+  échoue avec l'ancien écran, vérifié) ; `studio.spec.ts` vert. `npm run check` : conformes ; 6 105 réussis ; 7 échecs du lecteur
+  ONE (environnement). Limites : §4 stu-T6. Jamais essayé par une personne ni sous Windows (O-STU-5).
+- 2026-10-25 02:15Z : message de la coordination : **stu-T6 intégrée** (fusion `6d1f5ef0` jusqu'à `c0b1a18e`) ; réponse à STU-18
+  (REP-20261025-POINT-0158 §3) : stu-T4 avant stu-T2b ; file `core/**` provisoire `uc08-ACCEPT` (s'il touche ces fichiers) →
+  `stu-T7-b` → `stu-T4` → `stu-T5` → `uc08-G1c` ; migration `core.0011_method_derivation` réservée à stu-T4 ; `stu-C2` acceptée ;
+  droit « voir tout le projet » hors de T4, accepté. Assemblage `73a39f98` fusionné sans conflit.
+- 2026-10-25 : moment A de **stu-T7-b** (contrôle automatique : 0 bloquant, vérification incomplète pour les 7 branches `codex/*` ;
+  revue indépendante, agent Sonnet, lecture seule) : aucun chevauchement ; `uc08-ACCEPT` ne touche aucun fichier de
+  `modules/core` (branche UC08 vérifiée), stu-T7-b passe donc en tête de la file ; deux points à régler dans la tranche :
+  propriétés futures (règle d'évolution de stu-C1) et rejeu.
+- 2026-10-25 : stu-T7-b construite : `starterPublicationIssues` (`core/studio/starter-items.ts`, propriétés inconnues ignorées)
+  branché dans `moduleBlockIssues` (`core/methods.ts`) sauf au rejeu ; contrôle de l'écran retiré de `DraftEditor.tsx` (le noyau
+  le rend) ; éditeur et dialogue de la bibliothèque alignés. **Correction d'un compte rendu antérieur** : les « (s) » de
+  `StarterItemsEditor.tsx` (« Propriété(s) inconnue(s) », « problème(s) ») et de `LibraryDialog.tsx` n'avaient pas été corrigés
+  avec `de2714c9` contrairement à ce qui a été dit (seul l'assistant l'était ; l'essai de la règle ne couvre que les fichiers de
+  U) : corrigés ici. Essais : `stu-depart` (contrôle par le noyau), `stu-depart-rejeu` (publication d'un poste plus ancien
+  appliquée au point ; échoue sans l'exemption, vérifié), `stu-starter` (propriétés futures tolérées) verts.
+- 2026-10-25 : relecture hostile du code de stu-T7-b (agent Opus 5.5, high, lecture seule) : approuvable après corrections ; suites
+  au §10 ; O-STU-12 ouvert.
+
+- 2026-10-25 : **stu-T7-b livrée sur la branche** (commits `901e2896`, `2971daba` et ce commit de livraison). UC-04
+  (`UC04.elements-depart`) : contrôle des éléments de départ par le noyau (Studio, import, publication ; jamais refusé au
+  rejeu). Fichiers : `src/core/studio/starter-items.ts`, passage `src/backend/modules/core/methods.ts` (file `core/**`, en tête),
+  `DraftEditor.tsx`, `StarterItemsEditor.tsx`, `LibraryDialog.tsx`, guide (tour accordé, STU-16 (2)) ; essais `stu-depart`,
+  `stu-depart-rejeu` (nouveau), `stu-starter`. `npm run check` : conformes ; 6 108 réussis ; 7 échecs du lecteur ONE (environnement).
+  E2e `stu-depart`, `studio`, `stu-bibliotheque` : 5/5. Ligne proposée pour `docs/CONTRACTS.md` §8 : `| 2026-10-25 | stu-T7-b
+  (STU) | backend/modules/core/methods.ts (comportement) | modules.starter contrôlé par le noyau (starterPublicationIssues) :
+  problèmes dans methods.validate, avertissement de methods.importDefinition, refus de methods.publish ; propriétés et éléments
+  d'une version plus récente ignorés et conservés ; refus jamais au rejeu | plus strict à la publication locale ; formes de
+  l'API inchangées |`. Jamais essayé par une personne ni sous Windows (O-STU-5).
+- 2026-10-25 : **stu-C2 construite** (tranche de contrat de stu-T4, acceptée dans la file des contrats, STU-18 (4)) :
+  `contracts/api/core.ts` (`toKey` facultatif sur `projects.migrationPlan` et `projects.migrate`), `contracts/entities.ts`
+  (`MethodVersionSummary.derivedFromKey?`, `MigrationPlan.fromKey?`/`toKey?`, `MigrationRecord.fromKey?`/`toKey?`, tous
+  facultatifs) ; garde `assertNoMethodSwitch` dans `core/handlers.ts` (passage `core/**`) : `toKey` refusé (UNSUPPORTED) tant que
+  stu-T4 ne le traite pas. Essais : `tests/unit/stu-migration-copie-contrat.test.ts` (3), `tests/integration/stu-migration-copie.test.ts`
+  (garde). Ligne proposée pour `docs/CONTRACTS.md` §8 (révisée après relecture) : `| 2026-10-25 | stu-C2 (STU) |
+  api/core.ts, entities.ts, domain/migration.ts | toKey facultatif (forme d'une clé de méthode, 120 caractères au plus) sur
+  projects.migrationPlan et projects.migrate ; absent ou égal à la clé du projet = même méthode ; MigrationPlan.methodKey désigne
+  la méthode d'origine, MigrationPlan.toKey (nouveau, toujours rempli) la destination ; MigrationRecord.fromKey et toKey
+  (nouveaux, toujours remplis) ; MethodVersionSummary.derivedFromKey (facultatif : parent direct, porté par toutes les versions
+  de la clé) ; toKey différent de la clé du projet refusé (UNSUPPORTED) jusqu'à stu-T4 | additif ; une installation plus
+  ancienne refuse toKey (schéma strict) : mettre à jour le point d'abord, puis les postes ; poste plus ancien que le point :
+  O-STU-13 |`
+- 2026-10-25 : relecture hostile de stu-C2 (agent Opus 5.5, high, lecture seule) : approuvable après corrections. Corrigé :
+  `MigrationRecord.fromKey`/`toKey` et `MigrationPlan.toKey` obligatoires et toujours remplis (`methodKey` du plan = origine,
+  `domain/migration.ts`, passage de T4) ; `derivedFromKey` défini (parent direct, toutes les versions de la clé) ; `toKey` au
+  motif des clés de méthode, égal à la clé du projet = absent ; message de la garde selon l'origine (appel local, rejeu reçu,
+  point) ; essais d'exécution (projet inchangé, aucune migration inscrite, plan et historique) à la place d'une tautologie de
+  types. O-STU-13 ouvert (rejeu sur un poste plus ancien que le point). 45 essais des migrations verts.
+
+- 2026-10-25 : **stu-C2 livrée sur la branche** (commits `c39a9fa5`, `f0b4c9ab` et ce commit de livraison). Contrat du
+  changement de méthode vers une copie (préalable à stu-T4). Fichiers : `contracts/api/core.ts`, `contracts/entities.ts`,
+  `core/domain/migration.ts` (passage de T4), `core/project-migration.ts` et `core/handlers.ts` (file `core/**`) ; essais
+  `tests/unit/stu-migration-copie-contrat.test.ts`, `tests/integration/stu-migration-copie.test.ts`. `npm run check` : conformes ;
+  6 112 réussis ; 7 échecs du lecteur ONE (environnement). E2e `migration`, `phases`, `module-data`, `opening-progress`,
+  `finance-capacity-unit`, `sync-capacites` : 11/11. Ligne de `docs/CONTRACTS.md` proposée plus haut (révisée). O-STU-13 à décider
+  avec SD avant l'intégration de stu-T4.

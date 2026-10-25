@@ -22,6 +22,8 @@ import type { AccessPermission } from '../../src/core/contracts/api/access';
 import type { Binding } from '../../src/core/contracts/api/documents';
 import { noteBody, writeDocx } from '../fixtures/documents/docx-builder';
 import { NOTE_BINDINGS, NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
+import { UNRESOLVED_REFERENCE } from '../../src/backend/modules/documents/service';
+import { idSchema } from '../../src/core/contracts/api/common';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;
@@ -45,12 +47,21 @@ const REF_BINDINGS = NOTE_BINDINGS.map((b) =>
   b.kind === 'list' ? { ...b, columns: [...b.columns, { column: 'decision', source: 'fields.decision_liee', label: 'Décision liée' }] } : b,
 ) as unknown as Binding[];
 
+/**
+ * Cible du champ « référence » du document : décision vivante ou supprimée du projet (chemin de l'API) ; identifiant
+ * inconnu, décision d'un autre projet, ou décision d'un autre projet dont le type a disparu de la méthode — refusés par
+ * l'API à l'écriture (`checkReferences`), posés directement dans la base (donnée héritée ou altérée, sonde P10/P11).
+ */
+type DocRef = 'live' | 'deleted' | 'unknown' | 'other' | 'corrupt' | 'badfields' | 'orphan';
+
 interface Setup {
   app: BackendApp;
   projectId: string;
   templateId: string;
   docId: string;
   adminId: string;
+  /** Projet « Autre » créé pour `docRef: 'other'`. */
+  otherProjectId: string | null;
 }
 
 /**
@@ -59,12 +70,13 @@ interface Setup {
  * avec `sheetRef`, par un champ « référence » de la fiche (emplacement « responsable ») ; avec `docRef`, par un champ
  * « référence » du document (emplacement « redacteur »), vivante ou supprimée.
  */
-async function setup(opts: { closedSecret?: boolean; withRef?: boolean; noSecret?: boolean; sheetRef?: boolean; docRef?: 'live' | 'deleted' } = {}): Promise<Setup> {
+async function setup(opts: { closedSecret?: boolean; withRef?: boolean; noSecret?: boolean; sheetRef?: boolean; docRef?: DocRef } = {}): Promise<Setup> {
   env = testEnv();
   const app = env.makeApp();
   await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Équipe' });
   const def = noteMethod();
   def.objectTypes.find((t) => t.key === 'action')!.fields.push({ key: 'decision_liee', label: 'Décision liée', type: 'reference', refType: 'decision' });
+  def.objectTypes.find((t) => t.key === 'decision')!.fields.push({ key: 'confidentiel', label: 'Confidentiel', type: 'text' });
   def.objectTypes.find((t) => t.key === 'note')!.fields.push({ key: 'dec', label: 'Décision', type: 'reference', refType: 'decision' });
   def.projectFields.push({ key: 'ref_decision', label: 'Décision de référence', type: 'reference', refType: 'decision' });
   await app.call('methods.importDefinition', { definition: def });
@@ -82,11 +94,28 @@ async function setup(opts: { closedSecret?: boolean; withRef?: boolean; noSecret
     const d = await app.call('items.create', { projectId: p.id, typeKey: 'decision', title: `Décision ${SECRET_SHEET}` });
     await app.call('projects.update', { id: p.id, rev: app.requireSession().projects.get(p.id).rev, fields: { ref_decision: d.id } });
   }
-  if (opts.docRef) {
-    const d = await app.call('items.create', { projectId: p.id, typeKey: 'decision', title: `Décision ${SECRET_DOC}` });
+  let otherProjectId: string | null = null;
+  if (opts.docRef === 'live' || opts.docRef === 'deleted') {
+    const d = await app.call('items.create', { projectId: p.id, typeKey: 'decision', title: `Décision ${SECRET_DOC}`, fields: { confidentiel: 'oui' } });
     const doc = await app.call('items.get', { id: gen1.document.item.id });
     await app.call('items.update', { id: doc.id, rev: doc.rev, fields: { dec: d.id } });
     if (opts.docRef === 'deleted') await app.call('items.delete', { id: d.id, rev: d.rev });
+  } else if (opts.docRef) {
+    const db = app.requireSession().db;
+    let id = 'identifiant-inconnu-0000';
+    if (opts.docRef !== 'unknown') {
+      const q = await app.call('projects.create', { name: 'Autre', methodKey: NOTE_METHOD_KEY, fields: { objectif: 'O', responsable: 'Zed' } });
+      otherProjectId = q.id;
+      id = (await app.call('items.create', { projectId: q.id, typeKey: 'decision', title: `Décision ${SECRET_DOC}` })).id;
+      if (opts.docRef === 'corrupt') db.run("UPDATE items SET type_key = 'zzz' WHERE id = ?", id);
+      if (opts.docRef === 'badfields') db.run("UPDATE items SET fields = '{pas du json' WHERE id = ?", id);
+      if (opts.docRef === 'orphan') {
+        db.run('PRAGMA foreign_keys = OFF');
+        db.run("UPDATE items SET project_id = 'projet-disparu' WHERE id = ?", id);
+        db.run('PRAGMA foreign_keys = ON');
+      }
+    }
+    db.run("UPDATE items SET fields = json_set(fields, '$.dec', ?) WHERE id = ?", id, gen1.document.item.id);
   }
   const fields: Record<string, string> = { responsable: 'Rul' };
   if (opts.withRef) {
@@ -99,7 +128,7 @@ async function setup(opts: { closedSecret?: boolean; withRef?: boolean; noSecret
     if (opts.closedSecret) await app.call('items.transition', { id: secret.id, rev: secret.rev, to: 'terminee' });
   }
   const st = await app.call('access.enableTeam', { confirm: true });
-  return { app, projectId: p.id, templateId: t.id, docId: gen1.document.item.id, adminId: st.currentAccount!.id };
+  return { app, projectId: p.id, templateId: t.id, docId: gen1.document.item.id, adminId: st.currentAccount!.id, otherProjectId };
 }
 
 async function account(app: BackendApp, name: string, perms: AccessPermission[]): Promise<string> {
@@ -353,6 +382,77 @@ describe('uc08-REGEN — aucun oracle d’existence : identifiant d’un éléme
     expect(seen[1]).toBe(seen[0]);
     expect(JSON.parse(seen[0]!)).toEqual(expectedRefusal('Dref'));
   }, 300_000);
+});
+
+describe('uc08-REGEN — identifiants posés hors de l’API (inconnu, autre projet, élément altéré)', () => {
+  for (const docRef of ['unknown', 'other', 'corrupt', 'badfields', 'orphan'] as const) {
+    it(`Dref, identifiant ${docRef} : refus unique, rien d’écrit ; Lea (lit tout l’espace) : acceptée en quatre décisions`, async () => {
+      const s = await setup({ docRef, noSecret: true });
+      const r = await attempt(s, 'Dref', [readProject, readType('note'), readType('action'), writeType('note')]);
+      expect(r.result).toEqual(expectedRefusal('Dref'));
+      expect(r.after).toBe(r.before);
+      const id = await account(s.app, 'Lea', [readAll, writeType('note')]);
+      await s.app.call('access.selectAccount', { accountId: id });
+      const decisions = countDecisions(s.app);
+      const g = await outcome(s.app.call('documents.generate', { projectId: s.projectId, templateId: s.templateId, documentId: s.docId }));
+      expect(g).toEqual({ ok: true });
+      // Fiche, type « note », type « action », puis une seule décision pour tout identifiant hors du projet.
+      expect(decisions.n).toBe(4);
+    }, 120_000);
+  }
+});
+
+describe('uc08-REGEN — raccourci « lecteur de tout l’espace » : seule une lecture sans condition de l’espace l’ouvre', () => {
+  // Règle vraie sur un sujet vide (« Confidentiel » non rempli) : si le raccourci était décidé sur un sujet vide, il
+  // s'ouvrirait, et l'élément supprimé passerait quand l'élément vivant est refusé (oracle d'existence).
+  const notConfidential = { op: 'not', condition: { op: 'filled', field: 'confidentiel' } } as unknown as NonNullable<AccessPermission['rule']>;
+  it('lecteur de l’espace sous règle : refusé que la décision cachée soit vivante, supprimée ou inconnue, même réponse', async () => {
+    const seen: string[] = [];
+    for (const docRef of ['live', 'deleted', 'unknown'] as const) {
+      env?.cleanup();
+      const s = await setup({ docRef, noSecret: true });
+      const r = await attempt(s, 'Wrule', [readProject, { grant: { kind: 'nature', nature: 'read' }, scope: WS, rule: notConfidential }, writeType('note')]);
+      expect(r.after).toBe(r.before);
+      seen.push(JSON.stringify(r.result));
+    }
+    expect(new Set(seen).size).toBe(1);
+    expect(JSON.parse(seen[0]!)).toEqual(expectedRefusal('Wrule'));
+  }, 300_000);
+
+  it('détenteur d’une copie partielle (un projet copié) : refusé pour une décision cachée supprimée ou inconnue', async () => {
+    for (const docRef of ['deleted', 'unknown'] as const) {
+      env?.cleanup();
+      const s = await setup({ docRef, noSecret: true });
+      // Copie partielle d'un autre projet sur ce poste (`stationCopies`) : `copyReadGranted` accorde une cible « espace »
+      // sans objet à tout détenteur ; le raccourci ne doit pas s'en servir.
+      s.app.requireSession().db.run(
+        'INSERT INTO sync_copy_documents (kind, id, seq, document, received_at) VALUES (?, ?, ?, ?, ?)',
+        'project', 'p-copie', 1, JSON.stringify({ projectId: 'p-copie', name: 'Projet copié', methodPart: { key: 'builtin.simple' } }), '2026-10-09T10:00:00Z',
+      );
+      const r = await attempt(s, 'Cop', [readProject, readType('note'), readType('action'), writeType('note')]);
+      expect(r.result).toEqual(expectedRefusal('Cop'));
+      expect(r.after).toBe(r.before);
+    }
+  }, 300_000);
+
+  it('lecteur de tout le projet : décision d’un autre projet lisible acceptée, illisible refusée ; identifiant inconnu refusé', async () => {
+    const out: Record<string, string> = {};
+    for (const [docRef, readsOther] of [['other', false], ['other', true], ['unknown', false]] as const) {
+      env?.cleanup();
+      const s = await setup({ docRef, noSecret: true });
+      const project = (projectId: string): AccessPermission => ({ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'project', projectId } });
+      const perms = [project(s.projectId), ...(readsOther ? [project(s.otherProjectId!)] : []), writeType('note')];
+      const r = await attempt(s, 'Proj', perms);
+      out[`${docRef}${readsOther ? '+lit' : ''}`] = r.result.ok ? 'ok' : r.result.code;
+      if (!r.result.ok) expect(r.after).toBe(r.before);
+    }
+    expect(out).toEqual({ other: 'FORBIDDEN', 'other+lit': 'ok', unknown: 'FORBIDDEN' });
+  }, 300_000);
+
+  it('la sentinelle du raccourci ne peut être aucun identifiant valide (plus de 64 caractères, refusée par idSchema)', () => {
+    expect(UNRESOLVED_REFERENCE.length).toBeGreaterThan(64);
+    expect(idSchema.safeParse(UNRESOLVED_REFERENCE).success).toBe(false);
+  });
 });
 
 describe('uc08-REGEN — charge', () => {
