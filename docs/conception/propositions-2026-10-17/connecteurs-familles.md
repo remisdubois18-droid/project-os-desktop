@@ -1,3 +1,10 @@
+> **Reprise après l'arrêt général du 2026-10-25 (session CF)** — arrêt demandé par le propriétaire, transmis par la coordination.
+> Rien n'était en cours ni non commité. **Intégrées** : CF0, CF-E1b, CF-E0, CF-E1a, CF-C, CF1a, CF-V (partie code), CF-Ta, CF-V2.
+> **Aucune tranche prête.** En attente : CF-Tb (tour DT-1 accordé ; libre sur `access/catalog.ts`, attend `sd-FUITE-PC` sur
+> `recovery-fields.ts`) ; CF-G (contrat de la grille d'UC08, format validé C-34, non construit) ; CF-R (DT-2) ; DT-4, DT-5 (coordination).
+> À la reprise : fusionner la branche de coordination, relire le registre (files d'ordre de passage), puis CF-Tb si `sd-FUITE-PC` est
+> intégrée (§3.5, §3.6). Aucune question au propriétaire en attente.
+
 > **Construction de CF-Ta (2026-10-25) — par la session CF, sur la branche locale `cfta-build`** (partie de `b7d2645b` =
 > `claude/chantier-cf-connecteurs`, non poussée) [V] : essais d'abord (`b0d718d2`, 25 rouges et 7 verts à la tête), code (`8d2cc086`),
 > **30 défauts nommés rouges chacun sur exactement ses cas** (les 29 du tour 3 et D-W3d, relecture 3, défaut 1) ; les deux mineurs de
