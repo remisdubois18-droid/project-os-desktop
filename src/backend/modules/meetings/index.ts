@@ -69,6 +69,8 @@ export const meetingsModule: BackendModule = {
   validateMethodBlock: (block) => validateMeetingsConfig(block).issues,
   migrations: meetingsMigrations,
   createHandlers: createMeetingsHandlers,
+  /** Clôture (UC-30, SCR-A2b) : brouillon du compte rendu généré dans la transaction de la transition. */
+  afterItemTransition: (session, e) => session.service('meetings', (s) => new MeetingService(s)).generateMinutesOnClosure(e.item.id, e.to),
   /**
    * Clôture (UC-30) : avant `items.transition`, refuse de tenir une réunion dont des présences ne sont pas qualifiées
    * (dérogation motivée possible). Contrôle en lecture seule ; la transition elle-même reste celle du noyau.

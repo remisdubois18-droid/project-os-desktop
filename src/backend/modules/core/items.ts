@@ -387,7 +387,9 @@ export class ItemService {
         data: derogation ? { ref: current.ref, comment, derogation } : { ref: current.ref, comment },
         correlationId: params.correlationId ?? null,
       });
-      return this.get(current.id);
+      const updated = this.get(current.id);
+      for (const hook of this.s.itemTransitionHooks.values()) hook(this.s, { item: updated, from: current.state, to: params.to });
+      return updated;
     });
   }
 
