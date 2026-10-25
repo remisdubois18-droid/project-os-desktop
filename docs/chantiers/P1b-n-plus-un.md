@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/p1b-n-plus-un` (depuis `claude/scr-integration`)
 - **UC** : UC-36, UC-08
-- **État** : actif — lancé le 2026-10-25 par ORCH (vague 14)
+- **État** : livré sur la branche, en attente d'intégration (voir le journal) — lancé le 2026-10-25 par ORCH (vague 14)
 - **Source** : `docs/revue/cadrages/CADRAGE_P1-PARTAGE.json` et `REVUE_P1-PARTAGE.md` (P1b) ; RC-21, RC-23 ; `docs/chantiers/P1a-partage.md`
 - **Estimation** [H] : 4-7 h d'agent.
 
@@ -41,6 +41,9 @@ Fichiers partagés (catalogue, `recovery-fields`, `action-labels`, `migrations-f
 ## Journal
 
 2026-10-25 — Fiche écrite par ORCH (moment A). P1a, P1a-fix, COM-1a, P3a, P4a, P8a sont intégrées dans `claude/scr-integration` ; P3b, P8b, P4B sont en cours et partagent `catalog.ts`, `recovery-fields.ts`, `CONTRACTS.md`, `migrations-frozen.test.ts` : ajouts seulement, la coordination résout les conflits d'ajout.
+
+2026-10-25 — Session P1b, commit 1 (`9d64e74`) : modèle et décision. **Option retenue : calcul à la décision** (et non attributions dérivées matérialisées). Raison : le N+1 est une conséquence de deux faits déjà répliqués (`manager_id` du compte, attributions de projet des subordonnés) ; le recalculer à chaque relecture de l'état (`derivedReads`, `AccessService.load`) ne crée aucune ligne, donc rien à marquer « non retirable », rien à rejouer (pas de risque « Rejeu divergent »), pas de recalcul à écrire pour les cas désactivation / changement de propriétaire / retrait du lien. Surface : un champ optionnel `derivedReads` dans `AccessState`, lu par `grantsFor` (décision, aperçu, filtres de liste) et `heldPermissions` (réception des postes, `projectReach`) ; aucune autre fonction de décision ne change. Étendue : exactement les permissions du rôle système Lecture (essai d'égalité des méthodes accordées), sur un projet, sans règle. Décisions de détail : (a) « projets de son équipe » = tout projet où un subordonné (direct ou indirect, actif ou non) a une attribution **limitée à ce projet** ; une attribution d'espace (PMO/DSI) ne compte pas ; (b) responsable désactivé : aucune décision accordée (sortie normale de `decide`) ; il doit être actif pour être choisi ; (c) un lien orphelin ou un cycle déjà présent dans les données ne boucle pas (parcours à ensemble de visités) ; (d) garde anti-élévation de `access.updateAccount.managerId` : l'appelant doit détenir la lecture de tout l'espace, sinon un compte limité à « Modifier un compte » se ferait N+1 de tout le monde ; (e) le propriétaire voit dans `projectShares.managerReaders` qui le lit par la hiérarchie (information, sans bouton).
+2026-10-25 — Commit 2 : essais d'intégration (8 cas N+1 + liste sans propriétaire) et deux postes + point (le N+1 reçoit et lit sur son poste, n'écrit rien, perd la lecture au retrait du lien). Contrôle négatif : avec `derivedReads: []`, 8 de ces essais échouent. Commit 3 : écran Membres (colonne « Responsable (N+1) », encadré « Projets sans propriétaire actif » avec transfert) et mention dans l'onglet Partage. Commit 4 : section du guide `docs/guide/13-comptes-equipe.md` (le fichier existait déjà, section ajoutée). Commit 5 : e2e.
 
 ## Demandes au coordinateur
 
