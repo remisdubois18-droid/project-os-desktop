@@ -116,6 +116,11 @@ export const accessModule: BackendModule = {
     // À l'ouverture, l'acteur est le profil du poste ; en mode équipe, l'historique porte le compte choisi sur ce poste.
     accessService(session).syncActor(session.actor);
   },
+  /**
+   * Indicateur de données par projet (EC-21) : vrai en espace d'équipe, où chaque projet a une liste d'accès. L'interface
+   * n'affiche l'onglet « Partage » que dans ce cas (en mode individuel, il n'est pas affiché).
+   */
+  hasProjectData: (session) => accessService(session).isTeam(),
   /** Le créateur d'un projet en est le propriétaire (P1a, RC-16) ; sans effet hors équipe. */
   afterProjectCreate: (session, e) => accessService(session).grantCreatorOwnership(e.project.id),
   guardApi: (ctx) => (call) => {
