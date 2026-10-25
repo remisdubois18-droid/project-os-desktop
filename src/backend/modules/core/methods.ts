@@ -41,6 +41,8 @@ interface MethodRow {
   deprecated_at: string | null;
   deprecated_by: string | null;
   deprecation_reason: string | null;
+  /** Filiation (core.0011, stu-T4) : parent direct de la clé. */
+  derived_from_key: string | null;
   project_count: number;
 }
 
@@ -81,7 +83,27 @@ export class MethodService {
       projectCount: Number(row.project_count),
       deprecation:
         row.status === 'deprecated' ? { at: row.deprecated_at ?? '', by: row.deprecated_by ?? '', reason: row.deprecation_reason ?? '' } : null,
+      ...(row.derived_from_key ? { derivedFromKey: row.derived_from_key } : {}),
     };
+  }
+
+  /**
+   * Parents d'une clé, du parent direct à l'ancêtre le plus lointain (filiation par copies successives, stu-T4). Bornée et
+   * protégée des cycles (une filiation n'en forme pas, mais une base altérée ne doit pas boucler).
+   */
+  ancestorsOf(key: string): string[] {
+    const out: string[] = [];
+    let current: string | null = key;
+    for (let i = 0; current && i < 64; i++) {
+      const parent: { derived_from_key: string | null } | undefined = this.s.db.get<{ derived_from_key: string | null }>(
+        'SELECT derived_from_key FROM method_versions WHERE method_key = ? AND derived_from_key IS NOT NULL LIMIT 1',
+        current,
+      );
+      current = parent?.derived_from_key ?? null;
+      if (!current || out.includes(current) || current === key) break;
+      out.push(current);
+    }
+    return out;
   }
 
   private row(key: string, version: string): MethodRow {
@@ -240,10 +262,15 @@ export class MethodService {
       if (this.s.db.get('SELECT 1 FROM method_versions WHERE method_key = ? AND version = ?', key, version)) {
         throw new PosError('CONFLICT', `La version ${version} de la méthode ${key} existe déjà.`);
       }
+      // Filiation (stu-T4) : une copie a pour parent la clé copiée ; une nouvelle version garde le parent de sa clé.
+      const derivedFrom =
+        source && source.key !== key
+          ? source.key
+          : (this.s.db.get<{ derived_from_key: string | null }>('SELECT derived_from_key FROM method_versions WHERE method_key = ? AND derived_from_key IS NOT NULL LIMIT 1', key)?.derived_from_key ?? null);
       const now = this.s.now();
       this.s.db.run(
-        `INSERT INTO method_versions (method_key, version, status, origin, name, description, definition, checksum, created_at, created_by)
-         VALUES (?, ?, 'draft', 'user', ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO method_versions (method_key, version, status, origin, name, description, definition, checksum, created_at, created_by, derived_from_key)
+         VALUES (?, ?, 'draft', 'user', ?, ?, ?, ?, ?, ?, ?)`,
         key,
         version,
         definition.name,
@@ -252,6 +279,7 @@ export class MethodService {
         checksumOf(definition),
         now,
         this.s.actor.name,
+        derivedFrom,
       );
       this.s.record({
         projectId: null,
@@ -264,7 +292,7 @@ export class MethodService {
     });
   }
 
-  updateDraft(key: string, version: string, input: unknown): MethodVersionRecord {
+  updateDraft(key: string, version: string, input: unknown, baseChecksum?: string): MethodVersionRecord {
     return this.s.tx(() => {
       const row = this.row(key, version);
       if (row.status !== 'draft') throw new PosError('IMMUTABLE', 'Une version publiée ne peut plus être modifiée : créez une nouvelle version.');
@@ -279,6 +307,14 @@ export class MethodService {
       const definition: MethodDefinition = { ...parsed.data, key, version };
       const checksum = checksumOf(definition);
       if (checksum === row.checksum) return this.record(row);
+      // stu-T5a : brouillon modifié depuis sa lecture (autre fenêtre, autre personne sur ce poste, réception) : jamais écrasé
+      // en silence. Au rejeu, le contrôle est levé : la dernière écriture reste appliquée (conflit entre PC : STU-5 c, SD).
+      if (baseChecksum !== undefined && baseChecksum !== row.checksum && !this.s.callInfo().replayed) {
+        // Seule l'empreinte actuelle est rendue : le contenu se relit par `methods.get`, soumis au droit de lecture (relecture F5).
+        throw new PosError('CONFLICT', 'Ce brouillon a été modifié depuis que vous l’avez ouvert : choisissez quelle version garder.', {
+          currentChecksum: row.checksum,
+        });
+      }
       this.s.db.run(
         'UPDATE method_versions SET name = ?, description = ?, definition = ?, checksum = ? WHERE method_key = ? AND version = ?',
         definition.name,
