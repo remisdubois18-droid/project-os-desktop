@@ -249,6 +249,8 @@ const INTEGRATED: Record<string, string> = {
   'core.0011_method_derivation': '32ad2226eabffbe4ba252b3a6b380d4c6767d1ca52242b85548659713b34f526',
   // COM-1a (2026-10-25) : table des communications d'un projet, DDL seul (`project_id` nullable) ; figée dès l'intégration (règle 11).
   'communications.0001_init': '96384e19d8a889c4e832b129a0e8af9b01ee8de3e36f0d171bee172f0c3dfee2',
+  // P4a (2026-10-25) : correspondances d'import enregistrées par nom de colonne (table `import_mappings`, additive).
+  'imports.0002_saved_mappings': '203bb1ecbc152eb99111b47852d383de255cf8fc8bc83ad739e58a712f232fab',
 };
 
 /**
@@ -295,6 +297,8 @@ const INTEGRATED_SOURCES: Record<string, string> = {
   'core.0011_method_derivation': '5be94e134224380d02037179c6ee693f4b74750576d8639ea38e69ca36cbdf58',
   // P1a (2026-10-25) : rôles système du partage simple d'un projet, lignes à identifiants fixes (INSERT OR IGNORE).
   'access.0003_sharing_roles': '16fdd1f73a2bf46deecf2535a785ab12cbaa3b6ae61b4085e1667d46dbb79d24',
+  // P4a (2026-10-25) : table des correspondances d'import enregistrées.
+  'imports.0002_saved_mappings': '3983d68d4d2f69379dc97da8bc6f9993b1c7e18165671a6361aff3c81f529ec4',
 };
 
 /**

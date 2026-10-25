@@ -95,6 +95,22 @@ const previewParams = z.strictObject({
   settings: importSettingsSchema.optional(),
 });
 
+/** Noms d'en-têtes normalisés (sans accents ni casse) → cible ; un nom de colonne n'apparaît qu'une fois. */
+export const savedMappingEntrySchema = z.strictObject({
+  header: z.string().min(1).max(200),
+  target: z.string().regex(IMPORT_TARGET_PATTERN).max(80),
+});
+const savedMappingParams = z.strictObject({
+  projectId: idSchema,
+  typeKey: z.string().min(1).max(80),
+  name: z.string().trim().min(1).max(120),
+  entries: z.array(savedMappingEntrySchema).min(1).max(500),
+  valueMappings: importSettingsSchema.shape.valueMappings,
+  sheet: z.string().min(1).max(200).optional(),
+  encoding: z.enum(IMPORT_ENCODINGS).optional(),
+  delimiter: z.enum(IMPORT_DELIMITERS).optional(),
+});
+
 export const importsParams = {
   /** Capacité du lecteur Access facultatif sur ce poste, sans lecture d’un document utilisateur. */
   'imports.accessStatus': z.strictObject({ refresh: z.boolean().optional() }).optional(),
@@ -156,6 +172,11 @@ export const importsParams = {
       .min(1)
       .max(IMPORT_MAX_ROWS),
   }),
+  /* Correspondances enregistrées par nom de colonne (P4a, UC-06) : par projet et type d'objet. */
+  'imports.mappings.list': z.strictObject({ projectId: idSchema, typeKey: z.string().min(1).max(80).optional() }),
+  /** Enregistre sous un nom (remplace la correspondance du même nom pour ce projet et ce type). */
+  'imports.mappings.save': savedMappingParams,
+  'imports.mappings.delete': z.strictObject({ projectId: idSchema, id: idSchema }),
 } as const;
 
 /* ------------------------------------------------------------------ Résultats */
@@ -442,6 +463,22 @@ export interface DocumentScan {
   files: DocumentCandidate[];
 }
 
+export interface ImportSavedMapping {
+  id: string;
+  projectId: string;
+  typeKey: string;
+  name: string;
+  entries: { header: string; target: string }[];
+  valueMappings: NonNullable<ImportSettings['valueMappings']>;
+  sheet: string | null;
+  encoding: ImportEncodingChoice | null;
+  delimiter: ImportDelimiterChoice | null;
+  createdAt: string;
+  createdBy: string;
+  updatedAt: string;
+  updatedBy: string;
+}
+
 export interface ImportsResults {
   'imports.accessStatus': AccessReaderStatus;
   'imports.odbStatus': OdbReaderStatus;
@@ -454,6 +491,9 @@ export interface ImportsResults {
   'imports.exportReport': { path: string; replaced: boolean };
   'imports.scanDocuments': DocumentScan;
   'imports.recordDocuments': ImportBatchDetail;
+  'imports.mappings.list': ImportSavedMapping[];
+  'imports.mappings.save': ImportSavedMapping;
+  'imports.mappings.delete': { id: string };
 }
 
 export type ImportsApi = ModuleApi<typeof importsParams, ImportsResults>;

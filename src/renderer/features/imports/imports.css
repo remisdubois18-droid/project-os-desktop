@@ -50,3 +50,10 @@
 @media (max-width: 900px) { .imports-grid, .imports-grid-3 { grid-template-columns: minmax(0, 1fr); } }
 .imports-decisions-confirm { display: flex; gap: 8px; align-items: flex-start; }
 .imports-decisions-confirm input { margin-top: 4px; }
+
+/* Barre des correspondances enregistrées (P4a). */
+.imports-saved { border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 14px; display: grid; gap: 8px; }
+.imports-saved h3 { margin: 0; }
+.imports-saved-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.imports-saved-row select, .imports-saved-row input { width: auto; max-width: 100%; min-width: 14rem; }
+.imports-saved-warnings { margin: 0; padding-left: 18px; color: var(--warning, inherit); }
