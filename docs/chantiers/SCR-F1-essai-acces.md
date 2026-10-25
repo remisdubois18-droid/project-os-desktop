@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/scr-f1-essai-acces` (depuis `claude/scr-integration`)
 - **UC** : UC-30, UC-32, UC-36 (essai d'accès)
-- **État** : actif — lancé le 2026-10-25 par ORCH
+- **État** : terminé, poussé — lancé le 2026-10-25 par ORCH
 - **Source** : `docs/revue/VERIFICATION_SCR_2026-10-25.md` (deux échecs nouveaux, côté test seulement).
 - **Estimation** [H] : 20-40 lignes, 0,5 h.
 
@@ -21,6 +21,9 @@ Lance le fichier seul, puis les essais d'accès et de réunions voisins (`tests/
 ## Journal
 
 2026-10-25 — Fiche écrite par ORCH.
+2026-10-25 — G1 : `meetings.exportMinutes` classé `minutes` dans CHANNELS (catalogue : lecture, droit `meetings`, `item('meetingId')`, vérifié).
+2026-10-25 — C8 : refus de clôture avec présences inconnues prouvé, puis présences qualifiées via `meetings.updateParticipant` avant `tenue` ; aucune assertion de sécurité modifiée.
+2026-10-25 — Vérifié : fichier seul 34/34 ; `acces-*` + `meetings*` 25 fichiers, 290/290 ; `npm run typecheck` sans erreur.
 
 ## Demandes au coordinateur
 
