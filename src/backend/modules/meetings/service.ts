@@ -1256,7 +1256,8 @@ export class MeetingService {
     if (!reason) return;
     const derogable = isDerogableTransition(findWorkflow(c.def, c.meeting.typeKey), c.meeting.state ?? '', to);
     if (derogable && derogationReason?.trim()) return;
-    throw new PosError('TRANSITION_BLOCKED', reason, { reasons: [reason], derogable });
+    // Le message porte déjà la phrase complète : `reasons` vide, sinon la bannière l'affiche deux fois (E3-1).
+    throw new PosError('TRANSITION_BLOCKED', reason, { reasons: [], derogable });
   }
 
   /**

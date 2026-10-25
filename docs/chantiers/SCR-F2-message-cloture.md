@@ -19,6 +19,7 @@ Défaut E3-1 de `docs/revue/E2E_SEANCE_2026-10-25.md` : le refus de clôture aff
 ## Journal
 
 2026-10-25 — Fiche écrite par ORCH (moment A).
+2026-10-25 — Correction : `assertClosureAllowed` lève `TRANSITION_BLOCKED` avec `reasons: []` (le message nominatif reste intact) ; essai `scr-f2-message.test.ts` (échoue sans la correction, passe avec). Vérifié : tsc sans erreur, `lint:boundaries` conforme, 46 essais ciblés verts (scr-f2, scr-a2-cloture, scr-a2b-hook, acces-canaux-reunion, meetings-closure). ESLint non exécutable (pas de config v9 dans le dépôt).
 
 ## Demandes au coordinateur
 
