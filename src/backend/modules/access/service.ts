@@ -33,6 +33,7 @@ import type {
   ClosureOverview,
   FieldValues,
   Item,
+  Link,
   MilestoneDecision,
   PhaseOverview,
   MigrationPlan,
@@ -40,7 +41,7 @@ import type {
   ProjectSummary,
   Proposal,
 } from '../../../core/contracts/entities';
-import type { DependencyOverview, DependencyTarget, PortfolioItemRef, PortfolioOverview, PortfolioProjectRow, SharedCapacity, SharedWorkload } from '../../../core/contracts/api/portfolio';
+import type { DependencyEdge, DependencyEnd, DependencyOverview, DependencyTarget, PortfolioItemRef, PortfolioOverview, PortfolioProjectRow, SharedCapacity, SharedWorkload } from '../../../core/contracts/api/portfolio';
 import type { MeetingDetail, MeetingProposal, MeetingSummary, Preparation, ProposalAlert } from '../../../core/contracts/api/meetings';
 import type { Divergence, DivergenceReport, DocumentSummary, SearchHit, TemplatePreview } from '../../../core/contracts/api/documents';
 import type { ConnectorAnalysis, ConnectorPolicyRun, ConnectorSummary, ConnectorSync, ConnectorSyncDetail, ConnectorSyncRow } from '../../../core/contracts/api/connectors';
@@ -52,7 +53,7 @@ import type { BudgetSummary, WorkloadSummary } from '../../../core/contracts/api
 import type { FieldDef, MethodDefinition } from '../../../core/contracts/method';
 import { parseColumn, parseSource } from '../../../core/documents/sources';
 import { computeWorkload, resolveFinanceConfig } from '../../../core/finance';
-import { computeSharedWorkload } from '../../../core/portfolio';
+import { computeSharedWorkload, dependencyConflicts, replacementEnd } from '../../../core/portfolio';
 import { normalizeLabel } from '../../../core/domain/text';
 import { countStatuses } from '../../../core/imports/plan';
 import { findType, stateCategory, typesWithTrait } from '../../../core/domain/method-model';
@@ -107,7 +108,7 @@ export const ACCESS_NOTICES: string[] = [
   'Pas d’élévation de privilèges : un compte n’accorde, ne modifie ou ne retire (rôles, attributions, activation d’un compte) que des permissions qu’il détient lui-même, sur la même portée ou une portée plus étroite ; « toutes les capacités », donc un rôle administrateur, ne s’accorde que par un compte qui les détient sur tout l’espace ; le retour au mode individuel aussi, ainsi que le renommage d’un compte qui détient une règle « @moi » ou vers un nom déjà utilisé comme valeur d’un objet. Au moins un compte actif garde toujours « toutes les capacités » sur tout l’espace.',
   'Limites de la délégation : une règle « @moi » accordée à un autre compte s’applique aux objets de ce compte ; un groupe ou une nature est contrôlé sur le catalogue du jour (une méthode précisée plus tard dans ce groupe sera accordée par le rôle).',
   'Écritures indirectes : pour un connecteur, un import, une extension ou un assistant, la permission de l’opération globale est exigée, puis chaque objet écrit par le noyau est contrôlé pour le compte qui a configuré ou lancé l’opération (écart EC-44, mission 3). Limite : un module qui écrit sans passer par ce contrôle y échappe (mécanisme coopératif) ; les définitions de l’espace (méthodes) n’y passent pas. Reporter un écart d’un document dans la fiche du projet ou dans un objet exige de pouvoir les lire et les modifier ; reprendre un objet dans l’ordre du jour d’une réunion exige de pouvoir le lire.',
-  'Listes filtrées : projets (lisibles ; ou, avec une lecture limitée à un type ou à un objet, s’ils contiennent au moins un élément lisible — le compte n’en reçoit alors qu’un résumé réduit : nom, méthode, statut et nombre des seuls éléments qu’il lit, sans description, fiche, code, auteurs ni dates), historique (événements des projets lisibles ; hors projet, lecture de tout l’espace), cibles de dépendance (projets lisibles), préparation, détail et alertes de doublons d’une réunion (objets lus seulement ; comptes rendus, notes et ordre du jour restent le contenu de la réunion), écarts d’un document (un emplacement de la fiche ou d’un objet non lu n’est ni comparé ni présenté, ce que le rapport dit), données des événements de l’historique, registre des risques, contrôles des phases, charge et capacités, colonnes de modules des vues et des exports, aperçus d’import, cibles du portefeuille, traces des assistants et enregistrements (objets lus seulement ; un objet non lu n’est ni nommé ni compté). Limites écrites : liens et graphe des dépendances, fichiers écrits par un module (rapport d’import, export VSDX, document généré), totaux d’un module calculés sur tout le projet. Dépendances (onglet et graphe exporté) : un objet n’y est nommé que si le compte peut lire cet objet, ou son projet, ou a « Lire les dépendances » attribué sans condition sur ce projet précisément ; sinon il est présenté comme « élément d’un projet non accessible », dans l’onglet d’un projet comme dans le portefeuille entier (une permission sur tout l’espace ou sous condition ne suffit pas). Non filtrées : les définitions de l’espace (méthodes, modèles de documents, exemples de configuration des réunions, origine des contributions d’extension), visibles avec une lecture sur n’importe quelle portée.',
+  'Listes filtrées : projets (lisibles ; ou, avec une lecture limitée à un type ou à un objet, s’ils contiennent au moins un élément lisible — le compte n’en reçoit alors qu’un résumé réduit : nom, méthode, statut et nombre des seuls éléments qu’il lit, sans description, fiche, code, auteurs ni dates), historique (événements des projets lisibles ; hors projet, lecture de tout l’espace), cibles de dépendance (projets lisibles), préparation, détail et alertes de doublons d’une réunion (objets lus seulement ; comptes rendus, notes et ordre du jour restent le contenu de la réunion), écarts d’un document (un emplacement de la fiche ou d’un objet non lu n’est ni comparé ni présenté, ce que le rapport dit), données des événements de l’historique, registre des risques, contrôles des phases, charge et capacités, colonnes de modules des vues et des exports, aperçus d’import, cibles du portefeuille, traces des assistants et enregistrements (objets lus seulement ; un objet non lu n’est ni nommé ni compté), éléments d’un projet et export d’une vue (éléments lus seulement), liens d’un projet (un lien n’est rendu que si ses extrémités dans ce projet sont lues ; une dépendance vers ou depuis un autre projet est gardée, par les identifiants). Limites écrites : fichiers écrits par un module (rapport d’import, export VSDX, document généré), totaux d’un module calculés sur tout le projet. Dépendances (onglet et graphe exporté) : un objet n’y est nommé en entier que si le compte peut lire cet objet, ou son projet, ou a « Lire les dépendances » attribué sans condition sur ce projet précisément ; sinon, lié à un objet ainsi nommé d’un autre projet, il est montré par sa référence, son titre et son état, sans type, dates ni projet ; sinon il est présenté comme « élément d’un projet non accessible », dans l’onglet d’un projet comme dans le portefeuille entier (une permission sur tout l’espace ou sous condition ne suffit pas). Non filtrées : les définitions de l’espace (méthodes, modèles de documents, exemples de configuration des réunions, origine des contributions d’extension), visibles avec une lecture sur n’importe quelle portée.',
   'Fichiers (ouvrir, montrer dans le dossier, examiner, fichier source copié par une pièce jointe, un import, une nouvelle version ou un connecteur) : chemin réel dans le dossier de l’espace (règle commune) ; portée du projet de l’élément dont l’identifiant figure dans le chemin ; un modèle de document connu de l’historique est accordé par une lecture sur n’importe quelle portée ; un autre fichier de l’espace sans élément connu (base…) exige une lecture sur tout l’espace ; un fichier source copié doit être couvert par une lecture de l’élément dont il dépend ; un fichier hors de l’espace ne s’ouvre pas, mais peut être examiné ou copié. Un refus ne nomme pas un projet absent de la liste des projets du compte. Limite : un chemin réseau vers le poste lui-même (\\\\localhost\\C$\\…) ou un lecteur substitué est vu hors de l’espace ; sous macOS, la casse n’est pas ignorée.',
   'Liste des projets et refus : un compte voit un projet dans sa liste s’il peut « Lire un projet », ou lire au moins un élément de ce projet par une lecture limitée à un type ou à un objet (résumé réduit) ; un refus ne nomme que les projets de cette liste. Un compte en écriture seule, ou qui lit un projet sous une règle « @moi », peut donc lire ou écrire dans un projet absent de sa liste : ses refus y disent « (projet non visible) ». Les conséquences pour le compte affiché sont indiquées au-dessus de l’aperçu.',
   'Enregistrements et extraction des actions : une permission limitée à une réunion (objet) ou au type « réunion » couvre ses enregistrements et transcriptions, et donc leur transcription ; préparer ou lancer l’extraction des actions par un assistant demande « Préparer » ou « Envoyer une demande à un assistant » sur le projet, parce qu’elle crée des propositions dans le projet.',
@@ -1129,6 +1130,20 @@ export class AccessService {
         projected.sort((a, b) => a.name.localeCompare(b.name, 'fr') || a.id.localeCompare(b.id));
         return [...entire, ...projected, ...copies];
       }
+      case 'items.list': {
+        // LST (fiche `uc08-visibilite` §3.5, B1) : seulement les éléments que le compte lit — même décision que
+        // `items.get` (`itemReader` : permissions à règle, invité, copie partielle). Une permission avancée « Lister les
+        // objets » plus large que « Lire un objet » ne rend plus rien de plus ; l'export d'une vue (`documents.exportView`,
+        // appel imbriqué) reçoit cette liste. Raccourci : lecteur sans condition de tout l'espace ou du projet demandé
+        // (la liste ne rend que des éléments de ce projet), sans décision une à une.
+        // Projet de chaque ligne (la liste ne rend que des éléments du projet demandé) : raccourci exact.
+        const list = result as Item[];
+        if ([...new Set(list.map((i) => i.projectId))].every((projectId) => this.readsEveryItem(account, projectId))) return result;
+        const reads = this.itemReader(account, list.map((i) => i.id));
+        return list.filter((i) => reads.item(i.id));
+      }
+      case 'links.list':
+        return this.filterLinks(result as Link[], account, (projectId) => canRead('links.list', projectId));
       case 'history.list':
         // Même règle événement par événement que `filterHistoryEvents` (factorisée pour `GET /v1/history` du point).
         return this.filterHistoryEvents(account, result as { projectId: string | null; entityId: string }[]);
@@ -1229,6 +1244,62 @@ export class AccessService {
       default:
         return result;
     }
+  }
+
+  /**
+   * Liens d'un projet (`links.list`) pour le compte (tranche LST, fiche `uc08-visibilite` §3.5, B1 ; R-48 Q-12, Q-13 ;
+   * point (8) de `REP-20261025-POINT-0344`). Chaque lien rendu a une extrémité dans le projet demandé (l'objet source
+   * d'un lien du projet, la cible d'un lien entrant) ; l'autre est dans ce projet ou, pour une dépendance seulement,
+   * dans un autre. Un lien est **retiré** si une de ses extrémités **du projet demandé** n'est pas lue (décision
+   * `items.get`, `itemReader`) : l'extrémité par laquelle il est listé, et l'autre si elle est aussi dans ce projet.
+   * Une extrémité d'un **autre projet** ne décide rien : la dépendance est gardée, lue ou non (R-48 : on en voit le
+   * titre et l'état) — identifiants seuls sur le poste qui détient la cible, charge D8 (`toEnd`) sur une copie qui ne
+   * la détient pas, comme le noyau la rend ; le titre et l'état sont montrés par la vue des dépendances
+   * (`maskDependencies`). Une extrémité de remplacement (cible absente d'`items`) compte comme lue.
+   * Projet demandé : le filtre ne reçoit pas les paramètres de l'appel (crochet `filterApiResult` : méthode et réponse ;
+   * le contexte d'appel est un port réservé aux modules, `capture-declarations`) ; il est tiré de la réponse.
+   * **Candidat** : tout projet où chaque lien rendu a une extrémité (l'objet source porte le projet du lien, la cible
+   * celui de sa ligne d'`items`) et dont le compte peut lister les liens — le contrôle de l'appel l'a vérifié pour le
+   * projet demandé, qui est donc toujours candidat. Un lien n'est rendu que s'il l'est pour **chaque** candidat : exact
+   * quand le candidat est unique (toute liste qui contient un lien interne au projet, ou des liens vers deux autres
+   * projets), plus étroit sinon, jamais plus large. Aucun candidat (données incohérentes) : toute extrémité détenue
+   * doit être lue.
+   * Raccourci : lecteur sans condition de tout l'espace, ou de chaque candidat (`readsEveryItem`) — liste entière, sans
+   * décision ; un candidat lu en entier ne retire rien, il ne décide pas.
+   * Limites écrites : (a) liste faite **seulement** de dépendances entre le projet demandé et **un seul** autre projet
+   * dont le compte peut aussi lister les liens : les deux candidats décident, une dépendance n'est gardée que si ses
+   * deux extrémités sont lues (moins listé ; l'avertissement avant suppression d'`ItemEditor`, liste d'un élément, peut
+   * alors compter moins de dépendants d'un autre projet) ; levée si le filtre reçoit les paramètres de l'appel (une
+   * ligne d'`access/index.ts`, hors de cette tranche) ; (b) cet avertissement ne compte pas les dépendants illisibles
+   * du même projet (n5 ; le nombre serait un oracle) ; (c) `createdBy` d'un lien gardé reste celui du noyau.
+   */
+  private filterLinks(list: Link[], account: AccessAccount | null, listsLinks: (projectId: string) => boolean): Link[] {
+    if (list.length === 0 || this.readsEveryItem(account, null)) return list;
+    const held = this.itemProjects(list.flatMap((l) => [l.fromId, l.toId]));
+    const endsOf = (l: Link) => [l.projectId, held.get(l.toId) ?? null];
+    const candidates = [...new Set(endsOf(list[0]!).filter((p): p is string => p !== null))].filter(
+      (p) => list.every((l) => endsOf(l).includes(p)) && listsLinks(p),
+    );
+    const deciders = candidates.filter((p) => !this.readsEveryItem(account, p));
+    if (candidates.length > 0 && deciders.length === 0) return list;
+    // Extrémités qui décident : celles des projets candidats qui ne sont pas lus en entier ; sans candidat, toutes.
+    const deciding = (l: Link): string[] =>
+      candidates.length === 0
+        ? [l.fromId, l.toId].filter((id) => held.has(id))
+        : [...(deciders.includes(l.projectId) ? [l.fromId] : []), ...(deciders.includes(held.get(l.toId) ?? '') ? [l.toId] : [])];
+    const reads = this.itemReader(account, list.flatMap(deciding));
+    return list.filter((l) => deciding(l).every((id) => reads.item(id)));
+  }
+
+  /** Projet de chaque objet détenu (`items`, supprimés compris), relu par lots ; un identifiant absent n'y figure pas. */
+  private itemProjects(ids: readonly string[]): Map<string, string> {
+    const out = new Map<string, string>();
+    const wanted = [...new Set(ids)];
+    for (let i = 0; i < wanted.length; i += 400) {
+      const chunk = wanted.slice(i, i + 400);
+      for (const r of this.s.db.all<{ id: string; project_id: string }>(`SELECT id, project_id FROM items WHERE id IN (${chunk.map(() => '?').join(', ')})`, ...chunk)) out.set(r.id, r.project_id);
+    }
+    return out;
   }
 
   /**
@@ -2441,6 +2512,17 @@ export class AccessService {
    * Exception (lot L5-5, arbitrage REP-20261009-0940 §4-5) : une **extrémité de remplacement** (charge D8 livrée par le
    * lien — marque structurelle `link_ends`) n'est **jamais** re-masquée : son contenu est déjà la version autorisée
    * minimale (Q-12/Q-13), livrée au poste précisément parce qu'il ne peut pas lire la cible.
+   * LST (fiche `uc08-visibilite` §3.5, v19.3 ; R-48 Q-12, Q-13 « on en voit le titre et l'état » ; point (8) de
+   * `REP-20261025-POINT-0344` ; demande C-37 (b)) : une extrémité qui n'est pas en clair, **d'un autre projet** que
+   * l'extrémité en clair de la même arête, est **réduite** et non plus masquée — sa référence, son titre, son état
+   * (`stateLabel`, `category`) et l'indicateur « supprimé », la charge D8 qu'une copie montre déjà ; ni type, ni dates,
+   * ni nom ni statut de projet ; forme `nature: 'replacement'` (`replacementEnd`, non ouvrable). Conflits recalculés
+   * sur l'extrémité réduite (`dependencyConflicts`, comme sur une copie : amont supprimé ou annulé seulement, jamais un
+   * retard ni une date) ; auteur « — » si l'aval n'est pas en clair. Reste **masquée** (`maskDependencyOverview`) une
+   * arête sans extrémité en clair, ou dont l'extrémité qui n'est pas en clair est du même projet que l'autre. Arêtes
+   * retriées comme le module (conflits d'abord, puis référence de l'aval) et conflits recomptés : ni la place d'une
+   * arête ni le total ne disent un conflit retiré. Réduction écrite ici, à côté du masquage : `core/access/masking.ts`
+   * n'est pas attribué à cette tranche au registre (C-31 sans réponse pour ce fichier).
    */
   maskDependencies(overview: DependencyOverview, profile: Actor): DependencyOverview {
     if (!this.isTeam()) return overview;
@@ -2451,13 +2533,34 @@ export class AccessService {
       if (!projects.has(projectId)) projects.set(projectId, this.readsProjectDependencies(account, projectId));
       return projects.get(projectId)!;
     };
-    return maskDependencyOverview(
-      overview,
-      (end) =>
-        this.isReplacementEnd(end.itemId) ||
-        this.decideFor('items.get', resolveTarget(itemsGet.target, { id: end.itemId }, this.lookup), account).allowed ||
-        readsProject(end.projectId),
-    );
+    const clear = new Map<string, boolean>();
+    const inClear = (end: DependencyEnd) => {
+      if (!clear.has(end.itemId)) {
+        clear.set(
+          end.itemId,
+          this.isReplacementEnd(end.itemId) ||
+            this.decideFor('items.get', resolveTarget(itemsGet.target, { id: end.itemId }, this.lookup), account).allowed ||
+            readsProject(end.projectId),
+        );
+      }
+      return clear.get(end.itemId)!;
+    };
+    const masked = maskDependencyOverview(overview, inClear);
+    if (masked.edges.every((e, i) => e === overview.edges[i])) return masked;
+    const reduce = (end: DependencyEnd): DependencyEnd =>
+      replacementEnd({ itemId: end.itemId, projectId: end.projectId, ref: end.ref, title: end.title, stateLabel: end.stateLabel, category: end.category, deleted: end.deleted, computedAt: '' });
+    const edges = masked.edges.map((m, i): DependencyEdge => {
+      const e = overview.edges[i]!;
+      const down = inClear(e.downstream);
+      const up = inClear(e.upstream);
+      if (down === up || e.downstream.projectId === e.upstream.projectId) return m;
+      const downstream = down ? e.downstream : reduce(e.downstream);
+      const upstream = up ? e.upstream : reduce(e.upstream);
+      return { ...e, downstream, upstream, conflicts: dependencyConflicts(downstream, upstream, overview.today), createdBy: down ? e.createdBy : '—' };
+    });
+    // Même ordre que le module (`buildEdges`), sur les extrémités telles que rendues.
+    edges.sort((a, b) => Number(b.conflicts.length > 0) - Number(a.conflicts.length > 0) || a.downstream.ref.localeCompare(b.downstream.ref, 'fr', { numeric: true }));
+    return { ...masked, edges, conflictCount: edges.filter((e) => e.conflicts.length > 0).length };
   }
 
   /**
