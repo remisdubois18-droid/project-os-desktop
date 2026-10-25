@@ -32,6 +32,10 @@ B. **Sauvegarde avant migration.** `tests/integration/workspace-chemin-long.test
 
 2026-10-25 — Fiche écrite par ORCH (moment A). F7b (essais en retard, catalogue des droits de la sauvegarde) et F7c (e2e du dossier partagé) tournent en parallèle sur d'autres fichiers ; `catalog.ts` : F7b ne touche que les lignes `backup.*`, toi que les lignes `documents.*Folder`.
 
+2026-10-25 — F7d, point A fait : `folder` → `folderPath` dans `documents.setFolder`/`checkFolder` (contrat, gestionnaires, `FolderSettings.tsx`, appels des 3 essais d'intégration). `catalog.ts` et `recovery-fields.ts` ne citent pas le nom du paramètre : inchangés. `folder.ts` : noms internes et résultat `DocumentsFolderState.folder` inchangés (le paramètre n'y est pas exposé). `capture-declarations.test.ts` passe sans modification (5/5). Ligne ajoutée au journal de `docs/CONTRACTS.md`.
+
+2026-10-25 — F7d, point B, conclusion : **pas de régression**, correction de l'essai. Preuves : (1) `workspace_meta` est créée par `core.0001_init` (`src/backend/modules/core/migrations.ts`), première migration du noyau, jamais supprimée ni renommée (aucun DROP/RENAME/ALTER dans `src`) ; (2) à la création (`manager.ts` ~l. 160-180) `migrate` s'exécute avant l'insertion des méta puis l'écriture du manifeste en dernier : un dossier sans manifeste n'est jamais pris pour un espace ; (3) à l'ouverture, `requireDataIntegrity(db)` précède `pendingMigrations` et le crochet `beforeMigrate` ; un espace ouvrable a donc `core.0001` appliquée. Seule la base `:memory:` vide de l'essai (`workspace-chemin-long.test.ts:239`) n'a pas la table. L'essai crée désormais la table ; attente `VALIDATION` d'origine inchangée, `archive.ts` non modifié, erreur inchangée pour l'utilisateur. Avant/après : essai rouge (INTERNAL « no such table ») sans le correctif, 19/19 verts avec.
+
 ## Demandes au coordinateur
 
 (aucune pour l'instant)
