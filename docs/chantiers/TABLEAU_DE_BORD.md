@@ -147,3 +147,7 @@ Décisions restantes pour le propriétaire : (1) droits de la condition « objet
 | SCR-E2 | `claude/scr-e2-saisie-seance` | essai court (lecture) : saisie en séance, console, options diapositives |
 
 Non lancés (décisions du propriétaire requises) : pack de méthode DSI (contenu à valider), diapositives (moteur de rendu), fusion vers `claude/cool-curie-c6snmd`.
+
+## Vague 3 : A6 et E2 intégrées (2026-10-25, ~16:05Z)
+
+SCR-A6 (0,51 $) export Word fusionné ; SCR-E2 (0,82 $) essai fusionné (rapport `docs/revue/ESSAI_SAISIE_SEANCE_2026-10-25.md`, 6 décisions posées au propriétaire). Vérifié par ORCH : typecheck propre, lint:boundaries conforme, 14 essais ciblés verts. SCR-V (vérification complète) en cours.
