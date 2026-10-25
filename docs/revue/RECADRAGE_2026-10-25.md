@@ -113,6 +113,11 @@ Constat [V, `src/backend/modules/documents/pptx.ts`, `src/core/meetings/minutes.
   « réserves » : un titre de section de sorte « faits » ou « à confirmer » peut les porter (à vérifier à l'écran de configuration du type).
   Pas de fil de commentaires libres sur un élément (non trouvé). Pas d'export Word, PDF ou diaporama du compte rendu aujourd'hui.
 
+| RC-20 | Première vision | « voila il faut que sa reprenne ce que cette outil fait et le compte rendu automatique fonctionnait déjà dans cette version » ; « c'est la toute première vision que j'avais de project os » (archive FPD V1.96.0) |
+
+Lecture [C] : comparaison et coûts dans `docs/revue/COMPARAISON_FPD_V19600_2026-10-25.md`. La « diffusion » de la première version est la
+**projection de la présentation pendant la séance** (console de l'animateur et écran public), pas un envoi : correction du constat RC-19.
+
 Lecture [C] : famille budget, achats et ressources ajoutée à la liste (voie fichiers recommandée) ; famille « messagerie, agenda, équipes » retirée (la communication à copier-coller la remplace, plus d'OAuth à construire) ; famille « portefeuille » retirée de la liste des connecteurs ; règle de tri écrite dans la liste.
 
 ## 4. Questions ouvertes
