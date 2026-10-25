@@ -22,5 +22,6 @@ export const shellModule: BackendModule = {
     'shell.showItemInFolder': unsupported,
     'shell.copySecret': unsupported,
     'shell.clearCopiedSecret': unsupported,
+    'shell.notifyDesktop': unsupported,
   }),
 };

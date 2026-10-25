@@ -9,6 +9,7 @@ import { PosError } from '../core/contracts/errors';
 import type { Handlers } from '../backend/modules/types';
 import { PREVIEW_PREFIX } from '../backend/modules/documents/conversions';
 import { isWithinDirectory, realPathOf } from '../backend/util/paths';
+import type { DesktopReminders } from './desktop-reminders';
 import type { SecretClipboard } from './secret-clipboard';
 
 
@@ -76,6 +77,7 @@ export function createShellHandlers(
   getWindow: () => BrowserWindow | null,
   getWorkspaceDir: () => string | null,
   secretClipboard: SecretClipboard,
+  reminders?: DesktopReminders,
 ): Handlers<keyof ShellApi & string> {
   const withWindow = <T>(fn: (w: BrowserWindow | undefined) => Promise<T>) => fn(getWindow() ?? undefined);
   return {
@@ -118,5 +120,9 @@ export function createShellHandlers(
     },
     'shell.copySecret': (p) => secretClipboard.copy(p.secret),
     'shell.clearCopiedSecret': async () => ({ cleared: await secretClipboard.clearIfOwned() }),
+    'shell.notifyDesktop': (p) => {
+      if (!reminders) throw new PosError('UNSUPPORTED', 'Les rappels de bureau ne sont pas disponibles ici.');
+      return reminders.notify(p.overdue, p.decisions);
+    },
   };
 }
