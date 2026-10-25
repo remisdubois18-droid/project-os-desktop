@@ -200,6 +200,13 @@ export interface MinutesVersion {
   checksum: string;
 }
 
+/** Résultat de l'export : pièce jointe rangée **ou** fichier écrit au chemin choisi. */
+export interface MinutesExport {
+  fileName: string;
+  attachment: Attachment | null;
+  written: { path: string; size: number; sha256: string; replaced: boolean } | null;
+}
+
 export interface MeetingSummary {
   item: Item;
   meetingType: string;
@@ -406,6 +413,17 @@ export const meetingsParams = {
   }),
   /** Publie le brouillon comme nouvelle version figée ; `reason` obligatoire pour une correction. */
   'meetings.publishMinutes': z.strictObject({ meetingId: idSchema, reason: text(2000).optional() }),
+  /**
+   * Exporte une version **publiée** du compte rendu en HTML autonome (SCR-A5). Sans `targetPath` : copie rangée comme
+   * pièce jointe de la réunion (`CR-<référence>-v<n>.html`, une seule par version). Avec `targetPath` : fichier écrit à
+   * ce chemin, jamais dans l'espace ; un fichier existant n'est remplacé que si `overwrite` (fenêtre d'enregistrement).
+   */
+  'meetings.exportMinutes': z.strictObject({
+    meetingId: idSchema,
+    version: z.number().int().min(1),
+    targetPath: z.string().min(1).max(4096).optional(),
+    overwrite: z.boolean().optional(),
+  }),
 
   /* ---- R-48 : invitations et copies de réunion (branché au lot L4 ; copies remises en L4.4+, lues en L4.8) */
   ...meetingsR48Params,
@@ -438,6 +456,7 @@ export interface MeetingsResults extends MeetingsR48Results {
   'meetings.generateMinutes': MinutesDraft;
   'meetings.saveMinutesDraft': MinutesDraft;
   'meetings.publishMinutes': MinutesVersion;
+  'meetings.exportMinutes': MinutesExport;
 }
 
 export type MeetingsApi = ModuleApi<typeof meetingsParams, MeetingsResults>;

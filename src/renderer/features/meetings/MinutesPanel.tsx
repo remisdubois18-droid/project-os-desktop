@@ -3,13 +3,14 @@
  * publié en version figée ; une correction publiée crée une nouvelle version motivée.
  */
 import { useEffect, useRef, useState } from 'react';
-import type { MeetingDetail, MinutesDraft } from '../../../core/contracts/api/meetings';
+import type { MeetingDetail, MinutesDraft, MinutesVersion } from '../../../core/contracts/api/meetings';
 import { changedSections } from '../../../core/meetings/minutes';
 import { call } from '../../api/client';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, formatDateTime } from '../../components/ui';
 import { clearLocalCopy, readLocalCopy, useRunner, writeLocalCopy, type LocalCopy } from './common';
 import { RecoveredBanner } from './RecoveredBanner';
 import { plural } from '../../components/text';
+import { useToast } from '../../components/toast';
 
 const CHANGE_LABELS = { modified: 'modifiée', added: 'ajoutée', removed: 'retirée' } as const;
 
@@ -174,6 +175,39 @@ function DraftEditor({ detail, draft }: { detail: MeetingDetail; draft: MinutesD
   );
 }
 
+/** Export d'une version publiée (SCR-A5) : copie rangée dans la réunion, ou fichier à un emplacement choisi hors de l'espace (R-41). */
+function VersionExport({ detail, version }: { detail: MeetingDetail; version: MinutesVersion }) {
+  const { run, error, busy } = useRunner();
+  const toast = useToast();
+  const meetingId = detail.meeting.id;
+  const store = () => run(() => call('meetings.exportMinutes', { meetingId, version: version.version }), (r) => `Copie rangée dans la réunion : ${r.fileName}`);
+  const saveAs = async () => {
+    const r = await run(
+      async () => {
+        const target = await call('shell.chooseSaveTarget', {
+          title: `Enregistrer le compte rendu (version ${version.version})`,
+          defaultPath: `CR-${detail.meeting.ref}-v${version.version}.html`,
+          filters: [{ name: 'Page web (HTML)', extensions: ['html'] }],
+        });
+        if (!target) return null;
+        return call('meetings.exportMinutes', { meetingId, version: version.version, targetPath: target.path, overwrite: target.replaceConfirmed });
+      },
+    );
+    if (r) toast.success(`Compte rendu enregistré : ${r.written?.path ?? r.fileName}`);
+  };
+  return (
+    <div className="meetings-version-export">
+      <Button disabled={busy || !detail.editable.content} onClick={() => void store()}>
+        Ranger dans la réunion
+      </Button>{' '}
+      <Button disabled={busy} onClick={() => void saveAs()}>
+        Enregistrer sous…
+      </Button>
+      <ErrorBanner error={error} />
+    </div>
+  );
+}
+
 export function MinutesPanel({ detail }: { detail: MeetingDetail }) {
   const { run, error, busy } = useRunner();
   const draft = detail.minutesDraft;
@@ -225,6 +259,7 @@ export function MinutesPanel({ detail }: { detail: MeetingDetail }) {
                   <p className="meetings-pre">{s.body}</p>
                 </div>
               ))}
+              <VersionExport detail={detail} version={v} />
             </details>
           ))
         )}
