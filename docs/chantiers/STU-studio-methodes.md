@@ -1034,3 +1034,15 @@ Posées par la session STU (outil de question à choix), options recommandées e
   poste, la protection est préventive (aucun parcours d'écran ne modifie aujourd'hui un brouillon ouvert) ; jamais essayé
   par une personne ni sous Windows (O-STU-5). Demande STU-20 (découpage, ligne de `docs/CONTRACTS.md`, signalement de
   `createDraft({from})`).
+- 2026-10-25 05:51Z : message de la coordination : **stu-T4 et stu-T5a intégrées** (`cdee1516`, tête `4e343c4a`) ;
+  `core.0011_method_derivation` figée ; STU-19 confiée à PIL (`pil-PIL-V2`, après `uc08-HIST`). Assemblage fusionné (avance
+  rapide). Le contrat de la grille (C-34) est validé dans son format mais pas encore écrit (G0 d'UC08, corrections D1 à D3,
+  chiffrage du propriétaire) : stu-T2b reste en attente.
+- 2026-10-25 : **moment A de stu-T4-c** (reprise du tableau de bord personnel au passage à une copie, limite de stu-T4) :
+  passage C-3 sur `MigrationPanel.tsx` déjà accordé (STU-7) ; `shell/menu/usePreferences.ts` (U) **non modifié** (lecture et
+  enregistrement par `usePrefs()`, API existante) ; `check-overlaps` : 0 bloquant (mêmes « à examiner ») ; aucune branche non
+  intégrée ne touche `MigrationPanel.tsx`. Choix [P] : la disposition est **copiée** (jamais déplacée : elle sert encore aux
+  autres projets de la méthode d'origine), seulement si la copie n'en a pas déjà une, pour le compte qui fait le passage ;
+  version vue gardée, donc la mention « La méthode a changé… » invite à la revoir ; un échec d'enregistrement est signalé
+  sans annuler le passage. Limite : les autres comptes ne retrouvent pas leur disposition sur la copie.
+
