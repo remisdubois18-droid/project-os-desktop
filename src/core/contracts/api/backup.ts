@@ -90,6 +90,37 @@ export const backupParams = {
   /** Demande l'annulation de l'opération en cours ; rien de partiel n'est conservé. */
   'backup.cancel': noParams,
 
+  /**
+   * Sauvegarde programmée (UC-03, REV-DE-1 ; chantier P8b) : réglage et état **propres à ce poste** (jamais dans l'espace,
+   * ses sauvegardes ni la synchronisation). `backup.scheduleGet` rend le réglage, l'état et le prochain passage.
+   */
+  'backup.scheduleGet': noParams,
+  /**
+   * Règle la sauvegarde programmée de l'espace ouvert : dossier (existant, hors de l'espace), rythme (chaque jour ou chaque
+   * semaine, heure locale), `keep` (garder les N dernières programmées, `null` = tout garder). `password` : écrit **au
+   * coffre du poste seulement** (jamais dans le réglage, le journal ni une réponse) ; obligatoire au premier réglage,
+   * facultatif ensuite (le mot de passe du coffre est conservé). Refusé si le coffre ne peut pas garder le secret (verrouillé,
+   * absent ou « en clair sous risque accepté ») : l'erreur dit quoi faire.
+   */
+  'backup.scheduleSet': z.strictObject({
+    destination: filePath,
+    rhythm: z.discriminatedUnion('kind', [
+      z.strictObject({ kind: z.literal('daily'), time: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/) }),
+      z.strictObject({ kind: z.literal('weekly'), day: z.number().int().min(1).max(7), time: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/) }),
+    ]),
+    keep: z.number().int().min(1).max(99).nullable(),
+    password: backupPassword.optional(),
+  }),
+  /** Retire la programmation de cet espace sur ce poste et son mot de passe du coffre ; aucune sauvegarde déjà écrite n'est touchée. */
+  'backup.scheduleClear': noParams,
+  /**
+   * Lance un passage maintenant (hors échéance). Mêmes règles qu'un passage programmé : une opération longue à la fois,
+   * rotation seulement si N est choisi. Un échec de la sauvegarde elle-même est rendu dans l'état (`lastError`), pas en erreur.
+   */
+  'backup.scheduleRunNow': noParams,
+  /** Fraîcheur de la dernière sauvegarde programmée réussie (bandeau « sauvegarde ancienne »). */
+  'backup.freshness': noParams,
+
   /** Journal de l'espace, filtré et paginé (plus récents d'abord). */
   'backup.auditQuery': z.strictObject({
     ...auditFilters,
@@ -184,6 +215,70 @@ export interface AutomaticBackup {
   encrypted?: boolean;
 }
 
+/** Rythme de la sauvegarde programmée, en heure locale du poste (jours ISO : 1 = lundi … 7 = dimanche). */
+export type ScheduleRhythmView = { kind: 'daily'; time: string } | { kind: 'weekly'; day: number; time: string };
+
+/** Cause d'un échec de passage, pour un message adapté. */
+export type ScheduleFailureKind = 'destination' | 'disk' | 'vault' | 'access' | 'other';
+
+/**
+ * État de la programmation sur ce poste :
+ * `off` aucun réglage · `ready` prête · `vault-locked` coffre verrouillé (rien n'est sauvegardé tant qu'il l'est) ·
+ * `vault-unusable` coffre absent ou « en clair » (le mot de passe ne peut plus être lu) · `other-account` programmée par
+ * un autre compte · `not-allowed` le compte courant n'a pas le droit de sauvegarder · `other-host` réglage fait sur un autre
+ * poste · `moved` espace déplacé ou copié depuis le réglage · `unreadable` réglage illisible, à refaire · `newer`
+ * réglage écrit par une version plus récente du logiciel.
+ */
+export type ScheduleStatus =
+  | 'off'
+  | 'ready'
+  | 'vault-locked'
+  | 'vault-unusable'
+  | 'other-account'
+  | 'not-allowed'
+  | 'other-host'
+  | 'moved'
+  | 'unreadable'
+  | 'newer';
+
+export interface ScheduleView {
+  status: ScheduleStatus;
+  /** Phrase d'explication de l'état, en français, quand il demande une action ou une attente ; `null` si `ready`/`off`. */
+  statusMessage: string | null;
+  settings: { destination: string; rhythm: ScheduleRhythmView; keep: number | null; configuredAt: string } | null;
+  /** Un mot de passe est gardé au coffre pour cet espace (jamais sa valeur) ; `null` : coffre verrouillé, on ne sait pas. */
+  passwordSet: boolean | null;
+  /** État du coffre du poste vu par la programmation. */
+  vault: 'usable' | 'locked' | 'risk-accepted' | 'none';
+  /** Prochaine échéance de rythme (ISO) ; `null` sans réglage. */
+  nextSlotAt: string | null;
+  /** Une sauvegarde est due au prochain passage du minuteur (échéance manquée, nouvelle tentative). */
+  due: boolean;
+  lastSuccessAt: string | null;
+  lastAttemptAt: string | null;
+  lastError: { kind: ScheduleFailureKind; message: string; at: string } | null;
+  failureStreak: number;
+  /** Dernier fichier écrit par la programmation (nom seul). */
+  lastFileName: string | null;
+  /** Le minuteur interne tourne (application de bureau) ; sinon seul « Sauvegarder maintenant » exécute. */
+  automatic: boolean;
+  /** Le dossier est synchronisé par un service de nuage : à dire (jamais un refus). */
+  synced: { service: string; root: string } | null;
+  /** Dossier du PC proposé à la place, ou `null`. */
+  localAlternative: string | null;
+}
+
+export interface BackupFreshness {
+  /** Une sauvegarde programmée est réglée pour cet espace sur ce poste. */
+  configured: boolean;
+  lastSuccessAt: string | null;
+  /** Jours entiers écoulés depuis la dernière réussite (ou depuis le réglage s'il n'y en a pas) ; `null` sans réglage. */
+  daysSince: number | null;
+  thresholdDays: number;
+  /** Faux sans réglage : le bandeau ne s'affiche que pour une programmation voulue. */
+  stale: boolean;
+}
+
 export interface AuditEvent extends HistoryEvent {
   /** Libellé lisible de l'élément concerné (ex. `A-3 « Rédiger »`, nom du projet, `clé@version`). */
   subject: string;
@@ -231,6 +326,11 @@ export interface BackupResults {
   'backup.listAutomatic': AutomaticBackup[];
   'backup.progress': BackupProgress | null;
   'backup.cancel': { cancelled: boolean };
+  'backup.scheduleGet': ScheduleView;
+  'backup.scheduleSet': ScheduleView;
+  'backup.scheduleClear': ScheduleView;
+  'backup.scheduleRunNow': ScheduleView;
+  'backup.freshness': BackupFreshness;
   'backup.auditQuery': AuditPage;
   'backup.auditFacets': AuditFacets;
   /** `replaced` : un fichier existant a été remplacé (remplacement confirmé, R-41). Enveloppe POSENC. */
