@@ -6,7 +6,7 @@ import { useQuery } from '../../api/hooks';
 import { Button, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { BatchEntry } from './BatchReport';
-import { DocumentsImport } from './DocumentsImport';
+import { DocumentsImport, folderImportAllowed } from './DocumentsImport';
 import { ImportWizard } from './ImportWizard';
 
 export function ImportsTab({ ctx }: { ctx: ProjectContext }) {
@@ -18,6 +18,13 @@ export function ImportsTab({ ctx }: { ctx: ProjectContext }) {
   );
   const writable = ctx.project.status === 'active';
   const hasDocuments = typesWithTrait(ctx.method.definition, 'document').length > 0;
+  // Import d'un dossier (SEC-2b, REV-DO-3 e « boutons absents ») : proposé seulement si le compte peut enregistrer le lot
+  // et créer des documents ; droits lus sans trace, relus à chaque changement de compte ou d'espace.
+  const folderAllowed = useQuery(
+    () => (writable && hasDocuments ? folderImportAllowed(ctx.project.id) : Promise.resolve(false)),
+    [ctx.project.id, writable, hasDocuments],
+    (n) => n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'workspace'),
+  ).data === true;
 
   if (mode === 'file') return <ImportWizard fixedProjectId={ctx.project.id} onFinished={() => setMode('list')} />;
   if (mode === 'documents') return <DocumentsImport ctx={ctx} onFinished={() => setMode('list')} />;
@@ -31,7 +38,7 @@ export function ImportsTab({ ctx }: { ctx: ProjectContext }) {
             <Button variant="primary" onClick={() => setMode('file')}>
               Importer un fichier…
             </Button>
-            {hasDocuments && <Button onClick={() => setMode('documents')}>Importer des documents…</Button>}
+            {hasDocuments && folderAllowed && <Button onClick={() => setMode('documents')}>Importer des documents…</Button>}
           </div>
         )}
       </div>

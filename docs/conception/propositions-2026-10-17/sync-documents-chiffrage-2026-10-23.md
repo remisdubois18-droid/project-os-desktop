@@ -7,8 +7,26 @@
 > `sync-documents.md`, qui l'intègre par renvoi : §3.1, §4.4, §6, §3.5 demande 20) ; corrections ci-dessous et dans le
 > texte, marquées « (corrigé le 2026-10-24) ». **Relecture hostile d'architecte** (agent distinct, 2026-10-24, version
 > de `930fc86`) : **refusé** (un majeur B1, mineurs B2 à B4 ; texte complet en annexe de la fiche, après la section
-> 18 ter) ; **corrigé par la v18.3** de la fiche (2026-10-24), marques « (v18.3) » ; **à relire** ; **non validé** ; à
-> livrer à la coordination après cette relecture (fiche, §3.5 demande 20).
+> 18 ter) ; **corrigé par la v18.3** de la fiche (2026-10-24), marques « (v18.3) » ; **relu, approuvé, finitions
+> faites** : relecture hostile d'architecte de la version de `8c6f6b5f` (agent distinct, 2026-10-24 au soir) :
+> **approuvé**, deux minor B'1 et B'2, corrigés par la v18.5 de la fiche, marques « (v18.5) » (texte complet en annexe de
+> la fiche, après la section 18 quinquies) ; **non validé** par le propriétaire ; à livrer à la coordination (fiche,
+> §3.5 demande 20).
+
+**Finitions de la v18.5** (relecture hostile de la version de `8c6f6b5f`, approuvée avec deux minor ; totaux refaits par
+script : `python3 -I <scratchpad>/sd/v18-5/scripts/totaux_v185.py`, qui lit ce document et le §6 de la fiche) :
+- **B'1, T1c comptée alors que livrée puis intégrée** (`bf4ba3da`, dans `9cb46cde`) : T1c à 0 ; socle d'équipe **25 à
+  39** (v18.3 : 32 à 48) ; documents en équipe avant la sortie **77 à 117** (84 à 126) ; D-CH-2 (2), tout D-SD-0 avant
+  la sortie, **124 à 182** (131 à 191) ; **avant la sortie, tout compris : 117,5 à 183,5** (124,5 à 192,5) ; §6 de la
+  fiche : **122 à 178** (129 à 187). Les tranches chiffrées (§8 : 49 à 81,5) ne changent pas ; T1c, prérequis de
+  plusieurs d'entre elles, est faite.
+- **B'2, D-CH-1 dite « seule question qui décide du dépôt de Carla »** alors que ses trois options le comprennent :
+  présentation corrigée (§0, §2.7, §3.4, §7, §8) : le dépôt est **compris dans chaque option** (consigne de la
+  coordination : l'inclure ou dire qu'il en est exclu, `docs/revue/domaine-D-2026-10-20.md:423-424` ; REV-DR-6,
+  REV-DR-10) ; une option sans lui (ses éléments et ses réunions, `-a` et `-b` : 16 à 25 cycles [H]) est écrite pour la
+  coordination, qui peut la proposer (§7).
+- Observation de la relecture (§6, rangée de l'archive) : la ligne 608 du registre ne nomme que `backup/index.ts` et
+  `contracts/api/backup.ts` ; `backup/archive.ts`, en zone SAV, n'a pas de file propre : rangée précisée.
 
 **Corrections de la v18.3** (relecture hostile de la version de `930fc86` ; totaux refaits par script :
 `python3 -I <scratchpad>/sd/v18-3/scripts/totaux.py`, qui lit ce document et le §6 de la fiche) :
@@ -102,19 +120,20 @@ ici : 27 lignes). UC08 chiffre en heures : les deux unités ne s'additionnent pa
   **23 à 37** (dont 4 à 7 pour une part que le propriétaire peut reporter, D-CH-1) ; un jeton par PC : **4 à 6** ;
   hébergements : **6 à 9** ; certificat : **2 à 4** ; PC d'un collègue : **2 à 3,5** (v18.3 : 2 à 3) ; écran Documents :
   **2 à 4**.
-- **Avant la sortie, tout compris** (v18.3, relecture hostile, majeur B1 ; tableau unique au §7, fin) : **124,5 à 192,5
-  cycles** [H] avec les options recommandées (socle d'équipe, documents allégés, écran Documents, serveur qui vérifie tout,
+- **Avant la sortie, tout compris** (v18.3, relecture hostile, majeur B1 ; tableau unique au §7, fin) : **117,5 à 183,5
+  cycles** [H] (v18.5 : T1c intégrée, comptée 0 ; v18.3 : 124,5 à 192,5) avec les options recommandées (socle d'équipe, documents allégés, écran Documents, serveur qui vérifie tout,
   écriture depuis une copie selon D-CH-1, PC d'un collègue, jetons selon D-CH-4, hébergement et certificat selon D-CH-3),
   sans double compte ; après la sortie : **47 à 65**.
 - **Ce qui fait varier le plus** : la forme du contrat de la grille (coordination), la date d'intégration de
   `uc08-LIRE` (UC08), la réutilisation du mécanisme « en attente du point » de T0j pour l'écriture sur une copie, et la
   réponse à D-CH-1 (portée de l'écriture depuis une copie en v1).
-- **Première version allégée des documents en équipe** (REV-EQ-5 (c)) : socle d'équipe 32 à 48, documents allégés et
-  écran Documents 52 à 78 : **84 à 126 cycles** avant la sortie (v18.3 : sans le dépôt de Carla, qui relève de D-CH-1 ;
+- **Première version allégée des documents en équipe** (REV-EQ-5 (c)) : socle d'équipe 25 à 39 (v18.5 : T1c intégrée ;
+  v18.3 : 32 à 48), documents allégés et écran Documents 52 à 78 : **77 à 117 cycles** avant la sortie (v18.3 : 84 à 126 ;
+  sans le dépôt de Carla, qui relève de D-CH-1 ;
   la v18.2 écrivait « 87 à 130, dépôt de Carla compris ») ; après la sortie **47 à 65 cycles** (gros fichiers, modèles
   synchronisés, packs, interface, présence, connecteur de coédition) ; D-SD-0 reste la cible (§4.4).
 - **Décisions du propriétaire repérées** (formulées au §7, **non posées**) : **D-CH-1** portée de « modifier depuis son PC »
-  en v1, **dépôt de Carla compris** (seule question qui le règle, v18.3) ; **D-CH-2** découpe des documents en équipe
+  en v1, **dépôt de Carla compris dans chaque option** (v18.5 ; la v18.3 la disait « seule question qui le règle ») ; **D-CH-2** découpe des documents en équipe
   (sans le dépôt de Carla, v18.3) ; **D-CH-3** façons de démarrer le serveur commun sans le logiciel, à choix multiple
   (v18.3) ; **D-CH-4** qui peut retirer un PC ; **D-CH-5** (v18.3, relecture hostile, minor B4) Carla peut-elle mettre le
   nom d'un autre sur une action qu'elle fait avancer. Plus la validation de ce chiffrage (plan, (e) 4). (v18.2 : « un point
@@ -354,7 +373,8 @@ avant l'acceptation (3 rouge : la copie garderait la valeur refusée).
 
 ### 2.7 Décision du propriétaire
 
-**D-CH-1** (§7) ; c'est la seule question qui décide du dépôt de Carla (`sd-ECRIT-COPIE-c`, v18.3). La lecture « rien
+**D-CH-1** (§7) ; le dépôt de Carla (`sd-ECRIT-COPIE-c`) est compris dans chacune de ses options (v18.5 ; la v18.3
+la disait « seule question qui décide du dépôt de Carla », relecture de la v18.3, minor B'2). La lecture « rien
 n'est appliqué sans le serveur » ne demande pas de question (§0).
 
 ---
@@ -522,10 +542,10 @@ compris est au §7, fin) :
 
 | Bloc | Tranches | Cycles [H] |
 |---|---|---|
-| Socle d'équipe (sert aussi aux réunions, jalons, refus ; non documentaire) | T1c, T1d, T0, T0k, T0p, T0r, T0n, T0j, T0m, T6r | 32–48 |
+| Socle d'équipe (sert aussi aux réunions, jalons, refus ; non documentaire) | T1c (intégrée, 0), T1d, T0, T0k, T0p, T0r, T0n, T0j, T0m, T6r | 25–39 (v18.5 : T1c intégrée ; v18.3 : 32–48) |
 | Documents allégés, avant la sortie (fiche) | `sd-FUITE-PC`, T2, T3, T3v, T3b, T3c, T3e, T5, T8, T10 | 50–74 (v18.3 : `sd-FUITE-PC` 3–5 ; v18.2 : 50–73 ; v1 : 49–72) |
 | Documents allégés, avant la sortie (nouveau) | `sd-DOC-ECRAN` | 2–4 (v18.3 ; v18.2 : 5–9 avec `sd-ECRIT-COPIE-c`) |
-| **Total avant la sortie (documents en équipe)** | | **84–126** (v18.2 : 87–130, dépôt de Carla compris ; v1 : 86–129) |
+| **Total avant la sortie (documents en équipe)** | | **77–117** (v18.5 : T1c à 0 ; v18.3 : 84–126 ; v18.2 : 87–130, dépôt de Carla compris ; v1 : 86–129) |
 | Après la sortie (D-SD-0 reste la cible) | T3d, T4, T4p, T7, T9, T11, T13 | 47–65 |
 
 Ce qu'on attend en différant (limites écrites) : **T3d** — un fichier de plus de 128 Mio reste sur son PC avec un message
@@ -536,8 +556,9 @@ signalées (T3) ; **T13** — pas de connecteur de coédition (il attend aussi l
 **T3e** (sans lui, un espace de plus d'environ 1 Gio de documents ne peut plus accueillir un PC) et **T8** (sans lui, un
 import fait sur un PC n'arrive pas chez les autres) ; **T3b** et **T3c** (avertissement des macros, D-SD-6 ; travail non
 accepté, D-SD-9). **Le dépôt de Carla** (sans lui, REV-DR-6 et REV-DR-10 ne s'appliquent pas aux documents liés : Carla
-devrait passer par un PC qui détient le document, ce que `sd-PC-COLLEGUE` interdit) est réglé par **D-CH-1** (v18.3 :
-c'est la seule question qui en décide ; ses prérequis y sont écrits).
+devrait passer par un PC qui détient le document, ce que `sd-PC-COLLEGUE` interdit) est réglé par **D-CH-1** (v18.3 ;
+v18.5 : il est compris dans chacune de ses options, la v18.3 la disait « la seule question qui en décide » ; ses
+prérequis y sont écrits).
 
 **Décision** : **D-CH-2** (§7), sans le dépôt de Carla (v18.3).
 
@@ -632,16 +653,16 @@ passages inscrits depuis.
 | `src/backend/sync-server/authority.ts` (zone SD) | T6b, T3a intégrées → T0r → T0n → T3 → … (fiche §3.2) ; registre à `34932a51`, l. 602 : `uc08-FIP-a` (`documents/{index,managed}.ts`) et `uc08-FIP-b` (`authority.ts`) « y prennent leur tour, attribution C-3 avec SD […] leur rang est inscrit ici au moment A de chacune » | `sd-SRV-VERIF-b` → `sd-JETON-PC` → (T0r…) ; `sd-SRV-VERIF-c` après la grille ; `sd-ECRIT-COPIE-b` après T0m ; `sd-SRV-VERIF-d` avec ou après T3 ; `uc08-FIP-b` rangée au moment A, une à la fois |
 | `src/backend/sync-server/server.ts`, `core/sync/protocol.ts` | K | `sd-SRV-VERIF-b` (genre de conflit) → `sd-JETON-PC` (routes) |
 | `src/backend/modules/access/service.ts` | registre à `34932a51`, l. 596 : `uc08-FRR` → `uc08-FIP-a` → `uc08-RO-2` → `uc08-T1a` → `uc08-T1c` → `uc08-T1g-n` → `uc08-FIP-b` (si elle touche ce fichier) → `uc08-T2a` ; puis `sd-T4` à son moment A ; **2026-10-23** : après `uc08-RO-2`, `pil-PIL-V` (« fonction unique « lit chaque élément vivant du projet » », port pour REGEN) et la correction de `history.list` (D-SEC-5, attribuée à UC08) « à leur tour » ; `uc08-LIRE` à inscrire (fiche UC08) | aucune tranche chiffrée n'y écrit [P] ; `sd-SRV-VERIF-a` attend `uc08-LIRE` ; la règle de la grille y est posée par UC08 |
-| `src/core/access/catalog.ts`, `tests/unit/access.test.ts` | registre à `34932a51`, l. 594 : `ap-T17` (intégrée) → `sd-T1c` → `uc08-RJ` ; puis « à leur tour » les tranches d'UC08 et d'AP ; **2026-10-23** : `SAV-2`, `sec-SEC-2a-cat` (après `SEC-2a`) et `pil-PIL-CR-2` « à leur tour », dans l'ordre de leur moment A | `sd-JETON-PC`, `sd-CERT`, `sd-HEBERGE` (une ligne chacune) à leur moment A, après le **contrat de la grille** (qui réécrit ce fichier), à leur tour parmi ces tranches |
-| `src/backend/modules/sync/service.ts` | T3a-f (intégrée) → T1c → (T1s) → T0 → … | `sd-PC-COLLEGUE` après T1c (et T1s si elle existe) ; `sd-ECRIT-COPIE-a` après T0j si elle réemploie son schéma |
+| `src/core/access/catalog.ts`, `tests/unit/access.test.ts` | registre à `34932a51`, l. 594 : `ap-T17` (intégrée) → `sd-T1c` (v18.5 : **intégrée** `bf4ba3da`, l. 594 à `9cb46cde`) → `uc08-RJ` ; puis « à leur tour » les tranches d'UC08 et d'AP ; **2026-10-23** : `SAV-2`, `sec-SEC-2a-cat` (après `SEC-2a`) et `pil-PIL-CR-2` « à leur tour », dans l'ordre de leur moment A | `sd-JETON-PC`, `sd-CERT`, `sd-HEBERGE` (une ligne chacune) à leur moment A, après le **contrat de la grille** (qui réécrit ce fichier), à leur tour parmi ces tranches |
+| `src/backend/modules/sync/service.ts` | T3a-f (intégrée) → T1c (intégrée `bf4ba3da`, v18.5) → (T1s) → T0 → … | `sd-PC-COLLEGUE` après T1c (et T1s si elle existe) ; `sd-ECRIT-COPIE-a` après T0j si elle réemploie son schéma |
 | `src/backend/modules/core/handlers.ts` (COORD) | — | `sd-ECRIT-COPIE-a` (branche « copie », C-3) |
-| `src/backend/modules/types.ts`, `src/core/contracts/api/sync.ts` (COORD, commit de contrat) | T1c (contrat `5c63a0f`), T0… | `sd-SRV-VERIF-b`, `sd-JETON-PC`, `sd-ECRIT-COPIE-a`, `-b`, `-d` : un commit de contrat en tête de chacune (§2.12 de la fiche) |
-| `src/backend/modules/documents/service.ts`, `DocumentView.tsx`, `DocumentsTab.tsx` | aucune rangée au registre à `34932a51` (cession demandée, fiche §3.5 demande 13) ; fiche §3.2 : `uc08-REGEN` (poussée `5b62df41`, finitions `-f`) → `sd-FUITE-PC` → `sd-DOC-ECRAN` → T2 → T3 … | inchangé ; `sd-PC-COLLEGUE` (`pathToOpen`, v18.3) après `sd-FUITE-PC` ; `sd-ECRIT-COPIE-c` après T5 |
+| `src/backend/modules/types.ts`, `src/core/contracts/api/sync.ts` (COORD, commit de contrat) | T1c (contrat `5c63a0f`, intégré par `bf4ba3da`), T0… | `sd-SRV-VERIF-b`, `sd-JETON-PC`, `sd-ECRIT-COPIE-a`, `-b`, `-d` : un commit de contrat en tête de chacune (§2.12 de la fiche) |
+| `src/backend/modules/documents/service.ts`, `DocumentView.tsx`, `DocumentsTab.tsx` | aucune rangée au registre à `34932a51` (cession demandée, fiche §3.5 demande 13 ; v18.5 : REGEN intégrée `c0e0344e`, toujours aucune rangée à `9cb46cde`) ; fiche §3.2 : `uc08-REGEN` (poussée `5b62df41`, finitions `-f`) → `sd-FUITE-PC` → `sd-DOC-ECRAN` → T2 → T3 … | inchangé ; `sd-PC-COLLEGUE` (`pathToOpen`, v18.3) après `sd-FUITE-PC` ; `sd-ECRIT-COPIE-c` après T5 |
 | `src/backend/modules/hosting/**`, `HostingPage.tsx`, `point-admin/**`, `deploy/point/**` (zone O, suspendue) | T3d (O) | attribution (demande 19), puis `sd-CERT` → `sd-HEBERGE` ; T3d ensuite |
 | `src/renderer/features/team-setup/**` (zone P) | — | `sd-JETON-PC` (C-3 avec P) |
 | `tests/unit/migrations-frozen.test.ts` (COORD) | une intégration à la fois | entrées de `sd-HEBERGE` (marque « PC réservé ») et `sd-ECRIT-COPIE-a` (table en attente) |
-| `src/backend/modules/sync/recovery-fields.ts` | registre à `34932a51`, l. 598 : `sd-T1c` → `ap-T15` → `ap-T14` (R-INV) ; « les tranches de SD qui y ajoutent leurs champs après `sd-T1c` […] s'inscrivent ici à leur moment A, à leur rang » | v18.3 : **`sd-FUITE-PC`** (une entrée « sans effet répliqué » pour `documents.pathToOpen`, fiche §3.1 (g bis)) après `sd-T1c`, à son rang (fiche §3.5 demande 21) ; `sd-ECRIT-COPIE-a` et `-b` s'y inscrivent si elles classent des méthodes ou des champs de plus |
-| `src/backend/modules/backup/archive.ts`, `backup/index.ts` (zone SAV) | registre à `34932a51`, l. 608 : `SAV-1` → `SAV-1b` → `SAV-2` → … | v18.3 : option « sans données du poste » de l'archive pour `sd-HEBERGE` : tranche de SAV, ou passage C-3 de `sd-HEBERGE` après `SAV-1b` (demande ; §9 point 8) |
+| `src/backend/modules/sync/recovery-fields.ts` | registre à `34932a51`, l. 598 : `sd-T1c` (v18.5 : **intégrée** `bf4ba3da`) → `ap-T15` → `ap-T14` (R-INV) ; « les tranches de SD qui y ajoutent leurs champs après `sd-T1c` […] s'inscrivent ici à leur moment A, à leur rang » | v18.3 : **`sd-FUITE-PC`** (une entrée « sans effet répliqué » pour `documents.pathToOpen`, fiche §3.1 (g bis)) après `sd-T1c`, à son rang (fiche §3.5 demande 21) ; `sd-ECRIT-COPIE-a` et `-b` s'y inscrivent si elles classent des méthodes ou des champs de plus |
+| `src/backend/modules/backup/archive.ts`, `backup/index.ts` (zone SAV) | registre à `34932a51`, l. 608 (qui nomme `backup/index.ts` et `contracts/api/backup.ts` ; v18.5 : `backup/archive.ts`, en zone SAV, n'a pas de file propre au registre) : `SAV-1` → `SAV-1b` → `SAV-2` → … | v18.3 : option « sans données du poste » de l'archive pour `sd-HEBERGE` : tranche de SAV, ou passage C-3 de `sd-HEBERGE` après `SAV-1b` (demande ; §9 point 8) |
 
 **Dépendances avec les autres sessions** : **UC08** — `uc08-LIRE` (prérequis de `sd-SRV-VERIF-a`), `uc08-REGEN` (avant
 `sd-FUITE-PC`), la construction de la grille (prérequis de `sd-SRV-VERIF-c`), `uc08-FIP-b` (rang sur `authority.ts`) ;
@@ -666,8 +687,10 @@ Lignes de fonctions proposées au registre (reprises du §3.4 de la fiche) : `UC
 À présenter par la coordination, après validation de ce chiffrage. Chaque question est écrite pour être lue telle quelle.
 
 **D-CH-1 — Quand on ne voit qu'une partie d'un projet, que peut-on modifier depuis son propre PC dès la première
-version ?** (suite de REV-DR-9, « coût à chiffrer » ; v18.3 : **seule question sur le dépôt de Carla** ; ce qui n'est pas
-retenu vient après la première version)
+version ?** (suite de REV-DR-9, « coût à chiffrer » ; ce qui n'est pas retenu vient après la première version ;
+**v18.5** (relecture de la v18.3, minor B'2) : **le dépôt de Carla est compris dans chaque option** (consigne de la
+coordination : l'inclure ou dire qu'il en est exclu, `docs/revue/domaine-D-2026-10-20.md:423-424` ; REV-DR-6, REV-DR-10) ;
+la v18.3 la disait « seule question sur le dépôt de Carla »)
 - *Exemple* : Carla fait avancer « Relancer le fournisseur » ; Rémi rédige et publie le compte rendu du comité du
   12 mars ; Carla dépose la nouvelle version du devis ; Rémi voudrait aussi créer la réunion d'avril.
 1. **Ses éléments, ses réunions et le dépôt d'un document lié ; créer ou supprimer depuis une copie viendra après la
@@ -683,17 +706,20 @@ retenu vient après la première version)
   (`sd-SRV-VERIF-a`, `-b`, `-d`, 5 à 9, comptés au tableau ci-dessous, bloc « serveur ») et les documents en équipe (T3,
   T3v, T5, comptés dans D-CH-2) ; prérequis hors des documents en équipe : **12 à 20 cycles** ; dépôt et prérequis :
   **15 à 25**.
+- *Sans le dépôt de Carla* (v18.5, pour la coordination ; non proposé tel quel au propriétaire) : ses éléments et ses
+  réunions, le dépôt après la première version (`sd-ECRIT-COPIE-a` et `-b`) : **16 à 25 cycles** [H] ; la coordination
+  peut l'ajouter comme option (4) si elle veut laisser au propriétaire le choix d'exclure le dépôt.
 
 **D-CH-2 — Documents en équipe : que garde-t-on pour la sortie ?** (REV-EQ-5 (c) ; rien n'est retiré sans votre accord ;
-v18.3 : le dépôt de Carla n'est plus dans cette question, c'est D-CH-1 qui le règle)
+v18.3 : le dépôt de Carla n'est plus dans cette question ; v18.5 : il est dans chaque option de D-CH-1)
 - *Exemple* : Léa importe le modèle du CDC sur son PC ; avec la version allégée, Bruno reçoit le CDC généré par Léa,
   l'ouvre et dépose sa version 2, mais il ne peut pas régénérer le CDC sur son propre PC tant que les modèles ne
   voyagent pas.
 1. **Version allégée (recommandé)** : socle d'équipe, documents synchronisés et validation, copie de travail, macros
    signalées, travail non accepté, espaces de plus de 1 Gio, fichier remis à la demande, imports, écran Documents selon les
-   droits. Avant la sortie : **84 à 126 cycles** ; après : gros fichiers, modèles qui voyagent, packs, disposition de
+   droits. Avant la sortie : **77 à 117 cycles** (v18.5 : T1c intégrée ; v18.3 : 84 à 126) ; après : gros fichiers, modèles qui voyagent, packs, disposition de
    l'écran, « Léa modifie ce document », connecteur de coédition (**47 à 65 cycles**).
-2. **Tout D-SD-0 avant la sortie** : **131 à 191 cycles** (fiche, plus l'écran Documents).
+2. **Tout D-SD-0 avant la sortie** : **124 à 182 cycles** (fiche, plus l'écran Documents ; v18.3 : 131 à 191).
 (v18.2, historique : options « dépôt de Carla compris » 87 à 130, « sans le dépôt de Carla » 84 à 125, « tout D-SD-0 »
 134 à 195 ; recouvrement avec D-CH-1 relevé par la relecture hostile, majeur B1.)
 
@@ -739,24 +765,24 @@ avancer sans créer ni supprimer » ; REV-DR-12 (h) : pas de droits par champ)
 
 **Coût « avant la sortie », tout compris, sans double compte** (v18.3 ; relecture hostile, majeur B1 : la v18.2 donnait
 87 à 130, sans les prérequis du dépôt de Carla ni le serveur qui vérifie tout ; sommes refaites par script,
-`<scratchpad>/sd/v18-3/scripts/totaux.py`) :
+`<scratchpad>/sd/v18-3/scripts/totaux.py` ; **v18.5** : T1c, intégrée, comptée 0, `<scratchpad>/sd/v18-5/scripts/totaux_v185.py`) :
 
 | Bloc | Tranches | Réglé par | Option recommandée | Autres options |
 |---|---|---|---|---|
-| Socle d'équipe | T1c, T1d, T0, T0k, T0p, T0r, T0n, T0j, T0m, T6r | décidé (D-SD-0) | 32–48 | — |
+| Socle d'équipe | T1c (intégrée, 0), T1d, T0, T0k, T0p, T0r, T0n, T0j, T0m, T6r | décidé (D-SD-0) | 25–39 (v18.3 : 32–48) | — |
 | Documents en équipe, partie gardée | `sd-FUITE-PC`, T2, T3, T3v, T3b, T3c, T3e, T5, T8, T10, `sd-DOC-ECRAN` | D-CH-2 | (1) 52–78 | (2) tout D-SD-0 : 99–143 |
 | Serveur qui vérifie tout | `sd-SRV-VERIF-a`, `-b`, `-c`, `-d` | décidé (REV-DR-7 « en priorité », REV-DR-8, REV-DO-3 (a)) | 7–13 | — |
-| Écrire depuis sa copie (dépôt de Carla compris) | `sd-ECRIT-COPIE-a`, `-b`, `-c` (et `-d`) | D-CH-1 | (1) 19–30 | (2) 23–37 ; (3) 10–16 |
+| Écrire depuis sa copie (dépôt de Carla compris dans chaque option) | `sd-ECRIT-COPIE-a`, `-b`, `-c` (et `-d`) | D-CH-1 | (1) 19–30 | (2) 23–37 ; (3) 10–16 |
 | PC d'un collègue | `sd-PC-COLLEGUE` | décidé (REV-DR-12 (b)) | 2–3,5 | — |
 | Un jeton par PC | `sd-JETON-PC` | D-CH-4 | (1) 4,5–7 | (2) 4–6 |
 | Hébergements et certificat | `sd-HEBERGE`, `sd-CERT` | D-CH-3 | (1) 8–13 | + (2) : +2 à +3 ; + (3) : +1 |
 | Carla et le nom d'un autre | (dans `sd-SRV-VERIF-c`) | D-CH-5 | (1) 0 | (2) ou (3) : +1 à +2 |
-| **Total avant la sortie** | | | **124,5–192,5** | |
+| **Total avant la sortie** | | | **117,5–183,5** (v18.3 : 124,5–192,5) | |
 | Après la sortie (D-SD-0 reste la cible) | T3d, T4, T4p, T7, T9, T11, T13 | D-CH-2 | 47–65 | (2) : 0 |
 
 Chaque tranche n'est comptée qu'une fois : `sd-FUITE-PC` et `sd-DOC-ECRAN` dans les documents, `sd-ECRIT-COPIE-c` dans
 l'écriture depuis une copie, `sd-SRV-VERIF-d` dans le serveur. Le reste du chantier des documents (§6 de la fiche,
-**129 à 187**) est la somme du socle, des documents gardés sans `sd-DOC-ECRAN` et de l'après-sortie. Hors total :
+**122 à 178** ; v18.3 : 129 à 187) est la somme du socle, des documents gardés sans `sd-DOC-ECRAN` et de l'après-sortie. Hors total :
 `uc08-LIRE` (UC08, en heures), le message de l'assistant (AP), T13m, T1s, la recette Windows et l'essai à deux vrais PC.
 
 ---
@@ -766,14 +792,14 @@ l'écriture depuis une copie, `sd-SRV-VERIF-d` dans le serveur. Le reste du chan
 | Tranche | Cycles bas–haut [H] | Prérequis | Décision propriétaire ? |
 |---|---|---|---|
 | `sd-SRV-VERIF-a` | 3–5 | `uc08-LIRE` intégrée ; validation du chiffrage | non (validation) |
-| `sd-SRV-VERIF-b` | 1–2 | `-a`, T1c ; commit de contrat (COORD) | non |
+| `sd-SRV-VERIF-b` | 1–2 | `-a`, T1c (intégrée) ; commit de contrat (COORD) | non |
 | `sd-SRV-VERIF-c` | 2–4 | contrat et construction de la grille ; `-a` | non |
 | `sd-SRV-VERIF-d` | 1–2 | T3, `uc08-REGEN` | non |
-| `sd-ECRIT-COPIE-a` | 7–11 | `sd-SRV-VERIF-a`, `-b`, T1c, contrat de la grille ; validation du chiffrage | oui : D-CH-1 |
+| `sd-ECRIT-COPIE-a` | 7–11 | `sd-SRV-VERIF-a`, `-b`, T1c (intégrée), contrat de la grille ; validation du chiffrage | oui : D-CH-1 |
 | `sd-ECRIT-COPIE-b` | 9–14 | `-a`, T0m, T0r | oui : D-CH-1 |
-| `sd-ECRIT-COPIE-c` | 3–5 | `-a`, T3, T3v, T5, `sd-SRV-VERIF-d` | oui : D-CH-1 (v18.3 : seule ; la v18.2 ajoutait D-CH-2) |
+| `sd-ECRIT-COPIE-c` | 3–5 | `-a`, T3, T3v, T5, `sd-SRV-VERIF-d` | oui : D-CH-1 (compris dans chacune de ses options, v18.5 ; la v18.2 ajoutait D-CH-2) |
 | `sd-ECRIT-COPIE-d` | 4–7 | `-a`, `-b` | oui : D-CH-1 |
-| `sd-PC-COLLEGUE` | 2–3,5 | T1c (même `sync/service.ts`) ; `sd-FUITE-PC` (`pathToOpen`, v18.3) | non |
+| `sd-PC-COLLEGUE` | 2–3,5 | T1c (intégrée ; même `sync/service.ts`) ; `sd-FUITE-PC` (`pathToOpen`, v18.3) | non |
 | `sd-JETON-PC` | 4–6 | validation du chiffrage ; rang sur `authority.ts` ; C-3 zone P | oui : D-CH-4 |
 | `sd-HEBERGE` | 6–9 | attribution de `hosting/**` (demande 19) ; `sd-CERT` ; SAV (archive sans données du poste : tranche ou passage à demander, §9 point 8) | oui : D-CH-3 |
 | `sd-CERT` | 2–4 | attribution de `hosting/**` | non |
@@ -785,7 +811,8 @@ corrigé le 2026-10-24 : 49 à 80 ; v1 : 48 à 79), dont **46 à 76,5** pour les
 déjà au §6 de la fiche). Selon D-CH-1 (option recommandée), `sd-ECRIT-COPIE-d` (4 à 7) sort de la première version :
 **45 à 74,5** sur 13 lignes (v18.2 : 45 à 73 ; v1 : 44 à 72) ; 42 à 69,5 pour les tranches nouvelles seules. D-CH-3 : l'ajout
 de l'option (2) coûte 2 à 3 cycles, celui de l'option (3), 1 ; l'option 1 de D-CH-4, 0,5 à 1 ; les options (2) et (3)
-de D-CH-5, 1 à 2. **Avant la sortie, tout compris** (options recommandées) : **124,5 à 192,5** (§7, fin). Hors total :
+de D-CH-5, 1 à 2. **Avant la sortie, tout compris** (options recommandées) : **117,5 à 183,5** (§7, fin ; v18.5 : T1c
+à 0 ; v18.3 : 124,5 à 192,5). Hors total :
 `uc08-LIRE` (UC08, chiffrée en heures), le message de l'assistant (AP), la recette Windows et l'essai à deux vrais PC
 (REV-EQ-5 (b), reporté).
 
@@ -794,7 +821,8 @@ Script de contrôle : `python3 -I <scratchpad>/sd/chiffrage/somme.py docs/concep
 2026-10-24 : `python3 -I <scratchpad>/sd/v18-2/scripts/totaux.py <fiche> <ce chiffrage>` (même somme, plus le §6 de la
 fiche et la version allégée recalculée depuis ce §6). **v18.3** : `python3 -I <scratchpad>/sd/v18-3/scripts/totaux.py`
 (lit ce tableau, le §6 de la fiche et le tableau « avant la sortie » du §7 ; recalcule chaque bloc et chaque option et
-les compare au texte).
+les compare au texte). **v18.5** : `python3 -I <scratchpad>/sd/v18-5/scripts/totaux_v185.py` (mêmes lectures, T1c à 0,
+option sans le dépôt de Carla ; tables lues jusqu'à leur fin).
 
 ---
 
