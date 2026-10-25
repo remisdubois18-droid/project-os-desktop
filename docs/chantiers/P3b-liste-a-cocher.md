@@ -8,7 +8,7 @@
 
 ## Mission
 
-RC-14/RC-15. Au lancement, après ouverture d'un espace, si un élément est en retard ou une décision attendue (valeurs de `computeCockpit` via `loadMyWork`, aucune règle nouvelle, projets lisibles seulement), le shell appelle `shell.notifyDesktop {overdue, decisions}` (entiers bornés, aucun texte). Le processus principal compose « N éléments en retard, M décisions attendues » (nombres seulement), émet une `Notification` Électron, une fois par lancement ; clic = fenêtre au premier plan. Réglage « Rappels de bureau » dans `settings.json` (`.default(true)`, ancien fichier relu sans perte), jamais synchronisé. Notification non prise en charge : `{shown:false}`, dit à l'écran. Ni mail, ni service, ni planification, ni modification de `MyWorkPage.tsx`/`data.ts`. Preuve exigée : essai unitaire (texte, entiers, garde par lancement, ancien `settings.json`), essai du contrat/catalogue de droits, e2e Électron avec double injecté (retard → appel unique), typecheck, lint:boundaries. Dire : affichage OS non vérifié.
+RC-14/RC-15. Liste à cocher libre sur une action : des cases (texte, cochée ou non, ordre) rattachées à un objet, ajoutées, cochées, renommées, déplacées et supprimées depuis la fiche de l'action, avec un compteur « cochées / total ». Les cases sont répliquées entre postes (table `checklist_items`, portée projet, patron `meeting_agenda`), tracées au Journal et soumises aux droits d'écriture sur l'action. Aucune règle de statut n'en dépend (une action peut être terminée avec des cases non cochées). Mission appliquée : « Mission CORRIGÉE P3b » de `docs/revue/cadrages/REVUE_P3-RAPPELS.md`. Corrigé par ORCH le 2026-10-25 (le texte d'origine était celui du rappel de bureau, P3a).
 
 Décision par défaut retenue (non bloquante) : table répliquée `checklist_items` (portée projet, patron `meeting_agenda`), plutôt qu'un champ de méthode. P1a est intégrée ; les fichiers partagés ne se modifient qu'en ajout.
 
@@ -40,7 +40,7 @@ Décision par défaut retenue (non bloquante) : table répliquée `checklist_ite
 
 ## Demandes au coordinateur
 
-1. **Corriger le paragraphe « Mission »** de cette fiche (texte de P3a recopié par erreur).
+1. **Corriger le paragraphe « Mission »** de cette fiche (texte de P3a recopié par erreur). *Traité par ORCH le 2026-10-25.*
 2. **Bloc d'interface dans `ItemEditor.tsx`** : `scripts/check-boundaries.mjs` interdit à `features/projects` d'importer un autre module d'interface ; le composant est donc écrit dans `ItemEditor.tsx` (seul point d'accroche attribué) et `src/renderer/features/checklists/` n'existe pas. Si la coordination préfère un point d'extension de fiche (`features/types.ts`), le composant pourra y être déplacé.
 3. **`partial-write.ts` non modifié** : un compte de portée partielle, même désigné sur l'action, ne peut pas cocher (refus par défaut, règle 8). L'ajouter à `DESIGNATED_WRITES` casserait l'essai de listes fermées `tests/unit/acces-lecture-seule-regle.test.ts` (fichier hors attribution) : décision du propriétaire à prendre (une personne désignée sur une action peut-elle cocher ses cases ?).
 
