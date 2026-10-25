@@ -24,7 +24,7 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, extname, join, posix, resolve, sep, win32, type PlatformPath } from 'node:path';
 import { fsErrorMessage, formatBytesFr, isTransientFsError } from '../../../core/backup/errors';
 import { LONG_WORKSPACE_PATH, sqliteSystemCode } from '../../workspace/fs-failure';
-import { requireDataIntegrity, requiredFiles, requireFileInventory, type RequiredFile } from '../../workspace/integrity';
+import { DOCUMENTS_FILES_PREFIX, EXCLUDED_DOCUMENTS_META, documentsFolderOf, requireDataIntegrity, requiredFiles, requireFileInventory, type RequiredFile } from '../../workspace/integrity';
 import {
   BACKUP_FORMAT,
   BACKUP_FORMAT_VERSION,
@@ -265,6 +265,22 @@ export interface CreateArchiveInput {
   publish?: (archive: string, destination: string) => string;
 }
 
+/** Message de sauvegarde : documents du dossier partagé de l'entreprise, absents de l'archive (P4B). */
+export const sharedDocumentsMessage = (n: number): string =>
+  `${n} document${n > 1 ? 's' : ''} non inclus : ${n > 1 ? 'ils sont rangés' : 'il est rangé'} dans le « Dossier des documents » partagé de l’entreprise, à sauvegarder avec ce dossier`;
+
+/** Chemins de documents non inclus, notés dans l'instantané de la base (absent : aucun). */
+function excludedDocuments(db: Db): string[] {
+  const row = db.get<{ value: string }>('SELECT value FROM workspace_meta WHERE key = ?', EXCLUDED_DOCUMENTS_META);
+  if (!row) return [];
+  try {
+    const parsed: unknown = JSON.parse(row.value);
+    return Array.isArray(parsed) ? parsed.filter((p): p is string => typeof p === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
 /** Propositions numérotées essayées au plus pour un nom réservé. */
 export const RESERVED_NAME_TRIES = 100;
 
@@ -355,11 +371,27 @@ function* createSteps(input: CreateArchiveInput, ctl?: RunControl): Generator<vo
     let migrations: { id: string; module: string }[];
     let summary: BackupSummary;
     let required: RequiredFile[];
+    // Documents rangés dans le dossier partagé de l'entreprise (P4B) : sauvegardés par l'entreprise, non inclus ici.
+    // Leurs chemins sont notés dans l'instantané (empreinte du manifeste) pour que la restauration sache ce qui manque.
+    const sharedFolder = documentsFolderOf(input.db);
+    const marking = new SqliteDb(snapshot);
+    try {
+      // Sans dossier réglé, une note héritée d'une restauration ne doit pas survivre : tout est dans l'archive.
+      const shared = sharedFolder === null ? [] : [...new Set(requiredFiles(marking).filter((f) => f.path.startsWith(DOCUMENTS_FILES_PREFIX) && f.table.startsWith('document_')).map((f) => f.path))].sort();
+      if (shared.length > 0) {
+        marking.run('INSERT OR REPLACE INTO workspace_meta (key, value) VALUES (?, ?)', EXCLUDED_DOCUMENTS_META, JSON.stringify(shared));
+        progress(sharedDocumentsMessage(shared.length), 0, 0, null);
+      } else {
+        marking.run('DELETE FROM workspace_meta WHERE key = ?', EXCLUDED_DOCUMENTS_META);
+      }
+    } finally {
+      marking.close();
+    }
     const snap = new SqliteDb(snapshot, { readOnly: true });
     try {
       quickCheck(snap);
       requireDataIntegrity(snap);
-      required = requiredFiles(snap);
+      required = requiredFiles(snap, sharedFolder !== null);
       meta = readMeta(snap);
       migrations = readMigrations(snap);
       summary = summarize(snap, files.length);
@@ -505,6 +537,11 @@ export interface VerifyOptions {
   password?: string | undefined;
   /** Résout la clé d'espace d'une sauvegarde automatique depuis le coffre (`null` : absente). */
   resolveKey?: ((keyId: string) => string | null | Promise<string | null>) | undefined;
+  /**
+   * Dossier des documents réglé sur ce poste pour un espace (P4B). Restauration (`extractTo`) d'une sauvegarde dont des
+   * documents sont dans le dossier partagé : refusée sans ce réglage (absent = aucun réglage).
+   */
+  documentsFolderOf?: ((workspaceId: string) => string | null) | undefined;
 }
 
 export interface VerifiedArchive {
@@ -513,6 +550,8 @@ export interface VerifiedArchive {
   encrypted: boolean;
   migrationsToApply: string[];
   checks: string[];
+  /** Documents du dossier partagé de l'entreprise, non inclus dans l'archive (P4B). */
+  sharedDocuments: number;
 }
 
 /**
@@ -716,6 +755,7 @@ async function verifyArchiveContent(reader: StreamZipReader, encrypted: boolean,
     throw invalid('La base de données contenue dans la sauvegarde est illisible.', { message: errMessage(e) });
   }
   let migrationsToApply: string[] = [];
+  let sharedDocuments = 0;
   try {
     try {
       quickCheck(db);
@@ -724,8 +764,18 @@ async function verifyArchiveContent(reader: StreamZipReader, encrypted: boolean,
     }
     checks.push('Base de données intègre (quick_check).');
     requireDataIntegrity(db);
-    requireFileInventory(requiredFiles(db), new Map(actual.map((entry) => [entry.path, entry])));
+    const shared = excludedDocuments(db);
+    sharedDocuments = shared.length;
+    if (shared.length > 0 && opts.extractTo && !opts.documentsFolderOf?.(manifest.workspace.id)) {
+      throw new PosError(
+        'VALIDATION',
+        `Cette sauvegarde ne contient pas ${shared.length} document${shared.length > 1 ? 's' : ''} : ${shared.length > 1 ? 'ils sont rangés' : 'il est rangé'} dans le « Dossier des documents » partagé de l’entreprise. Réglez d’abord le « Dossier des documents » de cet espace sur ce poste, puis recommencez la restauration. Rien n’a été restauré.`,
+        { documents: shared.length, setting: 'Dossier des documents' },
+      );
+    }
+    requireFileInventory(requiredFiles(db, new Set(shared)), new Map(actual.map((entry) => [entry.path, entry])));
     checks.push('Clés étrangères, JSON du noyau et fichiers locaux conservés cohérents avec la base.');
+    if (shared.length > 0) checks.push(`${sharedDocumentsMessage(shared.length)}. La restauration demande que ce poste ait réglé le « Dossier des documents ».`);
     const meta = readMeta(db);
     if (meta.id !== manifest.workspace.id) throw invalid('La base de données ne correspond pas à l’espace décrit par la sauvegarde.');
     const applied = readMigrations(db).map((m) => m.id);
@@ -757,7 +807,7 @@ async function verifyArchiveContent(reader: StreamZipReader, encrypted: boolean,
   } finally {
     db.close();
   }
-  return { manifest, encrypted, migrationsToApply, checks };
+  return { manifest, encrypted, migrationsToApply, checks, sharedDocuments };
 }
 
 /** Vérification complète sans rien modifier (extraction de contrôle de la base dans le dossier temporaire du système). */
@@ -852,6 +902,7 @@ export async function restoreArchive(
   ctl?: RunControl,
   copy?: RestoreCopy,
   decrypt?: { password?: string; resolveKey?: (keyId: string) => string | null | Promise<string | null> },
+  documentsFolderOf?: (workspaceId: string) => string | null,
 ): Promise<RestoredArchive> {
   const target = resolve(directoryInput);
   if (existsSync(target)) {
@@ -881,9 +932,13 @@ export async function restoreArchive(
       ctl,
       ...(decrypt?.password !== undefined ? { password: decrypt.password } : {}),
       ...(decrypt?.resolveKey !== undefined ? { resolveKey: decrypt.resolveKey } : {}),
+      documentsFolderOf,
     });
     throwIfAborted(ctl);
     const { manifest } = verified;
+    if (copy && verified.sharedDocuments > 0) {
+      throw new PosError('VALIDATION', 'Cette sauvegarde ne contient pas les documents rangés dans le « Dossier des documents » partagé de l’entreprise : une copie (nouvel espace) ne peut pas les retrouver. Restaurez sans créer de copie. Rien n’a été restauré.', { documents: verified.sharedDocuments });
+    }
     let workspace = { id: manifest.workspace.id, name: manifest.workspace.name };
     if (copy) {
       ctl?.onProgress?.({ phase: 'Création de la copie', doneBytes: 0, totalBytes: 0, currentEntry: null });

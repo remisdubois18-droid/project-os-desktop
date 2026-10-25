@@ -10,6 +10,7 @@ import { DOCUMENT_REVIEW_COLUMN, documentReviewCell } from '../../../core/docume
 import type { BackendModule, Handlers, ModuleContext } from '../types';
 import { resolveDocumentsAccessTarget } from './access';
 import { documentsMigrations } from './migrations';
+import { changeFolder, checkFolderAtOpen, folderState } from './folder';
 import { exportView } from './export-view';
 import { converterStatus } from './converter';
 import { conversionNote, exportPdf, PreviewStore, previewFileText, previewPdf, withImportableSource, withPublisherText } from './conversions';
@@ -196,6 +197,33 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
     'documents.setArchived': (p) => d().setArchived(p.documentId, p.archived),
     'documents.divergences': (p) => d().divergences(p.documentId, p.versionId),
     'documents.applyDivergence': (p) => d().applyDivergence(p.documentId, p.versionId, p.key),
+    // « Dossier des documents » de ce poste (P4B) : réglage hors espace (`app/settings.ts`), clé = identifiant d'espace.
+    'documents.getFolder': () => folderState(ctx.requireSession().db),
+    'documents.checkFolder': (p) => folderState(ctx.requireSession().db, p.folder),
+    'documents.setFolder': async (p) => {
+      const s = ctx.requireSession();
+      const change = await changeFolder({
+        db: s.db,
+        workspaceDir: s.info.directory,
+        folder: p.folder,
+        store: (folder) =>
+          ctx.app.settings.update((draft) => {
+            if (folder === null) delete draft.documentsFolders[s.info.id];
+            else draft.documentsFolders[s.info.id] = folder;
+          }),
+      });
+      // Le chemin est propre au poste : la trace n'en porte pas (le journal de l'espace peut être partagé).
+      s.tx(() =>
+        s.record({
+          projectId: null,
+          entityKind: 'workspace',
+          entityId: s.info.id,
+          action: 'documents.folder.changed',
+          data: { summary: p.folder === null ? 'Dossier des documents retiré sur un poste : les documents sont dans l’espace' : 'Dossier des documents réglé sur un poste : les documents sont rangés hors de l’espace', copied: change.copied },
+        }),
+      );
+      return change;
+    },
   };
 }
 
@@ -232,4 +260,6 @@ export const documentsModule: BackendModule = {
     { table: 'document_templates', idColumn: 'id', dir: 'documents/modeles' },
   ],
   createHandlers: createDocumentsHandlers,
+  // Contrôle du « Dossier des documents » à l'ouverture (P4B) : informatif, l'espace s'ouvre même si le dossier est injoignable.
+  onSessionOpen: (session) => void checkFolderAtOpen(session.db),
 };
