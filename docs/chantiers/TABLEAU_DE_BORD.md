@@ -109,3 +109,9 @@ Point ouvert pour le propriétaire : droits de la condition « objets liés » (
 ## Vague 2 terminée, A2 lancée (2026-10-25, ~12:55Z)
 
 SCR-A4 (0,60 $) et SCR-A1b (1,03 $) livrées et fusionnées dans `claude/scr-integration`. Vérifié par ORCH : typecheck propre, lint:boundaries conforme, 13 fichiers d'essais ciblés, 110 essais verts (suite complète non lancée). Points ouverts de A1b : `format.ts` à traiter par UC10 (non fait, hors fichiers attribués). SCR-A2 lancée (contrôles de clôture + brouillon automatique) ; SCR-A5 (export) à suivre après intégration de A2.
+
+## A2 intégrée, A5 lancée (2026-10-25, ~13:08Z)
+
+SCR-A2 (0,92 $) livrée et fusionnée dans `claude/scr-integration`. Vérifié par ORCH : typecheck propre, lint:boundaries conforme, 68 essais ciblés verts.
+**Écart avec la décision D3** : la clôture est contrôlée (présences non qualifiées, dérogation possible), mais le brouillon n'est **pas** encore généré par le serveur à la clôture : il se génère à l'ouverture de l'onglet compte rendu d'une réunion tenue (palliatif écran, une fois). Cause : la transition « tenue » est `items.transition` (noyau) et il n'y a aucun crochet après transition ; la session a refusé de contourner par `filterApiResult` (écriture non répliquée, doublons possibles entre postes). Suite proposée **SCR-A2b** : crochet générique `afterItemTransition` dans le noyau (`items.ts`, `modules/types.ts`), à lancer après A5 (même fichier `meetings/index.ts` et `MinutesPanel.tsx`). Point d'attention : une clôture rejouée depuis un autre poste est refusée si les présences y sont encore inconnues.
+SCR-A5 (export : pièce jointe + chemin choisi) lancée.

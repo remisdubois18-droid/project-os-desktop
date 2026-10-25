@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/scr-a5-export` (depuis `claude/scr-integration` après fusion de SCR-A2)
 - **UC** : UC-32, UC-23, UC-25
-- **État** : à lancer par ORCH après intégration de SCR-A2
+- **État** : actif — lancé le 2026-10-25 par ORCH
 - **Source** : `docs/revue/ESSAI_SEANCE_CR_2026-10-25.md` point 4 et A5 (le Word/PDF de PIL est mis de côté ; DOCX reporté).
 - **Estimation** [H] : 100-150 lignes, 2-3 h.
 
@@ -32,7 +32,7 @@ Hors périmètre : DOCX/PDF (reporté), migration de marquage des pièces géné
 
 ## Journal
 
-(à compléter au lancement)
+2026-10-25 — Fiche lancée par ORCH (moment A ; A2 intégrée et vérifiée : typecheck, lint:boundaries, 68 essais ciblés).
 
 ## Demandes au coordinateur
 
