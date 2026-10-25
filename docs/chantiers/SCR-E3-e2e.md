@@ -19,6 +19,7 @@
 ## Journal
 
 2026-10-25 — Fiche écrite par ORCH (moment A).
+2026-10-25 — SCR-E3 : essai `scr-seance-compte-rendu.spec.ts` écrit et vert (3 passages) ; rapport `docs/revue/E2E_SEANCE_2026-10-25.md` (2 défauts mineurs, limites). Aucun fichier de `src/` modifié.
 
 ## Demandes au coordinateur
 
