@@ -96,6 +96,9 @@ const V3: [string, ConnectorLabelInput][] = [
   ['(ac) recette humaine au mois d’un chiffre hors fichier Office', testEntry({ verification: { ...COMPLETE, humanRecipe: { date: '2026-1-05', by: RECIPE.by } } })],
   ['(ad) recette humaine au jour d’un chiffre hors fichier Office', testEntry({ verification: { ...COMPLETE, humanRecipe: { date: '2026-11-5', by: RECIPE.by } } })],
   ['(ae) recette humaine à l’année de cinq chiffres hors fichier Office', testEntry({ verification: { ...COMPLETE, humanRecipe: { date: '20260-11-05', by: RECIPE.by } } })],
+  // Relecture de cf-CF-V2, M1 : trois chiffres au mois ou à l'année (défauts X1, X2).
+  ['(af) date au mois de trois chiffres', testEntry({ verification: { ...COMPLETE, date: '2026-011-02' } })],
+  ['(ag) date à l’année de trois chiffres', testEntry({ verification: { ...COMPLETE, date: '202-11-02' } })],
 ];
 // V-4
 const SHEET = versionEntry('file-spreadsheet');
