@@ -799,6 +799,15 @@ describe('relevé C : écritures de Rémi (lit et écrit le type réunion)', () 
     expect(await w.a.call('meetings.removeParticipant', { id: part.id })).toBeNull();
     let m = await w.a.call('items.get', { id: meetingId });
     m = await w.a.call('items.update', { id: meetingId, rev: m.rev, fields: { lieu: 'Salle 2' } });
+    // Le contrôle de clôture (SCR-A2) refuse `tenue` tant qu'une présence est inconnue : refus attendu, rien n'est écrit.
+    const refused = await failure(w.a.call('items.transition', { id: meetingId, rev: m.rev, to: 'tenue' }));
+    expect(refused.message).toContain('présence');
+    // Présences qualifiées par Rémi lui-même (même droit d'écriture sur les participants) : la clôture est alors acceptée.
+    const detail = await w.a.call('meetings.get', { meetingId });
+    for (const p of detail.participants.filter((x) => x.attendance === 'unknown')) {
+      await w.a.call('meetings.updateParticipant', { id: p.id, attendance: 'present' });
+    }
+    m = await w.a.call('items.get', { id: meetingId });
     m = await w.a.call('items.transition', { id: meetingId, rev: m.rev, to: 'tenue' });
     m = await w.a.call('items.transition', { id: meetingId, rev: m.rev, to: 'planifiee' });
     m = await w.a.call('items.delete', { id: meetingId, rev: m.rev });
@@ -901,6 +910,8 @@ const CHANNELS: Record<string, 'detail' | 'proposal' | 'preparation' | 'alerts' 
   'meetings.generateMinutes': 'minutes',
   'meetings.saveMinutesDraft': 'minutes',
   'meetings.publishMinutes': 'minutes',
+  // Lecture du compte rendu publié (catalogue : lecture, droit `meetings`, portée item('meetingId')).
+  'meetings.exportMinutes': 'minutes',
   'proposals.create': 'rattachement',
   'proposals.accept': 'rattachement',
   'proposals.reject': 'rattachement',
