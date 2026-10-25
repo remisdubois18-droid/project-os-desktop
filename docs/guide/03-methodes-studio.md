@@ -14,6 +14,7 @@ Cas d’usage : UC-07 à UC-14. [Retour au sommaire](README.md)
 | Packs d’éléments (workflows, formulaires) — UC-13 | Vérifié sous Linux (e2e `packs.spec.ts`) ; dernière relance levée selon `STATUS.md` (« relance 5 intégrée le 2026-09-30 (levée) ») ; **limites** : « aucune e2e n’installe une vraie extension qui apporte un pack (MC11-G-3) » ; « chemin absolu du fichier encore écrit dans l’historique d’un import fait par la personne (MC11-G-2, relance de G) » |
 | Blocs de modules Risques, Budget, Réunions | Vérifié sous Linux (e2e `studio-2.spec.ts`) |
 | Migration d’un projet vers une nouvelle version — UC-14 | Vérifié sous Linux (e2e `migration.spec.ts`) |
+| Passage d’un projet à une copie de sa méthode — UC-14 (stu-T4) | Branche STU, non intégrée ; e2e `stu-migration-copie.spec.ts` sous Linux |
 | Garde de sortie du Studio (brouillon modifié : confirmation avant de quitter, nouveau clic sur **Méthodes** = retour au catalogue) | `STATUS.md`, paragraphe sur l’ergonomie : « Studio branché sur la garde de sortie … non vérifié sous Windows » |
 
 Une **méthode** décrit ce que contient un projet : types d’éléments (actions, décisions, risques…), champs,
@@ -182,3 +183,18 @@ faire correspondre, valeurs perdues à confirmer, usages retirés (les élément
 
 **Migrer vers la version …** applique la migration, avec un instantané. **Annuler la migration** revient en arrière
 tant que le projet n’a pas été modifié depuis.
+
+### Passer à une copie de sa méthode
+
+> Chantier STU, tranche stu-T4 : sur la branche du chantier, non intégrée. Essais automatiques sous Linux
+> (`stu-migration-copie`) ; jamais essayé par une personne ni sous Windows.
+
+Un projet peut passer à une **copie** de sa méthode faite dans l’espace (par exemple une copie de la Méthode simple
+retouchée pour votre organisation). Dans **Fiche projet**, la section **Changer pour une copie de cette méthode** liste
+les copies qui en descendent, même par copies successives ; **Examiner le passage à « … »** montre le même impact
+qu’une migration, puis **Passer à « … »** l’applique. Les éléments, leurs valeurs et leur historique sont gardés ;
+l’historique des migrations nomme les deux méthodes. **Annuler la migration** rend la méthode, la version et la phase
+d’origine tant que rien n’a changé. Un projet ne passe jamais à une méthode sans lien avec la sienne, ni de la copie
+vers la méthode d’origine autrement que par cette annulation. Limites : les modèles de documents de l’ancienne méthode
+ne servent plus au projet (l’écran le dit) ; une copie importée d’un autre espace n’est pas proposée ; en équipe, le
+point de synchronisation doit être mis à jour avant les postes.

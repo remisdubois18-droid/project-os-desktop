@@ -938,3 +938,17 @@ Posées par la session STU (outil de question à choix), options recommandées e
   6 112 réussis ; 7 échecs du lecteur ONE (environnement). E2e `migration`, `phases`, `module-data`, `opening-progress`,
   `finance-capacity-unit`, `sync-capacites` : 11/11. Ligne de `docs/CONTRACTS.md` proposée plus haut (révisée). O-STU-13 à décider
   avec SD avant l'intégration de stu-T4.
+- 2026-10-25 : **stu-T4 construite** (moment A du 2026-10-25, STU-18 accepté). Noyau : migration `core.0011_method_derivation`
+  (réservée) ; filiation écrite à la copie et héritée par une nouvelle version (`methods.ts`, `ancestorsOf`) ; `toKey` traité par
+  `project-migration.ts` (plan, migration, annulation qui rend clé, version et phase, état des phases resynchronisé) ; garde de
+  stu-C2 retirée (`handlers.ts`). Écran : `MigrationPanel.tsx` (passage C-3, zone U) : « Changer pour une copie de cette
+  méthode », dialogue qui nomme la méthode et avertit pour les modèles de documents, historique avec les deux méthodes. Guide :
+  page 03 (tour accordé). Essais : `tests/integration/stu-migration-copie.test.ts` (4, dont équipe : lignes identiques sur A, B et
+  le point), `tests/unit/stu-migration-0011.test.ts` (rattrapage, joker « _ », immuabilité, migrations existantes),
+  `tests/e2e/stu-migration-copie.spec.ts` ; `migration.spec.ts` vert. **Limites** : droit « voir tout le projet » non appliqué
+  (PIL-V, D-SEC-4 ; accepté) ; modèles de documents de l'ancienne méthode inutilisables après le passage (STU-5 b chez SD : la
+  tranche n'est pas déclarée finie sans sa réponse) ; tableau de bord personnel non reporté vers la nouvelle clé
+  (`usePreferences.ts` non modifié : à faire avec U) ; copie importée d'un autre espace non proposée (O-STU-7) ; poste plus
+  ancien que le point (O-STU-13) ; rattrapage de la filiation impossible sur un journal tronqué ou réduit (O-STU-2 ; avis de SD
+  demandé).
+
