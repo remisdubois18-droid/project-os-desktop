@@ -856,3 +856,9 @@ Posées par la session STU (outil de question à choix), options recommandées e
   (method.ts, bloc modules.starter) manque toujours (STU-15 (3)).
 - 2026-10-25 : relecture hostile du code de stu-T6 (agent Opus 5.5, high, lecture seule) : approuvable après corrections ; suites au §10.
 
+- 2026-10-25 : **stu-T6 livrée sur la branche** (commits `12420855`, `c2b1fe87` et ce commit de livraison). REV-ST-3 d (UC-13) :
+  méthode importée depuis un fichier partagée en équipe. Fichiers : `contracts/api/studio.ts` (champ facultatif `definition`,
+  ligne de `docs/CONTRACTS.md` proposée plus haut), `backend/modules/studio/packs.ts`, `features/studio/PackDialogs.tsx` ; essais
+  `tests/integration/stu-partage-import.test.ts` (5) et `tests/e2e/stu-partage-import.spec.ts` (écran réel, puis envoi au point ;
+  échoue avec l'ancien écran, vérifié) ; `studio.spec.ts` vert. `npm run check` : conformes ; 6 105 réussis ; 7 échecs du lecteur
+  ONE (environnement). Limites : §4 stu-T6. Jamais essayé par une personne ni sous Windows (O-STU-5).
