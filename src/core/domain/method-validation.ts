@@ -16,7 +16,7 @@ import { COMPUTABLE_TYPES, expressionFields, formulaOrder } from './expressions'
 import { normalizeFieldValue } from './fields';
 import { isModuleColumn, moduleColumns } from './view-columns';
 import { checkDashboard } from './dashboard';
-import type { Expression } from '../contracts/method';
+import type { Condition, Expression, LinkedCondition } from '../contracts/method';
 
 export type MethodValidation =
   | { ok: true; definition: MethodDefinition; issues: [] }
@@ -110,6 +110,79 @@ function lookups(expr: Expression): Extract<Expression, { op: 'lookup' }>[] {
   }
 }
 
+/** Clé de la méthode d'essai où `packs/format.ts` contrôle un élément de pack isolé. */
+const PACK_PROBE_KEY = 'pack.essai';
+
+/** Conditions `linked` d'une condition (en descendant dans all / any / not). */
+function linkedIn(c: Condition): LinkedCondition[] {
+  switch (c.op) {
+    case 'linked':
+      return [c];
+    case 'all':
+    case 'any':
+      return c.conditions.flatMap(linkedIn);
+    case 'not':
+      return linkedIn(c.condition);
+    default:
+      return [];
+  }
+}
+
+/** Conditions portées par une expression (`if`), à n'importe quelle profondeur. */
+function expressionConditions(e: Expression): Condition[] {
+  if ('value' in e || !('op' in e)) return [];
+  switch (e.op) {
+    case 'round':
+      return expressionConditions(e.arg);
+    case 'days_between':
+      return [...expressionConditions(e.from), ...expressionConditions(e.to)];
+    case 'add_days':
+      return [...expressionConditions(e.date), ...expressionConditions(e.days)];
+    case 'if':
+      return [e.condition, ...expressionConditions(e.then), ...expressionConditions(e.else)];
+    case 'lookup':
+      return [];
+    default:
+      return e.args.flatMap(expressionConditions);
+  }
+}
+
+/** La condition « objets liés » n'est évaluée qu'à la transition d'un objet existant : ailleurs elle échouerait toujours. */
+function forbidLinked(conds: Condition[], where: string, path: string, issues: Issue[]) {
+  if (conds.some((c) => linkedIn(c).length > 0)) {
+    issues.push({ path, message: `La condition sur les objets liés ne peut pas servir dans ${where} : elle n’est évaluable que dans les conditions d’une transition.` });
+  }
+}
+
+/** Type, lien ou champ de référence, états : tout ce que cite une condition `linked` de transition doit exister. */
+function checkLinked(c: LinkedCondition, def: MethodDefinition, path: string, issues: Issue[]) {
+  // Un élément de pack est contrôlé seul (`packs/format.ts`, méthode d'essai) : le type lié y est absent par construction.
+  // Les citations sont vérifiées à l'insertion dans un brouillon réel (`insertWorkflow` → validation complète).
+  if (def.key === PACK_PROBE_KEY) return;
+  const type = def.objectTypes.find((t) => t.key === c.typeKey);
+  if (!type) {
+    issues.push({ path, message: `La condition sur les objets liés cite un type inconnu : ${c.typeKey}.` });
+    return;
+  }
+  if ('reference' in c.via) {
+    const key = c.via.reference;
+    const f = type.fields.find((x) => x.key === key);
+    if (!f) issues.push({ path, message: `La condition sur les objets liés cite un champ absent du type « ${type.label} » : ${key}.` });
+    else if (f.type !== 'reference') issues.push({ path, message: `La condition sur les objets liés exige un champ de type référence : « ${f.label} » n’en est pas un.` });
+  }
+  const workflow = def.workflows.find((w) => w.key === type.workflow);
+  if (c.states?.length) {
+    if (!workflow) issues.push({ path, message: `La condition sur les objets liés cite des états, mais le type « ${type.label} » n’a pas de workflow.` });
+    else for (const k of c.states) if (!workflow.states.some((s) => s.key === k)) issues.push({ path, message: `La condition sur les objets liés cite un état inconnu du type « ${type.label} » : ${k}.` });
+  }
+  if (c.require === 'filled' && !['title', 'state', 'category'].includes(c.field) && !type.fields.some((x) => x.key === c.field)) {
+    issues.push({ path, message: `La condition sur les objets liés cite un champ absent du type « ${type.label} » : ${c.field}.` });
+  }
+  if (c.require === 'min' && !(Number.isInteger(c.count) && c.count >= 1)) {
+    issues.push({ path, message: 'La condition sur les objets liés doit demander au moins 1 objet.' });
+  }
+}
+
 function checkFormula(formula: Expression, f: FieldDef, fields: FieldDef[], path: string, issues: Issue[]) {
   if (!COMPUTABLE_TYPES.includes(f.type)) issues.push({ path, message: `Un champ de type « ${f.type} » ne peut pas être calculé (« ${f.label} »).` });
   if (f.required) issues.push({ path, message: `Un champ calculé ne peut pas être obligatoire (« ${f.label} »).` });
@@ -119,6 +192,7 @@ function checkFormula(formula: Expression, f: FieldDef, fields: FieldDef[], path
     if (ref === f.key) issues.push({ path, message: `Le champ « ${f.label} » ne peut pas se calculer à partir de lui-même.` });
     else if (!known.has(ref)) issues.push({ path, message: `La formule de « ${f.label} » utilise un champ inconnu : ${ref}.` });
   }
+  forbidLinked(expressionConditions(formula), `la formule de « ${f.label} »`, path, issues);
   for (const l of lookups(formula)) {
     const target = fields.find((x) => x.key === l.field);
     if (!target) continue;
@@ -164,6 +238,7 @@ function checkType(t: ObjectTypeDef, i: number, def: MethodDefinition, typeKeys:
   for (const d of duplicates(rules.map((r) => r.key))) issues.push({ path: `${p}.rules`, message: `Contrôle en double : ${d}.` });
   const known = new Set(['title', 'state', ...t.fields.map((f) => f.key)]);
   rules.forEach((r, j) => {
+    forbidLinked([r.condition], `le contrôle « ${r.key} »`, `${p}.rules[${j}]`, issues);
     for (const field of conditionFields(r.condition)) {
       if (!known.has(field)) issues.push({ path: `${p}.rules[${j}]`, message: `Le contrôle « ${r.key} » utilise un champ inconnu : ${field}.` });
     }
@@ -216,6 +291,7 @@ function crossCheck(def: MethodDefinition): Issue[] {
       const scope = t.typeKeys ? users.filter((u) => t.typeKeys!.includes(u.key)) : users;
       const knownFields = new Set(['title', 'state', 'category', ...scope.flatMap((u) => u.fields.map((f) => f.key))]);
       for (const c of t.conditions ?? []) {
+        for (const l of linkedIn(c)) checkLinked(l, def, `${tp}.conditions`, issues);
         for (const field of conditionFields(c)) {
           if (!knownFields.has(field)) issues.push({ path: `${tp}.conditions`, message: `La condition utilise un champ inconnu : ${field}.` });
         }
@@ -226,6 +302,7 @@ function crossCheck(def: MethodDefinition): Issue[] {
   const checkMilestone = (m: MethodDefinition['closure'], path: string) => {
     (m?.checks ?? []).forEach((c, j) => {
       const cp = `${path}.checks[${j}]`;
+      forbidLinked(c.condition ? [c.condition] : [], `le prérequis « ${c.message} »`, cp, issues);
       if (c.kind === 'project') {
         const known = new Set(['title', ...def.projectFields.map((f) => f.key)]);
         for (const f of conditionFields(c.condition)) if (!known.has(f)) issues.push({ path: cp, message: `Le prérequis « ${c.message} » utilise un champ projet inconnu : ${f}.` });
