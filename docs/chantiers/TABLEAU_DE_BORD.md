@@ -165,3 +165,7 @@ Suite : SCR-F1 lancée (mise à jour de l'essai d'accès, test seulement). Le re
 ## S1 et F1 intégrées (2026-10-25, ~16:50Z)
 
 SCR-S1 (1,12 $) saisie rapide d'un objet en séance, champs affichés au compte rendu, panneau console ; SCR-F1 (0,31 $) essai d'accès corrigé (34/34 selon la session). Fusionnées dans `claude/scr-integration`. Vérifié par ORCH : typecheck propre, lint:boundaries conforme, `check-overlaps --statique` : aucun chevauchement trouvé. Limite signalée par S1 : **écrans non essayés à la main** (boîte de saisie, Précédent/Suivant, minuteur, case « champs », rendu CSS). Suite complète finale lancée par ORCH.
+
+## Vague 5 lancée en parallèle (2026-10-25, ~17:15Z)
+
+Cinq chantiers disjoints, une session chacun : SCR-G (guide utilisateur), SCR-E3 (parcours e2e de la séance : consigne les défauts, ne corrige pas), SCR-A1c (validation de condition « objets liés » dans les packs), SCR-A5b (export : une seule pièce par version et format), SCR-P (pack de méthode « réunions de projet », **brouillon à valider par le propriétaire**, non inclus par défaut). SCR-V2 (suite complète finale) tourne en parallèle.

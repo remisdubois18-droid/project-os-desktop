@@ -104,6 +104,11 @@ ce contrôle. Les lettres de modules de planification de `docs/ANALYSE.md` §4 n
 | SCR-E2 | Séance et compte rendu : essai saisie en séance et console | `claude/scr-e2-saisie-seance` | `docs/chantiers/SCR-E2-saisie-seance.md` | clos | Lancé le 2026-10-25 par ORCH ; lecture et un essai, aucun fichier de `src/`. |
 | SCR-S1 | Séance et compte rendu : saisie rapide en séance, champs affichés, panneau console | `claude/scr-s1-saisie` | `docs/chantiers/SCR-S1-saisie-seance.md` | clos | Lancé le 2026-10-25 par ORCH (moment A, décisions du propriétaire du 2026-10-25). Base `claude/scr-integration`. |
 | SCR-F1 | Séance et compte rendu : mise à jour de l'essai d'accès aux canaux de réunion | `claude/scr-f1-essai-acces` | `docs/chantiers/SCR-F1-essai-acces.md` | clos | Lancé le 2026-10-25 par ORCH (régressions de test relevées par SCR-V). |
+| SCR-G | Séance et compte rendu : Guide utilisateur : séance et compte rendu | `claude/scr-g-guide` | `docs/chantiers/SCR-G-guide.md` | actif | Lancé le 2026-10-25 par ORCH (moment A, vague 5 en parallèle). Base `claude/scr-integration`. |
+| SCR-E3 | Séance et compte rendu : Parcours e2e de la séance et du compte rendu | `claude/scr-e3-e2e` | `docs/chantiers/SCR-E3-e2e.md` | actif | Lancé le 2026-10-25 par ORCH (moment A, vague 5 en parallèle). Base `claude/scr-integration`. |
+| SCR-A1c | Séance et compte rendu : Validation de condition « objets liés » dans les packs | `claude/scr-a1c-packs` | `docs/chantiers/SCR-A1c-packs.md` | actif | Lancé le 2026-10-25 par ORCH (moment A, vague 5 en parallèle). Base `claude/scr-integration`. |
+| SCR-A5b | Séance et compte rendu : Export du compte rendu : une seule pièce par version et format | `claude/scr-a5b-doublon` | `docs/chantiers/SCR-A5b-doublon.md` | actif | Lancé le 2026-10-25 par ORCH (moment A, vague 5 en parallèle). Base `claude/scr-integration`. |
+| SCR-P | Séance et compte rendu : Pack de méthode « réunions de projet » : brouillon à valider | `claude/scr-p-pack-brouillon` | `docs/chantiers/SCR-P-pack-brouillon.md` | actif | Lancé le 2026-10-25 par ORCH (moment A, vague 5 en parallèle). Base `claude/scr-integration`. |
 
 ## Responsabilités
 
