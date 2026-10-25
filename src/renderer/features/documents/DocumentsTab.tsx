@@ -4,12 +4,13 @@ import type { DocumentSummary, SearchHit } from '../../../core/contracts/api/doc
 import { findWorkflow } from '../../../core/domain/method-model';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { permissionFor } from '../../components/permissions';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Spinner } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
 import { concernsDocuments } from './common';
-import { DocumentView } from './DocumentView';
+import { concernsAccount, DocumentView } from './DocumentView';
 import { GenerateDialog } from './GenerateDialog';
 
 function DocumentRow({ d, ctx, selected, onSelect, excerpt }: { d: DocumentSummary; ctx: ProjectContext; selected: boolean; onSelect: () => void; excerpt?: string | null }) {
@@ -26,7 +27,14 @@ function DocumentRow({ d, ctx, selected, onSelect, excerpt }: { d: DocumentSumma
         </span>
         <span className="documents-row-badges">
           <StateBadge workflow={findWorkflow(ctx.method.definition, d.item.typeKey)} state={d.item.state} />
-          {d.workingCopy === 'modified' && <Badge tone="warning">Modifié hors application</Badge>}
+          {d.workingCopy === 'modified' &&
+            (d.workingCopyAuthor === 'unknown' ? (
+              <Badge tone="warning" title="Rien n’est enregistré tout seul : ouvrez le document pour déposer la modification">
+                Modifié hors du logiciel, auteur inconnu
+              </Badge>
+            ) : (
+              <Badge tone="warning">Modifié hors application</Badge>
+            ))}
           {d.awaitingReview && <Badge tone="warning">Version {d.currentVersion} à examiner</Badge>}
           {d.archived && <Badge tone="muted">Archivé</Badge>}
         </span>
@@ -43,9 +51,15 @@ function DocumentRow({ d, ctx, selected, onSelect, excerpt }: { d: DocumentSumma
  * `demande` : bouton « Vérifier les fichiers modifiés » — chaque copie est relue en entier ; sans nouvelle version, le
  * message le dit et rappelle qu'une copie verrouillée par l'éditeur n'est pas relue (elle est passée sans erreur :
  * relecture du correctif du 2026-10-16, « aucune modification » aurait été faux). Un refus du service (document que le relevé n'a pas pu enregistrer) est affiché tel quel.
+ *
+ * Tranche `sd-FUITE-PC` (fiche `sync-documents`, (f)) : le relevé `retour`, que personne n'a demandé, ne part que si le
+ * compte peut relever le projet (droit lu sans trace, `permissionFor`) ; sinon aucun appel, donc aucun refus inscrit au
+ * Journal à chaque retour dans la fenêtre. Droit « selon l'élément » (`partial`) : pas de relevé automatique (prudence de
+ * `callIfAllowed` ; le relevé d'un projet est refusé à un tel compte) ; il dépose document par document.
  */
 export async function syncExternalChanges(projectId: string, trigger: 'retour' | 'demande', toast: Pick<ReturnType<typeof useToast>, 'success' | 'info' | 'error'>): Promise<void> {
   try {
+    if (trigger === 'retour' && (await permissionFor('documents.syncExternal', projectId)) !== 'yes') return;
     const recorded = await call('documents.syncExternal', trigger === 'retour' ? { projectId, automatic: true } : { projectId });
     for (const r of recorded) toast.success(`${r.ref} : modification hors application enregistrée comme version ${r.version}`);
     if (trigger === 'demande' && recorded.length === 0) toast.info('Vérification faite : aucune nouvelle version enregistrée. Une copie encore ouverte ou verrouillée dans l’éditeur du poste n’a pas pu être relue : fermez-la, puis relancez la vérification.');
@@ -67,8 +81,10 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
         ? call('documents.search', { projectId: ctx.project.id, query, includeArchived: archived })
         : call('documents.list', { projectId: ctx.project.id, includeArchived: archived }).then((docs) => docs.map<SearchHit>((d) => ({ document: d, matchedIn: [], excerpt: null }))),
     [ctx.project.id, query, archived],
-    concernsDocuments(ctx.project.id),
+    (n) => concernsDocuments(ctx.project.id)(n) || concernsAccount(n),
   );
+  // « Vérifier les fichiers modifiés » suit le droit de relever le projet (`sd-FUITE-PC` (f)), relu au changement de compte.
+  const canSync = useQuery(() => permissionFor('documents.syncExternal', ctx.project.id), [ctx.project.id], concernsAccount).data === 'yes';
   const [selected, setSelected] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
   const hits = list.data ?? [];
@@ -105,7 +121,7 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
           <label className="checkbox small">
             <input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} /> Afficher les documents archivés
           </label>
-          {writable && (
+          {writable && canSync && (
             <Button size="sm" variant="ghost" onClick={() => void sync('demande')} title="Relit chaque fichier et enregistre comme nouvelles versions ceux modifiés dans l’éditeur du poste">
               Vérifier les fichiers modifiés
             </Button>

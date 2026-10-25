@@ -22,6 +22,8 @@ import type {
   Divergence,
   DivergenceReport,
   DocumentDetail,
+  DocumentEditOpening,
+  DocumentOpenReason,
   DocumentsResults,
   DocumentSummary,
   DocumentVersion,
@@ -99,13 +101,19 @@ export interface OneExternalSnapshot {
   relativePath: string;
   previousVersionId: string;
   source: { bytes: Buffer; sha256: string; sourceName: string };
+  /** Dépôt demandé (« Enregistrer comme nouvelle version ») : seul relevé qui enregistre une modification d'auteur inconnu. */
+  deposit: boolean;
 }
 
 /** Version enregistrée par le relevé des modifications hors application. */
 export interface ExternalChange { documentId: string; ref: string; version: number }
 
-/** Paramètres du relevé (`documents.syncExternal`) : un document (« Relire ») ou tout un projet. */
-export type ExternalSyncParams = { projectId: string; automatic?: boolean | undefined } | { documentId: string };
+/**
+ * Paramètres du relevé (`documents.syncExternal`) : un document (« Enregistrer comme nouvelle version », dépôt) ou tout
+ * un projet. `conserve` (interne, jamais reçu de l'API, dont le schéma est strict) : conservation d'une copie OneNote
+ * avant l'import d'une version (gestionnaire du module), décidée comme celle de `importVersion` (mode `refuse`).
+ */
+export type ExternalSyncParams = { projectId: string; automatic?: boolean | undefined } | { documentId: string; conserve?: true | undefined };
 
 /** Document que le relevé d'un projet n'a pas pu enregistrer, et pourquoi (signalé à la fin du relevé). */
 export interface ExternalSyncRefusal { documentId: string; error: PosError }
@@ -118,12 +126,56 @@ export interface ExternalSyncRefusal { documentId: string; error: PosError }
  * - `explicit` : demande de la personne (« Relire », « Vérifier les fichiers modifiés ») : octets relus ; une copie
  *   illisible est passée (verrou d'un éditeur : relevée une fois lisible), une copie trop volumineuse est signalée ;
  * - `refuse` : conservation avant remplacement ou gel (génération, import d'une version, archivage) : octets relus ; une
- *   copie illisible ou trop volumineuse fait refuser l'opération, rien n'est remplacé ni figé.
+ *   copie illisible ou trop volumineuse fait refuser l'opération, rien n'est remplacé ni figé ;
+ * - `deposit` (`sd-FUITE-PC`, Q-SD-24) : « Enregistrer comme nouvelle version » d'un document (`documents.syncExternal`
+ *   avec `documentId`) : octets relus, comme `explicit` ; seul relevé qui enregistre une modification d'auteur inconnu,
+ *   au nom de qui dépose, avec la mention « Modification faite hors du logiciel ».
+ * Auteur inconnu pour le compte qui agit (`authorOf`) : `automatic` et `explicit` n'enregistrent rien (le document est
+ * signalé), `refuse` refuse le geste (`CONFLICT`, `reason: 'unknown-author'`) avant toute écriture.
  */
-type SyncMode = 'automatic' | 'explicit' | 'refuse';
+type SyncMode = 'automatic' | 'explicit' | 'refuse' | 'deposit';
 
-/** Le relevé automatique est le seul que la personne n'a pas demandé : `automatic: true`, à l'échelle d'un projet. */
-const syncModeOf = (p: ExternalSyncParams): SyncMode => ('projectId' in p && p.automatic === true ? 'automatic' : 'explicit');
+/**
+ * Le relevé automatique est le seul que la personne n'a pas demandé : `automatic: true`, à l'échelle d'un projet. Un
+ * document seul est un dépôt, sauf la conservation interne avant l'import d'une version OneNote (`conserve`).
+ */
+const syncModeOf = (p: ExternalSyncParams): SyncMode => ('projectId' in p ? (p.automatic === true ? 'automatic' : 'explicit') : p.conserve ? 'refuse' : 'deposit');
+
+/** Mention de Q-SD-24 portée par la note d'une version d'auteur inconnu déposée par un compte (`sd-FUITE-PC`). */
+export const OUTSIDE_EDIT_MENTION = 'Modification faite hors du logiciel';
+
+/** Refus d'un geste qui remplacerait ou figerait une copie modifiée d'auteur inconnu (`sd-FUITE-PC`, Q-SD-24). */
+export const UNKNOWN_AUTHOR_REFUSAL =
+  'Ce document a été modifié hors du logiciel, auteur inconnu. Enregistrez d’abord la modification (« Enregistrer comme nouvelle version », à votre nom, avec la mention « modification faite hors du logiciel »), puis recommencez.';
+
+/**
+ * Événements après lesquels un changement de compte rend une marque d'ouverture invalide (K1) : choix, départ, passage en
+ * équipe ou retour au mode individuel — chaque écriture du choix du compte (`access_local_choices`) inscrit l'un d'eux
+ * dans sa transaction (`access/service.ts`, `enableTeam`, `selectAccount`, `leaveAccount` ; `disableTeam` change l'auteur).
+ */
+const ACCOUNT_CHOICE_ACTIONS = ['access.account_selected', 'access.account_left', 'access.team_enabled', 'access.team_disabled'] as const;
+
+/** Marque d'ouverture pour modification, propre au poste (`documents.0004_marques_ouverture`). */
+interface EditMarkRow {
+  document_id: string;
+  account_id: string;
+  account_name: string;
+  at: string;
+  base_version_id: string;
+  opening: string;
+  choice_seq: number;
+}
+
+/** Auteur d'une copie modifiée pour le compte qui agit, sur la dernière version (`authorOf`). */
+interface AuthorDecision {
+  /** K0 ou K1. */
+  known: boolean;
+  /** K0 : un seul auteur possible depuis la dernière version, dans l'ordre où ce poste l'a appris. */
+  sole: boolean;
+  /** K1 : marque valide du compte qui agit. */
+  holder: boolean;
+  mark: EditMarkRow | undefined;
+}
 
 /* ------------------------------------------------------------------ Lignes */
 
@@ -623,7 +675,18 @@ export class DocumentService {
    */
   private readonly digests = new Map<string, { stamp: string; sha: string }>();
 
-  constructor(private readonly s: WorkspaceSession) {}
+  /**
+   * Ouverture de l'espace où ce service vit (`sd-FUITE-PC`, K1) : tirée une fois par ouverture (le service est créé une
+   * fois par session, `documents/index.ts`), jamais une heure ; une marque posée dans une autre ouverture n'est pas valide.
+   */
+  private readonly opening: string;
+
+  /** Mémoire de la barrière de K0 (`authorFence`), valable pour un compte et un historique donnés (numéro le plus haut). */
+  private fenceMemo: { key: string; fence: number | null } | null = null;
+
+  constructor(private readonly s: WorkspaceSession) {
+    this.opening = s.service('documents.ouverture', () => newId());
+  }
 
   private abs(relative: string): string {
     return join(this.s.info.directory, ...relative.split('/'));
@@ -1659,6 +1722,9 @@ export class DocumentService {
     const template = details?.template_id ? this.s.db.get<TemplateRow>('SELECT * FROM document_templates WHERE id = ?', details.template_id) : undefined;
     const category = stateCategory(def, item.typeKey, item.state);
     const validated = category === 'done' ? this.lastValidatedVersion(item, def, versions) : null;
+    const workingCopy = this.workingStatus(details, latest, true);
+    // `sd-FUITE-PC` : auteur d'une copie modifiée pour le compte qui lit, ouverture pour modification de la dernière version.
+    const opened = details ? this.openedForEdit(item.id, latest) : undefined;
     return {
       item,
       typeLabel: type?.label ?? item.typeKey,
@@ -1668,7 +1734,9 @@ export class DocumentService {
       templateName: template?.name ?? null,
       currentVersion: latest ? Number(latest.version) : null,
       archived: !!details?.archived_at,
-      workingCopy: this.workingStatus(details, latest, true),
+      workingCopy,
+      ...(workingCopy === 'modified' && latest ? { workingCopyAuthor: this.authorOf(item.id, latest).known ? ('known' as const) : ('unknown' as const) } : {}),
+      ...(opened ? { openedForEdit: opened } : {}),
       awaitingReview: validated !== null && latest !== undefined && Number(latest.version) > validated,
       updatedAt: latest && latest.created_at > item.updatedAt ? latest.created_at : item.updatedAt,
     };
@@ -2171,6 +2239,199 @@ export class DocumentService {
     }
   }
 
+  /* ============================================================ PC partagé : auteur d'une copie modifiée (sd-FUITE-PC) */
+
+  /**
+   * Règle de la tranche `sd-FUITE-PC` (fiche `sync-documents` v18.6, §3.1 ; Q-SD-24, Q-SD-25, REV-DO-3 (d)) : le logiciel
+   * sait qui a ouvert la copie de travail par « Ouvrir pour modifier », jamais qui a tapé. Une copie différente de la
+   * dernière version a un **auteur connu**, pour le compte A qui agit, dans deux cas seulement :
+   * - (K0) un seul auteur possible depuis la dernière version, **dans l'ordre où ce poste l'a appris** : mode individuel,
+   *   ou espace d'équipe dont A est le seul compte actif ; et, après l'événement qui a enregistré la dernière version
+   *   (l'ancre, `anchorOf`), ce poste n'a appris ni désactivation d'un autre compte, ni retour au mode individuel, ni
+   *   réalignement (`authorFence`) ; sauf si la marque d'un **autre** compte porte sur la dernière version ;
+   * - (K1) marque valide de A (`markValid`) : posée sur la dernière version, dans cette ouverture de l'espace, sans
+   *   changement de compte inscrit depuis.
+   * Sinon l'auteur est inconnu : rien n'est enregistré tout seul. **Aucune décision ne compare des heures d'horloge** :
+   * l'ordre est celui des numéros d'historique (`events.seq`, attribués à l'insertion sur ce poste, rejeu compris) et les
+   * égalités (identifiants de version, ouverture tirée au hasard) ; l'instant de la marque n'est qu'affiché.
+   */
+  private authorOf(documentId: string, latest: VersionRow): AuthorDecision {
+    const mark = this.markOf(documentId);
+    const holder = this.markValid(mark, latest);
+    // v18.3 : la règle du compte unique s'efface devant la marque d'un autre compte sur la dernière version (valide ou
+    // non : un compte désactivé depuis a pu ouvrir puis modifier la copie).
+    const otherOnLatest = !!mark && mark.account_id !== this.s.actor.id && mark.base_version_id === latest.id;
+    let sole = false;
+    if (!otherOnLatest && this.singleAccountPossible()) {
+      const fence = this.authorFence();
+      if (fence === null) sole = true;
+      else {
+        // Sans ancre lisible, tout est compté (prudent).
+        const anchor = this.anchorOf(documentId, latest);
+        sole = anchor !== null && fence < anchor;
+      }
+    }
+    return { known: sole || holder, sole, holder, mark };
+  }
+
+  private teamMode(): boolean {
+    return this.s.db.get<{ value: string }>("SELECT value FROM access_settings WHERE key = 'team'")?.value === '1';
+  }
+
+  /** Mode individuel, ou espace d'équipe dont le compte qui agit est le seul compte actif (lu en SQL, sans `access`). */
+  private singleAccountPossible(): boolean {
+    if (!this.teamMode()) return true;
+    const active = this.s.db.all<{ id: string }>('SELECT id FROM access_accounts WHERE active = 1 LIMIT 2');
+    return active.length === 1 && active[0]!.id === this.s.actor.id;
+  }
+
+  /**
+   * Ancre de K0 : numéro (`events.seq`) de l'événement qui a enregistré la dernière version, écrit dans la même
+   * transaction qu'elle. `documents.generated`, `.version_imported` et `.external_change` portent `data.version` ;
+   * `documents.imported` ne le porte pas (`importFile` crée toujours la version 1) : il ancre la version 1.
+   */
+  private anchorOf(documentId: string, latest: VersionRow): number | null {
+    const version = Number(latest.version);
+    const row = this.s.db.get<{ seq: number | null }>(
+      `SELECT MIN(seq) AS seq FROM events WHERE entity_id = ? AND entity_kind = ? AND (
+         (action IN ('documents.generated', 'documents.version_imported', 'documents.external_change') AND json_extract(data, '$.version') = ?)
+         OR (action = 'documents.imported' AND ? = 1))`,
+      documentId,
+      DOCUMENT_ENTITY,
+      version,
+      version,
+    );
+    return row?.seq ?? null;
+  }
+
+  /**
+   * Barrière de K0 : numéro du dernier événement, sur ce poste, après lequel un seul auteur n'est plus sûr — désactivation
+   * d'un autre compte aujourd'hui inactif (`access.account_updated` ; un renommage d'un compte inactif compte aussi :
+   * plus prudent, jamais une fuite), retour au mode individuel (`access.team_disabled`), réalignement de la copie
+   * (`sync.realigned`, dont l'historique est remis dans l'ordre du point) ; `null` s'il n'y en a aucun. Le passage en
+   * équipe ne compte pas (premier compte = profil du poste). Mémoire : même compte, même numéro d'historique le plus haut.
+   */
+  private authorFence(): number | null {
+    const top = this.s.db.get<{ seq: number | null }>('SELECT MAX(seq) AS seq FROM events')?.seq ?? 0;
+    const key = `${this.s.actor.id}|${top}`;
+    if (this.fenceMemo?.key === key) return this.fenceMemo.fence;
+    const row = this.s.db.get<{ seq: number }>(
+      `SELECT e.seq AS seq FROM events e LEFT JOIN access_accounts a ON a.id = e.entity_id
+        WHERE e.action IN ('access.team_disabled', 'sync.realigned')
+           OR (e.action = 'access.account_updated' AND e.entity_kind = 'access_account' AND a.active = 0 AND a.id <> ?)
+        ORDER BY e.seq DESC LIMIT 1`,
+      this.s.actor.id,
+    );
+    const fence = row?.seq ?? null;
+    this.fenceMemo = { key, fence };
+    return fence;
+  }
+
+  private markOf(documentId: string): EditMarkRow | undefined {
+    return this.s.db.get<EditMarkRow>('SELECT * FROM document_edit_marks WHERE document_id = ?', documentId);
+  }
+
+  /**
+   * K1 : marque du compte qui agit, sur la dernière version (identifiant), posée dans cette ouverture de l'espace, sans
+   * changement du compte choisi inscrit depuis sa pose (ni modification de ce compte : désactivé puis réactivé, par
+   * exemple), lu dans l'ordre de ce poste (`choice_seq`).
+   */
+  private markValid(mark: EditMarkRow | undefined, latest: VersionRow): boolean {
+    if (!mark || mark.account_id !== this.s.actor.id || mark.base_version_id !== latest.id || mark.opening !== this.opening) return false;
+    const changed = this.s.db.get(
+      `SELECT 1 AS x FROM events WHERE seq > ? AND (action IN (${ACCOUNT_CHOICE_ACTIONS.map(() => '?').join(', ')}) OR (action = 'access.account_updated' AND entity_id = ?)) LIMIT 1`,
+      mark.choice_seq,
+      ...ACCOUNT_CHOICE_ACTIONS,
+      mark.account_id,
+    );
+    return !changed;
+  }
+
+  /**
+   * Pose (ou repose) la marque du compte qui agit sur la version `baseVersionId` : une ligne par document, propre au poste.
+   * Rien n'est écrit si la marque valide est déjà celle-là (ouvrir de nouveau ne fait pas d'écriture).
+   */
+  private setMark(documentId: string, baseVersionId: string, current?: EditMarkRow): void {
+    const run = () => {
+      const choiceSeq = this.s.db.get<{ seq: number | null }>('SELECT MAX(seq) AS seq FROM events')?.seq ?? 0;
+      this.s.db.run(
+        `INSERT INTO document_edit_marks (document_id, account_id, account_name, at, base_version_id, opening, choice_seq) VALUES (?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT (document_id) DO UPDATE SET account_id = excluded.account_id, account_name = excluded.account_name, at = excluded.at,
+           base_version_id = excluded.base_version_id, opening = excluded.opening, choice_seq = excluded.choice_seq`,
+        documentId,
+        this.s.actor.id,
+        this.s.actor.name,
+        this.s.now(),
+        baseVersionId,
+        this.opening,
+        choiceSeq,
+      );
+    };
+    if (current && current.base_version_id === baseVersionId && this.markValid(current, { id: baseVersionId } as VersionRow)) return;
+    if (this.s.db.inTransaction) run();
+    else this.s.tx(run);
+  }
+
+  /** (b4) Réarmement : la version enregistrée pour la titulaire d'une marque valide porte sa marque. */
+  private rearm(documentId: string, version: number): void {
+    const id = this.s.db.get<{ id: string }>('SELECT id FROM document_versions WHERE document_id = ? AND version = ?', documentId, version)!.id;
+    this.setMark(documentId, id);
+  }
+
+  /**
+   * (a) Le compte qui agit peut-il modifier ce document ? Décision à blanc (`checkServiceWrite`, aucune écriture ni trace),
+   * la même que pour un dépôt (`documents.syncExternal` sur ce document). Mode individuel : toujours.
+   */
+  private canWriteDocument(item: Item): boolean {
+    const actor = this.s.actor;
+    type WriteCheck = Parameters<WorkspaceSession['checkServiceWrite']>[0];
+    const operation = {
+      // Nature « document » : absente de `ServiceOperationKind` (même construction qu'`applyDivergence`).
+      kind: 'document' as string as WriteCheck['operation']['kind'],
+      operationId: this.s.callInfo().operationId ?? item.id,
+      accountId: actor.id,
+      accountName: actor.name,
+      label: `Ouverture pour modification du document ${item.ref}`,
+    };
+    const target: WriteCheck['target'] = { projectId: item.projectId, typeKey: item.typeKey, objectId: item.id, subject: { title: item.title, state: item.state, fields: item.fields } };
+    return this.s.checkServiceWrite({ operation, action: 'update', method: 'documents.syncExternal', target }).allowed;
+  }
+
+  /** Ouverture pour modification affichée (`openedForEdit`) : marque posée sur la dernière version, quel qu'en soit le compte. */
+  private openedForEdit(documentId: string, latest: VersionRow | undefined): DocumentEditOpening | undefined {
+    if (!latest) return undefined;
+    const m = this.markOf(documentId);
+    return m && m.base_version_id === latest.id ? { accountId: m.account_id, accountName: m.account_name, at: m.at } : undefined;
+  }
+
+  /** Note d'une version d'auteur inconnu déposée par le compte qui agit : la mention de Q-SD-24 d'abord. */
+  private unknownAuthorNote(note: string | null): string {
+    return [OUTSIDE_EDIT_MENTION, note].filter(Boolean).join('\n');
+  }
+
+  /**
+   * Historique d'une version relevée (dans sa transaction : c'est l'ancre de K0) et réarmement (b4). Auteur connu : comme
+   * avant ; la version d'une titulaire de marque valide porte sa marque. Auteur inconnu (dépôt) : l'événement le dit, au
+   * nom de qui dépose, et nomme qui avait ouvert la dernière version pour modification (D-Q14) ; la marque reste sur sa
+   * version (elle n'est plus valide).
+   */
+  private recordExternalVersion(c: { project: Project; item: Item }, version: number, author: AuthorDecision, latest: VersionRow): void {
+    if (author.known) {
+      this.record(c.project.id, DOCUMENT_ENTITY, c.item.id, 'external_change', `Modification hors application enregistrée comme version ${version}`, { ref: c.item.ref, version });
+      if (author.holder) this.rearm(c.item.id, version);
+      return;
+    }
+    const opener = author.mark && author.mark.base_version_id === latest.id && author.mark.account_id !== this.s.actor.id ? author.mark : undefined;
+    this.record(
+      c.project.id,
+      DOCUMENT_ENTITY,
+      c.item.id,
+      'external_change',
+      `Modification faite hors du logiciel, auteur inconnu, enregistrée comme version ${version} par ${this.s.actor.name}${opener ? ` ; ouvert pour modification par ${opener.account_name} le ${opener.at}` : ''}`,
+      { ref: c.item.ref, version, unknownAuthor: true, ...(opener ? { openedBy: opener.account_name, openedAt: opener.at } : {}) },
+    );
+  }
+
   /**
    * Enregistre la copie de travail modifiée hors application comme nouvelle version ; `null` si inchangée ou absente.
    * Ce relevé crée une version (« Relire », « Vérifier les fichiers modifiés », retour dans l'application) ou conserve la
@@ -2200,6 +2461,13 @@ export class DocumentService {
       throw new PosError('INTERNAL', 'La copie de travail est présente mais n’a pas pu être relue (fichier verrouillé par l’éditeur, droits ?) : rien n’a été remplacé ni figé. Fermez-la ou rétablissez sa lecture, puis réessayez.', { path: workingPath });
     }
     if (check !== 'different') return null;
+    // `sd-FUITE-PC` (Q-SD-24) : auteur inconnu pour le compte qui agit → rien enregistré tout seul (relevé automatique,
+    // « Vérifier ») ; geste qui remplacerait ou figerait la copie refusé avant toute écriture ; seul le dépôt l'enregistre.
+    const author = this.authorOf(documentId, latest);
+    if (!author.known) {
+      if (mode === 'refuse') throw new PosError('CONFLICT', UNKNOWN_AUTHOR_REFUSAL, { reason: 'unknown-author', documentId });
+      if (mode !== 'deposit') return null;
+    }
     // Copie OneNote : relue par le lecteur asynchrone (gestionnaire du module) jusqu'à 16 Mio ; au-delà, relevée ici sans
     // lecteur, sans texte, avec la note de la décision (T2c, D-SD-14 A), sur sa taille relevée puis sur les octets copiés.
     const isOne = extname(workingPath).toLowerCase() === '.one';
@@ -2231,9 +2499,13 @@ export class DocumentService {
         const c = this.docContext(documentId);
         // Un document archivé, supprimé ou d'un projet clôturé n'accepte pas de nouvelle version : signalé tel quel.
         if (c.item.deletedAt || c.details?.archived_at || c.project.status !== 'active') return null;
-        const version = this.addFileVersion(c.item, details, staged, 'external', text, note, written);
+        // Décision revue dans la transaction (aucune autre écriture entre-temps sur ce poste, mais un relevé est long).
+        const now = this.authorOf(documentId, latest);
+        if (!now.known && mode === 'refuse') throw new PosError('CONFLICT', UNKNOWN_AUTHOR_REFUSAL, { reason: 'unknown-author', documentId });
+        if (!now.known && mode !== 'deposit') return null;
+        const version = this.addFileVersion(c.item, details, staged, 'external', text, now.known ? note : this.unknownAuthorNote(note), written);
         this.digests.delete(workingPath);
-        this.record(c.project.id, DOCUMENT_ENTITY, c.item.id, 'external_change', `Modification hors application enregistrée comme version ${version}`, { ref: c.item.ref, version });
+        this.recordExternalVersion(c, version, now, latest);
         return { documentId, ref: c.item.ref, version };
       });
     } catch (e) {
@@ -2341,7 +2613,13 @@ export class DocumentService {
     const rows = this.versionRows(documentId), latest = rows[rows.length - 1];
     // Relevé qui décide de créer une version : octets relus (hors relevé automatique, sur une identité qui n'a pas bougé) ;
     // les octets capturés sont comparés à la dernière version ci-dessous, puis dans la transaction.
-    if (!latest || this.workingStatus(c.details, latest, syncModeOf(p) === 'automatic') !== 'modified') return null;
+    const mode = syncModeOf(p);
+    if (!latest || this.workingStatus(c.details, latest, mode === 'automatic') !== 'modified') return null;
+    // `sd-FUITE-PC` : même règle que `syncOne`, décidée avant la lecture asynchrone (revue dans la transaction).
+    if (!this.authorOf(documentId, latest).known) {
+      if (mode === 'refuse') throw new PosError('CONFLICT', UNKNOWN_AUTHOR_REFUSAL, { reason: 'unknown-author', documentId });
+      if (mode !== 'deposit') return null;
+    }
     this.assertDocWritable(c);
     const path = this.abs(c.details.working_path);
     const bytes = readOneCopy(path);
@@ -2351,7 +2629,7 @@ export class DocumentService {
       this.digests.delete(path);
       return null;
     }
-    return { documentId, relativePath: c.details.working_path, previousVersionId: latest.id, source: { bytes, sha256: sha, sourceName: basename(path) } };
+    return { documentId, relativePath: c.details.working_path, previousVersionId: latest.id, source: { bytes, sha256: sha, sourceName: basename(path) }, deposit: mode === 'deposit' };
   }
 
   /** Le handler a revalidé session, acteur et droits après lecture ; la transaction revalide la copie/version. */
@@ -2362,14 +2640,17 @@ export class DocumentService {
         const c = this.docContext(snapshot.documentId);
         this.assertDocWritable(c);
         const rows = this.versionRows(snapshot.documentId), latest = rows[rows.length - 1];
-        if (!c.details || c.details.working_path !== snapshot.relativePath || latest?.id !== snapshot.previousVersionId) throw new PosError('CONFLICT', 'La version du document a changé pendant la lecture OneNote. Actualisez les documents.');
+        if (!c.details || c.details.working_path !== snapshot.relativePath || !latest || latest.id !== snapshot.previousVersionId) throw new PosError('CONFLICT', 'La version du document a changé pendant la lecture OneNote. Actualisez les documents.');
         const path = this.abs(c.details.working_path);
         const current = readOneCopy(path);
         if (sha256(current) !== snapshot.source.sha256 || read.sha256 !== snapshot.source.sha256) throw new PosError('CONFLICT', 'La copie OneNote a changé pendant sa lecture. Aucune version n’a été créée ; actualisez les documents.');
+        // `sd-FUITE-PC` : décision revue après la lecture asynchrone ; auteur devenu inconnu hors d'un dépôt : rien.
+        const author = this.authorOf(snapshot.documentId, latest);
+        if (!author.known && !snapshot.deposit) throw new PosError('CONFLICT', UNKNOWN_AUTHOR_REFUSAL, { reason: 'unknown-author', documentId: snapshot.documentId });
         const { content, text } = this.importedContent(path, read);
-        const version = this.addFileVersion(c.item, c.details, content, 'external', text, read.note, written);
+        const version = this.addFileVersion(c.item, c.details, content, 'external', text, author.known ? read.note : this.unknownAuthorNote(read.note), written);
         this.digests.delete(path);
-        this.record(c.project.id, DOCUMENT_ENTITY, c.item.id, 'external_change', `Modification hors application enregistrée comme version ${version}`, { ref: c.item.ref, version });
+        this.recordExternalVersion(c, version, author, latest);
         return { documentId: c.item.id, ref: c.item.ref, version };
       });
     } catch (e) {
@@ -2391,7 +2672,16 @@ export class DocumentService {
     return { path, version: r.version, fileName: r.file_name, sha256: r.sha256 };
   }
 
-  pathToOpen(documentId: string, versionId?: string): { path: string; readOnly: boolean } {
+  /**
+   * Fichier à ouvrir : une version (lecture seule, contrôlée par son empreinte), ou, sans `versionId`, la copie de travail
+   * (« Ouvrir pour modifier »). `sd-FUITE-PC` (Q-SD-24, REV-DO-3 (d)) pour la copie de travail :
+   * - (a) un compte qui ne peut pas modifier ce document reçoit la dernière version en consultation (`cannot-write`) ;
+   * - (b0) auteur connu (K0 ou K1) : copie de travail rendue sans relire ses octets ; sous K0, la marque est posée ;
+   * - (b1) sinon, copie relue : égale à la dernière version (ou recréée), la marque du compte est posée, copie rendue ;
+   * - (b3) copie modifiée d'auteur inconnu (`modified-unknown-author`) ou illisible (`working-copy-locked`) : dernière
+   *   version en consultation, marque intacte (jamais écrasée sur une copie modifiée).
+   */
+  pathToOpen(documentId: string, versionId?: string): { path: string; readOnly: boolean; reason?: DocumentOpenReason } {
     const c = this.docContext(documentId);
     const rows = this.versionRows(documentId);
     if (versionId) {
@@ -2406,19 +2696,38 @@ export class DocumentService {
     }
     if (!c.details || rows.length === 0) throw new PosError('VALIDATION', 'Ce document n’a pas encore de fichier : générez-le ou importez-le d’abord.');
     const path = this.abs(c.details.working_path);
+    const latest = rows[rows.length - 1]!;
     if (c.details.archived_at || c.item.deletedAt || c.project.status !== 'active') {
       // Document figé : consultation de la dernière version, en lecture seule.
-      return this.pathToOpen(documentId, rows[rows.length - 1]!.id);
+      return this.pathToOpen(documentId, latest.id);
+    }
+    // (a) Ouvrir sans pouvoir écrire, c'est consulter : ni copie de travail (recréée ou non), ni marque.
+    if (!this.canWriteDocument(c.item)) return { ...this.pathToOpen(documentId, latest.id), reason: 'cannot-write' };
+    const author = this.authorOf(documentId, latest);
+    if (author.known) {
+      // (b0) Auteur connu : copie rendue sans relire ses octets (titulaire d'une copie verrouillée par son éditeur
+      // comprise) ; sous K0, A est le seul auteur possible : sa marque est posée ou reposée.
+      if (!existsSync(path)) {
+        this.restoreWorkingCopy(latest, path, 'la copie de travail n’en est pas recréée');
+        this.digests.delete(path);
+      }
+      if (author.sole) this.setMark(documentId, latest.id, author.mark);
+      return { path, readOnly: false };
     }
     if (!existsSync(path)) {
       // Copie de travail supprimée hors application : recréée depuis la dernière version (aucune donnée perdue), sur ses
       // octets relus et contrôlés. Des octets altérés recopiés ici deviendraient, au relevé suivant, une version « hors
       // application » en règle.
-      const latest = rows[rows.length - 1]!;
       this.restoreWorkingCopy(latest, path, 'la copie de travail n’en est pas recréée');
       this.digests.delete(path);
     }
-    return { path, readOnly: false };
+    // (b1) / (b3) : octets relus (au plus une fois par ouverture d'un compte sans marque valide).
+    const check = this.checkFile(path, latest, false);
+    if (check === 'same') {
+      this.setMark(documentId, latest.id, author.mark);
+      return { path, readOnly: false };
+    }
+    return { ...this.pathToOpen(documentId, latest.id), reason: check === 'different' ? 'modified-unknown-author' : 'working-copy-locked' };
   }
 
   search(projectId: string, query: string, includeArchived = false): SearchHit[] {
@@ -2457,6 +2766,7 @@ export class DocumentService {
       const c = this.docContext(documentId);
       this.s.projects.assertWritable(c.project);
       if (c.details && !c.details.archived_at && extname(c.details.working_path).toLowerCase() !== '.one') this.syncOne(documentId, 'refuse');
+      else if (c.details && !c.details.archived_at) this.assertNoUnknownAuthor(documentId);
     }
     this.s.tx(() => {
       const c = this.docContext(documentId);
@@ -2469,6 +2779,18 @@ export class DocumentService {
       this.record(c.project.id, DOCUMENT_ENTITY, c.item.id, archived ? 'archived' : 'unarchived', archived ? 'Document archivé (versions conservées)' : 'Document désarchivé', { ref: c.item.ref });
     });
     return this.get(documentId);
+  }
+
+  /**
+   * Copie OneNote non relevée par l'archivage (limite ci-dessus) : une modification d'auteur inconnu fait quand même
+   * refuser le gel (`sd-FUITE-PC`, (c) : archiver refusé tant qu'elle n'est pas déposée), sur les octets relus.
+   */
+  private assertNoUnknownAuthor(documentId: string): void {
+    const details = this.details(documentId);
+    const rows = this.versionRows(documentId), latest = rows[rows.length - 1];
+    if (!details || !latest) return;
+    if (this.checkFile(this.abs(details.working_path), latest, false) !== 'different') return;
+    if (!this.authorOf(documentId, latest).known) throw new PosError('CONFLICT', UNKNOWN_AUTHOR_REFUSAL, { reason: 'unknown-author', documentId });
   }
 
   /* ============================================================ Divergences (UC-28) */
