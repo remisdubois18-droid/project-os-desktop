@@ -9,6 +9,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import { SHARING_ROLE_IDS } from '../../src/core/access';
+
+const WS = { kind: 'workspace' } as const;
 import { PosError } from '../../src/core/contracts/errors';
 import { encodeWindows1252 } from '../../src/core/imports';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -437,5 +439,15 @@ describe('projets sans propriétaire actif (administrateur)', () => {
     // Réservée à qui gère l'espace.
     await as(ines.id);
     await refused(app.call('access.ownerlessProjects'));
+    // Elle ne donne pas les noms : un compte qui n'a que cette capacité ne liste aucun projet, donc n'en voit aucun.
+    await as(admin.id);
+    const lone = await app.call('access.createAccount', { name: 'Seule' });
+    const only = await app.call('access.createRole', { name: 'Liste seule', permissions: [{ grant: { kind: 'capability', method: 'access.ownerlessProjects' }, scope: WS }] });
+    await app.call('access.assign', { accountId: lone.id, roleId: only.id, scope: WS });
+    const gone = (await app.call('access.accounts')).find((a) => a.id === ines.id)!;
+    await app.call('access.updateAccount', { id: gone.id, rev: gone.rev, active: false });
+    expect((await app.call('access.ownerlessProjects')).map((x) => x.projectName)).toEqual(['Projet de Nina']);
+    await as(lone.id);
+    expect(await app.call('access.ownerlessProjects')).toEqual([]);
   });
 });
