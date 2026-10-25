@@ -27,6 +27,7 @@ import { ProposalService } from '../modules/core/proposals';
 import type {
   CaptureHook,
   MethodBlockValidators,
+  ItemTransitionHooks,
   ProjectDataProbes,
   ServiceWriteAction,
   ServiceWriteDecision,
@@ -93,6 +94,8 @@ export class WorkspaceSession {
   readonly projectDataProbes: ProjectDataProbes;
   /** Calcul des colonnes de vue par module (EC-09, EC-16). */
   readonly viewColumnProviders: ViewColumnProviders;
+  /** Crochets après transition d'un objet, fournis par les modules installés (SCR-A2b). */
+  readonly itemTransitionHooks: ItemTransitionHooks;
   private pending: ChangeNotice[] = [];
   private readonly listeners = new Set<(notices: ChangeNotice[]) => void>();
   private readonly services = new Map<string, unknown>();
@@ -108,6 +111,7 @@ export class WorkspaceSession {
     methodBlockValidators?: MethodBlockValidators;
     projectDataProbes?: ProjectDataProbes;
     viewColumnProviders?: ViewColumnProviders;
+    itemTransitionHooks?: ItemTransitionHooks;
   }) {
     this.db = opts.db;
     this.info = opts.info;
@@ -118,6 +122,7 @@ export class WorkspaceSession {
     this.methodBlockValidators = opts.methodBlockValidators ?? new Map();
     this.projectDataProbes = opts.projectDataProbes ?? new Map();
     this.viewColumnProviders = opts.viewColumnProviders ?? new Map();
+    this.itemTransitionHooks = opts.itemTransitionHooks ?? new Map();
   }
 
   /**
