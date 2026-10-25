@@ -7,11 +7,11 @@
 
 ## Fichiers attribués (seuls modifiables)
 
-- `src/backend/modules/access/**`
-- `src/core/access/**`
-  - partage du 2026-10-20 : `src/core/access/catalog.ts` est partagé, une tranche à la fois, avec les sessions de domaine (AP, SD, UC08, CF) selon la table « Fichiers partagés entre sessions » du registre ; `src/core/access/{designation,partial-write}.ts` sont à UC08
+- `src/backend/modules/access/**` — uniquement hors du partage de projet (ajouts de P1a : `sharing.ts`, rôles Lecture/Modification/Propriétaire, onglet Partage, case « Lit tout l'espace ») ; passage accordé à P1a le 2026-10-25 par ORCH (P-6) ; IDENTITE sans session ni branche poussée, aucun commit non intégré ; à prévenir à la reprise
+- `src/core/access/**` — uniquement hors du partage de projet (ajouts de P1a ; passage accordé à P1a le 2026-10-25 par ORCH, P-6 ; IDENTITE sans session ni branche poussée ; à prévenir à la reprise)
+  - partage du 2026-10-20 : `src/core/access/catalog.ts` est partagé, une tranche à la fois, avec les sessions de domaine (AP, SD, UC08, CF) selon la table « Fichiers partagés entre sessions » du registre ; `src/core/access/{designation,partial-write}.ts` sont à UC08 — uniquement hors du partage de projet (ajouts de P1a : `sharing.ts`, rôles Lecture/Modification/Propriétaire, onglet Partage, case « Lit tout l'espace ») ; passage accordé à P1a le 2026-10-25 par ORCH (P-6) ; IDENTITE sans session ni branche poussée, aucun commit non intégré ; à prévenir à la reprise
 - `src/backend/app/vault.ts`
-- `src/renderer/features/access/**`
+- `src/renderer/features/access/**` — uniquement hors du partage de projet (ajouts de P1a : `sharing.ts`, rôles Lecture/Modification/Propriétaire, onglet Partage, case « Lit tout l'espace ») ; passage accordé à P1a le 2026-10-25 par ORCH (P-6) ; IDENTITE sans session ni branche poussée, aucun commit non intégré ; à prévenir à la reprise
 - `src/renderer/features/my-work/**`
 - `src/renderer/components/permissions.ts`
 - `tests/unit/audit-identity*.test.ts`
@@ -71,3 +71,6 @@ ni aucune permission d’import implicite n’est ajouté. Les autres règles re
 dans un clone distinct après A/B. Les types du runtime vérifié sont convenus
 avec ODB avant consommateurs. Aucun nouveau runner, spawn/timer/kill concurrent,
 aucune modification produit ONE ni activation Windows.
+
+
+2026-10-25 — ORCH (P-6, annoncé) : passage accordé à P1a sur `access/**` (partage simple d'un projet). IDENTITE n'a ni session ni branche poussée.
