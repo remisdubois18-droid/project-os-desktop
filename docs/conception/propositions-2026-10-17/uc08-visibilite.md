@@ -5,7 +5,8 @@
 > coordination valide le format**. Statut : **à relire (v19.1 : corrections des trois majeurs de la relecture v19)**.
 > Branche `claude/chantier-uc08-visibilite`, tête locale **`1cbae785`** (non poussée ; `origin` est à `0568e518`) : assemblage de la
 > coordination **`73a39f98`** fusionné (`ce648495`), puis REGEN-f (`a2bc1c02`), ACCEPT (`60b9bbd9`), ACCEPT-f (`d8e83285`) et BLANC
-> (`1cbae785`) posées dessus. Seul ce fichier est modifié, sans commit. Sondes de cette version dans un arbre détaché de `1cbae785` sous
+> (`1cbae785`) posées dessus ; la session a depuis commité un brouillon de cette fiche (`542f2436`), seul changement. Seul ce fichier est
+> modifié, sans commit. Sondes de cette version dans un arbre détaché de `1cbae785` sous
 > `/dev/shm/uc08v191/`, retiré ensuite ; scripts et sorties sous
 > `/tmp/claude-0/-home-user-project-os-desktop/7ce8c1c8-8b01-572d-afee-6538344bbc7f/scratchpad/v191/` (et `…/v19/` pour la v19).
 
@@ -67,8 +68,8 @@ Depuis la v19, `access/service.ts` a 6 lignes de plus (BLANC, après l. 603), `c
 toujours permises de `sd-T1c`), `core/proposals.ts` et `meetings/service.ts` portent ACCEPT ; les 304 capacités précisées sont les
 mêmes [V : `buildRules` à `1cbae785`, `v191/rules-head.json` : 369 capacités, 65 toujours permises].
 
-- **Catalogue** (`src/core/access/catalog.ts`, 689 lignes) : 365 capacités, dont 61 toujours permises et 304 précisées
-  (`buildRules`, relevé `rules.json` de la relecture v18) ; `items.list` l. 189 (cible projet, type si une seule clé `typeKeys`),
+- **Catalogue** (`src/core/access/catalog.ts`, 702 lignes) : 369 capacités, dont 65 toujours permises et 304 précisées
+  (`buildRules`, relevé `v191/rules-head.json`) ; `items.list` l. 189 (cible projet, type si une seule clé `typeKeys`),
   `links.*` l. 197-199, `proposals.accept` l. 209 ; `history.list` l. 213 ; `projects.list` l. 161 (`anyScope`) ; `projects.create`
   l. 164 (espace, sans `anyScope`) ; `meetings.updateAgendaPoint` à `rejectProposal` l. 254-267 en `entity()` ; `documents.inspectFile`
   l. 282 et `shell.openPath` l. 145 (cible fichier, `anyScope`) ; `portfolio.overview` l. 335 (espace, sans `anyScope`) ;
@@ -297,7 +298,7 @@ Portefeuille 7, Historique 5, Sauvegardes 5, Charge 3, L 3, Budget 2, K 2, Risqu
    « le concerne », son Modifier se réduit à Voir (démarrer une capture crée un enregistrement) ; ses listes (`recordings.list`,
    `recordingShares.list`, `received`, `grants`, `authorization`, `autoRetention`) ne sont compilées que si Réunions est sur Voir sans
    « le concerne ».
-7. **Hors grille** : les 61 capacités toujours permises ; le groupe `default`, accordé par « toutes les capacités » seulement ;
+7. **Hors grille** : les 65 capacités toujours permises (61 en v19, plus les quatre `sync.recovery*` de `sd-T1c`) ; le groupe `default`, accordé par « toutes les capacités » seulement ;
    l'invité, permission dérivée réunion par réunion [D REV-DR-12 e].
 
 #### 2.2.2 Niveaux, stockage et compilation
@@ -353,8 +354,8 @@ export const CONCERNS_RULE: Condition = {                                       
   reçue ne change pas pour eux (M2-3).
 - **« Le concerne » est une règle** (M1). Le code d'aujourd'hui l'évalue toujours à faux (`in` sur une liste vide) : un poste ou un point
   ancien qui reçoit cette règle accorde moins, jamais plus, sans exception [V : S5]. Tous les sites qui tiennent `rule === null` pour
-  « sans condition » la traitent déjà en condition : rien ne la confond avec une permission sans règle [V : S5 pour la délégation,
-  l'aperçu et le renommage ; lecture du code pour `reach.ts` l. 62 et 76, `readGranted`, `readsEveryItem`]. Elle porte « @moi » : la garde du renommage s'applique d'office
+  « sans condition » la traitent déjà en condition : rien ne la confond avec une permission sans règle [V : S5 pour la délégation
+  et l'aperçu ; lecture du code pour `reach.ts` l. 62 et 76, `readGranted`, `readsEveryItem`]. Elle porte « @moi » : la garde du renommage s'applique d'office
   [V : relecture v19, `zz-rev19-concerne.test.ts`]. Le code nouveau la reconnaît à sa forme exacte et l'évalue par le port `concerns`
   (§2.2.3) ; sans port ou sans objet visé, elle est fausse (refus prudent). Son `message` est lisible (n13) : un poste ancien écrit
   « règle du rôle « … » non remplie : Seulement ce qui concerne ce compte… », pas un jeton.
@@ -543,8 +544,8 @@ par une proposition : titre consigné et référence), i2 et i6 (propositions ne
 | `src/backend/modules/types.ts` (ports `participantsOf`, créateur, décideur à blanc D-SEC-4) | **Coordination** | G1b, G1c, PIL-V | un commit de contrat en tête de chaque tranche |
 | `src/core/access/{domains,grid}.ts` (nouveaux), `decision.ts`, `delegation.ts`, `designation.ts`, `presets.ts` | COORD, C-3 (zone IDENTITE) | G1a (`domains`, `grid`, `designation`), G1b (`decision`, `delegation`, `presets`) | une tranche à la fois |
 | `src/core/access/catalog.ts`, `tests/unit/access.test.ts` | COORD, C-3 | RJ ; G1b (`moduleEntity()` des écritures de réunion, précisions des méthodes nouvelles) ; G1c (`anyScope` de `projects.create`) | file de `catalog.ts` |
-| `src/backend/modules/access/{service,reach,index}.ts` | COORD, C-3 | LIRE, HIST, LST, SWR, FIP-a, G1b, G1c, G3, T1a, T1c, T1g-n, T2a, G1r-b | file d'`access/service.ts` |
-| `src/backend/workspace/session.ts` | COORD | LIRE (M8 : détails du refus vidés) | une tranche |
+| `src/backend/modules/access/{service,reach,index}.ts` | COORD, C-3 | BLANC (livrée), LIRE, HIST, LST, FF, FIP-a, G1b, G1c, G3, T1a, T1c, T1g-n, T2a, G1r-b | file d'`access/service.ts` |
+| `src/backend/workspace/session.ts` | hors de la zone d'UC08 (COORD, DATA, R) | LIRE (tout refus de service vidé, M2) | passage C-3 demandé (C-39) |
 | `src/backend/modules/meetings/{service,guests,access}.ts` | COORD, C-3 (zone UC08) | ACCEPT, FIP-a, G1b (`participantsOf`), T1g-n | une tranche à la fois |
 | `src/backend/modules/core/{proposals,projects}.ts` | file `core/**` (zone UC08) | ACCEPT (`proposals.ts`) ; G1c (`projects.ts`) | une tranche à la fois, avec STU |
 | `src/backend/modules/documents/service.ts` | **zone SD**, passage C-3 cédé | REGEN, REGEN-f, REGEN-P | une tranche |
@@ -570,7 +571,7 @@ par une proposition : titre consigné et référence), i2 et i6 (propositions ne
 - **Ligne brute pour l'existence** (LIRE, ACCEPT) ; **refus distinguables** (`readRequired`, `generation_unread`, `proposal_acceptance`).
 - **Charge** : LST passe par `itemReader` (lots de 400, raccourci « lecteur de tout ») [V : S8] ; « le concerne » : une requête de
   participants ou de liens par élément, mémorisée par appel ; développement de la grille mémorisé.
-- **Revue indépendante obligatoire** : LIRE, HIST, LST, REGEN-f, ACCEPT, SWR, RJ, PW, FIP-a, FIP-b, G1a, G1b, G1c, G3, T1a, T1c, T1g-n,
+- **Revue indépendante obligatoire** : LIRE, HIST, LST, FF, RJ, PW, FIP-a, FIP-b, G1a, G1b, G1c, G3, T1a, T1c, T1g-n,
   T2a, G1r-b.
 
 ### 2.7 Limites de cette version
@@ -942,7 +943,7 @@ validation du chiffrage de SD (écriture depuis une copie, `sync-documents-chiff
 > attribué sur un seul projet pourra créer un projet et en devenir responsable. Exemple : Marc crée le compte de Carla avec le modèle
 > « Intervenant » ; Carla fait avancer ses actions et dépose la nouvelle version du devis, sans rien supprimer ; tant que l'écriture
 > depuis une copie (session SD) n'est pas livrée, elle le fait depuis le PC qui détient le projet, pas depuis le sien. Coût estimé :
-> 31 à 48 heures de travail d'agent pour la grille sur les PC (contrat, noyau, écran, conversion des rôles, guides), sans compter
+> 32 à 49 heures de travail d'agent pour la grille sur les PC (contrat, noyau, écran, conversion des rôles, guides), sans compter
 > l'écriture depuis une copie, chiffrée à part par la session SD.
 > 1. **Oui, construire dans cet ordre (Recommandé)** : contrat, noyau, écran, puis conversion des espaces existants.
 > 2. Construire d'abord le noyau et l'écran ; la conversion plus tard. Un espace déjà en équipe n'aurait alors pas les quatre
@@ -960,9 +961,9 @@ la recette hébergée.
 
 - **`uc08-ACCEPT` touche-t-elle `src/backend/modules/core/{methods,project-migration,migrations,handlers,phases,projects}.ts` ?**
   (`REP-20261025-POINT-0158` §3, STU-18 (2)). **Non.** ACCEPT ne touche que `core/proposals.ts`, `meetings/service.ts` et son essai
-  [V : `git show --stat 60b9bbd9` : `src/backend/modules/core/proposals.ts` (+127), `src/backend/modules/meetings/service.ts` (+10/−4),
-  `tests/integration/acces-acceptation-proposition.test.ts` (+505) ; `git show --stat d8e83285` : `core/proposals.ts` (+16/−14) et
-  l'essai (+46)]. `uc08-ACCEPT` peut donc sortir de l'ordre provisoire de la file `core/**` (registre l. 605) : `stu-T7-b` → `stu-T4` →
+  [V : `git show --stat 60b9bbd9` : `src/backend/modules/core/proposals.ts` (127 lignes changées),
+  `src/backend/modules/meetings/service.ts` (10), `tests/integration/acces-acceptation-proposition.test.ts` (505) ; `git show --stat
+  d8e83285` : `core/proposals.ts` (30) et l'essai (46) ; rien d'autre]. `uc08-ACCEPT` peut donc sortir de l'ordre provisoire de la file `core/**` (registre l. 605) : `stu-T7-b` → `stu-T4` →
   `stu-T5` → `uc08-G1c`. `core/proposals.ts` est dans la zone d'UC08, hors de la liste de cette rangée ; aucune tranche d'une autre
   session ne le touche [V : P-8, §1.5].
 - **D-PIL-19** (`pil-PIL-V` avant `uc08-RO-2`) : pris en compte. RO-2 est supprimée ; PIL-V prend sa place, après LST et avant FIP-a
@@ -977,9 +978,11 @@ la recette hébergée.
   `presets.ts` ; conversion seulement avec confirmation de chaque élargissement.
 - **Trou dans les lignes** : instantané des 304 places.
 - **Poste ou point ancien plus large** : aucune donnée nouvelle n'est lue comme une permission sans condition (S5).
-- **Essais existants rendus rouges** : relevés pour LIRE (v18) et LST (§3.5).
-- **Travaux concurrents** : LIRE, HIST, REGEN-f, ACCEPT en construction ; files du registre (C-30) ; P-8 avant chaque tranche.
-- **Charge** : LST par lots et raccourci (S8) ; développement de la grille mémorisé ; SWR.
+- **Essais existants rendus rouges** : relevés pour LIRE (v18 et `rev-lhb.md` : Wo, Wno, Vic) et LST (149 fichiers, §3.5).
+- **Travaux concurrents** : reprises de LIRE et HIST en cours ; `stu-T7-b` sur `core/methods.ts` ; files du registre (C-30) ; P-8 avant
+  chaque tranche.
+- **Grille enregistrée par erreur** : `load()` et `decisionState()` séparés, essais de renommage et de copie (N2).
+- **Charge** : LST par lots et raccourci (S8) ; développement de la grille mémorisé ; refus à blanc sans message (BLANC, livrée).
 
 ## 6. Estimations [H]
 
@@ -987,18 +990,17 @@ R-52 : « estimations en durée réelle » ; environ une heure par 100 lignes de
 
 | Tranche | Durée d'agent | Attente |
 |---|---|---|
-| LIRE, HIST | 2 à 3,5 h ; 2 à 3,5 h | en construction |
-| REGEN-f, ACCEPT (finitions) | 1 à 2 h ; 1 à 2 h | en construction |
-| LST, SWR | 1,5 à 3 h ; 0,5 à 1 h | approbation de cette relecture |
-| PW, G4a, RJ | 0,5 à 1 h ; 1 à 2 h ; 1 à 2 h | — ; — ; `sd-T1c` |
-| FIP-a, FIP-b ; REGEN-P | 3,5 à 5 h ; 2 à 3,5 h ; 1 à 2 h | LST ; FIP-a ; PIL-V |
-| G0, G1a, G1b, G1c, G2, G3, G4b | 1 à 2 h ; 4 à 6 h ; 10 à 15 h ; 3 à 5 h ; 8 à 12 h ; 3 à 5 h ; 2 à 3 h | validation du format et du chiffrage |
+| LIRE, HIST (reprises) | 1,5 à 3 h ; 1,5 à 3 h | en cours |
+| LST, uc08-FF | 1,5 à 3 h ; 1 à 2 h | approbation de cette relecture ; LIRE |
+| PW, G4a, RJ | 0,5 à 1 h ; 1 à 2 h ; 1 à 2 h | — ; — ; file de `catalog.ts` |
+| FIP-a, FIP-b ; REGEN-P | 3,5 à 5 h ; 2 à 3,5 h ; 1 à 2 h | PIL-V ; FIP-a ; PIL-V |
+| G0, G1a, G1b, G1c, G2, G3, G4b | 1 à 2 h ; 4 à 6 h ; 11 à 16 h (N2 compris) ; 3 à 5 h ; 8 à 12 h ; 3 à 5 h ; 2 à 3 h | validation du format et du chiffrage |
 | G1r-b | 1 à 2 h | SD |
 | T1a, T1b, T1c, T1g-n, T1g-e | 6 à 9 h ; 3,5 à 5,5 h ; 2 à 3,5 h ; 5,5 à 8 h ; 1,5 à 2,5 h | G3 |
 | T2a, T2b | 3 à 4,5 h ; 6 à 10 h | G1b, T1g-n |
 
-Grille (G0 à G4b) : **31 à 48 h** ; fuites restantes (LST, SWR, finitions) 4 à 8 h ; total de la fiche **76,5 à 123,5 h**. Aucune
-bibliothèque nouvelle.
+Grille (G0 à G4b) : **32 à 49 h** ; fuites restantes (reprises de LIRE et HIST, LST, FF) 5,5 à 11 h ; total de la fiche **75 à
+120,5 h** (REGEN, REGEN-f, ACCEPT, ACCEPT-f et BLANC, livrées, ne comptent plus). Aucune bibliothèque nouvelle.
 
 ## 7. Reproduire les constats
 
@@ -1010,10 +1012,42 @@ bibliothèque nouvelle.
   npx vitest run --maxWorkers=2` (arrêtée) ; relevé ciblé : `UC08_LST=1 UC08_LOG=<journal> npx vitest run --maxWorkers=2 $(cat cibles.txt)`,
   témoin sans la variable ; `python3 -I classify19.py ../v18/rev/rules.json` ; `git worktree remove --force
   /dev/shm/uc08v19/tree`.
-- **Sondes v18 et de sa relecture** : `…/scratchpad/v18/` et `…/v18/rev/`.
+- **Sondes v19.1** : `…/scratchpad/v191/`. Capacités à la tête : `node_modules/.bin/esbuild dump-rules.ts --bundle --platform=node
+  --format=cjs --outfile=dump-rules.cjs && node dump-rules.cjs > rules-head.json`, puis `python3 -I classify191.py rules-head.json` ;
+  N1 : même chaîne pour `g1c-borne.ts` (sortie `g1c-borne-out.txt`) ; N3 : `git worktree add --detach /dev/shm/uc08v191/tree HEAD`,
+  lien `node_modules`, `git apply --recount …/v19/rev/sonde-lst-n3.diff`, essai `zz-v191-n3.test.ts` (dérivé de celui de la relecture,
+  plus un lien interne), `npx vitest run` (sortie `n3-out.txt`) ; `git worktree remove --force /dev/shm/uc08v191/tree`.
+- **Sondes de la relecture v19** : `…/v19/rev/` ; **v18 et sa relecture** : `…/scratchpad/v18/` et `…/v18/rev/`.
 - **À rejouer avant chaque tranche** : la sonde de la tranche à la tête de sa file ; avant G1b : `acces-sens-inchange`.
 
-## 8. Réponses à la relecture de la v18
+## 8. Réponses aux relectures
+
+### 8.1 Relecture de la v19 (`relecture-v19.md` : 0 bloquant, 3 majeurs, 15 mineurs)
+
+| Constat | Réponse | Où |
+|---|---|---|
+| **N1** création de projet ouverte à toute écriture | Règle bornée : une permission sans règle de portée projet ou espace, jamais type ni objet ; essais Tia, Obj, Rul refusés, Lou et Cap accordés, mutation « `anyScope` générique » [V : `v191/g1c-borne-out.txt`] ; cas inscrit dans `acces-sens-inchange` ; Q-UC08-COUT corrigée | §2.2.4, §3.8 (G1c), §4.4 |
+| **N2** grille développée dans `load()` | État de décision distinct `decisionState()`, jamais écrit ni rendu ; `load()` inchangé ; répartition des 54 lectures ; essais « renommer puis réduire la grille » et « copie d'un rôle à grille », mutation « `load()` développé » | §2.2.2, §3.8 (G1b) |
+| **N3** raccourci « lecteur du projet » de `links.list` | Raccourci limité au lecteur de tout l'espace ; `itemReader` décide les seules extrémités hors des projets lus en entier ; essai rouge Léa (entrant et sortant de « Secret »), garde du lien interne, mutation « raccourci au projet » [V : `v191/n3-out.txt`] | §3.5 |
+| n1 postes anciens | Phrase corrigée : l'opération reçue échoue (`failed`), la grille manque même après la mise à jour ; limite (hypothèse de CONTRACTS §9.2) et remède (réenregistrer, réalignement : C-41) | §2.2.6 |
+| n2 preuve S5 | Faux positif reconnu ; preuve de la relecture (avec `rev`, refus `FORBIDDEN` de la garde) citée | §1.4, §2.2.2 |
+| n3 SWR et BLANC | Un seul nom, `uc08-BLANC`, livrée `1cbae785`, avant LST ; D-SEC-11 faite | §3.6, §3.11, §4.6 |
+| n4 dépendances entre projets | Trois rendus écrits comme limite, avec C-37 ; choix laissé au contrat (§2.2.8 (8)) | §3.5 |
+| n5 effets visibles de LST | Avertissement de suppression et e2e à rejouer écrits ; charge `links.list` d'un lecteur du projet à mesurer | §3.5 |
+| n6 événements de lien | Dans la reprise de HIST : deux extrémités lues, pas de raccourci « lecteur du projet » ; essai commun HIST/LST | §3.2 |
+| n7 deux « ce qui me concerne » | Le port `concerns` fait référence ; demande à PIL (C-40) ; écart écrit d'ici là | §2.2.3, §4.3 |
+| n8 Q-UC08-COUT | Exception de G1c, écriture depuis le PC détenteur avant SD, effet de l'option 2, tableau des modèles joint | §4.4 |
+| n9 P-8 | Refait le 2026-10-25 (126 branches, `stu-T7-b` relevée, arbres de LIRE, HIST, REGEN, ACCEPT) | §1.5 |
+| n10 file d'`access/service.ts` | Chaîne de la grille séparée, tranches hors chaîne autorisées à passer devant ; C-32 écrite comme demande de changement | §3.11, §4.3 |
+| n11 `recordings.settings` au socle | `anyScope` donné par G1b ; exception écrite | §2.2.1 |
+| n12 `documents.inspectFile` | Ligne Modèles, Voir (table A) ; 45 exceptions | §2.2.1 |
+| n13 jeton brut | Message lisible de `CONCERNS_RULE` | §2.2.2 |
+| n14 mémo | Invalidé aussi par les écritures reçues ; plus de forme sans `projectId` | §2.2.2 |
+| n15 révisions | `setRoleGrid` exige et incrémente `rev` ; `setGridLines` a une révision | §2.2.2 |
+| divers | Partage fichier/serveur des connecteurs écrit comme limite (REV-IA-5 b) ; ACCEPT hors de la rangée `core/**` (§4.6) | §4.5, §4.6 |
+
+### 8.2 Relecture de la v18
+
 
 | Constat | Réponse | Où |
 |---|---|---|
@@ -1027,7 +1061,7 @@ bibliothèque nouvelle.
 | **M6** `anyScope` | D-SEC-3 citée (portefeuille d'un projet après `sec-SEC-2a-cat`) ; colonne « effet sur un projet » ; filtres et intégrité du journal : espace, à voir avec SEC-2c (C-36) | §2.2.1, §4.3 |
 | **M7** copie en lecture seule | Portée reçue changée seulement pour les rôles à grille ; rôles sans grille inchangés jusqu'à G1r-b, après `sd-ECRIT-COPIE` ; aucun compte d'aujourd'hui ne perd l'écriture depuis son PC ; le Gestionnaire financier lit tout (`entire`). Dépendance à SD écrite : l'Intervenante et le Secrétaire n'écrivent depuis leur propre PC qu'avec `sd-ECRIT-COPIE-a` et `-b` (REV-DR-6) ; avant, ils écrivent depuis le PC qui détient le projet ; la recette « depuis son PC » de ces deux modèles attend SD | §2.2.6, §3.8 |
 | **M8** refus de LIRE | Dans LIRE (consigne de construction) : détails vidés, `session.ts` dans ses fichiers, essai et mutation | §3.1 |
-| **M9** P-8, PIL-V, fonction commune | P-8 refait (126 branches, PIL, SAV, SEC, STU, SD lues) ; PIL-V et HIST dans la file ; SEC-2c retirée de la file ; prédicat commun dans `access` par PIL-V, port D-SEC-4, REGEN-P (C-32) ; D-SEC-11 (SWR) | §1.5, §3.3, §3.6, §3.11 |
+| **M9** P-8, PIL-V, fonction commune | P-8 refait (126 branches, PIL, SAV, SEC, STU, SD lues) ; PIL-V et HIST dans la file ; SEC-2c retirée de la file ; prédicat commun dans `access` par PIL-V, port D-SEC-4, REGEN-P (C-32) ; D-SEC-11 (BLANC, livrée) | §1.5, §3.3, §3.6, §3.11 |
 | **M10** conversion | Écart sur le triplet, élargissements nommés, conversion refusée sans confirmation de chacun ; portée d'objet gardée en avancé | §2.2.6, G3 |
 | **M11** élévation par les lignes | `setGridLines` exige « toutes les capacités » sans règle ; essai et mutation ; `setRoleGrid` soumis à `canDelegate` | §2.2.5 |
 | **M12** `concerns` | Port nouveau `participantsOf` (réunion seule) au lieu de `guestsOf` [V : S6, débordement réel] ; documents liés seulement à ses éléments, sans `produced_by` (le compte rendu n'est jamais « lié ») ; ports et fichiers dans G1b ; `accountReadsItem` reçoit les modules du point ; essais négatifs avec mutation. Précision : en équipe, `links.create` refuse `produced_by` [V : S6] ; le débordement venait des acceptations | §2.2.3, G1b |
@@ -1054,32 +1088,51 @@ précédentes : v18 (ce tableau) ; v17 et antérieures : réponses dans les vers
 
 ## 9. Livraisons et notes pour la coordination
 
-**E2-b** et **FRR** : intégrées le 2026-10-20 par `45794a5f` ; notes inchangées depuis la v18 (journal des contrats, STATUS, limites de
-FRR à faire acter, registre O-20). Ajout : la limite « Wo garde i2 et i6 » de FRR tombe avec LIRE.
+**E2-b** et **FRR** : intégrées le 2026-10-20 par `45794a5f` (notes de la v18 ; la limite « Wo garde i2 et i6 » de FRR tombe avec LIRE).
+**REGEN** : intégrée le 2026-10-24 par `c0e0344e` (entrée de la v19 ; registre l. 794).
 
-**REGEN** — livrée sur la branche, **non intégrée** (aucune empreinte d'intégration) :
+Livrées sur la branche, approuvées, **sans empreinte d'intégration** :
 
 ```text
-Tranche : REGEN (UC : UC-08 M1-h, UC-25, UC-36) — commit 5b62df41 sur claude/chantier-uc08-visibilite, base 4f14dcde
-  (même code que 20fc84d2, approuvé au second tour)
-Fichiers : nouveaux tests/integration/acces-regeneration.test.ts ; modifiés src/backend/modules/documents/service.ts
-Note pour le journal des contrats : module documents, comportement, aucun schéma — en équipe, documents.generate (régénération et
-  création) est refusé (FORBIDDEN, reason: 'generation_unread', capability: 'documents.generate', message unique) si le compte ne lit
-  pas chaque élément que le remplissage reprend : fiche, document, tous les éléments vivants des types listés, tout identifiant d'un
-  champ « référence » repris (vivant, supprimé, d'un autre projet ou inconnu) ; décision à blanc, avant la conservation de la copie
-  de travail, jamais au rejeu reçu ; additif, mode individuel et lecteur de tout inchangés.
-Note pour STATUS (UC-08) : M1-h fermée sur le poste par uc08-REGEN (livrée, à intégrer) : générer un document exige de lire chaque
-  élément repris ; côté serveur, REV-DO-3 (a) reste à SD.
-Commandes et résultats : acces-regeneration 17/17 (13 rouges sur la base) ; 24 fichiers qui appellent documents.generate 300/300 ;
-  npm run typecheck, lint:boundaries, lint:overlaps sans erreur ; suite complète 5 514 verts, 12 échecs (10 d'environnement connus,
-  2 délais sous charge, verts rejoués seuls) ; e2e 16/16 avant l'amend, non relancé après ; revue indépendante : approuvée au second
-  tour (rev-regen2.md : 0 bloquant, 0 majeur, 7 mineurs) ; npm run verify après fusion à blanc sur la coordination : à faire.
-Limites et décisions ouvertes : serveur (SD, sd-SRV-VERIF-d) ; document cible illisible non repris → LIRE ; oracles résiduels (au
-  moins un élément caché, temps faible) ; refus non tracé ; défaut antérieur de la transaction de generate (à SD) ; cession C-3 de
-  documents/service.ts à inscrire ; previewTemplate plus large ; mineurs (e) à (h) → uc08-REGEN-f (ba3586e3 dans son arbre, à relire).
+Tranche : REGEN-f (UC : UC-08 M1-h, UC-25, UC-36) — commit a2bc1c02 sur claude/chantier-uc08-visibilite (copie de 48e7f862), base 9cb46cde (coordination)
+Fichiers : modifiés src/backend/modules/documents/service.ts, tests/integration/acces-regeneration.test.ts (26 cas)
+Note pour le journal des contrats : aucune (comportement de REGEN précisé : références hors des éléments vivants lues par SQL, toute
+  erreur de décision ramenée au refus unique)
+Note pour STATUS (UC-08) : finitions de REGEN (charge des références, refus unique) ; M1-h fermée sur le poste
+Commandes et résultats (rev-ff.md) : acces-regeneration 26/26 ; 77 fichiers voisins 749/749 ; typecheck, lint:boundaries,
+  lint:overlaps sans erreur ; revue indépendante : approuvée (0, 0, 1 mineur → uc08-FF) ; npm run verify après fusion à blanc : à faire
+Limites : serveur (SD, sd-SRV-VERIF-d) ; mineur S4 (deux identifiants hors du projet) → uc08-FF
 ```
 
-**ACCEPT**, **LIRE**, **HIST** : livraison à venir, même gabarit.
+```text
+Tranche : ACCEPT et ACCEPT-f (UC : UC-08, UC-29, UC-33, UC-36) — commits 60b9bbd9 et d8e83285 (copies de 77130eeb et 8677421f), sur a2bc1c02
+Fichiers : modifiés src/backend/modules/core/proposals.ts, src/backend/modules/meetings/service.ts ; nouveau
+  tests/integration/acces-acceptation-proposition.test.ts (24 cas)
+Note pour le journal des contrats : aucun schéma ; meetings.acceptProposal et proposals.accept exigent « Accepter une proposition »
+  (cible du catalogue et élément tel qu'il serait) ou, en réunion, l'écriture portée, et la lecture de l'élément tel qu'il est et tel
+  qu'il serait ; une transition est décidée sur l'élément tel qu'il est ; refus FORBIDDEN, reason: 'proposal_acceptance'
+Note pour STATUS (UC-08) : fuite de l'acceptation en réunion fermée (Max ne crée plus d'action sans « Créer un objet »)
+Commandes et résultats (accept-rapport.md, rev-accept2.md, rev-ff.md) : essai 24/24 ; meetings*, acces-*, access*, proposals* : 59
+  fichiers, 543/543 ; suite complète 5 521 réussis, 12 échecs (10 d'environnement, 2 délais sous charge, 13/13 rejoués seuls) ;
+  26 mutations attrapées ; revue indépendante : approuvée (ACCEPT 0, 0, 4 ; ACCEPT-f 0, 0, 1)
+Limites et décisions ouvertes : n-2 à valider (C-38) ; n-1 (oracle d'Ora sur proposals.accept) → LIRE ; min-5 → SD (C-41 a) ;
+  cas Rht → uc08-FF
+```
+
+```text
+Tranche : BLANC (UC : UC-08, UC-36 ; D-SEC-11) — commit 1cbae785 sur claude/chantier-uc08-visibilite, base ce648495
+Fichiers : modifié src/backend/modules/access/service.ts (+6) ; nouveau tests/integration/acces-refus-a-blanc.test.ts (2 cas)
+Note pour le journal des contrats : aucune (le refus d'une lecture à blanc a un texte fixe ; les modules n'en lisent que le sens)
+Note pour STATUS (UC-08) : D-SEC-11 faite : portefeuille d'un compte partiel 20,9 s → 0,7 s (banc de SEC sur l'assemblage)
+Commandes et résultats (blanc-rapport.md, rev-lhb.md) : 78 fichiers sec*, acces-*, access*, portfolio* 591/591 ; 3 mutations
+  rouges ; revue indépendante : approuvée (mineurs)
+Limites : ×4,5 du mode individuel ; une mutation survit (court-circuit limité à items.get) ; intégration après HIST et après la mise à
+  jour du registre, conseillée par la relecture
+```
+
+**Notes pour SD** (C-41) : (a) min-5 d'ACCEPT, `sync/service.ts` bloc MC18-K-1 ; (b) réalignement d'`access_settings` (n1).
+**Note pour la coordination** (C-39) : passage C-3 sur `src/backend/workspace/session.ts` pour LIRE, et inscription de LIRE, HIST, BLANC
+dans la file d'`access/service.ts` (l. 597).
 
 Gabarit d'une entrée de livraison (titre du commit `uc08-<tranche> : …`, règle O-20) :
 
