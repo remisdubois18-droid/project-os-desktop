@@ -9,6 +9,7 @@ import { METHOD_KEY_PATTERN } from '../../../core/contracts/method';
 import { ApiError, call, toApiError } from '../../api/client';
 import { Badge, Button, ErrorBanner, FormField, Modal, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
+import { plural } from '../../components/text';
 import { isLibraryKey } from '../../../core/studio/library';
 import { FindingsList } from './SimulationPanel';
 import { ORIGIN_LABELS, STATUS_LABELS } from './labels';
@@ -186,8 +187,17 @@ export function ImportDialog({ onClose, onImported }: { onClose: () => void; onI
     setBusy(true);
     setError(null);
     try {
-      const r = await call('studio.importPack', { path: preview.path, checksum: preview.checksum, ...(needsOtherKey ? { targetKey } : {}) });
-      toast.success(r.created ? `Méthode importée : ${r.record.name} v${r.record.version}` : 'Méthode déjà présente à l’identique : rien n’a été modifié.');
+      // stu-T6 (REV-ST-3 d) : la définition lue est importée au premier niveau (`methods.importDefinition`), donc partagée en
+      // équipe ; `studio.importPack` (chemin local, jamais répliqué) ne sert plus qu'à un aperçu d'une version plus ancienne.
+      const r = preview.definition
+        ? await call('methods.importDefinition', { definition: needsOtherKey ? { ...preview.definition, key: targetKey } : preview.definition })
+        : await call('studio.importPack', { path: preview.path, checksum: preview.checksum, ...(needsOtherKey ? { targetKey } : {}) });
+      const warnings = (r as { warnings?: unknown[] }).warnings?.length ?? 0;
+      toast.success(
+        r.created
+          ? `Méthode importée : ${r.record.name} v${r.record.version}${warnings > 0 ? ` — ${plural(warnings, 'bloc de module à revoir', 'blocs de modules à revoir')} dans l’onglet Modules` : ''}`
+          : 'Méthode déjà présente à l’identique : rien n’a été modifié.',
+      );
       onImported(r.record);
     } catch (err) {
       setError(toApiError(err));
