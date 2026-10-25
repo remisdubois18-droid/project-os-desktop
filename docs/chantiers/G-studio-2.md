@@ -77,7 +77,7 @@ indépendante et la vérification de levée). Attribution demandée par le propr
 
 ## Fichiers attribués (mission 2 ; seuls modifiables)
 
-- `src/core/contracts/api/packs.ts`, `src/core/packs/**`
+- `src/core/contracts/api/packs.ts`, `src/core/packs/**` — uniquement hors des fonctions et fichiers cédés à SCR-A1b / SCR-A4 le 2026-10-25 (passage accordé par ORCH, P-6 ; chantier sans commit non intégré sur ces fichiers ; à prévenir à la reprise)
 - `src/backend/modules/packs/**` (migrations `packs.NNNN_nom`)
 - `src/renderer/features/packs/**`
 - `tests/unit/packs*.test.ts`, `tests/integration/packs*.test.ts`, `tests/e2e/packs*.spec.ts`
