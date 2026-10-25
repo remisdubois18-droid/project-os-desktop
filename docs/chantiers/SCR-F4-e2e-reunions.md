@@ -18,6 +18,7 @@
 ## Journal
 
 2026-10-25 — Fiche écrite par ORCH.
+2026-10-25 — `meetings.spec.ts` adapté à la console de séance : « Suivant » / « Précédent » avant chaque saisie ou proposition, point courant vérifié (`[data-console-current]`), points non courants contrôlés cachés ; relecture après redémarrage point par point. Aucune assertion retirée. Build + 3 fichiers e2e : 6/6 passés.
 
 ## Demandes au coordinateur
 

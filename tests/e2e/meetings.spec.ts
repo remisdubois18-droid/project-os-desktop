@@ -81,14 +81,27 @@ test('réunion manuelle : préparation, tenue, propositions, compte rendu, inté
   await r1.getByLabel('Présence de Sam').selectOption('absent');
   await expect(r1.getByLabel('Présence de Sam')).toHaveValue('absent');
 
+  // Console de séance (SCR-S1) : un seul point visible à la fois ; Suivant / Précédent changent de point.
   const point1 = r1.locator('li.meetings-point').nth(0);
+  const next = r1.getByRole('button', { name: 'Suivant', exact: true });
+  const previous = r1.getByRole('button', { name: 'Précédent', exact: true });
+  await expect(r1.locator('[data-console-current]')).toHaveText('A-1 — Recenser les besoins');
+  await expect(point1).toBeVisible();
   await point1.getByRole('textbox').fill('Alex rédige le cahier des charges à partir des besoins recensés.');
   await point1.getByRole('button', { name: 'Enregistrer les notes' }).click();
   await expect(point1.getByText('Modifications non enregistrées')).toBeHidden();
   const point2 = r1.locator('li.meetings-point').nth(1);
+  await expect(point2).toBeHidden();
+  await next.click();
+  await expect(r1.locator('[data-console-current]')).toHaveText('Hébergement');
+  await expect(point2).toBeVisible();
+  await expect(point1).toBeHidden();
   await point2.getByRole('textbox').fill('Hébergement interne privilégié.');
   await point2.getByRole('button', { name: 'Enregistrer les notes' }).click();
   const point3 = r1.locator('li.meetings-point').nth(2);
+  await next.click();
+  await expect(r1.locator('[data-console-current]')).toHaveText('Planning de déploiement');
+  await expect(point3).toBeVisible();
   await point3.getByRole('textbox').fill('Déploiement en mars, à confirmer avec le prestataire.');
   await point3.getByRole('button', { name: 'Enregistrer les notes' }).click();
   await expect(point3.getByText('Modifications non enregistrées')).toBeHidden();
@@ -102,6 +115,9 @@ test('réunion manuelle : préparation, tenue, propositions, compte rendu, inté
   await expect(r1.locator('li[data-attachment="support-seance.txt"]')).toBeVisible();
 
   // 4. Deux propositions depuis les notes (extrait conservé) ; alerte de doublon non bloquante.
+  await previous.click();
+  await previous.click();
+  await expect(point1).toBeVisible();
   await point1.getByRole('button', { name: /Proposer une action ou une décision/ }).click();
   await dialog.getByLabel('Nature de l’élément proposé').selectOption('action');
   await dialog.getByLabel('Intitulé').fill('Recenser les besoins');
@@ -115,6 +131,8 @@ test('réunion manuelle : préparation, tenue, propositions, compte rendu, inté
   await dialog.getByRole('button', { name: 'Enregistrer la proposition' }).click();
   await expect(dialog).toBeHidden();
 
+  await next.click();
+  await expect(point2).toBeVisible();
   await point2.getByRole('button', { name: /Proposer une action ou une décision/ }).click();
   await dialog.getByLabel('Nature de l’élément proposé').selectOption('decision');
   await dialog.getByLabel('Intitulé').fill('Héberger l’intranet en interne');
@@ -222,8 +240,15 @@ test('réunion manuelle : préparation, tenue, propositions, compte rendu, inté
   await expect(again.locator('.meetings-agenda > li')).toHaveText([/A-1 — Recenser les besoins/, /Hébergement/, /Planning de déploiement/]);
   await again.getByRole('tab', { name: 'Tenue' }).click();
   await expect(again.getByLabel('Présence de Dominique')).toHaveValue('excused');
-  await expect(again.locator('li.meetings-point').nth(2).getByRole('checkbox', { name: /Point incertain/ })).toBeChecked();
+  const againNext = again.getByRole('button', { name: 'Suivant', exact: true });
+  await expect(again.locator('li.meetings-point').nth(0)).toBeVisible();
   await expect(again.locator('li.meetings-point').nth(0).getByRole('textbox')).toHaveValue('Alex rédige le cahier des charges à partir des besoins recensés.');
+  await againNext.click();
+  await expect(again.locator('li.meetings-point').nth(1).getByRole('textbox')).toHaveValue('Hébergement interne privilégié.');
+  await againNext.click();
+  await expect(again.locator('li.meetings-point').nth(2)).toBeVisible();
+  await expect(again.locator('li.meetings-point').nth(2).getByRole('textbox')).toHaveValue('Déploiement en mars, à confirmer avec le prestataire.');
+  await expect(again.locator('li.meetings-point').nth(2).getByRole('checkbox', { name: /Point incertain/ })).toBeChecked();
   await expect(again.getByLabel('Notes générales', { exact: true })).toHaveValue('Séance constructive.');
   await expect(again.locator('li[data-attachment="support-seance.txt"]')).toBeVisible();
   await again.getByRole('tab', { name: /^Propositions/ }).click();
