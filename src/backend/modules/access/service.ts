@@ -224,6 +224,12 @@ const NEUTRAL_IMPORT_ROW =
 /** Message neutre qui remplace les messages d'un module citant un élément que le compte ne lit pas (`neutralMessages`). */
 const NEUTRAL_DETAIL = 'Un élément que ce compte ne lit pas est concerné (détail non présenté).';
 
+/**
+ * Motif neutre d'un refus d'accès d'un autre compte dans l'historique (tranche `uc08-HIST`, N-H1) : même texte que le
+ * Journal (`NEUTRAL_DENIAL_MESSAGE` de `backup/audit.ts`, SEC-2c, relecture C-1), recopié faute de port commun (D-SEC-4).
+ */
+const NEUTRAL_DENIAL_MESSAGE = 'Motif du refus non présenté : rédigé pour le compte refusé, il peut nommer ce que ce compte-ci ne lit pas.';
+
 /** Intitulé neutre d'une réunion que le compte ne lit pas, cité par un enregistrement (`recordings.list`). */
 const NEUTRAL_MEETING = 'Réunion (élément du projet non présenté)';
 
@@ -2147,6 +2153,14 @@ export class AccessService {
    * copie) est rendu **réduit** — ce que ses données citent d'un objet ou de la fiche que le compte ne lit pas en est
    * retiré (`reduceObjectEvents`, règles par module en tête de fichier). Un événement gardé par la lecture de
    * l'historique du projet (ou d'un projet détenu en copie) reste tel quel.
+   * Tranche `uc08-HIST` (D-SEC-5, B2 de la relecture v18, REV-IA-3 ; reprise de la relecture LHB, M1 et M2) : dans tous
+   * les cas, un événement n'est rendu que si le compte lit ce dont il parle (`elementEvents`, mêmes règles que le Journal,
+   * SEC-2c) — la lecture de l'historique du projet ne suffit plus ; et, sans lecture de tout le projet, tout événement
+   * gardé, voie « projet » comprise, est réduit (`reduceObjectEvents`). Raccourci (charge) : un lecteur sans condition de
+   * tous les objets et de toutes les fiches de l'espace reçoit les événements tels quels (chaque décision serait un accord).
+   * Second tour (N-H1, règle 6 de la fiche « même règle que le Journal ») : pour un compte qui n'administre pas l'espace,
+   * événements hors projet retirés (SEC-5), motif d'un refus d'un autre compte neutre, événement qui nomme un projet que
+   * le compte ne lit pas rendu neutre (`neutralForReader`, règles du Journal recopiées : pas de port commun, D-SEC-4).
    */
   private filterHistoryEvents<T extends { projectId: string | null; entityId: string }>(account: AccessAccount | null, events: readonly T[]): T[] {
     const readable = new Map<string, boolean>();
@@ -2155,9 +2169,20 @@ export class AccessService {
       if (!readable.has(key)) readable.set(key, this.decideFor('history.list', projectId ? { projectId } : WORKSPACE_TARGET, account).allowed);
       return readable.get(key)!;
     };
+    const everything = this.readsEveryItem(account, null) && this.decideFor('projects.get', WORKSPACE_TARGET, account).allowed;
+    const readsOwn = everything ? () => true : this.elementEvents(account);
+    const entire = this.entireProjectReader(account);
+    const admin = this.administersWorkspace(account);
     const byObject = new Set<T>();
     const kept = events.filter((e) => {
-      if (canRead(e.projectId)) return true;
+      // SEC-5 (Journal) : événement sans projet (comptes, rôles, attributions, réglages, méthodes, espace) —
+      // administrateur seul.
+      if (!e.projectId && !admin) return false;
+      if (canRead(e.projectId)) {
+        if (!readsOwn(e)) return false;
+        if (!everything && e.projectId && !entire(e.projectId)) byObject.add(e);
+        return true;
+      }
       if (!e.projectId) return false;
       if (this.copyProjectHeld(e.projectId)) return true;
       const item = this.lookup.item(e.entityId);
@@ -2168,11 +2193,152 @@ export class AccessService {
       }
       if (item.projectId !== e.projectId) return false;
       const target: CallTarget = { projectId: item.projectId, typeKey: item.typeKey, objectId: e.entityId, subject: item.subject };
-      if (!this.decideFor('history.list', target, account).allowed) return false;
+      if (!this.decideFor('history.list', target, account).allowed || !readsOwn(e)) return false;
       byObject.add(e);
       return true;
     });
-    return byObject.size === 0 ? kept : this.reduceObjectEvents(account, kept, byObject);
+    const reduced = byObject.size === 0 ? kept : this.reduceObjectEvents(account, kept, byObject);
+    return admin ? reduced : this.neutralForReader(account, reduced);
+  }
+
+  /**
+   * Administrateur de l'espace, au sens du Journal (SEC-2c, `administers` de `backup/audit.ts`) : chaque capacité
+   * d'administration du catalogue lui est accordée sur tout l'espace (décision ordinaire). Mode individuel : sans objet.
+   */
+  private administersWorkspace(account: AccessAccount | null): boolean {
+    if (!account || !account.active) return false;
+    return [...ACCESS_RULES.values()].filter((r) => r.status !== 'always' && r.nature === 'admin').every((r) => this.decideFor(r.method, WORKSPACE_TARGET, account).allowed);
+  }
+
+  /**
+   * Règles du Journal pour un compte qui n'administre pas l'espace (N-H1 ; SEC-2c, relectures C-1 et M2-1), appliquées
+   * aux événements gardés et réduits :
+   * - refus d'accès (`access_*` portant un motif) d'un **autre** compte : motif remplacé par `NEUTRAL_DENIAL_MESSAGE`
+   *   (rédigé pour le compte refusé, il nomme ce que lui voit) ; le refus du compte lui-même reste tel quel ;
+   * - hors contenu d'objet (`OBJECT_CONTENT_EVENTS`), événement dont les données ou les changements nomment un autre
+   *   projet que le compte ne lit pas (`projects.get`), par son nom actuel ou passé : rendu neutre. Comparaison par
+   *   inclusion du nom (un faux positif rend neutre un événement lisible, jamais l'inverse).
+   */
+  private neutralForReader<T extends { projectId: string | null; entityId: string }>(account: AccessAccount | null, events: T[]): T[] {
+    let unread: { id: string; names: string[] }[] | null = null;
+    const unreadProjects = () =>
+      (unread ??= this.s.db
+        .all<{ id: string; name: string }>('SELECT id, name FROM projects')
+        .filter((p) => !this.decideFor('projects.get', { projectId: p.id }, account).allowed)
+        .map((p) => ({ id: p.id, names: this.projectNamesOf(p.id, p.name) }))
+        .filter((p) => p.names.length > 0));
+    return events.map((e) => {
+      const x = e as unknown as { entityKind?: unknown; action?: unknown; changes?: unknown; data?: unknown };
+      const kind = typeof x.entityKind === 'string' ? x.entityKind : '';
+      const action = typeof x.action === 'string' ? x.action : '';
+      let out = e;
+      const data = eventData(x);
+      if (kind.startsWith('access_') && 'message' in data && data.accountId !== account?.id) out = { ...out, data: { ...data, message: NEUTRAL_DENIAL_MESSAGE } };
+      if (OBJECT_CONTENT_EVENTS.has(`${kind}:${action}`)) return out;
+      const others = unreadProjects().filter((p) => p.id !== e.projectId);
+      if (others.length === 0) return out;
+      const o = out as unknown as { changes?: unknown; data?: unknown };
+      const strings = [...stringsOf(o.changes, stringsOf(o.data, new Set()))];
+      if (!others.some((p) => p.names.some((name) => strings.some((v) => v.includes(name))))) return out;
+      return { ...out, changes: [], data: { summary: `Événement « ${action} » : détail non présenté (il nomme un projet que ce compte ne lit pas)` } };
+    });
+  }
+
+  /** Noms non vides d'un projet : l'actuel, celui de sa création et ceux d'avant et d'après chaque renommage (Journal, M2-1). */
+  private projectNamesOf(projectId: string, current: string): string[] {
+    const names = new Set<string>([current]);
+    const rows = this.s.db.all<{ action: string; changes: string | null; data: string | null }>(
+      `SELECT action, changes, data FROM events WHERE entity_id = ? AND entity_kind = 'project' AND action IN ('created', 'updated')`,
+      projectId,
+    );
+    const json = (raw: string | null): unknown => {
+      try {
+        return raw ? JSON.parse(raw) : null;
+      } catch {
+        return null;
+      }
+    };
+    for (const r of rows) {
+      const data = json(r.data) as { name?: unknown } | null;
+      if (r.action === 'created' && typeof data?.name === 'string') names.add(data.name);
+      const changes = json(r.changes);
+      for (const c of Array.isArray(changes) ? changes : []) {
+        const ch = c as { field?: unknown; before?: unknown; after?: unknown } | null;
+        if (ch?.field !== 'name') continue;
+        for (const v of [ch.before, ch.after]) if (typeof v === 'string') names.add(v);
+      }
+    }
+    return [...names].map((n) => n.trim()).filter((n) => n !== '');
+  }
+
+  /** Lecture de tout le projet : sa fiche et chaque objet, supprimés compris (sans condition, ou par des portées qui les couvrent tous). */
+  private entireProjectReader(account: AccessAccount | null): (projectId: string) => boolean {
+    const entire = new Map<string, boolean>();
+    return (projectId) => {
+      if (!entire.has(projectId)) {
+        entire.set(projectId, this.decideFor('projects.get', { projectId }, account).allowed && (this.readsEveryItem(account, projectId) || this.readsAllItems(account, projectId, true)));
+      }
+      return entire.get(projectId)!;
+    };
+  }
+
+  /**
+   * Tranche `uc08-HIST` : le compte lit-il ce dont parle l'événement ? Mêmes règles que le Journal (SEC-2c,
+   * `backup/audit.ts`), par la décision **ordinaire** de la lecture de l'élément (`readsElement`, celle de LIRE :
+   * `items.get`, ou `meetings.get` / `documents.get` selon le trait) — jamais par la seule invitation (le Journal ne la
+   * compte pas ; `reach.ts` exclut `history.list` des lectures d'invité).
+   * - élément (ligne de la table `items`, suppression logique comprise ; réunion, document compris) : sa lecture ; ligne
+   *   d'un autre projet que l'événement : non ;
+   * - proposition : objet visé (sa lecture) ou objet à créer (`items.get` sur ses valeurs) ; inconnue : tout le projet ;
+   * - fiche du projet (`entityKind: 'project'` sur le projet lui-même : création, modification, phases, jalons,
+   *   références, clôture, réouverture) : `projects.get` ;
+   * - lien : ses deux extrémités lues (extrémité absente des tables : cible non résolue, couverte par une lecture de
+   *   tout l'espace seulement ; lien sans extrémités dites : tout le projet) ;
+   * - événement rattaché à une réunion par ses données (`meetingId` : enregistrement, accord, capture) : la réunion ;
+   * - objet disparu des tables (`item:*` sans ligne) : détenu en copie, ou lecture de tout le projet ;
+   * - tout autre genre (transcription, refus, import, connecteur, module futur) : lecture de tout le projet ;
+   * - événement hors projet : règle de FHL (lecture de l'historique de l'espace).
+   * Un événement refusé est retiré, comme les événements d'un objet illisible dans la voie « objet » de FHL.
+   */
+  private elementEvents(account: AccessAccount | null): (e: { projectId: string | null; entityId: string }) => boolean {
+    const entire = this.entireProjectReader(account);
+    const reads = new Map<string, boolean | null>();
+    /** Lecture de l'élément de cet identifiant (du projet `projectId` s'il est dit) ; `null` : absent de la table `items`. */
+    const readsId = (id: string, projectId: string | null): boolean | null => {
+      const key = `${projectId ?? '*'}|${id}`;
+      if (!reads.has(key)) {
+        const element = this.elementOf({ projectId, objectId: id });
+        reads.set(key, element === null ? null : (projectId === null || element.projectId === projectId) && this.readsElement(account, element));
+      }
+      return reads.get(key)!;
+    };
+    return (event) => {
+      if (!event.projectId) return true;
+      const e = event as { projectId: string; entityId: string; entityKind?: unknown; data?: unknown };
+      const own = readsId(e.entityId, e.projectId);
+      if (own !== null) return own;
+      const data = eventData(e);
+      switch (e.entityKind) {
+        case 'project':
+          return e.entityId === e.projectId && this.decideFor('projects.get', { projectId: e.projectId }, account).allowed;
+        case 'proposal': {
+          if (!this.lookup.proposal!(e.entityId)) return entire(e.projectId);
+          const target = resolveTarget(ACCESS_RULES.get('proposals.accept')!.target, { id: e.entityId }, this.lookup);
+          if (!target.objectId) return this.decideFor('items.get', target, account).allowed;
+          return readsId(target.objectId, null) === true;
+        }
+        case 'link': {
+          if (typeof data.fromId !== 'string' || typeof data.toId !== 'string') return entire(e.projectId);
+          const end = (id: string) => readsId(id, null) ?? this.decideFor('items.get', { projectId: null, objectId: id, unresolved: id }, account).allowed;
+          return end(data.fromId) && end(data.toId);
+        }
+        case 'item':
+          return this.copyItemHeld(e.entityId) || entire(e.projectId);
+        default:
+          if (typeof data.meetingId === 'string') return readsId(data.meetingId, e.projectId) === true;
+          return entire(e.projectId);
+      }
+    };
   }
 
   /**
