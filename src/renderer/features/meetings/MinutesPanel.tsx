@@ -160,7 +160,7 @@ function DraftEditor({ detail, draft }: { detail: MeetingDetail; draft: MinutesD
             )}
           </div>
           <div className="meetings-publish">
-            {isCorrection && (
+            {isCorrection && !nothingToPublish && (
               <FormField label="Motif de la correction" htmlFor="meetings-min-reason" required hint={`La version ${nextVersion - 1} reste consultable telle quelle.`}>
                 <input id="meetings-min-reason" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={2000} />
               </FormField>
