@@ -51,25 +51,25 @@ afterEach(() => env.cleanup());
 describe('réglage du dossier', () => {
   it('par défaut les documents sont dans l’espace ; le dossier est refusé dans l’espace, relatif, ou introuvable', async () => {
     expect(await app.call('documents.getFolder', {})).toEqual({ folder: null, status: 'none', message: null, notInBackups: 0 });
-    expect(await codeOf(app.call('documents.setFolder', { folder: join(dir, 'files') }))).toMatch(/^VALIDATION: .*en dehors du dossier de l’espace/);
-    expect(await codeOf(app.call('documents.setFolder', { folder: 'relatif/partage' }))).toMatch(/^VALIDATION: .*chemin complet/);
-    expect(await codeOf(app.call('documents.setFolder', { folder: join(env.root, 'absent') }))).toMatch(/^VALIDATION: .*injoignable.*introuvable/);
-    expect((await app.call('documents.checkFolder', { folder: join(env.root, 'absent') })).status).toBe('unreachable');
-    expect(await codeOf(app.call('documents.checkFolder', { folder: 'relatif' }))).toMatch(/^VALIDATION: .*chemin complet/);
-    expect((await app.call('documents.checkFolder', { folder: shared })).status).toBe('reachable');
+    expect(await codeOf(app.call('documents.setFolder', { folderPath: join(dir, 'files') }))).toMatch(/^VALIDATION: .*en dehors du dossier de l’espace/);
+    expect(await codeOf(app.call('documents.setFolder', { folderPath: 'relatif/partage' }))).toMatch(/^VALIDATION: .*chemin complet/);
+    expect(await codeOf(app.call('documents.setFolder', { folderPath: join(env.root, 'absent') }))).toMatch(/^VALIDATION: .*injoignable.*introuvable/);
+    expect((await app.call('documents.checkFolder', { folderPath: join(env.root, 'absent') })).status).toBe('unreachable');
+    expect(await codeOf(app.call('documents.checkFolder', { folderPath: 'relatif' }))).toMatch(/^VALIDATION: .*chemin complet/);
+    expect((await app.call('documents.checkFolder', { folderPath: shared })).status).toBe('reachable');
     expect((await app.call('documents.getFolder', {})).folder).toBeNull();
   });
 
   it('un dossier qui contient déjà autre chose est refusé', async () => {
     writeFileSync(join(shared, 'budget-2026.xlsx'), 'autre chose');
-    expect(await codeOf(app.call('documents.setFolder', { folder: shared }))).toMatch(/^VALIDATION: .*d’autres éléments.*budget-2026\.xlsx/);
+    expect(await codeOf(app.call('documents.setFolder', { folderPath: shared }))).toMatch(/^VALIDATION: .*d’autres éléments.*budget-2026\.xlsx/);
     expect((await app.call('documents.getFolder', {})).folder).toBeNull();
   });
 });
 
 describe('génération, version et relecture dans le dossier partagé', () => {
   it('range tous les fichiers sous le dossier réglé, rien dans l’espace, et les relit', async () => {
-    const set = await app.call('documents.setFolder', { folder: shared });
+    const set = await app.call('documents.setFolder', { folderPath: shared });
     expect(set).toMatchObject({ folder: shared, status: 'reachable', missing: 0 });
     expect(set.copied).toBeGreaterThan(0); // fichier du modèle déjà publié
     // Le réglage est celui du poste, hors espace : jamais dans la base de l’espace.
@@ -101,7 +101,7 @@ describe('génération, version et relecture dans le dossier partagé', () => {
     const g = await app.call('documents.generate', { projectId, templateId, title: 'Avant' });
     const before = g.version.absolutePath;
     const bytes = readFileSync(before);
-    const set = await app.call('documents.setFolder', { folder: shared });
+    const set = await app.call('documents.setFolder', { folderPath: shared });
     expect(set.copied).toBeGreaterThanOrEqual(2); // version + copie de travail (et modèle)
     expect(set.missing).toBe(0);
     const moved = (await app.call('documents.get', { documentId: g.document.item.id })).versions[0]!;
@@ -110,7 +110,7 @@ describe('génération, version et relecture dans le dossier partagé', () => {
     expect(moved.intact).toBe(true);
     // Les anciennes copies restent (limite écrite) ; un second réglage identique ne copie plus rien.
     expect(existsSync(before)).toBe(true);
-    expect(await app.call('documents.setFolder', { folder: shared })).toMatchObject({ copied: 0 });
+    expect(await app.call('documents.setFolder', { folderPath: shared })).toMatchObject({ copied: 0 });
   });
 
   it('refuse sans rien copier si un fichier différent existe déjà dans le dossier choisi', async () => {
@@ -118,35 +118,35 @@ describe('génération, version et relecture dans le dossier partagé', () => {
     const rel = g.version.relativePath.slice('files/documents/'.length);
     mkdirSync(join(shared, ...rel.split('/').slice(0, -1)), { recursive: true });
     writeFileSync(join(shared, ...rel.split('/')), 'contenu différent');
-    expect(await codeOf(app.call('documents.setFolder', { folder: shared }))).toMatch(/^CONFLICT: .*contenu différent/);
+    expect(await codeOf(app.call('documents.setFolder', { folderPath: shared }))).toMatch(/^CONFLICT: .*contenu différent/);
     expect(readFileSync(join(shared, ...rel.split('/')), 'utf8')).toBe('contenu différent');
     expect((await app.call('documents.getFolder', {})).folder).toBeNull();
     expect(readdirSync(shared).length).toBe(1);
   });
 
   it('retour dans l’espace : les fichiers sont rapatriés, ou le retour est refusé s’il en manque', async () => {
-    await app.call('documents.setFolder', { folder: shared });
+    await app.call('documents.setFolder', { folderPath: shared });
     const g = await app.call('documents.generate', { projectId, templateId, title: 'Retour' });
-    const back = await app.call('documents.setFolder', { folder: null });
+    const back = await app.call('documents.setFolder', { folderPath: null });
     expect(back).toMatchObject({ folder: null, status: 'none' });
     expect(back.copied).toBeGreaterThan(0);
     const v = (await app.call('documents.get', { documentId: g.document.item.id })).versions[0]!;
     expect(v.absolutePath.startsWith(dir)).toBe(true);
     expect(v.intact).toBe(true);
     // Avec un fichier manquant dans le dossier, le retour est refusé (l’espace ne s’ouvrirait plus).
-    await app.call('documents.setFolder', { folder: shared });
+    await app.call('documents.setFolder', { folderPath: shared });
     // Fichier manquant ici ET dans l'espace (l'ancienne copie locale est retirée aussi) : retour refusé.
     const rel = g.version.relativePath.slice('files/documents/'.length).split('/');
     rmSync(join(shared, ...rel), { force: true });
     rmSync(join(localDocuments(), ...rel), { force: true });
-    expect(await codeOf(app.call('documents.setFolder', { folder: null }))).toMatch(/^VALIDATION: .*introuvable/);
+    expect(await codeOf(app.call('documents.setFolder', { folderPath: null }))).toMatch(/^VALIDATION: .*introuvable/);
     expect((await app.call('documents.getFolder', {})).folder).toBe(shared);
   });
 });
 
 describe('dossier injoignable', () => {
   it('l’espace s’ouvre, l’écriture est refusée et rien n’est replié dans l’espace local', async () => {
-    await app.call('documents.setFolder', { folder: shared });
+    await app.call('documents.setFolder', { folderPath: shared });
     const g = await app.call('documents.generate', { projectId, templateId, title: 'Avant coupure' });
     await app.call('workspace.close', {});
     const away = `${shared}-coupe`;
@@ -185,7 +185,7 @@ describe('deux postes sur le même dossier', () => {
   it('le réalignement a déjà servi les fichiers : le 2ᵉ poste règle le dossier, rien n’est écrasé, la copie locale subsiste', async () => {
     const g = await app.call('documents.generate', { projectId, templateId, title: 'Partagé' });
     const id = g.document.item.id;
-    await app.call('documents.setFolder', { folder: shared });
+    await app.call('documents.setFolder', { folderPath: shared });
     const workspaceId = (await app.call('workspace.current'))!.id;
     await app.call('workspace.close', {});
 
@@ -197,7 +197,7 @@ describe('deux postes sur le même dossier', () => {
     const appB = env.makeApp({ settingsDir: join(env.root, 'reglages-b') });
     await appB.call('workspace.open', { directory: dirB });
     expect(await appB.call('documents.getFolder', {})).toMatchObject({ folder: null, status: 'none' });
-    const set = await appB.call('documents.setFolder', { folder: shared });
+    const set = await appB.call('documents.setFolder', { folderPath: shared });
     expect(set.copied).toBe(0);
     expect(set.alreadyThere).toBeGreaterThan(0);
     expect(set.missing).toBe(0);
@@ -211,7 +211,7 @@ describe('deux postes sur le même dossier', () => {
   });
 
   it('ouverture sans aucun fichier local : possible avec le réglage du poste, refusée sans lui', async () => {
-    await app.call('documents.setFolder', { folder: shared });
+    await app.call('documents.setFolder', { folderPath: shared });
     const g = await app.call('documents.generate', { projectId, templateId, title: 'Sans local' });
     const workspaceId = (await app.call('workspace.current'))!.id;
     await app.call('workspace.close', {});

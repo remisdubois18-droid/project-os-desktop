@@ -65,7 +65,7 @@ describe('dossier des documents réglé : accès par chemin (P4B)', () => {
     mkdirSync(shared, { recursive: true });
     const alpha = (await app.call('projects.create', { name: 'Alpha', code: 'A', methodKey: NOTE_METHOD_KEY })).id;
     const beta = (await app.call('projects.create', { name: 'Bêta', code: 'B', methodKey: NOTE_METHOD_KEY })).id;
-    await app.call('documents.setFolder', { folder: shared });
+    await app.call('documents.setFolder', { folderPath: shared });
     const docA = await app.call('documents.importFile', { projectId: alpha, typeKey: 'note', sourcePath: writeDocx(join(env.root, 'a.docx')), title: 'Document d’Alpha' });
     const docB = await app.call('documents.importFile', { projectId: beta, typeKey: 'note', sourcePath: writeDocx(join(env.root, 'b.docx')), title: 'Document de Bêta' });
     const fileA = docA.versions[0]!.absolutePath;
