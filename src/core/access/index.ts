@@ -9,3 +9,4 @@ export * from './presets';
 export * from './delegation';
 export * from './service-writes';
 export * from './masking';
+export * from './sharing';

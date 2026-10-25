@@ -28,6 +28,7 @@ import type {
   CaptureHook,
   MethodBlockValidators,
   ItemTransitionHooks,
+  ProjectCreateHooks,
   ProjectDataProbes,
   ServiceWriteAction,
   ServiceWriteDecision,
@@ -96,6 +97,8 @@ export class WorkspaceSession {
   readonly viewColumnProviders: ViewColumnProviders;
   /** Crochets après transition d'un objet, fournis par les modules installés (SCR-A2b). */
   readonly itemTransitionHooks: ItemTransitionHooks;
+  /** Crochets après création d'un projet, fournis par les modules installés (P1a). */
+  readonly projectCreateHooks: ProjectCreateHooks;
   private pending: ChangeNotice[] = [];
   private readonly listeners = new Set<(notices: ChangeNotice[]) => void>();
   private readonly services = new Map<string, unknown>();
@@ -112,6 +115,7 @@ export class WorkspaceSession {
     projectDataProbes?: ProjectDataProbes;
     viewColumnProviders?: ViewColumnProviders;
     itemTransitionHooks?: ItemTransitionHooks;
+    projectCreateHooks?: ProjectCreateHooks;
   }) {
     this.db = opts.db;
     this.info = opts.info;
@@ -123,6 +127,7 @@ export class WorkspaceSession {
     this.projectDataProbes = opts.projectDataProbes ?? new Map();
     this.viewColumnProviders = opts.viewColumnProviders ?? new Map();
     this.itemTransitionHooks = opts.itemTransitionHooks ?? new Map();
+    this.projectCreateHooks = opts.projectCreateHooks ?? new Map();
   }
 
   /**

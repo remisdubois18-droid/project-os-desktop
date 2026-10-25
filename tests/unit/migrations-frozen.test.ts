@@ -241,6 +241,8 @@ const INTEGRATED: Record<string, string> = {
   'providers.0003_runs_scope': '9f01fbc99b1e9765b2d59ce305bd6a082c8675a131e1c7cb00eb679ff46619f1',
   // Moment C de la coordination (2026-10-25) : migrations intégrées non encore figées (règle 11), relevées par SD (demande 23).
   'access.0002_station_settings': '98793e21edb05fd8d2f3316dffdc6598ed51367e0e6166653d5992ec56a51f27',
+  // P1a (2026-10-25) : insertion des trois rôles système du partage (règle 11).
+  'access.0003_sharing_roles': 'd79fa17b7e0abdc53a8fe4d9ca7fb51530387b85cd8d57b89b84b6d48d8c1316',
   'recordings.0009_audio_purge': 'd187898b75bc29d7c6a12844dc4c33d13004a5bbb709227c6ee157d8dc50ca84',
   'sync.0016_recovery': '920d48eddf434473acce014947aba6eb0fd2a2a8bdc19918d589f1790894b998',
   // Moment C de la coordination (2026-10-25, 05:34Z) : stu-T4 (migration réservée par REP-20261025-POINT-0158 §3).
@@ -289,6 +291,8 @@ const INTEGRATED_SOURCES: Record<string, string> = {
   'sync.0016_recovery': '0317ca6e743c9c1b5c072b688039a7b95aa9a8a59cdcea1e55cded2028b28baf',
   // Moment C de la coordination (2026-10-25, 05:34Z) : stu-T4 (migration réservée par REP-20261025-POINT-0158 §3).
   'core.0011_method_derivation': '5be94e134224380d02037179c6ee693f4b74750576d8639ea38e69ca36cbdf58',
+  // P1a (2026-10-25) : rôles système du partage simple d'un projet, lignes à identifiants fixes (INSERT OR IGNORE).
+  'access.0003_sharing_roles': '16fdd1f73a2bf46deecf2535a785ab12cbaa3b6ae61b4085e1667d46dbb79d24',
 };
 
 /**
