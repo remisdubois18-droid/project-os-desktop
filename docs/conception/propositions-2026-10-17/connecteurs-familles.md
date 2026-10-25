@@ -1,3 +1,10 @@
+> **Construction de CF-Ta (2026-10-25) — par la session CF, sur la branche locale `cfta-build`** (partie de `b7d2645b` =
+> `claude/chantier-cf-connecteurs`, non poussée) [V] : essais d'abord (`b0d718d2`, 25 rouges et 7 verts à la tête), code (`8d2cc086`),
+> **30 défauts nommés rouges chacun sur exactement ses cas** (les 29 du tour 3 et D-W3d, relecture 3, défaut 1) ; les deux mineurs de
+> la relecture 3 repris (W-3 c : tableur WebDAV et agenda CalDAV ; « Changement visible » et texte du guide) ; e2e des connecteurs
+> rejoués ; entrée `cf-CF-Ta` de « Livraisons à intégrer ». **À relire** (relecture adverse de la construction), puis à intégrer seule.
+> Le bloc suivant décrit l'état de la fiche avant la construction.
+
 > **Vague 3, tour 3 (2026-10-25) — par la session CF, sur `claude/chantier-cf-connecteurs` à `9cb46cde`** (= `origin/claude/cool-curie-c6snmd`, vérifié de nouveau après `git fetch --all --prune` le 2026-10-25 ; la consigne part encore de `57566341`, ancêtre de `9cb46cde`) [V]. **CF1a et CF-V (partie code) sont intégrées** par la coordination (`89194cf6`, « Intégration cf-CF1a et cf-CF-V … — branche CF jusqu'à `57566341` »). Statut : tour 1 de la vague 3 **refusé** par la relecture 1 (réponses au §8.14) ; tour 2 **refusé** par la relecture 2 du 2026-10-25 (un majeur : la garde « liens en `hmac1:` sans fonction d'empreinte » du planificateur visait toute connexion et bloquait sans sortie un tableur local, un fichier WebDAV ou un agenda ICS entrant dont une valeur commence par `hmac1:` ; deux mineurs : interface de `SyncRowView` et câblage de l'état « source » sans essai, libellés de W-3 ; D-SEC-4 dite « non décidée » ; texte reçu en annexe finale) ; **tour 3 : réponses au §8.15, non relu**. **Tranche prête : CF-Ta**, seule (trace sans valeur reçue, base des liens en empreinte, comparaison par empreintes, issue de chaque état du coffre, écrans ; marqueur `hmac1:` lu pour une source seulement, essai T-6 c ; 29 défauts nommés joués rouges sur un prototype hors du dépôt, écrans compris, §3.5) ; **CF-Tb pas prête** avant son inscription par la coordination dans les files de `src/core/access/catalog.ts` et de `src/backend/modules/sync/recovery-fields.ts` (demande de tour DT-1, §3.6) ; autres demandes DT-1 b à DT-6 (DT-6 reposée sur la réponse D-SEC-4 de la coordination) ; questions au propriétaire : 0. Les blocs suivants et les passages historiques décrivent l'état d'avant la vague 3 : « construite, à intégrer » y vaut « intégrée depuis `89194cf6` » pour CF1a et CF-V (partie code).
 
 > **Proposition de conception, révisée le 2026-10-23 — v13, finition 3 (reprise du 2026-10-23), reprise 2 de la fiche (même jour) — par la session de domaine CF, sur la branche locale `cf1a-build`** (partie de `1e6f63f7` = `claude/chantier-cf-connecteurs` ; commits `b25248e4`, `913bed62` et celui de cette reprise, non poussés ; `src/` identique à `1e6f63f7`, `git diff --stat 1e6f63f7 913bed62 -- src` vide). Statut : **v13 approuvée au tour 1 ; finition 1 refusée au tour 2 ; finition 2 refusée au tour 3 (un défaut majeur, trois essais de CF1a incapables d'échouer, deux mineurs ; texte reçu en annexe) ; CF1a construite ensuite selon Q-CF-F, relectures adverses de la construction : 1 refusée, 2 approuvée, 3 refusée, 4 approuvée le 2026-10-23 (trois mineurs ; textes reçus en annexe, réponses au §8.12) ; finition 3 refusée par la relecture d'architecte du 2026-10-23 (motif : CF-V partie code, V-1 sans défaut nommé et D3 → V-5 mal prédit ; six autres mineurs ; texte reçu en annexe finale, réponses au §8.13) ; reprise 2 de la fiche non relue**. Relecture d'architecte du tour 1 (2026-10-20) : v13 approuvée, six défauts mineurs, traités au §8.10. Relecture du tour 2 (même jour, sur la finition 1) : « Verdict : refusée », pour un seul motif, un essai de CF1a (R-5) incapable d'échouer avec son défaut nommé ; aucun défaut bloquant ni majeur, cinq mineurs, traités au §8.11. Textes reçus dans les deux dernières annexes. La v12 avait été approuvée le 2026-10-19, six défauts mineurs traités au §8.9.
@@ -3199,7 +3206,7 @@ ailleurs dans la fiche, « CF-T » désigne les deux ensemble.
 | CF1a | Moteur des sources entrantes, équivalence du sens (comparaison exacte), empreinte, pagination, quotas, budget, versions ; modules `sources/<genre>.ts` et leurs `capabilities` ; **`exchangeTyped` (v12)** ; choix générique des sources dans `ConnectionForm.tsx` et `RestSourceForm.tsx` rempli, cachés tant qu'aucune entrée de source n'est activable (v13 ; fonctions pures dans `sources/source-choice.ts`, finition 1) | CF0 (intégrée) | équivalence dans la même tranche | aucune ; Q-CF-F (construire, corriger en route) | 2,9–4,1 | **intégrée** (`89194cf6`, 2026-10-24) ; construite en finition 3 (`4cd5738a..ec0ea5d3`, relecture adverse 4 approuvée le 2026-10-23 ; M1 et M2 corrigés par les finitions, `913bed62` ; e2e et suite complète avant la livraison ; §3.2, « Livraisons à intégrer ») |
 | CF-G | Droits de la grille côté connecteurs (finition 3, §2.16) : ligne « Importer et connecteurs » (relier un fichier du PC, analyser, appliquer, lancer) et ligne « Régler les connexions », réservée à l'administrateur (toute connexion à un serveur ou à un outil : `create` et `update` réseau, secret, test, sens, politique, réglage des comptes de messagerie) ; **aucune création par un connecteur dans un domaine que le compte ne voit pas en entier**, pour tous les genres (tableur local et WebDAV, agenda ICS entrant, sources), même motif que l'import ; mises à jour permises seulement sur les objets que la grille permet au compte de modifier, et qu'il voit (reprise 2) ; essai tiré du témoin T2 de la relecture 4 (création refusée), et T3 (tableur) | contrat de la grille (COORD : `access/catalog.ts`, `presets.ts`, définition du domaine) ; fonction « domaine vu en entier » commune avec l'import (responsable unique proposé : UC08 ; appelée par SEC et CF, §6) | — | REV-DR-8, REV-DR-9, REV-DR-11, REV-DR-12 (f), REV-IA-5 (b) | 0,6–1,0 [H] | après le contrat de la grille ; **précondition de CF1b** (aucune entrée de source activable avant elle) |
 | CF-R | Proxy et certificats du système | CF1a (intégrée) | — | aucune | 0,8–1,5 | après le choix technique et les rangs de la coordination (DT-2, §3.6) |
-| CF-Ta | Conservation des valeurs reçues, sans méthode nouvelle (vague 3, §3.5) : trace sans valeurs, base des liens en empreinte, comparaison par empreintes, issue de chaque état du coffre (verrouillé, hors service, clé illisible, coffre illisible) ; écrans de l'analyse et de l'historique | CF1a (intégrée) | — | D-CF-12 = B2, S1 | 0,6–1,0 | **prête** (vague 3, tour 3 : garde du planificateur limitée aux sources, écrans sondés) |
+| CF-Ta | Conservation des valeurs reçues, sans méthode nouvelle (vague 3, §3.5) : trace sans valeurs, base des liens en empreinte, comparaison par empreintes, issue de chaque état du coffre (verrouillé, hors service, clé illisible, coffre illisible) ; écrans de l'analyse et de l'historique | CF1a (intégrée) | — | D-CF-12 = B2, S1 | 0,6–1,0 | **construite** le 2026-10-25 (`cfta-build`, non poussée ; « Livraisons à intégrer »), à relire ; prête depuis le tour 3 de la vague 3 |
 | CF-Tb | Sortie « Réinitialiser la comparaison » (`connectors.rekeyLinks`, résultat sans dernière synchronisation) ; une ligne de `catalog.ts` et une de `recovery-fields.ts` ; écran (§2.20, §3.5) | CF-Ta | CF-Ta | D-CF-12 = B2, S1 | 0,4–0,7 | après CF-Ta et l'inscription dans les files de `catalog.ts` et de `recovery-fields.ts` (DT-1, §3.6) |
 | CF-S | Magasin des descripteurs du poste, validation par l'administrateur, essai de connexion, état et origine affichés (§2.12, §2.22) | CF1a, CF-T | CF-T | D-CF-10, D-CF-11, Q-CF-C | 1,0–1,6 | après CF-T |
 | CF-X | Descripteur apporté par une extension déclarative + profil simulé rejoué à l'installation, **écriture comprise (v12)** | CF-S ; CF-W pour le rejeu d'écriture | — | D-CF-10, D-CF-11 ; à la sortie (Q-CF-C) | 1,8–2,9 | après CF-S et CF-W (file commune) |
@@ -4481,7 +4488,7 @@ Aucune branche ne touche la zone CF, `src/core/contracts/api/connectors.ts`, `ca
 
 | Tranche | (1) Question du propriétaire | (2) Fichiers disjoints (registre, P-8) | (3) Intégrable seule | (4) Essais capables d'échouer | Verdict |
 |---|---|---|---|---|---|
-| **CF-Ta** | aucune (D-CF-12 = B2, S1) | oui : zone CF (`labels.ts` compris, tour 3) ; `contracts/api/connectors.ts` sans autre tranche en cours ; aucun fichier d'une file de la table ; P-8 vide (tour 3) | oui, sur `9cb46cde` : aucune entrée activable, aucune migration, aucune méthode ; **le marqueur `hmac1:` n'est lu que pour une source** (tour 3, relecture 2, défaut 1) : tableur local, fichier WebDAV et agenda ICS entrant, activables aujourd'hui, gardent le comportement de la tête (T-6 c, trois cas, verts à la tête) | oui [V] : **29 défauts nommés**, chacun rouge sur exactement les cas prévus (tableau ci-dessous), écrans compris (W-1 à W-3 c, sondés au tour 3) ; à la tête, 13 essais rouges et 7 verts (T-4 c, T-4 d, T-6, T-6 b, T-6 c ×3) que leurs défauts rendent rouges | **prête** |
+| **CF-Ta** | aucune (D-CF-12 = B2, S1) | oui : zone CF (`labels.ts` compris, tour 3) ; `contracts/api/connectors.ts` sans autre tranche en cours ; aucun fichier d'une file de la table ; P-8 vide (tour 3) | oui, sur `9cb46cde` : aucune entrée activable, aucune migration, aucune méthode ; **le marqueur `hmac1:` n'est lu que pour une source** (tour 3, relecture 2, défaut 1) : tableur local, fichier WebDAV et agenda ICS entrant, activables aujourd'hui, gardent le comportement de la tête (T-6 c, trois cas, verts à la tête) | oui [V] : **29 défauts nommés**, chacun rouge sur exactement les cas prévus (tableau ci-dessous), écrans compris (W-1 à W-3 c, sondés au tour 3) ; à la tête, 13 essais rouges et 7 verts (T-4 c, T-4 d, T-6, T-6 b, T-6 c ×3) que leurs défauts rendent rouges | **prête** ; **construite le 2026-10-25** (30 défauts nommés rouges sur le code, D-W3d compris ; « Livraisons à intégrer ») |
 | **CF-Tb** | aucune (§5 point 33 : texte, droit, marqueur, réponse proposée ci-dessous) | **non tant que** la coordination ne l'a pas inscrite dans les files de `catalog.ts` (l. 594) **et** de `recovery-fields.ts` (l. 598) ; `access/service.ts` évité (résultat sans dernière synchronisation) | oui, après CF-Ta ; se construit sur la branche CF au-dessus de CF-Ta | oui [V] : défauts nommés joués sur un prototype (ci-dessous) | **pas prête** : demande de tour DT-1 (§3.6) |
 | CF-R | aucune | non : `types.ts` (C-3 à la coordination, rang à fixer avec `uc08-FIP-a`, `uc08-T1g-n`, `sd-T1d`, `cf-CF5`, l. 691-692), `main.ts` et `backend-app.ts` (COORD), `providers/http.ts` (AP, `TECH.transport-http`) | oui | [P] | pas prête : choix technique et rangs de la coordination (§3.6, DT-2) ; son « Terminé » demande une exécution Windows hébergée, facturable (accord du propriétaire par exécution, règle décidée) |
 | CF-G | aucune (REV-DR-8, 9, 11, 12 f, IA-5 b) | `catalog.ts` si le contrat ne rattache pas les méthodes (DT-1 c) ; une copie du décideur de lecture à blanc dans la zone CF, si la coordination l'autorise (DT-6) | — | — | pas prête : grille non lancée (UC08, G1a et G1b), contrat absent (« ce qu'est un domaine », ligne « Importer et connecteurs » fermée par défaut) ; fonction commune sans responsable, emplacement reporté par la coordination (port de `ModuleContext`, D-SEC-4 ; constat 5 ; DT-6) |
@@ -4507,7 +4514,13 @@ composant à évaluer, file de `ProvidersPage.tsx` et DT-1 b) ; CF1b de même, a
 (rangs des files, contrat de la grille, responsable de la fonction commune, zone des serveurs simulés, choix technique du réseau,
 O-1) ; CF-RC attend aussi la confirmation de la lecture de REV-IA-1, que la coordination tient.
 
-#### Détail de construction de CF-Ta (prête) [P ; V pour les faits du code et pour la sonde]
+#### Détail de construction de CF-Ta (construite le 2026-10-25, à relire) [V]
+
+**Construction (2026-10-25)** [V] : construite par la session CF sur la branche locale `cfta-build` (partie de
+`claude/chantier-cf-connecteurs` à `b7d2645b`, non poussée), essais d'abord ; détail, commandes et résultats dans l'entrée `cf-CF-Ta`
+de « Livraisons à intégrer ». Le détail ci-dessous est celui que la construction a suivi, avec les deux mineurs de la relecture 3
+repris (W-3 c et D-W3d ; « Changement visible » et texte du guide) ; les écarts au plan sont écrits au paragraphe « Construction :
+écarts au plan » après le tableau des essais. Le code ne garde aucune marque de prototype.
 
 **But** : D-CF-12 pour toute source entrante (genres de `SOURCE_REMOTE_KINDS`, `isSource`, `service.ts:391-393`) : la trace ne garde
 aucune valeur reçue ; la base des liens les garde en empreinte HMAC-SHA-256 sous une clé propre à la connexion, rangée au coffre du
@@ -4515,7 +4528,7 @@ poste ; le planificateur compare des empreintes ; chaque état du coffre a son i
 (S1) : tableur local et WebDAV, agenda ICS, CalDAV, inchangés, et le marqueur `hmac1:` n'y est jamais lu (tour 3). Aucune migration, aucune méthode nouvelle, aucun fichier d'une file de
 la table d'ordre de passage.
 
-**Changement visible** (relecture 1, défaut 1) [P] : pour une **source** seulement, l'analyse (`connectors.analyse`, `connectors.run` — bouton de
+**Changement visible** (relecture 1, défaut 1 ; relecture 3, défaut 2 a) [V, essais T-5 à T-5 d] : pour une **source** seulement, l'analyse (`connectors.analyse`, `connectors.run` — bouton de
 `ConnectionAccess.tsx:161`, seul appelant — et celle que refait l'application) est **refusée** au lieu d'être rendue avec un problème :
 
 | État du coffre | À la tête [V] | Avec CF-Ta |
@@ -4528,14 +4541,20 @@ la table d'ordre de passage.
 | fichier du coffre illisible | analyse rendue, problème « Le coffre des secrets du poste est illisible… » | refus avec ce message (`INTERNAL`), jamais « clé absente » |
 
 Tableur, agenda ICS, WebDAV et CalDAV gardent le comportement de la tête, même sans coffre (essai T-6 b) et même quand une valeur
-synchronisée commence par `hmac1:` (essai T-6 c ; relecture 2, défaut 1). Pour une source, l'écran de l'analyse dit « source » là où il
-dit « fichier » pour un tableur (point 5 ; W-2, W-3).
+synchronisée commence par `hmac1:` (essai T-6 c ; relecture 2, défaut 1) ; à l'écran, tableur local ou WebDAV, agenda entrant et
+agenda CalDAV gardent celui de la tête (W-3 c, quatre cas ; relecture 3, défaut 1). Pour une source, **les lignes et les conflits** de
+l'analyse disent « source » là où ils disent « fichier » pour un tableur (maître, valeur en face, deux choix ; point 5 ; W-2 à W-3 b) et
+l'historique dit « valeur non conservée » (W-1). **Restent inchangées** (relecture 3, défaut 2 a) : la phrase de l'application réussie
+« … ligne(s) reportée(s) dans le projet, … dans le fichier » (`SyncPanel.tsx`, l. 100 à `9cb46cde`) et, quand la lecture d'une source a
+échoué, « (le fichier sera créé) » (l. 130, `analysis.file.exists` vaut `!!reading`, `service.ts:1246`), inexacte pour une source ;
+sans effet tant qu'aucune entrée de source n'est activable ; à reprendre avant la première entrée de source activable (limite (iv)).
 
 **Texte proposé pour le guide** (coordination, à l'intégration ; relecture 2, information I2) : « Une source ne garde pas les valeurs
 reçues : l'historique dit « valeur non conservée », l'analyse « dernier état : non conservé ». Sa comparaison se fait par une clé rangée
-dans le coffre des secrets du poste, tirée à sa première analyse — même par un compte qui n'a que la lecture (`connectors.analyse` est
-une lecture, `catalog.ts:392`) : c'est un réglage du poste, aucune donnée de l'espace n'est écrite. Coffre verrouillé : déverrouillez-le,
-l'analyse reprend. Aucun coffre en service : ouvrez « Coffre des secrets ». »
+dans le coffre des secrets du poste, tirée à sa première analyse — même par un compte qui n'a que la lecture : c'est un réglage du poste, aucune
+donnée de l'espace n'est écrite. Coffre verrouillé : déverrouillez-le, l'analyse reprend. Aucun coffre en service : ouvrez « Coffre des
+secrets ». » **Note pour la coordination**, hors du texte du guide (relecture 3, défaut 2 b) : l'analyse est une lecture
+(`connectors.analyse`, `src/core/access/catalog.ts`, l. 392 à `9cb46cde`) ; la clé est rangée au coffre du poste, jamais dans l'espace.
 
 **Fichiers et fonctions** (numéros relus à `9cb46cde`, identiques à `57566341` pour ces fichiers) :
 
@@ -4560,7 +4579,8 @@ l'analyse reprend. Aucun coffre en service : ouvrez « Coffre des secrets ». »
    retenue pour `rekeyed` (CF-Tb, point 7). Variante écartée [P] : un marqueur hors de l'espace des valeurs (base rangée sous forme
    d'objet) changerait le type `SheetLink.base` et la lecture de toutes les bases, sans nécessité : pour une source, le service fournit
    toujours `fingerprint` ou refuse l'analyse avant le planificateur (règles a à c du point 4), et aucune base de source n'est en clair
-   (aucune source activable avant CF-Ta).
+   (aucune source activable avant CF-Ta) ; la règle d (lecture échouée, clé absente, aucune base en `hmac1:`) ne
+   donne ni empreinte ni refus, sans conséquence : le problème de lecture empêche toute ligne et aucune base n'active la garde (relecture 3, I4).
 4. `src/backend/modules/connectors/service.ts` :
    - `linkFingerprint(conn, links, canDraw)` (nouvelle, privée ; clé `connectors/<id>.link-key` — **pas** `connectors/<id>/link-key`,
      refusée par le motif des clés du coffre, `KEY_PATTERN`, `secrets.ts:50`). Contrôles, **dans cet ordre** :
@@ -4650,7 +4670,7 @@ l'analyse reprend. Aucun coffre en service : ouvrez « Coffre des secrets ». »
 | T-3 | changement distant → `to_project` sans conflit, `base` montrée `null` ; puis changement local → `to_project` (source maître), sans conflit | rouge | D-T3a « valeur comparée à l'empreinte » (T-3, T-5 ×2, U-1 a, U-1 b, U-2) ; D-T3e « base montrée » (T-3, U-1 a) ; D-T2a ; D-U1 |
 | T-4 | clé effacée du coffre → analyse refusée « clé de comparaison absente », **`details.linkKeyMissing`** (relecture 1, défaut 5), ni trace, ni base changée, ni clé tirée | rouge | D-T4a « clé tirée en silence » (T-4) ; D-T4d « clé commune au poste » (T-4, T-4 b) ; **D-T4f « détail `linkKeyMissing` absent »** (T-4) ; D-T2a |
 | T-4 b | deux connexions (deux projets de l'outil), mêmes valeurs → empreintes différentes | rouge | D-T4d |
-| T-4 c | retrait → clé effacée | vert | D-T4e « clé gardée au retrait » (T-4 c) |
+| T-4 c | retrait → clé effacée ; **construction** : la clé existe avant le retrait (contrôle ajouté, pour que l'essai ne passe pas à vide) | vert dans la sonde ; **rouge** à la tête de la construction (aucune clé avant le retrait) | D-T4e « clé gardée au retrait » (T-4 c) ; D-T4d (T-4 c, par le contrôle ajouté) |
 | T-4 d | première analyse dont la lecture échoue (jeton absent) → problème montré, aucune clé tirée | vert | D-T4g « clé tirée sur une lecture échouée » (T-4 d) ; D-T6 |
 | T-5 (deux cas) | **source `bearer`, puis source `auth: 'none'`** : après une application, coffre applicatif réel verrouillé → analyse refusée, `VALIDATION`, `details.vaultLocked` ; rien d'écrit ; clé inchangée ; coffre rendu : analyse rendue, la ligne changée en `update` | **rouge, les deux** (`bearer` : analyse rendue avec le problème du coffre ; `none` : analyse rendue sans problème) | **D-T5 « erreur de la clé avalée »** (toute erreur de lecture lue comme clé absente : refus `linkKeyMissing` au lieu de `vaultLocked`) (T-5 ×2, T-5 c, T-5 d) ; D-T2a ; D-T3a |
 | T-5 b1, T-5 b2 | aucun coffre en service (`refusedSecrets`) : après une application (b1) et dès la première analyse (b2) → refus `vaultUnavailable`, jamais `linkKeyMissing` ; rien d'écrit ; aucune clé | rouge, les deux (analyses rendues) | **D-T5b « coffre hors service non vérifié »** (b1 : refus `linkKeyMissing` ; b2 : `UNSUPPORTED` de `set`) |
@@ -4667,7 +4687,7 @@ l'analyse reprend. Aucun coffre en service : ouvrez « Coffre des secrets ». »
 | W-2 | `SyncRowView` (`peer: 'source'`) d'un conflit → « dernier état : non conservé ; Project OS « Local » ; source « Distant » » et « (maître : Source) » ; ni `fichier «`, ni `dernier état «` | — | D-W2a « libellés « fichier » gardés pour une source » (W-2, W-3, W-3 b) ; D-W2b « dernier état « » affiché » (W-2, W-3 b) |
 | W-3 | `SyncRowView` (`peer: 'source'`) d'un conflit → exactement deux choix : « Prendre la valeur de la source », « Ignorer (rien n'est écrit) » | — | D-W3 « options du tableur pour une source » (l'agenda entrant seul à deux choix, comme aujourd'hui) (W-3, W-3 b) ; D-W2a |
 | **W-3 b** (tour 3 ; relecture 2, défaut 2) | `SyncRowsTable` rendu avec une connexion source (`transport: 'webdav'`, genre `rest`) et une ligne en conflit → la ligne reçoit l'état « source » : deux choix de la source, « dernier état : non conservé » | — | **D-W3b « état « source » non transmis par le tableau des lignes »** (calcul d'aujourd'hui, l. 32 : `calendar-incoming` ou `file`) (W-3 b seul) ; D-W3c « source non reconnue par `syncPeer` » (W-3 b) ; D-W2a ; D-W2b ; D-W3 |
-| **W-3 c** (tour 3) | `SyncRowsTable` d'un tableur local → les trois choix de la tête et « dernier état « Ancien » ; Project OS « Local » ; fichier « Distant » » ; d'un agenda entrant → les deux choix « fichier » de la tête, « (maître : Fichier) », « dernier état « Ancien » » | — | D-W2c « libellés de source pour toute connexion entrante » (W-3 c) |
+| **W-3 c** (tour 3 ; quatre cas depuis la relecture 3, défaut 1) | `SyncRowsTable` d'un tableur local → les trois choix de la tête et « dernier état « Ancien » ; Project OS « Local » ; fichier « Distant » » ; d'un agenda entrant → les deux choix « fichier » de la tête, « (maître : Fichier) », « dernier état « Ancien » » ; **d'un tableur WebDAV** (`transport: 'webdav'`, genre `webdav`) et **d'un agenda CalDAV** (genre `caldav`) → `syncPeer` rend `'file'`, les trois choix de la tête, « (maître : Fichier) », « dernier état « Ancien » ; … ; fichier « Distant » » | — | D-W2c « libellés de source pour toute connexion entrante » (W-3 c agenda entrant) ; **D-W3d « genre ignoré par `syncPeer` »** (condition réduite à `transport === 'webdav'`) (W-3 c tableur WebDAV et agenda CalDAV, et eux seuls) |
 
 Sonde [V] (tour 3, `…/scratchpad/vague3/essais-c3/`) : prototype sain : **30 essais verts** (`prototype-c3-sondes.txt` : les 21 du
 tour 2, U-3 b, T-6 c ×3, W-1, W-2, W-3, W-3 b, W-3 c) ; à la tête, T-6 c **vert** sur ses trois cas (`tete-t6c.txt`) ; les autres
@@ -4682,6 +4702,16 @@ et `recovery-fields-inventory.test.ts` passent (96 fichiers, 951 essais, `protot
 `prototype-c3-boundaries.txt`). D-T5d (« code `INTERNAL` non vérifié ») n'a pas de cas observable — aucune autre erreur du coffre ne
 porte `details.key` sur ce chemin — : il n'est pas retenu. Non fait : la suite complète sur le prototype.
 
+**Construction : écarts au plan et résultats** [V, 2026-10-25, `…/scratchpad/cfta/`] : les trois fichiers d'essais réunissent les sondes
+(32 cas : T-1 à T-6 c, 20 ; U-1 a à U-3 b, 5 ; W-1 à W-3 c, 7, dont les deux cas de la relecture 3) ; les deux versions de T-4 de la sonde
+n'en font qu'une (celle du tour 2, qui regarde le détail) ; T-6 c emploie le serveur WebDAV de `useGuardEnvironment` (`g.dav`), sans
+second serveur. **T-4 c renforcé** : il vérifie que la clé existe avant le retrait, pour ne pas passer à vide ; il devient rouge à la
+tête, et D-T4d le rend rouge aussi. T-6 vérifie en plus que `getSync` d'un tableur ne porte pas `valuesWithheld` et garde la valeur.
+À la tête (essais d'abord, `b0d718d2`) : **25 rouges, 7 verts** (T-4 d, T-6, T-6 b, T-6 c ×3, U-3 b ; les U et W manquent leurs
+exports ou leur comportement). Code de la tranche : 32 sur 32. **30 défauts nommés** (les 29 du tour 3 et D-W3d) joués dans l'arbre,
+**chacun rouge sur exactement ses cas** (`defauts-injectes.md`), restaurés par `git checkout` et contrôlés. D-W3d joué aussi sur l'e2e
+`connectors-webdav.spec.ts` : rouge (« Prendre la valeur du fichier » introuvable), vert une fois restauré.
+
 **Terminé** : chaque défaut nommé ci-dessus joué rouge puis vert **sur le code de la tranche**, sur exactement ses cas (critère « Terminé »
 de CF1a) ; aucune valeur reçue d'une source en clair dans `connector_syncs` ni dans `connector_links.base` ; chaque état du coffre du
 tableau « Changement visible » essayé ; **aucune connexion qui n'est pas une source ne lit le marqueur `hmac1:`** (T-6 c, U-3 b) ;
@@ -4689,7 +4719,10 @@ tableau « Changement visible » essayé ; **aucune connexion qui n'est pas une 
 `recovery-fields-inventory`, `tests/unit-web/connectors-*`, de `connectors.test.ts` et `connectors-calendar-import.test.ts` inchangés ;
 `npm run typecheck`, `lint:boundaries` (le noyau n'importe pas `node:crypto` : la clé et le HMAC sont dans `service.ts`) et
 `lint:overlaps` à 0 ; suite complète ; livraison inscrite à « Livraisons à intégrer » avec la ligne proposée du journal des contrats
-et le changement visible ci-dessus pour le guide (coordination). Pas d'e2e nouveau : aucune entrée de source n'est activable.
+et le changement visible ci-dessus pour le guide (coordination). Pas d'e2e nouveau : aucune entrée de source n'est activable ; **rejeu
+des e2e des connecteurs qui rendent l'analyse** (relecture 3, défaut 1 : seuls contrôles du câblage `SyncPanel` → `SyncRowsTable` dans
+l'application assemblée) : `node scripts/build.mjs` puis `node scripts/run-e2e.mjs` avec au moins `connectors.spec.ts`,
+`connectors-webdav.spec.ts` et `connectors-lignes-signalees.spec.ts` (« suite complète », `npm run test`, ne lance pas les e2e).
 **Taille** [H] : 0,6 à 1,0 (0,5 à 0,9 au tour 1 ; états du coffre ajoutés au tour 2 ; le tour 3 — une condition de mode, trois cas
 d'essai, `SyncRowsTable` et deux libellés — tient dans la fourchette).
 
@@ -4711,7 +4744,12 @@ citent des libellés et des états, pas une valeur reçue, sans recherche exhaus
 enregistrements, `service.ts:1224`, l. 1546-1547) : D-CF-12 ne vise que les valeurs, et retrouver une forme entière par essais n'est
 réaliste que pour une source minuscule ; à reprendre par une empreinte à clé si la coordination le demande ; (iii) un coffre « sans
 coffre » accepté (risque tracé, CH-87) garde la clé de comparaison en clair dans le dossier des réglages, comme tout secret : c'est le
-choix de l'utilisateur (`available()` vrai, `secrets.ts:20-24`).
+choix de l'utilisateur (`available()` vrai, `secrets.ts:20-24`) ; (iv) **écran** (relecture 3, défaut 2 a) : la phrase de
+l'application réussie (« … dans le fichier », `SyncPanel.tsx` l. 100) et celle d'une source illisible (« (le fichier sera créé) »,
+l. 130) ne disent pas « source » ; `SyncPanel` lui-même n'est rendu que par les e2e (son analyse arrive par un effet) : le câblage
+`SyncPanel` → `SyncRowsTable` n'a pas d'essai unitaire, seulement le rejeu des e2e des connecteurs (tableur local et WebDAV) ; à reprendre,
+avec un cas de W-3 b, par la tranche qui rend une source activable ; (v) pour une source `auth: 'none'`, la lecture réseau précède le
+refus de la clé (point 4, « Limite ») : rien n'est écrit, seule la lecture est perdue.
 
 #### Détail de construction de CF-Tb (pas prête : demande de tour DT-1) [P ; V pour les faits du code et pour la sonde]
 
@@ -4905,6 +4943,11 @@ chacune. `npm run lint:overlaps` avec cette section : code 0, « aucun chevauche
 - CF1a, aides d'essai (zone CF, CH-105) : `tests/helpers/simulated/rest-server.ts`, `tests/helpers/simulated/rest-profiles/**`
 - Rattachés à CF par le registre (O-19 (a), 2026-10-20) : `tests/unit/xlsx-sheet.test.ts`, `tests/fixtures/connectors/**`
 - CF-V, partie code (`UC39.libelle-verifie`) : `src/core/connectors/catalog.ts`, `tests/unit/connectors-verification.test.ts`
+- CF-Ta (`UC39.valeurs-recues`, moment A du 2026-10-25 ; les autres fichiers de CF-Ta sont déjà ci-dessus, sous CF1a :
+  `spreadsheet.ts`, `service.ts`, `connectors-usage-guard-commun.ts`) : `src/core/contracts/api/connectors.ts`,
+  `src/core/connectors/values.ts`, `src/renderer/features/connectors/SyncPanel.tsx`, `src/renderer/features/connectors/SyncHistory.tsx`,
+  `src/renderer/features/connectors/labels.ts`, `tests/integration/connectors-valeurs-recues.test.ts`,
+  `tests/unit/connectors-empreintes.test.ts`, `tests/unit-web/connectors-valeurs-recues.test.ts`
 - `TECH.xlsx-ecriture` (écriture des cellules d'une feuille XLSX) : `src/core/connectors/xlsx-sheet.ts`
 
 ---
@@ -5399,7 +5442,8 @@ est retirée (ou marquée « intégrée, `<commit>` ») quand la coordination l'
 
 **État au 2026-10-24 et au 2026-10-25 (vague 3, tours 1 à 3)** : **`cf-CF1a` et `cf-CF-V` (partie code) sont intégrées** par la coordination (`89194cf6`, branche CF
 jusqu'à `57566341` ; registre, « Intégrations du 2026-10-24 au soir (O-20) ») : leurs entrées ci-dessous sont marquées « intégrée » et
-gardées pour l'historique. Aucune livraison nouvelle n'est à intégrer : CF-Ta est prête (§3.5), pas encore construite.
+gardées pour l'historique. **2026-10-25 : `cf-CF-Ta` construite** (entrée ci-dessous), à relire puis à intégrer seule ; CF-Tb
+reste « pas prête » (DT-1).
 
 **État au 2026-10-23 (v13, finition 3 et reprise 2 de la fiche)** : **CF1a construite et relue** — relectures adverses de la
 construction : 1 refusée, 2 approuvée, 3 refusée, **4 approuvée le 2026-10-23** ; reprises 1 à 3 faites ; **M1 et M2 corrigés par les
@@ -5408,6 +5452,72 @@ finitions** (`913bed62`) ; M3 fait (fiche : `b25248e4`, `913bed62`, puis cette r
 `43d0b2ad`, journal et statut par `c48c2955`). CF-V (partie code) est prête (§3.5 ; plan d'essais refait et sondé par la reprise 2) et **construite le 2026-10-24**
 (entrée `cf-CF-V` ci-dessous). Les titres des
 commits de livraison portent l'identifiant de la tranche (O-20) : `cf-CF1a …`.
+
+**Tranche `cf-CF-Ta`** — **construite le 2026-10-25, à relire** — Valeurs reçues d'une source : trace sans valeur reçue, base des
+liens en empreinte HMAC-SHA-256 sous une clé propre à la connexion (coffre du poste), comparaison par empreintes, issue de chaque état
+du coffre, écrans (UC-39 ; D-CF-12 = B2, S1 ; fonction proposée `UC39.valeurs-recues`, DT-4) — construite par la session CF ; relecture
+adverse de la construction : **à faire** (tranche de sécurité : secrets, coffre) ; aucune entrée de source n'est activable dans la
+version, la tranche ne rend rien activable :
+- **Commits** [V, `git log --oneline b7d2645b..cfta-build`, branche locale `cfta-build` partie de `b7d2645b` =
+  `claude/chantier-cf-connecteurs`, **non poussée**] : `b0d718d2` « cf-CF-Ta : essais des valeurs reçues d'une source (rouges à la
+  tête) » ; `8d2cc086` « cf-CF-Ta : trace sans valeur reçue, base des liens en empreinte, issue de chaque état du coffre (UC-39) » ;
+  et le commit de la fiche (« cf-CF-Ta : fiche — construction, défauts joués, livraison »).
+- **Fichiers** [V, `git diff --numstat b7d2645b 8d2cc086`] : `src/backend/modules/connectors/service.ts` (+111 / −6) ;
+  `src/core/connectors/spreadsheet.ts` (+19 / −4) ; `src/core/connectors/values.ts` (+14 / −3) ; `src/core/contracts/api/connectors.ts`
+  (+6, fichier partagé de la ligne CF, journal par la coordination) ; `src/renderer/features/connectors/SyncPanel.tsx` (+60 / −29),
+  `SyncHistory.tsx` (+30 / −16), `labels.ts` (+4) ; `tests/integration/connectors-usage-guard-commun.ts` (+9 / −1 : option `secrets`,
+  `g.secrets`) ; essais nouveaux `tests/integration/connectors-valeurs-recues.test.ts` (20 cas), `tests/unit/connectors-empreintes.test.ts`
+  (5 cas), `tests/unit-web/connectors-valeurs-recues.test.ts` (7 cas) ; et cette fiche (détail de CF-Ta, puce de « Fichiers attribués »,
+  cette entrée). Non touchés [V, `git diff --stat b7d2645b HEAD -- …` vide] : `docs/CONTRACTS.md`, `docs/STATUS.md`, `docs/chantiers/**`,
+  `docs/DECISIONS.md`, migrations, `src/core/access/catalog.ts`, `tests/unit/access.test.ts`, `src/backend/modules/sync/**`,
+  `access/service.ts`, `package.json`, `tests/helpers/simulated/**` (`webdav-server.ts` lu sans modification) ; aucun fichier d'une file
+  de la table d'ordre de passage du registre.
+- **Ce qui change** [V] : pour une source entrante seulement (`transport: 'webdav'`, genre de `SOURCE_REMOTE_KINDS`) — trace réussie et
+  échouée sans valeur reçue (titre « Identifiant distant « <id> » », statut, valeurs, dernier état et notes d'erreur retirés, erreurs
+  comptées) et `valuesWithheld: true` rendu par `getSync` ; base des liens (`connector_links.base`) en `hmac1:` + HMAC-SHA-256 base64url
+  de `comparisonText(champ, valeur)`, clé de 32 octets tirée à la première analyse dont la lecture a réussi, rangée sous
+  `connectors/<id>.link-key`, effacée au retrait ; analyse refusée sans comparaison silencieuse : `vaultUnavailable`, `vaultLocked`
+  (invite du coffre, analyse rejouée), `linkKeyMissing` et `linkKeyUnreadable`, `linkKeyMissing`, erreur du coffre illisible telle
+  quelle ; écrans « source » (lignes, conflits, deux choix, « dernier état : non conservé ») et historique « valeur non conservée ».
+  Tableur local ou WebDAV, agenda ICS entrant, CalDAV : inchangés, marqueur `hmac1:` jamais lu. Aucune migration, aucune méthode.
+- **Ligne proposée pour le journal des contrats** (`docs/CONTRACTS.md` §8) : `| <date d'intégration> | src/core/contracts/api/connectors.ts
+  (ConnectorSyncDetail.valuesWithheld?: true) (CF ; tranche CF-Ta de la fiche connecteurs-familles) | Source entrante (D-CF-12 = B2,
+  S1) : la trace d'une synchronisation ne garde aucune valeur reçue — titres remplacés par l'identifiant distant, project, file, result
+  et base des changements vides (« non conservé »), erreurs comptées — et la base des liens garde des empreintes hmac1: (HMAC-SHA-256,
+  clé propre à la connexion dans le coffre du poste, jamais dans l'espace) ; refus de l'analyse avec details.vaultUnavailable,
+  vaultLocked, linkKeyMissing, linkKeyUnreadable | Additif ; aucune méthode, aucune migration ; tableur, agenda et WebDAV inchangés |`.
+- **Ligne proposée pour STATUS UC-39** (à ajouter en tête de la colonne de détail, statut inchangé « vérifié (Linux) ») :
+  « **<date d'intégration>** : cf-CF-Ta intégrée (`<commit>`) : sources entrantes — trace sans valeur reçue, base des liens en
+  empreinte (clé de la connexion au coffre du poste), refus de l'analyse pour chaque état du coffre ; aucune entrée de source
+  activable ; tableur, agenda et WebDAV inchangés (e2e des connecteurs verts). »
+- **Texte proposé pour le guide** (coordination, à l'intégration ; file de `docs/guide/**`) : « Une source ne garde pas les valeurs
+  reçues : l'historique dit « valeur non conservée », l'analyse « dernier état : non conservé ». Sa comparaison se fait par une clé
+  rangée dans le coffre des secrets du poste, tirée à sa première analyse — même par un compte qui n'a que la lecture : c'est un
+  réglage du poste, aucune donnée de l'espace n'est écrite. Coffre verrouillé : déverrouillez-le, l'analyse reprend. Aucun coffre en
+  service : ouvrez « Coffre des secrets ». » Note pour la coordination, hors du texte : l'analyse est une lecture au catalogue des
+  droits ; à publier quand une entrée de source deviendra activable.
+- **Commandes et résultats** [V, 2026-10-25, arbre `wt-cfta`, résultats sous `…/scratchpad/cfta/`] :
+  - essais d'abord, à la tête : 25 rouges, 7 verts (`essais-tete-resume.txt`) ; code : 32 sur 32 ;
+  - 30 défauts nommés joués, chacun rouge sur exactement ses cas, restaurés (`defauts-injectes.md`, `defauts-brut.txt`, outils
+    `outils/defauts.py`, `outils/jouer.sh`, `outils/comparer.py`) ;
+  - `npm run typecheck` et `npm run lint:boundaries` : code 0, « Frontières d'architecture : conformes. » (`typecheck-boundaries.txt` ;
+    le noyau n'importe pas `node:crypto`) ; `npm run lint:overlaps` avec la puce de CF-Ta : code 0, « aucun chevauchement trouvé »
+    (`overlaps.txt`) ;
+  - voisins : `tests/{unit,integration,unit-web}/connectors*`, `acces-fuites*`, `vault*`, `secret*`, `appvault`, `audit-identity-vault`,
+    `recovery-fields*`, `providers-secret-confinement` : 59 fichiers, 767 essais verts (`voisins.txt`) ; tout `tests/unit-web` : 55
+    fichiers, 367 verts (`unit-web.txt`) ;
+  - suite complète (`npx vitest run`) : 561 fichiers, **6 129 réussis**, 9 échecs : 7 d'environnement connus (`documents-one` ×4, `formats-pieces` ×2, `formats-matrix` ×1, comme à la livraison de CF-V), `controle-chevauchements-portee` ×1 (délai de 20 s dépassé sous la charge ; vert rejoué seul, `suite-rejeu.txt`) et `documents-print-pdf-chromium` ×1 (« Chromium présent … mais non démarré », rouge rejoué seul ; navigateur du poste, aucun fichier de la tranche en cause [H, non rejoué à la tête]) (`suite-complete.txt`) ;
+  - e2e : `node scripts/build.mjs` puis `node scripts/run-e2e.mjs` (TMPDIR par défaut) de `connectors.spec.ts`,
+    `connectors-webdav.spec.ts`, `connectors-lignes-signalees.spec.ts`, `connectors-sources.spec.ts`, `connectors-rapprochement.spec.ts`,
+    `connectors-equipe-bandeau.spec.ts`, `connectors-mail.spec.ts` : **9 sur 9** (`e2e.txt`) ; D-W3d rejoué sur
+    `connectors-webdav.spec.ts` : rouge (`e2e-D-W3d.txt`).
+- **Limites** [P] : celles du détail de CF-Ta (i à v) — cause d'un échec (`connector_syncs.error`) non revue de façon exhaustive ;
+  `file_before` et `file_after` en SHA-256 sans clé de la forme canonique ; coffre « sans coffre » accepté : clé en clair dans les
+  réglages, choix de l'utilisateur ; deux phrases de `SyncPanel.tsx` (« dans le fichier », « (le fichier sera créé) ») non adaptées à
+  une source, et câblage `SyncPanel` → `SyncRowsTable` contrôlé par les e2e seulement ; pour une source `none`, la lecture réseau
+  précède le refus. Aucune exécution Windows, aucun compte réel. Sortie de « clé absente » ou « illisible » : CF-Tb (pas prête, DT-1).
+- **Décisions encore ouvertes** : inscription de `UC39.valeurs-recues` (DT-4) ; CF-Tb dans les files de `catalog.ts` et de
+  `recovery-fields.ts` (DT-1) ; journal du contrat et ligne de STATUS (coordination).
 
 **Tranche `cf-CF1a`** — **intégrée, `89194cf6`** — Moteur des sources entrantes réseau, REST en lecture seule, aucune entrée activable (UC-39) — construite le
 2026-10-20 (décision Q-CF-F : « Construire, corriger en route ») ; relecture adverse 4 approuvée le 2026-10-23 ; finitions `913bed62` (M1, M2) ; **à intégrer après le
