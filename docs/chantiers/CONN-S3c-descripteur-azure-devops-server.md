@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/conn-s3c-azure-devops-server` (depuis `claude/scr-integration`, tête réelle au démarrage)
 - **UC** : UC-39
-- **État** : lancé le 2026-10-26 par ORCH (vague 22)
+- **État** : ARRÊT APRÈS L'ÉTAPE 0 (2026-10-26) — rien n'est construit ; décision d'ORCH attendue (voir « Note de faisabilité »)
 - **Source** : décision D-44 (propriétaire, 2026-10-26) ; `docs/conception/CONNECTEURS_LEADERS_MARCHE_2026-10-26.md` (omission corrigée par la contre-revue : Azure DevOps Server, Microsoft, sur site) ; `docs/chantiers/CONN-S2b-descripteur-redmine.md` (modèle)
 - **Estimation** [H] : 1 à 3 $ si l'étape 0 conclut « non réalisable » (arrêt), 4 à 7 $ sinon.
 
@@ -31,9 +31,31 @@ Fournis, **si le moteur actuel le permet**, un **descripteur de source REST pour
 
 2026-10-26 — Fiche écrite par ORCH (moment A/B), sur validation du propriétaire (D-44). Parallèle à CONN-S3a, CONN-S3b, CONN-S2d, CONN-S1a2. Sortie attendue la plus probable : note de faisabilité (arrêt après l'étape 0).
 
+2026-10-26 — Étape 0 : base vérifiée (`git log -1` = 7db1a23, tête de `claude/scr-integration`, fiche présente) ; `npm ci --ignore-scripts` exécuté.
+2026-10-26 — Étape 0 : lecture de `microsoft/azure-devops-node-api` (branche `master`, `package.json` version 17.0.1) sur `raw.githubusercontent.com` ; conclusion : **non réalisable sans information que les sources autorisées ne donnent pas** (voir note). Rien construit, aucun fichier du moteur ni du catalogue touché.
+
+## Note de faisabilité (étape 0)
+
+### Ce qui a été réellement lu (2026-10-26, `raw.githubusercontent.com/microsoft/azure-devops-node-api/master/…`)
+- `api/WorkItemTrackingApi.ts` : `queryByWiql` (l. 2965) fait `this.rest.create(url, wiql, options)` = **POST** d'un corps `Wiql`, ressource `wit`, identifiant d'emplacement `1a9c53f7-f243-4447-b110-35ef023636e4`, version `7.1-preview.2`, paramètres `timePrecision`, `$top`. `getWorkItems` (l. 3816) = **GET** `ids` (200 au plus, séparés par virgules), `fields`, `$expand`, `errorPolicy`, identifiant `72c7ddf8-2cdc-4f60-90cd-ab71c14a399b`, version `7.1-preview.3`. `readReportingRevisionsGet` (l. 3407) = **GET** `fields`, `types`, `continuationToken`, `includeLatestOnly`, `$maxPageSize`, identifiant `f828fe59-dd87-495d-a17c-7a8d6211ca6c`, version `7.1-preview.2`, réponse `StreamedBatch<WorkItem>` (`values`, `continuationToken`, `isLastBatch`, `nextLink`) ; un `WorkItem` porte `id` et `fields` (table nom → valeur).
+- `api/handlers/personalaccesstoken.ts` : simple dérivation de `PersonalAccessTokenCredentialHandler` de `typed-rest-client` (dont le code n'a pas été lu).
+- `api/interfaces/WorkItemTrackingInterfaces.ts`, `api/WebApi.ts` (en-têtes, `/_apis/connectionData` pour un test de connexion).
+
+### Constats
+- (a) **Liste en GET simple : inexistante** (confirmé : `getWorkItems` exige des identifiants). Deux voies : WIQL en POST puis lecture groupée (deux requêtes dépendantes, un POST) — **hors moteur** ; ou le flux de rapport `reporting/workitemrevisions` en GET, avec `includeLatestOnly=true`, `fields=…`, `$maxPageSize`, pagination par `continuationToken` lu dans le corps : **exprimable en `body-cursor`** (`cursorPointer` `/continuationToken`, `records.at` `/values`, `id` `/id`, colonnes `/fields/<nom>`) et en Basic (le moteur exige un identifiant non vide, `remote.ts` l. 46 : la personne saisit un identifiant quelconque).
+- (b)(c)(d) **[N]** — non établis, donc non supposés : **le chemin d'URL** de chaque ressource (le client ne le porte pas : il le résout par découverte `OPTIONS` sur le serveur à partir de l'identifiant d'emplacement ; aucune spécification OpenAPI lisible n'a été trouvée sur `raw.githubusercontent.com` : `MicrosoftDocs/vsts-rest-api-specs` 404 aux chemins essayés, `Azure/azure-devops-rust-api` 404) ; **les noms de champs** (`System.Title`, `System.State`, etc. : absents du client) ; la forme exacte de la dernière page (le jeton reste-t-il présent avec `isLastBatch`) ; la version d'API d'un serveur sur site donné (7.1-preview.* est celle du client 17.0.1 ; la correspondance Server 2019/2020/2022 n'est pas lisible) ; la nature exacte de l'en-tête Basic produit par `typed-rest-client`.
+- Le flux de rapport donne en plus un risque métier propre : il restitue des champs « rapportables » seulement, et son chemin/ses droits ne sont pas ceux d'une liste ordinaire [N].
+
+### Conclusion
+**Non réalisable à ce stade avec les sources autorisées** : le moteur actuel pourrait exprimer la voie « rapport » en GET, mais le chemin et les noms de champs ne sont pas lisibles ; écrire un profil simulé « d'après ce qui a été lu » serait alors une invention (règle de la fiche). La voie WIQL exige d'étendre le moteur.
+
+### Ce qu'il faudrait pour poursuivre (propositions, non décidées)
+1. **Voie sans moteur modifié** : ORCH fournit (ou autorise la lecture d'une source donnant) le chemin et les champs : par exemple une spécification OpenAPI d'Azure DevOps Server ou la page de référence officielle ; alors reprendre cette fiche (estimation 4 à 7 $, descripteur `body-cursor`, `includeLatestOnly=true`).
+2. **Voie moteur** (chantier distinct, propriétaire de `remote.ts`/`descriptor.ts`) : ressource « requête puis lecture groupée » = un POST WIQL à corps fixe déclaré par le descripteur (lecture seule en pratique, mais verbe POST), puis GET par lots de 200 identifiants. Coût [H] : 1 à 2 chantiers moteur ; risques : un POST sort de la règle « uniquement des GET » (à réécrire avec une liste blanche stricte de corps fixes), corps WIQL jamais construit à partir d'une saisie (injection de requête), plafond de 20 000 résultats WIQL, limitation de débit, journalisation sans jeton.
+
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+- Décision d'ORCH : fournir une source lisible du chemin et des champs (voie 1) ou ouvrir un chantier moteur (voie 2), ou abandonner Azure DevOps Server pour l'instant.
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 
