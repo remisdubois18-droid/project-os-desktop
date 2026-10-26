@@ -39,6 +39,8 @@ const common = {
 // Version du logiciel figée à la construction (app.getVersion() dépend du mode de lancement).
 net.checkMetafile((await build({ ...common, entryPoints: ['src/main/main.ts'], outfile: 'dist/main/main.js', define: { ...common.define, 'process.env.POS_APP_VERSION': JSON.stringify(pkg.version) } })).metafile);
 net.checkMetafile((await build({ ...common, entryPoints: ['src/preload/preload.ts'], outfile: 'dist/preload/preload.js' })).metafile);
+// Préload de la fenêtre « Écran public » (SCR-E4) : ne contient que `onState`, aucun appel vers le backend.
+net.checkMetafile((await build({ ...common, entryPoints: ['src/preload/preload-public.ts'], outfile: 'dist/preload/preload-public.js' })).metafile);
 // Processus de travail de la transcription locale (R-34) : lancé par child_process.fork ; sherpa-onnx-node n'est
 // pas regroupé (createRequire à l'exécution, résolu depuis le dossier moteur — installateur ou node_modules).
 await build({ ...common, entryPoints: ['src/backend/stt-worker.ts'], outfile: 'dist/stt-worker.js' });
