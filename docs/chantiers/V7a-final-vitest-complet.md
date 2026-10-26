@@ -27,6 +27,7 @@ Exigences ajoutées pour la passe finale : pour les e2e, lance `node node_module
 ## Journal
 
 2026-10-26 — Fiche écrite par ORCH (moment A/B), passe finale après la fusion de REP-IMP-5.
+2026-10-26 — Passe exécutée sur 2147f29 : typecheck, frontières, chevauchements, guide OK ; vitest 7 échoués (tous connus OneNote) + 1 suite Electron instable (passe seule). Rapport écrit.
 
 ## Demandes au coordinateur
 
