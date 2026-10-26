@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/conn-s1a2-profils-sur-site` (depuis `claude/scr-integration`, tête réelle au démarrage)
 - **UC** : UC-06
-- **État** : lancé le 2026-10-26 par ORCH (vague 22)
+- **État** : **TERMINÉE le 2026-10-26 sur la branche `claude/conn-s1a2-profils-sur-site`** (quatre profils, essais unitaires et e2e Redmine verts ; voir journal). Pas de pull request.
 - **Source** : décisions D-39, D-40, D-43 (2026-10-26 : sur site libres et Microsoft : Redmine, OpenProject, GitLab auto-hébergé, Azure DevOps Server ; Jira Data Center et Microsoft Project Server = mêmes exports que Jira et Microsoft Project, déjà couverts par CONN-S1a) ; `docs/conception/CONNECTEURS_LEADERS_MARCHE_2026-10-26.md` ; fiche `CONN-S1a-profils-export.md` (mécanisme) et `CONN-S1b-cle-externe.md` (cible `externalKey`)
 - **Estimation** [H] : 3 à 5 $.
 
@@ -38,9 +38,17 @@ Le numéro de ticket de l'outil (`#`, `ID`, `Issue ID`) alimente la cible **`ext
 
 2026-10-26 — Fiche écrite par ORCH (moment A/B) après la fusion de CONN-S1b-2 (`3bea5314`). Parallèle à CONN-S2d (zone écran des connecteurs, fichiers disjoints).
 
+2026-10-26 — CONN-S1a2 : base `b5ff0ff` (`claude/scr-integration`), fiche présente, `npm ci --ignore-scripts` ok.
+2026-10-26 — Sources lues sur `raw.githubusercontent.com` (le seul hôte joignable), 2026-10-26 : `redmine/redmine@master` (`lib/redmine/export/csv.rb`, `app/helpers/queries_helper.rb`, `app/models/issue_query.rb`, `app/models/query.rb`, `config/locales/en.yml`, `fr.yml`) ; `opf/openproject@dev` (`app/models/work_package/exports/csv.rb`, `app/models/exports/concerns/csv.rb`, `…/query_exporter.rb`, `app/models/queries/work_packages/selects/work_package_select.rb`, `config/locales/en.yml`, `config/locales/crowdin/fr.yml`) ; `gitlabhq/gitlabhq@master` (`app/services/issues/export_csv_service.rb`). **[N]** : Azure DevOps Server (code fermé) ; états par défaut d'OpenProject (fichier de données introuvable) ; autres langues ; caractère « fermé » des états Redmine.
+2026-10-26 — Constats de lecture : Redmine `#` est une légende littérale (et `normalizeLabel('#')` est vide → `headerKey` dans `profiles.ts`) ; séparateur selon la langue (`;` fr, `,` en), BOM UTF-8. OpenProject : l'en-tête « ID » du premier rang est écrit « id » ; « Finish date »/« Date de fin » ; `responsible` = « Accountable »/« Responsable » (non pris pour l'assigné). GitLab : 20 en-têtes anglais fixes, État = `Open`/`Closed` seulement, « Issue ID » = `iid` (numéro dans le projet).
+2026-10-26 — Fixtures fabriquées (`redmine/` fr + en + 2 exports suivants, `openproject/` en + fr, `gitlab/`, `azure-devops/`, chacune avec `LISEZ-MOI.txt`) puis 11 essais unitaires écrits d'abord : **11 rouges** sur 26.
+2026-10-26 — `profiles.ts` : `sources: '[N]' | 'lu dans le code'` + `read` (citations, exigées par un essai), quatre profils, `headerKey`. Un essai a d'abord échoué par mon helper (séparateur) : corrigé. 26/26 verts.
+2026-10-26 — e2e Redmine (`imports-profils.spec.ts`) : premier import, second export (statut, deux titres, ligne ajoutée → 2 mises à jour, 1 création, 5 éléments), lot du second export non annulable (statut), troisième export annulé. Vert, deux passes (3/3 à chaque passe). Non constaté rouge avant le code (un profil absent du menu ferait échouer le test, non rejoué en rouge).
+2026-10-26 — `typecheck`, `lint:boundaries` verts ; `imports-profils`, `imports.test.ts` (unit), `imports.test.ts` (integration) : 80 essais verts. Guide `10-import.md` mis à jour. `SavedMappingBar.tsx`, `ImportWizard.tsx`, `mapping.ts` : non modifiés (le menu lit `TOOL_PROFILES`).
+
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+(aucune. Point ouvert à décider : « Issue ID » de GitLab est le numéro dans le projet, donc deux projets GitLab importés dans un même projet ProjectOS peuvent se confondre ; l'URL (unique) serait une clé plus sûre mais la fiche demande « Issue ID ».)
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 

@@ -1,0 +1,5 @@
+ID,Work Item Type,Title,State,Assigned To,Area Path,Iteration Path,Tags,Start Date,Target Date
+301,Task,Write the specification,New,Alex Durand <alex@example.org>,Portal,Portal\Sprint 1,spec,2026-09-01,2026-09-30
+302,Task,Install the servers,Active,Sam Martin <sam@example.org>,Portal,Portal\Sprint 1,,2026-09-10,2026-10-15
+303,Task,Train the users,Closed,Alex Durand <alex@example.org>,Portal,Portal\Sprint 2,,2026-10-20,2026-11-10
+304,Task,Check the acceptance,Removed,Sam Martin <sam@example.org>,Portal,Portal\Sprint 2,,,2026-11-30
