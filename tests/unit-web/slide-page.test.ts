@@ -4,6 +4,7 @@ class FakeWorker {}
 const destroy = vi.fn(async () => undefined);
 const destroyWorker = vi.fn();
 let port: unknown = new FakeWorker();
+const cleanup = vi.fn();
 const render = vi.fn(() => ({ promise: Promise.resolve() }));
 const getViewport = vi.fn(({ scale }: { scale: number }) => ({ width: 960 * scale, height: 540 * scale }));
 
@@ -15,7 +16,7 @@ vi.mock('pdfjs-dist', () => ({
     }
     destroy = destroyWorker;
   },
-  getDocument: () => ({ promise: Promise.resolve({ getPage: async () => ({ getViewport, render }) }), destroy }),
+  getDocument: () => ({ promise: Promise.resolve({ getPage: async () => ({ getViewport, render, cleanup }) }), destroy }),
 }));
 
 import { renderSlide } from '../../src/renderer/features/meetings/SlidePage';
@@ -34,13 +35,14 @@ describe('essai pdf.js : rendu d’une page en image fixe', () => {
     vi.clearAllMocks();
   });
 
-  it('rend à 1 280 px de large, en JPEG data:, et libère le document', async () => {
+  it('rend à 1 280 px de large, en JPEG data:, et libère la page et le document', async () => {
     const canvas = stubDom();
     const r = await renderSlide(new Uint8Array([1, 2, 3]), 1, 1280);
     expect(r.dataUrl).toMatch(/^data:image\/jpeg;base64,/);
     expect([canvas.width, canvas.height]).toEqual([1280, 720]);
     expect(r.mode).toBe('worker');
     expect(render).toHaveBeenCalledWith(expect.objectContaining({ background: '#ffffff' }));
+    expect(cleanup).toHaveBeenCalledTimes(1);
     expect(destroy).toHaveBeenCalledTimes(1);
     expect(destroyWorker).toHaveBeenCalledTimes(1);
   });
