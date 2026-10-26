@@ -178,7 +178,11 @@ export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi &
     'workspace.recent': () => ctx.app.recent(),
     'workspace.suggestDirectory': (p) => ctx.app.suggestDirectory(p.name),
     'workspace.create': (p) => ctx.app.createWorkspace(p.directory, p.name),
-    'workspace.open': (p) => ctx.app.openWorkspace(p.directory, p.takeOverLock ? { takeOverLock: p.takeOverLock } : {}),
+    'workspace.open': (p) =>
+      ctx.app.openWorkspace(p.directory, {
+        ...(p.takeOverLock ? { takeOverLock: p.takeOverLock } : {}),
+        ...(p.documentsFolderPath ? { documentsFolderPath: p.documentsFolderPath } : {}),
+      }),
     'workspace.close': () => ctx.app.closeWorkspace(),
     'workspace.cancelOpening': () => ctx.app.cancelOpening(),
     'workspace.forgetRecent': (p) => ctx.app.forgetRecent(p.directory),

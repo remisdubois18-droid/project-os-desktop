@@ -23,6 +23,7 @@ import { MemorySecretStore, scopedSecrets, type SecretStore } from './secrets';
 import { createVaultHandlers, type VaultManager } from './vault';
 import { MicrophoneGate, scopedMediaGate } from './media-gate';
 import { scopedPrintPort, type HtmlPrinter } from './print-gate';
+import { storeStationFolder } from '../workspace/station-folder';
 
 export interface BackendAppOptions {
   settingsDir: string;
@@ -145,6 +146,7 @@ export class BackendApp {
       // tracée ; coffre verrouillé → erreur dédiée, déverrouillage paresseux).
       ...(vault ? { vaultInfo: () => vault.state() } : {}),
       documentsFolderOf: (workspaceId) => this.settings.get().documentsFolders[workspaceId] ?? null,
+      storeDocumentsFolder: (workspaceId, folder) => storeStationFolder(this.settings, workspaceId, folder),
       ...(opts.clock ? { clock: opts.clock } : {}),
     });
     const contexts = new Map<BackendModule, ModuleContext>(
@@ -406,7 +408,7 @@ export class BackendApp {
    * Ouvre un espace (UC-02). Asynchrone (EC-25) : une ouverture qui met l'espace à jour annonce sa progression
    * (`onWorkspaceOpening`, `app.startup`) et s'annule pendant la sauvegarde de sécurité (`cancelOpening`).
    */
-  async openWorkspace(directory: string, opts: { takeOverLock?: LockTakeOver } = {}): Promise<WorkspaceInfo> {
+  async openWorkspace(directory: string, opts: { takeOverLock?: LockTakeOver; documentsFolderPath?: string } = {}): Promise<WorkspaceInfo> {
     const target = resolve(directory);
     if (this.session && resolve(this.session.info.directory) === target) return this.currentInfo()!;
     this.refuseWhileOpening();
@@ -419,6 +421,7 @@ export class BackendApp {
     try {
       const session = await this.manager.open(target, this.profile(), {
         ...(opts.takeOverLock ? { takeOverLock: opts.takeOverLock } : {}),
+        ...(opts.documentsFolderPath ? { documentsFolderPath: opts.documentsFolderPath } : {}),
         signal: opening.controller.signal,
         onProgress: (step) => this.reportOpening(opening, step),
       });

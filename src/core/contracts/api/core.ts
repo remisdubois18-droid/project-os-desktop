@@ -73,6 +73,12 @@ export const coreParams = {
   'workspace.open': z.strictObject({
     directory: z.string().min(1).max(1024),
     takeOverLock: z.strictObject({ host: z.string().min(1).max(255), since: z.string().min(1).max(64) }).optional(),
+    /**
+     * Dossier des documents partagé de l'entreprise, sur ce poste (P4D, D-33) : chemin local, jamais capturé ni répliqué.
+     * Pris en compte seulement si les documents de l'espace manquent dans son dossier et qu'aucun dossier n'est réglé pour
+     * ce poste ; le dossier doit contenir au moins l'un des fichiers manquants, sinon refus et rien n'est écrit.
+     */
+    documentsFolderPath: z.string().min(1).max(1024).optional(),
   }),
   'workspace.close': noParams,
   /**
