@@ -103,6 +103,31 @@ Un compte qui ne voit pas tous les objets du projet ne crée rien par une synchr
 (clé inconnue ou API non activée) est rendu comme « accès refusé par l’outil (401 ou 403) » : vérifiez la clé, puis le réglage
 de l’API sur l’instance.
 
+## OpenProject (auto-hébergé) — simulé seulement
+
+**OpenProject** se lit comme Redmine par connexion directe (« Depuis un outil »), en **lecture seule** : les **lots de travaux**
+de votre instance (`/api/v3/work_packages`) deviennent des objets du projet ; **rien n’est jamais renvoyé à OpenProject**.
+État : **testé sur serveur simulé** — jamais essayé sur une instance réelle.
+
+1. **Prérequis côté OpenProject** : l’administrateur autorise l’authentification **Basic** de l’API ; vous créez votre **clé
+   d’API** (Mon compte, Jetons d’accès).
+2. **Connecteurs, Nouvelle connexion**, genre « Tableur d’échange », emplacement **Depuis un outil** : saisissez l’**adresse de votre
+   OpenProject** (par exemple `https://openproject.ma-collectivite.fr`, sans `/api/v3`), authentification **Identifiant et
+   mot de passe d’application**, identifiant : le mot **`apikey`**, tel quel.
+3. Après la création, saisissez votre **clé d’API** dans « Mot de passe d’application » puis « Enregistrer dans le coffre » : elle reste
+   dans le coffre du poste. **Tester la connexion** fait un seul `GET`.
+4. **Analyser** puis **Appliquer** : les colonnes lues sont Titre, Statut, Type, Priorité, Auteur, Responsable (la personne
+   assignée), Projet, Début, Échéance, Avancement (%), Mis à jour. Par défaut **tous les statuts** sont lus (OpenProject ne rend
+   que les lots ouverts sans filtre) ; le champ facultatif « Filtres OpenProject » prend le JSON d’OpenProject, par exemple
+   `[{"status":{"operator":"o","values":[]}}]` pour les lots ouverts seulement. Les **noms de statut, de type et de priorité
+   sont ceux de votre instance** : associez-les aux états du projet dans l’analyse ; rien n’est supposé.
+
+Les pages sont lues en suivant le lien « page suivante » que donne OpenProject (son paramètre `offset` est un numéro de page).
+Un refus est rendu comme « accès refusé par l’outil (401 ou 403) » : vérifiez l’identifiant `apikey` et la clé, puis le réglage
+Basic de l’API et vos droits de voir les lots de travaux. Un compte Project OS qui ne voit pas tous les objets du projet ne
+crée rien par une synchronisation (garde « compte partiel »). Les messages « mot de passe d’application » désignent ici
+votre clé d’API.
+
 ## Messagerie — simulé seulement
 
 > `STATUS.md` décrit la messagerie à la ligne UC-39 (Connecteurs). Elle n’a été essayée qu’avec des **serveurs de messagerie
