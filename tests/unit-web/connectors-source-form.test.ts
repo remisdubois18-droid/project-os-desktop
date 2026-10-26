@@ -12,7 +12,8 @@ import type { ConnectorCatalogEntry } from '../../src/core/contracts/api/connect
 import { CONNECTOR_CATALOG, connectorActivatable, connectorStatusLabel } from '../../src/core/connectors/catalog';
 import { parseDescriptor, SOURCE_ID_COLUMN, type RestSourceDescriptor } from '../../src/core/connectors/descriptor';
 import { RestSourceForm, RestSourceFormView } from '../../src/renderer/features/connectors/sources/RestSourceForm';
-import { offeredSourceKinds, restDescriptorsOffered, sourceCreateRequest } from '../../src/renderer/features/connectors/sources/source-choice';
+import { offeredSourceKinds, restDescriptorsOffered, sourceAddressHint, sourceCreateRequest } from '../../src/renderer/features/connectors/sources/source-choice';
+import connectionFormSource from '../../src/renderer/features/connectors/ConnectionForm.tsx?raw';
 
 const ESSAI = vi.hoisted(
   (): RestSourceDescriptor => ({
@@ -33,6 +34,8 @@ const ESSAI = vi.hoisted(
   }),
 );
 vi.mock('../../src/core/connectors/descriptors/index', () => ({ PROVIDED_DESCRIPTORS: [ESSAI] }));
+// Pas de document dans cette suite : l'effet de `RestSourceForm` est exécuté tout de suite au rendu statique.
+vi.mock('react', async (orig) => ({ ...(await orig<typeof import('react')>()), useEffect: (f: () => void) => f() }));
 
 const entry = (over: Partial<ConnectorCatalogEntry> = {}): ConnectorCatalogEntry => ({
   id: 'essai-rest',
@@ -135,5 +138,32 @@ describe('Redmine : écran du connecteur fourni', () => {
     expect(t).toContain('clé d’API Redmine');
     expect(t).toContain('API REST');
     for (const p of [...html.matchAll(/pattern="([^"]*)"/g)].map((m) => m[1]!)) expect(() => new RegExp(`^(?:${p})$`, 'v'), p).not.toThrow();
+  });
+});
+
+describe('CONN-S2d : valeur initiale, transport coché, aide de l’adresse', () => {
+  it('(a) un descripteur sans paramètre obligatoire émet sa valeur initiale au choix, sans toucher un champ', async () => {
+    const { REDMINE_DESCRIPTOR } = await vi.importActual<typeof import('../../src/core/connectors/descriptors/redmine')>('../../src/core/connectors/descriptors/redmine');
+    expect(REDMINE_DESCRIPTOR.resource.params).toEqual([]);
+    const seen: unknown[] = [];
+    renderToStaticMarkup(createElement(RestSourceFormView, { descriptors: [REDMINE_DESCRIPTOR], value: null, onChange: (v) => seen.push(v), idBase: 's' }));
+    expect(seen).toEqual([{ descriptor: REDMINE_DESCRIPTOR.id, version: REDMINE_DESCRIPTOR.version, params: {} }]);
+    // Valeur déjà posée pour ce descripteur : rien n'est ré-émis (pas de boucle de rendu).
+    const again: unknown[] = [];
+    renderToStaticMarkup(createElement(RestSourceFormView, { descriptors: [REDMINE_DESCRIPTOR], value: { descriptor: REDMINE_DESCRIPTOR.id, version: REDMINE_DESCRIPTOR.version, params: {} }, onChange: (v) => again.push(v), idBase: 's' }));
+    expect(again).toEqual([]);
+  });
+
+  it('(b) un seul bouton de transport coché à la fois : « Depuis un outil » décoche WebDAV', () => {
+    const webdav = connectionFormSource.split('\n').find((l: string) => l.includes('Sur un serveur WebDAV (dont Nextcloud)'))!;
+    expect(webdav).toMatch(/checked=\{transport === 'webdav' && !isSource && /);
+  });
+
+  it('(c) l’aide de l’adresse d’une source vient du descripteur, rien s’il n’en a pas', () => {
+    expect(sourceAddressHint([entry()], null)).toBe('Adresse de l’API');
+    expect(sourceAddressHint([entry()], { descriptor: 'essai-tickets', version: 1, params: {} })).toBe('Adresse de l’API');
+    expect(sourceAddressHint([designed()], null)).toBeUndefined();
+    expect(sourceAddressHint([entry()], { descriptor: 'inconnu', version: 1, params: {} })).toBeUndefined();
+    expect(connectionFormSource).toContain('sourceAddressHint(');
   });
 });
