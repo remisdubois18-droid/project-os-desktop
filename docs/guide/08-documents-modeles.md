@@ -152,8 +152,9 @@ n’est jamais écrit dans l’espace à la place.
   partagé de l’entreprise ? » (champ et « Parcourir… ») au lieu de l’impasse ; le message d’origine reste lisible dans
   l’invite. Le dossier est refusé s’il ne contient pas le fichier de document manquant (un fichier réellement perdu n’est
   pas pris pour un dossier non réglé), puis contrôlé comme ailleurs ; il n’est écrit dans les réglages du poste qu’après
-  l’ouverture réussie. **Reste à faire** : la restauration en copie et le réalignement avec dossier réglé (points O2 et O3
-  de `docs/chantiers/P4B-dossier-partage.md`) ; la réouverture automatique du dernier espace au démarrage n’affiche pas
+  l’ouverture réussie. Réalignement de la copie locale (R-48,
+  P4F) : avec un dossier réglé, il ne recrée plus de copie locale des documents dans l’espace (le réglage est conservé) ;
+  sans réglage, rien ne change. **Reste à faire** : la restauration en copie (point O2 de `docs/chantiers/P4B-dossier-partage.md`) ; la réouverture automatique du dernier espace au démarrage n’affiche pas
   l’invite (elle passe par l’accueil, où l’espace s’ouvre alors par le chemin ci-dessus).
 
 ## Formats pris en charge
