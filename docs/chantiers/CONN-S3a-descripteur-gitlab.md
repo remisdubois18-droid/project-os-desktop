@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/conn-s3a-gitlab` (depuis `claude/scr-integration`, tête réelle au démarrage)
 - **UC** : UC-39
-- **État** : lancé le 2026-10-26 par ORCH (vague 22)
+- **État** : fait le 2026-10-26, branche `claude/conn-s3a-gitlab` poussée ; testé sur serveur simulé (jamais essayé sur une instance réelle)
 - **Source** : décision D-44 (propriétaire, 2026-10-26 : GitLab auto-hébergé, OpenProject et Azure DevOps Server en connexion directe après Redmine) ; `docs/conception/CONNECTEURS_LEADERS_MARCHE_2026-10-26.md` (rang 5, jeton `PRIVATE-TOKEN`) ; `docs/chantiers/CONN-S2b-descripteur-redmine.md` et `CONN-S2c-jeton-en-tete.md` (modèle et mécanisme d'en-tête)
 - **Estimation** [H] : 3 à 5 $.
 
@@ -30,6 +30,9 @@ Fournis un **descripteur de source REST pour GitLab auto-hébergé** (Community 
 ## Journal
 
 2026-10-26 — Fiche écrite par ORCH (moment A/B), sur validation du propriétaire (D-44). Parallèle à CONN-S3b, CONN-S3c, CONN-S2d, CONN-S1a2 : mêmes lignes d'enregistrement (`index.ts`, `catalog.ts`) ajoutées en ajout seulement, ORCH résout les conflits d'ajout.
+2026-10-26 — Étape 0 : lu sur raw.githubusercontent.com (gitlabhq/gitlabhq, `master`) `lib/api/issues.rb` (route `GET projects/:id/issues`, `:id` numéro ou chemin encodé ; `state` ∈ opened/closed/all, défaut all ; `order_by` ∈ created_at…), `lib/gitlab/pagination/offset_header_builder.rb` (`X-Next-Page` vide en dernière page, `Link`, `X-Total*`), `config/initializers/kaminari_config.rb` (`default_per_page` 20, `max_per_page` 100), `lib/api/entities/issue_basic.rb` et `issuable_entity.rb` (id, iid, title, state, labels, milestone, assignee(s), author, due_date, start_date, updated_at), `lib/gitlab/auth/auth_finders.rb` (en-tête `PRIVATE-TOKEN`). [N] : préfixe `glpat-` seulement cité en commentaire ; 401/403 exacts non lus (`api_guard.rb` seulement parcouru) ; plafond réel sur une instance réglée autrement. Conclusion : **réalisable avec le moteur actuel** (`tokenHeader`, `next-page-header`, tableau à la racine via `records.at: ''`).
+2026-10-26 — Profil simulé et essai écrits d'abord ; essai constaté **rouge** (module `descriptors/gitlab` absent), puis descripteur `gitlab-project-issues` v1 et entrée de catalogue `gitlab` (« simulé ») ; essai vert (9 essais). Id du descripteur choisi `gitlab-project-issues` (et non `gitlab-issues`) car `connectors-usage-guard.test.ts` (hors fichiers attribués) épingle `gitlab-issues` comme descripteur absent. Colonne d'identifiant = `iid` (numéro vu par l'utilisateur, unique dans le projet unique de la source ; `id` global écarté ; limite : ticket déplacé).
+2026-10-26 — Essais existants adaptés : `tests/unit/connectors-verification.test.ts` (ligne `gitlab`), `tests/unit-web/connectors-source-form.test.ts` (descripteurs offerts). Note : les fichiers de la fiche `tests/integration/connectors-verification.test.ts` et `connectors-contract.test.ts` sont en réalité sous `tests/unit/` ; `connectors-contract.test.ts` n'a pas eu à changer. Guide : section GitLab ajoutée. typecheck et lint:boundaries verts.
 
 ## Demandes au coordinateur
 
