@@ -55,14 +55,16 @@ const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, 
 const form = (catalog: ConnectorCatalogEntry[]) => renderToStaticMarkup(createElement(RestSourceForm, { catalog, value: null, onChange: () => undefined, idBase: 's' }));
 
 describe('R-11 a : le choix suit les entrées activables du catalogue', () => {
-  it('catalogue de la version : seul le descripteur fourni (Redmine) est offert ; le descripteur d’essai, absent du catalogue, ne l’est pas ; entrée « conçue » : rien', async () => {
+  it('catalogue de la version : seuls les descripteurs fournis (Redmine, OpenProject) sont offerts ; le descripteur d’essai, absent du catalogue, ne l’est pas ; entrée « conçue » : rien', async () => {
     const { PROVIDED_DESCRIPTORS: real } = await vi.importActual<typeof import('../../src/core/connectors/descriptors/index')>('../../src/core/connectors/descriptors/index');
-    expect(real.map((d) => d.id)).toEqual(['redmine-issues']);
+    expect(real.map((d) => d.id)).toEqual(['redmine-issues', 'openproject-work-packages']);
     expect(offeredSourceKinds(versionCatalog, real)).toEqual(['rest']);
-    expect(restDescriptorsOffered(versionCatalog, real).map((d) => d.id)).toEqual(['redmine-issues']);
+    expect(restDescriptorsOffered(versionCatalog, real).map((d) => d.id)).toEqual(['redmine-issues', 'openproject-work-packages']);
     expect(offeredSourceKinds(versionCatalog, [ESSAI])).toEqual([]);
     expect(offeredSourceKinds([designed()], [ESSAI])).toEqual([]);
-    expect(offeredSourceKinds(versionCatalog.map((e) => (e.id === 'redmine' ? { ...e, activatable: false } : e)), real)).toEqual([]);
+    expect(offeredSourceKinds(versionCatalog.map((e) => (e.id === 'redmine' ? { ...e, activatable: false } : e)), real)).toEqual(['rest']);
+    expect(restDescriptorsOffered(versionCatalog.map((e) => (e.id === 'redmine' ? { ...e, activatable: false } : e)), real).map((d) => d.id)).toEqual(['openproject-work-packages']);
+    expect(offeredSourceKinds(versionCatalog.map((e) => (e.id === 'redmine' || e.id === 'openproject' ? { ...e, activatable: false } : e)), real)).toEqual([]);
     // Genres standard : leur entrée est « conçue » dans la version, donc rien.
     expect(offeredSourceKinds([designed({ id: 'carddav', descriptor: undefined })], [ESSAI])).toEqual([]);
   });
