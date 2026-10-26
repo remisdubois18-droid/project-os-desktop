@@ -80,7 +80,7 @@ export function SlidePage({ pdf, pageNumber = 1 }: { pdf: Uint8Array; pageNumber
     setSlide(null);
     setError(null);
     renderSlide(pdf, pageNumber).then(
-      (s) => live && setSlide(s),
+      (next) => live && setSlide(next),
       (e: unknown) => live && setError(e instanceof Error ? e.message : String(e)),
     );
     return () => {

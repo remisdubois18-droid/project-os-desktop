@@ -8,6 +8,7 @@
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import type { BackupInspection, RestoreResult } from '../../../core/contracts/api/backup';
 import { call, joinPath, toApiError, type ApiError } from '../../api/client';
+import { plural } from '../../components/text';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import { BACKUP_FILTERS, InspectionSummary, OperationProgress, SummaryLine, cancelledMessage, isCancelled, useBackupProgress } from './common';
 
@@ -22,7 +23,7 @@ export const defaultRestoreAsCopy = (info: BackupInspection): boolean => !copyRe
 
 /** Phrase du refus du service (`backup/archive.ts`), dite avant la validation plutôt qu'après. */
 const sharedCopyWarning = (n: number): string =>
-  `Cette sauvegarde ne contient pas les ${n} document${n > 1 ? 's' : ''} rangé${n > 1 ? 's' : ''} dans le « Dossier des documents » partagé de l’entreprise : une copie (nouvel espace) ne peut pas les retrouver. Restaurez sans créer de copie.`;
+  `Cette sauvegarde ne contient pas les documents rangés dans le « Dossier des documents » partagé de l’entreprise (${plural(n, 'document', 'documents')}) : une copie (nouvel espace) ne peut pas les retrouver. Restaurez sans créer de copie.`;
 
 /** Choix du mode de restauration et nom de la copie. */
 export function RestoreModeSection({ info, asCopy, name, onMode, onName }: { info: BackupInspection; asCopy: boolean; name: string; onMode: (copy: boolean) => void; onName: (name: string) => void }) {

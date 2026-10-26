@@ -76,13 +76,13 @@ describe('portées des modules de la coordination', () => {
     });
 
     // Capture : finance et portefeuille déclarent la réplication de leurs seules tables (tranche T6 ; rejeu, portée et
-    // refus prouvés par `sync-capacites-equipe.test.ts`) ; l'import, sans réplication déclarée, reste non capté.
+    // refus prouvés par `sync-capacites-equipe.test.ts`) ; l'import (REP-IMP) déclare seulement la capture, aucune table.
     expect(moduleOf('finance').replication).toEqual({ replicatedTables: tablesLike('finance') });
     expect(moduleOf('portfolio').replication).toEqual({ replicatedTables: tablesLike('portfolio') });
-    expect(moduleOf('imports').replication).toBeUndefined();
+    expect(moduleOf('imports').replication).toEqual({ uncapturedMethods: ['imports.mappings.*', 'imports.recordDocuments'] });
     const dispatcher = (app as unknown as { dispatcher: { uncapturedReason(m: string, p: unknown): string | null } }).dispatcher;
     expect(dispatcher.uncapturedReason('portfolio.setCapacity', { resource: 'r', unit: 'h', period: 'week', capacity: 1 })).toBeNull();
     expect(dispatcher.uncapturedReason('finance.setCapacity', { projectId: 'p' })).toBeNull();
-    expect(dispatcher.uncapturedReason('imports.revert', { id: 'x', reason: 'r' })).toBe('undeclared');
+    expect(dispatcher.uncapturedReason('imports.revert', { id: 'x', reason: 'r' })).toBeNull();
   });
 });
