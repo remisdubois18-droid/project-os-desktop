@@ -422,7 +422,7 @@ export function planSheetSync(input: SheetInput): SheetPlan {
           n.warnings.push(`Doublon probable de la ligne ${row.duplicateOf} : ignorée par défaut.`);
         }
         if (row.match && row.duplicateOf === null && !paired.has(row.match.itemId)) {
-          pairs.set(row.index, { item: itemById.get(row.match.itemId)!, by: row.match.by });
+          pairs.set(row.index, { item: itemById.get(row.match.itemId)!, by: row.match.by === 'external' ? 'ref' : row.match.by });
           paired.add(row.match.itemId);
         }
       }

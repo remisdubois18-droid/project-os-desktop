@@ -11,8 +11,11 @@
  *
  * Un profil ne vise que `title`, `ref`, `state`, `phase` et les champs `field:*` que la méthode du projet possède ;
  * une cible absente de la méthode n'est pas proposée. La clé de ticket de l'outil (« Issue key »…) n'est volontairement
- * **pas** rapprochée de la référence ProjectOS (risque de collision avec une référence existante) : elle attend la
- * tranche CONN-S1b ; seule une colonne « Référence ProjectOS » ajoutée à l'export alimente `ref`.
+ * **pas** rapprochée de la référence ProjectOS (risque de collision avec une référence existante) : elle alimente la
+ * cible « Clé externe » (CONN-S1b, D-41), gardée dans la provenance de l'objet créé et utilisée en premier au
+ * rapprochement ; seule une colonne « Référence ProjectOS » ajoutée à l'export alimente `ref`. La clé n'est comparée
+ * qu'aux objets importés par le même profil. Microsoft Project : seul « Unique ID » est une clé stable (« ID » n'est que
+ * le numéro de ligne, qui change quand on insère une tâche) ; il n'est donc pas pris pour clé.
  */
 import type { ImportSettings, ImportTargetOption } from '../contracts/api/imports';
 import { normalizeLabel } from '../domain/text';
@@ -49,6 +52,7 @@ export const TOOL_PROFILES: ToolProfile[] = [
     sources: '[N]',
     columns: [
       { headers: ['Summary', 'Résumé'], target: 'title' },
+      { headers: ['Issue key', 'Key', 'Clé de ticket', 'Clé'], target: 'externalKey' },
       { headers: REF_PROJECTOS, target: 'ref' },
       { headers: ['Status', 'Statut'], target: 'state' },
       { headers: ['Assignee', 'Responsable', 'Personne assignée'], target: 'field:responsable' },
@@ -70,6 +74,7 @@ export const TOOL_PROFILES: ToolProfile[] = [
     sources: '[N]',
     columns: [
       { headers: ['Name', 'Task Name', 'Nom', 'Nom de la tâche'], target: 'title' },
+      { headers: ['Unique ID', 'Identifiant unique'], target: 'externalKey' },
       { headers: REF_PROJECTOS, target: 'ref' },
       { headers: ['Start', 'Début'], target: 'field:debut' },
       { headers: ['Finish', 'Fin'], target: 'field:echeance' },
@@ -84,6 +89,7 @@ export const TOOL_PROFILES: ToolProfile[] = [
     sources: '[N]',
     columns: [
       { headers: ['Task Name', 'Primary', 'Nom de la tâche'], target: 'title' },
+      { headers: ['Row ID', 'RowId', 'ID de ligne'], target: 'externalKey' },
       { headers: REF_PROJECTOS, target: 'ref' },
       { headers: ['Status', 'Statut'], target: 'state' },
       { headers: ['Assigned To', 'Assigné à'], target: 'field:responsable' },
@@ -105,6 +111,7 @@ export const TOOL_PROFILES: ToolProfile[] = [
     sources: '[N]',
     columns: [
       { headers: ['Name', 'Nom'], target: 'title' },
+      { headers: ['Task ID', 'ID de la tâche'], target: 'externalKey' },
       { headers: REF_PROJECTOS, target: 'ref' },
       // La section (ou colonne de tableau) tient lieu de statut : valeurs libres, à vérifier dans l'assistant.
       { headers: ['Section/Column', 'Section', 'Column'], target: 'state' },
@@ -125,6 +132,7 @@ export const TOOL_PROFILES: ToolProfile[] = [
     sources: '[N]',
     columns: [
       { headers: ['Name', 'Item', 'Nom'], target: 'title' },
+      { headers: ['ID', 'Item ID', 'Pulse ID'], target: 'externalKey' },
       { headers: REF_PROJECTOS, target: 'ref' },
       { headers: ['Status', 'Statut'], target: 'state' },
       { headers: ['Person', 'People', 'Owner', 'Personne'], target: 'field:responsable' },
@@ -142,6 +150,8 @@ export const TOOL_PROFILES: ToolProfile[] = [
 ];
 
 export interface AppliedToolProfile {
+  /** Clé du profil, gardée avec la clé externe pour ne pas confondre les numéros de deux outils. */
+  source: ToolProfile['key'];
   /** Cible de chaque colonne du fichier, par index (`''` : non importée). */
   mapping: string[];
   /** Correspondances de valeurs de statut proposées (`{ state: { valeur de l'outil: clé d'état } }`), sinon vide. */
@@ -187,5 +197,5 @@ export function applyToolProfile(profile: ToolProfile, headers: readonly string[
     }
     if (Object.keys(state).length) valueMappings.state = state;
   }
-  return { mapping, valueMappings, unrecognized };
+  return { source: profile.key, mapping, valueMappings, unrecognized };
 }

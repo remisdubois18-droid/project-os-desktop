@@ -63,6 +63,7 @@ import {
   type Plan,
   type PlanInput,
   type PlannedRow,
+  externalMatchNote,
 } from '../../../core/imports';
 import { writeFileAtomic } from '../../util/files';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
@@ -222,7 +223,7 @@ function planForPartialAccount(input: PlanInput): Plan {
   }
   let rows = first.rows;
   if (refused.size) {
-    const blank = new Set(first.columns.filter((c) => c.target === 'title' || c.target === 'ref').map((c) => c.index));
+    const blank = new Set(first.columns.filter((c) => c.target === 'title' || c.target === 'ref' || c.target === 'externalKey').map((c) => c.index));
     const table: CsvTable = { ...input.table, rows: input.table.rows.map((r, i) => (refused.has(i) ? { ...r, cells: r.cells.map((c, ci) => (blank.has(ci) ? '' : c)) } : r)) };
     const second = buildPlan({ ...input, table, settings });
     rows = first.rows.map((r, i) => (refused.has(i) ? r : second.rows[i]!));
@@ -253,6 +254,8 @@ function refuseRow(row: PlannedRow): void {
     warningDetails: [],
     decisionTaken: false,
     titleValue: null,
+    externalKey: null,
+    externalSource: null,
     patch: {},
     phaseValue: undefined,
   } satisfies Partial<PlannedRow>);
@@ -776,7 +779,12 @@ export class ImportService {
         title: row.titleValue ?? '',
         fields: row.patch,
         ...(row.phaseValue !== undefined ? { phase: row.phaseValue } : {}),
-        origin: { kind: 'import', importId: batchId, sourceLabel: row.sourceLabel },
+        origin: {
+          kind: 'import',
+          importId: batchId,
+          sourceLabel: row.sourceLabel,
+          ...(row.externalKey ? { externalKey: row.externalKey, ...(row.externalSource ? { externalSource: row.externalSource } : {}) } : {}),
+        },
         correlationId: batchId,
       });
     } else {
@@ -896,7 +904,8 @@ export class ImportService {
           const outcome = OUTCOME_OF_STATUS[row.status];
           const item = applied?.item ?? (row.match ? { id: row.match.itemId, ref: row.match.ref, rev: null } : null);
           const confirmed = row.decisionTaken ? [`Décision importée comme prise, confirmée par ${this.s.actor.name}.`] : [];
-          const messages = [...confirmed, ...row.errors.map((e) => (e.column ? `${e.column} : ${e.message}` : e.message)), ...row.warnings];
+          const found = row.match?.by === 'external' && row.decision === 'update' ? [externalMatchNote(row.externalKey)] : [];
+          const messages = [...confirmed, ...found, ...row.errors.map((e) => (e.column ? `${e.column} : ${e.message}` : e.message)), ...row.warnings];
           return {
             batch_id: batchId,
             row_index: row.index,

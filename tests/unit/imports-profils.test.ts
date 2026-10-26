@@ -11,7 +11,7 @@ import { simpleMethod } from '../../src/core/methods/builtin';
 import { applyToolProfile, TOOL_PROFILES, type ToolProfile } from '../../src/core/imports/profiles';
 
 const def = simpleMethod;
-const targets = importTargets(def, findType(def, 'action')!);
+const targets = importTargets(def, findType(def, 'action')!, { externalKey: true });
 
 function headersOf(tool: string, file: string): string[] {
   const text = readFileSync(join(__dirname, '../fixtures/imports', tool, file), 'utf8');
@@ -25,16 +25,18 @@ describe('profils d’outils', () => {
     for (const p of TOOL_PROFILES) expect(p.sources).toBe('[N]');
   });
 
-  it('Jira : en-têtes de la fixture → mapping ; la clé de ticket et le type ne sont pas devinés', () => {
+  it('Jira : en-têtes de la fixture → mapping ; la clé de ticket alimente la clé externe, jamais la référence ; le type n’est pas deviné', () => {
     const h = headersOf('jira', 'export-1.csv');
     const r = applyToolProfile(profile('jira'), h, targets);
-    expect(r.mapping).toEqual(['title', '', '', 'state', 'field:responsable', 'field:echeance', 'field:description']);
-    expect(r.unrecognized).toEqual(['Issue key', 'Issue Type']);
+    expect(r.mapping).toEqual(['title', 'externalKey', '', 'state', 'field:responsable', 'field:echeance', 'field:description']);
+    expect(r.unrecognized).toEqual(['Issue Type']);
+    expect(r.source).toBe('jira');
   });
 
   it('Jira : la colonne « Référence ProjectOS » alimente la référence de rapprochement', () => {
     const r = applyToolProfile(profile('jira'), headersOf('jira', 'export-2.csv'), targets);
     expect(r.mapping[7]).toBe('ref');
+    expect(r.mapping[1]).toBe('externalKey');
   });
 
   it('Jira : statuts de l’outil → états de la méthode ; valeur hors liste non devinée', () => {
@@ -45,7 +47,7 @@ describe('profils d’outils', () => {
 
   it('Jira en français', () => {
     const r = applyToolProfile(profile('jira'), ['Résumé', 'Clé de ticket', 'Statut', 'Responsable', 'Date d’échéance'], targets);
-    expect(r.mapping).toEqual(['title', '', 'state', 'field:responsable', 'field:echeance']);
+    expect(r.mapping).toEqual(['title', 'externalKey', 'state', 'field:responsable', 'field:echeance']);
   });
 
   it('Microsoft Project : nom, dates, ressources ; pas de statut ; durée (calculée) et % non importés', () => {
@@ -69,7 +71,7 @@ describe('profils d’outils', () => {
     expect(r.mapping[8]).toBe('field:debut');
     expect(r.mapping[9]).toBe('field:echeance');
     expect(r.mapping[11]).toBe('field:description');
-    expect(r.mapping[0]).toBe('');
+    expect(r.mapping[0]).toBe('externalKey');
     expect(r.valueMappings.state).toMatchObject({ 'To do': 'a_faire', Doing: 'en_cours', Done: 'terminee' });
   });
 
@@ -105,5 +107,17 @@ describe('synonymes élargis', () => {
   });
   it('ne changent pas les correspondances existantes', () => {
     expect(suggestMapping(['Titre', 'Statut', 'Référence', 'Échéance'], targets)).toEqual(['title', 'state', 'ref', 'field:echeance']);
+  });
+});
+
+describe('clé externe des profils (CONN-S1b)', () => {
+  it('Microsoft Project : « Unique ID » est une clé ; « ID » (numéro de ligne, instable) ne l’est pas', () => {
+    const r = applyToolProfile(profile('microsoft-project'), ['ID', 'Unique ID', 'Name'], targets);
+    expect(r.mapping).toEqual(['', 'externalKey', 'title']);
+    expect(r.unrecognized).toEqual(['ID']);
+  });
+  it('monday.com et Smartsheet', () => {
+    expect(applyToolProfile(profile('monday'), ['ID', 'Name'], targets).mapping).toEqual(['externalKey', 'title']);
+    expect(applyToolProfile(profile('smartsheet'), ['Row ID', 'Task Name'], targets).mapping).toEqual(['externalKey', 'title']);
   });
 });
