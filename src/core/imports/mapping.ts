@@ -10,10 +10,14 @@ import { normalizeLabel } from './convert';
 
 /** Synonymes génériques des pseudo-champs (formes normalisées). */
 const SYNONYMS: Record<string, string[]> = {
-  title: ['titre', 'intitule', 'libelle', 'nom', 'objet', 'sujet', 'title', 'name', 'tache'],
+  title: ['titre', 'intitule', 'libelle', 'nom', 'objet', 'sujet', 'title', 'name', 'tache', 'summary', 'resume', 'task name', 'nom de la tache'],
   ref: ['reference', 'ref', 'id', 'identifiant', 'numero', 'no', 'n', 'code'],
   state: ['statut', 'etat', 'status', 'state'],
   phase: ['phase', 'etape'],
+  // Champs courants d'un type d'action ou de tâche (cibles présentes seulement si la méthode a le champ).
+  'field:responsable': ['assignee', 'assigned to', 'owner', 'assigne a'],
+  'field:echeance': ['due date', 'date d echeance', 'deadline', 'end date', 'finish'],
+  'field:debut': ['start date', 'date de debut', 'start'],
 };
 
 export function importTargets(def: MethodDefinition, type: ObjectTypeDef): ImportTargetOption[] {
