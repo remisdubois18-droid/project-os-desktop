@@ -33,6 +33,7 @@ Variables utiles :
 - `PROJECT_OS_DEV_URL` : charger l'interface depuis un serveur Vite de développement.
 
 Sous Linux en `root` (Cloud), Electron exige `--no-sandbox` : les tests l'ajoutent automatiquement.
+Composants facultatifs (OneNote, Access) : sans eux, 7 essais vitest échouent ou s'ignorent (lecteur OneNote) ; leur préparation en session Cloud (Bubblewrap, Rust 1.90.0, `scripts/one/build.mjs`, `npm run prepare:access`) est décrite dans `docs/formats/COMPOSANTS_FACULTATIFS.md`. L'ODB réel n'est pas préparable en session Cloud.
 Le message « SQLite is an experimental feature » de Node 22 est attendu et sans conséquence.
 
 ## Organisation du dépôt
