@@ -40,3 +40,4 @@ Exigences ajoutées pour la passe finale : pour les e2e, lance `node node_module
 - Si tu dépasses 1,5 fois l'estimation ou si une décision manque : arrête, commit, pousse, écris l'état en tête de la fiche.
 - Pas de pull request. Pousse sur ta branche. Rends : UC couverts, fichiers modifiés, commandes exécutées et résultats, limites, points ouverts (CLAUDE.md « Restitution »).
 - Le journal de cette fiche reçoit une ligne par étape.
+2026-10-26 — V7b2-final : 70 fichiers m–z exécutés sur 2147f29, 102 passés / 0 échoué / 1 ignoré ; rapport écrit.
