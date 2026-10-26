@@ -49,13 +49,14 @@ const failure = async (p: Promise<unknown>) => {
   }
 };
 
+const b_settings = (b: BackendApp) => b.settings.get().documentsFolders;
 const stateOf = (b: BackendApp, key: string) => b.requireSession().db.get<{ value: string }>(`SELECT value FROM sync_state WHERE key = ?`, key)?.value ?? null;
 
 /**
  * Espace d'équipe à deux projets portant chacun un document généré ; Noor collaboratrice sur Alpha et Beta (attribution
  * de Beta retirable). Point démarré sur l'archive ; B rejoint, règle son dossier partagé, puis se place sous Noor.
  */
-async function setup() {
+async function setup(withFolder = true) {
   env = testEnv();
   root = env.root;
   const shared = join(root, 'partage-entreprise');
@@ -104,7 +105,7 @@ async function setup() {
   const workspaceId = b.requireSession().info.id;
   // Réglage du poste B : fait par l'administrateur du poste (le réglage est local, hors espace), puis Noor reprend la main.
   await b.call('access.selectAccount', { accountId: camille.id });
-  const change = await b.call('documents.setFolder', { folderPath: shared });
+  const change = withFolder ? await b.call('documents.setFolder', { folderPath: shared }) : null;
   await b.call('access.selectAccount', { accountId: noor.id });
   return { a, b, dirB, shared, url, workspaceId, alpha, beta, docAlpha, docBeta, noor, assignBeta, change };
 }
@@ -119,7 +120,7 @@ describe('P4E — réalignement de la copie d’un poste dont le « Dossier des 
   it('perte d’un projet : le réglage, le document gardé dans le dossier partagé et l’absence de copie parasite', async () => {
     const s = await setup();
     const { b, dirB, shared, workspaceId } = s;
-    expect(s.change.copied).toBeGreaterThan(0);
+    expect(s.change!.copied).toBeGreaterThan(0);
     const before = await readDocument(b, s.docAlpha);
     expect(before.path.startsWith(shared)).toBe(true);
     expect(before.intact).toBe(true);
@@ -188,17 +189,26 @@ describe('P4E — réalignement de la copie d’un poste dont le « Dossier des 
     expect(again.intact).toBe(true);
   });
 
-  // DÉFAUT CONNU (P4E, à traiter par le coordinateur : zone `sync/**`, hors mission) — voir « Demandes au coordinateur » de
-  // docs/chantiers/P4E-dossier-copie-realignement.md. Le point sert l'état réduit avec les fichiers de documents du projet gardé
-  // (ils sont dans son espace) : la copie réalignée du poste recrée donc `files/documents/**` dans l'espace local alors que le
-  // dossier partagé est réglé. Sans effet sur la lecture (le réglage décide), mais la copie est ensuite sauvegardée, vieillit en
-  // silence et masque un réglage manquant (l'espace s'ouvrirait sur elle sans rien dire). Cet essai doit devenir vert à la correction.
-  it.fails('défaut connu : aucune copie locale de document ne réapparaît dans l’espace réaligné d’un poste au dossier réglé', async () => {
+  // Défaut D1 de P4E, corrigé par P4F : le réalignement ne recrée plus `files/documents/**` quand le dossier partagé est réglé.
+  it('aucune copie locale de document ne réapparaît dans l’espace réaligné d’un poste au dossier réglé', async () => {
     const s = await setup();
     rmSync(join(s.dirB, 'files', 'documents'), { recursive: true, force: true });
     await s.a.call('access.unassign', { id: s.assignBeta.id });
     await s.a.call('sync.syncNow');
     expect(((await s.b.call('sync.syncNow')) as { realigned?: boolean }).realigned).toBe(true);
     expect(existsSync(join(s.dirB, 'files', 'documents', s.docAlpha))).toBe(false);
+  });
+
+  it('sans réglage du dossier : le réalignement garde le comportement actuel (copie locale servie, document relu dans l’espace)', async () => {
+    const s = await setup(false);
+    expect(b_settings(s.b)).toEqual({});
+    await s.a.call('access.unassign', { id: s.assignBeta.id });
+    await s.a.call('sync.syncNow');
+    expect(((await s.b.call('sync.syncNow')) as { realigned?: boolean }).realigned).toBe(true);
+    expect(existsSync(join(s.dirB, 'files', 'documents', s.docAlpha))).toBe(true);
+    expect(existsSync(join(s.dirB, 'files', 'documents', s.docBeta))).toBe(false);
+    const doc = await readDocument(s.b, s.docAlpha);
+    expect(doc.path.startsWith(s.dirB)).toBe(true);
+    expect(doc.intact).toBe(true);
   });
 });

@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/p4f-realignement-sans-copie-documents` (depuis `claude/scr-integration`, tête réelle au démarrage)
 - **UC** : UC-25, UC-42
-- **État** : lancé le 2026-10-26 par ORCH (vague 23)
+- **État** : réalisé le 2026-10-26, poussé sur la branche (en attente d'intégration par ORCH)
 - **Source** : défaut D1 de `docs/chantiers/P4E-dossier-copie-realignement.md` (essai `it.fails` dans `tests/integration/dossier-partage-realignement.test.ts`) ; décision D-44 (dossier partagé) ; `docs/chantiers/P4B-dossier-partage.md` (limite « copie locale inutilisée »)
 - **Estimation** [H] : 2 à 5 $.
 
@@ -29,6 +29,10 @@
 ## Journal
 
 2026-10-26 — Fiche écrite par ORCH (moment A/B) après la fusion de P4E (`3c8b0b65`). Parallèle à P4G et REP-IMP-2 (fichiers disjoints sauf `backend-app.ts`, une ligne chacun au plus).
+
+2026-10-26 — Lecture de la fiche P4E, de l'essai, de `realign.ts` / `reduced.ts` / `integrity.ts`. Cause confirmée : la copie préparée est restaurée depuis l'archive du point avec ses `files/documents/**`. `reduced.ts` et `backend-app.ts` inchangés (le réglage est lisible par `ctx.app.settings`, aucun câblage).
+2026-10-26 — Correction dans `realignWorkspaceInner` : si `documentsFolders[idEspace]` est posé, `files/documents` de la copie préparée est retiré avant le report (compté dans `servedFilesDropped`). Sans réglage : inchangé. Ni migration ni format du journal touchés.
+2026-10-26 — Essais : `it.fails` passé en `it` (rouge constaté sur la base, vert corrigé) ; essai ajouté « sans réglage » ; voisins `sync-realign*`, `documents-dossier-*`, `backup-dossier-documents` verts ; typecheck et lint:boundaries conformes. Guide 08 mis à jour.
 
 ## Demandes au coordinateur
 
