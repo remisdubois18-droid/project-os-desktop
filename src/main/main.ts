@@ -2,7 +2,7 @@
  * Processus principal Electron : fenêtre sécurisée, pont IPC vers le backend, capacités natives.
  * Aucune logique métier ici : elle vit dans src/backend et src/core.
  */
-import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, Notification, safeStorage, session, type MenuItemConstructorOptions } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, Notification, safeStorage, screen, session, type MenuItemConstructorOptions } from 'electron';
 import { userInfo } from 'node:os';
 import { join } from 'node:path';
 import { BackendApp } from '../backend/app/backend-app';
@@ -18,6 +18,7 @@ import { createCommunicationsHandlers, createShellHandlers } from './shell-handl
 import { documentsFolderOf } from '../backend/workspace/integrity';
 import { deferQuitForSecret, SecretClipboard } from './secret-clipboard';
 import { devUrlOk, IPC_PARAMS_MAX_BYTES, isTrustedSender as trustedUrl, measureIpcBytes, weakeningSwitchesPresent } from './trust';
+import { choosePublicDisplay, isMainWindowSender, parsePublicState, PUBLIC_SCREEN_METHODS, PUBLIC_STATE_CHANNEL, PublicScreenRelay } from './public-screen';
 
 const APP_NAME = 'Project OS';
 // En mode empaqueté, aucune variable d'environnement n'aiguille la page chargée ni les dossiers de données
@@ -66,6 +67,112 @@ const trustContext = { devOrigin: DEV_ORIGIN, appDir: join(__dirname, '../render
 
 function isTrustedSender(url: string): boolean {
   return trustedUrl(url, trustContext);
+}
+
+/** Fenêtre « Écran public » de la séance (SCR-E4) et son relais : le processus principal en est l'unique intermédiaire. */
+let publicWindow: BrowserWindow | null = null;
+const publicRelay = new PublicScreenRelay();
+
+/** État de la projection dit à la console (le titre et le minuteur lui appartiennent ; elle ne reçoit que ouvert/noir). */
+function sendPublicState(): void {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send(IPC_EVENT_CHANNEL, { event: 'publicScreen.state', payload: { ouvert: publicWindow !== null, noir: publicRelay.last()?.noir ?? false } });
+  }
+}
+
+function closePublicWindow(): void {
+  const w = publicWindow;
+  publicWindow = null;
+  publicRelay.close();
+  if (w && !w.isDestroyed()) w.destroy();
+}
+
+/**
+ * Ouvre l'écran public (ou ne fait que le ramener s'il existe) : écran secondaire s'il y en a un, sinon fenêtre
+ * ordinaire. Durcie : session propre en mémoire sans aucune permission, préload public sans aucun appel, ouverture de
+ * fenêtre et navigation refusées en totalité, pas de menu ni d'outils de développement.
+ */
+function openPublicWindow(): void {
+  if (publicWindow && !publicWindow.isDestroyed()) return;
+  const ses = session.fromPartition('pos-public-screen');
+  ses.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
+  ses.setPermissionCheckHandler(() => false);
+  ses.setDevicePermissionHandler(() => false);
+  ses.on('will-download', (event) => event.preventDefault());
+  ses.webRequest.onBeforeRequest((details, callback) => callback({ cancel: !(details.url.startsWith('file:') || (DEV_ORIGIN !== null && details.url.startsWith(`${DEV_ORIGIN}/`))) }));
+  const target = mainWindow ? choosePublicDisplay(screen.getAllDisplays(), screen.getDisplayMatching(mainWindow.getBounds()).id) : null;
+  const win = new BrowserWindow({
+    ...(target ? { x: target.bounds.x, y: target.bounds.y, width: target.bounds.width, height: target.bounds.height, fullscreen: true } : { width: 960, height: 540 }),
+    title: 'Écran public',
+    backgroundColor: '#000000',
+    autoHideMenuBar: true,
+    webPreferences: {
+      session: ses,
+      preload: join(__dirname, '../preload/preload-public.js'),
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      webSecurity: true,
+      spellcheck: false,
+      devTools: false,
+      navigateOnDragDrop: false,
+      safeDialogs: true,
+    },
+  });
+  publicWindow = win;
+  win.setMenu(null);
+  const wc = win.webContents;
+  wc.setWindowOpenHandler(() => ({ action: 'deny' }));
+  wc.on('will-navigate', (e) => e.preventDefault());
+  wc.on('will-redirect', (e) => e.preventDefault());
+  wc.on('will-frame-navigate', (e) => e.preventDefault());
+  wc.on('will-attach-webview', (e) => e.preventDefault());
+  wc.setWebRTCIPHandlingPolicy('disable_non_proxied_udp');
+  // Espace et Échap : écran noir (basculé par le relais, la console en est informée).
+  wc.on('before-input-event', (e, input) => {
+    if (input.type !== 'keyDown' || input.isAutoRepeat || (input.key !== ' ' && input.key !== 'Escape')) return;
+    e.preventDefault();
+    publicRelay.toggleBlack();
+  });
+  const push = () => {
+    const last = publicRelay.last();
+    if (last && !wc.isDestroyed()) wc.send(PUBLIC_STATE_CHANNEL, last);
+  };
+  const off = publicRelay.onChange(() => {
+    push();
+    sendPublicState();
+  });
+  wc.on('did-finish-load', push);
+  win.on('closed', () => {
+    off();
+    if (publicWindow === win) {
+      publicWindow = null;
+      publicRelay.close();
+    }
+    sendPublicState();
+  });
+  if (DEV_ORIGIN !== null) void win.loadURL(`${DEV_ORIGIN}/public.html`);
+  else void win.loadFile(join(__dirname, '../renderer/public.html'));
+}
+
+/** Appels de la console servis ici (jamais transmis au backend) : ouvrir, mettre à jour, arrêter la projection. */
+function handlePublicScreenCall(method: (typeof PUBLIC_SCREEN_METHODS)[number], params: unknown): { ok: true; data: null } | { ok: false; error: { code: 'VALIDATION'; message: string } } {
+  if (method === 'publicScreen.close') {
+    closePublicWindow();
+    sendPublicState();
+    return { ok: true, data: null };
+  }
+  const state = parsePublicState(params);
+  if (!state) return { ok: false, error: { code: 'VALIDATION', message: 'État de l’écran public invalide.' } };
+  if (method === 'publicScreen.open') {
+    publicRelay.update(state);
+    openPublicWindow();
+    sendPublicState();
+  } else if (publicWindow) {
+    // Mise à jour tardive d'une console dont la projection est arrêtée : ignorée, elle ne rouvre rien.
+    publicRelay.update(state);
+  }
+  return { ok: true, data: null };
 }
 
 function fakeNotificationPort() {
@@ -169,6 +276,7 @@ function createWindow(): void {
   wc.setWebRTCIPHandlingPolicy('default_public_interface_only');
   mainWindow.on('closed', () => {
     mainWindow = null;
+    closePublicWindow();
     // Les fenêtres cachées des exécutions isolées ne doivent ni survivre à l'interface ni empêcher la fermeture.
     extensionHost?.dispose();
   });
@@ -286,9 +394,15 @@ if (!app.requestSingleInstanceLock()) {
       if (!event.senderFrame || !isTrustedSender(event.senderFrame.url)) {
         return { ok: false, error: { code: 'FORBIDDEN', message: 'Origine non autorisée.' } };
       }
+      // Défense en profondeur (SCR-E4) : seule la fenêtre principale appelle, quelle que soit l'URL qu'une autre fenêtre aurait chargée.
+      if (!isMainWindowSender(event.sender.id, mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents.id : null)) {
+        return { ok: false, error: { code: 'FORBIDDEN', message: 'Origine non autorisée.' } };
+      }
       if (typeof payload?.method !== 'string') {
         return { ok: false, error: { code: 'VALIDATION', message: 'Appel invalide.' } };
       }
+      const publicMethod = PUBLIC_SCREEN_METHODS.find((m) => m === payload.method);
+      if (publicMethod) return handlePublicScreenCall(publicMethod, payload.params);
       // Charge utile bornée avant distribution (SEC-A-6 : la borne couvre le plus grand binaire contractuel,
       // l'audio décodé de la transcription locale ; profondeur bornée aussi).
       if (measureIpcBytes(payload) > IPC_PARAMS_MAX_BYTES) {
@@ -302,7 +416,12 @@ if (!app.requestSingleInstanceLock()) {
       return b.invoke(payload.method, payload.params, expected === undefined ? undefined : { expectedAccountId: expected });
     });
     b.onChange((notices) => send('data.changed', notices));
-    b.onWorkspaceChanged((info) => send('workspace.changed', info));
+    b.onWorkspaceChanged((info) => {
+      // Changer ou fermer l'espace met fin à la projection : l'écran public ne garde pas le dernier titre.
+      closePublicWindow();
+      sendPublicState();
+      send('workspace.changed', info);
+    });
     b.onWorkspaceOpening((opening) => send('workspace.opening', opening));
     // Réouverture annoncée avant la fenêtre, lancée une fois la fenêtre affichée (EC-25, revue NOUVEAU-C-5) : son
     // premier pas synchrone (contrôle et instantané de la base) ne retarde plus l'affichage.
