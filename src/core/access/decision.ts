@@ -68,7 +68,7 @@ export function selectorCovers(selector: CapabilitySelector, rule: CapabilityRul
     case 'all':
       return true;
     case 'capability':
-      return selector.method === rule.method;
+      return selector.method === rule.method || (rule.equivalentTo !== undefined && selector.method === rule.equivalentTo);
     case 'group':
       // Le groupe `default` désigne les méthodes sous la règle par défaut ; un autre groupe, seulement des méthodes précisées.
       if (selector.group === DEFAULT_GROUP) return rule.status === 'default' && (!selector.nature || selector.nature === rule.nature);
