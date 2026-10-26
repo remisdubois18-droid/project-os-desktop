@@ -24,10 +24,13 @@ Aujourd'hui l'import refuse de créer des éléments pour un compte qui ne voit 
 ## Journal
 
 2026-10-26 — Fiche écrite par ORCH (moment A). Dérogation à CF-G écrite dans `docs/conception/propositions-2026-10-17/connecteurs-familles.md` (note datée) ; la garde étroite ci-dessus remplace la partie « compte partiel » de CF-G pour le premier lot ; CF-Tb reste une limite écrite (coffre illisible : recréer la connexion à la main). Parallèle à E4, E5a, E5b (autres zones).
+2026-10-26 — Étape 1 : essai de sonde ; le cas est atteignable (compte `items.get` à règle + `items.create`/`update`/`transition` : l'analyse propose « create »). Pas d'arrêt.
+2026-10-26 — Étape 2 : `tests/integration/connectors-compte-partiel.test.ts` (3 essais) ; rouge constaté (création proposée à un compte partiel).
+2026-10-26 — Étape 3 : garde dans `service.ts` (`analyseFull`, `partialFor`, `PARTIAL_CREATE_REFUSED`) : tous les chemins (tableur, WebDAV, ICS entrant, source) passent par `writeSheetRow`/`analyseFull`. Vert ; `connectors.test.ts`, `connectors-calendar-import.test.ts`, `connectors-lecteur-partiel.test.ts` verts sans modification ; typecheck et lint:boundaries conformes. `files.ts` non modifié (aucun second point de création).
 
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+- `ReadDecider` (`imports/reads.ts`) n'est pas importable depuis `connectors/` (`lint:boundaries` : un module n'importe pas un autre). Le critère `allOfType` est donc refait en 8 lignes dans `service.ts` (`partialFor`, décision `items.get` à blanc au nom du compte qui écrit). Si une copie `connectors/reads.ts` (comme `portfolio/`, `extensions/`) ou un emplacement commun est préféré, à décider (fichier hors attribution).
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 
