@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/conn-s1b-cle-externe` (depuis `claude/scr-integration`)
 - **UC** : UC-06
-- **État** : lancé le 2026-10-26 par ORCH (vague 21)
+- **État** : **ARRÊTÉE le 2026-10-26 à la première vérification (a) : échec, voir journal et « Demandes au coordinateur »**. Aucun code de production écrit.
 - **Source** : décision D-41 du propriétaire (« oui, mémoriser le numéro de ticket ») ; `docs/revue/cadrages/REVUE_CONN-L1.md` (constat 3, session S1b) ; `docs/chantiers/CONN-S1a-profils-export.md` (journal : la clé de ticket n'est volontairement pas rapprochée de la référence ProjectOS)
 - **Estimation** [H] : 4 à 8 $.
 
@@ -33,9 +33,13 @@ Aujourd'hui le rapprochement d'un import ne connaît que la **référence Projec
 
 2026-10-26 — Fiche écrite par ORCH (moment A/B), décision D-41. CONN-S1a intégrée (profils des cinq leaders, 14 essais, e2e Jira et Asana). CONN-S2c (jeton en en-tête, zone connecteurs) tourne en parallèle ; CONN-S1a2 (profils des outils sur site) suivra cette tranche.
 
+2026-10-26 — CONN-S1b : fetch de `claude/scr-integration` = f27bb10 ; fiche présente ; `npm ci --ignore-scripts` ok. Lecture de la fiche, D-41, REVUE_CONN-L1 (constat 3, S1b).
+2026-10-26 — Première vérification (a) : réplication par rejeu d'opérations (`sync_ops`, méthode + paramètres), pas par copie de lignes. Essai à deux postes (point + A + B) : après `imports.execute` sur A, journal = `[imports.execute, local, local-path]`, `sync.syncNow` envoie 0 / reçoit 0 des deux côtés, B a 0 élément, A en a 2 (provenance `import`). **ÉCHEC de (a)** : l'import ne voyage pas.
+2026-10-26 — Vérification (b)/(c) (lecture seulement) : `Provenance` est un type TS (`entities.ts:280`), `items.origin` lu par `parseJson<Provenance>` sans Zod (`core/items.ts:46`, `portfolio/service.ts:127`) ; seuls `strictObject` d'origine : `contracts/api/documents.ts:654` (paramètre `documents.importFile`, hors éléments). `citations.ts:68` ne reprend que `manual`/`proposal`. (b) et (c) tiennent, mais la règle de la fiche impose l'arrêt sur (a). ARRÊT : aucun code de production, aucun contrat touché.
+
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+1. **Première vérification (a) en échec : décision ORCH/propriétaire requise.** Un lot d'import n'est **pas répliqué** : `imports.execute` est journalisée `state: 'local'`, `reason: 'local-path'` (paramètre `sourcePath`, chemin du poste ; `recovery-fields.ts:167`, module `imports` sans `replication`). Il n'est jamais envoyé au point ; le second poste n'a **aucun** élément importé (essai `tests/integration/imports-cle-externe-deux-postes.test.ts`). Conséquence : (i) la clé externe resterait sur le poste qui a importé, comme tout l'import ; (ii) il n'y a pas de risque de compatibilité avec un ancien poste puisque rien ne voyage, mais (iii) un second poste ne retrouverait pas par clé ce qu'il n'a jamais reçu : l'état de la clé n'est cohérent que si la réplication des imports est décidée ailleurs (hors cette tranche : sourcePath local, `recovery-fields`, journal). Options : A. poursuivre S1b en limitant la clé au poste importeur (limite à écrire dans le guide) ; B. attendre une décision de réplication des imports ; C. abandonner D-41. Je n'ai élargi aucun contrat ni écrit de migration.
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 
