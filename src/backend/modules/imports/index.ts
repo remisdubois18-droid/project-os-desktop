@@ -31,6 +31,7 @@ export const importsModule: BackendModule = {
       'imports.odbStatus': (p) => odbStatus(p?.refresh ?? false),
       'imports.preview': (p) => svc().preview(p),
       'imports.execute': (p) => svc().execute(p),
+      'imports.apply': (p) => svc().apply(p),
       'imports.list': (p) => svc().list(p.projectId),
       'imports.get': (p) => svc().get(p.id),
       'imports.revert': (p) => svc().revert(p.id, p.reason),
@@ -42,6 +43,13 @@ export const importsModule: BackendModule = {
       'imports.mappings.delete': (p) => mappings().delete(p.projectId, p.id),
     };
   },
+  /**
+   * Réplication (REP-IMP, UC-06, UC-42) : seule la capture est déclarée, aucune table (la concordance des lots ne peut pas
+   * porter sur `stored_path`, propre au poste importateur). `imports.execute` (chemin du poste) se journalise sous
+   * `imports.apply` (plan converti) ; `imports.revert` est rejouée partout. Restent locales, comme avant : les
+   * correspondances enregistrées et l'enregistrement d'un import de documents (dossier du poste).
+   */
+  replication: { uncapturedMethods: ['imports.mappings.*', 'imports.recordDocuments'] },
   /** Portées des tables (R-48 ; proposées par K au lot L0) : sans effet sur la capture (aucune réplication déclarée). */
   tableScopes: {
     import_batches: { kind: 'project', project: { column: 'project_id' } },
