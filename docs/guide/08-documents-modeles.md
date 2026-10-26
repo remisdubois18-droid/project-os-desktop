@@ -132,6 +132,9 @@ n’est jamais écrit dans l’espace à la place.
 - **Le dossier est sauvegardé par l’entreprise, pas par ProjectOS.** Une sauvegarde de l’espace n’inclut pas ces fichiers
   (message « N documents non inclus »). Restaurer une sauvegarde ne les rend pas : la restauration est refusée sur un
   poste qui n’a pas réglé le « Dossier des documents » de cet espace (et refusée en « copie »).
+  Une sauvegarde d’un espace dont les documents sont dans le dossier partagé ne se restaure pas « comme copie ».
+  Les chemins prévus sont la restauration « à l’identique » et l’ouverture du dossier sur un poste neuf (le dossier est
+  demandé à l’accueil).
 - Les **droits** sur les fichiers sont ceux du partage de l’entreprise : ProjectOS contrôle les droits par projet à
   l’ouverture, mais n’empêche pas l’Explorateur de lire ou de modifier le dossier.
 - Chaque poste règle son propre dossier ; un poste qui a déjà ses copies locales (après avoir rejoint l’espace) garde
