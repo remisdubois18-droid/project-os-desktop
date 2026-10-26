@@ -85,6 +85,7 @@ import { readBoundedFile } from '../../util/bounded-file';
 import { toErrorData } from '../../util/errors';
 import type { AccessComponentIdentity, OdbComponentIdentity, TypedImportDiagnostic } from '../../../core/contracts/api/imports';
 import { parseVCards, vcardTable } from '../../../core/imports/vcard';
+import type { ImportApplyParams } from '../../../core/contracts/api/imports';
 
 export const IMPORT_ENTITY = 'import';
 
@@ -767,53 +768,81 @@ export class ImportService {
     return this.s.projects.create({ name: target.newProject.name, methodKey: context.method.key, methodVersion: context.method.version }).id;
   }
 
-  /** Écrit une ligne par les services du noyau : création ou mise à jour, puis transitions du workflow. */
+  /** Ce que l'écriture d'une ligne planifiée doit contenir (forme transportée par `imports.apply`). */
+  private writeOf(row: PlannedRow, rev: number | null): NonNullable<ImportApplyParams['rows'][number]['write']> {
+    return {
+      decision: row.decision === 'update' ? 'update' : 'create',
+      title: row.titleValue,
+      fields: row.patch,
+      steps: row.statePath,
+      ...(row.phaseValue !== undefined ? { phase: row.phaseValue } : {}),
+      sourceLabel: row.sourceLabel,
+      externalKey: row.externalKey,
+      externalSource: row.externalSource,
+      rev,
+    };
+  }
+
+  /** Écrit une ligne planifiée (aperçu) : voir `applyWrite`. */
   private applyRow(projectId: string, context: Analysis['context'], row: PlannedRow, batchId: string): Applied {
+    return this.applyWrite(projectId, context, this.writeOf(row, null), row.match?.itemId ?? null, batchId);
+  }
+
+  /**
+   * Écrit une ligne par les services du noyau : création ou mise à jour, puis transitions du workflow. `rev` non nul
+   * (application d'un lot reçu) : l'objet doit être à la révision de l'aperçu confirmé, sinon `CONFLICT`.
+   */
+  private applyWrite(projectId: string, context: Analysis['context'], w: NonNullable<ImportApplyParams['rows'][number]['write']>, matchItemId: string | null, batchId: string): Applied {
     const { def, type } = context;
     let item: Item;
     let before: BeforeSnapshot | null = null;
-    if (row.decision === 'create') {
+    const patch = w.fields as FieldValues;
+    const phase = w.phase;
+    if (w.decision === 'create') {
       item = this.s.items.create({
         projectId,
         typeKey: type.key,
-        title: row.titleValue ?? '',
-        fields: row.patch,
-        ...(row.phaseValue !== undefined ? { phase: row.phaseValue } : {}),
+        title: w.title ?? '',
+        fields: patch,
+        ...(phase !== undefined ? { phase } : {}),
         origin: {
           kind: 'import',
           importId: batchId,
-          sourceLabel: row.sourceLabel,
-          ...(row.externalKey ? { externalKey: row.externalKey, ...(row.externalSource ? { externalSource: row.externalSource } : {}) } : {}),
+          sourceLabel: w.sourceLabel,
+          ...(w.externalKey ? { externalKey: w.externalKey, ...(w.externalSource ? { externalSource: w.externalSource } : {}) } : {}),
         },
         correlationId: batchId,
       });
     } else {
-      item = this.s.items.get(row.match!.itemId);
-      const fieldKeys = Object.keys(row.patch);
+      item = this.s.items.get(matchItemId!);
+      if (w.rev !== null && item.rev !== w.rev) {
+        throw new PosError('CONFLICT', `${item.ref} a été modifié depuis l’aperçu confirmé (révision ${item.rev} au lieu de ${w.rev}).`);
+      }
+      const fieldKeys = Object.keys(patch);
       before = {
         title: item.title,
         fields: Object.fromEntries(fieldKeys.map((k) => [k, item.fields[k] ?? null])),
         state: item.state,
         phase: item.phase,
-        stateChanged: row.statePath.length > 0,
+        stateChanged: w.steps.length > 0,
       };
-      if (row.titleValue !== null || fieldKeys.length || row.phaseValue !== undefined) {
+      if (w.title !== null || fieldKeys.length || phase !== undefined) {
         item = this.s.items.update({
           id: item.id,
           rev: item.rev,
           correlationId: batchId,
-          ...(row.titleValue !== null ? { title: row.titleValue } : {}),
-          ...(fieldKeys.length ? { fields: row.patch } : {}),
-          ...(row.phaseValue !== undefined ? { phase: row.phaseValue } : {}),
+          ...(w.title !== null ? { title: w.title } : {}),
+          ...(fieldKeys.length ? { fields: patch } : {}),
+          ...(phase !== undefined ? { phase } : {}),
         });
       }
     }
-    for (const to of row.statePath) {
-      item = this.s.items.transition({ id: item.id, rev: item.rev, to, comment: `Import : statut repris de ${row.sourceLabel}`, correlationId: batchId });
+    for (const to of w.steps) {
+      item = this.s.items.transition({ id: item.id, rev: item.rev, to, comment: `Import : statut repris de ${w.sourceLabel}`, correlationId: batchId });
     }
     const workflow = findWorkflow(def, type.key);
     const category = workflow?.states.find((s) => s.key === item.state)?.category ?? null;
-    const warnings = evaluateRules(type, { title: item.title, state: item.state, fields: item.fields, category }).warnings.map((w) => `Alerte de la méthode : ${w.message}`);
+    const warnings = evaluateRules(type, { title: item.title, state: item.state, fields: item.fields, category }).warnings.map((x) => `Alerte de la méthode : ${x.message}`);
     return { item, before, warnings };
   }
 
@@ -885,85 +914,184 @@ export class ImportService {
 
     const batchId = newId();
     const { source } = a.preview;
+    const params = this.applyParamsOf(a, p.target, batchId, decisionConfirmation);
+    this.declareReplication(params);
     const relativePath = `files/imports/${batchId}/${safeFileName(source.fileName)}`;
     const absolute = join(this.s.info.directory, relativePath);
     writeFileAtomic(absolute, a.content, { readOnly: true, failure: 'L’écriture du fichier a échoué ; rien n’a été enregistré.' });
     try {
-      this.asImport(batchId, () => this.s.tx(() => {
-        const projectId = this.ensureProject(a.context, p.target);
-        const results = new Map<number, Applied>();
-        for (const row of toWrite) {
-          try {
-            results.set(row.index, this.applyRow(projectId, a.context, row, batchId));
-          } catch (e) {
-            throw new PosError('CONFLICT', `La ligne ${row.line} ne peut plus être importée (${errorMessages(e).join(' ; ')}) : rien n’a été importé. Relancez l’aperçu.`);
-          }
-        }
-        const outcomes: RowRecord[] = a.plan.map((row) => {
-          const applied = results.get(row.index);
-          const outcome = OUTCOME_OF_STATUS[row.status];
-          const item = applied?.item ?? (row.match ? { id: row.match.itemId, ref: row.match.ref, rev: null } : null);
-          const confirmed = row.decisionTaken ? [`Décision importée comme prise, confirmée par ${this.s.actor.name}.`] : [];
-          const found = row.match?.by === 'external' && row.decision === 'update' ? [externalMatchNote(row.externalKey)] : [];
-          const messages = [...confirmed, ...found, ...row.errors.map((e) => (e.column ? `${e.column} : ${e.message}` : e.message)), ...row.warnings];
-          return {
-            batch_id: batchId,
-            row_index: row.index,
-            line: row.line,
-            outcome,
-            item_id: item?.id ?? null,
-            item_ref: item?.ref ?? null,
-            item_rev: applied ? applied.item.rev : null,
-            title: applied?.item.title ?? row.title,
-            message: messages.filter((m) => !m.startsWith('Décision importée comme prise (statut')).join(' ') || null,
-            before: applied?.before ? JSON.stringify(applied.before) : null,
-          };
-        });
-        const counts = this.countOutcomes(outcomes.map((o) => o.outcome));
-        this.s.db.run(
-          `INSERT INTO import_batches (id, project_id, kind, type_key, file_name, file_sha256, size, encoding, delimiter, stored_path, settings, counts, created_at, created_by, decision_confirmation)
-           VALUES (?, ?, 'items', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          batchId,
-          projectId,
-          a.context.type.key,
-          source.fileName,
-          source.sha256,
-          source.size,
-          source.encoding,
-          source.delimiter,
-          relativePath,
-          JSON.stringify(this.confirmedSettings(a)),
-          JSON.stringify(counts),
-          this.s.now(),
-          this.s.actor.name,
-          decisionConfirmation ? JSON.stringify(decisionConfirmation) : null,
-        );
-        for (const o of outcomes) this.insertRow(o);
-        this.s.record({
-          projectId,
-          entityKind: IMPORT_ENTITY,
-          entityId: batchId,
-          action: 'created',
-          data: {
-            ref: 'Import',
-            title: source.fileName,
-            summary:
-              `Import de « ${source.fileName} » (${a.context.type.label}) : ${this.countsText(counts)}` +
-              (decisionConfirmation ? ` — dont ${plural(decisionConfirmation.count, 'décision importée comme prise', 'décisions importées comme prises')}, confirmation distincte de ${decisionConfirmation.confirmedBy}` : ''),
-            decisionConfirmation,
-            sha256: source.sha256,
-            ...(source.access ? { access: source.access, table: source.sheet } : {}),
-            ...(source.odb ? { odb: source.odb, table: source.sheet } : {}),
-            counts,
-          },
-          correlationId: batchId,
-        });
-      }));
+      // Détail de l'historique propre au poste importateur (diagnostics du lecteur de base) : ne voyage pas.
+      const extra = source.access ? { access: source.access } : source.odb ? { odb: source.odb } : undefined;
+      this.asImport(batchId, () => this.s.tx(() => this.applyBatch(params, relativePath, extra, a.context)));
     } catch (e) {
       removeQuietly(join(absolute, '..'));
       throw e;
     }
     return this.get(batchId);
+  }
+
+  /**
+   * Borne d'une opération réplicable (REP-IMP, décision (3) d'ORCH) : le point refuse un corps de plus de 8 Mio par envoi
+   * (`maxOpsBodyBytes`) ; l'opération d'un lot reste sous la moitié, enveloppe et autres opérations comprises. Un lot
+   * plus gros est **refusé** en mode équipe (rien n'est importé), jamais tronqué ni envoyé en partie : le découpage en
+   * plusieurs opérations romprait le « tout ou rien » du lot.
+   */
+  static readonly MAX_REPLICATED_BYTES = 4 * 1024 * 1024;
+
+  private isTeam(): boolean {
+    try {
+      return this.s.db.get<{ value: string }>(`SELECT value FROM access_settings WHERE key = 'team'`)?.value === '1';
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Déclare que l'exécution se journalise sous `imports.apply` (plan converti) : les autres postes reçoivent les éléments,
+   * sans chemin ni octet du fichier source. Hors mode équipe, rien n'est journalisé par ailleurs : une déclaration refusée
+   * ne bloque pas l'import.
+   */
+  private declareReplication(params: ImportApplyParams): void {
+    const team = this.isTeam();
+    if (team) {
+      const bytes = Buffer.byteLength(JSON.stringify(params), 'utf8');
+      if (bytes > ImportService.MAX_REPLICATED_BYTES) {
+        throw new PosError(
+          'VALIDATION',
+          `Ce lot est trop volumineux pour être partagé avec l’équipe en une seule opération (${(bytes / 1024 / 1024).toFixed(1).replace('.', ',')} Mo, limite ${ImportService.MAX_REPLICATED_BYTES / 1024 / 1024} Mo). Rien n’a été importé : scindez le fichier en plusieurs fichiers.`,
+        );
+      }
+    }
+    try {
+      this.s.journalUnder('imports.apply', params);
+    } catch (e) {
+      if (team) throw e;
+    }
+  }
+
+  /** Plan confirmé converti en paramètres de `imports.apply` : ni chemin, ni octet du fichier source. */
+  private applyParamsOf(a: Analysis, target: ImportTarget, batchId: string, decisionConfirmation: { count: number; confirmedBy: string; confirmedAt: string } | null): ImportApplyParams {
+    const { source } = a.preview;
+    const rows: ImportApplyParams['rows'] = a.plan.map((row) => {
+      const outcome = OUTCOME_OF_STATUS[row.status];
+      const written = row.status === 'create' || row.status === 'update';
+      const confirmed = row.decisionTaken ? [`Décision importée comme prise, confirmée par ${this.s.actor.name}.`] : [];
+      const found = row.match?.by === 'external' && row.decision === 'update' ? [externalMatchNote(row.externalKey)] : [];
+      const messages = [...confirmed, ...found, ...row.errors.map((e) => (e.column ? `${e.column} : ${e.message}` : e.message)), ...row.warnings];
+      return {
+        index: row.index,
+        line: row.line,
+        outcome,
+        title: row.title,
+        message: messages.filter((m) => !m.startsWith('Décision importée comme prise (statut')).join(' ') || null,
+        itemId: row.match?.itemId ?? null,
+        itemRef: row.match?.ref ?? null,
+        ...(written ? { write: this.writeOf(row, row.decision === 'update' ? this.s.items.get(row.match!.itemId).rev : null) } : {}),
+      };
+    });
+    return {
+      batchId,
+      // Nouveau projet : la version de la méthode est fixée (le poste récepteur n'en choisit pas une autre).
+      target: 'projectId' in target ? target : { newProject: { ...target.newProject, methodVersion: a.context.method.version } },
+      typeKey: a.context.type.key,
+      source: {
+        name: source.fileName,
+        sha256: source.sha256,
+        size: source.size,
+        encoding: source.encoding,
+        delimiter: source.delimiter,
+        ...(source.sheet ? { sheet: source.sheet } : {}),
+      },
+      settings: this.confirmedSettings(a),
+      decisionConfirmation,
+      rows,
+    };
+  }
+
+  /**
+   * Applique un lot converti, dans la transaction de l'appelant : projet éventuel, éléments (provenance `import`), lot,
+   * résultat de chaque ligne, événement d'historique. Chemin unique de l'exécution locale (`execute`) et du rejeu sur les
+   * autres postes (`apply`) : mêmes écritures, donc mêmes identifiants imposés dans le même ordre. `storedPath` : fichier
+   * source conservé sur le poste importateur seulement.
+   */
+  private applyBatch(p: ImportApplyParams, storedPath: string | null, extra?: { access?: unknown; odb?: unknown }, known?: Analysis['context']): void {
+    const batchId = p.batchId;
+    if (this.s.db.get('SELECT 1 FROM import_batches WHERE id = ?', batchId)) throw new PosError('CONFLICT', 'Ce lot d’import est déjà enregistré.');
+    const context = known ?? this.targetContext(p.target, p.typeKey);
+    const projectId = this.ensureProject(context, p.target);
+    const results = new Map<number, Applied>();
+    for (const row of p.rows) {
+      if (!row.write) continue;
+      try {
+        results.set(row.index, this.applyWrite(projectId, context, row.write, row.itemId, batchId));
+      } catch (e) {
+        throw new PosError('CONFLICT', `La ligne ${row.line} ne peut plus être importée (${errorMessages(e).join(' ; ')}) : rien n’a été importé. Relancez l’aperçu.`);
+      }
+    }
+    const outcomes: RowRecord[] = p.rows.map((row) => {
+      const applied = results.get(row.index);
+      return {
+        batch_id: batchId,
+        row_index: row.index,
+        line: row.line,
+        outcome: row.outcome,
+        item_id: applied?.item.id ?? row.itemId,
+        item_ref: applied?.item.ref ?? row.itemRef,
+        item_rev: applied ? applied.item.rev : null,
+        title: applied?.item.title ?? row.title,
+        message: row.message,
+        before: applied?.before ? JSON.stringify(applied.before) : null,
+      };
+    });
+    const counts = this.countOutcomes(outcomes.map((o) => o.outcome));
+    this.s.db.run(
+      `INSERT INTO import_batches (id, project_id, kind, type_key, file_name, file_sha256, size, encoding, delimiter, stored_path, settings, counts, created_at, created_by, decision_confirmation)
+       VALUES (?, ?, 'items', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      batchId,
+      projectId,
+      context.type.key,
+      p.source.name,
+      p.source.sha256,
+      p.source.size,
+      p.source.encoding,
+      p.source.delimiter,
+      storedPath,
+      JSON.stringify(p.settings),
+      JSON.stringify(counts),
+      this.s.now(),
+      this.s.actor.name,
+      p.decisionConfirmation ? JSON.stringify(p.decisionConfirmation) : null,
+    );
+    for (const o of outcomes) this.insertRow(o);
+    const confirmation = p.decisionConfirmation;
+    this.s.record({
+      projectId,
+      entityKind: IMPORT_ENTITY,
+      entityId: batchId,
+      action: 'created',
+      data: {
+        ref: 'Import',
+        title: p.source.name,
+        summary:
+          `Import de « ${p.source.name} » (${context.type.label}) : ${this.countsText(counts)}` +
+          (confirmation ? ` — dont ${plural(confirmation.count, 'décision importée comme prise', 'décisions importées comme prises')}, confirmation distincte de ${confirmation.confirmedBy}` : ''),
+        decisionConfirmation: confirmation,
+        sha256: p.source.sha256,
+        ...(extra?.access ? { access: extra.access, table: p.source.sheet } : {}),
+        ...(extra?.odb ? { odb: extra.odb, table: p.source.sheet } : {}),
+        counts,
+      },
+      correlationId: batchId,
+    });
+  }
+
+  /**
+   * Rejeu d'un lot reçu d'un autre poste (`imports.apply`, jamais appelée directement : garde du dispatcher). Écrit au nom
+   * du compte auteur du rejeu ; la décision d'accès de chaque écriture est celle des écritures de service d'un import.
+   */
+  apply(p: ImportApplyParams): ImportBatchDetail {
+    this.asImport(p.batchId, () => this.s.tx(() => this.applyBatch(p, null)));
+    return this.get(p.batchId);
   }
 
   /** Paramètres effectivement confirmés (correspondances complètes et décisions retenues). */

@@ -163,8 +163,9 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   /* ------------------------------------------------------------ Finance et portefeuille */
   'finance.setCapacity': update('capacity'),
   'portfolio.setCapacity': update('capacity'),
-  /* ------------------------------------------------------------ Imports (sans réplication) */
+  /* ------------------------------------------------------------ Imports (REP-IMP : `execute` journalisée sous `apply`) */
   'imports.execute': create('sourcePath'),
+  'imports.apply': none(['rows']),
   'imports.revert': none(),
   'imports.recordDocuments': none(['results']),
   'imports.mappings.save': none(['entries']),
