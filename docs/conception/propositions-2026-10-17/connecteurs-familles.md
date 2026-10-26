@@ -11167,3 +11167,7 @@ traces, écrans, essais, défauts, puce et « Terminé ». Les deux défauts ci-
 > qui concernent CF ne changent pas ; `sd-FUITE-PC` n'est toujours pas intégrée (CF-Tb reste en attente). Le format du contrat de la
 > grille est **validé** par la coordination (REP-20261025-POINT-0344 §3, C-34, choix [C]) ; le contrat lui-même (G0 d'UC08) n'est pas
 > encore construit : CF-G reste en attente du contrat intégré, et non plus de son format.
+
+---
+
+**Note de la coordination du 2026-10-26 (ORCH, P-6, moment B) — à lire à la reprise de CF.** Décision D-38/D-39 du propriétaire : le premier lot de connecteurs est cadré hors de cette session (cadrage `docs/revue/cadrages/CADRAGE_CONN-L1.md`, contre-revue `REVUE_CONN-L1.md`). Passage accordé sur `src/backend/modules/connectors/{service,files}.ts` à la session `CONN-S2a` (garde « compte partiel » des connecteurs, remplace pour le premier lot la partie « compte partiel » de CF-G) ; passage à venir sur `src/core/connectors/descriptors/**`, `src/core/connectors/catalog/**`, `tests/helpers/simulated/rest-profiles/**` et les essais du catalogue pour `CONN-S2b` (premier descripteur, tranche CF1b allégée, après relecture des pages primaires de l'API de l'outil choisi, O-1). **Dérogation écrite** aux préconditions de CF1b : CF-G (remplacée par la garde étroite ci-dessus), CF-Tb (limite écrite : coffre illisible, recréer la connexion à la main, décision Q7 recommandée). La session CF n'est pas réveillée (RC-3) ; elle devra relire ces fichiers avant toute reprise.
