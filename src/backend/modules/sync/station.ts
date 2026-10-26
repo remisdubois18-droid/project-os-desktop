@@ -66,6 +66,23 @@ export interface StationRemoval {
   objectFiles: number;
 }
 
+/**
+ * Remet à NULL les colonnes propres au poste déclarées (`replication.stationColumns`) de la copie `db` (REP-IMP-4, I) :
+ * à appeler dans la transaction de la copie de préparation. Rend le nombre de lignes modifiées par « table.colonne ».
+ */
+export function nullStationColumns(db: SqliteDb, modules: readonly BackendModule[], present: ReadonlySet<string>): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const m of modules) {
+    for (const { table, column } of m.replication?.stationColumns ?? []) {
+      if (!IDENT.test(table) || !IDENT.test(column)) throw new PosError('INTERNAL', `Colonne propre au poste mal nommée : ${table}.${column} (module ${m.id}).`);
+      if (!present.has(table)) continue;
+      if (!db.all<{ name: string }>(`PRAGMA table_info(${quoteIdent(table)})`).some((c) => c.name === column)) continue;
+      out[`${table}.${column}`] = db.run(`UPDATE ${quoteIdent(table)} SET ${quoteIdent(column)} = NULL WHERE ${quoteIdent(column)} IS NOT NULL`).changes;
+    }
+  }
+  return out;
+}
+
 /** Plages de numéros retirés : suites de lignes retirées qu'aucune ligne gardée n'interrompt (ordre des numéros). */
 export function removedRanges(rows: readonly { seq: number; removed: boolean }[]): { first: number; last: number; count: number }[] {
   const out: { first: number; last: number; count: number }[] = [];
@@ -158,6 +175,7 @@ export async function removeStationData(directory: string, modules: readonly Bac
           for (const r of ranges) db.run('INSERT INTO sync_station_event_ranges (first_seq, last_seq, count, context, removed_at) VALUES (?, ?, ?, ?, ?)', r.first, r.last, r.count, context, at);
         }
       }
+      nullStationColumns(db, modules, present);
       designated = designatedContents(db, modules, present);
       const broken = db.all<{ table: string; parent: string }>('PRAGMA foreign_key_check');
       if (broken.length) {

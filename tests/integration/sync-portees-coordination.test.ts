@@ -79,7 +79,12 @@ describe('portées des modules de la coordination', () => {
     // refus prouvés par `sync-capacites-equipe.test.ts`) ; l'import (REP-IMP) déclare seulement la capture, aucune table.
     expect(moduleOf('finance').replication).toEqual({ replicatedTables: tablesLike('finance') });
     expect(moduleOf('portfolio').replication).toEqual({ replicatedTables: tablesLike('portfolio') });
-    expect(moduleOf('imports').replication).toEqual({ uncapturedMethods: ['imports.mappings.*', 'imports.recordDocuments'] });
+    // REP-IMP-4 (I) : fichier source propre au poste, `stored_path` remis à NULL.
+    expect(moduleOf('imports').replication).toEqual({
+      uncapturedMethods: ['imports.mappings.*', 'imports.recordDocuments'],
+      stationFileDirs: ['imports'],
+      stationColumns: [{ table: 'import_batches', column: 'stored_path' }],
+    });
     const dispatcher = (app as unknown as { dispatcher: { uncapturedReason(m: string, p: unknown): string | null } }).dispatcher;
     expect(dispatcher.uncapturedReason('portfolio.setCapacity', { resource: 'r', unit: 'h', period: 'week', capacity: 1 })).toBeNull();
     expect(dispatcher.uncapturedReason('finance.setCapacity', { projectId: 'p' })).toBeNull();
