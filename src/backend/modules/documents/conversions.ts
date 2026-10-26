@@ -17,6 +17,7 @@ import { convertFile, converterFamilyOf, requireConverter } from './converter';
 import { readerFor } from './readers';
 import { isToolCapacityError, previewTooLarge, READ_TOOL_MAX_BYTES, textTooLargeNote } from './package';
 import type { ConvertedPieceText, DocumentService } from './service';
+import { slideNotes } from './pptx';
 
 const WHAT = 'Export PDF';
 
@@ -125,7 +126,10 @@ export async function previewPdf(d: DocumentService, store: PreviewStore, p: Api
  * dérivé d'un fichier de la famille « présentation » (pièce jointe de réunion, qui n'est pas un document), écrit dans le
  * dossier privé `store`. Rien n'est gardé ni synchronisé ; sans convertisseur pour les présentations : `UNSUPPORTED`.
  */
-export async function deriveSlideDeckPdf(store: PreviewStore, source: { path: string; fileName: string; key: string }): Promise<{ path: string; converter: string }> {
+export async function deriveSlideDeckPdf(
+  store: PreviewStore,
+  source: { path: string; fileName: string; key: string },
+): Promise<{ path: string; converter: string; pdfBase64: string; notes?: Array<string | null> }> {
   const what = 'Diapositives';
   if (converterFamilyOf(source.fileName) !== 'presentation') {
     throw new PosError('UNSUPPORTED', `${what} : « ${source.fileName} » n’est pas une présentation que le convertisseur sait rendre en PDF.`, { fileName: source.fileName });
@@ -148,7 +152,19 @@ export async function deriveSlideDeckPdf(store: PreviewStore, source: { path: st
     throw e;
   }
   if (pdf.subarray(0, 5).toString('latin1') !== '%PDF-') throw new PosError('VALIDATION', `${what} : le convertisseur a produit un fichier qui n’est pas un PDF ; il n’a pas été gardé.`);
-  return { path: store.write(`diapositives-${source.key}.pdf`, pdf), converter: converter.title };
+  // La fenêtre est isolée du disque : elle reçoit les octets du PDF (plafond du lecteur, comme la pièce source).
+  if (pdf.length > READ_TOOL_MAX_BYTES) throw previewTooLarge(source.fileName);
+  return { path: store.write(`diapositives-${source.key}.pdf`, pdf), converter: converter.title, pdfBase64: pdf.toString('base64'), notes: notesOf(source) };
+}
+
+/** Notes de l'orateur par diapositive (E5c) : `.pptx` seulement ; toute autre famille ou lecture impossible → champ absent. */
+function notesOf(source: { path: string; fileName: string }): Array<string | null> | undefined {
+  if (extname(source.fileName).toLowerCase() !== '.pptx') return undefined;
+  try {
+    return slideNotes(source.path);
+  } catch {
+    return undefined;
+  }
 }
 
 /** Formats binaires anciens (FMT-5) : format OOXML produit par la conversion, filtre de LibreOffice. */

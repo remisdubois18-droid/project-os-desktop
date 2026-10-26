@@ -76,3 +76,12 @@
 .meetings-console-timer, .meetings-console-nav, .meetings-console-public { display: flex; gap: 8px; align-items: center; }
 .meetings-console-time { font-variant-numeric: tabular-nums; font-size: 1.3em; font-weight: 600; min-width: 4.5ch; }
 .meetings-point[hidden] { display: none; }
+
+/* Diapositives de la séance (SCR-E5c) */
+.meetings-slides { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); }
+.meetings-slides-bar, .meetings-slides-nav { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+.meetings-slides-view { display: grid; gap: 8px; }
+.meetings-slides-images { display: grid; grid-template-columns: 2fr 1fr; gap: 12px; align-items: start; }
+.meetings-slides-images figure { margin: 0; display: grid; gap: 4px; }
+.meetings-slides-images img { width: 100%; height: auto; border: 1px solid var(--border); background: #fff; }
+.meetings-slides-notes p { margin: 2px 0 0; white-space: pre-wrap; }

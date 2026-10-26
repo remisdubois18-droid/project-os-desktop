@@ -459,7 +459,15 @@ export interface MeetingsResults extends MeetingsR48Results {
   'meetings.addAttachment': Attachment;
   'meetings.removeAttachment': null;
   'meetings.restoreAttachmentFile': Attachment;
-  'meetings.slideDeck': { attachmentId: string; path: string; converter: string };
+  'meetings.slideDeck': {
+    attachmentId: string;
+    path: string;
+    converter: string;
+    /** Octets du PDF dérivé (base64) : la fenêtre n'a pas accès aux fichiers (SCR-E5c). */
+    pdfBase64: string;
+    /** Notes de l'orateur par numéro de diapositive (index 0 = diapositive 1), `null` sans notes ; absent si non lisibles (SCR-E5c). */
+    notes?: Array<string | null>;
+  };
   'meetings.checkProposal': ProposalAlert[];
   'meetings.createProposal': MeetingProposal;
   'meetings.acceptProposal': { proposal: Proposal; item: Item };

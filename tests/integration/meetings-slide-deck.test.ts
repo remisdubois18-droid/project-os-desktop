@@ -12,6 +12,7 @@ import { CONVERTER_ENV, converterStatus, resetConverterCache } from '../../src/b
 import { GUEST_READ_METHODS } from '../../src/backend/modules/access/reach';
 import { PosError } from '../../src/core/contracts/errors';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { writePptx } from '../fixtures/formats/pptx-builder';
 
 const DECK = resolve('tests/fixtures/formats/presentation/note.pptx');
 
@@ -70,6 +71,9 @@ describe('meetings.slideDeck — PDF dérivé', () => {
     const pdf = readFileSync(r.path);
     expect(pdf.subarray(0, 5).toString('latin1')).toBe('%PDF-');
     expect(pageCount(pdf)).toBe(2);
+    // E5c : octets du PDF pour la fenêtre (isolée, sans accès aux fichiers) et notes par numéro de diapositive.
+    expect(Buffer.from(r.pdfBase64, 'base64').equals(pdf)).toBe(true);
+    expect(r.notes).toEqual(['Référence {{reference}}', null]);
     expect(resolve(r.path).startsWith(resolve(wsDir) + sep)).toBe(false);
     expect((await app.call('meetings.get', { meetingId })).attachments).toHaveLength(1);
     // Même diapositives, même chemin : le dérivé est remplacé, pas accumulé.
@@ -96,6 +100,19 @@ describe('meetings.slideDeck — PDF dérivé', () => {
     expect(existsSync(join(wsDir, ...deck.relativePath.split('/')))).toBe(false);
     await withConverter('none', () => rejects(app.call('meetings.slideDeck', { id: deck.id }), 'NOT_FOUND'));
   });
+});
+
+describe('meetings.slideDeck — notes par diapositive (E5c)', () => {
+  it('notes dans un fichier au numéro décalé : rendues à la bonne diapositive', async () => {
+    const { app, meetingId } = await setup();
+    const status = await withConverter(undefined, () => converterStatus(true));
+    if (!status.path || !status.families.presentation) return;
+    const src = join(env.root, 'decale.pptx');
+    writePptx(src, { notesSlide: { slide: 2, file: 1 } });
+    const deck = await app.call('meetings.addAttachment', { meetingId, sourcePath: src });
+    const r = await withConverter(undefined, () => app.call('meetings.slideDeck', { id: deck.id }));
+    expect(r.notes).toEqual([null, 'Référence {{reference}}']);
+  }, 60_000);
 });
 
 describe('meetings.slideDeck — droits', () => {

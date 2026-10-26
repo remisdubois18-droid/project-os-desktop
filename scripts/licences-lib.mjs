@@ -10,8 +10,13 @@ export const PERMISSIVE = new Set(['MIT', 'MIT-0', 'Apache-2.0', 'BSD-2-Clause',
 // propriétaire (2026-10-06, revue dans docs/DEPENDENCIES.md) : lucide-react, node-diff3, imapflow, nodemailer.
 // `sherpa-onnx-node` (R-34) n'est pas regroupé : chargé à l'exécution par le processus de travail de la transcription
 // locale (`createRequire` depuis resources/engine/node_modules) — listé ici car distribué et à inventaire de licences.
-export const SHIPPED = ['electron', 'react', 'react-dom', 'scheduler', 'zod', 'lucide-react', 'node-diff3', 'imapflow', 'nodemailer', 'sherpa-onnx-node'];
+export const SHIPPED = ['electron', 'react', 'react-dom', 'scheduler', 'zod', 'lucide-react', 'node-diff3', 'imapflow', 'nodemailer', 'sherpa-onnx-node', 'pdfjs-dist'];
 export const RUNTIME_ONLY = new Set(['electron']);
+// Dépendance facultative installée mais jamais regroupée ni livrée (SCR-E5c, demande 2 de E5a) : `@napi-rs/canvas`
+// (binaires natifs) ne sert à pdf.js que sous Node ; le rendu de l'interface utilise le canvas du navigateur. Exclue
+// de la fermeture (elle et ses binaires par plate-forme) ; le contrôle du paquet de `build.mjs` refuse toujours un
+// paquet regroupé hors des composants distribués, donc son entrée dans le paquet serait détectée.
+export const NOT_BUNDLED = new Set(['@napi-rs/canvas']);
 
 // Owner-approved ONE exception, 2026-10-13. This never changes PERMISSIVE or npm's shipped closure.
 export const ONE_MPL_EXCEPTION = Object.freeze({
@@ -128,6 +133,7 @@ export function resolvePackage(name, from) {
 export function shippedClosure(root = process.cwd(), shipped = SHIPPED) {
   const out = new Map();
   function visit(name, from, via, required) {
+    if (NOT_BUNDLED.has(name)) return;
     const r = resolvePackage(name, from);
     if (!r) {
       if (required) out.set(`absent:${name}`, { name, version: '?', license: 'absent', dir: null, via });
