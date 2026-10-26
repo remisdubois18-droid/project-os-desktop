@@ -74,12 +74,24 @@ plusieurs lignes) et le rapprochement avec les éléments existants se fait par 
 
 À l'étape **Correspondances**, le menu **Profil d'outil** pré-remplit les destinations des colonnes d'après l'export de
 Jira (Cloud ou Data Center, même export), Microsoft Project (export CSV ou Excel de la liste des tâches ; les fichiers
-XML et MPX sont déjà lus), Smartsheet, Asana ou monday.com. **Appliquer le profil** remplit aussi la correspondance des
+XML et MPX sont déjà lus), Smartsheet, Asana ou monday.com, ou d'après l'export d'un outil **sur site** : Redmine,
+OpenProject, GitLab auto-hébergé ou Azure DevOps Server (Jira Data Center et Microsoft Project Server produisent les
+mêmes exports que Jira et Microsoft Project : utilisez ces profils). **Appliquer le profil** remplit aussi la correspondance des
 statuts de l'outil (« To Do », « In Progress », « Done »… vers les états de la méthode du projet) lorsqu'un état de la
 méthode porte un libellé équivalent ; sinon la valeur reste à choisir à la main.
 
 - **C'est une suggestion** : toute destination se corrige ; une colonne non reconnue est listée et n'est pas importée.
   Seuls le titre, la référence, le statut, la phase et les champs que la méthode possède sont visés.
+- **Langue de l'export.** Redmine et OpenProject écrivent les en-têtes dans la langue de l'interface de l'utilisateur
+  qui exporte : les profils reconnaissent le français et l'anglais ; une autre langue donne des colonnes non reconnues,
+  à choisir à la main (jamais une valeur fausse). Redmine écrit « ; » en français et « , » en anglais : l'assistant
+  détecte le séparateur. GitLab écrit toujours ses en-têtes en anglais. Un statut renommé par l'administrateur de
+  l'outil n'est pas reconnu : il reste une valeur à faire correspondre à la main.
+- **Ce qui a été lu à la source.** Les en-têtes de Redmine, d'OpenProject et de GitLab ont été lus dans le code libre de
+  l'outil (le 2026-10-26, détail en tête de `src/core/imports/profiles.ts`). Ceux d'Azure DevOps Server (code fermé)
+  restent **[N] : non établis**, tout comme les statuts par défaut d'OpenProject et d'Azure DevOps, et les états
+  « Résolu » et « Commentaire » de Redmine (laissés à la main). Le numéro « Issue ID » de GitLab est celui du projet : ne
+  mélangez pas, dans un même projet ProjectOS, les exports de deux projets GitLab.
 - **Essayé sur fichier fabriqué.** Les noms de colonnes viennent de la mémoire de la documentation des outils, sans
   page lue à la source : ils sont à confirmer sur un export réel lors d'une recette. Les formats de date propres à un
   outil (par exemple « 30/Sep/26 »), s'ils diffèrent de ceux que l'import lit, apparaissent comme lignes en erreur dans

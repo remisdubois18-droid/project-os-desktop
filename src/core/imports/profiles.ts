@@ -16,6 +16,30 @@
  * rapprochement ; seule une colonne « Référence ProjectOS » ajoutée à l'export alimente `ref`. La clé n'est comparée
  * qu'aux objets importés par le même profil. Microsoft Project : seul « Unique ID » est une clé stable (« ID » n'est que
  * le numéro de ligne, qui change quand on insère une tâche) ; il n'est donc pas pris pour clé.
+ *
+ * **Outils sur site (CONN-S1a2, D-39/D-40/D-43).** Les quatre derniers profils (Redmine, OpenProject, GitLab,
+ * Azure DevOps Server) ont été établis sur le code de l'outil libre, lu sur `raw.githubusercontent.com` le 2026-10-26
+ * (seul hôte joignable) ; ce qui suit est ce qui a **réellement été lu** :
+ * - Redmine (`redmine/redmine`, branche `master`) : `lib/redmine/export/csv.rb` (séparateur et encodage pris dans la
+ *   langue : `general_csv_separator`, BOM UTF-8 si UTF-8), `app/helpers/queries_helper.rb` (`query_to_csv` : en-têtes =
+ *   `column.caption`), `app/models/issue_query.rb` et `app/models/query.rb` (colonnes `#` — légende littérale —, project,
+ *   tracker, status, priority, subject, author, assigned_to, updated_on, start_date, due_date, done_ratio…),
+ *   `config/locales/en.yml` et `fr.yml` (légendes `field_*` ; états par défaut `default_issue_status_*`). Séparateur
+ *   « , » en anglais, « ; » en français. **Non lu** : le caractère « fermé » des états (pourquoi « Résolu » n'est pas
+ *   rattaché) et les autres langues [N].
+ * - OpenProject (`opf/openproject`, branche `dev`) : `app/models/work_package/exports/csv.rb`,
+ *   `app/models/exports/concerns/csv.rb` (en-têtes = `caption`, **premier en-tête « ID » écrit en minuscules « id »**),
+ *   `app/models/work_package/exports/query_exporter.rb`, `app/models/queries/work_packages/selects/work_package_select.rb`
+ *   (`caption` = `WorkPackage.human_attribute_name`), `config/locales/en.yml` et `config/locales/crowdin/fr.yml`
+ *   (`activerecord.attributes` : id, subject, status, assigned_to, start_date, due_date, description, type, priority,
+ *   done_ratio, responsible=« Accountable »/« Responsable »). **Non lu** : les états par défaut du jeu de départ (fichier
+ *   de données introuvable) : leurs noms sont [N] ; l'export Excel n'est pas lu (CSV seulement).
+ * - GitLab (`gitlabhq/gitlabhq`, branche `master`) : `app/services/issues/export_csv_service.rb`
+ *   (`header_to_value_hash` : Title, Description, Issue ID, URL, State, Author, Author Username, Assignee, Assignee
+ *   Username, Confidential, Locked, Due Date, Created At (UTC), Updated At (UTC), Closed At (UTC), Milestone, Weight,
+ *   Labels, Time Estimate, Time Spent ; État = `Open` ou `Closed` seulement ; en-têtes en anglais, non traduits).
+ *   « Issue ID » est le numéro **dans le projet** (`iid`), pas un numéro unique de l'instance.
+ * - Azure DevOps Server : code fermé, aucun extrait lisible → **[N]** (colonnes, états et séparateur).
  */
 import type { ImportSettings, ImportTargetOption } from '../contracts/api/imports';
 import { normalizeLabel } from '../domain/text';
@@ -23,11 +47,13 @@ import { normalizeLabel } from '../domain/text';
 type StatusCategory = 'todo' | 'active' | 'blocked' | 'done' | 'cancelled';
 
 export interface ToolProfile {
-  key: 'jira' | 'microsoft-project' | 'smartsheet' | 'asana' | 'monday';
+  key: 'jira' | 'microsoft-project' | 'smartsheet' | 'asana' | 'monday' | 'redmine' | 'openproject' | 'gitlab' | 'azure-devops';
   /** Nom descriptif de l'outil (aucun logo). */
   label: string;
-  /** Sources : `[N]` = liste de colonnes non établie à la source (aucune page de l'outil lue). */
-  sources: '[N]';
+  /** Sources : `[N]` = liste de colonnes non établie à la source ; `lu dans le code` = établie, citée dans `read`. */
+  sources: '[N]' | 'lu dans le code';
+  /** Ce qui a été lu (« dépôt @ branche : chemin (lu le AAAA-MM-JJ) »), obligatoire si `sources` vaut `lu dans le code`. */
+  read?: string[];
   /** Colonnes connues : en-têtes (comparés sans accents ni casse) → cible (`title`, `ref`, `state`, `phase`, `field:<clé>`). */
   columns: { headers: string[]; target: string }[];
   /** Valeurs de statut de l'outil (telles qu'écrites dans le fichier) par catégorie. */
@@ -42,6 +68,9 @@ const STATE_LABELS: Record<StatusCategory, string[]> = {
   done: ['termine', 'terminee', 'fait', 'faite', 'clos', 'close', 'resolu', 'done'],
   cancelled: ['annule', 'annulee', 'abandonne', 'abandonnee', 'cancelled'],
 };
+
+const READ_DATE = '(lu le 2026-10-26)';
+const readFrom = (repo: string, branch: string, paths: string[]): string[] => paths.map((p) => `${repo} @ ${branch} : ${p} ${READ_DATE}`);
 
 const REF_PROJECTOS = ['reference projectos', 'ref projectos', 'projectos ref', 'projectos reference'];
 
@@ -147,6 +176,103 @@ export const TOOL_PROFILES: ToolProfile[] = [
       done: ['Done', 'Terminé'],
     },
   },
+  {
+    key: 'redmine',
+    label: 'Redmine (liste des demandes exportée en CSV, français ou anglais)',
+    sources: 'lu dans le code',
+    read: readFrom('redmine/redmine', 'master', ['lib/redmine/export/csv.rb', 'app/helpers/queries_helper.rb', 'app/models/issue_query.rb', 'app/models/query.rb', 'config/locales/en.yml', 'config/locales/fr.yml']),
+    columns: [
+      { headers: ['#'], target: 'externalKey' },
+      { headers: ['Subject', 'Sujet'], target: 'title' },
+      { headers: REF_PROJECTOS, target: 'ref' },
+      { headers: ['Status', 'Statut'], target: 'state' },
+      { headers: ['Assignee', 'Assigné à'], target: 'field:responsable' },
+      { headers: ['Start date', 'Début'], target: 'field:debut' },
+      { headers: ['Due date', 'Echéance'], target: 'field:echeance' },
+      { headers: ['Description'], target: 'field:description' },
+    ],
+    // États par défaut lus dans en.yml / fr.yml ; « Resolved/Résolu » et « Feedback/Commentaire » : sens non établi, laissés à la main.
+    statuses: {
+      todo: ['New', 'Nouveau'],
+      active: ['In Progress', 'En cours'],
+      done: ['Closed', 'Fermé'],
+      cancelled: ['Rejected', 'Rejeté'],
+    },
+  },
+  {
+    key: 'openproject',
+    label: 'OpenProject (export CSV d’une liste de lots de travaux, français ou anglais)',
+    sources: 'lu dans le code',
+    read: readFrom('opf/openproject', 'dev', [
+      'app/models/work_package/exports/csv.rb',
+      'app/models/exports/concerns/csv.rb',
+      'app/models/work_package/exports/query_exporter.rb',
+      'app/models/queries/work_packages/selects/work_package_select.rb',
+      'config/locales/en.yml',
+      'config/locales/crowdin/fr.yml',
+    ]),
+    columns: [
+      { headers: ['ID'], target: 'externalKey' },
+      { headers: ['Subject', 'Sujet'], target: 'title' },
+      { headers: REF_PROJECTOS, target: 'ref' },
+      { headers: ['Status', 'Statut'], target: 'state' },
+      // « Accountable » / « Responsable » (champ `responsible`) n'est pas la personne assignée : non rapproché.
+      { headers: ['Assignee', 'Assigné à'], target: 'field:responsable' },
+      { headers: ['Start date', 'Date de début'], target: 'field:debut' },
+      { headers: ['Finish date', 'Date de fin'], target: 'field:echeance' },
+      { headers: ['Description'], target: 'field:description' },
+    ],
+    // [N] : les états du jeu de départ n'ont pas été lus ; seuls des noms usuels, tolérants, sont rattachés.
+    statuses: {
+      todo: ['New', 'Nouveau'],
+      active: ['In progress', 'En cours'],
+      blocked: ['On hold', 'En attente'],
+      done: ['Closed', 'Fermé', 'Clos'],
+      cancelled: ['Rejected', 'Rejeté'],
+    },
+  },
+  {
+    key: 'gitlab',
+    label: 'GitLab auto-hébergé (export CSV des tickets d’un projet, en-têtes en anglais)',
+    sources: 'lu dans le code',
+    read: readFrom('gitlabhq/gitlabhq', 'master', ['app/services/issues/export_csv_service.rb']),
+    columns: [
+      { headers: ['Title'], target: 'title' },
+      { headers: ['Issue ID'], target: 'externalKey' },
+      { headers: REF_PROJECTOS, target: 'ref' },
+      { headers: ['State'], target: 'state' },
+      // Plusieurs assignés : le fichier les joint par « , » (valeur reprise telle quelle).
+      { headers: ['Assignee'], target: 'field:responsable' },
+      { headers: ['Due Date'], target: 'field:echeance' },
+      { headers: ['Description'], target: 'field:description' },
+    ],
+    statuses: {
+      todo: ['Open'],
+      done: ['Closed'],
+    },
+  },
+  {
+    key: 'azure-devops',
+    label: 'Azure DevOps Server (export CSV d’une requête de work items)',
+    sources: '[N]',
+    columns: [
+      { headers: ['ID'], target: 'externalKey' },
+      { headers: ['Title', 'Titre'], target: 'title' },
+      { headers: REF_PROJECTOS, target: 'ref' },
+      { headers: ['State', 'État'], target: 'state' },
+      { headers: ['Assigned To', 'Assigné à'], target: 'field:responsable' },
+      { headers: ['Start Date', 'Date de début'], target: 'field:debut' },
+      { headers: ['Target Date', 'Due Date', 'Date d’échéance'], target: 'field:echeance' },
+      { headers: ['Description'], target: 'field:description' },
+    ],
+    // [N] : états des modèles de processus non lus (code fermé) ; noms usuels seulement.
+    statuses: {
+      todo: ['New', 'To Do', 'Nouveau'],
+      active: ['Active', 'In Progress', 'Doing', 'Actif'],
+      done: ['Done', 'Closed', 'Terminé', 'Fermé'],
+      cancelled: ['Removed', 'Supprimé'],
+    },
+  },
 ];
 
 export interface AppliedToolProfile {
@@ -167,6 +293,11 @@ function stateFor(values: { key: string; label: string }[], labels: string[]): s
   return hits.length === 1 ? hits[0]!.key : null;
 }
 
+/** Clé de comparaison d'un en-tête : sans accents ni casse ; un en-tête fait de symboles seuls (« # » de Redmine) reste tel quel. */
+function headerKey(header: string): string {
+  return normalizeLabel(header) || header.trim();
+}
+
 /**
  * Applique un profil aux en-têtes d'un fichier : suggestion seulement, modifiable dans l'assistant. Une cible n'est
  * alimentée que par une colonne (la première) ; un en-tête inconnu reste non importé.
@@ -174,11 +305,11 @@ function stateFor(values: { key: string; label: string }[], labels: string[]): s
 export function applyToolProfile(profile: ToolProfile, headers: readonly string[], targets: readonly ImportTargetOption[]): AppliedToolProfile {
   const valid = new Set(targets.map((t) => t.key));
   const byHeader = new Map<string, string>();
-  for (const c of profile.columns) for (const h of c.headers) byHeader.set(normalizeLabel(h), c.target);
+  for (const c of profile.columns) for (const h of c.headers) byHeader.set(headerKey(h), c.target);
   const used = new Set<string>();
   const unrecognized: string[] = [];
   const mapping = headers.map((h) => {
-    const key = normalizeLabel(h);
+    const key = headerKey(h);
     const target = key ? byHeader.get(key) : undefined;
     if (!target || !valid.has(target) || used.has(target)) {
       if (key) unrecognized.push(h);

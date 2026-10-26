@@ -1,0 +1,1 @@
+Fixtures FABRIQUÉES (CONN-S1a2) : aucun export réel n'a été utilisé. Les en-têtes suivent le code lu de l'outil (voir l'en-tête de src/core/imports/profiles.ts) ; les lignes sont inventées. Azure DevOps Server : en-têtes [N] (code fermé, rien lu à la source).

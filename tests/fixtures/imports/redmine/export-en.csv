@@ -1,0 +1,5 @@
+#,Project,Tracker,Status,Priority,Subject,Author,Assignee,Updated,Start date,Due date,% Done
+201,Portal,Task,New,Normal,Write the specification,Alex Durand,Alex Durand,2026-09-02,2026-09-01,2026-09-30,0
+202,Portal,Task,In Progress,High,Install the servers,Alex Durand,Sam Martin,2026-09-10,2026-09-10,2026-10-15,40
+203,Portal,Task,Closed,Normal,Train the users,Sam Martin,Alex Durand,2026-09-12,2026-10-20,2026-11-10,100
+204,Portal,Task,Rejected,Low,Check the acceptance,Sam Martin,,2026-09-15,,2026-11-30,0
