@@ -30,10 +30,13 @@ Le refus d'une restauration « comme copie » d'une sauvegarde dont les document
 ## Journal
 
 2026-10-26 — Fiche écrite par ORCH (moment A/B) après la fusion de P4E (`3c8b0b65`). Parallèle à P4F et REP-IMP-2 (fichiers disjoints).
+2026-10-26 — Essais écrits d'abord : `backup-restauration-copie.test.ts` (rouge : exports absents) et 2 cas d'inspection dans `backup-dossier-documents.test.ts` (rouge : `sharedDocuments` absent).
+2026-10-26 — Contrat (champ facultatif), `index.ts` (renvoi), `RestoreBackupDialog.tsx` (`RestoreModeSection`, mode présélectionné, avertissement, copie désactivée) ; `CONTRACTS.md` ; essais verts, typecheck, `lint:boundaries`, e2e `resilience` et `documents-dossier-poste-neuf` rejoués deux passes verts.
 
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+- **Écart de périmètre (à valider)** : le service renseigne `backup.inspect` dans `src/backend/modules/backup/index.ts` (gestionnaire `'backup.inspect'`, qui choisit les champs renvoyés), pas dans `archive.ts` ; `archive.ts` n'a donc pas été modifié. Une ligne ajoutée dans `index.ts` (non attribué) : `...(v.sharedDocuments > 0 ? { sharedDocuments: v.sharedDocuments } : {})`. Sans elle le champ n'atteint jamais l'écran. Registre des responsabilités à régulariser (passage `index.ts`, zone SAV).
+- **Constante partagée non faite** : le texte du refus de `archive.ts` n'est pas importable par l'écran (frontière backend/renderer) et la déposer dans `core/contracts` dépasse « uniquement le champ ». La phrase de l'écran reprend le texte du service (même fin : « Restaurez sans créer de copie »), recopiée dans `RestoreBackupDialog.tsx`. Proposition : constante dans `core/` si ORCH l'accorde.
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 

@@ -352,7 +352,7 @@ export const backupModule: BackendModule = {
         ops.run('inspect', 'Vérification de la sauvegarde', async (ctl) => {
           const path = resolve(p.path);
           const v = await inspectArchive(path, knownMigrations(ctx), ctx.app.modules, ctl, decrypt(p.password));
-          return { ...toInfo(path, v.manifest, v.encrypted), valid: true as const, migrationsToApply: v.migrationsToApply, checks: v.checks };
+          return { ...toInfo(path, v.manifest, v.encrypted), valid: true as const, migrationsToApply: v.migrationsToApply, checks: v.checks, ...(v.sharedDocuments > 0 ? { sharedDocuments: v.sharedDocuments } : {}) };
         }),
       'backup.restore': (p) =>
         ops.run('restore', 'Restauration', async (ctl) => {
