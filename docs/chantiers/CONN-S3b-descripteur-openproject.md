@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/conn-s3b-openproject` (depuis `claude/scr-integration`, tête réelle au démarrage)
 - **UC** : UC-39
-- **État** : lancé le 2026-10-26 par ORCH (vague 22)
+- **État** : réalisé et poussé (2026-10-26) : étape 0 = **réalisable avec le moteur actuel** ; testé sur serveur simulé, jamais essayé sur une instance réelle ; en attente d'intégration par ORCH
 - **Source** : décision D-44 (propriétaire, 2026-10-26) ; `docs/conception/CONNECTEURS_LEADERS_MARCHE_2026-10-26.md` (OpenProject : secteur public allemand, sur site) ; `docs/chantiers/CONN-S2b-descripteur-redmine.md` (modèle)
 - **Estimation** [H] : 3 à 6 $.
 
@@ -30,10 +30,15 @@ Fournis un **descripteur de source REST pour OpenProject** (édition communautai
 ## Journal
 
 2026-10-26 — Fiche écrite par ORCH (moment A/B), sur validation du propriétaire (D-44). Parallèle à CONN-S3a, CONN-S3c, CONN-S2d, CONN-S1a2.
+2026-10-26 — Étape 0 (dépôt `opf/openproject`, branche `dev`, lu sur raw.githubusercontent.com le 2026-10-26). **Lu** : `lib/api/v3/work_packages/work_packages_api.rb` (`GET /api/v3/work_packages`, droit `view_work_packages`) ; `lib/api/decorators/offset_paginated_collection.rb` (`offset` = **numéro de page** ≥ 1, `nextByOffset` présent seulement si `page * pageSize < total`, href relatif à la racine `…?filters=…&offset=N&pageSize=M&sortBy=…`) ; `lib/api/decorators/collection.rb` (`total`, `count`, `_embedded.elements`) ; `lib/api/decorators/query_params_representer.rb` et `lib/api/v3/queries/query_params_representer.rb` (`filters`, `sortBy` repris dans les liens ; pageSize par défaut = premier de `per_page_options`) ; `app/services/api/v3/work_package_collection_from_query_service.rb` et `…_from_query_params_service.rb` ; `lib/api/v3/work_packages/work_package_representer.rb` (`id`, `subject`, `startDate`, `dueDate`, `percentageDone`, `updatedAt`, liens `status`, `type`, `priority`, `author`, `assignee`, `project`) ; `lib_static/open_project/authentication/strategies/warden/user_basic_auth.rb` (Basic, identifiant littéral `apikey`, soumis à `apiv3_enable_basic_auth?`) et `doorkeeper_oauth.rb` (`Bearer` = jeton OAuth seulement, JWT écartés) ; `app/models/queries/work_packages/filter/status_filter.rb` (opérateurs `o`, `c`, `*`) ; `config/constants/settings/definition.rb` (`per_page_options` par défaut « 20, 100 »). **[N] non établi** : la fonction qui borne `pageSize` (fichier `page_size_helper` introuvable aux chemins essayés : plafond rogné ou refusé ?) ; `ParseQueryParamsService` (analyse de `filters`/`sortBy`) ; le gestionnaire de `/api/v3/projects/{id}/work_packages` (route par projet non retenue : le projet se filtre par `filters`) ; la valeur par défaut de `apiv3_enable_basic_auth` ; l'adresse `href` d'une instance placée sous un sous-chemin ; le comportement d'une instance réelle. **Point dur** : `offset-total` calcule la page suivante par `décalage + lignes lues` (100 → page 100) et ne peut exprimer un numéro de page ; `next-page-header` et `link-header` exigent des en-têtes qu'OpenProject n'envoie pas ; `body-cursor` poserait le href entier comme valeur du paramètre. **Conclusion : réalisable avec le moteur actuel**, par `odata-next-link` + `nextLinkPointer = /_links/nextByOffset/href` (adresse résolue contre la page, contrôlée par l'échange du service) ; moteur non touché.
+2026-10-26 — Profil simulé `rest-profiles/openproject.ts` et `connectors-openproject.test.ts` écrits d'abord d'après la lecture ci-dessus : **rouge** constaté (module `descriptors/openproject` absent, aucun test exécuté).
+2026-10-26 — Descripteur `openproject-work-packages` (v1), entrée de catalogue `openproject` (simulée), ligne dans `descriptors/index.ts` et `catalog.ts`. Essai d'OpenProject : 11 / 11 verts (après correction de deux erreurs de mon essai : texte du message sans jeton en Basic, nom du paramètre de `connectors.syncs`, motif de filtre refusé par le drapeau `v`).
+2026-10-26 — Essais épinglés adaptés : `tests/unit/connectors-verification.test.ts`, `tests/unit/connectors-contract.test.ts`, `tests/unit-web/connectors-source-form.test.ts` (la fiche les donnait sous `tests/integration/` ; ils sont sous `tests/unit/`). Guide `12-connecteurs-assistants.md` : section OpenProject. `typecheck` et `lint:boundaries` conformes ; 5 fichiers d'essais (OpenProject, Redmine, verification, contract, source-form) : 81 / 81 verts.
 
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+- Les lignes d'OpenProject dans `descriptors/index.ts` et `catalog.ts` toucheront les mêmes lignes que CONN-S3a et CONN-S3c : conflit d'intégration probable, trivial (ajout d'une entrée).
+- Cosmétique hors périmètre : en Basic, l'écran et le message du coffre disent « mot de passe d'application » pour une clé d'API (`ConnectionAccess.tsx`, `remote.ts`) ; le guide le précise.
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 

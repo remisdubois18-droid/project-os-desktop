@@ -29,6 +29,7 @@ import { jiraEntries } from './catalog/jira';
 import { ldapEntries } from './catalog/ldap';
 import { microsoftGraphEntries } from './catalog/microsoft-graph';
 import { notionEntries } from './catalog/notion';
+import { openprojectEntries } from './catalog/openproject';
 import { redmineEntries } from './catalog/redmine';
 import { trelloEntries } from './catalog/trello';
 import { webdavEntries } from './catalog/webdav';
@@ -130,6 +131,7 @@ const BY_TOOL: readonly (readonly ConnectorCatalogDescriptor[])[] = [
   confluenceEntries,
   notionEntries,
   redmineEntries,
+  openprojectEntries,
 ];
 
 export const CONNECTOR_CATALOG: readonly ConnectorCatalogDescriptor[] = BY_TOOL.flat();
