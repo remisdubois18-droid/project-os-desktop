@@ -82,7 +82,12 @@ export function sanitizeFileName(name: string): string {
 
 export class BackendApp {
   readonly settings: AppSettingsStore;
-  readonly dispatcher = new ApiDispatcher();
+  /**
+   * Répartiteur d'API, **privé** (SEC-D1, D-46) : le reste du produit passe par `invoke`, `call`, `checkAccess`, `registerHandlers`,
+   * et le module `sync` n'atteint `replay` que par le port de capture ci-dessous. `private` TypeScript (pas `#`) : l'essai
+   * d'enregistrements (zone M) lit encore le champ par conversion de type.
+   */
+  private readonly dispatcher = new ApiDispatcher();
   /** Options de lancement, **sans** le coffre des secrets ni le gestionnaire du coffre (jamais conservés, voir le constructeur). */
   readonly opts: Omit<BackendAppOptions, 'secrets' | 'printer' | 'vault'>;
   /**
