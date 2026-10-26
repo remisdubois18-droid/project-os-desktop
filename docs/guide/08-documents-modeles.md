@@ -2,7 +2,7 @@
 
 Cas d’usage : UC-23 à UC-28. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `0b22c44`) |
+| Fonction | État (source : `STATUS.md`, commit `a3cf35e`) |
 |---|---|
 | Importer un modèle, correspondances, aperçu, publication — UC-23, UC-24 | Vérifié sous Linux (e2e `documents.spec.ts`, `formats.spec.ts`) ; **Word non vérifié** |
 | Bibliothèque générique, copie, association facultative — UC-23 | Vérifié sous Linux (e2e `documents.spec.ts`) |
@@ -154,7 +154,7 @@ n’est jamais écrit dans l’espace à la place.
   pas pris pour un dossier non réglé), puis contrôlé comme ailleurs ; il n’est écrit dans les réglages du poste qu’après
   l’ouverture réussie. Réalignement de la copie locale (R-48,
   P4F) : avec un dossier réglé, il ne recrée plus de copie locale des documents dans l’espace (le réglage est conservé) ;
-  sans réglage, rien ne change. **Reste à faire** : la restauration en copie (point O2 de `docs/chantiers/P4B-dossier-partage.md`) ; la réouverture automatique du dernier espace au démarrage n’affiche pas
+  sans réglage, rien ne change. Décision D-44 : le refus de la restauration en copie est **gardé** (point O2 de `docs/chantiers/P4B-dossier-partage.md`), avec un avertissement avant la validation ; **non vérifié** : la jonction d’équipe avec dossier réglé et le réalignement (essais d’intégration seulement, sans e2e), deux postes réels, chemins UNC et Windows ; la réouverture automatique du dernier espace au démarrage n’affiche pas
   l’invite (elle passe par l’accueil, où l’espace s’ouvre alors par le chemin ci-dessus).
 
 ## Formats pris en charge

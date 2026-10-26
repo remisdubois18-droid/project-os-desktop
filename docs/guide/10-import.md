@@ -2,7 +2,7 @@
 
 Cas d’usage : UC-06. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `0b22c44`) |
+| Fonction | État (source : `STATUS.md`, commit `a3cf35e`) |
 |---|---|
 | Import CSV (UTF-8, Windows-1252 ; séparateur détecté) et XLSX à feuille simple | Vérifié sous Linux (e2e `imports.spec.ts`) |
 | Import CSV en UTF-16 | UTF-16 avec marque d’ordre (BOM, « Texte Unicode » d’Excel), petit- ou gros-boutiste : lu ; UTF-16 sans marque : lu quand son motif d’octets est net ; motif ambigu : refusé, avec le conseil d’enregistrer en CSV UTF-8. Prouvé par des tests unitaires et d’intégration (`imports-utf16-detection.test.ts`, `imports-utf16.test.ts`), **pas par un parcours e2e**. La limite affichée par l’écran « Formats pris en charge » est corrigée (QA-03, `f8de8b3`) |
@@ -11,6 +11,8 @@ Cas d’usage : UC-06. [Retour au sommaire](README.md)
 | Import de documents existants d’un dossier | Vérifié sous Linux |
 | Décisions importées comme prises, confirmation distincte | Vérifié sous Linux |
 | Limites de taille (EC-57, EC-58, relances de R) | CSV lu en temps linéaire ; tableau de plus de 500 colonnes ou de 5 000 000 de cellules, ou texte de plus de 100 000 caractères : import refusé avec un message ; depuis le moment C MC18, CSV de plus de 5 000 lignes refusé avant le plan (un CSV de 5 millions de lignes est refusé en 0,25 s au lieu de figer l’application) ; depuis le moment C MC19, le classeur XLSX est lu de façon bornée (1,1 million de lignes refusé en 0,6 s) ; depuis le moment C MC21 (limite MC19-R-1 levée), un classeur ou un CSV suivi seulement de lignes vides est lu comme complet ; une valeur placée après la coupe fait refuser le fichier avec un message exact, jamais perdue en silence |
+| Menu Profil d’outil (Jira, Microsoft Project, Smartsheet, Asana, monday.com, Redmine, OpenProject, GitLab, Azure DevOps Server) et numéro de ticket — UC-06 | `STATUS.md`, UC-06 (2026-10-26) : e2e `imports-profils.spec.ts` (Jira, Asana, Redmine, numéro de ticket) réussi sous Linux sur **fichiers fabriqués** ; les autres profils par essais unitaires seulement ; colonnes lues dans le code pour Redmine, OpenProject et GitLab, **non lues à la source ([N])** pour les six autres ; recette sur export réel à faire par le propriétaire |
+| Import en équipe (réplication entre postes) — UC-06, UC-42 | `STATUS.md`, UC-06 et UC-42 (2026-10-26) : **essais d’intégration seulement** (`imports-replication-deux-postes.test.ts`, `imports-replication-durcissement.test.ts`), ni e2e ni deux postes réels ; fichier source jamais partagé ; lot de plus de 4 Mio refusé en équipe ; ligne périmée ignorée et comptée |
 | Contacts `.vcf`, planifications `.mpx`, XML de projet (MSPDI) — lot R6 du chantier R | `STATUS.md` : « `.vcf`, `.mpx`, XML de projet, Access `.mdb`/`.accdb` et ODB (Linux Debian 13 seulement) intégrés » ; e2e `imports-formats-extra.spec.ts` pour le MPX seulement, les autres par des tests |
 
 ## Importer un tableau de suivi
