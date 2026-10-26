@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/e2e-elec-binaire` (depuis `claude/scr-integration`, tête réelle au démarrage)
 - **UC** : transversal (qualité des essais)
-- **État** : lancé le 2026-10-26 par ORCH (vague 29)
+- **État** : réalisé et poussé sur `claude/e2e-elec-binaire` le 2026-10-26 (voir Journal) ; en attente d'intégration par ORCH
 - **Source** : constat des vérifications V6 et V7 : « Electron failed to install correctly » en tête de passe e2e et, une fois, au chargement de la suite vitest `documents-dossier-partage.test.ts` ; cause établie par V7b1 et V7b2 : `npm ci --ignore-scripts` ne télécharge pas le binaire (`node_modules/electron/dist` absent) et le premier `require('electron')` tente de le télécharger en plein essai (`node_modules/electron/index.js`, `downloadElectron()`), ce qui échoue ou dépasse le délai ; `node node_modules/electron/install.js` avant la passe supprime l'instabilité (observé : aucune instabilité dans les passes où il a été lancé)
 - **Estimation** [H] : 1 à 2,5 $; arrêt à 4 $.
 
@@ -26,10 +26,17 @@ Le lanceur `scripts/run-e2e.mjs` (et la commande `npm test` / vitest) ne prépar
 ## Journal
 
 2026-10-26 — Fiche écrite par ORCH (moment A/B). Parallèle à SEC-D1 et SCR-E6. Preuve exigée : voir la mission (essai rouge d'abord, preuve réelle avec suppression du binaire, e2e rejoué) ; `typecheck`, `lint:boundaries`.
+2026-10-26 — Étape 0 : base `77a8c32` (fiche présente) ; `npm ci --ignore-scripts` ok ; `node_modules/electron/dist` et `path.txt` absents au départ.
+2026-10-26 — Étape 1 : `tests/unit/ensure-electron.test.ts` écrit d'abord, constaté rouge (module `scripts/ensure-electron.mjs` absent).
+2026-10-26 — Étape 2 : `scripts/ensure-electron.mjs` (fonction `preparerElectron` à dépendances injectées ; `assurerElectron` pour le dépôt) ; essai unitaire vert (8 essais ; un essai « installateur introuvable » ajouté).
+2026-10-26 — Étape 3 : appel dans `scripts/run-e2e.mjs` (avant le dossier temporaire) et script `pretest` dans `package.json` (aucune dépendance, aucun autre script).
+2026-10-26 — Étape 4 (preuve réelle) : le réseau de la session a permis le téléchargement. Binaire absent au départ → `node scripts/ensure-electron.mjs` l'installe (code 0) ; 2e appel : « déjà prêt » sans rien lancer ; `dist` supprimé puis script relancé : réinstallé ; `node scripts/build.mjs && node scripts/run-e2e.mjs tests/e2e/sec2b-import-dossier.spec.ts` : 2 passés, sans l'erreur. `dist` supprimé encore, puis le seul lanceur e2e : il prépare le binaire lui-même, 2 passés.
+2026-10-26 — Étape 5 : phrase ajoutée dans `docs/DEVELOPMENT.md` (c'est là que `npm ci` est cité ; `docs/guide/01-installer-demarrer.md` ne cite pas `npm ci`, donc non modifié). Effet sur `npm run verify` : `check` → `npm run test` déclenche `pretest` ; sans effet de plus que « déjà prêt » quand le binaire existe, sinon l'installation a lieu avant vitest.
+2026-10-26 — Étape 6 : `typecheck`, `lint:boundaries`, `lint:overlaps` conformes ; `npm test -- tests/unit/ensure-electron.test.ts` vert avec `pretest` exécuté. Suite complète non lancée (règle d'économie).
 
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+(aucune) — Point ouvert : `docs/DEVELOPMENT.md` n'est pas dans les fichiers attribués ; choisi car la fiche prévoit « le fichier de développement qui cite `npm ci` » (à confirmer par ORCH).
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 
