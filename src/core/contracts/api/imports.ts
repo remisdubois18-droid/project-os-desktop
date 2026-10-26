@@ -113,6 +113,52 @@ const savedMappingParams = z.strictObject({
   delimiter: z.enum(IMPORT_DELIMITERS).optional(),
 });
 
+/** Ligne d'un lot à appliquer : résultat à consigner et, pour une ligne écrite, ce que l'écriture doit contenir. */
+const applyRowSchema = z.strictObject({
+  index: z.number().int().min(0).max(IMPORT_MAX_ROWS),
+  line: z.number().int().min(1).max(10_000_000),
+  outcome: z.enum(['created', 'updated', 'unchanged', 'skipped', 'error']),
+  title: z.string().max(2000),
+  message: z.string().max(20_000).nullable(),
+  /** Objet rapproché ou mis à jour (lignes `updated`, `unchanged`) ; absent pour une création (créé par l'application). */
+  itemId: idSchema.nullable(),
+  itemRef: z.string().max(64).nullable(),
+  write: z
+    .strictObject({
+      decision: z.enum(['create', 'update']),
+      title: z.string().max(2000).nullable(),
+      fields: z.record(z.string().max(80), z.unknown()),
+      /** États successifs à parcourir par le workflow après l'écriture (vide : aucun changement de statut). */
+      steps: z.array(z.string().max(120)).max(100),
+      phase: z.string().max(120).nullable().optional(),
+      sourceLabel: z.string().max(2000),
+      externalKey: z.string().max(500).nullable(),
+      externalSource: z.string().max(80).nullable(),
+      /** Mise à jour : révision de l'objet attendue (celle de l'aperçu confirmé) ; `null` pour une création. */
+      rev: z.number().int().min(0).nullable(),
+    })
+    .optional(),
+});
+
+const applyParams = z.strictObject({
+  /** Identifiant du lot, choisi par le poste importateur (pas une entité imposée : il voyage dans les paramètres). */
+  batchId: idSchema,
+  target: importTargetSchema,
+  typeKey: z.string().min(1).max(80),
+  source: z.strictObject({
+    name: z.string().min(1).max(255),
+    sha256: z.string().max(128).nullable(),
+    size: z.number().int().min(0).nullable(),
+    encoding: z.enum(['utf-8', 'windows-1252', 'utf-16le', 'utf-16be']).nullable(),
+    delimiter: z.enum([';', ',', '\t']).nullable(),
+    sheet: z.string().max(200).optional(),
+  }),
+  settings: importSettingsSchema,
+  decisionConfirmation: z.strictObject({ count: z.number().int().min(1), confirmedBy: z.string().max(200), confirmedAt: z.string().max(40) }).nullable(),
+  rows: z.array(applyRowSchema).min(1).max(IMPORT_MAX_ROWS),
+});
+export type ImportApplyParams = z.infer<typeof applyParams>;
+
 export const importsParams = {
   /** Capacité du lecteur Access facultatif sur ce poste, sans lecture d’un document utilisateur. */
   'imports.accessStatus': z.strictObject({ refresh: z.boolean().optional() }).optional(),
@@ -128,6 +174,13 @@ export const importsParams = {
      */
     confirmDecisionsTaken: z.boolean().optional(),
   }),
+  /**
+   * Application d'un lot d'import **déjà converti** (REP-IMP, décision d'ORCH 2026-10-26) : le plan confirmé (lignes
+   * converties, décisions, clé externe), **jamais** un chemin ni un octet du fichier source. Méthode **interne de rejeu** :
+   * `imports.execute` la journalise à sa place (« journaliser sous ») pour que les autres postes reçoivent les éléments ;
+   * un appel direct est refusé (l'aperçu confirmé est l'acceptation humaine, règle 5 de `docs/CONTRACTS.md`).
+   */
+  'imports.apply': applyParams,
   /** Lots d'import d'un projet (du plus récent au plus ancien). */
   'imports.list': z.strictObject({ projectId: idSchema }),
   /** Détail d'un lot : paramètres, fichier conservé, résultat de chaque ligne. */
@@ -490,6 +543,7 @@ export interface ImportsResults {
   'imports.odbStatus': OdbReaderStatus;
   'imports.preview': ImportPreview;
   'imports.execute': ImportBatchDetail;
+  'imports.apply': ImportBatchDetail;
   'imports.list': ImportBatch[];
   'imports.get': ImportBatchDetail;
   'imports.revert': ImportBatchDetail;

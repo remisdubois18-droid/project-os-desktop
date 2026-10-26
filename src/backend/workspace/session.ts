@@ -13,7 +13,7 @@ import { PosError } from '../../core/contracts/errors';
 import type { Actor, Change, ChangeNotice, EntityKind, Id, WorkspaceInfo } from '../../core/contracts/entities';
 import { newId } from '../../core/domain/ids';
 import { PARAMS_WITHHELD } from '../../core/contracts/capture';
-import { currentCall, currentOperation, runAsServiceOperation, runOutsideCall, type ServiceOperation } from './call-context';
+import { currentCall, currentOperation, journalUnder, runAsServiceOperation, runOutsideCall, type ServiceOperation } from './call-context';
 import type { Db } from '../db/sqlite';
 import { HistoryService } from '../modules/core/history';
 import { ItemService } from '../modules/core/items';
@@ -196,6 +196,15 @@ export class WorkspaceSession {
       replayScopes: op?.replay?.scopes ?? null,
       service: frame?.service ?? null,
     };
+  }
+
+  /**
+   * « Journaliser sous » (REP-IMP) : déclare, avant la première écriture de l'appel de premier niveau, l'opération
+   * réplicable du **même module** qui remplace cet appel local dans le journal de synchronisation (voir `journalUnder` de
+   * `call-context.ts` ; contrôles du dispatcher). Passage par la session : un module n'atteint jamais le contexte d'appel.
+   */
+  journalUnder(method: string, params: unknown): void {
+    journalUnder(method, params);
   }
 
   /**
