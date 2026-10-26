@@ -4,11 +4,14 @@
  * n'est enregistrée par la console. Les notes du point et les accès « Saisir un objet… » / « Proposer… » sont ceux
  * du point courant, fournis par l'appelant. « Projeter » ouvre l'écran public (SCR-E4) : la console n'envoie au
  * processus principal que le titre du point, l'état du minuteur et l'écran noir — jamais de notes ni de point suivant.
+ * Diapositives (SCR-E5c) : le volet `SlidesPane` rend la diapositive courante ; son image (jetable) s'ajoute à l'état
+ * relayé, les notes de l'orateur restent dans la console.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { AgendaPoint } from '../../../core/contracts/api/meetings';
 import { Button } from '../../components/ui';
 import type { AppEventName } from '../../../core/contracts/bridge';
+import { SlidesPane } from './SlidesPane';
 
 /** Durée écoulée en « mm:ss » (« h:mm:ss » au-delà d'une heure). */
 export function formatElapsed(totalSeconds: number): string {
@@ -42,7 +45,8 @@ export function SessionConsole({ points, children }: { points: AgendaPoint[]; ch
   const projectingRef = useRef(false);
   projectingRef.current = projecting;
   const title = points[currentIndex(points, currentId)]?.title ?? '';
-  const publicState = { titre: title, minuteur: { enMarche: running, secondesDeBase: anchor.base, horodatage: anchor.at }, noir };
+  const [slide, setSlide] = useState<string | null>(null);
+  const publicState = { titre: title, minuteur: { enMarche: running, secondesDeBase: anchor.base, horodatage: anchor.at }, noir, ...(slide ? { diapo: slide } : {}) };
   const callPublic = (method: string, params?: unknown) => {
     window.projectOs?.invoke(method, params).catch(() => undefined);
   };
@@ -59,7 +63,7 @@ export function SessionConsole({ points, children }: { points: AgendaPoint[]; ch
   }, []);
   useEffect(() => {
     if (projecting) callPublic('publicScreen.update', publicState);
-  }, [projecting, title, running, anchor, noir]);
+  }, [projecting, title, running, anchor, noir, slide]);
 
   if (points.length === 0) {
     return <p className="muted">L’ordre du jour est vide : ajoutez des points dans l’étape « Préparation ».</p>;
@@ -122,6 +126,7 @@ export function SessionConsole({ points, children }: { points: AgendaPoint[]; ch
           </Button>
         </div>
       </div>
+      <SlidesPane meetingId={point.meetingId} onSlide={setSlide} />
       {/* Tous les points restent montés (seul le courant est visible) : changer de point ne perd aucune saisie non enregistrée. */}
       <ol className="meetings-points">{points.map((p, i) => children(p, i, i === index))}</ol>
     </div>
