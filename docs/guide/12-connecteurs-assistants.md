@@ -8,7 +8,8 @@ Cas d’usage : UC-39, UC-40, UC-41. [Retour au sommaire](README.md)
 | Connecteur par fichier : agenda ICS sortant | Vérifié sous Linux (e2e `connectors.spec.ts`) |
 | Connexion directe en lecture seule : Redmine | **Simulé seulement** : testé sur serveur simulé, aucun Redmine réel essayé (e2e `connectors-sources.spec.ts`, `STATUS.md` UC-39) |
 | Connexion directe en lecture seule : GitLab auto-hébergé, OpenProject | **Simulé seulement** : tests d’intégration sur serveur simulé (`connectors-gitlab.test.ts`, `connectors-openproject.test.ts`), sans e2e ; aucune instance réelle essayée |
-| Connexion directe : Azure DevOps Server, Jira Data Center, Microsoft Project Server | **Non réalisée** (Azure DevOps Server : documentation officielle inaccessible depuis l’environnement de vérification ; son import par fichier existe, colonnes [N], voir le chapitre Import) |
+| Connexion directe en lecture seule : Azure DevOps Server (sur site) | **Simulé seulement** : test d’intégration sur serveur simulé écrit d’après les clients publics de Microsoft (`connectors-azure-devops-server.test.ts`), sans e2e ; aucun serveur réel essayé |
+| Connexion directe : Jira Data Center, Microsoft Project Server | **Non réalisée** |
 | Connecteur sur un serveur WebDAV (dont Nextcloud) | **Simulé seulement** (serveur simulé ; e2e `connectors-webdav.spec.ts`) |
 | Connecteur CalDAV (agenda sur un serveur) | décrit à la ligne UC-39 de `STATUS.md` (Connecteurs, « vérifié (Linux) » pour la ligne entière ; ce connecteur-ci : serveurs simulés) ; **simulé seulement** : testé sur serveur simulé (tests d’intégration), aucun parcours e2e|
 | Messagerie (IMAP pour lire, SMTP pour envoyer) | décrite à la ligne UC-39 de `STATUS.md` (Connecteurs, « vérifié (Linux) » pour la ligne entière ; ce connecteur-ci : serveurs simulés) ; **simulé seulement** : lecture, propositions et envoi prouvés par des tests d’intégration sur serveurs simulés ; à l’écran, seule la création du compte est pilotée (e2e `connectors-mail.spec.ts`)|
@@ -148,6 +149,34 @@ Un refus est rendu comme « accès refusé par l’outil (401 ou 403) » : véri
 Basic de l’API et vos droits de voir les lots de travaux. Un compte Project OS qui ne voit pas tous les objets du projet ne
 crée rien par une synchronisation (garde « compte partiel »). Les messages « mot de passe d’application » désignent ici
 votre clé d’API.
+
+## Azure DevOps Server (sur site) — simulé seulement
+
+**Azure DevOps Server** se lit comme Redmine par connexion directe (« Depuis un outil »), en **lecture seule** : les **éléments de
+travail** d'un projet de votre collection deviennent des objets du projet ; **rien n'est jamais renvoyé à Azure DevOps**.
+État : **testé sur serveur simulé, jamais essayé sur une instance réelle**. Le serveur simulé a été écrit d'après les clients
+publics de Microsoft (Rust, Python, Go, MCP) lus sur GitHub, pas d'après un Azure DevOps Server réel : le chemin, les
+paramètres et les noms de champs sont ceux de ces clients ; ce qu'ils ne disent pas est **non établi**.
+
+1. **Prérequis côté Azure DevOps** : vous créez un **jeton d'accès personnel** (Paramètres utilisateur, Jetons d'accès personnels)
+   qui permet de lire les éléments de travail ; le droit de lire le flux de rapport des éléments de travail est propre au
+   serveur et n'a pas été vérifié.
+2. **Connecteurs, Nouvelle connexion**, genre « Tableur d'échange », emplacement **Depuis un outil** : saisissez l'**adresse de
+   votre collection** (par exemple `https://devops.ma-collectivite.fr/tfs/MaCollection`, sans le projet ni `/_apis`),
+   authentification **Identifiant et mot de passe d'application**, identifiant : **un mot quelconque non vide** (par exemple
+   `pat` ; le moteur l'exige, le jeton seul compte), puis le **nom exact du projet**.
+3. Après la création, saisissez votre **jeton** dans « Mot de passe d'application » puis « Enregistrer dans le coffre » : il reste
+   dans le coffre du poste. **Tester la connexion** fait un seul `GET`.
+4. **Analyser** puis **Appliquer** : colonnes lues Titre, Statut, Type, Responsable, Auteur, Étiquettes, Zone, Itération, Projet.
+   Une seule ligne par élément (dernière révision). Aucune colonne de date : les noms de ces champs n'ont pas été lus dans les
+   sources. Les **noms d'état et de type sont ceux de votre processus** : associez-les aux états du projet dans l'analyse.
+
+Réglages facultatifs : « Version de l'API » (7.0 par défaut ; **la correspondance entre votre version d'Azure DevOps Server et la
+version d'API n'est pas établie** : en cas de refus 400, essayez une autre version ; les valeurs 6.0 et 5.0 ne sont pas vérifiées) et « Types d'éléments » (par exemple `Task,Bug`).
+Les pages sont lues avec le jeton de reprise rendu par le serveur. Le projet est dans l'adresse : une collection de plusieurs
+projets demande une connexion par projet. Un refus est rendu comme « accès refusé par l'outil (401 ou 403) » : vérifiez le jeton,
+sa durée de validité, ses droits et le nom du projet. Un compte Project OS qui ne voit pas tous les objets du projet ne crée rien
+par une synchronisation (garde « compte partiel »). Les messages « mot de passe d'application » désignent ici votre jeton.
 
 ## Messagerie — simulé seulement
 
