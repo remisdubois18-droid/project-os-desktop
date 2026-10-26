@@ -2,7 +2,7 @@
 
 Cas d’usage : UC-36, UC-42. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `a3cf35e`) |
+| Fonction | État (source : `STATUS.md`, commit `1cd89de0`) |
 |---|---|
 | Passage en espace d’équipe, comptes, rôles, attributions, refus expliqués — UC-36 | Intégré sous Linux (e2e `access.spec.ts`, `access-consequences.spec.ts`) ; Windows non vérifié |
 | Code local d'un compte à la sélection (opt-in ou politique du poste — CH-96, SEC-B-15) | Intégré : empreinte scrypt dans le coffre du poste, épreuve à la sélection, invitation douce sous la politique « code exigé », retrait administrateur tracé ; aucun code par défaut (comportement inchangé) |
