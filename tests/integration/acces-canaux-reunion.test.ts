@@ -905,6 +905,8 @@ const CHANNELS: Record<string, 'detail' | 'proposal' | 'preparation' | 'alerts' 
   'meetings.addAttachment': 'other',
   'meetings.removeAttachment': 'other',
   'meetings.restoreAttachmentFile': 'other',
+  // Dérivation d'un PDF jetable depuis une pièce jointe (SCR-E5b) : ne rend ni réunion ni participant, seulement un chemin temporaire.
+  'meetings.slideDeck': 'other',
   'meetings.acceptProposal': 'rattachement',
   'meetings.rejectProposal': 'rattachement',
   'meetings.generateMinutes': 'minutes',
