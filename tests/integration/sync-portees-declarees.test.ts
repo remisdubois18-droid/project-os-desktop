@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import { checkTableScopes } from '../../src/backend/modules/sync/scopes';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { dispatcherOf } from '../helpers/backend-internals';
 
 let env: TestEnv;
 afterEach(() => env.cleanup());
@@ -42,7 +43,7 @@ describe('portées déclarées sur un espace réel', () => {
     ]);
     // Fichiers gérés (L4.7) : la colonne `project_id` (meetings.0003) porte la clé (empreinte, projet) du contenu.
     expect(meetings.replication?.managedFiles).toEqual([{ table: 'meeting_attachments', pathColumn: 'relative_path', sha256Column: 'sha256', sizeColumn: 'size', projectColumn: 'project_id' }]);
-    const dispatcher = (app as unknown as { dispatcher: { uncapturedReason(m: string, p: unknown): string | null } }).dispatcher;
+    const dispatcher = dispatcherOf(app);
     // Captée désormais (L4.4) ; `addAttachment` garde le motif « chemin local » (`sourcePath`) pour sa forme de
     // premier niveau ; la forme transportée `fileRef` + `projectId` est capturée (L4.7) — jamais un chemin local.
     expect(dispatcher.uncapturedReason('meetings.schedule', { projectId: 'p', title: 't' })).toBeNull();

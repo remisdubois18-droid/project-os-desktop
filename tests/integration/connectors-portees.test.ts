@@ -10,6 +10,7 @@ import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import { checkTableScopes } from '../../src/backend/modules/sync/scopes';
 import { stationDataOf } from '../../src/backend/modules/sync/station';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { dispatcherOf } from '../helpers/backend-internals';
 
 let env: TestEnv;
 afterEach(() => env.cleanup());
@@ -65,7 +66,7 @@ describe('portées des tables de M sur un espace réel', () => {
     expect([...(providers.replication?.stationTables ?? [])].sort()).toEqual(providerTables);
 
     // Déclarer n'active pas la capture : aucune méthode de `connectors` n'est captée.
-    const dispatcher = (app as unknown as { dispatcher: { uncapturedReason(m: string, p: unknown): string | null } }).dispatcher;
+    const dispatcher = dispatcherOf(app);
     expect(dispatcher.uncapturedReason('connectors.mailCreate', { projectId: 'p' })).not.toBeNull();
     expect(dispatcher.uncapturedReason('connectors.create', { projectId: 'p' })).not.toBeNull();
     expect(dispatcher.uncapturedReason('providers.update', { id: 'p' })).not.toBeNull();

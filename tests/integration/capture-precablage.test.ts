@@ -16,6 +16,7 @@ import { PosError } from '../../src/core/contracts/errors';
 import { encodeWindows1252 } from '../../src/core/imports';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
+import { dispatcherOf } from '../helpers/backend-internals';
 
 let env: TestEnv;
 const contexts = new Map<string, ModuleContext>();
@@ -166,7 +167,7 @@ describe('P3-1 : capture des opérations', () => {
 
   it('méthodes jamais captées : secrets, octets, poste, chemins locaux, déclarées, externes, modules sans déclaration', async () => {
     const app = await openApp('a');
-    const d = app.dispatcher;
+    const d = dispatcherOf(app);
     expect(d.uncapturedReason('shell.openPath', { path: '/tmp/x' })).toBe('station');
     expect(d.uncapturedReason('backup.restore', { path: '/tmp/x', directory: '/tmp/y' })).toBe('station');
     expect(d.uncapturedReason('sync.configure', { url: 'https://x', profile: 'lan' })).toBe('station');
@@ -332,7 +333,7 @@ describe('P3-1 : vérification de levée (LP31-1 à LP31-4, LP31-8)', () => {
     const app = await openApp('a');
     const s = app.requireSession();
     const project = await app.call('projects.create', { name: 'P', methodKey: 'exemple.simple_pilotage' });
-    app.dispatcher.setResultFilters([
+    dispatcherOf(app).setResultFilters([
       (call, data) => {
         if (call.method === 'items.create') s.tx(() => s.record({ projectId: project.id, entityKind: 'essai', entityId: 'filtre', action: 'trace' }));
         return data;
@@ -352,7 +353,7 @@ describe('P3-1 : vérification de levée (LP31-1 à LP31-4, LP31-8)', () => {
     const b = await openApp('b');
     const project = await b.call('projects.create', { name: 'P', methodKey: 'exemple.simple_pilotage' });
     let inGuard = false;
-    b.dispatcher.setGuards([
+    dispatcherOf(b).setGuards([
       async ({ method }) => {
         if (method !== 'items.create' || inGuard) return;
         inGuard = true;
@@ -399,7 +400,7 @@ describe('P3-1 : vérification de levée (LP31-1 à LP31-4, LP31-8)', () => {
     const base = { id: op.operationId, method: op.method, params: op.params, createdIds: op.createdIds, accountId: 'c', accountName: 'Camille' };
     expect(await syncB.capture.replay({ ...base, at: 'hier' })).toMatchObject({ ok: false, error: { code: 'VALIDATION' } });
     const seen: string[] = [];
-    b.dispatcher.setGuards([() => void seen.push(s.now())]);
+    dispatcherOf(b).setGuards([() => void seen.push(s.now())]);
     let late!: Promise<string>;
     b.registerHandlers(
       {
@@ -485,7 +486,7 @@ describe('P3-1 : rejeu sous le compte auteur, identifiants imposés', () => {
     const op = r.ends[0]!;
     const b = await openApp('b');
     const seen: string[] = [];
-    b.dispatcher.setGuards([
+    dispatcherOf(b).setGuards([
       () => {
         const who = b.requireSession().actor.name;
         seen.push(who);

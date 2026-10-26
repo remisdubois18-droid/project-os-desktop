@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/sec-d1-dispatcher-prive` (depuis `claude/scr-integration`, tête réelle au démarrage)
 - **UC** : transversal (UC-06, UC-42)
-- **État** : lancé le 2026-10-26 par ORCH (vague 29)
+- **État** : réalisé et poussé le 2026-10-26 (voir Journal, « Ce que la mesure garantit »)
 - **Source** : décision D-46 (propriétaire, 2026-10-26 : « dans le prochain lot ») ; limite relevée par la revue adversariale de REP-IMP-2 (constat « Seul sync rejoue n'est pas étanche : BackendApp.dispatcher est public, ce qui contourne la garde REPLAY_ONLY et le CapturePort ») et par REP-IMP-3 (demande 4)
 - **Estimation** [H] : 1,5 à 3 $; arrêt à 5 $.
 
@@ -27,9 +27,20 @@
 
 2026-10-26 — Fiche écrite par ORCH (moment A/B). Parallèle à E2E-ELEC et SCR-E6 (fichiers disjoints). Preuve exigée : `npx tsc` (node et web) propre, `npm run lint:boundaries`, `npx vitest run tests/unit tests/integration/sync tests/integration/capture tests/integration/imports tests/integration/acces tests/integration/connectors-portees tests/integration/extensions tests/integration/recordings` verts (le comportement ne change pas), l'essai d'étanchéité rouge d'abord (en rendant un accès illicite temporaire) puis vert ; pas de suite complète.
 
+## Ce que la mesure garantit et ne garantit pas
+
+- **Garantit** : `BackendApp.dispatcher` est `private` (TypeScript, **pas** `#dispatcher`) ; tout accès `app.dispatcher` écrit en code typé est refusé à la compilation (`npx tsc`), et l'essai `tests/unit/backend-dispatcher-prive.test.ts` échoue si un fichier de `src/` autre que `backend-app.ts` écrit un accès (`.dispatcher`, `['dispatcher']`, déstructuration) ou si la déclaration redevient publique. `replay` n'est atteignable que par le port de capture fourni au module `sync` ; l'écran n'atteint que `invoke`.
+- **Ne garantit pas** : une barrière à l'exécution. `private` TypeScript est effacé à la compilation : un code déjà exécuté dans le processus principal (ou une conversion de type) lit toujours le champ. Ce n'est pas une défense contre un code malveillant déjà dans le processus principal, qui possède de toute façon l'application. Les essais passent par le seul assistant `tests/helpers/backend-internals.ts` (`dispatcherOf(app)`).
+- **Pourquoi pas `#dispatcher`** : l'essai d'intégration des enregistrements (zone M, `tests/integration/recordings.test.ts:1686`, non modifiable ici) lit le champ par conversion de type ; un champ `#` le casserait à l'exécution. Passage à `#` possible dès que ce test utilise `dispatcherOf`.
+
+2026-10-26 — Étape 1 : essai d'étanchéité écrit, rouge (accès illicite temporaire dans `src/` + déclaration publique : 2 échecs sur 4).
+2026-10-26 — Étape 2 : `dispatcher` privé ; 7 fichiers d'essai passent par `dispatcherOf(app)` ; `tsc` node+web propre, `lint:boundaries` conforme.
+2026-10-26 — Étape 3 : essais ciblés. Un défaut de regex de mon essai corrigé (vert ensuite). Restent rouges 2 fichiers étrangers à la mesure, rouges aussi sans mes changements : `formats-pieces` (ONE) et `formats-matrix` (lecteur OneNote facultatif absent ici).
+
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+1. `tests/integration/recordings.test.ts:1686` : remplacer la conversion de type par `dispatcherOf(app)` (import `../helpers/backend-internals`). Prérequis pour passer de `private` à `#dispatcher` (garantie d'exécution). Zone M, non modifié ici.
+2. Guide technique (`docs/ARCHITECTURE.md`, hors fichiers attribués) : y reporter le paragraphe « Ce que la mesure garantit et ne garantit pas » ci-dessus.
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 
