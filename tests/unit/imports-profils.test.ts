@@ -142,8 +142,8 @@ describe('profils des outils sur site (CONN-S1a2)', () => {
     expect(profile('azure-devops').sources).toBe('[N]');
   });
 
-  it('le numéro de ticket (#, ID, Issue ID) va à la clé externe, jamais à la référence, pour les quatre outils', () => {
-    for (const [key, header] of [['redmine', '#'], ['openproject', 'id'], ['openproject', 'ID'], ['gitlab', 'Issue ID'], ['azure-devops', 'ID']] as const) {
+  it('le numéro de ticket (#, ID, Issue ID) va à la clé externe, jamais à la référence (GitLab : voir l’adresse du ticket plus bas)', () => {
+    for (const [key, header] of [['redmine', '#'], ['openproject', 'id'], ['openproject', 'ID'], ['azure-devops', 'ID']] as const) {
       const r = applyToolProfile(profile(key), [header], targets);
       expect(r.mapping, `${key} ${header}`).toEqual(['externalKey']);
       expect(r.source).toBe(key);
@@ -178,13 +178,35 @@ describe('profils des outils sur site (CONN-S1a2)', () => {
     expect(r.mapping).toEqual(['title', '', '']);
   });
 
-  it('GitLab : titre, numéro (Issue ID), état Open/Closed, assigné, échéance ; URL et auteur non importés', () => {
+  it('GitLab : titre, adresse du ticket (URL) en clé externe, état Open/Closed, assigné, échéance ; Issue ID et auteur non importés', () => {
     const r = applyToolProfile(profile('gitlab'), headersOf('gitlab', 'export.csv'), targets);
-    expect(r.mapping.slice(0, 9)).toEqual(['title', 'field:description', 'externalKey', '', 'state', '', '', 'field:responsable', '']);
+    expect(r.mapping.slice(0, 9)).toEqual(['title', 'field:description', '', 'externalKey', 'state', '', '', 'field:responsable', '']);
     expect(r.mapping[11]).toBe('field:echeance');
-    expect(r.unrecognized).toContain('URL');
+    expect(r.unrecognized).toContain('Issue ID');
     expect(r.unrecognized).toContain('Author');
     expect(r.valueMappings.state).toMatchObject({ Open: 'a_faire', Closed: 'terminee' });
+  });
+
+  it('GitLab : deux projets avec le même « Issue ID » 31 donnent deux clés distinctes (l’URL), jamais appariées', () => {
+    const read = (file: string) => {
+      const table = readTable(readFileSync(join(__dirname, '../fixtures/imports/gitlab', file), 'utf8'), ',');
+      const mapping = applyToolProfile(profile('gitlab'), table.headers, targets).mapping;
+      const col = mapping.indexOf('externalKey');
+      return { ids: table.rows.map((row) => row.cells[table.headers.indexOf('Issue ID')]), keys: table.rows.map((row) => row.cells[col]) };
+    };
+    const a = read('export.csv');
+    const b = read('export-autre-projet.csv');
+    expect(a.ids[0]).toBe('31');
+    expect(b.ids[0]).toBe('31');
+    expect(a.keys[0]).toBe('https://gitlab.example.org/team/portal/-/issues/31');
+    expect(b.keys[0]).toBe('https://gitlab.example.org/team/autre/-/issues/31');
+    expect(new Set([...a.keys, ...b.keys]).size).toBe(a.keys.length + b.keys.length);
+  });
+
+  it('GitLab : sans colonne URL (retirée), aucune clé externe : le rapprochement retombe sur le titre', () => {
+    const r = applyToolProfile(profile('gitlab'), ['Title', 'Issue ID', 'State'], targets);
+    expect(r.mapping).toEqual(['title', '', 'state']);
+    expect(r.mapping).not.toContain('externalKey');
   });
 
   it('Azure DevOps Server : colonnes et états [N], mêmes règles de clé', () => {
