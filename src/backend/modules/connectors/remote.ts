@@ -47,13 +47,19 @@ export function remoteProblems(remote: RemoteConfig): string[] {
   return problems;
 }
 
-function headers(remote: RemoteConfig, secret: string | null): Record<string, string> {
+function headers(remote: RemoteConfig, secret: string | null, tokenHeader?: string): Record<string, string> {
   if (remote.auth === 'basic') {
     if (!secret) throw new PosError('VALIDATION', 'Aucun mot de passe d’application enregistré dans le coffre du poste pour cette connexion.');
     return { authorization: `Basic ${Buffer.from(`${remote.username ?? ''}:${secret}`, 'utf8').toString('base64')}` };
   }
   if (remote.auth === 'bearer') {
     if (!secret) throw new PosError('VALIDATION', 'Aucun jeton enregistré dans le coffre du poste pour cette connexion.');
+    // Descripteur à en-tête de jeton : le jeton part dans cet en-tête **à la place** de `Authorization` ; une valeur sur
+    // plusieurs lignes est refusée avant l'envoi (le message ne reprend jamais le jeton).
+    if (tokenHeader) {
+      if (/[\r\n]/.test(secret)) throw new PosError('VALIDATION', 'Le jeton enregistré dans le coffre du poste contient un retour à la ligne : il n’est pas envoyé. Ressaisissez-le. Rien n’est lu ni écrit.');
+      return { [tokenHeader.toLowerCase()]: secret };
+    }
     return { authorization: `Bearer ${secret}` };
   }
   return {};
@@ -142,6 +148,8 @@ export type TypedExchange = { ok: true; response: BoundedResponse } | { ok: fals
 export interface ExchangeOptions {
   /** Taille maximale du corps de cette réponse (défaut : `CONNECTOR_MAX_BYTES`) ; une source passe son budget restant. */
   maxBytes?: number;
+  /** Nom de l'en-tête qui porte le jeton (`auth: bearer`) à la place de `Authorization` : celui du descripteur d'une source. */
+  tokenHeader?: string | undefined;
 }
 const NOT_SENT_CODES = new Set(['ECONNREFUSED', 'ENOTFOUND', 'EHOSTUNREACH']);
 
@@ -162,7 +170,7 @@ export async function exchangeTyped(
 ): Promise<TypedExchange> {
   if (url !== remote.url && allowedUrl(remote, url)) return { ok: false, failure: { kind: 'refused-url', sent: 'no', code: null } };
   // Secret manquant : refus lisible avant tout appel.
-  const auth = headers(remote, secret);
+  const auth = headers(remote, secret, opts.tokenHeader);
   const timeoutMs = timeoutOf(remote);
   const origin = originOf(url);
   const deadline = Date.now() + timeoutMs;
