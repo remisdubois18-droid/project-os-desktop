@@ -16,9 +16,11 @@ export const LAYER_EXTERNAL = {
 //   `icons`, `*` ni import par défaut : tout le jeu entrerait dans le paquet).
 // - node-diff3 : fusion à trois points du brouillon partagé (R-48, lot L4), fonction pure (noyau ou backend).
 // - imapflow, nodemailer : clients IMAP et SMTP des connecteurs de messagerie (chantier M).
+// - pdfjs-dist : essai de rendu d'une page de diapositive (SCR-E5a, décision D-42), image fixe d'une page de PDF.
 export const SCOPED_EXTERNAL = [
   { pkg: 'lucide-react', re: /^lucide-react$/, where: 'renderer/components/icons.tsx', allows: (f) => f === 'renderer/components/icons.tsx', names: (list) => list.length > 0 && list.every((n) => /^[A-Z]\w*$/.test(n) && n !== 'Icon') },
   { pkg: 'node-diff3', re: /^node-diff3$/, where: 'core/ ou backend/', allows: (f) => f.startsWith('core/') || f.startsWith('backend/') },
   { pkg: 'imapflow', re: /^imapflow$/, where: 'backend/modules/connectors/', allows: (f) => f.startsWith('backend/modules/connectors/') },
   { pkg: 'nodemailer', re: /^nodemailer$/, where: 'backend/modules/connectors/', allows: (f) => f.startsWith('backend/modules/connectors/') },
+  { pkg: 'pdfjs-dist', re: /^pdfjs-dist(\/build\/pdf(\.worker)?\.min\.mjs(\?url)?)?$/, where: 'renderer/features/meetings/', allows: (f) => f.startsWith('renderer/features/meetings/') },
 ];

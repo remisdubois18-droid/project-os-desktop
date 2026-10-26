@@ -24,9 +24,13 @@
 
 2026-10-26 — Fiche écrite par ORCH (moment A). D-42. Parallèle à E4 (écran public) et E5b (dérivation du PDF), fichiers disjoints.
 
+2026-10-26 — Essai mené (Linux, Electron 44.7.0, LibreOffice réel). Verdict : **faisable** (worker depuis `file:`, CSP inchangée). Rapport `docs/revue/ESSAI_PDFJS_2026-10-26.md`. Constat : page 1 de `note.pptx` vide en PDF (maquette, pas pdf.js). Poids +1,62 Mio. e2e vert ×3, typecheck et lint:boundaries verts. Poussé sans pull request.
+
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+1. `scripts/licences-lib.mjs` (non attribué) : ajouter `'pdfjs-dist'` à `SHIPPED` avant tout branchement dans l'interface ; sans cela `node scripts/build.mjs` refuse le paquet (« paquet regroupé hors des composants distribués : pdfjs-dist »). Prouvé par un essai temporaire non conservé.
+2. Décision propriétaire : traitement de `@napi-rs/canvas` (installé par `npm ci`, jamais regroupé) — `overrides` vers un paquet vide ou exclusion dans `licences-lib.mjs`.
+3. `docs/DEPENDENCIES.md` : la ligne ajoutée dit « essai, non distribué » ; à compléter par E5c.
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 
