@@ -33,6 +33,7 @@ REP-IMP-3 a corrigé dix des douze défauts et laissé deux demandes que seul un
 ## Journal
 
 2026-10-26 — Fiche écrite par ORCH (moment A/B) après la fusion de REP-IMP-3 (`REP-IMP-3` : 5,52 $, 10 défauts sur 12 corrigés, A partiel et I non corrigé).
+2026-10-26 — Étape A : essai rouge (rôle `imports.preview` + `imports.execute`, refus « imports.apply » au lieu de voyager) puis vert. Piste (1) retenue : champ facultatif `equivalentTo` (`catalog.ts`, `imports.apply` ← `imports.execute`) lu par `selectorCovers` (cas `capability`) ; plafond de 66 inchangé. Aucun droit élargi : `imports.apply` reste rejeu seul (`REPLAY_ONLY_METHODS`), les sélecteurs de groupe/nature/tout couvraient déjà les deux. Refus préalable de `declareReplication` retiré (redondant : l'appelant a passé le contrôle d'`imports.execute`, même capacité et même portée). Essais : `access.test.ts` (équivalence, sens unique), durcissement A (voyage + refus sans `imports.execute`).
 
 ## Demandes au coordinateur
 

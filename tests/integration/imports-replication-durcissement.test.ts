@@ -109,14 +109,19 @@ describe('REP-IMP-3 A : ce que l’auteur ne pourrait pas faire rejouer n’est 
     ...methods.map(cap),
   ];
 
-  it('un rôle qui n’a que « imports.execute » est refusé clairement avant toute écriture (plus de divergence permanente)', async () => {
-    const { a, alpha } = await montage(role('imports.execute'));
+  it('un rôle accordé par capacité (preview + execute, sans imports.apply) importe en équipe : l’import voyage jusqu’au poste B (REP-IMP-4)', async () => {
+    const { a, b, alpha } = await montage(role('imports.execute'));
+    await importFile(a, alpha.id, csv('tickets.csv', 'Clé;Titre\nPRJ-1;Premier ticket\n'));
+    await settle(a, b);
+    expect((await journal(a)).map((e) => e.state)).not.toContain('refused');
+    expect(live(b).map((r) => r.title)).toEqual(['Premier ticket']);
+  }, 120_000);
+
+  it('sans « imports.execute », l’exécution est refusée avant toute écriture, rien n’est journalisé (REP-IMP-4)', async () => {
+    const { a, alpha } = await montage(role());
     const path = csv('tickets.csv', 'Clé;Titre\nPRJ-1;Premier ticket\n');
     const preview = await a.call('imports.preview', { target: { projectId: alpha.id }, sourcePath: path, typeKey: 'action', settings: SETTINGS });
-    await expect(a.call('imports.execute', { target: { projectId: alpha.id }, sourcePath: path, typeKey: 'action', settings: SETTINGS, fingerprint: preview.fingerprint })).rejects.toMatchObject({
-      code: 'FORBIDDEN',
-      message: expect.stringContaining('imports.apply'),
-    });
+    await expect(a.call('imports.execute', { target: { projectId: alpha.id }, sourcePath: path, typeKey: 'action', settings: SETTINGS, fingerprint: preview.fingerprint })).rejects.toMatchObject({ code: 'FORBIDDEN' });
     expect(items(a)).toHaveLength(0);
     expect(await journal(a)).toEqual([]);
   }, 120_000);
