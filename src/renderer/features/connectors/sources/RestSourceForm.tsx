@@ -6,6 +6,7 @@
  * même version). En CF1a, aucun descripteur n'est offert : rien n'est rendu. Ce n'est pas une protection : la règle
  * d'usage du service refuse toute source non traitée.
  */
+import { useEffect } from 'react';
 import type { RestSourceDescriptor } from '../../../../core/connectors/descriptor';
 import type { SourceFormProps, SourceValues } from './registry';
 import { restDescriptorsOffered } from './source-choice';
@@ -16,8 +17,14 @@ export interface RestSourceFormViewProps extends Omit<SourceFormProps, 'catalog'
 
 export function RestSourceFormView({ descriptors, value, onChange, idBase }: RestSourceFormViewProps) {
   const chosen = descriptors.find((d) => d.id === value?.descriptor) ?? descriptors[0];
-  if (!chosen) return null;
-  const current: SourceValues = value && value.descriptor === chosen.id ? value : { descriptor: chosen.id, version: chosen.version, params: {} };
+  const current: SourceValues | null = chosen ? (value && value.descriptor === chosen.id ? value : { descriptor: chosen.id, version: chosen.version, params: {} }) : null;
+  // Sans paramètre obligatoire, la personne ne touche aucun champ : la valeur initiale part dès que le descripteur est choisi
+  // (une seule fois : ensuite `value` porte ce descripteur et l'effet ne ré-émet rien).
+  const needsInitial = !!chosen && !(value && value.descriptor === chosen.id);
+  useEffect(() => {
+    if (current && needsInitial) onChange(current);
+  }, [chosen?.id, needsInitial]);
+  if (!chosen || !current) return null;
   const set = (part: 'params' | 'filters', key: string, v: string) => onChange({ ...current, version: chosen.version, [part]: { ...(current[part] ?? {}), [key]: v } });
   return (
     <fieldset className="connectors-fieldset">

@@ -33,6 +33,10 @@ CONN-S2b (Redmine) a livré le descripteur et un parcours de bout en bout vert, 
 ## Journal
 
 2026-10-26 — Fiche écrite par ORCH (moment A/B) après la fusion de CONN-S2b (`836263b5`). Parallèle à CONN-S1a2 (zone imports, fichiers disjoints).
+2026-10-26 — Démarrage : tête `b5ff0ff` de la branche, fiche présente ; `npm ci --ignore-scripts` fait ; lecture de la fiche CONN-S2b et des composants (aucun fichier hors liste nécessaire ; `source-choice.ts` touché : ajout de `sourceAddressHint`, fonction pure).
+2026-10-26 — Essais écrits d'abord : `connectors-source-form.test.ts` (a, b, c) et 401/403 de `connectors-rest.test.ts` ; constatés **rouges** (4 échecs).
+2026-10-26 — Corrections : `RestSourceForm.tsx` (effet qui émet la valeur initiale au choix du descripteur, une fois), `ConnectionForm.tsx` (`!isSource` sur le bouton WebDAV ; aide d'adresse = `baseUrl.hint` du descripteur, rien s'il n'en a pas), `rest.ts` (refus 401/403 : accès par API éventuellement non activé, « demandez à l'administrateur de l'outil », sans nom d'outil). Essais verts (74 sur les trois fichiers d'essai), `typecheck` et `lint:boundaries` conformes.
+2026-10-26 — E2e `connectors-sources.spec.ts` : contournement retiré, vérification ajoutée que le bouton WebDAV n'est pas coché ; `node scripts/build.mjs` puis deux passes vertes (2 tests chacune) ; `connectors.spec.ts` vert (3 tests). Electron : le binaire a été téléchargé au premier lancement (« Downloading Electron binary »), pas d'erreur « failed to install correctly ».
 
 ## Demandes au coordinateur
 
