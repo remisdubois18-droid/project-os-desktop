@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/p4c-dossier-poste-neuf` (depuis `claude/scr-integration`)
 - **UC** : UC-02, UC-27, UC-42
-- **État** : lancé le 2026-10-26 par ORCH (vague 18)
+- **État** : points 1, 2 et 4 livrés et poussés le 2026-10-26 ; point 3 (accueil, espace déjà présent) **non fait** : demande au coordinateur ci-dessous. Lancé par ORCH (vague 18)
 - **Source** : décision D-33 du propriétaire (2026-10-26, `docs/DECISIONS.md`) ; point ouvert O1 de `docs/chantiers/P4B-dossier-partage.md`
 - **Estimation** [H] : 4-6 h d'agent.
 
@@ -35,9 +35,17 @@
 
 2026-10-26 — Fiche écrite par ORCH (moment A). Décision D-33 du propriétaire. Base `claude/scr-integration` (assemblage vérifié V6, tête fonctionnelle `9ba37885`).
 
+2026-10-26 — P4C, lecture : signal « documents dans un dossier partagé » établi dans le code. Il n'est pas portable par l'espace ouvert (rien dans la base de l'espace) : l'instantané d'une sauvegarde note `workspace_meta.documents_hors_sauvegarde` (`archive.ts` l. 376-386, constante `EXCLUDED_DOCUMENTS_META`), la restauration le lit (`excludedDocuments`, l. 274) et refuse sans réglage du poste (l. 769, `details.setting = 'Dossier des documents'`) ; le réglage est `settings.json` `documentsFolders[idEspace]` (`settings.ts`), lu à l'ouverture par `manager.ts` l. 264. `sync.join` restaure l'état du point par `backup.restore` (`restoreWithoutStationData`) : même signal, même refus.
+2026-10-26 — P4C, essai d'intégration écrit d'abord (`tests/integration/documents-dossier-poste-neuf.test.ts`, 5 essais) : **rouge 5/5** (« Paramètres invalides » : paramètre absent des contrats) ; l'impasse P4B (refus sans dossier) est constatée par les mêmes essais.
+2026-10-26 — P4C, contrats : `documentsFolderPath` facultatif ajouté à `backup.restore` et `sync.join`. Backend : `station-folder.ts` (contrôle, écriture du réglage, lecture de la note dans l'espace restauré), gestionnaire `backup.restore` (contrôle avant restauration, réglage après sa réussite et seulement si la sauvegarde range ses documents dans un dossier partagé), `sync.join` (contrôle avant tout téléchargement, transmis à la restauration). Même essai : **vert 5/5**.
+2026-10-26 — P4C, écrans : `RestoreBackupDialog.tsx` et `JoinWizard.tsx` demandent le dossier partagé (champ + « Parcourir… ») quand le service refuse en nommant le réglage, au lieu d'afficher l'impasse ; pas de « continuer sans » : P4B ne prévoit pas l'ouverture sans le dossier, la restauration et la jonction sont refusées sans lui. Restauration en copie : refus de P4B conservé (O2).
+2026-10-26 — P4C, e2e `tests/e2e/documents-dossier-poste-neuf.spec.ts` (restauration sur un poste neuf à l'accueil) : `node scripts/build.mjs` puis `node scripts/run-e2e.mjs` : **1/1 vert, deux passes**. Documentation : guide 08 (limite O1) et journal de `CONTRACTS.md`.
+2026-10-26 — P4C, vérifications : `npm run typecheck` et `lint:boundaries` conformes, `lint:overlaps` aucun chevauchement ; essais ciblés verts (documents-dossier-poste-neuf, documents-dossier-partage, documents-access, documents-portees, documents-empreintes, backup-dossier-documents, backup, backup-restore-*, backup-interruptions, sync-join-reduit, sync-station-*, team-setup-messages, capture-declarations, migrations-frozen, access*, recovery-fields-ecrans). Incident : un import inséré en tête de `sync/index.ts` décalait la numérotation des imports du texte transformé et faisait échouer `migrations-frozen` (0013, 0016) ; import déplacé en dernier, vert. Relecture adversariale du diff faite.
+
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+- **Point 3 (accueil, espace déjà présent sur ce poste, dossier non réglé) : non fait, fichiers non attribués.** Établi dans le code : l'ouverture se fait par `workspace.open` (`src/renderer/shell/Welcome.tsx` l. 79-95) ; sans réglage, `manager.ts` l. 264-268 exige les fichiers de documents dans l'espace et échoue en `WORKSPACE_INVALID` (`details.integrity = 'missing_file'`, chemin sous `files/documents/`). Il faut (a) un paramètre facultatif `documentsFolderPath` à `workspace.open` (contrat du noyau, non attribué) avec le même contrôle et écriture que dans `backup.restore` (`checkNewStationFolder` / `storeStationFolder`, déjà livrés dans `src/backend/workspace/station-folder.ts`), le réglage étant écrit après lecture de l'identifiant d'espace du manifeste et avant l'ouverture ; (b) l'invite dans `Welcome.tsx` quand l'erreur est `missing_file` sous `files/documents/`, sur le modèle de `RestoreBackupDialog.tsx`. Hypothèse à confirmer : ce signal (fichier de document absent) ne distingue pas « dossier partagé non réglé » de « fichiers perdus » ; la note `documents_hors_sauvegarde` n'existe que dans un espace restauré.
+- **Fichiers modifiés hors liste attribuée (minimaux, à ratifier ou reprendre)** : `src/backend/modules/sync/index.ts` (gestionnaire `sync.join` : contrôle du dossier avant téléchargement, paramètre passé ; la fiche attribue `sync/service.ts`, où `sync.join` n'existe pas) ; `src/backend/modules/sync/station.ts` (`restoreWithoutStationData` : dernier paramètre facultatif transmis à `backup.restore`) ; **fichier nouveau** `src/backend/workspace/station-folder.ts` (aides `checkNewStationFolder`, `storeStationFolder`, `rangesDocumentsInSharedFolder` ; placé hors des modules car la frontière interdit à `backup` et `sync` d'importer `documents`, donc `folder.ts` n'a pas été modifié). À inscrire au registre (CTRL-5) : ligne `UC42.dossier-poste-neuf`.
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 

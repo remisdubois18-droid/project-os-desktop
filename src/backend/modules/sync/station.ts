@@ -561,6 +561,7 @@ export async function restoreWithoutStationData(
   directory: string,
   modules: readonly BackendModule[],
   context: 'initial-state' | 'join' = 'initial-state',
+  documentsFolderPath?: string,
 ): Promise<StationRemoval> {
   const target = resolve(directory);
   const prep = preparationDirOf(target);
@@ -573,7 +574,7 @@ export async function restoreWithoutStationData(
   let step = 'Restauration de l’état';
   const hadEmptyTarget = existsSync(target);
   try {
-    await app.call('backup.restore', { path: archive, directory: prep });
+    await app.call('backup.restore', { path: archive, directory: prep, ...(documentsFolderPath !== undefined ? { documentsFolderPath } : {}) });
     step = 'Retrait des données propres au poste';
     const removed = await removeStationData(prep, modules, context);
     step = RENAME_STEP;
