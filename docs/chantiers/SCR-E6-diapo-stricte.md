@@ -24,6 +24,11 @@
 
 2026-10-26 — Fiche écrite par ORCH (moment A/B). Parallèle à SEC-D1 et E2E-ELEC. Preuve exigée : voir la mission ; `typecheck`, `lint:boundaries`, `npx vitest run tests/unit/public-screen.test.ts tests/integration/meetings-slide-deck.test.ts`.
 
+2026-10-26 — Essais rouges ajoutés (base64 non canonique, signature, PNG/GIF, `image/JPEG`, plafond) : 2 échecs constatés avant le code.
+2026-10-26 — Validation `diapo` durcie dans `parsePublicState` : longueur multiple de 4, `=` seulement en fin (0 à 2), signature `/9j/` (décodée = FF D8 FF, vérifié en test). Une première regex à groupe répété provoquait `RangeError: Maximum call stack size exceeded` sur une image valide de ~8 Mio ; remplacée par des contrôles linéaires (longueur, préfixe, alphabet).
+2026-10-26 — Plafond : le préfixe fait 23 caractères, donc une chaîne de exactement 8 Mio n'a jamais un reste multiple de 4 ; le plus grand état valide fait 8 Mio − 1, et +4 est refusé (essai réécrit en ce sens).
+2026-10-26 — Vérifié : vitest public-screen + meetings-slide-deck (23 verts), typecheck, lint:boundaries ; build puis e2e meetings-public-screen (2), meetings-slides (2), meetings-slide-page (1), deux passes chacun, verts avec les images réelles de pdf.js (aucun octet de signature divergent).
+
 ## Demandes au coordinateur
 
 (aucune pour l'instant)

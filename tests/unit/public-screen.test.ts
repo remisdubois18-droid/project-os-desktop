@@ -65,8 +65,34 @@ describe('champ diapo (SCR-E5c) : JPEG data: borné', () => {
     const relay = new PublicScreenRelay();
     expect(relay.update(state({ diapo: jpeg }))).toBe(true);
     expect(relay.last()).toEqual(state({ diapo: jpeg }));
-    expect(relay.update(state({ diapo: `${PREFIX}AAAA` }))).toBe(true);
-    expect(relay.update(state({ diapo: `${PREFIX}AAAA` }))).toBe(false);
+    expect(relay.update(state({ diapo: `${PREFIX}/9j/` }))).toBe(true);
+    expect(relay.update(state({ diapo: `${PREFIX}/9j/` }))).toBe(false);
+  });
+
+  it('accepte un base64 canonique à signature JPEG, avec 0, 1 ou 2 « = » de bourrage', () => {
+    for (const payload of ['/9j/', '/9j/QUJD', '/9j/QUI=', '/9j/QQ==', '/9j/4AAQSkZJRgABAQ==']) {
+      expect(parsePublicState(state({ diapo: PREFIX + payload }))!.diapo, payload).toBe(PREFIX + payload);
+    }
+    expect(Buffer.from('/9j/', 'base64').subarray(0, 3)).toEqual(Buffer.from([0xff, 0xd8, 0xff]));
+  });
+
+  it('refuse un base64 non canonique ou sans signature JPEG (FF D8 FF)', () => {
+    const bad = [
+      '/9j/A', // longueur non multiple de 4
+      '/9j/AA', '/9j/AAA',
+      '/9j/AA=A', // « = » au milieu
+      '/9j/=AAA',
+      '/9j/AAAA===',
+      '/9j/AA===',
+      'AAAA', // signature absente
+      '/9j', // trop court pour porter la signature
+      '/9j=',
+      'iVBORw0K', // PNG (89 50 4E 47)
+      'R0lGODlh', // GIF (47 49 46 38)
+      '/9k/AAAA', // presque la signature
+    ];
+    for (const payload of bad) expect(parsePublicState(state({ diapo: PREFIX + payload })), payload).toBeNull();
+    expect(parsePublicState(state({ diapo: `data:image/JPEG;base64,/9j/` }))).toBeNull();
   });
 
   it('une diapo absente (undefined) reste valide et n’ajoute pas le champ', () => {
@@ -76,7 +102,9 @@ describe('champ diapo (SCR-E5c) : JPEG data: borné', () => {
 
   it('refuse tout autre type, schéma ou contenu non base64 : l’état entier est refusé', () => {
     const bad: unknown[] = [
-      'data:image/png;base64,AAAA',
+      'data:image/png;base64,iVBORw0K',
+      'data:image/gif;base64,R0lGODlh',
+      'data:image/JPEG;base64,/9j/',
       'data:image/jpg;base64,AAAA',
       'data:text/html;base64,PGgxPg==',
       'data:image/svg+xml;base64,AAAA',
@@ -100,16 +128,19 @@ describe('champ diapo (SCR-E5c) : JPEG data: borné', () => {
     for (const diapo of bad) expect(parsePublicState({ ...state(), diapo }), JSON.stringify(diapo)).toBeNull();
     const relay = new PublicScreenRelay();
     relay.update(state());
-    expect(relay.update(state({ diapo: 'data:image/png;base64,AAAA' }))).toBe(false);
+    expect(relay.update(state({ diapo: 'data:image/png;base64,iVBORw0K' }))).toBe(false);
     expect(relay.last()).toEqual(state());
   });
 
   it('plafonne à 8 Mio (longueur de la chaîne entière, préfixe compris)', () => {
     const MAX = 8 * 1024 * 1024;
-    const exact = PREFIX + 'A'.repeat(MAX - PREFIX.length);
-    expect(exact).toHaveLength(MAX);
-    expect(parsePublicState(state({ diapo: exact }))!.diapo).toHaveLength(MAX);
-    expect(parsePublicState(state({ diapo: `${exact}A` }))).toBeNull();
+    // Le préfixe fait 23 caractères : une chaîne de exactement MAX n'a pas un reste multiple de 4 (refusée
+    // comme base64 non canonique) ; le plus grand état valide est donc MAX - 1, et +4 dépasse le plafond.
+    const largest = PREFIX + '/9j/' + 'A'.repeat(MAX - 1 - PREFIX.length - 4);
+    expect(largest).toHaveLength(MAX - 1);
+    expect(parsePublicState(state({ diapo: largest }))!.diapo).toHaveLength(MAX - 1);
+    expect(parsePublicState(state({ diapo: `${largest}AAAA` }))).toBeNull();
+    expect(parsePublicState(state({ diapo: `${largest}A` }))).toBeNull();
   });
 
   it('l’écran noir reste prioritaire : l’état noir est relayé avec sa diapo valide (le masquage est fait par la page publique)', () => {
@@ -125,8 +156,8 @@ describe('champ diapo (SCR-E5c) : JPEG data: borné', () => {
   it('rend le dernier état avec sa diapo à l’ouverture, et l’oublie à la fermeture', () => {
     const relay = new PublicScreenRelay();
     relay.update(state({ diapo: jpeg }));
-    relay.update(state({ titre: 'Planning', diapo: `${PREFIX}BBBB` }));
-    expect(relay.last()).toEqual(state({ titre: 'Planning', diapo: `${PREFIX}BBBB` }));
+    relay.update(state({ titre: 'Planning', diapo: `${PREFIX}/9j/` }));
+    expect(relay.last()).toEqual(state({ titre: 'Planning', diapo: `${PREFIX}/9j/` }));
     relay.close();
     expect(relay.last()).toBeNull();
   });
