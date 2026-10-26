@@ -10,7 +10,7 @@
 
 | Commande | Effet |
 |---|---|
-| `npm ci` | Installe les dépendances exactes du `package-lock.json` |
+| `npm ci` | Installe les dépendances exactes du `package-lock.json` (avec `--ignore-scripts`, le binaire d'Electron n'est pas téléchargé : `node scripts/ensure-electron.mjs` le prépare, de façon idempotente ; `npm test` — par `pretest` — et `scripts/run-e2e.mjs` l'appellent avant les essais) |
 | `npm run build` | Construit `dist/` (processus principal, preload, interface) |
 | `npm start` | Lance l'application construite (`npm run dev` = build + lancement) |
 | `npm run typecheck` | Contrôle des types (Node et interface) |
