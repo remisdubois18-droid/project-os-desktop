@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/p4d-dossier-accueil` (depuis `claude/scr-integration`)
 - **UC** : UC-02, UC-27
-- **État** : lancé le 2026-10-26 par ORCH (vague 18)
+- **État** : points 1 à 4 livrés et poussés le 2026-10-26 (P4D) ; lancé par ORCH (vague 18)
 - **Source** : décision D-33 du propriétaire (2026-10-26) ; point 3 de `docs/chantiers/P4C-dossier-poste-neuf.md` (« Demandes au coordinateur », établi par P4C dans le code)
 - **Estimation** [H] : 3-4 h d'agent.
 
@@ -35,9 +35,16 @@ P4C a levé l'impasse du poste neuf à la jonction d'équipe et à la restaurati
 
 2026-10-26 — Fiche écrite par ORCH (moment A). Décision D-33 ; point 3 laissé par P4C. Base `claude/scr-integration` après fusion de P4C.
 
+2026-10-26 — P4D, lecture : fiche, D-33, fiche et code de P4C. Dépendances installées (`npm ci`) et binaire Electron récupéré (`node_modules/electron/install.js`) : rien de versionné.
+2026-10-26 — P4D, essai d'intégration écrit d'abord (`tests/integration/documents-dossier-accueil.test.ts`, 5 essais) : **rouge 4/5** (« Paramètres invalides » : paramètre absent du contrat ; le 5e, l'impasse sans dossier, est vert et la constate).
+2026-10-26 — P4D, contrat et backend : `documentsFolderPath` facultatif à `workspace.open` (`core.ts`, `handlers.ts`, `openWorkspace`). `manager.ts` : si des documents manquent et qu'aucun dossier n'est réglé, le dossier proposé est contrôlé (`checkNewStationFolder` + `folderHoldsDocument`, nouvelle aide de `station-folder.ts` : le fichier relevé dans `details.path` doit y exister, fichier ordinaire sans lien) puis seulement utilisé pour l'ouverture. **Voie choisie : le réglage n'est écrit qu'après l'ouverture réussie** (`storeDocumentsFolder`, appelé après `startSession` ; s'il échoue, la session est refermée) : aucun réglage à retirer si l'ouverture échoue. Même essai : **vert 5/5**.
+2026-10-26 — P4D, écran `Welcome.tsx` : l'erreur `missing_file` sous `files/documents/` ouvre l'invite (champ, « Parcourir… », « Ouvrir l'espace avec ce dossier », « Non, ne pas ouvrir ») au lieu du bandeau ; le message d'origine reste dans un bloc dépliable. Les autres erreurs d'ouverture sont inchangées.
+2026-10-26 — P4D, e2e `tests/e2e/documents-dossier-accueil.spec.ts` : `node scripts/build.mjs` puis `node scripts/run-e2e.mjs` : **1/1 vert, deux passes** (une première passe rouge sur mon propre sélecteur d'alerte, corrigé dans l'essai).
+2026-10-26 — P4D, vérifications : `npm run typecheck`, `lint:boundaries`, `lint:overlaps` conformes ; essais ciblés verts (`tests/integration/workspace*`, `documents-dossier-*`, `backup-dossier-documents`, `capture-declarations`, `recovery-fields-ecrans`, `migrations-frozen`, `access*` : 19 fichiers, 228 essais verts, 6 ignorés). Import de `manager.ts` et de `backend-app.ts` placés en dernier. Guide 08 (O1) et journal de `CONTRACTS.md` à jour. Relecture adversariale du diff faite.
+
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+- Ligne de registre CTRL-5 à inscrire (fichier non attribué) : `UC02.dossier-accueil` (UC-02, UC-27) — `workspace.open` + `documentsFolderPath` ; `src/backend/workspace/{manager,station-folder}.ts`, `src/renderer/shell/Welcome.tsx`, `tests/integration/documents-dossier-accueil.test.ts`, `tests/e2e/documents-dossier-accueil.spec.ts`.
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 
