@@ -116,9 +116,10 @@ méthode porte un libellé équivalent ; sinon la valeur reste à choisir à la 
   « inchangée » garde la référence de l'élément déjà partagé) ; le **nom** du fichier (compte rendu et historique), jamais son
   chemin, son empreinte ni sa taille ; les correspondances de valeurs des seules colonnes importées. Le fichier source reste
   sur le poste importateur, **que le lot soit fait avant ou après l'inscription du poste** : sur un autre poste (et au point),
-  le lot est visible, mais le fichier d'origine n'y est pas conservé, colonnes exclues comprises. *Limite* : si le poste
-  est réaligné sur sa portée (perte ou gain d'un projet), il reprend l'état du point, où le lot n'a plus de chemin de
-  fichier : le fichier reste sur le disque du poste mais le lot ne le désigne plus.
+  le lot est visible, mais le fichier d'origine n'y est pas conservé, colonnes exclues comprises. Si le poste est
+  réaligné sur sa portée (perte ou gain d'un projet), il reprend l'état du point mais **garde le chemin du fichier de ses
+  propres lots** (le détail du lot rouvre son fichier d'origine) ; ce chemin n'est jamais envoyé au point. *Limite* : le
+  chemin n'est reporté que si le fichier est encore présent sur le poste au moment du réalignement.
 - **Un lot reçu ne bloque jamais en entier.** Sur les autres postes, une ligne dont l'élément a changé depuis l'aperçu, qui a
   été supprimé ou que le compte ne lit pas, ou dont le numéro de ticket existe déjà dans le projet (deux postes ont importé
   le même export avant de se synchroniser), est **ignorée et comptée** : le compte rendu du lot et l'historique disent
