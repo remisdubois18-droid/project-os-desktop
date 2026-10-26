@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/scr-e5d-essais-diapositives` (depuis `claude/scr-integration`, E5c intégrée)
 - **UC** : UC-30
-- **État** : lancé le 2026-10-26 par ORCH (vague 20)
+- **État** : terminé le 2026-10-26 (essais verts, poussé ; en attente d'intégration par ORCH)
 - **Source** : demandes de `docs/chantiers/SCR-E5c-diapositives.md` (« Essai unitaire du champ `diapo` ») et constat d'ORCH à l'intégration (2 essais de `tests/unit-web/slide-page.test.ts` en échec après E5c)
 - **Estimation** [H] : 0,5 à 1 $.
 
@@ -25,6 +25,17 @@ Aucun changement de comportement du produit : trois corrections d'essais.
 ## Journal
 
 2026-10-26 — Fiche écrite par ORCH (moment A). E5c intégrée dans `claude/scr-integration`.
+2026-10-26 — Échec reproduit (`slide-page.test.ts` : 2 essais en échec, `page.cleanup is not a function`). `cleanup` ajouté à la fausse page + assertion d'appel (1 fois) : vert.
+2026-10-26 — 6 cas du champ `diapo` ajoutés à `public-screen.test.ts` (valide relayé, absent, refusés, plafond 8 Mio exact/+1, noir prioritaire, dernier état à l'ouverture).
+2026-10-26 — Vert : slide-page, public-screen, pptx-notes, meetings-slide-deck, acces-canaux-reunion (5 fichiers, 60 essais) ; `npm run typecheck` et `npm run lint:boundaries` conformes. Aucun code produit modifié.
+
+## Écarts constatés entre la liste de la fiche et le code (code produit non modifié)
+
+- Le plafond de 8 Mio porte sur la longueur de la chaîne **entière** (préfixe `data:image/jpeg;base64,` compris), pas sur les octets décodés ; testé aux bornes exactes.
+- Un refus de `diapo` refuse **tout l'état** (`parsePublicState` renvoie `null`), il n'ignore pas seulement l'image ; le relais garde alors l'état précédent.
+- « Écran noir prioritaire » n'est pas décidé par `public-screen.ts` : l'état `noir: true` est relayé avec sa `diapo` intacte ; le masquage est fait par `src/renderer/public.tsx` (`data-noir`). L'essai vérifie les deux côtés (relais + ligne de `public.tsx`, par lecture du source).
+- La validation n'est pas un vrai contrôle base64 : charge utile non vide et caractères autorisés seulement (pas de contrôle de longueur multiple de 4 ni de signature JPEG ; `…;base64,A` est accepté). Pas de demande formulée : à décider par le propriétaire si un contrôle plus strict est voulu.
+- Le préfixe est sensible à la casse (`DATA:IMAGE/JPEG` refusé) et seul `image/jpeg` est admis (`image/jpg` refusé).
 
 ## Demandes au coordinateur
 

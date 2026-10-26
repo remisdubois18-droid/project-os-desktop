@@ -56,6 +56,82 @@ describe('relais du processus principal', () => {
   });
 });
 
+describe('champ diapo (SCR-E5c) : JPEG data: borné', () => {
+  const PREFIX = 'data:image/jpeg;base64,';
+  const jpeg = `${PREFIX}/9j/4AAQSkZJRgABAQ==`;
+
+  it('relaie un JPEG data: valide, et le garde dans l’état renvoyé à l’ouverture', () => {
+    expect(parsePublicState(state({ diapo: jpeg }))!.diapo).toBe(jpeg);
+    const relay = new PublicScreenRelay();
+    expect(relay.update(state({ diapo: jpeg }))).toBe(true);
+    expect(relay.last()).toEqual(state({ diapo: jpeg }));
+    expect(relay.update(state({ diapo: `${PREFIX}AAAA` }))).toBe(true);
+    expect(relay.update(state({ diapo: `${PREFIX}AAAA` }))).toBe(false);
+  });
+
+  it('une diapo absente (undefined) reste valide et n’ajoute pas le champ', () => {
+    expect('diapo' in parsePublicState(state())!).toBe(false);
+    expect('diapo' in parsePublicState({ ...state(), diapo: undefined })!).toBe(false);
+  });
+
+  it('refuse tout autre type, schéma ou contenu non base64 : l’état entier est refusé', () => {
+    const bad: unknown[] = [
+      'data:image/png;base64,AAAA',
+      'data:image/jpg;base64,AAAA',
+      'data:text/html;base64,PGgxPg==',
+      'data:image/svg+xml;base64,AAAA',
+      'javascript:alert(1)',
+      'http://exemple.test/a.jpg',
+      'https://exemple.test/a.jpg',
+      'file:///etc/passwd',
+      '',
+      PREFIX,
+      `${PREFIX}<script>`,
+      `${PREFIX}AA AA`,
+      `${PREFIX}AAAA\n`,
+      `${PREFIX}AA=A`,
+      `${PREFIX}AAAA===`,
+      ` ${PREFIX}AAAA`,
+      `DATA:IMAGE/JPEG;BASE64,AAAA`,
+      null,
+      42,
+      { url: jpeg },
+    ];
+    for (const diapo of bad) expect(parsePublicState({ ...state(), diapo }), JSON.stringify(diapo)).toBeNull();
+    const relay = new PublicScreenRelay();
+    relay.update(state());
+    expect(relay.update(state({ diapo: 'data:image/png;base64,AAAA' }))).toBe(false);
+    expect(relay.last()).toEqual(state());
+  });
+
+  it('plafonne à 8 Mio (longueur de la chaîne entière, préfixe compris)', () => {
+    const MAX = 8 * 1024 * 1024;
+    const exact = PREFIX + 'A'.repeat(MAX - PREFIX.length);
+    expect(exact).toHaveLength(MAX);
+    expect(parsePublicState(state({ diapo: exact }))!.diapo).toHaveLength(MAX);
+    expect(parsePublicState(state({ diapo: `${exact}A` }))).toBeNull();
+  });
+
+  it('l’écran noir reste prioritaire : l’état noir est relayé avec sa diapo valide (le masquage est fait par la page publique)', () => {
+    const relay = new PublicScreenRelay();
+    relay.update(state({ diapo: jpeg }));
+    expect(relay.toggleBlack()).toEqual(state({ noir: true, diapo: jpeg }));
+    expect(relay.last()!.diapo).toBe(jpeg);
+    expect(parsePublicState(state({ noir: true, diapo: jpeg }))).toEqual(state({ noir: true, diapo: jpeg }));
+    const src = readFileSync('src/renderer/public.tsx', 'utf8');
+    expect(src).toMatch(/root\.dataset\.noir = String\(state === null \|\| state\.noir\)/);
+  });
+
+  it('rend le dernier état avec sa diapo à l’ouverture, et l’oublie à la fermeture', () => {
+    const relay = new PublicScreenRelay();
+    relay.update(state({ diapo: jpeg }));
+    relay.update(state({ titre: 'Planning', diapo: `${PREFIX}BBBB` }));
+    expect(relay.last()).toEqual(state({ titre: 'Planning', diapo: `${PREFIX}BBBB` }));
+    relay.close();
+    expect(relay.last()).toBeNull();
+  });
+});
+
 describe('choix de l’écran', () => {
   const d = (id: number, x: number) => ({ id, bounds: { x, y: 0, width: 1920, height: 1080 } });
   it('prend un écran autre que celui de la fenêtre principale, sinon aucun (fenêtre ordinaire)', () => {
