@@ -127,9 +127,10 @@ describe('déclarations des dossiers de fichiers d’objets', () => {
     }
     // Copies d'échange des connecteurs : propres au poste (constat voisin de la fiche, §2.15).
     expect(stationDataOf(BACKEND_MODULES).fileDirs).toEqual(expect.arrayContaining(['connectors', 'recordings', '.copies']));
-    // Déclaration hors `replication` : la capture des documents et des imports reste non déclarée (aucune réplication).
+    // Déclaration hors `replication` : la capture des documents reste non déclarée (aucune réplication) ; l'import (REP-IMP)
+    // déclare seulement sa capture, sans table répliquée (la concordance ne peut pas porter sur `stored_path`).
     expect(BACKEND_MODULES.find((m) => m.id === 'documents')!.replication).toBeUndefined();
-    expect(BACKEND_MODULES.find((m) => m.id === 'imports')!.replication).toBeUndefined();
+    expect(BACKEND_MODULES.find((m) => m.id === 'imports')!.replication).toEqual({ uncapturedMethods: ['imports.mappings.*', 'imports.recordDocuments'] });
   });
 
   it.each([
