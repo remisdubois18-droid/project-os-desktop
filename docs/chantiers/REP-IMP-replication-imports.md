@@ -2,9 +2,9 @@
 
 - **Branche** : `claude/rep-imp-replication-imports` (depuis `claude/scr-integration`, tête réelle au démarrage)
 - **UC** : UC-06, UC-42
-- **État** : **ARRÊT APRÈS L'ÉTAPE 0 (2026-10-26)** — conception faite, aucun code produit modifié ; l'option recommandée (B) exige un ajout au contrat partagé `src/core/contracts/api/imports.ts` et un point d'entrée journalisable (voir « Étape 0 ») : décision ORCH / propriétaire requise. Lancé le 2026-10-26 par ORCH (vague 22)
+- **État** : étape 0 faite et fusionnée (`ce54d6f1`) ; **reprise lancée le 2026-10-26 sur la branche `claude/rep-imp-replication-imports-2`** avec les décisions d'ORCH ci-dessous (« Décisions d'ORCH pour la reprise »).
 - **Source** : décision D-44 (propriétaire, 2026-10-26 : « lancer un chantier de réplication ») ; constat de CONN-S1b (`docs/chantiers/CONN-S1b-cle-externe.md`, journal de la première vérification et points ouverts 1 et 2) : `imports.execute` est journalisée `local` (motif `local-path`, paramètre `sourcePath`, `src/backend/modules/sync/recovery-fields.ts`, `src/backend/api/dispatcher.ts` `localPathKeys`) ; module `imports` sans `replication` (`src/backend/modules/imports/index.ts`) ; essai de preuve du constat : `tests/integration/imports-cle-externe-deux-postes.test.ts`
-- **Estimation** [H] : 5 à 9 $ (étape 0 seule : 1 à 2 $).
+- **Estimation** [H] : 5 à 9 $ (étape 0 seule : 1 à 2 $) ; reprise avec le mécanisme « journaliser sous » : 8 à 14 $.
 
 ## Mission
 
@@ -58,6 +58,24 @@
 **Hypothèses non vérifiées** : coûts ; taille réelle d'une opération de 5 000 lignes face aux bornes du point ; comportement de `sync` sur une opération `apply` dont une ligne est devenue refusée sur B (rejeu en `CONFLICT`, à traiter comme les autres conflits).
 
 **Décisions demandées à ORCH / au propriétaire** : (1) accord pour ajouter `imports.apply` au contrat partagé (propriétaire du contrat : H) ; (2) point d'entrée : (a) interface qui appelle `apply`, ou (b) champ générique « journaliser sous » (touche `dispatcher.ts`) ; (3) borne de taille / découpage ; (4) réplication du fichier source du lot : hors mission, à rattacher à C5 ou à abandonner ; (5) en attendant, limite documentée dans `docs/guide/10-import.md` (déjà demandé par CONN-S1b).
+
+## Décisions d'ORCH pour la reprise (2026-10-26, réponses aux décisions (1) à (5) de l'étape 0)
+
+La conception B de l'étape 0 est **retenue**. Décisions :
+
+1. **Contrat** : accord pour ajouter la méthode `imports.apply` à `src/core/contracts/api/imports.ts` et à `API_PARAM_SCHEMAS` (ajout seulement, aucun champ existant modifié ; passage accordé par ORCH, P-6 ; H clos). Le plan converti est la seule donnée qui voyage (titre, champs, décision, `externalKey`, `externalSource`, révision attendue) : **aucun chemin, aucun fichier, aucun octet du fichier source**.
+2. **Point d'entrée : (b)**, un mécanisme **générique et étroit** « journaliser sous » : le gestionnaire de `imports.execute` (local, `sourcePath`) déclare, après réussite, l'opération réplicable `imports.apply` avec ses paramètres convertis ; le dispatcher la journalise à la place de l'appel local. Contraintes de sécurité **obligatoires**, chacune avec un essai rouge d'abord : (i) seule une méthode du **même module**, **capturable** (`uncapturedReason` nul) et dont les paramètres passent **son** schéma peut être substituée ; (ii) l'auteur et son compte sont ceux de l'appel d'origine ; (iii) au rejeu sur un autre poste, les droits de l'auteur sont **revalidés** par le dispatcher comme pour toute opération rejouée ; (iv) **un appel direct de `imports.apply` par une personne (hors rejeu du module `sync`) est refusé** : la règle 5 de `CONTRACTS.md` (l'aperçu confirmé est l'acceptation humaine) ne se contourne pas par une méthode appelable de l'écran ; (v) l'inscription au catalogue des droits (`src/core/access/catalog.ts`) place `imports.apply` dans le groupe des méthodes internes de rejeu ; (vi) aucune migration, aucun changement du format du journal (`sync_ops`) : si c'est impossible, **arrête** et écris pourquoi. Le mécanisme est écrit **génériquement** (aucun nom de module codé dans le dispatcher) mais **aucun autre module ne l'utilise** dans cette tranche.
+3. **Taille** : mesure la taille réelle d'une opération pour un lot de 5 000 lignes et les bornes du point (corps, nombre d'opérations par envoi). Si un lot peut dépasser une borne, **découpe en opérations de lignes successives** rattachées au même lot (identifiants imposés dans l'ordre ; le lot est créé par la première opération) ; sinon une seule opération. Consigne la mesure et le choix ; jamais de troncature silencieuse.
+4. **Fichier source du lot** : **non répliqué** (C5, hors mission). Sur un autre poste, le lot est visible, ses éléments aussi, mais le fichier d'origine n'y est pas conservé ; l'annulation du lot (`imports.revert`, rejouable) fonctionne sans fichier. À écrire au guide `10-import.md`.
+5. **Limite documentée** au guide : phrase corrigée (« les éléments importés sont partagés avec l'équipe ; le fichier source reste sur le poste importateur »).
+
+Fichiers ajoutés à l'attribution pour la reprise (passages accordés le 2026-10-26 par ORCH, P-6, zones SD, K et H/DATA clos ou non réveillées ; **uniquement** ce que le mécanisme exige, toute autre ligne : demande au coordinateur) :
+- `src/core/contracts/api/imports.ts` (uniquement `imports.apply` et son schéma), `docs/CONTRACTS.md` (une ligne du journal)
+- `src/backend/api/dispatcher.ts`, `src/backend/workspace/call-context.ts`, `src/core/contracts/capture.ts` (uniquement le mécanisme « journaliser sous » et sa garde ; si `journal.ts` doit changer, demande d'abord)
+- `src/core/access/catalog.ts` (uniquement la ligne de `imports.apply`), `tests/unit/access.test.ts` et `tests/integration/acces-canaux-reunion.test.ts` (uniquement la ligne de `imports.apply` dans les listes de méthodes)
+- Essais : `tests/unit/dispatcher-journaliser-sous.test.ts` (nouveau), `tests/integration/imports-replication-deux-postes.test.ts` (nouveau), adaptation de `tests/integration/imports-cle-externe-deux-postes.test.ts`, `tests/unit/capture-declarations.test.ts`, `tests/unit/recovery-fields-inventory.test.ts`.
+
+**Arrêt obligatoire (et note dans la fiche)** si : une migration ou un changement du format du journal devient nécessaire ; la garde (iv) ne peut pas être prouvée par un essai ; plus de 14 $ dépensés. Preuve exigée : celle de la mission, plus les essais de garde (i) à (vi), plus `capture-declarations`, `recovery-fields-inventory`, `migrations-frozen`, `sync-*` voisins verts.
 
 ## Demandes au coordinateur
 
