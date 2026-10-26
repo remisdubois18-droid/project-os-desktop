@@ -30,6 +30,10 @@ export function RestoreBackupDialog({ initialPath, onClose }: { initialPath?: st
   // SEC-01 : mot de passe de l'enveloppe chiffrée, demandé avant vérification puis réutilisé à la restauration.
   const [pwNeeded, setPwNeeded] = useState(false);
   const [password, setPassword] = useState('');
+  // Poste neuf (P4C, D-33) : la sauvegarde range ses documents dans un dossier partagé de l'entreprise ; dossier de ce poste demandé.
+  const [needsDocumentsFolder, setNeedsDocumentsFolder] = useState(false);
+  const [documentsFolder, setDocumentsFolder] = useState('');
+  const docsId = useId();
   const progress = useBackupProgress(!!busy);
   // Fermer le dialogue pendant une vérification ou une restauration l'annule : rien ne se termine en silence.
   const close = () => {
@@ -93,6 +97,12 @@ export function RestoreBackupDialog({ initialPath, onClose }: { initialPath?: st
       if (parent && inspection) setDirectory(joinPath(parent, `${inspection.workspace.name} (restauré)`.replace(/[<>:"/\\|?*]/g, ' ')));
     });
 
+  const chooseDocumentsFolder = () =>
+    run('Choix du dossier…', async () => {
+      const folder = await call('shell.chooseDirectory', { title: 'Dossier des documents partagé de l’entreprise' });
+      if (folder) setDocumentsFolder(folder);
+    });
+
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!inspection) {
@@ -101,7 +111,22 @@ export function RestoreBackupDialog({ initialPath, onClose }: { initialPath?: st
     }
     void run('Restauration en cours…', async () => {
       // Le mot de passe n'est transmis que pour une enveloppe chiffrée ; ignoré côté service sinon.
-      setDone(await call('backup.restore', { path: inspection.path, directory: directory.trim(), ...(pwNeeded ? { password } : {}), ...(asCopy ? { copy: { name: name.trim() } } : {}) }));
+      const params = {
+        path: inspection.path,
+        directory: directory.trim(),
+        ...(pwNeeded ? { password } : {}),
+        ...(asCopy ? { copy: { name: name.trim() } } : {}),
+        ...(needsDocumentsFolder && documentsFolder.trim() ? { documentsFolderPath: documentsFolder.trim() } : {}),
+      };
+      try {
+        setDone(await call('backup.restore', params));
+      } catch (e) {
+        // Documents dans un dossier partagé non réglé sur ce poste : on demande ce dossier plutôt que de rester bloqué.
+        // Une restauration en copie reste refusée (message du service) : seule la restauration à l'identique le reprend.
+        const err = toApiError(e);
+        if (!asCopy && (err.details as { setting?: unknown } | undefined)?.setting === 'Dossier des documents') setNeedsDocumentsFolder(true);
+        else throw e;
+      }
     });
   };
 
@@ -163,7 +188,7 @@ export function RestoreBackupDialog({ initialPath, onClose }: { initialPath?: st
             variant="primary"
             type="submit"
             form={`${fileId}-form`}
-            disabled={!!busy || !path.trim() || (pwNeeded && !password) || (!!inspection && (!directory.trim() || (asCopy && !name.trim())))}
+            disabled={!!busy || !path.trim() || (pwNeeded && !password) || (!!inspection && (!directory.trim() || (asCopy && !name.trim()) || (needsDocumentsFolder && !documentsFolder.trim())))}
           >
             {inspection ? 'Restaurer' : 'Vérifier la sauvegarde'}
           </Button>
@@ -241,6 +266,21 @@ export function RestoreBackupDialog({ initialPath, onClose }: { initialPath?: st
                 </Button>
               </div>
             </FormField>
+            {needsDocumentsFolder && (
+              <FormField
+                label="Dossier des documents partagé de l’entreprise"
+                htmlFor={docsId}
+                required
+                hint="Les documents de cet espace sont rangés dans un dossier partagé de l’entreprise, pas dans la sauvegarde. Indiquez où se trouve ce dossier sur ce poste (lecteur réseau ou dossier synchronisé) : il doit être joignable et vous devez pouvoir y écrire. Sans lui, la sauvegarde ne peut pas être restaurée sur ce poste."
+              >
+                <div className="input-row">
+                  <input id={docsId} value={documentsFolder} onChange={(e) => setDocumentsFolder(e.target.value)} required />
+                  <Button onClick={() => void chooseDocumentsFolder()} disabled={!!busy}>
+                    Parcourir…
+                  </Button>
+                </div>
+              </FormField>
+            )}
           </>
         )}
       </form>
