@@ -89,6 +89,15 @@ import type { ImportApplyParams } from '../../../core/contracts/api/imports';
 
 export const IMPORT_ENTITY = 'import';
 
+/** Motifs d'une ligne non appliquée au rejeu d'un lot (REP-IMP-3) ; le premier est repris par les essais et le guide. */
+const NOT_APPLIED = {
+  stale: 'élément modifié depuis l’aperçu (ou supprimé, ou introuvable)',
+  duplicate: 'clé externe déjà présente dans le projet',
+  partial: 'création refusée à un compte qui ne voit pas tout le projet',
+} as const;
+
+const normalizeExternalKey = (key: string): string => key.trim().toUpperCase();
+
 /** Nom rendu pour un projet que le compte ne liste pas (SEC-2e, SEC-9) : même mot que les refus du contrôle d'accès. */
 const UNREAD_PROJECT_NAME = '(projet non visible)';
 
@@ -790,9 +799,17 @@ export class ImportService {
 
   /**
    * Écrit une ligne par les services du noyau : création ou mise à jour, puis transitions du workflow. `rev` non nul
-   * (application d'un lot reçu) : l'objet doit être à la révision de l'aperçu confirmé, sinon `CONFLICT`.
+   * (application d'un lot reçu) : l'objet doit être à la révision de l'aperçu confirmé, sinon `CONFLICT` ; `expectedRev`
+   * le remplace pour un objet déjà écrit plus haut dans le même lot (sa révision a avancé avec le lot : `null`, pas de contrôle).
    */
-  private applyWrite(projectId: string, context: Analysis['context'], w: NonNullable<ImportApplyParams['rows'][number]['write']>, matchItemId: string | null, batchId: string): Applied {
+  private applyWrite(
+    projectId: string,
+    context: Analysis['context'],
+    w: NonNullable<ImportApplyParams['rows'][number]['write']>,
+    matchItemId: string | null,
+    batchId: string,
+    expectedRev: number | null = w.rev,
+  ): Applied {
     const { def, type } = context;
     let item: Item;
     let before: BeforeSnapshot | null = null;
@@ -815,8 +832,8 @@ export class ImportService {
       });
     } else {
       item = this.s.items.get(matchItemId!);
-      if (w.rev !== null && item.rev !== w.rev) {
-        throw new PosError('CONFLICT', `${item.ref} a été modifié depuis l’aperçu confirmé (révision ${item.rev} au lieu de ${w.rev}).`);
+      if (expectedRev !== null && item.rev !== expectedRev) {
+        throw new PosError('CONFLICT', `${item.ref} a été modifié depuis l’aperçu confirmé (révision ${item.rev} au lieu de ${expectedRev}).`);
       }
       const fieldKeys = Object.keys(patch);
       before = {
@@ -954,6 +971,15 @@ export class ImportService {
   private declareReplication(params: ImportApplyParams): void {
     const team = this.isTeam();
     if (team) {
+      // REP-IMP-3 (A) : le rejeu se fait sous le droit « imports.apply » ; une personne qui n'a que « imports.execute »
+      // importerait ici puis se ferait refuser au point (divergence permanente). Refus avant toute écriture, message clair.
+      const target = 'projectId' in params.target ? params.target.projectId : null;
+      if (!this.mayWrite('imports.apply', { projectId: target })) {
+        throw new PosError(
+          'FORBIDDEN',
+          'Votre rôle permet d’exécuter un import mais pas de le partager avec l’équipe : ajoutez-lui la capacité « Appliquer un import reçu d’un autre poste » (imports.apply) pour que l’import parvienne aux autres postes. Rien n’a été importé.',
+        );
+      }
       const bytes = Buffer.byteLength(JSON.stringify(params), 'utf8');
       if (bytes > ImportService.MAX_REPLICATED_BYTES) {
         throw new PosError(
@@ -1020,30 +1046,52 @@ export class ImportService {
     const context = known ?? this.targetContext(p.target, p.typeKey);
     const projectId = this.ensureProject(context, p.target);
     const results = new Map<number, Applied>();
+    // Rejeu d'un lot reçu (REP-IMP-3, B, F, H) : une ligne qui ne peut plus s'appliquer (élément modifié, supprimé ou
+    // illisible, clé externe déjà présente, création refusée à un compte partiel) est ignorée et comptée, jamais
+    // silencieusement ; les autres lignes s'appliquent. Exécution locale : le plan vient d'être contrôlé, tout échec annule le lot.
+    const replayed = this.s.callInfo().replayed;
+    const notApplied = new Map<number, string>();
+    const guard = replayed ? this.replayGuard(projectId, context) : null;
+    const touched = new Set<string>();
     for (const row of p.rows) {
-      if (!row.write) continue;
+      const w = row.write;
+      if (!w) continue;
+      if (guard) {
+        const why = guard.refuse(w, row.itemId, touched);
+        if (why) {
+          // La création ignorée consomme tout de même son identifiant imposé : les identifiants suivent les lignes, quelle
+          // que soit la décision de chaque poste (sinon « rejeu divergent » dès qu'un poste ignore une ligne que l'autre applique).
+          if (w.decision === 'create') this.s.newEntityId();
+          notApplied.set(row.index, why);
+          continue;
+        }
+      }
       try {
-        results.set(row.index, this.applyWrite(projectId, context, row.write, row.itemId, batchId));
+        // Deux lignes « mettre à jour » du même objet (REP-IMP-3, C) : la révision de l'aperçu ne vaut que pour la première.
+        results.set(row.index, this.applyWrite(projectId, context, w, row.itemId, batchId, row.itemId && touched.has(row.itemId) ? null : w.rev));
+        if (w.decision === 'update' && row.itemId) touched.add(row.itemId);
       } catch (e) {
         throw new PosError('CONFLICT', `La ligne ${row.line} ne peut plus être importée (${errorMessages(e).join(' ; ')}) : rien n’a été importé. Relancez l’aperçu.`);
       }
     }
     const outcomes: RowRecord[] = p.rows.map((row) => {
       const applied = results.get(row.index);
+      const refused = notApplied.get(row.index);
       return {
         batch_id: batchId,
         row_index: row.index,
         line: row.line,
-        outcome: row.outcome,
+        outcome: refused ? 'skipped' : row.outcome,
         item_id: applied?.item.id ?? row.itemId,
         item_ref: applied?.item.ref ?? row.itemRef,
         item_rev: applied ? applied.item.rev : null,
         title: applied?.item.title ?? row.title,
-        message: row.message,
+        message: refused ? [`Non appliquée : ${refused}`, row.message].filter(Boolean).join(' ') : row.message,
         before: applied?.before ? JSON.stringify(applied.before) : null,
       };
     });
     const counts = this.countOutcomes(outcomes.map((o) => o.outcome));
+    const notAppliedText = notApplied.size ? ` — ${this.notAppliedText(notApplied)}` : '';
     this.s.db.run(
       `INSERT INTO import_batches (id, project_id, kind, type_key, file_name, file_sha256, size, encoding, delimiter, stored_path, settings, counts, created_at, created_by, decision_confirmation)
        VALUES (?, ?, 'items', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -1073,7 +1121,7 @@ export class ImportService {
         ref: 'Import',
         title: p.source.name,
         summary:
-          `Import de « ${p.source.name} » (${context.type.label}) : ${this.countsText(counts)}` +
+          `Import de « ${p.source.name} » (${context.type.label}) : ${this.countsText(counts)}${notAppliedText}` +
           (confirmation ? ` — dont ${plural(confirmation.count, 'décision importée comme prise', 'décisions importées comme prises')}, confirmation distincte de ${confirmation.confirmedBy}` : ''),
         decisionConfirmation: confirmation,
         sha256: p.source.sha256,
@@ -1083,6 +1131,46 @@ export class ImportService {
       },
       correlationId: batchId,
     });
+  }
+
+  /**
+   * Contrôles propres au rejeu d'un lot reçu (REP-IMP-3, B, F, H) : motif pour lequel une ligne ne s'applique pas ici
+   * (`null` : elle s'applique). Les motifs ne disent rien d'un objet que le compte ne lit pas (ni référence, ni révision,
+   * ni existence : « modifié, supprimé ou introuvable » est la réponse unique), et les contrôles de lecture et de projet
+   * précèdent celui de la révision.
+   */
+  private replayGuard(projectId: string, context: Analysis['context']): { refuse: (w: NonNullable<ImportApplyParams['rows'][number]['write']>, itemId: string | null, touched: ReadonlySet<string>) => string | null } {
+    const account = this.partialAccount(projectId, context.def);
+    // Clés externes présentes avant le lot : deux lignes du même lot qui portent la même clé s'appliquent toutes deux
+    // (comme à l'exécution locale, le plan les avait avertis), seule une clé d'un objet antérieur au lot est un doublon.
+    const keys = new Map<string, { ref: string; source: string | undefined }[]>();
+    for (const i of this.s.items.list({ projectId })) {
+      if (i.deletedAt || i.origin.kind !== 'import' || !i.origin.externalKey) continue;
+      const k = normalizeExternalKey(i.origin.externalKey);
+      keys.set(k, [...(keys.get(k) ?? []), { ref: i.ref, source: i.origin.externalSource }]);
+    }
+    return {
+      refuse: (w, itemId, touched) => {
+        if (w.decision === 'create') {
+          if (account.partial) return NOT_APPLIED.partial;
+          const same = w.externalKey ? (keys.get(normalizeExternalKey(w.externalKey)) ?? []) : [];
+          return same.some((x) => !w.externalSource || !x.source || x.source === w.externalSource) ? NOT_APPLIED.duplicate : null;
+        }
+        const row = itemId ? this.s.db.get<{ rev: number; deleted_at: string | null; project_id: string; type_key: string }>('SELECT rev, deleted_at, project_id, type_key FROM items WHERE id = ?', itemId) : undefined;
+        if (!itemId || !row || row.deleted_at || row.project_id !== projectId || row.type_key !== context.type.key) return NOT_APPLIED.stale;
+        if (account.partial && !account.reads.row(this.s.items.get(itemId))) return NOT_APPLIED.stale;
+        if (w.rev !== null && !touched.has(itemId) && Number(row.rev) !== w.rev) return NOT_APPLIED.stale;
+        return null;
+      },
+    };
+  }
+
+  /** « 2 lignes non appliquées : élément modifié depuis l'aperçu (…), … » : compte rendu d'un lot rejoué. */
+  private notAppliedText(refused: ReadonlyMap<number, string>): string {
+    const byReason = new Map<string, number>();
+    for (const why of refused.values()) byReason.set(why, (byReason.get(why) ?? 0) + 1);
+    const detail = [...byReason].map(([why, n]) => (byReason.size > 1 ? `${why} (${n})` : why)).join(', ');
+    return `${plural(refused.size, 'ligne non appliquée', 'lignes non appliquées')} : ${detail}`;
   }
 
   /**
@@ -1159,27 +1247,36 @@ export class ImportService {
    * écritures de service, à blanc, pour le compte qui annulerait (revue P31-14 : visibles avant l'annulation).
    */
   private revertBlockers(b: BatchRow, rows: RowRecord[]): string[] {
+    const lot = this.lotBlockers(b);
+    if (lot.length) return lot;
+    return [...this.projectBlockers(b), ...rows.flatMap((r) => this.rowBlockers(b, r))];
+  }
+
+  /** Motifs qui concernent tout le lot et dispensent d'examiner les lignes (déjà annulé, documents). */
+  private lotBlockers(b: BatchRow): string[] {
     if (b.reverted_at) return [`Ce lot a déjà été annulé le ${b.reverted_at.slice(0, 10)} par ${b.reverted_by}.`];
     if (b.kind === 'documents') return ['L’annulation d’un import de documents n’est pas prise en charge : chaque document garde ses versions (supprimez-les depuis l’onglet Documents si nécessaire).'];
+    return [];
+  }
+
+  private projectBlockers(b: BatchRow): string[] {
+    return this.s.projects.get(b.project_id).status !== 'active' ? ['Le projet est clôturé ou archivé.'] : [];
+  }
+
+  /** Motifs qui empêchent d'annuler la seule ligne `r` (vide : possible). */
+  private rowBlockers(b: BatchRow, r: RowRecord): string[] {
+    if (r.outcome !== 'created' && r.outcome !== 'updated') return [];
     const reasons: string[] = [];
-    const project = this.s.projects.get(b.project_id);
-    if (project.status !== 'active') reasons.push('Le projet est clôturé ou archivé.');
-    for (const r of rows) {
-      if (r.outcome !== 'created' && r.outcome !== 'updated') continue;
-      const current = r.item_id ? this.s.db.get<{ rev: number; deleted_at: string | null; ref: string }>('SELECT rev, deleted_at, ref FROM items WHERE id = ?', r.item_id) : undefined;
-      if (!current) {
-        reasons.push(`L’élément de la ligne ${r.line} est introuvable.`);
-        continue;
-      }
-      if (current.deleted_at) reasons.push(`${current.ref} a été supprimé depuis l’import.`);
-      else if (Number(current.rev) !== Number(r.item_rev)) reasons.push(`${current.ref} a été modifié depuis l’import.`);
-      const before = r.outcome === 'updated' ? parseJson<BeforeSnapshot | null>(r.before ?? 'null', null) : null;
-      if (before?.stateChanged) {
-        reasons.push(`L’import a changé le statut de ${current.ref} : ce changement ne s’annule que par le workflow, depuis la fiche de l’élément.`);
-      }
-      const refusal = this.revertRefusal(b, r, before);
-      if (refusal) reasons.push(`${current.ref} : ${refusal}`);
+    const current = r.item_id ? this.s.db.get<{ rev: number; deleted_at: string | null; ref: string }>('SELECT rev, deleted_at, ref FROM items WHERE id = ?', r.item_id) : undefined;
+    if (!current) return [`L’élément de la ligne ${r.line} est introuvable.`];
+    if (current.deleted_at) reasons.push(`${current.ref} a été supprimé depuis l’import.`);
+    else if (Number(current.rev) !== Number(r.item_rev)) reasons.push(`${current.ref} a été modifié depuis l’import.`);
+    const before = r.outcome === 'updated' ? parseJson<BeforeSnapshot | null>(r.before ?? 'null', null) : null;
+    if (before?.stateChanged) {
+      reasons.push(`L’import a changé le statut de ${current.ref} : ce changement ne s’annule que par le workflow, depuis la fiche de l’élément.`);
     }
+    const refusal = this.revertRefusal(b, r, before);
+    if (refusal) reasons.push(`${current.ref} : ${refusal}`);
     return reasons;
   }
 
@@ -1252,16 +1349,29 @@ export class ImportService {
     };
   }
 
-  /** Annule un lot : objets créés supprimés (suppression logique), objets mis à jour remis à leurs valeurs d'avant. */
+  /**
+   * Annule un lot : objets créés supprimés (suppression logique), objets mis à jour remis à leurs valeurs d'avant. Appel
+   * direct : tout ou rien, les motifs sont listés. Rejeu d'une annulation faite sur un autre poste (REP-IMP-3, G) : le lot
+   * ne peut pas échouer en entier à cause d'une ligne ; une ligne dont l'élément a changé ici est laissée en l'état,
+   * comptée au compte rendu du lot (événement d'historique et message de la ligne), jamais silencieusement.
+   */
   revert(id: string, reason: string): ImportBatchDetail {
+    const replayed = this.s.callInfo().replayed;
     this.asImport(id, () => this.s.tx(() => {
       const b = this.batchRow(id);
       const rows = this.rowRecords(id);
-      const blockers = this.revertBlockers(b, rows);
+      const batchReasons = [...this.lotBlockers(b), ...this.projectBlockers(b)];
+      const kept = new Map<number, string[]>();
+      for (const r of this.lotBlockers(b).length ? [] : rows) {
+        const why = this.rowBlockers(b, r);
+        if (why.length) kept.set(Number(r.row_index), why);
+      }
+      const blockers = [...batchReasons, ...(replayed ? [] : [...kept.values()].flat())];
       if (blockers.length) throw new PosError('CONFLICT', 'Ce lot ne peut pas être annulé.', blockers.map((message) => ({ message })));
       let deleted = 0;
       let restored = 0;
       for (const r of rows) {
+        if (kept.has(Number(r.row_index))) continue;
         if (r.outcome === 'created') {
           this.s.items.delete({ id: r.item_id!, rev: Number(r.item_rev), correlationId: id });
           deleted++;
@@ -1280,8 +1390,10 @@ export class ImportService {
           restored++;
         }
       }
+      // Les résultats de ligne sont figés (déclencheur) : le compte rendu des lignes laissées en l'état est ajouté au motif.
+      const keptText = kept.size ? `${plural(kept.size, 'ligne non annulée', 'lignes non annulées')} : élément modifié depuis l’import` : '';
       const at = this.s.now();
-      this.s.db.run('UPDATE import_batches SET reverted_at = ?, reverted_by = ?, revert_reason = ? WHERE id = ?', at, this.s.actor.name, reason.trim(), id);
+      this.s.db.run('UPDATE import_batches SET reverted_at = ?, reverted_by = ?, revert_reason = ? WHERE id = ?', at, this.s.actor.name, [reason.trim(), keptText].filter(Boolean).join(' — '), id);
       this.s.record({
         projectId: b.project_id,
         entityKind: IMPORT_ENTITY,
@@ -1290,7 +1402,9 @@ export class ImportService {
         data: {
           ref: 'Import',
           title: b.file_name,
-          summary: `Import de « ${b.file_name} » annulé : ${plural(deleted, 'élément supprimé', 'éléments supprimés')}, ${plural(restored, 'élément remis à ses valeurs d’avant', 'éléments remis à leurs valeurs d’avant')} — motif : « ${reason.trim()} »`,
+          summary:
+            `Import de « ${b.file_name} » annulé : ${plural(deleted, 'élément supprimé', 'éléments supprimés')}, ${plural(restored, 'élément remis à ses valeurs d’avant', 'éléments remis à leurs valeurs d’avant')} — motif : « ${reason.trim()} »` +
+            (keptText ? ` — ${keptText}` : ''),
           reason: reason.trim(),
         },
         correlationId: id,
@@ -1371,7 +1485,7 @@ export class ImportService {
    * (`checkServiceWrite`, décision ordinaire d'un appel direct), sans trace ni écriture ; mode individuel : oui. Une
    * décision qui échoue vaut refus.
    */
-  private mayWrite(method: 'imports.recordDocuments' | 'documents.importFile', target: { projectId: string; typeKey?: string }): boolean {
+  private mayWrite(method: 'imports.recordDocuments' | 'documents.importFile' | 'imports.apply', target: { projectId: string | null; typeKey?: string }): boolean {
     const actor = this.s.actor;
     const operation = { kind: 'import' as const, operationId: this.s.callInfo().operationId ?? newId(), accountId: actor.id, accountName: actor.name };
     try {
