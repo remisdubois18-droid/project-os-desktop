@@ -117,6 +117,7 @@ import {
   type ExchangeFile,
   type ExchangeFormat,
 } from './files';
+import type { ServiceWriteTarget } from '../types';
 
 /**
  * Tableur rendu : octets, changement d'encodage (CSV) ; classeur (XLSX) : cellules calculées bloquantes, lignes à retirer
@@ -224,6 +225,10 @@ interface WriteAccount {
   accountId: string;
   accountName: string;
 }
+
+/** Motif d'une création refusée à un compte partiel (CONN-S2a) ; ne cite aucun objet que le compte ne lit pas. */
+const PARTIAL_CREATE_REFUSED =
+  'Création refusée : ce compte ne voit pas tous les objets de ce type dans le projet, aucun objet n’est créé. Les mises à jour des objets qu’il peut modifier restent permises.';
 
 const POLICY_WITHOUT_ACCOUNT = 'La politique a été enregistrée sans le compte qui l’a configurée : reconfirmez-la (ses écritures se font au nom de ce compte).';
 
@@ -1283,11 +1288,19 @@ export class ConnectorService {
       const made = new Map<string, string>();
       const refused = this.refusals(conn, project, type, rows, writer, made);
       let touched = false;
+      // Compte partiel (CONN-S2a) : aucune création par un connecteur dans un type que le compte ne lit pas en entier ;
+      // le refus précis de la décision d'accès, s'il existe, garde la priorité.
+      const partial = rows.some((r) => r.op?.kind === 'create') && this.partialFor(project.id, type.key, writer);
       for (const row of rows) {
-        const why = refused.get(row.id);
+        let why = refused.get(row.id);
+        if (why) why = `Écriture refusée pour le compte « ${writer.accountName} » : ${why}`;
+        else if (partial && row.op?.kind === 'create') {
+          made.delete(row.id);
+          why = PARTIAL_CREATE_REFUSED;
+        }
         if (!why) continue;
         touched = true;
-        row.errors.push(`Écriture refusée pour le compte « ${writer.accountName} » : ${why}`);
+        row.errors.push(why);
         row.status = 'error';
         row.op = null;
         row.fileOp = null;
@@ -1779,6 +1792,23 @@ export class ConnectorService {
       }
     }
     return sheet!.rows;
+  }
+
+  /**
+   * Le compte qui écrit est-il partiel pour ce type (CONN-S2a) ? Oui s'il ne lit pas sans condition tous les objets de ce
+   * type dans le projet. Même critère que `ImportService.partialAccount` (`allOfType` de `imports/reads.ts`), refait ici
+   * parce qu'un module n'importe pas un autre (`lint:boundaries`) : décision à blanc `items.get` au nom du compte qui
+   * écrit (celui de la politique pour une application par politique), sans trace ; décision qui échoue : partiel.
+   * Mode individuel (aucune décision installée) : tout est lu.
+   */
+  private partialFor(projectId: string, typeKey: string, account: WriteAccount): boolean {
+    const operation = { kind: 'connector' as const, operationId: newId(), ...account };
+    const ask = (target: ServiceWriteTarget) => this.s.checkServiceWrite({ operation, action: 'update', method: 'items.get', target }).allowed;
+    try {
+      return !(ask({ projectId }) || ask({ projectId, typeKey }));
+    } catch {
+      return true;
+    }
   }
 
   /** Écritures du noyau d'une ligne (création, mise à jour, transitions, suppression). */
