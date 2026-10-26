@@ -88,7 +88,8 @@ async function asOwner(
         await one('access.selectAccount', { accountId: ids.back });
         return out;
       };
-      if (when === 'now') return run({ senderFrame: BrowserWindow.getAllWindows()[0]!.webContents.mainFrame });
+      // Événement factice : le gestionnaire lit `sender.id` (garde de la fenêtre principale, SCR-E4) et `senderFrame`.
+      if (when === 'now') return run({ sender: BrowserWindow.getAllWindows()[0]!.webContents, senderFrame: BrowserWindow.getAllWindows()[0]!.webContents.mainFrame });
       let files = 0;
       ipcMain.removeHandler('pos:invoke');
       ipcMain.handle('pos:invoke', async (event, payload: { method: string; params?: unknown }) => {
