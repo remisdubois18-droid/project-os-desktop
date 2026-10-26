@@ -21,7 +21,7 @@ Deux points ouverts de P4B, **sans changement de comportement du produit** :
 
 ## Fichiers attribués (seuls modifiables)
 
-- `tests/integration/documents-dossier-realignement.test.ts` (nouveau)
+- `tests/integration/dossier-partage-realignement.test.ts` (nouveau)
 - `docs/guide/08-documents-modeles.md` (uniquement deux phrases dans la section du Dossier des documents ; passage accordé le 2026-10-26 par ORCH, P-6)
 - `docs/chantiers/P4E-dossier-copie-realignement.md`
 
