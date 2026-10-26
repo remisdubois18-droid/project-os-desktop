@@ -54,11 +54,15 @@ const designed = (over: Partial<ConnectorCatalogEntry> = {}) => entry({ status: 
 const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/\s+/g, ' ').trim();
 const form = (catalog: ConnectorCatalogEntry[]) => renderToStaticMarkup(createElement(RestSourceForm, { catalog, value: null, onChange: () => undefined, idBase: 's' }));
 
-describe('R-11 a : aucun choix sans entrée activable', () => {
-  it('catalogue de la version, et entrée REST « conçue » portant un descripteur : `offeredSourceKinds` vide', () => {
-    expect(offeredSourceKinds(versionCatalog)).toEqual([]);
+describe('R-11 a : le choix suit les entrées activables du catalogue', () => {
+  it('catalogue de la version : seul le descripteur fourni (Redmine) est offert ; le descripteur d’essai, absent du catalogue, ne l’est pas ; entrée « conçue » : rien', async () => {
+    const { PROVIDED_DESCRIPTORS: real } = await vi.importActual<typeof import('../../src/core/connectors/descriptors/index')>('../../src/core/connectors/descriptors/index');
+    expect(real.map((d) => d.id)).toEqual(['redmine-issues']);
+    expect(offeredSourceKinds(versionCatalog, real)).toEqual(['rest']);
+    expect(restDescriptorsOffered(versionCatalog, real).map((d) => d.id)).toEqual(['redmine-issues']);
     expect(offeredSourceKinds(versionCatalog, [ESSAI])).toEqual([]);
     expect(offeredSourceKinds([designed()], [ESSAI])).toEqual([]);
+    expect(offeredSourceKinds(versionCatalog.map((e) => (e.id === 'redmine' ? { ...e, activatable: false } : e)), real)).toEqual([]);
     // Genres standard : leur entrée est « conçue » dans la version, donc rien.
     expect(offeredSourceKinds([designed({ id: 'carddav', descriptor: undefined })], [ESSAI])).toEqual([]);
   });
@@ -114,9 +118,22 @@ describe('R-11 d : sous-formulaire REST', () => {
     expect(new RegExp(`^(?:${patterns[0]})$`, 'v').test('ABC')).toBe(false);
   });
 
-  it('`RestSourceForm` lit le catalogue : rien avec le catalogue de la version ni avec une entrée « conçue » ; le descripteur avec une entrée activable', () => {
-    expect(form(versionCatalog)).toBe('');
+  it('`RestSourceForm` lit le catalogue : rien avec une entrée « conçue » ; le descripteur avec une entrée activable', () => {
     expect(form([designed()])).toBe('');
     expect(text(form([entry()]))).toContain('Tickets d’essai');
+  });
+});
+
+describe('Redmine : écran du connecteur fourni', () => {
+  it('le formulaire du catalogue de la version nomme Redmine, explique l’adresse et la clé d’API, et dit « lecture seule »', async () => {
+    const { REDMINE_DESCRIPTOR } = await vi.importActual<typeof import('../../src/core/connectors/descriptors/redmine')>('../../src/core/connectors/descriptors/redmine');
+    const html = renderToStaticMarkup(createElement(RestSourceFormView, { descriptors: [REDMINE_DESCRIPTOR], value: null, onChange: () => undefined, idBase: 's' }));
+    const t = text(html);
+    expect(t).toContain('Depuis un outil : Redmine : demandes');
+    expect(t).toContain('Lecture seule : rien n’est jamais écrit dans l’outil.');
+    expect(t).toContain('par exemple https://redmine.ma-collectivite.fr');
+    expect(t).toContain('clé d’API Redmine');
+    expect(t).toContain('API REST');
+    for (const p of [...html.matchAll(/pattern="([^"]*)"/g)].map((m) => m[1]!)) expect(() => new RegExp(`^(?:${p})$`, 'v'), p).not.toThrow();
   });
 });

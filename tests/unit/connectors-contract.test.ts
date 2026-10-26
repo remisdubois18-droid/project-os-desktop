@@ -77,7 +77,7 @@ describe('sens d’une source (spreadsheet.direction)', () => {
 
 describe('catalogue rangé par outil', () => {
   const dir = join(import.meta.dirname, '../../src/core/connectors/catalog');
-  const TOOLS = ['caldav', 'carddav', 'confluence', 'file-calendar', 'file-spreadsheet', 'github', 'gitlab', 'google', 'imap-smtp', 'jira', 'ldap', 'microsoft-graph', 'notion', 'trello', 'webdav'];
+  const TOOLS = ['caldav', 'carddav', 'confluence', 'file-calendar', 'file-spreadsheet', 'github', 'gitlab', 'google', 'imap-smtp', 'jira', 'ldap', 'microsoft-graph', 'notion', 'redmine', 'trello', 'webdav'];
 
   // Ce qu'un outil ajouté plus tard (`feed`, `git`, une forge séparée) ne rend pas faux : fichiers de CF0 présents,
   // chaque entrée dans un seul fichier, ordre relatif des entrées de CF0 gardé.
