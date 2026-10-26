@@ -107,8 +107,10 @@ méthode porte un libellé équivalent ; sinon la valeur reste à choisir à la 
 - **Limites du numéro de ticket.** Un élément créé avant, ou à la main, n'a pas de numéro : il reste rapproché par la
   référence ou le titre (un titre modifié crée alors un doublon, annulable par lot), et l'import ne lui ajoute pas le
   numéro. Deux éléments portant le même numéro ne sont jamais rapprochés par numéro. Un numéro en double dans le fichier
-  est signalé, pas fusionné. **Le numéro n'est connu que du poste qui a importé** : un lot d'import n'est pas répliqué
-  vers les autres postes de l'équipe (limite de l'import en général, pas propre au numéro de ticket). Un compte qui ne
+  est signalé, pas fusionné. **Les éléments importés sont partagés avec l'équipe** (avec leur numéro de ticket, leur lot et
+  son annulation) ; **le fichier source reste sur le poste importateur** : sur un autre poste, le lot est visible mais
+  le fichier d'origine n'y est pas conservé. En équipe, un lot dont les lignes converties dépassent 4 Mo est refusé (rien
+  n'est importé) : scindez le fichier. Un lot importé avant cette version n'existe que sur son poste importateur. Un compte qui ne
   lit pas tous les éléments ne retrouve que ceux qu'il lit. « ID » de Microsoft Project (simple numéro de ligne) n'est
   pas pris pour numéro de ticket.
 - **Rien n'est renvoyé à l'outil** : l'import est une lecture de fichier, sans réseau.

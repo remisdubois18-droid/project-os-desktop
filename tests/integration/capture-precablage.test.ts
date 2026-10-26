@@ -181,10 +181,11 @@ describe('P3-1 : capture des opérations', () => {
     // Capture sur déclaration explicite (revue P31-2) : le noyau déclare sa réplication, un module sans déclaration non.
     // Exemple pris dans un module de la coordination resté sans `replication` (réponse M-19 : `providers` peut
     // déclarer ses tables propres au poste) ; l'essai vérifie qu'il l'est encore. Finance et portefeuille déclarent la
-    // leur depuis la tranche T6 (`sync-capacites-equipe.test.ts`) : leurs écrivains sont capturables.
-    expect(BACKEND_MODULES.find((m) => m.id === 'imports')!.replication, 'imports').toBeUndefined();
+    // leur depuis la tranche T6 (`sync-capacites-equipe.test.ts`) ; `imports` depuis REP-IMP (2026-10-26) : `execute` se
+    // journalise sous `imports.apply`, `revert` est rejouée (`imports-replication-deux-postes.test.ts`).
+    expect(BACKEND_MODULES.find((m) => m.id === 'risks')!.replication, 'risks').toBeUndefined();
     expect(d.uncapturedReason('items.create', { projectId: 'p', typeKey: 'action', title: 'x' })).toBeNull();
-    expect(d.uncapturedReason('imports.revert', { id: 'x', reason: 'r' })).toBe('undeclared');
+    expect(d.uncapturedReason('risks.config', { projectId: 'p' })).toBe('undeclared');
     expect(d.uncapturedReason('portfolio.setCapacity', { resource: 'r', unit: 'h', period: 'week', capacity: 1 })).toBeNull();
     expect(d.uncapturedReason('finance.setCapacity', { projectId: 'p', resource: 'r', capacity: 1 })).toBeNull();
     d.setCapturePolicy({ declaredModules: ['core', 'providers'], uncaptured: ['access.selectAccount', 'essai.*'], external: ['providers.run', '*.test'] });
@@ -288,7 +289,7 @@ describe('P3-1 : capture des opérations', () => {
     expect(r.txs[0]!.changes).toBeGreaterThan(0);
   });
 
-  it('opération non capturable qui écrit : signalée avec sa raison (jamais rejouée)', async () => {
+  it('opération non capturable qui écrit : signalée avec sa raison (jamais rejouée) ; un import se journalise sous imports.apply', async () => {
     const app = await openApp('a');
     const project = await app.call('projects.create', { name: 'P', methodKey: 'exemple.simple_pilotage' });
     const r = recorder();
@@ -299,8 +300,9 @@ describe('P3-1 : capture des opérations', () => {
     expect(r.txs).toHaveLength(0); // simulation annulée : aucune transaction validée
     await app.call('imports.execute', { target: { projectId: project.id }, sourcePath: csv, typeKey: 'action', fingerprint: preview.fingerprint });
     expect(r.txs.length).toBeGreaterThan(0);
-    expect(r.txs.every((t) => t.method === 'imports.execute' && t.uncaptured === 'local-path')).toBe(true);
-    expect(r.ends).toEqual([expect.objectContaining({ method: 'imports.execute', uncaptured: 'local-path', ok: true })]);
+    // REP-IMP : l'exécution (chemin local) se journalise sous `imports.apply` (plan converti, capturable).
+    expect(r.txs.every((t) => t.method === 'imports.apply' && t.uncaptured === null)).toBe(true);
+    expect(r.ends).toEqual([expect.objectContaining({ method: 'imports.apply', uncaptured: null, ok: true })]);
   });
 });
 

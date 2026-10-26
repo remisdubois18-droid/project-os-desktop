@@ -372,6 +372,9 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'imports.accessStatus': r('État du lecteur de bases Access', 'imports', WS, { anyScope: true }),
   'imports.odbStatus': r('État du lecteur de bases ODB', 'imports', WS, { anyScope: true }),
   'imports.execute': w('Exécuter un import', 'imports', optProject('target.projectId'), { sources: ['sourcePath'] }),
+  // Méthode interne de rejeu (REP-IMP) : jamais appelable directement (garde du dispatcher), elle n'est rejouée que par la
+  // synchronisation ; les droits du compte auteur sont revalidés au rejeu, comme ceux de « Exécuter un import ».
+  'imports.apply': w('Appliquer un import reçu d’un autre poste (rejeu de la synchronisation)', 'imports', optProject('target.projectId')),
   'imports.list': r('Lister les imports', 'imports', project()),
   'imports.get': r('Lire un import', 'imports', entity()),
   'imports.revert': w('Annuler un import', 'imports', entity()),

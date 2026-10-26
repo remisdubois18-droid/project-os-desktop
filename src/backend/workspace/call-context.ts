@@ -10,6 +10,7 @@
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { UncapturedReason } from '../../core/contracts/capture';
+import { PosError } from '../../core/contracts/errors';
 import type { Actor } from '../../core/contracts/entities';
 import type { RowScope } from '../../core/sync';
 
@@ -64,9 +65,13 @@ export interface ReplayState {
 export interface OperationState {
   /** Identifiant de l'opération (UUID v7) ; au rejeu, celui de l'opération rejouée. */
   readonly id: string;
-  readonly method: string;
-  /** Paramètres validés de l'appel de premier niveau. */
-  readonly params: unknown;
+  /**
+   * Méthode journalisée : celle de l'appel de premier niveau, ou celle que son gestionnaire a déclarée par
+   * `journalUnder` (« journaliser sous », REP-IMP) avant sa première écriture.
+   */
+  method: string;
+  /** Paramètres validés de l'appel de premier niveau (ou ceux de la méthode déclarée par `journalUnder`). */
+  params: unknown;
   /**
    * `null` si l'appel peut être capté ; sinon la raison. Peut devenir non nul en cours d'appel (appel imbriqué non
    * capturable, revue P31-2) : l'état final est celui de la fin d'appel.
@@ -81,6 +86,13 @@ export interface OperationState {
   ended: boolean;
   /** Session de la première transaction signalée (fin d'appel signalée pour la bonne session, P31-12). */
   session: unknown;
+  /** Méthode déclarée par `journalUnder`, `null` sinon. */
+  journaledAs?: string | null;
+  /**
+   * Contrôles et substitution de `journalUnder`, fournis par le dispatcher (qui connaît les schémas, les modules et les
+   * règles de capture) ; refus par `PosError`.
+   */
+  readonly declareJournal?: (method: string, params: unknown) => void;
 }
 
 export interface CallFrame {
@@ -131,4 +143,21 @@ export function runInCall<T>(frame: CallFrame, fn: () => T): T {
 export function runAsServiceOperation<T>(service: ServiceOperation, fn: () => T): T {
   const frame = currentCall();
   return storage.run(frame ? { ...frame, service } : { method: '', depth: 0, operation: null, service, phase: 'handler' }, fn);
+}
+
+/**
+ * « Journaliser sous » (REP-IMP, décision d'ORCH du 2026-10-26) : le gestionnaire d'une méthode **locale** (paramètre
+ * propre au poste, par exemple un chemin) déclare, **avant sa première écriture**, l'opération réplicable qui la remplace
+ * dans le journal : même module, capturable, paramètres valides pour **son** schéma. L'auteur, son compte et les identifiants
+ * créés restent ceux de l'appel ; au rejeu sur un autre poste, la méthode déclarée est rejouée comme toute opération
+ * (droits de l'auteur revalidés). Au plus une fois par opération, jamais depuis un appel imbriqué ni pendant un rejeu.
+ * Les contrôles sont ceux du dispatcher (`ApiDispatcher.declareJournal`) : refus par `PosError`.
+ */
+export function journalUnder(method: string, params: unknown): void {
+  const frame = currentCall();
+  const op = currentOperation(frame);
+  if (!frame || !op || frame.depth !== 0 || !op.declareJournal) {
+    throw new PosError('FORBIDDEN', 'La journalisation sous un autre nom n’est possible que depuis le gestionnaire de l’appel de premier niveau.');
+  }
+  op.declareJournal(method, params);
 }

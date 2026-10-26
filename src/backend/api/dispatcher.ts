@@ -11,6 +11,7 @@
 import { API_PARAM_SCHEMAS, type ApiResponse } from '../../core/contracts/api';
 import type { InvokeOptions } from '../../core/contracts/bridge';
 import {
+  REPLAY_ONLY_METHODS,
   SECRET_METHOD_PATTERNS,
   STATION_METHOD_PATTERNS,
   containsBinary,
@@ -73,6 +74,39 @@ export class ApiDispatcher {
     const module = this.moduleOf.get(method);
     if (!module || !this.policy.declaredModules.has(module)) return 'undeclared';
     return null;
+  }
+
+  /**
+   * « Journaliser sous » (`journalUnder`, REP-IMP) : substitue, pour le journal de synchronisation, la méthode et les
+   * paramètres de l'opération. Garde-fous : jamais pendant un rejeu ni deux fois ; avant toute transaction de l'opération
+   * (le journal est ouvert à la première) ; méthode **du même module** que l'appel de premier niveau, **capturable**
+   * (`uncapturedReason` nul) et paramètres valides pour **son** schéma (les paramètres validés remplacent ceux de l'appel).
+   * Aucun nom de module n'est codé ici.
+   */
+  private declareJournal(op: OperationState, method: string, params: unknown): void {
+    const refuse = (message: string, details?: unknown): never => {
+      throw new PosError('FORBIDDEN', message, details);
+    };
+    if (op.replay) refuse('Un rejeu ne se journalise pas sous un autre nom.');
+    if (op.journaledAs) refuse('Cette opération est déjà journalisée sous un autre nom.');
+    if (op.transactions > 0) refuse('La journalisation sous un autre nom doit être déclarée avant la première écriture.');
+    const module = this.moduleOf.get(op.method);
+    if (!module || method === op.method || this.moduleOf.get(method) !== module) {
+      refuse('Une opération ne peut être journalisée que sous une autre méthode du même module.');
+    }
+    const schema = API_PARAM_SCHEMAS[method];
+    if (!schema || !this.handlers.has(method)) refuse(`Méthode inconnue : ${method}.`);
+    const parsed = schema!.safeParse(params);
+    if (!parsed.success) {
+      refuse('Paramètres invalides pour la méthode de journalisation.', parsed.error.issues.map((i) => ({ path: i.path.map(String).join('.'), message: i.message })));
+      return;
+    }
+    const reason = this.uncapturedReason(method, parsed.data);
+    if (reason) refuse(`La méthode de journalisation n’est pas capturable (${reason}).`);
+    op.method = method;
+    op.params = parsed.data;
+    op.uncaptured = null;
+    op.journaledAs = method;
   }
 
   /**
@@ -197,6 +231,17 @@ export class ApiDispatcher {
         },
       };
     }
+    // Méthode interne de rejeu (REP-IMP, garde (iv)) : seul `dispatcher.replay` (module `sync`) l'atteint ; un appel de
+    // l'écran ou d'un gestionnaire est refusé, avant tout contrôle d'accès ni gestionnaire.
+    if (!replay && matchesMethodPattern(method, REPLAY_ONLY_METHODS)) {
+      return {
+        ok: false,
+        error: {
+          code: 'FORBIDDEN',
+          message: 'Cette méthode n’est appelée que par la synchronisation de l’équipe, jamais directement : confirmez l’aperçu de l’import depuis l’écran d’import.',
+        },
+      };
+    }
     const parent = replay ? undefined : currentCall();
     const reason = this.uncapturedReason(method, parsed.data);
     let frame: CallFrame;
@@ -231,6 +276,8 @@ export class ApiDispatcher {
           : null,
         ended: false,
         session: null,
+        journaledAs: null,
+        declareJournal: (target, targetParams) => this.declareJournal(operation, target, targetParams),
       };
       frame = { method, depth: 0, operation, service: parent?.service ?? null, phase: 'handler' };
     }

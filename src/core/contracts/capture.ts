@@ -55,6 +55,14 @@ export interface CapturedCall {
 export const STATION_METHOD_PATTERNS: readonly string[] = ['app.*', 'profile.*', 'workspace.*', 'shell.*', 'backup.*', 'sync.*', 'vault.*'];
 
 /**
+ * Méthodes **internes de rejeu** : elles n'existent que pour être rejouées par le module `sync` (opération journalisée à la
+ * place d'un appel local, `journalUnder` de `call-context.ts`). Un appel direct — d'un écran ou d'un gestionnaire — est
+ * refusé par le dispatcher (`FORBIDDEN`) : l'acceptation humaine d'un aperçu (règle 5 de `docs/CONTRACTS.md`) ne se
+ * contourne pas par une méthode appelable. Liste de noms exacts ou de motifs (`matchesMethodPattern`) ; REP-IMP.
+ */
+export const REPLAY_ONLY_METHODS: readonly string[] = ['imports.apply'];
+
+/**
  * Noms de paramètres qui désignent un **chemin local** du poste (fichier ou dossier) : une méthode dont les paramètres
  * validés de premier niveau en contiennent un n'est **jamais captée** (le chemin n'existe pas sur les autres postes ; le
  * fichier suivra la synchronisation des fichiers, C5). Règle de nommage pour tout contrat : un chemin local s'appelle
