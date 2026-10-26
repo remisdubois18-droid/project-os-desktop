@@ -2,7 +2,8 @@
  * Dialogue de restauration (UC-03) : choisir une sauvegarde, la vérifier, choisir un dossier vide ou
  * nouveau, restaurer, puis ouvrir l'espace restauré. Utilisable sans espace ouvert (accueil).
  * Mode « comme copie » présélectionné (R-14, écart EC-35) : nouvel identifiant et nom distinct ; le mode
- * « à l'identique » reste au choix (reprise d'un espace perdu, nouveau poste).
+ * « à l'identique » reste au choix (reprise d'un espace perdu, nouveau poste). Sauf si les documents sont dans le
+ * dossier partagé de l'entreprise (P4G) : « à l'identique » est alors présélectionné et la copie refusée avant coup.
  */
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import type { BackupInspection, RestoreResult } from '../../../core/contracts/api/backup';
@@ -13,10 +14,54 @@ import { BACKUP_FILTERS, InspectionSummary, OperationProgress, SummaryLine, canc
 /** Erreur « mot de passe requis » d'un fichier chiffré (details.passwordRequired, module backup). */
 const asksPassword = (e: unknown) => !!(e as { details?: { passwordRequired?: unknown } } | null)?.details?.passwordRequired;
 
+/** Documents dans le dossier partagé de l'entreprise : la restauration « comme copie » est refusée par le service (D-44). */
+export const copyRefusedForSharedDocuments = (info: BackupInspection): boolean => (info.sharedDocuments ?? 0) > 0;
+
+/** Mode présélectionné : « comme copie », sauf si la sauvegarde ne peut pas être restaurée ainsi. */
+export const defaultRestoreAsCopy = (info: BackupInspection): boolean => !copyRefusedForSharedDocuments(info);
+
+/** Phrase du refus du service (`backup/archive.ts`), dite avant la validation plutôt qu'après. */
+const sharedCopyWarning = (n: number): string =>
+  `Cette sauvegarde ne contient pas les ${n} document${n > 1 ? 's' : ''} rangé${n > 1 ? 's' : ''} dans le « Dossier des documents » partagé de l’entreprise : une copie (nouvel espace) ne peut pas les retrouver. Restaurez sans créer de copie.`;
+
+/** Choix du mode de restauration et nom de la copie. */
+export function RestoreModeSection({ info, asCopy, name, onMode, onName }: { info: BackupInspection; asCopy: boolean; name: string; onMode: (copy: boolean) => void; onName: (name: string) => void }) {
+  const modeId = useId();
+  const nameId = useId();
+  const copyRefused = copyRefusedForSharedDocuments(info);
+  return (
+    <fieldset className="backup-restore-mode">
+      <legend>Mode de restauration</legend>
+      <div className="backup-restore-radios">
+        <label>
+          <input type="radio" name={`${modeId}-mode`} checked={asCopy} disabled={copyRefused} onChange={() => onMode(true)} /> Comme copie
+        </label>
+        <label>
+          <input type="radio" name={`${modeId}-mode`} checked={!asCopy} onChange={() => onMode(false)} /> À l’identique
+        </label>
+      </div>
+      {copyRefused && (
+        <p className="banner banner-warning" role="status">
+          {sharedCopyWarning(info.sharedDocuments ?? 0)}
+        </p>
+      )}
+      <p className="hint">
+        {asCopy
+          ? 'Nouvel identifiant d’espace et nom distinct : la copie ne se confond pas avec l’espace d’origine s’il existe encore. Tout l’historique est conservé ; la restauration y est inscrite.'
+          : 'Même identifiant que l’espace sauvegardé : pour reprendre un espace perdu ou sur un nouveau poste. Si l’original existe encore, les deux porteront le même identifiant.'}
+      </p>
+      {asCopy && (
+        <FormField label="Nom de la copie" htmlFor={nameId} required>
+          <input id={nameId} value={name} maxLength={120} onChange={(e) => onName(e.target.value)} required />
+        </FormField>
+      )}
+    </fieldset>
+  );
+}
+
 export function RestoreBackupDialog({ initialPath, onClose }: { initialPath?: string | null; onClose: () => void }) {
   const fileId = useId();
   const dirId = useId();
-  const nameId = useId();
   const pwId = useId();
   const [path, setPath] = useState(initialPath ?? '');
   const [inspection, setInspection] = useState<BackupInspection | null>(null);
@@ -64,6 +109,7 @@ export function RestoreBackupDialog({ initialPath, onClose }: { initialPath?: st
         // Vrai seulement si l'enveloppe est chiffrée par un mot de passe : le même mot de passe servira à la restauration.
         setPwNeeded(pw !== undefined);
         setName(`${info.workspace.name} (copie)`.slice(0, 120));
+        setAsCopy(defaultRestoreAsCopy(info));
         if (!directory) setDirectory(await call('workspace.suggestDirectory', { name: `${info.workspace.name} (restauré)` }));
       } catch (e) {
         // Enveloppe chiffrée sans mot de passe : afficher le champ ; mot de passe faux ou clé absente : l'erreur reste visible.
@@ -188,7 +234,7 @@ export function RestoreBackupDialog({ initialPath, onClose }: { initialPath?: st
             variant="primary"
             type="submit"
             form={`${fileId}-form`}
-            disabled={!!busy || !path.trim() || (pwNeeded && !password) || (!!inspection && (!directory.trim() || (asCopy && !name.trim()) || (needsDocumentsFolder && !documentsFolder.trim())))}
+            disabled={!!busy || !path.trim() || (pwNeeded && !password) || (!!inspection && (!directory.trim() || (asCopy && (!name.trim() || copyRefusedForSharedDocuments(inspection))) || (needsDocumentsFolder && !documentsFolder.trim())))}
           >
             {inspection ? 'Restaurer' : 'Vérifier la sauvegarde'}
           </Button>
@@ -232,27 +278,7 @@ export function RestoreBackupDialog({ initialPath, onClose }: { initialPath?: st
               </p>
               <InspectionSummary info={inspection} />
             </section>
-            <fieldset className="backup-restore-mode">
-              <legend>Mode de restauration</legend>
-              <div className="backup-restore-radios">
-                <label>
-                  <input type="radio" name={`${fileId}-mode`} checked={asCopy} onChange={() => setAsCopy(true)} /> Comme copie
-                </label>
-                <label>
-                  <input type="radio" name={`${fileId}-mode`} checked={!asCopy} onChange={() => setAsCopy(false)} /> À l’identique
-                </label>
-              </div>
-              <p className="hint">
-                {asCopy
-                  ? 'Nouvel identifiant d’espace et nom distinct : la copie ne se confond pas avec l’espace d’origine s’il existe encore. Tout l’historique est conservé ; la restauration y est inscrite.'
-                  : 'Même identifiant que l’espace sauvegardé : pour reprendre un espace perdu ou sur un nouveau poste. Si l’original existe encore, les deux porteront le même identifiant.'}
-              </p>
-              {asCopy && (
-                <FormField label="Nom de la copie" htmlFor={nameId} required>
-                  <input id={nameId} value={name} maxLength={120} onChange={(e) => setName(e.target.value)} required />
-                </FormField>
-              )}
-            </fieldset>
+            <RestoreModeSection info={inspection} asCopy={asCopy} name={name} onMode={setAsCopy} onName={setName} />
             <FormField
               label="Dossier du nouvel espace"
               htmlFor={dirId}

@@ -184,6 +184,11 @@ export interface BackupInspection extends BackupInfo {
   /** Migrations connues de ce logiciel non encore appliquées dans l'archive (appliquées à l'ouverture). */
   migrationsToApply: string[];
   checks: string[];
+  /**
+   * Nombre de documents rangés dans le « Dossier des documents » partagé de l'entreprise (absents de l'archive) ; absent ou 0 :
+   * aucun. Avec eux, la sauvegarde ne se restaure pas « comme copie » : l'écran le dit avant la validation (P4G).
+   */
+  sharedDocuments?: number;
 }
 
 export interface RestoreResult {

@@ -112,6 +112,27 @@ describe('sauvegarde avec le dossier des documents réglé', () => {
   });
 });
 
+describe('inspection : prévenir avant la restauration (P4G, point D2 de P4E)', () => {
+  it('rend le nombre de documents rangés dans le dossier partagé', async () => {
+    await app.call('documents.generate', { projectId, templateId, title: 'Doc 1' });
+    await app.call('documents.generate', { projectId, templateId, title: 'Doc 2' });
+    const archive = join(env.root, 'partagee.zip');
+    await app.call('backup.create', { destination: archive });
+    const inspected = await app.call('backup.inspect', { path: archive });
+    // Même décompte que la phrase des vérifications (« N documents non inclus ») : celui du service.
+    expect(inspected.sharedDocuments).toBeGreaterThan(0);
+    expect(inspected.checks.join('\n')).toContain(`${inspected.sharedDocuments} document`);
+  });
+
+  it('ne rend aucun document partagé pour une sauvegarde dont les documents sont dans l’archive', async () => {
+    await app.call('documents.generate', { projectId, templateId, title: 'Doc' });
+    await app.call('documents.setFolder', { folderPath: null });
+    const archive = join(env.root, 'locale-inspectee.zip');
+    await app.call('backup.create', { destination: archive });
+    expect((await app.call('backup.inspect', { path: archive })).sharedDocuments ?? 0).toBe(0);
+  });
+});
+
 describe('sans dossier réglé, rien ne change', () => {
   it('un fichier de version manquant fait toujours échouer la sauvegarde', async () => {
     const g = await app.call('documents.generate', { projectId, templateId, title: 'Doc' });
