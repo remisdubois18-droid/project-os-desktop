@@ -1357,6 +1357,16 @@ async function realignWorkspaceInner(ctx: ModuleContext, serviceOf: (session: Wo
       // ligne présente) : retirés avant tout report — les dossiers propres de ce poste sont ensuite reportés depuis
       // l'ancienne copie ; reprises asynchrones (fichiers en lecture seule compris), copie jamais ouverte avant.
       let servedFilesDropped = await pruneServedCopyFiles(prep, ctx.app.modules);
+      // « Dossier des documents » réglé pour cet espace (D-44, défaut D1 de P4E) : le réglage décide de la lecture et de
+      // l'écriture des fichiers de documents ; la copie servie n'en recrée donc aucun dans l'espace local (ni copie qui
+      // vieillit en silence, ni réglage manquant masqué). Sans réglage, la copie locale reste servie comme avant.
+      if (ctx.app.settings.get().documentsFolders[session.info.id]) {
+        const servedDocuments = join(workspacePaths(prep).files, 'documents');
+        if (lstatSync(servedDocuments, { throwIfNoEntry: false })) {
+          await rmWithRetryAsync(servedDocuments);
+          servedFilesDropped += 1;
+        }
+      }
       // Sauvegardes automatiques (R-14) : jamais celles d'une copie servie — aucune archive n'en porte ; un point qui en
       // servirait donnerait celles d'un autre poste, montrées ici comme les siennes. Retirées (reprises asynchrones,
       // fichiers en lecture seule compris) avant le report de celles de ce poste (`planAutoBackups`).
