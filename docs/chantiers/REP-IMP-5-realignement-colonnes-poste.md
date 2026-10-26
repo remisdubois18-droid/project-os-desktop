@@ -31,6 +31,9 @@ REP-IMP-4 déclare `import_batches.stored_path` comme colonne **propre au poste*
 
 2026-10-26 — Fiche écrite par ORCH (moment A/B) après la fusion de REP-IMP-4 (1,44 $).
 
+2026-10-26 — Essais rouges : `it.fails` « point plus ancien : le réalignement… » converti en `it` (rouge : réouverture refusée) ; nouvel essai « point à jour » (Bob importe dans Alpha, perd Beta, réalignement : `stored_path` de son lot nul, rouge).
+2026-10-26 — Correctif dans `realign.ts` (étape 8 b) : `nullStationColumns` sur la copie préparée, puis report du `stored_path` d'origine des lignes présentes dont le fichier existe encore sur le poste (chemin sûr sous `files/`), sans écriture au journal ni envoi au point. Essais verts ; commande de la fiche : 69 fichiers verts, 755 essais, 5 `expected fail` préexistants ; `typecheck`, `lint:boundaries` conformes. Guide mis à jour. Une relecture de diff faite.
+
 ## Demandes au coordinateur
 
 (aucune pour l'instant)
