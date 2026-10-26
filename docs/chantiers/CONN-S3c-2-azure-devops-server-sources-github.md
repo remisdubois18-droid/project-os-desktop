@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/conn-s3c-2-azure-devops-server` (depuis `claude/scr-integration`, tête réelle au démarrage)
 - **UC** : UC-39
-- **État** : lancé le 2026-10-26 par ORCH (vague 31) ; **reprise de CONN-S3c** (clos le 2026-10-26 après l'étape 0, note fusionnée `21b5c3d8`)
+- **État** : étape 0 bis conclue « réalisable avec le moteur actuel », descripteur construit, testé sur serveur simulé seulement (2026-10-26) ; lancé par ORCH (vague 31) ; **reprise de CONN-S3c** (clos le 2026-10-26 après l'étape 0, note fusionnée `21b5c3d8`)
 - **Source** : décisions D-44 (connexion directe Azure DevOps Server) et D-45 (sites de documentation à autoriser par le propriétaire, **toujours refusés** par le proxy le 2026-10-26 au soir) ; note de faisabilité de `docs/chantiers/CONN-S3c-descripteur-azure-devops-server.md` ; `docs/chantiers/CONN-S2b-descripteur-redmine.md` (modèle)
 - **Estimation** [H] : 4 à 7 $ si réalisable avec le moteur actuel ; 1 à 2 $ si l'étape 0 bis conclut le contraire (arrêt, note de conception).
 
@@ -45,9 +45,37 @@ Pistes déjà établies par CONN-S3c (à confirmer) : il n'existe pas de liste d
 
 2026-10-26 — Fiche écrite par ORCH (moment A/B) : les sites de documentation restant refusés, reprise de CONN-S3c avec des sources publiques lisibles sur `raw.githubusercontent.com` (clients générés de Microsoft). Fonction `UC39.descripteur-azure-devops-server` déplacée de CONN-S3c à CONN-S3c-2 au registre.
 
+2026-10-26 — Base vérifiée : `git log -1` = 76f142c (= `origin/claude/scr-integration`, fiche présente ; la branche locale `claude/scr-integration` est en retard sur l'origine, ancêtre de la tête). `npm ci --ignore-scripts` exécuté.
+2026-10-26 — Étape 0 bis : lecture des clients publics (voir ci-dessous) ; conclusion « réalisable avec le moteur actuel ». Profil simulé et essai écrits d'abord, constatés rouges (module du descripteur absent), puis verts (14/14) après le descripteur, l'entrée de catalogue et les lignes d'index.
+2026-10-26 — Essais existants adaptés ; section du guide ; `typecheck`, `lint:boundaries`, `verifier-guide.mjs` verts.
+
+## Étape 0 bis — ce qui a été lu (2026-10-26, `raw.githubusercontent.com`)
+
+- `microsoft/azure-devops-rust-api`, branche `main` : `azure_devops_rust_api/src/wit/mod.rs` (l. 6290-6560 : `read_reporting_revisions_get` et `_post`) et `wit/models.rs` (`StreamedBatch`, `ReportingWorkItemRevisionsBatch`, `WorkItem`).
+- `microsoft/azure-devops-python-api`, branche `dev` : `azure-devops/azure/devops/v7_1/work_item_tracking/work_item_tracking_client.py` et `v7_0/…` (`read_reporting_revisions_get`, l. 1729 et 1598). `v5_1` et `v6_0` : 404 sur `dev`, **200 sur `master` mais non lus**.
+- `microsoft/azure-devops-go-api`, branche `dev` : `azuredevops/v7/workitemtracking/client.go` (`ReadReportingRevisionsGet`, l. 3083-3123).
+- `microsoft/azure-devops-mcp`, branche `main` : `src/tools/work-items.ts` (noms de champs ; identités).
+- Reprise de CONN-S3c : `microsoft/azure-devops-node-api` `master` (déjà lu alors).
+
+### Établi (lu)
+- (a) `GET {adresse}/{projet}/_apis/wit/reporting/workitemrevisions` (Rust : gabarit littéral ; Rust ne connaît que la forme avec projet) ; réponse `StreamedBatch` : `values`, `continuationToken`, `isLastBatch`, `nextLink` ; élément : `id`, `rev`, `fields` (table nom → valeur). Paramètres : `fields`, `types`, `continuationToken`, `includeLatestOnly`, `$maxPageSize`, `includeDeleted`, `includeIdentityRef`, `startDateTime`, `$expand`, `api-version`.
+- (b) Pagination par `continuationToken` (paramètre de requête, lu dans le corps). (c) Authentification : **[N]** — l'en-tête construit par les clients n'a pas été lu (gestion des jetons dans `azure_core`, `msrest`, etc. non lue) ; Basic avec le PAT comme mot de passe et un identifiant quelconque est l'hypothèse de CONN-S3c, essayée seulement sur le simulateur.
+- (d) Champs : `System.Title`, `System.State`, `System.WorkItemType`, `System.AssignedTo`, `System.CreatedBy`, `System.ChangedBy`, `System.Tags`, `System.AreaPath`, `System.IterationPath`, `System.TeamProject`, `System.Id`, `System.Parent`, `Microsoft.VSTS.Common.StackRank` (noms de référence cités par `azure-devops-mcp`).
+- (e) Versions envoyées par les clients pour cette ressource : `7.0` (Python `v7_0`), `7.1-preview.2` (Python `v7_1`, Go), `7.1-preview` (Rust, valeur par défaut). Le descripteur envoie `7.0` par défaut et propose un filtre « Version de l'API ».
+- Projet dans le chemin : exprimé par un **paramètre du chemin** du descripteur (`{project}`), obligatoire ; Python et Go le rendent facultatif (forme sans projet : modèle de route non lisible, [N]) : une connexion par projet.
+
+### [N] — non lu, non supposé
+- Ce que **fait un Azure DevOps Server sur site** de ces routes : aucune source lue ne porte le code du serveur ; l'équivalence adresse de collection (`…/tfs/Collection`) ↔ segment `{organisation}` du client Rust est une hypothèse.
+- Correspondance Server 2019/2020/2022 ↔ version d'API ; routes de `v5_1`/`v6_0` (non lues).
+- Forme de la dernière page (jeton conservé ou non avec `isLastBatch`) : le moteur s'arrête dans les deux cas (essayé, les deux sur le simulateur) ; coût : une page vide de plus quand le jeton reste.
+- Taille de page maximale de `$maxPageSize` ; droits propres au flux de rapport ; champs « rapportables » ; **noms des champs de dates** (non lus : aucune colonne de date) ; forme d'une valeur d'identité (`System.AssignedTo`) dans ce flux sans `includeIdentityRef` (lue comme chaîne ; le type de `values` est `Vec<String>` dans `models.rs` du client Rust, divergent de `WorkItem` du client Node : le client Rust généré est peu fiable sur ce point) ; comportement d'un identifiant Basic quelconque ; code HTTP d'une version d'API non prise en charge (le simulateur répond 400 par hypothèse).
+
+### Limites
+Testé sur serveur simulé seulement, jamais sur une instance réelle ; les essais existants `connectors-verification` et `connectors-contract` sont dans `tests/unit/` (la fiche les place sous `tests/integration/`, même nom).
+
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+(aucune)
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 
