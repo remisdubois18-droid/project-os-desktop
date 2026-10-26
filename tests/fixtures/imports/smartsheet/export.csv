@@ -1,0 +1,4 @@
+Task Name,Assigned To,Status,Start Date,End Date,Duration,% Complete,Predecessors,Comments
+Recueillir les besoins,Alex Durand,Complete,2026-09-01,2026-09-12,10d,100%,,Atelier tenu
+Rédiger le dossier,Sam Martin,In Progress,2026-09-15,2026-10-10,20d,50%,1,
+Valider avec la direction,Alex Durand,On Hold,2026-10-12,2026-10-20,7d,0%,2,Attente de disponibilité
