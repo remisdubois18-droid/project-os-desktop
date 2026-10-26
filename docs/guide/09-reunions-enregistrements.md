@@ -72,6 +72,16 @@ note non enregistrée d’un autre point n’est pas perdue. Le **minuteur** (**
 **Remettre à zéro**) mesure la durée du point ; il repart de zéro quand vous changez de point. Le point courant et le
 minuteur ne servent qu’à l’écran : rien n’en est enregistré dans la réunion.
 
+### Écran public (projection)
+
+**Projeter** (dans le bandeau de la console) ouvre une seconde fenêtre « Écran public » : sur un écran secondaire,
+en plein écran, s’il y en a un ; sinon dans une fenêtre ordinaire. Elle montre **seulement le titre du point courant
+et le chronomètre**, sur fond noir : jamais vos notes, ni le point suivant, ni une donnée du projet, et on n’y saisit
+rien. **Suivant** et **Précédent** y changent le titre. **Écran noir** (ou la touche **Espace** ou **Échap** dans la
+fenêtre publique) masque tout ; la même commande rétablit l’affichage. **Arrêter la projection** ferme la fenêtre ;
+elle se ferme aussi quand vous quittez l’étape « Tenue », changez de réunion, changez ou fermez l’espace, ou fermez la
+fenêtre principale. Le choix de l’écran et le plein écran physiques ne sont pas encore vérifiés sur un poste à deux écrans.
+
 ### Saisir un objet en séance
 
 Sous chaque point (et sous les notes générales), **Saisir un objet…** ouvre un formulaire : choisissez la **Nature de

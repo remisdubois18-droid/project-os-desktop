@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' ws://localhost:5173; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Écran public</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #000; color: #fff; font-family: system-ui, sans-serif; cursor: none; overflow: hidden; }
+      #public { height: 100%; display: grid; place-content: center; text-align: center; gap: 3vh; padding: 4vw; }
+      #public[data-noir='true'] > * { display: none; }
+      #titre { font-size: 6vw; font-weight: 650; line-height: 1.15; overflow-wrap: anywhere; }
+      #temps { font-size: 9vw; font-variant-numeric: tabular-nums; font-weight: 600; }
+    </style>
+  </head>
+  <body>
+    <main id="public" data-noir="true">
+      <div id="titre"></div>
+      <output id="temps" aria-live="off"></output>
+    </main>
+    <script type="module" src="./public.tsx"></script>
+  </body>
+</html>

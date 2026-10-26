@@ -73,6 +73,6 @@
 .meetings-console { display: grid; gap: 10px; }
 .meetings-console-bar { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); }
 .meetings-console-current { font-size: 1.15em; font-weight: 650; }
-.meetings-console-timer, .meetings-console-nav { display: flex; gap: 8px; align-items: center; }
+.meetings-console-timer, .meetings-console-nav, .meetings-console-public { display: flex; gap: 8px; align-items: center; }
 .meetings-console-time { font-variant-numeric: tabular-nums; font-size: 1.3em; font-weight: 600; min-width: 4.5ch; }
 .meetings-point[hidden] { display: none; }

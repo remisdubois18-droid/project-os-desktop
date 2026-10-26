@@ -1,5 +1,6 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
+import { fileURLToPath } from 'node:url';
 
 /**
  * Politique de contenu de l'application construite : la source du serveur de développement (`ws://localhost:5173`,
@@ -27,6 +28,8 @@ export default defineConfig({
     target: 'chrome130',
     // Application desktop chargée depuis le disque : un paquet unique est acceptable.
     chunkSizeWarningLimit: 3000,
+    // Seconde page d'entrée (SCR-E4) : l'écran public, distinct de l'interface (il n'importe pas `App`).
+    rollupOptions: { input: { index: fileURLToPath(new URL('src/renderer/index.html', import.meta.url)), public: fileURLToPath(new URL('src/renderer/public.html', import.meta.url)) } },
   },
   server: { port: 5173, strictPort: true },
 });

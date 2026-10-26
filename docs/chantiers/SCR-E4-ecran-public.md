@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/scr-e4-ecran-public` (depuis `claude/scr-integration` (tête `f752b543` ou plus récente))
 - **UC** : UC-30
-- **État** : lancé le 2026-10-26 par ORCH (vague 19)
+- **État** : réalisé et poussé le 2026-10-26 (essais ciblés verts ; écran physique et Windows non vérifiés) ; en attente d'intégration par ORCH
 - **Source** : décision D-42 du propriétaire ; `docs/revue/cadrages/CADRAGE_SEANCE-ECRAN2.md` et sa contre-revue `REVUE_SEANCE-ECRAN2.md` (session E4 corrigée, constats 1 à 5, 10 à 12)
 - **Estimation** [H] : 3 à 5 $.
 
@@ -30,9 +30,17 @@ Ajoute un « Écran public » de la séance. Bouton « Projeter » dans l'étape
 
 2026-10-26 — Fiche écrite par ORCH (moment A). D-42. E5a (essai pdf.js) et E5b (dérivation du PDF) tournent en parallèle sur d'autres fichiers ; E5c (diapositives) suivra E4, E5a et E5b.
 
+2026-10-26 — Base vérifiée : `origin/claude/scr-integration` = `9f4aadd`, fiche présente ; `npm ci`.
+2026-10-26 — Essai unitaire `tests/unit/public-screen.test.ts` écrit d'abord (rouge : module absent), puis `public-screen.ts` (relais, choix d'écran, garde) : 9 verts.
+2026-10-26 — `preload-public.ts` (seulement `onState`), `public.html` / `public.tsx` (sans `App`), second preload esbuild (`build.mjs`) et second `input` Vite (`vite.config.mts`).
+2026-10-26 — `main.ts` : fenêtre publique durcie (session `pos-public-screen` en mémoire, refus des permissions, sandbox, devTools coupés, pas de menu, navigation et ouverture refusées), garde `isMainWindowSender`, méthodes `publicScreen.open|update|close` servies par le principal avant le backend, fermeture avec la principale et au changement d'espace.
+2026-10-26 — `SessionConsole.tsx` / `meetings.css` : « Projeter », « Écran noir », « Arrêter la projection », envoi d'état par ancre de minuteur, fermeture au démontage.
+2026-10-26 — e2e `meetings-public-screen.spec.ts` : 2 passes vertes ; `meetings.spec.ts` et `scr-seance-compte-rendu.spec.ts` : 4 verts ; typecheck et `lint:boundaries` verts. Guide mis à jour.
+
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+- Les méthodes `publicScreen.*` passent par le canal d'appel existant (`pos:invoke`) et sont servies par le principal avant `backend.invoke` ; elles ne sont donc pas dans le contrat ni le catalogue de droits (aucun contrat backend, comme demandé). Si ORCH préfère un canal IPC dédié, il faudrait modifier `preload.ts` (hors fichiers attribués).
+- `public.html` reprend la politique de contenu de `index.html` (y compris la source de développement, retirée au build) parce que le greffon `productionCsp` de `vite.config.mts` échoue sinon ; la durcir (`connect-src 'none'`) demanderait d'adapter ce greffon.
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 
