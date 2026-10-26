@@ -46,8 +46,12 @@ export interface PlannedRow extends ImportRowPreview {
   statePath: string[];
   /** Phase à écrire (`undefined` = défaut du noyau à la création, inchangée en mise à jour). */
   phaseValue: string | null | undefined;
-  /** Libellé de provenance : fichier, ligne et référence d'origine. */
+  /** Libellé de provenance : fichier, ligne, référence et numéro de ticket d'origine. */
   sourceLabel: string;
+  /** Numéro de ticket de l'outil d'origine (cellule non vide de la colonne « Clé externe »), gardé dans la provenance à la création. */
+  externalKey: string | null;
+  /** Outil d'origine du fichier (clé du profil), gardé avec la clé ; `null` si non précisé. */
+  externalSource: string | null;
 }
 
 export interface Plan {
@@ -68,9 +72,12 @@ function isChoiceTarget(t: ImportTargetOption): boolean {
   return CHOICE_KINDS.has(t.kind) || t.fieldType === 'enum' || t.fieldType === 'multienum';
 }
 
+/** Clé externe comparée sans casse ni espaces de bord. */
+const normalizeKey = (key: string): string => key.trim().toUpperCase();
+
 export function buildPlan(input: PlanInput): Plan {
   const { table, def, type, settings } = input;
-  const targets = importTargets(def, type);
+  const targets = importTargets(def, type, { externalKey: true });
   const targetByKey = new Map(targets.map((t) => [t.key, t]));
   const suggested = suggestMapping(table.headers, targets);
   const problems: string[] = [];
@@ -136,6 +143,17 @@ export function buildPlan(input: PlanInput): Plan {
     const k = normalizeLabel(it.title);
     byTitle.set(k, [...(byTitle.get(k) ?? []), it]);
   }
+  // Clé externe (D-41) : seuls les objets de ce type, déjà lus par le compte (`existing`), qui en portent une. Une clé
+  // d'un autre outil (profil différent, quand les deux sont connus) ne rapproche rien.
+  const byExternal = new Map<string, Item[]>();
+  for (const it of typeItems) {
+    if (it.origin.kind !== 'import' || !it.origin.externalKey) continue;
+    if (settings.externalSource && it.origin.externalSource && it.origin.externalSource !== settings.externalSource) continue;
+    const k = normalizeKey(it.origin.externalKey);
+    byExternal.set(k, [...(byExternal.get(k) ?? []), it]);
+  }
+  const hasOtherKey = (it: Item, key: string): boolean =>
+    it.origin.kind === 'import' && !!it.origin.externalKey && normalizeKey(it.origin.externalKey) !== normalizeKey(key) && !(settings.externalSource && it.origin.externalSource && it.origin.externalSource !== settings.externalSource);
   const lookupRef = (ref: string) => {
     const it = byRef.get(ref.trim().toUpperCase());
     return it ? { id: it.id, typeKey: it.typeKey } : null;
@@ -147,6 +165,7 @@ export function buildPlan(input: PlanInput): Plan {
 
   const workflow = findWorkflow(def, type.key);
   const refSeen = new Map<string, number>(); // référence → première ligne
+  const keySeen = new Map<string, number>(); // clé externe → première ligne
   const titleSeen = new Map<string, { line: number; ref: string | null }>(); // titre → première ligne
   const claimed = new Map<string, number>(); // objet rapproché → ligne
 
@@ -163,6 +182,7 @@ export function buildPlan(input: PlanInput): Plan {
     const patch: FieldValues = {};
     let titleValue: string | null = null;
     let refValue: string | null = null;
+    let externalKey: string | null = null;
     let stateKey: string | null | undefined;
     let phaseValue: string | null | undefined;
 
@@ -172,6 +192,12 @@ export function buildPlan(input: PlanInput): Plan {
       const raw = r.cells[ci]!;
       const trimmed = raw.trim();
       const header = table.headers[ci]!;
+      // Clé externe : texte libre de l'outil d'origine, sans conversion (hors de la règle commune `readTargetCell`).
+      if (key === 'externalKey') {
+        externalKey = trimmed || null;
+        cells.push({ target: key, label: t.label, raw, display: trimmed });
+        return;
+      }
       // Lecture de la cellule : règle commune de l'import et des connecteurs (CH-31).
       const f = t.kind === 'field' ? type.fields.find((x) => `field:${x.key}` === key)! : undefined;
       const read = readTargetCell(t, f, raw, { valueMap: settings.valueMappings?.[key], lookupRef });
@@ -202,13 +228,19 @@ export function buildPlan(input: PlanInput): Plan {
     let ambiguous: ImportRowPreview['ambiguous'] = [];
     const rv = refValue as string | null;
     const tv = titleValue as string | null;
-    if (rv) {
+    const ek = externalKey as string | null;
+    const sameKey = ek ? (byExternal.get(normalizeKey(ek)) ?? []) : [];
+    // Clé externe d'abord ; plusieurs objets de même clé : aucun rapprochement par clé (jamais un choix au hasard).
+    if (sameKey.length === 1) match = { itemId: sameKey[0]!.id, ref: sameKey[0]!.ref, title: sameKey[0]!.title, by: 'external' };
+    else if (sameKey.length > 1) warn('duplicate_external_key', `${sameKey.length} objets portent déjà ce numéro de ticket (${sameKey.map((i) => i.ref).join(', ')}) : pas de rapprochement par numéro de ticket.`);
+    if (!match && rv) {
       const it = byRef.get(rv.toUpperCase());
       if (it && it.typeKey === type.key) match = { itemId: it.id, ref: it.ref, title: it.title, by: 'ref' };
       else if (it) warn('other_type_ref', `La référence « ${rv} » désigne un élément d’un autre type (${it.ref} « ${it.title} ») : pas de rapprochement par référence.`);
     }
     if (!match && tv) {
-      const same = byTitle.get(normalizeLabel(tv)) ?? [];
+      // Un objet qui porte le numéro de ticket d'un autre ticket n'est pas celui-ci, même sous le même titre.
+      const same = (byTitle.get(normalizeLabel(tv)) ?? []).filter((i) => !ek || !hasOtherKey(i, ek));
       if (same.length === 1) match = { itemId: same[0]!.id, ref: same[0]!.ref, title: same[0]!.title, by: 'title' };
       else if (same.length > 1) {
         ambiguous = same.map((i) => ({ itemId: i.id, ref: i.ref, title: i.title }));
@@ -228,6 +260,11 @@ export function buildPlan(input: PlanInput): Plan {
         duplicateOf = first;
         warn('duplicate_ref', `Doublon de la ligne ${first} (même référence).`);
       } else refSeen.set(normalizeLabel(rv), r.line);
+    }
+    if (ek) {
+      const first = keySeen.get(normalizeKey(ek));
+      if (first !== undefined) warn('duplicate_external_key', `Même numéro de ticket que la ligne ${first} : les deux lignes ne sont pas fusionnées, vérifiez qu’il ne s’agit pas d’un doublon.`);
+      else keySeen.set(normalizeKey(ek), r.line);
     }
     if (duplicateOf === null && tv) {
       const first = titleSeen.get(normalizeLabel(tv));
@@ -316,7 +353,7 @@ export function buildPlan(input: PlanInput): Plan {
       !!state &&
       findState(workflow, state.key)?.category === 'done';
     if (decisionTaken) warn('decision_taken', `Décision importée comme prise (statut « ${state!.label} ») : confirmation distincte demandée avant l’import.`);
-    const sourceLabel = `${input.fileName}, ligne ${r.line}${rv && !(match && match.by === 'ref') ? ` (référence d’origine « ${rv} »)` : ''}`;
+    const sourceLabel = `${input.fileName}, ligne ${r.line}${rv && !(match && match.by === 'ref') ? ` (référence d’origine « ${rv} »)` : ''}${ek ? ` (numéro de ticket « ${ek} »)` : ''}`;
     return {
       index,
       line: r.line,
@@ -340,6 +377,8 @@ export function buildPlan(input: PlanInput): Plan {
       statePath: path,
       phaseValue,
       sourceLabel,
+      externalKey: ek,
+      externalSource: ek ? (settings.externalSource ?? null) : null,
     };
   });
 
@@ -355,6 +394,6 @@ export function countStatuses(rows: { status: ImportRowPreview['status'] }[]): R
 
 /** Aperçu public d'une ligne planifiée (sans les données d'exécution). */
 export function toPreviewRow(r: PlannedRow): ImportRowPreview {
-  const { titleValue: _t, patch: _p, statePath: _s, phaseValue: _ph, sourceLabel: _l, ...preview } = r;
+  const { titleValue: _t, patch: _p, statePath: _s, phaseValue: _ph, sourceLabel: _l, externalKey: _k, externalSource: _o, ...preview } = r;
   return preview;
 }
