@@ -2,7 +2,7 @@
 
 Cas d’usage : UC-02, UC-03. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `a3cf35e`) |
+| Fonction | État (source : `STATUS.md`, commit `1cd89de0`) |
 |---|---|
 | Espace local, réouverture automatique, changement d’espace — UC-02 | Vérifié sous Linux (e2e `tranche1.spec.ts`) |
 | Espace ouvert sur un autre poste : reprise confirmée — UC-02 | Vérifié sous Linux (e2e `workspace-lock.spec.ts`) |

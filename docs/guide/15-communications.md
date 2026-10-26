@@ -2,7 +2,7 @@
 
 Cas d’usage : UC-23 à UC-25, UC-32. [Retour au sommaire](README.md)
 
-**État (source : `STATUS.md`, commit `a3cf35e`)** : livré par les chantiers COM-1a et COM-1b et reporté au tableau
+**État (source : `STATUS.md`, commit `1cd89de0`)** : livré par les chantiers COM-1a et COM-1b et reporté au tableau
 d’état du dépôt aux lignes UC-23 à UC-25 et UC-32 (rien n’est annoncé ici comme terminé). Preuves : essais unitaires
 et d’intégration ; parcours e2e `communications.spec.ts` sous Linux (presse-papiers lu côté principal) ; la réplication
 des modèles entre deux postes n’est prouvée qu’en intégration (essai à deux postes en processus, aucun e2e, aucun essai
