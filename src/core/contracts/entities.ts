@@ -277,7 +277,11 @@ export type Provenance =
       /** Appliquée par une politique (RC-01, RC-04) : politique ou accord ; `validatedBy` est alors le compte de l'opération. */
       policy?: string;
     }
-  | { kind: 'import'; importId: Id; sourceLabel: string }
+  /**
+   * `externalKey` / `externalSource` (facultatifs, D-41) : numéro de ticket de l'outil d'origine et clé de son profil ; absents
+   * d'un élément créé avant, ou à la main. Le poste importateur seul les garde (un lot d'import n'est pas répliqué).
+   */
+  | { kind: 'import'; importId: Id; sourceLabel: string; externalKey?: string; externalSource?: string }
   /** Synchronisation confirmée d'une connexion (UC-39) : connexion, synchronisation et source lisible (fichier, ligne). */
   | { kind: 'connector'; connectionId: Id; syncId: Id; sourceLabel: string };
 

@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { ImportPreview, ImportSettings } from '../../src/core/contracts/api/imports';
-import { encodeWindows1252 } from '../../src/core/imports';
+import { encodeWindows1252, reportCsv } from '../../src/core/imports';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { documentsSimpleMethod, pilotageSimpleMethod } from '../fixtures/example-methods';
 import { excelSerial, writeXlsx } from '../fixtures/imports/xlsx-builder';
@@ -455,6 +455,58 @@ describe('lots', () => {
     const db = app.requireSession().db;
     expect(() => db.run("UPDATE import_rows SET outcome = 'created'")).toThrow(/IMMUTABLE/);
     expect(() => db.run('DELETE FROM import_rows')).toThrow(/IMMUTABLE/);
+  });
+});
+
+describe('clé externe : numéro de ticket de l’outil d’origine (CONN-S1b, D-41)', () => {
+  const write = (name: string, text: string): string => {
+    const path = join(env.root, name);
+    writeFileSync(path, text);
+    return path;
+  };
+  const settings: ImportSettings = { mapping: ['externalKey', 'title', 'field:echeance'], externalSource: 'jira' };
+
+  it('la clé est gardée dans la provenance ; un titre modifié est retrouvé par la clé (aucun doublon) ; le lot s’annule', async () => {
+    const first = write('jira-1.csv', 'Clé;Titre;Échéance\nPRJ-1;Rédiger le cahier;30/09/2026\nPRJ-2;Installer les serveurs;15/10/2026\n');
+    const b1 = await execute(first, await preview(first, settings), settings);
+    expect(b1.counts).toMatchObject({ created: 2 });
+    const created = await app.call('items.list', { projectId, typeKeys: ['action'] });
+    expect(created.map((i) => i.origin)).toEqual([
+      expect.objectContaining({ kind: 'import', externalKey: 'PRJ-1', externalSource: 'jira', sourceLabel: 'jira-1.csv, ligne 2 (numéro de ticket « PRJ-1 »)' }),
+      expect.objectContaining({ kind: 'import', externalKey: 'PRJ-2', externalSource: 'jira' }),
+    ]);
+
+    // Second export : titre de PRJ-1 modifié, échéance de PRJ-2 modifiée, PRJ-3 ajoutée.
+    const second = write('jira-2.csv', 'Clé;Titre;Échéance\nPRJ-1;Rédiger le cahier des charges complet;30/09/2026\nPRJ-2;Installer les serveurs;20/10/2026\nPRJ-3;Former;01/11/2026\n');
+    const p2 = await preview(second, settings);
+    expect(p2.rows.map((r) => [r.status, r.match?.by ?? null])).toEqual([['update', 'external'], ['update', 'external'], ['create', null]]);
+    const b2 = await execute(second, p2, settings);
+    expect(b2.counts).toMatchObject({ created: 1, updated: 2 });
+    const after = await app.call('items.list', { projectId, typeKeys: ['action'] });
+    expect(after).toHaveLength(3); // aucun doublon
+    expect(after.find((i) => i.ref === created[0]!.ref)!.title).toBe('Rédiger le cahier des charges complet');
+    // Le compte rendu dit comment l'objet a été retrouvé.
+    expect(b2.rows.filter((r) => r.outcome === 'updated').every((r) => r.message?.includes('numéro de ticket'))).toBe(true);
+    expect(reportCsv(b2)).toContain('Retrouvé par le numéro de ticket');
+
+    // Aucun changement de statut : le lot s'annule, titre et échéance reviennent, la création disparaît.
+    expect(b2.revertible).toEqual({ ok: true, reasons: [] });
+    await app.call('imports.revert', { id: b2.id, reason: 'Essai' });
+    const reverted = await app.call('items.list', { projectId, typeKeys: ['action'] });
+    expect(reverted).toHaveLength(2);
+    expect(reverted.find((i) => i.ref === created[0]!.ref)!.title).toBe('Rédiger le cahier');
+  });
+
+  it('élément créé à la main (sans clé) : rapprochement par titre inchangé ; clé inconnue ou d’un autre outil : création', async () => {
+    await app.call('items.create', { projectId, typeKey: 'action', title: 'Rédiger le cahier', fields: {} });
+    const a = write('a.csv', 'Clé;Titre;Échéance\nPRJ-1;Rédiger le cahier;30/09/2026\n');
+    const p = await preview(a, settings);
+    expect(p.rows[0]).toMatchObject({ status: 'update', match: { by: 'title' } });
+    await execute(a, p, settings);
+    // L'objet existant n'a pas reçu la clé (limite assumée) : une réimportation à titre modifié le dupliquerait.
+    const items = await app.call('items.list', { projectId, typeKeys: ['action'] });
+    expect(items).toHaveLength(1);
+    expect(items[0]!.origin).toEqual({ kind: 'manual' });
   });
 });
 

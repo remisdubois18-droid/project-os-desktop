@@ -180,15 +180,15 @@ export function ToolProfileBar({ preview, settings, busy, onApply }: { preview: 
     if (applied.valueMappings.state) valueMappings.state = { ...(valueMappings.state ?? {}), ...applied.valueMappings.state };
     setUnrecognized(applied.unrecognized);
     setNotice(`Profil « ${profile.label} » appliqué : ${applied.mapping.filter(Boolean).length} colonne(s) reconnue(s) sur ${applied.mapping.length}.`);
-    onApply({ ...settings, mapping: applied.mapping, ...(Object.keys(valueMappings).length ? { valueMappings } : {}) });
+    onApply({ ...settings, mapping: applied.mapping, ...(applied.mapping.includes('externalKey') ? { externalSource: applied.source } : {}), ...(Object.keys(valueMappings).length ? { valueMappings } : {}) });
   };
   return (
     <div className="imports-saved" data-imports="profil-outil">
       <h3>Profil d’outil</h3>
       <p className="small muted">
         Propose les destinations des colonnes d’un export de cet outil (essayé sur fichier fabriqué : les noms de colonnes sont à confirmer sur un export réel). Rien n’est renvoyé à l’outil. Le
-        rapprochement avec les éléments existants se fait par la référence ProjectOS (colonne « Référence ProjectOS ») ou par le titre : un titre modifié crée un doublon, annulable par lot. Le numéro de
-        ticket de l’outil n’est pas encore utilisé pour le rapprochement.
+        rapprochement avec les éléments existants se fait d’abord par le numéro de ticket de l’outil (« Clé externe »), puis par la référence ProjectOS (colonne « Référence ProjectOS »), puis par le titre.
+        Le numéro de ticket n’est connu que des éléments importés avec lui, sur ce poste : pour un élément créé avant, ou à la main, un titre modifié crée un doublon, annulable par lot.
       </p>
       <div className="imports-saved-row">
         <label htmlFor="imports-profile-choice">Profil d’outil</label>
