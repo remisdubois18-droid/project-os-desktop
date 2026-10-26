@@ -40,6 +40,8 @@
 
 2026-10-26 — Reprise, étape 4 : vérifications ciblées (voir « Résultat de la reprise »), documentation (guide, CONTRACTS), relecture adversariale de mon diff, commit et push.
 
+2026-10-26 — REP-IMP-3 (durcissement après la revue adversariale) : lignes non appliquées comptées au rejeu, plan journalisé minimal, borne mesurée sur l'opération journalisée, heures communes ; voir `docs/chantiers/REP-IMP-3-durcissement-replication.md`. La limite « `deleted_at` diffère d'1 ms entre postes » est levée.
+
 ## Étape 0 — conception (2026-10-26, sans modification du code produit)
 
 **Vérifié dans le code** (lu, non rejoué) :

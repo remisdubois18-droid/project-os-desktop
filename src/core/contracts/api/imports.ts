@@ -113,13 +113,19 @@ const savedMappingParams = z.strictObject({
   delimiter: z.enum(IMPORT_DELIMITERS).optional(),
 });
 
+/**
+ * Bornes de `imports.apply` (REP-IMP-3, E) : l'aperçu refuse la ligne qui les dépasserait, de sorte qu'un plan accepté à
+ * l'aperçu est toujours journalisable (sinon « Paramètres invalides pour la méthode de journalisation » en équipe).
+ */
+export const IMPORT_APPLY_LIMITS = { externalKey: 500, sourceLabel: 2000, message: 20_000 } as const;
+
 /** Ligne d'un lot à appliquer : résultat à consigner et, pour une ligne écrite, ce que l'écriture doit contenir. */
 const applyRowSchema = z.strictObject({
   index: z.number().int().min(0).max(IMPORT_MAX_ROWS),
   line: z.number().int().min(1).max(10_000_000),
   outcome: z.enum(['created', 'updated', 'unchanged', 'skipped', 'error']),
   title: z.string().max(2000),
-  message: z.string().max(20_000).nullable(),
+  message: z.string().max(IMPORT_APPLY_LIMITS.message).nullable(),
   /** Objet rapproché ou mis à jour (lignes `updated`, `unchanged`) ; absent pour une création (créé par l'application). */
   itemId: idSchema.nullable(),
   itemRef: z.string().max(64).nullable(),
@@ -131,8 +137,8 @@ const applyRowSchema = z.strictObject({
       /** États successifs à parcourir par le workflow après l'écriture (vide : aucun changement de statut). */
       steps: z.array(z.string().max(120)).max(100),
       phase: z.string().max(120).nullable().optional(),
-      sourceLabel: z.string().max(2000),
-      externalKey: z.string().max(500).nullable(),
+      sourceLabel: z.string().max(IMPORT_APPLY_LIMITS.sourceLabel),
+      externalKey: z.string().max(IMPORT_APPLY_LIMITS.externalKey).nullable(),
       externalSource: z.string().max(80).nullable(),
       /** Mise à jour : révision de l'objet attendue (celle de l'aperçu confirmé) ; `null` pour une création. */
       rev: z.number().int().min(0).nullable(),
