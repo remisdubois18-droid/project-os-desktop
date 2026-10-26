@@ -5,6 +5,11 @@ import { spawnSync } from 'node:child_process';
 import { chmodSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { assurerElectron } from './ensure-electron.mjs';
+
+// Binaire d'Electron préparé avant tout (une fois par passage) : sinon le premier essai le télécharge en plein test.
+const codeElectron = assurerElectron();
+if (codeElectron !== 0) process.exit(codeElectron);
 
 const runTmp = mkdtempSync(join(tmpdir(), 'pos-e2e-run-'));
 // Droits de /tmp (inscriptible par tous, suppression réservée au propriétaire) : le parcours non root
