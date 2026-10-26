@@ -120,6 +120,37 @@ export async function previewPdf(d: DocumentService, store: PreviewStore, p: Api
   return { path: target, version: v.version, converter: converter.title };
 }
 
+/**
+ * Port de conversion ouvert au module des réunions (D-42, SCR-E5b ; exception nominative de `check-boundaries.mjs`) : PDF
+ * dérivé d'un fichier de la famille « présentation » (pièce jointe de réunion, qui n'est pas un document), écrit dans le
+ * dossier privé `store`. Rien n'est gardé ni synchronisé ; sans convertisseur pour les présentations : `UNSUPPORTED`.
+ */
+export async function deriveSlideDeckPdf(store: PreviewStore, source: { path: string; fileName: string; key: string }): Promise<{ path: string; converter: string }> {
+  const what = 'Diapositives';
+  if (converterFamilyOf(source.fileName) !== 'presentation') {
+    throw new PosError('UNSUPPORTED', `${what} : « ${source.fileName} » n’est pas une présentation que le convertisseur sait rendre en PDF.`, { fileName: source.fileName });
+  }
+  if ((regularFileSize(source.path) ?? 0) > READ_TOOL_MAX_BYTES) throw previewTooLarge(source.fileName);
+  let converter: { path: string; title: string };
+  try {
+    converter = await requireConverter('presentation', what);
+  } catch (e) {
+    if (e instanceof PosError && e.code === 'UNSUPPORTED') {
+      throw new PosError('UNSUPPORTED', `Ce poste n’a pas le convertisseur facultatif (LibreOffice) pour afficher les diapositives de « ${source.fileName} » ; ouvrez le fichier PowerPoint joint.`, e.details);
+    }
+    throw e;
+  }
+  let pdf: Buffer;
+  try {
+    pdf = await convertFile(converter.path, source.path, 'pdf', what);
+  } catch (e) {
+    if (isToolCapacityError(e)) throw previewTooLarge(source.fileName);
+    throw e;
+  }
+  if (pdf.subarray(0, 5).toString('latin1') !== '%PDF-') throw new PosError('VALIDATION', `${what} : le convertisseur a produit un fichier qui n’est pas un PDF ; il n’a pas été gardé.`);
+  return { path: store.write(`diapositives-${source.key}.pdf`, pdf), converter: converter.title };
+}
+
 /** Formats binaires anciens (FMT-5) : format OOXML produit par la conversion, filtre de LibreOffice. */
 export const LEGACY_FORMATS: Record<string, { ext: 'docx' | 'xlsx' | 'pptx'; filter: string }> = {
   '.doc': { ext: 'docx', filter: 'docx:MS Word 2007 XML' },
