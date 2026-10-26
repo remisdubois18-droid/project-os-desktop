@@ -781,6 +781,9 @@ describe('R-8 : identité, workflow, garde manuelle, secret', () => {
     const probe = JSON.stringify(await probeRest(readContext()));
     for (const text of [read, probe]) {
       expect(text).toMatch(/accès refusé par l’outil \(401\)/);
+      expect(text).toContain('accès par API non activé côté outil');
+      expect(text).toContain('demandez à l’administrateur de l’outil');
+      expect(text).toContain('rien n’est conclu ni écrit');
       expect(text).not.toContain(TOKEN);
       expect(text).not.toMatch(/bearer|authorization/i);
     }

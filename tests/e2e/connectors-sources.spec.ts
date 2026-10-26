@@ -43,14 +43,11 @@ test('parcours Redmine de bout en bout (UC-39)', async () => {
     // Création d'une source Redmine : adresse de l'instance, jeton, correspondances proposées d'office.
     await page.getByLabel('Nom de la connexion').fill('Demandes Redmine');
     await page.getByLabel('Depuis un outil').click();
-    // Le sous-formulaire de la source s'affiche ; l'état coché du bouton n'est pas vérifié (ConnectionForm.tsx:277, demande au coordinateur).
+    // Le sous-formulaire de la source s'affiche, un seul bouton de transport est coché, et l'aide de l'adresse vient du descripteur.
+    await expect(page.getByLabel('Sur un serveur WebDAV (dont Nextcloud)')).not.toBeChecked();
     await expect(page.getByText('Depuis un outil : Redmine : demandes')).toBeVisible();
     await expect(page.getByText('Lecture seule : rien n’est jamais écrit dans l’outil.')).toBeVisible();
     await page.getByLabel('Adresse de base de l’outil (API)').fill(redmine.url);
-    // Redmine n'a aucun paramètre obligatoire : le sous-formulaire n'enregistre les valeurs de la source qu'à la première saisie
-    // (RestSourceForm.tsx, demande au coordinateur) ; on touche donc un filtre facultatif, puis on le vide.
-    await page.getByLabel('Projet Redmine (identifiant) (filtre facultatif)').fill('x');
-    await page.getByLabel('Projet Redmine (identifiant) (filtre facultatif)').fill('');
     await page.getByLabel('Authentification').selectOption('bearer');
     await page.getByLabel('Liaison non chiffrée (http) vers un autre poste acceptée').check().catch(() => undefined);
     for (const label of ['Description', 'Début', 'Échéance', 'Priorité', 'Responsable', 'Statut']) await page.getByLabel(`Synchroniser « ${label} »`).uncheck();
