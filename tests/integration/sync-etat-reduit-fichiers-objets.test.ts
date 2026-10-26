@@ -80,6 +80,11 @@ function app(name: string, modules?: BackendModule[]): BackendApp {
 function olderPointModules(): BackendModule[] {
   return BACKEND_MODULES.map((m) => {
     const { objectFileDirs: _ignored, ...rest } = m;
+    // REP-IMP-4 : un point d'avant ne connaît ni le dossier propre au poste des imports ni la colonne `stored_path` propre au poste.
+    if (m.id === 'imports' && m.replication) {
+      const { stationFileDirs: _dirs, stationColumns: _cols, ...older } = m.replication;
+      return { ...rest, replication: older };
+    }
     if (m.id !== 'connectors' || !m.replication) return rest;
     return { ...rest, replication: { ...m.replication, stationFileDirs: (m.replication.stationFileDirs ?? []).filter((d) => d !== 'connectors') } };
   });
@@ -312,7 +317,9 @@ describe('T1 sync-documents — fichiers des objets hors portée (R-48 b)', () =
       expect(auditFiles(servedDir, servedDb, alphaOnly, [SECRET_BETA, IMPORT_BETA, ECHANGE_A, PIECE_BETA])).toEqual([]);
       expect(servedFiles.some((f) => f.startsWith(`files/documents/${s.docAlpha}/versions/v1-`))).toBe(true);
       expect(servedFiles.some((f) => f.startsWith(`files/documents/modeles/${s.template}/`))).toBe(true);
-      expect(servedFiles.some((f) => f.startsWith(`files/imports/${s.batchAlpha}/`))).toBe(true);
+      // REP-IMP-4 : le fichier source d'un lot ne quitte jamais le poste importateur, même celui d'un projet lu (dossier propre au poste).
+      expect(servedFiles.filter((f) => f.startsWith('files/imports/'))).toEqual([]);
+      expect(servedDb.all<{ stored_path: string | null }>('SELECT stored_path FROM import_batches WHERE id = ?', s.batchAlpha)).toEqual([{ stored_path: null }]);
     } finally {
       servedDb.close();
     }
@@ -332,7 +339,7 @@ describe('T1 sync-documents — fichiers des objets hors portée (R-48 b)', () =
     expect(existsSync(join(s.wsB, ...docA.versions[0]!.relativePath.split('/')))).toBe(true);
     expect(readFileSync(join(s.wsB, ...docA.versions[0]!.relativePath.split('/')), 'utf8')).toBe('contenu alpha v1');
     expect(existsSync(join(s.wsB, 'files', 'documents', 'modeles', s.template))).toBe(true);
-    expect(existsSync(join(s.wsB, 'files', 'imports', s.batchAlpha))).toBe(true);
+    expect(existsSync(join(s.wsB, 'files', 'imports'))).toBe(false);
 
     // 3. Le point lui-même a gardé les fichiers de Beta (l'état réduit n'existe que pour l'état servi), mais pas
     //    les copies d'échange de A (données propres au poste, retirées au premier démarrage).
@@ -349,7 +356,7 @@ describe('T1 sync-documents — fichiers des objets hors portée (R-48 b)', () =
     const dbB = () => s.b.requireSession().db;
     // Bob lit Beta à la jonction : ses fichiers sont là (précondition), l'orphelin de la réunion de Beta compris.
     expect(existsSync(join(s.wsB, 'files', 'documents', s.docBeta))).toBe(true);
-    expect(existsSync(join(s.wsB, 'files', 'imports', s.batchBeta))).toBe(true);
+    expect(existsSync(join(s.wsB, 'files', 'imports', s.batchBeta)), 'REP-IMP-4 : le fichier source ne voyage jamais').toBe(false);
     expect(existsSync(join(s.wsB, ...s.orphanBeta.split('/')))).toBe(true);
     // Copie d'échange propre au poste de Bob, sur Alpha (gardée par le réalignement).
     const connB = await connectorWithCopy(s.b, s.root, s.alpha, 'B', 'ECHANGE DU POSTE B');
@@ -382,7 +389,7 @@ describe('T1 sync-documents — fichiers des objets hors portée (R-48 b)', () =
     expect(filesOf(s.wsB).filter((f) => readFileSync(join(s.wsB, f)).toString('latin1').includes(ECHANGE_BETA_B))).toEqual([]);
     // Alpha gardé ; copies d'échange de Bob gardées (dossier propre au poste, reporté).
     expect(existsSync(join(s.wsB, 'files', 'documents', s.docAlpha))).toBe(true);
-    expect(existsSync(join(s.wsB, 'files', 'imports', s.batchAlpha))).toBe(true);
+    expect(existsSync(join(s.wsB, 'files', 'imports', s.batchAlpha)), 'REP-IMP-4 : le fichier source ne voyage jamais').toBe(false);
     expect(existsSync(join(s.wsB, 'files', 'documents', 'modeles', s.template))).toBe(true);
     expect(readdirSync(join(s.wsB, 'files', 'connectors', connB)).length).toBeGreaterThan(0);
   });
@@ -401,7 +408,7 @@ describe('T1 sync-documents — fichiers des objets hors portée (R-48 b)', () =
     const docB = (await s.b.call('documents.get', { documentId: s.docBeta })) as { versions: { relativePath: string }[] };
     expect(docB.versions).toHaveLength(1);
     expect(readFileSync(join(s.wsB, ...docB.versions[0]!.relativePath.split('/')), 'utf8')).toBe(SECRET_BETA);
-    expect(existsSync(join(s.wsB, 'files', 'imports', s.batchBeta))).toBe(true);
+    expect(existsSync(join(s.wsB, 'files', 'imports', s.batchBeta)), 'REP-IMP-4 : le fichier source ne voyage jamais').toBe(false);
     expect(auditFiles(s.wsB, dbB(), new Set([s.alpha, s.beta]), [ECHANGE_A])).toEqual([]);
     expect(existsSync(join(s.wsB, 'files', 'connectors'))).toBe(false);
     // Projet lu : le dossier de la réunion de Beta suit sa ligne (l'orphelin d'un projet lu n'est pas hors portée).
@@ -427,8 +434,16 @@ describe('T1 sync-documents — fichiers des objets hors portée (R-48 b)', () =
     expect(existsSync(join(wsL, 'files', 'meetings', s.meetingBeta))).toBe(false);
     expect(existsSync(join(wsL, 'files', 'documents', s.docAlpha))).toBe(true);
     expect(existsSync(join(wsL, 'files', 'documents', 'modeles', s.template))).toBe(true);
-    expect(existsSync(join(wsL, 'files', 'imports', s.batchAlpha))).toBe(true);
+    expect(existsSync(join(wsL, 'files', 'imports')), 'REP-IMP-4 : le poste retire lui-même le fichier source servi par un point d\u2019avant').toBe(false);
+    expect(l.requireSession().db.all('SELECT stored_path FROM import_batches WHERE stored_path IS NOT NULL')).toEqual([]);
+  });
 
+  // REP-IMP-4, demande au coordinateur 1 (hors attribution : `realign.ts`) : le réalignement ne remet pas `stored_path` à NULL
+  // dans la copie préparée ; face à un point d'avant qui sert encore la colonne renseignée (le dossier, lui, est retiré comme
+  // dossier propre au poste), l'espace ne se rouvre pas (« fichier conservé référencé par la base absent », données
+  // d'origine conservées). `it.fails` : devient rouge le jour où `realign.ts` appelle `nullStationColumns` ; le convertir en `it`.
+  it.fails('point plus ancien : le réalignement du poste ne laisse pas un fichier source servi par le point désigné par la base', async () => {
+    const s = await chain({ bobReadsBeta: true, olderPoint: true });
     // Réalignement de Bob après la perte de Beta : la copie servie (fichiers de Beta, copies de A) est nettoyée par le
     // poste avant le report ; ses propres copies d'échange sont reportées ; le bilan le dit.
     const connB = await connectorWithCopy(s.b, s.root, s.alpha, 'B', 'ECHANGE DU POSTE B');

@@ -297,6 +297,14 @@ export interface ReplicationDeclaration {
    * (`files/connectors/<connexion>/`), ou par sa réunion ; une entrée non résolue est reportée.
    */
   stationFileDirs?: readonly string[];
+  /**
+   * Colonnes **propres au poste** d'une table qui voyage (REP-IMP-4, I) : leur valeur désigne un fichier d'un dossier
+   * `stationFileDirs`, qui ne quitte jamais le poste. `sync` les remet à NULL dans la **copie** de préparation (état
+   * initial chargé par le point, espace rejoint, état réduit servi), jamais dans l'espace d'origine ; ainsi la ligne
+   * voyage sans désigner un fichier absent (contrôle d'intégrité). Colonne acceptant NULL, table sans déclencheur
+   * `BEFORE UPDATE` ; noms : identifiants SQL simples.
+   */
+  stationColumns?: readonly { table: string; column: string }[];
   uncapturedMethods?: readonly string[];
   externalMethods?: readonly string[];
   /**
