@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/p4e-dossier-copie-realignement` (depuis `claude/scr-integration`, tête réelle au démarrage)
 - **UC** : UC-25, UC-42
-- **État** : lancé le 2026-10-26 par ORCH (vague 22)
+- **État** : livré et poussé le 2026-10-26 (essai vert avec 1 défaut connu `it.fails` ; guide complété ; 2 demandes au coordinateur)
 - **Source** : décision D-44 (propriétaire, 2026-10-26 : « garder le refus et faire l'essai ») ; `docs/chantiers/P4B-dossier-partage.md` (points ouverts O2 et O3)
 - **Estimation** [H] : 1,5 à 3 $.
 
@@ -28,10 +28,16 @@ Deux points ouverts de P4B, **sans changement de comportement du produit** :
 ## Journal
 
 2026-10-26 — Fiche écrite par ORCH (moment A/B), sur validation du propriétaire (D-44). Parallèle à tous les autres chantiers de la vague (fichiers disjoints).
+2026-10-26 — P4E, lecture : fiches P4B/P4C, `documents-dossier-poste-neuf.test.ts`, `sync-realign.test.ts` (montage point + deux postes), `folder.ts`, `station-folder.ts`, `manager.ts`. Base `7086fbb` = tête de `claude/scr-integration`.
+2026-10-26 — P4E, essai écrit d'abord (`tests/integration/dossier-partage-realignement.test.ts`) : montage A (administrateur) / point / B (Noor, Alpha+Beta, un document par projet) ; B règle le dossier partagé, perd Beta, `syncNow` → réalignement. Constaté : réglage conservé, document d'Alpha relu dans le dossier avant/après (même chemin, mêmes octets, intact), document de Beta illisible pour Noor mais fichiers du dossier intacts, dossiers de préparation absents. Écart constaté : copie locale de documents recréée (D1) → essai `it.fails`. Réglage manquant : refus d'intégrité (voir information) puis réouverture avec le dossier : vert.
+2026-10-26 — P4E, O2 : lecture de `RestoreBackupDialog.tsx` et `archive.ts` l. 939-941 : constat consigné (D2), écran non touché. Guide 08 : deux phrases ajoutées dans la limite « sauvegarde » du Dossier des documents.
+2026-10-26 — P4E, vérifications : `npm run typecheck` et `lint:boundaries` conformes ; essais voisins verts (`documents-dossier-*`, `sync-realign*`, `backup-dossier-documents`, le nouvel essai) : 7 fichiers, 51 verts + 1 défaut connu attendu. Relecture adversariale du diff faite.
 
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+- **D1 — défaut connu (sync, hors mission : non corrigé)** : après un réalignement, la copie du poste **recrée `files/documents/**`** dans l'espace local pour le projet gardé (documents et modèles), même avec un « Dossier des documents » réglé et même si la copie locale avait été retirée avant. Cause établie : le point sert l'état réduit avec les fichiers de documents de son propre espace (le point garde ses documents en local ; P4B limite « copie locale inutilisée »). Effets : (a) lecture inchangée (le réglage décide) ; (b) la copie parasite est sauvegardée et vieillit en silence ; (c) elle masque un réglage manquant : l'espace s'ouvre sur elle sans rien dire. Trace : `it.fails` « défaut connu : aucune copie locale de document ne réapparaît… » dans `tests/integration/dossier-partage-realignement.test.ts`. Correction proposée : dans la préparation du réalignement (`sync/realign`), ne pas reporter ni servir `files/documents/**` pour un poste dont le réglage `documentsFolders[idEspace]` est posé (comme `skipDocuments` de `integrity.ts`). Le jour où elle est faite, l'essai devient vert sous `it.fails` : le passer en `it`.
+- **D2 — écran de restauration (O2) : n'avertit pas avant coup (`RestoreBackupDialog.tsx`, non attribué, non touché)** : le message du service s'affiche tel quel (bandeau « Restauration impossible » + texte complet, `ErrorBanner`), mais seulement **après** la validation : « Comme copie » est le mode présélectionné, et `backup.inspect` ne dit pas que les documents sont dans le dossier partagé (`BackupInspection` n'a aucun champ). Proposition : champ facultatif `sharedDocuments` dans `BackupInspection` (contrat `backup.ts`, `archive.ts`) puis, dans l'écran, présélectionner « À l'identique » et afficher la phrase du refus à côté de « Comme copie » quand il est non nul.
+- Information (sans demande) : après réalignement sans réglage ni copie locale, l'ouverture est refusée par l'intégrité (`WORKSPACE_INVALID`, `missing_file`, `document_versions`, chemin sous `files/documents/`) ; le texte ne nomme pas le réglage, mais c'est le signal sur lequel l'accueil (P4D) demande le dossier ; rouvrir avec `documentsFolderPath` fonctionne (essai).
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 
