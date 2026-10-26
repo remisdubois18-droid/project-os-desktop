@@ -4,8 +4,9 @@
  * `descriptors/<id>.ts` par descripteur), une tranche à la fois. Un descripteur n'est offert que si une entrée **activable** du catalogue porte son identifiant
  * et sa version (`descriptor-source.ts` côté service, `source-choice.ts` côté écran).
  */
-export const PROVIDED_DESCRIPTORS: readonly RestSourceDescriptor[] = [REDMINE_DESCRIPTOR, GITLAB_DESCRIPTOR];
+export const PROVIDED_DESCRIPTORS: readonly RestSourceDescriptor[] = [REDMINE_DESCRIPTOR, GITLAB_DESCRIPTOR, OPENPROJECT_DESCRIPTOR];
 
 import type { RestSourceDescriptor } from '../descriptor';
 import { REDMINE_DESCRIPTOR } from './redmine';
 import { GITLAB_DESCRIPTOR } from './gitlab';
+import { OPENPROJECT_DESCRIPTOR } from './openproject';
