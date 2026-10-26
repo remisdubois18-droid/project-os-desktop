@@ -2,11 +2,13 @@
  * Console de séance (UC-30) : le point courant et le suivant, un minuteur et Précédent / Suivant, dans l'étape
  * « Tenue » de la même fenêtre. Le point courant et le minuteur sont un état local de l'écran : aucune donnée
  * n'est enregistrée par la console. Les notes du point et les accès « Saisir un objet… » / « Proposer… » sont ceux
- * du point courant, fournis par l'appelant.
+ * du point courant, fournis par l'appelant. « Projeter » ouvre l'écran public (SCR-E4) : la console n'envoie au
+ * processus principal que le titre du point, l'état du minuteur et l'écran noir — jamais de notes ni de point suivant.
  */
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { AgendaPoint } from '../../../core/contracts/api/meetings';
 import { Button } from '../../components/ui';
+import type { AppEventName } from '../../../core/contracts/bridge';
 
 /** Durée écoulée en « mm:ss » (« h:mm:ss » au-delà d'une heure). */
 export function formatElapsed(totalSeconds: number): string {
@@ -33,6 +35,32 @@ export function SessionConsole({ points, children }: { points: AgendaPoint[]; ch
     return () => clearInterval(t);
   }, [running]);
 
+  // Écran public : le principal est l'unique relais ; la fenêtre publique calcule son chronomètre depuis l'ancre.
+  const [anchor, setAnchor] = useState({ base: 0, at: Date.now() });
+  const [projecting, setProjecting] = useState(false);
+  const [noir, setNoir] = useState(false);
+  const projectingRef = useRef(false);
+  projectingRef.current = projecting;
+  const title = points[currentIndex(points, currentId)]?.title ?? '';
+  const publicState = { titre: title, minuteur: { enMarche: running, secondesDeBase: anchor.base, horodatage: anchor.at }, noir };
+  const callPublic = (method: string, params?: unknown) => {
+    window.projectOs?.invoke(method, params).catch(() => undefined);
+  };
+  useEffect(() => {
+    const off = window.projectOs?.on('publicScreen.state' as AppEventName, ((p: { ouvert: boolean; noir: boolean }) => {
+      setProjecting(p.ouvert);
+      setNoir(p.noir);
+    }) as never);
+    return () => {
+      off?.();
+      // Quitter l'étape « Tenue » ou changer de réunion ferme l'écran public.
+      if (projectingRef.current) callPublic('publicScreen.close');
+    };
+  }, []);
+  useEffect(() => {
+    if (projecting) callPublic('publicScreen.update', publicState);
+  }, [projecting, title, running, anchor, noir]);
+
   if (points.length === 0) {
     return <p className="muted">L’ordre du jour est vide : ajoutez des points dans l’étape « Préparation ».</p>;
   }
@@ -42,6 +70,7 @@ export function SessionConsole({ points, children }: { points: AgendaPoint[]; ch
   const go = (to: number) => {
     setCurrentId(points[to]!.id);
     setSeconds(0);
+    setAnchor({ base: 0, at: Date.now() });
   };
   return (
     <div className="meetings-console" data-console>
@@ -61,12 +90,28 @@ export function SessionConsole({ points, children }: { points: AgendaPoint[]; ch
           <output className="meetings-console-time" aria-live="off">
             {formatElapsed(seconds)}
           </output>
-          <Button size="sm" onClick={() => setRunning(!running)} aria-pressed={running}>
+          <Button size="sm" onClick={() => { setAnchor({ base: seconds, at: Date.now() }); setRunning(!running); }} aria-pressed={running}>
             {running ? 'Pause' : seconds > 0 ? 'Reprendre' : 'Démarrer'}
           </Button>
-          <Button size="sm" variant="ghost" disabled={seconds === 0} onClick={() => { setRunning(false); setSeconds(0); }}>
+          <Button size="sm" variant="ghost" disabled={seconds === 0} onClick={() => { setRunning(false); setSeconds(0); setAnchor({ base: 0, at: Date.now() }); }}>
             Remettre à zéro
           </Button>
+        </div>
+        <div className="meetings-console-public" role="group" aria-label="Écran public">
+          {projecting ? (
+            <>
+              <Button size="sm" aria-pressed={noir} data-public-black onClick={() => setNoir(!noir)}>
+                Écran noir
+              </Button>
+              <Button size="sm" variant="ghost" data-public-stop onClick={() => callPublic('publicScreen.close')}>
+                Arrêter la projection
+              </Button>
+            </>
+          ) : (
+            <Button size="sm" data-public-start onClick={() => callPublic('publicScreen.open', publicState)}>
+              Projeter
+            </Button>
+          )}
         </div>
         <div className="meetings-console-nav">
           <Button size="sm" disabled={index === 0} onClick={() => go(index - 1)}>
