@@ -1,0 +1,3 @@
+ID,Name,Duration,Start,Finish,% Complete,Predecessors,Resource Names,Notes
+1,Cadrer le projet,5 days,2026-09-01,2026-09-07,100%,,Alex Durand,Fait en comité
+2,Développer le module,20 days,2026-09-08,2026-10-05,40%,1,Sam Martin,

@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/conn-s1a-profils-export` (depuis `claude/scr-integration` (tête `0f0b2a9d` ou plus récente))
 - **UC** : UC-06
-- **État** : lancé le 2026-10-26 par ORCH (vague 20)
+- **État** : réalisé et poussé le 2026-10-26 (CONN-S1a), en attente d'intégration et de recette du propriétaire sur export réel
 - **Source** : décisions D-39 et D-40 (2026-10-26 : leaders Jira, Microsoft Project, Smartsheet, Asana, monday.com par fichier ; fichiers d'essai fabriqués d'après la documentation) ; `docs/conception/CONNECTEURS_LEADERS_MARCHE_2026-10-26.md` ; `docs/revue/cadrages/REVUE_CONN-L1.md` (constat 4, session S1a)
 - **Estimation** [H] : 4 à 7 $.
 
@@ -30,9 +30,16 @@ Passerelle d'import **par fichier** (lecture seule, aucun réseau) d'un outil de
 
 2026-10-26 — Fiche écrite par ORCH (moment A), sur validation du propriétaire (D-39, D-40). Parallèle à CONN-S2b (connexion directe à Redmine, zone connecteurs, fichiers disjoints). Suivront CONN-S1b (numéro de ticket) et CONN-S1a2 (profils des outils sur site).
 
+2026-10-26 — CONN-S1a : étape 1 : fiche et code lus ; web inaccessible, cinq profils [N]. Étape 2 : essais unitaires rouges (module absent) puis `profiles.ts` + `SYNONYMS` élargis, 14 essais verts. Étape 3 : menu « Profil d'outil » (`ToolProfileBar` dans `SavedMappingBar.tsx`, branché dans `ImportWizard.tsx`). Étape 4 : e2e `imports-profils.spec.ts` (Jira : 3 exports ; Asana : 2), deux passes vertes. Étape 5 : guide, relecture du diff, commit et envoi.
+Constat : un changement de statut apporté par un import n'est pas annulable par lot (`service.ts`, règle existante) : l'e2e le vérifie et prouve l'annulation sur un export sans changement de statut.
+
+## Sources par outil (D-40)
+
+Accès web refusé depuis la session (curl : CONNECT 403 ; WebFetch : DNS introuvable, 2026-10-26). **Les cinq listes de colonnes sont [N]** : non établies à la source, écrites de mémoire de la documentation, tolérantes (plusieurs variantes d'en-tête, anglais et français). Aucune page citée. Jira [N], Microsoft Project [N], Smartsheet [N], Asana [N], monday.com [N]. À confirmer sur un export réel (recette du propriétaire).
+
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+(aucune : aucun fichier hors liste modifié)
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 

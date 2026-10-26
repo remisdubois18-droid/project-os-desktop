@@ -1,0 +1,151 @@
+/**
+ * UC-06 (CONN-S1a) — profils d'export d'outils de gestion de projet, dans l'application assemblée, sur des fichiers
+ * **fabriqués** (aucun export réel : noms de colonnes à confirmer en recette). Jira : premier import, second export
+ * modifié avec la colonne « Référence ProjectOS » (statut changé, titre changé, ligne ajoutée) → mises à jour sans
+ * doublon, annulation du lot. Asana : même parcours sans référence (rapprochement par titre).
+ */
+import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
+import { join } from 'node:path';
+import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
+import { launch, sandbox, shot } from './app';
+
+const FIXTURES = join(__dirname, '..', 'fixtures', 'imports');
+
+async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
+  return page.evaluate(
+    async ([m, p]) => {
+      const r = await (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs.invoke(m as never, p as never);
+      if (!r.ok) throw new Error(r.error.message);
+      return r.data as T;
+    },
+    [method, params] as const,
+  );
+}
+
+async function stubOpenDialog(app: ElectronApplication, path: string): Promise<void> {
+  await app.evaluate(({ dialog }, p) => {
+    (dialog as unknown as Record<string, unknown>).showOpenDialog = async () => ({ canceled: false, filePaths: [p] });
+  }, path);
+}
+
+/** Ouvre l'assistant sur `file`, pour le projet `project`, et applique le profil `profile`. */
+async function openWithProfile(app: ElectronApplication, page: Page, projectId: string, file: string, profile: string): Promise<void> {
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  await nav.getByRole('button', { name: 'Import', exact: true }).click();
+  await page.getByLabel('Projet', { exact: true }).selectOption(projectId);
+  await stubOpenDialog(app, file);
+  await page.getByRole('button', { name: 'Parcourir…' }).click();
+  await page.getByLabel('Type d’élément à importer').selectOption('action');
+  await page.getByRole('button', { name: 'Analyser le fichier' }).click();
+  await expect(page.getByRole('heading', { name: '2. Correspondances' })).toBeVisible();
+  await page.getByLabel('Profil d’outil', { exact: true }).selectOption({ label: profile });
+  await page.getByRole('button', { name: 'Appliquer le profil' }).click();
+  await expect(page.getByText(/Profil « .* » appliqué/)).toBeVisible();
+}
+
+const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' });
+const counts = (page: Page) => page.getByRole('list', { name: 'Synthèse de l’aperçu' });
+
+test('profils d’outils : Jira puis Asana, second export, mises à jour sans doublon, annulation du lot', async () => {
+  const s = sandbox();
+  const { app, page } = await launch(s);
+  await page.getByLabel('Nom de l’espace').fill('Profils d’outils');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Profils d’outils'));
+  await page.getByLabel('Votre nom').fill('Camille Test');
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.locator('.sidebar-ws-name')).toHaveText('Profils d’outils');
+  const projectJira = (await api<{ id: string }>(page, 'projects.create', { name: 'Suivi Jira', methodKey: 'builtin.simple' })).id;
+  const projectAsana = (await api<{ id: string }>(page, 'projects.create', { name: 'Suivi Asana', methodKey: 'builtin.simple' })).id;
+  const jiraProfile = 'Jira (Cloud ou Data Center : même export)';
+  const asanaProfile = 'Asana (export CSV d’un projet)';
+
+  // 1. Jira, premier export : le profil propose les destinations et les états ; la clé de ticket n'est pas devinée.
+  await openWithProfile(app, page, projectJira, join(FIXTURES, 'jira', 'export-1.csv'), jiraProfile);
+  await expect(page.getByLabel('Destination de la colonne « Summary »')).toHaveValue('title');
+  await expect(page.getByLabel('Destination de la colonne « Status »')).toHaveValue('state');
+  await expect(page.getByLabel('Destination de la colonne « Assignee »')).toHaveValue('field:responsable');
+  await expect(page.getByLabel('Destination de la colonne « Due date »')).toHaveValue('field:echeance');
+  await expect(page.getByLabel('Destination de la colonne « Issue key »')).toHaveValue('');
+  await expect(page.locator('[data-imports="profil-outil"] [role="alert"]')).toContainText('« Issue key »');
+  await expect(page.locator('[data-imports="profil-outil"]')).toContainText('essayé sur fichier fabriqué');
+  await shot(page, 'conn-s1a-01-profil-jira');
+  await page.getByRole('button', { name: 'Voir l’aperçu' }).click();
+  await expect(counts(page).locator('[data-count="create"]')).toHaveText('4 à créer');
+  await page.getByRole('button', { name: 'Importer 4 lignes' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Import terminé' })).toHaveText('Import terminé : 4 créés, 0 mis à jour, 0 inchangé, 0 ignoré, 0 en erreur.');
+  const first = await api<{ ref: string; title: string; state: string }[]>(page, 'items.list', { projectId: projectJira, typeKeys: ['action'] });
+  expect(first.map((i) => [i.ref, i.state])).toEqual([
+    ['A-1', 'a_faire'],
+    ['A-2', 'en_cours'],
+    ['A-3', 'terminee'],
+    ['A-4', 'bloquee'],
+  ]);
+
+  // 2. Jira, second export modifié : statut changé (A-1), titre changé (A-3, retrouvé par la référence), ligne ajoutée.
+  await page.getByRole('button', { name: 'Ouvrir le projet' }).click();
+  await openWithProfile(app, page, projectJira, join(FIXTURES, 'jira', 'export-2.csv'), jiraProfile);
+  await expect(page.getByLabel('Destination de la colonne « Référence ProjectOS »')).toHaveValue('ref');
+  await page.getByRole('button', { name: 'Voir l’aperçu' }).click();
+  await expect(counts(page).locator('[data-count="update"]')).toHaveText('2 à mettre à jour');
+  await expect(counts(page).locator('[data-count="unchanged"]')).toHaveText('2 inchangée');
+  await expect(counts(page).locator('[data-count="create"]')).toHaveText('1 à créer');
+  await page.getByRole('button', { name: /^Importer \d+ lignes?$/ }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Import terminé' })).toHaveText('Import terminé : 1 créé, 2 mis à jour, 2 inchangés, 0 ignoré, 0 en erreur.');
+  const second = await api<{ ref: string; title: string; state: string }[]>(page, 'items.list', { projectId: projectJira, typeKeys: ['action'] });
+  expect(second).toHaveLength(5); // aucun doublon
+  expect(second.find((i) => i.ref === 'A-1')!.state).toBe('en_cours');
+  expect(second.find((i) => i.ref === 'A-3')!.title).toBe('Former les utilisateurs finaux');
+  await shot(page, 'conn-s1a-02-jira-second-export');
+
+  // 3. Le noyau n'annule pas par lot un changement de statut (il passe par le workflow) : le dit à l'écran.
+  await page.getByRole('button', { name: 'Ouvrir le projet' }).click();
+  await page.getByRole('tab', { name: 'Imports' }).click();
+  await expect(page.locator('.imports-batch[data-batch="export-2.csv"]').getByRole('button', { name: 'Annuler ce lot…' })).toBeDisabled();
+
+  // 3b. Troisième export (échéance changée, ligne ajoutée, aucun statut changé) : le lot s'annule.
+  await nav(page).getByRole('button', { name: 'Import', exact: true }).click();
+  await openWithProfile(app, page, projectJira, join(FIXTURES, 'jira', 'export-3.csv'), jiraProfile);
+  await page.getByRole('button', { name: 'Voir l’aperçu' }).click();
+  await expect(counts(page).locator('[data-count="update"]')).toHaveText('1 à mettre à jour');
+  await expect(counts(page).locator('[data-count="unchanged"]')).toHaveText('4 inchangée');
+  await expect(counts(page).locator('[data-count="create"]')).toHaveText('1 à créer');
+  await page.getByRole('button', { name: /^Importer \d+ lignes?$/ }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Import terminé' })).toHaveText('Import terminé : 1 créé, 1 mis à jour, 4 inchangés, 0 ignoré, 0 en erreur.');
+  await page.getByRole('button', { name: 'Ouvrir le projet' }).click();
+  await page.getByRole('tab', { name: 'Imports' }).click();
+  const lot = page.locator('.imports-batch[data-batch="export-3.csv"]');
+  await lot.getByRole('button', { name: 'Annuler ce lot…' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Motif de l’annulation').fill('Essai du profil');
+  await dialog.getByRole('button', { name: 'Annuler le lot' }).click();
+  await expect(dialog).toBeHidden();
+  const undone = await api<{ ref: string; title: string; fields: Record<string, unknown> }[]>(page, 'items.list', { projectId: projectJira, typeKeys: ['action'] });
+  expect(undone).toHaveLength(5);
+  expect(undone.find((i) => i.ref === 'A-1')!.fields.echeance).toBe('2026-09-30');
+
+  // 4. Asana : la section tient lieu de statut ; second export (statut changé, ligne ajoutée) rapproché par titre.
+  await openWithProfile(app, page, projectAsana, join(FIXTURES, 'asana', 'export-1.csv'), asanaProfile);
+  await expect(page.getByLabel('Destination de la colonne « Section/Column »')).toHaveValue('state');
+  await expect(page.getByLabel('Destination de la colonne « Name »')).toHaveValue('title');
+  await page.getByRole('button', { name: 'Voir l’aperçu' }).click();
+  await expect(counts(page).locator('[data-count="create"]')).toHaveText('3 à créer');
+  await page.getByRole('button', { name: 'Importer 3 lignes' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Import terminé' })).toHaveText('Import terminé : 3 créés, 0 mis à jour, 0 inchangé, 0 ignoré, 0 en erreur.');
+
+  await page.getByRole('button', { name: 'Ouvrir le projet' }).click();
+  await openWithProfile(app, page, projectAsana, join(FIXTURES, 'asana', 'export-2.csv'), asanaProfile);
+  await page.getByRole('button', { name: 'Voir l’aperçu' }).click();
+  await expect(counts(page).locator('[data-count="update"]')).toHaveText('1 à mettre à jour');
+  await expect(counts(page).locator('[data-count="unchanged"]')).toHaveText('2 inchangée');
+  await expect(counts(page).locator('[data-count="create"]')).toHaveText('1 à créer');
+  await page.getByRole('button', { name: /^Importer \d+ lignes?$/ }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Import terminé' })).toHaveText('Import terminé : 1 créé, 1 mis à jour, 2 inchangés, 0 ignoré, 0 en erreur.');
+  const asana = await api<{ ref: string; title: string; state: string }[]>(page, 'items.list', { projectId: projectAsana, typeKeys: ['action'] });
+  expect(asana).toHaveLength(4);
+  expect(asana.find((i) => i.title === 'Rédiger la charte graphique')!.state).toBe('en_cours');
+  await page.getByRole('button', { name: 'Ouvrir le projet' }).click();
+  await page.getByRole('tab', { name: 'Imports' }).click();
+  await expect(page.locator('.imports-batch[data-batch="export-2.csv"]').getByRole('button', { name: 'Annuler ce lot…' })).toBeDisabled();
+  await shot(page, 'conn-s1a-03-asana-annule');
+  await app.close();
+});

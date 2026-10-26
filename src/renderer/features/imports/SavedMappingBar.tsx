@@ -8,6 +8,7 @@ import type { ImportPreview, ImportSavedMapping, ImportSettings, ImportTarget } 
 import { appliedWarnings, applySavedMapping, entriesFromColumns, savedSourceSettings, settingsFromSaved } from '../../../core/imports/saved-mappings';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { Button, ErrorBanner } from '../../components/ui';
+import { applyToolProfile, TOOL_PROFILES } from '../../../core/imports/profiles';
 
 export function SavedMappingBar({
   preview,
@@ -158,6 +159,59 @@ export function SavedMappingBar({
             <li key={w}>{w}</li>
           ))}
         </ul>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Menu « Profil d'outil » (CONN-S1a) : pré-remplit les correspondances d'après l'export d'un outil de gestion de projet.
+ * C'est une suggestion : chaque destination reste modifiable, une colonne non reconnue n'est pas importée.
+ */
+export function ToolProfileBar({ preview, settings, busy, onApply }: { preview: ImportPreview; settings: ImportSettings; busy: boolean; onApply: (s: ImportSettings) => void }) {
+  const [chosen, setChosen] = useState(TOOL_PROFILES[0]!.key);
+  const [notice, setNotice] = useState('');
+  const [unrecognized, setUnrecognized] = useState<string[]>([]);
+  const apply = () => {
+    const profile = TOOL_PROFILES.find((p) => p.key === chosen);
+    if (!profile) return;
+    const applied = applyToolProfile(profile, preview.columns.map((c) => c.header), preview.targets);
+    const valueMappings = { ...(settings.valueMappings ?? {}) };
+    if (applied.valueMappings.state) valueMappings.state = { ...(valueMappings.state ?? {}), ...applied.valueMappings.state };
+    setUnrecognized(applied.unrecognized);
+    setNotice(`Profil « ${profile.label} » appliqué : ${applied.mapping.filter(Boolean).length} colonne(s) reconnue(s) sur ${applied.mapping.length}.`);
+    onApply({ ...settings, mapping: applied.mapping, ...(Object.keys(valueMappings).length ? { valueMappings } : {}) });
+  };
+  return (
+    <div className="imports-saved" data-imports="profil-outil">
+      <h3>Profil d’outil</h3>
+      <p className="small muted">
+        Propose les destinations des colonnes d’un export de cet outil (essayé sur fichier fabriqué : les noms de colonnes sont à confirmer sur un export réel). Rien n’est renvoyé à l’outil. Le
+        rapprochement avec les éléments existants se fait par la référence ProjectOS (colonne « Référence ProjectOS ») ou par le titre : un titre modifié crée un doublon, annulable par lot. Le numéro de
+        ticket de l’outil n’est pas encore utilisé pour le rapprochement.
+      </p>
+      <div className="imports-saved-row">
+        <label htmlFor="imports-profile-choice">Profil d’outil</label>
+        <select id="imports-profile-choice" value={chosen} onChange={(e) => setChosen(e.target.value as typeof chosen)} disabled={busy}>
+          {TOOL_PROFILES.map((p) => (
+            <option key={p.key} value={p.key}>
+              {p.label}
+            </option>
+          ))}
+        </select>
+        <Button onClick={apply} disabled={busy}>
+          Appliquer le profil
+        </Button>
+      </div>
+      {notice && (
+        <p className="small" role="status">
+          {notice}
+        </p>
+      )}
+      {unrecognized.length > 0 && (
+        <p className="small imports-saved-warnings" role="alert">
+          Colonnes non reconnues, non importées tant que vous ne choisissez pas leur destination : {unrecognized.map((h) => `« ${h} »`).join(', ')}.
+        </p>
       )}
     </div>
   );
