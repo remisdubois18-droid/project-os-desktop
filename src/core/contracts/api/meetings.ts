@@ -373,6 +373,12 @@ export const meetingsParams = {
    * modifiée, aucun événement, jamais captée ; ouverte quel que soit le statut du projet.
    */
   'meetings.restoreAttachmentFile': z.strictObject({ id: idSchema }),
+  /**
+   * PDF dérivé d'une pièce jointe de présentation (`.pptx`, `.ppt`, `.odp`…, D-42, SCR-E5b) par le convertisseur
+   * facultatif : fichier jetable du dossier temporaire privé du poste, jamais l'espace, jamais une pièce jointe, jamais
+   * synchronisé. Sans convertisseur : `UNSUPPORTED`. Droit : celui de lire la réunion.
+   */
+  'meetings.slideDeck': z.strictObject({ id: idSchema }),
 
   /** Alertes de doublon / contradiction pour un titre, sans rien écrire (saisie en cours). */
   'meetings.checkProposal': z.strictObject({
@@ -453,6 +459,7 @@ export interface MeetingsResults extends MeetingsR48Results {
   'meetings.addAttachment': Attachment;
   'meetings.removeAttachment': null;
   'meetings.restoreAttachmentFile': Attachment;
+  'meetings.slideDeck': { attachmentId: string; path: string; converter: string };
   'meetings.checkProposal': ProposalAlert[];
   'meetings.createProposal': MeetingProposal;
   'meetings.acceptProposal': { proposal: Proposal; item: Item };

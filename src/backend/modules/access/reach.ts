@@ -107,6 +107,8 @@ export function projectReach(input: ProjectReachInput): ProjectReach {
  * - `shell.openPath` : le chemin `files/recordings/<réunion>/…` résout la réunion — un invité y ouvrirait les
  *   fichiers audio en contournant les lectures `recordings.*` (accords R-31) ; la remise des pièces jointes
  *   aux invités n'est pas construite, rien n'est perdu côté poste invité.
+ * - `meetings.slideDeck` : dérive le PDF d'une pièce jointe ; un invité n'ouvre pas les pièces (`shell.openPath`),
+ *   il ne peut donc pas les dériver (D-42, SCR-E5b).
  * La surface invité de la réunion est la copie reçue (`meetings.listInvited`/`meetings.getGuestCopy`, capacités
  * `always`) — les lectures listées rendent l'objet lui-même, borné à la surface arbitrée (« la réunion
  * elle-même », REP-20261004-2330 §17). Une variante masquée de `meetings.get` est un travail ultérieur possible.
