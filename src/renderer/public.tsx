@@ -14,6 +14,7 @@ interface PublicState {
   titre: string;
   minuteur: PublicTimer;
   noir: boolean;
+  diapo?: string;
 }
 declare global {
   interface Window {
@@ -33,10 +34,27 @@ const root = document.getElementById('public')!;
 const titre = document.getElementById('titre')!;
 const temps = document.getElementById('temps')!;
 let state: PublicState | null = null;
+// Diapositive courante (SCR-E5c) : image plein écran sur fond noir, créée ici (la page HTML reste celle de SCR-E4).
+// Enfant de `#public` : l'écran noir (`data-noir`) la masque comme le reste, donc toujours prioritaire.
+const diapo = document.createElement('img');
+diapo.alt = '';
+diapo.id = 'diapo';
+diapo.hidden = true;
+Object.assign(diapo.style, { position: 'fixed', inset: '0', width: '100vw', height: '100vh', objectFit: 'contain', background: '#000' });
+root.append(diapo);
+let shown = '';
 
 function render(): void {
   root.dataset.noir = String(state === null || state.noir);
   if (!state) return;
+  const slide = state.diapo ?? '';
+  if (shown !== slide) {
+    shown = slide;
+    if (slide) diapo.setAttribute('src', slide);
+    else diapo.removeAttribute('src');
+  }
+  diapo.hidden = slide === '';
+  titre.hidden = temps.hidden = slide !== '';
   titre.textContent = state.titre;
   const { enMarche, secondesDeBase, horodatage } = state.minuteur;
   temps.textContent = clock(secondesDeBase + (enMarche ? (Date.now() - horodatage) / 1000 : 0));

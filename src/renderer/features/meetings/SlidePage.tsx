@@ -1,6 +1,6 @@
 /**
- * Essai de faisabilité (SCR-E5a, décision D-42) : rend UNE page d'un PDF en image fixe (canvas → JPEG en `data:`),
- * sous la politique de contenu actuelle (`index.html` : ni `worker-src` ni `blob:`). Rien n'est enregistré ni envoyé.
+ * Rendu des diapositives (SCR-E5a essai, SCR-E5c production, décision D-42) : rend UNE page d'un PDF en image fixe (canvas → JPEG en `data:`),
+ * sous la politique de contenu actuelle (`index.html` : ni `worker-src` ni `blob:`). Rien n'est enregistré.
  * Le fil de travail de pdf.js est tenté d'abord ; s'il ne démarre pas, pdf.js bascule seul sur le fil principal
  * (« sans worker »). `mode` dit lequel a servi.
  */
@@ -17,27 +17,58 @@ export interface RenderedSlide {
   mode: 'worker' | 'fil-principal';
 }
 
-/** Rend la page `pageNumber` (à partir de 1) à `width` pixels de large, en JPEG. */
-export async function renderSlide(pdf: Uint8Array, pageNumber = 1, width = 1280): Promise<RenderedSlide> {
-  const t0 = performance.now();
+/** Présentation ouverte : le document PDF reste ouvert, **une page à la fois** est rendue (jamais tout le document). */
+export interface SlideDeck {
+  pageCount: number;
+  /** Rend la page `pageNumber` (à partir de 1) à `width` pixels de large, en JPEG. */
+  render(pageNumber: number, width?: number): Promise<RenderedSlide>;
+  destroy(): Promise<void>;
+}
+
+/** Ouvre un PDF (octets copiés : pdf.js détache le tampon qu'on lui donne). */
+export async function openSlideDeck(pdf: Uint8Array): Promise<SlideDeck> {
   GlobalWorkerOptions.workerSrc = workerUrl;
   const worker = new PDFWorker();
   const task = getDocument({ data: pdf.slice(), worker });
+  const destroy = async () => {
+    await task.destroy();
+    worker.destroy();
+  };
   try {
     const doc = await task.promise;
     const mode = worker.port instanceof Worker ? 'worker' : 'fil-principal';
-    const page = await doc.getPage(pageNumber);
-    const base = page.getViewport({ scale: 1 });
-    const viewport = page.getViewport({ scale: width / base.width });
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.round(viewport.width);
-    canvas.height = Math.round(viewport.height);
-    await page.render({ canvas, viewport, background: '#ffffff' }).promise;
-    const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
-    return { dataUrl, width: canvas.width, height: canvas.height, ms: Math.round(performance.now() - t0), mode };
+    return {
+      pageCount: doc.numPages,
+      destroy,
+      async render(pageNumber, width = 1280) {
+        const t0 = performance.now();
+        const page = await doc.getPage(pageNumber);
+        const base = page.getViewport({ scale: 1 });
+        const viewport = page.getViewport({ scale: width / base.width });
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(viewport.width);
+        canvas.height = Math.round(viewport.height);
+        await page.render({ canvas, viewport, background: '#ffffff' }).promise;
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+        page.cleanup();
+        return { dataUrl, width: canvas.width, height: canvas.height, ms: Math.round(performance.now() - t0), mode };
+      },
+    };
+  } catch (e) {
+    await destroy();
+    throw e;
+  }
+}
+
+/** Rend la page `pageNumber` (à partir de 1) à `width` pixels de large, en JPEG (ouvre et referme le document). */
+export async function renderSlide(pdf: Uint8Array, pageNumber = 1, width = 1280): Promise<RenderedSlide> {
+  const t0 = performance.now();
+  const deck = await openSlideDeck(pdf);
+  try {
+    const r = await deck.render(pageNumber, width);
+    return { ...r, ms: Math.round(performance.now() - t0) };
   } finally {
-    await task.destroy();
-    worker.destroy();
+    await deck.destroy();
   }
 }
 

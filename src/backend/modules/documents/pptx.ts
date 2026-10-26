@@ -13,7 +13,7 @@ import { serializeXml, type XmlDocument } from '../../../core/documents/xml';
 import { DOCUMENTS_FORMATS } from '../../../core/formats/documents';
 import { DrawingRenderer, drawingParagraphTexts, inspectDrawingPart } from '../../../core/presentations/drawingml';
 import type { DocumentFormatAdapter } from './adapters';
-import { anonymizedCopy, checkMainType, ooxmlMetadataParts, encodeLike, identifyingOf, invalidPackage, ooxmlXmlParts, packageParts, packageRemarks, parsePart as parseEntry, readEntries as readPackage, replaceInPart, unreadableParts, writeEntries as writePackage, type Entry } from './package';
+import { anonymizedCopy, checkMainType, entryByPartName, ooxmlMetadataParts, encodeLike, identifyingOf, invalidPackage, ooxmlXmlParts, packageParts, packageRemarks, parsePart as parseEntry, readEntries as readPackage, replaceInPart, unreadableParts, writeEntries as writePackage, type Entry } from './package';
 
 const CONTENT_TYPES = '[Content_Types].xml';
 const PRESENTATION = 'ppt/presentation.xml';
@@ -175,3 +175,61 @@ export const pptmAdapter = slidesAdapter({
   expected: 'présentation ou modèle PowerPoint avec macros ; une présentation sans macros garde l’extension .pptx, .potx ou .ppsx',
   conversions: [[MACRO_TEMPLATE_MAIN, MACRO_MAIN]],
 });
+
+interface PartRelationship {
+  id: string;
+  type: string;
+  target: string;
+}
+
+/** Relations d'une partie (`ppt/slides/slide2.xml` → `ppt/slides/_rels/slide2.xml.rels`) ; internes seulement. */
+function relationshipsOf(entries: Entry[], part: string): PartRelationship[] {
+  const slash = part.lastIndexOf('/');
+  const rels = entryByPartName(entries, `${part.slice(0, slash + 1)}_rels/${part.slice(slash + 1)}.rels`);
+  if (!rels) return [];
+  return elements(rootElement(parsePart(rels)), 'Relationship')
+    .filter((r) => attr(r, 'TargetMode') !== 'External')
+    .map((r) => ({ id: attr(r, 'Id') ?? '', type: attr(r, 'Type') ?? '', target: attr(r, 'Target') ?? '' }));
+}
+
+/** Nom de partie visé par une relation : absolu (`/ppt/…`) ou relatif au dossier de la partie source (`../notesSlides/…`). */
+function relatedPart(from: string, target: string): string {
+  const parts = target.startsWith('/') ? [] : from.split('/').slice(0, -1);
+  for (const seg of target.split('/')) {
+    if (seg === '' || seg === '.') continue;
+    if (seg === '..') parts.pop();
+    else parts.push(seg);
+  }
+  return parts.join('/');
+}
+
+/**
+ * Notes de l'orateur de chaque diapositive, **dans l'ordre de présentation** (`sldIdLst`), obtenues en suivant la
+ * relation `notesSlide` de chaque diapositive : le numéro d'un fichier de notes n'est pas celui de sa diapositive.
+ * `null` : pas de notes (ou notes sans texte). Seul le cadre « corps » des notes compte (ni vignette ni numéro de page).
+ * Lecture seule ; ne change pas l'aperçu ni l'extraction de texte. Fichier inexploitable : erreur du lecteur commun.
+ */
+export function slideNotes(file: string): Array<string | null> {
+  const entries = readPackage(file, defaultInvalid, [CONTENT_TYPES, PRESENTATION]);
+  const slideRels = relationshipsOf(entries, PRESENTATION);
+  const ids = elements(firstElement(rootElement(parsePart(entryByPartName(entries, PRESENTATION)!)), 'p:sldIdLst') ?? el('x'), 'p:sldId');
+  return ids.map((sld) => {
+    const slideRel = slideRels.find((r) => r.id === attr(sld, 'r:id') && /\/slide$/.test(r.type));
+    if (!slideRel) return null;
+    const slidePart = relatedPart(PRESENTATION, slideRel.target);
+    const notesRel = relationshipsOf(entries, slidePart).find((r) => /\/notesSlide$/.test(r.type));
+    const notes = notesRel ? entryByPartName(entries, relatedPart(slidePart, notesRel.target)) : undefined;
+    if (!notes) return null;
+    const lines: string[] = [];
+    walk(rootElement(parsePart(notes)), (shape) => {
+      if (shape.name !== 'p:sp') return;
+      const ph = firstElement(firstElement(firstElement(shape, 'p:nvSpPr') ?? el('x'), 'p:nvPr') ?? el('x'), 'p:ph');
+      if (ph && attr(ph, 'type') === 'body') lines.push(...drawingParagraphTexts({ nodes: [shape] }));
+      return false;
+    });
+    const text = lines.join('\n').trim();
+    return text === '' ? null : text;
+  });
+}
+
+import { attr, el, elements, firstElement, rootElement, walk } from '../../../core/documents/xml';
