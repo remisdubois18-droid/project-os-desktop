@@ -135,7 +135,26 @@ export class WorkspaceSession {
    * pendant les contrôles d'accès (trace locale d'un refus), l'heure du poste (revue de levée LP31-4).
    */
   now(): string {
-    return currentOperation()?.replay?.at || this.clock().toISOString();
+    return this.pinnedAt ?? (currentOperation()?.replay?.at || this.clock().toISOString());
+  }
+
+  /** Instant imposé par `atInstant` (REP-IMP-3, K), `null` hors de celui-ci. */
+  private pinnedAt: string | null = null;
+
+  /**
+   * Exécute `fn` (synchrone) avec **un seul instant** pour toutes les écritures : `now()` rend `at`. L'opération journalisée
+   * porte alors cet instant (`CaptureTransaction.at`), que les autres postes et le point reprennent au rejeu : les objets
+   * écrits par un lot (import, annulation de lot) ont les mêmes heures partout (sinon chaque écriture locale a sa
+   * milliseconde, le rejeu l'heure de l'opération, et la concordance voit une fausse divergence).
+   */
+  atInstant<T>(at: string, fn: () => T): T {
+    const before = this.pinnedAt;
+    this.pinnedAt = at;
+    try {
+      return fn();
+    } finally {
+      this.pinnedAt = before;
+    }
   }
 
   /**
