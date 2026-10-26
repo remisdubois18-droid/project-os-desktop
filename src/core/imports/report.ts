@@ -10,6 +10,12 @@ export const OUTCOME_LABELS: Record<ImportOutcome, string> = {
   error: 'En erreur',
 };
 
+/** Mention d'une ligne retrouvée par le numéro de ticket de l'outil d'origine (D-41) : compte rendu et écran. */
+export const externalMatchNote = (key: string | null): string => `Retrouvé par le numéro de ticket de l’outil${key ? ` (« ${key} »)` : ''}.`;
+
+/** Nombre de lignes d'un lot retrouvées par le numéro de ticket de l'outil d'origine. */
+export const externalMatchCount = (batch: ImportBatchDetail): number => batch.rows.filter((r) => r.message?.includes(externalMatchNote(null).slice(0, -1))).length;
+
 export function reportRows(batch: ImportBatchDetail): string[][] {
   const head = [
     ['Compte rendu d’import'],
@@ -22,6 +28,7 @@ export function reportRows(batch: ImportBatchDetail): string[][] {
     ...(batch.decisionConfirmation
       ? [['Décisions importées comme prises', String(batch.decisionConfirmation.count), `confirmées par ${batch.decisionConfirmation.confirmedBy} le ${batch.decisionConfirmation.confirmedAt}`]]
       : []),
+    ...(externalMatchCount(batch) ? [['Retrouvées par le numéro de ticket de l’outil', String(externalMatchCount(batch))]] : []),
     ...(batch.revertedAt ? [['Annulé le', batch.revertedAt], ['Annulé par', batch.revertedBy ?? ''], ['Motif', batch.revertReason ?? '']] : []),
     [],
     ['Ligne', 'Résultat', 'Référence', 'Titre', 'Message'],

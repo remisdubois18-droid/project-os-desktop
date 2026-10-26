@@ -6,7 +6,7 @@ import { Badge, Button, ErrorBanner, FormField, Modal, formatDateTime } from '..
 import { plural } from '../../components/text';
 import { useToast } from '../../components/toast';
 // Libellés des résultats : table unique du module (`src/core/imports/report.ts`, aussi utilisée par le compte rendu CSV).
-import { OUTCOME_LABELS } from '../../../core/imports/report';
+import { OUTCOME_LABELS, externalMatchCount } from '../../../core/imports/report';
 
 const OUTCOME_TONES: Record<ImportOutcome, string> = { created: 'success', updated: 'info', unchanged: 'neutral', skipped: 'neutral', error: 'warning' };
 
@@ -74,6 +74,11 @@ export function BatchReport({ batch }: { batch: ImportBatchDetail }) {
           </tbody>
         </table>
       </div>
+      {externalMatchCount(batch) > 0 && (
+        <p className="small muted" data-imports="cle-externe-lot">
+          {plural(externalMatchCount(batch), 'ligne retrouvée', 'lignes retrouvées')} par le numéro de ticket de l’outil d’origine (titre modifié ou non).
+        </p>
+      )}
       <div className="imports-actions">
         <Button onClick={() => void exportReport()}>Exporter le compte rendu…</Button>
       </div>

@@ -33,7 +33,7 @@ export type ImportDecision = (typeof IMPORT_DECISIONS)[number];
  * Cible d'une colonne : `''` (colonne ignorée), `title`, `ref` (référence, pour le rapprochement), `state`
  * (statut du workflow), `phase`, ou `field:<clé du champ>`.
  */
-export const IMPORT_TARGET_PATTERN = /^(|title|ref|state|phase|field:[a-z][a-z0-9_]*)$/;
+export const IMPORT_TARGET_PATTERN = /^(|title|ref|externalKey|state|phase|field:[a-z][a-z0-9_]*)$/;
 
 /** Taille maximale d'un fichier importé et nombre maximal de lignes de données. */
 export const IMPORT_MAX_BYTES = 10 * 1024 * 1024;
@@ -71,6 +71,8 @@ export const importSettingsSchema = z.strictObject({
     .refine((m) => Object.keys(m).length <= 500, 'Trop de cibles en correspondance de valeurs.')
     .optional(),
   /** Décision par ligne (clé : index de la ligne de données, à partir de 0). Absent : décision proposée. */
+  /** Outil d'origine du fichier (clé d'un profil, ex. `jira`) : borne la clé externe, qui n'a de sens que dans son outil. */
+  externalSource: z.string().min(1).max(80).optional(),
   decisions: z.record(z.string().regex(/^\d+$/), z.enum(IMPORT_DECISIONS)).refine((m) => Object.keys(m).length <= IMPORT_MAX_ROWS, 'Trop de décisions de lignes.').optional(),
 });
 export type ImportSettings = z.infer<typeof importSettingsSchema>;
@@ -182,7 +184,10 @@ export const importsParams = {
 /* ------------------------------------------------------------------ Résultats */
 
 export interface ImportTargetOption {
-  /** Valeur de correspondance (voir `IMPORT_TARGET_PATTERN`). */
+  /**
+   * Valeur de correspondance (voir `IMPORT_TARGET_PATTERN`). `externalKey` (numéro de ticket de l'outil d'origine, D-41) est de
+   * genre `ref` : une colonne d'identification en texte libre, lue sans conversion.
+   */
   key: string;
   label: string;
   kind: 'title' | 'ref' | 'state' | 'phase' | 'field';
@@ -232,6 +237,7 @@ export const IMPORT_WARNING_CODES = [
   'ambiguous_title',
   'unknown_ref',
   'duplicate_ref',
+  'duplicate_external_key',
   'same_title_other_ref',
   'duplicate_title',
   'already_matched',
@@ -256,7 +262,7 @@ export interface ImportRowPreview {
   decision: ImportDecision | null;
   allowed: ImportDecision[];
   /** Objet existant rapproché. */
-  match: { itemId: string; ref: string; title: string; by: 'ref' | 'title' } | null;
+  match: { itemId: string; ref: string; title: string; by: 'ref' | 'title' | 'external' } | null;
   /** Plusieurs objets possibles : aucun rapprochement automatique. */
   ambiguous: { itemId: string; ref: string; title: string }[];
   /** Ligne du fichier dont celle-ci est le doublon (même référence ou même titre). */

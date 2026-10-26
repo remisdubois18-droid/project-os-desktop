@@ -12,6 +12,7 @@ import { normalizeLabel } from './convert';
 const SYNONYMS: Record<string, string[]> = {
   title: ['titre', 'intitule', 'libelle', 'nom', 'objet', 'sujet', 'title', 'name', 'tache', 'summary', 'resume', 'task name', 'nom de la tache'],
   ref: ['reference', 'ref', 'id', 'identifiant', 'numero', 'no', 'n', 'code'],
+  externalKey: ['cle externe', 'numero de ticket', 'numero du ticket', 'cle de ticket', 'issue key', 'ticket id', 'task id'],
   state: ['statut', 'etat', 'status', 'state'],
   phase: ['phase', 'etape'],
   // Champs courants d'un type d'action ou de tâche (cibles présentes seulement si la méthode a le champ).
@@ -20,11 +21,13 @@ const SYNONYMS: Record<string, string[]> = {
   'field:debut': ['start date', 'date de debut', 'start'],
 };
 
-export function importTargets(def: MethodDefinition, type: ObjectTypeDef): ImportTargetOption[] {
+/** `externalKey` : ajoute la cible « Clé externe » (assistant d'import) ; les connecteurs ne la demandent pas. */
+export function importTargets(def: MethodDefinition, type: ObjectTypeDef, opts: { externalKey?: boolean } = {}): ImportTargetOption[] {
   const targets: ImportTargetOption[] = [
     { key: 'title', label: 'Titre', kind: 'title', fieldType: null, required: true, values: [] },
     { key: 'ref', label: 'Référence (rapprochement)', kind: 'ref', fieldType: null, required: false, values: [] },
   ];
+  if (opts.externalKey) targets.push({ key: 'externalKey', label: 'Clé externe (numéro de ticket de l’outil)', kind: 'ref', fieldType: null, required: false, values: [] });
   const workflow = findWorkflow(def, type.key);
   if (workflow) {
     targets.push({ key: 'state', label: 'Statut', kind: 'state', fieldType: null, required: false, values: workflow.states.map((s) => ({ key: s.key, label: s.label })) });

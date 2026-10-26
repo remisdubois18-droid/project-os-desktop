@@ -295,6 +295,7 @@ describe('correspondances et workflow', () => {
   it('cibles : titre, référence, statut, champs saisissables (pas les champs calculés)', () => {
     const keys = targets.map((t) => t.key);
     expect(keys.slice(0, 3)).toEqual(['title', 'ref', 'state']);
+    expect(keys).not.toContain('externalKey'); // connecteurs : cible demandée seulement par l’assistant d’import
     expect(keys).toContain('field:echeance');
     expect(keys).not.toContain('field:duree');
   });
@@ -448,6 +449,82 @@ describe('plan d’import', () => {
     expect(text).toContain('2;Créé;A-5;"Installer; les postes";\r\n');
     expect(text).toContain('3;En erreur;;B;"Date ""invalide"""');
     expect(text).toContain('Décisions importées comme prises;1;confirmées par Camille le 2026-09-26T10:00:00.000Z');
+  });
+});
+
+describe('clé externe : numéro de ticket de l’outil d’origine (CONN-S1b, D-41)', () => {
+  const action = findType(simpleMethod, 'action')!;
+  const withKey = (id: string, ref: string, title: string, key: string, source?: string): Item => ({
+    ...item(id, ref, title, {}, 'a_faire'),
+    origin: { kind: 'import', importId: 'b0', sourceLabel: 'old.csv, ligne 2', externalKey: key, ...(source ? { externalSource: source } : {}) },
+  });
+  const existing: Item[] = [
+    withKey('i1', 'A-1', 'Rédiger le cahier des charges', 'PRJ-1'),
+    withKey('i2', 'A-2', 'Installer les serveurs', 'prj-2'),
+    item('i3', 'A-3', 'Former les agents', {}, 'a_faire'),
+  ];
+  const plan = (text: string, settings = {}, items: Item[] = existing) =>
+    buildPlan({ table: readTable(text, ';'), def: simpleMethod, type: action, existing: items, currentPhase: null, settings: { mapping: ['externalKey', 'title', 'ref'], ...settings }, fileName: 'jira.csv' });
+
+  it('la cible « Clé externe » est proposée avec ses synonymes', () => {
+    const t = importTargets(simpleMethod, action, { externalKey: true });
+    expect(t.find((x) => x.key === 'externalKey')).toMatchObject({ kind: 'ref', required: false });
+    expect(suggestMapping(['Numéro de ticket', 'Titre'], t)).toEqual(['externalKey', 'title']);
+  });
+
+  it('clé trouvée → mise à jour, même si le titre a changé (aucun doublon)', () => {
+    const p = plan('Clé;Titre;Réf\nPRJ-1;Rédiger le cahier des charges v2;');
+    const r = p.rows[0]!;
+    expect(r.match).toMatchObject({ ref: 'A-1', by: 'external' });
+    expect(r.decision).toBe('update');
+    expect(r.titleValue).toBe('Rédiger le cahier des charges v2');
+    expect(r.changes.map((c) => c.label)).toEqual(['Titre']);
+  });
+
+  it('la clé se compare sans casse ni espaces de bord', () => {
+    expect(plan('Clé;Titre;Réf\n PRJ-2 ;Autre titre;').rows[0]!.match).toMatchObject({ ref: 'A-2', by: 'external' });
+  });
+
+  it('clé inconnue → création, clé gardée pour l’exécution et dans la provenance', () => {
+    const r = plan('Clé;Titre;Réf\nPRJ-9;Rédiger le cahier des charges;').rows[0]!;
+    expect(r.match).toBeNull();
+    expect(r.decision).toBe('create');
+    expect(r.externalKey).toBe('PRJ-9');
+    expect(r.sourceLabel).toBe('jira.csv, ligne 2 (numéro de ticket « PRJ-9 »)');
+  });
+
+  it('la clé prime sur la référence et sur le titre', () => {
+    const r = plan('Clé;Titre;Réf\nPRJ-1;Former les agents;A-3').rows[0]!;
+    expect(r.match).toMatchObject({ ref: 'A-1', by: 'external' });
+  });
+
+  it('ligne sans clé → rapprochement par titre inchangé ; objet sans clé jamais retrouvé par clé', () => {
+    const p = plan('Clé;Titre;Réf\n;Former les agents;\nPRJ-3;Autre chose;');
+    expect(p.rows[0]!.match).toMatchObject({ ref: 'A-3', by: 'title' });
+    expect(p.rows[1]!.match).toBeNull();
+    expect(p.rows[1]!.decision).toBe('create');
+  });
+
+  it('doublon de clé dans le fichier : avertissement, pas de fusion', () => {
+    const p = plan('Clé;Titre;Réf\nPRJ-9;Un;\nPRJ-9;Deux;');
+    expect(p.rows.map((r) => r.decision)).toEqual(['create', 'create']);
+    expect(p.rows[0]!.warningDetails).toEqual([]);
+    expect(p.rows[1]!.warningDetails.map((w) => w.code)).toEqual(['duplicate_external_key']);
+    expect(p.rows[1]!.duplicateOf).toBeNull();
+  });
+
+  it('objet que le compte ne lit pas : absent de la liste, jamais rapproché par sa clé', () => {
+    const p = plan('Clé;Titre;Réf\nPRJ-2;Installer les serveurs;', {}, [existing[0]!, existing[2]!]);
+    expect(p.rows[0]!.match).toBeNull();
+    expect(p.rows[0]!.decision).toBe('create');
+  });
+
+  it('même clé dans deux outils différents : pas de rapprochement', () => {
+    const items = [withKey('j1', 'A-1', 'Tâche Jira', '12', 'jira')];
+    const text = 'Clé;Titre;Réf\n12;Tâche Asana;';
+    expect(plan(text, { externalSource: 'asana' }, items).rows[0]!.match).toBeNull();
+    expect(plan(text, { externalSource: 'jira' }, items).rows[0]!.match).toMatchObject({ by: 'external' });
+    expect(plan(text, {}, items).rows[0]!.match).toMatchObject({ by: 'external' });
   });
 });
 
