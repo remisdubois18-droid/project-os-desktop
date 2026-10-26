@@ -24,6 +24,9 @@ Dans le profil `gitlab` de `src/core/imports/profiles.ts`, la colonne « Issue I
 ## Journal
 
 2026-10-26 — Fiche écrite par ORCH (moment A/B) après la fusion de CONN-S1a2 (`4f4caf18`).
+2026-10-26 — Essais écrits d'abord (3 cas GitLab + fixture `export-autre-projet.csv`, même « Issue ID » 31) : constatés rouges.
+2026-10-26 — Profil `gitlab` : clé externe = « URL » ; en-tête de `profiles.ts` et phrase du guide `10-import.md` mis à jour.
+2026-10-26 — Vérifié : `imports-profils` 28/28 verts (3 cas rouges → verts), `imports` + `imports-saved-mappings` 44/44, `typecheck` et `lint:boundaries` OK. Poussé.
 
 ## Demandes au coordinateur
 

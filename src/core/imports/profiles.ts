@@ -38,7 +38,12 @@
  *   (`header_to_value_hash` : Title, Description, Issue ID, URL, State, Author, Author Username, Assignee, Assignee
  *   Username, Confidential, Locked, Due Date, Created At (UTC), Updated At (UTC), Closed At (UTC), Milestone, Weight,
  *   Labels, Time Estimate, Time Spent ; État = `Open` ou `Closed` seulement ; en-têtes en anglais, non traduits).
- *   « Issue ID » est le numéro **dans le projet** (`iid`), pas un numéro unique de l'instance.
+ *   « Issue ID » est le numéro **dans le projet** (`iid`), pas un numéro unique de l'instance : deux projets importés
+ *   dans un même projet ProjectOS auraient chacun un « ticket 31 » et le rapprochement mettrait à jour un mauvais
+ *   élément. **CONN-S1a3 (décision d'ORCH, 2026-10-26)** : la clé externe est donc la colonne « URL » (adresse du
+ *   ticket, unique sur l'instance) ; « Issue ID » reste une colonne non reconnue. Sans colonne « URL », le
+ *   rapprochement retombe sur le titre. Limite : si un projet GitLab change d'adresse (renommé, déplacé), ses
+ *   tickets déjà importés ne sont plus retrouvés par la clé et le rapprochement se fait par titre.
  * - Azure DevOps Server : code fermé, aucun extrait lisible → **[N]** (colonnes, états et séparateur).
  */
 import type { ImportSettings, ImportTargetOption } from '../contracts/api/imports';
@@ -238,7 +243,8 @@ export const TOOL_PROFILES: ToolProfile[] = [
     read: readFrom('gitlabhq/gitlabhq', 'master', ['app/services/issues/export_csv_service.rb']),
     columns: [
       { headers: ['Title'], target: 'title' },
-      { headers: ['Issue ID'], target: 'externalKey' },
+      // Clé = l'adresse du ticket (« URL », unique sur l'instance), pas « Issue ID » (CONN-S1a3) : voir l'en-tête.
+      { headers: ['URL'], target: 'externalKey' },
       { headers: REF_PROJECTOS, target: 'ref' },
       { headers: ['State'], target: 'state' },
       // Plusieurs assignés : le fichier les joint par « , » (valeur reprise telle quelle).

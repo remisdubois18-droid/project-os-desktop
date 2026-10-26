@@ -90,8 +90,10 @@ méthode porte un libellé équivalent ; sinon la valeur reste à choisir à la 
 - **Ce qui a été lu à la source.** Les en-têtes de Redmine, d'OpenProject et de GitLab ont été lus dans le code libre de
   l'outil (le 2026-10-26, détail en tête de `src/core/imports/profiles.ts`). Ceux d'Azure DevOps Server (code fermé)
   restent **[N] : non établis**, tout comme les statuts par défaut d'OpenProject et d'Azure DevOps, et les états
-  « Résolu » et « Commentaire » de Redmine (laissés à la main). Le numéro « Issue ID » de GitLab est celui du projet : ne
-  mélangez pas, dans un même projet ProjectOS, les exports de deux projets GitLab.
+  « Résolu » et « Commentaire » de Redmine (laissés à la main). Pour GitLab, le rapprochement se fait sur l'adresse du
+  ticket (colonne « URL »), unique sur l'instance : deux projets GitLab peuvent donc être importés dans un même projet
+  ProjectOS sans confusion. Si l'export n'a plus de colonne « URL », ou si un projet GitLab est renommé ou déplacé
+  (son adresse change), les tickets déjà importés ne sont plus retrouvés par la clé et le rapprochement se fait par titre.
 - **Essayé sur fichier fabriqué.** Les noms de colonnes viennent de la mémoire de la documentation des outils, sans
   page lue à la source : ils sont à confirmer sur un export réel lors d'une recette. Les formats de date propres à un
   outil (par exemple « 30/Sep/26 »), s'ils diffèrent de ceux que l'import lit, apparaissent comme lignes en erreur dans
