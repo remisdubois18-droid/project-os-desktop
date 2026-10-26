@@ -57,6 +57,13 @@ export const backupParams = {
     directory: filePath,
     password: z.string().min(1).max(1024).optional(),
     copy: z.strictObject({ name: z.string().trim().min(1).max(120).optional() }).optional(),
+    /**
+     * Poste neuf (P4C, D-33) : « Dossier des documents » partagé de l'entreprise pour ce poste, chemin absolu choisi par
+     * `shell.chooseDirectory`. Exigé par la restauration d'une sauvegarde dont des documents sont rangés dans ce dossier
+     * (message « Dossier des documents » sinon) ; contrôlé comme `documents.checkFolder` avant toute restauration, puis réglé
+     * pour l'espace restauré. Ignoré (aucun réglage) si la sauvegarde contient ses documents. Chemin local du poste : jamais répliqué.
+     */
+    documentsFolderPath: z.string().min(1).max(1024).optional(),
   }),
   /**
    * Export de toutes les données de l'espace ouvert (document JSON `project-os/export` v1), **au choix**
