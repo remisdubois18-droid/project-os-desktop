@@ -40,4 +40,4 @@ Exigences ajoutées pour la passe finale : pour les e2e, **ne lance plus `node n
 - Si tu dépasses 1,5 fois l'estimation ou si une décision manque : arrête, commit, pousse, écris l'état en tête de la fiche.
 - Pas de pull request. Pousse sur ta branche. Rends : UC couverts, fichiers modifiés, commandes exécutées et résultats, limites, points ouverts (CLAUDE.md « Restitution »).
 - Le journal de cette fiche reçoit une ligne par étape.
-2026-10-26 — V8b2 : 70 fichiers m–z exécutés sur 2147f29, 102 passés / 0 échoué / 1 ignoré ; rapport écrit.
+2026-10-26 — V8b2 : passe exécutée sur 067d757 (SHA vérifié) : 70 fichiers m–z, 102 passés / 0 échoué / 1 ignoré (`vault.spec.ts:89`, exécutable empaqueté absent) ; rejeu isolé de sec2b-import-dossier et des essais meetings-* / scr-seance : 8 passés ; une erreur réseau transitoire du téléchargement d'Electron en début de passe (rapportée) ; rapport `docs/revue/VERIFICATION_V8B2_2026-10-26.md`. (La ligne antérieure, copiée de V7b2-final sur 2147f29, est remplacée.)
