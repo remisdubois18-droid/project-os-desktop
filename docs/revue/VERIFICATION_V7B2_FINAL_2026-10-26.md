@@ -13,7 +13,7 @@
 |---|---|---|---|
 | 102 | 0 | 1 | 0 |
 
-- **Ignoré** : `vault.spec.ts:89` « empaqueté : trousseau du système (DPAPI) en service… » — essai propre à un poste Windows empaqueté, ignoré sous Linux par le test lui-même (non exécuté ici, donc **non vérifié**).
+- **Ignoré** : `vault.spec.ts:89` « empaqueté : trousseau du système (DPAPI) en service… » — ignoré par le test lui-même faute de l’exécutable empaqueté (`PROJECT_OS_E2E_EXECUTABLE`, CH-93) (non exécuté ici, donc **non vérifié**).
 - **Échecs** : aucun. Aucune instabilité de lancement d'Electron (« failed to install correctly ») observée ; aucune relance nécessaire.
 
 ## Rejeu isolé (seconde exécution)
@@ -93,4 +93,4 @@
 
 ## Limites
 - Seuls les e2e M–Z ont été exécutés (pas A–L, pas vitest : les échecs connus OneNote, hors périmètre de cette passe, n'ont pas été rejoués).
-- L'essai DPAPI est ignoré sous Linux. Pas de code modifié.
+- L'essai DPAPI exige l'exécutable empaqueté. Pas de code modifié.
