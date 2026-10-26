@@ -145,6 +145,7 @@ describe('CF-V : attribut de vérification et libellé qualifié', () => {
       ['jira', 'conçu'],
       ['trello', 'conçu'],
       ['github-gitlab', 'conçu'],
+      ['gitlab', TESTED_NETWORK],
       ['confluence-notion', 'conçu'],
       ['redmine', TESTED_NETWORK],
     ]);
