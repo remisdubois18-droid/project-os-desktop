@@ -23,6 +23,7 @@ Ajoute la méthode `meetings.slideDeck` : pour une pièce jointe `.pptx`/`.ppt`/
 - `src/main/main.ts` (uniquement le câblage du port si l'option du port est retenue ; une ligne ; passage accordé le 2026-10-26 par ORCH, P-6)
 - `tests/integration/meetings-slide-deck.test.ts` (uniquement ce fichier nouveau)
 - `docs/CONTRACTS.md` (uniquement la ligne du journal ; passage accordé le 2026-10-26 par ORCH, P-6)
+- `tests/integration/acces-canaux-reunion.test.ts` (uniquement la ligne d'inventaire `meetings.slideDeck` ; ratifié et appliqué par ORCH à l'intégration le 2026-10-26)
 - `docs/chantiers/SCR-E5b-derivation-diapositives.md`
 
 ## Journal
