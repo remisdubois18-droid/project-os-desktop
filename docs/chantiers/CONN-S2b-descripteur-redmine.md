@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/conn-s2b-descripteur-redmine` (depuis `claude/scr-integration` (tête `0f0b2a9d` ou plus récente))
 - **UC** : UC-39
-- **État** : lancé le 2026-10-26 par ORCH (vague 20)
+- **État** : ARRÊTÉ à l'étape 0 le 2026-10-26 — pages primaires de Redmine inaccessibles depuis la session (voir journal) ; aucun code écrit
 - **Source** : décision D-39 et réponse du propriétaire du 2026-10-26 (« Redmine » en premier, sur site) ; `docs/conception/CONNECTEURS_LEADERS_MARCHE_2026-10-26.md` ; `docs/revue/cadrages/REVUE_CONN-L1.md` (constats 1, 5, 7, 9, 10 ; session S2b) ; CONN-S2a (garde « compte partiel », intégrée)
 - **Estimation** [H] : 5 à 9 $.
 
@@ -31,9 +31,11 @@ Livre **un** descripteur de source REST fourni pour **Redmine** (logiciel libre,
 
 2026-10-26 — Fiche écrite par ORCH (moment A/B), sur validation du propriétaire (« Redmine en premier »). CONN-S2a intégrée. Parallèle à CONN-S1a (zone imports, fichiers disjoints).
 
+2026-10-26 — Session CONN-S2b : base 6025c44 vérifiée, `npm ci --ignore-scripts` exécuté. **Étape 0 impossible** : consultation tentée le 2026-10-26 de `https://www.redmine.org/projects/redmine/wiki/Rest_api`, `Rest_Issues` et `Rest_Authentication` (curl et outil WebFetch). Résultat : `CONNECT tunnel failed, response 403` (passerelle de la session, hôte `www.redmine.org:443` refusé par la politique réseau) et `ENOTFOUND` côté WebFetch. Rien n'a été lu de ces pages ; rien n'est retenu de mémoire (la mission interdit d'écrire le descripteur de mémoire). Aucun fichier de code ou d'essai modifié.
+
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+- **Débloquer l'étape 0** : autoriser `www.redmine.org` (HTTPS) dans la politique réseau de l'environnement de la session, ou fournir le texte des trois pages (Rest_api, Rest_Issues, Rest_Authentication) dans le dépôt ; puis relancer CONN-S2b depuis cette branche.
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 
