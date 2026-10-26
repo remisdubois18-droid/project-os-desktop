@@ -23,6 +23,7 @@ import { financeParams } from '../../src/core/contracts/api/finance';
 import { portfolioParams } from '../../src/core/contracts/api/portfolio';
 import { analyzeEntityWrite, clearUnrecordedWrites, isContextKey, noteUnrecordedWrite, pinnedContext, unrecordedWritesOf } from '../../src/core/sync';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { dispatcherOf } from '../helpers/backend-internals';
 
 let env: TestEnv | null = null;
 afterEach(() => {
@@ -66,7 +67,7 @@ describe('T6 : déclarations de réplication de Finance et du Portefeuille', () 
     env = testEnv();
     const app = env.makeApp();
     await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });
-    const dispatcher = (app as unknown as { dispatcher: { uncapturedReason(m: string, p: unknown): string | null } }).dispatcher;
+    const dispatcher = dispatcherOf(app);
     expect(dispatcher.uncapturedReason('finance.setCapacity', { projectId: 'p', resource: 'Claire', capacity: 2 })).toBeNull();
     expect(dispatcher.uncapturedReason('finance.setCapacity', { projectId: 'p', resource: 'Claire', capacity: null })).toBeNull();
     expect(dispatcher.uncapturedReason('portfolio.setCapacity', { resource: 'Claire', unit: 'j', period: 'week', capacity: 5 })).toBeNull();
