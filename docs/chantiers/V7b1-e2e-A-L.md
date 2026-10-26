@@ -36,3 +36,4 @@ Règles : **aucune correction de code** (tu ne modifies que le rapport et ta fic
 - Si tu dépasses 1,5 fois l'estimation ou si une décision manque : arrête, commit, pousse, écris l'état en tête de la fiche.
 - Pas de pull request. Pousse sur ta branche. Rends : UC couverts, fichiers modifiés, commandes exécutées et résultats, limites, points ouverts (CLAUDE.md « Restitution »).
 - Le journal de cette fiche reçoit une ligne par étape.
+2026-10-26 — V7b1 exécutée sur le SHA d21f0844 : 62 fichiers, 83 passés / 1 échoué (connu, `documents-one.spec.ts:18`) / 4 ignorés (composants facultatifs, utilisateur non root). Rapport : `docs/revue/VERIFICATION_V7B1_2026-10-26.md`.
