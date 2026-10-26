@@ -15,7 +15,7 @@ import { ACL_MARKER_FILE, aclJournalAction, aclStatusMessage, hardenDirectory } 
 import { TEMP_SUFFIX, writeFileAtomic } from '../util/files';
 import { explainWorkspaceFsFailure } from './fs-failure';
 import { WorkspaceLock, type LockTakeOver } from './lock';
-import { attachDocumentsFolder, requireDataIntegrity, requireFilesOnDisk } from './integrity';
+import { DOCUMENTS_FILES_PREFIX, attachDocumentsFolder, requireDataIntegrity, requireFilesOnDisk } from './integrity';
 import { isNetworkDirectory } from './network';
 import {
   MANIFEST_FILE,
@@ -26,6 +26,7 @@ import {
   type WorkspaceManifest,
 } from './layout';
 import { WorkspaceSession, type Clock } from './session';
+import { checkNewStationFolder, folderHoldsDocument } from './station-folder';
 
 /** Étape d'une ouverture qui met l'espace à jour (EC-25). */
 export type OpeningStep = BeforeMigrateStep & { cancellable: boolean };
@@ -37,6 +38,8 @@ export interface OpenOptions {
   onProgress?: (step: OpeningStep) => void;
   /** Annulation par l'utilisateur, possible jusqu'au début des migrations (l'espace n'est alors pas modifié). */
   signal?: AbortSignal;
+  /** Dossier des documents proposé pour ce poste (P4D, accueil) : pris en compte seulement si les documents manquent dans l'espace. */
+  documentsFolderPath?: string;
 }
 
 export const openingCancelledError = () =>
@@ -60,6 +63,8 @@ export interface ManagerOptions {
   vaultInfo?: () => { usable: boolean; locked: boolean; riskAccepted: boolean };
   /** Dossier des documents réglé sur ce poste pour l'espace d'identifiant donné (P4B) ; `null` : documents dans l'espace. */
   documentsFolderOf?: (workspaceId: string) => string | null;
+  /** Écrit le dossier des documents de ce poste pour l'espace (P4D) ; appelé seulement après une ouverture réussie. */
+  storeDocumentsFolder?: (workspaceId: string, folder: string) => void;
 }
 
 function readMeta(db: Db): Record<string, string> {
@@ -261,7 +266,14 @@ export class WorkspaceManager {
       }
       requireDataIntegrity(db);
       // Documents rangés hors de l'espace (P4B) : leur contrôle relève du dossier réglé, leur absence ne bloque pas l'ouverture.
-      const documentsFolder = this.opts.documentsFolderOf?.(manifest.id) ?? null;
+      // Accueil (P4D) : sans dossier réglé, un dossier proposé n'est retenu qu'après contrôle ; il n'est écrit dans les réglages
+      // qu'une fois l'espace ouvert (voie la plus sûre : un échec d'ouverture ne laisse aucun réglage à retirer).
+      let documentsFolder = this.opts.documentsFolderOf?.(manifest.id) ?? null;
+      let proposedFolder: string | null = null;
+      if (documentsFolder === null && opts.documentsFolderPath) {
+        proposedFolder = await acceptProposedDocumentsFolder(db, directory, opts.documentsFolderPath);
+        documentsFolder = proposedFolder;
+      }
       attachDocumentsFolder(db, documentsFolder);
       requireFilesOnDisk(db, directory, documentsFolder !== null);
       const pending = pendingMigrations(db, this.migrations());
@@ -303,6 +315,14 @@ export class WorkspaceManager {
       const database = db;
       database.transaction(() => this.upsertActor(database, actor));
       const session = this.startSession(db, directory, actor, lock);
+      if (proposedFolder !== null) {
+        try {
+          this.opts.storeDocumentsFolder?.(manifest.id, proposedFolder);
+        } catch (e) {
+          session.close();
+          throw e;
+        }
+      }
       const aclAction = aclJournalAction(acl);
       if (aclAction) {
         session.tx(() =>
@@ -336,6 +356,28 @@ export class WorkspaceManager {
       throw explainWorkspaceFsFailure(e, directory, 'ouvert');
     }
   }
+}
+
+/**
+ * Dossier des documents proposé à l'ouverture (P4D) : rend le dossier retenu, ou `null` si l'espace contient déjà ses fichiers
+ * (proposition ignorée, rien à régler). Garde-fou : « fichier de document absent » ne distingue pas « dossier partagé non
+ * réglé » de « fichiers perdus » ; le dossier doit donc contenir réellement le fichier manquant relevé, sinon refus.
+ */
+async function acceptProposedDocumentsFolder(db: Db, directory: string, proposed: string): Promise<string | null> {
+  let missing: string;
+  try {
+    requireFilesOnDisk(db, directory);
+    return null;
+  } catch (e) {
+    const details = PosError.is(e) ? (e.details as { integrity?: unknown; path?: unknown } | undefined) : undefined;
+    if (details?.integrity !== 'missing_file' || typeof details.path !== 'string' || !details.path.startsWith(DOCUMENTS_FILES_PREFIX)) throw e;
+    missing = details.path;
+  }
+  const folder = await checkNewStationFolder(proposed, directory);
+  if (!folderHoldsDocument(folder, missing)) {
+    throw new PosError('VALIDATION', `Ce dossier ne contient pas les documents de cet espace (fichier attendu : ${missing.slice(DOCUMENTS_FILES_PREFIX.length)}). Choisissez le dossier partagé où ils sont rangés. Rien n’a été réglé.`, { folder });
+  }
+  return folder;
 }
 
 export { MANIFEST_FILE };
