@@ -1,0 +1,5 @@
+Task ID,Created At,Completed At,Last Modified,Name,Section/Column,Assignee,Assignee Email,Start Date,Due Date,Tags,Notes,Projects,Parent task
+1201,2026-09-01,,2026-10-01,Rédiger la charte graphique,Doing,Alex Durand,alex@example.org,2026-09-05,2026-09-30,,Premier jet,Refonte site,
+1202,2026-09-01,,2026-09-10,Maquetter la page d’accueil,Doing,Sam Martin,sam@example.org,2026-09-10,2026-10-15,,,Refonte site,
+1203,2026-09-01,2026-09-20,2026-09-20,Choisir l’hébergeur,Done,Alex Durand,alex@example.org,2026-09-02,2026-09-20,,,Refonte site,
+1204,2026-10-02,,2026-10-02,Rédiger les mentions légales,To do,Sam Martin,sam@example.org,2026-10-05,2026-10-31,,,Refonte site,
