@@ -43,7 +43,7 @@
 | providers-meeting-source | 1 | 1/1 |
 | providers | 1 | 1/1 |
 
-Total : 9 fichiers trouvés (6 `connectors*` hors `connectors.spec.ts`/`connectors-sources` comptés dans la liste, 2 `providers*`) ; aucun fichier `sources*` autre que `connectors-sources.spec.ts`. Aucun fichier `provider*` autre que `providers*`.
+Total : 9 fichiers (7 `connectors*`, 2 `providers*`) ; aucun fichier `sources*` autre que `connectors-sources.spec.ts`.
 
 ## Limites
 
