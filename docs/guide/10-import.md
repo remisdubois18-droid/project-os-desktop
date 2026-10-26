@@ -69,3 +69,24 @@ son **nom** (par projet et type d’élément). Au prochain export, **Appliquer�
 colonnes ont changé d’ordre. Une colonne enregistrée absente du fichier ou une colonne nouvelle est **signalée** et
 reste non importée : rien n’est deviné. Limites : une ligne du fichier correspond à un élément (pas de somme de
 plusieurs lignes) et le rapprochement avec les éléments existants se fait par titre.
+
+## Importer l'export d'un outil de gestion de projet
+
+À l'étape **Correspondances**, le menu **Profil d'outil** pré-remplit les destinations des colonnes d'après l'export de
+Jira (Cloud ou Data Center, même export), Microsoft Project (export CSV ou Excel de la liste des tâches ; les fichiers
+XML et MPX sont déjà lus), Smartsheet, Asana ou monday.com. **Appliquer le profil** remplit aussi la correspondance des
+statuts de l'outil (« To Do », « In Progress », « Done »… vers les états de la méthode du projet) lorsqu'un état de la
+méthode porte un libellé équivalent ; sinon la valeur reste à choisir à la main.
+
+- **C'est une suggestion** : toute destination se corrige ; une colonne non reconnue est listée et n'est pas importée.
+  Seuls le titre, la référence, le statut, la phase et les champs que la méthode possède sont visés.
+- **Essayé sur fichier fabriqué.** Les noms de colonnes viennent de la mémoire de la documentation des outils, sans
+  page lue à la source : ils sont à confirmer sur un export réel lors d'une recette. Les formats de date propres à un
+  outil (par exemple « 30/Sep/26 »), s'ils diffèrent de ceux que l'import lit, apparaissent comme lignes en erreur dans
+  l'aperçu, jamais comme dates fausses.
+- **Rapprochement** : par la référence ProjectOS (ajoutez à l'export une colonne « Référence ProjectOS » avec la
+  référence de chaque élément) ou, à défaut, par le titre. Un titre modifié dans l'outil crée un doublon, annulable
+  par lot. Le numéro de ticket de l'outil (« Issue key »…) n'est pas encore utilisé pour le rapprochement.
+- **Rien n'est renvoyé à l'outil** : l'import est une lecture de fichier, sans réseau.
+- Le changement de statut apporté par un import ne s'annule pas par lot (il passe par le workflow de l'élément) ; les
+  autres modifications et les créations s'annulent.

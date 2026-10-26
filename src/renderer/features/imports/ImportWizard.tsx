@@ -24,7 +24,7 @@ import { Badge, Button, ErrorBanner, FormField, Spinner } from '../../components
 import { DELIMITER_LABELS } from '../../../core/imports/csv';
 import { latestPublishedMethods } from '../projects/method-choices';
 import { BatchReport } from './BatchReport';
-import { SavedMappingBar } from './SavedMappingBar';
+import { SavedMappingBar, ToolProfileBar } from './SavedMappingBar';
 
 export const STATUS_LABELS: Record<ImportRowStatus, string> = {
   create: 'À créer',
@@ -429,6 +429,7 @@ function MappingStep({
       <h2 id="imports-mapping-title">2. Correspondances</h2>
       <SourceSummary preview={preview} settings={settings} onChange={onChange} />
       <Problems problems={preview.problems} />
+      <ToolProfileBar preview={preview} settings={settings} busy={busy} onApply={onChange} />
       <SavedMappingBar preview={preview} settings={settings} busy={busy} target={saved.target} sourcePath={saved.sourcePath} typeKey={saved.typeKey} onApply={onChange} />
       <div className="table-wrap">
         <table className="table imports-columns">
