@@ -32,7 +32,7 @@ import { PosError } from '../../../core/contracts/errors';
 import { quoteIdent, SqliteDb } from '../../db/sqlite';
 import { isUnderContentsDir, workspacePaths } from '../../workspace/layout';
 import { checkTableScopes, linkServedWithEnd, objectFileDirsOf, rowVerdict, scopedTables, type ScopeView, type ViaCache } from './scopes';
-import { designatedContents, objectFileOwners, objectFileStrays, pruneObjectFileStrays, pruneUndesignatedContents, rmWithRetryAsync, type ObjectFileKeep } from './station';
+import { designatedContents, nullStationColumns, objectFileOwners, objectFileStrays, pruneObjectFileStrays, pruneUndesignatedContents, rmWithRetryAsync, type ObjectFileKeep } from './station';
 import { linkEndFingerprint } from './link-ends';
 import type { BackendModule, ManagedFilesDeclaration } from '../types';
 
@@ -247,6 +247,7 @@ export async function reduceToScope(directory: string, modules: readonly Backend
           );
         }
       }
+      nullStationColumns(db, modules, present);
       designated = designatedContents(db, modules, present);
       const broken = db.all<{ table: string; parent: string }>('PRAGMA foreign_key_check');
       if (broken.length) {

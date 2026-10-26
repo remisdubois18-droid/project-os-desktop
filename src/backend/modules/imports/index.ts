@@ -49,13 +49,18 @@ export const importsModule: BackendModule = {
    * `imports.apply` (plan converti) ; `imports.revert` est rejouée partout. Restent locales, comme avant : les
    * correspondances enregistrées et l'enregistrement d'un import de documents (dossier du poste).
    */
-  replication: { uncapturedMethods: ['imports.mappings.*', 'imports.recordDocuments'] },
+  replication: {
+    uncapturedMethods: ['imports.mappings.*', 'imports.recordDocuments'],
+    // REP-IMP-4 (I) : le fichier source ne quitte jamais le poste importateur (décision 4 de REP-IMP-2), qu'il soit d'un lot
+    // fait avant ou après l'inscription : le dossier est propre au poste et `stored_path` est remis à NULL dans l'état
+    // initial, l'espace rejoint et l'état réduit servi (la ligne du lot voyage, sans désigner de fichier absent).
+    stationFileDirs: ['imports'],
+    stationColumns: [{ table: 'import_batches', column: 'stored_path' }],
+  },
   /** Portées des tables (R-48 ; proposées par K au lot L0) : sans effet sur la capture (aucune réplication déclarée). */
   tableScopes: {
     import_batches: { kind: 'project', project: { column: 'project_id' } },
     import_mappings: { kind: 'project', project: { column: 'project_id' } },
     import_rows: { kind: 'project', project: { column: 'batch_id', via: [{ table: 'import_batches', key: 'id', column: 'project_id' }] } },
   },
-  /** Fichier source d'un lot sous `files/imports/<lot>/` (`service.ts`) : suit sa ligne (R-48 b, T1 de `sync-documents`). */
-  objectFileDirs: [{ table: 'import_batches', idColumn: 'id', dir: 'imports' }],
 };
