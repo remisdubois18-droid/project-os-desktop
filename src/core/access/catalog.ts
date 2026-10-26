@@ -34,6 +34,12 @@ export interface CapabilityPrecision {
    * (`fileReaders`, module `access`) ; un fichier hors de l'espace reste permis.
    */
   sources?: string[];
+  /**
+   * Capacité dont cette méthode **suit le droit** (REP-IMP-4, A) : une attribution « par capacité » de la méthode citée
+   * couvre aussi celle-ci, avec la même portée. Réservé à une méthode qui ne s'appelle jamais directement (rejeu de la
+   * synchronisation, `REPLAY_ONLY_METHODS`) : l'équivalence n'ouvre donc aucun appel nouveau.
+   */
+  equivalentTo?: string;
   /** Précision ajoutée au texte de portée (limite écrite, appels imbriqués). */
   note?: string;
 }
@@ -374,7 +380,8 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'imports.execute': w('Exécuter un import', 'imports', optProject('target.projectId'), { sources: ['sourcePath'] }),
   // Méthode interne de rejeu (REP-IMP) : jamais appelable directement (garde du dispatcher), elle n'est rejouée que par la
   // synchronisation ; les droits du compte auteur sont revalidés au rejeu, comme ceux de « Exécuter un import ».
-  'imports.apply': w('Appliquer un import reçu d’un autre poste (rejeu de la synchronisation)', 'imports', optProject('target.projectId')),
+  // Rejeu seul : le droit exigé est exactement celui d'`imports.execute` (REP-IMP-4, A).
+  'imports.apply': w('Appliquer un import reçu d’un autre poste (rejeu de la synchronisation)', 'imports', optProject('target.projectId'), { equivalentTo: 'imports.execute' }),
   'imports.list': r('Lister les imports', 'imports', project()),
   'imports.get': r('Lire un import', 'imports', entity()),
   'imports.revert': w('Annuler un import', 'imports', entity()),

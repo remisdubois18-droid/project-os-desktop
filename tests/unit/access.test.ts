@@ -17,6 +17,7 @@ import {
   effectiveCapability,
   intersectScope,
   resolveTarget,
+  selectorCovers,
   resolveCallTarget,
   canDelegate,
   heldPermissions,
@@ -28,6 +29,19 @@ import {
 } from '../../src/core/access';
 
 const RULES = buildRules(API_MODULE_PARAMS);
+
+describe('REP-IMP-4 A : imports.apply suit le droit d’imports.execute', () => {
+  it('une attribution par capacité d’imports.execute couvre imports.apply, jamais l’inverse ni une autre méthode', () => {
+    const apply = RULES.get('imports.apply')!;
+    const execute = RULES.get('imports.execute')!;
+    expect(apply.equivalentTo).toBe('imports.execute');
+    expect(selectorCovers({ kind: 'capability', method: 'imports.execute' }, apply)).toBe(true);
+    expect(selectorCovers({ kind: 'capability', method: 'imports.apply' }, execute)).toBe(false);
+    expect(selectorCovers({ kind: 'capability', method: 'imports.preview' }, apply)).toBe(false);
+    // l'équivalence est la seule du catalogue
+    expect([...RULES.values()].filter((r) => r.equivalentTo).map((r) => r.method)).toEqual(['imports.apply']);
+  });
+});
 const P1 = 'p1';
 const P2 = 'p2';
 const names = (id: string) => ({ p1: 'Alpha', p2: 'Bêta' })[id] ?? id;

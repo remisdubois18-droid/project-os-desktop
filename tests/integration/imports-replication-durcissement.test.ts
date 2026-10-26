@@ -9,6 +9,7 @@ import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
+import { requireFilesOnDisk } from '../../src/backend/workspace/integrity';
 import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-server/authority';
 import { createSyncServer } from '../../src/backend/sync-server/server';
 import type { AccessPermission } from '../../src/core/contracts/api/access';
@@ -109,14 +110,19 @@ describe('REP-IMP-3 A : ce que l’auteur ne pourrait pas faire rejouer n’est 
     ...methods.map(cap),
   ];
 
-  it('un rôle qui n’a que « imports.execute » est refusé clairement avant toute écriture (plus de divergence permanente)', async () => {
-    const { a, alpha } = await montage(role('imports.execute'));
+  it('un rôle accordé par capacité (preview + execute, sans imports.apply) importe en équipe : l’import voyage jusqu’au poste B (REP-IMP-4)', async () => {
+    const { a, b, alpha } = await montage(role('imports.execute'));
+    await importFile(a, alpha.id, csv('tickets.csv', 'Clé;Titre\nPRJ-1;Premier ticket\n'));
+    await settle(a, b);
+    expect((await journal(a)).map((e) => e.state)).not.toContain('refused');
+    expect(live(b).map((r) => r.title)).toEqual(['Premier ticket']);
+  }, 120_000);
+
+  it('sans « imports.execute », l’exécution est refusée avant toute écriture, rien n’est journalisé (REP-IMP-4)', async () => {
+    const { a, alpha } = await montage(role());
     const path = csv('tickets.csv', 'Clé;Titre\nPRJ-1;Premier ticket\n');
     const preview = await a.call('imports.preview', { target: { projectId: alpha.id }, sourcePath: path, typeKey: 'action', settings: SETTINGS });
-    await expect(a.call('imports.execute', { target: { projectId: alpha.id }, sourcePath: path, typeKey: 'action', settings: SETTINGS, fingerprint: preview.fingerprint })).rejects.toMatchObject({
-      code: 'FORBIDDEN',
-      message: expect.stringContaining('imports.apply'),
-    });
+    await expect(a.call('imports.execute', { target: { projectId: alpha.id }, sourcePath: path, typeKey: 'action', settings: SETTINGS, fingerprint: preview.fingerprint })).rejects.toMatchObject({ code: 'FORBIDDEN' });
     expect(items(a)).toHaveLength(0);
     expect(await journal(a)).toEqual([]);
   }, 120_000);
@@ -334,11 +340,9 @@ describe('REP-IMP-3 H : confiance du rejeu', () => {
 });
 
 describe('REP-IMP-3 I : le fichier source d’un lot antérieur à l’inscription ne quitte pas le poste', () => {
-  // Défaut reproduit, NON corrigé (demande au coordinateur 2) : le fichier suit sa ligne dans l'état initial du point et
-  // dans l'état servi aux autres postes (`objectFileDirs`, R-48 b, épinglé par `sync-etat-reduit-fichiers-objets`) ; le
-  // retirer sans retirer la ligne casse le contrôle d'intégrité (« fichier conservé absent »). `it.fails` : l'essai devient
-  // rouge le jour où la règle voulue est tenue, et il faut alors le convertir en `it`.
-  it.fails('ni le point ni un autre poste ne reçoivent un fichier (colonne exclue comprise)', async () => {
+  // REP-IMP-4 (I) : le fichier source ne quitte jamais le poste importateur (dossier propre au poste, `stored_path` remis à NULL
+  // dans l'état initial, le point et l'état servi) ; le poste d'origine garde le sien.
+  it('ni le point ni un autre poste ne reçoivent un fichier (colonne exclue comprise)', async () => {
     env = testEnv();
     const a = app('Camille');
     await a.call('workspace.create', { directory: join(env.root, 'espaces', 'A'), name: 'Équipe' });
@@ -370,6 +374,31 @@ describe('REP-IMP-3 I : le fichier source d’un lot antérieur à l’inscripti
     expect(hasFile(a)).toBe(true);
     expect(hasFile(p), 'point').toBe(false);
     expect(hasFile(b), 'poste B').toBe(false);
+    // La ligne du lot voyage, sans désigner de fichier absent (contrôle d'intégrité intact) ; le poste importateur garde le sien.
+    expect(filesOf(p), 'point').toEqual([null]);
+    expect(filesOf(b), 'poste B').toEqual([null]);
+    expect(filesOf(a).filter(Boolean)).toHaveLength(1);
+    for (const x of [p, b]) {
+      const s = x.requireSession();
+      expect(() => requireFilesOnDisk(s.db, s.info.directory), 'intégrité').not.toThrow();
+    }
+  }, 180_000);
+
+  it('un lot fait après l’inscription : le fichier reste sur le poste importateur, sans fichier ni chemin ailleurs', async () => {
+    const { a, b, p, alpha } = await montage();
+    await importFile(a, alpha.id, csv('apres.csv', 'Clé;Titre\nPRJ-1;Premier\n'));
+    await settle(a, b);
+    const stored = (x: BackendApp) => x.requireSession().db.all<{ stored_path: string | null }>('SELECT stored_path FROM import_batches').map((r) => r.stored_path);
+    expect(stored(a).filter(Boolean)).toHaveLength(1);
+    expect(stored(b)).toEqual([null]);
+    expect(stored(p)).toEqual([null]);
+    const hasFile = (x: BackendApp) => {
+      const dir = join(x.requireSession().info.directory, 'files', 'imports');
+      return existsSync(dir) && readdirSync(dir, { recursive: true, withFileTypes: true }).some((e) => e.isFile());
+    };
+    expect(hasFile(a)).toBe(true);
+    expect(hasFile(b)).toBe(false);
+    expect(hasFile(p)).toBe(false);
   }, 180_000);
 });
 

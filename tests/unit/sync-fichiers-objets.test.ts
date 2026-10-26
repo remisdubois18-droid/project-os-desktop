@@ -105,12 +105,11 @@ function strays(dir: string, modules: readonly BackendModule[]) {
 }
 
 describe('déclarations des dossiers de fichiers d’objets', () => {
-  it('modules réels : réunions, documents, modèles et imports déclarés sur des tables à portée, colonnes présentes, aucun dossier propre au poste', () => {
+  it('modules réels : réunions, documents, modèles déclarés sur des tables à portée, colonnes présentes, aucun dossier propre au poste', () => {
     const dirs = objectFileDirsOf(BACKEND_MODULES);
     expect(dirs.map((d) => [d.module, d.dir, d.table, d.idColumn])).toEqual([
       // Pièces jointes de réunion sous `files/meetings/<réunion>/` (`meetings/service.ts`, `addAttachment`) : second tour.
       ['meetings', 'meetings', 'meeting_details', 'meeting_id'],
-      ['imports', 'imports', 'import_batches', 'id'],
       ['documents', 'documents', 'document_details', 'document_id'],
       ['documents', 'documents/modeles', 'document_templates', 'id'],
     ].sort((a, b) => BACKEND_MODULES.findIndex((m) => m.id === a[0]) - BACKEND_MODULES.findIndex((m) => m.id === b[0])));
@@ -130,7 +129,15 @@ describe('déclarations des dossiers de fichiers d’objets', () => {
     // Déclaration hors `replication` : la capture des documents reste non déclarée (aucune réplication) ; l'import (REP-IMP)
     // déclare seulement sa capture, sans table répliquée (la concordance ne peut pas porter sur `stored_path`).
     expect(BACKEND_MODULES.find((m) => m.id === 'documents')!.replication).toBeUndefined();
-    expect(BACKEND_MODULES.find((m) => m.id === 'imports')!.replication).toEqual({ uncapturedMethods: ['imports.mappings.*', 'imports.recordDocuments'] });
+    // REP-IMP-4 (I) : le fichier source d'un lot ne suit plus sa ligne (plus de `objectFileDirs`) : dossier propre au poste,
+    // `stored_path` remis à NULL.
+    expect(BACKEND_MODULES.find((m) => m.id === 'imports')!.replication).toEqual({
+      uncapturedMethods: ['imports.mappings.*', 'imports.recordDocuments'],
+      stationFileDirs: ['imports'],
+      stationColumns: [{ table: 'import_batches', column: 'stored_path' }],
+    });
+    expect(stationDataOf(BACKEND_MODULES).fileDirs).toContain('imports');
+    expect(dirs.some((d) => d.dir === 'imports')).toBe(false);
   });
 
   it.each([

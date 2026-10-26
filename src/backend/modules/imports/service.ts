@@ -1035,15 +1035,8 @@ export class ImportService {
       }
       return;
     }
-    // REP-IMP-3 (A) : le rejeu se fait sous le droit « imports.apply » ; une personne qui n'a que « imports.execute »
-    // importerait ici puis se ferait refuser au point (divergence permanente). Refus avant toute écriture, message clair.
-    const target = 'projectId' in full.target ? full.target.projectId : null;
-    if (!this.mayWrite('imports.apply', { projectId: target })) {
-      throw new PosError(
-        'FORBIDDEN',
-        'Votre rôle permet d’exécuter un import mais pas de le partager avec l’équipe : ajoutez-lui la capacité « Appliquer un import reçu d’un autre poste » (imports.apply) pour que l’import parvienne aux autres postes. Rien n’a été importé.',
-      );
-    }
+    // REP-IMP-4 (A) : le rejeu de `imports.apply` s'évalue comme `imports.execute` (catalogue : `equivalentTo`) ; l'appelant
+    // a déjà passé ce contrôle à l'appel, aucun refus préalable n'est plus nécessaire.
     const bytes = ImportService.journalBytes(params);
     if (bytes > ImportService.MAX_REPLICATED_BYTES) {
       throw new PosError(
@@ -1600,7 +1593,7 @@ export class ImportService {
    * (`checkServiceWrite`, décision ordinaire d'un appel direct), sans trace ni écriture ; mode individuel : oui. Une
    * décision qui échoue vaut refus.
    */
-  private mayWrite(method: 'imports.recordDocuments' | 'documents.importFile' | 'imports.apply', target: { projectId: string | null; typeKey?: string }): boolean {
+  private mayWrite(method: 'imports.recordDocuments' | 'documents.importFile', target: { projectId: string | null; typeKey?: string }): boolean {
     const actor = this.s.actor;
     const operation = { kind: 'import' as const, operationId: this.s.callInfo().operationId ?? newId(), accountId: actor.id, accountName: actor.name };
     try {
