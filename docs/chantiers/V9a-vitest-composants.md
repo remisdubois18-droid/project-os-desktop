@@ -41,6 +41,8 @@ Règles : **aucune correction de code** (tu ne modifies que le rapport et ta fic
 
 ## Journal
 
+2026-10-26 — V9a exécutée sur 76f142c : préparation OneNote+Access réussie ; vitest complet 6 958 passés, 1 échoué (formats-matrix:128, ODB réel, connu), 67 ignorés, 5 attendus. Rapport : `docs/revue/VERIFICATION_V9A_2026-10-26.md`.
+
 2026-10-26 — Fiche écrite par ORCH (moment A/B) après le constat de préparation faisable des composants OneNote et Access dans le conteneur d'ORCH.
 
 ## Demandes au coordinateur
