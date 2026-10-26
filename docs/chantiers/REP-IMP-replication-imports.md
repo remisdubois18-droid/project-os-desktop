@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/rep-imp-replication-imports` (depuis `claude/scr-integration`, tête réelle au démarrage)
 - **UC** : UC-06, UC-42
-- **État** : lancé le 2026-10-26 par ORCH (vague 22)
+- **État** : **ARRÊT APRÈS L'ÉTAPE 0 (2026-10-26)** — conception faite, aucun code produit modifié ; l'option recommandée (B) exige un ajout au contrat partagé `src/core/contracts/api/imports.ts` et un point d'entrée journalisable (voir « Étape 0 ») : décision ORCH / propriétaire requise. Lancé le 2026-10-26 par ORCH (vague 22)
 - **Source** : décision D-44 (propriétaire, 2026-10-26 : « lancer un chantier de réplication ») ; constat de CONN-S1b (`docs/chantiers/CONN-S1b-cle-externe.md`, journal de la première vérification et points ouverts 1 et 2) : `imports.execute` est journalisée `local` (motif `local-path`, paramètre `sourcePath`, `src/backend/modules/sync/recovery-fields.ts`, `src/backend/api/dispatcher.ts` `localPathKeys`) ; module `imports` sans `replication` (`src/backend/modules/imports/index.ts`) ; essai de preuve du constat : `tests/integration/imports-cle-externe-deux-postes.test.ts`
 - **Estimation** [H] : 5 à 9 $ (étape 0 seule : 1 à 2 $).
 
@@ -30,9 +30,38 @@
 
 2026-10-26 — Fiche écrite par ORCH (moment A/B), sur validation du propriétaire (D-44). Zone synchronisation tenue par la session SD (non réveillée) : le passage est accordé par ORCH pour ces seuls fichiers. Parallèle aux chantiers de connecteurs (fichiers disjoints).
 
+2026-10-26 — Étape 0 faite (lecture de `dispatcher.ts`, `capture.ts`, `service.ts`, `index.ts`, `recovery-fields.ts`, essais de capture ; `npm ci --ignore-scripts` exécuté). Trois options chiffrées, recommandation B ; arrêt par la règle de la fiche (contrat partagé / journalisation). Aucun essai écrit, aucun code produit modifié, aucune commande de test lancée.
+
+## Étape 0 — conception (2026-10-26, sans modification du code produit)
+
+**Vérifié dans le code** (lu, non rejoué) :
+1. `dispatcher.ts` : la capturabilité se décide sur la méthode et les paramètres validés de **premier niveau** (`uncapturedReason`) ; `localPathKeys` voit `sourcePath` → `imports.execute` est `local-path` quels que soient les effets. Un appel imbriqué n'est jamais une opération : il hérite de l'opération englobante, et s'il est lui-même non capturable il la rend non capturable.
+2. `service.ts` : un lot n'écrit **pas** par `ctx.app.call` mais par les services du noyau (`this.s.items.create/update/transition/delete`, `applyRow`) sous `runServiceOperation({kind:'import'})`, plus `INSERT import_batches/import_rows` directs. `ImportService` n'a pas accès à `ctx.app`. L'identifiant du lot est `newId()` (pas `newEntityId()`) : il ne serait pas imposé au rejeu.
+3. `replicatedTables` (types.ts, `sync/concordance.ts`) n'est **pas un transport** : c'est la liste des tables dont l'empreinte doit être identique sur les postes (contrôle de concordance). Le transport est le seul rejeu d'opérations (`sync_ops`, ≤ 200 par envoi, ≤ 10 000 `createdIds` par opération).
+4. Module `imports` : aucune `replication` ; `imports.revert` ({id, reason}, sans chemin) serait capturable dès qu'un module déclare sa réplication, mais le lot n'existe pas sur B : le rejeu échouerait.
+
+**Comparaison** (coûts [H], en $ ; tous incluent essais à deux postes) :
+
+| | A. effets en appels imbriqués `items.*` | B. `imports.apply` (lignes converties, rejouable) | C. `replicatedTables` sur `import_*` |
+|---|---|---|---|
+| Principe | `execute` reste local, ses effets deviennent des opérations | l'exécution écrit à partir du plan converti (titre, champs, décision, `externalKey`/`externalSource`, `rev` attendue), sans chemin ni fichier | déclarer les tables comme répliquées |
+| Faisable dans les fichiers attribués | **Non** : l'opération de premier niveau reste `imports.execute` (`local-path`) ; il faudrait faire journaliser des appels imbriqués comme opérations = modifier `dispatcher.ts` / `capture.ts` / `journal.ts` | **Non en l'état** : nouvelle méthode = entrée du contrat partagé `imports.ts` (hors attribution) ; et `execute` (chemin) ne peut pas se journaliser sous le nom `apply` sans (a) que l'interface appelle `apply` après l'aperçu (renderer/preload, hors attribution) ou (b) un champ générique « journaliser sous » dans `call-context.ts`/`dispatcher.ts` | Oui, mais **inutile et nuisible** : aucune donnée ne voyage ; la concordance signalerait une divergence permanente (lignes présentes sur A seulement) |
+| Coût | 8 à 12 | 6 à 9 (contrat + service + essais) ; +1 à 2 si (b) | 0,5 |
+| Ordre / identifiants | ids d'éléments imposés par l'opération englobante ; ordre = ordre des lignes | ids imposés dans l'ordre (lot d'abord, puis éléments) : passer le lot en `newEntityId()` ; `createdIds` ≤ 10 000 (5 000 lignes max : suffisant) | sans objet |
+| `imports.revert` | non résolu (le lot n'existe pas sur B) | résolu : B reçoit `import_batches`/`import_rows` par l'`apply` ; `revert` ({id, reason}) devient rejouable après déclaration du module ; `revertBlockers` recalculé sur B | non résolu |
+| Sécurité | — | aucun chemin, aucun fichier : seulement le plan converti (valeurs de cellules = contenu d'éléments, comme `items.create`) ; droits de l'auteur revalidés au rejeu par le dispatcher ; compte partiel : seules les lignes autorisées figurent au plan, rien de refusé ne voyage | — |
+| Taille d'une opération | proportionnelle aux appels | jusqu'à 5 000 lignes : plusieurs Mo en pire cas ; à borner (découpage en lots de lignes ou refus au-delà d'un seuil, **à décider**) | nulle |
+| Fichier source du lot (`files/imports/<lot>/`) | non | **non** répliqué (C5, hors mission) : sur B, le lot est visible mais sans fichier conservé | non |
+
+**Recommandation : option B**, avec le point d'entrée (a) (l'interface appelle `imports.apply` avec le plan confirmé) ou (b) (champ générique de journalisation sous un autre nom de méthode). **Règle d'arrêt appliquée** : B demande une modification de contrat partagé (`src/core/contracts/api/imports.ts`, et `API_PARAM_SCHEMAS`) et, selon (a)/(b), du renderer ou de `dispatcher.ts` / `call-context.ts` : je m'arrête, sans toucher au code produit.
+
+**Hypothèses non vérifiées** : coûts ; taille réelle d'une opération de 5 000 lignes face aux bornes du point ; comportement de `sync` sur une opération `apply` dont une ligne est devenue refusée sur B (rejeu en `CONFLICT`, à traiter comme les autres conflits).
+
+**Décisions demandées à ORCH / au propriétaire** : (1) accord pour ajouter `imports.apply` au contrat partagé (propriétaire du contrat : H) ; (2) point d'entrée : (a) interface qui appelle `apply`, ou (b) champ générique « journaliser sous » (touche `dispatcher.ts`) ; (3) borne de taille / découpage ; (4) réplication du fichier source du lot : hors mission, à rattacher à C5 ou à abandonner ; (5) en attendant, limite documentée dans `docs/guide/10-import.md` (déjà demandé par CONN-S1b).
+
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+1. Décision sur l'option B et son point d'entrée (a)/(b) : voir « Étape 0 », décisions (1) à (5). Fichiers hors attribution qui seraient touchés : `src/core/contracts/api/imports.ts`, et selon le choix le renderer/preload ou `src/backend/api/dispatcher.ts` / `src/backend/workspace/call-context.ts`.
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 
