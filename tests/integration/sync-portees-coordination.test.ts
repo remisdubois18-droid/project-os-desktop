@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import { checkTableScopes } from '../../src/backend/modules/sync/scopes';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { dispatcherOf } from '../helpers/backend-internals';
 
 let env: TestEnv;
 afterEach(() => env.cleanup());
@@ -85,7 +86,7 @@ describe('portées des modules de la coordination', () => {
       stationFileDirs: ['imports'],
       stationColumns: [{ table: 'import_batches', column: 'stored_path' }],
     });
-    const dispatcher = (app as unknown as { dispatcher: { uncapturedReason(m: string, p: unknown): string | null } }).dispatcher;
+    const dispatcher = dispatcherOf(app);
     expect(dispatcher.uncapturedReason('portfolio.setCapacity', { resource: 'r', unit: 'h', period: 'week', capacity: 1 })).toBeNull();
     expect(dispatcher.uncapturedReason('finance.setCapacity', { projectId: 'p' })).toBeNull();
     expect(dispatcher.uncapturedReason('imports.revert', { id: 'x', reason: 'r' })).toBeNull();
