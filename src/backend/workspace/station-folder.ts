@@ -1,0 +1,47 @@
+/**
+ * « Dossier des documents » d'un poste neuf (P4C, D-33) : aides communes à la restauration d'une sauvegarde
+ * (`backup.restore`) et à la jonction d'équipe (`sync.join`), qui règlent le dossier partagé de l'entreprise pour un espace
+ * pas encore ouvert. Hors des modules (un module backend n'importe pas un autre module) ; le contrôle du dossier est celui de
+ * `documents.checkFolder` (`probeFolder`).
+ */
+import { isAbsolute, resolve } from 'node:path';
+import { PosError } from '../../core/contracts/errors';
+import type { AppSettingsStore } from '../app/settings';
+import { SqliteDb } from '../db/sqlite';
+import { probeFolder } from '../modules/documents/folder';
+import { isWithinDirectory } from '../util/paths';
+import { EXCLUDED_DOCUMENTS_META } from './integrity';
+import { workspacePaths } from './layout';
+
+/**
+ * Contrôle d'un dossier proposé pour un espace **pas encore ouvert** (restauration, jonction d'équipe) : mêmes règles que
+ * `documents.checkFolder`/`setFolder` — chemin complet, hors du dossier de l'espace à créer, joignable et inscriptible
+ * (`probeFolder`, délai borné). Rend le chemin résolu ; le refus dit que rien n'a été créé ni réglé.
+ */
+export async function checkNewStationFolder(folderPath: string, workspaceDir: string): Promise<string> {
+  if (!isAbsolute(folderPath)) throw new PosError('VALIDATION', 'Indiquez le chemin complet du dossier des documents (par exemple Z:\\Documents ProjectOS). Rien n’a été créé.');
+  const folder = resolve(folderPath);
+  if (isWithinDirectory(workspaceDir, folder) || isWithinDirectory(folder, workspaceDir)) {
+    throw new PosError('VALIDATION', 'Le dossier des documents doit être situé en dehors du dossier de l’espace (et ne pas le contenir). Choisissez un autre dossier. Rien n’a été créé.', { path: folder });
+  }
+  const reason = await probeFolder(folder);
+  if (reason !== null) throw new PosError('VALIDATION', `${reason} Choisissez un autre dossier ou rétablissez l’accès. Rien n’a été créé.`, { folder });
+  return folder;
+}
+
+/** Écrit le « Dossier des documents » de ce poste pour un espace (réglage hors espace, clé = identifiant d'espace). */
+export function storeStationFolder(settings: AppSettingsStore, workspaceId: string, folder: string): void {
+  settings.update((draft) => {
+    draft.documentsFolders[workspaceId] = folder;
+  });
+}
+
+/** Vrai si l'espace restauré dans `directory` porte la note « documents non inclus » (ses documents sont dans un dossier partagé). */
+export function rangesDocumentsInSharedFolder(directory: string): boolean {
+  const db = new SqliteDb(workspacePaths(directory).db, { readOnly: true });
+  try {
+    return db.get('SELECT 1 FROM workspace_meta WHERE key = ?', EXCLUDED_DOCUMENTS_META) !== undefined;
+  } finally {
+    db.close();
+  }
+}

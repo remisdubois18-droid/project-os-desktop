@@ -138,8 +138,14 @@ n’est jamais écrit dans l’espace à la place.
   ces copies, inutilisées, une fois le dossier réglé.
 - **Non vérifié** : chemins réseau Windows (`\\serveur\partage`), casse et chemins longs ; un partage coupé peut bloquer
   une écriture synchrone (le délai maximal ne borne que les contrôles de l’écran).
-- Un poste sans fichier local ne peut pas régler le dossier **avant** d’ouvrir l’espace, et l’espace ne s’ouvre pas sans
-  ses fichiers de documents tant que le dossier n’est pas réglé : point ouvert, voir `docs/chantiers/P4B-dossier-partage.md`.
+- Poste neuf (décision D-33) : quand la sauvegarde restaurée (« Restaurer une sauvegarde », UC-03) ou l’état reçu en
+  rejoignant une équipe (UC-42) range les documents dans le dossier partagé de l’entreprise, l’écran **demande ce dossier
+  sur ce poste** (choix du dossier, contrôle : joignable et inscriptible, hors de l’espace), le règle pour l’espace créé,
+  puis l’ouvre en relisant les documents dans le partage. Sans ce dossier, la restauration ou la jonction est refusée :
+  rien n’est créé. **Reste à faire** : l’ouverture, depuis l’accueil, d’un espace déjà présent sur ce poste dont le dossier
+  n’est pas réglé (le réglage se fait espace ouvert), la restauration en copie et le réalignement avec dossier réglé (points
+  O2 et O3 de `docs/chantiers/P4B-dossier-partage.md`). Après un refus à la jonction, l’état de l’équipe est téléchargé une
+  seconde fois quand le dossier est donné.
 
 ## Formats pris en charge
 

@@ -35,6 +35,14 @@ export function JoinWizard({ where }: { where: 'welcome' | 'workspace' }) {
   const [problems, setProblems] = useState<string[] | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Poste neuf (P4C, D-33) : l'état reçu range les documents dans un dossier partagé de l'entreprise ; dossier de ce poste demandé. */
+  const [needsDocumentsFolder, setNeedsDocumentsFolder] = useState(false);
+  const [documentsFolder, setDocumentsFolder] = useState('');
+
+  const chooseDocumentsFolder = async () => {
+    const folder = await call('shell.chooseDirectory', { title: 'Dossier des documents partagé de l’entreprise' });
+    if (folder) setDocumentsFolder(folder);
+  };
 
   const choose = async () => {
     const parent = await call('shell.chooseDirectory', { title: 'Dossier dans lequel placer l’espace rejoint' });
@@ -48,7 +56,7 @@ export function JoinWizard({ where }: { where: 'welcome' | 'workspace' }) {
       setProblems([CERTIFICATE_SHA256_INVALID_MESSAGE]);
       return;
     }
-    const params = { url, profile, token, directory, ...(pin ? { certificateSha256: pin } : {}) };
+    const params = { url, profile, token, directory, ...(pin ? { certificateSha256: pin } : {}), ...(needsDocumentsFolder && documentsFolder.trim() ? { documentsFolderPath: documentsFolder.trim() } : {}) };
     const p = contractProblems('sync.join', params);
     setProblems(p);
     if (p) return;
@@ -59,6 +67,12 @@ export function JoinWizard({ where }: { where: 'welcome' | 'workspace' }) {
       // L'espace rejoint est ouvert par `sync.join` : l'application bascule d'elle-même sur cet espace.
     } catch (e) {
       const err = toApiError(e);
+      // Les documents sont dans un dossier partagé non réglé sur ce poste : on demande ce dossier plutôt que de rester bloqué.
+      if ((err.details as { setting?: unknown } | undefined)?.setting === 'Dossier des documents') {
+        setNeedsDocumentsFolder(true);
+        setError(null);
+        return;
+      }
       setError(err);
       // Un échec après l'ouverture de l'espace rejoint (jeton, inscription) remplace cet écran : le message est aussi
       // notifié, pour rester lisible après le changement d'espace.
@@ -131,7 +145,20 @@ export function JoinWizard({ where }: { where: 'welcome' | 'workspace' }) {
           <Button onClick={() => void choose()}>Choisir…</Button>
         </div>
       </FormField>
-      <Button variant="primary" disabled={busy} onClick={() => void join()}>
+      {needsDocumentsFolder && (
+        <FormField
+          label="Dossier des documents partagé de l’entreprise"
+          htmlFor={`${id}-docs`}
+          required
+          hint="Les documents de cet espace sont rangés dans un dossier partagé de l’entreprise, pas dans l’état reçu. Indiquez où se trouve ce dossier sur ce poste (lecteur réseau ou dossier synchronisé) : il doit être joignable et vous devez pouvoir y écrire. Sans lui, l’espace ne peut pas être rejoint depuis ce poste."
+        >
+          <div className="row">
+            <input id={`${id}-docs`} value={documentsFolder} onChange={(e) => setDocumentsFolder(e.target.value)} placeholder="Z:\Documents ProjectOS" />
+            <Button onClick={() => void chooseDocumentsFolder()}>Choisir…</Button>
+          </div>
+        </FormField>
+      )}
+      <Button variant="primary" disabled={busy || (needsDocumentsFolder && !documentsFolder.trim())} onClick={() => void join()}>
         {busy ? 'Téléchargement de l’espace…' : 'Rejoindre l’équipe'}
       </Button>
     </section>

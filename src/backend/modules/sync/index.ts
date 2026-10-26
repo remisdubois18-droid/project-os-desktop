@@ -20,6 +20,7 @@ import { REALIGN_PREPARED_KEY, recoverRealignResidues, realignWorkspace } from '
 import { stationCopiesPorts } from './copies';
 import { ensureRecoveryTables, RECOVERY_DIR, RecoveryService } from './recovery';
 import { checkPointEndpoint, enterableKeys, httpsFetch, passageCheck, HOSTING_PROFILES, isPinMismatch, PIN_MISMATCH_JOIN_MESSAGE, PIN_MISMATCH_MESSAGE, pinOf, pinnedFetch, plainLocalhostFetch, plainLocalhostTarget, stateLabelOf, SyncService, syncBusyResult, syncCycleRunning, syncRunningRefusal, LINK_CHANGES, transportMessage } from './service';
+import { checkNewStationFolder } from '../../workspace/station-folder';
 
 export const syncMigrations: Migration[] = [
   {
@@ -474,6 +475,9 @@ function createSyncHandlers(ctx: ModuleContext): Handlers<keyof SyncApi & string
       }
       const pin = p.certificateSha256 === undefined ? null : pinOf(p.certificateSha256);
       if (pin && !check.url.startsWith('https:')) throw new PosError('VALIDATION', 'Empreinte de certificat pour une adresse sans HTTPS : l’épinglage ne vaut que pour une adresse https.');
+      // Poste neuf (P4C, D-33) : dossier partagé des documents proposé, contrôlé avant tout téléchargement ; réglé par la
+      // restauration de l'état reçu si celui-ci range ses documents dans un dossier partagé.
+      const documentsFolderPath = p.documentsFolderPath === undefined ? undefined : await checkNewStationFolder(p.documentsFolderPath, resolve(p.directory));
       // État initial réduit à la portée du compte du jeton (R-48, lot L1 ; ADR-K11 §B.1) : demandé à la jonction.
       // Un point ancien ignore le paramètre et sert l'état complet ; l'en-tête `x-pos-reduced` distingue les deux.
       const url = `${check.url}/v1/snapshot`;
@@ -542,7 +546,7 @@ function createSyncHandlers(ctx: ModuleContext): Handlers<keyof SyncApi & string
         if (ctx.app.currentSession) await ctx.app.call('workspace.close');
         // Données propres au poste (EC-52, K-12) : jamais reprises de l'état du point, quel que soit le module ; retrait
         // fait dans un dossier de préparation avant le renommage en `directory` (LK4-1).
-        await restoreWithoutStationData(ctx.app, archive, p.directory, ctx.app.modules, 'join');
+        await restoreWithoutStationData(ctx.app, archive, p.directory, ctx.app.modules, 'join', documentsFolderPath);
       } catch (e) {
         await reopen(e, '');
       } finally {
