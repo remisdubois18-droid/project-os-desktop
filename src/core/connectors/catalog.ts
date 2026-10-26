@@ -33,6 +33,7 @@ import { openprojectEntries } from './catalog/openproject';
 import { redmineEntries } from './catalog/redmine';
 import { trelloEntries } from './catalog/trello';
 import { webdavEntries } from './catalog/webdav';
+import { azureDevopsServerEntries } from './catalog/azure-devops-server';
 
 export const CONNECTOR_FAMILIES = ['Messagerie', 'Agendas', 'Fichiers', 'Connaissance', 'Gestion de projet', 'Développement', 'Contacts, annuaires'] as const;
 export type ConnectorFamily = (typeof CONNECTOR_FAMILIES)[number];
@@ -132,6 +133,7 @@ const BY_TOOL: readonly (readonly ConnectorCatalogDescriptor[])[] = [
   notionEntries,
   redmineEntries,
   openprojectEntries,
+  azureDevopsServerEntries,
 ];
 
 export const CONNECTOR_CATALOG: readonly ConnectorCatalogDescriptor[] = BY_TOOL.flat();

@@ -149,6 +149,7 @@ describe('CF-V : attribut de vérification et libellé qualifié', () => {
       ['confluence-notion', 'conçu'],
       ['redmine', TESTED_NETWORK],
       ['openproject', TESTED_NETWORK],
+      ['azure-devops-server', TESTED_NETWORK],
     ]);
     expect(OFFICE_FILE_ENTRIES).toEqual(['file-spreadsheet', 'webdav']);
   });
