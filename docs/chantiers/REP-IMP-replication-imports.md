@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/rep-imp-replication-imports` (depuis `claude/scr-integration`, tête réelle au démarrage)
 - **UC** : UC-06, UC-42
-- **État** : étape 0 faite et fusionnée (`ce54d6f1`) ; **reprise lancée le 2026-10-26 sur la branche `claude/rep-imp-replication-imports-2`** avec les décisions d'ORCH ci-dessous (« Décisions d'ORCH pour la reprise »).
+- **État (2026-10-26, fin de la reprise)** : **réalisé et vérifié sur la branche `claude/rep-imp-replication-imports-2`** (pas de pull request) : `imports.execute` se journalise sous `imports.apply` (plan converti) ; B reçoit éléments, lot et provenance ; second import sur B met à jour par la clé externe ; `imports.revert` rejouée ; garde (iv) et garde-fous (i) à (vi) prouvés. Aucune condition d'arrêt atteinte. **À ratifier par ORCH** : trois fichiers hors attribution touchés (voir « Demandes au coordinateur » 2 et 3). Étape 0 faite et fusionnée (`ce54d6f1`).
 - **Source** : décision D-44 (propriétaire, 2026-10-26 : « lancer un chantier de réplication ») ; constat de CONN-S1b (`docs/chantiers/CONN-S1b-cle-externe.md`, journal de la première vérification et points ouverts 1 et 2) : `imports.execute` est journalisée `local` (motif `local-path`, paramètre `sourcePath`, `src/backend/modules/sync/recovery-fields.ts`, `src/backend/api/dispatcher.ts` `localPathKeys`) ; module `imports` sans `replication` (`src/backend/modules/imports/index.ts`) ; essai de preuve du constat : `tests/integration/imports-cle-externe-deux-postes.test.ts`
 - **Estimation** [H] : 5 à 9 $ (étape 0 seule : 1 à 2 $) ; reprise avec le mécanisme « journaliser sous » : 8 à 14 $.
 
@@ -31,6 +31,14 @@
 2026-10-26 — Fiche écrite par ORCH (moment A/B), sur validation du propriétaire (D-44). Zone synchronisation tenue par la session SD (non réveillée) : le passage est accordé par ORCH pour ces seuls fichiers. Parallèle aux chantiers de connecteurs (fichiers disjoints).
 
 2026-10-26 — Étape 0 faite (lecture de `dispatcher.ts`, `capture.ts`, `service.ts`, `index.ts`, `recovery-fields.ts`, essais de capture ; `npm ci --ignore-scripts` exécuté). Trois options chiffrées, recommandation B ; arrêt par la règle de la fiche (contrat partagé / journalisation). Aucun essai écrit, aucun code produit modifié, aucune commande de test lancée.
+
+2026-10-26 — Reprise, étape 1 : lecture (`dispatcher.ts`, `call-context.ts`, `capture.ts`, `session.ts`, `service.ts`, hook de `sync`). Constat structurant : le journal est ouvert **à la première transaction** avec `op.method`/`op.params` lus alors ; « journaliser sous » doit donc être déclaré avant la première écriture (garde-fou ajouté) et substituer les champs de l'opération. `npm ci --ignore-scripts` exécuté.
+
+2026-10-26 — Reprise, étape 2 : essais écrits d'abord, constatés rouges : `dispatcher-journaliser-sous.test.ts` 7 rouges sur 13 (`journalUnder` inexistant), `imports-replication-deux-postes.test.ts` 5 rouges sur 5 (journal `imports.execute` local, B vide, `imports.apply` inconnue).
+
+2026-10-26 — Reprise, étape 3 : contrat `imports.apply` (ajout), `REPLAY_ONLY_METHODS` (garde (iv)), `journalUnder` + `ApiDispatcher.declareJournal` (garde-fous (i), (ii), (iii) par le rejeu ordinaire, (vi) aucun changement de `sync_ops`), `ImportService.applyBatch` partagé par `execute` et `apply`, `replication` du module `imports`, catalogue, inventaire. Essais verts : 13/13 (unitaire), 6/6 (deux postes), 1/1 (cle-externe adapté).
+
+2026-10-26 — Reprise, étape 4 : vérifications ciblées (voir « Résultat de la reprise »), documentation (guide, CONTRACTS), relecture adversariale de mon diff, commit et push.
 
 ## Étape 0 — conception (2026-10-26, sans modification du code produit)
 
@@ -77,7 +85,21 @@ Fichiers ajoutés à l'attribution pour la reprise (passages accordés le 2026-1
 
 **Arrêt obligatoire (et note dans la fiche)** si : une migration ou un changement du format du journal devient nécessaire ; la garde (iv) ne peut pas être prouvée par un essai ; plus de 14 $ dépensés. Preuve exigée : celle de la mission, plus les essais de garde (i) à (vi), plus `capture-declarations`, `recovery-fields-inventory`, `migrations-frozen`, `sync-*` voisins verts.
 
+## Résultat de la reprise (2026-10-26)
+
+**Décisions confirmées appliquées** : (1) `imports.apply` ajoutée au contrat (additif) ; (2) option (b) « journaliser sous », générique (aucun nom de module dans le dispatcher ; seule liste nominative : `REPLAY_ONLY_METHODS` dans `capture.ts`, données comme `STATION_METHOD_PATTERNS`) ; (4) fichier source non répliqué (`stored_path` nul sur B) ; (5) phrase du guide corrigée.
+
+**Mesure (décision 3)** : lot de 5 000 lignes (clé externe + titre, fichier de 448 Ko) → **une** opération de 2,37 Mo de paramètres, 5 000 identifiants créés (borne 10 000), exécution locale 2,1 s. Bornes du point : corps d'envoi 8 Mio (`maxOpsBodyBytes`), 200 opérations par envoi. Un lot à champs riches peut dépasser 8 Mio (fichier jusqu'à 10 Mio).
+**Choix pour la taille, écart à la lettre de la décision (3)** : pas de découpage en opérations successives, car le journal s'ouvre à la première transaction et un lot est « tout ou rien » en une transaction ; découper romprait l'atomicité de l'import sur le poste importateur. À la place, **refus explicite en mode équipe** au-delà de 4 Mio de paramètres (`VALIDATION`, « rien n'a été importé : scindez le fichier »), jamais de troncature ni d'envoi partiel ; hors mode équipe aucune borne. **Point ouvert pour ORCH** : accepter ce refus, ou demander le découpage (qui exigerait un journal multi-opérations et une atomicité par tranche).
+
+**Garde-fous** : (i) même module / capturable / schéma propre / une fois / avant toute écriture / appel de premier niveau / jamais en rejeu : `dispatcher-journaliser-sous.test.ts` ; (ii) auteur et compte de l'appel inchangés (le journal prend `session.actor`) ; (iii) au rejeu, garde d'accès du dispatcher sur `imports.apply` (catalogue : écriture, portée `target.projectId` facultative, comme `imports.execute`) puis décision d'accès de chaque écriture de service (`asImport`) ; (iv) appel direct refusé `FORBIDDEN` par le dispatcher (écran, appel imbriqué), seul `dispatcher.replay` atteint le gestionnaire : essais unitaire et à deux postes ; (v) le « groupe des méthodes internes de rejeu » n'existe pas au catalogue : `imports.apply` est au groupe `imports` avec une note, à ratifier ; (vi) aucune migration, format de `sync_ops` inchangé.
+
+**Limites** : lots importés avant cette version : seulement sur leur poste (leur annulation y serait journalisée et échouerait sur les autres postes, `NOT_FOUND`/`CONFLICT`) ; `import_batches`/`import_rows` ne sont pas déclarées tables répliquées (le contrôle de concordance verrait `stored_path` propre au poste) ; `deleted_at` des éléments annulés diffère d'1 ms entre postes (heure d'écriture locale de la suppression, comportement antérieur) ; détail des diagnostics Access/ODB de l'historique propre au poste importateur ; `imports.apply` n'est pas dans la liste des résultats filtrés d'`access/service.ts` (résultat lu seulement par `sync`) ; la résolution de projet d'un compte partiel au rejeu repose sur les contrôles ordinaires (non essayée à deux postes avec un compte partiel : par construction une ligne refusée n'a pas d'écriture dans le plan, essai sur une ligne en erreur).
+
 ## Demandes au coordinateur
+
+2. **Fichiers hors attribution touchés (à ratifier ou à refuser)** : `src/backend/workspace/session.ts` (méthode `journalUnder`, 5 lignes : l'essai de frontière `capture-declarations` interdit aux modules d'importer le contexte d'appel, le passage se fait par la session comme `callInfo()`) ; `tests/integration/capture-precablage.test.ts` (3 assertions qui épinglaient « `imports` sans `replication` » et « `imports.execute` journalisée `local-path` » ; exemple d'un module sans déclaration remplacé par `risks`).
+3. Paramètre `source` de `imports.apply` et `steps` : noms choisis pour ne pas heurter `LOCAL_PATH_PARAM` (`statePath` heurtait `Path$`) ni la règle des paramètres `file`.
 
 1. Décision sur l'option B et son point d'entrée (a)/(b) : voir « Étape 0 », décisions (1) à (5). Fichiers hors attribution qui seraient touchés : `src/core/contracts/api/imports.ts`, et selon le choix le renderer/preload ou `src/backend/api/dispatcher.ts` / `src/backend/workspace/call-context.ts`.
 
