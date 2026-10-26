@@ -29,9 +29,11 @@ Exigences ajoutées pour la passe finale : pour les e2e, **ne lance plus `node n
 2026-10-26 — Fiche écrite par ORCH (moment A/B), passe V8 après la fusion de SEC-D1, E2E-ELEC et SCR-E6.
 2026-10-26 — Passe exécutée sur 2147f29 : typecheck, frontières, chevauchements, guide OK ; vitest 7 échoués (tous connus OneNote) + 1 suite Electron instable (passe seule). Rapport écrit.
 
+2026-10-26 — Passe V8a refaite sur 067d757 (nouvelle session) : contrôles statiques OK, vitest 7 échoués (tous connus OneNote, reproduits seuls), rapport mis à jour.
+
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+Confirmer que la preuve `formats:odb:import` manquante (ODB non préparé) est bien couverte par l’échec connu `formats-matrix`.
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 
