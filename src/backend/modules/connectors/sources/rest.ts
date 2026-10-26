@@ -67,7 +67,7 @@ export async function readRest(ctx: SourceReadContext): Promise<SourceReading> {
   let cut = 0;
   for (;;) {
     if (Date.now() >= ctx.budget.deadline) throw new PosError('CONFLICT', `Lecture de la source « ${host} » : temps de lecture épuisé ; ${NOTHING}`);
-    const res = await exchange(ctx.remote, ctx.secret, 'GET', requestHeaders(d), undefined, url, { maxBytes: left });
+    const res = await exchange(ctx.remote, ctx.secret, 'GET', requestHeaders(d), undefined, url, { maxBytes: left, tokenHeader: d.tokenHeader });
     const quota = quotaOf(res.status, res.headers, Date.now());
     if (quota.remaining !== null) quotaRemaining = quota.remaining;
     if (quota.limited) {
@@ -106,7 +106,7 @@ export async function probeRest(ctx: SourceReadContext): Promise<ProbeStep[]> {
   steps.push({ label: 'Adresse', ok: problems.length === 0, detail: problems.length ? problems.join(' ') : hostOf(ctx.remote.url) });
   if (problems.length) return steps;
   const host = hostOf(ctx.remote.url);
-  const res = await exchange(ctx.remote, ctx.secret, 'GET', requestHeaders(ctx.descriptor), undefined, resourceUrl(ctx.remote.url, ctx.descriptor, ctx.values), { maxBytes: ctx.budget.maxBytes });
+  const res = await exchange(ctx.remote, ctx.secret, 'GET', requestHeaders(ctx.descriptor), undefined, resourceUrl(ctx.remote.url, ctx.descriptor, ctx.values), { maxBytes: ctx.budget.maxBytes, tokenHeader: ctx.descriptor.tokenHeader });
   const quota = quotaOf(res.status, res.headers, Date.now());
   if (quota.limited) {
     const d = rateDecision(quota, Number.POSITIVE_INFINITY);

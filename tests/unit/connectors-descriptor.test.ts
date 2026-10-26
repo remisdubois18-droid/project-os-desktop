@@ -84,6 +84,39 @@ describe('R-10 : schéma du descripteur', () => {
     expect(parseDescriptor({ ...BASE, headers: { 'X-Api-Version': '2022-11-28' } }).headers).toEqual({ 'X-Api-Version': '2022-11-28' });
   });
 
+  describe('`tokenHeader` (CONN-S2c) : nom de l’en-tête qui porte le jeton', () => {
+    it('accepté : un nom ordinaire avec `bearer`, sous deux casses', () => {
+      expect(parseDescriptor({ ...BASE, tokenHeader: 'X-Redmine-API-Key' }).tokenHeader).toBe('X-Redmine-API-Key');
+      expect(parseDescriptor({ ...BASE, tokenHeader: 'PRIVATE-TOKEN', auth: ['basic', 'bearer'] }).tokenHeader).toBe('PRIVATE-TOKEN');
+    });
+
+    for (const name of ['Authorization', 'authorization', 'Cookie', 'Host', 'Proxy-Authorization', 'proxy-x', 'Content-Length', 'Transfer-Encoding', 'Connection', 'Upgrade', 'Content-Type', 'Accept', 'User-Agent', 'user-agent']) {
+      it(`refusé : « ${name} »`, () => {
+        expect(() => parseDescriptor({ ...BASE, tokenHeader: name })).toThrow(/En-tête interdit pour porter le jeton/);
+      });
+    }
+
+    it('refusé : nom invalide (espace, retour à la ligne, deux-points, trop long, vide)', () => {
+      for (const name of ['X Key', 'X-Key\r\nX-Evil: 1', 'X-Key:', 'X'.repeat(65), '']) {
+        expect(() => parseDescriptor({ ...BASE, tokenHeader: name }), JSON.stringify(name)).toThrow(/Nom d’en-tête invalide/);
+      }
+    });
+
+    it('refusé : doublon d’un en-tête fixe du descripteur (sans casse)', () => {
+      expect(() => parseDescriptor({ ...BASE, tokenHeader: 'X-Api-Key', headers: { 'x-api-key': 'fixe' } })).toThrow(/déjà un en-tête fixe/);
+    });
+
+    it('refusé : sans authentification `bearer`', () => {
+      expect(() => parseDescriptor({ ...BASE, tokenHeader: 'X-Api-Key', auth: ['basic'] })).toThrow(/suppose l’authentification « bearer »/);
+    });
+
+    it('un descripteur qui porte une valeur de secret reste refusé (schéma strict) ; la valeur ne tient pas dans `tokenHeader`', () => {
+      expect(restSourceDescriptorSchema.safeParse({ ...BASE, token: 'jeton-secret' }).success).toBe(false);
+      expect(restSourceDescriptorSchema.safeParse({ ...BASE, tokenValue: 'jeton-secret' }).success).toBe(false);
+      expect(restSourceDescriptorSchema.safeParse({ ...BASE, tokenHeader: 'X-Key: jeton-secret' }).success).toBe(false);
+    });
+  });
+
   it('motif invalide sous le drapeau `v` du navigateur refusé (relecture 1, défaut 7) : `[a-z0-9-]*`, permis en `u`, refusé avec son motif ; `[a-z0-9\\-]*` permis', () => {
     const withPattern = (pattern: string) => ({ ...BASE, resource: { ...BASE.resource, params: [{ key: 'projet', label: 'Projet', pattern }] } });
     expect(() => new RegExp('^(?:[a-z0-9-]*)$', 'u')).not.toThrow();
