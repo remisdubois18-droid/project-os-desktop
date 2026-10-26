@@ -34,6 +34,8 @@ Règles : **aucune correction de code** ; tu ne peux pas conclure « vérifié �
 
 ## Journal
 
+2026-10-26 — V9b exécutée : préparation OK, documents-one ×2 et imports-access ×2 passés, formats ×2 passé, imports-odb ignoré. Rapport : docs/revue/VERIFICATION_V9B_2026-10-26.md.
+
 2026-10-26 — Fiche écrite par ORCH (moment A/B) en parallèle de V9a.
 
 ## Demandes au coordinateur
