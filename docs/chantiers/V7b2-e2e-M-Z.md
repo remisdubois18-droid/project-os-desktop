@@ -23,6 +23,7 @@ Règles : **aucune correction de code** (tu ne modifies que le rapport et ta fic
 ## Journal
 
 2026-10-26 — Fiche écrite par ORCH (moment A/B).
+2026-10-26 — Passe M à Z exécutée sur d21f084 : 70 fichiers, 100 passés, 2 échoués (nouveau : sec2b-import-dossier.spec.ts:118 et :244, événement IPC factice sans `sender`), 1 ignoré (vault.spec.ts:89) ; meetings-invite = instabilité Electron. Rapport : docs/revue/VERIFICATION_V7B2_2026-10-26.md.
 
 ## Demandes au coordinateur
 
