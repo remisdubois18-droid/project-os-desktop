@@ -22,6 +22,7 @@ function monde(fichiers: string[], lancement: (fichiers: Set<string>) => { statu
   const dependances = {
     racine: RACINE,
     env: {} as Record<string, string | undefined>,
+    attendre: (_ms: number) => undefined,
     existe: (p: string) => presents.has(p),
     lire: (p: string) => {
       if (p === PATH_TXT && presents.has(p)) return 'electron';
@@ -82,7 +83,8 @@ describe('préparation du binaire d’Electron', () => {
     expect(r.message).toMatch(/Electron/);
     expect(r.message).toMatch(/échec|impossible/i);
     expect(r.message).toMatch(/install\.js/);
-    expect(m.appels).toHaveLength(1);
+    expect(r.message).toMatch(/3 tentatives/);
+    expect(m.appels).toHaveLength(3);
   });
 
   it('lancement impossible : code non nul et cause rapportée', () => {
@@ -97,6 +99,28 @@ describe('préparation du binaire d’Electron', () => {
     const r: Resultat = preparerElectron(m.dependances);
     expect(r.code).not.toBe(0);
     expect(r.message).toMatch(/absent|introuvable/);
+    expect(m.appels).toHaveLength(3);
+  });
+
+  it('téléchargement coupé une fois puis réussi : une nouvelle tentative suffit, la pause est demandée', () => {
+    let n = 0;
+    const m = monde([], (f) => (++n === 1 ? { status: 1 } : installe(f)));
+    const pauses: number[] = [];
+    m.dependances.attendre = (ms: number) => void pauses.push(ms);
+    const r: Resultat = preparerElectron(m.dependances);
+    expect(r.code).toBe(0);
+    expect(m.appels).toHaveLength(2);
+    expect(pauses).toEqual([2000]);
+    expect(r.message).toMatch(/après 2 tentatives/);
+  });
+
+  it('ELECTRON_ENSURE_ATTEMPTS=1 : une seule tentative, comme avant', () => {
+    const m = monde([], () => ({ status: 1 }));
+    (m.dependances as unknown as { tentatives: number }).tentatives = 1;
+    const r: Resultat = preparerElectron(m.dependances);
+    expect(r.code).not.toBe(0);
+    expect(m.appels).toHaveLength(1);
+    expect(r.message).toMatch(/1 tentative faite/);
   });
 
   it('ELECTRON_OVERRIDE_DIST_PATH : le binaire est cherché là, comme le fait electron/index.js', () => {
