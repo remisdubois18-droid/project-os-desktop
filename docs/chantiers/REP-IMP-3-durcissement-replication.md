@@ -67,6 +67,8 @@ REP-IMP-2 a livré la réplication des imports (`imports.execute` journalisée s
 - **L** : reproduit (rouge : l'annulation d'un lot « jamais partagé » réussit en local puis serait refusée au point) puis corrigé : en équipe avec point, refus clair avant toute écriture (`assertShared`), lot reconnu à ses éléments créés dans l'opération locale `imports.execute` du journal ; limite : un lot qui n'a que des mises à jour n'est pas reconnu. Documenté au guide.
 - Documentation : guide `10-import.md` (partagé, limite I, lots reçus, droits et taille), `CONTRACTS.md` (une ligne, statut CONN-S1b périmé corrigé). Une ligne dans `REP-IMP-replication-imports.md`.
 
+2026-10-26 — Suite : les demandes 1 (A) et 2 (I) sont traitées par REP-IMP-4 (`claude/rep-imp-replication-imports-4`) ; limite restante : réalignement (demande 1 de REP-IMP-4).
+
 ## Demandes au coordinateur
 
 1. **A — équivalence de capacité** : pour que le droit exigé au rejeu soit *exactement* celui d'`imports.execute`, ajouter à `src/core/access/decision.ts` (`selectorCovers`, cas `capability`) et à `CapabilityPrecision` (`catalog.ts`) un champ facultatif « capacité équivalente » (`imports.apply` ← `imports.execute`), ou relever le plafond de 66 des méthodes « toujours permises » (`tests/unit/access.test.ts`) pour déclarer `imports.apply` toujours permise (appel direct impossible : `REPLAY_ONLY_METHODS`) et laisser le service contrôler `imports.execute`. Hors attribution : non fait ; en attendant, refus clair avant écriture (voir journal A).

@@ -115,10 +115,10 @@ méthode porte un libellé équivalent ; sinon la valeur reste à choisir à la 
   chaque autre ligne, seulement son rang et son issue (« ignorée », « en erreur », sans titre ni valeur de cellule ;
   « inchangée » garde la référence de l'élément déjà partagé) ; le **nom** du fichier (compte rendu et historique), jamais son
   chemin, son empreinte ni sa taille ; les correspondances de valeurs des seules colonnes importées. Le fichier source reste
-  sur le poste importateur : sur un autre poste, le lot est visible, mais le fichier d'origine n'y est pas conservé.
-  *Limite connue* : le fichier source d'un lot **importé avant l'inscription du poste** suit sa ligne dans l'état initial
-  du point et dans l'état servi aux autres postes (règle des fichiers d'objets) ; colonnes exclues comprises. À éviter pour
-  un fichier sensible : n'importez qu'après l'inscription du poste.
+  sur le poste importateur, **que le lot soit fait avant ou après l'inscription du poste** : sur un autre poste (et au point),
+  le lot est visible, mais le fichier d'origine n'y est pas conservé, colonnes exclues comprises. *Limite* : si le poste
+  est réaligné sur sa portée (perte ou gain d'un projet), il reprend l'état du point, où le lot n'a plus de chemin de
+  fichier : le fichier reste sur le disque du poste mais le lot ne le désigne plus.
 - **Un lot reçu ne bloque jamais en entier.** Sur les autres postes, une ligne dont l'élément a changé depuis l'aperçu, qui a
   été supprimé ou que le compte ne lit pas, ou dont le numéro de ticket existe déjà dans le projet (deux postes ont importé
   le même export avant de se synchroniser), est **ignorée et comptée** : le compte rendu du lot et l'historique disent
@@ -127,8 +127,9 @@ méthode porte un libellé équivalent ; sinon la valeur reste à choisir à la 
   depuis et le dit (« N lignes non annulées »). Le plan reçu est cru tel quel pour le reste (état visé, confirmation des
   décisions importées comme prises) : il a été confirmé à l'aperçu sur le poste de l'auteur et il est rejoué avec **les
   droits de l'auteur**, contrôlés écriture par écriture ; les conditions de transition du workflow sont revérifiées.
-- **Droits et taille en équipe.** Importer en équipe demande « Exécuter un import » **et** « Appliquer un import reçu d'un
-  autre poste » (`imports.apply`, jamais appelable seule) : sans la seconde, l'import est refusé avant toute écriture. Une
+- **Droits et taille en équipe.** Importer en équipe ne demande que « Exécuter un import » : le rejeu sur les autres postes
+  s'évalue comme lui (même capacité, même projet) ; « Appliquer un import reçu d'un autre poste » (`imports.apply`) n'est
+  jamais appelable seule et n'est pas à accorder. Une
   ligne dont le numéro de ticket dépasse 500 caractères, ou dont le libellé d'origine dépasse 2 000, est refusée dès l'aperçu.
   Le lot, tel qu'il est enregistré dans le journal, est limité à 4 Mo (refus avant toute écriture : scindez le fichier) ; sans
   point de synchronisation, rien n'est partagé et aucune limite ne s'applique. Un lot importé avant cette version n'existe que
