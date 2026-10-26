@@ -27,7 +27,7 @@ import {
   type WebdavAuth,
 } from '../../../core/contracts/api/connectors';
 import { remoteKindSlot, type SourceValues } from './sources/registry';
-import { offeredSourceKinds, sourceCreateRequest } from './sources/source-choice';
+import { offeredSourceKinds, sourceAddressHint, sourceCreateRequest } from './sources/source-choice';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, FormField } from '../../components/ui';
@@ -274,7 +274,7 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
               <input type="radio" name={`${uid}-transport`} checked={transport === 'file'} onChange={() => { setTransport('file'); setFilePath(''); }} /> Sur ce poste
             </label>
             <label>
-              <input type="radio" name={`${uid}-transport`} disabled={incoming} checked={transport === 'webdav' && (kind !== 'calendar' || remoteKind === 'webdav')} onChange={() => { setTransport('webdav'); setRemoteKind('webdav'); setFilePath(''); }} /> Sur un serveur WebDAV (dont Nextcloud)
+              <input type="radio" name={`${uid}-transport`} disabled={incoming} checked={transport === 'webdav' && !isSource && (kind !== 'calendar' || remoteKind === 'webdav')} onChange={() => { setTransport('webdav'); setRemoteKind('webdav'); setFilePath(''); }} /> Sur un serveur WebDAV (dont Nextcloud)
             </label>
             {kind === 'spreadsheet' && offeredSources.length > 0 && (
               <label>
@@ -312,7 +312,9 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
             htmlFor={`${uid}-url`}
             required
             hint={
-              kind === 'calendar' && remoteKind === 'caldav'
+              isSource
+                ? sourceAddressHint(catalog.data ?? [], sourceValues)
+                : kind === 'calendar' && remoteKind === 'caldav'
                 ? 'Agenda réservé à cette connexion, par exemple https://serveur/remote.php/dav/calendars/nom/projet/ ; les événements d’autres sources ne sont jamais modifiés.'
                 : 'Adresse complète du fichier, par exemple https://serveur/remote.php/dav/files/nom/Projets/suivi.csv'
             }

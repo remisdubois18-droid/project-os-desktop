@@ -38,7 +38,7 @@ function requestHeaders(d: RestSourceDescriptor): Record<string, string> {
 
 /** Motif d'une réponse autre que 200 (le corps et les en-têtes ne sont jamais repris). */
 function statusProblem(status: number, host: string): string {
-  if (status === 401 || status === 403) return `Lecture de la source « ${host} » : accès refusé par l’outil (${status}). Vérifiez le jeton ou le mot de passe enregistré ; ${NOTHING}`;
+  if (status === 401 || status === 403) return `Lecture de la source « ${host} » : accès refusé par l’outil (${status}). Vérifiez le jeton ou le mot de passe enregistré. Le refus peut aussi venir d’un accès par API non activé côté outil : demandez à l’administrateur de l’outil ; ${NOTHING}`;
   if (status === 404) return `Lecture de la source « ${host} » : ressource introuvable (404). Vérifiez l’adresse de base et les paramètres ; ${NOTHING}`;
   if (status >= 300 && status < 400) return `Lecture de la source « ${host} » : l’outil répond par une redirection (${status}), jamais suivie automatiquement. Vérifiez l’adresse ; ${NOTHING}`;
   if (status >= 500) return `Lecture de la source « ${host} » : erreur de l’outil (${status}). Réessayez plus tard ; ${NOTHING}`;

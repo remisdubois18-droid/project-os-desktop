@@ -22,6 +22,13 @@ export function restDescriptorsOffered(catalog: readonly CatalogView[], provided
   return provided.filter((d) => catalog.some((e) => e.activatable && e.descriptor?.id === d.id && e.descriptor.version === d.version));
 }
 
+/** Aide de l'adresse de base d'une source : celle du descripteur choisi (le premier offert tant que rien n'est choisi), sinon rien. */
+export function sourceAddressHint(catalog: readonly CatalogView[], value: SourceValues | null, provided: readonly RestSourceDescriptor[] = PROVIDED_DESCRIPTORS): string | undefined {
+  const offered = restDescriptorsOffered(catalog, provided);
+  const chosen = offered.find((d) => d.id === value?.descriptor) ?? (value ? undefined : offered[0]);
+  return chosen?.baseUrl.hint || undefined;
+}
+
 export function offeredSourceKinds(catalog: readonly CatalogView[], provided: readonly RestSourceDescriptor[] = PROVIDED_DESCRIPTORS): SourceRemoteKind[] {
   return SOURCE_REMOTE_KINDS.filter((k) => (k === 'rest' ? restDescriptorsOffered(catalog, provided).length > 0 : catalog.some((e) => e.id === k && e.activatable)));
 }
