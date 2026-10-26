@@ -417,6 +417,12 @@ export const syncParams = {
      * admis par le schéma pour un message exact (revue MC36-KE-4) : rien à retirer à la jonction, refus `VALIDATION`.
      */
     certificateSha256: z.string().max(4000).nullable().optional(),
+    /**
+     * Poste neuf (P4C, D-33) : « Dossier des documents » partagé de l'entreprise pour ce poste, quand l'état reçu range les
+     * documents de l'espace dans un dossier partagé (sans lui, la jonction est refusée avec le message « Dossier des documents »).
+     * Contrôlé avant tout téléchargement, réglé pour l'espace rejoint. Chemin local du poste : jamais répliqué.
+     */
+    documentsFolderPath: z.string().min(1).max(1024).optional(),
   }),
   /**
    * Point déménagé (C7 (d), ADR-K10) : nouvelle adresse du **même** point (identité vérifiée sans jeton avant tout

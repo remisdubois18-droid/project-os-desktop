@@ -13,6 +13,7 @@ import { AUTO_BACKUP_DIR, BACKUP_EXTENSION } from '../../../core/backup/format';
 import { PosError } from '../../../core/contracts/errors';
 import type { SecretStore } from '../../app/secrets';
 import { isVaultLockedError, vaultLockedError } from '../../app/secrets';
+import { checkNewStationFolder, rangesDocumentsInSharedFolder, storeStationFolder } from '../../workspace/station-folder';
 import { prepareExportTarget } from '../../util/export-target';
 import { refuseInsideDirectory } from '../../util/paths';
 import { LONG_WORKSPACE_PATH, systemFailure } from '../../workspace/fs-failure';
@@ -360,7 +361,11 @@ export const backupModule: BackendModule = {
           // Comme copie (R-14, écart EC-35) : nouvel identifiant et nom distinct ; auteur = profil local du poste.
           const copy = p.copy ? { name: p.copy.name, actor: ctx.app.profile(), at: ctx.app.opts.clock?.() ?? new Date() } : undefined;
           // Documents du dossier partagé (P4B) : la restauration exige que ce poste ait réglé le « Dossier des documents » de l'espace.
-          const r = await restoreArchive(resolve(p.path), directory, knownMigrations(ctx), ctx.app.modules, ctl, copy, decrypt(p.password), (id) => ctx.app.settings.get().documentsFolders[id] ?? null);
+          // Poste neuf (P4C, D-33) : le dossier peut être donné ici ; contrôlé avant toute restauration, réglé après sa réussite
+          // (et seulement si la sauvegarde range bien ses documents dans un dossier partagé).
+          const offered = p.documentsFolderPath === undefined ? null : await checkNewStationFolder(p.documentsFolderPath, directory);
+          const r = await restoreArchive(resolve(p.path), directory, knownMigrations(ctx), ctx.app.modules, ctl, copy, decrypt(p.password), (id) => offered ?? ctx.app.settings.get().documentsFolders[id] ?? null);
+          if (offered !== null && rangesDocumentsInSharedFolder(r.directory)) storeStationFolder(ctx.app.settings, r.workspace.id, offered);
           return { directory: r.directory, workspace: r.workspace, summary: r.manifest.summary, copiedFrom: r.copiedFrom };
         }),
       'backup.exportData': (p) =>
