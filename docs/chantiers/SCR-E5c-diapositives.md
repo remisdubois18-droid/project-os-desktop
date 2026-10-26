@@ -34,10 +34,13 @@ Dans l'étape Tenue : choisir une pièce `.pptx` de la réunion ; la console app
 ## Journal
 
 2026-10-26 — Fiche écrite par ORCH (moment A). E4, E5a (verdict « faisable », 6 e2e verts), E5b (exception nominative de `check-boundaries.mjs`, `meetings.slideDeck` rend un chemin PDF) et CONN-S2a sont intégrées dans `claude/scr-integration`. Ligne d'inventaire `meetings.slideDeck: 'other'` de `acces-canaux-reunion.test.ts` appliquée par ORCH.
+2026-10-26 — SCR-E5c : base 34ff860 vérifiée, `npm ci --ignore-scripts`. Lecteur de notes `slideNotes` (pptx.ts, suit slideN.xml.rels → notesSlide) : essai rouge `tests/unit/pptx-notes.test.ts` puis vert (3/3 : note.pptx, aligné, décalé) ; option `notesSlide` du builder.
+2026-10-26 — SCR-E5c : `meetings.slideDeck` étendu (essai d'intégration rouge puis vert, 6/6, LibreOffice réel) : `notes?` (facultatif) et `pdfBase64`. **Écart assumé** : la fenêtre est isolée du disque (aucun pont de lecture de fichier, `connect-src 'self'`) ; sans les octets du PDF dans la réponse, pdf.js ne peut rien rendre. `pdfBase64` est donc ajouté au résultat (plafond 50 Mio, `PREVIEW_TOO_LARGE`) ; voir « Demandes au coordinateur ».
+2026-10-26 — SCR-E5c : `pdfjs-dist` dans `SHIPPED`, `@napi-rs/canvas` exclu de la fermeture (`NOT_BUNDLED`, voie la plus simple : pas d'`overrides`, lockfile intact) ; `npm run licenses` vert, `node scripts/build.mjs` accepté, aucun `.node` dans `dist/`. Ligne de `docs/DEPENDENCIES.md` complétée.
 
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+- **Octets du PDF** : la fiche n'accorde que le champ `notes`, mais la fenêtre ne peut pas lire `path` (aucun pont de fichier, politique de contenu stricte). J'ai ajouté `pdfBase64` au résultat de `meetings.slideDeck` (mêmes fichiers attribués). Si ORCH préfère un pont de lecture dans `preload.ts`/`main.ts` (hors attribution), l'inverser est simple : le composant ne dépend que d'un `Uint8Array`.
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 

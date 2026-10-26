@@ -18,7 +18,7 @@ import { resolve, sep } from 'node:path';
 import { PosError } from '../../../core/contracts/errors';
 
 /** Dérivation du PDF d'une présentation jointe (D-42) : dossier privé jetable, ligne et fichier relevés sur ce poste. */
-async function slideDeck(ctx: ModuleContext, id: string): Promise<{ attachmentId: string; path: string; converter: string }> {
+async function slideDeck(ctx: ModuleContext, id: string): Promise<MeetingsApi['meetings.slideDeck']['result']> {
   const session = ctx.requireSession();
   const row = session.db.get<{ id: string; file_name: string; relative_path: string }>('SELECT id, file_name, relative_path FROM meeting_attachments WHERE id = ?', id);
   if (!row) throw new PosError('NOT_FOUND', 'Pièce jointe introuvable.', { id });

@@ -69,16 +69,20 @@ export interface PptxOptions {
   slides?: string[];
   extra?: { name: string; text: string | Buffer; type?: string }[];
   extraRels?: [string, string, string, string?][];
+  /** Notes de l'orateur : diapositive qui les porte et numéro du fichier de notes (défaut 1 et 1 ; E5c : numéro décalé). */
+  notesSlide?: { slide: number; file: number };
 }
 
 /** Entrées d'une présentation (ordre de PowerPoint : types de contenu en tête). */
 export function pptxEntries(o: PptxOptions = {}): { name: string; data: Buffer }[] {
   const slides = o.slides ?? [slide1(), slide2()];
   const extra = o.extra ?? PPTX_IDENTIFYING;
+  const notesOn = o.notesSlide ?? { slide: 1, file: 1 };
+  const notesPart = `notesSlide${notesOn.file}.xml`;
   const overrides = [
     ['/ppt/presentation.xml', o.main ?? PPTX_MAIN],
     ...slides.map((_, i) => [`/ppt/slides/slide${i + 1}.xml`, 'application/vnd.openxmlformats-officedocument.presentationml.slide+xml']),
-    ['/ppt/notesSlides/notesSlide1.xml', 'application/vnd.openxmlformats-officedocument.presentationml.notesSlide+xml'],
+    [`/ppt/notesSlides/${notesPart}`, 'application/vnd.openxmlformats-officedocument.presentationml.notesSlide+xml'],
     ['/ppt/slideLayouts/slideLayout1.xml', 'application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml'],
     ['/ppt/slideMasters/slideMaster1.xml', 'application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml'],
     ['/ppt/theme/theme1.xml', 'application/vnd.openxmlformats-officedocument.theme+xml'],
@@ -95,9 +99,9 @@ export function pptxEntries(o: PptxOptions = {}): { name: string; data: Buffer }
     text('ppt/presentation.xml', presentation),
     text('ppt/_rels/presentation.xml.rels', rels([['rId1', 'slideMaster', 'slideMasters/slideMaster1.xml'], ...slides.map((_, i) => [`rId${i + 2}`, 'slide', `slides/slide${i + 1}.xml`] as [string, string, string]), ['rIdT', 'theme', 'theme/theme1.xml']])),
     ...slides.map((s, i) => text(`ppt/slides/slide${i + 1}.xml`, s)),
-    ...slides.map((_, i) => text(`ppt/slides/_rels/slide${i + 1}.xml.rels`, rels([['rId1', 'slideLayout', '../slideLayouts/slideLayout1.xml'], ...(i === 0 ? [['rId2', 'notesSlide', '../notesSlides/notesSlide1.xml'] as [string, string, string]] : []), ...(i === 0 ? (o.extraRels ?? []).map(([id, type, target]) => [id, type, target] as [string, string, string]) : [])]).replace(/(<Relationship Id="(rIdX[^"]*)"[^>]*)\/>/g, '$1 TargetMode="External"/>'))),
-    text('ppt/notesSlides/notesSlide1.xml', notes()),
-    text('ppt/notesSlides/_rels/notesSlide1.xml.rels', rels([['rId1', 'slide', '../slides/slide1.xml']])),
+    ...slides.map((_, i) => text(`ppt/slides/_rels/slide${i + 1}.xml.rels`, rels([['rId1', 'slideLayout', '../slideLayouts/slideLayout1.xml'], ...(i + 1 === notesOn.slide ? [['rId2', 'notesSlide', `../notesSlides/${notesPart}`] as [string, string, string]] : []), ...(i === 0 ? (o.extraRels ?? []).map(([id, type, target]) => [id, type, target] as [string, string, string]) : [])]).replace(/(<Relationship Id="(rIdX[^"]*)"[^>]*)\/>/g, '$1 TargetMode="External"/>'))),
+    text(`ppt/notesSlides/${notesPart}`, notes()),
+    text(`ppt/notesSlides/_rels/${notesPart}.rels`, rels([['rId1', 'slide', `../slides/slide${notesOn.slide}.xml`]])),
     text('ppt/slideLayouts/slideLayout1.xml', layout()),
     text('ppt/slideLayouts/_rels/slideLayout1.xml.rels', rels([['rId1', 'slideMaster', '../slideMasters/slideMaster1.xml']])),
     text('ppt/slideMasters/slideMaster1.xml', master()),
