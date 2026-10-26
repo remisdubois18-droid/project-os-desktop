@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/doc-v7-statut-guide` (depuis `claude/scr-integration`, rapports V7 finals inclus)
 - **UC** : UC-02, UC-03, UC-06, UC-25, UC-30, UC-39, UC-42
-- **État** : lancé le 2026-10-26 par ORCH (vague 28)
+- **État** : livré le 2026-10-26 (session DOC-V7), poussé sur `claude/doc-v7-statut-guide`, sans pull request ; lancé par ORCH (vague 28)
 - **Source** : `docs/revue/VERIFICATION_V7A_FINAL_2026-10-26.md`, `VERIFICATION_V7B1_FINAL_…`, `VERIFICATION_V7B2_FINAL_…` (preuves sur la tête finale) et `VERIFICATION_V7A_2026-10-26.md` à `V7B2` (passe anticipée) ; `docs/chantiers/TABLEAU_DE_BORD.md` (sections « 2026-10-26 ») ; fiches CONN-S1a, S1a2, S1a3, S1b, S2a, S2b, S2c, S2d, S3a, S3b, S3c, SCR-E4, E5a, E5b, E5c, E5d, P4C, P4D, P4E, P4F, P4G, REP-IMP (étape 0), REP-IMP-2 à REP-IMP-5 ; `docs/DECISIONS.md` D-31 à D-45 ; `docs/conception/CONNECTEURS_LEADERS_MARCHE_2026-10-26.md`
 - **Estimation** [H] : 1,5 à 3 $.
 
@@ -33,6 +33,11 @@ CLAUDE.md : « Mets à jour la documentation si l'architecture ou le statut chan
 ## Journal
 
 2026-10-26 — Fiche écrite par ORCH (moment A/B). Preuves : V7a-final (vitest complet), V7b1-final et V7b2-final (e2e complets), sur la tête finale.
+2026-10-26 — Contrôle de départ : branche `claude/doc-v7-statut-guide` à `9f1753b` (rapports V7 finals et fiche présents, aucun `git fetch` nécessaire) ; lecture de CLAUDE.md, fiche, rapports V7a/V7b1/V7b2 finals (SHA vérifié `2147f299`), fiche DOC-V6, tableau de bord (sections du 2026-10-26), `DECISIONS.md` D-31 à D-45.
+2026-10-26 — Décision des états : e2e réussi (V7b1/V7b2) pour l'écran public, les diapositives, le dossier partagé à l'accueil et à la restauration sur poste neuf, les profils Jira/Asana/Redmine et le numéro de ticket, le parcours Redmine (serveur simulé) ; sans e2e (intégration vitest) : réplication des imports, jonction d'équipe avec dossier réglé, réalignement avec dossier réglé, profils Microsoft Project/Smartsheet/monday.com/OpenProject/GitLab/Azure DevOps Server, descripteurs GitLab et OpenProject. Aucun état de ligne ne change.
+2026-10-26 — `docs/STATUS.md` : 7 lignes UC (02, 03, 06, 25, 30, 39, 42) précédées d'un paragraphe daté avec preuves et limites ; phrase « Mis à jour le … » complétée ; « Lecture du tableau » recomptée par programme (36 « vérifié », 5 « intégré », 1 « en développement », soit 42, inchangé) avec limites du lot et décisions D-31 à D-37 reportées. Commit `a3cf35e` (`STATUS.md` seul).
+2026-10-26 — Guide : référence `a3cf35e` dans README.md (date 2026-10-26, branche), `etats.md` et les 14 chapitres ; chapitre 09 : phrase « pas de visionneuse de diapositives intégrée » corrigée, note du micro réalignée sur STATUS.md, ligne d'état de l'écran public et des diapositives ajoutée ; chapitre 08 : « Reste à faire : restauration en copie » remplacé par la décision D-44 et les non-vérifiés ; chapitre 10 : lignes d'état des profils d'outil et de l'import en équipe ; chapitre 12 : lignes d'état des connexions directes Redmine, GitLab, OpenProject et des connexions non réalisées. `etats.md` : aucun état à réaligner (aucune ligne n'a changé d'état).
+2026-10-26 — `node docs/guide/verifier-guide.mjs` → sortie 0 : « 119 images citées ; 42 états identiques à STATUS.md ; 45 citations retrouvées ; 25 extraits du produit retrouvés ; référence a3cf35e ». `node scripts/controle/check-overlaps.mjs --statique` → « Verdict : aucun chevauchement trouvé ».
 
 ## Demandes au coordinateur
 
