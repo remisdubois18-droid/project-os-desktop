@@ -27,6 +27,7 @@ Exigences ajoutées pour la passe finale : pour les e2e, lance `node node_module
 ## Journal
 
 2026-10-26 — Fiche écrite par ORCH (moment A/B), passe finale après la fusion de REP-IMP-5.
+2026-10-26 — Passe exécutée sur 2147f299 : 62 fichiers, 83 passés / 1 échoué (connu `documents-one.spec.ts:18`) / 4 ignorés ; rejeux isolés faits ; rapport `docs/revue/VERIFICATION_V7B1_FINAL_2026-10-26.md`.
 
 ## Demandes au coordinateur
 
