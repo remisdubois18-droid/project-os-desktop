@@ -27,7 +27,7 @@ Exigences ajoutées pour la passe finale : pour les e2e, **ne lance plus `node n
 ## Journal
 
 2026-10-26 — Fiche écrite par ORCH (moment A/B), passe V8 après la fusion de SEC-D1, E2E-ELEC et SCR-E6.
-2026-10-26 — Passe exécutée sur 2147f299 : 62 fichiers, 83 passés / 1 échoué (connu `documents-one.spec.ts:18`) / 4 ignorés ; rejeux isolés faits ; rapport `docs/revue/VERIFICATION_V8B1_2026-10-26.md`.
+2026-10-26 — Passe V8b1 exécutée sur 067d7573 (SHA vérifié) : 62 fichiers, 83 passés / 1 échoué (connu `documents-one.spec.ts:18`) / 4 ignorés ; rejeux isolés faits ; instabilité d'installation d'Electron au 1er lancement notée ; rapport `docs/revue/VERIFICATION_V8B1_2026-10-26.md`.
 
 ## Demandes au coordinateur
 
