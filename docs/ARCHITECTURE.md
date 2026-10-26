@@ -147,6 +147,7 @@ configuré dans le Studio ne demande aucune migration de schéma.
   `meetings.*`… (un fichier de contrat par module).
 - Le même dispatcher sert l'application et les tests d'intégration (`BackendApp.call`) : les tests passent par la même
   frontière que l'interface.
+- **Le répartiteur n'est pas une porte publique** (SEC-D1, D-46) : `BackendApp.dispatcher` est `private` ; le reste du produit passe par `invoke`, `call`, `checkAccess` et `registerHandlers`, et le module `sync` n'atteint `replay` que par le port de capture que `BackendApp` lui fournit. **Garanti** : tout accès écrit en code typé est refusé à la compilation, et l'essai `tests/unit/backend-dispatcher-prive.test.ts` échoue si un fichier de `src/` autre que `backend-app.ts` l'atteint ; les essais passent par l'unique assistant `tests/helpers/backend-internals.ts`. **Non garanti** : `private` de TypeScript est effacé à la compilation ; ce n'est pas une barrière contre un code déjà exécuté dans le processus principal (qui possède de toute façon l'application). Passage à un champ `#` possible dès que l'essai d'intégration des enregistrements (zone M) utilise l'assistant au lieu d'une conversion de type.
 
 ## 6. Invariants : mécanisme et preuve
 
