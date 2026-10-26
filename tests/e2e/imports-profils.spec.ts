@@ -59,14 +59,14 @@ test('profils d’outils : Jira puis Asana, second export, mises à jour sans do
   const jiraProfile = 'Jira (Cloud ou Data Center : même export)';
   const asanaProfile = 'Asana (export CSV d’un projet)';
 
-  // 1. Jira, premier export : le profil propose les destinations et les états ; la clé de ticket n'est pas devinée.
+  // 1. Jira, premier export : le profil propose les destinations et les états ; la clé de ticket alimente la clé externe (jamais la référence).
   await openWithProfile(app, page, projectJira, join(FIXTURES, 'jira', 'export-1.csv'), jiraProfile);
   await expect(page.getByLabel('Destination de la colonne « Summary »')).toHaveValue('title');
   await expect(page.getByLabel('Destination de la colonne « Status »')).toHaveValue('state');
   await expect(page.getByLabel('Destination de la colonne « Assignee »')).toHaveValue('field:responsable');
   await expect(page.getByLabel('Destination de la colonne « Due date »')).toHaveValue('field:echeance');
-  await expect(page.getByLabel('Destination de la colonne « Issue key »')).toHaveValue('');
-  await expect(page.locator('[data-imports="profil-outil"] [role="alert"]')).toContainText('« Issue key »');
+  await expect(page.getByLabel('Destination de la colonne « Issue key »')).toHaveValue('externalKey');
+  await expect(page.locator('[data-imports="profil-outil"] [role="alert"]')).toContainText('« Issue Type »');
   await expect(page.locator('[data-imports="profil-outil"]')).toContainText('essayé sur fichier fabriqué');
   await shot(page, 'conn-s1a-01-profil-jira');
   await page.getByRole('button', { name: 'Voir l’aperçu' }).click();
@@ -147,5 +147,60 @@ test('profils d’outils : Jira puis Asana, second export, mises à jour sans do
   await page.getByRole('tab', { name: 'Imports' }).click();
   await expect(page.locator('.imports-batch[data-batch="export-2.csv"]').getByRole('button', { name: 'Annuler ce lot…' })).toBeDisabled();
   await shot(page, 'conn-s1a-03-asana-annule');
+  await app.close();
+});
+
+test('profils d’outils : numéro de ticket (clé externe), titre modifié retrouvé sans doublon, annulation du lot (CONN-S1b)', async () => {
+  const s = sandbox();
+  const { app, page } = await launch(s);
+  await page.getByLabel('Nom de l’espace').fill('Numéros de ticket');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Numéros de ticket'));
+  await page.getByLabel('Votre nom').fill('Camille Test');
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.locator('.sidebar-ws-name')).toHaveText('Numéros de ticket');
+  const project = (await api<{ id: string }>(page, 'projects.create', { name: 'Tickets Jira', methodKey: 'builtin.simple' })).id;
+  const jiraProfile = 'Jira (Cloud ou Data Center : même export)';
+
+  // 1. Premier export : les numéros de ticket sont gardés dans la provenance des éléments créés.
+  await openWithProfile(app, page, project, join(FIXTURES, 'jira', 'export-1.csv'), jiraProfile);
+  await page.getByRole('button', { name: 'Voir l’aperçu' }).click();
+  await expect(page.locator('[data-imports="cle-externe"]')).toContainText('numéro de ticket de l’outil d’origine');
+  await page.getByRole('button', { name: 'Importer 4 lignes' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Import terminé' })).toHaveText('Import terminé : 4 créés, 0 mis à jour, 0 inchangé, 0 ignoré, 0 en erreur.');
+  type Row = { ref: string; title: string; origin: { kind: string; externalKey?: string; externalSource?: string } };
+  const first = await api<Row[]>(page, 'items.list', { projectId: project, typeKeys: ['action'] });
+  expect(first.map((i) => [i.origin.externalKey, i.origin.externalSource])).toEqual([['PRJ-1', 'jira'], ['PRJ-2', 'jira'], ['PRJ-3', 'jira'], ['PRJ-4', 'jira']]);
+
+  // 2. Second export SANS colonne « Référence ProjectOS », deux titres modifiés : retrouvés par le numéro de ticket.
+  await page.getByRole('button', { name: 'Ouvrir le projet' }).click();
+  await openWithProfile(app, page, project, join(FIXTURES, 'jira', 'export-4.csv'), jiraProfile);
+  await page.getByRole('button', { name: 'Voir l’aperçu' }).click();
+  await expect(counts(page).locator('[data-count="update"]')).toHaveText('2 à mettre à jour');
+  await expect(counts(page).locator('[data-count="unchanged"]')).toHaveText('2 inchangée');
+  await expect(counts(page).locator('[data-count="create"]')).toHaveText('0 à créer');
+  await expect(page.locator('.imports-preview')).toContainText('par numéro de ticket de l’outil');
+  await shot(page, 'conn-s1b-01-apercu-cle-externe');
+  await page.getByRole('button', { name: /^Importer \d+ lignes?$/ }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Import terminé' })).toHaveText('Import terminé : 0 créé, 2 mis à jour, 2 inchangés, 0 ignoré, 0 en erreur.');
+  const second = await api<Row[]>(page, 'items.list', { projectId: project, typeKeys: ['action'] });
+  expect(second).toHaveLength(4); // aucun doublon
+  expect(second.find((i) => i.origin.externalKey === 'PRJ-1')!.title).toBe('Rédiger le cahier des charges détaillé');
+  expect(second.find((i) => i.origin.externalKey === 'PRJ-3')!.title).toBe('Former les utilisateurs finaux');
+
+  // 3. Le compte rendu le dit ; le lot (aucun statut changé) s'annule et rend les anciens titres.
+  await page.getByRole('button', { name: 'Ouvrir le projet' }).click();
+  await page.getByRole('tab', { name: 'Imports' }).click();
+  const lot = page.locator('.imports-batch[data-batch="export-4.csv"]');
+  await lot.getByRole('button', { name: 'Voir le détail' }).click();
+  await expect(page.locator('[data-imports="cle-externe-lot"]')).toContainText('4 lignes retrouvées par le numéro de ticket');
+  await shot(page, 'conn-s1b-02-compte-rendu');
+  await lot.getByRole('button', { name: 'Annuler ce lot…' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Motif de l’annulation').fill('Essai du numéro de ticket');
+  await dialog.getByRole('button', { name: 'Annuler le lot' }).click();
+  await expect(dialog).toBeHidden();
+  const undone = await api<Row[]>(page, 'items.list', { projectId: project, typeKeys: ['action'] });
+  expect(undone).toHaveLength(4);
+  expect(undone.find((i) => i.origin.externalKey === 'PRJ-1')!.title).toBe('Rédiger le cahier des charges');
   await app.close();
 });

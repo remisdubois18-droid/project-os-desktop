@@ -84,9 +84,20 @@ méthode porte un libellé équivalent ; sinon la valeur reste à choisir à la 
   page lue à la source : ils sont à confirmer sur un export réel lors d'une recette. Les formats de date propres à un
   outil (par exemple « 30/Sep/26 »), s'ils diffèrent de ceux que l'import lit, apparaissent comme lignes en erreur dans
   l'aperçu, jamais comme dates fausses.
-- **Rapprochement** : par la référence ProjectOS (ajoutez à l'export une colonne « Référence ProjectOS » avec la
-  référence de chaque élément) ou, à défaut, par le titre. Un titre modifié dans l'outil crée un doublon, annulable
-  par lot. Le numéro de ticket de l'outil (« Issue key »…) n'est pas encore utilisé pour le rapprochement.
+- **Rapprochement** : d'abord par le **numéro de ticket de l'outil** (cible « Clé externe » : « Issue key » de Jira,
+  « Task ID » d'Asana, « ID » de monday.com, « Unique ID » de Microsoft Project, identifiant de ligne de Smartsheet),
+  puis par la référence ProjectOS (colonne « Référence ProjectOS » ajoutée à l'export), puis par le titre. Le numéro est
+  gardé dans la provenance de chaque élément **créé** par l'import : à la réimportation, un ticket dont le titre a
+  changé est retrouvé et mis à jour, sans doublon. L'aperçu et le compte rendu disent « retrouvé par le numéro de
+  ticket de l'outil ». Un numéro n'est comparé qu'aux éléments importés par le même profil.
+- **Limites du numéro de ticket.** Un élément créé avant, ou à la main, n'a pas de numéro : il reste rapproché par la
+  référence ou le titre (un titre modifié crée alors un doublon, annulable par lot), et l'import ne lui ajoute pas le
+  numéro. Deux éléments portant le même numéro ne sont jamais rapprochés par numéro. Un numéro en double dans le fichier
+  est signalé, pas fusionné. **Le numéro n'est connu que du poste qui a importé** : un lot d'import n'est pas répliqué
+  vers les autres postes de l'équipe (limite de l'import en général, pas propre au numéro de ticket). Un compte qui ne
+  lit pas tous les éléments ne retrouve que ceux qu'il lit. « ID » de Microsoft Project (simple numéro de ligne) n'est
+  pas pris pour numéro de ticket.
 - **Rien n'est renvoyé à l'outil** : l'import est une lecture de fichier, sans réseau.
 - Le changement de statut apporté par un import ne s'annule pas par lot (il passe par le workflow de l'élément) ; les
-  autres modifications et les créations s'annulent.
+  autres modifications et les créations s'annulent. Un lot retrouvé par numéro de ticket qui change un statut ne
+  s'annule donc pas non plus.
