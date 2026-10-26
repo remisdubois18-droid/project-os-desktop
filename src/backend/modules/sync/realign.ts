@@ -81,6 +81,7 @@ import {
   designatedContents,
   designatedContentsOfProjects,
   isStationHistory,
+  nullStationColumns,
   objectFileOwners,
   objectFileStrays,
   preparationDirOf,
@@ -215,6 +216,13 @@ interface OpRowLike {
   params: string | null;
   created_ids: string;
   base_revs: string;
+}
+
+/** Chemin relatif d'espace sûr (sous `files/`, sans `..`) qui désigne un fichier réel de `directory` (REP-IMP-5). */
+function isWorkspaceRelativeFile(directory: string, rel: string): boolean {
+  const parts = rel.split('/');
+  if (!rel.startsWith('files/') || rel.includes('\\') || rel.includes('\0') || parts.some((p) => !p || p === '.' || p === '..')) return false;
+  return lstatSync(join(directory, ...parts), { throwIfNoEntry: false })?.isFile() ?? false;
 }
 
 /** Tables de `sync_*` reportées par un geste dédié (jamais par la copie générique des tables propres). */
@@ -1072,6 +1080,20 @@ export function reportStationData(opts: {
             for (const rid of rids) prepDb.run(`DELETE FROM ${quoteIdent(t)} WHERE rowid = ?`, rid);
             for (const tr of triggers) prepDb.exec(tr.sql);
             report.fkDropped += rids.length;
+          }
+        }
+        // 8 b. Colonnes propres au poste (`replication.stationColumns`, REP-IMP-5) : remises à NULL dans la copie préparée
+        // (un point d'avant les sert renseignées, sans le dossier), puis la valeur d'origine est reportée pour les lignes
+        // encore présentes dont le fichier désigné est conservé sur ce poste (lots importés ici) — jamais envoyée au point.
+        nullStationColumns(prepDb, modules, prepPresent);
+        for (const m of modules) {
+          for (const { table, column } of m.replication?.stationColumns ?? []) {
+            if (!oldPresent.has(table) || !prepPresent.has(table) || !IDENT.test(table) || !IDENT.test(column)) continue;
+            if (!columnsOf(oldDb, table)?.has(column) || !columnsOf(oldDb, table)?.has('id') || !columnsOf(prepDb, table)?.has(column)) continue;
+            for (const r of oldDb.all<{ id: string; v: string }>(`SELECT id, ${quoteIdent(column)} AS v FROM ${quoteIdent(table)} WHERE ${quoteIdent(column)} IS NOT NULL`)) {
+              if (typeof r.v !== 'string' || !isWorkspaceRelativeFile(oldDirectory, r.v)) continue;
+              prepDb.run(`UPDATE ${quoteIdent(table)} SET ${quoteIdent(column)} = ? WHERE id = ? AND ${quoteIdent(column)} IS NULL`, r.v, r.id);
+            }
           }
         }
         // 9 a. Fichiers hors base (dossiers propres au poste, magasin des contenus, sauvegardes automatiques) : décidés
