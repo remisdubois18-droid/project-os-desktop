@@ -23,6 +23,7 @@ Règles : **aucune correction de code** (tu ne modifies que le rapport et ta fic
 ## Journal
 
 2026-10-26 — Fiche écrite par ORCH (moment A/B).
+2026-10-26 — V7a exécutée sur d21f084 : typecheck/frontières/chevauchements/guide propres ; vitest 6841 passés, 7 échoués (connus), 141 ignorés, 5 attendus ; rapport docs/revue/VERIFICATION_V7A_2026-10-26.md.
 
 ## Demandes au coordinateur
 
