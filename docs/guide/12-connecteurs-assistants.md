@@ -82,6 +82,27 @@ l’application sans confirmation de certains changements ; les créations d’o
 
 > Testé uniquement contre un **serveur simulé**, sans authentification réelle. Aucun vrai serveur n’a été essayé.
 
+## Redmine (auto-hébergé) — simulé seulement
+
+**Redmine** est le premier outil lu par connexion directe (« Depuis un outil »), en **lecture seule** : les demandes de votre
+instance (`/issues.json`) deviennent des objets du projet ; **rien n’est jamais renvoyé à Redmine**. État : **testé sur
+serveur simulé** — aucun Redmine réel n’a été essayé.
+
+1. **Prérequis côté Redmine** : l’administrateur de l’instance active « Activer l’API REST » (Administration, Configuration,
+   API) ; vous relevez votre **clé d’API** (Mon compte, Clé d’accès API).
+2. **Connecteurs, Nouvelle connexion**, genre « Tableur d’échange », emplacement **Depuis un outil** : saisissez l’**adresse de votre
+   Redmine** (par exemple `https://redmine.ma-collectivite.fr`, sans `/issues.json`), authentification **Jeton**. Filtres
+   facultatifs : projet Redmine (identifiant) et statuts (`*` tous — valeur de départ, `o` ouverts, `c` fermés).
+3. Après la création, saisissez la **clé d’API** dans « Jeton » puis « Enregistrer dans le coffre » : elle reste dans le coffre
+   du poste (elle part dans l’en-tête `X-Redmine-API-Key`, jamais dans l’adresse). **Tester la connexion** fait un seul `GET`.
+4. **Analyser** puis **Appliquer** : les colonnes lues sont Titre, Statut, Priorité, Auteur, Responsable (la personne assignée),
+   Projet, Début, Échéance, Avancement (%), Mis à jour. Les **noms de statut sont ceux de votre instance** (modifiables par son
+   administrateur) : associez-les aux états du projet dans l’analyse ; rien n’est supposé.
+
+Un compte qui ne voit pas tous les objets du projet ne crée rien par une synchronisation (garde « compte partiel »). Un refus
+(clé inconnue ou API non activée) est rendu comme « accès refusé par l’outil (401 ou 403) » : vérifiez la clé, puis le réglage
+de l’API sur l’instance.
+
 ## Messagerie — simulé seulement
 
 > `STATUS.md` décrit la messagerie à la ligne UC-39 (Connecteurs). Elle n’a été essayée qu’avec des **serveurs de messagerie
