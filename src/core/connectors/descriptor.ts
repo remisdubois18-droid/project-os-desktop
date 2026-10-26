@@ -68,6 +68,17 @@ export function forbiddenHeader(name: string): boolean {
   return n === 'authorization' || n === 'cookie' || n === 'host' || n.startsWith('proxy-');
 }
 
+/**
+ * En-têtes de contrôle de la requête, jamais choisis comme porteurs du jeton (en plus de ceux de `forbiddenHeader`) :
+ * ils règlent le cadrage du message ou le contenu attendu, pas l'authentification.
+ */
+const CONTROL_HEADERS = new Set(['content-length', 'transfer-encoding', 'connection', 'upgrade', 'content-type', 'accept', 'user-agent']);
+
+/** Nom d'en-tête interdit comme porteur du jeton (`tokenHeader`) : ceux de `forbiddenHeader` et les en-têtes de contrôle. */
+export function forbiddenTokenHeader(name: string): boolean {
+  return forbiddenHeader(name) || CONTROL_HEADERS.has(name.trim().toLowerCase());
+}
+
 const COLUMN_KINDS = ['text', 'date', 'datetime', 'list', 'url'] as const;
 const PAGINATION_KINDS = ['link-header', 'next-page-header', 'offset-total', 'body-cursor', 'odata-next-link'] as const;
 
@@ -88,6 +99,11 @@ export const restSourceDescriptorSchema = z
       .max(3)
       .refine((a) => !a.includes('oauth2'), 'L’authentification « oauth2 » n’est pas encore traitée par cette version : jeton ou identifiant seulement.'),
     tokenHint: z.string().max(500),
+    /**
+     * Nom (jamais une valeur) de l'en-tête qui porte le jeton du coffre à la place de `Authorization: Bearer` (par exemple
+     * `X-Redmine-API-Key`, `PRIVATE-TOKEN`). Permis seulement avec `auth` contenant `bearer`.
+     */
+    tokenHeader: z.string().regex(/^[A-Za-z0-9-]{1,64}$/, 'Nom d’en-tête invalide.').optional(),
     headers: z
       .record(z.string().regex(/^[A-Za-z0-9-]{1,64}$/, 'Nom d’en-tête invalide.'), z.string().max(500).regex(/^[^\r\n]*$/, 'Valeur d’en-tête sur une seule ligne.'))
       .refine((h) => Object.keys(h).length <= 20, '20 en-têtes au plus.')
@@ -131,6 +147,11 @@ export const restSourceDescriptorSchema = z
     checkedAgainst: z.string().max(200),
   })
   .superRefine((d, ctx) => {
+    if (d.tokenHeader !== undefined) {
+      if (forbiddenTokenHeader(d.tokenHeader)) ctx.addIssue({ code: 'custom', path: ['tokenHeader'], message: 'En-tête interdit pour porter le jeton : Authorization, Cookie, Host, Proxy-* et les en-têtes de contrôle de la requête.' });
+      if (!d.auth.includes('bearer')) ctx.addIssue({ code: 'custom', path: ['tokenHeader'], message: 'Un en-tête de jeton suppose l’authentification « bearer ».' });
+      if (Object.keys(d.headers ?? {}).some((h) => h.toLowerCase() === d.tokenHeader!.toLowerCase())) ctx.addIssue({ code: 'custom', path: ['tokenHeader'], message: 'L’en-tête du jeton est déjà un en-tête fixe du descripteur.' });
+    }
     const keys = new Set(d.resource.params.map((p) => p.key));
     for (const m of d.resource.path.matchAll(/\{([^}]*)\}/g)) {
       if (!keys.has(m[1]!)) ctx.addIssue({ code: 'custom', path: ['resource', 'path'], message: `Paramètre « ${m[1]} » du chemin non déclaré.` });

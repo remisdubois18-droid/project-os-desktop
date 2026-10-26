@@ -30,6 +30,9 @@ La reprise de CONN-S2b a établi dans le code de Redmine (`application_controlle
 ## Journal
 
 2026-10-26 — Fiche écrite par ORCH (moment A/B). CONN-S2b (descripteur Redmine) attend cette tranche, qui sera relancée ensuite depuis `claude/conn-s2b-redmine-reprise` (étape 0 déjà faite et consignée). Parallèle à CONN-S1a (zone imports).
+2026-10-26 — CONN-S2c, étape 1 : essais écrits d'abord, constatés ROUGES sans le code (24 en échec : 18 schéma, 6 intégration), puis VERTS.
+2026-10-26 — Étape 2 : `tokenHeader` facultatif au schéma (`descriptor.ts` : nom `^[A-Za-z0-9-]{1,64}$`, interdits Authorization/Cookie/Host/Proxy-*/en-têtes de contrôle, doublon d'un en-tête fixe, `bearer` requis) ; `remote.ts` : `ExchangeOptions.tokenHeader`, `headers()` envoie le jeton dans cet en-tête à la place de `Authorization`, refus d'une valeur à plusieurs lignes ; `rest.ts` : transmet `d.tokenHeader` aux deux échanges (lecture, test). Aucun changement de `RemoteConfig` ni de contrat partagé, aucune migration (le descripteur est lu à chaque usage), donc pas de ligne `CONTRACTS.md` ; écran et `source-choice.ts` non touchés. Le fichier `descriptor-source.ts` de la fiche n'existe pas dans `src/` (seul `tests/unit/connectors-descriptor-source.test.ts`).
+2026-10-26 — Étape 3 : 19 fichiers d'essais ciblés (355 essais) verts, `typecheck` et `lint:boundaries` conformes. Poussé.
 
 ## Demandes au coordinateur
 
