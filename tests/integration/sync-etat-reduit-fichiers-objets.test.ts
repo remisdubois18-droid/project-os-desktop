@@ -438,11 +438,9 @@ describe('T1 sync-documents — fichiers des objets hors portée (R-48 b)', () =
     expect(l.requireSession().db.all('SELECT stored_path FROM import_batches WHERE stored_path IS NOT NULL')).toEqual([]);
   });
 
-  // REP-IMP-4, demande au coordinateur 1 (hors attribution : `realign.ts`) : le réalignement ne remet pas `stored_path` à NULL
-  // dans la copie préparée ; face à un point d'avant qui sert encore la colonne renseignée (le dossier, lui, est retiré comme
-  // dossier propre au poste), l'espace ne se rouvre pas (« fichier conservé référencé par la base absent », données
-  // d'origine conservées). `it.fails` : devient rouge le jour où `realign.ts` appelle `nullStationColumns` ; le convertir en `it`.
-  it.fails('point plus ancien : le réalignement du poste ne laisse pas un fichier source servi par le point désigné par la base', async () => {
+  // REP-IMP-5 : le réalignement remet `stored_path` à NULL dans la copie préparée (`nullStationColumns`) ; face à un point
+  // d'avant qui sert la colonne renseignée, l'espace se rouvre (était `it.fails`, demande 1 de REP-IMP-4).
+  it('point plus ancien : le réalignement du poste ne laisse pas un fichier source servi par le point désigné par la base', async () => {
     const s = await chain({ bobReadsBeta: true, olderPoint: true });
     // Réalignement de Bob après la perte de Beta : la copie servie (fichiers de Beta, copies de A) est nettoyée par le
     // poste avant le report ; ses propres copies d'échange sont reportées ; le bilan le dit.
@@ -458,5 +456,27 @@ describe('T1 sync-documents — fichiers des objets hors portée (R-48 b)', () =
     expect(existsSync(join(s.wsB, 'files', 'connectors', s.connA))).toBe(false);
     expect(readdirSync(join(s.wsB, 'files', 'connectors', connB)).length).toBeGreaterThan(0);
     expect(existsSync(join(s.wsB, 'files', 'documents', s.docAlpha))).toBe(true);
+  });
+
+  // REP-IMP-5 : le chemin du fichier source des lots du poste est reporté depuis la copie d'origine ; jamais envoyé au point.
+  it('point à jour : le réalignement garde au poste le chemin du fichier source de ses propres lots, sans l\u2019envoyer au point', async () => {
+    const s = await chain({ bobReadsBeta: true });
+    const dbB = () => s.b.requireSession().db;
+    const batchB = await importCsv(s.b, s.root, s.alpha, 'import-bob', 'Import de Bob');
+    const before = dbB().get<{ stored_path: string | null }>('SELECT stored_path FROM import_batches WHERE id = ?', batchB)!.stored_path;
+    expect(before).toBeTruthy();
+    expect(await s.b.call('sync.syncNow')).toMatchObject({ ok: true });
+    await s.a.call('access.unassign', { id: s.assignBeta!.id });
+    expect(await s.a.call('sync.syncNow')).toMatchObject({ ok: true });
+    const res = (await s.b.call('sync.syncNow')) as { ok: boolean; realigned?: boolean; message: string };
+    expect(res).toMatchObject({ ok: true, realigned: true });
+    // Après le réalignement : le lot de Bob désigne toujours son fichier, présent sur le disque.
+    expect(dbB().get('SELECT stored_path FROM import_batches WHERE id = ?', batchB)).toEqual({ stored_path: before });
+    expect(existsSync(join(s.wsB, ...before!.split('/')))).toBe(true);
+    // Le point et A n'ont jamais ce chemin.
+    expect(await s.a.call('sync.syncNow')).toMatchObject({ ok: true });
+    expect(s.a.requireSession().db.get('SELECT stored_path FROM import_batches WHERE id = ?', batchB)).toEqual({ stored_path: null });
+    expect((await servedFiles(s.root, s.bob.id, 'Bob')).filter((f) => f.startsWith(`files/imports/${batchB}/`))).toEqual([]);
+    expect(s.p.requireSession().db.all('SELECT id FROM import_batches WHERE id = ? AND stored_path IS NOT NULL', batchB)).toEqual([]);
   });
 });
