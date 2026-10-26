@@ -47,6 +47,20 @@ relecture croisée du 2026-10-16), `tests/e2e/imports-access.spec.ts` et `tests/
 - Non préparé avec `PROJECT_OS_REQUIRE_ACCESS=1` (recette qui a préparé le composant) : chaque essai échoue avec un message
   explicite.
 
+## Préparer OneNote et Access dans une session Cloud (constaté le 2026-10-26)
+
+Constat des sessions V9a et V9b (conteneur neuf Ubuntu 24.04, root, Node 22.22.0, JDK 21.0.12, tête `76f142c6`, rapports `docs/revue/VERIFICATION_V9A_2026-10-26.md` et `VERIFICATION_V9B_2026-10-26.md`) : **toutes les étapes ont fonctionné**, durées mesurées entre parenthèses. Sans cette préparation, les passes V7 et V8 comptaient 7 échecs vitest « connus » (lecteur OneNote) et des essais Access ignorés : ce n'étaient pas des défauts du produit.
+
+1. `npm ci --ignore-scripts` (≈ 10 s).
+2. Bubblewrap, prérequis du lecteur OneNote sous Linux : `apt-get update -qq && apt-get install -y -qq bubblewrap` (≈ 5 s ; version 0.9.0 ; le miroir Ubuntu est joignable).
+3. Rust **1.90.0 exactement** (le script de construction l'exige ; l'image porte une version plus récente) : `rustup toolchain install 1.90.0 --profile minimal` (≈ 20 s), puis `node scripts/one/build.mjs --cargo "$(rustup which --toolchain 1.90.0 cargo)" --rustc "$(rustup which --toolchain 1.90.0 rustc)"` (≈ 32 s, hors ligne depuis les sources épinglées du dépôt) → `build/one/linux-x64` (143 fichiers, binaire de 1 056 704 octets, cible qualifiée).
+4. Lecteur Access (JDK 21 déjà présent) : `NODE_USE_ENV_PROXY=1 npm run prepare:access` (≈ 3 s) → `build/access` (Jackcess 5.0.3, empreinte épinglée).
+5. Suite : `PROJECT_OS_REQUIRE_ACCESS=1 npx vitest run` (≈ 14 min) ; e2e : `node scripts/build.mjs`, `node scripts/ensure-electron.mjs`, puis `node scripts/run-e2e.mjs tests/e2e/documents-one.spec.ts` et `tests/e2e/imports-access.spec.ts`.
+
+Résultat constaté : vitest complet 6 958 essais réussis, **1 échec** (`formats-matrix.test.ts:128`, preuve `formats:odb:import`), 67 ignorés, 5 échecs attendus ; e2e `documents-one`, `imports-access` et `formats` réussis deux fois chacun.
+
+**Ce que cette préparation ne couvre pas** : l'**ODB réel** (25 essais d'intégration, `imports-odb.spec.ts` ×2) exige le profil qualifié Debian 13 / LibreOffice Base 25.2 / Bubblewrap 0.12.0, non préparable dans ces sessions (miroirs Debian refusés par le proxy ; Bubblewrap 0.9.0 installé ici). L'ODB reste **non prouvé** ; l'échec de `formats-matrix` en est la conséquence attendue. Linux x64 seulement : rien n'est dit de Windows.
+
 ## Règle de preuve (formats:matrice)
 
 La matrice `MATRICE.md` est générée et identique sur tous les postes ; elle affiche « couvert » une case que des essais du dépôt
