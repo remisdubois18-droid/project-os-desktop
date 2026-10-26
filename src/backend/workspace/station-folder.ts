@@ -4,13 +4,14 @@
  * pas encore ouvert. Hors des modules (un module backend n'importe pas un autre module) ; le contrôle du dossier est celui de
  * `documents.checkFolder` (`probeFolder`).
  */
-import { isAbsolute, resolve } from 'node:path';
+import { lstatSync } from 'node:fs';
+import { isAbsolute, join, resolve } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
 import type { AppSettingsStore } from '../app/settings';
 import { SqliteDb } from '../db/sqlite';
 import { probeFolder } from '../modules/documents/folder';
 import { isWithinDirectory } from '../util/paths';
-import { EXCLUDED_DOCUMENTS_META } from './integrity';
+import { DOCUMENTS_FILES_PREFIX, EXCLUDED_DOCUMENTS_META } from './integrity';
 import { workspacePaths } from './layout';
 
 /**
@@ -43,5 +44,23 @@ export function rangesDocumentsInSharedFolder(directory: string): boolean {
     return db.get('SELECT 1 FROM workspace_meta WHERE key = ?', EXCLUDED_DOCUMENTS_META) !== undefined;
   } finally {
     db.close();
+  }
+}
+
+/**
+ * Vrai si `folder` contient le fichier de document `relativePath` (chemin relatif de l'espace, sous `files/documents/`, tel que
+ * relevé dans `details.path` d'un `missing_file`) : fichier ordinaire, sans lien (P4D, garde-fou de l'accueil).
+ */
+export function folderHoldsDocument(folder: string, relativePath: string): boolean {
+  if (!relativePath.startsWith(DOCUMENTS_FILES_PREFIX)) return false;
+  let path = folder;
+  try {
+    for (const segment of relativePath.slice(DOCUMENTS_FILES_PREFIX.length).split('/')) {
+      path = join(path, segment);
+      if (lstatSync(path).isSymbolicLink()) return false;
+    }
+    return lstatSync(path).isFile();
+  } catch {
+    return false;
   }
 }

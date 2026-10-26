@@ -142,10 +142,16 @@ n’est jamais écrit dans l’espace à la place.
   rejoignant une équipe (UC-42) range les documents dans le dossier partagé de l’entreprise, l’écran **demande ce dossier
   sur ce poste** (choix du dossier, contrôle : joignable et inscriptible, hors de l’espace), le règle pour l’espace créé,
   puis l’ouvre en relisant les documents dans le partage. Sans ce dossier, la restauration ou la jonction est refusée :
-  rien n’est créé. **Reste à faire** : l’ouverture, depuis l’accueil, d’un espace déjà présent sur ce poste dont le dossier
-  n’est pas réglé (le réglage se fait espace ouvert), la restauration en copie et le réalignement avec dossier réglé (points
-  O2 et O3 de `docs/chantiers/P4B-dossier-partage.md`). Après un refus à la jonction, l’état de l’équipe est téléchargé une
-  seconde fois quand le dossier est donné.
+  rien n’est créé. Après un refus à la jonction, l’état de l’équipe est téléchargé une seconde fois quand le dossier est
+  donné.
+- Accueil (décision D-33, P4D) : quand l’ouverture d’un espace déjà présent sur ce poste échoue parce que ses fichiers de
+  documents manquent dans son dossier, l’écran d’accueil propose « Les documents de cet espace sont-ils dans un dossier
+  partagé de l’entreprise ? » (champ et « Parcourir… ») au lieu de l’impasse ; le message d’origine reste lisible dans
+  l’invite. Le dossier est refusé s’il ne contient pas le fichier de document manquant (un fichier réellement perdu n’est
+  pas pris pour un dossier non réglé), puis contrôlé comme ailleurs ; il n’est écrit dans les réglages du poste qu’après
+  l’ouverture réussie. **Reste à faire** : la restauration en copie et le réalignement avec dossier réglé (points O2 et O3
+  de `docs/chantiers/P4B-dossier-partage.md`) ; la réouverture automatique du dernier espace au démarrage n’affiche pas
+  l’invite (elle passe par l’accueil, où l’espace s’ouvre alors par le chemin ci-dessus).
 
 ## Formats pris en charge
 

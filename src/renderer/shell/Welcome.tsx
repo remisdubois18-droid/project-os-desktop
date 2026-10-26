@@ -1,5 +1,5 @@
 /** Accueil sans espace ouvert : créer, ouvrir ou rouvrir un espace de travail local (UC-02). */
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useId, useState, type FormEvent } from 'react';
 import type { PosErrorData } from '../../core/contracts/errors';
 import { ApiError, call, joinPath, toApiError } from '../api/client';
 import { useQuery } from '../api/hooks';
@@ -9,6 +9,12 @@ import { isCancelled } from '../features/backup/common';
 import { foreignLockOf, LockTakeOverPanel, type ForeignLock } from './LockTakeOver';
 import { welcomeActions } from '../features/registry';
 import { WelcomeActionList } from './welcome-actions';
+
+/** Ouverture refusée parce qu'un fichier de document manque dans l'espace (P4D) : peut être un dossier partagé non réglé. */
+function missingDocumentsFile(e: ApiError): boolean {
+  const d = e.details as { integrity?: unknown; path?: unknown } | undefined;
+  return e.code === 'WORKSPACE_INVALID' && d?.integrity === 'missing_file' && typeof d.path === 'string' && d.path.startsWith('files/documents/');
+}
 
 function sanitize(name: string): string {
   return name.replace(/[<>:"/\\|?*\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Mon espace';
@@ -29,6 +35,10 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
   const [restoring, setRestoring] = useState(false);
   /** Dossier de la dernière tentative d'ouverture : sert à proposer la reprise d'un espace ouvert sur un autre poste. */
   const [attempted, setAttempted] = useState<string | null>(null);
+  /** Espace dont les documents manquent (dossier partagé peut-être non réglé sur ce poste) : invite du dossier des documents. */
+  const [docsPrompt, setDocsPrompt] = useState<{ directory: string; original: ApiError } | null>(null);
+  const [documentsFolder, setDocumentsFolder] = useState('');
+  const docsId = useId();
 
   useEffect(() => {
     void call('profile.get').then((p) => setUserName(p.name));
@@ -74,9 +84,32 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
       }
     });
 
-  const open = (directory: string) => {
+  const open = async (directory: string) => {
     setAttempted(directory);
-    return call('workspace.open', { directory });
+    setDocsPrompt(null);
+    try {
+      return await call('workspace.open', { directory });
+    } catch (e) {
+      const err = toApiError(e);
+      // Au lieu de l'impasse : l'invite du dossier partagé ; le message d'origine reste lisible dans l'invite.
+      if (!missingDocumentsFile(err)) throw e;
+      setDocumentsFolder('');
+      setDocsPrompt({ directory, original: err });
+      return null;
+    }
+  };
+
+  const browseDocumentsFolder = () =>
+    void run(async () => {
+      const folder = await call('shell.chooseDirectory', { title: 'Dossier des documents partagé de l’entreprise' });
+      if (folder) setDocumentsFolder(folder);
+    });
+
+  const openWithDocumentsFolder = (e: FormEvent) => {
+    e.preventDefault();
+    if (docsPrompt && documentsFolder.trim()) {
+      void run(() => call('workspace.open', { directory: docsPrompt.directory, documentsFolderPath: documentsFolder.trim() }));
+    }
   };
 
   const browseOpen = () =>
@@ -115,6 +148,38 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
           <ErrorBanner error={startupError} title="Le dernier espace utilisé n’a pas pu être rouvert." />
         ))}
       <ErrorBanner error={error} />
+      {docsPrompt && (
+        <section className="card" aria-labelledby="docs-folder-title">
+          <h2 id="docs-folder-title">Les documents de cet espace sont-ils dans un dossier partagé de l’entreprise ?</h2>
+          <p className="muted">
+            Les fichiers de documents de l’espace « {docsPrompt.directory} » ne sont pas dans son dossier. S’ils sont rangés dans un
+            dossier partagé de l’entreprise, indiquez où se trouve ce dossier sur ce poste (lecteur réseau ou dossier synchronisé) :
+            il doit contenir les documents de cet espace, être joignable et vous devez pouvoir y écrire.
+          </p>
+          <form onSubmit={openWithDocumentsFolder}>
+            <FormField label="Dossier des documents partagé de l’entreprise" htmlFor={docsId} required>
+              <div className="input-row">
+                <input id={docsId} value={documentsFolder} onChange={(e) => setDocumentsFolder(e.target.value)} required />
+                {desktop && (
+                  <Button onClick={browseDocumentsFolder} disabled={busy}>
+                    Parcourir…
+                  </Button>
+                )}
+              </div>
+            </FormField>
+            <Button variant="primary" type="submit" disabled={busy || !documentsFolder.trim()}>
+              Ouvrir l’espace avec ce dossier
+            </Button>
+            <Button onClick={() => setDocsPrompt(null)} disabled={busy}>
+              Non, ne pas ouvrir
+            </Button>
+          </form>
+          <details>
+            <summary>Message d’origine (fichiers réellement perdus ?)</summary>
+            <ErrorBanner error={docsPrompt.original} />
+          </details>
+        </section>
+      )}
       {cancelled && (
         <p className="banner banner-warning" role="status">
           Ouverture annulée à votre demande : l’espace n’a pas été modifié. Vous pourrez l’ouvrir plus tard ; la mise à jour et
