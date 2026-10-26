@@ -1,6 +1,6 @@
 # CONN-S2d — Écran « Depuis un outil » : quatre défauts constatés par CONN-S2b
 
-- **Branche** : `claude/conn-s2d-ecran-source` (depuis `claude/scr-integration`, tête `a2a2a2a2` ou plus récente : prendre la tête réelle au démarrage)
+- **Branche** : `claude/conn-s2d-ecran-source` (depuis `claude/scr-integration`, tête réelle au démarrage)
 - **UC** : UC-39
 - **État** : lancé le 2026-10-26 par ORCH (vague 22)
 - **Source** : « Demandes au coordinateur » de `docs/chantiers/CONN-S2b-descripteur-redmine.md` (défauts d'écran 1 et 2, texte d'écran, message de refus) ; décision D-39 (premier outil en connexion directe)
@@ -23,7 +23,7 @@ CONN-S2b (Redmine) a livré le descripteur et un parcours de bout en bout vert, 
 
 ## Fichiers attribués (seuls modifiables)
 
-- `src/renderer/features/connectors/sources/RestSourceForm.tsx` (passage accordé le 2026-10-26 par ORCH, P-6 ; CF en arrêt général)
+- `src/renderer/features/connectors/sources/RestSourceForm.tsx` (uniquement l'émission de la valeur initiale au choix du descripteur ; passage accordé le 2026-10-26 par ORCH, P-6 ; CF en arrêt général)
 - `src/renderer/features/connectors/ConnectionForm.tsx` (uniquement la condition `checked` du bouton WebDAV et l'aide de l'adresse d'une source ; passage accordé le 2026-10-26 par ORCH, P-6 ; CF en arrêt général)
 - `src/renderer/features/connectors/sources/source-choice.ts` (uniquement si la valeur initiale ou le texte d'aide y est calculé ; à dire dans la fiche ; passage accordé le 2026-10-26 par ORCH, P-6)
 - `src/backend/modules/connectors/sources/rest.ts` (uniquement le texte du refus 401 / 403 ; passage accordé le 2026-10-26 par ORCH, P-6 ; CF en arrêt général)
