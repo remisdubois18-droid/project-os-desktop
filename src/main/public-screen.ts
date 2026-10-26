@@ -15,7 +15,17 @@ const SECONDS_MAX = 366 * 24 * 3600;
 /** Image d'une diapositive : JPEG en `data:` seulement, bornée (une page à 1280 px pèse quelques dizaines de Kio). */
 const SLIDE_PREFIX = 'data:image/jpeg;base64,';
 const SLIDE_MAX = 8 * 1024 * 1024;
-const SLIDE_BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
+// Base64 canonique (longueur multiple de 4, bourrage « = » seulement en fin, 0 à 2) qui commence par `/9j/`,
+// soit la signature JPEG FF D8 FF ; aucun décodage du contenu (coût borné). Une regex à groupe répété
+// déborderait la pile sur 8 Mio : on contrôle la forme, puis l'alphabet par une classe simple (linéaire).
+const SLIDE_SIGNATURE = '/9j/';
+const SLIDE_ALPHABET = /^[A-Za-z0-9+/]*$/;
+
+function isCanonicalJpegBase64(data: string): boolean {
+  if (data.length % 4 !== 0 || !data.startsWith(SLIDE_SIGNATURE)) return false;
+  const padding = data.endsWith('==') ? 2 : data.endsWith('=') ? 1 : 0;
+  return SLIDE_ALPHABET.test(data.slice(0, data.length - padding));
+}
 
 export interface PublicTimer {
   enMarche: boolean;
@@ -43,7 +53,7 @@ export function parsePublicState(raw: unknown): PublicState | null {
   if (typeof enMarche !== 'boolean') return null;
   if (typeof secondesDeBase !== 'number' || !Number.isFinite(secondesDeBase) || secondesDeBase < 0 || secondesDeBase > SECONDS_MAX) return null;
   if (typeof horodatage !== 'number' || !Number.isFinite(horodatage) || horodatage < 0) return null;
-  if (diapo !== undefined && (typeof diapo !== 'string' || diapo.length > SLIDE_MAX || !diapo.startsWith(SLIDE_PREFIX) || !SLIDE_BASE64.test(diapo.slice(SLIDE_PREFIX.length)))) return null;
+  if (diapo !== undefined && (typeof diapo !== 'string' || diapo.length > SLIDE_MAX || !diapo.startsWith(SLIDE_PREFIX) || !isCanonicalJpegBase64(diapo.slice(SLIDE_PREFIX.length)))) return null;
   return { titre: titre.slice(0, TITLE_MAX), minuteur: { enMarche, secondesDeBase, horodatage }, noir, ...(diapo ? { diapo } : {}) };
 }
 
