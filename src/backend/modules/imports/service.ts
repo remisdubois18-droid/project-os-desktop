@@ -32,7 +32,7 @@ import type {
   ImportSource,
   ImportTarget,
 } from '../../../core/contracts/api/imports';
-import { IMPORT_MAX_BYTES, IMPORT_MAX_ROWS, IMPORT_MAX_XLSX_PART_BYTES } from '../../../core/contracts/api/imports';
+import { IMPORT_APPLY_LIMITS, IMPORT_MAX_BYTES, IMPORT_MAX_ROWS, IMPORT_MAX_XLSX_PART_BYTES } from '../../../core/contracts/api/imports';
 import type { FieldValues, Item, MethodVersionRecord, Project } from '../../../core/contracts/entities';
 import { PosError, errorMessages } from '../../../core/contracts/errors';
 import type { MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
@@ -658,6 +658,9 @@ export class ImportService {
       }
     }
 
+    // Bornes de `imports.apply` (REP-IMP-3, E) : une ligne que le partage avec l'équipe refuserait l'est dès l'aperçu.
+    if (!loaded.refused) this.refuseOverApplyLimits(plan.rows);
+
     // Fichier refusé au chargement (QA-05, MC12-R-3) : seul le refus est montré, sans les problèmes du plan d'une table vide.
     const problems = loaded.refused ? [...loaded.problems] : [...loaded.problems, ...plan.problems];
     if (!loaded.refused) for (const issue of table.issues) problems.push(issue.message);
@@ -767,6 +770,31 @@ export class ImportService {
       if (!(e instanceof RollbackSignal)) throw e;
     }
     return { projectError, rows: results };
+  }
+
+  /** Ligne dont la clé externe ou le libellé de provenance dépasserait le schéma de `imports.apply` : refusée avec un message, jamais tronquée. */
+  private refuseOverApplyLimits(rows: PlannedRow[]): void {
+    for (const row of rows) {
+      if (row.status !== 'create' && row.status !== 'update') continue;
+      const key = row.externalKey?.length ?? 0;
+      const reason =
+        key > IMPORT_APPLY_LIMITS.externalKey
+          ? `Le numéro de ticket est trop long (${key} caractères, ${IMPORT_APPLY_LIMITS.externalKey} au plus)`
+          : row.sourceLabel.length > IMPORT_APPLY_LIMITS.sourceLabel
+            ? `Le libellé de provenance (fichier, ligne, référence d’origine, numéro de ticket) est trop long (${row.sourceLabel.length} caractères, ${IMPORT_APPLY_LIMITS.sourceLabel} au plus)`
+            : null;
+      if (!reason) continue;
+      row.errors.push({ column: null, message: `${reason} : la ligne ne peut pas être partagée avec l’équipe. Raccourcissez la valeur dans le fichier.` });
+      row.status = 'error';
+      row.proposed = null;
+      row.decision = null;
+      row.allowed = [];
+      row.state = null;
+      row.statePath = [];
+      row.decisionTaken = false;
+      row.warningDetails = row.warningDetails.filter((w) => w.code !== 'decision_taken');
+      row.warnings = row.warningDetails.map((w) => w.message);
+    }
   }
 
   private ensureProject(context: Analysis['context'], target: ImportTarget): string {
@@ -925,7 +953,9 @@ export class ImportService {
         `${plural(decisionsTaken, 'ligne importe', 'lignes importent')} une décision comme prise : cochez la confirmation distincte avant d’importer. Rien n’a été importé.`,
       );
     }
-    const decisionConfirmation = decisionsTaken > 0 ? { count: decisionsTaken, confirmedBy: this.s.actor.name, confirmedAt: this.s.now() } : null;
+    // Un seul instant pour tout le lot (REP-IMP-3, K) : celui que le journal reporte et que les autres postes rejouent.
+    const at = this.s.now();
+    const decisionConfirmation = decisionsTaken > 0 ? { count: decisionsTaken, confirmedBy: this.s.actor.name, confirmedAt: at } : null;
     const toWrite = a.plan.filter((r) => r.status === 'create' || r.status === 'update');
     if (toWrite.length === 0) throw new PosError('VALIDATION', 'Aucune ligne à importer : toutes les lignes sont ignorées, inchangées ou en erreur.');
 
@@ -939,7 +969,7 @@ export class ImportService {
     try {
       // Détail de l'historique propre au poste importateur (diagnostics du lecteur de base) : ne voyage pas.
       const extra = source.access ? { access: source.access } : source.odb ? { odb: source.odb } : undefined;
-      this.asImport(batchId, () => this.s.tx(() => this.applyBatch(params, relativePath, extra, a.context)));
+      this.s.atInstant(at, () => this.asImport(batchId, () => this.s.tx(() => this.applyBatch(params, relativePath, extra, a.context))));
     } catch (e) {
       removeQuietly(join(absolute, '..'));
       throw e;
@@ -948,12 +978,23 @@ export class ImportService {
   }
 
   /**
-   * Borne d'une opération réplicable (REP-IMP, décision (3) d'ORCH) : le point refuse un corps de plus de 8 Mio par envoi
-   * (`maxOpsBodyBytes`) ; l'opération d'un lot reste sous la moitié, enveloppe et autres opérations comprises. Un lot
-   * plus gros est **refusé** en mode équipe (rien n'est importé), jamais tronqué ni envoyé en partie : le découpage en
-   * plusieurs opérations romprait le « tout ou rien » du lot.
+   * Borne d'une opération réplicable (REP-IMP, décision (3) d'ORCH ; REP-IMP-3, D). Limite réelle d'envoi : le poste
+   * n'envoie jamais une opération de plus de 4 Mio de JSON (`MAX_BATCH_BYTES` de `sync`, sous les 8 Mio du corps admis
+   * par le point, `maxOpsBodyBytes`) : elle reste « locale : trop volumineuse », sans alerte. L'opération complète est
+   * mesurée telle que le journal l'écrit (paramètres, identifiants créés, enveloppe) ; une opération seule par envoi
+   * tient dans la limite de 200 opérations, qui ne joue donc pas. Un lot plus gros est **refusé** (rien n'est importé),
+   * jamais tronqué ni envoyé en partie : un découpage romprait le « tout ou rien » du lot.
    */
   static readonly MAX_REPLICATED_BYTES = 4 * 1024 * 1024;
+  /** Octets de l'enveloppe d'une opération journalisée (compte, horloge, nœud, heure : < 1 Kio) et d'un identifiant créé (UUID entre guillemets, virgule). */
+  private static readonly OPERATION_ENVELOPE_BYTES = 2048;
+  private static readonly CREATED_ID_BYTES = 40;
+
+  /** Taille de l'opération `imports.apply` telle que le journal de synchronisation l'écrira et que le poste l'enverra. */
+  static journalBytes(params: ImportApplyParams): number {
+    const created = params.rows.filter((r) => r.write?.decision === 'create').length + ('newProject' in params.target ? 1 : 0);
+    return Buffer.byteLength(JSON.stringify(params), 'utf8') + created * ImportService.CREATED_ID_BYTES + ImportService.OPERATION_ENVELOPE_BYTES;
+  }
 
   private isTeam(): boolean {
     try {
@@ -964,35 +1005,82 @@ export class ImportService {
   }
 
   /**
-   * Déclare que l'exécution se journalise sous `imports.apply` (plan converti) : les autres postes reçoivent les éléments,
-   * sans chemin ni octet du fichier source. Hors mode équipe, rien n'est journalisé par ailleurs : une déclaration refusée
-   * ne bloque pas l'import.
+   * Ce que le journal de synchronisation retient : un espace d'équipe dont un point est configuré (`journalTransaction`
+   * de `sync` : poste inscrit, ou point configuré sans inscription). Même condition ; sinon rien n'est journalisé, donc
+   * rien à borner ni à faire rejouer.
    */
-  private declareReplication(params: ImportApplyParams): void {
-    const team = this.isTeam();
-    if (team) {
-      // REP-IMP-3 (A) : le rejeu se fait sous le droit « imports.apply » ; une personne qui n'a que « imports.execute »
-      // importerait ici puis se ferait refuser au point (divergence permanente). Refus avant toute écriture, message clair.
-      const target = 'projectId' in params.target ? params.target.projectId : null;
-      if (!this.mayWrite('imports.apply', { projectId: target })) {
-        throw new PosError(
-          'FORBIDDEN',
-          'Votre rôle permet d’exécuter un import mais pas de le partager avec l’équipe : ajoutez-lui la capacité « Appliquer un import reçu d’un autre poste » (imports.apply) pour que l’import parvienne aux autres postes. Rien n’a été importé.',
-        );
-      }
-      const bytes = Buffer.byteLength(JSON.stringify(params), 'utf8');
-      if (bytes > ImportService.MAX_REPLICATED_BYTES) {
-        throw new PosError(
-          'VALIDATION',
-          `Ce lot est trop volumineux pour être partagé avec l’équipe en une seule opération (${(bytes / 1024 / 1024).toFixed(1).replace('.', ',')} Mo, limite ${ImportService.MAX_REPLICATED_BYTES / 1024 / 1024} Mo). Rien n’a été importé : scindez le fichier en plusieurs fichiers.`,
-        );
-      }
-    }
+  private isJournaled(): boolean {
+    if (!this.isTeam()) return false;
     try {
-      this.s.journalUnder('imports.apply', params);
-    } catch (e) {
-      if (team) throw e;
+      return !!this.s.db.get(`SELECT 1 AS x FROM sync_point WHERE id = 'point'`);
+    } catch {
+      return false;
     }
+  }
+
+  /**
+   * Déclare que l'exécution se journalise sous `imports.apply` (plan converti, minimisé : `journalParamsOf`) : les autres
+   * postes reçoivent les éléments, sans chemin ni octet du fichier source. Rien n'est journalisé hors de l'équipe ou sans
+   * point : alors ni borne, ni droit de rejeu à vérifier. Contrôles avant toute écriture.
+   */
+  private declareReplication(full: ImportApplyParams): void {
+    const params = this.journalParamsOf(full);
+    if (!this.isJournaled()) {
+      // Rien n'est journalisé : ni droit de rejeu ni borne ; la déclaration reste faite (la couche de capture voit la même
+      // opération qu'en équipe) et son refus éventuel ne bloque pas l'import.
+      try {
+        this.s.journalUnder('imports.apply', params);
+      } catch {
+        /* sans effet hors de l'équipe */
+      }
+      return;
+    }
+    // REP-IMP-3 (A) : le rejeu se fait sous le droit « imports.apply » ; une personne qui n'a que « imports.execute »
+    // importerait ici puis se ferait refuser au point (divergence permanente). Refus avant toute écriture, message clair.
+    const target = 'projectId' in full.target ? full.target.projectId : null;
+    if (!this.mayWrite('imports.apply', { projectId: target })) {
+      throw new PosError(
+        'FORBIDDEN',
+        'Votre rôle permet d’exécuter un import mais pas de le partager avec l’équipe : ajoutez-lui la capacité « Appliquer un import reçu d’un autre poste » (imports.apply) pour que l’import parvienne aux autres postes. Rien n’a été importé.',
+      );
+    }
+    const bytes = ImportService.journalBytes(params);
+    if (bytes > ImportService.MAX_REPLICATED_BYTES) {
+      throw new PosError(
+        'VALIDATION',
+        `Ce lot est trop volumineux pour être partagé avec l’équipe en une seule opération (${(bytes / 1024 / 1024).toFixed(1).replace('.', ',')} Mo, limite ${ImportService.MAX_REPLICATED_BYTES / 1024 / 1024} Mo). Rien n’a été importé : scindez le fichier en plusieurs fichiers.`,
+      );
+    }
+    this.s.journalUnder('imports.apply', params);
+  }
+
+  /**
+   * Plan journalisé (REP-IMP-3, J) : seulement ce que le rejeu et le compte rendu exigent. Les lignes écrites gardent leur
+   * contenu converti ; une ligne non importée ne garde que son rang et son issue (titre et message de l'erreur, qui
+   * peuvent reprendre la valeur brute d'une cellule, ne partent pas ; une ligne inchangée garde la référence de l'objet
+   * déjà partagé) ; l'empreinte et la taille du fichier ne partent pas ; une correspondance de valeurs d'une colonne
+   * exclue et la décision d'une ligne non écrite non plus. Le nom du fichier part (compte rendu, historique).
+   */
+  private journalParamsOf(full: ImportApplyParams): ImportApplyParams {
+    const mapped = new Set((full.settings.mapping ?? []).filter((t) => t !== ''));
+    const written = new Set(full.rows.filter((r) => r.write).map((r) => String(r.index)));
+    const rows = full.rows.map((r): ImportApplyParams['rows'][number] => {
+      if (r.write) return r;
+      const base = { index: r.index, line: r.line, outcome: r.outcome };
+      if (r.outcome === 'unchanged') return { ...base, title: r.title, message: null, itemId: r.itemId, itemRef: r.itemRef };
+      const message = r.outcome === 'error' ? 'Ligne en erreur sur le poste importateur : le détail n’est pas partagé avec l’équipe.' : 'Ligne ignorée à l’import.';
+      return { ...base, title: '', message, itemId: null, itemRef: null };
+    });
+    return {
+      ...full,
+      source: { name: full.source.name, sha256: null, size: null, encoding: full.source.encoding, delimiter: full.source.delimiter, ...(full.source.sheet ? { sheet: full.source.sheet } : {}) },
+      settings: {
+        ...full.settings,
+        valueMappings: Object.fromEntries(Object.entries(full.settings.valueMappings ?? {}).filter(([target]) => mapped.has(target))),
+        decisions: Object.fromEntries(Object.entries(full.settings.decisions ?? {}).filter(([index]) => written.has(index))),
+      },
+      rows,
+    };
   }
 
   /** Plan confirmé converti en paramètres de `imports.apply` : ni chemin, ni octet du fichier source. */
@@ -1009,7 +1097,7 @@ export class ImportService {
         line: row.line,
         outcome,
         title: row.title,
-        message: messages.filter((m) => !m.startsWith('Décision importée comme prise (statut')).join(' ') || null,
+        message: messages.filter((m) => !m.startsWith('Décision importée comme prise (statut')).join(' ').slice(0, IMPORT_APPLY_LIMITS.message) || null,
         itemId: row.match?.itemId ?? null,
         itemRef: row.match?.ref ?? null,
         ...(written ? { write: this.writeOf(row, row.decision === 'update' ? this.s.items.get(row.match!.itemId).rev : null) } : {}),
@@ -1357,9 +1445,12 @@ export class ImportService {
    */
   revert(id: string, reason: string): ImportBatchDetail {
     const replayed = this.s.callInfo().replayed;
-    this.asImport(id, () => this.s.tx(() => {
+    // Un seul instant pour toutes les écritures de l'annulation (REP-IMP-3, K) ; au rejeu, c'est déjà celui de l'opération.
+    const at = this.s.now();
+    this.s.atInstant(at, () => this.asImport(id, () => this.s.tx(() => {
       const b = this.batchRow(id);
       const rows = this.rowRecords(id);
+      if (!replayed) this.assertShared(b, rows);
       const batchReasons = [...this.lotBlockers(b), ...this.projectBlockers(b)];
       const kept = new Map<number, string[]>();
       for (const r of this.lotBlockers(b).length ? [] : rows) {
@@ -1392,7 +1483,6 @@ export class ImportService {
       }
       // Les résultats de ligne sont figés (déclencheur) : le compte rendu des lignes laissées en l'état est ajouté au motif.
       const keptText = kept.size ? `${plural(kept.size, 'ligne non annulée', 'lignes non annulées')} : élément modifié depuis l’import` : '';
-      const at = this.s.now();
       this.s.db.run('UPDATE import_batches SET reverted_at = ?, reverted_by = ?, revert_reason = ? WHERE id = ?', at, this.s.actor.name, [reason.trim(), keptText].filter(Boolean).join(' — '), id);
       this.s.record({
         projectId: b.project_id,
@@ -1409,8 +1499,33 @@ export class ImportService {
         },
         correlationId: id,
       });
-    }));
+    })));
     return this.get(id);
+  }
+
+  /**
+   * Annulation d'un lot que l'équipe ne connaît pas (REP-IMP-3, L) : en équipe avec un point, l'annulation est journalisée
+   * (`imports.revert`) et rejouée partout ; un lot importé avant REP-IMP-2 n'existe que sur son poste (son exécution était
+   * « locale : chemin du poste »), le point la refuserait (`NOT_FOUND`) et ce poste divergerait. Refus clair avant toute
+   * écriture. Reconnu à ses éléments créés, retrouvés dans les identifiants de l'opération locale `imports.execute`
+   * (un lot qui n'a que des mises à jour n'est pas reconnu : limite documentée).
+   */
+  private assertShared(b: BatchRow, rows: RowRecord[]): void {
+    if (!this.isJournaled() || b.kind !== 'items') return;
+    const created = rows.filter((r) => r.outcome === 'created' && r.item_id).map((r) => r.item_id!);
+    if (created.length === 0) return;
+    let local = false;
+    try {
+      local = created.some((id) => !!this.s.db.get(`SELECT 1 AS x FROM sync_ops WHERE method = 'imports.execute' AND created_ids LIKE ? LIMIT 1`, `%"${id}"%`));
+    } catch {
+      local = false;
+    }
+    if (local) {
+      throw new PosError(
+        'VALIDATION',
+        'Ce lot a été importé avant que les imports soient partagés avec l’équipe : ses éléments n’existent que sur ce poste, son annulation ne peut donc pas être partagée avec les autres postes. Rien n’a été annulé. Supprimez ses éléments un à un depuis leur fiche (la suppression, elle, est partagée).',
+      );
+    }
   }
 
   exportReport(id: string, targetPath: string, overwrite?: boolean | undefined): { path: string; replaced: boolean } {

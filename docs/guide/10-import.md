@@ -107,12 +107,32 @@ méthode porte un libellé équivalent ; sinon la valeur reste à choisir à la 
 - **Limites du numéro de ticket.** Un élément créé avant, ou à la main, n'a pas de numéro : il reste rapproché par la
   référence ou le titre (un titre modifié crée alors un doublon, annulable par lot), et l'import ne lui ajoute pas le
   numéro. Deux éléments portant le même numéro ne sont jamais rapprochés par numéro. Un numéro en double dans le fichier
-  est signalé, pas fusionné. **Les éléments importés sont partagés avec l'équipe** (avec leur numéro de ticket, leur lot et
-  son annulation) ; **le fichier source reste sur le poste importateur** : sur un autre poste, le lot est visible mais
-  le fichier d'origine n'y est pas conservé. En équipe, un lot dont les lignes converties dépassent 4 Mo est refusé (rien
-  n'est importé) : scindez le fichier. Un lot importé avant cette version n'existe que sur son poste importateur. Un compte qui ne
-  lit pas tous les éléments ne retrouve que ceux qu'il lit. « ID » de Microsoft Project (simple numéro de ligne) n'est
-  pas pris pour numéro de ticket.
+  est signalé, pas fusionné. Un compte qui ne lit pas tous les éléments ne retrouve que ceux qu'il lit. « ID » de Microsoft
+  Project (simple numéro de ligne) n'est pas pris pour numéro de ticket.
+- **Import en équipe : ce qui est partagé, ce qui ne l'est pas.** Les éléments importés sont partagés avec l'équipe (avec
+  leur numéro de ticket, leur lot et son annulation). Le partage envoie un **plan minimal**, jamais le fichier : pour chaque
+  ligne importée, son contenu converti (titre, champs, statut visé, provenance, numéro de ticket, révision attendue) ; pour
+  chaque autre ligne, seulement son rang et son issue (« ignorée », « en erreur », sans titre ni valeur de cellule ;
+  « inchangée » garde la référence de l'élément déjà partagé) ; le **nom** du fichier (compte rendu et historique), jamais son
+  chemin, son empreinte ni sa taille ; les correspondances de valeurs des seules colonnes importées. Le fichier source reste
+  sur le poste importateur : sur un autre poste, le lot est visible, mais le fichier d'origine n'y est pas conservé.
+  *Limite connue* : le fichier source d'un lot **importé avant l'inscription du poste** suit sa ligne dans l'état initial
+  du point et dans l'état servi aux autres postes (règle des fichiers d'objets) ; colonnes exclues comprises. À éviter pour
+  un fichier sensible : n'importez qu'après l'inscription du poste.
+- **Un lot reçu ne bloque jamais en entier.** Sur les autres postes, une ligne dont l'élément a changé depuis l'aperçu, qui a
+  été supprimé ou que le compte ne lit pas, ou dont le numéro de ticket existe déjà dans le projet (deux postes ont importé
+  le même export avant de se synchroniser), est **ignorée et comptée** : le compte rendu du lot et l'historique disent
+  « N lignes non appliquées » et pourquoi ; les autres lignes s'appliquent. Un compte qui ne lit pas tous les éléments ne
+  crée rien par un lot reçu. De même, l'annulation d'un lot sur un autre poste laisse en l'état les éléments modifiés
+  depuis et le dit (« N lignes non annulées »). Le plan reçu est cru tel quel pour le reste (état visé, confirmation des
+  décisions importées comme prises) : il a été confirmé à l'aperçu sur le poste de l'auteur et il est rejoué avec **les
+  droits de l'auteur**, contrôlés écriture par écriture ; les conditions de transition du workflow sont revérifiées.
+- **Droits et taille en équipe.** Importer en équipe demande « Exécuter un import » **et** « Appliquer un import reçu d'un
+  autre poste » (`imports.apply`, jamais appelable seule) : sans la seconde, l'import est refusé avant toute écriture. Une
+  ligne dont le numéro de ticket dépasse 500 caractères, ou dont le libellé d'origine dépasse 2 000, est refusée dès l'aperçu.
+  Le lot, tel qu'il est enregistré dans le journal, est limité à 4 Mo (refus avant toute écriture : scindez le fichier) ; sans
+  point de synchronisation, rien n'est partagé et aucune limite ne s'applique. Un lot importé avant cette version n'existe que
+  sur son poste importateur : son annulation est refusée en équipe (supprimez ses éléments depuis leurs fiches).
 - **Rien n'est renvoyé à l'outil** : l'import est une lecture de fichier, sans réseau.
 - Le changement de statut apporté par un import ne s'annule pas par lot (il passe par le workflow de l'élément) ; les
   autres modifications et les créations s'annulent. Un lot retrouvé par numéro de ticket qui change un statut ne
