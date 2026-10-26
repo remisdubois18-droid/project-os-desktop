@@ -12,6 +12,25 @@ import { meetingGuestPorts } from './guests';
 import { meetingsMigrations } from './migrations';
 import { exportMinutes } from './minutes-export';
 import { MeetingService } from './service';
+import { deriveSlideDeckPdf, PreviewStore } from '../documents/conversions';
+import { lstatSync } from 'node:fs';
+import { resolve, sep } from 'node:path';
+import { PosError } from '../../../core/contracts/errors';
+
+/** Dérivation du PDF d'une présentation jointe (D-42) : dossier privé jetable, ligne et fichier relevés sur ce poste. */
+async function slideDeck(ctx: ModuleContext, id: string): Promise<{ attachmentId: string; path: string; converter: string }> {
+  const session = ctx.requireSession();
+  const row = session.db.get<{ id: string; file_name: string; relative_path: string }>('SELECT id, file_name, relative_path FROM meeting_attachments WHERE id = ?', id);
+  if (!row) throw new PosError('NOT_FOUND', 'Pièce jointe introuvable.', { id });
+  const root = resolve(session.info.directory);
+  const path = resolve(root, ...row.relative_path.split('/'));
+  // Ligne répliquée : un chemin qui sortirait du dossier de l'espace n'est jamais lu.
+  if (!path.startsWith(root + sep)) throw new PosError('VALIDATION', `Le chemin de « ${row.file_name} » sort du dossier de l’espace ; rien n’a été lu.`, { id });
+  const st = lstatSync(path, { throwIfNoEntry: false });
+  if (!st || !st.isFile() || st.isSymbolicLink()) throw new PosError('NOT_FOUND', `Le fichier de « ${row.file_name} » n’est pas disponible sur ce poste ; rétablissez la pièce jointe d’abord.`, { id });
+  const out = await deriveSlideDeckPdf(session.service('documents.previews', () => new PreviewStore()), { path, fileName: row.file_name, key: row.id });
+  return { attachmentId: row.id, ...out };
+}
 
 function createMeetingsHandlers(ctx: ModuleContext): Handlers<keyof MeetingsApi & string> {
   // Le service est gardé en cache par session ; le port des invités peut l'avoir créé sans contexte de module :
@@ -55,6 +74,7 @@ function createMeetingsHandlers(ctx: ModuleContext): Handlers<keyof MeetingsApi 
     'meetings.saveMinutesDraft': (p) => m().saveMinutesDraft(p),
     'meetings.publishMinutes': (p) => m().publishMinutes(p.meetingId, p.reason),
     'meetings.exportMinutes': (p) => exportMinutes(ctx, p),
+    'meetings.slideDeck': (p) => slideDeck(ctx, p.id),
     // R-48 (lot L4.1, lecture des copies en L4.5) : réunions invitées remises à ce poste (`sync_copy_documents`).
     'meetings.listInvited': (p) => m().listInvited(p),
     'meetings.getGuestCopy': (p) => m().getGuestCopy(p.meetingId),
