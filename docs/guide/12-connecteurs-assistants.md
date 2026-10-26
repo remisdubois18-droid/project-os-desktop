@@ -103,6 +103,24 @@ Un compte qui ne voit pas tous les objets du projet ne crée rien par une synchr
 (clé inconnue ou API non activée) est rendu comme « accès refusé par l’outil (401 ou 403) » : vérifiez la clé, puis le réglage
 de l’API sur l’instance.
 
+## GitLab (auto-hébergé) — simulé seulement
+
+**GitLab** (Community ou Enterprise, installé chez vous) se lit par connexion directe (« Depuis un outil »), en **lecture seule** : les
+tickets d’**un projet** (`/api/v4/projects/<projet>/issues`) deviennent des objets du projet ; **rien n’est jamais renvoyé à
+GitLab**. État : **testé sur serveur simulé** — aucun GitLab réel n’a été essayé.
+
+1. **Prérequis côté GitLab** : créez un jeton d’accès (personnel, de projet ou de groupe) avec la portée **`read_api`**.
+2. **Connecteurs, Nouvelle connexion**, genre « Tableur d’échange », emplacement **Depuis un outil** : saisissez l’**adresse de votre
+   GitLab** (par exemple `https://gitlab.ma-collectivite.fr`, sans `/api/v4`), authentification **Jeton**, puis le **projet** : son
+   numéro ou son chemin complet (`groupe/projet`). Filtre facultatif : états (`all` tous — valeur de départ, `opened`, `closed`).
+3. Après la création, saisissez le **jeton** dans « Jeton » puis « Enregistrer dans le coffre » : il reste dans le coffre du poste (il
+   part dans l’en-tête `PRIVATE-TOKEN`, jamais dans l’adresse). **Tester la connexion** fait un seul `GET`.
+4. **Analyser** puis **Appliquer** : colonnes lues Titre, Statut (`opened` ou `closed`), Auteur, Responsable, Étiquettes, Jalon,
+   Début, Échéance, Mis à jour. L’identifiant retenu est le **numéro du ticket dans le projet** (`iid`, « #12 ») ; un ticket
+   déplacé vers un autre projet change de numéro et se lirait comme un nouveau ticket.
+
+Un refus (jeton inconnu ou accès au projet interdit) est rendu comme « accès refusé par l’outil (401 ou 403) ».
+
 ## Messagerie — simulé seulement
 
 > `STATUS.md` décrit la messagerie à la ligne UC-39 (Connecteurs). Elle n’a été essayée qu’avec des **serveurs de messagerie
