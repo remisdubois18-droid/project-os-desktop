@@ -82,6 +82,16 @@ fenêtre publique) masque tout ; la même commande rétablit l’affichage. **Ar
 elle se ferme aussi quand vous quittez l’étape « Tenue », changez de réunion, changez ou fermez l’espace, ou fermez la
 fenêtre principale. Le choix de l’écran et le plein écran physiques ne sont pas encore vérifiés sur un poste à deux écrans.
 
+**Diapositives.** Si une présentation (`.pptx`, `.ppt`, `.odp`…) est jointe à la réunion, le volet « Diapositives » de la
+console (étape « Tenue ») la propose : **Afficher les diapositives** montre la diapositive courante et la suivante, avec
+**Diapositive précédente** et **Diapositive suivante**, indépendamment du point en cours (aucun lien automatique entre
+diapositive et point). Les **notes de l’orateur** de la diapositive courante s’affichent dans la console seulement.
+Quand la projection est ouverte, l’écran public montre la diapositive courante en plein écran sur fond noir (image
+fixe : ni animation, ni transition, ni vidéo) ; **Écran noir** reste prioritaire et **Fermer les diapositives** rend
+l’écran public au titre et au chronomètre. Le rendu passe par le convertisseur facultatif (LibreOffice) : sans lui, ou
+si le rendu échoue, la console l’indique et propose **Ouvrir le .pptx**. Les images sont jetables : rien n’est
+enregistré ni synchronisé.
+
 ### Saisir un objet en séance
 
 Sous chaque point (et sous les notes générales), **Saisir un objet…** ouvre un formulaire : choisissez la **Nature de

@@ -2,7 +2,7 @@
  * Écran public de la séance (SCR-E4, UC-30, D-42) : logique pure, sans Electron, du relais tenu par le processus
  * principal. La console de séance envoie un **événement d'état** (titre du point, minuteur sous forme
  * `{enMarche, secondesDeBase, horodatage}`, écran noir) ; le principal en garde le dernier et le renvoie à la
- * fenêtre publique, qui calcule l'affichage elle-même. Rien d'autre ne franchit le relais : jamais de notes, de
+ * fenêtre publique, qui calcule l'affichage elle-même. Rien d'autre ne franchit le relais (sinon l'image de la diapositive courante, SCR-E5c) : jamais de notes, de
  * point suivant ni de donnée du projet (décision D2 (a)). La fenêtre publique n'a aucun droit d'appel.
  */
 
@@ -12,6 +12,10 @@ export const PUBLIC_STATE_CHANNEL = 'pos:public-state';
 /** Plafonds : un titre de point est court ; le minuteur est borné à un an de secondes. */
 const TITLE_MAX = 300;
 const SECONDS_MAX = 366 * 24 * 3600;
+/** Image d'une diapositive : JPEG en `data:` seulement, bornée (une page à 1280 px pèse quelques dizaines de Kio). */
+const SLIDE_PREFIX = 'data:image/jpeg;base64,';
+const SLIDE_MAX = 8 * 1024 * 1024;
+const SLIDE_BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
 
 export interface PublicTimer {
   enMarche: boolean;
@@ -25,19 +29,22 @@ export interface PublicState {
   titre: string;
   minuteur: PublicTimer;
   noir: boolean;
+  /** Image de la diapositive courante (JPEG en `data:`, SCR-E5c), plein écran ; absente = titre et chronomètre. */
+  diapo?: string;
 }
 
 /** État valide (seuls les trois champs connus sont gardés), sinon `null`. */
 export function parsePublicState(raw: unknown): PublicState | null {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return null;
-  const { titre, minuteur, noir } = raw as Record<string, unknown>;
+  const { titre, minuteur, noir, diapo } = raw as Record<string, unknown>;
   if (typeof titre !== 'string' || typeof noir !== 'boolean') return null;
   if (typeof minuteur !== 'object' || minuteur === null || Array.isArray(minuteur)) return null;
   const { enMarche, secondesDeBase, horodatage } = minuteur as Record<string, unknown>;
   if (typeof enMarche !== 'boolean') return null;
   if (typeof secondesDeBase !== 'number' || !Number.isFinite(secondesDeBase) || secondesDeBase < 0 || secondesDeBase > SECONDS_MAX) return null;
   if (typeof horodatage !== 'number' || !Number.isFinite(horodatage) || horodatage < 0) return null;
-  return { titre: titre.slice(0, TITLE_MAX), minuteur: { enMarche, secondesDeBase, horodatage }, noir };
+  if (diapo !== undefined && (typeof diapo !== 'string' || diapo.length > SLIDE_MAX || !diapo.startsWith(SLIDE_PREFIX) || !SLIDE_BASE64.test(diapo.slice(SLIDE_PREFIX.length)))) return null;
+  return { titre: titre.slice(0, TITLE_MAX), minuteur: { enMarche, secondesDeBase, horodatage }, noir, ...(diapo ? { diapo } : {}) };
 }
 
 /** Relais : dernier état connu et abonnés. Aucune persistance (l'état meurt avec la projection). */
