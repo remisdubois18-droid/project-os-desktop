@@ -604,6 +604,12 @@ function PreviewStep({
       <h2 id="imports-preview-title">3. Aperçu (rien n’est encore enregistré)</h2>
       <Counts counts={preview.counts} />
       <Problems problems={preview.problems} />
+      {preview.columns.some((c) => c.target === 'externalKey') && (
+        <p className="small muted" data-imports="cle-externe">
+          Rapprochement par le numéro de ticket de l’outil d’origine, puis par la référence, puis par le titre. Un élément créé avant, ou à la main, n’a pas de numéro de ticket : il reste rapproché par la
+          référence ou le titre. Les numéros ne sont connus que de ce poste (un import n’est pas partagé avec les autres postes).
+        </p>
+      )}
       <div className="imports-toolbar">
         <label htmlFor="imports-filter">Afficher</label>
         <select id="imports-filter" value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)}>
@@ -665,7 +671,7 @@ function PreviewStep({
                   {r.match ? (
                     <>
                       <span className="ref">{r.match.ref}</span> {r.match.title}
-                      <div className="muted">par {r.match.by === 'ref' ? 'référence' : 'titre'}</div>
+                      <div className="muted">par {r.match.by === 'ref' ? 'référence' : r.match.by === 'external' ? 'numéro de ticket de l’outil' : 'titre'}</div>
                     </>
                   ) : (
                     <span className="muted">aucun</span>
