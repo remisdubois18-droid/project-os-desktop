@@ -13,16 +13,16 @@ import { applyToolProfile, TOOL_PROFILES, type ToolProfile } from '../../src/cor
 const def = simpleMethod;
 const targets = importTargets(def, findType(def, 'action')!, { externalKey: true });
 
-function headersOf(tool: string, file: string): string[] {
+function headersOf(tool: string, file: string, delimiter: ',' | ';' = ','): string[] {
   const text = readFileSync(join(__dirname, '../fixtures/imports', tool, file), 'utf8');
-  return readTable(text, ',').headers;
+  return readTable(text, delimiter).headers;
 }
 const profile = (key: string): ToolProfile => TOOL_PROFILES.find((p) => p.key === key)!;
 
 describe('profils d’outils', () => {
-  it('cinq profils, chacun avec ses sources marquées [N] (aucune page lue)', () => {
-    expect(TOOL_PROFILES.map((p) => p.key)).toEqual(['jira', 'microsoft-project', 'smartsheet', 'asana', 'monday']);
-    for (const p of TOOL_PROFILES) expect(p.sources).toBe('[N]');
+  it('neuf profils ; les cinq premiers gardent leurs sources marquées [N] (aucune page lue)', () => {
+    expect(TOOL_PROFILES.map((p) => p.key)).toEqual(['jira', 'microsoft-project', 'smartsheet', 'asana', 'monday', 'redmine', 'openproject', 'gitlab', 'azure-devops']);
+    for (const p of TOOL_PROFILES.slice(0, 5)) expect(p.sources).toBe('[N]');
   });
 
   it('Jira : en-têtes de la fixture → mapping ; la clé de ticket alimente la clé externe, jamais la référence ; le type n’est pas deviné', () => {
@@ -119,5 +119,92 @@ describe('clé externe des profils (CONN-S1b)', () => {
   it('monday.com et Smartsheet', () => {
     expect(applyToolProfile(profile('monday'), ['ID', 'Name'], targets).mapping).toEqual(['externalKey', 'title']);
     expect(applyToolProfile(profile('smartsheet'), ['Row ID', 'Task Name'], targets).mapping).toEqual(['externalKey', 'title']);
+  });
+});
+
+describe('profils des outils sur site (CONN-S1a2)', () => {
+  const onSite = ['redmine', 'openproject', 'gitlab', 'azure-devops'];
+
+  it('« lu dans le code » exige la citation (chemin, branche, date) ; sinon [N] sans citation inventée', () => {
+    for (const key of onSite) {
+      const p = profile(key);
+      if (p.sources === 'lu dans le code') {
+        expect(p.read?.length ?? 0).toBeGreaterThan(0);
+        for (const r of p.read!) expect(r).toMatch(/^[\w.-]+\/[\w.-]+ @ [\w.-]+ : \S+ \(lu le 2026-10-26\)$/);
+      } else {
+        expect(p.sources).toBe('[N]');
+        expect(p.read ?? []).toEqual([]);
+      }
+    }
+    expect(profile('redmine').sources).toBe('lu dans le code');
+    expect(profile('openproject').sources).toBe('lu dans le code');
+    expect(profile('gitlab').sources).toBe('lu dans le code');
+    expect(profile('azure-devops').sources).toBe('[N]');
+  });
+
+  it('le numéro de ticket (#, ID, Issue ID) va à la clé externe, jamais à la référence, pour les quatre outils', () => {
+    for (const [key, header] of [['redmine', '#'], ['openproject', 'id'], ['openproject', 'ID'], ['gitlab', 'Issue ID'], ['azure-devops', 'ID']] as const) {
+      const r = applyToolProfile(profile(key), [header], targets);
+      expect(r.mapping, `${key} ${header}`).toEqual(['externalKey']);
+      expect(r.source).toBe(key);
+    }
+  });
+
+  it('Redmine en français (point-virgule, BOM) : colonnes lues dans fr.yml', () => {
+    const r = applyToolProfile(profile('redmine'), headersOf('redmine', 'export-1.csv', ';'), targets);
+    expect(r.mapping).toEqual(['externalKey', '', '', 'state', '', 'title', '', 'field:responsable', '', 'field:debut', 'field:echeance', '']);
+    expect(r.unrecognized).toEqual(['Projet', 'Tracker', 'Priorité', 'Auteur', 'Mis-à-jour', '% réalisé']);
+    expect(r.valueMappings.state).toMatchObject({ Nouveau: 'a_faire', 'En cours': 'en_cours', Fermé: 'terminee', Rejeté: 'annulee' });
+    expect(r.valueMappings.state).not.toHaveProperty('Commentaire');
+  });
+
+  it('Redmine en anglais', () => {
+    const r = applyToolProfile(profile('redmine'), headersOf('redmine', 'export-en.csv'), targets);
+    expect(r.mapping).toEqual(['externalKey', '', '', 'state', '', 'title', '', 'field:responsable', '', 'field:debut', 'field:echeance', '']);
+    expect(r.valueMappings.state).toMatchObject({ New: 'a_faire', 'In Progress': 'en_cours', Closed: 'terminee', Rejected: 'annulee' });
+  });
+
+  it('OpenProject en anglais (premier en-tête « id » en minuscules, lu dans le code) et en français', () => {
+    const en = applyToolProfile(profile('openproject'), headersOf('openproject', 'export-en.csv'), targets);
+    expect(en.mapping).toEqual(['externalKey', '', '', 'title', 'state', 'field:responsable', '', 'field:debut', 'field:echeance', '', 'field:description']);
+    expect(en.unrecognized).toEqual(['Project', 'Type', 'Accountable', '% Complete']);
+    const fr = applyToolProfile(profile('openproject'), headersOf('openproject', 'export-fr.csv'), targets);
+    expect(fr.mapping).toEqual(['externalKey', '', '', 'title', 'state', 'field:responsable', '', 'field:debut', 'field:echeance', '', 'field:description']);
+    expect(fr.unrecognized).toEqual(['Projet', 'Type', 'Responsable', '% réalisé']);
+  });
+
+  it('OpenProject : le responsable (« Accountable ») n’est pas pris pour la personne assignée', () => {
+    const r = applyToolProfile(profile('openproject'), ['Subject', 'Accountable', 'Responsable'], targets);
+    expect(r.mapping).toEqual(['title', '', '']);
+  });
+
+  it('GitLab : titre, numéro (Issue ID), état Open/Closed, assigné, échéance ; URL et auteur non importés', () => {
+    const r = applyToolProfile(profile('gitlab'), headersOf('gitlab', 'export.csv'), targets);
+    expect(r.mapping.slice(0, 9)).toEqual(['title', 'field:description', 'externalKey', '', 'state', '', '', 'field:responsable', '']);
+    expect(r.mapping[11]).toBe('field:echeance');
+    expect(r.unrecognized).toContain('URL');
+    expect(r.unrecognized).toContain('Author');
+    expect(r.valueMappings.state).toMatchObject({ Open: 'a_faire', Closed: 'terminee' });
+  });
+
+  it('Azure DevOps Server : colonnes et états [N], mêmes règles de clé', () => {
+    const r = applyToolProfile(profile('azure-devops'), headersOf('azure-devops', 'export.csv'), targets);
+    expect(r.mapping).toEqual(['externalKey', '', 'title', 'state', 'field:responsable', '', '', '', 'field:debut', 'field:echeance']);
+    expect(r.unrecognized).toEqual(['Work Item Type', 'Area Path', 'Iteration Path', 'Tags']);
+    expect(r.valueMappings.state).toMatchObject({ New: 'a_faire', Active: 'en_cours', Closed: 'terminee', Removed: 'annulee' });
+  });
+
+  it('statut renommé par l’administrateur : valeur non reconnue, jamais devinée', () => {
+    for (const key of onSite) {
+      const r = applyToolProfile(profile(key), ['Title', 'Subject', 'Sujet', 'State', 'Status', 'Statut'], targets);
+      expect(r.valueMappings.state ?? {}).not.toHaveProperty('Validé par le comité');
+    }
+  });
+
+  it('colonne inconnue ignorée ; un profil sur site ne touche pas aux cinq autres', () => {
+    const r = applyToolProfile(profile('redmine'), ['Sujet', 'Colonne maison', '#'], targets);
+    expect(r.mapping).toEqual(['title', '', 'externalKey']);
+    expect(r.unrecognized).toEqual(['Colonne maison']);
+    expect(applyToolProfile(profile('jira'), ['#', 'Issue key'], targets).mapping).toEqual(['', 'externalKey']);
   });
 });

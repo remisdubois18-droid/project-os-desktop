@@ -204,3 +204,80 @@ test('profils d’outils : numéro de ticket (clé externe), titre modifié retr
   expect(undone.find((i) => i.origin.externalKey === 'PRJ-1')!.title).toBe('Rédiger le cahier des charges');
   await app.close();
 });
+
+test('profil Redmine (CONN-S1a2) : numéro « # » en clé externe, second export modifié sans doublon, annulation du lot', async () => {
+  const s = sandbox();
+  const { app, page } = await launch(s);
+  await page.getByLabel('Nom de l’espace').fill('Demandes Redmine');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Demandes Redmine'));
+  await page.getByLabel('Votre nom').fill('Camille Test');
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.locator('.sidebar-ws-name')).toHaveText('Demandes Redmine');
+  const project = (await api<{ id: string }>(page, 'projects.create', { name: 'Portail Redmine', methodKey: 'builtin.simple' })).id;
+  const redmine = 'Redmine (liste des demandes exportée en CSV, français ou anglais)';
+  type Row = { ref: string; title: string; state: string; fields: Record<string, unknown>; origin: { kind: string; externalKey?: string; externalSource?: string } };
+  const list = () => api<Row[]>(page, 'items.list', { projectId: project, typeKeys: ['action'] });
+
+  // 1. Premier export (français, « ; », BOM) : « # » → clé externe, jamais la référence ; Redmine « Fermé » → terminée, « Rejeté » → annulée.
+  await openWithProfile(app, page, project, join(FIXTURES, 'redmine', 'export-1.csv'), redmine);
+  await expect(page.getByLabel('Destination de la colonne « # »')).toHaveValue('externalKey');
+  await expect(page.getByLabel('Destination de la colonne « Sujet »')).toHaveValue('title');
+  await expect(page.getByLabel('Destination de la colonne « Statut »')).toHaveValue('state');
+  await expect(page.getByLabel('Destination de la colonne « Assigné à »')).toHaveValue('field:responsable');
+  await expect(page.getByLabel('Destination de la colonne « Echéance »')).toHaveValue('field:echeance');
+  await expect(page.locator('[data-imports="profil-outil"] [role="alert"]')).toContainText('« Tracker »');
+  await shot(page, 'conn-s1a2-01-profil-redmine');
+  await page.getByRole('button', { name: 'Voir l’aperçu' }).click();
+  await expect(counts(page).locator('[data-count="create"]')).toHaveText('4 à créer');
+  await page.getByRole('button', { name: 'Importer 4 lignes' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Import terminé' })).toHaveText('Import terminé : 4 créés, 0 mis à jour, 0 inchangé, 0 ignoré, 0 en erreur.');
+  const first = await list();
+  expect(first.map((i) => [i.origin.externalKey, i.origin.externalSource, i.state])).toEqual([
+    ['101', 'redmine', 'a_faire'],
+    ['102', 'redmine', 'en_cours'],
+    ['103', 'redmine', 'terminee'],
+    ['104', 'redmine', 'annulee'],
+  ]);
+
+  // 2. Second export : statut de #101 changé, deux titres modifiés, ligne #105 ajoutée → retrouvés par le numéro, aucun doublon.
+  await page.getByRole('button', { name: 'Ouvrir le projet' }).click();
+  await openWithProfile(app, page, project, join(FIXTURES, 'redmine', 'export-2.csv'), redmine);
+  await page.getByRole('button', { name: 'Voir l’aperçu' }).click();
+  await expect(counts(page).locator('[data-count="update"]')).toHaveText('2 à mettre à jour');
+  await expect(counts(page).locator('[data-count="unchanged"]')).toHaveText('2 inchangée');
+  await expect(counts(page).locator('[data-count="create"]')).toHaveText('1 à créer');
+  await expect(page.locator('.imports-preview')).toContainText('par numéro de ticket de l’outil');
+  await page.getByRole('button', { name: /^Importer \d+ lignes?$/ }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Import terminé' })).toHaveText('Import terminé : 1 créé, 2 mis à jour, 2 inchangés, 0 ignoré, 0 en erreur.');
+  const second = await list();
+  expect(second).toHaveLength(5); // aucun doublon
+  expect(second.find((i) => i.origin.externalKey === '101')!.state).toBe('en_cours');
+  expect(second.find((i) => i.origin.externalKey === '101')!.title).toBe('Rédiger le cahier des charges détaillé');
+  expect(second.find((i) => i.origin.externalKey === '103')!.title).toBe('Former les utilisateurs finaux');
+  await shot(page, 'conn-s1a2-02-redmine-second-export');
+
+  // 3. Le changement de statut n'est pas annulable par lot ; le troisième export (échéance et titre changés, aucun statut) l'est.
+  await page.getByRole('button', { name: 'Ouvrir le projet' }).click();
+  await page.getByRole('tab', { name: 'Imports' }).click();
+  await expect(page.locator('.imports-batch[data-batch="export-2.csv"]').getByRole('button', { name: 'Annuler ce lot…' })).toBeDisabled();
+  await nav(page).getByRole('button', { name: 'Import', exact: true }).click();
+  await openWithProfile(app, page, project, join(FIXTURES, 'redmine', 'export-3.csv'), redmine);
+  await page.getByRole('button', { name: 'Voir l’aperçu' }).click();
+  await expect(counts(page).locator('[data-count="update"]')).toHaveText('1 à mettre à jour');
+  await expect(counts(page).locator('[data-count="create"]')).toHaveText('0 à créer');
+  await page.getByRole('button', { name: /^Importer \d+ lignes?$/ }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Import terminé' })).toHaveText('Import terminé : 0 créé, 1 mis à jour, 4 inchangés, 0 ignoré, 0 en erreur.');
+  await page.getByRole('button', { name: 'Ouvrir le projet' }).click();
+  await page.getByRole('tab', { name: 'Imports' }).click();
+  await page.locator('.imports-batch[data-batch="export-3.csv"]').getByRole('button', { name: 'Annuler ce lot…' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Motif de l’annulation').fill('Essai du profil Redmine');
+  await dialog.getByRole('button', { name: 'Annuler le lot' }).click();
+  await expect(dialog).toBeHidden();
+  const undone = await list();
+  expect(undone).toHaveLength(5);
+  expect(undone.find((i) => i.origin.externalKey === '102')!.title).toBe('Installer les serveurs');
+  expect(undone.find((i) => i.origin.externalKey === '102')!.fields.echeance).toBe('2026-10-15');
+  await shot(page, 'conn-s1a2-03-redmine-annule');
+  await app.close();
+});
