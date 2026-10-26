@@ -14,6 +14,7 @@ import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-serve
 import { createSyncServer } from '../../src/backend/sync-server/server';
 import type { AccessPermission } from '../../src/core/contracts/api/access';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { dispatcherOf } from '../helpers/backend-internals';
 
 const BOOT = 'jeton-d-amorcage-du-point-0123456789-abcdef';
 const WS = { kind: 'workspace' } as const;
@@ -303,7 +304,7 @@ describe('REP-IMP-3 H : confiance du rejeu', () => {
     });
     await a.call('access.assign', { accountId: ivo.id, roleId: role.id, scope: WS });
     const rejouer = (params: unknown, createdIds: string[] = []) =>
-      a.dispatcher.replay({ id: `op-${Math.random().toString(36).slice(2)}`, method: 'imports.apply', params, createdIds, accountId: ivo.id, accountName: 'Ivo' } as never);
+      dispatcherOf(a).replay({ id: `op-${Math.random().toString(36).slice(2)}`, method: 'imports.apply', params, createdIds, accountId: ivo.id, accountName: 'Ivo' } as never);
     const lot = (rows: unknown[]) => ({
       batchId: `01900000-0000-7000-8000-${String(Math.floor(Math.random() * 1e12)).padStart(12, '0')}`,
       target: { projectId: alpha.id },

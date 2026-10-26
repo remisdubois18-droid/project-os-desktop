@@ -13,6 +13,7 @@ import { sha256 } from '../../src/backend/util/hash';
 import { boundedContributionId } from '../../src/core/extensions';
 import { EXT_ID, EXT_METHOD_KEY, buildExtension, neutralDocx, neutralMethod } from '../fixtures/extensions/builder';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { dispatcherOf } from '../helpers/backend-internals';
 
 let env: TestEnv;
 let app: BackendApp;
@@ -311,7 +312,7 @@ describe('absence d’extension', () => {
 
 /** Remplace un gestionnaire d'API le temps d'un test (échec simulé) ; retourne la fonction de restauration. */
 function failOnce(method: string, error = 'échec simulé') {
-  const handlers = (app.dispatcher as unknown as { handlers: Map<string, (p: never) => unknown> }).handlers;
+  const handlers = (dispatcherOf(app) as unknown as { handlers: Map<string, (p: never) => unknown> }).handlers;
   const original = handlers.get(method)!;
   app.registerHandlers({ [method]: () => { throw new PosError('INTERNAL', error); } }, { override: true });
   return () => app.registerHandlers({ [method]: original }, { override: true });
