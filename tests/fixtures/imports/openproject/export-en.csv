@@ -1,0 +1,5 @@
+id,Project,Type,Subject,Status,Assignee,Accountable,Start date,Finish date,% Complete,Description
+12,Portal,Task,Write the specification,New,Alex Durand,Sam Martin,2026-09-01,2026-09-30,0,First draft
+13,Portal,Task,Install the servers,In progress,Sam Martin,Sam Martin,2026-09-10,2026-10-15,40,
+14,Portal,Milestone,Go live,Closed,Alex Durand,Sam Martin,2026-11-10,2026-11-10,100,
+15,Portal,Task,Check the acceptance,On hold,Sam Martin,Sam Martin,,2026-11-30,0,

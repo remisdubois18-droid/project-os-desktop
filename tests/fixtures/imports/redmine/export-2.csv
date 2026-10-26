@@ -1,0 +1,6 @@
+#;Projet;Tracker;Statut;Priorité;Sujet;Auteur;Assigné à;Mis-à-jour;Début;Echéance;% réalisé
+101;Refonte portail;Tâche;En cours;Normal;Rédiger le cahier des charges détaillé;Alex Durand;Alex Durand;2026-10-02;2026-09-01;2026-09-30;10
+102;Refonte portail;Tâche;En cours;Haut;Installer les serveurs;Alex Durand;Sam Martin;2026-09-10;2026-09-10;2026-10-15;40
+103;Refonte portail;Tâche;Fermé;Normal;Former les utilisateurs finaux;Sam Martin;Alex Durand;2026-10-12;2026-10-20;2026-11-10;100
+104;Refonte portail;Tâche;Rejeté;Bas;Valider la recette;Sam Martin;;2026-09-15;;2026-11-30;0
+105;Refonte portail;Tâche;Nouveau;Normal;Préparer la recette;Alex Durand;Sam Martin;2026-10-03;2026-11-01;2026-11-20;0
