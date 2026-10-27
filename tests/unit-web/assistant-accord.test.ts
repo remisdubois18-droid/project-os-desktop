@@ -1,0 +1,139 @@
+/**
+ * UC-41, tranche ap-T4 : écran de l'accord, une case par assistant (D6). Aucune case cochée d'avance ; activer sans case
+ * est refusé en français clair ; « Projet » seul donne un accord sans « Réunion — actions » ; « Renouveler l'accord »
+ * n'apparaît que si un genre manque ; le renouvellement garde les assistants déjà accordés et retirer l'un d'eux demande
+ * une confirmation ; une connexion de transcription n'a aucune case d'assistant. Rendu statique, sans importer le
+ * serveur.
+ */
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import type { ProviderConfig, ProvidersCatalog } from '../../src/core/contracts/api/providers';
+import { ASK_ASSISTANTS } from '../../src/core/providers/ask';
+import { ASSISTANTS } from '../../src/core/providers/assistants';
+import { assistantConsentKinds } from '../../src/core/providers/consent';
+import {
+  AssistantConsentChoices,
+  AssistantConsentRenewal,
+  consentChoices,
+  enableArguments,
+  enableRefusal,
+  needsRenewal,
+  removedAssistants,
+  renewalDefault,
+  usesAssistantChoices,
+} from '../../src/renderer/features/providers/AssistantConsentChoices';
+
+const catalog = { assistants: [...ASSISTANTS], askAssistants: ASK_ASSISTANTS.map((a) => ({ ...a, tasks: a.tasks.map((t) => ({ ...t, kinds: [...t.kinds] })) })) } as unknown as ProvidersCatalog;
+const allKinds = (a: string) => [...assistantConsentKinds(a)!];
+
+const config = (over: Partial<ProviderConfig> = {}): ProviderConfig =>
+  ({
+    id: 'cfg1',
+    rev: 3,
+    label: 'Ollama (local)',
+    capability: 'assistant',
+    enabled: true,
+    embedded: false,
+    destination: 'ce poste',
+    consent: { by: 'Alix', at: '2026-10-27T10:00:00Z', destination: 'ce poste', dataSent: [], assistants: ['meeting-actions'], kinds: allKinds('meeting-actions') },
+    ...over,
+  }) as unknown as ProviderConfig;
+
+describe('accord par assistant : les cases (ap-T4)', () => {
+  it('une case par assistant dont le moteur est intégré : « Réunion — actions » et Projet, pas Administration', () => {
+    const choices = consentChoices(catalog);
+    expect(choices.map((c) => c.kind)).toEqual(['meeting-actions', 'project']);
+    expect(choices.map((c) => c.label)).toEqual(['Réunion — actions', 'Projet — questions et point']);
+    expect(choices.some((c) => c.kind === 'administration')).toBe(false);
+  });
+
+  it('aucune case cochée d’avance ; chaque case a son étiquette et sa description reliée (aria-describedby)', () => {
+    const html = renderToStaticMarkup(createElement(AssistantConsentChoices, { choices: consentChoices(catalog), checked: new Set<string>(), onToggle: () => undefined, idPrefix: 'acc' }));
+    expect(html).not.toMatch(/checked/);
+    const inputs = [...html.matchAll(/<input[^>]*>/g)].map((m) => m[0]);
+    expect(inputs).toHaveLength(2);
+    for (const input of inputs) {
+      expect(input).toContain('type="checkbox"');
+      const id = /id="([^"]+)"/.exec(input)![1]!;
+      expect(html).toContain(`for="${id}"`);
+      const described = /aria-describedby="([^"]+)"/.exec(input)![1]!;
+      for (const ref of described.split(' ')) expect(html).toContain(`id="${ref}"`);
+    }
+    expect(html).toContain('Réunion — actions');
+    expect(html).toContain('Projet — questions et point');
+    expect(html).toContain('le texte du compte rendu que vous saisissez ou collez');
+  });
+
+  it('renouvellement : les assistants déjà accordés sont cochés par défaut, les autres non', () => {
+    const c = config();
+    const checked = renewalDefault(c);
+    expect([...checked]).toEqual(['meeting-actions']);
+    const html = renderToStaticMarkup(createElement(AssistantConsentChoices, { choices: consentChoices(catalog), checked, onToggle: () => undefined, idPrefix: 'acc' }));
+    expect(html.match(/checked/g)).toHaveLength(1);
+  });
+
+  it('activer sans aucune case est refusé en français clair, sans appel', () => {
+    const msg = enableRefusal(new Set());
+    expect(msg).toBe('Cochez au moins un assistant : l’accord doit nommer ce que vous autorisez à envoyer.');
+    expect(enableRefusal(new Set(['project']))).toBeNull();
+  });
+
+  it('« Projet » seul : l’accord envoyé nomme Projet et pas « Réunion — actions »', () => {
+    const args = enableArguments(config({ enabled: false }), new Set(['project']));
+    expect(args).toEqual({ id: 'cfg1', rev: 3, consent: true, assistants: ['project'] });
+    expect(args.assistants).not.toContain('meeting-actions');
+    expect(enableArguments(config(), new Set(['project', 'meeting-actions'])).assistants).toEqual(['meeting-actions', 'project']);
+  });
+
+  it('connexion de transcription : aucune case d’assistant (ancien dialogue gardé)', () => {
+    expect(usesAssistantChoices(config({ capability: 'transcription' }))).toBe(false);
+    expect(usesAssistantChoices(config({ capability: 'assistant' }))).toBe(true);
+  });
+});
+
+describe('« Renouveler l’accord » (ap-T4)', () => {
+  it('absent quand l’accord couvre tous les genres de ses assistants (aussi pour un accord ancien)', () => {
+    expect(needsRenewal(config())).toBe(false);
+    const legacy = config({
+      consent: {
+        by: 'Alix',
+        at: '2026-09-01T10:00:00Z',
+        destination: 'ce poste',
+        dataSent: ['le texte du compte rendu que vous saisissez ou collez, ou la transcription que vous choisissez', 'des consignes fixes (ci-dessous), sans aucune autre donnée du projet'],
+      },
+    });
+    expect(needsRenewal(legacy)).toBe(false);
+    expect(renderToStaticMarkup(createElement(AssistantConsentRenewal, { config: config(), onDone: () => undefined }))).toBe('');
+  });
+
+  it('présent quand un genre manque après l’ajout d’un genre', () => {
+    const old = config({ consent: { by: 'Alix', at: 'x', destination: 'ce poste', dataSent: [], assistants: ['meeting-actions', 'project'], kinds: allKinds('meeting-actions').concat(['project.summary']) } });
+    expect(needsRenewal(old)).toBe(true);
+    const html = renderToStaticMarkup(createElement(AssistantConsentRenewal, { config: old, onDone: () => undefined }));
+    expect(html).toContain('Renouveler l’accord');
+  });
+
+  it('absent pour une connexion désactivée, sans accord ou de transcription', () => {
+    const missing = { by: 'Alix', at: 'x', destination: 'ce poste', dataSent: [], assistants: ['project'], kinds: [] as string[] };
+    expect(needsRenewal(config({ enabled: false, consent: missing }))).toBe(false);
+    expect(needsRenewal(config({ consent: null }))).toBe(false);
+    expect(needsRenewal(config({ capability: 'transcription', consent: missing }))).toBe(false);
+  });
+
+  it('un assistant accordé qui n’a pas (encore) de case n’est jamais retiré en silence par le renouvellement', () => {
+    const c = config({ consent: { by: 'Alix', at: 'x', destination: 'ce poste', dataSent: [], assistants: ['administration', 'project'], kinds: [] } });
+    const checked = renewalDefault(c);
+    expect([...checked].sort()).toEqual(['administration', 'project']);
+    expect(enableArguments(c, checked).assistants).toEqual(['project', 'administration']);
+    expect(removedAssistants(c, new Set(['project', 'administration']))).toEqual([]);
+    expect(removedAssistants(c, new Set(['administration']))).toEqual(['project']);
+  });
+
+  it('décocher « Réunion — actions » demande une confirmation ; ajouter Projet n’en demande pas', () => {
+    const c = config();
+    expect(removedAssistants(c, new Set(['project']))).toEqual(['meeting-actions']);
+    expect(removedAssistants(c, new Set(['meeting-actions', 'project']))).toEqual([]);
+    expect(removedAssistants(c, new Set(['meeting-actions']))).toEqual([]);
+  });
+});
