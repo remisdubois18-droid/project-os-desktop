@@ -94,7 +94,7 @@ export function ConnectorsPage() {
                 <th scope="col">Connexion</th>
                 <th scope="col">Projet</th>
                 <th scope="col">Genre</th>
-                <th scope="col">Fichier</th>
+                <th scope="col">{list.data.some((c) => c.transport === 'webdav' && c.remote?.kind !== 'webdav' && c.remote?.kind !== 'caldav') ? 'Fichier ou outil' : 'Fichier'}</th>
                 <th scope="col">Dernière synchronisation</th>
                 <th scope="col">Actions</th>
               </tr>
