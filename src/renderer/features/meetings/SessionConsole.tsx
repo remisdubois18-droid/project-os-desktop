@@ -28,7 +28,7 @@ export function currentIndex(points: AgendaPoint[], currentId: string | null): n
   return i >= 0 ? i : 0;
 }
 
-export function SessionConsole({ points, children }: { points: AgendaPoint[]; children: (point: AgendaPoint, index: number, current: boolean) => ReactNode }) {
+export function SessionConsole({ points, meetingId, children }: { points: AgendaPoint[]; meetingId?: string; children: (point: AgendaPoint, index: number, current: boolean) => ReactNode }) {
   const [currentId, setCurrentId] = useState<string | null>(null);
   const [seconds, setSeconds] = useState(0);
   const [running, setRunning] = useState(false);
@@ -66,7 +66,27 @@ export function SessionConsole({ points, children }: { points: AgendaPoint[]; ch
   }, [projecting, title, running, anchor, noir, slide]);
 
   if (points.length === 0) {
-    return <p className="muted">L’ordre du jour est vide : ajoutez des points dans l’étape « Préparation ».</p>;
+    return (
+      <div className="meetings-console" data-console>
+        <p className="muted">L’ordre du jour est vide : ajoutez des points dans l’étape « Préparation ».</p>
+        {meetingId && (
+          <>
+            <div className="meetings-console-public" role="group" aria-label="Écran public">
+              {projecting ? (
+                <Button size="sm" variant="ghost" data-public-stop onClick={() => callPublic('publicScreen.close')}>
+                  Arrêter la projection
+                </Button>
+              ) : (
+                <Button size="sm" data-public-start onClick={() => callPublic('publicScreen.open', publicState)}>
+                  Projeter
+                </Button>
+              )}
+            </div>
+            <SlidesPane meetingId={meetingId} onSlide={setSlide} />
+          </>
+        )}
+      </div>
+    );
   }
   const index = currentIndex(points, currentId);
   const point = points[index]!;

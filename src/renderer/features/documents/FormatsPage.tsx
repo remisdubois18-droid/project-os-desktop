@@ -11,8 +11,11 @@ import { useMemo, useState } from 'react';
 import { buildMatrix, cellLabel, cellShortLabel, type CellState, type MatrixCell, type MatrixRow } from '../../../core/formats/matrix';
 import { FAMILY_LABELS, FIDELITY_LABELS, FORMAT_FAMILIES, FORMAT_MODULES, FORMAT_OPERATIONS, OPERATION_LABELS, type Fidelity, type FormatFamily } from '../../../core/formats/types';
 import { plural } from '../../components/text';
-import { Badge, FormField } from '../../components/ui';
+import { Badge, ErrorBanner, FormField, Spinner } from '../../components/ui';
 import { ConverterStatusBlock } from './ExportPdfAction';
+import { call } from '../../api/client';
+import { useQuery } from '../../api/hooks';
+import type { OneReaderStatus } from '../../../core/documents/one';
 
 const TONES: Record<CellState, string> = {
   covered: 'success',
@@ -44,6 +47,29 @@ function TechCell({ cell }: { cell: MatrixCell }) {
 
 const covers = (r: MatrixRow) => FORMAT_OPERATIONS.some((op) => r.cells[op].state === 'covered');
 
+/** État du lecteur OneNote : disponible, absent (composant ou système non pris en charge) ou refusé (vérification ou confinement), avec la raison courte. */
+export function OneReaderStatusView({ status }: { status: OneReaderStatus }) {
+  const absent = status.reason === 'COMPONENT_MISSING' || status.reason === 'UNSUPPORTED_PLATFORM';
+  const label = status.available ? 'disponible' : absent ? 'absent' : 'refusé';
+  return (
+    <p className="small" data-one-state={label}>
+      <Badge tone={status.available ? 'success' : absent ? 'neutral' : 'warning'}>{label}</Badge> {status.message}
+    </p>
+  );
+}
+
+function OneReaderStatusBlock() {
+  const status = useQuery(() => call('documents.oneStatus', {}), []);
+  return (
+    <div className="documents-block">
+      <h3>Lecteur OneNote (import des fichiers .one)</h3>
+      {status.error && <ErrorBanner error={status.error} />}
+      {!status.data && !status.error && <Spinner />}
+      {status.data && <OneReaderStatusView status={status.data} />}
+    </div>
+  );
+}
+
 export function FormatsPage() {
   const rows = useMemo(() => buildMatrix(), []);
   const [family, setFamily] = useState<FormatFamily | 'all'>('all');
@@ -66,6 +92,7 @@ export function FormatsPage() {
         </div>
       </header>
       <ConverterStatusBlock />
+      <OneReaderStatusBlock />
       <div className="documents-block">
         <p className="small" data-formats-summary>
           {plural(coveredFormats, 'format pris en charge', 'formats pris en charge', 'Aucun format pris en charge')}.
