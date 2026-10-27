@@ -2504,7 +2504,9 @@ export async function openPointWorkspace(app: BackendApp, dataDir: string, archi
   if (!team) throw new PosError('VALIDATION', 'L’espace du point n’est pas un espace d’équipe : passez l’espace en équipe avant de créer son archive.');
   const owner = db.get<{ id: string }>('SELECT id FROM access_accounts WHERE active = 1 ORDER BY created_at, id LIMIT 1');
   if (!owner) throw new PosError('VALIDATION', 'Aucun compte actif dans l’espace du point.');
-  await app.call('access.selectAccount', { accountId: owner.id });
+  // Chemin interne (UC-36, D-50) : le point prépare son espace sans code ; l'exigence dérivée de l'équipe ne s'y applique
+  // pas, et ce chemin n'est pas atteignable par l'API (appel direct du service, jamais `app.call`).
+  accessService(app.requireSession()).selectAccount(app.profile(), owner.id, undefined, { internal: true });
 }
 
 /**

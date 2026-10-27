@@ -37,9 +37,10 @@ const LOCKED_STORE: SecretStore = {
   },
 };
 
-async function setup(secrets?: SecretStore): Promise<{ app: BackendApp; dir: string; ownerId: string }> {
+/** `codeRequirement: 'off'` (harnais) : ces essais décrivent le code à la demande ; le défaut produit est dans `code-defaut-equipe.test.ts`. */
+async function setup(secrets?: SecretStore, codeRequirement: 'off' | 'by-team' = 'off'): Promise<{ app: BackendApp; dir: string; ownerId: string }> {
   env = testEnv();
-  const app = env.makeApp(secrets ? { secrets } : {});
+  const app = env.makeApp({ codeRequirement, ...(secrets ? { secrets } : {}) });
   const dir = join(env.workspacesDir, 'ws');
   await app.call('workspace.create', { directory: dir, name: 'Équipe' });
   const st = (await app.call('access.enableTeam', { confirm: true })) as AccessStatus;
@@ -60,14 +61,24 @@ async function codeErr(p: Promise<unknown>, kind: string): Promise<PosError> {
 }
 
 describe('code local d’un compte (CH-96, SEC-B-15)', () => {
-  it('défaut inchangé : sans code, la sélection reste libre ; `hasCode` et `requireCode` à faux', async () => {
+  it('harnais « off » : sans code, la sélection reste libre ; `hasCode` et `requireCode` à faux (réglage explicite du poste absent)', async () => {
     const { app } = await setup();
     const bob = await app.call('access.createAccount', { name: 'Bob' });
     const status = (await app.call('access.status')) as AccessStatus;
     expect(status.requireCode).toBe(false);
+    expect(status.codeRequirement.effective).toBe(false);
     expect(status.selectableAccounts.find((a) => a.id === bob.id)).toMatchObject({ hasCode: false });
     const sel = (await app.call('access.selectAccount', { accountId: bob.id })) as AccessStatus;
     expect(sel.currentAccount).toMatchObject({ id: bob.id, name: 'Bob' });
+  });
+
+  it('nouveau défaut produit (D-50) : en équipe, un compte sans code est invité à en poser un ; `requireCode` explicite reste faux', async () => {
+    const { app } = await setup(undefined, 'by-team');
+    const bob = await app.call('access.createAccount', { name: 'Bob' });
+    const status = (await app.call('access.status')) as AccessStatus;
+    expect(status.requireCode).toBe(false);
+    expect(status.codeRequirement).toEqual({ effective: true, source: 'team-default' });
+    await codeErr(app.call('access.selectAccount', { accountId: bob.id }), 'setup-required');
   });
 
   it('opt-in : code posé, exigé à la sélection ; faux refusé et temporisé ; bon accepté', async () => {
@@ -151,8 +162,9 @@ describe('code local d’un compte (CH-96, SEC-B-15)', () => {
     await codeErr(app.call('access.selectAccount', { accountId: ownerId }), 'setup-required');
     await app.call('access.setAccountCode', { accountId: ownerId, secret: 'pin-owner' });
     await app.call('access.selectAccount', { accountId: ownerId, secret: 'pin-owner' });
-    // Politique retirée : un compte sans code se choisit de nouveau librement ; les codes posés restent exigés.
-    await app.call('access.setStationPolicy', { requireCode: false });
+    // Exigence retirée en connaissance de cause (avertissement, raison, preuve du code) : un compte sans code se choisit
+    // de nouveau librement ; les codes posés restent exigés.
+    await app.call('access.setStationPolicy', { requireCode: false, acknowledged: true, reason: 'poste personnel', secret: 'pin-owner' });
     const aline = await app.call('access.createAccount', { name: 'Aline' });
     await app.call('access.selectAccount', { accountId: aline.id });
     expect(((await app.call('access.status')) as AccessStatus).currentAccount?.id).toBe(aline.id);
