@@ -63,6 +63,8 @@ beforeEach(async () => {
     defaultUserName: 'Testeur',
     clock: () => now,
     secrets: new MemorySecretStore(),
+    // Hors objet : la sélection de compte reste libre (le défaut produit est `by-team`, D-50).
+    codeRequirement: 'off',
   });
   // Interception de l'appel imbriqué `providers.transcribe` (essais E1, E2 de la revue) : le jeton n'est jamais rendu
   // à l'appelant ; seul ce test le lit au passage pour tenter de le rejouer.

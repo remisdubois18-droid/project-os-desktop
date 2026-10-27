@@ -8,7 +8,7 @@
 import { expect, test } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
-import { api, apiRaw, createWorkspace, launchAvecCoffre, nav, sandbox } from './aides';
+import { api, apiRaw, createWorkspace, launchAvecCoffre, nav, sandbox, choisirCompte } from './aides';
 
 type Run = { ok: boolean; sent: number; received: number; message: string };
 
@@ -61,7 +61,7 @@ test('point hébergé par l’application de A : création par l’écran, deux 
     await api(pa, 'sync.register', undefined);
     const tokLou = await api<{ token: string }>(pa, 'sync.issueAccountToken', { accountId: lou.id, bootstrapToken: boot });
     await api(pb, 'sync.join', { url, profile: 'poste', token: tokLou.token, directory: join(sB.workspaces, 'Équipe hébergée') });
-    await api(pb, 'access.selectAccount', { accountId: lou.id });
+    await choisirCompte(pb, lou.id);
 
     // 3. Échange A → B.
     await api(pa, 'items.create', { projectId: project.id, typeKey: 'action', title: 'Créée sur A' });
