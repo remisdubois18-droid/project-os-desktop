@@ -13,7 +13,7 @@
  * Écrivain unique des lignes `received` (K14-7) ; les lignes `published` ne sont jamais modifiées ici.
  */
 import { createHash } from 'node:crypto';
-import { closeSync, createReadStream, existsSync, openSync, statSync, unlinkSync, writeSync } from 'node:fs';
+import { chmodSync, closeSync, createReadStream, existsSync, openSync, statSync, unlinkSync, writeSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
@@ -22,6 +22,7 @@ import { newId } from '../../../core/domain/ids';
 import { CONTENT_GONE_STATUS, CONTENT_MAX_BYTES, CONTENT_ROUTE_PREFIX, contentKeySchema, POS_ERROR_HEADER, SHARED_CONTENT_MAX_BYTES } from '../../../core/sync';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, FilesPort, ManagedFilesDeclaration, SharedContentDeclaration } from '../types';
+import { copyFileAtomic } from '../../util/files';
 
 /**
  * Réception branchée dans le cycle de synchronisation : oui (réponse K-20, option (a), choix réversible de la
@@ -107,10 +108,51 @@ export interface ContentCycle {
    * l'opération est envoyée ou rejouée sans le fichier (rejeu tolérant), jamais figée.
    */
   filesMissing: Set<string>;
+  /**
+   * Empreintes de fichiers gérés déjà présents à leur emplacement (`locate` : « Dossier des documents » partagé) mais
+   * d'un **autre contenu** que la ligne reçue (DOC-1a) : jamais écrasés, signalés. Facultatif.
+   */
+  filesAltered?: Set<string>;
 }
 
 function declarations(modules: readonly BackendModule[]): SharedContentDeclaration[] {
   return modules.flatMap((m) => (m.replication?.sharedContent ? [m.replication.sharedContent] : []));
+}
+
+/** Le fichier `abs` a-t-il la taille et l'empreinte de `ref` ? (lecture en flux, jamais en mémoire entière) */
+async function sameContent(abs: string, ref: FileRef): Promise<boolean> {
+  try {
+    if (statSync(abs).size !== ref.size) return false;
+    const hash = createHash('sha256');
+    for await (const chunk of createReadStream(abs)) hash.update(chunk as Buffer);
+    return hash.digest('hex') === ref.sha256;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Fichiers déjà vérifiés par empreinte (par espace) : chemin → « date:taille:empreinte ». La réception repasse sur chaque
+ * fichier géré à chaque cycle ; un fichier de version est immuable, il n'est relu en entier que si sa date ou sa taille ont
+ * changé depuis la dernière vérification (jamais une relecture de tous les fichiers à chaque synchronisation).
+ */
+const verifiedFiles = new WeakMap<object, Map<string, string>>();
+async function sameContentOnce(owner: object, abs: string, ref: FileRef): Promise<boolean> {
+  let stamp: string;
+  try {
+    const st = statSync(abs);
+    stamp = `${st.mtimeMs}:${st.size}:${ref.sha256}`;
+  } catch {
+    return false;
+  }
+  const memory = verifiedFiles.get(owner) ?? new Map<string, string>();
+  if (memory.get(abs) === stamp) return true;
+  const same = await sameContent(abs, ref);
+  if (same) {
+    memory.set(abs, stamp);
+    verifiedFiles.set(owner, memory);
+  }
+  return same;
 }
 
 const sha = (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
@@ -448,6 +490,8 @@ interface ManagedRow {
   size: number;
   fileName: string | null;
   projectId: string | null;
+  /** Chemin absolu du fichier sur ce poste : `locate` du module (« Dossier des documents »), sinon l'espace. */
+  abs: string;
 }
 
 /** Référence stricte d'une ligne gérée ; `null` si la ligne ne porte pas une référence valable. */
@@ -489,7 +533,9 @@ export class ManagedFiles {
       const pid = d.projectColumn ? r[d.projectColumn] : null;
       const name = r['file_name'];
       if (typeof path !== 'string' || typeof sha256 !== 'string' || typeof size !== 'number') return [];
-      return [{ path, sha256, size, fileName: typeof name === 'string' && name !== '' ? name : null, projectId: typeof pid === 'string' ? pid : null }];
+      // Où est le fichier sur ce poste : le module le dit (`locate`, DOC-1a) ; le chemin relatif a déjà été dérivé et validé.
+      const abs = d.locate ? d.locate(this.s, path) : join(this.s.info.directory, ...path.split('/'));
+      return [{ path, sha256, size, fileName: typeof name === 'string' && name !== '' ? name : null, projectId: typeof pid === 'string' ? pid : null, abs }];
     });
   }
 
@@ -578,14 +624,15 @@ export class ManagedFiles {
     for (const d of managedDecls(this.modules)) {
       for (const r of this.rowsOf(d)) {
         const ref = managedRef(r);
-        if (!ref || r.projectId === null) continue;
+        // Au-delà de la borne de transport (D-SD-5), le contenu ne voyage jamais : ni dépôt, ni relecture à chaque cycle.
+        if (!ref || r.projectId === null || r.size > CONTENT_MAX_BYTES) continue;
         seen.add(`${r.projectId}\u0000${ref.sha256}`);
         let have = this.has(ref);
         let presentAtPath = false;
         if (!have) {
           // Reprise de l'existant : fichier hérité encore au chemin déclaré → déposé au magasin (empreinte confirmée).
           try {
-            const abs = join(this.s.info.directory, ...r.path.split('/'));
+            const abs = r.abs;
             if (statSync(abs).isFile()) {
               presentAtPath = true;
               const staged = await this.files.stage(abs, { maxBytes: CONTENT_MAX_BYTES });
@@ -711,6 +758,20 @@ export class ManagedFiles {
   }
 
   /**
+   * Pose d'un contenu du magasin à l'emplacement que le module a désigné (`locate`) : copie atomique, empreinte
+   * vérifiée, fichier en lecture seule ; jamais par-dessus un fichier existant. Dossier injoignable : l'erreur remonte,
+   * la passe suivante réessaie (jamais repliée dans l'espace).
+   */
+  private async placeLocated(ref: FileRef, abs: string): Promise<void> {
+    await copyFileAtomic(this.files.pathOf(ref), abs, { failure: 'La copie du fichier a échoué.', maxBytes: CONTENT_MAX_BYTES });
+    if (!(await sameContent(abs, ref))) {
+      unlinkSync(abs);
+      throw new Error('contenu posé différent de la référence');
+    }
+    chmodSync(abs, 0o444);
+  }
+
+  /**
    * Réception et pose des fichiers gérés : `GET` des contenus absents du magasin (sous le titulaire confirmé du
    * jeton, comme les copies — jamais une demande pour les droits d'un autre compte), puis matérialisation de tout
    * fichier dont le contenu est au magasin et le chemin déclaré absent — passe locale, faite sous tout compte.
@@ -719,7 +780,7 @@ export class ManagedFiles {
     for (const d of managedDecls(this.modules)) {
       for (const r of this.rowsOf(d)) {
         const ref = managedRef(r);
-        if (!ref) continue;
+        if (!ref || r.size > CONTENT_MAX_BYTES) continue;
         let have = this.has(ref);
         if (!have && holder !== null && holder === chosen && r.projectId !== null && !cycle.tokenRefused) {
           try {
@@ -734,9 +795,15 @@ export class ManagedFiles {
           }
         }
         if (!have) continue;
-        if (existsSync(join(this.s.info.directory, ...r.path.split('/')))) continue;
+        if (existsSync(r.abs)) {
+          // Fichier déjà là (Dossier partagé, poste en retard) : son **empreinte** est vérifiée, jamais seulement son
+          // existence ; un autre contenu n'est jamais écrasé, il est signalé (DOC-1a, conception §3.3).
+          if (d.locate && !(await sameContentOnce(this.s, r.abs, ref))) (cycle.filesAltered ??= new Set()).add(ref.sha256);
+          continue;
+        }
         try {
-          await this.files.materialize(ref, r.path);
+          if (d.locate) await this.placeLocated(ref, r.abs);
+          else await this.files.materialize(ref, r.path);
           cycle.filesMaterialized += 1;
         } catch {
           /* nouvel essai à la passe suivante */

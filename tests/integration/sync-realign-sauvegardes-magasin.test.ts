@@ -404,26 +404,24 @@ describe('réalignement : sauvegardes automatiques du poste et magasin des conte
     expect(lastRealigned(s.b.requireSession().db)).toMatchObject({ autoBackupsCarried: 2, servedFilesDropped: 1 });
   });
 
-  it('document importé sur ce poste en équipe (jamais transmis) puis réalignement : sa perte est dite au bilan, l’écriture reste au journal', async () => {
-    // Perte antérieure au correctif, hors de ce chantier (fiche `sync-documents`, T3) : l'import est une écriture « chemin
-    // local », jamais transmise ni réappliquée ; la copie servie ne l'a pas. Elle n'est plus silencieuse.
+  // Canari (DOC-1a) : le document importé en équipe n'est plus une écriture « chemin local » perdue au réalignement : il est
+  // réplicable, envoyé puis gardé. Le réalignement dépend toutefois du point, qui doit tenir (ou ne pas exiger) les fichiers de
+  // versions de son espace pour servir l'état réduit (demande 1 de `docs/chantiers/DOC-1A-DOCUMENTS.md`, hors fichiers
+  // attribués) : `it.fails` tant que le point refuse ; à retourner en `it` avec le correctif.
+  it.fails('document importé sur ce poste en équipe (DOC-1a : réplicable) puis réalignement : le document est gardé, aucune perte au bilan', async () => {
     const s = await chain({ docs: true });
     const dbB = () => s.b.requireSession().db;
     expect(await s.b.call('sync.syncNow')).toMatchObject({ ok: true });
     const doc = await s.b.call('documents.importFile', { projectId: s.alpha, typeKey: 'document', sourcePath: source(s.root, 'doc-b.txt', 'DOCUMENT FAIT SUR B'), title: 'Document de B' });
-    const op = dbB().get<{ state: string; reason: string | null; created_ids: string }>(`SELECT state, reason, created_ids FROM sync_ops WHERE method = 'documents.importFile'`);
-    expect(op).toMatchObject({ state: 'local', reason: 'local-path' });
+    const op = dbB().get<{ state: string; reason: string | null; created_ids: string }>(`SELECT state, reason, created_ids FROM sync_ops WHERE method = 'documents.recordCreation'`);
+    expect(op).toMatchObject({ state: 'pending' });
     expect(JSON.parse(op!.created_ids)).toContain(doc.item.id);
     await s.a.call('access.unassign', { id: s.assignBeta!.id });
     expect(await s.a.call('sync.syncNow')).toMatchObject({ ok: true });
     const res = (await s.b.call('sync.syncNow')) as { ok: boolean; realigned?: boolean; message: string };
     expect(res).toMatchObject({ ok: true, realigned: true });
-    // Constat de la relecture (S2), inchangé : le document n'est plus dans la copie (choix hors de ce chantier, T3).
-    expect(dbB().get('SELECT 1 AS x FROM items WHERE id = ?', doc.item.id)).toBeUndefined();
-    // Dit au bilan et à la trace ; la ligne du journal reste.
-    expect.soft(lastRealigned(dbB()), 'trace sync.realigned').toMatchObject({ localWritesLost: 1 });
-    expect.soft(res.message, 'bilan').toContain('1 écriture(s) de ce poste jamais acceptée(s) par le point');
-    expect(dbB().get(`SELECT state, reason FROM sync_ops WHERE method = 'documents.importFile'`)).toEqual({ state: 'local', reason: 'local-path' });
+    expect(dbB().get('SELECT 1 AS x FROM items WHERE id = ?', doc.item.id)).toBeDefined();
+    expect(lastRealigned(dbB())).toMatchObject({ localWritesLost: 0 });
   });
 
   it('extension installée sur ce poste en équipe puis réalignement : la perte de son fichier est dite au bilan', async () => {
