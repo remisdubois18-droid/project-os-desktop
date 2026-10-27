@@ -206,6 +206,8 @@ function relatedPart(from: string, target: string): string {
 /**
  * Notes de l'orateur de chaque diapositive, **dans l'ordre de présentation** (`sldIdLst`), obtenues en suivant la
  * relation `notesSlide` de chaque diapositive : le numéro d'un fichier de notes n'est pas celui de sa diapositive.
+ * Une diapositive masquée (`show="0"`) n'est pas exportée dans le PDF par LibreOffice : elle est ignorée ici, pour que
+ * la liste suive les pages du PDF (sinon chaque note suivante serait décalée d'un rang).
  * `null` : pas de notes (ou notes sans texte). Seul le cadre « corps » des notes compte (ni vignette ni numéro de page).
  * Lecture seule ; ne change pas l'aperçu ni l'extraction de texte. Fichier inexploitable : erreur du lecteur commun.
  */
@@ -213,13 +215,22 @@ export function slideNotes(file: string): Array<string | null> {
   const entries = readPackage(file, defaultInvalid, [CONTENT_TYPES, PRESENTATION]);
   const slideRels = relationshipsOf(entries, PRESENTATION);
   const ids = elements(firstElement(rootElement(parsePart(entryByPartName(entries, PRESENTATION)!)), 'p:sldIdLst') ?? el('x'), 'p:sldId');
-  return ids.map((sld) => {
+  const out: Array<string | null> = [];
+  for (const sld of ids) {
     const slideRel = slideRels.find((r) => r.id === attr(sld, 'r:id') && /\/slide$/.test(r.type));
-    if (!slideRel) return null;
+    if (!slideRel) {
+      out.push(null);
+      continue;
+    }
     const slidePart = relatedPart(PRESENTATION, slideRel.target);
+    const slideXml = entryByPartName(entries, slidePart);
+    if (slideXml && attr(rootElement(parsePart(slideXml)), 'show') === '0') continue;
     const notesRel = relationshipsOf(entries, slidePart).find((r) => /\/notesSlide$/.test(r.type));
     const notes = notesRel ? entryByPartName(entries, relatedPart(slidePart, notesRel.target)) : undefined;
-    if (!notes) return null;
+    if (!notes) {
+      out.push(null);
+      continue;
+    }
     const lines: string[] = [];
     walk(rootElement(parsePart(notes)), (shape) => {
       if (shape.name !== 'p:sp') return;
@@ -228,8 +239,9 @@ export function slideNotes(file: string): Array<string | null> {
       return false;
     });
     const text = lines.join('\n').trim();
-    return text === '' ? null : text;
-  });
+    out.push(text === '' ? null : text);
+  }
+  return out;
 }
 
 import { attr, el, elements, firstElement, rootElement, walk } from '../../../core/documents/xml';
