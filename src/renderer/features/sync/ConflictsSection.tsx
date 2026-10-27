@@ -25,7 +25,11 @@ const STATUS_LABELS: Record<string, string> = { pending: 'en attente', accepted:
 /** Période d'une capacité (T6), en clair. */
 const PERIOD_LABELS: Record<string, string> = { week: 'semaine', month: 'mois' };
 
-function shown(v: unknown, key?: string): string {
+/** Compte associé à un rôle (S1) : présenté par son nom, jamais par son identifiant. */
+const isRoleAccount = (key?: string): boolean => !!key && /^roles\..+\.accountId$/.test(key);
+
+function shown(v: unknown, key?: string, accountNames?: ReadonlyMap<string, string>): string {
+  if (isRoleAccount(key) && typeof v === 'string' && v !== '') return accountNames?.get(v) ?? 'un compte de l’espace';
   if (key === 'status' && typeof v === 'string') return STATUS_LABELS[v] ?? v;
   if ((key === 'period' || key === 'context.period') && typeof v === 'string') return PERIOD_LABELS[v] ?? v;
   if (v === null || v === undefined || v === '') return '(vide)';
@@ -133,6 +137,8 @@ function keyLabel(key: string): string {
   if (key === 'period') return 'période';
   if (isContextField(key)) return `${keyLabel(key.slice('context.'.length))} (même saisie, au point)`;
   if (key === 'currentPhase') return 'phase en cours';
+  const roleAccount = /^roles\.(.+)\.accountId$/.exec(key);
+  if (roleAccount) return `compte associé au rôle « ${roleAccount[1]} »`;
   const role = /^roles\.(.+)$/.exec(key);
   if (role) return `rôle « ${role[1]} »`;
   const milestone = /^phases\.(.+)\.plannedEnd$/.exec(key);
@@ -142,6 +148,8 @@ function keyLabel(key: string): string {
 
 export function ConflictsSection({ run, busy, version }: { run: (fn: () => Promise<unknown>) => Promise<boolean>; busy: boolean; version: number }) {
   const conflicts = useQuery(() => call('sync.conflicts'), [version]);
+  const accounts = useQuery(() => call('access.accounts').catch(() => []), [version]);
+  const accountNames = new Map((accounts.data ?? []).map((a) => [a.id, a.name] as const));
   const [editing, setEditing] = useState<string | null>(null);
   const [values, setValues] = useState<Record<string, string>>({});
   const resolve = (c: SyncConflict, choice: 'mine' | 'theirs' | 'manual' | 'acknowledge') =>
@@ -214,9 +222,9 @@ export function ConflictsSection({ run, busy, version }: { run: (fn: () => Promi
                       {c.fields.map((f) => (
                         <tr key={f.key}>
                           <td>{keyLabel(f.key)}</td>
-                          <td>{shown(f.base, f.key)}</td>
-                          <td>{shown(f.mine, f.key)}</td>
-                          <td>{shown(f.theirs, f.key)}</td>
+                          <td>{shown(f.base, f.key, accountNames)}</td>
+                          <td>{shown(f.mine, f.key, accountNames)}</td>
+                          <td>{shown(f.theirs, f.key, accountNames)}</td>
                           {editing === c.id && (
                             <td>
                               {!isEnterable(c, f.key) ? (

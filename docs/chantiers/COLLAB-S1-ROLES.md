@@ -32,10 +32,14 @@ Preuve : essais écrits d'abord et constatés rouges ; `sync-capacites-equipe`, 
 ## Journal
 
 2026-10-27 — Fiche écrite par ORCH (moment A/B) d'après les conceptions de la vague 36.
+2026-10-27 — Essais écrits d'abord : A6 et RV1 (`it.fails` → `it`) et 7 essais de `sync-roles-conflits.test.ts` constatés rouges (9 échecs sur 9).
+2026-10-27 — `assignRole` : clé `roles.<clé>.accountId` (valeur effective, seulement si elle change), colonne écrite en forme canonique (rôles triés, forme interne `{person, accountId, label}`) ; `servedValue` lit le compte ; libellé « compte associé au rôle « chef » » et compte présenté par son nom (repli « un compte de l’espace », jamais l’identifiant). Essais verts (44 passés, 3 `it.fails` attendus : A2, A3, A5).
+2026-10-27 — Relecture adversariale du diff : entrées anciennes sans `accountId` lues comme `null` (écriture canonique les complète, même contenu partout) ; retrait d'un rôle (`person: null`) inscrit aussi le compte qui passe à `null` ; aucune clé de compte quand il ne change pas (A1 inchangé) ; `access.accounts` refusé à un compte non administrateur → repli sans identifiant. Aucun défaut retenu.
 
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+- `src/backend/modules/sync/recovery-fields.ts` (non modifié) : déclarer `accountId` comme champ saisi de `phases.assignRole` (clé `roles.{roleKey}.accountId`) rend rouge `tests/integration/recovery-fields-inventory.test.ts:123` (attend exactement le seul champ `person`), fichier hors attribution. À faire par le responsable de ce test : ajouter `{ path: 'accountId', key: 'roles.{roleKey}.accountId' }` dans `RECOVERY_FIELDS['phases.assignRole']` et mettre à jour cette attente. Sans cela, le dossier de récupération ne verse pas le compte d'une saisie de rôle non retenue (la personne l'est toujours).
+- Migration de normalisation du JSON des rôles : non faite (Q9, hors mission) ; une ligne existante garde son ordre jusqu'à la prochaine écriture de rôle sur le projet.
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 

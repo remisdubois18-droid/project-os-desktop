@@ -931,7 +931,7 @@ describe('T6 — capacités des ressources en équipe (R-03, R-12)', () => {
   // détection générique tient les changements par clé de l'événement pour la description complète de l'écriture. Le
   // compte associé à un rôle (`accountId`) n'y figure pas (seule la personne : clé `roles.<clé>`) : même personne, compte
   // différent sur A et B — aucun conflit, B garde son compte quand le point et A gardent celui de A. Attente cible.
-  it.fails('A6 (cible, défaut ouvert) : rôle de projet, même personne, compte associé différent sur A et B — trois espaces identiques', async () => {
+  it('A6 (défaut corrigé, tranche S1 de COLLAB-S1-ROLES) : rôle de projet, même personne, compte associé différent sur A et B — trois espaces identiques', async () => {
     const s = await chain({ audit: true });
     await s.a.call('phases.assignRole', { projectId: s.gamma, roleKey: 'chef', person: 'Claire' });
     expect(await s.a.call('sync.syncNow')).toMatchObject({ ok: true, sent: 1 });
@@ -953,7 +953,7 @@ describe('T6 — capacités des ressources en équipe (R-03, R-12)', () => {
   // conflit ni divergence présentée. Toute colonne absente des changements échappe au mécanisme générique (heure et
   // auteur d'une ligne, compte associé : A6). Correctif proposé (`core/phases.ts`) : écrire la colonne en JSON à clés
   // triées, indépendant de l'ordre des rejeux. Attente cible.
-  it.fails('RV1 (limite du mécanisme générique, cible) : A nomme le chef, B le commanditaire du même projet — aucun conflit et trois espaces identiques', async () => {
+  it('RV1 (limite corrigée, tranche S1 de COLLAB-S1-ROLES) : A nomme le chef, B le commanditaire du même projet — aucun conflit et trois espaces identiques', async () => {
     const s = await chain({ audit: true });
     await s.a.call('phases.assignRole', { projectId: s.gamma, roleKey: 'chef', person: 'Camille' });
     expect(await s.a.call('sync.syncNow')).toMatchObject({ ok: true, sent: 1 });
