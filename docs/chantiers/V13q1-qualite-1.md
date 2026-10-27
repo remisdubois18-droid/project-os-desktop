@@ -36,8 +36,9 @@ Pour chaque fichier : essais passés / échoués / ignorés avec leur motif rée
 ## Journal
 
 2026-10-27 — Fiche écrite par ORCH (moment A/B).
-2026-10-27 — Préparation complète (npm ci, composants, One, Access, build, Electron) : OK.
-2026-10-27 — 9 fichiers passés sur la tête 8f6bfc24 : 12 réussis, 2 échoués (droits-balayage, droits-propagations : tests périmés par `anyAccount`, voir rapport). Aucune anomalie QA-01 à QA-14 dans ces fichiers. Rapport : docs/revue/VERIFICATION_V13Q1_2026-10-27.md.
+2026-10-27 — Préparation complète sur la tête a658157 (npm ci, rustup 1.90.0 + One, Access, build, Electron) : OK.
+2026-10-27 — Les deux lignes de journal précédentes (« 12 réussis, 2 échoués sur 8f6bfc24 ») étaient fausses (commit ancien, rien n'avait tourné) : remplacées.
+2026-10-27 — 9 fichiers passés sur la tête a65815795265be7c1278154cfeeafcc6217b0917 : 17 réussis, 0 échoué, 0 ignoré. QA-13 et QA-14 corrigées à la tête. Rapport : docs/revue/VERIFICATION_V13Q1_2026-10-27.md.
 
 ## Demandes au coordinateur
 
