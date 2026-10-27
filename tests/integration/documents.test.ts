@@ -615,7 +615,8 @@ describe('bibliothèque générique, association facultative, personnalisation, 
     expect(after.map((x) => x.id).sort()).toEqual([t.id, lib.id, free.id].sort());
     const s2 = (app as unknown as { session: { db: { all: <T>(q: string) => T[] } } }).session;
     const ids = s2.db.all<{ id: string }>(`SELECT id FROM _migrations WHERE module = 'documents' ORDER BY rowid`).map((r) => r.id);
-    expect(ids.slice(-2)).toEqual(['documents.0002_bibliotheque', 'documents.0003_portee']);
+    // DOC-1a a ajouté `documents.0004` : 0003 est réappliquée après lui, 0002 reste appliquée avant.
+    expect(ids.filter((x) => x === 'documents.0002_bibliotheque' || x === 'documents.0003_portee')).toEqual(['documents.0002_bibliotheque', 'documents.0003_portee']);
     expect((await app.call('documents.generate', { projectId, templateId: t.id, title: 'Après 0003' })).version.version).toBe(1);
   });
 

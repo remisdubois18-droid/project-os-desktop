@@ -11,6 +11,7 @@ Cas d’usage : UC-23 à UC-28. [Retour au sommaire](README.md)
 | Ouvrir avec l’éditeur du poste, modification détectée — UC-26 | **Intégré, non vérifié de bout en bout** : éditeur simulé en test ; ouverture dans Word à vérifier sur Windows |
 | Statut, versions, recherche, archivage — UC-27 | Vérifié sous Linux (e2e `documents.spec.ts`) |
 | Divergence entre document et données — UC-28 | Vérifié sous Linux (e2e `documents.spec.ts`) |
+| Documents, versions et fichiers partagés entre les postes d’une équipe — UC-42, UC-25, UC-27 (tranche DOC-1a) | **Intégré (Linux), deux postes simulés** (`tests/integration/documents-replication-deux-postes.test.ts`) ; **non prouvé** à deux instances réelles (tranche DOC-4) ni sous Windows. Les **modèles** et les **packs** ne sont pas encore partagés (DOC-2, DOC-3) |
 | Formats pris en charge | Écran « Formats pris en charge » vérifié sous Linux (e2e `formats.spec.ts`) ; la matrice `docs/formats/MATRICE.md` fait foi |
 | Lecture bornée des fichiers lus (pièces, recherche) | Intégré (`STATUS.md`, UC-23 : limite MC16-R-1 levée) : toute coupure de lecture est annoncée dans l’aperçu des pièces et dans le texte rangé pour la recherche |
 | Export en XML de projet (MSPDI) d’un planning importé comme pièce | Intégré (`STATUS.md`, UC-23) ; planning coupé : refus expliqué, rien d’écrit ; **limite** (`.mpp`) : une perte non annoncée laisse l’export s’écrire, une perte annoncée le fait refuser |
@@ -21,6 +22,21 @@ Cas d’usage : UC-23 à UC-28. [Retour au sommaire](README.md)
 > ajoutez un type de document dans votre méthode (Studio) ou importez une méthode d’exemple, par exemple
 > `docs/exemples/exemple-methode-documentaire.json` (menu **Méthodes**, **Importer un pack…**). C’est un **exemple non
 > validé**.
+
+## Documents d’équipe : mettre tous les postes à jour d’abord (R-ANCIEN)
+
+Dans une équipe, un document généré ou importé sur un poste, ses versions et ses fichiers arrivent sur les autres postes.
+**Mettez tous les postes à jour avant de créer le premier document d’équipe.** Un poste d’une version antérieure ne
+connaît pas ces opérations : il les saute (sans arrêt ni reprise) et n’aura jamais ces documents ; l’écran de
+synchronisation dit alors « Ce poste doit être mis à jour : une opération sur les documents n’a pas pu être appliquée ».
+Les documents créés **avant** la mise à jour voyagent comme avant (à l’inscription), sans reprise.
+
+Deux personnes qui ajoutent une version au même document en même temps : la première arrivée au point est gardée ; la
+seconde est **refusée** (« Camille a ajouté la version 3 avant vous ; votre fichier est conservé. »), jamais écrasée. Sur le
+poste refusé, le fichier reste dans la copie de travail (et dans le dossier « recovered » du document) : **Enregistrer
+comme version N+1** en fait la version suivante, sans rien renvoyer. Limites écrites : la copie de travail ne quitte jamais
+son poste ; avec un « Dossier des documents » partagé, la copie est commune aux postes qui le partagent (pas de base par
+poste) ; une version à macros reçue d’un autre membre est ouverte après un avertissement, la première fois.
 
 ## Importer un modèle
 

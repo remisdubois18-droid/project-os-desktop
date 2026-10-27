@@ -17,6 +17,7 @@ import { differingTables, replicatedFingerprints } from '../../src/backend/modul
 import type { BackendModule, CaptureTransaction, ModuleContext } from '../../src/backend/modules/types';
 import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-server/authority';
 import { createSyncServer } from '../../src/backend/sync-server/server';
+import type { AccessPermission } from '../../src/core/contracts/api/access';
 import type { Binding } from '../../src/core/contracts/api/documents';
 import { editDocx, noteBody, setControlText, writeDocx } from '../fixtures/documents/docx-builder';
 import { NOTE_BINDINGS, NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
@@ -95,7 +96,7 @@ interface Montage {
   camilleId: string;
 }
 
-async function montage(opts: { before?: (a: BackendApp, ctx: { projectId: string; templateId: string }) => Promise<void> } = {}): Promise<Montage> {
+async function montage(opts: { before?: (a: BackendApp, ctx: { projectId: string; templateId: string }) => Promise<void>; modulesB?: readonly BackendModule[] } = {}): Promise<Montage> {
   env = testEnv();
   contexts.clear();
   const dirA = join(env.root, 'espaces', 'A');
@@ -124,7 +125,7 @@ async function montage(opts: { before?: (a: BackendApp, ctx: { projectId: string
   const tokA = await a.call('sync.issueAccountToken', { accountId: camille.id, bootstrapToken: BOOT });
   await a.call('sync.setToken', { token: tokA.token });
   await a.call('sync.register');
-  const b = app('Camille-2');
+  const b = app('Camille-2', opts.modulesB ?? BACKEND_MODULES);
   await b.call('sync.join', { url, profile: 'poste', token: tokA.token, directory: dirB });
   await b.call('access.selectAccount', { accountId: camille.id });
   return { a, b, p, projectId, templateId, dirA, dirB, camilleId: camille.id };
@@ -468,5 +469,153 @@ describe('DOC-1a — méthodes de rejeu seul et poste ancien', () => {
         expect(res.error.message).not.toContain('import');
       }
     }
+  });
+
+  it('R-ANCIEN (D-51) : un poste qui ne connaît pas documents.record* saute l’opération, mais l’écran de synchronisation le dit', async () => {
+    const older = BACKEND_MODULES.map((m) =>
+      m.id === 'documents'
+        ? {
+            ...m,
+            createHandlers: (ctx: ModuleContext) => {
+              const handlers = { ...m.createHandlers!(ctx) } as Record<string, unknown>;
+              delete handlers['documents.recordCreation'];
+              delete handlers['documents.recordVersion'];
+              return handlers as ReturnType<NonNullable<BackendModule['createHandlers']>>;
+            },
+          }
+        : m,
+    );
+    const { a, b, projectId, templateId } = await montage({ modulesB: older });
+    const { documentId } = await generated(a, projectId, templateId);
+    await sync(a);
+    const r = await b.call('sync.syncNow');
+    expect(r).toMatchObject({ ok: true, receivedFailed: 1 });
+    expect((r as { message: string }).message).toContain('Ce poste doit être mis à jour : une opération sur les documents n’a pas pu être appliquée');
+    expect(rows(b, 'SELECT id FROM items WHERE id = ?', documentId)).toHaveLength(0);
+    // Les cycles suivants ne la redisent pas (opération sautée, point rattrapé) : le message est celui du cycle où elle arrive.
+    const again = await b.call('sync.syncNow');
+    expect((again as { message: string }).message).not.toContain('doit être mis à jour');
+  });
+});
+
+/* ================================================================================ Droits (§3.6) */
+
+/** Rôle de lecture sur tout l'espace (attribué par projet). */
+const READ_ALL: AccessPermission[] = [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' } }];
+
+/**
+ * A (Camille, administratrice) et un poste B sous le compte de Lou. `alphaRole` / `betaRole` : permissions de Lou sur Alpha
+ * et Beta (absentes : aucune attribution). `partialOn` : A crée avant l'archive un document dans Alpha et Lou n'a la lecture
+ * que de cet objet (accès partiel, D-SD-2 B).
+ */
+async function rightsChain(opts: { alpha?: AccessPermission[]; beta?: AccessPermission[]; partial?: boolean; readAlpha?: boolean }) {
+  env = testEnv();
+  contexts.clear();
+  const dirA = join(env.root, 'espaces', 'A');
+  const a = app('Camille');
+  await a.call('workspace.create', { directory: dirA, name: 'Équipe' });
+  await a.call('methods.importDefinition', { definition: noteMethod() });
+  const alpha = (await a.call('projects.create', { name: 'Alpha', code: 'ALP', methodKey: NOTE_METHOD_KEY })).id;
+  const beta = (await a.call('projects.create', { name: 'Beta', code: 'BET', methodKey: NOTE_METHOD_KEY })).id;
+  const t = await a.call('documents.importTemplate', { sourcePath: writeDocx(join(env.root, 'Note.docx')), name: 'Note', methodKey: NOTE_METHOD_KEY, typeKey: 'note' });
+  await a.call('documents.setBindings', { versionId: t.versions[0]!.id, bindings: NOTE_BINDINGS as unknown as Binding[] });
+  await a.call('documents.publishTemplateVersion', { versionId: t.versions[0]!.id });
+  const earlyDoc = opts.partial ? (await a.call('documents.generate', { projectId: alpha, templateId: t.id, title: 'Objet partagé seul' })).document.item.id : null;
+  const camille = (await a.call('access.enableTeam', { confirm: true, accountName: 'Camille' })).currentAccount!;
+  const lou = await a.call('access.createAccount', { name: 'Lou' });
+  const lecture = await a.call('access.createRole', { name: 'Lecture', permissions: READ_ALL });
+  if (opts.readAlpha !== false && !opts.partial) await a.call('access.assign', { accountId: lou.id, roleId: lecture.id, scope: { kind: 'project', projectId: alpha } });
+  if (opts.partial) {
+    // Lecture de cet objet seulement (portée « objet ») : accès partiel au projet, copie partielle de l'objet.
+    const oneObject = await a.call('access.createRole', { name: 'Lecture d’un objet', permissions: [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'object', objectId: earlyDoc! } }] });
+    await a.call('access.assign', { accountId: lou.id, roleId: oneObject.id, scope: { kind: 'project', projectId: alpha } });
+  }
+  if (opts.alpha) {
+    const role = await a.call('access.createRole', { name: 'Écriture Alpha', permissions: opts.alpha });
+    await a.call('access.assign', { accountId: lou.id, roleId: role.id, scope: { kind: 'project', projectId: alpha } });
+  }
+  if (opts.beta) {
+    const role = await a.call('access.createRole', { name: 'Droits Beta', permissions: opts.beta });
+    await a.call('access.assign', { accountId: lou.id, roleId: role.id, scope: { kind: 'project', projectId: beta } });
+  }
+  const archive = join(env.root, 'etat-initial.zip');
+  await a.call('backup.create', { destination: archive });
+  const p = app('Point');
+  const pointDir = join(env.root, 'point');
+  await openPointWorkspace(p, pointDir, archive);
+  authority = new PointAuthority(p, pointDir);
+  server = createSyncServer({ token: BOOT, host: '127.0.0.1', authority });
+  await new Promise<void>((r) => server!.listen(0, '127.0.0.1', () => r()));
+  const url = `http://127.0.0.1:${(server!.address() as AddressInfo).port}`;
+  await a.call('sync.configure', { url, profile: 'poste' });
+  await a.call('sync.setToken', { token: (await a.call('sync.issueAccountToken', { accountId: camille.id, bootstrapToken: BOOT })).token });
+  await a.call('sync.register');
+  const b = app('Lou');
+  const dirB = join(env.root, 'espaces', 'B');
+  await b.call('sync.join', { url, profile: 'poste', token: (await a.call('sync.issueAccountToken', { accountId: lou.id, bootstrapToken: BOOT })).token, directory: dirB });
+  await b.call('access.selectAccount', { accountId: lou.id });
+  return { a, b, p, alpha, beta, templateId: t.id, earlyDoc, dirB, dirA };
+}
+
+describe('DOC-1a — droits : lecture seule, projet non lu, accès partiel, écrivain limité (§3.6, D-SD-2 B)', () => {
+  it('compte en lecture seule : reçoit lignes et fichier de son projet, n’émet rien, ne peut pas générer', async () => {
+    const { a, b, alpha, templateId } = await rightsChain({});
+    const { documentId } = await generated(a, alpha, templateId);
+    await settle(a, b);
+    const vb = versionsOf(b, documentId);
+    expect(vb).toHaveLength(1);
+    expect(sha(bytesOf(b, vb[0]!.relative_path))).toBe(vb[0]!.sha256);
+    await expect(b.call('documents.generate', { projectId: alpha, templateId, title: 'Interdit' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(b.call('documents.importVersion', { documentId, sourcePath: variant('Interdit.docx', 'x') })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect(rows(b, `SELECT method FROM sync_ops WHERE method LIKE 'documents.%'`)).toEqual([]);
+    expect(versionsOf(a, documentId)).toHaveLength(1);
+  });
+
+  it('projet non lu : ni lignes, ni fichier de version sur le poste du compte, ni contenu servi par le point', async () => {
+    const { a, b, p, beta, templateId, dirB } = await rightsChain({});
+    const { documentId } = await generated(a, beta, templateId, 'Secret Beta');
+    await settle(a, b);
+    expect(rows(b, 'SELECT id FROM items WHERE id = ?', documentId)).toHaveLength(0);
+    expect(rows(b, 'SELECT id FROM document_versions')).toHaveLength(0);
+    expect(rows(p, 'SELECT id FROM document_versions WHERE document_id = ?', documentId)).toHaveLength(1);
+    const v = versionsOf(a, documentId)[0]!;
+    expect(existsSync(join(dirB, 'files', 'documents', documentId))).toBe(false);
+    expect(existsSync(join(dirB, 'files', '.contents', v.sha256))).toBe(false);
+    // Le point sert le contenu au seul lecteur du projet : « Lou » le demande pour Beta et reçoit un refus.
+    const cfg = await b.call('sync.status');
+    expect(cfg).toBeTruthy();
+    await expect(b.call('sync.fetchContent', { sha256: v.sha256, size: v.size })).rejects.toMatchObject({ code: expect.stringMatching(/NOT_FOUND|FORBIDDEN|VALIDATION/) });
+  });
+
+  it('accès partiel (D-SD-2 B) : l’objet seul — ni les versions ni le fichier, même quand A en ajoute', async () => {
+    const { a, b, earlyDoc, alpha, templateId, dirB } = await rightsChain({ partial: true });
+    expect(earlyDoc).toBeTruthy();
+    // Version ajoutée après l'inscription sur l'objet que Lou ne lit qu'en copie partielle.
+    await a.call('documents.importVersion', { documentId: earlyDoc!, sourcePath: variant('V2.docx', 'Deuxième') });
+    await generated(a, alpha, templateId, 'Autre document du projet');
+    await settle(a, b);
+    expect(rows(b, 'SELECT id FROM document_versions WHERE document_id = ?', earlyDoc!)).toHaveLength(0);
+    expect(rows(b, 'SELECT id FROM document_versions')).toHaveLength(0);
+    const vA = versionsOf(a, earlyDoc!);
+    for (const v of vA) {
+      expect(existsSync(join(dirB, ...v.relative_path.split('/')))).toBe(false);
+      expect(existsSync(join(dirB, 'files', '.contents', v.sha256))).toBe(false);
+    }
+  });
+
+  it('écrivain limité (une seule capacité d’écriture, portée par type) : sa version est déposée et répliquée', async () => {
+    const { a, b, alpha, templateId } = await rightsChain({
+      alpha: [{ grant: { kind: 'capability', method: 'documents.importVersion' }, scope: { kind: 'type', typeKey: 'note' } }],
+    });
+    const { documentId } = await generated(a, alpha, templateId);
+    await settle(a, b);
+    const mine = variant('Lou.docx', 'Version de Lou');
+    await b.call('documents.importVersion', { documentId, sourcePath: mine, note: 'Lou' });
+    const r = await b.call('sync.syncNow');
+    expect(r).toMatchObject({ ok: true, refused: 0 });
+    await settle(a, b);
+    const va = versionsOf(a, documentId);
+    expect(va.map((v) => `${v.version}:${v.created_by}`)).toEqual(['1:Camille', '2:Lou']);
+    expect(bytesOf(a, va[1]!.relative_path)).toEqual(readFileSync(mine));
   });
 });
