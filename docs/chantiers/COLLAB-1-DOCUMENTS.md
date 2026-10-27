@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/collab-1-documents` (depuis `claude/scr-integration`, tête réelle au démarrage)
 - **UC** : UC-42, UC-27, UC-25, UC-23, UC-13
-- **État** : lancé le 2026-10-27 par ORCH (vague 36, d'après les réponses du propriétaire à la passe complète : décisions D-47)
+- **État** : conception écrite et relue (2026-10-27) : `docs/conception/COLLAB_DOCUMENTS_2026-10-27.md` ; en attente des réponses Q1 à Q3 du propriétaire et de l'ordre avec `sd-FUITE-PC` / COLLAB-0 avant de lancer DOC-0 (lancé le 2026-10-27 par ORCH, vague 36, décisions D-47)
 - **Estimation** [H] : 3 à 5 $ (lecture et conception)
 
 ## Mission
@@ -28,6 +28,9 @@ Une relecture adversariale de ton document avant de pousser est obligatoire.
 ## Journal
 
 2026-10-27 — Fiche écrite par ORCH (moment A/B) d'après `docs/revue/PASSE_COMPLETE_2026-10-27.md`.
+2026-10-27 — Lecture (code `documents`, `packs`, `sync/contents`, patrons REP-IMP et pièces jointes des réunions, fiche SD en extraits, branche SD non intégrée) ; base `bafdc2d`.
+2026-10-27 — Document écrit : mécanisme « journaliser sous » + fichiers par empreinte ; tranches DOC-0 à DOC-4 (46 à 79 $ [H], + 4 à 8 $ côté K) ; questions Q1 à Q3.
+2026-10-27 — Relecture adversariale du document faite (§7 : 21 cas, 7 ajouts) ; poussé sur `claude/collab-1-documents`.
 
 ## Demandes au coordinateur
 
