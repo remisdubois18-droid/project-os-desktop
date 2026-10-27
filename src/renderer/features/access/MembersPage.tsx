@@ -12,6 +12,8 @@ import { Badge, Button, EmptyState, ErrorBanner, FormField, Modal, Spinner, Tabs
 import { useToast } from '../../components/toast';
 import { PermissionsTable } from './PermissionsTable';
 import { NewRoleDialog, RoleEditor, permissionLabel, type Catalog } from './RoleEditor';
+import { CodeRequirementPanel, EnableTeamDialog } from './CodeDefaut';
+import { FORGOTTEN_CODE_TEXT } from './code-defaut';
 import './access.css';
 
 type TabKey = 'mine' | 'accounts' | 'roles' | 'assignments' | 'preview';
@@ -33,47 +35,6 @@ function useAction() {
     }
   };
   return { error, busy, run, setError };
-}
-
-function EnableTeamDialog({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
-  const id = useId();
-  const profile = useQuery(() => call('profile.get'), []);
-  const [name, setName] = useState('');
-  const action = useAction();
-  return (
-    <Modal
-      title="Passer en espace d’équipe"
-      onClose={onClose}
-      footer={
-        <>
-          <Button onClick={onClose}>Annuler</Button>
-          <Button
-            variant="primary"
-            disabled={action.busy}
-            onClick={async () => {
-              if (await action.run(() => call('access.enableTeam', { confirm: true, ...(name.trim() ? { accountName: name.trim() } : {}) }))) onDone();
-            }}
-          >
-            Passer en équipe
-          </Button>
-        </>
-      }
-    >
-      <ErrorBanner error={action.error} />
-      <p>Après ce passage :</p>
-      <ul>
-        <li>chaque personne choisit son compte sur ce poste ; l’historique porte le nom du compte ;</li>
-        <li>
-          <strong>tout accès non accordé est refusé</strong> : les autres comptes n’ont aucun droit tant qu’un rôle ne leur est pas attribué ;
-        </li>
-        <li>vous devenez le premier compte administrateur (rôle « Administrateur », modifiable) ;</li>
-        <li>le retour au mode individuel reste possible, sans perte de l’historique.</li>
-      </ul>
-      <FormField label="Nom de votre compte" htmlFor={`${id}-name`} hint={`Par défaut : ${profile.data?.name ?? 'le nom de votre profil'}.`}>
-        <input id={`${id}-name`} value={name} onChange={(e) => setName(e.target.value)} placeholder={profile.data?.name ?? ''} />
-      </FormField>
-    </Modal>
-  );
 }
 
 function DisableTeamDialog({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
@@ -199,7 +160,7 @@ function SelectCodeDialog({
           <input id={`${id}-code2`} type="password" autoComplete="off" value={code2} onChange={(e) => setCode2(e.target.value)} />
         </FormField>
       )}
-      {mode === 'enter' && <p className="small muted">Code oublié ? Un compte qui peut modifier les comptes peut le retirer (onglet « Comptes », action « Code… », tracé).</p>}
+      {mode === 'enter' && <p className="small muted">{FORGOTTEN_CODE_TEXT}</p>}
     </Modal>
   );
 }
@@ -404,24 +365,7 @@ function CurrentAccount({ status, onChanged, onBeforeChange }: { status: AccessS
               </Button>
             )}
           </div>
-          <div className="access-row">
-            <label className="access-check">
-              <input
-                type="checkbox"
-                checked={status.requireCode}
-                disabled={action.busy}
-                onChange={async (e) => {
-                  if (await action.run(() => call('access.setStationPolicy', { requireCode: e.target.checked }))) onChanged();
-                }}
-              />{' '}
-              Exiger un code pour choisir un compte sur ce poste
-            </label>
-            <span className="small muted">
-              {status.requireCode
-                ? 'Un compte sans code devra en définir un à sa sélection (les codes définis restent exigés même si ce réglage est retiré).'
-                : 'Réglage propre à ce poste : chaque compte peut aussi définir son code librement (« Mon code… », ou « Code… » dans l’onglet Comptes).'}
-            </span>
-          </div>
+          <CodeRequirementPanel status={status} onChanged={onChanged} onBeforeChange={onBeforeChange} />
         </>
       )}
       <p className="banner banner-info small" role="note">

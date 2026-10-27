@@ -1,7 +1,8 @@
 /**
  * CH-96 (SEC-B-15 / SEC-92) — code local d'un compte sur un poste partagé, dans l'application assemblée :
- * le compte protégé demande son code à la sélection (faux code refusé et temporisé, bon accepté) ; la
- * politique du poste « code exigé » invite à le définir plutôt que de bloquer ; gestion du code dans
+ * le code du compte est posé au passage en équipe (deux champs, un seul écran) et exigé d'office (D-50, plus de case à
+ * cocher) ; le compte protégé demande son code à la sélection (faux code refusé et temporisé, bon accepté) ; un compte
+ * sans code est invité à le définir plutôt que bloqué ; texte du code oublié ; gestion du code dans
  * l'onglet Comptes (poser, retrait administrateur tracé). Le code n'apparaît jamais à l'écran ni dans
  * le journal.
  */
@@ -20,7 +21,7 @@ async function chooseAccountOption(page: Page, name: string): Promise<void> {
   await sel.selectOption(value!);
 }
 
-test('code local de compte : épreuve à la sélection, invitation sous la politique, gestion tracée', async () => {
+test('code local de compte : code posé au passage en équipe, exigé d’office, épreuve à la sélection, gestion tracée', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
   await page.getByLabel('Nom de l’espace').fill('Partagé');
@@ -30,14 +31,27 @@ test('code local de compte : épreuve à la sélection, invitation sous la polit
   await ensureTestVault(page);
   await nav(page, 'Membres et rôles');
   await page.getByRole('button', { name: 'Passer en espace d’équipe…' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Passer en équipe' }).click();
+  // Code exigé d'office (D-50) : le passage en équipe pose le code du compte, au même geste (deux champs, un seul écran).
+  const teamDialog = page.getByRole('dialog', { name: 'Passer en espace d’équipe' });
+  await teamDialog.getByLabel('Code de votre compte').fill('code-camille');
+  await teamDialog.getByLabel('Confirmer le code').fill('autre-chose');
+  await expect(teamDialog.getByRole('button', { name: 'Passer en équipe' })).toBeDisabled();
+  await shot(page, 'access-code-00-passage-equipe');
+  await teamDialog.getByLabel('Confirmer le code').fill('code-camille');
+  await teamDialog.getByRole('button', { name: 'Passer en équipe' }).click();
   await expect(page.getByTestId('access-current-account')).toHaveText('Camille Test');
+  // Aucune case « Exiger un code » : l'exigence est en vigueur d'office, et aucune invite de rattrapage (code déjà posé).
+  await expect(page.getByLabel('Exigence de code sur ce poste')).toContainText('Un code est exigé');
+  await expect(page.getByLabel('Exiger un code pour choisir un compte sur ce poste')).toHaveCount(0);
+  await expect(page.getByTestId('code-catchup-banner')).toHaveCount(0);
 
-  // Compte de Bob, puis son code local via « Code… » (pose libre : première déclaration du compte).
+  // Comptes de Bob et de Carole ; le code de Bob par « Code… » (pose libre : première déclaration du compte).
   await page.getByRole('tab', { name: 'Comptes' }).click();
-  await page.getByLabel('Nouveau compte').fill('Bob');
-  await page.getByRole('button', { name: 'Créer le compte' }).click();
-  await expect(page.getByRole('table', { name: 'Comptes' })).toContainText('Bob');
+  for (const nom of ['Bob', 'Carole']) {
+    await page.getByLabel('Nouveau compte').fill(nom);
+    await page.getByRole('button', { name: 'Créer le compte' }).click();
+    await expect(page.getByRole('table', { name: 'Comptes' })).toContainText(nom);
+  }
   await page.getByRole('button', { name: 'Gérer le code local de Bob' }).click();
   let dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('n’a pas de code sur ce poste');
@@ -61,21 +75,25 @@ test('code local de compte : épreuve à la sélection, invitation sous la polit
   await dialog.getByRole('button', { name: 'Choisir ce compte' }).click({ timeout: 15_000 });
   await expect(page.getByTestId('access-current-account')).toHaveText('Bob');
 
-  // Politique du poste : « exiger un code » — sélectionner un compte sans code invite à le poser.
+  // Exigence d'office : Carole, sans code, est invitée à en définir un à sa sélection (jamais un blocage destructif).
   await page.getByRole('button', { name: 'Quitter ce compte' }).click();
-  const requireCode = page.getByLabel('Exiger un code pour choisir un compte sur ce poste');
-  await expect(requireCode).not.toBeChecked();
-  // L’IPC persiste la politique avant de rafraîchir cette case contrôlée : attendre l’état confirmé.
-  await requireCode.click();
-  await expect(requireCode).toBeChecked();
-  await chooseAccountOption(page, 'Camille Test');
+  await chooseAccountOption(page, 'Carole');
   await page.getByRole('button', { name: 'Utiliser ce compte' }).click();
-  dialog = page.getByRole('dialog', { name: 'Définir le code du compte « Camille Test »' });
+  dialog = page.getByRole('dialog', { name: 'Définir le code du compte « Carole »' });
   await expect(dialog).toContainText('exige un code pour choisir un compte');
   await shot(page, 'access-code-03-invitation');
-  await dialog.getByLabel('Nouveau code').fill('code-camille');
-  await dialog.getByLabel('Confirmer le code').fill('code-camille');
+  await dialog.getByLabel('Nouveau code').fill('code-carole');
+  await dialog.getByLabel('Confirmer le code').fill('code-carole');
   await dialog.getByRole('button', { name: 'Définir le code et choisir' }).click();
+  await expect(page.getByTestId('access-current-account')).toHaveText('Carole');
+  // Retour au compte administrateur, par son code.
+  await page.getByRole('button', { name: 'Quitter ce compte' }).click();
+  await chooseAccountOption(page, 'Camille Test');
+  await page.getByRole('button', { name: 'Utiliser ce compte' }).click();
+  dialog = page.getByRole('dialog', { name: 'Code du compte « Camille Test »' });
+  await expect(dialog).toContainText('Code oublié ? Demandez à un administrateur de l’espace de le réinitialiser (Membres et rôles, onglet Comptes, « Code… »). Vous en définirez un nouveau.');
+  await dialog.getByLabel('Code').fill('code-camille');
+  await dialog.getByRole('button', { name: 'Choisir ce compte' }).click();
   await expect(page.getByTestId('access-current-account')).toHaveText('Camille Test');
 
   // Code oublié de Bob : le gestionnaire le retire sans le connaître — chemin tracé, explicité à l'écran.
@@ -86,7 +104,7 @@ test('code local de compte : épreuve à la sélection, invitation sous la polit
   await expect(dialog).toContainText('chemin prévu pour un code oublié');
   await dialog.getByRole('button', { name: 'Confirmer le retrait (tracé)' }).click();
   await expect(dialog).toBeHidden();
-  // La politique « code exigé » reste active : Bob, dont le code vient d'être retiré, est invité à en poser
+  // L'exigence reste en vigueur : Bob, dont le code vient d'être retiré, est invité à en poser
   // un nouveau à sa sélection — re-déclaration douce, pas un blocage.
   await chooseAccountOption(page, 'Bob');
   await page.getByRole('button', { name: 'Utiliser ce compte' }).click();

@@ -6,9 +6,19 @@
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
-import { launch, sandbox, shot } from './app';
+import { ensureTestVault, launch, sandbox, shot } from './app';
 
 const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
+
+/** Le coffre applicatif est verrouillé à la relance : réponse à l'invite réelle, quand elle se présente. */
+async function unlockIfAsked(page: Page): Promise<void> {
+  const unlock = page.getByRole('dialog', { name: 'Déverrouiller le coffre', exact: true });
+  if (await unlock.isVisible({ timeout: 5000 }).catch(() => false)) {
+    await unlock.getByLabel('Mot de passe du coffre').fill('mot-de-passe-coffre-fictif-QA-004');
+    await unlock.getByRole('button', { name: 'Déverrouiller et réessayer' }).click();
+    await expect(unlock).toBeHidden();
+  }
+}
 
 async function createProject(page: Page, name: string) {
   await nav(page, 'Projets');
@@ -28,12 +38,16 @@ test('espace d’équipe : rôle personnalisé, attribution, changement de compt
   await page.getByLabel('Votre nom').fill('Camille Test');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await createProject(page, 'Alpha');
+  // Code par défaut en équipe (D-50) : le coffre du poste garde le code du compte, posé au passage en équipe.
+  await ensureTestVault(page);
 
   // Mode individuel : aucun compte ; passage explicite en équipe.
   await nav(page, 'Membres et rôles');
   await expect(page.getByRole('heading', { name: 'Mode individuel' })).toBeVisible();
   await expect(page.getByRole('note').filter({ hasText: 'Contrôle local :' })).toContainText('ne protège pas contre une personne qui accède directement aux fichiers');
   await page.getByRole('button', { name: 'Passer en espace d’équipe…' }).click();
+  await page.getByRole('dialog').getByLabel('Code de votre compte').fill('code-camille');
+  await page.getByRole('dialog').getByLabel('Confirmer le code').fill('code-camille');
   await page.getByRole('dialog').getByRole('button', { name: 'Passer en équipe' }).click();
   await expect(page.getByRole('heading', { name: 'Espace d’équipe' })).toBeVisible();
   await expect(page.getByTestId('access-current-account')).toHaveText('Camille Test');
@@ -73,6 +87,11 @@ test('espace d’équipe : rôle personnalisé, attribution, changement de compt
   // Changement de compte.
   await page.getByLabel('Choisir mon compte').selectOption({ label: 'Bob' });
   await page.getByRole('button', { name: 'Utiliser ce compte' }).click();
+  // Bob n'a pas encore de code sur ce poste : le code exigé d'office l'invite à le définir (première pose).
+  const bobCode = page.getByRole('dialog', { name: 'Définir le code du compte « Bob »' });
+  await bobCode.getByLabel('Nouveau code').fill('code-bob');
+  await bobCode.getByLabel('Confirmer le code').fill('code-bob');
+  await bobCode.getByRole('button', { name: 'Définir le code et choisir' }).click();
   await expect(page.getByTestId('access-current-account')).toHaveText('Bob');
   await expect(page.getByRole('tab', { name: 'Comptes' })).toHaveCount(0);
 
@@ -132,14 +151,21 @@ test('espace d’équipe : rôle personnalisé, attribution, changement de compt
   // Relance : espace rouvert, compte choisi et droits conservés.
   await app.close();
   ({ app, page } = await launch(s));
+  await unlockIfAsked(page);
   await nav(page, 'Membres et rôles');
   await expect(page.getByTestId('access-current-account')).toHaveText('Bob');
   await expect(page.getByRole('table', { name: 'Permissions effectives' }).locator('tr[data-method="projects.create"]')).toContainText('accordée');
 
   // Retour au compte administrateur : le refus est tracé dans le journal (libellé et sujet lisibles, demande K-1 ;
   // assertions adaptées par la coordination à l'intégration de K).
-  await page.getByLabel('Choisir mon compte').selectOption({ label: 'Camille Test' });
+  // Le libellé d'un compte protégé porte le suffixe « — code » : choix par le nom contenu.
+  const accountSelect = page.getByLabel('Choisir mon compte');
+  await accountSelect.selectOption(await accountSelect.locator('option', { hasText: 'Camille Test' }).getAttribute('value'));
   await page.getByRole('button', { name: 'Utiliser ce compte' }).click();
+  await unlockIfAsked(page);
+  const camilleCode = page.getByRole('dialog', { name: 'Code du compte « Camille Test »' });
+  await camilleCode.getByLabel('Code').fill('code-camille');
+  await camilleCode.getByRole('button', { name: 'Choisir ce compte' }).click();
   await expect(page.getByTestId('access-current-account')).toHaveText('Camille Test');
   await nav(page, 'Journal');
   const row = page.getByRole('row').filter({ hasText: 'Refus d’accès · Refus : « Supprimer un objet » (items.delete)' });
