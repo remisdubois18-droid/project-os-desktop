@@ -26,6 +26,10 @@ Constat d'ORCH (exécuté, 3 passes sur 3) : `tests/e2e/scr-seance-compte-rendu.
 
 2026-10-27 — Fiche écrite par ORCH (moment A/B) d'après l'échec stable de `scr-seance-compte-rendu.spec.ts:79` (V13b2, puis rejeu ORCH sur la tête `05beb832`).
 
+2026-10-27 — Départ vérifié : `claude/corr-ux2-toast` = `origin/claude/scr-integration` = 91100fb90970df5041a2bdcf7c15cc4048a16c3d (la branche locale `claude/scr-integration` est restée en retard, 77a8c329).
+2026-10-27 — Essais rouges (3/6) `tests/unit-web/toast-traversee.test.ts`, puis verts après correctif CSS : `.toast-success` et `.toast-info` en `pointer-events: none`, leur `.toast-close` en `auto` ; erreurs inchangées ; `toast.tsx` inchangé (mouseenter se déclenche sur la carte quand le pointeur entre dans le bouton enfant : pause au survol du bouton et au focus conservée). Rouge e2e sans correctif : `scr-seance-compte-rendu.spec.ts:79` échoue ; vert avec correctif (2 passes).
+2026-10-27 — Rejeu e2e deux passes après `node scripts/build.mjs` : scr-seance-compte-rendu, ux-gains-rapides, ux-garde-sortie, ux-six-familles, connectors-sources, extensions-applied : tout vert ; team-setup : 1 échec en passe 1 (`toBeVisible`, cause non relevée), vert en passe 2 puis 3 fois sur 3 au rejeu. Aucune capture relue (non faite).
+
 ## Demandes au coordinateur
 
 (aucune pour l'instant)
