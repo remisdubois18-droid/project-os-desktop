@@ -15,6 +15,7 @@ import { runExternal } from '../../util/external-process';
 import { sha256 } from '../../util/hash';
 import { buildOneIsolationPlan, inspectOneSandbox, isSandboxExecFailure, isSandboxSetupFailure, locateOneSandbox, oneSandboxMissingMessage, type OneSandboxMode, type OneSandboxRuntime } from '../../util/one-isolation';
 import type { PreparedPieceContent } from './service';
+import { ONE_WASM_FILE, oneWasmModuleProblem, runOneWasm } from '../../util/one-wasm-host';
 
 /** Injecté au build depuis les composants préparés ; absent seulement dans les essais TypeScript directs. */
 declare const __PROJECT_OS_ONE_MANIFEST_PINS__: Readonly<Record<string, string>> | undefined;
@@ -29,6 +30,23 @@ class ComponentFailure extends Error {
 }
 const componentFailure = (reason: UnavailableReason, message: string): never => { throw new ComponentFailure(reason, message); };
 const ordinary = { noFollow: true, checkMtime: true };
+
+/**
+ * Plateforme d'un composant : `process` pour le produit ; un paramètre seulement pour les essais du chemin WebAssembly
+ * (jamais une variable d'environnement). Linux x64 : binaire natif sous Bubblewrap (décision 11A, inchangée) ; Windows
+ * x64 : module WebAssembly sans import dans un processus séparé (décision D-57), non activé dans le produit (W3d).
+ */
+export interface OneTarget { platform: NodeJS.Platform; arch: string }
+const ACTIVE_TARGETS: readonly string[] = ['linux-x64'];
+const targetKey = (target: OneTarget) => `${target.platform}-${target.arch}`;
+const processTarget = (): OneTarget => ({ platform: process.platform, arch: process.arch });
+type ComponentKind = 'native' | 'wasm';
+const kindOf = (target: OneTarget): ComponentKind | null => {
+  const key = targetKey(target);
+  return key === 'linux-x64' ? 'native' : key === 'win32-x64' ? 'wasm' : null;
+};
+const TRIPLES: Record<ComponentKind, string> = { native: 'x86_64-unknown-linux-gnu', wasm: 'wasm32-unknown-unknown' };
+const BINARY_NAMES: Record<ComponentKind, string> = { native: 'project-os-one', wasm: ONE_WASM_FILE };
 
 /**
  * Note de version d'un `.one` au-delà de la capacité du lecteur : texte exact de la décision D-SD-14 A du propriétaire
@@ -66,8 +84,8 @@ export function snapshotOne(path: string, expectedSha256?: string): OneSourceSna
   return { bytes, sha256: hash, sourceName: basename(path) };
 }
 
-function componentDirectory(): string {
-  const target = `${process.platform}-${process.arch}`;
+function componentDirectory(wanted: OneTarget): string {
+  const target = targetKey(wanted);
   if (appIsPackaged()) {
     const resources = (process as NodeJS.Process & { resourcesPath?: string }).resourcesPath;
     if (!resources) return componentFailure('COMPONENT_MISSING', 'Les ressources du lecteur OneNote sont absentes de cette installation.');
@@ -77,6 +95,7 @@ function componentDirectory(): string {
 }
 
 interface Component {
+  kind: ComponentKind;
   identity: OneComponentIdentity;
   manifest: OneComponentManifest;
   binary: Buffer;
@@ -103,32 +122,33 @@ function inventory(root: string, prefix = '', budget = { entries: 0 }): string[]
   return result.sort();
 }
 
-function expectedManifestSha256(verification?: OneReaderVerification): string {
+function expectedManifestSha256(target: OneTarget, verification?: OneReaderVerification): string {
   let hash: string | undefined;
   if (verification && !appIsPackaged()) hash = verification.expectedManifestSha256;
-  else if (typeof __PROJECT_OS_ONE_MANIFEST_PINS__ !== 'undefined') hash = __PROJECT_OS_ONE_MANIFEST_PINS__?.[`${process.platform}-${process.arch}`];
+  else if (typeof __PROJECT_OS_ONE_MANIFEST_PINS__ !== 'undefined') hash = __PROJECT_OS_ONE_MANIFEST_PINS__?.[targetKey(target)];
   else if (!appIsPackaged()) {
     // Le répertoire choisi par PROJECT_OS_ONE_DIR ne constitue jamais sa propre ancre de confiance.
-    const canonical = join(process.cwd(), 'build', 'one', `${process.platform}-${process.arch}`, 'manifest.json');
+    const canonical = join(process.cwd(), 'build', 'one', targetKey(target), 'manifest.json');
     if (existsSync(canonical)) hash = sha256(readBoundedFile(canonical, 1024 * 1024, 'Le manifeste OneNote canonique', ordinary));
   }
   if (!hash || !/^[a-f0-9]{64}$/.test(hash)) return componentFailure('COMPONENT_INVALID', 'L’application ne possède pas d’empreinte de confiance pour ce lecteur OneNote. Préparez puis reconstruisez le composant et l’application.');
   return hash;
 }
 
-function loadComponent(verification?: OneReaderVerification): Component {
-  if (process.platform !== 'linux' || process.arch !== 'x64') return componentFailure('UNSUPPORTED_PLATFORM', 'Le lecteur OneNote n’est pas qualifié sur cette plateforme. L’original peut être ouvert avec son application habituelle.');
-  const root = componentDirectory(), manifestPath = join(root, 'manifest.json');
+function loadComponent(target: OneTarget, activeOnly: boolean, verification?: OneReaderVerification): Component {
+  const kind = kindOf(target);
+  if (!kind || (activeOnly && !ACTIVE_TARGETS.includes(targetKey(target)))) return componentFailure('UNSUPPORTED_PLATFORM', 'Le lecteur OneNote n’est pas qualifié sur cette plateforme. L’original peut être ouvert avec son application habituelle.');
+  const root = componentDirectory(target), manifestPath = join(root, 'manifest.json');
   if (!existsSync(manifestPath)) return componentFailure('COMPONENT_MISSING', 'Le lecteur OneNote facultatif est absent. Préparez le composant avec l’application ; aucun téléchargement n’est effectué à l’import.');
   try {
     const manifestBytes = readBoundedFile(manifestPath, 1024 * 1024, 'Le manifeste OneNote', ordinary);
-    if (sha256(manifestBytes) !== expectedManifestSha256(verification)) throw new Error('Manifeste non épinglé');
+    if (sha256(manifestBytes) !== expectedManifestSha256(target, verification)) throw new Error('Manifeste non épinglé');
     const manifest = oneComponentManifestSchema.parse(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(manifestBytes)));
     if (manifest.files.reduce((total, file) => total + file.bytes, 0) > 512 * 1024 * 1024) throw new Error('Composant trop volumineux');
-    if (manifest.target.platform !== process.platform || manifest.target.arch !== process.arch || !manifest.target.qualified || manifest.target.triple !== 'x86_64-unknown-linux-gnu') throw new Error('Cible non qualifiée');
+    if (manifest.target.platform !== target.platform || manifest.target.arch !== target.arch || !manifest.target.qualified || manifest.target.triple !== TRIPLES[kind]) throw new Error('Cible non qualifiée');
     const files = inventory(root), declared = ['manifest.json', ...manifest.files.map((f) => f.path)].sort();
     if (JSON.stringify(files) !== JSON.stringify(declared)) throw new Error('Inventaire différent du manifeste');
-    const fixed = { binary: 'project-os-one', probe: 'probe.one', 'probe-expected': 'probe.expected.json' };
+    const fixed = { binary: BINARY_NAMES[kind], probe: 'probe.one', 'probe-expected': 'probe.expected.json' };
     const captured = new Map<string, Buffer>();
     for (const entry of manifest.files) {
       if (entry.role in fixed && entry.path !== fixed[entry.role as keyof typeof fixed]) throw new Error('Nom du composant inattendu');
@@ -142,11 +162,13 @@ function loadComponent(verification?: OneReaderVerification): Component {
     const binary = captured.get('binary')!, probe = captured.get('probe')!;
     const expected = oneReadSuccessSchema.parse(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(captured.get('probe-expected')!)));
     if (expected.stats.inputBytes !== probe.length) throw new Error('Sonde de taille incohérente');
+    // Module WebAssembly : aucun import, plafond de mémoire écrit dans le module, exports de lecture ; vérifié avant tout lancement.
+    if (kind === 'wasm' && oneWasmModuleProblem(binary)) throw new Error('Module WebAssembly refusé');
     const identity: OneComponentIdentity = {
       protocol: manifest.protocol, engineVersion: manifest.engine.version, engineRevision: manifest.engine.revision,
       platform: manifest.target.platform, arch: manifest.target.arch, binarySha256: sha256(binary), componentSha256: sha256(manifestBytes),
     };
-    return { identity, manifest, binary, probe, expected };
+    return { kind, identity, manifest, binary, probe, expected };
   } catch (e) {
     if (e instanceof ComponentFailure) throw e;
     return componentFailure('COMPONENT_INVALID', 'Le composant OneNote est incomplet, altéré ou incompatible. Réinstallez le composant ; aucune lecture partielle n’est utilisée.');
@@ -165,7 +187,16 @@ function sandboxRuntime(): OneSandboxRuntime {
   return componentFailure('SANDBOX_UNAVAILABLE', oneSandboxMissingMessage('missing' in found ? found.missing : null));
 }
 
-async function withComponent<T>(component: Component, fn: (sandbox: OneSandboxRuntime, executable: string, directory: string) => Promise<T>): Promise<T> {
+type Runner = (mode: OneSandboxMode, bytes?: Buffer) => Promise<Awaited<ReturnType<typeof runExternal>>>;
+
+/** Module WebAssembly : processus hôte séparé, délai de 8 s, aucun repli (module invalide ou absent refusé au chargement). */
+async function wasmCommand(component: Component, mode: OneSandboxMode, bytes?: Buffer) {
+  try { return await runOneWasm({ module: component.binary, moduleSha256: component.identity.binarySha256, mode, ...(bytes ? { input: bytes } : {}) }); }
+  catch { return componentFailure('COMPONENT_INVALID', 'Le lecteur OneNote ne peut pas démarrer sur ce poste. Aucun document n’a été créé.'); }
+}
+
+async function withComponent<T>(component: Component, fn: (run: Runner) => Promise<T>): Promise<T> {
+  if (component.kind === 'wasm') return fn((mode, bytes) => wasmCommand(component, mode, bytes));
   const sandbox = sandboxRuntime();
   const directory = mkdtempSync(join(tmpdir(), 'project-os-one-'));
   try {
@@ -173,7 +204,7 @@ async function withComponent<T>(component: Component, fn: (sandbox: OneSandboxRu
     const executable = join(directory, 'project-os-one');
     writeFileSync(executable, component.binary, { flag: 'wx', mode: 0o500 });
     if (sha256(readBoundedFile(executable, component.binary.length, 'Le lecteur OneNote privé', ordinary)) !== component.identity.binarySha256) return componentFailure('COMPONENT_INVALID', 'La copie privée du lecteur OneNote a changé. Relancez l’opération.');
-    return await fn(sandbox, executable, directory);
+    return await fn((mode, bytes) => command(sandbox, executable, directory, mode, bytes));
   } finally { rmSync(directory, { recursive: true, force: true }); }
 }
 
@@ -201,14 +232,14 @@ function json(stdout: string): unknown {
   catch { return componentFailure('CAPABILITIES_INVALID', 'Le lecteur OneNote n’a pas fourni un résultat complet et valide.'); }
 }
 
-async function probe(component: Component, sandbox: OneSandboxRuntime, executable: string, directory: string): Promise<void> {
-  const caps = await command(sandbox, executable, directory, '--capabilities');
+async function probe(component: Component, run: Runner): Promise<void> {
+  const caps = await run('--capabilities');
   if (caps.code !== 0 || caps.timedOut || caps.outputExceeded) return componentFailure('LIMITS_UNAVAILABLE', 'Le lecteur OneNote n’a pas confirmé les limites nécessaires à son exécution.');
   const parsed = oneCapabilitiesSchema.safeParse(json(caps.stdout));
-  if (!parsed.success || parsed.data.osLimits.kind !== 'posix-rlimit') return componentFailure('CAPABILITIES_INVALID', 'Les capacités du lecteur OneNote sont incompatibles avec cette application.');
-  const run = await command(sandbox, executable, directory, '--read-section', component.probe);
-  if (run.code !== 0 || run.timedOut || run.outputExceeded || run.stdinFailed) return componentFailure('PROBE_FAILED', 'La sonde réelle du lecteur OneNote a échoué. Aucun import n’est effectué.');
-  const value = oneReadSuccessSchema.safeParse(json(run.stdout));
+  if (!parsed.success || parsed.data.osLimits.kind !== (component.kind === 'wasm' ? 'wasm-memory' : 'posix-rlimit')) return componentFailure('CAPABILITIES_INVALID', 'Les capacités du lecteur OneNote sont incompatibles avec cette application.');
+  const read = await run('--read-section', component.probe);
+  if (read.code !== 0 || read.timedOut || read.outputExceeded || read.stdinFailed) return componentFailure('PROBE_FAILED', 'La sonde réelle du lecteur OneNote a échoué. Aucun import n’est effectué.');
+  const value = oneReadSuccessSchema.safeParse(json(read.stdout));
   if (!value.success || JSON.stringify(value.data) !== JSON.stringify(component.expected)) return componentFailure('PROBE_FAILED', 'Le texte de la sonde OneNote ne correspond pas au résultat attendu.');
 }
 
@@ -218,9 +249,18 @@ function unavailable(e: unknown): Extract<OneReaderStatus, { available: false }>
 
 /** La disponibilité provient d'une vraie sonde ; pas de cache survivant à un changement du composant. */
 export async function oneStatus(_refresh = false, verification?: OneReaderVerification): Promise<OneReaderStatus> {
+  return statusFor(processTarget(), true, verification);
+}
+
+/** Port interne des essais : une plateforme donnée, sans la condition d'activation du produit (W3d). */
+export async function oneStatusForTarget(target: OneTarget, verification?: OneReaderVerification): Promise<OneReaderStatus> {
+  return statusFor(target, false, verification);
+}
+
+async function statusFor(target: OneTarget, activeOnly: boolean, verification?: OneReaderVerification): Promise<OneReaderStatus> {
   try {
-    const component = loadComponent(verification);
-    await withComponent(component, (sandbox, executable, directory) => probe(component, sandbox, executable, directory));
+    const component = loadComponent(target, activeOnly, verification);
+    await withComponent(component, (run) => probe(component, run));
     return { available: true, reason: 'AVAILABLE', message: 'Lecteur OneNote disponible : lecture du texte par page, avec pertes signalées ; sonde, limites et confinement vérifiés.', component: component.identity };
   } catch (e) { return unavailable(e); }
 }
@@ -245,12 +285,21 @@ function readingNote(result: OneReadSuccess): string {
 }
 
 export async function readOne(source: OneSourceSnapshot, verification?: OneReaderVerification): Promise<OneDocumentRead> {
+  return readFor(processTarget(), true, source, verification);
+}
+
+/** Port interne des essais : même chemin de lecture pour une plateforme donnée, sans la condition d'activation. */
+export async function readOneForTarget(target: OneTarget, source: OneSourceSnapshot, verification?: OneReaderVerification): Promise<OneDocumentRead> {
+  return readFor(target, false, source, verification);
+}
+
+async function readFor(target: OneTarget, activeOnly: boolean, source: OneSourceSnapshot, verification?: OneReaderVerification): Promise<OneDocumentRead> {
   if (source.bytes.length > MAX_ONE_INPUT_BYTES || sha256(source.bytes) !== source.sha256) throw new PosError('VALIDATION', 'La capture OneNote est trop grande ou a changé. Relancez l’import.');
   try {
-    const component = loadComponent(verification);
-    const result = await withComponent(component, async (sandbox, executable, directory) => {
-      await probe(component, sandbox, executable, directory);
-      const run = await command(sandbox, executable, directory, '--read-section', source.bytes);
+    const component = loadComponent(target, activeOnly, verification);
+    const result = await withComponent(component, async (reader) => {
+      await probe(component, reader);
+      const run = await reader('--read-section', source.bytes);
       if (run.timedOut) throw new PosError('UNSUPPORTED', 'Le délai de lecture OneNote est dépassé. Aucun document ni texte partiel n’a été conservé.', { one: { reason: 'TIMEOUT' } });
       if (run.outputExceeded) throw new PosError('UNSUPPORTED', 'Le lecteur OneNote a dépassé la limite de sortie. Aucun texte partiel n’a été conservé.', { one: { reason: 'OUTPUT_LIMIT' } });
       const parsed = oneReadResultSchema.safeParse(json(run.stdout));

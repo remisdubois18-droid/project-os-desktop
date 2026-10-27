@@ -114,11 +114,19 @@ export const oneCapabilitiesSchema = z.strictObject({
   engine: z.strictObject({ name: z.literal('onenote_parser'), version: z.literal(ONE_ENGINE_VERSION), revision: z.literal(ONE_ENGINE_REVISION) }),
   formats: z.tuple([z.literal('one')]), operations: z.tuple([z.literal('read-section')]),
   limits: wireLimitsSchema,
-  osLimits: z.strictObject({
-    installed: z.literal(true), kind: z.enum(['posix-rlimit', 'windows-job-object']),
-    memoryBytes: z.number().int().min(1).max(ONE_LIMITS.memoryBytes),
-    cpuSeconds: z.number().int().min(1).max(ONE_LIMITS.cpuSeconds),
-  }),
+  // Quotas du système (processus natif) ou plafond de mémoire du module WebAssembly (sans quota de CPU : le délai est tenu
+  // par l'hôte, D-57). Le moteur WebAssembly n'est pas une frontière du système d'exploitation.
+  osLimits: z.union([
+    z.strictObject({
+      installed: z.literal(true), kind: z.enum(['posix-rlimit', 'windows-job-object']),
+      memoryBytes: z.number().int().min(1).max(ONE_LIMITS.memoryBytes),
+      cpuSeconds: z.number().int().min(1).max(ONE_LIMITS.cpuSeconds),
+    }),
+    z.strictObject({
+      installed: z.literal(true), kind: z.literal('wasm-memory'),
+      memoryBytes: z.number().int().min(1).max(ONE_LIMITS.memoryBytes),
+    }),
+  ]),
 });
 export type OneCapabilities = z.infer<typeof oneCapabilitiesSchema>;
 

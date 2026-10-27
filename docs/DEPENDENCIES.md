@@ -24,6 +24,16 @@ les sources correspondantes modifiées dans
 les sources des macros, le patch, le lockfile et la recette de construction.
 `sources/cargo-dependencies.json` inventorie les 62 packages du graphe : version,
 licence, origine, checksum verrouillé et emplacement des sources et notices.
+Voie Windows (WebAssembly, D-57) : un second patch du parseur, `patches/pointer-width-conversions.patch` (SHA-256
+`23ff9a05a51bae37c24869f2fe7cad11349826217aad05ba7d53b135c85a6d35`, MPL-2.0, publié avec les sources et appliqué au build avec contrôle des empreintes avant/après dans
+`manifest-source.json`), remplace des conversions `as usize` de valeurs 64 bits par des conversions vérifiées ; les résultats
+64 bits sont inchangés. Le module est compilé avec le composant `rust-std` de `wasm32-unknown-unknown` 1.90.0 (épinglé dans
+`scripts/one/wasm-toolchain.json`, SHA-256 `cbcd4ea55884e9c3d8d72e1497c70e9ed18c4a824d4d0f049006a245229d11af`, identique à celui du
+manifeste signé du canal) ; ses notices (COPYRIGHT, LICENSE-APACHE, LICENSE-MIT) sont sous `licenses/rust-std-wasm32-1.90.0/`,
+la bibliothèque `dlmalloc` étant déjà inventoriée dans `licenses/rust-std-1.90.0/COPYRIGHT-library.html`. Aucune dépendance
+Cargo n'est ajoutée : le graphe de 62 packages et son verrouillage sont inchangés (variante `scripts/one/wasm/Cargo.lock` : mêmes
+versions, sans libc ni windows-sys).
+
 Les dépendances restantes restent soumises à des licences permissives ; Zlib et
 Unicode-3.0 sont vérifiées dans les notices locales et reconnues seulement pour
 ce composant. L'ancienne écriture `MIT/Apache-2.0` de core_detect 1.0.0 est

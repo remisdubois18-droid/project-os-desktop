@@ -9,6 +9,12 @@ porte sa licence MPL-2.0 intégrale ; le seul patch retire l'impression Debug de
 FileNode invalide. Les octets avant/après, le patch et les sources effectives
 complètes des deux crates sont disponibles sans téléchargement séparé.
 
+Un second patch, `patches/pointer-width-conversions.patch` (MPL-2.0), rend le parseur indépendant de la largeur de pointeur
+(conversions `usize::try_from` à la place de `as usize` pour des valeurs 64 bits) afin que le module WebAssembly 32 bits refuse
+ce que le binaire 64 bits refuse. Il s'applique à l'archive ci-dessus au moment de la construction (`stage: "build"` dans
+`manifest-source.json`, empreintes avant/après vérifiées) ; l'archive reste donc inchangée et le patch est publié avec les
+sources. Les notices de la bibliothèque standard `wasm32-unknown-unknown` sont sous `licenses/rust-std-wasm32-1.90.0/`.
+
 L'archive `sources/onenote-parser-fa4d7a0-patched.tar.gz` contient le workspace
 source nécessaire des deux crates, licences et manifests. Les macros procédurales
 et les entrées auxquelles elles s'appliquent sont fournies sous MPL : ce sont les
