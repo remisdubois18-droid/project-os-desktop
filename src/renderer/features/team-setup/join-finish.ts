@@ -48,3 +48,8 @@ export function finishMode(accounts: AccessStatus['selectableAccounts'], chosen:
 }
 
 export const vaultReadyForCode = (v: Pick<VaultStatusInfo, 'status'> | null): boolean => !!v && (v.status === 'os-keyring' || v.status === 'app-vault-unlocked' || v.status === 'risk-accepted');
+
+/** Au rejet de `sync.join`, le marqueur ne s'efface que si l'espace rejoint n'a pas été ouvert ; décision prise sur l'état de l'espace, jamais sur l'ordre entre la réponse et `workspace.changed`. */
+export function shouldClearJoinPending(before: { id: string } | null, after: { id: string } | null): boolean {
+  return !after || after.id === before?.id;
+}
