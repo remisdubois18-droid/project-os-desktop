@@ -16,7 +16,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { request } from 'node:https';
 import { join, resolve } from 'node:path';
 import { buildSync } from 'esbuild';
-import { ensureTestVault, launch, sandbox, shot } from './app';
+import { ensureTestVault, launch, sandbox, shot, creerCompte } from './app';
 import { launchAvecCoffre } from '../qualite/aides';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 
@@ -166,8 +166,7 @@ test('passer en équipe par l’assistant : sauvegarde, renvoi à « Membres et 
   }
   await expect(page.getByRole('heading', { name: 'Espace d’équipe' })).toBeVisible();
   await page.getByRole('tab', { name: 'Comptes' }).click();
-  await page.getByLabel('Nouveau compte').fill('Bob');
-  await page.getByRole('button', { name: 'Créer le compte' }).click();
+  await creerCompte(page, 'Bob');
   await expect(page.getByRole('table', { name: 'Comptes' })).toContainText('Bob');
   // Rôle de Bob sur tout l'espace, attribué par l'écran de K comme le ferait l'administratrice : sans rôle, Bob ne
   // verrait pas le point de synchronisation sur le poste qui rejoint (refus par défaut ; branche « coffre disponible »).

@@ -78,6 +78,22 @@ describe('exigence dérivée du code en équipe (UC-36, D-50)', () => {
     expect((await status(app)).needsOwnCode).toBe(false);
   });
 
+  it('D-D (C5b) : la première pose du code de son propre compte compte 6 caractères au moins ; les codes existants ne sont pas touchés', async () => {
+    const { app, ownerId } = await workspace();
+    for (const court of ['abcd', 'abcde']) {
+      const e = await err(app.call('access.setAccountCode', { accountId: ownerId, secret: court }));
+      expect(e).toMatchObject({ code: 'VALIDATION' });
+      expect(codeOf(e)).toBe('code-too-short');
+      expect(e.message).toContain('6 caractères');
+    }
+    expect((await status(app)).selectableAccounts.find((a) => a.id === ownerId)?.hasCode).toBe(false);
+    expect(await app.call('access.setAccountCode', { accountId: ownerId, secret: 'abcdef' })).toBeNull();
+    expect((await status(app)).selectableAccounts.find((a) => a.id === ownerId)?.hasCode).toBe(true);
+    // Le code posé reste valable tel quel : il ouvre le compte.
+    await app.call('access.leaveAccount');
+    expect(((await app.call('access.selectAccount', { accountId: ownerId, secret: 'abcdef' })) as AccessStatus).currentAccount?.id).toBe(ownerId);
+  });
+
   it('usage individuel inchangé : aucune exigence, aucun besoin de code, rien à régler', async () => {
     const { app } = await workspace({ team: false });
     const st = await status(app);

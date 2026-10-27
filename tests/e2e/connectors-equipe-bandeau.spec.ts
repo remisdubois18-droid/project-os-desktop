@@ -15,7 +15,7 @@ import { writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { buildSync } from 'esbuild';
 import { CSV_BOM, csvLines } from '../../src/core/domain/csv';
-import { ensureTestVault, launch, sandbox, shot } from './app';
+import { ensureTestVault, launch, prendreCompte, sandbox, shot } from './app';
 
 const BOOTSTRAP = 'jeton-amorcage-e2e-cf-e0-0123456789';
 const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
@@ -95,8 +95,7 @@ test('bandeau d’équipe des connecteurs : texte « point » dans les trois emp
     await ensureTestVault(pageB);
     await invoke(pageB, 'sync.join', { url: `http://127.0.0.1:${port}`, profile: 'poste', token: issued.token, directory: join(sB.workspaces, 'Rejoint') });
     await invoke(pageB, 'sync.syncNow');
-    const status = await invoke<{ selectableAccounts: { id: string; name: string }[] }>(pageB, 'access.status');
-    await invoke(pageB, 'access.selectAccount', { accountId: status.selectableAccounts.find((a) => a.name === 'Bob')!.id });
+    await prendreCompte(pageB, 'Bob', 'code-bob');
     // Préconditions : poste inscrit ; `sync.status` non permis au compte (l'écran ne l'appelle donc pas).
     expect((await invoke<{ state: string }>(pageB, 'sync.node')).state).toBe('registered');
     const mine = await invoke<{ capabilities: { method: string; decision: string }[] }>(pageB, 'access.myPermissions', {});

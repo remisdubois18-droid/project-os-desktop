@@ -125,7 +125,9 @@ describe('passage en équipe : parcours selon le coffre (§2.2, O4)', () => {
 describe('saisie du code et temporisation (accessibilité §3.6)', () => {
   it('problème de saisie annoncé en clair, jamais d’identifiant technique', () => {
     expect(newCodeProblem('', '')).toBeNull();
-    expect(newCodeProblem('abc', 'abc')).toBe('4 caractères au moins.');
+    expect(newCodeProblem('abc', 'abc')).toBe('6 caractères au moins.');
+    expect(newCodeProblem('abcde', 'abcde')).toBe('6 caractères au moins.');
+    expect(newCodeProblem('abcdef', 'abcdef')).toBeNull();
     expect(newCodeProblem('code-1', 'code-2')).toBe('Les deux saisies ne correspondent pas.');
     expect(newCodeProblem('code-1', 'code-1')).toBeNull();
   });

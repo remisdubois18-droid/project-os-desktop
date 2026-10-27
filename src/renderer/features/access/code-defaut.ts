@@ -73,9 +73,13 @@ export function teamStartPlan(vault: Pick<VaultStatusInfo, 'status'> | null): Te
   }
 }
 
-/** Problème de saisie d'un nouveau code (4 caractères au moins, deux saisies identiques) ; `null` si rien à signaler. */
+/** Longueur minimale de la première pose du code de son propre compte (D-D, D-53) ; les codes déjà posés ne changent pas. */
+export const FIRST_CODE_MIN = 6;
+export const FIRST_CODE_TOO_SHORT = `${FIRST_CODE_MIN} caractères au moins.`;
+
+/** Problème de saisie d'un nouveau code (6 caractères au moins à la première pose, deux saisies identiques) ; `null` si rien à signaler. */
 export function newCodeProblem(code: string, code2: string): string | null {
-  if (code && code.length < 4) return '4 caractères au moins.';
+  if (code && code.length < FIRST_CODE_MIN) return FIRST_CODE_TOO_SHORT;
   if (code && code2 && code !== code2) return 'Les deux saisies ne correspondent pas.';
   return null;
 }

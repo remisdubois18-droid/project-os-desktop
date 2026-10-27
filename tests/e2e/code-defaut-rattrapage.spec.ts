@@ -116,7 +116,8 @@ test('poste déjà en équipe sans code : rattrapage non bloquant, retrait avec 
   await shot(page, 'code-defaut-05-bandeau-sans-code');
 
   // Journal : qui, quand, pourquoi ; jamais le code.
-  const row = page.getByRole('row').filter({ hasText: 'Exigence de code à la sélection réglée' }).first();
+  // C5b : la liste distingue le retrait de la remise (même action de Journal).
+  const row = page.getByRole('row').filter({ hasText: 'Exigence de code retirée sur ce poste' }).first();
   await row.getByRole('button', { name: /Détail/ }).click();
   const detail = page.locator('.history-audit-detail');
   await expect(detail).toContainText('Exigence de code retirée sur ce poste par « Camille Test » : « poste personnel, une seule personne »');
@@ -132,7 +133,8 @@ test('poste déjà en équipe sans code : rattrapage non bloquant, retrait avec 
   await expect(waiver).toHaveCount(0);
   await expect(page.getByRole('group', { name: 'Exigence de code sur ce poste' })).toContainText('Un code est exigé');
   await nav(page, 'Journal');
-  await page.getByRole('row').filter({ hasText: 'Exigence de code à la sélection réglée' }).first().getByRole('button', { name: /Détail/ }).click();
+  await expect(page.getByRole('row').filter({ hasText: 'Exigence de code remise sur ce poste' })).toHaveCount(1);
+  await page.getByRole('row').filter({ hasText: 'Exigence de code remise sur ce poste' }).first().getByRole('button', { name: /Détail/ }).click();
   await expect(page.locator('.history-audit-detail')).toContainText('Exigence de code remise sur ce poste par « Camille Test »');
   await shot(page, 'code-defaut-06-remise');
   await app.close();

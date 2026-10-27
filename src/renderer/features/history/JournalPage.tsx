@@ -14,7 +14,12 @@ import { plural } from '../../components/text';
 
 const PAGE_SIZE = 25;
 
-const KIND_LABELS: Record<string, string> = {
+/** Libellé d'un choix du filtre « Type d'élément » : un genre rendu sous son identifiant brut prend son libellé en français. */
+export function elementTypeLabel(t: { value: string; label: string }): string {
+  return t.label === t.value ? (KIND_LABELS[t.value] ?? t.label) : t.label;
+}
+
+export const KIND_LABELS: Record<string, string> = {
   workspace: 'Espace',
   method: 'Méthode',
   project: 'Projet',
@@ -37,6 +42,7 @@ const KIND_LABELS: Record<string, string> = {
   access_role: 'Rôle',
   access_assignment: 'Attribution',
   access_denial: 'Refus d’accès',
+  access_invitation: 'Invitation',
   provider: 'Fournisseur',
   provider_run: 'Envoi à un assistant',
   sync_point: 'Point de synchronisation',
@@ -221,7 +227,7 @@ export function JournalPage() {
             <option value="">Tous</option>
             {facets.data?.elementTypes.map((t) => (
               <option key={t.value} value={t.value}>
-                {t.label}
+                {elementTypeLabel(t)}
               </option>
             ))}
           </select>
@@ -287,7 +293,7 @@ export function JournalPage() {
                       <span className="muted small">{KIND_LABELS[ev.entityKind] ?? ev.entityKind} · </span>
                       {ev.subject}
                     </td>
-                    <td>{journalActionText(ev.action, ev.entityKind)}</td>
+                    <td>{journalActionText(ev.action, ev.entityKind, ev.changes)}</td>
                     <td>
                       <Button size="sm" variant="ghost" aria-expanded={open.has(ev.id)} aria-controls={`detail-${ev.id}`} onClick={() => toggle(ev.id)}>
                         {open.has(ev.id) ? 'Masquer' : 'Détail'}

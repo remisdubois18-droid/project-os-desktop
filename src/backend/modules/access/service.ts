@@ -3196,6 +3196,10 @@ export class AccessService {
         { accountCode: 'invitation-required' },
       );
     }
+    // D-D (D-53) : la première pose compte 6 caractères au moins ; un code déjà posé garde ses règles et reste valable.
+    if (!previous && p.secret.length < CLAIM_CODE_MIN) {
+      throw new PosError('VALIDATION', `Choisissez un code d’au moins ${CLAIM_CODE_MIN} caractères.`, { accountCode: 'code-too-short' });
+    }
     if (previous) {
       if (verifier === null && !byManager) throw this.pinMissingError();
       let proven = false;
