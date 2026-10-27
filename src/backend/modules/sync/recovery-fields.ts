@@ -176,7 +176,6 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   /* ------------------------------------------------------------ Imports (REP-IMP : `execute` journalisée sous `apply`) */
   'imports.execute': create('sourcePath'),
   'imports.apply': none(['rows']),
-  'packs.record': none(),
   'imports.revert': none(),
   'imports.recordDocuments': none(['results']),
   'imports.mappings.save': none(['entries']),
@@ -282,7 +281,11 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   'recordingShares.publishProposals': none(['proposals']),
   'recordingShares.preview': station('copie reçue sur ce poste (`recording_share_contents`), propre au poste'),
   'recordingShares.retireNow': station('copie reçue sur ce poste (`recording_share_contents`), propre au poste'),
-  /* ------------------------------------------------------------ Paquets (sans réplication) */
+  /* ------------------------------------------------------------ Packs d'éléments (DOC-3 : `create` et `import` journalisées sous `record`) */
+  // Le pack du perdant d'une même clé et version (refus du point) est gardé par son contenu entier (`content` : workflows,
+  // formulaires, références de modèles) ; clé, version et nom restent au journal (`sync_ops.params`) : limite écrite.
+  'packs.record': whole(['content'], 'content'),
+  // Journalisées sous `packs.record` : seule une écriture `local` d'avant la mise à jour porte encore leur nom (rien à verser).
   'packs.create': none(),
   'packs.import': none(),
   /* ------------------------------------------------------------ Point lancé sur ce poste */
