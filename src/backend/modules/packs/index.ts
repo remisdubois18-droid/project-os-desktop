@@ -22,10 +22,20 @@ export const packsModule: BackendModule = {
       'packs.export': (p) => svc().export(p),
       'packs.read': (p) => svc().read(p.path),
       'packs.import': (p) => svc().import(p),
+      'packs.record': (p) => svc().record(p),
       'packs.resolveTemplates': (p) => svc().resolveTemplates(p.key, p.version),
     };
   },
   resolveAccessTarget: resolvePacksAccessTarget,
-  // Portée (R-48, lot L0 de K) : la bibliothèque est celle de l'espace, remise à tous ses postes ; n'active aucune capture.
+  /**
+   * Réplication (DOC-3, UC-13, UC-42) : `packs.create` et `packs.import` se journalisent sous `packs.record` (pack complet :
+   * ni chemin du fichier lu, ni modèle à relire) ; `packs_versions` (immuable) est rejouée telle quelle sur les autres postes.
+   * Restent propres au poste : l'export vers un fichier choisi, la lecture d'un fichier, la résolution des modèles.
+   */
+  replication: {
+    replicatedTables: ['packs_versions'],
+    uncapturedMethods: ['packs.export', 'packs.read', 'packs.resolveTemplates'],
+  },
+  // Portée (R-48, lot L0 de K) : la bibliothèque est celle de l'espace, remise à tous ses postes (la capture est déclarée plus haut, DOC-3).
   tableScopes: { packs_versions: { kind: 'workspace' } },
 };
