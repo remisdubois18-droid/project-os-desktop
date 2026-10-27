@@ -4,10 +4,23 @@
  * aucun préréglage ne traduit une règle d'organisation ; leur contenu est un exemple de départ, modifiable.
  */
 import type { AccessPermission, AccessPreset } from '../contracts/api/access';
+import { ACCESS_GROUPS, DEFAULT_GROUP } from './catalog';
 
 const WS = { kind: 'workspace' } as const;
 const cap = (method: string): AccessPermission => ({ grant: { kind: 'capability', method }, scope: WS });
 const reads: AccessPermission = { grant: { kind: 'nature', nature: 'read' }, scope: WS };
+/**
+ * Toutes les lectures **sauf l'assistant** (Q-AP-8 « Rien ») : aperçu, historique des demandes et questions
+ * (`providers.preview`, `providers.runs`, `providers.askPreview`, `providers.askRuns`) ne sont pas accordés. Une lecture
+ * de nature seule les couvrirait ; on accorde donc la lecture de chaque groupe, sauf « Utilisation de l'IA » dont seule
+ * la lecture des fournisseurs reste accordée. Un groupe ajouté plus tard au catalogue est repris tel quel.
+ */
+const readsWithoutAssistant: AccessPermission[] = [
+  ...ACCESS_GROUPS.filter((g) => g.key !== DEFAULT_GROUP && g.key !== 'providers').map((g): AccessPermission => ({ grant: { kind: 'group', group: g.key, nature: 'read' }, scope: WS })),
+  cap('providers.catalog'),
+  cap('providers.list'),
+  cap('providers.get'),
+];
 
 export const ACCESS_PRESETS: readonly AccessPreset[] = [
   {
@@ -26,9 +39,9 @@ export const ACCESS_PRESETS: readonly AccessPreset[] = [
   {
     key: 'contributeur',
     name: 'Contributeur',
-    description: 'Lectures ; création, modification et changement d’état des objets ; liens ; propositions ; réunions ; documents des projets.',
+    description: 'Lectures (sans l’assistant) ; création, modification et changement d’état des objets ; liens ; propositions ; réunions ; documents des projets.',
     permissions: [
-      reads,
+      ...readsWithoutAssistant,
       { grant: { kind: 'group', group: 'items', nature: 'write' }, scope: WS },
       { grant: { kind: 'group', group: 'links', nature: 'write' }, scope: WS },
       cap('proposals.create'),
@@ -39,9 +52,9 @@ export const ACCESS_PRESETS: readonly AccessPreset[] = [
   {
     key: 'valideur',
     name: 'Valideur',
-    description: 'Lectures ; changement d’état des objets ; décisions de jalon ; acceptation ou rejet des propositions ; publication des comptes rendus ; clôture.',
+    description: 'Lectures (sans l’assistant) ; changement d’état des objets ; décisions de jalon ; acceptation ou rejet des propositions ; publication des comptes rendus ; clôture.',
     permissions: [
-      reads,
+      ...readsWithoutAssistant,
       cap('items.transition'),
       cap('phases.decide'),
       cap('proposals.accept'),
@@ -55,8 +68,8 @@ export const ACCESS_PRESETS: readonly AccessPreset[] = [
   {
     key: 'observateur',
     name: 'Observateur',
-    description: 'Toutes les lectures, aucune écriture.',
-    permissions: [reads],
+    description: 'Toutes les lectures, aucune écriture. Ni assistant, ni aperçu, ni historique des demandes à un assistant.',
+    permissions: readsWithoutAssistant,
   },
 ];
 
