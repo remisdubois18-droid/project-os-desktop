@@ -14,6 +14,7 @@ import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-serve
 import { createSyncServer } from '../../src/backend/sync-server/server';
 import { launch, sandbox, shot } from './app';
 import { testEnv } from '../helpers/backend';
+import { prendreCompteParJeton } from './helpers/compte-equipe';
 
 const BOOT = 'jeton-d-amorcage-du-point-0123456789-abcdef';
 
@@ -54,9 +55,10 @@ test('conflit de synchronisation présenté et arbitré dans l’application', a
   await page.getByLabel('Chemin d’un espace existant').fill(dirB);
   await page.getByRole('button', { name: 'Ouvrir', exact: true }).click();
   const nav = (name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
+  // Camille est la titulaire du jeton du point confirmé sur ce poste : elle prend son compte sans invitation (D-G).
+  await prendreCompteParJeton(page, camille.id, token);
   await nav('Membres et rôles');
-  await page.getByLabel('Choisir mon compte').selectOption({ label: camille.name });
-  await page.getByRole('button', { name: 'Utiliser ce compte' }).click();
+  await expect(page.getByTestId('access-current-account')).toHaveText(camille.name);
   await nav('Point de synchronisation');
   const section = page.getByRole('region', { name: 'Conflits de synchronisation' });
   await expect(section).toContainText('1 conflit(s) à arbitrer');
