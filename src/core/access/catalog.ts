@@ -109,6 +109,7 @@ const OPENING = 'Ouvrir, créer ou fermer un espace : le contrôle s’applique 
 /** Limite de l'extraction (décision M2R3-K-1) : appels imbriqués vers l'assistant, permission du projet. */
 const EXTRACTION_NOTE = 'demande aussi « Préparer une demande à un assistant » (préparation) ou « Envoyer une demande à un assistant » (extraction) sur le projet : une permission limitée à la réunion ne suffit pas';
 const ACCOUNT = 'Nécessaire pour choisir son compte et connaître ses propres droits.';
+const OWN_ANSWERS = 'Réponses de l’assistant gardées sur ce poste, réservées au compte choisi : jamais celle d’un autre compte ; les droits de lecture du projet sont relus à chaque appel (réponse masquée sinon).';
 /** Préférences d'interface (ADR-U1, R-51 ; MC71-UC-15, MC73-UA-5) : toujours celles du compte courant ou du poste. */
 const OWN_LAYOUT = 'Concerne la disposition de l’interface du compte courant ou de ce poste (menu, accueil, tableaux de bord), jamais celle d’un autre compte ni les données des projets.';
 /**
@@ -491,6 +492,8 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'providers.askPreview': r('Préparer une question à un assistant (Projet, Administration)', 'providers', project()),
   'providers.ask': w('Poser une question à un assistant (Projet, Administration)', 'providers', project()),
   'providers.askRuns': r('Lister les questions posées aux assistants (sans contenu)', 'providers', optProject()),
+  'providers.answers': always('Lire ses réponses gardées de l’assistant', 'providers', OWN_ANSWERS),
+  'providers.deleteAnswer': always('Effacer une de ses réponses gardées de l’assistant', 'providers', OWN_ANSWERS, 'write'),
   'providers.transcribe': always(
     'Transcrire un enregistrement (jeton d’accord)',
     'providers',

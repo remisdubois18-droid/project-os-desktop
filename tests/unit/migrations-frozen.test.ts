@@ -239,6 +239,9 @@ const INTEGRATED: Record<string, string> = {
   // au poste) reconstruite, colonnes copiées par leur nom ; INSERT SELECT dans le même `exec`, aucune lecture préalable
   // (empreinte « lectures » identique).
   'providers.0003_runs_scope': '9f01fbc99b1e9765b2d59ce305bd6a082c8675a131e1c7cb00eb679ff46619f1',
+  // Tranche T6 (fiche `assistants-projet-admin` v14.2, AP) : `provider_answers`, table propre au poste, sans clé étrangère
+  // ni colonne `project_id` (R-REC) ; CREATE TABLE et CREATE INDEX seuls, aucune lecture (empreinte « lectures » identique).
+  'providers.0004_answers': 'c36111f206a6b330ef289f8f359896a51773185000644477b3abb1eb3d3536ff',
   // Moment C de la coordination (2026-10-25) : migrations intégrées non encore figées (règle 11), relevées par SD (demande 23).
   'access.0002_station_settings': '98793e21edb05fd8d2f3316dffdc6598ed51367e0e6166653d5992ec56a51f27',
   // P1a (2026-10-25) : insertion des trois rôles système du partage (règle 11).

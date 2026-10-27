@@ -16,7 +16,7 @@ import { createSyncServer } from '../../src/backend/sync-server/server';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 const BOOT = 'jeton-d-amorcage-du-point-0123456789-abcdef';
-const STATION = ['connector_connections', 'connector_links', 'connector_syncs', 'provider_configs', 'provider_tests', 'provider_runs'];
+const STATION = ['connector_connections', 'connector_links', 'connector_syncs', 'provider_configs', 'provider_tests', 'provider_runs', 'provider_answers'];
 let env: TestEnv | null = null;
 const servers: Server[] = [];
 afterEach(async () => {
