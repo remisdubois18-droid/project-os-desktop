@@ -290,13 +290,15 @@ export class MeetingService {
     this.s.db.run('UPDATE meeting_details SET updated_at = ?, updated_by = ? WHERE meeting_id = ?', this.s.now(), this.s.actor.name, meetingId);
   }
 
-  private record(c: MeetingContext, action: string, summary: string, data: Record<string, unknown> = {}): void {
+  /** `changes` : écritures par clé que la détection de conflits de l'équipe compare (COLLAB-S2-REUNIONS) ; absent : résumé seul. */
+  private record(c: MeetingContext, action: string, summary: string, data: Record<string, unknown> = {}, changes?: Parameters<WorkspaceSession['record']>[0]['changes']): void {
     this.s.record({
       projectId: c.project.id,
       entityKind: 'meeting',
       entityId: c.meeting.id,
       action: `meetings.${action}`,
       data: { ref: c.meeting.ref, title: c.meeting.title, summary, ...data },
+      ...(changes ? { changes } : {}),
     });
   }
 
@@ -589,7 +591,7 @@ export class MeetingService {
       const before = this.ensureDetails(c).general_notes;
       if (before === generalNotes) return;
       this.s.db.run('UPDATE meeting_details SET general_notes = ?, updated_at = ?, updated_by = ? WHERE meeting_id = ?', generalNotes, this.s.now(), this.s.actor.name, meetingId);
-      this.record(c, 'notes_updated', 'Notes générales modifiées');
+      this.record(c, 'notes_updated', 'Notes générales modifiées', {}, [{ field: 'generalNotes', before, after: generalNotes }]);
     });
     return this.get(meetingId);
   }
@@ -690,9 +692,20 @@ export class MeetingService {
         uncertain: params.uncertain === undefined ? Number(row.uncertain) === 1 : params.uncertain,
       };
       const changes: string[] = [];
-      if (next.title !== row.title) changes.push('intitulé');
-      if (next.notes !== row.notes) changes.push('notes');
-      if (next.uncertain !== (Number(row.uncertain) === 1)) changes.push(next.uncertain ? 'marqué incertain' : 'incertitude levée');
+      // Une clé par champ réellement changé, préfixée par le point : `title` seul heurterait le titre de la réunion.
+      const keyed: { field: string; before: unknown; after: unknown }[] = [];
+      if (next.title !== row.title) {
+        changes.push('intitulé');
+        keyed.push({ field: `agenda.${row.id}.title`, before: row.title, after: next.title });
+      }
+      if (next.notes !== row.notes) {
+        changes.push('notes');
+        keyed.push({ field: `agenda.${row.id}.notes`, before: row.notes, after: next.notes });
+      }
+      if (next.uncertain !== (Number(row.uncertain) === 1)) {
+        changes.push(next.uncertain ? 'marqué incertain' : 'incertitude levée');
+        keyed.push({ field: `agenda.${row.id}.uncertain`, before: Number(row.uncertain) === 1, after: next.uncertain });
+      }
       if (changes.length === 0) return toAgenda(row);
       this.s.db.run(
         'UPDATE meeting_agenda SET title = ?, notes = ?, uncertain = ?, updated_at = ?, updated_by = ? WHERE id = ?',
@@ -704,7 +717,7 @@ export class MeetingService {
         row.id,
       );
       this.touch(c.meeting.id);
-      this.record(c, 'agenda_updated', `Point « ${next.title} » : ${changes.join(', ')}`, { agendaId: row.id });
+      this.record(c, 'agenda_updated', `Point « ${next.title} » : ${changes.join(', ')}`, { agendaId: row.id }, keyed);
       return toAgenda(this.agendaRow(row.id));
     });
   }
