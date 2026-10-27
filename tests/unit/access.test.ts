@@ -148,7 +148,9 @@ describe('catalogue des capacités déduit des méthodes (RC-03)', () => {
     // 66 (P3a) : `shell.notifyDesktop` — rappel de bureau au lancement ; deux nombres bornés reçus, texte composé par le
     // processus principal, aucune donnée de l'espace. Le partage de projet (P1a) n'ajoute aucune méthode « toujours
     // permise » : ses trois méthodes sont d'administration et `anyAccount` n'est pas `always` (`tests/unit/partage-projet.test.ts`).
-    expect(always.length).toBeLessThanOrEqual(66);
+    // 68 (ap-T6, UC-41) : `providers.answers` et `providers.deleteAnswer` — réponses de l'assistant gardées sur ce poste,
+    // réservées au compte choisi (jamais celle d'un autre compte) ; droits de lecture du projet relus à chaque appel.
+    expect(always.length).toBeLessThanOrEqual(68);
     expect(always.map((r) => r.method).filter((m) => m.startsWith('access.') && /Share|Owner/.test(m))).toEqual([]);
     expect(always.map((r) => r.method)).toContain('shell.notifyDesktop');
     const recovery = always.filter((r) => r.method.startsWith('sync.recovery'));
