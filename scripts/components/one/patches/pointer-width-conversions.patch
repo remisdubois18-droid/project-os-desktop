@@ -1,0 +1,220 @@
+--- a/crates/parser/src/onestore/shared/file_blob.rs
++++ b/crates/parser/src/onestore/shared/file_blob.rs
+@@ -89,8 +89,8 @@
+     /// chunks sized by the caller's read buffer.
+     pub(crate) fn read(&self) -> Box<dyn Read> {
+         if let Some(buf) = self.source.as_bytes() {
+-            let start = self.offset as usize;
+-            let end = start + self.size as usize;
++            let start = usize::try_from(self.offset).unwrap_or(usize::MAX);
++            let end = start.saturating_add(usize::try_from(self.size).unwrap_or(usize::MAX));
+             return Box::new(Cursor::new(buf.slice(start..end)));
+         }
+         Box::new(FileBlobReader {
+@@ -110,7 +110,7 @@
+         // Read up to 32 bytes from each end via `read_at` so the preview is
+         // identical regardless of whether the source is in-memory or
+         // lazy-backed. Errors fall back to a size-only line.
+-        let len = self.size as usize;
++        let len = usize::try_from(self.size).unwrap_or(usize::MAX);
+         let head_len = len.min(32);
+         let tail_offset = len.saturating_sub(32);
+         let tail_len = len - tail_offset;
+--- a/crates/parser/src/onestore/desktop/file_node/file_node_chunk_reference.rs
++++ b/crates/parser/src/onestore/desktop/file_node/file_node_chunk_reference.rs
+@@ -91,10 +91,10 @@
+     }
+ 
+     fn data_location(&self) -> usize {
+-        self.stp_value as usize
++        usize::try_from(self.stp_value).unwrap_or(usize::MAX)
+     }
+ 
+     fn data_size(&self) -> usize {
+-        self.cb_value as usize
++        usize::try_from(self.cb_value).unwrap_or(usize::MAX)
+     }
+ }
+--- a/crates/parser/src/onestore/desktop/file_node/shared.rs
++++ b/crates/parser/src/onestore/desktop/file_node/shared.rs
+@@ -86,7 +86,10 @@
+ impl Parse for StringInStorageBuffer {
+     fn parse(reader: Reader) -> Result<Self> {
+         let characer_count = reader.get_u32()? as usize;
+-        let string_size = characer_count * 2; // 2 bytes per character
++        // 2 bytes per character; checked so a 32-bit usize cannot wrap
++        let string_size = characer_count
++            .checked_mul(2)
++            .ok_or(crate::errors::ErrorKind::UnexpectedEof)?;
+         let data = reader.read(string_size)?;
+         let data = data.as_ref().utf16_to_string()?;
+         Ok(Self {
+@@ -178,7 +181,7 @@
+     cb_length: u64,
+     _unused: u32,
+     _reserved: u64,
+-    #[parse_additional_args(cb_length as usize)]
++    #[parse_additional_args(crate::reader::to_usize(cb_length)?)]
+     #[pad_to_alignment(8)]
+     pub(crate) file_data: FileData,
+     guid_footer: Guid,
+--- a/crates/parser/src/onestore/desktop/common/file_chunk_reference.rs
++++ b/crates/parser/src/onestore/desktop/common/file_chunk_reference.rs
+@@ -19,7 +19,11 @@
+             .into());
+         }
+ 
+-        original_reader.slice(self.data_location()..self.data_location() + self.data_size())
++        let start = self.data_location();
++        let end = start
++            .checked_add(self.data_size())
++            .ok_or(ErrorKind::UnexpectedEof)?;
++        original_reader.slice(start..end)
+     }
+ }
+ 
+@@ -42,11 +46,11 @@
+     }
+ 
+     fn data_location(&self) -> usize {
+-        self.stp as usize
++        usize::try_from(self.stp).unwrap_or(usize::MAX)
+     }
+ 
+     fn data_size(&self) -> usize {
+-        self.cb as usize
++        usize::try_from(self.cb).unwrap_or(usize::MAX)
+     }
+ }
+ 
+@@ -67,11 +71,11 @@
+     }
+ 
+     fn data_location(&self) -> usize {
+-        self.stp as usize
++        usize::try_from(self.stp).unwrap_or(usize::MAX)
+     }
+ 
+     fn data_size(&self) -> usize {
+-        self.cb as usize
++        usize::try_from(self.cb).unwrap_or(usize::MAX)
+     }
+ }
+ 
+@@ -92,11 +96,11 @@
+     }
+ 
+     fn data_location(&self) -> usize {
+-        self.stp as usize
++        usize::try_from(self.stp).unwrap_or(usize::MAX)
+     }
+ 
+     fn data_size(&self) -> usize {
+-        self.cb as usize
++        usize::try_from(self.cb).unwrap_or(usize::MAX)
+     }
+ }
+ 
+--- a/crates/parser/src/reader.rs
++++ b/crates/parser/src/reader.rs
+@@ -5,6 +5,12 @@
+ use std::ops::Range;
+ use std::sync::Arc;
+ 
++/// Checked u64 -> usize conversion. A value beyond the address space of the target (32-bit) is refused like an
++/// offset beyond the end of the data, so the result does not depend on the pointer width.
++pub(crate) fn to_usize(value: u64) -> Result<usize> {
++    usize::try_from(value).map_err(|_| ErrorKind::UnexpectedEof.into())
++}
++
+ /// A random-access cursor over a [`FileSource`].
+ ///
+ /// Owns its position within the source and tracks a half-open
+@@ -57,7 +63,7 @@
+ 
+     /// Bytes remaining between the cursor and the end of this reader's view.
+     pub(crate) fn remaining(&self) -> usize {
+-        self.end.saturating_sub(self.position) as usize
++        usize::try_from(self.end.saturating_sub(self.position)).unwrap_or(usize::MAX)
+     }
+ 
+     pub(crate) fn advance(&mut self, count: usize) -> Result<()> {
+@@ -94,8 +100,9 @@
+ 
+     fn fetch(&self, offset: u64, len: usize) -> Result<Bytes> {
+         if let Some(buf) = &self.cached {
+-            let start = offset as usize;
+-            return Ok(buf.slice(start..start + len));
++            let start = to_usize(offset)?;
++            let end = start.checked_add(len).ok_or(ErrorKind::UnexpectedEof)?;
++            return Ok(buf.slice(start..end));
+         }
+         Ok(self.source.read_at(offset, len)?)
+     }
+@@ -131,8 +138,9 @@
+         }
+         let mut out = [0u8; N];
+         if let Some(buf) = &self.cached {
+-            let start = self.position as usize;
+-            out.copy_from_slice(&buf[start..start + N]);
++            let start = to_usize(self.position)?;
++            let end = start.checked_add(N).ok_or(ErrorKind::UnexpectedEof)?;
++            out.copy_from_slice(&buf[start..end]);
+         } else {
+             let bytes = self.source.read_at(self.position, N)?;
+             out.copy_from_slice(&bytes);
+--- a/crates/parser/src/fsshttpb/packaging.rs
++++ b/crates/parser/src/fsshttpb/packaging.rs
+@@ -79,7 +79,7 @@
+ /// - Using the transaction-log end as the packaging start appears undocumented in the spec;
+ ///   we rely on observed file layouts.
+ pub(crate) fn embedded_packaging_offset(source: &Arc<dyn FileSource>) -> Option<usize> {
+-    let total = source.byte_length() as usize;
++    let total = usize::try_from(source.byte_length()).unwrap_or(usize::MAX);
+     let mut reader = crate::reader::Reader::from_source(source.clone());
+     let start = reader.remaining();
+ 
+--- a/crates/parser/src/fsshttpb/data_element/data_element_fragment.rs
++++ b/crates/parser/src/fsshttpb/data_element/data_element_fragment.rs
+@@ -41,7 +41,7 @@
+         let offset = CompactU64::parse(reader)?.value();
+         let length = CompactU64::parse(reader)?.value();
+ 
+-        let data = reader.read(size as usize)?.to_vec();
++        let data = reader.read(crate::reader::to_usize(size)?)?.to_vec();
+ 
+         let chunk_reference = DataElementFragmentChunkReference { offset, length };
+         let fragment = DataElementFragment {
+--- a/crates/parser/src/fsshttpb/data_element/object_data_blob.rs
++++ b/crates/parser/src/fsshttpb/data_element/object_data_blob.rs
+@@ -37,7 +37,7 @@
+         // ever materialising the full payload.
+         let size = CompactU64::parse(reader)?.value();
+         let blob = FileBlob::from_source(reader.source(), reader.position(), size);
+-        reader.advance(size as usize)?;
++        reader.advance(crate::reader::to_usize(size)?)?;
+ 
+         ObjectHeader::try_parse_end_8(reader, ObjectType::DataElement)?;
+ 
+--- a/crates/parser/src/fsshttpb/data/binary_item.rs
++++ b/crates/parser/src/fsshttpb/data/binary_item.rs
+@@ -12,7 +12,7 @@
+ impl BinaryItem {
+     pub(crate) fn parse(reader: Reader) -> Result<BinaryItem> {
+         let size = CompactU64::parse(reader)?.value();
+-        let data = reader.read(size as usize)?.to_vec();
++        let data = reader.read(crate::reader::to_usize(size)?)?.to_vec();
+ 
+         Ok(BinaryItem(data))
+     }
+--- a/crates/parser/src/fs/file_source.rs
++++ b/crates/parser/src/fs/file_source.rs
+@@ -48,7 +48,7 @@
+     }
+ 
+     fn read_at(&self, offset: u64, len: usize) -> Result<Bytes, Error> {
+-        let start = offset as usize;
++        let start = usize::try_from(offset).map_err(|_| Error::from(std::io::ErrorKind::UnexpectedEof))?;
+         let end = start
+             .checked_add(len)
+             .filter(|&e| e <= self.bytes.len())

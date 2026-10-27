@@ -1,0 +1,17 @@
+{
+  "schema": "project-os-one-wasm-toolchain/1",
+  "release": "1.90.0",
+  "date": "2025-09-18",
+  "triple": "wasm32-unknown-unknown",
+  "channelSha256": "489c19f20d331765ab2835661eb546de90f6446a107a8db83045e7371e45cae2",
+  "archives": [
+    {
+      "name": "rust-std",
+      "url": "https://static.rust-lang.org/dist/2025-09-18/rust-std-1.90.0-wasm32-unknown-unknown.tar.gz",
+      "sha256": "cbcd4ea55884e9c3d8d72e1497c70e9ed18c4a824d4d0f049006a245229d11af",
+      "bytes": 31842733,
+      "archiveRoot": "rust-std-1.90.0-wasm32-unknown-unknown",
+      "component": "rust-std-wasm32-unknown-unknown"
+    }
+  ]
+}

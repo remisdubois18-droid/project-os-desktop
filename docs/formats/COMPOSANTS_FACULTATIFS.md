@@ -9,6 +9,9 @@ pas produire. Il ne qualifie aucun format sous Windows.
 - Lecteur ONE : même profil Bubblewrap que le lecteur ODB (décision 11A du propriétaire, 2026-10-15,
   `docs/coordination/reponses/REP-20261015-R-53.md`). Mise en œuvre `fe8dc924` : aucun repli non confiné ; Bubblewrap devient un
   prérequis du lecteur ONE sous Linux. La décision 11A ne dit rien des autres plates-formes.
+- Lecteur ONE sous Windows (décision D-57 du propriétaire, 2026-10-27, distincte de 11A) : voie « C d'abord » — module
+  WebAssembly sans import dans un processus séparé, niveau de confinement **accepté** ; décision D-55 (extensions à code)
+  inchangée. 11A reste vraie et **limitée à Linux**.
 - Lecteur Access : composant facultatif (Jackcess 5.0.3, empreinte épinglée) et Java 21 minimum installé séparément, jamais livré
   avec le produit (`docs/DEPENDENCIES.md`, « Lecteur Access »).
 
@@ -94,3 +97,20 @@ réellement passé (ni ignoré, ni « à faire », ni en échec, ni `it.fails`).
 Porter l'information « composant facultatif lié à une plate-forme ou au poste » dans la déclaration des formats
 (`src/core/formats/types.ts`) plutôt que dans le test, pour qu'elle figure aussi dans `MATRICE.md` et à l'écran « Formats pris en
 charge » (chantier L).
+
+## Windows : lecteur OneNote en WebAssembly (W3b, construit et qualifié sous Linux, non exécuté sous Windows)
+
+Le lecteur reste **inactif sous Windows** tant que la tranche W3d n'a pas levé l'inactivité (après la recette hébergée) ; la
+matrice `formats-matrix` garde son exception jusque-là. Ce qui existe : un module `build/one/win32-x64/project-os-one.wasm`
+(construit sous Linux par `node scripts/one/build.mjs --target wasm`) et son hôte `src/backend/util/one-wasm-host.ts`.
+
+**Limite, sans l'édulcorer : le moteur d'exécution WebAssembly n'est pas une frontière du système d'exploitation.** Un défaut du
+moteur serait une évasion ; il n'y a ni espace de noms, ni conteneur, ni Job Object. Le confinement tient à : un module **sans
+aucun import** (aucune fonction hôte, vérifié avant toute instanciation) ; un **plafond de mémoire de 512 Mio écrit dans le module** ;
+un **plafond de temps de 8 s tenu par l'hôte** (processus séparé, tué au délai, détruit après chaque lecture) ; le modèle de
+permissions de Node pour le processus hôte. Il n'y a aucun repli non confiné : sans module valide, le lecteur est indisponible.
+La décision 11A (Bubblewrap obligatoire) reste vraie et limitée à Linux. Détail et mesures : `docs/formats/LECTEUR_ONE.md`,
+section « Windows ».
+
+Préparation : `node scripts/one/prepare-wasm.mjs --rustc <rustc 1.90.0>` installe le composant `rust-std` de
+`wasm32-unknown-unknown` épinglé (`scripts/one/wasm-toolchain.json` : URL, taille, SHA-256) ; la construction reste hors ligne.
