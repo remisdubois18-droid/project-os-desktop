@@ -37,10 +37,11 @@ Règles : **aucune correction de code** ; tu ne peux pas conclure « vérifié �
 ## Journal
 
 2026-10-27 — Fiche écrite par ORCH (moment A/B).
+2026-10-27 — Préparation OK, typecheck/frontières/chevauchements OK ; suite complète sur 86487ca : 7 088 passés, 2 échoués (formats-matrix:128 connu ; sync-page-empreinte NOUVEAU), 67 ignorés, 3 attendus. Rapport : docs/revue/VERIFICATION_V12A_2026-10-27.md.
 
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+- Au responsable de COLLAB-S1-ROLES (via ORCH) : `tests/unit-web/sync-page-empreinte.test.ts` échoue (`call(...).catch is not a function`, `ConflictsSection.tsx:151`) ; le mock du test renvoie une valeur synchrone. Hors de mes fichiers attribués.
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 
