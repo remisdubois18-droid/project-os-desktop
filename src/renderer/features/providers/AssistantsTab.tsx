@@ -15,6 +15,8 @@ import { Badge, Button, EmptyState, ErrorBanner, FormField, formatDateTime } fro
 import type { ProjectContext } from '../types';
 import { proposalAlerts } from '../../../core/meetings/similarity';
 import { AlertList } from '../projects/AlertList';
+import type { ProviderConfig } from '../../../core/contracts/api/providers';
+import { consentAssistants } from '../../../core/providers/consent';
 
 /** Alertes de doublon et de contradiction du noyau (même fonction que l'écran de la réunion), sans rien écrire. */
 export function assistantProposalAlerts(p: Proposal, ctx: ProjectContext, pending: Proposal[]): ProposalAlert[] {
@@ -26,6 +28,28 @@ export function assistantProposalAlerts(p: Proposal, ctx: ProjectContext, pendin
     pendingProposals: pending,
     selfProposalId: p.id,
   });
+}
+
+const MEETING_ACTIONS = 'meeting-actions';
+const ASSISTANT_NAMES: Record<string, string> = { 'meeting-actions': 'Réunion — actions', project: 'Projet', administration: 'Administration' };
+
+/** Connexions d'assistant activées dont l'accord nomme « Réunion — actions » (accord ancien sans liste compris). */
+export function meetingActionsConnections(configs: readonly ProviderConfig[]): ProviderConfig[] {
+  return configs.filter((c) => c.enabled && c.capability !== 'transcription' && consentAssistants(c.consent).includes(MEETING_ACTIONS));
+}
+
+/**
+ * Explique l'absence de connexion quand des connexions d'assistant sont activées mais aucune n'est accordée à
+ * « Réunion — actions » (accord donné à « Projet » seul) : l'envoi serait refusé avant le réseau. Rien sinon.
+ */
+export function MeetingActionsConnections({ configs }: { configs: readonly ProviderConfig[] }) {
+  const active = configs.filter((c) => c.enabled && c.capability !== 'transcription');
+  if (active.length === 0 || meetingActionsConnections(configs).length > 0) return null;
+  return (
+    <EmptyState title="Aucune connexion accordée à cet assistant">
+      Aucune connexion activée n’est accordée à « Réunion — actions » (accordée seulement à : {[...new Set(active.flatMap((c) => consentAssistants(c.consent)))].map((a) => ASSISTANT_NAMES[a] ?? a).join(', ')}). Dans la section « Fournisseurs », désactivez la connexion puis activez-la en cochant « Réunion — actions ».
+    </EmptyState>
+  );
 }
 
 /** « Valider » en un clic sans alerte ; avec alerte, il faut confirmer « J'ai vérifié : accepter » (comme la réunion). */
@@ -120,8 +144,10 @@ export function AssistantsTab({ ctx }: { ctx: ProjectContext }) {
   const projectId = ctx.project.id;
   const configs = useQuery(() => assistantsReads.configs(), [], (n) => n.some((x) => x.entityKind === 'provider'));
   const proposals = useQuery(() => assistantsReads.proposals(projectId), [projectId], (n) => n.some((x) => x.entityKind === 'proposal' || x.entityKind === 'provider_run'));
+  // Doublons : comparés aux propositions en attente de toute origine (réunion comprise), pas seulement à celles de l'assistant.
+  const allProposals = useQuery(() => assistantsReads.alertProposals(projectId), [projectId], (n) => n.some((x) => x.entityKind === 'proposal'));
   const runs = useQuery(() => assistantsReads.runs(projectId), [projectId], (n) => n.some((x) => x.entityKind === 'provider_run'));
-  const enabled = (configs.data ?? []).filter((c) => c.enabled);
+  const enabled = meetingActionsConnections(configs.data ?? []);
   const actionTypes = ctx.method.definition.objectTypes.filter((t) => t.traits.includes('action'));
   // Réunion source (QA-04) : l'action validée est reliée à la réunion dont les notes ont été envoyées.
   const meetingTypes = ctx.method.definition.objectTypes.filter((t) => t.traits.includes('meeting')).map((t) => t.key);
@@ -142,6 +168,7 @@ export function AssistantsTab({ ctx }: { ctx: ProjectContext }) {
   const chosenType = typeKey || actionTypes[0]?.key || '';
   const input = { configId: chosenConfig, projectId, assistant: 'meeting-actions' as const, targetTypeKey: chosenType, text, ...(sourceItemId ? { sourceItemId } : {}) };
   const pending = (proposals.data ?? []).filter((p) => p.status === 'pending');
+  const pendingAny = (allProposals.data ?? proposals.data ?? []).filter((p) => p.status === 'pending');
 
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
@@ -165,7 +192,11 @@ export function AssistantsTab({ ctx }: { ctx: ProjectContext }) {
         {configs.data === null ? (
           <p className="muted small">Votre compte ne peut pas lire les connexions des fournisseurs.</p>
         ) : enabled.length === 0 ? (
-          <EmptyState title="Aucun assistant activé">Activez une connexion dans la section « Fournisseurs » (données envoyées acceptées).</EmptyState>
+          (configs.data ?? []).some((c) => c.enabled && c.capability !== 'transcription') ? (
+            <MeetingActionsConnections configs={configs.data ?? []} />
+          ) : (
+            <EmptyState title="Aucun assistant activé">Activez une connexion dans la section « Fournisseurs » (données envoyées acceptées).</EmptyState>
+          )
         ) : actionTypes.length === 0 ? (
           <EmptyState title="Aucun type d’action">La méthode de ce projet ne définit pas de type d’action.</EmptyState>
         ) : (
@@ -318,7 +349,16 @@ export function AssistantsTab({ ctx }: { ctx: ProjectContext }) {
         ) : (
           <ul className="providers-proposals">
             {pending.map((p) => (
-              <ProposalCard key={p.id} p={p} ctx={ctx} pending={pending} onDone={() => proposals.reload()} />
+              <ProposalCard
+                key={p.id}
+                p={p}
+                ctx={ctx}
+                pending={pendingAny}
+                onDone={() => {
+                  proposals.reload();
+                  allProposals.reload();
+                }}
+              />
             ))}
           </ul>
         )}
