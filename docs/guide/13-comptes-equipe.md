@@ -309,3 +309,5 @@ sans coffre), le nœud du poste est illisible : le message le dit (« non détac
 > poste au point en cours … : synchronisation non lancée ; réessayez à la fin de ce changement. »). Raison : une sortie
 > faite pendant un envoi repris faisait refuser pour toujours, au point, les opérations encore en route (relecture
 > croisée du 2026-10-16). Vérifié sous Linux seulement.
+
+> **Deux personnes modifient la même note** (notes générales d'une réunion, notes d'un point d'ordre du jour, compte associé à un rôle de projet) : le point garde la première valeur reçue, la seconde apparaît dans **Point de synchronisation › Conflits de synchronisation** avec les deux valeurs ; « Saisir… » (notes générales) ou « Prendre acte » règle le conflit et les deux postes retrouvent la même valeur à la synchronisation suivante. Vérifié sous Linux, deux instances d'une même machine.
