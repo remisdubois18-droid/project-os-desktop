@@ -26,6 +26,7 @@ Réponds par un document `docs/conception/CODE_PAR_DEFAUT_EQUIPE_2026-10-27.md` 
 ## Journal
 
 2026-10-27 — Fiche écrite par ORCH (moment A/B) d'après D-50.
+2026-10-27 — Lecture du code d'authentification (access, coffre, team-setup, e2e) à la tête `3524984e` ; document `docs/conception/CODE_PAR_DEFAUT_EQUIPE_2026-10-27.md` écrit (état réel, règle, effets, 3 tranches 6–10 $ [H], relecture adversariale, décisions O1 à O7). Aucun code, aucun essai lancé.
 
 ## Demandes au coordinateur
 
