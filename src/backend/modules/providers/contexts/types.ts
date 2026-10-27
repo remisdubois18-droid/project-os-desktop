@@ -5,8 +5,8 @@
  * les contrôles et les filtres du compte appelant, et est **notée** sans contenu (`{ method, params }`) pour être relue
  * après la réponse (T1, T2) et à la relecture des réponses gardées (T6).
  *
- * Bouchons en T0 : aucun constructeur n'assemble rien ; ils répondent `UNSUPPORTED` (moteurs T1 pour le Projet, T2 pour
- * l'Administration).
+ * T0 : bouchons (`UNSUPPORTED`). T1b : le constructeur du Projet assemble le contexte (`contexts/project.ts`) ; celui de
+ * l'Administration reste un bouchon jusqu'à T2.
  */
 import type { AskInput } from '../../../../core/contracts/api/providers';
 import type { AskAssistantKind, DataKind } from '../../../../core/providers';
@@ -34,6 +34,12 @@ export interface AskContext {
   /** Genres de données que le contexte contient (relus contre l'accord avant tout réseau). */
   kinds: DataKind[];
   entries: ContextEntry[];
+  /** Texte exact envoyé comme message de l'utilisateur (instructions, données entre balises, question). */
+  text: string;
+  /** Mentions fixes montrées à l'aperçu. */
+  notices: string[];
+  /** Mention à rendre aussi dans la réponse ; `null` si le contexte est complet. */
+  partialNotice: string | null;
   /** Éléments envoyés, par type (ou par méthode), et leur nombre. */
   sent: { label: string; count: number }[];
   /** Éléments non envoyés (bornes : type et nombre ; droit manquant : nom seul, nombre nul) ; même union que `AskPreview.notSent`. */
@@ -47,5 +53,6 @@ export type ContextCall = (method: string, params: unknown) => Promise<unknown>;
 /** Constructeur de contexte d'un assistant. */
 export interface ContextBuilder {
   assistant: AskAssistantKind;
-  build(input: AskInput, call: ContextCall): Promise<AskContext>;
+  /** `options.token` : jeton du délimiteur d'un aperçu, repris à l'envoi pour que le corps envoyé soit celui de l'aperçu. */
+  build(input: AskInput, call: ContextCall, options?: { token?: string }): Promise<AskContext>;
 }
