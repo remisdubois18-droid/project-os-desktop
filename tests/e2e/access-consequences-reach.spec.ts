@@ -10,7 +10,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { join, resolve } from 'node:path';
 import { buildSync } from 'esbuild';
-import { ensureTestVault, launch, sandbox, shot, passerEnEquipe } from './app';
+import { ensureTestVault, launch, sandbox, shot, passerEnEquipe, prendreCompte, creerCompte } from './app';
 
 const BOOTSTRAP = 'jeton-amorcage-e2e-l34-0123456789';
 const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
@@ -86,8 +86,7 @@ async function enableTeam(page: Page) {
 
 async function createAccount(page: Page, name: string) {
   await page.getByRole('tab', { name: 'Comptes' }).click();
-  await page.getByLabel('Nouveau compte').fill(name);
-  await page.getByRole('button', { name: 'Créer le compte' }).click();
+  await creerCompte(page, name);
   await expect(page.getByRole('table', { name: 'Comptes' })).toContainText(name);
 }
 
@@ -227,11 +226,8 @@ test('invitations listées chez l’invité après remise par le point (second p
     await expect
       .poll(async () => (await invoke<unknown[]>(pageB, 'meetings.listInvited', {})).length, { timeout: 30_000 })
       .toBe(1);
-    const status = await invoke<{ selectableAccounts: { id: string; name: string }[] }>(pageB, 'access.status');
     // Code par défaut en équipe (D-50) : ce poste exige un code par compte ; le compte pose le sien (coffre de test) avant de se choisir.
-    const accountId = status.selectableAccounts.find((a) => a.name === 'Léa')!.id;
-    await invoke(pageB, 'access.setAccountCode', { accountId, secret: 'code-lea' });
-    await invoke(pageB, 'access.selectAccount', { accountId, secret: 'code-lea' });
+    await prendreCompte(pageB, 'Léa', 'code-lea');
     await nav(pageB, 'Membres et rôles');
     // L'invitation remise par le point est listée chez Léa : titre, type, date et projet de la copie (Q-15 : le nom
     // du projet fait partie du document invité — c'est sa donnée, pas un masquage levé). Lecture seule annoncée.

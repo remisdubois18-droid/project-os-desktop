@@ -22,6 +22,8 @@ import {
   REMOVAL_KEEP,
   REMOVAL_REASON_LABEL,
   REMOVAL_SUBMIT,
+  FIRST_CODE_MIN,
+  FIRST_CODE_TOO_SHORT,
   REMOVAL_TITLE,
   catchUpState,
   codeStateUnknown,
@@ -249,7 +251,7 @@ export function EnableTeamDialog({ onClose, onDone }: { onClose: () => void; onD
   };
   const footerAction =
     plan === 'code' ? (
-      <Button variant="primary" disabled={busy || !code || code.length < 4 || code !== code2} onClick={() => void submit()}>
+      <Button variant="primary" disabled={busy || !code || code.length < FIRST_CODE_MIN || code !== code2} onClick={() => void submit()}>
         Passer en équipe
       </Button>
     ) : derogation ? (
@@ -303,8 +305,8 @@ export function EnableTeamDialog({ onClose, onDone }: { onClose: () => void; onD
             label="Code de votre compte"
             htmlFor={`${id}-code`}
             required
-            hint="4 caractères au moins. Conservé comme empreinte dans le coffre de ce poste (jamais dans l’espace) ; demandé quand vous choisirez ce compte ici."
-            error={problem === '4 caractères au moins.' ? problem : undefined}
+            hint={`${FIRST_CODE_MIN} caractères au moins. Conservé comme empreinte dans le coffre de ce poste (jamais dans l’espace) ; demandé quand vous choisirez ce compte ici.`}
+            error={problem === FIRST_CODE_TOO_SHORT ? problem : undefined}
           >
             <input id={`${id}-code`} type="password" autoComplete="off" value={code} onChange={(e) => setCode(e.target.value)} />
           </FormField>
@@ -386,7 +388,7 @@ export function OwnCodeDialog({ account, onClose, onDone }: { account: { id: str
           <Button onClick={onClose}>Annuler</Button>
           <Button
             variant="primary"
-            disabled={busy || code.length < 4 || code !== code2}
+            disabled={busy || code.length < FIRST_CODE_MIN || code !== code2}
             onClick={async () => {
               setBusy(true);
               setError(null);
@@ -407,7 +409,7 @@ export function OwnCodeDialog({ account, onClose, onDone }: { account: { id: str
     >
       <ErrorBanner error={error} />
       <p>Il est conservé comme empreinte dans le coffre de ce poste (jamais dans l’espace) et demandé quand vous choisirez ce compte ici.</p>
-      <FormField label="Nouveau code (4 caractères au moins)" htmlFor={`${id}-code`} required error={problem === '4 caractères au moins.' ? problem : undefined}>
+      <FormField label={`Nouveau code (${FIRST_CODE_MIN} caractères au moins)`} htmlFor={`${id}-code`} required error={problem === FIRST_CODE_TOO_SHORT ? problem : undefined}>
         <input id={`${id}-code`} type="password" autoComplete="off" value={code} onChange={(e) => setCode(e.target.value)} data-autofocus />
       </FormField>
       <FormField label="Confirmer le code" htmlFor={`${id}-code2`} required error={problem === 'Les deux saisies ne correspondent pas.' ? problem : undefined}>

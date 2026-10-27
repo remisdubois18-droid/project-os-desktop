@@ -153,3 +153,43 @@ export async function passerEnEquipe(page: Page, options: { code?: string } = {}
   }
   await expect(page.getByRole('heading', { name: 'Espace d’équipe' })).toBeVisible();
 }
+
+/**
+ * Prise d'un compte d'équipe sur ce poste par le chemin réel du produit (C5, D-53) : `access.claimAccount` pose le premier
+ * code du compte (6 caractères au moins) et le choisit. Sans `invitationSecret`, le produit n'accepte que le jeton du point
+ * confirmé de ce poste (poste rejoint puis inscrit, titulaire du jeton = le compte pris) ; avec, la valeur d'invitation
+ * remise par un administrateur de ce poste (`access.issueInvitation`). Aucune règle n'est contournée : un refus du produit
+ * fait échouer le parcours d'essai.
+ */
+export async function prendreCompte(page: Page, nom: string, code: string, options: { invitationSecret?: string } = {}): Promise<string> {
+  return page.evaluate(
+    async ([accountName, secret, invitationSecret]) => {
+      const bridge = (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs;
+      const call = async <T>(method: string, params: unknown): Promise<T> => {
+        const r = await bridge.invoke(method as never, params as never);
+        if (!r.ok) throw new Error(`${method} → ${r.error.code} : ${r.error.message}`);
+        return r.data as T;
+      };
+      const status = await call<{ selectableAccounts: { id: string; name: string }[] }>('access.status', undefined);
+      const account = status.selectableAccounts.find((a) => a.name === accountName);
+      if (!account) throw new Error(`Compte « ${accountName} » introuvable parmi les comptes choisissables.`);
+      await call('access.claimAccount', invitationSecret === undefined ? { accountId: account.id, secret } : { accountId: account.id, secret, invitationSecret });
+      return account.id;
+    },
+    [nom, code, options.invitationSecret] as const,
+  );
+}
+
+/**
+ * Crée un compte depuis l'onglet « Comptes » (UC-36, C5b). La case « Remettre une invitation pour ce poste » est cochée par
+ * défaut (D-53) : cochée, elle ouvre le dialogue de l'invitation, qui n'est pas l'objet des parcours qui créent seulement un
+ * compte. Par défaut elle est donc décochée ici ; `invitation: true` la laisse cochée (le dialogue s'ouvre alors).
+ */
+export async function creerCompte(page: Page, nom: string, options: { invitation?: boolean } = {}): Promise<void> {
+  await page.getByLabel('Nouveau compte').fill(nom);
+  const inviter = page.getByLabel('Remettre une invitation pour ce poste');
+  await inviter.waitFor({ state: 'visible', timeout: 15_000 });
+  if (options.invitation) await inviter.check();
+  else await inviter.uncheck();
+  await page.getByRole('button', { name: 'Créer le compte' }).click();
+}
