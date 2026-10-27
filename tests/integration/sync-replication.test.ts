@@ -231,13 +231,13 @@ describe('journal d’opérations d’un poste inscrit (point 1)', () => {
     await a.call('sync.setToken', { token: (await a.call('sync.issueAccountToken', { accountId: camille.id, bootstrapToken: BOOT })).token });
     await a.call('sync.register');
 
-    // Méthode d'un module sans synchronisation déclarée : écrite ici, présentée « non synchronisée ».
-    // (`meetings.*` est déclaré depuis le lot L4.4, `portfolio.*` depuis la tranche T6 — le témoin est le module
-    // `documents`, non déclaré.)
+    // Méthode déclarée non synchronisée par son module : écrite ici, présentée « non synchronisée ».
+    // (`meetings.*` est déclaré depuis le lot L4.4, `portfolio.*` depuis la tranche T6, `documents` depuis DOC-1a — le témoin
+    // est la méthode des modèles de documents, que DOC-2 répliquera : `documents.addFromLibrary` reste « non captée ».)
     await a.call('documents.addFromLibrary', { libraryKey: 'generique.note' });
     let j = await a.call('sync.journal');
     expect(j.entries).toEqual([
-      expect.objectContaining({ method: 'documents.addFromLibrary', state: 'local', reason: 'undeclared', stateLabel: 'écrite localement, non synchronisée', reasonLabel: 'module sans synchronisation déclarée' }),
+      expect.objectContaining({ method: 'documents.addFromLibrary', state: 'local', reason: 'declared', stateLabel: 'écrite localement, non synchronisée', reasonLabel: 'méthode déclarée non synchronisée par son module' }),
     ]);
 
     // Choix du compte (poste) et refus (trace hors opération) : jamais dans le journal.

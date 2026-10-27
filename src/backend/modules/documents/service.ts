@@ -2208,8 +2208,17 @@ export class DocumentService {
       report: null,
       text,
       state: item.state,
-      note,
+      note: this.recordableNote(note),
     };
+  }
+
+  /**
+   * Note de version telle que l'opération « enregistrer » la porte (rognée, bornée à `DOCUMENT_RECORD_LIMITS.note`) : la
+   * ligne locale est écrite avec cette même valeur, pour qu'elle soit identique à l'octet sur tous les postes (C9).
+   */
+  private recordableNote(note: string | null): string | null {
+    const trimmed = note?.trim().slice(0, DOCUMENT_RECORD_LIMITS.note).trim();
+    return trimmed ? trimmed : null;
   }
 
   /**
@@ -2655,6 +2664,10 @@ export class DocumentService {
       const path = this.abs(r.relative_path);
       // Contrôle avant ouverture, aperçu ou export (`versionFile`) : octets relus, jamais une empreinte mémorisée.
       const check = this.checkFile(path, r, false);
+      // Version de plus de 128 Mio (D-SD-5) : la ligne est arrivée, jamais le fichier — il est resté sur le poste de son auteur.
+      if (check === 'missing' && Number(r.size) > CONTENT_MAX_BYTES) {
+        throw new PosError('NOT_FOUND', `Le fichier de la version ${r.version} (${Math.ceil(Number(r.size) / 1024 / 1024)} Mio) est trop volumineux pour être transmis entre les postes : il est resté sur le poste de ${r.created_by}.`, { path });
+      }
       if (check === 'missing' || check === 'unreadable') throw new PosError('NOT_FOUND', `Le fichier de la version ${r.version} est ${check === 'missing' ? 'introuvable' : 'illisible'} ${whereMissing(this.s.db)}.`, { path });
       if (check !== 'same') throw new PosError('WORKSPACE_INVALID', `Le fichier de la version ${r.version} a été altéré sur le disque : il ne correspond plus à son empreinte.`, { path });
       return { path, readOnly: true };
