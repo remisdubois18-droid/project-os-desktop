@@ -8,11 +8,36 @@ import type {
   ConnectorRowDecision,
   ConnectorRowKind,
   ConnectorRowStatus,
+  ConnectorSummary,
 } from '../../../core/contracts/api/connectors';
+import { SOURCE_REMOTE_KINDS } from '../../../core/contracts/api/connectors';
 
 export const SYNC_KIND_LABELS: Record<ConnectorKind, string> = { spreadsheet: 'Tableur d’échange (CSV ou Excel)', calendar: 'Agenda (ICS)' };
 
 export const SYNC_MASTER_LABELS: Record<ConnectorMaster, string> = { project: 'Project OS', file: 'Fichier' };
+
+/** Genre d'une connexion à un outil (source REST ou standard) : l'outil n'est lu qu'en lecture seule. */
+export const SOURCE_KIND_LABEL = 'Connexion à un outil (lecture seule)';
+
+/**
+ * Vocabulaire de la liste et de la fiche d'une connexion : celui d'un outil quand le transport est `webdav` et le genre
+ * une source (le test de `ConnectionForm.tsx` et `ConnectionAccess.tsx`), celui d'un fichier ou d'un agenda sinon.
+ */
+export function connectionFacts(c: Pick<ConnectorSummary, 'kind' | 'transport' | 'remote' | 'calendar' | 'spreadsheet'>) {
+  const isSource = c.transport === 'webdav' && (SOURCE_REMOTE_KINDS as readonly string[]).includes(c.remote?.kind ?? '');
+  const incoming = c.calendar?.direction === 'incoming';
+  return {
+    isSource,
+    genre: isSource ? SOURCE_KIND_LABEL : incoming ? 'Agenda entrant (ICS)' : SYNC_KIND_LABELS[c.kind],
+    columnHeader: isSource ? 'Donnée de l’outil' : 'Colonne du fichier',
+    master: (m: ConnectorMaster): string => (isSource && m === 'file' ? SOURCE_MASTER_LABEL : SYNC_MASTER_LABELS[m]),
+    idLegend: incoming
+      ? 'UID exact, fichier en lecture seule'
+      : isSource
+        ? 'identifiant de chaque enregistrement de l’outil'
+        : `colonne des références : « ${c.spreadsheet?.idColumn ?? ''} »`,
+  };
+}
 
 export const SYNC_STATUS_LABELS: Record<ConnectorRowStatus, string> = {
   update: 'À synchroniser',

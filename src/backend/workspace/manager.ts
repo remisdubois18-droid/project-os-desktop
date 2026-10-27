@@ -358,6 +358,13 @@ export class WorkspaceManager {
   }
 }
 
+/** Nom lisible d'un fichier de document manquant : sans identifiant de document ni préfixe de version interne (`v<N>-`). */
+export function expectedFileName(relative: string): string {
+  const parts = relative.split('/');
+  const name = parts[parts.length - 1] ?? relative;
+  return parts[parts.length - 2] === 'versions' ? name.replace(/^v\d+-/, '') : name;
+}
+
 /**
  * Dossier des documents proposé à l'ouverture (P4D) : rend le dossier retenu, ou `null` si l'espace contient déjà ses fichiers
  * (proposition ignorée, rien à régler). Garde-fou : « fichier de document absent » ne distingue pas « dossier partagé non
@@ -375,7 +382,7 @@ async function acceptProposedDocumentsFolder(db: Db, directory: string, proposed
   }
   const folder = await checkNewStationFolder(proposed, directory);
   if (!folderHoldsDocument(folder, missing)) {
-    throw new PosError('VALIDATION', `Ce dossier ne contient pas les documents de cet espace (fichier attendu : ${missing.slice(DOCUMENTS_FILES_PREFIX.length)}). Choisissez le dossier partagé où ils sont rangés. Rien n’a été réglé.`, { folder });
+    throw new PosError('VALIDATION', `Ce dossier ne contient pas les documents de cet espace (fichier attendu : ${expectedFileName(missing.slice(DOCUMENTS_FILES_PREFIX.length))}). Choisissez le dossier partagé où ils sont rangés. Rien n’a été réglé.`, { folder });
   }
   return folder;
 }
