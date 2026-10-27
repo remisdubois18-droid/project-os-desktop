@@ -1,27 +1,87 @@
 /**
- * Moteur des demandes aux assistants « Projet » et « Administration » (UC-41 ; fiche `assistants-projet-admin` v8).
+ * Moteur des demandes aux assistants « Projet » et « Administration » (UC-41 ; fiche `assistants-projet-admin` v14.2).
  *
- * **Bouchon de la tranche T0** : `providers.askPreview`, `providers.ask` et `providers.askRuns` répondent
- * `UNSUPPORTED`, sans rien lire, écrire ni envoyer. Le moteur vient avec T1 (Projet) et T2 (Administration), qui
- * remplacent ce bouchon **sans modifier `service.ts`** : ils passent par le registre des envois (`RunLedger` :
- * connexion, requête avec la clé liée à l'adresse, envoi, relecture de la connexion, épuration, traces), par les
- * constructeurs de contexte (`contexts/`), et prennent l'acteur dans le compte choisi (« Choisissez votre compte pour
- * utiliser l'assistant. » en équipe sans compte choisi).
+ * - **Projet** (tranche T1b) : `askPreview` montre l'aperçu exact (éléments, requête, mention fixe, coûts), `ask` envoie
+ *   par le registre des envois (`RunLedger` : connexion, requête avec la clé liée à l'adresse, envoi, relecture,
+ *   épuration, traces), lit la réponse par `readAnswer` et ne trace que des compteurs, `askRuns` liste les traces des
+ *   projets que le compte lit en entier. Aucun `assertWritable` : une demande ne modifie pas le projet. Le contexte est
+ *   assemblé côté serveur (`contexts/project.ts`) selon les droits du compte appelant.
+ * - **Administration** : bouchon `UNSUPPORTED` jusqu'à la tranche T2.
+ *
+ * Sécurité des envois : accord par assistant contrôlé avant tout réseau puis relu après la réponse ; corps envoyé =
+ * aperçu (le jeton du délimiteur de l'aperçu est repris à l'envoi, une seule fois) ; une seule demande en cours par
+ * compte et connexion ; connexion, accord, compte et lectures relus après la réponse (sinon trace seule) ; la clé ne
+ * sort jamais du registre (`spec` va tel quel à `send`) ; une trace ne garde que le texte fixe `kept`, jamais le message
+ * du fournisseur, la question ni la réponse.
  */
 import type { ApiMethod, ApiParams, ApiResult } from '../../../core/contracts/api';
 import type { AskInput, AskPreview, AskResult, AskRun, AskSendInput } from '../../../core/contracts/api/providers';
-import { PosError } from '../../../core/contracts/errors';
+import { PosError, errorMessages } from '../../../core/contracts/errors';
+import { newId } from '../../../core/domain/ids';
+import { ASK_ASSISTANTS, askTask, AssistantError, checkConsent, checkPreviewConsent, DATA_KIND_LABELS, type AskAssistantKind } from '../../../core/providers';
+import { checksumOf, sha256 } from '../../util/hash';
 import type { WorkspaceSession } from '../../workspace/session';
-import type { RunLedger } from './service';
+import { keptFailureText, readAnswer } from './answer';
+import { contextBuilder, type AskContext, type ContextCall } from './contexts';
+import { PROJECT_SYSTEM } from './contexts/project';
+import type { FailedRunBase, LedgerConnection, LedgerRequest, RunLedger } from './service';
 
-/** Message du bouchon (T0) : aucune donnée lue ni envoyée. */
+/** Message du bouchon (assistant Administration, T2) : aucune donnée lue ni envoyée. */
 export const ASK_UNAVAILABLE = 'Les assistants « Projet » et « Administration » ne sont pas encore disponibles dans cette version : rien n’a été lu ni envoyé.';
+export const ASK_PICK_ACCOUNT = 'Choisissez votre compte pour utiliser l’assistant.';
+export const ASK_IN_FLIGHT = 'Une demande est déjà en cours.';
+const CHANGED_SINCE_PREVIEW = 'Les données à envoyer ou le réglage ont changé depuis l’aperçu : rien n’a été envoyé. Revoyez l’aperçu puis confirmez.';
+const CONNECTION_CHANGED = 'La connexion a été modifiée ou désactivée pendant l’envoi : réponse reçue après l’arrêt de l’envoi, non conservée.';
+const CONSENT_LOST = 'L’accord sur les données envoyées a été retiré ou ne couvre plus cette demande pendant l’envoi : réponse reçue après l’arrêt de l’envoi, non conservée.';
+const ACCOUNT_CHANGED = 'Le compte de ce poste a changé pendant l’envoi : réponse reçue après l’arrêt de l’envoi, non conservée.';
+const READ_LOST = 'Un droit de lecture a été retiré pendant l’envoi : réponse reçue après l’arrêt de l’envoi, non conservée.';
+const NOT_KEPT = 'aucune réponse gardée';
+/** Un aperçu non confirmé est oublié au bout de ce délai (mémoire du serveur seulement). */
+const PREVIEW_TTL_MS = 15 * 60 * 1000;
+const PREVIEW_MAX = 50;
+const RUNS_MAX = 200;
 
 const unavailable = (): never => {
   throw new PosError('UNSUPPORTED', ASK_UNAVAILABLE);
 };
 
+type ProjectAsk = Extract<AskInput, { assistant: 'project' }>;
+type AskRunFilter = { projectId?: string | undefined; configId?: string | undefined; assistant?: string | undefined };
+
+/** Ligne de `provider_runs` d'une demande, avec le libellé de sa connexion. */
+interface AskRunRow {
+  id: string;
+  config_id: string;
+  config_label: string | null;
+  project_id: string | null;
+  assistant: string;
+  task: string;
+  at: string;
+  outcome: 'answered' | 'failed';
+  error_kind: string | null;
+  sent_chars: number;
+  warnings: string;
+}
+
+interface Actor {
+  /** Compte choisi (mode équipe) ; `null` hors équipe. */
+  accountId: string | null;
+}
+
+interface Prepared {
+  preview: AskPreview;
+  conn: LedgerConnection;
+  built: LedgerRequest;
+  context: AskContext;
+  token: string;
+}
+
 export class AskService {
+  /** Demandes en cours, par compte et connexion (une seule à la fois). */
+  readonly #inFlight = new Set<string>();
+  /** Jetons de délimiteur des aperçus faits, par empreinte (usage unique) : le corps envoyé est celui de l'aperçu. */
+  readonly #previews = new Map<string, { token: string; accountId: string | null; at: number }>();
+
   constructor(
     readonly session: WorkspaceSession,
     /** Registre des envois de `ProviderService` (seul accès aux connexions, aux clés et aux traces). */
@@ -30,15 +90,234 @@ export class AskService {
     readonly call: <M extends ApiMethod>(method: M, params: ApiParams<M>) => Promise<ApiResult<M>>,
   ) {}
 
+  /** Compte qui interroge : en équipe, le compte choisi sur ce poste (sinon refus, rien n'est lu). */
+  async #actor(): Promise<Actor> {
+    const status = await this.call('access.status', undefined as never);
+    if (!status.team) return { accountId: null };
+    if (!status.currentAccount) throw new PosError('FORBIDDEN', ASK_PICK_ACCOUNT);
+    return { accountId: status.currentAccount.id };
+  }
+
+  async #prepare(p: ProjectAsk, moment: 'preview' | 'run', token?: string): Promise<Prepared> {
+    const conn = this.ledger.connection(p.configId);
+    // Accord par assistant et par genre : avant toute lecture de donnée et avant la clé (T3).
+    if (moment === 'run') checkConsent(conn.consent, { assistant: 'project', task: p.task });
+    else checkPreviewConsent(conn.consent, { assistant: 'project', task: p.task });
+    const context = await contextBuilder('project').build(p, this.call as unknown as ContextCall, token ? { token } : undefined);
+    const built = this.ledger.chatRequest(conn, { system: PROJECT_SYSTEM, messages: [{ role: 'user', content: context.text }], maxTokens: conn.maxTokens });
+    const definition = ASK_ASSISTANTS.find((a) => a.kind === 'project')!;
+    const taskKinds = askTask(p.task)!.kinds;
+    const fingerprint = checksumOf({ config: [conn.configId, conn.rev], url: built.shown.url, body: built.shown.body, projectId: p.projectId, task: p.task });
+    const preview: AskPreview = {
+      config: { id: conn.configId, label: conn.label, providerLabel: conn.providerLabel, model: conn.model, destination: conn.destination, sendsOutside: conn.sendsOutside },
+      assistant: { kind: 'project', label: definition.label },
+      task: { key: p.task, label: askTask(p.task)!.label },
+      projectId: p.projectId,
+      dataKinds: taskKinds.map((key) => ({ key, label: DATA_KIND_LABELS[key] })),
+      sent: context.sent,
+      notSent: context.notSent,
+      notices: context.notices,
+      request: built.shown,
+      size: built.shown.body.length,
+      costs: conn.costs,
+      fingerprint,
+    };
+    return { preview, conn, built, context, token: context.text.match(/<donnees-([0-9A-Za-z]+)>/)?.[1] ?? '' };
+  }
+
   askPreview(_p: AskInput): Promise<AskPreview> {
-    return Promise.resolve().then(unavailable);
+    return this.#askPreview(_p);
   }
 
-  ask(_p: AskSendInput): Promise<AskResult> {
-    return Promise.resolve().then(unavailable);
+  async #askPreview(p: AskInput): Promise<AskPreview> {
+    if (p.assistant !== 'project') return unavailable();
+    const actor = await this.#actor();
+    const prepared = await this.#prepare(p, 'preview');
+    this.#remember(prepared.preview.fingerprint, prepared.token, actor);
+    return prepared.preview;
   }
 
-  askRuns(_p: { projectId?: string | undefined; configId?: string | undefined; assistant?: string | undefined }): AskRun[] {
-    return unavailable();
+  async ask(p: AskSendInput): Promise<AskResult> {
+    if (p.assistant !== 'project') return unavailable();
+    const actor = await this.#actor();
+    const key = `${actor.accountId ?? 'poste'}|${p.configId}`;
+    // Contrôle et prise sans attente entre les deux : deux envois simultanés ne passent jamais tous les deux (A12).
+    if (this.#inFlight.has(key)) throw new PosError('CONFLICT', ASK_IN_FLIGHT);
+    this.#inFlight.add(key);
+    try {
+      return await this.#send(p, actor);
+    } finally {
+      this.#inFlight.delete(key);
+    }
+  }
+
+  async #send(p: AskSendInput & ProjectAsk, actor: Actor): Promise<AskResult> {
+    const token = this.#recall(p.fingerprint, actor);
+    // Les refus d'accord et de droits passent avant le constat d'un aperçu inconnu : leur message dit quoi faire.
+    const prepared = await this.#prepare(p, 'run', token ?? undefined);
+    if (!token || prepared.preview.fingerprint !== p.fingerprint) throw new PosError('CONFLICT', CHANGED_SINCE_PREVIEW);
+    const { preview, conn, built, context } = prepared;
+    const body = built.shown.body;
+    const runId = newId();
+    const base: FailedRunBase = {
+      id: runId,
+      config_id: conn.configId,
+      project_id: p.projectId,
+      assistant: 'project',
+      task: p.task,
+      account_id: this.session.actor.id,
+      by_name: this.session.actor.name,
+      destination: conn.destination,
+      model: conn.model,
+      sent_chars: body.length,
+      sent_sha256: sha256(body),
+      usage: null,
+      labels: { assistant: preview.assistant.label, config: conn.label, nothingKept: NOT_KEPT },
+    };
+    const fail = (raw: AssistantError, usage: string | null = null): AskResult => {
+      const { shown } = this.ledger.recordFailedRun({ ...base, usage }, raw);
+      return { run: this.#runById(runId), answer: null, error: shown, warnings: [] };
+    };
+
+    let reply: Awaited<ReturnType<RunLedger['send']>>;
+    try {
+      reply = await this.ledger.send(conn, built.spec);
+    } catch (e) {
+      // Une erreur que le registre ne classe pas : seul un texte fixe est gardé (jamais son message).
+      return fail(e instanceof AssistantError ? e : new AssistantError('network', errorMessages(e).join(' '), null, keptFailureText(e)));
+    }
+    const usage = JSON.stringify(reply.usage);
+
+    // Relectures après la réponse : connexion, accord, compte, lectures notées. Sinon : trace seule.
+    if (!this.ledger.unchanged(conn)) return fail(new AssistantError('bad_request', CONNECTION_CHANGED), usage);
+    try {
+      checkConsent(this.ledger.connection(conn.configId).consent, { assistant: 'project', task: p.task });
+    } catch {
+      return fail(new AssistantError('bad_request', CONSENT_LOST), usage);
+    }
+    try {
+      if ((await this.#actor()).accountId !== actor.accountId) return fail(new AssistantError('bad_request', ACCOUNT_CHANGED), usage);
+    } catch {
+      return fail(new AssistantError('bad_request', ACCOUNT_CHANGED), usage);
+    }
+    try {
+      for (const r of context.reads) await (this.call as (m: string, params: unknown) => Promise<unknown>)(r.method, r.params);
+    } catch {
+      return fail(new AssistantError('bad_request', READ_LOST), usage);
+    }
+
+    const read = readAnswer(reply.text, { entries: context.entries, partialNotice: context.partialNotice });
+    if (!read.ok) return fail(read.error, usage);
+    const { answer } = read;
+    this.ledger.insertRun({
+      ...base,
+      at: this.session.now(),
+      outcome: 'answered',
+      error: null,
+      error_kind: null,
+      proposal_ids: '[]',
+      warnings: JSON.stringify(answer.warnings),
+      usage,
+    });
+    return {
+      run: this.#runById(runId),
+      answer: { text: answer.text, sources: answer.sources, notices: answer.notices },
+      error: null,
+      warnings: answer.warnings,
+    };
+  }
+
+  /** Traces des demandes, sans contenu : projets que le compte lit en entier (relu à chaque appel) et Administration. */
+  async askRuns(p: AskRunFilter): Promise<AskRun[]> {
+    await this.#actor();
+    const where = ['r.task IS NOT NULL'];
+    const args: unknown[] = [];
+    if (p.configId) {
+      where.push('r.config_id = ?');
+      args.push(p.configId);
+    }
+    if (p.assistant) {
+      where.push('r.assistant = ?');
+      args.push(p.assistant);
+    }
+    if (p.projectId) {
+      where.push('r.project_id = ?');
+      args.push(p.projectId);
+    }
+    const rows = this.session.db.all<AskRunRow>(
+      `SELECT r.id, r.config_id, c.label AS config_label, r.project_id, r.assistant, r.task, r.at, r.outcome, r.error_kind, r.sent_chars, r.warnings
+       FROM provider_runs r LEFT JOIN provider_configs c ON c.id = r.config_id
+       WHERE ${where.join(' AND ')} ORDER BY r.at DESC, r.rowid DESC`,
+      ...args,
+    );
+    // Lecture du projet entier exigée (une fois par projet) ; un projet disparu ou illisible n'est pas listé.
+    const readable = new Map<string, boolean>();
+    const mayRead = async (projectId: string): Promise<boolean> => {
+      if (!readable.has(projectId)) {
+        let ok = false;
+        try {
+          ok = !(await this.call('projects.get', { id: projectId })).project.copy;
+        } catch {
+          ok = false;
+        }
+        readable.set(projectId, ok);
+      }
+      return readable.get(projectId)!;
+    };
+    if (p.projectId && !(await mayRead(p.projectId))) throw new PosError('FORBIDDEN', 'Vous ne pouvez pas lire ce projet en entier : ses demandes à l’assistant ne sont pas affichées.');
+    const out: AskRun[] = [];
+    for (const row of rows) {
+      if (row.project_id !== null && !(await mayRead(row.project_id))) continue;
+      out.push(this.#view(row));
+      if (out.length >= RUNS_MAX) break;
+    }
+    return out;
+  }
+
+  #runById(id: string): AskRun {
+    const row = this.session.db.get<AskRunRow>(
+      `SELECT r.id, r.config_id, c.label AS config_label, r.project_id, r.assistant, r.task, r.at, r.outcome, r.error_kind, r.sent_chars, r.warnings
+       FROM provider_runs r LEFT JOIN provider_configs c ON c.id = r.config_id WHERE r.id = ?`,
+      id,
+    );
+    if (!row) throw new PosError('NOT_FOUND', 'Trace introuvable.');
+    return this.#view(row);
+  }
+
+  #view(row: AskRunRow): AskRun {
+    let warnings = 0;
+    try {
+      const parsed: unknown = JSON.parse(row.warnings);
+      warnings = Array.isArray(parsed) ? parsed.length : 0;
+    } catch {
+      warnings = 0;
+    }
+    return {
+      id: row.id,
+      configId: row.config_id,
+      configLabel: row.config_label ?? '',
+      projectId: row.project_id,
+      assistant: row.assistant as AskAssistantKind,
+      task: row.task as AskRun['task'],
+      at: row.at,
+      outcome: row.outcome,
+      errorKind: row.error_kind as AskRun['errorKind'],
+      counts: { sentChars: row.sent_chars, warnings, proposals: 0 },
+    };
+  }
+
+  #remember(fingerprint: string, token: string, actor: Actor): void {
+    const now = Date.now();
+    for (const [k, v] of this.#previews) if (now - v.at > PREVIEW_TTL_MS) this.#previews.delete(k);
+    while (this.#previews.size >= PREVIEW_MAX) this.#previews.delete(this.#previews.keys().next().value!);
+    this.#previews.set(fingerprint, { token, accountId: actor.accountId, at: now });
+  }
+
+  /** Jeton de l'aperçu confirmé (usage unique) ; `null` si inconnu, expiré ou fait par un autre compte. */
+  #recall(fingerprint: string, actor: Actor): string | null {
+    const kept = this.#previews.get(fingerprint);
+    this.#previews.delete(fingerprint);
+    if (!kept || Date.now() - kept.at > PREVIEW_TTL_MS || kept.accountId !== actor.accountId) return null;
+    return kept.token;
   }
 }
