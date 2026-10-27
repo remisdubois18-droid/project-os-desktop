@@ -21,3 +21,45 @@ Les preuves du lot sont conservées dans `resolution-fonc002-fonc004-2026-10-13/
 Le composant testé vient du lot ENGINE `0de8c738` : moteur `onenote_parser` 2.0.0, révision `fa4d7a044324af3bfe68727704a9789a08b36a3c`, manifeste SHA-256 `431ccfeece3697eba6843a65610972b3054d547d74240c9b6e87ca82ef3a25a5`, binaire SHA-256 `c99c7eb8d652559533d69d536e4d47ab3641e51c3e400131aef090852029b875`. Windows reste indisponible jusqu'à qualification propre ; le packaging final et les compteurs de formats relèvent de COORD.
 
 Recette du paquet : `paquet-linux-one-xlsb-2` et `revue-paquet-one-xlsb-addendum-2.md` prouvent le statut disponible, les pages, pertes, refus, original, index et redémarrage avec `app.isPackaged=true`. Certains glyphes CJK/emoji ne sont pas rendus dans cette recette alors que données, texte DOM et index restent exacts ; la cause visuelle précise n’est pas établie. Cette limite ne devient pas une qualification de rendu Microsoft/Windows.
+
+## Windows : lecteur WebAssembly sans import (tranche W3b, décision D-57)
+
+**Statut : construit et qualifié sous Linux (module et hôte), non exécuté sous Windows.** Le lecteur reste inactif sous
+Windows dans le produit : la levée de l'inactivité relève de la tranche W3d, après la recette hébergée. Aucun essai n'a été
+exécuté sous Windows ; rien ici ne qualifie Windows.
+
+**Ce que le confinement est, sans l'édulcorer.** Sous Windows, le lecteur est un module WebAssembly exécuté dans un processus
+Node séparé. **Le moteur d'exécution WebAssembly n'est pas une frontière du système d'exploitation** : un défaut du moteur
+(V8) serait une évasion, et la sécurité du moteur suit celle de la version d'Electron livrée. Ce niveau est accepté par le
+propriétaire pour ONE sous Windows (D-57) ; il est **plus faible** que celui de Linux (espaces de noms Bubblewrap). Ce que le
+confinement apporte réellement :
+
+- **le module ne déclare aucun import** (il ne peut appeler ni fichier, ni réseau, ni horloge, ni processus : il n'a aucune
+  fonction hôte) ; la liste d'imports et le plafond de mémoire sont lus dans l'en-tête du module **avant toute instanciation**,
+  puis revérifiés par le processus hôte ; l'objet d'import fourni à l'instanciation est vide ;
+- **plafond de mémoire écrit dans le module** : 512 Mio (mémoire maximale de 8 192 pages, `--max-memory` du lien) ; un dépassement
+  arrête le module (piège), qui est un échec fermé. Ce plafond ne compte ni le code, ni la pile du moteur, ni le processus Node ;
+- **plafond de temps tenu par l'hôte, pas par le module** : 8 s, au-delà desquelles le processus hôte est tué avec son arbre ;
+  il n'y a pas de quota de CPU comparable à celui de Linux ;
+- **processus séparé** (jamais le processus principal ni un fil de celui-ci), **détruit après chaque lecture**, lancé avec le
+  modèle de permissions de Node (lecture du seul dossier privé, ni écriture, ni processus enfant, ni fil, ni module natif) ;
+- **entrée bornée** : 16 Mio, et 16 Mio + 1 octet est refusé (`INPUT_LIMIT`) ; sortie bornée à 8 Mio ;
+- **aucun repli non confiné** : module absent, altéré, avec un import, sans plafond de mémoire, ou qui piège à la sonde →
+  statut `COMPONENT_*` / `LIMITS_UNAVAILABLE` / `PROBE_FAILED`, jamais une lecture sans ces plafonds.
+
+La décision 11A (Bubblewrap obligatoire, sans repli) **reste vraie et limitée à Linux** ; D-57 est une décision distincte pour
+Windows. Le module n'utilise pas WASI : l'hôte WASI de Node a planté (SIGSEGV) dès 8 Mio d'entrée dans l'essai de conception ;
+l'hôte écrit lui-même la section dans la mémoire du module.
+
+**Parité avec le lecteur Linux qualifié (D-57 : exigée).** La cause d'écart constatée à la conception était la largeur de
+pointeur : `FileNodeChunkReference::data_location()`/`data_size()` (`stp_value as usize`, `cb_value as usize`, et les
+accesseurs de `FileChunkReference64`/`64x32`) tronquaient des valeurs de 64 bits en 32 bits, si bien que le module acceptait
+des fichiers malformés que le natif refuse. Le correctif est un patch du parseur, `scripts/components/one/patches/pointer-width-conversions.patch`
+(MPL-2.0, publié avec les sources, appliqué au build avec contrôle des empreintes avant/après). Sur 12 000 mutants déterministes
+(graines 123456789 et 987654321), le module sans le patch s'écartait du natif sur 89 ; avec le patch, **0 écart** (même sortie
+octet pour octet, donc même code d'erreur) ; le natif patché rend les mêmes résultats que le natif d'origine sur 14 007 entrées.
+
+Reproduire : `node scripts/one/prepare-wasm.mjs --rustc <rustc 1.90.0>` (seul accès réseau, archive épinglée dans
+`scripts/one/wasm-toolchain.json`), puis `node scripts/one/build.mjs --target wasm --cargo … --rustc …` (hors ligne) vers
+`build/one/win32-x64` ; `npx vitest run tests/unit/one-wasm-component.test.ts tests/unit/one-wasm-parity.test.ts`.
+Mesures et limites de cette tranche : `docs/chantiers/ONE-W3B-WASM.md`.

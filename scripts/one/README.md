@@ -68,3 +68,14 @@ processus ou une sortie incomplète est un échec, jamais un aperçu partiel.
 Voir `scripts/components/one/README.md`. Le manifeste préparé inventorie binaire,
 sonde, attendus, notices, archives des sources effectives, graphe Cargo et patch.
 Il n'accorde aucune exception MPL aux autres composants du produit.
+
+## Variante WebAssembly (Windows, décision D-57)
+
+`node scripts/one/prepare-wasm.mjs --rustc <rustc 1.90.0>` installe le composant `rust-std` de `wasm32-unknown-unknown` épinglé
+par `wasm-toolchain.json` (URL officielle, taille et SHA-256 vérifiées ; seul accès réseau de cette voie). Puis
+`node scripts/one/build.mjs --target wasm --cargo … --rustc …` (hors ligne) produit `build/one/win32-x64/project-os-one.wasm` :
+bibliothèque `cdylib` sans aucun import (`wasm/`), mêmes sources de lecture que le binaire natif (`src/reader.rs`), plafond de
+mémoire de 512 Mio écrit au lien (`--max-memory`), correctif de parité du parseur appliqué au build par `apply-patch.mjs`.
+Le build instancie le module, vérifie l'absence d'import, le plafond de mémoire et la sonde réelle. Le module est lu par l'hôte
+`src/backend/util/one-wasm-host.ts`. `fuzz-corpus.mjs` recrée le corpus de mutants déterministe des essais de parité.
+Le moteur WebAssembly n'est pas une frontière du système d'exploitation (`docs/formats/LECTEUR_ONE.md`, « Windows »).
