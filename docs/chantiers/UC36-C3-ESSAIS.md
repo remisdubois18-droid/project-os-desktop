@@ -25,10 +25,17 @@ Preuve : sorties réelles citées ; `npm run typecheck` ; lint des frontières ;
 ## Journal
 
 2026-10-27 — Fiche écrite par ORCH (moment A/B) d'après la conception CONC-UC36 et le retour de C1.
+2026-10-27 — Départ vérifié : `claude/uc36-c3-essais` = `claude/scr-integration` = `f81c718aea5815257c5e89898ba160c72dbf7271` (C1 intégré).
+2026-10-27 — Premier passage (avant toute modification) : 5 fichiers d'intégration rouges (10 essais, tous « Ce poste exige un code par compte ») ; 5 parcours qualité sur 9 rouges (même cause).
+2026-10-27 — Option `codeRequirement: 'off'` ajoutée aux 5 constructions directes rouges + la fixture de qualification Windows ; `choisirCompte` (aides qualité) : coffre utilisable + pose du premier code + choix avec le code, sans dérogation ; 4 spec qualité adaptés.
+2026-10-27 — Rejeu : les 5 fichiers d'intégration verts sauf 1 essai déjà rouge à la tête (hors sujet) ; 9 parcours qualité + `point-sur-ce-poste` verts.
 
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+1. **Essais rouges déjà à la tête, sans lien avec le code par défaut** (non touchés, aucune adaptation possible dans mes fichiers) : `capture-precablage` « N5 » et `tests/unit/sync-fichiers-objets` (module documents : `uncapturedMethods`/dossier propre au poste déclarés, essai qui attend `undefined`) ; `tests/unit/presets-sans-assistant` (3 essais, `providers.answers` dans les lectures accordées) ; `documents-one` (4) et `formats-pieces` ONE, `formats-matrix` (lecteur OneNote facultatif absent ici). À router vers leurs responsables (documents, assistant, formats).
+2. **`tests/e2e/team-setup.spec.ts:440`** (Demande 3 de C1) : hors fichiers attribués, e2e de C2 ; non rejoué ici.
+3. **Fixture `tests/fixtures/extensions/windows-qualification/cases.ts`** : option `codeRequirement: 'off'` ajoutée (elle choisit un compte avec un vrai gestionnaire de coffre) ; **non rejouée** (qualification Windows/Electron) : à confirmer par le rejeu de la recette Windows.
+4. **Parcours qualité sans coffre** : `droits-interface`, `droits-balayage`, `sauvegarde-equipe` utilisent `launch` (pas de coffre) : ils passent sans changement grâce à la dérogation automatique de C1 (poste sans coffre) ; ils n'exercent donc pas le chemin « code posé ». Laissés tels quels (non rouges).
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 
