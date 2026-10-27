@@ -11,7 +11,8 @@ import { ProposalCard } from './AssistantsTab';
 export function MeetingProposalsPanel({ ctx }: { ctx: MeetingPanelContext }) {
   const projectId = ctx.project.project.id;
   const proposals = useQuery(() => assistantsReads.proposals(projectId), [projectId], (n) => n.some((x) => x.entityKind === 'proposal' || x.entityKind === 'provider_run'));
-  const pending = (proposals.data ?? []).filter((p) => p.sourceId === ctx.meetingId && p.status === 'pending');
+  const allPending = (proposals.data ?? []).filter((p) => p.status === 'pending');
+  const pending = allPending.filter((p) => p.sourceId === ctx.meetingId);
   if (!pending.length) return null;
   return (
     <section className="card" aria-label="Propositions des assistants pour cette réunion" data-meeting-proposals={ctx.meetingId}>
@@ -19,7 +20,7 @@ export function MeetingProposalsPanel({ ctx }: { ctx: MeetingPanelContext }) {
       <p className="small muted">Issues d’une transcription ou d’un compte rendu de cette réunion ; rien n’est créé sans votre validation.</p>
       <ul className="providers-proposals">
         {pending.map((p) => (
-          <ProposalCard key={p.id} p={p} ctx={ctx.project} onDone={() => proposals.reload()} />
+          <ProposalCard key={p.id} p={p} ctx={ctx.project} pending={allPending} onDone={() => proposals.reload()} />
         ))}
       </ul>
     </section>

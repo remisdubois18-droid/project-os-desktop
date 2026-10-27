@@ -30,7 +30,8 @@ Preuve : essais d'écran (`tests/unit-web/`, sans import de `src/backend/`) écr
 
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+- `src/renderer/features/providers/reads.ts` (non attribué) : `assistantsReads.proposals` ne lit que les propositions `sourceKind: 'ai'`. Les alertes de doublon des écrans de l'assistant ne comparent donc une proposition qu'aux objets du projet et aux autres propositions d'assistant en attente, pas aux propositions saisies depuis une réunion. À élargir par le responsable du fichier si le propriétaire le veut.
+- `tests/e2e/providers.spec.ts` (non attribué) : le parcours « alerte → J'ai vérifié : accepter » n'a pas d'e2e (les deux e2e de l'assistant ne couvrent que le cas sans alerte, resté à un clic). À ajouter par le responsable du fichier.
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 
@@ -41,3 +42,4 @@ Preuve : essais d'écran (`tests/unit-web/`, sans import de `src/backend/`) écr
 - Si tu dépasses 1,5 fois l'estimation de coût ou si une décision manque : arrête, commit, pousse, écris l'état en tête de la fiche. Ne devine pas une règle métier.
 - Pas de pull request. Pousse sur ta branche. Rends : UC couverts, fichiers modifiés, commandes exécutées et résultats, limites, points ouverts (CLAUDE.md « Restitution »).
 - Le journal de cette fiche reçoit une ligne par étape.
+2026-10-27 — CORR-UC34-ALERTES : alertes calculées côté écran avec `proposalAlerts` du noyau (même fonction que la réunion, sur les objets du projet déjà chargés et les propositions en attente) et affichées par `AlertList` de la réunion ; `ValidationControls` : sans alerte « Valider » = un clic, avec alerte « Valider » ouvre « J'ai vérifié : accepter » (note de décision « Acceptée après vérification de N alerte(s) »). Aucun nouveau fichier de composant, aucun contrat modifié. Essais `assistants-validation-alertes.test.ts` : 4 rouges puis 4 verts. Typecheck des deux projets propre ; e2e `providers` et `providers-meeting-source` verts en deux passes. Limite : voir Demandes.
