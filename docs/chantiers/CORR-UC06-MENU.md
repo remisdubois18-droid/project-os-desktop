@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/corr-uc06-menu` (depuis `claude/scr-integration`, tête réelle au démarrage)
 - **UC** : UC-06
-- **État** : lancé le 2026-10-27 par ORCH (vague 34, correction des défauts de la revue d'écrans V11c et de la passe qualité V11q)
+- **État** : corrigé et poussé le 2026-10-27 (défauts 9, 10 et 11 en partie ; voir « Demandes au coordinateur ») — lancé par ORCH (vague 34, correction des défauts de la revue d'écrans V11c et de la passe qualité V11q)
 - **Estimation** [H] : 1,5 à 3 $
 
 ## Mission
@@ -28,9 +28,14 @@ La revue V11c (profil Redmine piloté de bout en bout) a relevé, dans l'assista
 
 2026-10-27 — Fiche écrite par ORCH (moment A/B) d'après `docs/revue/VERIFICATION_V11C_2026-10-27.md` et `VERIFICATION_V11Q1_2026-10-27.md`.
 
+2026-10-27 — Essai `tests/unit-web/import-profil-neutre.test.ts` écrit d'abord, 4 échecs constatés ; menu neutre « — Choisir un outil — » (valeur vide, « Appliquer le profil » inactif tant qu'aucun outil n'est choisi) ; texte d'explication scindé en trois paragraphes lisibles (taille normale pour la consigne) ; aperçu : « Détails » à la ligne et colonnes moins larges, libellé « Mettre à jour (rien à modifier) » pour une ligne inchangée. e2e `imports-profils` (3) et `imports` (4) verts en deux passes ; pilote `pilote-20-import` relancé, captures 01-1, 02, 03, 05, 08 relues (non commitées).
+Lecture du code (défaut 10, décision) : `plan.ts` propose « update » pour toute ligne rapprochée ; sans changement de valeur le statut devient « Inchangée » et rien n'est écrit (résultat `unchanged`). L'action réelle est donc bien « aucune écriture » : défaut d'affichage seulement, corrigé par le libellé.
+
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+- **Aperçu du second export (`uc06-08`)** : « Détails » reste coupé à droite (défilement horizontal) : la largeur totale du tableau dépend de `imports.css` (`min-width` des colonnes, `select { width: auto }`), hors attribution. Sur le premier export, « Détails » est lisible en entier. À traiter par le responsable de `imports.css` (réduire `.imports-preview .imports-col-*` ou passer le tableau en retour à la ligne).
+- **Défaut 11, 2e partie** (« Priorité » = « Ne pas importer » avec « Proposé : Priorité » sous le menu) : c'est le tableau des correspondances de `ImportWizard.tsx` (étape 2), hors du périmètre attribué (aperçu seulement) ; non modifié. Le fait est exact (le profil Redmine ne reconnaît pas « Priorité » comme destination, la suggestion générique la propose) mais la présentation prête à confusion.
+- Défaut 12 (boutons « Annuler ce lot… » grisés) : hors mission, non traité.
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 
