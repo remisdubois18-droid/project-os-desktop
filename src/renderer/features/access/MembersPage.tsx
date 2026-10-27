@@ -14,6 +14,8 @@ import { PermissionsTable } from './PermissionsTable';
 import { NewRoleDialog, RoleEditor, permissionLabel, type Catalog } from './RoleEditor';
 import { CodeRequirementPanel, EnableTeamDialog } from './CodeDefaut';
 import { FORGOTTEN_CODE_TEXT } from './code-defaut';
+import { INVITE_ON_CREATE_DEFAULT, canRevokeInvitation, invitationStatusText } from './code-invitation';
+import { ClaimAccountDialog, InviteDialog } from './Invitation';
 import './access.css';
 
 type TabKey = 'mine' | 'accounts' | 'roles' | 'assignments' | 'preview';
@@ -84,40 +86,21 @@ function useWait(): { waitUntil: number; arm: (ms: number) => void } {
   return { waitUntil, arm };
 }
 
-/** Dialogue de l'épreuve de sélection : code attendu (`enter`) ou première pose sous politique (`setup`). */
-function SelectCodeDialog({
-  account,
-  mode,
-  onClose,
-  onDone,
-}: {
-  account: { id: string; name: string };
-  mode: 'enter' | 'setup';
-  onClose: () => void;
-  onDone: () => void;
-}) {
+/**
+ * Dialogue de l'épreuve de sélection : le code du compte est attendu. Un compte sans code ne se prend plus ici (fin du
+ * « premier arrivé », C5) : il se prend avec une invitation (`ClaimAccountDialog`).
+ */
+function SelectCodeDialog({ account, onClose, onDone }: { account: { id: string; name: string }; onClose: () => void; onDone: () => void }) {
   const id = useId();
   const action = useAction();
   const { waitUntil, arm } = useWait();
   const [submitting, setSubmitting] = useState(false);
   const [code, setCode] = useState('');
-  const [code2, setCode2] = useState('');
   const [fieldError, setFieldError] = useState<string | null>(null);
   const submit = async () => {
     setFieldError(null);
     setSubmitting(true);
     try {
-      if (mode === 'setup') {
-        if (code.length < 4) {
-          setFieldError('4 caractères au moins.');
-          return;
-        }
-        if (code !== code2) {
-          setFieldError('Les deux saisies ne correspondent pas.');
-          return;
-        }
-        await call('access.setAccountCode', { accountId: account.id, secret: code });
-      }
       await call('access.selectAccount', { accountId: account.id, secret: code });
       onDone();
     } catch (e) {
@@ -132,35 +115,23 @@ function SelectCodeDialog({
   const busy = submitting || Date.now() < waitUntil;
   return (
     <Modal
-      title={mode === 'enter' ? `Code du compte « ${account.name} »` : `Définir le code du compte « ${account.name} »`}
+      title={`Code du compte « ${account.name} »`}
       onClose={onClose}
       footer={
         <>
           <Button onClick={onClose}>Annuler</Button>
-          <Button variant="primary" disabled={busy || !code || (mode === 'setup' && !code2)} onClick={submit}>
-            {mode === 'enter' ? 'Choisir ce compte' : 'Définir le code et choisir'}
+          <Button variant="primary" disabled={busy || !code} onClick={submit}>
+            Choisir ce compte
           </Button>
         </>
       }
     >
       <ErrorBanner error={action.error} />
-      {mode === 'enter' ? (
-        <p>Ce compte est protégé par un code sur ce poste.</p>
-      ) : (
-        <p>
-          Ce poste exige un code pour choisir un compte et « {account.name} » n’en a pas encore ici : définissez-le pour continuer. Il est conservé comme empreinte
-          dans le coffre du poste (jamais dans l’espace), propre à ce poste — sur un poste partagé, la première pose déclare le compte comme étant le vôtre.
-        </p>
-      )}
-      <FormField label={mode === 'enter' ? 'Code' : 'Nouveau code (4 caractères au moins)'} htmlFor={`${id}-code`} required error={fieldError ?? undefined}>
+      <p>Ce compte est protégé par un code sur ce poste.</p>
+      <FormField label="Code" htmlFor={`${id}-code`} required error={fieldError ?? undefined}>
         <input id={`${id}-code`} type="password" autoComplete="off" value={code} onChange={(e) => setCode(e.target.value)} data-autofocus />
       </FormField>
-      {mode === 'setup' && (
-        <FormField label="Confirmer le code" htmlFor={`${id}-code2`} required>
-          <input id={`${id}-code2`} type="password" autoComplete="off" value={code2} onChange={(e) => setCode2(e.target.value)} />
-        </FormField>
-      )}
-      {mode === 'enter' && <p className="small muted">{FORGOTTEN_CODE_TEXT}</p>}
+      <p className="small muted">{FORGOTTEN_CODE_TEXT}</p>
     </Modal>
   );
 }
@@ -173,6 +144,7 @@ function AccountCodeDialog({
   self,
   onClose,
   onDone,
+  onInvite,
 }: {
   account: { id: string; name: string };
   hasCode: boolean;
@@ -180,6 +152,8 @@ function AccountCodeDialog({
   self: boolean;
   onClose: () => void;
   onDone: () => void;
+  /** Invitation du compte (D-A) : remplace la pose du code d'un autre compte par un administrateur. */
+  onInvite?: () => void;
 }) {
   const id = useId();
   const action = useAction();
@@ -219,7 +193,20 @@ function AccountCodeDialog({
       footer={<Button onClick={onClose}>Fermer</Button>}
     >
       <ErrorBanner error={action.error} />
-      {!hasCode && (
+      {!hasCode && !self && (
+        <>
+          <p>
+            Ce compte n’a pas de code sur ce poste. Sa première pose ne se fait plus à sa place : la personne prend son compte avec un code d’invitation à usage unique remis par un
+            administrateur, puis choisit elle-même son code.
+          </p>
+          {canManage && onInvite && (
+            <Button variant="primary" onClick={onInvite}>
+              Inviter…
+            </Button>
+          )}
+        </>
+      )}
+      {!hasCode && self && (
         <>
           <p>Ce compte n’a pas de code sur ce poste : quiconque l’utilise peut le choisir sans preuve.</p>
           <FormField label="Nouveau code (4 caractères au moins)" htmlFor={`${id}-new`} required>
@@ -253,13 +240,6 @@ function AccountCodeDialog({
               Retirer le code
             </Button>
           </div>
-          {canManage && !self && (
-            <div className="access-row">
-              <Button variant="primary" disabled={busy || !newCodeOk} onClick={() => saveCode(false)}>
-                Réinitialiser sans le code actuel
-              </Button>
-            </div>
-          )}
           {canManage && (
             <p className="small">
               {!confirmClear ? (
@@ -271,7 +251,8 @@ function AccountCodeDialog({
                   <Button variant="danger" size="sm" disabled={busy} onClick={() => clearCode(false)}>
                     Confirmer le retrait (tracé)
                   </Button>{' '}
-                  — chemin prévu pour un code oublié ; l’action est inscrite dans l’historique du poste. Aucun autre moyen de retirer un code.
+                  — chemin prévu pour un code oublié ; l’action est inscrite dans l’historique du poste. Vous ne choisissez jamais le code d’une autre personne : invitez-la ensuite
+                  (« Inviter… »), la personne choisira elle-même un nouveau code. Aucun autre moyen de retirer un code.
                 </>
               )}
             </p>
@@ -291,7 +272,8 @@ function CurrentAccount({ status, onChanged, onBeforeChange }: { status: AccessS
   const toast = useToast();
   const [choice, setChoice] = useState(status.currentAccount?.id ?? '');
   const [dialog, setDialog] = useState<'enable' | 'disable' | null>(null);
-  const [selectCode, setSelectCode] = useState<{ account: { id: string; name: string }; mode: 'enter' | 'setup' } | null>(null);
+  const [selectCode, setSelectCode] = useState<{ id: string; name: string } | null>(null);
+  const [claiming, setClaiming] = useState<{ id: string; name: string } | null>(null);
   const [myCode, setMyCode] = useState(false);
   const action = useAction();
   const currentHasCode = status.selectableAccounts.find((a) => a.id === status.currentAccount?.id)?.hasCode === true;
@@ -342,13 +324,24 @@ function CurrentAccount({ status, onChanged, onBeforeChange }: { status: AccessS
                   onChanged();
                 } catch (e) {
                   const { kind } = accountCodeError(e);
-                  if (kind === 'required' || kind === 'setup-required') setSelectCode({ account: account ?? { id: choice, name: choice }, mode: kind === 'required' ? 'enter' : 'setup' });
+                  // Code attendu : épreuve du code. Compte sans code sous l'exigence : il se prend avec une invitation (C5).
+                  if (kind === 'required') setSelectCode(account ?? { id: choice, name: choice });
+                  else if (kind === 'setup-required') setClaiming(account ?? { id: choice, name: choice });
                   else action.setError(toApiError(e));
                 }
               }}
             >
               Utiliser ce compte
             </Button>
+            {status.codeRequirement.effective && choice !== status.currentAccount?.id && status.selectableAccounts.find((a) => a.id === choice)?.hasCode === false && (
+              <Button
+                variant="secondary"
+                disabled={action.busy}
+                onClick={() => setClaiming(status.selectableAccounts.find((a) => a.id === choice) ?? { id: choice, name: choice })}
+              >
+                J’ai une invitation
+              </Button>
+            )}
             {status.currentAccount && (
               <Button disabled={action.busy} onClick={async () => (onBeforeChange(), await action.run(() => call('access.leaveAccount'))) && onChanged()}>
                 Quitter ce compte
@@ -365,6 +358,11 @@ function CurrentAccount({ status, onChanged, onBeforeChange }: { status: AccessS
               </Button>
             )}
           </div>
+          {status.needsOwnCode && (
+            <p className="small muted" role="note">
+              Votre compte n’a pas encore de code : si vous le quittez, vous ne pourrez le reprendre que par une invitation d’un autre administrateur. Définissez d’abord votre code (« Mon code… »).
+            </p>
+          )}
           <CodeRequirementPanel status={status} onChanged={onChanged} onBeforeChange={onBeforeChange} />
         </>
       )}
@@ -375,12 +373,22 @@ function CurrentAccount({ status, onChanged, onBeforeChange }: { status: AccessS
       {dialog === 'disable' && <DisableTeamDialog onClose={() => setDialog(null)} onDone={() => (setDialog(null), onChanged())} />}
       {selectCode && (
         <SelectCodeDialog
-          account={selectCode.account}
-          mode={selectCode.mode}
+          account={selectCode}
           onClose={() => setSelectCode(null)}
           onDone={() => {
-            toast.success(`Compte courant : ${selectCode.account.name}`);
+            toast.success(`Compte courant : ${selectCode.name}`);
             setSelectCode(null);
+            onChanged();
+          }}
+        />
+      )}
+      {claiming && (
+        <ClaimAccountDialog
+          account={claiming}
+          onClose={() => setClaiming(null)}
+          onDone={() => {
+            toast.success(`Compte courant : ${claiming.name}`);
+            setClaiming(null);
             onChanged();
           }}
         />
@@ -504,7 +512,13 @@ function AccountsTab() {
   const [renaming, setRenaming] = useState<AccessAccount | null>(null);
   const [newName, setNewName] = useState('');
   const [codeAccount, setCodeAccount] = useState<{ account: AccessAccount; hasCode: boolean } | null>(null);
+  const [inviting, setInviting] = useState<{ id: string; name: string } | null>(null);
+  const [inviteOnCreate, setInviteOnCreate] = useState(INVITE_ON_CREATE_DEFAULT);
   const action = useAction();
+  // Preuve du code de l'administrateur qui invite : seulement s'il en a un (sinon l'invitation n'en demande pas).
+  const currentId = status.data?.currentAccount?.id;
+  const needsProof = status.data?.selectableAccounts.find((a) => a.id === currentId)?.hasCode === true;
+  const canInvite = !!status.data?.canManage && status.data.team;
   const hasCodeOf = (accountId: string) => status.data?.selectableAccounts.find((a) => a.id === accountId)?.hasCode ?? null;
   // « Lit tout l'espace » (PMO/DSI, RC-4) : rôle système de lecture attribué sur tout l'espace, sans choisir de rôle.
   const readsAll = (accountId: string) => assignments.data?.find((x) => x.accountId === accountId && x.roleId === SHARING_ROLE_IDS.read && x.scope.kind === 'workspace');
@@ -524,10 +538,29 @@ function AccountsTab() {
       <ErrorBanner error={accounts.error ?? assignments.error ?? action.error} />
       {accounts.data && <OwnerlessProjects accounts={accounts.data} onDone={assignments.reload} />}
       <div className="access-row">
-        <FormField label="Nouveau compte" htmlFor={`${id}-name`} hint="Aucun mot de passe n’est demandé ni stocké dans l’espace ; un code local facultatif peut protéger son choix sur ce poste (colonne « Code… », coffre du poste).">
+        <FormField label="Nouveau compte" htmlFor={`${id}-name`} hint="Aucun mot de passe n’est demandé ni stocké dans l’espace ; la personne prend son compte avec un code d’invitation à usage unique, puis choisit son code (coffre du poste).">
           <input id={`${id}-name`} value={name} onChange={(e) => setName(e.target.value)} />
         </FormField>
-        <Button variant="primary" disabled={!name.trim() || action.busy} onClick={async () => (await action.run(() => call('access.createAccount', { name: name.trim() }))) && setName('')}>
+        {canInvite && (
+          <label className="access-check">
+            <input type="checkbox" checked={inviteOnCreate} onChange={(e) => setInviteOnCreate(e.target.checked)} />
+            <span>Remettre une invitation pour ce poste</span>
+          </label>
+        )}
+        <Button
+          variant="primary"
+          disabled={!name.trim() || action.busy}
+          onClick={async () => {
+            const wanted = name.trim();
+            let created: AccessAccount | null = null;
+            const ok = await action.run(async () => {
+              created = await call('access.createAccount', { name: wanted });
+            });
+            if (!ok) return;
+            setName('');
+            if (canInvite && inviteOnCreate && created) setInviting({ id: (created as AccessAccount).id, name: wanted });
+          }}
+        >
           Créer le compte
         </Button>
       </div>
@@ -554,6 +587,11 @@ function AccountsTab() {
                   <td>
                     {a.active ? <Badge tone="success">actif</Badge> : <Badge tone="muted">désactivé</Badge>}{' '}
                     {hasCodeOf(a.id) === true ? <Badge tone="muted">code</Badge> : null}
+                    {a.active && status.data?.team && (
+                      <div className="small" data-testid={`invitation-state-${a.name}`}>
+                        {invitationStatusText(status.data.invitation[a.id], hasCodeOf(a.id)).text}
+                      </div>
+                    )}
                   </td>
                   <td className="small">
                     {formatDateTime(a.createdAt)} par {a.createdBy}
@@ -592,6 +630,21 @@ function AccountsTab() {
                     {a.active && (
                       <Button size="sm" variant="secondary" onClick={() => setCodeAccount({ account: a, hasCode: hasCodeOf(a.id) === true })} aria-label={`Gérer le code local de ${a.name}`}>
                         Code…
+                      </Button>
+                    )}
+                    {a.active && canInvite && hasCodeOf(a.id) === false && (
+                      <Button size="sm" variant="secondary" onClick={() => setInviting({ id: a.id, name: a.name })} aria-label={`Inviter ${a.name}`}>
+                        {status.data?.invitation[a.id] && status.data.invitation[a.id]!.state !== 'consumed' && status.data.invitation[a.id]!.state !== 'revoked' ? 'Réinviter…' : 'Inviter…'}
+                      </Button>
+                    )}
+                    {a.active && canInvite && canRevokeInvitation(status.data?.invitation[a.id]) && (
+                      <Button
+                        size="sm"
+                        variant="danger"
+                        onClick={async () => (await action.run(() => call('access.revokeInvitation', { accountId: a.id }))) && status.reload()}
+                        aria-label={`Annuler l’invitation de ${a.name}`}
+                      >
+                        Annuler l’invitation
                       </Button>
                     )}
                     <Button size="sm" variant={a.active ? 'danger' : 'secondary'} onClick={() => action.run(() => call('access.updateAccount', { id: a.id, rev: a.rev, active: !a.active }))}>
@@ -635,8 +688,13 @@ function AccountsTab() {
           self={false}
           onClose={() => setCodeAccount(null)}
           onDone={() => (setCodeAccount(null), status.reload())}
+          onInvite={() => {
+            setInviting({ id: codeAccount.account.id, name: codeAccount.account.name });
+            setCodeAccount(null);
+          }}
         />
       )}
+      {inviting && <InviteDialog account={inviting} needsProof={needsProof} onClose={() => setInviting(null)} onChanged={status.reload} />}
     </div>
   );
 }

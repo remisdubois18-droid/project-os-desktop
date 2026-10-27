@@ -55,7 +55,7 @@ describe('textes exacts de la conception', () => {
     expect(REMOVAL_SUBMIT).toBe('Retirer l’exigence');
     expect(CATCH_UP_TEXT).toBe('Un code est désormais demandé en équipe sur ce poste. Définissez le vôtre.');
     expect(FORGOTTEN_CODE_TEXT).toBe(
-      'Code oublié ? Demandez à un administrateur de l’espace de le réinitialiser (Membres et rôles, onglet Comptes, « Code… »). Vous en définirez un nouveau.',
+      'Code oublié ? Demandez une nouvelle invitation à un administrateur de l’espace : il retire d’abord votre code puis vous remet une invitation (Membres et rôles, onglet Comptes, « Inviter… »). Vous choisirez alors un nouveau code.',
     );
   });
 });

@@ -22,7 +22,7 @@ export const CATCH_UP_TEXT = 'Un code est désormais demandé en équipe sur ce 
 export const CATCH_UP_DEFINE = 'Définir mon code';
 export const CATCH_UP_LATER = 'Plus tard';
 export const FORGOTTEN_CODE_TEXT =
-  'Code oublié ? Demandez à un administrateur de l’espace de le réinitialiser (Membres et rôles, onglet Comptes, « Code… »). Vous en définirez un nouveau.';
+  'Code oublié ? Demandez une nouvelle invitation à un administrateur de l’espace : il retire d’abord votre code puis vous remet une invitation (Membres et rôles, onglet Comptes, « Inviter… »). Vous choisirez alors un nouveau code.';
 
 export type CodeRequirement = AccessStatus['codeRequirement'];
 

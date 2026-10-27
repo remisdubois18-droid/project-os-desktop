@@ -9,7 +9,7 @@ import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import { useToast } from '../../components/toast';
-import { FORGOTTEN_CODE_JOIN, JOIN_FINISH_TITLE, clearJoinPending, finishMode, finishVisible, vaultReadyForCode } from './join-finish';
+import { FORGOTTEN_CODE_JOIN, JOIN_FINISH_TITLE, JOIN_MIN_CODE, clearJoinPending, finishMode, finishVisible, formatInvitationTyped, vaultReadyForCode } from './join-finish';
 import './team-setup.css';
 
 export interface JoinFinishViewProps {
@@ -17,10 +17,12 @@ export interface JoinFinishViewProps {
   chosen: string;
   code: string;
   code2: string;
+  /** Code d'invitation, facultatif : le jeton du point confirmé tient lieu d'invitation (D-G) ; sinon un administrateur en remet un. */
+  invitation?: string;
   vaultReady: boolean;
   error: ApiError | null;
   busy: boolean;
-  onChange: (patch: Partial<{ chosen: string; code: string; code2: string }>) => void;
+  onChange: (patch: Partial<{ chosen: string; code: string; code2: string; invitation: string }>) => void;
   onLater: () => void;
   onSubmit: () => void;
   /** Relit l'état du coffre (après l'avoir créé ou déverrouillé dans la rubrique « Coffre des secrets »). */
@@ -30,9 +32,9 @@ export interface JoinFinishViewProps {
 export function JoinFinishView(p: JoinFinishViewProps) {
   const id = useId();
   const mode = finishMode(p.accounts, p.chosen);
-  const tooShort = mode === 'setup' && p.code.length > 0 && p.code.length < 4;
+  const tooShort = mode === 'setup' && p.code.length > 0 && p.code.length < JOIN_MIN_CODE;
   const mismatch = mode === 'setup' && p.code && p.code2 && p.code !== p.code2;
-  const ready = p.vaultReady && (mode === 'enter' ? p.code.length > 0 : mode === 'setup' ? p.code.length >= 4 && p.code === p.code2 : false);
+  const ready = p.vaultReady && (mode === 'enter' ? p.code.length > 0 : mode === 'setup' ? p.code.length >= JOIN_MIN_CODE && p.code === p.code2 : false);
   return (
     <Modal
       title={JOIN_FINISH_TITLE}
@@ -68,11 +70,27 @@ export function JoinFinishView(p: JoinFinishViewProps) {
       ) : (
         mode !== 'none' && (
           <>
+            {mode === 'setup' && (
+              <FormField
+                label="Code d’invitation (si on vous en a remis un)"
+                htmlFor={`${id}-inv`}
+                hint="Votre jeton de l’équipe suffit à reprendre votre compte ; sans lui, saisissez le code d’invitation remis par un administrateur."
+              >
+                <input
+                  id={`${id}-inv`}
+                  autoComplete="off"
+                  autoCapitalize="characters"
+                  spellCheck={false}
+                  value={p.invitation ?? ''}
+                  onChange={(e) => p.onChange({ invitation: formatInvitationTyped(e.target.value) })}
+                />
+              </FormField>
+            )}
             <FormField
-              label={mode === 'enter' ? 'Code' : 'Nouveau code (4 caractères au moins)'}
+              label={mode === 'enter' ? 'Code' : `Nouveau code (${JOIN_MIN_CODE} caractères au moins)`}
               htmlFor={`${id}-code`}
               required
-              error={tooShort ? '4 caractères au moins.' : undefined}
+              error={tooShort ? `${JOIN_MIN_CODE} caractères au moins.` : undefined}
             >
               <input id={`${id}-code`} type="password" autoComplete="off" value={p.code} onChange={(e) => p.onChange({ code: e.target.value })} />
             </FormField>
@@ -93,7 +111,7 @@ export function JoinFinishView(p: JoinFinishViewProps) {
 export function JoinFinish({ status, reload, quiet = false }: { status: AccessStatus | undefined; reload: () => void; quiet?: boolean }) {
   const toast = useToast();
   const vault = useQuery(() => call('vault.status'), []);
-  const [form, setForm] = useState({ chosen: '', code: '', code2: '' });
+  const [form, setForm] = useState({ chosen: '', code: '', code2: '', invitation: '' });
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
   const [closed, setClosed] = useState(false);
@@ -119,8 +137,10 @@ export function JoinFinish({ status, reload, quiet = false }: { status: AccessSt
         setBusy(true);
         setError(null);
         try {
-          if (mode === 'setup') await call('access.setAccountCode', { accountId: form.chosen, secret: form.code });
-          await call('access.selectAccount', { accountId: form.chosen, secret: form.code });
+          // Compte sans code : on le prend (jeton du point confirmé ou invitation), le code se pose au même geste (C5, D-G).
+          if (mode === 'setup') await call('access.claimAccount', { accountId: form.chosen, secret: form.code, ...(form.invitation.trim() ? { invitationSecret: form.invitation } : {}) });
+          else await call('access.selectAccount', { accountId: form.chosen, secret: form.code });
+          if (mode === 'setup') await call('access.status'); // la prise du compte change le compte courant : le client le relit
           clearJoinPending();
           toast.success(`Compte courant : ${account?.name ?? ''}`);
           setClosed(true);

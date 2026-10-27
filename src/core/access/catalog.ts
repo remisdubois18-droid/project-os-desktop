@@ -699,6 +699,12 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'access.setAccountCode': always('Définir ou changer le code local d’un compte', 'access', 'Concerne le coffre des secrets du poste (empreinte du code, jamais le code), pas les données de l’espace ; la preuve du code actuel ou la capacité de gérer les comptes est exigée pour un changement.', 'write'),
   'access.clearAccountCode': always('Retirer le code local d’un compte', 'access', 'Concerne le coffre des secrets du poste, pas les données de l’espace ; le code actuel ou la capacité de gérer les comptes est exigée.', 'write'),
   'access.setStationPolicy': always('Régler l’exigence de code à la sélection sur ce poste', 'access', 'Réglage propre au poste (jamais répliqué) ; choisir un compte protégé demande toujours son code. Renforcer l’exigence est libre ; le retrait de l’exigence (dérogation tracée) demande « Modifier ou désactiver un compte » et la preuve de son propre code, contrôlées par le service.', 'write'),
+  // UC-36 / UC-42 (C5, D-52 O2) : l'invitation est propre au poste ; émettre et révoquer demandent le droit de gérer les
+  // comptes (le service exige aussi « Modifier ou désactiver un compte » et la preuve du code de l'émetteur) ; prendre
+  // un compte est « toujours permis » (l'appelant n'a aucun compte utilisable), l'épreuve est dans le service.
+  'access.issueInvitation': a('Inviter une personne à prendre un compte', 'access'),
+  'access.revokeInvitation': a('Annuler l’invitation d’un compte', 'access'),
+  'access.claimAccount': always('Prendre un compte avec un code d’invitation', 'access', 'Concerne le poste (code du compte dans le coffre du poste), pas les données de l’espace ; la valeur d’invitation remise par un administrateur est vérifiée par le service (cinq essais, usage unique).', 'write'),
   'access.myPermissions': always('Voir ses propres permissions', 'access', ACCOUNT),
   'access.projectReaderCount': r('Compter les lecteurs d’un projet', 'projects', project()),
   'access.enableTeam': a('Passer l’espace en équipe', 'access'),
