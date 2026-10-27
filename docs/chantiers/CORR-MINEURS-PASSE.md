@@ -30,10 +30,11 @@ Preuve : essais d'écran écrits d'abord et constatés rouges (`tests/unit-web/`
 ## Journal
 
 2026-10-27 — Fiche écrite par ORCH (moment A/B) d'après `docs/revue/PASSE_COMPLETE_2026-10-27.md`.
+2026-10-27 — CORR-MINEURS-PASSE : essais `mineurs-passe-v11.test.ts` écrits (5 sur 6 rouges), puis verts. (1) Studio : le texte `//` devient une aide sous le champ « Type d'objet lié » (`LinkedConditionsEditor` exporté pour l'essai). (2) Formats : bloc « Lecteur OneNote » (disponible / absent / refusé + raison) appelant `documents.oneStatus`. (3) Console : avec `meetingId`, « Projeter » et le volet des diapositives restent proposés sans point (voir demande ci-dessus). (4) Connexion : `authChoices` / `effectiveAuth` ; Redmine et GitLab ne proposent que « Jeton », OpenProject que l'identifiant. `RestSourceForm.tsx` n'a pas eu besoin d'être modifié. Limites : `documents-one` échoue aussi sur la base sans mes changements (composant OneNote non préparé, `bwrap` absent du conteneur) ; pilotes de captures non rejoués (même cause pour OneNote) ; le fonctionnement réel de l'écran public sans point n'est pas rejoué en e2e.
 
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+- **`src/renderer/features/meetings/SessionPanel.tsx`** (hors attribution) : passer `meetingId={detail.meeting.id}` à `<SessionConsole points={detail.agenda}>` (≈ l. 234). `SessionConsole` accepte désormais la propriété facultative `meetingId` ; sans elle (appel actuel), le comportement est inchangé : seule la phrase d'aide s'affiche. Tant que cette ligne n'est pas ajoutée, le défaut 3 n'est pas corrigé dans l'application assemblée.
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 

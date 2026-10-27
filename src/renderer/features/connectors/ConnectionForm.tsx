@@ -33,7 +33,7 @@ import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, FormField } from '../../components/ui';
 import { confirmLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
 import { SOURCE_MASTER_LABEL, SYNC_KIND_LABELS, SYNC_MASTER_LABELS } from './labels';
-import { descriptorHeaders } from '../../../core/connectors/descriptor';
+import { descriptorHeaders, type RestSourceDescriptor } from '../../../core/connectors/descriptor';
 
 interface FieldRow {
   target: string;
@@ -84,6 +84,18 @@ export function transportHint(transport: ConnectorTransport, isSource: boolean):
     : 'Aucun réseau ni compte.';
 }
 
+const AUTH_LABELS: Record<WebdavAuth, string> = { basic: 'Identifiant et mot de passe d’application', bearer: 'Jeton', none: 'Aucune' };
+
+/** Authentifications proposées : celles du descripteur de l'outil choisi (jamais « Aucune »), sinon les trois d'un serveur de fichiers. */
+export function authChoices(descriptor: Pick<RestSourceDescriptor, 'auth'> | undefined): WebdavAuth[] {
+  return descriptor ? descriptor.auth.filter((a): a is 'basic' | 'bearer' => a === 'basic' || a === 'bearer') : ['basic', 'bearer', 'none'];
+}
+
+/** Le choix de la personne s'il est proposé, sinon la première authentification offerte. */
+export function effectiveAuth(chosen: WebdavAuth, offered: readonly WebdavAuth[]): WebdavAuth {
+  return offered.includes(chosen) ? chosen : offered[0] ?? chosen;
+}
+
 export function ConnectionForm({ existing, onDone, onCancel }: { existing?: ConnectorSummary; onDone: (c: ConnectorSummary) => void; onCancel: () => void }) {
   const uid = useId();
   const projects = useQuery(() => call('projects.list', { status: ['active'] }), []);
@@ -109,7 +121,10 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
   const offered = isSource ? restDescriptorsOffered(catalog.data ?? []) : [];
   const sourceDescriptor = offered.find((d) => d.id === sourceValues?.descriptor) ?? offered[0];
   const readable = sourceDescriptor ? descriptorHeaders(sourceDescriptor) : undefined;
-  const [auth, setAuth] = useState<WebdavAuth>(existing?.remote?.auth ?? 'basic');
+  const [authChosen, setAuth] = useState<WebdavAuth>(existing?.remote?.auth ?? 'basic');
+  /** Authentifications que le descripteur choisi accepte (les trois pour un serveur de fichiers) ; la première est présélectionnée. */
+  const authOffered = authChoices(isSource ? sourceDescriptor : undefined);
+  const auth = effectiveAuth(authChosen, authOffered);
   const [username, setUsername] = useState(existing?.remote?.username ?? '');
   const [allowInsecure, setAllowInsecure] = useState(existing?.remote?.allowInsecure ?? false);
   const [timeoutSeconds, setTimeoutSeconds] = useState(existing?.remote?.timeoutSeconds ? String(existing.remote.timeoutSeconds) : '');
@@ -351,9 +366,11 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
           <div className="connectors-grid">
             <FormField label="Authentification" htmlFor={`${uid}-auth`}>
               <select id={`${uid}-auth`} value={auth} onChange={(e) => setAuth(e.target.value as WebdavAuth)}>
-                <option value="basic">Identifiant et mot de passe d’application</option>
-                <option value="bearer">Jeton</option>
-                <option value="none">Aucune</option>
+                {authOffered.map((a) => (
+                  <option key={a} value={a}>
+                    {AUTH_LABELS[a]}
+                  </option>
+                ))}
               </select>
             </FormField>
             <FormField label="Délai maximal d’un échange (secondes)" htmlFor={`${uid}-timeout`} hint="De 1 à 600 ; par défaut 30. Couvre toute la réponse du serveur.">
