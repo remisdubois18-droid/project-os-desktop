@@ -28,10 +28,14 @@ Une relecture adversariale de ton document avant de pousser est obligatoire (cas
 ## Journal
 
 2026-10-27 — Fiche écrite par ORCH (moment A/B) d'après `docs/revue/PASSE_COMPLETE_2026-10-27.md`.
+2026-10-27 — Lecture faite (fiche, COLLABORATION.md, sync-documents.md T0/T0n/T0j/T0m/T6r, module `sync`, `authority.ts`, `conflicts.ts`, `meetings`, `baselines`, `phases`, QA-07 à QA-12, `journalUnder`). Chevauchement constaté : `sync-documents` (en pause) a déjà attribué ces cinq défauts à T0m, T0n, T6r.
+2026-10-27 — Document `docs/conception/COLLAB_CONFLITS_2026-10-27.md` écrit (quatre tranches S1 à S4, 8,5 à 14 $ [H]), relecture adversariale faite, 9 questions au propriétaire. Aucun essai exécuté (dépendances absentes). Poussé sur `claude/collab-0-conflits`.
 
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+1. **Registre** (`REGISTRE_RESPONSABILITES.md`, hors de mes fichiers attribués) : si ORCH accepte la reprise (question Q1 du document), marquer A2/A3 (T0m), A5 « instantané porté » (T0n) et A6/RV1 (T6r) de la fiche `sync-documents` comme « repris par COLLAB-0 » ; A5b, le port au retour (T0p) et les contrôles de projet à la réception restent à `sd`.
+2. **Ordre sur `sync-capacites-equipe.test.ts`** : S1 (A6, RV1) → S2 (A3, A2) → S3 (A5) ; un seul exécutant à la fois sur ce fichier et sur `recovery-fields.ts`.
+3. **Contrats de S3** (un seul responsable à la fois) : `contracts/api/core.ts`, `contracts/capture.ts`, `access/catalog.ts`.
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 
