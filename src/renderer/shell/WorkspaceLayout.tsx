@@ -29,6 +29,8 @@ import { closeWorkspaceGuarded, guardedNavigator, keyOfRoute, routeOf, SHELL_ENT
 import { useMenuRights } from './menu/rights';
 import { DEFAULT_LANDING, PreferencesContext, usePreferences } from './menu/usePreferences';
 import { startLaunchReminder } from './launch-reminder';
+import { CodeDefautNotices } from '../features/access/CodeDefaut';
+import { JoinFinish } from '../features/team-setup/JoinFinish';
 import { NavigationContext, type LeaveGuard, type Route } from './navigation';
 
 export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
@@ -292,6 +294,8 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
             Menu ▾
           </button>
           {workspace.networkShare && <NetworkShareNotice />}
+          <JoinFinish status={access.data} reload={access.reload} quiet={showModelChoice(prefs, choiceDismissed)} />
+          <CodeDefautNotices status={access.data} reload={access.reload} quiet={showModelChoice(prefs, choiceDismissed)} />
           {showModelChoice(prefs, choiceDismissed) && <MenuModelChoice prefs={prefs} available={available} right={rights.right} onClose={dismissModelChoice} />}
           {/* Liste des personnes : écrans des projets, de « Mon travail » et des réunions seulement ; les rubriques (Studio
               compris) ne la reçoivent pas (D-PIL-13). */}
