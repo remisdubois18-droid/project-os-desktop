@@ -16,6 +16,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { REPLAY_ONLY_METHODS } from '../../src/core/contracts/capture';
 import { RECOVERY_FIELDS } from '../../src/backend/modules/sync/recovery-fields';
 
 const ROOT = join(__dirname, '..', '..');
@@ -128,11 +129,12 @@ describe('T1c (16b-src, forme `whole`) — appels des écrans des réunions : un
   const whole = Object.entries(RECOVERY_FIELDS).filter(([, e]) => e.kind === 'whole') as [string, { kind: 'whole'; writes: readonly string[] }][];
   const files = rendererFiles().map((f) => ({ file: relative(ROOT, f), src: readFileSync(f, 'utf8') }));
 
-  it('méthodes `whole` connues : texte d’une ligne de liste à cocher (les notes et les points de réunion sont passés à `update` par S2)', () => {
-    expect(whole.map(([m]) => m).sort()).toEqual(['checklist.rename']);
+  it('méthodes `whole` connues : texte d’une ligne de liste à cocher et pack rejoué (les notes et les points de réunion sont passés à `update` par S2)', () => {
+    expect(whole.map(([m]) => m).sort()).toEqual(['checklist.rename', 'packs.record']);
   });
 
-  for (const [method, entry] of whole) {
+  // Une méthode « rejeu seul » (DOC-3 : `packs.record`) n'est jamais appelée par un écran : rien à relire dans les écrans.
+  for (const [method, entry] of whole.filter(([m]) => !REPLAY_ONLY_METHODS.includes(m as never))) {
     it(`${method} : chaque appel des écrans porte exactement un paramètre de « ${entry.writes.join(', ')} »`, () => {
       const calls = files.flatMap(({ file, src }) => screenCalls(src, method).map((keys) => ({ file, keys })));
       expect(calls.length, `aucun appel ${method} dans les écrans`).toBeGreaterThan(0);
