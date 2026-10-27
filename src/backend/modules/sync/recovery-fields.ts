@@ -118,11 +118,13 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   /* ------------------------------------------------------------ Réunions */
   'meetings.schedule': create('title', 'date', 'meetingType', 'fields.*'),
   'meetings.setMeetingType': none(),
-  // `meetings/service.ts` : `generalNotes` écrit tel quel, rien si égal (majeur 2 de la relecture de T1c).
-  'meetings.updateNotes': whole(['generalNotes'], 'generalNotes'),
+  // `meetings/service.ts` : `generalNotes` écrit tel quel, rien si égal ; COLLAB-S2-REUNIONS : clé `generalNotes` dans
+  // l'événement (changement de la seule entité notifiée, la réunion).
+  'meetings.updateNotes': update('generalNotes'),
   'meetings.addAgendaPoint': create('title'),
   // `meetings/service.ts` : `title?.trim() || title en place`, `notes` tel quel, `uncertain` ; rien si tout est égal.
-  'meetings.updateAgendaPoint': whole(['title', 'notes', 'uncertain'], trim('title'), 'notes'),
+  // COLLAB-S2-REUNIONS : une clé par champ changé, préfixée par le point (`agenda.<id>.title|notes|uncertain`).
+  'meetings.updateAgendaPoint': update({ path: 'title', key: 'agenda.{id}.title', normalize: 'trim' }, { path: 'notes', key: 'agenda.{id}.notes' }),
   'meetings.moveAgendaPoint': none(),
   'meetings.removeAgendaPoint': none(),
   'meetings.addParticipant': create('name', 'role', 'attendance'),
