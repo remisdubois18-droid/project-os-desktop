@@ -237,6 +237,12 @@ export interface TemplateSummary {
   originRef: string | null;
   scope: TemplateScope;
   /**
+   * Modèle partagé avec l'équipe (DOC-2, D-49) : l'espace est un espace d'équipe dont un point est configuré, donc ses modèles
+   * (et leurs fichiers) parviennent aux autres postes. Toujours `false` dans un espace individuel. Information seulement :
+   * le modèle `private` / `library` reste un filtre, jamais un droit.
+   */
+  shared?: boolean;
+  /**
    * Signaux d'évolution du catalogue (méthode retirée, version de méthode plus récente que celle de la publication,
    * modèle fourni retiré ou mis à jour dans la bibliothèque). Information seulement : rien n'est retiré ni converti.
    */
@@ -742,9 +748,11 @@ export const documentsParams = {
   })
     .refine(contentsInRange, CONTENT_OUT_OF_RANGE),
   /**
-   * **Méthode interne de rejeu** : écrit un modèle et sa première version (brouillon). `importTemplate`,
-   * `addFromLibrary` et `copyTemplate` se journaliseront sous ce nom. Sans `projectId` : un modèle est de portée espace ;
-   * le dépôt de son contenu attend l'extension du magasin du point décidée par K (DOC-2).
+   * **Méthode interne de rejeu** (DOC-2) : écrit un modèle et sa première version (brouillon). `importTemplate`,
+   * `addFromLibrary` et `copyTemplate` se journalisent sous ce nom. Sans `projectId` : un modèle est de portée espace ; son
+   * fichier voyage par le magasin du point comme **contenu d'espace** (`?scope=space`, clé = empreinte seule). Le chemin du
+   * fichier est dérivé par le récepteur de `templateId`, du numéro et de `fileName` (identifiants de la forme d'un
+   * identifiant créé par l'application seulement) ; aucun chemin ni octet dans l'opération.
    */
   'documents.recordTemplate': z.strictObject({
     templateId: idSchema,
@@ -760,7 +768,7 @@ export const documentsParams = {
     fileRefs: z.array(fileRefSchema).max(1),
   })
     .refine((p) => p.version.contentIndex === undefined || p.fileRefs.length > 0, CONTENT_OUT_OF_RANGE),
-  /** **Méthode interne de rejeu** : écrit une nouvelle version (brouillon) d'un modèle existant (`importTemplateVersion`). */
+  /** **Méthode interne de rejeu** (DOC-2) : écrit une nouvelle version (brouillon) d'un modèle existant (`importTemplateVersion`) ; au point, refusée avec le nom de l'auteur si le numéro est déjà pris. Exige la connexion au point à l'origine (D-SD-15 B). */
   'documents.recordTemplateVersion': z.strictObject({
     templateId: idSchema,
     version: recordedTemplateVersionSchema,
@@ -900,14 +908,11 @@ export interface DocumentsResults {
 
 /**
  * Méthodes « enregistrer » dont le contrat est posé (DOC-0) mais qui n'ont **pas encore de gestionnaire** : « à venir ».
- * Elles sont retirées du type d'API (`DocumentsApi`), donc aucun module n'a à les déclarer et aucun appelant typé ne peut
- * les viser ; leurs schémas (`documentsParams`), leurs lignes du catalogue d'accès et `REPLAY_ONLY_METHODS` existent déjà.
- * Tant qu'aucun gestionnaire n'est enregistré, le répartiteur répond « Opération inconnue » (`UNSUPPORTED`) : le refus
- * `FORBIDDEN` d'un appel direct ne s'applique qu'à partir de l'enregistrement du gestionnaire. DOC-1a a livré
- * `documents.recordCreation` et `documents.recordVersion` (retirées de cette liste, typées dans `DocumentsApi`) ; DOC-2
- * vide le reste en écrivant `recordTemplate` et `recordTemplateVersion`.
+ * Elles sont retirées du type d'API (`DocumentsApi`). **Vide depuis DOC-2** : DOC-1a a livré `documents.recordCreation` et
+ * `documents.recordVersion`, DOC-2 livre `documents.recordTemplate` et `documents.recordTemplateVersion` ; chacune est typée
+ * dans `DocumentsApi`, et le répartiteur répond `FORBIDDEN` à un appel direct (rejeu seul) au lieu de `UNSUPPORTED`.
  */
-export const DOCUMENT_RECORD_METHODS_PENDING = ['documents.recordTemplate', 'documents.recordTemplateVersion'] as const;
+export const DOCUMENT_RECORD_METHODS_PENDING = [] as const;
 export type DocumentRecordMethodPending = (typeof DOCUMENT_RECORD_METHODS_PENDING)[number];
 
 export type DocumentsApi = Omit<ModuleApi<typeof documentsParams, DocumentsResults>, DocumentRecordMethodPending>;

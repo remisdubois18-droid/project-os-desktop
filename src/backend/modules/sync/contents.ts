@@ -119,6 +119,8 @@ export interface ContentCycle {
    * Facultatif : absent, rien de tel n'a été vu.
    */
   spaceUnsupported?: boolean;
+  /** Parmi `filesDenied`, les fichiers d'**espace** (modèles) dont le dépôt a reçu `403 no_write_access` : le compte ne peut pas déposer de modèle au point. */
+  spaceDenied?: Set<string>;
 }
 
 function declarations(modules: readonly BackendModule[]): SharedContentDeclaration[] {
@@ -738,7 +740,10 @@ export class ManagedFiles {
       // `403 no_write_access` : refus de **dépôt** (le compte n'écrit pas dans ce projet au point), jamais un jeton
       // refusé — les autres dépôts du cycle continuent ; le contenu reste en attente et l'opération qui le porte
       // reste retenue (T3a). Tout autre `401`/`403` (`forbidden` : jeton refusé, expiré, compte désactivé) : jeton.
-      if (put.status === 403 && code === 'no_write_access') (cycle.filesDenied ??= new Set()).add(ref.sha256);
+      if (put.status === 403 && code === 'no_write_access') {
+        (cycle.filesDenied ??= new Set()).add(ref.sha256);
+        if (typeof projectId !== 'string') (cycle.spaceDenied ??= new Set()).add(ref.sha256);
+      }
       else if (refused(put.status)) cycle.tokenRefused = true;
       cycle.filesPending.add(ref.sha256);
     } catch {

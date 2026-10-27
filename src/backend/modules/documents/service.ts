@@ -61,7 +61,7 @@ import { LIBRARY, libraryTemplate, previewLibrary } from '../../../core/document
 import { toIsoDate } from '../../../core/domain/dates';
 import { compareSemver, maxSemver } from '../../../core/domain/semver';
 import { portableFileName } from '../../../core/domain/archive-paths';
-import { newId } from '../../../core/domain/ids';
+import { newId, UUID_PATTERN } from '../../../core/domain/ids';
 import { findState, findType, findWorkflow, stateCategory, typesWithTrait } from '../../../core/domain/method-model';
 import { copyExportFile, prepareExportTarget } from '../../util/export-target';
 import { makeWritable, publishWithoutReplace, runInWorkDirectory, TEMP_SUFFIX, writeFileAtomic } from '../../util/files';
@@ -77,7 +77,7 @@ import { isToolCapacityError, previewTooLarge, READ_TOOL_MAX_BYTES, textTooLarge
 import { readerFor } from './readers';
 import { ONE_TOO_LARGE_NOTE, oneBeyondReader } from './one';
 import type { z } from 'zod';
-import { DOCUMENT_RECORD_LIMITS, type documentsParams } from '../../../core/contracts/api/documents';
+import { DOCUMENT_RECORD_LIMITS, documentsParams } from '../../../core/contracts/api/documents';
 import type { FileRef } from '../../../core/contracts/capture';
 import { CONTENT_MAX_BYTES } from '../../../core/sync/protocol';
 import { documentsFolderOf } from '../../workspace/integrity';
@@ -204,6 +204,9 @@ interface VersionRow {
 type RecordCreationParams = z.infer<(typeof documentsParams)['documents.recordCreation']>;
 type RecordVersionParams = z.infer<(typeof documentsParams)['documents.recordVersion']>;
 type RecordedVersion = RecordVersionParams['versions'][number];
+type RecordTemplateParams = z.infer<(typeof documentsParams)['documents.recordTemplate']>;
+type RecordTemplateVersionParams = z.infer<(typeof documentsParams)['documents.recordTemplateVersion']>;
+type RecordedTemplateVersion = RecordTemplateParams['version'];
 
 /** Version décidée par le geste local, avant toute écriture : de quoi publier son fichier, écrire sa ligne et la journaliser. */
 interface VersionPlan {
@@ -860,6 +863,7 @@ export class DocumentService {
       origin: r.origin ?? 'imported',
       originRef: r.origin_ref ?? null,
       scope: r.scope ?? 'private',
+      shared: this.isShared(),
       catalogNotices: this.catalogNotices(r, versions),
       format: r.format as TemplateSummary['format'],
       archived: r.archived_at !== null,
@@ -989,39 +993,28 @@ export class DocumentService {
     library?: boolean | undefined;
     acceptActiveContent?: boolean | undefined;
   }): TemplateDetail {
-    const typeLabel = p.methodKey && p.typeKey ? this.checkAssociation(p.methodKey, p.typeKey) : null;
-    const id = newId();
+    if (p.methodKey && p.typeKey) this.checkAssociation(p.methodKey, p.typeKey);
+    // Identifiants pris par `newEntityId()` (imposés au rejeu, C2) : le modèle d'abord, sa première version ensuite.
+    const id = this.s.newEntityId();
+    const versionId = this.s.newEntityId();
     // Retrait par défaut des métadonnées identifiantes : conservées seulement sur choix explicite (modèle privé). Le
     // contenu visible n'est pas modifié (contrôle R-16 : l'interface invite à le relire).
     const stored = this.storeTemplateFile(p.sourcePath, id, 1, { anonymize: p.library || p.metadata !== 'keep', acceptActiveContent: p.acceptActiveContent });
-    try {
-      this.s.tx(() => {
-        this.insertTemplate({
-          id,
-          name: p.name,
-          description: p.description ?? '',
-          methodKey: p.methodKey ?? null,
-          typeKey: p.typeKey ?? null,
-          format: stored.adapter.format,
-          origin: 'imported',
-          originRef: null,
-          scope: p.library ? 'library' : 'private',
-        });
-        this.insertTemplateVersion(id, 1, stored, [], null);
-        const where = typeLabel ? typeLabel : 'sans association';
-        this.record(null, TEMPLATE_ENTITY, id, 'template_imported', `Modèle « ${p.name} » importé (${where}, ${stored.inspection.slots.length} emplacement(s))${stored.removed.length ? ' — métadonnées identifiantes retirées de la copie' : ''}`, {
-          name: p.name,
-          methodKey: p.methodKey ?? null,
-          typeKey: p.typeKey ?? null,
-          fileName: stored.fileName,
-          anonymized: stored.removed,
-          activeContent: stored.inspection.activeContent,
-        });
-      });
-    } catch (e) {
-      removeQuietly(this.abs(stored.relativePath));
-      throw e;
-    }
+    this.writeNewTemplate(
+      {
+        templateId: id,
+        name: p.name,
+        description: p.description ?? '',
+        methodKey: p.methodKey ?? null,
+        typeKey: p.typeKey ?? null,
+        format: stored.adapter.format,
+        origin: 'imported',
+        originRef: null,
+        scope: p.library ? 'library' : 'private',
+        ...this.recordedTemplateVersion(versionId, 1, stored, [], null),
+      },
+      stored,
+    );
     return this.getTemplate(id);
   }
 
@@ -1065,7 +1058,8 @@ export class DocumentService {
   addFromLibrary(p: { libraryKey: string; name?: string | undefined }): TemplateDetail {
     const lib = libraryTemplate(p.libraryKey);
     if (!lib) throw new PosError('NOT_FOUND', 'Ce modèle ne figure pas (ou plus) dans la bibliothèque de cette version de l’application.', { key: p.libraryKey });
-    const id = newId();
+    const id = this.s.newEntityId();
+    const versionId = this.s.newEntityId();
     const fileName = safeFileName(`${lib.name}.docx`);
     const dir = this.absWrite(`files/documents/modeles/${id}`);
     mkdirSync(dir, { recursive: true });
@@ -1079,19 +1073,10 @@ export class DocumentService {
       removeQuietly(built);
     }
     const name = p.name ?? lib.name;
-    try {
-      this.s.tx(() => {
-        this.insertTemplate({ id, name, description: lib.description, methodKey: null, typeKey: null, format: stored.adapter.format, origin: 'library', originRef: `${lib.key} v${lib.version}` });
-        this.insertTemplateVersion(id, 1, stored, [], null);
-        this.record(null, TEMPLATE_ENTITY, id, 'template_added_from_library', `Modèle « ${name} » ajouté depuis la bibliothèque générique (copie propre à l’espace, sans association)`, {
-          libraryKey: lib.key,
-          libraryVersion: lib.version,
-        });
-      });
-    } catch (e) {
-      removeQuietly(this.abs(stored.relativePath));
-      throw e;
-    }
+    this.writeNewTemplate(
+      { templateId: id, name, description: lib.description, methodKey: null, typeKey: null, format: stored.adapter.format, origin: 'library', originRef: `${lib.key} v${lib.version}`, scope: 'private', ...this.recordedTemplateVersion(versionId, 1, stored, [], null) },
+      stored,
+    );
     return this.getTemplate(id);
   }
 
@@ -1115,42 +1100,34 @@ export class DocumentService {
     const target = p.methodKey && p.typeKey ? { methodKey: p.methodKey, typeKey: p.typeKey } : p.library || p.detach ? null : source;
     if (p.methodKey && p.typeKey) this.checkAssociation(p.methodKey, p.typeKey);
     const sameTarget = !!target && !!source && target.methodKey === source.methodKey && target.typeKey === source.typeKey;
-    const id = newId();
+    const id = this.s.newEntityId();
+    const versionId = this.s.newEntityId();
     // Copie d'un fichier déjà dans l'espace : son contenu actif éventuel a été accepté à son import (EC-31).
     const stored = this.storeTemplateFile(path, id, 1, { anonymize: p.anonymize || p.library, fileName: v.file_name, acceptActiveContent: true });
     // Correspondances reprises seulement pour le même rattachement (elles seront revalidées à la publication).
     const bindings = sameTarget ? parseJson<Binding[]>(v.bindings, []).filter((b) => stored.inspection.slots.some((x) => x.slot === b.slot && x.kind === b.kind)) : [];
     const keep = target;
-    try {
-      this.s.tx(() => {
-        this.insertTemplate({
-          id,
-          name: p.name,
-          description: src.description,
-          methodKey: keep?.methodKey ?? null,
-          typeKey: keep?.typeKey ?? null,
-          format: src.format,
-          origin: 'copy',
-          originRef: `${src.name} v${v.version}`,
-          scope: p.library ? 'library' : 'private',
-        });
-        this.insertTemplateVersion(id, 1, stored, bindings, null);
-        this.record(null, TEMPLATE_ENTITY, id, 'template_copied', `Modèle « ${p.name} » créé par copie de « ${src.name} » v${v.version}${keep ? '' : ' (sans association)'}${stored.removed.length ? ' — métadonnées identifiantes retirées' : ''}`, {
-          sourceTemplateId: src.id,
-          sourceVersion: Number(v.version),
-          anonymized: stored.removed,
-        });
-      });
-    } catch (e) {
-      removeQuietly(this.abs(stored.relativePath));
-      throw e;
-    }
+    this.writeNewTemplate(
+      {
+        templateId: id,
+        name: p.name,
+        description: src.description,
+        methodKey: keep?.methodKey ?? null,
+        typeKey: keep?.typeKey ?? null,
+        format: src.format as RecordTemplateParams['format'],
+        origin: 'copy',
+        originRef: `${src.name} v${v.version}`,
+        scope: p.library ? 'library' : 'private',
+        ...this.recordedTemplateVersion(versionId, 1, stored, bindings, null),
+      },
+      stored,
+    );
     return this.getTemplate(id);
   }
 
   associateTemplate(p: { templateId: string; methodKey: string; typeKey: string }): TemplateDetail {
     const typeLabel = this.checkAssociation(p.methodKey, p.typeKey);
-    this.s.tx(() => {
+    this.inOneInstant(() => {
       const t = this.templateRow(p.templateId);
       if (t.method_key === p.methodKey && t.type_key === p.typeKey) return;
       if (t.scope === 'library') {
@@ -1168,7 +1145,7 @@ export class DocumentService {
 
   /** Dissociation volontaire (modèle sans version publiée) : le modèle et ses correspondances sont conservés. */
   dissociateTemplate(templateId: string): TemplateDetail {
-    this.s.tx(() => {
+    this.inOneInstant(() => {
       const t = this.templateRow(templateId);
       if (!this.association(t)) return;
       if (this.templateVersions(t.id).some((v) => v.status === 'published')) {
@@ -1181,36 +1158,6 @@ export class DocumentService {
     return this.getTemplate(templateId);
   }
 
-  private insertTemplateVersion(templateId: string, version: number, stored: ReturnType<DocumentService['storeTemplateFile']>, bindings: Binding[], note: string | null): string {
-    const vid = newId();
-    this.s.db.run(
-      `INSERT INTO document_template_versions (id, template_id, version, status, file_name, relative_path, size, sha256, slots, problems, notices, bindings, note, created_at, created_by)
-       VALUES (?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      vid,
-      templateId,
-      version,
-      stored.fileName,
-      stored.relativePath,
-      stored.size,
-      stored.sha,
-      JSON.stringify(stored.inspection.slots),
-      JSON.stringify(stored.inspection.problems),
-      JSON.stringify([
-        ...stored.inspection.notices,
-        ...(stored.removed.length
-          ? [
-              `Métadonnées identifiantes retirées de cette copie : ${stored.removed.join(' ; ')}. Le contenu visible (texte, noms, logos, images) n’a pas été modifié : relisez-le avant de partager le modèle.`,
-            ]
-          : []),
-      ]),
-      JSON.stringify(bindings),
-      note,
-      this.s.now(),
-      this.s.actor.name,
-    );
-    return vid;
-  }
-
   importTemplateVersion(p: { templateId: string; sourcePath: string; note?: string | undefined; acceptActiveContent?: boolean | undefined }): TemplateDetail {
     const t = this.templateRow(p.templateId);
     if (t.archived_at) throw new PosError('IMMUTABLE', 'Ce modèle est archivé : désarchivez-le avant d’en importer une nouvelle version.');
@@ -1221,16 +1168,15 @@ export class DocumentService {
     const last = versions[versions.length - 1];
     const next = (last ? Number(last.version) : 0) + 1;
     if (adapterFor(p.sourcePath).format !== t.format) throw new PosError('VALIDATION', 'Le nouveau fichier doit être du même format que le modèle.');
+    const versionId = this.s.newEntityId();
     const stored = this.storeTemplateFile(p.sourcePath, t.id, next, { acceptActiveContent: p.acceptActiveContent });
     // Reprise des correspondances des emplacements conservés (même nom, même nature) : explicites, visibles.
     const previous = last ? parseJson<Binding[]>(last.bindings, []) : [];
     const kept = previous.filter((b) => stored.inspection.slots.some((s) => s.slot === b.slot && s.kind === b.kind));
+    const params = documentsParams['documents.recordTemplateVersion'].parse({ templateId: t.id, ...this.recordedTemplateVersion(versionId, next, stored, kept, p.note ?? null) });
     try {
-      this.s.tx(() => {
-        this.insertTemplateVersion(t.id, next, stored, kept, p.note ?? null);
-        this.touchTemplate(t.id);
-        this.record(null, TEMPLATE_ENTITY, t.id, 'template_version_imported', `Modèle « ${t.name} » : version ${next} importée (brouillon)`, { version: next, fileName: stored.fileName });
-      });
+      this.declareRecord('documents.recordTemplateVersion', params);
+      this.inOneInstant(() => this.applyTemplateVersionRecord(params, { verifyIds: false, authoritative: true }));
     } catch (e) {
       removeQuietly(this.abs(stored.relativePath));
       throw e;
@@ -1243,7 +1189,7 @@ export class DocumentService {
   }
 
   updateTemplate(p: { templateId: string; name?: string | undefined; description?: string | undefined; archived?: boolean | undefined }): TemplateDetail {
-    this.s.tx(() => {
+    this.inOneInstant(() => {
       const t = this.templateRow(p.templateId);
       const changes: string[] = [];
       if (p.name !== undefined && p.name !== t.name) {
@@ -1266,7 +1212,7 @@ export class DocumentService {
   }
 
   setBindings(versionId: string, bindings: Binding[]): TemplateVersion {
-    return this.s.tx(() => {
+    return this.inOneInstant(() => {
       const v = this.versionRow(versionId);
       if (v.status !== 'draft') throw new PosError('IMMUTABLE', 'Cette version du modèle est publiée : ses correspondances sont figées. Importez une nouvelle version pour les modifier.');
       const t = this.templateRow(v.template_id);
@@ -1316,7 +1262,7 @@ export class DocumentService {
   }
 
   publishTemplateVersion(versionId: string, methodVersion?: string): TemplateDetail {
-    const templateId = this.s.tx(() => {
+    const templateId = this.inOneInstant(() => {
       const v = this.versionRow(versionId);
       if (v.status !== 'draft') throw new PosError('IMMUTABLE', 'Cette version du modèle est déjà publiée.');
       const t = this.templateRow(v.template_id);
@@ -1356,7 +1302,7 @@ export class DocumentService {
 
   discardTemplateDraft(versionId: string): null {
     const v = this.versionRow(versionId);
-    this.s.tx(() => {
+    this.inOneInstant(() => {
       if (v.status !== 'draft') throw new PosError('IMMUTABLE', 'Une version publiée ne peut pas être supprimée.');
       const t = this.templateRow(v.template_id);
       this.s.db.run('DELETE FROM document_template_versions WHERE id = ?', v.id);
@@ -2334,10 +2280,207 @@ export class DocumentService {
    * les autres postes. Seul un appel de premier niveau peut le faire ; un service appelé directement (essais, autre
    * module) n'est pas journalisé.
    */
-  private declareRecord(method: 'documents.recordCreation' | 'documents.recordVersion', params: unknown): void {
+  private declareRecord(method: 'documents.recordCreation' | 'documents.recordVersion' | 'documents.recordTemplate' | 'documents.recordTemplateVersion', params: unknown): void {
     const info = this.s.callInfo();
     if (info.operationId === null || info.depth !== 0 || info.replayed) return;
     this.s.journalUnder(method, params);
+  }
+
+  /**
+   * Espace partagé avec l'équipe (D-49) : espace d'équipe dont un point est configuré — ce que le journal de synchronisation
+   * retient (`journalTransaction` de `sync`). Les modèles de cet espace parviennent aux autres postes ; sinon rien n'est
+   * journalisé ni avertissement donné. Même lecture que `imports` (réglages d'accès, point configuré).
+   */
+  isShared(): boolean {
+    try {
+      return this.s.db.get<{ value: string }>(`SELECT value FROM access_settings WHERE key = 'team'`)?.value === '1' && !!this.s.db.get(`SELECT 1 AS x FROM sync_point WHERE id = 'point'`);
+    } catch {
+      return false;
+    }
+  }
+
+  /* ------------------------------------------------------------ Réplication des modèles (DOC-2) */
+
+  /** Mention portée par la copie d'un fichier dont les métadonnées identifiantes ont été retirées (texte unique : l'écran et le rejeu le relisent). */
+  private static readonly REMOVED_METADATA_NOTICE = /^Métadonnées identifiantes retirées de cette copie : (.*)\. Le contenu visible \(texte, noms, logos, images\) n’a pas été modifié/s;
+
+  /**
+   * Version de modèle décidée → forme de l'opération « enregistrer » : aucun chemin, aucun octet (le contenu est désigné par
+   * `fileRefs`, déposé au magasin des contenus d'espace du point par la synchronisation). Au-delà de 128 Mio (D-SD-5), la
+   * version part sans contenu (`withoutContent`) : la ligne arrive, le fichier reste sur son poste. Les textes sont bornés
+   * comme le contrat (le même texte est écrit ici et chez les autres).
+   */
+  private recordedTemplateVersion(versionId: string, number: number, stored: ReturnType<DocumentService['storeTemplateFile']>, bindings: Binding[], note: string | null): { version: RecordedTemplateVersion; fileRefs: FileRef[] } {
+    const clamp = (t: string) => (t.length > 2000 ? t.slice(0, 2000) : t);
+    const common = {
+      versionId,
+      number,
+      fileName: stored.fileName,
+      slots: stored.inspection.slots as unknown[],
+      problems: stored.inspection.problems.map(clamp),
+      notices: [
+        ...stored.inspection.notices,
+        ...(stored.removed.length
+          ? [`Métadonnées identifiantes retirées de cette copie : ${stored.removed.join(' ; ')}. Le contenu visible (texte, noms, logos, images) n’a pas été modifié : relisez-le avant de partager le modèle.`]
+          : []),
+      ].map(clamp),
+      bindings,
+      note,
+    };
+    if (stored.size > CONTENT_MAX_BYTES) return { version: { ...common, withoutContent: { size: stored.size, sha256: stored.sha, reason: 'too-large' } } as RecordedTemplateVersion, fileRefs: [] };
+    return { version: { ...common, contentIndex: 0 } as RecordedTemplateVersion, fileRefs: [{ sha256: stored.sha, size: stored.size, fileName: stored.fileName }] };
+  }
+
+  /**
+   * Nouveau modèle (import, bibliothèque, copie) : le geste local décide, **valide les paramètres du contrat**, se journalise
+   * sous `documents.recordTemplate` (avant toute transaction), puis écrit par le **même chemin** que le rejeu
+   * (`applyTemplateRecord`) à partir des paramètres validés : mêmes lignes, octet pour octet, chez tous les postes. Fichier
+   * écrit avant ; retiré si l'écriture échoue.
+   */
+  private writeNewTemplate(draft: Omit<RecordTemplateParams, 'fileRefs'> & { fileRefs: FileRef[] }, stored: ReturnType<DocumentService['storeTemplateFile']>): void {
+    try {
+      const params = documentsParams['documents.recordTemplate'].parse({ ...draft, originRef: draft.originRef == null ? null : draft.originRef.slice(0, 200) });
+      this.declareRecord('documents.recordTemplate', params);
+      this.inOneInstant(() => this.applyTemplateRecord(params, { verifyIds: false }));
+    } catch (e) {
+      removeQuietly(this.abs(stored.relativePath));
+      throw e;
+    }
+  }
+
+  /** Fichier d'une version de modèle reçue : taille et empreinte du contenu désigné, ou de la mention « sans contenu » ; chemin dérivé, jamais reçu. */
+  private recordedTemplateFile(templateId: string, v: RecordedTemplateVersion, fileRefs: readonly FileRef[]): { relativePath: string; size: number; sha256: string } {
+    const ref = v.contentIndex !== undefined ? fileRefs[v.contentIndex] : undefined;
+    if (ref && ref.fileName !== v.fileName) throw new PosError('VALIDATION', 'Le contenu désigné ne correspond pas au fichier de la version du modèle.', { versionId: v.versionId });
+    const file = ref ? { size: ref.size, sha256: ref.sha256 } : v.withoutContent ? { size: v.withoutContent.size, sha256: v.withoutContent.sha256 } : null;
+    if (!file) throw new PosError('VALIDATION', 'Version de modèle sans contenu ni mention « sans contenu ».', { versionId: v.versionId });
+    return { relativePath: `files/documents/modeles/${templateId}/v${v.number}-${v.fileName}`, ...file };
+  }
+
+  private insertRecordedTemplateVersion(templateId: string, v: RecordedTemplateVersion, file: { relativePath: string; size: number; sha256: string }): void {
+    this.s.db.run(
+      `INSERT INTO document_template_versions (id, template_id, version, status, file_name, relative_path, size, sha256, slots, problems, notices, bindings, note, created_at, created_by)
+       VALUES (?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      v.versionId, templateId, v.number, v.fileName, file.relativePath, file.size, file.sha256,
+      JSON.stringify(v.slots), JSON.stringify(v.problems), JSON.stringify(v.notices ?? []), JSON.stringify(v.bindings), v.note ?? null,
+      this.s.now(), this.s.actor.name,
+    );
+  }
+
+  /**
+   * Écrit un modèle et sa première version (brouillon) : **seul chemin d'écriture**, appelé par le geste local (`verifyIds`
+   * faux : identifiants déjà pris, dans l'ordre, avant l'écriture du fichier) et par le rejeu (`verifyIds` vrai : les
+   * identifiants imposés doivent être ceux de l'original). Rejeu d'un modèle déjà présent avec le même contenu : sans effet.
+   */
+  private applyTemplateRecord(p: RecordTemplateParams, opts: { verifyIds: boolean }): { templateId: string; versionId: string } {
+    if (opts.verifyIds) {
+      const templateId = this.s.newEntityId();
+      const versionId = this.s.newEntityId();
+      if (templateId !== p.templateId || versionId !== p.version.versionId) throw new PosError('CONFLICT', 'Rejeu divergent : le modèle créé n’a pas l’identifiant de l’original. Rien n’a été appliqué.', { templateId: p.templateId });
+    }
+    // Le chemin du fichier est dérivé de ces identifiants : seule la forme d'un identifiant créé ici est admise (jamais un segment
+    // `..` ni un séparateur reçu d'un autre poste — le contrat ne borne que la longueur).
+    if (!UUID_PATTERN.test(p.templateId) || !UUID_PATTERN.test(p.version.versionId)) throw new PosError('VALIDATION', 'Identifiant de modèle ou de version invalide : rien n’a été appliqué.');
+    if (p.version.number !== 1) throw new PosError('VALIDATION', 'Un nouveau modèle commence à la version 1.', { templateId: p.templateId });
+    const file = this.recordedTemplateFile(p.templateId, p.version, p.fileRefs);
+    const known = this.s.db.get<TemplateVersionRow>('SELECT * FROM document_template_versions WHERE id = ?', p.version.versionId);
+    if (this.s.db.get('SELECT 1 AS x FROM document_templates WHERE id = ?', p.templateId)) {
+      if (known && known.template_id === p.templateId && known.sha256 === file.sha256 && Number(known.size) === file.size) return { templateId: p.templateId, versionId: p.version.versionId };
+      throw new PosError('CONFLICT', 'Un modèle de même identifiant existe déjà avec un autre contenu : rien n’a été appliqué.', { templateId: p.templateId });
+    }
+    this.insertTemplate({
+      id: p.templateId,
+      name: p.name,
+      description: p.description,
+      methodKey: p.methodKey,
+      typeKey: p.typeKey,
+      format: p.format,
+      origin: p.origin,
+      originRef: p.originRef ?? null,
+      scope: p.scope,
+    });
+    this.insertRecordedTemplateVersion(p.templateId, p.version, file);
+    const removed = this.removedMetadataOf(p.version.notices ?? []);
+    const where = p.methodKey && p.typeKey ? (this.labels(p.methodKey, p.typeKey).typeLabel ?? p.typeKey) : 'sans association';
+    if (p.origin === 'library') {
+      const m = /^(\S+) v(\d+)$/.exec(p.originRef ?? '');
+      this.record(null, TEMPLATE_ENTITY, p.templateId, 'template_added_from_library', `Modèle « ${p.name} » ajouté depuis la bibliothèque générique (copie propre à l’espace, sans association)`, {
+        libraryKey: m?.[1] ?? p.originRef ?? null,
+        libraryVersion: m ? Number(m[2]) : null,
+      });
+    } else if (p.origin === 'copy') {
+      const m = /^(.*) v(\d+)$/s.exec(p.originRef ?? '');
+      this.record(null, TEMPLATE_ENTITY, p.templateId, 'template_copied', `Modèle « ${p.name} » créé par copie de ${m ? `« ${m[1]} » v${m[2]}` : (p.originRef ?? 'un autre modèle')}${p.methodKey ? '' : ' (sans association)'}${removed.length ? ' — métadonnées identifiantes retirées' : ''}`, {
+        originRef: p.originRef ?? null,
+        anonymized: removed,
+      });
+    } else {
+      this.record(null, TEMPLATE_ENTITY, p.templateId, 'template_imported', `Modèle « ${p.name} » importé (${where}, ${p.version.slots.length} emplacement(s))${removed.length ? ' — métadonnées identifiantes retirées de la copie' : ''}`, {
+        name: p.name,
+        methodKey: p.methodKey,
+        typeKey: p.typeKey,
+        fileName: p.version.fileName,
+        anonymized: removed,
+        activeContent: (p.version.notices ?? []).filter((n) => n.startsWith('Contenu actif : ')).map((n) => n.slice('Contenu actif : '.length)),
+      });
+    }
+    return { templateId: p.templateId, versionId: p.version.versionId };
+  }
+
+  private removedMetadataOf(notices: readonly string[]): string[] {
+    for (const n of notices) {
+      const m = DocumentService.REMOVED_METADATA_NOTICE.exec(n);
+      if (m) return m[1]!.split(' ; ');
+    }
+    return [];
+  }
+
+  /**
+   * Nouvelle version (brouillon) d'un modèle existant. Au point (rejeu non reçu) et à l'origine, la règle de l'import est
+   * refaite : modèle présent et non archivé, aucun brouillon en cours, numéro = suivant. Une version déposée au même numéro
+   * par un autre membre est **refusée avec son nom** (le fichier de l'auteur est conservé par la synchronisation) : les
+   * versions de modèle ne s'enregistrent qu'en ligne (D-SD-15 B), ce refus n'est qu'un filet.
+   */
+  private applyTemplateVersionRecord(p: RecordTemplateVersionParams, opts: { verifyIds: boolean; authoritative: boolean }): { templateId: string; versionId: string } {
+    if (opts.verifyIds) {
+      const versionId = this.s.newEntityId();
+      if (versionId !== p.version.versionId) throw new PosError('CONFLICT', 'Rejeu divergent : la version créée n’a pas l’identifiant de l’original. Rien n’a été appliqué.', { versionId: p.version.versionId });
+    }
+    if (!UUID_PATTERN.test(p.templateId) || !UUID_PATTERN.test(p.version.versionId)) throw new PosError('VALIDATION', 'Identifiant de modèle ou de version invalide : rien n’a été appliqué.');
+    const t = this.templateRow(p.templateId);
+    const file = this.recordedTemplateFile(p.templateId, p.version, p.fileRefs);
+    const same = this.s.db.get<TemplateVersionRow>('SELECT * FROM document_template_versions WHERE id = ?', p.version.versionId);
+    if (same) {
+      if (same.template_id === p.templateId && same.sha256 === file.sha256 && Number(same.size) === file.size) return { templateId: p.templateId, versionId: p.version.versionId };
+      throw new PosError('CONFLICT', 'Une version de modèle de même identifiant existe déjà avec un autre contenu : rien n’a été appliqué.', { versionId: p.version.versionId });
+    }
+    if (opts.authoritative) {
+      if (t.archived_at) throw new PosError('IMMUTABLE', 'Ce modèle est archivé : désarchivez-le avant d’en ajouter une nouvelle version.');
+      const versions = this.templateVersions(t.id);
+      const taken = versions.find((v) => Number(v.version) === p.version.number);
+      if (taken) {
+        throw new PosError('CONFLICT', `${taken.created_by} a déjà ajouté la version ${p.version.number} du modèle « ${t.name} » avant vous ; votre fichier est conservé sur votre poste.`, { templateId: t.id, version: p.version.number });
+      }
+      const draft = versions.find((v) => v.status === 'draft');
+      if (draft) throw new PosError('CONFLICT', `Une version brouillon du modèle « ${t.name} » (version ${draft.version}, de ${draft.created_by}) existe déjà : publiez-la ou abandonnez-la avant d’en ajouter une autre ; votre fichier est conservé sur votre poste.`, { templateId: t.id });
+      const last = versions[versions.length - 1];
+      if (p.version.number !== (last ? Number(last.version) : 0) + 1) throw new PosError('CONFLICT', 'La version indiquée ne suit pas la dernière version du modèle.', { templateId: t.id });
+    }
+    this.insertRecordedTemplateVersion(t.id, p.version, file);
+    this.touchTemplate(t.id);
+    this.record(null, TEMPLATE_ENTITY, t.id, 'template_version_imported', `Modèle « ${t.name} » : version ${p.version.number} importée (brouillon)`, { version: p.version.number, fileName: p.version.fileName });
+    return { templateId: t.id, versionId: p.version.versionId };
+  }
+
+  /** Rejeu de `documents.recordTemplate` : écrit le modèle et sa première version ; le fichier arrive par le magasin des contenus d'espace (passe de réception de `sync`). */
+  recordTemplate(p: RecordTemplateParams): { templateId: string; versionId: string } {
+    return this.inOneInstant(() => this.applyTemplateRecord(p, { verifyIds: true }));
+  }
+
+  /** Rejeu de `documents.recordTemplateVersion` : écrit la nouvelle version (brouillon) ; au point, les règles de l'import sont refaites. */
+  recordTemplateVersion(p: RecordTemplateVersionParams): { templateId: string; versionId: string } {
+    const authoritative = this.s.callInfo().replaySource !== 'received';
+    return this.inOneInstant(() => this.applyTemplateVersionRecord(p, { verifyIds: true, authoritative }));
   }
 
   /** Nouveau document : objet du noyau (déjà créé), ses compléments et ses versions décidées. */
