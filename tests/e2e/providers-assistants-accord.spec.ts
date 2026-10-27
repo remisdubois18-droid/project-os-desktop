@@ -1,8 +1,8 @@
 /**
  * UC-41, tranche ap-T4 — écran de l'accord, une case par assistant, dans l'application assemblée (serveur simulé local,
  * aucune clé, aucun réseau extérieur) :
- * - une case par assistant dont le moteur est intégré (« Réunion — actions », « Projet — questions et point »), aucune
- *   cochée d'avance, pas de case « Administration » (tranche T7), cases utilisables au clavier ;
+ * - une case par assistant dont le moteur est intégré (« Réunion — actions », « Projet — questions et point », « Administration — configuration »), aucune
+ *   cochée d'avance, la case « Administration » (tranche T7) non cochée, cases utilisables au clavier ;
  * - activer sans case : refus en français, rien d'enregistré ;
  * - « Projet » seul : accord sans « Réunion — actions » ; l'envoi de « Réunion — actions » est refusé avant tout réseau et
  *   l'onglet « Assistants » le dit ; « Renouveler l'accord » absent quand aucun genre ne manque ;
@@ -60,11 +60,11 @@ test('accord par assistant : cases non cochées, refus sans case, « Projet » s
     const consent = page.getByRole('dialog');
     const meeting = consent.getByLabel('Réunion — actions', { exact: true });
     const projet = consent.getByLabel('Projet — questions et point', { exact: true });
-    await expect(consent.getByRole('checkbox')).toHaveCount(2);
+    await expect(consent.getByRole('checkbox')).toHaveCount(3);
     await expect(meeting).not.toBeChecked();
     await expect(projet).not.toBeChecked();
-    await expect(consent.getByLabel(/Administration/)).toHaveCount(0);
-    for (const box of [meeting, projet]) {
+    await expect(consent.getByLabel('Administration — configuration', { exact: true })).not.toBeChecked();
+    for (const box of [meeting, projet, consent.getByLabel('Administration — configuration', { exact: true })]) {
       const described = await box.getAttribute('aria-describedby');
       expect(described).toBeTruthy();
       await expect(consent.locator(`#${described}`)).toContainText('Données envoyées');

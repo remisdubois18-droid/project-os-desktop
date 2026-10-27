@@ -16,6 +16,7 @@ import { connectorFamilyText, groupConnectorsByFamily } from './connector-famili
 import { ProviderDialog, TestSteps } from './ProviderDialog';
 import { badgeText, splitTechnical } from './technical';
 import { AssistantConsentRenewal, AssistantEnableDialog, usesAssistantChoices } from './AssistantConsentChoices';
+import { AdminAssistantPanel, adminConnections } from './AdminAssistantPanel';
 
 export function StatusBadge({ status, label }: { status: string; label: string }) {
   const tone = status === 'designed' ? 'neutral' : status === 'verified' ? 'success' : 'info';
@@ -275,6 +276,8 @@ export function ProvidersPage() {
         </table>
         <TechnicalDetails items={assistants.map(techItem)} />
       </section>
+
+      {adminConnections(configs.data ?? []).length > 0 && <AdminAssistantPanel connections={adminConnections(configs.data ?? [])} />}
 
       <section className="card" aria-labelledby="providers-transcription">
         <h2 id="providers-transcription">Transcription</h2>
