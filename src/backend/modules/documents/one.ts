@@ -241,7 +241,7 @@ const engineMessages: Record<OneEngineErrorCode, string> = {
 };
 
 function readingNote(result: OneReadSuccess): string {
-  return [`Lecture OneNote F1 : ${result.pages.length} page(s). Original entier conservé.`, ...result.losses.map((loss) => `${ONE_LOSS_LABELS[loss.kind]} : ${loss.count}${loss.pageIndex !== undefined ? ` (page ${loss.pageIndex + 1})` : ''}.`)].join('\n');
+  return [`Texte des pages OneNote lu : ${result.pages.length} page(s). Original entier conservé.`, ...result.losses.map((loss) => `${ONE_LOSS_LABELS[loss.kind]} : ${loss.count}${loss.pageIndex !== undefined ? ` (page ${loss.pageIndex + 1})` : ''}.`)].join('\n');
 }
 
 export async function readOne(source: OneSourceSnapshot, verification?: OneReaderVerification): Promise<OneDocumentRead> {
