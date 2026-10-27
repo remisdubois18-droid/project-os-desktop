@@ -85,7 +85,7 @@ describe('espace d’équipe', () => {
     // Préréglage copié, puis modifié : le contributeur perd la suppression des objets.
     const contrib = await app.call('access.createRole', { name: 'Contributeur Alpha', fromPreset: 'contributeur' });
     expect(contrib.fromPreset).toBe('contributeur');
-    const permissions: AccessPermission[] = [...contrib.permissions.filter((p) => !(p.grant.kind === 'group' && p.grant.group === 'items')), { grant: { kind: 'capability', method: 'items.create' }, scope: WS }, { grant: { kind: 'capability', method: 'items.update' }, scope: WS }];
+    const permissions: AccessPermission[] = [...contrib.permissions.filter((p) => !(p.grant.kind === 'group' && p.grant.group === 'items' && p.grant.nature === 'write')), { grant: { kind: 'capability', method: 'items.create' }, scope: WS }, { grant: { kind: 'capability', method: 'items.update' }, scope: WS }];
     const edited = await app.call('access.updateRole', { id: contrib.id, rev: contrib.rev, permissions });
     expect(edited.rev).toBe(contrib.rev + 1);
     await expect(app.call('access.updateRole', { id: contrib.id, rev: contrib.rev, name: 'X' })).rejects.toMatchObject({ code: 'CONFLICT' });
