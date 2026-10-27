@@ -96,8 +96,12 @@ test('fournisseur local simulé : test, activation consentie, assistant, proposi
     await row.getByRole('button', { name: 'Activer…' }).click();
     const consent = page.getByRole('dialog');
     await expect(consent).toContainText('le texte du compte rendu que vous saisissez ou collez');
-    await expect(consent.getByRole('button', { name: 'Activer', exact: true })).toBeDisabled();
-    await consent.getByLabel('J’accepte que ces données soient envoyées à cette destination.').check();
+    // Accord par assistant (ap-T4) : aucune case cochée d'avance ; activer sans case est refusé, sans appel.
+    await expect(consent.getByLabel('Réunion — actions', { exact: true })).not.toBeChecked();
+    await consent.getByRole('button', { name: 'Activer', exact: true }).click();
+    await expect(consent.getByRole('alert')).toContainText('Cochez au moins un assistant');
+    await expect(row).toContainText('Désactivée');
+    await consent.getByLabel('Réunion — actions', { exact: true }).check();
     await consent.getByRole('button', { name: 'Activer', exact: true }).click();
     await expect(row).toContainText('Activée');
 
