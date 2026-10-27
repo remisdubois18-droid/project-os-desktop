@@ -440,6 +440,11 @@ export class RecordingService {
   /* ---------------------------------------------------------------------------------- Réunion */
 
   /** Réunion lue par le dispatcher (contrôles compris) : projet, titre, date, participants. */
+  /** Un projet clôturé ou archivé est en lecture seule, enregistrements compris (UC-22) : même refus que les autres modules. */
+  private assertProjectWritable(projectId: string): void {
+    this.s.projects.assertWritable(this.s.projects.get(projectId));
+  }
+
   private async meetingInfo(meetingId: string) {
     const m = await this.call('meetings.get', { meetingId });
     return {
@@ -689,6 +694,7 @@ export class RecordingService {
   }
 
   async startCapture(p: { meetingId: string; mimeType: CaptureMimeType }): Promise<CaptureStarted> {
+    this.assertProjectWritable((await this.meetingInfo(p.meetingId)).projectId);
     const media = this.requireMedia();
     // Capture laissée ouverte par une session précédente (fermeture, arrêt brutal) : son armement est retiré.
     for (const stale of this.s.db.all<{ id: string }>("SELECT id FROM recording_captures WHERE status IN ('active', 'paused', 'interrupted')")) {
@@ -745,6 +751,7 @@ export class RecordingService {
   appendCapture(p: { captureId: string; seq: number; chunk: Uint8Array }): Promise<CaptureSummary> {
     return this.serial(p.captureId, async () => {
       const c = this.captureRow(p.captureId);
+      this.assertProjectWritable(c.project_id);
       const writer = this.writers.get(c.id);
       // En pause : un morceau livré en retard par l'enregistreur (audio d'avant la pause) est accepté, sans réarmer le
       // micro (M3-M-6, course entre la dernière livraison et la pause).
@@ -785,6 +792,7 @@ export class RecordingService {
   pauseCapture(p: { captureId: string }): Promise<CaptureSummary> {
     return this.serial(p.captureId, async () => {
       const c = this.captureRow(p.captureId);
+      this.assertProjectWritable(c.project_id);
       if (c.status !== 'active' || !this.writers.has(c.id)) throw new PosError('VALIDATION', 'Cette capture n’est pas en cours.');
       this.requireMedia().disarmMicrophone(c.id);
       this.pausedAt.set(c.id, Date.parse(this.s.now()));
@@ -799,6 +807,7 @@ export class RecordingService {
   resumeCapture(p: { captureId: string }): Promise<CaptureSummary> {
     return this.serial(p.captureId, async () => {
       const c = this.captureRow(p.captureId);
+      this.assertProjectWritable(c.project_id);
       if (c.status !== 'paused' || !this.writers.has(c.id)) throw new PosError('VALIDATION', 'Cette capture n’est pas en pause.');
       if (!this.consentStillHolds(c)) {
         await this.endWithoutRecording(c, 'discarded', 'accord d’enregistrement retiré pendant la pause ; rien n’est conservé');
@@ -851,6 +860,7 @@ export class RecordingService {
   stopCapture(p: { captureId: string }): Promise<RecordingSummary> {
     return this.serial(p.captureId, async () => {
       const c = this.captureRow(p.captureId);
+      this.assertProjectWritable(c.project_id);
       const writer = this.writers.get(c.id);
       if ((c.status !== 'active' && c.status !== 'paused') || !writer) throw new PosError('VALIDATION', 'Cette capture n’est pas en cours.');
       this.media?.disarmMicrophone(c.id);
@@ -900,6 +910,7 @@ export class RecordingService {
     return this.serial(p.captureId, async () => {
       const c = this.captureRow(p.captureId);
       if (this.toCapture(c).status !== 'interrupted') throw new PosError('VALIDATION', 'Cette capture n’est pas interrompue.');
+      if (p.keep) this.assertProjectWritable(c.project_id); // supprimer la partie reste permis : rien n'est écrit
       this.media?.disarmMicrophone(c.id);
       const abs = join(this.s.info.directory, c.file_path);
       if (!p.keep) {
@@ -977,6 +988,7 @@ export class RecordingService {
 
   async recordConsent(p: { meetingId: string; decision: 'granted' | 'refused' | 'withdrawn'; participantsInformed: boolean; note?: string | undefined }): Promise<MeetingRecordingState> {
     const m = await this.meetingInfo(p.meetingId);
+    this.assertProjectWritable(m.projectId);
     const notice = this.notice();
     if (p.decision === 'granted') {
       if (!notice) throw new PosError('VALIDATION', 'Renseignez d’abord la notice aux participants (section « Enregistrements », réglages) : elle est affichée avant tout accord.');
@@ -1019,6 +1031,7 @@ export class RecordingService {
 
   async importAudio(p: { meetingId: string; sourcePath: string }): Promise<RecordingSummary> {
     const m = await this.meetingInfo(p.meetingId);
+    this.assertProjectWritable(m.projectId);
     const consent = this.currentRecordingConsent(p.meetingId);
     if (!consent) throw new PosError('VALIDATION', `Aucun accord d’enregistrement en vigueur pour la réunion « ${m.title} » : rien n’est enregistré sans accord (R-31).`);
     const ext = extname(p.sourcePath).toLowerCase();
@@ -1118,6 +1131,7 @@ export class RecordingService {
 
   async transcribe(p: { recordingId: string; configId: string; language?: string | undefined; fingerprint: string; consent: true; decodedWav?: Uint8Array | undefined }): Promise<TranscriptDetail> {
     const { r, preview } = await this.sendContext(p);
+    this.assertProjectWritable(r.project_id);
     if (preview.fingerprint !== p.fingerprint) throw new PosError('CONFLICT', 'L’audio ou le réglage du moteur a changé depuis l’aperçu : rien n’a été envoyé. Revoyez l’aperçu.');
     this.requireRecordingConsent(r.meeting_id);
     if (p.consent !== true) throw new PosError('VALIDATION', 'L’accord explicite pour cet envoi est obligatoire.');
@@ -1341,6 +1355,7 @@ export class RecordingService {
 
   async extractActions(p: { transcriptId: string; configId: string; targetTypeKey: string; fingerprint: string; confirmRepeat?: boolean | undefined }): Promise<AssistantRunResult> {
     const t = this.transcriptRow(p.transcriptId);
+    this.assertProjectWritable(t.project_id);
     this.requireRecordingConsent(t.meeting_id);
     const consentAtStart = this.currentRecordingConsent(t.meeting_id)!;
     const previous = this.toTranscriptSummary(t).extractions;
