@@ -37,6 +37,7 @@ Pour chaque fichier : essais passés / échoués / ignorés avec leur motif rée
 
 2026-10-27 — Fiche écrite par ORCH (moment A/B).
 2026-10-27 — Passage sur `8f6bfc2` : préparation OK, 8 fichiers, 27 essais passés, 0 échec, 0 ignoré ; rapport `docs/revue/VERIFICATION_V13Q2_2026-10-27.md`.
+2026-10-27 — Passage réel sur la tête `a658157` (la ligne ci-dessus cite `8f6bfc2`, ancêtre) : préparation OK, 8 fichiers, 27 passés, 0 échec, 0 ignoré ; rapport mis à jour.
 
 ## Demandes au coordinateur
 
