@@ -1,6 +1,7 @@
 /**
  * Accord par assistant et par genre de données (fiche `assistants-projet-admin` v8, §2.4, tranche T0 ; décision D6 = A
- * du propriétaire) : genres à clé stable, table figée des libellés des accords anciens, `consentCovers`.
+ * du propriétaire) : genres à clé stable, table figée des libellés des accords anciens, `consentCovers`. Tranche T3 :
+ * `checkConsent`, `checkPreviewConsent` et genres écrits par `providers.enable` (`assistantConsentKinds`).
  */
 import { describe, expect, it } from 'vitest';
 import {
@@ -10,6 +11,12 @@ import {
   DATA_KINDS,
   DATA_KIND_LABELS,
   LEGACY_CONSENT_LABELS,
+  CONSENT_ASSISTANTS,
+  CONSENT_NOT_COVERED,
+  CONSENT_RENEW,
+  assistantConsentKinds,
+  checkConsent,
+  checkPreviewConsent,
   consentAssistants,
   consentCovers,
   consentKinds,
@@ -119,5 +126,64 @@ describe('consentCovers (fonction pure)', () => {
     expect(requiredKinds('meeting-actions', 'meeting.actions', 'text')).toEqual(['instructions.fixed', 'meeting.text']);
     expect(requiredKinds('administration', 'admin.question')).toEqual(['instructions.fixed', 'methods.published']);
     expect(requiredKinds('project', 'admin.question')).toBeNull();
+  });
+});
+
+describe('tranche T3 : checkConsent, checkPreviewConsent, genres écrits par providers.enable', () => {
+  const meetingAll = legacy([CURRENT_LABEL, FIXED_LABEL, 'un court message fixe lors du test de connexion']);
+  const meetingTextOnly = legacy([OLD_LABEL, FIXED_LABEL]);
+  /** Code et message d'un refus, `null` si la fonction passe. */
+  const refusal = (f: () => unknown): { code: unknown; message: string; details: unknown } | null => {
+    try {
+      f();
+      return null;
+    } catch (e) {
+      const x = e as { code?: unknown; message?: string; details?: unknown };
+      return { code: x.code, message: x.message ?? '', details: x.details };
+    }
+  };
+
+  it('assistants et genres d’un accord : trois assistants connus ; genres de toutes les tâches et sources, ordre de DATA_KINDS', () => {
+    expect([...CONSENT_ASSISTANTS].sort()).toEqual(['administration', 'meeting-actions', 'project']);
+    expect(assistantConsentKinds('meeting-actions')).toEqual(['meeting.text', 'meeting.transcription', 'instructions.fixed']);
+    expect(assistantConsentKinds('project')).toEqual(['instructions.fixed', 'project.summary', 'project.items']);
+    expect(assistantConsentKinds('administration')).toEqual(['instructions.fixed', 'methods.published']);
+    expect(assistantConsentKinds('inconnu')).toBeNull();
+  });
+
+  it('checkConsent : passe quand consentCovers est vrai ; VALIDATION avec message fixe sinon (sans source sur meeting.actions compris)', () => {
+    expect(refusal(() => checkConsent(meetingAll, { assistant: 'meeting-actions', task: 'meeting.actions', source: 'transcription' }))).toBeNull();
+    expect(refusal(() => checkConsent(meetingTextOnly, { assistant: 'meeting-actions', task: 'meeting.actions', source: 'text' }))).toBeNull();
+    const noSource = refusal(() => checkConsent(meetingAll, { assistant: 'meeting-actions', task: 'meeting.actions' }));
+    expect(noSource).toMatchObject({ code: 'VALIDATION', message: expect.stringContaining(CONSENT_NOT_COVERED) });
+    const transcription = refusal(() => checkConsent(meetingTextOnly, { assistant: 'meeting-actions', task: 'meeting.actions', source: 'transcription' }));
+    expect(transcription).toMatchObject({ code: 'VALIDATION', details: { reason: 'consent', missing: ['meeting.transcription'] } });
+    expect(transcription!.message).toContain(DATA_KIND_LABELS['meeting.transcription']);
+    expect(transcription!.message).toContain(CONSENT_RENEW);
+    expect(refusal(() => checkConsent(null, { assistant: 'meeting-actions', task: 'meeting.actions', source: 'text' }))).toMatchObject({ code: 'VALIDATION' });
+    expect(refusal(() => checkConsent(meetingAll, { assistant: 'project', task: 'project.question' }))).toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/n’est pas nommé/) });
+    // Même verdict que consentCovers sur une grille de cas.
+    const all = current(['meeting-actions', 'project', 'administration'], [...DATA_KINDS]);
+    for (const c of [meetingAll, meetingTextOnly, all, current(['project'], ['instructions.fixed']), null]) {
+      for (const [a, t, src] of [['meeting-actions', 'meeting.actions', 'text'], ['meeting-actions', 'meeting.actions', 'transcription'], ['meeting-actions', 'meeting.actions', undefined], ['project', 'project.status', undefined], ['administration', 'admin.question', undefined], ['project', 'admin.question', undefined]] as const) {
+        expect(refusal(() => checkConsent(c, { assistant: a, task: t, source: src })) === null, `${a} ${t} ${src}`).toBe(consentCovers(c, a, t, src));
+      }
+    }
+  });
+
+  it('checkPreviewConsent : refus sans l’assistant, sans instructions.fixed, sans accord, tâche d’un autre assistant ; gaps exacts', () => {
+    expect(checkPreviewConsent(meetingAll, { assistant: 'meeting-actions', task: 'meeting.actions' })).toEqual({ gaps: [] });
+    expect(checkPreviewConsent(meetingTextOnly, { assistant: 'meeting-actions', task: 'meeting.actions' })).toEqual({ gaps: ['meeting.transcription'] });
+    // Accord sans aucune source : les deux genres de source manquent, l'aperçu reste admis.
+    expect(checkPreviewConsent(legacy([FIXED_LABEL]), { assistant: 'meeting-actions', task: 'meeting.actions' })).toEqual({ gaps: ['meeting.text', 'meeting.transcription'] });
+    expect(checkPreviewConsent(current(['project'], ['instructions.fixed', 'project.summary', 'project.items']), { assistant: 'project', task: 'project.question' })).toEqual({ gaps: [] });
+    // Sans consignes fixes : refus (genre fixe de la tâche).
+    const noFixed = refusal(() => checkPreviewConsent(legacy([CURRENT_LABEL]), { assistant: 'meeting-actions', task: 'meeting.actions' }));
+    expect(noFixed).toMatchObject({ code: 'VALIDATION', details: { missing: ['instructions.fixed'] } });
+    // Assistant non nommé.
+    expect(refusal(() => checkPreviewConsent(current(['project'], [...DATA_KINDS]), { assistant: 'meeting-actions', task: 'meeting.actions' }))).toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/n’est pas nommé/) });
+    expect(refusal(() => checkPreviewConsent(null, { assistant: 'meeting-actions', task: 'meeting.actions' }))).toMatchObject({ code: 'VALIDATION' });
+    expect(refusal(() => checkPreviewConsent(meetingAll, { assistant: 'project', task: 'meeting.actions' }))).toMatchObject({ code: 'VALIDATION' });
+    expect(refusal(() => checkPreviewConsent(current(['project'], ['instructions.fixed', 'project.items']), { assistant: 'project', task: 'project.status' }))).toMatchObject({ details: { missing: ['project.summary'] } });
   });
 });

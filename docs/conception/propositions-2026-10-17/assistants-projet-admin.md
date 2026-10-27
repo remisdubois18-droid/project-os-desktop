@@ -12,6 +12,24 @@
 **Pause** (historique) : pause générale du 2026-10-20, sauvegarde `f8ea7d5d` et `d49f907a` ; levée par le propriétaire le
 2026-10-23 (`eb3b7ab0`) ; la note de reprise de la v13 est dans le compagnon (partie A).
 
+## Reprise après l'arrêt général du 2026-10-25
+
+Arrêt demandé par le propriétaire (coordination, 2026-10-25 08:04Z). Tout est commité et poussé sur `claude/chantier-ap-assistants`.
+
+- **Livrées** : `ap-T17` (intégrée `bdf95890`), `ap-T0p` (livrée `42794e68`, intégrée par la coordination, fusion `a094b3f7`).
+- **ap-T3 : reprise et intégrée (Linux, serveur simulé) par AP-P0-T3 le 2026-10-27 sur `claude/ap-p0-t3` ; relecture hostile faite (défaut D1 corrigé, voir `docs/chantiers/AP-P0-T3.md`). Texte d'origine : construite, non relue, non livrée.** Code en `e82d974f` (« EN RELECTURE (non livré) ») : `service.ts`, `providers.ts`,
+  `consent.ts`, essais `providers-consent-assistants`, `providers-private-members`, `providers-run-ledger`, `providers-consent`.
+  Constructeur [V, non refait] : injections toutes détectées ; sur `3cb2fde8`, 157 essais `providers*`, typecheck et lint:overlaps à 0 ;
+  suite complète non relancée après la fusion. À la reprise : relecture hostile (interrompue au début, aucun constat écrit), puis
+  commit de livraison « … (UC-41, tranche ap-T3) ». Points à juger : aperçu admis pour un accord sans source, second contrôle
+  d'accord après `guard()`, `spec` porteur de la clé (consigne seule), annonce P-6 à M (`providers.transcribe` : noms internes `#`).
+- **Fiche v14.2** (`d3a56573`) : relecture du deuxième tour interrompue au début, aucun constat. À relancer.
+- **Question au propriétaire en attente** : Q-AP-9 (§4.4) — après la perte du droit d'une personne, la connexion continue-t-elle pour
+  les autres et l'administrateur reçoit-il le conseil de changer la clé chez le fournisseur ? À vérifier d'abord si la réponse à
+  Q-AP-4 la tranche ; sinon la poser.
+- **Ensuite** : T1, T2, T4… selon le §4 ; T19 bloquée par O-24, O-26, O-27, O-31, O-32.
+- **Agents** : deux relectures arrêtées sans résultat ; aucun rappel programmé créé par cette session.
+
 # Fiche de conception `assistants-projet-admin` v14.2 : assistants « Projet » et « Administration », première version (UC-41)
 
 - **Dépôt** : branche `claude/chantier-ap-assistants`, tête relue `42794e68`. Depuis la v14.1 (`81a06b9b`) : `937f72e7`

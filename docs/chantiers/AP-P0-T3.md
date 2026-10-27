@@ -29,6 +29,15 @@ Aucun UC passe « vérifié » : au mieux « intégré (Linux), serveur simulé 
 ## Journal
 
 2026-10-27 — Fiche écrite par ORCH (moment A/B) d'après les conceptions de la vague 36.
+2026-10-27 — Moment A refait : dépôt complété (`fetch --all --prune --unshallow`), `npm ci --ignore-scripts`. Seule `origin/claude/chantier-ap-assistants` touche `providers` (3 commits d'écart, 8 fichiers). Fusion sans conflit sur `9bc7e7e` (aucun fichier de l'écran touché).
+2026-10-27 — Relecture hostile : voir « Défauts de la relecture » ci-dessous. D1 confirmé (essai rouge, correction, vert). Aucune adaptation des 26 fichiers d'essai qui appellent `providers.enable` : l'accord par défaut (sans liste) donne « Réunion — actions » et reste valable.
+2026-10-27 — Vérifications : `npm run typecheck` (deux projets), `lint:boundaries`, `lint:overlaps` verts ; 88 fichiers d'essai `providers*`/`access*`/`capture-declarations`/`connectors*` : 961 essais verts ; e2e `providers` et `providers-meeting-source` verts (deux passes). Suite complète lancée en fond : comptes dans le rapport de session.
+
+## Défauts de la relecture hostile
+
+- **D1 (confirmé, corrigé)** — `RunLedger.send` comparait l'origine de la requête à `conn.baseUrl`, valeur fournie par l'appelant (`service.ts`, `send`). Une `conn` copiée avec l'adresse d'un second serveur rendait acceptable une requête réécrite, clé en en-tête comprise. Essai rouge : `providers-run-ledger.test.ts`, « relecture hostile D1 » (le second serveur recevait la requête). Correction : comparaison avec `base_url` de la connexion **enregistrée** (`this.row(conn.configId)`). Vert.
+- **Points à juger de la note de reprise** : aperçu admis pour un accord sans source (conservé : l'envoi est refusé avant réseau, essais `consentGaps`) ; second contrôle après `guard()` (conservé, deux relectures, essais) ; `spec` porteur de la clé (consigne seule, conservé : à faire respecter par T1/T2, qui consomment le registre, non construits ici) ; annonce P-6 à M : `providers.transcribe` garde son accord d'avant T3 et ses membres `#` (`#secretFor`, `#scrub`) ; à signaler à M.
+- **Contrôlés sans défaut** : accord contourné par un appel direct (`checkConsent` placé avant le coffre dans `#prepare`) ; assistant non nommé (refus avant réseau) ; accord d'un autre compte (`provider_configs` est propre au poste, non répliqué) ; double envoi (non modifié par T3) ; clé ou contenu dans une trace (messages d'accord constants, détails sans contenu).
 
 ## Demandes au coordinateur
 
