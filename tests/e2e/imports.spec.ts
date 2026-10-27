@@ -308,3 +308,32 @@ test('décisions déjà prises : signalées, confirmation distincte obligatoire,
   await shot(page, 'h09-decisions');
   await app.close();
 });
+
+test('dates à barre oblique ambiguës : avertissement non bloquant dans l’aperçu, règle jour/mois gardée (D-47)', async () => {
+  const s = sandbox();
+  const csv = join(s.root, 'export-americain.csv');
+  writeFileSync(csv, 'Titre;Échéance\nCommander les postes;10/09/2026\nInstaller les postes;25/09/2026\n', 'utf8');
+  const { app, page } = await launch(s);
+  await page.getByLabel('Nom de l’espace').fill('Espace dates');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace dates'));
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace dates');
+  await api(page, 'projects.create', { name: 'Postes de travail', methodKey: 'builtin.simple' });
+  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Import', exact: true }).click();
+  await page.getByLabel('Fichier à importer').fill(csv);
+  await page.getByRole('button', { name: 'Analyser le fichier' }).click();
+  await page.getByRole('button', { name: 'Voir l’aperçu' }).click();
+  const banner = page.locator('[data-imports="dates-ambigues"]');
+  await expect(banner).toContainText('Dates lues jour/mois/année : 1 date de la colonne « Échéance »');
+  await expect(banner).toContainText('« 10/09/2026 » = 10 septembre 2026');
+  await expect(banner).toContainText('AAAA-MM-JJ');
+  await expect(page.locator('.imports-preview tr[data-line="2"]')).toContainText('Attention : Dates lues jour/mois/année');
+  await expect(page.locator('.imports-preview tr[data-line="3"]')).not.toContainText('Dates lues jour/mois/année');
+  // Non bloquant : l'import s'exécute, la date est lue jour/mois.
+  await page.getByRole('button', { name: 'Importer 2 lignes' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Import terminé' })).toContainText('2 créés');
+  await page.getByRole('button', { name: 'Ouvrir le projet' }).click();
+  await page.getByRole('tab', { name: 'Actions' }).click();
+  await expect(page.locator('.view-list tr[data-item-ref="A-1"]')).toContainText('10/09/2026');
+  await app.close();
+});

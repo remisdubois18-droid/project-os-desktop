@@ -28,9 +28,11 @@ Preuve : essais unitaires écrits d'abord et constatés rouges (colonne ambiguë
 
 2026-10-27 — Fiche écrite par ORCH (moment A/B) d'après `docs/revue/PASSE_COMPLETE_2026-10-27.md`.
 
+2026-10-27 — CORR-DATES-IMPORT : essais `tests/unit/imports-dates-ambigues.test.ts` écrits (rouges : fonction absente, aucun avertissement), puis `isAmbiguousSlashDate` (values.ts), avertissement par colonne de dates (plan.ts), bandeau « Attention aux dates » (ImportWizard.tsx), cas e2e ajouté, phrase du guide. Essais unitaires verts (113 sur les fichiers d'import), typecheck Node et interface, lint des frontières et des chevauchements verts, e2e `imports` (5) et `imports-profils` (3) verts en deux passes. Pilote `pilote-20-import` relancé avec un export Redmine aux dates à barre oblique (fixture modifiée le temps de l'essai, puis rétablie ; captures régénérées non commitées) : capture `uc06-05-apercu-premier-export` lue : bandeau orange « Attention aux dates » au-dessus du tableau, deux textes (colonne « Début » : 3 dates, « 01/09/2026 » = 1 septembre 2026 ; colonne « Echéance » : 1 date), même texte sous « Détails » de chaque ligne concernée, import non bloqué (4 à créer).
+
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+- **Code d'avertissement dédié (contrat partagé, hors attribution)** : l'avertissement de date ambiguë réutilise le code existant `method_rule` de `IMPORT_WARNING_CODES` faute de code propre ; un code `ambiguous_date` dans `src/core/contracts/api/imports.ts` serait plus net (le bandeau reconnaît aujourd'hui le texte par son préfixe `AMBIGUOUS_DATES_PREFIX`). À décider par le responsable du contrat.
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 

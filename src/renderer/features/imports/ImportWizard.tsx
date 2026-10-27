@@ -22,6 +22,7 @@ import { useQuery } from '../../api/hooks';
 import { plural } from '../../components/text';
 import { Badge, Button, ErrorBanner, FormField, Spinner } from '../../components/ui';
 import { DELIMITER_LABELS } from '../../../core/imports/csv';
+import { AMBIGUOUS_DATES_PREFIX } from '../../../core/imports/plan';
 import { latestPublishedMethods } from '../projects/method-choices';
 import { BatchReport } from './BatchReport';
 import { SavedMappingBar, ToolProfileBar } from './SavedMappingBar';
@@ -409,6 +410,22 @@ function Problems({ problems }: { problems: string[] }) {
   );
 }
 
+/** Bandeau non bloquant : dates à barre oblique lisibles jour/mois ou mois/jour (D-47), un texte par colonne concernée. */
+function AmbiguousDatesBanner({ rows }: { rows: ImportRowPreview[] }) {
+  const messages = [...new Set(rows.flatMap((r) => r.warnings).filter((w) => w.startsWith(AMBIGUOUS_DATES_PREFIX)))];
+  if (!messages.length) return null;
+  return (
+    <div className="banner banner-warning" role="note" data-imports="dates-ambigues">
+      <strong>Attention aux dates :</strong>
+      <ul>
+        {messages.map((m) => (
+          <li key={m}>{m}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function MappingStep({
   preview,
   settings,
@@ -621,6 +638,7 @@ function PreviewStep({
       <h2 id="imports-preview-title">3. Aperçu (rien n’est encore enregistré)</h2>
       <Counts counts={preview.counts} />
       <Problems problems={preview.problems} />
+      <AmbiguousDatesBanner rows={preview.rows} />
       {preview.columns.some((c) => c.target === 'externalKey') && (
         <p className="small muted" data-imports="cle-externe">
           Rapprochement par le numéro de ticket de l’outil d’origine, puis par la référence, puis par le titre. Un élément créé avant, ou à la main, n’a pas de numéro de ticket : il reste rapproché par la
