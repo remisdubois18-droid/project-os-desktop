@@ -71,11 +71,14 @@ export interface PptxOptions {
   extraRels?: [string, string, string, string?][];
   /** Notes de l'orateur : diapositive qui les porte et numéro du fichier de notes (défaut 1 et 1 ; E5c : numéro décalé). */
   notesSlide?: { slide: number; file: number };
+  /** Numéros (à partir de 1) des diapositives masquées (`show="0"`) : LibreOffice ne les exporte pas dans le PDF. */
+  hidden?: number[];
 }
 
 /** Entrées d'une présentation (ordre de PowerPoint : types de contenu en tête). */
 export function pptxEntries(o: PptxOptions = {}): { name: string; data: Buffer }[] {
-  const slides = o.slides ?? [slide1(), slide2()];
+  const hidden = new Set(o.hidden ?? []);
+  const slides = (o.slides ?? [slide1(), slide2()]).map((s, i) => (hidden.has(i + 1) ? s.replace('<p:sld ', '<p:sld show="0" ') : s));
   const extra = o.extra ?? PPTX_IDENTIFYING;
   const notesOn = o.notesSlide ?? { slide: 1, file: 1 };
   const notesPart = `notesSlide${notesOn.file}.xml`;
