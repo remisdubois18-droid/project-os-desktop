@@ -124,6 +124,25 @@ function recomputeTexts(ctx: ModuleContext, service: DocumentService, p: { versi
   return out;
 }
 
+/**
+ * D-SD-15 B : dans un espace partagé avec l'équipe (équipe + point configuré), le geste attend la connexion au point — essai
+ * de connexion (`sync.test`), sans écriture. Hors équipe, ou pendant un rejeu : rien n'est exigé. Message en français clair,
+ * sans identifiant technique ; rien n'est modifié quand le geste est refusé.
+ */
+async function requirePoint(ctx: ModuleContext, gesture: string): Promise<void> {
+  const session = ctx.requireSession();
+  if (session.callInfo().replayed || !session.service('documents', (s) => new DocumentService(s)).isShared()) return;
+  let why = '';
+  try {
+    const test = await session.outsideOperation(() => ctx.app.call('sync.test'));
+    if (test.ok) return;
+    why = test.message;
+  } catch (e) {
+    why = e instanceof Error ? e.message : '';
+  }
+  throw new PosError('CONFLICT', `Ce poste n’est pas connecté au point de l’équipe : pour ${gesture}, la connexion est nécessaire (créer un modèle reste possible hors ligne). Rien n’a été modifié.${why ? ` ${why}` : ''}`);
+}
+
 function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsApi & string> {
   const d = () => ctx.requireSession().service('documents', (s) => new DocumentService(s));
   /**
@@ -154,18 +173,29 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
     'documents.previewPdf': (p) => previewPdf(d(), ctx.requireSession().service('documents.previews', () => new PreviewStore()), p),
     'documents.associateTemplate': (p) => d().associateTemplate(p),
     'documents.dissociateTemplate': (p) => d().dissociateTemplate(p.templateId),
-    'documents.importTemplateVersion': (p) => withImportableSource(p.sourcePath, (sourcePath, c) => d().importTemplateVersion({ ...p, sourcePath, ...(c ? { note: [p.note, conversionNote(c)].filter(Boolean).join('\n') } : {}) })),
+    'documents.importTemplateVersion': async (p) => {
+      await requirePoint(ctx, 'enregistrer une nouvelle version d’un modèle');
+      return withImportableSource(p.sourcePath, (sourcePath, c) => d().importTemplateVersion({ ...p, sourcePath, ...(c ? { note: [p.note, conversionNote(c)].filter(Boolean).join('\n') } : {}) }));
+    },
     'documents.updateTemplate': (p) => d().updateTemplate(p),
     'documents.setBindings': (p) => d().setBindings(p.versionId, p.bindings),
     'documents.validateBindings': (p) => d().validateBindingsOf(p.versionId, p.methodVersion),
     'documents.checkMethodVersion': (p) => d().checkMethodVersion(p.methodKey, p.version),
-    'documents.publishTemplateVersion': (p) => d().publishTemplateVersion(p.versionId, p.methodVersion),
+    // D-SD-15 B : publier une version de modèle et en enregistrer une nouvelle pour un modèle existant exigent la connexion au
+    // point (aucune version concurrente à numéroter après coup) ; créer un modèle reste possible hors ligne. Jamais au rejeu.
+    'documents.publishTemplateVersion': async (p) => {
+      await requirePoint(ctx, 'publier une version de modèle');
+      return d().publishTemplateVersion(p.versionId, p.methodVersion);
+    },
     'documents.discardTemplateDraft': (p) => d().discardTemplateDraft(p.versionId),
     'documents.previewTemplate': (p) => d().previewTemplate(p.versionId, p.projectId),
     // Méthodes internes de rejeu (DOC-1a) : écrivent les lignes d'un document créé ou versionné sur un autre poste. Jamais
     // appelées à la main (garde `REPLAY_ONLY_METHODS` du répartiteur) ; les octets sont déjà au magasin (réception avant rejeu).
     'documents.recordCreation': (p) => d().recordCreation(p, recomputeTexts(ctx, d(), p)),
     'documents.recordVersion': (p) => d().recordVersion(p, recomputeTexts(ctx, d(), p)),
+    // DOC-2 : un modèle (et ses versions) créé sur un autre poste ; le fichier arrive par le magasin des contenus d'espace.
+    'documents.recordTemplate': (p) => d().recordTemplate(p),
+    'documents.recordTemplateVersion': (p) => d().recordTemplateVersion(p),
     'documents.list': (p) => d().list(p.projectId, p.includeArchived),
     'documents.get': (p) => d().get(p.documentId),
     'documents.generate': (p) => d().generate(p),
@@ -314,11 +344,17 @@ export const documentsModule: BackendModule = {
    * lignes écrites sans rien régénérer, octets par empreinte (`fileRefs`, magasin des contenus du point). Les versions
    * sont des fichiers gérés (`project_id` : clé (empreinte, projet) du magasin) ; `locate` dit où est le fichier sur ce
    * poste (« Dossier des documents » réglé, P4B). La base de la copie de travail est propre au poste. Restent locales (non
-   * captées) : réglage du dossier et lectures, aperçus, exports. **Modèles et packs non répliqués** (DOC-2, DOC-3) : leurs
-   * méthodes restent journalisées « locales » tant que leur tranche n'est pas livrée.
+   * captées) : réglage du dossier et lectures, aperçus, exports.
+   *
+   * **Modèles (DOC-2, UC-23, UC-24)** : `importTemplate`, `addFromLibrary` et `copyTemplate` se journalisent sous
+   * `documents.recordTemplate`, `importTemplateVersion` sous `documents.recordTemplateVersion` (rejeu seul) ; les gestes sans
+   * octets (`associateTemplate`, `dissociateTemplate`, `updateTemplate`, `setBindings`, `publishTemplateVersion`,
+   * `discardTemplateDraft`) sont captés tels quels. Les fichiers des versions de modèles sont des fichiers gérés **d'espace**
+   * (table déclarée sans colonne de projet : contenu d'espace au point, clé = empreinte seule). Publier et ajouter une version
+   * à un modèle existant exigent la connexion au point (D-SD-15 B).
    */
   replication: {
-    replicatedTables: ['document_details', 'document_versions'],
+    replicatedTables: ['document_details', 'document_versions', 'document_templates', 'document_template_versions'],
     stationTables: ['document_working_copies'],
     managedFiles: [
       {
@@ -327,6 +363,15 @@ export const documentsModule: BackendModule = {
         sha256Column: 'sha256',
         sizeColumn: 'size',
         projectColumn: 'project_id',
+        locate: (session, relativePath) => resolveDocumentPath(session.db, session.info.directory, relativePath),
+      },
+      // DOC-2 : fichiers des versions de modèles — de portée **espace** (aucune colonne de projet : contenu d'espace au point,
+      // clé = empreinte seule) ; même `locate` (le « Dossier des documents » range aussi `files/documents/modeles/`).
+      {
+        table: 'document_template_versions',
+        pathColumn: 'relative_path',
+        sha256Column: 'sha256',
+        sizeColumn: 'size',
         locate: (session, relativePath) => resolveDocumentPath(session.db, session.info.directory, relativePath),
       },
     ],
@@ -352,17 +397,6 @@ export const documentsModule: BackendModule = {
       'documents.checkMethodVersion',
       'documents.previewTemplate',
       'documents.reviewTemplate',
-      // Modèles : pas encore répliqués (DOC-2) ; leurs écritures restent locales, comme avant.
-      'documents.importTemplate',
-      'documents.addFromLibrary',
-      'documents.copyTemplate',
-      'documents.importTemplateVersion',
-      'documents.associateTemplate',
-      'documents.dissociateTemplate',
-      'documents.updateTemplate',
-      'documents.setBindings',
-      'documents.publishTemplateVersion',
-      'documents.discardTemplateDraft',
     ],
   },
   // Portées des tables (R-48, proposées par K au lot L0, transmises par LIV-20261006-1610-L). Modèles : tout l'espace ;

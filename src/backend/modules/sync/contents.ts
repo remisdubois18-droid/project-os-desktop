@@ -19,7 +19,7 @@ import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { fileRefsOf, fileRefSchema, SHARED_CONTENT_STATE_EFFECTS, SHARED_CONTENT_STATES, type FileRef, type SharedContentState } from '../../../core/contracts/capture';
 import { newId } from '../../../core/domain/ids';
-import { CONTENT_GONE_STATUS, CONTENT_MAX_BYTES, CONTENT_ROUTE_PREFIX, contentKeySchema, POS_ERROR_HEADER, SHARED_CONTENT_MAX_BYTES } from '../../../core/sync';
+import { CONTENT_GONE_STATUS, CONTENT_MAX_BYTES, CONTENT_ROUTE_PREFIX, CONTENT_SCOPE_PARAM, CONTENT_SCOPE_SPACE, contentKeySchema, POS_ERROR_HEADER, SHARED_CONTENT_MAX_BYTES } from '../../../core/sync';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, FilesPort, ManagedFilesDeclaration, SharedContentDeclaration } from '../types';
 import { copyFileAtomic } from '../../util/files';
@@ -113,6 +113,14 @@ export interface ContentCycle {
    * d'un **autre contenu** que la ligne reçue (DOC-1a) : jamais écrasés, signalés. Facultatif.
    */
   filesAltered?: Set<string>;
+  /**
+   * Un fichier d'espace (modèle de document) n'a pas pu être déposé parce que le point ne connaît pas encore la portée
+   * d'espace (DOC-2 : point d'avant la mise à jour) : l'écriture qui le porte reste en attente, le cycle continue.
+   * Facultatif : absent, rien de tel n'a été vu.
+   */
+  spaceUnsupported?: boolean;
+  /** Parmi `filesDenied`, les fichiers d'**espace** (modèles) dont le dépôt a reçu `403 no_write_access` : le compte ne peut pas déposer de modèle au point. */
+  spaceDenied?: Set<string>;
 }
 
 function declarations(modules: readonly BackendModule[]): SharedContentDeclaration[] {
@@ -459,9 +467,21 @@ function messageOf(r: ContentResponse): string | null {
   }
 }
 
-/** Chemin d'un contenu au point. */
-export function contentPath(sha256: string, projectId: string): string {
-  return `${CONTENT_ROUTE_PREFIX}${sha256}?projectId=${encodeURIComponent(projectId)}`;
+/**
+ * Portée d'un contenu d'**espace** (DOC-2) pour une requête au point : sans projet, clé = empreinte seule
+ * (`?scope=space`). Distincte de `null` (aucune portée dite : lecture « tous projets lisibles » d'un contenu de projet).
+ */
+export const SPACE_SCOPE = Object.freeze({ space: true as const });
+export type SpaceScope = typeof SPACE_SCOPE;
+
+/** Portée d'une requête de contenu : un projet, aucune portée dite (`null`) ou l'espace (`SPACE_SCOPE`). */
+export type ContentScope = string | null | SpaceScope;
+
+/** Chemin d'un contenu au point : de projet (`?projectId=`), d'espace (`?scope=space`) ou sans portée dite. */
+export function contentPath(sha256: string, scope: ContentScope): string {
+  if (scope === null) return `${CONTENT_ROUTE_PREFIX}${sha256}`;
+  if (typeof scope === 'string') return `${CONTENT_ROUTE_PREFIX}${sha256}?projectId=${encodeURIComponent(scope)}`;
+  return `${CONTENT_ROUTE_PREFIX}${sha256}?${CONTENT_SCOPE_PARAM}=${CONTENT_SCOPE_SPACE}`;
 }
 
 /* ------------------------------------------------------------------ Fichiers gérés (C5, L4.7) */
@@ -474,10 +494,11 @@ export type ManagedBody = Uint8Array | { stream: ReadableStream<Uint8Array>; siz
 
 /**
  * Requête au point pour un fichier géré : `projectId` `null` admis (une ligne héritée sans projet n'est jamais
- * déposée ni servie — le point exige la clé (empreinte, projet)). `sink` : la réponse est remise morceau par
+ * déposée ni servie — le point exige la clé (empreinte, projet)) ; `space` : fichier d'**espace** (DOC-2, sans projet,
+ * `projectId` alors `null`). `sink` : la réponse est remise morceau par
  * morceau sans être accumulée (`body` du résultat alors vide).
  */
-export type ManagedRequest = (method: 'GET' | 'HEAD' | 'PUT', sha256: string, projectId: string | null, body?: ManagedBody, sink?: (chunk: Uint8Array) => void | Promise<void>) => Promise<ContentResponse>;
+export type ManagedRequest = (method: 'GET' | 'HEAD' | 'PUT', sha256: string, projectId: string | null, body?: ManagedBody, sink?: (chunk: Uint8Array) => void | Promise<void>, space?: true) => Promise<ContentResponse>;
 
 function managedDecls(modules: readonly BackendModule[]): ManagedFilesDeclaration[] {
   return modules.flatMap((m) => m.replication?.managedFiles ?? []);
@@ -490,8 +511,15 @@ interface ManagedRow {
   size: number;
   fileName: string | null;
   projectId: string | null;
+  /** Ligne d'une table déclarée sans colonne de projet : fichier de portée **espace** (DOC-2), contenu d'espace au point. */
+  space: boolean;
   /** Chemin absolu du fichier sur ce poste : `locate` du module (« Dossier des documents »), sinon l'espace. */
   abs: string;
+}
+
+/** Clé d'un couple (portée, empreinte) arbitré pendant un cycle ; l'espace porte un marqueur que nul projet ne peut égaler. */
+function scopeKey(scope: string | SpaceScope, sha256: string): string {
+  return `${typeof scope === 'string' ? scope : '\u0000espace'}\u0000${sha256}`;
 }
 
 /** Référence stricte d'une ligne gérée ; `null` si la ligne ne porte pas une référence valable. */
@@ -525,6 +553,11 @@ export class ManagedFiles {
     private readonly files: FilesPort,
   ) {}
 
+  /** Requête au point pour une portée : projet, aucune portée dite ou espace (DOC-2, `space` du transport). */
+  private send(method: 'GET' | 'HEAD' | 'PUT', sha256: string, scope: ContentScope, body?: ManagedBody, sink?: (chunk: Uint8Array) => void | Promise<void>): Promise<ContentResponse> {
+    return typeof scope === 'object' && scope !== null ? this.request(method, sha256, null, body, sink, true) : this.request(method, sha256, scope, body, sink);
+  }
+
   private rowsOf(d: ManagedFilesDeclaration): ManagedRow[] {
     return this.s.db.all<Record<string, unknown>>(`SELECT * FROM ${q(d.table)}`).flatMap((r) => {
       const path = r[d.pathColumn];
@@ -535,7 +568,7 @@ export class ManagedFiles {
       if (typeof path !== 'string' || typeof sha256 !== 'string' || typeof size !== 'number') return [];
       // Où est le fichier sur ce poste : le module le dit (`locate`, DOC-1a) ; le chemin relatif a déjà été dérivé et validé.
       const abs = d.locate ? d.locate(this.s, path) : join(this.s.info.directory, ...path.split('/'));
-      return [{ path, sha256, size, fileName: typeof name === 'string' && name !== '' ? name : null, projectId: typeof pid === 'string' ? pid : null, abs }];
+      return [{ path, sha256, size, fileName: typeof name === 'string' && name !== '' ? name : null, projectId: typeof pid === 'string' ? pid : null, space: d.projectColumn === undefined, abs }];
     });
   }
 
@@ -557,7 +590,7 @@ export class ManagedFiles {
    * statut de la réponse est rendu à l'appelant, qui code l'erreur (`NOT_FOUND` sur 404/410 ; le corps est vide
    * avec `sink`, le statut fait foi).
    */
-  fetchToStore(ref: FileRef, projectId: string | null): Promise<{ res: ContentResponse; staged: boolean }> {
+  fetchToStore(ref: FileRef, projectId: ContentScope): Promise<{ res: ContentResponse; staged: boolean }> {
     return this.getToStore(ref, projectId);
   }
 
@@ -568,13 +601,13 @@ export class ManagedFiles {
    * ou taille fausse, erreur, délai dépassé ou abandon : le temporaire est retiré, rien n'est rangé, le
    * descripteur est toujours fermé.
    */
-  private async getToStore(ref: FileRef, projectId: string | null): Promise<{ res: ContentResponse; staged: boolean }> {
+  private async getToStore(ref: FileRef, projectId: ContentScope): Promise<{ res: ContentResponse; staged: boolean }> {
     const tmp = join(tmpdir(), `pos-managed-${newId()}`);
     const fd = openSync(tmp, 'w');
     const hash = createHash('sha256');
     let received = 0;
     try {
-      const res = await this.request('GET', ref.sha256, projectId, undefined, (chunk) => {
+      const res = await this.send('GET', ref.sha256, projectId, undefined, (chunk) => {
         received += chunk.byteLength;
         hash.update(chunk);
         writeSync(fd, chunk);
@@ -616,7 +649,7 @@ export class ManagedFiles {
    * statut, ou ligne héritée dont le fichier est encore au chemin déclaré d'empreinte différente — origine
    * plausible, jamais écrasé), ou **introuvable** (`filesMissing` : `404`/`410` au point et rien sur ce poste).
    */
-  async deposit(cycle: ContentCycle, opts: { holder: string | null; mine?: readonly { params: string | null }[] }): Promise<void> {
+  async deposit(cycle: ContentCycle, opts: { holder: string | null; mine?: readonly { params: string | null; method?: string }[] }): Promise<void> {
     if (!opts.holder) return;
     // Couples (projet, empreinte) déjà arbitrés ce cycle : une référence portée à la fois par une ligne
     // présente et par une opération en attente n'est évaluée qu'une fois.
@@ -625,8 +658,10 @@ export class ManagedFiles {
       for (const r of this.rowsOf(d)) {
         const ref = managedRef(r);
         // Au-delà de la borne de transport (D-SD-5), le contenu ne voyage jamais : ni dépôt, ni relecture à chaque cycle.
-        if (!ref || r.projectId === null || r.size > CONTENT_MAX_BYTES) continue;
-        seen.add(`${r.projectId}\u0000${ref.sha256}`);
+        // Une ligne sans projet est déposée seulement si elle est de portée espace (table sans colonne de projet, DOC-2).
+        if (!ref || (r.projectId === null && !r.space) || r.size > CONTENT_MAX_BYTES) continue;
+        const scope: ContentScope = r.projectId ?? SPACE_SCOPE;
+        seen.add(scopeKey(scope, ref.sha256));
         let have = this.has(ref);
         let presentAtPath = false;
         if (!have) {
@@ -642,7 +677,7 @@ export class ManagedFiles {
             have = false;
           }
         }
-        await this.depositVerdict(cycle, ref, r.projectId, have, presentAtPath);
+        await this.depositVerdict(cycle, ref, scope, have, presentAtPath);
       }
     }
     for (const op of opts.mine ?? []) {
@@ -652,13 +687,13 @@ export class ManagedFiles {
       } catch {
         continue;
       }
-      const pid = params !== null && typeof params === 'object' && typeof (params as { projectId?: unknown }).projectId === 'string' ? (params as { projectId: string }).projectId : null;
+      const scope = this.scopeOfOp(params, op.method);
       for (const ref of fileRefsOf(params)) {
-        if (pid === null) continue;
-        const key = `${pid}\u0000${ref.sha256}`;
+        if (scope === null) continue;
+        const key = scopeKey(scope, ref.sha256);
         if (seen.has(key)) continue;
         seen.add(key);
-        await this.depositVerdict(cycle, ref, pid, this.has(ref), false);
+        await this.depositVerdict(cycle, ref, scope, this.has(ref), false);
       }
     }
   }
@@ -667,13 +702,13 @@ export class ManagedFiles {
    * Verdict d'un couple (empreinte, projet) au dépôt : confirmé (absent ici ni au bilan), en attente
    * (`filesPending`), ou introuvable (`filesMissing`, L4.7b) — jamais un blocage définitif.
    */
-  private async depositVerdict(cycle: ContentCycle, ref: FileRef, projectId: string, have: boolean, presentAtPath: boolean): Promise<void> {
+  private async depositVerdict(cycle: ContentCycle, ref: FileRef, projectId: string | SpaceScope, have: boolean, presentAtPath: boolean): Promise<void> {
     if (cycle.tokenRefused) {
       cycle.filesPending.add(ref.sha256);
       return;
     }
     try {
-      const head = await this.request('HEAD', ref.sha256, projectId);
+      const head = await this.send('HEAD', ref.sha256, projectId);
       if (head.status === 200) return;
       if (refused(head.status)) {
         cycle.tokenRefused = true;
@@ -692,17 +727,23 @@ export class ManagedFiles {
         else cycle.filesMissing.add(ref.sha256);
         return;
       }
-      const put = await this.request('PUT', ref.sha256, projectId, this.fileBody(this.files.pathOf(ref), ref.size));
+      const put = await this.send('PUT', ref.sha256, projectId, this.fileBody(this.files.pathOf(ref), ref.size));
       if (put.status === 200) {
         cycle.filesDeposited += 1;
         return;
       }
       const code = put.headers.get(POS_ERROR_HEADER) ?? '';
       if (put.status === 404 && code === 'unknown_project') cycle.retryAfterPush = true;
+      // Point d'avant la portée d'espace (DOC-2) : il lit la requête comme un dépôt sans projet. Refus propre : le fichier et
+      // l'écriture qui le porte restent en attente (jamais perdus), le cycle continue, la cause est dite.
+      if (typeof projectId !== 'string' && put.status === 400 && code === 'project_required') cycle.spaceUnsupported = true;
       // `403 no_write_access` : refus de **dépôt** (le compte n'écrit pas dans ce projet au point), jamais un jeton
       // refusé — les autres dépôts du cycle continuent ; le contenu reste en attente et l'opération qui le porte
       // reste retenue (T3a). Tout autre `401`/`403` (`forbidden` : jeton refusé, expiré, compte désactivé) : jeton.
-      if (put.status === 403 && code === 'no_write_access') (cycle.filesDenied ??= new Set()).add(ref.sha256);
+      if (put.status === 403 && code === 'no_write_access') {
+        (cycle.filesDenied ??= new Set()).add(ref.sha256);
+        if (typeof projectId !== 'string') (cycle.spaceDenied ??= new Set()).add(ref.sha256);
+      }
       else if (refused(put.status)) cycle.tokenRefused = true;
       cycle.filesPending.add(ref.sha256);
     } catch {
@@ -721,17 +762,29 @@ export class ManagedFiles {
   }
 
   /**
+   * Portée des références d'une opération : son projet (`projectId` de premier niveau) ; à défaut, l'espace quand la méthode
+   * est celle d'un module qui déclare des fichiers d'espace (`documents.recordTemplate`, DOC-2) ; sinon aucune (`null`).
+   */
+  private scopeOfOp(params: unknown, method: string | undefined): string | SpaceScope | null {
+    const pid = params && typeof params === 'object' ? (params as { projectId?: unknown }).projectId : undefined;
+    if (typeof pid === 'string') return pid;
+    if (!method || !fileRefsOf(params).length) return null;
+    const module = method.split('.')[0];
+    return this.modules.some((m) => m.id === module && (m.replication?.managedFiles ?? []).some((d) => d.projectColumn === undefined)) ? SPACE_SCOPE : null;
+  }
+
+  /**
    * Références de fichier d'une opération reçue : toutes présentes au magasin avant le rejeu, reçues par `GET`
    * sinon (empreinte et taille vérifiées). `false` : l'opération attend — le tirage s'arrête sur elle, ordre
    * gardé ; jamais un rejeu sans le contenu qu'elle annonce. **Exception (L4.7b)** : `404` `unknown_content` ou
    * `410` au point — contenu définitivement absent → la référence ne retient pas (`filesMissing`, présenté) :
    * le rejeu tolérant écrit la ligne sans le fichier, la passe `receive` le pose s'il arrive plus tard.
    */
-  async ensureForOp(params: unknown, cycle: ContentCycle): Promise<boolean> {
+  async ensureForOp(params: unknown, cycle: ContentCycle, method?: string): Promise<boolean> {
     let ok = true;
     for (const ref of fileRefsOf(params)) {
       if (this.has(ref)) continue;
-      const pid = params && typeof params === 'object' && typeof (params as { projectId?: unknown }).projectId === 'string' ? (params as { projectId: string }).projectId : null;
+      const pid = this.scopeOfOp(params, method);
       let got = false;
       let missing = false;
       if (pid !== null && !cycle.tokenRefused) {
@@ -782,9 +835,9 @@ export class ManagedFiles {
         const ref = managedRef(r);
         if (!ref || r.size > CONTENT_MAX_BYTES) continue;
         let have = this.has(ref);
-        if (!have && holder !== null && holder === chosen && r.projectId !== null && !cycle.tokenRefused) {
+        if (!have && holder !== null && holder === chosen && (r.projectId !== null || r.space) && !cycle.tokenRefused) {
           try {
-            const { res, staged } = await this.getToStore(ref, r.projectId);
+            const { res, staged } = await this.getToStore(ref, r.projectId ?? SPACE_SCOPE);
             if (refused(res.status)) cycle.tokenRefused = true;
             if (res.status === 200 && staged) {
               have = true;
