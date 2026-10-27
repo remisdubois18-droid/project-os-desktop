@@ -34,10 +34,24 @@ Preuve : essais rouges d'abord ; `sync-capacites-equipe`, `sync-roles-conflits`,
 ## Journal
 
 2026-10-27 — Fiche écrite par ORCH (moment A/B) d'après la conception de la vague 36 et le retour de S1.
+2026-10-27 — Départ vérifié : `claude/scr-integration` = `86487caca8361ba3bbf0c899f840627f23f1e7b0` (identique à `origin/claude/scr-integration`).
+2026-10-27 — Essais écrits d'abord : A2 et A3 (`it.fails` → `it`), L2 (`it.fails`, ajout) et `sync-reunions-conflits.test.ts` (16 essais) ; constat rouge : 14 échecs (A2, A3 et 12 du nouveau fichier ; F3 « le propriétaire voit le texte » rouge faute de texte dans l'historique, 3 essais de confidentialité verts d'emblée).
+2026-10-27 — `meetings/service.ts` : `record` accepte `changes` ; `updateNotes` inscrit `generalNotes` (avant/après) ; `updateAgendaPoint` inscrit `agenda.<id>.title|notes|uncertain` par champ changé. `recovery-fields.ts` : les deux méthodes passent de `whole` à `update` (clés `generalNotes`, `agenda.{id}.title|notes`). `ConflictsSection.tsx` : libellés « notes de la réunion », « titre du point », « notes du point », « point incertain », le point nommé par son titre lu dans la copie du poste (jamais l'identifiant), entité « Réunion ». Essais verts.
+2026-10-27 — Essais F3 (confidentialité) verts : compte sans lecture de la réunion, invité sans `history.list`, écrivain partiel non invité : aucun texte de note dans l'historique ; le propriétaire le voit (essai discriminant). Aucune alternative `{digest, length}` nécessaire.
+2026-10-27 — Relecture adversariale du diff : voir « Relecture » ci-dessous. Poussé sur `claude/collab-s2-reunions`.
+
+## Relecture adversariale (diff de la tranche)
+
+- `before` de `updateNotes` lu avant l'`UPDATE` (ligne `ensureDetails`) ; sortie sans événement à valeur égale inchangée (essai).
+- `title` : `after` est le titre rogné (celui qui est écrit), `before` le titre en place ; titre vide ou égal → pas de clé. L'incertitude est un booléen : deux postes qui la posent à la même valeur ne se heurtent pas (règle de l'écriture égale, essai) ; un conflit d'incertitude n'existe donc pas.
+- Aucune clé `title` nue : pas de collision avec le titre de la réunion (essai de renommage de la réunion contre le titre d'un point).
+- Dossier de récupération : la valeur d'un champ non changé (ex. titre égal) n'est plus versée, la valeur changée l'est sous la clé de changement (`agenda.<id>.notes`).
+- Limite connue non corrigée : L2/L3 (essai `it.fails` ajouté, il ne diffère que par `meeting_details`).
 
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+- `tests/unit/recovery-fields-ecrans.test.ts:132` (hors attribution, non modifié) : l'essai « méthodes `whole` connues » attend `['checklist.rename', 'meetings.updateAgendaPoint', 'meetings.updateNotes']` ; ces deux méthodes de réunion sont désormais des entrées `update` (mission, point 1 et 2). **Rouge constaté** : attendu à mettre à jour en `['checklist.rename']` (et les contrôles « un seul paramètre écrit par appel » ne valent plus pour les réunions, qui n'en ont plus besoin) par le responsable de ce fichier.
+- Registre des responsabilités : A2/A3 à inscrire comme livrés sur cette branche une fois fusionnée (non modifié ici).
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 
