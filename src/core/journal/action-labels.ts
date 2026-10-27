@@ -107,6 +107,11 @@ export const ACTION_LABELS: Record<string, string> = {
   'access.invitation_revoked': 'Invitation annulée',
   'access.invitation_locked': 'Invitation caduque',
   'access.account_claimed': 'Compte pris avec une invitation',
+  // Clé de récupération d'un compte administrateur (UC-36, C6 ; événements du poste) : jamais la valeur de la clé.
+  'access.recovery_key_created': 'Clé de récupération créée',
+  'access.recovery_key_used': 'Clé de récupération utilisée',
+  'access.recovery_key_replaced': 'Clé de récupération remplacée',
+  'access.recovery_key_revoked': 'Clé de récupération révoquée',
   // Partage simple d'un projet (P1a) : l'attribution et le retrait des accès gardent leurs libellés d'origine.
   'access.owner_changed': 'Propriétaire du projet changé',
   // Modèles d'équipe de l'interface (chantier U, lot U3 ; REP-20261005-1415-U, U-13 (2)).

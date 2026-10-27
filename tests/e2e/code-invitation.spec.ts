@@ -6,7 +6,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
-import { ensureTestVault, launch, sandbox, shot } from './app';
+import { ensureTestVault, launch, sandbox, shot, reporterLaCleDeRecuperation } from './app';
 
 const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
 
@@ -24,6 +24,7 @@ test('créer un compte → invitation → prendre le compte → travailler ; la 
   await team.getByLabel('Code de votre compte').fill('code-camille');
   await team.getByLabel('Confirmer le code').fill('code-camille');
   await team.getByRole('button', { name: 'Passer en équipe' }).click();
+  await reporterLaCleDeRecuperation(page);
   await expect(page.getByTestId('access-current-account')).toHaveText('Camille Test');
 
   // Création du compte avec la case « Remettre une invitation pour ce poste » : le dialogue de l'invitation suit.

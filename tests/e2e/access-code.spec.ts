@@ -10,7 +10,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { VaultStatusInfo } from '../../src/core/contracts/api/vault';
-import { ensureTestVault, launch, sandbox, shot, creerCompte } from './app';
+import { ensureTestVault, launch, sandbox, shot, creerCompte, reporterLaCleDeRecuperation } from './app';
 
 const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
 
@@ -54,6 +54,7 @@ test('code local de compte : code posé au passage en équipe, exigé d’office
   await shot(page, 'access-code-00-passage-equipe');
   await teamDialog.getByLabel('Confirmer le code').fill('code-camille');
   await teamDialog.getByRole('button', { name: 'Passer en équipe' }).click();
+  await reporterLaCleDeRecuperation(page);
   await expect(page.getByTestId('access-current-account')).toHaveText('Camille Test');
   // Aucune case « Exiger un code » : l'exigence est en vigueur d'office, et aucune invite de rattrapage (code déjà posé).
   await expect(page.getByLabel('Exigence de code sur ce poste')).toContainText('Un code est exigé');
