@@ -36,6 +36,8 @@ Pour chaque fichier : essais passés / échoués / ignorés avec leur motif rée
 ## Journal
 
 2026-10-27 — Fiche écrite par ORCH (moment A/B).
+2026-10-27 — Préparation complète (npm ci, composants, One, Access, build, Electron) : OK.
+2026-10-27 — 9 fichiers passés sur la tête 8f6bfc24 : 12 réussis, 2 échoués (droits-balayage, droits-propagations : tests périmés par `anyAccount`, voir rapport). Aucune anomalie QA-01 à QA-12 dans ces fichiers. Rapport : docs/revue/VERIFICATION_V11Q1_2026-10-27.md.
 
 ## Demandes au coordinateur
 
