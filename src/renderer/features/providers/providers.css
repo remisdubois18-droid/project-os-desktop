@@ -28,3 +28,10 @@
 .providers-assistant-choice p { margin: 2px 0; }
 .providers-assistant-choice ul { margin: 2px 0; padding-left: 18px; }
 .providers-assistant-choice input:focus-visible { outline: 2px solid var(--focus, currentColor); outline-offset: 2px; }
+.providers-answer { display: grid; gap: 6px; }
+.providers-answer-text { margin: 0; }
+.providers-answer-region { display: grid; gap: 8px; }
+.providers-answer-region:focus-visible { outline: 2px solid var(--focus, currentColor); outline-offset: 2px; }
+.providers-sources, .providers-notices, .providers-warnings { margin: 0; padding-left: 18px; display: grid; gap: 2px; }
+.providers-answer-region .providers-actions, .providers-proposal .providers-actions { margin-top: 6px; }
+.providers-tab h3.providers-panel-title { margin-top: 12px; }
