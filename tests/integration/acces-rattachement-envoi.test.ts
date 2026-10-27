@@ -93,7 +93,8 @@ async function world() {
   ];
   await add('Direct', direct);
   await add('Rédac', [...direct, { grant: WRITE, scope: type('reunion') }]);
-  await add('Obs', [...findPreset('observateur')!.permissions]);
+  // Q-AP-8 : le préréglage Observateur n'a plus l'aperçu de l'assistant ; ces gardes l'exigent, il est donc ajouté explicitement.
+  await add('Obs', [...findPreset('observateur')!.permissions, { grant: { kind: 'capability', method: 'providers.preview' }, scope: WS }]);
   await add('Ext2', [...direct, { grant: group('recordings', 'write'), scope: project(alpha) }]);
   const as = async (name: string) => {
     await app.call('access.selectAccount', { accountId: name === 'Camille' ? camille.id : accounts[name]!.id });

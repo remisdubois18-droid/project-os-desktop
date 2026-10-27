@@ -124,7 +124,8 @@ async function world() {
     { grant: READ, scope: object(copil.id) },
     { grant: WRITE, scope: object(copil.id) },
   ]);
-  await add('Obs', [...findPreset('observateur')!.permissions]);
+  // Q-AP-8 : le préréglage Observateur n'a plus l'aperçu de l'assistant ; ces gardes l'exigent, il est donc ajouté explicitement.
+  await add('Obs', [...findPreset('observateur')!.permissions, { grant: { kind: 'capability', method: 'providers.preview' }, scope: WS }]);
   const gil = await add('Gil', []);
   await app.call('access.selectAccount', { accountId: camille.id });
   await app.call('meetings.addParticipant', { meetingId: copil.id, accountId: gil.id });
