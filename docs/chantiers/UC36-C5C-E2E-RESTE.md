@@ -5,6 +5,8 @@
 - **État** : lancé le 2026-10-27 par ORCH (vague 46), **en parallèle** de UC36-C5B-RACCORD (`claude/uc36-c5b-raccord`, en cours). Décisions D-52, D-53.
 - **Estimation** [H] : 3 à 6 $.
 
+> **État (2026-10-27)** : « e2e à jour du code par défaut en équipe » pour les six fichiers — 9 tests, deux passes complètes vertes. Aide partagée écrite par cette session : `tests/e2e/helpers/compte-equipe.ts` (`git fetch origin claude/uc36-c5b-raccord` : la branche jumelle n'existait pas encore au départ ; ORCH dédoublonnera). Écarts à lire dans « Demandes au coordinateur ».
+
 ## Mission
 
 La vérification V13b2 (puis un rejeu d'ORCH sur la tête avec C5, 3 passes) montre **9 échecs e2e stables** dans six fichiers, tous venus du même changement : en équipe, un compte ne se prend plus sans code (C3) ni sans invitation ou jeton confirmé du point (C5) ; les specs choisissent encore le compte comme avant. Échecs (`tests/e2e/…`, ligne du test) :
@@ -35,10 +37,20 @@ Preuve : sorties réelles citées ; `npm run typecheck` des deux projets ; lint 
 ## Journal
 
 2026-10-27 — Fiche écrite par ORCH (moment A/B) d'après V13b2 et le rejeu d'ORCH sur la tête `05beb832`.
+2026-10-27 — Départ : `claude/uc36-c5c-e2e-reste` = `2bf2658` (tête réelle). `git fetch origin claude/uc36-c5b-raccord` : branche absente → aide écrite ici. `npm ci --ignore-scripts`, `node scripts/ensure-electron.mjs`, `node scripts/build.mjs`.
+2026-10-27 — Base constatée rouge avant toute modification : 9 échecs dans les six fichiers (journaux de passage).
+2026-10-27 — Aide `tests/e2e/helpers/compte-equipe.ts` ; essais adaptés (voir « Demandes au coordinateur » 2 et 3). Essai 1 : `claimAccount` sans inscription → refus (cause 2) ; inscription dans le coffre de l'application → 7 fichiers verts sauf rouvertures en processus (code absent du coffre actif) et `sync-move-leave` ; corrigés comme dit en 3.
+2026-10-27 — Preuve : `node scripts/build.mjs`, puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs` sur les six fichiers, deux passes : 9/9 puis 9/9 ; `access-code`, `access`, `team-setup` (inchangés) : 3/3 ; `npm run typecheck` (deux projets) et `npm run lint:boundaries` conformes. Une capture relue (`sync-conflicts-01`).
 
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+1. **Cause commune établie** (log + `MembersPage.tsx:303-345`, `access/index.ts:62-73`, `sync/service.ts:1011-1050`) : sous l'exigence de code (`PROJECT_OS_REQUIRE_ACCESS=1`, mode « par équipe »), `access.selectAccount` d'un compte sans code est refusé (`setup-required`) ; les specs ne prenaient pas de compte. Les neuf échecs avaient bien cette cause (le second poste est monté en processus, mode `off`, donc `selectAccount` y passe ; c'est l'application Electron, sous l'exigence, qui refuse).
+2. **D-G n'est utilisable dans l'application qu'après inscription du poste dans SON coffre** : `sync.node` est « lu dans le coffre seulement ». Les postes montés en processus par le harnais inscrivent leur nœud dans un coffre en mémoire, illisible pour l'application → `claimAccount` sans invitation est refusé (« indiquez le code d'invitation »), et l'invitation est impossible (aucun compte administrateur sur ce poste pour l'émettre : `assertCanInvite`). Chemin pris par les specs : `ensureTestVault`, `sync.setToken` puis `sync.register` avec le jeton du compte (le poste est inscrit comme l'utilisateur qui ouvre cet espace), puis `access.claimAccount` sans invitation. **Aucun contournement dans le produit.**
+3. **Conséquences sur les specs, à valider par ORCH** :
+   - `sync-capacites` (essais 2 et 4) et `stu-partage-import` : le poste est désormais inscrit avec coffre dans l'application ; le renvoi au point part **de l'application** (`envoyerDepuisLePoste`, mêmes assertions : 1 ou 2 opérations, `sent`, `refused: 0`, reçues par A), et non plus d'un poste rouvert en processus : le compte pris dans l'application a son code dans le coffre de l'application, le coffre en mémoire du harnais ne peut plus le rechoisir (« code absent du coffre actif »). La relecture des tables se fait toujours en processus, sans rechoisir de compte.
+   - `sync-move-leave` : la prémisse « nœud absent du coffre de l'application » (RW-K-1, MC30-K-2 : « non détaché au point ») **n'est plus atteignable sous l'exigence de code** : le poste doit être inscrit pour prendre un compte. La sortie dit maintenant « nœud détaché au point » (branche ajoutée, anciennes branches gardées) ; l'écriture « non envoyée » est faite dans l'application après l'inscription (l'inscription envoyait l'écriture faite en processus) ; le compteur « 1 écrite(s) localement » devient un motif numérique (le journal compte aussi invitations et prise de compte, « secret du poste ») avec contrôle qu'`items.update` y figure une seule fois, locale. **Perte de couverture e2e** : « nœud absent du coffre → non détaché » n'est plus exercé dans ce spec. Décision demandée : couvrir ce cas ailleurs (intégration) ou après C6.
+   - Les autres comptes (Lou, Noé) de `sync-move-leave` sont pris à l'écran par invitation émise par Camille (« J’ai une invitation ») ; Camille y revient par l'épreuve du code, comme l'utilisateur.
+4. Observation cosmétique (non corrigée, hors périmètre) : sur les captures, le bandeau « Aucun coffre chiffré en service » reste affiché après `ensureTestVault` (état lu avant la création du coffre de test).
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 

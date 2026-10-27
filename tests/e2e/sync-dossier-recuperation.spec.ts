@@ -14,6 +14,7 @@ import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-serve
 import { createSyncServer } from '../../src/backend/sync-server/server';
 import { launch, sandbox, shot } from './app';
 import { testEnv } from '../helpers/backend';
+import { prendreCompteParJeton } from './helpers/compte-equipe';
 
 const BOOT = 'jeton-d-amorcage-du-point-0123456789-abcdef';
 const RW = [
@@ -47,7 +48,8 @@ test('travail non retenu présenté, consulté et effacé dans l’application',
   await a.call('sync.register');
   const b = mk('Bob');
   const dirB = join(s.workspaces, 'B');
-  await b.call('sync.join', { url, profile: 'poste', token: (await a.call('sync.issueAccountToken', { accountId: bob.id, bootstrapToken: BOOT })).token, directory: dirB });
+  const tokenBob = (await a.call('sync.issueAccountToken', { accountId: bob.id, bootstrapToken: BOOT })).token;
+  await b.call('sync.join', { url, profile: 'poste', token: tokenBob, directory: dirB });
   await b.call('access.selectAccount', { accountId: bob.id });
   await b.call('sync.syncNow');
   await b.call('items.create', { projectId: beta, typeKey: 'action', title: 'Relancer le fournisseur' });
@@ -61,9 +63,10 @@ test('travail non retenu présenté, consulté et effacé dans l’application',
   await page.getByLabel('Chemin d’un espace existant').fill(dirB);
   await page.getByRole('button', { name: 'Ouvrir', exact: true }).click();
   const nav = (name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
+  // Bob est le titulaire du jeton du point confirmé : il prend son compte sans invitation (D-G).
+  await prendreCompteParJeton(page, bob.id, tokenBob);
   await nav('Membres et rôles');
-  await page.getByLabel('Choisir mon compte').selectOption({ label: 'Bob' });
-  await page.getByRole('button', { name: 'Utiliser ce compte' }).click();
+  await expect(page.getByTestId('access-current-account')).toHaveText('Bob');
   await nav('Point de synchronisation');
   const folder = page.getByRole('region', { name: 'Travail non retenu par l’équipe' });
   await expect(folder).toContainText('1 entrée(s)');
