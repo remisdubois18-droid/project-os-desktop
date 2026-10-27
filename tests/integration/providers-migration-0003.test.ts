@@ -87,7 +87,7 @@ describe('migration providers.0003_runs_scope', () => {
       const before = db.all<Record<string, unknown>>('SELECT * FROM provider_runs ORDER BY id');
       expect(before).toHaveLength(3);
       const applied = migrate(db, modules(), '0.0.0-test', AT);
-      expect(applied).toEqual(['providers.0003_runs_scope']);
+      expect(applied).toEqual(['providers.0003_runs_scope', 'providers.0004_answers']);
       // Texte de requête distinct : `SqliteDb` garde ses requêtes préparées, et celle d'avant la reconstruction rendrait
       // encore les seules colonnes de l'ancienne table.
       const after = db.all<Record<string, unknown>>('SELECT * FROM provider_runs AS apres ORDER BY id');

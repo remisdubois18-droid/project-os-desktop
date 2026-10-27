@@ -96,6 +96,9 @@ function leaksInWorkspace(fragments: readonly string[]): string[] {
     for (const row of db.all<Record<string, unknown>>(`SELECT * FROM "${name.replace(/"/g, '""')}"`)) {
       for (const [column, value] of Object.entries(row)) {
         if (name === 'sync_ops' && column === 'params') continue;
+        // T6 (D4) : la question et la réponse sont voulues dans `provider_answers`, pour leur seul auteur ; la fuite par ses
+        // autres colonnes, et par toutes les autres tables, reste cherchée (`providers-answers-comptes.test.ts` fait la recherche complète).
+        if (name === 'provider_answers' && (column === 'question' || column === 'answer')) continue;
         const text = typeof value === 'string' ? value : JSON.stringify(value ?? null);
         for (const f of fragments) if (text.includes(f)) out.push(`${name}.${column} : ${f}`);
       }
