@@ -4,6 +4,7 @@
 - **UC** : UC-42, UC-27
 - **État** : lancé le 2026-10-27 par ORCH (vague 45, après DOC-1a et DOC-1d fusionnées). Décisions **D-49** (« Version en attente (D-SD-1 A) », surcoût 25 à 40 $ [H]) et D-SD-1 A : *« une version créée sur un poste en équipe reste « en attente » sans numéro jusqu'au point, puis prend son numéro dans l'ordre du point »*.
 - **Nature** : conception seule, **aucun code**. **Estimation** [H] : 3 à 5 $.
+- **Avancement (2026-10-27)** : **document rendu** `docs/conception/VERSION_EN_ATTENTE_2026-10-27.md` (base `a65815795265be7c1278154cfeeafcc6217b0917`, vérifiée). Conclusion : voie « ligne propre au poste, numéro donné à la naissance de la ligne répliquée » (aucune renumérotation, `protocol.ts` inchangé, port au retour réduit à `appliedOnReturn`) ; coût [H] 31 à 52 $ hors DOC-4 ; **recommandation : ne pas lancer DOC-1c maintenant**, décision au propriétaire (§4 du document). Aucun code, aucun essai, aucune commande de test lancée.
 
 ## Mission
 
@@ -26,10 +27,16 @@ Lis `docs/conception/COLLAB_DOCUMENTS_2026-10-27.md` (§3.5, §6 Q1, §7), `docs
 ## Journal
 
 2026-10-27 — Fiche écrite par ORCH (moment A/B) d'après D-49 et le retour de DOC-1a.
+2026-10-27 — Départ de la session sur `claude/doc-1c-conception`, tête `a65815795265be7c1278154cfeeafcc6217b0917` (= `origin/claude/scr-integration`, vérifiée par `git rev-parse`).
+2026-10-27 — Lectures : fiche, COLLAB, DOC-1A, DOC-1D, sondes DOC-0, passages cités de `sync-documents.md` (l. 866-932, 1840-1995, 2407-2425, 2500-2610, 3795-3830, 5040-5075), `documents/service.ts`, `sync/service.ts`, `sync/contents.ts`, `authority.ts`, `protocol.ts`, `journal.ts`. Constat : `onOwnReturn`/`appliedOnReturn`/`onApplied` absents du code (`git grep`), absents aussi de `chantier-sd-documents` et `chantier-k-collaboration` (288 autres branches non balayées).
+2026-10-27 — Document `VERSION_EN_ATTENTE_2026-10-27.md` écrit (écrans, mécanisme, tranches, décision, relecture adversariale : 24 cas, 6 défauts corrigés dans le texte). Fiche mise à jour. Poussé sur la branche.
 
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+1. **Passage `sync/service.ts` et `types.ts`** (si l'option 2 du §4 du document est retenue) : DOC-1c-1 touche `ReplicationDeclaration.appliedOnReturn` (COORD), `journalUnder` (`workspace/session.ts`, `call-context.ts`, `api/dispatcher.ts`) et `reapplyAfterRealign` (K) ; un seul responsable de contrat à la fois. **Registre non relu par cette session** : lignes à proposer `UC42.effet-au-retour`, `UC42.versions-en-attente`.
+2. **Migration `documents.0005`** : même numéro visé par la branche en pause `claude/chantier-sd-documents` (D-51) ; arbitrage d'ORCH avant tout lancement de DOC-1c-2.
+3. **Question de fait à ORCH** : un poste porteur de DOC-1a (méthodes `documents.recordVersion` avec `number`) a-t-il été donné à une vraie équipe ? Décide si les nouvelles méthodes changent de nom (contrainte : préfixe `documents.record`, `sync/service.ts:3051`).
+4. **DOC-1b** : son chapitre « concurrence de versions » devient sans objet si DOC-1c est lancé ; le reste est indépendant.
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 
