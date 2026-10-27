@@ -192,6 +192,13 @@ const acknowledgeMacros = (versionId: string): void => {
   }
 };
 
+/** Message de la copie de travail modifiée : d'où elle part quand une version est arrivée d'un autre poste depuis. */
+export function workingCopyNotice(d: Pick<DocumentDetail, 'workingCopyBase' | 'currentVersion'>): string {
+  return d.workingCopyBase
+    ? `Votre copie part de la version ${d.workingCopyBase.version} ; la version ${d.workingCopyBase.latestVersion} est arrivée.`
+    : `Le fichier a été modifié hors de l’application depuis la version ${d.currentVersion}.`;
+}
+
 export function DocumentView({ documentId, ctx }: { documentId: string; ctx: ProjectContext }) {
   const detail = useQuery(() => call('documents.get', { documentId }), [documentId], concernsDocuments(ctx.project.id));
   const access = useQuery(() => call('access.status'), [], () => false);
@@ -293,7 +300,7 @@ export function DocumentView({ documentId, ctx }: { documentId: string; ctx: Pro
 
       {d.workingCopy === 'modified' && writable && (
         <div className="banner banner-warning documents-banner" role="status">
-          Le fichier a été modifié hors de l’application depuis la version {d.currentVersion}.
+          {workingCopyNotice(d)}
           <Button size="sm" disabled={busy} onClick={() => void run(() => call('documents.syncExternal', { documentId }), (r) => (r.length ? `Version ${r[0]!.version} enregistrée` : 'Aucune modification'))}>
             Enregistrer comme version {(d.currentVersion ?? 0) + 1}
           </Button>
