@@ -37,6 +37,16 @@ const STATUS_TONES: Record<ImportRowStatus, string> = { create: 'success', updat
 const DECISION_LABELS: Record<ImportDecision, string> = { create: 'Créer', update: 'Mettre à jour', skip: 'Ignorer' };
 
 /** Libellé d'une décision du menu de l'aperçu : sur une ligne inchangée, « Mettre à jour » n'écrit rien, et le dit. */
+/**
+ * Proposition générique affichée sous une colonne, ou `null` : quand un profil d'outil est appliqué, une colonne qu'il laisse
+ * « Ne pas importer » n'a pas de destination applicable (le profil ne l'accepte pas), la proposition générique serait trompeuse.
+ */
+export function columnProposal(c: { target: string; suggested: string }, targets: readonly { key: string; label: string }[], profileApplied: boolean): string | null {
+  if (!c.suggested || c.suggested === c.target) return null;
+  if (profileApplied && c.target === '') return null;
+  return targets.find((t) => t.key === c.suggested)?.label ?? null;
+}
+
 export function decisionOptionLabel(d: ImportDecision, row: { status: ImportRowStatus; proposed: ImportDecision | null }): string {
   if (d !== row.proposed) return DECISION_LABELS[d];
   return d === 'update' && row.status === 'unchanged' ? `${DECISION_LABELS[d]} (rien à modifier)` : `${DECISION_LABELS[d]} (proposé)`;
@@ -465,9 +475,10 @@ function MappingStep({
                       </option>
                     ))}
                   </select>
-                  {c.suggested && c.suggested !== c.target && (
-                    <div className="small muted">Proposé : {preview.targets.find((t) => t.key === c.suggested)?.label}</div>
-                  )}
+                  {(() => {
+                    const proposal = columnProposal(c, preview.targets, Boolean(settings.externalSource));
+                    return proposal && <div className="small muted">Proposé : {proposal}</div>;
+                  })()}
                 </td>
               </tr>
             ))}

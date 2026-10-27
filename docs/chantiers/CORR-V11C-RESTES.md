@@ -34,10 +34,15 @@ Les trois corrections précédentes ont laissé, dans leurs « Demandes au coord
 ## Journal
 
 2026-10-27 — Fiche écrite par ORCH (moment A/B) d'après les « Demandes au coordinateur » des trois corrections.
+2026-10-27 — Essais rouges puis verts (`connexion-outil-fiche`, `workspace-dossier-message`, `import-profil-neutre`) ; corrections : `connectionFacts` (labels.ts, ConnectorsPage.tsx), `expectedFileName` (manager.ts), `columnProposal` (ImportWizard.tsx), CSS des trois écrans, deux pilotes adaptés. Typecheck (Node et interface) et frontières conformes ; six e2e verts ; pilotes 10, 20, 40, 50 relancés, captures relues (non commitées).
+  - Captures : `uc39-redmine-04`/`-11` : genre « Connexion à un outil (lecture seule) » en liste et en fiche, maître « Source » ; `uc02-06` : « fichier attendu : N-1 Note.docx » ; `uc25-01` : colonne « Origine » sur plusieurs mots par ligne ; `uc06-03` : plus de « Proposé : Priorité » sous « Ne pas importer » avec le profil Redmine ; `uc06-11` : « Annuler ce lot… » grisé lisible ; `uc06-08` : améliorée mais « Détails » encore partiellement hors écran à 1 280 px (voir demandes).
+  - Limite : `columnProposal` masque la proposition d'une colonne ignorée seulement si le profil a posé `externalSource` (profils à numéro de ticket) ; un profil sans clé externe garde la proposition générique.
 
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+- **Alerte du mauvais dossier (défaut 17)** : le message de `manager.ts` est corrigé (« fichier attendu : N-1 Note.docx »). Constaté au pilote 40 : une seconde alerte, « Un fichier conservé référencé par la base est absent… », s'affiche en même temps ; elle vient de l'accueil / de l'erreur d'ouverture (hors fichiers attribués), pas de `FolderSettings.tsx`. À arbitrer par le coordinateur : la juger redondante ou non.
+- **Aperçu du second export (défaut 10)** : à 1 280 px de large, le tableau d'aperçu de l'étape 3 (`PreviewStep`, non attribuée) reste plus large que l'écran ; « Détails » est partiellement visible, le reste par défilement horizontal. Une mise en page en deux lignes par ligne d'import demande l'étape 3 de `ImportWizard.tsx` : à attribuer si le propriétaire le veut.
+- **« Statut » coché d'office** (hors mission, inchangé) : le pilote Azure crée 0 élément sur 30 tant que la correspondance de valeurs n'est pas choisie ; le pilote le constate maintenant sans échouer.
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 
