@@ -38,15 +38,19 @@ test('N3 droits retirés puis rendus pendant la session : FORBIDDEN sur B après
     expect(retire.ok).toBe(true);
     // Réalignement de la copie (R-48 §B.1, MC102/L2-c) : Lou n'a plus aucune portée — le projet est **retiré de la
     // copie de B** (« 1 projet(s) retiré(s) » dans le bilan). `access.myPermissions` avec `projectId` répond donc
-    // NOT_FOUND (le projet n'existe plus localement) : l'aperçu se lit à la portée espace ; même la liste des
-    // projets est refusée à Lou (aucun rôle ne la lui accorde).
+    // NOT_FOUND (le projet n'existe plus localement) : l'aperçu se lit à la portée espace ; `projects.list` est
+    // `anyAccount` (RC-16) : permise à tout compte actif mais filtrée — Lou n'a plus aucune portée, la liste est vide.
     const listeProjets = await apiRaw(pb, 'projects.list', undefined);
     console.log('Liste des projets sur B après retrait :', JSON.stringify(listeProjets));
-    expect(listeProjets).toMatchObject({ ok: false, code: 'FORBIDDEN' });
+    expect(listeProjets).toEqual({ ok: true, data: [] });
     const effB = await api<Effectif>(pb, 'access.myPermissions', undefined);
     console.log('Droits effectifs de Lou sur B après retrait :', JSON.stringify(effB.counts));
     expect(effB.capabilities.find((c) => c.method === 'items.create')?.decision).toBe('denied');
-    expect(effB.counts.granted).toBe(0);
+    // Seules restent accordées les méthodes `anyAccount` (RC-16, accordées à tout compte actif sans attribution).
+    const accordees = effB.capabilities.filter((c) => c.decision === 'granted').map((c) => c.method).sort();
+    console.log('Capacités encore accordées à Lou sur B :', JSON.stringify(accordees));
+    expect(accordees).toEqual(['methods.get', 'methods.list', 'projects.create', 'projects.list']);
+    expect(effB.counts.granted).toBe(4);
 
     // 2. B ne peut plus écrire : refus FORBIDDEN à l'appel (rien de créé ni d'envoyé — la file reste vide) ; la
     //    lecture elle-même est refusée (lister les attributions est une capacité d'administration ; Lou n'en a plus).
