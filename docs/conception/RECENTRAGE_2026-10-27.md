@@ -43,7 +43,7 @@ Le produit reste **tout-en-un**. Le découpage ne sert pas à retirer des foncti
 
 1. **La couche C est-elle retirable ?** Vérifier par `lint:boundaries` (ou son extension) que le cœur n'importe jamais `sync`, `sync-server`, `hosting` ni la partie équipe d'`access` **[ouvert : non vérifié]**. Si oui, l'architecture est déjà la bonne et le gel ne coûte rien ; sinon, c'est le seul chantier d'architecture à faire.
 2. **La couche B est-elle optionnelle à l'exécution ?** Parcours « sans IA » et « extension » de la recette : désactiver ou retirer une ouverture ne doit rien casser **[déjà prouvé en partie par UC-38, UC-41 ; à rejouer]**.
-3. **Aucun changement de stack, de modèle de données ni de contrat** pendant le recentrage.
+3. **Retirée le 2026-10-27 (c'était ma proposition, pas une décision du propriétaire)** : la règle « aucun changement de modèle de données ni de contrat pendant le recentrage » est supprimée ; un changement est possible quand la fonction voulue l'exige (ordre des cartes, étiquettes, commentaires, pièces jointes, copie de projet), **validé avant lancement**. Pas de changement de stack sans accord.
 
 ## 6. Ce qui manque pour que le produit soit **utile** **[proposition]**
 
