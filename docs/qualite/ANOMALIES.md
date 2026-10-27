@@ -363,3 +363,14 @@ inexact).
 - **QA-13 close (CORR-QA13-14, 2026-10-27, base `650cceed`)** : corrigée **côté poste** (`ConflictsSection.tsx`, `conflictMessage`) : les clés citées par le message du point sont remplacées par les libellés du tableau (« notes du point « Budget » », « notes de la réunion », « compte associé au rôle « chef » »), seulement quand la liste citée est exactement celle des champs du conflit ; le texte du point, le protocole et le journal sont inchangés. Preuve : `tests/unit-web/conflits-libelles.test.ts` (rouge puis vert) ; `sh tests/qualite/avec-trousseau.sh equipe-deux-instances` deux passes, 4 réussis ; capture relue (message « Conflit : notes du point « Budget » modifié(s)… »).
 - **QA-14 close (CORR-QA13-14, 2026-10-27)** : sans « Lister les comptes », le poste distingue les valeurs sans rien révéler ni accorder de droit : « un compte de l’espace (le vôtre) » pour le compte courant du poste (état d'accès déjà lu par l'écran), « un autre compte de l’espace » pour l'autre ; le nom reste affiché quand la liste est lisible. Choix réversible (libellés dans `unknownAccountLabels`). Preuve : mêmes essais ; capture relue (« (vide) | un compte de l’espace (le vôtre) | un autre compte de l’espace »). Reste, hors fichiers attribués : la phrase du point « attribué à Claire (au lieu de Claire) » (`core/phases.ts:225`), voir la demande de la fiche.
 - **Anomalies QA closes par S4** : aucune des cinq (A2, A3, A5, A6, RV1) ne figurait au registre ; leur preuve exécutée est dans le test « S4 conflits à deux postes … » du même fichier.
+
+## QA-15 — Rejoindre une équipe : l'étape « Choisir mon compte et définir mon code » n'apparaît pas toujours quand l'enregistrement du jeton échoue (UC-36, UC-42)
+
+- **Commit testé** : `a658157` (base `a65815795265be7c1278154cfeeafcc6217b0917`), Linux, deux instances (second poste sans coffre).
+- **Étapes** : sur un second poste sans espace, rejoindre une équipe avec un jeton valide ; sans coffre, `sync.join` ouvre l'espace puis refuse d'enregistrer le jeton.
+- **Attendu** : l'étape finale « Choisir mon compte et définir mon code » s'affiche (espace d'équipe, aucun compte choisi, comptes sélectionnables).
+- **Obtenu** : dans ≈ 17 % des passes (11 sur 67), l'espace s'ouvre sans l'étape ; bandeau « Aucun compte choisi sur ce poste », bouton « Choisir mon compte ».
+- **Cause** : `JoinWizard.tsx:79` efface le marqueur de jonction si l'écran est encore monté au rejet ; le démontage dépend de l'événement `workspace.changed` (`App.tsx:36`), sans ordre garanti avec la réponse.
+- **Preuve** : `tests/e2e/team-setup.spec.ts:457` en boucle ; détail dans `docs/chantiers/INSTAB-TEAM-SETUP.md`.
+- **Responsable selon le registre** : à confirmer par la coordination.
+- **Gravité** : mineure (récupérable par « Choisir mon compte », mais parcours guidé de D-50 non garanti ; rend l'e2e instable).
