@@ -7,7 +7,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
-import { launch, sandbox } from './app';
+import { launch, sandbox, passerEnEquipe } from './app';
 
 const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
 
@@ -40,8 +40,7 @@ async function planMeeting(page: Page, title: string) {
 
 async function enableTeam(page: Page) {
   await nav(page, 'Membres et rôles');
-  await page.getByRole('button', { name: 'Passer en espace d’équipe…' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Passer en équipe' }).click();
+  await passerEnEquipe(page);
   await expect(page.getByRole('heading', { name: 'Espace d’équipe' })).toBeVisible();
 }
 
