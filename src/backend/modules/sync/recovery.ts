@@ -44,6 +44,8 @@ import { rmWithRetryAsync } from './station';
 export const RECOVERY_DIR = 'recovery';
 /** Taille maximale du `payload` stocké (fiche §2.3) ; au-delà, les valeurs saisies vont dans un fichier de l'entrée. */
 export const RECOVERY_PAYLOAD_MAX = 64 * 1024;
+/** Fichier d'une version cédée gardé par le module `documents` (entrée de sorte `document`) : seul chemin que l'effacement retire. */
+const DOCUMENT_KEPT_FILE = /^files\/documents\/[^/]+\/recovered\/[^/]+$/;
 /** Nom du fichier des valeurs saisies d'une entrée dont le `payload` dépasserait la borne. */
 const VALUES_FILE = 'saisie.json';
 
@@ -139,7 +141,7 @@ const KIND_LABELS: Record<SyncRecoveryKind, string> = {
   'refused-value': 'valeur saisie',
   'station-row': 'donnée de ce poste',
   'working-copy': 'copie de travail',
-  document: 'document',
+  document: 'version de document non retenue',
 };
 
 /** Motif lisible d'une entrée (raison stockée). */
@@ -702,7 +704,7 @@ export class RecoveryService {
     for (const r of rows) {
       const short = r.id.slice(0, 8);
       const source = r.file_path ? join(workspaceDir, ...r.file_path.split('/')) : null;
-      if (r.kind === 'contents' && source && existsSync(source)) {
+      if ((r.kind === 'contents' || r.kind === 'document') && source && existsSync(source)) {
         refuseLinks(source);
         steps.push({ kind: 'copy', source, to: target(safeName(r.label) || `${short}.bin`) });
         continue;
@@ -736,6 +738,12 @@ export class RecoveryService {
       // Fichiers d'abord : un retrait impossible lève, la ligne reste entière (jamais une entrée qui désigne un vide).
       const dir = join(this.files, RECOVERY_DIR, r.id);
       if (existsSync(dir)) await rmWithRetryAsync(dir);
+      // Version de document cédée (DOC-1b) : le fichier gardé est celui du module `documents` (aucune copie ici) ; « Abandonner »
+      // le retire — ce seul chemin, jamais un autre fichier de l'espace.
+      if (r.kind === 'document' && r.file_path && DOCUMENT_KEPT_FILE.test(r.file_path)) {
+        const kept = join(this.s.info.directory, ...r.file_path.split('/'));
+        if (lstatSync(kept, { throwIfNoEntry: false })) await rmWithRetryAsync(kept);
+      }
       this.s.tx(() =>
         this.s.db.run(`UPDATE sync_recovery_items SET payload = NULL, file_path = NULL, size = NULL, sha256 = NULL, label = '', erased_at = ? WHERE id = ? AND erased_at IS NULL`, new Date().toISOString(), r.id),
       );
@@ -751,6 +759,7 @@ function readableText(item: SyncRecoveryItem, payload: Record<string, unknown> |
   if (item.reasonLabel) lines.push(`Motif : ${item.reasonLabel}`);
   lines.push(`Projet : ${item.projectName ?? (item.originProjectId ? 'projet dont l’accès a été retiré' : '—')}`);
   if (item.entityId) lines.push(`Objet : ${item.objectTitle ?? 'objet de ce projet'}`);
+  if (item.kind === 'document' && typeof payload?.message === 'string') lines.push(payload.message);
   const values = payload?.values;
   if (values && typeof values === 'object') {
     const entries = Object.entries(values as Record<string, unknown>);
