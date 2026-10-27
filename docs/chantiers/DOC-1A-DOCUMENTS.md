@@ -40,10 +40,22 @@ Preuve : `npm run typecheck` des deux projets ; lint des frontières ; `document
 ## Journal
 
 2026-10-27 — Fiche écrite par ORCH (moment A/B) d'après la conception COLLAB-1-DOCUMENTS, le rapport des sondes DOC-0 et D-51.
+2026-10-27 — Départ de la session de chantier sur `claude/doc-1a-documents`, tête `20ffa89d52c4415d1420768672b6ca3584b80dff` (`claude/scr-integration`, vérifiée par `git rev-parse`).
+2026-10-27 — Essais écrits d'abord : `documents-replication-deux-postes.test.ts` (17 essais), constatés **rouges (17 sur 17)** avant tout code.
+2026-10-27 — Migration `documents.0004_replication` (`project_id` des versions rempli sous déclencheur levé puis recréé ; table propre au poste `document_working_copies`) ; figée dans `migrations-frozen` (empreinte `97e1b9cc…`).
+2026-10-27 — `service.ts` : `generate`, `importFile`, `importVersion`, relevé (`syncOne`, `syncPreparedOne`), `setArchived` réordonnés (préparer, déclarer, une transaction) ; rejeu `recordCreation` / `recordVersion` ; base de la copie de travail ; version concurrente refusée avec reprise.
+2026-10-27 — `index.ts` : déclaration `replication`, gestionnaires, relevé d'un projet = une opération par document modifié ; synchronisation : `locate` (contents.ts), `servedSubdir` (station, reduced, realign), message du poste ancien (service.ts, écran).
+2026-10-27 — Sondes 1 à 4 retournées ; `DOCUMENT_RECORD_METHODS_PENDING` allégée ; essais adaptés (voir « Demandes »).
 
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+1. **Essais hors liste adaptés par nécessité** (la livraison change leur objet) — à valider : `tests/integration/documents.test.ts` (ordre des migrations après `0004`), `documents-one-gros.test.ts` (essai (10) : un `.one` de plus de 16 Mio voyage désormais sous `documents.recordCreation`), `sync-replication.test.ts` (le témoin « module sans synchronisation déclarée » était `documents.addFromLibrary`, désormais « méthode déclarée non synchronisée »). **Non touché** : `tests/unit/collab-doc-contrats.test.ts` (DOC-0 ; DOC-3 le modifie aussi) — **3 essais rouges attendus** à adapter par le coordinateur : « à venir … cinq méthodes » (la liste n'en nomme plus que trois), « les deux champs facultatifs ne sont posés par aucun module réel » (`locate` et `servedSubdir` sont posés), « sans gestionnaire … UNSUPPORTED » (`recordCreation` et `recordVersion` ont un gestionnaire : FORBIDDEN).
+2. **`src/backend/modules/sync/scopes.ts`** : `objectFileDirsOf` ne recopie pas `servedSubdir` (contourné par `withServedSubdirs`, `station.ts`) ; le recopier puis retirer le contournement.
+3. **Dossier de récupération de K** (`sync/recovery.ts`) : la version refusée n'y arrive pas (il ne se remplit qu'au réalignement, que ne déclenche pas un refus d'écriture). Livré à la place : reprise **dans le module** — la version cédée est retirée à l'arrivée de la version du point, son fichier est gardé dans `files/documents/<document>/recovered/` et la copie de travail (modifiée) l'enregistre par « Enregistrer comme version N+1 ». À décider : entrée de récupération (sorte `working-copy` ou `document`) et action sur l'écran de récupération (K).
+4. **Historique** : nouvelle action `documents.version_displaced` à ajouter aux listes d'actions connues de `backup/audit.ts` et `access/service.ts` (hors fichiers attribués).
+5. **Contrat `DocumentDetail` / `pathToOpen`** : message « votre copie part de la version N ; la version M est arrivée » non livré (aucun champ pour le porter, contrat hors fichiers attribués) ; le comportement (copie intacte rafraîchie à l'ouverture, copie modifiée gardée) est livré.
+6. **`sync/service.ts`** : `ContentCycle.filesAltered` (fichier du Dossier partagé d'un autre contenu que la ligne reçue, jamais écrasé) est renseigné mais pas encore dit dans le message du cycle ; l'ouverture de la version dit déjà « altéré ».
+7. **Coût du dépôt** (K) : `ManagedFiles.deposit` envoie un `HEAD` par ligne gérée à chaque cycle ; avec des milliers de versions, le coût croît avec leur nombre (même mécanisme que les pièces jointes des réunions).
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 

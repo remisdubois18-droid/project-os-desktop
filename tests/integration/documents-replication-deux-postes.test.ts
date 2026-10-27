@@ -21,6 +21,7 @@ import type { AccessPermission } from '../../src/core/contracts/api/access';
 import type { Binding } from '../../src/core/contracts/api/documents';
 import { editDocx, noteBody, setControlText, writeDocx } from '../fixtures/documents/docx-builder';
 import { NOTE_BINDINGS, NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
+import { DocumentService } from '../../src/backend/modules/documents/service';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 const BOOT = 'jeton-d-amorcage-du-point-0123456789-abcdef';
@@ -243,6 +244,64 @@ describe('DOC-1a — document créé sur A, visible sur B (UC-42, UC-25)', () =>
   });
 });
 
+describe('DOC-1a — texte de recherche et validations au rejeu (§3.3, C9)', () => {
+  it('texte de plus de 1 Mio : il ne voyage pas (text: null), B le recalcule depuis le fichier reçu ; lignes identiques', async () => {
+    const { a, b, p, projectId } = await montage();
+    // Paragraphes de 90 000 caractères : plus de 1 Mio de texte lisible, moins de 128 Mio de fichier.
+    const long = `<w:p><w:r><w:t>${'abcdefghi '.repeat(9000)}</w:t></w:r></w:p>`;
+    const source = writeDocx(join(env.root, 'Long.docx'), long.repeat(14) + '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/></w:sectPr>');
+    const d = await a.call('documents.importFile', { projectId, typeKey: 'note', sourcePath: source, title: 'Très long' });
+    const textA = rows<{ content_text: string }>(a, 'SELECT content_text FROM document_versions WHERE document_id = ?', d.item.id)[0]!.content_text;
+    expect(textA.length).toBeGreaterThan(1_048_576);
+    await settle(a, b);
+    const params = JSON.parse(rows<{ params: string }>(a, `SELECT params FROM sync_ops WHERE method = 'documents.recordCreation'`)[0]!.params) as { versions: { text: string | null }[] };
+    expect(params.versions[0]!.text).toBeNull();
+    expect(rows<{ content_text: string }>(b, 'SELECT content_text FROM document_versions WHERE document_id = ?', d.item.id)[0]!.content_text).toBe(textA);
+    // A et B sont identiques. Limite écrite (conception §3.3) : le point n'a pas le fichier dans son espace (ses contenus sont
+    // dans son magasin propre) et ne peut donc pas recalculer ce texte plafonné : sa ligne n'a que ce texte de différent.
+    expect(differingTables(fingerprints(b), fingerprints(a))).toEqual([]);
+    expect(rows<{ content_text: string }>(p, 'SELECT content_text FROM document_versions WHERE document_id = ?', d.item.id)[0]!.content_text).toBe('');
+  }, 120_000);
+
+  it('rejeu : un nom de fichier qui ne correspond pas à la copie de travail, ou un autre projet, est refusé (chemin jamais reçu)', async () => {
+    const { a, projectId, templateId } = await montage();
+    const { documentId } = await generated(a, projectId, templateId);
+    const service = new DocumentService(a.requireSession());
+    const base = { projectId, documentId, baseVersionId: versionsOf(a, documentId)[0]!.id, fileRefs: [{ sha256: 'a'.repeat(64), size: 1, fileName: 'x.docx' }] };
+    const version = (fileName: string, number = 2) => ({ versionId: 'v'.repeat(26), number, source: 'imported' as const, fileName, contentIndex: 0 });
+    expect(() => service.recordVersion({ ...base, versions: [version('v2-autre-nom.docx')] })).toThrowError(/Nom de fichier de version invalide/);
+    expect(() => service.recordVersion({ ...base, versions: [version('..')], projectId })).toThrowError(/Nom de fichier de version invalide/);
+    expect(() => service.recordVersion({ ...base, projectId: 'p'.repeat(26), versions: [version('v2-x.docx')] })).toThrowError(/n’appartient pas au projet/);
+    expect(versionsOf(a, documentId)).toHaveLength(1);
+  });
+});
+
+describe('DOC-1a — réouverture des espaces (contrôle d’intégrité des fichiers de versions)', () => {
+  it('le poste B se rouvre : le fichier reçu est posé avant la fin du cycle', async () => {
+    const { a, b, projectId, templateId, dirB } = await montage();
+    const { documentId } = await generated(a, projectId, templateId);
+    await settle(a, b);
+    await b.call('workspace.close');
+    await b.call('workspace.open', { directory: dirB });
+    expect(versionsOf(b, documentId)).toHaveLength(1);
+  });
+
+  // Canari : BLOQUANT pour la mise en service (demande 1 de `docs/chantiers/DOC-1A-DOCUMENTS.md`, hors fichiers attribués).
+  // L'espace du point ne tient pas les fichiers des versions créées après l'inscription (ses contenus sont dans son magasin
+  // propre) alors que le contrôle d'intégrité de l'espace (`workspace/integrity.ts`, `requiredFiles`) les exige à l'ouverture,
+  // à la sauvegarde et pour servir l'état réduit (jonction d'un nouveau poste, réalignement). `it.fails` : rouge tant que le
+  // point refuse de se rouvrir ; à retourner en `it` quand le point tient les fichiers ou que le contrôle les tolère.
+  it.fails('le point se rouvre après la réplication d’un document créé depuis l’inscription', async () => {
+    const { a, b, p, projectId, templateId } = await montage();
+    const { documentId } = await generated(a, projectId, templateId);
+    await settle(a, b);
+    const pointDir = dirOf(p);
+    await p.call('workspace.close');
+    await p.call('workspace.open', { directory: pointDir });
+    expect(rows(p, 'SELECT id FROM document_versions WHERE document_id = ?', documentId)).toHaveLength(1);
+  });
+});
+
 /* ================================================================================ Copie de travail */
 
 describe('DOC-1a — la copie de travail reste propre au poste, avec sa base (C4, C8)', () => {
@@ -364,6 +423,8 @@ describe('DOC-1a — octets : Dossier des documents partagé, taille, contenu ab
     const vb = versionsOf(b, d.item.id);
     expect(vb).toHaveLength(1);
     expect(existsSync(join(dirOf(b), ...vb[0]!.relative_path.split('/')))).toBe(false);
+    // L'écran de B le dit : version non transmise (fichier trop volumineux), restée chez son auteur.
+    await expect(b.call('documents.pathToOpen', { documentId: d.item.id, versionId: vb[0]!.id })).rejects.toMatchObject({ code: 'NOT_FOUND', message: expect.stringContaining('trop volumineux') });
   }, 120_000);
 
   it('contenu indisponible au point : le rejeu attend (« réessayer »), jamais une ligne sans son fichier ; le contenu revenu, la version arrive', async () => {

@@ -602,6 +602,43 @@ function planStationFiles(
 }
 
 /**
+ * Fichiers gérés dont le module dit où ils sont (`locate`, DOC-1a : versions de documents) : le point ne tient dans son
+ * espace que les fichiers d'avant l'inscription (les contenus des autres voyagent par le magasin), et un fichier de version
+ * reste exigé par le contrôle d'intégrité de l'espace. Pour chaque ligne de la copie préparée dont le fichier manque et se
+ * trouve dans la copie d'origine (même taille), le fichier est **reporté** (lien dur, copie à défaut) ; jamais écrasé.
+ * Avec un « Dossier des documents » réglé, ces fichiers ne sont pas dans l'espace : rien à reporter.
+ */
+function planLocatedManagedFiles(
+  prepDb: SqliteDb,
+  prepPresent: ReadonlySet<string>,
+  modules: readonly BackendModule[],
+  oldFiles: string,
+  prepFiles: string,
+  report: RealignReport,
+): FileCopy[] {
+  const out: FileCopy[] = [];
+  for (const d of modules.flatMap((m) => m.replication?.managedFiles ?? [])) {
+    if (!d.locate || !prepPresent.has(d.table) || !IDENT.test(d.table) || !IDENT.test(d.pathColumn) || !IDENT.test(d.sizeColumn)) continue;
+    for (const r of prepDb.all<{ path: unknown; size: unknown }>(`SELECT ${quoteIdent(d.pathColumn)} AS path, ${quoteIdent(d.sizeColumn)} AS size FROM ${quoteIdent(d.table)}`)) {
+      if (typeof r.path !== 'string' || !r.path.startsWith('files/') || r.path.split('/').some((x) => x === '' || x === '.' || x === '..')) continue;
+      const rest = r.path.slice('files/'.length).split('/');
+      const to = join(prepFiles, ...rest);
+      const from = join(oldFiles, ...rest);
+      if (existsSync(to)) continue;
+      try {
+        const st = lstatSync(from);
+        if (!st.isFile() || st.size !== Number(r.size)) continue;
+      } catch {
+        continue;
+      }
+      out.push({ kind: 'linked-tree', from, to });
+      report.stationFiles.copied += 1;
+    }
+  }
+  return out;
+}
+
+/**
  * Part non servie d'un dossier d'objets (`servedSubdir`, DOC-1a) : la copie de travail d'un document, éventuellement
  * modifiée et non enregistrée, ne part jamais dans l'état servi ; elle est donc **reportée** depuis la copie d'origine
  * pour tout objet encore présent dans la copie préparée (jamais écrasée si la copie préparée en porte déjà une).
@@ -1135,6 +1172,7 @@ export function reportStationData(opts: {
         // échec de copie refuse toute la copie préparée (jamais échangée) : les comptes de la trace restent vrais.
         filePlan.push(...planStationFiles(oldDb, prepDb, oldPresent, prepPresent, modules, station, oldPaths.files, prepPaths.files, kept, report));
         filePlan.push(...planUnservedSubdirs(prepDb, prepPresent, objectDirs, oldPaths.files, prepPaths.files, report));
+        filePlan.push(...planLocatedManagedFiles(prepDb, prepPresent, modules, oldPaths.files, prepPaths.files, report));
         filePlan.push(...planContents(oldDb, prepDb, oldPresent, prepPresent, modules, oldPaths.contents, prepPaths.contents, kept, toSendRefs, unacceptedRefs, recovery, report));
         // Fichiers du dossier de récupération (contenus, fichiers des objets créés, valeurs bornées) : copiés avec les
         // autres, avant l'échange ; un échec refuse toute la copie préparée (la copie d'origine reste entière).
