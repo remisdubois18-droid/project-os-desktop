@@ -43,7 +43,8 @@ Preuve : essais rouges d'abord ; `npm run typecheck` des deux projets ; lint des
 2026-10-27 — Départ de la session sur `claude/doc-1d-point`, tête `f81c718aea5815257c5e89898ba160c72dbf7271` (= `origin/claude/doc-1d-point`, vérifiée par `git rev-parse`) ; `claude/scr-integration` locale est à `77a8c329…`, plus ancienne, non utilisée.
 2026-10-27 — Rouge d'abord : trois canaris retournés en `it` (rouges), 9 essais nouveaux de `point-reouverture-versions.test.ts` rouges (3 gardes de sécurité verts dès le départ, voulus).
 2026-10-27 — `integrity.ts` (drapeau `absentOk`, marque du point), `authority.ts` (marque posée à l'ouverture, fichiers des versions rendus par le magasin dans l'état servi), `scopes.ts` (`servedSubdir`), `station.ts` (contournement retiré), `service.ts` (message `filesAltered`), `audit.ts` et `access/service.ts` (nom d'action).
-2026-10-27 — Verts : les trois canaris et les 12 essais de la fiche. Autres preuves : rendu de session.
+2026-10-27 — Verts : les trois canaris et les 12 essais de `point-reouverture-versions.test.ts`. Correctif en cours de route : l'indicateur « réduit » du point reste forcé pour une portée partielle (détecté par `sync-join-reduit`).
+2026-10-27 — Preuves : `npm run typecheck` (deux projets) et `lint:boundaries` propres ; essais ciblés (documents, sync-, workspace, backup, access, recovery-, capture-declarations, collab-doc, audit, sec2c, migrations-frozen) verts sauf échecs d'environnement identiques sur la base `f81c718` (voir rendu) ; e2e `documents*`, `sync*`, `hosting`, `copie-partielle` en deux passes : 18 passés, 9 échecs identiques aux deux passes ET à la base `f81c718` (environnement sans coffre : « exige un code par compte », lecteur OneNote absent) ; `avec-trousseau.sh equipe-deux-instances` : 4 échecs « exige un code par compte » (même cause, non rejoué sur la base).
 
 ## Demandes au coordinateur
 
