@@ -12,7 +12,7 @@ import { FieldInput } from '../../components/FieldInput';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Modal, formatDateTime } from '../../components/ui';
 import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
-import { AlertList } from './AlertList';
+import { AlertList } from '../projects/AlertList';
 import { useRunner } from './common';
 import { plural } from '../../components/text';
 

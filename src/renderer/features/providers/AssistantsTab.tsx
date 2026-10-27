@@ -14,7 +14,7 @@ import { assistantsReads } from './reads';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, formatDateTime } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { proposalAlerts } from '../../../core/meetings/similarity';
-import { AlertList } from '../meetings/AlertList';
+import { AlertList } from '../projects/AlertList';
 
 /** Alertes de doublon et de contradiction du noyau (même fonction que l'écran de la réunion), sans rien écrire. */
 export function assistantProposalAlerts(p: Proposal, ctx: ProjectContext, pending: Proposal[]): ProposalAlert[] {

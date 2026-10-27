@@ -9,7 +9,7 @@ import { call } from '../../api/client';
 import { FieldInput } from '../../components/FieldInput';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import type { ProjectContext } from '../types';
-import { AlertList } from './AlertList';
+import { AlertList } from '../projects/AlertList';
 import { proposableTypes, useRunner } from './common';
 
 export function ProposalDialog({
