@@ -106,7 +106,12 @@ describe('reprise des protections', () => {
     const bob = await app.call('access.createAccount', { name: 'Bob' });
     await app.call('access.setAccountCode', { accountId: bob.id, secret: 'ancien-code' });
     original.delete(`access/pin.${bob.id}`);
-    await app.call('access.setAccountCode', { accountId: bob.id, secret: 'code-repris' });
+    // C5 (D-A) : le gestionnaire ne choisit plus le code d'un autre compte — il retire la protection (tracé), invite, et Bob choisit.
+    await expect(app.call('access.setAccountCode', { accountId: bob.id, secret: 'code-repris' })).rejects.toMatchObject({ details: { accountCode: 'missing-verifier' } });
+    await app.call('access.clearAccountCode', { accountId: bob.id });
+    const inv = (await app.call('access.issueInvitation', { accountId: bob.id })) as { invitation: string };
+    await app.call('access.claimAccount', { accountId: bob.id, invitationSecret: inv.invitation, secret: 'code-repris' });
+    await app.call('access.leaveAccount');
     await expect(app.call('access.selectAccount', { accountId: bob.id })).rejects.toMatchObject({ details: { accountCode: 'required' } });
     expect((await app.call('access.selectAccount', { accountId: bob.id, secret: 'code-repris' })).currentAccount?.id).toBe(bob.id);
   });

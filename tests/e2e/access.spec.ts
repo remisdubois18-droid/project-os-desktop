@@ -84,14 +84,24 @@ test('espace d’équipe : rôle personnalisé, attribution, changement de compt
   await page.getByRole('button', { name: 'Attribuer' }).click();
   await expect(page.getByRole('table', { name: 'Attributions' })).toContainText('le projet « Alpha »');
 
-  // Changement de compte.
+  // Bob n'a pas encore de code sur ce poste : plus de « premier arrivé » (C5), l'administrateur l'invite (code à usage unique).
+  await page.getByRole('tab', { name: 'Comptes' }).click();
+  await page.getByRole('button', { name: 'Inviter Bob' }).click();
+  const invite = page.getByRole('dialog', { name: 'Inviter Bob' });
+  await invite.getByLabel('Votre code').fill('code-camille');
+  await invite.getByRole('button', { name: 'Émettre l’invitation' }).click();
+  const issued = page.getByRole('dialog', { name: 'Invitation pour Bob' });
+  const invitation = ((await issued.getByTestId('invitation-value').textContent()) ?? '').trim();
+  await issued.getByLabel('J’ai remis le code').check();
+  await issued.locator('button.btn-primary', { hasText: 'Fermer' }).click();
+  // Changement de compte : Bob prend son compte avec l'invitation et choisit lui-même son code.
   await page.getByLabel('Choisir mon compte').selectOption({ label: 'Bob' });
   await page.getByRole('button', { name: 'Utiliser ce compte' }).click();
-  // Bob n'a pas encore de code sur ce poste : le code exigé d'office l'invite à le définir (première pose).
-  const bobCode = page.getByRole('dialog', { name: 'Définir le code du compte « Bob »' });
-  await bobCode.getByLabel('Nouveau code').fill('code-bob');
-  await bobCode.getByLabel('Confirmer le code').fill('code-bob');
-  await bobCode.getByRole('button', { name: 'Définir le code et choisir' }).click();
+  const bobCode = page.getByRole('dialog', { name: 'Prendre le compte Bob' });
+  await bobCode.getByLabel('Code d’invitation').fill(invitation);
+  await bobCode.getByLabel('Choisissez votre code').fill('code-bob');
+  await bobCode.getByLabel('Confirmez votre code').fill('code-bob');
+  await bobCode.getByRole('button', { name: 'Prendre le compte' }).click();
   await expect(page.getByTestId('access-current-account')).toHaveText('Bob');
   await expect(page.getByRole('tab', { name: 'Comptes' })).toHaveCount(0);
 

@@ -2,8 +2,8 @@
  * CH-96 (SEC-B-15 / SEC-92) — code local d'un compte sur un poste partagé, dans l'application assemblée :
  * le code du compte est posé au passage en équipe (deux champs, un seul écran) et exigé d'office (D-50, plus de case à
  * cocher) ; le compte protégé demande son code à la sélection (faux code refusé et temporisé, bon accepté) ; un compte
- * sans code est invité à le définir plutôt que bloqué ; texte du code oublié ; gestion du code dans
- * l'onglet Comptes (poser, retrait administrateur tracé). Le code n'apparaît jamais à l'écran ni dans
+ * sans code se prend avec une invitation à usage unique (C5, plus de « premier arrivé ») plutôt que d'être bloqué ; texte du
+ * code oublié ; gestion du code dans l'onglet Comptes (retrait administrateur tracé, puis nouvelle invitation). Le code n'apparaît jamais à l'écran ni dans
  * le journal.
  */
 import { expect, test, type Page } from '@playwright/test';
@@ -13,6 +13,21 @@ import type { VaultStatusInfo } from '../../src/core/contracts/api/vault';
 import { ensureTestVault, launch, sandbox, shot } from './app';
 
 const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
+
+/** Invitation émise par l'administrateur depuis « Comptes » (C5) : retourne la valeur affichée une seule fois. */
+async function inviteViaUi(page: Page, account: string, adminCode: string): Promise<string> {
+  await page.getByRole('tab', { name: 'Comptes' }).click();
+  await page.getByRole('button', { name: `Inviter ${account}` }).click();
+  const invite = page.getByRole('dialog', { name: `Inviter ${account}` });
+  await invite.getByLabel('Votre code').fill(adminCode);
+  await invite.getByRole('button', { name: 'Émettre l’invitation' }).click();
+  const issued = page.getByRole('dialog', { name: `Invitation pour ${account}` });
+  const value = ((await issued.getByTestId('invitation-value').textContent()) ?? '').trim();
+  await issued.getByLabel('J’ai remis le code').check();
+  await issued.locator('button.btn-primary', { hasText: 'Fermer' }).click();
+  await expect(issued).toBeHidden();
+  return value;
+}
 
 /** Choisit le compte dont le libellé contient `name` (le suffixe « — code » varie avec l'état du coffre). */
 async function chooseAccountOption(page: Page, name: string): Promise<void> {
@@ -45,20 +60,42 @@ test('code local de compte : code posé au passage en équipe, exigé d’office
   await expect(page.getByLabel('Exiger un code pour choisir un compte sur ce poste')).toHaveCount(0);
   await expect(page.getByTestId('code-catchup-banner')).toHaveCount(0);
 
-  // Comptes de Bob et de Carole ; le code de Bob par « Code… » (pose libre : première déclaration du compte).
+  // Comptes de Bob et de Carole : la première pose du code d'un autre compte n'est plus libre — l'administrateur invite.
   await page.getByRole('tab', { name: 'Comptes' }).click();
   for (const nom of ['Bob', 'Carole']) {
     await page.getByLabel('Nouveau compte').fill(nom);
     await page.getByRole('button', { name: 'Créer le compte' }).click();
     await expect(page.getByRole('table', { name: 'Comptes' })).toContainText(nom);
   }
+  await expect(page.getByTestId('invitation-state-Bob')).toHaveText('Sans code — aucune invitation');
   await page.getByRole('button', { name: 'Gérer le code local de Bob' }).click();
   let dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('n’a pas de code sur ce poste');
-  await dialog.getByLabel('Nouveau code').fill('code-bob');
-  await dialog.getByLabel('Confirmer').fill('code-bob');
-  await dialog.getByRole('button', { name: 'Définir le code' }).click();
-  await expect(dialog).toBeHidden();
+  await expect(dialog).toContainText('code d’invitation à usage unique');
+  await expect(dialog.getByLabel('Nouveau code')).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Inviter…' }).click();
+  const inviteBob = page.getByRole('dialog', { name: 'Inviter Bob' });
+  await inviteBob.getByLabel('Votre code').fill('code-camille');
+  await inviteBob.getByRole('button', { name: 'Émettre l’invitation' }).click();
+  const issuedBob = page.getByRole('dialog', { name: 'Invitation pour Bob' });
+  const invitationBob = ((await issuedBob.getByTestId('invitation-value').textContent()) ?? '').trim();
+  expect(invitationBob).toMatch(/^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+  await issuedBob.getByLabel('J’ai remis le code').check();
+  await issuedBob.locator('button.btn-primary', { hasText: 'Fermer' }).click();
+  const invitationCarole = await inviteViaUi(page, 'Carole', 'code-camille');
+  await expect(page.getByTestId('invitation-state-Bob')).toContainText('Sans code — invitation en attente jusqu’au');
+  await shot(page, 'access-code-01-invitations');
+
+  // Bob prend son compte avec l'invitation et choisit lui-même son code ; puis il le quitte.
+  await chooseAccountOption(page, 'Bob');
+  await page.getByRole('button', { name: 'Utiliser ce compte' }).click();
+  let claim = page.getByRole('dialog', { name: 'Prendre le compte Bob' });
+  await claim.getByLabel('Code d’invitation').fill(invitationBob);
+  await claim.getByLabel('Choisissez votre code').fill('code-bob');
+  await claim.getByLabel('Confirmez votre code').fill('code-bob');
+  await claim.getByRole('button', { name: 'Prendre le compte' }).click();
+  await expect(page.getByTestId('access-current-account')).toHaveText('Bob');
+  await page.getByRole('button', { name: 'Quitter ce compte' }).click();
   await shot(page, 'access-code-01-pose');
 
   // Sélection de Bob : le code est demandé ; un faux code est refusé avec temporisation ; le bon passe.
@@ -75,23 +112,28 @@ test('code local de compte : code posé au passage en équipe, exigé d’office
   await dialog.getByRole('button', { name: 'Choisir ce compte' }).click({ timeout: 15_000 });
   await expect(page.getByTestId('access-current-account')).toHaveText('Bob');
 
-  // Exigence d'office : Carole, sans code, est invitée à en définir un à sa sélection (jamais un blocage destructif).
+  // Exigence d'office : Carole, sans code, est invitée à prendre son compte avec son invitation (jamais un blocage destructif).
   await page.getByRole('button', { name: 'Quitter ce compte' }).click();
   await chooseAccountOption(page, 'Carole');
   await page.getByRole('button', { name: 'Utiliser ce compte' }).click();
-  dialog = page.getByRole('dialog', { name: 'Définir le code du compte « Carole »' });
-  await expect(dialog).toContainText('exige un code pour choisir un compte');
+  claim = page.getByRole('dialog', { name: 'Prendre le compte Carole' });
+  await expect(claim).toContainText('Ce code d’invitation vous a été remis par un administrateur');
   await shot(page, 'access-code-03-invitation');
-  await dialog.getByLabel('Nouveau code').fill('code-carole');
-  await dialog.getByLabel('Confirmer le code').fill('code-carole');
-  await dialog.getByRole('button', { name: 'Définir le code et choisir' }).click();
+  // Un code d'invitation faux est refusé, avec le nombre d'essais restants.
+  await claim.getByLabel('Code d’invitation').fill('AAAA-BBBB-CCCC');
+  await claim.getByLabel('Choisissez votre code').fill('code-carole');
+  await claim.getByLabel('Confirmez votre code').fill('code-carole');
+  await claim.getByRole('button', { name: 'Prendre le compte' }).click();
+  await expect(claim).toContainText('Ce code d’invitation n’est pas valable. Il reste 4 essais.');
+  await claim.getByLabel('Code d’invitation').fill(invitationCarole);
+  await claim.getByRole('button', { name: 'Prendre le compte' }).click();
   await expect(page.getByTestId('access-current-account')).toHaveText('Carole');
   // Retour au compte administrateur, par son code.
   await page.getByRole('button', { name: 'Quitter ce compte' }).click();
   await chooseAccountOption(page, 'Camille Test');
   await page.getByRole('button', { name: 'Utiliser ce compte' }).click();
   dialog = page.getByRole('dialog', { name: 'Code du compte « Camille Test »' });
-  await expect(dialog).toContainText('Code oublié ? Demandez à un administrateur de l’espace de le réinitialiser (Membres et rôles, onglet Comptes, « Code… »). Vous en définirez un nouveau.');
+  await expect(dialog).toContainText('Code oublié ? Demandez une nouvelle invitation à un administrateur de l’espace : il retire d’abord votre code puis vous remet une invitation (Membres et rôles, onglet Comptes, « Inviter… »). Vous choisirez alors un nouveau code.');
   await dialog.getByLabel('Code').fill('code-camille');
   await dialog.getByRole('button', { name: 'Choisir ce compte' }).click();
   await expect(page.getByTestId('access-current-account')).toHaveText('Camille Test');
@@ -102,16 +144,19 @@ test('code local de compte : code posé au passage en équipe, exigé d’office
   dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Retirer sans connaître le code…' }).click();
   await expect(dialog).toContainText('chemin prévu pour un code oublié');
+  await expect(dialog).toContainText('Vous ne choisissez jamais le code d’une autre personne');
   await dialog.getByRole('button', { name: 'Confirmer le retrait (tracé)' }).click();
   await expect(dialog).toBeHidden();
-  // L'exigence reste en vigueur : Bob, dont le code vient d'être retiré, est invité à en poser
-  // un nouveau à sa sélection — re-déclaration douce, pas un blocage.
+  // L'exigence reste en vigueur : Bob, dont le code vient d'être retiré, reprend son compte avec une nouvelle invitation
+  // et choisit lui-même un nouveau code — l'administrateur ne le connaît jamais.
+  const invitationBob2 = await inviteViaUi(page, 'Bob', 'code-camille');
   await chooseAccountOption(page, 'Bob');
   await page.getByRole('button', { name: 'Utiliser ce compte' }).click();
-  dialog = page.getByRole('dialog', { name: 'Définir le code du compte « Bob »' });
-  await dialog.getByLabel('Nouveau code').fill('code-bob-2');
-  await dialog.getByLabel('Confirmer le code').fill('code-bob-2');
-  await dialog.getByRole('button', { name: 'Définir le code et choisir' }).click();
+  claim = page.getByRole('dialog', { name: 'Prendre le compte Bob' });
+  await claim.getByLabel('Code d’invitation').fill(invitationBob2);
+  await claim.getByLabel('Choisissez votre code').fill('code-bob-2');
+  await claim.getByLabel('Confirmez votre code').fill('code-bob-2');
+  await claim.getByRole('button', { name: 'Prendre le compte' }).click();
   await expect(page.getByTestId('access-current-account')).toHaveText('Bob');
   await app.close();
 
@@ -149,6 +194,8 @@ test('code local de compte : code posé au passage en équipe, exigé d’office
   await expect(page2.getByRole('row').filter({ hasText: 'Refus : « Choisir son compte' })).toHaveCount(1);
   await expect(page2.locator('body')).not.toContainText('code-bob');
   await expect(page2.locator('body')).not.toContainText('code-camille');
+  await expect(page2.locator('body')).not.toContainText(invitationBob2);
+  await expect(page2.locator('body')).not.toContainText(invitationCarole);
   await shot(page2, 'access-code-04-journal');
   await again.app.close();
 });

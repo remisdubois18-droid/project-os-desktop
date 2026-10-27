@@ -258,8 +258,42 @@ export interface AccessStatus {
   needsOwnCode: boolean;
   /** Vrai si le compte courant peut gérer les comptes et les droits (ou mode individuel). */
   canManage: boolean;
+  /**
+   * Invitations de ce poste (UC-36 / UC-42, D-52 O2), par identifiant de compte : **état seulement, jamais la valeur**
+   * (propre au poste, jamais répliquée). Un compte absent de la liste n'a jamais été invité sur ce poste.
+   */
+  invitation: Record<string, InvitationInfo>;
   /** Limite du contrôle local, à afficher telle quelle. */
   limitNotice: string;
+}
+
+/**
+ * État d'une invitation (sans valeur) : `pending` en attente ; `expired` échéance passée (jamais « nettoyée » en silence) ;
+ * `locked` caduque après cinq essais refusés ; `consumed` utilisée ; `revoked` annulée ; `unusable` repère présent mais
+ * empreinte absente du coffre (coffre remplacé, sauvegarde restaurée) : à réémettre.
+ */
+export type InvitationState = 'pending' | 'expired' | 'locked' | 'consumed' | 'revoked' | 'unusable';
+
+export interface InvitationInfo {
+  state: InvitationState;
+  issuedAt: string;
+  expiresAt: string;
+  /** Nom du compte qui a émis l'invitation (affiché, jamais un secret). */
+  issuedBy: string;
+  /** Essais refusés depuis l'émission (compteur persistant) et essais restants avant la caducité. */
+  failures: number;
+  remainingAttempts: number;
+}
+
+/** Résultat de l'émission : la **seule** fois où la valeur est rendue (à afficher puis oublier). */
+export interface IssuedInvitation {
+  accountId: string;
+  accountName: string;
+  /** Valeur en trois groupes de quatre (`K7MQ-4XWD-9TNP`). */
+  invitation: string;
+  expiresAt: string;
+  /** Vrai si une invitation précédente a été remplacée (elle ne vaut plus). */
+  reissued: boolean;
 }
 
 /* --------------------------------------------------------------- Schémas */
@@ -342,6 +376,34 @@ export const accessParams = {
     secret: z.string().min(1).max(200).optional(),
   }),
 
+  /**
+   * Émet un code d'invitation à usage unique pour un compte **sans code** (UC-36 / UC-42, D-52 O2), propre à ce poste :
+   * la valeur n'est rendue que dans la réponse (affichage unique), seule son empreinte salée est gardée (coffre du poste).
+   * `validityHours` : 72 par défaut, 720 (30 jours) au plus. `secret` : preuve du code de l'administrateur qui émet.
+   * Réémettre remplace l'invitation en cours. Erreurs `VALIDATION` : `details.accountCode` ∈ `has-code`, `required`,
+   * `invalid`, `setup-required`, `throttled`.
+   */
+  'access.issueInvitation': z.strictObject({
+    accountId: idSchema,
+    validityHours: z.number().int().min(1).max(720).optional(),
+    secret: z.string().min(1).max(200).optional(),
+  }),
+  /** Annule l'invitation en cours d'un compte (même droit que l'émission). */
+  'access.revokeInvitation': z.strictObject({ accountId: idSchema }),
+  /**
+   * Prend un compte sans code (toujours permis : l'appelant n'a aucun compte utilisable). `invitationSecret` : la valeur
+   * remise par l'administrateur (omise seulement par le titulaire du jeton du point confirmé, D-G) ; `secret` : le code
+   * personnel choisi (6 caractères au moins). Réussite : code posé, invitation consommée, compte choisi sur ce poste.
+   * Erreurs `VALIDATION` : `details.accountCode` ∈ `invitation-required`, `invitation-none`, `invitation-invalid`
+   * (`remainingAttempts`), `invitation-expired`, `invitation-locked`, `invitation-revoked`, `invitation-unusable`,
+   * `has-code`, `code-too-short`.
+   */
+  'access.claimAccount': z.strictObject({
+    accountId: idSchema,
+    invitationSecret: z.string().min(1).max(200).optional(),
+    secret: z.string().min(6).max(200),
+  }),
+
   'access.catalog': noParams,
   'access.presets': noParams,
 
@@ -417,6 +479,9 @@ export interface AccessResults {
   'access.setAccountCode': null;
   'access.clearAccountCode': null;
   'access.setStationPolicy': AccessStatus;
+  'access.issueInvitation': IssuedInvitation;
+  'access.revokeInvitation': null;
+  'access.claimAccount': AccessStatus;
   'access.catalog': { capabilities: CapabilityEntry[]; groups: AccessGroup[] };
   'access.presets': AccessPreset[];
   'access.accounts': AccessAccount[];

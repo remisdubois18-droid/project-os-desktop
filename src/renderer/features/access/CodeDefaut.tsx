@@ -167,7 +167,7 @@ export function CodeRequirementPanel({ status, onChanged, onBeforeChange }: { st
       {r.effective ? (
         <>
           <p>
-            <strong>Un code est exigé</strong> pour choisir un compte de cet espace d’équipe sur ce poste. Chaque compte le définit au premier choix ; les codes définis restent demandés.
+            <strong>Un code est exigé</strong> pour choisir un compte de cet espace d’équipe sur ce poste. Un compte sans code se prend avec une invitation à usage unique, puis la personne choisit son code ; les codes définis restent demandés.
           </p>
           {status.canManage && (
             <Button
