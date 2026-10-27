@@ -35,6 +35,12 @@ export const STATUS_LABELS: Record<ImportRowStatus, string> = {
 };
 const STATUS_TONES: Record<ImportRowStatus, string> = { create: 'success', update: 'info', unchanged: 'neutral', skip: 'neutral', error: 'warning' };
 const DECISION_LABELS: Record<ImportDecision, string> = { create: 'Créer', update: 'Mettre à jour', skip: 'Ignorer' };
+
+/** Libellé d'une décision du menu de l'aperçu : sur une ligne inchangée, « Mettre à jour » n'écrit rien, et le dit. */
+export function decisionOptionLabel(d: ImportDecision, row: { status: ImportRowStatus; proposed: ImportDecision | null }): string {
+  if (d !== row.proposed) return DECISION_LABELS[d];
+  return d === 'update' && row.status === 'unchanged' ? `${DECISION_LABELS[d]} (rien à modifier)` : `${DECISION_LABELS[d]} (proposé)`;
+}
 const ENCODING_LABELS: Record<string, string> = { 'utf-8': 'UTF-8', 'windows-1252': 'Windows-1252', 'utf-16le': 'UTF-16', 'utf-16be': 'UTF-16 (big-endian)' };
 const CSV_FILTERS = [
   { name: 'Fichiers CSV, texte ou classeurs XLSX', extensions: ['csv', 'txt', 'tsv', 'xlsx'] },
@@ -657,8 +663,7 @@ function PreviewStep({
                       <select id={`imports-decision-${r.index}`} value={r.decision ?? ''} onChange={(e) => setDecision(r.index, e.target.value as ImportDecision)} disabled={busy}>
                         {r.allowed.map((d) => (
                           <option key={d} value={d}>
-                            {DECISION_LABELS[d]}
-                            {d === r.proposed ? ' (proposé)' : ''}
+                            {decisionOptionLabel(d, r)}
                           </option>
                         ))}
                       </select>
@@ -677,7 +682,7 @@ function PreviewStep({
                     <span className="muted">aucun</span>
                   )}
                 </td>
-                <td className="small imports-col-cells">
+                <td className="small imports-col-cells" style={{ minWidth: 150 }}>
                   <dl className="imports-cells">
                     {r.cells
                       .filter((c) => c.target !== 'title' && columns.some((col) => col.target === c.target))
@@ -689,7 +694,7 @@ function PreviewStep({
                       ))}
                   </dl>
                 </td>
-                <td className="small imports-col-details">
+                <td className="small imports-col-details" style={{ minWidth: 170, maxWidth: 300, whiteSpace: 'normal', overflowWrap: 'anywhere' }}>
                   <RowMessages row={r} />
                 </td>
               </tr>
