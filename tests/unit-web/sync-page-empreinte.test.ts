@@ -41,7 +41,9 @@ vi.mock('../../src/renderer/api/client', async (orig) => ({
         ? state.journal
         : method === 'access.myPermissions'
           ? { capabilities: [{ method: 'sync.movePoint', decision: 'granted', label: 'Déménager le point' }, { method: 'sync.leave', decision: 'granted', label: 'Quitter' }] }
-          : [],
+          // `ConflictsSection` lit `access.accounts` avec `.catch` (S1 des conflits) : le vrai `call` rend une promesse ; ici les
+          // lectures sont synchrones (`useQuery` simulé), la liste vide porte donc un `catch` qui la rend telle quelle.
+          : Object.assign([], { catch: () => [] }),
 }));
 vi.mock('../../src/renderer/api/hooks', () => ({
   useQuery: (fn: () => unknown) => ({ data: fn(), error: null, loading: false, reload: () => undefined }),
