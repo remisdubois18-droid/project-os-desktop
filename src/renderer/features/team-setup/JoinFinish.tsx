@@ -140,7 +140,6 @@ export function JoinFinish({ status, reload, quiet = false }: { status: AccessSt
           // Compte sans code : on le prend (jeton du point confirmé ou invitation), le code se pose au même geste (C5, D-G).
           if (mode === 'setup') await call('access.claimAccount', { accountId: form.chosen, secret: form.code, ...(form.invitation.trim() ? { invitationSecret: form.invitation } : {}) });
           else await call('access.selectAccount', { accountId: form.chosen, secret: form.code });
-          if (mode === 'setup') await call('access.status'); // la prise du compte change le compte courant : le client le relit
           clearJoinPending();
           toast.success(`Compte courant : ${account?.name ?? ''}`);
           setClosed(true);

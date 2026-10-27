@@ -7,7 +7,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
-import { launch, sandbox, passerEnEquipe } from './app';
+import { launch, sandbox, passerEnEquipe, creerCompte } from './app';
 
 const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
 
@@ -46,8 +46,7 @@ async function enableTeam(page: Page) {
 
 async function createAccount(page: Page, name: string) {
   await page.getByRole('tab', { name: 'Comptes' }).click();
-  await page.getByLabel('Nouveau compte').fill(name);
-  await page.getByRole('button', { name: 'Créer le compte' }).click();
+  await creerCompte(page, name);
   await expect(page.getByRole('table', { name: 'Comptes' })).toContainText(name);
 }
 

@@ -28,19 +28,43 @@ export const CODE_QA = 'code-qa-fictif-D50';
 
 /**
  * Choisit un compte sur ce poste par le chemin réel de D-50 : quand l'exigence de code est effective et que le compte
- * n'a pas encore de code, coffre utilisable (`ensureTestVault`) puis pose du premier code, enfin choix avec ce code.
+ * n'a pas encore de code, coffre utilisable (`ensureTestVault`), invitation émise par l'administrateur courant, puis prise du compte.
  * Aucune dérogation n'est posée ; sur un poste sans coffre, c'est la dérogation automatique du produit qui joue (tracée).
  */
 export async function choisirCompte(page: Page, accountId: string): Promise<void> {
-  const st = await api<{ codeRequirement: { effective: boolean }; selectableAccounts: { id: string; hasCode: boolean | null }[] }>(page, 'access.status', undefined);
+  const st = await api<{
+    codeRequirement: { effective: boolean };
+    currentAccount: { id: string } | null;
+    selectableAccounts: { id: string; hasCode: boolean | null }[];
+  }>(page, 'access.status', undefined);
   const compte = st.selectableAccounts.find((a) => a.id === accountId);
   if (st.codeRequirement.effective && compte?.hasCode === false) {
     await ensureTestVault(page);
-    await api(page, 'access.setAccountCode', { accountId, secret: CODE_QA });
-    await api(page, 'access.selectAccount', { accountId, secret: CODE_QA });
+    // Chemins réels de C5 (`setAccountCode` d'un autre compte est refusé) : le jeton du point confirmé de ce poste suffit au
+    // titulaire du jeton (D-G, `claimAccount` sans invitation) ; sinon, un administrateur de ce poste émet l'invitation
+    // (avec son propre code s'il en a un) et la personne prend le compte avec la valeur remise.
+    const parJeton = await apiRaw(page, 'access.claimAccount', { accountId, secret: CODE_QA });
+    if (parJeton.ok) return;
+    if ((parJeton as { code?: string }).code !== 'VALIDATION' || !/invitation/i.test(parJeton.message ?? '')) throw new Error(`${parJeton.code}: ${parJeton.message}`);
+    const admin = st.currentAccount ? st.selectableAccounts.find((a) => a.id === st.currentAccount!.id) : undefined;
+    const issued = await api<{ invitation: string }>(page, 'access.issueInvitation', admin?.hasCode ? { accountId, secret: CODE_QA } : { accountId });
+    await api(page, 'access.claimAccount', { accountId, invitationSecret: issued.invitation, secret: CODE_QA });
     return;
   }
   await api(page, 'access.selectAccount', compte?.hasCode ? { accountId, secret: CODE_QA } : { accountId });
+}
+
+/**
+ * Poste d'origine : donne à un compte le seul droit de gérer les comptes (D-53 : « Modifier ou désactiver un compte »
+ * suffit à inviter). Sur un second poste rejoint, aucun administrateur n'est choisi ; ce compte, une fois pris par le
+ * jeton du point, y émet les invitations des autres comptes (`choisirCompte`).
+ */
+export async function donnerLeDroitDInviter(pa: Page, accountId: string): Promise<void> {
+  const role = await api<{ id: string }>(pa, 'access.createRole', {
+    name: 'Gestion des comptes',
+    permissions: [{ grant: { kind: 'capability', method: 'access.updateAccount' }, scope: { kind: 'workspace' } }],
+  });
+  await api(pa, 'access.assign', { accountId, roleId: role.id, scope: { kind: 'workspace' } });
 }
 
 /** Appel du pont qui rend le résultat brut (réussite ou refus), pour prouver un refus. */
@@ -295,6 +319,7 @@ export async function equipeDeuxPostes(
     const ro = await api<{ id: string }>(pa, 'access.createRole', { name: 'Lecture', fromPreset: 'observateur' });
     await api(pa, 'access.assign', { accountId: lou.id, roleId: rw.id, scope: { kind: 'project', projectId: project.id } });
     await api(pa, 'access.assign', { accountId: obs.id, roleId: ro.id, scope: { kind: 'project', projectId: project.id } });
+    await donnerLeDroitDInviter(pa, lou.id);
     const archive = join(pointDir, 'etat-initial.zip');
     await api(pa, 'backup.create', { destination: archive });
     point = await startPoint(pointDir, archive);

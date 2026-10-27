@@ -6,7 +6,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
-import { ensureTestVault, launch, sandbox, shot } from './app';
+import { ensureTestVault, launch, sandbox, shot, creerCompte } from './app';
 
 const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
 
@@ -54,8 +54,7 @@ test('espace d’équipe : rôle personnalisé, attribution, changement de compt
 
   // Compte de Bob.
   await page.getByRole('tab', { name: 'Comptes' }).click();
-  await page.getByLabel('Nouveau compte').fill('Bob');
-  await page.getByRole('button', { name: 'Créer le compte' }).click();
+  await creerCompte(page, 'Bob');
   await expect(page.getByRole('table', { name: 'Comptes' })).toContainText('Bob');
 
   // Rôle personnalisé : copie du préréglage « Observateur », puis ajout de « Créer un objet ».

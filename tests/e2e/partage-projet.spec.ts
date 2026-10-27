@@ -6,7 +6,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
-import { launch, sandbox, shot, passerEnEquipe } from './app';
+import { launch, sandbox, shot, passerEnEquipe, creerCompte } from './app';
 
 const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
 
@@ -51,8 +51,7 @@ test('partage simple : création sans rôle, propriétaire, Lecture puis Modific
   await expect(page.getByRole('heading', { name: 'Espace d’équipe' })).toBeVisible();
   await page.getByRole('tab', { name: 'Comptes' }).click();
   for (const name of ['Nina', 'Max']) {
-    await page.getByLabel('Nouveau compte').fill(name);
-    await page.getByRole('button', { name: 'Créer le compte' }).click();
+    await creerCompte(page, name);
     await expect(page.getByRole('table', { name: 'Comptes' })).toContainText(name);
   }
   // Rôles système du partage : présents, non modifiables.
@@ -139,8 +138,7 @@ test('N+1 en lecture seule, retrait du lien, projet sans propriétaire actif tra
   await expect(page.getByRole('heading', { name: 'Espace d’équipe' })).toBeVisible();
   await page.getByRole('tab', { name: 'Comptes' }).click();
   for (const name of ['Nina', 'Max', 'Léa']) {
-    await page.getByLabel('Nouveau compte').fill(name);
-    await page.getByRole('button', { name: 'Créer le compte' }).click();
+    await creerCompte(page, name);
     await expect(page.getByRole('table', { name: 'Comptes' })).toContainText(name);
   }
 

@@ -107,6 +107,14 @@ test('créer un compte → invitation → prendre le compte → travailler ; la 
   await expect(page.locator('body')).not.toContainText(invitation);
   await expect(page.locator('body')).not.toContainText('choisi-par-marie');
   await expect(page.locator('body')).not.toContainText('code-camille');
+  // C5b : libellés en français, aucun identifiant brut (genre, action) à l'écran.
+  const journal = page.getByRole('table').first();
+  await expect(journal).toContainText('Invitation émise');
+  await expect(journal).toContainText('Compte pris avec une invitation');
+  await expect(journal).toContainText('Invitation ·');
+  await expect(page.locator('body')).not.toContainText('access_invitation');
+  await expect(page.locator('body')).not.toContainText('access.invitation');
+  await expect(page.locator('body')).not.toContainText('access.account_claimed');
   await shot(page, 'code-invitation-05-journal');
 
   // Retour à « Membres » : le compte affiche « Code défini » et l'invitation ne sert plus.
