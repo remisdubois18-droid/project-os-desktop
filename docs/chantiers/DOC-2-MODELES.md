@@ -5,6 +5,14 @@
 - **État** : lancé le 2026-10-27 par ORCH (vague 46, après DOC-1a, DOC-1d et DOC-1b fusionnées). Décisions D-49 (« modèles qui voyagent : oui, avec un avertissement » ; périmètre « version légère »), D-51, D-56 (la voie « refus avec reprise » reste celle des versions de documents ; DOC-1c non lancé), D-SD-6 A, D-SD-15 B.
 - **Estimation** [H] : 14 à 25 $ (DOC-2 10 à 17 $ + magasin d'espace 4 à 8 $, `docs/conception/COLLAB_DOCUMENTS_2026-10-27.md` §5.4). **Deux étapes, deux commits** ; arrête et écris l'état en tête de cette fiche à 38 $.
 
+## Choix de forme du contenu d'espace (étape A, écrit avant de coder)
+
+- **Forme retenue : table à part + dossier à part**, ni colonne ni valeur réservée. `space_contents (sha256 PRIMARY KEY, size, account_id, uploaded_at)` et `space_deliveries` dans la base du magasin existante ; octets dans `contenus-d-espace/` (jamais dans `contenus-du-point/`). **Pourquoi** : (1) aucun projet fictif dans les données (recommandation de la conception) ; (2) une colonne `project_id` nullable fausserait la clé primaire `(sha256, project_id)` (NULL non unique en SQLite) et toucherait chaque requête des contenus de projet ; une valeur réservée serait un projet fictif ; (3) **vraiment additif** : `PRAGMA user_version` reste 2 (les essais d'ouverture du magasin sont inchangés), un point d'avant ignore la table et le dossier, et — dossier à part — ne peut jamais effacer (« réécrire de zéros ») un octet qu'un contenu d'espace partage avec un contenu de projet ;
+- **Route** : `?scope=space` à la place de `?projectId=` (protocole : `CONTENT_SCOPE_PARAM`, `CONTENT_SCOPE_SPACE`, code d'erreur additif `invalid_scope`). Un point d'avant ignore `scope` : dépôt → `400 project_required`, lecture → `404 unknown_content` (le poste garde l'écriture en attente et le dit : `ContentCycle.spaceUnsupported`, message du cycle ; aucun arrêt) ;
+- **Droits** : lecture et `HEAD` : tout compte **actif** de l'espace ; dépôt : compte qui détient, en tout ou en partie, un des gestes d'écriture d'un modèle (`documents.importTemplate`, `addFromLibrary`, `copyTemplate`, `importTemplateVersion`, d'après `access.effective`) — le droit exact reste revalidé au rejeu de l'opération qui désigne le contenu ;
+- **Qui désigne un contenu d'espace** : une table `managedFiles` déclarée **sans** `projectColumn` (le point ouvert écrit dans `modules/types.ts` : « un fichier de l'espace hors projet attend sa règle »). `contentReferenced` / `sweepCandidates` prennent `ContentKey.projectId: string | null` (`null` = espace) ; le balayage garde un contenu d'espace référencé et le retire, après le délai de grâce, quand plus rien ne le référence ; une ligne d'espace référence aussi, par prudence (comportement d'avant), le même octet rangé sous un projet ;
+- **Migration `documents`** (étape B) : numéro suivant la dernière (`documents.0004_replication`), soit `documents.0005_…` ; empreinte `migrations-frozen` mise à jour ; dit en tête de fiche au moment de l'étape B.
+
 ## Mission
 
 Un modèle de document créé ou versionné sur un poste doit parvenir aux autres postes de l'équipe (UC-23, UC-24) : le cas métier est « **modèle importé sur A, document généré sur B** à partir de lui ». Lis `CLAUDE.md`, **`docs/conception/COLLAB_DOCUMENTS_2026-10-27.md`** (§3.2 à §3.7, §4 contrats, §5.4 DOC-2, §6 Q2 ; elle fait foi), `docs/revue/SONDES_DOC0_2026-10-27.md`, `docs/chantiers/DOC-1A-DOCUMENTS.md`, `DOC-1D-POINT.md`, `DOC-1B-REDUIT.md` (le mécanisme livré pour les documents : captation `recordCreation`/`recordVersion` en rejeu seul, `managedFiles`, octets par empreinte, copie de travail, entrée de récupération), `docs/chantiers/DOC-3-PACKS.md` (packs : `packs.resolveTemplates` doit résoudre les modèles reçus), puis le code : `src/backend/modules/documents/{service,index,migrations}.ts`, `src/backend/sync-server/{authority,contents,shared-contents}.ts`, `src/core/sync/protocol.ts`, `src/backend/modules/sync/{contents,scopes,station,reduced,realign,recovery-fields}.ts`.
@@ -32,10 +40,13 @@ Preuve : essais rouges puis verts, sorties citées ; `npm run typecheck` des deu
 ## Journal
 
 2026-10-27 — Fiche écrite par ORCH (moment A/B) d'après la conception COLLAB-1-DOCUMENTS §5.4, D-49 et D-56.
+2026-10-27 — Départ sur `claude/doc-2-modeles`, tête `bbb58592374f1196df3fa48ab91976b6b523287b` (= `claude/scr-integration`, vérifiée par `git rev-parse`).
+2026-10-27 — Étape A : `tests/integration/sync-contenu-espace.test.ts` écrit d'abord, **rouge (12 sur 13)** ; contenu d'espace livré (`sync-server/{contents,shared-contents,authority,server}.ts`, `core/sync/protocol.ts`, `sync/{contents,service}.ts`) ; **vert (14 sur 14)** ; 158 essais ciblés verts sur 13 fichiers (voir le rendu de session).
 
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+1. **`src/backend/modules/types.ts`** (commentaire de `ManagedFilesDeclaration.projectColumn`, hors fichiers attribués) : il dit encore « un fichier de l'espace hors projet attend sa règle ». La règle est maintenant : *table `managedFiles` sans `projectColumn` = fichier de portée espace* (contenu d'espace au point, `?scope=space`). À mettre à jour par le responsable du contrat ; aucun champ de déclaration n'a été ajouté (la règle tient à l'absence de `projectColumn`, qu'aucun module n'employait).
+2. **`sync.fetchContent`** (récupération à la demande, `sync/service.ts`) ne demande que des contenus de projet ou sans portée dite : un contenu d'espace n'y est pas demandable. Non nécessaire à l'étape A ni B (la passe de réception pose les fichiers) ; à ouvrir si un écran doit récupérer un modèle à la demande.
 
 ## Limites
 

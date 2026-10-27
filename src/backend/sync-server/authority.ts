@@ -24,7 +24,7 @@ import { dirname, join } from 'node:path';
 import type { BackendApp } from '../app/backend-app';
 import { PosError } from '../../core/contracts/errors';
 import { newId, UUID_PATTERN } from '../../core/domain/ids';
-import { analyzeDelete, analyzeEntityWrite, boundedEntityId, CONTEXT_KEY_PREFIX, isContextKey, pinnedContext, unrecordedWritesOf, type UnrecordedWrite, CONTENT_GONE_STATUS, CONTENT_MAX_BYTES, POS_DELIVERIES_HEADER, TOKEN_CLOCK_TOLERANCE_MS, TOKEN_ROTATE_GRACE_MS, analyzeTransition, analyzeUpdate, CONFLICT_KIND_LABELS, contentKeySchema, leaveRequestSchema, parseHlc, PULL_TARGET_BYTES, sameValue, registerRequestSchema, SYNC_CAP_COPIES_ACK, SYNC_CAP_LINK_END, SYNC_CAP_PARTIAL_V2, type ConflictDetail, type CopyDocument, type FieldChange, type ItemSnapshot, type LinkEndDocument, type PartialItemDocument, type PartialProjectDocument, type UpdateAnalysis, pushRequestSchema, tokenRequestSchema, type PullResponse, type PullResponseV2, type PushOutcome, type PushResponse, type RegisterResponse, type RotateTokenResponse, type RowScope, type SyncOperation, SYNC_CAP_REALIGN_SIGNAL } from '../../core/sync';
+import { analyzeDelete, analyzeEntityWrite, boundedEntityId, CONTEXT_KEY_PREFIX, isContextKey, pinnedContext, unrecordedWritesOf, type UnrecordedWrite, CONTENT_GONE_STATUS, CONTENT_MAX_BYTES, CONTENT_SCOPE_SPACE, POS_DELIVERIES_HEADER, TOKEN_CLOCK_TOLERANCE_MS, TOKEN_ROTATE_GRACE_MS, analyzeTransition, analyzeUpdate, CONFLICT_KIND_LABELS, contentKeySchema, leaveRequestSchema, parseHlc, PULL_TARGET_BYTES, sameValue, registerRequestSchema, SYNC_CAP_COPIES_ACK, SYNC_CAP_LINK_END, SYNC_CAP_PARTIAL_V2, type ConflictDetail, type CopyDocument, type FieldChange, type ItemSnapshot, type LinkEndDocument, type PartialItemDocument, type PartialProjectDocument, type UpdateAnalysis, pushRequestSchema, tokenRequestSchema, type PullResponse, type PullResponseV2, type PushOutcome, type PushResponse, type RegisterResponse, type RotateTokenResponse, type RowScope, type SyncOperation, SYNC_CAP_REALIGN_SIGNAL } from '../../core/sync';
 import { API_PARAM_SCHEMAS } from '../../core/contracts/api';
 import type { ProjectReach } from '../../core/contracts/api/access';
 import type { GuestMeetingDocument } from '../../core/contracts/api/meetings';
@@ -36,7 +36,7 @@ import { replicatedFingerprints } from '../modules/sync/concordance';
 import { stateLabelOf } from '../modules/sync/service';
 import { rowScopesOf, rowVerdict, scopedTables, type ScopeView, type ViaCache } from '../modules/sync/scopes';
 import { ContentStore } from './contents';
-import { contentReferenced, goneCode, managedRowsOf, publishKeys, shareKeyOfStopOrPurge, sharedProjectsOf, sweepCandidates, type ContentKey } from './shared-contents';
+import { contentReferenced, goneCode, managedRowsOf, markKey, publishKeys, shareKeyOfStopOrPurge, sharedProjectsOf, sweepCandidates, type ContentKey } from './shared-contents';
 import { isStationHistory, removeStationData, restoreWithoutStationData, stationDataOf } from '../modules/sync/station';
 import { reduceToScope } from '../modules/sync/reduced';
 import { createArchive } from '../modules/backup/archive';
@@ -179,7 +179,7 @@ export interface SyncAuthority {
   /** Sortie d'un poste (C7 (e)) : nœud détaché de son compte. */
   leave(account: AuthorityAccount, body: unknown): Promise<{ node: string; left: boolean }>;
   /** Contenus (C5, ADR-K8) : dépôt, lecture ou état, décidés pour le compte du jeton au moment de la demande. */
-  content(account: AuthorityAccount, method: 'PUT' | 'GET' | 'HEAD', sha256: string, projectId: string | null, body: ContentBody): Promise<ContentReply>;
+  content(account: AuthorityAccount, method: 'PUT' | 'GET' | 'HEAD', sha256: string, projectId: string | null, body: ContentBody, scope?: string | null): Promise<ContentReply>;
   /**
    * Chemin d'un fichier temporaire du dossier des contenus du point (lot transport-flux, REP-20261009-2100) : le
    * serveur y écrit le corps d'un `PUT` en flux — même volume que le magasin, rangement par renommage atomique.
@@ -255,6 +255,8 @@ const TOKEN_FILE_VERSION = 2;
 
 /** Une marque d'orphelin observée plus de cinq minutes dans le futur (horloge reculée) repart à maintenant. */
 const SWEEP_CLOCK_TOLERANCE_MS = 5 * 60_000;
+/** Gestes d'écriture d'un modèle de document : qui en a un (en tout ou en partie) peut déposer un contenu d'espace (DOC-2). */
+const SPACE_CONTENT_WRITE_METHODS: readonly string[] = ['documents.importTemplate', 'documents.addFromLibrary', 'documents.copyTemplate', 'documents.importTemplateVersion'];
 
 export class PointAuthority implements SyncAuthority {
   private chain: Promise<unknown> = Promise.resolve();
@@ -2228,7 +2230,7 @@ export class PointAuthority implements SyncAuthority {
    * façon ; l'empreinte est toujours calculée sur le fichier, en flux. Le fichier est consommé par le magasin au
    * rangement, retiré en cas de refus.
    */
-  content(account: AuthorityAccount, method: 'PUT' | 'GET' | 'HEAD', sha256: string, projectId: string | null, body: ContentBody): Promise<ContentReply> {
+  content(account: AuthorityAccount, method: 'PUT' | 'GET' | 'HEAD', sha256: string, projectId: string | null, body: ContentBody, scope: string | null = null): Promise<ContentReply> {
     return this.exclusive(async () => {
       // Corps en temporaire du dossier des contenus (jamais accumulé en mémoire) : `{file}` vient du serveur et est
       // suivi dès l'entrée — un refus précoce le retire aussi ; un `Uint8Array` d'appel direct y est rangé après
@@ -2238,6 +2240,30 @@ export class PointAuthority implements SyncAuthority {
       try {
         if (!contentKeySchema.safeParse(sha256).success) return reply(400, 'invalid_key', 'Empreinte SHA-256 attendue (64 caractères hexadécimaux minuscules).');
         const access = accessService(this.app.requireSession());
+        // Contenu d'espace (DOC-2) : `?scope=space`, sans projet — clé = empreinte seule, lu par tout compte de l'espace.
+        if (scope !== null) {
+          if (scope !== CONTENT_SCOPE_SPACE || projectId) return reply(400, 'invalid_scope', 'Portée de contenu inconnue, ou combinée à un projet.');
+          if (!access.accounts().some((a) => a.id === account.accountId && a.active)) return reply(403, 'forbidden', 'Compte inconnu ou désactivé : accès au contenu refusé.');
+          if (method === 'PUT') {
+            if (!this.accountWritesSpaceContent(access, account.accountId)) return reply(403, 'no_write_access', `Le compte « ${account.accountName} » ne peut pas déposer de modèle dans cet espace : dépôt refusé.`);
+            if (file === null) file = this.contents.stageBytes(body instanceof Uint8Array ? body : new Uint8Array(), true);
+            const announced = body instanceof Uint8Array ? body.length : body === null ? 0 : body.size;
+            if (announced > CONTENT_MAX_BYTES) return reply(413, 'too_large', `Contenu trop volumineux (limite : ${CONTENT_MAX_BYTES} octets).`);
+            const actual = await ContentStore.fileDigest(file);
+            if (actual.size !== announced || actual.sha256 !== sha256) return reply(400, 'sha_mismatch', 'L’empreinte ne correspond pas au contenu reçu : dépôt refusé.');
+            const s = this.contents.putFile(sha256, null, account.accountId, file);
+            consumed = true;
+            return { status: 200, json: { ...s } };
+          }
+          const stored = this.contents.get(sha256, null);
+          if (!stored) return reply(404, 'unknown_content', 'Contenu inconnu du point (jamais déposé, ou retiré).');
+          if (method === 'HEAD') {
+            const sees = this.contents.depositor(sha256, null) === account.accountId || access.accountManagesWorkspace(account.accountId);
+            return { status: 200, headers: { 'x-pos-content-size': String(stored.size), ...(sees ? { [POS_DELIVERIES_HEADER]: String(this.contents.deliveries(sha256, null)) } : {}) } };
+          }
+          this.contents.recordDelivery(sha256, null, account.accountId);
+          return { status: 200, file: stored.file, size: stored.size };
+        }
         if (method === 'PUT') {
           if (!projectId) return reply(400, 'project_required', 'Projet du contenu exigé (paramètre « projectId »).');
           if (!this.db.get('SELECT 1 AS x FROM projects WHERE id = ?', projectId)) return reply(404, 'unknown_project', 'Projet inconnu du point.');
@@ -2312,6 +2338,21 @@ export class PointAuthority implements SyncAuthority {
     });
   }
 
+  /**
+   * Dépôt d'un contenu d'espace (DOC-2) : le compte doit pouvoir écrire un modèle de document — « importer un modèle »,
+   * « ajouter depuis la bibliothèque », « copier un modèle » ou « importer une version de modèle » (les gestes que
+   * `documents.recordTemplate` et `documents.recordTemplateVersion` remplacent), accordé en tout ou en partie. Le droit exact
+   * est revalidé au rejeu de l'opération qui désigne le contenu ; un contenu déposé que rien ne désigne est balayé.
+   */
+  private accountWritesSpaceContent(access: ReturnType<typeof accessService>, accountId: string): boolean {
+    try {
+      const writes = new Set(SPACE_CONTENT_WRITE_METHODS);
+      return access.effective(accountId).capabilities.some((c) => writes.has(c.method) && c.decision !== 'denied');
+    } catch {
+      return false;
+    }
+  }
+
   /** Temporaire du dossier des contenus pour un corps `PUT` écrit en flux par le serveur (même volume : rangement atomique). */
   contentTempFile(): string {
     return this.contents.tempPath();
@@ -2346,7 +2387,7 @@ export class PointAuthority implements SyncAuthority {
     const expired: ContentKey[] = [];
     for (const key of this.contents.keys()) {
       if (contentReferenced(this.db, this.app.modules, key)) continue;
-      const k = `${key.sha256}\u0000${key.projectId}`;
+      const k = markKey(key);
       let first = marks.get(k);
       if (first === undefined || first > now + SWEEP_CLOCK_TOLERANCE_MS) first = now;
       orphans.set(k, first);
@@ -2356,7 +2397,7 @@ export class PointAuthority implements SyncAuthority {
     for (const key of sweepCandidates(this.db, this.app.modules, expired)) {
       if (this.contents.remove(key.sha256, key.projectId)) {
         n += 1;
-        removed.add(`${key.sha256}\u0000${key.projectId}`);
+        removed.add(markKey(key));
       }
     }
     // Marques réécrites hors des couples qui viennent d'être retirés : jamais une marque morte.

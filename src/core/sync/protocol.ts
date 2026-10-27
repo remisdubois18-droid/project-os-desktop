@@ -62,6 +62,15 @@ export const leaveRequestSchema = z.strictObject({ node: id });
 export const CONTENT_ROUTE_PREFIX = '/v1/contents/';
 export const contentKeySchema = z.string().regex(/^[0-9a-f]{64}$/);
 /**
+ * Contenu d'**espace** (DOC-2, zone K) : un fichier de portée espace (version de modèle de document) n'a pas de projet. Il se
+ * demande par `?scope=space` à la place de `?projectId=` — clé = empreinte seule, lisible par tout compte de l'espace, déposée
+ * par un compte qui écrit. Additif : un point qui ne connaît pas ce paramètre le laisse de côté et répond `400 project_required`
+ * au dépôt, `404 unknown_content` à la lecture (refus propre côté poste, jamais un arrêt) ; `scope` combiné à `projectId`, ou
+ * de toute autre valeur, est refusé `400 invalid_scope`.
+ */
+export const CONTENT_SCOPE_PARAM = 'scope';
+export const CONTENT_SCOPE_SPACE = 'space';
+/**
  * Taille maximale d'un contenu partagé (ADR-K8 révision 4, ADK9-8) : une seule constante, employée par la vérification
  * du module avant l'envoi et par le point (route `/v1/contents`, bornée à part des 64 Kio des autres routes).
  */
@@ -84,6 +93,7 @@ export const CONTENT_ERROR_CODES = [
   'sha_mismatch',
   'too_large',
   'unknown_content',
+  'invalid_scope',
   'share_stopped',
   'share_purged',
 ] as const;
