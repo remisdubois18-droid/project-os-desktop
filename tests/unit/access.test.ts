@@ -41,6 +41,7 @@ describe('REP-IMP-4 A : imports.apply suit le droit d’imports.execute', () => 
     // seules les méthodes de rejeu ont une équivalence : imports.apply et, depuis DOC-0, les cinq méthodes « enregistrer »
     // (`equivalentTo` accepte une liste ; essais complets : `collab-doc-contrats.test.ts`)
     expect([...RULES.values()].filter((r) => r.equivalentTo).map((r) => r.method).sort()).toEqual([
+      'baselines.apply',
       'documents.recordCreation',
       'documents.recordTemplate',
       'documents.recordTemplateVersion',
@@ -55,6 +56,12 @@ describe('REP-IMP-4 A : imports.apply suit le droit d’imports.execute', () => 
       expect(selectorCovers({ kind: 'capability', method: 'documents.recordVersion' }, RULES.get(m)!)).toBe(false);
     }
     expect(selectorCovers({ kind: 'capability', method: 'documents.importFile' }, record)).toBe(false);
+    // S3 de COLLAB_CONFLITS : le rejeu d'une référence de base suit exactement le droit de la capturer (forme `string`)
+    const baseline = RULES.get('baselines.apply')!;
+    expect(baseline.equivalentTo).toBe('baselines.capture');
+    expect(selectorCovers({ kind: 'capability', method: 'baselines.capture' }, baseline)).toBe(true);
+    expect(selectorCovers({ kind: 'capability', method: 'baselines.apply' }, RULES.get('baselines.capture')!)).toBe(false);
+    expect(selectorCovers({ kind: 'capability', method: 'baselines.compare' }, baseline)).toBe(false);
   });
 });
 const P1 = 'p1';
