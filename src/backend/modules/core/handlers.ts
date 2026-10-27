@@ -221,7 +221,15 @@ export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi &
     'projects.archive': (p) => write(() => s().phases.archive(p)),
     'projects.unarchive': (p) => write(() => s().phases.unarchive(p)),
     'baselines.list': (p) => s().baselines.list(p.projectId),
-    'baselines.capture': (p) => write(() => s().baselines.capture(p)),
+    'baselines.capture': (p) => {
+      // F5 de `COLLAB_CONFLITS` : l'instantané est porté à tous les postes tel que cet espace le voit ; un poste qui ne
+      // détient le projet qu'en copie partielle l'enverrait incomplet. Refus avant toute écriture.
+      if (copies && (copies.projectCopy(s(), p.projectId) || copies.itemCopies(s(), p.projectId).length > 0)) {
+        throw new PosError('FORBIDDEN', "Ce poste ne détient pas tout le projet : la référence de base doit être enregistrée depuis un poste qui l'a en entier.");
+      }
+      return write(() => s().baselines.capture(p));
+    },
+    'baselines.apply': (p) => write(() => s().baselines.apply(p)),
     // Coût prévu (EC-55) : rendu seulement si le compte peut lire le budget du projet (revue MC10-R-6) ; décision lue
     // dans l'aperçu des permissions du compte (`access.myPermissions`), qui n'écrit aucune trace de refus (MC11-R-1) ;
     // sinon `budget: null`, `budgetCaptured` inchangé.

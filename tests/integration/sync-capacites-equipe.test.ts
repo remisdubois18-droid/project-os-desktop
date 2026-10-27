@@ -988,10 +988,10 @@ describe('T6 — capacités des ressources en équipe (R-03, R-12)', () => {
     for (const x of [s.a, s.b]) expect(differingTables(fingerprints(x), ref).filter((t) => t !== 'project_baselines')).toEqual([]);
   });
 
-  // DÉFAUT OUVERT préexistant, relevé par l'audit (correctif dans `core/baselines.ts`, décrit au rapport) : le rejeu de
-  // `baselines.capture` recalcule l'instantané (objets, jalons, budget) sur l'état du poste qui rejoue ; B, qui a planifié
-  // son jalon avant de recevoir la référence de A, en garde un autre instantané que le point et A. Attente cible.
-  it.fails('A5 (cible, défaut ouvert) : référence de base capturée sur A pendant qu’un jalon est planifié sur B — même référence partout', async () => {
+  // Défaut corrigé (tranche S3 de COLLAB-S3-REFERENCES) : `baselines.capture` se journalise sous `baselines.apply`, qui porte
+  // l'instantané tel que l'auteur l'a vu ; le rejeu l'écrit sans le recalculer. Avant, B, qui avait planifié son jalon
+  // avant de recevoir la référence de A, en gardait un autre instantané que le point et A.
+  it('A5 (défaut corrigé, tranche S3 de COLLAB-S3-REFERENCES) : référence de base capturée sur A pendant qu’un jalon est planifié sur B — même référence partout', async () => {
     const s = await baselineChain();
     await s.b.call('sync.syncNow');
     await s.a.call('sync.syncNow');
