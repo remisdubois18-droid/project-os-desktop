@@ -18,6 +18,8 @@
 .documents-header > .documents-actions { flex: none; }
 .documents-versions td, .documents-versions th { padding: 6px 8px; }
 .documents-versions .documents-when { white-space: nowrap; }
+/* Colonne « Origine » : jamais un mot par ligne (la cellule d'actions, en flex, la comprimait ; revue V11c, défaut 20). */
+.documents-versions th:nth-child(2), .documents-versions td:nth-child(2) { min-width: 12rem; }
 .documents-version-actions { display: flex; flex-wrap: wrap; gap: 4px; }
 .documents-header h2 { margin: 0 0 6px; }
 .documents-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }

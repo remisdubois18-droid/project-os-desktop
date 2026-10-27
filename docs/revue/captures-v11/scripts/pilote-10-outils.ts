@@ -66,7 +66,7 @@ test('UC-39 : quatre outils', async () => {
         await snap(page, `${p}-04-connexion-creee`);
       }, `${p}-04-echec-creation`);
       await run(`${t.key}: secret au coffre`, async () => {
-        await page.getByLabel('Jeton', { exact: true }).fill(t.secret).catch(async () => { await page.getByLabel(/Mot de passe/).first().fill(t.secret); });
+        await page.getByLabel('Jeton', { exact: true }).fill(t.secret).catch(async () => { await page.getByLabel(/Mot de passe|Jeton d’accès ou clé d’API/).first().fill(t.secret); });
         await page.getByRole('button', { name: 'Enregistrer dans le coffre' }).click();
         await page.getByText('Secret dans le coffre du poste').waitFor({ timeout: 8000 });
         await snap(page, `${p}-05-secret-coffre`);
@@ -90,7 +90,10 @@ test('UC-39 : quatre outils', async () => {
       }, `${p}-08-echec-application`);
       await run(`${t.key}: nouvelle analyse (sans doublon)`, async () => {
         await page.getByRole('button', { name: 'Nouvelle analyse' }).click();
-        await page.getByText('Rien à synchroniser').first().waitFor({ timeout: 15000 });
+        // « Statut » est coché d'office : tant que la correspondance de valeurs n'est pas choisie, les lignes restent en erreur
+        // (décision du propriétaire en attente) ; la relance aboutit donc à « Rien à synchroniser » ou à des lignes en erreur.
+        await page.getByText(/Rien à synchroniser|en erreur/).first().waitFor({ timeout: 15000 });
+        log(`      relance : ${(await page.getByText('Rien à synchroniser').count()) > 0 ? 'rien à synchroniser' : 'lignes en erreur (valeurs de « Statut » à faire correspondre)'}`);
         await snap(page, `${p}-09-relance-rien`);
       }, `${p}-09-echec-relance`);
       await run(`${t.key}: refus 401`, async () => {
@@ -128,7 +131,7 @@ test('UC-39 : quatre outils', async () => {
       for (const label of ['Description', 'Début', 'Échéance', 'Priorité', 'Responsable', 'Statut']) await page.getByLabel(`Synchroniser « ${label} »`).uncheck();
       await page.getByRole('button', { name: 'Créer la connexion' }).click();
       await page.getByRole('heading', { name: 'Connexion « Azure version 5.0 »' }).waitFor({ timeout: 8000 });
-      await page.getByLabel(/Mot de passe|Jeton/).first().fill(AZURE_PAT);
+      await page.getByLabel(/Mot de passe|Jeton/).first().fill(AZURE_PAT); // « Jeton d’accès ou clé d’API » depuis la correction V11c
       await page.getByRole('button', { name: 'Enregistrer dans le coffre' }).click();
       await page.getByText('Secret dans le coffre du poste').waitFor();
       await page.getByRole('button', { name: 'Tester la connexion' }).click();

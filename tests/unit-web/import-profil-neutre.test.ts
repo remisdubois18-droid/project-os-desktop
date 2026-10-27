@@ -7,7 +7,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { ImportPreview } from '../../src/core/contracts/api/imports';
 import { TOOL_PROFILES } from '../../src/core/imports/profiles';
-import { decisionOptionLabel } from '../../src/renderer/features/imports/ImportWizard';
+import { columnProposal, decisionOptionLabel } from '../../src/renderer/features/imports/ImportWizard';
 import { ToolProfileBar } from '../../src/renderer/features/imports/SavedMappingBar';
 
 const preview = { columns: [], targets: [] } as unknown as ImportPreview;
@@ -33,5 +33,20 @@ describe('décision affichée dans l’aperçu', () => {
   it('une ligne à mettre à jour garde « proposé »', () => {
     expect(decisionOptionLabel('update', { status: 'update', proposed: 'update' })).toBe('Mettre à jour (proposé)');
     expect(decisionOptionLabel('skip', { status: 'update', proposed: 'update' })).toBe('Ignorer');
+  });
+});
+
+describe('proposition affichée sous « Ne pas importer » (CORR-V11C-RESTES, défaut 11)', () => {
+  const targets = [{ key: 'priority', label: 'Priorité' }];
+  const col = (target: string) => ({ target, suggested: 'priority' });
+  it('sans profil, une colonne ignorée garde la proposition générique', () => {
+    expect(columnProposal(col(''), targets, false)).toBe('Priorité');
+  });
+  it('avec un profil appliqué, une colonne que le profil laisse ignorée n’affiche aucune proposition', () => {
+    expect(columnProposal(col(''), targets, true)).toBeNull();
+  });
+  it('une colonne déjà en correspondance ou sans proposition n’affiche rien', () => {
+    expect(columnProposal(col('priority'), targets, false)).toBeNull();
+    expect(columnProposal({ target: '', suggested: '' }, targets, false)).toBeNull();
   });
 });
