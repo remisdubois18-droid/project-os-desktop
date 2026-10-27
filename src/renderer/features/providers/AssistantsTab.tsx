@@ -5,6 +5,7 @@
  * (`proposals.accept` / `proposals.reject` du noyau, D-08). Rien n'est créé sans validation.
  */
 import { useId, useState } from 'react';
+import type { ProposalAlert } from '../../../core/contracts/api/meetings';
 import type { AssistantPreview, AssistantRunResult } from '../../../core/contracts/api/providers';
 import type { Proposal } from '../../../core/contracts/entities';
 import { call, toApiError, type ApiError } from '../../api/client';
@@ -12,9 +13,70 @@ import { useQuery } from '../../api/hooks';
 import { assistantsReads } from './reads';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, formatDateTime } from '../../components/ui';
 import type { ProjectContext } from '../types';
+import { proposalAlerts } from '../../../core/meetings/similarity';
+import { AlertList } from '../meetings/AlertList';
 
-export function ProposalCard({ p, ctx, onDone }: { p: Proposal; ctx: ProjectContext; onDone: () => void }) {
+/** Alertes de doublon et de contradiction du noyau (même fonction que l'écran de la réunion), sans rien écrire. */
+export function assistantProposalAlerts(p: Proposal, ctx: ProjectContext, pending: Proposal[]): ProposalAlert[] {
+  return proposalAlerts({
+    method: ctx.method.definition,
+    targetTypeKey: p.targetTypeKey,
+    title: p.payload.title,
+    items: ctx.items,
+    pendingProposals: pending,
+    selfProposalId: p.id,
+  });
+}
+
+/** « Valider » en un clic sans alerte ; avec alerte, il faut confirmer « J'ai vérifié : accepter » (comme la réunion). */
+export function ValidationControls({
+  alerts,
+  confirming,
+  busy,
+  onValidate,
+  onConfirm,
+  onCancel,
+  onReject,
+}: {
+  alerts: number;
+  confirming: boolean;
+  busy: boolean;
+  onValidate: () => void;
+  onConfirm: () => void;
+  onCancel: () => void;
+  onReject: () => void;
+}) {
+  if (confirming) {
+    return (
+      <div className="providers-actions" role="group" aria-label="Confirmation de la validation">
+        <p className="small">
+          {alerts} {alerts > 1 ? 'alertes signalées' : 'alerte signalée'} ci-dessus. La validation créera l’élément officiel : confirmez que vous les avez vérifiées.
+        </p>
+        <Button size="sm" variant="primary" disabled={busy} onClick={onConfirm}>
+          J’ai vérifié : accepter
+        </Button>
+        <Button size="sm" onClick={onCancel}>
+          Annuler
+        </Button>
+      </div>
+    );
+  }
+  return (
+    <div className="providers-actions">
+      <Button size="sm" variant="primary" disabled={busy} onClick={alerts > 0 ? onValidate : onConfirm}>
+        Valider
+      </Button>
+      <Button size="sm" disabled={busy} onClick={onReject}>
+        Rejeter
+      </Button>
+    </div>
+  );
+}
+
+export function ProposalCard({ p, ctx, onDone, pending = [] }: { p: Proposal; ctx: ProjectContext; onDone: () => void; pending?: Proposal[] }) {
   const [error, setError] = useState<ApiError | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const alerts = assistantProposalAlerts(p, ctx, pending);
   const type = ctx.method.definition.objectTypes.find((t) => t.key === p.targetTypeKey);
   const fields = Object.entries(p.payload.fields).filter(([, v]) => v !== null && v !== '');
   const act = async (fn: () => Promise<unknown>) => {
@@ -36,15 +98,19 @@ export function ProposalCard({ p, ctx, onDone }: { p: Proposal; ctx: ProjectCont
         </div>
         {p.sourceExcerpt && <div className="small providers-excerpt">{p.sourceExcerpt}</div>}
       </div>
+      <AlertList alerts={alerts} ctx={ctx} />
       <ErrorBanner error={error} />
-      <div className="providers-actions">
-        <Button size="sm" variant="primary" onClick={() => act(() => call('proposals.accept', { id: p.id }))}>
-          Valider
-        </Button>
-        <Button size="sm" onClick={() => act(() => call('proposals.reject', { id: p.id, note: 'Rejetée depuis l’onglet Assistants' }))}>
-          Rejeter
-        </Button>
-      </div>
+      <ValidationControls
+        alerts={alerts.length}
+        confirming={confirming}
+        busy={false}
+        onValidate={() => setConfirming(true)}
+        onConfirm={() =>
+          act(() => call('proposals.accept', { id: p.id, ...(alerts.length > 0 ? { note: `Acceptée après vérification de ${alerts.length} alerte(s)` } : {}) }))
+        }
+        onCancel={() => setConfirming(false)}
+        onReject={() => act(() => call('proposals.reject', { id: p.id, note: 'Rejetée depuis l’onglet Assistants' }))}
+      />
     </li>
   );
 }
@@ -252,7 +318,7 @@ export function AssistantsTab({ ctx }: { ctx: ProjectContext }) {
         ) : (
           <ul className="providers-proposals">
             {pending.map((p) => (
-              <ProposalCard key={p.id} p={p} ctx={ctx} onDone={() => proposals.reload()} />
+              <ProposalCard key={p.id} p={p} ctx={ctx} pending={pending} onDone={() => proposals.reload()} />
             ))}
           </ul>
         )}
