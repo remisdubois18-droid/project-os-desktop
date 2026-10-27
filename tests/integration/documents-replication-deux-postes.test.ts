@@ -291,7 +291,7 @@ describe('DOC-1a — réouverture des espaces (contrôle d’intégrité des fic
   // propre) alors que le contrôle d'intégrité de l'espace (`workspace/integrity.ts`, `requiredFiles`) les exige à l'ouverture,
   // à la sauvegarde et pour servir l'état réduit (jonction d'un nouveau poste, réalignement). `it.fails` : rouge tant que le
   // point refuse de se rouvrir ; à retourner en `it` quand le point tient les fichiers ou que le contrôle les tolère.
-  it.fails('le point se rouvre après la réplication d’un document créé depuis l’inscription', async () => {
+  it('le point se rouvre après la réplication d’un document créé depuis l’inscription', async () => {
     const { a, b, p, projectId, templateId } = await montage();
     const { documentId } = await generated(a, projectId, templateId);
     await settle(a, b);

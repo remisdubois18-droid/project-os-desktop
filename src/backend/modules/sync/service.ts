@@ -3145,6 +3145,8 @@ export class SyncService {
     if (cycle.filesDeposited) parts.push(`${cycle.filesDeposited} fichier(s) joint(s) déposé(s) au point`);
     if (cycle.filesReceived) parts.push(`${cycle.filesReceived} fichier(s) joint(s) reçu(s)`);
     if (cycle.filesMaterialized) parts.push(`${cycle.filesMaterialized} pièce(s) jointe(s) posée(s) dans l’espace`);
+    // DOC-1a : fichier déjà présent dans le Dossier des documents partagé mais d'un autre contenu que la version reçue.
+    if (cycle.filesAltered?.size) parts.push(`${cycle.filesAltered.size} fichier(s) du dossier partagé d’un autre contenu que la version reçue : gardé(s) tel(s) quel(s), jamais écrasé(s)`);
     // L4.7b (arbitrage REP-20261009-1920) : contenu définitivement absent des deux côtés — synchronisé sans lui, dit.
     if (cycle.filesMissing.size) parts.push(`${cycle.filesMissing.size} fichier(s) joint(s) introuvable(s) au point et sur ce poste : écriture(s) synchronisée(s) sans le fichier`);
     if (heldContent) parts.push(`${heldContent} opération(s) reçue(s) en attente de leur fichier (nouvel essai à la prochaine synchronisation)`);
