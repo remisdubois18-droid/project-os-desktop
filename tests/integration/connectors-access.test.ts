@@ -60,6 +60,8 @@ beforeEach(async () => {
     defaultWorkspacesDir: env.workspacesDir,
     defaultUserName: 'Camille',
     modules: withContexts(),
+    // Hors objet : la sélection de compte reste libre (le défaut produit est `by-team`, D-50).
+    codeRequirement: 'off',
   });
   await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });
   projectId = (await app.call('projects.create', { name: 'P', methodKey: 'builtin.simple' })).id;
