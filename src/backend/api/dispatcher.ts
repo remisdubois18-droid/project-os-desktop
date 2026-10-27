@@ -238,7 +238,7 @@ export class ApiDispatcher {
         ok: false,
         error: {
           code: 'FORBIDDEN',
-          message: 'Cette opération est réservée à la synchronisation de l’équipe : elle ne s’appelle pas directement.',
+          message: 'Cette méthode n’est appelée que par la synchronisation de l’équipe, jamais directement : utilisez le geste de l’écran concerné (aperçu, création ou import) et laissez l’équipe la reprendre.',
         },
       };
     }

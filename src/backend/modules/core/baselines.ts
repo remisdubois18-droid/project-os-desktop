@@ -18,6 +18,8 @@ import {
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import { notFound } from './errors';
+import type { ApiParsedParams } from '../../../core/contracts/api';
+import type { BaselineSnapshotParams } from '../../../core/contracts/api/core';
 
 interface BaselineRow {
   id: string;
@@ -52,6 +54,64 @@ export class BaselineService {
     return this.s.db.all<BaselineRow>('SELECT * FROM project_baselines WHERE project_id = ? ORDER BY number DESC', projectId).map((r) => this.toBaseline(r));
   }
 
+  /**
+   * Taille maximale de l'opération `baselines.apply` telle que le journal de synchronisation l'écrira et que le poste
+   * l'enverra (même borne que `ImportService.MAX_REPLICATED_BYTES`) : une référence plus grosse est **refusée** avant toute
+   * écriture, jamais tronquée ni envoyée en partie.
+   */
+  static readonly MAX_REPLICATED_BYTES = 4 * 1024 * 1024;
+  /** Octets de l'enveloppe d'une opération journalisée (compte, horloge, nœud, heure, identifiant créé : < 1 Kio). */
+  private static readonly OPERATION_ENVELOPE_BYTES = 2048;
+
+  private static journalBytes(params: ApiParsedParams<'baselines.apply'>): number {
+    return Buffer.byteLength(JSON.stringify(params), 'utf8') + BaselineService.OPERATION_ENVELOPE_BYTES;
+  }
+
+  private static tooLarge(bytes: number): PosError {
+    return new PosError(
+      'VALIDATION',
+      `Cette référence est trop volumineuse pour être partagée avec l’équipe en une seule opération (${(bytes / 1024 / 1024).toFixed(1).replace('.', ',')} Mo, limite ${BaselineService.MAX_REPLICATED_BYTES / 1024 / 1024} Mo). Rien n’a été enregistré.`,
+    );
+  }
+
+  /** Ce que le journal de synchronisation retient : espace d'équipe dont un point est configuré (comme les imports). */
+  private isJournaled(): boolean {
+    try {
+      if (this.s.db.get<{ value: string }>(`SELECT value FROM access_settings WHERE key = 'team'`)?.value !== '1') return false;
+      return !!this.s.db.get(`SELECT 1 AS x FROM sync_point WHERE id = 'point'`);
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Écrit une référence : numéro, ligne et événement d'historique. Chemin commun de la capture (instantané calculé là, une
+   * fois) et de son rejeu (`apply`, instantané reçu tel quel). Identifiant imposé, heure et auteur sont ceux de
+   * l'opération, donc les mêmes sur tous les postes.
+   */
+  private insert(project: Project, id: string, label: string, changeId: string | undefined, snapshot: BaselineSnapshotParams): Baseline {
+    const number = Number(this.s.db.get<{ n: number }>('SELECT COALESCE(MAX(number), 0) AS n FROM project_baselines WHERE project_id = ?', project.id)?.n ?? 0) + 1;
+    this.s.db.run(
+      'INSERT INTO project_baselines (id, project_id, number, label, change_id, captured_at, captured_by, snapshot) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      id,
+      project.id,
+      number,
+      label,
+      changeId ?? null,
+      this.s.now(),
+      this.s.actor.name,
+      JSON.stringify(snapshot),
+    );
+    this.s.record({
+      projectId: project.id,
+      entityKind: 'project',
+      entityId: project.id,
+      action: 'baseline_captured',
+      data: { baselineId: id, number, label, changeId: changeId ?? null, summary: `Référence n° ${number} « ${label} » enregistrée (${snapshot.items.length} élément(s))` },
+    });
+    return this.toBaseline(this.s.db.get<BaselineRow>('SELECT * FROM project_baselines WHERE id = ?', id)!);
+  }
+
   capture(params: { projectId: string; label: string; changeId?: string | undefined }): Baseline {
     return this.s.tx(() => {
       const project = this.s.projects.get(params.projectId);
@@ -71,32 +131,63 @@ export class BaselineService {
           throw new PosError('CONFLICT', 'Une référence existe déjà pour cette demande de changement.');
         }
       }
-      const number = Number(this.s.db.get<{ n: number }>('SELECT COALESCE(MAX(number), 0) AS n FROM project_baselines WHERE project_id = ?', project.id)?.n ?? 0) + 1;
       const items = snapshotItems(def, this.s.items.list({ projectId: project.id }));
       // Dates prévues des jalons de phase (écart EC-27) : capturées avec le périmètre.
       const milestones = def.phases.length > 0 ? snapshotMilestones(this.s.phases.overview(project.id).phases) : [];
       // Coût prévu (EC-55) : totaux du budget quand la méthode le configure, sinon `null` (aucun montant inventé).
       const budget = this.currentBudget(project, def);
+      const label = params.label.trim();
+      const snapshot: BaselineSnapshotParams = { methodVersion: project.methodVersion, items, milestones, budget };
+      // S3 de `COLLAB_CONFLITS` : l'instantané est calculé une seule fois, ici, sur l'état que voit l'auteur ; les autres
+      // postes l'écrivent tel quel (`apply`) au lieu de le recalculer sur le leur.
+      this.declareReplication({ projectId: project.id, label, ...(params.changeId ? { changeId: params.changeId } : {}), snapshot });
+      return this.insert(project, this.s.newEntityId(), label, params.changeId, snapshot);
+    });
+  }
+
+  /**
+   * Déclare que la capture se journalise sous `baselines.apply` (instantané compris), avant la première écriture validée
+   * de l'opération. Hors de l'équipe ou sans point, rien n'est journalisé : ni borne ni droit de rejeu à vérifier ; la
+   * déclaration reste faite (la couche de capture voit la même opération) et son refus éventuel ne bloque pas.
+   */
+  private declareReplication(params: ApiParsedParams<'baselines.apply'>): void {
+    if (!this.isJournaled()) {
+      try {
+        this.s.journalUnder('baselines.apply', params);
+      } catch {
+        /* sans effet hors de l'équipe */
+      }
+      return;
+    }
+    const bytes = BaselineService.journalBytes(params);
+    if (bytes > BaselineService.MAX_REPLICATED_BYTES) throw BaselineService.tooLarge(bytes);
+    this.s.journalUnder('baselines.apply', params);
+  }
+
+  /**
+   * Rejeu d'une référence reçue d'un autre poste (`baselines.apply`, jamais appelée directement : garde du dispatcher).
+   * L'instantané est celui de l'auteur : **aucun calcul** ici. Les droits de l'auteur sont revalidés comme pour une
+   * capture ; l'état « approuvée » de la demande de changement a été vérifié par l'auteur et n'est pas rejugé. Rejouée
+   * deux fois (même identifiant imposé) : une seule ligne.
+   */
+  apply(params: ApiParsedParams<'baselines.apply'>): Baseline {
+    return this.s.tx(() => {
+      const project = this.s.projects.get(params.projectId);
+      this.s.projects.assertWritable(project);
+      this.s.authorizeServiceWrite('capture', 'baselines.capture', { projectId: project.id, ...(params.changeId ? { objectId: params.changeId } : {}) });
+      const bytes = BaselineService.journalBytes(params);
+      if (bytes > BaselineService.MAX_REPLICATED_BYTES) throw BaselineService.tooLarge(bytes);
       const id = this.s.newEntityId();
-      this.s.db.run(
-        'INSERT INTO project_baselines (id, project_id, number, label, change_id, captured_at, captured_by, snapshot) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-        id,
-        project.id,
-        number,
-        params.label.trim(),
-        params.changeId ?? null,
-        this.s.now(),
-        this.s.actor.name,
-        JSON.stringify({ methodVersion: project.methodVersion, items, milestones, budget }),
-      );
-      this.s.record({
-        projectId: project.id,
-        entityKind: 'project',
-        entityId: project.id,
-        action: 'baseline_captured',
-        data: { baselineId: id, number, label: params.label.trim(), changeId: params.changeId ?? null, summary: `Référence n° ${number} « ${params.label.trim()} » enregistrée (${items.length} élément(s))` },
-      });
-      return this.toBaseline(this.s.db.get<BaselineRow>('SELECT * FROM project_baselines WHERE id = ?', id)!);
+      const existing = this.s.db.get<BaselineRow>('SELECT * FROM project_baselines WHERE id = ?', id);
+      if (existing) return this.toBaseline(existing);
+      if (params.changeId) {
+        const change = this.s.items.get(params.changeId);
+        if (change.projectId !== project.id) throw new PosError('VALIDATION', 'La référence doit être liée à une demande de changement du projet.');
+        if (this.s.db.get('SELECT 1 FROM project_baselines WHERE change_id = ?', change.id)) {
+          throw new PosError('CONFLICT', 'Une référence existe déjà pour cette demande de changement.');
+        }
+      }
+      return this.insert(project, id, params.label.trim(), params.changeId, params.snapshot);
     });
   }
 

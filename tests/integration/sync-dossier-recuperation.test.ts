@@ -379,7 +379,8 @@ describe('T1c — dossier de récupération : contenus, écritures sans fichier,
     // Écrans réels : `SessionPanel.tsx` (`updateNotes` : `meetingId`, `generalNotes` ; `updateAgendaPoint` : `id`, `notes`).
     await s.b.call('meetings.updateNotes', { meetingId: s.meetingBeta, generalNotes: 'NOTES GENERALES SAISIES SUR B' });
     await s.b.call('meetings.updateAgendaPoint', { id: point.id, notes: 'NOTES DU POINT SAISIES SUR B' });
-    // Appel qui renvoie le titre en place avec les notes : rien n'est versé (le titre en place n'est pas une saisie).
+    // Appel qui renvoie le titre en place avec les notes : seules les notes sont une saisie (S2 des conflits : une clé par champ
+    // changé) ; le titre en place n'est pas versé.
     await s.b.call('meetings.updateAgendaPoint', { id: point2.id, title: 'Autre point de Beta', notes: 'NOTES MELEES AU TITRE EN PLACE' });
     // Titre seul changé (`PreparationPanel.tsx`) : versé, normalisé comme la méthode l'écrit.
     await s.b.call('meetings.updateAgendaPoint', { id: point2.id, title: '  Titre du point renommé sur B  ' });
@@ -389,14 +390,13 @@ describe('T1c — dossier de récupération : contenus, écritures sans fichier,
     const updates = opOf(s.b, 'meetings.updateAgendaPoint');
     expect(updates).toHaveLength(3);
     expect(payloadOf(entryOf(s.b, notesOp.id)!).values).toEqual({ generalNotes: 'NOTES GENERALES SAISIES SUR B' });
-    expect(payloadOf(entryOf(s.b, updates[0]!.id)!).values).toEqual({ notes: 'NOTES DU POINT SAISIES SUR B' });
-    expect(payloadOf(entryOf(s.b, updates[1]!.id)!).values).toEqual({});
-    expect(payloadOf(entryOf(s.b, updates[2]!.id)!).values).toEqual({ title: 'Titre du point renommé sur B' });
+    expect(payloadOf(entryOf(s.b, updates[0]!.id)!).values).toEqual({ [`agenda.${point.id}.notes`]: 'NOTES DU POINT SAISIES SUR B' });
+    expect(payloadOf(entryOf(s.b, updates[1]!.id)!).values).toEqual({ [`agenda.${point2.id}.notes`]: 'NOTES MELEES AU TITRE EN PLACE' });
+    expect(payloadOf(entryOf(s.b, updates[2]!.id)!).values).toEqual({ [`agenda.${point2.id}.title`]: 'Titre du point renommé sur B' });
     const opened = await s.b.call('sync.recoveryOpen', { id: entryOf(s.b, notesOp.id)!.id });
     expect(opened.text).toContain('generalNotes : NOTES GENERALES SAISIES SUR B');
     const all = everything(s.b, s.wsB);
-    expect(all).not.toContain('NOTES MELEES AU TITRE EN PLACE');
-    expect(all).not.toContain('Autre point de Beta');
+    expect(all).not.toContain('Autre point de Beta'); // le titre en place, lui, n'est jamais versé
   });
 
   it('(13 ter) date prévue d’un jalon (`phases.plan`) d’un projet perdu : la date saisie est gardée (majeur 1 de la relecture : clé `phases.<phase>.plannedEnd`)', async () => {
@@ -870,6 +870,7 @@ describe('T1c — clés de changement réellement écrites (majeur 1 de la relec
     const phases = (await a.call('phases.overview', { projectId: delta })).phases.map((p) => p.key);
     const phase = phases[0]!;
     const deltaItem = (await a.call('items.create', { projectId: delta, typeKey: 'action', title: 'Action Delta', phase })).id;
+    const agendaPoint = (await a.call('meetings.addAgendaPoint', { meetingId: s.meetingAlpha, title: 'Point initial' })).id;
     // Une recette par méthode `update` : paramètres d'un appel réel qui change chaque champ déclaré.
     const recipes: Record<string, () => Record<string, unknown>> = {
       'items.update': () => ({ id: deltaItem, rev: rev('items', deltaItem), title: '  Titre changé  ', fields: { priorite: 'haute' }, phase: phases[1]! }),
@@ -881,6 +882,8 @@ describe('T1c — clés de changement réellement écrites (majeur 1 de la relec
       'portfolio.setCapacity': () => ({ resource: 'Dan', unit: 'j', period: 'week', capacity: 2 }),
       'access.updateAccount': () => ({ id: s.lou.id, rev: rev('access_accounts', s.lou.id), name: 'Lou renommée', note: 'Note saisie', active: false }),
       'access.updateRole': () => ({ id: role.id, rev: rev('access_roles', role.id), name: 'Rôle renommé', description: 'Description du rôle' }),
+      'meetings.updateNotes': () => ({ meetingId: s.meetingAlpha, generalNotes: 'Notes générales saisies' }),
+      'meetings.updateAgendaPoint': () => ({ id: agendaPoint, title: '  Titre du point changé  ', notes: 'Notes du point changées' }),
       'communications.update': () => ({ projectId: s.alpha, id: communication.id, rev: rev('communications', communication.id), title: 'Message changé', subject: 'Objet changé', body: 'Corps changé' }),
     };
     const updates = Object.entries(RECOVERY_FIELDS).filter(([, e]) => e.kind === 'update').map(([m]) => m).sort();
