@@ -151,8 +151,14 @@ export const providersParams = {
   'providers.clearKey': z.strictObject({ id: idSchema }),
   /** Test de connexion (appel réseau explicite) : liste des modèles si possible, puis courte requête au modèle choisi. */
   'providers.test': z.strictObject({ id: idSchema }),
-  /** Activation : état testé, test réussi sur le réglage courant, accord explicite sur les données envoyées. */
-  'providers.enable': z.strictObject({ id: idSchema, rev: revSchema, consent: z.literal(true) }),
+  /**
+   * Activation : état testé, test réussi sur le réglage courant, accord explicite sur les données envoyées.
+   * `assistants` (tranche T3, D6) : assistants nommés par l'accord d'une connexion d'assistant (`meeting-actions`,
+   * `project`, `administration`), au moins un, sans valeur inconnue (`VALIDATION`) ; absent : « Réunion — actions »
+   * seul. L'accord écrit porte `assistants` et `kinds` (genres de toutes les tâches de ces assistants). Refusé
+   * (`VALIDATION`) pour une connexion de transcription, dont l'accord reste celui d'avant T3.
+   */
+  'providers.enable': z.strictObject({ id: idSchema, rev: revSchema, consent: z.literal(true), assistants: z.array(z.string().max(64)).max(16).optional() }),
   'providers.disable': z.strictObject({ id: idSchema, rev: revSchema }),
   /** Données exactes qui seraient envoyées, sans envoi ; empreinte à rendre à `providers.run`. */
   'providers.preview': z.strictObject(assistantInput),
@@ -310,6 +316,12 @@ export interface AssistantPreview {
   /** Coûts et limites saisis, sinon « inconnu ». */
   costs: string;
   fingerprint: string;
+  /**
+   * Genres de source de la tâche que l'accord de la connexion ne couvre pas (tranche T3, `checkPreviewConsent`) : vide
+   * si toutes les sources sont couvertes. L'aperçu est admis ; l'envoi depuis une source non couverte est refusé avant
+   * tout réseau. Seul l'écran de la réunion l'affiche (O-22).
+   */
+  consentGaps: DataKind[];
 }
 
 export interface AssistantRun {
