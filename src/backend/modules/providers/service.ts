@@ -29,6 +29,13 @@ import {
   ASK_ASSISTANTS,
   ASSISTANTS,
   AssistantError,
+  assistantConsentKinds,
+  checkConsent,
+  checkPreviewConsent,
+  CONSENT_ASSISTANTS,
+  DATA_KIND_LABELS,
+  DATA_KINDS,
+  LEGACY_CONSENT_ASSISTANT,
   MODEL_CAPABILITY_LABELS,
   PROVIDER_CATALOG,
   PROVIDER_STATUS_LABELS,
@@ -216,7 +223,13 @@ export interface LedgerConnection {
 
 /** Requête prête à l'envoi (clé liée à l'adresse comprise) et sa forme montrable (en-têtes masqués). */
 export interface LedgerRequest {
+  /**
+   * Requête exacte, **clé en clair dans ses en-têtes** (consigne du §2.2.1 de la fiche `assistants-projet-admin`, T3) :
+   * passée **telle quelle** à `send`, jamais modifiée, gardée, tracée, journalisée, comparée ni rendue. `send` refuse,
+   * avant tout réseau, une requête dont l'origine n'est pas celle de la connexion. L'aperçu montre `shown`.
+   */
   spec: HttpRequestSpec;
+  /** Forme montrable : en-têtes masqués, corps exact ; seule à rendre ou à comparer. */
   shown: { method: string; url: string; headers: Record<string, string>; body: string };
 }
 
@@ -236,10 +249,16 @@ export interface RunLedger {
   /**
    * Requête de clavardage pour cette connexion : clé lue dans le coffre du poste **seulement si elle est liée à
    * l'adresse actuelle** (R1-M-1), adresse et modèle inchangés depuis `connection` ; sinon `VALIDATION`, rien n'est
-   * envoyé.
+   * envoyé. Aucun contrôle d'accord ici : l'appelant appelle `checkConsent` avant (et le relit après la réponse).
+   * `spec` porte la clé en clair : il va **tel quel** à `send`, jamais modifié, gardé, tracé, journalisé, comparé ni
+   * rendu ; seul `shown` se montre (consigne du §2.2.1, T3).
    */
   chatRequest(conn: LedgerConnection, request: AssistantRequest): LedgerRequest;
-  /** Envoi d'une requête préparée (transport borné, délai de la connexion) et lecture de la réponse du protocole. */
+  /**
+   * Envoi d'une requête préparée (transport borné, délai de la connexion) et lecture de la réponse du protocole. Refus
+   * (`AssistantError('bad_request')`), avant tout réseau, d'une requête dont l'origine (schéma, hôte, port) n'est pas
+   * celle de la connexion (T3).
+   */
   send(conn: LedgerConnection, spec: HttpRequestSpec): Promise<{ text: string; model: string; usage: AssistantUsage }>;
   /** Vrai si la connexion est encore activée, non retirée, à la même adresse et au même modèle (relecture après la réponse). */
   unchanged(conn: LedgerConnection): boolean;
@@ -288,15 +307,35 @@ const secretKey = (id: string) => `providers/${id}`;
 /** Champs dont le changement désactive la connexion (destination ou modèle : nouvel accord). */
 const scopeOf = (r: Pick<ConfigRow, 'base_url' | 'model'>, o: ProviderOptions) => JSON.stringify([r.base_url, r.model, o.apiVersion ?? null, o.allowInsecure ?? false]);
 
+/** Mention fixe des coûts sans saisie (REV-IA-5 d : aucun prix estimé ni calculé). */
+export const COSTS_UNKNOWN = 'inconnu (aucune information saisie ; consultez les conditions du fournisseur)';
+/** Coûts et limites : le texte saisi par l'administrateur (`costNote`), sinon la mention fixe ; aucun nombre calculé. */
+const costsOf = (o: ProviderOptions): string => (o.costNote?.trim() ? o.costNote.trim() : COSTS_UNKNOWN);
+
+/** Tâche de `consent.ts`/`ask.ts` portée par chaque assistant de `providers.run`. */
+const RUN_TASKS: Record<AssistantKind, string> = { 'meeting-actions': 'meeting.actions' };
+/** Échec tracé quand l'accord ne couvre plus l'envoi après la réponse (T3). */
+const CONSENT_LOST = 'L’accord sur les données envoyées a été retiré ou ne couvre plus cette demande pendant l’envoi : reçu après l’arrêt de l’envoi, non conservé ; aucune proposition créée.';
+
 export class ProviderService {
+  /**
+   * Coffre du poste (vue du module). Membre privé ECMAScript (`#`, tranche T3, décision de session [C]) : ni
+   * `Object.values`, ni `for…in`, ni un accès par crochets (`svc['secrets']`), ni une conversion de type ne le
+   * rendent ; de même pour les membres qui lisent la clé (`#stored`, `#keyOf`, `#secretFor`, `#scrub`) ou
+   * rendent des requêtes non masquées (`#prepare`). Essai : `tests/integration/providers-private-members.test.ts`.
+   */
+  readonly #secrets: SecretStore;
+
   constructor(
     private readonly s: WorkspaceSession,
-    private readonly secrets: SecretStore,
+    secrets: SecretStore,
     /** Appel d'API par le dispatcher (contrôles compris) : remise de l'audio par `recordings` (D2-7). */
     private readonly call: <M extends ApiMethod>(method: M, params: ApiParams<M>) => Promise<ApiResult<M>> = () => {
       throw new PosError('INTERNAL', 'Appel d’API indisponible.');
     },
-  ) {}
+  ) {
+    this.#secrets = secrets;
+  }
 
   /* ------------------------------------------------------------------------------- Catalogue */
 
@@ -329,21 +368,17 @@ export class ProviderService {
   }
 
   /** Valeur du coffre, `null` si absente ou coffre illisible. */
-  private stored(id: string): string | null {
+  #stored(id: string): string | null {
     try {
-      return this.secrets.get(secretKey(id));
+      return this.#secrets.get(secretKey(id));
     } catch {
       return null;
     }
   }
 
   /** Clé liée à l'adresse actuelle (R1-M-1) : une clé saisie pour une autre origine n'est jamais envoyée. */
-  private keyOf(r: Pick<ConfigRow, 'id' | 'base_url'>): BoundSecret {
-    return readBoundSecret(this.stored(r.id), originOf(r.base_url));
-  }
-
-  private hasKey(r: Pick<ConfigRow, 'id' | 'base_url'>): boolean {
-    return this.keyOf(r).state === 'ok';
+  #keyOf(r: Pick<ConfigRow, 'id' | 'base_url'>): BoundSecret {
+    return readBoundSecret(this.#stored(r.id), originOf(r.base_url));
   }
 
   private lastTest(r: ConfigRow): ProviderTestResult | null {
@@ -370,7 +405,7 @@ export class ProviderService {
   }
 
   /** Conditions d'activation non remplies, lisibles. */
-  private blockers(r: ConfigRow, d: ProviderDescriptor, o: ProviderOptions, lastTest: ProviderTestResult | null, key: BoundSecret = this.keyOf(r)): string[] {
+  private blockers(r: ConfigRow, d: ProviderDescriptor, o: ProviderOptions, lastTest: ProviderTestResult | null, key: BoundSecret = this.#keyOf(r)): string[] {
     const out: string[] = [];
     if (r.archived_at) return ['Cette connexion est retirée.'];
     const reason = notActivatableReason(d.label, d.status);
@@ -395,7 +430,7 @@ export class ProviderService {
     const endpoint = r.base_url ? checkEndpoint(r.base_url, o.allowInsecure ?? false) : null;
     const lastTest = this.lastTest(r);
     // Une seule lecture déchiffrée du coffre par réglage affiché (R2-M-7).
-    const key = this.keyOf(r);
+    const key = this.#keyOf(r);
     return {
       id: r.id,
       providerId: d.id,
@@ -412,7 +447,7 @@ export class ProviderService {
       embedded,
       hasKey: key.state === 'ok',
       keyToReEnter: key.state === 'other-address',
-      vaultAvailable: this.secrets.available(),
+      vaultAvailable: this.#secrets.available(),
       enabled: r.enabled === 1,
       consent: parseJson(r.consent ?? 'null', null),
       lastTest,
@@ -514,13 +549,13 @@ export class ProviderService {
       this.record(
         r.id,
         'updated',
-        `Connexion « ${label} » modifiée${disable ? ' : adresse ou modèle changés, connexion désactivée (nouvel accord nécessaire)' : ''}${originChanged && this.stored(r.id) !== null ? ' ; hôte changé : clé effacée du coffre, à ressaisir' : ''}`,
+        `Connexion « ${label} » modifiée${disable ? ' : adresse ou modèle changés, connexion désactivée (nouvel accord nécessaire)' : ''}${originChanged && this.#stored(r.id) !== null ? ' ; hôte changé : clé effacée du coffre, à ressaisir' : ''}`,
         { baseUrl, model },
       );
     });
     if (originChanged) {
       try {
-        this.secrets.delete(secretKey(p.id));
+        this.#secrets.delete(secretKey(p.id));
       } catch {
         /* coffre illisible : la clé reste inutilisable, la connexion est désactivée */
       }
@@ -546,7 +581,7 @@ export class ProviderService {
     });
     // Après la validation : la clé n'est plus utile. Une clé absente n'est pas une erreur.
     try {
-      this.secrets.delete(secretKey(p.id));
+      this.#secrets.delete(secretKey(p.id));
     } catch {
       /* coffre illisible : la connexion reste retirée, la clé ne sert plus */
     }
@@ -563,14 +598,14 @@ export class ProviderService {
     if (!origin) throw new PosError('VALIDATION', 'Saisissez d’abord l’adresse du point d’accès : la clé lui est liée.');
     // Refus explicite si le poste ne chiffre pas (`secrets.ts`) : la clé n'est jamais écrite en clair. Elle est liée à
     // l'origine de l'adresse (R1-M-1) : jamais envoyée à une autre.
-    this.secrets.set(secretKey(r.id), bindSecret(key, origin));
+    this.#secrets.set(secretKey(r.id), bindSecret(key, origin));
     this.s.tx(() => this.record(r.id, 'key_set', `Clé de « ${r.label} » enregistrée dans le coffre du poste (jamais dans l’espace)`));
     return this.get(r.id);
   }
 
   clearKey(p: { id: string }): ProviderConfig {
     const r = this.row(p.id);
-    const removed = this.secrets.delete(secretKey(r.id));
+    const removed = this.#secrets.delete(secretKey(r.id));
     if (removed) this.s.tx(() => this.record(r.id, 'key_cleared', `Clé de « ${r.label} » effacée du coffre du poste`));
     return this.get(r.id);
   }
@@ -578,14 +613,14 @@ export class ProviderService {
   /* ---------------------------------------------------------------------------- Test de connexion */
 
   /** Message conservé sans la clé ni aucun fragment reconnaissable (revue du moment C, C3). */
-  private scrub(id: string, text: string): string {
-    return scrubSecrets(text, [rawSecret(this.stored(id))], { keyLike: true });
+  #scrub(id: string, text: string): string {
+    return scrubSecrets(text, [rawSecret(this.#stored(id))], { keyLike: true });
   }
 
   /** Clé à envoyer : seulement si elle est liée à l'adresse actuelle ; sinon refus lisible, rien n'est envoyé. */
-  private secretFor(r: ConfigRow, d: ProviderDescriptor): string | null {
+  #secretFor(r: ConfigRow, d: ProviderDescriptor): string | null {
     if (d.auth === 'none') return null;
-    const key = readBoundSecret(this.secrets.get(secretKey(r.id)), originOf(r.base_url));
+    const key = readBoundSecret(this.#secrets.get(secretKey(r.id)), originOf(r.base_url));
     if (key.state === 'other-address') throw new PosError('VALIDATION', SECRET_OTHER_ADDRESS);
     return key.secret;
   }
@@ -624,7 +659,7 @@ export class ProviderService {
         if (!endpoint.ok) throw new AssistantError('bad_request', endpoint.problems.join(' '));
         let secret: string | null = null;
         try {
-          secret = this.secretFor(r, d);
+          secret = this.#secretFor(r, d);
         } catch (e) {
           steps.push({ label: 'Clé', ok: false, detail: errorMessages(e).join(' ') });
           throw new AssistantError('auth', errorMessages(e).join(' '));
@@ -673,10 +708,10 @@ export class ProviderService {
     // Aucune clé ni fragment de clé dans ce qui est conservé ni dans ce qui est rendu (un fournisseur peut renvoyer une
     // clé tronquée). Rien du message du fournisseur dans ce qui est conservé (sonde P10) : étapes et erreur gardées
     // avec leur texte `kept` ; le texte complet, épuré, n'est rendu qu'à l'auteur du test, dans la réponse de l'appel.
-    const shownSteps: ProviderTestResult['steps'] = steps.map((s) => ({ label: s.label, ok: s.ok, detail: this.scrub(id, s.detail) }));
-    const keptSteps: ProviderTestResult['steps'] = steps.map((s) => ({ label: s.label, ok: s.ok, detail: this.scrub(id, s.kept ?? s.detail) }));
-    const errorMessage = error ? this.scrub(id, error.kept) : null;
-    const errorShown = error ? this.scrub(id, error.message) : null;
+    const shownSteps: ProviderTestResult['steps'] = steps.map((s) => ({ label: s.label, ok: s.ok, detail: this.#scrub(id, s.detail) }));
+    const keptSteps: ProviderTestResult['steps'] = steps.map((s) => ({ label: s.label, ok: s.ok, detail: this.#scrub(id, s.kept ?? s.detail) }));
+    const errorMessage = error ? this.#scrub(id, error.kept) : null;
+    const errorShown = error ? this.#scrub(id, error.message) : null;
     const testId = newId();
     this.s.tx(() => {
       const now = this.row(id);
@@ -712,7 +747,13 @@ export class ProviderService {
 
   /* ---------------------------------------------------------------------------------- Activation */
 
-  enable(p: { id: string; rev: number; consent: true }): ProviderConfig {
+  /**
+   * Activation après accord (D6, tranche T3) : pour une connexion d'assistant, l'accord nomme ses assistants
+   * (`assistants`, au moins un, valeurs de `CONSENT_ASSISTANTS` ; sans liste, « Réunion — actions » seul) et porte
+   * leurs genres de données (`kinds`, clés stables) ; une connexion de transcription garde son accord d'avant T3 et
+   * refuse `assistants`. Les libellés (`dataSent`) restent montrés ; seuls `assistants` et `kinds` sont relus.
+   */
+  enable(p: { id: string; rev: number; consent: true; assistants?: string[] | undefined }): ProviderConfig {
     this.s.tx(() => {
       const r = this.row(p.id);
       requireRev(Number(r.rev), p.rev);
@@ -721,13 +762,31 @@ export class ProviderService {
         throw new PosError('VALIDATION', 'Cette connexion ne peut pas être activée.', config.activationBlockers.map((message) => ({ message })));
       }
       if (p.consent !== true) throw new PosError('VALIDATION', 'L’accord explicite sur les données envoyées est obligatoire.');
+      if (config.capability === 'transcription' && p.assistants !== undefined) {
+        throw new PosError('VALIDATION', 'Une connexion de transcription ne nomme aucun assistant : son accord porte sur l’audio envoyé.');
+      }
+      let named: { assistants: string[]; kinds: string[] } | null = null;
+      if (config.capability !== 'transcription') {
+        const assistants = [...new Set(p.assistants ?? [LEGACY_CONSENT_ASSISTANT])];
+        if (!assistants.length) throw new PosError('VALIDATION', 'Nommez au moins un assistant couvert par l’accord.');
+        const unknown = assistants.filter((a) => !CONSENT_ASSISTANTS.includes(a));
+        if (unknown.length) throw new PosError('VALIDATION', `Assistant inconnu de cette version : ${unknown.join(', ')}.`, unknown.map((a) => ({ path: 'assistants', message: `Assistant inconnu : ${a}` })));
+        const kinds = new Set(assistants.flatMap((a) => assistantConsentKinds(a)!));
+        named = { assistants, kinds: DATA_KINDS.filter((k) => kinds.has(k)) };
+      }
       const dataSent =
         config.capability === 'transcription'
           ? config.embedded
             ? ['l’audio de l’enregistrement choisi, décodé et transcrit sur ce poste à chaque demande et seulement après votre accord pour cet envoi — aucune donnée ne quitte le poste', 'un auto-test du moteur embarqué lors du test de connexion (aucun réseau, aucun audio de l’espace)']
             : ['l’audio de l’enregistrement choisi, à chaque envoi et seulement après votre accord pour cet envoi', 'une demande de la liste des modèles lors du test de connexion (aucun audio)']
-          : [...new Set(ASSISTANTS.flatMap((a) => a.dataSent)), 'un court message fixe lors du test de connexion'];
-      const consent = { by: this.s.actor.name, at: this.s.now(), destination: config.destination, dataSent };
+          : [
+              ...new Set([
+                // Libellés d'avant T3 pour « Réunion — actions » (table figée de `consent.ts`) ; libellés des genres sinon.
+                ...named!.assistants.flatMap((a) => ASSISTANTS.find((x) => x.kind === a)?.dataSent ?? (assistantConsentKinds(a) ?? []).map((k) => DATA_KIND_LABELS[k])),
+                'un court message fixe lors du test de connexion',
+              ]),
+            ];
+      const consent: StoredConsent = { by: this.s.actor.name, at: this.s.now(), destination: config.destination, dataSent, ...(named ?? {}) };
       this.s.db.run('UPDATE provider_configs SET enabled = 1, consent = ?, rev = rev + 1, updated_at = ?, updated_by = ? WHERE id = ?', JSON.stringify(consent), this.s.now(), this.s.actor.name, r.id);
       this.record(r.id, 'enabled', `Connexion « ${r.label} » activée — données envoyées acceptées pour ${config.destination}`, { consent });
     });
@@ -769,7 +828,13 @@ export class ProviderService {
     return { r, d, o, endpoint, protocol: d.protocol, baseUrl: r.base_url, model: r.model };
   }
 
-  private prepare(p: AssistantInput): Prepared {
+  /**
+   * Préparation d'un aperçu (`moment` = `preview`) ou d'un envoi (`run`). Ordre des contrôles (T3) : connexion
+   * (`openAssistant`), projet modifiable, type et source, **accord** (`checkPreviewConsent` à l'aperçu,
+   * `checkConsent` à l'envoi), puis seulement la clé (coffre du poste) et les requêtes. Rend des requêtes non masquées :
+   * membre privé ECMAScript.
+   */
+  #prepare(p: AssistantInput, moment: 'preview' | 'run'): Prepared {
     const { r, d, o, endpoint, model } = this.openAssistant(p.configId);
     const project = this.s.projects.get(p.projectId);
     this.s.projects.assertWritable(project);
@@ -782,9 +847,15 @@ export class ProviderService {
       const source = this.s.items.get(p.sourceItemId);
       if (source.projectId !== project.id) throw new PosError('VALIDATION', 'La source doit appartenir au projet.');
     }
+    // Accord par assistant et par genre (D6, T3) : avant toute lecture du coffre et tout réseau. À l'envoi, la source est
+    // connue (transcription avec `recordingGuard`, texte sinon) ; à l'aperçu, ses genres non couverts sont rendus.
+    const consent = parseJson<StoredConsent | null>(r.consent ?? 'null', null);
+    const task = RUN_TASKS[p.assistant];
+    if (moment === 'run') checkConsent(consent, { assistant: p.assistant, task, source: p.recordingGuard ? 'transcription' : 'text' });
+    const { gaps } = checkPreviewConsent(consent, { assistant: p.assistant, task });
     const settings = { baseUrl: endpoint.url!, model, apiVersion: o.apiVersion ?? null };
     let secret: string | null = null;
-    if (d.auth !== 'none') secret = this.secretFor(r, d);
+    if (d.auth !== 'none') secret = this.#secretFor(r, d);
     if (d.auth === 'api-key' && !secret) throw new PosError('VALIDATION', 'Aucune clé enregistrée dans le coffre du poste pour cette connexion.');
     // Texte long (transcription) : une requête par partie de 20 000 caractères au plus (mission 2, D2-7).
     const parts = splitForAssistant(p.text.trim());
@@ -806,14 +877,25 @@ export class ProviderService {
       request: { method: spec.method, url: spec.url, headers: redactHeaders(spec.headers), body },
       requests: specs.map((x) => ({ method: x.method, url: x.url, headers: redactHeaders(x.headers), body: x.body ?? '' })),
       size: bodies.reduce((n, b) => n + b.length, 0),
-      costs: o.costNote?.trim() ? o.costNote.trim() : 'inconnu (aucune information saisie ; consultez les conditions du fournisseur)',
+      costs: costsOf(o),
       fingerprint,
+      consentGaps: gaps,
     };
     return { preview, row: r, descriptor: d, requests: specs, sourceParts: parts, timeoutMs: (o.timeoutSeconds ?? DEFAULT_TIMEOUT_SECONDS) * 1000 };
   }
 
+  /** Vrai si l'accord enregistré sur cette ligne couvre encore l'envoi (relecture après la réponse, T3). */
+  #consentHolds(row: ConfigRow, p: AssistantInput): boolean {
+    try {
+      checkConsent(parseJson<StoredConsent | null>(row.consent ?? 'null', null), { assistant: p.assistant, task: RUN_TASKS[p.assistant], source: p.recordingGuard ? 'transcription' : 'text' });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   preview(p: AssistantInput): AssistantPreview {
-    return this.prepare(p).preview;
+    return this.#prepare(p, 'preview').preview;
   }
 
   async run(p: AssistantInput & { fingerprint: string }): Promise<AssistantRunResult> {
@@ -830,7 +912,7 @@ export class ProviderService {
       const extraction = info.method === EXTRACTION_SEND.topLevelMethod && info.depth > 0;
       if (!extraction) this.s.proposals.assertCitableSource(p.projectId, p.sourceItemId);
     }
-    const prepared = this.prepare(p);
+    const prepared = this.#prepare(p, 'run');
     if (prepared.preview.fingerprint !== p.fingerprint) {
       throw new PosError('CONFLICT', 'Les données à envoyer ou le réglage ont changé depuis l’aperçu : rien n’a été envoyé. Revoyez l’aperçu puis confirmez.');
     }
@@ -924,6 +1006,8 @@ export class ProviderService {
     if (now.enabled !== 1 || now.archived_at || now.base_url !== prepared.row.base_url || now.model !== prepared.row.model) {
       return fail(new AssistantError('bad_request', 'La connexion a été modifiée ou désactivée pendant l’envoi : aucune proposition créée.'));
     }
+    // Accord relu avec la connexion après la réponse (T3, §2.4) : retiré ou réduit pendant l'envoi → trace seule.
+    if (!this.#consentHolds(now, p)) return fail(new AssistantError('bad_request', CONSENT_LOST));
     // Dernier contrôle, suivi sans attente de la création des propositions (aucun retrait possible entre les deux) ;
     // une erreur de ce contrôle est tracée comme les autres : l'envoi a eu lieu, rien n'est conservé (M2R2-M-4).
     let late: string | null;
@@ -935,6 +1019,8 @@ export class ProviderService {
     if (late) return fail(new AssistantError('bad_request', `${late} Reçu après l’arrêt de l’envoi : non conservé ; aucune proposition créée.`));
     const current = this.row(preview.config.id);
     if (current.enabled !== 1 || current.archived_at) return fail(new AssistantError('bad_request', 'La connexion a été désactivée pendant l’envoi : aucune proposition créée.'));
+    // Dernière relecture de l'accord (le contrôle de l'enregistrement ci-dessus attend une réponse du dispatcher).
+    if (!this.#consentHolds(current, p)) return fail(new AssistantError('bad_request', CONSENT_LOST));
     // Mode équipe (EC-54) : les propositions ne sont **pas** créées par cet appel non capté — brouillons présentés
     // (citation rangée dans `recording_excerpts` tout de suite, identifiant du brouillon = celui de la proposition),
     // puis publiées par l'appel capté `recordingShares.publishProposals`. Aucune écriture de service ici.
@@ -1069,7 +1155,7 @@ export class ProviderService {
     if (!r.base_url || !r.model) throw new PosError('VALIDATION', 'Réglage incomplet : adresse et modèle sont nécessaires.');
     const endpoint = checkEndpoint(r.base_url, o.allowInsecure ?? false);
     if (!endpoint.ok) throw new PosError('VALIDATION', 'Adresse du point d’accès refusée.', endpoint.problems.map((message) => ({ message })));
-    const secret = this.secretFor(r, d);
+    const secret = this.#secretFor(r, d);
     if (d.auth === 'api-key' && !secret) throw new PosError('VALIDATION', 'Aucune clé enregistrée dans le coffre du poste pour cette connexion.');
     // Accord d'envoi : vérifié et consommé par le module qui l'a émis ; sinon refus (rien n'est lu ni envoyé).
     const audio = await this.call('recordings.redeemSendConsent', { recordingId: p.recordingId, configId: p.configId, consentToken: p.consentToken });
@@ -1091,8 +1177,8 @@ export class ProviderService {
       // Le module `recordings` inscrit le message de cette erreur à l'historique : il ne porte que le texte gardé, sans
       // message du moteur (qui peut recopier ce qu'il a reçu, sonde P10). Le message du moteur, épuré des secrets, n'est
       // rendu qu'à l'appelant, dans le détail de l'erreur (`providerMessage`), et n'est stocké nulle part.
-      const kept = this.scrub(r.id, err.kept);
-      const shown = this.scrub(r.id, err.message);
+      const kept = this.#scrub(r.id, err.kept);
+      const shown = this.#scrub(r.id, err.message);
       throw new PosError('CONFLICT', kept, shown === kept ? { kind: err.kind } : { kind: err.kind, providerMessage: shown });
     }
   }
@@ -1169,8 +1255,8 @@ export class ProviderService {
    */
   private recordFailedRun(base: FailedRunBase, raw: AssistantError, warnings: string[] = []): FailedRunRecord {
     const { labels, ...row } = base;
-    const kept = this.scrub(row.config_id, raw.kept);
-    const shown = this.scrub(row.config_id, raw.message);
+    const kept = this.#scrub(row.config_id, raw.kept);
+    const shown = this.#scrub(row.config_id, raw.message);
     this.s.tx(() => {
       this.insertRun({ ...row, at: this.s.now(), outcome: 'failed', error: kept, error_kind: raw.kind, proposal_ids: '[]', warnings: JSON.stringify(warnings) });
       this.s.record({
@@ -1186,7 +1272,11 @@ export class ProviderService {
 
   /**
    * Registre des envois exposé au moteur des questions (`ask-service.ts`) : fermetures sur les membres privés de ce
-   * service, qui restent privés. Aucune méthode ne rend la clé ; `chatRequest` la place dans la seule requête.
+   * service, qui restent privés (ECMAScript `#`). Aucune méthode ne rend la clé, sauf dans `spec` : `chatRequest` la
+   * place dans la seule requête, que l'appelant passe **telle quelle** à `send`, sans jamais la modifier, la garder, la
+   * tracer, la journaliser, la comparer ni la rendre ; il montre `shown` (consigne du §2.2.1, T3). `send` refuse une
+   * requête dont l'origine n'est pas celle de la connexion. L'accord n'est pas contrôlé ici : `checkConsent` (cœur),
+   * avant `chatRequest` et après la réponse, par l'appelant.
    */
   runLedger(): RunLedger {
     return {
@@ -1203,7 +1293,7 @@ export class ProviderService {
           sendsOutside: !endpoint.loopback,
           timeoutMs: (o.timeoutSeconds ?? DEFAULT_TIMEOUT_SECONDS) * 1000,
           maxTokens: o.maxTokens ?? DEFAULT_MAX_TOKENS,
-          costs: o.costNote?.trim() ? o.costNote.trim() : 'inconnu (aucune information saisie ; consultez les conditions du fournisseur)',
+          costs: costsOf(o),
           consent: parseJson<StoredConsent | null>(r.consent ?? 'null', null),
         };
       },
@@ -1211,7 +1301,7 @@ export class ProviderService {
         const { r, d, o, endpoint, protocol, baseUrl, model } = this.openAssistant(conn.configId);
         if (baseUrl !== conn.baseUrl || model !== conn.model) throw new PosError('VALIDATION', 'La connexion a été modifiée depuis sa lecture : rien n’a été envoyé.');
         let secret: string | null = null;
-        if (d.auth !== 'none') secret = this.secretFor(r, d);
+        if (d.auth !== 'none') secret = this.#secretFor(r, d);
         if (d.auth === 'api-key' && !secret) throw new PosError('VALIDATION', 'Aucune clé enregistrée dans le coffre du poste pour cette connexion.');
         let spec: HttpRequestSpec;
         try {
@@ -1222,7 +1312,12 @@ export class ProviderService {
         return { spec, shown: { method: spec.method, url: spec.url, headers: redactHeaders(spec.headers), body: spec.body ?? '' } };
       },
       send: async (conn, spec) => {
-        const protocol = this.descriptor(this.row(conn.configId)).protocol;
+        // Contrôle d'origine (T3, §2.2.1) : schéma, hôte et port de la requête égaux à ceux de la connexion **enregistrée**
+        // (jamais ceux de `conn`, que l'appelant peut avoir modifiés), avant tout réseau.
+        const stored = this.row(conn.configId);
+        const origin = originOf(spec.url);
+        if (!origin || origin !== originOf(stored.base_url)) throw new AssistantError('bad_request', 'L’adresse de la requête n’est pas celle de la connexion : rien n’a été envoyé.');
+        const protocol = this.descriptor(stored).protocol;
         if (!protocol) throw new AssistantError('bad_request', 'Cette connexion n’a pas d’adaptateur d’assistant : rien n’a été envoyé.');
         const res = await sendHttp(spec, conn.timeoutMs);
         const answer = parseChatResponse(protocol, res.status, res.text, conn.model);
@@ -1232,7 +1327,7 @@ export class ProviderService {
         const now = this.s.db.get<ConfigRow>('SELECT * FROM provider_configs WHERE id = ?', conn.configId);
         return !!now && now.enabled === 1 && !now.archived_at && now.base_url === conn.baseUrl && now.model === conn.model;
       },
-      scrub: (configId, text) => this.scrub(configId, text),
+      scrub: (configId, text) => this.#scrub(configId, text),
       insertRun: (row) => this.insertRun(row),
       recordFailedRun: (base, raw, warnings) => this.recordFailedRun(base, raw, warnings),
     };
