@@ -17,10 +17,10 @@
  * d'amorçage émet des jetons ; opérations d'un compte envoyées seulement avec le jeton de ce compte.
  */
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
-import { existsSync, mkdtempSync, readFileSync, readdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { removeWorkDirectory, writePrivateFileDurable } from '../util/files';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import type { BackendApp } from '../app/backend-app';
 import { PosError } from '../../core/contracts/errors';
 import { newId, UUID_PATTERN } from '../../core/domain/ids';
@@ -44,6 +44,7 @@ import { quoteIdent, SqliteDb } from '../db/sqlite';
 import { workspacePaths } from '../workspace/layout';
 import type { BackendModule, CaptureTransaction, TableScope, WriteForm } from '../modules/types';
 import type { Db } from '../db/sqlite';
+import { markPointSpace } from '../workspace/integrity';
 
 export interface AuthorityAccount {
   accountId: string;
@@ -550,7 +551,7 @@ export class PointAuthority implements SyncAuthority {
         // qu'à un compte qui lit entièrement **tous** les projets — le drapeau `?reduced` ne lève jamais une
         // réduction (audit 2026-10-09 : sans lui, un compte à portée partielle recevait l'archive complète).
         const readable = this.readableProjectsOf(account);
-        if (!opts?.reduced && readable.size === this.allProjectIds().length) {
+        if (!opts?.reduced && readable.size === this.allProjectIds().length && !this.versionFilesAbsent()) {
           await this.app.call('backup.create', { destination: file });
           this.noteServedSnapshot(account, this.allProjectIds(), node, []);
           return { file, size: statSync(file).size, seq };
@@ -564,7 +565,7 @@ export class PointAuthority implements SyncAuthority {
           // rien) ; les extrémités posées dedans sont notées servies au nœud (L5-2 : jamais re-servies ni
           // retirées à tort).
           this.noteServedSnapshot(account, [...readable].sort(), node, reduced.linkEnds);
-          return { file, size: statSync(file).size, seq, reduced: true };
+          return { file, size: statSync(file).size, seq, ...(opts?.reduced || readable.size !== this.allProjectIds().length ? { reduced: true } : {}) };
         } finally {
           // Retrait sans `rmSync` (audit B3) : sous Windows, le point lancé par Electron en mode Node (`rmSync` lié à
           // libc++) refuse un fichier en lecture seule, or `workDir/espace` est une restauration complète dont les
@@ -636,6 +637,42 @@ export class PointAuthority implements SyncAuthority {
   }
 
   /**
+   * Des versions de documents répliquées n'ont pas leur fichier dans l'espace du point (DOC-1d : leurs contenus sont dans son
+   * magasin, `contenus-du-point/`) : un état servi tel quel, sans fichier, ne pourrait pas être restauré par le poste.
+   */
+  private versionFilesAbsent(): boolean {
+    const s = this.app.requireSession();
+    return s.db.all<{ relative_path: string }>('SELECT relative_path FROM document_versions').some((r) => !existsSync(join(s.info.directory, ...r.relative_path.split('/'))));
+  }
+
+  /**
+   * Fichiers des versions de documents rendus par le magasin du point dans l'espace de travail de l'état à servir (DOC-1d) :
+   * seules les lignes **restées dans la portée du compte** (après `reduceToScope`) reçoivent leur fichier, pris au magasin
+   * sous le projet de la ligne — jamais un contenu d'un projet que le compte ne lit pas. Un contenu absent du magasin (version
+   * « sans contenu » au-delà de 128 Mio, ou perdu) n'est pas inventé : la ligne reste sans fichier, ce que le contrôle de
+   * l'archive tolère pour la première et refuse pour le reste. Taille et empreinte sont revérifiées par `createArchive`.
+   */
+  private placeVersionFiles(prep: string): void {
+    const db = new SqliteDb(workspacePaths(prep).db);
+    let versions: { relative_path: string; sha256: string; project_id: string | null }[];
+    try {
+      versions = db.all('SELECT relative_path, sha256, project_id FROM document_versions');
+    } finally {
+      db.close();
+    }
+    for (const v of versions) {
+      const segments = v.relative_path.split('/');
+      if (v.project_id === null || !v.relative_path.startsWith('files/documents/') || segments.some((x) => !x || x === '.' || x === '..' || x.includes('\\') || x.includes('\0'))) continue;
+      const target = join(prep, ...segments);
+      if (existsSync(target)) continue;
+      const stored = this.contents.get(v.sha256, v.project_id);
+      if (!stored) continue;
+      mkdirSync(dirname(target), { recursive: true });
+      copyFileSync(stored.file, target);
+    }
+  }
+
+  /**
    * Archive réduite à la portée du compte (R-48, lot L1) : la copie réduite n'existe que dans le dossier de
    * travail. `linkEnds` du résultat (lot L5-2) : extrémités de remplacement posées dans l'état, avec l'empreinte
    * du document `link-end` servi — semence de la mémoire de remise du nœud.
@@ -646,6 +683,7 @@ export class PointAuthority implements SyncAuthority {
     await this.app.call('backup.restore', { path: source, directory: prep });
     await removeStationData(prep, this.app.modules, 'initial-state');
     const removal = await reduceToScope(prep, this.app.modules, { accountId: account.accountId, readableProjects }, (itemId) => linkEndOf(this.app.modules, session, itemId));
+    this.placeVersionFiles(prep);
     // « Origine seule » (jonction absente ou nulle, MC86-K-1) : gardées au point, jamais remises — relevées ici.
     if (removal.originOnly.length) {
       const shown = removal.originOnly.slice(0, 5).map((x) => `${x.table}/${String(x.rowId)}`).join(', ');
@@ -2500,6 +2538,7 @@ export async function openPointWorkspace(app: BackendApp, dataDir: string, archi
   }
   await app.call('workspace.open', { directory });
   const db = app.requireSession().db;
+  markPointSpace(db);
   const team = db.get<{ value: string }>(`SELECT value FROM access_settings WHERE key = 'team'`)?.value === '1';
   if (!team) throw new PosError('VALIDATION', 'L’espace du point n’est pas un espace d’équipe : passez l’espace en équipe avant de créer son archive.');
   const owner = db.get<{ id: string }>('SELECT id FROM access_accounts WHERE active = 1 ORDER BY created_at, id LIMIT 1');
