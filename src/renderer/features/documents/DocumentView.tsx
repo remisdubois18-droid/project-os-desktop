@@ -220,7 +220,7 @@ export function DocumentView({ documentId, ctx }: { documentId: string; ctx: Pro
         </div>
         <div className="documents-actions">
           {d.currentVersion !== null && (
-            <Button variant="primary" disabled={busy} onClick={() => void open()}>
+            <Button variant="primary" disabled={busy} onClick={() => void open()} title={writable && /\.one$/i.test(latest?.fileName ?? '') ? 'Ouvre la copie de travail dans l’application du poste associée aux fichiers OneNote, si elle existe. Project OS ne modifie pas le contenu OneNote : il en lit seulement le texte.' : undefined}>
               {writable ? 'Ouvrir pour modifier' : 'Consulter'}
             </Button>
           )}
@@ -342,7 +342,7 @@ export function DocumentView({ documentId, ctx }: { documentId: string; ctx: Pro
                       </Button>
                       {v.intact && <PreviewFileAction documentId={documentId} versionId={v.id} version={v.version} />}
                       {v.intact && <ExportOfficeAction documentId={documentId} versionId={v.id} version={v.version} fileName={v.fileName} title={d.item.title} runner={runner} />}
-                      {v.intact && <ExportPdfAction documentId={documentId} versionId={v.id} version={v.version} title={d.item.title} runner={runner} />}
+                      {v.intact && <ExportPdfAction documentId={documentId} versionId={v.id} version={v.version} fileName={v.fileName} title={d.item.title} runner={runner} />}
                       {v.intact && isPlanningFile(v.fileName) && <ExportProjectXmlAction documentId={documentId} versionId={v.id} version={v.version} title={d.item.title} runner={runner} />}
                       {v.intact && isPlanningFile(v.fileName) && <ExportPlanningPdfAction documentId={documentId} versionId={v.id} version={v.version} title={d.item.title} runner={runner} />}
                     </td>

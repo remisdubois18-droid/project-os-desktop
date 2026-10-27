@@ -10,8 +10,17 @@ import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, Spinner } from '../../components/ui';
 import type { useRunner } from './common';
 
-export function ExportPdfAction({ documentId, versionId, version, title, runner }: { documentId: string; versionId: string; version: number; title: string; runner: ReturnType<typeof useRunner> }) {
+/** Extensions que la conversion en PDF prend en charge : celles de `converterFamilyOf` (`backend/modules/documents/converter.ts`, parité éprouvée par `onenote-actions-pdf.test.ts`). */
+const PDF_CONVERTIBLE = /\.(docx|dotx|docm|dotm|odt|ott|fodt|doc|dot|rtf|xlsx|xltx|xlsm|xltm|ods|ots|fods|xls|xlt|xlsb|pptx|potx|ppsx|pptm|potm|odp|otp|fodp|ppt|pot|pps|odg|otg|fodg|vsdx|vsd|pub)$/i;
+
+export function pdfConversionSupported(fileName: string): boolean {
+  return PDF_CONVERTIBLE.test(fileName);
+}
+
+export function ExportPdfAction({ documentId, versionId, version, fileName, title, runner }: { documentId: string; versionId: string; version: number; fileName: string; title: string; runner: ReturnType<typeof useRunner> }) {
   const { run, busy } = runner;
+  const supported = pdfConversionSupported(fileName);
+  const why = /\.one$/i.test(fileName) ? 'Une section OneNote ne se convertit pas en PDF : son texte se lit avec « Aperçu du texte ».' : 'Ce format n’est pas pris en charge par la conversion en PDF.';
   const exportTo = async () => {
     const target = await run(() =>
       call('shell.chooseSaveTarget', { title: `Exporter en PDF la version ${version}`, defaultPath: `${portableFileName(title, 'Document', 120)} v${version}.pdf`, filters: [{ name: 'PDF (.pdf)', extensions: ['pdf'] }] }),
@@ -27,12 +36,13 @@ export function ExportPdfAction({ documentId, versionId, version, title, runner 
   };
   return (
     <>
-      <Button size="sm" disabled={busy} onClick={() => void preview()} data-preview-pdf={version} title="PDF produit par le convertisseur facultatif du poste (LibreOffice), montré dans son dossier pour être ouvert dans la visionneuse du poste">
+      <Button size="sm" disabled={busy || !supported} onClick={() => void preview()} data-preview-pdf={version} title={supported ? 'PDF produit par le convertisseur facultatif du poste (LibreOffice), montré dans son dossier pour être ouvert dans la visionneuse du poste' : why}>
         Aperçu fidèle (PDF)
       </Button>
-      <Button size="sm" disabled={busy} onClick={() => void exportTo()} data-export-pdf={version} title="Fichier PDF dérivé, écrit par le convertisseur facultatif du poste (LibreOffice) ; ce n’est pas une nouvelle version">
+      <Button size="sm" disabled={busy || !supported} onClick={() => void exportTo()} data-export-pdf={version} title={supported ? 'Fichier PDF dérivé, écrit par le convertisseur facultatif du poste (LibreOffice) ; ce n’est pas une nouvelle version' : why}>
         Exporter en PDF…
       </Button>
+      {!supported && <span className="muted small">{why}</span>}
     </>
   );
 }
