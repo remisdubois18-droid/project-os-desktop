@@ -2,6 +2,8 @@
 
 Chantier `COLLAB-0-CONFLITS` (vague 36), décision du propriétaire **D-47** (2026-10-27, « Tout corriger : conflits et documents »). Base : tête de `claude/scr-integration` (`bafdc2d`). **Conception seulement : aucun code, aucun essai modifié, aucune marque `it.fails` retirée.**
 
+> **État au 2026-10-27 (COLLAB-S4-PREUVE)** : S1 à S3 fusionnées ; S4 exécutée — les cinq conflits prouvés par le parcours réel à deux instances (voir §10). Reste : QA-13 (message de la carte, clé brute), limite L2 (`it.fails` volontaire), A5b, REV-EQ-5 (b) (deux PC Windows).
+
 Conventions de ce document (CLAUDE.md « Vérité et traçabilité ») : **[lu]** = lu dans le code ou un document, avec `fichier:ligne` ; **[déduit]** = raisonnement sur ce qui a été lu, non exécuté ; **[proposé]** = conception ; **[ouvert]** = décision ou vérification qui manque ; **[H]** = estimation heuristique. **Aucun essai n'a été exécuté** pour ce document (les dépendances ne sont pas installées dans cette session ; la fiche n'exigeait pas d'exécution). Tout constat de comportement est donc [lu] ou [déduit], jamais [V].
 
 ---
@@ -238,3 +240,4 @@ La fiche impose une relecture. Voici ce que j'ai cherché et ce que j'ai trouvé
 ## 10. Journal
 
 - 2026-10-27 — Lecture (CLAUDE.md, fiche, passe complète, COLLABORATION.md, sync-documents.md T0/T0n/T0j/T0m/T6r, module `sync`, `authority.ts`, `conflicts.ts`, modules `meetings`/`baselines`/`phases`, ANOMALIES QA-07-12, REP-IMP/`journalUnder`). Aucun essai exécuté. Conception écrite, relecture adversariale faite, document poussé sur `claude/collab-0-conflits`.
+- 2026-10-27 — **S4 exécutée** (COLLAB-S4-PREUVE, base `0b72e92`) : `sh tests/qualite/avec-trousseau.sh equipe-deux-instances` passé deux fois, 3 essais réussis chaque fois (dont QA-13, échec attendu). A3 (« Saisir ») et A2, A6 (« Prendre acte ») convergent ; A2 champs différents et RV1 sans conflit ; A5 : numéro, libellé et instantané identiques sur A et B (`captured_at` non comparé, L4). Écarts : message de la carte à clé brute (QA-13) ; compte du rôle affiché « un compte de l'espace » pour un compte sans droit de liste (QA-14 proposée). Limite : Linux, une seule machine.
