@@ -32,9 +32,20 @@ Preuve : essais écrits d'abord et constatés rouges ; `npm run typecheck` des d
 
 2026-10-27 — Fiche écrite par ORCH (moment A/B) d'après AP-0-PLAN et le retour de T1a.
 
+2026-10-27 — T1b démarrée sur `0e37fac66122a397e55543387a7a279b444d0873` (tête de `claude/scr-integration` et de `origin/claude/ap-t1b-moteur` au démarrage ; dépôt propre). Lus : fiche, plan AP, fiche T1a, `context-pack.ts`, `answer.ts`, `ask-service.ts`, `contexts/*`, `RunLedger`, `consent.ts`, `assistant-echo.ts`, `assistant-server.ts`.
+
+2026-10-27 — A1 : aucun port existant entre modules ne donne « le compte lit chaque élément vivant d'un type » (`accessService` n'est importé que par `sync-server/authority.ts`, la frontière interdit l'import d'un module par un autre ; aucune méthode d'API ne le rend). `readsEveryLiveItemOfType` **non ajoutée** (`access/service.ts` intact). Lecture entière déduite des permissions effectives (voir « Demandes au coordinateur » 1).
+
+2026-10-27 — Essais écrits d'abord : `providers-project-ask.test.ts` (20) et `providers-simulated-ask.test.ts` (11) constatés rouges (29 échecs sur 31, tous sur le bouchon `UNSUPPORTED`), puis moteur construit (`ask-service.ts`, `contexts/project.ts`, `contexts/types.ts`), vert.
+
+2026-10-27 — Relecture adversariale de mon diff (fuite d'un type non lisible, envoi sans accord, double envoi, clé dans une trace, réponse rendue à un autre compte, compte supprimé pendant l'envoi) : un écart corrigé (`preview.size` = longueur du corps envoyé, comme la trace). Vérifié : typecheck des deux projets, lint des frontières et des chevauchements, `vitest run providers access capture-declarations connectors` (106 fichiers, 1130 essais réussis, 54 ignorés), e2e `providers.spec.ts` et `providers-meeting-source.spec.ts` après `node scripts/build.mjs`, deux passes réussies.
+
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+1. **A1 — lecture publique « le compte lit chaque élément vivant d'un type »** (zone IDENTITE, non faite). Constat [V] : aucun port existant. `readsAllLiveItems` est `private` (`access/service.ts`), `accessService(session)` n'est importé que par `sync-server/authority.ts` (exception de couche, pas un port de module), `scripts/check-boundaries.mjs` interdit à `providers` d'importer `access`, et `ModuleContext` n'expose aucun port d'accès. Je n'ai donc rien ajouté. **Repli construit** : `contexts/project.ts` lit `access.myPermissions({ projectId })` (toujours permise) et ne tient un type pour « lu en entier » que si la capacité `items.get` est accordée sans règle, ou si une permission sans règle a pour portée ce type (comparaison du texte `scopeText` rendu par le noyau) ; tout autre cas → `readEntire: false`. C'est une inférence sur du texte, **conservatrice** (faux négatifs possibles, jamais voulu : faux positif). Besoin : `AccessService.readsEveryLiveItemOfType(account, projectId, typeKey): boolean` (vrai hors équipe, sinon décision `items.get` de chaque objet vivant du type) exposé à `providers` par un port de `ModuleContext` (`src/backend/modules/types.ts`, hors de ma mission) ; `project.ts` n'aurait plus qu'à l'appeler.
+2. **`tests/unit/providers-secret-confinement.test.ts`** (hors fichiers attribués) : le témoin « FP-1 » remplace la ligne exacte `  askPreview(_p: AskInput): Promise<AskPreview> {` de `ask-service.ts`. Pour ne pas casser cet essai, la ligne est conservée (`askPreview(_p)` délègue à un membre privé `#askPreview`). Si le témoin est réécrit pour ne plus dépendre du texte du bouchon, `ask-service.ts` pourra reprendre une signature ordinaire.
+3. **Registre** (`REGISTRE_RESPONSABILITES.md`, ligne `AP-T1B-MOTEUR`) et `docs/STATUS.md` : non modifiés (hors fichiers attribués). Statut à inscrire par la coordination : « intégré (Linux), serveur simulé » pour UC-41 partiel (critère serveur de J1), jamais « vérifié ».
+4. **Constat de conception** : une demande réussie n'écrit pas d'événement d'historique (seule la trace `provider_runs`) ; `RunLedger` n'expose que `recordFailedRun` pour l'historique (échecs). Si le propriétaire veut un événement par demande réussie, il faut une méthode du registre (`service.ts`, hors mission).
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 

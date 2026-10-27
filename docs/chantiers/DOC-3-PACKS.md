@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/doc-3-packs` (depuis `claude/scr-integration`, tête réelle au démarrage ; **cite le SHA exact vérifié**)
 - **UC** : UC-42, UC-13 (packs de publication)
-- **État** : lancé le 2026-10-27 par ORCH (vague 39, après DOC-0). Décisions D-47, D-49, D-51.
+- **État** : livré sur la branche le 2026-10-27 (base `20ffa89d52c4415d1420768672b6ca3584b80dff`, vérifiée = `origin/claude/scr-integration`) ; preuve et limites ci-dessous. Décisions D-47, D-49, D-51.
 - **Estimation** [H] : 3 à 6 $.
 
 ## Mission
@@ -31,10 +31,16 @@ Preuve : essais rouges d'abord ; `npm run typecheck` des deux projets ; lint des
 ## Journal
 
 2026-10-27 — Fiche écrite par ORCH (moment A/B) d'après la conception COLLAB-1-DOCUMENTS et le rapport des sondes DOC-0.
+2026-10-27 — Essais `packs-replication-deux-postes.test.ts` écrits d'abord : 6 sur 6 rouges (`packs.create` restait `local`).
+2026-10-27 — `packs.record` livré : `commit` (geste local, journalise sous `packs.record` puis `applyRecord` à l'instant de l'opération), `record` (rejeu), `applyRecord` (chemin unique, idempotent à contenu égal, refus « existe déjà dans l’espace » sinon), `replication` du module, `summary` ajouté au contrat `packs.record`, `PACK_RECORD_METHODS_PENDING` vide, classement `recovery-fields.ts`, texte de `REPLAY_ONLY_METHODS` rendu neutre (une fois).
+2026-10-27 — Vert : 6 essais nouveaux, `packs*`, inventaire, déclarations, accès, contrats, sondes ; typecheck des deux projets ; frontières ; e2e `packs.spec.ts` (2 passes).
 
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+- **Dossier de récupération du pack perdant (limite)** : `recovery.ts` ne verse que les entrées `create` d'objets à identifiant créé ; un pack n'en crée pas. `packs.record` est classée `whole(['content'])` : le **contenu** du pack du perdant est versé (au réalignement), mais clé, version et nom restent au journal (`sync_ops.params`). Pour les verser, `enteredValues` devrait accepter plusieurs champs `whole` (ou un `create` sans identifiant créé) : demande à K (`sync/recovery-fields.ts` hors lignes `packs.*`).
+- **Deux échecs préexistants** (identiques sans mes changements) : `sync-dossier-recuperation.test.ts` (13 bis) et (20 bis), réunions (`meetings.updateNotes`, `meetings.updateAgendaPoint`) : à confier à la zone des réunions / K.
+- **Concordance** : deux postes qui importent le **même** fichier hors ligne donnent des lignes de même empreinte mais `added_at`/`added_by` propres à chaque poste ; le point garde la première (idempotent, aucun refus voulu), l'autre poste garde la sienne : écart de ces deux colonnes seulement, à traiter par K (réalignement) si on veut l'effacer.
+- **Pack installé par une extension** (`extensions.install` appelle `packs.import` en imbriqué) : reste local, comme avant (opération de premier niveau à chemin local). À décider si l'installation d'extension doit un jour partager ses packs.
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 

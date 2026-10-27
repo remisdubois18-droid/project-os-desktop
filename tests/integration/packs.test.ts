@@ -305,6 +305,7 @@ describe('portée de la table des packs (R-48, lot L0 de K)', () => {
     const report = checkTableScopes([packsModule], columnsOf);
     expect(report).toEqual({ problems: [], unscoped: [] });
     expect(checkTableScopes(BACKEND_MODULES, columnsOf).problems.filter((x) => x.module === 'packs')).toEqual([]);
-    expect(packsModule.replication).toBeUndefined();
+    // DOC-3 : la capture est désormais déclarée (`packs.create` et `packs.import` journalisées sous `packs.record`).
+    expect(packsModule.replication).toMatchObject({ replicatedTables: ['packs_versions'] });
   });
 });

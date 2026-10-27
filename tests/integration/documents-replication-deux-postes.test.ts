@@ -520,14 +520,14 @@ describe('DOC-1a — version concurrente refusée avec reprise (D-51, §3.5)', (
 /* ================================================================================ Appel direct, poste ancien */
 
 describe('DOC-1a — méthodes de rejeu seul et poste ancien', () => {
-  it('un appel direct à documents.recordVersion / recordCreation est refusé FORBIDDEN, sans parler d’« import »', async () => {
+  it('un appel direct à documents.recordVersion / recordCreation est refusé FORBIDDEN, sans parler de l’aperçu d’un import', async () => {
     const { a, projectId } = await montage();
     for (const method of ['documents.recordCreation', 'documents.recordVersion'] as const) {
       const res = await a.invoke(method, method === 'documents.recordVersion' ? { projectId, documentId: 'x'.repeat(26), baseVersionId: null, versions: [], fileRefs: [] } : {});
       expect(res.ok).toBe(false);
       if (!res.ok && res.error.code !== 'VALIDATION') {
         expect(res.error.code).toBe('FORBIDDEN');
-        expect(res.error.message).not.toContain('import');
+        expect(res.error.message).not.toContain('confirmez l’aperçu de l’import');
       }
     }
   });
