@@ -22,3 +22,9 @@
 .providers-details summary { cursor: pointer; }
 @media (max-width: 900px) { .providers-row { grid-template-columns: minmax(0, 1fr); } }
 .providers-panel-title { margin: 0; font-size: 1rem; }
+.providers-assistant-choices { border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 14px; margin: 0; display: grid; gap: 10px; }
+.providers-assistant-choices legend { font-weight: 600; padding: 0 4px; }
+.providers-assistant-choice { display: grid; gap: 4px; }
+.providers-assistant-choice p { margin: 2px 0; }
+.providers-assistant-choice ul { margin: 2px 0; padding-left: 18px; }
+.providers-assistant-choice input:focus-visible { outline: 2px solid var(--focus, currentColor); outline-offset: 2px; }
