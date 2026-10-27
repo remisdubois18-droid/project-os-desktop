@@ -28,6 +28,7 @@ Pour chacun des fichiers `tests/e2e/[a-l]*.spec.ts`, un par un : `node scripts/r
 ## Journal
 
 2026-10-27 — Fiche écrite par ORCH (moment A/B).
+2026-10-27 — V11b1 : préparation OK (OneNote, Access, build, Electron à la 2e tentative) ; passe A–L sur 8f6bfc2 : 62 fichiers, 85 passés, 3 ignorés, 0 échec. Rapport : docs/revue/VERIFICATION_V11B1_2026-10-27.md.
 
 ## Demandes au coordinateur
 
