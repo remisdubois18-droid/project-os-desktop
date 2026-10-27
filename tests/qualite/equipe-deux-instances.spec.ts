@@ -15,7 +15,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { BOOT, api, apiRaw, createWorkspace, launchAvecCoffre, nav, sandbox, startPoint } from './aides';
+import { BOOT, anomalie, api, apiRaw, createWorkspace, equipeDeuxPostes, launchAvecCoffre, nav, sandbox, startPoint } from './aides';
+import type { MethodDefinition } from '../../src/core/contracts/method';
+import { phasesMethod } from '../../src/core/methods/builtin';
 
 /** « Synchroniser maintenant » depuis l'écran du point ; rend le message affiché. */
 async function syncUi(page: Page): Promise<string> {
@@ -163,4 +165,184 @@ test('deux instances et un point réel : inscription, envoi, réception, concurr
     await B.close();
     await point?.stop();
   }
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// COLLAB-S4-PREUVE (UC-42, UC-09, UC-19) — les cinq conflits à deux postes (A2, A3, A5, A6, RV1) sur l'application
+// assemblée : deux instances Electron, un point séparé, trousseau réel. Les écritures concurrentes passent par le pont ;
+// l'arbitrage passe par l'écran « Point de synchronisation » (section « Conflits de synchronisation »).
+// ---------------------------------------------------------------------------------------------------------------------
+
+function methodeARolesS4(): MethodDefinition {
+  const d = structuredClone(phasesMethod);
+  return {
+    ...d,
+    key: 'qualite.conflits',
+    version: '1.0.0',
+    name: 'Méthode à rôles (essai S4)',
+    projectRoles: [
+      { key: 'chef', label: 'Chef de projet' },
+      { key: 'sponsor', label: 'Sponsor' },
+    ],
+  };
+}
+
+type Run = { ok: boolean; sent: number; received: number; refused: number; receivedFailed: number };
+type Carte = { id: string; kind: string; state: string; fields: { key: string; base: unknown; mine: unknown; theirs: unknown }[]; choices: string[] };
+type Ref = { number: number; label: string; snapshot: unknown; captured_at?: unknown; capturedAt?: unknown };
+
+test('S4 conflits à deux postes : même note, même point, référence de base, rôle et compte — carte lisible, arbitrage, convergence', async ({}, testInfo) => {
+  test.setTimeout(420_000);
+  await equipeDeuxPostes({ methode: { key: 'qualite.conflits', version: '1.0.0', definition: methodeARolesS4() } }, async ({ pa, pb, project, camille, lou }) => {
+    const sync = (p: Page) => api<Run>(p, 'sync.syncNow', undefined);
+    const conflits = async (p: Page) => (await api<Carte[]>(p, 'sync.conflicts', {})).filter((c) => c.state === 'open');
+    const capture = async (p: Page, nom: string) => {
+      await nav(p).getByRole('button', { name: 'Point de synchronisation', exact: true }).click();
+      await expect(p.getByTestId('sync-conflict').first()).toBeVisible();
+      const chemin = testInfo.outputPath(`${nom}.png`);
+      await p.getByTestId('sync-conflict').first().screenshot({ path: chemin });
+      console.log(`Capture : ${chemin}`);
+    };
+    /** Arbitrage par l'écran : carte unique, texte attendu dans la carte, jamais d'identifiant brut. */
+    const arbitrer = async (p: Page, nom: string, attendu: RegExp[], bouton: string | RegExp, saisie?: { libelle: string; valeur: string }) => {
+      await capture(p, nom);
+      const carte = p.getByTestId('sync-conflict');
+      await expect(carte).toHaveCount(1);
+      const texte = (await carte.innerText()).replace(/\s+/g, ' ');
+      console.log(`Carte ${nom} : ${texte}`);
+      for (const re of attendu) expect(texte).toMatch(re);
+      // Tableau des valeurs et nom de l'objet : jamais d'identifiant ni de clé brute (le paragraphe de message du point
+      // est contrôlé à part : QA-13).
+      const lisible = (await carte.getByRole('table', { name: 'Valeurs en conflit' }).innerText()) + ' ' + (await carte.getByTestId('sync-conflict-entity').innerText());
+      expect(lisible).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-|\bagenda\.|\broles\.|generalNotes|accountId/i);
+      await carte.getByRole('button', { name: bouton }).click();
+      if (saisie) {
+        await carte.getByLabel(saisie.libelle).fill(saisie.valeur);
+        await carte.getByRole('button', { name: 'Enregistrer et envoyer la valeur choisie' }).click();
+      }
+      await expect(p.getByTestId('sync-conflict')).toHaveCount(0);
+    };
+    const converger = async () => {
+      await sync(pb);
+      await sync(pa);
+      await sync(pb);
+    };
+
+    // 0. Réunion d'Alpha avec deux points d'ordre du jour, synchronisée sur les deux postes.
+    const reunion = (await api<{ meeting: { id: string } }>(pa, 'meetings.schedule', { projectId: project.id, title: 'Comité S4', date: '2026-11-09' })).meeting.id;
+    const point1 = await api<{ id: string }>(pa, 'meetings.addAgendaPoint', { meetingId: reunion, title: 'Charge de Claire' });
+    const point2 = await api<{ id: string }>(pa, 'meetings.addAgendaPoint', { meetingId: reunion, title: 'Budget' });
+    await sync(pa);
+    expect(await sync(pb)).toMatchObject({ ok: true, receivedFailed: 0 });
+    const lire = (p: Page) => api<{ generalNotes?: string; agenda: { id: string; title: string; notes?: string }[] }>(p, 'meetings.get', { meetingId: reunion });
+
+    // 1. A3 — même note générale : A écrit et synchronise, B (qui n'a pas tiré) écrit autre chose.
+    await api(pa, 'meetings.updateNotes', { meetingId: reunion, generalNotes: 'Séance de Camille' });
+    await sync(pa);
+    await api(pb, 'meetings.updateNotes', { meetingId: reunion, generalNotes: 'Séance de Lou' });
+    const r3 = await sync(pb);
+    console.log('A3 B →', JSON.stringify(r3));
+    expect(r3).toMatchObject({ ok: true, refused: 1 });
+    expect((await lire(pb)).generalNotes).toBe('Séance de Camille'); // aligné sur le point ; la saisie de Lou reste dans la carte
+    await arbitrer(pb, 'a3-notes', [/notes de la réunion/, /Séance de Lou/, /Séance de Camille/], /Saisir/, { libelle: 'Valeur choisie pour notes de la réunion', valeur: 'Séance arbitrée' });
+    await converger();
+    expect((await lire(pa)).generalNotes).toBe('Séance arbitrée');
+    expect((await lire(pb)).generalNotes).toBe('Séance arbitrée');
+    expect(await conflits(pa)).toEqual([]);
+    expect(await conflits(pb)).toEqual([]);
+
+    // 2. A2 — champs différents du même point : aucun conflit, les deux saisies conservées.
+    await api(pa, 'meetings.updateAgendaPoint', { id: point1.id, title: 'Charge de Claire (A)' });
+    await sync(pa);
+    await api(pb, 'meetings.updateAgendaPoint', { id: point1.id, notes: 'Notes de Lou' });
+    expect(await sync(pb)).toMatchObject({ ok: true, refused: 0 });
+    await converger();
+    for (const p of [pa, pb]) expect((await lire(p)).agenda.find((x) => x.id === point1.id)).toMatchObject({ title: 'Charge de Claire (A)', notes: 'Notes de Lou' });
+    expect(await conflits(pb)).toEqual([]);
+
+    // 2 bis. A2 — même champ du même point : conflit, « Prendre acte », convergence.
+    await api(pa, 'meetings.updateAgendaPoint', { id: point2.id, notes: 'Budget vu par Camille' });
+    await sync(pa);
+    await api(pb, 'meetings.updateAgendaPoint', { id: point2.id, notes: 'Budget vu par Lou' });
+    expect(await sync(pb)).toMatchObject({ ok: true, refused: 1 });
+    await arbitrer(pb, 'a2-point', [/notes du point « Budget »/, /Budget vu par Lou/, /Budget vu par Camille/], /Prendre acte/);
+    await converger();
+    for (const p of [pa, pb]) expect((await lire(p)).agenda.find((x) => x.id === point2.id)?.notes).toBe('Budget vu par Camille');
+
+    // 3. A6 — même personne, compte différent : conflit lisible (noms de comptes), convergence.
+    await api(pa, 'phases.assignRole', { projectId: project.id, roleKey: 'chef', person: 'Claire' });
+    await sync(pa);
+    await sync(pb);
+    await api(pa, 'phases.assignRole', { projectId: project.id, roleKey: 'chef', person: 'Claire', accountId: camille.id });
+    await sync(pa);
+    await api(pb, 'phases.assignRole', { projectId: project.id, roleKey: 'chef', person: 'Claire', accountId: lou.id });
+    expect(await sync(pb)).toMatchObject({ ok: true, refused: 1 });
+    // Constat (QA-14) : Lou n'a pas la liste des comptes → la carte dit « un compte de l'espace » des deux côtés (lisible,
+    // jamais un identifiant, mais les deux comptes ne se distinguent pas).
+    console.log('access.accounts sur B (Lou) :', JSON.stringify(await apiRaw(pb, 'access.accounts', undefined)).slice(0, 160));
+    await arbitrer(pb, 'a6-role', [/compte associé au rôle « chef »/, /un compte de l’espace/], /Prendre acte/);
+    await converger();
+    type Vue = { roles?: { key: string; person: string | null; accountId: string | null }[] };
+    for (const p of [pa, pb]) expect((await api<Vue>(p, 'phases.overview', { projectId: project.id })).roles?.find((r) => r.key === 'chef')).toMatchObject({ person: 'Claire', accountId: camille.id });
+
+    // 4. RV1 — A nomme un rôle, B un autre : aucun conflit, mêmes rôles partout.
+    await api(pa, 'phases.assignRole', { projectId: project.id, roleKey: 'chef', person: 'Claire', accountId: camille.id });
+    await api(pa, 'phases.assignRole', { projectId: project.id, roleKey: 'sponsor', person: 'Dominique' });
+    await sync(pa);
+    await api(pb, 'phases.assignRole', { projectId: project.id, roleKey: 'chef', person: 'Claire', accountId: camille.id });
+    expect(await sync(pb)).toMatchObject({ ok: true, refused: 0 });
+    await converger();
+    expect(await conflits(pb)).toEqual([]);
+    const rolesA = (await api<Vue>(pa, 'phases.overview', { projectId: project.id })).roles;
+    expect((await api<Vue>(pb, 'phases.overview', { projectId: project.id })).roles).toEqual(rolesA);
+
+    // 5. A5 — référence capturée sur A pendant qu'un jalon est planifié sur B : même référence partout.
+    await api(pa, 'baselines.capture', { projectId: project.id, label: 'Référence S4' });
+    await sync(pa);
+    await api(pb, 'phases.plan', { projectId: project.id, phaseKey: 'cadrage', plannedEnd: '2026-12-16' });
+    expect(await sync(pb)).toMatchObject({ ok: true, refused: 0, receivedFailed: 0 });
+    await converger();
+    // Le contenu de l'instantané n'est lu que par `baselines.compare` : jalons et budget « de la référence », objets
+    // ajoutés/retirés/changés. `capturedAt` est exclu (L4 de la conception : l'heure peut différer d'une milliseconde).
+    const vue = async (p: Page) => {
+      const liste = await api<Ref[]>(p, 'baselines.list', { projectId: project.id });
+      return Promise.all(
+        liste.map(async (b) => {
+          const c = await api<{ baseline: Ref & { itemCount: number }; milestones: unknown; milestonesCaptured: boolean; budget: unknown; added: unknown; removed: unknown; changed: unknown }>(p, 'baselines.compare', { projectId: project.id, baselineId: (b as Ref & { id: string }).id });
+          return { number: c.baseline.number, label: c.baseline.label, itemCount: c.baseline.itemCount, milestonesCaptured: c.milestonesCaptured, milestones: c.milestones, budget: c.budget, added: c.added, removed: c.removed, changed: c.changed };
+        }),
+      );
+    };
+    const refA = await vue(pa);
+    const refB = await vue(pb);
+    console.log('Références A :', JSON.stringify(refA));
+    console.log('Références B égales à A (numéro, libellé, instantané) :', JSON.stringify(refA) === JSON.stringify(refB));
+    expect(refA.length).toBeGreaterThan(0);
+    expect(refB).toEqual(refA);
+    // L'auteur (A) n'avait pas vu la date de B : la référence ne la contient pas, partout.
+    expect(JSON.stringify(refA)).toContain('"baseline":null');
+    expect(await conflits(pa)).toEqual([]);
+    expect(await conflits(pb)).toEqual([]);
+  });
+});
+
+// QA-13 : le message du point, affiché sous le titre de la carte, cite la clé brute (« agenda.<identifiant>.notes »,
+// « generalNotes ») alors que le tableau est lisible. Code du point (`authority.ts`, message de refus), hors périmètre S4.
+test('QA-13 le message d’un conflit de note de réunion ne cite ni clé brute ni identifiant', async () => {
+  anomalie('QA-13', 'le message du point cite la clé brute du champ (generalNotes, agenda.<identifiant>.notes)');
+  test.setTimeout(300_000);
+  await equipeDeuxPostes({}, async ({ pa, pb, project }) => {
+    const reunion = (await api<{ meeting: { id: string } }>(pa, 'meetings.schedule', { projectId: project.id, title: 'Comité QA-13', date: '2026-11-09' })).meeting.id;
+    const point = await api<{ id: string }>(pa, 'meetings.addAgendaPoint', { meetingId: reunion, title: 'Budget' });
+    await api(pa, 'sync.syncNow', undefined);
+    await api(pb, 'sync.syncNow', undefined);
+    await api(pa, 'meetings.updateAgendaPoint', { id: point.id, notes: 'Notes de Camille' });
+    await api(pa, 'sync.syncNow', undefined);
+    await api(pb, 'meetings.updateAgendaPoint', { id: point.id, notes: 'Notes de Lou' });
+    await api(pb, 'sync.syncNow', undefined);
+    await nav(pb).getByRole('button', { name: 'Point de synchronisation', exact: true }).click();
+    const message = (await pb.getByTestId('sync-conflict').innerText()).replace(/\s+/g, ' ');
+    console.log('QA-13 message :', message.slice(0, 200));
+    expect(message).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-|\bagenda\./i);
+  });
 });
