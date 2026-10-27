@@ -95,6 +95,8 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   'projects.unarchive': none(),
   'projects.revertMigration': none(),
   'baselines.capture': create('label'),
+  // Journalisée sous `baselines.apply` (S3 de `COLLAB_CONFLITS`) : même libellé saisi, créé par l'opération ; l'instantané n'est pas saisi.
+  'baselines.apply': create('label'),
   'phases.decide': create('kind', 'comment', 'reserves'),
   // `core/phases.ts` : clé `phases.<phaseKey>.plannedEnd` (changement du projet, seule entité notifiée) ; majeur 1 de la
   // relecture de T1c (la clé par défaut `plannedEnd` n'était jamais écrite : la date saisie n'était jamais gardée).
