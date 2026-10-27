@@ -349,3 +349,15 @@ inexact).
   - **QA-12b** : à la synchronisation, B dit « 1 proposition(s) acceptée(s) ici, refusée(s) par le point : remise(s) en
     attente sur ce poste. » ; proposition « pending » sur A et sur B.
   - Marques retirées ; tests renommés « garde ». **QA-12 close.**
+
+## QA-13 — Conflit de note de réunion ou de rôle : le message de la carte cite la clé brute, identifiant du point compris (UC-42, UC-09)
+
+- **Commit testé** : `0b72e92` (tête de `claude/scr-integration` au départ de COLLAB-S4-PREUVE), Linux, deux instances et un point réel (trousseau).
+- **Étapes** : réunion avec un point d'ordre du jour « Budget », synchronisée sur A et B ; A écrit les notes du point, synchronise ; B (qui n'a pas tiré) écrit d'autres notes, synchronise ; écran « Point de synchronisation » de B.
+- **Attendu** : le paragraphe de message sous le titre de la carte parle en clair (comme le tableau en dessous : « notes du point « Budget » »).
+- **Obtenu** : « Conflit : agenda.<identifiant du point>.notes modifié(s) aussi sur un autre poste… » ; de même « Conflit : generalNotes modifié(s)… » (notes générales) et « Conflit : roles.chef.accountId modifié(s)… » (compte d'un rôle). Le tableau « Valeurs en conflit » et la ligne de l'objet sont lisibles.
+- **Constat voisin (non testé, QA-14 proposée)** : pour le compte associé à un rôle, un compte sans la permission « Lister les comptes » (Lou, responsable du projet) voit « un compte de l'espace » des deux côtés : lisible, jamais un identifiant, mais les deux comptes ne se distinguent pas ; la ligne de l'objet dit « attribué à Claire (au lieu de Claire) ».
+- **Preuve** : `tests/qualite/equipe-deux-instances.spec.ts`, test « QA-13 … » (`QA_PREUVE=1 sh tests/qualite/avec-trousseau.sh equipe-deux-instances -g QA-13` : échec réel lu, message cité ci-dessus).
+- **Responsable selon le registre** : `UC42.conflits-c4` → K (`sync-server/authority.ts:2551`, message de refus ; texte repris par `sync/service.ts`) — à confirmer par la coordination (non modifié par ce chantier).
+- **Gravité** : mineure (résultat visible et récupérable, texte technique).
+- **Anomalies QA closes par S4** : aucune des cinq (A2, A3, A5, A6, RV1) ne figurait au registre ; leur preuve exécutée est dans le test « S4 conflits à deux postes … » du même fichier.
