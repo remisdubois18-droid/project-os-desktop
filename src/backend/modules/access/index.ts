@@ -16,7 +16,7 @@ import type { SecretStore } from '../../app/secrets';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
 import { accessMigrations } from './migrations';
-import { AccessService, ACCESS_RULES, type CodeRequirementMode } from './service';
+import { AccessService, ACCESS_RULES, INVITATION_EVENT_KIND, type CodeRequirementMode } from './service';
 import { ACCESS_GROUPS, ACCESS_PRESETS, catalogEntries } from '../../../core/access';
 
 /**
@@ -32,7 +32,7 @@ export const accessService = (s: WorkspaceSession, secrets?: SecretStore, codeRe
 };
 
 /** Appels exemptés de la garde par compte attendu : ils relisent ou changent le compte courant de l'écran. */
-const ACCOUNT_REFRESH_METHODS: ReadonlySet<string> = new Set(['access.status', 'access.myPermissions', 'access.selectAccount', 'access.leaveAccount']);
+const ACCOUNT_REFRESH_METHODS: ReadonlySet<string> = new Set(['access.status', 'access.myPermissions', 'access.selectAccount', 'access.leaveAccount', 'access.claimAccount']);
 
 function createAccessHandlers(ctx: ModuleContext): Handlers<keyof AccessApi & string> {
   // Décision des écritures de service (point 4 de la mission 3 ; D3-3, EC-44) : installée par ce seul module ; en mode
@@ -57,6 +57,20 @@ function createAccessHandlers(ctx: ModuleContext): Handlers<keyof AccessApi & st
     'access.setAccountCode': (p) => svc().setAccountCode(profile(), p),
     'access.clearAccountCode': (p) => svc().clearAccountCode(profile(), p),
     'access.setStationPolicy': (p) => svc().setStationPolicy(profile(), p),
+    'access.issueInvitation': (p) => svc().issueInvitation(profile(), p),
+    'access.revokeInvitation': (p) => svc().revokeInvitation(profile(), p),
+    'access.claimAccount': async (p) => {
+      // D-G : le titulaire du jeton du point **confirmé** (nœud du coffre, `sync.node`) prend son compte sans invitation.
+      // Toute autre situation (point absent, titulaire inconnu, lecture impossible) : l'invitation est exigée.
+      let holder: string | null = null;
+      try {
+        const node = await ctx.app.call('sync.node');
+        holder = node.state === 'registered' ? (node.tokenAccountId ?? null) : null;
+      } catch {
+        holder = null;
+      }
+      return svc().claimAccount(profile(), p, holder);
+    },
     'access.catalog': () => ({ capabilities: catalogEntries(ACCESS_RULES), groups: ACCESS_GROUPS }),
     'access.presets': () => ACCESS_PRESETS.map((p) => structuredClone(p)),
     'access.accounts': () => svc().accounts(),
@@ -107,7 +121,14 @@ export const accessModule: BackendModule = {
       'access.setAccountCode',
       'access.clearAccountCode',
       'access.setStationPolicy',
+      // Invitation (UC-36 / UC-42, D-52 O2) : propre au poste (empreinte au coffre du poste, repère dans ses réglages).
+      'access.issueInvitation',
+      'access.revokeInvitation',
+      'access.claimAccount',
     ],
+    // Journal de l'invitation : propre au poste, jamais compté dans la concordance avec le point (l'invitation ne traverse
+    // ni la jonction ni une restauration).
+    stationEventKinds: [INVITATION_EVENT_KIND],
   },
   /**
    * Portées (R-48, lot L0) : toutes d'espace, mêmes droits partout ; une attribution de projet reste d'espace (sa ligne

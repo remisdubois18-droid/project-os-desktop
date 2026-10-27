@@ -30,7 +30,7 @@ beforeEach(() => clearJoinPending());
 describe('étape finale de la jonction', () => {
   it('titre et texte du code oublié exacts (§2.5)', () => {
     expect(JOIN_FINISH_TITLE).toBe('Choisir mon compte et définir mon code');
-    expect(FORGOTTEN_CODE_JOIN).toBe('Code oublié ? Demandez à un administrateur de l’espace de le réinitialiser (Membres et rôles, onglet Comptes, « Code… »). Vous en définirez un nouveau.');
+    expect(FORGOTTEN_CODE_JOIN).toBe('Code oublié ? Demandez une nouvelle invitation à un administrateur de l’espace : il retire d’abord votre code puis vous remet une invitation (Membres et rôles, onglet Comptes, « Inviter… »). Vous choisirez alors un nouveau code.');
   });
   it('affichée seulement après une jonction, en équipe, sans compte choisi', () => {
     const team = { team: true, currentAccount: null, selectableAccounts: accounts };

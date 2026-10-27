@@ -155,12 +155,13 @@ describe('code local d’un compte (CH-96, SEC-B-15)', () => {
     // Bob n'a pas de code : « setup-required » — une invitation, pas un blocage ; rien n'a changé.
     await codeErr(app.call('access.selectAccount', { accountId: bob.id }), 'setup-required');
     expect(((await app.call('access.status')) as AccessStatus).currentAccount?.id).toBe(ownerId);
-    // Il pose son code puis se sélectionne avec.
-    await app.call('access.setAccountCode', { accountId: bob.id, secret: 'pin-bob' });
-    await app.call('access.selectAccount', { accountId: bob.id, secret: 'pin-bob' });
-    // Le gestionnaire lui-même est invité (aucun passe-droit) ; il pose son code et rentre.
-    await codeErr(app.call('access.selectAccount', { accountId: ownerId }), 'setup-required');
+    // Fin du « premier arrivé » (C5, D-A) : poser le code d'un autre compte n'est plus libre sous l'exigence.
+    await codeErr(app.call('access.setAccountCode', { accountId: bob.id, secret: 'pin-bob' }), 'invitation-required');
+    // Le gestionnaire pose d'abord son propre code (compte courant : libre), invite Bob, qui choisit lui-même le sien.
     await app.call('access.setAccountCode', { accountId: ownerId, secret: 'pin-owner' });
+    const inv = (await app.call('access.issueInvitation', { accountId: bob.id, secret: 'pin-owner' })) as { invitation: string };
+    await app.call('access.claimAccount', { accountId: bob.id, invitationSecret: inv.invitation, secret: 'pin-bob' });
+    expect(((await app.call('access.status')) as AccessStatus).currentAccount?.id).toBe(bob.id);
     await app.call('access.selectAccount', { accountId: ownerId, secret: 'pin-owner' });
     // Exigence retirée en connaissance de cause (avertissement, raison, preuve du code) : un compte sans code se choisit
     // de nouveau librement ; les codes posés restent exigés.

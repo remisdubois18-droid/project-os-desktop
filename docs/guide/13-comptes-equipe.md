@@ -66,11 +66,56 @@ l’application). L’échec est inscrit au journal comme un refus.
 > déverrouillage (l’invite habituelle s’ouvre, puis l’action reprend) — l’application ne fait jamais semblant
 > « pas de code ». Sans coffre utilisable, poser un code est refusé explicitement (jamais en clair).
 >
-> **Code oublié** : il n’y a **pas de porte dérobée**. Un compte détenant « Modifier ou désactiver un compte »
-> peut retirer ou réinitialiser le code d’un autre compte (**Code…**, « Retirer sans connaître le code… » /
-> « Réinitialiser sans le code actuel ») — l’action est **tracée dans le journal**. Le titulaire lui-même change ou
-> retire son code en prouvant le code actuel. Sur un poste partagé, la première pose d’un code déclare le compte
-> comme étant le vôtre : posez le vôtre tôt.
+> **Code oublié** : il n’y a **pas de porte dérobée**. Un compte détenant « Modifier ou désactiver un compte » peut
+> **retirer** le code d’un autre compte (**Code…**, « Retirer sans connaître le code… ») — l’action est **tracée dans le
+> journal** — puis **inviter** la personne (voir « Inviter une personne » ci-dessous) : elle choisit elle-même un nouveau code.
+> Un administrateur ne **choisit plus** le code d’une autre personne et ne le connaît jamais (la réinitialisation « sans le
+> code actuel » n’existe plus). Le titulaire lui-même change ou retire son code en prouvant le code actuel. L’écran de
+> saisie du code le dit : « Demandez une nouvelle invitation à un administrateur de l’espace ».
+
+### Inviter une personne
+
+*Cas d’usage : UC-36, UC-42 — décisions D-52 (code d’invitation à usage unique) et D-53 (durée, longueur du code, jeton du point).*
+
+Sur un poste où un code est exigé, un compte **sans code** ne se prend plus « au premier arrivé » : la personne le prend avec
+une **invitation**, un code à usage unique que remet un administrateur.
+
+**Pour l’administrateur** (compte qui peut gérer les comptes), onglet **Comptes** :
+
+1. sur la ligne du compte sans code, **Inviter…** (ou, à la création d’un compte, la case **Remettre une invitation pour ce
+   poste** ; elle est décochée par défaut) ;
+2. choisir la **Durée de validité** — 3 jours par défaut, de 24 heures à 30 jours au plus — et saisir **Votre code** (il prouve
+   que c’est bien vous qui invitez) ;
+3. l’invitation s’affiche **une seule fois** : douze signes en trois groupes (`K7MQ-4XWD-9TNP`, sans les signes qu’on confond :
+   `0 O 1 I L`). **Copier** la place dans le presse-papiers (effacé à la fermeture). Remettez-la **en main propre ou par un
+   canal que vous maîtrisez**, puis cochez **J’ai remis le code** pour fermer ; sinon, **Annuler l’invitation**. Vous ne
+   connaîtrez jamais le code personnel de la personne.
+
+La ligne du compte dit où en est l’invitation, **sans jamais montrer le code** : « Sans code — invitation en attente jusqu’au
+… », « … expirée », « … annulée après trop d’essais », « … annulée », « … à réémettre (elle n’est plus utilisable sur cet
+ordinateur) ». **Réinviter…** remplace l’invitation en cours (l’ancienne ne vaut plus) ; **Annuler l’invitation** la retire.
+
+**Pour la personne invitée** : **Choisir mon compte**, son nom, puis **J’ai une invitation** (ou **Utiliser ce compte**, qui
+y mène). Elle saisit le **code d’invitation** (majuscules ou minuscules, tirets facultatifs) puis **choisit son code**, deux
+fois — **6 caractères au moins** — et prend le compte. Le code ne sert qu’une fois ; ce code personnel est conservé comme
+empreinte dans le coffre du poste, comme les autres.
+
+Règles à connaître :
+
+- **Cinq essais refusés** rendent l’invitation caduque (le compteur d’essais survit à un redémarrage) : il faut en émettre une
+  nouvelle. Une invitation **expire** à son échéance.
+- Une invitation ne vaut que **sur l’ordinateur où elle a été créée**. Elle ne suit ni « Rejoindre une équipe » ni une
+  sauvegarde restaurée : l’empreinte est dans le coffre du poste, pas dans l’archive ; après un coffre remplacé ou une
+  restauration, elle est « à réémettre ».
+- **Poste rejoint depuis le point** : la personne dont le jeton de compte est **confirmé par le point** reprend son compte
+  **sans invitation** à la fin de « Rejoindre une équipe » ; sans jeton confirmé, il faut une invitation.
+- Un poste **sans coffre utilisable** ne peut pas garder de code ni d’invitation : l’émission est refusée avec l’explication
+  (« choisissez un coffre dans Paramètres › Coffre »), ou l’exigence de code est retirée en connaissance de cause.
+- Un administrateur qui n’a **pas encore défini son code** et quitte son compte ne peut le reprendre que par l’invitation d’un
+  autre administrateur : définissez votre code d’abord (**Mon code…**).
+- L’émission, la réémission, l’annulation, la prise du compte et la caducité sont **inscrites au Journal de ce poste**, sans
+  aucune valeur (ni invitation, ni code) ; les refus y figurent comme refus.
+- Comme tout le contrôle local, l’invitation **n’empêche pas** d’ouvrir directement les fichiers de l’espace.
 
 ## Partager un projet : propriétaire, Lecture, Modification
 

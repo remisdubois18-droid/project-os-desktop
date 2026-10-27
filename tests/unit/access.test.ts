@@ -27,6 +27,7 @@ import {
   type CallTarget,
   type TargetLookup,
 } from '../../src/core/access';
+import { SECRET_PARAM } from '../../src/core/contracts/capture';
 
 const RULES = buildRules(API_MODULE_PARAMS);
 
@@ -150,7 +151,9 @@ describe('catalogue des capacités déduit des méthodes (RC-03)', () => {
     // permise » : ses trois méthodes sont d'administration et `anyAccount` n'est pas `always` (`tests/unit/partage-projet.test.ts`).
     // 68 (ap-T6, UC-41) : `providers.answers` et `providers.deleteAnswer` — réponses de l'assistant gardées sur ce poste,
     // réservées au compte choisi (jamais celle d'un autre compte) ; droits de lecture du projet relus à chaque appel.
-    expect(always.length).toBeLessThanOrEqual(68);
+    // 69 (UC-36 C5, D-52 O2) : `access.claimAccount` — prendre un compte sans code avec une invitation ; l'appelant n'a, par
+    // définition, aucun compte utilisable ; l'épreuve (valeur d'invitation, compteur persistant) est dans le service.
+    expect(always.length).toBeLessThanOrEqual(69);
     expect(always.map((r) => r.method).filter((m) => m.startsWith('access.') && /Share|Owner/.test(m))).toEqual([]);
     expect(always.map((r) => r.method)).toContain('shell.notifyDesktop');
     const recovery = always.filter((r) => r.method.startsWith('sync.recovery'));
@@ -177,6 +180,21 @@ describe('catalogue des capacités déduit des méthodes (RC-03)', () => {
     const policy = RULES.get('access.setStationPolicy')!;
     expect(policy.always).toMatch(/Renforcer l’exigence est libre/);
     expect(policy.always).toMatch(/retrait de l’exigence.*demande « Modifier ou désactiver un compte » et la preuve de son propre code/);
+    // UC-36 (C5, D-52 O2) : émettre et révoquer une invitation ne sont pas libres (droit de gérer les comptes) ; seule la prise
+    // du compte est « toujours permise » (appelant sans compte), et tout paramètre secret finit par `Secret` ou s'appelle `secret`.
+    for (const m of ['access.issueInvitation', 'access.revokeInvitation']) {
+      expect(RULES.get(m)!.status, m).not.toBe('always');
+      expect(RULES.get(m)!.nature, m).toBe('admin');
+      expect(RULES.get(m)!.group, m).toBe('access');
+    }
+    const claim = RULES.get('access.claimAccount')!;
+    expect(claim.status).toBe('always');
+    expect(claim.always).toMatch(/invitation/);
+    expect(claim.nature).toBe('write');
+    for (const m of ['access.issueInvitation', 'access.revokeInvitation', 'access.claimAccount']) {
+      const keys = Object.keys((API_PARAM_SCHEMAS[m as keyof typeof API_PARAM_SCHEMAS] as unknown as { shape: Record<string, unknown> }).shape);
+      for (const k of keys.filter((x) => x !== 'accountId' && x !== 'validityHours')) expect(SECRET_PARAM.test(k), `${m}.${k}`).toBe(true);
+    }
     expect(RULES.get('access.updateAccount')!.label).toBe('Modifier ou désactiver un compte');
     expect(RULES.get('access.updateAccount')!.status).not.toBe('always');
     expect(always.map((r) => r.method)).not.toContain('items.create');
