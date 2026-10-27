@@ -203,14 +203,23 @@ export class PhaseService {
       const label = role?.label ?? before!.label;
       if (person === null) delete assigned[params.roleKey];
       else assigned[params.roleKey] = { person, accountId: params.accountId ?? null, label };
-      if ((before?.person ?? null) === person && (before?.accountId ?? null) === (person ? (params.accountId ?? null) : null)) return;
-      this.s.db.run('UPDATE projects SET role_assignments = ? WHERE id = ?', Object.keys(assigned).length ? JSON.stringify(assigned) : null, project.id);
+      // Valeur effective du compte (aucun compte sans personne) : la sortie sans écriture et la clé de changement l'utilisent.
+      const accountBefore = before?.accountId ?? null;
+      const accountAfter = person ? (params.accountId ?? null) : null;
+      if ((before?.person ?? null) === person && accountBefore === accountAfter) return;
+      // Écriture canonique (revue RV1) : rôles triés, forme interne fixe — le texte ne dépend pas de l'ordre des rejeux.
+      const canonical = Object.fromEntries(Object.keys(assigned).sort().map((k) => [k, { person: assigned[k]!.person, accountId: assigned[k]!.accountId ?? null, label: assigned[k]!.label }]));
+      this.s.db.run('UPDATE projects SET role_assignments = ? WHERE id = ?', Object.keys(canonical).length ? JSON.stringify(canonical) : null, project.id);
       this.s.record({
         projectId: project.id,
         entityKind: 'project',
         entityId: project.id,
         action: 'role_assigned',
-        changes: [{ field: `roles.${params.roleKey}`, before: before?.person ?? null, after: person }],
+        changes: [
+          { field: `roles.${params.roleKey}`, before: before?.person ?? null, after: person },
+          // Compte associé (A6) : une clé de plus seulement s'il change ; la personne et le compte forment une paire.
+          ...(accountBefore !== accountAfter ? [{ field: `roles.${params.roleKey}.accountId`, before: accountBefore, after: accountAfter }] : []),
+        ],
         data: {
           roleKey: params.roleKey,
           summary: person === null ? `Rôle « ${label} » : attribution retirée${before ? ` (${before.person})` : ''}` : `Rôle « ${label} » attribué à ${person}${before ? ` (au lieu de ${before.person})` : ''}`,

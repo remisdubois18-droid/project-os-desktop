@@ -517,7 +517,11 @@ function servedValue(db: Db, entityKind: string, entityId: string, key: string):
       if (!row) return { found: true, value: null };
       if (key === 'name' || key === 'code' || key === 'description') return { found: true, value: row[key] };
       if (key.startsWith('fields.')) return { found: true, value: parseJson<Record<string, unknown>>(row.fields, {})[key.slice(7)] ?? null };
-      if (key.startsWith('roles.')) return { found: true, value: parseJson<Record<string, { person?: unknown }>>(row.role_assignments, {})[key.slice(6)]?.person ?? null };
+      if (key.startsWith('roles.')) {
+        const account = key.endsWith('.accountId');
+        const entry = parseJson<Record<string, { person?: unknown; accountId?: unknown }>>(row.role_assignments, {})[key.slice(6, account ? -'.accountId'.length : undefined)];
+        return { found: true, value: (account ? entry?.accountId : entry?.person) ?? null };
+      }
     }
   } catch {
     /* table ou colonne absente de la copie servie : comparaison avec la valeur du point */
