@@ -12,6 +12,11 @@ import { ClosurePanel } from './ClosurePanel';
 import { FormSections } from './FormSections';
 import { MigrationPanel } from './MigrationPanel';
 
+/** Choix d'un champ « Référence à un élément » : éléments du projet du type visé, libellé « référence — titre » (comme ItemEditor). */
+export function projectReferenceOptions(items: ProjectContext['items'], refType: string | undefined) {
+  return items.filter((i) => i.typeKey === refType).map((i) => ({ id: i.id, label: `${i.ref} — ${i.title}` }));
+}
+
 export function ProjectSheet({ project, method, ctx }: { project: Project; method: MethodVersionRecord; ctx: ProjectContext }) {
   const toast = useToast();
   const [name, setName] = useState(project.name);
@@ -81,7 +86,7 @@ export function ProjectSheet({ project, method, ctx }: { project: Project; metho
         renderField={(f) => (
           <div key={f.key} className={f.type === 'longtext' ? 'span-2' : ''}>
             <FormField label={f.label} htmlFor={`ps-f-${f.key}`} required={f.required} hint={f.description} error={issues.get(`fields.${f.key}`)}>
-              <FieldInput def={f} id={`ps-f-${f.key}`} value={fields[f.key]} onChange={(v) => setFields({ ...fields, [f.key]: v })} disabled={readOnly} />
+              <FieldInput def={f} id={`ps-f-${f.key}`} value={fields[f.key]} onChange={(v) => setFields({ ...fields, [f.key]: v })} disabled={readOnly} referenceOptions={projectReferenceOptions(ctx.items, f.refType)} />
             </FormField>
           </div>
         )}
