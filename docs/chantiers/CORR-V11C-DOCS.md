@@ -35,7 +35,13 @@ La revue V11c (OneNote, dossier partagé) a relevé :
 
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+- **Pilote `pilote-50-onenote.ts`** (hors attribution) : l'étape « document, aperçu, pertes, recherche » clique « Aperçu fidèle (PDF) » sur le `.one` ; le bouton est désormais désactivé (voulu), l'étape échoue en délai : retirer ce clic du script, ou le remplacer par la constatation « bouton désactivé + explication ». La capture `uc25-06-apercu-fidele-pdf` n'est donc plus produite.
+- **Défaut 18, mauvais dossier** (hors attribution) : le message « fichier attendu : 01a17c30-…/versions/v1-N-1 Note.docx » est écrit dans `src/backend/workspace/manager.ts:378` ; l'alerte est placée par la page d'accueil (invite du dossier), pas par `FolderSettings.tsx`. À reprendre avec le propriétaire de ces fichiers (nommer le document par son titre, placer l'alerte près du champ, replier « Message d'origine »).
+- **Colonne « Origine » étroite** (`documents.css`, hors attribution) : le texte passe encore à un mot par ligne (capture relue) ; élargir la colonne ou passer la note sous la version.
+
+- 2026-10-27 — Défaut 16 reproduit (`pilote-40-dossier`, `uc03-03` : « Restaurer » actif, aucune alerte visible). Essais écrits, rouges (7 échecs sur 8), puis verts (8/8).
+- 2026-10-27 — Corrigé : actions PDF désactivées avec explication pour un format non convertible (dont `.one`, `ExportPdfAction.tsx` : « Exporter en PDF… » avait la même condition que l'aperçu, donc le même défaut) ; refus du service sans nom interne (`conversions.ts`, `unsupportedPdfFormat`) ; alerte de restauration juste sous le champ du dossier, qui défile jusqu'à elle (`RestoreBackupDialog.tsx`, `DocumentsFolderField`) ; titre « Dossier des documents » sur une ligne (`FolderSettings.tsx`) ; origine « Texte des pages OneNote lu : N page(s)… » (`one.ts`) ; « Ouvrir pour modifier » d'un `.one` : info-bulle qui dit ce qu'il fait (il ouvre la copie de travail dans l'application du poste ; non désactivé : un éditeur du poste peut exister).
+- 2026-10-27 — Vérifié : pilotes 40 et 50 relancés, captures `uc03-03`, `uc25-01`, `uc02-01` relues (alerte visible dans la fenêtre, boutons PDF grisés avec phrase, titre sur une ligne) ; e2e `documents-dossier-poste-neuf`, `documents-dossier-accueil`, `documents-one` verts deux fois. Captures non committées.
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 

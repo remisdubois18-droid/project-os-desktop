@@ -84,13 +84,19 @@ export class PreviewStore {
   }
 }
 
+/** Refus d'un format que la conversion ne prend pas en charge : le format est nommé par son extension, jamais par le nom interne du fichier de la version. */
+export function unsupportedPdfFormat(what: string, fileName: string): PosError {
+  const extension = extname(fileName).toLowerCase();
+  return new PosError('UNSUPPORTED', `${what} : le format « ${extension || 'sans extension'} » n’est pas pris en charge par la conversion en PDF.`, { extension });
+}
+
 export async function exportPdf(ctx: ModuleContext, d: DocumentService, p: ApiParams<'documents.exportPdf'>): Promise<ApiResult<'documents.exportPdf'>> {
   const session = ctx.requireSession();
   // Destination : aide commune R-41 (jamais dans l'espace ; remplacement seulement s'il est confirmé ; dossier existant).
   const target = prepareExportTarget(p.targetPath, { workspaceDir: session.info.directory, overwrite: p.overwrite, what: 'Le fichier PDF exporté', example: 'C:\\Users\\vous\\Documents\\document.pdf' });
   const v = d.versionFile(p.documentId, p.versionId);
   const family = converterFamilyOf(v.fileName);
-  if (!family) throw new PosError('UNSUPPORTED', `${WHAT} : le format de « ${v.fileName} » n’est pas pris en charge par la conversion en PDF.`, { fileName: v.fileName });
+  if (!family) throw unsupportedPdfFormat(WHAT, v.fileName);
   const converter = await requireConverter(family, WHAT);
   const pdf = await convertFile(converter.path, v.path, 'pdf', WHAT);
   if (pdf.subarray(0, 5).toString('latin1') !== '%PDF-') throw new PosError('VALIDATION', `${WHAT} : le convertisseur a produit un fichier qui n’est pas un PDF ; il n’a pas été gardé.`);
@@ -104,7 +110,7 @@ export async function previewPdf(d: DocumentService, store: PreviewStore, p: Api
   const what = 'Aperçu fidèle';
   const v = d.versionFile(p.documentId, p.versionId);
   const family = converterFamilyOf(v.fileName);
-  if (!family) throw new PosError('UNSUPPORTED', `${what} : le format de « ${v.fileName} » n’est pas pris en charge par la conversion en PDF.`, { fileName: v.fileName });
+  if (!family) throw unsupportedPdfFormat(what, v.fileName);
   // Capacité de l'outil (D-SD-5) : un document plus gros reste accepté et intact ; son aperçu est dit indisponible avant
   // tout lancement du convertisseur.
   if ((regularFileSize(v.path) ?? 0) > READ_TOOL_MAX_BYTES) throw previewTooLarge(v.fileName);

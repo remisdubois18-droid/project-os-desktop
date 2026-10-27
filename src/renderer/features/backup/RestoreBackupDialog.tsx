@@ -5,7 +5,7 @@
  * « à l'identique » reste au choix (reprise d'un espace perdu, nouveau poste). Sauf si les documents sont dans le
  * dossier partagé de l'entreprise (P4G) : « à l'identique » est alors présélectionné et la copie refusée avant coup.
  */
-import { useEffect, useId, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import type { BackupInspection, RestoreResult } from '../../../core/contracts/api/backup';
 import { call, joinPath, toApiError, type ApiError } from '../../api/client';
 import { plural } from '../../components/text';
@@ -57,6 +57,37 @@ export function RestoreModeSection({ info, asCopy, name, onMode, onName }: { inf
         </FormField>
       )}
     </fieldset>
+  );
+}
+
+/** L'erreur est montrée en bas de la fenêtre, sauf quand le champ du dossier des documents la porte (sous la ligne de flottaison, elle passait inaperçue). */
+export const showsAlertAtBottom = (atDocumentsFolder: boolean): boolean => !atDocumentsFolder;
+
+/** Champ du dossier des documents partagé, suivi de l'alerte qui le concerne, qui défile jusqu'à l'écran quand elle apparaît. */
+export function DocumentsFolderField({ id, value, busy, error, onChange, onChoose }: { id: string; value: string; busy: boolean; error: ApiError | null; onChange: (v: string) => void; onChoose: () => void }) {
+  const alertRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (error) alertRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [error]);
+  return (
+    <>
+      <FormField
+        label="Dossier des documents partagé de l’entreprise"
+        htmlFor={id}
+        required
+        hint="Les documents de cet espace sont rangés dans un dossier partagé de l’entreprise, pas dans la sauvegarde. Indiquez où se trouve ce dossier sur ce poste (lecteur réseau ou dossier synchronisé) : il doit être joignable et vous devez pouvoir y écrire. Sans lui, la sauvegarde ne peut pas être restaurée sur ce poste."
+      >
+        <div className="input-row">
+          <input id={id} value={value} onChange={(e) => onChange(e.target.value)} required />
+          <Button onClick={onChoose} disabled={busy}>
+            Parcourir…
+          </Button>
+        </div>
+      </FormField>
+      <div ref={alertRef}>
+        <ErrorBanner error={error} title={error ? 'Restauration impossible' : undefined} />
+      </div>
+    </>
   );
 }
 
@@ -294,19 +325,7 @@ export function RestoreBackupDialog({ initialPath, onClose }: { initialPath?: st
               </div>
             </FormField>
             {needsDocumentsFolder && (
-              <FormField
-                label="Dossier des documents partagé de l’entreprise"
-                htmlFor={docsId}
-                required
-                hint="Les documents de cet espace sont rangés dans un dossier partagé de l’entreprise, pas dans la sauvegarde. Indiquez où se trouve ce dossier sur ce poste (lecteur réseau ou dossier synchronisé) : il doit être joignable et vous devez pouvoir y écrire. Sans lui, la sauvegarde ne peut pas être restaurée sur ce poste."
-              >
-                <div className="input-row">
-                  <input id={docsId} value={documentsFolder} onChange={(e) => setDocumentsFolder(e.target.value)} required />
-                  <Button onClick={() => void chooseDocumentsFolder()} disabled={!!busy}>
-                    Parcourir…
-                  </Button>
-                </div>
-              </FormField>
+              <DocumentsFolderField id={docsId} value={documentsFolder} busy={!!busy} error={error} onChange={setDocumentsFolder} onChoose={() => void chooseDocumentsFolder()} />
             )}
           </>
         )}
@@ -317,7 +336,7 @@ export function RestoreBackupDialog({ initialPath, onClose }: { initialPath?: st
           {cancelled}
         </p>
       )}
-      <ErrorBanner error={error} title={error ? 'Restauration impossible' : undefined} />
+      {showsAlertAtBottom(inspection !== null && needsDocumentsFolder) && <ErrorBanner error={error} title={error ? 'Restauration impossible' : undefined} />}
     </Modal>
   );
 }
