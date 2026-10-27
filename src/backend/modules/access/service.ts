@@ -275,7 +275,7 @@ const OBJECT_CONTENT_EVENTS = new Set([
     'minutes_edited',
     'minutes_published',
   ].map((a) => `meeting:meetings.${a}`),
-  ...['generated', 'new_version_after_validation', 'imported', 'version_imported', 'external_change', 'archived', 'unarchived'].map((a) => `document:documents.${a}`),
+  ...['generated', 'new_version_after_validation', 'imported', 'version_imported', 'external_change', 'archived', 'unarchived', 'version_displaced'].map((a) => `document:documents.${a}`),
 ]);
 
 /** Données d'un événement d'historique, telles que le filtrage les lit (objet JSON, sinon vide). */

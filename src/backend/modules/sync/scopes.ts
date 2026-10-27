@@ -369,7 +369,7 @@ export function objectFileDirsOf(modules: readonly BackendModule[]): ObjectFileD
       const other = declaredBy.get(d.dir);
       if (other) refuse(`dossier déjà déclaré par le module « ${other} »`);
       declaredBy.set(d.dir, m.id);
-      found.push({ table: d.table, idColumn: d.idColumn, dir: d.dir, module: m.id, segments });
+      found.push({ table: d.table, idColumn: d.idColumn, dir: d.dir, module: m.id, segments, ...(d.servedSubdir !== undefined ? { servedSubdir: d.servedSubdir } : {}) });
     }
   }
   return found.map((d) => ({

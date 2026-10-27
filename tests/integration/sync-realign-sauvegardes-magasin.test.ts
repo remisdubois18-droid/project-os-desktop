@@ -408,7 +408,7 @@ describe('réalignement : sauvegardes automatiques du poste et magasin des conte
   // réplicable, envoyé puis gardé. Le réalignement dépend toutefois du point, qui doit tenir (ou ne pas exiger) les fichiers de
   // versions de son espace pour servir l'état réduit (demande 1 de `docs/chantiers/DOC-1A-DOCUMENTS.md`, hors fichiers
   // attribués) : `it.fails` tant que le point refuse ; à retourner en `it` avec le correctif.
-  it.fails('document importé sur ce poste en équipe (DOC-1a : réplicable) puis réalignement : le document est gardé, aucune perte au bilan', async () => {
+  it('document importé sur ce poste en équipe (DOC-1a : réplicable) puis réalignement : le document est gardé, aucune perte au bilan', async () => {
     const s = await chain({ docs: true });
     const dbB = () => s.b.requireSession().db;
     expect(await s.b.call('sync.syncNow')).toMatchObject({ ok: true });
