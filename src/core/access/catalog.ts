@@ -196,6 +196,8 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'baselines.list': r('Lister les références', 'milestones', project()),
   'baselines.capture': w('Prendre une référence', 'milestones', project()),
   'baselines.compare': r('Comparer à une référence', 'milestones', project()),
+  // Rejeu seul (S3 de `COLLAB_CONFLITS`) : jamais appelable directement ; le droit exigé est exactement celui de « Prendre une référence ».
+  'baselines.apply': w('Appliquer une référence reçue d’un autre poste (rejeu de la synchronisation)', 'milestones', project(), { equivalentTo: 'baselines.capture' }),
   'phases.overview': r('Lire les phases et jalons', 'milestones', project()),
   'phases.decide': w('Décider d’un jalon', 'milestones', project()),
   'phases.plan': w('Planifier un jalon', 'milestones', project()),

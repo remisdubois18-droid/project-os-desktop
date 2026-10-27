@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/collab-s3-references` (depuis `claude/scr-integration`, tête réelle au démarrage ; **cite le SHA exact vérifié**)
 - **UC** : UC-42, UC-19 (références de base et jalons)
-- **État** : lancé le 2026-10-27 par ORCH (vague 39, après S1, S2 et DOC-0 : les contrats partagés `capture.ts` et `catalog.ts` sont fusionnés). Décisions D-47, D-48 (« l'état vu par l'auteur fait foi pour une référence de base »), D-51.
+- **État** : **livré sur la branche le 2026-10-27, deux essais de `tests/unit/collab-doc-contrats.test.ts` rouges en attente de la demande ci-dessous (fichier non attribué)**. Lancé le 2026-10-27 par ORCH (vague 39, après S1, S2 et DOC-0 : les contrats partagés `capture.ts` et `catalog.ts` sont fusionnés). Décisions D-47, D-48 (« l'état vu par l'auteur fait foi pour une référence de base »), D-51.
 - **Estimation** [H] : 3 à 5 $ (observé : S1 0,77 $, S2 1,53 $).
 
 ## Mission
@@ -33,10 +33,17 @@ Preuve : essais rouges d'abord ; `sync-capacites-equipe`, `sync-roles-conflits`,
 ## Journal
 
 2026-10-27 — Fiche écrite par ORCH (moment A/B) d'après la conception de la vague 36 et les retours de S1, S2 et DOC-0.
+2026-10-27 — Départ de `20ffa89` (tête de `claude/scr-integration` vérifiée). Conception et fiche lues en entier ; `npm ci --ignore-scripts`.
+2026-10-27 — Essais écrits d'abord : `sync-references-portees.test.ts` (12 essais), constaté **9 rouges / 3 verts** sur le code sans `baselines.apply` (méthode inconnue, `FORBIDDEN` absent, instantané recalculé, refus F5 au mauvais message).
+2026-10-27 — Code : `baselines.apply` (schéma strict, `REPLAY_ONLY_METHODS`, catalogue `equivalentTo: 'baselines.capture'`), `capture` journalisée sous `apply` avant l'écriture, borne 4 Mio, rejeu idempotent, refus F5 dans le gestionnaire, ligne `recovery-fields`. Essai A5 : `it.fails` → `it`. Essais de structure complétés.
+2026-10-27 — Vérifié : 12/12 essais neufs, suites ciblées vertes, typecheck des deux projets, frontières, chevauchements, e2e `baselines` et `baselines-cost` (deux passes).
 
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+1. **`tests/unit/collab-doc-contrats.test.ts` (fichier non attribué ; deux essais de structure DOC-0 deviennent rouges par l'ajout de `baselines.apply`, ajouts seulement)** :
+   - l. ≈ 107, essai « chaque méthode est « rejeu seul » » : `expect(REPLAY_ONLY_METHODS).toHaveLength(1 + RECORD_METHODS.length)` doit devenir `2 + RECORD_METHODS.length`, avec `expect(REPLAY_ONLY_METHODS).toContain('baselines.apply')` à côté de celui d'`imports.apply` ;
+   - essai « les équivalences du catalogue ne désignent que des méthodes existantes ; seules les méthodes de rejeu en ont » : la liste attendue des méthodes à `equivalentTo` doit recevoir `'baselines.apply'` (équivalente de `'baselines.capture'`, forme `string`).
+   Constat exécuté : `npx vitest run tests/unit/collab-doc-contrats.test.ts` → 2 échecs, 10 verts. Aucune autre demande.
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 
