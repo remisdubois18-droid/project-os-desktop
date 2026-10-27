@@ -3,8 +3,9 @@
  * UC-23, UC-13. La conception a **déduit** ces comportements d'une lecture du code ; chaque sonde les **exécute** sur
  * l'application réelle (deux applications backend, un point réel `PointAuthority` + serveur HTTP en boucle locale, même
  * montage que `imports-replication-deux-postes.test.ts`) et consigne le résultat réel. Aucune logique métier n'est
- * ajoutée : ces essais **décrivent l'état actuel** (ils passent tant que le code n'a pas changé) ; quand DOC-1 corrigera
- * un comportement, l'essai correspondant doit être retourné (voir `docs/revue/SONDES_DOC0_2026-10-27.md`).
+ * ajoutée : ces essais **décrivaient l'état d'avant** ; DOC-1a (2026-10-27) a **retourné** les sondes 1 à 4 (le
+ * comportement corrigé est celui que les assertions affirment maintenant) ; les sondes 5 et 6 décrivent toujours l'état
+ * réel (voir `docs/revue/SONDES_DOC0_2026-10-27.md`).
  *
  * Sondes : (1) un document créé sur A après l'inscription n'atteint jamais B ; (2) `generate` sur un document à copie
  * modifiée ouvre deux transactions ; (3) la copie de travail de A part dans l'état servi ; (4) `receive` pose le fichier
@@ -24,6 +25,7 @@ import type { BackendModule, CaptureCallEnd, CaptureTransaction, ModuleContext }
 import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-server/authority';
 import { createSyncServer } from '../../src/backend/sync-server/server';
 import { toErrorData } from '../../src/backend/util/errors';
+import { resolveDocumentPath } from '../../src/backend/modules/documents/folder';
 import { ZipReader } from '../../src/backend/util/zip';
 import type { Binding } from '../../src/core/contracts/api/documents';
 import { editDocx, setControlText, writeDocx } from '../fixtures/documents/docx-builder';
@@ -134,8 +136,8 @@ async function montage(opts: { before?: (a: BackendApp, ctx: { projectId: string
 
 /* =============================================================================================== Sonde 1 */
 
-describe('sonde 1 — un document créé sur A après l’inscription n’atteint jamais B (constat C1, §2.1)', () => {
-  it('le document généré sur A existe sur A seul ; le journal le classe « local » ; un geste répliqué voyage bien (témoin)', async () => {
+describe('sonde 1 (retournée par DOC-1a) — un document créé sur A après l’inscription atteint B (constat C1, §2.1)', () => {
+  it('le document généré sur A est journalisé sous documents.recordCreation (envoyé, plus « local/undeclared ») et arrive sur B avec ses versions', async () => {
     const { a, b, projectId, templateId } = await montage();
     const g = await a.call('documents.generate', { projectId, templateId, title: 'Rapport A' });
     const documentId = g.document.item.id;
@@ -146,23 +148,26 @@ describe('sonde 1 — un document créé sur A après l’inscription n’attein
     await sync(a, b);
     await sync(a, b);
     await sync(a, b);
-    // Résultat réel consigné : l'opération de génération est journalisée mais jamais envoyée ; le témoin voyage.
-    expect(entries).toEqual(expect.arrayContaining([
-      { method: 'items.create', state: 'pending', reason: null },
-      { method: 'documents.generate', state: 'local', reason: 'undeclared' },
-    ]));
+    // Retourné : l'opération part sous son nom « enregistrer » (« à envoyer », plus « locale / non déclarée »).
+    expect(entries).toEqual(
+      expect.arrayContaining([
+        { method: 'documents.recordCreation', state: 'pending', reason: null },
+        { method: 'items.create', state: 'pending', reason: null },
+      ]),
+    );
+    expect(entries.some((e) => e.method === 'documents.generate')).toBe(false);
     expect(rows(b, 'SELECT id FROM items WHERE id = ?', witness.id)).toHaveLength(1);
     expect(rows(a, 'SELECT id FROM items WHERE id = ?', documentId)).toHaveLength(1);
-    expect(rows(b, 'SELECT id FROM items WHERE id = ?', documentId)).toHaveLength(0);
-    expect(rows(b, 'SELECT document_id FROM document_details WHERE document_id = ?', documentId)).toHaveLength(0);
-    expect(rows(b, 'SELECT id FROM document_versions WHERE document_id = ?', documentId)).toHaveLength(0);
+    expect(rows(b, 'SELECT id FROM items WHERE id = ?', documentId)).toHaveLength(1);
+    expect(rows(b, 'SELECT document_id FROM document_details WHERE document_id = ?', documentId)).toHaveLength(1);
+    expect(rows(b, 'SELECT id FROM document_versions WHERE document_id = ?', documentId)).toHaveLength(1);
   });
 });
 
 /* =============================================================================================== Sonde 2 */
 
-describe('sonde 2 — generate sur un document à copie modifiée ouvre deux transactions (constat C3, §2.3)', () => {
-  it('relevé de la copie (syncOne) puis nouvelle version : deux transactions, la première avant toute déclaration possible', async () => {
+describe('sonde 2 (retournée par DOC-1a) — generate sur un document à copie modifiée écrit en une seule transaction (constat C3, §2.3)', () => {
+  it('relevé de la copie et nouvelle version : une transaction, une opération documents.recordVersion', async () => {
     env = testEnv();
     contexts.clear();
     const a = app('Solo');
@@ -181,30 +186,29 @@ describe('sonde 2 — generate sur un document à copie modifiée ouvre deux tra
 
     // Témoin : copie intacte → une seule transaction (la nouvelle version).
     await a.call('documents.generate', { projectId, templateId: t.id, documentId });
-    const intact = txs.filter((x) => x.method === 'documents.generate').length;
+    const intact = txs.filter((x) => x.method === 'documents.recordVersion').length;
     txs.length = 0;
     ends.length = 0;
 
     // Copie modifiée hors application, non enregistrée.
     editDocx(g1.document.workingPath!, (x, name) => (name === 'word/document.xml' ? setControlText(x, 'pos:objectif', 'Modifié hors application') : x));
     await a.call('documents.generate', { projectId, templateId: t.id, documentId });
-    const modified = txs.filter((x) => x.method === 'documents.generate');
+    const modified = txs.filter((x) => x.method === 'documents.recordVersion');
     const versions = rows<{ version: number; source: string }>(a, 'SELECT version, source FROM document_versions WHERE document_id = ? ORDER BY version', documentId);
 
-    // Résultat réel consigné.
+    // Retourné : une transaction dans les deux cas (copie intacte, copie modifiée), journalisée sous le nom « enregistrer ».
     expect(intact).toBe(1);
-    expect(modified).toHaveLength(2);
-    expect(modified.map((x) => x.txIndex)).toEqual([0, 1]);
-    expect(modified.every((x) => x.operationId === modified[0]!.operationId)).toBe(true);
-    expect(ends.filter((e) => e.method === 'documents.generate')).toEqual([expect.objectContaining({ ok: true, transactions: 2 })]);
+    expect(modified).toHaveLength(1);
+    expect(modified.map((x) => x.txIndex)).toEqual([0]);
+    expect(ends.filter((e) => e.method === 'documents.recordVersion')).toEqual([expect.objectContaining({ ok: true, transactions: 1 })]);
     expect(versions.map((v) => `${v.version}:${v.source}`)).toEqual(['1:generated', '2:generated', '3:external', '4:generated']);
   });
 });
 
 /* =============================================================================================== Sonde 3 */
 
-describe('sonde 3 — la copie de travail de A part dans l’état servi (constat C8, §2.3)', () => {
-  it('un brouillon non enregistré de A, présent à l’inscription, se retrouve sur le disque de B', async () => {
+describe('sonde 3 (retournée par DOC-1a) — la copie de travail de A ne part plus dans l’état servi (constat C8, §2.3)', () => {
+  it('un brouillon non enregistré de A, présent à l’inscription, n’est pas sur le disque de B ; ses versions y sont', async () => {
     const { b, pre, dirB } = await montage({
       before: async (a, c) => {
         const g = await a.call('documents.generate', { projectId: c.projectId, templateId: c.templateId, title: 'Doc à copie modifiée' });
@@ -215,13 +219,10 @@ describe('sonde 3 — la copie de travail de A part dans l’état servi (consta
     expect(pre).not.toBeNull();
     // `working_path` est relatif à l'espace : même chemin relatif sur B.
     const onB = join(dirB, ...pre!.workingPath.split('/'));
-    // Résultat réel consigné : la copie de travail est sur B (existence + contenu du brouillon de A).
-    expect(existsSync(onB)).toBe(true);
-    // Le fichier est une archive : on relit le contenu décompressé.
-    const z = ZipReader.open(onB);
-    const xml = z.entries.filter((e) => e.name === 'word/document.xml').map((e) => z.read(e).toString('utf8'))[0]!;
-    z.close();
-    expect(xml).toContain('BROUILLON CONFIDENTIEL DE A');
+    // Retourné : seules les versions (`servedSubdir`) voyagent ; le brouillon de A reste sur A.
+    expect(existsSync(onB)).toBe(false);
+    const version = rows<{ relative_path: string }>(b, 'SELECT relative_path FROM document_versions')[0]!;
+    expect(existsSync(join(dirB, ...version.relative_path.split('/')))).toBe(true);
     expect(rows(b, 'SELECT id FROM document_versions')).toHaveLength(1);
   });
 });
@@ -347,13 +348,17 @@ const PROBE_MODULE: BackendModule = {
       },
     },
   ],
-  replication: { replicatedTables: ['probe_doc_files'], managedFiles: [{ table: 'probe_doc_files', pathColumn: 'relative_path', sha256Column: 'sha256', sizeColumn: 'size', projectColumn: 'project_id' }] },
+  // `locate` (DOC-1a) : le module dit où est le fichier sur ce poste (Dossier des documents réglé, sinon l'espace).
+  replication: {
+    replicatedTables: ['probe_doc_files'],
+    managedFiles: [{ table: 'probe_doc_files', pathColumn: 'relative_path', sha256Column: 'sha256', sizeColumn: 'size', projectColumn: 'project_id', locate: (session, relativePath) => resolveDocumentPath(session.db, session.info.directory, relativePath) }],
+  },
   tableScopes: { probe_doc_files: { kind: 'project', project: { column: 'project_id' } } },
 };
 
-describe('sonde 4 — receive pose le fichier hors du Dossier des documents (constat C5, §2.3)', () => {
-  it('la réception ne connaît que l’espace : copie locale recréée, jamais posée ni cherchée dans le Dossier des documents', async () => {
-    const { a, b, dirA, dirB } = await montage({
+describe('sonde 4 (retournée par DOC-1a) — receive honore le Dossier des documents (constat C5, §2.3)', () => {
+  it('le fichier absent est posé dans le Dossier réglé (jamais dans l’espace) ; un fichier présent est vérifié par empreinte, jamais recopié ni écrasé', async () => {
+    const { a, b, dirB } = await montage({
       modules: [...BACKEND_MODULES, PROBE_MODULE],
       before: async (x, c) => {
         mkdirSync(join(dirOf(x), ...PROBE_REL.split('/').slice(0, -1)), { recursive: true });
@@ -373,24 +378,25 @@ describe('sonde 4 — receive pose le fichier hors du Dossier des documents (con
     expect(await b.call('documents.setFolder', { folderPath: shared })).toMatchObject({ status: 'reachable', missing: 0 });
     expect(readFileSync(sharedB)).toEqual(PROBE_BYTES);
 
-    // Cas 1 : le fichier manque partout sur B. Résultat réel : la réception le pose dans l'ESPACE (copie locale
-    // recréée, au chemin `files/documents/…`), jamais dans le Dossier des documents réglé.
+    // Cas 1 : le fichier manque partout sur B. Retourné : la réception le pose dans le DOSSIER réglé, jamais dans l'espace.
     rmSync(localB, { force: true });
     rmSync(sharedB, { force: true });
     await sync(a, b);
     await sync(a, b);
-    expect(existsSync(localB)).toBe(true);
-    expect(existsSync(sharedB)).toBe(false);
-
-    // Cas 2 : le fichier est déjà dans le Dossier des documents (voie d'appoint de la conception §3.3), absent de l'espace.
-    // Résultat réel : la réception ne regarde que l'espace, ne trouve rien et recrée une SECONDE copie locale.
-    mkdirSync(join(sharedB, '..'), { recursive: true });
-    writeFileSync(sharedB, PROBE_BYTES);
-    rmSync(localB, { force: true });
-    await sync(a, b);
-    expect(existsSync(localB)).toBe(true);
     expect(readFileSync(sharedB)).toEqual(PROBE_BYTES);
-    expect(dirA).not.toBe(dirB);
+    expect(existsSync(localB)).toBe(false);
+
+    // Cas 2 : le fichier est déjà dans le Dossier des documents. Retourné : aucune seconde copie locale n'est recréée.
+    await sync(a, b);
+    expect(readFileSync(sharedB)).toEqual(PROBE_BYTES);
+    expect(existsSync(localB)).toBe(false);
+
+    // Cas 3 : un autre contenu au même emplacement du Dossier. Jamais écrasé ; toujours aucune copie locale.
+    writeFileSync(sharedB, Buffer.from('AUTRE CONTENU'));
+    await sync(a, b);
+    await sync(a, b);
+    expect(readFileSync(sharedB)).toEqual(Buffer.from('AUTRE CONTENU'));
+    expect(existsSync(localB)).toBe(false);
   });
 });
 
