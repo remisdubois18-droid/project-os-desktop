@@ -26,9 +26,14 @@
 .imports-toolbar { display: flex; gap: 8px; align-items: center; }
 .imports-toolbar select { width: auto; }
 .imports-preview td { vertical-align: top; }
-.imports-preview .imports-col-title { min-width: 150px; }
-.imports-preview .imports-col-cells { min-width: 200px; }
-.imports-preview .imports-col-details { min-width: 220px; }
+.imports-preview .imports-col-title { min-width: 120px; }
+.imports-preview .imports-col-cells { min-width: 170px; }
+.imports-preview .imports-col-details { min-width: 200px; }
+/* Tableau plus compact : la colonne « Détails » tient dans la largeur de l'écran (revue V11c, défaut 10). */
+.imports-preview td, .imports-preview th { padding-left: 6px; padding-right: 6px; font-size: 0.88rem; }
+.imports-preview select { font-size: 0.88rem; }
+/* Bouton « Annuler ce lot… » grisé : texte lisible (contraste ≥ 4,5:1), l'état inactif reste net par le fond et le curseur. */
+.imports-batch-actions .btn:disabled { opacity: 1; color: var(--text-2); background: var(--surface-2); border-color: var(--border-strong); }
 .imports-cells { margin: 0; display: grid; gap: 2px; }
 .imports-cells div { display: block; }
 .imports-cells dt { display: inline; color: var(--text-2); }
