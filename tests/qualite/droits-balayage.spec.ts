@@ -3,6 +3,8 @@
  * Un compte **sans aucune attribution** appelle chaque méthode qui n'est pas « toujours permise », avec des paramètres
  * valides générés depuis le contrat (projet et objet réels d'un autre compte). Attendu : refus `FORBIDDEN` avant toute
  * exécution. Tout autre résultat est consigné (`test-results/qualite/balayage-droits.json`) puis examiné à la main.
+ * Exception : les méthodes `anyAccount` du catalogue (P1a, RC-16) passent le contrôle d'accès pour tout compte actif ;
+ * elles sont exclues du « refusé », mais leur **résultat est contrôlé** (aucun contenu des projets interdits).
  */
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -62,6 +64,9 @@ async function balayer(page: Page, capabilities: Capability[], ids: Record<strin
   return results;
 }
 
+/** Méthodes `anyAccount` du catalogue d'accès (`src/core/access/catalog.ts`) : exécutées pour tout compte actif. */
+const ANY_ACCOUNT = ['methods.list', 'methods.get', 'projects.list', 'projects.create'];
+
 function report(name: string, data: object, results: Result[]): Result[] {
   mkdirSync('test-results/qualite', { recursive: true });
   writeFileSync(`test-results/qualite/${name}.json`, JSON.stringify({ ...data, results }, null, 2));
@@ -71,7 +76,7 @@ function report(name: string, data: object, results: Result[]): Result[] {
   return results;
 }
 
-test('compte sans attribution : toute capacité non « toujours permise » est refusée avant exécution', async () => {
+test('compte sans attribution : toute capacité non « toujours permise » et non anyAccount est refusée avant exécution', async () => {
   test.setTimeout(600_000);
   const s = sandbox();
   const { app, page } = await launch(s);
@@ -85,10 +90,20 @@ test('compte sans attribution : toute capacité non « toujours permise » est r
   await api(page, 'access.selectAccount', { accountId: bob.id });
   expect((await api<{ currentAccount: { name: string } }>(page, 'access.status', undefined)).currentAccount.name).toBe('Bob');
 
-  const results = await balayer(page, capabilities, { projectId: beta.id, itemId: item.id, __path: join(s.root, 'sortie.csv') }, 'Bob');
+  // Bob n'a aucune attribution : ni Alpha ni Beta ne lui sont permis, aucun motif les désignant ne doit ressortir.
+  const interdits = [alpha.id, beta.id, item.id, 'Action de Beta', '"Alpha"', '"Beta"', '« Alpha »', '« Beta »'];
+  const results = await balayer(page, capabilities, { projectId: beta.id, itemId: item.id, __path: join(s.root, 'sortie.csv') }, 'Bob', interdits);
   report('balayage-droits', { alpha: alpha.id, beta: beta.id, item: item.id }, results);
-  const suspects = results.filter((r) => r.outcome !== 'refusée' && !r.outcome.startsWith('non sondé'));
+  const anyAccount = results.filter((r) => ANY_ACCOUNT.includes(r.method));
+  const suspects = results.filter((r) => !ANY_ACCOUNT.includes(r.method) && r.outcome !== 'refusée' && !r.outcome.startsWith('non sondé'));
   for (const r of suspects) console.log(`  ${r.outcome} — ${r.method} — ${r.message ?? ''}`);
+  for (const r of anyAccount) console.log(`  anyAccount — ${r.outcome} — ${r.method} — ${r.message ?? ''}`);
+  // Contrôle du contenu renvoyé : les méthodes anyAccount ne divulguent rien des projets interdits…
+  expect(results.filter((r) => r.leaks).map((r) => `${r.method} : ${r.leaks?.join(', ')}`)).toEqual([]);
+  // … et `projects.list`, filtrée, ne rend aucun projet à ce compte (liste vide), contrôle direct hors balayage.
+  expect(await apiRaw(page, 'projects.list', undefined)).toEqual({ ok: true, data: [] });
+  // Les quatre méthodes anyAccount ont bien été sondées (le balayage n'a pas silencieusement changé de forme).
+  expect(anyAccount.map((r) => r.method).sort()).toEqual([...ANY_ACCOUNT].sort());
   await app.close();
   expect(suspects.map((r) => r.method)).toEqual([]);
 });
