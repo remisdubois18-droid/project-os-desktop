@@ -142,9 +142,11 @@ describe('DOC-3 : réplication des packs d’éléments sur deux postes', () => 
     expect(sent.params).not.toContain('"path"');
     expect(sent.params).not.toContain('sourcePath');
     expect(JSON.parse(sent.params!)).toMatchObject({ key: 'suivi_taches', version: '1.0.0', checksum: created.checksum, origin: 'created', source: null });
-    // Le modèle n'est pas répliqué (DOC-2) : sur B la référence reste « modèle non résolu », sans comportement nouveau.
-    expect(await b.call('packs.resolveTemplates', { key: 'suivi_taches', version: '1.0.0' })).toEqual([{ ref: created.content.templates[0], match: null, sameName: [] }]);
-    expect(await b.call('documents.listTemplates', { includeArchived: true })).toEqual([]);
+    // Depuis DOC-2, le modèle de A est sur B : la référence du pack se résout sur le modèle reçu (même nom, première version).
+    const resolved = await b.call('packs.resolveTemplates', { key: 'suivi_taches', version: '1.0.0' });
+    expect(resolved).toHaveLength(1);
+    expect(resolved[0]).toMatchObject({ ref: created.content.templates[0], match: { templateName: 'Compte rendu', version: 1 } });
+    expect((await b.call('documents.listTemplates', { includeArchived: true })).map((t) => t.name)).toEqual(['Compte rendu']);
   }, 90_000);
 
   it('un pack importé d’un fichier (copie sous une autre clé) arrive sur B sans le chemin du fichier', async () => {

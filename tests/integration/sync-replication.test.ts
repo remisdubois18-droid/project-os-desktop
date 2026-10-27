@@ -232,12 +232,13 @@ describe('journal d’opérations d’un poste inscrit (point 1)', () => {
     await a.call('sync.register');
 
     // Méthode déclarée non synchronisée par son module : écrite ici, présentée « non synchronisée ».
-    // (`meetings.*` est déclaré depuis le lot L4.4, `portfolio.*` depuis la tranche T6, `documents` depuis DOC-1a — le témoin
-    // est la méthode des modèles de documents, que DOC-2 répliquera : `documents.addFromLibrary` reste « non captée ».)
-    await a.call('documents.addFromLibrary', { libraryKey: 'generique.note' });
+    // (`meetings.*` est déclaré depuis le lot L4.4, `portfolio.*` depuis la tranche T6, `documents` depuis DOC-1a, et ses
+    // modèles depuis DOC-2 : `documents.addFromLibrary` est désormais captée ; le témoin est l'enregistrement d'une
+    // correspondance d'import, que le module d'import déclare non synchronisée.)
+    await a.call('imports.mappings.save', { projectId: alpha.id, typeKey: 'action', name: 'Témoin', entries: [{ header: 'Titre', target: 'title' }] });
     let j = await a.call('sync.journal');
     expect(j.entries).toEqual([
-      expect.objectContaining({ method: 'documents.addFromLibrary', state: 'local', reason: 'declared', stateLabel: 'écrite localement, non synchronisée', reasonLabel: 'méthode déclarée non synchronisée par son module' }),
+      expect.objectContaining({ method: 'imports.mappings.save', state: 'local', reason: 'declared', stateLabel: 'écrite localement, non synchronisée', reasonLabel: 'méthode déclarée non synchronisée par son module' }),
     ]);
 
     // Choix du compte (poste) et refus (trace hors opération) : jamais dans le journal.
@@ -245,7 +246,7 @@ describe('journal d’opérations d’un poste inscrit (point 1)', () => {
     await expect(a.call('items.create', { projectId: alpha.id, typeKey: 'action', title: 'Refusée' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
     await a.call('access.selectAccount', { accountId: camille.id });
     j = await a.call('sync.journal');
-    expect(j.entries.map((e) => e.method)).toEqual(['documents.addFromLibrary']);
+    expect(j.entries.map((e) => e.method)).toEqual(['imports.mappings.save']);
     expect(j.counts.pending).toBe(0);
 
     // Retour au mode individuel refusé tant que le poste est inscrit.
