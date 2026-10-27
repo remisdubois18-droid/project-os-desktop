@@ -26,13 +26,33 @@ Preuve : essais rouges d'abord ; `npm run typecheck` des deux projets ; lint des
 - `tests/unit/providers-admin-context.test.ts`, `tests/integration/providers-admin-ask.test.ts` (nouveaux) ; `tests/integration/providers-run-ledger.test.ts`, `tests/unit/providers-ask-contract.test.ts` (uniquement ce que le moteur remplaçant le bouchon change)
 - `docs/chantiers/AP-T2-ADMIN.md` (cette fiche)
 
+## État en tête (2026-10-27)
+
+T2 construite et poussée sur `claude/ap-t2-admin` (base `f60cd8864f53e000d520953361b16b53928e8e98`, tête de `claude/scr-integration` et de `origin/claude/ap-t2-admin` au démarrage ; dépôt propre). **Un essai d'un autre fichier est rouge à cause de T2 et attend la coordination** (Demandes 1). Aucun e2e nouveau (pas d'écran en T2). Statut maximal : « intégré (Linux), serveur simulé », jamais « vérifié ».
+
 ## Journal
 
 2026-10-27 — Fiche écrite par ORCH (moment A/B) d'après AP-0-PLAN et les retours de T1b et T6.
 
+2026-10-27 — T2 démarrée sur `f60cd8864f53e000d520953361b16b53928e8e98`. Lus : fiche, plan AP (§3.4, §6), fiche de référence (§2.3, T2), fiches T1b, T6, T1a, `ask-service.ts`, `contexts/*`, `context-pack.ts`, `answer.ts`, `answers.ts`, schémas des blocs `finance`, `meetings`, `risks`, `assistant-echo.ts`.
+
+2026-10-27 — Essais écrits d'abord : `providers-admin-context.test.ts` (17) et `providers-admin-ask.test.ts` (26), constatés rouges (module `admin-context.ts` absent : 0 essai exécuté). Puis `admin-context.ts` et `contexts/admin.ts` : unitaires verts (17/17) ; l'intégration restait rouge sur le bouchon (24 échecs sur 26, tous `UNSUPPORTED`), avant la généralisation de `ask-service.ts`.
+
+2026-10-27 — `ask-service.ts` : retrait des deux gardes `UNSUPPORTED`, accord, contexte, consigne système, empreinte, trace, réponse gardée et historique paramétrés par l'assistant (projet `null` pour l'Administration). Intégration : 26/26 verts. Corrections d'essais de ma part : mon essai comptait deux lectures de `methods.list` (il y en a trois : aperçu, envoi, relecture) ; ma recherche brute de Camille parcourait `events` en entier (qui contient légitimement les événements du projet) : limitée aux événements `provider_run`.
+
+2026-10-27 — Essais adaptés : `providers-run-ledger.test.ts` (l'essai « bouchon Administration » devient un refus d'accord `VALIDATION` avant réseau, la connexion de l'essai n'ayant que l'accord ancien) ; `providers-ask-contract.test.ts` : aucun changement nécessaire.
+
+2026-10-27 — Relecture adversariale de mon diff (fuite d'un champ hors liste blanche, nom de projet par un texte de méthode, version de brouillon, bloc de module non relu, réponse d'un compte rendue à un autre) : rien à corriger ; le nom de projet par un texte de méthode reste la limite écrite (D-47 « garder », mention à l'aperçu).
+
+2026-10-27 — Vérifications : voir la restitution (typecheck des deux projets, lint des frontières et des chevauchements, `vitest run providers access capture-declarations connectors`, e2e deux passes).
+
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+1. **`tests/integration/providers-project-ask.test.ts` (fichier de T1b, hors fichiers attribués)** : l'essai « l'assistant Administration reste un bouchon : UNSUPPORTED, aucune requête » (≈ l. 172-178) est **rouge** : le bouchon n'existe plus. À supprimer ou à remplacer par un refus d'accord (`VALIDATION`, connexion nommant seulement « project », aucune requête) ; l'import `ASK_UNAVAILABLE` de ce fichier n'est alors plus nécessaire. J'ai laissé l'export `ASK_UNAVAILABLE` dans `ask-service.ts` (non levé) pour ne pas casser la compilation de ce fichier ; à retirer quand plus personne ne le cite.
+2. **Registre / STATUS / journal des contrats** (coordination) : aucun contrat modifié ; UC-41 « intégré (Linux), serveur simulé », critère serveur de J2 ; nouveau fichier `providers/admin-context.ts` (responsable AP).
+3. **Constat de conception A (limite à écrire)** : les blocs de module non listés (`documents`, `starter`, blocs d'extensions) sont **écartés avec la mention fixe** « Blocs de configuration de modules non reconnus par cette version : non envoyés. », comme un bloc refusé par son schéma : la fiche dit « mention fixe » pour les deux cas, un seul texte a été retenu.
+4. **Constat de conception B** : les sources d'une réponse Administration sont des **clés de méthode** (un entrée par version publiée ; une clé à plusieurs versions publiées garde une seule référence). `answer.ts` (T1a) ne relève une source dans une réponse hors format JSON que sous la forme `[A-12]` : une réponse en prose seule ne porte donc aucune source vérifiée pour l'Administration (étiquette « aucune source vérifiée »). Si la prose doit citer des clés, une modification d'`answer.ts` (hors fichiers) est à décider.
+5. **Constat de conception C** : `providers.askRuns` sans projet liste aussi les traces de l'Administration (sans contenu, aucun projet) à tout compte qui a ce droit, sans condition de lecture ; la fiche ne précise pas de restriction.
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 
