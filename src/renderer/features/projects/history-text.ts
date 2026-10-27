@@ -66,6 +66,7 @@ const MODULE_KIND_LABELS: Record<string, string> = {
   access_assignment: 'Attribution',
   access_denial: 'Refus d’accès',
   access_invitation: 'Invitation',
+  access_recovery: 'Clé de récupération',
   provider: 'Fournisseur',
   provider_run: 'Envoi à un assistant',
   sync_point: 'Point de synchronisation',

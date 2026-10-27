@@ -24,6 +24,9 @@ import type {
   AssignmentScope,
   InvitationInfo,
   IssuedInvitation,
+  GeneratedRecoveryKey,
+  RecoveredAdministrator,
+  RecoveryKeyInfo,
   EffectivePermissions,
   ProjectReach,
   ProjectReachEntry,
@@ -118,6 +121,20 @@ import {
   serializeInvitationMarker,
   type InvitationMarker,
 } from './invitation';
+import {
+  RECOVERY_CONFIRM_GROUPS,
+  RECOVERY_PENDING_MS,
+  confirmationOf,
+  formatRecoveryKey,
+  generateRecoveryKey,
+  hasValidChecksum,
+  normalizeRecoveryKey,
+  parseRecoveryFailures,
+  parseRecoveryRecord,
+  recoveryDelayMs,
+  serializeRecoveryRecord,
+  type RecoveryKeyRecord,
+} from './recovery-key';
 
 /** Règles de toutes les méthodes connues (catalogue déduit, RC-03), calculées une fois. */
 export const ACCESS_RULES: Map<string, CapabilityRule> = buildRules(API_MODULE_PARAMS);
@@ -126,7 +143,7 @@ export const ACCESS_RULES: Map<string, CapabilityRule> = buildRules(API_MODULE_P
 const systemRoleLocked = () => new PosError('FORBIDDEN', 'Ce rôle est un rôle système du partage de projet : il ne se modifie ni ne se supprime.');
 
 export const LIMIT_NOTICE =
-  'Contrôle local : il guide chaque membre et trace les refus, mais il ne protège pas contre une personne qui accède directement aux fichiers de l’espace. Un compte peut être protégé par un code local, conservé comme empreinte dans le coffre du poste (jamais dans l’espace) : choisir ce compte exige alors le code. La protection reste marquée sur ce poste même si le coffre est remplacé ou vidé ; un compte sans code reste choisissable sans preuve. Avec un point de synchronisation, chaque opération envoyée est revalidée par le point pour le compte de son jeton (jeton par compte) ; sans point, le contrôle reste local.';
+  'Contrôle local : il guide chaque membre et trace les refus, mais il ne protège pas contre une personne qui accède directement aux fichiers de l’espace. Un compte peut être protégé par un code local, conservé comme empreinte dans le coffre du poste (jamais dans l’espace) : choisir ce compte exige alors le code. La protection reste marquée sur ce poste même si le coffre est remplacé ou vidé ; sur un poste d’équipe, un compte sans code ne se prend qu’avec une invitation (sauf dérogation du poste, tracée). Une clé de récupération, si elle a été créée, permet de reprendre un compte administrateur de ce poste ; elle n’est conservée que sous forme d’empreinte. Avec un point de synchronisation, chaque opération envoyée est revalidée par le point pour le compte de son jeton (jeton par compte) ; sans point, le contrôle reste local.';
 
 /** Règles et limites à lire avec l'aperçu des permissions (relance 1 : élévation, K-4, K-5, fichiers). */
 export const ACCESS_NOTICES: string[] = [
@@ -381,6 +398,11 @@ const INVITE_KEY_PREFIX = 'access/invite.';
 const INVITE_MARKER_PREFIX = 'invite.';
 /** Genre d'historique **propre au poste** (`stationEventKinds`) : l'invitation ne traverse ni la jonction ni le point. */
 export const INVITATION_EVENT_KIND = 'access_invitation';
+/** Idem pour la clé de récupération (UC-36, C6) : ses événements ne comptent pas dans la concordance avec le point. */
+export const RECOVERY_EVENT_KIND = 'access_recovery';
+/** Clé de récupération (UC-36, D-52 O5) : empreinte et compteur d'essais dans les réglages du poste, **jamais dans le coffre**. */
+const RECOVERY_KEY_ROW = 'recovery_key';
+const RECOVERY_FAILURES_ROW = 'recovery_failures';
 const WAIVER_REASON_MAX = 500;
 
 /** Exigence de code dérivée de l'équipe : `by-team` (défaut produit) ou `off` (harnais d'essai seulement). */
@@ -480,6 +502,11 @@ export class AccessService {
    * progressive bornée, jamais persistée — redémarrer l'application la remet à zéro (limite écrite).
    */
   private readonly pinFailures = new Map<string, { count: number; notBefore: number }>();
+  /**
+   * Clé de récupération générée et pas encore confirmée : **mémoire seulement** (jamais écrite), une seule confirmation, dix
+   * minutes. Fermer la session, redémarrer ou régénérer l'abandonne : aucune empreinte n'a été écrite.
+   */
+  private pendingRecovery: { key: string; accountId: string; createdBy: string; expiresAt: number; replacing: boolean; afterUse: { at: string; accountName: string } | null } | null = null;
 
   /**
    * `secrets` : **vue du coffre limitée au module** (`ctx.secrets`, clés `access/…`) — jamais le coffre
@@ -846,6 +873,7 @@ export class AccessService {
       needsOwnCode: this.needsOwnCode(current),
       canManage,
       invitation: t.team ? this.invitationInfos(pinIds) : {},
+      recoveryKey: this.recoveryInfo(),
       limitNotice: LIMIT_NOTICE,
     };
   }
@@ -3572,6 +3600,264 @@ export class AccessService {
       case 'unusable':
         return new PosError('VALIDATION', 'Cette invitation n’est plus utilisable sur cet ordinateur (coffre ou sauvegarde remplacés). Demandez-en une nouvelle à un administrateur.', { accountCode: 'invitation-unusable' });
     }
+  }
+
+  /* ------------------------------------------------------------ Clé de récupération (UC-36, D-52 O5, D-53)
+   *
+   * Reprendre un compte administrateur de ce poste quand plus aucun administrateur n'en connaît le code. Ce n'est pas une
+   * porte dérobée : créée à la demande, affichée une seule fois, détenue par l'administrateur (le produit n'en garde que
+   * l'empreinte salée), à usage unique avec rotation forcée, tracée au Journal, révocable. L'empreinte vit dans les réglages
+   * du poste (`recovery_key`), **pas dans le coffre** : la panne qu'elle rattrape est un coffre perdu ou remplacé. Elle est
+   * donc dans une sauvegarde ordinaire (poste restauré) et absente d'un poste qui rejoint (réglages du poste retirés).
+   */
+
+  private readRecoveryRow(): string | null {
+    return this.s.db.get<{ value: string }>('SELECT value FROM access_station_settings WHERE key = ?', RECOVERY_KEY_ROW)?.value ?? null;
+  }
+
+  /** État de la clé, sans valeur ; une ligne illisible se montre « présente, non confirmée » (jamais « valable »). */
+  private recoveryInfo(): RecoveryKeyInfo {
+    const raw = this.readRecoveryRow();
+    if (raw === null) return { present: false, confirmed: false, createdAt: null, createdBy: null };
+    const rec = parseRecoveryRecord(raw);
+    if (!rec) return { present: true, confirmed: false, createdAt: null, createdBy: null };
+    return { present: true, confirmed: rec.confirmedAt !== null, createdAt: rec.createdAt, createdBy: rec.createdBy, ...(rec.afterUse ? { afterUse: rec.afterUse } : {}) };
+  }
+
+  private writeRecoveryRecord(rec: RecoveryKeyRecord): void {
+    this.s.db.run(
+      'INSERT INTO access_station_settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value',
+      RECOVERY_KEY_ROW,
+      serializeRecoveryRecord(rec),
+    );
+  }
+
+  /** Vrai si le compte détient « toutes les capacités » sur tout l'espace, sans règle (même définition qu'`assertManageable`). */
+  private holdsAllCapabilities(account: AccessAccount): boolean {
+    return heldPermissions(this.load(), account.id).some((h) => h.grant.kind === 'all' && h.scope.kind === 'workspace' && h.rule === null);
+  }
+
+  /** Appelant d'une génération, confirmation ou révocation : compte actif qui détient « toutes les capacités » (refus tracé). */
+  private assertRecoveryManager(profile: Actor, rule: CapabilityRule): AccessAccount {
+    const caller = this.callerAccount(profile.id);
+    if (!(caller && caller.active && this.holdsAllCapabilities(caller))) {
+      const message = 'La clé de récupération se gère avec un compte qui détient « toutes les capacités » sur tout l’espace (rôle Administrateur).';
+      this.recordDenial(rule, WORKSPACE_TARGET, caller, message);
+      throw new PosError('FORBIDDEN', message, { accountCode: 'recovery-forbidden' });
+    }
+    return caller;
+  }
+
+  private assertRecoveryAvailable(): void {
+    if (!this.isTeam()) throw new PosError('VALIDATION', 'Cet espace n’est pas un espace d’équipe : il n’y a pas de compte à reprendre, donc pas de clé de récupération.');
+    if (!this.vaultUsable()) {
+      throw new PosError('UNSUPPORTED', 'Ce poste ne peut garder aucun code (pas de coffre utilisable) : il n’y a donc rien à récupérer ici. Une clé de récupération n’a de sens que sur un poste où les comptes ont un code.', {
+        accountCode: 'no-vault',
+      });
+    }
+  }
+
+  private unreadableRecoveryError(): PosError {
+    return new PosError('VALIDATION', 'La clé de récupération de ce poste est illisible : elle ne peut pas servir. Un autre administrateur peut vous inviter, ou vous pouvez rejoindre ou restaurer l’espace.', { accountCode: 'recovery-unreadable' });
+  }
+
+  private pendingKeyOf(key: string, owner: { accountId: string; createdBy: string; replacing: boolean; afterUse: { at: string; accountName: string } | null }): GeneratedRecoveryKey {
+    const expiresAt = Date.parse(this.s.now()) + RECOVERY_PENDING_MS;
+    this.pendingRecovery = { key, ...owner, expiresAt };
+    return { recoveryKey: formatRecoveryKey(key), confirmGroups: [...RECOVERY_CONFIRM_GROUPS], expiresAt: new Date(expiresAt).toISOString(), replacing: owner.replacing };
+  }
+
+  /**
+   * Première moitié (`access.generateRecoveryKey`) : la clé est tirée, gardée en mémoire seulement et rendue **une seule
+   * fois** ; rien n'est écrit (ni base, ni coffre, ni Journal). Une génération neuve abandonne la précédente. Droit « toutes
+   * les capacités » et preuve du code de l'appelant.
+   */
+  generateRecoveryKey(profile: Actor, p: { secret?: string | undefined }): GeneratedRecoveryKey {
+    this.assertRecoveryAvailable();
+    const rule = ACCESS_RULES.get('access.generateRecoveryKey')!;
+    const caller = this.assertRecoveryManager(profile, rule);
+    this.assertOwnProof(rule, caller, p.secret, {
+      setup: 'Définissez d’abord le code de votre compte : il sert à prouver que c’est bien vous qui créez la clé de récupération.',
+      required: 'Indiquez votre code pour créer la clé de récupération.',
+      denial: 'Code refusé à la création de la clé de récupération.',
+    });
+    const raw = this.readRecoveryRow();
+    const previous = raw === null ? null : parseRecoveryRecord(raw);
+    return this.pendingKeyOf(generateRecoveryKey(), { accountId: caller.id, createdBy: caller.name, replacing: !!previous?.confirmedAt, afterUse: null });
+  }
+
+  /**
+   * Seconde moitié (`access.confirmRecoveryKey`) : le 2ᵉ et le 4ᵉ groupe de la clé affichée. **Un seul appel** : la génération
+   * en attente est consommée dès cet appel, juste ou faux (une saisie fausse n'active rien). Réussite : l'empreinte seule est
+   * écrite (jamais dans le coffre) ; l'éventuelle clé précédente est remplacée à cet instant.
+   */
+  confirmRecoveryKey(profile: Actor, p: { confirmSecret: string }): AccessStatus {
+    const pending = this.pendingRecovery;
+    this.pendingRecovery = null;
+    const caller = this.callerAccount(profile.id);
+    const nowMs = Date.parse(this.s.now());
+    if (!pending || nowMs >= pending.expiresAt || !caller || caller.id !== pending.accountId) {
+      throw new PosError('VALIDATION', 'Aucune clé n’attend sa confirmation (elle n’est gardée que dix minutes, et seulement pour le compte qui l’a créée). Créez-en une autre : aucune clé n’a été activée.', { accountCode: 'recovery-nothing-pending' });
+    }
+    if (normalizeRecoveryKey(p.confirmSecret) !== confirmationOf(pending.key)) {
+      throw new PosError('VALIDATION', 'Les groupes saisis ne correspondent pas à la clé affichée : aucune clé n’a été activée. Créez-en une autre et recopiez-la avec soin.', { accountCode: 'recovery-confirm-mismatch' });
+    }
+    const raw = this.readRecoveryRow();
+    const previous = raw === null ? null : parseRecoveryRecord(raw);
+    const replaced = !!previous?.confirmedAt;
+    const at = this.s.now();
+    const record = makePinVerifier(pending.key);
+    this.write(() => {
+      this.writeRecoveryRecord({ record, createdAt: at, createdBy: pending.createdBy, confirmedAt: at, afterUse: pending.afterUse });
+      this.s.db.run('DELETE FROM access_station_settings WHERE key = ?', RECOVERY_FAILURES_ROW);
+      this.s.record({
+        projectId: null,
+        entityKind: RECOVERY_EVENT_KIND,
+        entityId: pending.accountId,
+        action: replaced ? 'access.recovery_key_replaced' : 'access.recovery_key_created',
+        changes: [{ field: 'Clé de récupération', before: replaced ? 'ancienne clé' : null, after: 'nouvelle clé' }],
+        data: { summary: `${replaced ? 'Clé de récupération remplacée' : 'Clé de récupération créée'} pour ce poste par « ${pending.createdBy} » (affichée une seule fois ; l’empreinte seule est gardée)` },
+      });
+    });
+    return this.status(profile);
+  }
+
+  /** Supprime la clé de récupération (`access.revokeRecoveryKey`) : mêmes conditions que la génération ; tracée. */
+  revokeRecoveryKey(profile: Actor, p: { secret?: string | undefined }): AccessStatus {
+    if (!this.isTeam()) throw new PosError('VALIDATION', 'Cet espace n’est pas un espace d’équipe : il n’y a pas de clé de récupération.');
+    const rule = ACCESS_RULES.get('access.revokeRecoveryKey')!;
+    const caller = this.assertRecoveryManager(profile, rule);
+    if (this.readRecoveryRow() === null) throw new PosError('VALIDATION', 'Ce poste n’a pas de clé de récupération.', { accountCode: 'recovery-none' });
+    this.assertOwnProof(rule, caller, p.secret, {
+      setup: 'Définissez d’abord le code de votre compte : il sert à prouver que c’est bien vous qui révoquez la clé de récupération.',
+      required: 'Indiquez votre code pour révoquer la clé de récupération.',
+      denial: 'Code refusé à la révocation de la clé de récupération.',
+    });
+    this.pendingRecovery = null;
+    this.write(() => {
+      this.s.db.run('DELETE FROM access_station_settings WHERE key IN (?, ?)', RECOVERY_KEY_ROW, RECOVERY_FAILURES_ROW);
+      this.s.record({
+        projectId: null,
+        entityKind: RECOVERY_EVENT_KIND,
+        entityId: caller.id,
+        action: 'access.recovery_key_revoked',
+        changes: [{ field: 'Clé de récupération', before: 'valable', after: 'révoquée' }],
+        data: { summary: `Clé de récupération de ce poste révoquée par « ${caller.name} »` },
+      });
+    });
+    return this.status(profile);
+  }
+
+  /**
+   * Reprend un compte administrateur avec la clé (`access.recoverAdministrator`, toujours permise : l'appelant n'a aucun
+   * compte utilisable). Ordre : compte visé (actif, administrateur complet), nouveau code, clé présente et confirmée, **somme
+   * de contrôle avant tout comptage**, temporisation persistante, vérification. Réussite : code posé au coffre d'abord, puis
+   * **une seule transaction** (code marqué, compte choisi, clé consommée, nouvelle clé inscrite non confirmée, Journal sans
+   * valeur). Rien n'attend entre la vérification et la transaction : deux appels simultanés sont sérialisés.
+   */
+  recoverAdministrator(profile: Actor, p: { accountId: string; recoverySecret: string; secret: string }): RecoveredAdministrator {
+    if (!this.isTeam()) throw new PosError('VALIDATION', 'Cet espace n’est pas un espace d’équipe : il n’y a pas de compte à reprendre.');
+    const rule = ACCESS_RULES.get('access.recoverAdministrator')!;
+    const account = this.load().accounts.find((a) => a.id === p.accountId);
+    if (!account) throw new PosError('NOT_FOUND', 'Compte introuvable.');
+    if (!account.active) {
+      throw new PosError('VALIDATION', `Le compte « ${account.name} » est désactivé : la clé ne le reprend pas. Un autre administrateur doit d’abord le réactiver.`, { accountCode: 'recovery-disabled' });
+    }
+    if (!this.holdsAllCapabilities(account)) {
+      throw new PosError('VALIDATION', `Le compte « ${account.name} » n’est pas un compte administrateur : la clé de récupération ne sert qu’à reprendre un administrateur. Demandez une invitation à un administrateur.`, { accountCode: 'recovery-not-admin' });
+    }
+    if (p.secret.length < CLAIM_CODE_MIN) {
+      throw new PosError('VALIDATION', `Choisissez un code d’au moins ${CLAIM_CODE_MIN} caractères.`, { accountCode: 'code-too-short' });
+    }
+    if (!this.vaultUsable()) {
+      throw new PosError('UNSUPPORTED', 'Ce poste ne peut pas garder de code : choisissez un coffre dans Paramètres › Coffre, puis reprenez le compte.', { accountCode: 'no-vault' });
+    }
+    const raw = this.readRecoveryRow();
+    if (raw === null) {
+      throw new PosError('VALIDATION', 'Ce poste n’a pas de clé de récupération. Voies restantes : un autre administrateur vous invite, ou vous rejoignez ou restaurez l’espace.', { accountCode: 'recovery-none' });
+    }
+    const stored = parseRecoveryRecord(raw);
+    if (!stored) throw this.unreadableRecoveryError();
+    if (stored.confirmedAt === null) {
+      throw new PosError('VALIDATION', 'La clé de récupération de ce poste n’a pas encore été confirmée : elle ne sert pas encore. Un autre administrateur peut en créer une, ou vous invite.', { accountCode: 'recovery-none' });
+    }
+    const normalized = normalizeRecoveryKey(p.recoverySecret);
+    // Faute de frappe : reconnue avant tout essai, jamais comptée (une personne honnête ne se temporise pas pour une coquille).
+    if (!hasValidChecksum(normalized)) {
+      throw new PosError('VALIDATION', 'Cette clé n’est pas valable : une faute de frappe s’est glissée dans la saisie (25 signes, dont le dernier est un signe de contrôle). Vérifiez votre copie et recopiez-la ; cet essai n’est pas compté.', {
+        accountCode: 'recovery-typo',
+      });
+    }
+    const failures = parseRecoveryFailures(this.s.db.get<{ value: string }>('SELECT value FROM access_station_settings WHERE key = ?', RECOVERY_FAILURES_ROW)?.value ?? null);
+    const nowMs = Date.parse(this.s.now());
+    if (nowMs < failures.notBefore) {
+      const wait = failures.notBefore - nowMs;
+      const text = wait >= 90_000 ? `${Math.ceil(wait / 60_000)} minutes` : `${Math.ceil(wait / 1000)} s`;
+      throw new PosError('VALIDATION', `Trop de tentatives : patientez encore ${text} avant de réessayer (le délai grandit à chaque échec, sans jamais bloquer définitivement).`, { accountCode: 'throttled', retryAfterMs: wait });
+    }
+    let ok: boolean;
+    try {
+      ok = verifyPin(normalized, stored.record);
+    } catch (e) {
+      if (e instanceof PosError) throw this.unreadableRecoveryError();
+      throw e;
+    }
+    if (!ok) {
+      const count = failures.count + 1;
+      const delay = recoveryDelayMs(count);
+      this.write(() => {
+        this.s.db.run(
+          'INSERT INTO access_station_settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value',
+          RECOVERY_FAILURES_ROW,
+          JSON.stringify({ count, notBefore: nowMs + delay }),
+        );
+      });
+      this.recordDenial(rule, WORKSPACE_TARGET, this.currentAccount(profile.id), `Clé de récupération refusée pour la reprise du compte « ${account.name} » (essai ${count}).`);
+      throw new PosError('VALIDATION', 'Cette clé de récupération n’est pas la bonne. Patientez un instant avant de réessayer ; le délai grandit à chaque échec.', { accountCode: 'recovery-invalid', retryAfterMs: delay });
+    }
+    // Réussite. Tout est préparé avant d'écrire : la nouvelle clé et son empreinte, l'empreinte du nouveau code.
+    const at = this.s.now();
+    const newKey = generateRecoveryKey();
+    const afterUse = { at, accountName: account.name };
+    const next: RecoveryKeyRecord = { record: makePinVerifier(newKey), createdAt: at, createdBy: account.name, confirmedAt: null, afterUse };
+    // Le code d'abord (coffre) : une trace « clé utilisée » sans code posé serait un mensonge ; la clé n'est consommée qu'à la transaction.
+    this.secrets!.set(`${PIN_KEY_PREFIX}${account.id}`, makePinVerifier(p.secret));
+    const before = this.currentAccount(profile.id);
+    this.write(() => {
+      this.rememberPin(account.id);
+      this.writeRecoveryRecord(next);
+      this.s.db.run('DELETE FROM access_station_settings WHERE key = ?', RECOVERY_FAILURES_ROW);
+      this.s.db.run(
+        'INSERT INTO access_local_choices (profile_id, account_id, chosen_at) VALUES (?, ?, ?) ON CONFLICT (profile_id) DO UPDATE SET account_id = excluded.account_id, chosen_at = excluded.chosen_at',
+        profile.id,
+        account.id,
+        at,
+      );
+      this.s.actor = { id: account.id, name: account.name };
+      this.s.record({
+        projectId: null,
+        entityKind: RECOVERY_EVENT_KIND,
+        entityId: account.id,
+        action: 'access.recovery_key_used',
+        changes: [
+          { field: 'Clé de récupération', before: 'valable', after: 'utilisée, remplacée par une nouvelle clé' },
+          { field: 'Code du compte', before: 'ancien code', after: 'nouveau code choisi par le porteur' },
+        ],
+        data: { summary: `Clé de récupération utilisée pour reprendre le compte « ${account.name} » sur ce poste (profil du poste « ${profile.name} ») ; un nouveau code a été choisi et une nouvelle clé émise` },
+      });
+      this.s.record({
+        projectId: null,
+        entityKind: 'access_account',
+        entityId: account.id,
+        action: 'access.account_selected',
+        changes: [{ field: 'currentAccount', before: before?.name ?? null, after: account.name }],
+        data: { summary: `Compte « ${account.name} » choisi sur ce poste (profil du poste « ${profile.name} »)` },
+      });
+    });
+    this.pinFailures.delete(account.id);
+    const generated = this.pendingKeyOf(newKey, { accountId: account.id, createdBy: account.name, replacing: false, afterUse });
+    this.syncActor(profile);
+    return { ...this.status(profile), newRecoveryKey: generated };
   }
 
   /** Politique explicite du poste : `require_code = '1'`. Une ancienne ligne `'0'` est lue comme absente (O7, D-52). */

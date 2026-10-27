@@ -16,6 +16,8 @@ import { CodeRequirementPanel, EnableTeamDialog } from './CodeDefaut';
 import { FIRST_CODE_MIN, FORGOTTEN_CODE_TEXT } from './code-defaut';
 import { INVITE_ON_CREATE_DEFAULT, canRevokeInvitation, invitationStatusText } from './code-invitation';
 import { ClaimAccountDialog, InviteDialog } from './Invitation';
+import { RecoverAdministratorDialog, RecoveryKeyRow } from './RecoveryKey';
+import { FORGOT_ADMIN_LINK } from './code-cle';
 import './access.css';
 
 type TabKey = 'mine' | 'accounts' | 'roles' | 'assignments' | 'preview';
@@ -276,6 +278,7 @@ function CurrentAccount({ status, onChanged, onBeforeChange }: { status: AccessS
   const [selectCode, setSelectCode] = useState<{ id: string; name: string } | null>(null);
   const [claiming, setClaiming] = useState<{ id: string; name: string } | null>(null);
   const [myCode, setMyCode] = useState(false);
+  const [recovering, setRecovering] = useState(false);
   const action = useAction();
   const currentHasCode = status.selectableAccounts.find((a) => a.id === status.currentAccount?.id)?.hasCode === true;
   return (
@@ -364,6 +367,12 @@ function CurrentAccount({ status, onChanged, onBeforeChange }: { status: AccessS
               Votre compte n’a pas encore de code : si vous le quittez, vous ne pourrez le reprendre que par une invitation d’un autre administrateur. Définissez d’abord votre code (« Mon code… »).
             </p>
           )}
+          <RecoveryKeyRow status={status} onChanged={onChanged} />
+          <p>
+            <Button size="sm" variant="ghost" onClick={() => (onBeforeChange(), setRecovering(true))}>
+              {FORGOT_ADMIN_LINK}
+            </Button>
+          </p>
           <CodeRequirementPanel status={status} onChanged={onChanged} onBeforeChange={onBeforeChange} />
         </>
       )}
@@ -392,6 +401,15 @@ function CurrentAccount({ status, onChanged, onBeforeChange }: { status: AccessS
             setClaiming(null);
             onChanged();
           }}
+        />
+      )}
+      {recovering && (
+        <RecoverAdministratorDialog
+          accounts={status.selectableAccounts}
+          hasKey={status.recoveryKey.present && status.recoveryKey.confirmed}
+          initialAccountId={status.currentAccount?.id ?? null}
+          onClose={() => setRecovering(false)}
+          onDone={() => (setRecovering(false), onChanged())}
         />
       )}
       {myCode && status.currentAccount && (
