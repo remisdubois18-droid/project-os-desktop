@@ -53,7 +53,11 @@ test('parcours Redmine de bout en bout (UC-39)', async () => {
     // Correspondances proposées d'office : seules les colonnes que lit Redmine sont cochées, la première validation passe.
     await expect(page.getByLabel('Synchroniser « Titre »')).toBeChecked();
     await expect(page.getByLabel('Synchroniser « Description »')).not.toBeChecked();
-    // « Statut » demande une correspondance de valeurs propre à l'outil (point ouvert de la fiche) : décoché ici, comme avant.
+    // « Statut » demande une correspondance de valeurs propre à l'outil : il n'est plus proposé d'office (D-50).
+    await expect(page.getByLabel('Synchroniser « Statut »')).not.toBeChecked();
+    // Coché sans correspondance de valeurs : l'écran l'explique avant toute synchronisation.
+    await page.getByLabel('Synchroniser « Statut »').check();
+    await expect(page.getByText('Pour synchroniser le statut, indiquez d’abord comment les valeurs de l’outil correspondent aux états du projet.')).toBeVisible();
     await page.getByLabel('Synchroniser « Statut »').uncheck();
     await expect(page.getByText(/Colonne du fichier|aucun réseau/i)).toHaveCount(0);
     await expect(page.getByLabel('Colonne de « Titre »')).toHaveValue('Titre');
