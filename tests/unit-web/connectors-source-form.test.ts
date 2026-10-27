@@ -14,6 +14,10 @@ import { parseDescriptor, SOURCE_ID_COLUMN, type RestSourceDescriptor } from '..
 import { RestSourceForm, RestSourceFormView } from '../../src/renderer/features/connectors/sources/RestSourceForm';
 import { offeredSourceKinds, restDescriptorsOffered, sourceAddressHint, sourceCreateRequest } from '../../src/renderer/features/connectors/sources/source-choice';
 import connectionFormSource from '../../src/renderer/features/connectors/ConnectionForm.tsx?raw';
+import { connectionIntro, genreHint, rowsFrom, transportHint } from '../../src/renderer/features/connectors/ConnectionForm';
+import { ConnectionAccess } from '../../src/renderer/features/connectors/ConnectionAccess';
+import { analysisLine, SyncRowView } from '../../src/renderer/features/connectors/SyncPanel';
+import { descriptorHeaders } from '../../src/core/connectors/descriptor';
 
 const ESSAI = vi.hoisted(
   (): RestSourceDescriptor => ({
@@ -33,6 +37,8 @@ const ESSAI = vi.hoisted(
     checkedAgainst: 'essai',
   }),
 );
+// Bandeau d'équipe : lit l'application (`useQuery`), hors sujet ici.
+vi.mock('../../src/renderer/features/connectors/TeamNotice', () => ({ TeamNotice: () => null }));
 vi.mock('../../src/core/connectors/descriptors/index', () => ({ PROVIDED_DESCRIPTORS: [ESSAI] }));
 // Pas de document dans cette suite : l'effet de `RestSourceForm` est exécuté tout de suite au rendu statique.
 vi.mock('react', async (orig) => ({ ...(await orig<typeof import('react')>()), useEffect: (f: () => void) => f() }));
@@ -111,7 +117,8 @@ describe('R-11 d : sous-formulaire REST', () => {
     const html = renderToStaticMarkup(createElement(RestSourceFormView, { descriptors: [ESSAI], value: null, onChange: () => undefined, idBase: 's' }));
     expect(text(html)).toContain('Tickets d’essai');
     expect(text(html)).toContain('Projet de l’outil');
-    expect(text(html)).toContain('Forme attendue : ^[a-z0-9\\-]+$');
+    expect(text(html)).toContain('Caractères admis : lettres minuscules, chiffres et tiret.');
+    expect(text(html)).not.toContain('^[a-z0-9');
     expect(html).toContain('pattern="^[a-z0-9\\-]+$"');
   });
 
@@ -169,5 +176,110 @@ describe('CONN-S2d : valeur initiale, transport coché, aide de l’adresse', ()
     expect(sourceAddressHint([designed()], null)).toBeUndefined();
     expect(sourceAddressHint([entry()], { descriptor: 'inconnu', version: 1, params: {} })).toBeUndefined();
     expect(connectionFormSource).toContain('sourceAddressHint(');
+  });
+});
+
+
+/** Descripteurs réellement fournis (le module est remplacé plus haut par le descripteur d'essai). */
+const { PROVIDED_DESCRIPTORS: REAL_DESCRIPTORS } = await vi.importActual<typeof import('../../src/core/connectors/descriptors/index')>('../../src/core/connectors/descriptors/index');
+
+/** CORR-UC39-ECRAN : l'écran d'une source parle comme un outil, jamais comme le connecteur de fichiers. */
+const FILE_WORDS = /WebDAV|Tableur|fichier sera créé|Colonne du fichier|Nouvelle ligne du fichier|aucun réseau|lu et écrit/i;
+
+describe('CORR-UC39-ECRAN défauts 1 et 2 : vocabulaire d’un outil', () => {
+  it('introduction et aide de l’emplacement : pour une source, ni « fichier », ni « aucun réseau », ni « lu et écrit »', () => {
+    for (const t of [connectionIntro(true), transportHint('webdav', true)]) {
+      expect(t).not.toMatch(FILE_WORDS);
+      expect(t).not.toMatch(/fichier/i);
+    }
+    expect(connectionIntro(true)).toMatch(/outil/);
+    expect(transportHint('webdav', true)).toMatch(/lecture seule/i);
+    expect(genreHint('spreadsheet', false, true)).not.toMatch(/bidirectionnel|fichier/i);
+    expect(genreHint('spreadsheet', false, false)).toContain('Bidirectionnel');
+    // Les textes du connecteur de fichiers restent ceux d'avant.
+    expect(connectionIntro(false)).toContain('Échange par un fichier que vous choisissez');
+    expect(transportHint('file', false)).toBe('Aucun réseau ni compte.');
+    expect(transportHint('webdav', false)).toContain('lu et écrit par le réseau');
+  });
+
+  it('fiche d’accès d’une source : « Accès à l’outil », jeton ou clé d’API, « rien n’est écrit dans l’outil » ; fichier : « Serveur WebDAV » et « Mot de passe d’application » inchangés', () => {
+    const base = { id: 'c1', rev: 1, transport: 'webdav', hasSecret: false, secretToReEnter: false, kind: 'spreadsheet', policy: { mode: 'confirm' }, filePath: 'https://redmine.test' };
+    const source = { ...base, remote: { kind: 'rest', url: 'https://redmine.test', auth: 'basic', username: 'pat', source: { descriptor: 'redmine-issues', version: 1, params: {} } } };
+    const file = { ...base, remote: { kind: 'webdav', url: 'https://nc.test/f.csv', auth: 'basic', username: 'moi' } };
+    const t = (c: unknown) => text(renderToStaticMarkup(createElement(ConnectionAccess, { connection: c as never, onChanged: () => undefined })));
+    const s = t(source);
+    expect(s).toContain('Accès à l’outil');
+    expect(s).toContain('Jeton d’accès ou clé d’API');
+    expect(s).toContain('Lecture seule : rien n’est écrit dans l’outil.');
+    expect(s).not.toMatch(/WebDAV|mot de passe d’application|aucun fichier/i);
+    const f = t(file);
+    expect(f).toContain('Serveur WebDAV');
+    expect(f).toContain('Mot de passe d’application');
+    expect(f).toContain('Lecture seule : aucun fichier n’est écrit.');
+  });
+
+  it('analyse d’une source : « lecture de l’outil », jamais « le fichier sera créé » ; fichier inchangé', () => {
+    const a = (exists: boolean) => ({ first: true, file: { fileName: 'redmine.test', sheet: null, exists, dataRows: 120 } }) as never;
+    expect(analysisLine(a(false), 'source')).not.toMatch(FILE_WORDS);
+    expect(analysisLine(a(false), 'source')).toContain('l’outil « redmine.test »');
+    expect(analysisLine(a(true), 'source')).toContain('120 enregistrement(s)');
+    expect(analysisLine(a(false), 'file')).toContain('(le fichier sera créé)');
+  });
+
+  it('ligne analysée d’une source : « Nouvelle ligne de l’outil » ; ancienne valeur vide dite « vide », pas « « » »', () => {
+    const row = {
+      id: 'r1', line: 1, ref: null, title: 'Demande 101', kind: 'new_in_file', status: 'create', errors: [], warnings: [], state: null, allowed: ['create', 'skip'], decision: 'create', decisionTaken: false, itemId: null,
+      changes: [{ target: 'title', label: 'Titre', master: 'file', direction: 'to_project', project: '', file: 'Demande 101', result: 'Demande 101', base: null }],
+    };
+    const html = renderToStaticMarkup(createElement('table', null, createElement('tbody', null, createElement(SyncRowView, { row: row as never, choices: {}, onResolve: () => undefined, onDecide: () => undefined, peer: 'source' }))));
+    const t = text(html);
+    expect(t).toContain('Nouvelle ligne de l’outil');
+    expect(t).not.toContain('Nouvelle ligne du fichier');
+    expect(t).not.toContain('« » →');
+    expect(t).toContain('(vide) → « Demande 101 »');
+  });
+});
+
+describe('CORR-UC39-ECRAN défaut 3 : correspondances proposées d’office', () => {
+  it('pour chacun des quatre outils, toute colonne cochée d’office est lue par le descripteur (« Description », « Priorité », « Début », « Échéance » décochées si absentes)', () => {
+    const labels = ['Titre', 'Description', 'Statut', 'Priorité', 'Début', 'Échéance', 'Responsable'];
+    const inspection = {
+      targets: labels.map((l) => ({ key: l, label: l })),
+      suggestion: { idColumn: 'Référence', fields: labels.map((l) => ({ target: l, column: l, master: 'project' })) },
+      problems: [],
+    } as never;
+    expect(REAL_DESCRIPTORS).toHaveLength(4);
+    for (const d of REAL_DESCRIPTORS) {
+      const headers = descriptorHeaders(d);
+      const rows = rowsFrom(inspection, null, headers);
+      expect(rows.filter((r) => r.enabled).every((r) => headers.includes(r.column)), d.id).toBe(true);
+      expect(rows.filter((r) => !headers.includes(r.column)).every((r) => !r.enabled), d.id).toBe(true);
+      expect(rows.find((r) => r.target === 'Titre')!.enabled, d.id).toBe(true);
+    }
+    // Sans liste de colonnes (fichier) : tout reste coché comme avant.
+    expect(rowsFrom(inspection, null).every((r) => r.enabled)).toBe(true);
+  });
+
+  it('un refus possible est dit à côté du champ fautif (colonne inconnue de l’outil), pas seulement en bas', () => {
+    expect(connectionFormSource).toContain('n’existe pas dans l’outil');
+  });
+});
+
+describe('CORR-UC39-ECRAN défauts 5 et 7 : forme attendue en phrase, libellés en gras', () => {
+  it('plus aucune expression régulière brute montrée ; les motifs compliqués ne montrent rien', () => {
+    for (const d of [...REAL_DESCRIPTORS, ESSAI]) {
+      const html = renderToStaticMarkup(createElement(RestSourceFormView, { descriptors: [d], value: null, onChange: () => undefined, idBase: 's' }));
+      expect(text(html), d.id).not.toMatch(/Forme attendue|\[A-Za-z|\(\?:|\\/);
+    }
+    const redmine = REAL_DESCRIPTORS.find((d) => d.id === 'redmine-issues')!;
+    expect(text(renderToStaticMarkup(createElement(RestSourceFormView, { descriptors: [redmine], value: null, onChange: () => undefined, idBase: 's' })))).toContain('Caractères admis : lettres, chiffres, tiret bas et tiret.');
+  });
+
+  it('les libellés « Connecteur » et de paramètre passent par le champ de formulaire (même gras que les autres)', () => {
+    const redmine = REAL_DESCRIPTORS.find((d) => d.id === 'redmine-issues')!;
+    const two = [redmine, REAL_DESCRIPTORS[1]!];
+    const html = renderToStaticMarkup(createElement(RestSourceFormView, { descriptors: two, value: null, onChange: () => undefined, idBase: 's' }));
+    expect(html).toMatch(/class="form-field[^"]*"><label[^>]*>Connecteur/);
+    expect(html).toMatch(/class="form-field[^"]*"><label[^>]*>Projet Redmine/);
   });
 });
