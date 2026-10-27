@@ -38,10 +38,13 @@ La revue V11c a piloté l'écran de connexion aux quatre outils (Redmine, GitLab
 ## Journal
 
 2026-10-27 — Fiche écrite par ORCH (moment A/B) d'après `docs/revue/VERIFICATION_V11C_2026-10-27.md` et `VERIFICATION_V11Q1_2026-10-27.md`.
+2026-10-27 — CORR-UC39-ECRAN : défauts 2 à 6 et 8 corrigés, 1 et 7 en partie (reste en demande 1) (essais d'écran rouges puis verts ; e2e `connectors-sources` deux passes et `connectors` verts ; pilote `pilote-10-outils` relancé, captures 01, 02, 06, 07, 09, 13 relues). Voir « Demandes au coordinateur » pour les restes.
 
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+1. **Fiche détaillée d'une connexion à un outil** (`ConnectorsPage.tsx`, hors attribution : seul l'en-tête « Fichier » de la liste l'était) : le « Genre » reste « Tableur d'échange (CSV ou Excel) » (liste et fiche), le tableau des correspondances garde « Colonne du fichier » et le maître « Fichier » (la source dit « Source » dans le formulaire et l'analyse), et la légende dit « colonne des références : « Identifiant » » (défaut 7, partie résumé). À étendre à `ConnectorsPage.tsx` (fiche détaillée) avec un libellé de genre dans `labels.ts`.
+2. **Script de pilotage `pilote-10-outils.ts`** (dossier `docs/revue/`, hors attribution) : il cherche le secret par `/Mot de passe/` (renommé « Jeton d'accès ou clé d'API » pour OpenProject et Azure, défaut 6) et attend « Rien à synchroniser » après la relance, que « Statut » coché d'office empêche (120 lignes en erreur tant que la correspondance de valeurs n'est pas choisie). À adapter par le propriétaire du dossier.
+3. **Décision (point ouvert)** : « Statut » reste proposé d'office (le connecteur le lit). La première application laisse alors toutes les lignes en erreur jusqu'au choix de la correspondance de valeurs (écran prévu à cet effet). Faut-il ne pas le proposer d'office, ou l'indiquer avant la création ? Non tranché ici.
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 

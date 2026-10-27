@@ -36,13 +36,30 @@ function requestHeaders(d: RestSourceDescriptor): Record<string, string> {
   return { accept: 'application/json', ...Object.fromEntries(Object.entries(d.headers ?? {}).map(([k, v]) => [k.toLowerCase(), v])) };
 }
 
+/** Paramètre de version d'API du descripteur (requête ou filtre), quel que soit l'outil : clé « api-version » ou « api_version ». */
+const API_VERSION_KEY = /^api[-_]?version$/i;
+
+/** Ce que l'on dit d'une réponse 400 quand la requête porte une version d'API : elle est peut-être la cause, et où la changer. */
+function apiVersionHint(ctx: Pick<SourceReadContext, 'descriptor' | 'values'>): string {
+  const d = ctx.descriptor;
+  const filter = (d.resource.filters ?? []).find((f) => API_VERSION_KEY.test(f.key));
+  const key = filter?.key ?? Object.keys(d.resource.query ?? {}).find((k) => API_VERSION_KEY.test(k));
+  if (!key) return '';
+  const version = ctx.values.filters?.[key] || d.resource.query?.[key];
+  const where = filter ? `changez-la dans le champ « ${filter.label.split(' (')[0]} » de la connexion (Modifier)` : 'elle n’est pas modifiable dans cette connexion';
+  return ` La version d’API demandée${version ? ` (« ${version} »)` : ''} est peut-être refusée par l’outil : ${where}.`;
+}
+
 /** Motif d'une réponse autre que 200 (le corps et les en-têtes ne sont jamais repris). */
-function statusProblem(status: number, host: string): string {
+function statusProblem(status: number, host: string, ctx?: Pick<SourceReadContext, 'descriptor' | 'values'>): string {
   if (status === 401 || status === 403) return `Lecture de la source « ${host} » : accès refusé par l’outil (${status}). Vérifiez le jeton ou le mot de passe enregistré. Le refus peut aussi venir d’un accès par API non activé côté outil : demandez à l’administrateur de l’outil ; ${NOTHING}`;
   if (status === 404) return `Lecture de la source « ${host} » : ressource introuvable (404). Vérifiez l’adresse de base et les paramètres ; ${NOTHING}`;
   if (status >= 300 && status < 400) return `Lecture de la source « ${host} » : l’outil répond par une redirection (${status}), jamais suivie automatiquement. Vérifiez l’adresse ; ${NOTHING}`;
   if (status >= 500) return `Lecture de la source « ${host} » : erreur de l’outil (${status}). Réessayez plus tard ; ${NOTHING}`;
-  return `Lecture de la source « ${host} » : réponse inattendue de l’outil (${status}) ; ${NOTHING}`;
+  const hint = status === 400 && ctx ? apiVersionHint(ctx) : '';
+  return hint
+    ? `Lecture de la source « ${host} » : réponse inattendue de l’outil (${status}).${hint} Rien n’est conclu ni écrit.`
+    : `Lecture de la source « ${host} » : réponse inattendue de l’outil (${status}) ; ${NOTHING}`;
 }
 
 function jsonOf(res: BoundedResponse, host: string): unknown {
@@ -79,7 +96,7 @@ export async function readRest(ctx: SourceReadContext): Promise<SourceReading> {
       }
       throw new PosError('CONFLICT', decision.kind === 'stop' ? decision.reason : `Quota de l’outil atteint de nouveau après une attente : lecture arrêtée, ${NOTHING} Réessayez plus tard.`);
     }
-    if (res.status !== 200) throw new PosError('CONFLICT', statusProblem(res.status, host));
+    if (res.status !== 200) throw new PosError('CONFLICT', statusProblem(res.status, host, ctx));
     left -= res.body.length;
     const body = jsonOf(res, host);
     const page = recordsOfPage(d, body, ctx.linked);
@@ -114,7 +131,7 @@ export async function probeRest(ctx: SourceReadContext): Promise<ProbeStep[]> {
     return steps;
   }
   if (res.status !== 200) {
-    steps.push({ label: 'Source', ok: false, detail: statusProblem(res.status, host) });
+    steps.push({ label: 'Source', ok: false, detail: statusProblem(res.status, host, ctx) });
     return steps;
   }
   try {

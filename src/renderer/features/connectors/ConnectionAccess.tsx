@@ -14,6 +14,7 @@ import { call, toApiError, type ApiError } from '../../api/client';
 import { Badge, Button, ErrorBanner, FormField } from '../../components/ui';
 import { policyPendingMessage } from './pending-rows';
 import { TeamNotice } from './TeamNotice';
+import { SOURCE_REMOTE_KINDS } from '../../../core/contracts/api/connectors';
 
 export function ConnectionAccess({ connection, onChanged }: { connection: ConnectorSummary; onChanged: () => void }) {
   const uid = useId();
@@ -23,6 +24,8 @@ export function ConnectionAccess({ connection, onChanged }: { connection: Connec
   const [runResult, setRunResult] = useState<ConnectorPolicyRun | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
+  /** Connexion à un outil (source REST ou standard) : le vocabulaire est celui d'un outil, jamais celui d'un fichier. */
+  const isSource = c.transport === 'webdav' && (SOURCE_REMOTE_KINDS as readonly string[]).includes(c.remote?.kind ?? '');
   const current = c.policy.mode === 'policy' ? c.policy : null;
   const [mode, setMode] = useState<'confirm' | 'policy'>(c.policy.mode);
   const [toProject, setToProject] = useState(current?.toProject ?? true);
@@ -47,9 +50,9 @@ export function ConnectionAccess({ connection, onChanged }: { connection: Connec
       <ErrorBanner error={error} />
       {c.remote && (
         <fieldset className="connectors-fieldset">
-          <legend>Serveur WebDAV</legend>
+          <legend>{isSource ? 'Accès à l’outil' : 'Serveur WebDAV'}</legend>
           <p className="hint">
-            {c.filePath} — authentification : {c.remote.auth === 'basic' ? `identifiant « ${c.remote.username ?? ''} » et mot de passe d’application` : c.remote.auth === 'bearer' ? 'jeton' : 'aucune'}
+            {c.filePath} — authentification : {c.remote.auth === 'basic' ? `identifiant « ${c.remote.username ?? ''} » et ${isSource ? 'jeton d’accès ou clé d’API' : 'mot de passe d’application'}` : c.remote.auth === 'bearer' ? 'jeton' : 'aucune'}
           </p>
           {c.remote.auth !== 'none' && (
             <>
@@ -63,7 +66,7 @@ export function ConnectionAccess({ connection, onChanged }: { connection: Connec
                 )}{' '}
                 Jamais dans l’espace ni ses sauvegardes.
               </p>
-              <FormField label={c.remote.auth === 'basic' ? 'Mot de passe d’application' : 'Jeton'} htmlFor={`${uid}-secret`}>
+              <FormField label={c.remote.auth === 'basic' ? (isSource ? 'Jeton d’accès ou clé d’API' : 'Mot de passe d’application') : 'Jeton'} htmlFor={`${uid}-secret`}>
                 <input id={`${uid}-secret`} type="password" autoComplete="off" value={secret} onChange={(e) => setSecret(e.target.value)} />
               </FormField>
               <div className="connectors-actions">
@@ -91,7 +94,7 @@ export function ConnectionAccess({ connection, onChanged }: { connection: Connec
             <Button size="sm" disabled={busy} onClick={() => run(async () => setTest(await call('connectors.testRemote', { id: c.id })))}>
               Tester la connexion
             </Button>
-            <span className="hint">Lecture seule : aucun fichier n’est écrit.</span>
+            <span className="hint">{isSource ? 'Lecture seule : rien n’est écrit dans l’outil.' : 'Lecture seule : aucun fichier n’est écrit.'}</span>
           </div>
           {test && (
             <div data-remote-test={test.ok ? 'ok' : 'échec'}>
