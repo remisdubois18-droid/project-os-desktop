@@ -7,6 +7,8 @@ import { callIfAllowed } from '../../components/permissions';
 export const assistantsReads = {
   configs: () => callIfAllowed('providers.list', undefined),
   proposals: (projectId: string) => callIfAllowed('proposals.list', { projectId, sourceKind: 'ai' }, projectId),
+  /** Propositions de toute origine (réunion comprise), pour les seules alertes de doublon : jamais affichées en liste. */
+  alertProposals: (projectId: string) => callIfAllowed('proposals.list', { projectId }, projectId),
   runs: (projectId: string) => callIfAllowed('providers.runs', { projectId }, projectId),
   meetings: (projectId: string, typeKeys: string[]) => (typeKeys.length ? callIfAllowed('items.list', { projectId, typeKeys }, projectId) : Promise.resolve([])),
 };

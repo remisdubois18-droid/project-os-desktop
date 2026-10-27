@@ -31,7 +31,10 @@ Preuve : essais rouges d'abord ; `npm run typecheck` des deux projets ; lint des
 
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+- **Guide** (hors attribution) : la limite « réglages et clés par poste » (D-48) est écrite à l'écran de l'accord ; elle reste à écrire dans le guide (T16).
+- **O-22** (non faite) : l'affichage de `consentGaps` sur l'aperçu de l'extraction (`RecordingsPage.tsx`) reste à AUDIO ou M.
+- **Ancien dialogue** (`ProvidersPage.tsx`, hors « point de montage ») : `EnableDialog` garde une branche d'assistant désormais inutile (les connexions d'assistant passent par `AssistantEnableDialog`) ; à retirer par le responsable du fichier.
+- **Décision à confirmer** : « Renouveler l'accord » n'apparaît que si un genre manque (consigne). Ajouter « Projet » à une connexion déjà accordée à « Réunion — actions » seul passe donc par Désactiver puis Activer…. Dire si un bouton « Modifier l'accord » est voulu.
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 
@@ -41,3 +44,7 @@ Preuve : essais rouges d'abord ; `npm run typecheck` des deux projets ; lint des
 - Si tu dépasses 1,5 fois l'estimation de coût ou si une décision manque : arrête, commit, pousse, écris l'état en tête de la fiche. Ne devine pas une règle métier.
 - Pas de pull request. Pousse sur ta branche. Rends : UC couverts, fichiers modifiés, commandes exécutées et résultats, limites, points ouverts (CLAUDE.md « Restitution »). Ne dis jamais « terminé » sans preuve exécutée sur l'application assemblée.
 - Le journal de cette fiche reçoit une ligne par étape.
+2026-10-27 — Base `0b72e925` (= `origin/claude/scr-integration`, vérifié). Essais web écrits d'abord, constatés rouges (module absent ; `alertProposals` absente ; `renewalDefault` retirait un assistant sans case), puis verts : `tests/unit-web/assistant-accord.test.ts` (11), `assistant-accord-onglet.test.ts` (3), `assistant-accord-lectures.test.ts` (2).
+2026-10-27 — e2e : rouges constatés sur les sources d'avant (3 échecs : `providers-assistants-accord`, `providers`, `providers-meeting-source`), verts avec le code ; deux passes ; `local-stt`, `recordings`, `recordings-micro` verts sans modification ; `parcours3-reunion-assistee` vert (2 passes, trousseau).
+2026-10-27 — Restes de CORR-UC34 portés ici (pas en T5) : `reads.ts` (`alertProposals`, propositions de toute origine pour les seules alertes) et e2e « alerte → J'ai vérifié : accepter » dans `providers-assistants-accord.spec.ts`.
+2026-10-27 — Preuve visuelle (captures non committées, `test-results/screens/ap-t4-*.png`, relues) : 01 deux cases vides (Réunion — actions, Projet — questions et point), pas d'Administration, limite « poste » écrite ; 02 message rouge « Cochez au moins un assistant… » après clic sur Activer ; 03 onglet Assistants : « Aucune connexion accordée à cet assistant » après accord « Projet » seul ; 04 carte avec « Doublon possible de A-1 » et boutons Valider/Rejeter. Aucun libellé « vérifié ».

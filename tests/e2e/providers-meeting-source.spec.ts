@@ -49,7 +49,7 @@ test('QA-04 : réunion source choisie dans « Assistants » → notes reprises, 
     const row = page.locator('tr[data-provider-config="Ollama (local)"]');
     await row.getByRole('button', { name: 'Activer…' }).click();
     const consent = page.getByRole('dialog');
-    await consent.getByLabel('J’accepte que ces données soient envoyées à cette destination.').check();
+    await consent.getByLabel('Réunion — actions', { exact: true }).check(); // accord par assistant (ap-T4) : aucune case cochée d'avance
     await consent.getByRole('button', { name: 'Activer', exact: true }).click();
     await expect(row).toContainText('Activée');
 
