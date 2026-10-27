@@ -23,6 +23,7 @@ import { findState, findWorkflow } from '../domain/method-model';
 import { columnValueChoices, normalizeLabel, readTargetCell } from './convert';
 import { formatCount, type CsvTable } from './csv';
 import { importTargets, statePath, suggestMapping } from './mapping';
+import { isAmbiguousSlashDate, parseDate } from '../domain/values';
 
 export interface PlanInput {
   table: CsvTable;
@@ -60,6 +61,37 @@ export interface Plan {
   valueChoices: ImportValueChoice[];
   rows: PlannedRow[];
   problems: string[];
+}
+
+/** Début du texte de l'avertissement de date ambiguë (l'aperçu en tire son bandeau). */
+export const AMBIGUOUS_DATES_PREFIX = 'Dates lues jour/mois/année';
+
+const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+
+/** Colonnes de dates à barre oblique lisibles dans les deux sens (D-47) : texte d'avertissement par cible. La règle JJ/MM ne change pas. */
+function ambiguousDateMessages(table: CsvTable, mapping: string[], targetByKey: Map<string, ImportTargetOption>): Map<string, string> {
+  const out = new Map<string, string>();
+  mapping.forEach((key, ci) => {
+    const t = key ? targetByKey.get(key) : undefined;
+    if (!t || t.kind !== 'field' || t.fieldType !== 'date') return;
+    let count = 0;
+    let example: string | null = null;
+    for (const r of table.rows) {
+      const v = r.cells[ci]!.trim();
+      if (!isAmbiguousSlashDate(v)) continue;
+      count++;
+      example ??= v;
+    }
+    if (!example) return;
+    const parsed = parseDate(example);
+    if (!parsed.ok) return;
+    const [y, m, d] = parsed.value.split('-').map(Number);
+    out.set(
+      key,
+      `${AMBIGUOUS_DATES_PREFIX} : ${count} ${count > 1 ? 'dates' : 'date'} de la colonne « ${table.headers[ci]!} » (par exemple « ${example} » = ${d} ${MONTHS[m! - 1]} ${y}) pourraient être mois/jour dans votre export. Vérifiez avant d’appliquer ; au besoin, corrigez le fichier en AAAA-MM-JJ.`,
+    );
+  });
+  return out;
 }
 
 const CHOICE_KINDS = new Set(['state', 'phase']);
@@ -163,6 +195,7 @@ export function buildPlan(input: PlanInput): Plan {
     return input.existing.find((i) => i.id === id)?.ref ?? id;
   };
 
+  const dateMessages = ambiguousDateMessages(table, mapping, targetByKey);
   const workflow = findWorkflow(def, type.key);
   const refSeen = new Map<string, number>(); // référence → première ligne
   const keySeen = new Map<string, number>(); // clé externe → première ligne
@@ -219,6 +252,8 @@ export function buildPlan(input: PlanInput): Plan {
         if (read.error) errors.push({ column: header, message: read.error.replace(`« ${fd.label} » : `, '') });
         else if (read.value !== null) patch[fd.key] = read.value;
         else if (trimmed && (fd.type === 'enum' || fd.type === 'multienum')) patch[fd.key] = null; // « laisser vide » choisi
+        // Date lisible dans les deux sens : lue jour/mois comme toujours, mais visible (canal d'avertissements existant ; non bloquant).
+        if (!read.error && dateMessages.has(key) && isAmbiguousSlashDate(trimmed)) warn('method_rule', dateMessages.get(key)!);
         cells.push({ target: key, label: t.label, raw, display: fd.type === 'reference' ? refLabel(read.value) : read.display });
       }
     });
