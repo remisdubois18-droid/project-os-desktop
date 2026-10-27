@@ -6,7 +6,9 @@
  *   épuration, traces), lit la réponse par `readAnswer` et ne trace que des compteurs, `askRuns` liste les traces des
  *   projets que le compte lit en entier. Aucun `assertWritable` : une demande ne modifie pas le projet. Le contexte est
  *   assemblé côté serveur (`contexts/project.ts`) selon les droits du compte appelant.
- * - **Administration** : bouchon `UNSUPPORTED` jusqu'à la tranche T2.
+ * - **Administration** (tranche T2) : même chemin, contexte assemblé par `contexts/admin.ts` (versions publiées des
+ *   méthodes, liste blanche de `admin-context.ts`) ; la demande vise l'espace : aucun projet dans l'aperçu, la trace, la
+ *   réponse gardée (portée nulle) ni l'historique.
  *
  * Sécurité des envois : accord par assistant contrôlé avant tout réseau puis relu après la réponse ; corps envoyé =
  * aperçu (le jeton du délimiteur de l'aperçu est repris à l'envoi, une seule fois) ; une seule demande en cours par
@@ -23,11 +25,12 @@ import { checksumOf, sha256 } from '../../util/hash';
 import type { WorkspaceSession } from '../../workspace/session';
 import { keptFailureText, readAnswer } from './answer';
 import { contextBuilder, type AskContext, type ContextCall } from './contexts';
+import { ADMIN_SYSTEM } from './contexts/admin';
 import { PROJECT_SYSTEM } from './contexts/project';
 import type { FailedRunBase, LedgerConnection, LedgerRequest, RunLedger } from './service';
 import { AnswerStore, ANSWER_NOT_KEPT, ANSWERS_PICK_ACCOUNT } from './answers';
 
-/** Message du bouchon (assistant Administration, T2) : aucune donnée lue ni envoyée. */
+/** Message du bouchon de la tranche T0 : plus levé depuis T2 (les deux assistants répondent) ; conservé pour les essais qui le citent. */
 export const ASK_UNAVAILABLE = 'Les assistants « Projet » et « Administration » ne sont pas encore disponibles dans cette version : rien n’a été lu ni envoyé.';
 export const ASK_PICK_ACCOUNT = ANSWERS_PICK_ACCOUNT;
 export const ASK_IN_FLIGHT = 'Une demande est déjà en cours.';
@@ -42,11 +45,10 @@ const PREVIEW_TTL_MS = 15 * 60 * 1000;
 const PREVIEW_MAX = 50;
 const RUNS_MAX = 200;
 
-const unavailable = (): never => {
-  throw new PosError('UNSUPPORTED', ASK_UNAVAILABLE);
-};
-
-type ProjectAsk = Extract<AskInput, { assistant: 'project' }>;
+/** Consigne système fixe de chaque assistant. */
+const SYSTEMS: Readonly<Record<AskAssistantKind, string>> = { project: PROJECT_SYSTEM, administration: ADMIN_SYSTEM };
+/** Projet de la demande ; `null` pour l'Administration (l'espace). */
+const projectIdOf = (p: AskInput): string | null => (p.assistant === 'project' ? p.projectId : null);
 type AskRunFilter = { projectId?: string | undefined; configId?: string | undefined; assistant?: string | undefined };
 
 /** Ligne de `provider_runs` d'une demande, avec le libellé de sa connexion. */
@@ -103,21 +105,21 @@ export class AskService {
     return { accountId: status.currentAccount.id };
   }
 
-  async #prepare(p: ProjectAsk, moment: 'preview' | 'run', token?: string): Promise<Prepared> {
+  async #prepare(p: AskInput, moment: 'preview' | 'run', token?: string): Promise<Prepared> {
     const conn = this.ledger.connection(p.configId);
     // Accord par assistant et par genre : avant toute lecture de donnée et avant la clé (T3).
-    if (moment === 'run') checkConsent(conn.consent, { assistant: 'project', task: p.task });
-    else checkPreviewConsent(conn.consent, { assistant: 'project', task: p.task });
-    const context = await contextBuilder('project').build(p, this.call as unknown as ContextCall, token ? { token } : undefined);
-    const built = this.ledger.chatRequest(conn, { system: PROJECT_SYSTEM, messages: [{ role: 'user', content: context.text }], maxTokens: conn.maxTokens });
-    const definition = ASK_ASSISTANTS.find((a) => a.kind === 'project')!;
+    if (moment === 'run') checkConsent(conn.consent, { assistant: p.assistant, task: p.task });
+    else checkPreviewConsent(conn.consent, { assistant: p.assistant, task: p.task });
+    const context = await contextBuilder(p.assistant).build(p, this.call as unknown as ContextCall, token ? { token } : undefined);
+    const built = this.ledger.chatRequest(conn, { system: SYSTEMS[p.assistant], messages: [{ role: 'user', content: context.text }], maxTokens: conn.maxTokens });
+    const definition = ASK_ASSISTANTS.find((a) => a.kind === p.assistant)!;
     const taskKinds = askTask(p.task)!.kinds;
-    const fingerprint = checksumOf({ config: [conn.configId, conn.rev], url: built.shown.url, body: built.shown.body, projectId: p.projectId, task: p.task });
+    const fingerprint = checksumOf({ config: [conn.configId, conn.rev], url: built.shown.url, body: built.shown.body, projectId: projectIdOf(p), task: p.task });
     const preview: AskPreview = {
       config: { id: conn.configId, label: conn.label, providerLabel: conn.providerLabel, model: conn.model, destination: conn.destination, sendsOutside: conn.sendsOutside },
-      assistant: { kind: 'project', label: definition.label },
+      assistant: { kind: p.assistant, label: definition.label },
       task: { key: p.task, label: askTask(p.task)!.label },
-      projectId: p.projectId,
+      projectId: projectIdOf(p),
       dataKinds: taskKinds.map((key) => ({ key, label: DATA_KIND_LABELS[key] })),
       sent: context.sent,
       notSent: context.notSent,
@@ -135,7 +137,6 @@ export class AskService {
   }
 
   async #askPreview(p: AskInput): Promise<AskPreview> {
-    if (p.assistant !== 'project') return unavailable();
     const actor = await this.#actor();
     const prepared = await this.#prepare(p, 'preview');
     this.#remember(prepared.preview.fingerprint, prepared.token, actor);
@@ -143,7 +144,6 @@ export class AskService {
   }
 
   async ask(p: AskSendInput): Promise<AskResult> {
-    if (p.assistant !== 'project') return unavailable();
     const actor = await this.#actor();
     const key = `${actor.accountId ?? 'poste'}|${p.configId}`;
     // Contrôle et prise sans attente entre les deux : deux envois simultanés ne passent jamais tous les deux (A12).
@@ -156,7 +156,7 @@ export class AskService {
     }
   }
 
-  async #send(p: AskSendInput & ProjectAsk, actor: Actor): Promise<AskResult> {
+  async #send(p: AskSendInput, actor: Actor): Promise<AskResult> {
     const token = this.#recall(p.fingerprint, actor);
     // Les refus d'accord et de droits passent avant le constat d'un aperçu inconnu : leur message dit quoi faire.
     const prepared = await this.#prepare(p, 'run', token ?? undefined);
@@ -167,8 +167,8 @@ export class AskService {
     const base: FailedRunBase = {
       id: runId,
       config_id: conn.configId,
-      project_id: p.projectId,
-      assistant: 'project',
+      project_id: projectIdOf(p),
+      assistant: p.assistant,
       task: p.task,
       account_id: this.session.actor.id,
       by_name: this.session.actor.name,
@@ -196,7 +196,7 @@ export class AskService {
     // Relectures après la réponse : connexion, accord, compte, lectures notées. Sinon : trace seule.
     if (!this.ledger.unchanged(conn)) return fail(new AssistantError('bad_request', CONNECTION_CHANGED), usage);
     try {
-      checkConsent(this.ledger.connection(conn.configId).consent, { assistant: 'project', task: p.task });
+      checkConsent(this.ledger.connection(conn.configId).consent, { assistant: p.assistant, task: p.task });
     } catch {
       return fail(new AssistantError('bad_request', CONSENT_LOST), usage);
     }
@@ -222,10 +222,10 @@ export class AskService {
     try {
       keptId = this.answers.keep({
         runId,
-        scopeProjectId: p.projectId,
+        scopeProjectId: projectIdOf(p),
         accountId: actor.accountId,
         byName: this.session.actor.name,
-        assistant: 'project',
+        assistant: p.assistant,
         task: p.task,
         question: p.question,
         answer: { text: answer.text, sources: answer.sources, notices: answer.notices },
