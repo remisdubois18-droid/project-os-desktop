@@ -7,7 +7,7 @@
  */
 import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
-import { launch, sandbox } from './app';
+import { launch, sandbox, passerEnEquipe } from './app';
 
 test('ajout de méthodes prêtes à l’emploi, projet réel, redémarrage', async () => {
   const s = sandbox();
@@ -119,8 +119,7 @@ test('ajout de méthodes prêtes à l’emploi, projet réel, redémarrage', asy
 
   // Olga, observatrice : consulte la bibliothèque, sans bouton d'ajout (droit réglé dans la grille).
   await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Membres et rôles', exact: true }).click();
-  await page.getByRole('button', { name: 'Passer en espace d’équipe…' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Passer en équipe' }).click();
+  await passerEnEquipe(page);
   await expect(page.getByRole('heading', { name: 'Espace d’équipe' })).toBeVisible();
   await page.getByRole('tab', { name: 'Comptes' }).click();
   await page.getByLabel('Nouveau compte').fill('Olga');

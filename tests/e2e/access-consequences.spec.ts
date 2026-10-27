@@ -5,7 +5,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
-import { launch, sandbox, shot } from './app';
+import { launch, sandbox, shot, passerEnEquipe } from './app';
 
 const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
 
@@ -25,8 +25,7 @@ test('conséquences pour un compte en écriture seule, affichées avec l’aper�
   await expect(page.getByRole('heading', { name: /Alpha/ })).toBeVisible();
 
   await nav(page, 'Membres et rôles');
-  await page.getByRole('button', { name: 'Passer en espace d’équipe…' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Passer en équipe' }).click();
+  await passerEnEquipe(page);
   await expect(page.getByRole('heading', { name: 'Espace d’équipe' })).toBeVisible();
   // Le propriétaire (toutes les capacités) n'a aucune conséquence particulière.
   await expect(page.getByRole('note', { name: 'Conséquences pour ce compte' })).toHaveCount(0);

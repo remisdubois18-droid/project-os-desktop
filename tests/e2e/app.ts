@@ -1,5 +1,5 @@
 /** Lancement de l'application Electron réelle avec un profil et des espaces isolés. */
-import { _electron as electron, type ElectronApplication, type Page } from '@playwright/test';
+import { _electron as electron, expect, type ElectronApplication, type Page } from '@playwright/test';
 import type { VaultStatusInfo } from '../../src/core/contracts/api/vault';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { mkdirSync, mkdtempSync } from 'node:fs';
@@ -129,4 +129,27 @@ export async function ensureTestVault(page: Page): Promise<void> {
     if (!ready.ok) throw new Error(ready.error.message);
     if (!['os-keyring', 'app-vault-unlocked'].includes((ready.data as VaultStatusInfo).status)) throw new Error('Le scénario exige un coffre chiffré utilisable.');
   });
+}
+
+/**
+ * Passage en équipe depuis « Membres et rôles » (UC-36, code par défaut en équipe, D-50/D-52). Sans `code` : chemin de la
+ * dérogation tracée que le produit prévoit pour un poste sans coffre (cas Linux des e2e) — case obligatoire cochée, bandeau
+ * « Sans code sur ce poste » attendu. Avec `code` : coffre de test garanti (`ensureTestVault`), puis code du compte posé et
+ * confirmé au passage. L'application n'est pas modifiée ; aucune règle de sécurité n'est contournée.
+ */
+export async function passerEnEquipe(page: Page, options: { code?: string } = {}): Promise<void> {
+  if (options.code !== undefined) await ensureTestVault(page);
+  await page.getByRole('button', { name: 'Passer en espace d’équipe…' }).click();
+  const dialog = page.getByRole('dialog');
+  if (options.code !== undefined) {
+    await dialog.getByLabel('Code de votre compte').fill(options.code);
+    await dialog.getByLabel('Confirmer le code').fill(options.code);
+    await dialog.getByRole('button', { name: 'Passer en équipe', exact: true }).click();
+  } else {
+    await dialog.getByRole('button', { name: 'Passer sans code, en connaissance de cause…' }).click();
+    await dialog.getByLabel('Je comprends que n’importe quel utilisateur de ce poste pourra agir sous le nom d’un compte sans code.').check();
+    await dialog.getByRole('button', { name: 'Passer en équipe sans code' }).click();
+    await expect(page.getByTestId('code-waiver-banner')).toContainText('Sans code sur ce poste');
+  }
+  await expect(page.getByRole('heading', { name: 'Espace d’équipe' })).toBeVisible();
 }

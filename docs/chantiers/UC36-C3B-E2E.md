@@ -25,10 +25,18 @@ Preuve : sorties réelles citées ; `npm run typecheck` ; lint des frontières. 
 ## Journal
 
 2026-10-27 — Fiche écrite par ORCH (moment A/B) d'après le retour de C2.
+2026-10-27 — Départ vérifié : `claude/uc36-c3b-e2e` = `claude/scr-integration` = `f709626ea1a7117eedc7827962da5ed81c00ad17`.
+2026-10-27 — Aide `passerEnEquipe(page, { code? })` ajoutée à `tests/e2e/app.ts` (sans `code` : dérogation tracée ; avec `code` : `ensureTestVault` puis code posé). Onze passages des neuf fichiers remplacés ; `expect` ajouté à l'import Playwright existant de `app.ts`.
+2026-10-27 — Passe 1 : 11/13 verts ; deux rouges pour une **autre** cause que le dialogue : `access-consequences-reach` (2ᵉ test) et `copie-partielle`, second poste rejoint par `sync.join` puis `access.selectAccount` refusé (« Ce poste exige un code par compte… »). Corrigé dans ces deux fichiers par `access.setAccountCode` puis `selectAccount` avec le code (coffre de test déjà garanti), dans le même esprit que `team-setup.spec.ts`.
+2026-10-27 — Rejouées après `node scripts/build.mjs` : deux passes complètes des neuf fichiers, 13/13 chacune. `team-setup.spec.ts` : voir « Résultat team-setup » ci-dessous.
+
+## Résultat team-setup
+
+33 passes au total, 1 échec : la **passe 5** de la première série de 5 (`toBeVisible` en échec, « element(s) not found », ≈ 39 s, même signature que l'échec relevé par C2). Le rapport de cette passe a été écrasé par la passe suivante avant lecture : **ligne et cause non établies**. Ensuite 12 passes puis 15 passes sous charge CPU artificielle (4 boucles) : toutes vertes, sans reproduction. Classement : **instable, rare (≈ 1 sur 33 ici, 1 sur ≈ 10 chez C2), cause inconnue**.
 
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+1. **Instabilité de `team-setup.spec.ts`** (hors périmètre de cette tranche, fichier de C2) : reproduite une fois sur 33 passes, cause non établie faute de rapport conservé. À rejouer en boucle avec `--trace on` conservé (ne pas relancer dans le même dossier `test-results`) ; candidat à qualifier par le propriétaire du fichier.
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 
