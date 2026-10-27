@@ -271,6 +271,12 @@ function crossCheck(def: MethodDefinition, options: ValidationOptions): Issue[] 
   for (const d of duplicates(def.views.map((v) => v.key))) issues.push({ path: 'views', message: `Vue en double : ${d}.` });
 
   checkFields(def.projectFields, 'projectFields', typeKeys, issues);
+  // Aucun élément n'existe à la création d'un projet : un champ de référence obligatoire rendrait la création impossible.
+  def.projectFields.forEach((f, i) => {
+    if (f.type === 'reference' && f.required) {
+      issues.push({ path: `projectFields[${i}]`, message: 'Un champ « Référence à un élément » ne peut pas être obligatoire sur la fiche projet : aucun élément n’existe encore à la création du projet. Rendez-le facultatif.' });
+    }
+  });
   // Mise en page de la fiche projet (EC-10) : mêmes règles que les formulaires d'objet.
   if (def.projectForm) checkFormLayout(def.projectForm, def.projectFields, 'projectForm', issues);
   def.objectTypes.forEach((t, i) => checkType(t, i, def, typeKeys, issues));
