@@ -22,7 +22,7 @@ import { classifyAddress } from '../../core/extensions/addresses';
 import { isLoopbackHost } from '../../core/providers/endpoint';
 import { PosError } from '../../core/contracts/errors';
 import type { AuthorityAccount, ContentReply, SyncAuthority } from './authority';
-import { CONTENT_MAX_BYTES, CONTENT_ROUTE_PREFIX, POS_ACCOUNT_HEADER, POS_CAPS_HEADER, POS_COPIES_ACK_HEADER, POS_ERROR_HEADER, POS_NODE_HEADER, POS_PROTOCOL_HEADER, POS_REASON_HEADER, POS_REDUCED_HEADER, POS_TOKEN_EXPIRES_HEADER, POS_TOKEN_ISSUED_HEADER, SYNC_PROTOCOL, SYNC_PROTOCOL_V2 } from '../../core/sync';
+import { CONTENT_MAX_BYTES, CONTENT_ROUTE_PREFIX, CONTENT_SCOPE_PARAM, POS_ACCOUNT_HEADER, POS_CAPS_HEADER, POS_COPIES_ACK_HEADER, POS_ERROR_HEADER, POS_NODE_HEADER, POS_PROTOCOL_HEADER, POS_REASON_HEADER, POS_REDUCED_HEADER, POS_TOKEN_EXPIRES_HEADER, POS_TOKEN_ISSUED_HEADER, SYNC_PROTOCOL, SYNC_PROTOCOL_V2 } from '../../core/sync';
 
 export { SYNC_PROTOCOL, SYNC_PROTOCOL_V2 };
 
@@ -412,7 +412,7 @@ export function createSyncServer(opts: SyncServerOptions): Server {
           return send(res, 500, { error: 'INTERNAL', message: 'Erreur du point.' }, { [POS_ERROR_HEADER]: 'INTERNAL' });
         }
         void a
-          .content(account, 'PUT', path.slice(CONTENT_ROUTE_PREFIX.length), new URLSearchParams(query ?? '').get('projectId'), { file: temp, size })
+          .content(account, 'PUT', path.slice(CONTENT_ROUTE_PREFIX.length), new URLSearchParams(query ?? '').get('projectId'), { file: temp, size }, new URLSearchParams(query ?? '').get(CONTENT_SCOPE_PARAM))
           .then((r) => writeContentReply(req, res, r), () => send(res, 500, { error: 'INTERNAL', message: 'Erreur du point.' }, { [POS_ERROR_HEADER]: 'INTERNAL' }));
       })();
       ws.on('error', () => req.destroy());
@@ -444,8 +444,8 @@ export function createSyncServer(opts: SyncServerOptions): Server {
         if (!account) return send(res, 403, { error: 'forbidden', message: 'Jeton d’un compte exigé.' }, { [POS_ERROR_HEADER]: 'forbidden' });
         const m = req.method ?? 'GET';
         if (m !== 'PUT' && m !== 'GET' && m !== 'HEAD') return send(res, 405, { error: 'method', message: 'Méthode non permise.' }, { [POS_ERROR_HEADER]: 'method' });
-        const projectId = new URLSearchParams(query ?? '').get('projectId');
-        return void a.content(account, m, path.slice(CONTENT_ROUTE_PREFIX.length), projectId, null).then(
+        const params = new URLSearchParams(query ?? '');
+        return void a.content(account, m, path.slice(CONTENT_ROUTE_PREFIX.length), params.get('projectId'), null, params.get(CONTENT_SCOPE_PARAM)).then(
           (r) => writeContentReply(req, res, r),
           () => send(res, 500, { error: 'INTERNAL', message: 'Erreur du point.' }, { [POS_ERROR_HEADER]: 'INTERNAL' }),
         );

@@ -2,7 +2,10 @@
  * Lecture générique des déclarations de contenus (lot K-14, `docs/CONTRACTS.md` §9.1 points 3 et 6) par le point :
  * `sharedContent` (table répliquée des partages) et `managedFiles` (fichiers gérés, C5), **un seul magasin**.
  * - un couple (empreinte, projet) est **référencé** tant qu'une ligne `active` d'un `sharesTable` ou une ligne d'une
- *   table `managedFiles` le désigne (sans `projectColumn` : pour tout projet) ; il n'est retiré du point que sinon ;
+ *   table `managedFiles` le désigne (sans `projectColumn` : pour tout projet **et pour l'espace**) ; il n'est retiré du point
+ *   que sinon ;
+ * - un contenu d'**espace** (DOC-2, `projectId` `null`) n'est désigné que par une table `managedFiles` **sans**
+ *   `projectColumn` — la déclaration d'un fichier de portée espace (version de modèle) — ; jamais par un partage ;
  * - un couple non référencé que désigne une ligne non active d'un `sharesTable` est **retiré** (`410`) : code d'après
  *   l'état de la ligne dont le changement d'état est le plus récent (choix réversible de K, R-42) ;
  * - le balayage vise les couples désignés par une déclaration non active et les couples du magasin que l'appelant
@@ -15,7 +18,8 @@ import type { BackendModule, ManagedFilesDeclaration, SharedContentDeclaration }
 import { SHARED_CONTENT_STATES, type SharedContentState } from '../../core/contracts/capture';
 import { CONTENT_GONE_CODES } from '../../core/sync';
 
-export type ContentKey = { sha256: string; projectId: string };
+/** Clé d'un contenu du magasin : (empreinte, projet) ; `projectId` `null` : contenu d'**espace** (DOC-2), clé = empreinte seule. */
+export type ContentKey = { sha256: string; projectId: string | null };
 export type GoneCode = (typeof CONTENT_GONE_CODES)[keyof typeof CONTENT_GONE_CODES];
 
 const SQL_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -36,6 +40,14 @@ export function managedDeclarations(modules: readonly BackendModule[]): ManagedF
 
 /** Vrai si une ligne `active` d'un partage ou une ligne d'un fichier géré désigne le couple (§9.1 point 3). */
 export function contentReferenced(db: Db, modules: readonly BackendModule[], key: ContentKey): boolean {
+  if (key.projectId === null) {
+    // Contenu d'espace : désigné par une ligne d'une table déclarée sans colonne de projet (table absente : sautée).
+    for (const f of managedDeclarations(modules)) {
+      if (f.projectColumn || !db.get<{ x: number }>(`SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = ?`, f.table)) continue;
+      if (db.get(`SELECT 1 AS x FROM ${q(f.table)} WHERE ${q(f.sha256Column)} = ? LIMIT 1`, key.sha256)) return true;
+    }
+    return false;
+  }
   for (const d of sharedDeclarations(modules)) {
     if (db.get(`SELECT 1 AS x FROM ${q(d.sharesTable)} WHERE sha256 = ? AND project_id = ? AND state = 'active' LIMIT 1`, key.sha256, key.projectId)) return true;
   }
@@ -53,7 +65,8 @@ export function contentReferenced(db: Db, modules: readonly BackendModule[], key
  * aucune ligne de partage ne le désigne (contenu non déclaré, ou fichier géré seul).
  */
 export function goneCode(db: Db, modules: readonly BackendModule[], key: ContentKey): GoneCode | null {
-  if (contentReferenced(db, modules, key)) return null;
+  // Un contenu d'espace n'a pas de ligne de partage : jamais « retiré » d'après un état de partage.
+  if (key.projectId === null || contentReferenced(db, modules, key)) return null;
   let latest: { state: string; at: string } | null = null;
   for (const d of sharedDeclarations(modules)) {
     const r = db.get<{ state: string; state_at: string | null }>(
@@ -108,6 +121,11 @@ export function shareKeyOfStopOrPurge(db: Db, modules: readonly BackendModule[],
   return null;
 }
 
+/** Clé textuelle d'un couple (marques d'orphelins du balayage, doublons) ; un contenu d'espace porte un marqueur que nul identifiant de projet ne peut égaler. */
+export function markKey(key: ContentKey): string {
+  return `${key.sha256}\u0000${key.projectId ?? '\u0000espace'}`;
+}
+
 /**
  * Couples que plus rien ne référence (`contentReferenced` — partage `active` ou fichier géré présent) : candidats
  * au retrait du magasin du point. Domaine des désignés : lignes non actives des `sharesTable` (règle existante),
@@ -115,13 +133,14 @@ export function shareKeyOfStopOrPurge(db: Db, modules: readonly BackendModule[],
  * candidate ; son relevé couvre les formes où la référence ne se forme pas, colonne projet absente ou NULL) ; et
  * `stored` — couples du magasin soumis par l'appelant (orphelins de toute déclaration, M114-1 : un contenu déposé
  * dont la ligne gérée a disparu, ou dont l'opération déclarante a été refusée, devient candidat selon la même
- * règle — une table `managedFiles` absente est sautée, jamais fautive).
+ * règle — une table `managedFiles` absente est sautée, jamais fautive). Un contenu d'espace (`projectId` `null`) ne
+ * devient candidat que par `stored` : une ligne gérée d'espace référence son propre contenu.
  */
 export function sweepCandidates(db: Db, modules: readonly BackendModule[], stored: readonly ContentKey[] = []): ContentKey[] {
   const out: ContentKey[] = [];
   const seen = new Set<string>();
-  const push = (sha256: string, projectId: string) => {
-    const k = `${sha256}\u0000${projectId}`;
+  const push = (sha256: string, projectId: string | null) => {
+    const k = markKey({ sha256, projectId });
     if (seen.has(k)) return;
     seen.add(k);
     const key = { sha256, projectId };
