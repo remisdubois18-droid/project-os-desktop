@@ -28,6 +28,8 @@ Pour chacun des fichiers `tests/e2e/[m-z]*.spec.ts`, un par un : `node scripts/r
 ## Journal
 
 2026-10-27 — Fiche écrite par ORCH (moment A/B).
+2026-10-27 — V11b2 : SHA vérifié 8f6bfc24 (code identique à 17696dbf). Préparation 1 à 5 OK (Electron : 2ᵉ tentative).
+2026-10-27 — V11b2 : passe e2e M–Z, 70 fichiers, 102 passés / 1 ignoré (vault.spec.ts:89, exécutable empaqueté) / 0 échoué / 0 instable. Rapport : docs/revue/VERIFICATION_V11B2_2026-10-27.md.
 
 ## Demandes au coordinateur
 
