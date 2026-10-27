@@ -122,7 +122,7 @@ const SHA256_NAME = /^[0-9a-f]{64}$/;
  */
 export async function removeStationData(directory: string, modules: readonly BackendModule[], context: 'initial-state' | 'join' = 'initial-state'): Promise<StationRemoval> {
   const { tables, fileDirs, eventKinds } = stationDataOf(modules);
-  const objectDirs = context === 'join' ? withServedSubdirs(objectFileDirsOf(modules), modules) : [];
+  const objectDirs = context === 'join' ? objectFileDirsOf(modules) : [];
   for (const k of eventKinds) if (!k || k.length > 120) throw new PosError('INTERNAL', `Genre d’historique propre au poste mal nommé : ${k}.`);
   for (const t of tables) if (!IDENT.test(t)) throw new PosError('INTERNAL', `Table propre au poste mal nommée : ${t}.`);
   for (const d of fileDirs) {
@@ -301,16 +301,12 @@ export function objectFileStrays(directory: string, keep: readonly ObjectFileKee
 }
 
 /**
- * Rattache `servedSubdir` (DOC-1a, facultatif) aux dossiers d'objets contrôlés : `objectFileDirsOf` (`scopes.ts`, zone
- * partagée) ne recopie que les champs d'origine ; la lecture de ce champ est faite ici par ceux qui servent ou rejoignent
- * un état (`reduced.ts`, `station.ts`, `realign.ts`).
+ * Reste d'un contournement de DOC-1a : `objectFileDirsOf` (`scopes.ts`) recopie désormais `servedSubdir` lui-même, cette
+ * fonction rend donc les dossiers tels quels. Gardée exportée seulement pour `reduced.ts` et `realign.ts` (hors fiche
+ * DOC-1d), qui l'appellent encore : demande au coordinateur de retirer ces appels, puis cette fonction.
  */
-export function withServedSubdirs(dirs: readonly ObjectFileDir[], modules: readonly BackendModule[]): ObjectFileDir[] {
-  const served = new Map(modules.flatMap((m) => (m.objectFileDirs ?? []).map((d) => [d.dir, d.servedSubdir] as const)));
-  return dirs.map((d) => {
-    const only = served.get(d.dir);
-    return only ? { ...d, servedSubdir: only } : d;
-  });
+export function withServedSubdirs(dirs: readonly ObjectFileDir[], _modules: readonly BackendModule[]): ObjectFileDir[] {
+  return [...dirs];
 }
 
 /** Segments d'un chemin sous `root` (messages seulement). */
@@ -340,7 +336,7 @@ export async function pruneObjectFileStrays(strays: readonly ObjectFileStray[]):
  * (déclarations qu'il ignore) ; les tables ne sont pas touchées. Rend le nombre d'éléments retirés.
  */
 export async function pruneServedCopyFiles(directory: string, modules: readonly BackendModule[]): Promise<number> {
-  const dirs = withServedSubdirs(objectFileDirsOf(modules), modules);
+  const dirs = objectFileDirsOf(modules);
   let keep: ObjectFileKeep[] = [];
   if (dirs.length) {
     const db = new SqliteDb(workspacePaths(directory).db, { readOnly: true });
