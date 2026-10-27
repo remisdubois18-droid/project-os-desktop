@@ -127,9 +127,11 @@ test('accord par assistant : cases non cochées, refus sans case, « Projet » s
     await nav.getByRole('button', { name: 'Projets', exact: true }).click();
     await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
     await page.getByRole('tab', { name: 'Assistants', exact: true }).click();
+    // Deux panneaux (« Projet » et « Réunion — actions ») portent des boutons de même nom : on borne au second.
+    const meetingPanel = page.locator('section.card', { has: page.getByRole('heading', { name: 'Assistant « Réunion — actions »' }) });
     await page.getByLabel('Compte rendu (texte envoyé)').fill('Comité du lundi : Alice envoie le compte rendu avant le 5 octobre.');
-    await page.getByRole('button', { name: 'Voir les données envoyées' }).click();
-    await page.getByLabel('Données envoyées').getByRole('button', { name: 'Envoyer à Ollama (local)' }).click();
+    await meetingPanel.getByRole('button', { name: 'Voir les données envoyées' }).click();
+    await meetingPanel.getByLabel('Données envoyées').getByRole('button', { name: 'Envoyer à Ollama (local)' }).click();
     await expect(page.getByRole('status').filter({ hasText: '2 proposition(s) à valider.' })).toBeVisible();
     const doublon = page.locator('[data-proposal="Envoyer le compte rendu aux participants"]');
     await expect(doublon).toContainText('Doublon possible');
