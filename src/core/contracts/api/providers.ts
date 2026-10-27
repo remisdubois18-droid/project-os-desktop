@@ -221,6 +221,14 @@ export const providersParams = {
   'providers.askRuns': z
     .strictObject({ projectId: idSchema.optional(), configId: idSchema.optional(), assistant: z.enum(ASK_ASSISTANT_KINDS).optional() })
     .optional(),
+  /**
+   * Réponses gardées sur ce poste pour le **seul compte choisi** (jamais un compte passé en paramètre), non effacées,
+   * de la plus récente à la plus ancienne. Droits de lecture relus à chaque appel : une réponse dont une lecture n'est
+   * plus permise, ou dont le projet n'est plus sur le poste, est rendue masquée (sans contenu).
+   */
+  'providers.answers': z.strictObject({ projectId: idSchema.optional() }).optional(),
+  /** Efface le contenu d'une réponse gardée (auteur seul ; autre compte ou inconnue : `NOT_FOUND`) ; la ligne reste comme trace. */
+  'providers.deleteAnswer': z.strictObject({ id: idSchema }),
 } as const;
 
 /* ------------------------------------------------------------------ Résultats */
@@ -444,6 +452,28 @@ export interface AskResult {
   warnings: string[];
 }
 
+/**
+ * Réponse gardée d'une demande à l'assistant Projet ou Administration, lisible de son seul auteur. `masked` : une
+ * lecture notée n'est plus permise ou le projet n'est plus sur ce poste ; `question`, `answer` et `warnings` sont alors
+ * vides (effaçable quand même).
+ */
+export interface ProviderAnswer {
+  id: string;
+  /** Trace d'envoi de la demande (`AskRun.id`). */
+  runId: string;
+  /** Projet de la demande ; `null` pour l'assistant Administration. */
+  projectId: string | null;
+  assistant: AskAssistantKind;
+  task: AskTaskKey;
+  at: string;
+  masked: boolean;
+  /** Texte fixe expliquant le masquage ; `null` si la réponse est lisible. */
+  maskedReason: string | null;
+  question: string | null;
+  answer: AskAnswer | null;
+  warnings: string[];
+}
+
 export interface TranscribeResult {
   result: TranscriptionResult;
   configLabel: string;
@@ -471,6 +501,8 @@ export interface ProvidersResults {
   'providers.askPreview': AskPreview;
   'providers.ask': AskResult;
   'providers.askRuns': AskRun[];
+  'providers.answers': ProviderAnswer[];
+  'providers.deleteAnswer': { id: string };
 }
 
 /** Paramètres d'une demande à l'assistant Projet ou Administration (aperçu). */
