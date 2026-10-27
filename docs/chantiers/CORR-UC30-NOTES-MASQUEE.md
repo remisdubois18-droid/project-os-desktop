@@ -26,9 +26,13 @@ Preuve : essais unitaires écrits d'abord et constatés rouges (diapositive masq
 
 2026-10-27 — Fiche écrite par ORCH (moment A/B) d'après `docs/revue/PASSE_COMPLETE_2026-10-27.md`.
 
+2026-10-27 — Essais `tests/unit/pptx-notes-masquees.test.ts` écrits d'abord : 5 rouges sur 6 (le cas « aucune masquée » passait). Correction dans `slideNotes` (`pptx.ts`) : une diapositive dont `<p:sld show="0">` est ignorée. Option `hidden` ajoutée au constructeur de fixtures (le fichier réel est `tests/fixtures/formats/pptx-builder.ts`, et non `tests/fixtures/documents/` comme indiqué plus haut). Essais verts (9 avec `pptx-notes.test.ts`), `npm run typecheck` (Node et interface) propre, e2e `meetings-slides`, `meetings-slide-page`, `meetings-public-screen` verts en deux passes. Pas de cas e2e ajouté (la fixture e2e n'a pas de diapositive masquée ; la preuve est unitaire).
+
+**ODF (`.odp`/`.fodp`)** : `git grep` ne trouve aucune lecture de notes pour l'ODF ; `notesOf` (`conversions.ts`) ne renvoie des notes que pour `.pptx`. Pour `.odp`/`.fodp` la console n'a donc pas de notes : aucun décalage possible, rien à corriger. Si l'on veut des notes ODF un jour, ce sera une fonctionnalité nouvelle (ignorer `presentation:visibility="hidden"`).
+
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+- Information : `conversions.ts` (`notesOf`, hors liste) n'a pas été touché ; il n'est pas nécessaire pour cette correction.
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 
