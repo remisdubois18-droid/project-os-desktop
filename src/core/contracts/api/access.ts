@@ -263,6 +263,11 @@ export interface AccessStatus {
    * (propre au poste, jamais répliquée). Un compte absent de la liste n'a jamais été invité sur ce poste.
    */
   invitation: Record<string, InvitationInfo>;
+  /**
+   * Clé de récupération de ce poste (UC-36, D-52 O5), **état seulement, jamais la valeur** : propre au poste, jamais
+   * répliquée. `present` : une empreinte est gardée ; `confirmed` : la clé a été ressaisie (seule une clé confirmée sert).
+   */
+  recoveryKey: RecoveryKeyInfo;
   /** Limite du contrôle local, à afficher telle quelle. */
   limitNotice: string;
 }
@@ -284,6 +289,36 @@ export interface InvitationInfo {
   failures: number;
   remainingAttempts: number;
 }
+
+/** État de la clé de récupération du poste (sans valeur). */
+export interface RecoveryKeyInfo {
+  present: boolean;
+  confirmed: boolean;
+  createdAt: string | null;
+  /** Nom du compte qui a créé la clé (affiché, jamais un secret). */
+  createdBy: string | null;
+  /**
+   * Renseigné quand la clé actuelle est née de l'usage de la précédente (rotation forcée) : instant et compte repris. Sert au
+   * bandeau d'information ; disparaît à la régénération ou à la révocation.
+   */
+  afterUse?: { at: string; accountName: string } | null;
+}
+
+/**
+ * Clé de récupération rendue par la génération : la **seule** fois où la valeur est rendue (à afficher puis oublier).
+ * `confirmGroups` : les groupes (numérotés à partir de 1) à ressaisir pour la confirmer ; `expiresAt` : fin de l'attente
+ * de confirmation (dix minutes, mémoire seulement) ; `replacing` : une clé confirmée existe déjà et sera remplacée à la
+ * confirmation.
+ */
+export interface GeneratedRecoveryKey {
+  recoveryKey: string;
+  confirmGroups: number[];
+  expiresAt: string;
+  replacing: boolean;
+}
+
+/** Résultat d'une reprise : l'état d'après le geste, et la **nouvelle** clé (non confirmée), à ranger tout de suite. */
+export type RecoveredAdministrator = AccessStatus & { newRecoveryKey: GeneratedRecoveryKey };
 
 /** Résultat de l'émission : la **seule** fois où la valeur est rendue (à afficher puis oublier). */
 export interface IssuedInvitation {
@@ -404,6 +439,34 @@ export const accessParams = {
     secret: z.string().min(6).max(200),
   }),
 
+  /**
+   * Génère une clé de récupération (UC-36, D-52 O5), **première moitié** : la clé est gardée en mémoire seulement, dix
+   * minutes, pour un seul appel de confirmation ; rien n'est écrit tant qu'elle n'est pas confirmée. Droit « toutes les
+   * capacités » et preuve du code de l'appelant (`secret`). Erreurs `VALIDATION` : `details.accountCode` ∈ `setup-required`,
+   * `required`, `invalid`, `throttled`, `no-vault` ; `FORBIDDEN` : `recovery-forbidden`.
+   */
+  'access.generateRecoveryKey': z.strictObject({ secret: z.string().min(1).max(200).optional() }),
+  /**
+   * **Seconde moitié** : `confirmSecret` = le 2ᵉ et le 4ᵉ groupe de la clé affichée. Un seul appel : une saisie fausse
+   * abandonne la génération (aucune empreinte). Réussite : empreinte seule gardée dans les réglages du poste (jamais dans
+   * le coffre), l'éventuelle clé précédente est remplacée. Erreurs : `recovery-nothing-pending`, `recovery-confirm-mismatch`.
+   */
+  'access.confirmRecoveryKey': z.strictObject({ confirmSecret: z.string().min(1).max(100) }),
+  /**
+   * Reprend un compte administrateur de ce poste avec la clé de récupération (toujours permis : l'appelant n'a aucun compte
+   * utilisable). `recoverySecret` : la clé ; `secret` : le **nouveau code**, choisi par le porteur (6 caractères au moins).
+   * Réussite : code posé, compte choisi, clé consommée, nouvelle clé émise. Erreurs `VALIDATION` : `details.accountCode`
+   * ∈ `recovery-none`, `recovery-typo` (somme de contrôle : aucun essai compté), `recovery-invalid` (`retryAfterMs`),
+   * `throttled`, `recovery-not-admin`, `recovery-disabled`, `code-too-short`, `no-vault`.
+   */
+  'access.recoverAdministrator': z.strictObject({
+    accountId: idSchema,
+    recoverySecret: z.string().min(1).max(200),
+    secret: z.string().min(6).max(200),
+  }),
+  /** Supprime la clé de récupération du poste (mêmes conditions que la génération). Erreur : `recovery-none`. */
+  'access.revokeRecoveryKey': z.strictObject({ secret: z.string().min(1).max(200).optional() }),
+
   'access.catalog': noParams,
   'access.presets': noParams,
 
@@ -482,6 +545,10 @@ export interface AccessResults {
   'access.issueInvitation': IssuedInvitation;
   'access.revokeInvitation': null;
   'access.claimAccount': AccessStatus;
+  'access.generateRecoveryKey': GeneratedRecoveryKey;
+  'access.confirmRecoveryKey': AccessStatus;
+  'access.recoverAdministrator': RecoveredAdministrator;
+  'access.revokeRecoveryKey': AccessStatus;
   'access.catalog': { capabilities: CapabilityEntry[]; groups: AccessGroup[] };
   'access.presets': AccessPreset[];
   'access.accounts': AccessAccount[];

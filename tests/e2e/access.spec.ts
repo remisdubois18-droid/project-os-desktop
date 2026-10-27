@@ -6,7 +6,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
-import { ensureTestVault, launch, sandbox, shot, creerCompte } from './app';
+import { ensureTestVault, launch, sandbox, shot, creerCompte, reporterLaCleDeRecuperation } from './app';
 
 const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
 
@@ -49,6 +49,7 @@ test('espace d’équipe : rôle personnalisé, attribution, changement de compt
   await page.getByRole('dialog').getByLabel('Code de votre compte').fill('code-camille');
   await page.getByRole('dialog').getByLabel('Confirmer le code').fill('code-camille');
   await page.getByRole('dialog').getByRole('button', { name: 'Passer en équipe' }).click();
+  await reporterLaCleDeRecuperation(page);
   await expect(page.getByRole('heading', { name: 'Espace d’équipe' })).toBeVisible();
   await expect(page.getByTestId('access-current-account')).toHaveText('Camille Test');
 

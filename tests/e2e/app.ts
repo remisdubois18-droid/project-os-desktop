@@ -145,6 +145,7 @@ export async function passerEnEquipe(page: Page, options: { code?: string } = {}
     await dialog.getByLabel('Code de votre compte').fill(options.code);
     await dialog.getByLabel('Confirmer le code').fill(options.code);
     await dialog.getByRole('button', { name: 'Passer en équipe', exact: true }).click();
+    await reporterLaCleDeRecuperation(page);
   } else {
     await dialog.getByRole('button', { name: 'Passer sans code, en connaissance de cause…' }).click();
     await dialog.getByLabel('Je comprends que n’importe quel utilisateur de ce poste pourra agir sous le nom d’un compte sans code.').check();
@@ -152,6 +153,18 @@ export async function passerEnEquipe(page: Page, options: { code?: string } = {}
     await expect(page.getByTestId('code-waiver-banner')).toContainText('Sans code sur ce poste');
   }
   await expect(page.getByRole('heading', { name: 'Espace d’équipe' })).toBeVisible();
+}
+
+/**
+ * Passage en équipe **avec un code** : l'étape « Votre clé de récupération » (C6, D-52 O5, D-E) s'ouvre ensuite. Les parcours qui
+ * ne la testent pas la reportent par « Plus tard » (permis par le produit ; le bandeau « Aucune clé de récupération pour ce
+ * poste » le rappelle). Sur un poste en dérogation (sans code), l'étape est sautée : rien à reporter.
+ */
+export async function reporterLaCleDeRecuperation(page: Page): Promise<void> {
+  const cle = page.getByRole('dialog', { name: 'Votre clé de récupération' });
+  await cle.waitFor({ state: 'visible', timeout: 20_000 });
+  await cle.getByRole('button', { name: 'Plus tard' }).click();
+  await expect(cle).toBeHidden();
 }
 
 /**

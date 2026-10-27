@@ -705,6 +705,14 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'access.issueInvitation': always('Inviter une personne à prendre un compte', 'access', 'Concerne le poste (empreinte de l’invitation dans le coffre du poste), pas les données de l’espace ; la capacité « Modifier ou désactiver un compte » et la preuve du code de l’émetteur sont exigées par le service.', 'write'),
   'access.revokeInvitation': always('Annuler l’invitation d’un compte', 'access', 'Concerne le poste (invitation propre à ce poste), pas les données de l’espace ; la capacité « Modifier ou désactiver un compte » est exigée par le service.', 'write'),
   'access.claimAccount': always('Prendre un compte avec un code d’invitation', 'access', 'Concerne le poste (code du compte dans le coffre du poste), pas les données de l’espace ; la valeur d’invitation remise par un administrateur est vérifiée par le service (cinq essais, usage unique).', 'write'),
+  // UC-36 (C6, D-52 O5) : la clé de récupération. Reprendre un compte administrateur est « toujours permis » (l'appelant n'a, par
+  // définition, aucun compte utilisable) : la clé (somme de contrôle, temporisation persistante, usage unique) et le compte visé
+  // (administrateur complet, actif) sont contrôlés par le service. Générer, confirmer et révoquer sont de l'administration ; le
+  // service exige en plus « toutes les capacités » et la preuve du code de l'appelant.
+  'access.generateRecoveryKey': a('Créer ou remplacer la clé de récupération de ce poste', 'access'),
+  'access.confirmRecoveryKey': a('Confirmer la clé de récupération de ce poste', 'access'),
+  'access.revokeRecoveryKey': a('Révoquer la clé de récupération de ce poste', 'access'),
+  'access.recoverAdministrator': always('Reprendre un compte administrateur avec la clé de récupération', 'access', 'Concerne le poste (code du compte dans le coffre du poste, empreinte de la clé dans ses réglages), pas les données de l’espace ; la clé de récupération est vérifiée par le service (somme de contrôle, temporisation persistante, usage unique, compte administrateur actif).', 'write'),
   'access.myPermissions': always('Voir ses propres permissions', 'access', ACCOUNT),
   'access.projectReaderCount': r('Compter les lecteurs d’un projet', 'projects', project()),
   'access.enableTeam': a('Passer l’espace en équipe', 'access'),
