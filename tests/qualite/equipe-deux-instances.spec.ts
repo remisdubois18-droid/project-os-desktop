@@ -15,7 +15,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { BOOT, anomalie, api, apiRaw, createWorkspace, equipeDeuxPostes, launchAvecCoffre, nav, sandbox, startPoint } from './aides';
+import { BOOT, api, apiRaw, createWorkspace, equipeDeuxPostes, launchAvecCoffre, nav, sandbox, startPoint } from './aides';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { phasesMethod } from '../../src/core/methods/builtin';
 
@@ -326,10 +326,9 @@ test('S4 conflits à deux postes : même note, même point, référence de base,
   });
 });
 
-// QA-13 : le message du point, affiché sous le titre de la carte, cite la clé brute (« agenda.<identifiant>.notes »,
-// « generalNotes ») alors que le tableau est lisible. Code du point (`authority.ts`, message de refus), hors périmètre S4.
-test('QA-13 le message d’un conflit de note de réunion ne cite ni clé brute ni identifiant', async () => {
-  anomalie('QA-13', 'le message du point cite la clé brute du champ (generalNotes, agenda.<identifiant>.notes)');
+// QA-13 : le message du point (`authority.ts`, inchangé : un poste ancien et le journal gardent son texte) cite la clé brute
+// (« agenda.<identifiant>.notes », « generalNotes ») ; le poste l'affiche avec les libellés du tableau (CORR-QA13-14).
+test('QA-13 le message d’un conflit de note de réunion ne cite ni clé brute ni identifiant', async ({}, testInfo) => {
   test.setTimeout(300_000);
   await equipeDeuxPostes({}, async ({ pa, pb, project }) => {
     const reunion = (await api<{ meeting: { id: string } }>(pa, 'meetings.schedule', { projectId: project.id, title: 'Comité QA-13', date: '2026-11-09' })).meeting.id;
@@ -337,12 +336,49 @@ test('QA-13 le message d’un conflit de note de réunion ne cite ni clé brute 
     await api(pa, 'sync.syncNow', undefined);
     await api(pb, 'sync.syncNow', undefined);
     await api(pa, 'meetings.updateAgendaPoint', { id: point.id, notes: 'Notes de Camille' });
+    await api(pa, 'meetings.updateNotes', { meetingId: reunion, generalNotes: 'Séance de Camille' });
     await api(pa, 'sync.syncNow', undefined);
     await api(pb, 'meetings.updateAgendaPoint', { id: point.id, notes: 'Notes de Lou' });
+    await api(pb, 'meetings.updateNotes', { meetingId: reunion, generalNotes: 'Séance de Lou' });
     await api(pb, 'sync.syncNow', undefined);
     await nav(pb).getByRole('button', { name: 'Point de synchronisation', exact: true }).click();
-    const message = (await pb.getByTestId('sync-conflict').innerText()).replace(/\s+/g, ' ');
-    console.log('QA-13 message :', message.slice(0, 200));
-    expect(message).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-|\bagenda\./i);
+    const cartes = pb.getByTestId('sync-conflict');
+    await expect(cartes).toHaveCount(2);
+    for (let i = 0; i < 2; i++) {
+      const carte = cartes.nth(i);
+      const chemin = testInfo.outputPath(`qa13-carte-${i}.png`);
+      await carte.screenshot({ path: chemin });
+      console.log(`Capture : ${chemin}`);
+      const message = (await carte.locator('p.small').filter({ hasText: /^Conflit :/ }).first().innerText()).replace(/\s+/g, ' ');
+      console.log('QA-13 message :', message.slice(0, 200));
+      expect(message).toMatch(/^Conflit : (notes du point « Budget »|notes de la réunion) modifié\(s\) aussi sur un autre poste/);
+      expect(message).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-|\bagenda\.|generalNotes|accountId|\broles\./i);
+    }
+  });
+});
+
+// QA-14 : sans « Lister les comptes », les deux comptes d'un rôle se distinguent dans la carte (CORR-QA13-14), sans nom ni identifiant.
+test('QA-14 le compte d’un rôle : les deux valeurs se distinguent sans la liste des comptes', async ({}, testInfo) => {
+  test.setTimeout(300_000);
+  await equipeDeuxPostes({ methode: { key: 'qualite.conflits', version: '1.0.0', definition: methodeARolesS4() } }, async ({ pa, pb, project, camille, lou }) => {
+    await api(pa, 'phases.assignRole', { projectId: project.id, roleKey: 'chef', person: 'Claire' });
+    await api(pa, 'sync.syncNow', undefined);
+    await api(pb, 'sync.syncNow', undefined);
+    await api(pa, 'phases.assignRole', { projectId: project.id, roleKey: 'chef', person: 'Claire', accountId: camille.id });
+    await api(pa, 'sync.syncNow', undefined);
+    await api(pb, 'phases.assignRole', { projectId: project.id, roleKey: 'chef', person: 'Claire', accountId: lou.id });
+    await api(pb, 'sync.syncNow', undefined);
+    expect(await apiRaw(pb, 'access.accounts', undefined)).toMatchObject({ ok: false }); // Lou n'a pas la liste des comptes
+    await nav(pb).getByRole('button', { name: 'Point de synchronisation', exact: true }).click();
+    const carte = pb.getByTestId('sync-conflict');
+    await expect(carte).toHaveCount(1);
+    const chemin = testInfo.outputPath('qa14-role.png');
+    await carte.screenshot({ path: chemin });
+    console.log(`Capture : ${chemin}`);
+    const ligne = (await carte.getByRole('table', { name: 'Valeurs en conflit' }).locator('tbody tr').first().innerText()).replace(/\s+/g, ' ');
+    console.log('QA-14 ligne :', ligne);
+    expect(ligne).toContain('un compte de l’espace (le vôtre)');
+    expect(ligne).toContain('un autre compte de l’espace');
+    expect(ligne).not.toMatch(/Camille|Lou|[0-9a-f]{8}-[0-9a-f]{4}-/);
   });
 });
