@@ -16,7 +16,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { request } from 'node:https';
 import { join, resolve } from 'node:path';
 import { buildSync } from 'esbuild';
-import { ensureTestVault, launch, sandbox, shot, creerCompte } from './app';
+import { ensureTestVault, launch, sandbox, shot, creerCompte, reporterLaCleDeRecuperation } from './app';
 import { launchAvecCoffre } from '../qualite/aides';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 
@@ -155,6 +155,7 @@ test('passer en équipe par l’assistant : sauvegarde, renvoi à « Membres et 
     await passage.getByLabel('Code de votre compte').fill('code-camille');
     await passage.getByLabel('Confirmer le code').fill('code-camille');
     await passage.getByRole('button', { name: 'Passer en équipe' }).click();
+    await reporterLaCleDeRecuperation(page);
   } else {
     await expect(passage).toContainText('Ce poste ne peut pas conserver de code');
     await shot(page, 'team-setup-passage-sans-coffre');
