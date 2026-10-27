@@ -15,7 +15,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { api, apiRaw, equipeDeuxPostes } from './aides';
+import { api, apiRaw, equipeDeuxPostes, choisirCompte } from './aides';
 
 type Run = { ok: boolean; message: string; sent: number; refused: number; received: number };
 type Status = { node: { state: string; node: string | null } };
@@ -71,7 +71,7 @@ test('N4 perte du nœud au point puis réinscription : confirm exigé, autre com
     expect((await api<Status>(pb, 'sync.status', undefined)).node.node).toBe(n1);
 
     // 3. Réinscription confirmée sous un AUTRE compte (Obs) : refusée par le point, aucun nœud attribué.
-    await api(pb, 'access.selectAccount', { accountId: obs.id });
+    await choisirCompte(pb, obs.id);
     const autreCompte = await apiRaw(pb, 'sync.register', { confirm: true });
     console.log('Réinscription sous le compte Obs :', JSON.stringify(autreCompte));
     expect(autreCompte).toMatchObject({ ok: false, code: 'FORBIDDEN' });
@@ -80,7 +80,7 @@ test('N4 perte du nœud au point puis réinscription : confirm exigé, autre com
     expect((await api<Status>(pb, 'sync.status', undefined)).node.node).toBe(n1);
 
     // 4. Réinscription confirmée sous le compte du jeton (Lou) : NOUVEAU nœud attribué.
-    await api(pb, 'access.selectAccount', { accountId: lou.id });
+    await choisirCompte(pb, lou.id);
     await api(pb, 'sync.register', { confirm: true });
     const n2 = (await api<Status>(pb, 'sync.status', undefined)).node.node;
     expect(n2).not.toBeNull();

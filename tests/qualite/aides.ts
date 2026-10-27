@@ -7,7 +7,7 @@ import { build } from 'esbuild';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { basename, join, resolve } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
-import { launch, sandbox, type Sandbox } from '../e2e/app';
+import { ensureTestVault, launch, sandbox, type Sandbox } from '../e2e/app';
 
 export { launch, sandbox, type Sandbox };
 
@@ -21,6 +21,26 @@ export async function api<T>(page: Page, method: string, params: unknown): Promi
     },
     [method, params] as const,
   );
+}
+
+/** Code local fictif des comptes d'essai (jamais un secret réel). */
+export const CODE_QA = 'code-qa-fictif-D50';
+
+/**
+ * Choisit un compte sur ce poste par le chemin réel de D-50 : quand l'exigence de code est effective et que le compte
+ * n'a pas encore de code, coffre utilisable (`ensureTestVault`) puis pose du premier code, enfin choix avec ce code.
+ * Aucune dérogation n'est posée ; sur un poste sans coffre, c'est la dérogation automatique du produit qui joue (tracée).
+ */
+export async function choisirCompte(page: Page, accountId: string): Promise<void> {
+  const st = await api<{ codeRequirement: { effective: boolean }; selectableAccounts: { id: string; hasCode: boolean | null }[] }>(page, 'access.status', undefined);
+  const compte = st.selectableAccounts.find((a) => a.id === accountId);
+  if (st.codeRequirement.effective && compte?.hasCode === false) {
+    await ensureTestVault(page);
+    await api(page, 'access.setAccountCode', { accountId, secret: CODE_QA });
+    await api(page, 'access.selectAccount', { accountId, secret: CODE_QA });
+    return;
+  }
+  await api(page, 'access.selectAccount', compte?.hasCode ? { accountId, secret: CODE_QA } : { accountId });
 }
 
 /** Appel du pont qui rend le résultat brut (réussite ou refus), pour prouver un refus. */
@@ -285,7 +305,7 @@ export async function equipeDeuxPostes(
     await api(pa, 'sync.register', undefined);
     const tokLou = await api<{ token: string }>(pa, 'sync.issueAccountToken', { accountId: lou.id, bootstrapToken: BOOT });
     await api(pb, 'sync.join', { url: point.url, profile: 'poste', token: tokLou.token, directory: join(sB.workspaces, 'Équipe Q') });
-    await api(pb, 'access.selectAccount', { accountId: lou.id });
+    await choisirCompte(pb, lou.id);
     await pb.reload();
     await expect(pb.locator('.sidebar-ws-name')).toHaveText('Équipe Q');
     const url = point.url;

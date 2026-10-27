@@ -46,6 +46,8 @@ function makeApp(name: string): BackendApp {
     defaultWorkspacesDir: env.workspacesDir,
     defaultUserName: `Profil ${name}`,
     modules: withContexts(),
+    // Hors objet : la sélection de compte reste libre (le défaut produit est `by-team`, D-50).
+    codeRequirement: 'off',
   });
 }
 
