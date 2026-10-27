@@ -93,7 +93,6 @@ import {
   rmWithRetryAsync,
   stationDataOf,
   upgradeStationRangesForRealign,
-  withServedSubdirs,
 } from './station';
 import { checkTableScopes, linkEndStatus, narrowDirName, objectFileDirsOf, rowScopesOf, rowVerdict, scopedLookup, scopedTables, type ObjectFileDir, type ScopeView, type ViaCache } from './scopes';
 import { opFileRefsOf, RecoveryPlanner, runRecoveryCopy, type RecoveryCounts } from './recovery';
@@ -829,7 +828,7 @@ export function reportStationData(opts: {
   const { oldDirectory, prepDirectory, modules, accountId, seq, now } = opts;
   const station = stationDataOf(modules);
   // Déclarations des dossiers d'objets contrôlées avant tout report : incohérentes, le réalignement est refusé.
-  const objectDirs = withServedSubdirs(objectFileDirsOf(modules), modules);
+  const objectDirs = objectFileDirsOf(modules);
   const oldPaths = workspacePaths(oldDirectory);
   const prepPaths = workspacePaths(prepDirectory);
   const oldDb = new SqliteDb(oldPaths.db, { readOnly: true });
