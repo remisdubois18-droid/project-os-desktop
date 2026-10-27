@@ -1779,7 +1779,20 @@ export class DocumentService {
       versions: rows.map((r) => this.toVersion(r)),
       lastValidatedVersion: this.lastValidatedVersion(c.item, c.def, rows),
       lastValidatedStateLabel: this.lastValidation(c.item, c.def, rows)?.stateLabel ?? null,
+      ...this.staleBase(documentId, base.workingCopy, rows),
     };
+  }
+
+  /**
+   * Copie de travail **modifiée** qui part d'une version plus ancienne que la dernière (une version est arrivée d'un autre
+   * poste depuis) : « votre copie part de la version N ; la version M est arrivée ». Sans objet (champ absent) pour une copie
+   * intacte (rafraîchie à l'ouverture) ou qui part de la dernière version.
+   */
+  private staleBase(documentId: string, status: WorkingCopyStatus, rows: VersionRow[]): { workingCopyBase: { version: number; latestVersion: number } } | Record<string, never> {
+    const latest = rows[rows.length - 1];
+    const base = status === 'modified' && latest ? this.baseOf(documentId) : null;
+    const from = base ? rows.find((r) => r.id === base.versionId) : undefined;
+    return from && latest && Number(from.version) < Number(latest.version) ? { workingCopyBase: { version: Number(from.version), latestVersion: Number(latest.version) } } : {};
   }
 
   /**
@@ -2810,13 +2823,21 @@ export class DocumentService {
     for (const r of displaced) {
       const from = this.abs(r.relative_path);
       if (!existsSync(from)) continue;
-      const to = this.absWrite(`files/documents/${item.id}/recovered/${r.file_name}`);
+      // Un fichier déjà gardé sous ce nom avec d'autres octets (même numéro cédé une seconde fois) n'est jamais remplacé :
+      // le nouveau reçoit un nom distinct (début de son empreinte).
+      let name = r.file_name;
+      let to = this.absWrite(`files/documents/${item.id}/recovered/${name}`);
       mkdirSync(dirname(to), { recursive: true });
+      if (existsSync(to) && this.checkFile(to, r, false) !== 'same') {
+        name = `${basename(r.file_name, extname(r.file_name))}.${r.sha256.slice(0, 8)}${extname(r.file_name)}`;
+        to = this.absWrite(`files/documents/${item.id}/recovered/${name}`);
+      }
       if (!existsSync(to)) {
         copyFileSync(from, to);
         makeWritable(to);
       }
       cleanup.push(from);
+      this.keepInRecoveryFolder(project, item, r, `files/documents/${item.id}/recovered/${name}`);
     }
     this.s.db.exec('DROP TRIGGER document_versions_no_delete');
     for (const r of displaced) this.s.db.run('DELETE FROM document_versions WHERE id = ?', r.id);
@@ -2838,6 +2859,40 @@ export class DocumentService {
       'version_displaced',
       `Votre version ${numbers.join(', ')} n’a pas été retenue : une autre version est arrivée avant la vôtre. Votre fichier est conservé (copie de travail et dossier « recovered » du document) : enregistrez-le comme nouvelle version.`,
       { ref: item.ref, versions: numbers },
+    );
+  }
+
+  /**
+   * Entrée du dossier de récupération (sorte `document`, DOC-1b) pour une version cédée dont le fichier est gardé sous
+   * `recovered/` : écrite dans la transaction de la cession, sans copie du contenu (la ligne de K désigne ce fichier, source
+   * unique ; K l'exporte, l'ouvre en lecture et, à « Abandonner », le retire). Choix de la sorte `document` plutôt que
+   * `working-copy` : ce qui est gardé est le fichier d'une **version** non retenue, pas la copie de travail du poste (qui
+   * reste en place, modifiée, et s'enregistre par « Enregistrer comme version suivante »). Visible du seul compte auteur de la
+   * version (retrouvé par son nom) ; sans table de récupération (espace sans synchronisation) ou sans compte retrouvé : rien.
+   */
+  private keepInRecoveryFolder(project: Project, item: Item, r: VersionRow, relativePath: string): void {
+    const db = this.s.db;
+    if (!db.get('SELECT 1 AS x FROM sqlite_master WHERE type = ? AND name = ?', 'table', 'sync_recovery_items')) return;
+    const account = db.get('SELECT 1 AS x FROM sqlite_master WHERE type = ? AND name = ?', 'table', 'access_accounts')
+      ? db.get<{ id: string }>('SELECT id FROM access_accounts WHERE name = ?', r.created_by)
+      : undefined;
+    if (!account) return;
+    const number = Number(r.version);
+    const by = this.s.actor.name;
+    const payload = {
+      method: 'documents.recordVersion',
+      at: r.created_at,
+      documentId: item.id,
+      documentRef: item.ref,
+      version: number,
+      displacedBy: by,
+      message: `Votre version ${number} n’a pas été retenue : ${by} a ajouté la version ${number} avant vous. Votre fichier est conservé ici : enregistrez-le comme version suivante, exportez-le ou abandonnez-le.`,
+    };
+    db.run(
+      `INSERT INTO sync_recovery_items (id, kind, account_id, origin_project_id, entity_kind, entity_id, label, payload, size, sha256, file_path, reason, origin_operation_id, item_key, created_at)
+       VALUES (?, 'document', ?, ?, 'item', ?, ?, ?, ?, ?, ?, 'refused', ?, ?, ?)
+       ON CONFLICT (origin_operation_id, kind, item_key) DO NOTHING`,
+      newId(), account.id, project.id, item.id, basename(relativePath), JSON.stringify(payload), Number(r.size), r.sha256, relativePath, this.s.callInfo().operationId ?? r.id, r.id, this.s.now(),
     );
   }
 
