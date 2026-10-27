@@ -6,7 +6,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
-import { launch, sandbox, shot } from './app';
+import { launch, sandbox, shot, passerEnEquipe } from './app';
 
 const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
 
@@ -47,8 +47,7 @@ test('partage simple : création sans rôle, propriétaire, Lecture puis Modific
 
   // Passage en équipe : les projets existants ont l'administratrice pour propriétaire.
   await nav(page, 'Membres et rôles');
-  await page.getByRole('button', { name: 'Passer en espace d’équipe…' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Passer en équipe' }).click();
+  await passerEnEquipe(page);
   await expect(page.getByRole('heading', { name: 'Espace d’équipe' })).toBeVisible();
   await page.getByRole('tab', { name: 'Comptes' }).click();
   for (const name of ['Nina', 'Max']) {
@@ -136,8 +135,7 @@ test('N+1 en lecture seule, retrait du lien, projet sans propriétaire actif tra
   await page.getByLabel('Votre nom').fill('Camille Test');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await nav(page, 'Membres et rôles');
-  await page.getByRole('button', { name: 'Passer en espace d’équipe…' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Passer en équipe' }).click();
+  await passerEnEquipe(page);
   await expect(page.getByRole('heading', { name: 'Espace d’équipe' })).toBeVisible();
   await page.getByRole('tab', { name: 'Comptes' }).click();
   for (const name of ['Nina', 'Max', 'Léa']) {
