@@ -63,12 +63,17 @@ export function scopeCovers(scope: EffectiveScope, target: CallTarget): boolean 
   }
 }
 
+/** Capacités dont la règle suit le droit (`equivalentTo` : une capacité ou une liste). */
+function equivalentMethods(rule: CapabilityRule): readonly string[] {
+  return rule.equivalentTo === undefined ? [] : typeof rule.equivalentTo === 'string' ? [rule.equivalentTo] : rule.equivalentTo;
+}
+
 export function selectorCovers(selector: CapabilitySelector, rule: CapabilityRule): boolean {
   switch (selector.kind) {
     case 'all':
       return true;
     case 'capability':
-      return selector.method === rule.method || (rule.equivalentTo !== undefined && selector.method === rule.equivalentTo);
+      return selector.method === rule.method || equivalentMethods(rule).includes(selector.method);
     case 'group':
       // Le groupe `default` désigne les méthodes sous la règle par défaut ; un autre groupe, seulement des méthodes précisées.
       if (selector.group === DEFAULT_GROUP) return rule.status === 'default' && (!selector.nature || selector.nature === rule.nature);
