@@ -88,7 +88,7 @@ import type { BackendModule, CaptureCallEnd, CaptureTransaction, FilesPort, Repl
 import { quoteIdent } from '../../db/sqlite';
 import { sha256File } from '../../util/hash';
 import { differingTables, replicatedFingerprints } from './concordance';
-import { CONTENT_RECEPTION_IN_CYCLE, ContentFlows, contentPath, ManagedFiles, type ContentCycle } from './contents';
+import { CONTENT_RECEPTION_IN_CYCLE, ContentFlows, contentPath, ManagedFiles, SPACE_SCOPE, type ContentCycle } from './contents';
 import { rowScopesOf, scopedLookup } from './scopes';
 import type { SecretStore } from '../../app/secrets';
 import { isStationHistory, stationDataOf } from './station';
@@ -798,7 +798,7 @@ export class SyncService {
    */
   private managedFlows(token: string): ManagedFiles | null {
     if (!this.files || !this.modules.some((m) => m.replication?.managedFiles?.length)) return null;
-    return new ManagedFiles(this.s, this.modules, (method, sha256, projectId, body, sink) => this.pointRequest(method, projectId === null ? `${CONTENT_ROUTE_PREFIX}${sha256}` : contentPath(sha256, projectId), token, body, { timeoutMs: 120_000, maxBytes: CONTENT_MAX_BYTES + 64 * 1024 }, sink), this.files);
+    return new ManagedFiles(this.s, this.modules, (method, sha256, projectId, body, sink, space) => this.pointRequest(method, contentPath(sha256, space ? SPACE_SCOPE : projectId), token, body, { timeoutMs: 120_000, maxBytes: CONTENT_MAX_BYTES + 64 * 1024 }, sink), this.files);
   }
 
   /** Flux des contenus partagés (lot K-14) ; `null` si aucun module ne déclare `sharedContent`. */
@@ -1595,8 +1595,8 @@ export class SyncService {
     const managed = new ManagedFiles(
       this.s,
       this.modules,
-      (method, sha256, projectId, body, sink) =>
-        this.pointRequest(method, projectId === null ? `${CONTENT_ROUTE_PREFIX}${sha256}` : contentPath(sha256, projectId), token, body, { timeoutMs: 120_000, maxBytes: CONTENT_MAX_BYTES + 64 * 1024 }, sink),
+      (method, sha256, projectId, body, sink, space) =>
+        this.pointRequest(method, contentPath(sha256, space ? SPACE_SCOPE : projectId), token, body, { timeoutMs: 120_000, maxBytes: CONTENT_MAX_BYTES + 64 * 1024 }, sink),
       this.files,
     );
     const { res, staged } = await managed.fetchToStore(ref, null);
@@ -2982,7 +2982,7 @@ export class SyncService {
             // Référence de fichier portée par l'opération (C5, L4.7) : son contenu est requis au magasin avant le
             // rejeu — reçu du point ici, sinon l'opération attend et le tirage s'arrête sur elle (ordre gardé) ;
             // jamais un rejeu sans le contenu, jamais un échec silencieux (`FilesPort.materialize`, « retry »).
-            if (managed && !(await managed.ensureForOp(op.params, cycle))) {
+            if (managed && !(await managed.ensureForOp(op.params, cycle, op.method))) {
               heldContent += 1;
               stopped = true;
               break;
@@ -3136,7 +3136,14 @@ export class SyncService {
         carried
           ? `les écritures qui les portent restent à envoyer${deniedHeld ? ` (${deniedHeld} écriture(s) retenue(s), suivantes comprises)` : ''}`
           : 'aucune écriture en attente ne les porte (nouvel essai de dépôt à chaque synchronisation)';
-      parts.push(`${denied.size} fichier(s) joint(s) non déposé(s) : ${who ? `le compte « ${who} »` : 'le compte de ce poste'} n’écrit pas dans ce projet au point ; ${tail}`);
+      // DOC-2 : refus de dépôt d'un fichier d'espace (modèle de document) — le motif n'est pas un projet.
+      const spaceOnly = [...denied].every((sha) => cycle.spaceDenied?.has(sha));
+      const account = who ? `le compte « ${who} »` : 'le compte de ce poste';
+      parts.push(
+        spaceOnly
+          ? `${denied.size} fichier(s) de modèle non déposé(s) : ${account} ne peut pas déposer de modèle dans l’espace de l’équipe au point ; ${tail}`
+          : `${denied.size} fichier(s) joint(s) non déposé(s) : ${account} n’écrit pas dans ce projet au point ; ${tail}`,
+      );
     }
     if (awaitingContent - deniedHeld > 0) parts.push(`${awaitingContent - deniedHeld} en attente du dépôt du contenu partagé (nouvel essai à la prochaine synchronisation)`);
     if (cycle.depositRefused.size) parts.push(`${cycle.depositRefused.size} dépôt(s) de contenu partagé refusé(s) : motif au journal`);
@@ -3147,6 +3154,8 @@ export class SyncService {
     if (cycle.filesMaterialized) parts.push(`${cycle.filesMaterialized} pièce(s) jointe(s) posée(s) dans l’espace`);
     // DOC-1a : fichier déjà présent dans le Dossier des documents partagé mais d'un autre contenu que la version reçue.
     if (cycle.filesAltered?.size) parts.push(`${cycle.filesAltered.size} fichier(s) du dossier partagé d’un autre contenu que la version reçue : gardé(s) tel(s) quel(s), jamais écrasé(s)`);
+    // DOC-2 : le point ne connaît pas encore les fichiers d'espace (modèles de document) : écritures gardées, rien n'est perdu.
+    if (cycle.spaceUnsupported) parts.push('le point de synchronisation doit être mis à jour pour recevoir les modèles de document : écriture(s) gardée(s) en attente, rien n’est perdu');
     // L4.7b (arbitrage REP-20261009-1920) : contenu définitivement absent des deux côtés — synchronisé sans lui, dit.
     if (cycle.filesMissing.size) parts.push(`${cycle.filesMissing.size} fichier(s) joint(s) introuvable(s) au point et sur ce poste : écriture(s) synchronisée(s) sans le fichier`);
     if (heldContent) parts.push(`${heldContent} opération(s) reçue(s) en attente de leur fichier (nouvel essai à la prochaine synchronisation)`);

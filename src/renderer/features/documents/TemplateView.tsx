@@ -7,7 +7,8 @@ import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../components/ui';
 import { AssociationFields, type Association } from './AssociationFields';
 import { ContentReviewDetails } from '../projects/content-review';
-import { concernsDocuments, CONTENT_REVIEW_WARNING, TEMPLATE_FILTERS, FILTER_LABELS, formatSize, useRunner } from './common';
+import { acknowledgeMacros, concernsDocuments, CONTENT_REVIEW_WARNING, TEMPLATE_FILTERS, FILTER_LABELS, formatSize, macroAcknowledged, useRunner } from './common';
+import { ConnectionNote, DiffusionNotice, SharedBadge, templateNeedsMacroWarning } from './TemplateSharing';
 
 const NONE = '';
 
@@ -346,6 +347,8 @@ function CopyDialog({ t, versionId, onClose, onCopied }: { t: TemplateDetail; ve
           </p>
         )}
         <ContentReviewDetails load={() => call('documents.reviewTemplate', { versionId })} />
+        {/* La copie est un nouveau modèle de l'espace : avertir avant diffusion (D-49) ; les métadonnées gardées voyagent avec elle. */}
+        <DiffusionNotice shared={!!t.shared} keepsIdentifying={target !== 'library' && !anonymize} identifying={[]} />
       </form>
     </Modal>
   );
@@ -383,6 +386,9 @@ export function TemplateView({ templateId, onCopied }: { templateId: string; onC
   const [lastVersionPath, setLastVersionPath] = useState('');
   const [copying, setCopying] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  // D-SD-6 A : version à macros ajoutée par un autre membre de l'équipe, ouverte après un avertissement la première fois sur ce poste.
+  const access = useQuery(() => call('access.status'), [], () => false);
+  const [macroAsk, setMacroAsk] = useState<TemplateVersion | null>(null);
   const { run, error, busy } = useRunner();
   const version = t?.versions.find((v) => v.id === versionId) ?? t?.versions[t.versions.length - 1];
   const catalog = useQuery(
@@ -414,6 +420,14 @@ export function TemplateView({ templateId, onCopied }: { templateId: string; onC
       setVersionId(r.versions.at(-1)!.id);
     }
   };
+  const consult = async (tv: TemplateVersion) => {
+    const team = !!access.data?.team;
+    if (templateNeedsMacroWarning({ team, me: team ? access.data?.currentAccount?.name : undefined, createdBy: tv.createdBy, fileName: tv.fileName, notices: tv.notices, acknowledged: macroAcknowledged(tv.id) })) {
+      setMacroAsk(tv);
+      return;
+    }
+    await run(() => call('shell.openPath', { path: tv.absolutePath }));
+  };
   // Refus pour contenu actif : liste des constats et confirmation explicite.
   const refusedActive = (error?.details as { activeContent?: unknown } | undefined)?.activeContent;
   const activeItems = Array.isArray(refusedActive) ? (refusedActive as string[]) : null;
@@ -428,6 +442,7 @@ export function TemplateView({ templateId, onCopied }: { templateId: string; onC
             {t.origin === 'library' && <Badge tone="info">Bibliothèque générique ({t.originRef})</Badge>}
             {t.origin === 'copy' && <Badge tone="neutral">Copie de « {t.originRef} »</Badge>}
             {t.scope === 'library' && <Badge tone="info">Bibliothèque générique de l’espace</Badge>}
+            <SharedBadge shared={t.shared} />
             {t.publishedVersion !== null ? <Badge tone="success">Publiée v{t.publishedVersion}</Badge> : <Badge tone="warning">Non publiée</Badge>}
             {t.archived && <Badge tone="muted">Archivé</Badge>}
           </div>
@@ -444,6 +459,34 @@ export function TemplateView({ templateId, onCopied }: { templateId: string; onC
         </div>
       </header>
       <ErrorBanner error={error} title={error ? 'L’opération n’a pas abouti' : undefined} />
+      {macroAsk && (
+        <Modal
+          title="Cette version contient des macros"
+          onClose={() => setMacroAsk(null)}
+          footer={
+            <>
+              <Button onClick={() => setMacroAsk(null)}>Annuler</Button>
+              <Button
+                variant="primary"
+                disabled={busy}
+                onClick={async () => {
+                  acknowledgeMacros(macroAsk.id);
+                  const asked = macroAsk;
+                  setMacroAsk(null);
+                  await run(() => call('shell.openPath', { path: asked.absolutePath }));
+                }}
+              >
+                Ouvrir quand même
+              </Button>
+            </>
+          }
+        >
+          <p>
+            La version {macroAsk.version} (« {macroAsk.fileName} ») de ce modèle a été ajoutée par {macroAsk.createdBy}. Elle contient des macros : Project OS ne les exécute jamais, mais l’éditeur de ce poste peut les exécuter à l’ouverture.
+          </p>
+          <p className="muted small">N’ouvrez ce fichier que si vous faites confiance à {macroAsk.createdBy}. Cet avertissement n’est donné qu’une fois pour cette version, sur ce poste.</p>
+        </Modal>
+      )}
 
       <section className="documents-block" aria-labelledby="documents-versions-title">
         <h3 id="documents-versions-title">Versions du modèle</h3>
@@ -476,7 +519,7 @@ export function TemplateView({ templateId, onCopied }: { templateId: string; onC
                   <Button size="sm" onClick={() => setVersionId(tv.id)} disabled={tv.id === version.id} aria-label={`Afficher la version ${tv.version}`}>
                     Afficher
                   </Button>{' '}
-                  <Button size="sm" onClick={() => void run(() => call('shell.openPath', { path: tv.absolutePath }))} aria-label={`Consulter le fichier de la version ${tv.version}`}>
+                  <Button size="sm" onClick={() => void consult(tv)} aria-label={`Consulter le fichier de la version ${tv.version}`}>
                     Consulter
                   </Button>
                 </td>
@@ -484,6 +527,8 @@ export function TemplateView({ templateId, onCopied }: { templateId: string; onC
             ))}
           </tbody>
         </table>
+        {!t.archived && t.draftVersion === null && <ConnectionNote shared={t.shared} />}
+        {!t.archived && t.draftVersion === null && <DiffusionNotice shared={!!t.shared} keepsIdentifying={false} identifying={[]} />}
         {!t.archived && t.draftVersion === null && (
           <div className="documents-inline">
             <FormField label="Nouvelle version (fichier du même format)" htmlFor="documents-new-version" hint="Les correspondances des emplacements conservés sont reprises.">
@@ -570,6 +615,7 @@ export function TemplateView({ templateId, onCopied }: { templateId: string; onC
             et corrigez les correspondances avant de migrer les projets.
           </p>
         )}
+        {editable && <ConnectionNote shared={t.shared} />}
         {editable && (
           <div className="documents-actions">
             <Button

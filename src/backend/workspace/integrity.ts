@@ -81,7 +81,8 @@ export function requireDataIntegrity(db: Db): void {
  * deux cas seulement, marqués `absentOk` (un fichier **présent** est toujours vérifié par taille et empreinte) : (a) l'espace
  * du point (marque `POINT_SPACE_KEY`), dont les contenus sont dans le magasin du point ; (b) une version de plus de
  * `CONTENT_MAX_BYTES` (D-SD-5 : « sans contenu », le fichier reste sur le poste de son auteur) dans un espace d'équipe. Un
- * espace individuel et toute autre ligne gardent l'exigence entière.
+ * espace individuel et toute autre ligne gardent l'exigence entière. DOC-2 : même règle, mêmes deux cas, pour une ligne
+ * `document_template_versions` (fichier de modèle de portée espace : contenu d'espace du magasin du point, dossier à part).
  */
 export function requiredFiles(db: Db, skipDocuments?: SkippedDocuments): RequiredFile[] {
   const declarations = [
@@ -106,7 +107,7 @@ export function requiredFiles(db: Db, skipDocuments?: SkippedDocuments): Require
         throw invalid('Le chemin d’un fichier conservé est invalide.', { integrity: 'file_path', table: d.table });
       }
       const bytes = row.size === null ? null : Number(row.size);
-      const absentOk = d.table === 'document_versions' && (kind.point || (kind.team && bytes !== null && bytes > CONTENT_MAX_BYTES));
+      const absentOk = (d.table === 'document_versions' || d.table === 'document_template_versions') && (kind.point || (kind.team && bytes !== null && bytes > CONTENT_MAX_BYTES));
       const file: RequiredFile = { path: rel, sha256: row.sha256, size: bytes, table: d.table, ...(absentOk ? { absentOk } : {}) };
       if (!isSkipped(file, skipDocuments)) out.push(file);
     }

@@ -11,6 +11,13 @@
  * dérivé d'une empreinte validée seulement (`^[0-9a-f]{64}$`, aucun segment traversant). Retrait d'un couple :
  * ligne supprimée ; le fichier est réécrit de zéros puis supprimé quand plus aucune ligne ne l'utilise
  * (effacement soigné, au mieux — non garanti sur SSD ni système de fichiers journalisé, comme `secure_delete`).
+ *
+ * **Contenu d'espace** (DOC-2, additif) : un fichier de portée espace (version de modèle de document) n'a pas de projet. Forme :
+ * table à part `space_contents` (clé = empreinte seule) dans la même base, octets dans un dossier à part
+ * `contenus-d-espace/` — aucun projet fictif dans les données, aucune ligne ni aucun fichier de `contents` /
+ * `contenus-du-point/` touché, `PRAGMA user_version` inchangé (un point d'avant l'ignore : jamais un contenu partagé avec
+ * un contenu de projet, donc jamais un effacement d'un octet qu'un autre usage tient). Toutes les méthodes prennent
+ * `projectId: string | null` ; `null` désigne l'espace.
  */
 import { createHash, randomUUID } from 'node:crypto';
 import { join } from 'node:path';
@@ -24,7 +31,8 @@ export const CONTENT_STORE_VERSION = 2;
 export interface StoredContent {
   sha256: string;
   size: number;
-  projectId: string;
+  /** Projet du contenu ; `null` : contenu d'espace (DOC-2). */
+  projectId: string | null;
 }
 
 /**
@@ -74,10 +82,13 @@ export class ContentStore {
   private readonly db: SqliteDb;
   /** Dossier des octets (`<dossier du point>/contenus-du-point/`), hors de l'espace du point. */
   readonly dir: string;
+  /** Dossier des octets des contenus d'espace (`<dossier du point>/contenus-d-espace/`), à part (DOC-2). */
+  readonly spaceDir: string;
 
   constructor(dataDir: string) {
     const file = join(dataDir, 'contenus-du-point.sqlite');
     this.dir = join(dataDir, 'contenus-du-point');
+    this.spaceDir = join(dataDir, 'contenus-d-espace');
     // Version du schéma du magasin (§9.1 point 3) lue **en lecture seule** avant toute ouverture en écriture (revue
     // MC36-KP-3 : l'ouverture en écriture change le mode du journal) ; un magasin plus récent n'est jamais ouvert.
     let version = 0;
@@ -122,18 +133,33 @@ export class ContentStore {
           account_id TEXT NOT NULL,
           delivered_at TEXT NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS space_contents (
+          sha256 TEXT NOT NULL PRIMARY KEY,
+          size INTEGER NOT NULL,
+          account_id TEXT NOT NULL,
+          uploaded_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS space_deliveries (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          sha256 TEXT NOT NULL,
+          account_id TEXT NOT NULL,
+          delivered_at TEXT NOT NULL
+        );
       `);
       if (version < CONTENT_STORE_VERSION) db.exec(`PRAGMA user_version = ${CONTENT_STORE_VERSION}`);
       privateDir(this.dir);
       // La base du magasin est privée comme le fichier des jetons (SEC-F-5) — métadonnées des contenus comprises.
       privateFile(file);
+      privateDir(this.spaceDir);
       // Temporaires d'un rangement ou d'un envoi interrompu : retirés à l'ouverture (au mieux).
-      for (const name of readdirSync(this.dir)) {
-        if (!name.startsWith('.tmp-')) continue;
-        try {
-          unlinkSync(join(this.dir, name));
-        } catch {
-          /* fichier parti ou verrouillé : oubli */
+      for (const dir of [this.dir, this.spaceDir]) {
+        for (const name of readdirSync(dir)) {
+          if (!name.startsWith('.tmp-')) continue;
+          try {
+            unlinkSync(join(dir, name));
+          } catch {
+            /* fichier parti ou verrouillé : oubli */
+          }
         }
       }
     } catch (e) {
@@ -204,21 +230,30 @@ export class ContentStore {
     return { sha256: hash.digest('hex'), size };
   }
 
-  /** Chemin neuf d'un fichier temporaire du dossier des contenus (même volume : renommage atomique au rangement). */
-  tempPath(): string {
-    privateDir(this.dir);
-    return join(this.dir, `.tmp-${randomUUID()}`);
+  /**
+   * Chemin neuf d'un fichier temporaire du dossier des contenus (même volume : renommage atomique au rangement) ; `space` :
+   * dossier des contenus d'espace (DOC-2) — le temporaire est rangé par renommage dans le dossier où il est écrit.
+   */
+  tempPath(space = false): string {
+    const dir = space ? this.spaceDir : this.dir;
+    privateDir(dir);
+    return join(dir, `.tmp-${randomUUID()}`);
   }
 
   /** Octets écrits dans un temporaire du dossier des contenus ; le chemin rendu est consommé par `putFile`. */
-  stageBytes(bytes: Uint8Array): string {
-    const tmp = this.tempPath();
+  stageBytes(bytes: Uint8Array, space = false): string {
+    const tmp = this.tempPath(space);
     writeFileSync(tmp, bytes, { flag: 'wx', mode: 0o600 });
     return tmp;
   }
 
-  put(sha256: string, projectId: string, accountId: string, bytes: Uint8Array): StoredContent {
-    return this.putFile(sha256, projectId, accountId, this.stageBytes(bytes));
+  put(sha256: string, projectId: string | null, accountId: string, bytes: Uint8Array): StoredContent {
+    return this.putFile(sha256, projectId, accountId, this.stageBytes(bytes, projectId === null));
+  }
+
+  /** Dossier des octets d'un contenu : celui des projets, ou celui de l'espace (`projectId` `null`). */
+  private dirFor(projectId: string | null): string {
+    return projectId === null ? this.spaceDir : this.dir;
   }
 
   /**
@@ -227,9 +262,9 @@ export class ContentStore {
    * Dédoublonné entre projets : l'empreinte déjà présente n'est pas réécrite, le fichier source est retiré.
    * Le fichier source est **consommé** (déplacé ou supprimé) dans tous les cas.
    */
-  putFile(sha256: string, projectId: string, accountId: string, file: string): StoredContent {
+  putFile(sha256: string, projectId: string | null, accountId: string, file: string): StoredContent {
     const size = statSync(file).size;
-    const target = contentFile(this.dir, sha256);
+    const target = contentFile(this.dirFor(projectId), sha256);
     if (existsSync(target)) {
       if (file !== target) unlinkSync(file);
     } else {
@@ -254,18 +289,22 @@ export class ContentStore {
       privateFile(target);
     }
     try {
-      this.db.run(
-        `INSERT INTO contents (sha256, project_id, size, account_id, uploaded_at) VALUES (?, ?, ?, ?, ?)
-         ON CONFLICT (sha256, project_id) DO NOTHING`,
-        sha256,
-        projectId,
-        size,
-        accountId,
-        new Date().toISOString(),
-      );
+      if (projectId === null) {
+        this.db.run(`INSERT INTO space_contents (sha256, size, account_id, uploaded_at) VALUES (?, ?, ?, ?) ON CONFLICT (sha256) DO NOTHING`, sha256, size, accountId, new Date().toISOString());
+      } else {
+        this.db.run(
+          `INSERT INTO contents (sha256, project_id, size, account_id, uploaded_at) VALUES (?, ?, ?, ?, ?)
+           ON CONFLICT (sha256, project_id) DO NOTHING`,
+          sha256,
+          projectId,
+          size,
+          accountId,
+          new Date().toISOString(),
+        );
+      }
     } catch (e) {
       // La ligne a échoué alors que le fichier vient d'entrer dans le dossier : jamais un orphelin sans ligne.
-      if (!this.db.get<{ x: number }>('SELECT 1 AS x FROM contents WHERE sha256 = ? LIMIT 1', sha256)) {
+      if (!this.hasRow(sha256, projectId)) {
         try {
           unlinkSync(target);
         } catch {
@@ -277,37 +316,55 @@ export class ContentStore {
     return { sha256, size, projectId };
   }
 
+  /** Vrai si une ligne du magasin désigne cette empreinte pour l'espace, ou pour un projet quelconque (`projectId` `null` : espace). */
+  private hasRow(sha256: string, projectId: string | null): boolean {
+    return projectId === null
+      ? !!this.db.get<{ x: number }>('SELECT 1 AS x FROM space_contents WHERE sha256 = ? LIMIT 1', sha256)
+      : !!this.db.get<{ x: number }>('SELECT 1 AS x FROM contents WHERE sha256 = ? LIMIT 1', sha256);
+  }
+
   /** Projets auxquels ce contenu est rattaché (un même contenu peut l'être à plusieurs projets). */
   projectsOf(sha256: string): string[] {
     return this.db.all<{ project_id: string }>('SELECT project_id FROM contents WHERE sha256 = ?', sha256).map((r) => r.project_id);
   }
 
-  get(sha256: string, projectId: string): { size: number; file: string } | null {
-    const r = this.db.get<{ size: number }>('SELECT size FROM contents WHERE sha256 = ? AND project_id = ?', sha256, projectId);
+  /** Contenu (empreinte, projet) ou, avec `projectId` `null`, contenu d'espace (clé = empreinte seule). */
+  get(sha256: string, projectId: string | null): { size: number; file: string } | null {
+    const r =
+      projectId === null
+        ? this.db.get<{ size: number }>('SELECT size FROM space_contents WHERE sha256 = ?', sha256)
+        : this.db.get<{ size: number }>('SELECT size FROM contents WHERE sha256 = ? AND project_id = ?', sha256, projectId);
     if (!r) return null;
     // Fichier absent (retrait partiel, dossier restauré sans lui) : le contenu est comme absent.
-    const file = contentFile(this.dir, sha256);
+    const file = contentFile(this.dirFor(projectId), sha256);
     return existsSync(file) ? { size: r.size, file } : null;
   }
 
-  recordDelivery(sha256: string, projectId: string, accountId: string): void {
-    this.db.run('INSERT INTO deliveries (sha256, project_id, account_id, delivered_at) VALUES (?, ?, ?, ?)', sha256, projectId, accountId, new Date().toISOString());
+  recordDelivery(sha256: string, projectId: string | null, accountId: string): void {
+    if (projectId === null) this.db.run('INSERT INTO space_deliveries (sha256, account_id, delivered_at) VALUES (?, ?, ?)', sha256, accountId, new Date().toISOString());
+    else this.db.run('INSERT INTO deliveries (sha256, project_id, account_id, delivered_at) VALUES (?, ?, ?, ?)', sha256, projectId, accountId, new Date().toISOString());
   }
 
-  deliveries(sha256: string, projectId?: string): number {
+  deliveries(sha256: string, projectId?: string | null): number {
+    if (projectId === null) return this.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM space_deliveries WHERE sha256 = ?', sha256)?.n ?? 0;
     return projectId === undefined
       ? (this.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM deliveries WHERE sha256 = ?', sha256)?.n ?? 0)
       : (this.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM deliveries WHERE sha256 = ? AND project_id = ?', sha256, projectId)?.n ?? 0);
   }
 
-  /** Compte qui a déposé le contenu dans ce projet, ou `null`. */
-  depositor(sha256: string, projectId: string): string | null {
-    return this.db.get<{ account_id: string }>('SELECT account_id FROM contents WHERE sha256 = ? AND project_id = ?', sha256, projectId)?.account_id ?? null;
+  /** Compte qui a déposé le contenu dans ce projet (ou dans l'espace, `projectId` `null`), ou `null`. */
+  depositor(sha256: string, projectId: string | null): string | null {
+    return projectId === null
+      ? (this.db.get<{ account_id: string }>('SELECT account_id FROM space_contents WHERE sha256 = ?', sha256)?.account_id ?? null)
+      : (this.db.get<{ account_id: string }>('SELECT account_id FROM contents WHERE sha256 = ? AND project_id = ?', sha256, projectId)?.account_id ?? null);
   }
 
-  /** Couples (empreinte, projet) présents dans le magasin. */
-  keys(): { sha256: string; projectId: string }[] {
-    return this.db.all<{ sha256: string; project_id: string }>('SELECT sha256, project_id FROM contents').map((r) => ({ sha256: r.sha256, projectId: r.project_id }));
+  /** Couples (empreinte, projet) présents dans le magasin ; les contenus d'espace y figurent avec `projectId` `null`. */
+  keys(): { sha256: string; projectId: string | null }[] {
+    return [
+      ...this.db.all<{ sha256: string; project_id: string }>('SELECT sha256, project_id FROM contents').map((r) => ({ sha256: r.sha256, projectId: r.project_id as string | null })),
+      ...this.db.all<{ sha256: string }>('SELECT sha256 FROM space_contents').map((r) => ({ sha256: r.sha256, projectId: null as string | null })),
+    ];
   }
 
   /**
@@ -315,12 +372,15 @@ export class ContentStore {
    * est supprimée ; le fichier des octets, réécrit de zéros puis supprimé quand plus aucune ligne ne l'utilise
    * (effacement soigné, au mieux — comme `secure_delete`, jamais garanti sur SSD ni journalisé).
    */
-  remove(sha256: string, projectId: string): boolean {
-    const gone = this.db.run('DELETE FROM contents WHERE sha256 = ? AND project_id = ?', sha256, projectId).changes > 0;
+  remove(sha256: string, projectId: string | null): boolean {
+    const gone =
+      projectId === null
+        ? this.db.run('DELETE FROM space_contents WHERE sha256 = ?', sha256).changes > 0
+        : this.db.run('DELETE FROM contents WHERE sha256 = ? AND project_id = ?', sha256, projectId).changes > 0;
     if (!gone) return false;
-    if (this.db.get<{ x: number }>('SELECT 1 AS x FROM contents WHERE sha256 = ? LIMIT 1', sha256)) return true;
+    if (this.hasRow(sha256, projectId)) return true;
     try {
-      const file = contentFile(this.dir, sha256);
+      const file = contentFile(this.dirFor(projectId), sha256);
       const size = statSync(file).size;
       const fd = openSync(file, 'r+');
       try {

@@ -142,7 +142,11 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   'meetings.generateMinutes': none(),
   'meetings.saveMinutesDraft': none(),
   'meetings.publishMinutes': none(),
-  /* ------------------------------------------------------------ Documents (DOC-1a : documents et versions répliqués ; modèles encore locaux) */
+  /* ------------------------------------------------------------ Documents (DOC-1a : documents et versions répliqués ; DOC-2 : modèles) */
+  // DOC-2 : `importTemplate`, `addFromLibrary`, `copyTemplate` et `importTemplateVersion` se journalisent sous
+  // `documents.recordTemplate` / `documents.recordTemplateVersion` ; ces entrées ne concernent plus que les écritures « locales »
+  // d'avant la mise à jour. Les autres gestes de modèles (`associate…`, `update…`, `setBindings`, `publish…`, `discard…`) sont
+  // captés tels quels, sans saisie simple à verser (descriptions, correspondances, identifiants : `none`).
   'documents.importTemplate': create('name', 'description', 'sourcePath'),
   'documents.addFromLibrary': create('name'),
   'documents.copyTemplate': create('name'),
@@ -164,8 +168,9 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   // le nombre de versions (note et fichier : sorte `contents`).
   'documents.recordCreation': create('title', 'fields.*'),
   'documents.recordVersion': none(['versions']),
-  // DOC-2 : modèles (gestionnaires à venir).
-  'documents.recordTemplate': none(),
+  // DOC-2 : un modèle créé ou une version de modèle non retenu(e) par l'équipe verse le nom et la description saisis ; le fichier est versé
+  // à part (sorte `contents`). La version d'un modèle existant ne verse que son libellé (note et fichier : sorte `contents`).
+  'documents.recordTemplate': create('name', 'description'),
   'documents.recordTemplateVersion': none(),
   'documents.setArchived': none(),
   // Méthode désignante : la valeur reportée est lue dans une version du document, jamais versée (fiche §2.8).
