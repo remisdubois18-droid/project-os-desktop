@@ -12,7 +12,7 @@ import { Button, ErrorBanner, FormField } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import { CERTIFICATE_SHA256_INVALID_MESSAGE, normalizeCertificateSha256 } from '../../../core/sync/fingerprint';
 import { contractProblems } from './validation';
-import { clearJoinPending, markJoinPending } from './join-finish';
+import { clearJoinPending, markJoinPending, shouldClearJoinPending } from './join-finish';
 
 /** `where` : accueil sans espace ouvert (`welcome`) ou section d'un espace ouvert (`workspace`). */
 export function JoinWizard({ where }: { where: 'welcome' | 'workspace' }) {
@@ -24,11 +24,6 @@ export function JoinWizard({ where }: { where: 'welcome' | 'workspace' }) {
   /** Dépliage par la personne : le focus passe au premier champ (MC72-P-1), jamais à l'affichage de la section. */
   const [unfolded, setUnfolded] = useState(false);
   const urlInput = useRef<HTMLInputElement>(null);
-  const mounted = useRef(true);
-  useEffect(() => {
-    mounted.current = true;
-    return () => void (mounted.current = false);
-  }, []);
   useEffect(() => {
     if (unfolded) urlInput.current?.focus();
   }, [unfolded]);
@@ -70,13 +65,16 @@ export function JoinWizard({ where }: { where: 'welcome' | 'workspace' }) {
     setError(null);
     // Étape finale « Choisir mon compte et définir mon code » : le cadre de l'espace rejoint l'affiche (marqueur de session).
     markJoinPending();
+    const before = await call('workspace.current').catch(() => null);
     try {
       await call('sync.join', params);
       // L'espace rejoint est ouvert par `sync.join` : l'application bascule d'elle-même sur cet espace.
     } catch (e) {
       const err = toApiError(e);
-      // Cet écran est encore là : l'espace rejoint ne s'est pas ouvert, pas d'étape finale à montrer.
-      if (mounted.current) clearJoinPending();
+      // Le marqueur ne dépend pas de l'ordre entre cette réponse et `workspace.changed` : il ne tombe que si l'espace rejoint
+      // ne s'est pas ouvert (aucun espace, ou l'espace d'avant rouvert).
+      const after = await call('workspace.current').catch(() => null);
+      if (shouldClearJoinPending(before, after)) clearJoinPending();
       // Les documents sont dans un dossier partagé non réglé sur ce poste : on demande ce dossier plutôt que de rester bloqué.
       if ((err.details as { setting?: unknown } | undefined)?.setting === 'Dossier des documents') {
         setNeedsDocumentsFolder(true);
