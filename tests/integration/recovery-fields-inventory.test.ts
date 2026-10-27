@@ -5,7 +5,7 @@
  *
  * Rouge si :
  * - une méthode d'écriture (nature `write` ou `admin` du catalogue d'accès) d'un module **avec** `replication`
- *   (capturable ou non captée) ou **sans** `replication` (au moins `packs.create`) n'est pas classée — hors
+ *   (capturable ou non captée) ou **sans** `replication` (au moins `studio.importPack`) n'est pas classée — hors
  *   méthodes du poste (`STATION_METHOD_PATTERNS` : jamais journalisées) ;
  * - une méthode classée n'existe plus, ou est une méthode du poste ;
  * - un champ déclaré n'est pas dans le schéma des paramètres de sa méthode (`fields.*` exige le paramètre `fields`) ;
@@ -115,9 +115,9 @@ function defects(list: Readonly<Record<string, RecoveryFields>>): string[] {
 describe('T1c (20) — liste des champs saisis : structure', () => {
   it('vert le premier jour : toutes les méthodes d’écriture classées, champs dans le schéma, clés paramétrées résolues', () => {
     expect(defects(RECOVERY_FIELDS)).toEqual([]);
-    // Modules sans réplication compris (écritures journalisées « locales ») : au moins `packs.create`, `none`.
-    expect(BACKEND_MODULES.find((m) => m.id === 'packs')?.replication).toBeUndefined();
-    expect(RECOVERY_FIELDS['packs.create']).toMatchObject({ kind: 'none' });
+    // Modules sans réplication compris (écritures journalisées « locales ») : au moins `studio.importPack`, `none`.
+    expect(BACKEND_MODULES.find((m) => m.id === 'studio')?.replication).toBeUndefined();
+    expect(RECOVERY_FIELDS['studio.importPack']).toMatchObject({ kind: 'none' });
     // Documents (DOC-1a) : module répliqué ; une création non retenue verse le titre et les champs saisis.
     expect(BACKEND_MODULES.find((m) => m.id === 'documents')?.replication).toBeDefined();
     expect(RECOVERY_FIELDS['documents.recordCreation']).toMatchObject({ kind: 'create' });
@@ -139,9 +139,9 @@ describe('T1c (20) — liste des champs saisis : structure', () => {
     expect(defects(rest)).toContain('non classée : connectors.apply (module connectors, avec réplication)');
   });
 
-  it('rouge si une méthode d’écriture d’un module sans réplication (`packs.create`) n’est pas classée', () => {
-    const { ['packs.create']: _gone, ...rest } = RECOVERY_FIELDS;
-    expect(defects(rest)).toContain('non classée : packs.create (module packs, sans réplication)');
+  it('rouge si une méthode d’écriture d’un module sans réplication (`studio.importPack`) n’est pas classée', () => {
+    const { ['studio.importPack']: _gone, ...rest } = RECOVERY_FIELDS;
+    expect(defects(rest)).toContain('non classée : studio.importPack (module studio, sans réplication)');
   });
 
   it('rouge si une méthode « enregistrer » des documents (DOC-1a) n’est pas classée', () => {

@@ -131,6 +131,30 @@ async function sameContent(abs: string, ref: FileRef): Promise<boolean> {
   }
 }
 
+/**
+ * Fichiers déjà vérifiés par empreinte (par espace) : chemin → « date:taille:empreinte ». La réception repasse sur chaque
+ * fichier géré à chaque cycle ; un fichier de version est immuable, il n'est relu en entier que si sa date ou sa taille ont
+ * changé depuis la dernière vérification (jamais une relecture de tous les fichiers à chaque synchronisation).
+ */
+const verifiedFiles = new WeakMap<object, Map<string, string>>();
+async function sameContentOnce(owner: object, abs: string, ref: FileRef): Promise<boolean> {
+  let stamp: string;
+  try {
+    const st = statSync(abs);
+    stamp = `${st.mtimeMs}:${st.size}:${ref.sha256}`;
+  } catch {
+    return false;
+  }
+  const memory = verifiedFiles.get(owner) ?? new Map<string, string>();
+  if (memory.get(abs) === stamp) return true;
+  const same = await sameContent(abs, ref);
+  if (same) {
+    memory.set(abs, stamp);
+    verifiedFiles.set(owner, memory);
+  }
+  return same;
+}
+
 const sha = (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
 const refused = (status: number) => status === 401 || status === 403;
 const goneCode = (r: ContentResponse) => (r.status === CONTENT_GONE_STATUS ? r.headers.get(POS_ERROR_HEADER) : null);
@@ -600,7 +624,8 @@ export class ManagedFiles {
     for (const d of managedDecls(this.modules)) {
       for (const r of this.rowsOf(d)) {
         const ref = managedRef(r);
-        if (!ref || r.projectId === null) continue;
+        // Au-delà de la borne de transport (D-SD-5), le contenu ne voyage jamais : ni dépôt, ni relecture à chaque cycle.
+        if (!ref || r.projectId === null || r.size > CONTENT_MAX_BYTES) continue;
         seen.add(`${r.projectId}\u0000${ref.sha256}`);
         let have = this.has(ref);
         let presentAtPath = false;
@@ -755,7 +780,7 @@ export class ManagedFiles {
     for (const d of managedDecls(this.modules)) {
       for (const r of this.rowsOf(d)) {
         const ref = managedRef(r);
-        if (!ref) continue;
+        if (!ref || r.size > CONTENT_MAX_BYTES) continue;
         let have = this.has(ref);
         if (!have && holder !== null && holder === chosen && r.projectId !== null && !cycle.tokenRefused) {
           try {
@@ -773,7 +798,7 @@ export class ManagedFiles {
         if (existsSync(r.abs)) {
           // Fichier déjà là (Dossier partagé, poste en retard) : son **empreinte** est vérifiée, jamais seulement son
           // existence ; un autre contenu n'est jamais écrasé, il est signalé (DOC-1a, conception §3.3).
-          if (d.locate && !(await sameContent(r.abs, ref))) (cycle.filesAltered ??= new Set()).add(ref.sha256);
+          if (d.locate && !(await sameContentOnce(this.s, r.abs, ref))) (cycle.filesAltered ??= new Set()).add(ref.sha256);
           continue;
         }
         try {
