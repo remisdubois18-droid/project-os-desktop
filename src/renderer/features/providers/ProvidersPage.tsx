@@ -15,6 +15,7 @@ import { Badge, Button, EmptyState, ErrorBanner, Modal, Spinner } from '../../co
 import { connectorFamilyText, groupConnectorsByFamily } from './connector-families';
 import { ProviderDialog, TestSteps } from './ProviderDialog';
 import { badgeText, splitTechnical } from './technical';
+import { AssistantConsentRenewal, AssistantEnableDialog, usesAssistantChoices } from './AssistantConsentChoices';
 
 export function StatusBadge({ status, label }: { status: string; label: string }) {
   const tone = status === 'designed' ? 'neutral' : status === 'verified' ? 'success' : 'info';
@@ -206,6 +207,7 @@ export function ProvidersPage() {
                     <Button size="sm" onClick={() => setEditing({ descriptor: providers.find((p) => p.id === c.providerId)!, config: c })}>
                       Régler
                     </Button>
+                    <AssistantConsentRenewal config={c} onDone={() => configs.reload()} />
                     {c.enabled ? (
                       <Button size="sm" onClick={() => act(() => call('providers.disable', { id: c.id, rev: c.rev }))}>
                         Désactiver
@@ -349,7 +351,17 @@ export function ProvidersPage() {
           onSaved={() => configs.reload()}
         />
       )}
-      {enabling && (
+      {enabling && usesAssistantChoices(enabling) && (
+        <AssistantEnableDialog
+          config={enabling}
+          onClose={() => setEnabling(null)}
+          onDone={() => {
+            setEnabling(null);
+            configs.reload();
+          }}
+        />
+      )}
+      {enabling && !usesAssistantChoices(enabling) && (
         <EnableDialog
           config={enabling}
           onClose={() => setEnabling(null)}
