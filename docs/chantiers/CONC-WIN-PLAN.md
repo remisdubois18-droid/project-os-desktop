@@ -24,6 +24,7 @@ La cible du produit est Windows 11 ; tout a été prouvé sous Linux. Établis *
 ## Journal
 
 2026-10-27 — Fiche écrite par ORCH (moment A/B) d'après D-50 et le jalon J1.
+2026-10-27 — Lecture des sources (base `dd53e9db`), rédaction de `docs/conception/PLAN_WINDOWS_2026-10-27.md` (6 lots W0 à W5, 9 décisions, relecture adversariale). Aucun code, aucun workflow lancé, aucune dépense. Poussé sur `claude/conc-win-plan`.
 
 ## Demandes au coordinateur
 
