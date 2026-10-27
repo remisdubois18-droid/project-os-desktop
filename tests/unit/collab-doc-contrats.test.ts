@@ -105,7 +105,8 @@ describe('DOC-0 : méthodes « enregistrer » (contrats posés, rien d’implém
       expect(matchesMethodPattern(m, REPLAY_ONLY_METHODS), m).toBe(true);
     }
     expect(REPLAY_ONLY_METHODS).toContain('imports.apply');
-    expect(REPLAY_ONLY_METHODS).toHaveLength(1 + RECORD_METHODS.length);
+    expect(REPLAY_ONLY_METHODS).toContain('baselines.apply'); // S3 des conflits (A5) : référence de base portée
+    expect(REPLAY_ONLY_METHODS).toHaveLength(2 + RECORD_METHODS.length);
   });
 
   it('« à venir » : les listes d’attente nomment les méthodes sans gestionnaire ; DOC-3 a livré `packs.record` (liste des packs vide)', () => {
@@ -166,7 +167,7 @@ describe('DOC-0 : catalogue d’accès — `equivalentTo` accepte une liste, le 
 
   it('les équivalences du catalogue ne désignent que des méthodes existantes ; seules les méthodes de rejeu en ont', () => {
     const withEq = [...RULES.values()].filter((r) => r.equivalentTo !== undefined);
-    expect(withEq.map((r) => r.method).sort()).toEqual(['imports.apply', ...RECORD_METHODS].sort());
+    expect(withEq.map((r) => r.method).sort()).toEqual(['baselines.apply', 'imports.apply', ...RECORD_METHODS].sort());
     for (const r of withEq) {
       expect(matchesMethodPattern(r.method, REPLAY_ONLY_METHODS), r.method).toBe(true);
       for (const e of ([] as string[]).concat(r.equivalentTo!)) expect(RULES.has(e), `${r.method} → ${e}`).toBe(true);
