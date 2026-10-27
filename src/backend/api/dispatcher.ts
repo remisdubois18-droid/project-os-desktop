@@ -238,7 +238,7 @@ export class ApiDispatcher {
         ok: false,
         error: {
           code: 'FORBIDDEN',
-          message: 'Cette méthode n’est appelée que par la synchronisation de l’équipe, jamais directement : confirmez l’aperçu de l’import depuis l’écran d’import.',
+          message: 'Cette opération est réservée à la synchronisation de l’équipe : elle ne s’appelle pas directement.',
         },
       };
     }

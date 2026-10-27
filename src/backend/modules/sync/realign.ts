@@ -93,8 +93,9 @@ import {
   rmWithRetryAsync,
   stationDataOf,
   upgradeStationRangesForRealign,
+  withServedSubdirs,
 } from './station';
-import { checkTableScopes, linkEndStatus, objectFileDirsOf, rowScopesOf, rowVerdict, scopedLookup, scopedTables, type ScopeView, type ViaCache } from './scopes';
+import { checkTableScopes, linkEndStatus, narrowDirName, objectFileDirsOf, rowScopesOf, rowVerdict, scopedLookup, scopedTables, type ObjectFileDir, type ScopeView, type ViaCache } from './scopes';
 import { opFileRefsOf, RecoveryPlanner, runRecoveryCopy, type RecoveryCounts } from './recovery';
 import type { FileRef } from '../../../core/contracts/capture';
 
@@ -601,6 +602,39 @@ function planStationFiles(
 }
 
 /**
+ * Part non servie d'un dossier d'objets (`servedSubdir`, DOC-1a) : la copie de travail d'un document, éventuellement
+ * modifiée et non enregistrée, ne part jamais dans l'état servi ; elle est donc **reportée** depuis la copie d'origine
+ * pour tout objet encore présent dans la copie préparée (jamais écrasée si la copie préparée en porte déjà une).
+ */
+function planUnservedSubdirs(
+  prepDb: SqliteDb,
+  prepPresent: ReadonlySet<string>,
+  objectDirs: readonly ObjectFileDir[],
+  oldFiles: string,
+  prepFiles: string,
+  report: RealignReport,
+): FileCopy[] {
+  const out: FileCopy[] = [];
+  for (const { dir, ids } of objectFileOwners(prepDb, objectDirs.filter((d) => d.servedSubdir), prepPresent)) {
+    const src = join(oldFiles, ...dir.segments);
+    if (!existsSync(src) || !lstatSync(src).isDirectory()) continue;
+    for (const name of readdirSync(src)) {
+      if (!ids.has(name)) continue;
+      const inner = join(src, name);
+      if (!lstatSync(inner).isDirectory()) continue;
+      for (const sub of readdirSync(inner)) {
+        if (narrowDirName(sub) === dir.servedSubdir) continue;
+        const to = join(prepFiles, ...dir.segments, name, sub);
+        if (existsSync(to)) continue;
+        out.push({ kind: 'tree', from: join(inner, sub), to });
+        report.stationFiles.copied += 1;
+      }
+    }
+  }
+  return out;
+}
+
+/**
  * Magasin des contenus (tranche T1b de `sync-documents`, R-48 ; règle de la fiche §2.8). Un contenu de la copie
  * d'origine (fichier dont le nom est une empreinte) n'est reporté que s'il est désigné :
  * - (a) par une ligne `managedFiles` de la copie servie (remise au compte : auditée au point 10) ;
@@ -758,7 +792,7 @@ export function reportStationData(opts: {
   const { oldDirectory, prepDirectory, modules, accountId, seq, now } = opts;
   const station = stationDataOf(modules);
   // Déclarations des dossiers d'objets contrôlées avant tout report : incohérentes, le réalignement est refusé.
-  const objectDirs = objectFileDirsOf(modules);
+  const objectDirs = withServedSubdirs(objectFileDirsOf(modules), modules);
   const oldPaths = workspacePaths(oldDirectory);
   const prepPaths = workspacePaths(prepDirectory);
   const oldDb = new SqliteDb(oldPaths.db, { readOnly: true });
@@ -1100,6 +1134,7 @@ export function reportStationData(opts: {
         // ici, avant la trace qui en porte les comptes, et copiés après la transaction — lectures seules jusque-là. Un
         // échec de copie refuse toute la copie préparée (jamais échangée) : les comptes de la trace restent vrais.
         filePlan.push(...planStationFiles(oldDb, prepDb, oldPresent, prepPresent, modules, station, oldPaths.files, prepPaths.files, kept, report));
+        filePlan.push(...planUnservedSubdirs(prepDb, prepPresent, objectDirs, oldPaths.files, prepPaths.files, report));
         filePlan.push(...planContents(oldDb, prepDb, oldPresent, prepPresent, modules, oldPaths.contents, prepPaths.contents, kept, toSendRefs, unacceptedRefs, recovery, report));
         // Fichiers du dossier de récupération (contenus, fichiers des objets créés, valeurs bornées) : copiés avec les
         // autres, avant l'échange ; un échec refuse toute la copie préparée (la copie d'origine reste entière).

@@ -10,7 +10,7 @@ import { DOCUMENT_REVIEW_COLUMN, documentReviewCell } from '../../../core/docume
 import type { BackendModule, Handlers, ModuleContext } from '../types';
 import { resolveDocumentsAccessTarget } from './access';
 import { documentsMigrations } from './migrations';
-import { changeFolder, checkFolderAtOpen, folderState } from './folder';
+import { changeFolder, checkFolderAtOpen, folderState, resolveDocumentPath } from './folder';
 import { exportView } from './export-view';
 import { converterStatus } from './converter';
 import { conversionNote, exportPdf, PreviewStore, previewFileText, previewPdf, withImportableSource, withPublisherText } from './conversions';
@@ -20,6 +20,10 @@ import { DocumentService, type ExternalChange, type ExternalSyncParams, type Ext
 import { oneBeyondReader, oneStatus, readOne, snapshotOne, type OneSourceSnapshot } from './one';
 import { previewTooLarge } from './package';
 import { MAX_ONE_INPUT_BYTES } from '../../../core/documents/one';
+import { mkdtempSync, rmSync, copyFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { FileRef } from '../../../core/contracts/capture';
 
 // Un refus peut contenir des pertes dérivées de la source : le contrôle s'applique aussi avant cette restitution.
 const readOneOutcome = (source: OneSourceSnapshot) => readOne(source).then(
@@ -95,8 +99,38 @@ async function syncWithOne(documents: DocumentService, params: ExternalSyncParam
   return documents.externalSyncResult(params, recorded, refused);
 }
 
+/**
+ * Textes de recherche à recalculer au rejeu : une version dont le texte n'a pas voyagé (`text: null`, > 1 Mio) est relue
+ * depuis le contenu reçu (magasin des contenus, copié sous son vrai nom pour que l'adaptateur de son format le lise).
+ * Contenu absent ou illisible : texte vide (jamais un échec du rejeu).
+ */
+function recomputeTexts(ctx: ModuleContext, service: DocumentService, p: { versions: { versionId: string; fileName: string; text?: string | null | undefined; contentIndex?: number | undefined }[]; fileRefs: FileRef[] }): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const v of p.versions) {
+    if (v.text !== null || v.contentIndex === undefined) continue;
+    const ref = p.fileRefs[v.contentIndex];
+    if (!ref || !ctx.files.has(ref)) continue;
+    const dir = mkdtempSync(join(tmpdir(), 'pos-texte-'));
+    try {
+      const copy = join(dir, v.fileName);
+      copyFileSync(ctx.files.pathOf(ref), copy);
+      out.set(v.versionId, service.textOfReceived(copy));
+    } catch {
+      /* texte vide : la ligne s'écrit quand même */
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+  return out;
+}
+
 function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsApi & string> {
   const d = () => ctx.requireSession().service('documents', (s) => new DocumentService(s));
+  /**
+   * Relevé d'une copie OneNote avant un import de version : une opération à part (« enregistrer une version », rejouée
+   * sur les autres postes), puis l'import en est une autre — jamais deux écritures dans une même opération (C3).
+   */
+  const releveFirst = (documentId: string) => ctx.requireSession().outsideOperation(() => ctx.app.call('documents.syncExternal', { documentId }));
   return {
     'documents.sources': (p) => d().sources(p.methodKey, p.methodVersion, p.typeKey),
     'documents.listTemplates': (p) => d().listTemplates(p ?? {}),
@@ -128,6 +162,10 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
     'documents.publishTemplateVersion': (p) => d().publishTemplateVersion(p.versionId, p.methodVersion),
     'documents.discardTemplateDraft': (p) => d().discardTemplateDraft(p.versionId),
     'documents.previewTemplate': (p) => d().previewTemplate(p.versionId, p.projectId),
+    // Méthodes internes de rejeu (DOC-1a) : écrivent les lignes d'un document créé ou versionné sur un autre poste. Jamais
+    // appelées à la main (garde `REPLAY_ONLY_METHODS` du répartiteur) ; les octets sont déjà au magasin (réception avant rejeu).
+    'documents.recordCreation': (p) => d().recordCreation(p, recomputeTexts(ctx, d(), p)),
+    'documents.recordVersion': (p) => d().recordVersion(p, recomputeTexts(ctx, d(), p)),
     'documents.list': (p) => d().list(p.projectId, p.includeArchived),
     'documents.get': (p) => d().get(p.documentId),
     'documents.generate': (p) => d().generate(p),
@@ -155,7 +193,7 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
           // Chemin « trop gros pour le lecteur » (T2c) : la copie de travail modifiée est d'abord conservée, comme ci-dessous.
           const recheck = afterOneRead(ctx, 'documents.importVersion', p);
           return (async () => {
-            await syncWithOne(documents, { documentId: p.documentId }, recheck);
+            await releveFirst(p.documentId);
             await recheck();
             return documents.importVersion(p);
           })();
@@ -166,7 +204,7 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
           await recheck();
           if (!outcome.ok) throw outcome.error;
           const read = outcome.value;
-          await syncWithOne(documents, { documentId: p.documentId }, recheck);
+          await releveFirst(p.documentId);
           await recheck();
           return documents.importVersion(p, read.content);
         })();
@@ -174,9 +212,31 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
       return withImportableSource(p.sourcePath, (sourcePath, c) => withPublisherText(sourcePath, (snapshot, read) => documents.importVersion({ ...p, sourcePath: snapshot, ...(c ? { note: [p.note, conversionNote(c)].filter(Boolean).join('\n') } : {}) }, read)));
     },
     'documents.syncExternal': (p) => {
-      const documents = d(), ids = documents.externalSyncIds(p); // projet parcouru une seule fois
-      if (!ids.some((id) => documents.isOneDocument(id))) return documents.syncExternal(p, ids);
-      return syncWithOne(documents, p, afterOneRead(ctx, 'documents.syncExternal', p), ids);
+      const documents = d();
+      if ('projectId' in p) {
+        // Relevé d'un projet : une opération « enregistrer une version » par document modifié (chacune rejouée sur les
+        // autres postes) ; cette opération-ci n'écrit rien. Seuls les documents modifiés ouvrent une opération.
+        const recheck = afterOneRead(ctx, 'documents.syncExternal', p);
+        const mode = p.automatic === true ? 'automatic' : 'explicit';
+        const session = ctx.requireSession();
+        return (async () => {
+          const recorded: ExternalChange[] = [];
+          const refused: ExternalSyncRefusal[] = [];
+          for (const documentId of documents.externalSyncIds(p).filter((id) => documents.needsRelease(id, mode))) {
+            await recheck();
+            try {
+              recorded.push(...(await session.outsideOperation(() => ctx.app.call('documents.syncExternal', { documentId }))));
+            } catch (e) {
+              if (!PosError.is(e)) throw e;
+              // Document que ce compte ne peut pas modifier : passé, comme un document inchangé (le relevé continue).
+              if (e.code !== 'FORBIDDEN') refused.push({ documentId, error: e });
+            }
+          }
+          return documents.externalSyncResult(p, recorded, refused);
+        })();
+      }
+      if (!documents.isOneDocument(p.documentId)) return documents.syncExternal(p, [p.documentId]);
+      return syncWithOne(documents, p, afterOneRead(ctx, 'documents.syncExternal', p), [p.documentId]);
     },
     'documents.pathToOpen': (p) => d().pathToOpen(p.documentId, p.versionId),
     'documents.previewFile': (p) => {
@@ -244,8 +304,66 @@ export const documentsModule: BackendModule = {
   // Contrôle d'accès (réponse K-3) : projet et objet d'un appel à partir des identifiants du module.
   resolveAccessTarget: resolveDocumentsAccessTarget,
   migrations: documentsMigrations,
-  // Portées des tables (R-48, proposées par K au lot L0, transmises par LIV-20261006-1610-L) : n'active jamais la capture
-  // des méthodes du module (aucune `replication`). Modèles : tout l'espace ; documents et versions : leur projet.
+  /**
+   * Réplication des documents (DOC-1a, UC-42, UC-27, UC-25 ; conception `COLLAB_DOCUMENTS_2026-10-27.md`) : on réplique le
+   * **résultat**, pas le geste. `generate`, `importFile`, `importVersion`, `syncExternal` et `setArchived` se journalisent
+   * sous `documents.recordCreation` ou `documents.recordVersion` (rejeu seul, `journalUnder`) : identifiants imposés,
+   * lignes écrites sans rien régénérer, octets par empreinte (`fileRefs`, magasin des contenus du point). Les versions
+   * sont des fichiers gérés (`project_id` : clé (empreinte, projet) du magasin) ; `locate` dit où est le fichier sur ce
+   * poste (« Dossier des documents » réglé, P4B). La base de la copie de travail est propre au poste. Restent locales (non
+   * captées) : réglage du dossier et lectures, aperçus, exports. **Modèles et packs non répliqués** (DOC-2, DOC-3) : leurs
+   * méthodes restent journalisées « locales » tant que leur tranche n'est pas livrée.
+   */
+  replication: {
+    replicatedTables: ['document_details', 'document_versions'],
+    stationTables: ['document_working_copies'],
+    managedFiles: [
+      {
+        table: 'document_versions',
+        pathColumn: 'relative_path',
+        sha256Column: 'sha256',
+        sizeColumn: 'size',
+        projectColumn: 'project_id',
+        locate: (session, relativePath) => resolveDocumentPath(session.db, session.info.directory, relativePath),
+      },
+    ],
+    uncapturedMethods: [
+      'documents.getFolder',
+      'documents.setFolder',
+      'documents.checkFolder',
+      'documents.pathToOpen',
+      'documents.previewFile',
+      'documents.previewPdf',
+      'documents.exportPdf',
+      'documents.exportOfficeFile',
+      'documents.exportView',
+      'documents.exportProjectXml',
+      'documents.exportPlanningPdf',
+      'documents.exportTemplateFile',
+      'documents.converterStatus',
+      'documents.oneStatus',
+      'documents.inspectFile',
+      'documents.library',
+      'documents.sources',
+      'documents.validateBindings',
+      'documents.checkMethodVersion',
+      'documents.previewTemplate',
+      'documents.reviewTemplate',
+      // Modèles : pas encore répliqués (DOC-2) ; leurs écritures restent locales, comme avant.
+      'documents.importTemplate',
+      'documents.addFromLibrary',
+      'documents.copyTemplate',
+      'documents.importTemplateVersion',
+      'documents.associateTemplate',
+      'documents.dissociateTemplate',
+      'documents.updateTemplate',
+      'documents.setBindings',
+      'documents.publishTemplateVersion',
+      'documents.discardTemplateDraft',
+    ],
+  },
+  // Portées des tables (R-48, proposées par K au lot L0, transmises par LIV-20261006-1610-L). Modèles : tout l'espace ;
+  // documents et versions : leur projet.
   tableScopes: {
     document_templates: { kind: 'workspace' },
     document_template_versions: { kind: 'workspace' },
@@ -253,10 +371,11 @@ export const documentsModule: BackendModule = {
     document_versions: { kind: 'project', project: { column: 'document_id', via: [{ table: 'items', key: 'id', column: 'project_id' }] } },
   },
   // Dossiers de fichiers qui suivent leurs lignes (R-48 b, tranche T1 de `sync-documents`) : portée des fichiers
-  // seulement, aucune réplication. Copie de travail et versions sous `files/documents/<document_id>/` (`service.ts`,
-  // `workingPath` et `versionPath`) ; versions de modèles sous `files/documents/modeles/<template_id>/`.
+  // seulement. Copie de travail et versions sous `files/documents/<document_id>/` (`service.ts`, `workingPath` et
+  // `versionPath`) : seules les **versions** sont servies (`servedSubdir`) — la copie de travail, éventuellement modifiée
+  // et non enregistrée, ne quitte plus le poste (C8). Versions de modèles sous `files/documents/modeles/<template_id>/`.
   objectFileDirs: [
-    { table: 'document_details', idColumn: 'document_id', dir: 'documents' },
+    { table: 'document_details', idColumn: 'document_id', dir: 'documents', servedSubdir: 'versions' },
     { table: 'document_templates', idColumn: 'id', dir: 'documents/modeles' },
   ],
   createHandlers: createDocumentsHandlers,
