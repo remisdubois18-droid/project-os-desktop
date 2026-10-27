@@ -12,7 +12,7 @@ import { Badge, Button, EmptyState, ErrorBanner, FormField, Modal, Spinner, form
 import { confirmLeaveGuards } from '../../components/leave-guard';
 import { ConnectionAccess } from './ConnectionAccess';
 import { ConnectionForm } from './ConnectionForm';
-import { SYNC_FAILURE_LABELS, SYNC_KIND_LABELS, SYNC_MASTER_LABELS } from './labels';
+import { SYNC_FAILURE_LABELS, connectionFacts } from './labels';
 import { MailPanel } from './MailPanel';
 import { PagesPanel } from './panels/PagesPanel';
 import { remoteKindSlot } from './sources/registry';
@@ -50,6 +50,7 @@ export function ConnectorsPage() {
   const list = useQuery(() => call('connectors.list'), [], (n) => n.some((x) => x.entityKind === 'connector' || x.entityKind === 'connector_sync' || x.entityKind === 'project'));
   const selected = 'id' in mode ? list.data?.find((c) => c.id === mode.id) ?? null : null;
   const selectedProject = useQuery(() => (selected ? call('projects.get', { id: selected.projectId }) : Promise.resolve(null)), [selected?.projectId]);
+  const facts = connectionFacts(selected ?? { kind: 'spreadsheet', transport: 'file', remote: null, calendar: null, spreadsheet: null });
   const fieldLabel = (target: string): string => {
     if (target === 'title') return 'Titre';
     if (target === 'state') return 'Statut';
@@ -107,7 +108,7 @@ export function ConnectorsPage() {
                     {c.typeLabel && <div className="muted">{c.typeLabel}</div>}
                   </td>
                   <td>{c.projectName}</td>
-                  <td>{c.calendar?.direction === 'incoming' ? 'Agenda entrant (ICS)' : SYNC_KIND_LABELS[c.kind]}</td>
+                  <td>{connectionFacts(c).genre}</td>
                   <td title={c.filePath}>{c.fileName}</td>
                   <td>
                     <StateCell c={c} />
@@ -156,7 +157,7 @@ export function ConnectorsPage() {
             </div>
             <div>
               <dt>Genre</dt>
-              <dd>{selected.calendar?.direction === 'incoming' ? 'Agenda entrant (ICS)' : SYNC_KIND_LABELS[selected.kind]}</dd>
+              <dd>{facts.genre}</dd>
             </div>
             <div>
               {/* Libellé selon le protocole (tranche CF0) : fichier, agenda ou source sur le serveur. */}
@@ -176,11 +177,11 @@ export function ConnectorsPage() {
             <div className="table-wrap">
               <table className="table">
                 <caption className="connectors-caption">
-                  Correspondances ({selected.typeLabel}) — {selected.calendar?.direction === 'incoming' ? 'UID exact, fichier en lecture seule' : `colonne des références : « ${selected.spreadsheet!.idColumn} »`}
+                  Correspondances ({selected.typeLabel}) — {facts.idLegend}
                 </caption>
                 <thead>
                   <tr>
-                    <th scope="col">Colonne du fichier</th>
+                    <th scope="col">{facts.columnHeader}</th>
                     <th scope="col">Champ</th>
                     <th scope="col">Système maître</th>
                   </tr>
@@ -190,7 +191,7 @@ export function ConnectorsPage() {
                     <tr key={f.target}>
                       <td>{f.column}</td>
                       <td>{fieldLabel(f.target)}</td>
-                      <td>{SYNC_MASTER_LABELS[f.master]}</td>
+                      <td>{facts.master(f.master)}</td>
                     </tr>
                   ))}
                 </tbody>

@@ -53,7 +53,14 @@ test('UC-23/25 : OneNote', async () => {
       await snapAt(page, 'uc25-04-limites-lecture', dialog.getByRole('list', { name: 'Limites de la lecture OneNote' }), 'center');
       await dialog.getByRole('button', { name: 'Fermer', exact: true }).first().click();
       for (const [name, shot] of [['Aperçu fidèle (PDF)', 'uc25-06-apercu-fidele-pdf'], ['Consulter', 'uc25-07-consulter'], ['Exporter en PDF…', 'uc25-08-exporter-pdf']] as const) {
-        await document.locator('tr[data-version="1"]').getByRole('button', { name }).click();
+        const button = document.locator('tr[data-version="1"]').getByRole('button', { name });
+        // « Aperçu fidèle (PDF) » est désactivé voulu sur un `.one` (pas de rendu fidèle) : constaté, pas cliqué.
+        if (await button.isDisabled()) {
+          log(`      « ${name} » : bouton désactivé voulu (non cliqué)`);
+          await snap(page, shot);
+          continue;
+        }
+        await button.click();
         await page.waitForTimeout(2500);
         log(`      « ${name} » : alertes=${JSON.stringify(await page.getByRole('alert').allInnerTexts())} statuts=${JSON.stringify(await page.getByRole('status').allInnerTexts())} dialogues=${await page.getByRole('dialog').count()}`);
         await snap(page, shot);
