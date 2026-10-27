@@ -128,8 +128,8 @@ describe('T1c (16b-src, forme `whole`) — appels des écrans des réunions : un
   const whole = Object.entries(RECOVERY_FIELDS).filter(([, e]) => e.kind === 'whole') as [string, { kind: 'whole'; writes: readonly string[] }][];
   const files = rendererFiles().map((f) => ({ file: relative(ROOT, f), src: readFileSync(f, 'utf8') }));
 
-  it('méthodes `whole` connues : notes générales, points de l’ordre du jour et texte d’une ligne de liste à cocher', () => {
-    expect(whole.map(([m]) => m).sort()).toEqual(['checklist.rename', 'meetings.updateAgendaPoint', 'meetings.updateNotes']);
+  it('méthodes `whole` connues : texte d’une ligne de liste à cocher (les notes et les points de réunion sont passés à `update` par S2)', () => {
+    expect(whole.map(([m]) => m).sort()).toEqual(['checklist.rename']);
   });
 
   for (const [method, entry] of whole) {

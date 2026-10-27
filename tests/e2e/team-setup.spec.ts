@@ -161,19 +161,27 @@ test('passer en équipe par l’assistant : sauvegarde, renvoi à « Membres et 
   await page.getByRole('dialog').getByLabel('Partir de').selectOption('preset:observateur');
   await page.getByRole('dialog').getByRole('button', { name: 'Créer le rôle' }).click();
   const roleDialog = page.getByRole('dialog', { name: 'Rôle « Observateur »' });
-  await expect(roleDialog).toContainText('toutes les capacités de lecture');
+  await expect(roleDialog).toContainText('(lecture) — tout l’espace');
   // Rôle étroit (MC36-P-2) : aucune écriture ni administration dans ses permissions.
   await expect(roleDialog).not.toContainText('écriture');
   await expect(roleDialog).not.toContainText('administration');
   await roleDialog.getByRole('button', { name: 'Enregistrer le rôle' }).click();
   await expect(roleDialog).toBeHidden();
-  // Étroitesse prouvée par l'API (MC38-P-2) : exactement une permission, toutes les lectures sur tout l'espace (aucune
-  // écriture, même accordée capacité par capacité).
+  // Étroitesse prouvée par l'API (MC38-P-2) : uniquement des lectures sur tout l'espace (aucune écriture, même accordée
+  // capacité par capacité). Depuis T8a (Q-AP-8) le préréglage accorde la lecture de chaque groupe, sauf l'assistant,
+  // et non plus la lecture de nature seule.
   const observerPermissions = await page.evaluate(async () => {
     const r = await (globalThis as unknown as { projectOs: { invoke(m: string): Promise<{ ok: boolean; data?: { name: string; permissions: { grant: unknown; scope: unknown }[] }[] }> } }).projectOs.invoke('access.roles');
     return r.data?.find((role) => role.name === 'Observateur')?.permissions.map(({ grant, scope }) => ({ grant, scope })) ?? null;
   });
-  expect(observerPermissions).toEqual([{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' } }]);
+  expect(observerPermissions).not.toBeNull();
+  expect(observerPermissions!.length).toBeGreaterThan(0);
+  for (const { grant, scope } of observerPermissions!) {
+    expect(scope).toEqual({ kind: 'workspace' });
+    const g = grant as { kind: string; nature?: string; method?: string };
+    const readOnly = (g.kind === 'group' && g.nature === 'read') || (g.kind === 'capability' && /^providers\.(catalog|list|get)$/.test(g.method ?? ''));
+    expect(readOnly, JSON.stringify(grant)).toBe(true);
+  }
   await page.getByRole('tab', { name: 'Attributions' }).click();
   await page.getByLabel('Compte', { exact: true }).selectOption({ label: 'Bob' });
   await page.getByLabel('Rôle', { exact: true }).selectOption({ label: 'Observateur' });
