@@ -162,12 +162,22 @@ describe('T1c (20) — liste des champs saisis : structure', () => {
 
   it('« valeur entière » : versée seulement si l’opération a écrit et si le champ est le seul paramètre écrit présent', () => {
     const facts = { created: false, changes: null };
-    expect(enteredValues('meetings.updateNotes', { meetingId: 'r', generalNotes: 'Texte' }, { ...facts, transactions: 1 }).values).toEqual({ generalNotes: 'Texte' });
-    expect(enteredValues('meetings.updateNotes', { meetingId: 'r', generalNotes: 'Texte' }, { ...facts, transactions: 0 }).values).toEqual({});
-    expect(enteredValues('meetings.updateAgendaPoint', { id: 'p', notes: 'N' }, { ...facts, transactions: 1 }).values).toEqual({ notes: 'N' });
-    expect(enteredValues('meetings.updateAgendaPoint', { id: 'p', title: ' T ' }, { ...facts, transactions: 1 }).values).toEqual({ title: 'T' });
-    expect(enteredValues('meetings.updateAgendaPoint', { id: 'p', title: 'En place', notes: 'N' }, { ...facts, transactions: 1 }).values).toEqual({});
-    expect(enteredValues('meetings.updateAgendaPoint', { id: 'p', notes: 'N', uncertain: true }, { ...facts, transactions: 1 }).values).toEqual({});
+    expect(enteredValues('checklist.rename', { id: 'r', text: ' Texte ' }, { ...facts, transactions: 1 }).values).toEqual({ text: 'Texte' });
+    expect(enteredValues('checklist.rename', { id: 'r', text: 'Texte' }, { ...facts, transactions: 0 }).values).toEqual({});
+  });
+
+  // COLLAB-S2-REUNIONS : les réunions inscrivent leurs changements par clé (`generalNotes`, `agenda.<id>.<champ>`) ; leurs
+  // méthodes sont des entrées `update`, versées seulement pour la clé réellement changée (avant ≠ après).
+  it('réunions : `update` par clé (`generalNotes`, `agenda.<id>.title|notes`), jamais un champ non changé', () => {
+    expect(RECOVERY_FIELDS['meetings.updateNotes']).toMatchObject({ kind: 'update' });
+    expect(declaredFieldsOf(RECOVERY_FIELDS['meetings.updateAgendaPoint']!)).toEqual([{ path: 'title', key: 'agenda.{id}.title', normalize: 'trim' }, { path: 'notes', key: 'agenda.{id}.notes' }]);
+    const base = { created: false, transactions: 1 };
+    expect(enteredValues('meetings.updateNotes', { meetingId: 'r', generalNotes: 'Texte' }, { ...base, changes: [{ key: 'generalNotes', before: '', after: 'Texte' }] }).values).toEqual({ generalNotes: 'Texte' });
+    expect(enteredValues('meetings.updateNotes', { meetingId: 'r', generalNotes: 'Texte' }, { ...base, changes: [] }).values).toEqual({});
+    expect(enteredValues('meetings.updateAgendaPoint', { id: 'p', notes: 'N' }, { ...base, changes: [{ key: 'agenda.p.notes', before: '', after: 'N' }] }).values).toEqual({ 'agenda.p.notes': 'N' });
+    expect(enteredValues('meetings.updateAgendaPoint', { id: 'p', title: ' T ' }, { ...base, changes: [{ key: 'agenda.p.title', before: 'Ancien', after: 'T' }] }).values).toEqual({ 'agenda.p.title': 'T' });
+    // Titre égal à celui en place : non versé ; seule la clé changée l'est.
+    expect(enteredValues('meetings.updateAgendaPoint', { id: 'p', title: 'En place', notes: 'N' }, { ...base, changes: [{ key: 'agenda.p.notes', before: '', after: 'N' }] }).values).toEqual({ 'agenda.p.notes': 'N' });
   });
 
   it('rouge si une méthode classée n’existe plus ou est une méthode du poste', () => {
