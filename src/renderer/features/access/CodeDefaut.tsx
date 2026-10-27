@@ -11,6 +11,7 @@ import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import { StatusIcon } from '../../components/icons';
 import { useToast } from '../../components/toast';
+import { RecoveryKeyBanners, RecoveryKeyHost, presentRecoveryKey } from './RecoveryKey';
 import {
   CATCH_UP_DEFINE,
   CATCH_UP_LATER,
@@ -226,6 +227,7 @@ export function EnableTeamDialog({ onClose, onDone }: { onClose: () => void; onD
   const [acknowledged, setAcknowledged] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
+  const toast = useToast();
   const plan = vault.loading ? 'loading' : teamStartPlan(vault.data ?? null);
   const problem = newCodeProblem(code, code2);
   const run = async (fn: () => Promise<unknown>): Promise<boolean> => {
@@ -247,7 +249,18 @@ export function EnableTeamDialog({ onClose, onDone }: { onClose: () => void; onD
     disableTeam: (p: { reason: string }) => call('access.disableTeam', p),
   };
   const submit = async () => {
-    if (await run(() => enableTeamWithCode(api, { accountName: name, ...(derogation ? { derogation: true } : { code }) }))) onDone();
+    if (!(await run(() => enableTeamWithCode(api, { accountName: name, ...(derogation ? { derogation: true } : { code }) })))) return;
+    if (derogation) return onDone(); // poste sans code : rien à rattraper, l'étape est sautée
+    // Étape « Clé de récupération » (D-E) : proposée une fois l'espace passé en équipe et le code posé, sauf dérogation. Le passage
+    // remonte l'écran des membres : le dialogue d'affichage unique vit dans le cadre de l'espace (`RecoveryKeyHost`).
+    try {
+      presentRecoveryKey(await call('access.generateRecoveryKey', { secret: code }));
+      onDone();
+    } catch (e) {
+      // Le passage en équipe est fait : « Plus tard » reste possible, le bandeau « Aucune clé de récupération » le rappelle.
+      toast.error('La clé de récupération n’a pas pu être créée maintenant', [toApiError(e).message]);
+      onDone();
+    }
   };
   const footerAction =
     plan === 'code' ? (
@@ -438,17 +451,19 @@ export function CodeDefautNotices({ status, reload, quiet = false }: { status: A
     const timer = setInterval(() => reloadRef.current(), 2000);
     return () => clearInterval(timer);
   }, [unknown]);
-  if (!status || !status.team) return null;
+  if (!status || !status.team) return <RecoveryKeyHost reload={reload} />;
   const waiver = waiverBannerText(status.codeRequirement);
   const catchUp = catchUpState(status);
   const account = status.currentAccount;
   return (
     <>
+      <RecoveryKeyHost reload={reload} />
       {waiver && (
         <div className="banner banner-warning code-banner" role="note" data-testid="code-waiver-banner">
           <StatusIcon kind="warning" /> <strong>{waiver}</strong>
         </div>
       )}
+      <RecoveryKeyBanners status={status} reload={reload} />
       {catchUp.banner && account && (
         <div className="banner banner-info code-banner" role="note" data-testid="code-catchup-banner">
           <StatusIcon kind="info" /> {CATCH_UP_TEXT}{' '}

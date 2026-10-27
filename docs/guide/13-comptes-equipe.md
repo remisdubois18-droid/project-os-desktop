@@ -6,6 +6,7 @@ Cas d’usage : UC-36, UC-42. [Retour au sommaire](README.md)
 |---|---|
 | Passage en espace d’équipe, comptes, rôles, attributions, refus expliqués — UC-36 | Intégré sous Linux (e2e `access.spec.ts`, `access-consequences.spec.ts`) ; Windows non vérifié |
 | Code local d'un compte à la sélection (opt-in ou politique du poste — CH-96, SEC-B-15) | Intégré : empreinte scrypt dans le coffre du poste, épreuve à la sélection, invitation douce sous la politique « code exigé », retrait administrateur tracé ; aucun code par défaut (comportement inchangé) |
+| Clé de récupération d’un compte administrateur (UC-36, C6, D-52 O5) | Intégré (Linux) : génération en deux temps, empreinte seule dans les réglages du poste (hors coffre), usage unique avec nouvelle clé, temporisation persistante, Journal ; e2e `code-cle-recuperation.spec.ts` ; Windows non vérifié |
 | Authentification pleine (annuaire, sessions) | **Conçu, non disponible** : le code local protège l'usage dans l'application, pas les fichiers de l'espace |
 | Travailler sur le même espace depuis plusieurs PC — UC-42 | `STATUS.md` : « en développement (C1 à C4, C6 et C7 (a) à (c) intégrés ; C7 (d)(e) : écrans intégrés (MC30) ; C5 (fichiers par empreinte) : contrats et protocole intégrés, sans écran ni synchronisation des fichiers ; partage des enregistrements : contrat de K intégré (MC31), tables (migrations figées) et 16 gestionnaires de M intégrés (MC34, levée sous réserves), sans écran du partage (API seulement) ; dépôt, réception des copies et exécuteur de file de K intégrés (MC38), file encore jamais remplie par M dans le produit (MC37-KF-7) ; EC-56 fermé (MC31)) » ; **pas prouvé de bout en bout pour l’utilisateur** : **Rejoindre l’équipe** réussi à l’écran jusqu’à l’ouverture de l’espace ; inscription du poste **exercée sous Windows** (coffre réel DPAPI, recette du 2026-10-07 sur `afef7f9`, deux instances isolées sur un même poste) et épinglage HTTPS exercé ; restent non prouvés : deux postes physiques entre eux ; fichiers non synchronisés |
 | Point de synchronisation hébergé sur ce poste (chantier O) | UC-42, lot C6 : « C1 à C4, C6 et C7 (a) à (c) intégrés » dans `STATUS.md` ; e2e `hosting.spec.ts` réussi sous Linux (point réel, adresse locale 127.0.0.1) ; parcours qualité `point-sur-ce-poste.spec.ts` **réussi sous Windows** (recette du 2026-10-07, point créé par l’écran, deux instances à coffre DPAPI) ; serveur et conteneur réels non vérifiés |
@@ -47,7 +48,8 @@ Sur un poste partagé, choisir un compte peut être protégé par un **code loca
 
 1. **Aucun code** (par défaut) : la sélection reste libre, comportement inchangé.
 2. **Code par compte, à la demande** : chaque compte pose le sien quand il veut (**Mon code…** près du sélecteur, ou
-   **Code…** sur la ligne du compte dans l’onglet **Comptes** — 4 caractères au moins, saisi deux fois à la pose).
+   **Code…** sur la ligne du compte dans l’onglet **Comptes** — **6 caractères au moins à la première pose** (4 pour changer un
+   code déjà posé : les codes existants ne sont pas touchés), saisi deux fois à la pose).
 3. **Code exigé pour tous** : la case **Exiger un code pour choisir un compte sur ce poste** (réglage propre au
    poste). Un compte qui n’a pas encore de code est **invité à le définir à sa sélection** — jamais bloqué ni perdu :
    définir le code puis le compte est choisi. Les codes déjà posés restent exigés même si le réglage est retiré.
@@ -66,9 +68,14 @@ l’application). L’échec est inscrit au journal comme un refus.
 > déverrouillage (l’invite habituelle s’ouvre, puis l’action reprend) — l’application ne fait jamais semblant
 > « pas de code ». Sans coffre utilisable, poser un code est refusé explicitement (jamais en clair).
 >
-> **Code oublié** : il n’y a **pas de porte dérobée**. Un compte détenant « Modifier ou désactiver un compte » peut
-> **retirer** le code d’un autre compte (**Code…**, « Retirer sans connaître le code… ») — l’action est **tracée dans le
-> journal** — puis **inviter** la personne (voir « Inviter une personne » ci-dessous) : elle choisit elle-même un nouveau code.
+> **Code oublié** : l’application **ne garde aucun passe-partout caché**. Trois voies, **toutes tracées** :
+> 1. **un autre administrateur** : un compte détenant « Modifier ou désactiver un compte » **retire** le code d’un autre compte
+>    (**Code…**, « Retirer sans connaître le code… ») puis **invite** la personne (voir « Inviter une personne » ci-dessous) :
+>    elle choisit elle-même un nouveau code ;
+> 2. **la clé de récupération que *vous* avez rangée** (voir « Clé de récupération » ci-dessous), si plus aucun administrateur
+>    ne connaît son code ;
+> 3. **rejoindre ou restaurer** l’espace (« Rejoindre une équipe », ou une sauvegarde).
+>
 > Un administrateur ne **choisit plus** le code d’une autre personne et ne le connaît jamais (la réinitialisation « sans le
 > code actuel » n’existe plus). Le titulaire lui-même change ou retire son code en prouvant le code actuel. L’écran de
 > saisie du code le dit : « Demandez une nouvelle invitation à un administrateur de l’espace ».
@@ -83,7 +90,7 @@ une **invitation**, un code à usage unique que remet un administrateur.
 **Pour l’administrateur** (compte qui peut gérer les comptes), onglet **Comptes** :
 
 1. sur la ligne du compte sans code, **Inviter…** (ou, à la création d’un compte, la case **Remettre une invitation pour ce
-   poste** ; elle est décochée par défaut) ;
+   poste**, cochée par défaut) ;
 2. choisir la **Durée de validité** — 3 jours par défaut, de 24 heures à 30 jours au plus — et saisir **Votre code** (il prouve
    que c’est bien vous qui invitez) ;
 3. l’invitation s’affiche **une seule fois** : douze signes en trois groupes (`K7MQ-4XWD-9TNP`, sans les signes qu’on confond :
@@ -116,6 +123,56 @@ Règles à connaître :
 - L’émission, la réémission, l’annulation, la prise du compte et la caducité sont **inscrites au Journal de ce poste**, sans
   aucune valeur (ni invitation, ni code) ; les refus y figurent comme refus.
 - Comme tout le contrôle local, l’invitation **n’empêche pas** d’ouvrir directement les fichiers de l’espace.
+
+### Clé de récupération
+
+*Cas d’usage : UC-36, UC-37 (Journal) — décisions D-52 (clé de récupération remise à l’administrateur) et D-53 (une clé **par poste**, « plus tard » toléré, 6 caractères à la première pose).*
+
+La clé de récupération sert **à une seule chose** : reprendre un compte **administrateur** de ce poste quand **plus aucun
+administrateur n’en connaît le code** (tous l’ont oublié, le coffre a été remplacé ou vidé, une sauvegarde a été restaurée sur
+un poste neuf). Ce n’est pas une porte dérobée : elle est créée **à votre demande**, elle est **à vous** (l’application n’en
+garde que l’empreinte et ne peut pas la reconstituer), elle ne sert **qu’une fois**, chaque utilisation est **inscrite au
+Journal** et vous pouvez la **révoquer** à tout moment.
+
+**La créer.** Au passage en équipe, après avoir posé le code de votre compte, l’écran **Votre clé de récupération** s’ouvre :
+25 signes en 5 groupes de 5 (`K7MQ4-XWD9T-NPA3R-H2CVB-6S8ZF`), le dernier signe étant un signe de contrôle. Elle ne s’affiche
+**qu’une seule fois**. Rangez-la **hors de l’application** — dans un coffre-fort ou un endroit fermé, comme un double de clé,
+**pas** dans le même ordinateur. **Copier** la place dans le presse-papiers, effacé après 60 secondes ou à la fermeture ; si
+l’environnement ne le permet pas, l’écran le dit et il faut la recopier à la main (l’application n’a pas de bouton
+d’impression). Pour l’activer : cocher **J’ai rangé cette clé hors de l’application**, puis saisir le **2ᵉ et le 4ᵉ groupe** de
+votre copie. **Tant que ce n’est pas fait, rien n’est activé** : fermer l’écran (**Plus tard**) n’écrit aucune empreinte.
+
+**« Plus tard » est permis**, mais un bandeau **Aucune clé de récupération pour ce poste** reste visible pour qui peut gérer
+les comptes, jusqu’à ce qu’une clé soit créée. Le bandeau n’apparaît pas sur un poste **sans code** (dérogation) : il n’y a
+alors rien à récupérer. Ensuite, **Membres et rôles › Compte courant** propose **Créer une clé…** ou **Remplacer la clé…** et
+**Révoquer la clé…** ; créer, remplacer ou révoquer demande **toutes les capacités** sur l’espace et **votre code**. Une
+nouvelle clé n’en remplace une autre **qu’à sa confirmation** : tant qu’elle n’est pas confirmée, l’ancienne reste valable.
+
+**L’utiliser.** Depuis **Membres et rôles › Compte courant**, **Je ne connais plus aucun code d’administrateur**, puis
+**Utiliser la clé de récupération** : choisir le compte administrateur, saisir la clé (majuscules, minuscules et tirets sont
+acceptés) et **choisir un nouveau code** (6 caractères au moins, saisi deux fois — le produit n’en fixe jamais). Alors :
+le code est posé, le compte est choisi sur ce poste, **la clé est consommée** et **une nouvelle clé s’affiche tout de suite**
+(à ranger et à confirmer de la même façon ; tant qu’elle n’est pas confirmée, elle ne sert pas encore et un bandeau
+**Nouvelle clé de récupération à ranger** le rappelle). Les administrateurs voient aussi un bandeau d’information :
+« La clé de récupération de ce poste a été utilisée le … pour reprendre le compte « … » ». L’utilisation est inscrite au
+Journal (**Clé de récupération utilisée**), sans aucune valeur.
+
+Ce que la clé **ne fait pas** :
+
+- elle ne reprend qu’un compte **actif** qui détient « toutes les capacités » ; un compte ordinaire ou **désactivé** est
+  refusé (un administrateur le réactive ou l’invite) ;
+- une **faute de frappe** est reconnue avant tout essai (somme de contrôle) et **ne compte pas** comme un échec ; une clé
+  fausse mais bien formée est **temporisée** (250 ms, doublée à chaque échec jusqu’à 15 minutes ; l’attente survit à un
+  redémarrage) — jamais de blocage définitif ;
+- elle est **propre au poste** : elle ne suit ni la synchronisation ni « Rejoindre une équipe » (un poste rejoint n’en a pas,
+  il a son jeton) ; elle **suit une sauvegarde ordinaire** restaurée sur ce poste (l’empreinte est dans les réglages du
+  poste, pas dans le coffre : un coffre perdu ne l’emporte pas) ;
+- elle **n’empêche pas** d’ouvrir directement les fichiers de l’espace : comme tout le contrôle local, elle ne vaut que dans
+  l’application ;
+- **la perte de la clé n’est pas rattrapable par le produit** : l’application n’en garde aucune copie. Si elle est perdue,
+  créez-en une autre tant qu’un administrateur peut encore ouvrir son compte ; sinon, restent un autre administrateur,
+  « Rejoindre une équipe » ou une sauvegarde. Qui détient la clé peut agir sous le nom d’un administrateur de ce poste :
+  rangez-la en conséquence.
 
 ## Partager un projet : propriétaire, Lecture, Modification
 
