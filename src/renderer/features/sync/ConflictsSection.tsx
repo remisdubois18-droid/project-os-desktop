@@ -94,6 +94,7 @@ function entityLabel(c: Pick<SyncConflict, 'entityKind' | 'entityId' | 'projectI
     if (!m) return `Capacité partagée « ${readable(c.entityId, c.entityId)} »`;
     return `Capacité partagée de la ressource « ${m[1]} » (${m[2]} par ${m[3] === 'week' ? 'semaine' : 'mois'})`;
   }
+  if (c.entityKind === 'meeting') return 'Réunion (notes générales, points de l’ordre du jour)';
   if (c.entityKind === 'project') return 'Projet (jalons, rôles, informations du projet)';
   return `Donnée « ${c.entityKind} »`;
 }
@@ -123,7 +124,7 @@ function choiceLabel(c: SyncConflict, choice: SyncConflict['choices'][number]): 
 }
 
 /** Clé présentée : `fields.priorite` → « priorite », `title` → « titre ». */
-function keyLabel(key: string): string {
+function keyLabel(key: string, pointTitles?: ReadonlyMap<string, string>): string {
   if (key === 'title') return 'titre';
   if (key === 'phase') return 'phase';
   if (key === 'state') return 'statut';
@@ -135,8 +136,16 @@ function keyLabel(key: string): string {
   if (key === 'capacity') return 'capacité';
   if (key === 'unit') return 'unité';
   if (key === 'period') return 'période';
-  if (isContextField(key)) return `${keyLabel(key.slice('context.'.length))} (même saisie, au point)`;
+  if (isContextField(key)) return `${keyLabel(key.slice('context.'.length), pointTitles)} (même saisie, au point)`;
   if (key === 'currentPhase') return 'phase en cours';
+  if (key === 'generalNotes') return 'notes de la réunion';
+  // Point d'ordre du jour : nommé par son titre, jamais par son identifiant (inconnu de cette copie : libellé seul).
+  const agenda = /^agenda\.([^.]+)\.(title|notes|uncertain)$/.exec(key);
+  if (agenda) {
+    const label = { title: 'titre du point', notes: 'notes du point', uncertain: 'point incertain' }[agenda[2] as 'title' | 'notes' | 'uncertain'];
+    const title = pointTitles?.get(agenda[1]!);
+    return title ? `${label} « ${title} »` : label;
+  }
   const roleAccount = /^roles\.(.+)\.accountId$/.exec(key);
   if (roleAccount) return `compte associé au rôle « ${roleAccount[1]} »`;
   const role = /^roles\.(.+)$/.exec(key);
@@ -150,6 +159,15 @@ export function ConflictsSection({ run, busy, version }: { run: (fn: () => Promi
   const conflicts = useQuery(() => call('sync.conflicts'), [version]);
   const accounts = useQuery(() => call('access.accounts').catch(() => []), [version]);
   const accountNames = new Map((accounts.data ?? []).map((a) => [a.id, a.name] as const));
+  // Titres des points d'ordre du jour des réunions en conflit (lus dans la copie de ce poste ; absents : libellé sans titre).
+  const pointTitles = useQuery(async () => {
+    const titles = new Map<string, string>();
+    for (const id of new Set((conflicts.data ?? []).filter((c) => c.entityKind === 'meeting').map((c) => c.entityId))) {
+      const detail = await call('meetings.get', { meetingId: id }).catch(() => null);
+      for (const point of detail?.agenda ?? []) titles.set(point.id, point.title);
+    }
+    return titles;
+  }, [version, conflicts.data]);
   const [editing, setEditing] = useState<string | null>(null);
   const [values, setValues] = useState<Record<string, string>>({});
   const resolve = (c: SyncConflict, choice: 'mine' | 'theirs' | 'manual' | 'acknowledge') =>
@@ -221,7 +239,7 @@ export function ConflictsSection({ run, busy, version }: { run: (fn: () => Promi
                     <tbody>
                       {c.fields.map((f) => (
                         <tr key={f.key}>
-                          <td>{keyLabel(f.key)}</td>
+                          <td>{keyLabel(f.key, pointTitles.data)}</td>
                           <td>{shown(f.base, f.key, accountNames)}</td>
                           <td>{shown(f.mine, f.key, accountNames)}</td>
                           <td>{shown(f.theirs, f.key, accountNames)}</td>
@@ -231,7 +249,7 @@ export function ConflictsSection({ run, busy, version }: { run: (fn: () => Promi
                                 <span className="muted">selon la méthode du projet</span>
                               ) : (
                                 <input
-                                  aria-label={`Valeur choisie pour ${keyLabel(f.key)}`}
+                                  aria-label={`Valeur choisie pour ${keyLabel(f.key, pointTitles.data)}`}
                                   value={values[f.key] ?? initialValue(f.mine)}
                                   onChange={(e) => setValues({ ...values, [f.key]: e.target.value })}
                                 />

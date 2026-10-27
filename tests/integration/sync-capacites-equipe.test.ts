@@ -1002,7 +1002,7 @@ describe('T6 — capacités des ressources en équipe (R-03, R-12)', () => {
   // portent pas leurs changements par clé, et l'entité notifiée est la réunion, pas le point d'ordre du jour ; le
   // mécanisme générique n'a rien à comparer. Constat [V] au moment de l'essai : l'écriture de B est appliquée sans
   // conflit par-dessus celle de A au point, puis B rejoue celle de A par-dessus la sienne ; B diverge. Attentes cibles.
-  it.fails('A2 (cible, défaut ouvert) : point d’ordre du jour modifié sur deux postes (`meetings.updateAgendaPoint`) — conflit présenté, trois espaces identiques', async () => {
+  it('A2 (défaut corrigé, tranche S2 de COLLAB-S2-REUNIONS) : point d’ordre du jour modifié sur deux postes (`meetings.updateAgendaPoint`) — conflit présenté, trois espaces identiques', async () => {
     const s = await chain({ audit: true });
     await s.a.call('meetings.updateAgendaPoint', { id: s.agendaPoint, notes: 'Notes de Camille' });
     await s.a.call('sync.syncNow');
@@ -1013,7 +1013,7 @@ describe('T6 — capacités des ressources en équipe (R-03, R-12)', () => {
     identical(s.p, s.a, s.b);
   });
 
-  it.fails('A3 (cible, défaut ouvert) : notes générales d’une réunion modifiées sur deux postes (`meetings.updateNotes`) — conflit présenté, trois espaces identiques', async () => {
+  it('A3 (défaut corrigé, tranche S2 de COLLAB-S2-REUNIONS) : notes générales d’une réunion modifiées sur deux postes (`meetings.updateNotes`) — conflit présenté, trois espaces identiques', async () => {
     const s = await chain({ audit: true });
     await s.a.call('meetings.updateNotes', { meetingId: s.meeting, generalNotes: 'Séance de Camille' });
     await s.a.call('sync.syncNow');
@@ -1021,6 +1021,25 @@ describe('T6 — capacités des ressources en équipe (R-03, R-12)', () => {
     expect(await s.b.call('sync.syncNow')).toMatchObject({ ok: true, refused: 1 });
     await s.a.call('sync.syncNow');
     expect((await s.b.call('sync.conflicts')).length).toBe(1);
+    identical(s.p, s.a, s.b);
+  });
+
+  // LIMITE CONNUE L2 (conception COLLAB_CONFLITS §8, décision Q8 d'ORCH ; responsable : port au retour de `sd` T0p, forme P) :
+  // deux points différents de la même réunion écrits sur deux postes — aucun conflit, aucun contenu perdu, mais « modifié
+  // le / par » de la réunion (`meeting_details.updated_at/updated_by`) diffère : le point applique A puis B, B rejoue B
+  // puis A. Cet essai passera à `it` quand T0p livrera ; ne pas le corriger dans le module des réunions.
+  it.fails('L2 (limite connue, responsable : port au retour de `sd` T0p) : deux points de la même réunion écrits sur deux postes — contenus identiques, mais heure et auteur de la réunion différents entre B et le point', async () => {
+    const s = await chain({ audit: true });
+    const second = (await s.a.call('meetings.addAgendaPoint', { meetingId: s.meeting, title: 'Budget' })).id;
+    await s.a.call('sync.syncNow');
+    await s.b.call('sync.syncNow');
+    await s.a.call('meetings.updateAgendaPoint', { id: s.agendaPoint, notes: 'Notes de Camille' });
+    await s.a.call('sync.syncNow');
+    clock.at += 1000;
+    await s.b.call('meetings.updateAgendaPoint', { id: second, notes: 'Notes de Lou' });
+    expect(await s.b.call('sync.syncNow')).toMatchObject({ ok: true, refused: 0 });
+    await s.a.call('sync.syncNow');
+    expect(await s.b.call('sync.conflicts')).toEqual([]);
     identical(s.p, s.a, s.b);
   });
 });
