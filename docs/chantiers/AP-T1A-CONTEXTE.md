@@ -29,9 +29,12 @@ Preuve : essais unitaires rouges puis verts ; `npm run typecheck` ; lint des fro
 
 2026-10-27 — Fiche écrite par ORCH (moment A/B) d'après AP-0-PLAN (T1 coupée en T1a et T1b).
 
+2026-10-27 — T1a faite sur `86487caca8361ba3bbf0c899f840627f23f1e7b0` (tête de `claude/scr-integration` au démarrage, dépôt identique à `origin/claude/ap-t1a-contexte`) : essais rouges (modules absents), puis `context-pack.ts` et `answer.ts`, 40 essais verts, typecheck et lint verts. Limites : voir la restitution.
+
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+1. **A1 — lecture publique « le compte lit chaque élément vivant du projet »** (zone IDENTITE, non faite ici). Constat [V] : `readsAllLiveItems` est `private` (`src/backend/modules/access/service.ts:1753`) ; seule `readsWholeProject(account, projectId)` (l. 1758) est publique, mais elle exige aussi `projects.get` et répond pour le **projet**, pas par type. Besoin minimal : `readsEveryLiveItemOfType(account: AccessAccount | null, projectId: string, typeKey: string): boolean` (vrai hors équipe ; sinon décision `items.get` de chaque objet vivant de ce type), exposée au module `providers` par l'appel imbriqué ou un port, sans `filterResult`. `context-pack.ts` ne l'appelle pas : il reçoit `PackType.readEntire` par type. **Tant que cette lecture manque, T1b doit passer `readEntire: false` pour tout type que le compte ne lit que par règle (« @moi ») ou par objet** : rien n'en part et l'aperçu le nomme.
+2. **Chemin de `answer.ts`** : la fiche v14.2 cite `src/core/providers/answer.ts` ; la mission place le fichier dans `src/backend/modules/providers/` (suivi ici). À trancher si T1b ou T5 veulent l'appeler depuis le cœur.
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 
