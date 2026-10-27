@@ -28,9 +28,13 @@ Preuve : sortie réelle des deux passes citée ; captures **lues** (dis ce qu'el
 
 2026-10-27 — Fiche écrite par ORCH (moment A/B) d'après la conception COLLAB-0-CONFLITS.
 
+2026-10-27 — Session S4 : spec étendu (3 essais), deux passes réelles réussies (base `0b72e92`), STATUS, ANOMALIES (QA-13), guide et conception à jour ; écarts consignés ci-dessous.
+
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+1. **QA-13 (K, `sync-server/authority.ts:2551`)** : le message de refus « Conflit : ${keys} modifié(s)… » cite la clé brute (`agenda.<identifiant>.notes`, `generalNotes`, `roles.chef.accountId`) dans le paragraphe de la carte (capture `a2-point.png`, relue). Le tableau est lisible. Libellés à reprendre dans le message (ou masquer les clés) ; aucun code modifié ici.
+2. **QA-14 (U, `ConflictsSection.tsx` / droits)** : un compte sans « Lister les comptes » voit « un compte de l'espace » pour les deux valeurs du compte d'un rôle (`a6-role.png`) ; proposer de présenter le nom depuis la valeur portée, ou d'accepter la liste des comptes en lecture pour ce cas.
+3. **Registre des responsabilités** : ajouter QA-13/QA-14 si retenues ; S4 n'est pas listée comme terminée tant que ces deux points ne sont pas arbitrés par ORCH.
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 
