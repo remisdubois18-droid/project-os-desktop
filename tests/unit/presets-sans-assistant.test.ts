@@ -22,7 +22,9 @@ describe('préréglages sans assistant (Q-AP-8)', () => {
 
   it.each(['contributeur', 'valideur', 'observateur'])('%s : toutes les autres lectures restent accordées, y compris la lecture des fournisseurs', (key) => {
     const methods = covered(key);
-    const otherReads = [...RULES.values()].filter((r) => r.status !== 'default' && r.nature === 'read' && !ASSISTANT_READS.includes(r.method));
+    // `providers.answers` (T6) est « toujours permise » et ne rend que les réponses du compte choisi : un préréglage sans assistant
+    // ne la couvre pas et n'en a pas besoin.
+    const otherReads = [...RULES.values()].filter((r) => r.status !== 'default' && r.nature === 'read' && !ASSISTANT_READS.includes(r.method) && r.method !== 'providers.answers');
     expect(otherReads.length).toBeGreaterThan(100);
     expect(otherReads.filter((r) => !methods.has(r.method)).map((r) => r.method)).toEqual([]);
     for (const m of ['providers.catalog', 'providers.list', 'providers.get']) expect(methods.has(m), m).toBe(true);

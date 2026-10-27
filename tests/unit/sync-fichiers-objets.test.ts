@@ -126,9 +126,13 @@ describe('déclarations des dossiers de fichiers d’objets', () => {
     }
     // Copies d'échange des connecteurs : propres au poste (constat voisin de la fiche, §2.15).
     expect(stationDataOf(BACKEND_MODULES).fileDirs).toEqual(expect.arrayContaining(['connectors', 'recordings', '.copies']));
-    // Déclaration hors `replication` : la capture des documents reste non déclarée (aucune réplication) ; l'import (REP-IMP)
-    // déclare seulement sa capture, sans table répliquée (la concordance ne peut pas porter sur `stored_path`).
-    expect(BACKEND_MODULES.find((m) => m.id === 'documents')!.replication).toBeUndefined();
+    // Depuis DOC-1a, les documents déclarent leur réplication (lignes de détails et de versions, fichiers de versions gérés par
+    // empreinte, copie de travail propre au poste) ; l'import (REP-IMP) déclare seulement sa capture, sans table répliquée
+    // (la concordance ne peut pas porter sur `stored_path`).
+    expect(BACKEND_MODULES.find((m) => m.id === 'documents')!.replication).toMatchObject({
+      replicatedTables: ['document_details', 'document_versions'],
+      stationTables: ['document_working_copies'],
+    });
     // REP-IMP-4 (I) : le fichier source d'un lot ne suit plus sa ligne (plus de `objectFileDirs`) : dossier propre au poste,
     // `stored_path` remis à NULL.
     expect(BACKEND_MODULES.find((m) => m.id === 'imports')!.replication).toEqual({

@@ -310,11 +310,12 @@ describe('P3-1 : capture des opérations', () => {
 });
 
 describe('P3-1 : vérification de levée (LP31-1 à LP31-4, LP31-8)', () => {
-  it('écrivain d’un module non déclaré appelé en imbriqué : opération non capturable (N5)', async () => {
+  it('écrivain imbriqué d’une méthode déclarée non captée : opération non capturable (N5)', async () => {
     const app = await openApp('a');
     const project = await app.call('projects.create', { name: 'P', methodKey: 'exemple.simple_pilotage' });
-    // Écrivain d'un module resté sans déclaration (réponse M-19 ; le portefeuille déclare la sienne depuis T6).
-    expect(BACKEND_MODULES.find((m) => m.id === 'documents')!.replication, 'documents').toBeUndefined();
+    // Écrivain imbriqué d'un module dont la capture n'est pas possible : depuis DOC-1a les documents déclarent leur réplication
+    // et rangent `documents.addFromLibrary` parmi les méthodes « déclarées non captées » (modèles : DOC-2).
+    expect(BACKEND_MODULES.find((m) => m.id === 'documents')!.replication?.uncapturedMethods, 'documents').toContain('documents.addFromLibrary');
     app.registerHandlers(
       {
         'links.create': async (p: { projectId: string }) => {
@@ -328,7 +329,7 @@ describe('P3-1 : vérification de levée (LP31-1 à LP31-4, LP31-8)', () => {
     const r = recorder();
     contexts.get('sync')!.capture.setHook(r.hook);
     await app.call('links.create', { projectId: project.id, fromId: project.id, toId: project.id, kind: 'depends_on' });
-    expect(r.ends).toEqual([expect.objectContaining({ method: 'links.create', uncaptured: 'undeclared', ok: true })]);
+    expect(r.ends).toEqual([expect.objectContaining({ method: 'links.create', uncaptured: 'declared', ok: true })]);
   });
 
   it('filtre de résultat qui écrit : hors opération (N8)', async () => {
