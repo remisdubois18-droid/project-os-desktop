@@ -9,7 +9,7 @@
  */
 import { z } from 'zod';
 import { KEY_PATTERN, SEMVER_PATTERN } from '../method';
-import type { ElementPackContent, TemplateRef } from '../../packs/format';
+import { ElementPackContentSchema, type ElementPackContent, type TemplateRef } from '../../packs/format';
 import { type ModuleApi } from './common';
 
 const pathSchema = z.string().min(1).max(1024);
@@ -65,6 +65,25 @@ export const packsParams = {
       via: z.strictObject({ extensionId: z.string().min(1).max(120), extensionVersion: z.string().min(1).max(64) }).optional(),
     })
     .refine((p) => !(p.targetKey && p.via), { message: 'Une extension n’importe pas de copie sous une autre clé (targetKey et via ne se combinent pas).' }),
+  /**
+   * **Méthode interne de rejeu** (DOC-0 : contrat posé, rien n'est encore implémenté) : écrit une version de pack complète
+   * reçue d'un autre poste (clé, version, contenu, somme de contrôle, origine, provenance), avec l'heure et l'auteur de
+   * l'opération. `packs.create` et `packs.import` se journaliseront sous ce nom ; `packs.import` ne portera plus de `path`
+   * (le pack lu est déjà dans les paramètres). Un appel direct est refusé (règle 5 de `docs/CONTRACTS.md`).
+   */
+  'packs.record': z.strictObject({
+    key: packKey,
+    version,
+    name: z.string().trim().min(1).max(120),
+    description: z.string().max(2000),
+    author: z.string().max(200),
+    createdAt: z.string().min(1).max(40),
+    software: z.strictObject({ name: z.string().min(1).max(120), version: z.string().min(1).max(64) }),
+    checksum: z.string().regex(/^[0-9a-f]{64}$/),
+    content: ElementPackContentSchema,
+    origin: z.enum(['created', 'imported']),
+    source: z.strictObject({ kind: z.literal('extension'), extensionId: z.string().min(1).max(120), extensionVersion: z.string().min(1).max(64) }).nullable(),
+  }),
   /** Situation des modèles référencés par une version de pack dans l'espace (lecture seule de `documents.*`). */
   'packs.resolveTemplates': ref,
 } as const;
@@ -139,7 +158,12 @@ export interface PacksResults {
   'packs.export': { path: string; checksum: string; bytes: number; replaced: boolean };
   'packs.read': PackFilePreview;
   'packs.import': { detail: PackDetail; created: boolean };
+  'packs.record': { key: string; version: string };
   'packs.resolveTemplates': TemplateRefResolution[];
 }
 
-export type PacksApi = ModuleApi<typeof packsParams, PacksResults>;
+/** Méthodes « enregistrer » dont le contrat est posé (DOC-0) mais sans gestionnaire : « à venir » (voir `DOCUMENT_RECORD_METHODS_PENDING`). DOC-3 vide cette liste. */
+export const PACK_RECORD_METHODS_PENDING = ['packs.record'] as const;
+export type PackRecordMethodPending = (typeof PACK_RECORD_METHODS_PENDING)[number];
+
+export type PacksApi = Omit<ModuleApi<typeof packsParams, PacksResults>, PackRecordMethodPending>;

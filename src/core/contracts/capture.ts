@@ -60,7 +60,15 @@ export const STATION_METHOD_PATTERNS: readonly string[] = ['app.*', 'profile.*',
  * refusé par le dispatcher (`FORBIDDEN`) : l'acceptation humaine d'un aperçu (règle 5 de `docs/CONTRACTS.md`) ne se
  * contourne pas par une méthode appelable. Liste de noms exacts ou de motifs (`matchesMethodPattern`) ; REP-IMP.
  */
-export const REPLAY_ONLY_METHODS: readonly string[] = ['imports.apply'];
+export const REPLAY_ONLY_METHODS: readonly string[] = [
+  'imports.apply',
+  // Documents entre postes (DOC-0, `docs/conception/COLLAB_DOCUMENTS_2026-10-27.md` §3.2) : contrats posés, aucun gestionnaire encore.
+  'documents.recordCreation',
+  'documents.recordVersion',
+  'documents.recordTemplate',
+  'documents.recordTemplateVersion',
+  'packs.record',
+];
 
 /**
  * Noms de paramètres qui désignent un **chemin local** du poste (fichier ou dossier) : une méthode dont les paramètres

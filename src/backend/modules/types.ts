@@ -444,6 +444,13 @@ export interface ObjectFileDirDeclaration {
   table: string;
   idColumn: string;
   dir: string;
+  /**
+   * Sous-dossier de `dir/<id>/` **servi** aux autres postes (DOC-0, facultatif ; absent : tout le dossier est servi, comme
+   * aujourd'hui). Documents : `versions`, pour que la copie de travail d'un poste (brouillon non enregistré) ne parte plus
+   * dans l'état initial ni dans l'état réduit. Lu par `sync/reduced.ts` et `sync/station.ts` (DOC-1) ; non lu tant que
+   * DOC-1 n'est pas livré.
+   */
+  servedSubdir?: string;
 }
 
 /**
@@ -529,6 +536,14 @@ export interface ManagedFilesDeclaration {
    * exige aujourd'hui un projet au dépôt (`project_required`) ; un fichier de l'espace hors projet attend sa règle.
    */
   projectColumn?: string;
+  /**
+   * Où se trouve le fichier d'une ligne sur ce poste (DOC-0, facultatif ; absent : `join(dossier de l'espace, chemin)`).
+   * Un module dont les fichiers peuvent être rangés ailleurs que dans l'espace (« Dossier des documents » du poste, P4B)
+   * rend le chemin absolu **à lire** (dépôt, vérification) et **à poser** (réception) : sinon la réception recréerait une
+   * copie dans l'espace ou jugerait le fichier introuvable. Le chemin reste dérivé par le module d'un chemin relatif déjà
+   * validé, jamais reçu d'un autre poste. Lu par `sync/contents.ts` (DOC-1) ; non lu tant que DOC-1 n'est pas livré.
+   */
+  locate?: (session: WorkspaceSession, relativePath: string) => string;
 }
 
 /**
