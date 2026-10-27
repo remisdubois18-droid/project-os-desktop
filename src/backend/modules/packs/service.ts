@@ -7,7 +7,7 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
 import type { TemplateDetail } from '../../../core/contracts/api/documents';
-import type { PackDetail, PackFilePreview, PackFileState, PackOrigin, PackSource, PackSummary, TemplateCandidate, TemplateRefResolution } from '../../../core/contracts/api/packs';
+import { packsParams, type PackDetail, type PackFilePreview, type PackFileState, type PackOrigin, type PackRecordParams, type PackSource, type PackSummary, type TemplateCandidate, type TemplateRefResolution } from '../../../core/contracts/api/packs';
 import { PosError } from '../../../core/contracts/errors';
 import { compareSemver } from '../../../core/domain/semver';
 import {
@@ -96,38 +96,81 @@ export class PacksService {
     return toDetail(r);
   }
 
-  /** Enregistre une version (jamais de remplacement) et trace l'opération. */
-  private insert(pack: ElementPack, origin: PackOrigin, summaryText: string, source: PackSource | null = null): PackDetail {
+  /**
+   * Enregistre une version (jamais de remplacement) : le geste local (création, import) se journalise sous `packs.record`
+   * (pack complet, sans chemin ni lecture à refaire) puis écrit par `applyRecord`, le même chemin que le rejeu des autres
+   * postes. Un seul instant pour la ligne et l'opération : les autres postes la reprennent à l'identique (concordance).
+   */
+  private commit(pack: ElementPack, origin: PackOrigin, summaryText: string, source: PackSource | null): PackDetail {
+    // Paramètres validés une fois ici : c'est leur forme qui est journalisée, écrite à l'origine et rejouée ailleurs.
+    const params = packsParams['packs.record'].parse({
+      key: pack.key,
+      version: pack.version,
+      name: pack.name,
+      description: pack.description,
+      author: pack.author,
+      createdAt: pack.createdAt,
+      software: pack.software,
+      checksum: pack.checksum,
+      content: pack.content,
+      origin,
+      source,
+      summary: summaryText,
+    });
+    // Appel imbriqué (installation d'une extension, `extensions.install`, chemin local) : l'opération de premier niveau
+    // reste locale, comme avant ; seul un geste direct de la bibliothèque se journalise sous `packs.record`.
+    if (this.s.callInfo().depth === 0) this.s.journalUnder('packs.record', params);
+    const at = this.s.now();
+    this.s.atInstant(at, () => this.applyRecord(params));
+    return this.get(pack.key, pack.version);
+  }
+
+  /**
+   * Rejeu d'un pack reçu d'un autre poste (`packs.record`, jamais appelée directement : garde du dispatcher). Écrit au nom
+   * du compte auteur de l'opération, à son heure.
+   */
+  record(p: PackRecordParams): { key: string; version: string } {
+    this.applyRecord(p);
+    return { key: p.key, version: p.version };
+  }
+
+  /**
+   * Chemin unique d'écriture d'une version de pack (geste local et rejeu). Une version présente à l'identique ne change
+   * rien (rejeu répété) ; présente avec un autre contenu : refus, la version n'est jamais remplacée. Heure et auteur sont
+   * ceux de l'opération (`now()` et `actor` suivent le rejeu).
+   */
+  private applyRecord(p: PackRecordParams): void {
     this.s.tx(() => {
-      if (this.row(pack.key, pack.version)) {
-        throw new PosError('CONFLICT', `La version ${pack.version} du pack « ${pack.key} » existe déjà dans l’espace : elle n’est jamais remplacée. Choisissez une autre version ou une autre clé.`);
+      const existing = this.row(p.key, p.version);
+      if (existing) {
+        if (existing.checksum === p.checksum) return;
+        throw new PosError('CONFLICT', `La version ${p.version} du pack « ${p.key} » existe déjà dans l’espace : elle n’est jamais remplacée. Choisissez une autre version ou une autre clé.`);
       }
       this.s.db.run(
         `INSERT INTO packs_versions (pack_key, version, name, description, author, created_at, software, checksum, content, origin, added_at, added_by, source)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        pack.key,
-        pack.version,
-        pack.name,
-        pack.description,
-        pack.author,
-        pack.createdAt,
-        JSON.stringify(pack.software),
-        pack.checksum,
-        JSON.stringify(pack.content),
-        origin,
+        p.key,
+        p.version,
+        p.name,
+        p.description,
+        p.author,
+        p.createdAt,
+        JSON.stringify(p.software),
+        p.checksum,
+        JSON.stringify(p.content),
+        p.origin,
         this.s.now(),
         this.s.actor.name,
-        source ? JSON.stringify(source) : null,
+        p.source ? JSON.stringify(p.source) : null,
       );
       this.s.record({
         projectId: null,
         entityKind: PACK_ENTITY,
-        entityId: `${pack.key}@${pack.version}`,
-        action: origin,
-        data: source ? { checksum: pack.checksum, summary: summaryText, source } : { checksum: pack.checksum, summary: summaryText },
+        entityId: `${p.key}@${p.version}`,
+        action: p.origin,
+        data: p.source ? { checksum: p.checksum, summary: p.summary, source: p.source } : { checksum: p.checksum, summary: p.summary },
       });
     });
-    return this.get(pack.key, pack.version);
   }
 
   async create(p: {
@@ -174,7 +217,7 @@ export class PacksService {
       content,
       checksumOf,
     );
-    return this.insert(pack, 'created', `Pack d’éléments « ${pack.name} » v${pack.version} créé depuis ${def.name} ${def.version}`);
+    return this.commit(pack, 'created', `Pack d’éléments « ${pack.name} » v${pack.version} créé depuis ${def.name} ${def.version}`, null);
   }
 
   export(p: { key: string; version: string; path: string; overwrite?: boolean | undefined }): { path: string; checksum: string; bytes: number; replaced: boolean } {
@@ -291,7 +334,7 @@ export class PacksService {
     const copyNote = pack.key !== read.key ? ` (copie de « ${read.key} »)` : '';
     const source: PackSource | null = p.via ? { kind: 'extension', extensionId: p.via.extensionId, extensionVersion: p.via.extensionVersion } : null;
     const from = source ? `par l’extension « ${source.extensionId} » version ${source.extensionVersion}` : `depuis le fichier « ${basename(abs)} »`;
-    return { detail: this.insert(pack, 'imported', `Pack d’éléments « ${pack.name} » v${pack.version} importé${copyNote} ${from}`, source), created: true };
+    return { detail: this.commit(pack, 'imported', `Pack d’éléments « ${pack.name} » v${pack.version} importé${copyNote} ${from}`, source), created: true };
   }
 
   /** Situation des modèles référencés : correspondance exacte par empreinte, sinon modèles de même nom (au choix). */
