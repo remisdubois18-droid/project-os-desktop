@@ -41,18 +41,17 @@ const config = (over: Partial<ProviderConfig> = {}): ProviderConfig =>
   }) as unknown as ProviderConfig;
 
 describe('accord par assistant : les cases (ap-T4)', () => {
-  it('une case par assistant dont le moteur est intégré : « Réunion — actions » et Projet, pas Administration', () => {
+  it('une case par assistant dont le moteur est intégré : « Réunion — actions », Projet et Administration (tranche T7)', () => {
     const choices = consentChoices(catalog);
-    expect(choices.map((c) => c.kind)).toEqual(['meeting-actions', 'project']);
-    expect(choices.map((c) => c.label)).toEqual(['Réunion — actions', 'Projet — questions et point']);
-    expect(choices.some((c) => c.kind === 'administration')).toBe(false);
+    expect(choices.map((c) => c.kind)).toEqual(['meeting-actions', 'project', 'administration']);
+    expect(choices.map((c) => c.label)).toEqual(['Réunion — actions', 'Projet — questions et point', 'Administration — configuration']);
   });
 
   it('aucune case cochée d’avance ; chaque case a son étiquette et sa description reliée (aria-describedby)', () => {
     const html = renderToStaticMarkup(createElement(AssistantConsentChoices, { choices: consentChoices(catalog), checked: new Set<string>(), onToggle: () => undefined, idPrefix: 'acc' }));
     expect(html).not.toMatch(/checked/);
     const inputs = [...html.matchAll(/<input[^>]*>/g)].map((m) => m[0]);
-    expect(inputs).toHaveLength(2);
+    expect(inputs).toHaveLength(3);
     for (const input of inputs) {
       expect(input).toContain('type="checkbox"');
       const id = /id="([^"]+)"/.exec(input)![1]!;
@@ -62,6 +61,7 @@ describe('accord par assistant : les cases (ap-T4)', () => {
     }
     expect(html).toContain('Réunion — actions');
     expect(html).toContain('Projet — questions et point');
+    expect(html).toContain('Administration — configuration');
     expect(html).toContain('le texte du compte rendu que vous saisissez ou collez');
   });
 

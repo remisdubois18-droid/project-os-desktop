@@ -27,7 +27,8 @@ for (const original of ['os', 'posvault'] as const) {
       await app.call('workspace.create', { directory, name: 'Équipe' });
       const ownerId = (await app.call('access.enableTeam', { confirm: true })).currentAccount!.id;
       await app.call('access.setAccountCode', { accountId: ownerId, secret: 'code-proprietaire' });
-      await app.call('access.setStationPolicy', { requireCode });
+      // Retirer l'exigence passe par l'avertissement acquitté, la raison et la preuve du code propre (C1) ; la remettre est libre.
+      await app.call('access.setStationPolicy', requireCode ? { requireCode } : { requireCode, acknowledged: true, reason: 'essai : poste partagé', secret: 'code-proprietaire' });
       await app.call('access.leaveAccount');
       if (original === 'posvault') await app.call('vault.forget');
       await app.call('vault.create', { path: join(env.settingsDir, 'vide.posvault'), password: 'mot de passe nouveau' });

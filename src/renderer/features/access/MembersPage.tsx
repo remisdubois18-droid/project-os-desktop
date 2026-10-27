@@ -13,7 +13,7 @@ import { useToast } from '../../components/toast';
 import { PermissionsTable } from './PermissionsTable';
 import { NewRoleDialog, RoleEditor, permissionLabel, type Catalog } from './RoleEditor';
 import { CodeRequirementPanel, EnableTeamDialog } from './CodeDefaut';
-import { FORGOTTEN_CODE_TEXT } from './code-defaut';
+import { FIRST_CODE_MIN, FORGOTTEN_CODE_TEXT } from './code-defaut';
 import { INVITE_ON_CREATE_DEFAULT, canRevokeInvitation, invitationStatusText } from './code-invitation';
 import { ClaimAccountDialog, InviteDialog } from './Invitation';
 import './access.css';
@@ -163,7 +163,8 @@ function AccountCodeDialog({
   const [code2, setCode2] = useState('');
   const [confirmClear, setConfirmClear] = useState(false);
   const busy = action.busy || Date.now() < waitUntil;
-  const newCodeOk = code.length >= 4 && code === code2;
+  // Première pose : 6 caractères au moins (D-D) ; le changement d'un code déjà posé garde son minimum de 4.
+  const newCodeOk = code.length >= (hasCode ? 4 : FIRST_CODE_MIN) && code === code2;
   const saveCode = async (withCurrent: boolean) =>
     action.run(async () => {
       try {
@@ -209,7 +210,7 @@ function AccountCodeDialog({
       {!hasCode && self && (
         <>
           <p>Ce compte n’a pas de code sur ce poste : quiconque l’utilise peut le choisir sans preuve.</p>
-          <FormField label="Nouveau code (4 caractères au moins)" htmlFor={`${id}-new`} required>
+          <FormField label={`Nouveau code (${FIRST_CODE_MIN} caractères au moins)`} htmlFor={`${id}-new`} required>
             <input id={`${id}-new`} type="password" autoComplete="off" value={code} onChange={(e) => setCode(e.target.value)} data-autofocus />
           </FormField>
           <FormField label="Confirmer" htmlFor={`${id}-new2`} required error={code && code2 && code !== code2 ? 'Les deux saisies ne correspondent pas.' : undefined}>
