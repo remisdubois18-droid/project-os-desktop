@@ -41,6 +41,7 @@ Ce que la capture montre ; défauts visibles (texte tronqué ou débordant, mots
 ## Journal
 
 2026-10-27 — Fiche écrite par ORCH (moment A/B).
+2026-10-27 — V11c exécutée sur la tête `8f6bfc242a1ab7660517c564ee7a9bbc00e45231` : préparation OK ; cinq parcours (UC-39 ×4 outils, UC-06, UC-30, UC-02/03, UC-23/25) pilotés ; 127 captures, ~60 lues ; 22 défauts (0 bloquant, 7 majeurs dont 1 à confirmer, 15 mineurs) ; limites dans `docs/revue/VERIFICATION_V11C_2026-10-27.md`. Aucune correction de code.
 
 ## Demandes au coordinateur
 
