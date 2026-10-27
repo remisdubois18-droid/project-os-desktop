@@ -2645,6 +2645,8 @@ export class SyncService {
     let refused = 0;
     let received = 0;
     let receivedFailed = 0;
+    /** Opérations sur les documents que ce poste (plus ancien) ne connaît pas : dites à l'écran, jamais seulement tracées (DOC-1a, D-51). */
+    let unknownDocumentOps = 0;
     let waiting = 0;
     let resetProposals = 0;
     let awaitingContent = 0;
@@ -3044,7 +3046,10 @@ export class SyncService {
               }
             }
             if (absent ? r.ok : row || r.ok) received += 1;
-            else receivedFailed += 1;
+            else {
+              receivedFailed += 1;
+              if (!r.ok && r.error.code === 'UNSUPPORTED' && op.method.startsWith('documents.record')) unknownDocumentOps += 1;
+            }
             if (r.ok) this.notePointState(op);
           }
           this.s.tx(() => {
@@ -3089,6 +3094,7 @@ export class SyncService {
     const pendingOther = this.s.db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM sync_ops WHERE state = 'pending'`)?.n ?? 0;
     const parts = [`${sent} opération(s) envoyée(s)`, `${refused} refusée(s) par le point`, `${received} reçue(s) et appliquée(s)`];
     if (receivedFailed) parts.push(`${receivedFailed} reçue(s) non appliquée(s) ici`);
+    if (unknownDocumentOps) parts.push('Ce poste doit être mis à jour : une opération sur les documents n’a pas pu être appliquée');
     if (cycle.deposited) parts.push(`${cycle.deposited} contenu(s) partagé(s) déposé(s) au point`);
     // T3a (`sync-documents`) : fichiers joints dont le dépôt a reçu `403 no_write_access` — motif vrai, jamais « jeton
     // refusé ». Les écritures retenues derrière le premier qui en porte un (ordre gardé, suivantes comprises) sont

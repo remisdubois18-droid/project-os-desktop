@@ -114,4 +114,28 @@ export const documentsMigrations: Migration[] = [
       db.exec(`ALTER TABLE document_templates ADD COLUMN scope TEXT NOT NULL DEFAULT 'private' CHECK (scope IN ('private', 'library'));`);
     },
   },
+  {
+    id: 'documents.0004_replication',
+    description: 'Documents : projet des versions (fichiers gérés de l’équipe) et base de la copie de travail (table propre au poste)',
+    up(db) {
+      // `document_versions` est immuable (déclencheur sur tout UPDATE) : le déclencheur est levé pour remplir la colonne, puis
+      // recréé identique dans la même migration (C7). Le projet d'une version est celui de son document (`items`).
+      db.exec(`
+        ALTER TABLE document_versions ADD COLUMN project_id TEXT REFERENCES projects (id);
+        DROP TRIGGER document_versions_no_update;
+        UPDATE document_versions SET project_id = (SELECT i.project_id FROM items i WHERE i.id = document_versions.document_id);
+        CREATE TRIGGER document_versions_no_update BEFORE UPDATE ON document_versions
+        BEGIN SELECT RAISE(ABORT, 'IMMUTABLE: version de document'); END;
+        CREATE INDEX document_versions_project ON document_versions (project_id);
+
+        -- Propre au poste (jamais envoyée ni reçue) : de quelle version vient la copie de travail de ce poste.
+        CREATE TABLE document_working_copies (
+          document_id TEXT PRIMARY KEY,
+          base_version_id TEXT NOT NULL,
+          base_sha256 TEXT NOT NULL,
+          base_size INTEGER NOT NULL
+        );
+      `);
+    },
+  },
 ];

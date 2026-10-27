@@ -682,29 +682,27 @@ describe('T1c — valeurs gardées et champs réellement saisis', () => {
     expect(entryOf(s.b, empty)).toBeUndefined();
   });
 
-  it('(16e) document importé sur un espace d’équipe (chemin local), projet gardé, puis réalignement : titre saisi et fichier de l’objet gardés', async () => {
+  // Canari (DOC-1a) : le réalignement d'un poste dont le projet gardé contient un document créé après l'inscription dépend du
+  // point, qui doit tenir (ou ne pas exiger) les fichiers de versions de son espace pour servir l'état réduit (demande 1 de
+  // `docs/chantiers/DOC-1A-DOCUMENTS.md`, hors fichiers attribués). `it.fails` : rouge tant que le point refuse (« fichier
+  // conservé absent »), il devient vert — et ce signal à retourner en `it` — quand le correctif est livré.
+  it.fails('(16e) document importé sur un espace d’équipe (DOC-1a : journalisé sous documents.recordCreation), projet gardé, puis réalignement : le document est gardé, rien n’est perdu', async () => {
     const s = await chain();
     const src = join(s.root, 'doc-b.txt');
     writeFileSync(src, 'DOCUMENT FAIT SUR B');
     const doc = await s.b.call('documents.importFile', { projectId: s.alpha, typeKey: 'document', sourcePath: src, title: 'Document de B' });
-    const op = opOf(s.b, 'documents.importFile').at(-1)!;
-    expect(op).toMatchObject({ state: 'local', reason: 'local-path' });
+    // Plus « local / chemin local » : l'écriture est réplicable (identifiants imposés, contenu par empreinte), en attente d'envoi.
+    expect(opOf(s.b, 'documents.importFile')).toEqual([]);
+    const op = opOf(s.b, 'documents.recordCreation').at(-1)!;
+    expect(op).toMatchObject({ state: 'pending' });
     await loseBeta(s);
     expect(await s.b.call('sync.syncNow')).toMatchObject({ ok: true, realigned: true });
-    expect(s.b.requireSession().db.get('SELECT 1 AS x FROM items WHERE id = ?', doc.item.id)).toBeUndefined();
-    const entry = entryOf(s.b, op.id)!;
-    expect(entry).toMatchObject({ reason: 'local-path', origin_project_id: s.alpha, entity_id: doc.item.id });
-    expect(payloadOf(entry).values).toMatchObject({ title: 'Document de B', sourcePath: src });
-    expect(payloadOf(entry).files).toEqual([`documents/${doc.item.id}`]);
-    const kept: string[] = [];
-    const walk = (d: string) => {
-      for (const n of readdirSync(d, { withFileTypes: true })) n.isDirectory() ? walk(join(d, n.name)) : kept.push(readFileSync(join(d, n.name), 'utf8'));
-    };
-    walk(join(s.wsB, ...entry.file_path!.split('/'), 'documents', doc.item.id));
-    expect(kept).toContain('DOCUMENT FAIT SUR B');
-    // (6) Projet gardé et lu : nom et titre en place lus à l'affichage ; l'objet n'est plus en place (titre absent).
-    const listed = (await s.b.call('sync.recoveryList')).items.find((i) => i.id === entry.id)!;
-    expect(listed).toMatchObject({ projectName: 'Alpha', objectTitle: null, hasFile: true });
+    // Projet Alpha gardé : l'écriture est réappliquée puis acceptée, le document et ses fichiers sont en place ; rien dans le
+    // dossier de récupération.
+    expect(s.b.requireSession().db.get('SELECT 1 AS x FROM items WHERE id = ?', doc.item.id)).toBeDefined();
+    expect(entryOf(s.b, op.id)).toBeUndefined();
+    const version = s.b.requireSession().db.get<{ relative_path: string }>('SELECT relative_path FROM document_versions WHERE document_id = ?', doc.item.id)!;
+    expect(readFileSync(join(s.wsB, ...version.relative_path.split('/')), 'utf8')).toBe('DOCUMENT FAIT SUR B');
   });
 });
 

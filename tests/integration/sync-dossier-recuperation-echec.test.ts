@@ -122,8 +122,10 @@ describe('T1c (2) — écriture du dossier de récupération impossible', () => 
     const ok = await b.call('sync.syncNow');
     expect(ok).toMatchObject({ ok: true, realigned: true });
     const rows = db().all<{ kind: string; origin_operation_id: string; file_path: string | null }>('SELECT kind, origin_operation_id, file_path FROM sync_recovery_items');
-    const contents = rows.find((r) => r.kind === 'contents')!;
-    expect(readFileSync(join(wsB, ...contents.file_path!.split('/')), 'utf8')).toBe('PIECE DE B');
+    // Deux contenus d'écritures non acceptées : la pièce, et (DOC-1a : le document est désormais une écriture réplicable
+    // qui porte son fichier par empreinte) la version du document.
+    const contentTexts = rows.filter((r) => r.kind === 'contents').map((r) => readFileSync(join(wsB, ...r.file_path!.split('/')), 'utf8'));
+    expect(contentTexts.sort()).toEqual(['DOCUMENT DE B', 'PIECE DE B']);
     expect(rows.filter((r) => r.kind === 'operation').map((r) => r.origin_operation_id).sort()).toEqual(journalBefore.map((r) => r.id).sort());
     expect(existsSync(join(wsB, 'files', '.contents', piece.sha256))).toBe(false);
     const docEntry = db().get<{ file_path: string }>(`SELECT file_path FROM sync_recovery_items WHERE kind = 'operation' AND entity_id = ?`, doc.item.id)!;

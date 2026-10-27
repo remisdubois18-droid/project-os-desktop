@@ -186,7 +186,11 @@ function auditFiles(directory: string, db: { get<T>(sql: string, ...p: unknown[]
     const top = seg[1];
     const id = seg[2] ?? '';
     let ok = false;
-    if (top === '.contents') ok = !!has('SELECT 1 AS x FROM meeting_attachments WHERE sha256 = ?', id);
+    if (top === '.contents') {
+      // Contenu désigné par une pièce jointe, ou (DOC-1a) par une version de document d'un projet lu.
+      const version = has('SELECT project_id FROM document_versions WHERE sha256 = ?', id);
+      ok = !!has('SELECT 1 AS x FROM meeting_attachments WHERE sha256 = ?', id) || (!!version && readable.has(String(version.project_id)));
+    }
     else if (top === 'documents' && id === 'modeles') ok = !!has('SELECT 1 AS x FROM document_templates WHERE id = ?', seg[3] ?? '');
     else if (top === 'documents') {
       const r = has('SELECT project_id FROM document_details WHERE document_id = ?', id);
