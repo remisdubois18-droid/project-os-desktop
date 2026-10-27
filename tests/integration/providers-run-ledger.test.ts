@@ -350,6 +350,17 @@ describe('contrôle d’origine dans send (tranche T3, §2.2.1)', () => {
     expect(answer).toMatchObject({ text: 'Réponse.' });
     expect({ chats, otherHits }).toEqual({ chats: 1, otherHits: 0 });
   });
+
+  it('relecture hostile D1 : une connexion falsifiée (adresse du second serveur) ne rend pas la requête réécrite acceptable ; l’origine est comparée à celle de la connexion enregistrée', async () => {
+    const c = await connection();
+    const l = ledger();
+    const conn = l.connection(c.id);
+    const req = l.chatRequest(conn, { system: 'Consignes fixes.', messages: [{ role: 'user', content: 'Question témoin' }], maxTokens: 16 });
+    otherHits = 0;
+    const rewritten = { ...req.spec, url: `${otherBase}${new URL(req.spec.url).pathname}` };
+    await expect(l.send({ ...conn, baseUrl: otherBase }, rewritten)).rejects.toMatchObject({ kind: 'bad_request' });
+    expect({ chats, otherHits }).toEqual({ chats: 0, otherHits: 0 });
+  });
 });
 
 describe('refus du registre avant toute requête (tranche T0p)', () => {
