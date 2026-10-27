@@ -10,8 +10,12 @@ import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { API_PARAM_SCHEMAS } from '../../src/core/contracts/api';
+import { DOCUMENT_RECORD_METHODS_PENDING } from '../../src/core/contracts/api/documents';
+import { PACK_RECORD_METHODS_PENDING } from '../../src/core/contracts/api/packs';
 import { api, apiRaw, createWorkspace, launch, sandbox } from './aides';
 import { sample } from './params';
+
+const PENDING_RECORD_METHODS: readonly string[] = [...DOCUMENT_RECORD_METHODS_PENDING, ...PACK_RECORD_METHODS_PENDING];
 
 interface Capability {
   method: string;
@@ -36,6 +40,9 @@ async function balayer(page: Page, capabilities: Capability[], ids: Record<strin
   const results: Result[] = [];
   for (const cap of capabilities) {
     if (cap.status === 'always') continue;
+    // Seule exemption (DOC-0, passage accordé par ORCH le 2026-10-27) : méthodes « enregistrer » au contrat posé et sans gestionnaire
+    // tant que DOC-1 et DOC-3 ne les livrent pas (rejeu seul : un gestionnaire livré répond `FORBIDDEN` et rentre dans le balayage).
+    if ((PENDING_RECORD_METHODS as readonly string[]).includes(cap.method)) continue;
     const schema = API_PARAM_SCHEMAS[cap.method];
     const gen = schema ? sample(schema as never, ids) : null;
     if (!gen) {

@@ -156,6 +156,11 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   'documents.importFile': create('title', 'fields.*', 'sourcePath'),
   'documents.importVersion': create('note', 'sourcePath'),
   'documents.syncExternal': none(),
+  // DOC-0 : méthodes « enregistrer » (rejeu seul, contrat posé, gestionnaire à venir par DOC-1 à DOC-3) : jamais saisies par un écran.
+  'documents.recordCreation': none(['versions']),
+  'documents.recordVersion': none(['versions']),
+  'documents.recordTemplate': none(),
+  'documents.recordTemplateVersion': none(),
   'documents.setArchived': none(),
   // Méthode désignante : la valeur reportée est lue dans une version du document, jamais versée (fiche §2.8).
   'documents.applyDivergence': none(),
@@ -169,6 +174,7 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   /* ------------------------------------------------------------ Imports (REP-IMP : `execute` journalisée sous `apply`) */
   'imports.execute': create('sourcePath'),
   'imports.apply': none(['rows']),
+  'packs.record': none(),
   'imports.revert': none(),
   'imports.recordDocuments': none(['results']),
   'imports.mappings.save': none(['entries']),
