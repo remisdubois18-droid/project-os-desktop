@@ -38,8 +38,23 @@ describe('REP-IMP-4 A : imports.apply suit le droit d’imports.execute', () => 
     expect(selectorCovers({ kind: 'capability', method: 'imports.execute' }, apply)).toBe(true);
     expect(selectorCovers({ kind: 'capability', method: 'imports.apply' }, execute)).toBe(false);
     expect(selectorCovers({ kind: 'capability', method: 'imports.preview' }, apply)).toBe(false);
-    // l'équivalence est la seule du catalogue
-    expect([...RULES.values()].filter((r) => r.equivalentTo).map((r) => r.method)).toEqual(['imports.apply']);
+    // seules les méthodes de rejeu ont une équivalence : imports.apply et, depuis DOC-0, les cinq méthodes « enregistrer »
+    // (`equivalentTo` accepte une liste ; essais complets : `collab-doc-contrats.test.ts`)
+    expect([...RULES.values()].filter((r) => r.equivalentTo).map((r) => r.method).sort()).toEqual([
+      'documents.recordCreation',
+      'documents.recordTemplate',
+      'documents.recordTemplateVersion',
+      'documents.recordVersion',
+      'imports.apply',
+      'packs.record',
+    ]);
+    // liste : l'attribution de l'un quelconque des gestes remplacés couvre la méthode « enregistrer », jamais l'inverse
+    const record = RULES.get('documents.recordVersion')!;
+    for (const m of ['documents.generate', 'documents.importVersion', 'documents.syncExternal', 'documents.setArchived']) {
+      expect(selectorCovers({ kind: 'capability', method: m }, record)).toBe(true);
+      expect(selectorCovers({ kind: 'capability', method: 'documents.recordVersion' }, RULES.get(m)!)).toBe(false);
+    }
+    expect(selectorCovers({ kind: 'capability', method: 'documents.importFile' }, record)).toBe(false);
   });
 });
 const P1 = 'p1';
