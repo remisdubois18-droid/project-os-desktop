@@ -25,6 +25,9 @@ Preuve : essais rouges d'abord ; `access*`, `presets*`, `providers*` verts ; `np
 ## Journal
 
 2026-10-27 — Fiche écrite par ORCH (moment A/B) d'après les conceptions de la vague 36.
+2026-10-27 — T8a : essai `presets-sans-assistant.test.ts` écrit, constaté rouge (3 échecs : Contributeur, Valideur, Observateur). Aucun mécanisme d'exclusion n'existe dans le modèle de droits : `presets.ts` remplace « toutes les lectures » par la lecture de chaque groupe du catalogue sauf « Utilisation de l'IA », plus `providers.catalog/list/get` ; vert. Descriptions des trois préréglages précisées.
+2026-10-27 — Essais existants qui épinglaient l'ancien comportement, adaptés (une assertion chacun) : `tests/integration/access.test.ts` (le filtre retirait tout le groupe `items`, lecture comprise ; il ne retire plus que son écriture) ; `tests/integration/acces-rattachement-envoi.test.ts` et `acces-rattachement-reunion.test.ts` (le compte « Obs » reçoit explicitement `providers.preview`, ses gardes de citation de source l'exigent). Hors liste attribuée : à valider par ORCH.
+2026-10-27 — S1 : `tests/helpers/simulated/assistant-echo.ts` et son essai `providers-assistant-echo.test.ts` (rouge sur module absent, puis vert) : modes `echo-text` (400 recopiant le texte envoyé), `echo-text-ok` (200 dont le texte du modèle est le texte envoyé), `echo-key` (401 recopiant la clé entière : clair, base64, hexadécimal) sur les 4 protocoles. Clé témoin fictive.
 
 ## Demandes au coordinateur
 
