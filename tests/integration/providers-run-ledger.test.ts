@@ -5,7 +5,8 @@
  * `UNSUPPORTED` de `providers.askPreview`, `providers.ask`, `providers.askRuns` (rien de lu, d'écrit ni d'envoyé).
  * Tranche T0p : épuration du texte gardé quand l'erreur n'en a pas de distinct (`kept` = `message`), refus du registre
  * avant toute requête (connexion de transcription, réglage incomplet, adresse refusée, clé absente du coffre) et
- * lectures du coffre comptées (`connection` aucune, `chatRequest` une).
+ * lectures du coffre comptées (`connection` aucune, `chatRequest` une). Tranche T3 : contrôle d'origine dans `send`
+ * (une requête réécrite vers un second serveur simulé est refusée, aucun serveur ne reçoit rien).
  * Serveur local seulement (aucun réseau extérieur, aucun identifiant réel).
  */
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
@@ -301,6 +302,53 @@ describe('passerelle de connexion du registre (T1 et T2 sans toucher service.ts)
     const moved = l.connection(c.id);
     expect(() => l.chatRequest(moved, { system: 's', messages: [{ role: 'user', content: 'u' }], maxTokens: 16 })).toThrow(/autre adresse|ressaisir/i);
     expect(chats).toBe(0);
+  });
+});
+
+describe('contrôle d’origine dans send (tranche T3, §2.2.1)', () => {
+  /** Second serveur simulé (autre port, donc autre origine) : compte toute requête reçue. */
+  let other: Server;
+  let otherHits = 0;
+  let otherBase = '';
+  beforeAll(async () => {
+    other = createServer((req, res) => {
+      otherHits++;
+      req.resume();
+      send(res, { status: 200, body: { model: 'modele-a', choices: [{ message: { role: 'assistant', content: 'Réponse du second serveur.' } }] } });
+    });
+    other.keepAliveTimeout = 0;
+    await new Promise<void>((resolve) => other.listen(0, '127.0.0.1', resolve));
+    otherBase = `http://127.0.0.1:${(other.address() as AddressInfo).port}`;
+  });
+  afterAll(
+    () =>
+      new Promise<void>((resolve) => {
+        other.closeAllConnections();
+        other.close(() => resolve());
+      }),
+  );
+
+  it('spec dont l’URL est réécrite vers un second serveur : refusé avant tout réseau, aucun serveur ne reçoit rien ; le même spec intact part', async () => {
+    const c = await connection();
+    const l = ledger();
+    const conn = l.connection(c.id);
+    const req = l.chatRequest(conn, { system: 'Consignes fixes.', messages: [{ role: 'user', content: 'Question témoin' }], maxTokens: 16 });
+    otherHits = 0;
+    const rewritten = { ...req.spec, url: `${otherBase}${new URL(req.spec.url).pathname}` };
+    const err = await l.send(conn, rewritten).then(
+      () => null,
+      (e: unknown) => e,
+    );
+    expect(err).toBeInstanceOf(AssistantError);
+    expect(err).toMatchObject({ kind: 'bad_request', message: expect.stringMatching(/n’est pas celle de la connexion : rien n’a été envoyé/) });
+    // Autre schéma, même hôte et port : refusé aussi.
+    await expect(l.send(conn, { ...req.spec, url: req.spec.url.replace(/^http:/, 'https:') })).rejects.toMatchObject({ kind: 'bad_request' });
+    // Adresse illisible : refusée.
+    await expect(l.send(conn, { ...req.spec, url: 'pas une adresse' })).rejects.toMatchObject({ kind: 'bad_request' });
+    expect({ chats, otherHits }).toEqual({ chats: 0, otherHits: 0 });
+    const answer = await l.send(conn, req.spec);
+    expect(answer).toMatchObject({ text: 'Réponse.' });
+    expect({ chats, otherHits }).toEqual({ chats: 1, otherHits: 0 });
   });
 });
 
