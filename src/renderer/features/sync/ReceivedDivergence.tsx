@@ -5,6 +5,13 @@
  */
 import type { SyncJournal, SyncNode, SyncReceivedFailure } from '../../../core/contracts/api/sync';
 
+/**
+ * Poste plus ancien (DOC-1a, D-51) : une opération sur les documents (`documents.record*`) que ce poste ne connaît pas
+ * est sautée au rejeu ; l'écran le dit en clair (« mettez ce poste à jour »), pas par un nom d'opération interne.
+ */
+const isUnknownDocumentOperation = (f: SyncReceivedFailure): boolean => f.method.startsWith('documents.record') && f.error.code === 'UNSUPPORTED';
+export const OLD_STATION_MESSAGE = 'Ce poste doit être mis à jour : une opération sur les documents n’a pas pu être appliquée.';
+
 export function ReceivedDivergence({ failed }: { failed: SyncReceivedFailure[] }) {
   if (failed.length === 0) return null;
   return (
@@ -14,7 +21,15 @@ export function ReceivedDivergence({ failed }: { failed: SyncReceivedFailure[] }
       <ul className="small">
         {failed.map((f) => (
           <li key={f.id}>
-            {f.method} — {f.accountName} (numéro {f.pointSeq} au point) : {f.error.message}
+            {isUnknownDocumentOperation(f) ? (
+              <>
+                {OLD_STATION_MESSAGE} ({f.accountName}, numéro {f.pointSeq} au point)
+              </>
+            ) : (
+              <>
+                {f.method} — {f.accountName} (numéro {f.pointSeq} au point) : {f.error.message}
+              </>
+            )}
           </li>
         ))}
       </ul>

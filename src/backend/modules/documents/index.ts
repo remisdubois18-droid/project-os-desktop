@@ -224,12 +224,15 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
           const refused: ExternalSyncRefusal[] = [];
           for (const documentId of documents.externalSyncIds(p).filter((id) => documents.needsRelease(id, mode))) {
             await recheck();
+            documents.vouchForRelease(documentId, true);
             try {
               recorded.push(...(await session.outsideOperation(() => ctx.app.call('documents.syncExternal', { documentId }))));
             } catch (e) {
               if (!PosError.is(e)) throw e;
               // Document que ce compte ne peut pas modifier : passé, comme un document inchangé (le relevé continue).
               if (e.code !== 'FORBIDDEN') refused.push({ documentId, error: e });
+            } finally {
+              documents.vouchForRelease(documentId, false);
             }
           }
           return documents.externalSyncResult(p, recorded, refused);

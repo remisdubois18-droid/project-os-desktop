@@ -140,7 +140,7 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   'meetings.generateMinutes': none(),
   'meetings.saveMinutesDraft': none(),
   'meetings.publishMinutes': none(),
-  /* ------------------------------------------------------------ Documents (sans réplication : écritures locales) */
+  /* ------------------------------------------------------------ Documents (DOC-1a : documents et versions répliqués ; modèles encore locaux) */
   'documents.importTemplate': create('name', 'description', 'sourcePath'),
   'documents.addFromLibrary': create('name'),
   'documents.copyTemplate': create('name'),
@@ -156,9 +156,13 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   'documents.importFile': create('title', 'fields.*', 'sourcePath'),
   'documents.importVersion': create('note', 'sourcePath'),
   'documents.syncExternal': none(),
-  // DOC-0 : méthodes « enregistrer » (rejeu seul, contrat posé, gestionnaire à venir par DOC-1 à DOC-3) : jamais saisies par un écran.
-  'documents.recordCreation': none(['versions']),
+  // DOC-1a : `generate` (nouveau document), `importFile` et le relevé d'un document se journalisent sous
+  // `documents.recordCreation` / `documents.recordVersion` (rejeu seul, jamais saisies par un écran). Une création non
+  // retenue verse le titre et les champs saisis (le fichier est versé à part, sorte `contents`) ; une version, seulement
+  // le nombre de versions (note et fichier : sorte `contents`).
+  'documents.recordCreation': create('title', 'fields.*'),
   'documents.recordVersion': none(['versions']),
+  // DOC-2 : modèles (gestionnaires à venir).
   'documents.recordTemplate': none(),
   'documents.recordTemplateVersion': none(),
   'documents.setArchived': none(),

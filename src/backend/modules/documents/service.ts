@@ -662,6 +662,8 @@ export class DocumentService {
    * environ 1,7 s, calcul non mesuré), et une vérification demandée lit ainsi toutes les copies de travail du projet.
    */
   private readonly digests = new Map<string, { stamp: string; sha: string }>();
+  /** Documents dont le relevé d'un projet vient de relire la copie modifiée (voir `vouchForRelease`). */
+  private readonly vouched = new Set<string>();
 
   constructor(private readonly s: WorkspaceSession) {}
 
@@ -2399,7 +2401,10 @@ export class DocumentService {
     const latest = rows[rows.length - 1];
     if (!latest) return null;
     const workingPath = this.abs(details.working_path);
-    const check = this.checkFile(workingPath, this.copyReference(documentId, latest), mode === 'automatic');
+    // Décision déjà prise à l'instant par le relevé d'un projet (octets relus, `needsRelease`) : la copie à côté, validée
+    // par son empreinte ci-dessous, tranche — la copie n'est pas relue une seconde fois.
+    const vouched = this.vouched.delete(documentId);
+    const check = vouched ? 'different' : this.checkFile(workingPath, this.copyReference(documentId, latest), mode === 'automatic');
     if (check === 'unreadable' && mode === 'refuse') {
       throw new PosError('INTERNAL', 'La copie de travail est présente mais n’a pas pu être relue (fichier verrouillé par l’éditeur, droits ?) : rien n’a été remplacé ni figé. Fermez-la ou rétablissez sa lecture, puis réessayez.', { path: workingPath });
     }
@@ -2475,6 +2480,15 @@ export class DocumentService {
    * copier ni écrire) : le relevé d'un projet n'ouvre une opération que pour les documents modifiés (une opération par
    * document, chacune rejouée sur les autres postes).
    */
+  /**
+   * Le relevé d'un projet garantit l'avis de `needsRelease` pour l'opération « un document » qu'il lance aussitôt
+   * (`vouch`), puis le retire (`false`) : l'avis ne survit jamais à cette opération.
+   */
+  vouchForRelease(documentId: string, vouch: boolean): void {
+    if (vouch) this.vouched.add(documentId);
+    else this.vouched.delete(documentId);
+  }
+
   needsRelease(documentId: string, mode: SyncMode): boolean {
     const details = this.details(documentId);
     const rows = this.versionRows(documentId);
