@@ -898,10 +898,11 @@ export interface DocumentsResults {
  * Elles sont retirées du type d'API (`DocumentsApi`), donc aucun module n'a à les déclarer et aucun appelant typé ne peut
  * les viser ; leurs schémas (`documentsParams`), leurs lignes du catalogue d'accès et `REPLAY_ONLY_METHODS` existent déjà.
  * Tant qu'aucun gestionnaire n'est enregistré, le répartiteur répond « Opération inconnue » (`UNSUPPORTED`) : le refus
- * `FORBIDDEN` d'un appel direct ne s'applique qu'à partir de l'enregistrement du gestionnaire (DOC-1). DOC-1 vide cette
- * liste en même temps qu'il écrit les gestionnaires.
+ * `FORBIDDEN` d'un appel direct ne s'applique qu'à partir de l'enregistrement du gestionnaire. DOC-1a a livré
+ * `documents.recordCreation` et `documents.recordVersion` (retirées de cette liste, typées dans `DocumentsApi`) ; DOC-2
+ * vide le reste en écrivant `recordTemplate` et `recordTemplateVersion`.
  */
-export const DOCUMENT_RECORD_METHODS_PENDING = ['documents.recordCreation', 'documents.recordVersion', 'documents.recordTemplate', 'documents.recordTemplateVersion'] as const;
+export const DOCUMENT_RECORD_METHODS_PENDING = ['documents.recordTemplate', 'documents.recordTemplateVersion'] as const;
 export type DocumentRecordMethodPending = (typeof DOCUMENT_RECORD_METHODS_PENDING)[number];
 
 export type DocumentsApi = Omit<ModuleApi<typeof documentsParams, DocumentsResults>, DocumentRecordMethodPending>;

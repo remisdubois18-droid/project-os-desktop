@@ -11,7 +11,7 @@
  * Toute écriture est transactionnelle et tracée dans l'historique (entités `document` et `document_template`).
  */
 import { createHash, randomUUID } from 'node:crypto';
-import { chmodSync, closeSync, constants as fsConstants, existsSync, fstatSync, fsyncSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, readSync, renameSync, statSync, unlinkSync, writeFileSync, writeSync, type BigIntStats, type Stats } from 'node:fs';
+import { chmodSync, closeSync, constants as fsConstants, copyFileSync, existsSync, fstatSync, fsyncSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, readSync, renameSync, statSync, unlinkSync, writeFileSync, writeSync, type BigIntStats, type Stats } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, extname, join } from 'node:path';
 import type {
@@ -76,6 +76,11 @@ import { writeLibraryPackage } from './docx';
 import { isToolCapacityError, previewTooLarge, READ_TOOL_MAX_BYTES, textTooLargeNote } from './package';
 import { readerFor } from './readers';
 import { ONE_TOO_LARGE_NOTE, oneBeyondReader } from './one';
+import type { z } from 'zod';
+import { DOCUMENT_RECORD_LIMITS, type documentsParams } from '../../../core/contracts/api/documents';
+import type { FileRef } from '../../../core/contracts/capture';
+import { CONTENT_MAX_BYTES } from '../../../core/sync/protocol';
+import { documentsFolderOf } from '../../workspace/integrity';
 
 export const DOCUMENT_ENTITY = 'document';
 /**
@@ -192,6 +197,40 @@ interface VersionRow {
   note: string | null;
   created_at: string;
   created_by: string;
+  project_id: string | null;
+}
+
+/** Paramètres des méthodes « enregistrer » (rejeu seul, DOC-0) : une seule forme pour le geste local et le rejeu. */
+type RecordCreationParams = z.infer<(typeof documentsParams)['documents.recordCreation']>;
+type RecordVersionParams = z.infer<(typeof documentsParams)['documents.recordVersion']>;
+type RecordedVersion = RecordVersionParams['versions'][number];
+
+/** Version décidée par le geste local, avant toute écriture : de quoi publier son fichier, écrire sa ligne et la journaliser. */
+interface VersionPlan {
+  id: string;
+  number: number;
+  source: VersionSource;
+  fileName: string;
+  relativePath: string;
+  /** Taille et empreinte des octets du fichier de version, tels qu'écrits. */
+  stored: { size: number; sha256: string };
+  /** Octets à publier (origine seulement : au rejeu, le fichier arrive par le magasin des contenus). */
+  content: Buffer | StagedFile;
+  templateVersionId: string | null;
+  bindings: Binding[] | null;
+  referenceValues: ReferenceValues | null;
+  report: GenerationReport | null;
+  text: string;
+  state: string | null;
+  note: string | null;
+}
+
+/** Copie de travail copiée à côté (relevé d'une modification hors application), prête à devenir une version « external ». */
+interface ReleveStaging {
+  documentId: string;
+  staged: StagedFile;
+  text: string;
+  note: string | null;
 }
 
 type ReferenceValues = BuiltModel['values'];
@@ -675,6 +714,35 @@ export class DocumentService {
       missing: (outcome) => new PosError('NOT_FOUND', `Le fichier de la version ${r.version} est ${outcome === 'absent' ? 'introuvable' : 'illisible'} ${whereMissing(this.s.db)} : ${purpose}.`, { path }),
       altered: () => new PosError('WORKSPACE_INVALID', `Le fichier de la version ${r.version} a été altéré sur le disque : il ne correspond plus à son empreinte ; ${purpose}.`, { path }),
     });
+    this.setBase(r.document_id, r);
+  }
+
+  /**
+   * Base de la copie de travail de ce poste (C4, §3.4) : la version dont elle vient. Table propre au poste
+   * (`document_working_copies`). Avec un « Dossier des documents » réglé, la copie est commune à tous les postes qui le
+   * partagent : la base n'a plus de sens par poste, la comparaison reste faite à la dernière version, comme avant.
+   */
+  private baseOf(documentId: string): { versionId: string; size: number; sha256: string } | null {
+    if (documentsFolderOf(this.s.db) !== null) return null;
+    const r = this.s.db.get<{ base_version_id: string; base_sha256: string; base_size: number }>('SELECT base_version_id, base_sha256, base_size FROM document_working_copies WHERE document_id = ?', documentId);
+    return r ? { versionId: r.base_version_id, size: Number(r.base_size), sha256: r.base_sha256 } : null;
+  }
+
+  private setBase(documentId: string, v: { id: string; size: number; sha256: string }): void {
+    this.s.db.run(
+      `INSERT INTO document_working_copies (document_id, base_version_id, base_sha256, base_size) VALUES (?, ?, ?, ?)
+       ON CONFLICT (document_id) DO UPDATE SET base_version_id = excluded.base_version_id, base_sha256 = excluded.base_sha256, base_size = excluded.base_size`,
+      documentId,
+      v.id,
+      v.sha256,
+      Number(v.size),
+    );
+  }
+
+  /** Ce à quoi la copie de travail se compare : sa base si elle en a une, sinon la dernière version (comportement d'avant). */
+  private copyReference(documentId: string, latest: VersionRow): { size: number; sha256: string } {
+    const base = this.baseOf(documentId);
+    return base ? { size: base.size, sha256: base.sha256 } : latest;
   }
 
   private record(projectId: string | null, entityKind: string, entityId: string, action: string, summary: string, data: Record<string, unknown> = {}): void {
@@ -1632,7 +1700,7 @@ export class DocumentService {
    */
   private workingStatus(details: DetailsRow | undefined, latest: VersionRow | undefined, reuse: boolean): WorkingCopyStatus {
     if (!details || !latest) return 'unchanged';
-    const check = this.checkFile(this.abs(details.working_path), latest, reuse);
+    const check = this.checkFile(this.abs(details.working_path), this.copyReference(details.document_id, latest), reuse);
     return check === 'same' ? 'unchanged' : check === 'different' ? 'modified' : 'missing';
   }
 
@@ -1748,9 +1816,11 @@ export class DocumentService {
     templateId: string | null,
     extension: string,
     origin?: Provenance,
+    /** Nom de la copie de travail imposé (rejeu : celui de l'origine) ; sinon dérivé de la référence et du titre. */
+    workingName?: string,
   ): Item {
     const item = this.s.items.create({ projectId: project.id, typeKey: type.key, title, fields: fields ?? {}, ...(origin ? { origin } : {}) });
-    const workingPath = `files/documents/${item.id}/${safeFileName(`${item.ref} ${title}`)}${extension}`;
+    const workingPath = `files/documents/${item.id}/${workingName ?? `${safeFileName(`${item.ref} ${title}`)}${extension}`}`;
     this.s.db.run(
       `INSERT INTO document_details (document_id, project_id, template_id, working_path, archived_at, archived_by, created_at, created_by)
        VALUES (?, ?, ?, ?, NULL, NULL, ?, ?)`,
@@ -1791,11 +1861,12 @@ export class DocumentService {
     text: string;
     state: string | null;
     note: string | null;
+    projectId: string;
   }): void {
     this.s.db.run(
       `INSERT INTO document_versions (id, document_id, version, source, file_name, relative_path, size, sha256, template_version_id, bindings, reference_values, report,
-        content_text, state_at_creation, note, created_at, created_by)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        content_text, state_at_creation, note, created_at, created_by, project_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       v.id,
       v.documentId,
       v.version,
@@ -1813,7 +1884,17 @@ export class DocumentService {
       v.note,
       this.s.now(),
       this.s.actor.name,
+      v.projectId,
     );
+  }
+
+  /** Texte d'un fichier reçu d'un autre poste (rejeu, texte trop long pour voyager) ; vide si illisible. */
+  textOfReceived(path: string): string {
+    try {
+      return this.textOf(path);
+    } catch {
+      return '';
+    }
   }
 
   /**
@@ -1872,23 +1953,26 @@ export class DocumentService {
     version: DocumentVersion;
     report: GenerationReport;
   } {
+    // Trois temps (C3) : *préparer* (lire, copier à côté la modification hors application, empreintes), *déclarer*
+    // (`journalUnder`), *écrire en une seule transaction* (relevé éventuel **et** nouvelle version).
     // Une modification hors application non encore enregistrée est conservée d'abord : rien n'est perdu. Décision
     // prise sur les octets relus (jamais une empreinte mémorisée) : la copie de travail va être remplacée ; copie
     // présente mais illisible : génération refusée.
     // UC08-REGEN (tranche REGEN) : la lecture de chaque élément repris est décidée avant toute écriture, donc avant cette
     // conservation (qui peut enregistrer une version) ; sources non résolues ici : décidée dans la transaction.
     let readsChecked = false;
+    let releve: ReleveStaging | null = null;
     if (p.documentId) {
       const sources = this.regenerationSources(p as typeof p & { documentId: string });
       if (sources) {
         this.assertReadsEveryUsedItem(sources.bindings, sources.ctx);
         readsChecked = true;
       }
-      this.syncOne(p.documentId, 'refuse');
+      releve = this.prepareReleve(p.documentId, 'refuse');
     }
     const written: string[] = [];
     try {
-      const result = this.s.tx(() => {
+      const result = this.inOneInstant(() => {
         const t = this.templateRow(p.templateId);
         if (t.archived_at) throw new PosError('IMMUTABLE', 'Ce modèle est archivé : désarchivez-le pour l’utiliser de nouveau.');
         this.requireAssociation(t, 'générer un document');
@@ -1908,6 +1992,7 @@ export class DocumentService {
 
         let item: Item;
         let details: DetailsRow;
+        let creating = false;
         if (p.documentId) {
           const c = this.docContext(p.documentId);
           if (c.item.projectId !== project.id) throw new PosError('VALIDATION', 'Ce document appartient à un autre projet.');
@@ -1927,9 +2012,14 @@ export class DocumentService {
         } else {
           item = this.createDocumentItem(project, type, p.title ?? t.name, p.fields, t.id, adapter.outputExtension);
           details = this.details(item.id)!;
+          creating = true;
         }
 
-        const version = this.nextVersion(item.id);
+        const plans: VersionPlan[] = [];
+        let next = this.nextVersion(item.id);
+        // Relevé de la copie modifiée hors application : même transaction, même opération que la nouvelle version.
+        if (releve) plans.push(this.planFileVersion(item, details, releve.staged, 'external', releve.text, releve.note, next++));
+        const version = next;
         const bindings = parseJson<Binding[]>(tv.bindings, []);
         const slots = parseJson<TemplateSlot[]>(tv.slots, []);
         const ctx = this.dataContext(project, def, type, item, version);
@@ -1944,25 +2034,19 @@ export class DocumentService {
         written.push(temp);
         const rendered = adapter.render(templatePath, built.model, temp);
         const content = readFileSync(temp);
-        removeQuietly(temp);
-        writeFileAtomic(target, content, { readOnly: true, failure: WRITE_FAILURE });
-        written.push(target);
         // Relecture de contrôle : le fichier produit doit être lisible et contenir ses emplacements balisés.
-        const readBack = adapter.read(target);
+        const readBack = adapter.read(temp);
+        removeQuietly(temp);
         const issues = validateBindings(bindings, slots, { def, docTypeKey: t.type_key });
         const report = this.report(t, tv, def.version, rendered, issues, built.rows, built.missing);
-        const workingPath = this.absWrite(details.working_path);
-        writeFileAtomic(workingPath, content, { readOnly: false, replaceReadOnly: true, failure: WRITE_FAILURE });
-        this.digests.delete(workingPath);
-        const versionId = newId();
-        this.insertVersion({
-          id: versionId,
-          documentId: item.id,
-          version,
+        plans.push({
+          id: this.s.newEntityId(),
+          number: version,
           source: 'generated',
           fileName,
           relativePath,
           stored: { size: content.length, sha256: sha256(content) },
+          content,
           templateVersionId: tv.id,
           bindings,
           referenceValues: built.values,
@@ -1971,6 +2055,12 @@ export class DocumentService {
           state: item.state,
           note: null,
         });
+        // Déclarer, puis écrire : relevé éventuel et nouvelle version dans la même transaction.
+        if (creating) this.declareCreation(project.id, item, type.key, p.title ?? t.name, p.fields, undefined, t.id, details, plans);
+        else this.declareVersions(project.id, item.id, plans);
+        for (const plan of plans) this.writeVersion(plan, details, written);
+        if (releve) this.record(project.id, DOCUMENT_ENTITY, item.id, 'external_change', `Modification hors application enregistrée comme version ${plans[0]!.number}`, { ref: item.ref, version: plans[0]!.number });
+        const versionId = plans[plans.length - 1]!.id;
         const missingCount = report.missing.length;
         this.record(
           project.id,
@@ -1991,9 +2081,11 @@ export class DocumentService {
       return { document, version: document.versions.find((v) => v.id === result.versionId)!, report: result.report };
     } catch (e) {
       // Aucune écriture partielle : fichiers produits retirés si la transaction échoue. La copie de travail
-      // d'un document existant a été conservée comme version juste avant (syncOne).
+      // d'un document existant n'a pas été touchée avant la transaction (relevé copié à côté seulement).
       for (const f of written) removeQuietly(f);
       throw e;
+    } finally {
+      if (releve) removeTemp(releve.staged.path);
     }
   }
 
@@ -2062,7 +2154,7 @@ export class DocumentService {
     const undoWorking: (() => void)[] = [];
     const discard: string[] = Buffer.isBuffer(content) ? [] : [content.path];
     try {
-      const id = this.s.tx(() => {
+      const id = this.inOneInstant(() => {
         const project = this.s.projects.get(p.projectId);
         this.s.projects.assertWritable(project);
         const def = this.s.projects.methodOf(project);
@@ -2070,7 +2162,9 @@ export class DocumentService {
         // Provenance facultative (reprise d'un projet existant, chantier H) : enregistrée sur l'objet par le noyau.
         const item = this.createDocumentItem(project, type, p.title, p.fields, null, extname(p.sourcePath).toLowerCase(), p.origin);
         const details = this.details(item.id)!;
-        this.addFileVersion(item, details, content, 'imported', text, note, written, extname(p.sourcePath).toLowerCase() === '.one' ? { undo: undoWorking, discard } : undefined);
+        const plan = this.planFileVersion(item, details, content, 'imported', text, note, 1);
+        this.declareCreation(project.id, item, type.key, p.title, p.fields, p.origin, null, details, [plan]);
+        this.writeVersion(plan, details, written, extname(p.sourcePath).toLowerCase() === '.one' ? { undo: undoWorking, discard } : undefined);
         this.record(project.id, DOCUMENT_ENTITY, item.id, 'imported', `Document importé : ${basename(p.sourcePath)} (version 1)`, { ref: item.ref, fileName: basename(p.sourcePath) });
         return item.id;
       });
@@ -2085,21 +2179,50 @@ export class DocumentService {
   }
 
   /**
-   * Fichier d'une nouvelle version, puis copie de travail (sauf relevé `external`, dont la copie est la source). `content` :
-   * octets en mémoire (`.one` préparé), ou fichier déjà copié en flux dans l'espace (`StagedFile`), publié sans recopie
-   * puis recopié en flux vers la copie de travail, contrôlé par son empreinte avant de la remplacer. `oneUndo` (import d'un
-   * `.one`) : la copie de travail précédente est d'abord copiée en flux à côté d'elle, pour être rétablie si la
-   * transaction échoue (`undo`) ; ce double est retiré dans tous les cas par l'appelant (`discard`).
+   * Une seule transaction, à un seul instant (celui de l'opération : lignes identiques à l'octet sur tous les postes,
+   * C9) : tout ce qu'écrit un geste de document l'est ici, relevé éventuel de la copie de travail compris (C3).
    */
-  private addFileVersion(item: Item, details: DetailsRow, content: Buffer | StagedFile, source: VersionSource, text: string, note: string | null, written: string[], oneUndo?: { undo: (() => void)[]; discard: string[] }): number {
-    const version = this.nextVersion(item.id);
-    const { relativePath, fileName } = this.versionPath(details, version);
-    const target = this.absWrite(relativePath);
-    const stored = Buffer.isBuffer(content) ? { size: content.length, sha256: sha256(content) } : { size: content.size, sha256: content.sha256 };
+  private inOneInstant<T>(fn: () => T): T {
+    return this.s.atInstant(this.s.now(), () => this.s.tx(fn));
+  }
+
+  /**
+   * Version décidée avant toute écriture : numéro, chemin (dérivé), identifiant (`newEntityId()`, imposé au rejeu, C2),
+   * empreinte. `content` : octets en mémoire, ou fichier déjà copié en flux (`StagedFile`).
+   */
+  private planFileVersion(item: Item, details: DetailsRow, content: Buffer | StagedFile, source: VersionSource, text: string, note: string | null, number: number): VersionPlan {
+    const { relativePath, fileName } = this.versionPath(details, number);
+    return {
+      id: this.s.newEntityId(),
+      number,
+      source,
+      fileName,
+      relativePath,
+      stored: Buffer.isBuffer(content) ? { size: content.length, sha256: sha256(content) } : { size: content.size, sha256: content.sha256 },
+      content,
+      templateVersionId: null,
+      bindings: null,
+      referenceValues: null,
+      report: null,
+      text,
+      state: item.state,
+      note,
+    };
+  }
+
+  /**
+   * Écrit une version décidée : fichier de version, puis copie de travail (sauf relevé `external`, dont la copie est la
+   * source) et sa base, puis la ligne. `oneUndo` (import d'un `.one`) : la copie de travail précédente est d'abord
+   * copiée en flux à côté d'elle, pour être rétablie si la transaction échoue (`undo`) ; ce double est retiré dans tous
+   * les cas par l'appelant (`discard`).
+   */
+  private writeVersion(plan: VersionPlan, details: DetailsRow, written: string[], oneUndo?: { undo: (() => void)[]; discard: string[] }): void {
+    const target = this.absWrite(plan.relativePath);
+    const { content, stored } = plan;
     if (Buffer.isBuffer(content)) writeFileAtomic(target, content, { readOnly: true, failure: WRITE_FAILURE });
     else publishVersionFile(content, target);
     written.push(target);
-    if (source !== 'external') {
+    if (plan.source !== 'external') {
       const workingPath = this.absWrite(details.working_path);
       if (oneUndo) {
         let previous: string | null = null;
@@ -2130,23 +2253,96 @@ export class DocumentService {
       }
       this.digests.delete(workingPath);
     }
+    // La copie de travail vient de cette version (relevé : elle en est la source) : c'est sa nouvelle base.
+    this.setBase(details.document_id, { id: plan.id, size: stored.size, sha256: stored.sha256 });
     this.insertVersion({
-      id: newId(),
-      documentId: item.id,
-      version,
-      source,
-      fileName,
-      relativePath,
+      id: plan.id,
+      documentId: details.document_id,
+      version: plan.number,
+      source: plan.source,
+      fileName: plan.fileName,
+      relativePath: plan.relativePath,
       stored,
-      templateVersionId: null,
-      bindings: null,
-      referenceValues: null,
-      report: null,
-      text,
-      state: item.state,
-      note,
+      templateVersionId: plan.templateVersionId,
+      bindings: plan.bindings,
+      referenceValues: plan.referenceValues,
+      report: plan.report,
+      text: plan.text,
+      state: plan.state,
+      note: plan.note,
+      projectId: details.project_id,
     });
-    return version;
+  }
+
+  /* ------------------------------------------------------------ Réplication : déclarer, rejouer */
+
+  /**
+   * Versions décidées → forme de l'opération « enregistrer » : aucun chemin, aucun octet (le contenu est désigné par
+   * `fileRefs`, au premier niveau, déposé au magasin des contenus par la synchronisation). Au-delà de 128 Mio (D-SD-5),
+   * la version part sans contenu (`withoutContent`) : la ligne arrive, le fichier reste sur son poste. Texte de
+   * recherche > 1 Mio : `null`, recalculé par le récepteur.
+   */
+  private recordedVersions(plans: readonly VersionPlan[]): { versions: RecordedVersion[]; fileRefs: FileRef[] } {
+    const fileRefs: FileRef[] = [];
+    const versions = plans.map((v): RecordedVersion => {
+      const common = {
+        versionId: v.id,
+        number: v.number,
+        source: v.source,
+        fileName: v.fileName,
+        templateVersionId: v.templateVersionId,
+        bindings: v.bindings,
+        referenceValues: v.referenceValues,
+        report: v.report as Record<string, unknown> | null,
+        text: v.text.length <= DOCUMENT_RECORD_LIMITS.textBytes ? v.text : null,
+        stateAtCreation: v.state,
+        note: v.note,
+      };
+      if (v.stored.size > CONTENT_MAX_BYTES) return { ...common, withoutContent: { size: v.stored.size, sha256: v.stored.sha256, reason: 'too-large' } };
+      fileRefs.push({ sha256: v.stored.sha256, size: v.stored.size, fileName: v.fileName });
+      return { ...common, contentIndex: fileRefs.length - 1 };
+    });
+    return { versions, fileRefs };
+  }
+
+  /**
+   * « Journaliser sous » (REP-IMP) : le geste local se journalise sous l'opération « enregistrer » du module, rejouée sur
+   * les autres postes. Seul un appel de premier niveau peut le faire ; un service appelé directement (essais, autre
+   * module) n'est pas journalisé.
+   */
+  private declareRecord(method: 'documents.recordCreation' | 'documents.recordVersion', params: unknown): void {
+    const info = this.s.callInfo();
+    if (info.operationId === null || info.depth !== 0 || info.replayed) return;
+    this.s.journalUnder(method, params);
+  }
+
+  /** Nouveau document : objet du noyau (déjà créé), ses compléments et ses versions décidées. */
+  private declareCreation(projectId: string, item: Item, typeKey: string, title: string, fields: FieldValues | undefined, origin: Provenance | undefined, templateId: string | null, details: DetailsRow, plans: readonly VersionPlan[]): void {
+    const params: RecordCreationParams = {
+      projectId,
+      documentId: item.id,
+      typeKey,
+      title,
+      ...(fields ? { fields } : {}),
+      ...(origin && origin.kind === 'import' ? { origin } : {}),
+      templateId,
+      workingName: basename(details.working_path),
+      ...this.recordedVersions(plans),
+    };
+    this.declareRecord('documents.recordCreation', params);
+  }
+
+  /** Document existant : versions décidées (relevé éventuel puis nouvelle version) et archivage éventuel. */
+  private declareVersions(projectId: string, documentId: string, plans: readonly VersionPlan[], archived?: boolean): void {
+    const rows = this.versionRows(documentId);
+    const params: RecordVersionParams = {
+      projectId,
+      documentId,
+      baseVersionId: rows[rows.length - 1]?.id ?? null,
+      ...this.recordedVersions(plans),
+      ...(archived !== undefined ? { archived } : {}),
+    };
+    this.declareRecord('documents.recordVersion', params);
   }
 
   importVersion(p: { documentId: string; sourcePath: string; note?: string | undefined }, converted?: ConvertedPieceText | PreparedPieceContent): DocumentDetail {
@@ -2155,10 +2351,12 @@ export class DocumentService {
     const undoWorking: (() => void)[] = [];
     const discard: string[] = Buffer.isBuffer(content) ? [] : [content.path];
     try {
-      // Copie de travail remplacée ci-dessous : une modification hors application est conservée d'abord, sur ses octets
-      // relus ; copie présente mais illisible : import refusé.
-      this.syncOne(p.documentId, 'refuse');
-      this.s.tx(() => {
+      // Copie de travail remplacée ci-dessous : une modification hors application est conservée d'abord (copiée à côté
+      // maintenant, enregistrée dans la même transaction que la version), sur ses octets relus ; copie présente mais
+      // illisible : import refusé.
+      const releve = this.prepareReleve(p.documentId, 'refuse');
+      if (releve) discard.push(releve.staged.path);
+      this.inOneInstant(() => {
         const c = this.docContext(p.documentId);
         this.assertDocWritable(c);
         if (!c.details) throw new PosError('VALIDATION', 'Ce document n’a pas encore de fichier : générez-le ou importez-le d’abord.');
@@ -2166,8 +2364,14 @@ export class DocumentService {
         if (current && extname(p.sourcePath).toLowerCase() !== current) {
           throw new PosError('VALIDATION', `Le fichier doit avoir la même extension que le document (${current}).`);
         }
-        const version = this.addFileVersion(c.item, c.details, content, 'imported', text, [p.note, note].filter(Boolean).join('\n') || null, written, extname(p.sourcePath).toLowerCase() === '.one' ? { undo: undoWorking, discard } : undefined);
-        this.record(c.project.id, DOCUMENT_ENTITY, c.item.id, 'version_imported', `Version ${version} importée : ${basename(p.sourcePath)}`, { ref: c.item.ref, version });
+        const plans: VersionPlan[] = [];
+        let next = this.nextVersion(c.item.id);
+        if (releve) plans.push(this.planFileVersion(c.item, c.details, releve.staged, 'external', releve.text, releve.note, next++));
+        plans.push(this.planFileVersion(c.item, c.details, content, 'imported', text, [p.note, note].filter(Boolean).join('\n') || null, next));
+        this.declareVersions(c.project.id, c.item.id, plans);
+        for (const plan of plans) this.writeVersion(plan, c.details, written, plan.source === 'imported' && extname(p.sourcePath).toLowerCase() === '.one' ? { undo: undoWorking, discard } : undefined);
+        if (releve) this.record(c.project.id, DOCUMENT_ENTITY, c.item.id, 'external_change', `Modification hors application enregistrée comme version ${plans[0]!.number}`, { ref: c.item.ref, version: plans[0]!.number });
+        this.record(c.project.id, DOCUMENT_ENTITY, c.item.id, 'version_imported', `Version ${next} importée : ${basename(p.sourcePath)}`, { ref: c.item.ref, version: next });
       });
       return this.get(p.documentId);
     } catch (e) {
@@ -2180,36 +2384,26 @@ export class DocumentService {
   }
 
   /**
-   * Enregistre la copie de travail modifiée hors application comme nouvelle version ; `null` si inchangée ou absente.
-   * Ce relevé crée une version (« Relire », « Vérifier les fichiers modifiés », retour dans l'application) ou conserve la
-   * modification avant que la copie soit remplacée (génération, import) ou le document figé (archivage) ; `mode` dit
-   * lequel (`SyncMode`). Décision prise sur les octets relus, jamais sur une empreinte mémorisée, sauf en mode
-   * `automatic` (relevé d'un projet au retour dans l'application, que personne n'a demandé) : une copie dont l'identité
-   * complète n'a pas bougé depuis une lecture faite plus de `DIGEST_REUSE.recentChangeMs` après ses deux dates n'est pas
-   * relue (`reusableStamp`) — sans cela, chaque retour relisait en entier toutes les copies du projet dans le processus
-   * principal (relecture docs-sha-suite : ≈ 0,4 s pour 6 copies de 20 Mo en local, davantage sur un partage). Une
-   * modification manquée ainsi (dates remises à dessein) n'est que différée : toute demande de la personne et toute
-   * conservation relisent les octets. Copie présente mais illisible (droits, verrou d'un éditeur, enregistrement en
-   * cours) : passée par le relevé (elle reste sur le disque, relevée une fois lisible), refus en mode `refuse`. Aucune
-   * borne de taille (D-SD-5) : la copie est copiée en flux à côté des versions (`copyToNewFile`, jamais chargée en
-   * mémoire), son empreinte calculée au passage décide, puis ce fichier devient la version sans être relu ; au-delà de la
-   * capacité de l'outil de lecture, la version est enregistrée sans texte, avec sa note (`capacityNote`). Place
-   * insuffisante : refus explicite, la copie reste sur le disque et aucune version n'est créée.
+   * *Préparer* le relevé de la copie de travail modifiée hors application (premier des trois temps, C3) : décision prise
+   * sur les octets relus, copie en flux à côté des versions, empreinte et texte calculés ; **aucune écriture** dans la base
+   * ni sur les versions. `null` si inchangée ou absente. Le temporaire (`staged.path`) est à retirer par l'appelant.
+   * La copie se compare à **sa base** (de quelle version elle vient), plus à la dernière version (C4) : une version arrivée
+   * d'un autre poste ne fait pas passer une copie intacte pour une modification. Copie OneNote : relue par le lecteur
+   * asynchrone (gestionnaire du module) jusqu'à 16 Mio ; au-delà, relevée ici sans lecteur, sans texte, avec la note de la
+   * décision (T2c, D-SD-14 A).
    */
-  private syncOne(documentId: string, mode: SyncMode): ExternalChange | null {
+  private prepareReleve(documentId: string, mode: SyncMode): ReleveStaging | null {
     const details = this.details(documentId);
     if (!details) return null;
     const rows = this.versionRows(documentId);
     const latest = rows[rows.length - 1];
     if (!latest) return null;
     const workingPath = this.abs(details.working_path);
-    const check = this.checkFile(workingPath, latest, mode === 'automatic');
+    const check = this.checkFile(workingPath, this.copyReference(documentId, latest), mode === 'automatic');
     if (check === 'unreadable' && mode === 'refuse') {
       throw new PosError('INTERNAL', 'La copie de travail est présente mais n’a pas pu être relue (fichier verrouillé par l’éditeur, droits ?) : rien n’a été remplacé ni figé. Fermez-la ou rétablissez sa lecture, puis réessayez.', { path: workingPath });
     }
     if (check !== 'different') return null;
-    // Copie OneNote : relue par le lecteur asynchrone (gestionnaire du module) jusqu'à 16 Mio ; au-delà, relevée ici sans
-    // lecteur, sans texte, avec la note de la décision (T2c, D-SD-14 A), sur sa taille relevée puis sur les octets copiés.
     const isOne = extname(workingPath).toLowerCase() === '.one';
     const oneRefusal = () => new PosError('UNSUPPORTED', 'Cette copie OneNote a changé. Actualisez les documents pour la relire avant de créer une version ; la copie modifiée est conservée.');
     if (isOne && !oneBeyondReader(workingPath)) throw oneRefusal();
@@ -2218,38 +2412,75 @@ export class DocumentService {
     const copied = copyToNewFile(workingPath, temp, 'la modification n’a pas été enregistrée comme version et reste sur le disque', isOne ? { noFollow: true } : {});
     if (typeof copied !== 'object') {
       // Verrou posé entre le contrôle et la lecture (éditeur qui enregistre), copie disparue ou changée pendant la
-      // lecture : le relevé passe la copie, relevée une fois lisible (relecture docs-sha-suite : la boucle s'arrêtait sur
-      // elle et les suivantes n'étaient pas relevées).
+      // lecture : le relevé passe la copie, relevée une fois lisible.
       if (mode !== 'refuse') return null;
       throw new PosError('INTERNAL', 'La copie de travail modifiée n’a pas pu être lue (fichier encore verrouillé par l’éditeur ?). Réessayez après l’avoir fermée.', { path: workingPath });
     }
     const staged: StagedFile = { path: temp, ...copied };
-    const written: string[] = [];
     try {
       // Décision validée par les octets lus : une copie revenue au contenu de la dernière version ne crée pas de version.
       if (staged.sha256 === latest.sha256) {
         this.digests.delete(workingPath);
+        removeTemp(temp);
         return null;
       }
       // Copie OneNote revenue à 16 Mio au plus entre le relevé de sa taille et sa copie : elle relève du lecteur.
       if (isOne && staged.size <= MAX_ONE_INPUT_BYTES) throw oneRefusal();
       const text = isOne ? '' : this.textOf(workingPath);
       const note = isOne ? ONE_TOO_LARGE_NOTE : capacityNote(workingPath, staged.size);
-      return this.s.tx(() => {
+      return { documentId, staged, text, note };
+    } catch (e) {
+      removeTemp(temp);
+      throw e;
+    }
+  }
+
+  /**
+   * Enregistre la copie de travail modifiée hors application comme nouvelle version ; `null` si inchangée ou absente.
+   * Ce relevé crée une version (« Relire », « Vérifier les fichiers modifiés », retour dans l'application) ; `mode` dit
+   * lequel (`SyncMode`). Décision prise sur les octets relus, jamais sur une empreinte mémorisée, sauf en mode
+   * `automatic` (relevé d'un projet au retour dans l'application, que personne n'a demandé) : une copie dont l'identité
+   * complète n'a pas bougé depuis une lecture faite plus de `DIGEST_REUSE.recentChangeMs` après ses deux dates n'est pas
+   * relue (`reusableStamp`). Une modification manquée ainsi (dates remises à dessein) n'est que différée. Copie présente
+   * mais illisible (droits, verrou d'un éditeur) : passée par le relevé, refus en mode `refuse`. Aucune borne de taille
+   * (D-SD-5) : la copie est copiée en flux (`copyToNewFile`), jamais chargée en mémoire. Une opération « enregistrer une
+   * version » (`documents.recordVersion`), une seule transaction.
+   */
+  private syncOne(documentId: string, mode: SyncMode): ExternalChange | null {
+    const prep = this.prepareReleve(documentId, mode);
+    if (!prep) return null;
+    const written: string[] = [];
+    try {
+      return this.inOneInstant(() => {
         const c = this.docContext(documentId);
         // Un document archivé, supprimé ou d'un projet clôturé n'accepte pas de nouvelle version : signalé tel quel.
-        if (c.item.deletedAt || c.details?.archived_at || c.project.status !== 'active') return null;
-        const version = this.addFileVersion(c.item, details, staged, 'external', text, note, written);
-        this.digests.delete(workingPath);
-        this.record(c.project.id, DOCUMENT_ENTITY, c.item.id, 'external_change', `Modification hors application enregistrée comme version ${version}`, { ref: c.item.ref, version });
-        return { documentId, ref: c.item.ref, version };
+        if (c.item.deletedAt || !c.details || c.details.archived_at || c.project.status !== 'active') return null;
+        const plan = this.planFileVersion(c.item, c.details, prep.staged, 'external', prep.text, prep.note, this.nextVersion(documentId));
+        this.declareVersions(c.project.id, c.item.id, [plan]);
+        this.writeVersion(plan, c.details, written);
+        this.digests.delete(this.abs(c.details.working_path));
+        this.record(c.project.id, DOCUMENT_ENTITY, c.item.id, 'external_change', `Modification hors application enregistrée comme version ${plan.number}`, { ref: c.item.ref, version: plan.number });
+        return { documentId, ref: c.item.ref, version: plan.number };
       });
     } catch (e) {
       for (const f of written) removeQuietly(f);
       throw e;
     } finally {
-      removeTemp(temp);
+      removeTemp(prep.staged.path);
     }
+  }
+
+  /**
+   * Vrai si le relevé de ce projet doit créer une version pour ce document (même décision que `prepareReleve`, sans rien
+   * copier ni écrire) : le relevé d'un projet n'ouvre une opération que pour les documents modifiés (une opération par
+   * document, chacune rejouée sur les autres postes).
+   */
+  needsRelease(documentId: string, mode: SyncMode): boolean {
+    const details = this.details(documentId);
+    const rows = this.versionRows(documentId);
+    const latest = rows[rows.length - 1];
+    if (!details || !latest || details.archived_at) return false;
+    return this.checkFile(this.abs(details.working_path), this.copyReference(documentId, latest), mode === 'automatic') === 'different';
   }
 
   /**
@@ -2366,7 +2597,7 @@ export class DocumentService {
   syncPreparedOne(snapshot: OneExternalSnapshot, read: PreparedPieceContent): ExternalChange {
     const written: string[] = [];
     try {
-      return this.s.tx(() => {
+      return this.inOneInstant(() => {
         const c = this.docContext(snapshot.documentId);
         this.assertDocWritable(c);
         const rows = this.versionRows(snapshot.documentId), latest = rows[rows.length - 1];
@@ -2375,10 +2606,12 @@ export class DocumentService {
         const current = readOneCopy(path);
         if (sha256(current) !== snapshot.source.sha256 || read.sha256 !== snapshot.source.sha256) throw new PosError('CONFLICT', 'La copie OneNote a changé pendant sa lecture. Aucune version n’a été créée ; actualisez les documents.');
         const { content, text } = this.importedContent(path, read);
-        const version = this.addFileVersion(c.item, c.details, content, 'external', text, read.note, written);
+        const plan = this.planFileVersion(c.item, c.details, content, 'external', text, read.note, this.nextVersion(c.item.id));
+        this.declareVersions(c.project.id, c.item.id, [plan]);
+        this.writeVersion(plan, c.details, written);
         this.digests.delete(path);
-        this.record(c.project.id, DOCUMENT_ENTITY, c.item.id, 'external_change', `Modification hors application enregistrée comme version ${version}`, { ref: c.item.ref, version });
-        return { documentId: c.item.id, ref: c.item.ref, version };
+        this.record(c.project.id, DOCUMENT_ENTITY, c.item.id, 'external_change', `Modification hors application enregistrée comme version ${plan.number}`, { ref: c.item.ref, version: plan.number });
+        return { documentId: c.item.id, ref: c.item.ref, version: plan.number };
       });
     } catch (e) {
       for (const path of written) removeQuietly(path);
@@ -2418,13 +2651,21 @@ export class DocumentService {
       // Document figé : consultation de la dernière version, en lecture seule.
       return this.pathToOpen(documentId, rows[rows.length - 1]!.id);
     }
+    const latest = rows[rows.length - 1]!;
     if (!existsSync(path)) {
       // Copie de travail supprimée hors application : recréée depuis la dernière version (aucune donnée perdue), sur ses
       // octets relus et contrôlés. Des octets altérés recopiés ici deviendraient, au relevé suivant, une version « hors
       // application » en règle.
-      const latest = rows[rows.length - 1]!;
       this.restoreWorkingCopy(latest, path, 'la copie de travail n’en est pas recréée');
       this.digests.delete(path);
+    } else {
+      // Version arrivée d'un autre poste (§3.4) : copie **intacte** (octets de sa base) rafraîchie à l'ouverture ; copie
+      // **modifiée** gardée telle quelle (son relevé créera une version de base antérieure, jamais une fausse version).
+      const base = this.baseOf(documentId);
+      if (base && base.versionId !== latest.id && this.checkFile(path, base, false) === 'same') {
+        this.restoreWorkingCopy(latest, path, 'la copie de travail n’en est pas rafraîchie');
+        this.digests.delete(path);
+      }
     }
     return { path, readOnly: false };
   }
@@ -2453,6 +2694,201 @@ export class DocumentService {
     return hits;
   }
 
+  /* ------------------------------------------------------------ Rejeu des opérations « enregistrer » (rejeu seul) */
+
+  /**
+   * Rejeu de `documents.recordCreation` : écrit l'objet du noyau (identifiant imposé), ses compléments puis ses versions,
+   * sans rien régénérer. Chemins dérivés ici de champs validés, jamais reçus ; le fichier de chaque version arrive par
+   * le magasin des contenus (passe de réception de `sync`). `texts` : textes de recherche recalculés par le gestionnaire
+   * pour les versions dont le texte n'a pas voyagé (> 1 Mio).
+   */
+  recordCreation(p: RecordCreationParams, texts: ReadonlyMap<string, string> = new Map()): { documentId: string } {
+    const authoritative = this.s.callInfo().replaySource !== 'received';
+    return this.s.tx(() => {
+      const project = this.s.projects.get(p.projectId);
+      if (authoritative && project.status !== 'active') throw new PosError('CONFLICT', `Le projet « ${project.name} » a été clôturé avant votre document ; votre fichier est conservé.`);
+      if (authoritative) this.s.projects.assertWritable(project);
+      const type = this.documentType(this.s.projects.methodOf(project), p.typeKey);
+      const templateId = p.templateId && this.s.db.get('SELECT 1 AS x FROM document_templates WHERE id = ?', p.templateId) ? p.templateId : null;
+      const item = this.createDocumentItem(project, type, p.title, p.fields, templateId, '', p.origin, p.workingName);
+      if (item.id !== p.documentId) throw new PosError('CONFLICT', 'Rejeu divergent : le document créé n’a pas l’identifiant de l’original. Rien n’a été appliqué.', { documentId: p.documentId });
+      const details = this.details(item.id)!;
+      this.writeRecordedVersions(project, item, details, p.versions, p.fileRefs, texts, true);
+      return { documentId: item.id };
+    });
+  }
+
+  /**
+   * Rejeu de `documents.recordVersion` : versions (relevé éventuel puis nouvelle version) d'un document existant, puis son
+   * archivage si demandé. Au point (et seulement là : un poste qui reçoit une opération acceptée n'y refait pas les contrôles),
+   * la version concurrente est **refusée** (jamais écrasée) : `baseVersionId` doit être la dernière version connue, le
+   * document ne doit être ni supprimé, ni archivé, ni d'un projet clôturé. Le refus nomme l'auteur de la version arrivée
+   * avant et son numéro ; le fichier de l'auteur est conservé dans son dossier de récupération.
+   */
+  recordVersion(p: RecordVersionParams, texts: ReadonlyMap<string, string> = new Map()): { documentId: string; versionIds: string[] } {
+    const authoritative = this.s.callInfo().replaySource !== 'received';
+    const cleanup: string[] = [];
+    const out = this.s.tx(() => {
+      const c = this.docContext(p.documentId);
+      if (c.item.projectId !== p.projectId) throw new PosError('VALIDATION', 'Ce document n’appartient pas au projet indiqué.');
+      const rows = this.versionRows(p.documentId);
+      const latest = rows[rows.length - 1];
+      if (p.versions.length > 0) {
+        if (authoritative) this.assertRecordable(c, rows, p);
+        // Poste dont la copie de travail est antérieure à la base (document d'avant la mise à jour) : la copie vient de la
+        // dernière version connue, jamais d'une version qui arrive.
+        if (latest && !this.s.db.get('SELECT 1 AS x FROM document_working_copies WHERE document_id = ?', p.documentId)) this.setBase(p.documentId, latest);
+      }
+      let details = c.details;
+      if (!details && p.versions.length > 0) {
+        // Document créé hors du module, géré à la première génération (compléments absents ici).
+        const first = p.versions[0]!;
+        const working = /^v\d+-(.+)$/.exec(first.fileName)?.[1];
+        if (!working) throw new PosError('VALIDATION', 'Nom de fichier de version invalide.');
+        const template = first.templateVersionId ? this.s.db.get<{ template_id: string }>('SELECT template_id FROM document_template_versions WHERE id = ?', first.templateVersionId) : undefined;
+        this.s.db.run(
+          `INSERT INTO document_details (document_id, project_id, template_id, working_path, archived_at, archived_by, created_at, created_by) VALUES (?, ?, ?, ?, NULL, NULL, ?, ?)`,
+          c.item.id, c.project.id, template?.template_id ?? null, `files/documents/${c.item.id}/${working}`, this.s.now(), this.s.actor.name,
+        );
+        details = this.details(c.item.id);
+      }
+      if (!details) throw new PosError('VALIDATION', 'Ce document n’a pas encore de fichier géré.');
+      // Opération acceptée par le point (reçue) : ses versions font foi. Une version de ce poste que le point n'a pas
+      // retenue (même numéro, refusée ou pas encore envoyée) cède la place, son travail est gardé (§3.5).
+      if (!authoritative && p.versions[0]) this.displaceLocalVersions(c.project, c.item, details, p.versions[0].number, new Set(p.versions.map((v) => v.versionId)), cleanup);
+      this.writeRecordedVersions(c.project, c.item, details, p.versions, p.fileRefs, texts, false);
+      if (p.archived !== undefined && (details.archived_at !== null) !== p.archived) {
+        this.s.db.run('UPDATE document_details SET archived_at = ?, archived_by = ? WHERE document_id = ?', p.archived ? this.s.now() : null, p.archived ? this.s.actor.name : null, c.item.id);
+        this.record(c.project.id, DOCUMENT_ENTITY, c.item.id, p.archived ? 'archived' : 'unarchived', p.archived ? 'Document archivé (versions conservées)' : 'Document désarchivé', { ref: c.item.ref });
+      }
+      return { documentId: c.item.id, versionIds: p.versions.map((v) => v.versionId) };
+    });
+    for (const f of cleanup) removeQuietly(f);
+    return out;
+  }
+
+  /**
+   * Version concurrente de ce poste, **jamais retenue par le point** : elle cède la place à la version du point de même
+   * numéro (les versions du point font foi, même ordre partout). Rien n'est perdu : le fichier de chaque version cédée est
+   * gardé dans `files/documents/<document>/recovered/` (non servi, propre au poste) et la copie de travail — qui en
+   * portait le contenu — reste telle quelle, désormais **modifiée** par rapport à sa base (la version qui précède) : son
+   * enregistrement (« Enregistrer comme nouvelle version ») crée la version suivante, sans nouveau dépôt (le contenu est
+   * déjà au point). Les versions sont immuables : seul ce chemin lève, le temps de la transaction, le déclencheur
+   * d'interdiction de suppression, pour des lignes que le point n'a jamais acceptées. Fichiers d'origine retirés par
+   * l'appelant après la validation (`cleanup`).
+   */
+  private displaceLocalVersions(project: Project, item: Item, details: DetailsRow, fromNumber: number, keepIds: ReadonlySet<string>, cleanup: string[]): void {
+    const displaced = this.s.db.all<VersionRow>('SELECT * FROM document_versions WHERE document_id = ? AND version >= ? ORDER BY version', item.id, fromNumber).filter((r) => !keepIds.has(r.id));
+    if (displaced.length === 0) return;
+    for (const r of displaced) {
+      const from = this.abs(r.relative_path);
+      if (!existsSync(from)) continue;
+      const to = this.absWrite(`files/documents/${item.id}/recovered/${r.file_name}`);
+      mkdirSync(dirname(to), { recursive: true });
+      if (!existsSync(to)) {
+        copyFileSync(from, to);
+        makeWritable(to);
+      }
+      cleanup.push(from);
+    }
+    this.s.db.exec('DROP TRIGGER document_versions_no_delete');
+    for (const r of displaced) this.s.db.run('DELETE FROM document_versions WHERE id = ?', r.id);
+    this.s.db.exec(`CREATE TRIGGER document_versions_no_delete BEFORE DELETE ON document_versions
+      BEGIN SELECT RAISE(ABORT, 'IMMUTABLE: version de document'); END;`);
+    const base = this.s.db.get<{ base_version_id: string }>('SELECT base_version_id FROM document_working_copies WHERE document_id = ?', item.id);
+    if (base && displaced.some((r) => r.id === base.base_version_id)) {
+      // La copie de travail venait d'une version cédée : sa base est la version qui précède.
+      const previous = this.versionRows(item.id).pop();
+      if (previous) this.setBase(item.id, previous);
+      else this.s.db.run('DELETE FROM document_working_copies WHERE document_id = ?', item.id);
+    }
+    this.digests.delete(this.abs(details.working_path));
+    const numbers = displaced.map((r) => Number(r.version));
+    this.record(
+      project.id,
+      DOCUMENT_ENTITY,
+      item.id,
+      'version_displaced',
+      `Votre version ${numbers.join(', ')} n’a pas été retenue : une autre version est arrivée avant la vôtre. Votre fichier est conservé (copie de travail et dossier « recovered » du document) : enregistrez-le comme nouvelle version.`,
+      { ref: item.ref, versions: numbers },
+    );
+  }
+
+  /** Contrôles du point avant d'accepter des versions (voir `recordVersion`) : refus `CONFLICT`, message en français clair. */
+  private assertRecordable(c: { item: Item; project: Project; details: DetailsRow | undefined }, rows: VersionRow[], p: RecordVersionParams): void {
+    const kept = 'votre fichier est conservé.';
+    if (c.item.deletedAt) throw new PosError('CONFLICT', `Ce document a été supprimé avant votre version ; ${kept}`, { documentId: p.documentId });
+    if (c.details?.archived_at) {
+      const by = c.details.archived_by ? ` par ${c.details.archived_by}` : '';
+      throw new PosError('CONFLICT', `Ce document a été archivé${by} avant votre version ; ${kept}`, { documentId: p.documentId });
+    }
+    if (c.project.status !== 'active') throw new PosError('CONFLICT', `Le projet « ${c.project.name} » a été clôturé avant votre version ; ${kept}`, { documentId: p.documentId });
+    const latest = rows[rows.length - 1];
+    if ((latest?.id ?? null) !== p.baseVersionId) {
+      const base = rows.find((r) => r.id === p.baseVersionId);
+      const ahead = rows.find((r) => Number(r.version) > Number(base?.version ?? 0)) ?? latest;
+      const who = ahead?.created_by ? ahead.created_by : 'Un autre membre';
+      throw new PosError('CONFLICT', `${who} a ajouté la version ${ahead ? Number(ahead.version) : 1} avant vous ; ${kept}`, { documentId: p.documentId, baseVersionId: p.baseVersionId, latestVersionId: latest?.id ?? null });
+    }
+    const first = Number(latest?.version ?? 0) + 1;
+    p.versions.forEach((v, i) => {
+      if (v.number !== first + i) throw new PosError('CONFLICT', `Numéro de version inattendu (${v.number} au lieu de ${first + i}) ; ${kept}`, { documentId: p.documentId });
+    });
+  }
+
+  /**
+   * Lignes des versions reçues (création : `creating`). Identifiants pris par `newEntityId()` dans l'ordre de l'original
+   * (imposés au rejeu, C2) ; chemin dérivé de `documentId`, du numéro et du nom de la copie de travail, jamais reçu ; la
+   * ligne est écrite avant l'arrivée du fichier, que la synchronisation pose ensuite (« jamais un rejeu sans le contenu »
+   * est tenu avant le rejeu par le magasin des contenus). Un modèle ou une version de modèle inconnu de ce poste (les
+   * modèles ne sont pas encore répliqués, DOC-2) laisse le lien vide.
+   */
+  private writeRecordedVersions(project: Project, item: Item, details: DetailsRow, versions: readonly RecordedVersion[], fileRefs: readonly FileRef[], texts: ReadonlyMap<string, string>, creating: boolean): void {
+    const working = basename(details.working_path);
+    const def = this.s.projects.methodOf(project);
+    for (const v of versions) {
+      if (v.fileName !== `v${v.number}-${working}`) throw new PosError('VALIDATION', 'Nom de fichier de version invalide : il ne correspond pas à la copie de travail du document.', { versionId: v.versionId });
+      const id = this.s.newEntityId();
+      if (id !== v.versionId) throw new PosError('CONFLICT', 'Rejeu divergent : la version créée n’a pas l’identifiant de l’original. Rien n’a été appliqué.', { versionId: v.versionId });
+      const ref = v.contentIndex !== undefined ? fileRefs[v.contentIndex] : undefined;
+      if (ref && ref.fileName !== v.fileName) throw new PosError('VALIDATION', 'Le contenu désigné ne correspond pas au fichier de la version.', { versionId: v.versionId });
+      const stored = ref ? { size: ref.size, sha256: ref.sha256 } : v.withoutContent ? { size: v.withoutContent.size, sha256: v.withoutContent.sha256 } : null;
+      if (!stored) throw new PosError('VALIDATION', 'Version sans contenu ni mention « sans contenu ».', { versionId: v.versionId });
+      const tv = v.templateVersionId ? this.s.db.get<{ template_id: string }>('SELECT template_id FROM document_template_versions WHERE id = ?', v.templateVersionId) : undefined;
+      const rowsBefore = this.versionRows(item.id);
+      this.insertVersion({
+        id,
+        documentId: item.id,
+        version: v.number,
+        source: v.source,
+        fileName: v.fileName,
+        relativePath: `files/documents/${item.id}/versions/${v.fileName}`,
+        stored,
+        templateVersionId: tv ? v.templateVersionId ?? null : null,
+        bindings: (v.bindings as Binding[] | null | undefined) ?? null,
+        referenceValues: (v.referenceValues as ReferenceValues | null | undefined) ?? null,
+        report: (v.report as GenerationReport | null | undefined) ?? null,
+        text: v.text ?? texts.get(id) ?? '',
+        state: v.stateAtCreation ?? null,
+        note: v.note ?? null,
+        projectId: details.project_id,
+      });
+      if (v.source === 'generated') {
+        if (tv && details.template_id !== tv.template_id) this.s.db.run('UPDATE document_details SET template_id = ? WHERE document_id = ?', tv.template_id, item.id);
+        this.record(project.id, DOCUMENT_ENTITY, item.id, 'generated', `Version ${v.number} générée depuis un modèle`, { ref: item.ref, version: v.number });
+        if (!creating && this.lastValidatedVersion(item, def, rowsBefore) !== null && stateCategory(def, item.typeKey, item.state) === 'done') {
+          this.record(project.id, DOCUMENT_ENTITY, item.id, 'new_version_after_validation', `Nouvelle version ${v.number} créée alors que le document est dans un état terminé : la version validée reste consultable`, { version: v.number });
+        }
+      } else if (v.source === 'external') {
+        this.record(project.id, DOCUMENT_ENTITY, item.id, 'external_change', `Modification hors application enregistrée comme version ${v.number}`, { ref: item.ref, version: v.number });
+      } else if (creating) {
+        this.record(project.id, DOCUMENT_ENTITY, item.id, 'imported', 'Document importé (version 1)', { ref: item.ref });
+      } else {
+        this.record(project.id, DOCUMENT_ENTITY, item.id, 'version_imported', `Version ${v.number} importée`, { ref: item.ref, version: v.number });
+      }
+    }
+  }
+
   /**
    * Archivage (gel du document) : une modification de la copie de travail non encore relevée est d'abord enregistrée
    * comme version, sur ses octets relus ; copie présente mais illisible : archivage refusé. Copie OneNote : non relue ici,
@@ -2461,25 +2897,37 @@ export class DocumentService {
    * encore (point ouvert). Limite : une modification OneNote non relevée reste sur le disque, hors des versions.
    */
   setArchived(documentId: string, archived: boolean): DocumentDetail {
+    let releve: ReleveStaging | null = null;
     if (archived) {
       const c = this.docContext(documentId);
       this.s.projects.assertWritable(c.project);
-      if (c.details && !c.details.archived_at && extname(c.details.working_path).toLowerCase() !== '.one') this.syncOne(documentId, 'refuse');
+      if (c.details && !c.details.archived_at && extname(c.details.working_path).toLowerCase() !== '.one') releve = this.prepareReleve(documentId, 'refuse');
     }
-    this.s.tx(() => {
-      const c = this.docContext(documentId);
-      this.s.projects.assertWritable(c.project);
-      if (!c.details) {
-        throw new PosError('VALIDATION', 'Ce document n’a pas encore de fichier géré : rien à archiver.');
-      }
-      if ((c.details.archived_at !== null) === archived) return;
-      this.s.db.run('UPDATE document_details SET archived_at = ?, archived_by = ? WHERE document_id = ?', archived ? this.s.now() : null, archived ? this.s.actor.name : null, c.item.id);
-      this.record(c.project.id, DOCUMENT_ENTITY, c.item.id, archived ? 'archived' : 'unarchived', archived ? 'Document archivé (versions conservées)' : 'Document désarchivé', { ref: c.item.ref });
-    });
+    const written: string[] = [];
+    try {
+      this.inOneInstant(() => {
+        const c = this.docContext(documentId);
+        this.s.projects.assertWritable(c.project);
+        if (!c.details) {
+          throw new PosError('VALIDATION', 'Ce document n’a pas encore de fichier géré : rien à archiver.');
+        }
+        if ((c.details.archived_at !== null) === archived) return;
+        // Relevé éventuel de la copie modifiée, puis archivage : une seule opération « enregistrer une version ».
+        const plans: VersionPlan[] = releve ? [this.planFileVersion(c.item, c.details, releve.staged, 'external', releve.text, releve.note, this.nextVersion(c.item.id))] : [];
+        this.declareVersions(c.project.id, c.item.id, plans, archived);
+        for (const plan of plans) this.writeVersion(plan, c.details, written);
+        if (plans[0]) this.record(c.project.id, DOCUMENT_ENTITY, c.item.id, 'external_change', `Modification hors application enregistrée comme version ${plans[0].number}`, { ref: c.item.ref, version: plans[0].number });
+        this.s.db.run('UPDATE document_details SET archived_at = ?, archived_by = ? WHERE document_id = ?', archived ? this.s.now() : null, archived ? this.s.actor.name : null, c.item.id);
+        this.record(c.project.id, DOCUMENT_ENTITY, c.item.id, archived ? 'archived' : 'unarchived', archived ? 'Document archivé (versions conservées)' : 'Document désarchivé', { ref: c.item.ref });
+      });
+    } catch (e) {
+      for (const f of written) removeQuietly(f);
+      throw e;
+    } finally {
+      if (releve) removeTemp(releve.staged.path);
+    }
     return this.get(documentId);
   }
-
-  /* ============================================================ Divergences (UC-28) */
 
   divergences(documentId: string, versionId?: string): DivergenceReport {
     return this.divergenceReport(documentId, versionId).report;

@@ -32,7 +32,7 @@ import { PosError } from '../../../core/contracts/errors';
 import { quoteIdent, SqliteDb } from '../../db/sqlite';
 import { isUnderContentsDir, workspacePaths } from '../../workspace/layout';
 import { checkTableScopes, linkServedWithEnd, objectFileDirsOf, rowVerdict, scopedTables, type ScopeView, type ViaCache } from './scopes';
-import { designatedContents, nullStationColumns, objectFileOwners, objectFileStrays, pruneObjectFileStrays, pruneUndesignatedContents, rmWithRetryAsync, type ObjectFileKeep } from './station';
+import { designatedContents, nullStationColumns, objectFileOwners, objectFileStrays, pruneObjectFileStrays, pruneUndesignatedContents, rmWithRetryAsync, withServedSubdirs, type ObjectFileKeep } from './station';
 import { linkEndFingerprint } from './link-ends';
 import type { BackendModule, ManagedFilesDeclaration } from '../types';
 
@@ -98,7 +98,7 @@ export async function reduceToScope(directory: string, modules: readonly Backend
   const scoped = scopedTables(modules);
   const managed = managedFilesByTable(modules);
   // Déclarations des dossiers d'objets contrôlées avant tout retrait : incohérentes, l'état n'est pas servi.
-  const objectDirs = objectFileDirsOf(modules);
+  const objectDirs = withServedSubdirs(objectFileDirsOf(modules), modules);
   const out: ScopeRemoval = { tables: {}, eventRanges: [], originOnly: [], noAccount: 0, contents: 0, files: 0, objectFiles: 0, linkEnds: [] };
   const paths = workspacePaths(directory);
   const db = new SqliteDb(paths.db);
