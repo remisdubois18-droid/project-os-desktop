@@ -1,9 +1,8 @@
 /**
  * Registre des envois (`RunLedger`, fiche `assistants-projet-admin` v8, tranche T0) : extraction de l'échec de `run()`
  * en `recordFailedRun`, passerelle de connexion pour le moteur des questions (T1, T2 : connexion, requête avec la clé
- * liée à l'adresse, envoi, relecture, épuration), traces des demandes jamais listées par `providers.runs`, et bouchons
- * `UNSUPPORTED` de `providers.askPreview`, `providers.ask`, `providers.askRuns` (rien de lu, d'écrit ni d'envoyé ; depuis
- * T1b, seul l'assistant Administration reste un bouchon).
+ * liée à l'adresse, envoi, relecture, épuration), traces des demandes jamais listées par `providers.runs`, et refus
+ * d'accord de `providers.askPreview` et `providers.ask` (rien de lu, d'écrit ni d'envoyé ; plus aucun bouchon depuis T2).
  * Tranche T0p : épuration du texte gardé quand l'erreur n'en a pas de distinct (`kept` = `message`), refus du registre
  * avant toute requête (connexion de transcription, réglage incomplet, adresse refusée, clé absente du coffre) et
  * lectures du coffre comptées (`connection` aucune, `chatRequest` une). Tranche T3 : contrôle d'origine dans `send`
@@ -16,7 +15,6 @@ import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
-import { ASK_UNAVAILABLE } from '../../src/backend/modules/providers/ask-service';
 import type { FailedRunBase, ProviderService, RunLedger } from '../../src/backend/modules/providers/service';
 import { PosError } from '../../src/core/contracts/errors';
 import { AssistantError } from '../../src/core/providers';
@@ -441,20 +439,20 @@ describe('refus du registre avant toute requête (tranche T0p)', () => {
   });
 });
 
-describe('bouchon de l’assistant Administration (T0) et refus d’accord du Projet (T1b)', () => {
-  it('Administration : UNSUPPORTED avec le message fixe ; Projet sans accord nommé : refus d’accord ; aucune requête, aucune trace ni historique', async () => {
+describe('refus d’accord des assistants Administration (T2) et Projet (T1b)', () => {
+  it('Administration et Projet sans accord nommé : refus d’accord ; aucune requête, aucune trace ni historique', async () => {
     const c = await connection();
     const db = app.requireSession().db;
     const count = () => [db.get<{ n: number }>('SELECT COUNT(*) AS n FROM provider_runs')!.n, db.get<{ n: number }>('SELECT COUNT(*) AS n FROM events')!.n];
     const before = count();
     const project = { configId: c.id, assistant: 'project' as const, task: 'project.question' as const, projectId, perimeter: { typeKeys: ['action'] }, question: 'Quelles actions bloquent ?' };
     const admin = { configId: c.id, assistant: 'administration' as const, task: 'admin.question' as const, question: 'Quels états ?' };
-    // Administration (tranche T2 à venir) : bouchon inchangé.
-    const stubs: [string, Promise<unknown>][] = [
+    // Administration (T2, plus de bouchon) : l'accord ancien ne nomme pas l'assistant, refus avant réseau.
+    const refused: [string, Promise<unknown>][] = [
       ['askPreview administration', app.call('providers.askPreview', admin)],
       ['ask administration', app.call('providers.ask', { ...admin, fingerprint: 'f'.repeat(64) })],
     ];
-    for (const [label, p] of stubs) await expect(p, label).rejects.toMatchObject({ code: 'UNSUPPORTED', message: ASK_UNAVAILABLE });
+    for (const [label, p] of refused) await expect(p, label).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('ne couvre pas cette demande') });
     // Projet (T1b) : la connexion de l'essai n'a que l'accord ancien (« Réunion — actions ») : refus d'accord avant réseau.
     await expect(app.call('providers.askPreview', project)).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('ne couvre pas cette demande') });
     await expect(app.call('providers.ask', { ...project, fingerprint: 'f'.repeat(64) })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('ne couvre pas cette demande') });
@@ -463,7 +461,7 @@ describe('bouchon de l’assistant Administration (T0) et refus d’accord du Pr
     expect(await app.call('providers.askRuns', { projectId })).toEqual([]);
     expect(chats).toBe(0);
     expect(count()).toEqual(before);
-    // Paramètres invalides : refusés par le contrat avant le bouchon.
+    // Paramètres invalides : refusés par le contrat avant le moteur.
     await expect(app.call('providers.askPreview', { ...admin, projectId } as never)).rejects.toMatchObject({ code: 'VALIDATION' });
     const catalog = await app.call('providers.catalog');
     expect(catalog.askAssistants.map((a) => a.kind)).toEqual(['project', 'administration']);
