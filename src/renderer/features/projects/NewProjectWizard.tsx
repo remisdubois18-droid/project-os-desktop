@@ -5,7 +5,7 @@
  */
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { FieldValue, MethodVersionRecord, MethodVersionSummary } from '../../../core/contracts/entities';
-import type { MethodDefinition, StarterItemDef } from '../../../core/contracts/method';
+import type { FieldDef, MethodDefinition, StarterItemDef } from '../../../core/contracts/method';
 import { starterCheckedByDefault, starterFieldsToAsk, starterItems, starterRequest } from '../../../core/studio/starter-items';
 import { applyFormulas } from '../../../core/domain/expressions';
 import { initialFieldValues, isEmpty, missingRequired } from '../../../core/domain/fields';
@@ -31,6 +31,30 @@ export function requiredFieldsSentence(record: MethodVersionRecord | undefined):
   if (!record) return null;
   const required = record.definition.projectFields.filter((f) => f.required).map((f) => f.label);
   return required.length === 0 ? 'Seul le nom du projet est obligatoire.' : `Champs obligatoires : ${['Nom du projet', ...required].join(', ')}.`;
+}
+
+/**
+ * Champ de la fiche projet à la création. Un champ « Référence à un élément » ne peut rien proposer : le projet n'a
+ * encore aucun élément. Il est donc expliqué plutôt que montré comme un menu vide (CORR-UC07-REFERENCE).
+ */
+export function WizardProjectField({ def, value, onChange, error }: { def: FieldDef; value: FieldValue | undefined; onChange: (v: FieldValue) => void; error?: string | undefined }) {
+  const id = `np-f-${def.key}`;
+  if (def.type === 'reference') {
+    return (
+      <FormField label={def.label} htmlFor={id} required={def.required} hint={def.description} error={error}>
+        <p id={id} className="muted">
+          À renseigner après la création, dans la fiche du projet.
+          {def.required &&
+            ' Ce champ est obligatoire dans cette méthode : il ne peut pas être rempli ici, donc le projet ne peut pas être créé avec elle. Choisissez une autre méthode ou demandez à son auteur de rendre ce champ facultatif.'}
+        </p>
+      </FormField>
+    );
+  }
+  return (
+    <FormField label={def.label} htmlFor={id} required={def.required} hint={def.description} error={error}>
+      <FieldInput def={def} id={id} value={value} onChange={onChange} />
+    </FormField>
+  );
 }
 
 function MethodSummary({ record }: { record: MethodVersionRecord | undefined }) {
@@ -418,9 +442,7 @@ export function NewProjectWizard({ onClose, onCreated }: { onClose: () => void; 
             <textarea id="np-desc" rows={2} value={description} onChange={(e) => setDescription(e.target.value)} />
           </FormField>
           {record.data?.definition.projectFields.map((f) => (
-            <FormField key={f.key} label={f.label} htmlFor={`np-f-${f.key}`} required={f.required} hint={f.description} error={fieldIssues.get(`fields.${f.key}`)}>
-              <FieldInput def={f} id={`np-f-${f.key}`} value={fields[f.key]} onChange={(v) => setFields({ ...fields, [f.key]: v })} />
-            </FormField>
+            <WizardProjectField key={f.key} def={f} value={fields[f.key]} onChange={(v) => setFields({ ...fields, [f.key]: v })} error={fieldIssues.get(`fields.${f.key}`)} />
           ))}
           <button type="button" className="disclosure" aria-expanded={advanced} onClick={() => setAdvanced(!advanced)}>
             {advanced ? '▾' : '▸'} Paramètres avancés
