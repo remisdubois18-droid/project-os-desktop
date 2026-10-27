@@ -29,10 +29,18 @@ Preuve : essais rouges d'abord ; `npm run typecheck` des deux projets ; lint des
 ## Journal
 
 2026-10-27 — Fiche écrite par ORCH (moment A/B) d'après la conception CONC-UC36 et le retour de C1.
+2026-10-27 — Départ vérifié : `claude/uc36-c2-ecrans` = `claude/scr-integration` = `f81c718aea5815257c5e89898ba160c72dbf7271`.
+2026-10-27 — Essais web `tests/unit-web/code-defaut.test.ts` et `code-defaut-rejoindre.test.ts` écrits d'abord : rouges (modules absents), puis verts (32 essais ; 2 essais ajoutés en cours pour l'état du code indéterminé, rouges puis verts).
+2026-10-27 — Écrans : `access/code-defaut.ts` + `CodeDefaut.tsx` (passage en équipe avec code ou dérogation, dialogue de retrait au texte exact, bandeau « Sans code », invite de rattrapage, remise), `team-setup/join-finish.ts` + `JoinFinish.tsx` (étape finale de Rejoindre), `MembersPage.tsx` (case « Exiger un code » remplacée), `WorkspaceLayout.tsx` (deux composants de bandeau/invite).
+2026-10-27 — e2e : `access.spec.ts`, `access-code.spec.ts`, `team-setup.spec.ts` adaptés, `code-defaut-rattrapage.spec.ts` nouveau ; verts après `node scripts/build.mjs` : passe 1 (4 fichiers) 4/4 ; passe 2 : 3/4, `team-setup` rouge une fois (`toBeVisible` en échec, 40 s, ligne non relevée) ; non reproduit ensuite (`team-setup` seul : 5 passes sur 5 ; 4 fichiers ensemble : 4/4). Cause non établie.
 
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+1. **e2e hors fichiers attribués qui passent encore par l'ancien dialogue « Passer en équipe » sans code** (C3) : `access-consequences`, `access-consequences-reach`, `copie-partielle`, `hosting`, `meetings-invite`, `partage-projet` (2 passages), `recordings-shares`, `stu-bibliotheque`, `sync` (`grep -n "name: 'Passer en équipe'" tests/e2e/*.spec.ts`). Avec un coffre utilisable, le bouton exige maintenant « Code de votre compte » + « Confirmer le code » ; sans coffre (Linux), le bouton n'existe plus : « Passer sans code, en connaissance de cause… » + case + « Passer en équipe sans code » (dérogation tracée). Non relancés ici (non attribués) ; ils sont à adapter comme `access.spec.ts` (code posé) ou `team-setup.spec.ts` (dérogation).
+2. **Journal : libellé d'action identique pour le retrait et la remise** (`access.station_policy_set` s'affiche « Exigence de code à la sélection réglée » dans les deux cas ; seul « Détail » dit « retirée » ou « remise »). Hors fichiers attribués (libellés du Journal) : à distinguer si on le veut dans la liste.
+3. **Bandeau global « Coffre applicatif verrouillé » non rafraîchi** après un déverrouillage par le pont (constaté sur les captures du e2e de rattrapage, alors que le code a bien été posé ensuite) : composant du coffre, hors périmètre.
+4. **Noyau (C1)** : `access.enableTeam` déroge seul quand le coffre est inutilisable (O4) ; l'écran vérifie donc le coffre **avant** l'appel, et défait le passage (`access.disableTeam`, tracé) si le noyau a dérogé alors qu'un code était voulu ou si le code n'a pas pu être posé. Un paramètre `secret` sur `access.enableTeam` rendrait l'atomicité réelle côté noyau (un seul appel, aucune trace de passage défait) : à envisager par le responsable du noyau.
+5. **C4 / D-F (reverrouillage, tâches en attente)** : coffre verrouillé au lancement, l'état du code du compte courant est indéterminé (`hasCode: null`) ; l'écran ne devine rien et relit l'état toutes les 2 s tant qu'il l'est (le rattrapage apparaît à l'ouverture du coffre). À reprendre dans C4 si l'ordre « coffre d'abord, code ensuite » est tranché autrement.
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 
