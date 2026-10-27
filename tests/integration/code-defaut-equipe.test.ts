@@ -43,6 +43,16 @@ async function err(p: Promise<unknown>): Promise<PosError> {
 }
 const codeOf = (e: PosError) => (e.details as { accountCode?: string } | undefined)?.accountCode;
 
+/**
+ * C5 (D-A, D-53) : l'administrateur ne choisit plus le code d'un autre compte et la première pose n'est plus libre sous
+ * l'exigence — la personne prend son compte par une invitation émise sur ce poste, puis on revient à l'administrateur.
+ */
+async function takeAccount(app: BackendApp, ownerId: string, ownerCode: string | null, accountId: string, code: string): Promise<void> {
+  const inv = (await app.call('access.issueInvitation', { accountId, ...(ownerCode ? { secret: ownerCode } : {}) })) as { invitation: string };
+  await app.call('access.claimAccount', { accountId, invitationSecret: inv.invitation, secret: code });
+  if (ownerCode) await app.call('access.selectAccount', { accountId: ownerId, secret: ownerCode });
+}
+
 /** Dérogation acquittée par l'administrateur `ownerId`, qui a posé son code `code`. */
 const WAIVER = { requireCode: false, acknowledged: true, reason: 'poste personnel, une seule personne' } as const;
 
@@ -56,12 +66,14 @@ describe('exigence dérivée du code en équipe (UC-36, D-50)', () => {
     const e = await err(app.call('access.selectAccount', { accountId: bob.id }));
     expect(codeOf(e)).toBe('setup-required');
     expect((await status(app)).currentAccount?.id).toBe(ownerId);
-    await app.call('access.setAccountCode', { accountId: bob.id, secret: 'code-bob' });
+    // Fin du « premier arrivé » (C5) : la première pose du code d'un autre compte est refusée, il se prend par invitation.
+    expect(codeOf(await err(app.call('access.setAccountCode', { accountId: bob.id, secret: 'code-bob' })))).toBe('invitation-required');
+    await takeAccount(app, ownerId, null, bob.id, 'code-bob');
     const sel = (await app.call('access.selectAccount', { accountId: bob.id, secret: 'code-bob' })) as AccessStatus;
     expect(sel.currentAccount?.id).toBe(bob.id);
     // Aucune ligne de réglage écrite par la règle calculée (aucune migration, aucune ligne ajoutée).
     const rows = app.currentSession!.db.all<{ key: string }>('SELECT key FROM access_station_settings');
-    expect(rows.map((r) => r.key).filter((k) => !k.startsWith('pin_required.'))).toEqual([]);
+    expect(rows.map((r) => r.key).filter((k) => !k.startsWith('pin_required.') && !k.startsWith('invite.'))).toEqual([]);
     // Dès que le compte courant a un code, il n'a plus à en définir un.
     expect((await status(app)).needsOwnCode).toBe(false);
   });
@@ -140,7 +152,7 @@ describe('dérogation : retrait de l’exigence en connaissance de cause (O6, O7
     const { app, ownerId } = await workspace();
     await app.call('access.setAccountCode', { accountId: ownerId, secret: 'code-admin' });
     const bob = await app.call('access.createAccount', { name: 'Bob' });
-    await app.call('access.setAccountCode', { accountId: bob.id, secret: 'code-bob' });
+    await takeAccount(app, ownerId, 'code-admin', bob.id, 'code-bob');
     // Mauvais code : refus tracé, rien n'est retiré.
     const bad = await err(app.call('access.setStationPolicy', { ...WAIVER, secret: 'faux-code' }));
     expect(codeOf(bad)).toBe('invalid');
@@ -179,7 +191,7 @@ describe('dérogation : retrait de l’exigence en connaissance de cause (O6, O7
     const { app, ownerId } = await workspace();
     await app.call('access.setAccountCode', { accountId: ownerId, secret: 'code-admin' });
     const bob = await app.call('access.createAccount', { name: 'Bob' });
-    await app.call('access.setAccountCode', { accountId: bob.id, secret: 'code-bob' });
+    await takeAccount(app, ownerId, 'code-admin', bob.id, 'code-bob');
     await app.call('access.selectAccount', { accountId: bob.id, secret: 'code-bob' });
     // Bob n'a aucun rôle : il ne peut pas retirer, même avec son code ; il peut en revanche renforcer.
     const e = await err(app.call('access.setStationPolicy', { ...WAIVER, secret: 'code-bob' }));
@@ -194,7 +206,9 @@ describe('dérogation : retrait de l’exigence en connaissance de cause (O6, O7
   it('un gestionnaire sans code sur un poste où d’autres comptes en ont : il doit d’abord définir le sien', async () => {
     const { app, ownerId } = await workspace();
     const bob = await app.call('access.createAccount', { name: 'Bob' });
-    await app.call('access.setAccountCode', { accountId: bob.id, secret: 'code-bob' });
+    await takeAccount(app, ownerId, null, bob.id, 'code-bob');
+    // Bob a pris son compte (il est le compte courant) : on rend le poste au gestionnaire sans code, comme à la reprise d'un poste.
+    app.currentSession!.db.run('UPDATE access_local_choices SET account_id = ?', ownerId);
     const e = await err(app.call('access.setStationPolicy', { ...WAIVER, secret: 'code-bob' }));
     expect(e.code).toBe('VALIDATION');
     expect(codeOf(e)).toBe('setup-required');
@@ -249,10 +263,12 @@ describe('code oublié, administrateurs sans code, journal', () => {
     const { app, ownerId } = await workspace();
     await app.call('access.setAccountCode', { accountId: ownerId, secret: 'code-admin' });
     const bob = await app.call('access.createAccount', { name: 'Bob' });
-    await app.call('access.setAccountCode', { accountId: bob.id, secret: 'code-bob' });
+    await takeAccount(app, ownerId, 'code-admin', bob.id, 'code-bob');
     await app.call('access.clearAccountCode', { accountId: bob.id });
     expect(codeOf(await err(app.call('access.selectAccount', { accountId: bob.id })))).toBe('setup-required');
-    await app.call('access.setAccountCode', { accountId: bob.id, secret: 'neuf-bob' });
+    // C5 (D-A) : l'administrateur ne fixe pas le nouveau code ; il invite, Bob choisit le sien.
+    expect(codeOf(await err(app.call('access.setAccountCode', { accountId: bob.id, secret: 'neuf-bob' })))).toBe('invitation-required');
+    await takeAccount(app, ownerId, 'code-admin', bob.id, 'neuf-bob');
     const sel = (await app.call('access.selectAccount', { accountId: bob.id, secret: 'neuf-bob' })) as AccessStatus;
     expect(sel.currentAccount?.id).toBe(bob.id);
     await app.call('access.selectAccount', { accountId: ownerId, secret: 'code-admin' });
@@ -261,16 +277,22 @@ describe('code oublié, administrateurs sans code, journal', () => {
     expect(JSON.stringify(events)).not.toContain('code-bob');
   });
 
-  it('jamais enfermer dehors : l’administrateur sans code reste en place et se rouvre en posant son code', async () => {
+  it('jamais enfermer dehors : un administrateur sans code qui change de compte ne revient pas sur sa seule parole — un autre gestionnaire l’invite', async () => {
     const { app, ownerId } = await workspace();
     const bob = await app.call('access.createAccount', { name: 'Bob' });
-    await app.call('access.setAccountCode', { accountId: bob.id, secret: 'code-bob' });
-    await app.call('access.selectAccount', { accountId: bob.id, secret: 'code-bob' });
-    // L'administrateur n'a jamais eu de code : il est invité (jamais refusé sans issue) et le pose.
+    await takeAccount(app, ownerId, null, bob.id, 'code-bob');
+    // Bob est le compte courant ; l'administrateur n'a jamais eu de code : plus de « premier arrivé » (C5), il faut une invitation.
     expect(codeOf(await err(app.call('access.selectAccount', { accountId: ownerId })))).toBe('setup-required');
-    await app.call('access.setAccountCode', { accountId: ownerId, secret: 'code-admin' });
-    const sel = (await app.call('access.selectAccount', { accountId: ownerId, secret: 'code-admin' })) as AccessStatus;
-    expect(sel.currentAccount?.id).toBe(ownerId);
+    expect(codeOf(await err(app.call('access.setAccountCode', { accountId: ownerId, secret: 'code-admin' })))).toBe('invitation-required');
+    // Issue : un autre compte qui gère les comptes (ici Bob, rôle d'administrateur) invite l'administrateur, qui choisit son code.
+    app.currentSession!.db.run('UPDATE access_local_choices SET account_id = ?', ownerId);
+    const roleId = (await app.call('access.assignments'))[0]!.roleId;
+    await app.call('access.assign', { accountId: bob.id, roleId, scope: { kind: 'workspace' } });
+    await app.call('access.selectAccount', { accountId: bob.id, secret: 'code-bob' });
+    const inv = (await app.call('access.issueInvitation', { accountId: ownerId, secret: 'code-bob' })) as { invitation: string };
+    const back = (await app.call('access.claimAccount', { accountId: ownerId, invitationSecret: inv.invitation, secret: 'code-admin' })) as AccessStatus;
+    expect(back.currentAccount?.id).toBe(ownerId);
+    expect(back.needsOwnCode).toBe(false);
   });
 
   it('le compte courant sans code continue de travailler (rattrapage non bloquant) et l’administration reste ouverte', async () => {

@@ -18,6 +18,7 @@ import { join, resolve } from 'node:path';
 import { buildSync } from 'esbuild';
 import { ensureTestVault, launch, sandbox, shot } from './app';
 import { launchAvecCoffre } from '../qualite/aides';
+import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 
 const BOOTSTRAP = 'jeton-amorcage-e2e-0123456789abcdef';
 const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
@@ -460,6 +461,16 @@ test('passer en équipe par l’assistant : sauvegarde, renvoi à « Membres et 
       await expect(finish).toContainText('Ce poste ne peut pas conserver de code');
       await shot(second.page, 'team-setup-join-sans-coffre');
       await ensureTestVault(second.page);
+      // C5 (D-G) : sans titulaire de jeton confirmé, la prise du compte exigerait un code d'invitation (qu'aucun compte de ce
+      // poste neuf ne peut émettre). Le coffre existe maintenant : le poste est inscrit avec le jeton de Bob, que le point confirme.
+      await second.page.evaluate(async (token) => {
+        const bridge = (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs;
+        const set = await bridge.invoke('sync.setToken', { token });
+        if (!set.ok) throw new Error(set.error.message);
+        const registered = await bridge.invoke('sync.register', { confirm: true });
+        if (!registered.ok) throw new Error(registered.error.message);
+      }, bobToken2);
+      await expect.poll(() => nodeState(second.page), { timeout: 30_000 }).toBe('registered');
       await finish.getByRole('button', { name: 'Vérifier à nouveau' }).click();
     }
     await finish.getByLabel('Nouveau code').fill('code-bob');

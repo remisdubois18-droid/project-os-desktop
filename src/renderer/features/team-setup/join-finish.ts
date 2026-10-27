@@ -8,7 +8,18 @@ import type { VaultStatusInfo } from '../../../core/contracts/api/vault';
 
 export const JOIN_FINISH_TITLE = 'Choisir mon compte et définir mon code';
 export const FORGOTTEN_CODE_JOIN =
-  'Code oublié ? Demandez à un administrateur de l’espace de le réinitialiser (Membres et rôles, onglet Comptes, « Code… »). Vous en définirez un nouveau.';
+  'Code oublié ? Demandez une nouvelle invitation à un administrateur de l’espace : il retire d’abord votre code puis vous remet une invitation (Membres et rôles, onglet Comptes, « Inviter… »). Vous choisirez alors un nouveau code.';
+
+/** Code personnel choisi à la prise du compte (première pose, D-D) : 6 caractères au moins. */
+export const JOIN_MIN_CODE = 6;
+
+/** Mise en forme du code d'invitation à la saisie (majuscules, groupes de quatre) ; aucun autre signe n'est corrigé. */
+export function formatInvitationTyped(raw: string): string {
+  return raw
+    .replace(/[\s-]+/g, '')
+    .toUpperCase()
+    .replace(/(.{4})(?=.)/g, '$1-');
+}
 
 /** Durée de validité du marqueur : une jonction qui date n'ouvre plus l'étape sur un autre espace. */
 const PENDING_MS = 10 * 60 * 1000;
