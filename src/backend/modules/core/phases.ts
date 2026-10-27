@@ -222,7 +222,12 @@ export class PhaseService {
         ],
         data: {
           roleKey: params.roleKey,
-          summary: person === null ? `Rôle « ${label} » : attribution retirée${before ? ` (${before.person})` : ''}` : `Rôle « ${label} » attribué à ${person}${before ? ` (au lieu de ${before.person})` : ''}`,
+          summary:
+            person === null
+              ? `Rôle « ${label} » : attribution retirée${before ? ` (${before.person})` : ''}`
+              : before?.person === person
+                ? `Rôle « ${label} » : compte associé à ${person} modifié` // seul le compte change : pas de « au lieu de » identique (QA-14)
+                : `Rôle « ${label} » attribué à ${person}${before ? ` (au lieu de ${before.person})` : ''}`,
         },
       });
     });
