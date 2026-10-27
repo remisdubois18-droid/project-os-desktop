@@ -360,6 +360,19 @@ const PIN_FAIL_CAP = 100;
 const PIN_KEY_PREFIX = 'access/pin.';
 /** Marqueur non secret, propre au poste : changer de coffre ne retire jamais une protection. */
 const PIN_REQUIRED_PREFIX = 'pin_required.';
+/** Dérogation du poste (UC-36, D-50) : JSON `{ accountId, accountName, at, reason }`, propre au poste, jamais un secret. */
+const CODE_WAIVER_KEY = 'code_waiver';
+const WAIVER_REASON_MAX = 500;
+
+/** Exigence de code dérivée de l'équipe : `by-team` (défaut produit) ou `off` (harnais d'essai seulement). */
+export type CodeRequirementMode = 'by-team' | 'off';
+
+interface CodeWaiver {
+  accountId: string;
+  accountName: string;
+  at: string;
+  reason: string;
+}
 
 interface AccountRow {
   id: string;
@@ -458,6 +471,13 @@ export class AccessService {
     private readonly s: WorkspaceSession,
     private secrets?: SecretStore,
   ) {}
+
+  private codeRequirementMode: CodeRequirementMode = 'by-team';
+
+  /** Option de construction du backend (`BackendAppOptions.codeRequirement`) : jamais exposée à l'API. */
+  setCodeRequirementMode(mode: CodeRequirementMode): void {
+    this.codeRequirementMode = mode;
+  }
 
   /**
    * La vue du coffre fournie après coup : `onSessionOpen` peut créer le service avant tout appel
@@ -803,6 +823,8 @@ export class AccessService {
         ? this.load().accounts.filter((a) => a.active).map((a) => ({ id: a.id, name: a.name, hasCode: pinIds === null ? null : pinIds.has(a.id) }))
         : [],
       requireCode: this.stationPolicy(),
+      codeRequirement: this.codeRequirement(),
+      needsOwnCode: this.needsOwnCode(current),
       canManage,
       limitNotice: LIMIT_NOTICE,
     };
@@ -2886,8 +2908,14 @@ export class AccessService {
         changes: [{ field: 'team', before: false, after: true }],
         data: { summary: `Espace passé en équipe : refus par défaut appliqué ; « ${name} » est le premier compte administrateur` },
       });
+      // Une dérogation d'un passage précédent en équipe ne se perpétue pas en silence : l'exigence se relit à neuf.
+      this.s.db.run('DELETE FROM access_station_settings WHERE key = ?', CODE_WAIVER_KEY);
       this.invalidate();
     });
+    // O4 (D-52) : un poste sans coffre ne peut garder aucun code ; le passage en équipe y reste possible, tracé comme dérogation.
+    if (!this.vaultUsable()) {
+      this.writeWaiver(this.load().accounts.find((a) => a.id === profile.id) ?? null, name, 'Aucun coffre de secrets utilisable sur ce poste : aucun code ne peut y être conservé', true);
+    }
     this.syncActor(profile);
     return this.status(profile);
   }
@@ -2912,7 +2940,11 @@ export class AccessService {
     return this.status(profile);
   }
 
-  selectAccount(profile: Actor, accountId: string, secret?: string): AccessStatus {
+  /**
+   * `internal` : chemin interne du point de synchronisation (préparation de son espace, `authority.ts`), jamais
+   * atteignable par l'API — l'exigence **dérivée** de l'équipe n'y est pas appliquée ; un code déjà posé l'est toujours.
+   */
+  selectAccount(profile: Actor, accountId: string, secret?: string, options: { internal?: boolean } = {}): AccessStatus {
     if (!this.isTeam()) throw new PosError('VALIDATION', 'Cet espace n’est pas un espace d’équipe : il n’y a pas de compte à choisir.');
     const account = this.load().accounts.find((a) => a.id === accountId);
     if (!account) throw new PosError('NOT_FOUND', 'Compte introuvable.');
@@ -2922,7 +2954,7 @@ export class AccessService {
     if (before?.id !== account.id) {
       // CH-96 : l'épreuve locale (code du compte sur ce poste, ou invitation à en poser un sous politique
       // « code exigé ») précède tout changement de compte — jamais d'écriture avant une preuve acceptée.
-      this.assertCodeForSelect(profile, account, secret);
+      this.assertCodeForSelect(profile, account, secret, options.internal === true);
       this.write(() => {
         this.s.db.run(
           'INSERT INTO access_local_choices (profile_id, account_id, chosen_at) VALUES (?, ?, ?) ON CONFLICT (profile_id) DO UPDATE SET account_id = excluded.account_id, chosen_at = excluded.chosen_at',
@@ -3078,12 +3110,19 @@ export class AccessService {
    * poser un sous la politique `require_code` sinon. Aucune écriture n'a lieu tant que l'épreuve n'est pas
    * passée. Un code **fourni** (même inutile) n'est jamais ignoré en silence : faux → refus tracé.
    */
-  private assertCodeForSelect(profile: Actor, account: AccessAccount, secret: string | undefined): void {
+  private assertCodeForSelect(profile: Actor, account: AccessAccount, secret: string | undefined, internal = false): void {
     const verifier = this.readPinVerifier(account.id);
     if (verifier === null) {
       if (this.pinRequired(account.id)) throw this.pinMissingError();
       if (secret !== undefined) throw this.pinRefusedError(account, profile);
-      if (this.stationPolicy()) {
+      if (!internal && this.codeRequirement().effective) {
+        if (!this.vaultUsable()) {
+          throw new PosError(
+            'UNSUPPORTED',
+            `Ce poste exige un code par compte, mais il ne peut pas en conserver : « ${account.name} » ne peut pas être choisi tant qu’aucun coffre de secrets n’est utilisable (Paramètres, Coffre) ou que l’exigence n’est pas retirée sur ce poste.`,
+            { accountCode: 'no-vault' },
+          );
+        }
         throw new PosError(
           'VALIDATION',
           `Ce poste exige un code par compte : « ${account.name} » n’en a pas encore ici. Définissez-le pour choisir ce compte (il ne sera demandé que sur ce poste ; le premier code posé déclare le compte comme étant le vôtre).`,
@@ -3214,29 +3253,147 @@ export class AccessService {
     return null;
   }
 
-  /** Politique du poste pour cet espace : un code local est-il exigé pour choisir un compte (`access_station_settings`). */
+  /** Politique explicite du poste : `require_code = '1'`. Une ancienne ligne `'0'` est lue comme absente (O7, D-52). */
   private stationPolicy(): boolean {
     return this.s.db.get<{ value: string }>(`SELECT value FROM access_station_settings WHERE key = 'require_code'`)?.value === '1';
   }
 
-  /** Règle la politique du poste (`access.setStationPolicy`) : donnée propre au poste, tracée, jamais répliquée. */
-  setStationPolicy(profile: Actor, requireCode: boolean): AccessStatus {
+  private readWaiver(): CodeWaiver | null {
+    const raw = this.s.db.get<{ value: string }>('SELECT value FROM access_station_settings WHERE key = ?', CODE_WAIVER_KEY)?.value;
+    if (raw === undefined) return null;
+    try {
+      const w = JSON.parse(raw) as Partial<CodeWaiver>;
+      if (typeof w.accountId === 'string' && typeof w.at === 'string') {
+        return { accountId: w.accountId, accountName: typeof w.accountName === 'string' ? w.accountName : '', at: w.at, reason: typeof w.reason === 'string' ? w.reason : '' };
+      }
+    } catch {
+      /* ligne illisible : traitée comme absente, l'exigence s'applique (jamais une dérogation par défaut) */
+    }
+    return null;
+  }
+
+  /** Un coffre peut-il garder un code sur ce poste ? (Sans coffre, aucun code ne peut être posé : O4.) */
+  private vaultUsable(): boolean {
+    return !!this.secrets && this.secrets.available();
+  }
+
+  /**
+   * Exigence de code effective (UC-36, D-50), **calculée** : équipe (`team = 1`) sauf dérogation du poste (`code_waiver`),
+   * ou exigence posée explicitement (`require_code = '1'`). Aucune écriture : un espace d'équipe d'avant la règle se lit
+   * autrement, sans migration. Hors équipe, il n'y a aucun compte à protéger.
+   */
+  private codeRequirement(): AccessStatus['codeRequirement'] {
+    if (!this.isTeam()) return { effective: false, source: 'station' };
+    const waiver = this.readWaiver();
+    if (waiver) return { effective: false, source: 'waived', waivedBy: waiver.accountName, waivedAt: waiver.at, reason: waiver.reason };
+    if (this.stationPolicy()) return { effective: true, source: 'station' };
+    // Option « off » : harnais d'essai seulement (jamais fournie par le processus principal).
+    if (this.codeRequirementMode === 'off') return { effective: false, source: 'station' };
+    return { effective: true, source: 'team-default' };
+  }
+
+  /** Vrai si l'exigence s'applique et que le compte courant n'a pas encore de code (état indéterminé : faux). */
+  private needsOwnCode(current: AccessAccount | null): boolean {
+    if (!current || !current.active || !this.codeRequirement().effective) return false;
+    try {
+      return this.readPinVerifier(current.id) === null && !this.pinRequired(current.id);
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Règle l'exigence de code du poste (`access.setStationPolicy`) : donnée propre au poste, tracée, jamais répliquée.
+   * Renforcer (`requireCode: true`) est libre pour tout compte et lève la dérogation. Retirer (`false`) est une
+   * dérogation en connaissance de cause : avertissement acquitté, raison, compte qui peut modifier les comptes et preuve
+   * de son propre code (sauf poste sans aucun code défini). Aucun secret n'entre jamais dans le journal.
+   */
+  setStationPolicy(profile: Actor, p: { requireCode: boolean; acknowledged?: boolean | undefined; reason?: string | undefined; secret?: string | undefined }): AccessStatus {
     if (!this.isTeam()) throw new PosError('VALIDATION', 'Cet espace n’est pas un espace d’équipe : il n’y a pas de compte à choisir.');
-    const before = this.stationPolicy();
+    const waiver = this.readWaiver();
+    const caller = this.currentAccount(profile.id);
+    const who = caller?.name ?? profile.name;
+    if (p.requireCode) {
+      const before = this.stationPolicy();
+      const changes: { field: string; before: unknown; after: unknown }[] = [];
+      if (waiver) changes.push({ field: 'codeRequirement', before: 'retiré', after: 'exigé' });
+      if (!before) changes.push({ field: 'requireCode', before, after: true });
+      if (changes.length === 0) changes.push({ field: 'requireCode', before, after: true });
+      this.write(() => {
+        this.s.db.run(`INSERT INTO access_station_settings (key, value) VALUES ('require_code', '1') ON CONFLICT (key) DO UPDATE SET value = '1'`);
+        this.s.db.run('DELETE FROM access_station_settings WHERE key = ?', CODE_WAIVER_KEY);
+        this.s.record({
+          projectId: null,
+          entityKind: 'workspace',
+          entityId: this.s.info.id,
+          action: 'access.station_policy_set',
+          changes,
+          data: {
+            summary: waiver
+              ? `Exigence de code remise sur ce poste par « ${who} » (les codes définis restent exigés)`
+              : 'Exigence d’un code local à la sélection d’un compte activée sur ce poste (réglage propre au poste ; les codes définis restent exigés)',
+          },
+        });
+      });
+      return this.status(profile);
+    }
+    this.assertWaiverAllowed(profile, caller, p);
+    if (waiver) return this.status(profile);
+    const reason = (p.reason ?? '').trim();
+    this.writeWaiver(caller, who, reason, false);
+    return this.status(profile);
+  }
+
+  /** Contrôles du retrait : avertissement, raison, capacité de gestion et preuve du code propre (refus tracés). */
+  private assertWaiverAllowed(profile: Actor, caller: AccessAccount | null, p: { acknowledged?: boolean | undefined; reason?: string | undefined; secret?: string | undefined }): void {
+    const rule = ACCESS_RULES.get('access.setStationPolicy')!;
+    if (!(caller && caller.active && this.callerCanManageAccounts(profile.id))) {
+      const message = 'Retirer l’exigence de code demande la capacité « Modifier ou désactiver un compte ».';
+      this.recordDenial(rule, WORKSPACE_TARGET, caller, message);
+      throw new PosError('FORBIDDEN', message, { accountCode: 'waiver-forbidden' });
+    }
+    if (p.acknowledged !== true) {
+      throw new PosError('VALIDATION', 'Retirer l’exigence de code demande de reconnaître l’avertissement : toute personne qui utilise ce poste pourra ouvrir un compte sans code.', { accountCode: 'acknowledgement-required' });
+    }
+    const reason = (p.reason ?? '').trim();
+    if (reason.length === 0) throw new PosError('VALIDATION', 'Indiquez la raison du retrait de l’exigence de code (elle sera inscrite au Journal).', { accountCode: 'reason-required' });
+    if (reason.length > WAIVER_REASON_MAX) throw new PosError('VALIDATION', `La raison du retrait est trop longue (${WAIVER_REASON_MAX} caractères au plus).`, { accountCode: 'reason-required' });
+    // Poste sans aucun code défini : même avertissement, sans preuve (jamais bloquer un poste dépourvu de coffre).
+    const defined = this.pinAccountIds();
+    if (defined !== null && defined.size === 0) return;
+    const verifier = this.readPinVerifier(caller.id);
+    if (verifier === null) {
+      throw new PosError('VALIDATION', 'Définissez d’abord le code de votre compte : il sert à prouver que c’est bien vous qui retirez l’exigence.', { accountCode: 'setup-required' });
+    }
+    if (p.secret === undefined) throw new PosError('VALIDATION', 'Indiquez votre code pour retirer l’exigence de code.', { accountCode: 'required' });
+    this.pinGate(caller.id);
+    if (!verifyPin(p.secret, verifier)) {
+      const retryAfterMs = this.pinFail(caller.id);
+      this.recordDenial(rule, WORKSPACE_TARGET, caller, 'Code refusé au retrait de l’exigence de code du poste.');
+      throw new PosError('VALIDATION', 'Code incorrect.', { accountCode: 'invalid', retryAfterMs });
+    }
+    this.pinFailures.delete(caller.id);
+  }
+
+  /** Inscrit la dérogation (`code_waiver`) et la trace au Journal : qui, quand, raison — jamais un secret. */
+  private writeWaiver(caller: AccessAccount | null, who: string, reason: string, automatic: boolean): void {
+    const at = this.s.now();
     this.write(() => {
-      this.s.db.run(`INSERT INTO access_station_settings (key, value) VALUES ('require_code', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`, requireCode ? '1' : '0');
+      this.s.db.run(
+        `INSERT INTO access_station_settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
+        CODE_WAIVER_KEY,
+        JSON.stringify({ accountId: caller?.id ?? '', accountName: who, at, reason } satisfies CodeWaiver),
+      );
+      this.s.db.run(`DELETE FROM access_station_settings WHERE key = 'require_code'`);
       this.s.record({
         projectId: null,
         entityKind: 'workspace',
         entityId: this.s.info.id,
         action: 'access.station_policy_set',
-        changes: [{ field: 'requireCode', before, after: requireCode }],
-        data: {
-          summary: `Exigence d’un code local à la sélection d’un compte ${requireCode ? 'activée' : 'désactivée'} sur ce poste (réglage propre au poste ; les codes définis restent exigés)`,
-        },
+        changes: [{ field: 'codeRequirement', before: 'exigé', after: 'retiré' }],
+        data: { summary: `Exigence de code retirée sur ce poste par « ${who} » : « ${reason} »`, reason, acknowledged: true, ...(automatic ? { automatic: true } : {}) },
       });
     });
-    return this.status(profile);
   }
 
   /* ------------------------------------------------------------ Comptes */

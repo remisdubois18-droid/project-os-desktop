@@ -29,10 +29,17 @@ Preuve : essais rouges d'abord ; `npm run typecheck` des deux projets ; lint des
 ## Journal
 
 2026-10-27 — Fiche écrite par ORCH (moment A/B) d'après la conception CONC-UC36 et les réponses D-52.
+2026-10-27 — Départ vérifié : `claude/uc36-c1-noyau` = `claude/scr-integration` = `dd53e9dbb72b4ae386e6bbed89555d85bda980e6`.
+2026-10-27 — Essais `tests/integration/code-defaut-equipe.test.ts` (17) écrits d'abord : 16 rouges, 1 vert (usage individuel).
+2026-10-27 — Noyau construit (exigence dérivée, `code_waiver`, preuve du code, option `codeRequirement`, chemin interne du point, dérogation automatique sans coffre) : 17/17 verts ; `access-pin` et `tests/unit/access.test.ts` adaptés.
+2026-10-27 — Typecheck des deux projets et frontières verts ; e2e `access` et `access-code` verts (deux passes), `team-setup` rouge (attendu, voir « Demandes »).
 
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+1. **`src/backend/modules/access/index.ts` modifié hors liste** (3 lignes, pas d'autre moyen) : le gestionnaire `access.setStationPolicy` ne transmettait que `requireCode` (les nouveaux paramètres `acknowledged`, `reason`, `secret` n'atteignaient pas le service) et le mode `codeRequirement` de l'application doit être donné au service. À ratifier ou à reprendre par le responsable du fichier.
+2. **Catalogue** : le catalogue est une table par méthode, il ne peut pas porter deux lignes pour `access.setStationPolicy`. `access.setStationPolicy` **reste « toujours permise »** (activer = libre, O6) ; le sens « retrait » est contrôlé par le service (capacité « Modifier ou désactiver un compte » + preuve du code propre), verrouillé par l'essai du catalogue sur le motif. Une vraie ligne distincte demanderait un second nom de méthode (contrat) : décision du coordinateur.
+3. **e2e à adapter en C3** (hors fichiers attribués) : `tests/e2e/team-setup.spec.ts:440` — sur la seconde instance (espace rejoint, sans coffre en e2e Linux), Bob ne peut plus être choisi : « Ce poste exige un code par compte, mais il ne peut pas en conserver… ». À adapter par `ensureTestVault` + pose du code, ou par la dérogation. `access.spec.ts` et `access-code.spec.ts` passent sans changement (premier poste sans coffre : dérogation automatique ; l'écran lit encore `requireCode` brut : C2).
+4. **Constructions directes** (22 fichiers `new BackendApp(` sans `testEnv()`, §3.1) : non instruites ici (C3) ; elles prennent le défaut produit `by-team`.
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 

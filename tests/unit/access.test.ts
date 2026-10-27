@@ -172,6 +172,13 @@ describe('catalogue des capacités déduit des méthodes (RC-03)', () => {
     }
     for (const r of always) expect(r.always!.length).toBeGreaterThan(10);
     expect(always.map((r) => r.method)).toEqual(expect.arrayContaining(['app.info', 'workspace.open', 'access.status', 'access.selectAccount']));
+    // UC-36 (C1, D-50) : le sens « retrait » de `access.setStationPolicy` n'est pas libre — le motif écrit le dit, et le
+    // service le contrôle (capacité « Modifier ou désactiver un compte » + preuve du code propre) ; seul le sens « activer » l'est.
+    const policy = RULES.get('access.setStationPolicy')!;
+    expect(policy.always).toMatch(/Renforcer l’exigence est libre/);
+    expect(policy.always).toMatch(/retrait de l’exigence.*demande « Modifier ou désactiver un compte » et la preuve de son propre code/);
+    expect(RULES.get('access.updateAccount')!.label).toBe('Modifier ou désactiver un compte');
+    expect(RULES.get('access.updateAccount')!.status).not.toBe('always');
     expect(always.map((r) => r.method)).not.toContain('items.create');
   });
 });

@@ -29,6 +29,8 @@ export function testEnv(): TestEnv {
         desktop: false,
         defaultWorkspacesDir: join(root, 'workspaces'),
         defaultUserName: 'Testeur',
+        // Harnais seulement : la sélection de compte reste libre (le défaut produit est `by-team`, D-50).
+        codeRequirement: 'off',
         ...overrides,
       });
       apps.push(app);

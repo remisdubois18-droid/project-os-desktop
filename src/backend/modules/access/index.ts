@@ -16,7 +16,7 @@ import type { SecretStore } from '../../app/secrets';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
 import { accessMigrations } from './migrations';
-import { AccessService, ACCESS_RULES } from './service';
+import { AccessService, ACCESS_RULES, type CodeRequirementMode } from './service';
 import { ACCESS_GROUPS, ACCESS_PRESETS, catalogEntries } from '../../../core/access';
 
 /**
@@ -24,9 +24,10 @@ import { ACCESS_GROUPS, ACCESS_PRESETS, catalogEntries } from '../../../core/acc
  * sans contexte (point de synchronisation, `onSessionOpen`), le service fonctionne sans coffre — aucun code
  * local n'y est alors possible, conformément à son absence d'usage.
  */
-export const accessService = (s: WorkspaceSession, secrets?: SecretStore): AccessService => {
+export const accessService = (s: WorkspaceSession, secrets?: SecretStore, codeRequirement?: CodeRequirementMode): AccessService => {
   const svc = s.service('access', (x) => new AccessService(x, secrets));
   if (secrets) svc.attachSecrets(secrets);
+  if (codeRequirement) svc.setCodeRequirementMode(codeRequirement);
   return svc;
 };
 
@@ -37,7 +38,7 @@ function createAccessHandlers(ctx: ModuleContext): Handlers<keyof AccessApi & st
   // Décision des écritures de service (point 4 de la mission 3 ; D3-3, EC-44) : installée par ce seul module ; en mode
   // individuel, elle permet tout (comportement inchangé).
   ctx.writes.setAuthorizer((input, session) => accessService(session, ctx.secrets).authorizeServiceWrite(input));
-  const svc = () => accessService(ctx.requireSession(), ctx.secrets);
+  const svc = () => accessService(ctx.requireSession(), ctx.secrets, ctx.app.opts.codeRequirement);
   const profile = () => ctx.app.profile();
   return {
     'access.status': () => svc().status(profile()),
@@ -55,7 +56,7 @@ function createAccessHandlers(ctx: ModuleContext): Handlers<keyof AccessApi & st
     'access.leaveAccount': () => svc().leaveAccount(profile()),
     'access.setAccountCode': (p) => svc().setAccountCode(profile(), p),
     'access.clearAccountCode': (p) => svc().clearAccountCode(profile(), p),
-    'access.setStationPolicy': (p) => svc().setStationPolicy(profile(), p.requireCode),
+    'access.setStationPolicy': (p) => svc().setStationPolicy(profile(), p),
     'access.catalog': () => ({ capabilities: catalogEntries(ACCESS_RULES), groups: ACCESS_GROUPS }),
     'access.presets': () => ACCESS_PRESETS.map((p) => structuredClone(p)),
     'access.accounts': () => svc().accounts(),

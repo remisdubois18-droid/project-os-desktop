@@ -241,6 +241,21 @@ export interface AccessStatus {
    * Réglage propre au poste (`access_station_settings`), `false` par défaut.
    */
   requireCode: boolean;
+  /**
+   * Exigence de code **effective** sur ce poste (UC-36, D-50), calculée et non écrite : `team = 1`, sauf dérogation
+   * du poste. `source` : `team-default` (défaut de l'équipe), `station` (exigence posée explicitement sur ce poste, ou
+   * absence d'exigence propre hors équipe), `waived` (retirée en connaissance de cause : `waivedBy`, `waivedAt`,
+   * `reason`, jamais un secret). Les codes déjà posés restent exigés quoi qu'il arrive.
+   */
+  codeRequirement: {
+    effective: boolean;
+    source: 'team-default' | 'station' | 'waived';
+    waivedBy?: string;
+    waivedAt?: string;
+    reason?: string;
+  };
+  /** Vrai si l'exigence s'applique et que le compte courant n'a pas encore de code sur ce poste (rattrapage non bloquant). */
+  needsOwnCode: boolean;
   /** Vrai si le compte courant peut gérer les comptes et les droits (ou mode individuel). */
   canManage: boolean;
   /** Limite du contrôle local, à afficher telle quelle. */
@@ -319,7 +334,13 @@ export const accessParams = {
    * Politique du poste pour cet espace (CH-96) : exiger un code local pour choisir un compte (`access_station_settings`,
    * donnée propre au poste, jamais répliquée). Un compte sans code reçoit l'invitation d'en poser un à la sélection.
    */
-  'access.setStationPolicy': z.strictObject({ requireCode: z.boolean() }),
+  'access.setStationPolicy': z.strictObject({
+    requireCode: z.boolean(),
+    /** Retrait (`requireCode: false`) : avertissement reconnu, raison (1 à 500 caractères) et preuve du code propre (`secret`). */
+    acknowledged: z.boolean().optional(),
+    reason: z.string().max(500).optional(),
+    secret: z.string().min(1).max(200).optional(),
+  }),
 
   'access.catalog': noParams,
   'access.presets': noParams,
