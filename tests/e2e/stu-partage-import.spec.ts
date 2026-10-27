@@ -17,6 +17,7 @@ import { phasesMethod_1_0_0 } from '../../src/core/methods/builtin';
 import { buildPack, serializePack } from '../../src/core/studio/pack';
 import { testEnv } from '../helpers/backend';
 import { launch, sandbox } from './app';
+import { appelPont, envoyerDepuisLePoste, prendreCompteParJeton } from './helpers/compte-equipe';
 
 const BOOT = 'jeton-d-amorcage-du-point-0123456789-abcdef';
 
@@ -47,7 +48,8 @@ test('pack importé à l’écran sur A : capté, envoyé au point, reçu par B'
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', () => r()));
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   await a.call('sync.configure', { url, profile: 'poste' });
-  await a.call('sync.setToken', { token: (await a.call('sync.issueAccountToken', { accountId: camille.id, bootstrapToken: BOOT })).token });
+  const tokenCamille = (await a.call('sync.issueAccountToken', { accountId: camille.id, bootstrapToken: BOOT })).token;
+  await a.call('sync.setToken', { token: tokenCamille });
   await a.call('sync.register');
   const b = mk('Lou');
   await b.call('sync.join', { url, profile: 'poste', token: (await a.call('sync.issueAccountToken', { accountId: lou.id, bootstrapToken: BOOT })).token, directory: join(s.workspaces, 'B') });
@@ -63,9 +65,10 @@ test('pack importé à l’écran sur A : capté, envoyé au point, reçu par B'
   await page.getByLabel('Chemin d’un espace existant').fill(dirA);
   await page.getByRole('button', { name: 'Ouvrir', exact: true }).click();
   const nav = (name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
+  // Camille est la titulaire du jeton du point confirmé sur A : elle prend son compte sans invitation (D-G).
+  await prendreCompteParJeton(page, camille.id, tokenCamille);
   await nav('Membres et rôles');
-  await page.getByLabel('Choisir mon compte').selectOption({ label: 'Camille' });
-  await page.getByRole('button', { name: 'Utiliser ce compte' }).click();
+  await expect(page.getByTestId('access-current-account')).toHaveText('Camille');
   await nav('Méthodes');
   const dialog = page.getByRole('dialog');
   await page.getByRole('button', { name: 'Importer un pack…' }).click();
@@ -75,24 +78,19 @@ test('pack importé à l’écran sur A : capté, envoyé au point, reçu par B'
   await dialog.getByRole('button', { name: 'Importer', exact: true }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByRole('heading', { name: /Méthode Mairie v1\.0\.0/ })).toBeVisible();
-  await app.close();
-
-  // A rouvert en processus avec son coffre : opération captée au premier niveau, envoyée, reçue par B.
-  const a2 = mk('Camille', secretsA);
-  await a2.call('workspace.open', { directory: dirA });
-  await a2.call('access.selectAccount', { accountId: camille.id });
-  const entries = (await a2.call('sync.journal', { limit: 1000 })).entries.filter((e) => e.method === 'methods.importDefinition' || e.method === 'studio.importPack');
+  // Opération captée au premier niveau, envoyée par l'application elle-même (poste inscrit, coffre de test), reçue par B.
+  const journal = await appelPont<{ entries: { method: string }[] }>(page, 'sync.journal', { limit: 1000 });
+  const entries = journal.entries.filter((e) => e.method === 'methods.importDefinition' || e.method === 'studio.importPack');
   expect(entries.map((e) => e.method)).toEqual(['methods.importDefinition']);
-  // Sans coffre dans l'application, l'opération reste « local » faute d'inscription (comme `sync-capacites.spec.ts`) : renvoi
-  // explicite, seulement pour ce motif.
-  const op = entries[0]!;
-  if (op.state === 'local') expect(op.reason).toBe('not-registered');
-  expect(await a2.call('sync.syncNow', op.state === 'local' ? { resend: [op.id] } : undefined)).toMatchObject({ ok: true, sent: 1, refused: 0 });
+  const envoi = await envoyerDepuisLePoste(page, ['methods.importDefinition']);
+  expect(envoi.ops).toHaveLength(1);
+  expect(envoi.result).toMatchObject({ ok: true, sent: 1, refused: 0 });
+  await app.close();
   await b.call('sync.syncNow');
   expect((await b.call('methods.get', { key: 'user.mairie', version: '1.0.0' })).name).toBe('Méthode Mairie');
   await b.call('projects.create', { name: 'Sur B', methodKey: 'user.mairie' });
   expect(await b.call('sync.syncNow')).toMatchObject({ ok: true, refused: 0 });
-  for (const x of [a2, b, p]) x.dispose();
+  for (const x of [b, p]) x.dispose();
   server.closeAllConnections?.();
   await new Promise<void>((r) => server.close(() => r()));
   authority.close();
