@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/corr-uc07-reference` (depuis `claude/scr-integration`, tête réelle au démarrage)
 - **UC** : UC-07
-- **État** : lancé le 2026-10-27 par ORCH (vague 36, d'après les réponses du propriétaire à la passe complète : décisions D-47)
+- **État** : corrigé en partie le 2026-10-27 (fiche d'un projet existant : fait ; création : champ facultatif expliqué, fait ; champ **obligatoire** : reste bloquant, demande ci-dessous) ; lancé le 2026-10-27 par ORCH (vague 36, d'après les réponses du propriétaire à la passe complète : décisions D-47)
 - **Estimation** [H] : 2 à 4 $
 
 ## Mission
@@ -26,11 +26,19 @@ Preuve : essais d'écran (nouveaux fichiers de `tests/unit-web/`, jamais d'impor
 
 ## Journal
 
+2026-10-27 — Essais `tests/unit-web/projet-champ-reference.test.ts` écrits, rouges (5/5), puis verts ; fiche projet et assistant corrigés ; typecheck Node + interface propres ; e2e `tranche1` (4/4) et `project-form` (1/1) verts ; 59 essais voisins verts. Pas de captures prises (pilote non relancé).
+
 2026-10-27 — Fiche écrite par ORCH (moment A/B) d'après `docs/revue/PASSE_COMPLETE_2026-10-27.md`.
+
+## Solution retenue pour la création (et sa raison)
+
+- **Choix** : champ expliqué dans l'assistant (« À renseigner après la création, dans la fiche du projet. »), sans menu vide. Aucun contrat partagé ni fichier hors liste modifié.
+- **Raison** : le noyau (`projects.create`, `src/backend/modules/core/projects.ts` l. 235) applique `missingRequired` à tous les champs de la fiche projet, références comprises. Un champ de référence **obligatoire** ne peut donc pas être créé vide, et aucun élément n'existe à la création : « laisser créer » exigerait de changer le noyau (hors liste). L'alerte à la publication dans le Studio touche aussi des fichiers hors liste. Dans l'assistant, pour un champ obligatoire, le texte dit clairement que le projet ne peut pas être créé avec cette méthode et quoi faire (autre méthode, ou auteur qui le rend facultatif) ; le bouton reste bloqué comme avant (`requiredMissing`), mais l'écran l'explique.
+- **Fiche d'un projet existant** : `projectReferenceOptions` (éléments du projet du type visé, « référence — titre », sans exclure d'élément : un projet n'est pas un élément).
 
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+- **Champ de référence obligatoire (reste de UC-07)** : pour qu'un tel champ ne bloque plus la création, il faut l'une de ces deux modifications hors liste : (a) `projects.create` n'exige pas les champs de type `reference` (ils se remplissent après la création) ; ou (b) le Studio avertit à la publication qu'un champ de fiche projet de type « Référence » ne peut pas être obligatoire (moteur du Studio / validation de méthode). À arbitrer par ORCH.
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 
