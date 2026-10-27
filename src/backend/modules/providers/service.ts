@@ -1312,10 +1312,12 @@ export class ProviderService {
         return { spec, shown: { method: spec.method, url: spec.url, headers: redactHeaders(spec.headers), body: spec.body ?? '' } };
       },
       send: async (conn, spec) => {
-        // Contrôle d'origine (T3, §2.2.1) : schéma, hôte et port de la requête égaux à ceux de la connexion, avant tout réseau.
+        // Contrôle d'origine (T3, §2.2.1) : schéma, hôte et port de la requête égaux à ceux de la connexion **enregistrée**
+        // (jamais ceux de `conn`, que l'appelant peut avoir modifiés), avant tout réseau.
+        const stored = this.row(conn.configId);
         const origin = originOf(spec.url);
-        if (!origin || origin !== originOf(conn.baseUrl)) throw new AssistantError('bad_request', 'L’adresse de la requête n’est pas celle de la connexion : rien n’a été envoyé.');
-        const protocol = this.descriptor(this.row(conn.configId)).protocol;
+        if (!origin || origin !== originOf(stored.base_url)) throw new AssistantError('bad_request', 'L’adresse de la requête n’est pas celle de la connexion : rien n’a été envoyé.');
+        const protocol = this.descriptor(stored).protocol;
         if (!protocol) throw new AssistantError('bad_request', 'Cette connexion n’a pas d’adaptateur d’assistant : rien n’a été envoyé.');
         const res = await sendHttp(spec, conn.timeoutMs);
         const answer = parseChatResponse(protocol, res.status, res.text, conn.model);

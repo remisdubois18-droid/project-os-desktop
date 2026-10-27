@@ -17,7 +17,7 @@
 Arrêt demandé par le propriétaire (coordination, 2026-10-25 08:04Z). Tout est commité et poussé sur `claude/chantier-ap-assistants`.
 
 - **Livrées** : `ap-T17` (intégrée `bdf95890`), `ap-T0p` (livrée `42794e68`, intégrée par la coordination, fusion `a094b3f7`).
-- **ap-T3 : construite, non relue, non livrée.** Code en `e82d974f` (« EN RELECTURE (non livré) ») : `service.ts`, `providers.ts`,
+- **ap-T3 : reprise et intégrée (Linux, serveur simulé) par AP-P0-T3 le 2026-10-27 sur `claude/ap-p0-t3` ; relecture hostile faite (défaut D1 corrigé, voir `docs/chantiers/AP-P0-T3.md`). Texte d'origine : construite, non relue, non livrée.** Code en `e82d974f` (« EN RELECTURE (non livré) ») : `service.ts`, `providers.ts`,
   `consent.ts`, essais `providers-consent-assistants`, `providers-private-members`, `providers-run-ledger`, `providers-consent`.
   Constructeur [V, non refait] : injections toutes détectées ; sur `3cb2fde8`, 157 essais `providers*`, typecheck et lint:overlaps à 0 ;
   suite complète non relancée après la fusion. À la reprise : relecture hostile (interrompue au début, aucun constat écrit), puis
