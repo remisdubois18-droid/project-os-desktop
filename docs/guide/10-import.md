@@ -28,7 +28,11 @@ Cas d’usage : UC-06. [Retour au sommaire](README.md)
 
 5. **Voir l’aperçu** : « rien n’est encore enregistré ». Chaque ligne est présentée (à créer, à mettre à jour,
    inchangée, en erreur). Une erreur est expliquée par ligne et colonne (par exemple « 31/02/2026 : cette date
-   n’existe pas ») ; **rien n’est corrigé en silence**. Pour un projet existant, les lignes sont rapprochées par
+   n’existe pas ») ; **rien n’est corrigé en silence**. Les dates à barre oblique sont toujours lues
+   **jour/mois/année** (« 10/09/2026 » = 10 septembre). Si une colonne en contient que l’on peut aussi lire
+   mois/jour (jour et mois de 12 ou moins, différents), l’aperçu affiche un bandeau d’avertissement, non bloquant, et
+   marque chaque ligne concernée : vérifiez avant d’appliquer, et corrigez le fichier en AAAA-MM-JJ si l’export est
+   américain. Pour un projet existant, les lignes sont rapprochées par
    référence puis par titre ; les doublons sont signalés.
 
 ![Aperçu](images/h02-apercu.webp)
