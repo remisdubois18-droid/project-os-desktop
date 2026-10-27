@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/doc-1b-reduit` (depuis `claude/scr-integration`, tête réelle au démarrage ; **cite le SHA exact vérifié**)
 - **UC** : UC-42, UC-27, UC-25
-- **État** : lancé le 2026-10-27 par ORCH (vague 46). **Décision D-56 du propriétaire** : la voie livrée (version concurrente refusée avec reprise) reste la forme de la première livraison ; « version en attente » (D-SD-1 A, DOC-1c) est **reportée, pas lancée**. Décisions D-49, D-51.
+- **État** : **livré sur la branche le 2026-10-27, statut « intégré (Linux), postes simulés »** (preuves : journal ci-dessous et rendu de session ; aucune migration nécessaire, `migrations-frozen` inchangé). Lancé le 2026-10-27 par ORCH (vague 46). **Décision D-56 du propriétaire** : la voie livrée (version concurrente refusée avec reprise) reste la forme de la première livraison ; « version en attente » (D-SD-1 A, DOC-1c) est **reportée, pas lancée**. Décisions D-49, D-51.
 - **Estimation** [H] : 6 à 12 $ (arrête et écris l'état en tête de cette fiche à 18 $).
 
 ## Mission
@@ -35,13 +35,26 @@ Preuve : essais rouges puis verts, sorties citées ; `npm run typecheck` des deu
 
 2026-10-27 — Fiche écrite par ORCH (moment A/B) d'après D-56 et les demandes restantes de DOC-1a.
 
+2026-10-27 — Départ sur `claude/doc-1b-reduit`, tête `91100fb90970df5041a2bdcf7c15cc4048a16c3d` (vérifiée par `git rev-parse`).
+2026-10-27 — Essais `doc-versions-{droit-retire,rejeu,trois-postes,poste-restaure,recuperation}` : droit retiré, archivé, supprimé, clôturé, rejeu interrompu (réception et envoi), trois postes, postes restaurés/réinscrit, point ancien, poste ancien : **verts d'emblée** (gardes, aucun défaut trouvé) ; un reliquat d'arrêt trouvé = limite écrite.
+2026-10-27 — Point 5 : 7 essais **rouges (7 sur 7)** puis verts : entrée `document` (module `documents`, `keepInRecoveryFolder`), liste/ouverture/export/abandon dans `recovery.ts`, nom distinct si un fichier cédé de même nom a d'autres octets (défaut latent corrigé : l'ancien code aurait retiré l'original sans le garder).
+2026-10-27 — Point 6 : essai rouge (`workingCopyBase` absent) puis vert ; `DocumentView` et `RecoveryFolder` ; `tests/unit-web/documents-version-cedee.test.ts` (écrit après le code, pas rouge d'abord). Point 7 : déjà fait par DOC-1d (rien écrit).
+2026-10-27 — Preuves : typecheck deux projets, lint frontières et chevauchements propres ; 1157 essais verts sur 104 fichiers ciblés, 4 échecs `documents-one` (lecteur OneNote absent, identiques sur la base) ; e2e deux passes : `documents*` verts, `sync*` rouges d'avance identiques (non touchés).
+
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+1. **Historique** : l'action `documents.version_displaced` existe déjà (DOC-1d) ; aucune nouvelle action ajoutée.
+2. **`tests/integration/doc-versions-montage.ts`** (nouveau, hors du motif `doc-versions-*.test.ts`) : montage commun (point + postes) des cinq fichiers d'essais ; à valider ou à fusionner dans `tests/helpers/` par ORCH.
+3. **Reliquat d'un arrêt entre la validation du rejeu et le retrait du fichier cédé** (voir « Limites ») : une réparation à l'ouverture de l'espace exigerait de toucher `workspace/manager.ts`/`integrity.ts` (contrôle d'intégrité), hors de ce que cette fiche permet d'assouplir.
 
 ## Limites
 
-(à remplir)
+- **Coût d'un `HEAD` par ligne gérée à chaque cycle** (`ManagedFiles.deposit`) : avec N versions, N requêtes par cycle d'envoi ; non corrigé (écrit, non mesuré à grande échelle).
+- **Versions de plus de 128 Mio** (`CONTENT_MAX_BYTES`, D-SD-5) : la ligne voyage, jamais le fichier ; il reste sur le poste de son auteur, les autres postes disent « trop volumineux pour être transmis » ; une telle version cédée garde son fichier (entrée au dossier) comme les autres, mais sa reprise ne repasse pas par le point.
+- **Pas de preuve à deux instances réelles** (deux PC, Windows) : tout ce qui est écrit ici est prouvé sur deux ou trois postes simulés dans un même processus sous Linux ; la preuve réelle est DOC-4.
+- **Reliquat d'un arrêt brutal** entre la transaction de rejeu et le retrait du fichier cédé (`recordVersion`, `cleanup`) : le fichier cédé resterait au chemin de la version du point ; `pathToOpen` le dit « altéré » (essai `doc-versions-rejeu`) et l'ouverture de l'espace le refuserait (contrôle d'intégrité, volontairement non assoupli). Le travail cédé est déjà gardé sous `recovered/` ; reprise : retirer le fichier signalé. Fenêtre de quelques microsecondes dans le processus, plus large en cas de coupure d'électricité.
+- **« Enregistrer comme version suivante »** (écran de récupération) : n'efface pas l'entrée (rien n'est retiré sans le choix de la personne) ; avec une copie de travail modifiée, c'est la copie de travail qui est enregistrée (elle porte en général le contenu cédé, mais pas s'il a été retouché depuis).
+- **Entrée de récupération sans compte retrouvé** : produite seulement si le compte auteur de la version cédée est retrouvé par son nom (`access_accounts`) ; sinon le fichier reste sous `recovered/` sans entrée visible (espace non en équipe : aucune cession possible).
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 

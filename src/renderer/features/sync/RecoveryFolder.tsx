@@ -79,12 +79,15 @@ export function RecoveryGroups({
   onOpen,
   onExport,
   onErase,
+  onSaveAsVersion,
 }: {
   items: readonly SyncRecoveryItem[];
   busy: boolean;
   onOpen: (id: string) => void;
   onExport: (ids: string[]) => void;
   onErase: (ids: string[], what: string) => void;
+  /** Version de document cédée : l'enregistrer comme version suivante du document (module `documents`). */
+  onSaveAsVersion?: (item: SyncRecoveryItem) => void;
 }) {
   return (
     <ul className="recovery-groups" aria-label="Entrées du dossier de récupération">
@@ -99,11 +102,16 @@ export function RecoveryGroups({
                 Consulter
               </Button>
             )}
+            {g.items.length === 1 && first.kind === 'document' && first.entityId && onSaveAsVersion && (
+              <Button disabled={busy} onClick={() => onSaveAsVersion(first)}>
+                Enregistrer comme version suivante
+              </Button>
+            )}
             <Button disabled={busy} onClick={() => onExport(ids)}>
-              Exporter…
+              {first.kind === 'document' ? 'Exporter le fichier…' : 'Exporter…'}
             </Button>
             <Button disabled={busy} onClick={() => onErase(ids, g.items.length > 1 ? `ces ${g.items.length} entrées` : 'cette entrée')}>
-              Effacer…
+              {g.items.every((i) => i.kind === 'document') ? 'Abandonner…' : 'Effacer…'}
             </Button>
           </span>
         );
@@ -121,8 +129,13 @@ export function RecoveryGroups({
                       <Button disabled={busy} onClick={() => onOpen(it.id)}>
                         Consulter
                       </Button>
+                      {it.kind === 'document' && it.entityId && onSaveAsVersion && (
+                        <Button disabled={busy} onClick={() => onSaveAsVersion(it)}>
+                          Enregistrer comme version suivante
+                        </Button>
+                      )}
                       <Button disabled={busy} onClick={() => onErase([it.id], 'cette entrée')}>
-                        Effacer…
+                        {it.kind === 'document' ? 'Abandonner…' : 'Effacer…'}
                       </Button>
                     </li>
                   ))}
@@ -197,9 +210,33 @@ export function RecoveryFolder({ version, onlyIfNotEmpty = false }: { version: n
       const r = await call('sync.recoveryExport', { ids, destination });
       setNotice(`${r.files.length} fichier(s) exporté(s) dans ${destination}.`);
     });
+  /**
+   * Version cédée → version suivante du document. Copie de travail modifiée (cas ordinaire : elle porte le contenu cédé) :
+   * « Enregistrer comme version N+1 » du document ; sinon le fichier gardé est importé. L'entrée reste au dossier jusqu'à
+   * « Abandonner » : rien n'est retiré sans le choix de la personne.
+   */
+  const saveAsVersion = (it: SyncRecoveryItem) =>
+    act(async () => {
+      const documentId = it.entityId!;
+      const detail = await call('documents.get', { documentId });
+      if (detail.workingCopy === 'modified') {
+        const r = await call('documents.syncExternal', { documentId });
+        setNotice(r.length ? `Votre copie de travail est enregistrée comme version ${r[0]!.version}. L’entrée reste ici : abandonnez-la quand vous n’en avez plus besoin.` : 'Aucune modification à enregistrer.');
+      } else {
+        const kept = await call('sync.recoveryOpen', { id: it.id });
+        if (!kept.absolutePath) throw new Error('Le fichier gardé est introuvable sur ce poste.');
+        const d = await call('documents.importVersion', { documentId, sourcePath: kept.absolutePath });
+        setNotice(`Votre fichier est enregistré comme version ${d.currentVersion}. L’entrée reste ici : abandonnez-la quand vous n’en avez plus besoin.`);
+      }
+      setReload((n) => n + 1);
+    });
   const erase = (ids: string[], what: string) =>
     act(async () => {
-      if (!window.confirm(`Effacer ${what} du dossier de récupération ? C’est définitif : le travail gardé ici ne pourra plus être consulté ni exporté.`)) return;
+      const onlyDocuments = (list.data?.items ?? []).filter((i) => ids.includes(i.id)).every((i) => i.kind === 'document');
+      const question = onlyDocuments
+        ? `Abandonner ${what} ? C’est définitif : le fichier de la version non retenue sera supprimé de ce poste (les versions du document ne changent pas).`
+        : `Effacer ${what} du dossier de récupération ? C’est définitif : le travail gardé ici ne pourra plus être consulté ni exporté.`;
+      if (!window.confirm(question)) return;
       const r = await call('sync.recoveryErase', { ids, confirm: true });
       setOpened(null);
       setNotice(`${r.erased} entrée(s) effacée(s).`);
@@ -242,7 +279,7 @@ export function RecoveryFolder({ version, onlyIfNotEmpty = false }: { version: n
             </Button>
           </p>
           <RealignedConflicts conflicts={resolved.data ?? []} items={items} busy={busy} onOpen={(id) => void open(id)} />
-          <RecoveryGroups items={items} busy={busy} onOpen={(id) => void open(id)} onExport={(ids) => void exportIds(ids)} onErase={(ids, what) => void erase(ids, what)} />
+          <RecoveryGroups items={items} busy={busy} onOpen={(id) => void open(id)} onExport={(ids) => void exportIds(ids)} onErase={(ids, what) => void erase(ids, what)} onSaveAsVersion={(it) => void saveAsVersion(it)} />
         </>
       )}
       {opened && (
