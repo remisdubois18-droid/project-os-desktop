@@ -531,9 +531,10 @@ export interface ManagedFilesDeclaration {
   /** Colonne de la taille en octets. */
   sizeColumn: string;
   /**
-   * Colonne du projet (`projects.id`). Absente : la règle de retrait compte la référence pour **tout** projet (prudent :
-   * un contenu désigné par un fichier géré n'est jamais retiré du point). Point ouvert C5 (K) : le magasin du point
-   * exige aujourd'hui un projet au dépôt (`project_required`) ; un fichier de l'espace hors projet attend sa règle.
+   * Colonne du projet (`projects.id`). Absente : le fichier est de **portée espace** (DOC-2) : le magasin du point le range
+   * comme **contenu d'espace** (`?scope=space`, clé = empreinte seule, lisible par tout compte de l'espace) et la règle de
+   * retrait compte la référence pour **tout** projet (prudent : un contenu désigné par un fichier géré n'est jamais retiré du
+   * point avant le délai de grâce du balayage).
    */
   projectColumn?: string;
   /**

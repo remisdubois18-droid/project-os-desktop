@@ -41,7 +41,8 @@ describe('portées des tables du module Documents', () => {
     );
     expect(documents.tableScopes!['document_templates']).toEqual({ kind: 'workspace' });
     // Réplication déclarée par DOC-1a : documents et versions ; modèles et packs encore locaux (DOC-2, DOC-3).
-    expect(documents.replication?.replicatedTables).toEqual(['document_details', 'document_versions']);
+    // Depuis DOC-2, les modèles et leurs versions sont répliqués avec les documents.
+    expect(documents.replication?.replicatedTables).toEqual(['document_details', 'document_versions', 'document_templates', 'document_template_versions']);
 
     // Le chemin déclaré pour `document_versions` mène au projet du document (le même que `document_details`).
     await app.call('methods.importDefinition', { definition: noteMethod() });

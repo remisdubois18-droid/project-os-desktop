@@ -187,9 +187,11 @@ function auditFiles(directory: string, db: { get<T>(sql: string, ...p: unknown[]
     const id = seg[2] ?? '';
     let ok = false;
     if (top === '.contents') {
-      // Contenu désigné par une pièce jointe, ou (DOC-1a) par une version de document d'un projet lu.
+      // Contenu désigné par une pièce jointe, ou (DOC-1a) par une version de document d'un projet lu, ou (DOC-2) par une version de modèle.
       const version = has('SELECT project_id FROM document_versions WHERE sha256 = ?', id);
-      ok = !!has('SELECT 1 AS x FROM meeting_attachments WHERE sha256 = ?', id) || (!!version && readable.has(String(version.project_id)));
+      // Depuis DOC-2, le fichier d'une version de modèle (portée espace, sans projet) est aussi un contenu légitime.
+      ok = !!has('SELECT 1 AS x FROM meeting_attachments WHERE sha256 = ?', id) || (!!version && readable.has(String(version.project_id))) ||
+        !!has('SELECT 1 AS x FROM document_template_versions WHERE sha256 = ?', id);
     }
     else if (top === 'documents' && id === 'modeles') ok = !!has('SELECT 1 AS x FROM document_templates WHERE id = ?', seg[3] ?? '');
     else if (top === 'documents') {
