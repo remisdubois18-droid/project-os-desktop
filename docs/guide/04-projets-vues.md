@@ -2,7 +2,7 @@
 
 Cas d’usage : UC-05, UC-08, UC-15, UC-16. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `12f7e6ac`) |
+| Fonction | État (source : `STATUS.md`, commit `dfb816a9`) |
 |---|---|
 | Actions en Liste, Kanban, Planning, Calendrier — UC-16 | Vérifié sous Linux (e2e `tranche1.spec.ts`, `kanban-scroll.spec.ts`) |
 | Transition bloquée expliquée | Vérifié sous Linux (e2e `tranche1.spec.ts`, `studio.spec.ts`) |

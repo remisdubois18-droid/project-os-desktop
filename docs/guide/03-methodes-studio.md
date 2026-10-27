@@ -2,7 +2,7 @@
 
 Cas d’usage : UC-07 à UC-14. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `12f7e6ac`) ; lignes des tranches STU : réponses de la coordination citées dans la cellule ; exception, ligne UC-08 : limites tirées de `DECISIONS.md` des 2026-10-18 et 2026-10-19, citées dans la cellule |
+| Fonction | État (source : `STATUS.md`, commit `dfb816a9`) ; lignes des tranches STU : réponses de la coordination citées dans la cellule ; exception, ligne UC-08 : limites tirées de `DECISIONS.md` des 2026-10-18 et 2026-10-19, citées dans la cellule |
 |---|---|
 | Catalogue des méthodes, copie, nouvelle méthode | Vérifié sous Linux (e2e `studio.spec.ts`) |
 | Types d’objets, champs, relations — UC-07 | Vérifié sous Linux (e2e `studio.spec.ts`) |
