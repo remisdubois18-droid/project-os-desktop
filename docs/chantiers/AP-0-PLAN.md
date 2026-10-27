@@ -28,6 +28,8 @@ Une relecture adversariale de ton document avant de pousser est obligatoire (fui
 ## Journal
 
 2026-10-27 — Fiche écrite par ORCH (moment A/B) d'après `docs/revue/PASSE_COMPLETE_2026-10-27.md`.
+2026-10-27 — Lectures faites (fiche des assistants v14.2 en entier, contrats, moteur, registre des envois, écrans, serveur simulé, registre, procédure). Constats : la fiche est la v14.2 non approuvée (pas la v8) ; `ap-T3` est construite sur `claude/chantier-ap-assistants` (non livrée, non relue) ; le serveur simulé n'a pas de mode « recopie ».
+2026-10-27 — `docs/conception/AP_PLAN_TRANCHES_2026-10-27.md` écrit : lots Projet puis Administration, contrats, dépendance à CORR-UC34-ALERTES, relecture adversariale (par l'auteur), cinq questions au propriétaire.
 
 ## Demandes au coordinateur
 
