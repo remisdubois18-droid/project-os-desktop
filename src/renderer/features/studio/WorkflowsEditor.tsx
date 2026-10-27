@@ -13,7 +13,7 @@ import { CATEGORY_LABELS } from './labels';
 import { fid } from './paths';
 
 /** Conditions sur les objets liés à l'objet qui change d'état (UC-10, fiche SCR-A1) : une carte par condition. */
-function LinkedConditionsEditor({
+export function LinkedConditionsEditor({
   linked,
   def,
   idBase,
@@ -41,7 +41,6 @@ function LinkedConditionsEditor({
             <div className="studio-grid">
               <div className="studio-label">
                 <label htmlFor={id('type')}>Type d’objet lié</label>
-                // Changer de type repart d'une condition neuve : états, champs et référence d'un autre type ne vaudraient plus.
                 <select id={id('type')} value={c.typeKey} onChange={(e) => setAt(i, newLinkedCondition(e.target.value))}>
                   {def.objectTypes.map((t) => (
                     <option key={t.key} value={t.key}>
@@ -49,6 +48,7 @@ function LinkedConditionsEditor({
                     </option>
                   ))}
                 </select>
+                <span className="muted small">Changer de type repart d’une condition neuve : états, champs et référence d’un autre type ne vaudraient plus.</span>
               </div>
               <div className="studio-label">
                 <label htmlFor={id('via')}>Relié par</label>
