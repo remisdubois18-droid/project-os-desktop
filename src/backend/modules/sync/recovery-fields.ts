@@ -66,7 +66,7 @@ const whole = (writes: readonly string[], ...fields: (string | RecoveryFieldSpec
 const trim = (path: string): RecoveryFieldSpec => ({ path, normalize: 'trim' });
 
 const STATION_CONNECTION = 'n’écrit que les connexions de ce poste (`connector_connections`, `connector_links`, `connector_syncs`, dossier `files/connectors`), propres au poste';
-const STATION_PROVIDER = 'n’écrit que les fournisseurs de ce poste (`provider_configs`, `provider_tests`, `provider_runs`) ou son coffre, propres au poste';
+const STATION_PROVIDER = 'n’écrit que les fournisseurs de ce poste (`provider_configs`, `provider_tests`, `provider_runs`, `provider_answers`) ou son coffre, propres au poste';
 const STATION_HOSTING = 'point lancé sur ce poste (`hosting_local_point`, dossier du point hors de l’espace), propre au poste';
 const STATION_RECORDING = 'enregistrements de ce poste (`recordings`, `recording_*` propres au poste, dossier `files/recordings`)';
 const SECRET = 'coffre des secrets de ce poste : jamais dans l’espace';
@@ -251,6 +251,7 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   'providers.run': none(),
   'providers.transcribe': station(STATION_RECORDING),
   'providers.ask': station(STATION_PROVIDER),
+  'providers.deleteAnswer': station(STATION_PROVIDER),
   /* ------------------------------------------------------------ Enregistrements */
   'recordings.setNotice': station(STATION_RECORDING),
   'recordings.setRetention': station(STATION_RECORDING),

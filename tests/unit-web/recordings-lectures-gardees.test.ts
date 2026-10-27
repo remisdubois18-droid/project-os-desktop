@@ -144,7 +144,9 @@ describe('emploi par les panneaux, avec l’identifiant du projet (MC83-M-2)', (
     renderToStaticMarkup(createElement(AssistantsTab, { ctx: projectCtx as never }));
     await settle();
     const p = calls.filter((c) => c.method === 'proposals.list').map((c) => (c.params as { projectId: string }).projectId);
-    expect(p).toEqual(['projet-1', 'projet-1']);
+    // Panneau des propositions de la réunion (1) + onglet « Assistants » : propositions d'assistant (2) et propositions de toute
+    // origine pour les seules alertes de validation (3, `alertProposals`, T4 : restes de CORR-UC34).
+    expect(p).toEqual(['projet-1', 'projet-1', 'projet-1']);
     expect(calls.find((c) => c.method === 'providers.runs')?.params).toEqual({ projectId: 'projet-1' });
   });
 });
