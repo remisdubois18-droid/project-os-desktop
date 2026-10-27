@@ -26,9 +26,11 @@ Preuve : essai d'intégration écrit d'abord et constaté rouge (`tests/integrat
 
 2026-10-27 — Fiche écrite par ORCH (moment A/B) d'après `docs/revue/PASSE_COMPLETE_2026-10-27.md`.
 
+2026-10-27 — Essai `tests/integration/cloture-enregistrements.test.ts` écrit d'abord : rouge sans correctif (l'accord est accepté sur projet clôturé), vert avec. `service.ts` : garde `assertProjectWritable` (même `projects.assertWritable`, donc même code FORBIDDEN et même message que les autres modules) sur `recordConsent` (retrait compris), `importAudio`, `startCapture` (avant l'accès au micro), `appendCapture`, `pauseCapture`, `resumeCapture`, `stopCapture`, `recoverCapture` (si `keep`), `transcribe`, `extractActions`. Lecture, liste, aperçus, export, `abortCapture` et suppression d'une capture interrompue restent permis. `index.ts` : inchangé (la garde est dans le service, commune à tous les chemins). `MeetingRecordingPanel.tsx` : phrase « Projet clôturé : lecture seule. », démarrage et « conserver » désactivés. Vérifié : typecheck Node + interface, lint frontières, essais `recordings*.test.ts` (118 verts), e2e `recordings` ×2 (5 verts). Pas de pilote visuel V11c pour cet écran : phrase non capturée.
+
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+- `src/backend/modules/recordings/shares.ts` (partages R-35) et `RecordingsPage.tsx` (`RecordingCard`) ne sont pas attribués : les écritures de partage sur une réunion d'un projet clôturé et les boutons de transcription/extraction (refusés par le service avec le message commun, mais non grisés) restent à traiter.
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 

@@ -217,12 +217,18 @@ export function MeetingRecordingPanel({ ctx }: { ctx: MeetingPanelContext }) {
   const orphans = s.captures.filter((c) => (c.status === 'active' || c.status === 'paused') && c.id !== live.current?.captureId);
   const interrupted = s.captures.filter((c) => c.status === 'interrupted');
   const seconds = running ? Math.round((running.activeMs + (running.paused || running.stopped ? 0 : now - running.startedMs)) / 1000) : 0;
-  const canStart = !!s.recordingConsent && ctx.editable && !running && !busy;
+  const readOnly = ctx.project.project.status !== 'active';
+  const canStart = !!s.recordingConsent && ctx.editable && !readOnly && !running && !busy;
 
   return (
     <section className="card recordings-meeting-panel" aria-label="Enregistrement de la réunion" data-recording-panel={meetingId}>
       <h3>Enregistrement</h3>
       <ErrorBanner error={error} />
+      {readOnly && (
+        <p className="small muted" data-readonly="project-closed">
+          Projet clôturé : lecture seule.
+        </p>
+      )}
       <p className="small">
         {s.recordingConsent ? (
           <Badge tone="success">Enregistrement accordé le {formatDateTime(s.recordingConsent.at)} par {s.recordingConsent.by}</Badge>
@@ -270,7 +276,7 @@ export function MeetingRecordingPanel({ ctx }: { ctx: MeetingPanelContext }) {
         <div key={c.id} className="banner banner-warning" data-capture-orphan={c.id}>
           Capture démarrée le {formatDateTime(c.startedAt)} restée ouverte ({Math.ceil(c.bytes / 1024)} Ko).
           <div className="recordings-actions">
-            <Button size="sm" disabled={busy} onClick={() => act(async () => void (await call('recordings.stopCapture', { captureId: c.id })))}>
+            <Button size="sm" disabled={busy || readOnly} onClick={() => act(async () => void (await call('recordings.stopCapture', { captureId: c.id })))}>
               Terminer et conserver
             </Button>
             <Button size="sm" variant="ghost" disabled={busy} onClick={() => act(async () => void (await call('recordings.abortCapture', { captureId: c.id })))}>
@@ -285,7 +291,7 @@ export function MeetingRecordingPanel({ ctx }: { ctx: MeetingPanelContext }) {
           {!c.keepable && <> Rien ne peut être conservé (accord de départ plus en vigueur ou aucun son écrit) : supprimez-la.</>}
           <div className="recordings-actions">
             {c.keepable && (
-              <Button size="sm" disabled={busy} onClick={() => act(async () => void (await call('recordings.recoverCapture', { captureId: c.id, keep: true })))}>
+              <Button size="sm" disabled={busy || readOnly} onClick={() => act(async () => void (await call('recordings.recoverCapture', { captureId: c.id, keep: true })))}>
                 Conserver la partie enregistrée
               </Button>
             )}
