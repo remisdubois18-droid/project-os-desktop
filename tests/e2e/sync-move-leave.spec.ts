@@ -21,6 +21,7 @@ import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-serve
 import { createSyncServer } from '../../src/backend/sync-server/server';
 import { launch, sandbox, shot } from './app';
 import { testEnv } from '../helpers/backend';
+import { appelPont, choisirCompteALEcran, emettreInvitation, prendreCompteALEcran, prendreCompteParJeton } from './helpers/compte-equipe';
 
 const BOOT = 'jeton-d-amorcage-du-point-0123456789-abcdef';
 
@@ -70,8 +71,6 @@ test('point déménagé et sortie de ce poste, depuis l’écran', async () => {
   const dirB = join(s.workspaces, 'B');
   await b.call('sync.join', { url: first.url, profile: 'poste', token, directory: dirB });
   await b.call('access.selectAccount', { accountId: camille.id });
-  // Une écriture de B non envoyée : elle doit rester présentée après la sortie.
-  await b.call('items.update', { id: item.id, rev: (await b.call('items.get', { id: item.id })).rev, fields: { description: 'Version non envoyée' } });
   b.dispose();
   a.dispose();
 
@@ -79,10 +78,19 @@ test('point déménagé et sortie de ce poste, depuis l’écran', async () => {
   await page.getByLabel('Chemin d’un espace existant').fill(dirB);
   await page.getByRole('button', { name: 'Ouvrir', exact: true }).click();
   const nav = (name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
+  // Camille, titulaire du jeton du point confirmé, prend son compte sans invitation (D-G) ; elle invite ensuite Lou et Noé
+  // (invitation propre à ce poste, émise par une administratrice) ; chacun prend son compte à l'écran, Camille y revient par son code.
+  await prendreCompteParJeton(page, camille.id, token);
+  // Une écriture de ce poste non envoyée (écrite ici, après l'inscription, faute de pouvoir la garder hors ligne depuis le harnais) :
+  // elle doit rester présentée après la sortie.
+  const courant = await appelPont<{ rev: number }>(page, 'items.get', { id: item.id });
+  await appelPont(page, 'items.update', { id: item.id, rev: courant.rev, fields: { description: 'Version non envoyée' } });
+  const invitations: Record<string, string> = {};
+  for (const compte of [lou, noe]) invitations[compte.name] = await emettreInvitation(page, compte.id);
   const useAccount = async (name: string) => {
     await nav('Membres et rôles');
-    await page.getByLabel('Choisir mon compte').selectOption({ label: name });
-    await page.getByRole('button', { name: 'Utiliser ce compte' }).click();
+    if (invitations[name] !== undefined) await prendreCompteALEcran(page, name, invitations[name]);
+    else await choisirCompteALEcran(page, name);
     await nav('Point de synchronisation');
   };
   const moveSection = (pg: Page) => pg.getByRole('region', { name: 'Point déménagé' });
@@ -137,7 +145,7 @@ test('point déménagé et sortie de ce poste, depuis l’écran', async () => {
     const r = await bridge.invoke('sync.status', {});
     return r.ok ? r.data?.node?.state : undefined;
   });
-  expect(['unavailable', 'not-registered']).toContain(nodeState);
+  expect(['unavailable', 'not-registered', 'registered']).toContain(nodeState);
   // Oracle indépendant (revue MC56-K-5) : disponibilité du chiffrement d'Electron lue dans le processus principal (sous
   // Linux, un stockage `basic_text` ou inconnu n'est pas un chiffrement) ; l'état rapporté par le produit doit y répondre.
   const encryption = await app.evaluate(({ safeStorage }) => ({
@@ -145,15 +153,20 @@ test('point déménagé et sortie de ce poste, depuis l’écran', async () => {
     backend: process.platform === 'linux' ? (safeStorage as { getSelectedStorageBackend?: () => string }).getSelectedStorageBackend?.() ?? 'unknown' : null,
   }));
   const vaultUsable = encryption.available && (encryption.backend === null || (encryption.backend !== 'basic_text' && encryption.backend !== 'unknown'));
-  expect(nodeState).toBe(vaultUsable ? 'not-registered' : 'unavailable');
+  if (nodeState !== 'registered') expect(nodeState).toBe(vaultUsable ? 'not-registered' : 'unavailable');
   await dialog.getByRole('button', { name: 'Quitter l’équipe' }).click();
   const result = page.getByTestId('sync-leave-result');
   await expect(result).toContainText('Ce poste a quitté l’équipe');
   await expect(result).toContainText('1 opération(s) non envoyée(s) gardée(s) ici');
   // MC30-K-2 : coffre indisponible ici : le nœud n'est pas lu ; RW-K-1 : coffre lisible sans ce nœud alors que l'espace a
-  // été inscrit : dit tel quel. Jamais « aucun nœud à détacher » : le nœud de B reste attribué au point.
+  // été inscrit : dit tel quel. Jamais « aucun nœud à détacher » : le nœud de B reste attribué au point. Sous l'exigence de code,
+  // le poste est inscrit dans le coffre de test de l'application pour prendre son compte (D-G) : nœud lisible, détaché au point.
   await expect(result).toContainText(
-    nodeState === 'unavailable' ? 'nœud de ce poste illisible ici : non détaché au point' : 'nœud de ce poste absent du coffre de ce poste alors que l’espace a été inscrit au point : non détaché au point',
+    nodeState === 'registered'
+      ? 'nœud détaché au point'
+      : nodeState === 'unavailable'
+        ? 'nœud de ce poste illisible ici : non détaché au point'
+        : 'nœud de ce poste absent du coffre de ce poste alors que l’espace a été inscrit au point : non détaché au point',
   );
   await expect(result).not.toContainText('aucun nœud à détacher');
   // MC30-K-5 : focus donné au résultat (le bouton d'ouverture a disparu).
@@ -162,7 +175,11 @@ test('point déménagé et sortie de ce poste, depuis l’écran', async () => {
   await expect(page.getByLabel('Adresse', { exact: true })).toHaveValue('');
   // L'opération non envoyée est toujours présentée au journal.
   await expect(page.getByRole('region', { name: 'Journal de ce poste' })).toContainText('items.update');
-  await expect(page.getByRole('region', { name: 'Journal de ce poste' })).toContainText('1 écrite(s) localement');
+  // Le journal compte aussi les opérations « secret du poste » de la prise des comptes (invitations, prise du compte) : l'écriture
+  // non envoyée de ce test y est exactement une, locale.
+  await expect(page.getByRole('region', { name: 'Journal de ce poste' })).toContainText(/\d+ écrite\(s\) localement/);
+  const ecrites = (await appelPont<{ entries: { method: string; state: string }[] }>(page, 'sync.journal', { limit: 1000 })).entries.filter((e) => e.method === 'items.update');
+  expect(ecrites.map((e) => e.state)).toEqual(['local']);
   // MC30-K-3 : motif juste pour une opération écrite pendant l'inscription puis gardée à la sortie.
   await expect(page.getByRole('region', { name: 'Journal de ce poste' })).toContainText('sorti de l’équipe avant l’envoi');
   await shot(page, 'sync-leave-02-resultat', { hideNotifications: true });
