@@ -155,7 +155,10 @@ describe('catalogue des capacités déduit des méthodes (RC-03)', () => {
     // définition, aucun compte utilisable ; l'épreuve (valeur d'invitation, compteur persistant) est dans le service.
     // 71 (UC-36 C5b, D-53) : `access.issueInvitation` et `access.revokeInvitation` — « Modifier ou désactiver un compte » suffit à
     // inviter ; le service contrôle cette capacité (et la preuve du code de l'émetteur), comme pour `access.setStationPolicy`.
-    expect(always.length).toBeLessThanOrEqual(71);
+    // 72 (UC-36 C6, D-52 O5) : `access.recoverAdministrator` — reprendre un compte administrateur avec la clé de récupération ;
+    // l'appelant n'a, par définition, aucun compte utilisable ; la clé (somme de contrôle, temporisation persistante, usage
+    // unique) et le compte visé (administrateur complet, actif) sont contrôlés par le service.
+    expect(always.length).toBeLessThanOrEqual(72);
     expect(always.map((r) => r.method).filter((m) => m.startsWith('access.') && /Share|Owner/.test(m))).toEqual([]);
     expect(always.map((r) => r.method)).toContain('shell.notifyDesktop');
     const recovery = always.filter((r) => r.method.startsWith('sync.recovery'));
@@ -198,6 +201,22 @@ describe('catalogue des capacités déduit des méthodes (RC-03)', () => {
     for (const m of ['access.issueInvitation', 'access.revokeInvitation', 'access.claimAccount']) {
       const keys = Object.keys((API_PARAM_SCHEMAS[m as keyof typeof API_PARAM_SCHEMAS] as unknown as { shape: Record<string, unknown> }).shape);
       for (const k of keys.filter((x) => x !== 'accountId' && x !== 'validityHours')) expect(SECRET_PARAM.test(k), `${m}.${k}`).toBe(true);
+    }
+    // UC-36 (C6, D-52 O5) : la clé de récupération. Seule la reprise est « toujours permise » (appelant sans compte
+    // utilisable) ; générer, confirmer et révoquer sont des capacités d'administration (le service exige en plus « toutes les
+    // capacités » et la preuve du code de l'appelant). Tout paramètre secret finit par `Secret` ou s'appelle `secret`.
+    const recover = RULES.get('access.recoverAdministrator')!;
+    expect([recover.status, recover.nature, recover.group, recover.target.kind]).toEqual(['always', 'write', 'access', 'workspace']);
+    expect(recover.always).toMatch(/clé de récupération/);
+    for (const m of ['access.generateRecoveryKey', 'access.confirmRecoveryKey', 'access.revokeRecoveryKey']) {
+      const r = RULES.get(m)!;
+      expect(r, m).toBeDefined();
+      expect(r.status, m).not.toBe('always');
+      expect(r.group, m).toBe('access');
+    }
+    for (const m of ['access.generateRecoveryKey', 'access.confirmRecoveryKey', 'access.recoverAdministrator', 'access.revokeRecoveryKey']) {
+      const keys = Object.keys((API_PARAM_SCHEMAS[m as keyof typeof API_PARAM_SCHEMAS] as unknown as { shape: Record<string, unknown> }).shape);
+      for (const k of keys.filter((x) => x !== 'accountId')) expect(SECRET_PARAM.test(k), `${m}.${k}`).toBe(true);
     }
     expect(RULES.get('access.updateAccount')!.label).toBe('Modifier ou désactiver un compte');
     expect(RULES.get('access.updateAccount')!.status).not.toBe('always');
