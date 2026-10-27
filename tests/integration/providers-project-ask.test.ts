@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
-import { ASK_UNAVAILABLE, AskService } from '../../src/backend/modules/providers/ask-service';
+import { AskService } from '../../src/backend/modules/providers/ask-service';
 import type { RunLedger } from '../../src/backend/modules/providers/service';
 import type { AccessPermission } from '../../src/core/contracts/api/access';
 import type { AskInput } from '../../src/core/contracts/api/providers';
@@ -169,11 +169,11 @@ describe('accord et aperçu', () => {
     expect((await app.call('providers.askPreview', askInput(without.id))).costs).toBe(meeting.costs);
   });
 
-  it('l’assistant Administration reste un bouchon : UNSUPPORTED, aucune requête', async () => {
+  it('l’accord qui ne nomme pas l’Administration la refuse avant tout envoi (T2 a remplacé le bouchon)', async () => {
     const c = await connect(server.base.openai, ['project']);
     const admin = { configId: c.id, assistant: 'administration' as const, task: 'admin.question' as const, question: 'Quels états ?' };
-    expect(await rejected(app.call('providers.askPreview', admin))).toMatchObject({ code: 'UNSUPPORTED', message: ASK_UNAVAILABLE });
-    expect(await rejected(app.call('providers.ask', { ...admin, fingerprint: 'f'.repeat(64) }))).toMatchObject({ code: 'UNSUPPORTED' });
+    expect(await rejected(app.call('providers.askPreview', admin))).toMatchObject({ code: 'VALIDATION' });
+    expect(await rejected(app.call('providers.ask', { ...admin, fingerprint: 'f'.repeat(64) }))).toMatchObject({ code: 'VALIDATION' });
     expect(chatsOf(server)).toEqual([]);
   });
 });
