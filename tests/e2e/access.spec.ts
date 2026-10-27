@@ -52,7 +52,8 @@ test('espace d’équipe : rôle personnalisé, attribution, changement de compt
   await dialog.getByLabel('Partir de').selectOption('preset:observateur');
   await dialog.getByRole('button', { name: 'Créer le rôle' }).click();
   dialog = page.getByRole('dialog', { name: 'Rôle « Lecteur contributeur »' });
-  await expect(dialog).toContainText('toutes les capacités de lecture');
+  // Préréglage « Observateur » depuis T8a (Q-AP-8) : la lecture de chaque groupe, sauf l'assistant ; plus de formule globale.
+  await expect(dialog).toContainText('(lecture) — tout l’espace');
   await dialog.getByLabel('Capacité', { exact: true }).selectOption('items.create');
   await dialog.getByRole('button', { name: 'Ajouter la permission' }).click();
   await expect(dialog).toContainText('« Créer un objet » (items.create)');
