@@ -6,7 +6,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
-import { launch, sandbox, shot } from './app';
+import { launch, sandbox, shot, passerEnEquipe } from './app';
 
 const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
 
@@ -23,8 +23,7 @@ test('point de synchronisation : espace individuel inchangé, configuration en �
   await expect(page.getByLabel('Adresse', { exact: true })).toHaveCount(0);
 
   await nav(page, 'Membres et rôles');
-  await page.getByRole('button', { name: 'Passer en espace d’équipe…' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Passer en équipe' }).click();
+  await passerEnEquipe(page);
   await expect(page.getByRole('heading', { name: 'Espace d’équipe' })).toBeVisible();
 
   await nav(page, 'Point de synchronisation');
