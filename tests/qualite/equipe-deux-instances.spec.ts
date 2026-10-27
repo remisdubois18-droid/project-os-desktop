@@ -15,7 +15,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { BOOT, api, apiRaw, createWorkspace, equipeDeuxPostes, launchAvecCoffre, nav, sandbox, startPoint, choisirCompte } from './aides';
+import { BOOT, api, apiRaw, createWorkspace, equipeDeuxPostes, launchAvecCoffre, nav, sandbox, startPoint, choisirCompte, donnerLeDroitDInviter } from './aides';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { phasesMethod } from '../../src/core/methods/builtin';
 
@@ -61,6 +61,7 @@ test('deux instances et un point réel : inscription, envoi, réception, concurr
     const ro = await api<{ id: string }>(pa, 'access.createRole', { name: 'Lecture', fromPreset: 'observateur' });
     await api(pa, 'access.assign', { accountId: lou.id, roleId: rw.id, scope: { kind: 'project', projectId: alpha.id } });
     await api(pa, 'access.assign', { accountId: obs.id, roleId: ro.id, scope: { kind: 'project', projectId: alpha.id } });
+    await donnerLeDroitDInviter(pa, lou.id);
 
     // 2. Point réel : état initial = sauvegarde de l'espace de A.
     const archive = join(pointDir, 'etat-initial.zip');

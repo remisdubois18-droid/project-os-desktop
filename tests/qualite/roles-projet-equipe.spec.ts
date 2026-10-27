@@ -9,7 +9,7 @@ import { mkdirSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { phasesMethod } from '../../src/core/methods/builtin';
-import { BOOT, api, apiRaw, createWorkspace, launchAvecCoffre, nav, sandbox, startPoint, choisirCompte } from './aides';
+import { BOOT, api, apiRaw, createWorkspace, launchAvecCoffre, nav, sandbox, startPoint, choisirCompte, donnerLeDroitDInviter } from './aides';
 
 function methodeARoles(): MethodDefinition {
   const d = structuredClone(phasesMethod);
@@ -54,6 +54,7 @@ async function deuxPostes(corps: (c: { pa: Page; pb: Page; project: { id: string
     const ro = await api<{ id: string }>(pa, 'access.createRole', { name: 'Lecture', fromPreset: 'observateur' });
     await api(pa, 'access.assign', { accountId: lou.id, roleId: rw.id, scope: { kind: 'project', projectId: project.id } });
     await api(pa, 'access.assign', { accountId: obs.id, roleId: ro.id, scope: { kind: 'project', projectId: project.id } });
+    await donnerLeDroitDInviter(pa, lou.id);
     const archive = join(pointDir, 'etat-initial.zip');
     await api(pa, 'backup.create', { destination: archive });
     point = await startPoint(pointDir, archive);

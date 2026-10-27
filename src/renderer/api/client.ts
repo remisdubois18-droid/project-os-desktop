@@ -120,8 +120,8 @@ export function isAccountChanged(e: unknown): boolean {
 export async function call<M extends ApiMethod>(method: M, ...args: Args<M>): Promise<ApiResult<M>> {
   const generation = accountGeneration;
   const r = await bridge().invoke(method, args[0], expectedAccountId === undefined ? undefined : { expectedAccountId });
-  if (r.ok && (method === 'access.status' || method === 'access.selectAccount' || method === 'access.leaveAccount')) {
-    // Le choix et l'abandon rendent le statut d'après le geste : appris comme une lecture du statut.
+  if (r.ok && (method === 'access.status' || method === 'access.selectAccount' || method === 'access.leaveAccount' || method === 'access.claimAccount')) {
+    // Le choix, l'abandon et la prise d'un compte rendent le statut d'après le geste : appris comme une lecture du statut.
     if (method !== 'access.status') accountGeneration++;
     else if (generation !== accountGeneration) return r.data as ApiResult<M>; // statut d'avant un changement connu
     const status = r.data as { team?: unknown; currentAccount?: { id?: unknown } | null };

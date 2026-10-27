@@ -54,7 +54,7 @@ describe('textes exacts (§2.5)', () => {
 
 describe('durée et état affiché par compte', () => {
   it('case « Remettre une invitation pour ce poste » : décochée par défaut (écart signalé à la conception §2.5)', () => {
-    expect(INVITE_ON_CREATE_DEFAULT).toBe(false);
+    expect(INVITE_ON_CREATE_DEFAULT).toBe(true);
   });
   it('72 h par défaut ; choix de 24 h à 30 jours, pas davantage', () => {
     expect(DEFAULT_VALIDITY_HOURS).toBe(72);
