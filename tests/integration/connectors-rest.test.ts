@@ -519,6 +519,34 @@ describe('R-5 : bornes de la lecture', () => {
   });
 });
 
+/* ============================================================== CORR-UC39-ECRAN défaut 4 : 400 */
+describe('CORR-UC39-ECRAN défaut 4 : réponse 400 et version d’API', () => {
+  const withVersion = (): Partial<SourceReadContext> => ({
+    descriptor: {
+      ...GENERIC_DESCRIPTOR,
+      resource: {
+        ...GENERIC_DESCRIPTOR.resource,
+        query: { ...GENERIC_DESCRIPTOR.resource.query, 'api-version': '5.0' },
+        filters: [...(GENERIC_DESCRIPTOR.resource.filters ?? []), { key: 'api-version', label: 'Version de l’API (par exemple 7.0, 6.0, 5.0)', pattern: '[0-9]{1,2}\\.[0-9]' }],
+      },
+    },
+    values: { params: { projet: GENERIC_PROJECT }, filters: { 'api-version': '5.0' } },
+  });
+
+  it('descripteur à paramètre de version d’API : lecture et test disent que la version (« 5.0 ») est peut-être la cause et où la changer, sans nom d’outil', async () => {
+    rest().set({ respond: [{ status: 400 }, { status: 400 }] });
+    const note = /réponse inattendue de l’outil \(400\).*version d’API demandée \(« 5\.0 »\).*champ « Version de l’API »/;
+    await expect(readRest(readContext(withVersion()))).rejects.toMatchObject({ message: expect.stringMatching(note) });
+    const steps = await probeRest(readContext(withVersion()));
+    expect(steps.at(-1)).toMatchObject({ ok: false, detail: expect.stringMatching(note) });
+  });
+
+  it('descripteur sans version d’API : le message d’avant, sans mention de version', async () => {
+    rest().set({ respond: [{ status: 400 }] });
+    await expect(readRest(readContext())).rejects.toMatchObject({ message: expect.not.stringMatching(/version/i) });
+  });
+});
+
 /* ============================================================================================= R-6 */
 describe('R-6 : quotas', () => {
   it('429 avec `Retry-After: 1` → une attente puis réussite', async () => {

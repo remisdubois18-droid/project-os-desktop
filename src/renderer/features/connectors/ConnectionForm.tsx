@@ -27,12 +27,13 @@ import {
   type WebdavAuth,
 } from '../../../core/contracts/api/connectors';
 import { remoteKindSlot, type SourceValues } from './sources/registry';
-import { offeredSourceKinds, sourceAddressHint, sourceCreateRequest } from './sources/source-choice';
+import { offeredSourceKinds, restDescriptorsOffered, sourceAddressHint, sourceCreateRequest } from './sources/source-choice';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, FormField } from '../../components/ui';
 import { confirmLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
-import { SYNC_KIND_LABELS, SYNC_MASTER_LABELS } from './labels';
+import { SOURCE_MASTER_LABEL, SYNC_KIND_LABELS, SYNC_MASTER_LABELS } from './labels';
+import { descriptorHeaders } from '../../../core/connectors/descriptor';
 
 interface FieldRow {
   target: string;
@@ -44,12 +45,43 @@ interface FieldRow {
 
 const isWorkbook = (path: string) => /\.xlsx$/i.test(path.trim());
 
-function rowsFrom(inspection: ConnectorInspection, config: SpreadsheetConfig | null): FieldRow[] {
+/**
+ * Lignes de correspondance : celles de la connexion existante, sinon celles proposées. Pour une source (`readable` : les
+ * colonnes que son descripteur lit), une colonne proposée d'office n'est cochée que si la source la lit : sans cela, la
+ * première validation serait refusée.
+ */
+export function rowsFrom(inspection: ConnectorInspection, config: SpreadsheetConfig | null, readable?: readonly string[]): FieldRow[] {
   const chosen = config ?? inspection.suggestion;
   return inspection.targets.map((t) => {
     const f = chosen.fields.find((x) => x.target === t.key);
-    return { target: t.key, label: t.label, enabled: !!f, column: f?.column ?? t.label, master: f?.master ?? 'project' };
+    const column = f?.column ?? t.label;
+    return { target: t.key, label: t.label, enabled: !!f && (!!config || !readable || readable.includes(column)), column, master: f?.master ?? 'project' };
   });
+}
+
+/** Introduction du formulaire : un outil lu par son API, ou un fichier. */
+export function connectionIntro(isSource: boolean): string {
+  return isSource
+    ? 'Connexion à un outil de gestion, en lecture seule : l’adresse de l’outil et un jeton ; rien n’est jamais écrit dans l’outil. Rien n’est synchronisé à la création ; chaque synchronisation est analysée puis confirmée.'
+    : 'Échange par un fichier que vous choisissez : aucun réseau ni compte. Rien n’est synchronisé à la création ; chaque synchronisation est analysée puis confirmée.';
+}
+
+/** Aide sous le choix du genre : une source est entrante et en lecture seule, jamais « bidirectionnelle ». */
+export function genreHint(kind: ConnectorKind, incoming: boolean, isSource: boolean): string {
+  if (kind === 'spreadsheet') {
+    return isSource
+      ? 'Entrant : les enregistrements de l’outil vers les objets du projet, après analyse et confirmation ; l’outil n’est jamais modifié.'
+      : 'Bidirectionnel : chaque champ a un système maître ; les conflits sont tranchés un à un.';
+  }
+  return incoming ? 'Entrant : événements individuels vers les objets du projet, après analyse et confirmation ; fichier conservé à l’identique.' : 'Sortant : Project OS est maître ; échéances, jalons et réunions, lisibles par les agendas courants.';
+}
+
+/** Aide sous le choix de l'emplacement. */
+export function transportHint(transport: ConnectorTransport, isSource: boolean): string {
+  if (isSource) return 'Connecteur testé sur serveur simulé ; compatibilité avec votre outil à vérifier par le test de connexion. L’outil n’est lu, en lecture seule, qu’à l’analyse et à l’application.';
+  return transport === 'webdav'
+    ? 'Connecteur testé sur serveur simulé ; compatibilité avec votre serveur à vérifier par le test de connexion. Le fichier est lu et écrit par le réseau seulement à l’analyse et à l’application.'
+    : 'Aucun réseau ni compte.';
 }
 
 export function ConnectionForm({ existing, onDone, onCancel }: { existing?: ConnectorSummary; onDone: (c: ConnectorSummary) => void; onCancel: () => void }) {
@@ -73,6 +105,10 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
   const [sourceValues, setSourceValues] = useState<SourceValues | null>(existing?.remote?.source ?? null);
   const SourceForm = transport === 'webdav' ? remoteKindSlot(remoteKind).Form : null;
   const isSource = transport === 'webdav' && (SOURCE_REMOTE_KINDS as readonly string[]).includes(remoteKind);
+  /** Colonnes que lit l'outil choisi (le premier offert tant que rien n'est choisi) : seules proposées d'office. */
+  const offered = isSource ? restDescriptorsOffered(catalog.data ?? []) : [];
+  const sourceDescriptor = offered.find((d) => d.id === sourceValues?.descriptor) ?? offered[0];
+  const readable = sourceDescriptor ? descriptorHeaders(sourceDescriptor) : undefined;
   const [auth, setAuth] = useState<WebdavAuth>(existing?.remote?.auth ?? 'basic');
   const [username, setUsername] = useState(existing?.remote?.username ?? '');
   const [allowInsecure, setAllowInsecure] = useState(existing?.remote?.allowInsecure ?? false);
@@ -124,7 +160,7 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
       if (i.file?.sheet) setSheet(i.file.sheet);
       const keep: SpreadsheetConfig | null = existing?.typeKey === typeKey && !path
         ? incoming && existingIncoming ? { ...existingIncoming, idColumn: 'UID', fields: existingIncoming.fields.map((f) => ({ ...f, master: 'file' })) } : existing.spreadsheet : null;
-      setFields(rowsFrom(i, keep));
+      setFields(rowsFrom(i, keep, readable));
       if (!keep) setIdColumn(i.suggestion.idColumn);
     } catch (e) {
       setError(toApiError(e));
@@ -132,7 +168,7 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
   };
   useEffect(() => {
     if (kind === 'spreadsheet' || incoming) void inspect(null);
-  }, [projectId, typeKey, kind, incoming]);
+  }, [projectId, typeKey, kind, incoming, sourceDescriptor?.id]);
   // Fichier distant : jamais lu avant la première analyse ; les correspondances proposées viennent des champs du type.
 
   const choose = async (mode: 'open' | 'save') => {
@@ -217,10 +253,7 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
   return (
     <section onChangeCapture={() => { touched.current = true; }} className="connectors-card" aria-labelledby={`${uid}-title`}>
       <h2 id={`${uid}-title`}>{existing ? `Modifier la connexion « ${existing.label} »` : 'Nouvelle connexion'}</h2>
-      <p className="muted">
-        Échange par un fichier que vous choisissez : aucun réseau ni compte. Rien n’est synchronisé à la création ; chaque synchronisation est analysée puis
-        confirmée.
-      </p>
+      <p className="muted">{connectionIntro(isSource)}</p>
       <div className="connectors-grid">
         <FormField label="Projet" htmlFor={`${uid}-project`} required>
           <select id={`${uid}-project`} value={projectId} disabled={!!existing} onChange={(e) => { setProjectId(e.target.value); setTypeKey(''); setFields(null); }}>
@@ -246,11 +279,7 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
               </label>
             ))}
           </div>
-          <p className="hint">
-            {kind === 'spreadsheet'
-              ? 'Bidirectionnel : chaque champ a un système maître ; les conflits sont tranchés un à un.'
-              : incoming ? 'Entrant : événements individuels vers les objets du projet, après analyse et confirmation ; fichier conservé à l’identique.' : 'Sortant : Project OS est maître ; échéances, jalons et réunions, lisibles par les agendas courants.'}
-          </p>
+          <p className="hint">{genreHint(kind, incoming, isSource)}</p>
         </fieldset>
       )}
       {kind === 'calendar' && (
@@ -287,11 +316,7 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
               </label>
             )}
           </div>
-          <p className="hint">
-            {transport === 'webdav'
-              ? 'Connecteur testé sur serveur simulé ; compatibilité avec votre serveur à vérifier par le test de connexion. Le fichier est lu et écrit par le réseau seulement à l’analyse et à l’application.'
-              : 'Aucun réseau ni compte.'}
-          </p>
+          <p className="hint">{transportHint(transport, isSource)}</p>
         </fieldset>
       )}
       {transport === 'file' ? (
@@ -369,7 +394,7 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
                 ))}
               </select>
             </FormField>
-            {incoming ? <p className="hint">Identité : UID exact de l’événement, conservé dans le lien avec l’objet. Le fichier n’est jamais réécrit.</p> : <FormField label="Colonne des références" htmlFor={`${uid}-id`} required hint="Écrite par Project OS (ex. A-12) : elle reconnaît chaque ligne après la première synchronisation.">
+            {incoming ? <p className="hint">Identité : UID exact de l’événement, conservé dans le lien avec l’objet. Le fichier n’est jamais réécrit.</p> : isSource ? <p className="hint">Identité : l’identifiant de chaque enregistrement dans l’outil, conservé dans le lien avec l’objet. Rien n’est écrit dans l’outil.</p> : <FormField label="Colonne des références" htmlFor={`${uid}-id`} required hint="Écrite par Project OS (ex. A-12) : elle reconnaît chaque ligne après la première synchronisation.">
               <input id={`${uid}-id`} value={idColumn} onChange={(e) => setIdColumn(e.target.value)} />
             </FormField>}
           </div>
@@ -419,7 +444,7 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
                   <tr>
                     <th scope="col">Synchroniser</th>
                     <th scope="col">Champ</th>
-                    <th scope="col">Colonne du fichier</th>
+                    <th scope="col">{isSource ? 'Colonne de l’outil' : 'Colonne du fichier'}</th>
                     <th scope="col">Système maître</th>
                   </tr>
                 </thead>
@@ -432,9 +457,14 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
                       <td>{f.label}</td>
                       <td>
                         <input aria-label={`Colonne de « ${f.label} »`} value={f.column} disabled={!f.enabled} onChange={(e) => setField(f.target, { column: e.target.value })} />
+                        {isSource && readable && f.enabled && !readable.includes(f.column.trim()) && (
+                          <div className="connectors-warning" role="alert">
+                            La colonne « {f.column.trim()} » n’existe pas dans l’outil (colonnes lues : {readable.slice(1).join(', ')}) : changez-la ou décochez ce champ.
+                          </div>
+                        )}
                       </td>
                       <td>
-                        {incoming ? 'Fichier' : <select aria-label={`Maître de « ${f.label} »`} value={f.master} disabled={!f.enabled} onChange={(e) => setField(f.target, { master: e.target.value as ConnectorMaster })}>
+                        {incoming ? 'Fichier' : isSource ? SOURCE_MASTER_LABEL : <select aria-label={`Maître de « ${f.label} »`} value={f.master} disabled={!f.enabled} onChange={(e) => setField(f.target, { master: e.target.value as ConnectorMaster })}>
                           {(['project', 'file'] as ConnectorMaster[]).map((m) => (
                             <option key={m} value={m}>
                               {SYNC_MASTER_LABELS[m]}

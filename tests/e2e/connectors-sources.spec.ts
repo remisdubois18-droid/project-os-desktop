@@ -50,7 +50,12 @@ test('parcours Redmine de bout en bout (UC-39)', async () => {
     await page.getByLabel('Adresse de base de l’outil (API)').fill(redmine.url);
     await page.getByLabel('Authentification').selectOption('bearer');
     await page.getByLabel('Liaison non chiffrée (http) vers un autre poste acceptée').check().catch(() => undefined);
-    for (const label of ['Description', 'Début', 'Échéance', 'Priorité', 'Responsable', 'Statut']) await page.getByLabel(`Synchroniser « ${label} »`).uncheck();
+    // Correspondances proposées d'office : seules les colonnes que lit Redmine sont cochées, la première validation passe.
+    await expect(page.getByLabel('Synchroniser « Titre »')).toBeChecked();
+    await expect(page.getByLabel('Synchroniser « Description »')).not.toBeChecked();
+    // « Statut » demande une correspondance de valeurs propre à l'outil (point ouvert de la fiche) : décoché ici, comme avant.
+    await page.getByLabel('Synchroniser « Statut »').uncheck();
+    await expect(page.getByText(/Colonne du fichier|aucun réseau/i)).toHaveCount(0);
     await expect(page.getByLabel('Colonne de « Titre »')).toHaveValue('Titre');
     await page.getByRole('button', { name: 'Créer la connexion' }).click();
     await expect(page.getByRole('heading', { name: 'Connexion « Demandes Redmine »' })).toBeVisible();
