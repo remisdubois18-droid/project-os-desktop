@@ -55,8 +55,22 @@ export function rowsFrom(inspection: ConnectorInspection, config: SpreadsheetCon
   return inspection.targets.map((t) => {
     const f = chosen.fields.find((x) => x.target === t.key);
     const column = f?.column ?? t.label;
-    return { target: t.key, label: t.label, enabled: !!f && (!!config || !readable || readable.includes(column)), column, master: f?.master ?? 'project' };
+    // « Statut » d'un outil n'est pas proposé d'office : sans correspondance de valeurs, toutes les lignes seraient en erreur (D-50).
+    const offered = !!config || !readable || (readable.includes(column) && t.key !== 'state');
+    return { target: t.key, label: t.label, enabled: !!f && offered, column, master: f?.master ?? 'project' };
   });
+}
+
+/** Explication si « Statut » d'un outil est coché sans correspondance de valeurs (vide si rien à dire). */
+export function stateMappingNotice(
+  rows: readonly Pick<FieldRow, 'target' | 'enabled'>[],
+  valueMappings: SpreadsheetConfig['valueMappings'] | undefined,
+  isSource: boolean,
+): string | null {
+  if (!isSource || !rows.some((r) => r.target === 'state' && r.enabled)) return null;
+  return Object.keys(valueMappings?.state ?? {}).length > 0
+    ? null
+    : 'Pour synchroniser le statut, indiquez d’abord comment les valeurs de l’outil correspondent aux états du projet.';
 }
 
 /** Introduction du formulaire : un outil lu par son API, ou un fichier. */
@@ -212,6 +226,7 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
     if ((kind === 'spreadsheet' || incoming) && mode === 'open') await inspect(path);
   };
 
+  const stateNotice = fields ? stateMappingNotice(fields, existing?.typeKey === typeKey ? existing.spreadsheet?.valueMappings : undefined, isSource) : null;
   const setField = (target: string, patch: Partial<FieldRow>) => setFields((all) => all?.map((f) => (f.target === target ? { ...f, ...patch } : f)) ?? null);
 
   const submit = async () => {
@@ -474,6 +489,11 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
                       <td>{f.label}</td>
                       <td>
                         <input aria-label={`Colonne de « ${f.label} »`} value={f.column} disabled={!f.enabled} onChange={(e) => setField(f.target, { column: e.target.value })} />
+                        {f.target === 'state' && stateNotice && (
+                          <div className="connectors-warning" role="note">
+                            {stateNotice}
+                          </div>
+                        )}
                         {isSource && readable && f.enabled && !readable.includes(f.column.trim()) && (
                           <div className="connectors-warning" role="alert">
                             La colonne « {f.column.trim()} » n’existe pas dans l’outil (colonnes lues : {readable.slice(1).join(', ')}) : changez-la ou décochez ce champ.

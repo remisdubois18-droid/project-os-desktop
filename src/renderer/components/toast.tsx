@@ -4,7 +4,7 @@
  * R-51) ; succès et informations disparaissent seuls et trois au plus restent à l'écran (les plus anciens partent
  * d'abord) ; « Tout fermer » apparaît dès que deux notifications sont affichées. Interface inchangée.
  */
-import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { StatusIcon } from './icons';
 
 export interface Toast {
@@ -26,7 +26,45 @@ let counter = 0;
 export const MAX_TRANSIENT_TOASTS = 3;
 /** Erreurs affichées en même temps, au plus (les plus récentes) ; les autres restent comptées (MC69-U-7). */
 export const MAX_SHOWN_ERRORS = 3;
-const TRANSIENT_DELAY_MS = 3500;
+/** Durée d'affichage de base d'un succès ou d'une information. */
+export const TRANSIENT_DELAY_MS = 3500;
+const EXTRA_MS_PER_CHAR = 40;
+const LONG_TEXT_FROM = 50;
+const MAX_DELAY_MS = 12000;
+
+/** Durée d'affichage : de base, allongée si le texte est long, plafonnée ; `null` pour une erreur (jamais retirée seule). */
+export function toastDelayMs(t: Pick<Toast, 'tone' | 'title' | 'lines'>): number | null {
+  if (t.tone === 'error') return null;
+  const chars = t.title.length + (t.lines ?? []).reduce((n, l) => n + l.length, 0);
+  return Math.min(MAX_DELAY_MS, TRANSIENT_DELAY_MS + Math.max(0, chars - LONG_TEXT_FROM) * EXTRA_MS_PER_CHAR);
+}
+
+/** Minuterie de fermeture avec pause (survol, focus) : la reprise repart du temps restant. */
+export function createDismissTimer(delayMs: number, onDone: () => void) {
+  let remaining = delayMs;
+  let startedAt = 0;
+  let handle: ReturnType<typeof setTimeout> | null = null;
+  const run = () => {
+    startedAt = Date.now();
+    handle = setTimeout(onDone, remaining);
+  };
+  run();
+  return {
+    pause() {
+      if (handle === null) return;
+      clearTimeout(handle);
+      handle = null;
+      remaining = Math.max(0, remaining - (Date.now() - startedAt));
+    },
+    resume() {
+      if (handle === null) run();
+    },
+    cancel() {
+      if (handle !== null) clearTimeout(handle);
+      handle = null;
+    },
+  };
+}
 
 /** Ajoute une notification et applique la limite des notifications passagères (les erreurs ne sont jamais retirées). */
 export function addToast(all: Toast[], next: Toast): Toast[] {
@@ -41,8 +79,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const push = useCallback((t: Omit<Toast, 'id'>) => {
     const id = ++counter;
     setToasts((all) => addToast(all, { ...t, id }));
-    if (t.tone !== 'error') setTimeout(() => setToasts((all) => all.filter((x) => x.id !== id)), TRANSIENT_DELAY_MS);
   }, []);
+  const close = useCallback((id: number) => setToasts((all) => all.filter((x) => x.id !== id)), []);
   const api: ToastApi = {
     success: (title) => push({ tone: 'success', title }),
     error: (title, lines) => push({ tone: 'error', title, ...(lines ? { lines } : {}) }),
@@ -51,7 +89,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={api}>
       {children}
-      <ToastList toasts={toasts} onClose={(id) => setToasts((all) => all.filter((x) => x.id !== id))} onClear={() => setToasts([])} />
+      <ToastList toasts={toasts} onClose={close} onClear={() => setToasts([])} />
     </ToastContext.Provider>
   );
 }
@@ -83,21 +121,42 @@ export function ToastList({ toasts, onClose, onClear }: { toasts: Toast[]; onClo
         </p>
       )}
       {shown.map((t) => (
-        <div key={t.id} className={`toast toast-${t.tone}`} role={t.tone === 'error' ? 'alert' : 'status'}>
-          <StatusIcon kind={t.tone} />
-          <strong>{t.title}</strong>
-          {t.lines && t.lines.length > 0 && (
-            <ul>
-              {t.lines.map((l, i) => (
-                <li key={i}>{l}</li>
-              ))}
-            </ul>
-          )}
-          <button type="button" className="toast-close" aria-label="Fermer la notification" onClick={() => onClose(t.id)}>
-            ×
-          </button>
-        </div>
+        <ToastCard key={t.id} toast={t} onClose={onClose} />
       ))}
+    </div>
+  );
+}
+
+/** Une notification : succès et informations se ferment seules, en pause au survol et au focus clavier. */
+function ToastCard({ toast: t, onClose }: { toast: Toast; onClose: (id: number) => void }) {
+  const timer = useRef<ReturnType<typeof createDismissTimer> | null>(null);
+  const delay = toastDelayMs(t);
+  useEffect(() => {
+    if (delay === null) return;
+    timer.current = createDismissTimer(delay, () => onClose(t.id));
+    return () => timer.current?.cancel();
+  }, [t.id, delay, onClose]);
+  return (
+    <div
+      className={`toast toast-${t.tone}`}
+      role={t.tone === 'error' ? 'alert' : 'status'}
+      onMouseEnter={() => timer.current?.pause()}
+      onMouseLeave={() => timer.current?.resume()}
+      onFocus={() => timer.current?.pause()}
+      onBlur={() => timer.current?.resume()}
+    >
+      <StatusIcon kind={t.tone} />
+      <strong>{t.title}</strong>
+      {t.lines && t.lines.length > 0 && (
+        <ul>
+          {t.lines.map((l, i) => (
+            <li key={i}>{l}</li>
+          ))}
+        </ul>
+      )}
+      <button type="button" className="toast-close" aria-label="Fermer la notification" onClick={() => onClose(t.id)}>
+        ×
+      </button>
     </div>
   );
 }
