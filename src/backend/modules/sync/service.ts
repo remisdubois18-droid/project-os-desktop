@@ -3136,7 +3136,14 @@ export class SyncService {
         carried
           ? `les écritures qui les portent restent à envoyer${deniedHeld ? ` (${deniedHeld} écriture(s) retenue(s), suivantes comprises)` : ''}`
           : 'aucune écriture en attente ne les porte (nouvel essai de dépôt à chaque synchronisation)';
-      parts.push(`${denied.size} fichier(s) joint(s) non déposé(s) : ${who ? `le compte « ${who} »` : 'le compte de ce poste'} n’écrit pas dans ce projet au point ; ${tail}`);
+      // DOC-2 : refus de dépôt d'un fichier d'espace (modèle de document) — le motif n'est pas un projet.
+      const spaceOnly = [...denied].every((sha) => cycle.spaceDenied?.has(sha));
+      const account = who ? `le compte « ${who} »` : 'le compte de ce poste';
+      parts.push(
+        spaceOnly
+          ? `${denied.size} fichier(s) de modèle non déposé(s) : ${account} ne peut pas déposer de modèle dans l’espace de l’équipe au point ; ${tail}`
+          : `${denied.size} fichier(s) joint(s) non déposé(s) : ${account} n’écrit pas dans ce projet au point ; ${tail}`,
+      );
     }
     if (awaitingContent - deniedHeld > 0) parts.push(`${awaitingContent - deniedHeld} en attente du dépôt du contenu partagé (nouvel essai à la prochaine synchronisation)`);
     if (cycle.depositRefused.size) parts.push(`${cycle.depositRefused.size} dépôt(s) de contenu partagé refusé(s) : motif au journal`);

@@ -644,7 +644,8 @@ export class PointAuthority implements SyncAuthority {
    */
   private versionFilesAbsent(): boolean {
     const s = this.app.requireSession();
-    return s.db.all<{ relative_path: string }>('SELECT relative_path FROM document_versions').some((r) => !existsSync(join(s.info.directory, ...r.relative_path.split('/'))));
+    // Versions de documents et, depuis DOC-2, versions de modèles (contenus d'espace) : leurs fichiers sont au magasin du point.
+    return ['document_versions', 'document_template_versions'].some((table) => s.db.all<{ relative_path: string }>(`SELECT relative_path FROM ${table}`).some((r) => !existsSync(join(s.info.directory, ...r.relative_path.split('/')))));
   }
 
   /**
@@ -668,6 +669,25 @@ export class PointAuthority implements SyncAuthority {
       const target = join(prep, ...segments);
       if (existsSync(target)) continue;
       const stored = this.contents.get(v.sha256, v.project_id);
+      if (!stored) continue;
+      mkdirSync(dirname(target), { recursive: true });
+      copyFileSync(stored.file, target);
+    }
+    // Versions de modèles (DOC-2) : portée espace, donc remises à tout compte ; fichier pris au magasin des contenus d'espace
+    // (jamais sous un projet). Absent du magasin (au-delà de 128 Mio, ou perdu) : la ligne reste sans fichier, comme ci-dessus.
+    const templates = new SqliteDb(workspacePaths(prep).db);
+    let files: { relative_path: string; sha256: string }[];
+    try {
+      files = templates.all('SELECT relative_path, sha256 FROM document_template_versions');
+    } finally {
+      templates.close();
+    }
+    for (const v of files) {
+      const segments = v.relative_path.split('/');
+      if (!v.relative_path.startsWith('files/documents/') || segments.some((x) => !x || x === '.' || x === '..' || x.includes('\\') || x.includes('\0'))) continue;
+      const target = join(prep, ...segments);
+      if (existsSync(target)) continue;
+      const stored = this.contents.get(v.sha256, null);
       if (!stored) continue;
       mkdirSync(dirname(target), { recursive: true });
       copyFileSync(stored.file, target);

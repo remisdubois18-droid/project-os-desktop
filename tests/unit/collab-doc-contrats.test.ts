@@ -109,10 +109,10 @@ describe('DOC-0 : méthodes « enregistrer » (contrats posés, rien d’implém
     expect(REPLAY_ONLY_METHODS).toHaveLength(2 + RECORD_METHODS.length);
   });
 
-  it('« à venir » : les listes d’attente nomment les méthodes sans gestionnaire ; DOC-3 a livré `packs.record` (liste des packs vide)', () => {
+  it('« à venir » : les listes d’attente nomment les méthodes sans gestionnaire ; toutes sont livrées (DOC-1a, DOC-2, DOC-3), les deux listes sont vides', () => {
     expect(PACK_RECORD_METHODS_PENDING).toEqual([]);
-    // DOC-1a a livré `documents.recordCreation` et `documents.recordVersion` : restent « à venir » les deux méthodes de modèles (DOC-2).
-    expect([...DOCUMENT_RECORD_METHODS_PENDING, ...PACK_RECORD_METHODS_PENDING].sort()).toEqual(['documents.recordTemplate', 'documents.recordTemplateVersion']);
+    // DOC-1a a livré `documents.recordCreation` et `documents.recordVersion`, DOC-2 `documents.recordTemplate` et `documents.recordTemplateVersion`.
+    expect([...DOCUMENT_RECORD_METHODS_PENDING, ...PACK_RECORD_METHODS_PENDING]).toEqual([]);
     // `BackendModule.createHandlers` n'est pas appelable hors espace ouvert : le typage (`Handlers<keyof …Api>`) exclut ces
     // méthodes ; l'essai de comportement ci-dessous prouve la réponse du répartiteur.
     expect(BACKEND_MODULES.map((m) => m.id)).toEqual(expect.arrayContaining(['documents', 'packs']));
@@ -183,15 +183,13 @@ describe('DOC-0 : appel direct d’une méthode « à venir »', () => {
   let env: TestEnv;
   afterEach(() => env?.cleanup());
 
-  it('sans gestionnaire, le répartiteur répond « Opération inconnue » (UNSUPPORTED) ; `imports.apply` (gestionnaire présent) reste FORBIDDEN', async () => {
+  it('chaque méthode « enregistrer » a son gestionnaire : appel direct FORBIDDEN (rejeu seul), jamais « Opération inconnue » ; `imports.apply` reste FORBIDDEN', async () => {
     env = testEnv();
     const app = env.makeApp();
     await app.call('workspace.create', { directory: `${env.root}/espace`, name: 'Espace' });
-    for (const m of RECORD_METHODS.filter((x) => (DOCUMENT_RECORD_METHODS_PENDING as readonly string[]).includes(x))) {
-      await expect(app.call(m as never, SAMPLES[m] as never), m).rejects.toMatchObject({ code: 'UNSUPPORTED', message: `Opération inconnue : ${m}.` });
-    }
-    // DOC-3 (packs) et DOC-1a (documents, versions) : gestionnaire livré, le répartiteur ne répond plus `UNSUPPORTED` mais `FORBIDDEN` (rejeu seul).
-    for (const m of RECORD_METHODS.filter((x) => !(DOCUMENT_RECORD_METHODS_PENDING as readonly string[]).includes(x))) {
+    // Plus aucune méthode « à venir » (DOC-1a, DOC-2, DOC-3) : gestionnaire livré, le répartiteur répond `FORBIDDEN` (rejeu seul).
+    expect(RECORD_METHODS.filter((x) => (DOCUMENT_RECORD_METHODS_PENDING as readonly string[]).includes(x))).toEqual([]);
+    for (const m of RECORD_METHODS) {
       await expect(app.call(m as never, SAMPLES[m] as never), m).rejects.toMatchObject({ code: 'FORBIDDEN' });
     }
     await expect(app.call('imports.apply' as never, { batchId: 'x' } as never)).rejects.toMatchObject({ code: expect.stringMatching(/^(VALIDATION|FORBIDDEN)$/) });
