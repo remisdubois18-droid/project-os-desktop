@@ -28,10 +28,16 @@ Preuve : essais rouges puis verts ; `npm run typecheck` des deux projets ; lint 
 ## Journal
 
 2026-10-27 — Fiche écrite par ORCH (moment A/B) d'après D-50 et la revue V11c.
+2026-10-27 — Départ vérifié : branche `claude/corr-ux-notifs-statut` = `claude/scr-integration` = 3524984eb9e4a81af33bc2be9ceff278ff13f4d5.
+2026-10-27 — A, reproduction (application réelle, sonde Playwright, quatre enregistrements de fiche à 400 ms) : la minuterie de 3,5 s part bien (chaque succès disparaît ~3,5 s après son apparition, 0 restant à t+6 s) ; ce qui gêne : trois cartes empilées en bas à droite pendant 3,5 s sur des commandes, pas de pause au survol ni au focus, durée identique quel que soit le texte, conteneur qui capte les clics entre les cartes. Les erreurs restent (R-51, inchangé).
+2026-10-27 — A, essais rouges (8/9) puis verts : `tests/unit-web/toast-fermeture.test.ts`. Correctif : minuterie par carte (`createDismissTimer`, pause survol/focus, reprise au temps restant), durée allongée selon le texte (plafond 12 s), `.toasts` sans capture de clic hors des cartes, hauteur bornée à la fenêtre.
+2026-10-27 — B, reproduction avant correctif (pilote-10 Redmine, 120 demandes) : création acceptée, « éléments créés : 0 (attendus 120) », historique « 0 vers le projet … 120 en erreur ». Cause : `rowsFrom` (ConnectionForm.tsx) cochait « Statut » dès que l'outil lit la colonne.
+2026-10-27 — B, essais rouges (3/6) puis verts : `tests/unit-web/connexion-statut-defaut.test.ts`. Correctif : « Statut » non proposé d'office pour un outil (`rowsFrom`), message `stateMappingNotice` si coché sans correspondance. Même pilote après correctif : 120 créés, relance « Rien à synchroniser ».
 
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+- `vitest.config` n'inclut que `tests/unit-web/**/*.test.ts` : les deux essais attribués en `.test.tsx` ne seraient jamais exécutés ; ils sont créés en `.test.ts` (sans JSX). Inclure `.tsx` ou valider ce nom.
+- Hors périmètre, constaté : sur « Redmine : demandes », « Description » est aussi décoché (colonne non lue par le profil), inchangé.
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 
