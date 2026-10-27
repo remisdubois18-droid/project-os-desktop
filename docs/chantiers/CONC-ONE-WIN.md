@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/conc-one-win` (depuis `claude/scr-integration`, tête réelle au démarrage ; **cite le SHA exact vérifié**)
 - **UC** : UC-23, UC-25 (documents OneNote)
-- **État** : lancé le 2026-10-27 par ORCH (vague 43). Décision **D-54** : le propriétaire veut OneNote sous Windows (« le construire maintenant ») ; on commence, comme le plan Windows le prévoit, par la conception et un essai de faisabilité (lot **W3a**) avant toute implémentation.
+- **État** : **document rendu le 2026-10-27, poussé sur la branche, en attente de revue et de décision du propriétaire** (`docs/conception/ONE_WINDOWS_2026-10-27.md`). Lancé le 2026-10-27 par ORCH (vague 43). Décision **D-54** : le propriétaire veut OneNote sous Windows (« le construire maintenant ») ; on commence, comme le plan Windows le prévoit, par la conception et un essai de faisabilité (lot **W3a**) avant toute implémentation.
 - **Nature** : conception et essai de faisabilité **exécutable en session Cloud (Linux)** ; **aucun code de produit n'est modifié**. **Estimation** [H] : 2 à 4 $.
 
 ## Mission
@@ -24,6 +24,10 @@ Lis `docs/conception/PLAN_WINDOWS_2026-10-27.md` (§1.4 OneNote sous Windows, §
 ## Journal
 
 2026-10-27 — Fiche écrite par ORCH (moment A/B) d'après D-54 et le lot W3a du plan Windows.
+2026-10-27 — Lecture de la fiche, du plan Windows (§1.4, §3, §5), de `LECTEUR_ONE.md`, `COMPOSANTS_FACULTATIFS.md`, `scripts/one/**`, `one.ts` (hôte et contrat), `EXTENSIONS_CODE.md`, du workflow de qualification ; tête vérifiée `11839fb60168c95d4b3b5037ebee85baa79ccfe6`.
+2026-10-27 — Essai C dans le conteneur (hors dépôt) : Rust 1.90.0 + cibles `wasm32-wasip1` / `wasm32-unknown-unknown` installées ; le parseur épinglé compile ; le module sans import lit les 7 fichiers fictifs comme attendu ; plafond mémoire dans le module ; Node 22.22.0 plante avec WASI dès 8 Mio ; divergence 32/64 bits du parseur (15 / 2 000 mutants) reproduite en x86 32 bits natif.
+2026-10-27 — Option A : seule compilation (`cargo check`, cible Windows) des API et fonctionnalités `windows-sys` ; rien exécuté.
+2026-10-27 — Document `docs/conception/ONE_WINDOWS_2026-10-27.md` écrit ; relecture adversariale (§6) ; poussé sur `claude/conc-one-win`. Aucun autre fichier modifié.
 
 ## Demandes au coordinateur
 
