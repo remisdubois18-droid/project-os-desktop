@@ -195,6 +195,15 @@ function RetentionBlock({ kind, rule, onSaved }: { kind: RetentionKind; rule: Re
   );
 }
 
+/** Projet clôturé ou archivé (UC-22) : les écritures d'enregistrement sont refusées, les boutons sont grisés. */
+export function projectReadOnly(status: string | undefined): boolean {
+  return status !== undefined && status !== 'active';
+}
+
+export function ReadOnlyNote() {
+  return <p className="small muted" role="status" data-project-readonly>Projet clôturé : lecture seule.</p>;
+}
+
 function TranscriptPanel({ transcriptId, projectId }: { transcriptId: string; projectId: string }) {
   const uid = useId();
   const transcript = useQuery(() => call('recordings.transcript', { id: transcriptId }), [transcriptId]);
@@ -210,6 +219,7 @@ function TranscriptPanel({ transcriptId, projectId }: { transcriptId: string; pr
   const { busy, error, run } = useRunner();
   const t: TranscriptDetail | undefined = transcript.data;
   if (!t) return <Spinner />;
+  const readOnly = projectReadOnly(project.data?.project.status);
   const input = { transcriptId, configId: configId || assistants[0]?.id || '', targetTypeKey: typeKey || types[0]?.key || '' };
   return (
     <div className="recordings-transcript" data-transcript={t.version}>
@@ -227,6 +237,7 @@ function TranscriptPanel({ transcriptId, projectId }: { transcriptId: string; pr
       {!t.deletedAt && (
         <fieldset className="recordings-box">
           <legend>Extraire des actions (propositions à valider)</legend>
+          {readOnly && <ReadOnlyNote />}
           {assistants.length === 0 ? (
             <p className="small muted">Aucun assistant activé (section « Fournisseurs »).</p>
           ) : (
@@ -252,7 +263,7 @@ function TranscriptPanel({ transcriptId, projectId }: { transcriptId: string; pr
                   </select>
                 </FormField>
               </div>
-              <Button disabled={busy || !input.configId || !input.targetTypeKey} onClick={() => run(async () => setPreview(await call('recordings.previewExtraction', input)))}>
+              <Button disabled={busy || readOnly || !input.configId || !input.targetTypeKey} onClick={() => run(async () => setPreview(await call('recordings.previewExtraction', input)))}>
                 Voir les données envoyées à l’assistant
               </Button>
               {preview && (
@@ -273,7 +284,7 @@ function TranscriptPanel({ transcriptId, projectId }: { transcriptId: string; pr
                   )}
                   <Button
                     variant="primary"
-                    disabled={busy || !preview.recordingConsent.inForce || (preview.previous.length > 0 && !repeat)}
+                    disabled={busy || readOnly || !preview.recordingConsent.inForce || (preview.previous.length > 0 && !repeat)}
                     onClick={() =>
                       run(async () => {
                         const r = await call('recordings.extractActions', { ...input, fingerprint: preview.assistant.fingerprint, ...(repeat ? { confirmRepeat: true } : {}) });
@@ -320,7 +331,7 @@ function TranscriptPanel({ transcriptId, projectId }: { transcriptId: string; pr
                 </ul>
                 <Button
                   variant="primary"
-                  disabled={busy}
+                  disabled={busy || readOnly}
                   onClick={() =>
                     run(async () => {
                       await call('recordingShares.publishProposals', {
@@ -346,6 +357,8 @@ function TranscriptPanel({ transcriptId, projectId }: { transcriptId: string; pr
 export function RecordingCard({ rec, onChanged }: { rec: RecordingSummary; onChanged: () => void }) {
   const uid = useId();
   const configs = useQuery(() => call('providers.list'), []);
+  const project = useQuery(() => call('projects.get', { id: rec.projectId }), [rec.projectId]);
+  const readOnly = projectReadOnly(project.data?.project.status);
   const engines = (configs.data ?? []).filter((c) => c.enabled && c.capability === 'transcription');
   const [configId, setConfigId] = useState('');
   const [language, setLanguage] = useState('fr');
@@ -362,6 +375,7 @@ export function RecordingCard({ rec, onChanged }: { rec: RecordingSummary; onCha
       {!rec.audioDeletedAt && (
         <fieldset className="recordings-box">
           <legend>Transcrire</legend>
+          {readOnly && <ReadOnlyNote />}
           {engines.length === 0 ? (
             <p className="small muted">Aucun moteur de transcription activé (section « Fournisseurs »). La transcription reste facultative.</p>
           ) : (
@@ -381,7 +395,7 @@ export function RecordingCard({ rec, onChanged }: { rec: RecordingSummary; onCha
                   <input id={`${uid}-l`} value={language} maxLength={2} onChange={(e) => (setLanguage(e.target.value), setPreview(null))} />
                 </FormField>
               </div>
-              <Button disabled={busy} onClick={() => run(async () => (setOk(false), setPreview(await call('recordings.previewSend', input))))}>
+              <Button disabled={busy || readOnly} onClick={() => run(async () => (setOk(false), setPreview(await call('recordings.previewSend', input))))}>
                 {engines.find((e) => e.id === input.configId)?.embedded ? 'Voir le traitement local' : 'Voir les données envoyées'}
               </Button>
               {preview && (
@@ -401,7 +415,7 @@ export function RecordingCard({ rec, onChanged }: { rec: RecordingSummary; onCha
                   </label>
                   <Button
                     variant="primary"
-                    disabled={busy || !ok || !preview.recordingConsent.inForce}
+                    disabled={busy || readOnly || !ok || !preview.recordingConsent.inForce}
                     onClick={() =>
                       run(async () => {
                         if (preview.config.embedded) {

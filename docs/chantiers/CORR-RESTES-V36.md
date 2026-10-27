@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/corr-restes-v36` (depuis `claude/scr-integration`, tête réelle au démarrage)
 - **UC** : UC-30, UC-22, UC-07
-- **État** : lancé le 2026-10-27 par ORCH (vague 37, d'après les conceptions COLLAB-0-CONFLITS et AP-0-PLAN et les décisions D-47)
+- **État** : livré le 2026-10-27, poussé sur `claude/corr-restes-v36` (essais rouges puis verts ; e2e `recordings`, `meetings-public-screen`, `studio` verts ; pilotes visuels V11c non rejoués, voir Journal)
 - **Estimation** [H] : 3 à 5 $
 
 ## Mission
@@ -27,10 +27,14 @@ Preuve : essais écrits d'abord et constatés rouges ; `recordings*`, `cloture-e
 ## Journal
 
 2026-10-27 — Fiche écrite par ORCH (moment A/B) d'après les conceptions de la vague 36.
+2026-10-27 — Essais écrits d'abord, constatés rouges : `session-console-meeting-id` (rendu réel de `SessionPanel`, réunion sans point : pas de « Projeter »), `cloture-partages-enregistrements` (partage accepté sur projet clôturé), `method-validation-reference-obligatoire` (publication acceptée). Les essais de grisage (`projectReadOnly`, `ReadOnlyNote`) ont été écrits avec le code : non constatés rouges.
+2026-10-27 — UC-30 : `meetingId={detail.meeting.id}` transmis à `SessionConsole`. UC-22 : `assertProjectWritable` (même refus que `projects.assertWritable`) sur `publish`, `publishProposals`, `requestGrant`, `decideGrant` à l'origine seulement (jamais au rejeu reçu ou du point) ; boutons de transcription, d'extraction et de publication des actions grisés avec « Projet clôturé : lecture seule. ». UC-07 : la validation de méthode refuse un champ `reference` obligatoire dans `projectFields` (chemin `projectFields[i]`).
+2026-10-27 — Vérifié : vitest ciblé (recordings, cloture-*, meetings, method-validation, studio, session-console, mineurs-passe, builtin : 39 fichiers, 392 essais verts) ; `npm run typecheck` (deux projets) et `npm run lint:boundaries` propres ; e2e `recordings` (2), `meetings-public-screen` (2), `studio` (3) verts. Pilotes V11c non rejoués (pas de captures nouvelles).
 
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+- `src/renderer/features/recordings/RecordingShares.tsx` (`ShareBlock`, hors attribution) : ses boutons de partage ne sont pas grisés sur un projet clôturé (le service les refuse avec le message commun). À faire avec `projectReadOnly` exporté par `RecordingsPage.tsx`.
+- Décision à confirmer (ORCH) : les arrêts, retraits d'accord, purges et retraits de conservation de partages restent permis sur un projet clôturé (retrait de données, balayages automatiques) ; seules les écritures qui créent ou décident un partage sont gardées.
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 
