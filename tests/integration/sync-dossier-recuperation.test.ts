@@ -686,7 +686,7 @@ describe('T1c — valeurs gardées et champs réellement saisis', () => {
   // point, qui doit tenir (ou ne pas exiger) les fichiers de versions de son espace pour servir l'état réduit (demande 1 de
   // `docs/chantiers/DOC-1A-DOCUMENTS.md`, hors fichiers attribués). `it.fails` : rouge tant que le point refuse (« fichier
   // conservé absent »), il devient vert — et ce signal à retourner en `it` — quand le correctif est livré.
-  it.fails('(16e) document importé sur un espace d’équipe (DOC-1a : journalisé sous documents.recordCreation), projet gardé, puis réalignement : le document est gardé, rien n’est perdu', async () => {
+  it('(16e) document importé sur un espace d’équipe (DOC-1a : journalisé sous documents.recordCreation), projet gardé, puis réalignement : le document est gardé, rien n’est perdu', async () => {
     const s = await chain();
     const src = join(s.root, 'doc-b.txt');
     writeFileSync(src, 'DOCUMENT FAIT SUR B');
