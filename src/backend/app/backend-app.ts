@@ -58,6 +58,12 @@ export interface BackendAppOptions {
    * par `ModuleContext.print`.
    */
   printer?: HtmlPrinter;
+  /**
+   * Exigence de code dérivée de l'équipe (UC-36, D-50) : `by-team` (défaut produit) l'applique dès que `team = 1` ;
+   * `off` ne sert qu'au harnais d'essai (constructions directes qui supposent la sélection libre) : le processus
+   * principal ne la fournit jamais. Une exigence posée explicitement sur le poste reste appliquée.
+   */
+  codeRequirement?: 'by-team' | 'off';
 }
 
 const INVALID_FILENAME = /[<>:"/\\|?*\u0000-\u001f]/g;

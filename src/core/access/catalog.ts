@@ -698,7 +698,7 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   // au poste ; la preuve du code ou la capacité « Modifier un compte » est exigée par le service lui-même.
   'access.setAccountCode': always('Définir ou changer le code local d’un compte', 'access', 'Concerne le coffre des secrets du poste (empreinte du code, jamais le code), pas les données de l’espace ; la preuve du code actuel ou la capacité de gérer les comptes est exigée pour un changement.', 'write'),
   'access.clearAccountCode': always('Retirer le code local d’un compte', 'access', 'Concerne le coffre des secrets du poste, pas les données de l’espace ; le code actuel ou la capacité de gérer les comptes est exigée.', 'write'),
-  'access.setStationPolicy': always('Régler l’exigence de code à la sélection sur ce poste', 'access', 'Réglage propre au poste (jamais répliqué) ; choisir un compte protégé demande toujours son code.', 'write'),
+  'access.setStationPolicy': always('Régler l’exigence de code à la sélection sur ce poste', 'access', 'Réglage propre au poste (jamais répliqué) ; choisir un compte protégé demande toujours son code. Renforcer l’exigence est libre ; le retrait de l’exigence (dérogation tracée) demande « Modifier ou désactiver un compte » et la preuve de son propre code, contrôlées par le service.', 'write'),
   'access.myPermissions': always('Voir ses propres permissions', 'access', ACCOUNT),
   'access.projectReaderCount': r('Compter les lecteurs d’un projet', 'projects', project()),
   'access.enableTeam': a('Passer l’espace en équipe', 'access'),
