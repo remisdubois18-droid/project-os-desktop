@@ -141,7 +141,9 @@ details.form-section:not([open]) > summary { margin-bottom: 0; }
 .toasts > * { pointer-events: auto; }
 .toast { position: relative; background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow-lg); padding: 10px 36px 10px 14px; border-left: 4px solid var(--info); }
 .toast ul { margin: 4px 0 0; padding-left: 18px; }
-.toast-success { border-left-color: var(--success); }
+.toast-success { border-left-color: var(--success); pointer-events: none; }
+.toast-info { pointer-events: none; }
+.toast-success .toast-close, .toast-info .toast-close { pointer-events: auto; }
 .toast-error { border-left-color: var(--danger); }
 .toast-close { position: absolute; top: 6px; right: 8px; border: none; background: none; font-size: 1.2rem; cursor: pointer; color: var(--muted); }
 .spinner { display: flex; gap: 8px; align-items: center; color: var(--muted); padding: 16px; }
