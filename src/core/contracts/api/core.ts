@@ -43,6 +43,40 @@ const methodLocalKey = z.string().min(1).max(200);
 /** Longueur maximale du motif de dépréciation d'une version de méthode (`methods.deprecate`). */
 export const METHOD_DEPRECATION_REASON_MAX = 1000;
 
+/**
+ * Instantané d'une référence de base **tel que l'auteur l'a vu** (`baselines.apply`, S3 de `COLLAB_CONFLITS`) : formes de
+ * `BaselineItem`, `BaselineMilestone` et `BaselineBudgetSnapshot` (`entities.ts`), sans clé supplémentaire. Chaque clé
+ * est exigée : une capture écrit toujours les quatre parties (une référence plus ancienne, sans jalons ni budget, n'est
+ * plus jamais rejouée — elle est déjà dans les espaces).
+ */
+const baselineItemSnapshot = z.strictObject({
+  id: idSchema,
+  ref: z.string().max(200),
+  typeKey: methodLocalKey,
+  title: z.string().max(2000),
+  state: methodLocalKey.nullable(),
+  phase: methodLocalKey.nullable(),
+  start: z.string().max(40).nullable(),
+  due: z.string().max(40).nullable(),
+  fields: fieldValuesSchema,
+});
+const baselineMilestoneSnapshot = z.strictObject({ phaseKey: methodLocalKey, label: z.string().max(500), plannedEnd: z.string().max(40).nullable() });
+const baselineAmount = z.number().finite().nullable();
+const baselineBudgetSnapshot = z.strictObject({
+  currency: z.string().max(40),
+  planned: baselineAmount,
+  committed: baselineAmount,
+  actual: baselineAmount,
+  envelope: z.strictObject({ label: z.string().max(500), value: baselineAmount }).nullable(),
+});
+export const baselineSnapshotSchema = z.strictObject({
+  methodVersion: z.string().max(32),
+  items: z.array(baselineItemSnapshot),
+  milestones: z.array(baselineMilestoneSnapshot),
+  budget: baselineBudgetSnapshot.nullable(),
+});
+export type BaselineSnapshotParams = z.infer<typeof baselineSnapshotSchema>;
+
 /** Origine commune d'une proposition (création, modification, transition). */
 /** Clé d'une méthode cible (stu-C2) : même forme qu'une clé de méthode (`METHOD_KEY_PATTERN`), 120 caractères au plus. */
 const methodTargetKey = z.string().max(120).regex(METHOD_KEY_PATTERN);
@@ -197,6 +231,11 @@ export const coreParams = {
   'baselines.list': z.strictObject({ projectId: idSchema }),
   'baselines.capture': z.strictObject({ projectId: idSchema, label: shortText(200).min(1), changeId: idSchema.optional() }),
   'baselines.compare': z.strictObject({ projectId: idSchema, baselineId: idSchema }),
+  /**
+   * Rejeu seul (`REPLAY_ONLY_METHODS`) : `baselines.capture` se journalise sous cette méthode, qui porte l'instantané tel
+   * que l'auteur l'a vu ; le rejeu l'écrit sans le recalculer. Jamais appelée directement.
+   */
+  'baselines.apply': z.strictObject({ projectId: idSchema, label: shortText(200).min(1), changeId: idSchema.optional(), snapshot: baselineSnapshotSchema }),
 
   /** Phases et jalons (UC-09, UC-20). */
   'phases.overview': z.strictObject({ projectId: idSchema }),
@@ -373,6 +412,7 @@ export interface CoreResults {
   'projects.unarchive': Project;
   'baselines.list': Baseline[];
   'baselines.capture': Baseline;
+  'baselines.apply': Baseline;
   'baselines.compare': BaselineComparison;
   'phases.overview': PhaseOverview;
   'phases.decide': PhaseOverview;

@@ -62,6 +62,8 @@ export const STATION_METHOD_PATTERNS: readonly string[] = ['app.*', 'profile.*',
  */
 export const REPLAY_ONLY_METHODS: readonly string[] = [
   'imports.apply',
+  // Référence de base portée (S3 de `COLLAB_CONFLITS`) : `baselines.capture` se journalise sous cette méthode.
+  'baselines.apply',
   // Documents entre postes (DOC-0, `docs/conception/COLLAB_DOCUMENTS_2026-10-27.md` §3.2) : contrats posés, aucun gestionnaire encore.
   'documents.recordCreation',
   'documents.recordVersion',
