@@ -16,10 +16,10 @@ import { Button, ErrorBanner, Modal } from '../../components/ui';
 import { assistantConsentKinds, consentAssistants, consentKinds, DATA_KIND_LABELS, type DataKind } from '../../../core/providers/consent';
 
 /**
- * Assistants dont le moteur est intégré à cette version et qui ont donc une case : « Réunion — actions » et Projet.
- * « Administration » sera ajouté par la tranche T7, quand son moteur existera.
+ * Assistants dont le moteur est intégré à cette version et qui ont donc une case : « Réunion — actions », Projet et
+ * Administration (tranche T7).
  */
-const INTEGRATED_ASSISTANTS: readonly string[] = ['meeting-actions', 'project'];
+const INTEGRATED_ASSISTANTS: readonly string[] = ['meeting-actions', 'project', 'administration'];
 
 export interface ConsentChoice {
   kind: string;
