@@ -31,6 +31,8 @@ Lis `CLAUDE.md`, `docs/chantiers/INSTAB-TEAM-SETUP.md` (journal et demande 1), `
 
 2026-10-27 — Fiche écrite par ORCH (moment A/B) d'après le rapport d'INSTAB-TEAM-SETUP.
 
+2026-10-27 — Base vérifiée `0d9ffaf4165fe71b278ea9c4235d867a9510d14e`. Essai `join-marqueur.test.ts` rouge (2/4) puis vert (4/4). Correction : `shouldClearJoinPending` + relecture de `workspace.current` dans le `catch`. Preuve : avant 30 passes / 3 échecs (p3, p18, p21, ligne 457) ; après 40 passes / 0 échec (build corrigé). `access-code` et `code-defaut-rattrapage` : 1/1 verts. QA-15 fermée.
+
 ## Demandes au coordinateur
 
 (aucune pour l'instant)

@@ -374,3 +374,5 @@ inexact).
 - **Preuve** : `tests/e2e/team-setup.spec.ts:457` en boucle ; détail dans `docs/chantiers/INSTAB-TEAM-SETUP.md`.
 - **Responsable selon le registre** : à confirmer par la coordination.
 - **Gravité** : mineure (récupérable par « Choisir mon compte », mais parcours guidé de D-50 non garanti ; rend l'e2e instable).
+- **Statut** : **corrigée** (branche `claude/corr-qa15-joinwizard`, base `0d9ffaf`). Correction : au rejet de `sync.join`, `JoinWizard.tsx` relit `workspace.current` et `shouldClearJoinPending` (`join-finish.ts`) n'efface le marqueur que si l'espace rejoint ne s'est pas ouvert ; plus aucune dépendance à l'ordre avec `workspace.changed`.
+- **Preuve** : `tests/unit-web/join-marqueur.test.ts` (rouge 2/4 avec l'ancien comportement, vert 4/4) ; `team-setup.spec.ts` en boucle : avant 30 passes / 3 échecs (ligne 457), après 40 passes / 0 échec ; `access-code` et `code-defaut-rattrapage` verts.
