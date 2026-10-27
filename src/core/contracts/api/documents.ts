@@ -371,6 +371,11 @@ export interface DocumentDetail extends DocumentSummary {
    */
   lastValidatedVersion: number | null;
   lastValidatedStateLabel: string | null;
+  /**
+   * Présent seulement si la copie de travail est modifiée et part d'une version plus ancienne que la dernière (une version
+   * est arrivée d'un autre poste depuis) : « Votre copie part de la version N ; la version M est arrivée. »
+   */
+  workingCopyBase?: { version: number; latestVersion: number };
 }
 
 export type DivergenceKind =
