@@ -38,6 +38,9 @@ async function openWithProfile(app: ElectronApplication, page: Page, projectId: 
   await page.getByLabel('Type d’élément à importer').selectOption('action');
   await page.getByRole('button', { name: 'Analyser le fichier' }).click();
   await expect(page.getByRole('heading', { name: '2. Correspondances' })).toBeVisible();
+  // CORR-UC06-MENU : le menu part sur l'entrée neutre, rien n'est appliqué sans choix explicite.
+  await expect(page.getByLabel('Profil d’outil', { exact: true })).toHaveValue('');
+  await expect(page.getByRole('button', { name: 'Appliquer le profil' })).toBeDisabled();
   await page.getByLabel('Profil d’outil', { exact: true }).selectOption({ label: profile });
   await page.getByRole('button', { name: 'Appliquer le profil' }).click();
   await expect(page.getByText(/Profil « .* » appliqué/)).toBeVisible();
@@ -67,7 +70,7 @@ test('profils d’outils : Jira puis Asana, second export, mises à jour sans do
   await expect(page.getByLabel('Destination de la colonne « Due date »')).toHaveValue('field:echeance');
   await expect(page.getByLabel('Destination de la colonne « Issue key »')).toHaveValue('externalKey');
   await expect(page.locator('[data-imports="profil-outil"] [role="alert"]')).toContainText('« Issue Type »');
-  await expect(page.locator('[data-imports="profil-outil"]')).toContainText('essayé sur fichier fabriqué');
+  await expect(page.locator('[data-imports="profil-outil"]')).toContainText('Essayé sur fichier fabriqué');
   await shot(page, 'conn-s1a-01-profil-jira');
   await page.getByRole('button', { name: 'Voir l’aperçu' }).click();
   await expect(counts(page).locator('[data-count="create"]')).toHaveText('4 à créer');

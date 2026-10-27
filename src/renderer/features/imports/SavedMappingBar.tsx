@@ -169,12 +169,12 @@ export function SavedMappingBar({
  * C'est une suggestion : chaque destination reste modifiable, une colonne non reconnue n'est pas importée.
  */
 export function ToolProfileBar({ preview, settings, busy, onApply }: { preview: ImportPreview; settings: ImportSettings; busy: boolean; onApply: (s: ImportSettings) => void }) {
-  const [chosen, setChosen] = useState(TOOL_PROFILES[0]!.key);
+  const [chosen, setChosen] = useState('');
   const [notice, setNotice] = useState('');
   const [unrecognized, setUnrecognized] = useState<string[]>([]);
   const apply = () => {
     const profile = TOOL_PROFILES.find((p) => p.key === chosen);
-    if (!profile) return;
+    if (!profile) return; // entrée neutre : aucun profil n'est appliqué sans choix explicite
     const applied = applyToolProfile(profile, preview.columns.map((c) => c.header), preview.targets);
     const valueMappings = { ...(settings.valueMappings ?? {}) };
     if (applied.valueMappings.state) valueMappings.state = { ...(valueMappings.state ?? {}), ...applied.valueMappings.state };
@@ -185,21 +185,25 @@ export function ToolProfileBar({ preview, settings, busy, onApply }: { preview: 
   return (
     <div className="imports-saved" data-imports="profil-outil">
       <h3>Profil d’outil</h3>
-      <p className="small muted">
-        Propose les destinations des colonnes d’un export de cet outil (essayé sur fichier fabriqué : les noms de colonnes sont à confirmer sur un export réel). Rien n’est renvoyé à l’outil. Le
-        rapprochement avec les éléments existants se fait d’abord par le numéro de ticket de l’outil (« Clé externe »), puis par la référence ProjectOS (colonne « Référence ProjectOS »), puis par le titre.
-        Le numéro de ticket n’est connu que des éléments importés avec lui, sur ce poste : pour un élément créé avant, ou à la main, un titre modifié crée un doublon, annulable par lot.
+      <p>Choisissez l’outil d’où vient le fichier : ses colonnes reçoivent une destination proposée, que vous pouvez modifier. Rien n’est renvoyé à l’outil.</p>
+      <p className="small">
+        Essayé sur fichier fabriqué : les noms de colonnes sont à confirmer sur un export réel.
+      </p>
+      <p className="small">
+        Un élément déjà présent est retrouvé d’abord par le numéro de ticket de l’outil (« Clé externe »), puis par la référence ProjectOS, puis par le titre. Le numéro de ticket n’est connu que des
+        éléments importés avec lui, sur ce poste : pour un élément créé avant, ou à la main, un titre modifié crée un doublon, annulable par lot.
       </p>
       <div className="imports-saved-row">
         <label htmlFor="imports-profile-choice">Profil d’outil</label>
-        <select id="imports-profile-choice" value={chosen} onChange={(e) => setChosen(e.target.value as typeof chosen)} disabled={busy}>
+        <select id="imports-profile-choice" value={chosen} onChange={(e) => setChosen(e.target.value)} disabled={busy}>
+          <option value="">— Choisir un outil —</option>
           {TOOL_PROFILES.map((p) => (
             <option key={p.key} value={p.key}>
               {p.label}
             </option>
           ))}
         </select>
-        <Button onClick={apply} disabled={busy}>
+        <Button onClick={apply} disabled={busy || !chosen}>
           Appliquer le profil
         </Button>
       </div>
