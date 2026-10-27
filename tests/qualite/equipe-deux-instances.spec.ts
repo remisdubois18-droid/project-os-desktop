@@ -15,7 +15,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { BOOT, api, apiRaw, createWorkspace, equipeDeuxPostes, launchAvecCoffre, nav, sandbox, startPoint } from './aides';
+import { BOOT, api, apiRaw, createWorkspace, equipeDeuxPostes, launchAvecCoffre, nav, sandbox, startPoint, choisirCompte } from './aides';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { phasesMethod } from '../../src/core/methods/builtin';
 
@@ -80,7 +80,7 @@ test('deux instances et un point réel : inscription, envoi, réception, concurr
     // 4. B rejoint l'équipe par l'état du point (dossier neuf, jamais une copie), puis choisit Lou.
     const joined = await api<{ node: string }>(pb, 'sync.join', { url: point.url, profile: 'poste', token: tokLou.token, directory: join(sB.workspaces, 'Équipe Q') });
     expect(joined.node).toBeTruthy();
-    await api(pb, 'access.selectAccount', { accountId: lou.id });
+    await choisirCompte(pb, lou.id);
     await pb.reload();
     await expect(pb.locator('.sidebar-ws-name')).toHaveText('Équipe Q');
 
@@ -147,10 +147,10 @@ test('deux instances et un point réel : inscription, envoi, réception, concurr
     expect((await api<Conflict[]>(pb, 'sync.conflicts', {})).filter((x) => x.state === 'open')).toEqual([]);
 
     // 8. Droits : sur B, le compte Obs (lecture) ne peut pas écrire.
-    await api(pb, 'access.selectAccount', { accountId: obs.id });
+    await choisirCompte(pb, obs.id);
     const denied = await apiRaw(pb, 'items.create', { projectId: alpha.id, typeKey: 'action', title: 'Écrit par Obs' });
     expect(denied).toMatchObject({ ok: false, code: 'FORBIDDEN' });
-    await api(pb, 'access.selectAccount', { accountId: lou.id });
+    await choisirCompte(pb, lou.id);
 
     // 9. Révocation du jeton de Lou (premier administrateur, depuis A) : B est refusé par le point ; rien n'est perdu.
     await api(pb, 'items.create', { projectId: alpha.id, typeKey: 'action', title: 'Après révocation' });

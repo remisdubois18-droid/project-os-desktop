@@ -51,6 +51,8 @@ beforeEach(async () => {
     defaultUserName: 'Camille',
     secrets: new MemorySecretStore(),
     modules: withContexts(),
+    // Hors objet : la sélection de compte reste libre (le défaut produit est `by-team`, D-50).
+    codeRequirement: 'off',
   });
   await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });
 });

@@ -9,7 +9,7 @@ import { mkdirSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { phasesMethod } from '../../src/core/methods/builtin';
-import { BOOT, api, apiRaw, createWorkspace, launchAvecCoffre, nav, sandbox, startPoint } from './aides';
+import { BOOT, api, apiRaw, createWorkspace, launchAvecCoffre, nav, sandbox, startPoint, choisirCompte } from './aides';
 
 function methodeARoles(): MethodDefinition {
   const d = structuredClone(phasesMethod);
@@ -63,7 +63,7 @@ async function deuxPostes(corps: (c: { pa: Page; pb: Page; project: { id: string
     await api(pa, 'sync.register', undefined);
     const tokLou = await api<{ token: string }>(pa, 'sync.issueAccountToken', { accountId: lou.id, bootstrapToken: BOOT });
     await api(pb, 'sync.join', { url: point.url, profile: 'poste', token: tokLou.token, directory: join(sB.workspaces, 'Équipe rôles') });
-    await api(pb, 'access.selectAccount', { accountId: lou.id });
+    await choisirCompte(pb, lou.id);
     await pb.reload();
     await expect(pb.locator('.sidebar-ws-name')).toHaveText('Équipe rôles');
 
@@ -116,9 +116,9 @@ test('QA-06 rôles de projet : un responsable du projet attribue un rôle (écra
     expect(trace?.actorName).toBe('Lou');
 
     // 3. Observateur (Obs) sur B : attribution refusée, rien n'est écrit ni envoyé.
-    await api(pb, 'access.selectAccount', { accountId: obs.id });
+    await choisirCompte(pb, obs.id);
     expect(await apiRaw(pb, 'phases.assignRole', { projectId: project.id, roleKey: 'chef', person: 'Obs' })).toMatchObject({ ok: false, code: 'FORBIDDEN' });
     expect(role(await api<Overview>(pb, 'phases.overview', { projectId: project.id }), 'chef')).toMatchObject({ person: 'Lou Martin' });
-    await api(pb, 'access.selectAccount', { accountId: lou.id });
+    await choisirCompte(pb, lou.id);
   });
 });
