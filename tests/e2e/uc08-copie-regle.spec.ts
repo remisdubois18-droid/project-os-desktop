@@ -14,6 +14,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { join, resolve } from 'node:path';
 import { buildSync } from 'esbuild';
 import { ensureTestVault, launch, sandbox } from './app';
+import { CODE_ESSAI } from './helpers/compte-equipe';
 
 const BOOTSTRAP = 'jeton-amorcage-e2e-uc08-0123456789';
 const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
@@ -109,7 +110,8 @@ test('poste à copie, lecture à règle « @moi » : la page du projet copié re
     await invoke(pageB, 'sync.join', { url: `http://127.0.0.1:${port}`, profile: 'poste', token: issued.token, directory: join(sB.workspaces, 'Rejoint') });
     realigned.push((await invoke<{ realigned?: boolean }>(pageB, 'sync.syncNow')).realigned === true);
     const status = await invoke<{ selectableAccounts: { id: string; name: string }[] }>(pageB, 'access.status');
-    await invoke(pageB, 'access.selectAccount', { accountId: status.selectableAccounts.find((a) => a.name === 'Lou')!.id });
+    // Lou est le titulaire du jeton du point confirmé : il prend son compte sans invitation (D-G), code personnel posé.
+    await invoke(pageB, 'access.claimAccount', { accountId: status.selectableAccounts.find((a) => a.name === 'Lou')!.id, secret: CODE_ESSAI });
     await expect.poll(async () => (await invoke<{ copy?: true }[]>(pageB, 'projects.list', {})).filter((p) => p.copy).length, { timeout: 30_000 }).toBe(1);
 
     // Témoin avant la nouvelle synchronisation.

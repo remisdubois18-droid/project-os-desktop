@@ -24,6 +24,7 @@ import { createSyncServer } from '../../src/backend/sync-server/server';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { testEnv } from '../helpers/backend';
 import { launch, sandbox, shot } from './app';
+import { envoyerDepuisLePoste, prendreCompteParJeton } from './helpers/compte-equipe';
 
 const BOOT = 'jeton-d-amorcage-du-point-0123456789-abcdef';
 const RW = [
@@ -57,7 +58,8 @@ test('capacité écrite sur deux postes : charge de B sur la valeur du point, co
   await a.call('sync.register');
   const b = mk('Lou');
   const dirB = join(s.workspaces, 'B');
-  await b.call('sync.join', { url, profile: 'poste', token: (await a.call('sync.issueAccountToken', { accountId: lou.id, bootstrapToken: BOOT })).token, directory: dirB });
+  const tokenLou = (await a.call('sync.issueAccountToken', { accountId: lou.id, bootstrapToken: BOOT })).token;
+  await b.call('sync.join', { url, profile: 'poste', token: tokenLou, directory: dirB });
   await b.call('access.selectAccount', { accountId: lou.id });
 
   // En ligne : A pose 11 et synchronise ; B, sans avoir tiré, pose 12 et synchronise ; A synchronise.
@@ -73,9 +75,10 @@ test('capacité écrite sur deux postes : charge de B sur la valeur du point, co
   await page.getByLabel('Chemin d’un espace existant').fill(dirB);
   await page.getByRole('button', { name: 'Ouvrir', exact: true }).click();
   const nav = (name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
+  // Lou est le titulaire du jeton du point confirmé : il prend son compte sans invitation (D-G), code personnel posé.
+  await prendreCompteParJeton(page, lou.id, tokenLou);
   await nav('Membres et rôles');
-  await page.getByLabel('Choisir mon compte').selectOption({ label: 'Lou' });
-  await page.getByRole('button', { name: 'Utiliser ce compte' }).click();
+  await expect(page.getByTestId('access-current-account')).toHaveText('Lou');
 
   // Écran de charge de B : la capacité est celle du point (11), jamais la valeur refusée (12).
   const workload = async () => {
@@ -156,7 +159,8 @@ test('droit retiré puis rendu : « Renvoyer ma saisie » sur B, envoyée au poi
   await a.call('sync.register');
   const b = mk('Lou', secretsB);
   const dirB = join(s.workspaces, 'B');
-  await b.call('sync.join', { url, profile: 'poste', token: (await a.call('sync.issueAccountToken', { accountId: lou.id, bootstrapToken: BOOT })).token, directory: dirB });
+  const tokenLou = (await a.call('sync.issueAccountToken', { accountId: lou.id, bootstrapToken: BOOT })).token;
+  await b.call('sync.join', { url, profile: 'poste', token: tokenLou, directory: dirB });
   await b.call('access.selectAccount', { accountId: lou.id });
 
   // Lou pose 7 hors ligne ; Camille ne lui laisse que la lecture ; B synchronise : refus « droit retiré ». Droit rendu,
@@ -176,9 +180,10 @@ test('droit retiré puis rendu : « Renvoyer ma saisie » sur B, envoyée au poi
   await page.getByLabel('Chemin d’un espace existant').fill(dirB);
   await page.getByRole('button', { name: 'Ouvrir', exact: true }).click();
   const nav = (name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
+  // Lou est le titulaire du jeton du point confirmé : il prend son compte sans invitation (D-G), code personnel posé.
+  await prendreCompteParJeton(page, lou.id, tokenLou);
   await nav('Membres et rôles');
-  await page.getByLabel('Choisir mon compte').selectOption({ label: 'Lou' });
-  await page.getByRole('button', { name: 'Utiliser ce compte' }).click();
+  await expect(page.getByTestId('access-current-account')).toHaveText('Lou');
   // Charge de B : la saisie de Lou, restée sur ce poste (non synchronisée).
   await page.getByRole('button', { name: 'Alpha' }).first().click();
   await page.getByRole('tab', { name: 'Charge', exact: true }).click();
@@ -198,15 +203,15 @@ test('droit retiré puis rendu : « Renvoyer ma saisie » sur B, envoyée au poi
   await conflict.getByRole('button', { name: 'Renvoyer ma saisie au point (droit d’écriture rendu)' }).click();
   await expect(section).toContainText('Aucun conflit à arbitrer');
   await expect(page.getByRole('region', { name: 'Journal de ce poste' })).toContainText('finance.setCapacity');
+  // Renvoi depuis le journal, par l'application elle-même (poste inscrit, coffre de test) : appliqué au point, reçu par A.
+  const envoi = await envoyerDepuisLePoste(page, ['finance.setCapacity']);
+  expect(envoi.ops).toHaveLength(1);
+  expect(envoi.result).toMatchObject({ ok: true, sent: 1, refused: 0 });
   await app.close();
 
-  // B rouvert en processus avec son coffre : renvoi depuis le journal, appliqué au point, reçu par A.
+  // B rouvert en processus, en lecture : la saisie y est bien celle de Lou.
   const b2 = mk('Lou', secretsB);
   await b2.call('workspace.open', { directory: dirB });
-  await b2.call('access.selectAccount', { accountId: lou.id });
-  const resent = b2.requireSession().db.all<{ id: string; state: string; reason: string | null }>(`SELECT id, state, reason FROM sync_ops WHERE method = 'finance.setCapacity' AND state IN ('pending', 'local')`);
-  expect(resent).toHaveLength(1);
-  expect(await b2.call('sync.syncNow', resent[0]!.state === 'local' ? { resend: [resent[0]!.id] } : undefined)).toMatchObject({ ok: true, sent: 1, refused: 0 });
   expect(await a.call('sync.syncNow')).toMatchObject({ ok: true, received: 1, receivedFailed: 0 });
   for (const x of [p, a, b2]) {
     expect(x.requireSession().db.get<{ capacity: number; updated_by: string }>('SELECT capacity, updated_by FROM finance_capacities WHERE project_id = ? AND resource = ?', alpha, 'Claire')).toMatchObject({ capacity: 7, updated_by: 'Lou' });
@@ -253,7 +258,8 @@ test('méthode migrée pendant une saisie : conflit « autre sens » présenté 
   await a.call('sync.register');
   const b = mk('Lou');
   const dirB = join(s.workspaces, 'B');
-  await b.call('sync.join', { url, profile: 'poste', token: (await a.call('sync.issueAccountToken', { accountId: lou.id, bootstrapToken: BOOT })).token, directory: dirB });
+  const tokenLou = (await a.call('sync.issueAccountToken', { accountId: lou.id, bootstrapToken: BOOT })).token;
+  await b.call('sync.join', { url, profile: 'poste', token: tokenLou, directory: dirB });
   await b.call('access.selectAccount', { accountId: lou.id });
 
   // A : version 1.1.0 de la méthode (charge en heures), Alpha migré, synchronisé. B, sans avoir tiré, pose 5 « j ».
@@ -274,9 +280,10 @@ test('méthode migrée pendant une saisie : conflit « autre sens » présenté 
   await page.getByLabel('Chemin d’un espace existant').fill(dirB);
   await page.getByRole('button', { name: 'Ouvrir', exact: true }).click();
   const nav = (name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
+  // Lou est le titulaire du jeton du point confirmé : il prend son compte sans invitation (D-G), code personnel posé.
+  await prendreCompteParJeton(page, lou.id, tokenLou);
   await nav('Membres et rôles');
-  await page.getByLabel('Choisir mon compte').selectOption({ label: 'Lou' });
-  await page.getByRole('button', { name: 'Utiliser ce compte' }).click();
+  await expect(page.getByTestId('access-current-account')).toHaveText('Lou');
 
   await nav('Point de synchronisation');
   const section = page.getByRole('region', { name: 'Conflits de synchronisation' });
@@ -353,7 +360,8 @@ test('écrans de charge en équipe : « Enregistrer » renvoie au point une vale
   await a.call('sync.register');
   const b = mk('Lou', secretsB);
   const dirB = join(s.workspaces, 'B');
-  await b.call('sync.join', { url, profile: 'poste', token: (await a.call('sync.issueAccountToken', { accountId: lou.id, bootstrapToken: BOOT })).token, directory: dirB });
+  const tokenLou = (await a.call('sync.issueAccountToken', { accountId: lou.id, bootstrapToken: BOOT })).token;
+  await b.call('sync.join', { url, profile: 'poste', token: tokenLou, directory: dirB });
   await b.call('access.selectAccount', { accountId: lou.id });
 
   // Lou pose 7 hors ligne (projet et capacité partagée) ; droit retiré, refus présentés, pris acte ; droit rendu, reçu.
@@ -376,9 +384,10 @@ test('écrans de charge en équipe : « Enregistrer » renvoie au point une vale
   await page.getByLabel('Chemin d’un espace existant').fill(dirB);
   await page.getByRole('button', { name: 'Ouvrir', exact: true }).click();
   const nav = (name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
+  // Lou est le titulaire du jeton du point confirmé : il prend son compte sans invitation (D-G), code personnel posé.
+  await prendreCompteParJeton(page, lou.id, tokenLou);
   await nav('Membres et rôles');
-  await page.getByLabel('Choisir mon compte').selectOption({ label: 'Lou' });
-  await page.getByRole('button', { name: 'Utiliser ce compte' }).click();
+  await expect(page.getByTestId('access-current-account')).toHaveText('Lou');
 
   // Charge du projet : 7 restée sur ce poste ; « Enregistrer » actif sur la valeur inchangée, aide dite.
   await page.getByRole('button', { name: 'Alpha' }).first().click();
@@ -403,16 +412,15 @@ test('écrans de charge en équipe : « Enregistrer » renvoie au point une vale
   await saveShared.click();
   await expect(page.getByText('Capacité partagée de Claire enregistrée')).toBeVisible();
   await shot(page, 'sync-capacites-08');
+  // Les deux saisies identiques, captées, partent au point depuis l'application elle-même (poste inscrit, coffre de test) ; A les reçoit.
+  const envoi = await envoyerDepuisLePoste(page, ['finance.setCapacity', 'portfolio.setCapacity']);
+  expect(envoi.ops.map((r) => r.method).sort()).toEqual(['finance.setCapacity', 'portfolio.setCapacity']);
+  expect(envoi.result).toMatchObject({ ok: true, sent: 2, refused: 0 });
   await app.close();
 
-  // B rouvert en processus avec son coffre : les deux saisies identiques, captées, partent au point ; A les reçoit.
+  // B rouvert en processus, en lecture : les deux saisies y sont bien celles de Lou.
   const b2 = mk('Lou', secretsB);
   await b2.call('workspace.open', { directory: dirB });
-  await b2.call('access.selectAccount', { accountId: lou.id });
-  const resent = b2.requireSession().db.all<{ id: string; method: string; state: string }>(`SELECT id, method, state FROM sync_ops WHERE method LIKE '%.setCapacity' AND state IN ('pending', 'local') ORDER BY local_seq`);
-  expect(resent.map((r) => r.method)).toEqual(['finance.setCapacity', 'portfolio.setCapacity']);
-  const local = resent.filter((r) => r.state === 'local').map((r) => r.id);
-  expect(await b2.call('sync.syncNow', local.length ? { resend: local } : undefined)).toMatchObject({ ok: true, sent: 2, refused: 0 });
   expect(await a.call('sync.syncNow')).toMatchObject({ ok: true, received: 2, receivedFailed: 0 });
   for (const x of [p, a, b2]) {
     expect(x.requireSession().db.get<{ capacity: number; updated_by: string }>('SELECT capacity, updated_by FROM finance_capacities WHERE project_id = ? AND resource = ?', alpha, 'Claire')).toMatchObject({ capacity: 7, updated_by: 'Lou' });
