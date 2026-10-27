@@ -16,7 +16,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { request } from 'node:https';
 import { join, resolve } from 'node:path';
 import { buildSync } from 'esbuild';
-import { launch, sandbox, shot } from './app';
+import { ensureTestVault, launch, sandbox, shot } from './app';
 import { launchAvecCoffre } from '../qualite/aides';
 
 const BOOTSTRAP = 'jeton-amorcage-e2e-0123456789abcdef';
@@ -146,7 +146,23 @@ test('passer en équipe par l’assistant : sauvegarde, renvoi à « Membres et 
   // Passage en équipe et comptes : écran de K (aucun second dialogue).
   await openAccess.click();
   await page.getByRole('button', { name: 'Passer en espace d’équipe…' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Passer en équipe' }).click();
+  // Code par défaut en équipe (D-50) : avec un coffre utilisable (Windows), le code du compte est posé au passage ; sans coffre
+  // (conteneur Linux de test), le passage n'est pas fait en silence : l'écran l'explique et propose la dérogation tracée, prise ici
+  // pour garder à ce parcours son poste sans coffre (le coffre indisponible est attendu plus bas).
+  const passage = page.getByRole('dialog', { name: 'Passer en espace d’équipe' });
+  if (await passage.getByLabel('Code de votre compte').isVisible({ timeout: 5000 }).catch(() => false)) {
+    await passage.getByLabel('Code de votre compte').fill('code-camille');
+    await passage.getByLabel('Confirmer le code').fill('code-camille');
+    await passage.getByRole('button', { name: 'Passer en équipe' }).click();
+  } else {
+    await expect(passage).toContainText('Ce poste ne peut pas conserver de code');
+    await shot(page, 'team-setup-passage-sans-coffre');
+    await passage.getByRole('button', { name: 'Passer sans code, en connaissance de cause…' }).click();
+    await expect(passage).toContainText('Aujourd’hui, choisir un compte de cet espace d’équipe demande un code.');
+    await passage.getByLabel('Je comprends que n’importe quel utilisateur de ce poste pourra agir sous le nom d’un compte sans code.').check();
+    await passage.getByRole('button', { name: 'Passer en équipe sans code' }).click();
+    await expect(page.getByTestId('code-waiver-banner')).toContainText('Sans code sur ce poste — retiré par Camille Test le ');
+  }
   await expect(page.getByRole('heading', { name: 'Espace d’équipe' })).toBeVisible();
   await page.getByRole('tab', { name: 'Comptes' }).click();
   await page.getByLabel('Nouveau compte').fill('Bob');
@@ -432,12 +448,25 @@ test('passer en équipe par l’assistant : sauvegarde, renvoi à « Membres et 
       expect((await joinToasts(second.page)).some((t) => t.includes('mais ce poste n’est pas inscrit'))).toBe(true);
     }
     // Dans les deux branches : la jonction ne choisit pas de compte à la place de la personne (choix de la coordination,
-    // MC33-P-1) ; Bob choisit son compte (sans coffre requis), puis une écriture lui est refusée par son rôle (MC38-P-2 :
+    // MC33-P-1) ; l'étape finale « Choisir mon compte et définir mon code » remplace le renvoi à Membres : Bob y choisit son
+    // compte et définit son code (D-50). Sans coffre (conteneur Linux), l'étape l'explique ; adaptation retenue : coffre créé
+    // par `ensureTestVault` sur cette seconde instance (et non la dérogation, que Bob, sans compte choisi, ne pourrait pas
+    // prendre), puis « Vérifier à nouveau » et pose du code. Puis une écriture lui est refusée par son rôle (MC38-P-2 :
     // code et message du contrôle d'accès, pas « aucun compte choisi »).
-    await secondNav.getByRole('button', { name: 'Choisir mon compte' }).click();
-    await second.page.getByLabel('Choisir mon compte').selectOption({ label: 'Bob' });
-    await second.page.getByRole('button', { name: 'Utiliser ce compte' }).click();
-    await expect(second.page.getByTestId('access-current-account')).toHaveText('Bob');
+    const finish = second.page.getByRole('dialog', { name: 'Choisir mon compte et définir mon code' });
+    await expect(finish).toBeVisible({ timeout: 30_000 });
+    await finish.getByLabel('Mon compte').selectOption({ label: 'Bob' });
+    if (!secondVault) {
+      await expect(finish).toContainText('Ce poste ne peut pas conserver de code');
+      await shot(second.page, 'team-setup-join-sans-coffre');
+      await ensureTestVault(second.page);
+      await finish.getByRole('button', { name: 'Vérifier à nouveau' }).click();
+    }
+    await finish.getByLabel('Nouveau code').fill('code-bob');
+    await finish.getByLabel('Confirmer le code').fill('code-bob');
+    await shot(second.page, 'team-setup-join-etape-finale');
+    await finish.getByRole('button', { name: 'Définir le code et choisir' }).click();
+    await expect(second.page.getByTestId('current-account')).toContainText('Compte : Bob');
     // RC-16 : tout compte actif crée un projet et en devient propriétaire (`projects.create` n'est plus refusée à Bob) ;
     // le refus attendu se déplace sur une écriture qui reste réservée à l'administration (créer un compte).
     type Reponse = { ok: boolean; data?: unknown; error?: { code: string; message: string } };
