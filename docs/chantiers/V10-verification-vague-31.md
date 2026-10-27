@@ -25,6 +25,8 @@ Règles : **aucune correction de code** (tu ne modifies que le rapport et ta fic
 
 2026-10-26 — Fiche écrite par ORCH (moment A/B) après la fusion de CONN-S3c-2 (`40367284`) et des rapports V9a et V9b.
 
+2026-10-26 — V10 exécutée sur 17696db : vitest 6 972 réussis / 1 échec connu (formats-matrix:128, ODB) / 67 ignorés / 5 attendus ; e2e connecteurs et fournisseurs réussis (deux passes pour connectors-sources et connectors). Rapport : `docs/revue/VERIFICATION_V10_2026-10-26.md`.
+
 ## Demandes au coordinateur
 
 (aucune pour l'instant)
