@@ -136,7 +136,7 @@ de votre instance (`/api/v3/work_packages`) deviennent des objets du projet ; **
 2. **Connecteurs, Nouvelle connexion**, genre « Tableur d’échange », emplacement **Depuis un outil** : saisissez l’**adresse de votre
    OpenProject** (par exemple `https://openproject.ma-collectivite.fr`, sans `/api/v3`), authentification **Identifiant et
    mot de passe d’application**, identifiant : le mot **`apikey`**, tel quel.
-3. Après la création, saisissez votre **clé d’API** dans « Mot de passe d’application » puis « Enregistrer dans le coffre » : elle reste
+3. Après la création, saisissez votre **clé d’API** dans « Jeton d’accès ou clé d’API » (fiche « Accès à l’outil ») puis « Enregistrer dans le coffre » : elle reste
    dans le coffre du poste. **Tester la connexion** fait un seul `GET`.
 4. **Analyser** puis **Appliquer** : les colonnes lues sont Titre, Statut, Type, Priorité, Auteur, Responsable (la personne
    assignée), Projet, Début, Échéance, Avancement (%), Mis à jour. Par défaut **tous les statuts** sont lus (OpenProject ne rend
@@ -147,8 +147,7 @@ de votre instance (`/api/v3/work_packages`) deviennent des objets du projet ; **
 Les pages sont lues en suivant le lien « page suivante » que donne OpenProject (son paramètre `offset` est un numéro de page).
 Un refus est rendu comme « accès refusé par l’outil (401 ou 403) » : vérifiez l’identifiant `apikey` et la clé, puis le réglage
 Basic de l’API et vos droits de voir les lots de travaux. Un compte Project OS qui ne voit pas tous les objets du projet ne
-crée rien par une synchronisation (garde « compte partiel »). Les messages « mot de passe d’application » désignent ici
-votre clé d’API.
+crée rien par une synchronisation (garde « compte partiel »). Le secret se saisit dans le champ « Jeton d’accès ou clé d’API ».
 
 ## Azure DevOps Server (sur site) — simulé seulement
 
@@ -165,7 +164,7 @@ paramètres et les noms de champs sont ceux de ces clients ; ce qu'ils ne disent
    votre collection** (par exemple `https://devops.ma-collectivite.fr/tfs/MaCollection`, sans le projet ni `/_apis`),
    authentification **Identifiant et mot de passe d'application**, identifiant : **un mot quelconque non vide** (par exemple
    `pat` ; le moteur l'exige, le jeton seul compte), puis le **nom exact du projet**.
-3. Après la création, saisissez votre **jeton** dans « Mot de passe d'application » puis « Enregistrer dans le coffre » : il reste
+3. Après la création, saisissez votre **jeton** dans « Jeton d’accès ou clé d’API » (fiche « Accès à l’outil ») puis « Enregistrer dans le coffre » : il reste
    dans le coffre du poste. **Tester la connexion** fait un seul `GET`.
 4. **Analyser** puis **Appliquer** : colonnes lues Titre, Statut, Type, Responsable, Auteur, Étiquettes, Zone, Itération, Projet.
    Une seule ligne par élément (dernière révision). Aucune colonne de date : les noms de ces champs n'ont pas été lus dans les
