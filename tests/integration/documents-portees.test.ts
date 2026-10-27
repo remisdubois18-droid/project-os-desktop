@@ -29,11 +29,19 @@ describe('portées des tables du module Documents', () => {
     // `report.unscoped` ne liste que les modules qui déclarent une réplication (MC88-L-5) : la couverture des tables
     // `document_*` est vérifiée ci-dessous, contre le schéma réel.
     const documents = BACKEND_MODULES.find((m) => m.id === 'documents')!;
+    // DOC-1a : `document_working_copies` (base de la copie de travail) est propre au poste (`stationTables`) : jamais servie,
+    // donc sans portée ; toutes les autres tables `document_*` en ont une.
+    expect(documents.replication?.stationTables).toEqual(['document_working_copies']);
     expect(Object.keys(documents.tableScopes ?? {}).sort()).toEqual(
-      db.all<{ name: string }>(`SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'document\\_%' ESCAPE '\\'`).map((r) => r.name).sort(),
+      db
+        .all<{ name: string }>(`SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'document\\_%' ESCAPE '\\'`)
+        .map((r) => r.name)
+        .filter((n) => !documents.replication?.stationTables?.includes(n))
+        .sort(),
     );
     expect(documents.tableScopes!['document_templates']).toEqual({ kind: 'workspace' });
-    expect(documents.replication).toBeUndefined();
+    // Réplication déclarée par DOC-1a : documents et versions ; modèles et packs encore locaux (DOC-2, DOC-3).
+    expect(documents.replication?.replicatedTables).toEqual(['document_details', 'document_versions']);
 
     // Le chemin déclaré pour `document_versions` mène au projet du document (le même que `document_details`).
     await app.call('methods.importDefinition', { definition: noteMethod() });

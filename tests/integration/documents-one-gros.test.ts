@@ -638,7 +638,7 @@ describe('(9) sauvegarde et restauration sur place', () => {
   }, 120_000);
 });
 
-describe('(10) espace d’équipe avant T3 (non-régression)', () => {
+describe('(10) espace d’équipe (DOC-1a : un .one de plus de 16 Mio voyage comme les autres documents)', () => {
   const BOOT = 'jeton-d-amorcage-du-point-0123456789-abcdef';
   let server: Server | null = null;
   let authority: PointAuthority | null = null;
@@ -652,7 +652,7 @@ describe('(10) espace d’équipe avant T3 (non-régression)', () => {
     authority = null;
   });
 
-  it('import d’un .one de 17 Mio accepté sur le poste, journalisé local / local-path, rien n’est envoyé au point', async () => {
+  it('import d’un .one de 17 Mio accepté sur le poste, journalisé sous documents.recordCreation (plus « local / local-path »), envoyé au point', async () => {
     const root = env.root;
     const a = env.makeApp({ settingsDir: join(root, 'reglages-a'), defaultWorkspacesDir: join(root, 'espaces'), defaultUserName: 'Camille', secrets: new MemorySecretStore() });
     await a.call('workspace.create', { directory: join(root, 'espaces', 'A'), name: 'Équipe' });
@@ -678,10 +678,15 @@ describe('(10) espace d’équipe avant T3 (non-régression)', () => {
     expect(doc.versions.map((v) => [v.size, v.sha256, v.note])).toEqual([[GROS, sha, NOTE]]);
     expect(reader).not.toHaveBeenCalled();
     await a.call('sync.syncNow');
-    const journal = (await a.call('sync.journal', { limit: 50 })).entries.filter((e) => e.method === 'documents.importFile').map((e) => [e.state, e.reason]);
-    expect(journal).toEqual([['local', 'local-path']]);
-    expect(p.requireSession().db.get('SELECT id FROM items WHERE id = ?', doc.item.id)).toBeUndefined();
-    expect(p.requireSession().db.get('SELECT document_id FROM document_details WHERE document_id = ?', doc.item.id)).toBeUndefined();
-    expect(existsSync(join(pointDir, 'files', 'documents', doc.item.id))).toBe(false);
+    // Le journal ne liste que les opérations non acceptées : celle-ci l'est (« applied »), et aucune n'est « locale ».
+    const entries = (await a.call('sync.journal', { limit: 50 })).entries;
+    expect(entries.filter((e) => e.state === 'local')).toEqual([]);
+    expect(a.requireSession().db.all<{ method: string; state: string }>(`SELECT method, state FROM sync_ops WHERE method LIKE 'documents.%'`)).toEqual([{ method: 'documents.recordCreation', state: 'applied' }]);
+    // Ni chemin ni octets dans l'opération : le contenu est désigné par empreinte.
+    const sent = a.requireSession().db.get<{ params: string }>(`SELECT params FROM sync_ops WHERE method = 'documents.recordCreation'`)!.params;
+    expect(sent).not.toContain(source);
+    expect(JSON.parse(sent).fileRefs).toEqual([expect.objectContaining({ sha256: sha, size: GROS })]);
+    expect(p.requireSession().db.get('SELECT id FROM items WHERE id = ?', doc.item.id)).toBeDefined();
+    expect(p.requireSession().db.get('SELECT document_id FROM document_details WHERE document_id = ?', doc.item.id)).toBeDefined();
   }, 120_000);
 });

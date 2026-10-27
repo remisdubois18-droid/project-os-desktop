@@ -258,6 +258,9 @@ const INTEGRATED: Record<string, string> = {
   'imports.0002_saved_mappings': '203bb1ecbc152eb99111b47852d383de255cf8fc8bc83ad739e58a712f232fab',
   // P3b (2026-10-25) : table répliquée `checklist_items` (liste à cocher libre d'une action), règle 11.
   'checklists.0001_init': 'cb28144e53c15b2a25615ee5edbf68171cbadca875ecf5e349f16697a6da281c',
+  // DOC-1a (2026-10-27) : projet des versions de document (fichiers gérés) rempli sous déclencheur levé puis recréé, et base de
+  // la copie de travail (table propre au poste) ; figée dès l'intégration (règle 11).
+  'documents.0004_replication': '97e1b9cc834f4980c6f628e625e528abcee174d1a66332be841a88d61aaa9912',
 };
 
 /**

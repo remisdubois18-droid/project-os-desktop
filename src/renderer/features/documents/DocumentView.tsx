@@ -174,8 +174,28 @@ function DivergencesPanel({ doc, version, ctx }: { doc: DocumentDetail; version:
   );
 }
 
+/** Formats à macros : une version reçue d'un autre membre est ouverte après un avertissement (D-SD-6 A). */
+const MACRO_FILE = /\.(docm|xlsm|pptm|dotm|xltm|potm)$/i;
+const macroAckKey = (versionId: string) => `projectos.documents.macros-ok.${versionId}`;
+const macroAcknowledged = (versionId: string): boolean => {
+  try {
+    return globalThis.localStorage.getItem(macroAckKey(versionId)) === '1';
+  } catch {
+    return false;
+  }
+};
+const acknowledgeMacros = (versionId: string): void => {
+  try {
+    globalThis.localStorage.setItem(macroAckKey(versionId), '1');
+  } catch {
+    /* mémoire du poste indisponible : l'avertissement sera redonné */
+  }
+};
+
 export function DocumentView({ documentId, ctx }: { documentId: string; ctx: ProjectContext }) {
   const detail = useQuery(() => call('documents.get', { documentId }), [documentId], concernsDocuments(ctx.project.id));
+  const access = useQuery(() => call('access.status'), [], () => false);
+  const [macroAsk, setMacroAsk] = useState<{ version: DocumentVersion; versionId?: string } | null>(null);
   const [selectedVersion, setSelectedVersion] = useState<string | null>(null);
   const [regenerate, setRegenerate] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -191,9 +211,21 @@ export function DocumentView({ documentId, ctx }: { documentId: string; ctx: Pro
   const version = d.versions.find((v) => v.id === selectedVersion) ?? latest;
   const lastGenerated = [...d.versions].reverse().find((v) => v.report && v.version <= (version?.version ?? 0));
 
-  const open = async (versionId?: string) => {
+  const openNow = async (versionId?: string) => {
     const target = await run(() => call('documents.pathToOpen', { documentId, ...(versionId ? { versionId } : {}) }));
     if (target) await run(() => call('shell.openPath', { path: target.path }), target.readOnly ? 'Version ouverte en consultation (lecture seule)' : 'Document ouvert dans l’éditeur du poste');
+  };
+  // D-SD-6 A : une version à macros reçue d'un autre membre de l'équipe est ouverte après un avertissement, la première fois
+  // sur ce poste (Project OS n'exécute jamais les macros ; l'éditeur du poste le peut). La copie de travail modifiée sur ce
+  // poste est celle de la personne : aucun avertissement.
+  const open = async (versionId?: string) => {
+    const me = access.data?.team ? access.data.currentAccount?.name : undefined;
+    const shown = versionId ? d.versions.find((v) => v.id === versionId) : d.workingCopy === 'modified' ? undefined : latest;
+    if (me && shown && MACRO_FILE.test(shown.fileName) && shown.createdBy !== me && !macroAcknowledged(shown.id)) {
+      setMacroAsk({ version: shown, ...(versionId ? { versionId } : {}) });
+      return;
+    }
+    await openNow(versionId);
   };
 
   return (
@@ -230,12 +262,40 @@ export function DocumentView({ documentId, ctx }: { documentId: string; ctx: Pro
         </div>
       </header>
       <ErrorBanner error={error} title={error ? 'L’opération n’a pas abouti' : undefined} />
+      {macroAsk && (
+        <Modal
+          title="Cette version contient des macros"
+          onClose={() => setMacroAsk(null)}
+          footer={
+            <>
+              <Button onClick={() => setMacroAsk(null)}>Annuler</Button>
+              <Button
+                variant="primary"
+                disabled={busy}
+                onClick={async () => {
+                  acknowledgeMacros(macroAsk.version.id);
+                  const asked = macroAsk;
+                  setMacroAsk(null);
+                  await openNow(asked.versionId);
+                }}
+              >
+                Ouvrir quand même
+              </Button>
+            </>
+          }
+        >
+          <p>
+            La version {macroAsk.version.version} (« {macroAsk.version.fileName} ») a été ajoutée par {macroAsk.version.createdBy}. Elle contient des macros : Project OS ne les exécute jamais, mais l’éditeur de ce poste peut les exécuter à l’ouverture.
+          </p>
+          <p className="muted small">N’ouvrez ce fichier que si vous faites confiance à {macroAsk.version.createdBy}. Cet avertissement n’est donné qu’une fois pour cette version, sur ce poste.</p>
+        </Modal>
+      )}
 
       {d.workingCopy === 'modified' && writable && (
         <div className="banner banner-warning documents-banner" role="status">
           Le fichier a été modifié hors de l’application depuis la version {d.currentVersion}.
           <Button size="sm" disabled={busy} onClick={() => void run(() => call('documents.syncExternal', { documentId }), (r) => (r.length ? `Version ${r[0]!.version} enregistrée` : 'Aucune modification'))}>
-            Enregistrer comme nouvelle version
+            Enregistrer comme version {(d.currentVersion ?? 0) + 1}
           </Button>
         </div>
       )}
