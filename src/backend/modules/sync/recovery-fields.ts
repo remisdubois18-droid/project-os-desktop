@@ -100,7 +100,8 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   // relecture de T1c (la clé par défaut `plannedEnd` n'était jamais écrite : la date saisie n'était jamais gardée).
   'phases.plan': update({ path: 'plannedEnd', key: 'phases.{phaseKey}.plannedEnd' }),
   // `core/phases.ts` : `person?.trim() || null`, clé `roles.<roleKey>` (changement de la seule entité notifiée, le projet).
-  'phases.assignRole': update({ path: 'person', key: 'roles.{roleKey}', normalize: 'trim-empty-null' }),
+  // COLLAB-S1-ROLES : le compte associé au rôle a sa propre clé `roles.<roleKey>.accountId` (conflit A6 présenté, valeur refusée versée).
+  'phases.assignRole': update({ path: 'person', key: 'roles.{roleKey}', normalize: 'trim-empty-null' }, { path: 'accountId', key: 'roles.{roleKey}.accountId' }),
   'items.create': create('title', 'fields.*', 'phase'),
   // `core/items.ts` : titre `trim` ; champs et phase comparés tels quels.
   'items.update': update(trim('title'), 'fields.*', 'phase'),

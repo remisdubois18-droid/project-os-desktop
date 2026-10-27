@@ -120,7 +120,7 @@ describe('T1c (20) — liste des champs saisis : structure', () => {
     expect(RECOVERY_FIELDS['documents.importFile']).toMatchObject({ kind: 'create' });
     expect(declaredFieldsOf(RECOVERY_FIELDS['documents.importFile']!).map((f) => f.path)).toContain('title');
     // Rôle : clé paramétrée par `roleKey`, normalisation déclarée.
-    expect(declaredFieldsOf(RECOVERY_FIELDS['phases.assignRole']!)).toEqual([{ path: 'person', key: 'roles.{roleKey}', normalize: 'trim-empty-null' }]);
+    expect(declaredFieldsOf(RECOVERY_FIELDS['phases.assignRole']!)).toEqual([{ path: 'person', key: 'roles.{roleKey}', normalize: 'trim-empty-null' }, { path: 'accountId', key: 'roles.{roleKey}.accountId' }]);
     // Assez de méthodes pour que l'essai ne soit pas vide par erreur de lecture du catalogue.
     expect(writeMethods().length).toBeGreaterThan(100);
   });
