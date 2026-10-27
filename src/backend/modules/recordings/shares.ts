@@ -217,6 +217,15 @@ export class RecordingShareService {
     return t;
   }
 
+  /**
+   * Un projet clôturé ou archivé est en lecture seule, partages compris (UC-22) : même refus que les autres modules.
+   * Écritures d'origine seulement : un rejeu reçu applique une opération déjà acceptée ailleurs ; les arrêts, retraits
+   * d'accord et purges restent permis (retirer un contenu partagé n'est pas une écriture dans le projet).
+   */
+  private assertProjectWritable(projectId: string): void {
+    if (!this.replayed) this.s.projects.assertWritable(this.s.projects.get(projectId));
+  }
+
   /** Le compte choisi lit-il le projet (décision de `projects.get`, sans trace de refus) ? Mode individuel : oui. */
   private async readsProject(projectId: string): Promise<boolean> {
     const mine = await this.call('access.myPermissions', { projectId });
@@ -578,6 +587,7 @@ export class RecordingShareService {
 
   async requestGrant(p: { recordingId: string; projectId: string; meetingId: string }): Promise<RecordingShareGrant> {
     await this.requireTeam();
+    this.assertProjectWritable(p.projectId);
     // Partout (origine et rejeu, MC33-M-5) : la réunion est une réunion du projet donné (`items`, répliquée). Le lien
     // enregistrement-réunion n'est vérifiable qu'à l'origine (limite du §9.1 point 1).
     if (this.checkedHere && !this.meetingOfProject(p.meetingId, p.projectId)) throw new PosError('VALIDATION', 'La réunion indiquée n’est pas une réunion de ce projet.');
@@ -616,6 +626,7 @@ export class RecordingShareService {
   async decideGrant(p: { grantId: string; accepted: boolean }): Promise<RecordingShareGrant> {
     await this.requireTeam();
     const g = this.grant(p.grantId);
+    this.assertProjectWritable(g.project_id);
     if (g.state !== 'pending' && this.checkedHere) throw shareRefusal('not_active', 'CONFLICT', 'Cette demande a déjà été décidée.');
     const at = this.s.now();
     const state: RecordingShareGrantState = p.accepted ? 'accepted' : 'refused';
@@ -643,6 +654,7 @@ export class RecordingShareService {
     retention: RecordingShareRetention;
   }): Promise<RecordingShare> {
     const t = await this.requireTeam();
+    this.assertProjectWritable(p.projectId);
     if (p.authorAccountId !== this.s.actor.id) throw shareRefusal('not_author');
     // Échéance comptée **depuis le partage** (MC33-M-1, §9.1 point 1, option (a)) : `dueAt − durationDays` doit tomber à
     // l'heure du partage (heure de l'opération, `now()`, la même au rejeu), à une marge près pour le temps de la
@@ -875,6 +887,7 @@ export class RecordingShareService {
     proposals: { proposalId: string; targetTypeKey: string; payload: { title: string; fields: FieldValues } }[];
   }): Promise<{ proposals: Proposal[] }> {
     await this.requireTeam();
+    this.assertProjectWritable(p.projectId);
     if (!this.replayed) {
       const ex = this.s.db.get<{ transcript_id: string; state: string; drafts: string | null }>(
         'SELECT transcript_id, state, drafts FROM recording_extractions WHERE id = ?',
