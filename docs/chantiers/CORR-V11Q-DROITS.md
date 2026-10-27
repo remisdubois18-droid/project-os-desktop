@@ -24,10 +24,11 @@ Lancement : `apt-get install -y -qq gnome-keyring libsecret-tools dbus`, `node s
 ## Journal
 
 2026-10-27 — Fiche écrite par ORCH (moment A/B) d'après `docs/revue/VERIFICATION_V11C_2026-10-27.md` et `VERIFICATION_V11Q1_2026-10-27.md`.
+2026-10-27 — CORR-V11Q-DROITS : `droits-balayage` exclut les 4 méthodes `anyAccount` du « refusé » et contrôle leur résultat (aucun motif Alpha/Beta/élément dans les réponses ; `projects.list` = `{ok:true,data:[]}`) ; `droits-propagations` N3 attend la liste vide et, pour les droits effectifs, exactement les 4 méthodes `anyAccount` accordées. Aucune fuite constatée ; `src/` et catalogue intacts. Balayage 2/2 passes vertes, N3 en entier 2/2 passes vertes.
 
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+Aucune. Contrôle du filtrage de `projects.list` ailleurs : `tests/integration/acces-copies.test.ts` l. 81, 115, 156 (liste filtrée / vide sans portée) et `acces-resume-projet-partiel.test.ts` ; plus le balayage complet `acces-fuites-balayage-complet.test.ts` l. 458. Non rejoués ici.
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 
