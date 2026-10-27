@@ -17,6 +17,7 @@ import { proposalAlerts } from '../../../core/meetings/similarity';
 import { AlertList } from '../projects/AlertList';
 import type { ProviderConfig } from '../../../core/contracts/api/providers';
 import { consentAssistants } from '../../../core/providers/consent';
+import { ProjectAssistantPanel } from './ProjectAssistantPanel';
 
 /** Alertes de doublon et de contradiction du noyau (même fonction que l'écran de la réunion), sans rien écrire. */
 export function assistantProposalAlerts(p: Proposal, ctx: ProjectContext, pending: Proposal[]): ProposalAlert[] {
@@ -31,11 +32,17 @@ export function assistantProposalAlerts(p: Proposal, ctx: ProjectContext, pendin
 }
 
 const MEETING_ACTIONS = 'meeting-actions';
+const PROJECT_ASSISTANT = 'project';
 const ASSISTANT_NAMES: Record<string, string> = { 'meeting-actions': 'Réunion — actions', project: 'Projet', administration: 'Administration' };
 
 /** Connexions d'assistant activées dont l'accord nomme « Réunion — actions » (accord ancien sans liste compris). */
 export function meetingActionsConnections(configs: readonly ProviderConfig[]): ProviderConfig[] {
   return configs.filter((c) => c.enabled && c.capability !== 'transcription' && consentAssistants(c.consent).includes(MEETING_ACTIONS));
+}
+
+/** Connexions d'assistant activées dont l'accord nomme l'assistant « Projet » : le panneau n'existe que s'il y en a une. */
+export function projectAssistantConnections(configs: readonly ProviderConfig[]): ProviderConfig[] {
+  return configs.filter((c) => c.enabled && c.capability !== 'transcription' && consentAssistants(c.consent).includes(PROJECT_ASSISTANT));
 }
 
 /**
@@ -148,6 +155,7 @@ export function AssistantsTab({ ctx }: { ctx: ProjectContext }) {
   const allProposals = useQuery(() => assistantsReads.alertProposals(projectId), [projectId], (n) => n.some((x) => x.entityKind === 'proposal'));
   const runs = useQuery(() => assistantsReads.runs(projectId), [projectId], (n) => n.some((x) => x.entityKind === 'provider_run'));
   const enabled = meetingActionsConnections(configs.data ?? []);
+  const projectConnections = projectAssistantConnections(configs.data ?? []);
   const actionTypes = ctx.method.definition.objectTypes.filter((t) => t.traits.includes('action'));
   // Réunion source (QA-04) : l'action validée est reliée à la réunion dont les notes ont été envoyées.
   const meetingTypes = ctx.method.definition.objectTypes.filter((t) => t.traits.includes('meeting')).map((t) => t.key);
@@ -184,6 +192,7 @@ export function AssistantsTab({ ctx }: { ctx: ProjectContext }) {
 
   return (
     <div className="providers-tab">
+      {projectConnections.length > 0 && <ProjectAssistantPanel ctx={ctx} connections={projectConnections} />}
       <section className="card" aria-labelledby={`${uid}-title`}>
         <h2 id={`${uid}-title`}>Assistant « Réunion — actions »</h2>
         <p className="muted small">
