@@ -7,7 +7,7 @@ import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../components/ui';
 import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
-import { concernsDocuments, DIVERGENCE_LABELS, formatSize, SOURCE_LABELS, useRunner } from './common';
+import { acknowledgeMacros, concernsDocuments, DIVERGENCE_LABELS, formatSize, MACRO_FILE, macroAcknowledged, SOURCE_LABELS, useRunner } from './common';
 import { ExportOfficeAction } from './ExportOfficeAction';
 import { ExportPdfAction } from './ExportPdfAction';
 import { ExportPlanningPdfAction, ExportProjectXmlAction, isPlanningFile } from './ExportProjectXmlAction';
@@ -173,24 +173,6 @@ function DivergencesPanel({ doc, version, ctx }: { doc: DocumentDetail; version:
     </section>
   );
 }
-
-/** Formats à macros : une version reçue d'un autre membre est ouverte après un avertissement (D-SD-6 A). */
-const MACRO_FILE = /\.(docm|xlsm|pptm|dotm|xltm|potm)$/i;
-const macroAckKey = (versionId: string) => `projectos.documents.macros-ok.${versionId}`;
-const macroAcknowledged = (versionId: string): boolean => {
-  try {
-    return globalThis.localStorage.getItem(macroAckKey(versionId)) === '1';
-  } catch {
-    return false;
-  }
-};
-const acknowledgeMacros = (versionId: string): void => {
-  try {
-    globalThis.localStorage.setItem(macroAckKey(versionId), '1');
-  } catch {
-    /* mémoire du poste indisponible : l'avertissement sera redonné */
-  }
-};
 
 /** Message de la copie de travail modifiée : d'où elle part quand une version est arrivée d'un autre poste depuis. */
 export function workingCopyNotice(d: Pick<DocumentDetail, 'workingCopyBase' | 'currentVersion'>): string {
