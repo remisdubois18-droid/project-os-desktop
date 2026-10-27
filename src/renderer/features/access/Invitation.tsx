@@ -300,8 +300,6 @@ export function ClaimAccountDialog({ account, needInvitation = true, onClose, on
         setFieldError(null);
         try {
           await call('access.claimAccount', { accountId: account.id, ...(needInvitation ? { invitationSecret: form.invitation } : {}), secret: form.code });
-          // Le client n'apprend le compte courant que d'une lecture du statut ou d'un choix : la prise du compte le change, on le relit.
-          await call('access.status');
           onDone();
         } catch (e) {
           const ae = toApiError(e);

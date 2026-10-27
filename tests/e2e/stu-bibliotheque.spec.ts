@@ -7,7 +7,7 @@
  */
 import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
-import { launch, sandbox, passerEnEquipe } from './app';
+import { launch, sandbox, passerEnEquipe, creerCompte } from './app';
 
 test('ajout de méthodes prêtes à l’emploi, projet réel, redémarrage', async () => {
   const s = sandbox();
@@ -122,8 +122,7 @@ test('ajout de méthodes prêtes à l’emploi, projet réel, redémarrage', asy
   await passerEnEquipe(page);
   await expect(page.getByRole('heading', { name: 'Espace d’équipe' })).toBeVisible();
   await page.getByRole('tab', { name: 'Comptes' }).click();
-  await page.getByLabel('Nouveau compte').fill('Olga');
-  await page.getByRole('button', { name: 'Créer le compte' }).click();
+  await creerCompte(page, 'Olga');
   await expect(page.getByRole('table', { name: 'Comptes' })).toContainText('Olga');
   await page.getByRole('tab', { name: 'Rôles', exact: true }).click();
   await page.getByRole('button', { name: 'Nouveau rôle…' }).click();

@@ -16,11 +16,10 @@ export const INVITATION_VALIDITY_CHOICES: readonly { hours: number; label: strin
 ];
 
 /**
- * Case « Remettre une invitation pour ce poste » à la création d'un compte : la conception (§2.5) la veut cochée par défaut.
- * Livrée **décochée** (écart signalé, fiche UC36-C5) : cochée, elle ouvre le dialogue de l'invitation à chaque création de
- * compte, ce qui bloquerait les parcours e2e d'autres chantiers qui créent des comptes par l'écran. À basculer par ORCH.
+ * Case « Remettre une invitation pour ce poste » à la création d'un compte : cochée par défaut (conception §2.5, choix D-53) ;
+ * cochée, elle ouvre le dialogue de l'invitation à la création. L'administrateur peut la décocher pour un compte créé à l'avance.
  */
-export const INVITE_ON_CREATE_DEFAULT = false;
+export const INVITE_ON_CREATE_DEFAULT = true;
 
 export const INVITATION_ACK = 'J’ai remis le code';
 export const INVITATION_CANCEL = 'Annuler l’invitation';

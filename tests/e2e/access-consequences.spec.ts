@@ -5,7 +5,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
-import { launch, sandbox, shot, passerEnEquipe } from './app';
+import { launch, sandbox, shot, passerEnEquipe, creerCompte } from './app';
 
 const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
 
@@ -31,8 +31,7 @@ test('conséquences pour un compte en écriture seule, affichées avec l’aper�
   await expect(page.getByRole('note', { name: 'Conséquences pour ce compte' })).toHaveCount(0);
 
   await page.getByRole('tab', { name: 'Comptes' }).click();
-  await page.getByLabel('Nouveau compte').fill('Max');
-  await page.getByRole('button', { name: 'Créer le compte' }).click();
+  await creerCompte(page, 'Max');
   await page.getByRole('tab', { name: 'Rôles', exact: true }).click();
   await page.getByRole('button', { name: 'Nouveau rôle…' }).click();
   let dialog = page.getByRole('dialog');

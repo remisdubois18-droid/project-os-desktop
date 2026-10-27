@@ -209,6 +209,31 @@ describe('émission (access.issueInvitation)', () => {
     await expect(app.call('access.revokeInvitation', { accountId: bob.id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
   });
 
+  it('« Modifier ou désactiver un compte » suffit à inviter et à annuler (D-53) ; sans cette capacité, rien', async () => {
+    const { app, ownerId } = await workspace();
+    const bob = await app.call('access.createAccount', { name: 'Bob' });
+    const carl = await app.call('access.createAccount', { name: 'Carl' });
+    const dana = await app.call('access.createAccount', { name: 'Dana' });
+    const gestion = await app.call('access.createRole', {
+      name: 'Gestion des comptes',
+      permissions: [{ grant: { kind: 'capability', method: 'access.updateAccount' }, scope: { kind: 'workspace' } }],
+    });
+    await app.call('access.assign', { accountId: bob.id, roleId: gestion.id, scope: { kind: 'workspace' } });
+    // Bob prend son compte, puis invite Carl avec le seul droit de modifier un compte (preuve de son propre code).
+    const first = await issue(app, bob.id);
+    await app.call('access.claimAccount', { accountId: bob.id, invitationSecret: first.invitation, secret: 'code-bob-1' });
+    expect(codeOf(await err(app.call('access.issueInvitation', { accountId: carl.id })))).toBe('required');
+    const inv = (await app.call('access.issueInvitation', { accountId: carl.id, secret: 'code-bob-1' })) as Issued;
+    expect(inv).toMatchObject({ accountName: 'Carl', reissued: false });
+    await app.call('access.revokeInvitation', { accountId: carl.id });
+    // Carl, sans aucun rôle, prend son compte avec une nouvelle invitation, mais ne peut pas inviter à son tour.
+    await asOwner(app, ownerId);
+    const again = await issue(app, carl.id);
+    await app.call('access.claimAccount', { accountId: carl.id, invitationSecret: again.invitation, secret: 'code-carl-1' });
+    await expect(app.call('access.issueInvitation', { accountId: dana.id, secret: 'code-carl-1' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(app.call('access.revokeInvitation', { accountId: dana.id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  });
+
   it('administrateur sans code sur un poste où personne n’en a : émission possible sans preuve ; sinon il définit d’abord le sien', async () => {
     const a = await workspace({ ownerCode: null });
     const bob = await a.app.call('access.createAccount', { name: 'Bob' });

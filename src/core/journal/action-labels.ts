@@ -102,6 +102,11 @@ export const ACTION_LABELS: Record<string, string> = {
   'access.account_code_set': 'Code local de compte défini ou changé',
   'access.account_code_cleared': 'Code local de compte retiré',
   'access.station_policy_set': 'Exigence de code à la sélection réglée',
+  // Invitation à usage unique (UC-36, C5 ; événements propres au poste) : jamais la valeur de l'invitation.
+  'access.invitation_issued': 'Invitation émise',
+  'access.invitation_revoked': 'Invitation annulée',
+  'access.invitation_locked': 'Invitation caduque',
+  'access.account_claimed': 'Compte pris avec une invitation',
   // Partage simple d'un projet (P1a) : l'attribution et le retrait des accès gardent leurs libellés d'origine.
   'access.owner_changed': 'Propriétaire du projet changé',
   // Modèles d'équipe de l'interface (chantier U, lot U3 ; REP-20261005-1415-U, U-13 (2)).
@@ -149,6 +154,12 @@ export const MODULE_ACTION_LABELS: Record<string, string> = {
  * Libellé d'une action au Journal : libellé propre au genre d'élément s'il existe, puis actions connues, sinon nom du
  * module (`meetings.agenda_added` → « Réunion »).
  */
-export function journalActionText(action: string, entityKind?: string): string {
+export function journalActionText(action: string, entityKind?: string, changes?: readonly { field: string; after?: unknown }[]): string {
+  // L'exigence de code a un seul nom d'action pour son retrait et sa remise : le changement « codeRequirement » les distingue.
+  if (action === 'access.station_policy_set') {
+    const after = changes?.find((c) => c.field === 'codeRequirement')?.after;
+    if (after === 'retiré') return 'Exigence de code retirée sur ce poste';
+    if (after === 'exigé') return 'Exigence de code remise sur ce poste';
+  }
   return (entityKind ? KIND_ACTION_LABELS[entityKind]?.[action] : undefined) ?? ACTION_LABELS[action] ?? MODULE_ACTION_LABELS[action.split('.')[0]!] ?? action;
 }

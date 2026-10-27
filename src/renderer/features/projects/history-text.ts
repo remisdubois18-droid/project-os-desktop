@@ -4,7 +4,7 @@ import type { ObjectTypeDef } from '../../../core/contracts/method';
 import { displayValue } from '../../../core/domain/fields';
 import { findState, findType, findWorkflow } from '../../../core/domain/method-model';
 import { REPLACEMENT_END_LABEL } from '../../../core/portfolio/dependencies';
-import { ACTION_LABELS as JOURNAL_ACTION_LABELS, KIND_ACTION_LABELS } from './action-labels';
+import { ACTION_LABELS as JOURNAL_ACTION_LABELS, KIND_ACTION_LABELS, journalActionText } from './action-labels';
 
 export const ACTION_LABELS: Record<string, string> = {
   created: 'création',
@@ -65,6 +65,7 @@ const MODULE_KIND_LABELS: Record<string, string> = {
   access_role: 'Rôle',
   access_assignment: 'Attribution',
   access_denial: 'Refus d’accès',
+  access_invitation: 'Invitation',
   provider: 'Fournisseur',
   provider_run: 'Envoi à un assistant',
   sync_point: 'Point de synchronisation',
@@ -83,7 +84,7 @@ export function actionLabel(ev: HistoryEvent): string {
   const byKind = KIND_ACTION_LABELS[ev.entityKind]?.[ev.action];
   if (byKind) return byKind.charAt(0).toLowerCase() + byKind.slice(1);
   if (ACTION_LABELS[ev.action]) return ACTION_LABELS[ev.action]!;
-  const journal = JOURNAL_ACTION_LABELS[ev.action];
+  const journal = ev.action === 'access.station_policy_set' ? journalActionText(ev.action, ev.entityKind, ev.changes) : JOURNAL_ACTION_LABELS[ev.action];
   if (journal) return journal.charAt(0).toLowerCase() + journal.slice(1);
   const module = ev.action.includes('.') ? ev.action.split('.')[0]! : '';
   return MODULE_LABELS[module] ?? ev.action;

@@ -10,7 +10,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { VaultStatusInfo } from '../../src/core/contracts/api/vault';
-import { ensureTestVault, launch, sandbox, shot } from './app';
+import { ensureTestVault, launch, sandbox, shot, creerCompte } from './app';
 
 const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
 
@@ -63,8 +63,7 @@ test('code local de compte : code posé au passage en équipe, exigé d’office
   // Comptes de Bob et de Carole : la première pose du code d'un autre compte n'est plus libre — l'administrateur invite.
   await page.getByRole('tab', { name: 'Comptes' }).click();
   for (const nom of ['Bob', 'Carole']) {
-    await page.getByLabel('Nouveau compte').fill(nom);
-    await page.getByRole('button', { name: 'Créer le compte' }).click();
+    await creerCompte(page, nom);
     await expect(page.getByRole('table', { name: 'Comptes' })).toContainText(nom);
   }
   await expect(page.getByTestId('invitation-state-Bob')).toHaveText('Sans code — aucune invitation');

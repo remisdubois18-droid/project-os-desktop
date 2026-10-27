@@ -153,7 +153,9 @@ describe('catalogue des capacités déduit des méthodes (RC-03)', () => {
     // réservées au compte choisi (jamais celle d'un autre compte) ; droits de lecture du projet relus à chaque appel.
     // 69 (UC-36 C5, D-52 O2) : `access.claimAccount` — prendre un compte sans code avec une invitation ; l'appelant n'a, par
     // définition, aucun compte utilisable ; l'épreuve (valeur d'invitation, compteur persistant) est dans le service.
-    expect(always.length).toBeLessThanOrEqual(69);
+    // 71 (UC-36 C5b, D-53) : `access.issueInvitation` et `access.revokeInvitation` — « Modifier ou désactiver un compte » suffit à
+    // inviter ; le service contrôle cette capacité (et la preuve du code de l'émetteur), comme pour `access.setStationPolicy`.
+    expect(always.length).toBeLessThanOrEqual(71);
     expect(always.map((r) => r.method).filter((m) => m.startsWith('access.') && /Share|Owner/.test(m))).toEqual([]);
     expect(always.map((r) => r.method)).toContain('shell.notifyDesktop');
     const recovery = always.filter((r) => r.method.startsWith('sync.recovery'));
@@ -180,12 +182,14 @@ describe('catalogue des capacités déduit des méthodes (RC-03)', () => {
     const policy = RULES.get('access.setStationPolicy')!;
     expect(policy.always).toMatch(/Renforcer l’exigence est libre/);
     expect(policy.always).toMatch(/retrait de l’exigence.*demande « Modifier ou désactiver un compte » et la preuve de son propre code/);
-    // UC-36 (C5, D-52 O2) : émettre et révoquer une invitation ne sont pas libres (droit de gérer les comptes) ; seule la prise
-    // du compte est « toujours permise » (appelant sans compte), et tout paramètre secret finit par `Secret` ou s'appelle `secret`.
+    // UC-36 (C5b, D-53) : « Modifier ou désactiver un compte » suffit à inviter. Émettre et révoquer sont donc « toujours
+    // permises » côté catalogue, mais le motif écrit le dit et le service exige la capacité de gérer les comptes (même schéma
+    // que `access.setStationPolicy`) ; la prise du compte reste « toujours permise » (appelant sans compte). Tout paramètre
+    // secret finit par `Secret` ou s'appelle `secret`.
     for (const m of ['access.issueInvitation', 'access.revokeInvitation']) {
-      expect(RULES.get(m)!.status, m).not.toBe('always');
-      expect(RULES.get(m)!.nature, m).toBe('admin');
-      expect(RULES.get(m)!.group, m).toBe('access');
+      const r = RULES.get(m)!;
+      expect([r.status, r.nature, r.group, r.target.kind], m).toEqual(['always', 'write', 'access', 'workspace']);
+      expect(r.always, m).toMatch(/« Modifier ou désactiver un compte »/);
     }
     const claim = RULES.get('access.claimAccount')!;
     expect(claim.status).toBe('always');
