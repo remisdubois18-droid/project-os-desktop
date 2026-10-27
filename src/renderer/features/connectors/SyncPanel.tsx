@@ -23,14 +23,14 @@ import type {
 import { SOURCE_REMOTE_KINDS } from '../../../core/contracts/api/connectors';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { Badge, Button, ErrorBanner, Spinner } from '../../components/ui';
-import { SOURCE_MASTER_LABEL, SOURCE_RESOLUTION_LABELS, SYNC_DECISION_LABELS, SYNC_DIRECTION_LABELS, SYNC_MASTER_LABELS, SYNC_RESOLUTION_LABELS, SYNC_ROW_KIND_LABELS, SYNC_STATUS_LABELS, SYNC_STATUS_TONES } from './labels';
+import { SOURCE_MASTER_LABEL, SOURCE_RESOLUTION_LABELS, SYNC_DECISION_LABELS, SYNC_DIRECTION_LABELS, SYNC_MASTER_LABELS, SOURCE_ROW_KIND_LABELS, SYNC_RESOLUTION_LABELS, SYNC_ROW_KIND_LABELS, SYNC_STATUS_LABELS, SYNC_STATUS_TONES } from './labels';
 import { nothingToDoMessage } from './pending-rows';
 import { CountsList } from './SyncHistory';
 import { TeamNotice } from './TeamNotice';
 
 export function SyncPanel({ connection, onClose }: { connection: ConnectorSummary; onClose: () => void }) {
   const uid = useId();
-  const incoming = connection.calendar?.direction === 'incoming';
+  const peer = syncPeer(connection);
   const [choices, setChoices] = useState<SyncChoices>({});
   const [analysis, setAnalysis] = useState<ConnectorAnalysis | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
@@ -98,7 +98,7 @@ export function SyncPanel({ connection, onClose }: { connection: ConnectorSummar
       <section className="connectors-card" aria-labelledby={`${uid}-done`}>
         <h3 id={`${uid}-done`}>Synchronisation appliquée</h3>
         <p className="connectors-done" role="status">
-          Synchronisation de « {connection.label} » appliquée : {done.counts.toProject} ligne(s) reportée(s) dans le projet, {done.counts.toFile} dans le fichier.
+          Synchronisation de « {connection.label} » appliquée : {done.counts.toProject} ligne(s) reportée(s) dans le projet{peer === 'source' ? '.' : `, ${done.counts.toFile} dans le fichier.`}
         </p>
         <CountsList counts={done.counts} />
         {done.previousCopy && <p className="muted">Version précédente du fichier conservée dans l’espace : {done.previousCopy}</p>}
@@ -125,11 +125,7 @@ export function SyncPanel({ connection, onClose }: { connection: ConnectorSummar
       <ErrorBanner error={error} title="L’analyse n’a pas pu être faite" />
       {analysis && (
         <>
-          <p>
-            {analysis.first ? 'Première synchronisation' : 'Synchronisation'} avec « {analysis.file.fileName} »
-            {analysis.file.sheet ? `, feuille « ${analysis.file.sheet} »` : ''}
-            {analysis.file.exists ? ` (${analysis.file.dataRows} ligne(s) ou événement(s))` : incoming ? ' (fichier source indisponible)' : ' (le fichier sera créé)'}.
-          </p>
+          <p>{analysisLine(analysis, peer)}</p>
           {analysis.file.format === 'xlsx' && (
             <p className="muted small" data-xlsx-note>
               Classeur : seules les cellules synchronisées de cette feuille changent ; les autres feuilles, les styles et les formules sont conservés. Une
@@ -220,6 +216,15 @@ export function syncPeer(connection: Pick<ConnectorSummary, 'transport' | 'remot
   return connection.calendar?.direction === 'incoming' ? 'calendar-incoming' : 'file';
 }
 
+/** Phrase d'en-tête de l'analyse : le fichier lu, l'agenda entrant ou l'outil interrogé (jamais « fichier » pour un outil). */
+export function analysisLine(analysis: Pick<ConnectorAnalysis, 'first' | 'file'>, peer: SyncPeer): string {
+  const head = analysis.first ? 'Première synchronisation' : 'Synchronisation';
+  const f = analysis.file;
+  if (peer === 'source') return `${head} avec l’outil « ${f.fileName} » ${f.exists ? `(${f.dataRows} enregistrement(s) lu(s))` : '(lecture de l’outil impossible)'}.`;
+  const sheet = f.sheet ? `, feuille « ${f.sheet} »` : '';
+  return `${head} avec « ${f.fileName} »${sheet} ${f.exists ? `(${f.dataRows} ligne(s) ou événement(s))` : peer === 'calendar-incoming' ? '(fichier source indisponible)' : '(le fichier sera créé)'}.`;
+}
+
 /** Tableau des lignes analysées ; l'état en face (`syncPeer`) est calculé ici et transmis à chaque ligne (tranche CF-Ta). */
 export function SyncRowsTable({
   connection,
@@ -258,6 +263,9 @@ export function SyncRowsTable({
   );
 }
 
+/** Valeur entre guillemets ; une valeur vide est dite « (vide) » plutôt que montrée par des guillemets vides. */
+const quoted = (v: string | null | undefined) => (v ? `« ${v} »` : '(vide)');
+
 export function SyncRowView({
   row,
   choices,
@@ -284,7 +292,7 @@ export function SyncRowView({
       <td>
         <div>{row.ref ?? ''}</div>
         <div>{row.title}</div>
-        <div className="muted">{SYNC_ROW_KIND_LABELS[row.kind]}</div>
+        <div className="muted">{(source && SOURCE_ROW_KIND_LABELS[row.kind]) || SYNC_ROW_KIND_LABELS[row.kind]}</div>
       </td>
       <td>
         <Badge tone={SYNC_STATUS_TONES[row.status]}>{SYNC_STATUS_LABELS[row.status]}</Badge>
@@ -309,7 +317,7 @@ export function SyncRowView({
                     </>
                   ) : (
                     <>
-                      {c.direction === 'to_project' ? `« ${c.project} » → « ${c.result} »` : c.direction === 'to_file' ? `« ${c.file} » → « ${c.result} »` : c.file}{' '}
+                      {c.direction === 'to_project' ? `${quoted(c.project)} → « ${c.result} »` : c.direction === 'to_file' ? `${quoted(c.file)} → « ${c.result} »` : c.file}{' '}
                       <span className="muted">({SYNC_DIRECTION_LABELS[c.direction]})</span>
                     </>
                   )}
@@ -374,6 +382,7 @@ function ValueMappingsEditor({ analysis, onSaved, onError }: { analysis: Connect
   const incoming = analysis.connection.calendar?.direction === 'incoming' ? analysis.connection.calendar : null;
   const config = incoming ?? analysis.connection.spreadsheet;
   if (!config) return null;
+  const fromTool = syncPeer(analysis.connection) === 'source';
   const shown = analysis.valueChoices.filter((v) => all || v.automatic === null || v.mappedTo !== null);
   const save = async (v: ConnectorValueChoice, value: string) => {
     const mappings = { ...(config.valueMappings ?? {}) };
@@ -397,7 +406,7 @@ function ValueMappingsEditor({ analysis, onSaved, onError }: { analysis: Connect
     <fieldset className="connectors-fieldset connectors-values">
       <legend>Correspondances de valeurs</legend>
       <p className="hint">
-        Libellés lus dans le fichier pour les statuts, phases et options. {unresolved > 0 ? `${unresolved} valeur(s) sans correspondance : les lignes concernées sont en erreur.` : 'Toutes les valeurs sont reconnues.'}{' '}
+        Libellés lus {fromTool ? 'dans l’outil' : 'dans le fichier'} pour les statuts, phases et options. {unresolved > 0 ? `${unresolved} valeur(s) sans correspondance : les lignes concernées sont en erreur.` : 'Toutes les valeurs sont reconnues.'}{' '}
         Un choix est enregistré dans la connexion et relance l’analyse.
       </p>
       <label className="connectors-check">
@@ -409,7 +418,7 @@ function ValueMappingsEditor({ analysis, onSaved, onError }: { analysis: Connect
           <thead>
             <tr>
               <th scope="col">Champ</th>
-              <th scope="col">Valeur du fichier</th>
+              <th scope="col">{fromTool ? 'Valeur de l’outil' : 'Valeur du fichier'}</th>
               <th scope="col">Lignes</th>
               <th scope="col">Correspondance</th>
             </tr>

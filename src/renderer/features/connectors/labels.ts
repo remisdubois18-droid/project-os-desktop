@@ -46,6 +46,12 @@ export const SYNC_ROW_KIND_LABELS: Record<ConnectorRowKind, string> = {
   event: 'Événement',
 };
 
+/** Source entrante : la ligne vient de l'outil, pas d'un fichier. */
+export const SOURCE_ROW_KIND_LABELS: Partial<Record<ConnectorRowKind, string>> = {
+  new_in_file: 'Nouvelle ligne de l’outil',
+  missing_in_file: 'Ligne disparue de l’outil',
+};
+
 export const SYNC_DECISION_LABELS: Record<ConnectorRowDecision, string> = {
   create: 'Créer l’objet dans Project OS',
   skip: 'Ignorer pour cette fois',
