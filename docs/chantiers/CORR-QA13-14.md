@@ -26,9 +26,13 @@ Preuve : essais web rouges puis verts (`tests/unit-web/conflits-libelles*.test.t
 
 2026-10-27 — Fiche écrite par ORCH (moment A/B) d'après les constats de COLLAB-S4-PREUVE.
 
+2026-10-27 — Session CORR : base réelle `650cceedce70d03950025e86f6438b2fc9854e79`. QA-13 reproduite (carte : « agenda.<id>.notes »). Essais web écrits rouges (9 échecs), puis verts ; essais QA-13 (renforcé : deux cartes, notes du point et notes générales) et QA-14 (nouveau) rouges sur l'ancien build, verts sur le nouveau ; `equipe-deux-instances` deux passes (4/4), `sync-conflicts` deux passes. Marques `anomalie()` retirées (elles attendaient l'échec). ANOMALIES QA-13 et QA-14 closes.
+
+Choix QA-14 (réversible) : « un compte de l’espace (le vôtre) » si la valeur est le compte courant du poste, « un autre compte de l’espace » (puis « un troisième… ») sinon ; nom si la liste est lisible. Aucun droit accordé, `access.accounts` non contourné (seul `access.status`, déjà lu par d'autres écrans, donne le compte courant).
+
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+1. La carte QA-14 garde « Rôle « Chef de projet » attribué à Claire (au lieu de Claire) » : phrase fabriquée par `src/backend/modules/core/phases.ts:225` (`person` et `before.person` identiques quand seul le compte change) et reprise dans le message du point. Hors fichiers attribués : à confier au responsable de `core/phases.ts` (dire le compte changé, ou omettre « au lieu de » si le nom est identique).
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 
