@@ -24,10 +24,11 @@ Le propriétaire a choisi deux mécanismes que la conception `docs/conception/CO
 ## Journal
 
 2026-10-27 — Fiche écrite par ORCH (moment A/B) d'après D-52.
+2026-10-27 — Lecture du code réel (tête `dd53e9dbb72b4ae386e6bbed89555d85bda980e6`), conception écrite : `docs/conception/INVITATION_ET_CLE_RECUPERATION_2026-10-27.md` (invitation C5, clé C6, reverrouillage C4, relecture adversariale, décisions D-A à D-G). Aucun code, aucun essai lancé. Poussé sur `claude/conc-uc36-add`.
 
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+(aucune pour l'instant) — À noter pour ORCH : C4/C5/C6 touchent les mêmes fichiers que `UC36-C1-NOYAU` (actif) ; passage P-6 à accorder **après** fusion de C1 ; paramètres neufs à nommer `…Secret` (`SECRET_PARAM`, `capture.ts:95`).
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 
