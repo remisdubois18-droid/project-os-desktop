@@ -15,13 +15,71 @@
       "beforeSha256": "73d67873334082fd8edb85aaee2afc758bdc50acea6bd12f4dd8a26a891721c8",
       "afterSha256": "94463b2d896ed91151ca792d41fbf5c6a7224cee0c3890c2be9eb200b71f5ff0",
       "purpose": "Remove the sole library stdout Debug print on invalid FileNode size; preserve the same error and parsing behavior."
+    },
+    {
+      "path": "patches/pointer-width-conversions.patch",
+      "sha256": "23ff9a05a51bae37c24869f2fe7cad11349826217aad05ba7d53b135c85a6d35",
+      "stage": "build",
+      "purpose": "Make the parser independent of the pointer width: u64 offsets and sizes are converted with checked conversions (usize::try_from), refused like an offset past the end of the data when they do not fit. 64-bit results are unchanged; the 32-bit WebAssembly module now refuses what the 64-bit native reader refuses.",
+      "files": [
+        {
+          "sourcePath": "crates/parser/src/onestore/shared/file_blob.rs",
+          "beforeSha256": "33ae1e1253377ac8a78dd2fc731f9b1ba464fcff33e6165440fac628a99e803f",
+          "afterSha256": "7c9abb0f88905eb17fe79091c22c38610115dbf99ed6b8891c96316da93dc7f3"
+        },
+        {
+          "sourcePath": "crates/parser/src/onestore/desktop/file_node/file_node_chunk_reference.rs",
+          "beforeSha256": "5a2c95a64d867060f10ca0c6404a1929c8e259f61cabeabcd248de7fd8b6367d",
+          "afterSha256": "389947f6350ee9e2ba2fd19384483dc1c77d7caf5eed6d5646c2da564f8bfd35"
+        },
+        {
+          "sourcePath": "crates/parser/src/onestore/desktop/file_node/shared.rs",
+          "beforeSha256": "3ad1557f76adee79344da1f125d2394475cd0256177116c4cde932cdc97ea285",
+          "afterSha256": "e1782d3d35df7f9609429cdff0ff8ad1f8fe423132199c64d89405a9b4ef4351"
+        },
+        {
+          "sourcePath": "crates/parser/src/onestore/desktop/common/file_chunk_reference.rs",
+          "beforeSha256": "77ebd75b035670d9866db362cdc463442efd94b1fde97a18a157600f7e9ddb34",
+          "afterSha256": "fd32f0a6cc802d3e1f9644c62615fb0e19cd03843663e030abce0128291000c8"
+        },
+        {
+          "sourcePath": "crates/parser/src/reader.rs",
+          "beforeSha256": "8ee58c73f24e67dd7df6b350f51bcb315cc39ea4f47f657224f785a00c1d48c1",
+          "afterSha256": "f484e2fb9d6d158b0e728f4a58aa3b704cd50cea79a7b6b757067cdd72504f0e"
+        },
+        {
+          "sourcePath": "crates/parser/src/fsshttpb/packaging.rs",
+          "beforeSha256": "fadd374807f856be6384eb11166db0b38e88c7166a13967c0220d81d9a6b8b68",
+          "afterSha256": "40e31af6451778231a23128ba15c8856812bd1f4fe377eac3549fd5ba7fa8c83"
+        },
+        {
+          "sourcePath": "crates/parser/src/fsshttpb/data_element/data_element_fragment.rs",
+          "beforeSha256": "4735bbfbc6575ef4391cf04e339ca52540c997190ee8e77f200faa59280d5a6e",
+          "afterSha256": "39006e85538b7975626a6ed241f33bfd1578b2ea22d9e7a60d15cbb4ed620bfe"
+        },
+        {
+          "sourcePath": "crates/parser/src/fsshttpb/data_element/object_data_blob.rs",
+          "beforeSha256": "78395e28ed8fb27170b4cedcfd40f7bcea25a4ab825ab4e054022b51f5a4df4f",
+          "afterSha256": "4fe6eee1adb4f6b7b3de5ce1326e26b8e0f4b5183f6a088d4a196f3e1c41af3f"
+        },
+        {
+          "sourcePath": "crates/parser/src/fsshttpb/data/binary_item.rs",
+          "beforeSha256": "56bec3e70da9aaf5b73495103d7a0097d74150ff5d9bbea8cb3373a4588dda2b",
+          "afterSha256": "4e72c172858293a284f486cd7eebd96ebf398eb7a8d5c6ca06c1315148b31153"
+        },
+        {
+          "sourcePath": "crates/parser/src/fs/file_source.rs",
+          "beforeSha256": "7dbd76ef200969cafc5ea05dcf521ae613a3829314a87711585467430249b85a",
+          "afterSha256": "2330a61bca94d48a6409e3700ac1495d53d6a9b8fd9e7d07107b922f8adb36aa"
+        }
+      ]
     }
   ],
   "files": [
     {
       "path": "README.md",
-      "bytes": 2814,
-      "sha256": "21ef7c18d3efb48596dbcd713281b247a75ecf32ea249761272c8d7c423d5367"
+      "bytes": 3441,
+      "sha256": "2a7df65a2613ff79f427a032afc4509d9269a23580b8a04d98970ca2953b0347"
     },
     {
       "path": "licenses/MPL-2.0.txt",
@@ -399,6 +457,21 @@
       "sha256": "f5062c9a188d81dfe66b56db4182dcf9e4b17c0d9b0d311a8e20b3a1b075c443"
     },
     {
+      "path": "licenses/rust-std-wasm32-1.90.0/COPYRIGHT",
+      "bytes": 1571,
+      "sha256": "172020dbfd5b53a226dfde77616190a48dcff519b0bc0e6deb91a8450782c4af"
+    },
+    {
+      "path": "licenses/rust-std-wasm32-1.90.0/LICENSE-APACHE",
+      "bytes": 9723,
+      "sha256": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a"
+    },
+    {
+      "path": "licenses/rust-std-wasm32-1.90.0/LICENSE-MIT",
+      "bytes": 1068,
+      "sha256": "b71bd43a069ca0641a9ecfe585ca7b3c53b5cc1608f8b68321168698e28b5ea1"
+    },
+    {
       "path": "licenses/rustversion-1.0.23/LICENSE-APACHE",
       "bytes": 9723,
       "sha256": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a"
@@ -669,6 +742,11 @@
       "sha256": "ee162f93eb6984c2710e57e5e4673bd036f370a504e8c0c14efe47019382e2a4"
     },
     {
+      "path": "patches/pointer-width-conversions.patch",
+      "bytes": 8405,
+      "sha256": "23ff9a05a51bae37c24869f2fe7cad11349826217aad05ba7d53b135c85a6d35"
+    },
+    {
       "path": "sources/cargo-dependencies.json",
       "bytes": 29067,
       "sha256": "4b7811cf083bcc86d0b158f21af57a619ab3070de29cc57ac04b6ab59f24c8e9"
@@ -686,5 +764,8 @@
   ],
   "qualifiedTargets": [
     "linux-x64"
+  ],
+  "wasmQualifiedTargets": [
+    "win32-x64"
   ]
 }
