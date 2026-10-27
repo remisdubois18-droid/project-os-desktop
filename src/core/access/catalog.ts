@@ -37,9 +37,11 @@ export interface CapabilityPrecision {
   /**
    * Capacité dont cette méthode **suit le droit** (REP-IMP-4, A) : une attribution « par capacité » de la méthode citée
    * couvre aussi celle-ci, avec la même portée. Réservé à une méthode qui ne s'appelle jamais directement (rejeu de la
-   * synchronisation, `REPLAY_ONLY_METHODS`) : l'équivalence n'ouvre donc aucun appel nouveau.
+   * synchronisation, `REPLAY_ONLY_METHODS`) : l'équivalence n'ouvre donc aucun appel nouveau. Une **liste** nomme plusieurs
+   * capacités (DOC-0 : une méthode « enregistrer » remplace plusieurs gestes) : l'attribution de l'une quelconque couvre la
+   * méthode ; le type `string` reste accepté.
    */
-  equivalentTo?: string;
+  equivalentTo?: string | readonly string[];
   /** Précision ajoutée au texte de portée (limite écrite, appels imbriqués). */
   note?: string;
 }
@@ -261,6 +263,9 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   // Lecture de la bibliothèque et écriture d'un fichier choisi hors de l'espace (aucune écriture de l'espace), comme
   // `studio.exportPack` ; capacité propre, accordable seule.
   'packs.export': r('Exporter un pack d’éléments', 'packs'),
+  // Méthode interne de rejeu (DOC-0, contrat seul) : le droit exigé est celui des gestes qu'elle remplace (`packs.create`
+  // et `packs.import`) ; jamais appelable directement (garde du dispatcher).
+  'packs.record': w('Enregistrer un pack reçu d’un autre poste (rejeu de la synchronisation)', 'packs', WS, { equivalentTo: ['packs.create', 'packs.import'] }),
 
   /* ---------------------------------------------------------------- Réunions */
   'meetings.config': r('Lire la configuration des réunions', 'meetings', project()),
@@ -322,6 +327,14 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'documents.publishTemplateVersion': a('Publier une version de modèle', 'templates'),
   'documents.discardTemplateDraft': w('Abandonner un brouillon de modèle', 'templates'),
   'documents.previewTemplate': r('Prévisualiser un modèle', 'templates', optProject()),
+  // Méthodes internes de rejeu (DOC-0, contrats seuls) : jamais appelables directement (garde du dispatcher) ; le droit
+  // exigé est celui des gestes qu'elles remplacent, revalidé au rejeu pour le compte auteur.
+  'documents.recordTemplate': w('Enregistrer un modèle reçu d’un autre poste (rejeu de la synchronisation)', 'templates', WS, {
+    equivalentTo: ['documents.importTemplate', 'documents.addFromLibrary', 'documents.copyTemplate'],
+  }),
+  'documents.recordTemplateVersion': w('Enregistrer une version de modèle reçue d’un autre poste (rejeu de la synchronisation)', 'templates', WS, {
+    equivalentTo: 'documents.importTemplateVersion',
+  }),
 
   /* ---------------------------------------------------------------- Documents des projets */
   'documents.list': r('Lister les documents', 'documents', project()),
@@ -344,6 +357,14 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'documents.previewPdf': r('Prévisualiser un document en PDF', 'documents', item('documentId')),
   'documents.search': r('Rechercher dans les documents', 'documents', project()),
   'documents.setArchived': w('Archiver un document', 'documents', item('documentId')),
+  // Méthodes internes de rejeu (DOC-0, contrats seuls). Création : comme « Importer un document » (nouvel objet du type
+  // demandé, `newItem`) ; version : comme une écriture sur le document visé (`item`).
+  'documents.recordCreation': w('Enregistrer un document reçu d’un autre poste (rejeu de la synchronisation)', 'documents', { kind: 'newItem', project: 'projectId', type: 'typeKey', title: 'title', fields: 'fields' }, {
+    equivalentTo: ['documents.importFile', 'documents.generate'],
+  }),
+  'documents.recordVersion': w('Enregistrer une version de document reçue d’un autre poste (rejeu de la synchronisation)', 'documents', item('documentId'), {
+    equivalentTo: ['documents.generate', 'documents.importVersion', 'documents.syncExternal', 'documents.setArchived'],
+  }),
   'documents.divergences': r('Lire les écarts d’un document', 'documents', item('documentId')),
   'documents.applyDivergence': w('Reporter un écart de document', 'documents', item('documentId')),
   // P4B : réglage propre au poste (hors espace) ; lecture ouverte à qui travaille dans l'espace, changement explicite.

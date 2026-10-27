@@ -16,6 +16,7 @@ import { z } from 'zod';
 import type { Item, Timestamp } from '../entities';
 import type { Issue } from '../errors';
 import type { StateCategory } from '../method';
+import { fileRefSchema, isSafeFileRefName } from '../capture';
 import { fieldValuesSchema, idSchema, type ModuleApi } from './common';
 import type { OnePreviewMetadata, OneReaderStatus } from '../../documents/one';
 
@@ -464,6 +465,76 @@ export const bindingSchema = z.discriminatedUnion('kind', [
   }),
 ]);
 
+/* ------------------------------------------------------------------ Méthodes « enregistrer » (rejeu seul, DOC-0) */
+
+/**
+ * Bornes des opérations « enregistrer » (tranche DOC-0, `docs/conception/COLLAB_DOCUMENTS_2026-10-27.md` §3.2-§3.3) :
+ * une opération reste petite (le point en accepte 200 par envoi, 8 Mio au total) ; les octets ne voyagent jamais ici.
+ */
+export const DOCUMENT_RECORD_LIMITS = {
+  /** Versions portées par une seule opération (relevé éventuel de la copie de travail et nouvelle version, ou création). */
+  versions: 20,
+  /** Texte de recherche d'une version : au-delà, `text` vaut `null` et le poste récepteur le recalcule depuis le fichier. */
+  textBytes: 1_048_576,
+  /** Notes et libellés libres. */
+  note: 2000,
+} as const;
+
+const portableName = z
+  .string()
+  .min(1)
+  .max(255)
+  .refine(isSafeFileRefName, 'Nom de fichier portable attendu (sans dossier, caractère interdit, point final ni nom réservé).');
+
+const withoutContentSchema = z.strictObject({ size: z.number().int().min(0), sha256: z.string().regex(/^[0-9a-f]{64}$/), reason: z.literal('too-large') });
+
+/**
+ * Une version portée par une opération « enregistrer ». Aucun chemin, aucun octet : le contenu est désigné par
+ * `contentIndex`, rang dans `fileRefs` du premier niveau de l'opération (une référence imbriquée n'est pas vue par la
+ * synchronisation, règle `FILE_REF_PARAM`) ; le récepteur dérive lui-même le chemin de `documentId`, `number` et
+ * `fileName`. Sans `contentIndex` : fichier non transmis (`withoutContent`, décision D-SD-5 : trop volumineux).
+ */
+const recordedVersionSchema = z
+  .strictObject({
+    versionId: idSchema,
+    number: z.number().int().min(1).max(1_000_000),
+    source: z.enum(VERSION_SOURCES),
+    fileName: portableName,
+    contentIndex: z.number().int().min(0).max(DOCUMENT_RECORD_LIMITS.versions - 1).optional(),
+    withoutContent: withoutContentSchema.optional(),
+    templateVersionId: idSchema.nullable().optional(),
+    bindings: z.array(bindingSchema).max(500).nullable().optional(),
+    referenceValues: z.record(z.string().max(300), z.unknown()).nullable().optional(),
+    report: z.record(z.string().max(80), z.unknown()).nullable().optional(),
+    /** Texte de recherche, plafonné ; `null` : recalculé par le récepteur. */
+    text: z.string().max(DOCUMENT_RECORD_LIMITS.textBytes).nullable().optional(),
+    stateAtCreation: z.string().max(120).nullable().optional(),
+    note: text(DOCUMENT_RECORD_LIMITS.note).nullable().optional(),
+  })
+  .refine((v) => (v.contentIndex === undefined) !== (v.withoutContent === undefined), 'Une version porte soit son contenu (contentIndex), soit la mention « sans contenu » (withoutContent).');
+
+const recordedVersions = z.array(recordedVersionSchema).max(DOCUMENT_RECORD_LIMITS.versions);
+const CONTENT_OUT_OF_RANGE = 'Une version désigne un contenu absent de fileRefs.';
+/** Chaque `contentIndex` désigne une référence existante de `fileRefs` (jamais un rang dans le vide). */
+const contentsInRange = (p: { versions: { contentIndex?: number | undefined }[]; fileRefs: unknown[] }) => p.versions.every((v) => v.contentIndex === undefined || v.contentIndex < p.fileRefs.length);
+const recordedFileRefs = z.array(fileRefSchema).max(DOCUMENT_RECORD_LIMITS.versions);
+
+/** Version d'un modèle portée par une opération « enregistrer » (même règle que `recordedVersionSchema`). */
+const recordedTemplateVersionSchema = z
+  .strictObject({
+    versionId: idSchema,
+    number: z.number().int().min(1).max(1_000_000),
+    fileName: portableName,
+    contentIndex: z.literal(0).optional(),
+    withoutContent: withoutContentSchema.optional(),
+    slots: z.array(z.unknown()).max(2000),
+    problems: z.array(z.string().max(2000)).max(500),
+    notices: z.array(z.string().max(2000)).max(500).optional(),
+    bindings: z.array(bindingSchema).max(500),
+    note: text(DOCUMENT_RECORD_LIMITS.note).nullable().optional(),
+  })
+  .refine((v) => (v.contentIndex === undefined) !== (v.withoutContent === undefined), 'Une version de modèle porte soit son contenu (contentIndex), soit la mention « sans contenu » (withoutContent).');
+
 export const documentsParams = {
   /** Données disponibles pour un type de document (version de méthode : dernière publiée par défaut). */
   'documents.sources': z.strictObject({ methodKey: z.string().min(1), methodVersion: z.string().min(1).optional(), typeKey: z.string().min(1) }),
@@ -628,6 +699,70 @@ export const documentsParams = {
   'documents.discardTemplateDraft': z.strictObject({ versionId: idSchema }),
   'documents.previewTemplate': z.strictObject({ versionId: idSchema, projectId: idSchema.optional() }),
 
+  /**
+   * **Méthode interne de rejeu** (DOC-0 : contrat posé, rien n'est encore implémenté) : écrit les lignes d'un document
+   * créé sur un autre poste (objet du noyau à l'identifiant imposé, compléments, puis ses versions) sans rien régénérer.
+   * `generate` (nouveau document) et `importFile` se journaliseront sous ce nom ; un appel direct est refusé (règle 5 de
+   * `docs/CONTRACTS.md`). Le chemin de chaque fichier est dérivé par le récepteur de `documentId`, `number` et
+   * `fileName` ; les octets arrivent par `fileRefs` (magasin du point), jamais dans l'opération.
+   */
+  'documents.recordCreation': z.strictObject({
+    projectId: idSchema,
+    documentId: idSchema,
+    typeKey: z.string().min(1).max(80),
+    title: text(500).min(1),
+    fields: fieldValuesSchema.optional(),
+    origin: z.strictObject({ kind: z.literal('import'), importId: idSchema, sourceLabel: text(500).min(1) }).optional(),
+    templateId: idSchema.nullable().optional(),
+    /** Nom de la copie de travail (nom portable) ; jamais un chemin. */
+    workingName: portableName,
+    versions: recordedVersions.min(1),
+    fileRefs: recordedFileRefs,
+  })
+    .refine(contentsInRange, CONTENT_OUT_OF_RANGE),
+  /**
+   * **Méthode interne de rejeu** : écrit 0, 1 ou plusieurs versions d'un document existant (relevé d'une modification
+   * hors application puis nouvelle version, dans la même opération), puis son archivage si `archived` est présent.
+   * `baseVersionId` : dernière version connue de l'auteur ; la version déposée en même temps par deux postes reste « en
+   * attente » sur le second jusqu'à l'accord du point (D-SD-1 A, D-49). `generate` (document existant), `importVersion`,
+   * `syncExternal` et `setArchived` se journaliseront sous ce nom.
+   */
+  'documents.recordVersion': z.strictObject({
+    projectId: idSchema,
+    documentId: idSchema,
+    baseVersionId: idSchema.nullable(),
+    versions: recordedVersions,
+    fileRefs: recordedFileRefs,
+    archived: z.boolean().optional(),
+  })
+    .refine(contentsInRange, CONTENT_OUT_OF_RANGE),
+  /**
+   * **Méthode interne de rejeu** : écrit un modèle et sa première version (brouillon). `importTemplate`,
+   * `addFromLibrary` et `copyTemplate` se journaliseront sous ce nom. Sans `projectId` : un modèle est de portée espace ;
+   * le dépôt de son contenu attend l'extension du magasin du point décidée par K (DOC-2).
+   */
+  'documents.recordTemplate': z.strictObject({
+    templateId: idSchema,
+    name: text(200).min(1),
+    description: text(2000),
+    methodKey: z.string().min(1).max(120).nullable(),
+    typeKey: z.string().min(1).max(80).nullable(),
+    format: z.enum(TEMPLATE_FORMATS),
+    origin: z.enum(TEMPLATE_ORIGINS),
+    originRef: z.string().max(200).nullable().optional(),
+    scope: z.enum(TEMPLATE_SCOPES),
+    version: recordedTemplateVersionSchema,
+    fileRefs: z.array(fileRefSchema).max(1),
+  })
+    .refine((p) => p.version.contentIndex === undefined || p.fileRefs.length > 0, CONTENT_OUT_OF_RANGE),
+  /** **Méthode interne de rejeu** : écrit une nouvelle version (brouillon) d'un modèle existant (`importTemplateVersion`). */
+  'documents.recordTemplateVersion': z.strictObject({
+    templateId: idSchema,
+    version: recordedTemplateVersionSchema,
+    fileRefs: z.array(fileRefSchema).max(1),
+  })
+    .refine((p) => p.version.contentIndex === undefined || p.fileRefs.length > 0, CONTENT_OUT_OF_RANGE),
+
   'documents.list': z.strictObject({ projectId: idSchema, includeArchived: z.boolean().optional() }),
   'documents.get': z.strictObject({ documentId: idSchema }),
   /**
@@ -736,6 +871,10 @@ export interface DocumentsResults {
   'documents.publishTemplateVersion': TemplateDetail;
   'documents.discardTemplateDraft': null;
   'documents.previewTemplate': TemplatePreview;
+  'documents.recordCreation': { documentId: string };
+  'documents.recordVersion': { documentId: string; versionIds: string[] };
+  'documents.recordTemplate': { templateId: string; versionId: string };
+  'documents.recordTemplateVersion': { templateId: string; versionId: string };
   'documents.list': DocumentSummary[];
   'documents.get': DocumentDetail;
   'documents.generate': { document: DocumentDetail; version: DocumentVersion; report: GenerationReport };
@@ -754,4 +893,15 @@ export interface DocumentsResults {
   'documents.checkFolder': DocumentsFolderState;
 }
 
-export type DocumentsApi = ModuleApi<typeof documentsParams, DocumentsResults>;
+/**
+ * Méthodes « enregistrer » dont le contrat est posé (DOC-0) mais qui n'ont **pas encore de gestionnaire** : « à venir ».
+ * Elles sont retirées du type d'API (`DocumentsApi`), donc aucun module n'a à les déclarer et aucun appelant typé ne peut
+ * les viser ; leurs schémas (`documentsParams`), leurs lignes du catalogue d'accès et `REPLAY_ONLY_METHODS` existent déjà.
+ * Tant qu'aucun gestionnaire n'est enregistré, le répartiteur répond « Opération inconnue » (`UNSUPPORTED`) : le refus
+ * `FORBIDDEN` d'un appel direct ne s'applique qu'à partir de l'enregistrement du gestionnaire (DOC-1). DOC-1 vide cette
+ * liste en même temps qu'il écrit les gestionnaires.
+ */
+export const DOCUMENT_RECORD_METHODS_PENDING = ['documents.recordCreation', 'documents.recordVersion', 'documents.recordTemplate', 'documents.recordTemplateVersion'] as const;
+export type DocumentRecordMethodPending = (typeof DOCUMENT_RECORD_METHODS_PENDING)[number];
+
+export type DocumentsApi = Omit<ModuleApi<typeof documentsParams, DocumentsResults>, DocumentRecordMethodPending>;
