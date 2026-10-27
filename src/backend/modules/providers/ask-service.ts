@@ -25,10 +25,11 @@ import { keptFailureText, readAnswer } from './answer';
 import { contextBuilder, type AskContext, type ContextCall } from './contexts';
 import { PROJECT_SYSTEM } from './contexts/project';
 import type { FailedRunBase, LedgerConnection, LedgerRequest, RunLedger } from './service';
+import { AnswerStore, ANSWER_NOT_KEPT, ANSWERS_PICK_ACCOUNT } from './answers';
 
 /** Message du bouchon (assistant Administration, T2) : aucune donnée lue ni envoyée. */
 export const ASK_UNAVAILABLE = 'Les assistants « Projet » et « Administration » ne sont pas encore disponibles dans cette version : rien n’a été lu ni envoyé.';
-export const ASK_PICK_ACCOUNT = 'Choisissez votre compte pour utiliser l’assistant.';
+export const ASK_PICK_ACCOUNT = ANSWERS_PICK_ACCOUNT;
 export const ASK_IN_FLIGHT = 'Une demande est déjà en cours.';
 const CHANGED_SINCE_PREVIEW = 'Les données à envoyer ou le réglage ont changé depuis l’aperçu : rien n’a été envoyé. Revoyez l’aperçu puis confirmez.';
 const CONNECTION_CHANGED = 'La connexion a été modifiée ou désactivée pendant l’envoi : réponse reçue après l’arrêt de l’envoi, non conservée.';
@@ -80,6 +81,8 @@ export class AskService {
   /** Demandes en cours, par compte et connexion (une seule à la fois). */
   readonly #inFlight = new Set<string>();
   /** Jetons de délimiteur des aperçus faits, par empreinte (usage unique) : le corps envoyé est celui de l'aperçu. */
+  /** Réponses gardées (T6) : seule l'écriture sert ici, la relecture des droits est celle de `providers.answers` (index.ts). */
+  readonly answers: AnswerStore;
   readonly #previews = new Map<string, { token: string; accountId: string | null; at: number }>();
 
   constructor(
@@ -88,7 +91,9 @@ export class AskService {
     readonly ledger: RunLedger,
     /** Appel d'API par le dispatcher (contrôles et filtres du compte appelant compris). */
     readonly call: <M extends ApiMethod>(method: M, params: ApiParams<M>) => Promise<ApiResult<M>>,
-  ) {}
+  ) {
+    this.answers = new AnswerStore(session, call as never, () => Promise.reject(new PosError('INTERNAL', 'Contrôle d’accès indisponible.')));
+  }
 
   /** Compte qui interroge : en équipe, le compte choisi sur ce poste (sinon refus, rien n'est lu). */
   async #actor(): Promise<Actor> {
@@ -209,21 +214,55 @@ export class AskService {
     const read = readAnswer(reply.text, { entries: context.entries, partialNotice: context.partialNotice });
     if (!read.ok) return fail(read.error, usage);
     const { answer } = read;
-    this.ledger.insertRun({
-      ...base,
-      at: this.session.now(),
-      outcome: 'answered',
-      error: null,
-      error_kind: null,
-      proposal_ids: '[]',
-      warnings: JSON.stringify(answer.warnings),
-      usage,
-    });
+    // Réponse gardée pour son seul auteur, après l'envoi réussi : si l'écriture échoue, la réponse est rendue avec
+    // l'avertissement « non gardée » (jamais perdue en silence) et la trace d'envoi est conservée, sans le message d'erreur.
+    const warnings = [...answer.warnings];
+    const at = this.session.now();
+    let keptId: string | null = null;
+    try {
+      keptId = this.answers.keep({
+        runId,
+        scopeProjectId: p.projectId,
+        accountId: actor.accountId,
+        byName: this.session.actor.name,
+        assistant: 'project',
+        task: p.task,
+        question: p.question,
+        answer: { text: answer.text, sources: answer.sources, notices: answer.notices },
+        warnings: answer.warnings,
+        reads: context.reads,
+        at,
+      });
+    } catch {
+      warnings.push(ANSWER_NOT_KEPT);
+    }
+    try {
+      this.ledger.insertRun({
+        ...base,
+        at,
+        outcome: 'answered',
+        error: null,
+        error_kind: null,
+        proposal_ids: '[]',
+        warnings: JSON.stringify(warnings),
+        usage,
+      });
+    } catch (e) {
+      // Pas de réponse gardée orpheline d'une trace qui n'a pas pu être écrite.
+      if (keptId) {
+        try {
+          this.session.db.run('DELETE FROM provider_answers WHERE id = ?', keptId);
+        } catch {
+          // Rien de plus à faire : l'erreur d'origine remonte.
+        }
+      }
+      throw e;
+    }
     return {
       run: this.#runById(runId),
       answer: { text: answer.text, sources: answer.sources, notices: answer.notices },
       error: null,
-      warnings: answer.warnings,
+      warnings,
     };
   }
 

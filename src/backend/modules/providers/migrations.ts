@@ -136,4 +136,34 @@ export const providersMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'providers.0004_answers',
+    description:
+      'UC-41 (assistants Projet et Administration, tranche T6) : réponses gardées pour leur seul auteur — table propre au poste, sans clé étrangère ni colonne project_id (portée dans scope_project_id, nulle pour l’Administration)',
+    up(db) {
+      // Table **propre au poste** (règle R-REC) : aucune clé étrangère et aucune colonne `project_id`. Le réalignement ne
+      // retire donc pas la ligne d'un projet perdu : elle est reportée entière, quel que soit le compte, masquée à la
+      // lecture tant que le projet est absent du poste (D-AP-1 = C). `account_id` nul : réponse d'avant le passage en équipe.
+      // `deleted_at` : effacement du contenu (vidé), la ligne reste comme trace.
+      db.exec(`
+        CREATE TABLE provider_answers (
+          id TEXT PRIMARY KEY,
+          run_id TEXT NOT NULL,
+          scope_project_id TEXT,
+          account_id TEXT,
+          by_name TEXT NOT NULL,
+          assistant TEXT NOT NULL,
+          task TEXT NOT NULL,
+          question TEXT NOT NULL,
+          answer TEXT NOT NULL,
+          sources TEXT NOT NULL,
+          warnings TEXT NOT NULL,
+          context_reads TEXT NOT NULL,
+          at TEXT NOT NULL,
+          deleted_at TEXT
+        );
+        CREATE INDEX provider_answers_account ON provider_answers (account_id, at);
+      `);
+    },
+  },
 ];
