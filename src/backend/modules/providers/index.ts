@@ -17,6 +17,7 @@ import type { BackendModule, Handlers } from '../types';
 import { AskService } from './ask-service';
 import { providersMigrations } from './migrations';
 import { hasAssistantData, ProviderService } from './service';
+import { AnswerStore } from './answers';
 
 // Le coffre (vue du module) est passé par le contexte ; la session ne le connaît pas.
 const service = (s: WorkspaceSession, secrets: SecretStore, call: ConstructorParameters<typeof ProviderService>[2]) =>
@@ -24,6 +25,9 @@ const service = (s: WorkspaceSession, secrets: SecretStore, call: ConstructorPar
 /** Moteur des questions : même session, registre des envois du service des fournisseurs. */
 const askService = (s: WorkspaceSession, secrets: SecretStore, call: NonNullable<ConstructorParameters<typeof ProviderService>[2]>) =>
   s.service('providers.ask', (x) => new AskService(x, service(x, secrets, call).runLedger(), call));
+/** Réponses gardées (T6) : relues par le contrôle d'accès à chaque lecture, jamais le service d'un autre module. */
+const answerStore = (s: WorkspaceSession, call: NonNullable<ConstructorParameters<typeof ProviderService>[2]>, check: (method: string, params: unknown) => Promise<void>) =>
+  s.service('providers.answers', (x) => new AnswerStore(x, call as never, check));
 
 export const providersModule: BackendModule = {
   id: 'providers',
@@ -31,10 +35,11 @@ export const providersModule: BackendModule = {
   // Tables **propres au poste** (R-48, lot L0 de K ; M-19 répondue, REP-20261006-1720-M-19 ; choix réversible de M,
   // écrit dans sa fiche) : la clé de chaque connexion est dans le coffre de ce poste, l'adresse vise souvent ce poste
   // (moteur local), l'accord sur les données envoyées est donné ici, et la trace des envois dit ce qui est parti de ce
-  // poste. Aucune de ces tables n'a de déclencheur « aucune suppression » (retrait générique possible). Aucune méthode
+  // poste. Les réponses gardées (`provider_answers`, T6) sont aussi propres au poste : sans `project_id` ni clé étrangère,
+  // reportées entières au réalignement (masquées tant que le projet est absent). Aucune de ces tables n'a de déclencheur « aucune suppression » (retrait générique possible). Aucune méthode
   // du module n'est captée (`providers.*`), comme avant cette déclaration.
   replication: {
-    stationTables: ['provider_configs', 'provider_tests', 'provider_runs'],
+    stationTables: ['provider_configs', 'provider_tests', 'provider_runs', 'provider_answers'],
     uncapturedMethods: ['providers.*'],
   },
   // Onglet de projet « Assistants » seulement si un assistant est activé, ou si le projet a déjà des envois.
@@ -43,6 +48,8 @@ export const providersModule: BackendModule = {
     // Appels imbriqués par le dispatcher (contrôles compris) : jamais le service d'un autre module (D2-6, D2-7).
     const call: NonNullable<ConstructorParameters<typeof ProviderService>[2]> = (method, params) => (ctx.app.call as (m: string, p: unknown) => Promise<never>)(method, params);
     const svc = () => service(ctx.requireSession(), ctx.secrets, call);
+    const check = (method: string, params: unknown) => (ctx.app.checkAccess as (m: string, p: unknown) => Promise<void>)(method, params);
+    const answers = () => answerStore(ctx.requireSession(), call, check);
     const ask = () => askService(ctx.requireSession(), ctx.secrets, call);
     return {
       'providers.catalog': () => svc().catalog(),
@@ -63,6 +70,8 @@ export const providersModule: BackendModule = {
       'providers.askPreview': (p) => ask().askPreview(p),
       'providers.ask': (p) => ask().ask(p),
       'providers.askRuns': (p) => ask().askRuns(p ?? {}),
+      'providers.answers': (p) => answers().list(p ?? {}),
+      'providers.deleteAnswer': (p) => answers().erase(p.id),
     };
   },
 };
