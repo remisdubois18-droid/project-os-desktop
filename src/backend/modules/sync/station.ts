@@ -300,15 +300,6 @@ export function objectFileStrays(directory: string, keep: readonly ObjectFileKee
   return out;
 }
 
-/**
- * Reste d'un contournement de DOC-1a : `objectFileDirsOf` (`scopes.ts`) recopie désormais `servedSubdir` lui-même, cette
- * fonction rend donc les dossiers tels quels. Gardée exportée seulement pour `reduced.ts` et `realign.ts` (hors fiche
- * DOC-1d), qui l'appellent encore : demande au coordinateur de retirer ces appels, puis cette fonction.
- */
-export function withServedSubdirs(dirs: readonly ObjectFileDir[], _modules: readonly BackendModule[]): ObjectFileDir[] {
-  return [...dirs];
-}
-
 /** Segments d'un chemin sous `root` (messages seulement). */
 function relativeSegments(root: string, path: string): string[] {
   return resolve(path).slice(resolve(root).length).split(sep).filter((s) => s !== '');
