@@ -1,15 +1,124 @@
 /**
- * Contexte de l'assistant « Projet — questions et point » (fiche `assistants-projet-admin` v8, §2.2 et §2.2.1). Bouchon
- * de la tranche T0 : rien n'est lu ni assemblé, `UNSUPPORTED`. Le moteur (T1) appliquera la règle des lectures (D9 = A :
- * projet entier lisible, un appel `items.list` par type, types lus seulement objet par objet jamais envoyés), sans
- * `filterResult`.
+ * Contexte de l'assistant « Projet — questions et point » (fiche `assistants-projet-admin` v14.2, §2.2 et §2.2.1 ;
+ * tranche T1b). Règle des lectures (D9 = A) : le projet entier doit être lisible (`projects.get`, jamais une copie
+ * partielle), un appel `items.list` par type choisi, sans `filterResult` : un type n'est envoyé que si le compte en lit
+ * **chaque** élément vivant. Aucune lecture publique « le compte lit chaque élément d'un type » n'existe entre modules
+ * (`readsAllLiveItems` est privée, le module `access` ne s'importe pas) : la lecture entière d'un type se déduit des
+ * permissions effectives du compte (`access.myPermissions`, capacité `items.get`) — une permission **sans règle** dont
+ * la portée couvre le projet ou ce type. Un type lu seulement par règle (« @moi ») ou par objet, ou dont le droit ne
+ * se lit pas avec certitude, est nommé « non lisible en entier » et rien n'en part (par défaut : non). Chaque lecture
+ * réussie est notée sans contenu (`{ method, params }`) pour être rejouée après la réponse.
  */
 import { PosError } from '../../../../core/contracts/errors';
-import type { ContextBuilder } from './types';
+import type { Item, ProjectDetail } from '../../../../core/contracts/entities';
+import type { EffectivePermissions } from '../../../../core/contracts/api/access';
+import type { AskInput } from '../../../../core/contracts/api/providers';
+import { isIsoDate } from '../../../../core/domain/dates';
+import { findState, findType, findWorkflow, roleValue } from '../../../../core/domain/method-model';
+import type { RoleKey } from '../../../../core/contracts/method';
+import { buildContextPack, type PackItem, type PackType } from '../context-pack';
+import type { AskContext, ContextBuilder, ContextCall, ContextRead } from './types';
 
-export const PROJECT_CONTEXT_UNAVAILABLE = 'L’assistant « Projet — questions et point » n’est pas encore disponible dans cette version : rien n’a été lu ni envoyé.';
+/** Refus du Projet quand le compte ne lit pas le projet entier (aucune requête n'est faite). */
+export const PROJECT_WHOLE_MESSAGE = 'L’assistant Projet demande la lecture du projet entier.';
+
+/** Consigne système fixe, montrée à l'aperçu avec le reste de la requête. */
+export const PROJECT_SYSTEM =
+  'Tu es l’assistant « Projet » de Project OS. Tu réponds en français, de façon brève, uniquement à partir des données fournies par l’utilisateur. Tu ne modifies rien et tu ne proposes aucune modification.';
+
+/** Libellés des rôles de date envoyés (la valeur est lue dans le champ que le type désigne). */
+const DATE_ROLES: readonly (readonly [RoleKey, string])[] = [
+  ['start', 'début'],
+  ['due', 'échéance'],
+  ['date', 'date'],
+];
+
+const isForbidden = (e: unknown) => PosError.is(e) && e.code === 'FORBIDDEN';
+
+/**
+ * Types lus **en entier** par le compte courant : tous hors équipe ; en équipe, ceux que couvre une permission de
+ * lecture d'objet (`items.get`) sans règle, de portée projet ou espace (tous les types) ou de portée de ce type.
+ */
+async function entireReader(call: ContextCall, projectId: string): Promise<(typeKey: string) => boolean> {
+  const status = (await call('access.status', undefined)) as { team: boolean };
+  if (!status.team) return () => true;
+  const effective = (await call('access.myPermissions', { projectId })) as EffectivePermissions;
+  const items = effective.capabilities.find((c) => c.method === 'items.get');
+  if (!items || items.decision === 'denied') return () => false;
+  if (items.decision === 'always' || items.decision === 'granted') return () => true;
+  const projectName = effective.target.kind === 'project' ? effective.target.projectName : null;
+  const free = items.reasons.filter((r) => r.ruleText === null).map((r) => r.scopeText);
+  return (typeKey) => free.some((text) => text === `les objets de type « ${typeKey} »` || (projectName !== null && text === `les objets de type « ${typeKey} » du projet « ${projectName} »`));
+}
 
 export const projectContext: ContextBuilder = {
   assistant: 'project',
-  build: () => Promise.reject(new PosError('UNSUPPORTED', PROJECT_CONTEXT_UNAVAILABLE)),
+  async build(input: AskInput, call: ContextCall, options?: { token?: string }): Promise<AskContext> {
+    if (input.assistant !== 'project') throw new PosError('VALIDATION', 'Ce constructeur de contexte est celui de l’assistant Projet.');
+    const reads: ContextRead[] = [];
+    const read = async <T>(method: string, params: unknown): Promise<T> => {
+      const result = (await call(method, params)) as T;
+      reads.push({ method, params });
+      return result;
+    };
+
+    let detail: ProjectDetail;
+    try {
+      detail = await read<ProjectDetail>('projects.get', { id: input.projectId });
+    } catch (e) {
+      if (isForbidden(e)) throw new PosError('FORBIDDEN', PROJECT_WHOLE_MESSAGE);
+      throw e;
+    }
+    // Copie partielle reçue du point : exclue (D5 b, REV-DR-9).
+    if (detail.project.copy) throw new PosError('FORBIDDEN', PROJECT_WHOLE_MESSAGE);
+    const method = detail.method.definition;
+    const entire = await entireReader(call, input.projectId);
+
+    const types: PackType[] = [];
+    for (const key of input.perimeter.typeKeys) {
+      const def = findType(method, key);
+      if (!def) throw new PosError('VALIDATION', `Le type « ${key} » n’existe pas dans la méthode du projet.`);
+      let listed: Item[] | null = null;
+      try {
+        listed = await read<Item[]>('items.list', { projectId: input.projectId, typeKeys: [key] });
+      } catch (e) {
+        if (!isForbidden(e)) throw e;
+      }
+      const whole = listed !== null && entire(key);
+      const items: PackItem[] = whole
+        ? listed!.map((it) => ({
+            id: it.id,
+            ref: it.ref,
+            title: it.title,
+            state: findState(findWorkflow(method, key), it.state)?.label ?? it.state,
+            phase: method.phases.find((p) => p.key === it.phase)?.label ?? it.phase,
+            dates: DATE_ROLES.flatMap(([role, label]) => {
+              const value = roleValue(def, role, it.fields);
+              return isIsoDate(value) ? [{ role: label, value }] : [];
+            }),
+          }))
+        : [];
+      types.push({ key, label: def.label, readEntire: whole, items });
+    }
+
+    const phase = method.phases.find((p) => p.key === detail.project.currentPhase)?.label ?? detail.project.currentPhase;
+    const pack = buildContextPack({
+      project: { name: detail.project.name, phase },
+      types,
+      question: input.question,
+      ...(options?.token ? { token: options.token } : {}),
+    });
+    return {
+      assistant: 'project',
+      projectId: input.projectId,
+      kinds: ['instructions.fixed', ...pack.kinds],
+      entries: pack.entries,
+      text: pack.text,
+      notices: pack.notices,
+      partialNotice: pack.partialNotice,
+      sent: pack.sent,
+      notSent: pack.notSent,
+      reads,
+    };
+  },
 };

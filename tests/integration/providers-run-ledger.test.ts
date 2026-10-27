@@ -2,7 +2,8 @@
  * Registre des envois (`RunLedger`, fiche `assistants-projet-admin` v8, tranche T0) : extraction de l'échec de `run()`
  * en `recordFailedRun`, passerelle de connexion pour le moteur des questions (T1, T2 : connexion, requête avec la clé
  * liée à l'adresse, envoi, relecture, épuration), traces des demandes jamais listées par `providers.runs`, et bouchons
- * `UNSUPPORTED` de `providers.askPreview`, `providers.ask`, `providers.askRuns` (rien de lu, d'écrit ni d'envoyé).
+ * `UNSUPPORTED` de `providers.askPreview`, `providers.ask`, `providers.askRuns` (rien de lu, d'écrit ni d'envoyé ; depuis
+ * T1b, seul l'assistant Administration reste un bouchon).
  * Tranche T0p : épuration du texte gardé quand l'erreur n'en a pas de distinct (`kept` = `message`), refus du registre
  * avant toute requête (connexion de transcription, réglage incomplet, adresse refusée, clé absente du coffre) et
  * lectures du coffre comptées (`connection` aucune, `chatRequest` une). Tranche T3 : contrôle d'origine dans `send`
@@ -440,23 +441,26 @@ describe('refus du registre avant toute requête (tranche T0p)', () => {
   });
 });
 
-describe('bouchons de la tranche T0', () => {
-  it('askPreview, ask, askRuns : UNSUPPORTED avec le message fixe, aucune requête, aucune trace ni historique', async () => {
+describe('bouchon de l’assistant Administration (T0) et refus d’accord du Projet (T1b)', () => {
+  it('Administration : UNSUPPORTED avec le message fixe ; Projet sans accord nommé : refus d’accord ; aucune requête, aucune trace ni historique', async () => {
     const c = await connection();
     const db = app.requireSession().db;
     const count = () => [db.get<{ n: number }>('SELECT COUNT(*) AS n FROM provider_runs')!.n, db.get<{ n: number }>('SELECT COUNT(*) AS n FROM events')!.n];
     const before = count();
     const project = { configId: c.id, assistant: 'project' as const, task: 'project.question' as const, projectId, perimeter: { typeKeys: ['action'] }, question: 'Quelles actions bloquent ?' };
     const admin = { configId: c.id, assistant: 'administration' as const, task: 'admin.question' as const, question: 'Quels états ?' };
-    const calls: [string, Promise<unknown>][] = [
-      ['askPreview projet', app.call('providers.askPreview', project)],
+    // Administration (tranche T2 à venir) : bouchon inchangé.
+    const stubs: [string, Promise<unknown>][] = [
       ['askPreview administration', app.call('providers.askPreview', admin)],
-      ['ask projet', app.call('providers.ask', { ...project, fingerprint: 'f'.repeat(64) })],
       ['ask administration', app.call('providers.ask', { ...admin, fingerprint: 'f'.repeat(64) })],
-      ['askRuns', app.call('providers.askRuns', {})],
-      ['askRuns projet', app.call('providers.askRuns', { projectId })],
     ];
-    for (const [label, p] of calls) await expect(p, label).rejects.toMatchObject({ code: 'UNSUPPORTED', message: ASK_UNAVAILABLE });
+    for (const [label, p] of stubs) await expect(p, label).rejects.toMatchObject({ code: 'UNSUPPORTED', message: ASK_UNAVAILABLE });
+    // Projet (T1b) : la connexion de l'essai n'a que l'accord ancien (« Réunion — actions ») : refus d'accord avant réseau.
+    await expect(app.call('providers.askPreview', project)).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('ne couvre pas cette demande') });
+    await expect(app.call('providers.ask', { ...project, fingerprint: 'f'.repeat(64) })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('ne couvre pas cette demande') });
+    // Aucune demande encore tracée : les listes sont vides (plus de bouchon).
+    expect(await app.call('providers.askRuns', {})).toEqual([]);
+    expect(await app.call('providers.askRuns', { projectId })).toEqual([]);
     expect(chats).toBe(0);
     expect(count()).toEqual(before);
     // Paramètres invalides : refusés par le contrat avant le bouchon.
