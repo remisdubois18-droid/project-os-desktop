@@ -37,11 +37,12 @@ Règles : **aucune correction de code** ; tu ne peux pas conclure « vérifié �
 ## Journal
 
 2026-10-27 — Fiche écrite par ORCH (moment A/B).
-2026-10-27 — Préparation OK, typecheck/frontières/chevauchements OK ; suite complète sur 86487ca : 7 088 passés, 2 échoués (formats-matrix:128 connu ; sync-page-empreinte NOUVEAU), 67 ignorés, 3 attendus. Rapport : docs/revue/VERIFICATION_V13A_2026-10-27.md.
+2026-10-27 — Exécution réelle sur a658157 (SHA complet a65815795265be7c1278154cfeeafcc6217b0917) : préparation, typecheck, frontières, chevauchements OK ; suite complète : 7 440 passés, 5 échoués (formats-matrix:128 connu ; audit-identity-vault ×2 et assistant-accord ×2 NOUVEAUX), 67 ignorés, 1 attendu. Rapport : docs/revue/VERIFICATION_V13A_2026-10-27.md. (Une ligne antérieure annonçant « 86487ca / sync-page-empreinte » n'était pas reproductible et a été remplacée.)
 
 ## Demandes au coordinateur
 
-- Au responsable de COLLAB-S1-ROLES (via ORCH) : `tests/unit-web/sync-page-empreinte.test.ts` échoue (`call(...).catch is not a function`, `ConflictsSection.tsx:151`) ; le mock du test renvoie une valeur synchrone. Hors de mes fichiers attribués.
+- Au responsable de l'accès (via ORCH) : `tests/integration/audit-identity-vault.test.ts:30` (cas `code exigé=false`) échoue : `access.setStationPolicy({ requireCode:false })` exige désormais l'accusé de l'avertissement.
+- Au responsable des assistants (via ORCH) : `tests/unit-web/assistant-accord.test.ts:46` et `:55` attendent 2 assistants ; le catalogue en expose 3 (Administration). Hors de mes fichiers attribués.
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 
