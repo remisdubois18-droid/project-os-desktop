@@ -28,14 +28,41 @@ const PERIOD_LABELS: Record<string, string> = { week: 'semaine', month: 'mois' }
 /** Compte associé à un rôle (S1) : présenté par son nom, jamais par son identifiant. */
 const isRoleAccount = (key?: string): boolean => !!key && /^roles\..+\.accountId$/.test(key);
 
-function shown(v: unknown, key?: string, accountNames?: ReadonlyMap<string, string>): string {
-  if (isRoleAccount(key) && typeof v === 'string' && v !== '') return accountNames?.get(v) ?? 'un compte de l’espace';
+function shown(v: unknown, key?: string, accountNames?: ReadonlyMap<string, string>, unknownAccounts?: ReadonlyMap<string, string>): string {
+  if (isRoleAccount(key) && typeof v === 'string' && v !== '') return accountNames?.get(v) ?? unknownAccounts?.get(v) ?? 'un compte de l’espace';
   if (key === 'status' && typeof v === 'string') return STATUS_LABELS[v] ?? v;
   if ((key === 'period' || key === 'context.period') && typeof v === 'string') return PERIOD_LABELS[v] ?? v;
   if (v === null || v === undefined || v === '') return '(vide)';
   if (typeof v === 'string') return v;
   if (typeof v === 'boolean') return v ? 'oui' : 'non';
   return JSON.stringify(v);
+}
+
+/**
+ * Comptes que la liste des comptes ne nomme pas (droit « Lister les comptes » absent, QA-14) : distingués sans rien révéler
+ * de plus, dans l'ordre « la vôtre », « au point », « avant » ; le compte courant du poste est dit « le vôtre ». Une même
+ * valeur garde le même libellé.
+ */
+function unknownAccountLabels(f: { base: unknown; mine: unknown; theirs: unknown }, names: ReadonlyMap<string, string>, selfId: string | null): Map<string, string> {
+  const labels = new Map<string, string>();
+  const others = ['un compte de l’espace', 'un autre compte de l’espace', 'un troisième compte de l’espace'];
+  let n = 0;
+  for (const v of [f.mine, f.theirs, f.base]) {
+    if (typeof v !== 'string' || v === '' || names.has(v) || labels.has(v)) continue;
+    if (v === selfId) n = Math.max(n, 1);
+    labels.set(v, v === selfId ? 'un compte de l’espace (le vôtre)' : others[n++] ?? 'un autre compte de l’espace');
+  }
+  return labels;
+}
+
+/** Les trois valeurs d'une ligne du tableau, en clair. */
+export function shownRow(
+  f: { key: string; base: unknown; mine: unknown; theirs: unknown },
+  names: ReadonlyMap<string, string>,
+  selfId: string | null,
+): { base: string; mine: string; theirs: string } {
+  const unknown = isRoleAccount(f.key) ? unknownAccountLabels(f, names, selfId) : undefined;
+  return { base: shown(f.base, f.key, names, unknown), mine: shown(f.mine, f.key, names, unknown), theirs: shown(f.theirs, f.key, names, unknown) };
 }
 
 /**
@@ -155,9 +182,22 @@ function keyLabel(key: string, pointTitles?: ReadonlyMap<string, string>): strin
   return key.startsWith('fields.') ? key.slice('fields.'.length) : key;
 }
 
+/**
+ * Message du point (QA-13) : « Conflit : <clés> modifié(s) aussi sur un autre poste… » nomme les clés brutes ; elles sont
+ * remplacées par les libellés du tableau, seulement quand la liste citée est exactement celle des champs du conflit. Le
+ * texte du point et le journal ne changent pas.
+ */
+export function conflictMessage(c: Pick<SyncConflict, 'message' | 'fields'>, pointTitles?: ReadonlyMap<string, string>): string {
+  const m = /^(Conflit : )(.+?)( modifié\(s\) aussi sur un autre poste.*)$/s.exec(c.message);
+  if (!m || m[2] !== c.fields.map((f) => f.key).join(', ')) return c.message;
+  return `${m[1]}${c.fields.map((f) => keyLabel(f.key, pointTitles)).join(', ')}${m[3]}`;
+}
+
 export function ConflictsSection({ run, busy, version }: { run: (fn: () => Promise<unknown>) => Promise<boolean>; busy: boolean; version: number }) {
   const conflicts = useQuery(() => call('sync.conflicts'), [version]);
   const accounts = useQuery(() => call('access.accounts').catch(() => []), [version]);
+  const status = useQuery(() => call('access.status').catch(() => null), [version]);
+  const selfId = status.data?.currentAccount?.id ?? null;
   const accountNames = new Map((accounts.data ?? []).map((a) => [a.id, a.name] as const));
   // Titres des points d'ordre du jour des réunions en conflit (lus dans la copie de ce poste ; absents : libellé sans titre).
   const pointTitles = useQuery(async () => {
@@ -202,7 +242,7 @@ export function ConflictsSection({ run, busy, version }: { run: (fn: () => Promi
                   <strong>{entityLabel(c)}</strong>
                 </p>
               )}
-              <p className="small">{c.message}</p>
+              <p className="small">{conflictMessage(c, pointTitles.data)}</p>
               {isEntityWrite(c) && !contextChanged(c) && (
                 <p className="small muted">
                   Donnée qui n’est pas un objet : la valeur du point est appliquée sur ce poste dès la réception de l’écriture concurrente. « Saisir… » enregistre une
@@ -237,12 +277,14 @@ export function ConflictsSection({ run, busy, version }: { run: (fn: () => Promi
                       </tr>
                     </thead>
                     <tbody>
-                      {c.fields.map((f) => (
+                      {c.fields.map((f) => {
+                        const row = shownRow(f, accountNames, selfId);
+                        return (
                         <tr key={f.key}>
                           <td>{keyLabel(f.key, pointTitles.data)}</td>
-                          <td>{shown(f.base, f.key, accountNames)}</td>
-                          <td>{shown(f.mine, f.key, accountNames)}</td>
-                          <td>{shown(f.theirs, f.key, accountNames)}</td>
+                          <td>{row.base}</td>
+                          <td>{row.mine}</td>
+                          <td>{row.theirs}</td>
                           {editing === c.id && (
                             <td>
                               {!isEnterable(c, f.key) ? (
@@ -257,7 +299,8 @@ export function ConflictsSection({ run, busy, version }: { run: (fn: () => Promi
                             </td>
                           )}
                         </tr>
-                      ))}
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
