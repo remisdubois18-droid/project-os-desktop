@@ -56,11 +56,13 @@ export function FolderSettings() {
   return (
     <div className="page documents-folder">
       <header className="documents-header">
-        <h1>Dossier des documents</h1>
-        <p className="muted">
-          Réglage de ce poste. Les fichiers des documents et des modèles peuvent être rangés dans un dossier partagé de l’entreprise, au lieu de l’espace. Les
-          réunions, les imports et les enregistrements restent dans l’espace.
-        </p>
+        <div>
+          <h1>Dossier des documents</h1>
+          <p className="muted">
+            Réglage de ce poste. Les fichiers des documents et des modèles peuvent être rangés dans un dossier partagé de l’entreprise, au lieu de l’espace. Les
+            réunions, les imports et les enregistrements restent dans l’espace.
+          </p>
+        </div>
       </header>
       <ErrorBanner error={error} />
       {state && (
