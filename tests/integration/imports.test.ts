@@ -296,7 +296,8 @@ describe('exécution', () => {
     const batch = await app.call('imports.execute', { target: { projectId }, sourcePath: path, typeKey: 'decision', fingerprint: p.fingerprint, confirmDecisionsTaken: true });
     expect(batch.counts).toMatchObject({ created: 2, error: 1 });
     expect(batch.decisionConfirmation).toMatchObject({ count: 1, confirmedBy: 'Testeur' });
-    expect(batch.rows[0]!.message).toBe('Décision importée comme prise, confirmée par Testeur.');
+    // CORR-DATES-IMPORT : la date « 12/09/2026 » du fichier d'essai est lisible jour/mois et mois/jour ; l'avertissement s'ajoute au message de la ligne.
+    expect(batch.rows[0]!.message).toMatch(/^Décision importée comme prise, confirmée par Testeur\./);
     const [decision] = await app.call('items.list', { projectId });
     expect(decision).toMatchObject({ state: 'prise', origin: { kind: 'import', importId: batch.id, sourceLabel: 'decisions.csv, ligne 2' } });
     const lot = (await app.call('history.list', { projectId })).find((e) => e.entityKind === 'import')!;
