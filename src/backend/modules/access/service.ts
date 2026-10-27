@@ -22,6 +22,8 @@ import type {
   AccessRole,
   AccessStatus,
   AssignmentScope,
+  InvitationInfo,
+  IssuedInvitation,
   EffectivePermissions,
   ProjectReach,
   ProjectReachEntry,
@@ -104,6 +106,18 @@ import { copyReadGranted, guestReadGranted, projectReach } from './reach';
 import { levelOf, ownerAssignments, projectSystemAssignments, sharesView } from './sharing';
 import { citedItemOf, creationRecordOf, meetingCreations, proposalFor, reducedCreations, type CreationEventRow, type CreationRecord } from './citations';
 import { makePinVerifier, verifyPin } from './pin';
+import {
+  CLAIM_CODE_MIN,
+  INVITATION_DEFAULT_HOURS,
+  INVITATION_MAX_FAILURES,
+  formatInvitationCode,
+  generateInvitationCode,
+  isWellFormedInvitationCode,
+  normalizeInvitationCode,
+  parseInvitationMarker,
+  serializeInvitationMarker,
+  type InvitationMarker,
+} from './invitation';
 
 /** Règles de toutes les méthodes connues (catalogue déduit, RC-03), calculées une fois. */
 export const ACCESS_RULES: Map<string, CapabilityRule> = buildRules(API_MODULE_PARAMS);
@@ -362,6 +376,11 @@ const PIN_KEY_PREFIX = 'access/pin.';
 const PIN_REQUIRED_PREFIX = 'pin_required.';
 /** Dérogation du poste (UC-36, D-50) : JSON `{ accountId, accountName, at, reason }`, propre au poste, jamais un secret. */
 const CODE_WAIVER_KEY = 'code_waiver';
+/** Invitation (UC-36 / UC-42, D-52 O2) : empreinte salée au coffre du poste, repère non secret dans les réglages du poste. */
+const INVITE_KEY_PREFIX = 'access/invite.';
+const INVITE_MARKER_PREFIX = 'invite.';
+/** Genre d'historique **propre au poste** (`stationEventKinds`) : l'invitation ne traverse ni la jonction ni le point. */
+export const INVITATION_EVENT_KIND = 'access_invitation';
 const WAIVER_REASON_MAX = 500;
 
 /** Exigence de code dérivée de l'équipe : `by-team` (défaut produit) ou `off` (harnais d'essai seulement). */
@@ -826,6 +845,7 @@ export class AccessService {
       codeRequirement: this.codeRequirement(),
       needsOwnCode: this.needsOwnCode(current),
       canManage,
+      invitation: t.team ? this.invitationInfos(pinIds) : {},
       limitNotice: LIMIT_NOTICE,
     };
   }
@@ -3125,7 +3145,7 @@ export class AccessService {
         }
         throw new PosError(
           'VALIDATION',
-          `Ce poste exige un code par compte : « ${account.name} » n’en a pas encore ici. Définissez-le pour choisir ce compte (il ne sera demandé que sur ce poste ; le premier code posé déclare le compte comme étant le vôtre).`,
+          `Ce poste exige un code par compte : « ${account.name} » n’en a pas encore ici. Pour prendre ce compte, utilisez le code d’invitation remis par un administrateur (« J’ai une invitation ») ; sans invitation, demandez-en une à un administrateur. Elle ne vaut que sur cet ordinateur.`,
           { accountCode: 'setup-required' },
         );
       }
@@ -3163,8 +3183,19 @@ export class AccessService {
       throw new PosError('UNSUPPORTED', 'Aucun coffre de secrets n’est disponible sur ce poste : le code ne peut pas être conservé (jamais en clair dans l’espace).');
     }
     const verifier = this.readPinVerifier(account.id);
-    const byManager = this.callerCanManageAccounts(profile.id);
+    // D-A (D-53) : un gestionnaire ne fixe plus le code d'un autre compte — seule la reprise de son propre compte garde ce
+    // chemin ; pour une autre personne : retrait du code (tracé) puis invitation, elle choisit elle-même son code.
+    const current = this.currentAccount(profile.id);
+    const byManager = this.callerCanManageAccounts(profile.id) && current?.id === account.id;
     const previous = verifier !== null || this.pinRequired(account.id);
+    // Fin du « premier arrivé » : l'exigence du poste interdit la première pose du code d'un autre compte, qui se prend par invitation.
+    if (!previous && current?.id !== account.id && this.codeRequirement().effective) {
+      throw new PosError(
+        'VALIDATION',
+        `Ce poste exige une invitation pour prendre le compte « ${account.name} » : demandez-en une à un administrateur (elle ne vaut que sur cet ordinateur), puis choisissez ce compte avec « J’ai une invitation ». Le code se pose ensuite, par vous seul.`,
+        { accountCode: 'invitation-required' },
+      );
+    }
     if (previous) {
       if (verifier === null && !byManager) throw this.pinMissingError();
       let proven = false;
@@ -3184,7 +3215,7 @@ export class AccessService {
       if (!proven && !byManager) {
         throw new PosError(
           'FORBIDDEN',
-          `Changer le code du compte « ${account.name} » demande son code actuel (« code actuel ») ou la capacité de gérer les comptes — chemin prévu pour un code oublié, tracé.`,
+          `Changer le code du compte « ${account.name} » demande son code actuel (« code actuel »). Code oublié : un administrateur retire d’abord votre code, puis vous remet une nouvelle invitation.`,
           { accountCode: 'current-required' },
         );
       }
@@ -3251,6 +3282,292 @@ export class AccessService {
       });
     });
     return null;
+  }
+
+  /* ------------------------------------------------------------ Invitation à usage unique (UC-36 / UC-42, D-52 O2)
+   *
+   * Un compte sans code se prend avec une invitation émise **sur ce poste** par un compte qui gère les comptes : 12 signes,
+   * usage unique, 72 h par défaut. L'empreinte salée est dans le coffre du poste (`access/invite.<id>`), le repère non
+   * secret (dates, émetteur, état, échecs) dans `access_station_settings` (`invite.<id>`) : jamais la valeur, ni dans
+   * l'espace, ni dans le Journal, ni dans une sauvegarde. Le compteur d'échecs est persistant : redémarrer ne le remet pas à
+   * zéro. Une invitation ne traverse ni la jonction ni une restauration (l'empreinte n'est pas dans l'archive).
+   */
+
+  private readInvitation(accountId: string): { present: boolean; marker: InvitationMarker | null } {
+    const row = this.s.db.get<{ value: string }>('SELECT value FROM access_station_settings WHERE key = ?', `${INVITE_MARKER_PREFIX}${accountId}`);
+    if (!row) return { present: false, marker: null };
+    return { present: true, marker: parseInvitationMarker(row.value) };
+  }
+
+  private writeInvitationMarker(accountId: string, marker: InvitationMarker): void {
+    this.s.db.run(
+      'INSERT INTO access_station_settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value',
+      `${INVITE_MARKER_PREFIX}${accountId}`,
+      serializeInvitationMarker(marker),
+    );
+  }
+
+  /** Échéance dépassée à l'instant du poste (horloge du poste, `this.s.now()`). */
+  private invitationExpired(marker: InvitationMarker): boolean {
+    return Date.parse(this.s.now()) >= Date.parse(marker.expiresAt);
+  }
+
+  /** États d'invitation par compte, **sans valeur** (`AccessStatus.invitation`). `pinIds` : comptes avec code (`null` : indéterminé). */
+  private invitationInfos(pinIds: Set<string> | null): Record<string, InvitationInfo> {
+    const rows = this.s.db.all<{ key: string; value: string }>('SELECT key, value FROM access_station_settings WHERE key GLOB ?', `${INVITE_MARKER_PREFIX}*`);
+    if (rows.length === 0) return {};
+    let fingerprints: Set<string> | null = null;
+    try {
+      if (this.secrets) fingerprints = new Set(this.secrets.keys('invite.').map((k) => k.slice(INVITE_KEY_PREFIX.length)));
+    } catch {
+      fingerprints = null; // coffre verrouillé : indéterminé, jamais « inutilisable » à tort
+    }
+    const out: Record<string, InvitationInfo> = {};
+    for (const r of rows) {
+      const accountId = r.key.slice(INVITE_MARKER_PREFIX.length);
+      const marker = parseInvitationMarker(r.value);
+      if (!marker) {
+        out[accountId] = { state: 'unusable', issuedAt: '', expiresAt: '', issuedBy: '', failures: 0, remainingAttempts: 0 };
+        continue;
+      }
+      let state: InvitationInfo['state'] = marker.state;
+      if (marker.state === 'pending') {
+        if (pinIds !== null && pinIds.has(accountId)) state = 'consumed'; // code posé, arrêt avant la transaction : sans objet
+        else if (this.invitationExpired(marker)) state = 'expired';
+        else if (fingerprints !== null && !fingerprints.has(accountId)) state = 'unusable';
+      }
+      out[accountId] = {
+        state,
+        issuedAt: marker.issuedAt,
+        expiresAt: marker.expiresAt,
+        issuedBy: marker.issuedBy,
+        failures: marker.failures,
+        remainingAttempts: Math.max(0, INVITATION_MAX_FAILURES - marker.failures),
+      };
+    }
+    return out;
+  }
+
+  /** Supprime l'empreinte au coffre ; un coffre verrouillé ne bloque jamais un état déjà acquis (le repère fait foi). */
+  private dropInvitationFingerprint(accountId: string): void {
+    try {
+      this.secrets?.delete(`${INVITE_KEY_PREFIX}${accountId}`);
+    } catch {
+      /* l'état du repère interdit déjà tout usage ; une empreinte restante est écrasée à la réémission */
+    }
+  }
+
+  private assertCanInvite(profile: Actor, rule: CapabilityRule): AccessAccount {
+    const caller = this.callerAccount(profile.id);
+    if (!(caller && caller.active && this.callerCanManageAccounts(profile.id))) {
+      const message = 'Inviter une personne demande la capacité « Modifier ou désactiver un compte ».';
+      this.recordDenial(rule, WORKSPACE_TARGET, caller, message);
+      throw new PosError('FORBIDDEN', message, { accountCode: 'invitation-forbidden' });
+    }
+    return caller;
+  }
+
+  /**
+   * Émet (ou réémet) l'invitation d'un compte sans code (`access.issueInvitation`). La valeur n'est rendue que dans cette
+   * réponse. Droit de gérer les comptes et preuve du code de l'émetteur ; le coffre d'abord (l'empreinte), la trace ensuite.
+   */
+  issueInvitation(profile: Actor, p: { accountId: string; validityHours?: number | undefined; secret?: string | undefined }): IssuedInvitation {
+    if (!this.isTeam()) throw new PosError('VALIDATION', 'Cet espace n’est pas un espace d’équipe : il n’y a pas de compte à inviter.');
+    const rule = ACCESS_RULES.get('access.issueInvitation')!;
+    const account = this.load().accounts.find((a) => a.id === p.accountId);
+    if (!account) throw new PosError('NOT_FOUND', 'Compte introuvable.');
+    const caller = this.assertCanInvite(profile, rule);
+    if (!account.active) throw new PosError('VALIDATION', `Le compte « ${account.name} » est désactivé : réactivez-le avant de l’inviter.`);
+    if (!this.vaultUsable()) {
+      throw new PosError('UNSUPPORTED', 'Ce poste ne peut pas garder de code : choisissez un coffre dans Paramètres › Coffre, puis émettez l’invitation.', { accountCode: 'no-vault' });
+    }
+    if (this.readPinVerifier(account.id) !== null || this.pinRequired(account.id)) {
+      throw new PosError('VALIDATION', `Le compte « ${account.name} » a déjà un code sur ce poste : retirez d’abord son code (« Code… », puis « Retirer sans connaître le code »), puis invitez la personne.`, {
+        accountCode: 'has-code',
+      });
+    }
+    this.assertOwnProof(rule, caller, p.secret, {
+      setup: 'Définissez d’abord le code de votre compte : il sert à prouver que c’est bien vous qui invitez une personne.',
+      required: 'Indiquez votre code pour inviter une personne.',
+      denial: 'Code refusé à l’émission d’une invitation.',
+    });
+    const previous = this.readInvitation(account.id).marker;
+    const reissued = !!previous && (previous.state === 'pending' || previous.state === 'locked');
+    const code = generateInvitationCode();
+    const issuedAt = this.s.now();
+    const expiresAt = new Date(Date.parse(issuedAt) + (p.validityHours ?? INVITATION_DEFAULT_HOURS) * 3_600_000).toISOString();
+    // L'empreinte d'abord : une trace « invitation émise » sans empreinte au coffre serait un mensonge.
+    this.secrets!.set(`${INVITE_KEY_PREFIX}${account.id}`, makePinVerifier(code));
+    this.write(() => {
+      this.writeInvitationMarker(account.id, { issuedAt, expiresAt, issuedBy: caller.name, state: 'pending', failures: 0 });
+      this.s.record({
+        projectId: null,
+        entityKind: INVITATION_EVENT_KIND,
+        entityId: account.id,
+        action: 'access.invitation_issued',
+        changes: [{ field: 'invitation', before: reissued ? 'en attente' : null, after: 'émise' }],
+        data: {
+          summary: `${reissued ? 'Invitation réémise' : 'Invitation émise'} pour le compte « ${account.name} » par « ${caller.name} », valable jusqu’au ${expiresAt}`,
+          expiresAt,
+          reissued,
+        },
+      });
+    });
+    return { accountId: account.id, accountName: account.name, invitation: formatInvitationCode(code), expiresAt, reissued };
+  }
+
+  /** Annule l'invitation en cours d'un compte (`access.revokeInvitation`), même droit que l'émission. */
+  revokeInvitation(profile: Actor, p: { accountId: string }): null {
+    if (!this.isTeam()) throw new PosError('VALIDATION', 'Cet espace n’est pas un espace d’équipe : il n’y a pas de compte à inviter.');
+    const rule = ACCESS_RULES.get('access.revokeInvitation')!;
+    const caller = this.assertCanInvite(profile, rule);
+    const account = this.load().accounts.find((a) => a.id === p.accountId);
+    const { marker } = this.readInvitation(p.accountId);
+    if (!marker || (marker.state !== 'pending' && marker.state !== 'locked')) {
+      throw new PosError('VALIDATION', `Aucune invitation en cours pour ${account ? `le compte « ${account.name} »` : 'ce compte'}.`);
+    }
+    this.dropInvitationFingerprint(p.accountId);
+    this.write(() => {
+      this.writeInvitationMarker(p.accountId, { ...marker, state: 'revoked' });
+      this.s.record({
+        projectId: null,
+        entityKind: INVITATION_EVENT_KIND,
+        entityId: p.accountId,
+        action: 'access.invitation_revoked',
+        changes: [{ field: 'invitation', before: 'en attente', after: 'annulée' }],
+        data: { summary: `Invitation annulée pour le compte « ${account?.name ?? p.accountId} » par « ${caller.name} »` },
+      });
+    });
+    return null;
+  }
+
+  /**
+   * Prend un compte sans code (`access.claimAccount`, toujours permise : l'appelant n'a aucun compte utilisable).
+   * `confirmedHolder` : titulaire du jeton du point confirmé, lu par l'appelant (`sync.node`, jamais d'un paramètre
+   * d'API) — D-G : il suffit à prendre son propre compte sans invitation ; sinon la valeur d'invitation est exigée.
+   * Tout se décide de façon synchrone (aucune attente entre la lecture du repère et son écriture) : deux appels
+   * simultanés sont sérialisés, le second voit le compte déjà pris.
+   */
+  claimAccount(profile: Actor, p: { accountId: string; invitationSecret?: string | undefined; secret: string }, confirmedHolder: string | null = null): AccessStatus {
+    if (!this.isTeam()) throw new PosError('VALIDATION', 'Cet espace n’est pas un espace d’équipe : il n’y a pas de compte à prendre.');
+    const rule = ACCESS_RULES.get('access.claimAccount')!;
+    const account = this.load().accounts.find((a) => a.id === p.accountId);
+    if (!account) throw new PosError('NOT_FOUND', 'Compte introuvable.');
+    if (!account.active) throw new PosError('VALIDATION', `Le compte « ${account.name} » est désactivé : il ne peut pas être pris.`);
+    const verifier = this.readPinVerifier(account.id);
+    if (verifier === null && this.pinRequired(account.id)) throw this.pinMissingError();
+    if (verifier !== null) {
+      throw new PosError('VALIDATION', `Le compte « ${account.name} » a déjà un code sur ce poste : choisissez-le avec son code. Code oublié : demandez une nouvelle invitation à un administrateur.`, { accountCode: 'has-code' });
+    }
+    if (p.secret.length < CLAIM_CODE_MIN) {
+      throw new PosError('VALIDATION', `Choisissez un code d’au moins ${CLAIM_CODE_MIN} caractères.`, { accountCode: 'code-too-short' });
+    }
+    if (!this.vaultUsable()) {
+      throw new PosError('UNSUPPORTED', 'Ce poste ne peut pas garder de code : choisissez un coffre dans Paramètres › Coffre, puis reprenez la prise du compte.', { accountCode: 'no-vault' });
+    }
+    const now = this.s.now();
+    const { present, marker } = this.readInvitation(account.id);
+    const byToken = confirmedHolder !== null && confirmedHolder === account.id;
+    if (!byToken) {
+      if (p.invitationSecret === undefined) {
+        throw new PosError('VALIDATION', `Pour prendre le compte « ${account.name} », indiquez le code d’invitation remis par un administrateur.`, { accountCode: 'invitation-required' });
+      }
+      if (!marker) {
+        if (present) throw this.invitationError('unusable', account.name);
+        throw this.invitationError('none', account.name);
+      }
+      if (marker.state === 'consumed') throw this.invitationError('none', account.name);
+      if (marker.state === 'revoked') throw this.invitationError('revoked', account.name);
+      if (marker.state === 'locked' || marker.failures >= INVITATION_MAX_FAILURES) throw this.invitationError('locked', account.name);
+      if (this.invitationExpired(marker)) throw this.invitationError('expired', account.name);
+      // Lecture de l'empreinte : coffre verrouillé → invite de déverrouillage, aucun échec compté ; absente → inutilisable.
+      const fingerprint = this.secrets!.get(`${INVITE_KEY_PREFIX}${account.id}`);
+      if (fingerprint === null) throw this.invitationError('unusable', account.name);
+      const normalized = normalizeInvitationCode(p.invitationSecret);
+      let ok = false;
+      if (isWellFormedInvitationCode(normalized)) {
+        try {
+          ok = verifyPin(normalized, fingerprint);
+        } catch (e) {
+          if (e instanceof PosError) throw this.invitationError('unusable', account.name);
+          throw e;
+        }
+      }
+      if (!ok) {
+        const failures = marker.failures + 1;
+        const locked = failures >= INVITATION_MAX_FAILURES;
+        this.write(() => {
+          this.writeInvitationMarker(account.id, { ...marker, failures, state: locked ? 'locked' : 'pending' });
+          if (locked) {
+            this.s.record({
+              projectId: null,
+              entityKind: INVITATION_EVENT_KIND,
+              entityId: account.id,
+              action: 'access.invitation_locked',
+              changes: [{ field: 'invitation', before: 'en attente', after: 'caduque' }],
+              data: { summary: `Invitation du compte « ${account.name} » caduque après ${INVITATION_MAX_FAILURES} essais refusés`, failures },
+            });
+          }
+        });
+        if (locked) this.dropInvitationFingerprint(account.id);
+        this.recordDenial(rule, WORKSPACE_TARGET, this.currentAccount(profile.id), `Valeur d’invitation refusée pour la prise du compte « ${account.name} » (${failures} essai${failures > 1 ? 's' : ''} sur ${INVITATION_MAX_FAILURES}).`);
+        if (locked) throw this.invitationError('locked', account.name);
+        throw new PosError(
+          'VALIDATION',
+          `Ce code d’invitation n’est pas valable. Il reste ${INVITATION_MAX_FAILURES - failures} essai${INVITATION_MAX_FAILURES - failures > 1 ? 's' : ''}.`,
+          { accountCode: 'invitation-invalid', remainingAttempts: INVITATION_MAX_FAILURES - failures },
+        );
+      }
+    }
+    // Le code personnel d'abord (coffre), la transaction ensuite : une trace « compte pris » sans code posé serait un mensonge.
+    this.secrets!.set(`${PIN_KEY_PREFIX}${account.id}`, makePinVerifier(p.secret));
+    const before = this.currentAccount(profile.id);
+    this.write(() => {
+      this.rememberPin(account.id);
+      if (marker && marker.state === 'pending') this.writeInvitationMarker(account.id, { ...marker, state: 'consumed' });
+      this.s.db.run(
+        'INSERT INTO access_local_choices (profile_id, account_id, chosen_at) VALUES (?, ?, ?) ON CONFLICT (profile_id) DO UPDATE SET account_id = excluded.account_id, chosen_at = excluded.chosen_at',
+        profile.id,
+        account.id,
+        now,
+      );
+      this.s.actor = { id: account.id, name: account.name };
+      this.s.record({
+        projectId: null,
+        entityKind: INVITATION_EVENT_KIND,
+        entityId: account.id,
+        action: 'access.account_claimed',
+        changes: [
+          { field: 'accountCode', before: null, after: 'défini' },
+          { field: 'currentAccount', before: before?.name ?? null, after: account.name },
+        ],
+        data: {
+          summary: byToken
+            ? `Compte « ${account.name} » pris avec le jeton du point confirmé (sans invitation) ; code personnel défini sur ce poste`
+            : `Compte « ${account.name} » pris avec une invitation ; code personnel défini sur ce poste`,
+          via: byToken ? 'token' : 'invitation',
+        },
+      });
+    });
+    this.dropInvitationFingerprint(account.id);
+    this.pinFailures.delete(account.id);
+    this.syncActor(profile);
+    return this.status(profile);
+  }
+
+  private invitationError(kind: 'none' | 'revoked' | 'locked' | 'expired' | 'unusable', name: string): PosError {
+    switch (kind) {
+      case 'none':
+        return new PosError('VALIDATION', `Aucune invitation en cours pour le compte « ${name} » sur cet ordinateur. Demandez-en une à un administrateur : elle ne vaut que sur l’ordinateur où elle a été créée.`, { accountCode: 'invitation-none' });
+      case 'revoked':
+        return new PosError('VALIDATION', 'Cette invitation a été annulée. Demandez-en une nouvelle à un administrateur.', { accountCode: 'invitation-revoked' });
+      case 'locked':
+        return new PosError('VALIDATION', 'Cette invitation est annulée après trop d’essais. Demandez-en une nouvelle à un administrateur.', { accountCode: 'invitation-locked' });
+      case 'expired':
+        return new PosError('VALIDATION', 'Cette invitation est expirée. Demandez-en une nouvelle à un administrateur.', { accountCode: 'invitation-expired' });
+      case 'unusable':
+        return new PosError('VALIDATION', 'Cette invitation n’est plus utilisable sur cet ordinateur (coffre ou sauvegarde remplacés). Demandez-en une nouvelle à un administrateur.', { accountCode: 'invitation-unusable' });
+    }
   }
 
   /** Politique explicite du poste : `require_code = '1'`. Une ancienne ligne `'0'` est lue comme absente (O7, D-52). */
@@ -3358,18 +3675,27 @@ export class AccessService {
     const reason = (p.reason ?? '').trim();
     if (reason.length === 0) throw new PosError('VALIDATION', 'Indiquez la raison du retrait de l’exigence de code (elle sera inscrite au Journal).', { accountCode: 'reason-required' });
     if (reason.length > WAIVER_REASON_MAX) throw new PosError('VALIDATION', `La raison du retrait est trop longue (${WAIVER_REASON_MAX} caractères au plus).`, { accountCode: 'reason-required' });
-    // Poste sans aucun code défini : même avertissement, sans preuve (jamais bloquer un poste dépourvu de coffre).
+    this.assertOwnProof(rule, caller, p.secret, {
+      setup: 'Définissez d’abord le code de votre compte : il sert à prouver que c’est bien vous qui retirez l’exigence.',
+      required: 'Indiquez votre code pour retirer l’exigence de code.',
+      denial: 'Code refusé au retrait de l’exigence de code du poste.',
+    });
+  }
+
+  /**
+   * Preuve du code **propre** de l'appelant (retrait de l'exigence, émission d'une invitation). Poste sans aucun code défini :
+   * même avertissement, sans preuve (jamais bloquer un poste dépourvu de coffre). Échec : temporisation et refus tracé.
+   */
+  private assertOwnProof(rule: CapabilityRule, caller: AccessAccount, secret: string | undefined, text: { setup: string; required: string; denial: string }): void {
     const defined = this.pinAccountIds();
     if (defined !== null && defined.size === 0) return;
     const verifier = this.readPinVerifier(caller.id);
-    if (verifier === null) {
-      throw new PosError('VALIDATION', 'Définissez d’abord le code de votre compte : il sert à prouver que c’est bien vous qui retirez l’exigence.', { accountCode: 'setup-required' });
-    }
-    if (p.secret === undefined) throw new PosError('VALIDATION', 'Indiquez votre code pour retirer l’exigence de code.', { accountCode: 'required' });
+    if (verifier === null) throw new PosError('VALIDATION', text.setup, { accountCode: 'setup-required' });
+    if (secret === undefined) throw new PosError('VALIDATION', text.required, { accountCode: 'required' });
     this.pinGate(caller.id);
-    if (!verifyPin(p.secret, verifier)) {
+    if (!verifyPin(secret, verifier)) {
       const retryAfterMs = this.pinFail(caller.id);
-      this.recordDenial(rule, WORKSPACE_TARGET, caller, 'Code refusé au retrait de l’exigence de code du poste.');
+      this.recordDenial(rule, WORKSPACE_TARGET, caller, text.denial);
       throw new PosError('VALIDATION', 'Code incorrect.', { accountCode: 'invalid', retryAfterMs });
     }
     this.pinFailures.delete(caller.id);
