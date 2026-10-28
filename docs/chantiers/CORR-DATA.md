@@ -264,3 +264,5 @@ Aucun éditeur DATA concurrent dans ce chemin ; revue A/B complémentaire.
 2026-10-25 — ORCH (P-6, annoncé) : passage accordé à SCR-A1 sur `items.ts`, appel à `checkTransition` seulement ; DATA est en arrêt général, aucun commit non intégré sur ce fichier (branche `codex/corrections-access` non poussée). À prévenir à la reprise de DATA.
 
 2026-10-25 — ORCH (P-6, annoncé) : passage accordé à SCR-A2b sur `workspace/session.ts` (champ et option du constructeur) et `workspace/manager.ts` (une ligne dans `startSession`) ; DATA en arrêt général, aucun commit non intégré.
+
+2026-10-28 — ORCH (P-6, annoncé) : passage accordé à `E1-METHODE-GUIDEE` sur `src/backend/modules/core/items.ts` (uniquement le retrait des blocs `:216-228` et `:358-377`, remplacés par l'appel à deux décisions extraites, comportement inchangé ; reprend le passage de SCR-A1 sur l'appel à `checkTransition`) ; DATA est toujours en arrêt général, branche `codex/corrections-access` absente du dépôt distant, aucun commit non intégré sur ce fichier. À prévenir à la reprise de DATA.
