@@ -54,6 +54,7 @@ export const providersModule: BackendModule = {
     return {
       'providers.catalog': () => svc().catalog(),
       'providers.list': (p) => svc().list(p ?? {}),
+      'providers.localEngine': () => svc().localEngine(),
       'providers.get': (p) => svc().get(p.id),
       'providers.create': (p) => svc().create(p),
       'providers.update': (p) => svc().update(p),
