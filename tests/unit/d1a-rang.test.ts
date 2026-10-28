@@ -9,6 +9,7 @@ import {
   RANK_OVERFLOW_MESSAGE,
   compareItemsByRank,
   compareRank,
+  instantOfId,
   isValidRank,
   rankBetween,
   rankForNewItem,
@@ -156,6 +157,16 @@ describe('rankFromIndex et rankForNewItem', () => {
     // même instant, même numéro : même clé (identique sur tous les postes)
     expect(rankForNewItem(t, 5)).toBe(rankForNewItem(t, 5));
     expect(isValidRank(rankForNewItem(t, 5))).toBe(true);
+  });
+});
+
+describe('instantOfId', () => {
+  it('lit les 48 premiers bits d’un UUID v7 ; null pour tout autre identifiant', () => {
+    expect(instantOfId('019bdc3e-a1b2-7c3d-8e4f-0123456789ab')).toBe(0x019bdca1b2 * 0 + Number.parseInt('019bdc3ea1b2', 16));
+    expect(instantOfId('00000000-0000-7000-8000-000000000000')).toBe(0);
+    expect(instantOfId('01a181f2-4f07-4f61-83e8-2db7629909dd')).toBeNull(); // version 4
+    expect(instantOfId('i1')).toBeNull();
+    expect(instantOfId('')).toBeNull();
   });
 });
 

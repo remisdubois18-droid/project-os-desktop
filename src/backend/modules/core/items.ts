@@ -17,7 +17,7 @@ import { checkTransition, transitionOptions } from '../../../core/domain/workflo
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import { notFound, requireRev } from './errors';
-import { isValidRank, rankForNewItem } from '../../../core/domain/rank';
+import { instantOfId, isValidRank, rankForNewItem } from '../../../core/domain/rank';
 
 interface ItemRow {
   id: string;
@@ -250,8 +250,9 @@ export class ItemService {
         who,
         now,
         who,
-        // Rang de création : instant de l'opération (celui de l'origine au rejeu) + numéro de séquence, jamais calculé sur l'état du poste.
-        rankForNewItem(Date.parse(now), seq),
+        // Rang de création : instant de l'identifiant (créé par l'origine, imposé au rejeu : identique partout ; l'heure d'écriture
+        // d'un rejeu diffère de quelques ms de celle de l'origine) + numéro de séquence, jamais calculé sur l'état du poste.
+        rankForNewItem(instantOfId(id) ?? Date.parse(now), seq),
       );
       this.s.record({
         projectId: project.id,
