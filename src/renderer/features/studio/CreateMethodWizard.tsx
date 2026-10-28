@@ -157,7 +157,7 @@ function GenresPage({ a, onChange }: { a: GuidedAnswers; onChange: (a: GuidedAns
               </label>
               <input id={`wizard-other-${i}`} value={n} maxLength={120} placeholder="Par exemple : Contrat" onChange={(e) => onChange(withOtherNames(a, names.map((x, j) => (j === i ? e.target.value : x))))} />
               {names.length > 1 && (
-                <Button size="sm" aria-label={`Retirer le nom ${i + 1}`} onClick={() => onChange(withOtherNames(a, names.filter((_, j) => j !== i)))}>
+                <Button size="sm" aria-label={`Retirer le nom ${i + 1}`} onClick={() => onChange(withOtherNames(a, names.filter((_, j) => j !== i), i))}>
                   Retirer
                 </Button>
               )}
