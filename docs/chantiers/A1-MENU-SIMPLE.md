@@ -86,6 +86,8 @@ Preuve : essais rouges puis verts, sorties citées ; `npm run typecheck` des deu
 
 2026-10-28 — Fiche écrite par ORCH (vague 47) d'après D-59, le plan global (axe A) et l'inventaire des fonctions ; constats relus dans le code par le rédacteur de la fiche (fichier:ligne ci-dessus), dont trois écarts avec l'inventaire ou trouvailles : bandeau du coffre dans `VaultGate.tsx` et non dans `Welcome.tsx`, clignotement du défaut en espace d'équipe, ampleur de la chaîne e2e.
 
+2026-10-28 — Étape 1 (modèle « Personne seule » et défaut calculé). Tête de départ vérifiée : `0a354ad8c754b6b9e50f450f11ccc5dcdf01c1b1` (branche `claude/a1-menu-simple`). Essais rouges constatés (8 échecs sur 15) puis verts (15/15) ; typecheck des deux projets sans erreur ; frontières conformes. Écart : le contrôle « registre réel des rubriques » est dans `tests/unit-web/a1-menu-defaut.test.ts` et non dans `tests/unit/a1-menu-personne-seule.test.ts` (le projet TypeScript « node » n'a pas la bibliothèque DOM que le registre importe : 670 erreurs de typage constatées sinon).
+
 ## Demandes au coordinateur
 
 1. **Passages et ordre d'intégration** : tous les fichiers de « zone U » ci-dessus sont accordés par P-6 pour les seuls changements dits. **Proposition d'ordre : A1 se fusionne avant A4** (`WorkspaceLayout.tsx` : A4, rappels et notifications, y touchera probablement — le rédacteur ne connaît pas sa fiche —, A1 y refait les lignes 187-219 et le pied du menu) et avant B1 (`DocumentView.tsx` : A1 ne change que trois lignes de la table des versions). Une demande d'un autre chantier de la vague qui vise un fichier d'A1 (une ligne d'aide de B1, C1, C2 ou D1A dans `HelpPage.tsx`, le rangement de la rubrique « Corbeille » de A4 dans `templates.ts`) passe par ORCH (P-9) ; **la rubrique de A4 arrive d'elle-même dans « Autres rubriques »** tant que `templates.ts` ne la range pas : n'invente aucune clé.
@@ -96,6 +98,7 @@ Preuve : essais rouges puis verts, sorties citées ; `npm run typecheck` des deu
 6. **13 onglets d'un projet neuf** et doublon « Réunions » / « Registre des réunions » (constats de l'inventaire) : non traités ; à confier à un chantier (A2 ou D2).
 7. **`docs/STATUS.md`, registre, README, `docs/DECISIONS.md`, captures du guide** (`docs/guide/images/ui-d-01-premier-choix-menu.webp`, `s-02-aide-pour-commencer.webp`, `01-accueil.webp` seront périmées) : à mettre à jour par ORCH après l'intégration.
 8. **Décisions de forme à ratifier** : trois modèles (« Essentiel » gardé) ; « Plus » replié plutôt que rubriques masquées ; défaut calculé qui change pour un espace individuel sans choix enregistré ; bandeau jaune du coffre conservé ; repli permanent de « Autres façons de commencer » ; les six fonctions de l'aide.
+9. **Essai hors fiche devenu rouge par l'étape 1** : `tests/integration/ui-preferences.test.ts` (lignes 57 et 70) attend `ui.listTemplates` = `['essentiel', 'complet']` ; la liste demandée par la fiche est maintenant `['personne-seule', 'essentiel', 'complet']`. Fichier non attribué à A1, donc non modifié ; correction de deux lignes à faire par son responsable (ou passage accordé).
 
 ## Limites
 
@@ -116,4 +119,3 @@ Preuve : essais rouges puis verts, sorties citées ; `npm run typecheck` des deu
 - Si tu dépasses 1,5 fois l'estimation de coût ou si une décision manque : arrête, commit, pousse, écris l'état en tête de la fiche. Ne devine pas une règle métier.
 - Pas de pull request. Pousse sur ta branche. Rends : UC couverts, fichiers modifiés, commandes exécutées et résultats, limites, points ouverts (CLAUDE.md « Restitution »). Ne dis jamais « terminé » sans preuve exécutée sur l'application assemblée.
 - Le journal de cette fiche reçoit une ligne par étape.
-
