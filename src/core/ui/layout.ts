@@ -18,7 +18,7 @@ export const uiScopeSchema = z.union([z.literal('menu'), z.literal('home'), z.st
 export type UiScope = z.infer<typeof uiScopeSchema>;
 
 /** Modèles fournis (dans le code) ; un modèle d'équipe s'écrit `team:<id>`. */
-export const PROVIDED_TEMPLATES = ['essentiel', 'complet'] as const;
+export const PROVIDED_TEMPLATES = ['personne-seule', 'essentiel', 'complet'] as const;
 export type ProvidedTemplate = (typeof PROVIDED_TEMPLATES)[number];
 const baseSchema = z.string().min(1).max(80);
 

@@ -188,7 +188,7 @@ export class UiService {
     const { team } = await this.account();
     const key = await this.writableKey();
     const docs: [string, UiDocument][] = [];
-    if (from === 'essentiel' || from === 'complet') {
+    if (from === 'personne-seule' || from === 'essentiel' || from === 'complet') {
       docs.push(['menu', providedMenu(from, { team })], ['home', providedHome(from)]);
     } else if (from === 'local') {
       for (const row of this.s.db.all<PrefRow>("SELECT scope, data, rev, updated_at FROM ui_preferences WHERE account_key = 'local'")) {
@@ -229,9 +229,9 @@ export class UiService {
 
   async listTemplates(): Promise<UiResults['ui.listTemplates']> {
     const { team } = await this.account();
-    const provided: UiTemplate[] = (['essentiel', 'complet'] as const).map((ref) => ({
+    const provided: UiTemplate[] = (['personne-seule', 'essentiel', 'complet'] as const).map((ref) => ({
       ref,
-      name: ref === 'essentiel' ? 'Essentiel' : 'Complet',
+      name: ref === 'personne-seule' ? 'Personne seule' : ref === 'essentiel' ? 'Essentiel' : 'Complet',
       kind: 'provided',
       rev: null,
       publishedBy: null,

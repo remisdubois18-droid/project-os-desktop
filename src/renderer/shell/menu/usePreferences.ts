@@ -15,10 +15,11 @@ import { useQuery } from '../../api/hooks';
 import { callIfAllowed, isAllowed } from '../../components/permissions';
 
 /**
- * Modèle par défaut tant que le propriétaire n'a pas choisi (ADR-U1 §6.1, question présentée avec U3) : « Complet »
- * partout, qui garde toutes les rubriques visibles (choix réversible de U, R-42 ; aucune fonction déplacée hors du menu).
+ * Modèle par défaut tant que la personne n'a pas choisi (ADR-U1 §6.1 ; A1, D-59) : **calculé, jamais écrit**. Espace
+ * individuel : « Personne seule » (tout reste à un clic, sous « Plus » et dans « Toutes les rubriques ») ; espace
+ * d'équipe : « Complet », inchangé. Une disposition enregistrée, quel que soit son modèle, n'est pas touchée.
  */
-export const DEFAULT_TEMPLATE: ProvidedTemplate = 'complet';
+export const defaultTemplateFor = (team: boolean): ProvidedTemplate => (team ? 'complet' : 'personne-seule');
 
 /**
  * Écran d'arrivée **sans disposition enregistrée** : « Mon travail » (choix du propriétaire, R-50 Q2), depuis
@@ -54,11 +55,14 @@ export interface Preferences {
 }
 
 /** Menu sans disposition enregistrée. */
-const defaultMenu = (team: boolean): MenuLayout => ({ ...providedMenu(DEFAULT_TEMPLATE, { team }), landing: DEFAULT_LANDING });
+export const defaultMenuFor = (team: boolean): MenuLayout => ({ ...providedMenu(defaultTemplateFor(team), { team }), landing: DEFAULT_LANDING });
+
+/** « Mon travail » sans disposition enregistrée. */
+export const defaultHomeFor = (team: boolean): HomeLayout => providedHome(defaultTemplateFor(team));
 
 /** Documents d'un modèle fourni ou d'équipe, tels que `ui.adoptTemplate` les écrit (service du module `ui`). */
 async function templateDocuments(from: string, team: boolean): Promise<[string, UiDocument][]> {
-  if (from === 'essentiel' || from === 'complet') return [['menu', providedMenu(from, { team })], ['home', providedHome(from)]];
+  if (from === 'personne-seule' || from === 'essentiel' || from === 'complet') return [['menu', providedMenu(from, { team })], ['home', providedHome(from)]];
   const t = (await call('ui.listTemplates')).templates.find((x) => x.ref === from);
   if (!t || t.kind !== 'team') throw new Error('Ce modèle n’est plus proposé.');
   const docs: [string, UiDocument][] = [];
@@ -83,8 +87,8 @@ export function usePreferences(): Preferences {
   const team = q.data?.team ?? false;
   const prefs = q.data?.prefs ?? null;
   const entry = (scope: string) => prefs?.entries.find((e) => e.scope === scope)?.data;
-  const menu = (entry('menu') as MenuLayout | undefined) ?? defaultMenu(team);
-  const home = (entry('home') as HomeLayout | undefined) ?? providedHome(DEFAULT_TEMPLATE);
+  const menu = (entry('menu') as MenuLayout | undefined) ?? defaultMenuFor(team);
+  const home = (entry('home') as HomeLayout | undefined) ?? defaultHomeFor(team);
   const canSave = !!prefs && prefs.accountKey !== null;
   const cannotSaveReason = !q.data
     ? null
@@ -105,7 +109,7 @@ export function usePreferences(): Preferences {
   const station = prefs?.writesTo === 'station';
   const reset = useCallback(
     async (scope: string, neutral?: UiDocument) => {
-      const fallback = neutral ?? (scope === 'menu' ? defaultMenu(team) : scope === 'home' ? providedHome(DEFAULT_TEMPLATE) : undefined);
+      const fallback = neutral ?? (scope === 'menu' ? defaultMenuFor(team) : scope === 'home' ? defaultHomeFor(team) : undefined);
       if (station && fallback) await call('ui.setStationPreferences', { scope, data: fallback });
       else await call('ui.resetPreferences', { scope });
       reload();
