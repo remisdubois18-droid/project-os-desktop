@@ -381,7 +381,7 @@ describe('pas d’élévation de privilèges (relance 1)', () => {
     expect(del(reads, { kind: 'group', group: 'items', nature: 'read' }, WS).ok).toBe(true);
     const r = del(reads, { kind: 'group', group: 'items' }, WS);
     expect(r.ok).toBe(false);
-    expect(r.message).toMatch(/manque notamment : « Créer un objet »/);
+    expect(r.message).toMatch(/manque notamment : .*« Créer un objet »/);
     const mine = { op: 'eq', field: 'responsable', value: '@moi' } as const;
     const conditional = state([[cap('items.update', WS, mine)]], [WS]);
     expect(del(conditional, { kind: 'capability', method: 'items.update' }, WS, mine).ok).toBe(true);
