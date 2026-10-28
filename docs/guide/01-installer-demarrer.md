@@ -49,9 +49,10 @@ nom** (il signe l’historique ; modifiable plus tard par « Modifier mon nom »
 l’espace apparaît dans le menu latéral et l’application arrive sur l’écran **Mon travail** (voir ci-dessous). L’espace
 est détaillé au [chapitre 2](02-espace-sauvegarde.md).
 
-L’accueil propose aussi d’autres façons de commencer, dont **Rejoindre une équipe…** (repliée derrière ce bouton) à
-partir d’un point de synchronisation : voir le [chapitre 13](13-comptes-equipe.md) (fonction non prouvée de bout en
-bout).
+L’accueil propose aussi **Autres façons de commencer**, une ligne **repliée** que l’on ouvre d’un clic : on y trouve
+**Rejoindre une équipe…** (à partir d’un point de synchronisation : voir le [chapitre 13](13-comptes-equipe.md), fonction
+non prouvée de bout en bout) et l’accès au coffre des secrets de ce poste. Une personne seule n’a pas besoin de l’ouvrir
+pour commencer (intégré sous Linux, A1-MENU-SIMPLE ; les captures de ce chapitre n’ont pas été refaites).
 
 Les messages de l’application s’affichent en notifications, en bas à droite. Une erreur reste ouverte jusqu’à ce que
 vous la fermiez ; les trois plus récentes sont affichées, les plus anciennes sont comptées. Les autres messages
@@ -62,7 +63,10 @@ disparaissent seuls, trois au plus à la fois. Dès deux notifications, **Tout f
 À la première ouverture d’un espace, tant qu’aucune disposition de menu n’est enregistrée pour votre compte, un
 panneau **Choisissez votre menu** s’affiche en haut de l’écran. Il propose les modèles disponibles :
 
-- **Essentiel** — un menu court, marqué « Conseillé pour débuter » ;
+- **Personne seule** — l’essentiel au premier plan (Mon travail, Projets, Réunions, Enregistrements, Modèles de
+  documents, Méthodes, Sauvegarde et restauration), le reste rangé sous **Plus** ; marqué « Conseillé pour débuter » dans
+  un espace individuel, absent d’un espace d’équipe ;
+- **Essentiel** — un menu court (conseillé pour débuter dans un espace d’équipe) ;
 - **Complet** — toutes les rubriques ;
 - les éventuels **modèles d’équipe** publiés dans l’espace (signalés « Modèle d’équipe »).
 
@@ -75,8 +79,9 @@ sur ce poste seulement.
 ![Panneau de premier choix du menu, aperçus repliés](images/ui-d-01-premier-choix-menu.webp)
 
 **Décider plus tard** écarte le panneau sans rien enregistrer : il revient à la prochaine ouverture de l’espace, tant
-qu’aucun choix n’est enregistré. Vous pouvez changer ce choix à tout moment par **Personnaliser le menu** (voir plus
-bas).
+qu’aucun choix n’est enregistré. Sans choix enregistré, un espace individuel affiche **Personne seule** et un espace
+d’équipe affiche **Complet** : ce défaut est calculé, jamais écrit ; un menu déjà enregistré n’est pas modifié. Vous
+pouvez changer ce choix à tout moment par **Personnaliser le menu** (voir plus bas).
 
 ## L’écran d’arrivée : « Mon travail »
 
@@ -110,7 +115,9 @@ chemin que les cartes du tableau de bord est suivi.
 ## Le menu latéral
 
 La barre latérale, sombre, donne le nom de l’espace puis les rubriques rangées par groupes (avec le modèle fourni
-« Complet » : **Travail**, **Réunions**, **Documents**, **Équipe**, **Réglages**). Chaque entrée principale porte une
+« Complet » : **Travail**, **Réunions**, **Documents**, **Équipe**, **Réglages** ; avec « Personne seule » : **Travail**,
+**Réunions**, **Documents**, **Réglages**, puis **Plus**). Le groupe **Plus** est replié : cliquez dessus pour voir les
+autres rubriques ; il s’ouvre de lui-même quand la rubrique affichée en fait partie. Chaque entrée principale porte une
 petite icône, toujours à côté de son libellé ; la couleur ne remplace jamais le texte.
 
 ![Menu latéral rangé en groupes, avec icônes](images/u2-charte-0-menu.webp)
@@ -121,7 +128,7 @@ petite icône, toujours à côté de son libellé ; la couleur ne remplace jamai
   ([chapitre 9](09-reunions-enregistrements.md)) ;
 - **Toutes les rubriques** et **Aide** restent en bas du menu, toujours visibles, suivies du lien **Personnaliser le
   menu** ;
-- le pied du menu rappelle votre nom (« Connecté localement : … », **Modifier mon nom**) ou votre compte en espace
+- le pied du menu rappelle votre nom (« Vous êtes : … », **Modifier mon nom**) ou votre compte en espace
   d’équipe (**Choisir mon compte** / **Changer de compte**), puis le bouton **Changer d’espace**.
 
 Sur une fenêtre étroite (moins d’environ 720 px de large), la barre latérale se replie derrière un bouton **Menu ▾**
@@ -145,10 +152,10 @@ l’[annexe des états de ce guide](etats.md).
 
 **Personnaliser le menu** (bas du menu latéral) ouvre un dialogue où vous pouvez :
 
-- **partir d’un modèle** : **Essentiel** (un menu court) ou **Complet** (toutes les rubriques ; modèle proposé par
-  défaut), ou un modèle d’équipe s’il en existe un — un modèle remplace votre menu et votre page « Mon travail », que
-  vous pouvez ensuite modifier ; quand une ancienne disposition de l’espace individuel existe, **Reprendre la
-  disposition de l’espace individuel** la retrouve ;
+- **partir d’un modèle** : **Personne seule** (espace individuel ; modèle par défaut), **Essentiel** (un menu court) ou
+  **Complet** (toutes les rubriques ; modèle par défaut d’un espace d’équipe), ou un modèle d’équipe s’il en existe un — un modèle remplace votre menu et votre page « Mon travail », que
+  vous pouvez ensuite modifier ; quand une ancienne disposition de l’espace individuel existe, **Reprendre les
+  réglages d’affichage de l’espace individuel** la retrouve ;
 - retirer une rubrique de votre menu (case **Retirer du menu**) : elle reste dans **Toutes les rubriques** ;
 - renommer les groupes (**Nom du groupe**), **Ajouter un groupe**, déplacer une rubrique de groupe (liste déroulante)
   ou la réordonner (**↑** / **↓**) ;
