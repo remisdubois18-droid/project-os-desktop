@@ -93,3 +93,71 @@ describe('D2a : migration labels.0001_init', () => {
     }
   });
 });
+
+describe('D2a : migration boards.0002_board_limits', () => {
+  const BOARD_TABLES_BEFORE = ['board_columns', 'board_display', 'board_placements'];
+  it('le module boards porte maintenant deux migrations additives, dans l’ordre', async () => {
+    const { boardsMigrations } = await import('../../src/backend/modules/boards/migrations');
+    expect(boardsMigrations.map((m) => m.id)).toEqual(['boards.0001_init', 'boards.0002_board_limits']);
+  });
+
+  it('espace monté jusqu’à boards.0001 : une table neuve vide, aucune autre table ni ligne touchée, les trois tables de D1B intactes', async () => {
+    const { boardsMigrations } = await import('../../src/backend/modules/boards/migrations');
+    env = testEnv();
+    const upToFirst = BACKEND_MODULES.map((m) => (m.id === 'boards' ? { ...m, migrations: boardsMigrations.slice(0, 1) } : m));
+    const before = env.makeApp({ modules: upToFirst });
+    const dir = join(env.workspacesDir, 'ws2');
+    await before.call('workspace.create', { directory: dir, name: 'Avant' });
+    const project = await before.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' });
+    await before.call('items.create', { projectId: project.id, typeKey: 'action', title: 'Une action' });
+    const db0 = before.requireSession().db as unknown as SqliteDb;
+    // Réglage d'affichage écrit comme l'aurait fait la version d'avant (le service d'aujourd'hui lit déjà la table des limites).
+    db0.run(`INSERT INTO board_display (project_id, view_key, state_key, label, hidden, rank, merged_into, created_at, created_by, updated_at, updated_by) VALUES (?, 'kanban', 'en_cours', 'En route', 0, NULL, NULL, 'a', 'b', 'a', 'b')`, project.id);
+    expect(tableNames(db0)).not.toContain('board_limits');
+    const otherTables = tableNames(db0).filter((t) => t !== '_migrations');
+    const snapshot = dump(db0, otherTables);
+    const appliedBefore = appliedMigrations(db0).map((m) => m.id);
+    expect(appliedBefore).toContain('boards.0001_init');
+    expect(appliedBefore).not.toContain('boards.0002_board_limits');
+    before.dispose();
+
+    const after = env.makeApp();
+    await after.call('workspace.open', { directory: dir });
+    const db1 = after.requireSession().db as unknown as SqliteDb;
+    expect(tableNames(db1)).toContain('board_limits');
+    expect(db1.get<{ n: number }>('SELECT COUNT(*) AS n FROM board_limits')!.n).toBe(0);
+    const stripSeen = (rows: unknown[]) => (rows as Record<string, unknown>[]).map(({ last_seen_at: _seen, ...rest }) => rest);
+    const now = dump(db1, otherTables);
+    for (const t of otherTables) expect(t === 'actors' ? stripSeen(now[t]!) : now[t], `table ${t}`).toEqual(t === 'actors' ? stripSeen(snapshot[t]!) : snapshot[t]);
+    for (const t of BOARD_TABLES_BEFORE) expect(tableNames(db1)).toContain(t);
+    expect(appliedMigrations(db1).map((m) => m.id)).toEqual([...appliedBefore, 'boards.0002_board_limits']);
+    expect((await after.call('board.get', { projectId: project.id, viewKey: 'kanban' })).display).toHaveLength(1);
+  });
+
+  it('colonnes de la table : celles du contrat, auteurs nommés created_by / updated_by, clé primaire (projet, tableau, colonne)', () => {
+    const db = new SqliteDb(':memory:');
+    try {
+      migrate(db, migrationsOf(), '0.0.0-test', '2026-10-28T00:00:00.000Z');
+      const cols = db.all<{ name: string; pk: number }>(`PRAGMA table_info("board_limits")`);
+      expect(cols.map((c) => c.name)).toEqual(['project_id', 'view_key', 'column_key', 'max_cards', 'created_at', 'created_by', 'updated_at', 'updated_by']);
+      expect(cols.filter((c) => c.pk > 0).sort((a, b) => a.pk - b.pk).map((c) => c.name)).toEqual(['project_id', 'view_key', 'column_key']);
+      expect(() => db.run(`INSERT INTO board_limits (project_id, view_key, column_key, max_cards, created_at, created_by, updated_at, updated_by) VALUES ('p', 'k', 'c', 0, 'a', 'b', 'a', 'b')`)).toThrow();
+    } finally {
+      db.close();
+    }
+  });
+
+  it('migration rejouée refusée par le moteur ; un espace migré ne se rouvre pas avec une version qui ne la connaît pas (WORKSPACE_TOO_NEW)', async () => {
+    const { boardsMigrations } = await import('../../src/backend/modules/boards/migrations');
+    const db = new SqliteDb(':memory:');
+    try {
+      migrate(db, migrationsOf(), '0.0.0-test', '2026-10-28T00:00:00.000Z');
+      expect(migrate(db, migrationsOf(), '0.0.0-test', '2026-10-28T00:00:00.000Z')).toEqual([]);
+      expect(() => boardsMigrations[1]!.up(db)).toThrow(/already exists/);
+      const older = BACKEND_MODULES.map((m) => ({ module: m.id, migrations: m.id === 'boards' ? boardsMigrations.slice(0, 1) : m.migrations }));
+      expect(() => pendingMigrations(db, older)).toThrowError(expect.objectContaining({ code: 'WORKSPACE_TOO_NEW' }));
+    } finally {
+      db.close();
+    }
+  });
+});

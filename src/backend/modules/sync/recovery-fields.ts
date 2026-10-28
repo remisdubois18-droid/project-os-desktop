@@ -348,6 +348,8 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   'board.removeColumn': none(),
   'board.placeCard': none(),
   'board.resetDisplay': none(),
+  // D2a : valeur numérique bornée, aucune saisie de texte à verser au dossier de récupération.
+  'board.setLimit': none(),
   /* ------------------------------------------------------------ Étiquettes d'un projet (D2a, tables répliquées `labels`, `label_assignments`) */
   // `labels/service.ts` : `name` écrit `trim` ; ces événements n'ont pas de `changes` (résumé seul) : `create`, `whole` ou `none`.
   // `label.update` porterait un nom saisi (`whole`), mais l'essai `tests/unit/recovery-fields-ecrans.test.ts` fige la liste des

@@ -268,6 +268,8 @@ const INTEGRATED: Record<string, string> = {
   'boards.0001_init': 'f8bf266efb3e1547915a76fc7cde192083ec0c4e3392919164acc2ff54c977b3',
   // D2a (2026-10-28) : étiquettes d'un projet, deux tables répliquées créées vides (DDL seul) ; figée dès l'intégration (règle 11).
   'labels.0001_init': 'f69fa13377260281e6fff9534613b52df219b6e6d56a09f80cc3bd8b08840800',
+  // D2a (2026-10-28) : limite de cartes d'une colonne du tableau Kanban, une table répliquée créée vide (DDL seul) ; figée dès l'intégration (règle 11).
+  'boards.0002_board_limits': '66550a7f61de3eac868e9d2af92bf2f7dbd0920c5571d7afaa5234220ec443ab',
 };
 
 /**
