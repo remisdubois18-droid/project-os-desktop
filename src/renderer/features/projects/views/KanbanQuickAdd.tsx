@@ -39,9 +39,15 @@ export interface KanbanQuickAddProps {
   defaultOpen?: boolean;
   /** Rappel après la création de la carte : `placed` dit si elle est dans la colonne visée (le tableau dit si le filtre la masque, ou si la limite est atteinte). */
   onCreated?: (item: Item, placed: boolean) => void;
+  /**
+   * Demande confirmation avant de créer la carte quand la colonne visée est déjà à sa limite (D2a) : rend `false` pour ne rien créer.
+   * Trois chemins y échappent (limites écrites) : type à champ obligatoire (fiche complète), colonne autre que la première (créée
+   * puis déplacée : la première colonne reçoit la carte le temps du geste), passage refusé (la carte reste dans la première colonne).
+   */
+  confirmBefore?: (title: string) => Promise<boolean>;
 }
 
-export function KanbanQuickAdd({ ctx, view, state, stateLabel, initial, initialLabel, stateShown, initialShown, place, readOnly, defaultOpen = false, onCreated }: KanbanQuickAddProps) {
+export function KanbanQuickAdd({ ctx, view, state, stateLabel, initial, initialLabel, stateShown, initialShown, place, readOnly, defaultOpen = false, onCreated, confirmBefore }: KanbanQuickAddProps) {
   const toast = useToast();
   const def = ctx.method.definition;
   const types = view.typeKeys.map((k) => findType(def, k)).filter((t): t is NonNullable<typeof t> => !!t);
@@ -78,6 +84,11 @@ export function KanbanQuickAdd({ ctx, view, state, stateLabel, initial, initialL
     if (type && missingRequired(type.fields, initialFieldValues(type.fields, {}).values).length > 0) {
       fullSheet(needsFullSheet(type.label));
       return;
+    }
+    if (confirmBefore) {
+      busy.current = true;
+      const ok = await confirmBefore(text).finally(() => (busy.current = false));
+      if (!ok) return;
     }
     busy.current = true;
     setError('');

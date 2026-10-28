@@ -9,8 +9,9 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { join, resolve } from 'node:path';
 import { buildSync } from 'esbuild';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
+import type { MethodDefinition } from '../../src/core/contracts/method';
 import { creerCompte, ensureTestVault, isoToday, launch, passerEnEquipe, prendreCompte, sandbox, shot, type Sandbox } from './app';
-import { applyHostedDisplay, dragCardToColumn, dragCardToPosition } from './helpers/kanban';
+import { applyHostedDisplay, dragCardToColumn, dragCardToFreeSpot, dragCardToPosition } from './helpers/kanban';
 import { existsSync, readFileSync } from 'node:fs';
 
 /** Appelle l'API du noyau comme l'écran (pont du processus de rendu). */
@@ -27,7 +28,7 @@ async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
 }
 
 /** Espace + projet + `count` actions « Carte 1 »… ; ouvre l'onglet Kanban. `method` : libellé de la méthode à choisir. */
-async function setup(s: Sandbox, projectName: string, count: number, method: RegExp = /Méthode simple/, typeKey = 'action', prepare?: (page: Page) => Promise<void>) {
+async function setup(s: Sandbox, projectName: string, count: number, method: RegExp = /Méthode simple/, typeKey = 'action', prepare?: (page: Page) => Promise<void>, itemFields: Record<string, string> = {}) {
   const { app, page } = await launch(s);
   await applyHostedDisplay(app);
   await page.getByLabel('Nom de l’espace').fill('Étiquettes');
@@ -43,7 +44,7 @@ async function setup(s: Sandbox, projectName: string, count: number, method: Reg
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   const projects = await api<{ id: string; name: string }[]>(page, 'projects.list', {});
   const projectId = projects.find((p) => p.name === projectName)!.id;
-  for (let n = 1; n <= count; n++) await api(page, 'items.create', { projectId, typeKey, title: `Carte ${n}` });
+  for (let n = 1; n <= count; n++) await api(page, 'items.create', { projectId, typeKey, title: `Carte ${n}`, fields: itemFields });
   await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
   await expect(page.locator('.kanban-card')).toHaveCount(count);
   return { app, page, projectId };
@@ -702,6 +703,205 @@ test('limite de cartes sur un tableau libre : réglée sur une colonne, dispara�
   await expect(page.locator('.kanban-col')).toHaveCount(2);
   expect((await api<{ limits: { columnKey: string; limit: number }[] }>(page, 'board.get', { projectId, viewKey: 'kanban' })).limits).toEqual([{ columnKey: done.id, limit: 1 }]);
   await shot(page, 'd2a-limite-tableau-libre');
+  await app.close();
+});
+
+/* ----------------------------------------------------------------------------------------------- Confirmation (7b) */
+
+const confirmDialog = (page: Page) => page.getByRole('dialog', { name: 'Limite de cartes' });
+const eventsCount = async (page: Page, projectId: string) => (await api<unknown[]>(page, 'history.list', { projectId, limit: 500 })).length;
+
+/** Méthode d'essai publiée par l'API : la Méthode simple dont le flux des actions déclare ses passages (D1B, modèle). */
+async function publishRulesMethod(page: Page): Promise<void> {
+  const draft = await api<{ key: string; version: string; definition: MethodDefinition }>(page, 'methods.createDraft', { from: { key: 'builtin.simple', version: '1.3.0' }, key: 'essai.regles', name: 'Méthode à passages déclarés' });
+  const def = structuredClone(draft.definition);
+  const wf = def.workflows.find((w) => w.key === 'action')!;
+  wf.transitions = [
+    { from: ['a_faire'], to: 'en_cours', label: 'Démarrer' },
+    { from: ['en_cours'], to: 'terminee', label: 'Terminer', commentRequired: true },
+    { from: ['en_cours'], to: 'bloquee', label: 'Bloquer', conditions: [{ op: 'filled', field: 'responsable' }] },
+  ];
+  await api(page, 'methods.updateDraft', { key: draft.key, version: draft.version, definition: def });
+  await api(page, 'methods.publish', { key: draft.key, version: draft.version });
+}
+
+test('limite : un geste du tableau qui ajoute une carte à une colonne pleine demande d’abord ; Annuler n’écrit rien ; réordonner et sortir ne demandent rien', async () => {
+  test.setTimeout(240_000);
+  const s = sandbox();
+  const { app, page, projectId } = await setup(s, 'Projet confirmation', 6);
+  await setLimitUi(page, 'en_cours', 'En cours', '2');
+  await dragCardToColumn(page, 'A-1', 'en_cours');
+  await dragCardToColumn(page, 'A-2', 'en_cours');
+  await expect(countOf(page, 'en_cours')).toHaveText('2 cartes sur 2 : limite atteinte');
+  // Réordonner dans la colonne et la sortir d'une carte ne demandent rien : aucune fenêtre.
+  await dragCardToPosition(page, 'A-2', { state: 'en_cours', bottom: true });
+  await expect(confirmDialog(page)).toHaveCount(0);
+  await dragCardToColumn(page, 'A-2', 'a_faire');
+  await expect(confirmDialog(page)).toHaveCount(0);
+  await expect(countOf(page, 'en_cours')).toHaveText('1 carte sur 2');
+  await dragCardToColumn(page, 'A-2', 'en_cours');
+  await expect(confirmDialog(page)).toHaveCount(0);
+  await expect(countOf(page, 'en_cours')).toHaveText('2 cartes sur 2 : limite atteinte');
+
+  // 1. Glisser une troisième carte : la confirmation précède toute écriture ; « Annuler » laisse la carte en place.
+  const eventsBefore = await eventsCount(page, projectId);
+  await dragCardToColumn(page, 'A-3', 'en_cours');
+  const dlg = confirmDialog(page);
+  await expect(dlg).toBeVisible();
+  await expect(dlg).toContainText('La colonne « En cours » a déjà atteint sa limite (2 cartes sur 2). Placer quand même A-3 ici ?');
+  await expect(dlg.getByRole('button', { name: 'Placer quand même' })).toBeVisible();
+  await shot(page, 'd2a-limite-confirmation');
+  expect(await eventsCount(page, projectId)).toBe(eventsBefore);
+  await dlg.getByRole('button', { name: 'Annuler', exact: true }).click();
+  await expect(dlg).toBeHidden();
+  await expect(card(page, 'A-3').locator('xpath=ancestor::section')).toHaveAttribute('data-state', 'a_faire');
+  expect(await eventsCount(page, projectId)).toBe(eventsBefore);
+  await expect(countOf(page, 'en_cours')).toHaveText('2 cartes sur 2 : limite atteinte');
+  // « Placer quand même » : la carte est placée, l'en-tête dit « dépassée » et l'annonce le dit.
+  await dragCardToColumn(page, 'A-3', 'en_cours');
+  await confirmDialog(page).getByRole('button', { name: 'Placer quand même' }).click();
+  await expect(confirmDialog(page)).toBeHidden();
+  await expect(countOf(page, 'en_cours')).toHaveText('3 cartes sur 2 : limite dépassée');
+  await expect(page.getByTestId('kanban-live')).toContainText('« En cours » dépasse sa limite : 3 cartes sur 2.');
+
+  // 2. Alt + → : même confirmation (« dépasse déjà »), au clavier seul, focus gardé sur la carte.
+  await card(page, 'A-4').locator('.kanban-card-open').focus();
+  await page.keyboard.press('Alt+ArrowRight');
+  await expect(confirmDialog(page)).toContainText('La colonne « En cours » dépasse déjà sa limite (3 cartes sur 2). Placer quand même A-4 ici ?');
+  await page.keyboard.press('Tab');
+  await expect(confirmDialog(page).getByRole('button', { name: 'Placer quand même' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(confirmDialog(page)).toBeHidden();
+  await expect(countOf(page, 'en_cours')).toHaveText('4 cartes sur 2 : limite dépassée');
+  await expect(card(page, 'A-4').locator('.kanban-card-open')).toBeFocused();
+
+  // 3. Ajout rapide dans cette colonne : la confirmation précède la création ; « Annuler » ne crée aucune carte.
+  const before = (await api<unknown[]>(page, 'items.list', { projectId })).length;
+  await col(page, 'en_cours').getByRole('button', { name: '+ Ajouter une carte' }).click();
+  await col(page, 'en_cours').getByLabel('Titre de la carte').fill('Carte rapide');
+  await page.keyboard.press('Enter');
+  await expect(confirmDialog(page)).toContainText('Placer quand même la carte « Carte rapide » ici ?');
+  expect((await api<unknown[]>(page, 'items.list', { projectId })).length).toBe(before);
+  await confirmDialog(page).getByRole('button', { name: 'Annuler', exact: true }).click();
+  await expect(confirmDialog(page)).toBeHidden();
+  expect((await api<unknown[]>(page, 'items.list', { projectId })).length).toBe(before);
+  await page.keyboard.press('Enter');
+  await confirmDialog(page).getByRole('button', { name: 'Placer quand même' }).click();
+  await expect.poll(async () => (await api<unknown[]>(page, 'items.list', { projectId })).length).toBe(before + 1);
+  await expect(countOf(page, 'en_cours')).toHaveText('5 cartes sur 2 : limite dépassée');
+
+  // 4. Tout ce qui ne passe pas par le tableau ne demande rien : l'en-tête dit l'état après coup.
+  const items = await api<{ id: string; ref: string; rev: number }[]>(page, 'items.list', { projectId });
+  const a5 = items.find((i) => i.ref === 'A-5')!;
+  await api(page, 'items.transition', { id: a5.id, rev: a5.rev, to: 'en_cours' });
+  await expect(countOf(page, 'en_cours')).toHaveText('6 cartes sur 2 : limite dépassée');
+  await expect(confirmDialog(page)).toHaveCount(0);
+  await app.close();
+});
+
+test('limite : une seule fenêtre quand un commentaire est obligatoire ; un passage refusé par la méthode ne parle pas de la limite ; les trois chemins de l’ajout rapide qui échappent à la confirmation', async () => {
+  test.setTimeout(240_000);
+  const s = sandbox();
+  const { app, page, projectId } = await setup(s, 'Projet passages', 4, /Méthode à passages déclarés/, 'action', publishRulesMethod);
+  const items = await api<{ id: string; ref: string; rev: number }[]>(page, 'items.list', { projectId });
+  const ref = (r: string) => items.find((i) => i.ref === r)!;
+  // « Terminée » limitée à 1 carte, déjà pleine (la première carte y est passée avec son commentaire).
+  const a1 = ref('A-1');
+  const started = await api<{ rev: number }>(page, 'items.transition', { id: a1.id, rev: a1.rev, to: 'en_cours' });
+  await api(page, 'items.transition', { id: a1.id, rev: started.rev, to: 'terminee', comment: 'Terminé hier.' });
+  await setLimitUi(page, 'terminee', 'Terminée', '1');
+  await expect(countOf(page, 'terminee')).toHaveText('1 carte sur 1 : limite atteinte');
+  const a2 = ref('A-2');
+  await api(page, 'items.transition', { id: a2.id, rev: a2.rev, to: 'en_cours' });
+  await expect(card(page, 'A-2')).toBeVisible();
+
+  // 1. Commentaire obligatoire + limite : UNE seule fenêtre, avec les deux phrases.
+  await dragCardToColumn(page, 'A-2', 'terminee');
+  const reason = page.getByRole('dialog', { name: /A-2/ });
+  await expect(reason).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(1);
+  await expect(reason).toContainText('Commentaire obligatoire');
+  await expect(reason).toContainText('La colonne « Terminée » a déjà atteint sa limite (1 carte sur 1). Placer quand même A-2 ici ?');
+  await shot(page, 'd2a-limite-commentaire');
+  await reason.locator('#kanban-reason').fill('Terminé avec la limite en connaissance de cause.');
+  await reason.getByRole('button', { name: 'Confirmer' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(countOf(page, 'terminee')).toHaveText('2 cartes sur 1 : limite dépassée');
+
+  // 2. Passage que la méthode refuse (« À faire » → « Bloquée » n'est pas déclaré ; colonne voisine, atteignable à 1024 px) : le
+  //    refus est dit et la limite n'est pas évoquée, même quand la colonne visée est déjà pleine.
+  await setLimitUi(page, 'bloquee', 'Bloquée', '1');
+  const pre = await api<{ id: string; rev: number }>(page, 'items.create', { projectId, typeKey: 'action', title: 'Déjà bloquée', fields: { responsable: 'Alex' } });
+  const preStarted = await api<{ rev: number }>(page, 'items.transition', { id: pre.id, rev: pre.rev, to: 'en_cours' });
+  await api(page, 'items.transition', { id: pre.id, rev: preStarted.rev, to: 'bloquee' });
+  await expect(countOf(page, 'bloquee')).toHaveText('1 carte sur 1 : limite atteinte');
+  await dragCardToColumn(page, 'A-3', 'bloquee');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByText('Cette étape n’est pas permise par votre méthode')).toBeVisible();
+  await expect(card(page, 'A-3').locator('xpath=ancestor::section')).toHaveAttribute('data-state', 'a_faire');
+  await expect(countOf(page, 'bloquee')).toHaveText('1 carte sur 1 : limite atteinte');
+
+  // 3. Les trois chemins de l'ajout rapide qui échappent à « la confirmation avant toute écriture » (constat, rien d'autre).
+  //    (a) la première colonne reçoit la carte sans confirmation le temps du geste, même quand elle est pleine :
+  await setLimitUi(page, 'a_faire', 'À faire', '2');
+  await expect(countOf(page, 'a_faire')).toHaveText('2 cartes sur 2 : limite atteinte');
+  await col(page, 'en_cours').getByRole('button', { name: '+ Ajouter une carte' }).click();
+  await col(page, 'en_cours').getByLabel('Titre de la carte').fill('Vers En cours');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog')).toHaveCount(0); // « En cours » n'a pas de limite, « À faire » n'est pas la colonne visée
+  await expect.poll(() => shownRefs(page, 'en_cours')).toContain('A-6');
+  await expect(countOf(page, 'a_faire')).toHaveText('2 cartes sur 2 : limite atteinte'); // la carte est partie : la première colonne est revenue à son nombre
+  //    (b) passage refusé : la carte reste dans la première colonne, qui dépasse sa limite sans confirmation.
+  await col(page, 'terminee').getByRole('button', { name: '+ Ajouter une carte' }).click();
+  await col(page, 'terminee').getByLabel('Titre de la carte').fill('Vers Terminée');
+  await page.keyboard.press('Enter');
+  await expect(confirmDialog(page)).toContainText('Placer quand même la carte « Vers Terminée » ici ?'); // « Terminée » est pleine : la confirmation précède la création
+  await confirmDialog(page).getByRole('button', { name: 'Placer quand même' }).click();
+  await expect(page.getByText(/A-7 a été ajoutée dans « À faire »/)).toBeVisible(); // la méthode refuse « À faire » → « Terminée »
+  await expect(countOf(page, 'a_faire')).toHaveText('3 cartes sur 2 : limite dépassée'); // dépassée sans aucune confirmation
+  await app.close();
+});
+
+test('limite : un type à champ obligatoire passe par la fiche complète, hors du tableau : aucune confirmation, constat écrit', async () => {
+  test.setTimeout(180_000);
+  const s = sandbox();
+  const prepare = async (pg: Page) => {
+    const draft = await api<{ key: string; version: string; definition: MethodDefinition }>(pg, 'methods.createDraft', { from: { key: 'builtin.simple', version: '1.3.0' }, key: 'essai.obligatoire', name: 'Méthode à champ obligatoire' });
+    const def = structuredClone(draft.definition);
+    def.objectTypes.find((t) => t.key === 'action')!.fields.find((f) => f.key === 'responsable')!.required = true;
+    await api(pg, 'methods.updateDraft', { key: draft.key, version: draft.version, definition: def });
+    await api(pg, 'methods.publish', { key: draft.key, version: draft.version });
+  };
+  const { app, page } = await setup(s, 'Projet obligatoire', 2, /Méthode à champ obligatoire/, 'action', prepare, { responsable: 'Alex' });
+  await setLimitUi(page, 'a_faire', 'À faire', '1');
+  await expect(countOf(page, 'a_faire')).toHaveText('2 cartes sur 1 : limite dépassée');
+  await col(page, 'a_faire').getByRole('button', { name: '+ Ajouter une carte' }).click();
+  await col(page, 'a_faire').getByLabel('Titre de la carte').fill('Avec responsable');
+  await page.keyboard.press('Enter');
+  // La fiche complète s'ouvre, titre déjà saisi : aucune confirmation de limite (le geste sort du tableau).
+  await expect(page.getByRole('dialog').getByLabel('Titre')).toHaveValue('Avec responsable');
+  await expect(confirmDialog(page)).toHaveCount(0);
+  await app.close();
+});
+
+test('limite : un tableau libre demande aussi avant de ranger une carte dans une colonne pleine', async () => {
+  test.setTimeout(180_000);
+  const s = sandbox();
+  const { app, page, projectId } = await setup(s, 'Projet libre confirmation', 3, /Tableau libre/, 'carte');
+  await page.getByTestId('kanban-start-columns').click();
+  await expect(page.locator('.kanban-col')).toHaveCount(3);
+  const cols = (await api<{ columns: { id: string; label: string }[] }>(page, 'board.get', { projectId, viewKey: 'kanban' })).columns;
+  const doing = cols.find((c) => c.label === 'En cours')!;
+  const freeCol = (id: string) => page.locator(`.kanban-col[data-column-id="${id}"]`);
+  await freeCol(doing.id).getByTestId('kanban-limit-open').click();
+  await limitDialog(page, 'En cours').locator('#kanban-limit-field').fill('1');
+  await limitDialog(page, 'En cours').getByTestId('kanban-limit-save').click();
+  await dragCardToFreeSpot(page, 'C-1', { column: doing.id, bottom: true });
+  await expect(freeCol(doing.id).locator('.kanban-col-header .count')).toHaveText('1 carte sur 1 : limite atteinte');
+  await dragCardToFreeSpot(page, 'C-2', { column: doing.id, bottom: true });
+  await expect(confirmDialog(page)).toContainText('La colonne « En cours » a déjà atteint sa limite (1 carte sur 1). Placer quand même C-2 ici ?');
+  await confirmDialog(page).getByRole('button', { name: 'Placer quand même' }).click();
+  await expect(freeCol(doing.id).locator('.kanban-col-header .count')).toHaveText('2 cartes sur 1 : limite dépassée');
   await app.close();
 });
 

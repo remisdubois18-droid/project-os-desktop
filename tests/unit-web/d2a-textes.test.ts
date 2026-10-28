@@ -144,6 +144,8 @@ describe('limite de cartes : textes de l’écran', () => {
     expect(M.LIMIT_REMOVE).toBe('Retirer la limite');
     expect(M.LIMIT_CREATE_FIRST).toBe('Créez d’abord une colonne');
     expect(M.alreadyContains(7, 3)).toBe('Cette colonne contient déjà 7 cartes : elle sera signalée comme dépassée.');
+    expect(M.CONFIRM_PLACE).toBe('Placer quand même');
+    expect(M.CONFIRM_CANCEL).toBe('Annuler');
   });
   it('pluriels par `plural` : « 1 affichée », « 2 affichées »', () => {
     expect(M.shownAndLimit(1, 'x')).toBe('1 affichée · x');

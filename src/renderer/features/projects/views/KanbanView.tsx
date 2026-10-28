@@ -9,7 +9,7 @@ import type { Item } from '../../../../core/contracts/entities';
 import type { LabelState } from '../../../../core/contracts/api/labels';
 import type { ViewDef } from '../../../../core/contracts/method';
 import { boardMode } from '../../../../core/domain/board';
-import { limitAnnouncement, reachedByAdding } from '../../../../core/domain/board-limits';
+import { addWouldExceed, limitAnnouncement, reachedByAdding } from '../../../../core/domain/board-limits';
 import { toIsoDate } from '../../../../core/domain/dates';
 import { moduleColumnsFor } from '../../../../core/domain/view-columns';
 import { call, toApiError } from '../../../api/client';
@@ -28,7 +28,7 @@ import { KanbanCard } from './KanbanCard';
 import { KanbanColumnHeader } from './KanbanColumnHeader';
 import { KanbanFilterBar } from './KanbanFilterBar';
 import { KanbanLabelsDialog } from './KanbanLabelsDialog';
-import { KanbanLimitDialog } from './KanbanLimitDialog';
+import { KanbanLimitConfirm, KanbanLimitDialog } from './KanbanLimitDialog';
 import { KanbanColumnsPanel } from './KanbanColumnsPanel';
 import { KanbanModeNote } from './KanbanModeNote';
 import { KanbanQuickAdd } from './KanbanQuickAdd';
@@ -38,6 +38,7 @@ import { EMPTY_FILTER, applyFilter, hiddenCardCount, isFilterActive, labelIdsByI
 import { addedButHidden, leftTheFilter } from './kanban-filter-messages';
 import { LABELS_LIMITED } from './kanban-labels-messages';
 import { useLabelsState } from './use-labels-state';
+import { limitSentenceFor, useLimitGuard } from './use-limit-guard';
 import { buildColumns, useBoardState, type ViewColumn } from './use-board-state';
 
 export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) {
@@ -51,6 +52,8 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const workflow = info.workflow;
   const board = useBoardState(ctx, view.key, info.mode, readOnly);
   const labels = useLabelsState(ctx, readOnly);
+  // Confirmation avant d'ajouter une carte à une colonne déjà à sa limite : une seule fenêtre à la fois, jamais un refus.
+  const guard = useLimitGuard();
   // Carte dont la fenêtre « Étiquettes » est ouverte (rendue ici, au niveau du tableau).
   const [labelsFor, setLabelsFor] = useState<Item | null>(null);
   // Filtre du tableau (D2a) : un état local à l'écran, jamais stocké ni envoyé ; il survit à l'ouverture d'une fiche, se perd en
@@ -68,7 +71,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const [drop, setDrop] = useState<{ state: string; index: number } | null>(null);
   const [live, setLive] = useState('');
   // Fenêtre de commentaire obligatoire ou de justification d'une dérogation : la place du dépôt (rang) y est retenue.
-  const [reason, setReason] = useState<{ kind: 'comment' | 'derogation'; item: Item; to: string; stepLabel: string; target: string; rank: string | null; announce: string | null } | null>(null);
+  const [reason, setReason] = useState<{ kind: 'comment' | 'derogation'; item: Item; to: string; stepLabel: string; target: string; rank: string | null; announce: string | null; limitNote?: string } | null>(null);
   // Carte dont le passage vient d'être refusé par une condition dérogeable : elle porte un bouton « Déroger… ».
   const [refused, setRefused] = useState<{ item: Item; to: string; target: string; rank: string | null; announce: string | null } | null>(null);
   const boardRef = useRef<HTMLDivElement>(null);
@@ -165,7 +168,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const move = async (
     shown: Item,
     to: string,
-    opts: { comment?: string; derogation?: string; rank?: string | null; announce?: string | null } = {},
+    opts: { comment?: string; derogation?: string; rank?: string | null; announce?: string | null; limitOk?: boolean } = {},
   ): Promise<boolean> => {
     // La carte telle qu'elle est maintenant (une fenêtre restée ouverte ne doit pas écrire sur une révision périmée).
     const item = ctx.items.find((i) => i.id === shown.id) ?? shown;
@@ -187,10 +190,14 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
         if (option.derogable) setRefused({ item, to, target, rank, announce });
         return false;
       }
+      // Colonne d'arrivée déjà à sa limite : la phrase s'ajoute à la fenêtre de commentaire (une seule fenêtre) ; sinon une
+      // confirmation précède l'écriture. Un passage que la méthode refuse n'arrive jamais ici : le refus est dit sans parler de la limite.
+      const limitAsk = opts.limitOk ? null : limitSentenceFor(columns.find((c) => c.key === to), item);
       if (option.commentRequired && opts.comment === undefined && !derogating) {
-        setReason({ kind: 'comment', item, to, stepLabel: option.label, target, rank, announce });
+        setReason({ kind: 'comment', item, to, stepLabel: option.label, target, rank, announce, ...(limitAsk ? { limitNote: limitAsk } : {}) });
         return false;
       }
+      if (limitAsk && !(await guard.ask(limitAsk))) return false;
       await call('items.transition', {
         id: item.id,
         rev: item.rev,
@@ -232,6 +239,8 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const place = async (item: Item, to: ViewColumn, rank: string | null, announce: string): Promise<boolean> => {
     if (readOnly || to.provisional) return false;
     try {
+      const limitAsk = limitSentenceFor(to, item);
+      if (limitAsk && !(await guard.ask(limitAsk))) return false;
       await call('board.placeCard', { itemId: item.id, viewKey: view.key, columnId: to.key, ...(rank ? { rank } : {}) });
       toast.success(`${item.ref} → ${to.label}`);
       say(announce, limitNote(to, item.id));
@@ -406,7 +415,11 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
                       onKeyDown={(e) => onCardKey(e, i)}
                       labels={labels.labelsOf(i.id)}
                       onLabels={labels.canAttach || labels.canCreate || labels.canManage ? () => setLabelsFor(i) : undefined}
-                      onDerogate={() => refused && setReason({ kind: 'derogation', item: refused.item, to: refused.to, stepLabel: '', target: refused.target, rank: refused.rank, announce: refused.announce })}
+                      onDerogate={() => {
+                        if (!refused) return;
+                        const limitNote = limitSentenceFor(columns.find((c) => c.key === refused.to), refused.item);
+                        setReason({ kind: 'derogation', item: refused.item, to: refused.to, stepLabel: '', target: refused.target, rank: refused.rank, announce: refused.announce, ...(limitNote ? { limitNote } : {}) });
+                      }}
                     />
                   );
                 })}
@@ -422,6 +435,9 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
                 initialShown={workflow ? shownOf(workflow.initial) : null}
                 {...(free && !col.provisional ? { place: { columnId: col.key, first: col.key === columns[0]!.key } } : {})}
                 readOnly={readOnly}
+                {...(col.limit !== undefined && addWouldExceed(col.cards.length, col.limit, false)
+                  ? { confirmBefore: (title: string) => guard.ask(limitSentenceFor(col, { ref: `la carte « ${title} »` })!) }
+                  : {})}
                 onCreated={(created, placed) => {
                   const hiddenNote = filtering && !matchesFilter(created, filter, filterEnv) ? addedButHidden(created.ref) : null;
                   say(hiddenNote, placed ? limitNote(col, created.id) : null);
@@ -469,17 +485,20 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
             onAnnounce={onLabelsAnnounce}
           />
         )}
+        {guard.pending !== null && <KanbanLimitConfirm sentence={guard.pending} onConfirm={() => guard.answer(true)} onCancel={() => guard.answer(false)} />}
         {reason && (
           <KanbanReason
             kind={reason.kind}
             cardRef={reason.item.ref}
             stepLabel={reason.stepLabel}
             target={reason.target}
+            limitNote={reason.limitNote}
             onCancel={() => setReason(null)}
             onConfirm={(text) =>
               void move(reason.item, reason.to, {
                 rank: reason.rank,
                 announce: reason.announce,
+                limitOk: true,
                 ...(reason.kind === 'derogation' ? { derogation: text } : { comment: text }),
               })
             }
