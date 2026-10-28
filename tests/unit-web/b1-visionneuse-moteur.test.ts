@@ -121,6 +121,30 @@ describe('session d’un document (pdfjs-dist simulé)', () => {
     expect(await pending).toBeNull();
   });
 
+  it('page démesurée : la hauteur du rendu est bornée, une page ordinaire n’est pas touchée', async () => {
+    const canvas = stubDom();
+    const s = new DeckSession();
+    const t = s.begin();
+    await s.open(t, new Uint8Array([1]));
+    await s.render(t, 1, 800);
+    expect([canvas.width, canvas.height]).toEqual([800, 450]);
+    getViewport.mockImplementation(({ scale }: { scale: number }) => ({ width: 10 * scale, height: 100_000 * scale }));
+    await s.render(t, 2, 1600);
+    expect(canvas.width).toBeLessThanOrEqual(1600);
+    expect(canvas.height).toBeLessThanOrEqual(6000);
+    getViewport.mockImplementation(({ scale }: { scale: number }) => ({ width: 960 * scale, height: 540 * scale }));
+    s.close();
+  });
+
+  it('PDF sans aucune page : erreur d’ouverture plutôt qu’un panneau figé', async () => {
+    stubDom();
+    numPages = 0;
+    const s = new DeckSession();
+    const t = s.begin();
+    await expect(s.open(t, new Uint8Array([1]))).rejects.toThrow(/aucune page/i);
+    expect(s.pageCount).toBe(0);
+  });
+
   it('ouverture en échec : l’erreur remonte et rien ne reste ouvert', async () => {
     stubDom();
     failOpen = new Error('PDF invalide');
