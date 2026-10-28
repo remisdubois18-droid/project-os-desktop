@@ -1,6 +1,8 @@
 /**
  * P3a — rappel de bureau au lancement (RC-14/RC-15) : texte (nombres seulement), garde par lancement, réglage du poste
- * (ancien `settings.json` relu sans perte), contrat borné, droits, déclencheur du shell.
+ * (ancien `settings.json` relu sans perte), contrat borné, droits. Adapté par A4 aux cinq nombres du centre de rappels ;
+ * le déclencheur de l'interface est éprouvé par `tests/unit-web/a4-rappels-declencheur.test.ts`, la fréquence et les
+ * réglages par `tests/unit/a4-rappels-notification.test.ts`.
  */
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -10,10 +12,25 @@ import { AppSettingsStore } from '../../src/backend/app/settings';
 import { buildRules } from '../../src/core/access';
 import { API_MODULE_PARAMS } from '../../src/core/contracts/api';
 import { REMINDER_COUNT_MAX, shellParams } from '../../src/core/contracts/api/shell';
-import { DesktopReminders, reminderText, type NotificationPort } from '../../src/main/desktop-reminders';
+import { DesktopReminders, reminderText, type NotificationPort, type ReminderCounts } from '../../src/main/desktop-reminders';
 import { createShellHandlers } from '../../src/main/shell-handlers';
 import { SecretClipboard } from '../../src/main/secret-clipboard';
-import { reminderCounts, runLaunchReminder, UNSUPPORTED_MESSAGE, type LaunchReminderDeps, type ReminderWork } from '../../src/renderer/shell/launch-reminder';
+
+const c = (over: Partial<ReminderCounts> = {}): ReminderCounts => ({ overdue: 0, soon: 0, milestones: 0, meetings: 0, decisions: 0, ...over });
+
+/** Service du poste : réglages et jour en mémoire (fréquence « au lancement », espace unique). */
+const make = (port: NotificationPort, enabled: () => boolean, focusWindow: () => void = () => undefined) =>
+  new DesktopReminders({
+    port,
+    read: () => ({ enabled: enabled(), frequency: 'launch' }),
+    write: () => ({ enabled: enabled(), frequency: 'launch' }),
+    today: () => '2026-10-28',
+    workspaceId: () => 'ws-1',
+    lastDay: () => null,
+    setLastDay: () => undefined,
+    focusWindow,
+    title: 'Project OS',
+  });
 
 function fakePort(supported = true) {
   const shown: { title: string; body: string }[] = [];
@@ -27,11 +44,11 @@ function fakePort(supported = true) {
 
 describe('texte du rappel : nombres seulement', () => {
   it('compose la phrase avec les accords', () => {
-    expect(reminderText(3, 2)).toBe('3 éléments en retard, 2 décisions attendues');
-    expect(reminderText(1, 1)).toBe('1 élément en retard, 1 décision attendue');
-    expect(reminderText(4, 0)).toBe('4 éléments en retard');
-    expect(reminderText(0, 2)).toBe('2 décisions attendues');
-    expect(reminderText(0, 0)).toBeNull();
+    expect(reminderText(c({ overdue: 3, decisions: 2 }))).toBe('3 éléments en retard, 2 décisions attendues');
+    expect(reminderText(c({ overdue: 1, decisions: 1 }))).toBe('1 élément en retard, 1 décision attendue');
+    expect(reminderText(c({ overdue: 4 }))).toBe('4 éléments en retard');
+    expect(reminderText(c({ decisions: 2 }))).toBe('2 décisions attendues');
+    expect(reminderText(c())).toBeNull();
   });
 });
 
@@ -39,44 +56,45 @@ describe('DesktopReminders : une fois par lancement', () => {
   it('émet une seule notification, clic = fenêtre au premier plan', () => {
     const f = fakePort();
     let focused = 0;
-    const r = new DesktopReminders({ port: f.port, enabled: () => true, focusWindow: () => void focused++, title: 'Project OS' });
-    expect(r.notify(2, 1)).toEqual({ shown: true });
-    expect(r.notify(5, 5)).toEqual({ shown: false, reason: 'already' });
+    const r = make(f.port, () => true, () => void focused++);
+    expect(r.notify(c({ overdue: 2, decisions: 1 }))).toEqual({ shown: true });
+    expect(r.notify(c({ overdue: 5, decisions: 5 }))).toEqual({ shown: false, reason: 'already' });
     expect(f.shown).toEqual([{ title: 'Project OS', body: '2 éléments en retard, 1 décision attendue' }]);
     f.clicks[0]!();
     expect(focused).toBe(1);
   });
   it('réglage coupé, rien à signaler, système sans notification : aucune émission, motif dit', () => {
     const off = fakePort();
-    expect(new DesktopReminders({ port: off.port, enabled: () => false, focusWindow: () => undefined, title: 'T' }).notify(1, 1)).toEqual({ shown: false, reason: 'disabled' });
+    expect(make(off.port, () => false).notify(c({ overdue: 1, decisions: 1 }))).toEqual({ shown: false, reason: 'disabled' });
     const none = fakePort();
-    expect(new DesktopReminders({ port: none.port, enabled: () => true, focusWindow: () => undefined, title: 'T' }).notify(0, 0)).toEqual({ shown: false, reason: 'nothing' });
+    expect(make(none.port, () => true).notify(c())).toEqual({ shown: false, reason: 'nothing' });
     const unsupported = fakePort(false);
-    expect(new DesktopReminders({ port: unsupported.port, enabled: () => true, focusWindow: () => undefined, title: 'T' }).notify(1, 0)).toEqual({ shown: false, reason: 'unsupported' });
+    expect(make(unsupported.port, () => true).notify(c({ overdue: 1 }))).toEqual({ shown: false, reason: 'unsupported' });
     expect([off, none, unsupported].flatMap((f) => f.shown)).toEqual([]);
   });
   it('le réglage coupé n’épuise pas la garde ; le réglage est relu à chaque demande', () => {
     const f = fakePort();
     let on = false;
-    const r = new DesktopReminders({ port: f.port, enabled: () => on, focusWindow: () => undefined, title: 'T' });
-    expect(r.notify(1, 0).shown).toBe(false);
+    const r = make(f.port, () => on);
+    expect(r.notify(c({ overdue: 1 })).shown).toBe(false);
     on = true;
-    expect(r.notify(1, 0).shown).toBe(true);
+    expect(r.notify(c({ overdue: 1 })).shown).toBe(true);
   });
 });
 
 describe('contrat shell.notifyDesktop : entiers bornés, aucun texte', () => {
   const schema = shellParams['shell.notifyDesktop'];
-  it('accepte deux entiers dans la borne', () => {
-    expect(schema.safeParse({ overdue: 0, decisions: REMINDER_COUNT_MAX }).success).toBe(true);
+  const ok = { overdue: 1, soon: 0, milestones: 0, meetings: 0, decisions: 1 };
+  it('accepte cinq entiers dans la borne', () => {
+    expect(schema.safeParse({ ...ok, overdue: 0, decisions: REMINDER_COUNT_MAX }).success).toBe(true);
   });
   it('refuse texte, champ en plus, négatif, décimal, dépassement, champ manquant', () => {
     for (const bad of [
-      { overdue: '3', decisions: 1 },
-      { overdue: 1, decisions: 1, text: 'Titre confidentiel' },
-      { overdue: -1, decisions: 0 },
-      { overdue: 1.5, decisions: 0 },
-      { overdue: REMINDER_COUNT_MAX + 1, decisions: 0 },
+      { ...ok, overdue: '3' },
+      { ...ok, text: 'Titre confidentiel' },
+      { ...ok, overdue: -1 },
+      { ...ok, overdue: 1.5 },
+      { ...ok, overdue: REMINDER_COUNT_MAX + 1 },
       { overdue: 1 },
       undefined,
     ]) {
@@ -91,12 +109,12 @@ describe('contrat shell.notifyDesktop : entiers bornés, aucun texte', () => {
   });
   it('le gestionnaire du processus principal appelle le service ; sans service : UNSUPPORTED', async () => {
     const f = fakePort();
-    const reminders = new DesktopReminders({ port: f.port, enabled: () => true, focusWindow: () => undefined, title: 'T' });
+    const reminders = make(f.port, () => true);
     const clip = new SecretClipboard({ readText: () => '', writeText: () => undefined, clear: () => undefined }, { setTimeout: () => 0, clearTimeout: () => undefined });
     const h = createShellHandlers(() => null, () => null, clip, reminders);
-    await expect(Promise.resolve(h['shell.notifyDesktop']!({ overdue: 1, decisions: 0 } as never))).resolves.toEqual({ shown: true });
+    await expect(Promise.resolve(h['shell.notifyDesktop']!(ok as never))).resolves.toEqual({ shown: true });
     const bare = createShellHandlers(() => null, () => null, clip);
-    await expect(Promise.resolve().then(() => bare['shell.notifyDesktop']!({ overdue: 1, decisions: 0 } as never))).rejects.toMatchObject({ code: 'UNSUPPORTED' });
+    await expect(Promise.resolve().then(() => bare['shell.notifyDesktop']!(ok as never))).rejects.toMatchObject({ code: 'UNSUPPORTED' });
   });
 });
 
@@ -117,81 +135,5 @@ describe('réglage « Rappels de bureau » (settings.json du poste)', () => {
     new AppSettingsStore(dir).update((s) => void (s.desktopReminders = false));
     expect(JSON.parse(readFileSync(join(dir, 'settings.json'), 'utf8')).desktopReminders).toBe(false);
     expect(new AppSettingsStore(dir).get().desktopReminders).toBe(false);
-  });
-});
-
-const project = (overdue: number, decisions: number) => ({ overdue: Array(overdue).fill({}), decisions: Array(decisions).fill({}) });
-const work = (...projects: ReminderWork['projects']): ReminderWork => ({ projects });
-/** Même nom que l'erreur de `components/permissions` (le déclencheur la reconnaît par son nom). */
-class SupersededLoadError extends Error {
-  constructor() {
-    super('dépassé');
-    this.name = 'SupersededLoadError';
-  }
-}
-
-describe('déclencheur du shell', () => {
-  it('somme les retards et décisions des projets lus, bornés', () => {
-    expect(reminderCounts(work(project(2, 1), project(1, 0)))).toEqual({ overdue: 3, decisions: 1 });
-    expect(reminderCounts(work(project(REMINDER_COUNT_MAX, 0), project(5, 0))).overdue).toBe(REMINDER_COUNT_MAX);
-    expect(reminderCounts(work())).toEqual({ overdue: 0, decisions: 0 });
-  });
-
-  const deps = (over: Partial<LaunchReminderDeps>) => {
-    const calls: { overdue: number; decisions: number }[] = [];
-    const said: string[] = [];
-    const d: LaunchReminderDeps = {
-      load: async () => work(project(1, 2)),
-      notify: async (c) => {
-        calls.push(c);
-        return { shown: true };
-      },
-      say: (m) => void said.push(m),
-      wait: async () => undefined,
-      alive: () => true,
-      ...over,
-    };
-    return { d, calls, said };
-  };
-
-  it('un retard ou une décision : un appel avec deux entiers', async () => {
-    const { d, calls } = deps({});
-    expect(await runLaunchReminder(d)).toBe('notified');
-    expect(calls).toEqual([{ overdue: 1, decisions: 2 }]);
-  });
-  it('rien à signaler : aucun appel', async () => {
-    const { d, calls } = deps({ load: async () => work(project(0, 0)) });
-    expect(await runLaunchReminder(d)).toBe('nothing');
-    expect(calls).toEqual([]);
-  });
-  it('notification non prise en charge : dit à l’écran', async () => {
-    const { d, said } = deps({ notify: async () => ({ shown: false, reason: 'unsupported' }) });
-    await runLaunchReminder(d);
-    expect(said).toEqual([UNSUPPORTED_MESSAGE]);
-  });
-  it('réglage coupé ou déjà fait : rien à l’écran', async () => {
-    for (const reason of ['disabled', 'already']) {
-      const { d, said } = deps({ notify: async () => ({ shown: false, reason }) });
-      await runLaunchReminder(d);
-      expect(said, reason).toEqual([]);
-    }
-  });
-  it('lecture dépassée par « Mon travail » : une reprise, puis abandon', async () => {
-    let n = 0;
-    const retry = deps({ load: async () => (++n === 1 ? Promise.reject(new SupersededLoadError()) : work(project(1, 0))) });
-    expect(await runLaunchReminder(retry.d)).toBe('notified');
-    expect(retry.calls).toHaveLength(1);
-    const always = deps({ load: () => Promise.reject(new SupersededLoadError()) });
-    expect(await runLaunchReminder(always.d)).toBe('abandoned');
-    expect(always.calls).toEqual([]);
-  });
-  it('lecture impossible, hors application desktop ou espace quitté : aucun effet', async () => {
-    expect(await runLaunchReminder(deps({ load: () => Promise.reject(new Error('x')) }).d)).toBe('abandoned');
-    const off = deps({ notify: () => Promise.reject(new Error('UNSUPPORTED')) });
-    expect(await runLaunchReminder(off.d)).toBe('notified');
-    expect(off.said).toEqual([]);
-    const left = deps({ alive: () => false });
-    expect(await runLaunchReminder(left.d)).toBe('abandoned');
-    expect(left.calls).toEqual([]);
   });
 });

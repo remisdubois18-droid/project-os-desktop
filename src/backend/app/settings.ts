@@ -14,12 +14,16 @@ const SettingsSchema = z.object({
   lastWorkspace: z.string().nullable(),
   /** « Rappels de bureau » (P3a) : réglage de ce poste, jamais synchronisé ; absent d'un ancien fichier = activé. */
   desktopReminders: z.boolean().default(true),
+  /** Fréquence des rappels de bureau (A4 ; `.catch` : une valeur illisible ne fait pas perdre le profil ni les espaces récents) : au lancement de l'application (défaut) ou une fois par jour ; réglage de ce poste. */
+  reminderFrequency: z.enum(['launch', 'daily']).catch('launch'),
+  /** Dernier jour (AAAA-MM-JJ, date locale du poste) où un rappel de bureau a été affiché, par identifiant d'espace (A4) ; jamais synchronisé. */
+  reminderDays: z.record(z.string(), z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).catch({}),
   /** « Dossier des documents » (P4B) : réglage de ce poste, clé = identifiant d'espace, jamais synchronisé ni sauvegardé ; absent = dans l'espace. */
   documentsFolders: z.record(z.string(), z.string()).default({}),
 });
 export type AppSettings = z.infer<typeof SettingsSchema>;
 
-const DEFAULTS: AppSettings = { version: 1, profile: null, recent: [], lastWorkspace: null, desktopReminders: true, documentsFolders: {} };
+const DEFAULTS: AppSettings = { version: 1, profile: null, recent: [], lastWorkspace: null, desktopReminders: true, reminderFrequency: 'launch', reminderDays: {}, documentsFolders: {} };
 export const MAX_RECENT = 10;
 
 export class AppSettingsStore {

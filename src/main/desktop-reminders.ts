@@ -1,10 +1,13 @@
 /**
- * Rappel de bureau au lancement (P3a, RC-14/RC-15) : le moteur de rendu ne fournit que deux entiers bornés ; la phrase
- * est composée ici (nombres seulement, jamais un titre d'objet : écran verrouillé, partage d'écran) et la notification
- * émise par le processus principal, une fois par lancement. Aucune planification, aucun service.
+ * Rappel de bureau (P3a, RC-14/RC-15 ; A4) : le moteur de rendu ne fournit que cinq entiers bornés (ceux du centre de
+ * notifications) ; la phrase est composée ici (nombres seulement, jamais un titre d'objet : écran verrouillé, partage
+ * d'écran) et la notification émise par le processus principal : une fois par lancement (défaut) ou une fois par jour
+ * et par espace, selon le réglage du poste. Aucune planification, aucun service : rien n'est émis application fermée.
  */
 import { appendFileSync } from 'node:fs';
-import type { DesktopReminderSkip } from '../core/contracts/api/shell';
+import type { DesktopReminderSkip, ReminderCounts, ReminderSettings } from '../core/contracts/api/shell';
+
+export type { ReminderCounts, ReminderSettings };
 
 /** Notification déjà créée : afficher, et réagir au clic. */
 export interface ReminderNotification {
@@ -20,40 +23,75 @@ export interface NotificationPort {
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-/** Phrase du rappel ; `null` si rien n'est à signaler. Seuls les deux nombres y entrent. */
-export function reminderText(overdue: number, decisions: number): string | null {
+/** Phrase du rappel, dans l'ordre des groupes du centre ; `null` si rien n'est à signaler. Seuls les nombres y entrent. */
+export function reminderText(c: ReminderCounts): string | null {
   const parts = [
-    ...(overdue > 0 ? [`${plural(overdue, 'élément en retard', 'éléments en retard')}`] : []),
-    ...(decisions > 0 ? [`${plural(decisions, 'décision attendue', 'décisions attendues')}`] : []),
+    ...(c.overdue > 0 ? [plural(c.overdue, 'élément en retard', 'éléments en retard')] : []),
+    ...(c.milestones > 0 ? [plural(c.milestones, 'jalon proche', 'jalons proches')] : []),
+    ...(c.meetings > 0 ? [plural(c.meetings, 'réunion proche', 'réunions proches')] : []),
+    ...(c.soon > 0 ? [plural(c.soon, 'échéance proche', 'échéances proches')] : []),
+    ...(c.decisions > 0 ? [plural(c.decisions, 'décision attendue', 'décisions attendues')] : []),
   ];
   return parts.length > 0 ? parts.join(', ') : null;
 }
 
 export interface DesktopRemindersDeps {
   port: NotificationPort;
-  /** Réglage « Rappels de bureau » du poste, relu à chaque demande. */
-  enabled: () => boolean;
+  /** Réglages du poste (interrupteur, fréquence), relus à chaque demande. */
+  read: () => ReminderSettings;
+  write: (patch: Partial<ReminderSettings>) => ReminderSettings;
+  /** Jour du poste (AAAA-MM-JJ, date locale) : injectable dans les essais. */
+  today: () => string;
+  /** Espace ouvert (`null` : aucun). */
+  workspaceId: () => string | null;
+  /** Dernier jour notifié pour cet espace, et son inscription. */
+  lastDay: (workspaceId: string) => string | null;
+  setLastDay: (workspaceId: string, day: string) => void;
   /** Clic sur la notification : fenêtre au premier plan. */
   focusWindow: () => void;
   title: string;
 }
 
 export class DesktopReminders {
-  /** Garde par lancement : en mémoire du processus, donc ni rechargement de l'interface ni réouverture d'espace n'en émettent un second. */
+  /** Garde « au lancement » : en mémoire du processus, donc ni rechargement de l'interface ni réouverture d'espace n'en émettent un second. */
   private done = false;
 
   constructor(private readonly deps: DesktopRemindersDeps) {}
 
-  notify(overdue: number, decisions: number): { shown: boolean; reason?: DesktopReminderSkip } {
-    if (this.done) return { shown: false, reason: 'already' };
-    if (!this.deps.enabled()) return { shown: false, reason: 'disabled' };
-    const body = reminderText(overdue, decisions);
+  getSettings(): ReminderSettings {
+    return this.deps.read();
+  }
+
+  setSettings(patch: Partial<ReminderSettings>): ReminderSettings {
+    return this.deps.write(patch);
+  }
+
+  notify(counts: ReminderCounts): { shown: boolean; reason?: DesktopReminderSkip } {
+    const settings = this.deps.read();
+    if (!settings.enabled) return { shown: false, reason: 'disabled' };
+    const workspace = this.deps.workspaceId();
+    const day = this.deps.today();
+    // « Au lancement » : une fois par processus. « Une fois par jour » : une fois par jour et par espace. Dans les deux cas
+    // le jour est inscrit à l'émission : passer d'un mode à l'autre ne double pas une notification du même jour.
+    if (settings.frequency === 'daily') {
+      if (workspace === null) return { shown: false, reason: 'nothing' };
+      if (this.deps.lastDay(workspace) === day) return { shown: false, reason: 'already' };
+    } else if (this.done) {
+      return { shown: false, reason: 'already' };
+    }
+    const body = reminderText(counts);
     if (body === null) return { shown: false, reason: 'nothing' };
     if (!this.deps.port.isSupported()) return { shown: false, reason: 'unsupported' };
-    const n = this.deps.port.create({ title: this.deps.title, body });
-    n.onClick(this.deps.focusWindow);
-    n.show();
+    try {
+      const n = this.deps.port.create({ title: this.deps.title, body });
+      n.onClick(this.deps.focusWindow);
+      n.show();
+    } catch {
+      // Le système a refusé l'affichage : rien n'est inscrit, un prochain tour peut réessayer.
+      return { shown: false, reason: 'unsupported' };
+    }
     this.done = true;
+    if (workspace !== null) this.deps.setLastDay(workspace, day);
     return { shown: true };
   }
 }

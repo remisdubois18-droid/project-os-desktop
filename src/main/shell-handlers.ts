@@ -126,7 +126,15 @@ export function createShellHandlers(
     'shell.clearCopiedSecret': async () => ({ cleared: await secretClipboard.clearIfOwned() }),
     'shell.notifyDesktop': (p) => {
       if (!reminders) throw new PosError('UNSUPPORTED', 'Les rappels de bureau ne sont pas disponibles ici.');
-      return reminders.notify(p.overdue, p.decisions);
+      return reminders.notify(p);
+    },
+    'shell.getReminderSettings': () => {
+      if (!reminders) throw new PosError('UNSUPPORTED', 'Les rappels de bureau ne sont pas disponibles ici.');
+      return reminders.getSettings();
+    },
+    'shell.setReminderSettings': (p) => {
+      if (!reminders) throw new PosError('UNSUPPORTED', 'Les rappels de bureau ne sont pas disponibles ici.');
+      return reminders.setSettings({ ...(p.enabled !== undefined ? { enabled: p.enabled } : {}), ...(p.frequency !== undefined ? { frequency: p.frequency } : {}) });
     },
   };
 }
