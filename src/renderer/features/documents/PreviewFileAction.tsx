@@ -14,7 +14,7 @@ function PreviewModal({ documentId, versionId, version, onClose }: { documentId:
   const preview = useQuery(() => call('documents.previewFile', { documentId, versionId }), [documentId, versionId]);
   return (
     <Modal title={`Aperçu du texte — version ${version}`} onClose={onClose} wide footer={<Button onClick={onClose}>Fermer</Button>}>
-      <p className="muted small">Texte seul (fidélité F1) : la mise en forme, les images et les pièces jointes ne sont pas montrées.</p>
+      <p className="muted small">Texte seul : la mise en forme, les images et les pièces jointes ne sont pas montrées. Pour voir le document tel quel, utilisez « Voir ».</p>
       {preview.error && <ErrorBanner error={preview.error} />}
       {!preview.data && !preview.error && <Spinner />}
       {preview.data?.paragraphs[0]?.startsWith(PREVIEW_TRUNCATED_PREFIX) && (

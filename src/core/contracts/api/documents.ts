@@ -637,6 +637,13 @@ export const documentsParams = {
    */
   'documents.previewPdf': z.strictObject({ documentId: idSchema, versionId: idSchema.optional() }),
   /**
+   * Visionneuse de l'onglet Documents (B1-VISIONNEUSE-DOCUMENTS ; UC-26, UC-27, UC-30 ; D-59) : octets à afficher d'une
+   * version (PDF ou image tels quels ; texte, classeur, présentation ou dessin convertis en PDF par le convertisseur
+   * facultatif), en base64 dans le résultat (la fenêtre n'a pas accès aux fichiers). Dernière version par défaut. Lecture
+   * seule : rien n'est écrit, aucun cache ; non captée.
+   */
+  'documents.viewVersion': z.strictObject({ documentId: idSchema, versionId: idSchema.optional() }),
+  /**
    * Export en XML de projet (MSPDI) d'une version de planning importée comme pièce (`.mpx`, ou XML de projet en `.xml` ;
    * mission 4 de L, FMT-6) : écrit par Project OS sans convertisseur, à partir de la lecture unique de l'import (R) ;
    * fichier dérivé hors de l'espace, jamais une nouvelle version ; un fichier existant n'est remplacé que si la personne l'a confirmé dans la fenêtre d'enregistrement (`overwrite`, venu de `shell.chooseSaveTarget` ; décision R-41, aide commune `export-target.ts`), jamais dans le dossier de l'espace ; dossier de destination absent : refus. Planning
@@ -870,6 +877,11 @@ export interface DocumentsResults {
   'documents.exportPdf': { path: string; sha256: string; size: number; version: number; converter: string; replaced: boolean };
   'documents.exportOfficeFile': { path: string; sha256: string; size: number; version: number; converter: string | null; replaced: boolean; warnings?: string[] };
   'documents.previewPdf': { path: string; version: number; converter: string };
+  /**
+   * `kind` : genre contrôlé sur les octets ; `imageType` : type d'image (genre « image ») ; `converted` : les octets sont le
+   * PDF produit par `converter` (« LibreOffice x.y ») ; `notes` : notes de l'orateur par diapositive (`.pptx` seulement).
+   */
+  'documents.viewVersion': { fileName: string; version: number; kind: 'pdf' | 'image'; imageType?: 'image/png' | 'image/jpeg' | 'image/gif' | 'image/webp'; converted: boolean; converter?: string; dataBase64: string; notes?: Array<string | null> };
   /** Fichier écrit, empreinte, taille, numéro de la version exportée ; nombre de tâches et de ressources écrites. */
   'documents.exportProjectXml': { path: string; sha256: string; size: number; version: number; tasks: number; resources: number; replaced: boolean };
   'documents.exportPlanningPdf': { path: string; sha256: string; size: number; version: number; tasks: number; resources: number; replaced: boolean };
