@@ -76,6 +76,8 @@ Preuve : essais rouges puis verts, sorties citées (avec le nombre d'essais **ig
 
 2026-10-28 — Fiche écrite par le rédacteur de fiches du workflow d'ORCH (vague 47, brouillon) d'après D-59, le plan global §2 axe B et l'inventaire des fonctions ; constats relus dans le code sur `2d32897f8db4849174558a03aa444fc4c15cb3ed` (`claude/scr-integration`). Aucun essai exécuté, aucune construction, aucun commit de code.
 
+2026-10-28 — Session de construction (départ `62bb93b738afd8c5be27434770aa17503cac5b49`, `claude/b1-visionneuse-documents`). Étape 0 : base relevée avant tout changement, LibreOffice 24.2.7 (Writer, Calc, Impress, Draw) présent ; vitest `meetings-slide-deck` + `slide-page` 8 exécutés / 0 ignoré ; e2e `meetings-slides` (2), `meetings-slide-page` (1), `meetings-public-screen` (2), `documents-pdf` (1) : 6 exécutés / 0 ignoré, tous verts. Recherche dans les 310 références (`git grep` de `DocumentViewer|PdfViewer|ImageViewer|viewVersion`) : aucun résultat. Étape 1 : essais rouges constatés (module `view-formats` absent ; 3 échecs de droits), puis verts ; contrat, catalogue, non captée, journal des contrats ; gestionnaire provisoire (le typage l'exige), remplacé à l'étape 2.
+
 ## Demandes au coordinateur
 
 Préparées avant le lancement par le rédacteur (moment A) ; la session de construction ajoute les siennes sous le numéro suivant.
