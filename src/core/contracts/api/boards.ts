@@ -1,0 +1,109 @@
+/**
+ * CONTRAT DE MODULE « boards » — responsable : chantier D1B (colonnes du tableau Kanban, UC-16, UC-37, UC-42).
+ * Les méthodes de ce module sont préfixées par `board.`. Seul le responsable du module modifie ce fichier.
+ *
+ * Principes :
+ * - un tableau = (projet, clé de la vue Kanban) ; son mode est lu dans la méthode (`boardMode`), jamais choisi : **fixe**
+ *   (les types de la vue partagent un flux : les colonnes sont ses étapes, seul l'affichage se règle) ou **libre** (aucun
+ *   type n'a de flux : la personne construit ses colonnes) ;
+ * - trois tables répliquées de portée projet : `board_columns` (colonnes libres), `board_placements` (colonne d'une carte
+ *   d'un tableau libre), `board_display` (réglage d'affichage d'une étape de la méthode). `Item` et `items.*` ne changent
+ *   pas ; la méthode n'est jamais modifiée (aucune version, aucun brouillon) ;
+ * - toutes les écritures posent une **valeur absolue** (rang, colonne, nom, masquage) : le rejeu est identique sur tous les
+ *   postes. Le service valide la forme d'un rang, il ne le calcule jamais ;
+ * - `board.removeColumn` reçoit la colonne d'arrivée **et** la liste des cartes à ranger : rien n'est calculé d'après l'état du
+ *   poste qui rejoue.
+ */
+import { z } from 'zod';
+import { BOARD_CREATE_MAX, BOARD_LABEL_MAX, BOARD_REMOVE_MAX_CARDS } from '../../domain/board';
+import { idSchema, type ModuleApi } from './common';
+
+export type BoardApiMode = 'fixed' | 'free';
+
+/** Colonne libre d'un tableau libre. */
+export interface BoardColumnRecord {
+  id: string;
+  label: string;
+  rank: string;
+}
+
+/** Colonne d'une carte d'un tableau libre (absence de ligne : première colonne). */
+export interface BoardPlacementRecord {
+  itemId: string;
+  columnId: string;
+}
+
+/** Réglage d'affichage d'une étape de la méthode, pour ce projet. `null` : valeur de la méthode. */
+export interface BoardDisplayRecord {
+  stateKey: string;
+  label: string | null;
+  hidden: boolean;
+  rank: string | null;
+  mergedInto: string | null;
+}
+
+/** État à jour d'un tableau : seules les données de son mode sont rendues (les réglages de l'autre mode restent stockés, ignorés). */
+export interface BoardState {
+  projectId: string;
+  viewKey: string;
+  mode: BoardApiMode;
+  columns: BoardColumnRecord[];
+  placements: BoardPlacementRecord[];
+  display: BoardDisplayRecord[];
+}
+
+const viewKey = z.string().min(1).max(100);
+const stateKey = z.string().min(1).max(100);
+/** Forme d'un rang (celle de `rank.ts`) : 1 à 128 chiffres ou lettres non accentuées. */
+const rank = z.string().regex(/^[0-9A-Za-z]{1,128}$/, 'La place doit compter de 1 à 128 chiffres ou lettres non accentuées.');
+const label = z.string().trim().min(1, 'Le nom de la colonne est obligatoire.').max(BOARD_LABEL_MAX, `Le nom d’une colonne tient en ${BOARD_LABEL_MAX} signes au plus.`);
+/** Nom d'affichage d'une étape : vide ou blanc = nom de la méthode. */
+const displayLabel = z.string().trim().max(BOARD_LABEL_MAX, `Le nom d’une colonne tient en ${BOARD_LABEL_MAX} signes au plus.`).nullable();
+
+export const boardParams = {
+  'board.get': z.strictObject({ projectId: idSchema, viewKey }),
+  'board.createColumn': z.strictObject({ projectId: idSchema, viewKey, label, rank }),
+  'board.createColumns': z.strictObject({
+    projectId: idSchema,
+    viewKey,
+    columns: z.array(z.strictObject({ label, rank })).min(1, 'Aucune colonne à ajouter.').max(BOARD_CREATE_MAX, `On ne crée pas plus de ${BOARD_CREATE_MAX} colonnes à la fois.`),
+  }),
+  'board.updateColumn': z
+    .strictObject({ projectId: idSchema, id: idSchema, label: label.optional(), rank: rank.optional() })
+    .refine((p) => p.label !== undefined || p.rank !== undefined, 'Rien à changer : donnez un nom ou une place.'),
+  'board.removeColumn': z.strictObject({
+    projectId: idSchema,
+    viewKey,
+    id: idSchema,
+    /** Où vont les cartes de la colonne retirée ; absent : la colonne doit être vide. */
+    destinationId: idSchema.optional(),
+    /** Les cartes de la colonne, telles que l'écran les a affichées (comparées à l'état réel à l'origine). */
+    cardIds: z.array(idSchema).max(BOARD_REMOVE_MAX_CARDS, `La colonne contient plus de ${BOARD_REMOVE_MAX_CARDS} cartes : déplacez-en d’abord une partie.`),
+  }),
+  'board.placeCard': z.strictObject({ itemId: idSchema, viewKey, columnId: idSchema, rank: rank.optional() }),
+  'board.setDisplay': z
+    .strictObject({
+      projectId: idSchema,
+      viewKey,
+      stateKey,
+      label: displayLabel.optional(),
+      hidden: z.boolean().optional(),
+      rank: rank.nullable().optional(),
+      mergedInto: stateKey.nullable().optional(),
+    })
+    .refine((p) => p.label !== undefined || p.hidden !== undefined || p.rank !== undefined || p.mergedInto !== undefined, 'Rien à changer.'),
+  'board.resetDisplay': z.strictObject({ projectId: idSchema, viewKey }),
+};
+
+export interface BoardResults {
+  'board.get': BoardState;
+  'board.createColumn': BoardState;
+  'board.createColumns': BoardState;
+  'board.updateColumn': BoardState;
+  'board.removeColumn': BoardState;
+  'board.placeCard': BoardState;
+  'board.setDisplay': BoardState;
+  'board.resetDisplay': BoardState;
+}
+
+export type BoardApi = ModuleApi<typeof boardParams, BoardResults>;
