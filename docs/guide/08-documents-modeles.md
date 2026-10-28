@@ -45,9 +45,9 @@ Excel, PowerPoint, texte…) :
   avant d’être rangés (en `.docx`, `.xlsx`, `.pptx`) ; sans LibreOffice, l’ajout est refusé avec une explication et rien
   n’est créé. Ce parcours n’a été essayé qu’avec un convertisseur simulé (et un LibreOffice réel sur un fichier moderne
   renommé), jamais avec un vrai ancien fichier de Microsoft Office.
-- Un fichier **programme ou script** (`.exe`, `.bat`, `.cmd`, `.ps1`, `.js`, `.lnk`, `.sh`, `.app`…) est refusé par la
-  fenêtre : l’ouvrir le lancerait. C’est une **garde de la fenêtre seulement** : l’assistant « Importer des documents… » et
-  l’interface de programmation acceptent encore ces fichiers (une garde côté service est demandée).
+- Un fichier **programme ou script** (`.exe`, `.bat`, `.cmd`, `.ps1`, `.js`, `.lnk`, `.sh`, `.app`…) est **refusé à l’ajout**,
+  par la fenêtre comme par l’assistant « Importer des documents… » et par l’interface de programmation : l’ouvrir le
+  lancerait. Il n’est jamais ouvert non plus par l’application.
 - Un fichier absent, un dossier ou un projet archivé donnent un message clair ; la fenêtre reste ouverte avec votre saisie
   et rien n’est créé. Un double clic ne crée qu’un document.
 - L’assistant **Importer des documents…** de l’onglet **Imports** est lui aussi disponible pour les méthodes fournies (il

@@ -74,7 +74,7 @@ describe('bloc « Commentaires »', () => {
   });
   it('confirmation sur place avant de supprimer, avec la phrase sur le Journal ; modification sur place', () => {
     const del = render(model({ confirming: 'c1' }));
-    expect(plain(del)).toContain('Supprimer ce commentaire ? Il disparaîtra de la carte ; le Journal garde une trace de ce qui a été supprimé, avec le texte.');
+    expect(plain(del)).toContain('Supprimer ce commentaire ? Il disparaîtra de la carte, mais son texte reste lisible dans le Journal, dans les sauvegardes déjà faites et dans l’historique d’échange entre les postes.');
     expect(del).toContain('data-testid="comment-delete-confirm"');
     const edit = render(model({ editing: { id: 'c1', text: 'Nouveau' } }));
     expect(edit).toMatch(/<label[^>]*>Modifier votre commentaire<\/label>/);

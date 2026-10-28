@@ -1,5 +1,7 @@
 # Chantiers parallèles
 
+> **Reprise (état au 2026-10-28)** : l'arrêt général décrit plus bas a été levé depuis (le propriétaire a demandé de continuer le travail, puis a redéfini l'application le 2026-10-28 : `docs/DECISIONS.md` D-59). La vague 47 (D-60) a lancé puis clos, avec preuve d'intégration sur Linux, dix-sept chantiers ; l'état courant est dans `TABLEAU_DE_BORD.md` (le paragraphe « Mise à jour » le plus récent fait foi) et le registre `controle/REGISTRE_RESPONSABILITES.md`. Fiches de la vague 47 : `F0-CONC-PARTAGE`, `A1-MENU-SIMPLE`, `A2-METHODES-DOCUMENT`, `A4-CORBEILLE-RAPPELS`, `B1-VISIONNEUSE-DOCUMENTS`, `B2-MODELES-CHAMPS`, `B3-REPRISE-DONNEES`, `C1-COMPTE-RENDU-CHOIX`, `C2-TRANSCRIPTION-CHEMIN-COURT`, `D1A-KANBAN-ORDRE`, `D1B-KANBAN-COLONNES`, `D2A-KANBAN-ETIQUETTES-FILTRES`, `D2B-KANBAN-COMMENTAIRES-PIECES`, `E1-METHODE-GUIDEE`, `SEC-REPLAY-IDENTIFIANTS`, `SEC-REPLAY-NOYAU`, `SEC-OUVERTURE-PROGRAMMES`, puis les corrections de l'audit croisé `CORR-AUDIT-47-DONNEES-SECURITE` et `CORR-AUDIT-47-KANBAN-ASSISTANT`.
+
 > **ARRÊT GÉNÉRAL du 2026-10-25 (vers 08:00Z)**, demandé par le propriétaire, mot pour mot : « Stop tout les chantier j'aurai pas les
 > moyens de finir l'applicztion ». Les 8 sessions (CF, SD, UC08, AP, SEC, STU, SAV, PIL) ont reçu l'ordre de commiter leur travail en
 > cours (« PAUSE (non livré) »), d'écrire une note de reprise en tête de leur fiche, de pousser et de s'arrêter. Les points de

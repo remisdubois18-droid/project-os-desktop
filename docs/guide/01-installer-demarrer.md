@@ -181,7 +181,8 @@ compte ; sinon le dialogue le dit.
 2. Choisissez une méthode (**Méthode simple** est présélectionnée). Le contenu de chaque méthode est résumé (types d’éléments, phases). Méthodes fournies :
    - **Méthode simple** : actions, décisions, réunions, sans phase imposée ;
    - **Méthode par phases** : phases Cadrage → Réalisation → Clôture, livrables et jalons ;
-   - **Méthode vierge** : aucune phase imposée, à compléter.
+   - **Méthode vierge** : aucune phase imposée, à compléter ;
+   - **Tableau libre** : un tableau Kanban dont vous créez vous-même les colonnes, sans étapes imposées.
 
    Ces méthodes sont des points de départ, pas des règles : vous pouvez les copier et les modifier (chapitre 3).
 
@@ -192,7 +193,7 @@ compte ; sinon le dialogue le dit.
    responsable, dates), affichés directement ; **Paramètres avancés** ne garde que le **Code du projet** et la
    **Version de la méthode**.
 5. **Créer le projet**. Le projet s’ouvre sur son **Tableau de bord** ; un badge rappelle la méthode et sa version (par
-   exemple « Méthode simple · v1.3.0 »). Le projet reste sur cette version tant que vous n’acceptez pas une migration.
+   exemple « Méthode simple · v1.6.0 »). Le projet reste sur cette version tant que vous n’acceptez pas une migration.
    Tant que le projet est vide, le tableau de bord propose **Commencez par** : ajouter un premier élément, planifier
    une réunion, compléter la fiche du projet.
 

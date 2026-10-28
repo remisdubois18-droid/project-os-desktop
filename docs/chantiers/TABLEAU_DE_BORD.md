@@ -1,10 +1,10 @@
 # Tableau de bord d'orchestration — séance et compte rendu
 
-Tenu par la session ORCH (`session_0135WLGnCEnWVgubsVypGtC6`, branche `claude/orchestration-base`). Date : 2026-10-25.
+Tenu par la session ORCH (`session_0135WLGnCEnWVgubsVypGtC6`, branche `claude/orchestration-base`). Créé le 2026-10-25 ; mis à jour jusqu'au 2026-10-28 : **le paragraphe « Mise à jour » le plus récent, en fin de fichier, fait foi** ; le reste est l'historique.
 Règle du propriétaire : **un chantier ou une action = une session séparée** ; ORCH ne garde que ce tableau et n'exécute aucun chantier.
 Source : `docs/revue/ESSAI_SEANCE_CR_2026-10-25.md` (résultat vérifié), `RECADRAGE_2026-10-25.md` (RC-20 à RC-24).
 
-**Aucune session de chantier n'est lancée** : attente de la validation de ce tableau et des décisions D1 à D4 par le propriétaire.
+**État au 2026-10-25 (historique)** : aucune session de chantier n'était lancée, dans l'attente de la validation de ce tableau et des décisions D1 à D4 par le propriétaire. L'état courant (vague 47 : dix-sept chantiers clos, deux corrections d'audit lancées) est dans les paragraphes « Mise à jour » en fin de fichier.
 
 ## Contexte vérifié (2026-10-25)
 

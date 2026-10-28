@@ -259,8 +259,9 @@ publié est perdu quand on ferme la fiche. L’ordre du fil suit l’horloge de 
 **Pièces jointes.** **Ajouter un fichier…** copie le fichier choisi dans le dossier de l’espace (l’original n’est pas touché) :
 **128 Mo au plus** par fichier, **20 fichiers au plus** par carte. **Ouvrir** lance le fichier dans le programme de votre poste ;
 **Retirer** (avec confirmation sur place) l’enlève de la carte et des autres postes, avec une trace dans l’historique, mais **ne
-supprime pas l’octet** tout de suite : le contenu reste dans le stockage de l’espace et du point de synchronisation jusqu’à leur
-nettoyage périodique. **Un programme n’est jamais ajouté ni ouvert** (fichiers .exe, .bat, scripts,
+supprime pas l’octet** : le contenu reste dans le stockage de chaque poste, **sans nettoyage automatique** ; le point de
+synchronisation, lui, le balaie après un délai (168 heures par défaut) quand plus rien ne s’y rapporte. Une personne seule qui
+retire un fichier sensible doit donc savoir que son contenu reste dans le dossier de l’espace de ce poste. **Un programme n’est jamais ajouté ni ouvert** (fichiers .exe, .bat, scripts,
 raccourcis…). Mais un fichier **à macros** (.docm, .xlsm, .pptm) joint par un autre membre **s’ouvre sans l’avertissement** que
 l’application donne pour une version de document : « jamais un programme ouvert » ne dit pas « pièce inoffensive ». Une réunion et
 un document n’ont pas de pièces jointes de carte : la réunion garde les siennes dans l’onglet « Tenue », le document ses versions

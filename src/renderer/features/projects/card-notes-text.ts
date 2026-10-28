@@ -28,7 +28,7 @@ export const commentAuthorLine = (author: string, date: string): string => `${au
 export const editedOn = (date: string): string => `modifié le ${date}`;
 export const deletedLine = (name: string, date: string): string => `Commentaire supprimé par ${name} le ${date}.`;
 
-export const COMMENT_DELETE_ASK = 'Supprimer ce commentaire ? Il disparaîtra de la carte ; le Journal garde une trace de ce qui a été supprimé, avec le texte.';
+export const COMMENT_DELETE_ASK = 'Supprimer ce commentaire ? Il disparaîtra de la carte, mais son texte reste lisible dans le Journal, dans les sauvegardes déjà faites et dans l’historique d’échange entre les postes.';
 export const COMMENT_DELETE_CONFIRM = 'Supprimer le commentaire';
 
 export const COMMENTS_CARD_DELETED = 'Carte supprimée : ses commentaires sont en lecture seule.';
