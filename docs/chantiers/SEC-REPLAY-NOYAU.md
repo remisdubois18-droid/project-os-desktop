@@ -35,6 +35,11 @@ Preuve : essais rouges puis verts, sorties citées ; `npm run typecheck` des deu
 ## Journal
 
 2026-10-28 — Fiche écrite par ORCH d'après la demande 1 et la demande 2 de `SEC-REPLAY-IDENTIFIANTS`.
+2026-10-28 — Départ vérifié : tête `49b7deef4c0071d7525a18e95a0c094dc9b26bdf` (contient la fusion `1de9bf9` de sec-replay-identifiants).
+2026-10-28 — Essais rouges `tests/integration/sec-replay-noyau-identifiants.test.ts` écrits avant le correctif : 12 rouges sur 13 (9 `items.create` hostiles acceptés et appliqués : état `applied`, 2 `checklist.add`, et `meetings.removeAttachment` rejoué sur une ligne déjà empoisonnée : **le fichier hors de l'espace est supprimé**, constaté).
+2026-10-28 — Correctif : `newEntityId()` refuse au rejeu (`VALIDATION`, rien appliqué) un identifiant sans forme `UUID_PATTERN` ; `removeAttachment` refuse (`VALIDATION`) un chemin hors de `files/meetings/<réunion>/` ou une réunion à identifiant non conforme. Essais : 13/13 verts.
+2026-10-28 — Preuves : typecheck node+web, lint:boundaries verts ; 137 fichiers d'essais ciblés verts hors `documents-one` (4 échecs préexistants constatés aussi sans correctif) ; e2e deux passes.
+2026-10-28 — Audit : `newEntityId()` (communications, ui, checklists, recordings/shares, meetings, access, imports) passe par le garde ; les autres `newId()` (session.record, recordings, providers, extensions, sync) sont des identifiants locaux non imposés au rejeu. Aucune fixture existante adaptée (aucun essai existant rouge).
 
 ## Demandes au coordinateur
 
@@ -42,7 +47,13 @@ Preuve : essais rouges puis verts, sorties citées ; `npm run typecheck` des deu
 
 ## Limites
 
-(à remplir)
+- `syncOperationSchema.createdIds` **non borné** (décision d'étude) : le garde du cœur refuse déjà l'opération au point (qui la rejoue) avant qu'elle soit appliquée ; resserrer le schéma ferait échouer la lecture de tout journal contenant déjà une opération à identifiant d'une autre forme (blocage silencieux d'un `pull`). Non mesuré sur un journal réel ; si ORCH le souhaite, traitement à part (tolérance de lecture + refus en écriture).
+- Le point refuse par le rejeu : un point qui ne rejouerait pas une méthode (sans module correspondant) n'est pas couvert par ce garde.
+- Lignes empoisonnées : seule la suppression de pièce jointe est bornée ; aucun nettoyage ni migration des lignes existantes (hors mission).
+- Seuls `items.create`, `checklist.add` et `meetings.removeAttachment` ont un essai forgé ; les autres appelants de `newEntityId()` relèvent du même garde, non forgés un à un.
+- `tests/integration/documents-one.test.ts` : 4 échecs **préexistants** (lecteur OneNote facultatif absent), identiques sans mon correctif.
+- e2e (`node scripts/build.mjs` puis `run-e2e.mjs`, deux passes) : tous les `sync*.spec.ts` et `documents*.spec.ts` verts sauf `documents-one.spec.ts` (échec aux deux passes, message « lecteur OneNote facultatif absent » : composant non préparé dans ce conteneur ; non comparé à une base sans mon correctif, cause lisible sans rapport avec les identifiants).
+- Statut : « intégré (Linux), postes simulés » pour le garde, sous réserve de ces deux échecs de composant absent.
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 
