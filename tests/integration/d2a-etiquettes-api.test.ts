@@ -304,6 +304,12 @@ describe('droits en équipe (f)', () => {
       await app.call('access.selectAccount', { accountId: id });
       const e = await rejected(app.call('label.get', { projectId: alpha.id }), 'FORBIDDEN');
       expect(JSON.stringify(e)).not.toMatch(/Secret/);
+      // toute écriture d'étiquette est refusée par défaut à un compte à lecture partielle (liste fermée de `partial-write.ts`)
+      await rejected(create(app, alpha.id, 'Interdite'), 'FORBIDDEN');
+      await rejected(app.call('label.attach', { itemId: a1.id, labelId: secret }), 'FORBIDDEN');
+      await rejected(app.call('label.detach', { itemId: a1.id, labelId: secret }), 'FORBIDDEN');
+      await rejected(app.call('label.update', { projectId: alpha.id, id: secret, name: 'Non' }), 'FORBIDDEN');
+      await rejected(app.call('label.remove', { projectId: alpha.id, id: secret }), 'FORBIDDEN');
       const history = await app.call('history.list', { projectId: alpha.id, limit: 300 }).catch(() => []);
       for (const ev of history.filter((x) => x.entityKind === 'label')) expect(ev.entityId).not.toBe(alpha.id);
     }
@@ -364,6 +370,10 @@ describe('Journal (g)', () => {
     for (const e of events) expect(journalActionText(e.action, e.entityKind), e.action).not.toMatch(/label\./);
     // historique du projet et de la carte lisibles
     expect((await app.call('history.list', { entityId: a1.id })).some((e) => e.entityKind === 'label')).toBe(true);
+    // « dernière activité » du portefeuille : la phrase en français, jamais l'action brute
+    await create(app, alpha.id, 'Dernière', 'rose');
+    const row = (await app.call('portfolio.overview', { today: new Date().toISOString().slice(0, 10) })).rows.find((r) => r.projectId === alpha.id)!;
+    expect(row.lastActivity?.summary).toBe('Étiquette « Dernière » (Rose) créée');
   });
   it('le genre « label » s’écrit « Étiquette » (jamais le mot brut) dans le Journal de l’espace, son filtre et la dernière activité', async () => {
     const { readFileSync } = await import('node:fs');
