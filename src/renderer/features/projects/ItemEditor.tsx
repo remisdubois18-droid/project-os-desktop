@@ -22,6 +22,7 @@ import { callIfAllowed, permissionFor, type Permission } from '../../components/
 import { plural } from '../../components/text';
 import { FIELDS_HELP_TITLE, FieldsHelpModal, fieldsHelpApplies } from './fields-help';
 import { CHECKLIST_MAX_ENTRIES, CHECKLIST_TEXT_MAX, type Checklist } from '../../../core/contracts/api/checklists';
+import { CardComments } from './CardComments';
 
 export type EditorTarget = { mode: 'create'; typeKey: string; preset?: { title?: string; fields?: Record<string, unknown> } } | { mode: 'edit'; itemId: string };
 
@@ -436,6 +437,7 @@ export function ItemEditor({
             )}
             {type.traits.includes('meeting') && <HeldParticipants meetingId={item.id} projectId={projectId} />}
             {type.traits.includes('action') && <ChecklistBlock itemId={item.id} projectId={projectId} deleted={!!item.deletedAt} />}
+            <CardComments itemId={item.id} projectId={projectId} deleted={!!item.deletedAt} />
             <section>
               <h3>Provenance</h3>
               <p className="small">
