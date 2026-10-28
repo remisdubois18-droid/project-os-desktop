@@ -13,3 +13,17 @@
 .wizard-add { background: var(--surface-2); }
 .wizard-recap { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
 .wizard-reason { margin: 0; color: var(--danger); font-weight: 560; }
+
+/* Essai « Essayer ma méthode » (E1-METHODE-GUIDEE) — classes préfixées « trial- ». */
+.trial { display: grid; gap: 10px; min-width: 0; }
+.trial h4, .trial h5 { margin: 4px 0; }
+.trial-add { border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 12px 10px; background: var(--surface-2); }
+.trial-add-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px 12px; }
+.trial-columns { display: flex; gap: 10px; align-items: flex-start; overflow-x: auto; padding-bottom: 6px; }
+.trial-column { min-width: 210px; max-width: 260px; background: var(--surface-2); border-radius: var(--radius); padding: 6px 8px; display: grid; gap: 6px; align-content: start; }
+.trial-board > .trial-card { max-width: 360px; }
+.trial-card input, .trial-card select { max-width: 100%; box-sizing: border-box; }
+.trial-card { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; display: grid; gap: 4px; }
+.trial-options { display: flex; flex-wrap: wrap; gap: 4px; }
+.trial-passages { display: grid; gap: 4px; }
+.trial-refusal ul { margin: 0; padding-left: 18px; }

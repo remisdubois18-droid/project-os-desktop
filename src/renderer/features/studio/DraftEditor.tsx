@@ -20,6 +20,10 @@ import { useToast } from '../../components/toast';
 import { NavigationContext } from '../../shell/navigation';
 import { projectLayoutType, withProjectFields, withProjectForm } from '../../../core/studio/form-layout';
 import { FieldsEditor } from './FieldsEditor';
+import { isAllowed } from '../../components/permissions';
+import { ABANDON_LABEL, abandonConfirm, needsTrialReminder, NO_TRIAL_REMINDER, PUBLISH_PARTS, publishErrorMessage, TRY_FIRST_LABEL, TRY_LABEL, triedMark } from './mots-methodes';
+import { SIMULATION_TRIAL_LINK } from './trial-view';
+import { TrialPanel } from './TrialPanel';
 import { FormLayoutEditor } from './FormLayoutEditor';
 import { ModulesEditor } from './ModulesEditor';
 import { FindingsList, Sandbox } from './SimulationPanel';
@@ -116,7 +120,7 @@ export function IssuesList({ issues, onNavigate }: { issues: Issue[]; onNavigate
   );
 }
 
-function PublishDialog({
+export function PublishDialog({
   def,
   issues,
   report,
@@ -124,8 +128,10 @@ function PublishDialog({
   impactError,
   busy,
   error,
+  reminder,
   onCancel,
   onConfirm,
+  onTryFirst,
 }: {
   def: MethodDefinition;
   issues: Issue[];
@@ -134,8 +140,12 @@ function PublishDialog({
   report: SimulationReport | null;
   busy: boolean;
   error: ApiError | null;
+  /** La définition à publier n'est pas celle de la dernière définition essayée : rappel, jamais bloquant. */
+  reminder: boolean;
   onCancel: () => void;
   onConfirm: () => void;
+  /** Ferme ce dialogue puis ouvre l'essai. */
+  onTryFirst: () => void;
 }) {
   const [acknowledged, setAcknowledged] = useState(false);
   const [docsAcknowledged, setDocsAcknowledged] = useState(false);
@@ -160,9 +170,18 @@ function PublishDialog({
     >
       <ErrorBanner error={error} />
       <div className="banner banner-warning">
-        La publication est <strong>irréversible</strong> : la version {def.version} ne pourra plus être modifiée. Les projets existants restent sur
-        leur version ; les nouveaux projets pourront choisir celle-ci. Pour faire évoluer la méthode, créez ensuite une nouvelle version.
+        {PUBLISH_PARTS.before}
+        <strong>{PUBLISH_PARTS.strong}</strong>
+        {PUBLISH_PARTS.after}
       </div>
+      {reminder && (
+        <div className="banner banner-info" role="status" data-testid="trial-reminder">
+          <p>{NO_TRIAL_REMINDER}</p>
+          <Button size="sm" onClick={onTryFirst}>
+            {TRY_FIRST_LABEL}
+          </Button>
+        </div>
+      )}
       {blocked ? (
         <div className="banner banner-error" role="alert">
           <strong>Publication impossible : {issues.length} erreur(s) de validation à corriger.</strong>
@@ -229,6 +248,11 @@ export function DraftEditor({
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
   const [publishing, setPublishing] = useState(false);
+  // Essai à l'écran (UC-12) : fenêtre ouverte, et marque de la dernière définition ouverte dans l'essai (rappel avant publication).
+  const [trying, setTrying] = useState(false);
+  const [tried, setTried] = useState<string | null>(null);
+  // « Abandonner ce brouillon » écrit : offert à qui a le droit d'écrire un brouillon (lecture sans trace) ; « Essayer » ne demande que la lecture.
+  const canAbandon = useQuery(() => isAllowed('methods.deleteDraft'), [], (n) => n.some((x) => x.entityKind.startsWith('access'))).data === true;
   const pendingFocus = useRef<string[] | null>(null);
   // Brouillon modifié : définition affichée différente de la dernière enregistrée. Seul critère de la confirmation de
   // sortie, pour « Retour au catalogue » comme pour la garde de sortie.
@@ -404,7 +428,9 @@ export function DraftEditor({
       setPublishing(false);
       onPublished(r);
     } catch (e) {
-      setError(toApiError(e));
+      const err = toApiError(e);
+      err.message = publishErrorMessage(err);
+      setError(err);
     } finally {
       setBusy(false);
     }
@@ -429,6 +455,30 @@ export function DraftEditor({
       (r) => setImpact(r),
       (e) => setImpactError(toApiError(e)),
     );
+  };
+
+  /** Essai : travaille sur la définition affichée, enregistrée ou non, et en garde la marque pour le rappel avant publication. */
+  const openTrial = () => {
+    setTried(triedMark(def));
+    setPublishing(false);
+    setTrying(true);
+  };
+
+  /** Abandonne le brouillon (suppression, après la confirmation de l'appelant) puis revient au catalogue. */
+  const abandon = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await call('methods.deleteDraft', { key: methodKey, version });
+      toast.success('Brouillon abandonné');
+      setTrying(false);
+      onBack();
+    } catch (e) {
+      setError(toApiError(e));
+      setTrying(false);
+    } finally {
+      setBusy(false);
+    }
   };
 
   const back = () => {
@@ -458,17 +508,31 @@ export function DraftEditor({
           <Button variant={dirty ? 'primary' : 'secondary'} disabled={busy || !dirty} onClick={() => void save()}>
             Enregistrer le brouillon
           </Button>
+          <Button disabled={busy} onClick={openTrial}>
+            {TRY_LABEL}
+          </Button>
           <Button variant="primary" disabled={busy} onClick={() => void openPublish()}>
             Publier…
           </Button>
+          {canAbandon && (
+            <Button
+              variant="danger"
+              disabled={busy}
+              onClick={() => {
+                if (window.confirm(abandonConfirm(def.name, version))) void abandon();
+              }}
+            >
+              {ABANDON_LABEL}
+            </Button>
+          )}
         </div>
       </header>
 
       <ErrorBanner error={error} title={error ? 'Enregistrement impossible' : undefined} />
 
       <section className="banner banner-info" aria-label="Réglages détaillés (mode expert)">
-        <strong>Réglages détaillés (mode expert).</strong> Tout ce que l’assistant a préparé se modifie ici, onglet par onglet. Quand la méthode vous convient,
-        « Publier… » (en haut à droite) la rend disponible pour de nouveaux projets.
+        <strong>Réglages détaillés (mode expert).</strong> Tout ce que l’assistant a préparé se modifie ici, onglet par onglet. « {TRY_LABEL} » (en haut à
+        droite) vous laisse l’essayer avec quelques cartes ; quand elle vous convient, « Publier… » la rend disponible pour de nouveaux projets.
       </section>
 
       <section className={`studio-validation ${issues.length ? 'has-errors' : ''}`} aria-label="Validation de la méthode" aria-live="polite">
@@ -549,6 +613,7 @@ export function DraftEditor({
             {report ? <FindingsList findings={report.findings} onNavigate={navigate} /> : <p className="muted">Simulation indisponible tant que la définition est mal formée.</p>}
             <h2>Simulateur interactif</h2>
             <p className="muted">Renseignez un élément d’exemple : les transitions sont calculées par le moteur de workflow du logiciel, sans rien enregistrer.</p>
+            <p className="muted">{SIMULATION_TRIAL_LINK}</p>
             <Sandbox def={def} />
           </div>
         )}
@@ -603,7 +668,31 @@ export function DraftEditor({
         </Modal>
       )}
       {publishing && (
-        <PublishDialog def={def} issues={issues} report={report} impact={impact} impactError={impactError} busy={busy} error={error} onCancel={() => setPublishing(false)} onConfirm={() => void publish()} />
+        <PublishDialog
+          def={def}
+          issues={issues}
+          report={report}
+          impact={impact}
+          impactError={impactError}
+          busy={busy}
+          error={error}
+          reminder={needsTrialReminder(def, tried)}
+          onCancel={() => setPublishing(false)}
+          onConfirm={() => void publish()}
+          onTryFirst={openTrial}
+        />
+      )}
+      {trying && (
+        <TrialPanel
+          def={def}
+          canAbandon={canAbandon}
+          onClose={() => setTrying(false)}
+          onPublish={() => {
+            setTrying(false);
+            void openPublish();
+          }}
+          onAbandon={() => void abandon()}
+        />
       )}
     </div>
   );
