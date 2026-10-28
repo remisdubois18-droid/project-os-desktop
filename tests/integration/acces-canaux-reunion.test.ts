@@ -911,6 +911,10 @@ const CHANNELS: Record<string, 'detail' | 'proposal' | 'preparation' | 'alerts' 
   'meetings.rejectProposal': 'rattachement',
   'meetings.generateMinutes': 'minutes',
   'meetings.saveMinutesDraft': 'minutes',
+  // Compte rendu au choix (C1) : mode et repères de point propres au poste, source du brouillon en lecture.
+  'meetings.setMinutesMode': 'minutes',
+  'meetings.setSpokenMark': 'minutes',
+  'meetings.minutesSource': 'other',
   'meetings.publishMinutes': 'minutes',
   // Lecture du compte rendu publié (catalogue : lecture, droit `meetings`, portée item('meetingId')).
   'meetings.exportMinutes': 'minutes',
@@ -949,6 +953,8 @@ const CHANNELS: Record<string, 'detail' | 'proposal' | 'preparation' | 'alerts' 
   'recordings.startCapture': 'recording',
   'recordings.stopCapture': 'recording',
   'recordings.transcribe': 'recording',
+  // Correction d'un texte transcrit (C1) : nouvelle version de la transcription, l'original est gardé.
+  'recordings.correctTranscript': 'recording',
   'recordings.transcript': 'recording',
   // Partage des enregistrements (§1.3.1 : « non ») ; la publication d'extraction écrit des propositions (rattachement).
   'recordingShares.authorization': 'share',
