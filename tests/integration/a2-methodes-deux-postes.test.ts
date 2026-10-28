@@ -14,6 +14,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-server/authority';
 import { createSyncServer } from '../../src/backend/sync-server/server';
+import { exampleModelBindings } from '../../src/core/documents/example-model';
+import { findType } from '../../src/core/domain/method-model';
+import { simpleMethod_1_6_0 } from '../../src/core/methods/builtin';
+import { addExampleModel, type StepCall } from '../../src/renderer/features/documents/example-model-steps';
 import { makePdf } from '../fixtures/visionneuse/pdf-builder';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -200,5 +204,28 @@ describe('A2 — équipe (R-ANCIEN) : constats', () => {
     constat('(c) point ancien, projects.create sans methodVersion : résultat de A', r2);
     expect(r2).toMatchObject({ ok: true, sent: 1, refused: 0 });
     expect(versionOf(t.point, 'Divergent')).toBe('1.3.0');
+  });
+
+  it('(e) modèle d’exemple : créé et publié sur A, présent sur B ; B génère un document identique à celui de A pour le texte relu', async () => {
+    const t = await team(true, true);
+    const p = await t.a.call('projects.create', { name: 'Suivi partagé', methodKey: 'builtin.simple' });
+    await t.a.call('items.create', { projectId: p.id, typeKey: 'action', title: 'Première', fields: { responsable: 'Alex Durand', echeance: '2026-11-15' } });
+    const bindings = exampleModelBindings(simpleMethod_1_6_0, findType(simpleMethod_1_6_0, 'document')!);
+    if (!bindings.ok) throw new Error(bindings.reason);
+    const run = await addExampleModel(((m: string, q: unknown) => t.a.call(m as never, q as never)) as StepCall, { methodKey: 'builtin.simple', docTypeKey: 'document', bindings: bindings.bindings });
+    expect(run.ok).toBe(true);
+    if (!run.ok) return;
+    const fromA = await t.a.call('documents.generate', { projectId: p.id, templateId: run.templateId, title: 'Suivi A' });
+    const r1 = await t.a.call('sync.syncNow');
+    constat('(e) synchronisation de A après modèle d’exemple et document', r1);
+    expect(r1).toMatchObject({ ok: true, refused: 0 });
+    await t.b.call('sync.syncNow');
+    const onB = await t.b.call('documents.getTemplate', { templateId: run.templateId });
+    expect(onB).toMatchObject({ name: 'Tableau de suivi (exemple)', methodKey: 'builtin.simple', typeKey: 'document', publishedVersion: 1 });
+    const textA = (await t.b.call('documents.previewFile', { documentId: fromA.document.item.id })).paragraphs.join('\n');
+    const fromB = await t.b.call('documents.generate', { projectId: p.id, templateId: run.templateId, title: 'Suivi B' });
+    const textB = (await t.b.call('documents.previewFile', { documentId: fromB.document.item.id })).paragraphs.join('\n');
+    expect(textB).toBe(textA);
+    expect(textA).toContain('Alex Durand');
   });
 });

@@ -5,11 +5,33 @@
  * Microsoft Office) ; LibreOffice réel seulement s'il est présent.
  */
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { makePng } from '../fixtures/visionneuse/image-builder';
 import { makePdf } from '../fixtures/visionneuse/pdf-builder';
+import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot, type Sandbox } from './app';
+
+async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
+  return page.evaluate(
+    async ([m, p]) => {
+      const r = await (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs.invoke(m as never, p as never);
+      if (!r.ok) throw new Error(`${m} : ${r.error.message}`);
+      return r.data as T;
+    },
+    [method, params] as const,
+  );
+}
+
+function hasSoffice(): boolean {
+  try {
+    execFileSync('soffice', ['--version'], { stdio: 'ignore', timeout: 30_000 });
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 /** Fenêtre « Ouvrir » du système remplacée (modèle : `stubOpenDialog` de `b1-visionneuse.spec.ts`). */
 async function stubOpenDialog(app: ElectronApplication, path: string): Promise<void> {
@@ -125,5 +147,90 @@ test('premier projet : onglet « Documents », ajout d’un PDF et d’une image
   await page.getByRole('button', { name: 'Voir la version 1 dans l’application' }).click();
   await expect(viewer(page).locator('[data-viewer-number]')).toHaveText('Page 1 sur 3', { timeout: 30_000 });
   expect(problems).toEqual([]);
+  await app.close();
+});
+
+/** Deux actions avec responsable, échéance et statuts différents, créées par l'API dans le projet affiché. */
+async function twoActions(page: Page): Promise<void> {
+  const projects = await api<Array<{ id: string; name: string }>>(page, 'projects.list');
+  const id = projects.find((p) => p.name === 'Premier projet')!.id;
+  await api(page, 'items.create', { projectId: id, typeKey: 'action', title: 'Recenser les besoins', fields: { responsable: 'Alex Durand', echeance: '2026-11-15' } });
+  const second = await api<{ id: string; rev: number }>(page, 'items.create', { projectId: id, typeKey: 'action', title: 'Choisir le prestataire', fields: { responsable: 'Lou Martin', echeance: '2026-12-01' } });
+  await api(page, 'items.transition', { id: second.id, rev: second.rev, to: 'en_cours' });
+}
+
+test('modèle d’exemple : carte, ajout en un geste, génération, « Voir », la carte disparaît une fois le modèle publié', async () => {
+  test.setTimeout(300_000);
+  const s = sandbox();
+  const { app, page } = await launch(s);
+  await firstProject(page, s);
+  await twoActions(page);
+  await page.getByRole('tab', { name: 'Documents', exact: true }).click();
+  const card = page.locator('[data-example-model="offer"]');
+  await expect(card).toBeVisible();
+  await expect(card).toContainText('Tableau de suivi');
+  await card.scrollIntoViewIfNeeded();
+  await shot(page, 'a2-04-carte-modele-exemple');
+  await card.getByRole('button', { name: 'Ajouter le modèle d’exemple' }).click();
+
+  // La fenêtre « Générer un document » s'ouvre avec ce modèle, déjà choisi.
+  const dialog = page.getByRole('dialog', { name: 'Générer un document' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByLabel('Modèle')).toBeDisabled();
+  await expect(dialog.getByLabel('Modèle')).toContainText('Tableau de suivi (exemple)');
+  await expect(dialog.getByLabel('Titre du document')).toHaveValue('Tableau de suivi (exemple)');
+  await dialog.getByLabel('Titre du document').fill('Suivi de novembre');
+  await dialog.getByRole('button', { name: 'Générer', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(row(page, 'Suivi de novembre')).toHaveAttribute('aria-current', 'true');
+  await expect(page.locator('.documents-row')).toHaveCount(1);
+  await shot(page, 'a2-05-document-genere');
+
+  // « Voir » : page lisible avec LibreOffice réel ; sans lui, l'aide de B1 (constatée par l'essai « sans LibreOffice »).
+  await page.getByRole('button', { name: 'Voir la version 1 dans l’application' }).click();
+  if (hasSoffice()) {
+    await expect(viewer(page).locator('[data-viewer-number]')).toHaveText(/^Page 1 sur \d+$/, { timeout: 90_000 });
+    await expect(viewer(page).locator('[data-viewer-page-image]')).toHaveAttribute('data-page', '1', { timeout: 30_000 });
+    await shot(page, 'a2-06-visionneuse-word-genere');
+  } else {
+    await expect(viewer(page)).toContainText('LibreOffice');
+  }
+  await viewer(page).getByRole('button', { name: 'Fermer la visionneuse' }).click();
+
+  // Le modèle est publié : la carte a disparu (onglet rouvert, aucun document sélectionné).
+  await page.getByRole('tab', { name: 'Actions', exact: true }).click();
+  await page.getByRole('tab', { name: 'Documents', exact: true }).click();
+  await expect(page.getByText('Sélectionnez un document')).toBeVisible();
+  await expect(page.locator('[data-example-model]')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Ajouter le modèle d’exemple' })).toHaveCount(0);
+  await app.close();
+});
+
+test('méthode vierge : onglet et ajout de fichier, mais pas de carte « modèle d’exemple » ; la phrase le dit', async () => {
+  test.setTimeout(180_000);
+  const s = sandbox();
+  const f = files(s);
+  const { app, page } = await launch(s);
+  await page.getByLabel('Nom de l’espace').fill('Espace vierge');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace vierge'));
+  await page.getByLabel('Votre nom').fill('Camille Test');
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await page.getByRole('radio', { name: /Méthode vierge/ }).check();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByLabel('Nom du projet').fill('Projet minimal');
+  await page.getByRole('button', { name: 'Créer le projet' }).click();
+  await expect(page.getByText('Méthode vierge · v1.1.0')).toBeVisible();
+  await page.getByRole('tab', { name: 'Documents', exact: true }).click();
+  await expect(page.locator('[data-example-model="unavailable"]')).toContainText('Pas de modèle d’exemple pour cette méthode');
+  await expect(page.locator('[data-example-model="offer"]')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Ajouter le modèle d’exemple' })).toHaveCount(0);
+  await shot(page, 'a2-07-vierge-sans-modele');
+  await page.getByRole('button', { name: 'Ajouter un document…' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Ajouter un document' });
+  await dialog.getByLabel('Fichier').fill(f.pdf);
+  await dialog.getByRole('button', { name: 'Ajouter', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator('.documents-row')).toHaveCount(1);
   await app.close();
 });
