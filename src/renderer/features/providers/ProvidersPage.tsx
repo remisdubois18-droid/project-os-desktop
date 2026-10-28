@@ -78,8 +78,8 @@ function EnableDialog({ config, onClose, onDone }: { config: ProviderConfig; onC
     config.capability === 'transcription'
       ? config.embedded
         ? [
-            'l’audio de l’enregistrement choisi, décodé et transcrit sur ce poste à chaque demande et seulement après votre accord pour cet envoi — aucune donnée ne quitte le poste',
-            'un auto-test du moteur embarqué lors du test de connexion (aucun réseau, aucun audio de l’espace)',
+            'l’audio de l’enregistrement choisi, préparé et transcrit sur ce poste à chaque demande, seulement après votre accord pour cet envoi : aucune donnée ne quitte le poste',
+            'un contrôle du moteur lors du test de connexion (aucun réseau, aucun audio de l’espace)',
           ]
         : ['l’audio de l’enregistrement choisi, à chaque envoi et seulement après votre accord pour cet envoi', 'une demande de la liste des modèles lors du test de connexion (aucun audio)']
       : [...new Set((catalog.data?.assistants ?? []).flatMap((a) => a.dataSent)), 'un court message fixe lors du test de connexion'];

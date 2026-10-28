@@ -10,7 +10,7 @@
  * - Conservation : deux règles séparées, sans durée par défaut ; aperçu, application explicite, trace.
  */
 import { createHash, randomBytes } from 'node:crypto';
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { extname, isAbsolute, join, relative } from 'node:path';
 import type { ApiMethod, ApiParams, ApiResult } from '../../../core/contracts/api';
 import type { AssistantRunResult } from '../../../core/contracts/api/providers';
@@ -1000,7 +1000,7 @@ export class RecordingService {
     this.assertProjectWritable(m.projectId);
     const notice = this.notice();
     if (p.decision === 'granted') {
-      if (!notice) throw new PosError('VALIDATION', 'Renseignez d’abord la notice aux participants (section « Enregistrements », réglages) : elle est affichée avant tout accord.');
+      if (!notice) throw new PosError('VALIDATION', 'Renseignez d’abord la notice aux participants (rubrique « Enregistrements », réglages, ou panneau « Transcription » de la réunion) : elle est affichée avant tout accord.');
       if (!p.participantsInformed) throw new PosError('VALIDATION', 'Confirmez que les participants ont reçu l’information (notice) avant d’accorder l’enregistrement.');
     }
     const id = newId();
@@ -1139,7 +1139,7 @@ export class RecordingService {
     return (await this.sendContext(p)).preview;
   }
 
-  async transcribe(p: { recordingId: string; configId: string; language?: string | undefined; fingerprint: string; consent: true; decodedWav?: Uint8Array | undefined }): Promise<TranscriptDetail> {
+  async transcribe(p: { recordingId: string; configId: string; language?: string | undefined; fingerprint: string; consent: true; decodedWav?: Uint8Array | undefined; decodeMs?: number | undefined }): Promise<TranscriptDetail> {
     const { r, preview } = await this.sendContext(p);
     this.assertProjectWritable(r.project_id);
     if (preview.fingerprint !== p.fingerprint) throw new PosError('CONFLICT', 'L’audio ou le réglage du moteur a changé depuis l’aperçu : rien n’a été envoyé. Revoyez l’aperçu.');
@@ -1202,7 +1202,13 @@ export class RecordingService {
       // Cause en donnée (M2R5-M-4), comme la trace `discarded` : celle du refus à la remise, sinon échec de l'envoi.
       const details = e instanceof PosError ? (e.details as { cause?: unknown } | undefined) : undefined;
       const cause = typeof details?.cause === 'string' && SEND_CAUSES.has(details.cause) ? details.cause : GENERIC_SEND_CAUSE;
-      this.s.tx(() => this.record(r.project_id, RECORDING_TRANSCRIPT_ENTITY, consentId, 'failed', `Transcription de « ${r.file_name} » échouée, rien n’a été enregistré : ${text}`, { recordingId: r.id, cause }));
+      // Annulation demandée par la personne : tracée comme telle (`cancelled`), pas comme un échec.
+      const cancelled = e instanceof PosError && e.code === 'CANCELLED';
+      this.s.tx(() =>
+        cancelled
+          ? this.record(r.project_id, RECORDING_TRANSCRIPT_ENTITY, consentId, 'cancelled', `Transcription de « ${r.file_name} » annulée à la demande, rien n’a été enregistré`, { recordingId: r.id, cause: 'annulée' })
+          : this.record(r.project_id, RECORDING_TRANSCRIPT_ENTITY, consentId, 'failed', `Transcription de « ${r.file_name} » échouée, rien n’a été enregistré : ${text}`, { recordingId: r.id, cause }),
+      );
       throw e;
     }
     // Envoi arrêté avant la réception (retrait, refus, audio supprimé par la conservation) : résultat non conservé,
@@ -1248,6 +1254,37 @@ export class RecordingService {
     }
   }
 
+  /** Avancement de la transcription du poste en cours pour ce compte et cet enregistrement (`null` sinon). */
+  transcriptionProgress(p: { recordingId: string }): TranscriptionProgress | null {
+    return readTranscriptionRun(this.s.actor.id, p.recordingId);
+  }
+
+  /** Arrête le moteur du poste : rien n'est conservé ; la trace `cancelled` est écrite par la transcription interrompue. */
+  cancelTranscription(p: { recordingId: string }): { cancelled: boolean } {
+    return { cancelled: cancelTranscriptionRun(this.s.actor.id, p.recordingId) };
+  }
+
+  /**
+   * Fichiers de travail du moteur laissés par un arrêt brutal (la voix de la réunion ne doit pas rester sur le disque) :
+   * effacés à l'ouverture de l'espace, sauf pendant qu'une transcription du poste tourne. Les enregistrements ordinaires
+   * voisins ne sont pas touchés.
+   */
+  cleanEngineWorkDir(): void {
+    if (activeTranscriptionRun()) return;
+    const dir = join(this.s.info.directory, 'files', 'recordings', '.local-stt');
+    if (!existsSync(dir)) return;
+    for (const f of readdirSync(dir)) rmSync(join(dir, f), { recursive: true, force: true });
+  }
+
+  /** Mode de mesure : réglage et lignes (la logique complète est à l'étape C ; ici l'état par défaut, désactivé et vide). */
+  measures(): TranscriptionMeasures {
+    return { enabled: false, rows: [], medianRatio: null, station: { system: `${platform()} ${release()}`, cores: cpus().length, memoryMb: Math.round(totalmem() / 1024 / 1024) } };
+  }
+
+  setMeasure(_p: { enabled?: boolean | undefined; clear?: true | undefined }): TranscriptionMeasures {
+    throw new PosError('UNSUPPORTED', 'Le mode de mesure n’est pas encore disponible.');
+  }
+
   /**
    * Octets de l'audio (décodage pour le moteur embarqué, R-34) : mêmes contrôles de dossier, de taille et d'empreinte
    * qu'à la remise au moteur ; l'accord d'envoi reste exigé à la transcription (`recordings.transcribe`).
@@ -1274,7 +1311,7 @@ export class RecordingService {
     const refused = () =>
       new PosError(
         'VALIDATION',
-        'Aucun accord d’envoi valable pour cet enregistrement et ce moteur (accord absent, déjà utilisé, expiré ou émis par un autre compte) : rien n’est envoyé. L’envoi se demande depuis la section « Enregistrements », après l’aperçu et votre accord.',
+        'Aucun accord d’envoi valable pour cet enregistrement et ce moteur (accord absent, déjà utilisé, expiré ou émis par un autre compte) : rien n’est envoyé. L’envoi se demande depuis la rubrique « Enregistrements » ou l’écran de la réunion, après l’aperçu et votre accord.',
         { cause: 'accord d’envoi non valable' },
       );
     const tokenSha = tokenHash(p.consentToken, this.s.actor.id);
@@ -1468,3 +1505,6 @@ export function resolveRecordingSharesAccessTarget(params: unknown, session: Wor
   }
   return undefined;
 }
+import { activeTranscriptionRun, cancelTranscriptionRun, readTranscriptionRun } from '../../util/transcription-run';
+import type { TranscriptionMeasures, TranscriptionProgress } from '../../../core/contracts/api/recordings';
+import { cpus, platform, release, totalmem } from 'node:os';

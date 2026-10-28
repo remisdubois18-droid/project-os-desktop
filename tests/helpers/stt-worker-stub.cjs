@@ -3,7 +3,8 @@
  * `src/backend/stt-worker.ts` sans modèle ni inférence — les tests d'intégration vérifient le flux (accord à usage
  * unique, confinement, borne, résultat) ; la vérification du moteur réel est faite à part (voir registre/suivi).
  * `POS_STUB_FAIL="kind|message"` force un échec ; `POS_STUB_CRASH=1` fait mourir le processus sans ligne de résultat ;
- * `POS_STUB_DELAY_MS` retarde la réponse (essais de concurrence et de délai maximal).
+ * `POS_STUB_DELAY_MS` retarde la réponse (essais de concurrence et de délai maximal) et fait émettre les lignes de phase
+ * (`loading`, `vad`) puis quatre lignes d'avancement réparties sur ce délai.
  */
 'use strict';
 const { existsSync, readFileSync } = require('node:fs');
@@ -40,7 +41,7 @@ if (!job.wavPath || !existsSync(job.wavPath)) {
 }
 const size = readFileSync(job.wavPath).length;
 const finish = () => {
-  out({ progress: { done: 1, of: 1 } });
+  out({ progress: { phase: 'transcribing', done: 1, of: 1 } });
   out({
     ok: true,
     result: {
@@ -53,5 +54,11 @@ const finish = () => {
   process.exit(0);
 };
 const delay = Number(process.env.POS_STUB_DELAY_MS || 0);
-if (delay > 0) setTimeout(finish, delay);
-else finish();
+if (delay > 0) {
+  // Avec un délai : lignes de phase puis quatre lignes d'avancement réparties sur ce délai (comme le vrai moteur).
+  out({ progress: { phase: 'loading', done: 0, of: 0 } });
+  out({ progress: { phase: 'vad', done: 0, of: 0 } });
+  const total = 4000;
+  for (let i = 1; i <= 4; i++) setTimeout(() => out({ progress: { phase: 'transcribing', done: i * 1000, of: total } }), Math.round((delay * i) / 5));
+  setTimeout(finish, delay);
+} else finish();

@@ -94,6 +94,9 @@ import { closeSync, openSync, readFileSync, readSync, realpathSync, statSync } f
 import { join, relative, isAbsolute } from 'node:path';
 import { engineReadiness, LocalSttError, localSelfTest, runLocalTranscription } from './localEngine';
 import { localWavHeaderProblem, LOCAL_STT_MAX_SECONDS } from '../../../core/providers/localStt';
+import { startTranscriptionRun } from '../../util/transcription-run';
+import { engineTimeoutMs } from '../../../core/recordings/transcription-plan';
+import type { LocalEngineState } from '../../../core/contracts/api/providers';
 
 export const PROVIDER_ENTITY = 'provider';
 export const PROVIDER_RUN_ENTITY = 'provider_run';
@@ -418,8 +421,8 @@ export class ProviderService {
       if (d.requires.includes('apiVersion') && !o.apiVersion) out.push('Saisissez la version d’API (aucune valeur n’est supposée).');
       if (key.state === 'other-address') out.push('Clé à ressaisir : celle de ce poste a été saisie pour une autre adresse.');
       else if (d.auth === 'api-key' && key.state !== 'ok') out.push('Enregistrez la clé du fournisseur (coffre du poste).');
-    } else if (!engineReadiness().ok) out.push(`Moteur embarqué incomplet : ${engineReadiness().detail} (l’auto-test le redit).`);
-    if (!lastTest || !lastTest.ok || !lastTest.current) out.push(local ? 'Lancez l’auto-test du moteur (section « Test de connexion ») : il n’utilise pas le réseau.' : 'Lancez un test de connexion réussi sur ce réglage (adresse et modèle actuels).');
+    } else if (!engineReadiness().ok) out.push(`Moteur de transcription incomplet : ${engineReadiness().detail} (le contrôle du moteur le redit).`);
+    if (!lastTest || !lastTest.ok || !lastTest.current) out.push(local ? 'Lancez le contrôle du moteur (bouton « Vérifier le moteur ») : il n’utilise pas le réseau.' : 'Lancez un test de connexion réussi sur ce réglage (adresse et modèle actuels).');
     return out;
   }
 
@@ -641,14 +644,14 @@ export class ProviderService {
       // Moteur embarqué (R-34) : auto-test sans réseau — présence des fichiers, chargement, inférence sur un silence.
       if (d.transcriptionProtocol === LOCAL_STT_PROTOCOL) {
         const ready = engineReadiness();
-        steps.push({ label: 'Moteur embarqué', ok: ready.ok, detail: ready.detail });
+        steps.push({ label: 'Moteur de transcription', ok: ready.ok, detail: ready.detail });
         if (!ready.ok) throw new AssistantError('bad_request', ready.detail);
         const st = await localSelfTest(Math.max(timeoutMs, 60_000));
-        steps.push({ label: 'Modèle embarqué', ok: st.ok, detail: st.ok ? `${LOCAL_STT_MODEL_LABEL} : chargé, inférence de contrôle réussie.` : st.detail });
+        steps.push({ label: 'Modèle de transcription', ok: st.ok, detail: st.ok ? 'Le modèle se charge et répond sur un court silence.' : st.detail });
         if (!st.ok) throw new AssistantError('invalid_response', st.detail);
         listed = [{ id: LOCAL_STT_MODEL_ID, label: LOCAL_STT_MODEL_LABEL, capabilities: {} }];
         measured = true;
-        steps.push({ label: 'Requête de test', ok: true, detail: 'Auto-test mené sans aucun envoi : aucune donnée de l’espace ni audio n’a quitté le poste.' });
+        steps.push({ label: 'Requête de test', ok: true, detail: 'Contrôle mené sans aucun envoi : aucune donnée de l’espace ni audio n’a quitté le poste.' });
       } else {
         // Transcription (API compatible OpenAI) : même liste des modèles ; le test n'envoie jamais d'audio.
         const listProtocol = d.protocol ?? (d.transcriptionProtocol === 'openai-audio' ? 'openai' : null);
@@ -777,7 +780,7 @@ export class ProviderService {
       const dataSent =
         config.capability === 'transcription'
           ? config.embedded
-            ? ['l’audio de l’enregistrement choisi, décodé et transcrit sur ce poste à chaque demande et seulement après votre accord pour cet envoi — aucune donnée ne quitte le poste', 'un auto-test du moteur embarqué lors du test de connexion (aucun réseau, aucun audio de l’espace)']
+            ? ['l’audio de l’enregistrement choisi, préparé et transcrit sur ce poste à chaque demande, seulement après votre accord pour cet envoi : aucune donnée ne quitte le poste', 'un contrôle du moteur lors du test de connexion (aucun réseau, aucun audio de l’espace)']
             : ['l’audio de l’enregistrement choisi, à chaque envoi et seulement après votre accord pour cet envoi', 'une demande de la liste des modèles lors du test de connexion (aucun audio)']
           : [
               ...new Set([
@@ -1190,34 +1193,67 @@ export class ProviderService {
    * travail ; aucune donnée ne quitte le poste.
    */
   private async transcribeLocal(p: { recordingId: string; configId: string; consentToken: string; localWavPath?: string | undefined }, r: ConfigRow, d: ProviderDescriptor, o: ProviderOptions): Promise<TranscribeResult> {
-    if (!p.localWavPath) throw new PosError('VALIDATION', 'Audio décodé absent : relancez la transcription depuis l’aperçu (le moteur embarqué lit le WAV produit à la demande).');
-    const audio = await this.call('recordings.redeemSendConsent', { recordingId: p.recordingId, configId: p.configId, consentToken: p.consentToken });
-    const root = realpathSync(join(this.s.info.directory, 'files', 'recordings'));
-    const real = realpathSync(p.localWavPath);
-    const rel = relative(root, real);
-    if (!rel || rel.startsWith('..') || isAbsolute(rel)) throw new PosError('VALIDATION', 'WAV de travail hors du dossier des enregistrements de l’espace : refusé.');
-    if (statSync(real).size > LOCAL_STT_MAX_WAV_BYTES) throw new PosError('VALIDATION', `Le WAV décodé dépasse la borne du moteur local (${Math.round(LOCAL_STT_MAX_WAV_BYTES / 1024 / 1024)} Mio) : rien n’a été transcrit.`);
-    // En-tête contrôlé ici ; le contenu complet est relu par le processus de travail (défense en profondeur).
-    const head = new Uint8Array(64);
-    let fd: number | null = null;
+    if (!p.localWavPath) throw new PosError('VALIDATION', 'Audio préparé absent : relancez la transcription depuis l’écran de la réunion (le moteur lit le son préparé à la demande).');
+    // Suivi de la transcription du poste (une seule à la fois, liée à ce compte et à cet enregistrement) : pris avant de
+    // consommer l'accord d'envoi, pour qu'une demande refusée parce qu'une autre tourne ne perde pas son jeton.
+    const run = startTranscriptionRun({ accountId: this.s.actor.id, recordingId: p.recordingId, audioSeconds: null });
     try {
-      fd = openSync(real, 'r');
-      readSync(fd, head, 0, head.length, 0);
-    } catch {
-      throw new PosError('VALIDATION', 'WAV de travail illisible : rien n’a été transcrit.');
+      const audio = await this.call('recordings.redeemSendConsent', { recordingId: p.recordingId, configId: p.configId, consentToken: p.consentToken });
+      const root = realpathSync(join(this.s.info.directory, 'files', 'recordings'));
+      const real = realpathSync(p.localWavPath);
+      const rel = relative(root, real);
+      if (!rel || rel.startsWith('..') || isAbsolute(rel)) throw new PosError('VALIDATION', 'Le fichier de travail est hors du dossier des enregistrements de l’espace : refusé.');
+      const bytes = statSync(real).size;
+      if (bytes > LOCAL_STT_MAX_WAV_BYTES) throw new PosError('VALIDATION', `Le son préparé dépasse la borne du moteur (${Math.round(LOCAL_STT_MAX_WAV_BYTES / 1024 / 1024)} Mio) : rien n’a été transcrit.`);
+      // En-tête contrôlé ici ; le contenu complet est relu par le processus de travail (défense en profondeur).
+      const head = new Uint8Array(64);
+      let fd: number | null = null;
+      try {
+        fd = openSync(real, 'r');
+        readSync(fd, head, 0, head.length, 0);
+      } catch {
+        throw new PosError('VALIDATION', 'Le fichier de travail est illisible : rien n’a été transcrit.');
+      } finally {
+        if (fd !== null) closeSync(fd);
+      }
+      const problem = localWavHeaderProblem(head);
+      if (problem) throw new PosError('VALIDATION', `Le son préparé est refusé (${problem}).`);
+      // Durée du son d'après la taille du fichier de travail (PCM 16 bits mono 16 kHz : 32 000 octets par seconde).
+      const audioSeconds = Math.max(0, bytes - 44) / 32000;
+      run.setAudioSeconds(audioSeconds);
+      const timeoutMs = o.timeoutSeconds ? o.timeoutSeconds * 1000 : engineTimeoutMs(audioSeconds);
+      try {
+        const out = await runLocalTranscription({ wavPath: real, language: audio.language ?? null, maxSeconds: LOCAL_STT_MAX_SECONDS, threads: 2 }, timeoutMs, {
+          progress: (done, of, phase) => run.update(phase === 'transcribing' ? 'transcribing' : phase === 'vad' ? 'detecting' : phase === 'loading' ? 'loading' : 'transcribing', done, of),
+          onCancelable: (cancel) => run.onCancel(cancel),
+        });
+        const result: TranscriptionResult = { language: out.language, text: out.text, segments: out.segments, model: LOCAL_STT_MODEL_ID };
+        return { result, configLabel: r.label, providerLabel: d.label, model: LOCAL_STT_MODEL_ID, destination: LOCAL_STT_DESTINATION };
+      } catch (e) {
+        if (e instanceof LocalSttError && e.kind === 'cancelled') throw new PosError('CANCELLED', e.message, { kind: 'cancelled' });
+        if (e instanceof LocalSttError) throw new PosError('CONFLICT', `Transcription locale échouée : ${e.message}`, { kind: e.kind });
+        throw new PosError('CONFLICT', `Transcription locale échouée : ${e instanceof Error ? e.message : String(e)}`, { kind: 'failed' });
+      }
     } finally {
-      if (fd !== null) closeSync(fd);
+      run.finish();
     }
-    const problem = localWavHeaderProblem(head);
-    if (problem) throw new PosError('VALIDATION', `WAV de travail refusé (${problem}).`);
-    try {
-      const out = await runLocalTranscription({ wavPath: real, language: audio.language ?? null, maxSeconds: LOCAL_STT_MAX_SECONDS, threads: 2 }, (o.timeoutSeconds ? o.timeoutSeconds * 1000 : LOCAL_STT_DEFAULT_TIMEOUT_MS));
-      const result: TranscriptionResult = { language: out.language, text: out.text, segments: out.segments, model: LOCAL_STT_MODEL_ID };
-      return { result, configLabel: r.label, providerLabel: d.label, model: LOCAL_STT_MODEL_ID, destination: LOCAL_STT_DESTINATION };
-    } catch (e) {
-      if (e instanceof LocalSttError) throw new PosError('CONFLICT', `Transcription locale échouée : ${e.message}`, { kind: e.kind });
-      throw new PosError('CONFLICT', `Transcription locale échouée : ${e instanceof Error ? e.message : String(e)}`, { kind: 'failed' });
-    }
+  }
+
+  /**
+   * État du moteur de transcription du poste (C2, lecture seule : aucune écriture, aucune ligne d'historique). Le texte
+   * de l'écran se compose côté écran ; ici l'état, le détail technique et la connexion concernée.
+   */
+  localEngine(): LocalEngineState {
+    const ready = engineReadiness();
+    const configs = this.list().filter((c) => findProvider(c.providerId)?.transcriptionProtocol === LOCAL_STT_PROTOCOL);
+    const config = configs.find((c) => c.enabled) ?? configs[0] ?? null;
+    const configId = config?.id ?? null;
+    if (!ready.ok) return { state: 'not_installed', detail: ready.detail, configId };
+    if (!config) return { state: 'to_prepare', detail: 'Aucune connexion au moteur du poste : elle se crée au premier usage.', configId };
+    const t = config.lastTest;
+    if (t && !t.ok && t.current) return { state: 'failing', detail: t.error ?? t.steps.find((x) => !x.ok)?.detail ?? 'Le dernier contrôle du moteur a échoué.', configId };
+    if (config.enabled && t && t.ok && t.current) return { state: 'ready', detail: ready.detail, configId };
+    return { state: 'to_prepare', detail: config.enabled ? 'Le dernier contrôle du moteur ne porte plus sur le réglage actuel.' : 'La connexion au moteur du poste n’est pas activée.', configId };
   }
 
   /* ------------------------------------------------------------------- Registre des envois (RunLedger) */
