@@ -13,6 +13,7 @@ import { ExportPdfAction } from './ExportPdfAction';
 import { ExportPlanningPdfAction, ExportProjectXmlAction, isPlanningFile } from './ExportProjectXmlAction';
 import { PreviewFileAction } from './PreviewFileAction';
 import { GenerateDialog } from './GenerateDialog';
+import { DocumentViewerPanel } from './DocumentViewerPanel';
 
 function ImportVersionDialog({ doc, onClose }: { doc: DocumentDetail; onClose: () => void }) {
   const [path, setPath] = useState('');
@@ -188,6 +189,7 @@ export function DocumentView({ documentId, ctx }: { documentId: string; ctx: Pro
   const [selectedVersion, setSelectedVersion] = useState<string | null>(null);
   const [regenerate, setRegenerate] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [viewing, setViewing] = useState<{ documentId: string; versionId: string } | null>(null);
   const runner = useRunner();
   const { run, error, busy } = runner;
 
@@ -243,6 +245,11 @@ export function DocumentView({ documentId, ctx }: { documentId: string; ctx: Pro
           {d.currentVersion !== null && (
             <Button variant="primary" disabled={busy} onClick={() => void open()} title={writable && /\.one$/i.test(latest?.fileName ?? '') ? 'Ouvre la copie de travail dans l’application du poste associée aux fichiers OneNote, si elle existe. Project OS ne modifie pas le contenu OneNote : il en lit seulement le texte.' : undefined}>
               {writable ? 'Ouvrir pour modifier' : 'Consulter'}
+            </Button>
+          )}
+          {latest?.intact && (
+            <Button disabled={busy} onClick={() => setViewing({ documentId, versionId: latest.id })}>
+              Voir dans l’application
             </Button>
           )}
           <Button onClick={() => ctx.openItem(d.item.id)} title="Champs, statut documentaire (workflow) et historique">
@@ -331,6 +338,23 @@ export function DocumentView({ documentId, ctx }: { documentId: string; ctx: Pro
         </div>
       )}
 
+      {viewing && viewing.documentId === documentId && (() => {
+        const shown = d.versions.find((v) => v.id === viewing.versionId);
+        return shown ? (
+          <DocumentViewerPanel
+            key={`${documentId}:${shown.id}`}
+            documentId={documentId}
+            versionId={shown.id}
+            version={shown.version}
+            fileName={shown.fileName}
+            title={d.item.title}
+            savedOnly={d.workingCopy === 'modified' && shown.id === latest?.id}
+            onClose={() => setViewing(null)}
+            onOpenInEditor={() => void open(shown.id)}
+          />
+        ) : null;
+      })()}
+
       <section className="documents-block" aria-labelledby="documents-doc-versions">
         <h3 id="documents-doc-versions">Versions</h3>
         {d.versions.length === 0 ? (
@@ -383,6 +407,9 @@ export function DocumentView({ documentId, ctx }: { documentId: string; ctx: Pro
                     <td>{v.stateAtCreation ? (findState(wf, v.stateAtCreation)?.label ?? v.stateAtCreation) : '—'}</td>
                     <td>{v.report ? v.report.missing.length : '—'}</td>
                     <td className="documents-version-actions">
+                      <Button size="sm" disabled={!v.intact} onClick={() => setViewing({ documentId, versionId: v.id })} aria-label={`Voir la version ${v.version} dans l’application`}>
+                        Voir
+                      </Button>
                       <Button size="sm" disabled={busy || !v.intact} onClick={() => void open(v.id)} aria-label={`Consulter la version ${v.version}`}>
                         Consulter
                       </Button>
