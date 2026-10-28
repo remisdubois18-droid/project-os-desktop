@@ -120,6 +120,19 @@ async function pixelAt(img: Locator, x: number, y: number): Promise<number[]> {
   );
 }
 
+/** L'aide LibreOffice est montrée (titre, quatre pas, adresse en texte sans lien, boutons) ; `label` : nom du document (message d'échec). */
+async function expectHelp(page: Page, label: string): Promise<Locator> {
+  const help = viewer(page).locator('[data-libreoffice-help]');
+  await expect(help, label).toBeVisible({ timeout: 30_000 });
+  await expect(help.getByRole('heading', { level: 4 })).toHaveText('Pour voir ce fichier dans l’application, installez LibreOffice (gratuit).');
+  await expect(help.locator('ol > li')).toHaveCount(4);
+  await expect(help.locator('[data-libreoffice-url]')).toHaveText('https://www.libreoffice.org/download/download-libreoffice/');
+  await expect(help.locator('a')).toHaveCount(0);
+  await expect(help.getByRole('button', { name: 'Vérifier de nouveau' })).toBeVisible();
+  await expect(help.getByRole('button', { name: 'Ouvrir dans l’éditeur du poste' })).toBeVisible();
+  return help;
+}
+
 /** Capture avec le panneau en haut de la fenêtre (la page du document est longue). */
 async function shotViewer(page: Page, name: string): Promise<void> {
   await viewer(page).evaluate((el) => el.scrollIntoView({ block: 'start' }));
@@ -277,6 +290,12 @@ test('présentation, Word et Excel par LibreOffice réel : diapositives, vignett
     await expect(viewer(page).locator('[data-viewer-notes]')).toHaveCount(0);
     await shotViewer(page, shotName);
   }
+  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Formats pris en charge', exact: true }).click();
+  const block = page.locator('[data-converter-state="available"]');
+  await expect(block).toContainText('disponible');
+  await expect(block.locator('ol')).toHaveCount(0);
+  await block.scrollIntoViewIfNeeded();
+  await shot(page, 'b1-formats-avec-libreoffice', { hideNotifications: true });
   await app.close();
 });
 
@@ -294,10 +313,9 @@ test('sans LibreOffice : présentation, Word et Excel disent quoi faire ; le PDF
     for (const title of ['comite', 'courrier', 'budget']) {
       await row(page, title).click();
       await voir(page).click();
-      const error = viewer(page).locator('[data-viewer-error]');
-      await expect(error).toBeVisible({ timeout: 30_000 });
-      await expect(error).toContainText('Pour voir ce fichier dans l’application, installez LibreOffice (gratuit).');
-      await expect(error.getByRole('button', { name: 'Ouvrir dans l’éditeur du poste' })).toBeVisible();
+      const help = await expectHelp(page, title);
+      if (title === 'comite') await shotViewer(page, 'b1-aide-libreoffice');
+      void help;
       await expect(viewer(page).locator('[data-viewer-pages]')).toHaveCount(0);
       await viewer(page).getByRole('button', { name: 'Fermer la visionneuse' }).click();
     }
@@ -307,6 +325,16 @@ test('sans LibreOffice : présentation, Word et Excel disent quoi faire ; le PDF
     await row(page, 'schema').click();
     await voir(page).click();
     await expect(viewer(page).locator('[data-viewer-image]')).toBeVisible({ timeout: 30_000 });
+    // « Formats pris en charge » : l'état dit « aucun » et le même texte d'aide remplace le message technique.
+    await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Formats pris en charge', exact: true }).click();
+    const block = page.locator('[data-converter-state="absent"]');
+    await expect(block).toContainText('aucun');
+    await expect(block.locator('ol > li')).toHaveCount(4);
+    await expect(block.locator('[data-libreoffice-url]')).toHaveText('https://www.libreoffice.org/download/download-libreoffice/');
+    await expect(block.locator('a')).toHaveCount(0);
+    await expect(block.getByRole('button', { name: 'Détecter de nouveau' })).toBeVisible();
+    await block.scrollIntoViewIfNeeded();
+    await shot(page, 'b1-formats-sans-libreoffice', { hideNotifications: true });
     await app.close();
   } finally {
     if (saved === undefined) delete process.env['PROJECT_OS_CONVERTER'];
@@ -381,4 +409,65 @@ test('PDF abîmé, versions et copie de travail : message clair, aucune page de 
   await expect(documentArticle(page).getByRole('button', { name: 'Voir dans l’application' })).toHaveCount(0);
   await shot(page, 'b1-version-alteree');
   await app.close();
+});
+
+test('LibreOffice installé pendant que l’application tourne : « Vérifier de nouveau » et la visionneuse reprend, sans redémarrer', async () => {
+  test.skip(!hasSoffice(), 'LibreOffice (soffice) absent : pas de conversion réelle.');
+  test.setTimeout(240_000);
+  const saved = process.env['PROJECT_OS_CONVERTER'];
+  // Départ : la variable de développement désigne un chemin qui n’existe pas (LibreOffice « pas encore installé »).
+  process.env['PROJECT_OS_CONVERTER'] = join(sandbox().root, 'pas-installe', 'soffice');
+  const s = sandbox();
+  const f = fixtures(s);
+  const real = execFileSync('sh', ['-c', 'command -v soffice']).toString().trim();
+  try {
+    const { app, page } = await launch(s);
+    const { projectId } = await createWorkspace(page, s);
+    await importFiles(page, projectId, [['courrier', f.docx]]);
+    await openDocumentsTab(page);
+    await row(page, 'courrier').click();
+    await voir(page).click();
+    const help = await expectHelp(page, 'courrier');
+    // Toujours absent : la phrase de la suite possible, l’aide reste.
+    await help.getByRole('button', { name: 'Vérifier de nouveau' }).click();
+    await expect(help.locator('[data-libreoffice-still]')).toHaveText('LibreOffice n’est toujours pas trouvé sur ce poste. S’il vient d’être installé, vérifiez qu’il l’est dans le dossier habituel (Program Files).');
+    // « Installation faite » : le processus principal voit maintenant le vrai soffice, sans redémarrage de l’application.
+    await app.evaluate((_, path) => {
+      process.env['PROJECT_OS_CONVERTER'] = path;
+    }, real);
+    await help.getByRole('button', { name: 'Vérifier de nouveau' }).click();
+    await expect(viewer(page).locator('[data-viewer-number]')).toHaveText(/^Page 1 sur \d+$/, { timeout: 90_000 });
+    await expect(viewer(page).locator('[data-libreoffice-help]')).toHaveCount(0);
+    await app.close();
+  } finally {
+    if (saved === undefined) delete process.env['PROJECT_OS_CONVERTER'];
+    else process.env['PROJECT_OS_CONVERTER'] = saved;
+  }
+});
+
+test('cas réel sans la variable : LibreOffice absent de tous les dossiers cherchés (à lancer avec B1_SANS_LIBREOFFICE=1, soffice déplacé par le script)', async () => {
+  test.skip(process.env['B1_SANS_LIBREOFFICE'] !== '1', 'à lancer par le script qui déplace soffice (voir le journal de la fiche)');
+  test.setTimeout(120_000);
+  const saved = process.env['PROJECT_OS_CONVERTER'];
+  delete process.env['PROJECT_OS_CONVERTER'];
+  const s = sandbox();
+  const f = fixtures(s);
+  try {
+    const { app, page } = await launch(s);
+    const { projectId } = await createWorkspace(page, s);
+    await importFiles(page, projectId, [['comite', f.deck], ['courrier', f.docx], ['rapport', f.pdf]]);
+    await openDocumentsTab(page);
+    for (const title of ['comite', 'courrier']) {
+      await row(page, title).click();
+      await voir(page).click();
+      await expectHelp(page, title);
+      await viewer(page).getByRole('button', { name: 'Fermer la visionneuse' }).click();
+    }
+    await row(page, 'rapport').click();
+    await voir(page).click();
+    await expect(viewer(page).locator('[data-viewer-number]')).toHaveText('Page 1 sur 6', { timeout: 30_000 });
+    await app.close();
+  } finally {
+    if (saved !== undefined) process.env['PROJECT_OS_CONVERTER'] = saved;
+  }
 });
