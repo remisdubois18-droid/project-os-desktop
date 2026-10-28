@@ -44,6 +44,7 @@ export function GenerationFields({
   onChange,
   referenceOptions,
   idPrefix,
+  notes,
 }: {
   groups: GenerationFieldGroups;
   values: FieldValues;
@@ -51,6 +52,8 @@ export function GenerationFields({
   onChange: (key: string, value: FieldValue) => void;
   referenceOptions: (refType: string | undefined) => ReferenceOption[];
   idPrefix: string;
+  /** Note par clé de champ (B3 : « Repris du document N-1 », « Manque… »). Un champ annoté ouvre la section repliée qui le porte. */
+  notes?: Record<string, string> | undefined;
 }) {
   const sections: FormSectionView[] = [
     { key: 'main', label: null, description: null, collapsed: false, fields: groups.main },
@@ -59,7 +62,7 @@ export function GenerationFields({
   return (
     <FormSections
       sections={sections}
-      hasError={(f) => f.key in errors}
+      hasError={(f) => f.key in errors || (notes !== undefined && f.key in notes)}
       renderField={(f) => {
         const id = `${idPrefix}-${f.key}`;
         return (
@@ -83,6 +86,11 @@ export function GenerationFields({
                 <FieldInput def={f} id={id} value={values[f.key]} onChange={(v) => onChange(f.key, v)} referenceOptions={referenceOptions(f.refType)} />
               )}
             </FormField>
+            {notes?.[f.key] && (
+              <p className="small muted reuse-note" data-generation-note={f.key}>
+                {notes[f.key]}
+              </p>
+            )}
           </div>
         );
       }}
