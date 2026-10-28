@@ -506,3 +506,58 @@ test('regrouper : Alt + flèche et ajout rapide vers la colonne regroupée donne
   expect((await api<{ title: string; state: string }[]>(page, 'items.list', { projectId })).find((i) => i.title === 'Carte rapide')!.state).toBe('terminee');
   await app.close();
 });
+
+/* --------------------------------------------------------------------------- Étape 8 : méthode fournie « Tableau libre » */
+
+test('méthode fournie « Tableau libre » : un projet neuf montre un tableau libre vide et fonctionne de bout en bout, sans méthode d’essai', async () => {
+  const s = sandbox();
+  let { app, page } = await launch(s);
+  await applyHostedDisplay(app);
+  await page.getByLabel('Nom de l’espace').fill('Libre fourni');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Libre fourni'));
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByTestId('menu-model-choice').getByRole('button', { name: 'Décider plus tard' }).click();
+  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  // La méthode fournie est proposée avec sa description claire ; aucune méthode d'essai n'a été publiée.
+  await expect(page.getByRole('radio', { name: /Tableau libre/ })).toBeVisible();
+  await expect(page.getByText('Des cartes rangées dans des colonnes que vous créez ; aucune étape imposée.')).toBeVisible();
+  await page.getByRole('radio', { name: /Tableau libre/ }).check();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByLabel('Nom du projet').fill('Projet tableau libre');
+  await page.getByRole('button', { name: 'Créer le projet' }).click();
+  await expect(page.getByText(/Tableau libre · v1\.0\.0/)).toBeVisible();
+  const projects = await api<{ id: string; name: string }[]>(page, 'projects.list', {});
+  const projectId = projects.find((p) => p.name === 'Projet tableau libre')!.id;
+
+  // Tableau libre vide : le mode, l'invite, une colonne provisoire sans carte.
+  await page.getByRole('tab', { name: 'Kanban' }).click();
+  await expect(page.locator('.kanban-mode')).toHaveAttribute('data-board-mode', 'free');
+  await expect(page.getByTestId('kanban-add-column')).toContainText('Ce tableau n’a pas encore de colonnes.');
+  await expect(page.locator('.kanban-col')).toHaveCount(1);
+  await shot(page, 'd1b-methode-tableau-libre-vide');
+
+  // Des cartes (type « Carte », préfixe C), puis « Commencer avec… ».
+  for (const title of ['Idée 1', 'Idée 2', 'Idée 3']) await api(page, 'items.create', { projectId, typeKey: 'carte', title });
+  await expect(page.locator('.kanban-col[data-column-id=""] .kanban-card')).toHaveCount(3);
+  await page.getByTestId('kanban-start-columns').click();
+  await expect.poll(() => freeHeaders(page)).toEqual(['À faire', 'En cours', 'Fait']);
+  const todoId = await idOf(page, projectId, 'À faire');
+  const doingId = await idOf(page, projectId, 'En cours');
+  await expect.poll(() => freeCards(page, todoId)).toEqual(['C-1', 'C-2', 'C-3']);
+  await dragCardToFreeSpot(page, 'C-1', { column: doingId, bottom: true });
+  await expect.poll(() => freeCards(page, doingId)).toEqual(['C-1']);
+  const items = await api<{ ref: string; state: string | null; rev: number }[]>(page, 'items.list', { projectId });
+  expect(items.find((i) => i.ref === 'C-1')).toMatchObject({ state: null, rev: 1 });
+
+  // Relance complète : mêmes colonnes, même place.
+  ({ app, page } = await reopen(app, s, 'Projet tableau libre'));
+  await expect.poll(() => freeHeaders(page)).toEqual(['À faire', 'En cours', 'Fait']);
+  await expect.poll(() => freeCards(page, doingId)).toEqual(['C-1']);
+
+  // Le tableau de bord n'a aucun encart d'avancement ni de retards.
+  await page.getByRole('tab', { name: 'Tableau de bord' }).click();
+  await expect(page.getByText('Dernières modifications')).toBeVisible();
+  await expect(page.getByText(/Avancement|En retard/)).toHaveCount(0);
+  await shot(page, 'd1b-methode-tableau-libre-tableau-de-bord');
+  await app.close();
+});
