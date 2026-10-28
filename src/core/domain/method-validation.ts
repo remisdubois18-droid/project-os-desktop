@@ -343,8 +343,9 @@ function crossCheck(def: MethodDefinition, options: ValidationOptions): Issue[] 
     });
     const known = types.filter((t): t is ObjectTypeDef => !!t);
     if (v.kind === 'kanban') {
+      // Types partageant un même flux (tableau à étapes) ou aucun flux (tableau libre, D1B) ; le mélange reste refusé.
       const wfs = new Set(known.map((t) => t.workflow ?? ''));
-      if (wfs.has('') || wfs.size > 1) {
+      if (wfs.size > 1) {
         issues.push({ path: p, message: `La vue Kanban « ${v.label} » exige des types partageant un même workflow.` });
       }
     }
