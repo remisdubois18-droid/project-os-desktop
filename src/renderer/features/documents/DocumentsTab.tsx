@@ -1,13 +1,14 @@
 /** Onglet « Documents » d'un projet (UC-25 à UC-28) : recherche, génération, document sélectionné. */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DocumentSummary, SearchHit } from '../../../core/contracts/api/documents';
-import { findWorkflow } from '../../../core/domain/method-model';
+import { findWorkflow, typesWithTrait } from '../../../core/domain/method-model';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Spinner } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
+import { AddDocumentDialog } from './AddDocumentDialog';
 import { concernsDocuments } from './common';
 import { DocumentView } from './DocumentView';
 import { GenerateDialog } from './GenerateDialog';
@@ -71,6 +72,8 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
   );
   const [selected, setSelected] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const canAdd = writable && typesWithTrait(ctx.method.definition, 'document').length > 0;
   const hits = list.data ?? [];
   const current = hits.some((h) => h.document.item.id === selected) || (selected && !query) ? selected : null;
 
@@ -97,6 +100,11 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
           {writable && (
             <Button variant="primary" onClick={() => setGenerating(true)} className="documents-wide-btn">
               Générer un document
+            </Button>
+          )}
+          {canAdd && (
+            <Button onClick={() => setAdding(true)} className="documents-wide-btn">
+              Ajouter un document…
             </Button>
           )}
           <FormField label="Rechercher (titre, statut, texte)" htmlFor="documents-search">
@@ -133,6 +141,17 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
           )}
         </section>
       </div>
+      {adding && (
+        <AddDocumentDialog
+          ctx={ctx}
+          onClose={() => setAdding(false)}
+          onDone={(id) => {
+            setAdding(false);
+            setQuery('');
+            setSelected(id);
+          }}
+        />
+      )}
       {generating && (
         <GenerateDialog
           ctx={ctx}
