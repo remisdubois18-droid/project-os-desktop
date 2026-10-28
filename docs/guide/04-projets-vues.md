@@ -60,7 +60,9 @@ calendrier ; le mot est toujours écrit, la couleur ne suffit pas.
 
 - **Kanban** : glissez une carte pour la **placer où vous voulez**, dans sa colonne ou dans une autre (un trait montre
   où elle ira) ; au clavier, **Alt + flèches** ; **+ Ajouter une carte** au bas de chaque colonne ; un tableau large ou
-  haut défile de lui-même près du bord (voir « Ordre des cartes, ajout rapide et refus ») ;
+  haut défile de lui-même près du bord (voir « Ordre des cartes, ajout rapide et refus ») ; les colonnes sont les étapes
+  de la méthode, que vous pouvez renommer, ordonner, masquer ou regrouper pour ce projet, ou, quand la méthode ne fixe
+  pas d’étapes, des colonnes que vous construisez vous-même (voir « Les colonnes du tableau : deux modes ») ;
 
 ![Kanban](images/04-kanban.webp)
 
@@ -118,6 +120,53 @@ un lecteur d’écran, un écran tactile, de grands tableaux (des centaines de c
 synchronisation de l’ordre n’a été essayée qu’avec deux postes simulés dans un seul processus). Deux postes qui
 déplacent **la même carte** en même temps ne se mettent pas d’accord tout de suite : un déplacement suivant de cette
 carte les remet d’accord.
+
+### Les colonnes du tableau : deux modes
+
+Au-dessus des colonnes, une ligne dit dans quel mode est le tableau, avec un bouton **Pourquoi ?** qui l’explique. Le mode
+est celui de la **méthode** du projet : il ne se choisit pas par un bouton.
+
+**Quand la méthode fixe des étapes** (toutes les méthodes fournies), les colonnes sont ces étapes. Le bouton **Colonnes**
+ouvre une fenêtre où vous pouvez, **pour ce projet seulement** et pour toutes les personnes qui y travaillent :
+
+- **renommer** une colonne (le tableau et ses messages emploient alors votre nom, suivi de « (étape « En cours » de la
+  méthode) » quand ils parlent d’une règle de la méthode) ;
+- **monter** ou **descendre** une colonne (boutons, sans glisser) ;
+- **masquer** une colonne : ses cartes restent dans le projet (liste, calendrier…), elles ne s’affichent plus sur ce
+  tableau ; la ligne « 2 colonnes masquées (5 cartes) · Afficher » reste toujours visible. La colonne de départ, qui reçoit
+  les cartes nouvelles, ne se masque pas ;
+- **regrouper** une colonne avec une autre : les cartes des deux étapes s’affichent dans une seule colonne et **chaque
+  carte garde son étape visible**. Une carte déposée là depuis une autre colonne prend l’étape de la colonne qui accueille,
+  **si la méthode le permet** ; déposée dans la colonne où elle est déjà, elle change seulement de place. **Défaire le
+  regroupement** se fait en un geste ;
+- **Revenir aux colonnes de la méthode** : noms, ordre, colonnes masquées et regroupées reprennent ceux de la méthode ;
+  aucune carte n’est modifiée.
+
+Ces réglages ne changent **ni la méthode ni ses règles de passage** : un passage que la méthode refuse reste refusé,
+colonne renommée ou déplacée. **Ajouter ou retirer une étape** demande une nouvelle version de la méthode (menu
+Méthodes) : ce n’est pas possible depuis le tableau.
+
+**Quand la méthode ne fixe pas d’étapes** pour ces cartes, le tableau est **libre** : vous créez, renommez, déplacez et
+retirez les colonnes. Tant qu’il n’en a aucune, une colonne « Cartes » porte toutes les cartes et le tableau propose
+**Commencer avec À faire, En cours, Fait** ou **Ajouter une colonne**. Une carte sans colonne, ou dont la colonne a été
+retirée, est dans la **première colonne** ; la première colonne ne se retire pas (elle reçoit les cartes nouvelles). Retirer
+une colonne qui contient des cartes demande **où les mettre** ; aucune carte n’est jamais supprimée par un retrait.
+
+**Placer une carte ne la termine pas.** Dans un tableau libre, déposer une carte dans « Fait » ne change aucune étape de la
+méthode : pour le tableau de bord, les retards et les rappels, la carte reste « ouverte ». Le rangement dans une colonne libre
+n’apparaît que sur le tableau (ni la Liste, ni le Planning, ni le Calendrier).
+
+**Les droits.** Placer une carte est une écriture du groupe « Objets » (rôle Contributeur) ; régler les colonnes est une
+configuration du projet (groupe « Projets » : Responsable de projet et administrateur, pas le Contributeur). Un compte dont la
+lecture est limitée (à un type, à des objets ou par une règle « seulement mes éléments ») voit les colonnes de la méthode sans
+réglage, ou la colonne « Cartes » d’un tableau libre, avec une phrase qui le dit. Un projet clôturé, archivé ou une copie reçue
+est en lecture seule : aucun réglage.
+
+**Ce qui n’est pas essayé.** Windows (le glisser natif n’y a jamais été mesuré), une vraie personne devant l’écran, un lecteur
+d’écran, de grands tableaux (des centaines de cartes, des dizaines de colonnes) et deux postes réels (la synchronisation des
+colonnes n’a été essayée qu’avec deux postes simulés dans un seul processus). Deux postes qui renomment **la même colonne** en
+même temps ne se mettent pas d’accord tout de suite : une écriture suivante de cette colonne les remet d’accord. Créer une
+colonne libre ou régler un tableau après un changement de méthode empêche d’**annuler** ce changement de méthode d’un clic.
 
 ## Exporter une vue
 
