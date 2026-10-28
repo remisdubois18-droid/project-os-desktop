@@ -403,6 +403,82 @@ describe('la méthode n’a pas bougé (f) — UC-10 et UC-13, non-régressions'
   });
 });
 
+describe('migration de méthode (j) — UC-14, non-régression', () => {
+  /** Copie publiée de la Méthode simple dont le type « action » n'a plus de flux. */
+  async function publishWithoutFlow(app: BackendApp, key = 'user.sans_etapes') {
+    const draft = await app.call('methods.createDraft', { from: { key: 'builtin.simple', version: '1.3.0' }, key, name: 'Sans étapes' });
+    const def = structuredClone(draft.definition) as MethodDefinition;
+    delete (def.objectTypes.find((t) => t.key === 'action') as { workflow?: string }).workflow;
+    def.workflows = def.workflows.filter((w) => w.key !== 'action');
+    await app.call('methods.updateDraft', { key, version: draft.version, definition: def });
+    return app.call('methods.publish', { key, version: draft.version });
+  }
+  const stored = (app: BackendApp, table: string, projectId: string) => app.requireSession().db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM ${table} WHERE project_id = ?`, projectId)!.n;
+
+  it('à étapes avec réglages → copie sans étapes : cartes sans étape, tableau libre, réglages conservés et ignorés ; puis → copie qui retrouve un flux : le tableau à étapes revient avec ses réglages, les colonnes libres sont conservées et ignorées', async () => {
+    const { app, fixe, f1 } = await setup();
+    await app.call('board.setDisplay', { projectId: fixe.id, viewKey: VIEW, stateKey: 'en_cours', label: 'Je m’en occupe' });
+    await app.call('board.setDisplay', { projectId: fixe.id, viewKey: VIEW, stateKey: 'annulee', hidden: true });
+    await app.call('board.setDisplay', { projectId: fixe.id, viewKey: VIEW, stateKey: 'terminee', rank: '00000001V' });
+    const settings = (await get(app, fixe.id)).display;
+    expect(settings).toHaveLength(3);
+
+    const without = await publishWithoutFlow(app);
+    const p0 = (await app.call('projects.get', { id: fixe.id })).project;
+    await app.call('projects.migrate', { id: fixe.id, rev: p0.rev, toVersion: without.version, toKey: 'user.sans_etapes', acceptDataLoss: true });
+    expect((await app.call('items.get', { id: f1.id })).state).toBeNull();
+    const free = await get(app, fixe.id);
+    expect(free.mode).toBe('free');
+    expect(free.display).toEqual([]); // les réglages de l'autre mode ne sont pas rendus ...
+    expect(stored(app, 'board_display', fixe.id)).toBe(3); // ... mais restent stockés, aucune ligne effacée
+    const created = await app.call('board.createColumns', { projectId: fixe.id, viewKey: VIEW, columns: [{ label: 'À voir', rank: 'G' }, { label: 'Vu', rank: 'P' }] });
+    await app.call('board.placeCard', { itemId: f1.id, viewKey: VIEW, columnId: created.columns[1]!.id });
+    await rejected(app.call('board.setDisplay', { projectId: fixe.id, viewKey: VIEW, stateKey: 'en_cours', label: 'Non' }), 'VALIDATION');
+    expect(stored(app, 'board_display', fixe.id)).toBe(3);
+
+    // Constat : une colonne libre écrite au Journal du projet rend l'annulation automatique de la migration impossible (noyau :
+    // « le projet a été modifié depuis la migration »). Le retour se fait alors par une migration vers une copie qui a un flux.
+    const p1 = (await app.call('projects.get', { id: fixe.id })).project;
+    const [record] = await app.call('projects.migrations', { id: fixe.id });
+    expect(record!.revertible).toBe(false);
+    await rejected(app.call('projects.revertMigration', { id: fixe.id, rev: p1.rev, migrationId: record!.id }), 'CONFLICT');
+
+    const back = await app.call('methods.createDraft', { from: { key: 'user.sans_etapes', version: without.version }, key: 'user.retour', name: 'Retour aux étapes' });
+    const backDef = structuredClone(back.definition) as MethodDefinition;
+    const simple = (await app.call('methods.get', { key: 'builtin.simple', version: '1.3.0' })).definition as MethodDefinition;
+    backDef.workflows = [...backDef.workflows, structuredClone(simple.workflows.find((w) => w.key === 'action')!)];
+    backDef.objectTypes.find((t) => t.key === 'action')!.workflow = 'action';
+    await app.call('methods.updateDraft', { key: 'user.retour', version: back.version, definition: backDef });
+    const withFlow = await app.call('methods.publish', { key: 'user.retour', version: back.version });
+    await app.call('projects.migrate', { id: fixe.id, rev: p1.rev, toVersion: withFlow.version, toKey: 'user.retour', acceptDataLoss: true });
+    expect((await app.call('items.get', { id: f1.id })).state).toBe('a_faire'); // l'étape de départ du nouveau flux
+    const again = await get(app, fixe.id);
+    expect(again.mode).toBe('fixed');
+    expect(again.display).toEqual(settings); // réglages intacts
+    expect(again.columns).toEqual([]); // colonnes libres ignorées ...
+    expect(stored(app, 'board_columns', fixe.id)).toBe(2); // ... mais conservées
+    expect(stored(app, 'board_placements', fixe.id)).toBe(1);
+  });
+
+  it('annulation de la migration avant toute écriture au tableau : le tableau à étapes revient avec ses réglages, les cartes retrouvent leur étape', async () => {
+    const { app, fixe, f1 } = await setup();
+    await app.call('board.setDisplay', { projectId: fixe.id, viewKey: VIEW, stateKey: 'en_cours', label: 'Je m’en occupe' });
+    const fi = await app.call('items.get', { id: f1.id });
+    await app.call('items.transition', { id: f1.id, rev: fi.rev, to: 'en_cours' });
+    const without = await publishWithoutFlow(app);
+    const p0 = (await app.call('projects.get', { id: fixe.id })).project;
+    const migrated = await app.call('projects.migrate', { id: fixe.id, rev: p0.rev, toVersion: without.version, toKey: 'user.sans_etapes', acceptDataLoss: true });
+    expect((await get(app, fixe.id)).mode).toBe('free');
+    const p1 = (await app.call('projects.get', { id: fixe.id })).project;
+    const reverted = await app.call('projects.revertMigration', { id: fixe.id, rev: p1.rev, migrationId: migrated.migration.id });
+    expect([reverted.methodKey, reverted.methodVersion]).toEqual(['builtin.simple', '1.3.0']);
+    expect((await app.call('items.get', { id: f1.id })).state).toBe('en_cours'); // l'instantané de la migration rend l'étape
+    const back = await get(app, fixe.id);
+    expect(back.mode).toBe('fixed');
+    expect(back.display).toEqual([{ stateKey: 'en_cours', label: 'Je m’en occupe', hidden: false, rank: null, mergedInto: null }]);
+  });
+});
+
 describe('droits en équipe (g)', () => {
   async function team() {
     const x = await setup();
