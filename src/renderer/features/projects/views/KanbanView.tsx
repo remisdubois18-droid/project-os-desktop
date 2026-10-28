@@ -30,7 +30,7 @@ import { KanbanModeNote } from './KanbanModeNote';
 import { KanbanQuickAdd } from './KanbanQuickAdd';
 import { KanbanReason } from './KanbanReason';
 import { MODE_MIXED, shownName } from './kanban-columns-messages';
-import { buildColumns, useBoardState, type ViewColumn } from './use-board-state';
+import { buildColumns, stepMention, useBoardState, type ViewColumn } from './use-board-state';
 
 export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) {
   const def = ctx.method.definition;
@@ -103,15 +103,11 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   if (!board.ready) return null;
   const free = info.mode === 'free';
   const items = ctx.items.filter((i) => view.typeKeys.includes(i.typeKey));
-  const { columns, hidden } = buildColumns({ mode: info.mode, workflow, items, board: board.board, limited: board.limited });
+  const { columns, hidden, states, stateLabels } = buildColumns({ mode: info.mode, workflow, items, board: board.board, limited: board.limited });
   // Nom d'une étape dans les phrases du tableau : le nom affiché ; renommée, suivi de l'étape de la méthode (les raisons de
   // refus qui viennent de la méthode gardent ses mots).
-  const columnOfState = (key: string | null) => columns.find((c) => key !== null && c.stateKeys?.includes(key));
-  const labelOf = (key: string | null) => columnOfState(key)?.label ?? workflow?.states.find((s) => s.key === key)?.label ?? key ?? '';
-  const shownOf = (key: string | null) => {
-    const c = columnOfState(key);
-    return c?.renamed ? shownName({ label: c.label, methodLabel: c.methodLabel ?? c.label, renamed: true }) : null;
-  };
+  const labelOf = (key: string | null) => (key !== null ? states[key]?.label : undefined) ?? workflow?.states.find((s) => s.key === key)?.label ?? key ?? '';
+  const shownOf = (key: string | null) => (key !== null && states[key]?.renamed ? shownName(states[key]!) : null);
   // Retard : règle du noyau (R1).
   const late = overdueIds(def, ctx.items);
 
@@ -354,6 +350,11 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
                           <span className="ref">{i.ref}</span>
                           <span className="kanban-card-title">{i.title}</span>
                         </button>
+                        {stepMention(col, i, stateLabels) && (
+                          <span className="kanban-card-step small muted" data-testid="kanban-card-step">
+                            {stepMention(col, i, stateLabels)}
+                          </span>
+                        )}
                         {refused?.item.id === i.id && (
                           <Button
                             size="sm"

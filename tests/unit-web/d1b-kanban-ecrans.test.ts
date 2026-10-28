@@ -15,7 +15,7 @@ import { ToastProvider } from '../../src/renderer/components/toast';
 import { KanbanAddColumn } from '../../src/renderer/features/projects/views/KanbanAddColumn';
 import { KanbanColumnsPanel } from '../../src/renderer/features/projects/views/KanbanColumnsPanel';
 import { KanbanModeNote } from '../../src/renderer/features/projects/views/KanbanModeNote';
-import { boardAccess, buildColumns } from '../../src/renderer/features/projects/views/use-board-state';
+import { boardAccess, buildColumns, stepMention } from '../../src/renderer/features/projects/views/use-board-state';
 
 const workflow: WorkflowDef = {
   key: 'action',
@@ -278,5 +278,50 @@ describe('étape 6 — bandeau du mode libre sans droit', () => {
     );
     expect(out).toContain('Les colonnes de ce tableau ne vous sont pas montrées : toutes les cartes que vous pouvez lire sont rangées ici.');
     expect(out).not.toContain('data-testid="kanban-columns-open"');
+  });
+});
+
+describe('étape 7 — regrouper', () => {
+  const settings = [s('annulee', { mergedInto: 'terminee' })];
+  const cards = [item('1', 'A-1', 'terminee', '0001'), item('2', 'A-2', 'annulee', '0002'), item('3', 'A-3', 'a_faire', '0003')];
+  it('colonne regroupée : une seule colonne affichée, les cartes des deux étapes ; l’étape de dépôt est celle de l’hôte', () => {
+    const board: BoardState = { projectId: 'p', viewKey: 'kanban', mode: 'fixed', columns: [], placements: [], display: settings };
+    const r = buildColumns({ mode: 'fixed', workflow, items: cards, board, limited: false });
+    expect(r.columns.map((c) => c.key)).toEqual(['a_faire', 'en_cours', 'terminee']);
+    const host = r.columns.find((c) => c.key === 'terminee')!;
+    expect(host.stateKeys).toEqual(['terminee', 'annulee']);
+    expect(host.cards.map((c) => c.ref)).toEqual(['A-1', 'A-2']);
+  });
+  it('chaque carte garde son étape visible : la mention est celle de sa propre étape, jamais celle de l’hôte', () => {
+    const board: BoardState = { projectId: 'p', viewKey: 'kanban', mode: 'fixed', columns: [], placements: [], display: [...settings, { stateKey: 'annulee', label: 'Abandonnée', hidden: false, rank: null, mergedInto: 'terminee' }] };
+    const r = buildColumns({ mode: 'fixed', workflow, items: cards, board, limited: false });
+    const host = r.columns.find((c) => c.key === 'terminee')!;
+    expect(stepMention(host, cards[0]!, r.stateLabels)).toBe('Étape « Terminée »');
+    expect(stepMention(host, cards[1]!, r.stateLabels)).toBe('Étape « Abandonnée »');
+    // Une colonne qui n'accueille personne ne porte aucune mention.
+    expect(stepMention(r.columns.find((c) => c.key === 'a_faire')!, cards[2]!, r.stateLabels)).toBeNull();
+  });
+  const panel = (settingsIn: DisplaySetting[]) =>
+    renderToStaticMarkup(
+      createElement(
+        ToastProvider,
+        null,
+        createElement(KanbanColumnsPanel, { mode: 'fixed', projectId: 'p', viewKey: 'kanban', workflow, settings: settingsIn, items: cards, columns: [], placements: [], onClose: () => {} }),
+      ),
+    );
+  it('fenêtre « Colonnes » : « Regrouper avec… » sur les colonnes qui peuvent l’être, « Défaire le regroupement » sur la colonne regroupée', () => {
+    const none = panel([]);
+    expect(none).toContain('Regrouper avec…');
+    expect(none).not.toContain('Défaire le regroupement');
+    const startRow = none.slice(none.indexOf('data-col-row="a_faire"'), none.indexOf('data-col-row="en_cours"'));
+    expect(startRow).not.toContain('Regrouper avec…'); // la colonne de départ ne peut pas être accueillie
+    const merged = panel(settings);
+    const guestRow = merged.slice(merged.indexOf('data-col-row="annulee"'));
+    expect(guestRow).toContain('Défaire le regroupement');
+    expect(guestRow).toContain('regroupée avec « Terminée »');
+    const hostRow = merged.slice(merged.indexOf('data-col-row="terminee"'), merged.indexOf('data-col-row="annulee"'));
+    expect(hostRow).not.toContain('Regrouper avec…'); // une colonne qui accueille ne se regroupe pas : ni chaîne, ni cycle
+    expect(hostRow).toContain('accueille « Annulée »');
+    noInternal(merged);
   });
 });

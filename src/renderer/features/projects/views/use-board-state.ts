@@ -17,6 +17,7 @@ import { permissionFor, type Permission } from '../../../components/permissions'
 import type { ProjectContext } from '../../types';
 import { isCopy } from '../copy-text';
 import { orderColumn } from './kanban-order';
+import { mergedHostNote } from './kanban-columns-messages';
 
 /** Colonne telle que le tableau l'affiche, quel que soit le mode. */
 export interface ViewColumn {
@@ -33,9 +34,28 @@ export interface ViewColumn {
   provisional?: boolean;
 }
 
+/** Nom affiché d'une étape de la méthode, quelle que soit la colonne qui la montre (regroupée comprise). */
+export interface StateName {
+  label: string;
+  methodLabel: string;
+  renamed: boolean;
+}
+
 export interface BuiltColumns {
   columns: ViewColumn[];
   hidden: { columns: number; cards: number };
+  /** Mode fixe : nom affiché de chaque étape (clé d'étape → nom) ; vide en mode libre. */
+  states: Record<string, StateName>;
+  stateLabels: Record<string, string>;
+}
+
+/**
+ * Mention de l'étape d'une carte dans une colonne qui en accueille d'autres (regroupement) : chaque carte garde son étape
+ * visible. `null` pour une colonne qui ne montre qu'une étape.
+ */
+export function stepMention(column: Pick<ViewColumn, 'stateKeys'>, card: Pick<Item, 'state'>, stateLabels: Readonly<Record<string, string>>): string | null {
+  if (!column.stateKeys || column.stateKeys.length < 2 || card.state === null) return null;
+  return mergedHostNote(stateLabels[card.state] ?? card.state);
 }
 
 const toSetting = (d: BoardState['display'][number]): DisplaySetting => ({ stateKey: d.stateKey, label: d.label, hidden: d.hidden, rank: d.rank, mergedInto: d.mergedInto });
@@ -58,7 +78,8 @@ export function buildColumns(args: { mode: BoardMode; workflow: WorkflowDef | nu
       stateKeys: c.stateKeys,
       cards: orderColumn(items.filter((i) => i.state !== null && c.stateKeys.includes(i.state))),
     }));
-    return { columns, hidden: hiddenSummary(fixed.hidden, items) };
+    const states = Object.fromEntries(fixed.all.map((c) => [c.key, { label: c.label, methodLabel: c.methodLabel, renamed: c.renamed }]));
+    return { columns, hidden: hiddenSummary(fixed.hidden, items), states, stateLabels: Object.fromEntries(fixed.all.map((c) => [c.key, c.label])) };
   }
   const free = freeBoardColumns(args.limited || !board ? [] : board.columns, items, args.limited || !board ? [] : board.placements);
   const byId = new Map(items.map((i) => [i.id, i]));
@@ -70,7 +91,7 @@ export function buildColumns(args: { mode: BoardMode; workflow: WorkflowDef | nu
       cards: orderColumn(c.cardIds.map((id) => byId.get(id)).filter((i): i is Item => !!i)),
     }),
   );
-  return { columns, hidden: { columns: 0, cards: 0 } };
+  return { columns, hidden: { columns: 0, cards: 0 }, states: {}, stateLabels: {} };
 }
 
 /**

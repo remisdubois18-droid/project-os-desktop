@@ -32,6 +32,8 @@ function allTexts(): string[] {
         : name === 'columnEdge' ? [['Idées', 'first'], ['Idées', 'last']]
         : name === 'cardPlacedAnnounce' ? [['A-3', 'Idées']]
         : name === 'mergeAsk' ? [['Annulée', 'Terminée']]
+        : name === 'hostsNote' ? [[['Annulée', 'Bloquée']]]
+        : name === 'addedNotPlaced' ? [['A-3', 'Idées']]
         : name === 'resetAsk' || name === 'modeFreeWhy' || name === 'modeFixedLine' ? [['Méthode simple']]
         : [['Idées']];
       for (const args of tries) {
