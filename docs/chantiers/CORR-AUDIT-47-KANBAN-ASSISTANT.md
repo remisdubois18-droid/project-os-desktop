@@ -69,6 +69,7 @@ Une **relecture adversariale** de ton propre diff, une passe, avec ces questions
 ## Journal
 
 2026-10-28 — Fiche écrite par ORCH d'après le résultat de l'audit croisé `wf_5f63dea2-19e` (défauts confirmés par deux refuteurs).
+2026-10-28 — Point 9 (noms de « Autre chose »). Rouge constaté : `npx vitest run tests/unit/corr-audit-47-assistant-gestes.test.ts` → « expected 'free' to be 'default' » (le second nom héritait du tableau libre du premier retiré). Cause : `withOtherNames` ne renumérotait pas les clés `autre:<position>`. Correction : `withOtherNames(a, noms, retiré?)` jette les choix du nom retiré et fait reculer ceux des suivants ; l'écran (`CreateMethodWizard.tsx`, bouton « Retirer le nom N ») passe la position. Vert : 2 essais.
 
 ## Demandes au coordinateur
 
