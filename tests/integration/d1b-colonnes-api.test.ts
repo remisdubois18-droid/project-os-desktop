@@ -557,6 +557,22 @@ describe('droits en équipe (g)', () => {
       expect(fixedHistory.filter((ev) => ev.entityKind === 'board')).toEqual([]);
       void l2;
     }
+    // Un compte qui lit l'historique du projet mais une seule carte : ni création, ni renommage, ni retrait, ni réglage de
+    // colonne ; seul le placement de la carte qu'il lit (le nom de la colonne où est sa carte : limite écrite).
+    await app.call('access.selectAccount', { accountId: owner.id });
+    await app.call('board.updateColumn', { projectId: libre.id, id: cols[0]!.id, label: 'Renommée en secret' });
+    await app.call('board.placeCard', { itemId: l2.id, viewKey: VIEW, columnId: cols[2]!.id });
+    const historian = await scoped('Historien', [
+      { grant: { kind: 'capability', method: 'history.list' }, scope: { kind: 'project', projectId: libre.id } },
+      { grant: { kind: 'capability', method: 'items.get' }, scope: { kind: 'object', objectId: l1.id } },
+    ]);
+    await app.call('access.selectAccount', { accountId: historian });
+    const seen = (await app.call('history.list', { projectId: libre.id, limit: 200 })).filter((ev) => ev.entityKind === 'board');
+    expect(seen.every((ev) => ev.action === 'board.cardPlaced' && ev.entityId === l1.id)).toBe(true);
+    expect(seen.length).toBeGreaterThan(0);
+    expect(JSON.stringify(seen)).not.toContain('Renommée en secret');
+    expect(JSON.stringify(seen)).not.toContain(l2.ref);
+    await rejected(app.call('board.get', { projectId: libre.id, viewKey: VIEW }), 'FORBIDDEN');
     await app.call('access.selectAccount', { accountId: owner.id });
     void as;
   });
