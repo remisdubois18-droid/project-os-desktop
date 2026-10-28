@@ -19,7 +19,7 @@ vi.mock('pdfjs-dist', () => ({
   getDocument: () => ({ promise: Promise.resolve({ getPage: async () => ({ getViewport, render, cleanup }) }), destroy }),
 }));
 
-import { renderSlide } from '../../src/renderer/features/meetings/SlidePage';
+import { renderSlide } from '../../src/renderer/components/viewer/SlidePage';
 
 function stubDom() {
   const canvas = { width: 0, height: 0, toDataURL: vi.fn((type: string) => `data:${type};base64,AAAA`) };
