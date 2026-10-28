@@ -12,6 +12,7 @@ import { useToast } from '../../components/toast';
 import { NavigationContext } from '../../shell/navigation';
 import { useExtensionOrigins } from '../projects/extension-origins';
 import { CreateDialog, type CreateRequest } from './CreateDialogs';
+import { CreateMethodWizard, type CreatedMethod } from './CreateMethodWizard';
 import { DraftEditor } from './DraftEditor';
 import { MethodViewer } from './MethodViewer';
 import { ExportDialog, ImportDialog } from './PackDialogs';
@@ -129,6 +130,10 @@ export function StudioPage() {
   const [exporting, setExporting] = useState<MethodVersionSummary | null>(null);
   const [importing, setImporting] = useState(false);
   const [library, setLibrary] = useState(false);
+  const [wizard, setWizard] = useState(false);
+  // « Créer ma méthode » écrit un brouillon : le bouton n'est offert qu'à qui en a le droit (lecture sans trace, aucun refus
+  // inscrit), relue à chaque changement de compte ou de rôle.
+  const canCreate = useQuery(() => isAllowed('methods.createDraft'), [], (n) => n.some((x) => x.entityKind.startsWith('access'))).data === true;
   // Ajouter une méthode prête à l'emploi = importer une méthode (administration) ; lecture du droit sans trace.
   const [canAddLibrary, setCanAddLibrary] = useState(false);
   useEffect(() => {
@@ -167,6 +172,12 @@ export function StudioPage() {
     setScreen({ kind: 'edit', key: r.key, version: r.version });
   };
 
+  const openWizardResult = (m: CreatedMethod) => {
+    setWizard(false);
+    toast.success(`Votre méthode « ${m.name} » est prête, en brouillon : essayez-la, puis publiez-la quand elle vous convient.`);
+    setScreen({ kind: 'edit', key: m.key, version: m.version });
+  };
+
   const deleteDraft = async (m: MethodVersionSummary) => {
     if (!window.confirm(`Supprimer le brouillon « ${m.name} » v${m.version} ? Cette action est définitive.`)) return;
     try {
@@ -179,6 +190,7 @@ export function StudioPage() {
 
   const dialogs = (
     <>
+      {wizard && <CreateMethodWizard onClose={() => setWizard(false)} onCreated={openWizardResult} />}
       {create && <CreateDialog request={create} methods={methods.data ?? []} onClose={() => setCreate(null)} onCreated={openCreated} />}
       {exporting && <ExportDialog method={exporting} onClose={() => setExporting(null)} />}
       {library && (
@@ -242,13 +254,20 @@ export function StudioPage() {
           <p className="muted">
             Les méthodes définissent types d’éléments, champs, workflows, vues et phases. Une version publiée ne change plus : chaque projet garde la sienne.
           </p>
+          <p className="muted">
+            Trois façons de commencer : « Créer ma méthode » (quelques questions, pour obtenir un brouillon), « Copier » une méthode existante, ou « Nouvelle méthode » (une
+            méthode vide, à remplir dans les réglages détaillés).
+          </p>
         </div>
         <div className="create-group">
           <Button onClick={() => setLibrary(true)}>Méthodes prêtes à l’emploi…</Button>
           <Button onClick={() => setImporting(true)}>Importer un pack…</Button>
-          <Button variant="primary" onClick={() => setCreate({ kind: 'blank' })}>
-            Nouvelle méthode
-          </Button>
+          {canCreate && (
+            <Button variant="primary" onClick={() => setWizard(true)}>
+              Créer ma méthode
+            </Button>
+          )}
+          <Button onClick={() => setCreate({ kind: 'blank' })}>Nouvelle méthode</Button>
         </div>
       </header>
       <ErrorBanner error={methods.error} />

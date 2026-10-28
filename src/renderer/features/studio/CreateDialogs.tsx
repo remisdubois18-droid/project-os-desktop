@@ -13,7 +13,7 @@ import { copyName, isLibraryKey } from '../../../core/studio/library';
 
 import { confirmLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
 
-function uniqueMethodKey(name: string, methods: MethodVersionSummary[]): string {
+export function uniqueMethodKey(name: string, methods: readonly Pick<MethodVersionSummary, 'key'>[]): string {
   const taken = new Set(methods.map((m) => m.key));
   const base = `user.${slugify(name)}`;
   let key = base;

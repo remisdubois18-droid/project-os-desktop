@@ -650,6 +650,21 @@ function compute(a: GuidedAnswers): Built {
   return { def, addedDueFor, addedDueForCalendar, main: mt, typesByKind };
 }
 
+/**
+ * Libellés des étapes d'une sorte d'élément, tels que la méthode les aura (page des étapes) ; `null` si elle n'en a pas
+ * (tableau libre) ou si les réponses actuelles ne permettent pas de les calculer.
+ */
+export function stageLabels(a: GuidedAnswers, kind: KindId): string[] | null {
+  try {
+    const built = compute(a);
+    const type = built.typesByKind.get(kind)?.[0];
+    const flow = type ? built.def.workflows.find((w) => w.key === type.workflow) : undefined;
+    return flow ? flow.states.map((s) => s.label) : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Définition de méthode rendue par les réponses (clé et version provisoires). Les réponses sont supposées valides. */
 export function buildGuidedDraft(a: GuidedAnswers): MethodDefinition {
   return compute(a).def;
@@ -692,7 +707,7 @@ export function describeAnswers(a: GuidedAnswers): string[] {
     const plural = kindPluralLabel(a, k);
     const isMain = k === main;
     if (isMain && isFreeBoard(a, k)) {
-      lines.push(`Vos ${lower(plural)} sont rangés sur un tableau libre : vous créez vos colonnes dans chaque projet.`, FREE_BOARD_MESSAGE, FREE_BOARD_DASHBOARD_NOTE);
+      lines.push(`Pour vos ${lower(plural)}, vous utilisez un tableau libre : vous créez vos colonnes dans chaque projet.`, FREE_BOARD_MESSAGE, FREE_BOARD_DASHBOARD_NOTE);
     } else {
       const flow = def.workflows.find((w) => w.key === type.workflow);
       const plan = stagesOf(a, k);
