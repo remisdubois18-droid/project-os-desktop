@@ -72,8 +72,8 @@ test('dossier des documents : réglage, document dans le partage, partage coupé
     const tpl = page.locator('.documents-template[data-template="Compte rendu"]');
     await tpl.getByLabel('Donnée pour « projet »').selectOption({ label: 'Projet — Nom' });
     await tpl.getByLabel('Donnée pour « reference »').selectOption({ label: 'Document — Référence' });
-    await tpl.getByRole('button', { name: 'Enregistrer les correspondances' }).click();
-    await expect(tpl.locator('.documents-ok')).toContainText('Toutes les correspondances sont valides');
+    await tpl.getByRole('button', { name: 'Enregistrer les liens' }).click();
+    await expect(tpl.locator('.documents-ok')).toContainText('Tous les champs sont reliés à des données de la méthode');
     await tpl.getByRole('button', { name: 'Publier la version 1' }).click();
     await expect(tpl.locator('.documents-header')).toContainText('Publiée v1');
     expect(docxUnder(join(wsDir, 'files', 'documents'))).toHaveLength(1);

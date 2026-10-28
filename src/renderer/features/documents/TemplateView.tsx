@@ -4,10 +4,16 @@ import type { Binding, BindingIssue, ListFilter, SourceCatalog, TemplateDetail, 
 import { LIST_FILTERS } from '../../../core/contracts/api/documents';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { useDirtyGuard } from '../../components/leave-guard';
 import { Badge, Button, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../components/ui';
 import { AssociationFields, type Association } from './AssociationFields';
 import { ContentReviewDetails } from '../projects/content-review';
 import { acknowledgeMacros, concernsDocuments, CONTENT_REVIEW_WARNING, TEMPLATE_FILTERS, FILTER_LABELS, formatSize, macroAcknowledged, useRunner } from './common';
+import { autoBind, type AutoBindResult } from '../../../core/documents/auto-bindings';
+import { controlSummary, describeField } from '../../../core/documents/field-controls';
+import { AutoBindSummary, FieldControlsPanel, useDocFields } from './FieldControlsPanel';
+import { MOTS } from './mots-modeles';
+import { DraftConsultNote, DraftCorrectionAdvice, RecoverFileButton, RenameTemplate, ReplaceDraftFile } from './TemplateFileActions';
 import { ConnectionNote, DiffusionNotice, SharedBadge, templateNeedsMacroWarning } from './TemplateSharing';
 
 const NONE = '';
@@ -42,19 +48,34 @@ function IssueList({ issues, onApply, editable }: { issues: BindingIssue[]; onAp
 }
 
 /** Éditeur des correspondances d'une version (brouillon modifiable, version publiée en lecture seule). */
-function BindingsEditor({ version, catalog, issues, editable, onSaved }: { version: TemplateVersion; catalog: SourceCatalog; issues: BindingIssue[]; editable: boolean; onSaved: () => void }) {
+function BindingsEditor({ t, version, catalog, issues, editable, onSaved }: { t: TemplateDetail; version: TemplateVersion; catalog: SourceCatalog; issues: BindingIssue[]; editable: boolean; onSaved: () => void }) {
+  const { fields: docFields } = useDocFields(t, version, catalog.methodVersion);
   const [bindings, setBindings] = useState<Binding[]>(version.bindings);
   const [dirty, setDirty] = useState(false);
+  const [proposal, setProposal] = useState<AutoBindResult | null>(null);
   const { run, error, busy } = useRunner();
+  // Liens modifiés non enregistrés : la sortie de l'écran (autre rubrique, « Méthodes »…) demande confirmation (garde commune, UI-02).
+  useDirtyGuard(dirty && editable);
   useEffect(() => {
     setBindings(version.bindings);
     setDirty(false);
+    setProposal(null);
   }, [version.id, version.bindings]);
 
   const scalarGroups = useMemo(() => groupBy(catalog.scalars, (s) => s.group), [catalog]);
   const update = (slot: string, b: Binding | null) => {
     setBindings((cur) => [...cur.filter((x) => x.slot !== slot), ...(b ? [b] : [])]);
     setDirty(true);
+  };
+
+  /** « Relier automatiquement » : remplit l'état local comme un choix à la main (« Modifications non enregistrées ») ; rien n'est enregistré. */
+  const linkByName = () => {
+    const r = autoBind(version.slots, bindings, catalog.scalars);
+    setProposal(r);
+    if (r.linked.length > 0) {
+      setBindings(r.bindings);
+      setDirty(true);
+    }
   };
 
   const applySuggestion = (i: BindingIssue) => {
@@ -182,15 +203,35 @@ function BindingsEditor({ version, catalog, issues, editable, onSaved }: { versi
     );
   };
 
+  /** Contrôle du champ du document auquel l'emplacement est relié (affichage seulement : il se règle dans Méthodes). */
+  const fieldLine = (slot: string) => {
+    const b = bindings.find((x) => x.slot === slot);
+    const key = b?.kind === 'scalar' ? /^doc\.fields\.(.+)$/.exec(b.source)?.[1] : undefined;
+    const def = key ? docFields.find((f) => f.key === key) : undefined;
+    return def ? (
+      <p className="small muted" data-field-control={def.key}>
+        {controlSummary(describeField(def))}
+      </p>
+    ) : null;
+  };
+
   const generalIssues = issues.filter((i) => i.slot === null || !version.slots.some((s) => s.slot === i.slot));
   return (
     <section className="documents-block" aria-labelledby={`documents-bindings-${version.id}`}>
-      <h3 id={`documents-bindings-${version.id}`}>Correspondances (version {version.version})</h3>
+      <h3 id={`documents-bindings-${version.id}`}>{MOTS.champsATitre(version.version)}</h3>
       <ErrorBanner error={error} />
-      {!editable && <p className="muted small">Version publiée : ses correspondances sont figées. Importez une nouvelle version pour les modifier.</p>}
+      {!editable && <p className="muted small">{MOTS.liensFiges}</p>}
       <IssueList issues={generalIssues} editable={editable} onApply={applySuggestion} />
+      {editable && version.slots.some((s) => s.kind === 'scalar') && (
+        <div className="documents-actions">
+          <Button onClick={linkByName} data-auto-bind-button="true">
+            Relier automatiquement les champs de même nom
+          </Button>
+        </div>
+      )}
+      {proposal && <AutoBindSummary result={proposal} />}
       {version.slots.length === 0 ? (
-        <p className="muted">Aucun emplacement détecté dans ce fichier. Ajoutez par exemple {'{{objectif}}'} dans le document (Word ou LibreOffice).</p>
+        <p className="muted">{MOTS.aucunChamp}</p>
       ) : (
         <ul className="documents-slots">
           {version.slots.map((s) => (
@@ -201,9 +242,12 @@ function BindingsEditor({ version, catalog, issues, editable, onSaved }: { versi
                 {s.occurrences > 1 && <span className="muted small">{s.occurrences} occurrences</span>}
               </div>
               {s.kind === 'scalar' ? (
-                <FormField label={`Donnée pour « ${s.slot} »`} htmlFor={`documents-bind-${s.slot}`}>
-                  {scalarSelect(s)}
-                </FormField>
+                <>
+                  <FormField label={`Donnée pour « ${s.slot} »`} htmlFor={`documents-bind-${s.slot}`}>
+                    {scalarSelect(s)}
+                  </FormField>
+                  {fieldLine(s.slot)}
+                </>
               ) : (
                 listEditor(s)
               )}
@@ -218,13 +262,13 @@ function BindingsEditor({ version, catalog, issues, editable, onSaved }: { versi
             variant="primary"
             disabled={busy || !dirty}
             onClick={async () => {
-              if (await run(() => call('documents.setBindings', { versionId: version.id, bindings }), 'Correspondances enregistrées')) {
+              if (await run(() => call('documents.setBindings', { versionId: version.id, bindings }), MOTS.liensEnregistres)) {
                 setDirty(false);
                 onSaved();
               }
             }}
           >
-            Enregistrer les correspondances
+            {MOTS.enregistrerLiens}
           </Button>
           {dirty && <span className="documents-dirty small">Modifications non enregistrées</span>}
         </div>
@@ -243,7 +287,7 @@ function PreviewPanel({ version, associated }: { version: TemplateVersion; assoc
       <h3 id={`documents-preview-${version.id}`}>Aperçu</h3>
       <FormField label="Données de l’aperçu" htmlFor={`documents-preview-source-${version.id}`}>
         <select id={`documents-preview-source-${version.id}`} value={projectId} onChange={(e) => setProjectId(e.target.value)}>
-          <option value="">Données d’exemple (libellés des sources)</option>
+          <option value="">{MOTS.donneesExemple}</option>
           {(associated ? (projects.data ?? []) : []).map((pr) => (
             <option key={pr.id} value={pr.id}>
               Projet « {pr.name} »
@@ -257,7 +301,7 @@ function PreviewPanel({ version, associated }: { version: TemplateVersion; assoc
         <>
           {p.report.missing.length > 0 && (
             <div className="banner banner-warning" role="status">
-              {p.report.missing.length} valeur(s) absente(s) signalée(s) dans le document : {p.report.missing.map((m) => m.label).join(', ')}.
+              {MOTS.valeursAbsentes(p.report.missing.length)} dans le document : {p.report.missing.map((m) => m.label).join(', ')}.
             </div>
           )}
           <div className="documents-preview" aria-label="Texte du document rendu">
@@ -315,16 +359,14 @@ function CopyDialog({ t, versionId, onClose, onCopied }: { t: TemplateDetail; ve
           <input id="documents-copy-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={200} />
         </FormField>
         <fieldset className="documents-choice">
-          <legend>Rattachement de la copie</legend>
+          <legend>{MOTS.methodeDeLaCopie}</legend>
           {t.methodKey && (
             <label className="checkbox">
-              <input type="radio" name="documents-copy-target" checked={target === 'same'} onChange={() => setTarget('same')} /> Même rattachement
-              (correspondances reprises)
+              <input type="radio" name="documents-copy-target" checked={target === 'same'} onChange={() => setTarget('same')} /> {MOTS.memeMethode}
             </label>
           )}
           <label className="checkbox">
-            <input type="radio" name="documents-copy-target" checked={target === 'none'} onChange={() => setTarget('none')} /> Sans rattachement (à associer
-            plus tard)
+            <input type="radio" name="documents-copy-target" checked={target === 'none'} onChange={() => setTarget('none')} /> {MOTS.sansMethodeAChoisir}
           </label>
           <label className="checkbox">
             <input type="radio" name="documents-copy-target" checked={target === 'other'} onChange={() => setTarget('other')} /> Une autre méthode ou un autre
@@ -332,7 +374,7 @@ function CopyDialog({ t, versionId, onClose, onCopied }: { t: TemplateDetail; ve
           </label>
           <label className="checkbox">
             <input type="radio" name="documents-copy-target" checked={target === 'library'} onChange={() => setTarget('library')} /> Bibliothèque générique de
-            l’espace (sans rattachement, métadonnées identifiantes retirées de la copie)
+            l’espace (sans méthode, métadonnées identifiantes retirées de la copie)
           </label>
         </fieldset>
         {target === 'other' && <AssociationFields idPrefix="documents-copy" value={other} onChange={setOther} allowNone={false} />}
@@ -359,19 +401,16 @@ function AssociatePanel({ t }: { t: TemplateDetail }) {
   const { run, error, busy } = useRunner();
   return (
     <section className="documents-block" aria-labelledby="documents-associate-title">
-      <h3 id="documents-associate-title">Association</h3>
-      <p className="small">
-        Ce modèle n’est associé à aucune méthode : il est conservé tel quel. Associez-le quand vous le décidez pour relier ses
-        emplacements aux données, le publier et générer des documents.
-      </p>
+      <h3 id="documents-associate-title">{MOTS.titrePanneauMethode}</h3>
+      <p className="small">{MOTS.panneauMethode}</p>
       <ErrorBanner error={error} />
       <AssociationFields idPrefix="documents-associate" value={value} onChange={setValue} allowNone={false} />
       <Button
         variant="primary"
         disabled={busy || !value?.typeKey}
-        onClick={() => value && void run(() => call('documents.associateTemplate', { templateId: t.id, methodKey: value.methodKey, typeKey: value.typeKey }), 'Modèle associé')}
+        onClick={() => value && void run(() => call('documents.associateTemplate', { templateId: t.id, methodKey: value.methodKey, typeKey: value.typeKey }), MOTS.methodeChoisie)}
       >
-        Associer
+        {MOTS.choisirMethode}
       </Button>
     </section>
   );
@@ -389,7 +428,8 @@ export function TemplateView({ templateId, onCopied }: { templateId: string; onC
   // D-SD-6 A : version à macros ajoutée par un autre membre de l'équipe, ouverte après un avertissement la première fois sur ce poste.
   const access = useQuery(() => call('access.status'), [], () => false);
   const [macroAsk, setMacroAsk] = useState<TemplateVersion | null>(null);
-  const { run, error, busy } = useRunner();
+  const runner = useRunner();
+  const { run, error, busy } = runner;
   const version = t?.versions.find((v) => v.id === versionId) ?? t?.versions[t.versions.length - 1];
   const catalog = useQuery(
     () => (t?.methodKey && t.typeKey ? call('documents.sources', { methodKey: t.methodKey, typeKey: t.typeKey }) : Promise.resolve(null)),
@@ -438,7 +478,7 @@ export function TemplateView({ templateId, onCopied }: { templateId: string; onC
         <div>
           <h2>{t.name}</h2>
           <div className="project-meta">
-            <span>{t.methodKey ? `${t.typeLabel ?? t.typeKey} · méthode ${t.methodName ?? t.methodKey}` : 'Sans rattachement'}</span>
+            <span>{t.methodKey ? `${t.typeLabel ?? t.typeKey} · méthode ${t.methodName ?? t.methodKey}` : MOTS.sansMethode}</span>
             {t.origin === 'library' && <Badge tone="info">Bibliothèque générique ({t.originRef})</Badge>}
             {t.origin === 'copy' && <Badge tone="neutral">Copie de « {t.originRef} »</Badge>}
             {t.scope === 'library' && <Badge tone="info">Bibliothèque générique de l’espace</Badge>}
@@ -450,8 +490,9 @@ export function TemplateView({ templateId, onCopied }: { templateId: string; onC
         </div>
         <div className="documents-actions">
           <Button onClick={() => setCopying(true)}>Copier…</Button>
+          <RenameTemplate t={t} runner={runner} />
           {t.methodKey && t.publishedVersion === null && t.draftVersion !== null && (
-            <Button onClick={() => void run(() => call('documents.dissociateTemplate', { templateId: t.id }), 'Rattachement retiré (modèle conservé)')}>Dissocier</Button>
+            <Button onClick={() => void run(() => call('documents.dissociateTemplate', { templateId: t.id }), MOTS.methodeRetiree)}>{MOTS.retirerMethode}</Button>
           )}
           <Button onClick={() => void run(() => call('documents.updateTemplate', { templateId: t.id, archived: !t.archived }), t.archived ? 'Modèle restauré' : 'Modèle archivé')}>
             {t.archived ? 'Restaurer' : 'Archiver'}
@@ -515,23 +556,25 @@ export function TemplateView({ templateId, onCopied }: { templateId: string; onC
                   {formatDateTime(tv.createdAt)} — {tv.createdBy}
                 </td>
                 <td className="small">{tv.publishedAt ? `${formatDateTime(tv.publishedAt)} — ${tv.publishedBy} (méthode ${tv.validatedMethodVersion})` : '—'}</td>
-                <td className="nowrap">
+                <td>
                   <Button size="sm" onClick={() => setVersionId(tv.id)} disabled={tv.id === version.id} aria-label={`Afficher la version ${tv.version}`}>
                     Afficher
                   </Button>{' '}
                   <Button size="sm" onClick={() => void consult(tv)} aria-label={`Consulter le fichier de la version ${tv.version}`}>
                     Consulter
-                  </Button>
+                  </Button>{' '}
+                  <RecoverFileButton version={tv} runner={runner} />
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
+        {t.versions.some((tv) => tv.status === 'draft') && <DraftConsultNote />}
         {!t.archived && t.draftVersion === null && <ConnectionNote shared={t.shared} />}
         {!t.archived && t.draftVersion === null && <DiffusionNotice shared={!!t.shared} keepsIdentifying={false} identifying={[]} />}
         {!t.archived && t.draftVersion === null && (
           <div className="documents-inline">
-            <FormField label="Nouvelle version (fichier du même format)" htmlFor="documents-new-version" hint="Les correspondances des emplacements conservés sont reprises.">
+            <FormField label="Nouvelle version (fichier du même format)" htmlFor="documents-new-version" hint={MOTS.nouvelleVersionIndice}>
               <input id="documents-new-version" value={newVersionPath} onChange={(e) => setNewVersionPath(e.target.value)} placeholder="Chemin du fichier (ou Parcourir…)" />
             </FormField>
             <Button disabled={busy} onClick={() => void importVersion()}>
@@ -590,32 +633,30 @@ export function TemplateView({ templateId, onCopied }: { templateId: string; onC
       {!t.methodKey && !t.archived && t.scope === 'private' && <AssociatePanel t={t} />}
       {t.scope === 'library' && (
         <p className="documents-note small" role="note">
-          Modèle de la bibliothèque générique de l’espace : sans rattachement, métadonnées identifiantes retirées. Ce retrait ne rend pas le
-          modèle anonyme : relisez son contenu visible (texte, noms, logos, images) avant de le partager. Copiez-le pour l’adapter et
-          l’associer à une méthode.
+          {MOTS.modeleBibliotheque}
         </p>
       )}
       {catalog.error && <ErrorBanner error={catalog.error} />}
       {t.methodKey &&
-        (catalog.data ? <BindingsEditor version={version} catalog={catalog.data} issues={v?.issues ?? []} editable={editable} onSaved={() => validation.reload()} /> : <Spinner />)}
+        (catalog.data ? <BindingsEditor t={t} version={version} catalog={catalog.data} issues={v?.issues ?? []} editable={editable} onSaved={() => validation.reload()} /> : <Spinner />)}
+      <FieldControlsPanel t={t} version={version} draftMethodVersion={catalog.data?.methodVersion} />
 
       <section className="documents-block" aria-labelledby="documents-validation-title">
         <h3 id="documents-validation-title">Validation</h3>
-        {v && !t.methodKey && <p role="status">Publication possible après rattachement à une méthode.</p>}
+        {v && !t.methodKey && <p role="status">{MOTS.publicationApresMethode}</p>}
         {v && t.methodKey && (
           <p role="status" className={v.valid ? 'documents-ok' : 'documents-ko'}>
-            {v.valid
-              ? `Toutes les correspondances sont valides pour la méthode ${v.methodKey} ${v.methodVersion}.`
-              : `${errors.length} problème(s) bloquant(s) avec la méthode ${v.methodKey} ${v.methodVersion}.`}
+            {v.valid ? MOTS.toutLie(t.methodName ?? '', v.methodVersion) : MOTS.problemesBloquants(errors.length, t.methodName ?? '', v.methodVersion)}
           </p>
         )}
         {version.status === 'published' && v && !v.valid && (
           <p className="small">
-            Cette version publiée n’est plus compatible avec la dernière version de la méthode : importez une nouvelle version du modèle
-            et corrigez les correspondances avant de migrer les projets.
+            Cette version publiée n’est plus compatible avec la dernière version de la méthode : importez une nouvelle version du modèle{' '}
+            {MOTS.corrigerLiens}
           </p>
         )}
         {editable && <ConnectionNote shared={t.shared} />}
+        {editable && <p className="muted small">{MOTS.publierExplication}</p>}
         {editable && (
           <div className="documents-actions">
             <Button
@@ -630,12 +671,16 @@ export function TemplateView({ templateId, onCopied }: { templateId: string; onC
                 Abandonner le brouillon
               </Button>
             ) : (
-              <Button variant="ghost" disabled={busy} onClick={() => setConfirmDelete(true)}>
-                Supprimer ce modèle…
-              </Button>
+              <>
+                <ReplaceDraftFile t={t} draft={version} runner={runner} onReplaced={(id) => onCopied?.(id)} />
+                <Button variant="ghost" disabled={busy} onClick={() => setConfirmDelete(true)}>
+                  Supprimer ce modèle…
+                </Button>
+              </>
             )}
           </div>
         )}
+        {editable && t.versions.length > 1 && <DraftCorrectionAdvice version={version.version} />}
       </section>
 
       <PreviewPanel version={version} associated={!!t.methodKey} />
