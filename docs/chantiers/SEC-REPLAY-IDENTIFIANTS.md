@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/sec-replay-identifiants` (depuis `claude/scr-integration`, tête réelle au démarrage ; **cite le SHA exact vérifié**)
 - **UC** : UC-42, UC-27, UC-25 ; sécurité (membre d'équipe hostile)
-- **État** : lancé le 2026-10-27 par ORCH (vague 46), sur la demande 5 de `docs/chantiers/DOC-2-MODELES.md` et la relecture de DOC-2 (qui a trouvé et corrigé le cas des modèles).
+- **État** : lancé le 2026-10-27 par ORCH (vague 46), sur la demande 5 de `docs/chantiers/DOC-2-MODELES.md` et la relecture de DOC-2 (qui a trouvé et corrigé le cas des modèles). **Interrompu le 2026-10-27 par le propriétaire (la session n'avait rien poussé ; elle annonçait « écriture hors espace de B prouvée » pour un `documentId` forgé, non conservée) ; relancé le 2026-10-28 (vague 47) avec la même fiche : refais l'audit et les essais rouges depuis le début.** Le mode équipe reste dans le produit (D-59) : ce chantier est prioritaire avant tout partage réel entre deux PC.
 - **Estimation** [H] : 3 à 6 $ (arrête et écris l'état en tête de cette fiche à 9 $).
 
 ## Mission
