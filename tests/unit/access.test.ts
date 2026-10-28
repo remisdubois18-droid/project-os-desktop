@@ -158,7 +158,10 @@ describe('catalogue des capacités déduit des méthodes (RC-03)', () => {
     // 72 (UC-36 C6, D-52 O5) : `access.recoverAdministrator` — reprendre un compte administrateur avec la clé de récupération ;
     // l'appelant n'a, par définition, aucun compte utilisable ; la clé (somme de contrôle, temporisation persistante, usage
     // unique) et le compte visé (administrateur complet, actif) sont contrôlés par le service.
-    expect(always.length).toBeLessThanOrEqual(72);
+    // 74 (C2, UC-31) : `recordings.transcriptionProgress` et `recordings.cancelTranscription` — suivent (ou arrêtent) une
+    // transcription déjà autorisée, lancée par ce compte sur ce poste ; le service refuse celle d'un autre compte
+    // (`FORBIDDEN`). Si A4 est fusionné aussi, la dernière fusion écrit la somme (fiche C2, « Demandes » 1).
+    expect(always.length).toBeLessThanOrEqual(74);
     expect(always.map((r) => r.method).filter((m) => m.startsWith('access.') && /Share|Owner/.test(m))).toEqual([]);
     expect(always.map((r) => r.method)).toContain('shell.notifyDesktop');
     const recovery = always.filter((r) => r.method.startsWith('sync.recovery'));
