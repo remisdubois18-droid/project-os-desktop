@@ -57,10 +57,10 @@ async function prepare(s: ReturnType<typeof sandbox>) {
   await nav.getByRole('button', { name: 'Fournisseurs', exact: true }).click();
   await page.locator('[data-provider="transcription-local"]').getByRole('button', { name: 'Configurer…' }).click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByRole('button', { name: 'Tester le moteur embarqué' }).click();
+  await dialog.getByRole('button', { name: 'Vérifier le moteur' }).click();
   await expect(dialog.locator('[data-test-ok="oui"]')).toContainText('Test réussi', { timeout: 60_000 });
   await dialog.getByRole('button', { name: 'Fermer', exact: true }).last().click();
-  const configRow = page.locator('tr[data-provider-config]').filter({ hasText: 'Transcription locale' });
+  const configRow = page.locator('tr[data-provider-config]').filter({ hasText: 'Transcription sur ce poste' });
   await configRow.getByRole('button', { name: 'Activer…' }).click();
   const consent = page.getByRole('dialog');
   await consent.getByLabel('J’accepte ce traitement de ces données sur ce poste.').check();
@@ -76,11 +76,9 @@ async function prepare(s: ReturnType<typeof sandbox>) {
   }, audio);
   await page.getByRole('button', { name: 'Importer un fichier audio…' }).click();
   const card = page.locator('[data-recording="comite.wav"]');
-  await card.getByRole('button', { name: 'Voir le traitement local' }).click();
-  const preview = card.locator('.recordings-preview');
-  await preview.getByLabel('Je lance la transcription de cet audio sur ce poste, pour cette fois.').check();
-  await preview.getByRole('button', { name: 'Transcrire sur ce poste' }).click();
-  await expect(card.locator('[data-transcript="1"]')).toContainText('modèle « whisper-small-int8 »', { timeout: 60_000 });
+  // Depuis C2 : un seul geste pour le moteur du poste (ni aperçu ni case), texte rattaché à la réunion.
+  await card.getByRole('button', { name: 'Transcrire', exact: true }).click();
+  await expect(card.locator('[data-transcript="1"]')).toContainText('Transcription n° 1', { timeout: 60_000 });
   return { app, page, nav, meeting };
 }
 
