@@ -10,6 +10,7 @@ import { simpleMethod_1_3_0 } from '../../src/core/methods/builtin';
 import { ToastProvider } from '../../src/renderer/components/toast';
 import type { ProjectContext } from '../../src/renderer/features/types';
 import { KanbanQuickAdd } from '../../src/renderer/features/projects/views/KanbanQuickAdd';
+import { KanbanReason } from '../../src/renderer/features/projects/views/KanbanReason';
 import * as messages from '../../src/renderer/features/projects/views/kanban-messages';
 
 const ctx = { project: { id: 'p1', status: 'active' }, method: { definition: simpleMethod_1_3_0 }, items: [], createItem: () => undefined } as unknown as ProjectContext;
@@ -101,5 +102,27 @@ describe('textes du tableau', () => {
     expect(messages.addedInFirstColumn('A-4', 'À faire', 'En cours')).toBe('A-4 a été ajoutée dans « À faire » : votre méthode ne permet pas de la placer directement dans « En cours ».');
     expect(messages.titleTooLong(500)).toBe('Le titre est trop long (500 signes au plus).');
     expect(messages.needsFullSheet('Décision')).toBe('Une carte « Décision » demande d’autres informations : complétez la fiche.');
+  });
+});
+
+describe('fenêtre de commentaire et de justification', () => {
+  const html = (kind: 'comment' | 'derogation') =>
+    renderToStaticMarkup(createElement(KanbanReason, { kind, cardRef: 'A-2', stepLabel: 'Abandonner', target: 'Abandonnée', onCancel: () => undefined, onConfirm: () => undefined }));
+  it('commentaire obligatoire : champ, « Annuler », « Confirmer » désactivé tant que vide', () => {
+    const h = html('comment');
+    expect(h).toContain('role="dialog"');
+    expect(h).toContain('A-2 — Abandonner');
+    expect(h).toContain('Commentaire obligatoire');
+    expect(h).toContain('>Annuler</button>');
+    expect(h).toMatch(/<button[^>]*disabled=""[^>]*>Confirmer<\/button>/);
+    expect(h).not.toMatch(INTERNAL);
+  });
+  it('dérogation : mêmes mots que la fiche, note sur la trace, « Confirmer » désactivé tant que vide', () => {
+    const h = html('derogation');
+    expect(h).toContain('Justification de la dérogation (« Abandonnée »)');
+    expect(h).toContain('La dérogation et les conditions non remplies seront tracées dans l’historique.');
+    expect(h).toContain('>Annuler</button>');
+    expect(h).toMatch(/<button[^>]*disabled=""[^>]*>Confirmer<\/button>/);
+    expect(h).not.toMatch(INTERNAL);
   });
 });
