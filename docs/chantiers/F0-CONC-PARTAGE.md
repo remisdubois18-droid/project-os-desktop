@@ -81,6 +81,9 @@ Aucun fichier appartenant à un autre responsable n'est touché : recherche fait
 ## Journal
 
 2026-10-28 — Fiche rédigée sur ordre d'ORCH (vague 47, moment A/B) d'après D-59, `docs/conception/PLAN_GLOBAL_2026-10-28.md` §3 et §7 (question 1 : le dossier réseau partagé) et l'inventaire de fonctions ; code relu sur la tête `895e250904cec47b8e57d68da592641d62d71620` (`claude/scr-integration`). Aucune commande de test, de build ou de contrôle de code lancée pour écrire la fiche.
+2026-10-28 — Étape 0 : `git fetch --all --prune` ; branche `claude/conc-partage-projet` à `0a354ad8c754b6b9e50f450f11ccc5dcdf01c1b1` (= `origin/claude/scr-integration`) ; recherche par mots-clés dans les branches (§0 du document) : aucune trace d'export, d'import ni de transport par dossier trouvée.
+2026-10-28 — Lecture : fiche, CLAUDE.md, D-56 à D-59, plan global, COLLABORATION, COLLAB_CONFLITS, POINT_SYNCHRONISATION, VERIFICATION_DEUX_PC, guide 13 et 08, P4B, SEC-REPLAY, SEC-F, DOC-2, inventaire l. 467-525, registre ; constats c1 à c14 relus dans le code (`access/service.ts`, `sync/*`, `sync-server/authority.ts`, `workspace/network.ts`, `util/files.ts`, `documents/folder.ts`) ; `pointRequest` n'est pas défini à `service.ts:1426` (appels à `:801`, `:1115`, `:1525`).
+2026-10-28 — Rédaction de `docs/conception/PARTAGE_PROJET_2026-10-28.md` (recommandation : relais à écrivain unique par paquet de projet, quatre tranches, dix décisions) ; relecture adversariale (16 cas) et correction de citations. Environ 56 Ko : au-dessus de l'ordre de grandeur demandé (25 à 40 Ko). Aucune commande de test, de build ni de contrôle de code lancée ; seuls Read, Grep, `git fetch`, `git log -S`, `git grep`, `git status` et l'écriture des deux fichiers attribués ont servi.
 
 ## Demandes au coordinateur
 
@@ -92,7 +95,7 @@ Aucun fichier appartenant à un autre responsable n'est touché : recherche fait
 - Ce que la conception ne pourra pas établir, faute de moyens ici : le comportement réel d'un partage SMB (verrous, renommage, cache du client réseau, latence), l'effet d'un antivirus, Windows, deux PC réels, un vrai fichier Word ou PowerPoint dans un projet partagé, le nombre et les volumes d'une vraie équipe de chefs de projet. Ces points vont aux limites du document et à la recette de la preuve (Windows : chantier G).
 - Les coûts sont des hypothèses non calibrées en dollars de session ; une fonction « grande » peut dépasser sa fourchette (plan global §2).
 - La recherche dans les branches non intégrées a été faite par quelques mots-clés seulement (c14).
-- (à compléter à la fin par la session)
+- Fin de session : document livré (voir journal). Non établi : tout comportement réel d'un dossier réseau, de Windows, d'un antivirus, de deux PC ; l'existence d'un événement d'historique pour toute écriture de projet ; le contenu exact des tables « projet » du module `risks` ; la recherche de branches est limitée à quelques mots. Document plus long que demandé.
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 
