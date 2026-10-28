@@ -41,7 +41,7 @@ export const FUNCTION_TOPICS: readonly FunctionTopic[] = [
     id: 'transcription',
     title: 'La transcription d’un enregistrement',
     entry: 'recordings',
-    text: 'Les enregistrements audio sont rangés dans « {rubrique} ». La transcription dépend d’un moteur qui n’est pas disponible partout. Voyez l’onglet « État de vérification » de cette aide avant de compter dessus.',
+    text: 'Dans l’écran d’une réunion, le panneau « Transcription » enchaîne l’enregistrement (ou l’import d’un fichier son), la transcription sur ce poste, l’avancement et le résultat. Les enregistrements restent aussi rangés dans « {rubrique} ». La transcription n’est pas disponible partout : voyez l’onglet « État de vérification » de cette aide avant de compter dessus, et relisez toujours le texte obtenu.',
   },
   {
     id: 'modeles',

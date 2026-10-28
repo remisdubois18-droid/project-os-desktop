@@ -20,6 +20,7 @@ const readsWithoutAssistant: AccessPermission[] = [
   cap('providers.catalog'),
   cap('providers.list'),
   cap('providers.get'),
+  cap('providers.localEngine'),
 ];
 
 export const ACCESS_PRESETS: readonly AccessPreset[] = [
