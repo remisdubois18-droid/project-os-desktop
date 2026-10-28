@@ -32,3 +32,36 @@ describe('point 9 — retirer le premier nom de « Autre chose »', () => {
   });
 });
 
+describe('point 10 — dates décochées : calendrier et planning retirés', () => {
+  const cocheDates = (): GuidedAnswers => {
+    let a = withGenre(base(), 'action', true);
+    a = withView(a, 'calendar', true);
+    a = withView(a, 'timeline', true);
+    return a;
+  };
+  it('décocher échéance et début retire le calendrier et le planning des réponses', () => {
+    let a = cocheDates();
+    a = withInfo(a, 'action', 'echeance', false);
+    a = withInfo(a, 'action', 'debut', false);
+    expect(viewAvailability(a).calendar.available).toBe(false);
+    expect(a.views).not.toContain('calendar');
+    expect(a.views).not.toContain('timeline');
+  });
+  it('page 6 : sans aucune vue construite, « Suivant » reste bloqué ; l’échéance décochée n’est pas rajoutée', () => {
+    let a = withView(cocheDates(), 'list', false);
+    a = withView(a, 'kanban', false);
+    a = withInfo(a, 'action', 'echeance', false);
+    a = withInfo(a, 'action', 'debut', false);
+    expect(pageProblem(a, { page: 'vues', sub: 0 })).not.toBeNull();
+    expect(validateAnswers(a).some((i) => i.path === 'views')).toBe(true);
+  });
+  it('avec la liste gardée, le brouillon ne contient ni calendrier ni planning ni champ Échéance', () => {
+    let a = cocheDates();
+    a = withInfo(a, 'action', 'echeance', false);
+    a = withInfo(a, 'action', 'debut', false);
+    const def = buildGuidedDraft(a);
+    expect(def.views.map((v) => v.kind)).toEqual(['list']);
+    const action = def.objectTypes.find((t) => t.key.startsWith("action"))!;
+    expect(action.fields.some((f) => f.type === 'date' && /ch[ée]ance/i.test(f.label))).toBe(false);
+  });
+});
