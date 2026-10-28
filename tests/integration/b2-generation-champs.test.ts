@@ -62,6 +62,20 @@ describe('generate avec les valeurs des champs', () => {
     expect(next.document.item.ref).toBe('N-1');
   });
 
+  it('(c bis) référence à un élément d’un autre projet : refusée par le serveur sous le champ, aucun document créé', async () => {
+    const autre = await app.call('projects.create', { name: 'Autre', code: 'AUT', methodKey: NOTE_METHOD_KEY });
+    const ailleurs = await app.call('items.create', { projectId: autre.id, typeKey: 'action', title: 'Ailleurs' });
+    const ici = await app.call('items.create', { projectId, typeKey: 'action', title: 'Ici' });
+    const before = await app.call('items.list', { projectId });
+    await expect(app.call('documents.generate', { projectId, templateId, title: 'Réf', fields: { ...valid, action_liee: ailleurs.id } })).rejects.toMatchObject({
+      code: 'VALIDATION',
+      details: expect.arrayContaining([expect.objectContaining({ path: 'fields.action_liee' })]),
+    });
+    expect(await app.call('items.list', { projectId })).toEqual(before);
+    const ok = await app.call('documents.generate', { projectId, templateId, title: 'Réf', fields: { ...valid, action_liee: ici.id } });
+    expect(ok.document.item.fields.action_liee).toBe(ici.id);
+  });
+
   it('(d) régénération avec documentId : fields est ignoré (constaté, dit en Limites)', async () => {
     const g = await app.call('documents.generate', { projectId, templateId, title: 'Note 1', fields: valid });
     const again = await app.call('documents.generate', { projectId, templateId, documentId: g.document.item.id, fields: { ...valid, nature: 'info' } });
