@@ -1,6 +1,7 @@
 /**
  * Pré-câblage P-2 (NOUVEAU-V7-04) : actions des modules sur l'accueil sans espace ouvert (« Rejoindre une équipe »,
- * chantier P). Rendu par `react-dom/server` : rien sans action, ordre du registre respecté par l'appelant, section titrée.
+ * chantier P). Rendu par `react-dom/server` : rien sans action, ordre du registre respecté par l'appelant, section titrée
+ * (repliée depuis A1 : le repli lui-même est dans `a1-accueil-replie.test.ts`).
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -19,6 +20,7 @@ describe('actions de l’accueil (P-2)', () => {
   it('rend chaque action dans une section titrée, dans l’ordre reçu', () => {
     const html = renderToStaticMarkup(createElement(WelcomeActionList, { actions: [action('a'), action('b')] }));
     expect(html).toContain('Autres façons de commencer');
+    expect(html).toContain('<h2 id="welcome-actions-title">');
     expect(html.indexOf('data-action="a"')).toBeLessThan(html.indexOf('data-action="b"'));
   });
 
