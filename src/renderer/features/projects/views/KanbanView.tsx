@@ -19,7 +19,7 @@ import type { ProjectContext } from '../../types';
 import { isCopy } from '../copy-text';
 import { dateOf, roleOf } from './common';
 import { ModuleCellView, useModuleColumnValues } from './module-columns';
-import { announceEdge, announcePosition, DEROGATE_BUTTON, derogationHint, KEYBOARD_HINT, NO_STEPS_MESSAGE, notAllowedLines, notAllowedTitle } from './kanban-messages';
+import { announceEdge, announcePosition, DEROGATE_BUTTON, derogationHint, KEYBOARD_HINT, notAllowedLines, notAllowedTitle } from './kanban-messages';
 import { insertionIndex, orderColumn, planDrop, planKeyMove, verticalScrollStep, type KeyDirection } from './kanban-order';
 import { RANK_OVERFLOW_MESSAGE } from '../../../../core/domain/rank';
 import './kanban-board.css';

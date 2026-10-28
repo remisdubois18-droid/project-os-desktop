@@ -71,6 +71,17 @@ function FixedPanel({ projectId, viewKey, workflow, settings = [], items, onClos
   const [renaming, setRenaming] = useState<{ key: string; text: string } | null>(null);
   const [confirming, setConfirming] = useState<Confirming>(null);
   const busy = useRef(false);
+  // Commande qui a ouvert une confirmation : le focus lui revient quand la confirmation se ferme (elle disparaît avec son bouton).
+  const trigger = useRef<Element | null>(null);
+  const openConfirm = (next: NonNullable<Confirming>) => {
+    trigger.current = document.activeElement;
+    setConfirming(next);
+  };
+  const closeConfirm = () => {
+    const back = trigger.current as HTMLElement | null;
+    setConfirming(null);
+    setTimeout(() => back?.isConnected && back.focus(), 0);
+  };
   // Après une action, le focus revient à la commande utilisée (la ligne a pu changer de place).
   const [focusBack, setFocusBack] = useState<{ key: string; action: string; from: readonly DisplaySetting[] } | null>(null);
 
@@ -123,7 +134,7 @@ function FixedPanel({ projectId, viewKey, workflow, settings = [], items, onClos
   };
 
   const hide = (c: FixedColumn) => {
-    if (cardsOf(c) > 0) setConfirming({ kind: 'hide', key: c.key });
+    if (cardsOf(c) > 0) openConfirm({ kind: 'hide', key: c.key });
     else void write(c.key, 'hide', { hidden: true });
   };
 
@@ -141,7 +152,7 @@ function FixedPanel({ projectId, viewKey, workflow, settings = [], items, onClos
     busy.current = true;
     try {
       await call('board.resetDisplay', { projectId, viewKey });
-      setConfirming(null);
+      closeConfirm();
     } catch (e) {
       const err = toApiError(e);
       toast.error(err.message, err.reasons);
@@ -161,7 +172,7 @@ function FixedPanel({ projectId, viewKey, workflow, settings = [], items, onClos
       wide
       footer={
         <>
-          <Button data-testid="kanban-columns-reset" onClick={() => setConfirming({ kind: 'reset' })}>
+          <Button data-testid="kanban-columns-reset" onClick={() => openConfirm({ kind: 'reset' })}>
             {COLUMNS_RESET}
           </Button>
           <Button variant="primary" onClick={onClose}>
@@ -234,7 +245,7 @@ function FixedPanel({ projectId, viewKey, workflow, settings = [], items, onClos
                   </Button>
                 ) : (
                   mergeHosts(c).length > 0 && (
-                    <Button size="sm" data-col-action="merge" aria-label={`${COLUMN_MERGE} « ${c.label} »`} onClick={() => setConfirming({ kind: 'merge', key: c.key, host: mergeHosts(c)[0]!.key })}>
+                    <Button size="sm" data-col-action="merge" aria-label={`${COLUMN_MERGE} « ${c.label} »`} onClick={() => openConfirm({ kind: 'merge', key: c.key, host: mergeHosts(c)[0]!.key })}>
                       {COLUMN_MERGE}
                     </Button>
                   )
@@ -248,15 +259,10 @@ function FixedPanel({ projectId, viewKey, workflow, settings = [], items, onClos
         <div className="kanban-columns-confirm" role="alertdialog" aria-label={hideAsk(confirmHide.label, cardsOf(confirmHide))} data-testid="kanban-hide-confirm">
           <p>{hideAsk(confirmHide.label, cardsOf(confirmHide))}</p>
           <div className="kanban-columns-actions">
-            <Button
-              size="sm"
-              variant="primary"
-              data-autofocus
-              onClick={() => void write(confirmHide.key, 'hide', { hidden: true }).then((done) => done && setConfirming(null))}
-            >
+            <Button size="sm" variant="primary" autoFocus onClick={() => void write(confirmHide.key, 'hide', { hidden: true }).then((done) => done && closeConfirm())}>
               {COLUMN_HIDE}
             </Button>
-            <Button size="sm" onClick={() => setConfirming(null)}>
+            <Button size="sm" onClick={closeConfirm}>
               {COLUMN_RENAME_CANCEL}
             </Button>
           </div>
@@ -275,10 +281,10 @@ function FixedPanel({ projectId, viewKey, workflow, settings = [], items, onClos
           </FormField>
           <p>{mergeAsk(mergeGuest.label, mergeHost.label)}</p>
           <div className="kanban-columns-actions">
-            <Button size="sm" variant="primary" data-autofocus onClick={() => void write(mergeGuest.key, 'unmerge', { mergedInto: mergeHost.key }).then((done) => done && setConfirming(null))}>
+            <Button size="sm" variant="primary" autoFocus onClick={() => void write(mergeGuest.key, 'unmerge', { mergedInto: mergeHost.key }).then((done) => done && closeConfirm())}>
               {MERGE_CONFIRM}
             </Button>
-            <Button size="sm" onClick={() => setConfirming(null)}>
+            <Button size="sm" onClick={closeConfirm}>
               {COLUMN_RENAME_CANCEL}
             </Button>
           </div>
@@ -288,10 +294,10 @@ function FixedPanel({ projectId, viewKey, workflow, settings = [], items, onClos
         <div className="kanban-columns-confirm" role="alertdialog" aria-label={resetAsk()} data-testid="kanban-reset-confirm">
           <p>{resetAsk()}</p>
           <div className="kanban-columns-actions">
-            <Button size="sm" variant="primary" data-autofocus onClick={() => void reset()}>
+            <Button size="sm" variant="primary" autoFocus onClick={() => void reset()}>
               {COLUMNS_RESET}
             </Button>
-            <Button size="sm" onClick={() => setConfirming(null)}>
+            <Button size="sm" onClick={closeConfirm}>
               {COLUMN_RENAME_CANCEL}
             </Button>
           </div>
@@ -310,6 +316,12 @@ function FreePanel({ projectId, viewKey, columns, placements = [], items, onClos
   const [removing, setRemoving] = useState<{ id: string; destination: string } | null>(null);
   const [notice, setNotice] = useState('');
   const busy = useRef(false);
+  const trigger = useRef<Element | null>(null);
+  const closeRemove = () => {
+    const back = trigger.current as HTMLElement | null;
+    setRemoving(null);
+    setTimeout(() => back?.isConnected && back.focus(), 0);
+  };
   const [focusBack, setFocusBack] = useState<{ id: string; action: string; from: readonly FreeColumn[] } | null>(null);
 
   useEffect(() => {
@@ -371,6 +383,7 @@ function FreePanel({ projectId, viewKey, columns, placements = [], items, onClos
 
   const askRemove = (id: string) => {
     setNotice('');
+    trigger.current = document.activeElement;
     const message = validateRemoveColumn(sorted, id, null, placedIn(id).length === 0 ? 0 : 1);
     // La première colonne reçoit les cartes nouvelles : refusée avant tout appel, avec sa phrase.
     if (message && sorted[0]!.id === id) {
@@ -387,6 +400,8 @@ function FreePanel({ projectId, viewKey, columns, placements = [], items, onClos
     void guard(async () => {
       await call('board.removeColumn', { projectId, viewKey, id: removing.id, ...(cardIds.length > 0 ? { destinationId: removing.destination } : {}), cardIds });
       setRemoving(null);
+      // La ligne retirée disparaît avec son bouton : le focus passe à la première colonne restante.
+      setFocusBack({ id: sorted.find((c) => c.id !== removing.id)!.id, action: 'rename', from: columns });
     });
   };
 
@@ -476,10 +491,10 @@ function FreePanel({ projectId, viewKey, columns, placements = [], items, onClos
             </FormField>
           )}
           <div className="kanban-columns-actions">
-            <Button size="sm" variant="primary" data-autofocus onClick={confirmRemove}>
+            <Button size="sm" variant="primary" autoFocus onClick={confirmRemove}>
               {REMOVE_CONFIRM}
             </Button>
-            <Button size="sm" onClick={() => setRemoving(null)}>
+            <Button size="sm" onClick={closeRemove}>
               {REMOVE_CANCEL}
             </Button>
           </div>
