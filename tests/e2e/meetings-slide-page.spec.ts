@@ -47,7 +47,7 @@ test('pdf.js rend une page de diapositive en JPEG sous la politique de contenu a
     join(src, 'entry.ts'),
     `import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
-import { SlidePage, renderSlide } from ${JSON.stringify(join(repo, 'src/renderer/features/meetings/SlidePage.tsx'))};
+import { SlidePage, renderSlide } from ${JSON.stringify(join(repo, 'src/renderer/components/viewer/SlidePage.tsx'))};
 const bytes = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
 (globalThis as any).essai = {
   render: (b64: string, page: number) => renderSlide(bytes(b64), page, 1280),

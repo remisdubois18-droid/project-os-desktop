@@ -12,14 +12,14 @@ import type { Attachment } from '../../../core/contracts/api/meetings';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button } from '../../components/ui';
-import { openSlideDeck, type SlideDeck } from './SlidePage';
+import { DeckSession } from '../../components/viewer/deck-session';
+import { evictExcept, slideWindow } from '../../components/viewer/deck-window';
 
 /** Pièces jointes que le convertisseur sait rendre en PDF (famille « présentation »). */
 export const isPresentationFile = (fileName: string): boolean => /\.(pptx|ppsx|ppt|pps|odp)$/i.test(fileName);
 
 interface LoadedDeck {
   attachment: Attachment;
-  deck: SlideDeck;
   notes: Array<string | null> | undefined;
 }
 
@@ -34,19 +34,19 @@ export function SlidesPane({ meetingId, onSlide }: { meetingId: string; onSlide:
   const decks = (detail.data?.attachments ?? []).filter((a) => isPresentationFile(a.fileName));
   const [choice, setChoice] = useState('');
   const [state, setState] = useState<{ kind: 'idle' } | { kind: 'loading' } | { kind: 'error'; message: string; attachment: Attachment } | { kind: 'ready' }>({ kind: 'idle' });
+  const session = useRef(new DeckSession());
   const loaded = useRef<LoadedDeck | null>(null);
   const [page, setPage] = useState(1);
   const [count, setCount] = useState(0);
   const [notes, setNotes] = useState<Array<string | null> | undefined>(undefined);
   const [images, setImages] = useState<Record<number, string>>({});
   const cache = useRef(new Map<number, string>());
-  const generation = useRef(0);
+  const token = useRef(0);
   const onSlideRef = useRef(onSlide);
   onSlideRef.current = onSlide;
 
   const close = () => {
-    generation.current++;
-    const d = loaded.current;
+    session.current.close();
     loaded.current = null;
     cache.current.clear();
     setImages({});
@@ -55,36 +55,30 @@ export function SlidesPane({ meetingId, onSlide }: { meetingId: string; onSlide:
     setPage(1);
     setState({ kind: 'idle' });
     onSlideRef.current(null);
-    void d?.deck.destroy();
   };
   // Quitter la console ou changer de réunion libère le document et retire l'image de l'écran public.
   useEffect(
     () => () => {
-      generation.current++;
-      const d = loaded.current;
+      session.current.close();
       loaded.current = null;
-      void d?.deck.destroy();
     },
     [],
   );
 
   const open = async (attachment: Attachment) => {
     close();
-    const g = generation.current;
+    const g = session.current.begin();
+    token.current = g;
     setState({ kind: 'loading' });
     try {
       const r = await call('meetings.slideDeck', { id: attachment.id });
-      const deck = await openSlideDeck(bytesOf(r.pdfBase64));
-      if (g !== generation.current) {
-        void deck.destroy();
-        return;
-      }
-      loaded.current = { attachment, deck, notes: r.notes };
-      setCount(deck.pageCount);
+      if (!(await session.current.open(g, bytesOf(r.pdfBase64)))) return;
+      loaded.current = { attachment, notes: r.notes };
+      setCount(session.current.pageCount);
       setNotes(r.notes);
       setState({ kind: 'ready' });
     } catch (e) {
-      if (g === generation.current) setState({ kind: 'error', message: messageOf(e), attachment });
+      if (session.current.isCurrent(g)) setState({ kind: 'error', message: messageOf(e), attachment });
     }
   };
 
@@ -92,22 +86,24 @@ export function SlidesPane({ meetingId, onSlide }: { meetingId: string; onSlide:
   useEffect(() => {
     const d = loaded.current;
     if (state.kind !== 'ready' || !d) return;
-    const g = generation.current;
+    const g = token.current;
     let live = true;
-    const wanted = [page, page + 1].filter((n) => n >= 1 && n <= d.deck.pageCount);
-    for (const n of [...cache.current.keys()]) if (!wanted.includes(n)) cache.current.delete(n);
+    const wanted = slideWindow(page, session.current.pageCount);
+    evictExcept(cache.current, wanted);
     setImages(Object.fromEntries(cache.current));
     void (async () => {
       for (const n of wanted) {
         if (!cache.current.has(n)) {
           try {
-            cache.current.set(n, (await d.deck.render(n)).dataUrl);
+            const url = await session.current.render(g, n, 1280);
+            if (url === null) return;
+            cache.current.set(n, url);
           } catch (e) {
-            if (live && g === generation.current && n === page) setState({ kind: 'error', message: `la diapositive ${n} n’a pas pu être rendue : ${messageOf(e)}`, attachment: d.attachment });
+            if (live && session.current.isCurrent(g) && n === page) setState({ kind: 'error', message: `la diapositive ${n} n’a pas pu être rendue : ${messageOf(e)}`, attachment: d.attachment });
             return;
           }
         }
-        if (!live || g !== generation.current) return;
+        if (!live || !session.current.isCurrent(g)) return;
         setImages(Object.fromEntries(cache.current));
       }
     })();
