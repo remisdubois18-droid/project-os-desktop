@@ -10,6 +10,8 @@ import { withClosure, withDeliverableTypes, withExit } from '../../../core/studi
 import { BUILTIN_COLUMNS, VIEW_KIND_LABELS } from './labels';
 import { DeliverableTypesEditor, MilestoneEditor } from './MilestoneEditor';
 import { fid } from './paths';
+import { boardMode } from '../../../core/domain/board';
+import { FREE_BOARD_MESSAGE } from '../../../core/studio/simulation';
 
 function ViewCard({ def, vi, onChange }: { def: MethodDefinition; vi: number; onChange: (def: MethodDefinition) => void }) {
   const view = def.views[vi]!;
@@ -88,6 +90,11 @@ function ViewCard({ def, vi, onChange }: { def: MethodDefinition; vi: number; on
           ))}
         </div>
       </div>
+      {view.kind === 'kanban' && boardMode(def, view).mode === 'free' && (
+        <p className="banner banner-info" role="note">
+          {FREE_BOARD_MESSAGE}
+        </p>
+      )}
       {view.kind === 'list' && (
         <div className="studio-label" id={fid(...base, 'columns')} role="group" aria-label={`Colonnes de la vue ${view.label}`}>
           <span>Colonnes {columns ? '' : '(par défaut : référence, titre, statut et champs principaux)'}</span>

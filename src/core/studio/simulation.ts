@@ -10,6 +10,7 @@
  * - `unused_workflow`     workflow utilisé par aucun type d'objet ;
  * - `type_without_view`   type d'objet affiché dans aucune vue ;
  * - `unusable_view`       vue qui ne peut rien montrer d'utile (liste sans colonne, Kanban à un seul état) ;
+ * - `free_board`          vue Kanban dont aucun type n'a d'étapes (tableau libre) : information, jamais une alerte ;
  * - `impossible_rule`     contrôle de cohérence (UC-11) jamais satisfait : bloquant, il interdit tout enregistrement ;
  * - `formula_problem`     formule de champ calculé dont le résultat serait toujours vide ou incohérent (UC-11) ;
  * - `form_section`        mise en page de formulaire (UC-08) déroutante : sections de même intitulé (alerte), toutes
@@ -23,6 +24,7 @@
  * définition structurellement valide et signale des *alertes* à confirmer, non des erreurs.
  */
 import type { MethodDefinition, ObjectTypeDef, TransitionDef, WorkflowDef } from '../contracts/method';
+import { boardMode } from '../domain/board';
 import { impossibleReasons } from './condition-analysis';
 import { checkExpression } from './expression-editing';
 import { milestoneProblems } from './milestone-editing';
@@ -43,6 +45,7 @@ export const SIMULATION_RULES = [
   'unused_workflow',
   'type_without_view',
   'unusable_view',
+  'free_board',
   'impossible_rule',
   'formula_problem',
   'form_section',
@@ -340,6 +343,8 @@ export function simulateMethod(def: MethodDefinition): SimulationReport {
           message: `La vue Kanban « ${v.label} » repose sur un workflow à un seul état : aucune carte ne peut être déplacée.`,
         });
       }
+      // Tableau libre (D1B, E1) : information seulement ; la règle de cohérence de la vue reste à `method-validation.ts`.
+      if (boardMode(def, v).mode === 'free') findings.push({ rule: 'free_board', severity: 'info', path: p, message: FREE_BOARD_MESSAGE });
     }
   });
 
