@@ -37,6 +37,7 @@ import { MODE_MIXED, shownName } from './kanban-columns-messages';
 import { EMPTY_FILTER, applyFilter, hiddenCardCount, isFilterActive, labelIdsByItem, makeFilterEnv, matchesFilter, peopleIn, planFilteredDrop, planFilteredKeyMove, type KanbanFilter } from './kanban-filter';
 import { addedButHidden, leftTheFilter } from './kanban-filter-messages';
 import { LABELS_LIMITED } from './kanban-labels-messages';
+import { useCardCounts } from './use-card-counts';
 import { useLabelsState } from './use-labels-state';
 import { limitSentenceFor, useLimitGuard } from './use-limit-guard';
 import { buildColumns, useBoardState, type ViewColumn } from './use-board-state';
@@ -52,6 +53,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const workflow = info.workflow;
   const board = useBoardState(ctx, view.key, info.mode, readOnly);
   const labels = useLabelsState(ctx, readOnly);
+  const cardCounts = useCardCounts(ctx);
   // Confirmation avant d'ajouter une carte à une colonne déjà à sa limite : une seule fenêtre à la fois, jamais un refus.
   const guard = useLimitGuard();
   // Carte dont la fenêtre « Étiquettes » est ouverte (rendue ici, au niveau du tableau).
@@ -415,6 +417,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
                       onKeyDown={(e) => onCardKey(e, i)}
                       labels={labels.labelsOf(i.id)}
                       onLabels={labels.canAttach || labels.canCreate || labels.canManage ? () => setLabelsFor(i) : undefined}
+                      counts={cardCounts.of(i.id)}
                       onDerogate={() => {
                         if (!refused) return;
                         const limitNote = limitSentenceFor(columns.find((c) => c.key === refused.to), refused.item);

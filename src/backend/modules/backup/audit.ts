@@ -86,6 +86,8 @@ export const ENTITY_KIND_LABELS: Record<string, string> = {
   portfolio_capacity: 'Capacité partagée',
   board: 'Tableau',
   label: 'Étiquette',
+  comment: 'Commentaire',
+  card_file: 'Pièce jointe',
 };
 
 interface Row {
