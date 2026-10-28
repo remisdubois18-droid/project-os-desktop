@@ -466,6 +466,11 @@ export function DraftEditor({
 
       <ErrorBanner error={error} title={error ? 'Enregistrement impossible' : undefined} />
 
+      <section className="banner banner-info" aria-label="Réglages détaillés (mode expert)">
+        <strong>Réglages détaillés (mode expert).</strong> Tout ce que l’assistant a préparé se modifie ici, onglet par onglet. Quand la méthode vous convient,
+        « Publier… » (en haut à droite) la rend disponible pour de nouveaux projets.
+      </section>
+
       <section className={`studio-validation ${issues.length ? 'has-errors' : ''}`} aria-label="Validation de la méthode" aria-live="polite">
         {validating && issues.length === 0 ? (
           <span className="muted">Validation en cours…</span>
