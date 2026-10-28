@@ -15,6 +15,9 @@ import type { Item } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { journalActionText } from '../../src/core/journal/action-labels';
 import { compareItemsByRank, rankBetween } from '../../src/core/domain/rank';
+import type { BackendModule, ModuleContext } from '../../src/backend/modules/types';
+import { BACKEND_MODULES } from '../../src/backend/modules/registry';
+import { newId } from '../../src/core/domain/ids';
 import { describeItemEvent } from '../../src/renderer/features/projects/history-text';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -247,4 +250,35 @@ describe('export, sauvegarde, relance', () => {
     const again = (await app2.call('items.list', { projectId })).sort(compareItemsByRank).map((i) => i.ref);
     expect(again).toEqual(order);
   });
+});
+
+describe('rejeu d’une opération reçue', () => {
+  it('un rang mal formé est refusé sans rien écrire et sans arrêter la suite ; un rang valide est rejoué', async () => {
+    env.cleanup();
+    env = testEnv();
+    const contexts = new Map<string, ModuleContext>();
+    const modules: BackendModule[] = BACKEND_MODULES.map((m) =>
+      m.createHandlers ? { ...m, createHandlers: (ctx: ModuleContext) => (contexts.set(m.id, ctx), m.createHandlers!(ctx)) } : m,
+    );
+    const team = env.makeApp({ settingsDir: join(env.root, 'reglages-rj'), defaultWorkspacesDir: join(env.root, 'espaces'), defaultUserName: 'Camille', secrets: new MemorySecretStore(), modules });
+    await team.call('workspace.create', { directory: join(env.root, 'espaces', 'rj'), name: 'Rejeu' });
+    const pid = (await team.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' })).id;
+    const a = await team.call('items.create', { projectId: pid, typeKey: 'action', title: 'un' });
+    const camille = (await team.call('access.enableTeam', { confirm: true, accountName: 'Camille' })).currentAccount!;
+    const replay = (rank: string) =>
+      contexts.get('sync')!.capture.replay({ id: newId(), method: 'items.reorder', params: { id: a.id, rank }, createdIds: [], accountId: camille.id, accountName: 'Camille', source: 'received', scopes: [{ kind: 'project', projectId: pid }] });
+    const bad = await replay('é-forgé');
+    expect(bad).toMatchObject({ ok: false, error: { code: 'VALIDATION' } });
+    expect((await team.call('items.get', { id: a.id })).rank).toBe(a.rank);
+    expect((await team.call('history.list', { entityId: a.id })).map((e) => e.action)).toEqual(['created']);
+    // La suite n'est pas arrêtée : un rang valide, rejoué ensuite, s'applique.
+    const good = rankBetween(null, a.rank!);
+    expect(await replay(good)).toMatchObject({ ok: true });
+    expect((await team.call('items.get', { id: a.id })).rank).toBe(good);
+    // Une valeur absurde mais valide ne touche que cette carte.
+    const b = await team.call('items.create', { projectId: pid, typeKey: 'action', title: 'deux' });
+    expect(await replay('z'.repeat(128))).toMatchObject({ ok: true });
+    expect((await team.call('items.get', { id: b.id })).rank).toBe(b.rank);
+    team.dispose();
+  }, 60_000);
 });

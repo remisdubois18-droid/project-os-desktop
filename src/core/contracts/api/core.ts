@@ -35,12 +35,15 @@ import { fieldValuesSchema, idSchema, jsonDocumentSchema, METHOD_DEFINITION_MAX_
 const methodRef = z.strictObject({ key: z.string().min(1).max(120), version: z.string().min(1).max(32) });
 const shortText = (max: number) => z.string().trim().max(max);
 
-/** Rang d'une carte (D1A) : 1 à 128 chiffres ou lettres non accentuées (`src/core/domain/rank.ts`) ; le service ne le calcule jamais. */
+/**
+ * Rang d'une carte (D1A) : 1 à 128 chiffres ou lettres non accentuées (`src/core/domain/rank.ts`) ; le service ne le calcule
+ * jamais. Messages en français courant : on y parle de la « place » de la carte.
+ */
 const rankSchema = z
   .string()
-  .min(1, 'Le rang de la carte est vide.')
-  .max(128, 'Le rang de la carte est trop long (128 signes au plus).')
-  .regex(/^[0-9A-Za-z]+$/, 'Le rang de la carte ne contient que des chiffres et des lettres non accentuées.');
+  .min(1, 'La place de la carte est vide.')
+  .max(128, 'La place de la carte est trop longue (128 signes au plus).')
+  .regex(/^[0-9A-Za-z]+$/, 'La place de la carte ne contient que des chiffres et des lettres non accentuées.');
 
 /** Définition de méthode transmise à l'API : document JSON borné (SEC-D-7) ; la forme est jugée en aval. */
 const methodDefinition = jsonDocumentSchema(METHOD_DEFINITION_MAX_BYTES);

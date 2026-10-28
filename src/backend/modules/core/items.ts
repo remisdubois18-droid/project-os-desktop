@@ -406,7 +406,7 @@ export class ItemService {
 
   private assertRank(rank: string): void {
     if (!isValidRank(rank)) {
-      throw new PosError('VALIDATION', 'Le rang de la carte est invalide.', [{ path: 'rank', message: 'Le rang de la carte doit compter de 1 à 128 chiffres ou lettres non accentuées.' }]);
+      throw new PosError('VALIDATION', 'La place de la carte est invalide.', [{ path: 'rank', message: 'La place de la carte doit compter de 1 à 128 chiffres ou lettres non accentuées.' }]);
     }
   }
 
