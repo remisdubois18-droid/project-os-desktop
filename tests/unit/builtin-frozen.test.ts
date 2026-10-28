@@ -14,13 +14,16 @@ const FROZEN: Record<string, string> = {
   'builtin.simple@1.0.0': '2c24eeeb63af8aa2891374a4bb721ab79610986a16799174cf4c1c0c1df0cfc7',
   'builtin.simple@1.1.0': '060c3c3e6d9af7934fd85b2b22a337bd240ab73e0e06c0e07b9e6dbfba117506',
   'builtin.simple@1.2.0': '3071d59028d89d3a605133020989176a53691339362c2d8e5a9542711282b4fc',
+  'builtin.simple@1.3.0': 'bf95f8736bef0c60f3b81fe857a4d49577ee3cfc56f7a370b832ef2ac1e5b171',
+  'builtin.phases@1.0.0': '22a5bce0acc729e2ac64252f50261f50fabc195c42f798c32f08cdb622889e72',
   'builtin.blank@1.0.0': '266b9e025006d32fc30ba5a03b56c9ad7171a74f204f85269c6166da0b309023',
 };
 
 /** Versions courantes (empreinte mise à jour uniquement en même temps que le numéro de version). */
 const CURRENT: Record<string, string> = {
-  'builtin.simple@1.3.0': 'bf95f8736bef0c60f3b81fe857a4d49577ee3cfc56f7a370b832ef2ac1e5b171',
-  'builtin.phases@1.0.0': '22a5bce0acc729e2ac64252f50261f50fabc195c42f798c32f08cdb622889e72',
+  'builtin.simple@1.6.0': 'ccdcc7dcdf711cccaead6185afdefc54c2ba3c182fb03191a3bbe0a8335e16ec',
+  'builtin.phases@1.3.0': 'dc820aa5d818b2bdbcb9298cc185b23f4347221a517ed643b0e8aa44e9c3c251',
+  'builtin.blank@1.1.0': 'a5b8e7a648eab9df11b7c77c5f5b208f4c239c37c61ccb11a3b10002723d9126',
 };
 
 /**
