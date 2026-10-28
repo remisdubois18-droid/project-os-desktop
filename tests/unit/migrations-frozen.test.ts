@@ -272,6 +272,8 @@ const INTEGRATED: Record<string, string> = {
   'boards.0002_board_limits': '66550a7f61de3eac868e9d2af92bf2f7dbd0920c5571d7afaa5234220ec443ab',
   // D2B (2026-10-28) : commentaires libres d'une carte, une table répliquée créée vide (DDL seul) ; figée dès l'intégration (règle 11).
   'comments.0001_init': 'f16d89328a5aeed1862ac8b4ee3d2b5d10423b7de014da6e27a3deb87bd49af0',
+  // D2B (2026-10-28) : pièces jointes d'une carte, une table répliquée créée vide (DDL seul) ; figée dès l'intégration (règle 11).
+  'cardfiles.0001_init': 'd07725fbbedc2a1982f95ad9435a1bd2f836a74e54a04dbb263c86df6595e3ad',
 };
 
 /**

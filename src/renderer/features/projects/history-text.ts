@@ -82,6 +82,7 @@ const MODULE_KIND_LABELS: Record<string, string> = {
   board: 'Tableau',
   label: 'Étiquette',
   comment: 'Commentaire',
+  card_file: 'Pièce jointe',
 };
 export function actionLabel(ev: HistoryEvent): string {
   // Libellé propre au genre d'élément d'abord (partage des transcriptions, demande M-17).

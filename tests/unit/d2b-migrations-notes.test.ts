@@ -9,6 +9,7 @@ import { SqliteDb } from '../../src/backend/db/sqlite';
 import { appliedMigrations, migrate, pendingMigrations, type ModuleMigrations } from '../../src/backend/db/migrations';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import { commentsMigrations } from '../../src/backend/modules/comments/migrations';
+import { cardfilesMigrations } from '../../src/backend/modules/cardfiles/migrations';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;
@@ -83,6 +84,51 @@ describe('D2B : migration comments.0001_init', () => {
     try {
       migrate(db, migrationsOf(true), '0.0.0-test', '2026-10-28T00:00:00.000Z');
       expect(() => pendingMigrations(db, migrationsOf(false))).toThrowError(expect.objectContaining({ code: 'WORKSPACE_TOO_NEW' }));
+    } finally {
+      db.close();
+    }
+  });
+});
+
+describe('D2B : migration cardfiles.0001_init', () => {
+  const FILE_TABLES = ['card_files'];
+  const without = (id: string): ModuleMigrations[] => BACKEND_MODULES.filter((m) => m.id !== id).map((m) => ({ module: m.id, migrations: m.migrations }));
+  it('le module existe et porte une seule migration additive', () => {
+    expect(BACKEND_MODULES.map((m) => m.id)).toContain('cardfiles');
+    expect(cardfilesMigrations.map((m) => m.id)).toEqual(['cardfiles.0001_init']);
+  });
+  it('espace monté jusqu’avant : une table neuve vide, rien d’autre n’est touché', async () => {
+    env = testEnv();
+    const before = env.makeApp({ modules: BACKEND_MODULES.filter((m) => m.id !== 'cardfiles') });
+    const dir = join(env.workspacesDir, 'ws2');
+    await before.call('workspace.create', { directory: dir, name: 'Avant' });
+    const project = await before.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' });
+    await before.call('items.create', { projectId: project.id, typeKey: 'action', title: 'Une action' });
+    const db0 = before.requireSession().db as unknown as SqliteDb;
+    expect(tableNames(db0).filter((t) => FILE_TABLES.includes(t))).toEqual([]);
+    const otherTables = tableNames(db0).filter((t) => t !== '_migrations');
+    const snapshot = dump(db0, otherTables);
+    const appliedBefore = appliedMigrations(db0).map((m) => m.id);
+    before.dispose();
+    const after = env.makeApp();
+    await after.call('workspace.open', { directory: dir });
+    const db1 = after.requireSession().db as unknown as SqliteDb;
+    expect(tableNames(db1).filter((t) => FILE_TABLES.includes(t))).toEqual(FILE_TABLES);
+    expect(db1.get<{ n: number }>('SELECT COUNT(*) AS n FROM card_files')!.n).toBe(0);
+    const now = dump(db1, otherTables);
+    const stripSeen = (rows: unknown[]) => (rows as Record<string, unknown>[]).map(({ last_seen_at: _seen, ...rest }) => rest);
+    for (const t of otherTables) expect(t === 'actors' ? stripSeen(now[t]!) : now[t], `table ${t}`).toEqual(t === 'actors' ? stripSeen(snapshot[t]!) : snapshot[t]);
+    expect(appliedMigrations(db1).map((m) => m.id)).toEqual([...appliedBefore, 'cardfiles.0001_init']);
+    expect((await after.call('projects.list', {})).map((p) => p.name)).toEqual(['Alpha']);
+  });
+  it('colonnes du contrat, index ; rejeu refusé ; WORKSPACE_TOO_NEW', () => {
+    const db = new SqliteDb(':memory:');
+    try {
+      migrate(db, migrationsOf(true), '0.0.0-test', '2026-10-28T00:00:00.000Z');
+      expect(db.all<{ name: string }>(`PRAGMA table_info("card_files")`).map((c) => c.name)).toEqual(['id', 'item_id', 'project_id', 'file_name', 'relative_path', 'size', 'sha256', 'added_at', 'added_by']);
+      expect(db.all<{ name: string }>(`PRAGMA index_list("card_files")`).map((i) => i.name)).toEqual(expect.arrayContaining(['card_files_item', 'card_files_project', 'card_files_sha256']));
+      expect(() => cardfilesMigrations[0]!.up(db)).toThrow(/already exists/);
+      expect(() => pendingMigrations(db, without('cardfiles'))).toThrowError(expect.objectContaining({ code: 'WORKSPACE_TOO_NEW' }));
     } finally {
       db.close();
     }

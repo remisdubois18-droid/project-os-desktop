@@ -142,6 +142,9 @@ export const ACTION_LABELS: Record<string, string> = {
   'comment.added': 'Commentaire ajouté',
   'comment.edited': 'Commentaire modifié',
   'comment.removed': 'Commentaire supprimé',
+  // Pièces jointes d'une carte (D2B) : le nom du fichier est dans le résumé, jamais un chemin du poste.
+  'cardfile.added': 'Pièce jointe ajoutée',
+  'cardfile.removed': 'Pièce jointe retirée',
 };
 
 /**
@@ -181,6 +184,7 @@ export const MODULE_ACTION_LABELS: Record<string, string> = {
   board: 'Tableau',
   label: 'Étiquette',
   comment: 'Commentaire',
+  cardfile: 'Pièce jointe',
 };
 
 /**

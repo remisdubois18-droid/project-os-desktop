@@ -745,6 +745,15 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'comment.remove': w('Supprimer son commentaire', 'items', entity()),
   'comment.counts': r('Compter les commentaires des cartes d’un projet', 'items', project()),
 
+  /* ---------------------------------------------------------------- Pièces jointes d'une carte (module `cardfiles`, D2B) */
+  // Groupe « Objets », comme les commentaires. `cardfile.add` a deux formes : `sourcePath` (fichier de ce poste, jamais captée)
+  // et `fileRef`. Une pièce se retire par le droit d'écriture de sa carte (cible rendue par le module pour `id`).
+  // `cardfile.counts` vise le projet entier : un compte à lecture limitée est refusé, voulu.
+  'cardfile.list': r('Lire les pièces jointes d’une carte', 'items', item('itemId')),
+  'cardfile.add': w('Joindre un fichier à une carte', 'items', item('itemId'), { sources: ['sourcePath'] }),
+  'cardfile.remove': w('Retirer une pièce jointe d’une carte', 'items', entity()),
+  'cardfile.counts': r('Compter les pièces jointes des cartes d’un projet', 'items', project()),
+
   /* ---------------------------------------------------------------- Comptes et droits */
   'access.status': always('État des droits et compte courant', 'access', ACCOUNT),
   'access.selectAccount': always('Choisir son compte sur ce poste', 'access', ACCOUNT, 'write'),
