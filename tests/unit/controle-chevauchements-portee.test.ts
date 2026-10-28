@@ -6,7 +6,8 @@
 import { describe, expect, it } from 'vitest';
 import { run } from '../../scripts/controle/check-overlaps.mjs';
 
-describe('check-overlaps --chantier : portée', () => {
+// Chaque contrôle statique relit le registre et toutes les fiches (environ 10 s en 2026-10) : plusieurs appels par essai dépassent les 20 s par défaut.
+describe('check-overlaps --chantier : portée', { timeout: 120_000 }, () => {
   it('lettre en minuscule : même portée qu’en majuscule', () => {
     const lower = run(['--chantier', 'l', '--statique']);
     const upper = run(['--chantier', 'L', '--statique']);
