@@ -441,20 +441,21 @@ test('filtre et dépôt : une carte déposée entre deux cartes affichées reste
   const items = await api<{ id: string; ref: string }[]>(page, 'items.list', { projectId });
   const id = (ref: string) => items.find((i) => i.ref === ref)!.id;
   const visible = (await api<{ labels: { id: string }[] }>(page, 'label.create', { projectId, name: 'Visible', color: 'vert' })).labels[0]!.id;
-  // Huit cartes en « À faire » ; A-1, A-4, A-6 et A-7 portent « Visible », les quatre autres seront masquées par le filtre.
-  for (const ref of ['A-1', 'A-4', 'A-6', 'A-7']) await api(page, 'label.attach', { itemId: id(ref), labelId: visible });
+  // Huit cartes en « À faire » ; A-1, A-4 et A-6 portent « Visible » (trois cartes affichées : la fenêtre de 1024×700 px doit
+  // garder atteignable le point de dépôt « en bas »), les cinq autres seront masquées par le filtre.
+  for (const ref of ['A-1', 'A-4', 'A-6']) await api(page, 'label.attach', { itemId: id(ref), labelId: visible });
   const a9 = await api<{ id: string; rev: number }>(page, 'items.create', { projectId, typeKey: 'action', title: 'Carte 9' });
   await api(page, 'label.attach', { itemId: a9.id, labelId: visible });
   await api(page, 'items.transition', { id: a9.id, rev: a9.rev, to: 'en_cours' });
   await expect(page.locator('.kanban-card')).toHaveCount(9);
-  await expect.poll(() => chipTexts(page, 'A-7')).toEqual(['Visible']);
+  await expect.poll(() => chipTexts(page, 'A-6')).toEqual(['Visible']);
 
   const dlg = await filterOpen(page);
   await dlg.getByTestId('kanban-filter-labels').locator('label', { hasText: 'Visible' }).getByRole('checkbox').check();
   await filterClose(page);
-  expect(await shownRefs(page)).toEqual(['A-1', 'A-4', 'A-6', 'A-7']);
-  await expect(banner(page)).toContainText('4 cartes masquées par le filtre');
-  await expect(page.locator('.kanban-col[data-state="a_faire"] .kanban-col-header .count')).toHaveText('4 sur 8');
+  expect(await shownRefs(page)).toEqual(['A-1', 'A-4', 'A-6']);
+  await expect(banner(page)).toContainText('5 cartes masquées par le filtre');
+  await expect(page.locator('.kanban-col[data-state="a_faire"] .kanban-col-header .count')).toHaveText('3 sur 8');
 
   /** Efface le filtre, relève l'ordre de toute la colonne, puis remet le filtre. */
   const orderCleared = async () => {
@@ -468,45 +469,45 @@ test('filtre et dépôt : une carte déposée entre deux cartes affichées reste
 
   // Déposer A-6 entre A-1 et A-4 (deux cartes masquées entre elles) : juste après la carte affichée qui précède, avant les masquées.
   await dragCardToPosition(page, 'A-6', { state: 'a_faire', before: 'A-4' });
-  await expect.poll(() => shownRefs(page)).toEqual(['A-1', 'A-6', 'A-4', 'A-7']);
-  await expect(page.getByTestId('kanban-live')).toHaveText('A-6 est maintenant en position 2 sur 4 dans « À faire ».');
+  await expect.poll(() => shownRefs(page)).toEqual(['A-1', 'A-6', 'A-4']);
+  await expect(page.getByTestId('kanban-live')).toHaveText('A-6 est maintenant en position 2 sur 3 dans « À faire ».');
   expect(await orderCleared()).toEqual(['A-1', 'A-6', 'A-2', 'A-3', 'A-4', 'A-5', 'A-7', 'A-8']);
 
   // Dépôt en tête : avant la première carte affichée, donc en tête de la colonne entière
   // (la première carte d'une colonne se vise en haut de la colonne : `dragCardToColumn` lâche au-dessus du milieu de la première carte).
-  await dragCardToColumn(page, 'A-7', 'a_faire');
-  await expect.poll(() => shownRefs(page)).toEqual(['A-7', 'A-1', 'A-6', 'A-4']);
-  expect(await orderCleared()).toEqual(['A-7', 'A-1', 'A-6', 'A-2', 'A-3', 'A-4', 'A-5', 'A-8']);
+  await dragCardToColumn(page, 'A-4', 'a_faire');
+  await expect.poll(() => shownRefs(page)).toEqual(['A-4', 'A-1', 'A-6']);
+  expect(await orderCleared()).toEqual(['A-4', 'A-1', 'A-6', 'A-2', 'A-3', 'A-5', 'A-7', 'A-8']);
 
   // Dépôt en bas : après la dernière carte affichée, en bas de la colonne entière ; les masquées gardent leur ordre.
   await dragCardToPosition(page, 'A-1', { state: 'a_faire', bottom: true });
-  await expect.poll(() => shownRefs(page)).toEqual(['A-7', 'A-6', 'A-4', 'A-1']);
-  expect(await orderCleared()).toEqual(['A-7', 'A-6', 'A-2', 'A-3', 'A-4', 'A-5', 'A-8', 'A-1']);
+  await expect.poll(() => shownRefs(page)).toEqual(['A-4', 'A-6', 'A-1']);
+  expect(await orderCleared()).toEqual(['A-4', 'A-6', 'A-2', 'A-3', 'A-5', 'A-7', 'A-8', 'A-1']);
 
   // Dépôt « à sa place affichée » : aucune écriture (aucun événement de changement de place).
   const reorders = await eventsOf(page, projectId, 'items.reordered');
   const before = await eventsOf(page, projectId);
-  await dragCardToPosition(page, 'A-6', { state: 'a_faire', before: 'A-4' });
+  await dragCardToPosition(page, 'A-6', { state: 'a_faire', before: 'A-1' });
   await page.waitForTimeout(500);
   expect(await eventsOf(page, projectId, 'items.reordered')).toBe(reorders);
   expect(await eventsOf(page, projectId)).toBe(before);
-  expect(await shownRefs(page)).toEqual(['A-7', 'A-6', 'A-4', 'A-1']);
+  expect(await shownRefs(page)).toEqual(['A-4', 'A-6', 'A-1']);
 
   // Alt + ↑ / ↓ enjambent les cartes masquées ; les annonces comptent les cartes affichées.
   const live = page.getByTestId('kanban-live');
-  await card(page, 'A-4').locator('.kanban-card-open').focus();
+  await card(page, 'A-6').locator('.kanban-card-open').focus();
   await page.keyboard.press('Alt+ArrowUp');
-  await expect(live).toHaveText('A-4 est maintenant en position 2 sur 4 dans « À faire ».');
-  await expect.poll(() => shownRefs(page)).toEqual(['A-7', 'A-4', 'A-6', 'A-1']);
-  await expect(card(page, 'A-4').locator('.kanban-card-open')).toBeFocused();
+  await expect(live).toHaveText('A-6 est maintenant en position 1 sur 3 dans « À faire ».');
+  await expect.poll(() => shownRefs(page)).toEqual(['A-6', 'A-4', 'A-1']);
+  await expect(card(page, 'A-6').locator('.kanban-card-open')).toBeFocused();
   await page.keyboard.press('Alt+ArrowDown');
-  await expect.poll(() => shownRefs(page)).toEqual(['A-7', 'A-6', 'A-4', 'A-1']);
+  await expect.poll(() => shownRefs(page)).toEqual(['A-4', 'A-6', 'A-1']);
   // Alt + → : colonne affichée voisine, en bas de la colonne entière.
   await page.keyboard.press('Alt+ArrowRight');
-  await expect(page.locator('.kanban-col[data-state="en_cours"] .kanban-card[data-item-ref="A-4"]')).toBeVisible();
-  await expect.poll(() => shownRefs(page, 'en_cours')).toEqual(['A-9', 'A-4']);
-  await expect(live).toHaveText('A-4 est maintenant en position 2 sur 2 dans « En cours ».');
-  await expect(card(page, 'A-4').locator('.kanban-card-open')).toBeFocused();
+  await expect(page.locator('.kanban-col[data-state="en_cours"] .kanban-card[data-item-ref="A-6"]')).toBeVisible();
+  await expect.poll(() => shownRefs(page, 'en_cours')).toEqual(['A-9', 'A-6']);
+  await expect(live).toHaveText('A-6 est maintenant en position 2 sur 2 dans « En cours ».');
+  await expect(card(page, 'A-6').locator('.kanban-card-open')).toBeFocused();
 
   // Dépôt dans une colonne dont toutes les cartes sont masquées (elle n'est pas vide) : la carte arrive en bas de la colonne entière.
   for (const title of ['Masquée 1', 'Masquée 2']) {
@@ -515,11 +516,11 @@ test('filtre et dépôt : une carte déposée entre deux cartes affichées reste
   }
   await expect(page.locator('.kanban-col[data-state="bloquee"] .kanban-col-header .count')).toHaveText('0 sur 2');
   await expect(page.locator('.kanban-col[data-state="bloquee"] .kanban-card')).toHaveCount(0);
-  await dragCardToColumn(page, 'A-6', 'bloquee');
-  await expect.poll(() => shownRefs(page, 'bloquee')).toEqual(['A-6']);
+  await dragCardToColumn(page, 'A-4', 'bloquee');
+  await expect.poll(() => shownRefs(page, 'bloquee')).toEqual(['A-4']);
   await expect(page.locator('.kanban-col[data-state="bloquee"] .kanban-col-header .count')).toHaveText('1 sur 3');
   await page.getByTestId('kanban-filter-clear').click();
-  expect(await shownRefs(page, 'bloquee')).toEqual(['A-10', 'A-11', 'A-6']);
+  expect(await shownRefs(page, 'bloquee')).toEqual(['A-10', 'A-11', 'A-4']);
   await app.close();
 });
 
@@ -577,6 +578,130 @@ test('filtre : une pose qui fait sortir la carte du filtre, ajout rapide masqué
   await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
   await expect(page.locator('.kanban-card')).toHaveCount(4);
   await expect(banner(page)).toHaveCount(0);
+  await app.close();
+});
+
+/* ----------------------------------------------------------------------------------------------- Limite de cartes (7a) */
+
+const col = (page: Page, state: string) => page.locator(`.kanban-col[data-state="${state}"]`);
+const countOf = (page: Page, state: string) => col(page, state).locator('.kanban-col-header .count');
+const limitDialog = (page: Page, name: string) => page.getByRole('dialog', { name: `Limite de cartes de la colonne « ${name} »` });
+const setLimitUi = async (page: Page, state: string, name: string, value: string) => {
+  await col(page, state).getByTestId('kanban-limit-open').click();
+  const dlg = limitDialog(page, name);
+  await expect(dlg).toBeVisible();
+  await dlg.locator('#kanban-limit-field').fill(value);
+  await dlg.getByTestId('kanban-limit-save').click();
+  await expect(dlg).toBeHidden();
+};
+
+test('limite de cartes : régler, lire « atteinte » et « dépassée » avec l’annonce, retirer ; elle survit à la relance, au renommage, au masquage et à « Revenir aux colonnes de la méthode » ; le filtre ne change pas le décompte', async () => {
+  test.setTimeout(240_000);
+  const s = sandbox();
+  let { app, page, projectId } = await setup(s, 'Projet limite', 5);
+  await expect(countOf(page, 'en_cours')).toHaveText('0');
+  await expect(col(page, 'en_cours').getByTestId('kanban-limit-open')).toHaveAccessibleName('Limite de cartes de la colonne « En cours »');
+
+  // 1. Régler 2 sur « En cours » : « 0 carte sur 2 », aucun signal.
+  await col(page, 'en_cours').getByTestId('kanban-limit-open').click();
+  const dlg = limitDialog(page, 'En cours');
+  await expect(dlg).toContainText('Une limite n’empêche rien : elle vous prévient quand elle est atteinte ou dépassée.');
+  await expect(dlg.getByTestId('kanban-limit-remove')).toHaveCount(0);
+  await shot(page, 'd2a-limite-fenetre');
+  await dlg.locator('#kanban-limit-field').fill('0');
+  await dlg.getByTestId('kanban-limit-save').click();
+  await expect(dlg.getByTestId('kanban-limit-error')).toHaveText('La limite est un nombre entier de 1 à 999.');
+  await dlg.locator('#kanban-limit-field').fill('2');
+  await dlg.getByTestId('kanban-limit-save').click();
+  await expect(dlg).toBeHidden();
+  await expect(countOf(page, 'en_cours')).toHaveText('0 carte sur 2');
+  await expect(countOf(page, 'en_cours')).toHaveAttribute('data-limit-state', 'below');
+
+  // 2. Deux cartes : « 2 cartes sur 2 : limite atteinte », l'annonce se lit.
+  await dragCardToColumn(page, 'A-1', 'en_cours');
+  await expect(countOf(page, 'en_cours')).toHaveText('1 carte sur 2');
+  await expect(page.getByTestId('kanban-live')).not.toContainText('limite');
+  await dragCardToColumn(page, 'A-2', 'en_cours');
+  await expect(countOf(page, 'en_cours')).toHaveText('2 cartes sur 2 : limite atteinte');
+  await expect(countOf(page, 'en_cours')).toHaveAttribute('data-limit-state', 'reached');
+  await expect(page.getByTestId('kanban-live')).toContainText('« En cours » a atteint sa limite : 2 cartes sur 2.');
+  await shot(page, 'd2a-limite-atteinte');
+
+  // 3. Sortir une carte : l'en-tête redevient « sur 2 », l'annonce de limite disparaît.
+  await dragCardToColumn(page, 'A-2', 'a_faire');
+  await expect(countOf(page, 'en_cours')).toHaveText('1 carte sur 2');
+  await expect(page.getByTestId('kanban-live')).not.toContainText('limite');
+
+  // 4. Dépassée (par un passage fait hors du tableau, qui ne demande rien) : « 2 cartes sur 1 : limite dépassée ».
+  await setLimitUi(page, 'en_cours', 'En cours', '1');
+  await expect(countOf(page, 'en_cours')).toHaveText('1 carte sur 1 : limite atteinte');
+  const items = await api<{ id: string; ref: string; rev: number }[]>(page, 'items.list', { projectId });
+  const a3 = items.find((i) => i.ref === 'A-3')!;
+  await api(page, 'items.transition', { id: a3.id, rev: a3.rev, to: 'en_cours' });
+  await expect(countOf(page, 'en_cours')).toHaveText('2 cartes sur 1 : limite dépassée');
+  await expect(countOf(page, 'en_cours')).toHaveAttribute('data-limit-state', 'exceeded');
+  await shot(page, 'd2a-limite-depassee');
+
+  // 5. Elle survit au renommage, au masquage, au regroupement, à « Revenir aux colonnes de la méthode » et à la relance complète.
+  await api(page, 'board.setDisplay', { projectId, viewKey: 'kanban', stateKey: 'en_cours', label: 'Je m’en occupe' });
+  await expect(col(page, 'en_cours').locator('.kanban-col-header > span').first()).toHaveText('Je m’en occupe');
+  await expect(countOf(page, 'en_cours')).toHaveText('2 cartes sur 1 : limite dépassée');
+  await api(page, 'board.setDisplay', { projectId, viewKey: 'kanban', stateKey: 'bloquee', hidden: true });
+  await api(page, 'board.resetDisplay', { projectId, viewKey: 'kanban' });
+  await expect(col(page, 'en_cours').locator('.kanban-col-header > span').first()).toHaveText('En cours');
+  await expect(countOf(page, 'en_cours')).toHaveText('2 cartes sur 1 : limite dépassée');
+  ({ app, page } = await reopen(app, s, 'Projet limite'));
+  await expect(countOf(page, 'en_cours')).toHaveText('2 cartes sur 1 : limite dépassée');
+
+  // 6. Un filtre ne change pas ce que la limite compte : « 1 affichée · 2 cartes sur 1 : limite dépassée ».
+  const dlgFilter = await filterOpen(page);
+  await dlgFilter.locator('#kanban-filter-text').fill('Carte 3');
+  await filterClose(page);
+  await expect(countOf(page, 'en_cours')).toHaveText('1 affichée · 2 cartes sur 1 : limite dépassée');
+  await page.getByTestId('kanban-filter-clear').click();
+
+  // 7. Changer la limite, puis la retirer : l'en-tête revient au nombre seul.
+  await setLimitUi(page, 'en_cours', 'En cours', '5');
+  await expect(countOf(page, 'en_cours')).toHaveText('2 cartes sur 5');
+  await col(page, 'en_cours').getByTestId('kanban-limit-open').click();
+  await expect(limitDialog(page, 'En cours').locator('#kanban-limit-field')).toHaveValue('5');
+  await limitDialog(page, 'En cours').getByTestId('kanban-limit-remove').click();
+  await expect(limitDialog(page, 'En cours')).toBeHidden();
+  await expect(countOf(page, 'en_cours')).toHaveText('2');
+  await expect(countOf(page, 'en_cours')).not.toHaveAttribute('data-limit-state', /.+/);
+  expect((await api<{ limits: unknown[] }>(page, 'board.get', { projectId, viewKey: 'kanban' })).limits).toEqual([]);
+  await app.close();
+});
+
+test('limite de cartes sur un tableau libre : réglée sur une colonne, disparaît avec la colonne ; colonne provisoire : « Créez d’abord une colonne »', async () => {
+  test.setTimeout(180_000);
+  const s = sandbox();
+  const { app, page, projectId } = await setup(s, 'Projet libre limite', 2, /Tableau libre/, 'carte');
+  // Aucune colonne : la colonne provisoire dit de créer d'abord une colonne, aucun bouton de limite.
+  await expect(page.getByTestId('kanban-limit-first')).toHaveText('Créez d’abord une colonne');
+  await expect(page.getByTestId('kanban-limit-open')).toHaveCount(0);
+  await page.getByTestId('kanban-start-columns').click();
+  await expect(page.locator('.kanban-col')).toHaveCount(3);
+  const cols = (await api<{ columns: { id: string; label: string }[] }>(page, 'board.get', { projectId, viewKey: 'kanban' })).columns;
+  const doing = cols.find((c) => c.label === 'En cours')!;
+  const done = cols.find((c) => c.label === 'Fait')!;
+  const freeCol = (id: string) => page.locator(`.kanban-col[data-column-id="${id}"]`);
+  await freeCol(doing.id).getByTestId('kanban-limit-open').click();
+  const dlg = limitDialog(page, 'En cours');
+  await dlg.locator('#kanban-limit-field').fill('3');
+  await dlg.getByTestId('kanban-limit-save').click();
+  await expect(freeCol(doing.id).locator('.kanban-col-header .count')).toHaveText('0 carte sur 3');
+  await freeCol(done.id).getByTestId('kanban-limit-open').click();
+  await limitDialog(page, 'Fait').locator('#kanban-limit-field').fill('1');
+  await limitDialog(page, 'Fait').getByTestId('kanban-limit-save').click();
+  await expect(freeCol(done.id).locator('.kanban-col-header .count')).toHaveText('0 carte sur 1');
+  expect((await api<{ limits: { limit: number }[] }>(page, 'board.get', { projectId, viewKey: 'kanban' })).limits.map((l) => l.limit).sort()).toEqual([1, 3]);
+  // Retirer la colonne libre : sa limite disparaît avec elle, l'autre reste.
+  const first = cols[0]!;
+  await api(page, 'board.removeColumn', { projectId, viewKey: 'kanban', id: doing.id, destinationId: first.id, cardIds: [] });
+  await expect(page.locator('.kanban-col')).toHaveCount(2);
+  expect((await api<{ limits: { columnKey: string; limit: number }[] }>(page, 'board.get', { projectId, viewKey: 'kanban' })).limits).toEqual([{ columnKey: done.id, limit: 1 }]);
+  await shot(page, 'd2a-limite-tableau-libre');
   await app.close();
 });
 

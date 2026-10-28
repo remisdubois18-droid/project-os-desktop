@@ -9,6 +9,7 @@ import type { Item } from '../../../../core/contracts/entities';
 import type { LabelState } from '../../../../core/contracts/api/labels';
 import type { ViewDef } from '../../../../core/contracts/method';
 import { boardMode } from '../../../../core/domain/board';
+import { limitAnnouncement, reachedByAdding } from '../../../../core/domain/board-limits';
 import { toIsoDate } from '../../../../core/domain/dates';
 import { moduleColumnsFor } from '../../../../core/domain/view-columns';
 import { call, toApiError } from '../../../api/client';
@@ -27,6 +28,7 @@ import { KanbanCard } from './KanbanCard';
 import { KanbanColumnHeader } from './KanbanColumnHeader';
 import { KanbanFilterBar } from './KanbanFilterBar';
 import { KanbanLabelsDialog } from './KanbanLabelsDialog';
+import { KanbanLimitDialog } from './KanbanLimitDialog';
 import { KanbanColumnsPanel } from './KanbanColumnsPanel';
 import { KanbanModeNote } from './KanbanModeNote';
 import { KanbanQuickAdd } from './KanbanQuickAdd';
@@ -58,6 +60,8 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const setFilter = (next: KanbanFilter) => setFilterState({ viewKey: view.key, filter: next });
   // Phrase à ajouter à l'annonce de la pose d'une étiquette qui fait sortir la carte du filtre.
   const leftNote = useRef<string | null>(null);
+  // Colonne dont la fenêtre « Limite de cartes » est ouverte (clé de la colonne ; rendue ici, au niveau du tableau).
+  const [limitFor, setLimitFor] = useState<string | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
   const [dragging, setDragging] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
@@ -131,6 +135,15 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const filtering = isFilterActive(filter);
   const shownColumns = columns.map((c) => ({ ...c, shown: filtering ? applyFilter(c.cards, filter, filterEnv) : c.cards }));
   const hiddenCards = hiddenCardCount(columns, filter, filterEnv);
+  // Limite de cartes : un geste qui fait atteindre ou dépasser la limite de la colonne d'arrivée l'annonce (jamais un refus).
+  const limitNote = (to: ViewColumn | undefined, itemId: string): string | null => {
+    if (!to || to.limit === undefined) return null;
+    return reachedByAdding(to.cards.length, to.limit, to.cards.some((c) => c.id === itemId)) ? limitAnnouncement(to.label, to.cards.length + 1, to.limit) : null;
+  };
+  const say = (announce: string | null, note: string | null) => {
+    const text = [announce, note].filter(Boolean).join(' ');
+    if (text) setLive(text);
+  };
   const onLabelsState = (next: LabelState) => {
     if (labelsFor && filtering) {
       const was = matchesFilter(labelsFor, filter, filterEnv);
@@ -187,7 +200,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
         ...(rank ? { rank } : {}),
       });
       toast.success(`${item.ref} → ${target}`);
-      if (announce) setLive(announce);
+      say(announce, limitNote(columns.find((c) => c.key === to), item.id));
       if (byKeyboard.current) pendingFocus.current = { id: item.id, until: Date.now() + 2500 };
       setReason(null);
       setRefused(null);
@@ -221,7 +234,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     try {
       await call('board.placeCard', { itemId: item.id, viewKey: view.key, columnId: to.key, ...(rank ? { rank } : {}) });
       toast.success(`${item.ref} → ${to.label}`);
-      setLive(announce);
+      say(announce, limitNote(to, item.id));
       if (byKeyboard.current) pendingFocus.current = { id: item.id, until: Date.now() + 2500 };
       return true;
     } catch (e) {
@@ -350,7 +363,14 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
               }}
               onDrop={(e) => onDrop(e, col.key)}
             >
-              <KanbanColumnHeader label={col.label} count={col.shown.length} total={col.cards.length} />
+              <KanbanColumnHeader
+                label={col.label}
+                count={col.shown.length}
+                total={col.cards.length}
+                limit={col.limit ?? null}
+                provisional={col.provisional === true && board.canLimit}
+                {...(board.canLimit && !col.provisional ? { onLimit: () => setLimitFor(col.key) } : {})}
+              />
               <ul className="kanban-cards">
                 {col.shown.map((i) => {
                   // Trait d'insertion : porté par la carte voisine (avant elle, ou après la dernière), sans rien ajouter à la mise en page.
@@ -402,8 +422,9 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
                 initialShown={workflow ? shownOf(workflow.initial) : null}
                 {...(free && !col.provisional ? { place: { columnId: col.key, first: col.key === columns[0]!.key } } : {})}
                 readOnly={readOnly}
-                onCreated={(created) => {
-                  if (filtering && !matchesFilter(created, filter, filterEnv)) setLive(addedButHidden(created.ref));
+                onCreated={(created, placed) => {
+                  const hiddenNote = filtering && !matchesFilter(created, filter, filterEnv) ? addedButHidden(created.ref) : null;
+                  say(hiddenNote, placed ? limitNote(col, created.id) : null);
                 }}
               />
             </section>
@@ -423,6 +444,18 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
             placements={board.board?.placements ?? []}
             items={items}
             onClose={() => setPanelOpen(false)}
+          />
+        )}
+        {limitFor !== null && columns.some((c) => c.key === limitFor) && (
+          <KanbanLimitDialog
+            projectId={ctx.project.id}
+            viewKey={view.key}
+            columnKey={limitFor}
+            label={columns.find((c) => c.key === limitFor)!.label}
+            current={columns.find((c) => c.key === limitFor)!.limit ?? null}
+            cards={columns.find((c) => c.key === limitFor)!.cards.length}
+            onClose={() => setLimitFor(null)}
+            onState={() => board.reload()}
           />
         )}
         {labelsFor && labels.state && (
