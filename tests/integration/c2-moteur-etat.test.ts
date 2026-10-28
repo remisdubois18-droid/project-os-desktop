@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BackendApp } from '../../src/backend/app/backend-app';
+import { DEFAULT_NOTICE } from '../../src/core/recordings/notice-default';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { testEnv } from '../helpers/backend';
 
@@ -119,5 +120,22 @@ describe('C2 — providers.localEngine', () => {
     } finally {
       env.cleanup();
     }
+  });
+});
+
+describe('C2 — notice proposée refusée tant qu’un passage reste à compléter', () => {
+  it('recordings.setNotice refuse le brouillon (phrase claire, rien d’enregistré), accepte la notice complétée', async () => {
+    const before = await app.call('recordings.settings');
+    expect(before.notice).toBeNull();
+    await expect(app.call('recordings.setNotice', { notice: DEFAULT_NOTICE })).rejects.toMatchObject({
+      code: 'VALIDATION',
+      message: expect.stringMatching(/passage « \[à compléter : … \] » dans : Finalité, Responsable, À qui s’adresser/),
+    });
+    expect((await app.call('recordings.settings')).notice).toBeNull();
+    // Un seul passage restant suffit à refuser.
+    await expect(app.call('recordings.setNotice', { notice: { ...DEFAULT_NOTICE, purpose: 'Compte rendu', controller: 'Direction' } })).rejects.toMatchObject({ message: expect.stringMatching(/dans : À qui s’adresser/) });
+    const done = { ...DEFAULT_NOTICE, purpose: 'Rédiger le compte rendu', controller: 'Direction', contact: 'projet@exemple.invalid' };
+    const saved = await app.call('recordings.setNotice', { notice: done });
+    expect(saved.notice).toMatchObject({ purpose: 'Rédiger le compte rendu', contact: 'projet@exemple.invalid' });
   });
 });
