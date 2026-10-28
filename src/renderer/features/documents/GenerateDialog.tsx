@@ -1,6 +1,7 @@
 /** Génération d'un document (nouveau ou nouvelle version) depuis un modèle publié (UC-25). */
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { FieldValue, FieldValues } from '../../../core/contracts/entities';
+import type { ReuseLine, ReusePlan } from '../../../core/contracts/api/documents';
 import { typesWithTrait } from '../../../core/domain/method-model';
 import { checkGenerationValues, generationFieldGroups, generationStartValues, issuesByField, usedDocFieldKeys } from '../../../core/documents/generation-fields';
 import { call } from '../../api/client';
@@ -10,6 +11,7 @@ import type { ProjectContext } from '../types';
 import { useRunner } from './common';
 import { focusFirstFault, GenerationFields, refusalSummary } from './GenerationFields';
 import { MOTS } from './mots-modeles';
+import { ReusePanel, useReusePlan, type ReuseMode } from './ReusePanel';
 
 export function GenerateDialog({ ctx, documentId, templateId, onClose, onDone }: { ctx: ProjectContext; documentId?: string; templateId?: string | null; onClose: () => void; onDone: (id: string) => void }) {
   const templates = useQuery(() => call('documents.listTemplates', { methodKey: ctx.project.methodKey }), [ctx.project.methodKey]);
@@ -24,6 +26,11 @@ export function GenerateDialog({ ctx, documentId, templateId, onClose, onDone }:
   const [values, setValues] = useState<FieldValues>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const inFlight = useRef(false);
+  /** Reprise (B3) : choix de la source, cases cochées ; le plan est calculé par le serveur. */
+  const [reuseMode, setReuseMode] = useState<ReuseMode>('none');
+  const [fromDocumentId, setFromDocumentId] = useState<string | null>(null);
+  const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
+  const applied = useRef<ReusePlan | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const template = usable.find((t) => t.id === chosen) ?? (chosen ? undefined : usable[0]);
 
@@ -36,6 +43,52 @@ export function GenerateDialog({ ctx, documentId, templateId, onClose, onDone }:
   const ordered = [...groups.main, ...groups.others];
   const referenceOptions = (refType: string | undefined) => ctx.items.filter((i) => i.typeKey === refType).map((i) => ({ id: i.id, label: `${i.ref} — ${i.title}` }));
 
+  const sourceId = reuseMode === 'previous' ? (documentId ?? null) : reuseMode === 'project' ? fromDocumentId : null;
+  const sources = useQuery(() => (!documentId && reuseMode === 'project' ? call('documents.list', { projectId: ctx.project.id }) : Promise.resolve([])), [ctx.project.id, documentId, reuseMode]);
+  const planQuery = useReusePlan({ projectId: ctx.project.id, templateId: template?.id, templateVersion: version ? Number(version) : undefined, documentId: reuseMode === 'previous' ? documentId : undefined, fromDocumentId: sourceId });
+  const activePlan: ReusePlan | null = reuseMode === 'none' || planQuery.error || planQuery.loading ? null : (planQuery.data ?? null);
+  const startValues = useMemo(() => generationStartValues(docType?.fields ?? []), [docType]);
+  const lineKey = (l: ReuseLine) => `${l.kind}:${l.key}`;
+  const sameValue = (a: FieldValue | undefined, b: FieldValue | undefined) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+  const withStart = (cur: FieldValues, key: string): FieldValues => {
+    const out = { ...cur };
+    if (startValues[key] === undefined) delete out[key];
+    else out[key] = startValues[key]!;
+    return out;
+  };
+
+  // Le plan affiché est la seule chose reprise : les champs cochés sont préremplis (visibles, modifiables) ; un plan qui change
+  // ou disparaît rend leur valeur de départ aux champs que la personne n'a pas modifiés.
+  useEffect(() => {
+    const prev = applied.current;
+    setValues((cur) => {
+      let out = cur;
+      for (const l of prev?.fields ?? []) if (l.carriable && sameValue(out[l.key], l.value)) out = withStart(out, l.key);
+      for (const l of activePlan?.fields ?? []) if (l.carriable && l.defaultChecked) out = { ...out, [l.key]: l.value };
+      return out;
+    });
+    setChecked(new Set([...(activePlan?.fields ?? []), ...(activePlan?.slots ?? [])].filter((l) => l.carriable && l.defaultChecked).map(lineKey)));
+    applied.current = activePlan;
+  }, [activePlan]);
+
+  const toggleLine = (l: ReuseLine, on: boolean) => {
+    setChecked((cur) => {
+      const next = new Set(cur);
+      if (on) next.add(lineKey(l));
+      else next.delete(lineKey(l));
+      return next;
+    });
+    if (l.kind === 'field') setValues((cur) => (on ? { ...cur, [l.key]: l.value } : withStart(cur, l.key)));
+  };
+  const reuseNotes: Record<string, string> = {};
+  for (const l of activePlan?.fields ?? []) {
+    if (checked.has(lineKey(l))) reuseNotes[l.key] = `Repris du document ${activePlan!.fromRef}`;
+    else if (l.state === 'missing') reuseNotes[l.key] = 'Manque dans le document d’origine';
+    else if (l.state === 'differs') reuseNotes[l.key] = 'Diffère du document d’origine : non repris';
+  }
+  const othersKeys = new Set(groups.others.map((d) => d.key));
+  const hiddenCount = (activePlan?.fields ?? []).filter((l) => checked.has(lineKey(l)) && othersKeys.has(l.key)).length;
+
   useEffect(() => {
     if (!title && template && !documentId) setTitle(template.name);
     setVersion('');
@@ -44,6 +97,9 @@ export function GenerateDialog({ ctx, documentId, templateId, onClose, onDone }:
   useEffect(() => {
     setValues(generationStartValues(docType?.fields ?? []));
     setErrors({});
+    setReuseMode('none');
+    setFromDocumentId(null);
+    applied.current = null;
   }, [template?.id]);
 
   const submit = async (e: FormEvent) => {
@@ -62,6 +118,13 @@ export function GenerateDialog({ ctx, documentId, templateId, onClose, onDone }:
       setErrors({});
       fields = checked.values;
     }
+    // Reprise : des clés seulement ; un champ n'est déclaré repris que s'il porte encore la valeur préremplie.
+    const fieldKeys = (activePlan?.fields ?? []).filter((l) => checked.has(lineKey(l)) && sameValue(fields?.[l.key], l.value)).map((l) => l.key);
+    const slotKeys = (activePlan?.slots ?? []).filter((l) => checked.has(lineKey(l))).map((l) => l.key);
+    const carryOver =
+      activePlan && fieldKeys.length + slotKeys.length > 0
+        ? { fromDocumentId: activePlan.fromDocumentId, ...(activePlan.fromVersionId ? { fromVersionId: activePlan.fromVersionId } : {}), fields: fieldKeys, slots: slotKeys }
+        : undefined;
     inFlight.current = true;
     try {
       const r = await run(
@@ -71,6 +134,7 @@ export function GenerateDialog({ ctx, documentId, templateId, onClose, onDone }:
             templateId: template.id,
             ...(documentId ? { documentId } : { title, ...(fields && Object.keys(fields).length ? { fields } : {}) }),
             ...(version ? { templateVersion: Number(version) } : {}),
+            ...(carryOver ? { carryOver } : {}),
           }),
         (g) => `${g.document.item.ref} : version ${g.version.version} générée${g.report.missing.length ? ` — ${MOTS.valeursAbsentes(g.report.missing.length)}` : ''}`,
         (e) => {
@@ -133,6 +197,25 @@ export function GenerateDialog({ ctx, documentId, templateId, onClose, onDone }:
             <input id="documents-generate-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={500} />
           </FormField>
         )}
+        {template && (
+          <ReusePanel
+            modes={documentId ? ['none', 'previous'] : ['none', 'project']}
+            mode={reuseMode}
+            onMode={(m) => {
+              setReuseMode(m);
+              if (m !== 'project') setFromDocumentId(null);
+            }}
+            documents={sources.data ?? []}
+            fromDocumentId={fromDocumentId}
+            onSource={setFromDocumentId}
+            plan={activePlan}
+            loading={reuseMode !== 'none' && sourceId !== null && planQuery.loading}
+            error={reuseMode !== 'none' && sourceId !== null ? planQuery.error : null}
+            checked={checked}
+            onToggle={toggleLine}
+            hiddenCount={hiddenCount}
+          />
+        )}
         {!documentId && ordered.length > 0 && (
           <>
             {Object.keys(errors).length > 0 && (
@@ -147,6 +230,7 @@ export function GenerateDialog({ ctx, documentId, templateId, onClose, onDone }:
               onChange={(key: string, v: FieldValue) => setValues((cur) => ({ ...cur, [key]: v }))}
               referenceOptions={referenceOptions}
               idPrefix="documents-generate-f"
+              notes={reuseNotes}
             />
           </>
         )}
