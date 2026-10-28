@@ -17,7 +17,7 @@ import { checkTransition, transitionOptions } from '../../../core/domain/workflo
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import { notFound, requireRev } from './errors';
-import { rankForNewItem } from '../../../core/domain/rank';
+import { isValidRank, rankForNewItem } from '../../../core/domain/rank';
 
 interface ItemRow {
   id: string;
@@ -341,12 +341,15 @@ export class ItemService {
     to: string;
     comment?: string | undefined;
     derogation?: { reason: string } | undefined;
+    /** Place de la carte dans sa nouvelle colonne (D1A) ; absent : elle garde son rang. */
+    rank?: string | undefined;
     correlationId?: string | undefined;
   }): Item {
     return this.s.tx(() => {
       const current = this.get(params.id);
       requireRev(current.rev, params.rev);
       if (current.deletedAt) throw new PosError('IMMUTABLE', 'Cet élément est supprimé.');
+      if (params.rank !== undefined) this.assertRank(params.rank);
       const { project, def, type } = this.context(current.projectId, current.typeKey);
       this.s.projects.assertWritable(project);
       const workflow = findWorkflow(def, type.key);
@@ -378,10 +381,11 @@ export class ItemService {
         subject: { title: current.title, state: params.to, fields: current.fields },
       });
       this.s.db.run(
-        'UPDATE items SET state = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?',
+        'UPDATE items SET state = ?, updated_at = ?, updated_by = ?, rev = rev + 1, rank = COALESCE(?, rank) WHERE id = ?',
         params.to,
         this.s.now(),
         this.s.actor.name,
+        params.rank ?? null,
         current.id,
       );
       this.s.record({
@@ -396,6 +400,40 @@ export class ItemService {
       const updated = this.get(current.id);
       for (const hook of this.s.itemTransitionHooks.values()) hook(this.s, { item: updated, from: current.state, to: params.to });
       return updated;
+    });
+  }
+
+  private assertRank(rank: string): void {
+    if (!isValidRank(rank)) {
+      throw new PosError('VALIDATION', 'Le rang de la carte est invalide.', [{ path: 'rank', message: 'Le rang de la carte doit compter de 1 à 128 chiffres ou lettres non accentuées.' }]);
+    }
+  }
+
+  /**
+   * Change la place d'une carte (D1A, UC-16, UC-42) : un rangement, pas un contenu. Ni `rev`, ni `updated_at`, ni
+   * `updated_by` ne changent (une collègue qui déplace une carte ne fait pas échouer l'enregistrement d'une fiche ouverte
+   * ailleurs). Le rang vient de l'écran, en valeur absolue : le service ne le calcule jamais et ne relit pas les voisines,
+   * donc le rejeu est identique sur tous les postes. Rang identique : aucune écriture, aucun événement. L'événement ne porte
+   * pas la valeur du rang (ni dans `changes`, que le Journal imprime, ni dans `data`). Aucune opération de service ne
+   * déplace une carte : seul l'appel direct, jugé par le répartiteur, arrive ici.
+   */
+  reorder(params: { id: string; rank: string; correlationId?: string | undefined }): Item {
+    return this.s.tx(() => {
+      const current = this.get(params.id);
+      if (current.deletedAt) throw new PosError('IMMUTABLE', 'Cet élément est supprimé.');
+      this.assertRank(params.rank);
+      this.s.projects.assertWritable(this.s.projects.get(current.projectId));
+      if ((current.rank ?? '') === params.rank) return current;
+      this.s.db.run('UPDATE items SET rank = ? WHERE id = ?', params.rank, current.id);
+      this.s.record({
+        projectId: current.projectId,
+        entityKind: 'item',
+        entityId: current.id,
+        action: 'reordered',
+        data: { ref: current.ref },
+        correlationId: params.correlationId ?? null,
+      });
+      return this.get(current.id);
     });
   }
 

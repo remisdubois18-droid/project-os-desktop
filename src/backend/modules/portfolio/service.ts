@@ -47,6 +47,7 @@ const ACTION_LABELS: Record<string, string> = {
   created: 'Création',
   updated: 'Modification',
   transitioned: 'Changement de statut',
+  reordered: 'Changement de place',
   deleted: 'Suppression',
   restored: 'Restauration',
   accepted: 'Proposition acceptée',

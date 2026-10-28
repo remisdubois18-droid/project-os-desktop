@@ -108,6 +108,8 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   // `core/items.ts` : titre `trim` ; champs et phase comparés tels quels.
   'items.update': update(trim('title'), 'fields.*', 'phase'),
   'items.transition': update({ path: 'to', key: 'state' }),
+  // D1A : le rang d'une carte est un rangement, pas une saisie (ni conflit présenté ni valeur versée).
+  'items.reorder': none(),
   'items.delete': none(),
   'items.restore': none(),
   'links.create': create('kind'),
