@@ -377,6 +377,9 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
     equivalentTo: ['documents.generate', 'documents.importVersion', 'documents.syncExternal', 'documents.setArchived'],
   }),
   'documents.divergences': r('Lire les écarts d’un document', 'documents', item('documentId')),
+  // B3 : plan de reprise des valeurs d'un document. Cible = le document **écrit** (`documentId`, version précédente) puis
+  // le projet où l'on génère ; le document d'origine (`fromDocumentId`) est décidé par le service, jamais comme cible.
+  'documents.reusePlan': r('Lire le plan de reprise des valeurs d’un document', 'documents', { kind: 'firstOf', rules: [item('documentId'), project()] }),
   'documents.applyDivergence': w('Reporter un écart de document', 'documents', item('documentId')),
   // P4B : réglage propre au poste (hors espace) ; lecture ouverte à qui travaille dans l'espace, changement explicite.
   'documents.getFolder': r('Lire le dossier des documents de ce poste', 'documents', WS, { anyScope: true }),

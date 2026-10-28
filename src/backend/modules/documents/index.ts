@@ -294,6 +294,7 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
     'documents.search': (p) => d().search(p.projectId, p.query, p.includeArchived),
     'documents.setArchived': (p) => d().setArchived(p.documentId, p.archived),
     'documents.divergences': (p) => d().divergences(p.documentId, p.versionId),
+    'documents.reusePlan': (p) => d().reusePlan(p),
     'documents.applyDivergence': (p) => d().applyDivergence(p.documentId, p.versionId, p.key),
     // « Dossier des documents » de ce poste (P4B) : réglage hors espace (`app/settings.ts`), clé = identifiant d'espace.
     'documents.getFolder': () => folderState(ctx.requireSession().db),
@@ -403,6 +404,7 @@ export const documentsModule: BackendModule = {
       'documents.checkMethodVersion',
       'documents.previewTemplate',
       'documents.reviewTemplate',
+      'documents.reusePlan',
     ],
   },
   // Portées des tables (R-48, proposées par K au lot L0, transmises par LIV-20261006-1610-L). Modèles : tout l'espace ;
