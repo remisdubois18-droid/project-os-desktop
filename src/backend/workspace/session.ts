@@ -11,7 +11,7 @@
  */
 import { PosError } from '../../core/contracts/errors';
 import type { Actor, Change, ChangeNotice, EntityKind, Id, WorkspaceInfo } from '../../core/contracts/entities';
-import { newId } from '../../core/domain/ids';
+import { newId, UUID_PATTERN } from '../../core/domain/ids';
 import { PARAMS_WITHHELD } from '../../core/contracts/capture';
 import { currentCall, currentOperation, journalUnder, runAsServiceOperation, runOutsideCall, type ServiceOperation } from './call-context';
 import type { Db } from '../db/sqlite';
@@ -253,6 +253,10 @@ export class WorkspaceSession {
           operationId: op.id,
           imposed: r.imposedIds.length,
         });
+      }
+      // Un identifiant imposé n'a que la forme de ceux de l'application : il peut bâtir un chemin (SEC-REPLAY-NOYAU).
+      if (!UUID_PATTERN.test(id)) {
+        throw new PosError('VALIDATION', 'Identifiant reçu invalide : rien n’a été appliqué.', { operationId: op.id });
       }
       r.next += 1;
       op.createdIds.push(id);
