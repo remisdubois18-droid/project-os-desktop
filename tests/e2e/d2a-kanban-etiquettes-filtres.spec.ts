@@ -9,8 +9,9 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { join, resolve } from 'node:path';
 import { buildSync } from 'esbuild';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
-import { creerCompte, ensureTestVault, launch, passerEnEquipe, prendreCompte, sandbox, shot, type Sandbox } from './app';
-import { applyHostedDisplay, dragCardToColumn } from './helpers/kanban';
+import { creerCompte, ensureTestVault, isoToday, launch, passerEnEquipe, prendreCompte, sandbox, shot, type Sandbox } from './app';
+import { applyHostedDisplay, dragCardToColumn, dragCardToPosition } from './helpers/kanban';
+import { existsSync, readFileSync } from 'node:fs';
 
 /** Appelle l'API du noyau comme l'écran (pont du processus de rendu). */
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
@@ -26,7 +27,7 @@ async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
 }
 
 /** Espace + projet + `count` actions « Carte 1 »… ; ouvre l'onglet Kanban. `method` : libellé de la méthode à choisir. */
-async function setup(s: Sandbox, projectName: string, count: number, method: RegExp = /Méthode simple/, typeKey = 'action') {
+async function setup(s: Sandbox, projectName: string, count: number, method: RegExp = /Méthode simple/, typeKey = 'action', prepare?: (page: Page) => Promise<void>) {
   const { app, page } = await launch(s);
   await applyHostedDisplay(app);
   await page.getByLabel('Nom de l’espace').fill('Étiquettes');
@@ -34,6 +35,7 @@ async function setup(s: Sandbox, projectName: string, count: number, method: Reg
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   // Panneau de premier lancement (UI-08) : écarté pour garder la géométrie du glisser-déposer aux coordonnées.
   await page.getByTestId('menu-model-choice').getByRole('button', { name: 'Décider plus tard' }).click();
+  if (prepare) await prepare(page);
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: method }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
@@ -42,7 +44,7 @@ async function setup(s: Sandbox, projectName: string, count: number, method: Reg
   const projects = await api<{ id: string; name: string }[]>(page, 'projects.list', {});
   const projectId = projects.find((p) => p.name === projectName)!.id;
   for (let n = 1; n <= count; n++) await api(page, 'items.create', { projectId, typeKey, title: `Carte ${n}` });
-  await page.getByRole('tab', { name: 'Kanban' }).click();
+  await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
   await expect(page.locator('.kanban-card')).toHaveCount(count);
   return { app, page, projectId };
 }
@@ -52,7 +54,7 @@ async function reopen(app: ElectronApplication, s: Sandbox, projectName: string)
   const next = await launch(s);
   await applyHostedDisplay(next.app);
   await next.page.getByRole('button', { name: projectName }).first().click();
-  await next.page.getByRole('tab', { name: 'Kanban' }).click();
+  await next.page.getByRole('tab', { name: 'Kanban', exact: true }).click();
   return next;
 }
 
@@ -265,6 +267,316 @@ test('étiquettes : glisser une carte étiquetée, ajout rapide inchangé, proje
   await createLabel(dlg, ref, 'Idée', 'Violet');
   await expect(chips(page, ref)).toHaveText(['Idée']);
   await expect(chips(page, ref).first()).toHaveAttribute('data-label-color', 'violet');
+  await app.close();
+});
+
+/* ----------------------------------------------------------------------------------------------- Filtres (étape 5) */
+
+const shownRefs = (page: Page, state = 'a_faire') => page.locator(`.kanban-col[data-state="${state}"] .kanban-card .ref`).allTextContents();
+const allShown = (page: Page) => page.locator('.kanban-card .ref').allTextContents();
+const filterOpen = async (page: Page) => {
+  await page.getByTestId('kanban-filter-open').click();
+  const dlg = page.getByRole('dialog', { name: 'Filtrer les cartes' });
+  await expect(dlg).toBeVisible();
+  return dlg;
+};
+const filterClose = async (page: Page) => {
+  await page.getByRole('dialog', { name: 'Filtrer les cartes' }).locator('.modal-footer').getByRole('button', { name: 'Fermer' }).click();
+  await expect(page.getByRole('dialog', { name: 'Filtrer les cartes' })).toBeHidden();
+};
+const banner = (page: Page) => page.getByTestId('kanban-filter-banner');
+const addDays = (iso: string, n: number) => {
+  const [y, m, d] = iso.split('-').map(Number) as [number, number, number];
+  const t = new Date(Date.UTC(y, m - 1, d + n));
+  return `${t.getUTCFullYear()}-${String(t.getUTCMonth() + 1).padStart(2, '0')}-${String(t.getUTCDate()).padStart(2, '0')}`;
+};
+const eventsOf = async (page: Page, projectId: string, action?: string) => (await api<{ action: string }[]>(page, 'history.list', { projectId, limit: 500 })).filter((e) => !action || e.action === action).length;
+
+test('filtres : étiquette, personne, texte, échéance, combinaison, effacer ; local à l’écran, aucune écriture ; export de la vue non filtré', async () => {
+  test.setTimeout(240_000);
+  const s = sandbox();
+  const { app, page, projectId } = await setup(s, 'Projet filtres', 0);
+  const today = isoToday();
+  const make = (title: string, fields: Record<string, string>) => api<{ id: string; ref: string }>(page, 'items.create', { projectId, typeKey: 'action', title, fields });
+  const a1 = await make('Préparer la réunion', { responsable: 'Marie', echeance: addDays(today, -10) });
+  const a2 = await make('Écrire le rapport', { responsable: 'Paul', echeance: today });
+  const a3 = await make('Relire', { responsable: 'Marie', echeance: addDays(today, 14) });
+  await make('Archiver', {});
+  await make('Clôturer le budget', { responsable: 'Marie', echeance: today });
+  const lab = async (name: string, color: string) => (await api<{ labels: { id: string; name: string }[] }>(page, 'label.create', { projectId, name, color })).labels.find((l) => l.name === name)!.id;
+  const urgent = await lab('Urgent', 'rouge');
+  const client = await lab('Client', 'bleu');
+  for (const [item, id] of [[a1, urgent], [a2, client], [a3, urgent], [a3, client]] as const) await api(page, 'label.attach', { itemId: item.id, labelId: id });
+  await expect(page.locator('.kanban-card')).toHaveCount(5);
+  await expect.poll(() => chipTexts(page, 'A-3')).toEqual(['Client', 'Urgent']);
+  const eventsBefore = await eventsOf(page, projectId);
+  await expect(banner(page)).toHaveCount(0);
+
+  // 1. Par étiquette : bandeau et compte exacts, colonnes vides gardées, en-tête « 2 sur 5 ».
+  let dlg = await filterOpen(page);
+  await expect(dlg).toContainText('Le filtre ne change aucune donnée : il cache seulement des cartes sur cet écran.');
+  await dlg.locator('[data-label-id]').first().check(); // « Client » (ordre d'affichage)
+  await dlg.getByTestId('kanban-filter-labels').locator('label', { hasText: 'Urgent' }).getByRole('checkbox').check();
+  await filterClose(page);
+  expect(await allShown(page)).toEqual(['A-1', 'A-2', 'A-3']);
+  await expect(banner(page)).toContainText('2 cartes masquées par le filtre');
+  await expect(page.locator('.kanban-col')).toHaveCount(5);
+  await expect(page.locator('.kanban-col[data-state="a_faire"] .kanban-col-header .count')).toHaveText('3 sur 5');
+  await expect(page.locator('.kanban-col[data-state="en_cours"] .kanban-col-header .count')).toHaveText('0');
+  await shot(page, 'd2a-filtre-bandeau-actif');
+  // Un seul critère à la fois : « Urgent » seule.
+  dlg = await filterOpen(page);
+  await dlg.locator('[data-label-id]').first().uncheck();
+  await shot(page, 'd2a-filtre-fenetre');
+  await filterClose(page);
+  expect(await allShown(page)).toEqual(['A-1', 'A-3']);
+  await expect(banner(page)).toContainText('3 cartes masquées par le filtre');
+
+  // 2. Combinaison : étiquette Urgent ET personne Marie (ET entre critères) ; puis OU dans un critère (Marie ou Paul).
+  dlg = await filterOpen(page);
+  await dlg.getByTestId('kanban-filter-people').locator('label', { hasText: 'Marie' }).getByRole('checkbox').check();
+  await filterClose(page);
+  expect(await allShown(page)).toEqual(['A-1', 'A-3']);
+  dlg = await filterOpen(page);
+  await dlg.getByTestId('kanban-filter-people').locator('label', { hasText: 'Marie' }).getByRole('checkbox').uncheck();
+  await dlg.getByTestId('kanban-filter-people').locator('label', { hasText: 'Paul' }).getByRole('checkbox').check();
+  await filterClose(page);
+  // Urgent ET Paul : aucune carte (A-2 est de Paul mais « Client » seulement).
+  expect(await allShown(page)).toEqual([]);
+  await expect(banner(page)).toContainText('5 cartes masquées par le filtre');
+  dlg = await filterOpen(page);
+  await dlg.getByTestId('kanban-filter-labels').locator('label', { hasText: 'Urgent' }).getByRole('checkbox').uncheck();
+  await dlg.getByTestId('kanban-filter-people').locator('label', { hasText: 'Marie' }).getByRole('checkbox').check();
+  await filterClose(page);
+  expect(await allShown(page)).toEqual(['A-1', 'A-2', 'A-3', 'A-5']);
+  // Personne : « Sans responsable » seul.
+  dlg = await filterOpen(page);
+  for (const name of ['Marie', 'Paul']) await dlg.getByTestId('kanban-filter-people').locator('label', { hasText: name }).getByRole('checkbox').uncheck();
+  await dlg.getByTestId('kanban-filter-no-person').check();
+  await filterClose(page);
+  expect(await allShown(page)).toEqual(['A-4']);
+  // Étiquette : « Sans étiquette ».
+  dlg = await filterOpen(page);
+  await dlg.getByTestId('kanban-filter-no-person').uncheck();
+  await dlg.getByTestId('kanban-filter-no-label').check();
+  await filterClose(page);
+  expect(await allShown(page)).toEqual(['A-4', 'A-5']);
+  await page.getByTestId('kanban-filter-clear').click();
+  await expect(banner(page)).toHaveCount(0);
+  expect(await allShown(page)).toEqual(['A-1', 'A-2', 'A-3', 'A-4', 'A-5']);
+
+  // 3. Texte : titre ou référence, sans casse ni accents.
+  dlg = await filterOpen(page);
+  await dlg.locator('#kanban-filter-text').fill('reunion');
+  expect(await allShown(page)).toEqual(['A-1']);
+  await dlg.locator('#kanban-filter-text').fill('ÉCRIRE');
+  expect(await allShown(page)).toEqual(['A-2']);
+  await dlg.locator('#kanban-filter-text').fill('a-4');
+  expect(await allShown(page)).toEqual(['A-4']);
+  await dlg.locator('#kanban-filter-text').fill('introuvable');
+  expect(await allShown(page)).toEqual([]);
+  await expect(banner(page)).toContainText('5 cartes masquées par le filtre');
+  await dlg.getByTestId('kanban-filter-clear-all').click();
+  await expect(banner(page)).toHaveCount(0);
+  expect(await allShown(page)).toHaveLength(5);
+
+  // 4. Échéance : « En retard » = les cartes marquées « En retard » ; « Cette semaine » (lundi au dimanche, quelle que soit l'étape).
+  await dlg.getByTestId('kanban-filter-overdue').check();
+  expect(await allShown(page)).toEqual(['A-1']);
+  await expect(card(page, 'A-1').locator('.overdue-tag')).toBeVisible();
+  await dlg.getByTestId('kanban-filter-overdue').uncheck();
+  await dlg.getByTestId('kanban-filter-week').check();
+  expect(await allShown(page)).toEqual(['A-2', 'A-5']);
+  await expect(dlg).toContainText('Du lundi au dimanche de la semaine en cours.');
+  await dlg.getByTestId('kanban-filter-overdue').check();
+  expect(await allShown(page)).toEqual(['A-1', 'A-2', 'A-5']);
+  await dlg.getByTestId('kanban-filter-clear-all').click();
+  await filterClose(page);
+
+  // 5. Local : aucune écriture, aucun événement ; il survit à l'ouverture d'une fiche et se perd en quittant le tableau et à la relance.
+  dlg = await filterOpen(page);
+  await dlg.locator('#kanban-filter-text').fill('rapport');
+  await filterClose(page);
+  expect(await allShown(page)).toEqual(['A-2']);
+  expect(await eventsOf(page, projectId)).toBe(eventsBefore);
+  await card(page, 'A-2').locator('.kanban-card-open').click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeHidden();
+  expect(await allShown(page)).toEqual(['A-2']);
+  await expect(banner(page)).toContainText('4 cartes masquées par le filtre');
+  // Export de la vue avec un filtre actif : le fichier contient toutes les cartes du tableau, le filtre n'y change rien.
+  const csv = join(s.root, 'kanban.csv');
+  await app.evaluate(({ dialog }, p) => {
+    (dialog as unknown as Record<string, unknown>).showSaveDialog = async () => ({ canceled: false, filePath: p });
+  }, csv);
+  await page.locator('[data-view-export="kanban"]').click();
+  const exportDialog = page.getByRole('dialog', { name: /Exporter la vue/ });
+  await exportDialog.getByLabel('Format').selectOption('csv');
+  await exportDialog.getByRole('button', { name: 'Choisir l’emplacement et exporter' }).click();
+  await expect(exportDialog).toBeHidden();
+  expect(existsSync(csv)).toBe(true);
+  const exported = readFileSync(csv, 'utf8');
+  for (const title of ['Préparer la réunion', 'Écrire le rapport', 'Relire', 'Archiver', 'Clôturer le budget']) expect(exported).toContain(title);
+  // Quitter le tableau : le filtre est perdu.
+  await page.getByRole('tab', { name: 'Calendrier', exact: true }).click();
+  await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  expect(await allShown(page)).toHaveLength(5);
+  await expect(banner(page)).toHaveCount(0);
+  // Un filtre actif puis une relance complète : plus de filtre.
+  dlg = await filterOpen(page);
+  await dlg.locator('#kanban-filter-text').fill('rapport');
+  await filterClose(page);
+  expect(await allShown(page)).toEqual(['A-2']);
+  const next = await reopen(app, s, 'Projet filtres');
+  await expect(next.page.locator('.kanban-card')).toHaveCount(5);
+  await expect(banner(next.page)).toHaveCount(0);
+  await next.app.close();
+});
+
+test('filtre et dépôt : une carte déposée entre deux cartes affichées reste juste après la précédente ; dépôt en tête, en bas, dans une colonne toute masquée, à sa place ; Alt + flèches', async () => {
+  test.setTimeout(240_000);
+  const s = sandbox();
+  const { app, page, projectId } = await setup(s, 'Projet dépôt', 8);
+  const items = await api<{ id: string; ref: string }[]>(page, 'items.list', { projectId });
+  const id = (ref: string) => items.find((i) => i.ref === ref)!.id;
+  const visible = (await api<{ labels: { id: string }[] }>(page, 'label.create', { projectId, name: 'Visible', color: 'vert' })).labels[0]!.id;
+  // Huit cartes en « À faire » ; A-1, A-4, A-6 et A-7 portent « Visible », les quatre autres seront masquées par le filtre.
+  for (const ref of ['A-1', 'A-4', 'A-6', 'A-7']) await api(page, 'label.attach', { itemId: id(ref), labelId: visible });
+  const a9 = await api<{ id: string; rev: number }>(page, 'items.create', { projectId, typeKey: 'action', title: 'Carte 9' });
+  await api(page, 'label.attach', { itemId: a9.id, labelId: visible });
+  await api(page, 'items.transition', { id: a9.id, rev: a9.rev, to: 'en_cours' });
+  await expect(page.locator('.kanban-card')).toHaveCount(9);
+  await expect.poll(() => chipTexts(page, 'A-7')).toEqual(['Visible']);
+
+  const dlg = await filterOpen(page);
+  await dlg.getByTestId('kanban-filter-labels').locator('label', { hasText: 'Visible' }).getByRole('checkbox').check();
+  await filterClose(page);
+  expect(await shownRefs(page)).toEqual(['A-1', 'A-4', 'A-6', 'A-7']);
+  await expect(banner(page)).toContainText('4 cartes masquées par le filtre');
+  await expect(page.locator('.kanban-col[data-state="a_faire"] .kanban-col-header .count')).toHaveText('4 sur 8');
+
+  /** Efface le filtre, relève l'ordre de toute la colonne, puis remet le filtre. */
+  const orderCleared = async () => {
+    await page.getByTestId('kanban-filter-clear').click();
+    const order = await shownRefs(page);
+    const again = await filterOpen(page);
+    await again.getByTestId('kanban-filter-labels').locator('label', { hasText: 'Visible' }).getByRole('checkbox').check();
+    await filterClose(page);
+    return order;
+  };
+
+  // Déposer A-6 entre A-1 et A-4 (deux cartes masquées entre elles) : juste après la carte affichée qui précède, avant les masquées.
+  await dragCardToPosition(page, 'A-6', { state: 'a_faire', before: 'A-4' });
+  await expect.poll(() => shownRefs(page)).toEqual(['A-1', 'A-6', 'A-4', 'A-7']);
+  await expect(page.getByTestId('kanban-live')).toHaveText('A-6 est maintenant en position 2 sur 4 dans « À faire ».');
+  expect(await orderCleared()).toEqual(['A-1', 'A-6', 'A-2', 'A-3', 'A-4', 'A-5', 'A-7', 'A-8']);
+
+  // Dépôt en tête : avant la première carte affichée, donc en tête de la colonne entière
+  // (la première carte d'une colonne se vise en haut de la colonne : `dragCardToColumn` lâche au-dessus du milieu de la première carte).
+  await dragCardToColumn(page, 'A-7', 'a_faire');
+  await expect.poll(() => shownRefs(page)).toEqual(['A-7', 'A-1', 'A-6', 'A-4']);
+  expect(await orderCleared()).toEqual(['A-7', 'A-1', 'A-6', 'A-2', 'A-3', 'A-4', 'A-5', 'A-8']);
+
+  // Dépôt en bas : après la dernière carte affichée, en bas de la colonne entière ; les masquées gardent leur ordre.
+  await dragCardToPosition(page, 'A-1', { state: 'a_faire', bottom: true });
+  await expect.poll(() => shownRefs(page)).toEqual(['A-7', 'A-6', 'A-4', 'A-1']);
+  expect(await orderCleared()).toEqual(['A-7', 'A-6', 'A-2', 'A-3', 'A-4', 'A-5', 'A-8', 'A-1']);
+
+  // Dépôt « à sa place affichée » : aucune écriture (aucun événement de changement de place).
+  const reorders = await eventsOf(page, projectId, 'items.reordered');
+  const before = await eventsOf(page, projectId);
+  await dragCardToPosition(page, 'A-6', { state: 'a_faire', before: 'A-4' });
+  await page.waitForTimeout(500);
+  expect(await eventsOf(page, projectId, 'items.reordered')).toBe(reorders);
+  expect(await eventsOf(page, projectId)).toBe(before);
+  expect(await shownRefs(page)).toEqual(['A-7', 'A-6', 'A-4', 'A-1']);
+
+  // Alt + ↑ / ↓ enjambent les cartes masquées ; les annonces comptent les cartes affichées.
+  const live = page.getByTestId('kanban-live');
+  await card(page, 'A-4').locator('.kanban-card-open').focus();
+  await page.keyboard.press('Alt+ArrowUp');
+  await expect(live).toHaveText('A-4 est maintenant en position 2 sur 4 dans « À faire ».');
+  await expect.poll(() => shownRefs(page)).toEqual(['A-7', 'A-4', 'A-6', 'A-1']);
+  await expect(card(page, 'A-4').locator('.kanban-card-open')).toBeFocused();
+  await page.keyboard.press('Alt+ArrowDown');
+  await expect.poll(() => shownRefs(page)).toEqual(['A-7', 'A-6', 'A-4', 'A-1']);
+  // Alt + → : colonne affichée voisine, en bas de la colonne entière.
+  await page.keyboard.press('Alt+ArrowRight');
+  await expect(page.locator('.kanban-col[data-state="en_cours"] .kanban-card[data-item-ref="A-4"]')).toBeVisible();
+  await expect.poll(() => shownRefs(page, 'en_cours')).toEqual(['A-9', 'A-4']);
+  await expect(live).toHaveText('A-4 est maintenant en position 2 sur 2 dans « En cours ».');
+  await expect(card(page, 'A-4').locator('.kanban-card-open')).toBeFocused();
+
+  // Dépôt dans une colonne dont toutes les cartes sont masquées (elle n'est pas vide) : la carte arrive en bas de la colonne entière.
+  for (const title of ['Masquée 1', 'Masquée 2']) {
+    const made = await api<{ id: string; rev: number }>(page, 'items.create', { projectId, typeKey: 'action', title });
+    await api(page, 'items.transition', { id: made.id, rev: made.rev, to: 'bloquee' });
+  }
+  await expect(page.locator('.kanban-col[data-state="bloquee"] .kanban-col-header .count')).toHaveText('0 sur 2');
+  await expect(page.locator('.kanban-col[data-state="bloquee"] .kanban-card')).toHaveCount(0);
+  await dragCardToColumn(page, 'A-6', 'bloquee');
+  await expect.poll(() => shownRefs(page, 'bloquee')).toEqual(['A-6']);
+  await expect(page.locator('.kanban-col[data-state="bloquee"] .kanban-col-header .count')).toHaveText('1 sur 3');
+  await page.getByTestId('kanban-filter-clear').click();
+  expect(await shownRefs(page, 'bloquee')).toEqual(['A-10', 'A-11', 'A-6']);
+  await app.close();
+});
+
+test('filtre : une pose qui fait sortir la carte du filtre, ajout rapide masqué, deux tableaux d’un même projet', async () => {
+  test.setTimeout(240_000);
+  const s = sandbox();
+  const prepare = async (pg: Page) => {
+    const draft = await api<{ key: string; version: string; definition: { views: unknown[]; name: string } }>(pg, 'methods.createDraft', { from: { key: 'builtin.simple', version: '1.3.0' }, key: 'essai.deux', name: 'Méthode à deux tableaux' });
+    const def = structuredClone(draft.definition);
+    def.views.push({ key: 'kanban2', label: 'Kanban bis', kind: 'kanban', typeKeys: ['action'] });
+    await api(pg, 'methods.updateDraft', { key: draft.key, version: draft.version, definition: def });
+    await api(pg, 'methods.publish', { key: draft.key, version: draft.version });
+  };
+  const { app, page, projectId } = await setup(s, 'Projet deux tableaux', 3, /Méthode à deux tableaux/, 'action', prepare);
+  const urgent = (await api<{ labels: { id: string }[] }>(page, 'label.create', { projectId, name: 'Urgent', color: 'rouge' })).labels[0]!.id;
+  const items = await api<{ id: string; ref: string }[]>(page, 'items.list', { projectId });
+  await api(page, 'label.attach', { itemId: items.find((i) => i.ref === 'A-1')!.id, labelId: urgent });
+  await expect.poll(() => chipTexts(page, 'A-1')).toEqual(['Urgent']);
+
+  // « Sans étiquette » : la pose d'une étiquette fait sortir la carte du filtre, et l'annonce le dit.
+  let dlg = await filterOpen(page);
+  await dlg.getByTestId('kanban-filter-no-label').check();
+  await filterClose(page);
+  expect(await allShown(page)).toEqual(['A-2', 'A-3']);
+  await expect(banner(page)).toContainText('1 carte masquée par le filtre');
+  dlg = await openLabels(page, 'A-2');
+  await dlg.locator('[data-label-row="Urgent"] input[type="checkbox"]').check();
+  await expect.poll(() => allShown(page)).toEqual(['A-3']);
+  await expect(page.getByTestId('kanban-live')).toContainText('A-2 n’est plus affichée : elle ne correspond plus au filtre.');
+  await expect(banner(page)).toContainText('2 cartes masquées par le filtre');
+  await dlg.locator('.modal-footer').getByRole('button', { name: 'Fermer' }).click();
+  await expect(dlg).toBeHidden();
+  await page.getByTestId('kanban-filter-clear').click();
+
+  // Ajout rapide avec un filtre qui masque la carte créée : le message le dit, et le bandeau compte une carte de plus.
+  dlg = await filterOpen(page);
+  await dlg.locator('#kanban-filter-text').fill('Carte');
+  await filterClose(page);
+  await expect(banner(page)).toContainText('Le filtre est actif : aucune carte n’est masquée');
+  await page.locator('.kanban-col[data-state="a_faire"]').getByRole('button', { name: '+ Ajouter une carte' }).click();
+  await page.getByLabel('Titre de la carte').fill('Autre sujet');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('kanban-live')).toHaveText('A-4 a été ajoutée, mais le filtre la masque.');
+  await expect(banner(page)).toContainText('1 carte masquée par le filtre');
+  expect(await allShown(page)).toEqual(['A-1', 'A-2', 'A-3']);
+
+  // Deux tableaux d'un même projet : le filtre de l'un n'apparaît pas dans l'autre, et se remet à zéro au changement de tableau.
+  await page.getByRole('tab', { name: 'Kanban bis' }).click();
+  await expect(page.locator('.kanban-card')).toHaveCount(4);
+  await expect(banner(page)).toHaveCount(0);
+  dlg = await filterOpen(page);
+  await dlg.locator('#kanban-filter-text').fill('Autre');
+  await filterClose(page);
+  expect(await allShown(page)).toEqual(['A-4']);
+  await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await expect(page.locator('.kanban-card')).toHaveCount(4);
+  await expect(banner(page)).toHaveCount(0);
   await app.close();
 });
 

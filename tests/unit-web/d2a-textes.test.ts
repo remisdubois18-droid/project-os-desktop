@@ -5,6 +5,7 @@
  * balaie pas ces nouveaux fichiers : la garde réelle est cet essai.
  */
 import { describe, expect, it } from 'vitest';
+import * as F from '../../src/renderer/features/projects/views/kanban-filter-messages';
 import * as L from '../../src/renderer/features/projects/views/kanban-labels-messages';
 
 const INTERNAL = ['workflows?', 'transitions?', 'rangs?', 'revs?', 'clés?', 'identifiants?', 'builtin', 'wip', 'tags?', 'badges?', 'labels?'];
@@ -80,6 +81,42 @@ describe('étiquettes : textes de l’écran', () => {
   it('aucune copie locale de `plural` dans le fichier de messages', async () => {
     const nodeFs = 'node:fs';
     const src = ((await import(nodeFs)) as { readFileSync(u: URL, e: string): string }).readFileSync(new URL('../../src/renderer/features/projects/views/kanban-labels-messages.ts', import.meta.url), 'utf8');
+    expect(src).not.toMatch(/(const|function)\s+plural\b/);
+    expect(src).toMatch(/from '\.\.\/\.\.\/\.\.\/components\/text'/);
+  });
+});
+
+describe('filtre : textes de l’écran', () => {
+  const samples = {
+    hiddenByFilter: [[0], [1], [4]],
+    columnCount: [[2, 5]],
+    filterSummary: [[{ text: 'rapport', labels: ['Urgent', 'Client'], people: ['Marie'], noLabel: true, noPerson: true, overdue: true, thisWeek: true }]],
+    addedButHidden: [['A-7']],
+    leftTheFilter: [['A-3']],
+  };
+  it('aucun mot interne, aucun « (s) », aucune forme d’identifiant', () => {
+    const all = phrases(F as unknown as Record<string, unknown>, samples);
+    expect(all.length).toBeGreaterThan(12);
+    for (const p of all) expect(bad(p), p).toBe(false);
+  });
+  it('phrases exactes de la fiche', () => {
+    expect(F.FILTER_BUTTON).toBe('Filtrer');
+    expect(F.FILTER_TITLE).toBe('Filtrer les cartes');
+    expect(F.FILTER_NOTE).toBe('Le filtre ne change aucune donnée : il cache seulement des cartes sur cet écran.');
+    expect(F.FILTER_TEXT).toBe('Texte (titre ou référence)');
+    expect(F.FILTER_NO_LABEL).toBe('Sans étiquette');
+    expect(F.FILTER_NO_PERSON).toBe('Sans responsable');
+    expect(F.FILTER_CLEAR_ALL).toBe('Effacer le filtre');
+    expect(F.BANNER_CLEAR).toBe('Effacer');
+    expect(F.hiddenByFilter(4)).toBe('4 cartes masquées par le filtre');
+    expect(F.hiddenByFilter(1)).toBe('1 carte masquée par le filtre');
+    expect(F.hiddenByFilter(0)).toBe('Le filtre est actif : aucune carte n’est masquée');
+    expect(F.columnCount(2, 5)).toBe('2 sur 5');
+    expect(F.addedButHidden('A-7')).toBe('A-7 a été ajoutée, mais le filtre la masque.');
+  });
+  it('aucune copie locale de `plural` dans le fichier de messages', async () => {
+    const nodeFs = 'node:fs';
+    const src = ((await import(nodeFs)) as { readFileSync(u: URL, e: string): string }).readFileSync(new URL('../../src/renderer/features/projects/views/kanban-filter-messages.ts', import.meta.url), 'utf8');
     expect(src).not.toMatch(/(const|function)\s+plural\b/);
     expect(src).toMatch(/from '\.\.\/\.\.\/\.\.\/components\/text'/);
   });
