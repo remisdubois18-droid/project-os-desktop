@@ -35,6 +35,13 @@ import { fieldValuesSchema, idSchema, jsonDocumentSchema, METHOD_DEFINITION_MAX_
 const methodRef = z.strictObject({ key: z.string().min(1).max(120), version: z.string().min(1).max(32) });
 const shortText = (max: number) => z.string().trim().max(max);
 
+/** Rang d'une carte (D1A) : 1 à 128 chiffres ou lettres non accentuées (`src/core/domain/rank.ts`) ; le service ne le calcule jamais. */
+const rankSchema = z
+  .string()
+  .min(1, 'Le rang de la carte est vide.')
+  .max(128, 'Le rang de la carte est trop long (128 signes au plus).')
+  .regex(/^[0-9A-Za-z]+$/, 'Le rang de la carte ne contient que des chiffres et des lettres non accentuées.');
+
 /** Définition de méthode transmise à l'API : document JSON borné (SEC-D-7) ; la forme est jugée en aval. */
 const methodDefinition = jsonDocumentSchema(METHOD_DEFINITION_MAX_BYTES);
 /** Clé déclarée dans une méthode — type d'objet, état ou phase (SEC-D-7) : marge des clés de champs (`FIELD_KEY_MAX`). */
@@ -298,7 +305,11 @@ export const coreParams = {
     comment: shortText(2000).optional(),
     /** Dérogation justifiée à des conditions non remplies (transition déclarée `derogable`). */
     derogation: z.strictObject({ reason: shortText(2000).min(1) }).optional(),
+    /** Place de la carte dans sa nouvelle colonne (D1A) ; absent : elle garde son rang. */
+    rank: rankSchema.optional(),
   }),
+  /** Change la place d'une carte sans toucher à son contenu (D1A) : ni `rev`, ni dates, ni auteur ; rang identique : rien d'écrit. */
+  'items.reorder': z.strictObject({ id: idSchema, rank: rankSchema }),
   'items.delete': z.strictObject({ id: idSchema, rev: revSchema }),
   'items.restore': z.strictObject({ id: idSchema, rev: revSchema }),
 
@@ -424,6 +435,7 @@ export interface CoreResults {
   'items.update': Item;
   'items.availableTransitions': TransitionOption[];
   'items.transition': Item;
+  'items.reorder': Item;
   'items.delete': Item;
   'items.restore': Item;
   /** `toEnd` (additif, lot L5) : extrémité de remplacement servie quand l'objet cible est absent de la copie détenue. */
