@@ -261,7 +261,7 @@ export function ItemEditor({
       .then((links) => links.filter((l) => l.toId === item.id).length)
       .catch(() => 0);
     const warning = incoming > 0 ? `\n\nAttention : ${plural(incoming, 'élément en dépend', 'éléments en dépendent')} ; la dépendance sera signalée en conflit.` : '';
-    if (!window.confirm(`Supprimer ${item.ref} « ${item.title} » ? L’élément restera visible dans l’historique.${warning}`)) return;
+    if (!window.confirm(`Supprimer ${item.ref} « ${item.title} » ? Vous pourrez le restaurer depuis l’onglet « Éléments supprimés » du projet.${warning}`)) return;
     try {
       await call('items.delete', { id: item.id, rev: item.rev });
       toast.success(`Suppression enregistrée : ${item.ref}`);

@@ -9,7 +9,7 @@ export const ACTION_LABELS: Record<string, string> = {
   updated: 'Modification',
   transitioned: 'Changement d’état',
   deleted: 'Suppression',
-  restored: 'Rétablissement',
+  restored: 'Restauration',
   accepted: 'Proposition acceptée',
   policy_applied: 'Proposition appliquée par une politique',
   rejected: 'Proposition rejetée',
