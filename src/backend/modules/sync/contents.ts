@@ -590,7 +590,7 @@ export class ManagedFiles {
    * statut de la réponse est rendu à l'appelant, qui code l'erreur (`NOT_FOUND` sur 404/410 ; le corps est vide
    * avec `sink`, le statut fait foi).
    */
-  fetchToStore(ref: FileRef, projectId: ContentScope): Promise<{ res: ContentResponse; staged: boolean }> {
+  fetchToStore(ref: FileRef, projectId: ContentScope): Promise<{ res: ContentResponse; staged: boolean; sizeMismatch: boolean }> {
     return this.getToStore(ref, projectId);
   }
 
@@ -601,7 +601,7 @@ export class ManagedFiles {
    * ou taille fausse, erreur, délai dépassé ou abandon : le temporaire est retiré, rien n'est rangé, le
    * descripteur est toujours fermé.
    */
-  private async getToStore(ref: FileRef, projectId: ContentScope): Promise<{ res: ContentResponse; staged: boolean }> {
+  private async getToStore(ref: FileRef, projectId: ContentScope): Promise<{ res: ContentResponse; staged: boolean; sizeMismatch: boolean }> {
     const tmp = join(tmpdir(), `pos-managed-${newId()}`);
     const fd = openSync(tmp, 'w');
     const hash = createHash('sha256');
@@ -613,11 +613,16 @@ export class ManagedFiles {
         writeSync(fd, chunk);
       });
       let staged = false;
-      if (res.status === 200 && received === ref.size && hash.digest('hex') === ref.sha256) {
-        const s = await this.files.stage(tmp, { maxBytes: CONTENT_MAX_BYTES });
-        staged = s.sha256 === ref.sha256 && s.size === ref.size;
+      let sizeMismatch = false;
+      if (res.status === 200 && hash.digest('hex') === ref.sha256) {
+        if (received === ref.size) {
+          const s = await this.files.stage(tmp, { maxBytes: CONTENT_MAX_BYTES });
+          staged = s.sha256 === ref.sha256 && s.size === ref.size;
+        } else {
+          sizeMismatch = true;
+        }
       }
-      return { res, staged };
+      return { res, staged, sizeMismatch };
     } finally {
       try {
         closeSync(fd);
@@ -777,7 +782,8 @@ export class ManagedFiles {
    * Références de fichier d'une opération reçue : toutes présentes au magasin avant le rejeu, reçues par `GET`
    * sinon (empreinte et taille vérifiées). `false` : l'opération attend — le tirage s'arrête sur elle, ordre
    * gardé ; jamais un rejeu sans le contenu qu'elle annonce. **Exception (L4.7b)** : `404` `unknown_content` ou
-   * `410` au point — contenu définitivement absent → la référence ne retient pas (`filesMissing`, présenté) :
+   * `410` au point — contenu définitivement absent, ou servi (`200`) à l'empreinte de la référence mais d'une autre taille
+   * (jamais rangé) → la référence ne retient pas (`filesMissing`, présenté) :
    * le rejeu tolérant écrit la ligne sans le fichier, la passe `receive` le pose s'il arrive plus tard.
    */
   async ensureForOp(params: unknown, cycle: ContentCycle, method?: string): Promise<boolean> {
@@ -789,12 +795,15 @@ export class ManagedFiles {
       let missing = false;
       if (pid !== null && !cycle.tokenRefused) {
         try {
-          const { res, staged } = await this.getToStore(ref, pid);
+          const { res, staged, sizeMismatch } = await this.getToStore(ref, pid);
           if (refused(res.status)) cycle.tokenRefused = true;
           else if (res.status === 200 && staged) {
             got = true;
             cycle.filesReceived += 1;
-          } else if ((res.status === 404 && res.headers.get(POS_ERROR_HEADER) === 'unknown_content') || res.status === CONTENT_GONE_STATUS) {
+          } else if ((res.status === 404 && res.headers.get(POS_ERROR_HEADER) === 'unknown_content') || res.status === CONTENT_GONE_STATUS || sizeMismatch) {
+            // `sizeMismatch` : le point sert le contenu de cette empreinte, mais d'une autre taille que celle déclarée par la référence
+            // (opération forgée) ; il n'est jamais rangé (`getToStore`) et ne peut pas arriver : introuvable, jamais un arrêt définitif
+            // du tirage (CORR-AUDIT-47, point 3). Une empreinte qui diffère reste « en attente » (contenu altéré au point).
             missing = true;
             cycle.filesMissing.add(ref.sha256);
           }
