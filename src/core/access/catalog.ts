@@ -720,6 +720,19 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'board.removeColumn': w('Retirer une colonne d’un tableau libre', 'projects', project()),
   'board.setDisplay': w('Régler l’affichage d’une colonne de la méthode', 'projects', project()),
   'board.resetDisplay': w('Revenir aux colonnes de la méthode', 'projects', project()),
+  // Limite de cartes d'une colonne (D2a) : un réglage du projet, comme l'affichage des colonnes (Responsable de projet et administrateur).
+  'board.setLimit': w('Régler la limite de cartes d’une colonne', 'projects', project()),
+
+  /* ---------------------------------------------------------------- Étiquettes d'un projet (module `labels`, D2a) */
+  // Lire, créer et poser relèvent du groupe « Objets » (le Contributeur crée et pose sans quitter le tableau) ; renommer,
+  // recolorer et retirer changent le sens de toutes les cartes qui portent l'étiquette : groupe « Projets », comme les colonnes.
+  // `label.get` vise le projet entier (sans type ni objet) : un compte à lecture limitée est refusé, voulu.
+  'label.get': r('Lire les étiquettes d’un projet', 'items', project()),
+  'label.create': w('Créer une étiquette', 'items', project()),
+  'label.attach': w('Poser une étiquette sur une carte', 'items', item('itemId')),
+  'label.detach': w('Enlever une étiquette d’une carte', 'items', item('itemId')),
+  'label.update': w('Renommer ou recolorer une étiquette', 'projects', project()),
+  'label.remove': w('Retirer une étiquette du projet', 'projects', project()),
 
   /* ---------------------------------------------------------------- Comptes et droits */
   'access.status': always('État des droits et compte courant', 'access', ACCOUNT),

@@ -37,9 +37,17 @@ export interface KanbanQuickAddProps {
   readOnly: boolean;
   /** Pour l'essai de rendu statique : le champ est ouvert d'emblée. */
   defaultOpen?: boolean;
+  /** Rappel après la création de la carte : `placed` dit si elle est dans la colonne visée (le tableau dit si le filtre la masque, ou si la limite est atteinte). */
+  onCreated?: (item: Item, placed: boolean) => void;
+  /**
+   * Demande confirmation avant de créer la carte quand la colonne visée est déjà à sa limite (D2a) : rend `false` pour ne rien créer.
+   * Trois chemins y échappent (limites écrites) : type à champ obligatoire (fiche complète), colonne autre que la première (créée
+   * puis déplacée : la première colonne reçoit la carte le temps du geste), passage refusé (la carte reste dans la première colonne).
+   */
+  confirmBefore?: (title: string) => Promise<boolean>;
 }
 
-export function KanbanQuickAdd({ ctx, view, state, stateLabel, initial, initialLabel, stateShown, initialShown, place, readOnly, defaultOpen = false }: KanbanQuickAddProps) {
+export function KanbanQuickAdd({ ctx, view, state, stateLabel, initial, initialLabel, stateShown, initialShown, place, readOnly, defaultOpen = false, onCreated, confirmBefore }: KanbanQuickAddProps) {
   const toast = useToast();
   const def = ctx.method.definition;
   const types = view.typeKeys.map((k) => findType(def, k)).filter((t): t is NonNullable<typeof t> => !!t);
@@ -77,28 +85,37 @@ export function KanbanQuickAdd({ ctx, view, state, stateLabel, initial, initialL
       fullSheet(needsFullSheet(type.label));
       return;
     }
+    if (confirmBefore) {
+      busy.current = true;
+      const ok = await confirmBefore(text).finally(() => (busy.current = false));
+      if (!ok) return;
+    }
     busy.current = true;
     setError('');
     let created: Item | null = null;
     try {
       created = await call('items.create', { projectId: ctx.project.id, typeKey, title: text });
+      let placed = true;
       if (place && !place.first) {
         // Tableau libre : aucune étape n'est écrite, la carte est rangée dans la colonne visée.
         try {
           await call('board.placeCard', { itemId: created.id, viewKey: view.key, columnId: place.columnId });
         } catch (e) {
           const err = toApiError(e);
+          placed = false;
           toast.error(addedNotPlaced(created.ref, stateLabel), err.reasons ?? [err.message]);
         }
       } else if (state !== initial) {
         try {
           await call('items.transition', { id: created.id, rev: created.rev, to: state });
         } catch {
+          placed = false;
           // Les raisons sont celles de la méthode quand la condition existe ; un passage non déclaré n'a pas de raison à citer.
           const option = (await call('items.availableTransitions', { id: created.id }).catch(() => [])).find((o) => o.to === state);
           toast.error(addedInFirstColumn(created.ref, initialLabel, stateLabel, { first: initialShown, target: stateShown }), option && !option.allowed ? option.reasons : undefined);
         }
       }
+      onCreated?.(created, placed);
       setTitle('');
       input.current?.focus();
     } catch (failure) {
