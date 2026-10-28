@@ -19,6 +19,7 @@ import { documentsFolderOf } from '../backend/workspace/integrity';
 import { deferQuitForSecret, SecretClipboard } from './secret-clipboard';
 import { devUrlOk, IPC_PARAMS_MAX_BYTES, isTrustedSender as trustedUrl, measureIpcBytes, weakeningSwitchesPresent } from './trust';
 import { choosePublicDisplay, isMainWindowSender, parsePublicState, PUBLIC_SCREEN_METHODS, PUBLIC_STATE_CHANNEL, PublicScreenRelay } from './public-screen';
+import { toIsoDate } from '../core/domain/dates';
 
 const APP_NAME = 'Project OS';
 // En mode empaqueté, aucune variable d'environnement n'aiguille la page chargée ni les dossiers de données
@@ -374,7 +375,18 @@ if (!app.requestSingleInstanceLock()) {
         // remplace la notification du système par une ligne JSON écrite dans ce fichier (`…:unsupported` simule un poste sans notification).
         new DesktopReminders({
           port: fakeNotificationPort() ?? electronNotificationPort(Notification),
-          enabled: () => b.settings.get().desktopReminders,
+          read: () => ({ enabled: b.settings.get().desktopReminders, frequency: b.settings.get().reminderFrequency }),
+          write: (patch) => {
+            const next = b.settings.update((draft) => {
+              if (patch.enabled !== undefined) draft.desktopReminders = patch.enabled;
+              if (patch.frequency !== undefined) draft.reminderFrequency = patch.frequency;
+            });
+            return { enabled: next.desktopReminders, frequency: next.reminderFrequency };
+          },
+          today: () => toIsoDate(new Date()),
+          workspaceId: () => b.currentSession?.info.id ?? null,
+          lastDay: (id) => b.settings.get().reminderDays[id] ?? null,
+          setLastDay: (id, day) => void b.settings.update((draft) => void (draft.reminderDays[id] = day)),
           focusWindow: () => {
             if (!mainWindow) return;
             if (mainWindow.isMinimized()) mainWindow.restore();
