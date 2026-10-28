@@ -361,6 +361,16 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   'label.attach': none(),
   'label.detach': none(),
   'label.remove': none(),
+  /* ------------------------------------------------------------ Commentaires d'une carte (D2B, table répliquée `card_comments`) */
+  // `comments/service.ts` : `text` écrit `trim` (fins de ligne ramenées à `\n`), rien si égal au texte en place. Le texte tapé
+  // et refusé au rejeu (commentaire supprimé entre-temps, droit retiré) est versé au dossier de récupération.
+  'comment.add': create('text'),
+  'comment.edit': whole(['text'], trim('text')),
+  'comment.remove': none(),
+  /* ------------------------------------------------------------ Pièces jointes d'une carte (D2B, table répliquée `card_files`) */
+  // Comme `meetings.addAttachment` : le fichier est gardé par son contenu (`fileRef`), jamais un texte saisi.
+  'cardfile.add': create('fileRef'),
+  'cardfile.remove': none(),
   /* ------------------------------------------------------------ Communications (COM-1b ; copie : lecture, aucune entrée) */
   'communications.create': create('title', 'subject', 'body'),
   // Le contenu vient du standard de la bibliothèque, pas d'une saisie : rien à verser.

@@ -1,0 +1,96 @@
+/**
+ * Commentaires et pièces jointes d'une carte (D2B, UC-37, UC-42) : bornes et règles pures, sans état. Lu par le service, par
+ * l'écran et par les essais : une seule source pour chaque borne. Ce fichier n'importe rien hors du noyau.
+ *
+ * Commentaire : texte brut, jamais interprété (ni mise en forme, ni lien cliquable). Les bornes sont proposées par D2B et
+ * restent à ratifier ; les modifier ici suffit, aucun autre fichier n'écrit un chiffre.
+ */
+
+import { isProgramFile } from '../documents/program-files';
+
+/** Longueur maximale du texte d'un commentaire (environ une page). */
+export const COMMENT_TEXT_MAX = 2000;
+/** Nombre maximal de commentaires d'une carte : borne contre une entrée fabriquée, très au-delà de l'usage réel. */
+export const COMMENT_MAX_PER_ITEM = 500;
+
+export const COMMENT_EMPTY_MESSAGE = 'Le commentaire est vide : écrivez quelques mots avant de le publier.';
+export const COMMENT_DELETED_MESSAGE = 'Ce commentaire a été supprimé : il ne peut plus être modifié.';
+export const COMMENT_NOT_AUTHOR_MESSAGE = 'Ce commentaire a été écrit sous un autre profil de ce poste : seul son auteur peut le modifier.';
+export const COMMENT_NOT_AUTHOR_TEAM_MESSAGE = 'Seul l’auteur d’un commentaire peut le modifier ou le supprimer.';
+export const COMMENT_CARD_DELETED_MESSAGE = 'Cette carte a été supprimée : restaurez-la avant de modifier ses commentaires.';
+
+export const commentTooLongMessage = (): string => `Le commentaire est trop long : ${COMMENT_TEXT_MAX.toLocaleString('fr-FR')} caractères au plus.`;
+export const commentLimitMessage = (): string => `Une carte porte au plus ${COMMENT_MAX_PER_ITEM} commentaires.`;
+
+/** Nombre de caractères tels que la personne les compte (un caractère hors plan de base compte pour un). */
+export const characterCount = (text: string): number => Array.from(text).length;
+
+/** Texte nettoyé d'un commentaire : fins de ligne ramenées à `\n`, blancs de bord retirés, retours à la ligne gardés. */
+export const normalizeCommentText = (raw: string): string => raw.replace(/\r\n?/g, '\n').trim();
+
+export type CommentTextCheck = { ok: true; text: string } | { ok: false; message: string };
+
+/** Texte à enregistrer, ou la phrase du refus (vide, trop long). */
+export function validateCommentText(raw: string): CommentTextCheck {
+  const text = normalizeCommentText(raw);
+  if (text === '') return { ok: false, message: COMMENT_EMPTY_MESSAGE };
+  if (characterCount(text) > COMMENT_TEXT_MAX) return { ok: false, message: commentTooLongMessage() };
+  return { ok: true, text };
+}
+
+/** Seul l'auteur modifie ou supprime son commentaire (aucune modération). Un auteur inconnu ne change rien. */
+export const canChangeComment = (authorId: string, actorId: string): boolean => authorId !== '' && authorId === actorId;
+
+
+/* ------------------------------------------------------------------------------------------------ Pièces jointes */
+
+/**
+ * Taille maximale d'une pièce à l'ajout : la borne de transport (128 Mio, `CONTENT_MAX_BYTES`). D-SD-5 : aucune limite de taille
+ * d'un document ; accord d'ORCH du 2026-10-28 (réversible). Valeur recopiée ici parce que le noyau pur n'importe pas le protocole :
+ * `tests/unit/d2b-notes-coherence.test.ts` vérifie qu'elle ne dépasse pas la borne de transport.
+ */
+export const CARD_FILE_MAX_BYTES = 128 * 1024 * 1024;
+/** Nombre maximal de pièces d'une carte : un tableau lisible, un coût d'espace borné, borne contre une entrée fabriquée. */
+export const CARD_FILE_MAX_PER_ITEM = 20;
+/** Longueur maximale du nom d'une pièce, extension comprise : le chemin du fichier garde une marge sous les 260 caractères de Windows. */
+export const CARD_FILE_NAME_MAX = 80;
+
+export const CARD_FILE_MEETING_MESSAGE = 'Les fichiers d’une réunion se joignent dans l’onglet « Tenue » de la réunion.';
+export const CARD_FILE_DOCUMENT_MESSAGE = 'Un document garde ses fichiers dans l’onglet « Documents ».';
+export const CARD_FILE_INVALID_MESSAGE = 'Cette carte ou cette pièce jointe n’est pas valide : rien n’a été appliqué.';
+export const CARD_FILE_CARD_DELETED_MESSAGE = 'Cette carte a été supprimée : restaurez-la avant de modifier ses pièces jointes.';
+export const CARD_FILE_NOT_FOUND_MESSAGE = 'Cette pièce jointe n’existe plus : rouvrez la carte et recommencez.';
+export const CARD_FILE_NOT_A_FILE_MESSAGE = 'Le chemin indiqué n’est pas un fichier.';
+export const CARD_FILE_LINK_MESSAGE = 'Ce fichier est un lien : joignez le fichier lui-même.';
+
+const formatMegabytes = (bytes: number): string => `${(Math.round((bytes / 1024 / 1024) * 10) / 10).toString().replace('.', ',')} Mo`;
+export const cardFileTooBigMessage = (): string => `Le fichier dépasse la taille maximale de ${formatMegabytes(CARD_FILE_MAX_BYTES)}.`;
+export const cardFileLimitMessage = (): string => `Une carte porte au plus ${CARD_FILE_MAX_PER_ITEM} pièces jointes.`;
+
+const RESERVED = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])$/i;
+
+/**
+ * Nom portable d'une pièce : caractères interdits remplacés, points et espaces de bord retirés, nom réservé évité, au plus
+ * `CARD_FILE_NAME_MAX` caractères **en gardant l'extension** (on coupe le nom d'avant l'extension, jamais sa fin).
+ */
+export function cardFileName(name: string): string {
+  const cleaned = name
+    .replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, '_')
+    .replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^[.\s]+|[.\s]+$/g, '');
+  const base = cleaned === '' ? 'fichier' : cleaned;
+  const dot = base.lastIndexOf('.');
+  const ext = dot > 0 && Array.from(base.slice(dot)).length <= 16 ? base.slice(dot) : '';
+  const stem = ext ? base.slice(0, dot) : base;
+  const room = Math.max(1, CARD_FILE_NAME_MAX - Array.from(ext).length);
+  let cut = Array.from(stem).slice(0, room).join('').replace(/[.\s]+$/g, '');
+  if (cut === '') cut = 'fichier';
+  if (RESERVED.test(cut)) cut = `${cut}_`;
+  const out = `${cut}${ext}`;
+  return Array.from(out).length <= CARD_FILE_NAME_MAX ? out : `${Array.from(cut).slice(0, Math.max(1, room - 1)).join('')}${ext}`;
+}
+
+/** Vrai si le fichier peut être joint : jamais un programme (liste unique de `documents/program-files.ts`, aucune liste propre). */
+export const isAttachable = (name: string): boolean => !isProgramFile(name);

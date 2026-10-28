@@ -236,6 +236,49 @@ sauvegarde restaurée, **jamais jouées sur un espace réel**, seulement sur des
 doivent être à jour avant d’employer les étiquettes ou les limites**, et un espace migré ne se rouvre pas avec une version plus
 ancienne.
 
+### Commentaires et pièces jointes d’une carte
+
+Dans la fiche d’une carte, deux blocs gardent ce qu’il faut savoir : des **commentaires** et des **pièces jointes**. Sur la carte
+du tableau, un mot dit combien il y en a : « 3 commentaires », « 2 pièces jointes » (rien quand il n’y en a pas).
+
+**Commentaires.** Écrivez dans « Votre commentaire », puis **Publier** (ou Ctrl + Entrée). Un commentaire est du **texte simple** de
+2 000 signes au plus, 500 par carte : les retours à la ligne sont gardés, aucune mise en forme n’est lue, et une adresse écrite
+n’est pas cliquable (l’application n’ouvre aucun site). **Seul l’auteur** modifie ou supprime son commentaire (« Modifier »,
+« Supprimer ») ; il n’y a pas de modération, un administrateur ne supprime pas le commentaire d’un autre. Supprimer demande une
+confirmation sur place : le commentaire disparaît de la carte et laisse la ligne « Commentaire supprimé par … le … ». **Le texte
+d’avant et celui d’après se lisent à la page Journal** (« Texte avant », « Texte après »). **Ce que la suppression n’efface pas** :
+le texte reste dans le Journal, dans le journal des opérations du point de synchronisation et celui des postes, dans le dossier de
+récupération d’un poste qui y a versé un travail refusé, et dans les sauvegardes et exports faits avant. Écrire un commentaire ne
+change pas la carte : sa date de dernière modification et sa version restent celles d’avant, et une collègue qui commente ne fait
+pas échouer l’enregistrement de votre fiche ouverte. Le **Contributeur** et le **Responsable de projet** commentent ; le Valideur,
+l’Observateur et une personne qui ne lit qu’une partie du projet lisent sans écrire. **Limite de l’espace d’une personne seule** :
+l’auteur est le profil de cette installation ; après une réinstallation, sur un nouveau PC ou avec une sauvegarde restaurée
+ailleurs, vous ne pouvez plus modifier ni supprimer vos anciens commentaires (ils restent lisibles). Un commentaire tapé mais pas
+publié est perdu quand on ferme la fiche. L’ordre du fil suit l’horloge de l’ordinateur de chaque auteur, pas l’ordre d’arrivée.
+
+**Pièces jointes.** **Ajouter un fichier…** copie le fichier choisi dans le dossier de l’espace (l’original n’est pas touché) :
+**128 Mo au plus** par fichier, **20 fichiers au plus** par carte. **Ouvrir** lance le fichier dans le programme de votre poste ;
+**Retirer** (avec confirmation sur place) l’enlève de la carte et des autres postes, avec une trace dans l’historique, mais **ne
+supprime pas l’octet** tout de suite : le contenu reste dans le stockage de l’espace et du point de synchronisation jusqu’à leur
+nettoyage périodique. **Un programme n’est jamais ajouté ni ouvert** (fichiers .exe, .bat, scripts,
+raccourcis…). Mais un fichier **à macros** (.docm, .xlsm, .pptm) joint par un autre membre **s’ouvre sans l’avertissement** que
+l’application donne pour une version de document : « jamais un programme ouvert » ne dit pas « pièce inoffensive ». Une réunion et
+un document n’ont pas de pièces jointes de carte : la réunion garde les siennes dans l’onglet « Tenue », le document ses versions
+dans l’onglet « Documents ». Un fichier modifié sur votre poste depuis son ajout le dit ; **les autres postes gardent la version
+jointe**. Il n’y a pas de « Voir » dans l’application pour une pièce de carte (prévu plus tard) : seulement « Ouvrir ».
+
+**Ce que ces deux blocs ne font pas.** Les compteurs ne se voient **que sur le tableau** (ni la Liste, ni le Planning, ni le
+Calendrier, ni l’export des vues) ; le texte des commentaires n’est pas dans la recherche du tableau ; pas de réponse à un
+commentaire, pas de « @nom », pas de rappel ni de notification.
+
+**Ce qui n’est pas essayé.** Windows (chemins de 260 signes, ouverture dans un programme), un vrai fichier Word, Excel ou
+PowerPoint, un lecteur d’écran, deux PC réels, un fichier de 128 Mo transporté par le point (seul un fichier creux de cette taille
+est joint sur un poste), un compte d’équipe réel devant l’écran (les droits sont essayés par l’API). **Deux postes qui modifient le
+même commentaire en même temps ne se mettent pas d’accord tout de suite** : l’un garde la version de l’autre jusqu’à la prochaine
+écriture de ce commentaire. Les deux fonctions s’ajoutent par une **migration de données à sens unique** : un espace migré ne se
+rouvre pas avec une version plus ancienne, et en équipe **tous les postes doivent être à jour** avant d’y écrire des commentaires
+ou d’y joindre des fichiers.
+
 ## Exporter une vue
 
 Le bouton d’export d’une vue (**Exporter…**) enregistre ce qui est affiché — mêmes colonnes, filtres, recherche et tri

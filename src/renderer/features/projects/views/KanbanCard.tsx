@@ -13,10 +13,12 @@ import { findType } from '../../../../core/domain/method-model';
 import { Button } from '../../../components/ui';
 import { OverdueTag } from '../../../components/overdue';
 import { dateOf, roleOf } from './common';
+import { KanbanCardBadges } from './KanbanCardBadges';
 import { KanbanLabelChips, KanbanLabelsButton } from './KanbanLabelChips';
 import { DEROGATE_BUTTON } from './kanban-messages';
 import { ModuleCellView } from './module-columns';
 import { stepMention, type ViewColumn } from './use-board-state';
+import type { CardCount } from './use-card-counts';
 
 export interface KanbanCardProps {
   item: Item;
@@ -41,9 +43,11 @@ export interface KanbanCardProps {
   /** Étiquettes de la carte (D2a) et ouverture de la fenêtre « Étiquettes » : absent sans le droit ou en lecture seule. */
   labels?: readonly LabelRecord[];
   onLabels?: (() => void) | undefined;
+  /** Compteurs de la carte (D2B) : commentaires ; absent ou à zéro, rien n'est affiché. */
+  counts?: CardCount | undefined;
 }
 
-export function KanbanCard({ item: i, def, column, stateLabels, dragging, overdue, dropSpot, readOnly, derogable, computedKeys, computed, onOpen, onDragStart, onDragEnd, onKeyDown, onDerogate, labels = [], onLabels }: KanbanCardProps) {
+export function KanbanCard({ item: i, def, column, stateLabels, dragging, overdue, dropSpot, readOnly, derogable, computedKeys, computed, onOpen, onDragStart, onDragEnd, onKeyDown, onDerogate, labels = [], onLabels, counts }: KanbanCardProps) {
   const type = findType(def, i.typeKey);
   const assignee = roleOf(def, i, 'assignee');
   const due = dateOf(def, i, 'due', 'date');
@@ -83,6 +87,7 @@ export function KanbanCard({ item: i, def, column, stateLabels, dragging, overdu
         {computedKeys.map((key) => (
           <ModuleCellView key={key} cell={computed?.[key]?.[i.id]} column={key} />
         ))}
+        <KanbanCardBadges itemRef={i.ref} counts={counts} />
       </div>
       {(labels.length > 0 || onLabels) && (
         <div className="kanban-card-labels">

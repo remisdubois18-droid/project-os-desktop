@@ -734,6 +734,26 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'label.update': w('Renommer ou recolorer une étiquette', 'projects', project()),
   'label.remove': w('Retirer une étiquette du projet', 'projects', project()),
 
+  /* ---------------------------------------------------------------- Commentaires d'une carte (module `comments`, D2B) */
+  // Groupe « Objets », comme `board.placeCard` : le Contributeur et le Responsable de projet commentent ; le Valideur,
+  // l'Observateur et un compte à lecture partielle lisent sans écrire. Un commentaire se modifie par le droit d'écriture de
+  // sa carte (cible rendue par le module pour `id`) ; le service ajoute la règle « seul l'auteur ». `comment.counts` vise le
+  // projet entier (sans type ni objet) : un compte à lecture limitée est refusé, voulu.
+  'comment.list': r('Lire les commentaires d’une carte', 'items', item('itemId')),
+  'comment.add': w('Écrire un commentaire sur une carte', 'items', item('itemId')),
+  'comment.edit': w('Modifier son commentaire', 'items', entity()),
+  'comment.remove': w('Supprimer son commentaire', 'items', entity()),
+  'comment.counts': r('Compter les commentaires des cartes d’un projet', 'items', project()),
+
+  /* ---------------------------------------------------------------- Pièces jointes d'une carte (module `cardfiles`, D2B) */
+  // Groupe « Objets », comme les commentaires. `cardfile.add` a deux formes : `sourcePath` (fichier de ce poste, jamais captée)
+  // et `fileRef`. Une pièce se retire par le droit d'écriture de sa carte (cible rendue par le module pour `id`).
+  // `cardfile.counts` vise le projet entier : un compte à lecture limitée est refusé, voulu.
+  'cardfile.list': r('Lire les pièces jointes d’une carte', 'items', item('itemId')),
+  'cardfile.add': w('Joindre un fichier à une carte', 'items', item('itemId'), { sources: ['sourcePath'] }),
+  'cardfile.remove': w('Retirer une pièce jointe d’une carte', 'items', entity()),
+  'cardfile.counts': r('Compter les pièces jointes des cartes d’un projet', 'items', project()),
+
   /* ---------------------------------------------------------------- Comptes et droits */
   'access.status': always('État des droits et compte courant', 'access', ACCOUNT),
   'access.selectAccount': always('Choisir son compte sur ce poste', 'access', ACCOUNT, 'write'),
