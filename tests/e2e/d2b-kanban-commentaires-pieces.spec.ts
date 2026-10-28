@@ -1,10 +1,14 @@
 /**
  * D2B — commentaires d'une carte du tableau Kanban (UC-37, UC-42 ; UC-16 en partie : le compteur de la carte) : publier,
  * modifier, supprimer avec confirmation sur place, compteur du tableau sans recharger, historique de la fiche ouverte,
- * Journal, relance complète, lecture seule (carte supprimée, projet clos). La partie « pièces jointes » s'ajoute à l'étape 7.
+ * Journal, relance complète, lecture seule (carte supprimée, projet clos) ; pièces jointes : ajouter, ouvrir, retirer, refus d'un
+ * programme et d'un fichier trop gros, vingt et unième pièce, fichier modifié, relance. Sans « Voir » (D2B-bis). Le sélecteur de
+ * fichier du système et l'ouverture dans un programme sont remplacés dans le processus principal (modèle :
+ * `imports-formats-extra.spec.ts`).
  * `applyHostedDisplay` est appelé après chaque lancement : avec `POS_E2E_WINDOW=1024x700` la page mesure alors 1024 × 700.
  */
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
+import { truncateSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot, type Sandbox } from './app';
@@ -169,5 +173,142 @@ test('carte supprimée et projet clos : le fil est lu, jamais écrit', async () 
   await expect(block).toContainText('Ce projet n’est plus actif : ses commentaires sont en lecture seule.');
   await expect(block.getByLabel('Votre commentaire')).toHaveCount(0);
   await expect(block.getByRole('button', { name: /Modifier le commentaire/ })).toHaveCount(0);
+  await app.close();
+});
+
+
+/* ----------------------------------------------------------------------------------------------- Pièces jointes */
+
+async function stubChooser(app: ElectronApplication, path: string): Promise<void> {
+  await app.evaluate(({ dialog }, p) => {
+    (dialog as unknown as Record<string, unknown>).showOpenDialog = async () => ({ canceled: false, filePaths: [p] });
+  }, path);
+}
+/** Remplace l'ouverture dans le programme du poste : les chemins demandés sont relevés, rien n'est lancé. */
+async function stubOpen(app: ElectronApplication): Promise<void> {
+  await app.evaluate(({ shell }) => {
+    const g = globalThis as unknown as { __opened?: string[] };
+    g.__opened = [];
+    (shell as unknown as Record<string, unknown>).openPath = async (p: string) => {
+      g.__opened!.push(p);
+      return '';
+    };
+  });
+}
+const opened = (app: ElectronApplication) => app.evaluate(() => (globalThis as unknown as { __opened?: string[] }).__opened ?? []);
+const filesCounter = (page: Page, ref: string) => card(page, ref).locator('[data-count="files"]');
+
+test('pièces jointes : ajouter, ouvrir, retirer sur place, refus d’un programme et d’un fichier trop gros, fichier modifié, relance', async () => {
+  const s = sandbox();
+  let { app, page } = await setup(s, 'Projet pièces', 2);
+  await stubOpen(app);
+  await card(page, 'A-1').locator('.kanban-card-open').click();
+  const dialog = page.getByRole('dialog');
+  const block = dialog.getByTestId('files-block');
+  await expect(block).toContainText('Aucune pièce jointe. Ajoutez un fichier (PDF, image, document…) pour le garder avec la carte.');
+  await expect(block).toContainText('128 Mo au plus par fichier, 20 fichiers au plus par carte.');
+  await expect(filesCounter(page, 'A-1')).toHaveCount(0);
+
+  const plan = join(s.root, 'plan.pdf');
+  writeFileSync(plan, '%PDF-1.4 pièce fabriquée\n'.repeat(100));
+  await stubChooser(app, plan);
+  await block.getByRole('button', { name: 'Ajouter un fichier…' }).click();
+  await expect(block.locator('[data-file-name="plan.pdf"]')).toBeVisible();
+  await expect(block.getByTestId('files-counter')).toHaveText('1 pièce jointe');
+  await expect(block.locator('[data-file-name="plan.pdf"]')).toContainText('ajouté par');
+  await expect(filesCounter(page, 'A-1')).toContainText('1 pièce jointe');
+  await expect(block.getByRole('button', { name: 'Voir plan.pdf' })).toHaveCount(0);
+  await expect(dialog.locator('.history-list')).toContainText('Pièce jointe ajoutée sur A-1 : plan.pdf');
+  await shot(page, 'd2b-05-fiche-pieces');
+
+  // « Ouvrir » demande au système d'ouvrir le fichier de la carte (double posé : aucun programme lancé).
+  await block.getByRole('button', { name: 'Ouvrir plan.pdf' }).click();
+  await expect.poll(async () => (await opened(app)).length).toBe(1);
+  expect((await opened(app))[0]).toMatch(/files[\\/]cards[\\/].+-plan\.pdf$/);
+
+  // Un programme : refus avec la phrase, rien ajouté.
+  const exe = join(s.root, 'outil.exe');
+  writeFileSync(exe, 'MZ');
+  await stubChooser(app, exe);
+  await block.getByRole('button', { name: 'Ajouter un fichier…' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('Ce fichier est un programme : l’application ne l’ouvre pas.');
+  await expect(block.getByTestId('files-counter')).toHaveText('1 pièce jointe');
+  // Un fichier d'un octet de trop (fabriqué, creux) : refus en français avec la borne.
+  const big = join(s.root, 'trop-gros.bin');
+  writeFileSync(big, '');
+  truncateSync(big, 128 * 1024 * 1024 + 1);
+  await stubChooser(app, big);
+  await block.getByRole('button', { name: 'Ajouter un fichier…' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('taille maximale de 128 Mo');
+  await expect(block.getByTestId('files-counter')).toHaveText('1 pièce jointe');
+
+  // Retirer : confirmation sur place, « Annuler » garde, confirmer retire ; l'original n'est pas touché.
+  await block.getByRole('button', { name: 'Retirer plan.pdf' }).click();
+  const confirm = dialog.getByTestId('file-remove-confirm');
+  await expect(confirm).toContainText('Retirer « plan.pdf » de la carte ? Le fichier est retiré de la carte et des autres postes ; une trace reste dans l’historique. L’original n’est pas touché.');
+  await shot(page, 'd2b-06-retrait-pieces');
+  await confirm.getByRole('button', { name: 'Annuler' }).click();
+  await expect(block.getByTestId('files-counter')).toHaveText('1 pièce jointe');
+  await block.getByRole('button', { name: 'Retirer plan.pdf' }).click();
+  await dialog.getByTestId('file-remove-confirm').getByRole('button', { name: 'Retirer la pièce jointe' }).click();
+  await expect(block.getByTestId('files-counter')).toHaveText('0 pièce jointe');
+  await expect(filesCounter(page, 'A-1')).toHaveCount(0);
+  await expect(dialog.locator('.history-list')).toContainText('Pièce jointe retirée de A-1 : plan.pdf');
+
+  // Fichier modifié sur ce poste depuis son ajout : la phrase le dit.
+  await stubChooser(app, plan);
+  await block.getByRole('button', { name: 'Ajouter un fichier…' }).click();
+  await expect(block.locator('[data-file-name="plan.pdf"]')).toBeVisible();
+  const itemId = (await card(page, 'A-1').getAttribute('data-item-id'))!;
+  const listed = await api<{ files: { absolutePath: string }[] }>(page, 'cardfile.list', { itemId });
+  writeFileSync(listed.files[0]!.absolutePath, 'contenu modifié sur ce poste, plus long que l’original '.repeat(20));
+  await dialog.getByRole('button', { name: 'Annuler' }).or(dialog.getByRole('button', { name: 'Fermer' })).first().click();
+  await card(page, 'A-1').locator('.kanban-card-open').click();
+  await expect(page.getByRole('dialog').getByTestId('files-block')).toContainText('Le fichier a été modifié sur ce poste depuis son ajout.');
+  await shot(page, 'd2b-07-fichier-modifie');
+  await page.getByRole('dialog').getByRole('button', { name: 'Annuler' }).or(page.getByRole('dialog').getByRole('button', { name: 'Fermer' })).first().click();
+
+  // Relance complète : pièces et compteur conservés.
+  await app.close();
+  ({ app, page } = await launch(s));
+  await applyHostedDisplay(app);
+  await page.getByRole('link', { name: 'Projet pièces' }).or(page.getByRole('button', { name: 'Projet pièces' })).first().click();
+  await page.getByRole('tab', { name: 'Kanban' }).click();
+  await expect(filesCounter(page, 'A-1')).toContainText('1 pièce jointe');
+  await card(page, 'A-1').locator('.kanban-card-open').click();
+  await expect(page.getByRole('dialog').getByTestId('files-block').locator('[data-file-name="plan.pdf"]')).toBeVisible();
+  await app.close();
+});
+
+test('pièces jointes : la vingt et unième est refusée en français ; carte à deux compteurs ; projet clos : lecture seule', async () => {
+  const s = sandbox();
+  const { app, page, projectId } = await setup(s, 'Projet vingt et une', 1);
+  const items = await api<{ id: string }[]>(page, 'items.list', { projectId });
+  const itemId = items[0]!.id;
+  for (let i = 1; i <= 20; i++) {
+    const p = join(s.root, `piece-${i}.txt`);
+    writeFileSync(p, `pièce ${i}`);
+    await api(page, 'cardfile.add', { itemId, sourcePath: p });
+  }
+  await api(page, 'comment.add', { itemId, text: 'Un commentaire' });
+  await expect(filesCounter(page, 'A-1')).toContainText('20 pièces jointes');
+  await expect(counter(page, 'A-1')).toContainText('1 commentaire');
+  await shot(page, 'd2b-08-tableau-deux-compteurs');
+  await card(page, 'A-1').locator('.kanban-card-open').click();
+  const dialog = page.getByRole('dialog');
+  const block = dialog.getByTestId('files-block');
+  const extra = join(s.root, 'vingt-et-un.txt');
+  writeFileSync(extra, 'de trop');
+  await stubChooser(app, extra);
+  await block.getByRole('button', { name: 'Ajouter un fichier…' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('Une carte porte au plus 20 pièces jointes.');
+  await expect(block.getByTestId('files-counter')).toHaveText('20 pièces jointes');
+  // Projet clos : les pièces se lisent, aucune commande d'écriture.
+  const detail = await api<{ project: { rev: number } }>(page, 'projects.get', { id: projectId });
+  await api(page, 'projects.close', { id: projectId, rev: detail.project.rev, kind: 'approved', comment: 'Projet terminé, bilan établi.' });
+  await expect(block).toContainText('Ce projet n’est plus actif : ses pièces jointes sont en lecture seule.');
+  await expect(block.getByRole('button', { name: 'Ajouter un fichier…' })).toHaveCount(0);
+  await expect(block.getByRole('button', { name: /^Retirer / })).toHaveCount(0);
+  await expect(block.getByRole('button', { name: /^Ouvrir / }).first()).toBeVisible();
   await app.close();
 });
