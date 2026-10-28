@@ -18,10 +18,56 @@ Cas d’usage : UC-23 à UC-28. [Retour au sommaire](README.md)
 | Lecture du texte des fichiers Visio `.vsd` | `STATUS.md`, UC-23 (moment C MC22) : texte lu par conversion, LibreOffice Draw facultatif ; prouvé sur trois fichiers d’essai (essai ignoré sans LibreOffice complet) ; lecture des `.pub`, `.one` et `.mpp` binaires **non prouvée** faute d’échantillon |
 | Règle des exports de Documents (modèle, vue, PDF, XML de projet) — décision R-41 | `STATUS.md`, UC-23 et UC-25 (MC17-L-2 levé) : jamais dans le dossier de l’espace ; un fichier existant n’est remplacé qu’après confirmation ; dossier de destination absent refusé |
 
-> Les méthodes fournies n’ont **pas de type « Document »** (choix laissé à l’utilisateur). Pour gérer des documents,
-> ajoutez un type de document dans votre méthode (Studio) ou importez une méthode d’exemple, par exemple
-> `docs/exemples/exemple-methode-documentaire.json` (menu **Méthodes**, **Importer un pack…**). C’est un **exemple non
-> validé**.
+> Les méthodes fournies ont un type « Document » depuis leurs versions **1.6.0** (méthode simple), **1.3.0** (méthode par
+> phases) et **1.1.0** (méthode vierge) : un projet créé avec ces versions a l’onglet **Documents**, sans rien configurer.
+> Un projet créé **avant** garde sa version, ses données et l’absence de cet onglet jusqu’à ce que vous examiniez puis
+> confirmiez la migration dans **Fiche projet**, **Version de la méthode** (« Examiner la migration vers 1.6.0 ») : rien
+> n’est migré tout seul, et la migration n’enlève aucune donnée du projet.
+
+Le type « Document » des méthodes fournies a trois champs facultatifs (rédacteur, échéance, description) et **deux états**,
+« En cours » et « Terminé » : aucun cycle de validation n’est imposé. Vous pouvez en construire un autre dans votre propre
+méthode (menu **Méthodes**).
+
+## Ajouter un document
+
+Dans l’onglet **Documents** du projet, **Ajouter un document…** range un fichier que vous avez déjà (PDF, image, Word,
+Excel, PowerPoint, texte…) :
+
+1. Désignez le fichier (champ ou **Parcourir…**). Le titre est proposé d’après le nom du fichier ; vous pouvez le changer
+   (500 signes au plus). Si la méthode a plusieurs types de document, choisissez le type.
+2. **Ajouter**. Le fichier est **copié dans l’espace** ; l’original n’est pas modifié. Le document devient la version 1 ;
+   il est sélectionné dans la liste et **Voir** l’affiche dans l’application.
+
+- Il n’y a pas de limite de taille d’un document ; au-delà de ce que l’outil de lecture sait lire, le fichier est gardé en
+  entier mais son texte n’est pas cherchable (la note de version le dit).
+- Les **anciens formats** (`.doc`, `.dot`, `.xls`, `.xlt`, `.xlsb`, `.ppt`, `.pot`, `.pps`) sont **convertis par LibreOffice**
+  avant d’être rangés (en `.docx`, `.xlsx`, `.pptx`) ; sans LibreOffice, l’ajout est refusé avec une explication et rien
+  n’est créé. Ce parcours n’a été essayé qu’avec un convertisseur simulé (et un LibreOffice réel sur un fichier moderne
+  renommé), jamais avec un vrai ancien fichier de Microsoft Office.
+- Un fichier **programme ou script** (`.exe`, `.bat`, `.cmd`, `.ps1`, `.js`, `.lnk`, `.sh`, `.app`…) est refusé par la
+  fenêtre : l’ouvrir le lancerait. C’est une **garde de la fenêtre seulement** : l’assistant « Importer des documents… » et
+  l’interface de programmation acceptent encore ces fichiers (une garde côté service est demandée).
+- Un fichier absent, un dossier ou un projet archivé donnent un message clair ; la fenêtre reste ouverte avec votre saisie
+  et rien n’est créé. Un double clic ne crée qu’un document.
+- L’assistant **Importer des documents…** de l’onglet **Imports** est lui aussi disponible pour les méthodes fournies (il
+  range un dossier entier, sans formulaire de valeurs).
+- Pour voir un fichier Word, Excel ou PowerPoint dans l’application, LibreOffice doit être installé ; un PDF ou une image
+  s’affichent sans lui. Sans LibreOffice, ouvrez le fichier dans l’éditeur de votre poste.
+
+## Essayer avec le modèle d’exemple
+
+Tant qu’aucun modèle n’est publié pour la méthode du projet, l’onglet **Documents** propose **Ajouter le modèle d’exemple**.
+Il ajoute à l’espace une copie du « Tableau de suivi » (modèle générique), le relie aux données du projet, le publie, puis
+ouvre **Générer un document** avec ce modèle : vous obtenez un Word qui liste les actions du projet avec leur
+responsable, leur échéance et leur statut (une ligne « Aucun élément » s’il n’y a pas d’action).
+
+- Le modèle se retrouve dans **Modèles de documents**, sous le nom « Tableau de suivi (exemple) » ; il n’est jamais ajouté
+  deux fois (si une étape échoue, relancez : l’ajout reprend là où il s’est arrêté ; le modèle déjà ajouté reste visible).
+- Il n’est pas proposé pour la **méthode vierge** (son action n’a pas de champ « responsable » à relier) : l’onglet le dit.
+  Il n’est pas non plus proposé à un compte qui n’a pas le droit d’ajouter et de publier des modèles.
+- En équipe, le modèle est partagé avec les autres postes comme tout modèle ; en équipe avec un point de synchronisation,
+  publier un modèle exige d’être connecté et d’avoir le droit d’administrer les modèles.
+- C’est un exemple : pour vos propres modèles, voir « Importer un modèle » et « Relier le modèle aux données » plus bas.
 
 ## Documents d’équipe : mettre tous les postes à jour d’abord (R-ANCIEN)
 
@@ -37,6 +83,23 @@ poste refusé, le fichier reste dans la copie de travail (et dans le dossier « 
 comme version N+1** en fait la version suivante, sans rien renvoyer. Limites écrites : la copie de travail ne quitte jamais
 son poste ; avec un « Dossier des documents » partagé, la copie est commune aux postes qui le partagent (pas de base par
 poste) ; une version à macros reçue d’un autre membre est ouverte après un avertissement, la première fois.
+
+**Les méthodes fournies ne voyagent pas entre les postes** : chaque poste (et le point de synchronisation) installe celles de
+son code à l’ouverture de l’espace. **Mettez le point de synchronisation à jour en premier, puis tous les postes**, avant
+de créer un projet avec une nouvelle version d’une méthode fournie (par exemple la 1.6.0 de la méthode simple). Constaté
+par un essai à postes simulés (un point, deux postes) :
+
+- tout est à jour : le projet, ses documents et sa migration arrivent sur l’autre poste ;
+- **un poste pas à jour** reçoit un projet créé avec la version 1.6.0 : l’opération n’est pas appliquée (l’écran de
+  synchronisation dit « 1 reçue(s) non appliquée(s) ici ») sans arrêter la synchronisation ; le projet n’apparaît pas sur
+  ce poste, et ce message ne dit pas quoi faire : mettez le poste à jour ;
+- **un point pas à jour** refuse l’opération de façon durable (« 1 refusée(s) par le point ») : le projet reste sur le
+  poste qui l’a créé ;
+- un projet créé **sans version précisée** (programme ou extension qui appelle l’interface sans choisir de version, ce
+  que l’interface graphique ne fait pas) est créé **sans erreur** en version 1.3.0 chez le poste ou le point pas à jour,
+  alors qu’il est en 1.6.0 chez celui qui l’a créé : une divergence silencieuse, à éviter en mettant tout à jour d’abord.
+
+L’effet d’un catalogue plus récent sur la concordance à l’inscription d’un poste n’a pas été examiné.
 
 ## Importer un modèle
 
