@@ -19,6 +19,25 @@ const dialogText = z.string().max(1024).optional();
 /** Borne des nombres d'un rappel de bureau. */
 export const REMINDER_COUNT_MAX = 100_000;
 
+/** Fréquence des rappels de bureau : au lancement de l'application, ou une fois par jour. */
+export const REMINDER_FREQUENCIES = ['launch', 'daily'] as const;
+export type ReminderFrequency = (typeof REMINDER_FREQUENCIES)[number];
+
+/** Les cinq nombres d'un rappel (ceux du centre de notifications). */
+export interface ReminderCounts {
+  overdue: number;
+  soon: number;
+  milestones: number;
+  meetings: number;
+  decisions: number;
+}
+
+/** Réglages des rappels de ce poste. */
+export interface ReminderSettings {
+  enabled: boolean;
+  frequency: ReminderFrequency;
+}
+
 export const shellParams = {
   'shell.chooseDirectory': z.strictObject({ title: dialogText, defaultPath: dialogText }).optional(),
   'shell.chooseFile': z
@@ -46,13 +65,20 @@ export const shellParams = {
   /** Vide le presse-papiers s'il contient encore le dernier secret copié par `shell.copySecret`. */
   'shell.clearCopiedSecret': noParams,
   /**
-   * Rappel de bureau au lancement (P3a, RC-14/RC-15) : deux entiers bornés, aucun texte. Le processus principal compose
-   * lui-même la phrase (nombres seulement, jamais un titre d'objet) et émet la notification, une fois par lancement.
+   * Rappel de bureau (P3a, RC-14/RC-15 ; A4) : cinq entiers bornés (retards, échéances proches, jalons, réunions,
+   * décisions), aucun texte. Le processus principal compose lui-même la phrase (nombres seulement, jamais un titre
+   * d'objet) et émet la notification, une fois par lancement ou une fois par jour et par espace selon le réglage.
    */
   'shell.notifyDesktop': z.strictObject({
     overdue: z.number().int().min(0).max(REMINDER_COUNT_MAX),
+    soon: z.number().int().min(0).max(REMINDER_COUNT_MAX),
+    milestones: z.number().int().min(0).max(REMINDER_COUNT_MAX),
+    meetings: z.number().int().min(0).max(REMINDER_COUNT_MAX),
     decisions: z.number().int().min(0).max(REMINDER_COUNT_MAX),
   }),
+  /** Réglages des rappels de ce poste (A4) : jamais synchronisés, jamais lus pour un autre compte. */
+  'shell.getReminderSettings': noParams,
+  'shell.setReminderSettings': z.strictObject({ enabled: z.boolean().optional(), frequency: z.enum(REMINDER_FREQUENCIES).optional() }),
 } as const;
 
 /** Destination choisie ; `replaceConfirmed` : la cible existe et son remplacement a été confirmé (EC-51). */
@@ -76,6 +102,8 @@ export interface ShellResults {
   'shell.clearCopiedSecret': { cleared: boolean };
   /** `shown` faux : `reason` dit pourquoi (réglage coupé, système sans notification, déjà fait ce lancement, rien à signaler). */
   'shell.notifyDesktop': { shown: boolean; reason?: DesktopReminderSkip };
+  'shell.getReminderSettings': ReminderSettings;
+  'shell.setReminderSettings': ReminderSettings;
 }
 
 export type ShellApi = ModuleApi<typeof shellParams, ShellResults>;

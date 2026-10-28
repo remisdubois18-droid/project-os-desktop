@@ -17,7 +17,7 @@ import { workspaceSections } from '../features/registry';
 import { ProjectPage } from '../features/projects/ProjectPage';
 import { ProjectsPage } from '../features/projects/ProjectsPage';
 import { AllMeetingsPage } from '../features/meetings/AllMeetingsPage';
-import { loadMyWork } from '../features/my-work/data';
+import { loadRemindersShared, localToday } from '../features/reminders/data';
 import { MyWorkPage } from '../features/my-work/MyWorkPage';
 import { HelpPage } from '../features/help/HelpPage';
 import { resolveMenu } from '../../core/ui/resolve';
@@ -32,6 +32,7 @@ import { startLaunchReminder } from './launch-reminder';
 import { CodeDefautNotices } from '../features/access/CodeDefaut';
 import { JoinFinish } from '../features/team-setup/JoinFinish';
 import { NavigationContext, type LeaveGuard, type Route } from './navigation';
+import { ReminderCenter } from '../features/reminders/ReminderCenter';
 
 export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   // Écran d'arrivée : celui de la disposition du compte ; sans disposition enregistrée, « Mon travail »
@@ -118,7 +119,17 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   // Rappel de bureau au lancement (P3a) : une fois après l'ouverture d'un espace, quel que soit l'écran d'arrivée.
   const sayRef = useRef(toast.info);
   sayRef.current = toast.info;
-  useEffect(() => startLaunchReminder({ load: () => loadMyWork(), notify: (counts) => call('shell.notifyDesktop', counts), say: (message) => sayRef.current(message) }), []);
+  useEffect(
+    () =>
+      startLaunchReminder({
+        load: () => loadRemindersShared().then((d) => d.reminders.counts),
+        notify: (counts) => call('shell.notifyDesktop', counts),
+        frequency: () => call('shell.getReminderSettings').then((r) => r.frequency),
+        say: (message) => sayRef.current(message),
+        today: localToday,
+      }),
+    [],
+  );
 
   const saveName = async (e: FormEvent) => {
     e.preventDefault();
@@ -294,6 +305,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
             Menu ▾
           </button>
           {workspace.networkShare && <NetworkShareNotice />}
+          <ReminderCenter />
           <JoinFinish status={access.data} reload={access.reload} quiet={showModelChoice(prefs, choiceDismissed)} />
           <CodeDefautNotices status={access.data} reload={access.reload} quiet={showModelChoice(prefs, choiceDismissed)} />
           {showModelChoice(prefs, choiceDismissed) && <MenuModelChoice prefs={prefs} available={available} right={rights.right} onClose={dismissModelChoice} />}

@@ -1,0 +1,90 @@
+/**
+ * Chargeur du centre de rappels (A4, UC-15) : son propre chargement (plus de collision avec « Mon travail », dont le
+ * compteur de chargement est unique). Droits lus sans trace (`readProjectRights`, `callIfAllowed`) : aucun appel refusé
+ * n'est inscrit au Journal ; une lecture sautée faute de droit ou en échec est **dite**, jamais une liste vide trompeuse.
+ * Le centre et le déclencheur de la notification de bureau partagent un seul chargement en cours (`loadRemindersShared`).
+ */
+import type { PhaseOverview, ProjectSummary } from '../../../core/contracts/entities';
+import { toIsoDate } from '../../../core/domain/dates';
+import { computeReminders, type ReminderPhases, type ReminderProject, type Reminders } from '../../../core/reminders/compute';
+import { call } from '../../api/client';
+import { callIfAllowed, loadGenerations, readProjectRights, SupersededLoadError } from '../../components/permissions';
+import type { Skipped } from './reminders-model';
+
+export interface RemindersLoad {
+  today: string;
+  reminders: Reminders;
+  skipped: Skipped;
+}
+
+const RIGHTS = ['projects.get', 'items.list', 'phases.overview'] as const;
+
+/** Jour local du poste (date civile), utilisé pour tout calcul de l'interface. */
+export const localToday = (): string => toIsoDate(new Date());
+
+const generations = loadGenerations();
+
+/** À appeler quand le centre est démonté (espace quitté) : le chargement en cours cesse d'appeler le noyau. */
+export const cancelReminders = (): void => generations.cancel();
+
+export async function loadReminders(): Promise<RemindersLoad> {
+  const isLatest = generations.start();
+  const today = localToday();
+  const skipped: Skipped = { projects: 0, failed: 0, phases: 0 };
+  const rights = await readProjectRights(RIGHTS, isLatest);
+  rights.ensureCurrent();
+  const list: ProjectSummary[] | null = await callIfAllowed('projects.list', { status: ['active'] });
+  rights.ensureCurrent();
+  if (list === null) return { today, reminders: computeReminders([], today), skipped: { ...skipped, list: true } };
+
+  const inputs: ReminderProject[] = [];
+  for (const summary of list) {
+    if (summary.copy) continue;
+    try {
+      const can = await rights.forProject(summary.id, false);
+      if (!can('projects.get') || !can('items.list')) {
+        skipped.projects++;
+        continue;
+      }
+      rights.ensureCurrent();
+      const detail = await call('projects.get', { id: summary.id });
+      rights.ensureCurrent();
+      const items = await call('items.list', { projectId: summary.id });
+      let phases: ReminderPhases | null = null;
+      if (detail.method.definition.phases.length > 0) {
+        if (!can('phases.overview')) skipped.phases++;
+        else {
+          rights.ensureCurrent();
+          try {
+            const overview: PhaseOverview = await call('phases.overview', { projectId: summary.id });
+            phases = { current: overview.current, phases: overview.phases };
+          } catch (e) {
+            if (e instanceof SupersededLoadError) throw e;
+            skipped.phases++;
+          }
+        }
+      }
+      inputs.push({ id: summary.id, name: summary.name, definition: detail.method.definition, items, phases });
+    } catch (e) {
+      if (e instanceof SupersededLoadError) throw e;
+      skipped.failed++;
+    }
+  }
+  rights.ensureCurrent();
+  return { today, reminders: computeReminders(inputs, today), skipped };
+}
+
+let inflight: Promise<RemindersLoad> | null = null;
+
+/**
+ * Chargement partagé : le centre et le déclencheur de la notification demandent ensemble au lancement, une seule lecture
+ * a lieu. `fresh` (changement de données, minuit) relance une lecture ; la précédente est alors dépassée.
+ */
+export function loadRemindersShared(fresh = false): Promise<RemindersLoad> {
+  if (inflight && !fresh) return inflight;
+  const p = loadReminders().finally(() => {
+    if (inflight === p) inflight = null;
+  });
+  inflight = p;
+  return p;
+}

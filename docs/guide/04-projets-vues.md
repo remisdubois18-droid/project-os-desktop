@@ -139,3 +139,37 @@ Les boutons **Ce projet** et **Tous les projets** choisissent l’étendue de la
 - Rien ne se vide et rien ne s’efface tout seul : aucune suppression définitive n’est proposée. Un projet ne se supprime
   pas : il se clôture, puis s’archive.
 - L’Historique du projet garde la suppression puis la restauration.
+
+## Rappels et notifications
+
+Le bouton **Rappels**, en haut de l’écran de l’espace, affiche le nombre de rappels du jour. Il ouvre le panneau
+« Rappels du jour », qui donne la date en toutes lettres puis les éléments à regarder, en cinq groupes (un groupe vide
+n’est pas affiché) :
+
+- **En retard** : les éléments ouverts dont l’échéance est passée ;
+- **Jalons** : les jalons de la méthode proches ou dépassés, et la sortie de la phase courante quand sa date prévue est
+  dépassée ou proche (sans date prévue, rien) ;
+- **Réunions** : celles d’aujourd’hui et de demain, ni tenues ni annulées ;
+- **Échéances proches** : aujourd’hui, demain et jusqu’à 3 jours ;
+- **Décisions à prendre** : les décisions encore ouvertes.
+
+Un élément n’apparaît qu’une fois, dans le premier groupe qui le concerne. Chaque ligne donne la référence, le titre, le
+projet et l’échéance en toutes lettres (« en retard de 3 jours », « aujourd’hui », « demain », « dans 2 jours ») ; un clic
+ouvre l’élément (ou l’onglet « Phases et jalons »). Échap ferme le panneau. Un élément supprimé n’est pas compté ; restauré,
+il l’est de nouveau. Les copies partielles reçues n’ont pas de rappel. Quand votre compte ne lit pas un projet, le panneau
+le dit au lieu d’afficher une liste vide.
+
+Dans le même panneau, **Réglages des rappels** : la case **Notification de bureau** (l’interrupteur) et deux choix,
+**Au lancement de l’application** (une notification à chaque lancement) et **Une fois par jour** (une par jour et par
+espace, au premier moment où l’application est ouverte ce jour-là, y compris si elle reste ouverte la nuit). Le texte du
+panneau le précise : « Les rappels ne s’affichent que lorsque l’application est ouverte. Rien n’est envoyé hors de ce
+poste. » et « Ce réglage vaut pour ce poste. » Hors de l’application de bureau, ces réglages sont grisés.
+
+À savoir :
+
+- **Rien n’est rappelé quand l’application est fermée** : aucun service, aucun démarrage automatique, aucune tâche
+  planifiée.
+- La notification de bureau ne contient que des nombres (par exemple « 1 élément en retard, 1 échéance proche »), jamais
+  un titre : les titres ne se lisent que dans l’application.
+- Il n’y a ni report ni acquittement d’un rappel, ni courriel : la liste du jour est recalculée à chaque lecture.
+- Le réglage vaut pour le poste, pas pour un compte, et n’est jamais synchronisé.
