@@ -1,7 +1,7 @@
 /**
  * Cadre de l'espace ouvert : menu latéral et contenu. Menu rangé par groupes selon la disposition du compte courant
- * (chantier U, lot U3 ; ADR-U1 v3) : modèle fourni « Complet » par défaut, personnalisable ; rubrique inconnue des
- * modèles dans « Autres rubriques » ; rubrique refusée masquée par défaut, toujours dans « Toutes les rubriques » ;
+ * (chantier U, lot U3 ; ADR-U1 v3) : modèle par défaut calculé (« Personne seule » pour une personne seule,
+ * « Complet » en équipe), personnalisable ; groupe « Plus » replié (A1) ; rubrique inconnue des modèles dans « Autres rubriques » ; rubrique refusée masquée par défaut, toujours dans « Toutes les rubriques » ;
  * « Toutes les rubriques » et « Aide » toujours en bas ; compte, changement d'espace et bandeaux jamais masqués.
  */
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
@@ -25,6 +25,7 @@ import { SHELL_KEYS } from '../../core/ui/templates';
 import { AllSectionsPage } from './menu/AllSectionsPage';
 import { MenuCustomizer } from './menu/MenuCustomizer';
 import { MenuModelChoice, showModelChoice } from './menu/MenuModelChoice';
+import { groupsToShow, isPlusGroup, PlusGroup } from './menu/PlusGroup';
 import { closeWorkspaceGuarded, guardedNavigator, keyOfRoute, routeOf, SHELL_ENTRIES, type GuardedNavigator } from './menu/model';
 import { useMenuRights } from './menu/rights';
 import { DEFAULT_LANDING, PreferencesContext, usePreferences } from './menu/usePreferences';
@@ -147,6 +148,9 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   };
   const current = route.kind === 'section' ? sections.find((s) => s.key === route.key) : undefined;
   const activeKey = keyOfRoute(route);
+  // Entrée d'où l'on ouvre l'Aide : une rubrique qui correspond à une fonction principale ouvre l'onglet qui l'explique.
+  const lastEntryBeforeHelp = useRef<string | null>(null);
+  if (activeKey !== SHELL_KEYS.help) lastEntryBeforeHelp.current = activeKey;
   const entryButton = (key: string, label: string, isNew = false) => (
     <button
       type="button"
@@ -185,35 +189,41 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
             </strong>
           </div>
           <ul className="sidebar-nav">
-            {menu.groups.map((g) => (
+            {groupsToShow(menu.groups, prefs.loading).map((g) => (
               <li key={g.key} className="sidebar-group">
-                <span className="sidebar-group-label" id={`menu-group-${g.key}`}>
-                  {g.label}
-                </span>
-                <ul className="sidebar-group-entries" aria-labelledby={`menu-group-${g.key}`}>
-                  {g.entries.map((e) => (
-                    <li key={e.key}>
-                      {entryButton(e.key, e.label, e.isNew)}
-                      {e.key === SHELL_KEYS.projects && !projects.error && projects.data && projects.data.length > 0 && (
-                        // Lecture refusée (aucun compte choisi, droits retirés) : rien de la liste précédente (MC26-COORD-12).
-                        <ul className="sidebar-sub">
-                          {projects.data.slice(0, 12).map((p) => (
-                            <li key={p.id}>
-                              <button
-                                type="button"
-                                className={route.kind === 'project' && route.projectId === p.id ? 'nav-sub active' : 'nav-sub'}
-                                aria-current={route.kind === 'project' && route.projectId === p.id ? 'page' : undefined}
-                                onClick={() => go({ kind: 'project', projectId: p.id })}
-                              >
-                                {p.name}
-                              </button>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </li>
-                  ))}
-                </ul>
+                {isPlusGroup(g) ? (
+                  <PlusGroup group={g} activeKey={activeKey} entryButton={entryButton} />
+                ) : (
+                  <>
+                    <span className="sidebar-group-label" id={`menu-group-${g.key}`}>
+                      {g.label}
+                    </span>
+                    <ul className="sidebar-group-entries" aria-labelledby={`menu-group-${g.key}`}>
+                      {g.entries.map((e) => (
+                        <li key={e.key}>
+                          {entryButton(e.key, e.label, e.isNew)}
+                          {e.key === SHELL_KEYS.projects && !projects.error && projects.data && projects.data.length > 0 && (
+                            // Lecture refusée (aucun compte choisi, droits retirés) : rien de la liste précédente (MC26-COORD-12).
+                            <ul className="sidebar-sub">
+                              {projects.data.slice(0, 12).map((p) => (
+                                <li key={p.id}>
+                                  <button
+                                    type="button"
+                                    className={route.kind === 'project' && route.projectId === p.id ? 'nav-sub active' : 'nav-sub'}
+                                    aria-current={route.kind === 'project' && route.projectId === p.id ? 'page' : undefined}
+                                    onClick={() => go({ kind: 'project', projectId: p.id })}
+                                  >
+                                    {p.name}
+                                  </button>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
               </li>
             ))}
           </ul>
@@ -248,7 +258,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
               </div>
             ) : (
               <div className="muted small">
-                Connecté localement : {profile.data?.name ?? '…'}{' '}
+                Vous êtes : {profile.data?.name ?? '…'}{' '}
                 <button type="button" className="sidebar-link" onClick={() => setEditingName(profile.data?.name ?? '')}>
                   Modifier mon nom
                 </button>
@@ -314,7 +324,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
               onOpen={openEntry}
             />
           )}
-          {route.kind === 'help' && <HelpPage />}
+          {route.kind === 'help' && <HelpPage from={lastEntryBeforeHelp.current} />}
           {route.kind === 'section' && current && current.render()}
         </div>
       </div>

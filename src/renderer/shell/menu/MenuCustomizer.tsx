@@ -1,7 +1,8 @@
 /**
- * « Personnaliser le menu » (chantier U, lot U3 ; R-50 Q3, R-51) : partir d'un modèle (« Essentiel », « Complet », modèle
- * d'équipe proposé), ranger les rubriques par groupes, les retirer du menu (elles restent dans « Toutes les rubriques »),
- * choisir l'écran d'arrivée ; revenir au modèle ; publier sa disposition comme modèle d'équipe (droit d'administration).
+ * « Personnaliser le menu » (chantier U, lot U3 ; R-50 Q3, R-51) : partir d'un modèle (« Personne seule », « Essentiel »,
+ * « Complet », modèle d'équipe proposé), ranger les rubriques par groupes, les retirer du menu (elles restent dans « Toutes les rubriques »),
+ * choisir l'écran d'arrivée ; revenir au modèle ; publier sa disposition comme modèle d'équipe (droit d'administration,
+ * espace d'équipe seulement : la section n'a aucun sens pour une personne seule, A1).
  * « Toutes les rubriques », « Aide », le compte et « Changer d'espace » ne se personnalisent pas (jamais masqués).
  */
 import { useEffect, useState } from 'react';
@@ -114,21 +115,24 @@ export function MenuCustomizer({ prefs, available, onClose }: { prefs: Preferenc
     >
       {!prefs.canSave && prefs.cannotSaveReason && <div className="banner banner-warning">{prefs.cannotSaveReason}</div>}
       {prefs.savedOn === 'station' && (
-        <p className="muted small">Ce poste est synchronisé avec un autre compte : votre disposition est gardée sur ce poste seulement. La disposition de l’espace individuel n’y est pas reprise.</p>
+        <p className="muted small">Ce poste est synchronisé avec un autre compte : vos réglages d’affichage sont gardés sur ce poste seulement. Ceux de l’espace individuel n’y sont pas repris.</p>
       )}
       <section aria-labelledby="menu-templates-h">
         <h3 id="menu-templates-h">Partir d’un modèle</h3>
         <p className="muted small">Un modèle remplace votre menu et votre page « Mon travail ». Vous pouvez ensuite tout modifier.</p>
         <div className="menu-templates">
-          {(templates.length ? templates : [{ ref: 'essentiel', name: 'Essentiel' }, { ref: 'complet', name: 'Complet' }]).map((t) => (
+          {(templates.length
+            ? templates.filter((t) => !(prefs.team && t.ref === 'personne-seule'))
+            : [...(prefs.team ? [] : [{ ref: 'personne-seule', name: 'Personne seule' }]), { ref: 'essentiel', name: 'Essentiel' }, { ref: 'complet', name: 'Complet' }]
+          ).map((t) => (
             <Button key={t.ref} disabled={disabled} onClick={() => void run(() => prefs.adopt(t.ref), `Modèle « ${t.name} » appliqué`)}>
               {t.name}
               {'kind' in t && t.kind === 'team' ? ' (modèle d’équipe)' : ''}
             </Button>
           ))}
           {prefs.localAvailable && (
-            <Button disabled={disabled} onClick={() => void run(() => prefs.adopt('local'), 'Disposition reprise')}>
-              Reprendre la disposition de l’espace individuel
+            <Button disabled={disabled} onClick={() => void run(() => prefs.adopt('local'), 'Réglages d’affichage repris')}>
+              Reprendre les réglages d’affichage de l’espace individuel
             </Button>
           )}
         </div>
@@ -195,7 +199,7 @@ export function MenuCustomizer({ prefs, available, onClose }: { prefs: Preferenc
             ))}
         </select>
       </section>
-      {canPublish && (
+      {canPublish && prefs.team && (
         <section aria-labelledby="menu-team-h">
           <h3 id="menu-team-h">Proposer ce menu à l’équipe</h3>
           <p className="muted small">Le modèle d’équipe est proposé à chacun, jamais imposé : chacun l’adopte puis le modifie.</p>

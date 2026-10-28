@@ -1,0 +1,69 @@
+/**
+ * Chantier A1-MENU-SIMPLE, étape 5 : l'Aide. Nouvel onglet « Les fonctions principales » : six sujets, chacun renvoie
+ * à une rubrique ou à un écran qui existe (libellé lu au registre, jamais recopié) ; « Pour commencer » ne parle plus
+ * de synchronisation entre postes et cite les trois menus et « Plus ». Texte de navigation sur la tête de départ : rien
+ * n'est promis de ce que D1A, B1, C1 et C2 ajoutent.
+ */
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import { workspaceSections } from '../../src/renderer/features/registry';
+import { FUNCTION_TOPICS, labelOfEntry, panelFor } from '../../src/renderer/features/help/functions-help';
+import { HelpPage } from '../../src/renderer/features/help/HelpPage';
+import { SHELL_ENTRIES, routeOf } from '../../src/renderer/shell/menu/model';
+import { NavigationContext } from '../../src/renderer/shell/navigation';
+
+const nav = { route: { kind: 'help' as const }, navigate: () => undefined };
+const render = (props: Parameters<typeof HelpPage>[0] = {}) =>
+  renderToStaticMarkup(createElement(NavigationContext.Provider, { value: nav }, createElement(HelpPage, props)));
+
+describe('Aide : « Les fonctions principales »', () => {
+  it('six sujets, chacun avec une rubrique du registre ou un écran du cadre', () => {
+    expect(FUNCTION_TOPICS).toHaveLength(6);
+    const connues = new Set([...SHELL_ENTRIES.map((e) => e.key), ...workspaceSections().map((s) => s.key)]);
+    for (const t of FUNCTION_TOPICS) {
+      expect(connues.has(t.entry), t.id).toBe(true);
+      expect(labelOfEntry(t.entry), t.id).toBeTruthy();
+      expect(routeOf(t.entry).kind, t.id).toBeTruthy();
+    }
+    expect(new Set(FUNCTION_TOPICS.map((t) => t.id)).size).toBe(6);
+  });
+
+  it('l’onglet existe et rend les six sujets avec « Y aller » et le libellé lu au registre', () => {
+    const html = render({ initialPanel: 'fonctions' });
+    expect(html).toContain('Les fonctions principales');
+    expect(html.match(/Y aller/g)?.length).toBeGreaterThanOrEqual(6);
+    for (const t of FUNCTION_TOPICS) expect(html, t.id).toContain(labelOfEntry(t.entry)!.replace(/'/g, '&#x27;'));
+  });
+
+  it('chaque sujet tient en deux ou trois phrases', () => {
+    for (const t of FUNCTION_TOPICS) {
+      const phrases = t.text.split(/(?<=[.!?])\s+/).filter(Boolean);
+      expect(phrases.length, t.id).toBeGreaterThanOrEqual(2);
+      expect(phrases.length, t.id).toBeLessThanOrEqual(3);
+    }
+  });
+
+  it('aucune promesse sur les chantiers voisins', () => {
+    const tout = FUNCTION_TOPICS.map((t) => t.text).join(' ');
+    expect(tout).not.toMatch(/bient[ôo]t|prochainement|sera disponible|D1A|B1|C1|C2/);
+  });
+
+  it('s’ouvre d’emblée quand on vient d’une rubrique qui y correspond', () => {
+    for (const t of FUNCTION_TOPICS) expect(panelFor(t.entry), t.entry).toBe('fonctions');
+    expect(panelFor('journal')).toBe('start');
+    expect(panelFor(null)).toBe('start');
+  });
+});
+
+describe('Aide : « Pour commencer »', () => {
+  const html = render();
+  it('cite les trois menus et « Plus », plus de synchronisation entre postes', () => {
+    expect(html).toContain('Personne seule');
+    expect(html).toContain('Essentiel');
+    expect(html).toContain('Complet');
+    expect(html).toContain('Plus');
+    expect(html).not.toMatch(/synchronis/i);
+    expect(html).not.toContain('Deux modèles');
+  });
+});

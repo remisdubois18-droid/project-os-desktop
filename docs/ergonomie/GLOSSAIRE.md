@@ -37,3 +37,28 @@
 | groupes « Objets » et « Studio (packs de méthodes) » du catalogue des droits | `src/core/access/catalog.ts` | K | demande à la coordination (transmission du guide du ton) |
 | « Type d'objet à importer », « Types d'objets » | `features/imports/**`, Studio | R, coordination | même demande |
 | « Studio » dans les textes (« À enrichir dans le Studio ») | Studio, packs | coordination, G | même demande |
+
+## Mots remplacés à l'écran (D-59 ; chantier A1-MENU-SIMPLE)
+
+Mots du jargon interne qui ne doivent plus figurer dans le **menu, l'accueil, l'aide intégrée et les titres de rubriques**
+des fichiers d'A1. Statut **provisoire** : ces choix sont ceux d'ORCH du 2026-10-28 ; le propriétaire n'a pas encore relu la
+liste et peut en renverser un à tout moment. Seuls les mots au statut « validé » sont appliqués et contrôlés
+(`tests/unit-web/a1-glossaire.test.ts` lit ce tableau). Restent **proposés, non appliqués** : « pack », « jeton »,
+« coffre », « fournisseur » (leurs remplaçants attendent le propriétaire). Les libellés internes d'un autre écran se traitent
+par le chantier de cet écran ; « poste » reste le mot de l'ordinateur (tableau ci-dessus).
+
+| Mot ou tournure | Remplacement | Où A1 l'applique | Statut |
+|---|---|---|---|
+| Studio | Méthodes | aide, accueil | validé (provisoire) |
+| workflow, workflows | étapes | aide, textes du menu | validé (provisoire) |
+| dérogation | exception justifiée | aide | validé (provisoire) |
+| clé technique | nom court de la méthode | aide | validé (provisoire) |
+| trait | usage | aide | validé (provisoire) |
+| opérande | valeur comparée | aide | validé (provisoire) |
+| nœud | poste | aide, menu | validé (provisoire) |
+| empreinte | code de contrôle | aide, accueil | validé (provisoire) |
+| portée | périmètre | aide | validé (provisoire) |
+| capacité | droit | aide | validé (provisoire) |
+| disposition (du menu) | réglages d'affichage | menu, aide | validé (provisoire) |
+| Connecté localement | Vous êtes | pied du menu | validé (provisoire) |
+
