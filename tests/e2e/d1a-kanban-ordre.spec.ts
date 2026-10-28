@@ -175,3 +175,154 @@ test('colonne plus haute que la fenêtre : défilement vertical pendant le gliss
   await expect.poll(async () => (await column(page, 'a_faire')).slice(-2)).toEqual(['A-12', 'A-1']);
   await app.close();
 });
+
+/** Méthode d'essai publiée par l'API (jamais une méthode fournie modifiée) : `transitions` ou `required`. */
+async function publishTestMethod(page: Page, variant: 'transitions' | 'required'): Promise<void> {
+  await page.evaluate(async (variant) => {
+    const b = (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs;
+    const call = async <T,>(method: string, params: unknown): Promise<T> => {
+      const r = await b.invoke(method as never, params as never);
+      if (!r.ok) throw new Error(r.error.message);
+      return r.data as T;
+    };
+    const draft = await call<{ key: string; version: string; definition: { workflows: { key: string; transitions?: unknown[] }[]; objectTypes: { key: string; fields: { key: string; required?: boolean }[] }[] } }>('methods.createDraft', {
+      from: { key: 'builtin.simple', version: '1.3.0' },
+      key: `test.d1a_${variant}`,
+      name: variant === 'transitions' ? 'Méthode d’essai étapes imposées' : 'Méthode d’essai champ obligatoire',
+    });
+    const def = draft.definition;
+    if (variant === 'transitions') {
+      // Seuls passages prévus : À faire → En cours → Terminée. Tout le reste est « non prévu ».
+      def.workflows.find((w) => w.key === 'action')!.transitions = [
+        { from: ['a_faire'], to: 'en_cours', label: 'Démarrer' },
+        { from: ['en_cours'], to: 'terminee', label: 'Terminer' },
+      ];
+    } else {
+      def.objectTypes.find((t) => t.key === 'action')!.fields.find((f) => f.key === 'responsable')!.required = true;
+    }
+    await call('methods.updateDraft', { key: draft.key, version: draft.version, definition: def });
+    await call('methods.publish', { key: draft.key, version: draft.version });
+  }, variant);
+}
+
+/** Espace + projet d'une méthode d'essai publiée à l'instant ; ouvre l'onglet Kanban. */
+async function setupWithMethod(s: Sandbox, variant: 'transitions' | 'required') {
+  const { app, page } = await launch(s);
+  await applyHostedDisplay(app);
+  await page.getByLabel('Nom de l’espace').fill('Essai');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Essai'));
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByTestId('menu-model-choice').getByRole('button', { name: 'Décider plus tard' }).click();
+  await publishTestMethod(page, variant);
+  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await page.getByRole('radio', { name: variant === 'transitions' ? /Méthode d’essai étapes imposées/ : /Méthode d’essai champ obligatoire/ }).check();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByLabel('Nom du projet').fill('Projet méthode d’essai');
+  await page.getByRole('button', { name: 'Créer le projet' }).click();
+  await page.getByRole('tab', { name: 'Kanban' }).click();
+  await expect(page.locator('.kanban-col')).toHaveCount(5);
+  return { app, page };
+}
+
+test('ajout rapide : titre + Entrée au bas de n’importe quelle colonne, champ gardé ouvert, ordre conservé après relance', async () => {
+  const s = sandbox();
+  let { app, page } = await setup(s, 'Projet ajout', 0);
+  await expect(page.locator('.kanban-add')).toHaveCount(5);
+  const field = page.getByLabel('Titre de la carte');
+
+  // Première colonne : deux ajouts de suite, le champ reste ouvert, vide et prêt.
+  await page.locator('.kanban-col[data-state="a_faire"] .kanban-add').click();
+  await expect(field).toBeFocused();
+  await field.fill('Première');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => column(page, 'a_faire')).toEqual(['A-1']);
+  await expect(field).toHaveValue('');
+  await expect(field).toBeFocused();
+  await field.fill('Seconde');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => column(page, 'a_faire')).toEqual(['A-1', 'A-2']);
+  await expect(page.locator('.kanban-col[data-state="a_faire"] .kanban-card[data-item-ref="A-2"]')).toContainText('Seconde');
+
+  // Double envoi : deux Entrée sans attendre ne créent qu'une carte.
+  await field.fill('Unique');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => column(page, 'a_faire')).toEqual(['A-1', 'A-2', 'A-3']);
+  await page.waitForTimeout(500);
+  expect(await column(page, 'a_faire')).toEqual(['A-1', 'A-2', 'A-3']);
+
+  // Titre vide ignoré ; titre trop long refusé en français ; Échap ferme.
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await field.fill('x'.repeat(501));
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('alert').filter({ hasText: 'Le titre est trop long (500 signes au plus).' })).toBeVisible();
+  expect(await column(page, 'a_faire')).toEqual(['A-1', 'A-2', 'A-3']);
+  await page.keyboard.press('Escape');
+  await expect(field).toBeHidden();
+
+  // Une autre colonne : la carte y arrive, en bas.
+  await page.locator('.kanban-col[data-state="en_cours"] .kanban-add').click();
+  await page.getByLabel('Titre de la carte').fill('Déjà en route');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => column(page, 'en_cours')).toEqual(['A-4']);
+  await shot(page, 'd1a-ajout-rapide');
+  await page.getByLabel('Titre de la carte').fill('Encore une');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => column(page, 'en_cours')).toEqual(['A-4', 'A-5']);
+  await page.keyboard.press('Escape');
+
+  // « Fiche complète… » ouvre la fiche avec le titre déjà saisi.
+  await page.locator('.kanban-col[data-state="a_faire"] .kanban-add').click();
+  await page.getByLabel('Titre de la carte').fill('Titre repris');
+  await page.getByRole('button', { name: 'Fiche complète…' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByLabel('Titre')).toHaveValue('Titre repris');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+
+  // Relance : cartes et ordre conservés.
+  await app.close();
+  ({ app, page } = await launch(s));
+  await applyHostedDisplay(app);
+  await page.getByRole('button', { name: 'Projet ajout' }).first().click();
+  await page.getByRole('tab', { name: 'Kanban' }).click();
+  await expect.poll(() => column(page, 'a_faire')).toEqual(['A-1', 'A-2', 'A-3']);
+  expect(await column(page, 'en_cours')).toEqual(['A-4', 'A-5']);
+  await app.close();
+});
+
+test('ajout rapide : colonne que la méthode refuse → carte créée dans la première colonne et message qui le dit', async () => {
+  const s = sandbox();
+  const { app, page } = await setupWithMethod(s, 'transitions');
+  await page.locator('.kanban-col[data-state="terminee"] .kanban-add').click();
+  await page.getByLabel('Titre de la carte').fill('Refusée');
+  await page.keyboard.press('Enter');
+  const alert = page.getByRole('alert').filter({ hasText: 'A-1 a été ajoutée dans « À faire »' });
+  await expect(alert).toContainText('votre méthode ne permet pas de la placer directement dans « Terminée ».');
+  await expect(alert).not.toContainText('workflow');
+  await expect.poll(() => column(page, 'a_faire')).toEqual(['A-1']);
+  expect(await column(page, 'terminee')).toEqual([]);
+  await shot(page, 'd1a-ajout-refuse');
+  // Une colonne prévue par la méthode : la carte y arrive.
+  await page.getByLabel('Titre de la carte').fill('Prévue');
+  await page.keyboard.press('Escape');
+  await page.locator('.kanban-col[data-state="en_cours"] .kanban-add').click();
+  await page.getByLabel('Titre de la carte').fill('Prévue');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => column(page, 'en_cours')).toEqual(['A-2']);
+  await app.close();
+});
+
+test('ajout rapide : un champ obligatoire envoie à la fiche complète, titre déjà saisi, avec la phrase qui l’explique', async () => {
+  const s = sandbox();
+  const { app, page } = await setupWithMethod(s, 'required');
+  await page.locator('.kanban-col[data-state="a_faire"] .kanban-add').click();
+  await page.getByLabel('Titre de la carte').fill('Avec responsable');
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByLabel('Titre')).toHaveValue('Avec responsable');
+  await expect(page.getByRole('status').filter({ hasText: 'Une carte « Action » demande d’autres informations : complétez la fiche.' })).toBeVisible();
+  expect(await column(page, 'a_faire')).toEqual([]);
+  await app.close();
+});

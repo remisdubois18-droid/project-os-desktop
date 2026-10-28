@@ -1,0 +1,144 @@
+/**
+ * Ajout rapide d'une carte au bas d'une colonne du tableau (D1A, UC-16) : on tape le titre, Entrée crée la carte et le champ
+ * reste ouvert pour la suivante. La carte est créée à l'état de départ du flux (aucune règle de la méthode n'est contournée) ;
+ * pour une autre colonne, un changement d'état suit, sans position (la carte neuve est la dernière : elle arrive en bas). Les
+ * deux écritures ne sont pas atomiques : si la seconde est refusée, la carte reste dans la première colonne et l'écran le dit.
+ * Un type dont un champ est obligatoire passe par la fiche complète, titre déjà saisi.
+ */
+import { useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import type { Item } from '../../../../core/contracts/entities';
+import type { ViewDef } from '../../../../core/contracts/method';
+import { initialFieldValues, missingRequired } from '../../../../core/domain/fields';
+import { findType } from '../../../../core/domain/method-model';
+import { call, toApiError } from '../../../api/client';
+import { Button } from '../../../components/ui';
+import { useToast } from '../../../components/toast';
+import type { ProjectContext } from '../../types';
+import { addedInFirstColumn, needsFullSheet, QUICK_ADD_CANCEL, QUICK_ADD_FIELD, QUICK_ADD_FULL, QUICK_ADD_OPEN, QUICK_ADD_SUBMIT, QUICK_ADD_TYPE, titleTooLong } from './kanban-messages';
+
+/** Même borne que `items.create` (contrat). */
+const TITLE_MAX = 500;
+
+export interface KanbanQuickAddProps {
+  ctx: ProjectContext;
+  view: ViewDef;
+  /** Colonne où la carte doit arriver, son libellé, et la colonne de départ du flux avec son libellé. */
+  state: string;
+  stateLabel: string;
+  initial: string;
+  initialLabel: string;
+  /** Copie partielle, projet clôturé ou archivé : rien n'est proposé. */
+  readOnly: boolean;
+  /** Pour l'essai de rendu statique : le champ est ouvert d'emblée. */
+  defaultOpen?: boolean;
+}
+
+export function KanbanQuickAdd({ ctx, view, state, stateLabel, initial, initialLabel, readOnly, defaultOpen = false }: KanbanQuickAddProps) {
+  const toast = useToast();
+  const def = ctx.method.definition;
+  const types = view.typeKeys.map((k) => findType(def, k)).filter((t): t is NonNullable<typeof t> => !!t);
+  const [open, setOpen] = useState(defaultOpen);
+  const [title, setTitle] = useState('');
+  const [typeKey, setTypeKey] = useState(types[0]?.key ?? view.typeKeys[0]!);
+  const [error, setError] = useState('');
+  const busy = useRef(false);
+  const input = useRef<HTMLInputElement>(null);
+  if (readOnly) return null;
+  const id = `kanban-quick-${state}`;
+
+  const close = () => {
+    setOpen(false);
+    setTitle('');
+    setError('');
+  };
+
+  const fullSheet = (message?: string) => {
+    ctx.createItem(typeKey, title.trim() ? { title: title.trim() } : {});
+    if (message) toast.info(message);
+    close();
+  };
+
+  const submit = async (e?: FormEvent) => {
+    e?.preventDefault();
+    const text = title.trim();
+    if (!text || busy.current) return;
+    if (text.length > TITLE_MAX) {
+      setError(titleTooLong(TITLE_MAX));
+      return;
+    }
+    const type = findType(def, typeKey);
+    if (type && missingRequired(type.fields, initialFieldValues(type.fields, {}).values).length > 0) {
+      fullSheet(needsFullSheet(type.label));
+      return;
+    }
+    busy.current = true;
+    setError('');
+    let created: Item | null = null;
+    try {
+      created = await call('items.create', { projectId: ctx.project.id, typeKey, title: text });
+      if (state !== initial) {
+        try {
+          await call('items.transition', { id: created.id, rev: created.rev, to: state });
+        } catch {
+          // Les raisons sont celles de la méthode quand la condition existe ; un passage non déclaré n'a pas de raison à citer.
+          const option = (await call('items.availableTransitions', { id: created.id }).catch(() => [])).find((o) => o.to === state);
+          toast.error(addedInFirstColumn(created.ref, initialLabel, stateLabel), option && !option.allowed ? option.reasons : undefined);
+        }
+      }
+      setTitle('');
+      input.current?.focus();
+    } catch (failure) {
+      const err = toApiError(failure);
+      setError(err.reasons?.[0] ?? err.message);
+    } finally {
+      busy.current = false;
+    }
+  };
+
+  if (!open) {
+    return (
+      <Button size="sm" variant="ghost" className="kanban-add" onClick={() => setOpen(true)}>
+        {QUICK_ADD_OPEN}
+      </Button>
+    );
+  }
+
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key === 'Escape') {
+      e.stopPropagation();
+      close();
+    }
+  };
+
+  return (
+    <form className="kanban-quick-add" onSubmit={(e) => void submit(e)} onKeyDown={onKeyDown} data-state={state}>
+      {types.length > 1 && (
+        <select aria-label={QUICK_ADD_TYPE} value={typeKey} onChange={(e) => setTypeKey(e.target.value)}>
+          {types.map((t) => (
+            <option key={t.key} value={t.key}>
+              {t.label}
+            </option>
+          ))}
+        </select>
+      )}
+      <label htmlFor={id}>{QUICK_ADD_FIELD}</label>
+      <input id={id} ref={input} type="text" value={title} autoFocus autoComplete="off" onChange={(e) => setTitle(e.target.value)} aria-invalid={error ? true : undefined} />
+      {error && (
+        <p className="kanban-quick-add-error small" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="kanban-quick-add-actions">
+        <Button type="submit" size="sm" variant="primary">
+          {QUICK_ADD_SUBMIT}
+        </Button>
+        <Button size="sm" onClick={close}>
+          {QUICK_ADD_CANCEL}
+        </Button>
+        <Button size="sm" variant="ghost" onClick={() => fullSheet()}>
+          {QUICK_ADD_FULL}
+        </Button>
+      </div>
+    </form>
+  );
+}

@@ -22,6 +22,7 @@ import { announceEdge, announcePosition, KEYBOARD_HINT } from './kanban-messages
 import { insertionIndex, orderColumn, planDrop, planKeyMove, verticalScrollStep, type KeyDirection } from './kanban-order';
 import { RANK_OVERFLOW_MESSAGE } from '../../../../core/domain/rank';
 import './kanban-board.css';
+import { KanbanQuickAdd } from './KanbanQuickAdd';
 
 export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) {
   const def = ctx.method.definition;
@@ -247,11 +248,6 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
                 <span>{s.label}</span>
                 <span className="count">{col.cards.length}</span>
               </header>
-              {!copy && s.key === workflow.initial && view.typeKeys.length === 1 && (
-                <Button size="sm" variant="ghost" className="kanban-add" onClick={() => ctx.createItem(view.typeKeys[0]!)}>
-                  + Ajouter
-                </Button>
-              )}
               <ul className="kanban-cards">
                 {col.cards.map((i) => {
                   const type = findType(def, i.typeKey);
@@ -302,6 +298,15 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
                   );
                 })}
               </ul>
+              <KanbanQuickAdd
+                ctx={ctx}
+                view={view}
+                state={s.key}
+                stateLabel={s.label}
+                initial={workflow.initial}
+                initialLabel={workflow.states.find((x) => x.key === workflow.initial)?.label ?? workflow.initial}
+                readOnly={readOnly}
+              />
             </section>
           );
         })}
