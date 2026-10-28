@@ -556,7 +556,7 @@ export function TemplateView({ templateId, onCopied }: { templateId: string; onC
                   {formatDateTime(tv.createdAt)} — {tv.createdBy}
                 </td>
                 <td className="small">{tv.publishedAt ? `${formatDateTime(tv.publishedAt)} — ${tv.publishedBy} (méthode ${tv.validatedMethodVersion})` : '—'}</td>
-                <td className="nowrap">
+                <td>
                   <Button size="sm" onClick={() => setVersionId(tv.id)} disabled={tv.id === version.id} aria-label={`Afficher la version ${tv.version}`}>
                     Afficher
                   </Button>{' '}
