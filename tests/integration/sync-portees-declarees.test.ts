@@ -28,8 +28,10 @@ describe('portées déclarées sur un espace réel', () => {
     const k = new Set(['access', 'sync', 'meetings']);
     expect(report.unscoped.filter((u) => k.has(u.module))).toEqual([]);
     const meetings = BACKEND_MODULES.find((m) => m.id === 'meetings')!;
+    // Les tables propres au poste (C1 : choix du compte rendu, repères de point) n'ont jamais de portée : elles sont exclues.
+    const stationOfMeetings = new Set(meetings.replication?.stationTables ?? []);
     expect(Object.keys(meetings.tableScopes ?? {}).sort()).toEqual(
-      db.all<{ name: string }>(`SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'meeting\\_%' ESCAPE '\\'`).map((r) => r.name).sort(),
+      db.all<{ name: string }>(`SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'meeting\\_%' ESCAPE '\\'`).map((r) => r.name).filter((n) => !stationOfMeetings.has(n)).sort(),
     );
     // Réplication déclarée (L4.4) : les sept tables `meeting_*`, pièces jointes en fichiers gérés.
     expect([...(meetings.replication?.replicatedTables ?? [])]).toEqual([
