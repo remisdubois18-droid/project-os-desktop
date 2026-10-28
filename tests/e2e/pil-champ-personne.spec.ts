@@ -42,7 +42,7 @@ test('champ « personne » : comptes de l’équipe proposés, saisie libre gard
 
   // Studio : copie de la méthode par phases avec un rôle « Sponsor » décideur du premier jalon. Aucune liste de personnes.
   await nav.getByRole('button', { name: 'Méthodes', exact: true }).click();
-  await page.getByRole('button', { name: /^Copier « Méthode par phases » v/ }).click();
+  await page.getByRole('button', { name: /^Copier « Méthode par phases » v/ }).last().click(); // plusieurs versions fournies : la plus récente
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
   await page.getByRole('tab', { name: 'Phases' }).click();

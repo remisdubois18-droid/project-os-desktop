@@ -18,7 +18,7 @@ test('durée indicative au Studio, date suggérée retenue sur action puis modif
 
   // Studio : copie de la méthode par phases, durée indicative de 20 jours pour le cadrage.
   await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Méthodes', exact: true }).click();
-  await page.getByRole('button', { name: /^Copier « Méthode par phases » v/ }).click();
+  await page.getByRole('button', { name: /^Copier « Méthode par phases » v/ }).last().click(); // plusieurs versions fournies : la plus récente
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
   await page.getByRole('tab', { name: 'Phases' }).click();
