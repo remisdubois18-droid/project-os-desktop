@@ -16,6 +16,7 @@ import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import type { BackendModule, ModuleContext } from '../../src/backend/modules/types';
 import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-server/authority';
 import { createSyncServer } from '../../src/backend/sync-server/server';
+import type { Item } from '../../src/core/contracts/entities';
 import { compareItemsByRank, rankBetween } from '../../src/core/domain/rank';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -127,7 +128,7 @@ describe('D1A : ordre manuel des cartes sur deux postes et un point (UC-42)', ()
     const w = await world();
     const project = await w.a.call('projects.create', { name: 'Projet partagé', methodKey: 'builtin.simple' });
     await w.a.call('access.shareProject', { projectId: project.id, accountId: w.nina.id, level: 'write' });
-    const cards = [];
+    const cards: Item[] = [];
     for (const t of ['un', 'deux', 'trois', 'quatre', 'cinq']) cards.push(await w.a.call('items.create', { projectId: project.id, typeKey: 'action', title: t }));
     await settle(w);
     expect(sameEverywhere(w)).toEqual(['A-1', 'A-2', 'A-3', 'A-4', 'A-5']);
