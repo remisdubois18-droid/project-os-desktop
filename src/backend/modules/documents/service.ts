@@ -83,6 +83,9 @@ import { CONTENT_MAX_BYTES } from '../../../core/sync/protocol';
 import { documentsFolderOf } from '../../workspace/integrity';
 import { isProgramFile, PROGRAM_IMPORT_REFUSAL } from '../../../core/documents/program-files';
 import { keptBindings } from '../../../core/documents/auto-bindings';
+import { generationStartValues } from '../../../core/documents/generation-fields';
+import { planFields, planSlots, slotsAvailability, UNSAVED_SOURCE_NOTE, unsavedCopySentence } from '../../../core/documents/reuse';
+import type { ReusePlan } from '../../../core/contracts/api/documents';
 
 export const DOCUMENT_ENTITY = 'document';
 /**
@@ -3182,6 +3185,129 @@ export class DocumentService {
 
   divergences(documentId: string, versionId?: string): DivergenceReport {
     return this.divergenceReport(documentId, versionId).report;
+  }
+
+  /* ============================================================ Reprise des valeurs d'un document (B3) */
+
+  /**
+   * Le compte de l'appel lit-il cet élément ? Même décision « à blanc » que `assertReadsEveryUsedItem` (`items.get`, aucune
+   * écriture ni trace). Mode individuel : toute lecture accordée.
+   */
+  private callerReads(it: Item): boolean {
+    const info = this.s.callInfo();
+    const actor = this.s.actor;
+    type WriteCheck = Parameters<WorkspaceSession['checkServiceWrite']>[0];
+    const operation = {
+      kind: 'document' as string as WriteCheck['operation']['kind'],
+      operationId: info.operationId ?? it.id,
+      accountId: actor.id,
+      accountName: actor.name,
+      label: `Plan de reprise des valeurs du document ${it.ref}`,
+    };
+    return this.s.checkServiceWrite({
+      operation,
+      action: 'update',
+      method: 'items.get',
+      target: { projectId: it.projectId, typeKey: it.typeKey, objectId: it.id, subject: { title: it.title, state: it.state, fields: it.fields } },
+    }).allowed;
+  }
+
+  /**
+   * Document d'origine d'une reprise. Aucun oracle : un identifiant inconnu, un document que le compte ne lit pas et un
+   * élément qui n'existe pas donnent le même refus. Le refus « supprimé » n'est dit qu'à qui lit le document.
+   */
+  private reuseSource(documentId: string): ReturnType<DocumentService['docContext']> {
+    const notFound = () => new PosError('NOT_FOUND', 'Document d’origine introuvable.');
+    let item: Item;
+    try {
+      item = this.s.items.get(documentId);
+    } catch (e) {
+      throw PosError.is(e) ? notFound() : e;
+    }
+    if (!this.callerReads(item)) throw notFound();
+    if (item.deletedAt) throw new PosError('IMMUTABLE', 'Le document d’origine a été supprimé : restaurez-le pour reprendre ses valeurs.');
+    return this.docContext(documentId);
+  }
+
+  /**
+   * Plan de reprise : ce qui serait repris du document d'origine pour générer depuis un modèle. **Lecture seule** : rien
+   * n'est écrit, ni ligne, ni fichier, ni événement. Mêmes droits que la génération (`assertReadsEveryUsedItem` sur le
+   * modèle cible, appelé tel quel) ; la lecture du document d'origine est décidée ici. Les valeurs saisies dans le fichier
+   * viennent de `divergenceReport` (une seule relecture, comparateur non copié) ; leur disponibilité est décidée d'après la
+   * lignée de la version, jamais d'après le résultat des écarts (une version importée dirait « retiré » partout).
+   */
+  reusePlan(p: { projectId: string; templateId: string; templateVersion?: number | undefined; fromDocumentId: string; fromVersionId?: string | undefined; documentId?: string | undefined }): ReusePlan {
+    const t = this.templateRow(p.templateId);
+    if (t.archived_at) throw new PosError('IMMUTABLE', 'Ce modèle est archivé : désarchivez-le pour l’utiliser de nouveau.');
+    this.requireAssociation(t, 'générer un document');
+    const published = this.templateVersions(t.id).filter((v) => v.status === 'published');
+    const tv = p.templateVersion ? published.find((v) => Number(v.version) === p.templateVersion) : published[published.length - 1];
+    if (!tv) {
+      throw new PosError('VALIDATION', p.templateVersion ? `Le modèle « ${t.name} » n’a pas de version publiée ${p.templateVersion}.` : `Le modèle « ${t.name} » n’a aucune version publiée.`);
+    }
+    const project = this.s.projects.get(p.projectId);
+    if (project.methodKey !== t.method_key) throw new PosError('VALIDATION', `Le modèle « ${t.name} » est rattaché à une autre méthode que celle du projet.`);
+    const def = this.s.projects.methodOf(project);
+    const type = this.documentType(def, t.type_key);
+
+    const src = this.reuseSource(p.fromDocumentId);
+    let mode: ReusePlan['mode'];
+    if (p.documentId) {
+      if (p.documentId !== p.fromDocumentId) throw new PosError('VALIDATION', 'Pour régénérer un document, la version à reprendre est celle de ce même document.');
+      if (src.item.projectId !== project.id) throw new PosError('VALIDATION', 'Ce document appartient à un autre projet.');
+      if (src.item.typeKey !== t.type_key) throw new PosError('VALIDATION', 'Ce modèle ne correspond pas au type de ce document.');
+      this.assertDocWritable(src);
+      mode = 'previous';
+    } else if (src.item.projectId === project.id) {
+      mode = 'project';
+    } else {
+      throw new PosError('VALIDATION', 'La reprise depuis un autre projet n’est pas encore disponible.');
+    }
+    const bindings = parseJson<Binding[]>(tv.bindings, []);
+    // Mêmes droits que la génération : celui qui ne lit pas tout ce que lit le modèle cible n'a pas de plan.
+    this.assertReadsEveryUsedItem(bindings, this.dataContext(project, def, type, mode === 'previous' ? src.item : null, null));
+
+    const rows = this.versionRows(src.item.id);
+    const row = p.fromVersionId ? rows.find((r) => r.id === p.fromVersionId) : rows[rows.length - 1];
+    if (p.fromVersionId && !row) throw new PosError('NOT_FOUND', 'Version introuvable.');
+    const notes: string[] = [];
+    const out: ReusePlan = { mode, fromDocumentId: src.item.id, fromRef: src.item.ref, fromVersionId: row?.id ?? null, fromVersion: row ? Number(row.version) : null, fields: [], slots: [], notes };
+    if (mode === 'project') {
+      out.fields = planFields({ target: type.fields, source: src.type.fields, sourceValues: src.item.fields, current: generationStartValues(type.fields) });
+    }
+    if (!row) {
+      if (mode === 'previous') throw new PosError('VALIDATION', 'Ce document n’a encore aucune version.');
+      notes.push('Ce document n’a encore aucune version : seuls ses champs sont repris.');
+      return out;
+    }
+    // La copie de travail modifiée hors application n'est pas une version : `generate` l'enregistrerait d'abord.
+    const latest = rows[rows.length - 1]!;
+    if (this.workingStatus(src.details, latest, false) === 'modified') {
+      if (mode === 'previous') throw new PosError('VALIDATION', unsavedCopySentence(Number(latest.version) + 1));
+      notes.push(UNSAVED_SOURCE_NOTE);
+    }
+    let readsBack = false;
+    try {
+      readsBack = adapterFor(row.relative_path).readsBack;
+    } catch {
+      // Format inconnu de ce poste : valeurs du fichier non relues.
+    }
+    let availability = slotsAvailability(rows.map((r) => ({ version: Number(r.version), source: r.source })), Number(row.version), readsBack);
+    let divergences: Divergence[] = [];
+    let sourceBindings: Binding[] = [];
+    if (availability.available) {
+      const report = this.divergenceReport(src.item.id, row.id).report;
+      if (report.unavailable !== null) availability = { available: false, reason: report.unavailable };
+      else {
+        divergences = report.divergences;
+        const base = rows.filter((r) => r.source === 'generated' && Number(r.version) <= Number(row.version)).pop();
+        sourceBindings = parseJson<Binding[]>(base?.bindings ?? null, []);
+      }
+    }
+    const slots = planSlots({ targetBindings: bindings, sourceBindings, divergences, availability });
+    out.slots = slots.lines;
+    notes.push(...slots.notes);
+    return out;
   }
 
   /**

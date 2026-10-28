@@ -13,7 +13,7 @@
  * - une nouvelle version de document ne remplace jamais une version existante.
  */
 import { z } from 'zod';
-import type { Item, Timestamp } from '../entities';
+import type { FieldValue, Item, Timestamp } from '../entities';
 import type { Issue } from '../errors';
 import type { StateCategory } from '../method';
 import { fileRefSchema, isSafeFileRefName } from '../capture';
@@ -416,6 +416,45 @@ export interface Divergence {
   applicable: boolean;
   /** Raison lorsque `applicable` est faux. */
   notApplicableReason: string | null;
+}
+
+/* ------------------------------------------------------------------ Reprise des valeurs d'un document (B3) */
+
+export type ReuseState = 'will' | 'same' | 'missing' | 'differs' | 'cannot';
+
+/** Une ligne du plan de reprise : une valeur reprise, ou une raison de ne pas la reprendre. */
+export interface ReuseLine {
+  /** `field` : champ du document ; `slot` : valeur saisie dans le fichier ; `list` : liste (jamais reprise). */
+  kind: 'field' | 'slot' | 'list';
+  key: string;
+  label: string;
+  state: ReuseState;
+  reason: string;
+  /** Valeur reprise (champ : normalisée ; emplacement : texte du fichier) ; `null` si la ligne n'est pas reprenable. */
+  value: FieldValue;
+  /** Texte montré pour `value` (libellé d'option, date lisible…). */
+  shown: string | null;
+  /** Emplacement : valeur actuelle de la donnée du projet (jamais modifiée par la reprise). */
+  dataValue: string | null;
+  carriable: boolean;
+  defaultChecked: boolean;
+}
+
+/**
+ * Plan de reprise (lecture, aucune écriture). `previous` : version précédente du même document ; `project` : autre
+ * document du même projet ; `other_project` : document d'un autre projet de la même méthode (champs seulement).
+ */
+export interface ReusePlan {
+  mode: 'previous' | 'project' | 'other_project';
+  fromDocumentId: string;
+  /** Référence du document d'origine (jamais son titre dans la trace). */
+  fromRef: string;
+  fromVersionId: string | null;
+  fromVersion: number | null;
+  fields: ReuseLine[];
+  slots: ReuseLine[];
+  /** Phrases d'ensemble (valeurs du fichier non disponibles, modification non enregistrée…). */
+  notes: string[];
 }
 
 /** Réglage « Dossier des documents » de ce poste (P4B) : jamais synchronisé ni sauvegardé avec l'espace. */
@@ -846,6 +885,20 @@ export const documentsParams = {
   'documents.search': z.strictObject({ projectId: idSchema, query: text(200), includeArchived: z.boolean().optional() }),
   'documents.setArchived': z.strictObject({ documentId: idSchema, archived: z.boolean() }),
   'documents.divergences': z.strictObject({ documentId: idSchema, versionId: idSchema.optional() }),
+  /**
+   * Plan de reprise des valeurs d'un document (B3, lecture seule, aucune écriture, non captée) : ce qui serait repris du
+   * document `fromDocumentId` (version `fromVersionId`, la dernière par défaut) pour générer depuis `templateId`. Le
+   * document d'origine ne se nomme jamais `documentId` : ce nom de premier niveau désigne le document **écrit** (cible
+   * d'accès) ; `documentId` n'est donné que pour la version précédente du même document.
+   */
+  'documents.reusePlan': z.strictObject({
+    projectId: idSchema,
+    templateId: idSchema,
+    templateVersion: z.number().int().positive().optional(),
+    fromDocumentId: idSchema,
+    fromVersionId: idSchema.optional(),
+    documentId: idSchema.optional(),
+  }),
   /** Reporte la valeur lue dans le document vers la donnée de référence (écriture par le noyau, tracée). */
   'documents.applyDivergence': z.strictObject({ documentId: idSchema, versionId: idSchema, key: z.string().min(1).max(300) }),
   /** « Dossier des documents » de ce poste (P4B) : état du réglage et du dossier. */
@@ -924,6 +977,7 @@ export interface DocumentsResults {
   'documents.search': SearchHit[];
   'documents.setArchived': DocumentDetail;
   'documents.divergences': DivergenceReport;
+  'documents.reusePlan': ReusePlan;
   'documents.applyDivergence': { divergences: DivergenceReport; issues: Issue[] };
   'documents.getFolder': DocumentsFolderState;
   'documents.setFolder': DocumentsFolderChange;
