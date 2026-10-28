@@ -215,7 +215,7 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'items.availableTransitions': r('Lire les transitions possibles', 'items', item()),
   'items.transition': w('Changer l’état d’un objet', 'items', item()),
   'items.delete': w('Supprimer un objet', 'items', item()),
-  'items.restore': w('Rétablir un objet', 'items', item()),
+  'items.restore': w('Restaurer un objet', 'items', item()),
   'links.list': r('Lister les liens', 'links', project()),
   'links.create': w('Créer un lien', 'links', project()),
   'links.delete': w('Supprimer un lien', 'links', entity()),
