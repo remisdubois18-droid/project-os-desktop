@@ -1,8 +1,9 @@
 /**
  * Chantier U, UI-08 (lot UI, « choix Essentiel ou Complet ») : le panneau de premier choix du modèle de menu.
  * - affichage : compte qui peut enregistrer, aucune disposition de menu, choix non écarté (`showModelChoice`) ;
- * - candidats : « Essentiel » d'abord (conseillé pour débuter), « Complet », puis les modèles d'équipe ; repli sur
- *   les modèles fournis si `ui.listTemplates` n'est pas lisible ;
+ * - candidats : « Personne seule » d'abord (conseillé pour débuter, espace individuel), « Essentiel », « Complet », puis
+ *   les modèles d'équipe ; « Personne seule » absent en équipe ; repli sur les modèles fournis si `ui.listTemplates`
+ *   n'est pas lisible ;
  * - aperçu : les rubriques réelles de chaque modèle (jamais un texte en dur), droits du compte compris ;
  * - rendu : marque « Conseillé pour débuter » sobre, choix explicites, « Décider plus tard », refus expliqué.
  */
@@ -90,13 +91,19 @@ describe('affichage du panneau de premier choix (UI-08)', () => {
 });
 
 describe('modèles proposés (UI-08)', () => {
-  it('sans liste lisible : « Essentiel » d’abord puis « Complet », menus fournis réels', () => {
+  it('sans liste lisible : « Personne seule », « Essentiel » puis « Complet », menus fournis réels', () => {
     const c = modelCandidates(null, false);
-    expect(c.map((x) => x.ref)).toEqual(['essentiel', 'complet']);
-    expect(c[0]!.menu!.groups.flatMap((g) => g.entries)).toEqual(providedMenu('essentiel', { team: false }).groups.flatMap((g) => g.entries));
+    expect(c.map((x) => x.ref)).toEqual(['personne-seule', 'essentiel', 'complet']);
+    expect(c[1]!.menu!.groups.flatMap((g) => g.entries)).toEqual(providedMenu('essentiel', { team: false }).groups.flatMap((g) => g.entries));
   });
 
-  it('liste du service : fournis d’abord, « Essentiel » en tête, modèles d’équipe ensuite', () => {
+  it('espace d’équipe : « Personne seule » n’est pas proposé, ni en repli ni dans la liste du service', () => {
+    expect(modelCandidates(null, true).map((x) => x.ref)).toEqual(['essentiel', 'complet']);
+    const fromService = modelCandidates(null, false).map((x) => ({ ...x, kind: 'provided' as const, rev: null, publishedBy: null, publishedAt: null, home: null }));
+    expect(modelCandidates(fromService, true).map((x) => x.ref)).toEqual(['essentiel', 'complet']);
+  });
+
+  it('liste du service : fournis d’abord, « Personne seule » en tête, modèles d’équipe ensuite', () => {
     const teamTemplate: UiTemplate = {
       ref: 'team:eq1',
       name: 'Modèle de l’équipe',
@@ -114,8 +121,9 @@ describe('modèles proposés (UI-08)', () => {
 
   it('modèle « Essentiel » en espace d’équipe : le groupe « Équipe » est proposé', () => {
     const c = modelCandidates(null, true);
+    expect(c[0]!.ref).toBe('essentiel');
     expect(c[0]!.menu!.groups.some((g) => g.key === 'equipe')).toBe(true);
-    expect(modelCandidates(null, false)[0]!.menu!.groups.some((g) => g.key === 'equipe')).toBe(false);
+    expect(modelCandidates(null, false)[1]!.menu!.groups.some((g) => g.key === 'equipe')).toBe(false);
   });
 });
 
@@ -127,6 +135,8 @@ describe('aperçu des rubriques (UI-08)', () => {
     const complet = previewOf(providedMenu('complet', { team: false }), AVAILABLE, yes);
     expect(complet.flatMap((g) => g.entries.map((e) => e.label))).toContain('Méthodes');
     expect(complet.find((g) => g.key === 'reglages')!.entries).toHaveLength(8);
+    const seule = previewOf(providedMenu('personne-seule', { team: false }), AVAILABLE, yes);
+    expect(seule.map((g) => g.label)).toEqual(['Travail', 'Réunions', 'Documents', 'Réglages', 'Plus']);
   });
 
   it('« Toutes les rubriques » et « Aide » ne sont pas dans l’aperçu des groupes (fixes en bas)', () => {
@@ -148,9 +158,12 @@ describe('aperçu des rubriques (UI-08)', () => {
 describe('rendu du panneau (UI-08)', () => {
   const render = (p: Preferences) => renderToStaticMarkup(createElement(ToastProvider, null, createElement(MenuModelChoice, { prefs: p, available: AVAILABLE, onClose: () => {} })));
 
-  it('choix explicites, « Essentiel » conseillé pour débuter, « Décider plus tard »', () => {
+  it('choix explicites, « Personne seule » conseillé pour débuter, « Décider plus tard »', () => {
     const html = render(prefs());
     expect(html).toContain('data-testid="menu-model-choice"');
+    expect(html).toContain('data-model="personne-seule"');
+    expect(html).toContain('Choisir « Personne seule »');
+    expect(html).toMatch(/Personne seule[\s\S]*Conseillé pour débuter[\s\S]*data-model="essentiel"/);
     expect(html).toContain('data-model="essentiel"');
     expect(html).toContain('data-model="complet"');
     expect(html).toContain('Choisir « Essentiel »');
@@ -165,6 +178,12 @@ describe('rendu du panneau (UI-08)', () => {
     expect(html).not.toContain('localStorage');
   });
 
+  it('espace d’équipe : pas de « Personne seule » ; « Essentiel » est conseillé', () => {
+    const html = render(prefs({ team: true }));
+    expect(html).not.toContain('data-model="personne-seule"');
+    expect(html).toMatch(/Essentiel[\s\S]*Conseillé pour débuter/);
+  });
+
   it('refus de sauvegarde expliqué lisiblement et choix désactivés', () => {
     const html = render(prefs({ canSave: false, cannotSaveReason: 'Choisissez votre compte pour enregistrer votre disposition.' }));
     expect(html).toContain('banner-warning');
@@ -174,6 +193,6 @@ describe('rendu du panneau (UI-08)', () => {
 
   it('poste synchronisé avec un autre compte : la garde sur le poste est dite', () => {
     const html = render(prefs({ savedOn: 'station' }));
-    expect(html).toContain('gardée sur ce poste seulement');
+    expect(html).toContain('gardés sur ce poste seulement');
   });
 });

@@ -52,7 +52,37 @@ export interface LaunchOptions {
   noKeyring?: boolean;
   /** CH-102 (revue zone 1 M-3) : `PROJECT_OS_SIMULATE_ACL_FAILURE=1` — durcissement NTFS des réglages simulé en échec. */
   simulateAclFailure?: boolean;
+  /**
+   * A1-MENU-SIMPLE : vrai par défaut. Le groupe « Plus » du menu et « Autres façons de commencer » de l'accueil sont des
+   * éléments `details` repliés ; un petit script du harnais les ouvre dès qu'ils apparaissent, pour que les parcours
+   * existants, qui cliquent une rubrique rangée sous « Plus », n'aient pas à changer. Le produit n'en sait rien (ni
+   * variable d'environnement, ni réglage caché) ; seul `a1-menu-simple.spec.ts` lance avec `depliages: false` et prouve
+   * le repliement réel. Chaque élément n'est ouvert qu'une fois : un parcours qui le referme le garde fermé.
+   */
+  depliages?: boolean;
 }
+
+/**
+ * Script du harnais (texte : le projet TypeScript des essais n'a pas la bibliothèque DOM) : ouvre une fois chaque
+ * `details` de classe `sidebar-more` ou `welcome-more` qui apparaît.
+ */
+const DEPLIER_LES_REPLIABLES = `(() => {
+  const vus = new WeakSet();
+  const ouvrir = () => {
+    for (const d of Array.from(document.querySelectorAll('details.sidebar-more, details.welcome-more'))) {
+      if (vus.has(d)) continue;
+      vus.add(d);
+      d.open = true;
+    }
+  };
+  const observer = new MutationObserver(ouvrir);
+  const demarrer = () => {
+    observer.observe(document.documentElement, { childList: true, subtree: true });
+    ouvrir();
+  };
+  if (document.documentElement) demarrer();
+  else document.addEventListener('DOMContentLoaded', demarrer, { once: true });
+})();`;
 
 export async function launch(s: Sandbox, opts: LaunchOptions = {}): Promise<{ app: ElectronApplication; page: Page }> {
   // PROJECT_OS_E2E_EXECUTABLE : tester l'application empaquetée plutôt que les sources construites.
@@ -84,6 +114,10 @@ export async function launch(s: Sandbox, opts: LaunchOptions = {}): Promise<{ ap
     },
   });
   const page = await app.firstWindow();
+  if (opts.depliages !== false) {
+    await page.context().addInitScript(DEPLIER_LES_REPLIABLES);
+    await page.evaluate(DEPLIER_LES_REPLIABLES);
+  }
   page.on('pageerror', (e) => console.error('[renderer error]', e));
   page.on('console', (m) => {
     if (m.type() === 'error') console.error('[renderer console]', m.text());

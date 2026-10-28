@@ -1,8 +1,8 @@
 /**
  * Panneau de premier choix du modèle de menu (UI-08, lot UI ; chantier U ; ADR-U1 v3 §6.1) : affiché tant que le
  * compte courant n'a aucune disposition de menu enregistrée, quand il peut en enregistrer une. Choix explicite entre
- * les modèles proposés (« Essentiel », « Complet », modèles d'équipe) avec l'aperçu réel des rubriques de chacun ;
- * « Essentiel » est conseillé pour débuter. Jamais bloquant : « Décider plus tard » écarte le panneau pour ce compte
+ * les modèles proposés (« Personne seule », « Essentiel », « Complet », modèles d'équipe) avec l'aperçu réel des
+ * rubriques de chacun ; « Personne seule » est conseillé pour débuter dans un espace individuel (A1). Jamais bloquant : « Décider plus tard » écarte le panneau pour ce compte
  * sur cette ouverture, le modèle par défaut s'applique alors. Le choix est enregistré par `ui.adoptTemplate` (sur le
  * poste en mode « poste », comme « Personnaliser le menu ») — jamais `localStorage`.
  * Compacté en tranche D (CH-76) : l'aperçu de chaque modèle est replié par défaut (« Aperçu des rubriques », ouverture
@@ -28,22 +28,22 @@ export interface ModelCandidate {
 }
 
 /**
- * Modèles du premier choix : ceux de `ui.listTemplates` (fournis d'abord, « Essentiel » en tête car conseillé pour
- * débuter, puis les modèles d'équipe proposés par l'espace) ; repli sur les deux modèles fournis si la liste n'est
- * pas lisible (droit refusé — les modèles fournis restent adoptables).
+ * Modèles du premier choix : ceux de `ui.listTemplates` (fournis d'abord — « Personne seule », « Essentiel »,
+ * « Complet » —, puis les modèles d'équipe proposés par l'espace) ; « Personne seule » n'est pas proposé dans un espace
+ * d'équipe ; repli sur les modèles fournis si la liste n'est pas lisible (droit refusé — ils restent adoptables).
  */
+const PROVIDED_NAMES: Record<string, string> = { 'personne-seule': 'Personne seule', essentiel: 'Essentiel', complet: 'Complet' };
+const PROVIDED_ORDER = ['personne-seule', 'essentiel', 'complet'];
+
 export function modelCandidates(templates: UiTemplate[] | null, team: boolean): ModelCandidate[] {
   if (!templates || templates.length === 0) {
-    return (['essentiel', 'complet'] as const).map((ref) => ({
-      ref,
-      name: ref === 'essentiel' ? 'Essentiel' : 'Complet',
-      kind: 'provided',
-      menu: providedMenu(ref, { team }),
-    }));
+    return (PROVIDED_ORDER as ('personne-seule' | 'essentiel' | 'complet')[])
+      .filter((ref) => !team || ref !== 'personne-seule')
+      .map((ref) => ({ ref, name: PROVIDED_NAMES[ref]!, kind: 'provided', menu: providedMenu(ref, { team }) }));
   }
-  const order = (t: UiTemplate) => (t.kind === 'provided' ? (t.ref === 'essentiel' ? 0 : 1) : 2);
+  const order = (t: UiTemplate) => (t.kind === 'provided' ? PROVIDED_ORDER.indexOf(t.ref) : PROVIDED_ORDER.length);
   return templates
-    .filter((t) => t.kind === 'provided' || t.kind === 'team')
+    .filter((t) => (t.kind === 'provided' && !(team && t.ref === 'personne-seule')) || t.kind === 'team')
     .sort((a, b) => order(a) - order(b))
     .map((t) => ({ ref: t.ref, name: t.name, kind: t.kind, menu: t.menu }));
 }
@@ -88,6 +88,8 @@ export function MenuModelChoice({
   }, []);
 
   const candidates = modelCandidates(templates, prefs.team);
+  // Conseillé pour débuter : « Personne seule » pour une personne seule, « Essentiel » en équipe.
+  const recommended = prefs.team ? 'essentiel' : 'personne-seule';
   const disabled = busy || !prefs.canSave;
 
   const choose = async (c: ModelCandidate) => {
@@ -112,12 +114,12 @@ export function MenuModelChoice({
         </Button>
       </div>
       <p className="muted">
-        « Essentiel » garde les rubriques de chaque jour ; « Complet » affiche tout. Vous pourrez changer ce choix par « Personnaliser le menu », en bas du
-        menu.
+        {prefs.team ? '' : '« Personne seule » garde l’essentiel et range le reste sous « Plus » ; '}« Essentiel » ne garde que les rubriques de chaque jour ;
+        « Complet » affiche tout. Vous pourrez changer ce choix par « Personnaliser le menu », en bas du menu.
       </p>
       {!prefs.canSave && prefs.cannotSaveReason && <div className="banner banner-warning">{prefs.cannotSaveReason}</div>}
       {prefs.savedOn === 'station' && (
-        <p className="muted small">Ce poste est synchronisé avec un autre compte : votre disposition est gardée sur ce poste seulement.</p>
+        <p className="muted small">Ce poste est synchronisé avec un autre compte : vos réglages d’affichage sont gardés sur ce poste seulement.</p>
       )}
       <ul className="model-choice-list">
         {candidates.map((c) => {
@@ -125,7 +127,7 @@ export function MenuModelChoice({
           return (
             <li key={c.ref} className="model-choice-model" data-model={c.ref}>
               <span className="model-choice-name">
-                {c.name} {c.ref === 'essentiel' && <Badge tone="info">Conseillé pour débuter</Badge>}
+                {c.name} {c.ref === recommended && <Badge tone="info">Conseillé pour débuter</Badge>}
                 {c.kind === 'team' && <Badge>Modèle d’équipe</Badge>}
               </span>
               {/* Aperçu réel du modèle, replié par défaut (CH-76) : ouverture au clic, droits du compte reflétés. */}
@@ -144,7 +146,7 @@ export function MenuModelChoice({
                 )}
               </details>
               <Button
-                variant={c.ref === 'essentiel' ? 'primary' : 'secondary'}
+                variant={c.ref === recommended ? 'primary' : 'secondary'}
                 size="sm"
                 className="model-choice-choose"
                 disabled={disabled}

@@ -21,9 +21,9 @@ describe('clés réservées du cadre de l’espace', () => {
     }
   });
 
-  it('avec les rubriques réelles, rien n’est perdu et le bas reste fixe, pour les deux modèles', () => {
+  it('avec les rubriques réelles, rien n’est perdu et le bas reste fixe, pour les trois modèles', () => {
     const available = [...SHELL_ENTRIES.map((e) => ({ key: e.key, label: e.label })), ...workspaceSections().map((s) => ({ key: s.key, label: s.label }))];
-    for (const t of ['essentiel', 'complet'] as const) {
+    for (const t of ['personne-seule', 'essentiel', 'complet'] as const) {
       const r = resolveMenu(providedMenu(t, { team: true }), available, () => 'yes');
       expect(r.bottom.map((e) => e.key)).toEqual([...FIXED_BOTTOM]);
       const inMenu = r.groups.flatMap((g) => g.entries.map((e) => e.key));
