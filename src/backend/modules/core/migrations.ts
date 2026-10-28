@@ -373,4 +373,36 @@ export const coreMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'core.0012_item_rank',
+    description:
+      'Ordre manuel des cartes (D1A, UC-16, UC-42) : colonne `items.rank` (clé fractionnaire en chaîne, comparée octet à octet), remplie dans l’ordre que le tableau montrait (par projet : numéro de séquence, type, identifiant ; éléments supprimés compris)',
+    up(db) {
+      db.exec(`ALTER TABLE items ADD COLUMN rank TEXT NOT NULL DEFAULT '';`);
+      // Autonome : aucun import de `rank.ts` ni d'une fonction partagée (une migration livrée est figée, voir migrations-frozen).
+      const rows = db.all<{ id: string; project_id: string }>(`SELECT id, project_id FROM items ORDER BY project_id, seq, type_key, id`);
+      let current = '';
+      let index = 0;
+      for (const row of rows) {
+        if (row.project_id !== current) {
+          current = row.project_id;
+          index = 0;
+        }
+        index += 1;
+        db.run(`UPDATE items SET rank = ? WHERE id = ?`, encodeStartRank(index), row.id);
+      }
+    },
+  },
 ];
+
+/** Clé de départ de `core.0012_item_rank` : entier en base 62 sur 8 signes (même résultat que `rankFromIndex`, copie voulue). */
+export function encodeStartRank(index: number): string {
+  const alphabet = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+  let out = '';
+  let rest = index;
+  for (let i = 0; i < 8; i++) {
+    out = alphabet[rest % 62]! + out;
+    rest = Math.floor(rest / 62);
+  }
+  return out;
+}
