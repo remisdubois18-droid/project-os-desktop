@@ -219,7 +219,7 @@ const citationsCode = [
   ['08-documents-modeles.md', 'src/renderer/features/documents/TemplatesPage.tsx', 'Ajouter à mes modèles'],
   ['08-documents-modeles.md', 'src/renderer/features/documents/TemplatesPage.tsx', '<option value="library">Bibliothèque générique de l’espace', null, '**Afficher** de la liste, à « Bibliothèque générique de l’espace »'],
   ['08-documents-modeles.md', 'src/renderer/features/documents/TemplatesPage.tsx', '<option value="all">Tous les modèles', null, 'Tous les modèles'],
-  ['08-documents-modeles.md', 'src/renderer/features/documents/TemplatesPage.tsx', '<option value="none">Sans rattachement', null, 'Sans rattachement'],
+  ['08-documents-modeles.md', 'src/renderer/features/documents/TemplatesPage.tsx', '<option value="none">Sans méthode', null, 'Sans méthode'],
   ['08-documents-modeles.md', 'src/renderer/features/documents/TemplatesPage.tsx', '<FormField label="Afficher" htmlFor="documents-filter"', null, 'Afficher'],
   // Destination « Bibliothèque générique de l’espace » du dialogue Copier… (MC46-S-1, extrait retiré à tort par 25db282).
   ['08-documents-modeles.md', 'src/renderer/features/documents/TemplateView.tsx', "setTarget('library')} /> Bibliothèque générique de l’espace", null, '**Copier…** propose aussi la destination « Bibliothèque générique de l’espace »'],

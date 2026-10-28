@@ -103,12 +103,13 @@ L’effet d’un catalogue plus récent sur la concordance à l’inscription d�
 
 ## Importer un modèle
 
-1. Préparez un fichier dans votre traitement de texte, avec des **emplacements** entre doubles accolades, par exemple
-   `Projet : {{projet}}`.
+1. Préparez un fichier dans votre traitement de texte, avec des **champs à remplir** entre doubles accolades, par
+   exemple `Projet : {{projet}}`. Le nom d’un champ est fait de lettres, **accentuées ou non**, de chiffres et de « _ »
+   (`{{échéance}}` convient) ; pas d’espace ni de tiret. « Échéance » et « echeance » sont deux champs différents.
 2. Menu **Modèles de documents**, **Importer un modèle…**, **Parcourir…**. Formats acceptés : Word, Excel, PowerPoint
    et LibreOffice (la liste exacte s’affiche dans le dialogue).
-3. Choisissez la **Méthode** et le **Type de document**, ou importez le modèle **sans association** : l’association
-   est facultative et peut se faire plus tard.
+3. Choisissez la **Méthode** et le **Type de document**, ou importez le modèle **sans méthode** : le choix de la
+   méthode est facultatif et peut se faire plus tard.
 4. La case **Retirer les métadonnées identifiantes** est cochée par défaut ; l’application montre ce qui sera retiré.
    **Cela ne rend pas le modèle anonyme** : relisez le contenu visible (texte, noms, logos, images) avant de le
    partager.
@@ -117,33 +118,79 @@ L’effet d’un catalogue plus récent sur la concordance à l’inscription d�
 
 ## Relier le modèle aux données
 
-Pour chaque emplacement, choisissez la **Donnée** correspondante (par exemple « Projet — Nom ») ; une liste d’objets
-peut alimenter un tableau. **Enregistrer les correspondances**. L’**aperçu** peut utiliser les données d’un projet
-réel. **Publier la version 1** : les correspondances sont alors figées ; toute évolution crée une nouvelle version.
+Pour chaque champ à remplir, choisissez la **Donnée** correspondante (par exemple « Projet — Nom ») ; une liste
+d’éléments peut alimenter un tableau. **Enregistrer les liens**. L’**aperçu** peut utiliser les données d’un projet
+réel. **Publier la version 1** rend cette version utilisable pour générer des documents ; ses liens avec les données
+ne changent plus, et toute évolution crée une nouvelle version.
+
+**Relier automatiquement les champs de même nom** (brouillon seulement) propose un lien pour chaque champ qui porte le
+nom d’une donnée, sans tenir compte des accents ni de la casse : `{{redacteur}}`, `{{Rédacteur}}` ou `{{REDACTEUR}}`
+sont reliés au champ « Rédacteur » du document. C’est une **proposition** : un résumé dit ce qui a été relié et ce
+qu’il reste à relier vous-même, la mention « Modifications non enregistrées » apparaît, et rien n’est enregistré avant
+**Enregistrer les liens**. Un lien déjà choisi n’est jamais remplacé. Deux limites : quand **plusieurs données** portent
+le même nom (par exemple « Description » du projet et du document), rien n’est relié et le résumé donne les choix ; les
+**listes** et les noms écrits dans un autre alphabet (cyrillique, grec, chinois…) ou avec des lettres comme `ß`, `ø` ou
+`ł` se relient à la main.
+
+Le panneau **Champs du document** montre, pour le type de document de la méthode, chaque champ avec son type, s’il est
+**obligatoire**, ses **valeurs permises** et s’il est utilisé par le modèle ; une ligne sous chaque champ relié rappelle
+son contrôle. Il **ne règle rien** : « Régler ces champs dans Méthodes » ouvre la rubrique Méthodes (si des liens ne sont pas
+enregistrés, une confirmation demande d’abord si vous voulez quitter), et le panneau dit la marche à suivre — pour une
+méthode de votre espace : créer une nouvelle version, modifier le type, la publier et passer les projets à cette
+version ; pour une méthode fournie avec l’application : la copier (la copie reçoit un autre nom), modifier la copie, la
+publier, passer les projets à la copie, puis copier les modèles vers la copie (leurs liens ne sont pas repris : « Relier
+automatiquement » aide). Le panneau nomme la méthode et sa version : celle validée à la publication pour un modèle
+publié, la dernière version publiée de la méthode pour un brouillon ; un projet resté sur une version plus ancienne suit
+les réglages de sa propre version.
 
 ![Modèle et correspondances](images/d01-modele-correspondances.webp)
 
 Si une nouvelle version de la méthode renomme ou supprime un champ utilisé, l’impact est affiché **avant la
 publication** de la méthode et dans l’écran de migration.
 
+## Récupérer, renommer et corriger un modèle
+
+- **Récupérer le fichier…**, sur la ligne de chaque version : une copie du fichier est écrite à l’endroit que vous
+  choisissez (jamais dans l’espace ; un fichier existant n’est remplacé qu’après votre confirmation). Modifiez-la dans
+  votre logiciel, puis importez-la : **Nouvelle version** pour un modèle publié, **Remplacer le fichier** pour un brouillon.
+  **Consulter** ouvre le fichier conservé : pour un brouillon, ne l’enregistrez pas là, il deviendrait inutilisable.
+- **Renommer…** change le nom et la description du modèle ; le nouveau nom apparaît aussi sur les documents déjà générés.
+- **Remplacer le fichier…** (brouillon à une seule version) : le modèle est **recréé** avec le fichier corrigé — même nom,
+  même description, même méthode, métadonnées identifiantes retirées comme à tout import — les liens des champs conservés
+  (même nom, même nature) sont repris, puis l’ancien brouillon est abandonné. Le modèle recréé a un **autre identifiant interne**
+  et son origine devient « Importé » ; si l’opération s’interrompt après l’import, les deux modèles restent (rien n’est
+  perdu) et l’écran le dit. Un fichier à macros s’accepte comme à l’import (même avertissement, même case). Pour un
+  brouillon de la version 2 ou plus : **Abandonner le brouillon**, puis importez la version corrigée (**Nouvelle
+  version**) ; dans un espace d’équipe, ces gestes demandent la connexion au point.
+- **Mettre à jour les postes d’abord (R-ANCIEN)** : un poste d’une version antérieure refuse toute opération reçue qui
+  porte un lien accentué — le lien lui-même, mais aussi chaque document généré depuis un modèle à champ accentué et chaque
+  version de modèle qui en porte (l’opération est « reçue non appliquée », sans arrêter les suivantes). Avant
+  d’employer un champ accentué en équipe, mettez tous les postes à jour.
+
 ## Bibliothèque générique
 
 **Modèles de documents**, panneau **Modèles fournis (exemples modifiables)** : trois modèles neutres, sans
 appartenance. **Aperçu**, puis **Ajouter à mes modèles** : la copie rejoint vos modèles, dans le champ **Afficher**
-de la liste à « Tous les modèles » ou « Sans rattachement » (badge « Bibliothèque générique » qui rappelle son
-origine), sans association ; vous pouvez ensuite l’**Associer** à une méthode, la
-**Dissocier**, l’**Archiver** et la **Restaurer**. Rien n’est retiré automatiquement.
+de la liste à « Tous les modèles » ou « Sans méthode » (badge « Bibliothèque générique » qui rappelle son
+origine), sans méthode ; vous pouvez ensuite lui **Choisir la méthode**, la
+**Retirer**, l’**Archiver** et la **Restaurer**. Rien n’est retiré automatiquement.
 
 **Copier…** propose aussi la destination « Bibliothèque générique de l’espace » : la copie y perd ses
-métadonnées identifiantes (ce qui ne la rend pas anonyme) et **ne s’associe pas** à une méthode : copiez-la pour
-l’associer. Le champ **Afficher** de la liste, à « Bibliothèque générique de l’espace », la montre.
+métadonnées identifiantes (ce qui ne la rend pas anonyme) et **n’a pas de méthode** : copiez-la pour lui en
+choisir une. Le champ **Afficher** de la liste, à « Bibliothèque générique de l’espace », la montre.
 
-![Copie associée à une méthode](images/d05-bibliotheque.webp)
+![Copie reliée à une méthode](images/d05-bibliotheque.webp)
 
 ## Générer un document
 
-Dans le projet, onglet **Documents**, **Générer un document**. Le document reçoit une référence et une **version 1**.
-Une valeur absente n’est **jamais inventée** : elle est signalée dans le compte rendu et marquée dans le fichier
+Dans le projet, onglet **Documents**, **Générer un document**. La fenêtre demande, **en un seul formulaire**, les
+champs du document que la méthode du projet exige (marqués d’une étoile) et ceux que le modèle utilise ; les autres sont
+rangés dans « Autres informations (facultatif) », et un champ calculé n’est jamais demandé. Un champ obligatoire resté
+vide **ne désactive pas le bouton en silence** : la fenêtre reste ouverte, chaque champ à corriger dit « Ce champ est
+obligatoire. », un résumé nomme les champs et le curseur va au premier. Pour un oui/non obligatoire, répondez « Oui » ou
+« Non » (« Non » est une réponse). Si le serveur refuse malgré tout (valeur hors bornes, choix inconnu), son message
+s’affiche sous le champ et votre saisie est conservée. La régénération d’un document existant n’affiche aucun
+formulaire. Le document reçoit une référence et une **version 1**. Une valeur absente n’est **jamais inventée** : elle est signalée dans le compte rendu et marquée dans le fichier
 (« [Valeur absente : …] »).
 
 ![Document généré](images/d02-document-genere.webp)

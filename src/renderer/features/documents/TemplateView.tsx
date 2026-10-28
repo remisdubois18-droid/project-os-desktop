@@ -12,6 +12,7 @@ import { acknowledgeMacros, concernsDocuments, CONTENT_REVIEW_WARNING, TEMPLATE_
 import { autoBind, type AutoBindResult } from '../../../core/documents/auto-bindings';
 import { controlSummary, describeField } from '../../../core/documents/field-controls';
 import { AutoBindSummary, FieldControlsPanel, useDocFields } from './FieldControlsPanel';
+import { MOTS } from './mots-modeles';
 import { DraftConsultNote, DraftCorrectionAdvice, RecoverFileButton, RenameTemplate, ReplaceDraftFile } from './TemplateFileActions';
 import { ConnectionNote, DiffusionNotice, SharedBadge, templateNeedsMacroWarning } from './TemplateSharing';
 
@@ -217,9 +218,9 @@ function BindingsEditor({ t, version, catalog, issues, editable, onSaved }: { t:
   const generalIssues = issues.filter((i) => i.slot === null || !version.slots.some((s) => s.slot === i.slot));
   return (
     <section className="documents-block" aria-labelledby={`documents-bindings-${version.id}`}>
-      <h3 id={`documents-bindings-${version.id}`}>Correspondances (version {version.version})</h3>
+      <h3 id={`documents-bindings-${version.id}`}>{MOTS.champsATitre(version.version)}</h3>
       <ErrorBanner error={error} />
-      {!editable && <p className="muted small">Version publiée : ses correspondances sont figées. Importez une nouvelle version pour les modifier.</p>}
+      {!editable && <p className="muted small">{MOTS.liensFiges}</p>}
       <IssueList issues={generalIssues} editable={editable} onApply={applySuggestion} />
       {editable && version.slots.some((s) => s.kind === 'scalar') && (
         <div className="documents-actions">
@@ -230,7 +231,7 @@ function BindingsEditor({ t, version, catalog, issues, editable, onSaved }: { t:
       )}
       {proposal && <AutoBindSummary result={proposal} />}
       {version.slots.length === 0 ? (
-        <p className="muted">Aucun emplacement détecté dans ce fichier. Ajoutez par exemple {'{{objectif}}'} dans le document (Word ou LibreOffice).</p>
+        <p className="muted">{MOTS.aucunChamp}</p>
       ) : (
         <ul className="documents-slots">
           {version.slots.map((s) => (
@@ -261,13 +262,13 @@ function BindingsEditor({ t, version, catalog, issues, editable, onSaved }: { t:
             variant="primary"
             disabled={busy || !dirty}
             onClick={async () => {
-              if (await run(() => call('documents.setBindings', { versionId: version.id, bindings }), 'Correspondances enregistrées')) {
+              if (await run(() => call('documents.setBindings', { versionId: version.id, bindings }), MOTS.liensEnregistres)) {
                 setDirty(false);
                 onSaved();
               }
             }}
           >
-            Enregistrer les correspondances
+            {MOTS.enregistrerLiens}
           </Button>
           {dirty && <span className="documents-dirty small">Modifications non enregistrées</span>}
         </div>
@@ -286,7 +287,7 @@ function PreviewPanel({ version, associated }: { version: TemplateVersion; assoc
       <h3 id={`documents-preview-${version.id}`}>Aperçu</h3>
       <FormField label="Données de l’aperçu" htmlFor={`documents-preview-source-${version.id}`}>
         <select id={`documents-preview-source-${version.id}`} value={projectId} onChange={(e) => setProjectId(e.target.value)}>
-          <option value="">Données d’exemple (libellés des sources)</option>
+          <option value="">{MOTS.donneesExemple}</option>
           {(associated ? (projects.data ?? []) : []).map((pr) => (
             <option key={pr.id} value={pr.id}>
               Projet « {pr.name} »
@@ -300,7 +301,7 @@ function PreviewPanel({ version, associated }: { version: TemplateVersion; assoc
         <>
           {p.report.missing.length > 0 && (
             <div className="banner banner-warning" role="status">
-              {p.report.missing.length} valeur(s) absente(s) signalée(s) dans le document : {p.report.missing.map((m) => m.label).join(', ')}.
+              {MOTS.valeursAbsentes(p.report.missing.length)} dans le document : {p.report.missing.map((m) => m.label).join(', ')}.
             </div>
           )}
           <div className="documents-preview" aria-label="Texte du document rendu">
@@ -358,16 +359,14 @@ function CopyDialog({ t, versionId, onClose, onCopied }: { t: TemplateDetail; ve
           <input id="documents-copy-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={200} />
         </FormField>
         <fieldset className="documents-choice">
-          <legend>Rattachement de la copie</legend>
+          <legend>{MOTS.methodeDeLaCopie}</legend>
           {t.methodKey && (
             <label className="checkbox">
-              <input type="radio" name="documents-copy-target" checked={target === 'same'} onChange={() => setTarget('same')} /> Même rattachement
-              (correspondances reprises)
+              <input type="radio" name="documents-copy-target" checked={target === 'same'} onChange={() => setTarget('same')} /> {MOTS.memeMethode}
             </label>
           )}
           <label className="checkbox">
-            <input type="radio" name="documents-copy-target" checked={target === 'none'} onChange={() => setTarget('none')} /> Sans rattachement (à associer
-            plus tard)
+            <input type="radio" name="documents-copy-target" checked={target === 'none'} onChange={() => setTarget('none')} /> {MOTS.sansMethodeAChoisir}
           </label>
           <label className="checkbox">
             <input type="radio" name="documents-copy-target" checked={target === 'other'} onChange={() => setTarget('other')} /> Une autre méthode ou un autre
@@ -375,7 +374,7 @@ function CopyDialog({ t, versionId, onClose, onCopied }: { t: TemplateDetail; ve
           </label>
           <label className="checkbox">
             <input type="radio" name="documents-copy-target" checked={target === 'library'} onChange={() => setTarget('library')} /> Bibliothèque générique de
-            l’espace (sans rattachement, métadonnées identifiantes retirées de la copie)
+            l’espace (sans méthode, métadonnées identifiantes retirées de la copie)
           </label>
         </fieldset>
         {target === 'other' && <AssociationFields idPrefix="documents-copy" value={other} onChange={setOther} allowNone={false} />}
@@ -402,19 +401,16 @@ function AssociatePanel({ t }: { t: TemplateDetail }) {
   const { run, error, busy } = useRunner();
   return (
     <section className="documents-block" aria-labelledby="documents-associate-title">
-      <h3 id="documents-associate-title">Association</h3>
-      <p className="small">
-        Ce modèle n’est associé à aucune méthode : il est conservé tel quel. Associez-le quand vous le décidez pour relier ses
-        emplacements aux données, le publier et générer des documents.
-      </p>
+      <h3 id="documents-associate-title">{MOTS.titrePanneauMethode}</h3>
+      <p className="small">{MOTS.panneauMethode}</p>
       <ErrorBanner error={error} />
       <AssociationFields idPrefix="documents-associate" value={value} onChange={setValue} allowNone={false} />
       <Button
         variant="primary"
         disabled={busy || !value?.typeKey}
-        onClick={() => value && void run(() => call('documents.associateTemplate', { templateId: t.id, methodKey: value.methodKey, typeKey: value.typeKey }), 'Modèle associé')}
+        onClick={() => value && void run(() => call('documents.associateTemplate', { templateId: t.id, methodKey: value.methodKey, typeKey: value.typeKey }), MOTS.methodeChoisie)}
       >
-        Associer
+        {MOTS.choisirMethode}
       </Button>
     </section>
   );
@@ -482,7 +478,7 @@ export function TemplateView({ templateId, onCopied }: { templateId: string; onC
         <div>
           <h2>{t.name}</h2>
           <div className="project-meta">
-            <span>{t.methodKey ? `${t.typeLabel ?? t.typeKey} · méthode ${t.methodName ?? t.methodKey}` : 'Sans rattachement'}</span>
+            <span>{t.methodKey ? `${t.typeLabel ?? t.typeKey} · méthode ${t.methodName ?? t.methodKey}` : MOTS.sansMethode}</span>
             {t.origin === 'library' && <Badge tone="info">Bibliothèque générique ({t.originRef})</Badge>}
             {t.origin === 'copy' && <Badge tone="neutral">Copie de « {t.originRef} »</Badge>}
             {t.scope === 'library' && <Badge tone="info">Bibliothèque générique de l’espace</Badge>}
@@ -496,7 +492,7 @@ export function TemplateView({ templateId, onCopied }: { templateId: string; onC
           <Button onClick={() => setCopying(true)}>Copier…</Button>
           <RenameTemplate t={t} runner={runner} />
           {t.methodKey && t.publishedVersion === null && t.draftVersion !== null && (
-            <Button onClick={() => void run(() => call('documents.dissociateTemplate', { templateId: t.id }), 'Rattachement retiré (modèle conservé)')}>Dissocier</Button>
+            <Button onClick={() => void run(() => call('documents.dissociateTemplate', { templateId: t.id }), MOTS.methodeRetiree)}>{MOTS.retirerMethode}</Button>
           )}
           <Button onClick={() => void run(() => call('documents.updateTemplate', { templateId: t.id, archived: !t.archived }), t.archived ? 'Modèle restauré' : 'Modèle archivé')}>
             {t.archived ? 'Restaurer' : 'Archiver'}
@@ -578,7 +574,7 @@ export function TemplateView({ templateId, onCopied }: { templateId: string; onC
         {!t.archived && t.draftVersion === null && <DiffusionNotice shared={!!t.shared} keepsIdentifying={false} identifying={[]} />}
         {!t.archived && t.draftVersion === null && (
           <div className="documents-inline">
-            <FormField label="Nouvelle version (fichier du même format)" htmlFor="documents-new-version" hint="Les correspondances des emplacements conservés sont reprises.">
+            <FormField label="Nouvelle version (fichier du même format)" htmlFor="documents-new-version" hint={MOTS.nouvelleVersionIndice}>
               <input id="documents-new-version" value={newVersionPath} onChange={(e) => setNewVersionPath(e.target.value)} placeholder="Chemin du fichier (ou Parcourir…)" />
             </FormField>
             <Button disabled={busy} onClick={() => void importVersion()}>
@@ -637,9 +633,7 @@ export function TemplateView({ templateId, onCopied }: { templateId: string; onC
       {!t.methodKey && !t.archived && t.scope === 'private' && <AssociatePanel t={t} />}
       {t.scope === 'library' && (
         <p className="documents-note small" role="note">
-          Modèle de la bibliothèque générique de l’espace : sans rattachement, métadonnées identifiantes retirées. Ce retrait ne rend pas le
-          modèle anonyme : relisez son contenu visible (texte, noms, logos, images) avant de le partager. Copiez-le pour l’adapter et
-          l’associer à une méthode.
+          {MOTS.modeleBibliotheque}
         </p>
       )}
       {catalog.error && <ErrorBanner error={catalog.error} />}
@@ -649,21 +643,20 @@ export function TemplateView({ templateId, onCopied }: { templateId: string; onC
 
       <section className="documents-block" aria-labelledby="documents-validation-title">
         <h3 id="documents-validation-title">Validation</h3>
-        {v && !t.methodKey && <p role="status">Publication possible après rattachement à une méthode.</p>}
+        {v && !t.methodKey && <p role="status">{MOTS.publicationApresMethode}</p>}
         {v && t.methodKey && (
           <p role="status" className={v.valid ? 'documents-ok' : 'documents-ko'}>
-            {v.valid
-              ? `Toutes les correspondances sont valides pour la méthode ${v.methodKey} ${v.methodVersion}.`
-              : `${errors.length} problème(s) bloquant(s) avec la méthode ${v.methodKey} ${v.methodVersion}.`}
+            {v.valid ? MOTS.toutLie(t.methodName ?? '', v.methodVersion) : MOTS.problemesBloquants(errors.length, t.methodName ?? '', v.methodVersion)}
           </p>
         )}
         {version.status === 'published' && v && !v.valid && (
           <p className="small">
-            Cette version publiée n’est plus compatible avec la dernière version de la méthode : importez une nouvelle version du modèle
-            et corrigez les correspondances avant de migrer les projets.
+            Cette version publiée n’est plus compatible avec la dernière version de la méthode : importez une nouvelle version du modèle{' '}
+            {MOTS.corrigerLiens}
           </p>
         )}
         {editable && <ConnectionNote shared={t.shared} />}
+        {editable && <p className="muted small">{MOTS.publierExplication}</p>}
         {editable && (
           <div className="documents-actions">
             <Button

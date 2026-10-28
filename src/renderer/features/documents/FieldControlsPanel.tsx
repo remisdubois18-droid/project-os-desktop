@@ -14,6 +14,7 @@ import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, Spinner } from '../../components/ui';
 import { NavigationContext } from '../../shell/navigation';
+import { MOTS } from './mots-modeles';
 
 /** Marche à suivre en mots simples ; elle diffère selon l'origine de la méthode (voir `methods.createDraft`). */
 function Steps({ methodKey, typeLabel }: { methodKey: string; typeLabel: string }) {
@@ -52,8 +53,8 @@ export function FieldControlsView({
   if (!methodKey) {
     return (
       <section className="documents-block" aria-labelledby="documents-fields-title" data-field-controls="none">
-        <h3 id="documents-fields-title">Champs du document</h3>
-        <p className="muted small">Choisissez la méthode pour voir les champs à remplir et leur contrôle.</p>
+        <h3 id="documents-fields-title">{MOTS.champsDuDocument}</h3>
+        <p className="muted small">{MOTS.choisirPourVoir}</p>
       </section>
     );
   }
@@ -95,7 +96,7 @@ export function FieldControlsView({
       )}
       <Steps methodKey={methodKey} typeLabel={typeLabel ?? ''} />
       <Button onClick={onOpenMethods} data-open-methods="true">
-        Régler ces champs dans Méthodes
+        {MOTS.reglerDansMethodes}
       </Button>
     </section>
   );
@@ -136,7 +137,7 @@ export function FieldControlsPanel({ t, version, draftMethodVersion }: { t: Temp
 export function AutoBindSummary({ result }: { result: AutoBindResult }) {
   return (
     <div className="banner banner-info documents-note" role="status" data-auto-bind="true">
-      {autoBindSummary(result)} Rien n’est enregistré tant que vous ne cliquez pas sur « Enregistrer les correspondances ».
+      {autoBindSummary(result)} {MOTS.rienEnregistre}
     </div>
   );
 }
