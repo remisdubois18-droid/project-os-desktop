@@ -115,7 +115,7 @@ export function MenuCustomizer({ prefs, available, onClose }: { prefs: Preferenc
     >
       {!prefs.canSave && prefs.cannotSaveReason && <div className="banner banner-warning">{prefs.cannotSaveReason}</div>}
       {prefs.savedOn === 'station' && (
-        <p className="muted small">Ce poste est synchronisé avec un autre compte : votre disposition est gardée sur ce poste seulement. La disposition de l’espace individuel n’y est pas reprise.</p>
+        <p className="muted small">Ce poste est synchronisé avec un autre compte : vos réglages d’affichage sont gardés sur ce poste seulement. Ceux de l’espace individuel n’y sont pas repris.</p>
       )}
       <section aria-labelledby="menu-templates-h">
         <h3 id="menu-templates-h">Partir d’un modèle</h3>
@@ -131,8 +131,8 @@ export function MenuCustomizer({ prefs, available, onClose }: { prefs: Preferenc
             </Button>
           ))}
           {prefs.localAvailable && (
-            <Button disabled={disabled} onClick={() => void run(() => prefs.adopt('local'), 'Disposition reprise')}>
-              Reprendre la disposition de l’espace individuel
+            <Button disabled={disabled} onClick={() => void run(() => prefs.adopt('local'), 'Réglages d’affichage repris')}>
+              Reprendre les réglages d’affichage de l’espace individuel
             </Button>
           )}
         </div>

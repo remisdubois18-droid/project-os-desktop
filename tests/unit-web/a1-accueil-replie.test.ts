@@ -3,11 +3,11 @@
  * `welcome-more`, fermé, dont le titre reste un `h2` dans le `summary` (les essais e2e le cherchent par son rôle), avec
  * une ligne d'explication visible fermé ; les actions sont dedans, dans l'ordre reçu ; sans action, rien.
  */
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import welcomeSource from '../../src/renderer/shell/welcome-actions.tsx?raw';
+import vaultSource from '../../src/renderer/features/vault/index.tsx?raw';
 import { WelcomeActionList } from '../../src/renderer/shell/welcome-actions';
 import type { WelcomeAction } from '../../src/renderer/features/types';
 
@@ -38,11 +38,11 @@ describe('accueil : « Autres façons de commencer » replié', () => {
   });
 
   it('aucun « (s) » dans la source du composant', () => {
-    expect(readFileSync(join(__dirname, '../../src/renderer/shell/welcome-actions.tsx'), 'utf8')).not.toMatch(/\(s\)/);
+    expect(welcomeSource).not.toMatch(/\(s\)/);
   });
 
   it('la phrase du coffre sur l’accueil ne parle ni de chiffrement ni de risque, et garde le bouton', () => {
-    const src = readFileSync(join(__dirname, '../../src/renderer/features/vault/index.tsx'), 'utf8');
+    const src = vaultSource;
     const phrase = /<p>([^<]+)<\/p>/.exec(src)?.[1] ?? '';
     expect(phrase.length).toBeGreaterThan(10);
     expect(phrase).not.toMatch(/chiffr|risque|trac/i);
