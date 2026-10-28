@@ -1166,6 +1166,12 @@ export class RecordingService {
     } else if (p.decodedWav !== undefined) {
       throw new PosError('VALIDATION', 'Le son préparé ne se remet qu’au moteur du poste : rien n’a été envoyé.');
     }
+    // Mode de mesure (facultatif) : seulement des nombres et des genres d'erreur de la liste fermée (`transcription-measure.ts`).
+    const startedAt = Date.now();
+    let engineMs: number | null = null;
+    let produced: { text: string; passages: number } | null = null;
+    let failure: unknown = null;
+    const audioSeconds = embedded && p.decodedWav ? Math.max(0, p.decodedWav.byteLength - 44) / 32000 : null;
     try {
     // Accord d'envoi tracé pour CET envoi : jeton à usage unique, seulement son empreinte est conservée.
     const token = randomBytes(32).toString('hex');
@@ -1200,6 +1206,7 @@ export class RecordingService {
       );
     });
     let out;
+    const engineStart = Date.now();
     try {
       out = await this.call('providers.transcribe', { recordingId: r.id, configId: p.configId, consentToken: token, ...(wavPath ? { localWavPath: wavPath } : {}) });
     } catch (e) {
@@ -1216,6 +1223,8 @@ export class RecordingService {
       );
       throw e;
     }
+    engineMs = Date.now() - engineStart;
+    produced = { text: out.result.text, passages: out.result.segments.length };
     // Envoi arrêté avant la réception (retrait, refus, audio supprimé par la conservation) : résultat non conservé,
     // tracé avec sa cause (M2R1-M-2, M2R2-M-2, décision M2R3-M-4).
     const audioDeletedAt = this.row(r.id).audio_deleted_at;
@@ -1253,9 +1262,26 @@ export class RecordingService {
       this.record(r.project_id, RECORDING_TRANSCRIPT_ENTITY, id, 'created', `Transcription v${version} de « ${r.file_name} » (réunion « ${title} ») par ${out.configLabel} : ${out.result.text.length} caractères`, { recordingId: r.id });
     });
     return this.transcript(id);
+    } catch (e) {
+      failure = e;
+      throw e;
     } finally {
       // Fichier de travail du moteur embarqué : toujours effacé (succès, refus, panne), jamais laissé dans l'espace.
       if (wavPath) rmSync(wavPath, { force: true });
+      const failed = failure !== null;
+      const kind = failed ? ((failure as { code?: string; details?: { kind?: unknown } }).code === 'CANCELLED' ? 'cancelled' : (failure as { details?: { kind?: unknown } }).details?.kind) : null;
+      this.recordMeasure({
+        at: this.s.now(),
+        engine: embedded ? 'poste' : 'service',
+        audioSeconds,
+        decodeMs: p.decodeMs ?? null,
+        engineMs: embedded ? engineMs : null,
+        totalMs: Date.now() - startedAt,
+        passages: produced?.passages ?? null,
+        characters: produced?.text.length ?? null,
+        outcome: failed ? measureOutcome({ error: failure }) : measureOutcome({ text: produced?.text ?? '' }),
+        errorKind: typeof kind === 'string' ? kind : null,
+      });
     }
   }
 
@@ -1281,13 +1307,41 @@ export class RecordingService {
     for (const f of readdirSync(dir)) rmSync(join(dir, f), { recursive: true, force: true });
   }
 
-  /** Mode de mesure : réglage et lignes (la logique complète est à l'étape C ; ici l'état par défaut, désactivé et vide). */
-  measures(): TranscriptionMeasures {
-    return { enabled: false, rows: [], medianRatio: null, station: { system: `${platform()} ${release()}`, cores: cpus().length, memoryMb: Math.round(totalmem() / 1024 / 1024) } };
+  /* --------------------------------------------------------------------------------- Mode de mesure */
+
+  private measureState(): { enabled: boolean; rows: TranscriptionMeasure[] } {
+    const v = this.setting<{ enabled?: boolean; rows?: TranscriptionMeasure[] }>('transcription_measures')?.value;
+    return { enabled: v?.enabled === true, rows: Array.isArray(v?.rows) ? v!.rows!.slice(-MEASURE_MAX_ROWS) : [] };
   }
 
-  setMeasure(_p: { enabled?: boolean | undefined; clear?: true | undefined }): TranscriptionMeasures {
-    throw new PosError('UNSUPPORTED', 'Le mode de mesure n’est pas encore disponible.');
+  /** Mode de mesure : réglage et lignes (désactivé et vide par défaut) ; description du poste comme la trousse de mesure de M. */
+  measures(): TranscriptionMeasures {
+    const st = this.measureState();
+    return { enabled: st.enabled, rows: st.rows, medianRatio: medianRatio(st.rows), station: { system: `${platform()} ${release()}`, cores: cpus().length, memoryMb: Math.round(totalmem() / 1024 / 1024) } };
+  }
+
+  /** Active ou désactive la mesure (trace au Journal), ou efface les lignes ; désactiver garde les lignes. */
+  setMeasure(p: { enabled?: boolean | undefined; clear?: true | undefined }): TranscriptionMeasures {
+    if (p.enabled === undefined && !p.clear) throw new PosError('VALIDATION', 'Choisissez d’activer ou de désactiver la mesure, ou d’effacer les mesures.');
+    const st = this.measureState();
+    this.s.tx(() => {
+      const enabled = p.enabled ?? st.enabled;
+      this.putSetting('transcription_measures', { enabled, rows: p.clear ? [] : st.rows });
+      const what = [p.enabled === undefined ? null : p.enabled ? 'mode de mesure activé' : 'mode de mesure désactivé', p.clear ? 'mesures effacées' : null].filter(Boolean).join(' ; ');
+      this.record(null, RECORDING_CONSENT_ENTITY, 'measure', 'measure_set', `Mesure de la transcription : ${what}`);
+    });
+    return this.measures();
+  }
+
+  /** Une ligne par transcription quand la mesure est activée ; une erreur d'écriture ne gêne jamais la transcription. */
+  private recordMeasure(input: MeasureInput): void {
+    try {
+      const st = this.measureState();
+      if (!st.enabled) return;
+      this.s.tx(() => this.putSetting('transcription_measures', { enabled: true, rows: appendMeasure(st.rows, buildMeasure(input)) }));
+    } catch {
+      /* la mesure est facultative : aucune erreur ne remonte */
+    }
   }
 
   /**
@@ -1511,6 +1565,7 @@ export function resolveRecordingSharesAccessTarget(params: unknown, session: Wor
   return undefined;
 }
 import { activeTranscriptionRun, cancelTranscriptionRun, readTranscriptionRun } from '../../util/transcription-run';
-import type { TranscriptionMeasures, TranscriptionProgress } from '../../../core/contracts/api/recordings';
+import type { TranscriptionMeasure, TranscriptionMeasures, TranscriptionProgress } from '../../../core/contracts/api/recordings';
+import { MEASURE_MAX_ROWS, appendMeasure, buildMeasure, measureOutcome, medianRatio, type MeasureInput } from '../../../core/recordings/transcription-measure';
 import { cpus, platform, release, totalmem } from 'node:os';
 import { NOTICE_FIELD_LABELS, noticePlaceholders } from '../../../core/recordings/notice-default';

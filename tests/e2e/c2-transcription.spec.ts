@@ -128,6 +128,14 @@ test('transcription, chemin court : import et micro, moteur préparé en un gest
     await panel.locator('[data-notice]').scrollIntoViewIfNeeded();
     await shot(page, 'c2-02-accord-a-donner');
 
+    // Mode de mesure (facultatif, désactivé par défaut) : activé avant de commencer, hors du décompte des clics.
+    const measure = panel.locator('details.transcription-measure');
+    await expect(measure).toHaveAttribute('data-measure', 'off');
+    await expect(measure).toContainText('Garde, sur ce poste seulement, la durée et les erreurs de chaque transcription');
+    await measure.locator('summary').click();
+    await measure.getByLabel('Mesurer les prochaines transcriptions').click();
+    await expect(measure).toHaveAttribute('data-measure', 'on');
+
     // 2. Chemin par import — clics comptés à partir d'ici (notice enregistrée) jusqu'au texte affiché.
     clicks = 0;
     await stubOpenDialog(app, first);
@@ -215,6 +223,23 @@ test('transcription, chemin court : import et micro, moteur préparé en un gest
     const microClicks = clicks;
     console.log(`Décompte de l'essai (pas un chronométrage) : ${microClicks} clics, par micro, de l'ouverture à l'affichage du texte (notice déjà enregistrée).`);
     expect(microClicks).toBeLessThanOrEqual(4);
+
+    // Mesure : une ligne par transcription (réussie, annulée), des nombres seulement ; résumé copié ; effacement ; Journal.
+    const measure2 = panel2.locator('details.transcription-measure');
+    await measure2.locator('summary').click();
+    await expect(measure2.locator('.transcription-measure-table tbody tr')).toHaveCount(4);
+    await expect(measure2).toContainText('Annulée');
+    await expect(measure2).toContainText('Réussie');
+    await measure2.scrollIntoViewIfNeeded();
+    await shot(page, 'c2-13-mesure');
+    await measure2.getByRole('button', { name: 'Copier le résumé' }).click();
+    await expect(measure2).toContainText('Résumé copié');
+    const rows = await api<{ rows: { outcome: string }[] }>(page, 'recordings.measures', undefined);
+    expect(JSON.stringify(rows)).not.toMatch(/comite|suite\.wav|Comité|Camille|transcription locale simulée/);
+    await measure2.getByRole('button', { name: 'Effacer les mesures' }).click();
+    await expect(measure2).toContainText('Aucune mesure pour l’instant.');
+    await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Journal', exact: true }).click();
+    await expect(page.getByText('Mesure de la transcription réglée').first()).toBeVisible();
 
     // 6. Relance de l'application : transcriptions et accord conservés.
     await app.close();

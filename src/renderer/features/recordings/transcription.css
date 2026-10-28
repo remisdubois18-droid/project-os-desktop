@@ -15,3 +15,9 @@
 .transcription-failure { display: grid; gap: 4px; }
 .transcription-step select, .transcription-step .btn, .transcription-panel .btn { min-height: 24px; }
 @media (max-width: 900px) { .transcription-panel .recordings-row { grid-template-columns: minmax(0, 1fr); } }
+.transcription-measure { border-top: 1px solid var(--border); padding-top: 10px; }
+.transcription-measure summary { cursor: pointer; font-weight: 600; min-height: 24px; }
+.transcription-measure-body { display: grid; gap: 8px; margin-top: 8px; }
+.transcription-measure-table { border-collapse: collapse; width: 100%; font-size: 0.85rem; }
+.transcription-measure-table th, .transcription-measure-table td { border-bottom: 1px solid var(--border); padding: 4px 8px; text-align: left; }
+@media (max-width: 900px) { .transcription-measure-table { display: block; overflow-x: auto; } }
