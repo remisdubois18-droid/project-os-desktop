@@ -272,6 +272,47 @@ export interface Preparation {
   sections: PreparationSection[];
 }
 
+/* ------------------------------------------------------------------ Choix du compte rendu (C1) */
+
+/** Comment préparer le compte rendu : `notes` (gabarit actuel), `transcription` (texte parlé classé par point), `ia` (gabarit et résumé d'une IA, vide jusqu'à un geste). */
+export const MINUTES_MODES = ['notes', 'transcription', 'ia'] as const;
+export type MinutesMode = (typeof MINUTES_MODES)[number];
+
+/** Dernière transcription non supprimée d'un enregistrement de la réunion. */
+export interface MinutesSourceRecording {
+  recordingId: string;
+  fileName: string;
+  transcriptId: string;
+  version: number;
+  correctedFrom: number | null;
+  characters: number;
+  segmentCount: number;
+  /** Vrai si les passages portent des instants (sinon un seul bloc sans repère de temps). */
+  hasTimings: boolean;
+}
+
+/**
+ * Ce qui sert à préparer le compte rendu d'une réunion (lecture). Espace d'équipe : `team` vrai, aucun enregistrement lu.
+ * `effect` : caractères repris par point (ordre du jour) et non classés, pour l'enregistrement retenu et le mode « texte parlé ».
+ */
+export interface MinutesSourceInfo {
+  meetingId: string;
+  team: boolean;
+  chosenMode: MinutesMode | null;
+  defaultMode: MinutesMode | null;
+  effectiveMode: MinutesMode;
+  /** Raison, dite à l'écran, quand le mode effectif n'est pas celui demandé. */
+  fallbackReason: string | null;
+  /** Vrai si le choix de cette réunion est le choix par défaut de la personne. */
+  isDefault: boolean;
+  recordings: MinutesSourceRecording[];
+  selectedRecordingId: string | null;
+  marks: { agendaId: string; startMs: number }[];
+  effect: { perPoint: { agendaId: string; characters: number }[]; unclassified: number; tooLong: string | null } | null;
+  /** Base du dernier brouillon généré : mode et reprise du texte parlé ; `null` sans brouillon généré depuis ce choix. */
+  draftBase: { mode: MinutesMode; spokenIncluded: boolean } | null;
+}
+
 /* ------------------------------------------------------------------ Paramètres */
 
 const text = (max: number) => z.string().trim().max(max);
@@ -404,6 +445,16 @@ export const meetingsParams = {
   /** Rejet humain : motif obligatoire. */
   'meetings.rejectProposal': z.strictObject({ id: idSchema, reason: text(2000).min(1, 'Le motif du rejet est obligatoire.') }),
 
+  /**
+   * Choix du compte rendu (C1, propre au poste, espace individuel seulement). `recordingId` : enregistrement retenu (texte
+   * parlé) ; `asDefault` : « pour mes prochaines réunions » (refusé pour `ia`). Ne régénère rien.
+   */
+  'meetings.setMinutesMode': z.strictObject({ meetingId: idSchema, mode: z.enum(MINUTES_MODES), recordingId: idSchema.optional(), asDefault: z.boolean().optional() }),
+  /** Début d'un point de l'ordre du jour dans un enregistrement (ms) ; `null` retire le repère. */
+  'meetings.setSpokenMark': z.strictObject({ meetingId: idSchema, agendaId: idSchema, recordingId: idSchema, startMs: z.number().int().min(0).max(360_000_000).nullable() }),
+  /** Ce qui sert à préparer le compte rendu : mode, enregistrements, repères, effet du classement. */
+  'meetings.minutesSource': z.strictObject({ meetingId: idSchema }),
+
   /** (Re)génère le brouillon du compte rendu à partir des données de la réunion. */
   'meetings.generateMinutes': z.strictObject({ meetingId: idSchema }),
   /**
@@ -472,6 +523,9 @@ export interface MeetingsResults extends MeetingsR48Results {
   'meetings.createProposal': MeetingProposal;
   'meetings.acceptProposal': { proposal: Proposal; item: Item };
   'meetings.rejectProposal': Proposal;
+  'meetings.setMinutesMode': MinutesSourceInfo;
+  'meetings.setSpokenMark': MinutesSourceInfo;
+  'meetings.minutesSource': MinutesSourceInfo;
   'meetings.generateMinutes': MinutesDraft;
   'meetings.saveMinutesDraft': MinutesDraft;
   'meetings.publishMinutes': MinutesVersion;

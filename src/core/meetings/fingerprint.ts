@@ -14,9 +14,25 @@ const sortedBy = <T>(list: T[], key: (t: T) => string): T[] => [...list].sort((a
 type ItemLike = NonNullable<MinutesInput['sectionItems']> extends Map<string, (infer I)[]> ? I : never;
 const itemSource = (i: ItemLike) => ({ id: i.id, ref: i.ref, typeKey: i.typeKey, title: i.title, state: i.state, fields: i.fields, deleted: !!i.deletedAt });
 
-/** Données normalisées de la source, indépendantes de l'ordre d'insertion non significatif. */
+/**
+ * Données normalisées de la source, indépendantes de l'ordre d'insertion non significatif. Les clés `minutesMode` et
+ * `spoken` ne sont écrites que lorsque la donnée existe : sans elles l'instantané reste celui d'avant le chantier C1
+ * (aucun brouillon existant n'est déclaré périmé). Le texte parlé n'y entre que par son empreinte et sa version.
+ */
 export function minutesSourceSnapshot(input: MinutesInput): unknown {
   return {
+    ...(input.mode && input.mode !== 'notes' ? { minutesMode: input.mode } : {}),
+    ...(input.mode === 'transcription' && input.spoken
+      ? {
+          spoken: {
+            recordingId: input.spoken.recordingId,
+            transcriptId: input.spoken.transcriptId,
+            version: input.spoken.version,
+            textSha256: input.spoken.textSha256,
+            marks: sortedBy(input.spoken.marks, (m) => `${m.agendaId}\u0000${m.startMs}`),
+          },
+        }
+      : {}),
     meetingType: input.meetingType.key,
     // Présences : l'ordre d'affichage n'est pas significatif, le contenu l'est.
     participants: sortedBy(

@@ -356,4 +356,12 @@ export const recordingsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'recordings.0010_transcript_correction',
+    description: 'C1 : correction à la main d’un texte transcrit = nouvelle version ; `recording_transcripts.corrected_from` (numéro de la version corrigée)',
+    up(db) {
+      // Table propre au poste. Additive, nullable : NULL = texte tel que rendu par le moteur.
+      db.exec(`ALTER TABLE recording_transcripts ADD COLUMN corrected_from INTEGER;`);
+    },
+  },
 ];
