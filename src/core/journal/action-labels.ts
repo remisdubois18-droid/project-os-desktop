@@ -129,6 +129,12 @@ export const ACTION_LABELS: Record<string, string> = {
   'board.cardPlaced': 'Carte placée',
   'board.displayChanged': 'Affichage des colonnes réglé',
   'board.displayReset': 'Colonnes de la méthode rétablies',
+  // Étiquettes d'un projet (D2a) : le détail, avec l'ancienne et la nouvelle valeur, est dans le résumé (`data.summary`).
+  'label.created': 'Étiquette créée',
+  'label.updated': 'Étiquette modifiée',
+  'label.removed': 'Étiquette retirée',
+  'label.attached': 'Étiquette posée',
+  'label.detached': 'Étiquette enlevée',
 };
 
 /**
@@ -166,6 +172,7 @@ export const MODULE_ACTION_LABELS: Record<string, string> = {
   recordings: 'Enregistrements',
   checklist: 'Liste à cocher',
   board: 'Tableau',
+  label: 'Étiquette',
 };
 
 /**

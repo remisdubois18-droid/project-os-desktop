@@ -266,6 +266,8 @@ const INTEGRATED: Record<string, string> = {
   'documents.0004_replication': '97e1b9cc834f4980c6f628e625e528abcee174d1a66332be841a88d61aaa9912',
   // D1B (2026-10-28) : colonnes du tableau Kanban, trois tables répliquées créées vides (DDL seul) ; figée dès l'intégration (règle 11).
   'boards.0001_init': 'f8bf266efb3e1547915a76fc7cde192083ec0c4e3392919164acc2ff54c977b3',
+  // D2a (2026-10-28) : étiquettes d'un projet, deux tables répliquées créées vides (DDL seul) ; figée dès l'intégration (règle 11).
+  'labels.0001_init': 'f69fa13377260281e6fff9534613b52df219b6e6d56a09f80cc3bd8b08840800',
 };
 
 /**
