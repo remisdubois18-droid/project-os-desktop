@@ -4,11 +4,9 @@
  * Essai **de texte sur la source** de `DocumentView.tsx` : le composant n'est pas rendu seul (il appelle l'API du
  * poste) ; le rendu réel est vu par la capture de la table des versions (étape 6) et non par cet essai.
  */
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import source from '../../src/renderer/features/documents/DocumentView.tsx?raw';
 
-const source = readFileSync(join(__dirname, '../../src/renderer/features/documents/DocumentView.tsx'), 'utf8');
 const bouton = /<Button\b[^<]*?setSelectedVersion\(v\.id\)[\s\S]*?>\s*([^<>{}]+?)\s*<\/Button>/.exec(source);
 
 describe('bouton de la table des versions (A1)', () => {

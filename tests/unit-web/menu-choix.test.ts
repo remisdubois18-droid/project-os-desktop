@@ -193,6 +193,6 @@ describe('rendu du panneau (UI-08)', () => {
 
   it('poste synchronisé avec un autre compte : la garde sur le poste est dite', () => {
     const html = render(prefs({ savedOn: 'station' }));
-    expect(html).toContain('gardée sur ce poste seulement');
+    expect(html).toContain('gardés sur ce poste seulement');
   });
 });
