@@ -26,6 +26,7 @@ export const KIND_LABELS: Record<string, string> = {
   board: 'Tableau',
   label: 'Étiquette',
   comment: 'Commentaire',
+  card_file: 'Pièce jointe',
   project: 'Projet',
   item: 'Objet',
   link: 'Lien',

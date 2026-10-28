@@ -6,6 +6,8 @@
  * restent à ratifier ; les modifier ici suffit, aucun autre fichier n'écrit un chiffre.
  */
 
+import { isProgramFile } from '../documents/program-files';
+
 /** Longueur maximale du texte d'un commentaire (environ une page). */
 export const COMMENT_TEXT_MAX = 2000;
 /** Nombre maximal de commentaires d'une carte : borne contre une entrée fabriquée, très au-delà de l'usage réel. */
@@ -38,3 +40,57 @@ export function validateCommentText(raw: string): CommentTextCheck {
 
 /** Seul l'auteur modifie ou supprime son commentaire (aucune modération). Un auteur inconnu ne change rien. */
 export const canChangeComment = (authorId: string, actorId: string): boolean => authorId !== '' && authorId === actorId;
+
+
+/* ------------------------------------------------------------------------------------------------ Pièces jointes */
+
+/**
+ * Taille maximale d'une pièce à l'ajout : la borne de transport (128 Mio, `CONTENT_MAX_BYTES`). D-SD-5 : aucune limite de taille
+ * d'un document ; accord d'ORCH du 2026-10-28 (réversible). Valeur recopiée ici parce que le noyau pur n'importe pas le protocole :
+ * `tests/unit/d2b-notes-coherence.test.ts` vérifie qu'elle ne dépasse pas la borne de transport.
+ */
+export const CARD_FILE_MAX_BYTES = 128 * 1024 * 1024;
+/** Nombre maximal de pièces d'une carte : un tableau lisible, un coût d'espace borné, borne contre une entrée fabriquée. */
+export const CARD_FILE_MAX_PER_ITEM = 20;
+/** Longueur maximale du nom d'une pièce, extension comprise : le chemin du fichier garde une marge sous les 260 caractères de Windows. */
+export const CARD_FILE_NAME_MAX = 80;
+
+export const CARD_FILE_MEETING_MESSAGE = 'Les fichiers d’une réunion se joignent dans l’onglet « Tenue » de la réunion.';
+export const CARD_FILE_DOCUMENT_MESSAGE = 'Un document garde ses fichiers dans l’onglet « Documents ».';
+export const CARD_FILE_INVALID_MESSAGE = 'Cette carte ou cette pièce jointe n’est pas valide : rien n’a été appliqué.';
+export const CARD_FILE_CARD_DELETED_MESSAGE = 'Cette carte a été supprimée : restaurez-la avant de modifier ses pièces jointes.';
+export const CARD_FILE_NOT_FOUND_MESSAGE = 'Cette pièce jointe n’existe plus : rouvrez la carte et recommencez.';
+export const CARD_FILE_NOT_A_FILE_MESSAGE = 'Le chemin indiqué n’est pas un fichier.';
+export const CARD_FILE_LINK_MESSAGE = 'Ce fichier est un lien : joignez le fichier lui-même.';
+
+const formatMegabytes = (bytes: number): string => `${(Math.round((bytes / 1024 / 1024) * 10) / 10).toString().replace('.', ',')} Mo`;
+export const cardFileTooBigMessage = (): string => `Le fichier dépasse la taille maximale de ${formatMegabytes(CARD_FILE_MAX_BYTES)}.`;
+export const cardFileLimitMessage = (): string => `Une carte porte au plus ${CARD_FILE_MAX_PER_ITEM} pièces jointes.`;
+
+const RESERVED = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])$/i;
+
+/**
+ * Nom portable d'une pièce : caractères interdits remplacés, points et espaces de bord retirés, nom réservé évité, au plus
+ * `CARD_FILE_NAME_MAX` caractères **en gardant l'extension** (on coupe le nom d'avant l'extension, jamais sa fin).
+ */
+export function cardFileName(name: string): string {
+  const cleaned = name
+    .replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, '_')
+    .replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^[.\s]+|[.\s]+$/g, '');
+  const base = cleaned === '' ? 'fichier' : cleaned;
+  const dot = base.lastIndexOf('.');
+  const ext = dot > 0 && Array.from(base.slice(dot)).length <= 16 ? base.slice(dot) : '';
+  const stem = ext ? base.slice(0, dot) : base;
+  const room = Math.max(1, CARD_FILE_NAME_MAX - Array.from(ext).length);
+  let cut = Array.from(stem).slice(0, room).join('').replace(/[.\s]+$/g, '');
+  if (cut === '') cut = 'fichier';
+  if (RESERVED.test(cut)) cut = `${cut}_`;
+  const out = `${cut}${ext}`;
+  return Array.from(out).length <= CARD_FILE_NAME_MAX ? out : `${Array.from(cut).slice(0, Math.max(1, room - 1)).join('')}${ext}`;
+}
+
+/** Vrai si le fichier peut être joint : jamais un programme (liste unique de `documents/program-files.ts`, aucune liste propre). */
+export const isAttachable = (name: string): boolean => !isProgramFile(name);
