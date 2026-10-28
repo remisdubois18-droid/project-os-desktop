@@ -8,6 +8,9 @@ import { useEffect, useState } from 'react';
 import { GlobalWorkerOptions, PDFWorker, getDocument } from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 
+/** Hauteur maximale d'une page rendue, en pixels (une diapositive 16:9 à 1 600 px de large en fait 900). */
+const MAX_RENDER_HEIGHT = 6000;
+
 export interface RenderedSlide {
   dataUrl: string;
   width: number;
@@ -36,6 +39,7 @@ export async function openSlideDeck(pdf: Uint8Array): Promise<SlideDeck> {
   };
   try {
     const doc = await task.promise;
+    if (doc.numPages < 1) throw new Error('Le PDF ne contient aucune page.');
     const mode = worker.port instanceof Worker ? 'worker' : 'fil-principal';
     return {
       pageCount: doc.numPages,
@@ -44,7 +48,8 @@ export async function openSlideDeck(pdf: Uint8Array): Promise<SlideDeck> {
         const t0 = performance.now();
         const page = await doc.getPage(pageNumber);
         const base = page.getViewport({ scale: 1 });
-        const viewport = page.getViewport({ scale: width / base.width });
+        // Hauteur bornée : une page aux proportions démesurées ne fait pas allouer un canevas gigantesque.
+        const viewport = page.getViewport({ scale: Math.min(width / base.width, MAX_RENDER_HEIGHT / base.height) });
         const canvas = document.createElement('canvas');
         canvas.width = Math.round(viewport.width);
         canvas.height = Math.round(viewport.height);

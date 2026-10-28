@@ -164,9 +164,20 @@ export async function derivePdf(source: { path: string; fileName: string }, what
     pdf = await convertFile(converter.path, source.path, 'pdf', what);
   } catch (e) {
     if (isToolCapacityError(e)) throw previewTooLarge(source.fileName);
+    // Phrase pour la personne (le message d'origine, technique, reste dans `details.cause`) ; le code d'origine est gardé.
+    if (e instanceof PosError && (e.code === 'VALIDATION' || e.code === 'INTERNAL')) {
+      const slow = /délai/.test(e.message);
+      throw new PosError(
+        e.code,
+        slow
+          ? `${what} : la conversion par LibreOffice a pris trop de temps et a été arrêtée. Ouvrez le fichier dans l’éditeur du poste.`
+          : `${what} : LibreOffice n’a pas réussi à convertir ce fichier. Ouvrez-le dans l’éditeur du poste.`,
+        { fileName: source.fileName, cause: e.message },
+      );
+    }
     throw e;
   }
-  if (pdf.subarray(0, 5).toString('latin1') !== '%PDF-') throw new PosError('VALIDATION', `${what} : le convertisseur a produit un fichier qui n’est pas un PDF ; il n’a pas été gardé.`);
+  if (pdf.subarray(0, 5).toString('latin1') !== '%PDF-') throw new PosError('VALIDATION', `${what} : LibreOffice n’a pas produit un PDF lisible pour ce fichier ; rien n’a été gardé. Ouvrez-le dans l’éditeur du poste.`);
   // La fenêtre est isolée du disque : elle reçoit les octets du PDF (plafond du lecteur, comme la pièce source).
   if (pdf.length > READ_TOOL_MAX_BYTES) throw previewTooLarge(source.fileName);
   return { pdf, converter: converter.title, family };

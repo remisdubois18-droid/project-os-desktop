@@ -9,7 +9,7 @@ import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { CONVERTER_ENV, converterStatus, resetConverterCache } from '../../src/backend/modules/documents/converter';
-import { decideViewable, readVerifiedBytes } from '../../src/backend/modules/documents/view';
+import { decideViewable, imageDimensions, readVerifiedBytes } from '../../src/backend/modules/documents/view';
 import { LIBREOFFICE_MISSING, libreOfficeModuleMissing } from '../../src/core/documents/view-formats';
 import { PosError } from '../../src/core/contracts/errors';
 import { READ_TOOL_MAX_BYTES } from '../../src/backend/modules/documents/package';
@@ -242,7 +242,48 @@ describe('(g) sans LibreOffice ou avec un LibreOffice incomplet', () => {
       process.env.FAKE_CONVERTER_MODE = 'not-pdf';
       return rejects(app.call('documents.viewVersion', { documentId: doc.item.id }), 'VALIDATION');
     }, 'ok');
-    expect(e.message).toMatch(/n’est pas un PDF/);
+    expect(e.message).toMatch(/LibreOffice n’a pas produit un PDF lisible/);
+    expect(e.message).not.toMatch(/convertisseur/i);
+  });
+
+  it('conversion en échec : phrase sans mot interne, code d’origine gardé', async () => {
+    const fake = writeFakeConverter();
+    const doc = await importPath(resolve('tests/fixtures/formats/texte/note.docx'), 'n.docx');
+    const e = await withConverter(fake, async () => {
+      expect((await converterStatus(true)).state).toBe('available');
+      process.env.FAKE_CONVERTER_MODE = 'fail';
+      return rejects(app.call('documents.viewVersion', { documentId: doc.item.id }), 'VALIDATION');
+    }, 'ok');
+    expect(e.message).toMatch(/LibreOffice n’a pas réussi à convertir ce fichier/);
+    expect(e.message).toMatch(/éditeur du poste/);
+    expect(e.message).not.toMatch(/convertisseur/i);
+  });
+});
+
+describe('image aux dimensions démesurées', () => {
+  /** PNG dont l'en-tête annonce `w` × `h` pixels (corps réduit : seul l'en-tête est lu). */
+  const forged = (w: number, h: number) => {
+    const b = makePng(8, 8);
+    b.writeUInt32BE(w, 16);
+    b.writeUInt32BE(h, 20);
+    return b;
+  };
+  it('dimensions lues dans l’en-tête de chaque format', () => {
+    expect(imageDimensions(makePng(64, 32))).toEqual({ width: 64, height: 32 });
+    expect(imageDimensions(makeJpeg())).toEqual({ width: 16, height: 16 });
+    expect(imageDimensions(makeGif())).toEqual({ width: 16, height: 16 });
+    expect(imageDimensions(makeWebp())).toEqual({ width: 16, height: 16 });
+    expect(imageDimensions(Buffer.from('pas une image'))).toBeNull();
+  });
+  it('au-delà de 100 millions de pixels : refusé avant l’envoi, document intact ; juste en dessous : accepté', async () => {
+    const big = await importBytes('enorme.png', forged(20000, 20000));
+    const e = await rejects(app.call('documents.viewVersion', { documentId: big.item.id }), 'UNSUPPORTED');
+    expect(e.message).toMatch(/trop grande/);
+    expect(e.message).toMatch(/100 millions de pixels/);
+    expect(e.message).toMatch(/éditeur du poste/);
+    expect((await app.call('documents.get', { documentId: big.item.id })).versions).toHaveLength(1);
+    const ok = await importBytes('limite.png', forged(10000, 10000));
+    expect((await app.call('documents.viewVersion', { documentId: ok.item.id })).kind).toBe('image');
   });
 });
 

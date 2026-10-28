@@ -36,6 +36,40 @@ export function sniffImage(b: Uint8Array): ImageType | null {
   return null;
 }
 
+/** Au-delà de ce nombre de pixels, une image n'est pas affichée (fenêtre isolée, mémoire du poste). */
+export const IMAGE_MAX_PIXELS = 100_000_000;
+
+/** Dimensions annoncées par l'en-tête de l'image (PNG, JPEG, GIF, WebP) ; `null` si elles ne s'y lisent pas. */
+export function imageDimensions(b: Buffer): { width: number; height: number } | null {
+  const type = sniffImage(b);
+  if (type === 'image/png' && b.length >= 24) return { width: b.readUInt32BE(16), height: b.readUInt32BE(20) };
+  if (type === 'image/gif' && b.length >= 10) return { width: b.readUInt16LE(6), height: b.readUInt16LE(8) };
+  if (type === 'image/webp' && b.length >= 30) {
+    const kind = b.toString('latin1', 12, 16);
+    if (kind === 'VP8X') return { width: 1 + b.readUIntLE(24, 3), height: 1 + b.readUIntLE(27, 3) };
+    if (kind === 'VP8L' && b[20] === 0x2f) {
+      const bits = b.readUInt32LE(21);
+      return { width: (bits & 0x3fff) + 1, height: ((bits >>> 14) & 0x3fff) + 1 };
+    }
+    if (kind === 'VP8 ' && b.length >= 30) return { width: b.readUInt16LE(26) & 0x3fff, height: b.readUInt16LE(28) & 0x3fff };
+    return null;
+  }
+  if (type === 'image/jpeg') {
+    // Premier segment de début de trame (SOF0 à SOF15, hors DHT, JPG et DAC) : hauteur puis largeur.
+    for (let i = 2; i + 9 < b.length; ) {
+      if (b[i] !== 0xff) return null;
+      const marker = b[i + 1]!;
+      if (marker === 0xff) {
+        i += 1;
+        continue;
+      }
+      if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) return { height: b.readUInt16BE(i + 5), width: b.readUInt16BE(i + 7) };
+      i += 2 + b.readUInt16BE(i + 2);
+    }
+  }
+  return null;
+}
+
 /** Vrai si les octets commencent comme un PDF. */
 export const isPdfHeader = (b: Uint8Array): boolean => b.length >= 5 && [0x25, 0x50, 0x44, 0x46, 0x2d].every((c, i) => b[i] === c);
 
@@ -99,6 +133,10 @@ export async function viewVersion(d: DocumentService, p: ApiParams<'documents.vi
   }
   const announced = IMAGE_BY_EXTENSION[extname(v.fileName).toLowerCase()];
   if (!announced || sniffImage(bytes) !== announced) throw new PosError('VALIDATION', UNREADABLE, { fileName: v.fileName });
+  const dims = imageDimensions(bytes);
+  if (dims && dims.width * dims.height > IMAGE_MAX_PIXELS) {
+    throw new PosError('UNSUPPORTED', `Cette image est trop grande pour être affichée (plus de 100 millions de pixels : ${dims.width} × ${dims.height}). Le document est conservé en entier ; ouvrez-le dans l’éditeur du poste.`, { fileName: v.fileName, ...dims });
+  }
   return { ...base, kind: 'image', imageType: announced, converted: false, dataBase64: bytes.toString('base64') };
 }
 
