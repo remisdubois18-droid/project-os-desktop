@@ -52,7 +52,7 @@ describe('C2 — textes cités par la procédure et le guide', () => {
   });
 
   it('guide, « Enregistrer une réunion (facultatif) » et « Transcrire depuis l’écran de la réunion » : idem', () => {
-    const mine = [section('## Enregistrer une réunion (facultatif)', '### Transcription — non disponible en pratique'), section('## Transcrire depuis l’écran de la réunion', null)].join('\n');
+    const mine = [section('## Enregistrer une réunion (facultatif)', '### Transcription\n'), section('## Transcrire depuis l’écran de la réunion', null)].join('\n');
     expect(quotes(mine).length).toBeGreaterThan(25);
     const missing = quotes(mine).filter((q) => q && !ILLUSTRATIONS.has(q) && !corpus.includes(q));
     expect(missing).toEqual([]);
