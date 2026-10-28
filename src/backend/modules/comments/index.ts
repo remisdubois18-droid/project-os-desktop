@@ -1,0 +1,35 @@
+/**
+ * Module backend « comments » — responsable : chantier D2B (commentaires libres d'une carte ; UC-37, UC-42). Migrations :
+ * identifiants `comments.NNNN_nom`. Méthodes d'API : `comment.*` (contrat : src/core/contracts/api/comments.ts).
+ */
+import type { CommentApi } from '../../../core/contracts/api';
+import type { BackendModule, Handlers, ModuleContext } from '../types';
+import { resolveCommentAccessTarget } from './access';
+import { commentsMigrations } from './migrations';
+import { CommentService } from './service';
+
+function createCommentHandlers(ctx: ModuleContext): Handlers<keyof CommentApi & string> {
+  const c = () => ctx.requireSession().service('comments', (s) => new CommentService(s));
+  return {
+    'comment.list': (p) => c().list(p.itemId),
+    'comment.add': (p) => c().add(p.itemId, p.text),
+    'comment.edit': (p) => c().edit(p.id, p.text),
+    'comment.remove': (p) => c().remove(p.id),
+    'comment.counts': (p) => c().counts(p.projectId),
+  };
+}
+
+export const commentsModule: BackendModule = {
+  id: 'comments',
+  migrations: commentsMigrations,
+  createHandlers: createCommentHandlers,
+  resolveAccessTarget: resolveCommentAccessTarget,
+  /**
+   * Réplication : `card_comments` est répliquée, de portée projet (colonne `project_id` de la ligne, comme `checklist_items`).
+   * Les écritures sont captées et rejouées ; l'identifiant d'un commentaire est créé par `session.newEntityId()` (imposé au
+   * rejeu) ; le texte est posé en valeur absolue ; la suppression vide le texte et date la ligne, elle n'efface jamais la
+   * ligne (la modification qui la suit reste déterministe). Aucun fichier géré, aucune méthode non captée.
+   */
+  replication: { replicatedTables: ['card_comments'] },
+  tableScopes: { card_comments: { kind: 'project', project: { column: 'project_id' } } },
+};

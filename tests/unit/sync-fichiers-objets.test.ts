@@ -112,6 +112,8 @@ describe('déclarations des dossiers de fichiers d’objets', () => {
       ['meetings', 'meetings', 'meeting_details', 'meeting_id'],
       ['documents', 'documents', 'document_details', 'document_id'],
       ['documents', 'documents/modeles', 'document_templates', 'id'],
+      // Pièces jointes d'une carte sous `files/cards/<carte>/` (D2B, `cardfiles/service.ts`) : dossier qui suit la carte (`items`).
+      ['cardfiles', 'cards', 'items', 'id'],
     ].sort((a, b) => BACKEND_MODULES.findIndex((m) => m.id === a[0]) - BACKEND_MODULES.findIndex((m) => m.id === b[0])));
     expect([...dirs.find((d) => d.dir === 'documents')!.nested]).toEqual(['modeles']);
     // Colonnes contrôlées contre le schéma réellement migré (toutes les migrations des modules).
