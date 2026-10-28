@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { launch, sandbox, shot, type Sandbox } from './app';
-import { applyHostedDisplay, dragCardToColumn, dragCardToFreeSpot } from './helpers/kanban';
+import { applyHostedDisplay, dragCardToColumn, dragCardToFreeSpot, dragCardToPosition } from './helpers/kanban';
 
 /** Appelle l'API du noyau comme l'écran (pont du processus de rendu). */
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
@@ -395,5 +395,114 @@ test('mode libre : projet clôturé, aucune commande de colonne, cartes non dép
   await expect(page.getByTestId('kanban-add-column')).toHaveCount(0);
   await expect(page.locator('.kanban-add')).toHaveCount(0);
   await expect(page.locator('.kanban-card[draggable="true"]')).toHaveCount(0);
+  await app.close();
+});
+
+/* ------------------------------------------------------------------------------------------ Étape 7 : regrouper */
+
+test('regrouper « Annulée » avec « Terminée » : une carte garde son étape, un dépôt venu d’ailleurs prend l’étape de l’hôte, défaire', async () => {
+  const s = sandbox();
+  let { app, page, projectId } = await setup(s, 'Projet regroupé', 3);
+  const cardsOfProject = await api<{ id: string; ref: string; rev: number }[]>(page, 'items.list', { projectId });
+  const byRef = (ref: string) => cardsOfProject.find((c) => c.ref === ref)!;
+  await api(page, 'items.transition', { id: byRef('A-1').id, rev: byRef('A-1').rev, to: 'terminee' });
+  await api(page, 'items.transition', { id: byRef('A-2').id, rev: byRef('A-2').rev, to: 'annulee' });
+  await expect.poll(() => cards(page, 'terminee')).toEqual(['A-1']);
+  await expect.poll(() => cards(page, 'annulee')).toEqual(['A-2']);
+  // « Bloquée » est masquée : à 1024 px de large, le tableau garde ainsi trois colonnes atteignables à la souris.
+  await api(page, 'board.setDisplay', { projectId, viewKey: 'kanban', stateKey: 'bloquee', hidden: true });
+  await expect(page.locator('.kanban-col[data-state="bloquee"]')).toHaveCount(0);
+
+  // 1. Regrouper : la fenêtre propose les colonnes qui peuvent accueillir (jamais la colonne elle-même), dit ce qui se passe.
+  await openPanel(page);
+  await row(page, 'annulee').getByRole('button', { name: /^Regrouper avec/ }).click();
+  const merge = panel(page).getByTestId('kanban-merge-confirm');
+  const options = await merge.getByLabel('Regrouper avec la colonne').locator('option').allTextContents();
+  expect(options).not.toContain('Annulée');
+  expect(options).toContain('Terminée');
+  await merge.getByLabel('Regrouper avec la colonne').selectOption({ label: 'Terminée' });
+  await expect(merge).toContainText('Regrouper « Annulée » avec « Terminée » : les cartes des deux étapes s’affichent dans une seule colonne.');
+  await merge.getByRole('button', { name: 'Regrouper' }).click();
+  await expect(page.locator('.kanban-col[data-state="annulee"]')).toHaveCount(0);
+  // Ni chaîne ni cycle à l'écran : l'hôte ne se regroupe plus, et la colonne regroupée n'est plus proposée comme hôte.
+  await expect(row(page, 'terminee').getByRole('button', { name: /^Regrouper avec/ })).toHaveCount(0);
+  await expect(row(page, 'annulee').getByRole('button', { name: /^Défaire le regroupement/ })).toBeVisible();
+  await row(page, 'en_cours').getByRole('button', { name: /^Regrouper avec/ }).click();
+  expect(await panel(page).getByTestId('kanban-merge-confirm').getByLabel('Regrouper avec la colonne').locator('option').allTextContents()).not.toContain('Annulée');
+  await panel(page).getByTestId('kanban-merge-confirm').getByRole('button', { name: 'Annuler' }).click();
+  await closePanel(page);
+
+  // 2. Une seule colonne montre les deux étapes ; chaque carte garde son étape visible (une carte annulée reste lisible comme annulée).
+  await expect.poll(() => cards(page, 'terminee')).toEqual(['A-1', 'A-2']);
+  await expect(page.locator('.kanban-card[data-item-ref="A-1"] [data-testid="kanban-card-step"]')).toHaveText('Étape « Terminée »');
+  await expect(page.locator('.kanban-card[data-item-ref="A-2"] [data-testid="kanban-card-step"]')).toHaveText('Étape « Annulée »');
+  await expect(page.locator('.kanban-col[data-state="a_faire"] [data-testid="kanban-card-step"]')).toHaveCount(0);
+  await shot(page, 'd1b-fixe-colonne-regroupee');
+
+  // 3. Dépôt dans la colonne où la carte est déjà affichée : un simple changement de place, jamais un passage d'étape.
+  const before = await api<{ ref: string; state: string; rev: number }[]>(page, 'items.list', { projectId });
+  await dragCardToPosition(page, 'A-2', { state: 'terminee', before: 'A-1' });
+  await expect.poll(() => cards(page, 'terminee')).toEqual(['A-2', 'A-1']);
+  const after = await api<{ ref: string; state: string; rev: number }[]>(page, 'items.list', { projectId });
+  expect(after.find((i) => i.ref === 'A-2')).toMatchObject({ state: 'annulee', rev: before.find((i) => i.ref === 'A-2')!.rev });
+  await expect(page.locator('.kanban-card[data-item-ref="A-2"] [data-testid="kanban-card-step"]')).toHaveText('Étape « Annulée »');
+
+  // 4. Un dépôt d'une carte venue d'une autre colonne affichée donne l'étape de l'hôte (avec les règles de la méthode).
+  await dragCardToColumn(page, 'A-3', 'terminee');
+  await expect.poll(() => cards(page, 'terminee')).toContain('A-3');
+  expect((await api<{ ref: string; state: string }[]>(page, 'items.list', { projectId })).find((i) => i.ref === 'A-3')!.state).toBe('terminee');
+  await expect(page.locator('.kanban-card[data-item-ref="A-3"] [data-testid="kanban-card-step"]')).toHaveText('Étape « Terminée »');
+
+  // 5. Relance : le regroupement est conservé ; « Défaire » rend les deux colonnes.
+  ({ app, page } = await reopen(app, s, 'Projet regroupé'));
+  await expect(page.locator('.kanban-col[data-state="annulee"]')).toHaveCount(0);
+  await expect.poll(() => cards(page, 'terminee')).toHaveLength(3);
+  await openPanel(page);
+  await row(page, 'annulee').getByRole('button', { name: /^Défaire le regroupement/ }).click();
+  await expect(page.locator('.kanban-col[data-state="annulee"]')).toHaveCount(1);
+  await closePanel(page);
+  await expect.poll(() => cards(page, 'annulee')).toEqual(['A-2']);
+  await expect(page.locator('[data-testid="kanban-card-step"]')).toHaveCount(0);
+  await app.close();
+});
+
+test('regrouper : un dépôt vers l’hôte que la méthode refuse depuis l’étape d’origine est refusé et expliqué', async () => {
+  const s = sandbox();
+  const { app, page, projectId } = await setup(s, 'Projet regroupé règles', 2, /Méthode à passages déclarés/, publishRulesMethod);
+  await api(page, 'board.setDisplay', { projectId, viewKey: 'kanban', stateKey: 'bloquee', hidden: true });
+  await expect(page.locator('.kanban-col[data-state="bloquee"]')).toHaveCount(0);
+  await openPanel(page);
+  await row(page, 'annulee').getByRole('button', { name: /^Regrouper avec/ }).click();
+  await panel(page).getByTestId('kanban-merge-confirm').getByLabel('Regrouper avec la colonne').selectOption({ label: 'Terminée' });
+  await panel(page).getByTestId('kanban-merge-confirm').getByRole('button', { name: 'Regrouper' }).click();
+  await closePanel(page);
+  await expect(page.locator('.kanban-col[data-state="annulee"]')).toHaveCount(0);
+  // « À faire » → « Terminée » n'est pas déclaré : le dépôt dans la colonne regroupée est refusé, la carte reste en place.
+  await dragCardToColumn(page, 'A-1', 'terminee');
+  await expect(page.getByRole('alert').filter({ hasText: 'Cette étape n’est pas permise par votre méthode' })).toContainText('A-1 ne peut pas passer de « À faire » à « Terminée »');
+  await expect(page.locator('.kanban-col[data-state="a_faire"] .kanban-card[data-item-ref="A-1"]')).toBeVisible();
+  await app.close();
+});
+
+test('regrouper : Alt + flèche et ajout rapide vers la colonne regroupée donnent l’étape de l’hôte, au clavier seul', async () => {
+  const s = sandbox();
+  const { app, page, projectId } = await setup(s, 'Projet regroupé clavier', 2);
+  await api(page, 'board.setDisplay', { projectId, viewKey: 'kanban', stateKey: 'annulee', mergedInto: 'terminee' });
+  await expect(page.locator('.kanban-col[data-state="annulee"]')).toHaveCount(0);
+  const card = page.locator('.kanban-card[data-item-ref="A-1"] .kanban-card-open');
+  await card.focus();
+  for (const next of ['en_cours', 'bloquee', 'terminee']) {
+    await page.keyboard.press('Alt+ArrowRight');
+    await expect.poll(() => cards(page, next)).toContain('A-1');
+    await expect(card).toBeFocused();
+  }
+  await expect(page.getByTestId('kanban-live')).toHaveText('A-1 est maintenant en position 1 sur 1 dans « Terminée ».');
+  expect((await api<{ ref: string; state: string }[]>(page, 'items.list', { projectId })).find((i) => i.ref === 'A-1')!.state).toBe('terminee');
+  // Ajout rapide dans la colonne regroupée : la carte est créée puis passe à l'étape de l'hôte.
+  await page.locator('.kanban-col[data-state="terminee"]').getByRole('button', { name: '+ Ajouter une carte' }).click();
+  await page.getByLabel('Titre de la carte').fill('Carte rapide');
+  await page.getByLabel('Titre de la carte').press('Enter');
+  await expect(page.locator('.kanban-col[data-state="terminee"] .kanban-card')).toHaveCount(2);
+  expect((await api<{ title: string; state: string }[]>(page, 'items.list', { projectId })).find((i) => i.title === 'Carte rapide')!.state).toBe('terminee');
   await app.close();
 });

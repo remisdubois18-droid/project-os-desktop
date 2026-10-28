@@ -61,6 +61,9 @@ export const HIDDEN_SHOW = 'Afficher';
 export const mergeAsk = (guest: string, host: string): string =>
   `Regrouper « ${guest} » avec « ${host} » : les cartes des deux étapes s’affichent dans une seule colonne. Une carte déposée là prend l’étape « ${host} » si la méthode le permet ; chaque carte garde son étape visible.`;
 export const mergedHostNote = (stepLabel: string): string => `Étape « ${stepLabel} »`;
+export const mergedWithNote = (host: string): string => `regroupée avec « ${host} »`;
+export const hostsNote = (guests: readonly string[]): string => `accueille ${guests.map((g) => `« ${g} »`).join(', ')}`;
+export const MERGE_CONFIRM = 'Regrouper';
 
 /* ------------------------------------------------------------------------------------------------ Tableau libre */
 export const FREE_EMPTY = 'Ce tableau n’a pas encore de colonnes.';
