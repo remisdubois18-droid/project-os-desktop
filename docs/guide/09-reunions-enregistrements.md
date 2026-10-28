@@ -89,9 +89,10 @@ console (étape « Tenue ») la propose : **Afficher les diapositives** montre l
 diapositive et point). Les **notes de l’orateur** de la diapositive courante s’affichent dans la console seulement.
 Quand la projection est ouverte, l’écran public montre la diapositive courante en plein écran sur fond noir (image
 fixe : ni animation, ni transition, ni vidéo) ; **Écran noir** reste prioritaire et **Fermer les diapositives** rend
-l’écran public au titre et au chronomètre. Le rendu passe par le convertisseur facultatif (LibreOffice) : sans lui, ou
-si le rendu échoue, la console l’indique et propose **Ouvrir le .pptx**. Les images sont jetables : rien n’est
-enregistré ni synchronisé.
+l’écran public au titre et au chronomètre. Le rendu passe par LibreOffice (gratuit, installé à part) : sans lui, la
+console écrit « Pour voir ce fichier dans l’application, installez LibreOffice (gratuit). », donne la marche à suivre
+(l’adresse s’affiche en texte à copier) et propose **Vérifier de nouveau** ; si le rendu échoue, elle l’indique et propose
+**Ouvrir le .pptx**. Les images sont jetables : rien n’est enregistré ni synchronisé.
 
 ### Saisir un objet en séance
 
