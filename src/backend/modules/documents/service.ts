@@ -2880,12 +2880,24 @@ export class DocumentService {
   /* ------------------------------------------------------------ Rejeu des opérations « enregistrer » (rejeu seul) */
 
   /**
+   * Le chemin des fichiers d'un document est dérivé de son identifiant (`files/documents/<document>/…`) : un identifiant reçu
+   * d'un autre poste n'a d'autre forme que celle d'un identifiant créé par l'application (SEC-REPLAY-IDENTIFIANTS). Le contrat
+   * le borne déjà (`replayIdSchema`) ; ce contrôle tient aussi pour un appel qui n'a pas passé par lui. Refus avant toute écriture.
+   */
+  private assertRecordedIds(documentId: string, versions: readonly { versionId: string }[]): void {
+    if (!UUID_PATTERN.test(documentId) || versions.some((v) => !UUID_PATTERN.test(v.versionId))) {
+      throw new PosError('VALIDATION', 'Identifiant de document ou de version invalide : rien n’a été appliqué.');
+    }
+  }
+
+  /**
    * Rejeu de `documents.recordCreation` : écrit l'objet du noyau (identifiant imposé), ses compléments puis ses versions,
    * sans rien régénérer. Chemins dérivés ici de champs validés, jamais reçus ; le fichier de chaque version arrive par
    * le magasin des contenus (passe de réception de `sync`). `texts` : textes de recherche recalculés par le gestionnaire
    * pour les versions dont le texte n'a pas voyagé (> 1 Mio).
    */
   recordCreation(p: RecordCreationParams, texts: ReadonlyMap<string, string> = new Map()): { documentId: string } {
+    this.assertRecordedIds(p.documentId, p.versions);
     const authoritative = this.s.callInfo().replaySource !== 'received';
     return this.s.tx(() => {
       const project = this.s.projects.get(p.projectId);
@@ -2909,6 +2921,7 @@ export class DocumentService {
    * avant et son numéro ; le fichier de l'auteur est conservé dans son dossier de récupération.
    */
   recordVersion(p: RecordVersionParams, texts: ReadonlyMap<string, string> = new Map()): { documentId: string; versionIds: string[] } {
+    this.assertRecordedIds(p.documentId, p.versions);
     const authoritative = this.s.callInfo().replaySource !== 'received';
     const cleanup: string[] = [];
     const out = this.s.tx(() => {

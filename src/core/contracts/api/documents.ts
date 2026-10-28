@@ -17,7 +17,7 @@ import type { Item, Timestamp } from '../entities';
 import type { Issue } from '../errors';
 import type { StateCategory } from '../method';
 import { fileRefSchema, isSafeFileRefName } from '../capture';
-import { fieldValuesSchema, idSchema, type ModuleApi } from './common';
+import { fieldValuesSchema, idSchema, replayIdSchema, type ModuleApi } from './common';
 import type { OnePreviewMetadata, OneReaderStatus } from '../../documents/one';
 
 /* ------------------------------------------------------------------ Sources de données et correspondances */
@@ -507,7 +507,8 @@ const withoutContentSchema = z.strictObject({ size: z.number().int().min(0), sha
  */
 const recordedVersionSchema = z
   .strictObject({
-    versionId: idSchema,
+    // Identifiant imposé : le récepteur ne bâtit aucun chemin avec lui, mais il suit la même forme que `documentId` (SEC-REPLAY).
+    versionId: replayIdSchema,
     number: z.number().int().min(1).max(1_000_000),
     source: z.enum(VERSION_SOURCES),
     fileName: portableName,
@@ -719,7 +720,8 @@ export const documentsParams = {
    */
   'documents.recordCreation': z.strictObject({
     projectId: idSchema,
-    documentId: idSchema,
+    // Identifiant imposé dont le récepteur dérive `files/documents/<documentId>/…` : forme d'un identifiant créé par l'application.
+    documentId: replayIdSchema,
     typeKey: z.string().min(1).max(80),
     title: text(500).min(1),
     fields: fieldValuesSchema.optional(),
@@ -740,7 +742,7 @@ export const documentsParams = {
    */
   'documents.recordVersion': z.strictObject({
     projectId: idSchema,
-    documentId: idSchema,
+    documentId: replayIdSchema,
     baseVersionId: idSchema.nullable(),
     versions: recordedVersions,
     fileRefs: recordedFileRefs,

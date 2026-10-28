@@ -48,6 +48,7 @@ import { parseJson } from '../../util/json';
 import { assertAcceptance } from '../core/proposals';
 import type { FilesPort } from '../types';
 import type { WorkspaceSession } from '../../workspace/session';
+import { UUID_PATTERN } from '../../../core/domain/ids';
 
 /** Taille maximale d'une pièce jointe copiée dans l'espace. */
 export const MAX_ATTACHMENT_BYTES = 100 * 1024 * 1024;
@@ -211,6 +212,15 @@ function removeQuietly(path: string): void {
   } catch {
     /* rien de plus à faire : l'échec d'origine est remonté */
   }
+}
+
+/**
+ * Un identifiant imposé par une opération rejouée (`createdIds`) ou porté par une réunion reçue d'un autre poste bâtit le
+ * chemin de ses fichiers (`files/meetings/<réunion>/<pièce>-<nom>`) : il n'a d'autre forme que celle d'un identifiant créé par
+ * l'application (SEC-REPLAY-IDENTIFIANTS). Refus avant toute écriture, au point comme au récepteur.
+ */
+function assertPathId(id: string): void {
+  if (!UUID_PATTERN.test(id)) throw new PosError('VALIDATION', 'Identifiant de réunion ou de pièce jointe invalide : rien n’a été appliqué.');
 }
 
 /** Paramètres de l'appel capturable qui écrit la ligne de pièce jointe (forme transportée, L4.7). */
@@ -534,6 +544,7 @@ export class MeetingService {
         fields[dateKey] = params.date;
       }
       const item = this.s.items.create({ projectId: project.id, typeKey: type.key, title: params.title, fields });
+      assertPathId(item.id);
       const now = this.s.now();
       this.s.db.run(
         'INSERT INTO meeting_details (meeting_id, project_id, meeting_type, general_notes, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?)',
@@ -914,6 +925,7 @@ export class MeetingService {
       throw new PosError('VALIDATION', 'Donnez soit le fichier de ce poste (« sourcePath »), soit sa référence déjà déposée (« fileRef » et « projectId »).');
     }
     const c = this.context(p.meetingId);
+    assertPathId(c.meeting.id);
     this.assertContentWritable(c);
     if (p.sourcePath !== undefined) {
       const deps = this.deps;
@@ -943,6 +955,7 @@ export class MeetingService {
     const fileName = safeFileName(ref.fileName);
     // Identifiant de la ligne créé dans l'opération (imposé au rejeu) ; le chemin déclaré en découle, déterministe.
     const id = this.s.newEntityId();
+    assertPathId(id);
     const relativePath = `files/meetings/${c.meeting.id}/${id}-${fileName}`;
     const files = this.deps?.files ?? null;
     const replayed = this.s.callInfo().replayed;
