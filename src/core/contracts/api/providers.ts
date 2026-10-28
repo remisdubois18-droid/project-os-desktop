@@ -30,7 +30,7 @@ import type { AskAssistantDefinition, AskAssistantKind, AskTaskKey } from '../..
 import type { DataKind } from '../../providers/consent';
 import type { AssistantErrorKind, AssistantUsage, CapabilitySource, ModelCapabilityKey } from '../../providers/protocols';
 import { ASSISTANT_KINDS } from '../../providers/assistants';
-import { ADMIN_ASK_TASKS, ASK_ASSISTANT_KINDS, ASK_PERIMETER_TYPES_MAX, ASK_QUESTION_MAX, PROJECT_ASK_TASKS } from '../../providers/ask';
+import { ADMIN_ASK_TASKS, ASK_ASSISTANT_KINDS, ASK_PERIMETER_TYPES_MAX, ASK_QUESTION_MAX, MEETING_SUMMARY_TASKS, PROJECT_ASK_TASKS } from '../../providers/ask';
 import { MODEL_CAPABILITY_KEYS } from '../../providers/protocols';
 import type { FieldValues, Proposal } from '../entities';
 import { idSchema, noParams, revSchema, type ModuleApi } from './common';
@@ -111,6 +111,14 @@ const askAdminInput = {
   assistant: z.literal('administration'),
   task: z.enum(ADMIN_ASK_TASKS),
   question: askQuestion,
+};
+/** Demande à l'assistant « Réunion — résumé » (C1) : la réunion d'un projet ; le texte envoyé est celui que le serveur retient. */
+const askMeetingSummaryInput = {
+  configId: idSchema,
+  assistant: z.literal('meeting-summary'),
+  task: z.enum(MEETING_SUMMARY_TASKS),
+  projectId: idSchema,
+  meetingId: idSchema,
 };
 const askFingerprint = z.string().min(1).max(128);
 
@@ -208,7 +216,7 @@ export const providersParams = {
    * (contexte assemblé par le serveur selon les droits du compte), éléments non envoyés, empreinte à rendre à
    * `providers.ask`. Union discriminée par `assistant`.
    */
-  'providers.askPreview': z.discriminatedUnion('assistant', [z.strictObject(askProjectInput), z.strictObject(askAdminInput)]),
+  'providers.askPreview': z.discriminatedUnion('assistant', [z.strictObject(askProjectInput), z.strictObject(askAdminInput), z.strictObject(askMeetingSummaryInput)]),
   /**
    * Envoi confirmé d'une demande (empreinte de l'aperçu) ; rend une réponse en texte simple avec ses sources vérifiées,
    * jamais une écriture. Données changées depuis l'aperçu : `CONFLICT`, rien n'est envoyé.
@@ -216,6 +224,7 @@ export const providersParams = {
   'providers.ask': z.discriminatedUnion('assistant', [
     z.strictObject({ ...askProjectInput, fingerprint: askFingerprint }),
     z.strictObject({ ...askAdminInput, fingerprint: askFingerprint }),
+    z.strictObject({ ...askMeetingSummaryInput, fingerprint: askFingerprint }),
   ]),
   /** Traces des demandes de `providers.ask` (sans contenu), du plus récent au plus ancien. */
   'providers.askRuns': z

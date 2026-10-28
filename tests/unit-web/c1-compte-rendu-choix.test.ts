@@ -113,3 +113,54 @@ describe('rendu statique', () => {
     for (const h of Object.values(MODE_HINTS)) expect(h).not.toMatch(/segment|empreinte|jeton|\(s\)/i);
   });
 });
+
+/* ------------------------------------------------------------------ étape 2 : résumé par une IA */
+import type { ProviderConfig } from '../../src/core/contracts/api/providers';
+import { NOT_KEPT_NOTICE, REACTIVATE_HINT, SUMMARY_LABEL, MinutesAiSummary, aiUnavailableReason, hasSummarySection, provenanceLine, summaryConnections, summarySectionBody } from '../../src/renderer/features/meetings/MinutesAiSummary';
+
+const cfg = (over: Record<string, unknown>) =>
+  ({ id: 'c1', label: 'Mon service', capability: 'assistant', enabled: true, consent: { by: 'A', at: 'x', destination: 'ce poste', dataSent: [], assistants: ['meeting-summary'], kinds: ['instructions.fixed', 'meeting.transcription'] }, ...over }) as unknown as ProviderConfig;
+
+describe('résumé par une IA : fonctions pures', () => {
+  it('connexions : activée, d’assistant, accord nommant « Réunion — résumé » ; accord de « Réunion — actions » seul : non', () => {
+    const actionsOnly = cfg({ id: 'c2', consent: { by: 'A', at: 'x', destination: 'ce poste', dataSent: [], assistants: ['meeting-actions'], kinds: ['meeting.text', 'meeting.transcription', 'instructions.fixed'] } });
+    expect(summaryConnections([cfg({}), actionsOnly, cfg({ id: 'c3', enabled: false }), cfg({ id: 'c4', capability: 'transcription' })])).toEqual([{ id: 'c1', label: 'Mon service' }]);
+  });
+  it('raisons de l’indisponibilité : équipe, sans service d’IA, sans transcription', () => {
+    expect(aiUnavailableReason({ team: true, connections: 1, hasTranscript: true })).toMatch(/Espace d’équipe/);
+    expect(aiUnavailableReason({ team: false, connections: 0, hasTranscript: true })).toBe('Aucun service d’IA n’est activé pour les résumés : c’est facultatif, voir « Fournisseurs ».');
+    expect(aiUnavailableReason({ team: false, connections: 1, hasTranscript: false })).toMatch(/Aucune transcription/);
+    expect(aiUnavailableReason({ team: false, connections: 1, hasTranscript: true })).toBeNull();
+  });
+  it('provenance (assistant, modèle, destination, relecteur, date) et section reprise', () => {
+    const line = provenanceLine({ model: 'modele-a', destination: 'api.exemple.invalid', by: 'Camille', at: '2026-10-28T09:00:00Z' });
+    expect(line).toBe(`${SUMMARY_LABEL}. Assistant : Réunion — résumé ; modèle : modele-a ; destination : api.exemple.invalid ; repris par Camille le 28/10/2026.`);
+    expect(summarySectionBody('  Ce qui a été dit\nX  ', line)).toBe(`Ce qui a été dit\nX\n\n${line}`);
+    expect(hasSummarySection(detail())).toBe(false);
+    expect(hasSummarySection(detail({ minutesDraft: { sections: [{ key: '_resume_ia', kind: 'free', title: 'T', body: '' }] } as never }))).toBe(true);
+  });
+});
+
+describe('résumé par une IA : rendu statique', () => {
+  const props = { detail: detail(), source: source({ chosenMode: 'ia', effectiveMode: 'ia' }), onChanged: () => undefined };
+  it('grisé sans connexion, avec la raison et le chemin d’une connexion déjà activée', () => {
+    const out = html(createElement(MinutesAiSummary, { ...props, connections: [] }));
+    expect(out).toContain('data-ai-unavailable');
+    expect(out).toContain('Aucun service d’IA n’est activé pour les résumés : c’est facultatif');
+    expect(out).toContain('désactivez-la puis réactivez-la');
+    expect(REACTIVATE_HINT).toContain('Réunion — résumé');
+    expect(out).not.toContain('Voir ce qui serait envoyé');
+  });
+  it('disponible : seul « Voir ce qui serait envoyé » est proposé, avec la mention « non conservé » ; aucun envoi ni résumé affiché', () => {
+    const out = html(createElement(MinutesAiSummary, { ...props, connections: [{ id: 'c1', label: 'Mon service' }] }));
+    expect(out).toContain('Voir ce qui serait envoyé');
+    expect(out).toContain(NOT_KEPT_NOTICE);
+    expect(out).not.toContain('Envoyer');
+    expect(out).not.toContain('data-ai-answer');
+  });
+  it('équipe : indisponible, sans chemin de réactivation', () => {
+    const out = html(createElement(MinutesAiSummary, { ...props, source: source({ team: true }), connections: [{ id: 'c1', label: 'x' }] }));
+    expect(out).toContain('Espace d’équipe');
+    expect(out).not.toContain('désactivez-la');
+  });
+});

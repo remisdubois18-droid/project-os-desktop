@@ -26,6 +26,7 @@ import type { WorkspaceSession } from '../../workspace/session';
 import { keptFailureText, readAnswer } from './answer';
 import { contextBuilder, type AskContext, type ContextCall } from './contexts';
 import { ADMIN_SYSTEM } from './contexts/admin';
+import { MEETING_SUMMARY_SYSTEM } from './contexts/meeting';
 import { PROJECT_SYSTEM } from './contexts/project';
 import type { FailedRunBase, LedgerConnection, LedgerRequest, RunLedger } from './service';
 import { AnswerStore, ANSWER_NOT_KEPT, ANSWERS_PICK_ACCOUNT } from './answers';
@@ -39,6 +40,7 @@ const CONNECTION_CHANGED = 'La connexion a été modifiée ou désactivée penda
 const CONSENT_LOST = 'L’accord sur les données envoyées a été retiré ou ne couvre plus cette demande pendant l’envoi : réponse reçue après l’arrêt de l’envoi, non conservée.';
 const ACCOUNT_CHANGED = 'Le compte de ce poste a changé pendant l’envoi : réponse reçue après l’arrêt de l’envoi, non conservée.';
 const READ_LOST = 'Un droit de lecture a été retiré pendant l’envoi : réponse reçue après l’arrêt de l’envoi, non conservée.';
+const RECORDING_CONSENT_LOST = 'L’accord d’enregistrement a été retiré, ou la transcription supprimée, pendant l’envoi : réponse reçue après l’arrêt de l’envoi, non conservée.';
 const NOT_KEPT = 'aucune réponse gardée';
 /** Un aperçu non confirmé est oublié au bout de ce délai (mémoire du serveur seulement). */
 const PREVIEW_TTL_MS = 15 * 60 * 1000;
@@ -46,9 +48,9 @@ const PREVIEW_MAX = 50;
 const RUNS_MAX = 200;
 
 /** Consigne système fixe de chaque assistant. */
-const SYSTEMS: Readonly<Record<AskAssistantKind, string>> = { project: PROJECT_SYSTEM, administration: ADMIN_SYSTEM };
+const SYSTEMS: Readonly<Record<AskAssistantKind, string>> = { project: PROJECT_SYSTEM, administration: ADMIN_SYSTEM, 'meeting-summary': MEETING_SUMMARY_SYSTEM };
 /** Projet de la demande ; `null` pour l'Administration (l'espace). */
-const projectIdOf = (p: AskInput): string | null => (p.assistant === 'project' ? p.projectId : null);
+const projectIdOf = (p: AskInput): string | null => (p.assistant === 'administration' ? null : p.projectId);
 type AskRunFilter = { projectId?: string | undefined; configId?: string | undefined; assistant?: string | undefined };
 
 /** Ligne de `provider_runs` d'une demande, avec le libellé de sa connexion. */
@@ -162,6 +164,9 @@ export class AskService {
     const prepared = await this.#prepare(p, 'run', token ?? undefined);
     if (!token || prepared.preview.fingerprint !== p.fingerprint) throw new PosError('CONFLICT', CHANGED_SINCE_PREVIEW);
     const { preview, conn, built, context } = prepared;
+    // Garde d'envoi propre à l'assistant (accord d'enregistrement), avant tout réseau.
+    const stopBefore = context.sendGuard ? await context.sendGuard(this.call as unknown as ContextCall) : null;
+    if (stopBefore) throw new PosError('CONFLICT', `${stopBefore} Rien n’a été envoyé.`);
     const body = built.shown.body;
     const runId = newId();
     const base: FailedRunBase = {
@@ -211,7 +216,18 @@ export class AskService {
       return fail(new AssistantError('bad_request', READ_LOST), usage);
     }
 
-    const read = readAnswer(reply.text, { entries: context.entries, partialNotice: context.partialNotice });
+    if (context.sendGuard) {
+      let stopAfter: string | null;
+      try {
+        stopAfter = await context.sendGuard(this.call as unknown as ContextCall);
+      } catch {
+        stopAfter = RECORDING_CONSENT_LOST;
+      }
+      if (stopAfter) return fail(new AssistantError('bad_request', RECORDING_CONSENT_LOST), usage);
+    }
+
+    const summary = p.assistant === 'meeting-summary';
+    const read = readAnswer(reply.text, { entries: context.entries, partialNotice: context.partialNotice, ...(summary ? { plain: true } : {}) });
     if (!read.ok) return fail(read.error, usage);
     const { answer } = read;
     // Réponse gardée pour son seul auteur, après l'envoi réussi : si l'écriture échoue, la réponse est rendue avec
@@ -220,19 +236,23 @@ export class AskService {
     const at = this.session.now();
     let keptId: string | null = null;
     try {
-      keptId = this.answers.keep({
-        runId,
-        scopeProjectId: projectIdOf(p),
-        accountId: actor.accountId,
-        byName: this.session.actor.name,
-        assistant: p.assistant,
-        task: p.task,
-        question: p.question,
-        answer: { text: answer.text, sources: answer.sources, notices: answer.notices },
-        warnings: answer.warnings,
-        reads: context.reads,
-        at,
-      });
+      // Le résumé d'une réunion n'est jamais gardé ici : un texte dérivé de la transcription ne survit que là où la
+      // personne l'a repris (le brouillon du compte rendu) et n'échappe pas à la conservation.
+      if (!summary) {
+        keptId = this.answers.keep({
+          runId,
+          scopeProjectId: projectIdOf(p),
+          accountId: actor.accountId,
+          byName: this.session.actor.name,
+          assistant: p.assistant,
+          task: p.task,
+          question: 'question' in p ? p.question : '',
+          answer: { text: answer.text, sources: answer.sources, notices: answer.notices },
+          warnings: answer.warnings,
+          reads: context.reads,
+          at,
+        });
+      }
     } catch {
       warnings.push(ANSWER_NOT_KEPT);
     }

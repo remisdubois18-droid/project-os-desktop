@@ -45,6 +45,11 @@ export interface AskContext {
   /** Éléments non envoyés (bornes : type et nombre ; droit manquant : nom seul, nombre nul) ; même union que `AskPreview.notSent`. */
   notSent: ({ label: string; reason: 'limit'; count: number } | { label: string; reason: 'unreadable'; count: null })[];
   reads: ContextRead[];
+  /**
+   * Garde d'envoi facultative (C1 : accord d'enregistrement de la réunion) : rend la raison d'un envoi qui n'est plus
+   * permis, `null` si l'envoi reste permis. Appelée avant l'envoi puis après la réponse (réponse alors non conservée).
+   */
+  sendGuard?: (call: ContextCall) => Promise<string | null>;
 }
 
 /** Appel imbriqué par le dispatcher (contrôles et filtres du compte appelant compris). */
