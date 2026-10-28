@@ -54,7 +54,7 @@ describe('préférences d’interface (module ui)', () => {
 
   it('modèles : fournis toujours proposés ; espace neuf, non antérieur au module', async () => {
     const t = await app.call('ui.listTemplates');
-    expect(t.templates.map((x) => x.ref)).toEqual(['essentiel', 'complet']);
+    expect(t.templates.map((x) => x.ref)).toEqual(['personne-seule', 'essentiel', 'complet']);
     expect(t.existedBeforeUi).toBe(false);
   });
 
@@ -67,7 +67,7 @@ describe('préférences d’interface (module ui)', () => {
     const id = pub.ref.slice('team:'.length);
     await expect(app.call('ui.publishTeamTemplate', { id, rev: 9, name: 'Autre', data: { menu: menu('X') } })).rejects.toMatchObject({ code: 'CONFLICT' });
     await app.call('ui.retireTeamTemplate', { id, rev: 1, reason: 'Remplacé' });
-    expect((await app.call('ui.listTemplates')).templates.map((x) => x.ref)).toEqual(['essentiel', 'complet']);
+    expect((await app.call('ui.listTemplates')).templates.map((x) => x.ref)).toEqual(['personne-seule', 'essentiel', 'complet']);
     expect((await app.call('ui.getPreferences')).entries[0]!.data).toMatchObject({ base: pub.ref });
     await expect(app.call('ui.adoptTemplate', { from: pub.ref })).rejects.toMatchObject({ code: 'NOT_FOUND' });
   });
