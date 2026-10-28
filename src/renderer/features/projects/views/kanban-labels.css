@@ -1,0 +1,41 @@
+/*
+ * Étiquettes du tableau Kanban (D2a) : pastilles, palette de huit couleurs nommées et fenêtre « Étiquettes ». Le nom de
+ * l'étiquette est toujours écrit sur la pastille ; la couleur ne porte jamais le sens seule. Chaque couleur est un trio
+ * fond / texte / contour : texte sur fond ≥ 4,5 : 1 et contour sur le fond de la carte ≥ 3 : 1 (contrôlé par
+ * `tests/unit/d2a-etiquettes-couleurs.test.ts`, qui lit ce fichier). Un seul thème (clair) existe.
+ */
+.kanban-label { --label-bg: #e3e6eb; --label-fg: #2f3744; --label-border: #6b7686; }
+.kanban-label[data-label-color='bleu'] { --label-bg: #dbe7fb; --label-fg: #12356e; --label-border: #2b5797; }
+.kanban-label[data-label-color='vert'] { --label-bg: #d9f0e0; --label-fg: #0f4f26; --label-border: #17703a; }
+.kanban-label[data-label-color='jaune'] { --label-bg: #fdf0b8; --label-fg: #5c4300; --label-border: #8a6500; }
+.kanban-label[data-label-color='orange'] { --label-bg: #fde1c8; --label-fg: #6b3100; --label-border: #b45309; }
+.kanban-label[data-label-color='rouge'] { --label-bg: #fbd9d5; --label-fg: #7a1810; --label-border: #b42318; }
+.kanban-label[data-label-color='violet'] { --label-bg: #e8defa; --label-fg: #43237f; --label-border: #6d3fc0; }
+.kanban-label[data-label-color='rose'] { --label-bg: #fbdbe8; --label-fg: #7a1745; --label-border: #be185d; }
+.kanban-label[data-label-color='gris'] { --label-bg: #e3e6eb; --label-fg: #2f3744; --label-border: #6b7686; }
+
+.kanban-labels { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.kanban-label {
+  display: inline-block; max-width: 100%; padding: 1px 8px; border: 1px solid var(--label-border); border-radius: 999px;
+  background: var(--label-bg); color: var(--label-fg); font-size: 0.8rem; font-weight: 600; line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.kanban-card-labels { display: grid; gap: 4px; justify-items: start; }
+.kanban-labels-open { min-height: 24px; min-width: 24px; }
+
+/* Fenêtre « Étiquettes » */
+.kanban-labels-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.kanban-labels-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); }
+.kanban-labels-pick { display: inline-flex; align-items: center; gap: 8px; min-height: 24px; }
+.kanban-labels-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.kanban-labels-actions .btn-sm { min-height: 24px; min-width: 24px; }
+.kanban-labels-new, .kanban-labels-edit { display: grid; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+.kanban-labels-new h3, .kanban-labels-edit h3 { margin: 0; font-size: 1rem; }
+.kanban-labels-colors { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 10px; }
+.kanban-labels-colors legend { font-size: 0.86rem; font-weight: 600; padding: 0; margin-bottom: 4px; }
+.kanban-labels-color { display: inline-flex; align-items: center; gap: 6px; min-height: 24px; }
+.kanban-labels-confirm { margin-top: 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-2); display: grid; gap: 8px; }
+.kanban-labels-confirm p { margin: 0; }
+.kanban-labels-error { color: var(--danger); margin: 0; }
+.kanban-labels-limited { margin: 0; }

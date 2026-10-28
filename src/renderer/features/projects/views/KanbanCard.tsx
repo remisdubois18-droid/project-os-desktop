@@ -6,12 +6,14 @@
  */
 import type { DragEvent, KeyboardEvent } from 'react';
 import type { Item, ModuleCell } from '../../../../core/contracts/entities';
+import type { LabelRecord } from '../../../../core/domain/labels';
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import { displayValue } from '../../../../core/domain/fields';
 import { findType } from '../../../../core/domain/method-model';
 import { Button } from '../../../components/ui';
 import { OverdueTag } from '../../../components/overdue';
 import { dateOf, roleOf } from './common';
+import { KanbanLabelChips, KanbanLabelsButton } from './KanbanLabelChips';
 import { DEROGATE_BUTTON } from './kanban-messages';
 import { ModuleCellView } from './module-columns';
 import { stepMention, type ViewColumn } from './use-board-state';
@@ -36,9 +38,12 @@ export interface KanbanCardProps {
   onDragEnd: () => void;
   onKeyDown: (e: KeyboardEvent<HTMLElement>) => void;
   onDerogate: () => void;
+  /** Étiquettes de la carte (D2a) et ouverture de la fenêtre « Étiquettes » : absent sans le droit ou en lecture seule. */
+  labels?: readonly LabelRecord[];
+  onLabels?: (() => void) | undefined;
 }
 
-export function KanbanCard({ item: i, def, column, stateLabels, dragging, overdue, dropSpot, readOnly, derogable, computedKeys, computed, onOpen, onDragStart, onDragEnd, onKeyDown, onDerogate }: KanbanCardProps) {
+export function KanbanCard({ item: i, def, column, stateLabels, dragging, overdue, dropSpot, readOnly, derogable, computedKeys, computed, onOpen, onDragStart, onDragEnd, onKeyDown, onDerogate, labels = [], onLabels }: KanbanCardProps) {
   const type = findType(def, i.typeKey);
   const assignee = roleOf(def, i, 'assignee');
   const due = dateOf(def, i, 'due', 'date');
@@ -79,6 +84,12 @@ export function KanbanCard({ item: i, def, column, stateLabels, dragging, overdu
           <ModuleCellView key={key} cell={computed?.[key]?.[i.id]} column={key} />
         ))}
       </div>
+      {(labels.length > 0 || onLabels) && (
+        <div className="kanban-card-labels">
+          <KanbanLabelChips labels={labels} />
+          {onLabels && <KanbanLabelsButton itemRef={i.ref} hasLabels={labels.length > 0} onClick={onLabels} />}
+        </div>
+      )}
     </li>
   );
 }

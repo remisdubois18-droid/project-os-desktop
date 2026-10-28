@@ -1,0 +1,86 @@
+/**
+ * D2a, étapes 4, 5, 7a et 7b : les textes du tableau (étiquettes, filtre, limite de cartes) en français clair. Aucun mot interne
+ * (balayage par mots entiers, insensible à la casse, limites de mots Unicode : `\b` ne connaît pas « clé »), pluriels par
+ * `plural`, phrases exactes proposées par la fiche (à ratifier : on ne les change pas sans le dire). `ui-plural-unique` ne
+ * balaie pas ces nouveaux fichiers : la garde réelle est cet essai.
+ */
+import { describe, expect, it } from 'vitest';
+import * as L from '../../src/renderer/features/projects/views/kanban-labels-messages';
+
+const INTERNAL = ['workflows?', 'transitions?', 'rangs?', 'revs?', 'clés?', 'identifiants?', 'builtin', 'wip', 'tags?', 'badges?', 'labels?'];
+const whole = new RegExp(`(?<![\\p{L}\\p{N}])(?:${INTERNAL.join('|')})(?![\\p{L}\\p{N}])`, 'iu');
+const UUID_SHAPE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+/** Mot interne entier, pluriel écrit à la main « (s) » ou forme d'identifiant. */
+const bad = (text: string): boolean => whole.test(text) || /\(s\)/.test(text) || UUID_SHAPE.test(text);
+
+/** Toutes les phrases d'un fichier de messages : textes exportés, et résultats des fonctions appelées avec des arguments d'essai. */
+function phrases(module: Record<string, unknown>, samples: Record<string, unknown[][]> = {}): string[] {
+  const out: string[] = [];
+  for (const [name, value] of Object.entries(module)) {
+    if (typeof value === 'string') out.push(value);
+    else if (Array.isArray(value)) out.push(...value.filter((v): v is string => typeof v === 'string'));
+    else if (typeof value === 'function') {
+      for (const args of samples[name] ?? [[]]) {
+        const r = (value as (...a: unknown[]) => unknown)(...args);
+        if (typeof r === 'string') out.push(r);
+        else if (Array.isArray(r)) out.push(...r.filter((v): v is string => typeof v === 'string'));
+      }
+    }
+  }
+  return out;
+}
+
+describe('le détecteur de mots internes', () => {
+  it('« rang » seul échoue ; « rangée » et « Ranger » passent ; « clé » entre guillemets échoue', () => {
+    expect(bad('Le rang de la carte')).toBe(true);
+    expect(bad('Une rangée de cartes')).toBe(false);
+    expect(bad('Ranger les cartes')).toBe(false);
+    expect(bad('La clé de couleur')).toBe(true);
+    expect(bad('la « clé »')).toBe(true);
+    expect(bad('Un label rouge')).toBe(true);
+    expect(bad('Étiquettes : Urgent')).toBe(false);
+    expect(bad('Prune (s)')).toBe(true);
+  });
+});
+
+describe('étiquettes : textes de l’écran', () => {
+  const samples = {
+    labelsButtonName: [['A-3', false], ['A-3', true]],
+    chipsGroupName: [[['Urgent', 'Client']]],
+    labelsDialogTitle: [['A-3']],
+    createAndAttach: [['A-3']],
+    removeAsk: [['Urgent', 0], ['Urgent', 1], ['Urgent', 3]],
+    attachedAnnounce: [['A-3', 'Urgent']],
+    detachedAnnounce: [['A-3', 'Urgent']],
+    editTitle: [['Urgent']],
+  };
+  it('aucun mot interne, aucun « (s) », aucune forme d’identifiant', () => {
+    const all = phrases(L as unknown as Record<string, unknown>, samples);
+    expect(all.length).toBeGreaterThan(15);
+    for (const p of all) expect(bad(p), p).toBe(false);
+  });
+  it('phrases exactes de la fiche', () => {
+    expect(L.LABELS_BUTTON).toBe('Étiquettes');
+    expect(L.LABELS_BUTTON_EDIT).toBe('Modifier les étiquettes');
+    expect(L.chipsGroupName(['Urgent', 'Client'])).toBe('Étiquettes : Urgent, Client');
+    expect(L.labelsDialogTitle('A-3')).toBe('A-3 — Étiquettes');
+    expect(L.NEW_LABEL).toBe('Nouvelle étiquette');
+    expect(L.NEW_LABEL_FIELD).toBe('Nom de l’étiquette');
+    expect(L.COLOR_GROUP).toBe('Couleur');
+    expect(L.createAndAttach('A-3')).toBe('Créer et poser sur A-3');
+    expect(L.LABEL_EDIT).toBe('Modifier');
+    expect(L.LABEL_REMOVE).toBe('Retirer l’étiquette…');
+    expect(L.LABELS_LIMITED).toBe('Les étiquettes de ce projet ne vous sont pas montrées.');
+  });
+  it('pluriels par `plural` : « 1 carte », « 3 cartes »', () => {
+    expect(L.removeAsk('Urgent', 1)).toContain('1 carte ');
+    expect(L.removeAsk('Urgent', 3)).toContain('3 cartes');
+    expect(L.removeAsk('Urgent', 3)).not.toMatch(/\(s\)/);
+  });
+  it('aucune copie locale de `plural` dans le fichier de messages', async () => {
+    const nodeFs = 'node:fs';
+    const src = ((await import(nodeFs)) as { readFileSync(u: URL, e: string): string }).readFileSync(new URL('../../src/renderer/features/projects/views/kanban-labels-messages.ts', import.meta.url), 'utf8');
+    expect(src).not.toMatch(/(const|function)\s+plural\b/);
+    expect(src).toMatch(/from '\.\.\/\.\.\/\.\.\/components\/text'/);
+  });
+});
