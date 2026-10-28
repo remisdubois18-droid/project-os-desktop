@@ -74,7 +74,8 @@ test('assistant Administration : accord, Essentiel, question, aperçu, envoi, cl
     // 1. Accord à « Projet » seul : pas de panneau Administration.
     await row.getByRole('button', { name: 'Activer…' }).click();
     const consent = page.getByRole('dialog');
-    await expect(consent.getByRole('checkbox')).toHaveCount(3);
+    // Quatre cases depuis C1 (« Réunion — résumé »).
+    await expect(consent.getByRole('checkbox')).toHaveCount(4);
     const admin = consent.getByLabel('Administration — configuration', { exact: true });
     await expect(admin).not.toBeChecked();
     await shot(page, 'ap-t7-01-cases-accord');
