@@ -18,10 +18,11 @@ Cas d’usage : UC-23 à UC-28. [Retour au sommaire](README.md)
 | Lecture du texte des fichiers Visio `.vsd` | `STATUS.md`, UC-23 (moment C MC22) : texte lu par conversion, LibreOffice Draw facultatif ; prouvé sur trois fichiers d’essai (essai ignoré sans LibreOffice complet) ; lecture des `.pub`, `.one` et `.mpp` binaires **non prouvée** faute d’échantillon |
 | Règle des exports de Documents (modèle, vue, PDF, XML de projet) — décision R-41 | `STATUS.md`, UC-23 et UC-25 (MC17-L-2 levé) : jamais dans le dossier de l’espace ; un fichier existant n’est remplacé qu’après confirmation ; dossier de destination absent refusé |
 
-> Les méthodes fournies n’ont **pas de type « Document »** (choix laissé à l’utilisateur). Pour gérer des documents,
-> ajoutez un type de document dans votre méthode (Studio) ou importez une méthode d’exemple, par exemple
-> `docs/exemples/exemple-methode-documentaire.json` (menu **Méthodes**, **Importer un pack…**). C’est un **exemple non
-> validé**.
+> Les méthodes fournies ont un type « Document » depuis leurs versions **1.6.0** (méthode simple), **1.3.0** (méthode par
+> phases) et **1.1.0** (méthode vierge) : un projet créé avec ces versions a l’onglet **Documents**. Un projet créé
+> **avant** garde sa version, et n’a donc pas cet onglet, jusqu’à ce que vous examiniez puis confirmiez la migration dans
+> **Fiche projet**, **Version de la méthode** : rien n’est migré tout seul. (Texte provisoire : les sections « Ajouter un
+> document » et « Essayer avec le modèle d’exemple » suivent avec les gestes correspondants.)
 
 ## Documents d’équipe : mettre tous les postes à jour d’abord (R-ANCIEN)
 
