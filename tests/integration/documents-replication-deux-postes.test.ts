@@ -268,7 +268,7 @@ describe('DOC-1a — texte de recherche et validations au rejeu (§3.3, C9)', ()
     const { documentId } = await generated(a, projectId, templateId);
     const service = new DocumentService(a.requireSession());
     const base = { projectId, documentId, baseVersionId: versionsOf(a, documentId)[0]!.id, fileRefs: [{ sha256: 'a'.repeat(64), size: 1, fileName: 'x.docx' }] };
-    const version = (fileName: string, number = 2) => ({ versionId: 'v'.repeat(26), number, source: 'imported' as const, fileName, contentIndex: 0 });
+    const version = (fileName: string, number = 2) => ({ versionId: '01234567-89ab-7def-8123-456789abcdef', number, source: 'imported' as const, fileName, contentIndex: 0 });
     expect(() => service.recordVersion({ ...base, versions: [version('v2-autre-nom.docx')] })).toThrowError(/Nom de fichier de version invalide/);
     expect(() => service.recordVersion({ ...base, versions: [version('..')], projectId })).toThrowError(/Nom de fichier de version invalide/);
     expect(() => service.recordVersion({ ...base, projectId: 'p'.repeat(26), versions: [version('v2-x.docx')] })).toThrowError(/n’appartient pas au projet/);
