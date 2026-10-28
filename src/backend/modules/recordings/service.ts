@@ -42,7 +42,7 @@ import {
   type TranscriptSummary,
 } from '../../../core/contracts/api/recordings';
 import { PosError, errorMessages } from '../../../core/contracts/errors';
-import { newId } from '../../../core/domain/ids';
+import { newId, UUID_PATTERN } from '../../../core/domain/ids';
 import { TRANSCRIPTION_MAX_UPLOAD_BYTES } from '../../../core/providers/transcription';
 import { LOCAL_STT_MAX_WAV_BYTES, localWavProblem } from '../../../core/providers/localStt';
 import { AUDIO_SIGNATURE_BYTES, audioSignatureProblem, audioStoredName } from '../../../core/recordings/audio';
@@ -195,6 +195,14 @@ const GENERIC_SEND_CAUSE = 'échec de l’envoi ou du moteur';
 interface SendStop {
   cause: string;
   message: string;
+}
+
+/**
+ * Le dossier d'un enregistrement est `files/recordings/<réunion>/` : l'identifiant d'une réunion reçue d'un autre poste n'a
+ * d'autre forme que celle d'un identifiant créé par l'application (SEC-REPLAY-IDENTIFIANTS). Refus avant toute écriture.
+ */
+function assertMeetingDirId(meetingId: string): void {
+  if (!UUID_PATTERN.test(meetingId)) throw new PosError('VALIDATION', 'Identifiant de réunion invalide : rien n’a été enregistré.');
 }
 
 export class RecordingService {
@@ -701,6 +709,7 @@ export class RecordingService {
       if (!this.writers.has(stale.id)) media.disarmMicrophone(stale.id);
     }
     const m = await this.meetingInfo(p.meetingId);
+    assertMeetingDirId(m.id);
     const consent = this.currentRecordingConsent(p.meetingId);
     if (!consent) throw new PosError('VALIDATION', `Aucun accord d’enregistrement en vigueur pour la réunion « ${m.title} » : rien n’est enregistré sans accord (R-31).`);
     const id = newId();
@@ -1031,6 +1040,7 @@ export class RecordingService {
 
   async importAudio(p: { meetingId: string; sourcePath: string }): Promise<RecordingSummary> {
     const m = await this.meetingInfo(p.meetingId);
+    assertMeetingDirId(m.id);
     this.assertProjectWritable(m.projectId);
     const consent = this.currentRecordingConsent(p.meetingId);
     if (!consent) throw new PosError('VALIDATION', `Aucun accord d’enregistrement en vigueur pour la réunion « ${m.title} » : rien n’est enregistré sans accord (R-31).`);

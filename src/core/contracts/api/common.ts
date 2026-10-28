@@ -1,10 +1,18 @@
 /** Briques communes aux contrats d'API des modules. */
 import { z } from 'zod';
+import { UUID_PATTERN } from '../../domain/ids';
 
 /** Méthode sans paramètre : accepte `undefined`, `null` ou `{}`. */
 export const noParams = z.union([z.undefined(), z.null(), z.strictObject({})]).transform(() => undefined);
 
 export const idSchema = z.string().min(1).max(64);
+/**
+ * Identifiant **imposé par une opération rejouée** et dont un module dérive un chemin de fichier (SEC-REPLAY-IDENTIFIANTS) :
+ * la forme d'un identifiant créé par l'application (`newId()`, UUID). `idSchema` ne borne que la longueur ; un membre d'équipe
+ * ne doit pas pouvoir faire bâtir à chaque poste un chemin hors du dossier prévu (`../…`, absolu, séparateur, nom réservé).
+ * Réservé aux paramètres des méthodes de rejeu : `idSchema` des méthodes d'usage est inchangé.
+ */
+export const replayIdSchema = z.string().regex(UUID_PATTERN, 'Identifiant invalide (forme d’un identifiant créé par l’application attendue) : rien n’a été appliqué.');
 export const revSchema = z.number().int().positive();
 
 /* ------------------------------------------------------------------ Bornes résiduelles (SEC-D-7) ---------- */
