@@ -1,0 +1,101 @@
+/**
+ * Composition pure de l'écran « Essayer ma méthode » (E1-METHODE-GUIDEE) : textes, colonnes et cartes à montrer, compteurs en phrases.
+ * Aucun appel d'API, aucun stockage : ce fichier ne lit que le projet d'essai en mémoire (`core/studio/trial.ts`).
+ */
+import type { FieldDef } from '../../../core/contracts/method';
+import { displayValue } from '../../../core/domain/fields';
+import { findState, findType, findWorkflow } from '../../../core/domain/method-model';
+import { plural } from '../../../core/domain/text';
+import { trialBoards, trialColumns, trialOptions, trialSummary, type TrialBoard, type TrialCard, type TrialOption, type TrialProject } from '../../../core/studio/trial';
+
+export const TRIAL_INTRO = 'Ceci est un projet d’essai : il n’existe qu’à l’écran. Rien n’est enregistré et aucun projet n’est créé.';
+export const TRIAL_RULES_NOTE =
+  'L’essai joue les mêmes règles que le logiciel pour les passages, les champs, les contrôles du type et les colonnes libres (un essai automatique le compare au vrai moteur) ; pour le reste, voyez « Ce que cet essai ne montre pas ».';
+export const TRIAL_BOARD_NOTE = 'Le tableau de l’essai n’est pas le vrai tableau : pas de glisser, pas d’ordre manuel.';
+export const TRIAL_SIMULATION_LINK = 'Pour les alertes de la méthode, voyez l’onglet « Simulation ».';
+/** Dans l'onglet « Simulation » : renvoi vers l'essai. */
+export const SIMULATION_TRIAL_LINK = 'Pour essayer la méthode avec plusieurs cartes et un tableau, utilisez « Essayer ma méthode ».';
+export const LINKED_NOT_TRIED = 'Cette condition sur les éléments liés n’est pas essayée ici : elle ne s’évalue qu’avec de vrais éléments.';
+
+/** « Ce que cet essai ne montre pas » : chaque limite, dite sans détour. */
+export const NOT_SHOWN: readonly string[] = [
+  'Les phases et les jalons.',
+  'Les modules (risques, budget, réunions, documents).',
+  'Les liens entre éléments et les conditions sur les éléments liés.',
+  'Les droits des personnes et les rappels.',
+  'Les actions automatiques à la clôture d’un élément (par exemple un brouillon de compte rendu).',
+  'Les vues Planning et Calendrier.',
+  'Un tableau simplifié : colonnes créées mais ni retirées ni déplacées, ni étiquettes ni limites.',
+  'Un défaut qui n’apparaît que dans un vrai projet peut donc vous échapper.',
+];
+
+export interface TrialCardView {
+  id: string;
+  ref: string;
+  title: string;
+  typeLabel: string;
+  stateLabel: string | null;
+  /** Champs renseignés, en phrases courtes (« Responsable : Alex »). */
+  fieldLines: string[];
+  /** Passages proposés ; vide pour un type sans étapes. */
+  options: TrialOption[];
+  typeHasSteps: boolean;
+}
+
+export function cardView(p: TrialProject, card: TrialCard): TrialCardView {
+  const type = findType(p.def, card.typeKey);
+  const workflow = findWorkflow(p.def, card.typeKey);
+  const fieldLines = (type?.fields ?? [])
+    .map((f: FieldDef) => ({ f, v: card.fields[f.key] }))
+    .filter(({ v }) => v !== undefined && v !== null && v !== '')
+    .map(({ f, v }) => `${f.label} : ${displayValue(f, v)}`);
+  return {
+    id: card.id,
+    ref: card.ref,
+    title: card.title,
+    typeLabel: type?.label ?? card.typeKey,
+    stateLabel: card.state === null ? null : (findState(workflow, card.state)?.label ?? card.state),
+    fieldLines,
+    options: trialOptions(p, card.id),
+    typeHasSteps: workflow !== undefined,
+  };
+}
+
+export interface TrialBoardView {
+  board: TrialBoard;
+  columns: { id: string; label: string; provisional: boolean; cards: TrialCardView[] }[];
+  /** Colonnes libres que l'on peut ajouter (tableau libre seulement). */
+  canAddColumns: boolean;
+}
+
+export function trialBoardViews(p: TrialProject): TrialBoardView[] {
+  return trialBoards(p.def).map((board) => ({
+    board,
+    canAddColumns: board.mode === 'free',
+    columns: trialColumns(p, board).map((c) => ({
+      id: c.id,
+      label: c.label,
+      provisional: c.provisional,
+      cards: c.cardIds.map((id) => p.cards.find((card) => card.id === id)!).map((card) => cardView(p, card)),
+    })),
+  }));
+}
+
+/** Cartes qui ne sont dans aucun tableau (type sans étapes et sans vue Kanban). */
+export function cardsOutsideBoards(p: TrialProject): TrialCardView[] {
+  const shown = new Set(trialBoardViews(p).flatMap((b) => b.columns.flatMap((c) => c.cards.map((card) => card.id))));
+  return p.cards.filter((c) => !shown.has(c.id)).map((c) => cardView(p, c));
+}
+
+/** Compteurs en phrases, chacun d'une source nommée (`computeCockpit`, colonnes) ; un tableau libre n'a que le nombre de cartes par colonne. */
+export function summaryLines(p: TrialProject, today: string): string[] {
+  const s = trialSummary(p, today);
+  const lines: string[] = [];
+  for (const g of s.progress) {
+    lines.push(`${g.label} : ${plural(g.done, 'carte terminée', 'cartes terminées')}, ${plural(g.cancelled, 'carte abandonnée', 'cartes abandonnées')}, ${plural(g.open, 'carte ouverte', 'cartes ouvertes')}`);
+  }
+  if (s.overdue.length > 0) lines.push(plural(s.overdue.length, 'carte en retard', 'cartes en retard'));
+  if (s.blocked.length > 0) lines.push(plural(s.blocked.length, 'carte bloquée', 'cartes bloquées'));
+  for (const b of s.columns) for (const c of b.columns) lines.push(`${b.label} — ${c.label} : ${plural(c.count, 'carte', 'cartes')}`);
+  return lines;
+}
