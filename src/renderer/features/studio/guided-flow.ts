@@ -148,8 +148,19 @@ export function withGenre(a: GuidedAnswers, genre: GuidedGenre, on: boolean): Gu
   return cleaned({ ...a, genres, otherNames });
 }
 
-export function withOtherNames(a: GuidedAnswers, otherNames: string[]): GuidedAnswers {
-  return cleaned({ ...a, otherNames });
+/**
+ * `removed` : position du nom retiré. Les clés `autre:<position>` des choix suivent leur nom : ceux du nom retiré sont jetés,
+ * ceux des noms suivants reculent d'une place.
+ */
+export function withOtherNames(a: GuidedAnswers, otherNames: string[], removed?: number): GuidedAnswers {
+  if (removed === undefined) return cleaned({ ...a, otherNames });
+  const kinds: GuidedAnswers['kinds'] = {};
+  for (const [kind, choices] of Object.entries(a.kinds)) {
+    const at = kind.startsWith('autre:') ? Number(kind.slice(6)) : -1;
+    if (at === removed) continue;
+    kinds[at > removed ? `autre:${at - 1}` : kind] = choices;
+  }
+  return cleaned({ ...a, otherNames, kinds });
 }
 
 export function withStages(a: GuidedAnswers, kind: KindId, stages: StagePlan): GuidedAnswers {
