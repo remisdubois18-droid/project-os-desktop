@@ -14,6 +14,10 @@ import { DocumentView } from './DocumentView';
 import { ExampleModelCard } from './ExampleModelCard';
 import { GenerateDialog } from './GenerateDialog';
 
+/** Phrase de l'état vide : exacte sur ce que la visionneuse fait sans LibreOffice (A2-METHODES-DOCUMENT). */
+const EMPTY_TEXT =
+  'Ici, vous rangez les fichiers du projet (PDF, images, Word, Excel, PowerPoint) et vous préparez des documents remplis avec les données du projet. Chaque nouvelle version est gardée. « Voir » affiche tout de suite un PDF ou une image ; pour un fichier Word, Excel ou PowerPoint, il faut que LibreOffice soit installé, sinon ouvrez-le dans l’éditeur de votre poste.';
+
 function DocumentRow({ d, ctx, selected, onSelect, excerpt }: { d: DocumentSummary; ctx: ProjectContext; selected: boolean; onSelect: () => void; excerpt?: string | null }) {
   return (
     <li>
@@ -139,8 +143,7 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
           ) : (
             <>
               <EmptyState title={hits.length ? 'Sélectionnez un document' : 'Aucun document pour l’instant'}>
-                Générez un document prérempli à partir d’un modèle publié : il suit le statut documentaire de la méthode, ses versions sont
-                conservées et il s’ouvre avec l’éditeur de votre poste.
+                {EMPTY_TEXT}
               </EmptyState>
               {writable && (
                 <ExampleModelCard
