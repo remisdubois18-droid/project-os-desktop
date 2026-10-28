@@ -177,7 +177,7 @@ test('colonne plus haute que la fenêtre : défilement vertical pendant le gliss
 });
 
 /** Méthode d'essai publiée par l'API (jamais une méthode fournie modifiée) : `transitions` ou `required`. */
-async function publishTestMethod(page: Page, variant: 'transitions' | 'required'): Promise<void> {
+async function publishTestMethod(page: Page, variant: 'transitions' | 'required' | 'refus'): Promise<void> {
   await page.evaluate(async (variant) => {
     const b = (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs;
     const call = async <T,>(method: string, params: unknown): Promise<T> => {
@@ -188,7 +188,7 @@ async function publishTestMethod(page: Page, variant: 'transitions' | 'required'
     const draft = await call<{ key: string; version: string; definition: { workflows: { key: string; transitions?: unknown[] }[]; objectTypes: { key: string; fields: { key: string; required?: boolean }[] }[] } }>('methods.createDraft', {
       from: { key: 'builtin.simple', version: '1.3.0' },
       key: `test.d1a_${variant}`,
-      name: variant === 'transitions' ? 'Méthode d’essai étapes imposées' : 'Méthode d’essai champ obligatoire',
+      name: variant === 'transitions' ? 'Méthode d’essai étapes imposées' : variant === 'refus' ? 'Méthode d’essai refus' : 'Méthode d’essai champ obligatoire',
     });
     const def = draft.definition;
     if (variant === 'transitions') {
@@ -196,6 +196,16 @@ async function publishTestMethod(page: Page, variant: 'transitions' | 'required'
       def.workflows.find((w) => w.key === 'action')!.transitions = [
         { from: ['a_faire'], to: 'en_cours', label: 'Démarrer' },
         { from: ['en_cours'], to: 'terminee', label: 'Terminer' },
+      ];
+    } else if (variant === 'refus') {
+      // Non déclarés : À faire → Bloquée, À faire → Terminée, Terminée → Annulée… Commentaire obligatoire : En cours → Bloquée.
+      // Condition dérogeable (Responsable renseigné) : En cours → Terminée et Bloquée → Terminée.
+      const responsable = [{ op: 'filled', field: 'responsable' }];
+      def.workflows.find((w) => w.key === 'action')!.transitions = [
+        { from: ['a_faire'], to: 'en_cours', label: 'Démarrer' },
+        { from: ['en_cours'], to: 'bloquee', label: 'Bloquer', commentRequired: true },
+        { from: ['en_cours', 'bloquee'], to: 'terminee', label: 'Terminer', conditions: responsable, derogable: true },
+        { from: ['bloquee'], to: 'en_cours', label: 'Reprendre' },
       ];
     } else {
       def.objectTypes.find((t) => t.key === 'action')!.fields.find((f) => f.key === 'responsable')!.required = true;
@@ -206,7 +216,7 @@ async function publishTestMethod(page: Page, variant: 'transitions' | 'required'
 }
 
 /** Espace + projet d'une méthode d'essai publiée à l'instant ; ouvre l'onglet Kanban. */
-async function setupWithMethod(s: Sandbox, variant: 'transitions' | 'required') {
+async function setupWithMethod(s: Sandbox, variant: 'transitions' | 'required' | 'refus') {
   const { app, page } = await launch(s);
   await applyHostedDisplay(app);
   await page.getByLabel('Nom de l’espace').fill('Essai');
@@ -215,7 +225,7 @@ async function setupWithMethod(s: Sandbox, variant: 'transitions' | 'required') 
   await page.getByTestId('menu-model-choice').getByRole('button', { name: 'Décider plus tard' }).click();
   await publishTestMethod(page, variant);
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
-  await page.getByRole('radio', { name: variant === 'transitions' ? /Méthode d’essai étapes imposées/ : /Méthode d’essai champ obligatoire/ }).check();
+  await page.getByRole('radio', { name: variant === 'transitions' ? /Méthode d’essai étapes imposées/ : variant === 'refus' ? /Méthode d’essai refus/ : /Méthode d’essai champ obligatoire/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet méthode d’essai');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
@@ -325,4 +335,144 @@ test('ajout rapide : un champ obligatoire envoie à la fiche complète, titre d�
   await expect(page.getByRole('status').filter({ hasText: 'Une carte « Action » demande d’autres informations : complétez la fiche.' })).toBeVisible();
   expect(await column(page, 'a_faire')).toEqual([]);
   await app.close();
+});
+
+
+/** Projet de la méthode « refus » : lit l'identifiant du projet et expose des raccourcis d'API. */
+async function refusWorld(s: Sandbox) {
+  const w = await setupWithMethod(s, 'refus');
+  const projects = await api<{ id: string; name: string }[]>(w.page, 'projects.list', {});
+  const projectId = projects.find((p) => p.name === 'Projet méthode d’essai')!.id;
+  const create = (title: string) => api<{ id: string; ref: string; rev: number }>(w.page, 'items.create', { projectId, typeKey: 'action', title });
+  const put = async (id: string, to: string, extra: Record<string, unknown> = {}) => {
+    const cur = await api<{ rev: number }>(w.page, 'items.get', { id });
+    return api<{ rev: number }>(w.page, 'items.transition', { id, rev: cur.rev, to, ...extra });
+  };
+  const fill = async (id: string) => {
+    const cur = await api<{ rev: number }>(w.page, 'items.get', { id });
+    await api(w.page, 'items.update', { id, rev: cur.rev, fields: { responsable: 'Alex' } });
+  };
+  const history = (id: string) => api<{ action: string; data: { comment?: string; derogation?: { reason: string } } | null }[]>(w.page, 'history.list', { entityId: id });
+  return { ...w, projectId, create, put, fill, history };
+}
+
+test('refus expliqué, dérogation depuis la carte, commentaire obligatoire : à la souris, la carte arrive à la position du dépôt', async () => {
+  const s = sandbox();
+  const w = await refusWorld(s);
+  const { page } = w;
+  const [a1, a2, a3, a4, a5] = [await w.create('Une'), await w.create('Deux'), await w.create('Trois'), await w.create('Quatre'), await w.create('Cinq')];
+  // A-2 et A-3 déjà terminées (responsable renseigné), A-5 déjà bloquée (avec son commentaire), A-1 et A-4 en cours / à faire.
+  for (const c of [a2, a3]) {
+    await w.fill(c.id);
+    await w.put(c.id, 'en_cours');
+    await w.put(c.id, 'terminee');
+  }
+  await w.put(a5.id, 'en_cours');
+  await w.put(a5.id, 'bloquee', { comment: 'Attente du fournisseur' });
+  await w.put(a1.id, 'en_cours');
+  await w.put(a4.id, 'en_cours');
+  await expect.poll(() => column(page, 'terminee')).toEqual(['A-2', 'A-3']);
+  const toasts = page.getByRole('alert');
+
+  // 1. Passage non déclaré : phrase claire, étapes proposées, carte restée en place, aucun mot interne.
+  await dragCardToPosition(page, 'A-1', { state: 'a_faire', bottom: true }); // retour à « À faire » : prévu ? non (En cours → À faire non déclaré)
+  const notAllowed = toasts.filter({ hasText: 'Cette étape n’est pas permise par votre méthode' });
+  await expect(notAllowed).toContainText('A-1 ne peut pas passer de « En cours » à « À faire » : votre méthode ne prévoit pas ce passage.');
+  await expect(notAllowed).toContainText('Étapes proposées depuis « En cours » : « Bloquée », « Terminée ».');
+  await expect(notAllowed).not.toContainText(/workflow|transition/i);
+  await shot(page, 'd1a-refus-non-prevu');
+  await notAllowed.getByRole('button', { name: 'Fermer la notification' }).click();
+  expect(await column(page, 'en_cours')).toEqual(['A-1', 'A-4']);
+
+  // 2. Condition non remplie, dérogeable : titre et raison du noyau inchangés, phrase d'aide, bouton « Déroger… » sur la carte.
+  await dragCardToPosition(page, 'A-1', { state: 'terminee', before: 'A-2' });
+  const blocked = toasts.filter({ hasText: 'A-1 ne peut pas passer à « Terminée »' });
+  await expect(blocked).toContainText('Le champ « Responsable » doit être renseigné.');
+  await expect(blocked).toContainText('Vous pouvez passer outre en le justifiant : bouton « Déroger… » sur la carte.');
+  await expect(blocked).not.toContainText(/workflow|transition|dérogation justifiée est possible depuis la fiche/i);
+  const derogate = page.locator('.kanban-card[data-item-ref="A-1"]').getByRole('button', { name: 'Déroger…' });
+  await expect(derogate).toBeVisible();
+  expect(await column(page, 'terminee')).toEqual(['A-2', 'A-3']);
+  await shot(page, 'd1a-refus-derogation-bouton');
+  await blocked.getByRole('button', { name: 'Fermer la notification' }).click();
+  await derogate.click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('Justification de la dérogation (« Terminée »)');
+  await expect(dialog).toContainText('La dérogation et les conditions non remplies seront tracées dans l’historique.');
+  await expect(dialog.getByRole('button', { name: 'Confirmer' })).toBeDisabled();
+  await shot(page, 'd1a-derogation-fenetre');
+  await dialog.getByLabel(/Justification de la dérogation/).fill('Validé en comité');
+  await dialog.getByRole('button', { name: 'Confirmer' }).click();
+  await expect(dialog).toBeHidden();
+  // La carte arrive à la position du dépôt (avant A-2), et la dérogation est tracée.
+  await expect.poll(() => column(page, 'terminee')).toEqual(['A-1', 'A-2', 'A-3']);
+  await expect(page.locator('.kanban-card[data-item-ref="A-1"]').getByRole('button', { name: 'Déroger…' })).toHaveCount(0);
+  const events = await w.history(a1.id);
+  expect(events[0]).toMatchObject({ action: 'transitioned', data: { derogation: { reason: 'Validé en comité' } } });
+
+  // 3. Commentaire obligatoire : « Annuler » laisse la carte en place ; « Confirmer » vide est impossible ; la carte arrive à la
+  //    position du dépôt (avant A-5) et le commentaire est dans l'historique.
+  await dragCardToPosition(page, 'A-4', { state: 'bloquee', before: 'A-5' });
+  await expect(dialog).toContainText('Commentaire obligatoire');
+  await shot(page, 'd1a-commentaire-fenetre');
+  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await expect(dialog).toBeHidden();
+  expect(await column(page, 'en_cours')).toEqual(['A-4']);
+  await dragCardToPosition(page, 'A-4', { state: 'bloquee', before: 'A-5' });
+  await expect(dialog.getByRole('button', { name: 'Confirmer' })).toBeDisabled();
+  await dialog.getByLabel('Commentaire obligatoire').fill('Dépend d’une livraison');
+  await dialog.getByRole('button', { name: 'Confirmer' }).click();
+  await expect(dialog).toBeHidden();
+  await expect.poll(() => column(page, 'bloquee')).toEqual(['A-4', 'A-5']);
+  expect((await w.history(a4.id))[0]).toMatchObject({ action: 'transitioned', data: { comment: 'Dépend d’une livraison' } });
+  void a3;
+  await w.app.close();
+});
+
+test('refus, dérogation et commentaire obligatoire au clavier seul (Alt + →), focus gardé sur la carte', async () => {
+  const s = sandbox();
+  const w = await refusWorld(s);
+  const { page } = w;
+  const a1 = await w.create('Au clavier');
+  await expect(page.locator('.kanban-card[data-item-ref="A-1"]')).toBeVisible();
+  const open = page.locator('.kanban-card[data-item-ref="A-1"] .kanban-card-open');
+  const dialog = page.getByRole('dialog');
+  await tabUntilFocused(page, open);
+
+  // À faire → En cours : passage libre.
+  await page.keyboard.press('Alt+ArrowRight');
+  await expect(page.locator('.kanban-col[data-state="en_cours"] .kanban-card[data-item-ref="A-1"]')).toBeVisible();
+  await expect(open).toBeFocused();
+  // En cours → Bloquée : commentaire obligatoire. Annuler laisse la carte ; Confirmer pose le commentaire.
+  await page.keyboard.press('Alt+ArrowRight');
+  await expect(dialog).toContainText('Commentaire obligatoire');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  expect(await column(page, 'en_cours')).toEqual(['A-1']);
+  await expect(open).toBeFocused();
+  await page.keyboard.press('Alt+ArrowRight');
+  await dialog.getByLabel('Commentaire obligatoire').fill('Au clavier, en attente');
+  await dialog.getByRole('button', { name: 'Confirmer' }).click();
+  await expect.poll(() => column(page, 'bloquee')).toEqual(['A-1']);
+  await expect(open).toBeFocused();
+  expect((await w.history(a1.id))[0]).toMatchObject({ data: { comment: 'Au clavier, en attente' } });
+
+  // Bloquée → Terminée : condition non remplie, dérogeable. Le bouton « Déroger… » est dans l'ordre de tabulation, juste après la carte.
+  await page.keyboard.press('Alt+ArrowRight');
+  await expect(page.getByRole('alert').filter({ hasText: 'A-1 ne peut pas passer à « Terminée »' })).toContainText('Le champ « Responsable » doit être renseigné.');
+  const derogate = page.locator('.kanban-card[data-item-ref="A-1"]').getByRole('button', { name: 'Déroger…' });
+  await expect(derogate).toBeVisible();
+  await tabUntilFocused(page, derogate, 6);
+  await page.keyboard.press('Enter');
+  await dialog.getByLabel(/Justification de la dérogation/).fill('Décidé au clavier');
+  await dialog.getByRole('button', { name: 'Confirmer' }).click();
+  await expect.poll(() => column(page, 'terminee')).toEqual(['A-1']);
+  expect((await w.history(a1.id))[0]).toMatchObject({ data: { derogation: { reason: 'Décidé au clavier' } } });
+
+  // Terminée → Annulée : passage non déclaré, expliqué ; la carte reste en place.
+  await tabUntilFocused(page, open, 10);
+  await page.keyboard.press('Alt+ArrowRight');
+  await expect(page.getByRole('alert').filter({ hasText: 'Cette étape n’est pas permise par votre méthode' })).toContainText('A-1 ne peut pas passer de « Terminée » à « Annulée »');
+  expect(await column(page, 'terminee')).toEqual(['A-1']);
+  await w.app.close();
 });

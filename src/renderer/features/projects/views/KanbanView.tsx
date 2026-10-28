@@ -5,24 +5,25 @@
  * les cartes.
  */
 import { Fragment, useEffect, useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
-import type { Item, TransitionOption } from '../../../../core/contracts/entities';
+import type { Item } from '../../../../core/contracts/entities';
 import type { ViewDef } from '../../../../core/contracts/method';
 import { displayValue } from '../../../../core/domain/fields';
 import { findType, findWorkflow } from '../../../../core/domain/method-model';
 import { moduleColumnsFor } from '../../../../core/domain/view-columns';
 import { call, toApiError } from '../../../api/client';
-import { Button, FormField, Modal } from '../../../components/ui';
+import { Button } from '../../../components/ui';
 import { useToast } from '../../../components/toast';
 import { OverdueTag, overdueIds } from '../../../components/overdue';
 import type { ProjectContext } from '../../types';
 import { isCopy } from '../copy-text';
 import { dateOf, roleOf } from './common';
 import { ModuleCellView, useModuleColumnValues } from './module-columns';
-import { announceEdge, announcePosition, KEYBOARD_HINT } from './kanban-messages';
+import { announceEdge, announcePosition, DEROGATE_BUTTON, derogationHint, KEYBOARD_HINT, NO_STEPS_MESSAGE, notAllowedLines, notAllowedTitle } from './kanban-messages';
 import { insertionIndex, orderColumn, planDrop, planKeyMove, verticalScrollStep, type KeyDirection } from './kanban-order';
 import { RANK_OVERFLOW_MESSAGE } from '../../../../core/domain/rank';
 import './kanban-board.css';
 import { KanbanQuickAdd } from './KanbanQuickAdd';
+import { KanbanReason } from './KanbanReason';
 
 export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) {
   const def = ctx.method.definition;
@@ -36,12 +37,16 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const [over, setOver] = useState<string | null>(null);
   const [drop, setDrop] = useState<{ state: string; index: number } | null>(null);
   const [live, setLive] = useState('');
-  const [commentFor, setCommentFor] = useState<{ item: Item; option: TransitionOption; rank: string | null; announce: string | null } | null>(null);
-  const [comment, setComment] = useState('');
+  // Fenêtre de commentaire obligatoire ou de justification d'une dérogation : la place du dépôt (rang) y est retenue.
+  const [reason, setReason] = useState<{ kind: 'comment' | 'derogation'; item: Item; to: string; stepLabel: string; target: string; rank: string | null; announce: string | null } | null>(null);
+  // Carte dont le passage vient d'être refusé par une condition dérogeable : elle porte un bouton « Déroger… ».
+  const [refused, setRefused] = useState<{ item: Item; to: string; target: string; rank: string | null; announce: string | null } | null>(null);
   const boardRef = useRef<HTMLDivElement>(null);
   const pendingFocus = useRef<{ id: string; until: number } | null>(null);
   // Une touche est ignorée tant que l'écriture de la précédente n'est pas revenue dans la liste (sinon elle partirait de l'ancien ordre).
   const keyLock = useRef<{ items: Item[]; until: number } | null>(null);
+  // Dernier geste : au clavier, le focus est rendu à la carte même quand une fenêtre (commentaire, justification) s'est intercalée.
+  const byKeyboard = useRef(false);
   // Dernière position du pointeur pendant un glisser : le défilement vertical continue même quand la main ne bouge plus.
   const pointerY = useRef<number | null>(null);
   const computedDefs = moduleColumnsFor(def, view.typeKeys);
@@ -84,39 +89,59 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     if (button && document.activeElement !== button) button.focus();
   });
 
-  if (!workflow) return <p className="muted">Cette vue nécessite des étapes (colonnes) dans la méthode du projet.</p>;
+  if (!workflow) return <p className="muted">{NO_STEPS_MESSAGE}</p>;
   const items = ctx.items.filter((i) => view.typeKeys.includes(i.typeKey));
   const columns = workflow.states.map((s) => ({ key: s.key, label: s.label, cards: orderColumn(items.filter((i) => i.state === s.key)) }));
   // Retard : règle du noyau (R1).
   const late = overdueIds(def, ctx.items);
 
-  /** Passe la carte dans une autre colonne, à la position `rank` si elle est donnée. Rend `true` si la carte a bougé. */
-  const move = async (item: Item, to: string, opts: { comment?: string; rank?: string | null; announce?: string | null } = {}): Promise<boolean> => {
+  /**
+   * Passe la carte dans une autre colonne, à la position `rank` si elle est donnée. Rend `true` si la carte a bougé. Les règles
+   * de la méthode sont celles du noyau (conditions, commentaire obligatoire, dérogation) : l'écran les explique, ne les contourne pas.
+   */
+  const move = async (
+    shown: Item,
+    to: string,
+    opts: { comment?: string; derogation?: string; rank?: string | null; announce?: string | null } = {},
+  ): Promise<boolean> => {
+    // La carte telle qu'elle est maintenant (une fenêtre restée ouverte ne doit pas écrire sur une révision périmée).
+    const item = ctx.items.find((i) => i.id === shown.id) ?? shown;
     if (readOnly || item.state === to) return false;
+    if (opts.derogation === undefined) setRefused(null);
     try {
       const options = await call('items.availableTransitions', { id: item.id });
       const option = options.find((o) => o.to === to);
-      const target = workflow.states.find((s) => s.key === to)?.label ?? to;
+      const labelOf = (key: string | null) => workflow.states.find((s) => s.key === key)?.label ?? key ?? '';
+      const target = labelOf(to);
+      const rank = opts.rank ?? null;
+      const announce = opts.announce ?? null;
       if (!option) {
-        toast.error(`Passage vers « ${target} » non prévu`, ['Le workflow de la méthode ne prévoit pas cette transition.']);
+        toast.error(notAllowedTitle(), notAllowedLines(item.ref, labelOf(item.state), target, options.filter((o) => o.to !== item.state).map((o) => labelOf(o.to))));
         return false;
       }
-      if (!option.allowed) {
-        toast.error(
-          `${item.ref} ne peut pas passer à « ${target} »`,
-          option.derogable ? [...option.reasons, 'Une dérogation justifiée est possible depuis la fiche de l’élément.'] : option.reasons,
-        );
+      const derogating = opts.derogation !== undefined;
+      if (!option.allowed && !(derogating && option.derogable)) {
+        toast.error(`${item.ref} ne peut pas passer à « ${target} »`, option.derogable ? [...option.reasons, derogationHint()] : option.reasons);
+        if (option.derogable) setRefused({ item, to, target, rank, announce });
         return false;
       }
-      if (option.commentRequired && opts.comment === undefined) {
-        setCommentFor({ item, option, rank: opts.rank ?? null, announce: opts.announce ?? null });
-        setComment('');
+      if (option.commentRequired && opts.comment === undefined && !derogating) {
+        setReason({ kind: 'comment', item, to, stepLabel: option.label, target, rank, announce });
         return false;
       }
-      await call('items.transition', { id: item.id, rev: item.rev, to, ...(opts.comment ? { comment: opts.comment } : {}), ...(opts.rank ? { rank: opts.rank } : {}) });
+      await call('items.transition', {
+        id: item.id,
+        rev: item.rev,
+        to,
+        ...(opts.comment ? { comment: opts.comment } : {}),
+        ...(derogating ? { derogation: { reason: opts.derogation! } } : {}),
+        ...(rank ? { rank } : {}),
+      });
       toast.success(`${item.ref} → ${target}`);
-      if (opts.announce) setLive(opts.announce);
-      setCommentFor(null);
+      if (announce) setLive(announce);
+      if (byKeyboard.current) pendingFocus.current = { id: item.id, until: Date.now() + 2500 };
+      setReason(null);
+      setRefused(null);
       return true;
     } catch (e) {
       const err = toApiError(e);
@@ -160,6 +185,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     setOver(null);
     setDrop(null);
     pointerY.current = null;
+    byKeyboard.current = false;
     if (readOnly) return;
     const id = e.dataTransfer.getData('text/plain') || dragging;
     const item = items.find((i) => i.id === id);
@@ -184,6 +210,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     const direction: KeyDirection | undefined = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }[e.key] as KeyDirection | undefined;
     if (!direction) return;
     e.preventDefault();
+    byKeyboard.current = true;
     if (keyLock.current && keyLock.current.items === ctx.items && Date.now() < keyLock.current.until) return;
     const label = columns.find((c) => c.key === item.state)?.label ?? '';
     try {
@@ -284,6 +311,16 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
                           <span className="ref">{i.ref}</span>
                           <span className="kanban-card-title">{i.title}</span>
                         </button>
+                        {refused?.item.id === i.id && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="kanban-derogate"
+                            onClick={() => setReason({ kind: 'derogation', item: refused.item, to: refused.to, stepLabel: '', target: refused.target, rank: refused.rank, announce: refused.announce })}
+                          >
+                            {DEROGATE_BUTTON}
+                          </Button>
+                        )}
                         <div className="kanban-card-meta small muted">
                           {assignee ? <span>{String(assignee)}</span> : null}
                           {due ? <span>Échéance {displayValue({ key: 'd', label: 'd', type: 'date' }, due)}</span> : null}
@@ -310,27 +347,21 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
             </section>
           );
         })}
-        {commentFor && (
-          <Modal
-            title={`${commentFor.item.ref} — ${commentFor.option.label}`}
-            onClose={() => setCommentFor(null)}
-            footer={
-              <>
-                <Button onClick={() => setCommentFor(null)}>Annuler</Button>
-                <Button
-                  variant="primary"
-                  disabled={!comment.trim()}
-                  onClick={() => void move(commentFor.item, commentFor.option.to, { comment: comment.trim(), rank: commentFor.rank, announce: commentFor.announce })}
-                >
-                  Confirmer
-                </Button>
-              </>
+        {reason && (
+          <KanbanReason
+            kind={reason.kind}
+            cardRef={reason.item.ref}
+            stepLabel={reason.stepLabel}
+            target={reason.target}
+            onCancel={() => setReason(null)}
+            onConfirm={(text) =>
+              void move(reason.item, reason.to, {
+                rank: reason.rank,
+                announce: reason.announce,
+                ...(reason.kind === 'derogation' ? { derogation: text } : { comment: text }),
+              })
             }
-          >
-            <FormField label="Commentaire obligatoire" htmlFor="kanban-comment" required>
-              <textarea id="kanban-comment" rows={3} value={comment} onChange={(e) => setComment(e.target.value)} />
-            </FormField>
-          </Modal>
+          />
         )}
       </div>
       {!readOnly && <p className="kanban-hint small muted">{KEYBOARD_HINT}</p>}
