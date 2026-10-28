@@ -176,7 +176,7 @@ describe('carte supprimée, projet clos (e)', () => {
 });
 
 describe('trace au Journal (f)', () => {
-  it('libellés français, data.summary clair, ancienne et nouvelle valeur dans changes avec un nom de champ lisible, dernière activité du portefeuille', async () => {
+  it('libellés français, data.summary clair, ancienne et nouvelle valeur dans data sous des clés lisibles, dernière activité du portefeuille', async () => {
     const { app, alpha, a1 } = await setup();
     const c = (await app.call('comment.add', { itemId: a1.id, text: 'Premier jet' })).comments[0]!;
     await app.call('comment.edit', { id: c.id, text: 'Version finale' });
@@ -189,12 +189,17 @@ describe('trace au Journal (f)', () => {
       `Commentaire supprimé sur ${a1.ref}`,
     ]);
     expect(events.every((e) => e.entityId === a1.id && e.projectId === alpha.id)).toBe(true);
-    expect(events[1]!.changes).toEqual([{ field: 'Commentaire', before: 'Premier jet', after: 'Version finale' }]);
-    expect(events[2]!.changes).toEqual([{ field: 'Commentaire', before: 'Version finale', after: null }]);
+    // Le texte d'avant et celui d'après sont dans `data` sous des clés lisibles, jamais dans `changes` (le point les lirait comme
+    // des champs de la carte : deux commentaires simultanés y seraient un conflit « même champ »).
+    expect(events.every((e) => e.changes.length === 0)).toBe(true);
+    expect(events[0]!.data).toMatchObject({ 'Texte après': 'Premier jet' });
+    expect(events[1]!.data).toMatchObject({ 'Texte avant': 'Premier jet', 'Texte après': 'Version finale' });
+    expect(events[2]!.data).toMatchObject({ 'Texte avant': 'Version finale' });
+    expect(events[2]!.data).not.toHaveProperty('Texte après');
     for (const e of events) {
-      expect(e.changes.every((ch) => ch.field === 'Commentaire'), e.action).toBe(true);
-      const data = e.data as Record<string, unknown>;
-      expect(Object.keys(data).sort()).toEqual(['commentId', 'ref', 'summary', 'title']);
+      const keys = Object.keys(e.data as Record<string, unknown>).filter((k) => !['commentId', 'ref', 'summary', 'title'].includes(k));
+      expect(keys.every((k) => k === 'Texte avant' || k === 'Texte après'), e.action).toBe(true);
+      expect(JSON.stringify(Object.keys(e.data as object))).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-/);
       expect(journalActionText(e.action, e.entityKind), e.action).not.toMatch(/comment\./);
     }
     expect(journalActionText('comment.added', 'comment')).toBe('Commentaire ajouté');

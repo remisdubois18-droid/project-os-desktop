@@ -1,6 +1,6 @@
 /**
  * Service des commentaires d'une carte (D2B, UC-37, UC-42). Toute écriture : transaction, une ligne au Journal par geste
- * (genre `comment`, rattachée à la carte, résumé en français dans `data.summary`, ancien et nouveau texte dans `changes`),
+ * (genre `comment`, rattachée à la carte, résumé en français dans `data.summary`, ancien et nouveau texte dans `data`),
  * identifiants créés par `session.newEntityId()` (imposés au rejeu). Le droit d'écriture sur la carte est contrôlé avant
  * l'appel (catalogue d'accès + `access.ts`) ; le service garde les règles propres.
  *
@@ -40,8 +40,13 @@ interface Row {
   created_by: string;
 }
 
-/** Nom de champ lisible du Journal pour l'ancien et le nouveau texte (jamais un nom technique). */
-const FIELD = 'Commentaire';
+/**
+ * Clés lisibles de `data` pour l'ancien et le nouveau texte (la page Journal imprime `data` telle quelle : aucun nom technique).
+ * Le texte n'est **pas** dans `changes` : le point lit les `changes` d'un événement dont `entityId` est une carte comme des
+ * champs de cette carte et présenterait deux commentaires simultanés comme un conflit « même champ » (constaté à l'étape 2).
+ */
+const TEXT_BEFORE = 'Texte avant';
+const TEXT_AFTER = 'Texte après';
 
 export class CommentService {
   constructor(private readonly s: WorkspaceSession) {}
@@ -111,8 +116,14 @@ export class CommentService {
       entityKind: 'comment',
       entityId: c.item.id,
       action: `comment.${action}`,
-      changes: [{ field: FIELD, before, after }],
-      data: { ref: c.item.ref, title: c.item.title, summary, commentId },
+      data: {
+        ref: c.item.ref,
+        title: c.item.title,
+        summary,
+        commentId,
+        ...(before === null ? {} : { [TEXT_BEFORE]: before }),
+        ...(after === null ? {} : { [TEXT_AFTER]: after }),
+      },
     });
   }
 
@@ -182,7 +193,9 @@ export class CommentService {
       if (row.deleted_at) return this.thread(row.item_id);
       const now = this.s.now();
       const who = this.s.actor.name;
-      this.s.db.run(`UPDATE card_comments SET text = '', deleted_at = ?, deleted_by = ?, updated_at = ?, updated_by = ? WHERE id = ?`, now, who, now, who, id);
+      // Valeurs absolues, `edited_at` compris : une modification faite sur un autre poste avant de recevoir cette suppression a posé
+      // `edited_at` là-bas seulement ; la ligne supprimée est la même partout.
+      this.s.db.run(`UPDATE card_comments SET text = '', edited_at = NULL, deleted_at = ?, deleted_by = ?, updated_at = ?, updated_by = ? WHERE id = ?`, now, who, now, who, id);
       this.record(c, 'removed', `Commentaire supprimé sur ${c.item.ref}`, id, row.text, null);
       return this.thread(row.item_id);
     });
