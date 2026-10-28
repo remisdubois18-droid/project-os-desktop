@@ -89,9 +89,11 @@ function unpacked(opts: Opts = {}): string {
 const run = (dir: string) => {
   // Composant SheetJS obligatoire : préparé ici depuis la source épinglée (clone sans construction compris).
   prepareSheetjs(join(dir, 'resources/sheetjs'));
-  const one = join(root, 'build/one/linux-x64');
-  if (!existsSync(join(dir, 'Project OS.exe')) && existsSync(one)) {
-    cpSync(one, join(dir, 'resources/one/linux-x64'), { recursive: true });
+  // Le composant préparé de la cible du paquet (Windows si l'exécutable est présent) doit y figurer s'il est préparé ici.
+  const target = existsSync(join(dir, 'Project OS.exe')) ? 'win32-x64' : 'linux-x64';
+  const one = join(root, 'build/one', target);
+  if (existsSync(one)) {
+    cpSync(one, join(dir, 'resources/one', target), { recursive: true });
   }
   return spawnSync(process.execPath, [join(root, 'scripts/check-package.mjs'), dir], { encoding: 'utf8' });
 };
