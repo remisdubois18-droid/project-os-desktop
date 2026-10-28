@@ -1,0 +1,467 @@
+/**
+ * Étape « Transcrire » d'un enregistrement (C2, UC-31) : utilisée par le panneau « Transcription » de la réunion **et** par
+ * la carte de la rubrique « Enregistrements » (un seul code, un seul vocabulaire).
+ * - moteur du poste : un seul geste (phrase près du bouton, aucun aperçu ni case) ; le moteur se prépare au premier clic ;
+ *   barre d'avancement, annulation confirmée dans la ligne ;
+ * - service en ligne : aperçu des données envoyées et case d'accord, sans exception (R-31, D-27).
+ * Le backend reste la vérité : l'écran se rattache à une transcription en cours au retour dans la réunion.
+ */
+import { useEffect, useId, useRef, useState } from 'react';
+import type { LocalEngineState } from '../../../core/contracts/api/providers';
+import type { RecordingSummary, SendPreview, TranscriptionProgress } from '../../../core/contracts/api/recordings';
+import { call, toApiError, type ApiError } from '../../api/client';
+import { useQuery } from '../../api/hooks';
+import { Button, ErrorBanner, FormField } from '../../components/ui';
+import { callIfAllowed, permissionFor } from '../../components/permissions';
+import { decodeAudioToWav } from './decodeAudio';
+import { EngineStatusView } from './EngineStatus';
+import { durationNote, engineView, failureOf, needsPreviewAndCheckbox, transcribeOnPoste, type CallFn, type DurationNote, type EngineView, type FailureView } from './transcription-model';
+import { progressView, type ProgressView } from './transcription-progress';
+import { CANCEL_CONFIRM, DEFAULT_LANGUAGE, LANGUAGE_NOTE, LANGUAGES, LOCAL_SENTENCE, ONLINE_CANNOT_CANCEL, PREPARING_ENGINE, PREPARING_SOUND } from './transcription-text';
+
+/** Enregistrements dont le résultat vient d'être produit à l'écran : le focus lui est rendu à son affichage. */
+const freshResults = new Set<string>();
+export function takeFreshResult(recordingId: string): boolean {
+  return freshResults.delete(recordingId);
+}
+
+export type Access = 'ok' | 'project_closed' | 'meeting_cancelled';
+export type Phase = 'idle' | 'engine' | 'sound' | 'running' | 'cancelled' | 'failed';
+
+export interface Choice {
+  id: string;
+  label: string;
+  embedded: boolean;
+}
+
+export interface TranscribeViewProps {
+  fileName: string;
+  access: Access;
+  /** Le compte peut lancer une transcription (droit d'écriture) ; sinon une phrase le dit, rien n'est caché derrière une erreur. */
+  canWrite: boolean;
+  /** Affiche la ligne d'état du moteur (la carte de la rubrique) ; le panneau la montre une fois en haut. */
+  showEngine: boolean;
+  engine: EngineView;
+  choices: Choice[];
+  choiceId: string;
+  language: string;
+  duration: DurationNote;
+  phase: Phase;
+  progress: ProgressView | null;
+  /** Annulation demandée, confirmation dans la ligne. */
+  confirmCancel: boolean;
+  cancelRequested: boolean;
+  failure: FailureView | null;
+  /** Aperçu et case : service en ligne seulement. */
+  online: { preview: SendPreview | null; checked: boolean } | null;
+  busy: boolean;
+  /** Le moteur du poste peut être lancé (installé, et préparable ou prêt). */
+  localUsable: boolean;
+  onChoice(id: string): void;
+  onLanguage(code: string): void;
+  onTranscribe(): void;
+  onPreview(): void;
+  onChecked(v: boolean): void;
+  onAskCancel(): void;
+  onConfirmCancel(): void;
+  onKeepGoing(): void;
+}
+
+/** Vue pure : rendue sans effet ni appel (essais de rendu statique). */
+export function TranscribeView(p: TranscribeViewProps) {
+  const uid = useId();
+  const choice = p.choices.find((c) => c.id === p.choiceId) ?? p.choices[0];
+  const local = !choice || choice.embedded;
+  const closed = p.access !== 'ok' || !p.canWrite;
+  const working = p.phase === 'engine' || p.phase === 'sound' || p.phase === 'running';
+  const disabled = closed || p.busy || working;
+  return (
+    <div className="transcription-step" data-transcribe={p.fileName} data-phase={p.phase}>
+      {p.access === 'project_closed' && (
+        <p className="small muted" role="status" data-project-readonly>
+          Projet clôturé : lecture seule.
+        </p>
+      )}
+      {p.access === 'meeting_cancelled' && (
+        <p className="small muted" role="status" data-meeting-cancelled>
+          Réunion annulée : lecture seule.
+        </p>
+      )}
+      {!p.canWrite && p.access === 'ok' && (
+        <p className="small muted" role="status">
+          Votre compte ne peut pas lancer de transcription ici.
+        </p>
+      )}
+      {p.showEngine && <EngineStatusView view={p.engine} />}
+      {p.choices.length === 0 ? (
+        <p className="small muted">Aucun moteur de transcription activé pour l’instant. La transcription reste facultative.</p>
+      ) : (
+        <>
+          <div className="recordings-row">
+            {p.choices.length > 1 && (
+              <FormField label="Où transcrire ?" htmlFor={`${uid}-e`}>
+                <select id={`${uid}-e`} value={choice?.id ?? ''} disabled={disabled} onChange={(e) => p.onChoice(e.target.value)}>
+                  {p.choices.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.label}
+                    </option>
+                  ))}
+                </select>
+              </FormField>
+            )}
+            <FormField label="Langue de l’enregistrement" htmlFor={`${uid}-l`} hint={LANGUAGE_NOTE}>
+              <select id={`${uid}-l`} value={p.language} disabled={disabled} onChange={(e) => p.onLanguage(e.target.value)}>
+                {LANGUAGES.map((l) => (
+                  <option key={l.code} value={l.code}>
+                    {l.label}
+                  </option>
+                ))}
+              </select>
+            </FormField>
+          </div>
+          {p.duration.durationText && (
+            <p className="small" data-duration={p.duration.level}>
+              {p.duration.durationText}
+              {p.duration.estimateText ? ` — ${p.duration.estimateText}` : ''}
+            </p>
+          )}
+          {p.duration.warning && (
+            <p className={p.duration.level === 'ok' ? 'small' : 'small transcription-warning'} role="status">
+              {p.duration.warning}
+            </p>
+          )}
+          {local ? (
+            <>
+              <p className="small">{LOCAL_SENTENCE}</p>
+              {!working && (
+                <Button variant="primary" disabled={disabled || !p.localUsable || p.duration.level === 'refused'} onClick={p.onTranscribe}>
+                  Transcrire
+                </Button>
+              )}
+            </>
+          ) : (
+            <>
+              <Button disabled={disabled} onClick={p.onPreview}>
+                Voir les données envoyées
+              </Button>
+              {p.online?.preview && (
+                <div className="recordings-preview" aria-label="Données envoyées au service de transcription">
+                  <p className="small">
+                    Destination : <strong>{p.online.preview.config.destination}</strong> — {p.online.preview.config.label}
+                  </p>
+                  <ul className="small">
+                    {p.online.preview.dataSent.map((x) => (
+                      <li key={x}>{x}</li>
+                    ))}
+                  </ul>
+                  <label className="recordings-check">
+                    <input type="checkbox" checked={p.online.checked} disabled={disabled} onChange={(e) => p.onChecked(e.target.checked)} /> J’accepte l’envoi de cet audio à cette destination, pour cet envoi.
+                  </label>
+                  {!working && (
+                    <Button variant="primary" disabled={disabled || !p.online.checked || !p.online.preview.recordingConsent.inForce} onClick={p.onTranscribe}>
+                      Envoyer et transcrire
+                    </Button>
+                  )}
+                  <p className="small muted">{ONLINE_CANNOT_CANCEL}</p>
+                </div>
+              )}
+            </>
+          )}
+        </>
+      )}
+      {(p.phase === 'engine' || p.phase === 'sound') && (
+        <p role="status" aria-live="polite" className="transcription-phase">
+          {p.phase === 'engine' ? PREPARING_ENGINE : PREPARING_SOUND}…
+        </p>
+      )}
+      {p.phase === 'running' && local && (
+        <div className="transcription-progress" data-progress={p.progress?.percent ?? 0}>
+          <p className="transcription-phase" role="status" aria-live="polite">
+            {p.progress ? p.progress.phaseLabel : 'Préparation de la transcription'}
+          </p>
+          <progress aria-label="Avancement de la transcription" max={100} value={p.progress?.percent ?? 0} />
+          <p className="small">
+            {p.progress ? `${p.progress.percent} %` : '0 %'}
+            {p.progress ? ` — ${p.progress.elapsed}` : ''}
+            {p.progress?.remaining ? ` — ${p.progress.remaining}` : ''}
+          </p>
+        </div>
+      )}
+      {p.phase === 'running' && !local && (
+        <p role="status" aria-live="polite" className="transcription-phase">
+          Envoi et transcription en cours…
+        </p>
+      )}
+      {working && local && !p.cancelRequested && (
+        <div className="transcription-cancel">
+          {p.confirmCancel ? (
+            <div role="alertdialog" aria-label="Annuler la transcription" className="recordings-actions">
+              <span>{CANCEL_CONFIRM.question}</span>
+              <Button size="sm" variant="danger" onClick={p.onConfirmCancel}>
+                {CANCEL_CONFIRM.yes}
+              </Button>
+              <Button size="sm" onClick={p.onKeepGoing}>
+                {CANCEL_CONFIRM.no}
+              </Button>
+            </div>
+          ) : (
+            <Button size="sm" onClick={p.onAskCancel}>
+              Annuler la transcription
+            </Button>
+          )}
+        </div>
+      )}
+      {p.cancelRequested && (
+        <p role="status" aria-live="polite" className="transcription-phase">
+          Annulation en cours…
+        </p>
+      )}
+      {p.phase === 'cancelled' && (
+        <p role="status" className="transcription-cancelled">
+          Transcription annulée : rien n’a été conservé. Vous pouvez recommencer quand vous voulez.
+        </p>
+      )}
+      {p.phase === 'failed' && p.failure && <FailureBox failure={p.failure} />}
+    </div>
+  );
+}
+
+export function FailureBox({ failure }: { failure: FailureView }) {
+  return (
+    <div className="banner banner-error transcription-failure" role="alert" data-failure={failure.kind}>
+      <strong>{failure.message}</strong>
+      {failure.advice && <div>{failure.advice}</div>}
+      {failure.technical && (
+        <details className="small">
+          <summary>Détails techniques</summary>
+          <p className="transcription-technical">{failure.technical}</p>
+        </details>
+      )}
+    </div>
+  );
+}
+
+/* --------------------------------------------------------------------------------------------- Conteneur */
+
+export function TranscribeStep({
+  rec,
+  access,
+  canWrite,
+  captureSeconds,
+  showEngine,
+  onChanged,
+}: {
+  rec: RecordingSummary;
+  access: Access;
+  canWrite: boolean;
+  /** Durée connue d'une capture du micro (secondes) ; `null` pour un fichier importé (connue après la préparation du son). */
+  captureSeconds: number | null;
+  showEngine: boolean;
+  onChanged: () => void;
+}) {
+  const engineQ = useQuery(() => callIfAllowed('providers.localEngine', {}), []);
+  const rightsQ = useQuery(async () => (await permissionFor('providers.create')) === 'yes' && (await permissionFor('providers.enable')) === 'yes', []);
+  const configsQ = useQuery(() => callIfAllowed('providers.list', undefined), []);
+  const measuresQ = useQuery(() => callIfAllowed('recordings.measures', {}), []);
+  const online = (configsQ.data ?? []).filter((c) => c.enabled && c.capability === 'transcription' && !c.embedded);
+  // État illisible pour ce compte (droit de lecture absent) : une connexion du moteur du poste déjà activée, visible dans la
+  // liste des fournisseurs, suffit pour proposer la transcription sur ce poste ; sinon rien n'est supposé.
+  const activeLocal = (configsQ.data ?? []).find((c) => c.enabled && c.capability === 'transcription' && c.embedded);
+  const engineState: LocalEngineState | null = engineQ.data ?? (activeLocal ? { state: 'ready', detail: '', configId: activeLocal.id } : null);
+  const installed = !!engineState && engineState.state !== 'not_installed';
+  const choices: Choice[] = [...(installed ? [{ id: 'local', label: 'Sur ce poste', embedded: true }] : []), ...online.map((c) => ({ id: c.id, label: `${c.label} — ${c.destination}`, embedded: false }))];
+  const [choiceId, setChoiceId] = useState('');
+  const [language, setLanguage] = useState(DEFAULT_LANGUAGE);
+  const [phase, setPhase] = useState<Phase>('idle');
+  const [progress, setProgress] = useState<TranscriptionProgress | null>(null);
+  const [confirmCancel, setConfirmCancel] = useState(false);
+  const [cancelRequested, setCancelRequested] = useState(false);
+  const [failure, setFailure] = useState<FailureView | null>(null);
+  const [seconds, setSeconds] = useState<number | null>(captureSeconds);
+  const [preview, setPreview] = useState<SendPreview | null>(null);
+  const [checked, setChecked] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<ApiError | null>(null);
+  const cancelFlag = useRef(false);
+  const attached = useRef(false);
+  const mounted = useRef(true);
+  const choice = choices.find((c) => c.id === choiceId) ?? choices[0];
+  const local = !choice || choice.embedded;
+  const canPrepare = !!rightsQ.data;
+  const view = engineView(engineState ?? (engineQ.loading ? { state: 'to_prepare', detail: '', configId: null } : null), canPrepare);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  // Retour dans la réunion pendant une transcription : le backend est la vérité, l'écran s'y rattache.
+  useEffect(() => {
+    let alive = true;
+    void call('recordings.transcriptionProgress', { recordingId: rec.id }).then(
+      (p) => {
+        if (!alive || !p) return;
+        attached.current = true;
+        setProgress(p);
+        setPhase('running');
+      },
+      () => undefined,
+    );
+    return () => {
+      alive = false;
+    };
+  }, [rec.id]);
+
+  // Interrogation toutes les 500 ms tant qu'une transcription du poste tourne.
+  useEffect(() => {
+    if (phase !== 'running' || !local) return;
+    const t = setInterval(() => {
+      void call('recordings.transcriptionProgress', { recordingId: rec.id }).then(
+        async (p) => {
+          if (!mounted.current) return;
+          setProgress(p);
+          // Annulation demandée avant que le suivi n'existe : redemandée dès qu'il apparaît.
+          if (p && cancelFlag.current && !p.cancelRequested) await call('recordings.cancelTranscription', { recordingId: rec.id }).catch(() => undefined);
+          if (!p && attached.current) {
+            // Transcription retrouvée au retour dans la réunion, maintenant terminée : annulée par la personne, ou fin normale.
+            attached.current = false;
+            const wasCancelled = cancelFlag.current;
+            reset();
+            setPhase(wasCancelled ? 'cancelled' : 'idle');
+            if (!wasCancelled) onChanged();
+          }
+        },
+        () => undefined,
+      );
+    }, 500);
+    return () => clearInterval(t);
+  }, [phase, local, rec.id]);
+
+  const reset = () => {
+    cancelFlag.current = false;
+    setConfirmCancel(false);
+    setCancelRequested(false);
+    setProgress(null);
+  };
+
+  const runLocal = async () => {
+    reset();
+    setFailure(null);
+    setError(null);
+    setBusy(true);
+    try {
+      const engine = engineState ?? (await call('providers.localEngine'));
+      const r = await transcribeOnPoste(
+        {
+          call: call as unknown as CallFn,
+          decode: decodeAudioToWav,
+          isCancelled: () => cancelFlag.current,
+          setStage: (s) => mounted.current && setPhase(s),
+          onDuration: (s) => mounted.current && setSeconds(s),
+        },
+        { recordingId: rec.id, language: language || null, engine },
+      );
+      if (!mounted.current) return;
+      reset();
+      if (r.kind === 'cancelled') setPhase('cancelled');
+      else {
+        fresh(rec.id);
+        setPhase('idle');
+        onChanged();
+      }
+    } catch (e) {
+      if (!mounted.current) return;
+      reset();
+      setFailure(failureOf(e));
+      setPhase('failed');
+    } finally {
+      if (mounted.current) {
+        setBusy(false);
+        engineQ.reload();
+      }
+    }
+  };
+
+  const runOnline = async () => {
+    // Service en ligne : jamais sans l'aperçu des données envoyées ni la case d'accord cochée (R-31, D-27).
+    if (!choice || choice.embedded || !preview || !checked) return;
+    setBusy(true);
+    setFailure(null);
+    setPhase('running');
+    try {
+      await call('recordings.transcribe', { recordingId: rec.id, configId: choice.id, ...(language ? { language } : {}), fingerprint: preview.fingerprint, consent: true });
+      if (!mounted.current) return;
+      setPreview(null);
+      setChecked(false);
+      fresh(rec.id);
+      setPhase('idle');
+      onChanged();
+    } catch (e) {
+      if (!mounted.current) return;
+      setFailure(failureOf(e));
+      setPhase('failed');
+    } finally {
+      if (mounted.current) setBusy(false);
+    }
+  };
+
+  const showPreview = async () => {
+    if (!choice) return;
+    setBusy(true);
+    setError(null);
+    setChecked(false);
+    try {
+      setPreview(await call('recordings.previewSend', { recordingId: rec.id, configId: choice.id, ...(language ? { language } : {}) }));
+    } catch (e) {
+      setError(toApiError(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const confirmedCancel = async () => {
+    cancelFlag.current = true;
+    setCancelRequested(true);
+    setConfirmCancel(false);
+    await call('recordings.cancelTranscription', { recordingId: rec.id }).catch(() => undefined);
+  };
+
+  const duration = durationNote(seconds, measuresQ.data?.medianRatio ?? null);
+  const pv = progress ? progressView(progress) : null;
+  const noRight = !canWrite;
+  const fresh = (id: string) => freshResults.add(id);
+  return (
+    <>
+      <ErrorBanner error={error} />
+      <TranscribeView
+        fileName={rec.fileName}
+        access={access}
+        canWrite={!noRight}
+        showEngine={showEngine && !engineQ.loading}
+        engine={view}
+        choices={choices}
+        choiceId={choice?.id ?? ''}
+        language={language}
+        duration={duration}
+        phase={phase}
+        progress={pv}
+        confirmCancel={confirmCancel}
+        cancelRequested={cancelRequested}
+        failure={failure}
+        online={local ? null : { preview, checked }}
+        busy={busy || noRight}
+        localUsable={!!engineState && engineState.state !== 'not_installed' && (engineState.state === 'ready' || canPrepare)}
+        onChoice={(id) => (setChoiceId(id), setPreview(null), setChecked(false))}
+        onLanguage={(c) => (setLanguage(c), setPreview(null), setChecked(false))}
+        onTranscribe={() => void (local ? runLocal() : runOnline())}
+        onPreview={() => void showPreview()}
+        onChecked={setChecked}
+        onAskCancel={() => (phase === 'running' ? setConfirmCancel(true) : void ((cancelFlag.current = true), setCancelRequested(true)))}
+        onConfirmCancel={() => void confirmedCancel()}
+        onKeepGoing={() => setConfirmCancel(false)}
+      />
+    </>
+  );
+}

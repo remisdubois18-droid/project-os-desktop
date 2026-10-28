@@ -157,7 +157,7 @@ describe('moteur de transcription local embarqué (R-34)', () => {
     const preview = await app.call('recordings.previewSend', { recordingId: ok.id, configId: engine.id });
     await expect(app.call('recordings.transcribe', { recordingId: ok.id, configId: engine.id, fingerprint: preview.fingerprint, consent: true })).rejects.toMatchObject({
       code: 'VALIDATION',
-      message: expect.stringMatching(/audio décodé est exigé/i),
+      message: expect.stringMatching(/son préparé est exigé/i),
     });
     await expect(app.call('recordings.transcribe', { recordingId: ok.id, configId: engine.id, fingerprint: preview.fingerprint, consent: true, decodedWav: new Uint8Array(128) })).rejects.toMatchObject({
       code: 'VALIDATION',

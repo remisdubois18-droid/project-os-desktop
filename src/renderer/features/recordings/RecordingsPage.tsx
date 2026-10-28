@@ -5,14 +5,18 @@
  * extraction d'actions en propositions à valider. La capture du micro se fait dans le panneau de la réunion
  * (`MeetingRecordingPanel`).
  */
-import { useEffect, useId, useState } from 'react';
-import type { RecordingConsentState, RecordingNotice, RetentionRule, RecordingSummary, RetentionKind, RetentionPreview, SendPreview, TranscriptDetail, ExtractionPreview } from '../../../core/contracts/api/recordings';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import type { RecordingConsentState, RecordingNotice, RetentionRule, RecordingSummary, RetentionKind, RetentionPreview, TranscriptDetail, ExtractionPreview } from '../../../core/contracts/api/recordings';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { callIfAllowed } from '../../components/permissions';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Spinner, formatDateTime } from '../../components/ui';
 import { ShareBlock, SharesSection } from './RecordingShares';
 import { TranscriptExcerpts } from './TranscriptExcerpts';
-import { decodeAudioToWav } from './decodeAudio';
+import { DEFAULT_NOTICE, placeholdersSentence } from './NoticeStep';
+import { rubriqueLabel } from './transcription-rubrique';
+import { takeFreshResult, TranscribeStep, type Access } from './TranscribeStep';
+import { EMPTY_RESULT, REVIEW_SENTENCE } from './transcription-text';
 
 function ConsentState({ st }: { st: RecordingConsentState }) {
   return st.inForce ? (
@@ -46,9 +50,11 @@ function useRunner() {
   return { busy, error, run };
 }
 
-function NoticeForm({ notice, onSaved }: { notice: RecordingNotice | null; onSaved: () => void }) {
+/** `draft` : valeur de départ proposée quand aucune notice n'est enregistrée (brouillon de `notice-default.ts`). */
+export function NoticeForm({ notice, draft, onSaved }: { notice: RecordingNotice | null; draft?: RecordingNotice | undefined; onSaved: () => void }) {
   const uid = useId();
-  const [n, setN] = useState<RecordingNotice>(notice ?? { purpose: '', controller: '', recipients: '', contact: '', other: '' });
+  const [n, setN] = useState<RecordingNotice>(notice ?? draft ?? { purpose: '', controller: '', recipients: '', contact: '', other: '' });
+  const todo = placeholdersSentence(n);
   const { busy, error, run } = useRunner();
   const field = (key: keyof RecordingNotice, label: string, rows = 2) => (
     <FormField label={label} htmlFor={`${uid}-${key}`}>
@@ -63,9 +69,14 @@ function NoticeForm({ notice, onSaved }: { notice: RecordingNotice | null; onSav
       {field('purpose', 'Finalité')}
       {field('controller', 'Responsable', 1)}
       {field('recipients', 'Destinataires (dont un moteur de transcription externe, s’il est utilisé)')}
-      {field('contact', 'À qui s’adresser', 1)}
+      {field('contact', 'À qui s’adresser', 2)}
       {field('other', 'Autres informations', 2)}
-      <Button disabled={busy} onClick={() => run(async () => void (await call('recordings.setNotice', { notice: n }), onSaved()))}>
+      {todo && (
+        <p className="small transcription-warning" role="status">
+          {todo}
+        </p>
+      )}
+      <Button disabled={busy || !!todo} onClick={() => run(async () => void (await call('recordings.setNotice', { notice: n }), onSaved()))}>
         Enregistrer la notice
       </Button>
     </fieldset>
@@ -204,7 +215,11 @@ export function ReadOnlyNote() {
   return <p className="small muted" role="status" data-project-readonly>Projet clôturé : lecture seule.</p>;
 }
 
-function TranscriptPanel({ transcriptId, projectId }: { transcriptId: string; projectId: string }) {
+/**
+ * Détail d'une transcription (texte, extraction d'actions). `afterText` : **point d'insertion unique** placé après le texte,
+ * où C1 ou ORCH branche « Corriger le texte » à l'intégration (C2 n'ajoute aucun bouton de correction).
+ */
+export function TranscriptPanel({ transcriptId, projectId, recordingId, afterText }: { transcriptId: string; projectId: string; recordingId?: string; afterText?: ReactNode }) {
   const uid = useId();
   const transcript = useQuery(() => call('recordings.transcript', { id: transcriptId }), [transcriptId]);
   const configs = useQuery(() => call('providers.list'), []);
@@ -218,28 +233,64 @@ function TranscriptPanel({ transcriptId, projectId }: { transcriptId: string; pr
   const [result, setResult] = useState<string | null>(null);
   const { busy, error, run } = useRunner();
   const t: TranscriptDetail | undefined = transcript.data;
+  const textRef = useRef<HTMLParagraphElement>(null);
+  const [copied, setCopied] = useState<string | null>(null);
+  // Résultat produit à l'écran à l'instant : le focus lui est rendu (lecteurs d'écran, clavier).
+  useEffect(() => {
+    if (t && recordingId && takeFreshResult(recordingId)) textRef.current?.focus();
+  }, [t?.id]);
   if (!t) return <Spinner />;
   const readOnly = projectReadOnly(project.data?.project.status);
   const input = { transcriptId, configId: configId || assistants[0]?.id || '', targetTypeKey: typeKey || types[0]?.key || '' };
   return (
     <div className="recordings-transcript" data-transcript={t.version}>
-      <p className="small">
-        Transcription v{t.version} — {t.providerLabel}, modèle « {t.model} », {t.destination} — {t.characters} caractères — {formatDateTime(t.createdAt)} par {t.createdBy}
+      <p className="small" data-transcript-header>
+        Transcription n° {t.version} — {t.characters} caractères — {formatDateTime(t.createdAt)} par {t.createdBy}
         {t.deletedAt ? ' — supprimée (conservation)' : ''}
       </p>
-      {!t.deletedAt && (
-        <details>
-          <summary>Texte</summary>
-          <p className="recordings-text">{t.text}</p>
-        </details>
-      )}
+      <details className="small">
+        <summary>Détails techniques</summary>
+        <p className="transcription-technical">
+          Valeurs enregistrées avec cette transcription : {t.providerLabel}, modèle « {t.model} », {t.destination}.
+        </p>
+      </details>
+      {!t.deletedAt &&
+        (t.text.trim() ? (
+          <>
+            <p className="recordings-text" ref={textRef} tabIndex={-1} data-transcript-text>
+              {t.text}
+            </p>
+            <p className="small muted">{REVIEW_SENTENCE}</p>
+            <div className="recordings-actions">
+              <Button
+                size="sm"
+                onClick={async () => {
+                  const r = await callIfAllowed('communications.copy', { projectId, text: t.text }, projectId).catch(() => null);
+                  setCopied(r ? 'Texte copié.' : 'La copie n’est pas disponible ici : sélectionnez le texte à la main.');
+                }}
+              >
+                Copier le texte
+              </Button>
+              {copied && (
+                <span className="small" role="status">
+                  {copied}
+                </span>
+              )}
+            </div>
+            {afterText}
+          </>
+        ) : (
+          <p className="small" role="status" ref={textRef} tabIndex={-1}>
+            {EMPTY_RESULT}
+          </p>
+        ))}
       <TranscriptExcerpts transcript={t} />
       {!t.deletedAt && (
         <fieldset className="recordings-box">
           <legend>Extraire des actions (propositions à valider)</legend>
           {readOnly && <ReadOnlyNote />}
           {assistants.length === 0 ? (
-            <p className="small muted">Aucun assistant activé (section « Fournisseurs »).</p>
+            <p className="small muted">Aucun assistant activé (rubrique « {rubriqueLabel('providers', 'Fournisseurs')} »).</p>
           ) : (
             <>
               <ErrorBanner error={error} />
@@ -354,95 +405,35 @@ function TranscriptPanel({ transcriptId, projectId }: { transcriptId: string; pr
   );
 }
 
-export function RecordingCard({ rec, onChanged }: { rec: RecordingSummary; onChanged: () => void }) {
-  const uid = useId();
-  const configs = useQuery(() => call('providers.list'), []);
+export function RecordingCard({
+  rec,
+  onChanged,
+  compact,
+  access,
+  canWrite,
+  captureSeconds,
+}: {
+  rec: RecordingSummary;
+  onChanged: () => void;
+  /** Dans le panneau « Transcription » de la réunion : ni partage, ni ligne d'état du moteur (le panneau la montre). */
+  compact?: boolean;
+  access?: Access;
+  canWrite?: boolean;
+  captureSeconds?: number | null;
+}) {
   const project = useQuery(() => call('projects.get', { id: rec.projectId }), [rec.projectId]);
-  const readOnly = projectReadOnly(project.data?.project.status);
-  const engines = (configs.data ?? []).filter((c) => c.enabled && c.capability === 'transcription');
-  const [configId, setConfigId] = useState('');
-  const [language, setLanguage] = useState('fr');
-  const [preview, setPreview] = useState<SendPreview | null>(null);
-  const [ok, setOk] = useState(false);
-  const { busy, error, run } = useRunner();
-  const input = { recordingId: rec.id, configId: configId || engines[0]?.id || '', ...(language.trim() ? { language: language.trim() } : {}) };
+  const own: Access = projectReadOnly(project.data?.project.status) ? 'project_closed' : 'ok';
   return (
     <li className="recordings-card" data-recording={rec.fileName}>
       <p>
         <strong>{rec.fileName}</strong> — {Math.ceil(rec.size / 1024)} Ko — importé le {formatDateTime(rec.createdAt)} par {rec.createdBy}{' '}
         {rec.audioDeletedAt && <Badge tone={rec.audioPurgePending ? "warning" : "neutral"}>{rec.audioPurgePending ? "Audio inaccessible — suppression physique en attente" : "Audio supprimé (conservation)"}</Badge>}
       </p>
-      {!rec.audioDeletedAt && (
-        <fieldset className="recordings-box">
-          <legend>Transcrire</legend>
-          {readOnly && <ReadOnlyNote />}
-          {engines.length === 0 ? (
-            <p className="small muted">Aucun moteur de transcription activé (section « Fournisseurs »). La transcription reste facultative.</p>
-          ) : (
-            <>
-              <ErrorBanner error={error} />
-              <div className="recordings-row">
-                <FormField label="Moteur" htmlFor={`${uid}-e`}>
-                  <select id={`${uid}-e`} value={input.configId} onChange={(e) => (setConfigId(e.target.value), setPreview(null))}>
-                    {engines.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.label} — {c.destination}
-                      </option>
-                    ))}
-                  </select>
-                </FormField>
-                <FormField label="Langue (code à deux lettres, facultatif)" htmlFor={`${uid}-l`}>
-                  <input id={`${uid}-l`} value={language} maxLength={2} onChange={(e) => (setLanguage(e.target.value), setPreview(null))} />
-                </FormField>
-              </div>
-              <Button disabled={busy || readOnly} onClick={() => run(async () => (setOk(false), setPreview(await call('recordings.previewSend', input))))}>
-                {engines.find((e) => e.id === input.configId)?.embedded ? 'Voir le traitement local' : 'Voir les données envoyées'}
-              </Button>
-              {preview && (
-                <div className="recordings-preview" aria-label="Données envoyées au moteur de transcription">
-                  <ConsentState st={preview.recordingConsent} />
-                  <p className="small">
-                    Destination : <strong>{preview.config.destination}</strong> — {preview.config.label}, modèle « {preview.config.model} » — {preview.url}
-                  </p>
-                  <ul className="small">
-                    {preview.dataSent.map((x) => (
-                      <li key={x}>{x}</li>
-                    ))}
-                  </ul>
-                  <label className="recordings-check">
-                    <input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} />{' '}
-                    {preview.config.embedded ? 'Je lance la transcription de cet audio sur ce poste, pour cette fois.' : 'J’accepte l’envoi de cet audio à cette destination, pour cet envoi.'}
-                  </label>
-                  <Button
-                    variant="primary"
-                    disabled={busy || readOnly || !ok || !preview.recordingConsent.inForce}
-                    onClick={() =>
-                      run(async () => {
-                        if (preview.config.embedded) {
-                          const audio = await call('recordings.audioData', { recordingId: rec.id });
-                          const decodedWav = await decodeAudioToWav(audio.data, audio.fileName);
-                          await call('recordings.transcribe', { ...input, fingerprint: preview.fingerprint, consent: true, decodedWav });
-                        } else {
-                          await call('recordings.transcribe', { ...input, fingerprint: preview.fingerprint, consent: true });
-                        }
-                        setPreview(null);
-                        setOk(false);
-                        onChanged();
-                      })
-                    }
-                  >
-                    {preview.config.embedded ? (busy ? 'Transcription locale en cours…' : 'Transcrire sur ce poste') : 'Envoyer et transcrire'}
-                  </Button>
-                </div>
-              )}
-            </>
-          )}
-        </fieldset>
-      )}
+      {!rec.audioDeletedAt && <TranscribeStep rec={rec} access={access ?? own} canWrite={canWrite ?? true} captureSeconds={captureSeconds ?? null} showEngine={!compact} onChanged={onChanged} />}
       {rec.transcripts.map((t) => (
-        <TranscriptPanel key={t.id} transcriptId={t.id} projectId={rec.projectId} />
+        <TranscriptPanel key={t.id} transcriptId={t.id} projectId={rec.projectId} recordingId={rec.id} />
       ))}
-      <ShareBlock rec={rec} />
+      {!compact && <ShareBlock rec={rec} />}
     </li>
   );
 }
@@ -606,7 +597,7 @@ export function RecordingsPage() {
               <li key={n}>{n}</li>
             ))}
           </ul>
-          <NoticeForm key={JSON.stringify(settings.data.notice)} notice={settings.data.notice} onSaved={() => settings.reload()} />
+          <NoticeForm key={JSON.stringify(settings.data.notice)} notice={settings.data.notice} draft={DEFAULT_NOTICE} onSaved={() => settings.reload()} />
           {(['audio', 'transcript'] as const).map((k) => (
             <RetentionBlock
               key={`${k}-${settings.data!.retention[k].setAt ?? ''}-${settings.data!.retention[k].auto?.enabledAt ?? ''}`}

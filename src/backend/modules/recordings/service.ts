@@ -280,6 +280,11 @@ export class RecordingService {
     if (!notice.purpose.trim() || !notice.controller.trim() || !notice.contact.trim()) {
       throw new PosError('VALIDATION', 'La notice aux participants doit dire au moins la finalité, le responsable et à qui s’adresser (texte rédigé par votre organisation).');
     }
+    // Brouillon proposé (`notice-default.ts`) : un passage « [à compléter : … ] » encore présent n'est pas une notice.
+    const todo = noticePlaceholders(notice);
+    if (todo.length) {
+      throw new PosError('VALIDATION', `La notice garde un passage « [à compléter : … ] » dans : ${todo.map((k) => NOTICE_FIELD_LABELS[k]).join(', ')}. Remplacez-le par le texte de votre organisation avant d’enregistrer.`);
+    }
     this.s.tx(() => {
       this.putSetting('notice', notice);
       this.record(null, RECORDING_CONSENT_ENTITY, 'notice', 'notice_set', 'Notice aux participants des enregistrements modifiée');
@@ -1120,7 +1125,7 @@ export class RecordingService {
     if (!config.enabled) throw new PosError('VALIDATION', `La connexion « ${config.label} » n’est pas activée : activez-la dans « Fournisseurs » avant tout envoi.`);
     if (Number(r.size) > TRANSCRIPTION_MAX_UPLOAD_BYTES) throw new PosError('VALIDATION', `L’audio dépasse la taille maximale d’envoi (${TRANSCRIPTION_MAX_UPLOAD_BYTES / 1024 / 1024} Mo) : il ne peut pas être envoyé.`);
     const dataSent = config.embedded
-      ? [`le fichier audio « ${r.file_name} » (${Math.ceil(Number(r.size) / 1024)} Ko), décodé et transcrit sur ce poste`, `la langue demandée${p.language ? ` (${p.language})` : ' si elle est choisie'}`, 'aucune donnée ne quitte le poste : le moteur est embarqué dans l’application']
+      ? [`le fichier audio « ${r.file_name} » (${Math.ceil(Number(r.size) / 1024)} Ko), préparé et transcrit sur ce poste`, `la langue demandée${p.language ? ` (${p.language})` : ' si elle est choisie'}`, 'aucune donnée ne quitte le poste : le moteur de transcription est inclus dans l’application']
       : [`le fichier audio « ${r.file_name} » (${Math.ceil(Number(r.size) / 1024)} Ko)`, `son type (${r.mime_type})${p.language ? ` et la langue demandée (${p.language})` : ''}`];
     const preview: SendPreview = {
       recording: { id: r.id, fileName: r.file_name, mimeType: r.mime_type, size: Number(r.size) },
@@ -1128,7 +1133,7 @@ export class RecordingService {
       config: { id: config.id, label: config.label, providerLabel: config.providerLabel, model: config.model ?? '', destination: config.destination, sendsOutside: config.sendsOutside, embedded: config.embedded },
       language: p.language ?? null,
       dataSent,
-      url: config.embedded ? 'aucune adresse — moteur embarqué sur ce poste' : `${(config.baseUrl ?? '').replace(/\/+$/, '')}/audio/transcriptions`,
+      url: config.embedded ? 'aucune adresse — moteur de transcription sur ce poste' : `${(config.baseUrl ?? '').replace(/\/+$/, '')}/audio/transcriptions`,
       maxUploadBytes: TRANSCRIPTION_MAX_UPLOAD_BYTES,
       fingerprint: checksumOf({ recording: [r.id, r.sha256], config: [config.id, config.rev, config.baseUrl, config.model], language: p.language ?? null }),
     };
@@ -1150,16 +1155,16 @@ export class RecordingService {
     const embedded = preview.config.embedded;
     let wavPath: string | null = null;
     if (embedded) {
-      if (!(p.decodedWav instanceof Uint8Array) || p.decodedWav.byteLength === 0) throw new PosError('VALIDATION', 'L’audio décodé est exigé par le moteur embarqué : relancez la transcription depuis l’aperçu.');
-      if (p.decodedWav.byteLength > LOCAL_STT_MAX_WAV_BYTES) throw new PosError('VALIDATION', `L’audio décodé dépasse la borne du moteur local (${Math.round(LOCAL_STT_MAX_WAV_BYTES / 1024 / 1024)} Mio) : rien n’a été transcrit.`);
+      if (!(p.decodedWav instanceof Uint8Array) || p.decodedWav.byteLength === 0) throw new PosError('VALIDATION', 'Le son préparé est exigé par le moteur du poste : relancez la transcription depuis l’écran de la réunion.');
+      if (p.decodedWav.byteLength > LOCAL_STT_MAX_WAV_BYTES) throw new PosError('VALIDATION', `Le son préparé dépasse la borne du moteur (${Math.round(LOCAL_STT_MAX_WAV_BYTES / 1024 / 1024)} Mio) : rien n’a été transcrit.`);
       const problem = localWavProblem(p.decodedWav);
-      if (problem) throw new PosError('VALIDATION', `Audio décodé refusé (${problem}).`);
+      if (problem) throw new PosError('VALIDATION', `Le son préparé est refusé (${problem}).`);
       const dir = join(this.s.info.directory, 'files', 'recordings', '.local-stt');
       mkdirSync(dir, { recursive: true });
       wavPath = join(dir, `${newId()}.wav`);
       writeFileSync(wavPath, p.decodedWav);
     } else if (p.decodedWav !== undefined) {
-      throw new PosError('VALIDATION', 'L’audio décodé ne se remet qu’au moteur embarqué : rien n’a été envoyé.');
+      throw new PosError('VALIDATION', 'Le son préparé ne se remet qu’au moteur du poste : rien n’a été envoyé.');
     }
     try {
     // Accord d'envoi tracé pour CET envoi : jeton à usage unique, seulement son empreinte est conservée.
@@ -1508,3 +1513,4 @@ export function resolveRecordingSharesAccessTarget(params: unknown, session: Wor
 import { activeTranscriptionRun, cancelTranscriptionRun, readTranscriptionRun } from '../../util/transcription-run';
 import type { TranscriptionMeasures, TranscriptionProgress } from '../../../core/contracts/api/recordings';
 import { cpus, platform, release, totalmem } from 'node:os';
+import { NOTICE_FIELD_LABELS, noticePlaceholders } from '../../../core/recordings/notice-default';

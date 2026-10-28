@@ -36,7 +36,7 @@ if (job.mode === 'selftest') {
   process.exit(0);
 }
 if (!job.wavPath || !existsSync(job.wavPath)) {
-  out({ ok: false, error: { kind: 'bad_job', message: 'Fichier WAV de travail absent.' } });
+  out({ ok: false, error: { kind: 'bad_job', message: 'Fichier de travail absent.' } });
   process.exit(1);
 }
 const size = readFileSync(job.wavPath).length;

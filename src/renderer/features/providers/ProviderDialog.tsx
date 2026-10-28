@@ -156,7 +156,7 @@ export function ProviderDialog({
           <input id={`${uid}-label`} value={label} onChange={(e) => setLabel(e.target.value)} />
         </FormField>
         {embedded ? (
-          <p className="muted small">Moteur embarqué : la transcription se fait sur ce poste, sans adresse ni clé ; le modèle est celui livré avec l’application.</p>
+          <p className="muted small">Moteur inclus : la transcription se fait sur ce poste, sans adresse ni clé ; le modèle est celui livré avec l’application.</p>
         ) : (
           <FormField label="Adresse du point d’accès" htmlFor={`${uid}-url`} hint={descriptor.defaultBaseUrl ? `Proposée : ${descriptor.defaultBaseUrl} (à vérifier)` : 'À saisir.'}>
             <input id={`${uid}-url`} value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder="https://…" />
@@ -307,10 +307,10 @@ export function ProviderDialog({
         </fieldset>
 
         <fieldset className="providers-key">
-          <legend>{embedded ? 'Auto-test du moteur embarqué' : 'Test de connexion'}</legend>
+          <legend>{embedded ? 'Contrôle du moteur' : 'Test de connexion'}</legend>
           <p className="muted small">
             {embedded
-              ? 'Chargement du moteur et des modèles livrés, puis inférence sur un court silence généré — aucun appel réseau, aucune donnée de l’espace. Peut durer une minute.'
+              ? 'Chargement du moteur et du modèle livrés, puis essai sur un court silence — aucun appel réseau, aucune donnée de l’espace. Peut durer une minute.'
               : 'Appel réseau explicite : liste des modèles si le protocole la fournit, puis un court message fixe au modèle choisi (aucune donnée de l’espace).'}
           </p>
           <Button
@@ -326,7 +326,7 @@ export function ProviderDialog({
               })
             }
           >
-            {busy ? 'Test en cours…' : embedded ? 'Tester le moteur embarqué' : 'Tester la connexion'}
+            {busy ? 'Test en cours…' : embedded ? 'Vérifier le moteur' : 'Tester la connexion'}
           </Button>
           {test && <TestSteps test={test} />}
         </fieldset>
