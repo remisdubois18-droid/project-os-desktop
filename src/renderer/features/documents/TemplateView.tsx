@@ -4,10 +4,13 @@ import type { Binding, BindingIssue, ListFilter, SourceCatalog, TemplateDetail, 
 import { LIST_FILTERS } from '../../../core/contracts/api/documents';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { useDirtyGuard } from '../../components/leave-guard';
 import { Badge, Button, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../components/ui';
 import { AssociationFields, type Association } from './AssociationFields';
 import { ContentReviewDetails } from '../projects/content-review';
 import { acknowledgeMacros, concernsDocuments, CONTENT_REVIEW_WARNING, TEMPLATE_FILTERS, FILTER_LABELS, formatSize, macroAcknowledged, useRunner } from './common';
+import { controlSummary, describeField } from '../../../core/documents/field-controls';
+import { FieldControlsPanel, useDocFields } from './FieldControlsPanel';
 import { DraftConsultNote, DraftCorrectionAdvice, RecoverFileButton, RenameTemplate, ReplaceDraftFile } from './TemplateFileActions';
 import { ConnectionNote, DiffusionNotice, SharedBadge, templateNeedsMacroWarning } from './TemplateSharing';
 
@@ -43,10 +46,13 @@ function IssueList({ issues, onApply, editable }: { issues: BindingIssue[]; onAp
 }
 
 /** Éditeur des correspondances d'une version (brouillon modifiable, version publiée en lecture seule). */
-function BindingsEditor({ version, catalog, issues, editable, onSaved }: { version: TemplateVersion; catalog: SourceCatalog; issues: BindingIssue[]; editable: boolean; onSaved: () => void }) {
+function BindingsEditor({ t, version, catalog, issues, editable, onSaved }: { t: TemplateDetail; version: TemplateVersion; catalog: SourceCatalog; issues: BindingIssue[]; editable: boolean; onSaved: () => void }) {
+  const { fields: docFields } = useDocFields(t, version, catalog.methodVersion);
   const [bindings, setBindings] = useState<Binding[]>(version.bindings);
   const [dirty, setDirty] = useState(false);
   const { run, error, busy } = useRunner();
+  // Liens modifiés non enregistrés : la sortie de l'écran (autre rubrique, « Méthodes »…) demande confirmation (garde commune, UI-02).
+  useDirtyGuard(dirty && editable);
   useEffect(() => {
     setBindings(version.bindings);
     setDirty(false);
@@ -183,6 +189,18 @@ function BindingsEditor({ version, catalog, issues, editable, onSaved }: { versi
     );
   };
 
+  /** Contrôle du champ du document auquel l'emplacement est relié (affichage seulement : il se règle dans Méthodes). */
+  const fieldLine = (slot: string) => {
+    const b = bindings.find((x) => x.slot === slot);
+    const key = b?.kind === 'scalar' ? /^doc\.fields\.(.+)$/.exec(b.source)?.[1] : undefined;
+    const def = key ? docFields.find((f) => f.key === key) : undefined;
+    return def ? (
+      <p className="small muted" data-field-control={def.key}>
+        {controlSummary(describeField(def))}
+      </p>
+    ) : null;
+  };
+
   const generalIssues = issues.filter((i) => i.slot === null || !version.slots.some((s) => s.slot === i.slot));
   return (
     <section className="documents-block" aria-labelledby={`documents-bindings-${version.id}`}>
@@ -202,9 +220,12 @@ function BindingsEditor({ version, catalog, issues, editable, onSaved }: { versi
                 {s.occurrences > 1 && <span className="muted small">{s.occurrences} occurrences</span>}
               </div>
               {s.kind === 'scalar' ? (
-                <FormField label={`Donnée pour « ${s.slot} »`} htmlFor={`documents-bind-${s.slot}`}>
-                  {scalarSelect(s)}
-                </FormField>
+                <>
+                  <FormField label={`Donnée pour « ${s.slot} »`} htmlFor={`documents-bind-${s.slot}`}>
+                    {scalarSelect(s)}
+                  </FormField>
+                  {fieldLine(s.slot)}
+                </>
               ) : (
                 listEditor(s)
               )}
@@ -602,7 +623,8 @@ export function TemplateView({ templateId, onCopied }: { templateId: string; onC
       )}
       {catalog.error && <ErrorBanner error={catalog.error} />}
       {t.methodKey &&
-        (catalog.data ? <BindingsEditor version={version} catalog={catalog.data} issues={v?.issues ?? []} editable={editable} onSaved={() => validation.reload()} /> : <Spinner />)}
+        (catalog.data ? <BindingsEditor t={t} version={version} catalog={catalog.data} issues={v?.issues ?? []} editable={editable} onSaved={() => validation.reload()} /> : <Spinner />)}
+      <FieldControlsPanel t={t} version={version} draftMethodVersion={catalog.data?.methodVersion} />
 
       <section className="documents-block" aria-labelledby="documents-validation-title">
         <h3 id="documents-validation-title">Validation</h3>
