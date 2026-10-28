@@ -14,6 +14,7 @@ import { Button } from '../../components/ui';
 import { FormulaEditor } from './ExpressionEditor';
 import { FIELD_TYPE_LABELS } from './labels';
 import { fid } from './paths';
+import { MOTS } from './mots-methodes';
 
 function numberOrUndefined(text: string): number | undefined {
   if (text.trim() === '') return undefined;
@@ -42,7 +43,7 @@ function OptionsEditor({ field, onChange, idBase }: { field: FieldDef; onChange:
               maxLength={120}
               onChange={(e) => onChange({ ...field, options: options.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)) })}
             />
-            <code className="studio-key" title="Clé technique">{o.key}</code>
+            <code className="studio-key" title={MOTS.shortName}>{o.key}</code>
             <Button size="sm" variant="ghost" aria-label={`Monter l’option ${o.label}`} disabled={i === 0} onClick={() => onChange({ ...field, options: move(options, i, -1) })}>
               ↑
             </Button>
@@ -98,7 +99,7 @@ function FieldCard({
     <fieldset className="studio-card" id={fid(...base)}>
       <legend>Champ {field.label || '(sans libellé)'}</legend>
       <div className="studio-card-actions">
-        <code className="studio-key" title="Clé technique, stable">{field.key}</code>
+        <code className="studio-key" title={MOTS.shortNameStable}>{field.key}</code>
         <Button size="sm" variant="ghost" aria-label={`Monter le champ ${field.label}`} disabled={index === 0} onClick={() => onMove(-1)}>
           ↑
         </Button>

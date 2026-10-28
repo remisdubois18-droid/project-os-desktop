@@ -68,7 +68,7 @@ interface NodeProps {
   expr: Expression;
   onChange: (e: Expression) => void;
   ctx: ExpressionContext;
-  /** Nom lisible de l'emplacement (« Formule », « Formule › opérande 2 »), utilisé dans les libellés. */
+  /** Nom lisible de l'emplacement (« Formule », « Formule › valeur 2 »), utilisé dans les libellés. */
   name: string;
   /** Chemin relatif dans la formule (même notation que les diagnostics). */
   path: string;
@@ -132,17 +132,17 @@ function ExpressionNode({ expr, onChange, ctx, name, path, expected, issues, idB
             <ol className="studio-expr-args">
               {expr.args.map((a, i) => (
                 <li key={i}>
-                  {child(a, `args[${i}]`, `opérande ${i + 1}`, argKind, (next) => onChange({ ...expr, args: expr.args.map((x, j) => (j === i ? next : x)) }))}
+                  {child(a, `args[${i}]`, `valeur ${i + 1}`, argKind, (next) => onChange({ ...expr, args: expr.args.map((x, j) => (j === i ? next : x)) }))}
                   {expr.args.length > 1 && (
-                    <Button size="sm" variant="danger" aria-label={`Retirer l’opérande ${i + 1} — ${name}`} onClick={() => onChange({ ...expr, args: expr.args.filter((_, j) => j !== i) })}>
-                      Retirer l’opérande {i + 1}
+                    <Button size="sm" variant="danger" aria-label={`Retirer la valeur ${i + 1} — ${name}`} onClick={() => onChange({ ...expr, args: expr.args.filter((_, j) => j !== i) })}>
+                      Retirer la valeur {i + 1}
                     </Button>
                   )}
                 </li>
               ))}
             </ol>
-            <Button size="sm" aria-label={`Ajouter un opérande — ${name}`} onClick={() => onChange({ ...expr, args: [...expr.args, defaultOperand(argKind, ctx, expr.args.length)] })}>
-              Ajouter un opérande
+            <Button size="sm" aria-label={`Ajouter une valeur — ${name}`} onClick={() => onChange({ ...expr, args: [...expr.args, defaultOperand(argKind, ctx, expr.args.length)] })}>
+              Ajouter une valeur
             </Button>
           </>
         );

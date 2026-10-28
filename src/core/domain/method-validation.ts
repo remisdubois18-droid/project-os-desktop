@@ -156,7 +156,7 @@ function expressionConditions(e: Expression): Condition[] {
 /** La condition « objets liés » n'est évaluée qu'à la transition d'un objet existant : ailleurs elle échouerait toujours. */
 function forbidLinked(conds: Condition[], where: string, path: string, issues: Issue[]) {
   if (conds.some((c) => linkedIn(c).length > 0)) {
-    issues.push({ path, message: `La condition sur les objets liés ne peut pas servir dans ${where} : elle n’est évaluable que dans les conditions d’une transition.` });
+    issues.push({ path, message: `La condition sur les éléments liés ne peut pas servir dans ${where} : elle n’est évaluable que dans les conditions d’une transition.` });
   }
 }
 
@@ -164,25 +164,25 @@ function forbidLinked(conds: Condition[], where: string, path: string, issues: I
 function checkLinked(c: LinkedCondition, def: MethodDefinition, path: string, issues: Issue[]) {
   const type = def.objectTypes.find((t) => t.key === c.typeKey);
   if (!type) {
-    issues.push({ path, message: `La condition sur les objets liés cite un type inconnu : ${c.typeKey}.` });
+    issues.push({ path, message: `La condition sur les éléments liés cite un type inconnu : ${c.typeKey}.` });
     return;
   }
   if ('reference' in c.via) {
     const key = c.via.reference;
     const f = type.fields.find((x) => x.key === key);
-    if (!f) issues.push({ path, message: `La condition sur les objets liés cite un champ absent du type « ${type.label} » : ${key}.` });
-    else if (f.type !== 'reference') issues.push({ path, message: `La condition sur les objets liés exige un champ de type référence : « ${f.label} » n’en est pas un.` });
+    if (!f) issues.push({ path, message: `La condition sur les éléments liés cite un champ absent du type « ${type.label} » : ${key}.` });
+    else if (f.type !== 'reference') issues.push({ path, message: `La condition sur les éléments liés exige un champ de type référence : « ${f.label} » n’en est pas un.` });
   }
   const workflow = def.workflows.find((w) => w.key === type.workflow);
   if (c.states?.length) {
-    if (!workflow) issues.push({ path, message: `La condition sur les objets liés cite des états, mais le type « ${type.label} » n’a pas de workflow.` });
-    else for (const k of c.states) if (!workflow.states.some((s) => s.key === k)) issues.push({ path, message: `La condition sur les objets liés cite un état inconnu du type « ${type.label} » : ${k}.` });
+    if (!workflow) issues.push({ path, message: `La condition sur les éléments liés cite des états, mais le type « ${type.label} » n’a pas d’étapes.` });
+    else for (const k of c.states) if (!workflow.states.some((s) => s.key === k)) issues.push({ path, message: `La condition sur les éléments liés cite un état inconnu du type « ${type.label} » : ${k}.` });
   }
   if (c.require === 'filled' && !['title', 'state', 'category'].includes(c.field) && !type.fields.some((x) => x.key === c.field)) {
-    issues.push({ path, message: `La condition sur les objets liés cite un champ absent du type « ${type.label} » : ${c.field}.` });
+    issues.push({ path, message: `La condition sur les éléments liés cite un champ absent du type « ${type.label} » : ${c.field}.` });
   }
   if (c.require === 'min' && !(Number.isInteger(c.count) && c.count >= 1)) {
-    issues.push({ path, message: 'La condition sur les objets liés doit demander au moins 1 objet.' });
+    issues.push({ path, message: 'La condition sur les éléments liés doit demander au moins 1 élément.' });
   }
 }
 
@@ -223,7 +223,7 @@ function checkType(t: ObjectTypeDef, i: number, def: MethodDefinition, typeKeys:
   const p = `objectTypes[${i}]`;
   checkFields(t.fields, `${p}.fields`, typeKeys, issues);
   if (t.workflow && !def.workflows.some((w) => w.key === t.workflow)) {
-    issues.push({ path: `${p}.workflow`, message: `Workflow inconnu pour « ${t.label} » : ${t.workflow}.` });
+    issues.push({ path: `${p}.workflow`, message: `Étapes inconnues pour « ${t.label} » : ${t.workflow}.` });
   }
   for (const [role, fieldKey] of Object.entries(t.roles ?? {})) {
     if (!fieldKey) continue;
@@ -234,7 +234,7 @@ function checkType(t: ObjectTypeDef, i: number, def: MethodDefinition, typeKeys:
     }
   }
   for (const d of new Set(t.traits.filter((x, j) => t.traits.indexOf(x) !== j))) {
-    issues.push({ path: `${p}.traits`, message: `Trait en double : ${d}.` });
+    issues.push({ path: `${p}.traits`, message: `Usage en double : ${d}.` });
   }
   if (t.form) checkFormLayout(t.form, t.fields, `${p}.form`, issues);
   const rules = t.rules ?? [];
@@ -254,7 +254,7 @@ function crossCheck(def: MethodDefinition, options: ValidationOptions): Issue[] 
 
   for (const d of duplicates(def.objectTypes.map((t) => t.key))) issues.push({ path: 'objectTypes', message: `Type en double : ${d}.` });
   for (const d of duplicates(def.objectTypes.map((t) => t.refPrefix))) issues.push({ path: 'objectTypes', message: `Préfixe de référence en double : ${d}.` });
-  for (const d of duplicates(def.workflows.map((w) => w.key))) issues.push({ path: 'workflows', message: `Workflow en double : ${d}.` });
+  for (const d of duplicates(def.workflows.map((w) => w.key))) issues.push({ path: 'workflows', message: `Étapes en double : ${d}.` });
   for (const d of duplicates(def.phases.map((x) => x.key))) issues.push({ path: 'phases', message: `Phase en double : ${d}.` });
   // Rôles de projet (ADR-R7, chantier R) : contrôles additifs, sans effet sur une méthode qui n'en déclare pas.
   const projectRoles = def.projectRoles ?? [];
@@ -295,7 +295,7 @@ function crossCheck(def: MethodDefinition, options: ValidationOptions): Issue[] 
       for (const d of duplicates(t.typeKeys ?? [])) issues.push({ path: `${tp}.typeKeys`, message: `Type cité deux fois : ${d}.` });
       for (const k of t.typeKeys ?? []) {
         if (!typeKeys.has(k)) issues.push({ path: `${tp}.typeKeys`, message: `La transition cite un type inconnu : ${k}.` });
-        else if (!users.some((u) => u.key === k)) issues.push({ path: `${tp}.typeKeys`, message: `La transition cite le type « ${k} », qui n’utilise pas ce workflow.` });
+        else if (!users.some((u) => u.key === k)) issues.push({ path: `${tp}.typeKeys`, message: `La transition cite le type « ${k} », qui n’utilise pas ces étapes.` });
       }
       const scope = t.typeKeys ? users.filter((u) => t.typeKeys!.includes(u.key)) : users;
       const knownFields = new Set(['title', 'state', 'category', ...scope.flatMap((u) => u.fields.map((f) => f.key))]);
