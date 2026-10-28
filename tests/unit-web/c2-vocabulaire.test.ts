@@ -23,6 +23,7 @@ const { NoticeStepView } = await import('../../src/renderer/features/recordings/
 const model = await import('../../src/renderer/features/recordings/transcription-model');
 const { progressView } = await import('../../src/renderer/features/recordings/transcription-progress');
 const text = await import('../../src/renderer/features/recordings/transcription-text');
+const { MeasureView } = await import('../../src/renderer/features/recordings/MeasurePanel');
 
 export const FORBIDDEN: [string, RegExp][] = [
   ['sherpa', /sherpa/i],
@@ -90,6 +91,10 @@ function samples(): string[] {
   const preview = { fingerprint: 'f', config: { destination: 'api.exemple.fr', label: 'Service' }, dataSent: ['le fichier audio'], recordingConsent: { inForce: true } };
   out.push(renderToStaticMarkup(h(TranscribeView, props({ choiceId: 's', online: { preview, checked: false } }))));
   for (const kind of [...Object.keys(text.FAILURES)]) out.push(renderToStaticMarkup(h(FailureBox, { failure: { kind, ...text.failureText(kind), technical: 'sherpa-onnx WAV processus' } })));
+  const mrow = { at: '2026-10-28T09:57', engine: 'poste', audioSeconds: 600, decodeSeconds: 4, engineSeconds: 240, totalSeconds: 250, ratio: 0.4, passages: 42, characters: 5321, outcome: 'ok', errorKind: null };
+  for (const outcome of ['ok', 'vide', 'annulée', 'échec', 'délai', 'trop long']) {
+    out.push(renderToStaticMarkup(h(MeasureView, { measures: { enabled: true, rows: [{ ...mrow, outcome, errorKind: outcome === 'ok' ? null : 'crashed' }], medianRatio: 0.4, station: { system: 'x', cores: 1, memoryMb: 1 } }, canSet: false, busy: false, copied: 'Résumé copié', error: null, onToggle: noop, onCopy: noop, onClear: noop } as never)));
+  }
   out.push(renderToStaticMarkup(h(NoticeStepView, { notice: null, consentInForce: false, informed: false, canSetNotice: false, onInformed: noop, form: null })));
   out.push(renderToStaticMarkup(h(NoticeStepView, { notice: { ...DEFAULT_NOTICE, purpose: 'a', controller: 'b', contact: 'c' }, consentInForce: false, informed: false, canSetNotice: true, onInformed: noop, form: null })));
   return out;

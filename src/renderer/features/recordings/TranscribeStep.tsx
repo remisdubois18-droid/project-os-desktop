@@ -200,7 +200,7 @@ export function TranscribeView(p: TranscribeViewProps) {
               <Button size="sm" variant="danger" onClick={p.onConfirmCancel}>
                 {CANCEL_CONFIRM.yes}
               </Button>
-              <Button size="sm" onClick={p.onKeepGoing}>
+              <Button size="sm" autoFocus onClick={p.onKeepGoing}>
                 {CANCEL_CONFIRM.no}
               </Button>
             </div>

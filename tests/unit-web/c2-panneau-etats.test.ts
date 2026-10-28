@@ -23,6 +23,7 @@ const { TranscriptPanel } = await import('../../src/renderer/features/recordings
 const model = await import('../../src/renderer/features/recordings/transcription-model');
 const { progressView, formatElapsed } = await import('../../src/renderer/features/recordings/transcription-progress');
 const text = await import('../../src/renderer/features/recordings/transcription-text');
+const { MeasureView, MEASURE_SENTENCE } = await import('../../src/renderer/features/recordings/MeasurePanel');
 
 type Props = Parameters<typeof TranscribeView>[0];
 const noop = () => undefined;
@@ -369,5 +370,36 @@ describe('C2 — chaîne du moteur du poste', () => {
     }) as unknown as import('../../src/renderer/features/recordings/transcription-model').CallFn;
     const r = await model.transcribeOnPoste({ call, decode: async () => wav as never, isCancelled: () => false, setStage: () => undefined, onDuration: () => undefined }, { recordingId: 'r1', language: 'fr', engine: state('ready') });
     expect(r.kind).toBe('cancelled');
+  });
+});
+
+describe('C2 — bloc « Mesure (facultatif) »', () => {
+  const station = { system: 'linux 6.1', cores: 4, memoryMb: 16000 };
+  const row = (over: object = {}) => ({ at: '2026-10-28T09:57', engine: 'poste', audioSeconds: 600, decodeSeconds: 4, engineSeconds: 240, totalSeconds: 250, ratio: 0.4, passages: 42, characters: 5321, outcome: 'ok', errorKind: null, ...over });
+  const render = (over: object = {}) =>
+    renderToStaticMarkup(h(MeasureView, { measures: { enabled: false, rows: [], medianRatio: null, station }, canSet: true, busy: false, copied: null, error: null, onToggle: noop, onCopy: noop, onClear: noop, ...over } as never));
+  it('replié, désactivé par défaut : la phrase de garantie, la case, aucune mesure', () => {
+    const html = render();
+    expect(html).toMatch(/<details[^>]*data-measure="off"[^>]*>\s*<summary>Mesure \(facultatif\)<\/summary>/);
+    expect(html).not.toMatch(/<details[^>]*open/);
+    expect(html).toContain(MEASURE_SENTENCE);
+    expect(html).toContain('Garde, sur ce poste seulement, la durée et les erreurs de chaque transcription : jamais le texte, ni le son, ni le nom d’un fichier. Rien n’est envoyé.');
+    expect(html).toContain('Aucune mesure pour l’instant.');
+    expect(html).toMatch(/<button[^>]*disabled[^>]*>Copier le résumé/);
+  });
+  it('tableau en français : rapport lisible, résultat, copie et effacement ; compte sans droit : phrase', () => {
+    const rows = [row(), row({ outcome: 'échec', errorKind: 'crashed', ratio: null }), row({ ratio: 1.5 })];
+    const html = render({ measures: { enabled: true, rows, medianRatio: 0.4, station } });
+    expect(html).toContain('data-measure="on"');
+    expect(html).toContain('2,5 fois plus vite que le son');
+    expect(html).toContain('1,5 fois plus lent que le son');
+    expect(html).toContain('Sur ce poste');
+    expect(html).toContain('Réussie');
+    expect(html).toContain('Échec');
+    expect(html).toContain('Vitesse médiane : 2,5 fois plus vite que le son');
+    expect(html).toContain('Copier le résumé');
+    expect(html).toContain('Effacer les mesures');
+    expect(html).not.toContain('crashed</td>');
+    expect(render({ canSet: false })).toContain('Demandez à un responsable pour activer la mesure.');
   });
 });

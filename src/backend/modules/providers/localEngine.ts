@@ -33,6 +33,18 @@ export interface LocalSttHooks {
   onCancelable?: ((cancel: () => void) => void) | null;
 }
 
+/**
+ * Chemins retirés d'un message du moteur (il peut recopier un chemin avec le nom de l'utilisateur) : remplacés par « … ».
+ * Le message gardé dans une erreur, une trace ou le Journal n'en contient plus ; le dossier du moteur reste lisible dans
+ * `engineReadiness` (détail technique de l'état du moteur, pas une trace).
+ */
+export function scrubPaths(text: string): string {
+  return text
+    .replace(/[A-Za-z]:[\\/][^\s"'<>|;,)]*/g, '…')
+    .replace(/\\\\[^\s"'<>|;,)]+/g, '…')
+    .replace(/(^|[\s("'])\/(?:[^\s"'<>|;,)/]+\/)*[^\s"'<>|;,)/]*/g, '$1…');
+}
+
 export class LocalSttError extends Error {
   constructor(
     readonly kind: string,
@@ -150,7 +162,7 @@ function spawnWorker(job: Record<string, unknown>, timeoutMs: number, hooks: Loc
     child.on('error', (e) => {
       clearTimeout(timer);
       process.removeListener('exit', killOnExit);
-      reject(new LocalSttError('spawn_failed', `Le moteur de transcription n’a pas pu démarrer : ${e.message}`));
+      reject(new LocalSttError('spawn_failed', scrubPaths(`Le moteur de transcription n’a pas pu démarrer : ${e.message}`)));
     });
     child.on('exit', (code) => {
       clearTimeout(timer);
@@ -159,8 +171,8 @@ function spawnWorker(job: Record<string, unknown>, timeoutMs: number, hooks: Loc
       else if (lastLine && lastLine.ok === true) resolve({ line: lastLine, child });
       else if (lastLine && lastLine.ok === false) {
         const err = lastLine.error as { kind?: string; message?: string } | undefined;
-        reject(new LocalSttError(err?.kind ?? 'failed', err?.message ?? 'Transcription locale échouée.'));
-      } else reject(new LocalSttError('crashed', `Le moteur de transcription s’est arrêté sans résultat (code ${code}). ${stderr.join('').slice(-400)}`.trim()));
+        reject(new LocalSttError(err?.kind ?? 'failed', scrubPaths(err?.message ?? 'Transcription locale échouée.')));
+      } else reject(new LocalSttError('crashed', scrubPaths(`Le moteur de transcription s’est arrêté sans résultat (code ${code}). ${stderr.join('').slice(-400)}`.trim())));
     });
   });
 }

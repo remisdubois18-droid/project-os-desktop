@@ -9,10 +9,11 @@ import { RECORDING_AUDIO_TYPES, RECORDING_MAX_BYTES } from '../../../core/contra
 import { DEFAULT_NOTICE } from '../../../core/recordings/notice-default';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { permissionFor } from '../../components/permissions';
+import { callIfAllowed, permissionFor } from '../../components/permissions';
 import { Button, ErrorBanner, Spinner } from '../../components/ui';
 import type { MeetingPanelContext } from '../types';
 import { EngineStatusView } from './EngineStatus';
+import { MeasurePanel } from './MeasurePanel';
 import { MeetingRecordingPanel } from './MeetingRecordingPanel';
 import { NoticeStepView } from './NoticeStep';
 import { NoticeForm, RecordingCard } from './RecordingsPage';
@@ -26,15 +27,8 @@ export function TranscriptionPanel({ ctx }: { ctx: MeetingPanelContext }) {
   const { meetingId } = ctx;
   const projectId = ctx.project.project.id;
   const state = useQuery(() => meetingRecordingRead(meetingId, projectId), [meetingId], (n) => n.some((x) => x.entityKind.startsWith('recording')));
-  const engineQ = useQuery(async () => {
-    if ((await permissionFor('providers.localEngine')) === 'no') return null;
-    try {
-      return await call('providers.localEngine');
-    } catch (e) {
-      if (toApiError(e).code === 'FORBIDDEN') return null;
-      throw e;
-    }
-  }, [], (n) => n.some((x) => x.entityKind.startsWith('provider')));
+  // Lecture seule, sans refus inscrit : `callIfAllowed` s'abstient quand le droit n'est pas acquis (`null` : état illisible pour ce compte).
+  const engineQ = useQuery(() => callIfAllowed('providers.localEngine', {}), [], (n) => n.some((x) => x.entityKind.startsWith('provider')));
   const rightsQ = useQuery(async () => ({
     prepare: (await permissionFor('providers.create')) === 'yes' && (await permissionFor('providers.enable')) === 'yes',
     notice: (await permissionFor('recordings.setNotice')) === 'yes',
@@ -133,6 +127,7 @@ export function TranscriptionPanel({ ctx }: { ctx: MeetingPanelContext }) {
           </ul>
         )}
       </div>
+      <MeasurePanel projectId={projectId} />
     </section>
   );
 }
