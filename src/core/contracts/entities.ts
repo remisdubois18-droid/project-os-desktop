@@ -304,6 +304,11 @@ export interface Item {
   updatedBy: string;
   rev: number;
   deletedAt: Timestamp | null;
+  /**
+   * Rang d'ordre manuel des cartes d'un projet (D1A) : clé en chaîne, comparée octet à octet (`src/core/domain/rank.ts`).
+   * Absent ou vide : sans rang (copie partielle, ligne ancienne), rangé après les cartes à rang.
+   */
+  rank?: string;
   /** Rendu d'une copie partielle (voir `Project.copy`) — jamais une ligne réelle. */
   copy?: true;
 }

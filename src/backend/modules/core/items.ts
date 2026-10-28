@@ -17,6 +17,7 @@ import { checkTransition, transitionOptions } from '../../../core/domain/workflo
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import { notFound, requireRev } from './errors';
+import { rankForNewItem } from '../../../core/domain/rank';
 
 interface ItemRow {
   id: string;
@@ -35,6 +36,8 @@ interface ItemRow {
   rev: number;
   deleted_at: string | null;
   phase: string | null;
+  /** Rang d'ordre manuel (D1A) ; vide : sans rang. */
+  rank: string;
 }
 
 export function toItem(r: ItemRow): Item {
@@ -63,6 +66,7 @@ export function toItem(r: ItemRow): Item {
     updatedBy: r.updated_by,
     rev: Number(r.rev),
     deletedAt: r.deleted_at,
+    ...(r.rank ? { rank: r.rank } : {}),
   };
 }
 
@@ -230,8 +234,8 @@ export class ItemService {
       const who = this.s.actor.name;
       const origin: Provenance = params.origin ?? { kind: 'manual' };
       this.s.db.run(
-        `INSERT INTO items (id, project_id, type_key, ref, seq, title, state, fields, phase, origin, created_at, created_by, updated_at, updated_by, rev)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+        `INSERT INTO items (id, project_id, type_key, ref, seq, title, state, fields, phase, origin, created_at, created_by, updated_at, updated_by, rev, rank)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
         id,
         project.id,
         type.key,
@@ -246,6 +250,8 @@ export class ItemService {
         who,
         now,
         who,
+        // Rang de création : instant de l'opération (celui de l'origine au rejeu) + numéro de séquence, jamais calculé sur l'état du poste.
+        rankForNewItem(Date.parse(now), seq),
       );
       this.s.record({
         projectId: project.id,
