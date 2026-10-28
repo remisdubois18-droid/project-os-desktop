@@ -79,6 +79,7 @@ const MODULE_KIND_LABELS: Record<string, string> = {
   recording_share_authorization: 'Autorisation de partage',
   recording_share_gap: 'Écart avec le point',
   element_pack: 'Pack d’éléments',
+  board: 'Tableau',
 };
 export function actionLabel(ev: HistoryEvent): string {
   // Libellé propre au genre d'élément d'abord (partage des transcriptions, demande M-17).

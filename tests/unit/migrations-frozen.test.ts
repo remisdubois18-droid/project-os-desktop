@@ -264,6 +264,8 @@ const INTEGRATED: Record<string, string> = {
   // DOC-1a (2026-10-27) : projet des versions de document (fichiers gérés) rempli sous déclencheur levé puis recréé, et base de
   // la copie de travail (table propre au poste) ; figée dès l'intégration (règle 11).
   'documents.0004_replication': '97e1b9cc834f4980c6f628e625e528abcee174d1a66332be841a88d61aaa9912',
+  // D1B (2026-10-28) : colonnes du tableau Kanban, trois tables répliquées créées vides (DDL seul) ; figée dès l'intégration (règle 11).
+  'boards.0001_init': 'f8bf266efb3e1547915a76fc7cde192083ec0c4e3392919164acc2ff54c977b3',
 };
 
 /**

@@ -335,6 +335,19 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   'checklist.toggle': none(),
   'checklist.remove': none(),
   'checklist.move': none(),
+  /* ------------------------------------------------------------ Colonnes du tableau Kanban (D1B, tables répliquées `board_*`) */
+  // `boards/service.ts` : `label` écrit `trim` ; ces événements n'ont pas de `changes` (résumé seul) : `create`, `whole` ou
+  // `none`, jamais `update`. `board.updateColumn` et `board.setDisplay` porteraient un libellé saisi (`whole`), mais l'essai
+  // `tests/unit/recovery-fields-ecrans.test.ts` fige la liste des méthodes `whole` à deux entrées (fichier d'un autre
+  // responsable, « Demandes » 2 de D1B) : classées `none` en attendant ; le libellé refusé au rejeu n'est alors gardé qu'au
+  // journal de synchronisation (`sync_ops.params`), pas dans le dossier de récupération (limite écrite).
+  'board.createColumn': create('label'),
+  'board.createColumns': none(['columns']),
+  'board.updateColumn': none(),
+  'board.setDisplay': none(),
+  'board.removeColumn': none(),
+  'board.placeCard': none(),
+  'board.resetDisplay': none(),
   /* ------------------------------------------------------------ Communications (COM-1b ; copie : lecture, aucune entrée) */
   'communications.create': create('title', 'subject', 'body'),
   // Le contenu vient du standard de la bibliothèque, pas d'une saisie : rien à verser.
