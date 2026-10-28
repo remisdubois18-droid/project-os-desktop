@@ -386,8 +386,8 @@ export function DocumentView({ documentId, ctx }: { documentId: string; ctx: Pro
                       <Button size="sm" disabled={busy || !v.intact} onClick={() => void open(v.id)} aria-label={`Consulter la version ${v.version}`}>
                         Consulter
                       </Button>
-                      <Button size="sm" disabled={v.id === version?.id} onClick={() => setSelectedVersion(v.id)} aria-label={`Comparer la version ${v.version}`}>
-                        Comparer
+                      <Button size="sm" disabled={v.id === version?.id} onClick={() => setSelectedVersion(v.id)} aria-label={`Voir les écarts avec les données (version ${v.version})`}>
+                        Voir les écarts avec les données
                       </Button>
                       {v.intact && <PreviewFileAction documentId={documentId} versionId={v.id} version={v.version} />}
                       {v.intact && <ExportOfficeAction documentId={documentId} versionId={v.id} version={v.version} fileName={v.fileName} title={d.item.title} runner={runner} />}
