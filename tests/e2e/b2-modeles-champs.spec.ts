@@ -1,10 +1,12 @@
 /**
  * B2-MODELES-CHAMPS — parcours réels dans l'application assemblée (UC-23, UC-24, UC-25).
- * Étape 1 : le formulaire des champs du document à la génération.
+ * Étape 1 : le formulaire des champs du document à la génération. Étape 5 : le fichier d'un modèle.
  */
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
+import { writeDocx } from '../fixtures/documents/docx-builder';
 import { CHAMPS_BINDINGS, champsMethod, NOTE_METHOD_KEY, writeChampsDocx } from '../fixtures/modeles-champs/method';
 import { launch, sandbox, shot } from './app';
 
@@ -74,4 +76,68 @@ test('génération : un seul formulaire pour les champs du document, refus au cl
   const notes = items.filter((i) => i.typeKey === 'note');
   expect(notes).toHaveLength(1);
   expect(notes[0]!.fields).toMatchObject({ nature: 'decision', confidentiel: false, echeance: '2026-12-01' });
+});
+
+const stubOpenDialog = (app: ElectronApplication, path: string) =>
+  app.evaluate(({ dialog }, p) => {
+    (dialog as unknown as Record<string, unknown>).showOpenDialog = async () => ({ canceled: false, filePaths: [p] });
+  }, path);
+const stubSaveDialog = (app: ElectronApplication, path: string) =>
+  app.evaluate(({ dialog }, p) => {
+    (dialog as unknown as Record<string, unknown>).showSaveDialog = async () => ({ canceled: false, filePath: p });
+  }, path);
+
+test('le fichier d’un modèle : récupérer, renommer, remplacer le fichier d’un brouillon', async () => {
+  const s = sandbox();
+  const { app, page } = await launch(s);
+  await page.getByLabel('Nom de l’espace').fill('Espace fichiers');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace fichiers'));
+  await page.getByLabel('Votre nom').fill('Camille Test');
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace fichiers');
+  await api(page, 'methods.importDefinition', { definition: champsMethod() });
+  const source = writeChampsDocx(join(s.root, 'Note champs.docx'));
+  const tpl = await api<{ versions: { id: string }[] }>(page, 'documents.importTemplate', { sourcePath: source, name: 'Note à corriger', description: 'Ma note', methodKey: NOTE_METHOD_KEY, typeKey: 'note' });
+  await api(page, 'documents.setBindings', { versionId: tpl.versions[0]!.id, bindings: CHAMPS_BINDINGS });
+
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  await nav.getByRole('button', { name: 'Modèles de documents', exact: true }).click();
+  await page.getByRole('button', { name: /Note à corriger/ }).first().click();
+  const view = page.locator('.documents-template[data-template="Note à corriger"]');
+  await expect(view).toBeVisible();
+  await expect(view.getByText('Pour modifier ce fichier, récupérez-en une copie : l’enregistrer ici le rendrait inutilisable.')).toBeVisible();
+
+  // Récupérer le fichier : copie exacte hors de l'espace.
+  const recovered = join(s.root, 'Récupéré.docx');
+  await stubSaveDialog(app, recovered);
+  await view.getByRole('button', { name: 'Récupérer le fichier de la version 1' }).click();
+  await expect.poll(() => existsSync(recovered)).toBe(true);
+  expect(readFileSync(recovered)).toEqual(readFileSync(source));
+  await shot(page, 'b2-fichier-versions');
+
+  // Renommer.
+  await view.getByRole('button', { name: 'Renommer…' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Nom du modèle').fill('Note de cadrage');
+  await shot(page, 'b2-fichier-renommer');
+  await dialog.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator('.documents-template[data-template="Note de cadrage"]')).toBeVisible();
+
+  // Remplacer le fichier du brouillon : un fichier corrigé avec un nouvel emplacement ; les liens des champs conservés sont repris.
+  const fixed = writeDocx(join(s.root, 'Corrigé.docx'), '<w:p><w:r><w:t>{{projet}} {{nature}} {{echeance}} {{ajout}}</w:t></w:r></w:p>', 'x');
+  await stubOpenDialog(app, fixed);
+  const after = page.locator('.documents-template[data-template="Note de cadrage"]');
+  await after.getByRole('button', { name: 'Remplacer le fichier…' }).click();
+  await dialog.getByRole('button', { name: 'Parcourir…' }).click();
+  await expect(dialog.locator('[data-replace-path]')).toHaveText(fixed);
+  await shot(page, 'b2-fichier-remplacer');
+  await dialog.getByRole('button', { name: 'Remplacer le fichier' }).click();
+  await expect(dialog).toBeHidden();
+  const list = await api<{ id: string; name: string; draftVersion: number | null }[]>(page, 'documents.listTemplates', {});
+  expect(list).toHaveLength(1);
+  expect(list[0]).toMatchObject({ name: 'Note de cadrage', draftVersion: 1 });
+  const fresh = page.locator('.documents-template[data-template="Note de cadrage"]');
+  await expect(fresh.getByLabel('Donnée pour « nature »')).toHaveValue('doc.fields.nature');
+  await expect(fresh.getByLabel('Donnée pour « echeance »')).toHaveValue('doc.fields.echeance');
 });
