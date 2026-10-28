@@ -12,6 +12,7 @@ import { describe, expect, it } from 'vitest';
 import type { Db } from '../../src/backend/db/sqlite';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import { upgradeStationRangesForRealign } from '../../src/backend/modules/sync/station';
+import { encodeStartRank } from '../../src/backend/modules/core/migrations';
 
 /** SQL exécuté par une migration (texte seul, espaces normalisés ; les paramètres ne comptent pas). */
 function recordedSql(up: (db: Db) => void): string {
@@ -252,6 +253,8 @@ const INTEGRATED: Record<string, string> = {
   'sync.0016_recovery': '920d48eddf434473acce014947aba6eb0fd2a2a8bdc19918d589f1790894b998',
   // Moment C de la coordination (2026-10-25, 05:34Z) : stu-T4 (migration réservée par REP-20261025-POINT-0158 §3).
   'core.0011_method_derivation': '32ad2226eabffbe4ba252b3a6b380d4c6767d1ca52242b85548659713b34f526',
+  // D1A (2026-10-28) : colonne `items.rank` (ordre manuel des cartes), règle 11.
+  'core.0012_item_rank': '9ee25303b365136556b6ed72fcb7ad552277af290674987ddc60d673241820fd',
   // COM-1a (2026-10-25) : table des communications d'un projet, DDL seul (`project_id` nullable) ; figée dès l'intégration (règle 11).
   'communications.0001_init': '96384e19d8a889c4e832b129a0e8af9b01ee8de3e36f0d171bee172f0c3dfee2',
   // P4a (2026-10-25) : correspondances d'import enregistrées par nom de colonne (table `import_mappings`, additive).
@@ -283,6 +286,8 @@ const INTEGRATED_READS: Record<string, string> = {
   'sync.0015_received_account': 'aabbafa8bce5993bca03d8a9766bc08ad791fca2e91dff27818e568cbadc8a53',
   // Moment C de la coordination (2026-10-25) : migrations intégrées non encore figées (règle 11), relevées par SD (demande 23).
   'sync.0016_recovery': 'f5f22dd11028431fa466f627ce89d33d14d531ec5c2c60704ec35d1dc1fc9685',
+  // D1A (2026-10-28) : lit les éléments (projet, séquence, type, identifiant) avant d'écrire leur rang.
+  'core.0012_item_rank': 'ae3a8207ef893d8de7e374b6dd417f027b774d05a8e2c7b7e0878fd1189fbfa5',
 };
 
 /**
@@ -311,6 +316,8 @@ const INTEGRATED_SOURCES: Record<string, string> = {
   'access.0004_manager': '306c933c0f0a1f20fc468e697973cec82950c255a255be74fc8d8ab8e136fed3',
   // P4a (2026-10-25) : table des correspondances d'import enregistrées.
   'imports.0002_saved_mappings': '3983d68d4d2f69379dc97da8bc6f9993b1c7e18165671a6361aff3c81f529ec4',
+  // D1A (2026-10-28) : remplissage du rang, boucle sur les lignes lues.
+  'core.0012_item_rank': 'f18a19e5c19f01e0bd9a4465aaef4a111bb13c2c16c3942fbaaf60e9c49f6691',
 };
 
 /**
@@ -323,6 +330,8 @@ const INTEGRATED_HELPERS: Record<string, { fn: () => string; hash: string }> = {
     fn: () => upgradeStationRangesForRealign.toString(),
     hash: '0ff7f9fff4e9609e4a6706009e3cc755299d26f01eb3b9e2ef648f4ff063c244',
   },
+  // D1A : l'encodeur de la clé de départ porte la valeur écrite par `core.0012_item_rank`.
+  'core.0012_item_rank → encodeStartRank': { fn: () => encodeStartRank.toString(), hash: '8f36c1c8f34cf78e34a42a505eebc4f9bc8a2cb72ec2e19f708725796d39afd1' },
 };
 
 describe('migrations livrées figées', () => {
