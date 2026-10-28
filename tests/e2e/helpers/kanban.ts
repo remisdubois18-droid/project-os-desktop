@@ -326,3 +326,120 @@ export async function dragCardToPosition(page: Page, ref: string, spot: DropSpot
   }
   throw new Error(`${report} Chromium n'a pas lancé le glissement HTML5 de la carte, deux fois de suite.`);
 }
+
+/* ------------------------------------------------------------------------------------------ Colonnes libres (D1B) */
+
+/** Où lâcher la carte dans une colonne libre (`data-column-id`) : avant une carte, après une carte, ou en bas. */
+export type FreeSpot = { column: string } & ({ before: string } | { after: string } | { bottom: true });
+
+const freeSpotText = (spot: FreeSpot): string => `${'before' in spot ? `avant ${spot.before}` : 'after' in spot ? `après ${spot.after}` : 'en bas'} de la colonne libre ${spot.column}`;
+
+/** Même calcul que `spotLayout`, pour une colonne libre : elle se vise par `data-column-id`, jamais par `data-state`. */
+function freeSpotLayout(page: Page, ref: string, spot: FreeSpot): Promise<Layout> {
+  return page.evaluate(
+    ({ ref, spot, edge }) => {
+      const w = globalThis as unknown as Win;
+      const d = w.document;
+      const card = d.querySelector(`.kanban-card[data-item-ref="${ref}"]`);
+      const col = d.querySelector(`.kanban-col[data-column-id="${spot.column}"]`);
+      const board = col?.closest('.kanban') ?? null;
+      const win = { w: w.innerWidth, h: w.innerHeight };
+      if (!card || !col || !board) return { win, card: null, target: null };
+      const mid = (lo: number, hi: number) => (hi > lo ? (lo + hi) / 2 : null);
+      const reach = (el: El, x: number | null, y: number | null): Point | null => {
+        if (x === null || y === null) return null;
+        const hit = d.elementFromPoint(x, y);
+        return hit && el.contains(hit) ? { x: Math.round(x), y: Math.round(y) } : null;
+      };
+      const c = card.getBoundingClientRect();
+      const t = col.getBoundingClientRect();
+      const b = board.getBoundingClientRect();
+      const inset = board.scrollWidth > board.clientWidth ? Math.min(96, (b.right - b.left) / 4) + 4 : 0;
+      const cardX = mid(Math.max(c.left, b.left + inset), Math.min(c.right, b.right - inset, win.w - edge));
+      const cardY = mid(Math.max(c.top, edge), Math.min(c.bottom, win.h - edge));
+      const targetX = mid(Math.max(t.left, b.left + inset), Math.min(t.right, b.right - inset, win.w - edge));
+      const other = (r: string) => d.querySelector(`.kanban-col[data-column-id="${spot.column}"] .kanban-card[data-item-ref="${r}"]`);
+      let targetY: number | null = null;
+      if ('before' in spot) {
+        const o = other(spot.before);
+        if (o) targetY = o.getBoundingClientRect().top + 6;
+      } else if ('after' in spot) {
+        const o = other(spot.after);
+        if (o) targetY = o.getBoundingClientRect().bottom - 6;
+      } else {
+        const cards = Array.from((col as unknown as { querySelectorAll(s: string): El[] }).querySelectorAll('.kanban-card')).filter((e) => e.dataset.itemRef !== ref);
+        const last = cards[cards.length - 1];
+        if (!last) targetY = t.top + 60;
+        else {
+          const r = last.getBoundingClientRect();
+          targetY = r.bottom + 14 < t.bottom - 4 ? r.bottom + 14 : r.bottom - 6;
+        }
+      }
+      if (targetY !== null && (targetY < edge || targetY > win.h - edge)) targetY = null;
+      return { win, card: reach(card, cardX, cardY), target: reach(col, targetX, targetY) };
+    },
+    { ref, spot, edge: EDGE },
+  );
+}
+
+/**
+ * Glisse la carte `ref` à la souris jusqu'à une position précise d'une colonne **libre** (D1B). Même rigueur que
+ * `dragCardToPosition` (points calculés avant l'appui et vérifiés atteignables, rien ne défile pendant le glissement) ; le
+ * dépôt est reconnu par `data-column-id`. `onHold` s'exécute pendant le maintien (capture d'écran). Le test garde la charge de
+ * vérifier le résultat.
+ */
+export async function dragCardToFreeSpot(page: Page, ref: string, spot: FreeSpot, onHold?: () => Promise<void>): Promise<void> {
+  await page.locator(`.kanban-col[data-column-id="${spot.column}"]`).evaluate((el) => (el as unknown as { scrollIntoView(o: unknown): void }).scrollIntoView({ block: 'start' }));
+  await page.locator(`.kanban-card[data-item-ref="${ref}"]`).scrollIntoViewIfNeeded();
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    await page.evaluate(() => {
+      const w = globalThis as unknown as Win & { __posDndFree?: { dragstart: number; drops: string[] } };
+      if (w.__posDndFree) {
+        w.__posDndFree.dragstart = 0;
+        w.__posDndFree.drops = [];
+        return;
+      }
+      const seen = { dragstart: 0, drops: [] as string[] };
+      w.__posDndFree = seen;
+      w.document.addEventListener('dragstart', () => void seen.dragstart++, true);
+      w.document.addEventListener('drop', (e) => void seen.drops.push((e.target as El).closest('.kanban-col')?.dataset.columnId ?? '?'), true);
+    });
+    const deadline = Date.now() + 10_000;
+    let previous = '';
+    let last = await freeSpotLayout(page, ref, spot);
+    while (!(last.card && last.target && JSON.stringify(last) === previous)) {
+      if (Date.now() > deadline) throw new Error(`Glisser-déposer de ${ref} ${freeSpotText(spot)} impossible avant l'appui : ${describe(last)}.`);
+      previous = JSON.stringify(last);
+      await page.waitForTimeout(100);
+      last = await freeSpotLayout(page, ref, spot);
+    }
+    const from = last.card;
+    const to = last.target;
+    const distance = Math.hypot(to.x - from.x, to.y - from.y);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    try {
+      await page.mouse.move(to.x, to.y, { steps: Math.min(30, Math.max(6, Math.ceil(distance / 24))) });
+      for (const dy of [1, 0, 1, 0]) {
+        await page.mouse.move(to.x, to.y + dy);
+        await page.waitForTimeout(60);
+      }
+      if (onHold) await onHold();
+    } finally {
+      await page.mouse.up();
+    }
+    const seen = await page.evaluate(() => ({ ...(globalThis as unknown as { __posDndFree: { dragstart: number; drops: string[] } }).__posDndFree }));
+    console.log(`[e2e] glisser ${ref} → ${freeSpotText(spot)} : ${describe(last)}`);
+    if (seen.dragstart > 0) {
+      if (!seen.drops.includes(spot.column)) {
+        throw new Error(`Glisser-déposer de ${ref} ${freeSpotText(spot)} : le glissement a démarré mais le dépôt n'a pas atteint la colonne (dépôts vus : ${seen.drops.join(', ') || 'aucun'}).`);
+      }
+      if (attempt > 1) {
+        if (process.platform !== 'win32') throw new Error(`Glissement de ${ref} ${freeSpotText(spot)} : il n'a démarré qu'au second geste, toléré sous Windows seulement.`);
+        test.info().annotations.push({ type: 'dnd-seconde-tentative', description: freeSpotText(spot) });
+      }
+      return;
+    }
+  }
+  throw new Error(`Glissement de ${ref} ${freeSpotText(spot)} : Chromium n'a pas lancé le glissement HTML5 de la carte, deux fois de suite.`);
+}
