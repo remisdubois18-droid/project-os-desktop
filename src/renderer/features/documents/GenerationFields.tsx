@@ -1,0 +1,91 @@
+/**
+ * Champs du document demandés à la génération (UC-25, B2). Bloc à props simples : l'état des valeurs et l'appel de
+ * `documents.generate` restent à `GenerateDialog.tsx` (la reprise des données, B3, doit pouvoir préremplir les valeurs).
+ * La validation est celle du noyau (`generation-fields.ts`) ; ici, présentation seulement.
+ */
+import type { FieldValue, FieldValues } from '../../../core/contracts/entities';
+import type { FieldDef } from '../../../core/contracts/method';
+import type { FormSectionView } from '../../../core/domain/method-model';
+import { plural } from '../../../core/domain/text';
+import type { GenerationFieldGroups } from '../../../core/documents/generation-fields';
+import { FieldInput, type ReferenceOption } from '../../components/FieldInput';
+import { FormField } from '../../components/ui';
+import { FormSections } from '../projects/FormSections';
+
+/** Section repliée des champs que ni la méthode (obligatoire) ni le modèle n'exigent. */
+export const OTHER_FIELDS_LABEL = 'Autres informations (facultatif)';
+
+/** Réponse d'un oui/non obligatoire : « Non » est une valeur (`false`), jamais une absence. */
+export const yesNoValue = (answer: 'oui' | 'non'): boolean => answer === 'oui';
+
+/** Oui/non obligatoire sans valeur par défaut : deux choix explicites, aucun présélectionné. */
+const asksYesNo = (def: FieldDef): boolean => def.type === 'boolean' && def.required === true && def.defaultValue === undefined;
+
+/** Phrase de résumé d'un refus : quels champs sont à corriger. */
+export function refusalSummary(defs: readonly FieldDef[], errors: Record<string, string>): string {
+  const labels = defs.filter((d) => d.key in errors).map((d) => d.label);
+  return `${plural(labels.length, 'champ est', 'champs sont')} à corriger : ${labels.join(', ')}.`;
+}
+
+/** Donne le focus au premier champ fautif (dans l'ordre d'affichage) ; rend sa clé. */
+export function focusFirstFault(root: ParentNode, idPrefix: string, ordered: readonly FieldDef[], errors: Record<string, string>): string | null {
+  const first = ordered.find((d) => d.key in errors);
+  if (!first) return null;
+  const el = root.querySelector<HTMLElement>(`[id="${idPrefix}-${first.key}"]`);
+  const target = el && el.matches('input, select, textarea') ? el : el?.querySelector<HTMLElement>('input, select, textarea');
+  target?.focus();
+  return first.key;
+}
+
+export function GenerationFields({
+  groups,
+  values,
+  errors,
+  onChange,
+  referenceOptions,
+  idPrefix,
+}: {
+  groups: GenerationFieldGroups;
+  values: FieldValues;
+  errors: Record<string, string>;
+  onChange: (key: string, value: FieldValue) => void;
+  referenceOptions: (refType: string | undefined) => ReferenceOption[];
+  idPrefix: string;
+}) {
+  const sections: FormSectionView[] = [
+    { key: 'main', label: null, description: null, collapsed: false, fields: groups.main },
+    ...(groups.others.length ? [{ key: 'others', label: OTHER_FIELDS_LABEL, description: null, collapsed: true, fields: groups.others }] : []),
+  ];
+  return (
+    <FormSections
+      sections={sections}
+      hasError={(f) => f.key in errors}
+      renderField={(f) => {
+        const id = `${idPrefix}-${f.key}`;
+        return (
+          <div key={f.key} className={f.type === 'longtext' || f.type === 'multienum' ? 'span-2' : ''} data-generation-field={f.key}>
+            <FormField label={f.label} htmlFor={id} required={f.required} hint={f.description} error={errors[f.key]}>
+              {asksYesNo(f) ? (
+                <div id={id} role="radiogroup" className="documents-yesno" aria-required="true">
+                  {(['oui', 'non'] as const).map((answer) => (
+                    <label key={answer} className="checkbox">
+                      <input
+                        type="radio"
+                        name={`${idPrefix}-${f.key}-answer`}
+                        checked={values[f.key] === yesNoValue(answer)}
+                        onChange={() => onChange(f.key, yesNoValue(answer))}
+                      />
+                      {answer === 'oui' ? 'Oui' : 'Non'}
+                    </label>
+                  ))}
+                </div>
+              ) : (
+                <FieldInput def={f} id={id} value={values[f.key]} onChange={(v) => onChange(f.key, v)} referenceOptions={referenceOptions(f.refType)} />
+              )}
+            </FormField>
+          </div>
+        );
+      }}
+    />
+  );
+}
