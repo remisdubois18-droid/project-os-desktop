@@ -7,7 +7,7 @@
  * écrites ici ni ailleurs par la reprise : « Reporter dans la donnée » reste le geste explicite.
  */
 import type { FieldValue } from '../contracts/entities';
-import type { Divergence } from '../contracts/api/documents';
+import type { Divergence, ReuseLine, ReuseState } from '../contracts/api/documents';
 import type { FieldDef } from '../contracts/method';
 import { displayValue, isEmpty, normalizeFieldValue } from '../domain/fields';
 import { plural } from '../domain/text';
@@ -16,7 +16,7 @@ import type { BuiltModel } from './sources';
 /** Bornes d'une reprise : une valeur plus longue n'est jamais tronquée, elle n'est pas reprise. */
 export const REUSE_LIMITS = { valueChars: 10_000, values: 200, labelChars: 300, keyChars: 120, refChars: 40, labelsInSentence: 10 } as const;
 
-export type ReuseState = 'will' | 'same' | 'missing' | 'differs' | 'cannot';
+export type { ReuseLine, ReuseState };
 
 export const REUSE_STATE_LABELS: Record<ReuseState, string> = {
   will: 'Sera repris',
@@ -25,27 +25,6 @@ export const REUSE_STATE_LABELS: Record<ReuseState, string> = {
   differs: 'Diffère',
   cannot: 'Ne peut pas être repris',
 };
-
-export interface ReuseLine {
-  /** `field` : champ du document ; `slot` : valeur saisie dans le fichier ; `list` : liste (jamais reprise). */
-  kind: 'field' | 'slot' | 'list';
-  /** Clé de champ (`field`), nom d'emplacement du nouveau modèle (`slot`) ; clé de présentation sinon. */
-  key: string;
-  label: string;
-  state: ReuseState;
-  /** Raison en français, toujours donnée. */
-  reason: string;
-  /** Valeur reprise si la ligne est reprenable (champ : valeur normalisée ; emplacement : texte du fichier). */
-  value: FieldValue;
-  /** Texte montré à la personne pour `value` (libellé d'option, date lisible…). */
-  shown: string | null;
-  /** Emplacement : valeur actuelle de la donnée du projet (jamais modifiée). */
-  dataValue: string | null;
-  /** Peut être cochée : états « sera repris » et « diffère ». */
-  carriable: boolean;
-  /** Proposée cochée : « sera repris » seulement. */
-  defaultChecked: boolean;
-}
 
 const MORE_THAN = (n: number) => `Au-delà de ${n} valeurs par reprise, les suivantes ne sont pas reprises.`;
 
