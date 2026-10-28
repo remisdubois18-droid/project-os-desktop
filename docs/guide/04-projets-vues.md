@@ -113,3 +113,29 @@ est conservé après redémarrage.
 ![Fiche projet en sections](images/ec10-02-fiche.webp)
 
 ![Historique après redémarrage](images/08-historique-apres-redemarrage.webp)
+
+## Éléments supprimés
+
+Quand vous supprimez un élément depuis sa fiche, rien n’est effacé : il quitte les vues et le tableau de bord, et se
+retrouve dans l’onglet **Éléments supprimés** du projet (famille « Projet », après « Historique »). Le message de
+confirmation de la suppression le rappelle : « Vous pourrez le restaurer depuis l’onglet « Éléments supprimés » du
+projet. »
+
+Chaque ligne indique la référence, le titre, le type, puis « le … par … » (la date et le nom de la personne qui l’a
+supprimé). Le bouton **Restaurer** (nommé avec la référence, par exemple « Restaurer A-1 ») remet l’élément en place en
+un clic, sans confirmation : il retrouve sa référence, son état, ses valeurs, ses cases à cocher et ses dépendances, et
+reparaît dans toutes ses vues. Un message dit où il est revenu : « A-1 « Titre » est revenu dans le projet « Nom ». ».
+Les boutons **Ce projet** et **Tous les projets** choisissent l’étendue de la liste.
+
+À savoir :
+
+- Dans un projet clôturé ou archivé, « Restaurer » est désactivé et l’écran en dit la raison : rouvrez ou désarchivez le
+  projet d’abord.
+- Si votre compte n’a pas le droit de restaurer, le bouton est désactivé et l’écran le dit ; la lecture de l’onglet
+  n’inscrit aucun refus au Journal.
+- Seuls les éléments supprimés depuis leur fiche se retrouvent ici. Les dépendances retirées, les cases à cocher
+  retirées, les points d’ordre du jour, les participants et les pièces jointes d’une réunion supprimés ne passent pas
+  par cet onglet.
+- Rien ne se vide et rien ne s’efface tout seul : aucune suppression définitive n’est proposée. Un projet ne se supprime
+  pas : il se clôture, puis s’archive.
+- L’Historique du projet garde la suppression puis la restauration.

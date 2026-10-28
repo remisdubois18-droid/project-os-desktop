@@ -19,6 +19,7 @@ import { hostingFeature } from './hosting';
 import { teamSetupFeature } from './team-setup';
 import { vaultFeature } from './vault';
 import { communicationsFeature } from './communications';
+import { trashFeature } from './trash';
 import type { CockpitCard, FeatureModule, MeetingPanel, ModulePanel, ModulePanelPlacement, ProjectTab, StudioInsert, StudioInsertTarget, ViewAction, WelcomeAction, WorkspaceSection } from './types';
 
 export const FEATURES: FeatureModule[] = [
@@ -42,6 +43,7 @@ export const FEATURES: FeatureModule[] = [
   backupFeature,
   vaultFeature,
   communicationsFeature,
+  trashFeature,
 ];
 
 export function workspaceSections(): WorkspaceSection[] {
