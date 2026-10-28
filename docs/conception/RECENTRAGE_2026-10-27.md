@@ -2,17 +2,19 @@
 
 **Nature** : document de cadrage rédigé après l'arrêt de tous les chantiers demandé par le propriétaire (« on part trop loin encore »). Aucun code n'a été modifié pour l'écrire. Légende : **[confirmé]** réponse du propriétaire · **[vérifié]** relevé par une commande exécutée aujourd'hui · **[proposition]** à valider · **[hypothèse]** non vérifiée · **[ouvert]** à trancher ensemble.
 
+> **Corrections du 2026-10-28 (ORCH, à lire d'abord).** (1) Le gel de la collaboration décidé le 27 octobre est **levé pour un besoin précis** exprimé par le propriétaire : **partager des projets entre chefs de projet, avec synchronisation, pour une reprise ou un remplacement temporaire** (voir §1). (2) Ma lecture « la collaboration n'était pas requise en première version » citait une phrase **périmée** : UC-42 a été **révisé le 2026-09-27** (décisions R-01 et R-03 du propriétaire) ; voir §2. L'effort sur la collaboration n'était donc pas hors périmètre ; ce qui est discutable, c'est qu'il soit allé aux couches les plus lourdes avant qu'un usage simple de bout en bout (partager un projet, le synchroniser) existe.
+
 ## 1. Ce que le propriétaire a décidé aujourd'hui
 
 1. **[confirmé]** Le premier vrai utilisateur est **une personne seule sur son PC**.
-2. **[confirmé]** La collaboration entre PC (point de synchronisation, comptes d'équipe, invitations, clé de récupération, documents et modèles partagés entre postes) est **gelée** : on garde l'existant, on n'ajoute rien.
+2. **[confirmé le 27 octobre, puis précisé le 28]** La collaboration entre PC avait été **gelée** (on garde l'existant, on n'ajoute rien). **Le 28 octobre le propriétaire lève ce gel pour un besoin précis** : *« les projets doivent pouvoir être partagés entre les différents chefs de projet et surtout se synchroniser, pour que chaque chef de projet ait le bon avancement sur un projet qu'il récupère ou pour un remplacement temporaire »*. Le reste de la collaboration (invitations, clé de récupération, reverrouillage, nouvelles couches de sécurité) reste gelé tant qu'il ne sert pas ce besoin.
 3. **[confirmé]** Windows vient **après** la redéfinition.
 4. **[confirmé]** **La vision reste la même et ne se réduit pas** : l'application contient **tout ce dont un chef de projet a besoin**, ce qui lui fait **gagner un temps considérable**, dans **un seul espace** pour tout gérer. Le critère de priorité est donc : *« ce que cette fonction fait gagner à un chef de projet »* et *« tient-elle dans le même espace, sans outil à côté »*. Fonctions citées explicitement : un Kanban intégré style Trello, la visionneuse PowerPoint, l'automatisation des comptes rendus, la transcription des audios, un espace de création de modèles (contrôle des champs, reprise des données d'un document à un autre), un espace de création de méthode ; **le tout simple et compréhensible**.
 5. **[confirmé]** Méthode de travail : ORCH reste autonome sur les chantiers, mais **ils sont d'abord redéfinis ensemble dans leur globalité** ; aucun chantier n'est lancé avant cet accord. Les 7 sessions en cours ont été interrompues ; la boucle de reprise est désarmée.
 
-## 2. Ce que la vision d'origine disait déjà
+## 2. Ce que les décisions du propriétaire disaient déjà
 
-`docs/PRODUCT_VISION.md` : un seul logiciel desktop ; **« local d'abord : aucune connexion obligatoire pour les parcours essentiels »** ; « la collaboration avec serveur partagé est une évolution **à préparer architecturalement** ; le premier usage doit rester autonome ». UC-42 : « le mode collaboratif n'est **pas requis en première version** ». Les cinq parcours de recette indispensables sont : sans IA, méthode personnalisée, réunion assistée, résilience (sauvegarde → restauration), extension.
+`docs/PRODUCT_VISION.md` : un seul logiciel desktop ; **« local d'abord : aucune connexion obligatoire pour les parcours essentiels »** ; « la collaboration avec serveur partagé est une évolution **à préparer architecturalement** ; le premier usage doit rester autonome ». ~~UC-42 : « le mode collaboratif n'est pas requis en première version »~~ — **phrase remplacée** : UC-42 a été révisé le 2026-09-27 (décisions R-01 et R-03, `docs/coordination/REGISTRE_DECISIONS.md`) : *« la version diffusée comprend le travail d'équipe (même espace depuis plusieurs ordinateurs, comptes, rôles, synchronisation, hors ligne, conflits), avec hébergement au choix (local de l'équipe ou cloud), aucun obligatoire »* ; R-01 : *« aucune diffusion avant une application finie ; droits d'équipe inclus ; le pilote individuel n'est pas le périmètre cible »*. Les cinq parcours de recette indispensables sont : sans IA, méthode personnalisée, réunion assistée, résilience (sauvegarde → restauration), extension.
 
 ## 3. Ce que le dépôt contient réellement **[vérifié]**
 
@@ -25,7 +27,7 @@
 | Collaboration (backend `sync`, `access`, `hosting`, `sync-server` ; écrans `sync`, `access`, `team-setup`, `hosting` ; noyau `sync`, `access`) | ≈ 31 000 lignes, soit ≈ 18 % du code applicatif **[hypothèse]** : la part de `access` utile à une personne seule n'a pas été isolée |
 | Historique d'intégration | sur 807 commits, 228 citent la collaboration ou la sécurité d'équipe, 92 citent projets, Studio, méthodes ou réunions (décompte grossier par mots-clés) |
 
-**Lecture** : le cœur pour une personne seule (UC-01 à UC-35 et UC-37) est, selon STATUS.md, **déjà presque entièrement construit et vérifié sous Linux**. L'effort des dernières semaines est allé à ce qui n'était pas requis en première version (collaboration, comptes d'équipe, assistants, Windows hébergé, OneNote Windows, sécurité des rejeux entre postes). Le produit a manqué d'un **critère d'arrêt** et d'un **retour d'une vraie personne** ; l'inventaire en cours dira quelles fonctions voulues par le propriétaire manquent encore (Kanban style Trello, visionneuse PowerPoint, etc.).
+**Lecture (corrigée le 2026-10-28)** : le cœur pour une personne seule (UC-01 à UC-35 et UC-37) est, selon STATUS.md, **déjà presque entièrement construit et vérifié sous Linux**. La collaboration est bien voulue par le propriétaire (R-01, R-03). Ce qui a manqué, c'est **un usage simple de bout en bout** (« je partage ce projet avec un collègue, il voit mon avancement ») : l'effort est allé aux couches les plus lourdes (comptes, invitations, clé de récupération, reverrouillage, sécurité des rejeux) et à Windows hébergé, sans critère d'arrêt ni retour d'une vraie personne. L'inventaire des fonctions (`docs/conception/FONCTIONS_ETAT_ET_MANQUES_2026-10-27.md`) dit quelles fonctions voulues manquent encore.
 
 ## 4. Proposition de découpage — ce qui est dans le produit **[proposition, corrigée après la précision du propriétaire]**
 
@@ -37,7 +39,7 @@ Le produit reste **tout-en-un**. Le découpage ne sert pas à retirer des foncti
 
 **C. Les ouvertures techniques**, jamais requises pour A et B : extensions, connecteurs, fournisseurs, lecteurs de formats facultatifs (UC-38 à UC-40).
 
-**D. La collaboration entre PC — gelée** par décision du propriétaire : UC-42 et le volet équipe de UC-36 ; code et essais conservés, aucune fonction nouvelle. L'entrée reste le bouton « Passer en espace d'équipe » ; une personne seule ne la rencontre pas **[à vérifier à l'écran]**.
+**D. Partage et reprise de projet entre chefs de projet — voulu, à définir au plus petit** : partager un projet, le synchroniser entre les PC de deux chefs de projet, reprise ou remplacement temporaire. Existe déjà **[vérifié par lecture]** : comptes et rôles, partage d'un projet en Lecture ou Modification (« le niveau du relais pendant une absence »), changement de propriétaire avec motif, point de synchronisation, conflits arbitrés, documents et modèles entre postes (sur postes simulés). Manque **[à confirmer par la conception]** : un parcours simple pour une personne non technicienne, le remplacement **temporaire** (fin automatique), une preuve à deux PC réels. **Le reste de la collaboration reste gelé** (invitations, clé de récupération, reverrouillage, nouvelles couches de sécurité) tant qu'il ne sert pas ce besoin.
 
 ## 5. Architecture : ce qu'il faut vérifier, pas reconstruire **[proposition]**
 
@@ -58,18 +60,18 @@ Des preuves d'abord, puis les fonctions manquantes que l'inventaire en cours ét
 
 | Chantier | État au moment de l'arrêt | Proposition |
 |---|---|---|
-| UC36-C4 (reverrouillage à chaque lancement) | lecture du code, rien d'écrit | **geler** (collaboration) |
-| DOC-4 (deux instances réelles pour les documents) | non lancé | **geler** (collaboration) |
-| SEC-REPLAY-IDENTIFIANTS | la session annonçait « écriture hors espace de B prouvée » pour un identifiant de document forgé ; rien de corrigé ni fusionné | **[ouvert]** voir §8 |
+| UC36-C4 (reverrouillage à chaque lancement) | lecture du code, rien d'écrit | **geler** : ne sert pas le besoin de partage et de reprise |
+| DOC-4 (deux instances réelles pour les documents) | non lancé | **à fusionner dans la preuve à deux PC du partage de projet** |
+| SEC-REPLAY-IDENTIFIANTS | la session annonçait « écriture hors espace de B prouvée » pour un identifiant de document forgé ; rien de corrigé ni fusionné | **à reprendre** : le mode équipe reste dans le produit, la validation des identifiants reçus redevient prioritaire (§8) |
 | V14a, V14b1, V14b2, V14q1, V14q2 (vérification complète de la tête) | démarrées, aucun rapport | **relancer une seule fois** quand le périmètre est validé : c'est la preuve la plus utile |
 | OneNote Windows (W3c à W3e), W0/W1 Windows | non lancés | **plus tard** |
 | Assistants IA, transcription, compte rendu automatique | intégrés ; transcription et fournisseurs prouvés avec un serveur simulé, jamais avec un vrai fournisseur ni un vrai audio | **à juger après l'inventaire** : ce sont des gains de temps voulus par le propriétaire, pas des fonctions à geler |
 | UC-26 « ouvrir avec un éditeur » | « intégré », pas « vérifié » | **candidat à clore** (cœur) |
-| Reliquat DOC-1b (arrêt brutal), unification des aides e2e, rangement de `doc-versions-montage.ts` | notés | **geler** avec la collaboration |
+| Reliquat DOC-1b (arrêt brutal), unification des aides e2e, rangement de `doc-versions-montage.ts` | notés | **geler**, sauf l'arrêt brutal (à revoir avec le partage) |
 
-## 8. Point de sécurité à trancher **[ouvert]**
+## 8. Point de sécurité **[ouvert, recommandation renforcée le 2026-10-28]**
 
-Une opération de rejeu forgée par un membre d'équipe pourrait, d'après la session interrompue, faire écrire un fichier **hors du dossier prévu** sur un poste récepteur. Elle n'est atteignable **qu'en mode équipe avec un point de synchronisation**. Options : (a) corriger quand même, petit chantier de validation d'identifiants, parce que le code reste livré ; (b) documenter comme limite connue tant que le mode équipe n'est pas proposé. Recommandation d'ORCH : **(a)**, mais seulement après l'accord sur ce recentrage.
+Une opération de rejeu forgée par un membre d'équipe pourrait, d'après la session interrompue, faire écrire un fichier **hors du dossier prévu** sur un poste récepteur. Elle n'est atteignable **qu'en mode équipe avec un point de synchronisation**. Comme le partage de projets entre chefs de projet remet ce mode au premier plan, **la recommandation d'ORCH est de corriger (option a) avant tout partage réel entre deux PC** : petit chantier de validation d'identifiants (audit des rejeux, essais rouges, refus « rien n'a été appliqué »).
 
 ## 9. Ce que je ne fais pas tant que ce document n'est pas validé
 
