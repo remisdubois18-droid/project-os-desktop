@@ -13,6 +13,7 @@ import { useExtensionOrigins } from '../projects/extension-origins';
 import { FindingsList } from './SimulationPanel';
 import { DEFAULT_VIEW_CARD_LIMIT, dashboardCardLabel, defaultDashboard } from '../../../core/domain/dashboard';
 import { BUILTIN_COLUMNS, CATEGORY_LABELS, FIELD_TYPE_LABELS, ORIGIN_LABELS, ROLE_LABELS, STATUS_LABELS, STATUS_TONES, VIEW_KIND_LABELS } from './labels';
+import { MOTS } from './mots-methodes';
 
 function fieldDetails(f: FieldDef, def: MethodDefinition, siblings: FieldDef[]): string {
   const parts: string[] = [];
@@ -66,15 +67,15 @@ export function MethodDefinitionView({ def }: { def: MethodDefinition }) {
       </section>
 
       <section aria-labelledby="sv-types">
-        <h2 id="sv-types">Types d’objets</h2>
-        {def.objectTypes.length === 0 && <p className="muted">Aucun type d’objet.</p>}
+        <h2 id="sv-types">{MOTS.elementTypes}</h2>
+        {def.objectTypes.length === 0 && <p className="muted">Aucun type d’élément.</p>}
         {def.objectTypes.map((t) => (
           <article key={t.key} className="studio-card" aria-label={`Type ${t.label}`}>
             <h3>
               {t.label} <span className="muted">({t.pluralLabel})</span> <Badge>{t.refPrefix}-n</Badge>
             </h3>
             <p className="small">
-              Workflow : {def.workflows.find((w) => w.key === t.workflow)?.label ?? 'aucun'}
+              Étapes : {def.workflows.find((w) => w.key === t.workflow)?.label ?? 'aucun'}
               {t.traits.length > 0 && <> · Usages : {t.traits.map((x) => TRAIT_LABELS[x]).join(', ')}</>}
               {t.roles && Object.keys(t.roles).length > 0 && (
                 <>
@@ -121,12 +122,12 @@ export function MethodDefinitionView({ def }: { def: MethodDefinition }) {
       </section>
 
       <section aria-labelledby="sv-workflows">
-        <h2 id="sv-workflows">Workflows</h2>
+        <h2 id="sv-workflows">{MOTS.steps}</h2>
         {def.workflows.map((w) => {
           const fields = def.objectTypes.filter((t) => t.workflow === w.key).flatMap((t) => t.fields);
           const stateLabels = Object.fromEntries(w.states.map((s) => [s.key, s.label]));
           return (
-            <article key={w.key} className="studio-card" aria-label={`Workflow ${w.label}`}>
+            <article key={w.key} className="studio-card" aria-label={`Étapes ${w.label}`}>
               <h3>{w.label}</h3>
               <ol className="studio-states">
                 {w.states.map((s) => (
@@ -144,7 +145,7 @@ export function MethodDefinitionView({ def }: { def: MethodDefinition }) {
                       {t.from === '*' ? 'Tout état' : t.from.map((k) => stateLabels[k] ?? k).join(', ')} → {stateLabels[t.to] ?? t.to}
                       {t.label && <> « {t.label} »</>} : {describeConditions(t.conditions, { fields, stateLabels })}
                       {t.commentRequired && ', commentaire obligatoire'}
-                      {t.derogable && ', dérogation possible avec justification'}
+                      {t.derogable && ', exception justifiée possible'}
                     </li>
                   ))}
                   {w.transitions.length === 0 && <li>Aucune transition déclarée.</li>}
@@ -153,7 +154,7 @@ export function MethodDefinitionView({ def }: { def: MethodDefinition }) {
             </article>
           );
         })}
-        {def.workflows.length === 0 && <p className="muted">Aucun workflow.</p>}
+        {def.workflows.length === 0 && <p className="muted">Aucune étape.</p>}
       </section>
 
       <section aria-labelledby="sv-views">
@@ -237,7 +238,7 @@ function MilestoneSummary({ def, milestone, inPhase, title }: { def: MethodDefin
   return (
     <div className="small" data-milestone>
       {title} : {checks.length === 0 ? 'simple décision, sans prérequis' : `${checks.length} prérequis contrôlé(s) avant la décision`}
-      {milestone?.derogable ? ', dérogation motivée permise' : ''}.
+      {milestone?.derogable ? ', exception justifiée permise' : ''}.
       {checks.length > 0 && (
         <ul>
           {checks.map((c, j) => (

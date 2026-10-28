@@ -84,7 +84,7 @@ export function checkDashboard(def: MethodDefinition): Issue[] {
       if (!known) {
         issues.push({ path, message: `Encart de module inconnu : ${card.key} (encarts disponibles : ${MODULE_DASHBOARD_CARDS.map((c) => c.key).join(', ')}).` });
       } else if (!known.anyMethod && !hasTrait(def, known.trait)) {
-        issues.push({ path, message: `L’encart « ${known.label} » exige un type d’objet qui porte l’usage « ${TRAIT_LABELS[known.trait]} » : aucun type de la méthode ne le porte.` });
+        issues.push({ path, message: `L’encart « ${known.label} » exige un type d’élément qui porte l’usage « ${TRAIT_LABELS[known.trait]} » : aucun type de la méthode ne le porte.` });
       }
     }
     if (card.kind === 'view' && !def.views.some((v) => v.key === card.view)) {

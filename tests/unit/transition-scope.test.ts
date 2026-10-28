@@ -92,7 +92,7 @@ describe('validation de la méthode', () => {
     expect(messages).toEqual([
       'Type cité deux fois : action.',
       'La transition cite un type inconnu : inconnu.',
-      'La transition cite le type « risque », qui n’utilise pas ce workflow.',
+      'La transition cite le type « risque », qui n’utilise pas ces étapes.',
     ]);
   });
 

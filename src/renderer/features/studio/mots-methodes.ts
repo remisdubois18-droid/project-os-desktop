@@ -45,3 +45,20 @@ export const ABANDON_CATALOG_LABEL = 'Abandonner';
 export const abandonCatalogName = (name: string, version: string): string => `Abandonner le brouillon « ${name} » v${version}`;
 export const abandonConfirm = (name: string, version: string): string =>
   `Abandonner le brouillon « ${name} » v${version} ? Il sera supprimé définitivement ; les versions publiées ne sont pas touchées.`;
+
+/**
+ * Mots simples des écrans existants de « Méthodes » (étape 5) : ceux qui reviennent à plusieurs endroits. Les autres textes sont
+ * réécrits à leur source. La liste est celle de `docs/ergonomie/GLOSSAIRE_METHODES.md` et des mots validés d'A1.
+ */
+export const MOTS = {
+  steps: 'Étapes',
+  elementTypes: 'Types d’éléments',
+  shortName: 'Nom court',
+  shortNameStable: 'Nom court, ne change pas',
+  methodShortName: 'Nom court de la méthode',
+  methodShortNameHint: 'Sert à reconnaître la méthode quand vous l’échangez.',
+  versionNumber: 'Numéro de version',
+  versionNumberHint: 'Par exemple 1.0.0.',
+  exception: 'exception justifiée',
+  value: 'valeur',
+} as const;

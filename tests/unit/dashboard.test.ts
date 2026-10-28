@@ -99,7 +99,7 @@ describe('composition du tableau de bord', () => {
     expect(issuesOf(bad)).toEqual([
       'Encart en double dans le tableau de bord : « En retard ».',
       'Encart de module inconnu : meteo (encarts disponibles : risks, finance, documents).',
-      'L’encart « Risques principaux » exige un type d’objet qui porte l’usage « Risque (module Risques : matrice et registre) » : aucun type de la méthode ne le porte.',
+      'L’encart « Risques principaux » exige un type d’élément qui porte l’usage « Risque (module Risques : matrice et registre) » : aucun type de la méthode ne le porte.',
       'L’encart de liste cite une vue inconnue : inconnue.',
     ]);
     expect(issuesOf({ ...withRecommendedRisks(def), dashboard: { cards: [{ kind: 'module', key: 'risks' }] } })).toEqual([]);

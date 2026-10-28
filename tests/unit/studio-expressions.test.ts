@@ -82,7 +82,7 @@ describe('diagnostics immédiats', () => {
   it('opérande du mauvais type, avec un message compréhensible et situé', () => {
     const e = errors({ op: 'mul', args: [{ field: 'charge' }, { field: 'title' }] });
     expect(e).toEqual([
-      { severity: 'error', path: 'args[1]', message: 'L’opérande 2 de « Multiplication » doit être un nombre : « Titre » est un texte.' },
+      { severity: 'error', path: 'args[1]', message: 'La valeur 2 de « Multiplication » doit être un nombre : « Titre » est un texte.' },
     ]);
     expect(errors({ op: 'days_between', from: { field: 'debut' }, to: { field: 'charge' } })[0]!.message).toContain('La date d’arrivée doit être une date');
   });

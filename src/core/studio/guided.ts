@@ -563,7 +563,7 @@ function compute(a: GuidedAnswers): Built {
     const traits: ObjectTypeDef['traits'] =
       kind === 'decision' ? ['decision'] : kind === 'reunion' ? ['meeting'] : kind === 'document' ? ['document'] : kind === 'action' || (isOther(kind) && kind === main) ? ['action'] : [];
     const type: ObjectTypeDef = { key, label, pluralLabel: plural, refPrefix, ...(description ? { description } : {}), traits, fields };
-    if (kind === 'reunion') type.titleLabel = 'Objet';
+    if (kind === 'reunion') type.titleLabel = 'Sujet';
     if (flow) type.workflow = flow.key;
     if (Object.keys(roles).length > 0) type.roles = roles;
     objectTypes.push(type);

@@ -98,7 +98,7 @@ describe('brouillons et publication versionnée (socle UC-13/UC-14)', () => {
     expect(err.code).toBe('VALIDATION');
     const messages = (err.details as { message: string }[]).map((i) => i.message);
     expect(messages).toContain('Le champ « Niveau » doit proposer au moins une option.');
-    expect(messages).toContain('Workflow inconnu pour « Tâche » : absent.');
+    expect(messages).toContain('Étapes inconnues pour « Tâche » : absent.');
   });
 
   it('interdit de modifier une version publiée et de réserver le préfixe builtin', async () => {

@@ -162,14 +162,14 @@ function analyzeWorkflow(def: MethodDefinition, wi: number, findings: Simulation
   const suffix = (type: ObjectTypeDef | null) => (type && users.length > 1 ? ` (type « ${type.label} »)` : '');
 
   if (users.length === 0) {
-    findings.push({ rule: 'unused_workflow', severity: 'info', path: p, message: `Le workflow « ${workflow.label} » n’est utilisé par aucun type d’objet.` });
+    findings.push({ rule: 'unused_workflow', severity: 'info', path: p, message: `Les étapes « ${workflow.label} » ne sont utilisées par aucun type d’élément.` });
   }
   if (!workflow.states.some((s) => FINAL.has(s.category))) {
     findings.push({
       rule: 'no_final_state',
       severity: 'warning',
       path: `${p}.states`,
-      message: `Le workflow « ${workflow.label} » n’a aucun état de catégorie « terminé » ou « annulé » : les objets ne peuvent jamais être clos.`,
+      message: `Les étapes « ${workflow.label} » n’ont aucun état de catégorie « terminé » ou « annulé » : les éléments ne peuvent jamais être clos.`,
     });
   }
   if (!workflow.states.some((s) => s.key === workflow.initial)) return; // déjà signalé par la validation
@@ -190,7 +190,7 @@ function analyzeWorkflow(def: MethodDefinition, wi: number, findings: Simulation
           rule: 'impossible_condition',
           severity: 'warning',
           path: `${p}.transitions[${ti}].conditions`,
-          message: `La transition « ${fromText} → ${label(t.to)} »${suffix(type)} ne peut jamais être franchie${t.derogable ? ' autrement que par dérogation' : ''} : ${reasons.join(' ')}`,
+          message: `La transition « ${fromText} → ${label(t.to)} »${suffix(type)} ne peut jamais être franchie${t.derogable ? ' autrement que par une exception justifiée' : ''} : ${reasons.join(' ')}`,
         });
       }
     }
@@ -340,7 +340,7 @@ export function simulateMethod(def: MethodDefinition): SimulationReport {
           rule: 'unusable_view',
           severity: 'warning',
           path: p,
-          message: `La vue Kanban « ${v.label} » repose sur un workflow à un seul état : aucune carte ne peut être déplacée.`,
+          message: `La vue Kanban « ${v.label} » repose sur des étapes qui n’ont qu’un seul état : aucune carte ne peut être déplacée.`,
         });
       }
       // Tableau libre (D1B, E1) : information seulement ; la règle de cohérence de la vue reste à `method-validation.ts`.
