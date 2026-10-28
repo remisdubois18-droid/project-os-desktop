@@ -219,7 +219,7 @@ export const PROVIDER_CATALOG: readonly ProviderDescriptor[] = [
   // compatible OpenAI, testé sur serveur simulé. Chaque envoi d'audio exige un accord tracé par `recordings` (D2-7).
   {
     id: 'transcription-local',
-    label: 'Transcription locale (moteur sherpa-onnx embarqué)',
+    label: 'Transcription sur ce poste (moteur inclus)',
     capability: 'transcription',
     protocol: null,
     transcriptionProtocol: 'local-sherpa',
@@ -229,7 +229,7 @@ export const PROVIDER_CATALOG: readonly ProviderDescriptor[] = [
     models: 'manual',
     requires: [],
     compatibility:
-      'Moteur sherpa-onnx embarqué (modèle Whisper « small » int8, VAD Silero) : aucune donnée ne quitte le poste, aucun réseau. Le « test de connexion » est un auto-test du moteur (fichiers du modèle, inférence sur un silence) — sans modèle embarqué il échoue honnêtement. Qualité et vitesse en français à constater en recette sur un poste réel (non faite). Accord avant tout enregistrement ; conservation fixée par le responsable de l’espace, sans durée par défaut (R-31).',
+      'Moteur de transcription inclus dans l’application : aucune donnée ne quitte le poste, aucun réseau. Le « test de connexion » est un contrôle du moteur (fichiers du modèle, essai sur un court silence) ; sans moteur installé, il échoue honnêtement. Qualité et vitesse en français à constater en recette sur un poste réel (non faite). Accord avant tout enregistrement ; conservation fixée par le responsable de l’espace, sans durée par défaut (R-31).',
     docsUrl: null,
     status: 'simulated',
     evidence: 'tests/integration/local-transcription.test.ts',
