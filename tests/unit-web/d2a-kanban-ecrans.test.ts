@@ -9,7 +9,11 @@ import type { LabelState } from '../../src/core/contracts/api/labels';
 import { LABEL_COLORS } from '../../src/core/domain/labels';
 import { ToastProvider } from '../../src/renderer/components/toast';
 import { KanbanLabelChips, KanbanLabelsButton } from '../../src/renderer/features/projects/views/KanbanLabelChips';
+import { KanbanColumnHeader } from '../../src/renderer/features/projects/views/KanbanColumnHeader';
+import { KanbanFilterBar } from '../../src/renderer/features/projects/views/KanbanFilterBar';
 import { KanbanLabelsDialog } from '../../src/renderer/features/projects/views/KanbanLabelsDialog';
+import { KanbanModeNote } from '../../src/renderer/features/projects/views/KanbanModeNote';
+import { EMPTY_FILTER, type KanbanFilter } from '../../src/renderer/features/projects/views/kanban-filter';
 import { labelAccess } from '../../src/renderer/features/projects/views/use-labels-state';
 
 const INTERNAL = /(?<![\p{L}\p{N}])(?:workflows?|transitions?|rangs?|revs?|clés?|identifiants?|builtin|wip|tags?|badges?|labels?)(?![\p{L}\p{N}])|\(s\)/iu;
@@ -140,5 +144,74 @@ describe('fenêtre « A-3 — Étiquettes »', () => {
     expect(text(html)).toContain('Enregistrer');
     expect(html).toContain('value="Urgent"');
     noInternal(html);
+  });
+});
+
+/* ------------------------------------------------------------------------------------------------ Étape 5 : filtres */
+const f = (o: Partial<KanbanFilter>): KanbanFilter => ({ ...EMPTY_FILTER, ...o });
+const bar = (o: Partial<{ filter: KanbanFilter; labels: typeof state.labels | null; people: string[]; hidden: number; defaultOpen: boolean }> = {}) =>
+  renderToStaticMarkup(createElement(KanbanFilterBar, { filter: o.filter ?? EMPTY_FILTER, onChange: () => undefined, labels: o.labels === undefined ? state.labels : o.labels, people: o.people ?? ['Marie', 'Paul'], hidden: o.hidden ?? 0, ...(o.defaultOpen ? { defaultOpen: true } : {}) }));
+
+describe('barre et fenêtre du filtre', () => {
+  it('sans critère : le bouton « Filtrer » seulement, aucun bandeau', () => {
+    const html = bar();
+    expect(text(html)).toContain('Filtrer');
+    expect(html).toContain('data-testid="kanban-filter-open"');
+    expect(html).not.toContain('data-testid="kanban-filter-banner"');
+    noInternal(html);
+  });
+  it('fenêtre « Filtrer les cartes » : texte, étiquettes et « Sans étiquette », personne et « Sans responsable », échéance, effacer, phrase de garantie', () => {
+    const html = bar({ defaultOpen: true });
+    const t = text(html);
+    for (const phrase of ['Filtrer les cartes', 'Texte (titre ou référence)', 'Étiquettes', 'Sans étiquette', 'Personne', 'Sans responsable', 'Échéance', 'En retard', 'Cette semaine', 'Effacer le filtre', 'Le filtre ne change aucune donnée : il cache seulement des cartes sur cet écran.']) {
+      expect(t, phrase).toContain(phrase);
+    }
+    expect(t).toContain('Urgent');
+    expect(t).toContain('Marie');
+    noInternal(html);
+  });
+  it('critère « étiquette » absent sans le droit de lire les étiquettes (ou sans aucune étiquette)', () => {
+    const html = bar({ defaultOpen: true, labels: null });
+    expect(text(html)).not.toContain('Sans étiquette');
+    expect(text(html)).not.toContain('Étiquettes');
+    expect(text(bar({ defaultOpen: true, labels: [] }))).not.toContain('Sans étiquette');
+  });
+  it('bandeau : « 4 cartes masquées par le filtre · Effacer », pluriel, « 1 carte masquée », cas « aucune carte masquée », résumé des critères', () => {
+    const four = bar({ filter: f({ text: 'rapport', labelIds: ['l-urgent'], people: ['Marie'], overdue: true }), hidden: 4 });
+    expect(text(four)).toContain('4 cartes masquées par le filtre');
+    expect(text(four)).toContain('Effacer');
+    expect(four).toContain('data-testid="kanban-filter-banner"');
+    expect(text(four)).toContain('rapport');
+    expect(text(four)).toContain('Urgent');
+    expect(text(four)).toContain('Marie');
+    expect(text(four)).toMatch(/en retard/i);
+    expect(text(bar({ filter: f({ text: 'x' }), hidden: 1 }))).toContain('1 carte masquée par le filtre');
+    expect(text(bar({ filter: f({ text: 'x' }), hidden: 0 }))).toContain('Le filtre est actif : aucune carte n’est masquée');
+    noInternal(four);
+  });
+  it('le sens ne tient pas à la couleur : le bandeau écrit son texte, avec un contour', () => {
+    const html = bar({ filter: f({ text: 'x' }), hidden: 2 });
+    expect(html).toMatch(/class="kanban-filter-banner/);
+    expect(text(html)).toContain('2 cartes masquées par le filtre');
+  });
+  it('deux lignes distinctes : « colonnes masquées · Afficher » (réglage du projet) et « cartes masquées par le filtre · Effacer »', () => {
+    const modeNote = renderToStaticMarkup(createElement(KanbanModeNote, { mode: 'fixed', methodName: 'Simple', limited: false, hidden: { columns: 2, cards: 3 }, canArrange: true, onOpenColumns: () => undefined }));
+    const filterBanner = bar({ filter: f({ text: 'x' }), hidden: 4 });
+    expect(text(modeNote)).toContain('2 colonnes masquées (3 cartes)');
+    expect(text(modeNote)).toContain('Afficher');
+    expect(text(modeNote)).not.toContain('par le filtre');
+    expect(text(filterBanner)).toContain('4 cartes masquées par le filtre');
+    expect(text(filterBanner)).not.toContain('colonnes masquées');
+    expect(text(filterBanner)).not.toContain('Afficher');
+    expect(modeNote).toContain('data-testid="kanban-hidden-line"');
+    expect(filterBanner).toContain('data-testid="kanban-filter-banner"');
+  });
+  it('en-tête de colonne : « 2 sur 5 » quand le filtre masque des cartes, le nombre seul sinon', () => {
+    const filtered = renderToStaticMarkup(createElement(KanbanColumnHeader, { label: 'En cours', count: 2, total: 5 }));
+    expect(text(filtered)).toContain('2 sur 5');
+    expect(filtered).toContain('class="count"');
+    const plain = renderToStaticMarkup(createElement(KanbanColumnHeader, { label: 'En cours', count: 5, total: 5 }));
+    expect(text(plain)).not.toContain('sur');
+    expect(renderToStaticMarkup(createElement(KanbanColumnHeader, { label: 'En cours', count: 5 }))).toBe(plain);
   });
 });

@@ -6,8 +6,10 @@
  */
 import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
 import type { Item } from '../../../../core/contracts/entities';
+import type { LabelState } from '../../../../core/contracts/api/labels';
 import type { ViewDef } from '../../../../core/contracts/method';
 import { boardMode } from '../../../../core/domain/board';
+import { toIsoDate } from '../../../../core/domain/dates';
 import { moduleColumnsFor } from '../../../../core/domain/view-columns';
 import { call, toApiError } from '../../../api/client';
 import { useToast } from '../../../components/toast';
@@ -16,19 +18,22 @@ import type { ProjectContext } from '../../types';
 import { isCopy } from '../copy-text';
 import { useModuleColumnValues } from './module-columns';
 import { announceEdge, announcePosition, derogationHint, KEYBOARD_HINT, notAllowedLines, notAllowedTitle } from './kanban-messages';
-import { insertionIndex, orderColumn, planDrop, planKeyMove, verticalScrollStep, type KeyDirection } from './kanban-order';
+import { insertionIndex, verticalScrollStep, type KeyDirection } from './kanban-order';
 import { RANK_OVERFLOW_MESSAGE } from '../../../../core/domain/rank';
 import './kanban-board.css';
 import './kanban-columns.css';
 import { KanbanAddColumn } from './KanbanAddColumn';
 import { KanbanCard } from './KanbanCard';
 import { KanbanColumnHeader } from './KanbanColumnHeader';
+import { KanbanFilterBar } from './KanbanFilterBar';
 import { KanbanLabelsDialog } from './KanbanLabelsDialog';
 import { KanbanColumnsPanel } from './KanbanColumnsPanel';
 import { KanbanModeNote } from './KanbanModeNote';
 import { KanbanQuickAdd } from './KanbanQuickAdd';
 import { KanbanReason } from './KanbanReason';
 import { MODE_MIXED, shownName } from './kanban-columns-messages';
+import { EMPTY_FILTER, applyFilter, hiddenCardCount, isFilterActive, labelIdsByItem, makeFilterEnv, matchesFilter, peopleIn, planFilteredDrop, planFilteredKeyMove, type KanbanFilter } from './kanban-filter';
+import { addedButHidden, leftTheFilter } from './kanban-filter-messages';
 import { LABELS_LIMITED } from './kanban-labels-messages';
 import { useLabelsState } from './use-labels-state';
 import { buildColumns, useBoardState, type ViewColumn } from './use-board-state';
@@ -46,6 +51,13 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const labels = useLabelsState(ctx, readOnly);
   // Carte dont la fenêtre « Étiquettes » est ouverte (rendue ici, au niveau du tableau).
   const [labelsFor, setLabelsFor] = useState<Item | null>(null);
+  // Filtre du tableau (D2a) : un état local à l'écran, jamais stocké ni envoyé ; il survit à l'ouverture d'une fiche, se perd en
+  // quittant le tableau et se remet à zéro quand on passe à un autre tableau du même projet (le composant est réutilisé).
+  const [filterState, setFilterState] = useState<{ viewKey: string; filter: KanbanFilter }>({ viewKey: view.key, filter: EMPTY_FILTER });
+  const filter = filterState.viewKey === view.key ? filterState.filter : EMPTY_FILTER;
+  const setFilter = (next: KanbanFilter) => setFilterState({ viewKey: view.key, filter: next });
+  // Phrase à ajouter à l'annonce de la pose d'une étiquette qui fait sortir la carte du filtre.
+  const leftNote = useRef<string | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
   const [dragging, setDragging] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
@@ -114,6 +126,24 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const shownOf = (key: string | null) => (key !== null && states[key]?.renamed ? shownName(states[key]!) : null);
   // Retard : règle du noyau (R1).
   const late = overdueIds(def, ctx.items);
+  // Filtre : cartes affichées par colonne ; le rang, le clavier et les annonces comptent sur elles (`kanban-filter.ts`).
+  const filterEnv = makeFilterEnv({ def, items: ctx.items, assignments: labels.state?.assignments ?? [], late, today: toIsoDate(new Date()) });
+  const filtering = isFilterActive(filter);
+  const shownColumns = columns.map((c) => ({ ...c, shown: filtering ? applyFilter(c.cards, filter, filterEnv) : c.cards }));
+  const hiddenCards = hiddenCardCount(columns, filter, filterEnv);
+  const onLabelsState = (next: LabelState) => {
+    if (labelsFor && filtering) {
+      const was = matchesFilter(labelsFor, filter, filterEnv);
+      const byItem = labelIdsByItem(next.assignments);
+      const now = matchesFilter(labelsFor, filter, { ...filterEnv, labelIdsOf: (id) => byItem.get(id) ?? [] });
+      leftNote.current = was && !now ? leftTheFilter(labelsFor.ref) : null;
+    } else leftNote.current = null;
+    labels.apply(next);
+  };
+  const onLabelsAnnounce = (text: string) => {
+    setLive(leftNote.current ? `${text} ${leftNote.current}` : text);
+    leftNote.current = null;
+  };
 
   /**
    * Passe la carte dans une autre colonne, à la position `rank` si elle est donnée. Rend `true` si la carte a bougé. Les règles
@@ -229,9 +259,9 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     const item = items.find((i) => i.id === id);
     setDragging(null);
     if (!item) return;
-    const column = columns.find((c) => c.key === state)!;
+    const column = shownColumns.find((c) => c.key === state)!;
     try {
-      const plan = planDrop(column.cards, item, indexAt(e.currentTarget, e.clientY));
+      const plan = planFilteredDrop(column.cards, column.shown, item, indexAt(e.currentTarget, e.clientY));
       if (plan.noop) return;
       const announce = announcePosition(item.ref, plan.position, plan.total, column.label);
       if (free) {
@@ -256,7 +286,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     if (keyLock.current && keyLock.current.items === ctx.items && Date.now() < keyLock.current.until) return;
     const label = columns.find((c) => c.cards.some((x) => x.id === item.id))?.label ?? '';
     try {
-      const plan = planKeyMove(columns, item.id, direction);
+      const plan = planFilteredKeyMove(shownColumns, item.id, direction);
       if (!plan) return;
       if (plan.kind === 'edge') {
         setLive(announceEdge(plan.edge, item.ref, label));
@@ -295,15 +325,16 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   return (
     <div className="kanban-wrap">
       <KanbanModeNote mode={info.mode} methodName={ctx.method.definition.name} limited={board.limited} hidden={hidden} canArrange={board.canArrange} onOpenColumns={() => setPanelOpen(true)} />
+      <KanbanFilterBar filter={filter} onChange={setFilter} labels={labels.limited ? null : (labels.state?.labels ?? null)} people={peopleIn(items, filterEnv.personOf)} hidden={hiddenCards} />
       {labels.limited && (
         <p className="kanban-labels-limited small muted" data-testid="kanban-labels-limited">
           {LABELS_LIMITED}
         </p>
       )}
       <div className="view kanban" data-view={view.key} data-board-mode={info.mode} ref={boardRef} onDragOver={autoScroll}>
-        {columns.map((col) => {
+        {shownColumns.map((col) => {
           const lineAt = drop && drop.state === col.key && dragging ? drop.index : null;
-          const others = col.cards.filter((c) => c.id !== dragging);
+          const others = col.shown.filter((c) => c.id !== dragging);
           let seen = 0;
           return (
             <section
@@ -319,9 +350,9 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
               }}
               onDrop={(e) => onDrop(e, col.key)}
             >
-              <KanbanColumnHeader label={col.label} count={col.cards.length} />
+              <KanbanColumnHeader label={col.label} count={col.shown.length} total={col.cards.length} />
               <ul className="kanban-cards">
-                {col.cards.map((i) => {
+                {col.shown.map((i) => {
                   // Trait d'insertion : porté par la carte voisine (avant elle, ou après la dernière), sans rien ajouter à la mise en page.
                   const rank = i.id === dragging ? -1 : seen++;
                   const dropSpot = lineAt === null || rank < 0 ? undefined : rank === lineAt ? 'before' : rank === others.length - 1 && lineAt >= others.length ? 'after' : undefined;
@@ -371,6 +402,9 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
                 initialShown={workflow ? shownOf(workflow.initial) : null}
                 {...(free && !col.provisional ? { place: { columnId: col.key, first: col.key === columns[0]!.key } } : {})}
                 readOnly={readOnly}
+                onCreated={(created) => {
+                  if (filtering && !matchesFilter(created, filter, filterEnv)) setLive(addedButHidden(created.ref));
+                }}
               />
             </section>
           );
@@ -398,8 +432,8 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
             state={labels.state}
             access={{ canCreate: labels.canCreate, canAttach: labels.canAttach, canManage: labels.canManage }}
             onClose={() => setLabelsFor(null)}
-            onState={labels.apply}
-            onAnnounce={setLive}
+            onState={onLabelsState}
+            onAnnounce={onLabelsAnnounce}
           />
         )}
         {reason && (

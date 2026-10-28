@@ -37,9 +37,11 @@ export interface KanbanQuickAddProps {
   readOnly: boolean;
   /** Pour l'essai de rendu statique : le champ est ouvert d'emblée. */
   defaultOpen?: boolean;
+  /** Rappel après la création de la carte (le tableau dit si le filtre la masque). */
+  onCreated?: (item: Item) => void;
 }
 
-export function KanbanQuickAdd({ ctx, view, state, stateLabel, initial, initialLabel, stateShown, initialShown, place, readOnly, defaultOpen = false }: KanbanQuickAddProps) {
+export function KanbanQuickAdd({ ctx, view, state, stateLabel, initial, initialLabel, stateShown, initialShown, place, readOnly, defaultOpen = false, onCreated }: KanbanQuickAddProps) {
   const toast = useToast();
   const def = ctx.method.definition;
   const types = view.typeKeys.map((k) => findType(def, k)).filter((t): t is NonNullable<typeof t> => !!t);
@@ -82,6 +84,7 @@ export function KanbanQuickAdd({ ctx, view, state, stateLabel, initial, initialL
     let created: Item | null = null;
     try {
       created = await call('items.create', { projectId: ctx.project.id, typeKey, title: text });
+      onCreated?.(created);
       if (place && !place.first) {
         // Tableau libre : aucune étape n'est écrite, la carte est rangée dans la colonne visée.
         try {
