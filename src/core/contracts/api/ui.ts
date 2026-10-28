@@ -3,7 +3,7 @@
  * `docs/chantiers/U-ergonomie.md` ; étude `docs/ergonomie/ADR-U1.md` v3).
  * Les méthodes de ce module sont préfixées par `ui.`. Seul le responsable du module modifie ce fichier.
  * Préférences d'interface du compte courant (menu, « Mon travail », tableaux de bord des projets) et modèles de
- * disposition (« Essentiel », « Complet », modèle d'équipe proposé, jamais imposé). Une préférence ne donne aucun droit :
+ * disposition (« Personne seule », « Essentiel », « Complet », modèle d'équipe proposé, jamais imposé). Une préférence ne donne aucun droit :
  * masquer une rubrique n'est pas une protection, les droits restent contrôlés par le noyau (R-51).
  * Aucune donnée métier, aucune requête « tous projets » ; aucun nom `ui.render` ni `ui.panel` (capacités du courtier
  * des extensions de N). La clé du compte n'est jamais un paramètre : elle est déduite de la session ; aucune méthode ne
@@ -29,7 +29,7 @@ export const uiParams = {
   /** Efface une portée du compte courant (retour au modèle). */
   'ui.resetPreferences': z.strictObject({ scope: uiScopeSchema }),
   /** Adopte un modèle (fourni, d'équipe ou la disposition de l'espace individuel `local`), en une seule transaction. */
-  'ui.adoptTemplate': z.strictObject({ from: z.union([z.literal('essentiel'), z.literal('complet'), z.literal('local'), teamTemplateRef]) }),
+  'ui.adoptTemplate': z.strictObject({ from: z.union([z.literal('personne-seule'), z.literal('essentiel'), z.literal('complet'), z.literal('local'), teamTemplateRef]) }),
   /** Modèles proposés : fournis et d'équipe non retirés ; fait servant au modèle par défaut. */
   'ui.listTemplates': noParams,
   /** Disposition gardée sur ce poste seulement (poste synchronisé avec un autre compte, ADR-U1 §4.3) : table propre au
@@ -47,7 +47,7 @@ export type UiPreferenceEntry =
   | { scope: `dashboard:${string}`; data: DashboardOverlay; rev: number; updatedAt: string; savedOn: 'workspace' | 'station' };
 
 export interface UiTemplate {
-  /** `essentiel`, `complet` ou `team:<id>`. */
+  /** `personne-seule`, `essentiel`, `complet` ou `team:<id>`. */
   ref: string;
   name: string;
   kind: 'provided' | 'team';

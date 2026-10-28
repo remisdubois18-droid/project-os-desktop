@@ -15,7 +15,7 @@ function VaultWelcomeAction() {
   const [open, setOpen] = useState(false);
   return (
     <div className="vault-welcome">
-      <p>Coffre des secrets du poste : chiffré (système ou applicatif à mot de passe), ou risque « sans coffre » accepté et tracé.</p>
+      <p>Voir et régler les accès secrets (mots de passe, clés) gardés sur ce poste.</p>
       <Button variant="secondary" onClick={() => setOpen(true)}>
         Coffre des secrets…
       </Button>
