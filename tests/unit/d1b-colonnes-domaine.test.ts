@@ -341,10 +341,12 @@ describe('règle de la méthode : la vue Kanban', () => {
   });
   it('les méthodes fournies et prêtes à l’emploi restent valides et leur tableau est fixe', () => {
     const all = [...BUILTIN_METHODS, ...METHOD_LIBRARY.map((e) => e.definition)];
-    expect(all.length).toBeGreaterThanOrEqual(14);
+    expect(all.length).toBeGreaterThanOrEqual(14); // 6 versions fournies d'avant, 8 méthodes prêtes à l'emploi, et « Tableau libre »
     for (const m of all) {
       expect(validateMethodDefinition(m).issues, m.key).toEqual([]);
-      for (const v of m.views.filter((x) => x.kind === 'kanban')) expect(boardMode(m, v).mode, `${m.key}/${v.key}`).toBe('fixed');
+      // Seule la méthode fournie « Tableau libre » (étape 8) a un tableau libre ; toutes les autres sont à étapes.
+      const expected = m.key === 'builtin.board' ? 'free' : 'fixed';
+      for (const v of m.views.filter((x) => x.kind === 'kanban')) expect(boardMode(m, v).mode, `${m.key}/${v.key}`).toBe(expected);
     }
   });
 });
