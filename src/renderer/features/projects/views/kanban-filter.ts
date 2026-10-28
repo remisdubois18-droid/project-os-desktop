@@ -6,8 +6,11 @@
  * repris tel quel **sur la colonne entière** ; ici on ne fait que convertir l'index d'insertion parmi les cartes affichées
  * en index dans la colonne entière. Le service ne calcule toujours aucun rang.
  */
+import type { Item } from '../../../../core/contracts/entities';
+import type { MethodDefinition } from '../../../../core/contracts/method';
 import { foldText } from '../../../../core/domain/text';
 import { periodOf } from '../../../../core/finance/workload';
+import { dateOf, roleOf } from './common';
 import { orderColumn, rankForIndex, type Card, type DropPlan, type KeyDirection, type KeyMove } from './kanban-order';
 
 export interface FilterCard {
@@ -40,6 +43,38 @@ export interface FilterEnv {
   late: ReadonlySet<string>;
   /** Jour local, `AAAA-MM-JJ`. */
   today: string;
+}
+
+/** Étiquettes posées, par carte (une carte sans pose n'a pas d'entrée). */
+export function labelIdsByItem(assignments: readonly { itemId: string; labelId: string }[]): ReadonlyMap<string, readonly string[]> {
+  const out = new Map<string, string[]>();
+  for (const a of assignments) out.set(a.itemId, [...(out.get(a.itemId) ?? []), a.labelId]);
+  return out;
+}
+
+/**
+ * Ce que le filtre lit des cartes du tableau, d'après les règles du noyau : le responsable est la valeur du champ qui tient le
+ * rôle `assignee` (un type sans ce rôle n'a pas de responsable), l'échéance celle des rôles `due` puis `date`, le retard
+ * l'ensemble `overdueIds`. Aucune règle n'est copiée ici.
+ */
+export function makeFilterEnv(args: { def: MethodDefinition; items: readonly Item[]; assignments: readonly { itemId: string; labelId: string }[]; late: ReadonlySet<string>; today: string }): FilterEnv {
+  const byId = new Map(args.items.map((i) => [i.id, i]));
+  const labels = labelIdsByItem(args.assignments);
+  return {
+    labelIdsOf: (id) => labels.get(id) ?? [],
+    personOf: (c) => {
+      const item = byId.get(c.id);
+      const value = item ? roleOf(args.def, item, 'assignee') : undefined;
+      const name = value === undefined || value === null ? '' : String(value).trim();
+      return name === '' ? null : name;
+    },
+    dueOf: (c) => {
+      const item = byId.get(c.id);
+      return item ? dateOf(args.def, item, 'due', 'date') : null;
+    },
+    late: args.late,
+    today: args.today,
+  };
 }
 
 export function isFilterActive(f: KanbanFilter): boolean {
