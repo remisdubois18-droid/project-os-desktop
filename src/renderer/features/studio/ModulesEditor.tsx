@@ -89,7 +89,7 @@ function TypeSelect({ id, label, value, def, trait, onChange }: { id: string; la
         {def.objectTypes.map((t) => (
           <option key={t.key} value={t.key}>
             {t.label}
-            {trait && !t.traits.includes(trait as never) ? ' (trait manquant)' : ''}
+            {trait && !t.traits.includes(trait as never) ? ' (usage manquant)' : ''}
           </option>
         ))}
       </select>
@@ -226,7 +226,7 @@ function RisksEditor({ def, block, onBlock }: { def: MethodDefinition; block: Ri
               </div>
             )}
             <div className="studio-grid">
-              <TypeSelect id={fid(...tb, 'typeKey')} label="Type d’objet" value={cfg.typeKey} def={def} trait="risk" onChange={(k) => setType(i, newRiskTypeConfig(def, k))} />
+              <TypeSelect id={fid(...tb, 'typeKey')} label="Type d’élément" value={cfg.typeKey} def={def} trait="risk" onChange={(k) => setType(i, newRiskTypeConfig(def, k))} />
               <FieldSelect id={fid(...tb, 'probabilityField')} label="Probabilité (liste)" value={cfg.probabilityField} fields={f(cfg.typeKey, ['enum'])} onChange={(k) => setType(i, { ...cfg, probabilityField: k ?? '' })} />
               <FieldSelect id={fid(...tb, 'impactField')} label="Impact (liste)" value={cfg.impactField} fields={f(cfg.typeKey, ['enum'])} onChange={(k) => setType(i, { ...cfg, impactField: k ?? '' })} />
               <FieldSelect
@@ -361,7 +361,7 @@ function FinanceEditor({ def, block, onBlock }: { def: MethodDefinition; block: 
             <Button size="sm" disabled={!budgetPart} onClick={() => budgetPart && setPart('budget', budgetPart)}>
               Suivre le budget
             </Button>
-            {!budgetPart && <span className="hint small">Ajoutez d’abord un type portant le trait « Ligne budgétaire ».</span>}
+            {!budgetPart && <span className="hint small">Ajoutez d’abord un type portant l’usage « Ligne budgétaire ».</span>}
           </div>
         ) : (
           <>
@@ -509,10 +509,10 @@ function ItemsOptions({ def, section, id, label, onChange }: { def: MethodDefini
   };
   return (
     <div className="studio-grid" id={id}>
-      <TypeSelect id={`${id}-type`} label={`Type d’objet listé (${label})`} value={opts.typeKey} def={def} onChange={(k) => set({ typeKey: k, states: undefined, fields: undefined })} />
+      <TypeSelect id={`${id}-type`} label={`Type d’élément listé (${label})`} value={opts.typeKey} def={def} onChange={(k) => set({ typeKey: k, states: undefined, fields: undefined })} />
       <fieldset className="studio-label">
         <legend>États retenus (aucun coché : tous)</legend>
-        {states.length === 0 && <span>Ce type n’a pas de workflow : tous les objets sont listés.</span>}
+        {states.length === 0 && <span>Ce type n’a pas d’étapes : tous les éléments sont listés.</span>}
         {states.map((st) => (
           <label key={st.key}>
             <input type="checkbox" checked={opts.states?.includes(st.key) ?? false} onChange={(e) => set({ states: e.target.checked ? [...(opts.states ?? []), st.key] : (opts.states ?? []).filter((k) => k !== st.key) })} />
@@ -531,7 +531,7 @@ function ItemsOptions({ def, section, id, label, onChange }: { def: MethodDefini
         ))}
       </fieldset>
       <div className="studio-label">
-        <label htmlFor={`${id}-link`}>Genre de lien (facultatif ; vide : objets de l’ordre du jour)</label>
+        <label htmlFor={`${id}-link`}>Genre de lien (facultatif ; vide : éléments de l’ordre du jour)</label>
         <input id={`${id}-link`} value={opts.linkKind ?? ''} maxLength={80} onChange={(e) => set({ linkKind: e.target.value.trim() })} />
       </div>
     </div>
