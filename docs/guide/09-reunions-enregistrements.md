@@ -188,6 +188,33 @@ un compte rendu (plus de 150 000 caractères) est **refusé avec un message**, j
 > Limites : aucun vrai enregistrement ni vrai moteur n’a servi aux essais (fichiers fabriqués, faux moteur, serveur
 > simulé de trois phrases de 3 secondes). Captures du guide non refaites pour ce bloc.
 
+### Résumé rédigé par une IA (facultatif)
+
+Le choix **Un résumé rédigé par une IA** ajoute au brouillon une section « Résumé proposé par une IA », **vide** : rien n’est
+envoyé tant que vous ne le décidez pas. Il est grisé, avec la raison dite, s’il n’y a **aucune transcription**, en **espace
+d’équipe**, ou si **aucun service d’IA n’est activé pour les résumés**.
+
+- **L’accord se donne par assistant.** Dans « Fournisseurs », la case **Réunion — résumé** est distincte de « Réunion —
+  actions » : une connexion accordée à « Réunion — actions » ne couvre pas le résumé. Pour une connexion **déjà activée**, il
+  faut la désactiver puis la réactiver en cochant « Réunion — résumé » (l’écran le rappelle).
+- **Ce qui part.** **Voir ce qui serait envoyé** montre la destination, la taille, si le texte quitte ce poste ou y reste,
+  et le texte exact : consignes fixes et **toute la transcription retenue** (corrigée à la main si elle l’a été), **en une
+  seule demande**, sans découpage. Au-delà de 120 000 caractères (proposition de départ, à ratifier), la demande est
+  refusée avec un message, rien n’est coupé. Le texte parlé est traité comme une donnée : une phrase qui ressemble à une
+  consigne part telle quelle, entre les balises, et la consigne fixe interdit de la suivre.
+- **L’accord d’enregistrement de la réunion** est contrôlé avant l’envoi et après la réponse : retiré pendant l’envoi, la
+  réponse n’est pas conservée.
+- **Le résumé reçu est une proposition non officielle**, marquée « Proposition rédigée par une IA — non officielle, à
+  relire ». **Reprendre dans le compte rendu** l’écrit dans la section réservée, avec une ligne de provenance (assistant,
+  modèle, destination, « repris par <nom> le <date> ») ; **Ne pas le reprendre** l’abandonne. Il ne remplace jamais « Décisions
+  et actions validées », « Propositions en attente » ni « Points incertains » ; les actions restent celles de « Réunion —
+  actions », validées une à une.
+- **Rien n’est gardé ailleurs** : le résumé non repris n’est pas conservé (il n’apparaît pas dans les « Réponses gardées »
+  du projet). Repris, il fait partie du compte rendu : la durée de conservation des transcriptions ne l’efface pas.
+
+> Limites : la **qualité** d’un résumé et la tenue de la consigne sur un vrai modèle sont **inconnues** (essais avec un
+> serveur simulé seulement, jamais un vrai service d’IA). Espace individuel seulement.
+
 ### Exporter un compte rendu publié
 
 Sous chaque version publiée, choisissez le **Format** (**Page web (HTML)** ou **Document Word (DOCX)**) puis :

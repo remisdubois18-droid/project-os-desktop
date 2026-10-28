@@ -8,6 +8,7 @@ import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, ErrorBanner } from '../../components/ui';
 import { useRunner } from './common';
+import { MinutesAiSummary, REACTIVATE_HINT, useSummaryConnections } from './MinutesAiSummary';
 import { SpokenText } from './SpokenText';
 
 export const MODE_LABELS: Record<Mode, string> = { notes: 'Mes notes', transcription: 'Le texte parlé', ia: 'Un résumé rédigé par une IA' };
@@ -36,10 +37,12 @@ export function draftBaseSentence(s: MinutesSourceInfo, hasDraft: boolean): stri
   return `Le brouillon actuel a été préparé à partir ${how}.`;
 }
 
-export function MinutesMode({ detail, aiReady = false, onChanged }: { detail: MeetingDetail; aiReady?: boolean; onChanged: () => void }) {
+export function MinutesMode({ detail, onChanged }: { detail: MeetingDetail; onChanged: () => void }) {
   const meetingId = detail.meeting.id;
   const src = useQuery(() => call('meetings.minutesSource', { meetingId }), [meetingId, detail.meeting.rev]);
   const { run, error, busy } = useRunner();
+  const ai = useSummaryConnections();
+  const aiReady = ai.connections.length > 0;
   const [asDefault, setAsDefault] = useState(false);
   const [open, setOpen] = useState<boolean | null>(null);
   const s = src.data;
@@ -78,6 +81,7 @@ export function MinutesMode({ detail, aiReady = false, onChanged }: { detail: Me
               <div id={`${id}-d`} className="small muted">
                 {MODE_HINTS[mode]}
                 {why && <> <em>{why}</em></>}
+                {mode === 'ia' && !aiReady && !s.team && <> <em>{REACTIVATE_HINT}</em></>}
               </div>
             </div>
           );
@@ -96,6 +100,7 @@ export function MinutesMode({ detail, aiReady = false, onChanged }: { detail: Me
       {base && <p className="small" role="status">{base} Pour appliquer un nouveau choix, utilisez les boutons du brouillon ci-dessous.</p>}
       {!base && detail.minutesDraft === null && <p className="small muted">Le choix sera appliqué quand vous générerez le brouillon.</p>}
       {hasSpoken && <SpokenText detail={detail} source={s} onChanged={refresh} />}
+      {current === 'ia' && !s.team && <MinutesAiSummary detail={detail} source={s} connections={ai.connections} onChanged={refresh} />}
     </details>
   );
 }
