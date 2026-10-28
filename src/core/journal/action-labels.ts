@@ -120,6 +120,15 @@ export const ACTION_LABELS: Record<string, string> = {
   // Modèles d'équipe de l'interface (chantier U, lot U3 ; REP-20261005-1415-U, U-13 (2)).
   'ui.template.published': 'Modèle d’équipe publié',
   'ui.template.retired': 'Modèle d’équipe retiré',
+  // Colonnes du tableau Kanban (D1B) : le détail est dans le résumé (`data.summary`).
+  'board.columnAdded': 'Colonne ajoutée',
+  'board.columnsAdded': 'Colonnes ajoutées',
+  'board.columnRenamed': 'Colonne renommée',
+  'board.columnMoved': 'Colonne déplacée',
+  'board.columnRemoved': 'Colonne retirée',
+  'board.cardPlaced': 'Carte placée',
+  'board.displayChanged': 'Affichage des colonnes réglé',
+  'board.displayReset': 'Colonnes de la méthode rétablies',
 };
 
 /**
@@ -156,6 +165,7 @@ export const MODULE_ACTION_LABELS: Record<string, string> = {
   sync: 'Point de synchronisation',
   recordings: 'Enregistrements',
   checklist: 'Liste à cocher',
+  board: 'Tableau',
 };
 
 /**
