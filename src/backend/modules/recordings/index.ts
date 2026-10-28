@@ -206,6 +206,7 @@ export const recordingsModule: BackendModule = {
       'recordings.captures': (p) => svc().captures(p.meetingId),
       'recordings.recoverCapture': (p) => svc().recoverCapture(p),
       'recordings.transcript': (p) => svc().transcript(p.id),
+      'recordings.correctTranscript': (p) => svc().correctTranscript(p),
       'recordings.previewExtraction': (p) => svc().previewExtraction(p),
       'recordings.extractActions': (p) => svc().extractActions(p),
       // Partage des transcriptions (lot K-14, §9.4 point 5).

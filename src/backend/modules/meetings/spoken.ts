@@ -1,0 +1,98 @@
+/**
+ * Lecture du texte parlé d'une réunion pour le compte rendu (C1) : **lecture seule** des tables des enregistrements,
+ * bornée à l'espace individuel (jamais en équipe : les brouillons voyagent, les enregistrements non), tolérante à
+ * l'absence des tables, sans jamais lire le texte pour l'empreinte (`text_sha256` seulement). Précédents :
+ * `providers/service.ts` (lecture de `recording_transcripts`), `documents/service.ts` (`isShared`).
+ */
+import type { SpokenSegment } from '../../../core/meetings/spoken';
+import { parseJson } from '../../util/json';
+import type { WorkspaceSession } from '../../workspace/session';
+
+/** Borne du nombre de passages lus d'une transcription. */
+export const SPOKEN_MAX_SEGMENTS = 20_000;
+
+type Db = WorkspaceSession['db'];
+
+/** Espace d'équipe (réglage d'accès « team ») : aucune table d'enregistrement n'y est lue. */
+export function isTeamSpace(db: Db): boolean {
+  try {
+    return db.get<{ value: string }>(`SELECT value FROM access_settings WHERE key = 'team'`)?.value === '1';
+  } catch {
+    return false;
+  }
+}
+
+/** Dernière transcription non supprimée d'un enregistrement de la réunion, sans son texte. */
+export interface SpokenTranscript {
+  recordingId: string;
+  fileName: string;
+  recordingCreatedAt: string;
+  transcriptId: string;
+  version: number;
+  correctedFrom: number | null;
+  characters: number;
+  textSha256: string;
+  segments: SpokenSegment[];
+}
+
+const hasTable = (db: Db, name: string) => !!db.get(`SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = ?`, name);
+
+/** Passages d'une colonne JSON, contrôlés champ par champ ; un élément mal formé est écarté. */
+export function parseSegments(raw: string): SpokenSegment[] {
+  const list = parseJson<unknown>(raw, []);
+  if (!Array.isArray(list)) return [];
+  const out: SpokenSegment[] = [];
+  for (const e of list.slice(0, SPOKEN_MAX_SEGMENTS)) {
+    if (typeof e !== 'object' || e === null) continue;
+    const { startMs, endMs, text } = e as Record<string, unknown>;
+    if (typeof text !== 'string' || typeof startMs !== 'number' || typeof endMs !== 'number' || !Number.isFinite(startMs) || !Number.isFinite(endMs) || startMs < 0 || endMs < startMs) continue;
+    out.push({ startMs, endMs, text });
+  }
+  return out;
+}
+
+interface Row {
+  rid: string;
+  file_name: string;
+  rec_at: string;
+  id: string;
+  version: number;
+  corrected_from: number | null;
+  characters: number;
+  text_sha256: string;
+  segments: string;
+}
+
+/**
+ * Transcriptions des enregistrements **de cette réunion** (jamais d'une autre), une par enregistrement : la version la plus
+ * récente non supprimée (`withSegments` faux : passages non lus, pour les appels qui n'en ont pas besoin). Vide en équipe, sans les tables, ou en cas d'erreur de lecture.
+ */
+export function readSpokenTranscripts(db: Db, meetingId: string, withSegments = true): SpokenTranscript[] {
+  try {
+    if (isTeamSpace(db) || !hasTable(db, 'recordings') || !hasTable(db, 'recording_transcripts')) return [];
+    const rows = db.all<Row>(
+      `SELECT r.id AS rid, r.file_name AS file_name, r.created_at AS rec_at, t.id AS id, t.version AS version, t.corrected_from AS corrected_from,
+              t.characters AS characters, t.text_sha256 AS text_sha256, ${withSegments ? 't.segments' : "'[]'"} AS segments
+         FROM recordings r JOIN recording_transcripts t ON t.recording_id = r.id
+        WHERE r.meeting_id = ? AND t.meeting_id = ? AND t.deleted_at IS NULL
+        ORDER BY r.created_at, r.rowid, t.version`,
+      meetingId,
+      meetingId,
+    );
+    const latest = new Map<string, Row>();
+    for (const r of rows) latest.set(r.rid, r);
+    return [...latest.values()].map((r) => ({
+      recordingId: r.rid,
+      fileName: r.file_name,
+      recordingCreatedAt: r.rec_at,
+      transcriptId: r.id,
+      version: Number(r.version),
+      correctedFrom: r.corrected_from === null ? null : Number(r.corrected_from),
+      characters: Number(r.characters),
+      textSha256: r.text_sha256,
+      segments: parseSegments(r.segments),
+    }));
+  } catch {
+    return [];
+  }
+}

@@ -68,13 +68,13 @@ describe('uc08-RO-1 — listes fermées (traduction des décisions)', () => {
         'meetings.schedule', 'meetings.setMeetingType', 'meetings.updateNotes', 'meetings.addAgendaPoint', 'meetings.updateAgendaPoint',
         'meetings.moveAgendaPoint', 'meetings.removeAgendaPoint', 'meetings.addParticipant', 'meetings.updateParticipant',
         'meetings.removeParticipant', 'meetings.addAttachment', 'meetings.removeAttachment', 'meetings.restoreAttachmentFile',
-        'meetings.createProposal', 'meetings.rejectProposal', 'meetings.generateMinutes', 'meetings.saveMinutesDraft', 'meetings.publishMinutes',
+        'meetings.createProposal', 'meetings.rejectProposal', 'meetings.generateMinutes', 'meetings.setMinutesMode', 'meetings.setSpokenMark', 'meetings.saveMinutesDraft', 'meetings.publishMinutes',
         'recordings.startCapture', 'recordings.appendCapture', 'recordings.pauseCapture', 'recordings.resumeCapture', 'recordings.stopCapture',
         'recordings.abortCapture', 'recordings.recoverCapture', 'recordings.recordConsent', 'recordings.importAudio', 'recordings.transcribe',
-        'recordings.extractActions',
+        'recordings.extractActions', 'recordings.correctTranscript',
       ].sort(),
     );
-    expect(MEETING_WRITES.size).toBe(36);
+    expect(MEETING_WRITES.size).toBe(39);
     expect([...MEETING_MODULE_METHODS].sort()).toEqual(
       [
         'meetings.updateAgendaPoint', 'meetings.moveAgendaPoint', 'meetings.removeAgendaPoint', 'meetings.updateParticipant',

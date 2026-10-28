@@ -163,6 +163,17 @@ export const recordingsParams = {
   'recordings.redeemSendConsent': z.strictObject({ recordingId: idSchema, configId: idSchema, consentToken: z.string().min(16).max(200) }),
   'recordings.transcript': z.strictObject({ id: idSchema }),
   /**
+   * Correction à la main d'un texte transcrit (C1) : crée une **nouvelle version** de la transcription (l'original est
+   * gardé, jamais modifié sur place). `segments` : le texte de **chaque** passage de l'original (mêmes index, mêmes
+   * instants) ; 20 000 caractères par passage, 500 000 au total.
+   */
+  'recordings.correctTranscript': z
+    .strictObject({
+      transcriptId: idSchema,
+      segments: z.array(z.strictObject({ index: z.number().int().min(0).max(19_999), text: z.string().max(20_000) })).min(1).max(20_000),
+    })
+    .refine((p) => p.segments.reduce((n, s) => n + s.text.length, 0) <= 500_000, { message: 'Le texte corrigé dépasse 500 000 caractères.' }),
+  /**
    * Envoi encore permis pour le texte de cette transcription (relu par `providers.run` avant chaque partie d'une
    * extraction et avant de conserver les propositions) : transcription non supprimée, accord d'enregistrement en
    * vigueur et aucun retrait ou refus enregistré depuis l'accord `consentId` en vigueur au début de l'envoi ; un repère
@@ -273,6 +284,8 @@ export interface TranscriptSummary {
   createdAt: string;
   createdBy: string;
   deletedAt: string | null;
+  /** Numéro de la version dont celle-ci est la correction à la main (C1) ; `null` : texte tel que rendu par le moteur. */
+  correctedFrom: number | null;
   /** Extractions déjà faites pour cette version du texte. */
   extractions: RecordingExtractionInfo[];
 }
@@ -433,6 +446,7 @@ export interface RecordingsResults {
   'recordings.recoverCapture': CaptureSummary;
   'recordings.sendAllowed': { allowed: boolean; reason: string | null };
   'recordings.transcript': TranscriptDetail;
+  'recordings.correctTranscript': TranscriptDetail;
   'recordings.previewExtraction': ExtractionPreview;
   'recordings.extractActions': AssistantRunResult;
 }
