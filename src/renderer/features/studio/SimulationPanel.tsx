@@ -20,6 +20,7 @@ const RULE_LABELS: Record<SimulationFinding['rule'], string> = {
   unused_workflow: 'Workflow inutilisé',
   type_without_view: 'Type sans vue',
   unusable_view: 'Vue inexploitable',
+  free_board: 'Tableau libre',
   impossible_rule: 'Contrôle jamais satisfait',
   formula_problem: 'Formule incohérente',
   form_section: 'Mise en page du formulaire',
