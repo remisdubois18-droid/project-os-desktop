@@ -6,7 +6,7 @@
  * Toute écriture est transactionnelle et tracée dans l'historique (entité `meeting`).
  */
 import { existsSync, lstatSync, statSync, unlinkSync } from 'node:fs';
-import { join } from 'node:path';
+import { isAbsolute, join, relative } from 'node:path';
 import type { FileRef } from '../../../core/contracts/capture';
 import type { ApiResponse } from '../../../core/contracts/api';
 import {
@@ -998,6 +998,12 @@ export class MeetingService {
     const row = this.s.db.get<AttachmentRow>('SELECT * FROM meeting_attachments WHERE id = ?', id);
     if (!row) throw new PosError('NOT_FOUND', 'Pièce jointe introuvable.', { id });
     const path = this.toAttachment(row).absolutePath;
+    // Une ligne reçue d'un autre poste peut porter un chemin hostile : jamais de suppression hors du dossier de la réunion.
+    assertPathId(row.meeting_id);
+    const inside = relative(join(this.s.info.directory, 'files', 'meetings', row.meeting_id), path);
+    if (!inside || inside.startsWith('..') || isAbsolute(inside)) {
+      throw new PosError('VALIDATION', 'Pièce jointe invalide : son fichier n’est pas dans le dossier de la réunion. Rien n’a été appliqué.');
+    }
     this.s.tx(() => {
       const c = this.context(row.meeting_id);
       this.assertContentWritable(c);
