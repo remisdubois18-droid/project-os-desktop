@@ -138,6 +138,10 @@ export const ACTION_LABELS: Record<string, string> = {
   'label.removed': 'Étiquette retirée',
   'label.attached': 'Étiquette posée',
   'label.detached': 'Étiquette enlevée',
+  // Commentaires d'une carte (D2B) : le texte d'avant et celui d'après sont dans le détail de l'événement (`changes`), le résumé n'en porte aucun.
+  'comment.added': 'Commentaire ajouté',
+  'comment.edited': 'Commentaire modifié',
+  'comment.removed': 'Commentaire supprimé',
 };
 
 /**
@@ -176,6 +180,7 @@ export const MODULE_ACTION_LABELS: Record<string, string> = {
   checklist: 'Liste à cocher',
   board: 'Tableau',
   label: 'Étiquette',
+  comment: 'Commentaire',
 };
 
 /**

@@ -25,6 +25,7 @@ export const KIND_LABELS: Record<string, string> = {
   // Colonnes du tableau (D1B) et étiquettes (D2a) : sans ces entrées le mot brut s'écrirait devant chaque événement.
   board: 'Tableau',
   label: 'Étiquette',
+  comment: 'Commentaire',
   project: 'Projet',
   item: 'Objet',
   link: 'Lien',
