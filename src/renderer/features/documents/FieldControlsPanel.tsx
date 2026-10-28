@@ -7,6 +7,7 @@
 import { useContext } from 'react';
 import type { TemplateDetail, TemplateVersion } from '../../../core/contracts/api/documents';
 import type { FieldDef } from '../../../core/contracts/method';
+import { autoBindSummary, type AutoBindResult } from '../../../core/documents/auto-bindings';
 import { describeField, needsCopyToChange } from '../../../core/documents/field-controls';
 import { usedDocFieldKeys } from '../../../core/documents/generation-fields';
 import { call } from '../../api/client';
@@ -128,5 +129,14 @@ export function FieldControlsPanel({ t, version, draftMethodVersion }: { t: Temp
       usedKeys={usedDocFieldKeys(version.bindings)}
       onOpenMethods={() => nav?.navigate({ kind: 'section', key: 'studio' })}
     />
+  );
+}
+
+/** Résumé de « Relier automatiquement » : une proposition lue avant d'enregistrer, jamais une écriture silencieuse. */
+export function AutoBindSummary({ result }: { result: AutoBindResult }) {
+  return (
+    <div className="banner banner-info documents-note" role="status" data-auto-bind="true">
+      {autoBindSummary(result)} Rien n’est enregistré tant que vous ne cliquez pas sur « Enregistrer les correspondances ».
+    </div>
   );
 }
