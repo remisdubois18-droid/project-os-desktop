@@ -21,6 +21,8 @@ const FROZEN: Record<string, string> = {
 const CURRENT: Record<string, string> = {
   'builtin.simple@1.3.0': 'bf95f8736bef0c60f3b81fe857a4d49577ee3cfc56f7a370b832ef2ac1e5b171',
   'builtin.phases@1.0.0': '22a5bce0acc729e2ac64252f50261f50fabc195c42f798c32f08cdb622889e72',
+  // D1B (2026-10-28) : méthode « Tableau libre » (aucune étape imposée), première version.
+  'builtin.board@1.0.0': '3b356150ba189c5c5cc2ac3b921a2028f3359006377a2fc25ff26c79c2ea6d20',
 };
 
 /**
