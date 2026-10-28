@@ -361,6 +361,7 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'documents.exportProjectXml': r('Exporter un planning en XML de projet', 'documents', item('documentId')),
   'documents.previewFile': r('Prévisualiser un document', 'documents', item('documentId')),
   'documents.previewPdf': r('Prévisualiser un document en PDF', 'documents', item('documentId')),
+  'documents.viewVersion': r('Voir un document dans l’application', 'documents', item('documentId')),
   'documents.search': r('Rechercher dans les documents', 'documents', project()),
   'documents.setArchived': w('Archiver un document', 'documents', item('documentId')),
   // Méthodes internes de rejeu (DOC-0, contrats seuls). Création : comme « Importer un document » (nouvel objet du type

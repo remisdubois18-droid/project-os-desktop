@@ -9,6 +9,7 @@ import { chmodSync, closeSync, lstatSync, mkdtempSync, openSync, readFileSync, r
 import { tmpdir } from 'node:os';
 import { basename, extname, join } from 'node:path';
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
+import type { ConverterFamily } from '../../../core/contracts/api/documents';
 import { PosError } from '../../../core/contracts/errors';
 import { openCfb } from '../../../core/documents/cfb';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
@@ -18,6 +19,7 @@ import { readerFor } from './readers';
 import { isToolCapacityError, previewTooLarge, READ_TOOL_MAX_BYTES, textTooLargeNote } from './package';
 import type { ConvertedPieceText, DocumentService } from './service';
 import { slideNotes } from './pptx';
+import { LIBREOFFICE_MISSING, libreOfficeModuleMissing } from '../../../core/documents/view-formats';
 
 const WHAT = 'Export PDF';
 
@@ -127,26 +129,33 @@ export async function previewPdf(d: DocumentService, store: PreviewStore, p: Api
   return { path: target, version: v.version, converter: converter.title };
 }
 
+/** PDF produit pour être montré : octets contrôlés (`%PDF-`, plafond de l'outil), convertisseur et famille. */
+export interface DerivedPdf {
+  pdf: Buffer;
+  converter: string;
+  family: ConverterFamily;
+}
+
 /**
- * Port de conversion ouvert au module des réunions (D-42, SCR-E5b ; exception nominative de `check-boundaries.mjs`) : PDF
- * dérivé d'un fichier de la famille « présentation » (pièce jointe de réunion, qui n'est pas un document), écrit dans le
- * dossier privé `store`. Rien n'est gardé ni synchronisé ; sans convertisseur pour les présentations : `UNSUPPORTED`.
+ * Dérivation **commune** du PDF d'un fichier (B1-VISIONNEUSE-DOCUMENTS ; séance et visionneuse des documents) : famille
+ * reconnue (et, si `only` est donné, égale à celle-ci), capacité de l'outil (D-SD-5), convertisseur capable de la
+ * famille, contrôle `%PDF-` et plafond du résultat. Rien n'est écrit : l'appelant décide quoi faire des octets. Sans
+ * LibreOffice ou avec un module manquant : `UNSUPPORTED` en une phrase (`details.converter` : `absent` ou `incomplete`,
+ * `details.family`).
  */
-export async function deriveSlideDeckPdf(
-  store: PreviewStore,
-  source: { path: string; fileName: string; key: string },
-): Promise<{ path: string; converter: string; pdfBase64: string; notes?: Array<string | null> }> {
-  const what = 'Diapositives';
-  if (converterFamilyOf(source.fileName) !== 'presentation') {
-    throw new PosError('UNSUPPORTED', `${what} : « ${source.fileName} » n’est pas une présentation que le convertisseur sait rendre en PDF.`, { fileName: source.fileName });
+export async function derivePdf(source: { path: string; fileName: string }, what: string, only?: ConverterFamily): Promise<DerivedPdf> {
+  const family = converterFamilyOf(source.fileName);
+  if (!family || (only && family !== only)) {
+    throw new PosError('UNSUPPORTED', `${what} : « ${source.fileName} » n’est pas un fichier que le convertisseur sait rendre en PDF${only === 'presentation' ? ' (présentation attendue)' : ''}.`, { fileName: source.fileName });
   }
   if ((regularFileSize(source.path) ?? 0) > READ_TOOL_MAX_BYTES) throw previewTooLarge(source.fileName);
   let converter: { path: string; title: string };
   try {
-    converter = await requireConverter('presentation', what);
+    converter = await requireConverter(family, what);
   } catch (e) {
     if (e instanceof PosError && e.code === 'UNSUPPORTED') {
-      throw new PosError('UNSUPPORTED', `Ce poste n’a pas le convertisseur facultatif (LibreOffice) pour afficher les diapositives de « ${source.fileName} » ; ouvrez le fichier PowerPoint joint.`, e.details);
+      const incomplete = (e.details as { converter?: string } | undefined)?.converter === 'incomplete';
+      throw new PosError('UNSUPPORTED', incomplete ? libreOfficeModuleMissing(family) : LIBREOFFICE_MISSING, { ...(e.details as object), converter: incomplete ? 'incomplete' : 'absent', family });
     }
     throw e;
   }
@@ -155,16 +164,41 @@ export async function deriveSlideDeckPdf(
     pdf = await convertFile(converter.path, source.path, 'pdf', what);
   } catch (e) {
     if (isToolCapacityError(e)) throw previewTooLarge(source.fileName);
+    // Phrase pour la personne (le message d'origine, technique, reste dans `details.cause`) ; le code d'origine est gardé.
+    if (e instanceof PosError && (e.code === 'VALIDATION' || e.code === 'INTERNAL')) {
+      const slow = /délai/.test(e.message);
+      throw new PosError(
+        e.code,
+        slow
+          ? `${what} : la conversion par LibreOffice a pris trop de temps et a été arrêtée. Ouvrez le fichier dans l’éditeur du poste.`
+          : `${what} : LibreOffice n’a pas réussi à convertir ce fichier. Ouvrez-le dans l’éditeur du poste.`,
+        { fileName: source.fileName, cause: e.message },
+      );
+    }
     throw e;
   }
-  if (pdf.subarray(0, 5).toString('latin1') !== '%PDF-') throw new PosError('VALIDATION', `${what} : le convertisseur a produit un fichier qui n’est pas un PDF ; il n’a pas été gardé.`);
+  if (pdf.subarray(0, 5).toString('latin1') !== '%PDF-') throw new PosError('VALIDATION', `${what} : LibreOffice n’a pas produit un PDF lisible pour ce fichier ; rien n’a été gardé. Ouvrez-le dans l’éditeur du poste.`);
   // La fenêtre est isolée du disque : elle reçoit les octets du PDF (plafond du lecteur, comme la pièce source).
   if (pdf.length > READ_TOOL_MAX_BYTES) throw previewTooLarge(source.fileName);
-  return { path: store.write(`diapositives-${source.key}.pdf`, pdf), converter: converter.title, pdfBase64: pdf.toString('base64'), notes: notesOf(source) };
+  return { pdf, converter: converter.title, family };
+}
+
+/**
+ * Port de conversion ouvert au module des réunions (D-42, SCR-E5b ; exception nominative de `check-boundaries.mjs`) : PDF
+ * dérivé d'un fichier de la famille « présentation » (pièce jointe de réunion, qui n'est pas un document), écrit dans le
+ * dossier privé `store`. Rien n'est gardé ni synchronisé ; sans convertisseur pour les présentations : `UNSUPPORTED`.
+ * Appelle la dérivation commune `derivePdf`.
+ */
+export async function deriveSlideDeckPdf(
+  store: PreviewStore,
+  source: { path: string; fileName: string; key: string },
+): Promise<{ path: string; converter: string; pdfBase64: string; notes?: Array<string | null> }> {
+  const { pdf, converter } = await derivePdf(source, 'Diapositives', 'presentation');
+  return { path: store.write(`diapositives-${source.key}.pdf`, pdf), converter, pdfBase64: pdf.toString('base64'), notes: notesOf(source) };
 }
 
 /** Notes de l'orateur par diapositive (E5c) : `.pptx` seulement ; toute autre famille ou lecture impossible → champ absent. */
-function notesOf(source: { path: string; fileName: string }): Array<string | null> | undefined {
+export function notesOf(source: { path: string; fileName: string }): Array<string | null> | undefined {
   if (extname(source.fileName).toLowerCase() !== '.pptx') return undefined;
   try {
     return slideNotes(source.path);
