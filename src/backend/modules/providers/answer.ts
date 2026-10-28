@@ -29,6 +29,11 @@ export interface ReadAnswerOptions {
   entries: readonly Pick<ContextEntry, 'ref' | 'itemId'>[];
   /** Mention de contexte partiel, ajoutée au texte de la réponse. */
   partialNotice?: string | null;
+  /**
+   * Réponse en texte brut sans sources (« Réunion — résumé », C1) : le texte est lu tel quel, sans format JSON attendu,
+   * sans avertissement de format ni mention « aucune source vérifiée » qui n'ont pas de sens ici.
+   */
+  plain?: boolean;
 }
 
 export interface ReadAnswer {
@@ -55,6 +60,16 @@ const asRef = (v: unknown): string | null => {
 };
 
 export function readAnswer(raw: string, options: ReadAnswerOptions): ReadAnswerResult {
+  if (options.plain) {
+    let text = plain(raw).trim();
+    if (!text) return { ok: false, error: new AssistantError('invalid_response', FAILURE_EMPTY) };
+    const warnings: string[] = [];
+    if (text.length > ANSWER_MAX_CHARS) {
+      text = text.slice(0, ANSWER_MAX_CHARS);
+      warnings.push(WARNING_TRUNCATED);
+    }
+    return { ok: true, answer: { text, sources: [], notices: [], warnings, noVerifiedSource: false } };
+  }
   const known = new Map<string, string | null>(options.entries.map((e) => [e.ref, e.itemId]));
   const warnings: string[] = [];
   let text: string;

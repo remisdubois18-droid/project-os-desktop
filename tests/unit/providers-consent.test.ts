@@ -143,11 +143,12 @@ describe('tranche T3 : checkConsent, checkPreviewConsent, genres écrits par pro
     }
   };
 
-  it('assistants et genres d’un accord : trois assistants connus ; genres de toutes les tâches et sources, ordre de DATA_KINDS', () => {
-    expect([...CONSENT_ASSISTANTS].sort()).toEqual(['administration', 'meeting-actions', 'project']);
+  it('assistants et genres d’un accord : quatre assistants connus ; genres de toutes les tâches et sources, ordre de DATA_KINDS', () => {
+    expect([...CONSENT_ASSISTANTS].sort()).toEqual(['administration', 'meeting-actions', 'meeting-summary', 'project']);
     expect(assistantConsentKinds('meeting-actions')).toEqual(['meeting.text', 'meeting.transcription', 'instructions.fixed']);
     expect(assistantConsentKinds('project')).toEqual(['instructions.fixed', 'project.summary', 'project.items']);
     expect(assistantConsentKinds('administration')).toEqual(['instructions.fixed', 'methods.published']);
+    expect(assistantConsentKinds('meeting-summary')).toEqual(['meeting.transcription', 'instructions.fixed']);
     expect(assistantConsentKinds('inconnu')).toBeNull();
   });
 

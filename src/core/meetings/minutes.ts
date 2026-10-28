@@ -10,6 +10,18 @@ import type { MethodDefinition } from '../contracts/method';
 import { formatDateFr, isIsoDate } from '../domain/dates';
 import { displayValue } from '../domain/fields';
 import { findState, findType, findWorkflow, roleField, roleValue } from '../domain/method-model';
+import {
+  AI_SUMMARY_SECTION_KEY,
+  AI_SUMMARY_SECTION_TITLE,
+  classifySpoken,
+  SPOKEN_SECTION_KEY,
+  SPOKEN_SECTION_TITLE,
+  SPOKEN_UNCLASSIFIED_TITLE,
+  spokenTooLong,
+  type ClassifiedSpoken,
+  type MinutesMode,
+  type SpokenSource,
+} from './spoken';
 
 export const EMPTY_SECTION = 'Aucun élément.';
 
@@ -20,13 +32,29 @@ export interface MinutesInput {
   agenda: AgendaPoint[];
   participants: Participant[];
   generalNotes: string;
-  /** Propositions dont la source est la réunion. */
+  /** Propositions dont la source est la réunion, ou rattachées à elle par un assistant (source `ai`). */
   proposals: Proposal[];
   /** Objets créés par acceptation (par identifiant). */
   resultItems: Map<string, Item>;
   /** Pour chaque section `items` (par clé de section) : objets du projet reliés à la réunion, déjà lus avec les droits du compte. */
   sectionItems?: Map<string, Item[]> | undefined;
+  /** Mode effectif du compte rendu (C1) ; absent : « notes », comme avant. */
+  mode?: MinutesMode | undefined;
+  /** Texte parlé retenu (mode « transcription » seulement) ; absent : aucun texte parlé. */
+  spoken?: SpokenSource | undefined;
 }
+
+/** Mention des propositions faites par un assistant : jamais la citation technique qui les accompagne. */
+const ASSISTANT_MENTION = 'proposée par un assistant';
+const byAssistant = (p: Proposal) => p.sourceKind === 'ai';
+
+/** Classement du texte parlé de l'entrée, ou `null` sans texte parlé. */
+export function spokenClassification(input: MinutesInput): ClassifiedSpoken | null {
+  if (input.mode !== 'transcription' || !input.spoken) return null;
+  return classifySpoken(input.spoken.segments, input.agenda, input.spoken.marks);
+}
+
+const spokenBlock = (text: string) => `Texte parlé :\n${indent(text)}`;
 
 const indent = (text: string) =>
   text
@@ -114,6 +142,7 @@ function itemsBody(section: MinutesSectionConfig, input: MinutesInput): string {
 function sectionBody(section: MinutesSectionConfig, input: MinutesInput): string {
   const kind = section.kind;
   const { method, agenda } = input;
+  const hasUncertain = input.meetingType.sections.some((x) => x.kind === 'uncertain');
   const typeLabel = (key: string) => findType(method, key)?.label ?? key;
   switch (kind) {
     case 'participants':
@@ -121,10 +150,18 @@ function sectionBody(section: MinutesSectionConfig, input: MinutesInput): string
     case 'agenda':
       return agenda.map((p, i) => `${i + 1}. ${p.title}`).join('\n');
     case 'facts': {
+      const spoken = spokenClassification(input);
+      const here = (p: AgendaPoint) => !p.uncertain || !hasUncertain;
       const blocks = agenda
-        .filter((p) => !p.uncertain && p.notes.trim())
-        .map((p) => `${agenda.indexOf(p) + 1}. ${p.title}\n${indent(p.notes)}`);
+        .filter((p) => (!p.uncertain && p.notes.trim()) || (spoken?.byPoint.has(p.id) && here(p)))
+        .map((p) => {
+          const parts = [`${agenda.indexOf(p) + 1}. ${p.title}`];
+          if (!p.uncertain && p.notes.trim()) parts.push(indent(p.notes));
+          if (spoken?.byPoint.has(p.id) && here(p)) parts.push(indent(spokenBlock(spoken.byPoint.get(p.id)!)));
+          return parts.join('\n');
+        });
       if (input.generalNotes.trim()) blocks.push(`Notes générales\n${indent(input.generalNotes)}`);
+      if (spoken?.unclassified) blocks.push(`${SPOKEN_UNCLASSIFIED_TITLE}\n${indent(spoken.unclassified)}`);
       return blocks.join('\n\n');
     }
     case 'validated':
@@ -134,24 +171,26 @@ function sectionBody(section: MinutesSectionConfig, input: MinutesInput): string
           const item = p.resultItemId ? input.resultItems.get(p.resultItemId) : undefined;
           const title = item?.title ?? p.payload.title;
           const facts = keyFacts(method, p.targetTypeKey, item?.fields ?? p.payload.fields);
-          return `- ${item ? `${item.ref} ` : ''}[${typeLabel(p.targetTypeKey)}] ${title}${facts} — validation : ${p.decidedBy ?? '?'}`;
+          return `- ${item ? `${item.ref} ` : ''}[${typeLabel(p.targetTypeKey)}] ${title}${facts} — validation : ${p.decidedBy ?? '?'}${byAssistant(p) ? ` — ${ASSISTANT_MENTION}` : ''}`;
         })
         .join('\n');
     case 'pending':
       return input.proposals
         .filter((p) => p.status === 'pending')
-        .map((p) => `- [${typeLabel(p.targetTypeKey)}] ${p.payload.title}${keyFacts(method, p.targetTypeKey, p.payload.fields)}${p.sourceExcerpt ? `\n  Extrait : « ${p.sourceExcerpt.trim()} »` : ''}`)
+        .map((p) => `- [${typeLabel(p.targetTypeKey)}] ${p.payload.title}${keyFacts(method, p.targetTypeKey, p.payload.fields)}${byAssistant(p) ? ` — ${ASSISTANT_MENTION}, à vérifier` : p.sourceExcerpt ? `\n  Extrait : « ${p.sourceExcerpt.trim()} »` : ''}`)
         .join('\n');
     case 'rejected':
       return input.proposals
         .filter((p) => p.status === 'rejected')
-        .map((p) => `- [${typeLabel(p.targetTypeKey)}] ${p.payload.title}${p.decisionNote ? ` — motif : ${p.decisionNote}` : ''}`)
+        .map((p) => `- [${typeLabel(p.targetTypeKey)}] ${p.payload.title}${p.decisionNote ? ` — motif : ${p.decisionNote}` : ''}${byAssistant(p) ? ` — ${ASSISTANT_MENTION}` : ''}`)
         .join('\n');
-    case 'uncertain':
+    case 'uncertain': {
+      const spoken = spokenClassification(input);
       return agenda
         .filter((p) => p.uncertain)
-        .map((p) => `- ${p.title}${p.notes.trim() ? `\n${indent(p.notes)}` : ''}`)
+        .map((p) => `- ${p.title}${p.notes.trim() ? `\n${indent(p.notes)}` : ''}${spoken?.byPoint.has(p.id) ? `\n${indent(spokenBlock(spoken.byPoint.get(p.id)!))}` : ''}`)
         .join('\n');
+    }
     case 'free':
       return '';
     case 'items':
@@ -159,11 +198,32 @@ function sectionBody(section: MinutesSectionConfig, input: MinutesInput): string
   }
 }
 
+/** Texte parlé à porter par la section réservée quand le type de réunion n'a pas de section « faits ». */
+function reservedSpokenBody(input: MinutesInput, spoken: ClassifiedSpoken): string {
+  const blocks = input.agenda.filter((p) => spoken.byPoint.has(p.id)).map((p) => `${input.agenda.indexOf(p) + 1}. ${p.title}\n${indent(spokenBlock(spoken.byPoint.get(p.id)!))}`);
+  if (spoken.unclassified) blocks.push(`${SPOKEN_UNCLASSIFIED_TITLE}\n${indent(spoken.unclassified)}`);
+  return blocks.join('\n\n');
+}
+
 export function buildMinutes(input: MinutesInput): MinutesSection[] {
-  return input.meetingType.sections.map((s) => {
+  const spoken = spokenClassification(input);
+  const tooLong = spoken ? spokenTooLong(spoken.characters) : null;
+  if (tooLong) throw new Error(tooLong);
+  const sections: MinutesSection[] = input.meetingType.sections.map((s) => {
     const body = sectionBody(s, input);
     return { key: s.key, kind: s.kind, title: s.title, body: body || (s.kind === 'free' ? '' : EMPTY_SECTION) };
   });
+  const factsAt = input.meetingType.sections.findIndex((s) => s.kind === 'facts');
+  const reserved: MinutesSection[] = [];
+  if (spoken && factsAt < 0) {
+    const body = reservedSpokenBody(input, spoken);
+    if (body) reserved.push({ key: SPOKEN_SECTION_KEY, kind: 'free', title: SPOKEN_SECTION_TITLE, body });
+  }
+  if (input.mode === 'ia') reserved.push({ key: AI_SUMMARY_SECTION_KEY, kind: 'free', title: AI_SUMMARY_SECTION_TITLE, body: '' });
+  if (!reserved.length) return sections;
+  // Après la section « faits » quand elle existe, à la fin sinon.
+  const at = factsAt < 0 ? sections.length : factsAt + 1;
+  return [...sections.slice(0, at), ...reserved, ...sections.slice(at)];
 }
 
 /** Texte intégral d'un compte rendu (affichage, export). */
