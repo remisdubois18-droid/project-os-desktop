@@ -23,5 +23,7 @@ export const shellModule: BackendModule = {
     'shell.copySecret': unsupported,
     'shell.clearCopiedSecret': unsupported,
     'shell.notifyDesktop': unsupported,
+    'shell.getReminderSettings': unsupported,
+    'shell.setReminderSettings': unsupported,
   }),
 };

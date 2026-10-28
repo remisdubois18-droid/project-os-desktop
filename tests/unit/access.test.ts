@@ -158,7 +158,9 @@ describe('catalogue des capacités déduit des méthodes (RC-03)', () => {
     // 72 (UC-36 C6, D-52 O5) : `access.recoverAdministrator` — reprendre un compte administrateur avec la clé de récupération ;
     // l'appelant n'a, par définition, aucun compte utilisable ; la clé (somme de contrôle, temporisation persistante, usage
     // unique) et le compte visé (administrateur complet, actif) sont contrôlés par le service.
-    expect(always.length).toBeLessThanOrEqual(72);
+    // 74 (A4, rappels) : `shell.getReminderSettings` et `shell.setReminderSettings` — interrupteur et fréquence des rappels de
+    // ce poste (settings.json), jamais les données de l'espace ni celles d'un autre compte ; aucun droit de l'espace n'est lu.
+    expect(always.length).toBeLessThanOrEqual(74);
     expect(always.map((r) => r.method).filter((m) => m.startsWith('access.') && /Share|Owner/.test(m))).toEqual([]);
     expect(always.map((r) => r.method)).toContain('shell.notifyDesktop');
     const recovery = always.filter((r) => r.method.startsWith('sync.recovery'));
