@@ -313,14 +313,15 @@ describe('P3-1 : vérification de levée (LP31-1 à LP31-4, LP31-8)', () => {
   it('écrivain imbriqué d’une méthode déclarée non captée : opération non capturable (N5)', async () => {
     const app = await openApp('a');
     const project = await app.call('projects.create', { name: 'P', methodKey: 'exemple.simple_pilotage' });
-    // Écrivain imbriqué d'un module dont la capture n'est pas possible : depuis DOC-1a les documents déclarent leur réplication
-    // et rangent `documents.addFromLibrary` parmi les méthodes « déclarées non captées » (modèles : DOC-2).
-    expect(BACKEND_MODULES.find((m) => m.id === 'documents')!.replication?.uncapturedMethods, 'documents').toContain('documents.addFromLibrary');
+    // Écrivain imbriqué d'un module dont la capture n'est pas possible : les enregistrements restent propres au poste et
+    // rangent toutes leurs méthodes parmi les « déclarées non captées » (`documents.addFromLibrary`, qui servait d'exemple, est
+    // répliqué depuis DOC-2 : les modèles voyagent).
+    expect(BACKEND_MODULES.find((m) => m.id === 'recordings')!.replication?.uncapturedMethods, 'recordings').toContain('recordings.*');
     app.registerHandlers(
       {
         'links.create': async (p: { projectId: string }) => {
           await app.call('items.create', { projectId: p.projectId, typeKey: 'action', title: 'Avant' });
-          await app.call('documents.addFromLibrary', { libraryKey: 'generique.note' });
+          await app.call('recordings.setRetention', { kind: 'audio', days: 30, justification: 'Essai de capture' });
           return null as never;
         },
       },

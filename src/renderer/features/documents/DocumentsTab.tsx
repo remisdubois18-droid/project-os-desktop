@@ -5,6 +5,7 @@ import { findWorkflow, typesWithTrait } from '../../../core/domain/method-model'
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Spinner } from '../../components/ui';
+import { callIfAllowed } from '../../components/permissions';
 import { useToast } from '../../components/toast';
 import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
@@ -71,7 +72,7 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
     () =>
       query.trim()
         ? call('documents.search', { projectId: ctx.project.id, query, includeArchived: archived })
-        : call('documents.list', { projectId: ctx.project.id, includeArchived: archived }).then((docs) => docs.map<SearchHit>((d) => ({ document: d, matchedIn: [], excerpt: null }))),
+        : callIfAllowed('documents.list', { projectId: ctx.project.id, includeArchived: archived }, ctx.project.id).then((docs) => (docs ?? []).map<SearchHit>((d) => ({ document: d, matchedIn: [], excerpt: null }))),
     [ctx.project.id, query, archived],
     concernsDocuments(ctx.project.id),
   );

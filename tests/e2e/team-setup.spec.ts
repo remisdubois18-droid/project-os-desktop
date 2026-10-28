@@ -196,7 +196,7 @@ test('passer en équipe par l’assistant : sauvegarde, renvoi à « Membres et 
   for (const { grant, scope } of observerPermissions!) {
     expect(scope).toEqual({ kind: 'workspace' });
     const g = grant as { kind: string; nature?: string; method?: string };
-    const readOnly = (g.kind === 'group' && g.nature === 'read') || (g.kind === 'capability' && /^providers\.(catalog|list|get)$/.test(g.method ?? ''));
+    const readOnly = (g.kind === 'group' && g.nature === 'read') || (g.kind === 'capability' && /^providers\.(catalog|list|get|localEngine)$/.test(g.method ?? ''));
     expect(readOnly, JSON.stringify(grant)).toBe(true);
   }
   await page.getByRole('tab', { name: 'Attributions' }).click();
