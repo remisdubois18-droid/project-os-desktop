@@ -4,33 +4,31 @@
  * module pour les types de la vue (niveau de risque, document à examiner : écarts EC-09, EC-16) s'affichent sur
  * les cartes.
  */
-import { Fragment, useEffect, useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
 import type { Item } from '../../../../core/contracts/entities';
 import type { ViewDef } from '../../../../core/contracts/method';
-import { displayValue } from '../../../../core/domain/fields';
 import { boardMode } from '../../../../core/domain/board';
-import { findType } from '../../../../core/domain/method-model';
 import { moduleColumnsFor } from '../../../../core/domain/view-columns';
 import { call, toApiError } from '../../../api/client';
-import { Button } from '../../../components/ui';
 import { useToast } from '../../../components/toast';
-import { OverdueTag, overdueIds } from '../../../components/overdue';
+import { overdueIds } from '../../../components/overdue';
 import type { ProjectContext } from '../../types';
 import { isCopy } from '../copy-text';
-import { dateOf, roleOf } from './common';
-import { ModuleCellView, useModuleColumnValues } from './module-columns';
-import { announceEdge, announcePosition, DEROGATE_BUTTON, derogationHint, KEYBOARD_HINT, notAllowedLines, notAllowedTitle } from './kanban-messages';
+import { useModuleColumnValues } from './module-columns';
+import { announceEdge, announcePosition, derogationHint, KEYBOARD_HINT, notAllowedLines, notAllowedTitle } from './kanban-messages';
 import { insertionIndex, orderColumn, planDrop, planKeyMove, verticalScrollStep, type KeyDirection } from './kanban-order';
 import { RANK_OVERFLOW_MESSAGE } from '../../../../core/domain/rank';
 import './kanban-board.css';
 import './kanban-columns.css';
 import { KanbanAddColumn } from './KanbanAddColumn';
+import { KanbanCard } from './KanbanCard';
+import { KanbanColumnHeader } from './KanbanColumnHeader';
 import { KanbanColumnsPanel } from './KanbanColumnsPanel';
 import { KanbanModeNote } from './KanbanModeNote';
 import { KanbanQuickAdd } from './KanbanQuickAdd';
 import { KanbanReason } from './KanbanReason';
 import { MODE_MIXED, shownName } from './kanban-columns-messages';
-import { buildColumns, stepMention, useBoardState, type ViewColumn } from './use-board-state';
+import { buildColumns, useBoardState, type ViewColumn } from './use-board-state';
 
 export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) {
   const def = ctx.method.definition;
@@ -310,72 +308,42 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
               }}
               onDrop={(e) => onDrop(e, col.key)}
             >
-              <header className="kanban-col-header">
-                <span>{col.label}</span>
-                <span className="count">{col.cards.length}</span>
-              </header>
+              <KanbanColumnHeader label={col.label} count={col.cards.length} />
               <ul className="kanban-cards">
                 {col.cards.map((i) => {
-                  const type = findType(def, i.typeKey);
-                  const assignee = roleOf(def, i, 'assignee');
-                  const due = dateOf(def, i, 'due', 'date');
-                  const priorityField = type?.roles?.priority ? type.fields.find((f) => f.key === type.roles?.priority) : undefined;
-                  const priority = priorityField ? i.fields[priorityField.key] : undefined;
                   // Trait d'insertion : porté par la carte voisine (avant elle, ou après la dernière), sans rien ajouter à la mise en page.
                   const rank = i.id === dragging ? -1 : seen++;
                   const dropSpot = lineAt === null || rank < 0 ? undefined : rank === lineAt ? 'before' : rank === others.length - 1 && lineAt >= others.length ? 'after' : undefined;
                   return (
-                    <Fragment key={i.id}>
-                      <li
-                        className={`kanban-card ${dragging === i.id ? 'dragging' : ''}${late.has(i.id) ? ' is-overdue' : ''}${dropSpot ? ` drop-${dropSpot}` : ''}`}
-                        data-drop={dropSpot}
-                        draggable={!readOnly}
-                        data-item-ref={i.ref}
-                        data-item-id={i.id}
-                        onDragStart={(e) => {
-                          if (readOnly) return;
-                          e.dataTransfer.setData('text/plain', i.id);
-                          e.dataTransfer.effectAllowed = 'move';
-                          setDragging(i.id);
-                        }}
-                        onDragEnd={() => {
-                          pointerY.current = null;
-                          setDragging(null);
-                          setDrop(null);
-                          setOver(null);
-                        }}
-                        onKeyDown={(e) => onCardKey(e, i)}
-                      >
-                        <button type="button" className="kanban-card-open" onClick={() => ctx.openItem(i.id)}>
-                          <span className="ref">{i.ref}</span>
-                          <span className="kanban-card-title">{i.title}</span>
-                        </button>
-                        {stepMention(col, i, stateLabels) && (
-                          <span className="kanban-card-step small muted" data-testid="kanban-card-step">
-                            {stepMention(col, i, stateLabels)}
-                          </span>
-                        )}
-                        {refused?.item.id === i.id && (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            className="kanban-derogate"
-                            onClick={() => setReason({ kind: 'derogation', item: refused.item, to: refused.to, stepLabel: '', target: refused.target, rank: refused.rank, announce: refused.announce })}
-                          >
-                            {DEROGATE_BUTTON}
-                          </Button>
-                        )}
-                        <div className="kanban-card-meta small muted">
-                          {assignee ? <span>{String(assignee)}</span> : null}
-                          {due ? <span>Échéance {displayValue({ key: 'd', label: 'd', type: 'date' }, due)}</span> : null}
-                          {late.has(i.id) ? <OverdueTag compact /> : null}
-                          {priority ? <span className={`prio prio-${String(priority)}`}>{displayValue(priorityField, priority)}</span> : null}
-                          {computedDefs.map((c) => (
-                            <ModuleCellView key={c.key} cell={computed.data?.[c.key]?.[i.id]} column={c.key} />
-                          ))}
-                        </div>
-                      </li>
-                    </Fragment>
+                    <KanbanCard
+                      key={i.id}
+                      item={i}
+                      def={def}
+                      column={col}
+                      stateLabels={stateLabels}
+                      dragging={dragging === i.id}
+                      overdue={late.has(i.id)}
+                      dropSpot={dropSpot}
+                      readOnly={readOnly}
+                      derogable={refused?.item.id === i.id}
+                      computedKeys={computedDefs.map((c) => c.key)}
+                      computed={computed.data}
+                      onOpen={() => ctx.openItem(i.id)}
+                      onDragStart={(e) => {
+                        if (readOnly) return;
+                        e.dataTransfer.setData('text/plain', i.id);
+                        e.dataTransfer.effectAllowed = 'move';
+                        setDragging(i.id);
+                      }}
+                      onDragEnd={() => {
+                        pointerY.current = null;
+                        setDragging(null);
+                        setDrop(null);
+                        setOver(null);
+                      }}
+                      onKeyDown={(e) => onCardKey(e, i)}
+                      onDerogate={() => refused && setReason({ kind: 'derogation', item: refused.item, to: refused.to, stepLabel: '', target: refused.target, rank: refused.rank, announce: refused.announce })}
+                    />
                   );
                 })}
               </ul>
