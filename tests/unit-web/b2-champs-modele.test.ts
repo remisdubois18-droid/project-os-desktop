@@ -94,7 +94,7 @@ describe('résumé de « Relier automatiquement »', () => {
     expect(html).toContain('À relier vous-même : projet, objectif.');
     expect(html).toContain('Ces champs ne peuvent pas être reliés automatiquement : 日本語.');
     expect(html).toContain('role="status"');
-    expect(html).toContain('Rien n’est enregistré tant que vous ne cliquez pas sur « Enregistrer les correspondances ».');
+    expect(html).toContain('Rien n’est enregistré tant que vous ne cliquez pas sur « Enregistrer les liens ».');
     for (const mot of ['Studio', 'rattachement', 'emplacement', '(s)', 'doc.fields']) expect(html, mot).not.toContain(mot);
   });
 });

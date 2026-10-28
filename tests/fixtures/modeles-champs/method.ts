@@ -6,7 +6,6 @@
 import type { MethodDefinition } from '../../../src/core/contracts/method';
 import type { Binding } from '../../../src/core/contracts/api/documents';
 import { noteMethod, NOTE_METHOD_KEY } from '../documents/method';
-import { p, writeDocx } from '../documents/docx-builder';
 
 export { NOTE_METHOD_KEY };
 
@@ -34,17 +33,3 @@ export const CHAMPS_BINDINGS: Binding[] = [
   { slot: 'redacteur', kind: 'scalar', source: 'doc.fields.redacteur', label: 'Note — Rédacteur' },
   { slot: 'reference', kind: 'scalar', source: 'doc.ref', label: 'Note — Référence' },
 ] as Binding[];
-
-/** Modèle Word dont les emplacements portent les noms des champs de `champsMethod`. */
-export function writeChampsDocx(path: string): string {
-  const body = [
-    p('Projet : {{projet}}'),
-    p('Nature : {{nature}}'),
-    p('Échéance : {{echeance}}'),
-    p('Montant : {{montant}}'),
-    p('Rédacteur : {{redacteur}}'),
-    p('Référence : {{reference}}'),
-    '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/></w:sectPr>',
-  ].join('');
-  return writeDocx(path, body, 'En-tête');
-}

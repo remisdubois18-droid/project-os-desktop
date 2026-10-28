@@ -10,6 +10,7 @@ import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import { TEMPLATE_FILTERS, type useRunner } from './common';
 import { replaceDraft } from './replace-draft';
 import { ConnectionNote, DiffusionNotice } from './TemplateSharing';
+import { MOTS } from './mots-modeles';
 
 type Runner = ReturnType<typeof useRunner>;
 
@@ -139,7 +140,7 @@ export function ReplaceDraftFile({ t, draft, runner, onReplaced }: { t: Template
     setRefusal(null);
     const r = await replaceDraft(call, { template: t, draft, sourcePath: path, acceptActiveContent: accepted });
     if (r.ok) {
-      await run(async () => null, `Fichier remplacé : ${r.keptLinks === 0 ? 'aucun lien repris' : `${r.keptLinks} lien${r.keptLinks > 1 ? 's repris' : ' repris'}`}`);
+      await run(async () => null, MOTS.fichierRemplace(r.keptLinks));
       reset();
       onReplaced(r.templateId);
       return;

@@ -7,7 +7,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { writeDocx } from '../fixtures/documents/docx-builder';
-import { CHAMPS_BINDINGS, champsMethod, NOTE_METHOD_KEY, writeChampsDocx } from '../fixtures/modeles-champs/method';
+import { CHAMPS_BINDINGS, champsMethod, NOTE_METHOD_KEY } from '../fixtures/modeles-champs/method';
+import { writeChampsDocx } from '../fixtures/modeles-champs/docx';
 import { launch, sandbox, shot } from './app';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
@@ -222,7 +223,7 @@ test('les champs et leur contrôle : panneau, lien vers Méthodes, garde de sort
   await page.getByRole('button', { name: /Modèle brouillon/ }).first().click();
   const saved = page.locator('.documents-template[data-template="Modèle brouillon"]');
   await saved.getByLabel('Donnée pour « montant »').selectOption({ label: 'Projet — Nom' });
-  await saved.getByRole('button', { name: 'Enregistrer les correspondances' }).click();
+  await saved.getByRole('button', { name: 'Enregistrer les liens' }).click();
   await expect(saved.getByText('Modifications non enregistrées')).toHaveCount(0);
   await saved.getByRole('button', { name: 'Régler ces champs dans Méthodes' }).click();
   await expect(page.getByRole('heading', { name: 'Méthodes', exact: true })).toBeVisible();

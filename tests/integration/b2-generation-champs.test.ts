@@ -8,7 +8,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { Binding } from '../../src/core/contracts/api/documents';
 import { p, readPart, writeDocx } from '../fixtures/documents/docx-builder';
-import { CHAMPS_BINDINGS, champsMethod, NOTE_METHOD_KEY, writeChampsDocx } from '../fixtures/modeles-champs/method';
+import { CHAMPS_BINDINGS, champsMethod, NOTE_METHOD_KEY } from '../fixtures/modeles-champs/method';
+import { writeChampsDocx } from '../fixtures/modeles-champs/docx';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;

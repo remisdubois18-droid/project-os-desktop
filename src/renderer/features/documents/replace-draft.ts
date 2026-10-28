@@ -6,7 +6,12 @@
  */
 import type { Binding, TemplateSlot } from '../../../core/contracts/api/documents';
 import { keptBindings } from '../../../core/documents/auto-bindings';
-import type { call as ApiCall } from '../../api/client';
+import type { ApiMethod, ApiParams, ApiResult } from '../../../core/contracts/api';
+import { MOTS } from './mots-modeles';
+
+/** Forme de `call` (`renderer/api/client.ts`), redite ici pour que l'orchestration se rejoue sur l'API réelle sans le pont de la fenêtre. */
+type Args<M extends ApiMethod> = undefined extends ApiParams<M> ? [params?: ApiParams<M>] : [params: ApiParams<M>];
+export type ApiCall = <M extends ApiMethod>(method: M, ...args: Args<M>) => Promise<ApiResult<M>>;
 
 export interface ReplaceInput {
   template: { id: string; name: string; description: string; methodKey: string | null; typeKey: string | null; scope: 'private' | 'library' };
@@ -23,7 +28,7 @@ export type ReplaceOutcome =
 
 const messageOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
-export async function replaceDraft(call: typeof ApiCall, input: ReplaceInput): Promise<ReplaceOutcome> {
+export async function replaceDraft(call: ApiCall, input: ReplaceInput): Promise<ReplaceOutcome> {
   const { template, draft, sourcePath, acceptActiveContent } = input;
   // 1. Inspection : rien n'est écrit (fichier illisible, problème de syntaxe, contenu actif non accepté arrêtent tout ici).
   let inspected;
@@ -47,10 +52,10 @@ export async function replaceDraft(call: typeof ApiCall, input: ReplaceInput): P
       ...(acceptActiveContent && inspected.activeContent.length > 0 ? { acceptActiveContent: true } : {}),
     });
   } catch (e) {
-    return { ok: false, stage: 'import', message: `Le fichier n’a pas pu être importé : ${messageOf(e)} Le brouillon est resté tel quel, rien n’a changé.` };
+    return { ok: false, stage: 'import', message: `Le fichier n’a pas pu être importé : ${messageOf(e)} Le brouillon est resté tel quel, ${MOTS.recreeSansRien}.` };
   }
   const fresh = created.versions[0]!;
-  const bothExist = (what: string) => `Le nouveau modèle « ${created.name ?? template.name} » a été créé, mais ${what} : les deux modèles existent maintenant, rien n’est perdu. Supprimez celui dont vous n’avez plus besoin.`;
+  const bothExist = (what: string) => `Le nouveau modèle « ${created.name ?? template.name} » a été créé, mais ${what} : ${MOTS.deuxModeles}`;
   // 3. Liens des emplacements conservés (même nom, même nature).
   const links = keptBindings(draft.bindings, fresh.slots as TemplateSlot[]);
   try {

@@ -6,14 +6,14 @@
 import type { FieldValue, FieldValues } from '../../../core/contracts/entities';
 import type { FieldDef } from '../../../core/contracts/method';
 import type { FormSectionView } from '../../../core/domain/method-model';
-import { plural } from '../../../core/domain/text';
 import type { GenerationFieldGroups } from '../../../core/documents/generation-fields';
 import { FieldInput, type ReferenceOption } from '../../components/FieldInput';
 import { FormField } from '../../components/ui';
 import { FormSections } from '../projects/FormSections';
+import { MOTS } from './mots-modeles';
 
 /** Section repliée des champs que ni la méthode (obligatoire) ni le modèle n'exigent. */
-export const OTHER_FIELDS_LABEL = 'Autres informations (facultatif)';
+export const OTHER_FIELDS_LABEL = MOTS.autresInformations;
 
 /** Réponse d'un oui/non obligatoire : « Non » est une valeur (`false`), jamais une absence. */
 export const yesNoValue = (answer: 'oui' | 'non'): boolean => answer === 'oui';
@@ -24,7 +24,7 @@ const asksYesNo = (def: FieldDef): boolean => def.type === 'boolean' && def.requ
 /** Phrase de résumé d'un refus : quels champs sont à corriger. */
 export function refusalSummary(defs: readonly FieldDef[], errors: Record<string, string>): string {
   const labels = defs.filter((d) => d.key in errors).map((d) => d.label);
-  return `${plural(labels.length, 'champ est', 'champs sont')} à corriger : ${labels.join(', ')}.`;
+  return MOTS.resumeRefus(labels.length, labels);
 }
 
 /** Donne le focus au premier champ fautif (dans l'ordre d'affichage) ; rend sa clé. */

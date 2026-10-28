@@ -15,7 +15,8 @@ import { API_PARAM_SCHEMAS } from '../../src/core/contracts/api';
 import { replaceDraft } from '../../src/renderer/features/documents/replace-draft';
 import { writeDocx } from '../fixtures/documents/docx-builder';
 import { ACCENT_BINDINGS, ACCENT_FORMATS, writeAccentTemplate } from '../fixtures/modeles-champs/accents';
-import { CHAMPS_BINDINGS, champsMethod, NOTE_METHOD_KEY, writeChampsDocx } from '../fixtures/modeles-champs/method';
+import { CHAMPS_BINDINGS, champsMethod, NOTE_METHOD_KEY } from '../fixtures/modeles-champs/method';
+import { writeChampsDocx } from '../fixtures/modeles-champs/docx';
 import { testEnv } from '../helpers/backend';
 import { app, banc, BOOT, bytesOf, dirOf, identical, nettoyer, rows, settle, sync, versionsOf } from './doc-versions-montage';
 
