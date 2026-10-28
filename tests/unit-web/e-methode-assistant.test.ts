@@ -11,7 +11,7 @@ import type { GuidedApi } from '../../src/renderer/features/studio/guided-flow';
 import type { Issue } from '../../src/core/contracts/errors';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { buildGuidedDraft, emptyAnswers, FREE_BOARD_DASHBOARD_NOTE, validateAnswers, type GuidedAnswers } from '../../src/core/studio/guided';
-import { FREE_BOARD_MESSAGE } from '../../src/core/studio/simulation';
+import { FREE_BOARD_MESSAGE, simulateMethod } from '../../src/core/studio/simulation';
 import wizardSource from '../../src/renderer/features/studio/CreateMethodWizard.tsx?raw';
 import flowSource from '../../src/renderer/features/studio/guided-flow.ts?raw';
 
@@ -20,6 +20,8 @@ import flowSource from '../../src/renderer/features/studio/guided-flow.ts?raw';
 const flow = await import('../../src/renderer/features/studio/guided-flow');
 const { WizardBody, WizardButtons, WizardContent } = await import('../../src/renderer/features/studio/CreateMethodWizard');
 const { uniqueMethodKey } = await import('../../src/renderer/features/studio/CreateDialogs');
+const { ViewsEditor } = await import('../../src/renderer/features/studio/ViewsPhasesEditor');
+const { FindingsList } = await import('../../src/renderer/features/studio/SimulationPanel');
 
 const answers = (partial: Partial<GuidedAnswers> = {}): GuidedAnswers => ({ ...emptyAnswers(), name: 'Ma méthode', genres: ['action'], views: ['list', 'kanban'], ...partial });
 const plain = (html: string) =>
@@ -223,6 +225,23 @@ describe('fenêtre : « Suivant » désactivé avec la raison, « Créer le brou
     const busy = buttons(answers(), 'recap', true);
     for (const name of ['Annuler', 'Retour', 'Créer le brouillon']) expect(disabled(busy, name)).toBe(true);
     expect(disabled(buttons(answers({ views: [] }), 'recap'), 'Créer le brouillon')).toBe(true);
+  });
+});
+
+describe('tableau libre dans l’éditeur (étape 4) : l’affichage de la remarque', () => {
+  const free = (): MethodDefinition => buildGuidedDraft({ ...emptyAnswers(), name: 'Libre', genres: ['action'], views: ['kanban'], kinds: { action: { stages: { kind: 'free' } } } });
+  const fixed = (): MethodDefinition => buildGuidedDraft({ ...emptyAnswers(), name: 'Fixe', genres: ['action'], views: ['kanban'] });
+  it('l’onglet « Simulation » nomme la règle « Tableau libre » avec le même texte', () => {
+    const findings = simulateMethod(free()).findings.filter((f) => f.rule === 'free_board');
+    const html = plain(renderToStaticMarkup(createElement(FindingsList, { findings })));
+    expect(html).toContain('Information');
+    expect(html).toContain('Tableau libre');
+    expect(html).toContain(FREE_BOARD_MESSAGE);
+  });
+  it('l’onglet des vues porte la même remarque pour une vue Kanban sans étapes, et pas ailleurs', () => {
+    const render = (def: MethodDefinition) => plain(renderToStaticMarkup(createElement(ViewsEditor, { def, onChange: () => undefined })));
+    expect(render(free())).toContain(FREE_BOARD_MESSAGE);
+    expect(render(fixed())).not.toContain(FREE_BOARD_MESSAGE);
   });
 });
 

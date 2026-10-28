@@ -197,6 +197,14 @@ test('assistant : tableau libre (ni échéance ni début, calendrier et planning
   expect(draft.definition.objectTypes[0]!.roles?.due).toBeUndefined();
   expect(draft.definition.objectTypes[0]!.roles?.start).toBeUndefined();
   expect(draft.definition.views.map((v) => v.kind)).toEqual(['list', 'kanban']);
+  // La même remarque dans l'onglet des vues et dans la simulation (information, jamais une alerte).
+  const remark = 'Tableau libre : les colonnes ne sont pas fixées par la méthode, chaque projet crée les siennes ; déplacer une carte ne la termine pas.';
+  await page.getByRole('tab', { name: 'Vues' }).click();
+  await expect(page.getByRole('note').filter({ hasText: remark })).toBeVisible();
+  await shot(page, 'e-methode-17-remarque-tableau-libre');
+  await page.getByRole('tab', { name: 'Simulation' }).click();
+  await expect(page.locator('.studio-finding-info').filter({ hasText: remark })).toBeVisible();
+  await expect(page.locator('.studio-finding-warning')).toHaveCount(0);
   await app.close();
 });
 
