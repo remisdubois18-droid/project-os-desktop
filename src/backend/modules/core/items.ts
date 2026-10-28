@@ -9,15 +9,16 @@ import type { MethodDefinition, ObjectTypeDef } from '../../../core/contracts/me
 import type { PartialItemDocument } from '../../../core/sync';
 import { diffRecords } from '../../../core/domain/diff';
 import { applyFormulas } from '../../../core/domain/expressions';
-import { applyFieldPatch, initialFieldValues, missingRequired } from '../../../core/domain/fields';
+import { applyFieldPatch, missingRequired } from '../../../core/domain/fields';
 import { evaluateRules } from '../../../core/domain/rules';
 import { findType, findWorkflow } from '../../../core/domain/method-model';
 import { linkedResolver, type LinkedResolver } from '../../../core/domain/conditions';
-import { checkTransition, transitionOptions } from '../../../core/domain/workflow';
+import { transitionOptions } from '../../../core/domain/workflow';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import { notFound, requireRev } from './errors';
 import { instantOfId, isValidRank, rankForNewItem } from '../../../core/domain/rank';
+import { decideCreation, decideTransition, rejectComputedFields } from '../../../core/domain/item-decisions';
 
 interface ItemRow {
   id: string;
@@ -187,10 +188,7 @@ export class ItemService {
 
   /** Refuse la saisie directe d'un champ calculé. */
   private rejectComputed(type: ObjectTypeDef, patch: Record<string, unknown> | undefined): Issue[] {
-    return Object.keys(patch ?? {})
-      .map((k) => type.fields.find((f) => f.key === k))
-      .filter((f): f is NonNullable<typeof f> => !!f?.formula)
-      .map((f) => ({ path: `fields.${f.key}`, message: `Le champ « ${f.label} » est calculé automatiquement et ne se saisit pas.` }));
+    return rejectComputedFields(type, patch);
   }
 
   private nextRef(projectId: string, prefix: string): { ref: string; seq: number } {
@@ -213,18 +211,15 @@ export class ItemService {
     return this.s.tx(() => {
       const { project, def, type } = this.context(params.projectId, params.typeKey);
       this.s.projects.assertWritable(project);
-      const title = params.title.trim();
-      const computedIssues = this.rejectComputed(type, params.fields);
-      const initial = initialFieldValues(type.fields, params.fields ?? {});
-      const issues = [...computedIssues, ...initial.issues];
-      const values = applyFormulas(type.fields, initial.values, title);
-      if (!title) issues.push({ path: 'title', message: 'Le titre est obligatoire.' });
-      issues.push(...missingRequired(type.fields, values), ...this.checkReferences(type, project.id, values));
-      const workflow = findWorkflow(def, type.key);
-      const state = workflow ? workflow.initial : null;
       const resolved = this.resolvePhase(def, project, params.phase);
-      issues.push(...resolved.issues);
-      if (issues.length === 0) issues.push(...evaluateRules(type, { title, state, fields: values }).errors);
+      const { title, state, values, issues } = decideCreation({
+        type,
+        workflow: findWorkflow(def, type.key),
+        title: params.title,
+        fields: params.fields,
+        references: (v) => this.checkReferences(type, project.id, v),
+        phaseIssues: resolved.issues,
+      });
       if (issues.length) throw new PosError('VALIDATION', 'Certaines valeurs sont invalides.', issues);
 
       this.s.authorizeServiceWrite('create', 'items.create', { projectId: project.id, typeKey: type.key, subject: { title, state, fields: values } });
@@ -355,26 +350,17 @@ export class ItemService {
       this.s.projects.assertWritable(project);
       const workflow = findWorkflow(def, type.key);
       if (!workflow) throw new PosError('TRANSITION_BLOCKED', `Le type « ${type.label} » n’a pas de workflow.`, { reasons: [] });
-      const check = checkTransition(workflow, current, params.to, type.fields, type.key, itemLinkedResolver(this.s, def, current));
-      const derogationReason = params.derogation?.reason.trim() || null;
-      let derogation: { reason: string; unmetConditions: string[] } | null = null;
-      if (!check.allowed && check.derogable && derogationReason) {
-        // Dérogation justifiée : la transition passe malgré les conditions non remplies, et c'est tracé.
-        derogation = { reason: derogationReason, unmetConditions: check.reasons };
-        check.allowed = true;
-      }
-      const comment = params.comment?.trim() || derogationReason;
-      if (check.allowed && check.commentRequired && !comment) {
-        check.allowed = false;
-        check.reasons = ['Un commentaire justifiant ce changement de statut est obligatoire.'];
-      }
-      if (!check.allowed) {
-        throw new PosError('TRANSITION_BLOCKED', check.reasons[0] ?? 'Transition impossible.', { reasons: check.reasons, derogable: check.derogable });
-      }
-      const ruleErrors = evaluateRules(type, { title: current.title, state: params.to, fields: current.fields }).errors;
-      if (ruleErrors.length) {
-        throw new PosError('TRANSITION_BLOCKED', ruleErrors[0]!.message, { reasons: ruleErrors.map((e) => e.message), derogable: false });
-      }
+      const decision = decideTransition({
+        workflow,
+        type,
+        item: current,
+        to: params.to,
+        comment: params.comment,
+        derogation: params.derogation,
+        linked: itemLinkedResolver(this.s, def, current),
+      });
+      if (!decision.allowed) throw new PosError('TRANSITION_BLOCKED', decision.message, { reasons: decision.reasons, derogable: decision.derogable });
+      const { comment, derogation } = decision;
       this.s.authorizeServiceWrite('transition', 'items.transition', {
         projectId: project.id,
         typeKey: type.key,
