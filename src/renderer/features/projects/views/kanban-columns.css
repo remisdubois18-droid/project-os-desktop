@@ -16,3 +16,11 @@
 .kanban-columns-rename { display: flex; flex-wrap: wrap; align-items: end; gap: 6px; }
 .kanban-columns-confirm { margin-top: 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-2); display: grid; gap: 8px; }
 .kanban-columns-confirm p { margin: 0; }
+
+/* Ajout de colonne au bout d'un tableau libre : une zone en pointillé, comme une colonne à venir. */
+.kanban-add-column { display: grid; gap: 8px; align-content: start; padding: 10px; border: 2px dashed var(--border); border-radius: var(--radius); min-height: 80px; }
+.kanban-add-column-invite { display: grid; gap: 6px; justify-items: start; }
+.kanban-add-column-invite p { margin: 0; }
+.kanban-add-column-form { display: grid; gap: 6px; }
+.kanban-add-column-form label { font-size: 0.86rem; font-weight: 600; }
+.kanban-add-column .btn-sm { min-height: 24px; min-width: 24px; }

@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Item } from '../../../../core/contracts/entities';
 import type { WorkflowDef } from '../../../../core/contracts/method';
-import { fixedBoardColumns, rankForColumnMove, type DisplaySetting, type FixedColumn } from '../../../../core/domain/board';
+import { compareFreeColumns, fixedBoardColumns, freeBoardColumns, rankForColumnMove, validateRemoveColumn, type DisplaySetting, type FixedColumn, type FreeColumn } from '../../../../core/domain/board';
 import { call, toApiError } from '../../../api/client';
 import { useToast } from '../../../components/toast';
 import { Button, FormField, Modal } from '../../../components/ui';
@@ -22,8 +22,13 @@ import {
   COLUMN_RENAME_FIELD,
   COLUMN_RENAME_SAVE,
   COLUMN_SHOW,
+  COLUMN_REMOVE,
   COLUMN_UP,
   ORDER_IMPOSSIBLE,
+  REMOVE_CANCEL,
+  REMOVE_CONFIRM,
+  REMOVE_DESTINATION,
+  removeAsk,
   hideAsk,
   resetAsk,
   shownName,
@@ -49,6 +54,7 @@ type Confirming = { kind: 'hide'; key: string } | { kind: 'reset' } | null;
 
 export function KanbanColumnsPanel(props: KanbanColumnsPanelProps) {
   if (props.mode === 'fixed' && props.workflow) return <FixedPanel {...props} workflow={props.workflow} />;
+  if (props.mode === 'free' && (props.columns?.length ?? 0) > 0) return <FreePanel {...props} columns={props.columns!} />;
   return null;
 }
 
@@ -238,6 +244,194 @@ function FixedPanel({ projectId, viewKey, workflow, settings = [], items, onClos
             </Button>
             <Button size="sm" onClick={() => setConfirming(null)}>
               {COLUMN_RENAME_CANCEL}
+            </Button>
+          </div>
+        </div>
+      )}
+    </Modal>
+  );
+}
+
+/** Mode libre : renommer, monter, descendre, retirer les colonnes construites. La première colonne ne se retire pas. */
+function FreePanel({ projectId, viewKey, columns, placements = [], items, onClose }: KanbanColumnsPanelProps & { columns: readonly FreeColumn[] }) {
+  const toast = useToast();
+  const sorted = [...columns].sort(compareFreeColumns);
+  const shown = freeBoardColumns(sorted, items.map((i) => ({ id: i.id, typeKey: '' })), placements).columns;
+  const [renaming, setRenaming] = useState<{ id: string; text: string } | null>(null);
+  const [removing, setRemoving] = useState<{ id: string; destination: string } | null>(null);
+  const [notice, setNotice] = useState('');
+  const busy = useRef(false);
+  const [focusBack, setFocusBack] = useState<{ id: string; action: string; from: readonly FreeColumn[] } | null>(null);
+
+  useEffect(() => {
+    if (!focusBack) return;
+    const focus = () => {
+      const el = document.querySelector<HTMLElement>(`[data-col-row="${focusBack.id}"] [data-col-action="${focusBack.action}"]:not(:disabled)`);
+      (el ?? document.querySelector<HTMLElement>('[data-col-row] [data-col-action]:not(:disabled)'))?.focus();
+      setFocusBack(null);
+    };
+    if (columns !== focusBack.from) {
+      focus();
+      return;
+    }
+    const timer = setTimeout(focus, 700);
+    return () => clearTimeout(timer);
+  }, [focusBack, columns]);
+
+  const guard = async (action: () => Promise<void>): Promise<boolean> => {
+    if (busy.current) return false;
+    busy.current = true;
+    try {
+      await action();
+      return true;
+    } catch (e) {
+      const err = toApiError(e);
+      toast.error(err.message, err.reasons);
+      return false;
+    } finally {
+      busy.current = false;
+    }
+  };
+
+  const cardsOf = (id: string): number => shown.find((c) => c.id === id)?.cardIds.length ?? 0;
+  /** Lignes de placement de la colonne, cartes supprimées comprises : c'est l'ensemble que le service compare à la liste reçue. */
+  const placedIn = (id: string): string[] => placements.filter((p) => p.columnId === id).map((p) => p.itemId);
+
+  const move = (id: string, delta: -1 | 1) => {
+    const at = sorted.findIndex((c) => c.id === id);
+    const others = sorted.filter((c) => c.id !== id);
+    const result = rankForColumnMove(others.map((c) => c.rank), at + delta);
+    if (!result.ok) {
+      toast.error(result.message === ORDER_IMPOSSIBLE ? ORDER_IMPOSSIBLE : result.message);
+      return;
+    }
+    void guard(async () => {
+      await call('board.updateColumn', { projectId, id, rank: result.rank });
+      setFocusBack({ id, action: delta < 0 ? 'up' : 'down', from: columns });
+    });
+  };
+
+  const saveName = async () => {
+    if (!renaming) return;
+    const done = await guard(async () => {
+      await call('board.updateColumn', { projectId, id: renaming.id, label: renaming.text });
+      setFocusBack({ id: renaming.id, action: 'rename', from: columns });
+    });
+    if (done) setRenaming(null);
+  };
+
+  const askRemove = (id: string) => {
+    setNotice('');
+    const message = validateRemoveColumn(sorted, id, null, placedIn(id).length === 0 ? 0 : 1);
+    // La première colonne reçoit les cartes nouvelles : refusée avant tout appel, avec sa phrase.
+    if (message && sorted[0]!.id === id) {
+      setRemoving(null);
+      setNotice(message);
+      return;
+    }
+    setRemoving({ id, destination: sorted.find((c) => c.id !== id)!.id });
+  };
+
+  const confirmRemove = () => {
+    if (!removing) return;
+    const cardIds = placedIn(removing.id);
+    void guard(async () => {
+      await call('board.removeColumn', { projectId, viewKey, id: removing.id, ...(cardIds.length > 0 ? { destinationId: removing.destination } : {}), cardIds });
+      setRemoving(null);
+    });
+  };
+
+  const target = removing ? sorted.find((c) => c.id === removing.id) : undefined;
+  const removingCount = removing ? placedIn(removing.id).length : 0;
+
+  return (
+    <Modal
+      title={COLUMNS_TITLE}
+      onClose={onClose}
+      wide
+      footer={
+        <Button variant="primary" onClick={onClose}>
+          {COLUMNS_CLOSE}
+        </Button>
+      }
+    >
+      <ul className="kanban-columns-list" data-testid="kanban-columns-list">
+        {sorted.map((c, index) => (
+          <li key={c.id} className="kanban-columns-row" data-col-row={c.id}>
+            <div className="kanban-columns-name">
+              <strong>{c.label}</strong>
+              <span className="small muted"> · {plural(cardsOf(c.id), 'carte', 'cartes')}</span>
+            </div>
+            {renaming?.id === c.id ? (
+              <form
+                className="kanban-columns-rename"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void saveName();
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') {
+                    e.stopPropagation();
+                    setRenaming(null);
+                  }
+                }}
+              >
+                <FormField label={COLUMN_RENAME_FIELD} htmlFor={`kanban-rename-${c.id}`}>
+                  <input id={`kanban-rename-${c.id}`} type="text" value={renaming.text} autoFocus autoComplete="off" onChange={(e) => setRenaming({ id: c.id, text: e.target.value })} />
+                </FormField>
+                <Button type="submit" size="sm" variant="primary">
+                  {COLUMN_RENAME_SAVE}
+                </Button>
+                <Button size="sm" onClick={() => setRenaming(null)}>
+                  {COLUMN_RENAME_CANCEL}
+                </Button>
+              </form>
+            ) : (
+              <div className="kanban-columns-actions">
+                <Button size="sm" data-col-action="up" disabled={index === 0} aria-label={`${COLUMN_UP} « ${c.label} »`} onClick={() => move(c.id, -1)}>
+                  {COLUMN_UP}
+                </Button>
+                <Button size="sm" data-col-action="down" disabled={index === sorted.length - 1} aria-label={`${COLUMN_DOWN} « ${c.label} »`} onClick={() => move(c.id, 1)}>
+                  {COLUMN_DOWN}
+                </Button>
+                <Button size="sm" data-col-action="rename" aria-label={`${COLUMN_RENAME} « ${c.label} »`} onClick={() => setRenaming({ id: c.id, text: c.label })}>
+                  {COLUMN_RENAME}
+                </Button>
+                <Button size="sm" data-col-action="remove" aria-label={`${COLUMN_REMOVE} « ${c.label} »`} onClick={() => askRemove(c.id)}>
+                  {COLUMN_REMOVE}
+                </Button>
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+      {notice && (
+        <p className="kanban-columns-confirm" role="alert" data-testid="kanban-remove-refused">
+          {notice}
+        </p>
+      )}
+      {removing && target && (
+        <div className="kanban-columns-confirm" role="alertdialog" aria-label={removeAsk(target.label, removingCount)} data-testid="kanban-remove-confirm">
+          <p>{removeAsk(target.label, removingCount)}</p>
+          {removingCount > 0 && (
+            <FormField label={REMOVE_DESTINATION} htmlFor="kanban-remove-destination">
+              <select id="kanban-remove-destination" value={removing.destination} onChange={(e) => setRemoving({ id: removing.id, destination: e.target.value })}>
+                {sorted
+                  .filter((c) => c.id !== removing.id)
+                  .map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.label}
+                    </option>
+                  ))}
+              </select>
+            </FormField>
+          )}
+          <div className="kanban-columns-actions">
+            <Button size="sm" variant="primary" data-autofocus onClick={confirmRemove}>
+              {REMOVE_CONFIRM}
+            </Button>
+            <Button size="sm" onClick={() => setRemoving(null)}>
+              {REMOVE_CANCEL}
             </Button>
           </div>
         </div>

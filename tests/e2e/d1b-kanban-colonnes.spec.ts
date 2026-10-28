@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { launch, sandbox, shot, type Sandbox } from './app';
-import { applyHostedDisplay, dragCardToColumn } from './helpers/kanban';
+import { applyHostedDisplay, dragCardToColumn, dragCardToFreeSpot } from './helpers/kanban';
 
 /** Appelle l'API du noyau comme l'écran (pont du processus de rendu). */
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
@@ -236,6 +236,164 @@ test('projet clôturé : le tableau reste lisible, aucune commande de réglage',
   await expect(page.getByTestId('kanban-columns-open')).toHaveCount(0);
   await expect(page.locator('.kanban-mode')).toHaveAttribute('data-board-mode', 'fixed');
   await expect(page.locator('.kanban-card')).toHaveCount(2);
+  await expect(page.locator('.kanban-card[draggable="true"]')).toHaveCount(0);
+  await app.close();
+});
+
+/* ----------------------------------------------------------------------------------------- Étape 6 : le mode libre */
+
+/** Méthode d'essai publiée par l'API : la Méthode vierge dont le type n'a plus de flux (tableau sur des cartes sans étapes). */
+async function publishFreeMethod(page: Page): Promise<void> {
+  const draft = await api<{ key: string; version: string; definition: MethodDefinition }>(page, 'methods.createDraft', {
+    from: { key: 'builtin.blank', version: '1.0.0' },
+    key: 'essai.libre',
+    name: 'Tableau libre d’essai',
+  });
+  const def = structuredClone(draft.definition);
+  delete (def.objectTypes[0] as { workflow?: string }).workflow;
+  def.workflows = [];
+  await api(page, 'methods.updateDraft', { key: draft.key, version: draft.version, definition: def });
+  await api(page, 'methods.publish', { key: draft.key, version: draft.version });
+}
+
+interface BoardOnWire {
+  columns: { id: string; label: string }[];
+  placements: { itemId: string; columnId: string }[];
+}
+const boardOf = (page: Page, projectId: string) => api<BoardOnWire>(page, 'board.get', { projectId, viewKey: 'kanban' });
+const idOf = async (page: Page, projectId: string, label: string) => (await boardOf(page, projectId)).columns.find((c) => c.label === label)!.id;
+const freeCols = (page: Page) => page.locator('.kanban-col').evaluateAll((els) => els.map((e) => (e as unknown as { dataset: Record<string, string> }).dataset.columnId));
+const freeHeaders = (page: Page) => page.locator('.kanban-col .kanban-col-header > span:first-child').allTextContents();
+const freeCards = (page: Page, columnId: string) => page.locator(`.kanban-col[data-column-id="${columnId}"] .kanban-card .ref`).allTextContents();
+const rowOf = (page: Page, label: string) => panel(page).locator('.kanban-columns-row', { has: page.locator('strong', { hasText: new RegExp(`^${label}$`) }) });
+
+test('mode libre : colonnes construites, départ rapide sans doublon, cartes rangées à une position, aucune étape écrite, clavier, retrait', async () => {
+  const s = sandbox();
+  let { app, page, projectId } = await setup(s, 'Projet libre', 3, /Tableau libre d’essai/, publishFreeMethod);
+
+  // 1. Tableau neuf : le mode, l'invite, une colonne provisoire « Cartes » qui porte les trois cartes.
+  const note = page.locator('.kanban-mode');
+  await expect(note).toHaveAttribute('data-board-mode', 'free');
+  await expect(note.getByTestId('kanban-mode-line')).toHaveText('Tableau libre : vos colonnes, à votre idée.');
+  await note.getByRole('button', { name: 'Pourquoi ?' }).click();
+  await expect(page.getByTestId('kanban-mode-why')).toContainText('ne la marque ni « terminée » ni « en retard »');
+  await shot(page, 'd1b-libre-vide');
+  await note.getByRole('button', { name: 'Pourquoi ?' }).click();
+  await expect(page.getByTestId('kanban-add-column')).toContainText('Ce tableau n’a pas encore de colonnes.');
+  await expect(page.locator('.kanban-col')).toHaveCount(1);
+  await expect(page.locator('.kanban-col[data-column-id=""] .kanban-col-header')).toContainText('Cartes');
+  await expect(page.locator('.kanban-col[data-column-id=""] .kanban-card')).toHaveCount(3);
+  await expect(page.locator('.kanban-col[data-state]')).toHaveCount(0);
+
+  // 2. « Commencer avec… » : un seul appel (une seule ligne au Journal), même à deux clics rapprochés ; trois colonnes, pas six.
+  await page.getByTestId('kanban-start-columns').dblclick();
+  await expect(page.locator('.kanban-col')).toHaveCount(3);
+  await expect.poll(() => freeHeaders(page)).toEqual(['À faire', 'En cours', 'Fait']);
+  expect((await boardOf(page, projectId)).columns).toHaveLength(3);
+  const history = await api<{ action: string }[]>(page, 'history.list', { projectId, limit: 200 });
+  expect(history.filter((e) => e.action === 'board.columnsAdded')).toHaveLength(1);
+  expect(history.filter((e) => e.action === 'board.columnAdded')).toHaveLength(0);
+  const todoId = await idOf(page, projectId, 'À faire');
+  await expect.poll(() => freeCards(page, todoId)).toEqual(['A-1', 'A-2', 'A-3']);
+  await expect(page.getByTestId('kanban-add-column')).not.toContainText('Ce tableau n’a pas encore de colonnes.');
+
+  // 3. Ajouter « Idées » ; renommer « En cours » en « Je m’en occupe » ; mettre « Idées » en première position (flèches).
+  await page.getByTestId('kanban-add-column-open').click();
+  await page.getByLabel('Nom de la nouvelle colonne').fill('Idées');
+  await page.getByLabel('Nom de la nouvelle colonne').press('Enter');
+  await expect.poll(() => freeHeaders(page)).toEqual(['À faire', 'En cours', 'Fait', 'Idées']);
+  await page.getByRole('button', { name: 'Annuler' }).click();
+  await openPanel(page);
+  await expect(panel(page).getByRole('button', { name: 'Revenir aux colonnes de la méthode' })).toHaveCount(0);
+  await rowOf(page, 'En cours').getByRole('button', { name: /^Renommer/ }).click();
+  await panel(page).getByLabel('Nom de la colonne').fill('Je m’en occupe');
+  await panel(page).getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(rowOf(page, 'Je m’en occupe')).toBeVisible();
+  for (let i = 0; i < 3; i++) await rowOf(page, 'Idées').getByRole('button', { name: /^Monter/ }).click();
+  await expect.poll(() => freeHeaders(page)).toEqual(['Idées', 'À faire', 'Je m’en occupe', 'Fait']);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await shot(page, 'd1b-libre-fenetre-colonnes');
+  await closePanel(page);
+  // Les cartes sans placement sont dans la première colonne : « Idées ».
+  const ideasId = await idOf(page, projectId, 'Idées');
+  await expect.poll(() => freeCards(page, ideasId)).toEqual(['A-1', 'A-2', 'A-3']);
+
+  // 4. Relance complète : même disposition.
+  ({ app, page } = await reopen(app, s, 'Projet libre'));
+  await expect.poll(() => freeHeaders(page)).toEqual(['Idées', 'À faire', 'Je m’en occupe', 'Fait']);
+  await expect.poll(() => freeCards(page, ideasId)).toEqual(['A-1', 'A-2', 'A-3']);
+
+  // 5. Glisser une carte dans « Je m’en occupe », à une position précise ; aucune étape n'est écrite.
+  const doingId = await idOf(page, projectId, 'Je m’en occupe');
+  await dragCardToFreeSpot(page, 'A-1', { column: doingId, bottom: true });
+  await expect.poll(() => freeCards(page, doingId)).toEqual(['A-1']);
+  await dragCardToFreeSpot(page, 'A-2', { column: doingId, before: 'A-1' }, async () => {
+    await expect(page.locator('.kanban-card[data-drop]')).toHaveCount(1);
+    await shot(page, 'd1b-libre-glisser-position');
+  });
+  await expect.poll(() => freeCards(page, doingId)).toEqual(['A-2', 'A-1']);
+  const items = await api<{ ref: string; state: string | null; rev: number }[]>(page, 'items.list', { projectId });
+  for (const ref of ['A-1', 'A-2']) expect(items.find((i) => i.ref === ref)).toMatchObject({ state: null, rev: 1 });
+  // Dans la même colonne : un simple changement de place (aucun placement écrit).
+  await dragCardToFreeSpot(page, 'A-1', { column: doingId, before: 'A-2' });
+  await expect.poll(() => freeCards(page, doingId)).toEqual(['A-1', 'A-2']);
+  await shot(page, 'd1b-libre-garni');
+  // Relance : même place.
+  ({ app, page } = await reopen(app, s, 'Projet libre'));
+  await expect.poll(() => freeCards(page, doingId)).toEqual(['A-1', 'A-2']);
+  await expect.poll(() => freeCards(page, ideasId)).toEqual(['A-3']);
+
+  // 6. Clavier : Alt + → passe la carte à la colonne voisine, en bas ; le focus reste dessus, la zone d'état annonce.
+  const doneId = await idOf(page, projectId, 'Fait');
+  await page.locator('.kanban-card[data-item-ref="A-2"] .kanban-card-open').focus();
+  await page.keyboard.press('Alt+ArrowRight');
+  await expect.poll(() => freeCards(page, doneId)).toEqual(['A-2']);
+  await expect(page.locator('.kanban-card[data-item-ref="A-2"] .kanban-card-open')).toBeFocused();
+  await expect(page.getByTestId('kanban-live')).toHaveText('A-2 est maintenant en position 1 sur 1 dans « Fait ».');
+  expect((await api<{ ref: string; state: string | null }[]>(page, 'items.list', { projectId })).find((i) => i.ref === 'A-2')!.state).toBeNull();
+
+  // 7. Ajout rapide dans une colonne libre : la carte est créée puis rangée dans la colonne visée, sans étape.
+  await page.locator(`.kanban-col[data-column-id="${doneId}"]`).getByRole('button', { name: '+ Ajouter une carte' }).click();
+  await page.getByLabel('Titre de la carte').fill('Carte rapide');
+  await page.getByLabel('Titre de la carte').press('Enter');
+  await expect(page.locator(`.kanban-col[data-column-id="${doneId}"] .kanban-card`)).toHaveCount(2);
+  const quick = (await api<{ ref: string; title: string; state: string | null }[]>(page, 'items.list', { projectId })).find((i) => i.title === 'Carte rapide')!;
+  expect(quick.state).toBeNull();
+  await page.getByLabel('Titre de la carte').press('Escape');
+
+  // 8. Retrait : la première colonne est refusée avec sa phrase ; une colonne non vide demande où vont ses cartes.
+  await openPanel(page);
+  await rowOf(page, 'Idées').getByRole('button', { name: /^Retirer/ }).click();
+  await expect(panel(page).getByTestId('kanban-remove-refused')).toHaveText('La première colonne reçoit les cartes nouvelles : placez d’abord une autre colonne en première position.');
+  await rowOf(page, 'Fait').getByRole('button', { name: /^Retirer/ }).click();
+  const ask = panel(page).getByTestId('kanban-remove-confirm');
+  await expect(ask).toContainText('La colonne « Fait » contient 2 cartes. Où les mettre ?');
+  await ask.getByLabel('Mettre les cartes dans').selectOption({ label: 'À faire' });
+  await shot(page, 'd1b-libre-retrait-colonne-non-vide');
+  await ask.getByRole('button', { name: 'Retirer la colonne' }).click();
+  await expect.poll(() => freeHeaders(page)).toEqual(['Idées', 'À faire', 'Je m’en occupe']);
+  await closePanel(page);
+  const todoNow = await idOf(page, projectId, 'À faire');
+  expect((await freeCards(page, todoNow)).sort()).toEqual([quick.ref, 'A-2'].sort());
+
+  // 9. Historique du projet : « Carte placée… » lisible.
+  await page.getByRole('tab', { name: 'Historique' }).click();
+  await expect(page.getByText('A-1 placée dans « Je m’en occupe »').first()).toBeVisible();
+  await shot(page, 'd1b-libre-historique');
+  await app.close();
+});
+
+test('mode libre : projet clôturé, aucune commande de colonne, cartes non déplaçables', async () => {
+  const s = sandbox();
+  const { app, page, projectId } = await setup(s, 'Libre clos', 2, /Tableau libre d’essai/, publishFreeMethod);
+  await api(page, 'board.createColumns', { projectId, viewKey: 'kanban', columns: [{ label: 'À faire', rank: 'G' }, { label: 'Fait', rank: 'P' }] });
+  await expect(page.locator('.kanban-col')).toHaveCount(2);
+  await expect(page.getByTestId('kanban-columns-open')).toBeVisible();
+  const detail = await api<{ project: { rev: number } }>(page, 'projects.get', { id: projectId });
+  await api(page, 'projects.close', { id: projectId, rev: detail.project.rev, kind: 'approved', comment: 'Projet terminé, bilan établi.' });
+  await expect(page.getByTestId('kanban-columns-open')).toHaveCount(0);
+  await expect(page.getByTestId('kanban-add-column')).toHaveCount(0);
+  await expect(page.locator('.kanban-add')).toHaveCount(0);
   await expect(page.locator('.kanban-card[draggable="true"]')).toHaveCount(0);
   await app.close();
 });
