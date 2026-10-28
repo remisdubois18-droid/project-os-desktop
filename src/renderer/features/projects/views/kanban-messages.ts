@@ -30,9 +30,15 @@ export const QUICK_ADD_TYPE = 'Type de carte';
 
 export const titleTooLong = (max: number): string => `Le titre est trop long (${max} signes au plus).`;
 
+/**
+ * Nom d'une colonne dans une phrase du tableau (D1B) : `shown` est le nom affiché complet, déjà entre guillemets et suivi de
+ * « (étape « X » de la méthode) » quand la colonne est renommée ; sans lui, le libellé entre guillemets (D1A, inchangé).
+ */
+const named = (label: string, shown?: string | null): string => shown ?? `« ${label} »`;
+
 /** La carte a été créée, mais la méthode n'autorise pas de la placer directement dans la colonne visée. */
-export const addedInFirstColumn = (ref: string, first: string, target: string): string =>
-  `${ref} a été ajoutée dans « ${first} » : votre méthode ne permet pas de la placer directement dans « ${target} ».`;
+export const addedInFirstColumn = (ref: string, first: string, target: string, shown?: { first?: string | null; target?: string | null }): string =>
+  `${ref} a été ajoutée dans ${named(first, shown?.first)} : votre méthode ne permet pas de la placer directement dans ${named(target, shown?.target)}.`;
 
 export const needsFullSheet = (typeLabel: string): string => `Une carte « ${typeLabel} » demande d’autres informations : complétez la fiche.`;
 
@@ -40,10 +46,10 @@ export const needsFullSheet = (typeLabel: string): string => `Une carte « ${typ
 /** Passage que la méthode ne déclare pas. Les raisons d'une condition non remplie viennent de la méthode, inchangées. */
 export const notAllowedTitle = (): string => 'Cette étape n’est pas permise par votre méthode';
 
-export function notAllowedLines(ref: string, from: string, to: string, proposed: readonly string[]): string[] {
+export function notAllowedLines(ref: string, from: string, to: string, proposed: readonly string[], shown?: { from?: string | null; to?: string | null }): string[] {
   return [
-    `${ref} ne peut pas passer de « ${from} » à « ${to} » : votre méthode ne prévoit pas ce passage.`,
-    proposed.length > 0 ? `Étapes proposées depuis « ${from} » : ${proposed.map((p) => `« ${p} »`).join(', ')}.` : `Votre méthode ne propose aucune autre étape depuis « ${from} ».`,
+    `${ref} ne peut pas passer de ${named(from, shown?.from)} à ${named(to, shown?.to)} : votre méthode ne prévoit pas ce passage.`,
+    proposed.length > 0 ? `Étapes proposées depuis ${named(from, shown?.from)} : ${proposed.map((p) => `« ${p} »`).join(', ')}.` : `Votre méthode ne propose aucune autre étape depuis ${named(from, shown?.from)}.`,
   ];
 }
 

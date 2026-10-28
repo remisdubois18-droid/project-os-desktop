@@ -27,13 +27,16 @@ export interface KanbanQuickAddProps {
   stateLabel: string;
   initial: string;
   initialLabel: string;
+  /** Noms affichés complets des deux colonnes quand elles sont renommées (D1B) ; sinon le libellé entre guillemets. */
+  stateShown?: string | null;
+  initialShown?: string | null;
   /** Copie partielle, projet clôturé ou archivé : rien n'est proposé. */
   readOnly: boolean;
   /** Pour l'essai de rendu statique : le champ est ouvert d'emblée. */
   defaultOpen?: boolean;
 }
 
-export function KanbanQuickAdd({ ctx, view, state, stateLabel, initial, initialLabel, readOnly, defaultOpen = false }: KanbanQuickAddProps) {
+export function KanbanQuickAdd({ ctx, view, state, stateLabel, initial, initialLabel, stateShown, initialShown, readOnly, defaultOpen = false }: KanbanQuickAddProps) {
   const toast = useToast();
   const def = ctx.method.definition;
   const types = view.typeKeys.map((k) => findType(def, k)).filter((t): t is NonNullable<typeof t> => !!t);
@@ -82,7 +85,7 @@ export function KanbanQuickAdd({ ctx, view, state, stateLabel, initial, initialL
         } catch {
           // Les raisons sont celles de la méthode quand la condition existe ; un passage non déclaré n'a pas de raison à citer.
           const option = (await call('items.availableTransitions', { id: created.id }).catch(() => [])).find((o) => o.to === state);
-          toast.error(addedInFirstColumn(created.ref, initialLabel, stateLabel), option && !option.allowed ? option.reasons : undefined);
+          toast.error(addedInFirstColumn(created.ref, initialLabel, stateLabel, { first: initialShown, target: stateShown }), option && !option.allowed ? option.reasons : undefined);
         }
       }
       setTitle('');

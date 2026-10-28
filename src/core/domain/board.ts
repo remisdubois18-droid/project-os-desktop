@@ -96,6 +96,8 @@ export interface FixedColumn {
   /** Étapes dont les cartes sont montrées dans cette colonne : la sienne d'abord, puis celles qu'elle accueille. */
   stateKeys: string[];
   isInitial: boolean;
+  /** Colonne hôte valable (regroupement retenu), ou `null`. */
+  mergedInto: string | null;
 }
 
 interface Resolved extends FixedColumn {
@@ -123,6 +125,7 @@ function resolve(workflow: WorkflowDef, settings: readonly DisplaySetting[]): Re
       hidden: !!set?.hidden && !isInitial,
       stateKeys: [st.key],
       isInitial,
+      mergedInto: null,
       position,
       host: null,
     };
@@ -136,6 +139,7 @@ function resolve(workflow: WorkflowDef, settings: readonly DisplaySetting[]): Re
     if (c.isInitial || c.hidden || host.hidden) continue;
     if ((byKey.get(host.key)?.mergedInto ?? null) !== null) continue;
     c.host = host.key;
+    c.mergedInto = host.key;
   }
   // Une colonne qui accueille ne doit pas être elle-même regroupée (déjà exclu ci-dessus), et un hôte garde ses étapes.
   for (const c of base) if (c.host) find(c.host).stateKeys.push(c.key);
@@ -149,12 +153,14 @@ const byRankThenPosition = (a: Resolved, b: Resolved): number => compareRank(a.r
  * Colonnes affichées d'un tableau à étapes : méthode ⨝ réglages. Une ligne pour une étape inconnue est ignorée ; une étape
  * nouvelle apparaît visible, à sa place. Les colonnes regroupées ne figurent plus à part : leurs étapes sont dans l'hôte.
  */
-export function fixedBoardColumns(workflow: WorkflowDef, settings: readonly DisplaySetting[]): { shown: FixedColumn[]; hidden: FixedColumn[] } {
-  const all = resolve(workflow, settings).sort(byRankThenPosition);
+export function fixedBoardColumns(workflow: WorkflowDef, settings: readonly DisplaySetting[]): { shown: FixedColumn[]; hidden: FixedColumn[]; all: FixedColumn[] } {
+  const sorted = resolve(workflow, settings).sort(byRankThenPosition);
   const strip = ({ position: _p, host: _h, ...rest }: Resolved): FixedColumn => rest;
   return {
-    shown: all.filter((c) => !c.hidden && c.host === null).map(strip),
-    hidden: all.filter((c) => c.hidden).map(strip),
+    shown: sorted.filter((c) => !c.hidden && c.host === null).map(strip),
+    hidden: sorted.filter((c) => c.hidden).map(strip),
+    // Toutes les étapes dans l'ordre de la méthode ⨝ réglages, masquées et regroupées comprises (fenêtre « Colonnes »).
+    all: sorted.map(strip),
   };
 }
 

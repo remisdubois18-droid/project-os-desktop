@@ -1,0 +1,119 @@
+/**
+ * État du tableau Kanban (D1B, UC-16, UC-42) : lecture des colonnes de ce projet (`board.get`), droits de les régler, et
+ * construction des colonnes affichées pour les deux modes. Fonctions pures séparées du hook pour l'essai.
+ *
+ * Lecture limitée (compte limité à un type, à des objets ou par une règle) : `board.get` est refusé par le noyau, voulu ; l'écran
+ * n'appelle donc pas pour voir (`permissionFor` ne laisse aucun refus inscrit) et se replie : un tableau à étapes montre les
+ * colonnes de la méthode sans réglage ni masquage, un tableau libre la colonne provisoire « Cartes ».
+ */
+import { useMemo } from 'react';
+import type { BoardState } from '../../../../core/contracts/api/boards';
+import type { Item } from '../../../../core/contracts/entities';
+import type { StateCategory, WorkflowDef } from '../../../../core/contracts/method';
+import { fixedBoardColumns, freeBoardColumns, hiddenSummary, type BoardMode, type DisplaySetting } from '../../../../core/domain/board';
+import { call } from '../../../api/client';
+import { useQuery } from '../../../api/hooks';
+import { permissionFor, type Permission } from '../../../components/permissions';
+import type { ProjectContext } from '../../types';
+import { isCopy } from '../copy-text';
+import { orderColumn } from './kanban-order';
+
+/** Colonne telle que le tableau l'affiche, quel que soit le mode. */
+export interface ViewColumn {
+  /** Clé d'étape (mode fixe) ou identifiant de la colonne (mode libre ; `''` : colonne provisoire). */
+  key: string;
+  label: string;
+  cards: Item[];
+  /** Mode fixe : catégorie, nom de la méthode, étapes montrées (la sienne d'abord) et regroupement. */
+  category?: StateCategory;
+  methodLabel?: string;
+  renamed?: boolean;
+  stateKeys?: string[];
+  /** Mode libre : colonne provisoire d'un tableau sans colonne. */
+  provisional?: boolean;
+}
+
+export interface BuiltColumns {
+  columns: ViewColumn[];
+  hidden: { columns: number; cards: number };
+}
+
+const toSetting = (d: BoardState['display'][number]): DisplaySetting => ({ stateKey: d.stateKey, label: d.label, hidden: d.hidden, rank: d.rank, mergedInto: d.mergedInto });
+
+/**
+ * Colonnes affichées. `items` : les éléments des types de la vue. Lecture limitée ou état non lu : mode fixe = colonnes de la
+ * méthode sans réglage ; mode libre = colonne provisoire qui porte toutes les cartes lues.
+ */
+export function buildColumns(args: { mode: BoardMode; workflow: WorkflowDef | null; items: readonly Item[]; board: BoardState | null; limited: boolean }): BuiltColumns {
+  const { items, board } = args;
+  if (args.mode === 'fixed' && args.workflow) {
+    const settings = args.limited || !board ? [] : board.display.map(toSetting);
+    const fixed = fixedBoardColumns(args.workflow, settings);
+    const columns = fixed.shown.map((c): ViewColumn => ({
+      key: c.key,
+      label: c.label,
+      category: c.category,
+      methodLabel: c.methodLabel,
+      renamed: c.renamed,
+      stateKeys: c.stateKeys,
+      cards: orderColumn(items.filter((i) => i.state !== null && c.stateKeys.includes(i.state))),
+    }));
+    return { columns, hidden: hiddenSummary(fixed.hidden, items) };
+  }
+  const free = freeBoardColumns(args.limited || !board ? [] : board.columns, items, args.limited || !board ? [] : board.placements);
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const columns = free.columns.map(
+    (c): ViewColumn => ({
+      key: c.id,
+      label: c.label,
+      ...(c.provisional ? { provisional: true } : {}),
+      cards: orderColumn(c.cardIds.map((id) => byId.get(id)).filter((i): i is Item => !!i)),
+    }),
+  );
+  return { columns, hidden: { columns: 0, cards: 0 } };
+}
+
+/**
+ * Lecture et réglage possibles. Lecture seule (copie partielle, projet clôturé ou archivé) : jamais de réglage. Droit de lecture
+ * partiel ou refusé : repli (`limited`), jamais de réglage. Droit de régler partiel ou refusé : lecture sans réglage.
+ */
+export function boardAccess(a: { readOnly: boolean; read: Permission; arrange: Permission }): { limited: boolean; canArrange: boolean } {
+  const limited = a.read !== 'yes';
+  return { limited, canArrange: !a.readOnly && !limited && a.arrange === 'yes' };
+}
+
+export interface BoardUiState {
+  /** Réglages et colonnes lus ; `null` : lecture limitée, copie partielle ou mode mélangé. */
+  board: BoardState | null;
+  limited: boolean;
+  canArrange: boolean;
+  /** Faux jusqu'à la première lecture : l'écran n'affiche pas un tableau sans réglages qui se corrigerait aussitôt. */
+  ready: boolean;
+  reload: () => void;
+}
+
+export function useBoardState(ctx: ProjectContext, viewKey: string, mode: BoardMode, readOnly: boolean): BoardUiState {
+  const projectId = ctx.project.id;
+  const copy = isCopy(ctx.project);
+  const skip = copy || mode === 'mixed';
+  // Une seule lecture : droits d'abord (sans trace de refus), puis l'état du tableau si le compte peut le lire. Relue quand le
+  // tableau change (notice du genre `board`) ou quand les comptes ou les droits changent.
+  const q = useQuery(
+    async () => {
+      if (skip) return { read: 'yes' as Permission, arrange: 'no' as Permission, board: null as BoardState | null };
+      const read = await permissionFor('board.get', projectId);
+      if (read !== 'yes') return { read, arrange: 'no' as Permission, board: null as BoardState | null };
+      const arrange = await permissionFor(mode === 'fixed' ? 'board.setDisplay' : 'board.createColumn', projectId);
+      return { read, arrange, board: await call('board.get', { projectId, viewKey }) };
+    },
+    [projectId, viewKey, mode, skip],
+    (notices) => notices.some((n) => (n.entityKind === 'board' && n.projectId === projectId) || n.entityKind.startsWith('access')),
+  );
+  const access = useMemo(
+    () => boardAccess({ readOnly: readOnly || skip, read: q.data?.read ?? 'yes', arrange: q.data?.arrange ?? 'no' }),
+    [readOnly, skip, q.data],
+  );
+  // Prêt dès la première lecture (réussie ou non : une erreur de lecture se replie sur les colonnes de la méthode).
+  const ready = skip || q.data !== undefined || q.error !== null;
+  return { board: q.data?.board ?? null, limited: access.limited, canArrange: access.canArrange, ready, reload: q.reload };
+}

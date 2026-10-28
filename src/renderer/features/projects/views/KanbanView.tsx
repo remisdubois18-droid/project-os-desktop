@@ -1,5 +1,5 @@
 /**
- * Vue Kanban : colonnes = états du workflow configuré. Glisser une carte déclenche la même
+ * Vue Kanban : colonnes = étapes de la méthode (réglables pour ce projet, D1B) ou colonnes libres. Glisser une carte déclenche la même
  * transition contrôlée que depuis la fiche (conditions, commentaire obligatoire). Les valeurs calculées par un
  * module pour les types de la vue (niveau de risque, document à examiner : écarts EC-09, EC-16) s'affichent sur
  * les cartes.
@@ -8,7 +8,8 @@ import { Fragment, useEffect, useRef, useState, type DragEvent, type KeyboardEve
 import type { Item } from '../../../../core/contracts/entities';
 import type { ViewDef } from '../../../../core/contracts/method';
 import { displayValue } from '../../../../core/domain/fields';
-import { findType, findWorkflow } from '../../../../core/domain/method-model';
+import { boardMode } from '../../../../core/domain/board';
+import { findType } from '../../../../core/domain/method-model';
 import { moduleColumnsFor } from '../../../../core/domain/view-columns';
 import { call, toApiError } from '../../../api/client';
 import { Button } from '../../../components/ui';
@@ -22,8 +23,13 @@ import { announceEdge, announcePosition, DEROGATE_BUTTON, derogationHint, KEYBOA
 import { insertionIndex, orderColumn, planDrop, planKeyMove, verticalScrollStep, type KeyDirection } from './kanban-order';
 import { RANK_OVERFLOW_MESSAGE } from '../../../../core/domain/rank';
 import './kanban-board.css';
+import './kanban-columns.css';
+import { KanbanColumnsPanel } from './KanbanColumnsPanel';
+import { KanbanModeNote } from './KanbanModeNote';
 import { KanbanQuickAdd } from './KanbanQuickAdd';
 import { KanbanReason } from './KanbanReason';
+import { MODE_MIXED, shownName } from './kanban-columns-messages';
+import { buildColumns, useBoardState } from './use-board-state';
 
 export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) {
   const def = ctx.method.definition;
@@ -32,7 +38,10 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const copy = isCopy(ctx.project);
   const readOnly = copy || ctx.project.status !== 'active';
   const toast = useToast();
-  const workflow = findWorkflow(def, view.typeKeys[0]!);
+  const info = boardMode(def, view);
+  const workflow = info.workflow;
+  const board = useBoardState(ctx, view.key, info.mode, readOnly);
+  const [panelOpen, setPanelOpen] = useState(false);
   const [dragging, setDragging] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
   const [drop, setDrop] = useState<{ state: string; index: number } | null>(null);
@@ -89,9 +98,20 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     if (button && document.activeElement !== button) button.focus();
   });
 
+  if (info.mode === 'mixed') return <p className="muted">{MODE_MIXED}</p>;
+  // Tableau libre : écran livré à l'étape suivante ; en attendant, le message d'avant.
   if (!workflow) return <p className="muted">{NO_STEPS_MESSAGE}</p>;
+  if (!board.ready) return null;
   const items = ctx.items.filter((i) => view.typeKeys.includes(i.typeKey));
-  const columns = workflow.states.map((s) => ({ key: s.key, label: s.label, cards: orderColumn(items.filter((i) => i.state === s.key)) }));
+  const { columns, hidden } = buildColumns({ mode: 'fixed', workflow, items, board: board.board, limited: board.limited });
+  // Nom d'une étape dans les phrases du tableau : le nom affiché ; renommée, suivi de l'étape de la méthode (les raisons de
+  // refus qui viennent de la méthode gardent ses mots).
+  const columnOfState = (key: string | null) => columns.find((c) => key !== null && c.stateKeys?.includes(key));
+  const labelOf = (key: string | null) => columnOfState(key)?.label ?? workflow.states.find((s) => s.key === key)?.label ?? key ?? '';
+  const shownOf = (key: string | null) => {
+    const c = columnOfState(key);
+    return c?.renamed ? shownName({ label: c.label, methodLabel: c.methodLabel ?? c.label, renamed: true }) : null;
+  };
   // Retard : règle du noyau (R1).
   const late = overdueIds(def, ctx.items);
 
@@ -111,17 +131,16 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     try {
       const options = await call('items.availableTransitions', { id: item.id });
       const option = options.find((o) => o.to === to);
-      const labelOf = (key: string | null) => workflow.states.find((s) => s.key === key)?.label ?? key ?? '';
       const target = labelOf(to);
       const rank = opts.rank ?? null;
       const announce = opts.announce ?? null;
       if (!option) {
-        toast.error(notAllowedTitle(), notAllowedLines(item.ref, labelOf(item.state), target, options.filter((o) => o.to !== item.state).map((o) => labelOf(o.to))));
+        toast.error(notAllowedTitle(), notAllowedLines(item.ref, labelOf(item.state), target, options.filter((o) => o.to !== item.state).map((o) => labelOf(o.to)), { from: shownOf(item.state), to: shownOf(to) }));
         return false;
       }
       const derogating = opts.derogation !== undefined;
       if (!option.allowed && !(derogating && option.derogable)) {
-        toast.error(`${item.ref} ne peut pas passer à « ${target} »`, option.derogable ? [...option.reasons, derogationHint()] : option.reasons);
+        toast.error(`${item.ref} ne peut pas passer à ${shownOf(to) ?? `« ${target} »`}`, option.derogable ? [...option.reasons, derogationHint()] : option.reasons);
         if (option.derogable) setRefused({ item, to, target, rank, announce });
         return false;
       }
@@ -196,7 +215,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
       const plan = planDrop(column.cards, item, indexAt(e.currentTarget, e.clientY));
       if (plan.noop) return;
       const announce = announcePosition(item.ref, plan.position, plan.total, column.label);
-      if (item.state === state) {
+      if (item.state !== null && column.stateKeys?.includes(item.state)) {
         if (plan.rank) void reorder(item, plan.rank, announce);
       } else void move(item, state, { rank: plan.rank, announce });
     } catch (err) {
@@ -212,7 +231,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     e.preventDefault();
     byKeyboard.current = true;
     if (keyLock.current && keyLock.current.items === ctx.items && Date.now() < keyLock.current.until) return;
-    const label = columns.find((c) => c.key === item.state)?.label ?? '';
+    const label = columns.find((c) => c.cards.some((x) => x.id === item.id))?.label ?? '';
     try {
       const plan = planKeyMove(columns, item.id, direction);
       if (!plan) return;
@@ -251,28 +270,28 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
 
   return (
     <div className="kanban-wrap">
+      <KanbanModeNote mode="fixed" methodName={ctx.method.definition.name} limited={board.limited} hidden={hidden} canArrange={board.canArrange} onOpenColumns={() => setPanelOpen(true)} />
       <div className="view kanban" data-view={view.key} ref={boardRef} onDragOver={autoScroll}>
         {columns.map((col) => {
-          const s = workflow.states.find((x) => x.key === col.key)!;
           const lineAt = drop && drop.state === col.key && dragging ? drop.index : null;
           const others = col.cards.filter((c) => c.id !== dragging);
           let seen = 0;
           return (
             <section
-              key={s.key}
-              className={`kanban-col ${over === s.key ? 'drop-target' : ''} cat-${s.category}`}
-              aria-label={`Colonne ${s.label}`}
-              data-state={s.key}
-              onDragOver={(e) => onDragOverColumn(e, s.key)}
+              key={col.key}
+              className={`kanban-col ${over === col.key ? 'drop-target' : ''} cat-${col.category}`}
+              aria-label={`Colonne ${col.label}`}
+              data-state={col.key}
+              onDragOver={(e) => onDragOverColumn(e, col.key)}
               onDragLeave={(e) => {
                 if (e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget)) return;
-                setOver((o) => (o === s.key ? null : o));
-                setDrop((d) => (d && d.state === s.key ? null : d));
+                setOver((o) => (o === col.key ? null : o));
+                setDrop((d) => (d && d.state === col.key ? null : d));
               }}
-              onDrop={(e) => onDrop(e, s.key)}
+              onDrop={(e) => onDrop(e, col.key)}
             >
               <header className="kanban-col-header">
-                <span>{s.label}</span>
+                <span>{col.label}</span>
                 <span className="count">{col.cards.length}</span>
               </header>
               <ul className="kanban-cards">
@@ -338,15 +357,20 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
               <KanbanQuickAdd
                 ctx={ctx}
                 view={view}
-                state={s.key}
-                stateLabel={s.label}
+                state={col.key}
+                stateLabel={col.label}
+                stateShown={shownOf(col.key)}
                 initial={workflow.initial}
-                initialLabel={workflow.states.find((x) => x.key === workflow.initial)?.label ?? workflow.initial}
+                initialLabel={labelOf(workflow.initial)}
+                initialShown={shownOf(workflow.initial)}
                 readOnly={readOnly}
               />
             </section>
           );
         })}
+        {panelOpen && board.canArrange && (
+          <KanbanColumnsPanel mode="fixed" projectId={ctx.project.id} viewKey={view.key} workflow={workflow} settings={board.board?.display ?? []} items={items} onClose={() => setPanelOpen(false)} />
+        )}
         {reason && (
           <KanbanReason
             kind={reason.kind}
