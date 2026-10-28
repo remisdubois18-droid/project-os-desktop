@@ -228,3 +228,37 @@ test('les champs et leur contrôle : panneau, lien vers Méthodes, garde de sort
   await expect(page.getByRole('heading', { name: 'Méthodes', exact: true })).toBeVisible();
   expect(asked).toHaveLength(2);
 });
+
+test('relier automatiquement les champs de même nom : proposition visible, enregistrée au clic seulement, accents compris', async () => {
+  const { s, page } = await newSpace('Espace liens');
+  await api(page, 'methods.importDefinition', { definition: champsMethod() });
+  const body = ['{{projet}}', '{{nature}}', '{{échéance}}', '{{ÉCHÉANCE}}', '{{redacteur}}', '{{reference}}', '{{日本語}}'].map((x) => `<w:p><w:r><w:t>${x}</w:t></w:r></w:p>`).join('') + '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/></w:sectPr>';
+  await api(page, 'documents.importTemplate', { sourcePath: writeDocx(join(s.root, 'Liens.docx'), body, 'x'), name: 'Modèle à relier', methodKey: NOTE_METHOD_KEY, typeKey: 'note' });
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  await nav.getByRole('button', { name: 'Modèles de documents', exact: true }).click();
+  await page.getByRole('button', { name: /Modèle à relier/ }).first().click();
+  const view = page.locator('.documents-template[data-template="Modèle à relier"]');
+  await expect(view.locator('.documents-slot')).toHaveCount(7);
+
+  await view.getByRole('button', { name: 'Relier automatiquement les champs de même nom' }).click();
+  const summary = view.locator('[data-auto-bind]');
+  await expect(summary).toContainText('5 champs reliés.');
+  await expect(summary).toContainText('À relier vous-même : projet.');
+  await expect(summary).toContainText('Ces champs ne peuvent pas être reliés automatiquement : 日本語.');
+  await expect(view.getByLabel('Donnée pour « nature »')).toHaveValue('doc.fields.nature');
+  await expect(view.getByLabel('Donnée pour « échéance »', { exact: true })).toHaveValue('doc.fields.echeance');
+  await expect(view.getByLabel('Donnée pour « ÉCHÉANCE »', { exact: true })).toHaveValue('doc.fields.echeance');
+  await expect(view.getByLabel('Donnée pour « projet »')).toHaveValue('');
+  await expect(view.getByText('Modifications non enregistrées')).toBeVisible();
+  await shot(page, 'b2-relier-resume');
+
+  // Rien n'est enregistré avant « Enregistrer » : l'API voit encore des correspondances vides.
+  const stored = await api<{ versions: { bindings: unknown[] }[] }[]>(page, 'documents.listTemplates', {}).then(async (l) => api<{ versions: { bindings: unknown[] }[] }>(page, 'documents.getTemplate', { templateId: (l[0] as unknown as { id: string }).id }));
+  expect(stored.versions[0]!.bindings).toEqual([]);
+
+  // Un choix déjà fait n'est jamais écrasé : on change « nature » à la main, puis on relance.
+  await view.getByLabel('Donnée pour « nature »').selectOption({ label: 'Projet — Nom' });
+  await view.getByRole('button', { name: 'Relier automatiquement les champs de même nom' }).click();
+  await expect(view.getByLabel('Donnée pour « nature »')).toHaveValue('project.name');
+  await expect(summary).toContainText('déjà relié');
+});

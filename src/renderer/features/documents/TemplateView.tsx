@@ -9,8 +9,9 @@ import { Badge, Button, ErrorBanner, FormField, Modal, Spinner, formatDateTime }
 import { AssociationFields, type Association } from './AssociationFields';
 import { ContentReviewDetails } from '../projects/content-review';
 import { acknowledgeMacros, concernsDocuments, CONTENT_REVIEW_WARNING, TEMPLATE_FILTERS, FILTER_LABELS, formatSize, macroAcknowledged, useRunner } from './common';
+import { autoBind, type AutoBindResult } from '../../../core/documents/auto-bindings';
 import { controlSummary, describeField } from '../../../core/documents/field-controls';
-import { FieldControlsPanel, useDocFields } from './FieldControlsPanel';
+import { AutoBindSummary, FieldControlsPanel, useDocFields } from './FieldControlsPanel';
 import { DraftConsultNote, DraftCorrectionAdvice, RecoverFileButton, RenameTemplate, ReplaceDraftFile } from './TemplateFileActions';
 import { ConnectionNote, DiffusionNotice, SharedBadge, templateNeedsMacroWarning } from './TemplateSharing';
 
@@ -50,18 +51,30 @@ function BindingsEditor({ t, version, catalog, issues, editable, onSaved }: { t:
   const { fields: docFields } = useDocFields(t, version, catalog.methodVersion);
   const [bindings, setBindings] = useState<Binding[]>(version.bindings);
   const [dirty, setDirty] = useState(false);
+  const [proposal, setProposal] = useState<AutoBindResult | null>(null);
   const { run, error, busy } = useRunner();
   // Liens modifiés non enregistrés : la sortie de l'écran (autre rubrique, « Méthodes »…) demande confirmation (garde commune, UI-02).
   useDirtyGuard(dirty && editable);
   useEffect(() => {
     setBindings(version.bindings);
     setDirty(false);
+    setProposal(null);
   }, [version.id, version.bindings]);
 
   const scalarGroups = useMemo(() => groupBy(catalog.scalars, (s) => s.group), [catalog]);
   const update = (slot: string, b: Binding | null) => {
     setBindings((cur) => [...cur.filter((x) => x.slot !== slot), ...(b ? [b] : [])]);
     setDirty(true);
+  };
+
+  /** « Relier automatiquement » : remplit l'état local comme un choix à la main (« Modifications non enregistrées ») ; rien n'est enregistré. */
+  const linkByName = () => {
+    const r = autoBind(version.slots, bindings, catalog.scalars);
+    setProposal(r);
+    if (r.linked.length > 0) {
+      setBindings(r.bindings);
+      setDirty(true);
+    }
   };
 
   const applySuggestion = (i: BindingIssue) => {
@@ -208,6 +221,14 @@ function BindingsEditor({ t, version, catalog, issues, editable, onSaved }: { t:
       <ErrorBanner error={error} />
       {!editable && <p className="muted small">Version publiée : ses correspondances sont figées. Importez une nouvelle version pour les modifier.</p>}
       <IssueList issues={generalIssues} editable={editable} onApply={applySuggestion} />
+      {editable && version.slots.some((s) => s.kind === 'scalar') && (
+        <div className="documents-actions">
+          <Button onClick={linkByName} data-auto-bind-button="true">
+            Relier automatiquement les champs de même nom
+          </Button>
+        </div>
+      )}
+      {proposal && <AutoBindSummary result={proposal} />}
       {version.slots.length === 0 ? (
         <p className="muted">Aucun emplacement détecté dans ce fichier. Ajoutez par exemple {'{{objectif}}'} dans le document (Word ou LibreOffice).</p>
       ) : (

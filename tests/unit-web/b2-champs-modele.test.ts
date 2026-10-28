@@ -76,3 +76,25 @@ describe('panneau des champs', () => {
     for (const mot of ['Studio', 'trait', 'rattachement', 'doc.fields', 'enum', 'multienum', 'test.documents', '(s)']) expect(html, mot).not.toContain(mot);
   });
 });
+
+describe('résumé de « Relier automatiquement »', () => {
+  it('rendu : champs reliés, ambigus, non comparables, restants ; aucun mot interne', async () => {
+    const { AutoBindSummary } = await import('../../src/renderer/features/documents/FieldControlsPanel');
+    const result = {
+      bindings: [],
+      linked: [{ slot: 'redacteur', source: 'doc.fields.redacteur', label: 'Note — Rédacteur' }],
+      ambiguous: [{ slot: 'description', choices: ['Projet — Description', 'Note — Description'] }],
+      notComparable: ['日本語'],
+      remaining: ['projet', 'objectif'],
+      already: [],
+      lists: [],
+    };
+    const html = renderToStaticMarkup(createElement(AutoBindSummary, { result }));
+    expect(html).toContain('1 champ relié.');
+    expect(html).toContain('À relier vous-même : projet, objectif.');
+    expect(html).toContain('Ces champs ne peuvent pas être reliés automatiquement : 日本語.');
+    expect(html).toContain('role="status"');
+    expect(html).toContain('Rien n’est enregistré tant que vous ne cliquez pas sur « Enregistrer les correspondances ».');
+    for (const mot of ['Studio', 'rattachement', 'emplacement', '(s)', 'doc.fields']) expect(html, mot).not.toContain(mot);
+  });
+});
