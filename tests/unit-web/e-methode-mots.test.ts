@@ -68,12 +68,11 @@ const INTERDITS: [string, RegExp][] = [
 ];
 
 /**
- * Exceptions connues et bornées (fichier → mots tolérés). Deux : le message du cas mélangé de la vue Kanban
- * (`method-validation.ts`), dont l'essai appartient au Kanban (`d1b-colonnes-domaine.test.ts`), exclu de l'étape 5 ; et
- * `starter-items.ts` (« un objet » : type de valeur au sens de la donnée, fichier non attribué).
+ * Exception connue et bornée (fichier → mots tolérés) : `starter-items.ts` (« un objet » : type de valeur au sens de la
+ * donnée, fichier non attribué). Le message du cas mélangé de la vue Kanban (`method-validation.ts`) a été reformulé par
+ * ORCH à l'intégration (« … des types qui ont les mêmes étapes »), avec l'adaptation de `d1b-colonnes-domaine.test.ts`.
  */
 const EXCEPTIONS: Record<string, string[]> = {
-  'src/core/domain/method-validation.ts': ['workflow, workflows'],
   // « un objet » y nomme un type de valeur (sens de donnée, JSON) : fichier non attribué à E1, non remplacé.
   'src/core/studio/starter-items.ts': ['objet'],
 };
