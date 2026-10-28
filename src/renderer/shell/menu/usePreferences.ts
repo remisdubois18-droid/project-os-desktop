@@ -93,9 +93,9 @@ export function usePreferences(): Preferences {
   const cannotSaveReason = !q.data
     ? null
     : !prefs
-      ? 'Votre compte ne peut pas encore enregistrer une disposition personnelle dans cet espace.'
+      ? 'Votre compte ne peut pas encore enregistrer vos réglages d’affichage dans cet espace.'
       : prefs.accountKey === null
-        ? 'Choisissez votre compte pour enregistrer votre disposition.'
+        ? 'Choisissez votre compte pour enregistrer vos réglages d’affichage.'
         : null;
   const reload = q.reload;
   const save = useCallback(

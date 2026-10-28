@@ -119,7 +119,7 @@ export function MenuModelChoice({
       </p>
       {!prefs.canSave && prefs.cannotSaveReason && <div className="banner banner-warning">{prefs.cannotSaveReason}</div>}
       {prefs.savedOn === 'station' && (
-        <p className="muted small">Ce poste est synchronisé avec un autre compte : votre disposition est gardée sur ce poste seulement.</p>
+        <p className="muted small">Ce poste est synchronisé avec un autre compte : vos réglages d’affichage sont gardés sur ce poste seulement.</p>
       )}
       <ul className="model-choice-list">
         {candidates.map((c) => {

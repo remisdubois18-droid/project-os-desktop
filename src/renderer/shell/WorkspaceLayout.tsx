@@ -148,6 +148,9 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   };
   const current = route.kind === 'section' ? sections.find((s) => s.key === route.key) : undefined;
   const activeKey = keyOfRoute(route);
+  // Entrée d'où l'on ouvre l'Aide : une rubrique qui correspond à une fonction principale ouvre l'onglet qui l'explique.
+  const lastEntryBeforeHelp = useRef<string | null>(null);
+  if (activeKey !== SHELL_KEYS.help) lastEntryBeforeHelp.current = activeKey;
   const entryButton = (key: string, label: string, isNew = false) => (
     <button
       type="button"
@@ -321,7 +324,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
               onOpen={openEntry}
             />
           )}
-          {route.kind === 'help' && <HelpPage />}
+          {route.kind === 'help' && <HelpPage from={lastEntryBeforeHelp.current} />}
           {route.kind === 'section' && current && current.render()}
         </div>
       </div>
