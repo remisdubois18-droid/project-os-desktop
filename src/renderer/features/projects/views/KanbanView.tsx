@@ -4,83 +4,235 @@
  * module pour les types de la vue (niveau de risque, document à examiner : écarts EC-09, EC-16) s'affichent sur
  * les cartes.
  */
-import { useRef, useState, type DragEvent } from 'react';
-import type { Item, TransitionOption } from '../../../../core/contracts/entities';
+import { Fragment, useEffect, useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
+import type { Item } from '../../../../core/contracts/entities';
 import type { ViewDef } from '../../../../core/contracts/method';
 import { displayValue } from '../../../../core/domain/fields';
 import { findType, findWorkflow } from '../../../../core/domain/method-model';
 import { moduleColumnsFor } from '../../../../core/domain/view-columns';
 import { call, toApiError } from '../../../api/client';
-import { Button, FormField, Modal } from '../../../components/ui';
+import { Button } from '../../../components/ui';
 import { useToast } from '../../../components/toast';
 import { OverdueTag, overdueIds } from '../../../components/overdue';
 import type { ProjectContext } from '../../types';
 import { isCopy } from '../copy-text';
-import { dateOf, refNumber, roleOf } from './common';
+import { dateOf, roleOf } from './common';
 import { ModuleCellView, useModuleColumnValues } from './module-columns';
+import { announceEdge, announcePosition, DEROGATE_BUTTON, derogationHint, KEYBOARD_HINT, NO_STEPS_MESSAGE, notAllowedLines, notAllowedTitle } from './kanban-messages';
+import { insertionIndex, orderColumn, planDrop, planKeyMove, verticalScrollStep, type KeyDirection } from './kanban-order';
+import { RANK_OVERFLOW_MESSAGE } from '../../../../core/domain/rank';
+import './kanban-board.css';
+import { KanbanQuickAdd } from './KanbanQuickAdd';
+import { KanbanReason } from './KanbanReason';
 
 export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) {
   const def = ctx.method.definition;
-  // Copie partielle (L5-3b) : lecture seule — pas de glisser-déposer ni d'ajout (aucune transition possible,
-  // les éléments d'une copie ne portent pas d'état), pas d'appel aux règles des modules.
+  // Copie partielle (L5-3b), projet clôturé ou archivé : lecture seule — ni glisser-déposer, ni clavier, ni ajout (aucune
+  // transition possible ; les éléments d'une copie ne portent pas d'état), pas d'appel aux règles des modules.
   const copy = isCopy(ctx.project);
+  const readOnly = copy || ctx.project.status !== 'active';
   const toast = useToast();
   const workflow = findWorkflow(def, view.typeKeys[0]!);
   const [dragging, setDragging] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
-  const [commentFor, setCommentFor] = useState<{ item: Item; option: TransitionOption } | null>(null);
-  const [comment, setComment] = useState('');
+  const [drop, setDrop] = useState<{ state: string; index: number } | null>(null);
+  const [live, setLive] = useState('');
+  // Fenêtre de commentaire obligatoire ou de justification d'une dérogation : la place du dépôt (rang) y est retenue.
+  const [reason, setReason] = useState<{ kind: 'comment' | 'derogation'; item: Item; to: string; stepLabel: string; target: string; rank: string | null; announce: string | null } | null>(null);
+  // Carte dont le passage vient d'être refusé par une condition dérogeable : elle porte un bouton « Déroger… ».
+  const [refused, setRefused] = useState<{ item: Item; to: string; target: string; rank: string | null; announce: string | null } | null>(null);
   const boardRef = useRef<HTMLDivElement>(null);
+  const pendingFocus = useRef<{ id: string; until: number } | null>(null);
+  // Une touche est ignorée tant que l'écriture de la précédente n'est pas revenue dans la liste (sinon elle partirait de l'ancien ordre).
+  const keyLock = useRef<{ items: Item[]; until: number } | null>(null);
+  // Dernier geste : au clavier, le focus est rendu à la carte même quand une fenêtre (commentaire, justification) s'est intercalée.
+  const byKeyboard = useRef(false);
+  // Dernière position du pointeur pendant un glisser : le défilement vertical continue même quand la main ne bouge plus.
+  const pointerY = useRef<number | null>(null);
   const computedDefs = moduleColumnsFor(def, view.typeKeys);
   const computed = useModuleColumnValues(
     ctx,
     copy ? [] : computedDefs.map((c) => c.key),
   );
 
-  if (!workflow) return <p className="muted">Cette vue nécessite un workflow.</p>;
-  const items = ctx.items.filter((i) => view.typeKeys.includes(i.typeKey)).sort((a, b) => refNumber(a.ref) - refNumber(b.ref));
+  // Colonne plus haute que la fenêtre : près du bord haut ou bas, le conteneur défilant le plus proche défile pendant le glisser.
+  useEffect(() => {
+    if (!dragging) return;
+    const timer = setInterval(() => {
+      const y = pointerY.current;
+      const board = boardRef.current;
+      if (y === null || !board) return;
+      for (let el: HTMLElement | null = board.parentElement; el; el = el.parentElement) {
+        const scrollable = /(auto|scroll)/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight;
+        if (!scrollable && el !== document.documentElement) continue;
+        const rect = el === document.documentElement ? { top: 0, bottom: window.innerHeight } : el.getBoundingClientRect();
+        const step = verticalScrollStep(y, Math.max(rect.top, 0), Math.min(rect.bottom, window.innerHeight));
+        if (step === 0) return;
+        const before = el.scrollTop;
+        el.scrollTop += step;
+        if (el.scrollTop !== before) return;
+      }
+    }, 40);
+    return () => clearInterval(timer);
+  }, [dragging]);
+
+  // Le nœud de la carte change de place quand l'ordre change : le focus est rendu explicitement à la carte déplacée.
+  useEffect(() => {
+    const pending = pendingFocus.current;
+    if (!pending) return;
+    const active = document.activeElement;
+    if (Date.now() > pending.until || (active && active !== document.body && !active.closest('.kanban-card'))) {
+      pendingFocus.current = null;
+      return;
+    }
+    const button = boardRef.current?.querySelector<HTMLElement>(`.kanban-card[data-item-id="${pending.id}"] .kanban-card-open`);
+    if (button && document.activeElement !== button) button.focus();
+  });
+
+  if (!workflow) return <p className="muted">{NO_STEPS_MESSAGE}</p>;
+  const items = ctx.items.filter((i) => view.typeKeys.includes(i.typeKey));
+  const columns = workflow.states.map((s) => ({ key: s.key, label: s.label, cards: orderColumn(items.filter((i) => i.state === s.key)) }));
   // Retard : règle du noyau (R1).
   const late = overdueIds(def, ctx.items);
 
-  const move = async (item: Item, to: string, withComment?: string) => {
-    if (copy || item.state === to) return;
+  /**
+   * Passe la carte dans une autre colonne, à la position `rank` si elle est donnée. Rend `true` si la carte a bougé. Les règles
+   * de la méthode sont celles du noyau (conditions, commentaire obligatoire, dérogation) : l'écran les explique, ne les contourne pas.
+   */
+  const move = async (
+    shown: Item,
+    to: string,
+    opts: { comment?: string; derogation?: string; rank?: string | null; announce?: string | null } = {},
+  ): Promise<boolean> => {
+    // La carte telle qu'elle est maintenant (une fenêtre restée ouverte ne doit pas écrire sur une révision périmée).
+    const item = ctx.items.find((i) => i.id === shown.id) ?? shown;
+    if (readOnly || item.state === to) return false;
+    if (opts.derogation === undefined) setRefused(null);
     try {
       const options = await call('items.availableTransitions', { id: item.id });
       const option = options.find((o) => o.to === to);
-      const target = workflow.states.find((s) => s.key === to)?.label ?? to;
+      const labelOf = (key: string | null) => workflow.states.find((s) => s.key === key)?.label ?? key ?? '';
+      const target = labelOf(to);
+      const rank = opts.rank ?? null;
+      const announce = opts.announce ?? null;
       if (!option) {
-        toast.error(`Passage vers « ${target} » non prévu`, ['Le workflow de la méthode ne prévoit pas cette transition.']);
-        return;
+        toast.error(notAllowedTitle(), notAllowedLines(item.ref, labelOf(item.state), target, options.filter((o) => o.to !== item.state).map((o) => labelOf(o.to))));
+        return false;
       }
-      if (!option.allowed) {
-        toast.error(
-          `${item.ref} ne peut pas passer à « ${target} »`,
-          option.derogable ? [...option.reasons, 'Une dérogation justifiée est possible depuis la fiche de l’élément.'] : option.reasons,
-        );
-        return;
+      const derogating = opts.derogation !== undefined;
+      if (!option.allowed && !(derogating && option.derogable)) {
+        toast.error(`${item.ref} ne peut pas passer à « ${target} »`, option.derogable ? [...option.reasons, derogationHint()] : option.reasons);
+        if (option.derogable) setRefused({ item, to, target, rank, announce });
+        return false;
       }
-      if (option.commentRequired && withComment === undefined) {
-        setCommentFor({ item, option });
-        setComment('');
-        return;
+      if (option.commentRequired && opts.comment === undefined && !derogating) {
+        setReason({ kind: 'comment', item, to, stepLabel: option.label, target, rank, announce });
+        return false;
       }
-      await call('items.transition', { id: item.id, rev: item.rev, to, ...(withComment ? { comment: withComment } : {}) });
+      await call('items.transition', {
+        id: item.id,
+        rev: item.rev,
+        to,
+        ...(opts.comment ? { comment: opts.comment } : {}),
+        ...(derogating ? { derogation: { reason: opts.derogation! } } : {}),
+        ...(rank ? { rank } : {}),
+      });
       toast.success(`${item.ref} → ${target}`);
-      setCommentFor(null);
+      if (announce) setLive(announce);
+      if (byKeyboard.current) pendingFocus.current = { id: item.id, until: Date.now() + 2500 };
+      setReason(null);
+      setRefused(null);
+      return true;
     } catch (e) {
       const err = toApiError(e);
       toast.error(err.message, err.reasons);
+      return false;
     }
   };
 
-  const onDrop = (e: DragEvent, state: string) => {
+  /** Change la place d'une carte dans sa colonne. */
+  const reorder = async (item: Item, rank: string, announce: string): Promise<boolean> => {
+    try {
+      await call('items.reorder', { id: item.id, rank });
+      setLive(announce);
+      return true;
+    } catch (e) {
+      const err = toApiError(e);
+      toast.error(err.message, err.reasons);
+      return false;
+    }
+  };
+
+  const failure = (e: unknown) => toast.error(e instanceof Error && e.message === RANK_OVERFLOW_MESSAGE ? RANK_OVERFLOW_MESSAGE : 'Cette carte ne peut pas être placée ici.');
+
+  const indexAt = (section: HTMLElement, clientY: number): number => {
+    const boxes = Array.from(section.querySelectorAll<HTMLElement>('.kanban-card')).map((el) => {
+      const r = el.getBoundingClientRect();
+      return { id: el.dataset.itemId ?? '', top: r.top, bottom: r.bottom };
+    });
+    return insertionIndex(clientY, boxes, dragging);
+  };
+
+  const onDragOverColumn = (e: DragEvent<HTMLElement>, state: string) => {
+    e.preventDefault();
+    setOver(state);
+    const index = indexAt(e.currentTarget, e.clientY);
+    setDrop((d) => (d && d.state === state && d.index === index ? d : { state, index }));
+  };
+
+  const onDrop = (e: DragEvent<HTMLElement>, state: string) => {
     e.preventDefault();
     setOver(null);
-    if (copy) return;
+    setDrop(null);
+    pointerY.current = null;
+    byKeyboard.current = false;
+    if (readOnly) return;
     const id = e.dataTransfer.getData('text/plain') || dragging;
     const item = items.find((i) => i.id === id);
     setDragging(null);
-    if (item) void move(item, state);
+    if (!item) return;
+    const column = columns.find((c) => c.key === state)!;
+    try {
+      const plan = planDrop(column.cards, item, indexAt(e.currentTarget, e.clientY));
+      if (plan.noop) return;
+      const announce = announcePosition(item.ref, plan.position, plan.total, column.label);
+      if (item.state === state) {
+        if (plan.rank) void reorder(item, plan.rank, announce);
+      } else void move(item, state, { rank: plan.rank, announce });
+    } catch (err) {
+      failure(err);
+    }
+  };
+
+  /** Alt + flèches : haut / bas = une place dans la colonne ; gauche / droite = colonne voisine, en bas. */
+  const onCardKey = (e: KeyboardEvent<HTMLElement>, item: Item) => {
+    if (readOnly || !e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    const direction: KeyDirection | undefined = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }[e.key] as KeyDirection | undefined;
+    if (!direction) return;
+    e.preventDefault();
+    byKeyboard.current = true;
+    if (keyLock.current && keyLock.current.items === ctx.items && Date.now() < keyLock.current.until) return;
+    const label = columns.find((c) => c.key === item.state)?.label ?? '';
+    try {
+      const plan = planKeyMove(columns, item.id, direction);
+      if (!plan) return;
+      if (plan.kind === 'edge') {
+        setLive(announceEdge(plan.edge, item.ref, label));
+        return;
+      }
+      pendingFocus.current = { id: item.id, until: Date.now() + 2500 };
+      keyLock.current = { items: ctx.items, until: Date.now() + 2000 };
+      const release = (done: boolean) => {
+        if (!done) keyLock.current = null;
+      };
+      if (plan.kind === 'reorder') void reorder(item, plan.rank, announcePosition(item.ref, plan.position, plan.total, label)).then(release);
+      else {
+        const target = columns.find((c) => c.key === plan.to)!.label;
+        void move(item, plan.to, { rank: plan.rank, announce: announcePosition(item.ref, plan.position, plan.total, target) }).then(release);
+      }
+    } catch (err) {
+      failure(err);
+    }
   };
 
   /**
@@ -88,6 +240,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
    * les colonnes hors écran restent atteignables (demande B-6). Plus le pointeur est près du bord, plus c'est rapide.
    */
   const autoScroll = (e: DragEvent<HTMLDivElement>) => {
+    pointerY.current = e.clientY;
     const el = boardRef.current;
     if (!el || el.scrollWidth <= el.clientWidth) return;
     const r = el.getBoundingClientRect();
@@ -97,90 +250,124 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   };
 
   return (
-    <div className="view kanban" data-view={view.key} ref={boardRef} onDragOver={autoScroll}>
-      {workflow.states.map((s) => {
-        const col = items.filter((i) => i.state === s.key);
-        return (
-          <section
-            key={s.key}
-            className={`kanban-col ${over === s.key ? 'drop-target' : ''} cat-${s.category}`}
-            aria-label={`Colonne ${s.label}`}
-            data-state={s.key}
-            onDragOver={(e) => {
-              e.preventDefault();
-              setOver(s.key);
-            }}
-            onDragLeave={() => setOver((o) => (o === s.key ? null : o))}
-            onDrop={(e) => onDrop(e, s.key)}
-          >
-            <header className="kanban-col-header">
-              <span>{s.label}</span>
-              <span className="count">{col.length}</span>
-            </header>
-            {!copy && s.key === workflow.initial && view.typeKeys.length === 1 && (
-              <Button size="sm" variant="ghost" className="kanban-add" onClick={() => ctx.createItem(view.typeKeys[0]!)}>
-                + Ajouter
-              </Button>
-            )}
-            <ul className="kanban-cards">
-              {col.map((i) => {
-                const type = findType(def, i.typeKey);
-                const assignee = roleOf(def, i, 'assignee');
-                const due = dateOf(def, i, 'due', 'date');
-                const priorityField = type?.roles?.priority ? type.fields.find((f) => f.key === type.roles?.priority) : undefined;
-                const priority = priorityField ? i.fields[priorityField.key] : undefined;
-                return (
-                  <li
-                    key={i.id}
-                    className={`kanban-card ${dragging === i.id ? 'dragging' : ''}${late.has(i.id) ? ' is-overdue' : ''}`}
-                    draggable={!copy}
-                    data-item-ref={i.ref}
-                    onDragStart={(e) => {
-                      if (copy) return;
-                      e.dataTransfer.setData('text/plain', i.id);
-                      e.dataTransfer.effectAllowed = 'move';
-                      setDragging(i.id);
-                    }}
-                    onDragEnd={() => setDragging(null)}
-                  >
-                    <button type="button" className="kanban-card-open" onClick={() => ctx.openItem(i.id)}>
-                      <span className="ref">{i.ref}</span>
-                      <span className="kanban-card-title">{i.title}</span>
-                    </button>
-                    <div className="kanban-card-meta small muted">
-                      {assignee ? <span>{String(assignee)}</span> : null}
-                      {due ? <span>Échéance {displayValue({ key: 'd', label: 'd', type: 'date' }, due)}</span> : null}
-                      {late.has(i.id) ? <OverdueTag compact /> : null}
-                      {priority ? <span className={`prio prio-${String(priority)}`}>{displayValue(priorityField, priority)}</span> : null}
-                      {computedDefs.map((c) => (
-                        <ModuleCellView key={c.key} cell={computed.data?.[c.key]?.[i.id]} column={c.key} />
-                      ))}
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        );
-      })}
-      {commentFor && (
-        <Modal
-          title={`${commentFor.item.ref} — ${commentFor.option.label}`}
-          onClose={() => setCommentFor(null)}
-          footer={
-            <>
-              <Button onClick={() => setCommentFor(null)}>Annuler</Button>
-              <Button variant="primary" disabled={!comment.trim()} onClick={() => void move(commentFor.item, commentFor.option.to, comment.trim())}>
-                Confirmer
-              </Button>
-            </>
-          }
-        >
-          <FormField label="Commentaire obligatoire" htmlFor="kanban-comment" required>
-            <textarea id="kanban-comment" rows={3} value={comment} onChange={(e) => setComment(e.target.value)} />
-          </FormField>
-        </Modal>
-      )}
+    <div className="kanban-wrap">
+      <div className="view kanban" data-view={view.key} ref={boardRef} onDragOver={autoScroll}>
+        {columns.map((col) => {
+          const s = workflow.states.find((x) => x.key === col.key)!;
+          const lineAt = drop && drop.state === col.key && dragging ? drop.index : null;
+          const others = col.cards.filter((c) => c.id !== dragging);
+          let seen = 0;
+          return (
+            <section
+              key={s.key}
+              className={`kanban-col ${over === s.key ? 'drop-target' : ''} cat-${s.category}`}
+              aria-label={`Colonne ${s.label}`}
+              data-state={s.key}
+              onDragOver={(e) => onDragOverColumn(e, s.key)}
+              onDragLeave={(e) => {
+                if (e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget)) return;
+                setOver((o) => (o === s.key ? null : o));
+                setDrop((d) => (d && d.state === s.key ? null : d));
+              }}
+              onDrop={(e) => onDrop(e, s.key)}
+            >
+              <header className="kanban-col-header">
+                <span>{s.label}</span>
+                <span className="count">{col.cards.length}</span>
+              </header>
+              <ul className="kanban-cards">
+                {col.cards.map((i) => {
+                  const type = findType(def, i.typeKey);
+                  const assignee = roleOf(def, i, 'assignee');
+                  const due = dateOf(def, i, 'due', 'date');
+                  const priorityField = type?.roles?.priority ? type.fields.find((f) => f.key === type.roles?.priority) : undefined;
+                  const priority = priorityField ? i.fields[priorityField.key] : undefined;
+                  // Trait d'insertion : porté par la carte voisine (avant elle, ou après la dernière), sans rien ajouter à la mise en page.
+                  const rank = i.id === dragging ? -1 : seen++;
+                  const dropSpot = lineAt === null || rank < 0 ? undefined : rank === lineAt ? 'before' : rank === others.length - 1 && lineAt >= others.length ? 'after' : undefined;
+                  return (
+                    <Fragment key={i.id}>
+                      <li
+                        className={`kanban-card ${dragging === i.id ? 'dragging' : ''}${late.has(i.id) ? ' is-overdue' : ''}${dropSpot ? ` drop-${dropSpot}` : ''}`}
+                        data-drop={dropSpot}
+                        draggable={!readOnly}
+                        data-item-ref={i.ref}
+                        data-item-id={i.id}
+                        onDragStart={(e) => {
+                          if (readOnly) return;
+                          e.dataTransfer.setData('text/plain', i.id);
+                          e.dataTransfer.effectAllowed = 'move';
+                          setDragging(i.id);
+                        }}
+                        onDragEnd={() => {
+                          pointerY.current = null;
+                          setDragging(null);
+                          setDrop(null);
+                          setOver(null);
+                        }}
+                        onKeyDown={(e) => onCardKey(e, i)}
+                      >
+                        <button type="button" className="kanban-card-open" onClick={() => ctx.openItem(i.id)}>
+                          <span className="ref">{i.ref}</span>
+                          <span className="kanban-card-title">{i.title}</span>
+                        </button>
+                        {refused?.item.id === i.id && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="kanban-derogate"
+                            onClick={() => setReason({ kind: 'derogation', item: refused.item, to: refused.to, stepLabel: '', target: refused.target, rank: refused.rank, announce: refused.announce })}
+                          >
+                            {DEROGATE_BUTTON}
+                          </Button>
+                        )}
+                        <div className="kanban-card-meta small muted">
+                          {assignee ? <span>{String(assignee)}</span> : null}
+                          {due ? <span>Échéance {displayValue({ key: 'd', label: 'd', type: 'date' }, due)}</span> : null}
+                          {late.has(i.id) ? <OverdueTag compact /> : null}
+                          {priority ? <span className={`prio prio-${String(priority)}`}>{displayValue(priorityField, priority)}</span> : null}
+                          {computedDefs.map((c) => (
+                            <ModuleCellView key={c.key} cell={computed.data?.[c.key]?.[i.id]} column={c.key} />
+                          ))}
+                        </div>
+                      </li>
+                    </Fragment>
+                  );
+                })}
+              </ul>
+              <KanbanQuickAdd
+                ctx={ctx}
+                view={view}
+                state={s.key}
+                stateLabel={s.label}
+                initial={workflow.initial}
+                initialLabel={workflow.states.find((x) => x.key === workflow.initial)?.label ?? workflow.initial}
+                readOnly={readOnly}
+              />
+            </section>
+          );
+        })}
+        {reason && (
+          <KanbanReason
+            kind={reason.kind}
+            cardRef={reason.item.ref}
+            stepLabel={reason.stepLabel}
+            target={reason.target}
+            onCancel={() => setReason(null)}
+            onConfirm={(text) =>
+              void move(reason.item, reason.to, {
+                rank: reason.rank,
+                announce: reason.announce,
+                ...(reason.kind === 'derogation' ? { derogation: text } : { comment: text }),
+              })
+            }
+          />
+        )}
+      </div>
+      {!readOnly && <p className="kanban-hint small muted">{KEYBOARD_HINT}</p>}
+      <p className="sr-only" role="status" aria-live="polite" data-testid="kanban-live">
+        {live}
+      </p>
     </div>
   );
 }
