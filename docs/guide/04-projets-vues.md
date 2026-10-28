@@ -168,6 +168,74 @@ colonnes n’a été essayée qu’avec deux postes simulés dans un seul proces
 même temps ne se mettent pas d’accord tout de suite : une écriture suivante de cette colonne les remet d’accord. Créer une
 colonne libre ou régler un tableau après un changement de méthode empêche d’**annuler** ce changement de méthode d’un clic.
 
+### Étiquettes, filtres et limite de cartes
+
+Trois aides du **tableau Kanban**, pensées pour une personne seule qui suit ses cartes : des étiquettes colorées, un filtre
+pour ne voir qu’une partie des cartes, et une limite de cartes par colonne. Elles se règlent sans quitter le tableau.
+
+**Étiquettes.** Sur chaque carte, le bouton **Étiquettes** ouvre la fenêtre « A-3 — Étiquettes » : on y **pose** ou on
+**enlève** une étiquette du projet (case à cocher), on en **crée** une (un nom de 40 signes au plus, une couleur choisie parmi
+huit : Bleu, Vert, Jaune, Orange, Rouge, Violet, Rose, Gris), on la **renomme**, on la **recolore**, on la **retire**. La
+fenêtre dit sur combien de cartes une étiquette est posée avant de la retirer ; retirer une étiquette l’enlève de ces cartes
+et ne modifie aucune carte. **Le nom est toujours écrit sur la pastille** : la couleur ne porte jamais le sens seule. Un projet
+compte 30 étiquettes au plus, une carte 10 au plus ; deux étiquettes ne portent pas le même nom (majuscules et accents
+ignorés). Les étiquettes sont **communes à tout le projet** (tous ses tableaux, toutes les personnes) et **ne se voient que
+sur le tableau** : ni la Liste, ni le Planning, ni le Calendrier, ni la fiche de la carte ne les montrent.
+
+**Filtrer.** Le bouton **Filtrer** ouvre « Filtrer les cartes » : un texte (titre ou référence, sans tenir compte des
+majuscules ni des accents), des étiquettes (et « Sans étiquette »), des personnes (et « Sans responsable »), l’échéance
+(« En retard », « Cette semaine »). Plusieurs critères se combinent par **ET** (« étiquette Urgent **et** personne Marie ») ;
+plusieurs cases d’un même critère par **OU** (« Urgent **ou** Client »). **Le filtre ne change aucune de vos données** : il cache
+seulement des cartes sur cet écran, il n’est ni enregistré, ni partagé, ni écrit dans l’historique. Tant qu’il est actif, un
+bandeau dit « 4 cartes masquées par le filtre · Effacer », et l’en-tête d’une colonne écrit « 2 sur 5 » ; les colonnes vides
+restent affichées. Il **survit à l’ouverture d’une fiche** mais **se perd quand vous quittez le tableau**, quand vous passez
+à un autre tableau du projet, et à la fermeture de l’application. Il y a **deux lignes distinctes** : « N cartes masquées par le
+filtre · Effacer » (le filtre) et « N colonnes masquées (M cartes) · Afficher » (colonnes cachées par un réglage du projet) ;
+les cartes d’une colonne masquée ne comptent pas dans la première. **« Cette semaine »** est la semaine civile, du lundi au
+dimanche, quelle que soit l’étape de la carte ; ce n’est **pas** le « Cette semaine » des réunions (aujourd’hui et les six
+jours suivants). L’**export de la vue** (« Exporter… ») **ne tient pas compte du filtre** : il contient toutes les cartes du
+tableau.
+
+**Déposer une carte quand le filtre en cache.** La carte prend sa place **parmi les cartes affichées** : lâchée entre deux
+cartes affichées, elle se met **juste après la première** (avant les cartes cachées qui suivent) ; lâchée avant la première
+carte affichée, elle passe en tête de la colonne ; après la dernière, **en bas de la colonne entière** ; dans une colonne dont
+toutes les cartes sont cachées, en bas. Une carte lâchée à sa place visible ne bouge pas et rien n’est écrit. Alt + ↑ ou ↓
+enjambent les cartes cachées ; les phrases lues comptent les cartes affichées. Si le filtre cache la carte que vous venez de
+créer, ou celle dont vous venez de changer les étiquettes, l’écran le dit.
+
+**Limite de cartes** (« limite de travail en cours » dans les outils Kanban). Le bouton **Limite de cartes…** sous le nom d’une
+colonne ouvre une petite fenêtre : un nombre de 1 à 999, ou rien pour ne pas limiter. **Une limite n’empêche rien** : elle vous
+prévient. L’en-tête de la colonne écrit « 3 cartes sur 5 », puis « 5 cartes sur 5 : limite atteinte », puis « 6 cartes sur 5 :
+limite dépassée », avec un contour, et le tableau l’annonce quand un geste fait atteindre ou dépasser la limite. La limite
+compte les cartes réelles de la colonne, **filtre ignoré** (« 2 affichées · 5 cartes sur 5 »). **Avant d’ajouter une carte à une
+colonne déjà à sa limite** (glisser, Alt + ←/→, ajout rapide), une fenêtre demande « Placer quand même A-7 ici ? » : Annuler
+n’écrit rien ; si un commentaire ou une justification est de toute façon demandé, la phrase de limite s’y ajoute (une seule
+fenêtre) ; si la méthode refuse le passage, le refus est dit et la limite n’est pas évoquée. Changer l’ordre dans la colonne et
+en sortir une carte ne demandent rien. **Rien ne demande confirmation hors du tableau** : le bouton d’étape de la fiche, un
+import, une réunion, la synchronisation d’un autre poste ; l’en-tête dit alors l’état après coup. Trois chemins de l’ajout rapide
+échappent aussi à la confirmation : un type de carte à champ obligatoire (fiche complète), une colonne autre que la première (la
+carte est d’abord créée dans la première colonne), un passage refusé (la carte reste dans la première colonne, qui peut dépasser
+sa propre limite). La limite se règle par colonne : l’étape de la méthode (la colonne qui accueille quand des colonnes sont
+regroupées) ou la colonne libre ; renommer, déplacer, masquer ou regrouper une colonne ne la change pas, **« Revenir aux colonnes de la
+méthode » non plus** ; retirer une colonne libre retire sa limite. La limite est un réglage du **projet**, pas de la méthode : la méthode
+« Kanban : flux continu » garde son champ « limite d’en-cours » tel quel, qui n’est pas lu.
+
+**Les droits.** Lire les étiquettes, en créer et les poser relèvent du groupe « Objets » (le rôle Contributeur le peut) ;
+**renommer, recolorer et retirer** une étiquette, et **régler une limite**, relèvent du groupe « Projets » (Responsable de
+projet et administrateur). Un compte dont la lecture est limitée (à un type, à des objets, ou par une règle « seulement mes
+éléments ») **ne voit ni étiquettes ni limites** : le tableau le dit en une phrase (« Les étiquettes de ce projet ne vous
+sont pas montrées. »). Un projet clôturé ou archivé reste lisible (pastilles, limites) sans aucune commande ; une copie reçue
+n’a pas de vue Kanban.
+
+**Ce qui n’est pas essayé.** Windows, une vraie personne devant l’écran, un lecteur d’écran, une personne daltonienne (les
+contrastes sont calculés, jamais vus), un écran tactile, de grands tableaux (des centaines de cartes, 30 étiquettes, des
+dizaines de colonnes), deux PC réels (la synchronisation n’a été essayée qu’avec deux postes simulés dans un seul processus ; deux
+postes qui posent et enlèvent **la même** étiquette, ou règlent **la même** limite, en même temps ne se mettent pas d’accord tout de
+suite : une écriture suivante les remet d’accord), et **les deux migrations de données** (étiquettes, limites), ainsi que la
+sauvegarde restaurée, **jamais jouées sur un espace réel**, seulement sur des espaces d’essai. En équipe, **tous les postes
+doivent être à jour avant d’employer les étiquettes ou les limites**, et un espace migré ne se rouvre pas avec une version plus
+ancienne.
+
 ## Exporter une vue
 
 Le bouton d’export d’une vue (**Exporter…**) enregistre ce qui est affiché — mêmes colonnes, filtres, recherche et tri
