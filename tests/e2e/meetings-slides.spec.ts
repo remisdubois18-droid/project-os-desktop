@@ -147,7 +147,7 @@ test('diapositives : sans convertisseur, message clair et « Ouvrir le .pptx »'
     await slides.locator('[data-slides-open]').click();
     const error = slides.locator('[data-slides-error]');
     await expect(error).toBeVisible({ timeout: 30_000 });
-    await expect(error).toContainText('convertisseur facultatif');
+    await expect(error).toContainText('installez LibreOffice (gratuit)');
     await expect(error.getByRole('button', { name: 'Ouvrir le .pptx' })).toBeVisible();
     await expect(slides.locator('[data-slide-current]')).toHaveCount(0);
     await shot(page, 'scr-e5c-repli-sans-convertisseur');

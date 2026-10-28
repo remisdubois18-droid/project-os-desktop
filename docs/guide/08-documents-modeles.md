@@ -106,6 +106,46 @@ versions ne sont jamais remplacées.
 > En test, l’éditeur est simulé. L’ouverture réelle dans Word, Excel ou PowerPoint est à vérifier sur Windows
 > (recette `VERIFICATION_WINDOWS.md`, étapes H3 à H5).
 
+## Voir un document dans l’application
+
+Dans la page d’un document, **Voir dans l’application** (en haut, pour la dernière version) ou **Voir** (sur la ligne
+d’une version) ouvre un panneau « Visionneuse » sous la barre d’outils : vous lisez le fichier sans quitter Project OS ni
+ouvrir PowerPoint, Word ou Excel. **Fermer la visionneuse** le referme ; un seul fichier est ouvert à la fois, et changer
+de version ou de document ferme le panneau. La visionneuse ne modifie jamais le fichier : pour le modifier, **Ouvrir pour
+modifier** reste le chemin (l’éditeur du poste).
+
+- **PDF** : les pages se feuillettent avec **Page précédente** et **Page suivante**, par la colonne de vignettes, par
+  **Aller à la page** ou au clavier (flèches gauche et droite, Page haut et Page bas, Début, Fin, quand le panneau a le
+  focus). Un PDF protégé par un mot de passe n’est pas affiché : le message dit de l’ouvrir dans votre lecteur de PDF.
+- **Images** (PNG, JPEG, GIF, WebP) : l’image est ajustée à la fenêtre ; **Taille réelle** puis **Ajuster à la fenêtre**.
+  Les autres formats d’image (SVG, BMP, TIFF, HEIC) ne sont pas lus.
+- **Présentations, textes, classeurs et dessins** (par exemple `.pptx`, `.docx`, `.xlsx`, `.odt`, `.ods`, `.odp`,
+  `.odg`) : le fichier est converti en pages par **LibreOffice**, puis montré comme un PDF. Pour une présentation, les
+  notes de l’orateur d’un `.pptx` s’affichent sous la diapositive. La première conversion peut prendre quelques secondes
+  (mesure sur le poste de développement : environ 3 secondes pour un document Word d’une page, démarrage à froid compris) ;
+  rien n’est gardé ensuite, rouvrir convertit de nouveau.
+- **LibreOffice** est un logiciel libre et gratuit, **installé à part** : Project OS ne l’installe pas et ne l’ouvre jamais
+  de lui-même. Quand il manque, la visionneuse l’écrit simplement — « Pour voir ce fichier dans l’application, installez
+  LibreOffice (gratuit). » — avec la marche à suivre en quatre pas ; l’adresse de téléchargement s’affiche **en texte à
+  copier** (aucun lien ne s’ouvre). Après l’installation, **Vérifier de nouveau** reprend l’affichage, sans fermer
+  Project OS. Les PDF et les images s’affichent sans LibreOffice. Le même texte d’aide figure dans « Formats pris en
+  charge » et dans le bandeau d’erreur des diapositives de la séance.
+- **Si ça ne s’affiche pas** : chaque échec donne une phrase et la suite possible. Les secours restent : **Ouvrir dans
+  l’éditeur du poste**, **Aperçu du texte** (texte seul), **Aperçu fidèle (PDF)** et **Exporter en PDF…**. Un fichier plus
+  gros que la capacité de l’outil de lecture (50 Mo) n’est pas affiché ; le document reste conservé en entier. Une version
+  dont le fichier a été altéré sur le disque n’a pas de bouton **Voir** actif.
+- **Copie de travail modifiée** : la visionneuse montre la version enregistrée et le dit (« Vous voyez la version N
+  enregistrée… ») ; les modifications non enregistrées de votre copie ne sont pas montrées.
+
+**Ce qui n’est pas essayé** (à écrire tel quel, voir aussi le chantier B1-VISIONNEUSE-DOCUMENTS) : l’affichage est celui de
+LibreOffice, pas celui de PowerPoint, Word ou Excel (polices remplacées, graphiques et SmartArt possiblement différents ;
+ni animations, ni transitions, ni vidéos ; un classeur est montré tel qu’il s’imprime). Aucun vrai fichier de PowerPoint,
+Word ou Excel n’a été essayé, seulement des fichiers fabriqués et des fichiers produits par LibreOffice ; sous Windows,
+ni l’installation de LibreOffice ni sa détection ne sont essayées. Les extensions `.doc`, `.dot`, `.xls`, `.xlt`,
+`.xlsb`, `.ppt`, `.pot`, `.pps`, `.vsd` et `.pub` passent par le même chemin mais n’ont pas de fichier réel d’essai. Un
+LibreOffice installé hors des dossiers habituels n’est pas trouvé. Il n’y a pas de visionneuse pour un invité de réunion.
+La lecture d’écran n’est pas essayée.
+
 ## Divergences
 
 Quand un document et les données du projet ne disent plus la même chose, l’écart est présenté avec sa **provenance**

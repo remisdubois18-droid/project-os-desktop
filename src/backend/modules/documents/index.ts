@@ -24,6 +24,7 @@ import { mkdtempSync, rmSync, copyFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { FileRef } from '../../../core/contracts/capture';
+import { viewVersion } from './view';
 
 // Un refus peut contenir des pertes dérivées de la source : le contrôle s'applique aussi avant cette restitution.
 const readOneOutcome = (source: OneSourceSnapshot) => readOne(source).then(
@@ -170,6 +171,7 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
     'documents.exportPdf': (p) => exportPdf(ctx, d(), p),
     'documents.exportProjectXml': (p) => exportProjectXml(ctx, d(), p),
     'documents.exportPlanningPdf': (p) => exportPlanningPdf(ctx, d(), p),
+    'documents.viewVersion': (p) => viewVersion(d(), p),
     'documents.previewPdf': (p) => previewPdf(d(), ctx.requireSession().service('documents.previews', () => new PreviewStore()), p),
     'documents.associateTemplate': (p) => d().associateTemplate(p),
     'documents.dissociateTemplate': (p) => d().dissociateTemplate(p.templateId),
@@ -382,6 +384,7 @@ export const documentsModule: BackendModule = {
       'documents.pathToOpen',
       'documents.previewFile',
       'documents.previewPdf',
+      'documents.viewVersion',
       'documents.exportPdf',
       'documents.exportOfficeFile',
       'documents.exportView',

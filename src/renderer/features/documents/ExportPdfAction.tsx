@@ -9,6 +9,7 @@ import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, Spinner } from '../../components/ui';
 import type { useRunner } from './common';
+import { LibreOfficeSteps } from '../../components/viewer/LibreOfficeHelp';
 
 /** Extensions que la conversion en PDF prend en charge : celles de `converterFamilyOf` (`backend/modules/documents/converter.ts`, parité éprouvée par `onenote-actions-pdf.test.ts`). */
 const PDF_CONVERTIBLE = /\.(docx|dotx|docm|dotm|odt|ott|fodt|doc|dot|rtf|xlsx|xltx|xlsm|xltm|ods|ots|fods|xls|xlt|xlsb|pptx|potx|ppsx|pptm|potm|odp|otp|fodp|ppt|pot|pps|odg|otg|fodg|vsdx|vsd|pub)$/i;
@@ -36,10 +37,10 @@ export function ExportPdfAction({ documentId, versionId, version, fileName, titl
   };
   return (
     <>
-      <Button size="sm" disabled={busy || !supported} onClick={() => void preview()} data-preview-pdf={version} title={supported ? 'PDF produit par le convertisseur facultatif du poste (LibreOffice), montré dans son dossier pour être ouvert dans la visionneuse du poste' : why}>
+      <Button size="sm" disabled={busy || !supported} onClick={() => void preview()} data-preview-pdf={version} title={supported ? 'PDF produit par LibreOffice (à installer à part, gratuit), montré dans son dossier pour être ouvert dans le lecteur de PDF du poste' : why}>
         Aperçu fidèle (PDF)
       </Button>
-      <Button size="sm" disabled={busy || !supported} onClick={() => void exportTo()} data-export-pdf={version} title={supported ? 'Fichier PDF dérivé, écrit par le convertisseur facultatif du poste (LibreOffice) ; ce n’est pas une nouvelle version' : why}>
+      <Button size="sm" disabled={busy || !supported} onClick={() => void exportTo()} data-export-pdf={version} title={supported ? 'Fichier PDF écrit par LibreOffice (à installer à part, gratuit) ; ce n’est pas une nouvelle version' : why}>
         Exporter en PDF…
       </Button>
       {!supported && <span className="muted small">{why}</span>}
@@ -54,7 +55,7 @@ export function ConverterStatusBlock() {
   const s = status.data;
   return (
     <div className="documents-block" data-converter-state={s?.state ?? 'pending'}>
-      <h3>Convertisseur facultatif (export PDF, formats binaires anciens)</h3>
+      <h3>LibreOffice (visionneuse, export PDF, formats binaires anciens)</h3>
       {status.error && <ErrorBanner error={status.error} />}
       {!s && !status.error && <Spinner />}
       {s && (
@@ -62,10 +63,11 @@ export function ConverterStatusBlock() {
           <Badge tone={s.state === 'available' ? 'success' : s.state === 'incomplete' ? 'warning' : 'neutral'}>{STATE_LABELS[s.state]}</Badge> {s.detail}
         </p>
       )}
-      <p className="muted small">
-        LibreOffice, s’il est déjà installé sur ce poste, sert à ces conversions ; il n’est jamais obligatoire ni fourni par Project OS. Les autres
-        fonctions ne dépendent pas de lui.
-      </p>
+      {s && s.state !== 'available' ? (
+        <LibreOfficeSteps recheckLabel="Détecter de nouveau" />
+      ) : (
+        <p className="muted small">LibreOffice est un logiciel libre et gratuit, installé à part : Project OS ne l’installe pas et n’en dépend pas pour ses autres fonctions. Les PDF et les images s’affichent sans lui.</p>
+      )}
       <Button size="sm" disabled={status.loading} onClick={() => setRefresh((n) => n + 1)}>
         Détecter de nouveau
       </Button>
