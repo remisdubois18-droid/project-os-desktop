@@ -558,7 +558,7 @@ function compute(a: GuidedAnswers): Built {
     for (const e of a.kinds[kind]?.extra ?? []) if (e.name.trim() !== '') fields.push(extraField(fields, e, kind));
     const plan = stagesOf(a, kind);
     const free = isFreeBoard(a, kind);
-    const flow = workflowFor(kind, free ? { kind: 'free' } : plan.kind === 'free' ? defaultStages() : plan, `Étapes : ${plural}`, [...workflows, ...reservedWorkflows]);
+    const flow = workflowFor(kind, free ? { kind: 'free' } : plan.kind === 'free' ? defaultStages() : plan, `Étapes : ${plural}`.slice(0, MAX_LABEL), [...workflows, ...reservedWorkflows]);
     if (flow) workflows.push(flow);
     const traits: ObjectTypeDef['traits'] =
       kind === 'decision' ? ['decision'] : kind === 'reunion' ? ['meeting'] : kind === 'document' ? ['document'] : kind === 'action' || (isOther(kind) && kind === main) ? ['action'] : [];

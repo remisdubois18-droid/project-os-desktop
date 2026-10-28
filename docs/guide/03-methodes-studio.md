@@ -18,6 +18,11 @@ Cas d’usage : UC-07 à UC-14. [Retour au sommaire](README.md)
 | Brouillon modifié ailleurs : jamais écrasé en silence, choix proposé (stu-T5a, sur un poste) | Intégré le 2026-10-25 (REP-20261025-POINT-0534) ; e2e `stu-brouillon-conflit.spec.ts` sous Linux (l’écriture « ailleurs » y est simulée : sur un poste, aucun parcours ne modifie aujourd’hui un brouillon ouvert) ; **limite** : entre deux PC, aucun choix n’est proposé et les deux PC peuvent garder des versions différentes du brouillon |
 | Garde de sortie du Studio (brouillon modifié : confirmation avant de quitter, nouveau clic sur **Méthodes** = retour au catalogue) | `STATUS.md`, paragraphe sur l’ergonomie : « Studio branché sur la garde de sortie … non vérifié sous Windows » |
 
+> **Mots.** Les nouveaux écrans (assistant, essai, publication) disent « étapes », « éléments » et « nom court » ; l’éditeur
+> habituel garde pour l’instant ses anciens mots (« Workflows », « Types d’objets », « Clé technique », « opérande »…), dont le
+> remplacement est une suite du chantier. La liste des mots employés, leur statut et leurs limites sont dans
+> [le glossaire des méthodes](../ergonomie/GLOSSAIRE_METHODES.md).
+
 Une **méthode** décrit ce que contient un projet : types d’éléments (actions, décisions, risques…), champs,
 formulaires, états et transitions, phases, vues, tableau de bord et modules. Le **Studio** permet de la modifier
 **sans programmer**.
@@ -29,14 +34,63 @@ Menu **Méthodes**. Chaque version est « Publiée » (figée) ou en brouillon ;
 
 ![Catalogue des méthodes](images/studio-01-catalogue.webp)
 
-Pour partir d’une méthode existante : **Copier « … »**, donnez un **Nom de la méthode**, **Créer le brouillon**. Pour
-partir de rien : **Nouvelle méthode**. Une méthode publiée ne se modifie jamais : on crée une **Nouvelle version**.
+Pour répondre à quelques questions : **Créer ma méthode** (voir plus bas). Pour partir d’une méthode existante :
+**Copier « … »**, donnez un **Nom de la méthode**, **Créer le brouillon**. Pour partir de rien : **Nouvelle méthode**. Une
+méthode publiée ne se modifie jamais : on crée une **Nouvelle version**. Un brouillon dont vous n’avez plus besoin se
+supprime par **Abandonner** (voir « Publier et versionner »).
 
 Tant que le brouillon a des modifications non enregistrées, l’éditeur l’indique (« Modifications non enregistrées ») ;
 quitter l’écran — autre rubrique, projet, ou **Changer d’espace** — demande alors une confirmation. Un nouveau clic
 sur **Méthodes** revient au catalogue (non vérifié sous Windows).
 
 La zone « Validation de la méthode » signale les erreurs en continu ; cliquer sur une erreur amène au champ en cause.
+
+## Créer ma méthode par questions
+
+> Chantier E1-METHODE-GUIDEE : intégré sur la branche du chantier, essais automatiques sous Linux
+> (`e-methode-questions`, `e-methode-assistant`, e2e `e-methode-assistant.spec.ts`) ; **jamais essayé par une personne** :
+> la simplicité des questions et des mots est un jugement de lecture, pas une mesure. Pas encore vérifié sous Windows. Le
+> bouton n’est offert qu’aux comptes qui ont le droit d’écrire un brouillon.
+
+**Créer ma méthode** (bouton principal du catalogue) pose quelques questions, une page à la fois, puis crée un
+**brouillon ordinaire**. Rien n’est publié. « Retour » ne perd aucune réponse ; « Annuler » demande une confirmation si
+vous avez déjà répondu à quelque chose. Le fil d’étapes (« Étape 2 sur 7 ») dit où vous en êtes, et « Suivant » reste
+grisé, avec la raison écrite dessous, tant que la page n’est pas complète.
+
+1. **Le nom** : « Comment s’appelle votre méthode ? » et, si vous voulez, « À quoi sert-elle ? ». Le logiciel choisit tout
+   seul le nom court de la méthode (il ne vous le demande jamais) et la version 1.0.0.
+2. **Ce que vous suivez** : des actions, des décisions, des risques, des documents, des réunions, « autre chose » (jusqu’à
+   trois noms). Les risques reprennent l’exemple du module Risques : ses valeurs sont **à relire** avant de vous en servir.
+3. **Les étapes** : « Des étapes fixes » (l’un des cinq modèles, ou « Écrire mes étapes » : pas commencée, en cours,
+   bloquée, terminée, abandonnée, « dans l’ordre » ou « librement ») ou « Un tableau libre : je crée mes colonnes dans
+   chaque projet ». Les autres choses que vous suivez reçoivent des étapes proposées, que **Changer** remplace.
+4. **Les informations** : pour chaque sorte d’élément, description, responsable, échéance, début, priorité (cases) et
+   **Ajouter une information** (texte, nombre, date, oui ou non, liste de choix, personne, lien ; « obligatoire », sauf pour
+   un document, dont l’ajout ne demande aucune valeur). Une décision a toujours un décideur et une date de décision ; une
+   réunion a toujours une date.
+5. **Les documents** (si vous en suivez) : les sortes de documents, par exemple « Compte rendu » ou « Rapport ». Vos modèles
+   s’importent ensuite dans « Modèles de documents ».
+6. **Les vues** : liste, tableau (Kanban), calendrier, planning. Le calendrier et le planning sont grisés, avec la raison,
+   tant qu’aucune date n’est choisie et toujours pour un tableau libre.
+7. **Récapitulatif** : « Voici votre méthode » en phrases, puis **Créer le brouillon**.
+
+Le brouillon s’ouvre dans l’éditeur habituel, qui devient le **mode expert** (un bandeau le dit) : tout ce que
+l’assistant a préparé s’y modifie, onglet par onglet, et un brouillon retouché à la main s’enregistre et se relance comme
+un autre. **Il n’y a pas de retour de l’éditeur vers les questions** : pour refaire l’assistant, abandonnez le brouillon et
+recommencez.
+
+**Un tableau libre** n’a ni étapes, ni échéance, ni début : une carte sans étapes ne peut pas être terminée, elle serait
+« en retard » pour toujours si elle avait une échéance. Le tableau de bord ne compte donc ni cartes terminées ni cartes en
+retard pour ce tableau, et le calendrier, le planning et le « modèle d’exemple » de tableau de suivi des documents ne lui
+sont pas proposés. Vous pouvez ajouter une échéance en mode expert, en sachant l’effet sur les retards.
+
+**Ce que l’assistant ne règle pas** (mode expert) : les liens entre éléments (le champ « référence à un élément »), les
+phases et jalons, les rôles de projet, les contrôles de cohérence, les formules, le budget et la charge, les éléments de
+départ, le tableau de bord composé (sauf pour le tableau libre). Il ne pose aucune limite de cartes (réglage du projet).
+La création écrit deux opérations ordinaires (**créer le brouillon**, puis **écrire sa définition**), que le Journal garde
+comme pour un brouillon fait à la main. Si deux postes créent en même temps une méthode du même nom avant de se
+synchroniser, la création reçue échoue et le brouillon du second poste est remplacé par celui du premier (comme pour
+« Nouvelle méthode ») : ne créez pas la même méthode sur deux postes.
 
 ## Méthodes prêtes à l’emploi
 
@@ -140,7 +194,9 @@ affiche une alerte au tableau de bord. Quand la méthode l’autorise, une trans
 
 ## Vues et tableau de bord
 
-Onglet **Vues** : ajoutez des vues (liste, Kanban, planning, calendrier), choisissez les types et les colonnes.
+Onglet **Vues** : ajoutez des vues (liste, Kanban, planning, calendrier), choisissez les types et les colonnes. Quand une
+vue Kanban n’affiche que des types sans étapes, une remarque rappelle que c’est un **tableau libre** : les colonnes ne sont
+pas fixées par la méthode, chaque projet crée les siennes, et déplacer une carte ne la termine pas.
 Onglet **Tableau de bord** : **Composer le tableau de bord** (encarts à ajouter, retirer, ordonner ; liste d’une vue
 filtrée par état).
 
@@ -171,13 +227,46 @@ Les objets saisis en séance (chapitre [Réunions](09-reunions-enregistrements.m
 
 Onglet **Simulation** : l’application signale les états inaccessibles, les impasses, les conditions impossibles. Le
 simulateur interactif montre, pour un exemple, quelles transitions sont autorisées ou bloquées et pourquoi.
+Les constatations de gravité « Information » (par exemple « Tableau libre ») n’empêchent jamais la publication.
 
 ![Simulation](images/studio-04-simulation.webp)
 
+### Essayer ma méthode
+
+> Chantier E1-METHODE-GUIDEE : intégré, essais automatiques sous Linux (`e-methode-essai`, `e-methode-essai-parite`, e2e
+> `e-methode-essai.spec.ts`) ; jamais essayé par une personne ni sous Windows.
+
+**Essayer ma méthode** (en haut de l’éditeur d’un brouillon) ouvre un **projet d’essai** : il n’existe qu’à l’écran, rien
+n’est enregistré, aucun projet n’est créé, et fermer la fenêtre fait tout disparaître. Il travaille sur la définition
+affichée, enregistrée ou non, et ne demande que le droit de lecture. Vous y ajoutez des cartes, vous les faites passer d’une
+étape à l’autre, vous voyez les passages refusés avec **la raison que donne le logiciel lui-même** (commentaire obligatoire,
+exception justifiée, condition non remplie), les compteurs (terminées, abandonnées, ouvertes, en retard, bloquées, cartes par
+colonne) et, pour un tableau libre, vous créez des colonnes et vous y placez les cartes (seul le nombre de cartes par colonne
+est compté).
+
+L’essai joue **les mêmes règles que le logiciel pour les passages, les champs, les contrôles du type et les colonnes
+libres** : un essai automatique rejoue le même scénario dans l’essai et dans le vrai moteur, sur quatre méthodes. **Il ne montre
+pas** : les phases et jalons, les modules, les liens entre éléments et les conditions sur les éléments liés (dites « non
+essayées »), les droits, les rappels, les actions automatiques à la clôture, les vues Planning et Calendrier ; son tableau est
+simplifié (pas de glisser, pas d’ordre manuel, colonnes créées mais ni retirées ni déplacées). Les raisons de refus d’un passage
+gardent les mots du moteur partagé (par exemple « objet » ou « workflow ») : ils ne sont pas encore remplacés. L’onglet
+**Simulation** reste utile pour les alertes de la méthode ; chacun renvoie à l’autre.
+
 ## Publier et versionner
 
-**Enregistrer le brouillon**, puis **Publier…** : la publication est **irréversible** et affiche la simulation et
-l’**impact sur les modèles de documents** (une correspondance cassée demande une confirmation explicite).
+**Enregistrer le brouillon**, puis **Publier…** : la fenêtre de publication dit en clair que la publication est
+**irréversible** : une fois publiée, la version ne peut plus être modifiée ni supprimée (on peut seulement la mettre de côté
+pour qu’elle ne soit plus proposée) ; pour la faire évoluer, vous créez une nouvelle version, et vos projets actuels ne
+changent pas. Elle affiche aussi la simulation et l’**impact sur les modèles de documents** (une correspondance cassée
+demande une confirmation explicite). Si vous n’avez pas encore essayé la méthode **telle qu’elle est maintenant**, un rappel le
+dit avec **Essayer d’abord** (il ferme cette fenêtre et ouvre l’essai) : il revient dès que vous modifiez la méthode après
+l’essai, et il ne bloque jamais la publication. Publier est réservé aux administrateurs : un compte qui n’a pas ce droit voit
+un message qui le dit.
+
+**Abandonner un brouillon** : un seul geste, un seul libellé, une seule confirmation (« Abandonner le brouillon « … » v1.0.0 ?
+Il sera supprimé définitivement ; les versions publiées ne sont pas touchées. ») : **Abandonner** dans le catalogue,
+**Abandonner ce brouillon** dans l’éditeur et dans l’essai. Le geste n’est offert qu’aux comptes qui ont le droit d’écrire un
+brouillon ; un brouillon créé par erreur se retire ainsi, une version publiée jamais.
 
 Si le brouillon a été enregistré ailleurs depuis que vous l’avez ouvert, **Enregistrer le brouillon** et **Publier…**
 n’écrasent ni ne publient rien : la fenêtre **Brouillon modifié ailleurs** propose **Garder la mienne** (vos
