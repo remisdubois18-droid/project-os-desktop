@@ -9,10 +9,11 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import type { Attachment } from '../../../core/contracts/api/meetings';
-import { call } from '../../api/client';
+import { ApiError, call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button } from '../../components/ui';
 import { DeckSession } from '../../components/viewer/deck-session';
+import { LibreOfficeHelp } from '../../components/viewer/LibreOfficeHelp';
 import { evictExcept, slideWindow } from '../../components/viewer/deck-window';
 
 /** Pièces jointes que le convertisseur sait rendre en PDF (famille « présentation »). */
@@ -29,11 +30,18 @@ function bytesOf(base64: string): Uint8Array {
 
 const messageOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
+/** LibreOffice absent ou incomplet pour les présentations : l'aide remplace le message (`details` du refus `UNSUPPORTED`). */
+function helpOf(e: unknown): 'absent' | 'incomplete' | undefined {
+  if (!(e instanceof ApiError) || e.code !== 'UNSUPPORTED') return undefined;
+  const c = (e.details as { converter?: unknown } | undefined)?.converter;
+  return c === 'absent' || c === 'incomplete' ? c : undefined;
+}
+
 export function SlidesPane({ meetingId, onSlide }: { meetingId: string; onSlide: (dataUrl: string | null) => void }) {
   const detail = useQuery(() => call('meetings.get', { meetingId }), [meetingId]);
   const decks = (detail.data?.attachments ?? []).filter((a) => isPresentationFile(a.fileName));
   const [choice, setChoice] = useState('');
-  const [state, setState] = useState<{ kind: 'idle' } | { kind: 'loading' } | { kind: 'error'; message: string; attachment: Attachment } | { kind: 'ready' }>({ kind: 'idle' });
+  const [state, setState] = useState<{ kind: 'idle' } | { kind: 'loading' } | { kind: 'error'; message: string; attachment: Attachment; help?: 'absent' | 'incomplete' } | { kind: 'ready' }>({ kind: 'idle' });
   const session = useRef(new DeckSession());
   const loaded = useRef<LoadedDeck | null>(null);
   const [page, setPage] = useState(1);
@@ -78,7 +86,7 @@ export function SlidesPane({ meetingId, onSlide }: { meetingId: string; onSlide:
       setNotes(r.notes);
       setState({ kind: 'ready' });
     } catch (e) {
-      if (session.current.isCurrent(g)) setState({ kind: 'error', message: messageOf(e), attachment });
+      if (session.current.isCurrent(g)) setState({ kind: 'error', message: messageOf(e), attachment, help: helpOf(e) });
     }
   };
 
@@ -146,9 +154,11 @@ export function SlidesPane({ meetingId, onSlide }: { meetingId: string; onSlide:
       </div>
       {state.kind === 'error' && (
         <div className="banner" role="alert" data-slides-error>
-          <p>
-            Les diapositives ne peuvent pas être affichées : {state.message}
-          </p>
+          {state.help ? (
+            <LibreOfficeHelp state={state.help} family="presentation" onFound={() => void open(state.attachment)} />
+          ) : (
+            <p>Les diapositives ne peuvent pas être affichées : {state.message}</p>
+          )}
           {openable(state.attachment) && (
             <Button size="sm" onClick={() => void call('shell.openPath', { path: state.attachment.absolutePath }).catch(() => undefined)}>
               Ouvrir le .pptx

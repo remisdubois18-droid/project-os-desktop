@@ -20,3 +20,9 @@
 .viewer-image-fit img { max-width: 100%; height: auto; }
 .viewer-note, .viewer-error { display: grid; gap: 6px; }
 @media (max-width: 720px) { .viewer-pages { grid-template-columns: 1fr; } .viewer-thumbs { max-height: 150px; } }
+.viewer-help { display: grid; gap: 8px; }
+.viewer-help h4 { margin: 0; }
+.viewer-help-steps { display: grid; gap: 6px; }
+.viewer-help-steps ol { margin: 0; padding-left: 1.4em; display: grid; gap: 4px; }
+.viewer-url { user-select: all; word-break: break-all; padding: 1px 4px; border: 1px solid var(--border); border-radius: 4px; background: var(--surface-2, #f3f4f6); }
+.viewer-help-actions { display: flex; flex-wrap: wrap; gap: 8px; }
