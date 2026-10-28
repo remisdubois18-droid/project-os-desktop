@@ -55,13 +55,14 @@ test('accord par assistant : cases non cochées, refus sans case, « Projet » s
     const row = page.locator('tr[data-provider-config="Ollama (local)"]');
     const configs = () => api<Cfg[]>(page, 'providers.list', {});
 
-    // 1. Les cases : une par assistant intégré, aucune cochée, pas d'« Administration », étiquettes et descriptions reliées.
+    // 1. Les cases : une par assistant intégré (quatre depuis C1 : « Réunion — résumé »), aucune cochée, pas d'« Administration », étiquettes et descriptions reliées.
     await row.getByRole('button', { name: 'Activer…' }).click();
     const consent = page.getByRole('dialog');
     const meeting = consent.getByLabel('Réunion — actions', { exact: true });
     const projet = consent.getByLabel('Projet — questions et point', { exact: true });
-    await expect(consent.getByRole('checkbox')).toHaveCount(3);
+    await expect(consent.getByRole('checkbox')).toHaveCount(4);
     await expect(meeting).not.toBeChecked();
+    await expect(consent.getByLabel('Réunion — résumé', { exact: true })).not.toBeChecked();
     await expect(projet).not.toBeChecked();
     await expect(consent.getByLabel('Administration — configuration', { exact: true })).not.toBeChecked();
     for (const box of [meeting, projet, consent.getByLabel('Administration — configuration', { exact: true })]) {
