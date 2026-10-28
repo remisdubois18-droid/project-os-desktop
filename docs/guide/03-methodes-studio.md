@@ -18,10 +18,13 @@ Cas d’usage : UC-07 à UC-14. [Retour au sommaire](README.md)
 | Brouillon modifié ailleurs : jamais écrasé en silence, choix proposé (stu-T5a, sur un poste) | Intégré le 2026-10-25 (REP-20261025-POINT-0534) ; e2e `stu-brouillon-conflit.spec.ts` sous Linux (l’écriture « ailleurs » y est simulée : sur un poste, aucun parcours ne modifie aujourd’hui un brouillon ouvert) ; **limite** : entre deux PC, aucun choix n’est proposé et les deux PC peuvent garder des versions différentes du brouillon |
 | Garde de sortie du Studio (brouillon modifié : confirmation avant de quitter, nouveau clic sur **Méthodes** = retour au catalogue) | `STATUS.md`, paragraphe sur l’ergonomie : « Studio branché sur la garde de sortie … non vérifié sous Windows » |
 
-> **Mots.** Les nouveaux écrans (assistant, essai, publication) disent « étapes », « éléments » et « nom court » ; l’éditeur
-> habituel garde pour l’instant ses anciens mots (« Workflows », « Types d’objets », « Clé technique », « opérande »…), dont le
-> remplacement est une suite du chantier. La liste des mots employés, leur statut et leurs limites sont dans
-> [le glossaire des méthodes](../ergonomie/GLOSSAIRE_METHODES.md).
+> **Mots.** Les écrans de « Méthodes » (l’assistant, l’essai, la publication **et l’éditeur habituel**) disent « étapes »,
+> « éléments », « nom court », « usage », « exception justifiée », « code de contrôle » et « valeur 1 », « valeur 2 » (au lieu
+> de « workflow », « objet », « clé technique », « trait », « dérogation », « empreinte » et « opérande »). **Ce ne sont pas
+> encore tous les mots** : les raisons de refus d’un passage rendues par le moteur partagé, les écrans des packs d’éléments, l’écran
+> de migration, l’aide et les méthodes fournies gardent les leurs (« objet », « workflow »…). Ces mots sont des choix de
+> l’équipe de conception, que le propriétaire n’a pas relus et que personne n’a encore essayés à l’écran. La liste des mots
+> employés, leur statut et leurs limites sont dans [le glossaire des méthodes](../ergonomie/GLOSSAIRE_METHODES.md).
 
 Une **méthode** décrit ce que contient un projet : types d’éléments (actions, décisions, risques…), champs,
 formulaires, états et transitions, phases, vues, tableau de bord et modules. Le **Studio** permet de la modifier
@@ -128,9 +131,9 @@ de départ** et **Ajouter l’élément de départ** ; pour chacun, la phase, le
 problèmes empêchent la publication de la méthode ; une méthode importée qui en contient est ajoutée avec un avertissement. Un
 élément ou une propriété venus d’une version plus récente du logiciel sont conservés tels quels et ignorés.
 
-## Types d’objets et champs
+## Types d’éléments et champs
 
-Onglet **Types d’objets** : **Nouveau type d’objet**, puis, pour un type, **Libellé du nouveau champ**, **Type du
+Onglet **Types d’éléments** : **Nouveau type d’élément**, puis, pour un type, **Libellé du nouveau champ**, **Type du
 nouveau champ** (texte, nombre, date, liste, personne, référence…) et **Ajouter le champ**. Chaque champ a ses options
 (obligatoire, valeur par défaut, bornes).
 
@@ -153,38 +156,38 @@ La **fiche projet** s’organise de la même façon (onglet **Champs du projet**
 
 ![Sections de la fiche projet](images/ec10-01-studio.webp)
 
-## États et transitions (workflows)
+## États et transitions (étapes)
 
-Onglet **Workflows** : ajoutez des états (avec leur catégorie : à faire, en cours, terminé…), réordonnez-les, ajoutez
+Onglet **Étapes** : ajoutez des états (avec leur catégorie : à faire, en cours, terminé…), réordonnez-les, ajoutez
 des transitions (**Depuis**, **Vers**) et, si besoin, des **conditions** (par exemple « Responsable est renseigné »).
-Une transition peut exiger un commentaire ou autoriser une dérogation, et peut être **limitée à certains types**
-quand plusieurs types partagent le workflow.
+Une transition peut exiger un commentaire ou autoriser une exception justifiée, et peut être **limitée à certains types**
+quand plusieurs types partagent les mêmes étapes.
 
 ![Transition conditionnée](images/studio-03-transition.webp)
 
-Un nouveau workflow peut partir d’un **modèle de départ** (par exemple « Rédaction et relecture ») : il est **copié**
+De nouvelles étapes peuvent partir d’un **modèle de départ** (par exemple « Rédaction et relecture ») : il est **copié**
 dans la méthode puis librement modifiable. Ces modèles sont des propositions, pas des règles validées.
 
-![Modèle de workflow copié](images/ec37-01-modele-copie.webp)
+![Modèle d’étapes copié](images/ec37-01-modele-copie.webp)
 
-### Conditions sur les objets liés
+### Conditions sur les éléments liés
 
-Sous les conditions d’une transition, le bloc **Objets liés** pose une règle sur *d’autres* objets reliés à celui qui change
+Sous les conditions d’une transition, le bloc **Éléments liés** pose une règle sur *d’autres* éléments reliés à celui qui change
 d’état. Exemple : pas de clôture d’une réunion tant qu’il reste une réserve bloquante ouverte. **Ajouter une condition
-sur les objets liés** puis :
+sur les éléments liés** puis :
 
-- **Type d’objet lié** (réserve, action…, selon les types de votre méthode) ;
-- **Relié par** : un lien (genre de lien à indiquer) ou un champ « référence » de l’objet lié ;
-- **Règle** : « aucun objet ne doit être dans ces états », « au moins un nombre d’objets » (**Nombre minimum**) ou « chaque
-  objet a un champ renseigné » (**Champ à renseigner**) ;
-- **États des objets liés** (aucun coché : tous) ;
-- **Message d’explication** (« {n} » est remplacé par le nombre d’objets concernés).
+- **Type d’élément lié** (réserve, action…, selon les types de votre méthode) ;
+- **Relié par** : un lien (genre de lien à indiquer) ou un champ « référence » de l’élément lié ;
+- **Règle** : « aucun élément ne doit être dans ces états », « au moins un nombre d’éléments » (**Nombre minimum**) ou « chaque
+  élément a un champ renseigné » (**Champ à renseigner**) ;
+- **États des éléments liés** (aucun coché : tous) ;
+- **Message d’explication** (« {n} » est remplacé par le nombre d’éléments concernés).
 
 Quand la condition n’est pas remplie, la transition est refusée avec ce message ; si elle est dérogeable, **Déroger…**
 reste possible avec une justification. Les types, états et genres de lien sont ceux de **votre** méthode : le noyau n’en
 impose aucun.
 
-## Contrôles et dérogations
+## Contrôles et exceptions justifiées
 
 Un **contrôle** empêche une saisie incohérente (par exemple « L’échéance ne peut pas précéder la date de début. ») ou
 affiche une alerte au tableau de bord. Quand la méthode l’autorise, une transition bloquée peut être franchie par
@@ -249,7 +252,7 @@ libres** : un essai automatique rejoue le même scénario dans l’essai et dans
 pas** : les phases et jalons, les modules, les liens entre éléments et les conditions sur les éléments liés (dites « non
 essayées »), les droits, les rappels, les actions automatiques à la clôture, les vues Planning et Calendrier ; son tableau est
 simplifié (pas de glisser, pas d’ordre manuel, colonnes créées mais ni retirées ni déplacées). Les raisons de refus d’un passage
-gardent les mots du moteur partagé (par exemple « objet » ou « workflow ») : ils ne sont pas encore remplacés. L’onglet
+gardent les mots du moteur partagé (par exemple « objet » ou « workflow ») : ils ne sont pas encore remplacés, contrairement aux autres textes de « Méthodes ». L’onglet
 **Simulation** reste utile pour les alertes de la méthode ; chacun renvoie à l’autre.
 
 ## Publier et versionner

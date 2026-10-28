@@ -21,7 +21,7 @@ import { NavigationContext } from '../../shell/navigation';
 import { projectLayoutType, withProjectFields, withProjectForm } from '../../../core/studio/form-layout';
 import { FieldsEditor } from './FieldsEditor';
 import { isAllowed } from '../../components/permissions';
-import { ABANDON_LABEL, abandonConfirm, needsTrialReminder, NO_TRIAL_REMINDER, PUBLISH_PARTS, publishErrorMessage, TRY_FIRST_LABEL, TRY_LABEL, triedMark } from './mots-methodes';
+import { ABANDON_LABEL, abandonConfirm, MOTS, needsTrialReminder, NO_TRIAL_REMINDER, PUBLISH_PARTS, publishErrorMessage, TRY_FIRST_LABEL, TRY_LABEL, triedMark } from './mots-methodes';
 import { SIMULATION_TRIAL_LINK } from './trial-view';
 import { TrialPanel } from './TrialPanel';
 import { FormLayoutEditor } from './FormLayoutEditor';
@@ -40,8 +40,8 @@ import { fid, targetOf, type EditorTab } from './paths';
 const TABS: { key: EditorTab; label: string }[] = [
   { key: 'general', label: 'Général' },
   { key: 'projectFields', label: 'Champs du projet' },
-  { key: 'types', label: 'Types d’objets' },
-  { key: 'workflows', label: 'Workflows' },
+  { key: 'types', label: MOTS.elementTypes },
+  { key: 'workflows', label: MOTS.steps },
   { key: 'views', label: 'Vues' },
   { key: 'dashboard', label: 'Tableau de bord' },
   { key: 'phases', label: 'Phases' },
@@ -612,7 +612,7 @@ export function DraftEditor({
             {issues.length > 0 && <p className="banner banner-warning">Corrigez d’abord les erreurs de validation : la simulation porte sur une méthode cohérente.</p>}
             {report ? <FindingsList findings={report.findings} onNavigate={navigate} /> : <p className="muted">Simulation indisponible tant que la définition est mal formée.</p>}
             <h2>Simulateur interactif</h2>
-            <p className="muted">Renseignez un élément d’exemple : les transitions sont calculées par le moteur de workflow du logiciel, sans rien enregistrer.</p>
+            <p className="muted">Renseignez un élément d’exemple : les transitions sont calculées avec les mêmes règles d’étapes que le logiciel, sans rien enregistrer.</p>
             <p className="muted">{SIMULATION_TRIAL_LINK}</p>
             <Sandbox def={def} />
           </div>

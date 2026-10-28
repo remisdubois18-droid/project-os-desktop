@@ -37,7 +37,7 @@ test('parcours 2 : méthode personnalisée, de la copie à la nouvelle version',
   await page.getByRole('button', { name: 'Copier « Méthode simple » v1.2.0' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByLabel('Nom de la méthode')).toHaveValue('Méthode simple (copie)');
-  await expect(dialog.getByLabel('Clé technique')).toHaveValue('user.methode_simple_copie');
+  await expect(dialog.getByLabel('Nom court de la méthode')).toHaveValue('user.methode_simple_copie');
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
   await expect(page.getByRole('heading', { name: /Méthode simple \(copie\)/ })).toBeVisible();
   await expect(page.getByText('Validation : aucune erreur bloquante.')).toBeVisible();
@@ -46,14 +46,14 @@ test('parcours 2 : méthode personnalisée, de la copie à la nouvelle version',
   await page.getByLabel('Nom de la méthode').fill('');
   const validation = page.getByRole('region', { name: 'Validation de la méthode' });
   await expect(validation).toContainText('erreur(s) de validation');
-  await page.getByRole('tab', { name: 'Workflows' }).click();
+  await page.getByRole('tab', { name: 'Étapes' }).click();
   await validation.getByRole('button', { name: 'Libellé obligatoire.' }).click();
   await expect(page.getByLabel('Nom de la méthode')).toBeFocused();
   await page.getByLabel('Nom de la méthode').fill('Méthode simple (copie)');
   await expect(page.getByText('Validation : aucune erreur bloquante.')).toBeVisible();
 
   // 4. Ajouter à « Action » le champ « Charge (j) », nombre ≥ 0.
-  await page.getByRole('tab', { name: 'Types d’objets' }).click();
+  await page.getByRole('tab', { name: 'Types d’éléments' }).click();
   await expect(page.getByRole('button', { name: /^Action/ })).toHaveAttribute('aria-current', 'true');
   await page.getByLabel('Libellé du nouveau champ').fill('Charge (j)');
   await page.getByLabel('Type du nouveau champ').selectOption({ label: 'Nombre' });
@@ -64,7 +64,7 @@ test('parcours 2 : méthode personnalisée, de la copie à la nouvelle version',
   await shot(page, 'studio-02-champ');
 
   // 5. Workflow des actions : transitions déclarées, état « En validation », transition conditionnée.
-  await page.getByRole('tab', { name: 'Workflows' }).click();
+  await page.getByRole('tab', { name: 'Étapes' }).click();
   await page.getByRole('radio', { name: /^Déclarées/ }).check();
   await page.getByLabel('Libellé du nouvel état').fill('En validation');
   await page.getByLabel('Catégorie du nouvel état').selectOption('active');
@@ -102,12 +102,12 @@ test('parcours 2 : méthode personnalisée, de la copie à la nouvelle version',
   await dialog.getByRole('button', { name: 'Publier définitivement la version 1.0.0' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByRole('heading', { name: /Méthode simple \(copie\) v1\.0\.0/ })).toBeVisible();
-  await expect(page.getByRole('article', { name: 'Workflow Suivi des actions' })).toContainText('En cours → En validation : Responsable est renseigné');
+  await expect(page.getByRole('article', { name: 'Étapes Suivi des actions' })).toContainText('En cours → En validation : Responsable est renseigné');
   // Les propriétés UC-11 et UC-15 de la méthode copiée (formule, contrôles, blocage) sont conservées.
   const actionType = page.getByRole('article', { name: 'Type Action' });
   await expect(actionType).toContainText('calculé : (jours entre Début et Échéance + 1)');
   await expect(actionType).toContainText('L’échéance ne peut pas précéder la date de début.');
-  await expect(page.getByRole('article', { name: 'Workflow Suivi des actions' })).toContainText('signale un blocage');
+  await expect(page.getByRole('article', { name: 'Étapes Suivi des actions' })).toContainText('signale un blocage');
   await shot(page, 'studio-05-publiee');
 
   // 8. Créer un projet avec cette méthode, puis une action avec une charge.
@@ -182,8 +182,8 @@ test('packs : export, import dans un autre espace sans remplacement, persistance
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Nom de la méthode').fill('Méthode partagée');
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
-  await page.getByRole('tab', { name: 'Types d’objets' }).click();
-  await page.getByLabel('Nouveau type d’objet').fill('Tâche');
+  await page.getByRole('tab', { name: 'Types d’éléments' }).click();
+  await page.getByLabel('Nouveau type d’élément').fill('Tâche');
   await page.getByRole('button', { name: 'Ajouter le type' }).click();
   await page.getByRole('tab', { name: 'Vues' }).click();
   await page.getByLabel('Libellé de la nouvelle vue').fill('Tableau');
@@ -207,7 +207,7 @@ test('packs : export, import dans un autre espace sans remplacement, persistance
   await dialog.getByLabel('Fichier du pack').fill(packFile);
   await dialog.getByRole('button', { name: 'Lire le pack' }).click();
   await expect(dialog.getByLabel('Aperçu du pack')).toContainText('Méthode partagée');
-  await expect(dialog.getByLabel('Aperçu du pack')).toContainText('Types d’objets : Tâche');
+  await expect(dialog.getByLabel('Aperçu du pack')).toContainText('Types d’éléments : Tâche');
   await expect(dialog).toContainText('Nouvelle version');
   await shot(page, 'studio-08-apercu-import');
   await dialog.getByRole('button', { name: 'Importer', exact: true }).click();
@@ -243,7 +243,7 @@ test('formules (UC-11) : concevoir, contrôler, prévisualiser, publier, utilise
   await dialog.getByLabel('Nom de la méthode').fill('Méthode chiffrée');
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
   await expect(page.getByRole('heading', { name: /Méthode chiffrée/ })).toBeVisible();
-  await page.getByRole('tab', { name: 'Types d’objets' }).click();
+  await page.getByRole('tab', { name: 'Types d’éléments' }).click();
   for (const label of ['Charge (j)', 'Taux journalier', 'Coût (€)']) {
     await page.getByLabel('Libellé du nouveau champ').fill(label);
     await page.getByLabel('Type du nouveau champ').selectOption({ label: 'Nombre' });
@@ -255,12 +255,12 @@ test('formules (UC-11) : concevoir, contrôler, prévisualiser, publier, utilise
 
   // 2. Conception guidée : Multiplication de deux champs choisis dans des listes (aucun code saisi).
   await cout.getByLabel('Opération — Formule', { exact: true }).selectOption({ label: 'Multiplication' });
-  await cout.getByLabel('Champ — Formule › opérande 1', { exact: true }).selectOption({ label: 'Charge (j) — nombre' });
+  await cout.getByLabel('Champ — Formule › valeur 1', { exact: true }).selectOption({ label: 'Charge (j) — nombre' });
   // Erreur compréhensible immédiate : un texte ne se multiplie pas.
-  await cout.getByLabel('Champ — Formule › opérande 2', { exact: true }).selectOption({ label: 'Titre — texte' });
-  await expect(cout).toContainText('L’opérande 2 de « Multiplication » doit être un nombre : « Titre » est un texte.');
+  await cout.getByLabel('Champ — Formule › valeur 2', { exact: true }).selectOption({ label: 'Titre — texte' });
+  await expect(cout).toContainText('La valeur 2 de « Multiplication » doit être un nombre : « Titre » est un texte.');
   await expect(cout.getByRole('status', { name: 'Contrôle de la formule de Coût (€)' })).toContainText('1 erreur(s)');
-  await cout.getByLabel('Champ — Formule › opérande 2', { exact: true }).selectOption({ label: 'Taux journalier — nombre' });
+  await cout.getByLabel('Champ — Formule › valeur 2', { exact: true }).selectOption({ label: 'Taux journalier — nombre' });
   await expect(cout.getByRole('status', { name: 'Contrôle de la formule de Coût (€)' })).toHaveText('Formule cohérente.');
 
   // 3. Aperçu sur des valeurs d'exemple, calculé par le moteur du noyau.

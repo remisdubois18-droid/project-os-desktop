@@ -27,9 +27,9 @@ export function LinkedConditionsEditor({
   const setAt = (i: number, c: LinkedCondition) => onChange(linked.map((x, j) => (j === i ? c : x)));
   const firstType = def.objectTypes[0];
   return (
-    <div className="studio-conditions" id={fid(...idBase, 'linked')} role="group" aria-label="Conditions sur les objets liés">
-      <div className="studio-subtitle">Objets liés</div>
-      {linked.length === 0 && <p className="muted small">Aucune condition sur les objets liés (ex. aucune réserve bloquante ouverte avant de clore une réunion).</p>}
+    <div className="studio-conditions" id={fid(...idBase, 'linked')} role="group" aria-label="Conditions sur les éléments liés">
+      <div className="studio-subtitle">Éléments liés</div>
+      {linked.length === 0 && <p className="muted small">Aucune condition sur les éléments liés (ex. aucune réserve bloquante ouverte avant de clore une réunion).</p>}
       {linked.map((c, i) => {
         const type = def.objectTypes.find((t) => t.key === c.typeKey);
         const workflow = type?.workflow ? def.workflows.find((w) => w.key === type.workflow) : undefined;
@@ -37,10 +37,10 @@ export function LinkedConditionsEditor({
         const id = (name: string) => fid(...idBase, 'linked', i, name);
         return (
           <fieldset key={i} className="studio-card" id={id('card')}>
-            <legend>Condition sur les objets liés {i + 1}</legend>
+            <legend>Condition sur les éléments liés {i + 1}</legend>
             <div className="studio-grid">
               <div className="studio-label">
-                <label htmlFor={id('type')}>Type d’objet lié</label>
+                <label htmlFor={id('type')}>Type d’élément lié</label>
                 <select id={id('type')} value={c.typeKey} onChange={(e) => setAt(i, newLinkedCondition(e.target.value))}>
                   {def.objectTypes.map((t) => (
                     <option key={t.key} value={t.key}>
@@ -55,7 +55,7 @@ export function LinkedConditionsEditor({
                 <select id={id('via')} value={'link' in c.via ? 'link' : 'reference'} onChange={(e) => setAt(i, { ...c, via: e.target.value === 'link' ? { link: 'produced_by' } : { reference: refFields[0]?.key ?? '' } })}>
                   <option value="link">Un lien (table des liens)</option>
                   <option value="reference" disabled={refFields.length === 0}>
-                    Un champ « référence » de l’objet lié
+                    Un champ « référence » de l’élément lié
                   </option>
                 </select>
               </div>
@@ -105,8 +105,8 @@ export function LinkedConditionsEditor({
                   </select>
                 </div>
               )}
-              <div className="studio-label" role="group" aria-label="États des objets liés" id={id('states')}>
-                <span>États des objets liés (aucun coché : tous)</span>
+              <div className="studio-label" role="group" aria-label="États des éléments liés" id={id('states')}>
+                <span>États des éléments liés (aucun coché : tous)</span>
                 {(workflow?.states ?? []).map((st) => (
                   <label key={st.key} className="checkbox">
                     <input
@@ -123,7 +123,7 @@ export function LinkedConditionsEditor({
                 ))}
               </div>
               <div className="studio-label">
-                <label htmlFor={id('message')}>Message d’explication (« {'{n}'} » = nombre d’objets)</label>
+                <label htmlFor={id('message')}>Message d’explication (« {'{n}'} » = nombre d’éléments)</label>
                 <input
                   id={id('message')}
                   value={c.message ?? ''}
@@ -134,7 +134,7 @@ export function LinkedConditionsEditor({
                 />
               </div>
             </div>
-            <Button size="sm" variant="danger" aria-label={`Retirer la condition sur les objets liés ${i + 1}`} onClick={() => onChange(linked.filter((_, j) => j !== i))}>
+            <Button size="sm" variant="danger" aria-label={`Retirer la condition sur les éléments liés ${i + 1}`} onClick={() => onChange(linked.filter((_, j) => j !== i))}>
               Retirer
             </Button>
           </fieldset>
@@ -142,7 +142,7 @@ export function LinkedConditionsEditor({
       })}
       {firstType && (
         <Button size="sm" onClick={() => onChange([...linked, newLinkedCondition(firstType.key)])}>
-          Ajouter une condition sur les objets liés
+          Ajouter une condition sur les éléments liés
         </Button>
       )}
     </div>
@@ -259,7 +259,7 @@ function TransitionCard({
               onChange(e.target.checked ? { ...rest, derogable: true } : rest);
             }}
           />
-          Dérogation possible (justification obligatoire)
+          Exception justifiée possible (motif obligatoire)
         </label>
         <label className="checkbox studio-check">
           <input
@@ -285,7 +285,7 @@ function TransitionCard({
                   onChange(e.target.checked || users.length === 0 ? rest : { ...rest, typeKeys: [users[0]!.key] });
                 }}
               />
-              Tous les types du workflow
+              Tous les types de ces étapes
             </label>
             {typeKeys &&
               users.map((u) => (
@@ -293,7 +293,7 @@ function TransitionCard({
                   <input
                     type="checkbox"
                     checked={typeKeys.includes(u.key)}
-                    // Au moins un type reste coché (sinon « Tous les types du workflow »).
+                    // Au moins un type reste coché (sinon « Tous les types de ces étapes »).
                     disabled={typeKeys.length === 1 && typeKeys[0] === u.key}
                     onChange={(e) => onChange({ ...t, typeKeys: e.target.checked ? [...typeKeys, u.key] : typeKeys.filter((k) => k !== u.key) })}
                   />
@@ -342,11 +342,11 @@ function WorkflowEditor({ def, wi, onChange }: { def: MethodDefinition; wi: numb
   };
 
   return (
-    <section className="studio-panel" aria-label={`Workflow ${workflow.label}`}>
+    <section className="studio-panel" aria-label={`Étapes ${workflow.label}`}>
       <div className="studio-grid">
         <div className="studio-label">
           <label htmlFor={fid(...base, 'label')}>
-            Nom du workflow
+            Nom des étapes
           </label>
           <input id={fid(...base, 'label')} value={workflow.label} maxLength={120} onChange={(e) => setWf({ ...workflow, label: e.target.value })} />
         </div>
@@ -365,7 +365,7 @@ function WorkflowEditor({ def, wi, onChange }: { def: MethodDefinition; wi: numb
         </div>
       </div>
       <p className="muted small">
-        Utilisé par : {users.length ? users.map((t) => t.label).join(', ') : 'aucun type d’objet'} · clé <code>{workflow.key}</code>
+        Utilisé par : {users.length ? users.map((t) => t.label).join(', ') : 'aucun type d’élément'} · clé <code>{workflow.key}</code>
       </p>
 
       <h3>États</h3>
@@ -573,7 +573,7 @@ export function WorkflowsEditor({
   };
   return (
     <div className="studio-split">
-      <nav className="studio-side" aria-label="Workflows">
+      <nav className="studio-side" aria-label="Étapes">
         <ul className="studio-side-list">
           {def.workflows.map((w, i) => (
             <li key={w.key}>
@@ -586,7 +586,7 @@ export function WorkflowsEditor({
         <form onSubmit={add} className="studio-side-add">
           <div className="studio-label">
             <label htmlFor="studio-new-workflow">
-              Nouveau workflow
+              Nouvelles étapes
             </label>
             <input id="studio-new-workflow" value={label} maxLength={120} onChange={(e) => setLabel(e.target.value)} />
           </div>
@@ -604,7 +604,7 @@ export function WorkflowsEditor({
             </p>
           </div>
           <Button size="sm" type="submit" disabled={!label.trim()}>
-            Ajouter le workflow
+            Ajouter ces étapes
           </Button>
         </form>
         {index >= 0 && (
@@ -613,17 +613,17 @@ export function WorkflowsEditor({
             variant="danger"
             onClick={() => {
               const w = def.workflows[index]!;
-              if (window.confirm(`Retirer le workflow « ${w.label} » ? Les types qui l’utilisent n’auront plus de statut.`)) {
+              if (window.confirm(`Retirer les étapes « ${w.label} » ? Les types qui les utilisent n’auront plus de statut.`)) {
                 onChange(removeWorkflow(def, w.key));
                 onSelect(Math.max(0, index - 1));
               }
             }}
           >
-            Retirer ce workflow
+            Retirer ces étapes
           </Button>
         )}
       </nav>
-      {index >= 0 ? <WorkflowEditor key={def.workflows[index]!.key} def={def} wi={index} onChange={onChange} /> : <p className="muted">Aucun workflow.</p>}
+      {index >= 0 ? <WorkflowEditor key={def.workflows[index]!.key} def={def} wi={index} onChange={onChange} /> : <p className="muted">Aucune étape.</p>}
     </div>
   );
 }

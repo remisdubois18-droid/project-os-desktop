@@ -77,7 +77,7 @@ test('Studio 2 : sections, bloc Risques, impact documentaire, projet et relance'
   await expect(dialog.getByLabel('Version')).toHaveValue('1.1.0');
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
   await expect(page.getByRole('heading', { name: /v1\.1\.0/ })).toBeVisible();
-  await page.getByRole('tab', { name: 'Types d’objets' }).click();
+  await page.getByRole('tab', { name: 'Types d’éléments' }).click();
   await expect(page.getByRole('button', { name: /^Action/ })).toHaveAttribute('aria-current', 'true');
 
   // 4. UC-08 : sections du formulaire des actions, avec aperçu fidèle.
@@ -204,7 +204,7 @@ test('Studio 2 : blocs Budget et charge et Réunions saisis sans JSON, conservé
   // Budget et charge : l'exemple ajoute ses éléments (annoncés) ; seuil d'alerte modifié en pourcentage.
   const finance = page.getByRole('region', { name: 'Module Budget et charge' });
   await expect(finance).toContainText('Non configuré');
-  await expect(finance).toContainText('type d’objet « Ligne budgétaire »');
+  await expect(finance).toContainText('type d’élément « Ligne budgétaire »');
   await finance.getByRole('button', { name: 'Partir de l’exemple recommandé' }).click();
   await expect(finance.getByRole('note')).toContainText('Valeurs d’exemple non validées');
   await expect(finance.getByLabel('Montant prévu')).toHaveValue('montant_prevu');

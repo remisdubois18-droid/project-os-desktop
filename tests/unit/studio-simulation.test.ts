@@ -252,7 +252,7 @@ describe('simulateur interactif', () => {
     expect(r.noWorkflow).toBe(false);
     expect(r.targets).toEqual([
       { to: 'en_cours', label: 'En cours', status: 'blocked', commentRequired: false, reasons: ['Le champ « Responsable » doit être renseigné.'] },
-      { to: 'termine', label: 'Terminé', status: 'undeclared', commentRequired: false, reasons: ['Transition non prévue par le workflow.'] },
+      { to: 'termine', label: 'Terminé', status: 'undeclared', commentRequired: false, reasons: ['Transition non prévue par les étapes.'] },
     ]);
     const ok = runSandbox(def, { typeKey: 'tache', state: 'a_faire', title: 'Exemple', fields: { responsable: 'Alex' } });
     expect(ok.targets[0]!.status).toBe('allowed');
@@ -287,7 +287,7 @@ describe('contrat UC-11 : comparaison entre champs, dérogations, contrôles', (
     ];
     const def = method({ transitions });
     expect(rules(def)).toEqual(['impossible_condition']);
-    expect(only(def, 'impossible_condition')[0]!.message).toContain('autrement que par dérogation');
+    expect(only(def, 'impossible_condition')[0]!.message).toContain('autrement que par une exception justifiée');
     expect(rules(method({ transitions: [{ ...transitions[0]!, derogable: false }, transitions[1]!] }))).toContain('unreachable_state');
   });
 

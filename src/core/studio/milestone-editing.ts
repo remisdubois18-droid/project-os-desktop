@@ -196,19 +196,19 @@ const catLabel = (c: string) => `« ${capitalize(CATEGORY_LABELS[c] ?? c)} »`;
  */
 function categoryReasons(cond: Condition, cats: StateCategory[], typeLabel: string): string[] {
   const parts = cond.op === 'all' ? cond.conditions : [cond];
-  const none = cats.length === 0 ? `le type « ${typeLabel} » n’a pas de workflow : son élément n’a jamais de catégorie d’état.` : '';
+  const none = cats.length === 0 ? `le type « ${typeLabel} » n’a pas d’étapes : son élément n’a jamais de catégorie d’état.` : '';
   const out: string[] = [];
   for (const c of parts) {
     if (!('field' in c) || c.field !== 'category') continue;
     if (c.op === 'filled' || (c.op === 'neq' && 'value' in c && c.value === null)) {
       if (none) out.push(`« Catégorie d’état renseignée » est impossible : ${none}`);
     } else if (c.op === 'eq' && 'value' in c && typeof c.value === 'string') {
-      if (!cats.includes(c.value as StateCategory)) out.push(none ? `Catégorie d’état ${catLabel(c.value)} exigée, mais ${none}` : `Le workflow du type « ${typeLabel} » n’a aucun état de catégorie ${catLabel(c.value)}.`);
+      if (!cats.includes(c.value as StateCategory)) out.push(none ? `Catégorie d’état ${catLabel(c.value)} exigée, mais ${none}` : `Les étapes du type « ${typeLabel} » n’ont aucun état de catégorie ${catLabel(c.value)}.`);
     } else if (c.op === 'in') {
       const ok = c.values.filter((v) => typeof v === 'string' && cats.includes(v as StateCategory));
-      if (ok.length === 0) out.push(none ? `Catégories d’état ${c.values.map((v) => catLabel(String(v))).join(', ')} exigées, mais ${none}` : `Le workflow du type « ${typeLabel} » n’a aucun état de catégorie ${c.values.map((v) => catLabel(String(v))).join(' ou ')}.`);
+      if (ok.length === 0) out.push(none ? `Catégories d’état ${c.values.map((v) => catLabel(String(v))).join(', ')} exigées, mais ${none}` : `Les étapes du type « ${typeLabel} » n’ont aucun état de catégorie ${c.values.map((v) => catLabel(String(v))).join(' ou ')}.`);
     } else if (c.op === 'neq' && 'value' in c && typeof c.value === 'string' && cats.length > 0 && cats.every((x) => x === c.value)) {
-      out.push(`Tous les états du workflow du type « ${typeLabel} » sont de catégorie ${catLabel(c.value)} : « différent de » est impossible.`);
+      out.push(`Tous les états des étapes du type « ${typeLabel} » sont de catégorie ${catLabel(c.value)} : « différent de » est impossible.`);
     }
   }
   return out;

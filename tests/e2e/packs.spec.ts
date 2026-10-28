@@ -164,9 +164,9 @@ test('packs d’éléments : créer, exporter, importer dans un autre espace, in
   await page.getByRole('button', { name: 'Nouvelle méthode' }).click();
   await dialog.getByLabel('Nom de la méthode').fill('Méthode cible');
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
-  await page.getByRole('tab', { name: 'Types d’objets' }).click();
-  await page.getByLabel('Nouveau type d’objet').fill('Action');
-  await page.getByLabel('Créer un workflow dédié').uncheck();
+  await page.getByRole('tab', { name: 'Types d’éléments' }).click();
+  await page.getByLabel('Nouveau type d’élément').fill('Action');
+  await page.getByLabel('Créer des étapes dédiées').uncheck();
   await page.getByRole('button', { name: 'Ajouter le type' }).click();
   await page.getByLabel('Action suivie').check();
 
@@ -183,7 +183,7 @@ test('packs d’éléments : créer, exporter, importer dans un autre espace, in
   await pilotage.getByLabel('Intitulé de la section').fill('Pilotage interne');
   await expect(page.getByRole('group', { name: 'Section Pilotage interne' })).toBeVisible();
 
-  await page.getByRole('tab', { name: 'Workflows' }).click();
+  await page.getByRole('tab', { name: 'Étapes' }).click();
   await page.getByText('Insérer un workflow depuis un pack d’éléments').click();
   await page.getByLabel('Pack d’éléments').selectOption({ label: 'Suivi des tâches v1.0.0' });
   await page.getByLabel('Libellé du nouveau workflow').fill('Suivi importé');

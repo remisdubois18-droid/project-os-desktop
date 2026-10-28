@@ -20,6 +20,7 @@ import {
 import { FieldInput } from '../../components/FieldInput';
 import { Button, FormField } from '../../components/ui';
 import { fid } from './paths';
+import { MOTS } from './mots-methodes';
 
 const UNPLACED = '';
 
@@ -130,7 +131,7 @@ export function FormLayoutEditor({
                 <fieldset key={s.key} className="studio-card" id={fid(...sb)} data-section={s.key}>
                   <legend>Section {s.label || '(sans intitulé)'}</legend>
                   <div className="studio-card-actions">
-                    <code className="studio-key" title="Clé technique, stable">
+                    <code className="studio-key" title={MOTS.shortNameStable}>
                       {s.key}
                     </code>
                     <Button size="sm" variant="ghost" aria-label={`Monter la section ${s.label}`} disabled={j === 0} onClick={() => onChange(moveSection(type, s.key, -1))}>

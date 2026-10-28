@@ -67,6 +67,6 @@ describe('SCR-A1b : validation de la condition « objets liés »', () => {
     expect(back).toEqual(pack);
     expect(back.content.workflows[0]!.workflow.transitions![0]!.conditions).toEqual([cond]);
     expect(remapCondition(cond, new Map([['responsable', 'autre'], ['reunion_liee', 'autre']]))).toEqual(cond);
-    expect(describeCondition(cond, { fields: [], states: [] } as never)).toContain('objets « action » reliés par leur champ « reunion_liee »');
+    expect(describeCondition(cond, { fields: [], states: [] } as never)).toContain('éléments « action » reliés par leur champ « reunion_liee »');
   });
 });

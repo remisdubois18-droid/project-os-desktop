@@ -269,8 +269,8 @@ export function MilestoneEditor({
       <div className="studio-subtitle">{title}</div>
       <p className="muted small">
         {phase
-          ? `Les prérequis sont contrôlés automatiquement avant la décision de jalon ; la décision reste celle d’une personne (validé, avec réserves, refusé${m.derogable ? ', ou passage par dérogation motivée' : ''}). Sans prérequis, le jalon se franchit par simple décision.`
-          : `Les prérequis sont contrôlés avant la clôture du projet, qui reste décidée par une personne (bilan obligatoire${m.derogable ? ', clôture par dérogation motivée possible' : ''}). Sans prérequis, la clôture est une simple décision.`}
+          ? `Les prérequis sont contrôlés automatiquement avant la décision de jalon ; la décision reste celle d’une personne (validé, avec réserves, refusé${m.derogable ? ', ou passage par exception justifiée' : ''}). Sans prérequis, le jalon se franchit par simple décision.`
+          : `Les prérequis sont contrôlés avant la clôture du projet, qui reste décidée par une personne (bilan obligatoire${m.derogable ? ', clôture par exception justifiée possible' : ''}). Sans prérequis, la clôture est une simple décision.`}
       </p>
       <div className="studio-grid">
         <div className="studio-label">
@@ -298,7 +298,7 @@ export function MilestoneEditor({
               set(e.target.checked ? { ...rest, derogable: true } : rest);
             }}
           />{' '}
-          Dérogation permise ({scope}) quand des prérequis ne sont pas remplis (motif obligatoire, tracé)
+          Exception justifiée permise ({scope}) quand des prérequis ne sont pas remplis (motif obligatoire, tracé)
         </label>
       </div>
       {m.checks.length === 0 && <p className="muted">Aucun prérequis.</p>}

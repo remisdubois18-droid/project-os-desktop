@@ -52,10 +52,10 @@ export const EXPRESSION_KIND_LABELS: Record<ExpressionKind, string> = {
 export const EXPRESSION_KIND_HELP: Record<ExpressionKind, string> = {
   value: 'Un nombre, un texte, une date ou oui/non saisi une fois pour toutes.',
   field: 'La valeur d’un autre champ du même élément (ou son titre).',
-  add: 'Somme des opérandes (nombres). Vide si un opérande est vide.',
-  sub: 'Premier opérande moins les suivants (nombres).',
-  mul: 'Produit des opérandes (nombres).',
-  div: 'Premier opérande divisé par les suivants ; une division par zéro donne un résultat vide.',
+  add: 'Somme des valeurs (nombres). Vide si une valeur est vide.',
+  sub: 'La valeur 1 moins les suivantes (nombres).',
+  mul: 'Produit des valeurs (nombres).',
+  div: 'La valeur 1 divisée par les suivantes ; une division par zéro donne un résultat vide.',
   min: 'Plus petite des valeurs (nombres).',
   max: 'Plus grande des valeurs (nombres).',
   round: 'Arrondi à un nombre de décimales.',
@@ -327,10 +327,10 @@ export function checkExpression(formula: Expression, ctx: ExpressionContext): Ex
       case 'min':
       case 'max':
         if (e.args.length < 2 && e.op !== 'min' && e.op !== 'max') {
-          issues.push({ severity: 'warning', path, message: `« ${name} » n’a qu’un opérande : ajoutez-en un second.` });
+          issues.push({ severity: 'warning', path, message: `« ${name} » n’a qu’une valeur : ajoutez-en une seconde.` });
         }
         e.args.forEach((a, i) => {
-          expectOperand(a, 'number', at(`args[${i}]`), `L’opérande ${i + 1} de « ${name} »`);
+          expectOperand(a, 'number', at(`args[${i}]`), `La valeur ${i + 1} de « ${name} »`);
           if (e.op === 'div' && i > 0 && 'value' in a && a.value === 0) {
             issues.push({ severity: 'error', path: at(`args[${i}]`), message: 'Division par zéro : le résultat serait toujours vide.' });
           } else if (e.op === 'div' && i > 0 && !('value' in a)) {

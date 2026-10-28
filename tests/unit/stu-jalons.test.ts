@@ -167,7 +167,7 @@ describe('stu-T1 : simulation des prérequis (règle impossible_condition)', () 
       ({ kind: 'all_items', typeKeys, scope: 'project', condition, message: 'm' }) as PhaseCheck;
     const msg = (check: PhaseCheck) => sim(withClosure(def, { checks: [check] })).map((x) => x.message).join(' | ');
     expect(msg(mk(['livrable'], { op: 'eq', field: 'category', value: 'active' }))).toContain('aucun état de catégorie « En cours »');
-    expect(msg(mk(['note'], { op: 'filled', field: 'category' }))).toContain('n’a pas de workflow');
+    expect(msg(mk(['note'], { op: 'filled', field: 'category' }))).toContain('n’a pas d’étapes');
     const oneCat: MethodDefinition = { ...def, workflows: [{ ...def.workflows[0]!, states: [{ key: 'a_faire', label: 'À faire', category: 'todo' }] }] };
     const neq: PhaseCheck = { kind: 'all_items', typeKeys: ['livrable'], scope: 'project', condition: { op: 'neq', field: 'category', value: 'todo' }, message: 'm' };
     expect(sim(withClosure(oneCat, { checks: [neq] })).map((x) => x.message).join()).toContain('sont de catégorie « À faire »');

@@ -21,6 +21,7 @@ import { FieldsEditor } from './FieldsEditor';
 import { FormLayoutEditor } from './FormLayoutEditor';
 import { ROLE_FIELD_TYPES, ROLE_LABELS } from './labels';
 import { fid } from './paths';
+import { MOTS } from './mots-methodes';
 
 const ROLE_KEYS = Object.keys(ROLE_LABELS) as RoleKey[];
 
@@ -166,7 +167,7 @@ function TypeEditor({ def, ti, onChange }: { def: MethodDefinition; ti: number; 
         </div>
         <div className="studio-label">
           <label htmlFor={fid(...base, 'workflow')}>
-            Workflow
+            Étapes
           </label>
           <select id={fid(...base, 'workflow')} value={type.workflow ?? ''} onChange={(e) => setOptional('workflow', e.target.value || undefined)}>
             <option value="">Aucun (pas de statut)</option>
@@ -185,11 +186,11 @@ function TypeEditor({ def, ti, onChange }: { def: MethodDefinition; ti: number; 
         <input id={fid(...base, 'description')} value={type.description ?? ''} maxLength={2000} onChange={(e) => setOptional('description', e.target.value || undefined)} />
       </div>
       <p className="muted small">
-        Clé technique : <code>{type.key}</code>
+        Nom court : <code>{type.key}</code>
       </p>
 
       <fieldset className="studio-card" id={fid(...base, 'traits')}>
-        <legend>Usages transverses (traits)</legend>
+        <legend>Usages transverses</legend>
         <div className="checkbox-group">
           {TRAITS.map((trait) => (
             <label key={trait} className="checkbox">
@@ -281,7 +282,7 @@ export function TypesEditor({
   };
   return (
     <div className="studio-split">
-      <nav className="studio-side" aria-label="Types d’objets">
+      <nav className="studio-side" aria-label={MOTS.elementTypes}>
         <ul className="studio-side-list">
           {def.objectTypes.map((t, i) => (
             <li key={t.key}>
@@ -294,13 +295,13 @@ export function TypesEditor({
         <form onSubmit={add} className="studio-side-add">
           <div className="studio-label">
             <label htmlFor="studio-new-type">
-              Nouveau type d’objet
+              Nouveau type d’élément
             </label>
             <input id="studio-new-type" value={label} maxLength={120} onChange={(e) => setLabel(e.target.value)} />
           </div>
           <label className="checkbox">
             <input type="checkbox" checked={withWorkflow} onChange={(e) => setWithWorkflow(e.target.checked)} />
-            Créer un workflow dédié
+            Créer des étapes dédiées
           </label>
           <Button size="sm" type="submit" disabled={!label.trim()}>
             Ajouter le type
@@ -322,7 +323,7 @@ export function TypesEditor({
           </Button>
         )}
       </nav>
-      {index >= 0 ? <TypeEditor key={def.objectTypes[index]!.key} def={def} ti={index} onChange={onChange} /> : <p className="muted">Aucun type d’objet : ajoutez-en un.</p>}
+      {index >= 0 ? <TypeEditor key={def.objectTypes[index]!.key} def={def} ti={index} onChange={onChange} /> : <p className="muted">Aucun type d’élément : ajoutez-en un.</p>}
     </div>
   );
 }
