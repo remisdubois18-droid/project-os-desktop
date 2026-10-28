@@ -333,7 +333,7 @@ describe('règle de la méthode : la vue Kanban', () => {
   it('mélange refusé avec la phrase actuelle du Studio', () => {
     const issues = check(method({ typeWorkflows: { carte: 'flux', note: undefined }, kanbanTypes: ['carte', 'note'] }));
     expect(issues).toHaveLength(1);
-    expect(issues[0]!.message).toBe('La vue Kanban « Tableau » exige des types partageant un même workflow.');
+    expect(issues[0]!.message).toBe('La vue Kanban « Tableau » exige des types qui ont les mêmes étapes.');
   });
   it('deux flux différents : toujours refusé', () => {
     const def = { ...method({ typeWorkflows: { carte: 'flux', autre: 'autre' }, kanbanTypes: ['carte', 'autre'] }), workflows: [wf, { ...wf, key: 'autre' }] } as MethodDefinition;
