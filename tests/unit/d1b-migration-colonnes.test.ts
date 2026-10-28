@@ -25,7 +25,8 @@ function dump(db: SqliteDb, tables: string[]): Record<string, unknown[]> {
 describe('D1B : migration boards.0001_init', () => {
   it('le module existe et porte une seule migration additive', () => {
     expect(BACKEND_MODULES.map((m) => m.id)).toContain('boards');
-    expect(boardsMigrations.map((m) => m.id)).toEqual(['boards.0001_init']);
+    // D2a : `boards.0002_board_limits` s'ajoute après `boards.0001_init` (cette liste et la suivante sont les seules lignes changées).
+    expect(boardsMigrations.map((m) => m.id)).toEqual(['boards.0001_init', 'boards.0002_board_limits']);
   });
 
   it('espace monté jusqu’avant : trois tables neuves vides, rien d’autre n’est touché', async () => {
@@ -53,7 +54,7 @@ describe('D1B : migration boards.0001_init', () => {
     // Seule l'heure de dernière vue du poste change à chaque ouverture, migration ou non.
     const stripSeen = (rows: unknown[]) => (rows as Record<string, unknown>[]).map(({ last_seen_at: _seen, ...rest }) => rest);
     for (const t of otherTables) expect(t === 'actors' ? stripSeen(now[t]!) : now[t], `table ${t}`).toEqual(t === 'actors' ? stripSeen(snapshot[t]!) : snapshot[t]);
-    expect(appliedMigrations(db1).map((m) => m.id)).toEqual([...appliedBefore, 'boards.0001_init']);
+    expect(appliedMigrations(db1).map((m) => m.id)).toEqual([...appliedBefore, 'boards.0001_init', 'boards.0002_board_limits']);
     // Les projets existants sont intacts et lisibles.
     expect((await after.call('projects.list', {})).map((p) => p.name)).toEqual(['Alpha']);
   });
