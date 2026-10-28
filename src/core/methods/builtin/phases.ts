@@ -5,13 +5,14 @@
  * figer la version courante dans `phases-<version>.ts` (définition autonome, en littéral) et l'ajouter au catalogue.
  *
  * 1.0.0 : phases, livrables, jalons, clôture ; demandes de changement et références (UC-19).
+ * 1.3.0 : le type « Document » (fichiers rangés, documents générés) avec un suivi à deux états, sans cycle imposé.
  *
  * Versions 1.1.0 et 1.2.0 : proposées (risques, budget, charge et type « Document » d'exemple) puis RETIRÉES AVANT
- * TOUTE DIFFUSION, en attente d'une décision humaine (registre de décisions). Numéros réservés : la prochaine version
- * sera au moins 1.3.0 (contrôlé par tests/unit/builtin-frozen.test.ts).
+ * TOUTE DIFFUSION, en attente d'une décision humaine (registre de décisions). Numéros réservés (contrôlé par
+ * tests/unit/builtin-frozen.test.ts) : la version suivante de celle-ci sera au moins 1.4.0.
  *
- * Version courante : 1.0.0 (définition autonome dans `phases-1.0.0.ts`).
+ * Version courante : 1.3.0 (définition autonome dans `phases-1.3.0.ts`) ; la 1.0.0 reste figée dans `phases-1.0.0.ts`.
  */
-import { phasesMethod_1_0_0 } from './phases-1.0.0';
+import { phasesMethod_1_3_0 } from './phases-1.3.0';
 
-export const phasesMethod = phasesMethod_1_0_0;
+export const phasesMethod = phasesMethod_1_3_0;

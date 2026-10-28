@@ -141,7 +141,7 @@ test('exemple de pilotage appliqué explicitement : risques, budget et charge, s
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet fourni');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await expect(page.getByText('Méthode simple · v1.3.0')).toBeVisible();
+  await expect(page.getByText('Méthode simple · v1.6.0')).toBeVisible();
   await expect(page.getByRole('tab', { name: 'Risques', exact: true })).toHaveCount(0);
   await expect(page.getByRole('tab', { name: 'Budget', exact: true })).toHaveCount(0);
   await expect(page.locator('[data-cockpit="risques"]')).toHaveCount(0);

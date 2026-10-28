@@ -7,15 +7,16 @@
  * 1.1.0 : l'état « Bloquée » des actions signale un blocage (remonté par le cockpit).
  * 1.2.0 : durée calculée des actions ; contrôle « échéance ≥ début » ; alerte « action en cours sans responsable ».
  * 1.3.0 : la vue liste des réunions devient « Registre des réunions » (l'onglet « Réunions » est celui du module).
+ * 1.6.0 : le type « Document » (fichiers rangés, documents générés) avec un suivi à deux états, sans cycle imposé.
  *
  * Versions 1.4.0 et 1.5.0 : proposées (risques, budget et charge avec échelles et seuils d'exemple ; type
  * « Document » d'exemple) puis RETIRÉES AVANT TOUTE DIFFUSION, en attente d'une décision humaine (registre de
- * décisions). Ces numéros sont réservés : la prochaine version sera au moins 1.6.0 (contrôlé par
- * tests/unit/builtin-frozen.test.ts). Les configurations proposées restent applicables explicitement :
+ * décisions). Ces numéros sont réservés (contrôlé par tests/unit/builtin-frozen.test.ts) : la version suivante de
+ * celle-ci sera au moins 1.7.0. Les configurations proposées restent applicables explicitement :
  * `src/core/risks/recommended.ts`, `src/core/finance/recommended.ts`, `src/core/documents/recommended.ts`.
  *
- * Version courante : 1.3.0 (définition autonome dans `simple-1.3.0.ts`).
+ * Version courante : 1.6.0 (définition autonome dans `simple-1.6.0.ts`) ; la 1.3.0 reste figée dans `simple-1.3.0.ts`.
  */
-import { simpleMethod_1_3_0 } from './simple-1.3.0';
+import { simpleMethod_1_6_0 } from './simple-1.6.0';
 
-export const simpleMethod = simpleMethod_1_3_0;
+export const simpleMethod = simpleMethod_1_6_0;

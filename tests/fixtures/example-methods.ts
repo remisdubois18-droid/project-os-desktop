@@ -6,7 +6,8 @@
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { withRecommendedDocuments } from '../../src/core/documents/recommended';
 import { withRecommendedFinance } from '../../src/core/finance/recommended';
-import { blankMethod, phasesMethod, simpleMethod } from '../../src/core/methods/builtin';
+// Bases figées (A2-METHODES-DOCUMENT) : les versions courantes ont désormais un type « Document » et un suivi à deux états.
+import { blankMethod_1_0_0 as blankMethod, phasesMethod_1_0_0 as phasesMethod, simpleMethod_1_3_0 as simpleMethod } from '../../src/core/methods/builtin';
 import { withRecommendedRisks } from '../../src/core/risks/recommended';
 
 const named = (def: MethodDefinition, key: string, name: string): MethodDefinition => ({ ...def, key, version: '1.0.0', name });

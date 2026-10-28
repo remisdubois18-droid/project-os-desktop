@@ -77,9 +77,9 @@ test('UI-06/UI-10 — six familles, liens directs conservés, liste filtrée rep
   await api(page, 'items.create', { projectId: project.id, typeKey: 'action', title: 'Alpha tâche', fields: {} });
   await api(page, 'items.create', { projectId: project.id, typeKey: 'action', title: 'Bêta tâche', fields: {} });
 
-  // Familles : les six intitulés visibles ; « Documents » masquée (aucun type documentaire dans la méthode).
+  // Familles : sept intitulés, « Documents » comprise (la méthode simple a un type « Document » depuis sa version 1.6.0).
   const labels = page.locator('.tab-group-label');
-  await expect(labels).toHaveText(['Synthèse', 'Travail', 'Pilotage', 'Réunions', 'Projet', 'Suivi']);
+  await expect(labels).toHaveText(['Synthèse', 'Travail', 'Pilotage', 'Réunions', 'Documents', 'Projet', 'Suivi']);
   // Onglets : mêmes clés et libellés, rangés — le lien « tab:meetings » mène à la famille Réunions.
   await expect(page.getByRole('tab')).toHaveText([
     'Tableau de bord',
@@ -91,6 +91,7 @@ test('UI-06/UI-10 — six familles, liens directs conservés, liste filtrée rep
     'Dépendances',
     'Réunions',
     'Registre des réunions',
+    'Documents',
     'Fiche projet',
     'Historique',
     'Éléments supprimés',
