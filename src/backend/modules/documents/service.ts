@@ -84,7 +84,8 @@ import { documentsFolderOf } from '../../workspace/integrity';
 import { isProgramFile, PROGRAM_IMPORT_REFUSAL } from '../../../core/documents/program-files';
 import { keptBindings } from '../../../core/documents/auto-bindings';
 import { generationStartValues } from '../../../core/documents/generation-fields';
-import { planFields, planSlots, slotsAvailability, UNSAVED_SOURCE_NOTE, unsavedCopySentence } from '../../../core/documents/reuse';
+import { applyCarriedValues, carryOverEventSuffix, carryOverSentence, parseCarryOver, planFields, planSlots, REUSE_LIMITS, slotsAvailability, UNSAVED_SOURCE_NOTE, unsavedCopySentence, type CarryOverTrace } from '../../../core/documents/reuse';
+import { normalizeFieldValue } from '../../../core/domain/fields';
 import type { ReusePlan } from '../../../core/contracts/api/documents';
 
 export const DOCUMENT_ENTITY = 'document';
@@ -212,6 +213,7 @@ type RecordedVersion = RecordVersionParams['versions'][number];
 type RecordTemplateParams = z.infer<(typeof documentsParams)['documents.recordTemplate']>;
 type RecordTemplateVersionParams = z.infer<(typeof documentsParams)['documents.recordTemplateVersion']>;
 type RecordedTemplateVersion = RecordTemplateParams['version'];
+type CarryOverParam = NonNullable<z.infer<(typeof documentsParams)['documents.generate']>['carryOver']>;
 
 /** Version décidée par le geste local, avant toute écriture : de quoi publier son fichier, écrire sa ligne et la journaliser. */
 interface VersionPlan {
@@ -1919,7 +1921,7 @@ export class DocumentService {
     return { version: v.version, fileName: v.fileName, paragraphs };
   }
 
-  generate(p: { projectId: string; templateId: string; documentId?: string | undefined; title?: string | undefined; fields?: FieldValues | undefined; templateVersion?: number | undefined }): {
+  generate(p: { projectId: string; templateId: string; documentId?: string | undefined; title?: string | undefined; fields?: FieldValues | undefined; templateVersion?: number | undefined; carryOver?: CarryOverParam | undefined }): {
     document: DocumentDetail;
     version: DocumentVersion;
     report: GenerationReport;
@@ -1931,6 +1933,8 @@ export class DocumentService {
     // présente mais illisible : génération refusée.
     // UC08-REGEN (tranche REGEN) : la lecture de chaque élément repris est décidée avant toute écriture, donc avant cette
     // conservation (qui peut enregistrer une version) ; sources non résolues ici : décidée dans la transaction.
+    // Reprise (B3) : décidée et vérifiée avant toute écriture ; le serveur refait le calcul, le client n'envoie que des clés.
+    const carry = p.carryOver ? this.prepareCarryOver(p, p.carryOver) : null;
     let readsChecked = false;
     let releve: ReleveStaging | null = null;
     if (p.documentId) {
@@ -2003,13 +2007,17 @@ export class DocumentService {
         mkdirSync(join(target, '..'), { recursive: true });
         const temp = `${target}.gen`;
         written.push(temp);
-        const rendered = adapter.render(templatePath, built.model, temp);
+        const rendered = adapter.render(templatePath, carry ? applyCarriedValues(built, carry.slotValues).model : built.model, temp);
         const content = readFileSync(temp);
         // Relecture de contrôle : le fichier produit doit être lisible et contenir ses emplacements balisés.
         const readBack = adapter.read(temp);
         removeQuietly(temp);
         const issues = validateBindings(bindings, slots, { def, docTypeKey: t.type_key });
         const report = this.report(t, tv, def.version, rendered, issues, built.rows, built.missing);
+        if (carry) {
+          report.carryOver = carry.trace;
+          report.notices = [...(report.notices ?? []), carryOverSentence(carry.trace)];
+        }
         plans.push({
           id: this.s.newEntityId(),
           number: version,
@@ -2038,7 +2046,7 @@ export class DocumentService {
           DOCUMENT_ENTITY,
           item.id,
           'generated',
-          `Version ${version} générée depuis le modèle « ${t.name} » v${tv.version}${missingCount ? ` — ${missingCount} valeur(s) absente(s) signalée(s)` : ''}`,
+          `Version ${version} générée depuis le modèle « ${t.name} » v${tv.version}${missingCount ? ` — ${missingCount} valeur(s) absente(s) signalée(s)` : ''}${carry ? carryOverEventSuffix(carry.trace) : ''}`,
           { ref: item.ref, version, templateId: t.id, templateVersion: Number(tv.version), missing: missingCount },
         );
         if (this.lastValidatedVersion(item, def, this.versionRows(item.id).filter((r) => r.id !== versionId)) !== null && stateCategory(def, item.typeKey, item.state) === 'done') {
@@ -3129,7 +3137,7 @@ export class DocumentService {
       });
       if (v.source === 'generated') {
         if (tv && details.template_id !== tv.template_id) this.s.db.run('UPDATE document_details SET template_id = ? WHERE document_id = ?', tv.template_id, item.id);
-        this.record(project.id, DOCUMENT_ENTITY, item.id, 'generated', `Version ${v.number} générée depuis un modèle`, { ref: item.ref, version: v.number });
+        this.record(project.id, DOCUMENT_ENTITY, item.id, 'generated', `Version ${v.number} générée depuis un modèle${(() => { const t = parseCarryOver(v.report); return t ? carryOverEventSuffix(t) : ''; })()}`, { ref: item.ref, version: v.number });
         if (!creating && this.lastValidatedVersion(item, def, rowsBefore) !== null && stateCategory(def, item.typeKey, item.state) === 'done') {
           this.record(project.id, DOCUMENT_ENTITY, item.id, 'new_version_after_validation', `Nouvelle version ${v.number} créée alors que le document est dans un état terminé : la version validée reste consultable`, { version: v.number });
         }
@@ -3188,6 +3196,48 @@ export class DocumentService {
   }
 
   /* ============================================================ Reprise des valeurs d'un document (B3) */
+
+  /**
+   * Vérifie une demande de reprise avant toute écriture et rend ce qu'elle écrira : les textes d'emplacements lus **par le
+   * serveur** dans la version d'origine (jamais ceux du client) et la trace (références et libellés, aucune valeur).
+   */
+  private prepareCarryOver(p: { projectId: string; templateId: string; templateVersion?: number | undefined; documentId?: string | undefined; fields?: FieldValues | undefined }, c: CarryOverParam): { slotValues: Record<string, string>; trace: CarryOverTrace } {
+    const fieldKeys = c.fields ?? [];
+    const slotKeys = c.slots ?? [];
+    const total = fieldKeys.length + slotKeys.length;
+    if (total === 0) throw new PosError('VALIDATION', 'Rien à reprendre : cochez au moins une valeur.');
+    if (total > REUSE_LIMITS.values) throw new PosError('VALIDATION', `Une reprise porte au plus ${REUSE_LIMITS.values} valeurs.`);
+    if (new Set(fieldKeys).size !== fieldKeys.length || new Set(slotKeys).size !== slotKeys.length) throw new PosError('VALIDATION', 'Une valeur à reprendre est demandée deux fois.');
+    if (p.documentId) {
+      if (c.fromDocumentId !== p.documentId) throw new PosError('VALIDATION', 'Pour régénérer un document, la version à reprendre est celle de ce même document.');
+      if (fieldKeys.length) throw new PosError('VALIDATION', 'Une régénération ne reprend pas de champs : ils sont déjà ceux du document.');
+    }
+    if (slotKeys.length && !c.fromVersionId) throw new PosError('VALIDATION', 'Pour reprendre des valeurs du fichier, indiquez la version du document d’origine que vous avez vue.');
+    const plan = this.reusePlan({ projectId: p.projectId, templateId: p.templateId, templateVersion: p.templateVersion, fromDocumentId: c.fromDocumentId, fromVersionId: c.fromVersionId, documentId: p.documentId });
+    if (plan.fromVersion === null) throw new PosError('VALIDATION', 'Ce document n’a encore aucune version : rien à reprendre.');
+    const stale = 'actualisez la reprise pour voir ce qui peut être repris.';
+    const slotValues: Record<string, string> = {};
+    const values: CarryOverTrace['values'] = [];
+    const t = this.templateRow(p.templateId);
+    const type = this.documentType(this.s.projects.methodOf(this.s.projects.get(p.projectId)), t.type_key);
+    for (const key of fieldKeys) {
+      const line = plan.fields.find((l) => l.key === key && l.carriable);
+      const def = type.fields.find((f) => f.key === key);
+      if (!line || !def) throw new PosError('VALIDATION', `Un champ à reprendre ne peut pas l’être : ${stale}`);
+      const sent = normalizeFieldValue(def, p.fields?.[key]);
+      if (sent.issue || JSON.stringify(sent.value) !== JSON.stringify(line.value)) {
+        throw new PosError('VALIDATION', `Le champ « ${line.label} » n’a pas la valeur du document d’origine (le document a changé depuis l’affichage de la reprise, ou la valeur a été modifiée) : ${stale}`);
+      }
+      values.push({ key, label: line.label, kind: 'field' });
+    }
+    for (const key of slotKeys) {
+      const line = plan.slots.find((l) => l.kind === 'slot' && l.key === key && l.carriable);
+      if (!line || typeof line.value !== 'string') throw new PosError('VALIDATION', `Une valeur du fichier à reprendre ne peut pas l’être : ${stale}`);
+      slotValues[key] = line.value;
+      values.push({ key, label: line.label, kind: 'slot' });
+    }
+    return { slotValues, trace: { fromRef: plan.fromRef, fromVersion: plan.fromVersion, values } };
+  }
 
   /**
    * Le compte de l'appel lit-il cet élément ? Même décision « à blanc » que `assertReadsEveryUsedItem` (`items.get`, aucune

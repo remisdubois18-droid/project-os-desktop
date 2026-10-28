@@ -15,7 +15,7 @@
 import { z } from 'zod';
 import type { FieldValue, Item, Timestamp } from '../entities';
 import type { Issue } from '../errors';
-import type { StateCategory } from '../method';
+import { KEY_PATTERN, type StateCategory } from '../method';
 import { fileRefSchema, isSafeFileRefName } from '../capture';
 import { fieldValuesSchema, idSchema, replayIdSchema, type ModuleApi } from './common';
 import type { OnePreviewMetadata, OneReaderStatus } from '../../documents/one';
@@ -320,6 +320,11 @@ export interface GenerationReport {
    * rendus plus anciens.
    */
   notices?: string[];
+  /**
+   * Reprise des valeurs d'un autre document (B3, additif) : référence et version du document d'origine, clé et libellé de
+   * chaque valeur reprise. Jamais le texte d'une valeur. Absent quand rien n'est repris.
+   */
+  carryOver?: { fromRef: string; fromVersion: number; values: { key: string; label: string; kind: 'field' | 'slot' }[] };
 }
 
 export interface DocumentVersion {
@@ -848,6 +853,19 @@ export const documentsParams = {
     fields: fieldValuesSchema.optional(),
     /** Version publiée du modèle à utiliser (projet historique) ; la dernière publiée par défaut. */
     templateVersion: z.number().int().positive().optional(),
+    /**
+     * Reprise des valeurs d'un autre document (B3) : des **clés seulement**. Le serveur relit la version d'origine, refait le
+     * calcul et écrit la valeur qu'il a lue ; les clés de `fields` déclarent les champs du formulaire restés tels que
+     * préremplis (leur valeur, envoyée dans `fields`, est vérifiée). Aucun texte d'emplacement ne voyage ici.
+     */
+    carryOver: z
+      .strictObject({
+        fromDocumentId: idSchema,
+        fromVersionId: idSchema.optional(),
+        fields: z.array(z.string().regex(KEY_PATTERN).max(120)).max(200).optional(),
+        slots: z.array(slotName).max(200).optional(),
+      })
+      .optional(),
   }),
   /** Importe un fichier existant comme document géré (sans modèle). */
   'documents.importFile': z.strictObject({

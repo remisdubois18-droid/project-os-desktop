@@ -38,3 +38,22 @@ describe('documents.reusePlan', () => {
     expect(Object.keys(s.shape)).toEqual(expect.arrayContaining(['fromDocumentId', 'fromVersionId']));
   });
 });
+
+describe('documents.generate — paramètre facultatif carryOver', () => {
+  const s = schema('documents.generate');
+  const base = { projectId: 'p1', templateId: 't1' };
+  const co = { fromDocumentId: 'd1', fromVersionId: 'v1', fields: ['resume'], slots: ['objectif'] };
+  it('facultatif : sans lui, la forme d’avant est inchangée', () => {
+    expect(s.safeParse({ ...base, title: 'T' }).success).toBe(true);
+    expect(s.safeParse({ ...base, documentId: 'd1' }).success).toBe(true);
+  });
+  it('strict : champ en plus refusé, tableaux bornés, identifiants bornés, clés de la grammaire des clés', () => {
+    expect(s.safeParse({ ...base, carryOver: co }).success).toBe(true);
+    expect(s.safeParse({ ...base, carryOver: { ...co, texte: 'valeur' } }).success).toBe(false);
+    expect(s.safeParse({ ...base, carryOver: { ...co, fields: Array.from({ length: 201 }, (_, i) => `k${i}`) } }).success).toBe(false);
+    expect(s.safeParse({ ...base, carryOver: { ...co, slots: Array.from({ length: 201 }, (_, i) => `s${i}`) } }).success).toBe(false);
+    expect(s.safeParse({ ...base, carryOver: { ...co, fields: ['Pas Une Clé'] } }).success).toBe(false);
+    expect(s.safeParse({ ...base, carryOver: { ...co, fromDocumentId: '' } }).success).toBe(false);
+    expect(s.safeParse({ ...base, carryOver: { ...co, fromVersionId: 'x'.repeat(65) } }).success).toBe(false);
+  });
+});

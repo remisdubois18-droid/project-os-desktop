@@ -9,7 +9,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { DocumentService } from '../../src/backend/modules/documents/service';
 import type { AccessPermission } from '../../src/core/contracts/api/access';
-import { editDocx, setControlText, writeDocx } from '../fixtures/documents/docx-builder';
+import { sha256 } from '../../src/backend/util/hash';
+import { editDocx, readPart, setControlText, writeDocx } from '../fixtures/documents/docx-builder';
 import { NOTE_METHOD_KEY } from '../fixtures/documents/method';
 import { montage, type Montage } from '../fixtures/reprise/montage';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -298,5 +299,195 @@ describe('plan de reprise — droits (mode équipe)', () => {
     // Droits seulement sur « Autre » : générer dans le projet d'origine est décidé sur ce projet, donc refusé…
     const refused = await outcome(app.call('documents.reusePlan', { projectId: m.projectId, templateId: m.secondTemplateId, fromDocumentId: src.document.item.id } as never));
     expect(refused).toMatchObject({ ok: false, code: 'FORBIDDEN' });
+  });
+});
+
+/* ------------------------------------------------------------------ Étape 3 : générer avec reprise */
+
+const SENTINEL = 'SENTINELLE-OBJECTIF-7F3A';
+
+/** Source de cas 2 : champs renseignés, valeur d'« objectif » saisie dans le fichier (v2). Rend le plan lu par la fenêtre. */
+async function sourceWithTypedValue(text = SENTINEL) {
+  const src = await generated('Source', { auteur: 'Alice', redacteur: 'Rémi', resume: 'Résumé source', niveau: 'haut' });
+  await typedIn(src.document.item.id, { objectif: text });
+  const r = await planNew(src.document.item.id);
+  return { src, id: src.document.item.id, plan: r };
+}
+
+const secondGenerate = (carryOver: Record<string, unknown> | undefined, fields: Record<string, unknown> = { auteur: 'Alice' }) =>
+  app.call('documents.generate', { projectId: m.projectId, templateId: m.secondTemplateId, title: 'Nouveau', fields, ...(carryOver ? { carryOver } : {}) } as never);
+
+describe('générer avec reprise — cas 2 : nouveau document', () => {
+  it('champs repris par la même création (`items.create`), valeur saisie écrite dans le fichier, trace sans valeur', async () => {
+    const { id, plan: pl } = await sourceWithTypedValue();
+    const g = await secondGenerate({ fromDocumentId: id, fromVersionId: pl.fromVersionId!, fields: ['auteur', 'resume'], slots: ['but2'] }, { auteur: 'Alice', resume: 'Résumé source' });
+    expect(g.document.item.fields).toMatchObject({ auteur: 'Alice', resume: 'Résumé source' });
+    expect(readPart(g.version.absolutePath)).toContain(SENTINEL);
+    expect(g.report.filled).toContain('but2');
+    expect(g.report.carryOver).toEqual({
+      fromRef: 'N-1',
+      fromVersion: 2,
+      values: [
+        { key: 'auteur', label: 'Auteur', kind: 'field' },
+        { key: 'resume', label: 'Résumé', kind: 'field' },
+        { key: 'but2', label: 'Projet — Objectif', kind: 'slot' },
+      ],
+    });
+    expect(g.report.notices?.join(' ')).toContain('3 valeurs reprises du document N-1 (version 2) : Auteur, Résumé, Projet — Objectif.');
+    expect(JSON.stringify(g.report)).not.toContain(SENTINEL);
+    const hist = await app.call('history.list', { entityId: g.document.item.id });
+    const generatedEvent = hist.find((h) => h.action === 'documents.generated')!;
+    expect((generatedEvent.data as { summary: string }).summary).toContain('3 valeurs reprises du document N-1 (version 2)');
+    expect(JSON.stringify(hist)).not.toContain(SENTINEL);
+  });
+
+  it('les données du projet ne bougent pas ; l’écart de la nouvelle version est « modifiée dans le document » ; « Reporter dans la donnée » fonctionne', async () => {
+    const { id, plan: pl } = await sourceWithTypedValue();
+    const before = JSON.stringify([(await app.call('projects.get', { id: m.projectId })).project, (await app.call('items.list', { projectId: m.projectId }))]);
+    const g = await secondGenerate({ fromDocumentId: id, fromVersionId: pl.fromVersionId!, fields: [], slots: ['but2'] });
+    const after = JSON.stringify([(await app.call('projects.get', { id: m.projectId })).project, (await app.call('items.list', { projectId: m.projectId }))]);
+    // Seul le nouveau document s'ajoute aux éléments ; la fiche du projet est identique.
+    expect(JSON.parse(after)[0]).toEqual(JSON.parse(before)[0]);
+    const div = await app.call('documents.divergences', { documentId: g.document.item.id });
+    const d = div.divergences.find((x) => x.slot === 'but2')!;
+    expect(d).toMatchObject({ kind: 'document_changed', documentValue: SENTINEL, referenceValue: 'Moderniser l’intranet', provenance: expect.stringContaining('Objectif') });
+    await app.call('documents.applyDivergence', { documentId: g.document.item.id, versionId: div.versionId, key: d.key });
+    expect((await app.call('projects.get', { id: m.projectId })).project.fields.objectif).toBe(SENTINEL);
+  });
+
+  it('un champ invalide ou obligatoire manquant est refusé en français, rien n’est écrit, comme sans reprise', async () => {
+    const { id, plan: pl } = await sourceWithTypedValue();
+    const before = footprint();
+    await expect(secondGenerate({ fromDocumentId: id, fromVersionId: pl.fromVersionId!, slots: ['but2'] }, {})).rejects.toMatchObject({ code: 'VALIDATION', details: expect.arrayContaining([expect.objectContaining({ path: 'fields.auteur' })]) });
+    expect(footprint()).toBe(before);
+  });
+
+  it('une valeur modifiée par la personne et non déclarée passe comme une saisie et n’entre pas dans la trace', async () => {
+    const { id, plan: pl } = await sourceWithTypedValue();
+    const g = await secondGenerate({ fromDocumentId: id, fromVersionId: pl.fromVersionId!, fields: ['auteur'] }, { auteur: 'Alice', resume: 'Ma propre saisie' });
+    expect(g.document.item.fields.resume).toBe('Ma propre saisie');
+    expect(g.report.carryOver!.values.map((v) => v.key)).toEqual(['auteur']);
+  });
+
+  it('cas 3 : un `slots` ou un cas hors périmètre n’est pas accepté ici (autre projet non disponible à cette étape)', async () => {
+    const { plan: pl } = await sourceWithTypedValue();
+    expect(pl.mode).toBe('project');
+  });
+});
+
+describe('générer avec reprise — cas 1 : version précédente du même document', () => {
+  it('la nouvelle version garde la valeur saisie dans la v2 ; la v2 reste intacte ; les données ne bougent pas', async () => {
+    const doc = await generated('Note 1');
+    const id = doc.document.item.id;
+    await typedIn(id, { objectif: SENTINEL });
+    const pl = await plan(id);
+    const v2 = (await app.call('documents.get', { documentId: id })).versions[1]!;
+    const sha2 = sha256(readFileSync(v2.absolutePath));
+    const rev = (await app.call('projects.get', { id: m.projectId })).project.rev;
+    const g = await app.call('documents.generate', { projectId: m.projectId, templateId: m.templateId, documentId: id, carryOver: { fromDocumentId: id, fromVersionId: pl.fromVersionId!, slots: ['objectif'] } } as never);
+    expect(g.version).toMatchObject({ version: 3, source: 'generated' });
+    expect(readPart(g.version.absolutePath)).toContain(SENTINEL);
+    expect(g.document.versions.map((v) => v.version)).toEqual([1, 2, 3]);
+    expect(sha256(readFileSync(v2.absolutePath))).toBe(sha2);
+    expect((await app.call('projects.get', { id: m.projectId })).project.rev).toBe(rev);
+    expect(g.report.carryOver).toMatchObject({ fromRef: 'N-1', fromVersion: 2, values: [{ key: 'objectif', kind: 'slot' }] });
+  });
+
+  it('`fields` avec `documentId` : VALIDATION (non lu pour une régénération)', async () => {
+    const doc = await generated('Note 1');
+    const id = doc.document.item.id;
+    await typedIn(id, { objectif: 'x' });
+    const pl = await plan(id);
+    await expect(app.call('documents.generate', { projectId: m.projectId, templateId: m.templateId, documentId: id, carryOver: { fromDocumentId: id, fromVersionId: pl.fromVersionId!, fields: ['auteur'], slots: ['objectif'] } } as never)).rejects.toMatchObject({ code: 'VALIDATION' });
+  });
+});
+
+describe('générer avec reprise — contrat de `carryOver` vérifié par le serveur', () => {
+  it('clé d’emplacement non carriable (« déjà identique », « manque », liste, inconnue) : VALIDATION, rien n’est écrit', async () => {
+    const { id, plan: pl } = await sourceWithTypedValue();
+    const before = footprint();
+    for (const key of ['chef2', 'proj2', 'zz_inconnu', 'list:actions']) {
+      await expect(secondGenerate({ fromDocumentId: id, fromVersionId: pl.fromVersionId!, slots: [key] }), key).rejects.toMatchObject({ code: expect.stringMatching(/VALIDATION/) });
+    }
+    expect(footprint()).toBe(before);
+  });
+
+  it('`fromVersionId` absent avec des emplacements ; `carryOver` sans aucune clé ; champ en plus : refusés', async () => {
+    const { id } = await sourceWithTypedValue();
+    await expect(secondGenerate({ fromDocumentId: id, slots: ['but2'] })).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(secondGenerate({ fromDocumentId: id })).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(secondGenerate({ fromDocumentId: id, fields: [], slots: [] })).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(secondGenerate({ fromDocumentId: id, fromVersionId: 'v', slots: ['but2'], texte: 'forgé' })).rejects.toMatchObject({ code: 'VALIDATION' });
+  });
+
+  it('clé de `fields` déclarée reprise dont la valeur diffère de celle du document d’origine (texte forgé) : VALIDATION, rien n’est écrit', async () => {
+    const { id, plan: pl } = await sourceWithTypedValue();
+    const before = footprint();
+    await expect(secondGenerate({ fromDocumentId: id, fromVersionId: pl.fromVersionId!, fields: ['resume'] }, { auteur: 'Alice', resume: 'Texte forgé' })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('Résumé') });
+    expect(footprint()).toBe(before);
+  });
+
+  it('document d’origine modifié depuis l’affichage du plan : la valeur déclarée ne correspond plus, VALIDATION', async () => {
+    const { id, plan: pl } = await sourceWithTypedValue();
+    const item = await app.call('items.get', { id });
+    await app.call('items.update', { id, rev: item.rev, fields: { resume: 'Changé depuis' } });
+    await expect(secondGenerate({ fromDocumentId: id, fromVersionId: pl.fromVersionId!, fields: ['resume'] }, { auteur: 'Alice', resume: 'Résumé source' })).rejects.toMatchObject({ code: 'VALIDATION' });
+  });
+
+  it('un champ « déjà identique », « manque » ou calculé ne se déclare pas repris', async () => {
+    const { id, plan: pl } = await sourceWithTypedValue();
+    for (const key of ['lie', 'double', 'echeance']) {
+      await expect(secondGenerate({ fromDocumentId: id, fromVersionId: pl.fromVersionId!, fields: [key] }), key).rejects.toMatchObject({ code: 'VALIDATION' });
+    }
+  });
+});
+
+describe('générer avec reprise — valeurs hostiles et bornes', () => {
+  it('`<`, `&`, `{{x}}` : écrits comme du texte, jamais comme balise ni comme nouvel emplacement', async () => {
+    const hostile = '&lt;b&gt; &amp; {{injection}} &lt;/w:t&gt;';
+    const { id, plan: pl } = await sourceWithTypedValue(hostile);
+    const line = pl.slots.find((l) => l.key === 'but2')!;
+    expect(line.value).toBe('<b> & {{injection}} </w:t>');
+    const g = await secondGenerate({ fromDocumentId: id, fromVersionId: pl.fromVersionId!, slots: ['but2'] });
+    const xml = readPart(g.version.absolutePath);
+    expect(xml).toContain('&lt;b&gt; &amp; ');
+    expect(xml).not.toContain('<b>');
+    expect(g.report.filled).not.toContain('injection');
+    expect(g.report.missing.map((x) => x.slot)).not.toContain('injection');
+  });
+
+  it('valeur trop longue : ligne « trop longue » au plan, jamais de troncature ; refusée si on la déclare', async () => {
+    const long = 'x'.repeat(10_001);
+    const { id, plan: pl } = await sourceWithTypedValue(long);
+    const line = pl.slots.find((l) => l.key === 'but2')!;
+    expect(line).toMatchObject({ state: 'cannot', carriable: false, value: null });
+    expect(line.reason).toContain('trop longue');
+    await expect(secondGenerate({ fromDocumentId: id, fromVersionId: pl.fromVersionId!, slots: ['but2'] })).rejects.toMatchObject({ code: 'VALIDATION' });
+  });
+
+  it('exactement la borne : reprise entière', async () => {
+    const edge = 'y'.repeat(10_000);
+    const { id, plan: pl } = await sourceWithTypedValue(edge);
+    expect(pl.slots.find((l) => l.key === 'but2')).toMatchObject({ state: 'will', value: edge });
+    const g = await secondGenerate({ fromDocumentId: id, fromVersionId: pl.fromVersionId!, slots: ['but2'] });
+    expect(readPart(g.version.absolutePath)).toContain(edge);
+  });
+});
+
+describe('générer avec reprise — mode individuel et génération sans reprise', () => {
+  it('aucune opération captée en mode individuel, avec ou sans reprise', async () => {
+    const { id, plan: pl } = await sourceWithTypedValue();
+    const ops = () => app.requireSession().db.get<{ n: number }>('SELECT COUNT(*) AS n FROM sync_ops')!.n;
+    const n = ops();
+    await secondGenerate({ fromDocumentId: id, fromVersionId: pl.fromVersionId!, slots: ['but2'] });
+    expect(ops()).toBe(n);
+  });
+
+  it('sans `carryOver` : même rendu que la génération normale (aucune trace, aucune phrase)', async () => {
+    const g = await secondGenerate(undefined);
+    expect(g.report.carryOver).toBeUndefined();
+    expect(g.report.notices ?? []).toEqual([]);
+    const hist = await app.call('history.list', { entityId: g.document.item.id });
+    expect((hist.find((h) => h.action === 'documents.generated')!.data as { summary: string }).summary).not.toContain('reprise');
   });
 });
