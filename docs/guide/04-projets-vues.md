@@ -58,8 +58,9 @@ La même action apparaît, **sous la même référence**, dans toutes les vues. 
 passée porte la pastille **En retard** dans la liste, le Kanban et le planning, et le mot « En retard » dans le
 calendrier ; le mot est toujours écrit, la couleur ne suffit pas.
 
-- **Kanban** : glissez une carte d’une colonne à l’autre pour changer son état ; un tableau large défile de lui-même
-  près du bord ;
+- **Kanban** : glissez une carte pour la **placer où vous voulez**, dans sa colonne ou dans une autre (un trait montre
+  où elle ira) ; au clavier, **Alt + flèches** ; **+ Ajouter une carte** au bas de chaque colonne ; un tableau large ou
+  haut défile de lui-même près du bord (voir « Ordre des cartes, ajout rapide et refus ») ;
 
 ![Kanban](images/04-kanban.webp)
 
@@ -75,6 +76,48 @@ Quand une transition est interdite par la méthode, l’application **explique p
 « Décideur » doit être renseigné. ») au lieu de l’appliquer.
 
 ![Transition bloquée expliquée](images/07-transition-bloquee.webp)
+
+### Ordre des cartes, ajout rapide et refus
+
+**Placer une carte.** Dans le Kanban, glissez une carte et lâchez-la entre deux cartes, au-dessus de la première ou en
+bas d’une colonne : un trait bleu terminé par deux carrés montre l’endroit. Lâchée dans sa propre colonne, la carte
+change de place ; lâchée dans une autre, elle change d’étape **à la place choisie**. Lâchée à sa place, elle ne bouge
+pas et rien n’est écrit. L’ordre est gardé quand vous fermez puis rouvrez l’application. Il est propre au Kanban : la
+Liste, le Planning et le Calendrier gardent leur tri (par colonne choisie, par référence, par date). Une carte créée
+arrive toujours **en bas**.
+
+**Au clavier.** Placez-vous sur une carte avec Tab, puis **Alt + ↑** ou **Alt + ↓** pour la monter ou la descendre d’une
+place, **Alt + ←** ou **Alt + →** pour la passer dans la colonne voisine, **en bas**. Le focus reste sur la carte ; une
+phrase lue par les aides vocales dit le résultat (« A-2 est maintenant en position 2 sur 4 dans « En cours ». »), et
+aussi quand la carte est déjà à la première ou à la dernière place. Entrée ouvre toujours la fiche. Deux touches très
+rapprochées : la seconde est ignorée tant que la première n’est pas enregistrée.
+
+**Ajouter une carte.** Au bas de chaque colonne, **+ Ajouter une carte** ouvre un champ « Titre de la carte » : tapez
+le titre, Entrée crée la carte (en bas de la colonne) et le champ reste ouvert pour la suivante ; Échap le ferme.
+« Fiche complète… » ouvre la fiche avec le titre déjà saisi. Un type de carte qui demande d’autres informations
+obligatoires passe directement par la fiche complète. L’ajout rapide **ne contourne aucune règle** de la méthode : la
+carte est d’abord créée dans la première colonne, puis placée dans la colonne choisie si la méthode le permet ; sinon
+elle reste dans la première colonne et le message le dit.
+
+**Quand la méthode refuse.** Un passage que la méthode ne prévoit pas donne « Cette étape n’est pas permise par votre
+méthode », la phrase qui l’explique et les étapes proposées ; la carte reste en place. Un passage bloqué par une
+condition garde ses explications (« Le champ « Responsable » doit être renseigné. ») ; quand la méthode permet de
+passer outre, la carte porte un bouton **Déroger…** : une justification est obligatoire, puis la carte arrive à
+l’endroit où vous l’aviez lâchée, et la dérogation est tracée dans l’historique. Un passage qui demande un commentaire
+ouvre une fenêtre « Commentaire obligatoire » : Annuler laisse la carte en place, Confirmer la place là où vous l’aviez
+lâchée.
+
+**Les droits.** Changer la place d’une carte est une écriture du groupe « Objets » (« Changer la place d’une carte ») :
+le rôle Contributeur l’a ; le rôle Valideur peut déposer une carte dans une autre colonne à une place précise (il a
+« Changer l’état d’un objet ») mais pas la réordonner dans sa colonne ; l’Observateur et un compte à lecture partielle
+ne la déplacent pas. Un projet clôturé, archivé ou une copie reçue est en lecture seule (aucune carte glissable, aucun
+ajout).
+
+**Ce qui n’est pas essayé.** Windows (le glisser natif n’y a jamais été mesuré), une vraie personne devant l’écran,
+un lecteur d’écran, un écran tactile, de grands tableaux (des centaines de cartes), et deux postes réels (la
+synchronisation de l’ordre n’a été essayée qu’avec deux postes simulés dans un seul processus). Deux postes qui
+déplacent **la même carte** en même temps ne se mettent pas d’accord tout de suite : un déplacement suivant de cette
+carte les remet d’accord.
 
 ## Exporter une vue
 
