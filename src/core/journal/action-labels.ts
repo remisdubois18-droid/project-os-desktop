@@ -86,6 +86,8 @@ export const ACTION_LABELS: Record<string, string> = {
   captured_partial: 'Audio capté (partie conservée)',
   open_failed: 'Traitement à l’ouverture non fait',
   failed: 'Échec',
+  cancelled: 'Transcription annulée',
+  measure_set: 'Mesure de la transcription réglée',
   actions_extracted: 'Actions extraites',
   // Partage des transcriptions : écart avec le point appliqué au rejeu reçu (demande M-17, MC38-M-1).
   gap: 'Écart avec le point',

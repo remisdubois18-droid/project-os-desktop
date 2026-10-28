@@ -78,8 +78,8 @@ function EnableDialog({ config, onClose, onDone }: { config: ProviderConfig; onC
     config.capability === 'transcription'
       ? config.embedded
         ? [
-            'l’audio de l’enregistrement choisi, décodé et transcrit sur ce poste à chaque demande et seulement après votre accord pour cet envoi — aucune donnée ne quitte le poste',
-            'un auto-test du moteur embarqué lors du test de connexion (aucun réseau, aucun audio de l’espace)',
+            'l’audio de l’enregistrement choisi, préparé et transcrit sur ce poste à chaque demande, seulement après votre accord pour cet envoi : aucune donnée ne quitte le poste',
+            'un contrôle du moteur lors du test de connexion (aucun réseau, aucun audio de l’espace)',
           ]
         : ['l’audio de l’enregistrement choisi, à chaque envoi et seulement après votre accord pour cet envoi', 'une demande de la liste des modèles lors du test de connexion (aucun audio)']
       : [...new Set((catalog.data?.assistants ?? []).flatMap((a) => a.dataSent)), 'un court message fixe lors du test de connexion'];
@@ -282,8 +282,8 @@ export function ProvidersPage() {
       <section className="card" aria-labelledby="providers-transcription">
         <h2 id="providers-transcription">Transcription</h2>
         <p className="muted small">
-          Le moteur embarqué sherpa-onnx transcrit sur ce poste, sans envoi réseau. Configurez-le puis lancez son auto-test pour vérifier les modèles installés.
-          Sa qualité en français et ses performances restent à vérifier sur votre matériel. Chaque envoi à un fournisseur externe exige votre accord pour cet envoi (section « Enregistrements »).
+          Le moteur de transcription inclus transcrit sur ce poste, sans envoi réseau. Il se prépare tout seul au premier clic sur « Transcrire » dans la réunion ; vous pouvez aussi le configurer ici puis lancer « Vérifier le moteur ».
+          Sa qualité en français et ses performances restent à vérifier sur votre matériel. Chaque envoi à un fournisseur externe exige votre accord pour cet envoi (rubrique « Enregistrements »).
         </p>
         <ul className="providers-list">
           {transcription.map((p) => (

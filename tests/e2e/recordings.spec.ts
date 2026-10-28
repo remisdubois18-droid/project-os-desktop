@@ -100,7 +100,7 @@ test('enregistrements : pas de durée par défaut, notice, accord, import audio,
     await page.getByRole('button', { name: 'Importer un fichier audio…' }).click();
     const card = page.locator('[data-recording="comite.wav"]');
     await expect(card).toContainText('par Camille Test');
-    await expect(card).toContainText('Aucun moteur de transcription activé');
+    await expect(card).toContainText('Moteur de transcription non installé : voici comment faire');
     const recs = await api<{ id: string }[]>(page, 'recordings.list', { projectId: project.id });
     expect(recs).toHaveLength(1);
     expect(readFileSync(join(wsDir, 'files', 'recordings', meeting.id, `${recs[0]!.id}-comite.wav`))).toEqual(readFileSync(audio));

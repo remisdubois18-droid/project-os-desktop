@@ -109,10 +109,10 @@ describe('moteur de transcription local embarqué (R-34)', () => {
     expect(c.baseUrl).toBeNull();
     expect(c.model).toBe(LOCAL_STT_MODEL_ID);
     expect(c.embedded).toBe(true);
-    expect(c.activationBlockers.join(' ')).toMatch(/Moteur embarqué incomplet/);
+    expect(c.activationBlockers.join(' ')).toMatch(/Moteur de transcription incomplet/);
     const t = await app.call('providers.test', { id: c.id });
     expect(t.ok).toBe(false);
-    expect(t.steps[0]).toMatchObject({ label: 'Moteur embarqué', ok: false });
+    expect(t.steps[0]).toMatchObject({ label: 'Moteur de transcription', ok: false });
     await expect(app.call('providers.enable', { id: c.id, rev: c.rev, consent: true })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/ne peut pas être activée/) });
   });
 
@@ -120,7 +120,7 @@ describe('moteur de transcription local embarqué (R-34)', () => {
     const c = await app.call('providers.create', { providerId: 'transcription-local' });
     const t = await app.call('providers.test', { id: c.id });
     expect(t.ok).toBe(true);
-    expect(t.steps.map((s) => s.label)).toEqual(['Moteur embarqué', 'Modèle embarqué', 'Requête de test']);
+    expect(t.steps.map((s) => s.label)).toEqual(['Moteur de transcription', 'Modèle de transcription', 'Requête de test']);
     expect(t.steps[2]!.detail).toMatch(/aucun envoi/i);
     expect(t.models).toEqual([LOCAL_STT_MODEL_ID]);
   });
@@ -157,7 +157,7 @@ describe('moteur de transcription local embarqué (R-34)', () => {
     const preview = await app.call('recordings.previewSend', { recordingId: ok.id, configId: engine.id });
     await expect(app.call('recordings.transcribe', { recordingId: ok.id, configId: engine.id, fingerprint: preview.fingerprint, consent: true })).rejects.toMatchObject({
       code: 'VALIDATION',
-      message: expect.stringMatching(/audio décodé est exigé/i),
+      message: expect.stringMatching(/son préparé est exigé/i),
     });
     await expect(app.call('recordings.transcribe', { recordingId: ok.id, configId: engine.id, fingerprint: preview.fingerprint, consent: true, decodedWav: new Uint8Array(128) })).rejects.toMatchObject({
       code: 'VALIDATION',

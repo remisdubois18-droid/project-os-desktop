@@ -150,6 +150,18 @@ export const recordingsModule: BackendModule = {
         /* espace illisible : l'ouverture elle-même le signalera */
       }
     }
+    // Fichiers de travail du moteur de transcription laissés par un arrêt brutal : la voix de la réunion ne reste pas sur le disque.
+    try {
+      svc.cleanEngineWorkDir();
+    } catch (e) {
+      try {
+        session.tx(() =>
+          session.record({ projectId: null, entityKind: 'recording_capture', entityId: 'ouverture', action: 'open_failed', data: { ref: 'Enregistrement', summary: `Fichiers de travail de la transcription non nettoyés à l’ouverture : ${e instanceof Error ? e.message : String(e)}` } }),
+        );
+      } catch {
+        /* espace illisible : l'ouverture elle-même le signalera */
+      }
+    }
     try {
       svc.retryAudioPurges();
       svc.applyAutomaticRetention();
@@ -195,6 +207,10 @@ export const recordingsModule: BackendModule = {
       'recordings.previewSend': (p) => svc().previewSend(p),
       'recordings.audioData': (p) => svc().audioData(p),
       'recordings.transcribe': (p) => svc().transcribe(p),
+      'recordings.transcriptionProgress': (p) => svc().transcriptionProgress(p),
+      'recordings.cancelTranscription': (p) => svc().cancelTranscription(p),
+      'recordings.measures': () => svc().measures(),
+      'recordings.setMeasure': (p) => svc().setMeasure(p),
       'recordings.redeemSendConsent': (p) => svc().redeemSendConsent(p),
       'recordings.sendAllowed': (p) => svc().sendAllowed(p),
       'recordings.startCapture': (p) => svc().startCapture(p),

@@ -10,7 +10,7 @@
  * - Conservation : deux règles séparées, sans durée par défaut ; aperçu, application explicite, trace.
  */
 import { createHash, randomBytes } from 'node:crypto';
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { extname, isAbsolute, join, relative } from 'node:path';
 import type { ApiMethod, ApiParams, ApiResult } from '../../../core/contracts/api';
 import type { AssistantRunResult } from '../../../core/contracts/api/providers';
@@ -281,6 +281,11 @@ export class RecordingService {
   setNotice(notice: RecordingNotice): RecordingSettings {
     if (!notice.purpose.trim() || !notice.controller.trim() || !notice.contact.trim()) {
       throw new PosError('VALIDATION', 'La notice aux participants doit dire au moins la finalité, le responsable et à qui s’adresser (texte rédigé par votre organisation).');
+    }
+    // Brouillon proposé (`notice-default.ts`) : un passage « [à compléter : … ] » encore présent n'est pas une notice.
+    const todo = noticePlaceholders(notice);
+    if (todo.length) {
+      throw new PosError('VALIDATION', `La notice garde un passage « [à compléter : … ] » dans : ${todo.map((k) => NOTICE_FIELD_LABELS[k]).join(', ')}. Remplacez-le par le texte de votre organisation avant d’enregistrer.`);
     }
     this.s.tx(() => {
       this.putSetting('notice', notice);
@@ -1003,7 +1008,7 @@ export class RecordingService {
     this.assertProjectWritable(m.projectId);
     const notice = this.notice();
     if (p.decision === 'granted') {
-      if (!notice) throw new PosError('VALIDATION', 'Renseignez d’abord la notice aux participants (section « Enregistrements », réglages) : elle est affichée avant tout accord.');
+      if (!notice) throw new PosError('VALIDATION', 'Renseignez d’abord la notice aux participants (rubrique « Enregistrements », réglages, ou panneau « Transcription » de la réunion) : elle est affichée avant tout accord.');
       if (!p.participantsInformed) throw new PosError('VALIDATION', 'Confirmez que les participants ont reçu l’information (notice) avant d’accorder l’enregistrement.');
     }
     const id = newId();
@@ -1123,7 +1128,7 @@ export class RecordingService {
     if (!config.enabled) throw new PosError('VALIDATION', `La connexion « ${config.label} » n’est pas activée : activez-la dans « Fournisseurs » avant tout envoi.`);
     if (Number(r.size) > TRANSCRIPTION_MAX_UPLOAD_BYTES) throw new PosError('VALIDATION', `L’audio dépasse la taille maximale d’envoi (${TRANSCRIPTION_MAX_UPLOAD_BYTES / 1024 / 1024} Mo) : il ne peut pas être envoyé.`);
     const dataSent = config.embedded
-      ? [`le fichier audio « ${r.file_name} » (${Math.ceil(Number(r.size) / 1024)} Ko), décodé et transcrit sur ce poste`, `la langue demandée${p.language ? ` (${p.language})` : ' si elle est choisie'}`, 'aucune donnée ne quitte le poste : le moteur est embarqué dans l’application']
+      ? [`le fichier audio « ${r.file_name} » (${Math.ceil(Number(r.size) / 1024)} Ko), préparé et transcrit sur ce poste`, `la langue demandée${p.language ? ` (${p.language})` : ' si elle est choisie'}`, 'aucune donnée ne quitte le poste : le moteur de transcription est inclus dans l’application']
       : [`le fichier audio « ${r.file_name} » (${Math.ceil(Number(r.size) / 1024)} Ko)`, `son type (${r.mime_type})${p.language ? ` et la langue demandée (${p.language})` : ''}`];
     const preview: SendPreview = {
       recording: { id: r.id, fileName: r.file_name, mimeType: r.mime_type, size: Number(r.size) },
@@ -1131,7 +1136,7 @@ export class RecordingService {
       config: { id: config.id, label: config.label, providerLabel: config.providerLabel, model: config.model ?? '', destination: config.destination, sendsOutside: config.sendsOutside, embedded: config.embedded },
       language: p.language ?? null,
       dataSent,
-      url: config.embedded ? 'aucune adresse — moteur embarqué sur ce poste' : `${(config.baseUrl ?? '').replace(/\/+$/, '')}/audio/transcriptions`,
+      url: config.embedded ? 'aucune adresse — moteur de transcription sur ce poste' : `${(config.baseUrl ?? '').replace(/\/+$/, '')}/audio/transcriptions`,
       maxUploadBytes: TRANSCRIPTION_MAX_UPLOAD_BYTES,
       fingerprint: checksumOf({ recording: [r.id, r.sha256], config: [config.id, config.rev, config.baseUrl, config.model], language: p.language ?? null }),
     };
@@ -1142,7 +1147,7 @@ export class RecordingService {
     return (await this.sendContext(p)).preview;
   }
 
-  async transcribe(p: { recordingId: string; configId: string; language?: string | undefined; fingerprint: string; consent: true; decodedWav?: Uint8Array | undefined }): Promise<TranscriptDetail> {
+  async transcribe(p: { recordingId: string; configId: string; language?: string | undefined; fingerprint: string; consent: true; decodedWav?: Uint8Array | undefined; decodeMs?: number | undefined }): Promise<TranscriptDetail> {
     const { r, preview } = await this.sendContext(p);
     this.assertProjectWritable(r.project_id);
     if (preview.fingerprint !== p.fingerprint) throw new PosError('CONFLICT', 'L’audio ou le réglage du moteur a changé depuis l’aperçu : rien n’a été envoyé. Revoyez l’aperçu.');
@@ -1153,17 +1158,23 @@ export class RecordingService {
     const embedded = preview.config.embedded;
     let wavPath: string | null = null;
     if (embedded) {
-      if (!(p.decodedWav instanceof Uint8Array) || p.decodedWav.byteLength === 0) throw new PosError('VALIDATION', 'L’audio décodé est exigé par le moteur embarqué : relancez la transcription depuis l’aperçu.');
-      if (p.decodedWav.byteLength > LOCAL_STT_MAX_WAV_BYTES) throw new PosError('VALIDATION', `L’audio décodé dépasse la borne du moteur local (${Math.round(LOCAL_STT_MAX_WAV_BYTES / 1024 / 1024)} Mio) : rien n’a été transcrit.`);
+      if (!(p.decodedWav instanceof Uint8Array) || p.decodedWav.byteLength === 0) throw new PosError('VALIDATION', 'Le son préparé est exigé par le moteur du poste : relancez la transcription depuis l’écran de la réunion.');
+      if (p.decodedWav.byteLength > LOCAL_STT_MAX_WAV_BYTES) throw new PosError('VALIDATION', `Le son préparé dépasse la borne du moteur (${Math.round(LOCAL_STT_MAX_WAV_BYTES / 1024 / 1024)} Mio) : rien n’a été transcrit.`);
       const problem = localWavProblem(p.decodedWav);
-      if (problem) throw new PosError('VALIDATION', `Audio décodé refusé (${problem}).`);
+      if (problem) throw new PosError('VALIDATION', `Le son préparé est refusé (${problem}).`);
       const dir = join(this.s.info.directory, 'files', 'recordings', '.local-stt');
       mkdirSync(dir, { recursive: true });
       wavPath = join(dir, `${newId()}.wav`);
       writeFileSync(wavPath, p.decodedWav);
     } else if (p.decodedWav !== undefined) {
-      throw new PosError('VALIDATION', 'L’audio décodé ne se remet qu’au moteur embarqué : rien n’a été envoyé.');
+      throw new PosError('VALIDATION', 'Le son préparé ne se remet qu’au moteur du poste : rien n’a été envoyé.');
     }
+    // Mode de mesure (facultatif) : seulement des nombres et des genres d'erreur de la liste fermée (`transcription-measure.ts`).
+    const startedAt = Date.now();
+    let engineMs: number | null = null;
+    let produced: { text: string; passages: number } | null = null;
+    let failure: unknown = null;
+    const audioSeconds = embedded && p.decodedWav ? Math.max(0, p.decodedWav.byteLength - 44) / 32000 : null;
     try {
     // Accord d'envoi tracé pour CET envoi : jeton à usage unique, seulement son empreinte est conservée.
     const token = randomBytes(32).toString('hex');
@@ -1198,6 +1209,7 @@ export class RecordingService {
       );
     });
     let out;
+    const engineStart = Date.now();
     try {
       out = await this.call('providers.transcribe', { recordingId: r.id, configId: p.configId, consentToken: token, ...(wavPath ? { localWavPath: wavPath } : {}) });
     } catch (e) {
@@ -1205,9 +1217,17 @@ export class RecordingService {
       // Cause en donnée (M2R5-M-4), comme la trace `discarded` : celle du refus à la remise, sinon échec de l'envoi.
       const details = e instanceof PosError ? (e.details as { cause?: unknown } | undefined) : undefined;
       const cause = typeof details?.cause === 'string' && SEND_CAUSES.has(details.cause) ? details.cause : GENERIC_SEND_CAUSE;
-      this.s.tx(() => this.record(r.project_id, RECORDING_TRANSCRIPT_ENTITY, consentId, 'failed', `Transcription de « ${r.file_name} » échouée, rien n’a été enregistré : ${text}`, { recordingId: r.id, cause }));
+      // Annulation demandée par la personne : tracée comme telle (`cancelled`), pas comme un échec.
+      const cancelled = e instanceof PosError && e.code === 'CANCELLED';
+      this.s.tx(() =>
+        cancelled
+          ? this.record(r.project_id, RECORDING_TRANSCRIPT_ENTITY, consentId, 'cancelled', `Transcription de « ${r.file_name} » annulée à la demande, rien n’a été enregistré`, { recordingId: r.id, cause: 'annulée' })
+          : this.record(r.project_id, RECORDING_TRANSCRIPT_ENTITY, consentId, 'failed', `Transcription de « ${r.file_name} » échouée, rien n’a été enregistré : ${text}`, { recordingId: r.id, cause }),
+      );
       throw e;
     }
+    engineMs = Date.now() - engineStart;
+    produced = { text: out.result.text, passages: out.result.segments.length };
     // Envoi arrêté avant la réception (retrait, refus, audio supprimé par la conservation) : résultat non conservé,
     // tracé avec sa cause (M2R1-M-2, M2R2-M-2, décision M2R3-M-4).
     const audioDeletedAt = this.row(r.id).audio_deleted_at;
@@ -1245,9 +1265,85 @@ export class RecordingService {
       this.record(r.project_id, RECORDING_TRANSCRIPT_ENTITY, id, 'created', `Transcription v${version} de « ${r.file_name} » (réunion « ${title} ») par ${out.configLabel} : ${out.result.text.length} caractères`, { recordingId: r.id });
     });
     return this.transcript(id);
+    } catch (e) {
+      failure = e;
+      throw e;
     } finally {
       // Fichier de travail du moteur embarqué : toujours effacé (succès, refus, panne), jamais laissé dans l'espace.
       if (wavPath) rmSync(wavPath, { force: true });
+      const failed = failure !== null;
+      const kind = failed ? ((failure as { code?: string; details?: { kind?: unknown } }).code === 'CANCELLED' ? 'cancelled' : (failure as { details?: { kind?: unknown } }).details?.kind) : null;
+      this.recordMeasure({
+        at: this.s.now(),
+        engine: embedded ? 'poste' : 'service',
+        audioSeconds,
+        decodeMs: p.decodeMs ?? null,
+        engineMs: embedded ? engineMs : null,
+        totalMs: Date.now() - startedAt,
+        passages: produced?.passages ?? null,
+        characters: produced?.text.length ?? null,
+        outcome: failed ? measureOutcome({ error: failure }) : measureOutcome({ text: produced?.text ?? '' }),
+        errorKind: typeof kind === 'string' ? kind : null,
+      });
+    }
+  }
+
+  /** Avancement de la transcription du poste en cours pour ce compte et cet enregistrement (`null` sinon). */
+  transcriptionProgress(p: { recordingId: string }): TranscriptionProgress | null {
+    return readTranscriptionRun(this.s.actor.id, p.recordingId);
+  }
+
+  /** Arrête le moteur du poste : rien n'est conservé ; la trace `cancelled` est écrite par la transcription interrompue. */
+  cancelTranscription(p: { recordingId: string }): { cancelled: boolean } {
+    return { cancelled: cancelTranscriptionRun(this.s.actor.id, p.recordingId) };
+  }
+
+  /**
+   * Fichiers de travail du moteur laissés par un arrêt brutal (la voix de la réunion ne doit pas rester sur le disque) :
+   * effacés à l'ouverture de l'espace, sauf pendant qu'une transcription du poste tourne. Les enregistrements ordinaires
+   * voisins ne sont pas touchés.
+   */
+  cleanEngineWorkDir(): void {
+    if (activeTranscriptionRun()) return;
+    const dir = join(this.s.info.directory, 'files', 'recordings', '.local-stt');
+    if (!existsSync(dir)) return;
+    for (const f of readdirSync(dir)) rmSync(join(dir, f), { recursive: true, force: true });
+  }
+
+  /* --------------------------------------------------------------------------------- Mode de mesure */
+
+  private measureState(): { enabled: boolean; rows: TranscriptionMeasure[] } {
+    const v = this.setting<{ enabled?: boolean; rows?: TranscriptionMeasure[] }>('transcription_measures')?.value;
+    return { enabled: v?.enabled === true, rows: Array.isArray(v?.rows) ? v!.rows!.slice(-MEASURE_MAX_ROWS) : [] };
+  }
+
+  /** Mode de mesure : réglage et lignes (désactivé et vide par défaut) ; description du poste comme la trousse de mesure de M. */
+  measures(): TranscriptionMeasures {
+    const st = this.measureState();
+    return { enabled: st.enabled, rows: st.rows, medianRatio: medianRatio(st.rows), station: { system: `${platform()} ${release()}`, cores: cpus().length, memoryMb: Math.round(totalmem() / 1024 / 1024) } };
+  }
+
+  /** Active ou désactive la mesure (trace au Journal), ou efface les lignes ; désactiver garde les lignes. */
+  setMeasure(p: { enabled?: boolean | undefined; clear?: true | undefined }): TranscriptionMeasures {
+    if (p.enabled === undefined && !p.clear) throw new PosError('VALIDATION', 'Choisissez d’activer ou de désactiver la mesure, ou d’effacer les mesures.');
+    const st = this.measureState();
+    this.s.tx(() => {
+      const enabled = p.enabled ?? st.enabled;
+      this.putSetting('transcription_measures', { enabled, rows: p.clear ? [] : st.rows });
+      const what = [p.enabled === undefined ? null : p.enabled ? 'mode de mesure activé' : 'mode de mesure désactivé', p.clear ? 'mesures effacées' : null].filter(Boolean).join(' ; ');
+      this.record(null, RECORDING_CONSENT_ENTITY, 'measure', 'measure_set', `Mesure de la transcription : ${what}`);
+    });
+    return this.measures();
+  }
+
+  /** Une ligne par transcription quand la mesure est activée ; une erreur d'écriture ne gêne jamais la transcription. */
+  private recordMeasure(input: MeasureInput): void {
+    try {
+      const st = this.measureState();
+      if (!st.enabled) return;
+      this.s.tx(() => this.putSetting('transcription_measures', { enabled: true, rows: appendMeasure(st.rows, buildMeasure(input)) }));
+    } catch {
+      /* la mesure est facultative : aucune erreur ne remonte */
     }
   }
 
@@ -1277,7 +1373,7 @@ export class RecordingService {
     const refused = () =>
       new PosError(
         'VALIDATION',
-        'Aucun accord d’envoi valable pour cet enregistrement et ce moteur (accord absent, déjà utilisé, expiré ou émis par un autre compte) : rien n’est envoyé. L’envoi se demande depuis la section « Enregistrements », après l’aperçu et votre accord.',
+        'Aucun accord d’envoi valable pour cet enregistrement et ce moteur (accord absent, déjà utilisé, expiré ou émis par un autre compte) : rien n’est envoyé. L’envoi se demande depuis la rubrique « Enregistrements » ou l’écran de la réunion, après l’aperçu et votre accord.',
         { cause: 'accord d’envoi non valable' },
       );
     const tokenSha = tokenHash(p.consentToken, this.s.actor.id);
@@ -1521,3 +1617,8 @@ export function resolveRecordingSharesAccessTarget(params: unknown, session: Wor
   }
   return undefined;
 }
+import { activeTranscriptionRun, cancelTranscriptionRun, readTranscriptionRun } from '../../util/transcription-run';
+import type { TranscriptionMeasure, TranscriptionMeasures, TranscriptionProgress } from '../../../core/contracts/api/recordings';
+import { MEASURE_MAX_ROWS, appendMeasure, buildMeasure, measureOutcome, medianRatio, type MeasureInput } from '../../../core/recordings/transcription-measure';
+import { cpus, platform, release, totalmem } from 'node:os';
+import { NOTICE_FIELD_LABELS, noticePlaceholders } from '../../../core/recordings/notice-default';

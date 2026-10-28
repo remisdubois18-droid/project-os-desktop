@@ -1,0 +1,133 @@
+/**
+ * Panneau « Transcription » de l'écran de la réunion (C2, UC-31) : un seul endroit pour prévenir les participants,
+ * enregistrer ou importer un son, transcrire (avancement, annulation) et lire le résultat. Il prend la place de l'ancien
+ * panneau « Enregistrement » (même clé `recordings`) dont il garde la capture du micro (variante intégrée).
+ * Ouvrir l'écran est une lecture : aucune écriture, aucun refus de droit inscrit au Journal (`reads.ts`, `permissionFor`).
+ */
+import { useState } from 'react';
+import { RECORDING_AUDIO_TYPES, RECORDING_MAX_BYTES } from '../../../core/contracts/api/recordings';
+import { DEFAULT_NOTICE } from '../../../core/recordings/notice-default';
+import { call, toApiError, type ApiError } from '../../api/client';
+import { useQuery } from '../../api/hooks';
+import { callIfAllowed, permissionFor } from '../../components/permissions';
+import { Button, ErrorBanner, Spinner } from '../../components/ui';
+import type { MeetingPanelContext } from '../types';
+import { EngineStatusView } from './EngineStatus';
+import { MeasurePanel } from './MeasurePanel';
+import { MeetingRecordingPanel } from './MeetingRecordingPanel';
+import { NoticeStepView } from './NoticeStep';
+import { NoticeForm, RecordingCard } from './RecordingsPage';
+import { meetingRecordingRead } from './reads';
+import type { Access } from './TranscribeStep';
+import { engineView } from './transcription-model';
+
+const EXTENSIONS = Object.keys(RECORDING_AUDIO_TYPES);
+
+export function TranscriptionPanel({ ctx }: { ctx: MeetingPanelContext }) {
+  const { meetingId } = ctx;
+  const projectId = ctx.project.project.id;
+  const state = useQuery(() => meetingRecordingRead(meetingId, projectId), [meetingId], (n) => n.some((x) => x.entityKind.startsWith('recording')));
+  // Lecture seule, sans refus inscrit : `callIfAllowed` s'abstient quand le droit n'est pas acquis (`null` : état illisible pour ce compte).
+  const engineQ = useQuery(() => callIfAllowed('providers.localEngine', {}), [], (n) => n.some((x) => x.entityKind.startsWith('provider')));
+  const rightsQ = useQuery(async () => ({
+    prepare: (await permissionFor('providers.create')) === 'yes' && (await permissionFor('providers.enable')) === 'yes',
+    notice: (await permissionFor('recordings.setNotice')) === 'yes',
+    write: (await permissionFor('recordings.transcribe', projectId)) !== 'no',
+  }), [projectId]);
+  const [informed, setInformed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<ApiError | null>(null);
+  const act = async (fn: () => Promise<void>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await fn();
+    } catch (e) {
+      setError(toApiError(e));
+    } finally {
+      setBusy(false);
+      state.reload();
+    }
+  };
+
+  if (state.data === null)
+    return (
+      <section className="card" aria-label="Transcription de la réunion" data-unreadable="recordings">
+        <p className="muted small">Votre compte ne peut pas lire l’enregistrement ni l’accord d’enregistrement de cette réunion.</p>
+      </section>
+    );
+  if (!state.data) return state.error ? <ErrorBanner error={state.error} /> : <Spinner />;
+  const s = state.data;
+  const projectClosed = ctx.project.project.status !== 'active';
+  const access: Access = projectClosed ? 'project_closed' : !ctx.editable ? 'meeting_cancelled' : 'ok';
+  const rights = rightsQ.data ?? { prepare: false, notice: false, write: true };
+  const consentInForce = !!s.recordingConsent;
+  /** Case d'information cochée et notice enregistrée : le premier geste donne l'accord. */
+  const ready = consentInForce || (!!s.notice && informed);
+  // L'accord se donne au premier geste ; la case est remise à faux après la décision (MC83-M-3).
+  const ensureConsent = async () => {
+    if (consentInForce) return;
+    await call('recordings.recordConsent', { meetingId, decision: 'granted', participantsInformed: true });
+    setInformed(false);
+  };
+  const importAudio = () =>
+    act(async () => {
+      const path = await call('shell.chooseFile', { title: 'Choisir un fichier audio', filters: [{ name: 'Audio', extensions: EXTENSIONS.map((x) => x.slice(1)) }] });
+      if (!path) return;
+      await ensureConsent();
+      await call('recordings.importAudio', { meetingId, sourcePath: path });
+    });
+  const captureSeconds = (recId: string) => s.captures.find((c) => c.recordingId === recId)?.seconds ?? null;
+  const canImport = ready && ctx.editable && !projectClosed && !busy;
+
+  return (
+    <section className="card transcription-panel" aria-label="Transcription de la réunion" data-recording-panel={meetingId}>
+      <h3>Transcription</h3>
+      <ErrorBanner error={error} />
+      {access === 'project_closed' && (
+        <p className="small muted" data-readonly="project-closed">
+          Projet clôturé : lecture seule.
+        </p>
+      )}
+      {access === 'meeting_cancelled' && (
+        <p className="small muted" data-readonly="meeting-cancelled">
+          Réunion annulée : lecture seule.
+        </p>
+      )}
+      {engineQ.data !== undefined && <EngineStatusView view={engineView(engineQ.data, rights.prepare)} />}
+      <NoticeStepView
+        notice={s.notice}
+        consentInForce={consentInForce}
+        informed={informed}
+        canSetNotice={rights.notice}
+        onInformed={setInformed}
+        form={<NoticeForm key="draft" notice={null} draft={DEFAULT_NOTICE} onSaved={() => state.reload()} />}
+      />
+      <div className="transcription-source" data-step="source">
+        <h4>Source du son</h4>
+        <MeetingRecordingPanel ctx={ctx} integrated={{ ready, ensureConsent, onChanged: () => state.reload() }} />
+        <div className="recordings-actions">
+          <Button disabled={!canImport} onClick={importAudio}>
+            Importer un fichier audio…
+          </Button>
+          <span className="small muted">
+            {Math.round(RECORDING_MAX_BYTES / 1024 / 1024)} Mo au plus ({EXTENSIONS.join(', ')}). Le fichier reste sur ce poste.
+          </span>
+        </div>
+      </div>
+      <div className="transcription-list" data-step="recordings">
+        <h4>Enregistrements de la réunion</h4>
+        {s.recordings.length === 0 ? (
+          <p className="small muted">Aucun enregistrement pour l’instant : enregistrez avec le micro ou importez un fichier.</p>
+        ) : (
+          <ul className="recordings-list">
+            {s.recordings.map((r) => (
+              <RecordingCard key={r.id} rec={r} onChanged={() => state.reload()} compact access={access} canWrite={rights.write} captureSeconds={captureSeconds(r.id)} />
+            ))}
+          </ul>
+        )}
+      </div>
+      <MeasurePanel projectId={projectId} />
+    </section>
+  );
+}

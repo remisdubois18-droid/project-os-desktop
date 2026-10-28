@@ -1,0 +1,38 @@
+/**
+ * Avancement affiché d'une transcription du poste (C2) : fonctions pures, essayées sans écran.
+ */
+import type { TranscriptionProgress } from '../../../core/contracts/api/recordings';
+import { formatDuration } from '../../../core/recordings/transcription-plan';
+import { PHASE_LABELS } from './transcription-text';
+
+/** « il reste environ … » n'est montré qu'après 5 % et 30 s de travail (avant, l'estimation serait trompeuse). */
+export const REMAINING_MIN_PERCENT = 5;
+export const REMAINING_MIN_SECONDS = 30;
+
+/** Temps écoulé écrit : « 45 s », « 3 min 05 s », « 1 h 02 min ». */
+export function formatElapsed(seconds: number): string {
+  const s = Math.max(0, Math.floor(Number.isFinite(seconds) ? seconds : 0));
+  if (s < 60) return `${s} s`;
+  const m = Math.floor(s / 60);
+  if (m < 60) return `${m} min ${String(s % 60).padStart(2, '0')} s`;
+  return `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min`;
+}
+
+export interface ProgressView {
+  /** Entier de 0 à 100. */
+  percent: number;
+  phase: TranscriptionProgress['phase'];
+  phaseLabel: string;
+  elapsed: string;
+  remaining: string | null;
+}
+
+export function progressView(p: TranscriptionProgress): ProgressView {
+  const percent = Math.min(100, Math.max(0, Math.round(Number.isFinite(p.percent) ? p.percent : 0)));
+  let remaining: string | null = null;
+  if (p.phase === 'transcribing' && percent >= REMAINING_MIN_PERCENT && p.elapsedSeconds >= REMAINING_MIN_SECONDS && percent < 100) {
+    const left = (p.elapsedSeconds * (100 - percent)) / percent;
+    remaining = left < 60 ? 'Il reste moins d’une minute.' : `Il reste environ ${formatDuration(left)}.`;
+  }
+  return { percent, phase: p.phase, phaseLabel: PHASE_LABELS[p.phase], elapsed: `Temps écoulé : ${formatElapsed(p.elapsedSeconds)}`, remaining };
+}
