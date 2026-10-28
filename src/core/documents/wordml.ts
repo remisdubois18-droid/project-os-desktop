@@ -30,7 +30,16 @@ import {
 /* ------------------------------------------------------------------ Emplacements */
 
 export const PLACEHOLDER_RE = /\{\{([^{}\u0000]*)\}\}/g;
-export const SLOT_NAME_RE = /^[A-Za-z][A-Za-z0-9_]*$/;
+/**
+ * Grammaire d'un nom d'emplacement (B2) : une lettre (accentuée ou non, de tout alphabet), puis lettres, signes combinants,
+ * chiffres ou « _ ». Écrite une seule fois ici : `parsePlaceholder`, `parseTag` et la liste des classeurs ODF la reprennent ;
+ * le contrat (`slotName`, `contracts/api/documents.ts`) en garde une copie identique, comparée par un essai. Le nom est
+ * ramené à la forme NFC (voir `parsePlaceholder`) ; espaces, tirets, ponctuation et signes invisibles restent refusés.
+ */
+export const SLOT_NAME_PATTERN = String.raw`\p{L}[\p{L}\p{M}\p{Nd}_]*`;
+export const SLOT_NAME_RE = new RegExp(`^${SLOT_NAME_PATTERN}$`, 'u');
+/** Fin de la phrase « attendu : … » d'un emplacement mal formé. */
+export const SLOT_NAME_PHRASE = 'lettres (accentuées ou non), chiffres et « _ »';
 export const TAG_PREFIX = 'pos:';
 
 export interface PlaceholderName {
@@ -38,9 +47,12 @@ export interface PlaceholderName {
   column: string | null;
 }
 
-/** Analyse le contenu d'un `{{…}}` ; `null` si mal formé. */
+/**
+ * Analyse le contenu d'un `{{…}}` ; `null` si mal formé. Le nom est rendu en forme NFC : « é » combiné et « é »
+ * précomposé sont un seul emplacement ; casse et accents, eux, ne fusionnent jamais deux emplacements.
+ */
 export function parsePlaceholder(inner: string): PlaceholderName | null {
-  const parts = inner.trim().split('.');
+  const parts = inner.trim().normalize('NFC').split('.');
   if (parts.length > 2 || !parts.every((p) => SLOT_NAME_RE.test(p))) return null;
   return { slot: parts[0]!, column: parts[1] ?? null };
 }
@@ -377,7 +389,7 @@ export function inspectPart(doc: XmlDocument, into?: PartInspection): PartInspec
 export function summarizeInspection(acc: PartInspection): { slots: SlotUsage[]; problems: TemplateProblem[] } {
   const slots: SlotUsage[] = [];
   const problems: TemplateProblem[] = acc.malformed.map((m) => ({
-    message: `Emplacement mal formé : « {{${m}}} » (attendu : {{nom}} ou {{liste.colonne}}, lettres, chiffres et « _ »).`,
+    message: `Emplacement mal formé : « {{${m}}} » (attendu : {{nom}} ou {{liste.colonne}}, ${SLOT_NAME_PHRASE}).`,
   }));
   for (const u of acc.unsupported ?? []) {
     problems.push({
@@ -584,15 +596,20 @@ export function emptyListTag(slot: string): string {
 
 export type ParsedTag = { kind: 'scalar'; slot: string } | { kind: 'cell'; slot: string; rowKey: string; column: string } | { kind: 'empty'; slot: string };
 
+const TAG_SCALAR_RE = new RegExp(`^(${SLOT_NAME_PATTERN})$`, 'u');
+const TAG_EMPTY_RE = new RegExp(`^(${SLOT_NAME_PATTERN})\\[\\]$`, 'u');
+const TAG_CELL_RE = new RegExp(`^(${SLOT_NAME_PATTERN})\\[([^\\]]+)\\]\\.(${SLOT_NAME_PATTERN})$`, 'u');
+
+/** Relit une étiquette `pos:…` ; les noms sont ramenés à la forme NFC avant d'être comparés aux emplacements. */
 export function parseTag(tag: string): ParsedTag | null {
   if (!tag.startsWith(TAG_PREFIX)) return null;
   const body = tag.slice(TAG_PREFIX.length);
-  let m = /^([A-Za-z][A-Za-z0-9_]*)$/.exec(body);
-  if (m) return { kind: 'scalar', slot: m[1]! };
-  m = /^([A-Za-z][A-Za-z0-9_]*)\[\]$/.exec(body);
-  if (m) return { kind: 'empty', slot: m[1]! };
-  m = /^([A-Za-z][A-Za-z0-9_]*)\[([^\]]+)\]\.([A-Za-z][A-Za-z0-9_]*)$/.exec(body);
-  if (m) return { kind: 'cell', slot: m[1]!, rowKey: m[2]!, column: m[3]! };
+  let m = TAG_SCALAR_RE.exec(body);
+  if (m) return { kind: 'scalar', slot: m[1]!.normalize('NFC') };
+  m = TAG_EMPTY_RE.exec(body);
+  if (m) return { kind: 'empty', slot: m[1]!.normalize('NFC') };
+  m = TAG_CELL_RE.exec(body);
+  if (m) return { kind: 'cell', slot: m[1]!.normalize('NFC'), rowKey: m[2]!, column: m[3]!.normalize('NFC') };
   return null;
 }
 

@@ -10,6 +10,7 @@ import { compareSemver } from '../../../core/domain/semver';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { FormField } from '../../components/ui';
+import { MOTS } from './mots-modeles';
 
 /** Version de référence de chaque méthode : dernière en service, sinon dernière retirée (dépréciée). */
 export function useReferenceMethods() {
@@ -66,9 +67,9 @@ export function AssociationFields({
   const docTypes = def ? typesWithTrait(def, 'document') : [];
   return (
     <>
-      <FormField label="Méthode" htmlFor={`${idPrefix}-method`} hint={allowNone ? 'Facultatif : le modèle est conservé sans association et pourra être associé plus tard.' : undefined}>
+      <FormField label="Méthode" htmlFor={`${idPrefix}-method`} hint={allowNone ? MOTS.methodeFacultative : undefined}>
         <select id={`${idPrefix}-method`} value={value?.methodKey ?? ''} onChange={(e) => onChange(e.target.value ? { methodKey: e.target.value, typeKey: '' } : null)}>
-          {allowNone && <option value="">— Aucune (associer plus tard) —</option>}
+          {allowNone && <option value="">{MOTS.methodeAucune}</option>}
           {!allowNone && !value && <option value="">— Choisir —</option>}
           {(methods.data ?? []).map((m) => (
             <option key={m.key} value={m.key}>
@@ -91,7 +92,7 @@ export function AssociationFields({
       )}
       {value && def && docTypes.length === 0 && (
         <div className="banner banner-warning" role="status">
-          Cette méthode n’a aucun type de document (trait « document ») : ajoutez-en un dans le Studio, ou gardez le modèle sans association.
+          {MOTS.aucunTypeDocument}
         </div>
       )}
     </>

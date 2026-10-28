@@ -1,0 +1,76 @@
+/**
+ * Les mots simples des écrans des modèles de documents et de la génération (B2, étape 6). Un seul fichier : un changement de mot
+ * est une ligne ici, décrite dans `docs/ergonomie/GLOSSAIRE_MODELES.md` (statut « proposé », `GLOSSAIRE.md` n'est pas touché).
+ * Les extraits que le contrôle du guide épingle (`docs/guide/verifier-guide.mjs`) restent écrits tels quels dans
+ * `TemplatesPage.tsx` et `TemplateView.tsx`. Les messages du service, du compte rendu de génération et du journal gardent
+ * l'ancien vocabulaire (limite écrite à la fiche). La table des mots remplacés est dans le glossaire (et dans l'essai
+ * `b2-mots-modeles`) : ce fichier ne les contient plus.
+ */
+import { plural } from '../../components/text';
+
+export const MOTS = {
+  /** Champs d'un modèle : titre de l'éditeur de liens, enregistrement, détection. */
+  champsATitre: (version: number) => `Champs à remplir (version ${version})`,
+  liensEnregistres: 'Liens enregistrés',
+  enregistrerLiens: 'Enregistrer les liens',
+  liensFiges: 'Version publiée : ses liens sont figés. Importez une nouvelle version pour les modifier.',
+  aucunChamp: 'Aucun champ à remplir détecté dans ce fichier. Ajoutez par exemple {{objectif}} dans le document (Word ou LibreOffice).',
+  champsDetectes: (n: number) => plural(n, 'champ à remplir détecté', 'champs à remplir détectés'),
+  champsListe: 'Champs à remplir',
+  placerChamps: 'Placez des champs à remplir {{nom}} dans le texte, et {{liste.colonne}} dans une ligne de tableau à répéter. Le fichier est copié dans l’espace ; l’original n’est jamais modifié.',
+  problemesSyntaxe: (n: number) => `${plural(n, 'problème de syntaxe signalé', 'problèmes de syntaxe signalés')} après import.`,
+  importe: (name: string, n: number) => `Modèle importé : ${name} (${plural(n, 'champ à remplir détecté', 'champs à remplir détectés')})`,
+  nouvelleVersionIndice: 'Les liens des champs conservés sont repris.',
+  corrigerLiens: 'et corrigez les liens avant de migrer les projets.',
+
+  /** Méthode du modèle (ex-rattachement, association). */
+  sansMethode: 'Sans méthode',
+  choisirMethode: 'Choisir la méthode',
+  retirerMethode: 'Retirer la méthode',
+  methodeRetiree: 'Méthode retirée (modèle conservé)',
+  methodeChoisie: 'Méthode choisie',
+  memeMethode: 'Même méthode (les liens sont repris)',
+  sansMethodeAChoisir: 'Sans méthode (à choisir plus tard)',
+  methodeDeLaCopie: 'Méthode de la copie',
+  titrePanneauMethode: 'Méthode du modèle',
+  panneauMethode:
+    'Ce modèle n’a pas de méthode : il est conservé tel quel. Choisissez-la quand vous le décidez pour relier ses champs à remplir aux données, le publier et générer des documents.',
+  avecMethode: 'Avec une méthode',
+  publicationApresMethode: 'Publication possible après le choix d’une méthode.',
+  modeleBibliotheque:
+    'Modèle de la bibliothèque générique de l’espace : sans méthode, métadonnées identifiantes retirées. Ce retrait ne rend pas le modèle anonyme : relisez son contenu visible (texte, noms, logos, images) avant de le partager. Copiez-le pour l’adapter et lui choisir une méthode.',
+  importPrive: 'privé (à adapter, à relier à une méthode maintenant ou plus tard)',
+  importBibliotheque: 'Bibliothèque générique de l’espace (sans méthode, métadonnées identifiantes retirées de la copie)',
+  ajoutCopie: (name: string) => `Modèle ajouté à l’espace : ${name} (copie modifiable, sans méthode)`,
+  fournis:
+    'Exemples livrés avec l’application, anonymes et sans appartenance : aucun nom, logo, coordonnée ni auteur, des champs à remplir neutres. Ajoutez-en une copie à votre espace pour l’adapter et lui choisir ensuite, si vous le souhaitez, une méthode.',
+  methodeFacultative: 'Facultatif : le modèle est conservé sans méthode et pourra en recevoir une plus tard.',
+  methodeAucune: '— Aucune (choisir plus tard) —',
+  aucunTypeDocument: 'Cette méthode n’a aucun type de document (usage « document ») : ajoutez-en un dans Méthodes, ou gardez le modèle sans méthode.',
+
+  /** Validation d'une version : la méthode par son nom, jamais par sa clé. */
+  toutLie: (methodName: string, methodVersion: string) => `Tous les champs sont reliés à des données de la méthode « ${methodName} » (version ${methodVersion}).`,
+  problemesBloquants: (n: number, methodName: string, methodVersion: string) =>
+    `${plural(n, 'problème bloquant', 'problèmes bloquants')} avec la méthode « ${methodName} » (version ${methodVersion}).`,
+  publierExplication: 'Publier rend cette version utilisable pour générer des documents ; ses liens avec les données ne changent plus.',
+
+  /** Aperçu. */
+  donneesExemple: 'Données d’exemple',
+  valeursAbsentes: (n: number) => plural(n, 'valeur absente signalée', 'valeurs absentes signalées'),
+
+  /** Génération. */
+  autresInformations: 'Autres informations (facultatif)',
+  champObligatoire: 'Ce champ est obligatoire.',
+  generationAide: 'Les valeurs proviennent des données du projet selon les liens du modèle.',
+  aucunModele: 'Aucun modèle publié pour la méthode de ce projet. Importez et publiez un modèle dans « Modèles de documents », ou essayez le modèle d’exemple proposé dans l’onglet Documents.',
+  resumeRefus: (n: number, labels: string[]) => `${plural(n, 'champ est', 'champs sont')} à corriger : ${labels.join(', ')}.`,
+
+  /** Panneau des champs et fichier d'un modèle. */
+  reglerDansMethodes: 'Régler ces champs dans Méthodes',
+  choisirPourVoir: 'Choisissez la méthode pour voir les champs à remplir et leur contrôle.',
+  champsDuDocument: 'Champs du document',
+  rienEnregistre: 'Rien n’est enregistré tant que vous ne cliquez pas sur « Enregistrer les liens ».',
+  fichierRemplace: (n: number) => `Fichier remplacé : ${n === 0 ? 'aucun lien repris' : plural(n, 'lien repris', 'liens repris')}`,
+  recreeSansRien: 'rien n’a changé',
+  deuxModeles: 'les deux modèles existent maintenant, rien n’est perdu. Supprimez celui dont vous n’avez plus besoin.',
+} as const;
