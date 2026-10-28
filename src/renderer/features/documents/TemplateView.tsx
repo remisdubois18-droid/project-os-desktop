@@ -8,6 +8,7 @@ import { Badge, Button, ErrorBanner, FormField, Modal, Spinner, formatDateTime }
 import { AssociationFields, type Association } from './AssociationFields';
 import { ContentReviewDetails } from '../projects/content-review';
 import { acknowledgeMacros, concernsDocuments, CONTENT_REVIEW_WARNING, TEMPLATE_FILTERS, FILTER_LABELS, formatSize, macroAcknowledged, useRunner } from './common';
+import { DraftConsultNote, DraftCorrectionAdvice, RecoverFileButton, RenameTemplate, ReplaceDraftFile } from './TemplateFileActions';
 import { ConnectionNote, DiffusionNotice, SharedBadge, templateNeedsMacroWarning } from './TemplateSharing';
 
 const NONE = '';
@@ -389,7 +390,8 @@ export function TemplateView({ templateId, onCopied }: { templateId: string; onC
   // D-SD-6 A : version à macros ajoutée par un autre membre de l'équipe, ouverte après un avertissement la première fois sur ce poste.
   const access = useQuery(() => call('access.status'), [], () => false);
   const [macroAsk, setMacroAsk] = useState<TemplateVersion | null>(null);
-  const { run, error, busy } = useRunner();
+  const runner = useRunner();
+  const { run, error, busy } = runner;
   const version = t?.versions.find((v) => v.id === versionId) ?? t?.versions[t.versions.length - 1];
   const catalog = useQuery(
     () => (t?.methodKey && t.typeKey ? call('documents.sources', { methodKey: t.methodKey, typeKey: t.typeKey }) : Promise.resolve(null)),
@@ -450,6 +452,7 @@ export function TemplateView({ templateId, onCopied }: { templateId: string; onC
         </div>
         <div className="documents-actions">
           <Button onClick={() => setCopying(true)}>Copier…</Button>
+          <RenameTemplate t={t} runner={runner} />
           {t.methodKey && t.publishedVersion === null && t.draftVersion !== null && (
             <Button onClick={() => void run(() => call('documents.dissociateTemplate', { templateId: t.id }), 'Rattachement retiré (modèle conservé)')}>Dissocier</Button>
           )}
@@ -521,12 +524,14 @@ export function TemplateView({ templateId, onCopied }: { templateId: string; onC
                   </Button>{' '}
                   <Button size="sm" onClick={() => void consult(tv)} aria-label={`Consulter le fichier de la version ${tv.version}`}>
                     Consulter
-                  </Button>
+                  </Button>{' '}
+                  <RecoverFileButton version={tv} runner={runner} />
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
+        {t.versions.some((tv) => tv.status === 'draft') && <DraftConsultNote />}
         {!t.archived && t.draftVersion === null && <ConnectionNote shared={t.shared} />}
         {!t.archived && t.draftVersion === null && <DiffusionNotice shared={!!t.shared} keepsIdentifying={false} identifying={[]} />}
         {!t.archived && t.draftVersion === null && (
@@ -630,12 +635,16 @@ export function TemplateView({ templateId, onCopied }: { templateId: string; onC
                 Abandonner le brouillon
               </Button>
             ) : (
-              <Button variant="ghost" disabled={busy} onClick={() => setConfirmDelete(true)}>
-                Supprimer ce modèle…
-              </Button>
+              <>
+                <ReplaceDraftFile t={t} draft={version} runner={runner} onReplaced={(id) => onCopied?.(id)} />
+                <Button variant="ghost" disabled={busy} onClick={() => setConfirmDelete(true)}>
+                  Supprimer ce modèle…
+                </Button>
+              </>
             )}
           </div>
         )}
+        {editable && t.versions.length > 1 && <DraftCorrectionAdvice version={version.version} />}
       </section>
 
       <PreviewPanel version={version} associated={!!t.methodKey} />

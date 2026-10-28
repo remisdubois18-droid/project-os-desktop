@@ -3,6 +3,7 @@
  * avec les mêmes valeurs, la même référence et un fichier identique à l'octet. Montage commun `doc-versions-montage.ts`
  * (importé en lecture). Statut maximal de la preuve : « intégré (Linux), postes simulés ».
  */
+import { existsSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -11,10 +12,12 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-server/authority';
 import { createSyncServer } from '../../src/backend/sync-server/server';
 import { API_PARAM_SCHEMAS } from '../../src/core/contracts/api';
+import { replaceDraft } from '../../src/renderer/features/documents/replace-draft';
+import { writeDocx } from '../fixtures/documents/docx-builder';
 import { ACCENT_BINDINGS, ACCENT_FORMATS, writeAccentTemplate } from '../fixtures/modeles-champs/accents';
 import { CHAMPS_BINDINGS, champsMethod, NOTE_METHOD_KEY, writeChampsDocx } from '../fixtures/modeles-champs/method';
 import { testEnv } from '../helpers/backend';
-import { app, banc, BOOT, bytesOf, identical, nettoyer, rows, settle, sync, versionsOf } from './doc-versions-montage';
+import { app, banc, BOOT, bytesOf, dirOf, identical, nettoyer, rows, settle, sync, versionsOf } from './doc-versions-montage';
 
 afterEach(nettoyer);
 
@@ -156,5 +159,44 @@ describe('B2 étape 2 — noms accentués sur deux postes', () => {
     await settle(a);
     await sync(b);
     expect(rows(b, `SELECT id FROM items WHERE title = 'Après les refus'`)).toHaveLength(1);
+  });
+});
+
+/* ------------------------------------------------------------------ Étape 5 : le fichier d'un modèle */
+
+describe('B2 étape 5 — corriger un brouillon et renommer, sur deux postes', () => {
+  it('A remplace le brouillon v1 : B n’a qu’un modèle de ce nom, au nouveau contenu, avec les liens repris ; l’ancien a disparu de B, fichier compris', async () => {
+    const { a, b, p } = await montageChamps();
+    const t = await a.call('documents.importTemplate', { sourcePath: writeChampsDocx(join(banc.env.root, 'Brouillon.docx')), name: 'Brouillon à corriger', description: 'v1', methodKey: NOTE_METHOD_KEY, typeKey: 'note' });
+    await a.call('documents.setBindings', { versionId: t.versions[0]!.id, bindings: CHAMPS_BINDINGS });
+    await settle(a, b);
+    const old = (await a.call('documents.getTemplate', { templateId: t.id })).versions[0]!;
+    expect(rows(b, 'SELECT id FROM document_templates WHERE id = ?', t.id)).toHaveLength(1);
+    expect(existsSync(join(dirOf(b), ...old.relativePath.split('/')))).toBe(true);
+
+    const fixed = writeDocx(join(banc.env.root, 'Corrigé.docx'), '<w:p><w:r><w:t>{{projet}} {{nature}} {{nouveau}}</w:t></w:r></w:p>', 'x');
+    const call = ((m: string, params: unknown) => a.call(m as never, params as never)) as never;
+    const r = await replaceDraft(call, { template: { ...t, scope: 'private' }, draft: old, sourcePath: fixed, acceptActiveContent: false });
+    expect(r).toMatchObject({ ok: true });
+    await settle(a, b);
+
+    const named = rows<{ id: string; description: string }>(b, `SELECT id, description FROM document_templates WHERE name = 'Brouillon à corriger'`);
+    expect(named).toHaveLength(1);
+    expect(named[0]!.id).not.toBe(t.id);
+    expect(named[0]!.description).toBe('v1');
+    const fresh = rows<{ bindings: string; relative_path: string; sha256: string }>(b, 'SELECT bindings, relative_path, sha256 FROM document_template_versions WHERE template_id = ?', named[0]!.id);
+    expect(JSON.parse(fresh[0]!.bindings).map((x: { slot: string }) => x.slot).sort()).toEqual(['nature', 'projet']);
+    expect(bytesOf(b, fresh[0]!.relative_path)).toEqual(bytesOf(a, fresh[0]!.relative_path));
+    expect(rows(b, 'SELECT id FROM document_templates WHERE id = ?', t.id)).toHaveLength(0);
+    expect(rows(b, 'SELECT id FROM document_template_versions WHERE id = ?', old.id)).toHaveLength(0);
+    expect(existsSync(join(dirOf(b), ...old.relativePath.split('/')))).toBe(false);
+    identical(p, a, b);
+  });
+
+  it('renommer sur A arrive sur B (écriture captée telle quelle)', async () => {
+    const { a, b, templateId } = await montageChamps();
+    await a.call('documents.updateTemplate', { templateId, name: 'Nom corrigé', description: 'Description corrigée' });
+    await settle(a, b);
+    expect(rows(b, 'SELECT name, description FROM document_templates WHERE id = ?', templateId)).toEqual([{ name: 'Nom corrigé', description: 'Description corrigée' }]);
   });
 });

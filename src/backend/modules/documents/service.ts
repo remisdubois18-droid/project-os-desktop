@@ -81,6 +81,7 @@ import { DOCUMENT_RECORD_LIMITS, documentsParams } from '../../../core/contracts
 import type { FileRef } from '../../../core/contracts/capture';
 import { CONTENT_MAX_BYTES } from '../../../core/sync/protocol';
 import { documentsFolderOf } from '../../workspace/integrity';
+import { keptBindings } from '../../../core/documents/auto-bindings';
 
 export const DOCUMENT_ENTITY = 'document';
 /**
@@ -1105,7 +1106,7 @@ export class DocumentService {
     // Copie d'un fichier déjà dans l'espace : son contenu actif éventuel a été accepté à son import (EC-31).
     const stored = this.storeTemplateFile(path, id, 1, { anonymize: p.anonymize || p.library, fileName: v.file_name, acceptActiveContent: true });
     // Correspondances reprises seulement pour le même rattachement (elles seront revalidées à la publication).
-    const bindings = sameTarget ? parseJson<Binding[]>(v.bindings, []).filter((b) => stored.inspection.slots.some((x) => x.slot === b.slot && x.kind === b.kind)) : [];
+    const bindings = sameTarget ? keptBindings(parseJson<Binding[]>(v.bindings, []), stored.inspection.slots) : [];
     const keep = target;
     this.writeNewTemplate(
       {
@@ -1172,7 +1173,7 @@ export class DocumentService {
     const stored = this.storeTemplateFile(p.sourcePath, t.id, next, { acceptActiveContent: p.acceptActiveContent });
     // Reprise des correspondances des emplacements conservés (même nom, même nature) : explicites, visibles.
     const previous = last ? parseJson<Binding[]>(last.bindings, []) : [];
-    const kept = previous.filter((b) => stored.inspection.slots.some((s) => s.slot === b.slot && s.kind === b.kind));
+    const kept = keptBindings(previous, stored.inspection.slots);
     const params = documentsParams['documents.recordTemplateVersion'].parse({ templateId: t.id, ...this.recordedTemplateVersion(versionId, next, stored, kept, p.note ?? null) });
     try {
       this.declareRecord('documents.recordTemplateVersion', params);
