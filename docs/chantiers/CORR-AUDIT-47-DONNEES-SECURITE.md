@@ -57,6 +57,7 @@ Une **relecture adversariale** de ton propre diff, une passe, avec ces questions
 ## Journal
 
 2026-10-28 — Fiche écrite par ORCH d'après le résultat de l'audit croisé `wf_5f63dea2-19e` (défauts confirmés par deux refuteurs).
+2026-10-28 — Point 1 (portefeuille) : `describeEvent` ne rend `data.summary` que si le compte lit la carte de l'événement (ou le projet entier pour un événement de projet), sinon le libellé neutre. Rouge constaté avant correction : « Pièce jointe ajoutée sur A-2 : salaires-direction.pdf » et « Étiquette « Confidentiel-RH » (Orange) créée » reçus par Tia ; réunion : « Point ajouté à l’ordre du jour : Licenciement SECRET-ORDRE ». Vert après : `sec-portfolio-activite` et `corr-audit-47-portefeuille`. Autre chemin du même service : `lastActivity.summary` est la seule sortie de `data.summary` (cartes de tableau de bord et alertes ne le lisent pas).
 
 ## Demandes au coordinateur
 
