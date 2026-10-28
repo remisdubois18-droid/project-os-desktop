@@ -22,6 +22,9 @@ export function elementTypeLabel(t: { value: string; label: string }): string {
 export const KIND_LABELS: Record<string, string> = {
   workspace: 'Espace',
   method: 'Méthode',
+  // Colonnes du tableau (D1B) et étiquettes (D2a) : sans ces entrées le mot brut s'écrirait devant chaque événement.
+  board: 'Tableau',
+  label: 'Étiquette',
   project: 'Projet',
   item: 'Objet',
   link: 'Lien',

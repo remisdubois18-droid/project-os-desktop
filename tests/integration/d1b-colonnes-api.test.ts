@@ -75,11 +75,12 @@ const eventsOf = async (app: BackendApp, projectId: string) => (await app.call('
 describe('board.get (a)', () => {
   it('tableau libre neuf : mode libre, aucune colonne, aucun placement', async () => {
     const { app, libre } = await setup();
-    expect(await get(app, libre.id)).toEqual({ projectId: libre.id, viewKey: VIEW, mode: 'free', columns: [], placements: [], display: [] });
+    // D2a : `board.get` rend aussi `limits` (vide quand aucune limite).
+    expect(await get(app, libre.id)).toEqual({ projectId: libre.id, viewKey: VIEW, mode: 'free', columns: [], placements: [], display: [], limits: [] });
   });
   it('tableau à étapes neuf : mode fixe, aucun réglage', async () => {
     const { app, fixe } = await setup();
-    expect(await get(app, fixe.id)).toEqual({ projectId: fixe.id, viewKey: VIEW, mode: 'fixed', columns: [], placements: [], display: [] });
+    expect(await get(app, fixe.id)).toEqual({ projectId: fixe.id, viewKey: VIEW, mode: 'fixed', columns: [], placements: [], display: [], limits: [] });
   });
   it('vue inconnue, vue qui n’est pas un tableau ou projet inconnu : NOT_FOUND', async () => {
     const { app, libre } = await setup();
