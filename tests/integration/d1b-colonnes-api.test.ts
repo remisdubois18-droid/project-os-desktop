@@ -471,7 +471,7 @@ describe('migration de méthode (j) — UC-14, non-régression', () => {
     expect((await get(app, fixe.id)).mode).toBe('free');
     const p1 = (await app.call('projects.get', { id: fixe.id })).project;
     const reverted = await app.call('projects.revertMigration', { id: fixe.id, rev: p1.rev, migrationId: migrated.migration.id });
-    expect([reverted.methodKey, reverted.methodVersion]).toEqual(['builtin.simple', '1.3.0']);
+    expect([reverted.methodKey, reverted.methodVersion]).toEqual([p0.methodKey, p0.methodVersion]); // la méthode d'avant la migration
     expect((await app.call('items.get', { id: f1.id })).state).toBe('en_cours'); // l'instantané de la migration rend l'étape
     const back = await get(app, fixe.id);
     expect(back.mode).toBe('fixed');

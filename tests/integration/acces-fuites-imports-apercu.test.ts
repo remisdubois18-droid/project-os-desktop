@@ -40,7 +40,7 @@ const group = (g: string): AccessPermission => ({ grant: { kind: 'group', group:
 const readType = (typeKey: string): AccessPermission => ({ grant: READ, scope: { kind: 'type', typeKey } });
 const readObject = (objectId: string): AccessPermission => ({ grant: READ, scope: { kind: 'object', objectId } });
 const profileOf = (app: BackendApp): Actor => (app as unknown as { profile: () => Actor }).profile();
-const TYPES = ['action', 'decision', 'reunion', 'risque'];
+const TYPES = ['action', 'decision', 'document', 'reunion', 'risque'];
 /** Ivo : importe (lecture et écriture du module), lit une seule action, écrit les actions (une écriture sans lecture
  * ne lui ouvre pas un objet : `items.get` refusé). */
 const IVO = (readId: string): AccessPermission[] => [
