@@ -54,9 +54,10 @@ describe('états des fournisseurs', () => {
     // automatisés du dépôt) » — la qualité en français reste à constater en recette ; moteur externe testé sur serveur simulé.
     const local = PROVIDER_CATALOG.find((p) => p.id === 'transcription-local')!;
     expect(isActivatable(local.status)).toBe(true);
-    expect(local.compatibility).toMatch(/sherpa-onnx embarqué/);
+    expect(local.compatibility).toMatch(/Moteur de transcription inclus/);
+    expect(local.compatibility).toMatch(/aucune donnée ne quitte le poste/);
     expect(local.compatibility).toMatch(/non faite/);
-    expect(local.label).toBe('Transcription locale (moteur sherpa-onnx embarqué)');
+    expect(local.label).toBe('Transcription sur ce poste (moteur inclus)');
     expect(PROVIDER_CATALOG.find((p) => p.id === 'transcription-external')).toMatchObject({ status: 'simulated', evidence: 'tests/integration/recordings.test.ts' });
   });
 });

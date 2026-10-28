@@ -144,7 +144,23 @@ export const recordingsParams = {
      * puis effacé. Refusé pour un moteur externe ; exigé pour un moteur embarqué.
      */
     decodedWav: z.instanceof(Uint8Array).optional(),
+    /** Durée de la préparation du son par l'écran (millisecondes) : sert au seul mode de mesure ; bornée, jamais le son. */
+    decodeMs: z.number().int().min(0).max(24 * 60 * 60 * 1000).optional(),
   }),
+  /**
+   * Avancement de la transcription du poste en cours **pour ce compte et cet enregistrement** (`null` si rien ne tourne
+   * ou si c'est celle d'un autre compte). « Toujours permise » : suit une opération déjà autorisée.
+   */
+  'recordings.transcriptionProgress': z.strictObject({ recordingId: idSchema }),
+  /**
+   * Annule la transcription du poste en cours : le moteur est arrêté, rien n'est conservé (`CANCELLED` à l'appel qui
+   * transcrivait). `FORBIDDEN` si la transcription en cours est celle d'un autre compte ou d'un autre enregistrement.
+   */
+  'recordings.cancelTranscription': z.strictObject({ recordingId: idSchema }),
+  /** Mode de mesure (facultatif, local, désactivé par défaut) : réglage et dernières lignes (nombres seulement). */
+  'recordings.measures': noParams,
+  /** Active ou désactive la mesure, ou efface les lignes (administration, comme `setNotice`). */
+  'recordings.setMeasure': z.strictObject({ enabled: z.boolean().optional(), clear: z.literal(true).optional() }),
   /**
    * Octets de l'audio d'un enregistrement (décodage pour le moteur embarqué, R-34) : lus après les mêmes contrôles
    * de dossier, de taille et d'empreinte que la remise au moteur ; aucun accord d'envoi requis — aucune donnée ne
@@ -421,6 +437,46 @@ export interface RedeemedSend extends TranscriptionRequest {
   sha256: string;
 }
 
+/** Avancement d'une transcription du poste (C2) : `percent` de 0 à 100, jamais en arrière. */
+export interface TranscriptionProgress {
+  recordingId: string;
+  phase: 'preparing' | 'loading' | 'detecting' | 'transcribing' | 'cancelling';
+  percent: number;
+  elapsedSeconds: number;
+  audioSeconds: number | null;
+  cancelRequested: boolean;
+}
+
+/** Issue d'une transcription dans le journal de mesure. */
+export type MeasureOutcome = 'ok' | 'vide' | 'annulée' | 'échec' | 'délai' | 'trop long';
+
+/** Une ligne du mode de mesure : des nombres et des mots d'une liste fermée, jamais de texte, de nom ni de chemin. */
+export interface TranscriptionMeasure {
+  /** Instant à la minute (AAAA-MM-JJTHH:MM). */
+  at: string;
+  engine: 'poste' | 'service';
+  audioSeconds: number | null;
+  decodeSeconds: number | null;
+  engineSeconds: number | null;
+  totalSeconds: number | null;
+  /** Durée de travail / durée du son (moteur du poste seulement). */
+  ratio: number | null;
+  passages: number | null;
+  characters: number | null;
+  outcome: MeasureOutcome;
+  /** Genre d'erreur de la liste fermée du moteur (`timeout`, `crashed`…), si l'issue n'est pas `ok` ou `vide`. */
+  errorKind: string | null;
+}
+
+export interface TranscriptionMeasures {
+  enabled: boolean;
+  rows: TranscriptionMeasure[];
+  /** Médiane des rapports mesurés (moteur du poste, issue `ok`), `null` tant qu'il n'y en a pas. */
+  medianRatio: number | null;
+  /** Description du poste : système, cœurs, mémoire (comme la trousse de mesure de M). */
+  station: { system: string; cores: number; memoryMb: number };
+}
+
 export interface RecordingsResults {
   'recordings.settings': RecordingSettings;
   'recordings.setNotice': RecordingSettings;
@@ -435,6 +491,10 @@ export interface RecordingsResults {
   'recordings.previewSend': SendPreview;
   'recordings.audioData': RecordingAudioData;
   'recordings.transcribe': TranscriptDetail;
+  'recordings.transcriptionProgress': TranscriptionProgress | null;
+  'recordings.cancelTranscription': { cancelled: boolean };
+  'recordings.measures': TranscriptionMeasures;
+  'recordings.setMeasure': TranscriptionMeasures;
   'recordings.redeemSendConsent': RedeemedSend;
   'recordings.startCapture': CaptureStarted;
   'recordings.appendCapture': CaptureSummary;

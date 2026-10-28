@@ -128,6 +128,12 @@ export const providersParams = {
   /** Connexions de l'espace (retirées comprises sur demande). */
   'providers.list': z.strictObject({ includeArchived: z.boolean().optional() }).optional(),
   'providers.get': z.strictObject({ id: idSchema }),
+  /**
+   * État du moteur de transcription du poste (lecture seule, aucune écriture ni historique) : `not_installed` (fichiers
+   * du moteur absents), `to_prepare` (présent, connexion à créer, activer ou contrôler de nouveau), `failing` (dernier
+   * contrôle en échec, cause rendue) ou `ready` (connexion activée, contrôle réussi sur le réglage courant).
+   */
+  'providers.localEngine': noParams,
   /** Nouvelle connexion à un fournisseur du catalogue (désactivée). */
   'providers.create': z.strictObject({
     providerId: z.string().min(1).max(64),
@@ -265,6 +271,15 @@ export interface ProviderTestResult {
   errorKind: AssistantErrorKind | null;
   models: string[];
   durationMs: number;
+}
+
+/** État du moteur de transcription du poste (C2) : le texte de l'écran se compose côté écran. */
+export interface LocalEngineState {
+  state: 'not_installed' | 'to_prepare' | 'failing' | 'ready';
+  /** Détail technique (fichiers manquants, cause du dernier échec) : pour le bloc « Détails techniques » seulement. */
+  detail: string;
+  /** Connexion du moteur du poste (la première non retirée, de préférence l'activée), si elle existe. */
+  configId: string | null;
 }
 
 export interface ProviderConfig {
@@ -496,6 +511,7 @@ export interface ProvidersResults {
   'providers.catalog': ProvidersCatalog;
   'providers.list': ProviderConfig[];
   'providers.get': ProviderConfig;
+  'providers.localEngine': LocalEngineState;
   'providers.create': ProviderConfig;
   'providers.update': ProviderConfig;
   'providers.archive': ProviderConfig;

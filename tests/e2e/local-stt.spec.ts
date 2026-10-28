@@ -1,9 +1,9 @@
 /**
  * Chantier T (R-34) — parcours réel du moteur de transcription local dans l'application assemblée, avec un
  * **processus de travail factice** (`tests/helpers/stt-worker-stub.cjs`, fichiers de modèle factices dans un dossier
- * moteur du bac à sable) : catalogue → auto-test sans réseau → activation consentie (données « sur ce poste ») →
- * transcription d'un enregistrement (accord à chaque envoi, WAV décodé par l'écran, aucune donnée ne part) →
- * transcription persistée et affichée. Le moteur réel (sherpa-onnx + Whisper small int8) est vérifié à part.
+ * moteur du bac à sable) : catalogue → contrôle du moteur sans réseau → activation consentie (données « sur ce poste ») →
+ * transcription d'un enregistrement en un geste (le son est préparé par l'écran, aucune donnée ne part) →
+ * transcription persistée et affichée. Le chemin court du panneau de la réunion est dans `c2-transcription.spec.ts`. Le moteur réel (sherpa-onnx + Whisper small int8) est vérifié à part.
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -11,7 +11,7 @@ import { join, resolve } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { LOCAL_STT_MODEL_FILES, LOCAL_STT_SAMPLE_RATE, LOCAL_STT_VAD_FILE } from '../../src/core/providers/localStt';
 import { encodeWavPcm16Mono } from '../../src/core/recordings/wav';
-import { launch, sandbox } from './app';
+import { launch, sandbox, shot } from './app';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -35,7 +35,7 @@ async function stubOpenDialog(app: ElectronApplication, path: string): Promise<v
 // parcours du moteur réel embarqué reste à éprouver séparément ; ici le test reste réservé au développement.
 test.skip(!!process.env.PROJECT_OS_E2E_EXECUTABLE, 'aiguillages POS_STT_* ignorés en empaqueté : moteur factice non injectable (CH-88)');
 
-test('transcription locale : auto-test sans réseau, activation consentie, accord par envoi, transcription affichée', async () => {
+test('transcription locale : contrôle du moteur sans réseau, activation consentie, transcription en un geste, résultat affiché', async () => {
   const s = sandbox();
   const wsDir = join(s.workspaces, 'Espace local');
   // Dossier moteur factice et processus de travail factice, vus par l'application lancée (variables d'environnement).
@@ -69,14 +69,16 @@ test('transcription locale : auto-test sans réseau, activation consentie, accor
     await expect(row.locator('.badge')).toHaveText('Testé (tests automatisés du dépôt)');
     await row.getByRole('button', { name: 'Configurer…' }).click();
     const dialog = page.getByRole('dialog');
-    await expect(dialog).toContainText('Moteur embarqué');
+    await expect(dialog).toContainText('Moteur inclus');
     await expect(dialog).toContainText('aucune donnée ne quitte le poste');
     await expect(dialog.getByLabel('Adresse du point d’accès')).toHaveCount(0);
-    // 2. Auto-test (aucun réseau) : étapes du moteur, puis activation après accord « sur ce poste ».
-    await dialog.getByRole('button', { name: 'Tester le moteur embarqué' }).click();
+    await expect(dialog).not.toContainText(/sherpa|auto-test|inférence|embarqué/i);
+    await shot(page, 'c2-11-dialogue-moteur');
+    // 2. Contrôle du moteur (aucun réseau) : étapes du moteur, puis activation après accord « sur ce poste ».
+    await dialog.getByRole('button', { name: 'Vérifier le moteur' }).click();
     await expect(dialog.locator('[data-test-ok="oui"]')).toContainText('Test réussi', { timeout: 60_000 });
     await dialog.getByRole('button', { name: 'Fermer', exact: true }).last().click();
-    const configRow = page.locator('tr[data-provider-config]').filter({ hasText: 'Transcription locale' });
+    const configRow = page.locator('tr[data-provider-config]').filter({ hasText: 'Transcription sur ce poste' });
     await expect(configRow).toContainText('ce poste');
     await configRow.getByRole('button', { name: 'Activer…' }).click();
     const consent = page.getByRole('dialog');
@@ -93,18 +95,15 @@ test('transcription locale : auto-test sans réseau, activation consentie, accor
     await page.getByRole('button', { name: 'Importer un fichier audio…' }).click();
     const card = page.locator('[data-recording="comite.wav"]');
     await expect(card).toBeVisible();
-    await card.getByRole('button', { name: 'Voir le traitement local' }).click();
-    const preview = card.locator('.recordings-preview');
-    await expect(preview).toContainText('ce poste (moteur embarqué, aucune donnée envoyée)');
-    await expect(preview).toContainText('aucune donnée ne quitte le poste');
-    await preview.getByLabel('Je lance la transcription de cet audio sur ce poste, pour cette fois.').check();
-    await preview.getByRole('button', { name: 'Transcrire sur ce poste' }).click();
-    // 4. Transcription persistée et affichée : modèle embarqué, destination « ce poste », texte du moteur.
+    // Un seul geste pour le moteur du poste : une phrase près du bouton, ni aperçu ni case (D-27 : le moteur du poste n'envoie rien).
+    await expect(card).toContainText('La transcription se fait sur ce poste : le son et le texte ne sont envoyés nulle part.');
+    await expect(card.getByRole('checkbox')).toHaveCount(0);
+    await card.getByRole('button', { name: 'Transcrire', exact: true }).click();
+    // 4. Transcription persistée et affichée : texte du moteur visible, en-tête en français, valeurs enregistrées repliées.
     const tr = card.locator('[data-transcript="1"]');
-    await expect(tr).toContainText('modèle « whisper-small-int8 »', { timeout: 60_000 });
-    await expect(tr).toContainText('ce poste (moteur embarqué, aucune donnée envoyée)');
-    await tr.getByText('Texte').click();
-    await expect(tr.locator('.recordings-text')).toContainText('transcription locale simulée');
+    await expect(tr.locator('.recordings-text')).toContainText('transcription locale simulée', { timeout: 60_000 });
+    await expect(tr).toContainText('Transcription n° 1');
+    await expect(tr.locator('summary', { hasText: 'Détails techniques' })).toBeVisible();
     await app.close();
   } finally {
     if (saved.dir === undefined) delete process.env.POS_STT_ENGINE_DIR;

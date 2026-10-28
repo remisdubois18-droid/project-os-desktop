@@ -269,34 +269,48 @@ statut** fait passer la réunion à **Tenue** (l’ordre du jour est alors figé
 ## Enregistrer une réunion (facultatif)
 
 L’enregistrement n’est jamais fait par défaut. Il exige, pour chaque réunion, un **accord d’enregistrement** tracé.
+Dans l’écran de la réunion, le panneau **Transcription** réunit tout le parcours : prévenir les participants, enregistrer
+avec le micro ou importer un fichier audio, transcrire. La rubrique **Enregistrements** du menu garde les réglages
+(conservation, notice) et le partage des transcriptions. La suite de ce chapitre décrit ce que le code de l’écran fait ; le
+parcours n’a été joué qu’avec un faux moteur et un faux micro (voir « Transcrire depuis l’écran de la réunion », plus bas).
 
 ### Régler la conservation et la notice
 
-Section **Enregistrements** du menu latéral :
+Rubrique **Enregistrements** du menu latéral :
 
 - **Conservation** : l’en-tête de la page l’indique, aucune durée de conservation n’est réglée par défaut (rien n’est
   supprimé). Le responsable de
   l’espace peut fixer une **Durée (jours) — vide : aucune règle** séparément pour l’audio et pour la transcription, avec une **Justification
   (finalité)** obligatoire. **Aperçu de ce qui serait supprimé** montre l’effet avant tout.
-- **Notice aux participants** : rédigée par vous (**Finalité**, **Responsable**, **Destinataires**, **À qui
-  s’adresser**), puis **Enregistrer la notice**. L’application ne fournit aucun texte juridique.
+- **Notice aux participants** : l’application propose un **brouillon**. Il ne dit que des faits sur le produit (le son et le
+  texte restent sur ce poste ; rien n’est envoyé ailleurs sans un choix visible) ; la finalité, le responsable et la personne à
+  qui s’adresser restent des passages entre crochets « [à compléter : … ] » que **votre organisation** remplace par son
+  propre texte. Tant qu’un passage reste, l’écran dit « À compléter avant d’enregistrer : » avec les champs concernés, le bouton
+  **Enregistrer la notice** reste inactif et le module refuse la notice. L’application ne fournit aucun texte juridique ; le
+  brouillon est à relire par le propriétaire avant tout usage réel.
 
-### Donner l’accord et importer un fichier audio
+### Prévenir les participants, donner l’accord, importer un fichier audio
 
-Choisissez le **Projet** et la **Réunion**. Cochez « Les participants ont reçu l’information ci-dessus », puis
-**Accorder l’enregistrement**. Vous pouvez alors **Importer un fichier audio…** existant.
+Dans le panneau **Transcription** de la réunion, l’étape **Prévenir les participants** montre la notice (ou le brouillon à
+compléter, pour un compte qui peut l’enregistrer ; sinon « Demandez à un responsable d’enregistrer la notice aux participants. »).
+Une fois la notice enregistrée, cochez « Les participants ont reçu l’information ci-dessus » : l’accord d’enregistrement est donné
+**à votre premier geste**, quand vous cliquez sur **Démarrer l’enregistrement** ou sur **Importer un fichier audio…**, jamais
+avant. La case est décochée après la décision. L’accord est aussi demandé pour un fichier que vous possédez déjà : il porte sur la
+conservation du son dans l’espace, et rien n’est décidé à votre place. **Retirer l’accord** (rubrique **Enregistrements**) est
+toujours possible ; l’historique des accords est conservé.
 
-![Notice, accord et audio importé](images/m04-enregistrement.webp)
+Formats acceptés à l’import : .wav, .mp3, .m4a, .aac, .ogg, .oga, .opus, .webm, .flac, 500 Mo au plus. **Les fichiers .mp4
+(enregistrements de Teams ou de Zoom, par exemple) ne sont pas acceptés.**
 
-**Retirer l’accord** est toujours possible ; l’historique des accords est conservé.
+![Notice, accord et audio importé (rubrique Enregistrements)](images/m04-enregistrement.webp)
 
 ### Capturer le micro — simulé seulement
 
-Dans l’écran de la réunion, le panneau **Enregistrement** propose **Démarrer l’enregistrement** seulement si un accord
-est en vigueur. Pendant la capture, « ● Enregistrement en cours » s’affiche, avec **Pause**, **Reprendre** et
-**Arrêter et conserver**. Un retrait d’accord arrête la capture.
+Dans le panneau **Transcription**, l’étape **Source du son** propose **Démarrer l’enregistrement** seulement si l’accord est en
+vigueur ou prêt à être donné (notice enregistrée et case cochée). Pendant la capture, « ● Enregistrement en cours » s’affiche,
+avec **Pause**, **Reprendre** et **Arrêter et conserver**. Un retrait d’accord arrête la capture.
 
-![Capture en cours (source audio simulée)](images/m05-capture.webp)
+![Capture en cours (source audio simulée ; capture antérieure au panneau « Transcription »)](images/m05-capture.webp)
 
 > Ce parcours n’est prouvé qu’avec une **source audio simulée** par le navigateur intégré (faux périphérique Chromium,
 > sous Linux et sous Windows hébergé). Le **micro réel** et un **poste Windows réel** ne sont pas vérifiés (recette
@@ -315,3 +329,82 @@ Deux chemins existent dans le produit, **aucun n’a été exercé avec un vrai 
 
 Le texte obtenu se **corrige à la main** dans l’onglet **Compte rendu** (voir « Choisir comment préparer le compte
 rendu »). Le panneau de transcription de l’écran de la réunion est décrit ailleurs.
+
+## Transcrire depuis l’écran de la réunion
+
+> **Ce qui n’a jamais été essayé.** Tous les essais de cette section ont utilisé un **faux moteur** et un **faux micro**,
+> sous Linux. Le vrai moteur n’a **jamais transcrit un vrai enregistrement** dans l’application, aucun poste Windows ni micro
+> réel n’a servi, et aucune personne n’a lu ces écrans pour dire s’ils sont plus simples. Ce que ce texte dit de la qualité, de la
+> vitesse et des durées est **provisoire**. La procédure pour l’essayer vraiment est dans
+> [`docs/qualite/ESSAI_REEL_TRANSCRIPTION.md`](../qualite/ESSAI_REEL_TRANSCRIPTION.md).
+
+La transcription est facultative et se fait **sur ce poste** : le son et le texte ne sont envoyés nulle part
+(« La transcription se fait sur ce poste : le son et le texte ne sont envoyés nulle part. »).
+
+### Les étapes
+
+1. Ouvrez la réunion : le panneau **Transcription** montre en haut l’état du moteur.
+2. **Prévenir les participants** : notice enregistrée, case « Les participants ont reçu l’information ci-dessus » cochée
+   (voir plus haut).
+3. **Source du son** : **Démarrer l’enregistrement** puis **Arrêter et conserver**, ou **Importer un fichier audio…**.
+4. Sous l’enregistrement, choisissez la **Langue de l’enregistrement** (le français est la langue essayée jusqu’ici ; les autres
+   peuvent donner des résultats moins sûrs ; **Détecter la langue** est proposé), puis cliquez sur **Transcrire**. Le choix
+   « Où transcrire ? » n’apparaît que s’il y a plusieurs possibilités (par exemple un service en ligne activé).
+5. Une barre montre l’avancement : « Préparation du moteur (une seule fois) » au tout premier usage, « Préparation du son »,
+   « Repérage des passages parlés », puis « Transcription en cours » avec le pourcentage et le temps écoulé ; une estimation
+   « Il reste environ … » n’apparaît qu’après 5 % et 30 secondes de travail.
+6. Le texte s’affiche sous l’enregistrement, avec la phrase « Relisez le texte : une transcription automatique peut contenir des
+   erreurs, surtout si le son est mauvais. » et **Copier le texte**. Si rien n’est reconnu, l’écran dit « Aucune parole n’a été
+   reconnue ». Les valeurs enregistrées avec la transcription (moteur, modèle) sont dans le bloc replié **Détails techniques**.
+
+Aucun bouton ne corrige le texte dans cette version du panneau.
+
+### L’état du moteur et que faire s’il manque
+
+La ligne d’état du panneau dit l’une de ces phrases :
+
+- « Moteur de transcription : prêt » ;
+- « Moteur de transcription : à préparer » : le moteur est présent ; il se prépare (contrôle, puis activation) au premier clic
+  sur **Transcrire**, en une seule fois ;
+- « Moteur de transcription : ne démarre pas » : le dernier contrôle a échoué ; **Transcrire** le refait, et la cause est dans
+  **Détails techniques** ;
+- « Moteur de transcription non installé : voici comment faire » : ce poste n’a pas le moteur. Il est livré avec l’installateur
+  complet de l’application (le modèle pèse environ 390 Mo) ; réinstallez avec cette version. Sans moteur, vous pouvez toujours
+  enregistrer et relire vos réunions.
+
+En équipe, préparer le moteur est un droit d’administration : un compte qui ne l’a pas voit « Demandez à un responsable de
+préparer la transcription. ». La rubrique **Fournisseurs** garde le réglage détaillé du moteur (bouton **Vérifier le moteur**).
+Un service de transcription en ligne, s’il est activé, garde l’aperçu des données envoyées et sa case d’accord à chaque envoi.
+
+### Annuler
+
+Pendant la transcription, **Annuler la transcription** demande confirmation dans la ligne (« Annuler la transcription ? Le travail
+déjà fait sera perdu. », **Oui, annuler** ou **Continuer**). L’annulation arrête le moteur et **ne conserve rien** ; l’écran dit
+« Transcription annulée : rien n’a été conservé. Vous pouvez recommencer quand vous voulez. ». Un service en ligne ne peut pas
+être arrêté une fois l’envoi parti. Si vous quittez la réunion pendant une transcription, elle continue : au retour, le panneau
+se rattache et la barre reprend.
+
+### Les réunions longues
+
+Les seuils ci-dessous sont des **hypothèses non mesurées sur un poste réel** : l’essai réel doit les remplacer.
+
+- dès **1 h** d’enregistrement, l’écran avertit que la transcription sera longue ;
+- dès **2 h**, il dit « très long » : la mémoire du poste peut manquer, vous pouvez essayer mais découper est plus sûr ;
+- au-delà de **4 h**, la transcription est refusée avec une phrase claire ;
+- le moteur dispose d’un délai de **deux fois la durée** du son (au moins 1 h, au plus 8 h) ; passé ce délai, il est arrêté et rien
+  n’est conservé ;
+- tant qu’aucune mesure du poste n’existe, le temps annoncé est **0,8 fois la durée** du son (estimation prudente) ; avec le mode
+  de mesure, c’est la médiane des vitesses mesurées.
+
+Le son est entièrement préparé en mémoire avant d’être remis au moteur (environ 115 Mo par heure) : pour un enregistrement très
+long, l’écran dit que la mémoire a manqué (« La mémoire du poste n’a pas suffi pour préparer ce son. ») et propose de découper.
+Le découpage automatique n’existe pas.
+
+### Le mode de mesure (facultatif)
+
+Le bloc replié **Mesure (facultatif)**, désactivé par défaut, garde sur ce poste la durée et les erreurs de chaque transcription
+(« jamais le texte, ni le son, ni le nom d’un fichier »). Cochez **Mesurer les prochaines transcriptions** pour l’activer ; le
+tableau montre les dix dernières lignes, avec une vitesse lisible (« 2 fois plus vite que le son ») ; **Copier le résumé** met
+dans le presse-papiers un résumé de nombres à relire avant de l’envoyer ; **Effacer les mesures** vide le journal (cent lignes
+au plus, aucun envoi, aucune synchronisation). Activer ou effacer la mesure laisse une trace dans le **Journal**
+(« Mesure de la transcription réglée »), comme l’annulation (« Transcription annulée »).

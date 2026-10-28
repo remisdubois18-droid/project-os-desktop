@@ -34,8 +34,8 @@ export const LOCAL_STT_VAD_FILE = 'silero_vad.onnx';
 export const LOCAL_STT_SAMPLE_RATE = 16000;
 
 /**
- * Durée maximale d'une transcription locale (secondes ; 4 h par défaut, réglable par `POS_STT_MAX_SECONDS` à
- * l'exécution). Borne technique, pas une règle de conservation.
+ * Durée maximale d'une transcription locale (secondes ; 4 h, fixe : aucune variable d'environnement ne la règle).
+ * Borne technique, pas une règle de conservation.
  */
 export const LOCAL_STT_MAX_SECONDS = 4 * 60 * 60;
 

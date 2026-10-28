@@ -932,6 +932,11 @@ const CHANNELS: Record<string, 'detail' | 'proposal' | 'preparation' | 'alerts' 
   'recordings.appendCapture': 'recording',
   'recordings.applyRetention': 'recording',
   'recordings.audioData': 'recording',
+  // C2 : suivi, annulation et mesure de la transcription du poste (aucun élément du projet rendu).
+  'recordings.cancelTranscription': 'recording',
+  'recordings.measures': 'recording',
+  'recordings.setMeasure': 'recording',
+  'recordings.transcriptionProgress': 'recording',
   'recordings.captures': 'recording',
   'recordings.extractActions': 'recording',
   'recordings.importAudio': 'recording',
