@@ -54,4 +54,27 @@ export const boardsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'boards.0002_board_limits',
+    description: 'Limite de cartes d’une colonne du tableau Kanban (D2a) : un réglage du projet, signalé et jamais bloquant',
+    up(db) {
+      db.exec(`
+        -- Limite de cartes d'une colonne : l'absence de ligne veut dire « aucune limite ». column_key est l'identité stable de la
+        -- colonne (D1B) : la clé de l'étape de la méthode (la colonne qui accueille quand des étapes sont regroupées) ou
+        -- l'identifiant de la colonne libre. Ni clé étrangère vers la colonne ni vers l'étape : un rejeu applique ce qu'il reçoit
+        -- (le retrait d'une colonne libre supprime sa limite).
+        CREATE TABLE board_limits (
+          project_id TEXT NOT NULL REFERENCES projects (id),
+          view_key TEXT NOT NULL,
+          column_key TEXT NOT NULL,
+          max_cards INTEGER NOT NULL CHECK (max_cards BETWEEN 1 AND 999),
+          created_at TEXT NOT NULL,
+          created_by TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          updated_by TEXT NOT NULL,
+          PRIMARY KEY (project_id, view_key, column_key)
+        );
+      `);
+    },
+  },
 ];

@@ -32,6 +32,8 @@ export interface ViewColumn {
   stateKeys?: string[];
   /** Mode libre : colonne provisoire d'un tableau sans colonne. */
   provisional?: boolean;
+  /** Limite de cartes de la colonne (D2a) ; absente : aucune. Jamais pour la colonne provisoire. */
+  limit?: number;
 }
 
 /** Nom affiché d'une étape de la méthode, quelle que soit la colonne qui la montre (regroupée comprise). */
@@ -58,6 +60,12 @@ export function stepMention(column: Pick<ViewColumn, 'stateKeys'>, card: Pick<It
   return mergedHostNote(stateLabels[card.state] ?? card.state);
 }
 
+/** Limite de la colonne `key` d'après l'état du tableau (lecture limitée ou copie : aucune). */
+const limitOf = (board: BoardState | null, key: string): { limit: number } | Record<string, never> => {
+  const found = board?.limits?.find((l) => l.columnKey === key);
+  return found ? { limit: found.limit } : {};
+};
+
 const toSetting = (d: BoardState['display'][number]): DisplaySetting => ({ stateKey: d.stateKey, label: d.label, hidden: d.hidden, rank: d.rank, mergedInto: d.mergedInto });
 
 /**
@@ -76,6 +84,7 @@ export function buildColumns(args: { mode: BoardMode; workflow: WorkflowDef | nu
       methodLabel: c.methodLabel,
       renamed: c.renamed,
       stateKeys: c.stateKeys,
+      ...(args.limited ? {} : limitOf(board, c.key)),
       cards: orderColumn(items.filter((i) => i.state !== null && c.stateKeys.includes(i.state))),
     }));
     const states = Object.fromEntries(fixed.all.map((c) => [c.key, { label: c.label, methodLabel: c.methodLabel, renamed: c.renamed }]));
@@ -87,7 +96,7 @@ export function buildColumns(args: { mode: BoardMode; workflow: WorkflowDef | nu
     (c): ViewColumn => ({
       key: c.id,
       label: c.label,
-      ...(c.provisional ? { provisional: true } : {}),
+      ...(c.provisional ? { provisional: true } : args.limited ? {} : limitOf(board, c.id)),
       cards: orderColumn(c.cardIds.map((id) => byId.get(id)).filter((i): i is Item => !!i)),
     }),
   );
@@ -103,11 +112,18 @@ export function boardAccess(a: { readOnly: boolean; read: Permission; arrange: P
   return { limited, canArrange: !a.readOnly && !limited && a.arrange === 'yes' };
 }
 
+/** Droit de régler la limite de cartes : lecture complète, droit acquis, projet actif (jamais en copie partielle ni lecture limitée). */
+export function limitAccess(a: { readOnly: boolean; read: Permission; limit: Permission }): boolean {
+  return !a.readOnly && a.read === 'yes' && a.limit === 'yes';
+}
+
 export interface BoardUiState {
   /** Réglages et colonnes lus ; `null` : lecture limitée, copie partielle ou mode mélangé. */
   board: BoardState | null;
   limited: boolean;
   canArrange: boolean;
+  /** Le compte peut régler la limite de cartes d'une colonne (D2a). */
+  canLimit: boolean;
   /** Faux jusqu'à la première lecture : l'écran n'affiche pas un tableau sans réglages qui se corrigerait aussitôt. */
   ready: boolean;
   reload: () => void;
@@ -121,11 +137,12 @@ export function useBoardState(ctx: ProjectContext, viewKey: string, mode: BoardM
   // tableau change (notice du genre `board`) ou quand les comptes ou les droits changent.
   const q = useQuery(
     async () => {
-      if (skip) return { read: 'yes' as Permission, arrange: 'no' as Permission, board: null as BoardState | null };
+      if (skip) return { read: 'yes' as Permission, arrange: 'no' as Permission, limit: 'no' as Permission, board: null as BoardState | null };
       const read = await permissionFor('board.get', projectId);
-      if (read !== 'yes') return { read, arrange: 'no' as Permission, board: null as BoardState | null };
+      if (read !== 'yes') return { read, arrange: 'no' as Permission, limit: 'no' as Permission, board: null as BoardState | null };
       const arrange = await permissionFor(mode === 'fixed' ? 'board.setDisplay' : 'board.createColumn', projectId);
-      return { read, arrange, board: await call('board.get', { projectId, viewKey }) };
+      const limit = await permissionFor('board.setLimit', projectId);
+      return { read, arrange, limit, board: await call('board.get', { projectId, viewKey }) };
     },
     [projectId, viewKey, mode, skip],
     (notices) => notices.some((n) => (n.entityKind === 'board' && n.projectId === projectId) || n.entityKind.startsWith('access')),
@@ -136,5 +153,6 @@ export function useBoardState(ctx: ProjectContext, viewKey: string, mode: BoardM
   );
   // Prêt dès la première lecture (réussie ou non : une erreur de lecture se replie sur les colonnes de la méthode).
   const ready = skip || q.data !== undefined || q.error !== null;
-  return { board: q.data?.board ?? null, limited: access.limited, canArrange: access.canArrange, ready, reload: q.reload };
+  const canLimit = limitAccess({ readOnly: readOnly || skip, read: q.data?.read ?? 'yes', limit: q.data?.limit ?? 'no' });
+  return { board: q.data?.board ?? null, limited: access.limited, canArrange: access.canArrange, canLimit, ready, reload: q.reload };
 }

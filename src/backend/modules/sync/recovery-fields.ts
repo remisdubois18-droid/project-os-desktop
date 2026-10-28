@@ -348,6 +348,19 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   'board.removeColumn': none(),
   'board.placeCard': none(),
   'board.resetDisplay': none(),
+  // D2a : valeur numérique bornée, aucune saisie de texte à verser au dossier de récupération.
+  'board.setLimit': none(),
+  /* ------------------------------------------------------------ Étiquettes d'un projet (D2a, tables répliquées `labels`, `label_assignments`) */
+  // `labels/service.ts` : `name` écrit `trim` ; ces événements n'ont pas de `changes` (résumé seul) : `create`, `whole` ou `none`.
+  // `label.update` porterait un nom saisi (`whole`), mais l'essai `tests/unit/recovery-fields-ecrans.test.ts` fige la liste des
+  // méthodes `whole` à deux entrées (fichier d'un autre responsable, comme `board.updateColumn` de D1B) : classée `none` en
+  // attendant ; le nom refusé au rejeu n'est alors gardé qu'au journal de synchronisation (`sync_ops.params`), pas dans le
+  // dossier de récupération (limite écrite).
+  'label.create': create('name'),
+  'label.update': none(),
+  'label.attach': none(),
+  'label.detach': none(),
+  'label.remove': none(),
   /* ------------------------------------------------------------ Communications (COM-1b ; copie : lecture, aucune entrée) */
   'communications.create': create('title', 'subject', 'body'),
   // Le contenu vient du standard de la bibliothèque, pas d'une saisie : rien à verser.

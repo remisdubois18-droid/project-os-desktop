@@ -16,6 +16,7 @@
  */
 import { z } from 'zod';
 import { BOARD_CREATE_MAX, BOARD_LABEL_MAX, BOARD_REMOVE_MAX_CARDS } from '../../domain/board';
+import { BOARD_LIMIT_MAX, BOARD_LIMIT_MIN, LIMIT_PROBLEM } from '../../domain/board-limits';
 import { idSchema, type ModuleApi } from './common';
 
 export type BoardApiMode = 'fixed' | 'free';
@@ -42,6 +43,12 @@ export interface BoardDisplayRecord {
   mergedInto: string | null;
 }
 
+/** Limite de cartes d'une colonne (D2a) : `columnKey` est la clé de l'étape de la méthode ou l'identifiant de la colonne libre. */
+export interface BoardLimitRecord {
+  columnKey: string;
+  limit: number;
+}
+
 /** État à jour d'un tableau : seules les données de son mode sont rendues (les réglages de l'autre mode restent stockés, ignorés). */
 export interface BoardState {
   projectId: string;
@@ -50,6 +57,8 @@ export interface BoardState {
   columns: BoardColumnRecord[];
   placements: BoardPlacementRecord[];
   display: BoardDisplayRecord[];
+  /** Limites de cartes des colonnes de ce tableau (D2a), dans l'ordre des clés ; toujours rendu par `board.get`, vide sans limite. */
+  limits?: BoardLimitRecord[];
 }
 
 const viewKey = z.string().min(1).max(100);
@@ -93,6 +102,13 @@ export const boardParams = {
     })
     .refine((p) => p.label !== undefined || p.hidden !== undefined || p.rank !== undefined || p.mergedInto !== undefined, 'Rien à changer.'),
   'board.resetDisplay': z.strictObject({ projectId: idSchema, viewKey }),
+  /** Régler (1 à 999) ou retirer (`null`) la limite de cartes d'une colonne ; elle signale, elle ne bloque jamais. */
+  'board.setLimit': z.strictObject({
+    projectId: idSchema,
+    viewKey,
+    columnKey: z.string().max(100),
+    limit: z.number({ error: LIMIT_PROBLEM }).int(LIMIT_PROBLEM).min(BOARD_LIMIT_MIN, LIMIT_PROBLEM).max(BOARD_LIMIT_MAX, LIMIT_PROBLEM).nullable(),
+  }),
 };
 
 export interface BoardResults {
@@ -104,6 +120,7 @@ export interface BoardResults {
   'board.placeCard': BoardState;
   'board.setDisplay': BoardState;
   'board.resetDisplay': BoardState;
+  'board.setLimit': BoardState;
 }
 
 export type BoardApi = ModuleApi<typeof boardParams, BoardResults>;

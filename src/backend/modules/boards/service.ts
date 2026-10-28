@@ -9,7 +9,7 @@
  * calculé d'après l'état du poste qui rejoue : rang, colonne, nom et masquage sont des valeurs absolues reçues.
  */
 import { PosError } from '../../../core/contracts/errors';
-import type { BoardColumnRecord, BoardDisplayRecord, BoardPlacementRecord, BoardState } from '../../../core/contracts/api/boards';
+import type { BoardColumnRecord, BoardDisplayRecord, BoardLimitRecord, BoardPlacementRecord, BoardState } from '../../../core/contracts/api/boards';
 import type { Project } from '../../../core/contracts/entities';
 import type { MethodDefinition, ViewDef } from '../../../core/contracts/method';
 import {
@@ -24,6 +24,7 @@ import {
   type DisplaySetting,
   type FreeColumn,
 } from '../../../core/domain/board';
+import { limitClearedSummary, limitProblem, limitSetSummary } from '../../../core/domain/board-limits';
 import { findType } from '../../../core/domain/method-model';
 import type { WorkspaceSession } from '../../workspace/session';
 
@@ -46,6 +47,11 @@ interface DisplayRow {
   merged_into: string | null;
 }
 
+interface LimitRow {
+  column_key: string;
+  max_cards: number;
+}
+
 interface Board {
   project: Project;
   def: MethodDefinition;
@@ -58,6 +64,7 @@ const FIXED_MESSAGE = 'Les colonnes de ce tableau sont les étapes de la méthod
 const FREE_MESSAGE = 'Ce tableau est libre : ses colonnes se règlent une à une, pas par étape de la méthode.';
 const UNKNOWN_COLUMN = 'Cette colonne n’existe plus : rouvrez la fenêtre et recommencez.';
 const UNKNOWN_STATE = 'Cette colonne n’existe pas dans la méthode.';
+const PROVISIONAL_LIMIT = 'Créez d’abord une colonne : une limite se règle sur une colonne du tableau.';
 
 /** « « A » », « « A » et « B » », « « A », « B » et « C » ». */
 const quoted = (labels: readonly string[]): string => {
@@ -110,10 +117,18 @@ export class BoardService {
       const placements: BoardPlacementRecord[] = this.s.db
         .all<PlacementRow>('SELECT item_id, column_id FROM board_placements WHERE project_id = ? AND view_key = ? ORDER BY item_id', b.project.id, b.view.key)
         .map((r) => ({ itemId: r.item_id, columnId: r.column_id }));
-      return { ...base, mode: 'free', columns, placements, display: [] };
+      return { ...base, mode: 'free', columns, placements, display: [], limits: this.limits(b, columns.map((c) => c.id)) };
     }
     const display: BoardDisplayRecord[] = this.settings(b.project.id, b.view.key).map((x) => ({ stateKey: x.stateKey, label: x.label, hidden: x.hidden, rank: x.rank, mergedInto: x.mergedInto }));
-    return { ...base, mode: 'fixed', columns: [], placements: [], display };
+    return { ...base, mode: 'fixed', columns: [], placements: [], display, limits: this.limits(b, b.info.workflow?.states.map((st) => st.key) ?? []) };
+  }
+
+  /** Limites du mode du tableau seulement : celles de l'autre mode restent stockées, ignorées. `keys` : les colonnes du mode. */
+  private limits(b: Board, keys: readonly string[]): BoardLimitRecord[] {
+    return this.s.db
+      .all<LimitRow>('SELECT column_key, max_cards FROM board_limits WHERE project_id = ? AND view_key = ? ORDER BY column_key', b.project.id, b.view.key)
+      .filter((r) => keys.includes(r.column_key))
+      .map((r) => ({ columnKey: r.column_key, limit: Number(r.max_cards) }));
   }
 
   private requireFree(b: Board): void {
@@ -223,6 +238,8 @@ export class BoardService {
         for (const itemId of p.cardIds) this.upsertPlacement(b.project.id, b.view.key, itemId, destination, now, who);
       }
       if (existing) this.s.db.run('DELETE FROM board_columns WHERE id = ?', existing.id);
+      // La limite d'une colonne retirée disparaît avec elle (à l'origine comme au rejeu, par l'identifiant de la colonne retirée).
+      this.s.db.run('DELETE FROM board_limits WHERE project_id = ? AND view_key = ? AND column_key = ?', b.project.id, b.view.key, p.id);
       this.s.db.run(
         `DELETE FROM board_placements WHERE project_id = ? AND view_key = ? AND column_id NOT IN (SELECT id FROM board_columns WHERE project_id = ? AND view_key = ?)`,
         b.project.id, b.view.key, b.project.id, b.view.key,
@@ -342,6 +359,67 @@ export class BoardService {
       if (!this.replayed && b.info.mode === 'free') throw new PosError('VALIDATION', FREE_MESSAGE);
       const removed = this.s.db.run('DELETE FROM board_display WHERE project_id = ? AND view_key = ?', b.project.id, b.view.key).changes;
       if (removed > 0) this.record(b, b.project.id, 'displayReset', 'Colonnes de la méthode rétablies');
+      return this.state(b);
+    });
+  }
+
+  /* ---------------------------------------------------------------------------------------- Limite de cartes (D2a) */
+
+  /**
+   * Règle (`limit`) ou retire (`null`) la limite de cartes d'une colonne. Une limite signale, elle ne bloque jamais : aucun
+   * autre service ne la lit. **À l'origine** : colonne connue du tableau (étape de la méthode qui n'est pas accueillie par une
+   * autre ; identifiant d'une colonne libre du tableau), projet modifiable, valeur de 1 à 999. **Au rejeu** : en mode libre la
+   * colonne doit exister pour qu'une limite naisse (aucune ligne orpheline) ; en mode fixe aucune garde. Même valeur : aucune
+   * écriture, aucun événement. L'ancienne et la nouvelle valeur sont écrites dans la phrase du Journal.
+   */
+  setLimit(p: { projectId: string; viewKey: string; columnKey: string; limit: number | null }): BoardState {
+    return this.s.tx(() => {
+      const b = this.board(p.projectId, p.viewKey, true);
+      if (b.info.mode === 'mixed') throw new PosError('VALIDATION', MIXED_MESSAGE);
+      const origin = !this.replayed;
+      if (p.limit !== null) {
+        const problem = limitProblem(p.limit);
+        if (problem) throw new PosError('VALIDATION', problem);
+      }
+      let name = p.columnKey;
+      if (b.info.mode === 'fixed') {
+        const workflow = b.info.workflow;
+        const state = workflow.states.find((st) => st.key === p.columnKey);
+        const settings = this.settings(b.project.id, b.view.key);
+        const shown = (key: string): string => {
+          const typed = settings.find((x) => x.stateKey === key)?.label;
+          return typed && typed !== '' ? typed : (workflow.states.find((st) => st.key === key)?.label ?? key);
+        };
+        if (origin) {
+          if (!state) throw new PosError('VALIDATION', UNKNOWN_STATE);
+          const host = settings.find((x) => x.stateKey === p.columnKey)?.mergedInto ?? null;
+          if (host !== null) throw new PosError('VALIDATION', `La colonne « ${shown(p.columnKey)} » est regroupée avec « ${shown(host)} » : réglez la limite sur « ${shown(host)} ».`);
+        }
+        name = shown(p.columnKey);
+      } else {
+        if (origin && p.columnKey === '') throw new PosError('VALIDATION', PROVISIONAL_LIMIT);
+        const column = this.s.db.get<ColumnRow>('SELECT id, project_id, view_key, label, rank FROM board_columns WHERE id = ? AND project_id = ? AND view_key = ?', p.columnKey, b.project.id, b.view.key);
+        // Une limite ne naît jamais sur une colonne introuvable (à l'origine comme au rejeu) ; à l'origine, une colonne inconnue est
+        // toujours refusée ; au rejeu, retirer la limite d'une colonne déjà retirée reste sans effet.
+        if (!column && (origin || p.limit !== null)) throw new PosError('NOT_FOUND', UNKNOWN_COLUMN, { id: p.columnKey });
+        name = column?.label ?? p.columnKey;
+      }
+      const current = this.s.db.get<LimitRow>('SELECT column_key, max_cards FROM board_limits WHERE project_id = ? AND view_key = ? AND column_key = ?', b.project.id, b.view.key, p.columnKey);
+      const before = current ? Number(current.max_cards) : null;
+      if (before === p.limit) return this.state(b);
+      if (p.limit === null) {
+        this.s.db.run('DELETE FROM board_limits WHERE project_id = ? AND view_key = ? AND column_key = ?', b.project.id, b.view.key, p.columnKey);
+        this.record(b, b.project.id, 'limitCleared', limitClearedSummary(name, before!));
+      } else {
+        const now = this.s.now();
+        const who = this.s.actor.name;
+        this.s.db.run(
+          `INSERT INTO board_limits (project_id, view_key, column_key, max_cards, created_at, created_by, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT (project_id, view_key, column_key) DO UPDATE SET max_cards = excluded.max_cards, updated_at = excluded.updated_at, updated_by = excluded.updated_by`,
+          b.project.id, b.view.key, p.columnKey, p.limit, now, who, now, who,
+        );
+        this.record(b, b.project.id, 'limitSet', limitSetSummary(name, before, p.limit));
+      }
       return this.state(b);
     });
   }
