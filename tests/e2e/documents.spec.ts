@@ -95,7 +95,7 @@ test('document géré : modèle, génération, ouverture, modification externe, 
 
   // 2. UC-24 : correspondances explicites ; publication bloquée tant qu'un emplacement n'est pas relié.
   await expect(tpl.getByRole('button', { name: 'Publier la version 1' })).toBeDisabled();
-  await expect(tpl.locator('.documents-ko')).toContainText('problème(s) bloquant(s)');
+  await expect(tpl.locator('.documents-ko')).toContainText('problèmes bloquants');
   const bind = async (slot: string, label: string) => tpl.getByLabel(`Donnée pour « ${slot} »`).selectOption({ label });
   await bind('projet', 'Projet — Nom');
   await bind('objectif', 'Projet — Objectif');
@@ -109,13 +109,13 @@ test('document géré : modèle, génération, ouverture, modification externe, 
   await tpl.getByLabel('{{actions.ref}}').selectOption({ label: 'Référence' });
   await tpl.getByLabel('{{actions.titre}}').selectOption({ label: 'Titre' });
   await tpl.getByLabel('{{actions.echeance}}').selectOption({ label: 'Échéance' });
-  await tpl.getByRole('button', { name: 'Enregistrer les correspondances' }).click();
-  await expect(tpl.locator('.documents-ok')).toContainText('Toutes les correspondances sont valides pour la méthode test.documents 1.0.0');
+  await tpl.getByRole('button', { name: 'Enregistrer les liens' }).click();
+  await expect(tpl.locator('.documents-ok')).toContainText('Tous les champs sont reliés à des données de la méthode « Méthode de test documentaire » (version 1.0.0).');
   // Aperçu avec des données d'exemple puis avec celles du projet.
   await expect(tpl.locator('.documents-preview')).toContainText('Objectif : ‹Projet — Objectif›');
   await tpl.getByLabel('Données de l’aperçu').selectOption({ label: 'Projet « Refonte intranet »' });
   await expect(tpl.locator('.documents-preview')).toContainText('Objectif : Moderniser l’intranet');
-  await expect(tpl.getByRole('status').filter({ hasText: 'valeur(s) absente(s)' })).toContainText('Projet — Responsable du projet');
+  await expect(tpl.getByRole('status').filter({ hasText: /valeurs? absentes? signalées?/ })).toContainText('Projet — Responsable du projet');
   await shot(page, 'd01-modele-correspondances');
   await tpl.getByRole('button', { name: 'Publier la version 1' }).click();
   await expect(tpl.locator('.documents-header')).toContainText('Publiée v1');
@@ -230,9 +230,9 @@ test('bibliothèque générique : aperçu, ajout sans association, copie, associ
 
   // Conservé sans association : origine visible, publication expliquée.
   const tpl = page.locator('.documents-template[data-template="Note (modèle générique)"]');
-  await expect(tpl.locator('.documents-header')).toContainText('Sans rattachement');
+  await expect(tpl.locator('.documents-header')).toContainText('Sans méthode');
   await expect(tpl.locator('.documents-header')).toContainText('Bibliothèque générique (generique.note v1)');
-  await expect(tpl.getByText('Publication possible après rattachement à une méthode.')).toBeVisible();
+  await expect(tpl.getByText('Publication possible après le choix d’une méthode.')).toBeVisible();
   await expect(tpl.locator('.documents-preview')).toContainText('Objet');
 
   // Copie pour adaptation : l'original reste inchangé.
@@ -246,7 +246,7 @@ test('bibliothèque générique : aperçu, ajout sans association, copie, associ
   // Association décidée ensuite par l'utilisateur.
   await copy.getByRole('combobox', { name: 'Méthode', exact: true }).selectOption({ label: 'Méthode de test documentaire (1.0.0)' });
   await expect(copy.getByRole('combobox', { name: 'Type de document' })).toHaveValue('note');
-  await copy.getByRole('button', { name: 'Associer', exact: true }).click();
+  await copy.getByRole('button', { name: 'Choisir la méthode', exact: true }).click();
   await expect(copy.locator('.documents-header')).toContainText('Note · méthode Méthode de test documentaire');
   await expect(copy.getByLabel('Donnée pour « objet »')).toBeVisible();
   await shot(page, 'd05-bibliotheque');
@@ -259,8 +259,8 @@ test('bibliothèque générique : aperçu, ajout sans association, copie, associ
 
   // Dissociation volontaire : le modèle est conservé sans rattachement.
   await page.locator('.documents-row[data-template="Note adaptée"]').click();
-  await copy.getByRole('button', { name: 'Dissocier' }).click();
-  await expect(copy.locator('.documents-header')).toContainText('Sans rattachement');
+  await copy.getByRole('button', { name: 'Retirer la méthode' }).click();
+  await expect(copy.locator('.documents-header')).toContainText('Sans méthode');
 
   // Archivage puis restauration (aucune suppression).
   await copy.getByRole('button', { name: 'Archiver' }).click();
@@ -275,8 +275,8 @@ test('bibliothèque générique : aperçu, ajout sans association, copie, associ
   await app.close();
   ({ app, page } = await launch(s));
   await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Modèles de documents', exact: true }).click();
-  await expect(page.locator('.documents-row[data-template="Note (modèle générique)"]')).toContainText('Sans rattachement');
-  await expect(page.locator('.documents-row[data-template="Note adaptée"]')).toContainText('Sans rattachement');
+  await expect(page.locator('.documents-row[data-template="Note (modèle générique)"]')).toContainText('Sans méthode');
+  await expect(page.locator('.documents-row[data-template="Note adaptée"]')).toContainText('Sans méthode');
   await app.close();
 });
 
@@ -327,7 +327,7 @@ test('tableau de bord : encart « Documents à examiner » pour une nouvelle ver
   await review.locator('summary').click();
   await expect(review.getByRole('region', { name: 'Corps du document' })).toContainText('Objectif : […]');
   await expect(review).toContainText('rien n’est détecté ni modifié');
-  await expect(dialog.getByRole('radio', { name: 'Bibliothèque générique de l’espace (sans rattachement, métadonnées identifiantes retirées de la copie)' })).toBeVisible();
+  await expect(dialog.getByRole('radio', { name: 'Bibliothèque générique de l’espace (sans méthode, métadonnées identifiantes retirées de la copie)' })).toBeVisible();
   await expect(dialog).not.toContainText('anonymisé');
   await dialog.getByRole('checkbox', { name: /Retirer les métadonnées identifiantes/ }).uncheck();
   await expect(dialog.locator('[data-import-inspection]')).toContainText('Seront conservées');
