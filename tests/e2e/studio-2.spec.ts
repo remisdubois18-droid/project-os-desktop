@@ -66,7 +66,7 @@ test('Studio 2 : sections, bloc Risques, impact documentaire, projet et relance'
   await tpl.getByLabel('Donnée pour « projet »').selectOption({ label: 'Projet — Nom' });
   await tpl.getByLabel('Donnée pour « redacteur »').selectOption({ label: 'Document — Rédacteur' });
   await tpl.getByLabel('Donnée pour « reference »').selectOption({ label: 'Document — Référence' });
-  await tpl.getByRole('button', { name: 'Enregistrer les correspondances' }).click();
+  await tpl.getByRole('button', { name: 'Enregistrer les liens' }).click();
   await expect(tpl.locator('.documents-ok')).toBeVisible();
   await tpl.getByRole('button', { name: 'Publier la version 1' }).click();
   await expect(tpl.locator('.documents-header')).toContainText('Publiée v1');

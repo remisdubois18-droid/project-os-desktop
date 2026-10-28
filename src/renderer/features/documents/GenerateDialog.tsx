@@ -6,10 +6,10 @@ import { checkGenerationValues, generationFieldGroups, generationStartValues, is
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, FormField, Modal, Spinner } from '../../components/ui';
-import { plural } from '../../components/text';
 import type { ProjectContext } from '../types';
 import { useRunner } from './common';
 import { focusFirstFault, GenerationFields, refusalSummary } from './GenerationFields';
+import { MOTS } from './mots-modeles';
 
 export function GenerateDialog({ ctx, documentId, templateId, onClose, onDone }: { ctx: ProjectContext; documentId?: string; templateId?: string | null; onClose: () => void; onDone: (id: string) => void }) {
   const templates = useQuery(() => call('documents.listTemplates', { methodKey: ctx.project.methodKey }), [ctx.project.methodKey]);
@@ -72,7 +72,7 @@ export function GenerateDialog({ ctx, documentId, templateId, onClose, onDone }:
             ...(documentId ? { documentId } : { title, ...(fields && Object.keys(fields).length ? { fields } : {}) }),
             ...(version ? { templateVersion: Number(version) } : {}),
           }),
-        (g) => `${g.document.item.ref} : version ${g.version.version} générée${g.report.missing.length ? ` — ${plural(g.report.missing.length, 'valeur absente signalée', 'valeurs absentes signalées')}` : ''}`,
+        (g) => `${g.document.item.ref} : version ${g.version.version} générée${g.report.missing.length ? ` — ${MOTS.valeursAbsentes(g.report.missing.length)}` : ''}`,
         (e) => {
           // Refus du serveur (borne, option inconnue, référence d'un autre projet…) : reportés sous les champs, saisie conservée.
           const found = issuesByField(e.issues);
@@ -103,7 +103,7 @@ export function GenerateDialog({ ctx, documentId, templateId, onClose, onDone }:
       {templates.loading && !templates.data && <Spinner />}
       {templates.data && usable.length === 0 && (
         <div className="banner banner-warning" role="status">
-          Aucun modèle publié pour la méthode de ce projet. Importez et publiez un modèle dans « Modèles de documents », ou essayez le modèle d’exemple proposé dans l’onglet Documents.
+          {MOTS.aucunModele}
         </div>
       )}
       <form id="documents-generate" ref={formRef} onSubmit={submit} noValidate>
@@ -151,7 +151,7 @@ export function GenerateDialog({ ctx, documentId, templateId, onClose, onDone }:
           </>
         )}
         <p className="muted small">
-          Les valeurs proviennent des données du projet selon les correspondances du modèle. Une valeur absente est signalée dans le
+          {MOTS.generationAide} Une valeur absente est signalée dans le
           document et dans le compte rendu, jamais inventée. {documentId ? 'Une nouvelle version est créée ; les précédentes sont conservées.' : ''}
         </p>
       </form>

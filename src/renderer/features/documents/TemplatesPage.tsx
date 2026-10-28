@@ -7,6 +7,7 @@ import type { ContentReview, LibraryEntry, TemplateSummary } from '../../../core
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Modal, Spinner } from '../../components/ui';
+import { MOTS } from './mots-modeles';
 import { AssociationFields, type Association } from './AssociationFields';
 import { ContentReviewDetails } from '../projects/content-review';
 import { concernsDocuments, CONTENT_REVIEW_WARNING, isTemplateFile, TEMPLATE_EXTENSIONS, TEMPLATE_FILTERS, useRunner, withoutTemplateExtension } from './common';
@@ -89,7 +90,7 @@ function ImportDialog({ onClose, onImported }: { onClose: () => void; onImported
           ...(destination === 'private' && association ? { methodKey: association.methodKey, typeKey: association.typeKey } : {}),
           ...(acceptActive ? { acceptActiveContent: true } : {}),
         }),
-      (t) => `Modèle importé : ${t.name} (${t.versions[0]?.slots.length ?? 0} emplacement(s) détecté(s))`,
+      (t) => MOTS.importe(t.name, t.versions[0]?.slots.length ?? 0),
     );
     if (r) onImported(r.id);
   };
@@ -121,7 +122,7 @@ function ImportDialog({ onClose, onImported }: { onClose: () => void; onImported
           label={`Fichier modèle (${TEMPLATE_EXTENSIONS.join(', ')})`}
           htmlFor="documents-import-path"
           required
-          hint="Placez des emplacements {{nom}} dans le texte, et {{liste.colonne}} dans une ligne de tableau à répéter. Le fichier est copié dans l’espace ; l’original n’est jamais modifié."
+          hint={MOTS.placerChamps}
         >
           <div className="input-row">
             <input id="documents-import-path" value={path} onChange={(e) => setPath(e.target.value)} placeholder="Chemin du fichier" />
@@ -137,12 +138,12 @@ function ImportDialog({ onClose, onImported }: { onClose: () => void; onImported
         <fieldset className="documents-choice">
           <legend>Destination</legend>
           <label className="checkbox">
-            <input type="radio" name="documents-import-destination" checked={destination === 'private'} onChange={() => setDestination('private')} /> Modèle
-            privé (à adapter, à associer maintenant ou plus tard)
+            <input type="radio" name="documents-import-destination" checked={destination === 'private'} onChange={() => setDestination('private')} /> Modèle{' '}
+            {MOTS.importPrive}
           </label>
           <label className="checkbox">
             <input type="radio" name="documents-import-destination" checked={destination === 'library'} onChange={() => setDestination('library')} />{' '}
-            Bibliothèque générique de l’espace (sans rattachement, métadonnées identifiantes retirées de la copie)
+            Bibliothèque générique de l’espace (sans méthode, métadonnées identifiantes retirées de la copie)
           </label>
         </fieldset>
         {destination === 'private' && <AssociationFields idPrefix="documents-import" value={association} onChange={setAssociation} allowNone />}
@@ -162,7 +163,7 @@ function ImportDialog({ onClose, onImported }: { onClose: () => void; onImported
         {found && (
           <div className="documents-note small" role="status" data-import-inspection="true">
             {found.convertedFrom && <strong data-converted-from="true">{found.convertedFrom} </strong>}
-            {found.slots} emplacement(s) détecté(s).{' '}
+            {MOTS.champsDetectes(found.slots)}.{' '}
             {found.blocking && (destination === 'library' || anonymize)
               ? 'Retrait des métadonnées impossible : une partie du fichier est illisible (détail ci-dessous) ; l’import avec retrait sera refusé. Conservez les métadonnées ou corrigez le fichier.'
               : found.identifying.length === 0
@@ -170,7 +171,7 @@ function ImportDialog({ onClose, onImported }: { onClose: () => void; onImported
                   ? 'Métadonnées non vérifiables : une partie du fichier est illisible (détail ci-dessous).'
                   : 'Aucune métadonnée identifiante détectée.'
                 : `${destination === 'library' || anonymize ? 'Seront retirées de la copie' : 'Seront conservées'} : ${found.identifying.join(' ; ')}.`}
-            {found.problems.length > 0 && ` ${found.problems.length} problème(s) de syntaxe signalé(s) après import.`}
+            {found.problems.length > 0 && ` ${MOTS.problemesSyntaxe(found.problems.length)}`}
             {found.images.map((m) => ` ${m}`)}
             {found.unreadable.map((m) => ` ${m}`)}
           </div>
@@ -202,7 +203,7 @@ function LibraryPanel({ onAdded }: { onAdded: (id: string) => void }) {
   const [open, setOpen] = useState<LibraryEntry | null>(null);
   const { run, error, busy } = useRunner();
   const add = async (key: string) => {
-    const r = await run(() => call('documents.addFromLibrary', { libraryKey: key }), (t) => `Modèle ajouté à l’espace : ${t.name} (copie modifiable, sans association)`);
+    const r = await run(() => call('documents.addFromLibrary', { libraryKey: key }), (t) => MOTS.ajoutCopie(t.name));
     if (r) {
       setOpen(null);
       onAdded(r.id);
@@ -212,9 +213,7 @@ function LibraryPanel({ onAdded }: { onAdded: (id: string) => void }) {
     <section className="documents-block documents-library" aria-labelledby="documents-library-title">
       <h2 id="documents-library-title">Modèles fournis (exemples modifiables)</h2>
       <p className="muted small">
-        Exemples livrés avec l’application, anonymes et sans appartenance : aucun nom, logo, coordonnée ni auteur, des emplacements
-        neutres. Ajoutez-en une copie à votre espace pour l’adapter et l’associer ensuite, si vous le souhaitez, à une méthode. Une
-        évolution de ces exemples ne modifie jamais vos copies.
+        {MOTS.fournis}
       </p>
       <ErrorBanner error={lib.error ?? error} />
       <ul className="documents-rows">
@@ -249,7 +248,7 @@ function LibraryPanel({ onAdded }: { onAdded: (id: string) => void }) {
             </>
           }
         >
-          <p className="small">Emplacements : {open.slots.map((s) => (s.kind === 'list' ? `${s.slot} (liste : ${s.columns.join(', ')})` : s.slot)).join(', ')}</p>
+          <p className="small">{MOTS.champsListe} : {open.slots.map((s) => (s.kind === 'list' ? `${s.slot} (liste : ${s.columns.join(', ')})` : s.slot)).join(', ')}</p>
           <div className="documents-preview" aria-label="Texte du modèle">
             {open.paragraphs.map((t, i) => (
               <p key={i}>{t || ' '}</p>
@@ -294,7 +293,7 @@ export function TemplatesPage() {
           <h1>Modèles de documents</h1>
           <p className="muted">
             Vos modèles appartiennent à l’espace : importés, ajoutés depuis la bibliothèque ou copiés, ils sont conservés même sans
-            association, et ne sont jamais supprimés automatiquement. Associés à une méthode et publiés, ils servent à générer les
+            méthode, et ne sont jamais supprimés automatiquement. Reliés à une méthode et publiés, ils servent à générer les
             documents des projets.
           </p>
         </div>
@@ -307,8 +306,8 @@ export function TemplatesPage() {
           <FormField label="Afficher" htmlFor="documents-filter">
             <select id="documents-filter" value={filter} onChange={(e) => setFilter(e.target.value as Filter)}>
               <option value="all">Tous les modèles</option>
-              <option value="none">Sans rattachement</option>
-              <option value="associated">Rattachés à une méthode</option>
+              <option value="none">Sans méthode</option>
+              <option value="associated">{MOTS.avecMethode}</option>
               <option value="library">Bibliothèque générique de l’espace</option>
             </select>
           </FormField>
@@ -326,7 +325,7 @@ export function TemplatesPage() {
                   <button type="button" className={`documents-row ${t.id === current ? 'selected' : ''}`} aria-current={t.id === current ? 'true' : undefined} onClick={() => setSelected(t.id)} data-template={t.name}>
                     <span className="documents-row-title">{t.name}</span>
                     <span className="documents-row-meta small">
-                      {t.methodKey ? `${t.typeLabel ?? t.typeKey} · ${t.methodName ?? t.methodKey}` : 'Sans rattachement'} · {ORIGIN_LABELS[t.origin]}
+                      {t.methodKey ? `${t.typeLabel ?? t.typeKey} · ${t.methodName ?? t.methodKey}` : MOTS.sansMethode} · {ORIGIN_LABELS[t.origin]}
                       {origins.template(t.id) ? ` · ${origins.template(t.id)}` : ''}
                       {t.scope === 'library' ? ' · bibliothèque générique' : ''}
                     </span>
@@ -352,7 +351,7 @@ export function TemplatesPage() {
             <TemplateView key={current} templateId={current} onCopied={show} />
           ) : (
             <EmptyState title={templates.length ? 'Sélectionnez un modèle' : 'Aucun modèle de document'}>
-              Importez un document, un classeur ou une présentation (Word, Excel, PowerPoint ou ODF de LibreOffice) ou ajoutez un modèle de la bibliothèque générique, adaptez-le, associez-le à une méthode si vous le
+              Importez un document, un classeur ou une présentation (Word, Excel, PowerPoint ou ODF de LibreOffice) ou ajoutez un modèle de la bibliothèque générique, adaptez-le, choisissez-lui une méthode si vous le
               souhaitez, puis publiez-le pour générer des documents dans les projets.
             </EmptyState>
           )}
