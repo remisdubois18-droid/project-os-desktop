@@ -1,18 +1,28 @@
 /**
- * Compteurs de la carte du tableau (D2B) : « 3 commentaires », en mots (la Charte n'admet aucune icône sur chaque carte).
+ * Compteurs de la carte du tableau (D2B) : « 3 commentaires » et « 2 pièces jointes », en mots (la Charte n'admet aucune icône sur chaque carte).
  * Rien quand le compte est zéro. Le texte est complet ; le nom de la carte est ajouté pour les technologies d'assistance.
  * Le compteur n'est pas un bouton : le clic sur la carte ouvre la fiche comme avant.
  */
-import { cardCommentsBadge } from '../card-notes-text';
+import { cardCommentsBadge, cardFilesBadge } from '../card-notes-text';
 import '../card-notes.css';
 import type { CardCount } from './use-card-counts';
 
 export function KanbanCardBadges({ itemRef, counts }: { itemRef: string; counts: CardCount | undefined }) {
-  if (!counts || counts.comments <= 0) return null;
+  if (!counts || (counts.comments <= 0 && counts.files <= 0)) return null;
   return (
-    <span className="kanban-card-count" data-count="comments">
-      {cardCommentsBadge(counts.comments)}
-      <span className="sr-only"> sur {itemRef}</span>
-    </span>
+    <>
+      {counts.comments > 0 && (
+        <span className="kanban-card-count" data-count="comments">
+          {cardCommentsBadge(counts.comments)}
+          <span className="sr-only"> sur {itemRef}</span>
+        </span>
+      )}
+      {counts.files > 0 && (
+        <span className="kanban-card-count" data-count="files">
+          {cardFilesBadge(counts.files)}
+          <span className="sr-only"> sur {itemRef}</span>
+        </span>
+      )}
+    </>
   );
 }
