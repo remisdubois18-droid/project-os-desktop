@@ -23,11 +23,14 @@ import './kanban-columns.css';
 import { KanbanAddColumn } from './KanbanAddColumn';
 import { KanbanCard } from './KanbanCard';
 import { KanbanColumnHeader } from './KanbanColumnHeader';
+import { KanbanLabelsDialog } from './KanbanLabelsDialog';
 import { KanbanColumnsPanel } from './KanbanColumnsPanel';
 import { KanbanModeNote } from './KanbanModeNote';
 import { KanbanQuickAdd } from './KanbanQuickAdd';
 import { KanbanReason } from './KanbanReason';
 import { MODE_MIXED, shownName } from './kanban-columns-messages';
+import { LABELS_LIMITED } from './kanban-labels-messages';
+import { useLabelsState } from './use-labels-state';
 import { buildColumns, useBoardState, type ViewColumn } from './use-board-state';
 
 export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) {
@@ -40,6 +43,9 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const info = boardMode(def, view);
   const workflow = info.workflow;
   const board = useBoardState(ctx, view.key, info.mode, readOnly);
+  const labels = useLabelsState(ctx, readOnly);
+  // Carte dont la fenêtre « Étiquettes » est ouverte (rendue ici, au niveau du tableau).
+  const [labelsFor, setLabelsFor] = useState<Item | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
   const [dragging, setDragging] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
@@ -289,6 +295,11 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   return (
     <div className="kanban-wrap">
       <KanbanModeNote mode={info.mode} methodName={ctx.method.definition.name} limited={board.limited} hidden={hidden} canArrange={board.canArrange} onOpenColumns={() => setPanelOpen(true)} />
+      {labels.limited && (
+        <p className="kanban-labels-limited small muted" data-testid="kanban-labels-limited">
+          {LABELS_LIMITED}
+        </p>
+      )}
       <div className="view kanban" data-view={view.key} data-board-mode={info.mode} ref={boardRef} onDragOver={autoScroll}>
         {columns.map((col) => {
           const lineAt = drop && drop.state === col.key && dragging ? drop.index : null;
@@ -342,6 +353,8 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
                         setOver(null);
                       }}
                       onKeyDown={(e) => onCardKey(e, i)}
+                      labels={labels.labelsOf(i.id)}
+                      onLabels={labels.canAttach || labels.canCreate || labels.canManage ? () => setLabelsFor(i) : undefined}
                       onDerogate={() => refused && setReason({ kind: 'derogation', item: refused.item, to: refused.to, stepLabel: '', target: refused.target, rank: refused.rank, announce: refused.announce })}
                     />
                   );
@@ -376,6 +389,17 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
             placements={board.board?.placements ?? []}
             items={items}
             onClose={() => setPanelOpen(false)}
+          />
+        )}
+        {labelsFor && labels.state && (
+          <KanbanLabelsDialog
+            item={{ id: labelsFor.id, ref: labelsFor.ref }}
+            projectId={ctx.project.id}
+            state={labels.state}
+            access={{ canCreate: labels.canCreate, canAttach: labels.canAttach, canManage: labels.canManage }}
+            onClose={() => setLabelsFor(null)}
+            onState={labels.apply}
+            onAnnounce={setLive}
           />
         )}
         {reason && (
