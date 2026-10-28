@@ -13,17 +13,30 @@
  */
 import type { DataKind } from './consent';
 
-/** Assistants interrogés par `providers.ask` (l'assistant « Réunion — actions » reste sur `providers.run`). */
-export const ASK_ASSISTANT_KINDS = ['project', 'administration'] as const;
+/**
+ * Assistants interrogés par `providers.ask` (l'assistant « Réunion — actions » reste sur `providers.run`). Le troisième,
+ * « Réunion — résumé » (C1, D-59), rédige un résumé de la transcription d'une réunion : réponse en texte brut non
+ * officielle, jamais gardée hors du brouillon du compte rendu.
+ */
+export const ASK_ASSISTANT_KINDS = ['project', 'administration', 'meeting-summary'] as const;
 export type AskAssistantKind = (typeof ASK_ASSISTANT_KINDS)[number];
 
 /** Tâches de l'assistant Projet (D1 = B : questions sourcées et point ; propositions de création en T9). */
 export const PROJECT_ASK_TASKS = ['project.question', 'project.status'] as const;
 /** Tâches de l'assistant Administration (D2 = B + E : questions sur la configuration ; brouillon T11, guide T12). */
 export const ADMIN_ASK_TASKS = ['admin.question'] as const;
+/** Tâche de l'assistant « Réunion — résumé » (C1). */
+export const MEETING_SUMMARY_TASKS = ['meeting.summary'] as const;
 export type ProjectAskTask = (typeof PROJECT_ASK_TASKS)[number];
 export type AdminAskTask = (typeof ADMIN_ASK_TASKS)[number];
-export type AskTaskKey = ProjectAskTask | AdminAskTask;
+export type MeetingSummaryTask = (typeof MEETING_SUMMARY_TASKS)[number];
+export type AskTaskKey = ProjectAskTask | AdminAskTask | MeetingSummaryTask;
+
+/**
+ * Taille maximale du texte envoyé pour un résumé (caractères) : une seule demande, jamais découpée (résumer des
+ * résumés est hors mission). Proposition de départ, à ratifier ; au-delà : refus clair.
+ */
+export const SUMMARY_MAX_CHARS = 120_000;
 
 /** Taille maximale d'une question (caractères ; choix de coordination, §2.2). */
 export const ASK_QUESTION_MAX = 4000;
@@ -53,6 +66,8 @@ export const ASK_TASKS: readonly AskTaskDefinition[] = [
   { key: 'project.question', assistant: 'project', label: 'Question sur le projet', kinds: ['instructions.fixed', 'project.summary', 'project.items'] },
   { key: 'project.status', assistant: 'project', label: 'Point sur le projet', kinds: ['instructions.fixed', 'project.summary', 'project.items'] },
   { key: 'admin.question', assistant: 'administration', label: 'Question sur la configuration', kinds: ['instructions.fixed', 'methods.published'] },
+  // « Réunion — résumé » (C1) : consignes fixes et la transcription retenue de la réunion, rien d'autre.
+  { key: 'meeting.summary', assistant: 'meeting-summary', label: 'Résumé d’une réunion', kinds: ['instructions.fixed', 'meeting.transcription'] },
 ];
 
 /** Tâche par clé, `undefined` si inconnue de cette version. */
@@ -88,5 +103,12 @@ export const ASK_ASSISTANTS: readonly AskAssistantDefinition[] = [
     description: 'Répond aux questions sur la configuration des méthodes publiées de l’espace ; ni comptes, ni rôles, ni journal.',
     scope: 'workspace',
     tasks: ADMIN_ASK_TASKS.map(taskEntry),
+  },
+  {
+    kind: 'meeting-summary',
+    label: 'Réunion — résumé',
+    description: 'Rédige un résumé de la transcription d’une réunion ; ce résumé est une proposition non officielle, à relire, et n’entre dans le compte rendu que si vous le reprenez.',
+    scope: 'project',
+    tasks: MEETING_SUMMARY_TASKS.map(taskEntry),
   },
 ];

@@ -98,3 +98,6 @@
 .meetings-spoken-text { flex: 1 1 24em; }
 .meetings-spoken-passage textarea { flex: 1 1 24em; }
 .meetings-spoken-mark-choice { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; }
+.meetings-ai h4 { margin: 12px 0 4px; }
+.meetings-ai-body { max-height: 16em; overflow: auto; }
+.meetings-ai-answer textarea { width: 100%; }
