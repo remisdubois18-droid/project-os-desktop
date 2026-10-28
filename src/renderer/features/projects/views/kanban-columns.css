@@ -1,0 +1,18 @@
+/* Colonnes du tableau Kanban (D1B) : ligne du mode, fenêtre « Colonnes », ajout de colonne. Couleurs par les jetons de styles.css. */
+.kanban-mode { display: grid; gap: 4px; margin: 0; }
+.kanban-mode-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.kanban-mode-line { color: var(--muted); }
+.kanban-mode-why, .kanban-mode-limited, .kanban-hidden-line { margin: 0; }
+.kanban-hidden-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0 2px; }
+.kanban-mode .btn-sm { min-height: 24px; min-width: 24px; }
+
+.kanban-columns-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.kanban-columns-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); }
+.kanban-columns-row.is-hidden { background: var(--surface-2); color: var(--muted); }
+.kanban-columns-name { display: grid; gap: 2px; min-width: 0; }
+.kanban-columns-note { margin: 0; }
+.kanban-columns-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.kanban-columns-actions .btn-sm { min-height: 24px; min-width: 24px; }
+.kanban-columns-rename { display: flex; flex-wrap: wrap; align-items: end; gap: 6px; }
+.kanban-columns-confirm { margin-top: 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-2); display: grid; gap: 8px; }
+.kanban-columns-confirm p { margin: 0; }
