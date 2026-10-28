@@ -300,5 +300,15 @@ test('équipe : un compte limité à la lecture garde « Essayer » mais n’a p
   await expect(page.getByRole('button', { name: 'Abandonner ce brouillon' })).toBeVisible();
   const events = await api<{ seq: number; entityKind: string; entityId: string }[]>(page, 'history.list', { limit: 1000 });
   expect(events.filter((e) => e.seq > fromSeq && e.entityKind === 'access_denial').map((e) => e.entityId)).toEqual([]);
+
+  // Publier reste offert (grille complète des boutons : stu-T2b) : le refus d'un compte sans le droit dit que publier est réservé
+  // aux administrateurs. Ce refus-là est inscrit au Journal, comme avant ; il vient après la vérification ci-dessus.
+  await api(page, 'access.selectAccount', { accountId: lou.id });
+  await expect(page.getByTestId('current-account')).toContainText('Lou');
+  await page.getByRole('button', { name: 'Publier…' }).click();
+  const publish = page.getByRole('dialog', { name: /Publier « Essai travaux » version 1\.0\.0/ });
+  await publish.getByRole('button', { name: 'Publier définitivement la version 1.0.0' }).click();
+  await expect(publish).toContainText('Publier est réservé aux administrateurs : demandez à un administrateur de publier cette version.');
+  expect((await api<{ status: string }>(page, 'methods.get', { key: 'user.essai_travaux', version: '1.0.0' })).status).toBe('draft');
   await app.close();
 });

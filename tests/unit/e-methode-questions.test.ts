@@ -225,6 +225,40 @@ describe('grille : toute réponse jugée valide donne zéro erreur et zéro aler
   });
 });
 
+describe('relecture adversariale : noms difficiles', () => {
+  const NAMES = ['Éléments à 100 %', '123 Projet', '🚀 Lancement', 'x'.repeat(120), 'a', 'Œuvre d’art', 'Café crème', '   Espaces   multiples   '];
+  it.each(NAMES)('« autre chose » nommé %j : réponse valide, définition sans erreur ni alerte, clés et préfixes valides', (name) => {
+    const a = answers({ genres: ['autre', 'document'], otherNames: [name], documentNames: [name === 'a' ? 'b' : 'a'], views: ['list', 'kanban', 'calendar'] });
+    expect(validateAnswers(a)).toEqual([]);
+    const def = buildGuidedDraft(a);
+    expect(problems(def)).toEqual([]);
+    expect(simulateMethod(def).warnings).toBe(0);
+    expect(def.objectTypes[0]!.label).toBe(name.trim());
+  });
+  it('une méthode très chargée : trois « autre chose », dix sortes de documents, vingt informations ajoutées, douze étapes', () => {
+    const extra: ExtraInfo[] = Array.from({ length: 20 }, (_, i) => ({ name: `Info ${i}`, kind: 'text', required: i % 2 === 0, choices: [] }));
+    const written: [string, 'todo' | 'active' | 'done'][] = [...Array.from({ length: 11 }, (_, i): [string, 'todo' | 'active'] => [`Étape ${i}`, i === 0 ? 'todo' : 'active']), ['Fin', 'done']];
+    const stages = custom(true, ...written);
+    const a = answers({
+      genres: ['autre', 'document', 'decision', 'reunion', 'risque'],
+      otherNames: ['Un', 'Deux', 'Trois'],
+      documentNames: Array.from({ length: 10 }, (_, i) => `Sorte ${i}`),
+      views: ['list', 'kanban', 'calendar', 'timeline'],
+      kinds: { 'autre:0': { stages, extra }, decision: { extra: extra.map((e) => ({ ...e, name: `D ${e.name}` })) } },
+    });
+    expect(validateAnswers(a)).toEqual([]);
+    const def = buildGuidedDraft(a);
+    expect(problems(def)).toEqual([]);
+    expect(simulateMethod(def).warnings).toBe(0);
+    expect(new Set(def.objectTypes.map((t) => t.refPrefix)).size).toBe(def.objectTypes.length);
+  });
+  it('un nom de champ qui rappelle une clé réservée donne tout de même une définition valide', () => {
+    const a = answers({ kinds: { action: { extra: [{ name: 'Titre', kind: 'text', required: false, choices: [] }, { name: 'État', kind: 'text', required: false, choices: [] }, { name: 'ID', kind: 'text', required: false, choices: [] }] } } });
+    expect(validateAnswers(a)).toEqual([]);
+    expect(problems(buildGuidedDraft(a))).toEqual([]);
+  });
+});
+
 describe('construction', () => {
   it('ne crée aucun identifiant d’entité et rend le même résultat pour les mêmes réponses', () => {
     const source = readFileSync(new URL('../../src/core/studio/guided.ts', import.meta.url), 'utf8');
