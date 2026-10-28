@@ -257,11 +257,56 @@ ni l’installation de LibreOffice ni sa détection ne sont essayées. Les exten
 LibreOffice installé hors des dossiers habituels n’est pas trouvé. Il n’y a pas de visionneuse pour un invité de réunion.
 La lecture d’écran n’est pas essayée.
 
+## Reprendre les valeurs d’un document
+
+Dans la fenêtre « Générer un document » ou « Régénérer le document », le bloc **Reprendre les valeurs d’un autre
+document (facultatif)** permet de ne pas tout ressaisir. Par défaut, « Ne rien reprendre » est choisi. Rien n’est repris
+sans que vous le voyiez dans ce bloc, ligne par ligne, **avant** de cliquer sur « Générer » ; annuler ne change rien.
+
+**Deux cas sont disponibles.**
+
+- **La version précédente du même document** (« Régénérer depuis le modèle », puis « La version précédente de ce
+  document »). Le bloc propose les valeurs que vous avez **saisies dans le fichier** (par exemple dans Word) à la place
+  de celles des données du projet. Elles sont cochées : décochez une ligne pour que la nouvelle version reprenne la donnée.
+  Cette fenêtre n’a pas de formulaire de champs, car les champs du document sont déjà ceux du document.
+- **Un autre document du même projet** (« Générer un document », puis « Un autre document de ce projet », puis le document
+  d’origine). Les **champs du document** de même nom et de même type sont préremplis dans le formulaire, visibles et
+  modifiables, avec la mention « Repris du document N-1 ». Si une valeur reprise est dans « Autres informations
+  (facultatif) », cette section s’ouvre et le bloc compte ces valeurs. Les valeurs saisies dans le fichier du document
+  d’origine sont reprises de la même façon, **d’après la donnée du projet** à laquelle elles sont liées, pas d’après le nom
+  de l’emplacement.
+
+**Cinq états, avec leur raison.** « Sera repris » (coché), « Déjà identique », « Manque dans le document d’origine »
+(jamais inventé), « Diffère » (la valeur d’origine n’est pas celle que le nouveau document aurait : à vous de choisir,
+décoché) et « Ne peut pas être repris ».
+
+**Ce qui n’est pas repris, et qui est dit** : un champ calculé ; un champ qui désigne un élément du projet (choisissez-le
+vous-même) ; une valeur d’option qui n’existe plus ou hors des bornes du champ ; une valeur de plus de 10 000 signes
+(jamais coupée) ; au-delà de 200 valeurs par reprise ; un emplacement lié à un champ du document (la nouvelle version le
+relit dans la fiche du document : reportez-le d’abord avec « Reporter dans la donnée ») ; une liste (ses lignes viennent
+des données du projet) ; une donnée liée à plusieurs emplacements du document d’origine qui portent des valeurs
+différentes. La mise en forme et les images ne sont pas reprises.
+
+**Les données du projet ne sont jamais modifiées par la reprise.** La valeur reprise est écrite dans le nouveau fichier ;
+elle apparaît ensuite comme écart « Modifiée dans le document » ; pour qu’elle devienne la donnée du projet, utilisez
+**Reporter dans la donnée**. La version reprise reste intacte : une nouvelle version ne remplace jamais une version
+existante. Le compte rendu de la version et le journal disent « N valeurs reprises du document N-1 (version 2) » avec le
+nom des valeurs, jamais leur texte.
+
+**Limites.** Les valeurs saisies dans le fichier ne sont lues que dans les fichiers que l’application a elle-même
+produits, aux formats qui se relisent (Word, RTF, Excel, texte et classeur ODF) ; pas dans une présentation, ni dans un
+fichier importé : seuls les champs du document sont alors repris, et le bloc le dit. Si le fichier du document a été
+modifié hors de l’application et pas encore enregistré, enregistrez-le d’abord (« Enregistrer comme version N »). Pour
+reprendre depuis un document, il faut pouvoir le lire, ainsi que tout ce que lit le modèle. **Reprendre depuis un
+document d’un autre projet n’est pas livré.** **Pas essayé** : un vrai Word, Excel ou PowerPoint ouvrant le résultat ou
+ayant enregistré les valeurs saisies ; Windows ; deux instances réelles ; lecteur d’écran ; très gros fichiers.
+
 ## Divergences
 
 Quand un document et les données du projet ne disent plus la même chose, l’écart est présenté avec sa **provenance**
 (modifié dans le document, ou donnée de référence modifiée). Rien n’est corrigé automatiquement : vous pouvez
-**Reporter dans la donnée** (confirmation, tracé) ou régénérer.
+**Reporter dans la donnée** (confirmation, tracé) ou régénérer ; pour régénérer en gardant les valeurs saisies dans le
+document, voir « Reprendre les valeurs d’un document ».
 
 ![Divergence](images/d03-divergence.webp)
 
