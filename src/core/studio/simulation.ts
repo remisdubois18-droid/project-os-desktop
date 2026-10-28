@@ -27,6 +27,13 @@ import { impossibleReasons } from './condition-analysis';
 import { checkExpression } from './expression-editing';
 import { milestoneProblems } from './milestone-editing';
 
+/**
+ * Remarque unique sur un tableau libre (vue Kanban dont aucun type n'a d'étapes ; D1B, E1-METHODE-GUIDEE) : reprise telle quelle par
+ * la règle `free_board`, l'assistant de création, l'onglet des vues et l'essai. Elle n'affirme rien du tableau de bord ni des
+ * rappels : une méthode écrite à la main peut donner une échéance au type d'un tableau libre.
+ */
+export const FREE_BOARD_MESSAGE = 'Tableau libre : les colonnes ne sont pas fixées par la méthode, chaque projet crée les siennes ; déplacer une carte ne la termine pas.';
+
 export const SIMULATION_RULES = [
   'unreachable_state',
   'dead_end',
