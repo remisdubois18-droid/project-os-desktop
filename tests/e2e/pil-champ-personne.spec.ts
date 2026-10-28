@@ -50,7 +50,7 @@ test('champ « personne » : comptes de l’équipe proposés, saisie libre gard
   await page.getByRole('button', { name: 'Ajouter le rôle' }).click();
   await page.getByLabel('Rôle décideur du jalon de la phase 1').selectOption({ label: 'Sponsor' });
   // Champ « personne » du Studio (valeur par défaut du « Responsable » d'une action) : saisie simple, aucune liste.
-  await page.getByRole('tab', { name: 'Types d’objets' }).click();
+  await page.getByRole('tab', { name: 'Types d’éléments' }).click();
   await page.getByRole('button', { name: /^Action/ }).click();
   const defaut = page.getByRole('group', { name: 'Champ Responsable' }).getByLabel('Valeur par défaut');
   await expect(defaut).toBeVisible();

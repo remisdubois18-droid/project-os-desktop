@@ -12,6 +12,7 @@ import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import { copyName, isLibraryKey } from '../../../core/studio/library';
 
 import { confirmLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
+import { MOTS } from './mots-methodes';
 
 export function uniqueMethodKey(name: string, methods: readonly Pick<MethodVersionSummary, 'key'>[]): string {
   const taken = new Set(methods.map((m) => m.key));
@@ -104,15 +105,15 @@ export function CreateDialog({
         </FormField>
         {request.kind !== 'version' && (
           <FormField
-            label="Clé technique"
+            label={MOTS.methodShortName}
             htmlFor="studio-create-key"
-            hint="Identifiant stable de la méthode, utilisé pour les versions et l’échange de packs."
-            error={keyInvalid ? 'Clé invalide : minuscules, chiffres, « _ » et « . », sans les préfixes réservés « builtin. » et « pret. ».' : undefined}
+            hint={MOTS.methodShortNameHint}
+            error={keyInvalid ? 'Nom court invalide : minuscules, chiffres, « _ » et « . », sans les préfixes réservés « builtin. » et « pret. ».' : undefined}
           >
             <input id="studio-create-key" value={effectiveKey} maxLength={120} onChange={(e) => setKey(e.target.value)} />
           </FormField>
         )}
-        <FormField label="Version" htmlFor="studio-create-version" hint="Format MAJEUR.MINEUR.CORRECTIF." error={versionInvalid ? 'Version attendue au format 1.0.0.' : undefined}>
+        <FormField label={MOTS.versionNumber} htmlFor="studio-create-version" hint={MOTS.versionNumberHint} error={versionInvalid ? 'Version attendue au format 1.0.0.' : undefined}>
           <input id="studio-create-version" value={version} maxLength={32} onChange={(e) => setVersion(e.target.value)} />
         </FormField>
       </form>

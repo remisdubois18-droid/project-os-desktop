@@ -30,7 +30,7 @@ export const MethodPackSchema = z.strictObject({
   exportedAt: z.string().min(1).max(64),
   author: z.string().max(200),
   software: z.strictObject({ name: z.string().max(120), version: z.string().max(64) }),
-  checksum: z.string().regex(/^[0-9a-f]{64}$/, 'Empreinte SHA-256 attendue.'),
+  checksum: z.string().regex(/^[0-9a-f]{64}$/, 'Code de contrôle SHA-256 attendu.'),
   method: z.unknown(),
   dependencies: z.array(z.unknown()),
 });
@@ -102,7 +102,7 @@ export function parsePack(text: string, checksumOf: ChecksumFn): ParsedPack {
   if (checksumOf(pack.method) !== pack.checksum) {
     throw new PosError(
       'VALIDATION',
-      'Le pack a été modifié après son export (empreinte invalide) : il n’est pas importé. Demandez un nouvel export à son auteur.',
+      'Le pack a été modifié après son export (code de contrôle invalide) : il n’est pas importé. Demandez un nouvel export à son auteur.',
     );
   }
   if (pack.dependencies.length > 0) {

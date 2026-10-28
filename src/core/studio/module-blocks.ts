@@ -50,8 +50,8 @@ export function setModuleBlock(def: MethodDefinition, id: string, block: unknown
 export function recommendedAdditions(def: MethodDefinition, id: EditableModule): string[] {
   const after = startFromRecommended(def, id);
   const out: string[] = [];
-  for (const t of after.objectTypes) if (!def.objectTypes.some((x) => x.key === t.key)) out.push(`type d’objet « ${t.label} »`);
-  for (const w of after.workflows) if (!def.workflows.some((x) => x.key === w.key)) out.push(`workflow « ${w.label} »`);
+  for (const t of after.objectTypes) if (!def.objectTypes.some((x) => x.key === t.key)) out.push(`type d’élément « ${t.label} »`);
+  for (const w of after.workflows) if (!def.workflows.some((x) => x.key === w.key)) out.push(`étapes « ${w.label} »`);
   for (const f of after.projectFields) if (!def.projectFields.some((x) => x.key === f.key)) out.push(`champ de projet « ${f.label} »`);
   for (const t of after.objectTypes) {
     const before = def.objectTypes.find((x) => x.key === t.key);

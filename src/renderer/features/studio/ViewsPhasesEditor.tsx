@@ -274,7 +274,7 @@ export function PhasesEditor({ def, onChange }: { def: MethodDefinition; onChang
     <div id="studio-phases">
       <div className="banner banner-info">
         Phases : le déroulement des projets de cette méthode. Chaque projet passe d’une phase à la suivante par une décision de jalon (onglet
-        « Phases » du projet) ; les éléments attendus, les prérequis de chaque jalon, la dérogation et le jalon de clôture se règlent ici. La
+        « Phases » du projet) ; les éléments attendus, les prérequis de chaque jalon, l’exception justifiée et le jalon de clôture se règlent ici. La
         durée indicative, facultative, sert seulement à suggérer la date d’un jalon : chaque projet garde sa date libre.
       </div>
       {def.phases.length === 0 && <p className="muted">Aucune phase : la méthode n’impose pas de déroulement.</p>}
