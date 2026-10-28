@@ -171,7 +171,7 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
     'documents.exportPdf': (p) => exportPdf(ctx, d(), p),
     'documents.exportProjectXml': (p) => exportProjectXml(ctx, d(), p),
     'documents.exportPlanningPdf': (p) => exportPlanningPdf(ctx, d(), p),
-    'documents.viewVersion': (p) => viewVersion(p),
+    'documents.viewVersion': (p) => viewVersion(d(), p),
     'documents.previewPdf': (p) => previewPdf(d(), ctx.requireSession().service('documents.previews', () => new PreviewStore()), p),
     'documents.associateTemplate': (p) => d().associateTemplate(p),
     'documents.dissociateTemplate': (p) => d().dissociateTemplate(p.templateId),

@@ -84,8 +84,8 @@ describe('meetings.slideDeck — PDF dérivé', () => {
   it('sans convertisseur : UNSUPPORTED, message clair en français', async () => {
     const { app, deck } = await setup();
     const e = await withConverter('none', () => rejects(app.call('meetings.slideDeck', { id: deck.id }), 'UNSUPPORTED'));
-    expect(e.message).toMatch(/convertisseur facultatif/);
-    expect(e.message).toMatch(/ouvrez le fichier PowerPoint joint/);
+    expect(e.message).toBe('Pour voir ce fichier dans l’application, installez LibreOffice (gratuit).');
+    expect(e.details).toMatchObject({ converter: 'absent', family: 'presentation' });
   });
 
   it('pièce qui n’est pas une présentation, fichier absent ou pièce inconnue : refus expliqués', async () => {
