@@ -461,7 +461,17 @@ export interface SearchHit {
 
 const text = (max: number) => z.string().trim().max(max);
 const pathParam = z.string().min(1).max(4096);
-const slotName = z.string().regex(/^[A-Za-z][A-Za-z0-9_]*$/, 'Nom d’emplacement invalide.');
+/**
+ * Nom d'emplacement : même grammaire que `SLOT_NAME_PATTERN` de `core/documents/wordml.ts` (un essai les compare) — toute lettre
+ * puis lettres, signes combinants, chiffres ou « _ » — et **forme composée (NFC) imposée** : un nom décomposé ne correspondrait
+ * jamais au nom, ramené en NFC, de l'emplacement. Relâchement du contrat (B2) : un poste d'une version antérieure refuse les
+ * opérations rejouées qui portent un nom accentué (`docs/CONTRACTS.md`, règle R-ANCIEN du guide).
+ */
+const SLOT_NAME_PATTERN = String.raw`\p{L}[\p{L}\p{M}\p{Nd}_]*`;
+const slotName = z
+  .string()
+  .regex(new RegExp(`^${SLOT_NAME_PATTERN}$`, 'u'), 'Nom d’emplacement invalide.')
+  .refine((s) => s === s.normalize('NFC'), 'Nom d’emplacement : utilisez la forme composée (NFC) des lettres accentuées.');
 const sourcePath = z.string().min(1).max(200);
 
 export const bindingSchema = z.discriminatedUnion('kind', [

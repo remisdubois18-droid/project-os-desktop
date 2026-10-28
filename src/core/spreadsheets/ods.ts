@@ -13,6 +13,7 @@
 import { PosError } from '../contracts/errors';
 import type { CsvIssue, CsvParseResult, CsvRecord } from '../imports/csv';
 import { odfBlockText } from '../documents/odf';
+import { SLOT_NAME_PATTERN } from '../documents/wordml';
 import { attr, elements, rootElement, type XmlDocument, type XmlElement } from '../documents/xml';
 
 export interface OdsSheet {
@@ -164,7 +165,7 @@ export function sheetPreviewLines(sheets: { name: string; result: CsvParseResult
 /** Nombre maximal de lignes d'une feuille (LibreOffice Calc, Excel). */
 export const MAX_SHEET_ROWS = 1_048_576;
 
-const LIST_PLACEHOLDER_RE = /\{\{\s*[A-Za-z][A-Za-z0-9_]*\.[A-Za-z][A-Za-z0-9_]*\s*\}\}/;
+const LIST_PLACEHOLDER_RE = new RegExp(`\\{\\{\\s*${SLOT_NAME_PATTERN}\\.${SLOT_NAME_PATTERN}\\s*\\}\\}`, 'u');
 
 /** Cellule remplie au sens du tableur : texte, valeur enregistrée (`office:*value`) ou formule. */
 const VALUE_ATTRS = ['office:value', 'office:date-value', 'office:time-value', 'office:boolean-value', 'office:string-value', 'table:formula'];
