@@ -121,6 +121,8 @@ describe('board.setLimit (b)', () => {
     await setLimit(app, libre.id, todo!.id, 2);
     await rejected(setLimit(app, libre.id, foreign!.id, 2), 'NOT_FOUND');
     await rejected(setLimit(app, libre.id, 'inconnue', 2), 'NOT_FOUND');
+    await rejected(setLimit(app, libre.id, 'inconnue', null), 'NOT_FOUND');
+    await rejected(setLimit(app, libre.id, foreign!.id, null), 'NOT_FOUND');
     expect(stored(app, autre.id)).toBe(0);
     expect((await get(app, libre.id)).limits).toEqual([{ columnKey: todo!.id, limit: 2 }]);
   });

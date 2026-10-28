@@ -399,8 +399,9 @@ export class BoardService {
       } else {
         if (origin && p.columnKey === '') throw new PosError('VALIDATION', PROVISIONAL_LIMIT);
         const column = this.s.db.get<ColumnRow>('SELECT id, project_id, view_key, label, rank FROM board_columns WHERE id = ? AND project_id = ? AND view_key = ?', p.columnKey, b.project.id, b.view.key);
-        // Une limite ne naît jamais sur une colonne introuvable (à l'origine comme au rejeu) ; la retirer d'une colonne disparue reste sans effet.
-        if (!column && p.limit !== null) throw new PosError('NOT_FOUND', UNKNOWN_COLUMN, { id: p.columnKey });
+        // Une limite ne naît jamais sur une colonne introuvable (à l'origine comme au rejeu) ; à l'origine, une colonne inconnue est
+        // toujours refusée ; au rejeu, retirer la limite d'une colonne déjà retirée reste sans effet.
+        if (!column && (origin || p.limit !== null)) throw new PosError('NOT_FOUND', UNKNOWN_COLUMN, { id: p.columnKey });
         name = column?.label ?? p.columnKey;
       }
       const current = this.s.db.get<LimitRow>('SELECT column_key, max_cards FROM board_limits WHERE project_id = ? AND view_key = ? AND column_key = ?', b.project.id, b.view.key, p.columnKey);
