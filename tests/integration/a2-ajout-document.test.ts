@@ -5,7 +5,7 @@
  * convertis (convertisseur SIMULÉ ; LibreOffice réel seulement si `soffice` est présent), et le constat du risque 9.
  */
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, openSync, ftruncateSync, closeSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, copyFileSync, existsSync, ftruncateSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -95,6 +95,17 @@ describe('A2 — ajouter un fichier seul : formats non convertis', () => {
       const d3 = await add(weird, 'Nom bizarre');
       expect(d3.versions[0]!.fileName).not.toMatch(/[:?*"<>|]/);
     }
+  });
+
+  it('fichier hostile : lien symbolique suivi (contenu copié, aucun lien conservé) ; chemin avec « .. » résolu', async () => {
+    const real = make('vrai.pdf');
+    const link = join(src, 'lien.pdf');
+    symlinkSync(real, link);
+    const d = await add(link, 'Lien');
+    expect(lstatSync(d.versions[0]!.absolutePath).isSymbolicLink()).toBe(false);
+    expect(d.versions[0]!.sha256).toBe(sha256(readFileSync(real)));
+    const d2 = await add(join(src, 'autre', '..', 'vrai.pdf'), 'Avec point point');
+    expect(d2.versions[0]!.sha256).toBe(sha256(readFileSync(real)));
   });
 
   it('fichier absent : NOT_FOUND ; dossier : VALIDATION ; projet archivé : refusé ; aucun document créé', async () => {
