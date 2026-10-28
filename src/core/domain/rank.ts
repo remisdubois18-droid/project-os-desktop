@@ -55,6 +55,16 @@ export function rankForNewItem(instantMs: number, seq: number): string {
   return encode(ms, 8) + encode(n, 3);
 }
 
+/**
+ * Instant (ms) porté par un identifiant UUID v7 (48 premiers bits), `null` si l'identifiant n'en est pas un. L'identifiant
+ * d'une entité est créé par l'origine et imposé au rejeu : c'est l'instant **identique sur tous les postes** (l'heure
+ * d'écriture d'un rejeu, elle, diffère de quelques millisecondes de celle que l'origine a écrite).
+ */
+export function instantOfId(id: string): number | null {
+  const m = /^([0-9a-f]{8})-([0-9a-f]{4})-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$/.exec(id);
+  return m ? Number.parseInt(m[1]! + m[2]!, 16) : null;
+}
+
 const digit = (c: string | undefined): number => (c === undefined ? 0 : RANK_ALPHABET.indexOf(c));
 
 /** Clé strictement entre `a` ('' = tout en bas) et `b` (null = sans borne haute). Suppose `a < b`. */
