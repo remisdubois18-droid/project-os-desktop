@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Item } from '../../../../core/contracts/entities';
 import type { WorkflowDef } from '../../../../core/contracts/method';
-import { compareFreeColumns, fixedBoardColumns, freeBoardColumns, rankForColumnMove, validateRemoveColumn, type DisplaySetting, type FixedColumn, type FreeColumn } from '../../../../core/domain/board';
+import { compareFreeColumns, fixedBoardColumns, freeBoardColumns, rankForColumnMove, validateMerge, validateRemoveColumn, type DisplaySetting, type FixedColumn, type FreeColumn } from '../../../../core/domain/board';
 import { call, toApiError } from '../../../api/client';
 import { useToast } from '../../../components/toast';
 import { Button, FormField, Modal } from '../../../components/ui';
@@ -17,6 +17,9 @@ import {
   COLUMNS_TITLE,
   COLUMN_DOWN,
   COLUMN_HIDE,
+  COLUMN_MERGE,
+  COLUMN_MERGE_TARGET,
+  COLUMN_MERGE_UNDO,
   COLUMN_RENAME,
   COLUMN_RENAME_CANCEL,
   COLUMN_RENAME_FIELD,
@@ -29,7 +32,11 @@ import {
   REMOVE_CONFIRM,
   REMOVE_DESTINATION,
   removeAsk,
+  MERGE_CONFIRM,
   hideAsk,
+  hostsNote,
+  mergeAsk,
+  mergedWithNote,
   resetAsk,
   shownName,
   startColumnCannotHide,
@@ -50,7 +57,7 @@ export interface KanbanColumnsPanelProps {
   onClose: () => void;
 }
 
-type Confirming = { kind: 'hide'; key: string } | { kind: 'reset' } | null;
+type Confirming = { kind: 'hide'; key: string } | { kind: 'reset' } | { kind: 'merge'; key: string; host: string } | null;
 
 export function KanbanColumnsPanel(props: KanbanColumnsPanelProps) {
   if (props.mode === 'fixed' && props.workflow) return <FixedPanel {...props} workflow={props.workflow} />;
@@ -84,8 +91,11 @@ function FixedPanel({ projectId, viewKey, workflow, settings = [], items, onClos
   }, [focusBack, settings]);
 
   const cardsOf = (c: FixedColumn): number => items.filter((i) => i.state === c.key).length;
+  const guestsOf = (c: FixedColumn): FixedColumn[] => all.filter((x) => x.mergedInto === c.key);
+  /** Colonnes qui peuvent accueillir `c` : ni elle-même, ni une colonne masquée ou déjà regroupée ; jamais de chaîne ni de cycle. */
+  const mergeHosts = (c: FixedColumn): FixedColumn[] => (c.hidden ? [] : all.filter((x) => x.key !== c.key && validateMerge(workflow, settings, c.key, x.key) === null));
 
-  const write = async (key: string, action: string, patch: { label?: string | null; hidden?: boolean; rank?: string | null }): Promise<boolean> => {
+  const write = async (key: string, action: string, patch: { label?: string | null; hidden?: boolean; rank?: string | null; mergedInto?: string | null }): Promise<boolean> => {
     if (busy.current) return false;
     busy.current = true;
     try {
@@ -141,6 +151,8 @@ function FixedPanel({ projectId, viewKey, workflow, settings = [], items, onClos
   };
 
   const confirmHide = confirming?.kind === 'hide' ? all.find((x) => x.key === confirming.key) : undefined;
+  const mergeGuest = confirming?.kind === 'merge' ? all.find((x) => x.key === confirming.key) : undefined;
+  const mergeHost = confirming?.kind === 'merge' ? all.find((x) => x.key === confirming.host) : undefined;
 
   return (
     <Modal
@@ -165,6 +177,8 @@ function FixedPanel({ projectId, viewKey, workflow, settings = [], items, onClos
               <strong>{c.renamed ? shownName(c) : c.label}</strong>
               <span className="small muted"> · {plural(cardsOf(c), 'carte', 'cartes')}</span>
               {c.isInitial && <p className="small muted kanban-columns-note">{startColumnCannotHide(c.label)}</p>}
+              {c.mergedInto && <p className="small muted kanban-columns-note">{mergedWithNote(all.find((x) => x.key === c.mergedInto)?.label ?? c.mergedInto)}</p>}
+              {guestsOf(c).length > 0 && <p className="small muted kanban-columns-note">{hostsNote(guestsOf(c).map((g) => g.label))}</p>}
             </div>
             {renaming?.key === c.key ? (
               <form
@@ -206,9 +220,22 @@ function FixedPanel({ projectId, viewKey, workflow, settings = [], items, onClos
                     {COLUMN_SHOW}
                   </Button>
                 ) : (
-                  !c.isInitial && (
+                  !c.isInitial &&
+                  !c.mergedInto &&
+                  guestsOf(c).length === 0 && (
                     <Button size="sm" data-col-action="hide" aria-label={`${COLUMN_HIDE} « ${c.label} »`} onClick={() => hide(c)}>
                       {COLUMN_HIDE}
+                    </Button>
+                  )
+                )}
+                {c.mergedInto ? (
+                  <Button size="sm" data-col-action="unmerge" aria-label={`${COLUMN_MERGE_UNDO} « ${c.label} »`} onClick={() => void write(c.key, 'unmerge', { mergedInto: null })}>
+                    {COLUMN_MERGE_UNDO}
+                  </Button>
+                ) : (
+                  mergeHosts(c).length > 0 && (
+                    <Button size="sm" data-col-action="merge" aria-label={`${COLUMN_MERGE} « ${c.label} »`} onClick={() => setConfirming({ kind: 'merge', key: c.key, host: mergeHosts(c)[0]!.key })}>
+                      {COLUMN_MERGE}
                     </Button>
                   )
                 )}
@@ -228,6 +255,28 @@ function FixedPanel({ projectId, viewKey, workflow, settings = [], items, onClos
               onClick={() => void write(confirmHide.key, 'hide', { hidden: true }).then((done) => done && setConfirming(null))}
             >
               {COLUMN_HIDE}
+            </Button>
+            <Button size="sm" onClick={() => setConfirming(null)}>
+              {COLUMN_RENAME_CANCEL}
+            </Button>
+          </div>
+        </div>
+      )}
+      {mergeGuest && mergeHost && confirming?.kind === 'merge' && (
+        <div className="kanban-columns-confirm" role="alertdialog" aria-label={mergeAsk(mergeGuest.label, mergeHost.label)} data-testid="kanban-merge-confirm">
+          <FormField label={COLUMN_MERGE_TARGET} htmlFor="kanban-merge-host">
+            <select id="kanban-merge-host" value={confirming.host} onChange={(e) => setConfirming({ kind: 'merge', key: confirming.key, host: e.target.value })}>
+              {mergeHosts(mergeGuest).map((x) => (
+                <option key={x.key} value={x.key}>
+                  {x.label}
+                </option>
+              ))}
+            </select>
+          </FormField>
+          <p>{mergeAsk(mergeGuest.label, mergeHost.label)}</p>
+          <div className="kanban-columns-actions">
+            <Button size="sm" variant="primary" data-autofocus onClick={() => void write(mergeGuest.key, 'unmerge', { mergedInto: mergeHost.key }).then((done) => done && setConfirming(null))}>
+              {MERGE_CONFIRM}
             </Button>
             <Button size="sm" onClick={() => setConfirming(null)}>
               {COLUMN_RENAME_CANCEL}
