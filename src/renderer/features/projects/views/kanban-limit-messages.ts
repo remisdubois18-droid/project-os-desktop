@@ -26,3 +26,8 @@ export function alreadyContains(cards: number, limit: number): string | null {
 
 /** En-tête quand un filtre masque des cartes de la colonne : les deux notions se croisent, chacune garde son mot. */
 export const shownAndLimit = (shown: number, limitText: string): string => `${plural(shown, 'affichée', 'affichées')} · ${limitText}`;
+
+/* ------------------------------------------------------------------------------------------------ Confirmation avant d'ajouter */
+export const CONFIRM_TITLE = 'Limite de cartes';
+export const CONFIRM_PLACE = 'Placer quand même';
+export const CONFIRM_CANCEL = 'Annuler';

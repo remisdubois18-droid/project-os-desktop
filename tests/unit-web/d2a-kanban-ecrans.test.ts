@@ -14,7 +14,9 @@ import { KanbanFilterBar } from '../../src/renderer/features/projects/views/Kanb
 import { KanbanLabelsDialog } from '../../src/renderer/features/projects/views/KanbanLabelsDialog';
 import { KanbanModeNote } from '../../src/renderer/features/projects/views/KanbanModeNote';
 import { EMPTY_FILTER, type KanbanFilter } from '../../src/renderer/features/projects/views/kanban-filter';
-import { KanbanLimitDialog } from '../../src/renderer/features/projects/views/KanbanLimitDialog';
+import { KanbanLimitConfirm, KanbanLimitDialog } from '../../src/renderer/features/projects/views/KanbanLimitDialog';
+import { KanbanReason } from '../../src/renderer/features/projects/views/KanbanReason';
+import { limitSentenceFor } from '../../src/renderer/features/projects/views/use-limit-guard';
 import { limitAccess } from '../../src/renderer/features/projects/views/use-board-state';
 import { labelAccess } from '../../src/renderer/features/projects/views/use-labels-state';
 
@@ -290,5 +292,61 @@ describe('fenêtre de limite', () => {
     expect(text(limitDialog({ current: 3, cards: 7 }))).toContain('Cette colonne contient déjà 7 cartes : elle sera signalée comme dépassée.');
     expect(text(limitDialog({ current: 7, cards: 7 }))).toContain('Cette colonne contient déjà 7 cartes : la limite sera signalée comme atteinte.');
     expect(text(limitDialog({ current: 9, cards: 7 }))).not.toContain('contient déjà');
+  });
+});
+
+/* ------------------------------------------------------------------------------------------------ Étape 7b : confirmation avant d'ajouter */
+describe('fenêtre de confirmation de la limite', () => {
+  const confirmHtml = (sentence: string) => renderToStaticMarkup(createElement(KanbanLimitConfirm, { sentence, onConfirm: () => undefined, onCancel: () => undefined }));
+  it('dit la limite atteinte, propose « Placer quand même » et « Annuler », rien d’autre', () => {
+    const html = confirmHtml('La colonne « En cours » a déjà atteint sa limite (5 cartes sur 5). Placer quand même A-7 ici ?');
+    const t = text(html);
+    expect(t).toContain('La colonne « En cours » a déjà atteint sa limite (5 cartes sur 5). Placer quand même A-7 ici ?');
+    expect(t).toContain('Placer quand même');
+    expect(t).toContain('Annuler');
+    expect(html.match(/<button[^>]*class="btn /g)).toHaveLength(2);
+    noInternal(html);
+  });
+  it('variante « dépasse déjà sa limite »', () => {
+    expect(text(confirmHtml('La colonne « En cours » dépasse déjà sa limite (6 cartes sur 5). Placer quand même A-7 ici ?'))).toContain('dépasse déjà sa limite (6 cartes sur 5)');
+  });
+});
+
+describe('une seule fenêtre par geste : la phrase de limite s’ajoute à la fenêtre de commentaire ou de justification', () => {
+  const reason = (kind: 'comment' | 'derogation', limitNote?: string) =>
+    renderToStaticMarkup(createElement(KanbanReason, { kind, cardRef: 'A-7', stepLabel: 'Terminer', target: 'Terminée', onCancel: () => undefined, onConfirm: () => undefined, ...(limitNote ? { limitNote } : {}) }));
+  const sentence = 'La colonne « Terminée » a déjà atteint sa limite (1 carte sur 1). Placer quand même A-7 ici ?';
+  it('commentaire obligatoire : les deux phrases dans la même fenêtre', () => {
+    const html = reason('comment', sentence);
+    expect(html.match(/role="dialog"/g)).toHaveLength(1);
+    expect(text(html)).toContain('Commentaire obligatoire');
+    expect(text(html)).toContain(sentence);
+    noInternal(html);
+  });
+  it('justification d’une dérogation : de même', () => {
+    const html = reason('derogation', sentence);
+    expect(html.match(/role="dialog"/g)).toHaveLength(1);
+    expect(text(html)).toContain(sentence);
+  });
+  it('sans limite à signaler : la fenêtre est celle de D1A, inchangée', () => {
+    expect(text(reason('comment'))).not.toContain('Placer quand même');
+    expect(reason('comment')).not.toContain('kanban-reason-limit');
+  });
+});
+
+describe('limitSentenceFor : la phrase de confirmation d’une colonne', () => {
+  const column = (cards: string[], limit?: number) => ({ label: 'En cours', cards: cards.map((id) => ({ id })), ...(limit !== undefined ? { limit } : {}) });
+  it('colonne à sa limite : « a déjà atteint sa limite » ; au-delà : « dépasse déjà sa limite »', () => {
+    expect(limitSentenceFor(column(['a', 'b'], 2), { id: 'x', ref: 'A-7' })).toBe('La colonne « En cours » a déjà atteint sa limite (2 cartes sur 2). Placer quand même A-7 ici ?');
+    expect(limitSentenceFor(column(['a', 'b', 'c'], 2), { id: 'x', ref: 'A-7' })).toBe('La colonne « En cours » dépasse déjà sa limite (3 cartes sur 2). Placer quand même A-7 ici ?');
+  });
+  it('en dessous de la limite, sans limite, colonne inconnue, carte déjà dans la colonne : aucune phrase', () => {
+    expect(limitSentenceFor(column(['a'], 2), { id: 'x', ref: 'A-7' })).toBeNull();
+    expect(limitSentenceFor(column(['a', 'b']), { id: 'x', ref: 'A-7' })).toBeNull();
+    expect(limitSentenceFor(undefined, { id: 'x', ref: 'A-7' })).toBeNull();
+    expect(limitSentenceFor(column(['a', 'x'], 2), { id: 'x', ref: 'A-7' })).toBeNull();
+  });
+  it('carte pas encore créée (ajout rapide) : désignée par son titre', () => {
+    expect(limitSentenceFor(column(['a', 'b'], 2), { ref: 'la carte « Idée »' })).toBe('La colonne « En cours » a déjà atteint sa limite (2 cartes sur 2). Placer quand même la carte « Idée » ici ?');
   });
 });

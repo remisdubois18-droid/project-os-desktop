@@ -8,7 +8,7 @@ import { limitProblem } from '../../../../core/domain/board-limits';
 import { call, toApiError } from '../../../api/client';
 import { Button, FormField, Modal } from '../../../components/ui';
 import './kanban-limit.css';
-import { LIMIT_CANCEL, LIMIT_FIELD, LIMIT_NOTE, LIMIT_REMOVE, LIMIT_SAVE, alreadyContains, limitDialogTitle } from './kanban-limit-messages';
+import { CONFIRM_CANCEL, CONFIRM_PLACE, CONFIRM_TITLE, LIMIT_CANCEL, LIMIT_FIELD, LIMIT_NOTE, LIMIT_REMOVE, LIMIT_SAVE, alreadyContains, limitDialogTitle } from './kanban-limit-messages';
 
 export interface KanbanLimitDialogProps {
   projectId: string;
@@ -93,6 +93,32 @@ export function KanbanLimitDialog({ projectId, viewKey, columnKey, label, curren
           </p>
         )}
       </form>
+    </Modal>
+  );
+}
+
+/**
+ * Confirmation avant d'ajouter une carte à une colonne déjà à sa limite ou au-delà (D2a, 7b). Une limite prévient, elle ne
+ * bloque jamais : « Placer quand même » fait le geste, « Annuler » n'écrit rien. Le focus initial est sur « Annuler »
+ * (le choix sans conséquence) ; la fenêtre est rendue au niveau du tableau, une seule à la fois.
+ */
+export function KanbanLimitConfirm({ sentence, onConfirm, onCancel }: { sentence: string; onConfirm: () => void; onCancel: () => void }) {
+  return (
+    <Modal
+      title={CONFIRM_TITLE}
+      onClose={onCancel}
+      footer={
+        <>
+          <Button onClick={onCancel}>{CONFIRM_CANCEL}</Button>
+          <Button variant="primary" data-testid="kanban-limit-place" onClick={onConfirm}>
+            {CONFIRM_PLACE}
+          </Button>
+        </>
+      }
+    >
+      <div className="kanban-limit-confirm" data-testid="kanban-limit-confirm">
+        <p>{sentence}</p>
+      </div>
     </Modal>
   );
 }
