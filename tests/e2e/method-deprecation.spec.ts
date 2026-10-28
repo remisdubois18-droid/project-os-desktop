@@ -24,7 +24,7 @@ test('déprécier puis remettre en service une version de méthode', async () =>
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Méthodes'));
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
 
-  // Déprécier la méthode vierge fournie, avec un motif obligatoire.
+  // Déprécier la méthode vierge fournie (ses deux versions), avec un motif obligatoire.
   await openMethods(page);
   await page.getByRole('button', { name: 'Consulter « Méthode vierge » v1.0.0' }).click();
   await page.getByRole('button', { name: 'Déprécier…' }).click();
@@ -38,6 +38,14 @@ test('déprécier puis remettre en service une version de méthode', async () =>
   await shot(page, 'studio-04-depreciation');
   await page.getByRole('button', { name: 'Retour au catalogue' }).click();
   await expect(page.locator('tr[data-method="builtin.blank@1.0.0"]')).toContainText('Dépréciée');
+  // La version 1.1.0 reste proposée tant qu'elle n'est pas dépréciée à son tour.
+  await page.getByRole('button', { name: 'Consulter « Méthode vierge » v1.1.0' }).click();
+  await page.getByRole('button', { name: 'Déprécier…' }).click();
+  await dialog.getByLabel('Motif de la dépréciation').fill('Méthode non retenue par le service');
+  await dialog.getByRole('button', { name: 'Déprécier la version' }).click();
+  await expect(dialog).toBeHidden();
+  await page.getByRole('button', { name: 'Retour au catalogue' }).click();
+  await expect(page.locator('tr[data-method="builtin.blank@1.1.0"]')).toContainText('Dépréciée');
 
   // Plus proposée pour un nouveau projet ; les autres méthodes le restent.
   let wizard = await wizardChoices(page);
@@ -54,7 +62,8 @@ test('déprécier puis remettre en service une version de méthode', async () =>
   ({ app, page } = await launch(s));
   await openMethods(page);
   await expect(page.locator('tr[data-method="builtin.blank@1.0.0"]')).toContainText('Dépréciée');
-  await page.getByRole('button', { name: 'Consulter « Méthode vierge » v1.0.0' }).click();
+  await expect(page.locator('tr[data-method="builtin.blank@1.1.0"]')).toContainText('Dépréciée');
+  await page.getByRole('button', { name: 'Consulter « Méthode vierge » v1.1.0' }).click();
   await page.getByRole('button', { name: 'Remettre en service' }).click();
   await expect(page.locator('[data-deprecation]')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Déprécier…' })).toBeVisible();
