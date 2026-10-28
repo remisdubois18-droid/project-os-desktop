@@ -19,6 +19,7 @@ import { ExportDialog, ImportDialog } from './PackDialogs';
 import { LibraryDialog } from './LibraryDialog';
 import { isLibraryKey } from '../../../core/studio/library';
 import { isAllowed } from '../../components/permissions';
+import { ABANDON_CATALOG_LABEL, abandonCatalogName, abandonConfirm } from './mots-methodes';
 import { ORIGIN_LABELS, STATUS_LABELS, STATUS_TONES } from './labels';
 import './studio.css';
 
@@ -134,6 +135,7 @@ export function StudioPage() {
   // « Créer ma méthode » écrit un brouillon : le bouton n'est offert qu'à qui en a le droit (lecture sans trace, aucun refus
   // inscrit), relue à chaque changement de compte ou de rôle.
   const canCreate = useQuery(() => isAllowed('methods.createDraft'), [], (n) => n.some((x) => x.entityKind.startsWith('access'))).data === true;
+  const canAbandon = useQuery(() => isAllowed('methods.deleteDraft'), [], (n) => n.some((x) => x.entityKind.startsWith('access'))).data === true;
   // Ajouter une méthode prête à l'emploi = importer une méthode (administration) ; lecture du droit sans trace.
   const [canAddLibrary, setCanAddLibrary] = useState(false);
   useEffect(() => {
@@ -179,12 +181,12 @@ export function StudioPage() {
   };
 
   const deleteDraft = async (m: MethodVersionSummary) => {
-    if (!window.confirm(`Supprimer le brouillon « ${m.name} » v${m.version} ? Cette action est définitive.`)) return;
+    if (!window.confirm(abandonConfirm(m.name, m.version))) return;
     try {
       await call('methods.deleteDraft', { key: m.key, version: m.version });
-      toast.success('Brouillon supprimé');
+      toast.success('Brouillon abandonné');
     } catch (e) {
-      toast.error('Suppression impossible', [(e as Error).message]);
+      toast.error('Abandon impossible', [(e as Error).message]);
     }
   };
 
@@ -320,9 +322,11 @@ export function StudioPage() {
                             <Button size="sm" variant="primary" aria-label={`Modifier ${label}`} onClick={() => setScreen({ kind: 'edit', key: m.key, version: m.version })}>
                               Modifier
                             </Button>
-                            <Button size="sm" variant="danger" aria-label={`Supprimer le brouillon ${label}`} onClick={() => void deleteDraft(m)}>
-                              Supprimer
-                            </Button>
+                            {canAbandon && (
+                              <Button size="sm" variant="danger" aria-label={abandonCatalogName(m.name, m.version)} onClick={() => void deleteDraft(m)}>
+                                {ABANDON_CATALOG_LABEL}
+                              </Button>
+                            )}
                           </>
                         ) : (
                           <>

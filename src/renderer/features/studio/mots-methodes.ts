@@ -1,0 +1,47 @@
+/**
+ * Mots simples des écrans de « Méthodes » (E1-METHODE-GUIDEE, précédent : `mots-modeles.ts` de B2) : texte de publication dit en
+ * clair, rappel d'essai, confirmation d'abandon d'un brouillon. Un seul endroit : le catalogue, l'éditeur et l'essai reprennent
+ * ces constantes, jamais une copie. Fonctions pures, sans écran. Le glossaire correspondant est `docs/ergonomie/GLOSSAIRE_METHODES.md`.
+ */
+import type { MethodDefinition } from '../../../core/contracts/method';
+import { canonicalJson } from '../../../core/domain/canonical';
+
+/** Le texte du dialogue de publication, en trois morceaux pour que « irréversible » reste en gras (et reste dans le texte, 14 essais le cherchent). */
+export const PUBLISH_PARTS = {
+  before: 'La publication est ',
+  strong: 'irréversible',
+  after:
+    '. Une fois publiée, cette version ne peut plus être modifiée ni supprimée (on peut seulement la mettre de côté pour qu’elle ne soit plus proposée) ; pour la faire évoluer, vous créerez une nouvelle version. Vos projets actuels ne changent pas.',
+} as const;
+export const PUBLISH_TEXT = `${PUBLISH_PARTS.before}${PUBLISH_PARTS.strong}${PUBLISH_PARTS.after}`;
+
+export const NO_TRIAL_REMINDER = 'Vous n’avez pas encore essayé cette méthode telle qu’elle est maintenant.';
+export const TRY_FIRST_LABEL = 'Essayer d’abord';
+export const TRY_LABEL = 'Essayer ma méthode';
+
+/** Message d'un refus de publier : publier est réservé aux administrateurs. */
+export const PUBLISH_FORBIDDEN = 'Publier est réservé aux administrateurs : demandez à un administrateur de publier cette version.';
+export function publishErrorMessage(e: { code: string; message: string }): string {
+  return e.code === 'FORBIDDEN' ? PUBLISH_FORBIDDEN : e.message;
+}
+
+/** Marque d'une définition essayée : sa forme canonique, comparée à celle de la définition à publier. */
+export function triedMark(def: MethodDefinition): string {
+  return canonicalJson(def);
+}
+
+/**
+ * Le rappel d'essai est rattaché à la définition essayée, pas à la session de l'éditeur : il reste tant que la forme canonique de
+ * la définition à publier n'est pas celle de la dernière définition ouverte dans l'essai (`null` : aucun essai). Une modification
+ * faite après l'essai le rappelle. Jamais bloquant.
+ */
+export function needsTrialReminder(def: MethodDefinition, lastTried: string | null): boolean {
+  return lastTried === null || triedMark(def) !== lastTried;
+}
+
+/** Abandon d'un brouillon : un seul libellé dans l'éditeur et l'essai, un seul geste dans le catalogue, une seule confirmation. */
+export const ABANDON_LABEL = 'Abandonner ce brouillon';
+export const ABANDON_CATALOG_LABEL = 'Abandonner';
+export const abandonCatalogName = (name: string, version: string): string => `Abandonner le brouillon « ${name} » v${version}`;
+export const abandonConfirm = (name: string, version: string): string =>
+  `Abandonner le brouillon « ${name} » v${version} ? Il sera supprimé définitivement ; les versions publiées ne sont pas touchées.`;
