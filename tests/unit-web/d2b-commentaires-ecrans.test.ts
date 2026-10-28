@@ -92,7 +92,7 @@ describe('bloc « Commentaires »', () => {
 });
 
 describe('compteur de la carte du tableau', () => {
-  const badge = (n: number | undefined) => renderToStaticMarkup(createElement(KanbanCardBadges, { itemRef: 'A-3', counts: n === undefined ? undefined : { comments: n } }));
+  const badge = (n: number | undefined) => renderToStaticMarkup(createElement(KanbanCardBadges, { itemRef: 'A-3', counts: n === undefined ? undefined : { comments: n, files: 0 } }));
   it('« 1 commentaire », « 3 commentaires », rien à zéro, nom complet pour les technologies d’assistance, aucune icône', () => {
     expect(plain(badge(1))).toContain('1 commentaire');
     expect(plain(badge(1))).not.toContain('1 commentaires');
@@ -103,9 +103,6 @@ describe('compteur de la carte du tableau', () => {
     expect(badge(0)).toBe('');
     expect(badge(undefined)).toBe('');
   });
-  it('la livraison « commentaires seuls » n’appelle aucune méthode cardfile.*', () => {
-    const sources = import.meta.glob('../../src/renderer/features/projects/{views/use-card-counts.ts,views/KanbanCardBadges.tsx,CardComments.tsx}', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
-    expect(Object.keys(sources)).toHaveLength(3);
-    for (const src of Object.values(sources)) expect(src).not.toMatch(/cardfile/);
-  });
+  // La livraison « commentaires seuls » (étape 3) n'appelait aucune méthode `cardfile.*` ; depuis l'étape 7 le tableau lit aussi
+  // `cardfile.counts` : ce constat de l'étape 3 est retiré, pas affaibli (voir le Journal de la fiche).
 });

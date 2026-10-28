@@ -65,6 +65,12 @@ export interface CommentsModel {
   };
 }
 
+/** Le projet accepte les écritures (actif) ; droit de le lire inconnu ou refusé : actif (le serveur reste l'autorité). */
+export function useProjectActive(projectId: string): boolean {
+  const project = useQuery(() => callIfAllowed('projects.get', { id: projectId }, projectId), [projectId], (n) => n.some((x) => x.entityKind === 'project' && x.entityId === projectId));
+  return project.data === null || project.data === undefined ? true : project.data.project.status === 'active';
+}
+
 /** Chargement, droits et gestes d'un fil. `null` : le compte ne lit pas les commentaires de cette carte (le bloc est absent). */
 export function useCardComments(itemId: string, projectId: string, cardDeleted: boolean): CommentsModel | null {
   const thread = useQuery(
@@ -74,7 +80,7 @@ export function useCardComments(itemId: string, projectId: string, cardDeleted: 
   );
   const right = useQuery(() => permissionFor('comment.add', projectId), [projectId], (n) => n.some((x) => x.entityKind.startsWith('access')));
   // Projet clos ou archivé : le serveur refuse l'écriture ; l'écran ne propose pas de commande qu'il sait refusée.
-  const project = useQuery(() => callIfAllowed('projects.get', { id: projectId }, projectId), [projectId], (n) => n.some((x) => x.entityKind === 'project' && x.entityId === projectId));
+  const projectActive = useProjectActive(projectId);
   const [draft, setDraft] = useState('');
   const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
@@ -85,7 +91,6 @@ export function useCardComments(itemId: string, projectId: string, cardDeleted: 
   const inFlight = useRef(false);
   // Où rendre le focus quand le geste est fait : le champ, ou le bouton « Modifier » du commentaire modifié.
   const [focusAfter, setFocusAfter] = useState<{ kind: 'field' } | { kind: 'edit-button'; id: string } | null>(null);
-  const projectActive = project.data === null || project.data === undefined ? true : project.data.project.status === 'active';
   const readOnlyNote = cardDeleted ? COMMENTS_CARD_DELETED : !projectActive ? COMMENTS_PROJECT_CLOSED : null;
   const canWrite = readOnlyNote === null && right.data !== 'no';
 
