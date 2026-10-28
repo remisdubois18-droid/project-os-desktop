@@ -132,9 +132,9 @@ export function workflowFromModel(existing: readonly WorkflowDef[], model: Workf
 
 /** Libellés de la règle d'une condition `linked`, pour le Studio. */
 export const LINKED_REQUIRE_LABELS: Record<LinkedCondition['require'], string> = {
-  none: 'aucun objet ne doit être dans ces états',
-  min: 'au moins un nombre d’objets',
-  filled: 'chaque objet a un champ renseigné',
+  none: 'aucun élément ne doit être dans ces états',
+  min: 'au moins un nombre d’éléments',
+  filled: 'chaque élément a un champ renseigné',
 };
 
 /** Sépare les conditions `linked` de premier niveau (saisies à part) des autres (constructeur de conditions). */

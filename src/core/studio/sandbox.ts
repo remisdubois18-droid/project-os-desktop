@@ -50,7 +50,7 @@ export function runSandbox(def: MethodDefinition, sample: SandboxSample): Sandbo
     .map((s) => {
       const o = options.find((x) => x.to === s.key);
       if (!o) {
-        return { to: s.key, label: s.label, status: 'undeclared', commentRequired: false, reasons: ['Transition non prévue par le workflow.'] };
+        return { to: s.key, label: s.label, status: 'undeclared', commentRequired: false, reasons: ['Transition non prévue par les étapes.'] };
       }
       return { to: s.key, label: o.label, status: o.allowed ? 'allowed' : 'blocked', commentRequired: o.commentRequired, reasons: o.reasons };
     });

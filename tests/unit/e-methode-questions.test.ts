@@ -385,6 +385,7 @@ describe('forme des types communs comparée à celle de « Méthode simple » 1.
     const mine = shape(def, key);
     const ref = shape(simpleMethod_1_6_0, key);
     if (key === 'action') ref.fields = ref.fields.filter((f) => f !== 'duree:number'); // champ calculé : mode expert
+    if (key === 'reunion') ref.titleLabel = 'Sujet'; // voulu différent (étape 5) : « Objet » (le sujet d'une réunion) est un mot du glossaire
     expect(mine).toEqual(ref);
   });
   it.each(['decision', 'reunion', 'document'])('étapes et passages de « %s »', (key) => {

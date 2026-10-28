@@ -115,7 +115,7 @@ test('assistant : actions et documents, étapes avec blocage, calendrier → bro
   await expect(page.getByRole('button', { name: 'Enregistrer le brouillon' })).toBeDisabled();
   await expect(page.getByText('Toutes les modifications sont enregistrées')).toBeVisible();
   // Mode expert : ajouter un champ à la main, enregistrer.
-  await page.getByRole('tab', { name: 'Types d’objets' }).click();
+  await page.getByRole('tab', { name: 'Types d’éléments' }).click();
   await expect(page.getByRole('button', { name: /^Action/ })).toHaveAttribute('aria-current', 'true');
   await page.getByLabel('Libellé du nouveau champ').fill('Charge (j)');
   await page.getByLabel('Type du nouveau champ').selectOption({ label: 'Nombre' });
@@ -132,7 +132,7 @@ test('assistant : actions et documents, étapes avec blocage, calendrier → bro
   await openMethods(page);
   await expect(page.locator('tr[data-method="user.suivi_des_travaux@1.0.0"]')).toContainText('Brouillon');
   await page.getByRole('button', { name: 'Modifier « Suivi des travaux » v1.0.0' }).click();
-  await page.getByRole('tab', { name: 'Types d’objets' }).click();
+  await page.getByRole('tab', { name: 'Types d’éléments' }).click();
   await expect(page.getByRole('group', { name: 'Champ Charge (j)' })).toBeVisible();
   const after = await api<{ checksum: string; definition: { objectTypes: { key: string; fields: { key: string }[] }[] } }>(page, 'methods.get', { key: 'user.suivi_des_travaux', version: '1.0.0' });
   expect(after.checksum).toBe(saved.checksum);

@@ -37,7 +37,7 @@ test('prérequis de jalon écrits au Studio, simulés, publiés puis appliqués 
   await phase1.getByRole('group', { name: 'Ajouter un prérequis (jalon de sortie de la phase 1)' }).getByRole('button', { name: '+ Au moins N éléments…' }).click();
   await expect(phase1.getByLabel('Nature du prérequis 1, jalon de sortie de la phase 1')).toHaveValue('min_items');
   await phase1.getByLabel('Texte affiché du prérequis 1, jalon de sortie de la phase 1').fill('Au moins une action du cadrage est terminée.');
-  await phase1.getByLabel(/Dérogation permise/).check();
+  await phase1.getByLabel(/Exception justifiée permise/).check();
 
   // Jalon de clôture : « tous les éléments » sur les décisions. Exiger « En cours » est impossible (les décisions de la
   // Méthode simple n'ont aucun état en cours) : la simulation le signale ; « Terminé ou Annulé » est possible.
@@ -67,7 +67,7 @@ test('prérequis de jalon écrits au Studio, simulés, publiés puis appliqués 
   const viewer = page.locator('#sv-phases').locator('..');
   await expect(viewer).toContainText('Éléments attendus : Actions');
   await expect(viewer).toContainText('« Au moins une action du cadrage est terminée. » — Au moins 1 élément(s) (Actions) de la phase tels que Catégorie d’état est égal à « Terminé »');
-  await expect(viewer).toContainText('dérogation motivée permise');
+  await expect(viewer).toContainText('exception justifiée permise');
   await expect(viewer).toContainText('« Aucune décision ne reste à instruire. » — Tous les éléments (Décisions) du projet : Catégorie d’état est différent de « À faire »');
 
   // Projet réel : le prérequis manque → pas de validation, dérogation possible ; refus motivé.

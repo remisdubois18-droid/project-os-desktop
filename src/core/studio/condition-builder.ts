@@ -154,7 +154,7 @@ function valueText(field: string, value: Scalar, ctx: DescribeContext): string {
 function describeLinked(c: LinkedCondition, ctx: DescribeContext): string {
   const via = 'link' in c.via ? `par le lien « ${c.via.link} »` : `par leur champ « ${c.via.reference} »`;
   const states = c.states ? ` à l’état ${c.states.join(' ou ')}` : '';
-  const what = `objets « ${c.typeKey} » reliés ${via}${states}`;
+  const what = `éléments « ${c.typeKey} » reliés ${via}${states}`;
   if (c.require === 'none') return `aucun des ${what}`;
   if (c.require === 'min') return `au moins ${c.count} des ${what}`;
   return `tous les ${what} ont « ${c.field} » renseigné`;

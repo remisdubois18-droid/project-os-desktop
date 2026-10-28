@@ -77,7 +77,7 @@ export function ExportDialog({ method, onClose }: { method: MethodVersionSummary
       <form id="studio-export-form" onSubmit={submit}>
         <ErrorBanner error={error} />
         <p className="muted">
-          Le pack contient la définition complète de cette version, son auteur (sauf si vous cochez « Exporter sans mon nom »), sa date et son empreinte d’intégrité. Il peut être importé dans un autre espace
+          Le pack contient la définition complète de cette version, son auteur (sauf si vous cochez « Exporter sans mon nom »), sa date et son code de contrôle d’intégrité. Il peut être importé dans un autre espace
           sans remplacer aucune version existante.
         </p>
         <label className="studio-check">
@@ -121,12 +121,12 @@ function Preview({ preview }: { preview: PackPreview }) {
       </h3>
       <p className="small">
         Clé <code className="studio-key">{preview.key}</code> · exporté le {formatDateTime(preview.exportedAt)} par {preview.author || 'auteur non indiqué'} avec{' '}
-        {preview.software.name} {preview.software.version} · empreinte vérifiée
+        {preview.software.name} {preview.software.version} · code de contrôle vérifié
       </p>
       {preview.description && <p>{preview.description}</p>}
       <ul className="small">
-        <li>Types d’objets : {preview.summary.objectTypes.join(', ') || 'aucun'}</li>
-        <li>Workflows : {preview.summary.workflows.join(', ') || 'aucun'}</li>
+        <li>Types d’éléments : {preview.summary.objectTypes.join(', ') || 'aucun'}</li>
+        <li>Étapes : {preview.summary.workflows.join(', ') || 'aucun'}</li>
         <li>Vues : {preview.summary.views.join(', ') || 'aucune'}</li>
         <li>Phases : {preview.summary.phases.join(' → ') || 'aucune'}</li>
       </ul>

@@ -22,14 +22,14 @@ test('modèle de workflow copié dans la méthode, modifié, puis utilisé dans 
   await expect(page.getByText('Validation : aucune erreur bloquante.')).toBeVisible();
 
   // Modèle de départ : « Simple » par défaut ; le modèle choisi est décrit.
-  await page.getByRole('tab', { name: 'Workflows' }).click();
+  await page.getByRole('tab', { name: 'Étapes' }).click();
   const model = page.getByLabel('Modèle de départ');
   await expect(model).toHaveValue('simple');
   await model.selectOption({ label: 'Rédaction et relecture' });
   await expect(page.locator('#studio-new-workflow-model-hint')).toContainText('l’abandon demande un commentaire. Copié dans la méthode, puis librement modifiable.');
-  await page.getByLabel('Nouveau workflow').fill('Relecture des livrables');
-  await page.getByRole('button', { name: 'Ajouter le workflow' }).click();
-  const editor = page.getByRole('region', { name: 'Workflow Relecture des livrables' });
+  await page.getByLabel('Nouvelles étapes').fill('Relecture des livrables');
+  await page.getByRole('button', { name: 'Ajouter ces étapes' }).click();
+  const editor = page.getByRole('region', { name: 'Étapes Relecture des livrables' });
   await expect(editor.getByLabel('Libellé de l’état 1')).toHaveValue('Brouillon');
   await expect(editor.getByLabel('Libellé de l’état 5')).toHaveValue('Abandonné');
   await expect(editor.getByRole('group', { name: 'Transition Brouillon, À corriger → En relecture' })).toBeVisible();
@@ -40,23 +40,23 @@ test('modèle de workflow copié dans la méthode, modifié, puis utilisé dans 
 
   // Seconde copie du même modèle : indépendante de la première (libellé d'origine, clé distincte).
   await page.getByLabel('Modèle de départ').selectOption({ label: 'Rédaction et relecture' });
-  await page.getByLabel('Nouveau workflow').fill('Relecture des notes');
-  await page.getByRole('button', { name: 'Ajouter le workflow' }).click();
-  await expect(page.getByRole('region', { name: 'Workflow Relecture des notes' }).getByLabel('Libellé de l’état 1')).toHaveValue('Brouillon');
-  await page.getByRole('navigation', { name: 'Workflows' }).getByRole('button', { name: 'Relecture des livrables' }).click();
+  await page.getByLabel('Nouvelles étapes').fill('Relecture des notes');
+  await page.getByRole('button', { name: 'Ajouter ces étapes' }).click();
+  await expect(page.getByRole('region', { name: 'Étapes Relecture des notes' }).getByLabel('Libellé de l’état 1')).toHaveValue('Brouillon');
+  await page.getByRole('navigation', { name: 'Étapes' }).getByRole('button', { name: 'Relecture des livrables' }).click();
   await expect(editor.getByLabel('Libellé de l’état 1')).toHaveValue('Premier jet');
 
   // Appliquer la copie modifiée au type « Action », enregistrer et publier.
-  await page.getByRole('tab', { name: 'Types d’objets' }).click();
+  await page.getByRole('tab', { name: 'Types d’éléments' }).click();
   await expect(page.getByRole('button', { name: /^Action/ })).toHaveAttribute('aria-current', 'true');
-  await page.getByLabel('Workflow', { exact: true }).selectOption({ label: 'Relecture des livrables' });
+  await page.getByLabel('Étapes', { exact: true }).selectOption({ label: 'Relecture des livrables' });
   await expect(page.getByText('Validation : aucune erreur bloquante.')).toBeVisible();
   await page.getByRole('button', { name: 'Enregistrer le brouillon' }).click();
   await expect(page.getByText('Toutes les modifications sont enregistrées')).toBeVisible();
   await page.getByRole('button', { name: 'Publier…' }).click();
   await dialog.getByRole('button', { name: 'Publier définitivement la version 1.0.0' }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByRole('article', { name: 'Workflow Relecture des livrables' })).toContainText('Premier jet');
+  await expect(page.getByRole('article', { name: 'Étapes Relecture des livrables' })).toContainText('Premier jet');
 
   // Projet : une action commence à l'état initial de la copie, et la suit.
   await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();

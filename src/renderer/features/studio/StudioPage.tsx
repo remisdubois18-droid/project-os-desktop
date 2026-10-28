@@ -254,7 +254,7 @@ export function StudioPage() {
         <div>
           <h1>Méthodes</h1>
           <p className="muted">
-            Les méthodes définissent types d’éléments, champs, workflows, vues et phases. Une version publiée ne change plus : chaque projet garde la sienne.
+            Les méthodes définissent types d’éléments, champs, étapes, vues et phases. Une version publiée ne change plus : chaque projet garde la sienne.
           </p>
           <p className="muted">
             Trois façons de commencer : « Créer ma méthode » (quelques questions, pour obtenir un brouillon), « Copier » une méthode existante, ou « Nouvelle méthode » (une

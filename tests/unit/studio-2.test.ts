@@ -143,7 +143,7 @@ describe('blocs de modules (E-3)', () => {
 
   it('méthode sans type de risque : l’exemple ajoute le type et son workflow, annoncés avant', () => {
     const def = { ...bare(), objectTypes: bare().objectTypes.filter((t) => t.key !== 'risque'), workflows: bare().workflows.filter((w) => w.key !== 'risque') };
-    expect(recommendedAdditions(def, 'risks')).toEqual(['type d’objet « Risque »', 'workflow « Suivi des risques »']);
+    expect(recommendedAdditions(def, 'risks')).toEqual(['type d’élément « Risque »', 'étapes « Suivi des risques »']);
     const next = startFromRecommended(def, 'risks');
     valid(next);
     expect(moduleBlockIssues(next, 'risks')).toEqual([]);

@@ -62,10 +62,10 @@ test('transition limitée à un type dans le Studio, puis appliquée aux éléme
   await expect(page.getByText(/ne peut jamais être franchie.*/).first()).toContainText('(type « Décision »)');
 
   // Transition « À faire → Terminé » limitée au type Action.
-  await page.getByRole('tab', { name: 'Workflows' }).click();
+  await page.getByRole('tab', { name: 'Étapes' }).click();
   const card = page.getByRole('group', { name: 'Transition À faire → Terminé' });
   const scope = card.getByRole('group', { name: 'Types concernés par la transition' });
-  await scope.getByLabel('Tous les types du workflow').uncheck();
+  await scope.getByLabel('Tous les types de ces étapes').uncheck();
   await expect(scope.getByLabel('Action')).toBeChecked();
   await expect(scope.getByLabel('Action')).toBeDisabled(); // au moins un type reste visé
   await expect(scope.getByLabel('Décision')).not.toBeChecked();
