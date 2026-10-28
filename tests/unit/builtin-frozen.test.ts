@@ -24,6 +24,8 @@ const CURRENT: Record<string, string> = {
   'builtin.simple@1.6.0': 'ccdcc7dcdf711cccaead6185afdefc54c2ba3c182fb03191a3bbe0a8335e16ec',
   'builtin.phases@1.3.0': 'dc820aa5d818b2bdbcb9298cc185b23f4347221a517ed643b0e8aa44e9c3c251',
   'builtin.blank@1.1.0': 'a5b8e7a648eab9df11b7c77c5f5b208f4c239c37c61ccb11a3b10002723d9126',
+  // D1B (2026-10-28) : méthode « Tableau libre » (aucune étape imposée), première version.
+  'builtin.board@1.0.0': '3b356150ba189c5c5cc2ac3b921a2028f3359006377a2fc25ff26c79c2ea6d20',
 };
 
 /**

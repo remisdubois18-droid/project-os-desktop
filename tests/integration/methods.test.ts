@@ -19,6 +19,7 @@ describe('méthodes fournies et choix de méthode (UC-04)', () => {
     expect(list.map((m) => `${m.key}@${m.version}:${m.status}`).sort()).toEqual([
       'builtin.blank@1.0.0:published',
       'builtin.blank@1.1.0:published',
+      'builtin.board@1.0.0:published',
       'builtin.phases@1.0.0:published',
       'builtin.phases@1.3.0:published',
       'builtin.simple@1.0.0:published',

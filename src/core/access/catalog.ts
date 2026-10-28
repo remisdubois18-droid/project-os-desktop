@@ -704,6 +704,20 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'checklist.remove': w('Retirer une case', 'checklist', entity()),
   'checklist.move': w('Déplacer une case', 'checklist', entity()),
 
+  /* ---------------------------------------------------------------- Colonnes du tableau Kanban (module `boards`, D1B) */
+  // Lire un tableau et ranger une carte relèvent du groupe « Objets » (le Contributeur place les cartes) ; régler les colonnes
+  // est une configuration du projet (groupe « Projets », comme `phases.assignRole`) : responsable de projet et administrateur.
+  // `board.get` vise le projet entier (sans type ni objet) : un compte à lecture limitée est refusé, voulu (il voit les colonnes
+  // de la méthode, sans réglage).
+  'board.get': r('Lire les colonnes d’un tableau', 'items', project()),
+  'board.placeCard': w('Ranger une carte dans une colonne d’un tableau libre', 'items', item('itemId')),
+  'board.createColumn': w('Ajouter une colonne à un tableau libre', 'projects', project()),
+  'board.createColumns': w('Ajouter plusieurs colonnes à un tableau libre', 'projects', project()),
+  'board.updateColumn': w('Renommer ou déplacer une colonne d’un tableau libre', 'projects', project()),
+  'board.removeColumn': w('Retirer une colonne d’un tableau libre', 'projects', project()),
+  'board.setDisplay': w('Régler l’affichage d’une colonne de la méthode', 'projects', project()),
+  'board.resetDisplay': w('Revenir aux colonnes de la méthode', 'projects', project()),
+
   /* ---------------------------------------------------------------- Comptes et droits */
   'access.status': always('État des droits et compte courant', 'access', ACCOUNT),
   'access.selectAccount': always('Choisir son compte sur ce poste', 'access', ACCOUNT, 'write'),
