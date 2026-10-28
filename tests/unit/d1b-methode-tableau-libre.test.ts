@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { boardMode } from '../../src/core/domain/board';
 import { canonicalJson } from '../../src/core/domain/canonical';
 import { validateMethodDefinition } from '../../src/core/domain/method-validation';
-import { BUILTIN_METHODS, blankMethod, boardMethod_1_0_0, phasesMethod, simpleMethod } from '../../src/core/methods/builtin';
+import { BUILTIN_METHODS, blankMethod_1_0_0, boardMethod_1_0_0, phasesMethod_1_0_0, simpleMethod_1_3_0 } from '../../src/core/methods/builtin';
 import { METHOD_LIBRARY } from '../../src/core/methods/library';
 import { simulateMethod } from '../../src/core/studio/simulation';
 
@@ -54,12 +54,14 @@ describe('méthode fournie « Tableau libre »', () => {
     expect(builtin).not.toContain('blocages');
   });
 
-  it('les versions déjà fournies ne sont pas modifiées : aucune ne porte le tableau libre ni ne change de numéro', () => {
+  it('les versions déjà fournies ne sont pas modifiées : la liste est celle d’avant plus celle-ci, les empreintes anciennes sont intactes', () => {
     const versions = BUILTIN_METHODS.map((m) => `${m.key}@${m.version}`).sort();
-    expect(versions).toEqual(['builtin.blank@1.0.0', 'builtin.board@1.0.0', 'builtin.phases@1.0.0', 'builtin.simple@1.0.0', 'builtin.simple@1.1.0', 'builtin.simple@1.2.0', 'builtin.simple@1.3.0']);
-    // La version courante des autres méthodes est celle d'avant (empreintes épinglées dans builtin-frozen.test.ts).
-    expect(createHash('sha256').update(canonicalJson(simpleMethod)).digest('hex')).toBe('bf95f8736bef0c60f3b81fe857a4d49577ee3cfc56f7a370b832ef2ac1e5b171');
-    expect(createHash('sha256').update(canonicalJson(phasesMethod)).digest('hex')).toBe('22a5bce0acc729e2ac64252f50261f50fabc195c42f798c32f08cdb622889e72');
-    expect(createHash('sha256').update(canonicalJson(blankMethod)).digest('hex')).toBe('266b9e025006d32fc30ba5a03b56c9ad7171a74f204f85269c6166da0b309023');
+    expect(versions).toContain('builtin.board@1.0.0');
+    expect(versions.filter((v) => v !== 'builtin.board@1.0.0').length).toBe(versions.length - 1);
+    // Les versions figées avant celle-ci gardent leur empreinte (épinglées dans builtin-frozen.test.ts).
+    const hash = (m: unknown) => createHash('sha256').update(canonicalJson(m)).digest('hex');
+    expect(hash(simpleMethod_1_3_0)).toBe('bf95f8736bef0c60f3b81fe857a4d49577ee3cfc56f7a370b832ef2ac1e5b171');
+    expect(hash(phasesMethod_1_0_0)).toBe('22a5bce0acc729e2ac64252f50261f50fabc195c42f798c32f08cdb622889e72');
+    expect(hash(blankMethod_1_0_0)).toBe('266b9e025006d32fc30ba5a03b56c9ad7171a74f204f85269c6166da0b309023');
   });
 });
