@@ -79,7 +79,7 @@ export function useRunner() {
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
   const run = useCallback(
-    async <T,>(fn: () => Promise<T>, success?: string | ((r: T) => string)): Promise<T | undefined> => {
+    async <T,>(fn: () => Promise<T>, success?: string | ((r: T) => string), onError?: (e: ApiError) => void): Promise<T | undefined> => {
       setBusy(true);
       setError(null);
       try {
@@ -87,7 +87,9 @@ export function useRunner() {
         if (success) toast.success(typeof success === 'function' ? success(r) : success);
         return r;
       } catch (e) {
-        setError(toApiError(e));
+        const apiError = toApiError(e);
+        setError(apiError);
+        onError?.(apiError);
         return undefined;
       } finally {
         setBusy(false);
