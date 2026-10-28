@@ -6,12 +6,15 @@
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-server/authority';
 import { createSyncServer } from '../../src/backend/sync-server/server';
+import { API_PARAM_SCHEMAS } from '../../src/core/contracts/api';
+import { ACCENT_BINDINGS, ACCENT_FORMATS, writeAccentTemplate } from '../fixtures/modeles-champs/accents';
 import { CHAMPS_BINDINGS, champsMethod, NOTE_METHOD_KEY, writeChampsDocx } from '../fixtures/modeles-champs/method';
 import { testEnv } from '../helpers/backend';
-import { app, banc, BOOT, bytesOf, identical, nettoyer, rows, settle, versionsOf } from './doc-versions-montage';
+import { app, banc, BOOT, bytesOf, identical, nettoyer, rows, settle, sync, versionsOf } from './doc-versions-montage';
 
 afterEach(nettoyer);
 
@@ -67,5 +70,91 @@ describe('B2 étape 1 — document généré avec ses champs, sur deux postes', 
     expect(vb).toEqual(va);
     expect(bytesOf(b, vb[0]!.relative_path)).toEqual(bytesOf(a, va[0]!.relative_path));
     identical(p, a, b);
+  });
+});
+
+/* ------------------------------------------------------------------ Étape 2 : noms d'emplacement accentués */
+
+const docx = ACCENT_FORMATS.find((f) => f.ext === 'docx')!;
+const REPLAYED = ['documents.setBindings', 'documents.recordTemplate', 'documents.recordTemplateVersion', 'documents.recordCreation', 'documents.recordVersion'] as const;
+
+/** Contrat d'avant B2 : un nom d'emplacement ne contient que des lettres latines non accentuées, des chiffres et « _ ». */
+const OLD_SLOT = /^[A-Za-z][A-Za-z0-9_]*$/;
+function bindingsIn(value: unknown, found: unknown[] = []): unknown[] {
+  if (Array.isArray(value)) value.forEach((v) => bindingsIn(v, found));
+  else if (value && typeof value === 'object') {
+    for (const [k, v] of Object.entries(value)) {
+      if (k === 'bindings' && Array.isArray(v)) found.push(...v);
+      else bindingsIn(v, found);
+    }
+  }
+  return found;
+}
+const refusedByOldContract = (params: unknown): boolean =>
+  (bindingsIn(params) as { slot: string; columns?: { column: string }[] }[]).some((b) => !OLD_SLOT.test(b.slot) || (b.columns ?? []).some((c) => !OLD_SLOT.test(c.column)));
+
+/** Poste A : modèle accentué importé, relié, publié, copié ; document généré puis régénéré ; version de modèle ajoutée. */
+async function travailAccentue(a: BackendApp, projectId: string) {
+  const source = writeAccentTemplate(docx, banc.env.root);
+  const t = await a.call('documents.importTemplate', { sourcePath: source, name: 'Note accentuée', methodKey: NOTE_METHOD_KEY, typeKey: 'note' });
+  await a.call('documents.setBindings', { versionId: t.versions[0]!.id, bindings: ACCENT_BINDINGS });
+  await a.call('documents.publishTemplateVersion', { versionId: t.versions[0]!.id });
+  const g = await a.call('documents.generate', { projectId, templateId: t.id, title: 'Accentuée', fields: { nature: 'info', confidentiel: true } });
+  await a.call('documents.generate', { projectId, templateId: t.id, documentId: g.document.item.id });
+  const copy = await a.call('documents.copyTemplate', { templateId: t.id, name: 'Copie accentuée' });
+  const v2 = await a.call('documents.importTemplateVersion', { templateId: t.id, sourcePath: source, note: 'Seconde' });
+  return { templateId: t.id, documentId: g.document.item.id, copyId: copy.id, draftVersionId: v2.versions.find((v) => v.status === 'draft')!.id };
+}
+
+describe('B2 étape 2 — noms accentués sur deux postes', () => {
+  it('contrat à jour : setBindings, recordTemplate, recordTemplateVersion, recordCreation et recordVersion rejouées sur B, lignes identiques', async () => {
+    const { a, b, p, projectId } = await montageChamps();
+    const w = await travailAccentue(a, projectId);
+    await settle(a, b);
+    const ops = rows<{ method: string }>(a, `SELECT DISTINCT method FROM sync_ops WHERE method LIKE 'documents.%'`).map((o) => o.method);
+    for (const m of REPLAYED) expect(ops, m).toContain(m);
+    for (const table of ['document_templates', 'document_template_versions', 'document_versions', 'document_details']) {
+      expect(rows(b, `SELECT * FROM ${table} ORDER BY 1`), table).toEqual(rows(a, `SELECT * FROM ${table} ORDER BY 1`));
+    }
+    const bound = rows<{ bindings: string }>(b, 'SELECT bindings FROM document_template_versions WHERE template_id = ? AND version = 1', w.templateId)[0]!;
+    expect(JSON.parse(bound.bindings).map((x: { slot: string }) => x.slot)).toContain('échéance');
+    expect(rows(b, 'SELECT id FROM document_templates WHERE id = ?', w.copyId)).toHaveLength(1);
+    identical(p, a, b);
+  });
+
+  it('récepteur à contrat ancien (simulé) : chaque opération qui porte une correspondance accentuée est refusée ; le constat du rejeu', async () => {
+    const { a, b, projectId } = await montageChamps();
+    await travailAccentue(a, projectId);
+    await sync(a);
+    // Les opérations réellement journalisées par A : celles qui portent un nom accentué sont refusées par le schéma d'avant.
+    const sent = rows<{ id: string; method: string; params: string }>(a, `SELECT id, method, params FROM sync_ops WHERE method LIKE 'documents.%'`);
+    const refused = new Set(sent.filter((o) => refusedByOldContract(JSON.parse(o.params))).map((o) => o.method));
+    expect([...refused].sort()).toEqual([...REPLAYED].sort());
+    // Récepteur B dont le contrat est celui d'avant : mêmes opérations, mêmes schémas, plus le refus de l'ancien nom.
+    const saved = new Map(REPLAYED.map((m) => [m, API_PARAM_SCHEMAS[m]!]));
+    try {
+      for (const m of REPLAYED) {
+        API_PARAM_SCHEMAS[m] = saved.get(m)!.superRefine((params, ctx) => {
+          if (refusedByOldContract(params)) ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Nom d’emplacement invalide.' });
+        });
+      }
+      await sync(b);
+    } finally {
+      for (const [m, schema] of saved) API_PARAM_SCHEMAS[m] = schema;
+    }
+    const received = new Map(rows<{ id: string; outcome: string }>(b, `SELECT id, outcome FROM sync_received WHERE method LIKE 'documents.%'`).map((r) => [r.id, r.outcome]));
+    for (const m of REPLAYED) {
+      const ofMethod = sent.filter((o) => o.method === m);
+      const carrying = ofMethod.filter((o) => refusedByOldContract(JSON.parse(o.params)));
+      expect(carrying.length, m).toBeGreaterThan(0);
+      // Refusée par le contrat ancien, l'opération est « reçue non appliquée » (échec consigné) ; les autres sont appliquées.
+      for (const o of ofMethod) expect(received.get(o.id), `${m} ${o.id}`).toBe(carrying.includes(o) ? 'failed' : 'applied');
+    }
+    expect(rows(b, 'SELECT id FROM document_versions')).toEqual(rows(b, 'SELECT id FROM document_versions WHERE 0'));
+    // Le rejeu ne s'arrête pas : une écriture ordinaire de A, après coup, arrive sur B.
+    await a.call('items.create', { projectId, typeKey: 'action', title: 'Après les refus' });
+    await settle(a);
+    await sync(b);
+    expect(rows(b, `SELECT id FROM items WHERE title = 'Après les refus'`)).toHaveLength(1);
   });
 });

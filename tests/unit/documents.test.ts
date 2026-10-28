@@ -38,7 +38,7 @@ describe('emplacements des modèles', () => {
     expect(parsePlaceholder(' objectif ')).toEqual({ slot: 'objectif', column: null });
     expect(parsePlaceholder('actions.titre')).toEqual({ slot: 'actions', column: 'titre' });
     expect(parsePlaceholder('a.b.c')).toBeNull();
-    expect(parsePlaceholder('é')).toBeNull();
+    expect(parsePlaceholder('é')).toEqual({ slot: 'é', column: null });
     expect(parsePlaceholder('')).toBeNull();
   });
 

@@ -143,7 +143,7 @@ describe('texte enrichi : contenu actif et refus expliqués (formats:rtf:import)
     expect(problemsOf(doc('\\pard {\\field{\\*\\fldinst HYPERLINK "http://x"}{\\fldrslt \\{\\{lien\\}\\}}}\\par'))).toEqual([expect.stringMatching(/^Emplacement non remplaçable : \{\{lien\}\} \(champ\)/)]);
     expect(problemsOf(doc('\\pard \\{\\{actions.titre\\}\\}\\par'))).toEqual(['La liste « actions » doit être placée dans une ligne de tableau ({{actions.colonne}}).']);
     expect(problemsOf(doc('\\trowd\\cellx1000\\cellx2000\\pard\\intbl \\{\\{a.x\\}\\}\\cell \\{\\{b.y\\}\\}\\cell\\row'))).toEqual(['La liste « b » partage une ligne de tableau avec une autre liste : une seule liste par ligne.']);
-    expect(problemsOf(doc('\\pard \\{\\{mal-forme\\}\\}\\par'))).toEqual(['Emplacement mal formé : « {{mal-forme}} » (attendu : {{nom}} ou {{liste.colonne}}, lettres, chiffres et « _ »).']);
+    expect(problemsOf(doc('\\pard \\{\\{mal-forme\\}\\}\\par'))).toEqual(['Emplacement mal formé : « {{mal-forme}} » (attendu : {{nom}} ou {{liste.colonne}}, lettres (accentuées ou non), chiffres et « _ »).']);
     // Emplacement laissé tel quel au rendu (résultat de champ) : signalé au compte rendu.
     expect(renderRtf(parse(doc('\\pard {\\field{\\*\\fldinst HYPERLINK "http://x"}{\\fldrslt \\{\\{lien\\}\\}}}\\par')), { scalars: {}, lists: {} }).report.leftover).toEqual(['{{lien}}']);
   });
