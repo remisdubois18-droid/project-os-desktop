@@ -88,5 +88,6 @@ export const ORDER_IMPOSSIBLE = COLUMN_RANK_OVERFLOW_MESSAGE;
 export const columnMoved = (label: string, position: number, total: number): string => `La colonne « ${label} » est maintenant en position ${position} sur ${total}.`;
 export const columnEdge = (label: string, edge: 'first' | 'last'): string => `La colonne « ${label} » est déjà ${edge === 'first' ? 'la première' : 'la dernière'}.`;
 export const cardPlacedAnnounce = (ref: string, label: string): string => `${ref} est maintenant dans « ${label} ».`;
+export const addedNotPlaced = (ref: string, target: string): string => `${ref} a été ajoutée, mais elle n’a pas pu être placée dans « ${target} ».`;
 export const columnSaveFailed = 'Cette colonne ne peut pas être enregistrée.';
 export const PLACE_FAILED = 'Cette carte ne peut pas être placée ici.';

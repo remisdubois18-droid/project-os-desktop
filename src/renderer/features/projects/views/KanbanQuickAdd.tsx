@@ -14,6 +14,7 @@ import { call, toApiError } from '../../../api/client';
 import { Button } from '../../../components/ui';
 import { useToast } from '../../../components/toast';
 import type { ProjectContext } from '../../types';
+import { addedNotPlaced } from './kanban-columns-messages';
 import { addedInFirstColumn, needsFullSheet, QUICK_ADD_CANCEL, QUICK_ADD_FIELD, QUICK_ADD_FULL, QUICK_ADD_OPEN, QUICK_ADD_SUBMIT, QUICK_ADD_TYPE, titleTooLong } from './kanban-messages';
 
 /** Même borne que `items.create` (contrat). */
@@ -30,13 +31,15 @@ export interface KanbanQuickAddProps {
   /** Noms affichés complets des deux colonnes quand elles sont renommées (D1B) ; sinon le libellé entre guillemets. */
   stateShown?: string | null;
   initialShown?: string | null;
+  /** Tableau libre : colonne où ranger la carte créée (`board.placeCard`) ; `first` : c'est la première colonne, où elle arrive d'elle-même. */
+  place?: { columnId: string; first: boolean };
   /** Copie partielle, projet clôturé ou archivé : rien n'est proposé. */
   readOnly: boolean;
   /** Pour l'essai de rendu statique : le champ est ouvert d'emblée. */
   defaultOpen?: boolean;
 }
 
-export function KanbanQuickAdd({ ctx, view, state, stateLabel, initial, initialLabel, stateShown, initialShown, readOnly, defaultOpen = false }: KanbanQuickAddProps) {
+export function KanbanQuickAdd({ ctx, view, state, stateLabel, initial, initialLabel, stateShown, initialShown, place, readOnly, defaultOpen = false }: KanbanQuickAddProps) {
   const toast = useToast();
   const def = ctx.method.definition;
   const types = view.typeKeys.map((k) => findType(def, k)).filter((t): t is NonNullable<typeof t> => !!t);
@@ -79,7 +82,15 @@ export function KanbanQuickAdd({ ctx, view, state, stateLabel, initial, initialL
     let created: Item | null = null;
     try {
       created = await call('items.create', { projectId: ctx.project.id, typeKey, title: text });
-      if (state !== initial) {
+      if (place && !place.first) {
+        // Tableau libre : aucune étape n'est écrite, la carte est rangée dans la colonne visée.
+        try {
+          await call('board.placeCard', { itemId: created.id, viewKey: view.key, columnId: place.columnId });
+        } catch (e) {
+          const err = toApiError(e);
+          toast.error(addedNotPlaced(created.ref, stateLabel), err.reasons ?? [err.message]);
+        }
+      } else if (state !== initial) {
         try {
           await call('items.transition', { id: created.id, rev: created.rev, to: state });
         } catch {
@@ -114,7 +125,7 @@ export function KanbanQuickAdd({ ctx, view, state, stateLabel, initial, initialL
   };
 
   return (
-    <form className="kanban-quick-add" onSubmit={(e) => void submit(e)} onKeyDown={onKeyDown} data-state={state}>
+    <form className="kanban-quick-add" onSubmit={(e) => void submit(e)} onKeyDown={onKeyDown} {...(place ? { 'data-column-id': state } : { 'data-state': state })}>
       {types.length > 1 && (
         <select aria-label={QUICK_ADD_TYPE} value={typeKey} onChange={(e) => setTypeKey(e.target.value)}>
           {types.map((t) => (

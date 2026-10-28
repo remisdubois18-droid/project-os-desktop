@@ -12,6 +12,7 @@ import type { WorkflowDef } from '../../src/core/contracts/method';
 import type { BoardState } from '../../src/core/contracts/api/boards';
 import { PROVISIONAL_COLUMN_ID, fixedBoardColumns, type DisplaySetting } from '../../src/core/domain/board';
 import { ToastProvider } from '../../src/renderer/components/toast';
+import { KanbanAddColumn } from '../../src/renderer/features/projects/views/KanbanAddColumn';
 import { KanbanColumnsPanel } from '../../src/renderer/features/projects/views/KanbanColumnsPanel';
 import { KanbanModeNote } from '../../src/renderer/features/projects/views/KanbanModeNote';
 import { boardAccess, buildColumns } from '../../src/renderer/features/projects/views/use-board-state';
@@ -198,5 +199,84 @@ describe('fenêtre « Colonnes » du mode fixe', () => {
     const html = render({ settings: [s('en_cours', { rank: '00000000V' })] });
     expect(html.indexOf('data-col-row="en_cours"')).toBeLessThan(html.indexOf('data-col-row="a_faire"'));
     expect(fixedBoardColumns(workflow, [s('en_cours', { rank: '00000000V' })]).shown[0]!.key).toBe('en_cours');
+  });
+});
+
+describe('étape 6 — mode libre : ajout de colonne', () => {
+  const html = (props: Record<string, unknown>) => renderToStaticMarkup(createElement(ToastProvider, null, createElement(KanbanAddColumn, { projectId: 'p', viewKey: 'kanban', columns: [], provisional: true, ...props })));
+  it('tableau libre sans colonne : l’invite, « Commencer avec À faire, En cours, Fait » et « Ajouter une colonne »', () => {
+    const out = html({});
+    expect(out).toContain('Ce tableau n’a pas encore de colonnes.');
+    expect(out).toContain('Commencer avec À faire, En cours, Fait');
+    expect(out).toContain('Ajouter une colonne');
+    expect(out).toContain('data-testid="kanban-add-column"');
+    noInternal(out);
+  });
+  it('tableau libre avec des colonnes : seulement « + Ajouter une colonne », pas d’invite', () => {
+    const out = html({ provisional: false, columns: [{ id: 'a', label: 'À faire', rank: 'G' }] });
+    expect(out).toContain('+ Ajouter une colonne');
+    expect(out).not.toContain('Commencer avec');
+    expect(out).not.toContain('Ce tableau n’a pas encore de colonnes.');
+  });
+  it('ouvert d’emblée : le champ « Nom de la nouvelle colonne » et ses deux boutons', () => {
+    const out = html({ provisional: false, columns: [{ id: 'a', label: 'À faire', rank: 'G' }], defaultOpen: true });
+    expect(out).toContain('Nom de la nouvelle colonne');
+    expect(out).toContain('Ajouter');
+    expect(out).toContain('Annuler');
+  });
+});
+
+describe('étape 6 — mode libre : fenêtre « Colonnes »', () => {
+  const columns = [
+    { id: 'a', label: 'À faire', rank: 'G' },
+    { id: 'b', label: 'Je m’en occupe', rank: 'P' },
+    { id: 'c', label: 'Fait', rank: 'W' },
+  ];
+  const render = (over: Record<string, unknown> = {}) =>
+    renderToStaticMarkup(
+      createElement(
+        ToastProvider,
+        null,
+        createElement(KanbanColumnsPanel, {
+          mode: 'free',
+          projectId: 'p',
+          viewKey: 'kanban',
+          columns,
+          placements: [{ itemId: '1', columnId: 'c' }, { itemId: '2', columnId: 'c' }],
+          items: [item('1', 'C-1', null), item('2', 'C-2', null), item('3', 'C-3', null)],
+          onClose: () => {},
+          ...over,
+        }),
+      ),
+    );
+  it('une ligne par colonne avec Monter, Descendre, Renommer, Retirer ; le nombre de cartes de chaque colonne', () => {
+    const out = render();
+    for (const id of ['a', 'b', 'c']) expect(out).toContain(`data-col-row="${id}"`);
+    for (const label of ['Monter', 'Descendre', 'Renommer', 'Retirer']) expect(out).toContain(label);
+    const last = out.slice(out.indexOf('data-col-row="c"'));
+    expect(last).toContain('2 cartes');
+    const first = out.slice(out.indexOf('data-col-row="a"'), out.indexOf('data-col-row="b"'));
+    expect(first).toContain('1 carte'); // la carte sans placement est dans la première colonne
+  });
+  it('aucune commande de masquage ni de retour aux colonnes de la méthode en mode libre', () => {
+    const out = render();
+    expect(out).not.toContain('Masquer');
+    expect(out).not.toContain('Revenir aux colonnes de la méthode');
+  });
+  it('colonne provisoire (aucune colonne) : rien n’est proposé à régler', () => {
+    expect(render({ columns: [], placements: [] })).not.toContain('data-col-row');
+  });
+  it('aucun mot interne', () => {
+    noInternal(render());
+  });
+});
+
+describe('étape 6 — bandeau du mode libre sans droit', () => {
+  it('lecture limitée : colonne provisoire, phrase de repli, aucune commande', () => {
+    const out = renderToStaticMarkup(
+      createElement(KanbanModeNote, { mode: 'free', methodName: 'Tableau libre', limited: true, hidden: { columns: 0, cards: 0 }, canArrange: false, onOpenColumns: () => {} }),
+    );
+    expect(out).toContain('Les colonnes de ce tableau ne vous sont pas montrées : toutes les cartes que vous pouvez lire sont rangées ici.');
+    expect(out).not.toContain('data-testid="kanban-columns-open"');
   });
 });
