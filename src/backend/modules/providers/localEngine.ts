@@ -26,6 +26,25 @@ export interface LocalSttOutput {
   seconds: number;
 }
 
+/** Rappels facultatifs d'une transcription : avancement (phase, `done` sur `of` échantillons de parole) et fermeture d'annulation. */
+export interface LocalSttHooks {
+  progress?: ((done: number, of: number, phase: 'loading' | 'vad' | 'transcribing' | null) => void) | null;
+  /** Reçoit la fermeture qui arrête le processus du moteur (l'échec porte alors le genre `cancelled`). */
+  onCancelable?: ((cancel: () => void) => void) | null;
+}
+
+/**
+ * Chemins retirés d'un message du moteur (il peut recopier un chemin avec le nom de l'utilisateur) : remplacés par « … ».
+ * Le message gardé dans une erreur, une trace ou le Journal n'en contient plus ; le dossier du moteur reste lisible dans
+ * `engineReadiness` (détail technique de l'état du moteur, pas une trace).
+ */
+export function scrubPaths(text: string): string {
+  return text
+    .replace(/[A-Za-z]:[\\/][^\s"'<>|;,)]*/g, '…')
+    .replace(/\\\\[^\s"'<>|;,)]+/g, '…')
+    .replace(/(^|[\s("'])\/(?:[^\s"'<>|;,)/]+\/)*[^\s"'<>|;,)/]*/g, '$1…');
+}
+
 export class LocalSttError extends Error {
   constructor(
     readonly kind: string,
@@ -40,7 +59,7 @@ export class LocalSttError extends Error {
 export function engineDir(): string {
   const res = (process as NodeJS.Process & { resourcesPath?: string }).resourcesPath;
   if (appIsPackaged()) {
-    if (!res) throw new LocalSttError('engine_missing', 'Dossier des ressources introuvable : moteur local indisponible (installation incomplète).');
+    if (!res) throw new LocalSttError('engine_missing', 'Dossier des ressources introuvable : le moteur de transcription est indisponible (installation incomplète).');
     return join(res, 'engine');
   }
   if (process.env.POS_STT_ENGINE_DIR) return process.env.POS_STT_ENGINE_DIR;
@@ -69,8 +88,8 @@ export function engineReadiness(): { ok: boolean; detail: string } {
   const missing = expected.filter((p) => !existsSync(join(dir, p)));
   if (!existsSync(workerPath())) missing.push('stt-worker.js');
   return missing.length
-    ? { ok: false, detail: `absent(s) dans ${dir} : ${missing.join(', ')}` }
-    : { ok: true, detail: `moteur et modèle présents (${dir})` };
+    ? { ok: false, detail: `fichiers manquants dans ${dir} : ${missing.join(', ')}` }
+    : { ok: true, detail: `le moteur et le modèle sont présents (${dir})` };
 }
 
 /** Une seule transcription locale à la fois (mémoire et processeur bornés, conception M). */
@@ -94,19 +113,27 @@ function workerEnv(job: Record<string, unknown>): NodeJS.ProcessEnv {
 }
 
 /** Lance le processus de travail et lit son protocole JSON sur la sortie standard. */
-function spawnWorker(job: Record<string, unknown>, timeoutMs: number, progress: ((done: number, of: number) => void) | null): Promise<{ line: Record<string, unknown>; child: ChildProcess }> {
+function spawnWorker(job: Record<string, unknown>, timeoutMs: number, hooks: LocalSttHooks = {}): Promise<{ line: Record<string, unknown>; child: ChildProcess }> {
   return new Promise((resolve, reject) => {
     const child = fork(workerPath(), [], {
       env: workerEnv(job),
       execArgv: [],
       silent: true,
     });
+    // Le processus du moteur ne survit ni à l'application ni à une annulation (aucun processus orphelin).
+    const killOnExit = () => child.kill();
+    process.once('exit', killOnExit);
+    let cancelled = false;
+    hooks.onCancelable?.(() => {
+      cancelled = true;
+      child.kill();
+    });
     let buf = '';
     let lastLine: Record<string, unknown> | null = null;
     const stderr: string[] = [];
     const timer = setTimeout(() => {
       child.kill();
-      reject(new LocalSttError('timeout', `Transcription locale arrêtée après ${Math.round(timeoutMs / 60000)} min (délai maximal).`));
+      reject(new LocalSttError('timeout', `Transcription arrêtée après ${Math.round(timeoutMs / 60000)} min (délai maximal).`));
     }, timeoutMs);
     child.stdout!.on('data', (d: Buffer) => {
       buf += d.toString('utf8');
@@ -118,8 +145,11 @@ function spawnWorker(job: Record<string, unknown>, timeoutMs: number, progress: 
         try {
           const j = JSON.parse(line) as Record<string, unknown>;
           lastLine = j;
-          const p = j.progress as { done?: number; of?: number } | undefined;
-          if (p && progress && typeof p.done === 'number' && typeof p.of === 'number') progress(p.done, p.of);
+          const p = j.progress as { phase?: string; done?: number; of?: number } | undefined;
+          if (p && hooks.progress && typeof p.done === 'number' && typeof p.of === 'number') {
+            const phase = p.phase === 'loading' || p.phase === 'vad' || p.phase === 'transcribing' ? p.phase : null;
+            hooks.progress(p.done, p.of, phase);
+          }
         } catch {
           /* ligne de diagnostic non JSON : ignorée */
         }
@@ -131,21 +161,24 @@ function spawnWorker(job: Record<string, unknown>, timeoutMs: number, progress: 
     });
     child.on('error', (e) => {
       clearTimeout(timer);
-      reject(new LocalSttError('spawn_failed', `Processus de travail non lancé : ${e.message}`));
+      process.removeListener('exit', killOnExit);
+      reject(new LocalSttError('spawn_failed', scrubPaths(`Le moteur de transcription n’a pas pu démarrer : ${e.message}`)));
     });
     child.on('exit', (code) => {
       clearTimeout(timer);
-      if (lastLine && lastLine.ok === true) resolve({ line: lastLine, child });
+      process.removeListener('exit', killOnExit);
+      if (cancelled) reject(new LocalSttError('cancelled', 'Transcription annulée : rien n’a été conservé.'));
+      else if (lastLine && lastLine.ok === true) resolve({ line: lastLine, child });
       else if (lastLine && lastLine.ok === false) {
         const err = lastLine.error as { kind?: string; message?: string } | undefined;
-        reject(new LocalSttError(err?.kind ?? 'failed', err?.message ?? 'Transcription locale échouée.'));
-      } else reject(new LocalSttError('crashed', `Processus de travail terminé sans résultat (code ${code}). ${stderr.join('').slice(-400)}`.trim()));
+        reject(new LocalSttError(err?.kind ?? 'failed', scrubPaths(err?.message ?? 'Transcription locale échouée.')));
+      } else reject(new LocalSttError('crashed', scrubPaths(`Le moteur de transcription s’est arrêté sans résultat (code ${code}). ${stderr.join('').slice(-400)}`.trim())));
     });
   });
 }
 
 async function exclusive<T>(fn: () => Promise<T>): Promise<T> {
-  if (running) throw new LocalSttError('busy', 'Une transcription locale est déjà en cours sur ce poste : elle se termine avant la suivante.');
+  if (running) throw new LocalSttError('busy', 'Une transcription est déjà en cours sur ce poste : elle se termine avant la suivante.');
   const p = fn();
   running = p.catch(() => undefined);
   try {
@@ -155,21 +188,21 @@ async function exclusive<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 
-/** Transcription par le moteur embarqué ; `progress` (facultatif) reçoit les morceaux traités. */
-export async function runLocalTranscription(job: LocalSttJob, timeoutMs = LOCAL_STT_DEFAULT_TIMEOUT_MS, progress: ((done: number, of: number) => void) | null = null): Promise<LocalSttOutput> {
+/** Transcription par le moteur du poste ; `hooks` (facultatif) reçoit l'avancement et la fermeture d'annulation. */
+export async function runLocalTranscription(job: LocalSttJob, timeoutMs = LOCAL_STT_DEFAULT_TIMEOUT_MS, hooks: LocalSttHooks = {}): Promise<LocalSttOutput> {
   return exclusive(async () => {
-    const { line } = await spawnWorker({ mode: 'transcribe', engineDir: engineDir(), ...job }, timeoutMs, progress);
+    const { line } = await spawnWorker({ mode: 'transcribe', engineDir: engineDir(), ...job }, timeoutMs, hooks);
     return (line.result ?? {}) as LocalSttOutput;
   });
 }
 
-/** Auto-test du moteur embarqué (« test de connexion » d'une connexion locale) : chargement, fichiers, inférence. */
+/** Contrôle du moteur du poste (« test de connexion » d'une connexion locale) : fichiers, chargement, essai sur un court silence. */
 export async function localSelfTest(timeoutMs = 5 * 60 * 1000): Promise<{ ok: boolean; detail: string; engine: Record<string, unknown> | null }> {
   try {
-    const { line } = await spawnWorker({ mode: 'selftest', engineDir: engineDir(), maxSeconds: 0, threads: 2 }, timeoutMs, null);
+    const { line } = await spawnWorker({ mode: 'selftest', engineDir: engineDir(), maxSeconds: 0, threads: 2 }, timeoutMs);
     const r = line.result as { engine?: Record<string, unknown> } | undefined;
-    const v = r?.engine ? `sherpa-onnx ${r.engine.sherpa ?? '?'}, ONNX Runtime ${r.engine.onnxruntime ?? '?'}` : 'moteur embarqué';
-    return { ok: true, detail: `Inférence de contrôle réussie (${v}).`, engine: r?.engine ?? null };
+    // Les versions du moteur restent en donnée (`engine`), pas dans la phrase montrée.
+    return { ok: true, detail: 'Le contrôle du moteur a réussi.', engine: r?.engine ?? null };
   } catch (e) {
     return { ok: false, detail: e instanceof Error ? e.message : String(e), engine: null };
   }

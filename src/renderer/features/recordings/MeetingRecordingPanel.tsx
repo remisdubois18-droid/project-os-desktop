@@ -37,7 +37,19 @@ interface Live {
 
 const clock = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 
-export function MeetingRecordingPanel({ ctx }: { ctx: MeetingPanelContext }) {
+/**
+ * Variante « intégrée » (C2) : le panneau « Transcription » porte l'élément `data-recording-panel`, la notice, la case
+ * d'information et la liste des enregistrements ; ce composant n'est plus que l'étape « micro ». L'accord
+ * d'enregistrement se donne au premier geste (`ensureConsent`), la case étant remise à faux après la décision.
+ */
+export interface IntegratedMicro {
+  /** Notice enregistrée et case d'information cochée (ou accord déjà en vigueur) : le premier geste peut donner l'accord. */
+  ready: boolean;
+  ensureConsent(): Promise<void>;
+  onChanged(): void;
+}
+
+export function MeetingRecordingPanel({ ctx, integrated }: { ctx: MeetingPanelContext; integrated?: IntegratedMicro }) {
   const { meetingId } = ctx;
   const state = useQuery(() => meetingRecordingRead(meetingId, ctx.project.project.id), [meetingId], (n) => n.some((x) => x.entityKind.startsWith('recording')));
   const live = useRef<Live | null>(null);
@@ -72,6 +84,7 @@ export function MeetingRecordingPanel({ ctx }: { ctx: MeetingPanelContext }) {
     } finally {
       setBusy(false);
       state.reload();
+      integrated?.onChanged();
     }
   };
 
@@ -122,6 +135,7 @@ export function MeetingRecordingPanel({ ctx }: { ctx: MeetingPanelContext }) {
     act(async () => {
       const type = recorderType();
       if (!type) throw new Error('Ce poste ne sait pas enregistrer l’audio (WebM ou Ogg Opus).');
+      await integrated?.ensureConsent();
       const started = await call('recordings.startCapture', { meetingId, mimeType: type.mime });
       let stream: MediaStream;
       try {
@@ -218,11 +232,16 @@ export function MeetingRecordingPanel({ ctx }: { ctx: MeetingPanelContext }) {
   const interrupted = s.captures.filter((c) => c.status === 'interrupted');
   const seconds = running ? Math.round((running.activeMs + (running.paused || running.stopped ? 0 : now - running.startedMs)) / 1000) : 0;
   const readOnly = ctx.project.project.status !== 'active';
-  const canStart = !!s.recordingConsent && ctx.editable && !readOnly && !running && !busy;
+  const canStart = (!!s.recordingConsent || !!integrated?.ready) && ctx.editable && !readOnly && !running && !busy;
 
+  const Root = integrated ? 'div' : 'section';
   return (
-    <section className="card recordings-meeting-panel" aria-label="Enregistrement de la réunion" data-recording-panel={meetingId}>
-      <h3>Enregistrement</h3>
+    <Root
+      className={integrated ? 'recordings-meeting-panel recordings-integrated' : 'card recordings-meeting-panel'}
+      aria-label="Enregistrement de la réunion"
+      {...(integrated ? {} : { 'data-recording-panel': meetingId })}
+    >
+      {!integrated && <h3>Enregistrement</h3>}
       <ErrorBanner error={error} />
       {readOnly && (
         <p className="small muted" data-readonly="project-closed">
@@ -234,8 +253,10 @@ export function MeetingRecordingPanel({ ctx }: { ctx: MeetingPanelContext }) {
           <Badge tone="success">Enregistrement accordé le {formatDateTime(s.recordingConsent.at)} par {s.recordingConsent.by}</Badge>
         ) : (
           <>
-            <Badge tone="neutral">Aucun accord d’enregistrement en vigueur</Badge> L’accord se donne après la notice aux participants, dans la section
-            « Enregistrements ».
+            <Badge tone="neutral">Aucun accord d’enregistrement en vigueur</Badge>{' '}
+            {integrated
+              ? 'L’accord se donne à votre premier geste, une fois la notice enregistrée et la case d’information cochée.'
+              : 'L’accord se donne après la notice aux participants, dans la section « Enregistrements ».'}
           </>
         )}
       </p>
@@ -301,13 +322,13 @@ export function MeetingRecordingPanel({ ctx }: { ctx: MeetingPanelContext }) {
           </div>
         </div>
       ))}
-      {s.recordings.length > 0 && (
+      {!integrated && s.recordings.length > 0 && (
         <ul className="recordings-list">
           {s.recordings.map((r) => (
             <RecordingCard key={r.id} rec={r} onChanged={() => state.reload()} />
           ))}
         </ul>
       )}
-    </section>
+    </Root>
   );
 }

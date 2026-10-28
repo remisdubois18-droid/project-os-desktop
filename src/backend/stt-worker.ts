@@ -8,7 +8,9 @@
  * threads }`. Le module `sherpa-onnx-node` est résolu depuis `engineDir/node_modules` (installateur) puis les
  * `node_modules` parents (développement).
  *
- * Sortie : lignes JSON sur la sortie standard — `{progress:{done,of}}` puis une dernière ligne
+ * Sortie : lignes JSON sur la sortie standard — `{progress:{phase?,done,of}}` (phases `loading` puis `vad` avant la première
+ * ligne d'avancement, puis `transcribing` : `done` sur `of` échantillons de parole traités ; `of` vaut 0 quand il est inconnu)
+ * puis une dernière ligne
  * `{ok:true, result:{...}}` ou `{ok:false, error:{kind,message}}`. Code de sortie 1 si la transcription a échoué.
  */
 import { existsSync, readFileSync, statSync } from 'node:fs';
@@ -46,7 +48,7 @@ interface SherpaModule {
 }
 
 const out = (x: unknown) => process.stdout.write(`${JSON.stringify(x)}\n`);
-const progress = (done: number, of: number) => out({ progress: { done, of } });
+const progress = (done: number, of: number, phase?: 'loading' | 'vad' | 'transcribing') => out({ progress: { ...(phase ? { phase } : {}), done, of } });
 const fail = (kind: string, message: string): never => {
   out({ ok: false, error: { kind, message } });
   process.exit(1);
@@ -68,7 +70,7 @@ function loadSherpa(engineDir: string): SherpaModule {
   try {
     return req('sherpa-onnx-node') as SherpaModule;
   } catch (e) {
-    return fail('engine_missing', `Moteur sherpa-onnx introuvable ou non chargeable : ${e instanceof Error ? e.message : String(e)}`);
+    return fail('engine_missing', `Le moteur de transcription est introuvable ou ne se charge pas : ${e instanceof Error ? e.message : String(e)}`);
   }
 }
 
@@ -131,7 +133,7 @@ function speechSegments(sherpa: SherpaModule, samples: Float32Array, vadPath: st
 function readWavPcm16(path: string): { samples: Float32Array; sampleRate: number } {
   const buf = readFileSync(path);
   const ascii = (at: number, s: string) => s.split('').every((c, i) => buf[at + i] === c.charCodeAt(0));
-  if (buf.length < 44 || !ascii(0, 'RIFF') || !ascii(8, 'WAVE')) return fail('bad_wave', 'Fichier de travail illisible : pas un WAV (RIFF/WAVE attendu).');
+  if (buf.length < 44 || !ascii(0, 'RIFF') || !ascii(8, 'WAVE')) return fail('bad_wave', 'Fichier de travail illisible : ce n’est pas un son préparé par l’application.');
   let format = 0,
     channels = 0,
     rate = 0,
@@ -153,7 +155,7 @@ function readWavPcm16(path: string): { samples: Float32Array; sampleRate: number
     }
     at += 8 + size + (size % 2);
   }
-  if (!rate || dataAt < 0 || format !== 1 || bits !== 16) return fail('bad_wave', 'Fichier de travail illisible : WAV PCM 16 bits attendu (blocs fmt/data introuvables).');
+  if (!rate || dataAt < 0 || format !== 1 || bits !== 16) return fail('bad_wave', 'Fichier de travail illisible : son 16 bits attendu (blocs introuvables).');
   if (!channels || channels > 8 || dataLen % (2 * channels) !== 0) return fail('bad_wave', 'Fichier de travail illisible : données PCM incohérentes avec les canaux.');
   const frames = dataLen / (2 * channels);
   const samples = new Float32Array(frames);
@@ -167,12 +169,17 @@ function readWavPcm16(path: string): { samples: Float32Array; sampleRate: number
 
 function transcribe(sherpa: SherpaModule, job: SttJob, paths: ReturnType<typeof modelPaths>) {
   const wave = readWavPcm16(job.wavPath!);
-  if (wave.sampleRate !== LOCAL_STT_SAMPLE_RATE) return fail('bad_wave', `Fréquence ${wave.sampleRate} Hz : le moteur attend ${LOCAL_STT_SAMPLE_RATE} Hz (WAV décodé par l'écran).`);
+  if (wave.sampleRate !== LOCAL_STT_SAMPLE_RATE) return fail('bad_wave', `Fréquence ${wave.sampleRate} Hz : le moteur attend ${LOCAL_STT_SAMPLE_RATE} Hz (son préparé par l’écran).`);
   const seconds = wave.samples.length / wave.sampleRate;
   if (seconds > job.maxSeconds) return fail('too_long', `Durée ${Math.ceil(seconds)} s au-delà de la borne locale (${job.maxSeconds} s) : rien n’a été transcrit.`);
+  progress(0, 0, 'loading');
   const rec = new sherpa.OfflineRecognizer(recognizerConfig(paths, job.language, job.threads));
+  progress(0, 0, 'vad');
   const segs = speechSegments(sherpa, wave.samples, existsSync(paths.vad) ? paths.vad : null);
   if (!segs.length) return { text: '', segments: [], language: job.language ?? null, seconds };
+  // Avancement en échantillons de parole (les passages ont des durées très inégales), jamais en nombre de passages.
+  const totalSamples = segs.reduce((n, x) => n + x.samples.length, 0);
+  let doneSamples = 0;
   const segments: { startMs: number; endMs: number; text: string; speaker: null }[] = [];
   let language: string | null = job.language ?? null;
   for (let i = 0; i < segs.length; i++) {
@@ -186,7 +193,8 @@ function transcribe(sherpa: SherpaModule, job: SttJob, paths: ReturnType<typeof 
       const startMs = Math.round((segs[i]!.start / wave.sampleRate) * 1000);
       segments.push({ startMs, endMs: Math.round(((segs[i]!.start + segs[i]!.samples.length) / wave.sampleRate) * 1000), text, speaker: null });
     }
-    progress(i + 1, segs.length);
+    doneSamples += segs[i]!.samples.length;
+    progress(doneSamples, totalSamples, 'transcribing');
   }
   return { text: segments.map((s) => s.text).join(' '), segments, language, seconds };
 }
@@ -203,7 +211,7 @@ function main() {
   const sherpa = loadSherpa(job.engineDir);
   const { paths, problems } = checkModelFiles(job.engineDir);
   if (job.mode === 'selftest') {
-    if (problems.length) return fail('model_missing', `Fichiers du modèle embarqué : ${problems.join(' ; ')}`);
+    if (problems.length) return fail('model_missing', `Fichiers du modèle de transcription : ${problems.join(' ; ')}`);
     try {
       const rec = new sherpa.OfflineRecognizer(recognizerConfig(paths, null, Math.max(1, Math.min(job.threads || 2, 4))));
       const stream = rec.createStream();
@@ -211,7 +219,7 @@ function main() {
       rec.decode(stream);
       rec.getResult(stream);
     } catch (e) {
-      return fail('inference_failed', `Inférence de contrôle impossible : ${e instanceof Error ? e.message : String(e)}`);
+      return fail('inference_failed', `Le contrôle du moteur a échoué : ${e instanceof Error ? e.message : String(e)}`);
     }
     return out({
       ok: true,
@@ -221,8 +229,8 @@ function main() {
       },
     });
   }
-  if (problems.length) return fail('model_missing', `Fichiers du modèle embarqué : ${problems.join(' ; ')}`);
-  if (!job.wavPath || !existsSync(job.wavPath)) return fail('bad_job', 'Fichier WAV de travail absent.');
+  if (problems.length) return fail('model_missing', `Fichiers du modèle de transcription : ${problems.join(' ; ')}`);
+  if (!job.wavPath || !existsSync(job.wavPath)) return fail('bad_job', 'Fichier de travail absent.');
   try {
     return out({ ok: true, result: transcribe(sherpa, job, paths) });
   } catch (e) {

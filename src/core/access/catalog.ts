@@ -485,6 +485,7 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'providers.catalog': r('Lire le catalogue des fournisseurs', 'providers', WS, { anyScope: true }),
   'providers.list': r('Lister les fournisseurs configurés', 'providers', WS, { anyScope: true }),
   'providers.get': r('Lire un fournisseur configuré', 'providers', WS, { anyScope: true }),
+  'providers.localEngine': r('Lire l’état du moteur de transcription du poste', 'providers', WS, { anyScope: true }),
   'providers.create': a('Configurer un fournisseur', 'providers'),
   'providers.update': a('Modifier un fournisseur', 'providers'),
   'providers.archive': a('Archiver un fournisseur', 'providers'),
@@ -569,6 +570,10 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'recordings.recordConsent': w('Consigner l’accord d’enregistrement', 'recordings', item('meetingId')),
   'recordings.importAudio': w('Importer un enregistrement', 'recordings', item('meetingId'), { sources: ['sourcePath'] }),
   'recordings.transcribe': w('Transcrire un enregistrement', 'recordings', moduleEntity('recordingId')),
+  'recordings.transcriptionProgress': always('Suivre la transcription en cours', 'recordings', 'Suit (ou arrête) une opération déjà autorisée, lancée par ce compte sur ce poste.'),
+  'recordings.cancelTranscription': always('Annuler la transcription en cours', 'recordings', 'Suit (ou arrête) une opération déjà autorisée, lancée par ce compte sur ce poste.', 'write'),
+  'recordings.measures': r('Lire les mesures de transcription du poste', 'recordings'),
+  'recordings.setMeasure': a('Régler le mode de mesure de la transcription', 'recordings'),
   'recordings.extractActions': w('Extraire les actions d’une transcription (propositions)', 'recordings', moduleEntity('transcriptId'), { note: EXTRACTION_NOTE }),
   'recordings.redeemSendConsent': always(
     'Utiliser un jeton d’accord d’envoi',
