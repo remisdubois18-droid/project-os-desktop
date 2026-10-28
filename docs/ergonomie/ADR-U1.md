@@ -321,6 +321,11 @@ relance ; ailleurs, la garde §4.3 envoie déjà la disposition dans la table du
 
 ### 6.1 Modèles fournis et modèle par défaut
 
+> **Note de renvoi (A1-MENU-SIMPLE, 2026-10-28, D-59)** : un troisième modèle fourni, « Personne seule », est ajouté ; le
+> défaut **calculé** (jamais écrit) devient « Personne seule » en espace individuel et reste « Complet » en espace
+> d'équipe ; « Essentiel » et « Complet » sont inchangés ; un groupe de clé `plus` est rendu replié (convention de clé, aucune
+> migration). Détail et limites : `docs/chantiers/A1-MENU-SIMPLE.md`. Les lignes ci-dessous disent l'état d'avant A1.
+
 - « Essentiel » et « Complet » sont **dans le code** (`src/core/ui/templates.ts`) : ils évoluent avec l'application ;
   une disposition personnelle n'en garde que `base`.
 - **Modèle par défaut (question au propriétaire, présentée avec U3, MC69-UA-11)** : la réponse à Q1 ne désigne aucun
