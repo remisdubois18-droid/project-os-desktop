@@ -11,6 +11,7 @@ import type { ProjectContext } from '../types';
 import { AddDocumentDialog } from './AddDocumentDialog';
 import { concernsDocuments } from './common';
 import { DocumentView } from './DocumentView';
+import { ExampleModelCard } from './ExampleModelCard';
 import { GenerateDialog } from './GenerateDialog';
 
 function DocumentRow({ d, ctx, selected, onSelect, excerpt }: { d: DocumentSummary; ctx: ProjectContext; selected: boolean; onSelect: () => void; excerpt?: string | null }) {
@@ -73,6 +74,8 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
   const [selected, setSelected] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
   const [adding, setAdding] = useState(false);
+  /** Modèle choisi pour ouvrir « Générer un document » directement (modèle d'exemple ajouté). */
+  const [generateWith, setGenerateWith] = useState<string | null>(null);
   const canAdd = writable && typesWithTrait(ctx.method.definition, 'document').length > 0;
   const hits = list.data ?? [];
   const current = hits.some((h) => h.document.item.id === selected) || (selected && !query) ? selected : null;
@@ -134,10 +137,21 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
           {current ? (
             <DocumentView key={current} documentId={current} ctx={ctx} />
           ) : (
-            <EmptyState title={hits.length ? 'Sélectionnez un document' : 'Aucun document pour l’instant'}>
-              Générez un document prérempli à partir d’un modèle publié : il suit le statut documentaire de la méthode, ses versions sont
-              conservées et il s’ouvre avec l’éditeur de votre poste.
-            </EmptyState>
+            <>
+              <EmptyState title={hits.length ? 'Sélectionnez un document' : 'Aucun document pour l’instant'}>
+                Générez un document prérempli à partir d’un modèle publié : il suit le statut documentaire de la méthode, ses versions sont
+                conservées et il s’ouvre avec l’éditeur de votre poste.
+              </EmptyState>
+              {writable && (
+                <ExampleModelCard
+                  ctx={ctx}
+                  onReady={(templateId) => {
+                    setGenerateWith(templateId);
+                    setGenerating(true);
+                  }}
+                />
+              )}
+            </>
           )}
         </section>
       </div>
@@ -155,9 +169,14 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
       {generating && (
         <GenerateDialog
           ctx={ctx}
-          onClose={() => setGenerating(false)}
+          templateId={generateWith}
+          onClose={() => {
+            setGenerating(false);
+            setGenerateWith(null);
+          }}
           onDone={(id) => {
             setGenerating(false);
+            setGenerateWith(null);
             setQuery('');
             setSelected(id);
           }}
