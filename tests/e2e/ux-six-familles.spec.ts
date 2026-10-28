@@ -93,6 +93,7 @@ test('UI-06/UI-10 — six familles, liens directs conservés, liste filtrée rep
     'Registre des réunions',
     'Fiche projet',
     'Historique',
+    'Éléments supprimés',
     'Imports',
     'Communications',
   ]);
