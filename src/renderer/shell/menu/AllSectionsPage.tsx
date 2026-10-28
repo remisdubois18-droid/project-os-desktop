@@ -37,7 +37,7 @@ export function AllSectionsPage({ entries, menu, rights, prefs, onOpen }: { entr
       <header className="page-header">
         <div>
           <h1>Toutes les rubriques</h1>
-          <p className="muted">Chaque rubrique de l’application, même absente de votre menu. Masquer une rubrique ne retire aucun droit.</p>
+          <p className="muted">Toutes les rubriques de l’application sont ici, même celles qui ne sont pas dans votre menu. Celles qui sont rangées sous « Plus » restent à portée : rien n’est retiré.</p>
         </div>
       </header>
       <div className="view-toolbar">
