@@ -7,6 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import * as F from '../../src/renderer/features/projects/views/kanban-filter-messages';
 import * as L from '../../src/renderer/features/projects/views/kanban-labels-messages';
+import * as M from '../../src/renderer/features/projects/views/kanban-limit-messages';
 
 const INTERNAL = ['workflows?', 'transitions?', 'rangs?', 'revs?', 'clés?', 'identifiants?', 'builtin', 'wip', 'tags?', 'badges?', 'labels?'];
 const whole = new RegExp(`(?<![\\p{L}\\p{N}])(?:${INTERNAL.join('|')})(?![\\p{L}\\p{N}])`, 'iu');
@@ -117,6 +118,40 @@ describe('filtre : textes de l’écran', () => {
   it('aucune copie locale de `plural` dans le fichier de messages', async () => {
     const nodeFs = 'node:fs';
     const src = ((await import(nodeFs)) as { readFileSync(u: URL, e: string): string }).readFileSync(new URL('../../src/renderer/features/projects/views/kanban-filter-messages.ts', import.meta.url), 'utf8');
+    expect(src).not.toMatch(/(const|function)\s+plural\b/);
+    expect(src).toMatch(/from '\.\.\/\.\.\/\.\.\/components\/text'/);
+  });
+});
+
+describe('limite de cartes : textes de l’écran', () => {
+  const samples = {
+    limitButtonName: [['En cours']],
+    limitDialogTitle: [['En cours']],
+    alreadyContains: [[7, 3], [7, 7], [1, 1], [2, 9]],
+    shownAndLimit: [[2, 'x'], [1, 'x']],
+  };
+  it('aucun mot interne (« WIP » compris : le mot de l’écran est « Limite de cartes »), aucun « (s) », aucune forme d’identifiant', () => {
+    const all = phrases(M as unknown as Record<string, unknown>, samples);
+    expect(all.length).toBeGreaterThan(8);
+    for (const p of all) expect(bad(p), p).toBe(false);
+  });
+  it('phrases exactes de la fiche', () => {
+    expect(M.LIMIT_BUTTON).toBe('Limite de cartes…');
+    expect(M.limitDialogTitle('En cours')).toBe('Limite de cartes de la colonne « En cours »');
+    expect(M.LIMIT_FIELD).toBe('Nombre maximum de cartes (laissez vide pour ne pas limiter)');
+    expect(M.LIMIT_NOTE).toBe('Une limite n’empêche rien : elle vous prévient quand elle est atteinte ou dépassée.');
+    expect(M.LIMIT_SAVE).toBe('Enregistrer');
+    expect(M.LIMIT_REMOVE).toBe('Retirer la limite');
+    expect(M.LIMIT_CREATE_FIRST).toBe('Créez d’abord une colonne');
+    expect(M.alreadyContains(7, 3)).toBe('Cette colonne contient déjà 7 cartes : elle sera signalée comme dépassée.');
+  });
+  it('pluriels par `plural` : « 1 affichée », « 2 affichées »', () => {
+    expect(M.shownAndLimit(1, 'x')).toBe('1 affichée · x');
+    expect(M.shownAndLimit(2, 'x')).toBe('2 affichées · x');
+  });
+  it('aucune copie locale de `plural` dans le fichier de messages', async () => {
+    const nodeFs = 'node:fs';
+    const src = ((await import(nodeFs)) as { readFileSync(u: URL, e: string): string }).readFileSync(new URL('../../src/renderer/features/projects/views/kanban-limit-messages.ts', import.meta.url), 'utf8');
     expect(src).not.toMatch(/(const|function)\s+plural\b/);
     expect(src).toMatch(/from '\.\.\/\.\.\/\.\.\/components\/text'/);
   });

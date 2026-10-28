@@ -14,6 +14,8 @@ import { KanbanFilterBar } from '../../src/renderer/features/projects/views/Kanb
 import { KanbanLabelsDialog } from '../../src/renderer/features/projects/views/KanbanLabelsDialog';
 import { KanbanModeNote } from '../../src/renderer/features/projects/views/KanbanModeNote';
 import { EMPTY_FILTER, type KanbanFilter } from '../../src/renderer/features/projects/views/kanban-filter';
+import { KanbanLimitDialog } from '../../src/renderer/features/projects/views/KanbanLimitDialog';
+import { limitAccess } from '../../src/renderer/features/projects/views/use-board-state';
 import { labelAccess } from '../../src/renderer/features/projects/views/use-labels-state';
 
 const INTERNAL = /(?<![\p{L}\p{N}])(?:workflows?|transitions?|rangs?|revs?|clés?|identifiants?|builtin|wip|tags?|badges?|labels?)(?![\p{L}\p{N}])|\(s\)/iu;
@@ -213,5 +215,80 @@ describe('barre et fenêtre du filtre', () => {
     const plain = renderToStaticMarkup(createElement(KanbanColumnHeader, { label: 'En cours', count: 5, total: 5 }));
     expect(text(plain)).not.toContain('sur');
     expect(renderToStaticMarkup(createElement(KanbanColumnHeader, { label: 'En cours', count: 5 }))).toBe(plain);
+  });
+});
+
+/* ------------------------------------------------------------------------------------------------ Étape 7a : limite de cartes */
+const header = (o: Partial<{ label: string; count: number; total: number; limit: number | null; onLimit: () => void; provisional: boolean }> = {}) =>
+  renderToStaticMarkup(createElement(KanbanColumnHeader, { label: o.label ?? 'En cours', count: o.count ?? 3, ...(o.total !== undefined ? { total: o.total } : {}), ...(o.limit !== undefined ? { limit: o.limit } : {}), ...(o.onLimit ? { onLimit: o.onLimit } : {}), ...(o.provisional ? { provisional: true } : {}) }));
+
+describe('droit de régler la limite (fonction pure)', () => {
+  it('compte qui lit et peut régler, projet actif : oui', () => {
+    expect(limitAccess({ readOnly: false, read: 'yes', limit: 'yes' })).toBe(true);
+  });
+  it('copie partielle, projet non actif, lecture limitée, droit partiel ou refusé : non', () => {
+    expect(limitAccess({ readOnly: true, read: 'yes', limit: 'yes' })).toBe(false);
+    expect(limitAccess({ readOnly: false, read: 'partial', limit: 'yes' })).toBe(false);
+    expect(limitAccess({ readOnly: false, read: 'no', limit: 'yes' })).toBe(false);
+    expect(limitAccess({ readOnly: false, read: 'yes', limit: 'partial' })).toBe(false);
+    expect(limitAccess({ readOnly: false, read: 'yes', limit: 'no' })).toBe(false);
+  });
+});
+
+describe('en-tête de colonne et limite', () => {
+  it('sans limite : le nombre, inchangé ; aucun état de limite ; aucun bouton sans le droit', () => {
+    const html = header({ count: 5 });
+    expect(text(html)).toContain('5');
+    expect(html).not.toContain('data-limit-state');
+    expect(html).not.toContain('kanban-limit-open');
+  });
+  it('« 3 cartes sur 5 », « 5 cartes sur 5 : limite atteinte », « 6 cartes sur 5 : limite dépassée » : le texte dit l’état', () => {
+    expect(text(header({ count: 3, limit: 5 }))).toContain('3 cartes sur 5');
+    expect(header({ count: 3, limit: 5 })).toContain('data-limit-state="below"');
+    expect(text(header({ count: 5, limit: 5 }))).toContain('5 cartes sur 5 : limite atteinte');
+    expect(header({ count: 5, limit: 5 })).toContain('data-limit-state="reached"');
+    expect(text(header({ count: 6, limit: 5 }))).toContain('6 cartes sur 5 : limite dépassée');
+    expect(header({ count: 6, limit: 5 })).toContain('data-limit-state="exceeded"');
+    noInternal(header({ count: 6, limit: 5 }));
+  });
+  it('un filtre actif ne change pas ce que la limite compte : « 2 affichées · 5 cartes sur 5 »', () => {
+    expect(text(header({ count: 2, total: 5, limit: 5 }))).toContain('2 affichées · 5 cartes sur 5 : limite atteinte');
+    expect(text(header({ count: 1, total: 4, limit: 5 }))).toContain('1 affichée · 4 cartes sur 5');
+    // le filtre ne masque rien dans cette colonne : l'en-tête ne parle pas de cartes affichées
+    expect(text(header({ count: 4, total: 4, limit: 5 }))).not.toContain('affichée');
+  });
+  it('le bouton « Limite de cartes… » n’existe que si l’écran le propose ; son nom cite la colonne', () => {
+    const html = header({ onLimit: () => undefined });
+    expect(html).toContain('data-testid="kanban-limit-open"');
+    expect(text(html)).toContain('Limite de cartes…');
+    expect(html).toContain('aria-label="Limite de cartes de la colonne « En cours »"');
+  });
+  it('colonne provisoire « Cartes » : pas de bouton, la phrase « Créez d’abord une colonne »', () => {
+    const html = header({ label: 'Cartes', provisional: true, onLimit: () => undefined });
+    expect(html).not.toContain('kanban-limit-open');
+    expect(text(html)).toContain('Créez d’abord une colonne');
+  });
+});
+
+const limitDialog = (o: Partial<{ current: number | null; cards: number }> = {}) =>
+  renderToStaticMarkup(createElement(ToastProvider, null, createElement(KanbanLimitDialog, { projectId: 'p', viewKey: 'kanban', columnKey: 'en_cours', label: 'En cours', current: o.current ?? null, cards: o.cards ?? 3, onClose: () => undefined, onState: () => undefined })));
+
+describe('fenêtre de limite', () => {
+  it('titre, champ, phrase de garantie, boutons', () => {
+    const html = limitDialog();
+    const t = text(html);
+    for (const phrase of ['Limite de cartes de la colonne « En cours »', 'Nombre maximum de cartes (laissez vide pour ne pas limiter)', 'Une limite n’empêche rien : elle vous prévient quand elle est atteinte ou dépassée.', 'Enregistrer', 'Annuler']) expect(t, phrase).toContain(phrase);
+    expect(t).not.toContain('Retirer la limite');
+    noInternal(html);
+  });
+  it('« Retirer la limite » seulement quand une limite existe ; le champ reprend la valeur', () => {
+    const html = limitDialog({ current: 4 });
+    expect(text(html)).toContain('Retirer la limite');
+    expect(html).toContain('value="4"');
+  });
+  it('« Cette colonne contient déjà 7 cartes : elle sera signalée comme dépassée. » quand la valeur est sous le nombre de cartes', () => {
+    expect(text(limitDialog({ current: 3, cards: 7 }))).toContain('Cette colonne contient déjà 7 cartes : elle sera signalée comme dépassée.');
+    expect(text(limitDialog({ current: 7, cards: 7 }))).toContain('Cette colonne contient déjà 7 cartes : la limite sera signalée comme atteinte.');
+    expect(text(limitDialog({ current: 9, cards: 7 }))).not.toContain('contient déjà');
   });
 });
