@@ -58,9 +58,11 @@ export const MEETING_WRITES: ReadonlySet<string> = new Set([
   'meetings.createProposal',
   'meetings.rejectProposal',
   'meetings.generateMinutes',
+  'meetings.setMinutesMode',
+  'meetings.setSpokenMark',
   'meetings.saveMinutesDraft',
   'meetings.publishMinutes',
-  // Enregistrements (11)
+  // Enregistrements (12)
   'recordings.startCapture',
   'recordings.appendCapture',
   'recordings.pauseCapture',
@@ -72,6 +74,7 @@ export const MEETING_WRITES: ReadonlySet<string> = new Set([
   'recordings.importAudio',
   'recordings.transcribe',
   'recordings.extractActions',
+  'recordings.correctTranscript',
 ]);
 
 /**

@@ -1,0 +1,190 @@
+/**
+ * Texte parlé d'une réunion (C1, UC-32) : enregistrement retenu, repères de point, correction à la main. Chaque
+ * correction crée une nouvelle version du texte : l'original est gardé. Aucun texte ne quitte le poste.
+ */
+import { useState } from 'react';
+import type { AgendaPoint, MeetingDetail, MinutesSourceInfo } from '../../../core/contracts/api/meetings';
+import type { TranscriptionSegment } from '../../../core/providers/catalog';
+import { call } from '../../api/client';
+import { useQuery } from '../../api/hooks';
+import { plural } from '../../components/text';
+import { Button, ErrorBanner, Spinner } from '../../components/ui';
+import { useRunner } from './common';
+import { formatElapsed } from './SessionConsole';
+
+export const PASSAGES_PER_PAGE = 100;
+
+/** Instant dans l'enregistrement, « 2:05 » ou « 1:02:05 ». */
+export const markTime = (startMs: number): string => formatElapsed(Math.floor(startMs / 1000));
+
+/** « 2 points sur 4 ont un repère » ; sans repère : la consigne complète. */
+export function marksSummary(marked: number, total: number): string {
+  if (total === 0) return 'Cette réunion n’a pas de point à l’ordre du jour : tout le texte est repris en un seul bloc non classé.';
+  if (marked === 0) return 'Aucun repère de point : le texte est repris en un seul bloc non classé. Indiquez où chaque point commence.';
+  return `${marked} ${marked === 1 ? 'point sur' : 'points sur'} ${total} ${marked === 1 ? 'a' : 'ont'} un repère.`;
+}
+
+/** Passages de la page demandée (numérotée depuis 0), avec leur rang dans le texte entier. */
+export function pageOfPassages<T>(list: T[], page: number): { rank: number; passage: T }[] {
+  return list.slice(page * PASSAGES_PER_PAGE, (page + 1) * PASSAGES_PER_PAGE).map((passage, i) => ({ rank: page * PASSAGES_PER_PAGE + i, passage }));
+}
+
+export const pagesOf = (count: number): number => Math.max(1, Math.ceil(count / PASSAGES_PER_PAGE));
+
+/** Repères posés, dans l'ordre du jour, avec le titre du point. */
+export function marksList(agenda: AgendaPoint[], marks: MinutesSourceInfo['marks']): { agendaId: string; label: string; startMs: number }[] {
+  return agenda.flatMap((p, i) => {
+    const m = marks.find((x) => x.agendaId === p.id);
+    return m ? [{ agendaId: p.id, label: `${i + 1}. ${p.title}`, startMs: m.startMs }] : [];
+  });
+}
+
+export const CONSERVATION_NOTE = 'Le texte repris dans le compte rendu fait partie du compte rendu : la durée de conservation des transcriptions ne l’efface pas.';
+
+function Passages({ detail, source, segments, transcriptId, onChanged }: { detail: MeetingDetail; source: MinutesSourceInfo; segments: TranscriptionSegment[]; transcriptId: string; onChanged: () => void }) {
+  const { run, error, busy } = useRunner();
+  const [page, setPage] = useState(0);
+  const [edits, setEdits] = useState<Record<number, string>>({});
+  const [editing, setEditing] = useState<number | null>(null);
+  const [markFor, setMarkFor] = useState<number | null>(null);
+  const meetingId = detail.meeting.id;
+  const recordingId = source.selectedRecordingId!;
+  const dirty = Object.keys(edits).length > 0;
+  const editable = detail.editable.content;
+  const pages = pagesOf(segments.length);
+  const mark = (agendaId: string, startMs: number | null) => run(() => call('meetings.setSpokenMark', { meetingId, agendaId, recordingId, startMs })).then((r) => r && (setMarkFor(null), onChanged()));
+  const saveCorrection = () =>
+    run(
+      () => call('recordings.correctTranscript', { transcriptId, segments: segments.map((s, index) => ({ index, text: edits[index] ?? s.text })) }),
+      'Correction enregistrée : une nouvelle version du texte a été créée, l’original est gardé',
+    ).then((r) => {
+      if (r) {
+        setEdits({});
+        setEditing(null);
+        onChanged();
+      }
+    });
+  return (
+    <div className="meetings-spoken-passages">
+      <ErrorBanner error={error} />
+      <ol className="meetings-spoken-list" start={page * PASSAGES_PER_PAGE + 1}>
+        {pageOfPassages(segments, page).map(({ rank, passage }) => {
+          const text = edits[rank] ?? passage.text;
+          return (
+            <li key={rank} className="meetings-spoken-passage" data-passage={rank}>
+              <span className="meetings-spoken-time">{segments.length > 1 || passage.endMs > passage.startMs ? markTime(passage.startMs) : '—'}</span>
+              {editing === rank ? (
+                <textarea aria-label={`Texte du passage ${rank + 1}`} rows={Math.min(8, Math.max(2, text.split('\n').length + 1))} value={text} onChange={(e) => setEdits({ ...edits, [rank]: e.target.value })} />
+              ) : (
+                <span className={edits[rank] !== undefined ? 'meetings-spoken-text meetings-dirty' : 'meetings-spoken-text'}>{text || '(passage vide)'}</span>
+              )}
+              {editable && (
+                <span className="meetings-spoken-tools">
+                  <Button size="sm" variant="ghost" onClick={() => setEditing(editing === rank ? null : rank)}>
+                    {editing === rank ? 'Terminer' : 'Corriger'}
+                  </Button>
+                  <Button size="sm" variant="ghost" disabled={busy || detail.agenda.length === 0} onClick={() => setMarkFor(markFor === rank ? null : rank)}>
+                    Un point commence ici
+                  </Button>
+                </span>
+              )}
+              {markFor === rank && (
+                <span className="meetings-spoken-mark-choice" role="group" aria-label="Quel point commence ici ?">
+                  {detail.agenda.map((p, i) => (
+                    <Button key={p.id} size="sm" disabled={busy} onClick={() => void mark(p.id, passage.startMs)}>
+                      {i + 1}. {p.title}
+                    </Button>
+                  ))}
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+      {pages > 1 && (
+        <p className="small">
+          <Button size="sm" variant="ghost" disabled={page === 0} onClick={() => setPage(page - 1)}>
+            Passages précédents
+          </Button>{' '}
+          Page {page + 1} sur {pages}{' '}
+          <Button size="sm" variant="ghost" disabled={page >= pages - 1} onClick={() => setPage(page + 1)}>
+            Passages suivants
+          </Button>
+        </p>
+      )}
+      {editable && (
+        <p className="meetings-point-tools">
+          <Button disabled={busy || !dirty} onClick={() => void saveCorrection()}>
+            Enregistrer la correction
+          </Button>
+          <span className="small muted">{dirty ? `${plural(Object.keys(edits).length, 'passage modifié', 'passages modifiés')}. ` : ''}Une correction crée une nouvelle version du texte ; l’original reste gardé.</span>
+        </p>
+      )}
+    </div>
+  );
+}
+
+export function SpokenText({ detail, source, onChanged }: { detail: MeetingDetail; source: MinutesSourceInfo; onChanged: () => void }) {
+  const { run, error, busy } = useRunner();
+  const selected = source.recordings.find((r) => r.recordingId === source.selectedRecordingId);
+  const transcript = useQuery(() => (selected ? call('recordings.transcript', { id: selected.transcriptId }) : Promise.resolve(null)), [selected?.transcriptId ?? '']);
+  if (!selected) return null;
+  const marked = detail.agenda.filter((p) => source.marks.some((m) => m.agendaId === p.id)).length;
+  const marks = marksList(detail.agenda, source.marks);
+  const choose = (recordingId: string) => run(() => call('meetings.setMinutesMode', { meetingId: detail.meeting.id, mode: source.chosenMode ?? 'transcription', recordingId })).then((r) => r && onChanged());
+  return (
+    <div className="meetings-spoken" data-spoken>
+      <h4>Texte parlé</h4>
+      <ErrorBanner error={error} />
+      {source.recordings.length > 1 ? (
+        <p className="small">
+          Un seul enregistrement sert à un compte rendu.{' '}
+          <label>
+            Enregistrement retenu{' '}
+            <select value={selected.recordingId} disabled={busy} onChange={(e) => void choose(e.target.value)}>
+              {source.recordings.map((r) => (
+                <option key={r.recordingId} value={r.recordingId}>
+                  {r.fileName}
+                </option>
+              ))}
+            </select>
+          </label>
+        </p>
+      ) : (
+        <p className="small">Enregistrement retenu : {selected.fileName}.</p>
+      )}
+      <p className="small">
+        Texte de l’enregistrement : {selected.characters.toLocaleString('fr-FR')} caractères{selected.correctedFrom !== null ? ' (corrigé à la main)' : ''}.{' '}
+        {selected.hasTimings ? '' : 'Ce texte ne porte aucun repère de temps : il ne peut pas être classé par point. '}
+      </p>
+      <p className="small" role="status" data-marks-summary>
+        {marksSummary(marked, detail.agenda.length)}
+      </p>
+      {marks.length > 0 && (
+        <ul className="small meetings-spoken-marks">
+          {marks.map((m) => (
+            <li key={m.agendaId}>
+              {m.label} — commence à {markTime(m.startMs)}{' '}
+              {detail.editable.content && (
+                <Button size="sm" variant="ghost" disabled={busy} onClick={() => void run(() => call('meetings.setSpokenMark', { meetingId: detail.meeting.id, agendaId: m.agendaId, recordingId: selected.recordingId, startMs: null })).then((r) => r && onChanged())}>
+                  Retirer le repère
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {source.effect?.tooLong && (
+        <p className="banner banner-error" role="alert">
+          {source.effect.tooLong}
+        </p>
+      )}
+      {transcript.loading && !transcript.data ? (
+        <Spinner />
+      ) : transcript.data ? (
+        <Passages detail={detail} source={source} segments={transcript.data.segments} transcriptId={transcript.data.id} onChanged={onChanged} />
+      ) : null}
+      <p className="small muted">{CONSERVATION_NOTE}</p>
+    </div>
+  );
+}

@@ -92,14 +92,16 @@ describe('paramètres de providers.ask et providers.askRuns', () => {
 });
 
 describe('catalogue, gestionnaires et précisions d’accès', () => {
-  it('providers.catalog rend les assistants Projet et Administration, leurs tâches et genres', () => {
+  it('providers.catalog rend les assistants Projet, Administration et « Réunion — résumé », leurs tâches et genres', () => {
     const catalog = new ProviderService({} as never, new MemorySecretStore()).catalog();
     expect(catalog.assistants.map((a) => a.kind)).toEqual(['meeting-actions']);
     expect(catalog.askAssistants.map((a) => [a.kind, a.label, a.scope])).toEqual([
       ['project', 'Projet — questions et point', 'project'],
       ['administration', 'Administration — configuration', 'workspace'],
+      ['meeting-summary', 'Réunion — résumé', 'project'],
     ]);
-    expect(catalog.askAssistants.map((a) => a.tasks.map((t) => t.key))).toEqual([['project.question', 'project.status'], ['admin.question']]);
+    expect(catalog.askAssistants.map((a) => a.tasks.map((t) => t.key))).toEqual([['project.question', 'project.status'], ['admin.question'], ['meeting.summary']]);
+    expect(catalog.askAssistants[2]!.tasks[0]!.kinds).toEqual(['instructions.fixed', 'meeting.transcription']);
     expect(catalog.askAssistants[0]!.tasks[0]!.kinds).toEqual(['instructions.fixed', 'project.summary', 'project.items']);
     expect(catalog.askAssistants[1]!.tasks[0]!.kinds).toEqual(['instructions.fixed', 'methods.published']);
     // Copie : le catalogue rendu ne modifie pas les définitions du cœur.
