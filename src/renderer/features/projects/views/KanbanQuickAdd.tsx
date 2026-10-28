@@ -37,8 +37,8 @@ export interface KanbanQuickAddProps {
   readOnly: boolean;
   /** Pour l'essai de rendu statique : le champ est ouvert d'emblée. */
   defaultOpen?: boolean;
-  /** Rappel après la création de la carte (le tableau dit si le filtre la masque). */
-  onCreated?: (item: Item) => void;
+  /** Rappel après la création de la carte : `placed` dit si elle est dans la colonne visée (le tableau dit si le filtre la masque, ou si la limite est atteinte). */
+  onCreated?: (item: Item, placed: boolean) => void;
 }
 
 export function KanbanQuickAdd({ ctx, view, state, stateLabel, initial, initialLabel, stateShown, initialShown, place, readOnly, defaultOpen = false, onCreated }: KanbanQuickAddProps) {
@@ -84,24 +84,27 @@ export function KanbanQuickAdd({ ctx, view, state, stateLabel, initial, initialL
     let created: Item | null = null;
     try {
       created = await call('items.create', { projectId: ctx.project.id, typeKey, title: text });
-      onCreated?.(created);
+      let placed = true;
       if (place && !place.first) {
         // Tableau libre : aucune étape n'est écrite, la carte est rangée dans la colonne visée.
         try {
           await call('board.placeCard', { itemId: created.id, viewKey: view.key, columnId: place.columnId });
         } catch (e) {
           const err = toApiError(e);
+          placed = false;
           toast.error(addedNotPlaced(created.ref, stateLabel), err.reasons ?? [err.message]);
         }
       } else if (state !== initial) {
         try {
           await call('items.transition', { id: created.id, rev: created.rev, to: state });
         } catch {
+          placed = false;
           // Les raisons sont celles de la méthode quand la condition existe ; un passage non déclaré n'a pas de raison à citer.
           const option = (await call('items.availableTransitions', { id: created.id }).catch(() => [])).find((o) => o.to === state);
           toast.error(addedInFirstColumn(created.ref, initialLabel, stateLabel, { first: initialShown, target: stateShown }), option && !option.allowed ? option.reasons : undefined);
         }
       }
+      onCreated?.(created, placed);
       setTitle('');
       input.current?.focus();
     } catch (failure) {
