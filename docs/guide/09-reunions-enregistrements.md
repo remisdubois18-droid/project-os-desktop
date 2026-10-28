@@ -9,8 +9,9 @@ Cas d’usage : UC-29 à UC-35. [Retour au sommaire](README.md)
 | Accord d’enregistrement, notice, import d’un fichier audio — UC-30 | Intégré sous Linux (`STATUS.md` : « vérifié (Linux) sans audio ; enregistrement … intégrés ») ; e2e `recordings.spec.ts` avec un fichier audio fabriqué pour le test |
 | Capture du micro dans l’écran de la réunion — UC-30 | **Simulé seulement** : testé avec une source audio simulée (faux périphérique Chromium, Linux et Windows hébergé) ; micro réel non vérifié (`STATUS.md` : « enregistrement et capture du micro intégrés (Linux et Windows hébergé, faux périphérique Chromium ; micro réel non vérifié) ») |
 | Transcription par un moteur externe — UC-31 | **Simulé seulement** (serveur simulé ; jamais activée dans le parcours à l’écran) |
-| Transcription locale — UC-31 | **Conçu, non disponible** (moteur non inclus) |
+| Transcription locale — UC-31 | Intégré (Linux) (`STATUS.md` : « moteur local embarqué (parcours e2e avec travailleur factice ; moteur réel sans essai reproductible) ») ; **jamais exercée avec le vrai moteur ni avec un vrai enregistrement** ; le modèle de reconnaissance n’est pas dans le dépôt |
 | Compte rendu par type de réunion — UC-32 | Vérifié sous Linux (rédaction manuelle) |
+| Choisir comment préparer le compte rendu (mes notes, texte parlé classé par point, résumé par une IA) ; corriger un texte transcrit — UC-32, UC-31 | **Intégré (Linux)** : essais d’intégration et unitaires, parcours à l’écran par essai automatisé ; **jamais essayé avec un vrai enregistrement, un vrai moteur de transcription ni un vrai service d’IA** ; espace individuel seulement ; Windows non essayé |
 | Lot « séance et compte rendu » (clôture contrôlée, saisie en séance, console, brouillon à la clôture, export HTML/Word) — UC-30, UC-32 | Intégré à la branche `claude/scr-integration` ; ce chapitre décrit ce que le code de l’écran et du module fait ; **parcours à l’écran non rejoué par l’auteur de ce texte** (voir `CAPTURES_A_RELIRE.md`) |
 | Écran public et diapositives de la séance (console, notes de l’orateur, écran noir) — UC-30 | `STATUS.md`, UC-30 (2026-10-26) : e2e `meetings-public-screen.spec.ts`, `meetings-slides.spec.ts`, `meetings-slide-page.spec.ts` réussis sous Linux (V7 finale) ; **jamais vus à la main par un humain** ; champ `diapo` contrôlé sans décodage complet de l’image, `publicScreen.*` hors catalogue de droits ; le rendu passe par LibreOffice facultatif ; poste à deux écrans non vérifié ; Windows non essayé |
 | Examiner les propositions — UC-33, UC-34 | Vérifié sous Linux (e2e `meetings.spec.ts`, `proposals.spec.ts`) |
@@ -18,7 +19,8 @@ Cas d’usage : UC-29 à UC-35. [Retour au sommaire](README.md)
 | Gains rapides du lot U1 (ergonomie) | `STATUS.md`, paragraphe sur l’ergonomie : « Vérifié sous Linux (e2e `ux-gains-rapides.spec.ts`, `ux-droits-sans-trace.spec.ts`, essais unitaires de U) » ; **Windows non vérifié** |
 | Réunion en trois zones nommées « avant / pendant / après » (lot UI) | Intégré à l’assemblage local (branche `devin/ui-tranche-d`, tranche C du lot UI) ; vérifié par les tests automatisés du lot (essai unitaire `ux-reunion-avant-pendant-apres.test.ts`, zones retrouvées à l’écran par `ux-mon-travail-liste.spec.ts`) ; état non encore recopié dans STATUS.md ; **Windows non vérifié par la recette humaine** |
 
-Tout ce chapitre, hors transcription par un moteur externe, fonctionne **sans IA et sans réseau**.
+Tout ce chapitre fonctionne **sans IA et sans réseau**, sauf deux usages facultatifs que vous déclenchez vous-même : la
+transcription par un moteur externe et, pour le compte rendu, le résumé rédigé par une IA.
 
 L’entrée **Réunions** du menu latéral liste aussi, hors d’un projet, les réunions de tous les projets actifs que
 votre compte peut lire, et ouvre la réunion choisie dans son projet (voir le [chapitre 1](01-installer-demarrer.md)).
@@ -144,6 +146,48 @@ publier s’il n’y a aucune différence.
 
 ![Compte rendu publié et figé](images/c05-compte-rendu-publie.webp)
 
+### Choisir comment préparer le compte rendu
+
+En tête de l’onglet **Compte rendu**, le bloc **Comment préparer ce compte rendu ?** propose trois choix, **par réunion** ;
+le choix reste le vôtre et rien n’est imposé :
+
+- **Mes notes** (par défaut) : le brouillon reprend les notes tapées, comme décrit plus haut. Tant que vous n’enregistrez
+  rien, le bloc reste replié sur une ligne et rien ne change pour vous.
+- **Le texte parlé** : le texte de l’enregistrement transcrit est repris **sous chaque point** de l’ordre du jour, sous
+  vos notes, introduit par « Texte parlé : » ; celui d’un point incertain va dans « Points incertains ». Les sections
+  « Décisions et actions validées », « Propositions en attente » et « Points incertains » restent distinctes : le texte
+  parlé s’y ajoute, il ne les remplace jamais. Les propositions faites par un assistant à partir de la transcription y
+  figurent avec la mention « proposée par un assistant » (rien n’est créé sans validation).
+- **Un résumé rédigé par une IA** (facultatif) : ajoute au brouillon une section « Résumé proposé par une IA », vide ; il n’est proposé que si un service d’IA est activé pour les résumés (grisé sinon, avec la raison).
+
+**Où commence chaque point ?** Aucune donnée ne relie encore un point de l’ordre du jour à un instant de l’audio : c’est
+vous qui l’indiquez. Dans la liste des passages du texte, **Un point commence ici** pose le début d’un point à cet
+instant (**Retirer le repère** le défait). L’écran dit combien de points ont un repère (« 2 points sur 4 ont un repère »).
+Règle de classement : un passage appartient au point dont le repère est le dernier repère placé avant lui ; ce qui vient
+avant le premier repère, ou tout le texte s’il n’y a aucun repère, est repris en un bloc « Texte parlé non classé ». Un
+saut de paragraphe est inséré quand deux passages sont séparés d’au moins 2 secondes (valeur de départ **jamais essayée
+sur de la vraie parole**).
+
+**Corriger le texte.** **Corriger** ouvre un passage en place ; **Enregistrer la correction** crée une **nouvelle version**
+du texte : l’original est gardé, jamais modifié. Un seul enregistrement sert à un compte rendu.
+
+**Après un changement** (choix, repère, texte corrigé), le brouillon existant n’est pas modifié tout seul : le bandeau
+« Données modifiées depuis la génération du brouillon » apparaît, et c’est **Générer le brouillon** ou **Régénérer à partir
+de la réunion** qui applique le choix. « Utiliser ce choix pour mes prochaines réunions » en fait votre choix habituel
+(jamais pour le résumé par une IA). Sans transcription au moment de la génération, le brouillon est tiré des notes et
+l’écran le dit.
+
+**Espace d’équipe.** Le texte parlé et le résumé ne sont proposés **qu’en espace individuel** : les enregistrements restent
+sur le poste alors que les brouillons voyagent. En équipe, seul « Mes notes » est proposé, et aucun enregistrement n’est
+lu. La copie remise à un invité ne contient jamais le brouillon quand il reprend du texte parlé.
+
+**Conservation.** Le texte repris dans le compte rendu fait partie du compte rendu : la durée de conservation des
+transcriptions ne l’efface pas (elle efface chaque version de la transcription séparément). Un texte parlé trop long pour
+un compte rendu (plus de 150 000 caractères) est **refusé avec un message**, jamais coupé.
+
+> Limites : aucun vrai enregistrement ni vrai moteur n’a servi aux essais (fichiers fabriqués, faux moteur, serveur
+> simulé de trois phrases de 3 secondes). Captures du guide non refaites pour ce bloc.
+
 ### Exporter un compte rendu publié
 
 Sous chaque version publiée, choisissez le **Format** (**Page web (HTML)** ou **Document Word (DOCX)**) puis :
@@ -230,8 +274,16 @@ est en vigueur. Pendant la capture, « ● Enregistrement en cours » s’affich
 > sous Linux et sous Windows hébergé). Le **micro réel** et un **poste Windows réel** ne sont pas vérifiés (recette
 > `VERIFICATION_WINDOWS.md`, étapes H6).
 
-### Transcription — non disponible en pratique
+### Transcription
 
-La section **Fournisseurs** affiche la transcription locale comme « conçu » (non disponible) et la transcription
-externe comme « testé sur serveur simulé ». Dans le parcours testé, le moteur externe n’est jamais activé et aucun
-audio n’est envoyé. Ne comptez pas sur la transcription dans cette version.
+Deux chemins existent dans le produit, **aucun n’a été exercé avec un vrai enregistrement** :
+
+- **Moteur local embarqué** : le texte reste sur le poste, aucun audio ne part. Il est branché et son parcours est essayé
+  avec un **faux moteur** ; le vrai moteur n’a pas d’essai reproductible. Le modèle de reconnaissance (Whisper « small »)
+  **n’est pas dans le dépôt** (il se récupère par `scripts/fetch-local-stt.mjs`) et le moteur n’est embarqué que dans
+  l’installateur Windows ; ailleurs la transcription locale reste indisponible.
+- **Moteur externe** : essayé sur un **serveur simulé** seulement. L’audio ne part qu’avec un accord d’envoi tracé pour cet
+  envoi.
+
+Le texte obtenu se **corrige à la main** dans l’onglet **Compte rendu** (voir « Choisir comment préparer le compte
+rendu »). Le panneau de transcription de l’écran de la réunion est décrit ailleurs.

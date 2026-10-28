@@ -85,3 +85,16 @@
 .meetings-slides-images figure { margin: 0; display: grid; gap: 4px; }
 .meetings-slides-images img { width: 100%; height: auto; border: 1px solid var(--border); background: #fff; }
 .meetings-slides-notes p { margin: 2px 0 0; white-space: pre-wrap; }
+
+/* C1 : choix du compte rendu et texte parlé */
+.meetings-mode summary { cursor: pointer; }
+.meetings-mode-choices { border: 0; padding: 0; margin: 8px 0; }
+.meetings-mode-choice { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; margin-bottom: 8px; }
+.meetings-mode-choice > div { grid-column: 2; }
+.meetings-spoken h4 { margin: 12px 0 4px; }
+.meetings-spoken-list { list-style: none; padding: 0; margin: 8px 0; }
+.meetings-spoken-passage { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; padding: 4px 0; border-bottom: 1px solid var(--border); }
+.meetings-spoken-time { font-variant-numeric: tabular-nums; color: var(--muted, inherit); min-width: 3.5em; }
+.meetings-spoken-text { flex: 1 1 24em; }
+.meetings-spoken-passage textarea { flex: 1 1 24em; }
+.meetings-spoken-mark-choice { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; }

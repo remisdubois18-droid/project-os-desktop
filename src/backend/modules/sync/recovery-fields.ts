@@ -140,6 +140,8 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   'meetings.acceptProposal': none(),
   'meetings.rejectProposal': none(),
   'meetings.generateMinutes': none(),
+  'meetings.setMinutesMode': station('n’écrit que le choix du compte rendu de ce poste (`meeting_minutes_choice`), propre au poste'),
+  'meetings.setSpokenMark': station('n’écrit que les repères de point de ce poste (`meeting_spoken_marks`), propres au poste'),
   'meetings.saveMinutesDraft': none(),
   'meetings.publishMinutes': none(),
   /* ------------------------------------------------------------ Documents (DOC-1a : documents et versions répliqués ; DOC-2 : modèles) */
@@ -276,6 +278,7 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   'recordings.recordConsent': station(STATION_RECORDING),
   'recordings.importAudio': station(STATION_RECORDING),
   'recordings.transcribe': station(STATION_RECORDING),
+  'recordings.correctTranscript': station(STATION_RECORDING),
   'recordings.redeemSendConsent': station(STATION_RECORDING),
   'recordings.startCapture': station(STATION_RECORDING),
   'recordings.appendCapture': station(STATION_RECORDING),

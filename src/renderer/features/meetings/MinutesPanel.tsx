@@ -6,9 +6,11 @@ import { useState } from 'react';
 import type { MeetingDetail, MinutesDraft, MinutesVersion } from '../../../core/contracts/api/meetings';
 import { changedSections } from '../../../core/meetings/minutes';
 import { call } from '../../api/client';
+import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, formatDateTime } from '../../components/ui';
 import { clearLocalCopy, readLocalCopy, useRunner, writeLocalCopy, type LocalCopy } from './common';
 import { RecoveredBanner } from './RecoveredBanner';
+import { MinutesMode } from './MinutesMode';
 import { plural } from '../../components/text';
 import { useToast } from '../../components/toast';
 
@@ -217,14 +219,22 @@ function VersionExport({ detail, version }: { detail: MeetingDetail; version: Mi
   );
 }
 
-export function MinutesPanel({ detail }: { detail: MeetingDetail }) {
+export function MinutesPanel({ detail: loaded }: { detail: MeetingDetail }) {
   const { run, error, busy } = useRunner();
+  // Le choix du compte rendu et les repères sont propres au poste et sans événement : après un changement, le bandeau
+  // « Données modifiées » est relu ici (même révision de brouillon seulement).
+  const [stamp, setStamp] = useState(0);
+  const fresh = useQuery(() => (stamp > 0 ? call('meetings.get', { meetingId: loaded.meeting.id }) : Promise.resolve(null)), [stamp, loaded.meeting.id]);
+  const freshDraft = fresh.data?.minutesDraft;
+  const detail: MeetingDetail =
+    stamp > 0 && freshDraft && loaded.minutesDraft && freshDraft.rev === loaded.minutesDraft.rev ? { ...loaded, minutesDraft: { ...loaded.minutesDraft, sourceChanged: freshDraft.sourceChanged } } : loaded;
   const draft = detail.minutesDraft;
   const versions = [...detail.minutesVersions].reverse();
   // Le brouillon est généré à la clôture par le crochet du module (SCR-A2b) ; en cas d'échec, le bouton « Générer le
   // brouillon » ci-dessous relance.
   return (
     <div className="meetings-minutes">
+      <MinutesMode detail={detail} onChanged={() => setStamp((n) => n + 1)} />
       {draft ? (
         <DraftEditor key={`${draft.rev}`} detail={detail} draft={draft} />
       ) : (

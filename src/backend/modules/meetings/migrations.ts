@@ -136,4 +136,34 @@ export const meetingsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'meetings.0005_minutes_choice',
+    description: 'C1 : choix du compte rendu (mode, enregistrement retenu) et repères de point dans l’enregistrement — tables propres au poste',
+    up(db) {
+      // Tables **propres au poste** (`stationTables`) : le texte parlé reste sur le poste (les enregistrements aussi).
+      // Pas de REFERENCES : les tables des enregistrements sont facultatives ; les liaisons sont contrôlées par le service.
+      db.exec(`
+        CREATE TABLE meeting_minutes_choice (
+          meeting_id TEXT PRIMARY KEY,
+          mode TEXT CHECK (mode IN ('notes', 'transcription', 'ia')),
+          recording_id TEXT,
+          is_default INTEGER NOT NULL DEFAULT 0,
+          drafted_mode TEXT,
+          drafted_spoken INTEGER,
+          updated_at TEXT NOT NULL,
+          updated_by TEXT NOT NULL
+        );
+        CREATE TABLE meeting_spoken_marks (
+          meeting_id TEXT NOT NULL,
+          agenda_id TEXT NOT NULL,
+          recording_id TEXT NOT NULL,
+          start_ms INTEGER NOT NULL CHECK (start_ms >= 0),
+          updated_at TEXT NOT NULL,
+          updated_by TEXT NOT NULL,
+          PRIMARY KEY (agenda_id, recording_id)
+        );
+        CREATE INDEX meeting_spoken_marks_meeting ON meeting_spoken_marks (meeting_id, recording_id);
+      `);
+    },
+  },
 ];

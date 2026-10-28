@@ -53,6 +53,7 @@ import { checksumOf, sha256, sha256File } from '../../util/hash';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import { audioPurgePending, retryAudioPurges } from './purge';
+import type { TranscriptionSegment } from '../../../core/providers/catalog';
 
 export const RECORDING_ENTITY = 'recording';
 export const RECORDING_CONSENT_ENTITY = 'recording_consent';
@@ -129,6 +130,7 @@ interface TranscriptRow {
   created_at: string;
   created_by: string;
   deleted_at: string | null;
+  corrected_from?: number | null;
 }
 
 /** Durée d'un armement du micro, renouvelé à chaque morceau reçu (le client en envoie un par seconde environ). */
@@ -585,6 +587,7 @@ export class RecordingService {
       createdAt: t.created_at,
       createdBy: t.created_by,
       deletedAt: t.deleted_at,
+      correctedFrom: t.corrected_from === null || t.corrected_from === undefined ? null : Number(t.corrected_from),
       extractions,
     };
   }
@@ -1321,6 +1324,56 @@ export class RecordingService {
     const t = this.s.db.get<TranscriptRow>('SELECT * FROM recording_transcripts WHERE id = ?', id);
     if (!t) throw new PosError('NOT_FOUND', `Transcription introuvable : ${id}`);
     return { ...this.toTranscriptSummary(t), text: t.text, segments: parseJson(t.segments, []), excerpts: t.deleted_at ? [] : this.excerptsOf(t.id) };
+  }
+
+  /**
+   * Correction à la main d'un texte transcrit (C1) : **nouvelle version** de la transcription, jamais une écriture sur
+   * place. L'original est gardé (les extractions d'actions et son empreinte restent vraies) ; le texte de la nouvelle
+   * version est reconstruit des passages (un espace entre passages), instants et locuteurs repris de l'original.
+   */
+  correctTranscript(p: { transcriptId: string; segments: { index: number; text: string }[] }): TranscriptDetail {
+    const t = this.s.db.get<TranscriptRow>('SELECT * FROM recording_transcripts WHERE id = ?', p.transcriptId);
+    if (!t) throw new PosError('NOT_FOUND', `Transcription introuvable : ${p.transcriptId}`);
+    if (t.deleted_at) throw new PosError('IMMUTABLE', 'Ce texte a été supprimé par la durée de conservation : il ne peut plus être corrigé.');
+    this.assertProjectWritable(t.project_id);
+    const original = parseJson<TranscriptionSegment[]>(t.segments, []);
+    const indexes = new Set(p.segments.map((x) => x.index));
+    if (p.segments.length !== original.length || indexes.size !== original.length || original.some((_, i) => !indexes.has(i))) {
+      throw new PosError('VALIDATION', `La correction doit reprendre les ${original.length} passages du texte, ni plus ni moins : rien n’a été enregistré.`);
+    }
+    const byIndex = new Map(p.segments.map((x) => [x.index, x.text]));
+    const segments: TranscriptionSegment[] = original.map((seg, i) => ({ ...seg, text: byIndex.get(i)! }));
+    const text = segments.map((x) => x.text.trim()).filter(Boolean).join(' ');
+    const id = newId();
+    const title = this.toSummary(this.row(t.recording_id)).meetingTitle;
+    const fileName = this.row(t.recording_id).file_name;
+    this.s.tx(() => {
+      const version = (this.s.db.get<{ n: number }>('SELECT COALESCE(MAX(version), 0) AS n FROM recording_transcripts WHERE recording_id = ?', t.recording_id)?.n ?? 0) + 1;
+      this.s.db.run(
+        `INSERT INTO recording_transcripts (id, recording_id, meeting_id, project_id, version, text, segments, language, provider_label, model, destination, send_consent_id, text_sha256, characters, created_at, created_by, created_by_account_id, corrected_from)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        id,
+        t.recording_id,
+        t.meeting_id,
+        t.project_id,
+        version,
+        text,
+        JSON.stringify(segments),
+        t.language,
+        t.provider_label,
+        t.model,
+        t.destination,
+        t.send_consent_id,
+        sha256(text),
+        text.length,
+        this.s.now(),
+        this.s.actor.name,
+        this.s.actor.id,
+        t.version,
+      );
+      this.record(t.project_id, RECORDING_TRANSCRIPT_ENTITY, id, 'created', `Transcription v${version} de « ${fileName} » (réunion « ${title} ») corrigée à la main, à partir de la v${t.version} : ${text.length} caractères`, { recordingId: t.recording_id, correctedFrom: t.version });
+    });
+    return this.transcript(id);
   }
 
   /** Propositions de toutes les extractions d'une transcription (citations propres au poste, Q3, ADK9-6). */

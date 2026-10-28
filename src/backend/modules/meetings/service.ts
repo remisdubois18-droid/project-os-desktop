@@ -23,7 +23,9 @@ import {
   type MeetingSummary,
   type MeetingTypeConfig,
   type MinutesDraft,
+  type MinutesMode,
   type MinutesSection,
+  type MinutesSourceInfo,
   type MinutesVersion,
   type Participant,
   type Preparation,
@@ -39,7 +41,8 @@ import { isDerogableTransition, unqualifiedAttendanceReason, unqualifiedAttendee
 import { buildGuestDocument } from '../../../core/meetings/guest';
 import { mergeMinutesSections } from '../../../core/meetings/merge';
 import { fingerprintMinutesSource } from '../../../core/meetings/fingerprint';
-import { buildMinutes, type MinutesInput } from '../../../core/meetings/minutes';
+import { buildMinutes, spokenClassification, type MinutesInput } from '../../../core/meetings/minutes';
+import { AI_SUMMARY_SECTION_KEY, classifySpoken, effectiveMinutesMode, SPOKEN_SECTION_KEY, spokenTooLong, TEAM_NOTES_ONLY, type EffectiveMode, type SpokenSource } from '../../../core/meetings/spoken';
 import { buildPreparation, meetingDate } from '../../../core/meetings/preparation';
 import { meetingTypeOf, resolveMeetingsConfig } from '../../../core/meetings/config';
 import { proposalAlerts } from '../../../core/meetings/similarity';
@@ -48,6 +51,7 @@ import { parseJson } from '../../util/json';
 import { assertAcceptance } from '../core/proposals';
 import type { FilesPort } from '../types';
 import type { WorkspaceSession } from '../../workspace/session';
+import { isTeamSpace, readSpokenTranscripts, type SpokenTranscript } from './spoken';
 import { UUID_PATTERN } from '../../../core/domain/ids';
 
 /** Taille maximale d'une pièce jointe copiée dans l'espace. */
@@ -55,6 +59,8 @@ export const MAX_ATTACHMENT_BYTES = 100 * 1024 * 1024;
 /** Genre de lien propre au module : réunion → objet traité par un point de l'ordre du jour. */
 export const AGENDA_LINK_KIND = 'meetings.agenda_item';
 export const MEETING_SOURCE_KIND = 'meeting';
+/** Source des propositions faites par un assistant (extraction des actions d'une transcription). */
+const ASSISTANT_SOURCE_KIND = 'ai';
 
 interface DetailsRow {
   meeting_id: string;
@@ -1232,7 +1238,14 @@ export class MeetingService {
   /** Données de la réunion dont le brouillon est tiré : source unique de la génération et de l'empreinte. */
   private minutesInput(c: MeetingContext, meetingType: MeetingTypeConfig, generalNotes: string): MinutesInput {
     const meetingId = c.meeting.id;
-    const proposals = this.s.proposals.list({ projectId: c.project.id, sourceKind: MEETING_SOURCE_KIND, sourceId: meetingId });
+    // Propositions de la réunion, et celles qu'un assistant a rattachées à elle (source `ai`, espace individuel).
+    const proposals = [
+      ...this.s.proposals.list({ projectId: c.project.id, sourceKind: MEETING_SOURCE_KIND, sourceId: meetingId }),
+      ...this.s.proposals.list({ projectId: c.project.id, sourceKind: ASSISTANT_SOURCE_KIND, sourceId: meetingId }),
+    ];
+    // Les passages ne sont lus que si le texte parlé est repris (mode effectif « transcription »).
+    let state = this.spokenState(meetingId);
+    if (state.effective.mode === 'transcription') state = this.spokenState(meetingId, true);
     const resultItems = new Map<string, Item>();
     for (const p of proposals) {
       const item = p.resultItemId ? this.safeItem(p.resultItemId) : null;
@@ -1248,7 +1261,156 @@ export class MeetingService {
       proposals,
       resultItems,
       sectionItems: this.linkedItemsBySection(c, meetingType),
+      mode: state.effective.mode,
+      spoken: state.effective.mode === 'transcription' ? (state.source ?? undefined) : undefined,
     };
+  }
+
+  /* ------------------------------------------------------------ Choix du compte rendu (C1) */
+
+  private choiceRow(meetingId: string) {
+    return this.s.db.get<{ mode: MinutesMode | null; recording_id: string | null; is_default: number; drafted_mode: MinutesMode | null; drafted_spoken: number | null }>(
+      'SELECT mode, recording_id, is_default, drafted_mode, drafted_spoken FROM meeting_minutes_choice WHERE meeting_id = ?',
+      meetingId,
+    );
+  }
+
+  /** Choix par défaut de la personne : celui de la réunion cochée « pour mes prochaines réunions » (jamais `ia`). */
+  private defaultMode(): MinutesMode | null {
+    const r = this.s.db.get<{ mode: MinutesMode | null }>('SELECT mode FROM meeting_minutes_choice WHERE is_default = 1 AND mode IS NOT NULL ORDER BY updated_at DESC, rowid DESC LIMIT 1');
+    return r?.mode && r.mode !== 'ia' ? r.mode : null;
+  }
+
+  /**
+   * Mode effectif, enregistrement retenu et texte parlé de la réunion. En équipe : aucune table d'enregistrement lue.
+   * L'enregistrement retenu est celui du choix s'il porte une transcription, sinon le plus récent.
+   */
+  private spokenState(meetingId: string, withSegments = false): {
+    team: boolean;
+    chosen: MinutesMode | null;
+    defaultMode: MinutesMode | null;
+    effective: EffectiveMode;
+    transcripts: SpokenTranscript[];
+    selected: SpokenTranscript | null;
+    marks: { agendaId: string; startMs: number }[];
+    source: SpokenSource | null;
+  } {
+    const team = isTeamSpace(this.s.db);
+    const choice = this.choiceRow(meetingId);
+    const chosen = team ? null : (choice?.mode ?? null);
+    const defaultMode = team ? null : this.defaultMode();
+    const transcripts = team ? [] : readSpokenTranscripts(this.s.db, meetingId, withSegments);
+    const selected = transcripts.find((t) => t.recordingId === choice?.recording_id) ?? transcripts[transcripts.length - 1] ?? null;
+    const marks = selected
+      ? this.s.db
+          .all<{ agenda_id: string; start_ms: number }>('SELECT agenda_id, start_ms FROM meeting_spoken_marks WHERE meeting_id = ? AND recording_id = ?', meetingId, selected.recordingId)
+          .map((m) => ({ agendaId: m.agenda_id, startMs: Number(m.start_ms) }))
+      : [];
+    const wanted = effectiveMinutesMode({ team, chosen, defaultMode, hasTranscript: selected !== null });
+    const effective = team && (choice?.mode ?? this.defaultMode() ?? 'notes') !== 'notes' ? { mode: 'notes' as const, fallback: TEAM_NOTES_ONLY } : wanted;
+    const source: SpokenSource | null = selected ? { recordingId: selected.recordingId, transcriptId: selected.transcriptId, version: selected.version, textSha256: selected.textSha256, segments: selected.segments, marks } : null;
+    return { team, chosen, defaultMode, effective, transcripts, selected, marks, source };
+  }
+
+  /** Ce qui sert à préparer le compte rendu (lecture seule). */
+  minutesSource(meetingId: string): MinutesSourceInfo {
+    this.context(meetingId);
+    const st = this.spokenState(meetingId, true);
+    const choice = this.choiceRow(meetingId);
+    const agenda = this.agenda(meetingId);
+    let effect: MinutesSourceInfo['effect'] = null;
+    if (st.selected && st.source) {
+      const cl = classifySpoken(st.source.segments, agenda, st.marks);
+      effect = {
+        perPoint: agenda.filter((p) => cl.byPoint.has(p.id)).map((p) => ({ agendaId: p.id, characters: cl.byPoint.get(p.id)!.length })),
+        unclassified: cl.unclassified.length,
+        tooLong: spokenTooLong(cl.characters),
+      };
+    }
+    return {
+      meetingId,
+      team: st.team,
+      chosenMode: st.chosen,
+      defaultMode: st.defaultMode,
+      effectiveMode: st.effective.mode,
+      fallbackReason: st.effective.fallback,
+      isDefault: !st.team && choice?.is_default === 1,
+      recordings: st.transcripts.map((t) => ({
+        recordingId: t.recordingId,
+        fileName: t.fileName,
+        transcriptId: t.transcriptId,
+        version: t.version,
+        correctedFrom: t.correctedFrom,
+        characters: t.characters,
+        segmentCount: t.segments.length,
+        hasTimings: t.segments.some((x) => x.endMs > x.startMs),
+      })),
+      selectedRecordingId: st.selected?.recordingId ?? null,
+      marks: st.marks,
+      effect,
+      draftBase: choice?.drafted_mode ? { mode: choice.drafted_mode, spokenIncluded: choice.drafted_spoken === 1 } : null,
+    };
+  }
+
+  private assertNotTeam(): void {
+    if (isTeamSpace(this.s.db)) throw new PosError('VALIDATION', TEAM_NOTES_ONLY);
+  }
+
+  /** Choisit comment préparer le compte rendu de cette réunion (propre au poste, espace individuel seulement). */
+  setMinutesMode(p: { meetingId: string; mode: MinutesMode; recordingId?: string | undefined; asDefault?: boolean | undefined }): MinutesSourceInfo {
+    this.s.tx(() => {
+      const c = this.context(p.meetingId);
+      this.assertContentWritable(c);
+      this.ensureDetails(c);
+      this.assertNotTeam();
+      if (p.asDefault && p.mode === 'ia') throw new PosError('VALIDATION', 'Le résumé par une IA ne peut pas devenir votre choix habituel : il reste une demande de votre part, réunion par réunion.');
+      if (p.recordingId && !readSpokenTranscripts(this.s.db, p.meetingId).some((t) => t.recordingId === p.recordingId)) {
+        throw new PosError('VALIDATION', 'Cet enregistrement n’a pas de transcription pour cette réunion : rien n’a été changé.');
+      }
+      const now = this.s.now();
+      if (p.asDefault) this.s.db.run('UPDATE meeting_minutes_choice SET is_default = 0 WHERE meeting_id <> ?', p.meetingId);
+      this.s.db.run(
+        `INSERT INTO meeting_minutes_choice (meeting_id, mode, recording_id, is_default, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT (meeting_id) DO UPDATE SET mode = excluded.mode, recording_id = COALESCE(excluded.recording_id, meeting_minutes_choice.recording_id), is_default = excluded.is_default, updated_at = excluded.updated_at, updated_by = excluded.updated_by`,
+        p.meetingId,
+        p.mode,
+        p.recordingId ?? null,
+        p.asDefault ? 1 : 0,
+        now,
+        this.s.actor.name,
+      );
+    });
+    return this.minutesSource(p.meetingId);
+  }
+
+  /** Pose (ou retire, `startMs` nul) le repère du début d'un point dans un enregistrement de la réunion. */
+  setSpokenMark(p: { meetingId: string; agendaId: string; recordingId: string; startMs: number | null }): MinutesSourceInfo {
+    this.s.tx(() => {
+      const c = this.context(p.meetingId);
+      this.assertContentWritable(c);
+      this.ensureDetails(c);
+      this.assertNotTeam();
+      if (!this.agenda(p.meetingId).some((x) => x.id === p.agendaId)) throw new PosError('VALIDATION', 'Ce point n’appartient pas à cette réunion : aucun repère posé.');
+      const t = readSpokenTranscripts(this.s.db, p.meetingId).find((x) => x.recordingId === p.recordingId);
+      if (!t) throw new PosError('VALIDATION', 'Cet enregistrement n’a pas de transcription pour cette réunion : aucun repère posé.');
+      if (p.startMs === null) {
+        this.s.db.run('DELETE FROM meeting_spoken_marks WHERE agenda_id = ? AND recording_id = ?', p.agendaId, p.recordingId);
+        return;
+      }
+      const end = t.segments.reduce((m, x) => Math.max(m, x.endMs), 0);
+      if (p.startMs > end) throw new PosError('VALIDATION', `Ce repère tombe après la fin de l’enregistrement transcrit (${Math.ceil(end / 1000)} s) : aucun repère posé.`);
+      this.s.db.run(
+        `INSERT INTO meeting_spoken_marks (meeting_id, agenda_id, recording_id, start_ms, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT (agenda_id, recording_id) DO UPDATE SET start_ms = excluded.start_ms, updated_at = excluded.updated_at, updated_by = excluded.updated_by`,
+        p.meetingId,
+        p.agendaId,
+        p.recordingId,
+        p.startMs,
+        this.s.now(),
+        this.s.actor.name,
+      );
+    });
+    return this.minutesSource(p.meetingId);
   }
 
   /** Brouillon avec l'indicateur « données modifiées depuis la génération » pour l'écran. */
@@ -1316,9 +1478,22 @@ export class MeetingService {
       const details = this.ensureDetails(c);
       const meetingType = this.meetingTypeFor(c);
       const input = this.minutesInput(c, meetingType, details.general_notes);
+      const spoken = spokenClassification(input);
+      const tooLong = spoken ? spokenTooLong(spoken.characters) : null;
+      if (tooLong) throw new PosError('VALIDATION', tooLong);
       const sections = buildMinutes(input);
       const fingerprint = fingerprintMinutesSource(input, sha256);
       const now = this.s.now();
+      // Base du brouillon, propre au poste : l'écran dit à partir de quel mode il a été préparé.
+      this.s.db.run(
+        `INSERT INTO meeting_minutes_choice (meeting_id, drafted_mode, drafted_spoken, updated_at, updated_by) VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT (meeting_id) DO UPDATE SET drafted_mode = excluded.drafted_mode, drafted_spoken = excluded.drafted_spoken`,
+        meetingId,
+        input.mode ?? 'notes',
+        spoken ? 1 : 0,
+        now,
+        this.s.actor.name,
+      );
       const existing = this.draft(meetingId);
       if (existing) {
         this.rememberMinutesBase(meetingId, existing.rev, existing.sections);
@@ -1344,7 +1519,8 @@ export class MeetingService {
           fingerprint,
         );
       }
-      this.record(c, 'minutes_generated', `Brouillon du compte rendu généré (${meetingType.label})`);
+      const how = input.mode === 'transcription' && spoken ? ' — texte parlé repris par point' : input.mode === 'ia' ? ' — section de résumé par une IA, vide' : '';
+      this.record(c, 'minutes_generated', `Brouillon du compte rendu généré (${meetingType.label})${how}`);
       const draft = this.draft(meetingId)!;
       this.rememberMinutesBase(meetingId, draft.rev, draft.sections);
       return draft;
@@ -1534,10 +1710,17 @@ export class MeetingService {
       participants: this.participants(meetingId),
       attachments: this.attachments(meetingId),
       produced: this.produced(c),
-      minutesDraft: draft,
+      // Q-1 : la copie d'un invité ne porte jamais de transcription — un brouillon qui reprend du texte parlé ou un résumé
+      // n'est pas remis (les versions publiées le sont, inchangées).
+      minutesDraft: draft && this.draftCarriesSpoken(meetingId, draft) ? null : draft,
       minutesVersions: this.versions(meetingId),
       computedAt: this.s.now(),
     });
+  }
+
+  private draftCarriesSpoken(meetingId: string, draft: MinutesDraft): boolean {
+    if (this.choiceRow(meetingId)?.drafted_spoken === 1) return true;
+    return draft.sections.some((x) => (x.key === SPOKEN_SECTION_KEY || x.key === AI_SUMMARY_SECTION_KEY) && x.body.trim() !== '');
   }
 
   /**
