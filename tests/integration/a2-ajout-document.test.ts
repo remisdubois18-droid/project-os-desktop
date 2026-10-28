@@ -150,9 +150,8 @@ describe('A2 — anciens formats (convertisseur simulé)', () => {
     const path = make(name);
     const d = await add(path, name);
     expect(d.versions[0]!.fileName.endsWith(out)).toBe(true);
-    // CONSTAT (à inverser si le gestionnaire reporte la note de conversion) : contrairement à `documents.importVersion` et à
-    // `importTemplate`, `documents.importFile` ne porte pas la note « Converti depuis… » : la version 1 n'a pas de note.
-    expect(d.versions[0]!.note).toBeNull();
+    // SEC-OUVERTURE-PROGRAMMES : comme `importVersion` et `importTemplate`, `importFile` reporte la note de conversion.
+    expect(d.versions[0]!.note).toMatch(new RegExp(name.replace('.', '\\.')));
     expect(d.versions[0]!.sha256).toBe(sha256(readFileSync(d.versions[0]!.absolutePath)));
   });
 
@@ -179,12 +178,11 @@ describe('A2 — anciens formats (convertisseur simulé)', () => {
   }, 120_000);
 });
 
-describe('A2 — constat du risque 9 (à inverser le jour où la garde existe côté service)', () => {
-  it('CONSTAT, pas une attente : un .bat ajouté est rangé puis ouvrable ; la garde de la fenêtre n’est qu’une garde d’écran', async () => {
+describe('A2 — risque 9 : garde côté service (SEC-OUVERTURE-PROGRAMMES)', () => {
+  it('un .bat est refusé par documents.importFile, au service : aucun document créé', async () => {
     const bat = join(src, 'lance.bat');
     writeFileSync(bat, '@echo off\r\necho bonjour\r\n');
-    const d = await add(bat, 'Script');
-    const open = await app.call('documents.pathToOpen', { documentId: d.item.id });
-    expect(open.path.endsWith('.bat')).toBe(true);
+    await expect(add(bat, 'Script')).rejects.toMatchObject({ code: 'VALIDATION' });
+    await noDocument();
   });
 });

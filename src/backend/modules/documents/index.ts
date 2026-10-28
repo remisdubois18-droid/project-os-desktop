@@ -25,6 +25,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { FileRef } from '../../../core/contracts/capture';
 import { viewVersion } from './view';
+import { isProgramFile, PROGRAM_IMPORT_REFUSAL } from '../../../core/documents/program-files';
 
 // Un refus peut contenir des pertes dérivées de la source : le contrôle s'applique aussi avant cette restitution.
 const readOneOutcome = (source: OneSourceSnapshot) => readOne(source).then(
@@ -203,6 +204,7 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
     'documents.generate': (p) => d().generate(p),
     'documents.importFile': (p) => {
       const documents = d(); // Conserver la session de l’appel pendant la conversion asynchrone.
+      if (isProgramFile(p.sourcePath)) throw new PosError('VALIDATION', PROGRAM_IMPORT_REFUSAL); // Avant toute lecture ou conversion.
       if (extname(p.sourcePath).toLowerCase() === '.one') {
         // T2c (D-SD-14 A) : taille relevée d'abord, sans suivre les liens ni lire ; au-delà de 16 Mio, chemin « trop gros
         // pour le lecteur » (copie en flux, sans texte, avec la note de la décision), le lecteur n'est pas lancé.
@@ -216,10 +218,11 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
           return documents.importFile(p, read.content);
         })();
       }
-      return withImportableSource(p.sourcePath, (sourcePath) => withPublisherText(sourcePath, (snapshot, read) => documents.importFile({ ...p, sourcePath: snapshot }, read)));
+      return withImportableSource(p.sourcePath, (sourcePath, c) => withPublisherText(sourcePath, (snapshot, read) => documents.importFile({ ...p, sourcePath: snapshot, ...(c ? { conversionNote: conversionNote(c) } : {}) }, read)));
     },
     'documents.importVersion': (p) => {
       const documents = d();
+      if (isProgramFile(p.sourcePath)) throw new PosError('VALIDATION', PROGRAM_IMPORT_REFUSAL);
       if (extname(p.sourcePath).toLowerCase() === '.one') {
         if (oneBeyondReader(p.sourcePath)) {
           // Chemin « trop gros pour le lecteur » (T2c) : la copie de travail modifiée est d'abord conservée, comme ci-dessous.
