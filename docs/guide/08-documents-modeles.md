@@ -38,6 +38,7 @@ Excel, PowerPoint, texte…) :
 2. **Ajouter**. Le fichier est **copié dans l’espace** ; l’original n’est pas modifié. Le document devient la version 1 ;
    il est sélectionné dans la liste et **Voir** l’affiche dans l’application.
 
+- Un **programme ou un script** (`.exe`, `.bat`, `.lnk`, `.js`…) n’est ni ajouté ni ouvert par l’application, même sous un nom trompeur (`facture.pdf.exe`) : pour le consulter, retrouvez-le dans son dossier.
 - Il n’y a pas de limite de taille d’un document ; au-delà de ce que l’outil de lecture sait lire, le fichier est gardé en
   entier mais son texte n’est pas cherchable (la note de version le dit).
 - Les **anciens formats** (`.doc`, `.dot`, `.xls`, `.xlt`, `.xlsb`, `.ppt`, `.pot`, `.pps`) sont **convertis par LibreOffice**

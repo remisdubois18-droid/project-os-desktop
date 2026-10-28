@@ -11,6 +11,7 @@ import { PREVIEW_PREFIX } from '../backend/modules/documents/conversions';
 import { isWithinDirectory, realPathOf } from '../backend/util/paths';
 import type { DesktopReminders } from './desktop-reminders';
 import type { SecretClipboard } from './secret-clipboard';
+import { isProgramFile, PROGRAM_OPEN_REFUSAL } from '../core/documents/program-files';
 
 
 /** Partie de `dialog` utilisée : remplaçable dans les tests. */
@@ -110,6 +111,9 @@ export function createShellHandlers(
       if (!(dir && isWithinDirectory(dir, p.path, { strict: true })) && !(documentsDir && isWithinDirectory(documentsDir, p.path, { strict: true }))) {
         throw new PosError('FORBIDDEN', 'Seuls les fichiers de l’espace de travail ouvert, ou de son dossier des documents, peuvent être ouverts ainsi.');
       }
+      // Un document voyage entre postes : un programme déposé comme « document » ne doit jamais être lancé par un clic. Refus
+      // avant tout appel au système, y compris pour un document reçu avant ce refus ou un lien vers un programme (SEC-OUVERTURE-PROGRAMMES).
+      if (isProgramFile(p.path) || isProgramFile(realPathOf(p.path))) throw new PosError('FORBIDDEN', PROGRAM_OPEN_REFUSAL);
       const error = await shell.openPath(resolve(p.path));
       if (error) throw new PosError('INTERNAL', `Impossible d’ouvrir le fichier : ${error}`);
       return null;

@@ -6,6 +6,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { PROGRAM_EXTENSIONS as CORE_PROGRAM_EXTENSIONS } from '../../src/core/documents/program-files';
 import { simpleMethod_1_6_0 } from '../../src/core/methods/builtin';
 import { ToastProvider } from '../../src/renderer/components/toast';
 import { AddDocumentDialog } from '../../src/renderer/features/documents/AddDocumentDialog';
@@ -55,9 +56,9 @@ describe('anciens formats', () => {
 
 describe('garde « fichier programme » (garde d’écran seulement)', () => {
   it('liste fermée, comparée sans tenir compte de la casse', () => {
-    expect(PROGRAM_EXTENSIONS).toEqual(
-      ['.exe', '.com', '.msi', '.scr', '.pif', '.cpl', '.dll', '.bat', '.cmd', '.ps1', '.psm1', '.vbs', '.vbe', '.js', '.jse', '.wsf', '.wsh', '.hta', '.lnk', '.reg', '.msc', '.jar', '.sh', '.command', '.app', '.desktop', '.appimage'],
-    );
+    // Une seule liste (SEC-OUVERTURE-PROGRAMMES) : la fenêtre réexporte celle du noyau, sans copie.
+    expect(PROGRAM_EXTENSIONS).toBe(CORE_PROGRAM_EXTENSIONS);
+    expect(PROGRAM_EXTENSIONS).toEqual(expect.arrayContaining(['.exe', '.bat', '.lnk', '.js', '.appimage']));
     expect(isProgramFile('/a/Setup.EXE')).toBe(true);
     expect(isProgramFile('C:\\a\\run.Bat')).toBe(true);
     expect(isProgramFile('/a/x.AppImage')).toBe(true);

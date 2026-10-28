@@ -37,13 +37,18 @@ Preuve : essais rouges puis verts, sorties citées ; `npm run typecheck` des deu
 
 2026-10-28 — Fiche écrite par ORCH d'après les demandes 7 (a) et 9 de `A2-METHODES-DOCUMENT`.
 
+2026-10-28 — Départ du SHA `b28bf359bf0cc11b7c897c4060ce9ad169977d5e`. Essais rouges écrits (`tests/unit|integration/sec-ouverture-programmes.test.ts`) : 21 en échec constatés (shell.openPath ×12, importFile ×7, importVersion, note de conversion). Aide pure `src/core/documents/program-files.ts` (liste d'A2 + `.url .msp .gadget .application .appref-ms .scf .inf .ws .mjs`, justifiés dans le fichier), refus dans `shell.openPath` (y compris la cible réelle d'un lien), `documents.importFile`/`importVersion` (gestionnaire et service), note de conversion reportée par `importFile`. Essais ciblés verts, typecheck des deux projets propre. Suite élargie et e2e (deux passes) : en cours au moment de ce commit, résultats à ajouter.
+
 ## Demandes au coordinateur
 
 (vide)
 
 ## Limites
 
-(à remplir)
+- Rien essayé sous Windows : points/espaces finaux et flux alternés déduits de la documentation du système, jamais exécutés.
+- Non couverts : programme sans extension (détection par contenu), macros d'un `.docx` (module des formats), `documents.importTemplate`/`importTemplateVersion` (hors des deux imports de la fiche : un modèle `.exe` reste stockable, mais `shell.openPath` refuse de l'ouvrir).
+- Autres voies d'ouverture trouvées (`openExternal` : aucune dans `src/main` ; `spawn` : convertisseur, moteur de transcription, outils ACL, point-admin) : aucune n'ouvre un document, non modifiées. Pièces jointes de réunion, partages, modèles, dossier de récupération passent par `shell.openPath` côté fenêtre : elles sont donc aussi protégées.
+- `lint:overlaps` signale des ATTRIBUTION_DOUBLE entre cette fiche et R/S/FORMATS : ligne de registre posée par ORCH, non modifiée ici.
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 

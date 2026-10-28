@@ -81,6 +81,7 @@ import { DOCUMENT_RECORD_LIMITS, documentsParams } from '../../../core/contracts
 import type { FileRef } from '../../../core/contracts/capture';
 import { CONTENT_MAX_BYTES } from '../../../core/sync/protocol';
 import { documentsFolderOf } from '../../workspace/integrity';
+import { isProgramFile, PROGRAM_IMPORT_REFUSAL } from '../../../core/documents/program-files';
 
 export const DOCUMENT_ENTITY = 'document';
 /**
@@ -608,6 +609,11 @@ function readOneCopy(path: string): Buffer {
 function macroNotices(templateNotices: string[]): string[] {
   const macros = templateNotices.filter((n) => /^Contenu actif : (Macros|Feuille de macros|Script en ligne)/.test(n)).map((n) => n.replace(/^Contenu actif : /, '').replace(/ : du code .*$/, ''));
   return macros.length ? [`Ce document contient les macros du modèle (${macros.join(' ; ')}) : Project OS ne les exécute jamais ; l’application qui ouvre le fichier peut les exécuter.`] : [];
+}
+
+/** Refus d'un fichier programme à l'import (SEC-OUVERTURE-PROGRAMMES) : rien n'est lu, copié ni enregistré. */
+function refuseProgramFile(sourcePath: string): void {
+  if (isProgramFile(sourcePath)) throw new PosError('VALIDATION', PROGRAM_IMPORT_REFUSAL);
 }
 
 function removeQuietly(path: string): void {
@@ -2109,8 +2115,13 @@ export class DocumentService {
     title: string;
     fields?: FieldValues | undefined;
     origin?: { kind: 'import'; importId: string; sourceLabel: string } | undefined;
+    /** Note « Converti depuis… » d'un ancien format (le gestionnaire convertit avant d'appeler), reportée sur la version 1. */
+    conversionNote?: string | undefined;
   }, converted?: ConvertedPieceText | PreparedPieceContent): DocumentDetail {
-    const { content, text, note } = this.importedContent(p.sourcePath, converted);
+    refuseProgramFile(p.sourcePath);
+    const imported = this.importedContent(p.sourcePath, converted);
+    const { content, text } = imported;
+    const note = [p.conversionNote, imported.note].filter(Boolean).join('\n') || null;
     const written: string[] = [];
     const undoWorking: (() => void)[] = [];
     const discard: string[] = Buffer.isBuffer(content) ? [] : [content.path];
@@ -2513,6 +2524,7 @@ export class DocumentService {
   }
 
   importVersion(p: { documentId: string; sourcePath: string; note?: string | undefined }, converted?: ConvertedPieceText | PreparedPieceContent): DocumentDetail {
+    refuseProgramFile(p.sourcePath);
     const { content, text, note } = this.importedContent(p.sourcePath, converted);
     const written: string[] = [];
     const undoWorking: (() => void)[] = [];
