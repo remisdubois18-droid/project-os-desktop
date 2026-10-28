@@ -141,3 +141,90 @@ test('le fichier d’un modèle : récupérer, renommer, remplacer le fichier d�
   await expect(fresh.getByLabel('Donnée pour « nature »')).toHaveValue('doc.fields.nature');
   await expect(fresh.getByLabel('Donnée pour « echeance »')).toHaveValue('doc.fields.echeance');
 });
+
+async function newSpace(name: string) {
+  const s = sandbox();
+  const { app, page } = await launch(s);
+  await page.getByLabel('Nom de l’espace').fill(name);
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, name));
+  await page.getByLabel('Votre nom').fill('Camille Test');
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.locator('.sidebar-ws-name')).toHaveText(name);
+  return { s, app, page };
+}
+
+test('les champs et leur contrôle : panneau, lien vers Méthodes, garde de sortie, version nommée', async () => {
+  const { s, page } = await newSpace('Espace champs 2');
+  await api(page, 'methods.importDefinition', { definition: champsMethod() });
+  const make = async (name: string, publish: boolean) => {
+    const tpl = await api<{ id: string; versions: { id: string }[] }>(page, 'documents.importTemplate', {
+      sourcePath: writeChampsDocx(join(s.root, `${name}.docx`)),
+      name,
+      methodKey: NOTE_METHOD_KEY,
+      typeKey: 'note',
+    });
+    await api(page, 'documents.setBindings', { versionId: tpl.versions[0]!.id, bindings: CHAMPS_BINDINGS });
+    if (publish) await api(page, 'documents.publishTemplateVersion', { versionId: tpl.versions[0]!.id });
+    return tpl;
+  };
+  await make('Modèle publié', true);
+  await make('Modèle brouillon', false);
+
+  // La méthode évolue : « Échéance » devient obligatoire dans une nouvelle version publiée par l'API.
+  const draft = await api<{ definition: ReturnType<typeof champsMethod> }>(page, 'methods.createDraft', { from: { key: NOTE_METHOD_KEY, version: '1.0.0' } });
+  const def = structuredClone(draft.definition);
+  def.objectTypes.find((t) => t.key === 'note')!.fields.find((f) => f.key === 'echeance')!.required = true;
+  await api(page, 'methods.updateDraft', { key: NOTE_METHOD_KEY, version: '1.1.0', definition: def });
+  await api(page, 'methods.publish', { key: NOTE_METHOD_KEY, version: '1.1.0' });
+
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  await nav.getByRole('button', { name: 'Modèles de documents', exact: true }).click();
+
+  // Brouillon : la dernière version publiée de la méthode (1.1.0) — l'échéance y est obligatoire.
+  await page.getByRole('button', { name: /Modèle brouillon/ }).first().click();
+  const view = page.locator('.documents-template[data-template="Modèle brouillon"]');
+  const panel = view.locator('[data-field-controls="shown"]');
+  await expect(panel).toContainText('(version 1.1.0)');
+  await expect(panel.locator('tr[data-field="echeance"]')).toContainText('Oui');
+  await expect(panel.locator('tr[data-field="nature"]')).toContainText('Information, Décision');
+  await expect(panel.locator('tr[data-field="montant"]')).toContainText('de 0 à 1000');
+  await expect(panel).toContainText('Un projet resté sur une version plus ancienne de la méthode suit les réglages de sa propre version.');
+  await expect(view.locator('[data-field-control="nature"]')).toContainText('Nature : Liste (un choix), obligatoire');
+  await shot(page, 'b2-champs-panneau');
+
+  // Modèle publié : la version validée à la publication (1.0.0) — l'échéance y reste facultative.
+  await page.getByRole('button', { name: /Modèle publié/ }).first().click();
+  const published = page.locator('.documents-template[data-template="Modèle publié"]');
+  const panel2 = published.locator('[data-field-controls="shown"]');
+  await expect(panel2).toContainText('(version 1.0.0)');
+  await expect(panel2.locator('tr[data-field="echeance"]')).toContainText('Non');
+
+  // Lien vers Méthodes : liens enregistrés, aucune confirmation ; liens modifiés non enregistrés, confirmation d'abord.
+  await page.getByRole('button', { name: /Modèle brouillon/ }).first().click();
+  const again = page.locator('.documents-template[data-template="Modèle brouillon"]');
+  await again.getByLabel('Donnée pour « montant »').selectOption({ label: 'Projet — Nom' });
+  await expect(again.getByText('Modifications non enregistrées')).toBeVisible();
+  const asked: string[] = [];
+  page.on('dialog', (d) => {
+    asked.push(d.message());
+    void (asked.length === 1 ? d.dismiss() : d.accept());
+  });
+  await again.getByRole('button', { name: 'Régler ces champs dans Méthodes' }).click();
+  await expect.poll(() => asked.length).toBe(1);
+  expect(asked[0]).toContain('Des modifications ne sont pas enregistrées');
+  await expect(page.getByRole('heading', { name: 'Méthodes', exact: true })).toHaveCount(0);
+  await again.getByRole('button', { name: 'Régler ces champs dans Méthodes' }).click();
+  await expect(page.getByRole('heading', { name: 'Méthodes', exact: true })).toBeVisible();
+  expect(asked).toHaveLength(2);
+
+  // Une fois les liens enregistrés, la sortie ne demande rien.
+  await nav.getByRole('button', { name: 'Modèles de documents', exact: true }).click();
+  await page.getByRole('button', { name: /Modèle brouillon/ }).first().click();
+  const saved = page.locator('.documents-template[data-template="Modèle brouillon"]');
+  await saved.getByLabel('Donnée pour « montant »').selectOption({ label: 'Projet — Nom' });
+  await saved.getByRole('button', { name: 'Enregistrer les correspondances' }).click();
+  await expect(saved.getByText('Modifications non enregistrées')).toHaveCount(0);
+  await saved.getByRole('button', { name: 'Régler ces champs dans Méthodes' }).click();
+  await expect(page.getByRole('heading', { name: 'Méthodes', exact: true })).toBeVisible();
+  expect(asked).toHaveLength(2);
+});

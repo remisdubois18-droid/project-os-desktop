@@ -6,7 +6,8 @@ import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import { readPart } from '../fixtures/documents/docx-builder';
+import type { Binding } from '../../src/core/contracts/api/documents';
+import { p, readPart, writeDocx } from '../fixtures/documents/docx-builder';
 import { CHAMPS_BINDINGS, champsMethod, NOTE_METHOD_KEY, writeChampsDocx } from '../fixtures/modeles-champs/method';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -66,5 +67,68 @@ describe('generate avec les valeurs des champs', () => {
     const item = await app.call('items.get', { id: g.document.item.id });
     expect(again.version.version).toBe(2);
     expect(item.fields.nature).toBe('decision');
+  });
+});
+
+
+/* ------------------------------------------------------------------ Étape 4 : les deux marches à suivre, gestes exécutés */
+
+describe('marche à suivre affichée par le panneau des champs (gestes exécutés de bout en bout)', () => {
+  it('méthode de l’espace : nouvelle version, champ rendu obligatoire, publication, projet passé à cette version — sans copie', async () => {
+    // Le modèle publié exige déjà « nature ». « Échéance » devient obligatoire dans une nouvelle version de la même méthode.
+    const draft = await app.call('methods.createDraft', { from: { key: NOTE_METHOD_KEY, version: '1.0.0' } });
+    expect(draft).toMatchObject({ key: NOTE_METHOD_KEY, version: '1.1.0', status: 'draft' });
+    const def = structuredClone(draft.definition);
+    def.objectTypes.find((t) => t.key === 'note')!.fields.find((f) => f.key === 'echeance')!.required = true;
+    await app.call('methods.updateDraft', { key: NOTE_METHOD_KEY, version: '1.1.0', definition: def });
+    await app.call('methods.publish', { key: NOTE_METHOD_KEY, version: '1.1.0' });
+    const project = await app.call('projects.get', { id: projectId });
+    await app.call('projects.migrate', { id: projectId, rev: project.project.rev, toVersion: '1.1.0' });
+    // Les réglages suivent la version du projet : sans l’échéance, la génération est refusée ; avec, elle réussit.
+    await expect(app.call('documents.generate', { projectId, templateId, title: 'Sans échéance', fields: { nature: 'info', confidentiel: true } })).rejects.toMatchObject({
+      code: 'VALIDATION',
+      details: expect.arrayContaining([expect.objectContaining({ path: 'fields.echeance' })]),
+    });
+    const ok = await app.call('documents.generate', { projectId, templateId, title: 'Avec échéance', fields: { nature: 'info', confidentiel: true, echeance: '2026-12-01' } });
+    expect(ok.document.item.fields.echeance).toBe('2026-12-01');
+    // Le modèle publié garde sa version validée (1.0.0) : ce que le panneau montrerait pour lui.
+    const detail = await app.call('documents.getTemplate', { templateId });
+    expect(detail.versions[0]!.validatedMethodVersion).toBe('1.0.0');
+  });
+
+  it('méthode fournie : copie de la méthode, champ obligatoire dans la copie, publication, projet passé à la copie, modèle copié vers la copie, liens à refaire', async () => {
+    const methods = await app.call('methods.list');
+    const builtin = methods.filter((m) => m.key === 'builtin.simple').sort((a, b) => a.version.localeCompare(b.version, undefined, { numeric: true })).at(-1)!;
+    const simple = await app.call('projects.create', { name: 'Gamma', code: 'GAM', methodKey: 'builtin.simple' });
+    const slotsBody = [p('Projet : {{projet}}'), p('Rédacteur : {{redacteur}}'), p('Échéance : {{echeance}}'), '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/></w:sectPr>'].join('');
+    const catalog = await app.call('documents.sources', { methodKey: 'builtin.simple', typeKey: 'document' });
+    const link = (slot: string, source: string): Binding => ({ slot, kind: 'scalar', source, label: catalog.scalars.find((x) => x.source === source)!.label }) as Binding;
+    const bindings: Binding[] = [link('projet', 'project.name'), link('redacteur', 'doc.fields.redacteur'), link('echeance', 'doc.fields.echeance')];
+    const original = await app.call('documents.importTemplate', { sourcePath: writeDocx(join(env.root, 'Doc.docx'), slotsBody, 'x'), name: 'Document simple', methodKey: 'builtin.simple', typeKey: 'document' });
+    await app.call('documents.setBindings', { versionId: original.versions[0]!.id, bindings });
+    await app.call('documents.publishTemplateVersion', { versionId: original.versions[0]!.id });
+    // « La copier dans Méthodes » : la copie reçoit un autre nom et une autre clé.
+    const copy = await app.call('methods.createDraft', { from: { key: 'builtin.simple', version: builtin.version }, name: 'Projet simple (documents exigés)' });
+    expect(copy.key).not.toBe('builtin.simple');
+    expect(copy.key.startsWith('builtin.')).toBe(false);
+    const def = structuredClone(copy.definition);
+    def.objectTypes.find((t) => t.key === 'document')!.fields.find((f) => f.key === 'redacteur')!.required = true;
+    await app.call('methods.updateDraft', { key: copy.key, version: copy.version, definition: def });
+    await app.call('methods.publish', { key: copy.key, version: copy.version });
+    // « Passer les projets à la copie » (projects.migrate avec toKey).
+    await app.call('projects.migrate', { id: simple.id, rev: simple.rev, toVersion: copy.version, toKey: copy.key });
+    // Le modèle reste lié à la méthode d’origine : la génération est refusée.
+    await expect(app.call('documents.generate', { projectId: simple.id, templateId: original.id, title: 'Ancien', fields: { redacteur: 'Camille' } })).rejects.toMatchObject({ code: 'VALIDATION' });
+    // « Copier les modèles vers la copie » : les liens ne sont pas repris, il faut les refaire.
+    const moved = await app.call('documents.copyTemplate', { templateId: original.id, name: 'Document simple (copie)', methodKey: copy.key, typeKey: 'document' });
+    expect(moved.versions[0]!.bindings).toEqual([]);
+    await app.call('documents.setBindings', { versionId: moved.versions[0]!.id, bindings });
+    await app.call('documents.publishTemplateVersion', { versionId: moved.versions[0]!.id });
+    await expect(app.call('documents.generate', { projectId: simple.id, templateId: moved.id, title: 'Sans rédacteur' })).rejects.toMatchObject({
+      code: 'VALIDATION',
+      details: expect.arrayContaining([expect.objectContaining({ path: 'fields.redacteur' })]),
+    });
+    const ok = await app.call('documents.generate', { projectId: simple.id, templateId: moved.id, title: 'Avec rédacteur', fields: { redacteur: 'Camille' } });
+    expect(ok.document.item.fields.redacteur).toBe('Camille');
   });
 });
