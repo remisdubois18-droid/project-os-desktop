@@ -26,6 +26,7 @@ import { checklistsModule } from './checklists';
 import { boardsModule } from './boards';
 import { labelsModule } from './labels';
 import { commentsModule } from './comments';
+import { cardfilesModule } from './cardfiles';
 import type { BackendModule } from './types';
 
 export const BACKEND_MODULES: BackendModule[] = [
@@ -53,4 +54,5 @@ export const BACKEND_MODULES: BackendModule[] = [
   boardsModule,
   labelsModule,
   commentsModule,
+  cardfilesModule,
 ];

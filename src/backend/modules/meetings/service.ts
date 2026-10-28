@@ -5,7 +5,7 @@
  * décisions issues d'une réunion sont des propositions acceptées ou rejetées par un humain.
  * Toute écriture est transactionnelle et tracée dans l'historique (entité `meeting`).
  */
-import { existsSync, lstatSync, statSync, unlinkSync } from 'node:fs';
+import { existsSync, statSync, unlinkSync } from 'node:fs';
 import { isAbsolute, join, relative } from 'node:path';
 import type { FileRef } from '../../../core/contracts/capture';
 import type { ApiResponse } from '../../../core/contracts/api';
@@ -52,7 +52,8 @@ import { assertAcceptance } from '../core/proposals';
 import type { FilesPort } from '../types';
 import type { WorkspaceSession } from '../../workspace/session';
 import { isTeamSpace, readSpokenTranscripts, type SpokenTranscript } from './spoken';
-import { UUID_PATTERN } from '../../../core/domain/ids';
+import { assertPathId, copyFailureReason, fileStateOf, ioCode } from '../../util/managed-file';
+import { removeQuietly } from '../../util/files';
 
 /** Taille maximale d'une pièce jointe copiée dans l'espace. */
 export const MAX_ATTACHMENT_BYTES = 100 * 1024 * 1024;
@@ -187,47 +188,8 @@ export function safeFileName(name: string): string {
   return portableFileName(name, 'fichier', 120);
 }
 
-const ioCode = (e: unknown): string | null => (e && typeof e === 'object' && 'code' in e ? String((e as { code: unknown }).code) : null);
-
-/** Cause lisible d'un échec de pose du fichier dans le dossier de l'espace (message d'avant C5, inchangé). */
-export function copyFailureReason(e: unknown): string {
-  // Refus motivé du magasin (FilesPort) : sa cause est déjà lisible ; un parent occupé garde le libellé d'origine.
-  if (PosError.is(e)) {
-    if (/occupe ce chemin/.test(e.message)) return 'le dossier des pièces jointes est occupé par un fichier';
-    return e.message;
-  }
-  switch (ioCode(e)) {
-    case 'ENOSPC':
-      return 'espace disque insuffisant';
-    case 'EACCES':
-    case 'EPERM':
-      return 'accès refusé au dossier de l’espace';
-    case 'EROFS':
-      return 'dossier de l’espace en lecture seule';
-    case 'EEXIST':
-    case 'ENOTDIR':
-      return 'le dossier des pièces jointes est occupé par un fichier';
-    default:
-      return 'erreur d’écriture sur le disque';
-  }
-}
-
-function removeQuietly(path: string): void {
-  try {
-    if (existsSync(path)) unlinkSync(path);
-  } catch {
-    /* rien de plus à faire : l'échec d'origine est remonté */
-  }
-}
-
-/**
- * Un identifiant imposé par une opération rejouée (`createdIds`) ou porté par une réunion reçue d'un autre poste bâtit le
- * chemin de ses fichiers (`files/meetings/<réunion>/<pièce>-<nom>`) : il n'a d'autre forme que celle d'un identifiant créé par
- * l'application (SEC-REPLAY-IDENTIFIANTS). Refus avant toute écriture, au point comme au récepteur.
- */
-function assertPathId(id: string): void {
-  if (!UUID_PATTERN.test(id)) throw new PosError('VALIDATION', 'Identifiant de réunion ou de pièce jointe invalide : rien n’a été appliqué.');
-}
+/** Phrase d'un identifiant de réunion ou de pièce jointe qui n'a pas la forme d'un identifiant de l'application. */
+const MEETING_PATH_ID_MESSAGE = 'Identifiant de réunion ou de pièce jointe invalide : rien n’a été appliqué.';
 
 /** Paramètres de l'appel capturable qui écrit la ligne de pièce jointe (forme transportée, L4.7). */
 export interface AttachmentRefCall {
@@ -394,38 +356,9 @@ export class MeetingService {
     }
   }
 
-  /**
-   * État du fichier au chemin déclaré, relevé par `lstatSync` **sans suivre de lien** (REP-20261009-2130) :
-   * rien (`ENOENT`/`ENOTDIR`) → `missing` ; lien → `inaccessible` (les liens ne sont jamais ouverts) ; autre
-   * chose qu'un fichier ordinaire → `inaccessible` ; taille différente → `modified` ; sinon `available`.
-   * Relevé à chaque lecture, jamais stocké : la ligne répliquée seule ne dit pas que le fichier est là.
-   */
+  /** État du fichier au chemin déclaré (relevé par `util/managed-file.ts`) ; la réunion y ajoute « rétablissable ». */
   private fileStateOf(r: AttachmentRow, absolutePath: string): AttachmentFile {
-    let state: AttachmentFile['state'];
-    let detail: string | null = null;
-    try {
-      const st = lstatSync(absolutePath);
-      if (st.isSymbolicLink()) {
-        state = 'inaccessible';
-        detail = 'lien : jamais ouvert par Project OS';
-      } else if (!st.isFile()) {
-        state = 'inaccessible';
-        detail = 'n’est pas un fichier ordinaire';
-      } else if (st.size !== Number(r.size)) {
-        state = 'modified';
-      } else {
-        state = 'available';
-      }
-    } catch (e) {
-      const code = ioCode(e);
-      if (code === 'ENOENT' || code === 'ENOTDIR') {
-        state = 'missing';
-      } else {
-        state = 'inaccessible';
-        detail = `accès refusé ou fichier verrouillé (${code ?? 'erreur inconnue'})`;
-      }
-    }
-    return { state, restorable: this.restorable(r), detail };
+    return { ...fileStateOf(Number(r.size), absolutePath), restorable: this.restorable(r) };
   }
 
   private toAttachment(r: AttachmentRow): Attachment {
@@ -550,7 +483,7 @@ export class MeetingService {
         fields[dateKey] = params.date;
       }
       const item = this.s.items.create({ projectId: project.id, typeKey: type.key, title: params.title, fields });
-      assertPathId(item.id);
+      assertPathId(item.id, MEETING_PATH_ID_MESSAGE);
       const now = this.s.now();
       this.s.db.run(
         'INSERT INTO meeting_details (meeting_id, project_id, meeting_type, general_notes, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?)',
@@ -931,7 +864,7 @@ export class MeetingService {
       throw new PosError('VALIDATION', 'Donnez soit le fichier de ce poste (« sourcePath »), soit sa référence déjà déposée (« fileRef » et « projectId »).');
     }
     const c = this.context(p.meetingId);
-    assertPathId(c.meeting.id);
+    assertPathId(c.meeting.id, MEETING_PATH_ID_MESSAGE);
     this.assertContentWritable(c);
     if (p.sourcePath !== undefined) {
       const deps = this.deps;
@@ -961,7 +894,7 @@ export class MeetingService {
     const fileName = safeFileName(ref.fileName);
     // Identifiant de la ligne créé dans l'opération (imposé au rejeu) ; le chemin déclaré en découle, déterministe.
     const id = this.s.newEntityId();
-    assertPathId(id);
+    assertPathId(id, MEETING_PATH_ID_MESSAGE);
     const relativePath = `files/meetings/${c.meeting.id}/${id}-${fileName}`;
     const files = this.deps?.files ?? null;
     const replayed = this.s.callInfo().replayed;
@@ -1005,7 +938,7 @@ export class MeetingService {
     if (!row) throw new PosError('NOT_FOUND', 'Pièce jointe introuvable.', { id });
     const path = this.toAttachment(row).absolutePath;
     // Une ligne reçue d'un autre poste peut porter un chemin hostile : jamais de suppression hors du dossier de la réunion.
-    assertPathId(row.meeting_id);
+    assertPathId(row.meeting_id, MEETING_PATH_ID_MESSAGE);
     const inside = relative(join(this.s.info.directory, 'files', 'meetings', row.meeting_id), path);
     if (!inside || inside.startsWith('..') || isAbsolute(inside)) {
       throw new PosError('VALIDATION', 'Pièce jointe invalide : son fichier n’est pas dans le dossier de la réunion. Rien n’a été appliqué.');

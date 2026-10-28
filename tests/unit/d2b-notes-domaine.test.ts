@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import * as notes from '../../src/core/domain/card-notes';
+import { PROGRAM_EXTENSIONS, isProgramFile } from '../../src/core/documents/program-files';
 
 const SOURCE = join(__dirname, '..', '..', 'src', 'core', 'domain', 'card-notes.ts');
 const INTERNAL_WORDS = /empreinte|magasin|rejeu|module|identifiant|\bSHA\b|\brev\b|workflow|dérogation|\(s\)/i;
@@ -59,5 +60,43 @@ describe('D2B : commentaires, bornes et texte', () => {
     const imports = [...src.matchAll(/from\s+'([^']+)'/g)].map((m) => m[1]!);
     for (const i of imports) expect(i, i).toMatch(/^\.\.?\//);
     for (const i of imports) expect(i).not.toMatch(/backend|renderer|main/);
+  });
+});
+
+describe('D2B : pièces jointes, bornes et noms', () => {
+  it('bornes : 128 Mio à l’ajout (D-SD-5, accord d’ORCH), 20 pièces par carte, nom de 80 caractères', () => {
+    expect(notes.CARD_FILE_MAX_BYTES).toBe(128 * 1024 * 1024);
+    expect(notes.CARD_FILE_MAX_PER_ITEM).toBe(20);
+    expect(notes.CARD_FILE_NAME_MAX).toBe(80);
+  });
+  it('nom portable de 80 caractères qui garde son extension, même pour un nom de 200 caractères', () => {
+    const long = `${'a'.repeat(196)}.pdf`;
+    const n = notes.cardFileName(long);
+    expect(Array.from(n).length).toBeLessThanOrEqual(80);
+    expect(n.endsWith('.pdf')).toBe(true);
+    expect(notes.cardFileName(`${'é'.repeat(100)}.docx`).endsWith('.docx')).toBe(true);
+    expect(notes.cardFileName('court.txt')).toBe('court.txt');
+  });
+  it('nom réservé de Windows, point final, caractères interdits, nom sans extension, nom vide', () => {
+    expect(notes.cardFileName('CON.txt')).not.toMatch(/^con\.txt$/i);
+    expect(notes.cardFileName('rapport.pdf.')).toBe('rapport.pdf');
+    expect(notes.cardFileName('a<b>:c"d|e?f*.txt')).toBe('a_b__c_d_e_f_.txt');
+    expect(notes.cardFileName('sans extension')).toBe('sans extension');
+    expect(notes.cardFileName('   ')).toBe('fichier');
+    expect(notes.cardFileName('../../etc/passwd')).not.toMatch(/[\\/]/);
+  });
+  it('isAttachable : appuyé sur la liste unique de programmes, sans liste propre', () => {
+    for (const ext of PROGRAM_EXTENSIONS) expect(notes.isAttachable(`x${ext}`), ext).toBe(false);
+    for (const n of ['RAPPORT.PDF.EXE', 'facture.pdf.exe', 'x.exe:Zone.Identifier', 'rapport.exe.', 'a.EXE ']) {
+      expect(isProgramFile(n)).toBe(true);
+      expect(notes.isAttachable(n), n).toBe(false);
+    }
+    for (const n of ['note.pdf', 'image.png', 'tableau.xlsx', 'sans-extension']) expect(notes.isAttachable(n), n).toBe(true);
+    expect(readFileSync(SOURCE, 'utf8')).not.toMatch(/\.exe|\.bat/);
+  });
+  it('phrases des pièces : aucun mot interne ni « (s) » ; les bornes sont dites en Mo et en nombre', () => {
+    expect(notes.cardFileTooBigMessage()).toMatch(/128 Mo/);
+    expect(notes.cardFileLimitMessage()).toMatch(/20/);
+    for (const t of [notes.cardFileTooBigMessage(), notes.cardFileLimitMessage(), notes.CARD_FILE_MEETING_MESSAGE, notes.CARD_FILE_DOCUMENT_MESSAGE, notes.CARD_FILE_INVALID_MESSAGE, notes.CARD_FILE_CARD_DELETED_MESSAGE]) expect(t, t).not.toMatch(INTERNAL_WORDS);
   });
 });
