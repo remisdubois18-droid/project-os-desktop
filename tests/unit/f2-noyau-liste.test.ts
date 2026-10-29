@@ -119,6 +119,13 @@ describe('F2 — isListableName', () => {
       'a?b.posprojet',
       'a|b.posprojet',
       'a\ud83db.posprojet',
+      // Direction d'écriture et blancs trompeurs : un nom peut se faire passer pour un autre (extension déguisée).
+      'gpj.\u202Eposprojet',
+      'a\u2066b.posprojet',
+      'a\u061cb.posprojet',
+      'a\u200eb.posprojet',
+      'a\u007fb.posprojet',
+      'a\u0085b.posprojet',
     ];
     for (const n of bad) expect(isListableName(n), JSON.stringify(n)).toBe(false);
   });

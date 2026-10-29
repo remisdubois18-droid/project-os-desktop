@@ -231,7 +231,9 @@ export async function changeFolder(input: ChangeFolderInput): Promise<DocumentsF
     // chemin dérivé) : le dossier d'un document d'un autre poste est connu sans que cet espace le connaisse (F2).
     if (target !== null && existsSync(target)) {
       const known = new Set(['modeles', PROJECT_FILES_DIR, ...db.all<{ id: string }>('SELECT document_id AS id FROM document_details').map((r) => r.id)]);
-      const foreign = readdirSync(target).filter((name) => !isTemporary(name) && !known.has(name) && !UUID_PATTERN.test(name));
+      // Un nom de forme identifiant n'est celui d'un document que si c'est un vrai dossier (jamais un fichier ni un lien).
+      const isDocumentFolder = (name: string): boolean => UUID_PATTERN.test(name) && lstatSync(join(target, name)).isDirectory();
+      const foreign = readdirSync(target).filter((name) => !isTemporary(name) && !known.has(name) && !isDocumentFolder(name));
       if (foreign.length > 0) {
         throw new PosError(
           'VALIDATION',

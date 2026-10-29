@@ -86,6 +86,15 @@ describe('F2 — dossier réservé : un second poste choisit le dossier déjà r
     expect(await codeOf(call(marie.app, 'documents.setFolder', { folderPath: upper }))).toMatch(/^VALIDATION: .*d’autres éléments/);
   });
 
+  it('un fichier (pas un dossier) nommé comme un identifiant n’est pas un document : refusé', async () => {
+    const marie = await poste(env, 'Marie');
+    const odd = join(env.root, 'fichier-uuid');
+    mkdirSync(odd, { recursive: true });
+    writeFileSync(join(odd, '0198a5f0-0000-7000-8000-000000000000'), 'un fichier, pas un dossier de document');
+    expect(await codeOf(call(marie.app, 'documents.setFolder', { folderPath: odd }))).toMatch(/^VALIDATION: .*d’autres éléments/);
+    expect((await call(marie.app, 'documents.getFolder', {})).folder).toBeNull();
+  });
+
   it('un dossier qui ne contient que projets-partages est accepté', async () => {
     const only = join(env.root, 'seul');
     mkdirSync(join(only, PROJECT_FILES_DIR), { recursive: true });
