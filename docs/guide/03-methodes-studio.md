@@ -198,8 +198,9 @@ affiche une alerte au tableau de bord. Quand la méthode l’autorise, une trans
 ## Vues et tableau de bord
 
 Onglet **Vues** : ajoutez des vues (liste, Kanban, planning, calendrier), choisissez les types et les colonnes. Quand une
-vue Kanban n’affiche que des types sans étapes, une remarque rappelle que c’est un **tableau libre** : les colonnes ne sont
-pas fixées par la méthode, chaque projet crée les siennes, et déplacer une carte ne la termine pas.
+vue Kanban n’affiche que des types sans étapes, une remarque rappelle que c’est un **tableau libre** : la méthode ne fixe
+pas d’étapes pour ces cartes. Dans tous les projets, les colonnes du tableau sont à la personne qui l’utilise, et déplacer une
+carte ne change jamais son étape ni ne la termine.
 Onglet **Tableau de bord** : **Composer le tableau de bord** (encarts à ajouter, retirer, ordonner ; liste d’une vue
 filtrée par état).
 
@@ -251,7 +252,8 @@ L’essai joue **les mêmes règles que le logiciel pour les passages, les champ
 libres** : un essai automatique rejoue le même scénario dans l’essai et dans le vrai moteur, sur quatre méthodes. **Il ne montre
 pas** : les phases et jalons, les modules, les liens entre éléments et les conditions sur les éléments liés (dites « non
 essayées »), les droits, les rappels, les actions automatiques à la clôture, les vues Planning et Calendrier ; son tableau est
-simplifié (pas de glisser, pas d’ordre manuel, colonnes créées mais ni retirées ni déplacées). Les raisons de refus d’un passage
+simplifié (pas de glisser, pas d’ordre manuel ; il range les cartes par étape pour montrer les passages, alors que dans un vrai
+projet les colonnes sont libres et ne changent jamais l’étape). Les raisons de refus d’un passage
 gardent les mots du moteur partagé (par exemple « objet » ou « workflow ») : ils ne sont pas encore remplacés, contrairement aux autres textes de « Méthodes ». L’onglet
 **Simulation** reste utile pour les alertes de la méthode ; chacun renvoie à l’autre.
 

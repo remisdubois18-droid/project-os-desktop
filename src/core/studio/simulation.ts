@@ -340,7 +340,7 @@ export function simulateMethod(def: MethodDefinition): SimulationReport {
           rule: 'unusable_view',
           severity: 'warning',
           path: p,
-          message: `La vue Kanban « ${v.label} » repose sur des étapes qui n’ont qu’un seul état : aucune carte ne peut être déplacée.`,
+          message: `La vue Kanban « ${v.label} » repose sur des étapes qui n’ont qu’un seul état : les cartes n’ont aucune autre étape où passer. Les colonnes du tableau, elles, restent libres.`,
         });
       }
       // Tableau libre (D1B, E1) : information seulement ; la règle de cohérence de la vue reste à `method-validation.ts`.
