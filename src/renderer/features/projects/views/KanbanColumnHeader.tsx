@@ -5,6 +5,7 @@
  * limite de cartes, l'en-tête **écrit** son état (« 3 cartes sur 5 », « 5 cartes sur 5 : limite atteinte », « 6 cartes sur 5 :
  * limite dépassée ») avec un contour, jamais la couleur seule ; la limite compte les cartes réelles, filtre ignoré.
  */
+import { columnDoneNote } from '../../../../core/domain/board-done';
 import { limitHeader, limitState } from '../../../../core/domain/board-limits';
 import { Button } from '../../../components/ui';
 import { columnCount } from './kanban-filter-messages';
@@ -21,15 +22,21 @@ export interface KanbanColumnHeaderProps {
   limit?: number | null;
   /** Ouvre la fenêtre de réglage de la limite ; absent sans le droit, en lecture seule ou pour la colonne provisoire. */
   onLimit?: () => void;
+  /** Cartes terminées de la colonne (D3), filtre ignoré : elles ne comptent pas dans la limite ; absent ou zéro : rien de plus. */
+  done?: number;
   /** Colonne provisoire d'un tableau libre sans colonne : la phrase « Créez d'abord une colonne » remplace le bouton. */
   provisional?: boolean;
 }
 
-export function KanbanColumnHeader({ label, count, total, limit = null, onLimit, provisional = false }: KanbanColumnHeaderProps) {
+export function KanbanColumnHeader({ label, count, total, limit = null, onLimit, provisional = false, done = 0 }: KanbanColumnHeaderProps) {
   const real = total ?? count;
   const filtered = real !== count;
-  const state = limit === null ? null : limitState(real, limit);
-  const text = limit !== null ? (filtered ? shownAndLimit(count, limitHeader(real, limit)) : limitHeader(real, limit)) : filtered ? columnCount(count, real) : count;
+  // La limite compte les cartes réelles de la colonne, filtre ignoré, **terminées exclues** (D3).
+  const counted = real - done;
+  const state = limit === null ? null : limitState(counted, limit);
+  const note = columnDoneNote(done);
+  const plain = filtered ? columnCount(count, real) : String(count);
+  const text = limit !== null ? (filtered ? shownAndLimit(count, limitHeader(counted, limit, done)) : limitHeader(counted, limit, done)) : note ? `${plain} (${note})` : filtered ? columnCount(count, real) : count;
   return (
     <>
       <header className="kanban-col-header">

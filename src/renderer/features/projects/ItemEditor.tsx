@@ -24,6 +24,7 @@ import { FIELDS_HELP_TITLE, FieldsHelpModal, fieldsHelpApplies } from './fields-
 import { CHECKLIST_MAX_ENTRIES, CHECKLIST_TEXT_MAX, type Checklist } from '../../../core/contracts/api/checklists';
 import { CardComments } from './CardComments';
 import { CardFiles } from './CardFiles';
+import { ItemDoneSection } from './views/KanbanDoneBox';
 
 export type EditorTarget = { mode: 'create'; typeKey: string; preset?: { title?: string; fields?: Record<string, unknown> } } | { mode: 'edit'; itemId: string };
 
@@ -367,6 +368,7 @@ export function ItemEditor({
         </form>
         {item && (
           <aside className="editor-side" aria-label="Statut et historique">
+            <ItemDoneSection item={item} def={method.definition} projectId={projectId} />
             {workflow && (
               <section>
                 <h3>Statut</h3>

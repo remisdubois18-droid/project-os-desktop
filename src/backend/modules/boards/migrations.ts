@@ -77,4 +77,22 @@ export const boardsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'boards.0003_board_done',
+    description: 'Case « Terminé » d’une carte du tableau Kanban (D3) : un simple repère du tableau, sans effet sur le projet',
+    up(db) {
+      db.exec(`
+        -- Une ligne = une carte cochée « Terminé » ; décocher supprime la ligne. Repère du tableau (D-66) : rien du projet ne la
+        -- lit. La date de la carte est created_at, la personne created_by. Clé = la carte (existante : aucun identifiant créé).
+        -- Ni clé étrangère vers la carte (un rejeu applique ce qu'il reçoit ; la lecture joint items et écarte une ligne forgée).
+        CREATE TABLE board_done (
+          item_id TEXT PRIMARY KEY,
+          project_id TEXT NOT NULL REFERENCES projects (id),
+          created_at TEXT NOT NULL,
+          created_by TEXT NOT NULL
+        );
+        CREATE INDEX board_done_project ON board_done (project_id);
+      `);
+    },
+  },
 ];

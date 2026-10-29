@@ -132,6 +132,8 @@ export const ACTION_LABELS: Record<string, string> = {
   // Limite de cartes d'une colonne (D2a) : l'ancienne et la nouvelle valeur sont dans le résumé (`data.summary`).
   'board.limitSet': 'Limite de cartes réglée',
   'board.limitCleared': 'Limite de cartes retirée',
+  'board.doneChecked': 'Case « Terminé » cochée',
+  'board.doneUnchecked': 'Case « Terminé » décochée',
   // Étiquettes d'un projet (D2a) : le détail, avec l'ancienne et la nouvelle valeur, est dans le résumé (`data.summary`).
   'label.created': 'Étiquette créée',
   'label.updated': 'Étiquette modifiée',
