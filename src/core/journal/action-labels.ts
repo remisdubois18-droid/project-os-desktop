@@ -9,6 +9,8 @@ export const ACTION_LABELS: Record<string, string> = {
   updated: 'Modification',
   transitioned: 'Changement d’état',
   reordered: 'Changement de place',
+  done_checked: 'Case « Terminé » cochée',
+  done_unchecked: 'Case « Terminé » décochée',
   deleted: 'Suppression',
   restored: 'Restauration',
   accepted: 'Proposition acceptée',

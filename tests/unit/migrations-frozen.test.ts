@@ -255,6 +255,8 @@ const INTEGRATED: Record<string, string> = {
   'core.0011_method_derivation': '32ad2226eabffbe4ba252b3a6b380d4c6767d1ca52242b85548659713b34f526',
   // D1A (2026-10-28) : colonne `items.rank` (ordre manuel des cartes), règle 11.
   'core.0012_item_rank': '9ee25303b365136556b6ed72fcb7ad552277af290674987ddc60d673241820fd',
+  // D3 (2026-10-29) : colonne `items.done_at` (case « Terminé » d'une carte), DDL seul, règle 11.
+  'core.0013_item_done': 'ae269541920172e4abab1df45e1324def6e6beaeb5bacd5e61fc14dedcfee59d',
   // COM-1a (2026-10-25) : table des communications d'un projet, DDL seul (`project_id` nullable) ; figée dès l'intégration (règle 11).
   'communications.0001_init': '96384e19d8a889c4e832b129a0e8af9b01ee8de3e36f0d171bee172f0c3dfee2',
   // P4a (2026-10-25) : correspondances d'import enregistrées par nom de colonne (table `import_mappings`, additive).
