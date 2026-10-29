@@ -6,6 +6,7 @@
  */
 import type { ProjectFileApi } from '../../../core/contracts/api';
 import type { BackendModule, Handlers } from '../types';
+import { listProjectFiles } from './list';
 import { readProjectFile } from './read';
 import { buildProjectFile, isTeamSpace, refusal } from './service';
 import { verifyProjectFile } from './verify';
@@ -17,7 +18,8 @@ import { PROJECT_FILE_PHRASES } from '../../../core/contracts/project-file';
 export const projectfileModule: BackendModule = {
   id: 'projectfile',
   migrations: [],
-  replication: { uncapturedMethods: ['projectfile.*'] },
+  // `project_file_out` : trace du dépôt, propre au poste (F2) ; ni le fichier du projet, ni la tête d'historique, ni la relation ne la portent.
+  replication: { uncapturedMethods: ['projectfile.*'], stationEventKinds: ['project_file_out'] },
   createHandlers: (ctx): Handlers<keyof ProjectFileApi & string> => ({
     'projectfile.build': (p) =>
       buildProjectFile({ session: ctx.requireSession(), modules: ctx.app.modules, profile: ctx.app.profile(), projectId: p.projectId, filePath: p.filePath, plain: p.plain }),
@@ -28,9 +30,11 @@ export const projectfileModule: BackendModule = {
       const read = await readProjectFile(path);
       return (await verifyProjectFile({ session, modules: ctx.app.modules, profile: ctx.app.profile(), path, read })).inspection;
     },
-    // Étape 1 : contrat seulement ; les gestionnaires arrivent aux étapes 2 (liste) et 3 (dépôt).
-    'projectfile.list': () => {
-      throw new PosError('UNSUPPORTED', 'La liste du dossier partagé n’est pas encore disponible.');
+    // Le dépôt arrive à l'étape 3 (gestionnaire provisoire qui refuse).
+    'projectfile.list': async () => {
+      const session = ctx.requireSession();
+      if (isTeamSpace(session)) throw refusal('UNSUPPORTED', 'team_space', PROJECT_FILE_PHRASES.team_space);
+      return listProjectFiles(session);
     },
     'projectfile.deposit': () => {
       throw new PosError('UNSUPPORTED', 'Le dépôt dans le dossier partagé n’est pas encore disponible.');
