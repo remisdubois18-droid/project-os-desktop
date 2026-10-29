@@ -126,7 +126,7 @@ test('import d’un projet déjà commencé : correspondances, aperçu avec erre
   await expect(page.locator('.view-list tr[data-item-ref="A-3"]')).toContainText('Bloquée');
   await expect(page.locator('.view-list tr[data-item-ref="A-4"]')).toContainText('Préparer la communication');
   await page.getByRole('tab', { name: 'Kanban' }).click();
-  await expect(page.locator('.kanban-col[data-state="bloquee"] .kanban-card[data-item-ref="A-3"]')).toBeVisible();
+  await expect(page.locator('.kanban-col[aria-label="Colonne Bloquée"] .kanban-card[data-item-ref="A-3"]')).toBeVisible();
   await page.locator('.kanban-card[data-item-ref="A-3"] .kanban-card-open').click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('Importée depuis suivi-projet.csv, ligne 5 (référence d’origine « T-4 »)');

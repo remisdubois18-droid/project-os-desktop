@@ -64,9 +64,9 @@ test('parcours complet de la tranche 1 avec redémarrage réel', async () => {
 
   // 6. Vue Kanban : glisser l'action de « À faire » vers « En cours » (souris réelle, voir helpers/kanban.ts).
   await page.getByRole('tab', { name: 'Kanban' }).click();
-  await expect(page.locator('.kanban-col[data-state="a_faire"]')).toContainText('Recenser les besoins');
-  await dragCardToColumn(page, 'A-1', 'en_cours');
-  await expect(page.locator('.kanban-col[data-state="en_cours"] .kanban-card[data-item-ref="A-1"]')).toBeVisible();
+  await expect(page.locator('.kanban-col[aria-label="Colonne À faire"]')).toContainText('Recenser les besoins');
+  await dragCardToColumn(page, 'A-1', { name: 'En cours' });
+  await expect(page.locator('.kanban-col[aria-label="Colonne En cours"] .kanban-card[data-item-ref="A-1"]')).toBeVisible();
   await shot(page, '04-kanban');
 
   // 7. Vue Planning et vue Calendrier : même objet, même référence.
@@ -88,7 +88,7 @@ test('parcours complet de la tranche 1 avec redémarrage réel', async () => {
   await expect(dialog).toBeHidden();
   await expect(listRow).toContainText('Recenser les besoins des services');
   await page.getByRole('tab', { name: 'Kanban' }).click();
-  await expect(page.locator('.kanban-col[data-state="en_cours"] .kanban-card[data-item-ref="A-1"]')).toContainText('Recenser les besoins des services');
+  await expect(page.locator('.kanban-col[aria-label="Colonne En cours"] .kanban-card[data-item-ref="A-1"]')).toContainText('Recenser les besoins des services');
   await page.getByRole('tab', { name: 'Planning' }).click();
   await expect(page.locator('.timeline-row[data-item-ref="A-1"]')).toContainText('Recenser les besoins des services');
   await page.getByRole('tab', { name: 'Calendrier' }).click();
@@ -122,7 +122,7 @@ test('parcours complet de la tranche 1 avec redémarrage réel', async () => {
   await expect(rowAfter).toContainText('Recenser les besoins des services');
   await expect(rowAfter).toContainText('En cours');
   await page.getByRole('tab', { name: 'Kanban' }).click();
-  await expect(page.locator('.kanban-col[data-state="en_cours"] .kanban-card[data-item-ref="A-1"]')).toBeVisible();
+  await expect(page.locator('.kanban-col[aria-label="Colonne En cours"] .kanban-card[data-item-ref="A-1"]')).toBeVisible();
 
   // 12. Historique : auteur, changement de statut, création.
   await page.getByRole('tab', { name: 'Historique' }).click();
@@ -182,9 +182,9 @@ test('méthode vierge : projet utilisable sans configuration (UC-04)', async () 
   await page.getByRole('dialog').getByLabel('Titre').fill('Première action');
   await page.getByRole('dialog').getByRole('button', { name: 'Créer' }).click();
   await page.getByRole('tab', { name: 'Kanban' }).click();
-  await dragCardToColumn(page, 'A-1', 'fait');
-  await expect(page.locator('.kanban-col[data-state="fait"] .kanban-card[data-item-ref="A-1"]')).toBeVisible();
-  await expect(page.locator('.kanban-col[data-state="a_faire"] .kanban-card')).toHaveCount(0);
+  await dragCardToColumn(page, 'A-1', { name: 'Fait' });
+  await expect(page.locator('.kanban-col[aria-label="Colonne Fait"] .kanban-card[data-item-ref="A-1"]')).toBeVisible();
+  await expect(page.locator('.kanban-col[aria-label="Colonne À faire"] .kanban-card')).toHaveCount(0);
 
   // L'état est écrit par le noyau, pas seulement affiché : il survit à la fermeture complète et se lit dans la Liste.
   await app.close();
@@ -194,7 +194,7 @@ test('méthode vierge : projet utilisable sans configuration (UC-04)', async () 
   await page.getByRole('tab', { name: 'Liste' }).click();
   await expect(page.locator('.view-list tr[data-item-ref="A-1"]')).toContainText('Fait');
   await page.getByRole('tab', { name: 'Kanban' }).click();
-  await expect(page.locator('.kanban-col[data-state="fait"] .kanban-card[data-item-ref="A-1"]')).toBeVisible();
+  await expect(page.locator('.kanban-col[aria-label="Colonne Fait"] .kanban-card[data-item-ref="A-1"]')).toBeVisible();
   await app.close();
 });
 
@@ -222,7 +222,7 @@ test('Kanban : changer l’état d’une carte au clavier seul, sans glisser-dé
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
   await page.getByRole('tab', { name: 'Kanban' }).click();
-  await expect(page.locator('.kanban-col[data-state="a_faire"] .kanban-card[data-item-ref="A-1"]')).toBeVisible();
+  await expect(page.locator('.kanban-col[aria-label="Colonne À faire"] .kanban-card[data-item-ref="A-1"]')).toBeVisible();
 
   // 1. La carte s'atteint à Tab (bouton natif de la carte) et s'ouvre à Entrée.
   await tabUntilFocused(page, page.locator('.kanban-card[data-item-ref="A-1"] .kanban-card-open'));
@@ -240,8 +240,8 @@ test('Kanban : changer l’état d’une carte au clavier seul, sans glisser-dé
   // 3. Échap ferme la fiche : la carte a changé de colonne.
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
-  await expect(page.locator('.kanban-col[data-state="fait"] .kanban-card[data-item-ref="A-1"]')).toBeVisible();
-  await expect(page.locator('.kanban-col[data-state="a_faire"] .kanban-card')).toHaveCount(0);
+  await expect(page.locator('.kanban-col[aria-label="Colonne Fait"] .kanban-card[data-item-ref="A-1"]')).toBeVisible();
+  await expect(page.locator('.kanban-col[aria-label="Colonne À faire"] .kanban-card')).toHaveCount(0);
 
   // 4. Persistance : après fermeture complète et relance, état et historique sont conservés.
   await app.close();
@@ -249,7 +249,7 @@ test('Kanban : changer l’état d’une carte au clavier seul, sans glisser-dé
   await applyHostedDisplay(app);
   await page.getByRole('button', { name: 'Projet clavier' }).first().click();
   await page.getByRole('tab', { name: 'Kanban' }).click();
-  await expect(page.locator('.kanban-col[data-state="fait"] .kanban-card[data-item-ref="A-1"]')).toBeVisible();
+  await expect(page.locator('.kanban-col[aria-label="Colonne Fait"] .kanban-card[data-item-ref="A-1"]')).toBeVisible();
   await page.getByRole('tab', { name: 'Historique' }).click();
   await expect(page.locator('.project-history')).toContainText('À faire → Fait');
   await app.close();

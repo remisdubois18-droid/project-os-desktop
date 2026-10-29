@@ -6,7 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot, type Sandbox } from './app';
-import { applyHostedDisplay, dragCardToPosition } from './helpers/kanban';
+import { applyHostedDisplay, dragCardToPosition, START_COLUMN } from './helpers/kanban';
 import { tabUntilFocused } from './helpers/keyboard';
 
 /** Appelle l'API du noyau comme l'écran (pont du processus de rendu). */
@@ -45,7 +45,7 @@ async function setup(s: Sandbox, projectName: string, count: number) {
   return { app, page, projectId };
 }
 
-const column = (page: Page, state: string) => page.locator(`.kanban-col[data-state="${state}"] .kanban-card .ref`).allTextContents();
+const column = (page: Page, state: string) => page.locator(`.kanban-col[aria-label="Colonne ${START_COLUMN[state] ?? state}"] .kanban-card .ref`).allTextContents();
 const reorderedEvents = async (page: Page, projectId: string) =>
   (await api<{ action: string }[]>(page, 'history.list', { projectId, limit: 500 })).filter((e) => e.action === 'reordered').length;
 
@@ -55,35 +55,35 @@ test('glisser une carte à une position précise, dans sa colonne et dans une au
   expect(await column(page, 'a_faire')).toEqual(['A-1', 'A-2', 'A-3', 'A-4', 'A-5']);
 
   // 1. Au-dessus de la première carte, avec le trait d'insertion visible pendant le maintien.
-  await dragCardToPosition(page, 'A-5', { state: 'a_faire', before: 'A-1' }, async () => {
+  await dragCardToPosition(page, 'A-5', { name: 'À faire', before: 'A-1' }, async () => {
     // Le trait est porté par la carte voisine (classe `drop-before` / `drop-after`) : un seul à la fois, dans la colonne visée.
     await expect(page.locator('.kanban-card[data-drop]')).toHaveCount(1);
-    await expect(page.locator('.kanban-col[data-state="a_faire"] .kanban-card[data-item-ref="A-1"]')).toHaveAttribute('data-drop', 'before');
+    await expect(page.locator('.kanban-col[aria-label="Colonne À faire"] .kanban-card[data-item-ref="A-1"]')).toHaveAttribute('data-drop', 'before');
     await shot(page, 'd1a-glisser-trait-insertion');
   });
   await expect.poll(() => column(page, 'a_faire')).toEqual(['A-5', 'A-1', 'A-2', 'A-3', 'A-4']);
   await expect(page.locator('.kanban-card[data-drop]')).toHaveCount(0);
 
   // 2. Entre deux cartes.
-  await dragCardToPosition(page, 'A-4', { state: 'a_faire', before: 'A-2' });
+  await dragCardToPosition(page, 'A-4', { name: 'À faire', before: 'A-2' });
   await expect.poll(() => column(page, 'a_faire')).toEqual(['A-5', 'A-1', 'A-4', 'A-2', 'A-3']);
 
   // 3. En bas de la colonne.
-  await dragCardToPosition(page, 'A-5', { state: 'a_faire', bottom: true });
+  await dragCardToPosition(page, 'A-5', { name: 'À faire', bottom: true });
   await expect.poll(() => column(page, 'a_faire')).toEqual(['A-1', 'A-4', 'A-2', 'A-3', 'A-5']);
 
   // 4. Dans une autre colonne : vide d'abord, puis à une position précise.
-  await dragCardToPosition(page, 'A-1', { state: 'en_cours', bottom: true });
-  await expect(page.locator('.kanban-col[data-state="en_cours"] .kanban-card[data-item-ref="A-1"]')).toBeVisible();
-  await dragCardToPosition(page, 'A-2', { state: 'en_cours', before: 'A-1' });
+  await dragCardToPosition(page, 'A-1', { name: 'En cours', bottom: true });
+  await expect(page.locator('.kanban-col[aria-label="Colonne En cours"] .kanban-card[data-item-ref="A-1"]')).toBeVisible();
+  await dragCardToPosition(page, 'A-2', { name: 'En cours', before: 'A-1' });
   await expect.poll(() => column(page, 'en_cours')).toEqual(['A-2', 'A-1']);
-  await dragCardToPosition(page, 'A-3', { state: 'en_cours', after: 'A-2' });
+  await dragCardToPosition(page, 'A-3', { name: 'En cours', after: 'A-2' });
   await expect.poll(() => column(page, 'en_cours')).toEqual(['A-2', 'A-3', 'A-1']);
   expect(await column(page, 'a_faire')).toEqual(['A-4', 'A-5']);
 
   // 5. Dépôt dans sa propre colonne, à sa place : rien ne change, rien n'est écrit.
   const before = await reorderedEvents(page, projectId);
-  await dragCardToPosition(page, 'A-3', { state: 'en_cours', after: 'A-2' });
+  await dragCardToPosition(page, 'A-3', { name: 'En cours', after: 'A-2' });
   await page.waitForTimeout(400);
   expect(await column(page, 'en_cours')).toEqual(['A-2', 'A-3', 'A-1']);
   expect(await reorderedEvents(page, projectId)).toBe(before);
@@ -128,12 +128,12 @@ test('clavier seul : Alt + flèches déplacent la carte, le focus reste dessus, 
 
   // Colonne voisine, en bas ; focus conservé.
   await page.keyboard.press('Alt+ArrowRight');
-  await expect(page.locator('.kanban-col[data-state="en_cours"] .kanban-card[data-item-ref="A-2"]')).toBeVisible();
+  await expect(page.locator('.kanban-col[aria-label="Colonne En cours"] .kanban-card[data-item-ref="A-2"]')).toBeVisible();
   await expect(focusOn('A-2')).toBeFocused();
   await expect(live).toHaveText('A-2 est maintenant en position 1 sur 1 dans « En cours ».');
   expect(page.url()).toBe(url);
   await page.keyboard.press('Alt+ArrowLeft');
-  await expect(page.locator('.kanban-col[data-state="a_faire"] .kanban-card[data-item-ref="A-2"]')).toBeVisible();
+  await expect(page.locator('.kanban-col[aria-label="Colonne À faire"] .kanban-card[data-item-ref="A-2"]')).toBeVisible();
   await expect(live).toHaveText('A-2 est maintenant en position 4 sur 4 dans « À faire ».');
   await expect(focusOn('A-2')).toBeFocused();
   expect(await column(page, 'a_faire')).toEqual(['A-1', 'A-3', 'A-4', 'A-2']);
@@ -148,7 +148,7 @@ test('colonne plus haute que la fenêtre : défilement vertical pendant le gliss
   const s = sandbox();
   const { app, page } = await setup(s, 'Projet haut', 12);
   const last = page.locator('.kanban-card[data-item-ref="A-12"]');
-  await page.locator('.kanban-col[data-state="a_faire"]').evaluate((el) => (el as unknown as { scrollIntoView(o: unknown): void }).scrollIntoView({ block: 'start' }));
+  await page.locator('.kanban-col[aria-label="Colonne À faire"]').evaluate((el) => (el as unknown as { scrollIntoView(o: unknown): void }).scrollIntoView({ block: 'start' }));
   await expect(last).not.toBeInViewport();
   const first = (await page.locator('.kanban-card[data-item-ref="A-1"]').boundingBox())!;
   const win = await page.evaluate(() => ({ width: (globalThis as unknown as { innerWidth: number }).innerWidth, height: (globalThis as unknown as { innerHeight: number }).innerHeight }));
@@ -241,7 +241,7 @@ test('ajout rapide : titre + Entrée au bas de n’importe quelle colonne, champ
   const field = page.getByLabel('Titre de la carte');
 
   // Première colonne : deux ajouts de suite, le champ reste ouvert, vide et prêt.
-  await page.locator('.kanban-col[data-state="a_faire"] .kanban-add').click();
+  await page.locator('.kanban-col[aria-label="Colonne À faire"] .kanban-add').click();
   await expect(field).toBeFocused();
   await field.fill('Première');
   await page.keyboard.press('Enter');
@@ -251,7 +251,7 @@ test('ajout rapide : titre + Entrée au bas de n’importe quelle colonne, champ
   await field.fill('Seconde');
   await page.keyboard.press('Enter');
   await expect.poll(() => column(page, 'a_faire')).toEqual(['A-1', 'A-2']);
-  await expect(page.locator('.kanban-col[data-state="a_faire"] .kanban-card[data-item-ref="A-2"]')).toContainText('Seconde');
+  await expect(page.locator('.kanban-col[aria-label="Colonne À faire"] .kanban-card[data-item-ref="A-2"]')).toContainText('Seconde');
 
   // Double envoi : deux Entrée sans attendre ne créent qu'une carte.
   await field.fill('Unique');
@@ -272,7 +272,7 @@ test('ajout rapide : titre + Entrée au bas de n’importe quelle colonne, champ
   await expect(field).toBeHidden();
 
   // Une autre colonne : la carte y arrive, en bas.
-  await page.locator('.kanban-col[data-state="en_cours"] .kanban-add').click();
+  await page.locator('.kanban-col[aria-label="Colonne En cours"] .kanban-add').click();
   await page.getByLabel('Titre de la carte').fill('Déjà en route');
   await page.keyboard.press('Enter');
   await expect.poll(() => column(page, 'en_cours')).toEqual(['A-4']);
@@ -283,7 +283,7 @@ test('ajout rapide : titre + Entrée au bas de n’importe quelle colonne, champ
   await page.keyboard.press('Escape');
 
   // « Fiche complète… » ouvre la fiche avec le titre déjà saisi.
-  await page.locator('.kanban-col[data-state="a_faire"] .kanban-add').click();
+  await page.locator('.kanban-col[aria-label="Colonne À faire"] .kanban-add').click();
   await page.getByLabel('Titre de la carte').fill('Titre repris');
   await page.getByRole('button', { name: 'Fiche complète…' }).click();
   const dialog = page.getByRole('dialog');
@@ -305,7 +305,7 @@ test('ajout rapide : titre + Entrée au bas de n’importe quelle colonne, champ
 test('ajout rapide : colonne que la méthode refuse → carte créée dans la première colonne et message qui le dit', async () => {
   const s = sandbox();
   const { app, page } = await setupWithMethod(s, 'transitions');
-  await page.locator('.kanban-col[data-state="terminee"] .kanban-add').click();
+  await page.locator('.kanban-col[aria-label="Colonne Terminée"] .kanban-add').click();
   await page.getByLabel('Titre de la carte').fill('Refusée');
   await page.keyboard.press('Enter');
   const alert = page.getByRole('alert').filter({ hasText: 'A-1 a été ajoutée dans « À faire »' });
@@ -317,7 +317,7 @@ test('ajout rapide : colonne que la méthode refuse → carte créée dans la pr
   // Une colonne prévue par la méthode : la carte y arrive.
   await page.getByLabel('Titre de la carte').fill('Prévue');
   await page.keyboard.press('Escape');
-  await page.locator('.kanban-col[data-state="en_cours"] .kanban-add').click();
+  await page.locator('.kanban-col[aria-label="Colonne En cours"] .kanban-add').click();
   await page.getByLabel('Titre de la carte').fill('Prévue');
   await page.keyboard.press('Enter');
   await expect.poll(() => column(page, 'en_cours')).toEqual(['A-2']);
@@ -327,7 +327,7 @@ test('ajout rapide : colonne que la méthode refuse → carte créée dans la pr
 test('ajout rapide : un champ obligatoire envoie à la fiche complète, titre déjà saisi, avec la phrase qui l’explique', async () => {
   const s = sandbox();
   const { app, page } = await setupWithMethod(s, 'required');
-  await page.locator('.kanban-col[data-state="a_faire"] .kanban-add').click();
+  await page.locator('.kanban-col[aria-label="Colonne À faire"] .kanban-add').click();
   await page.getByLabel('Titre de la carte').fill('Avec responsable');
   await page.keyboard.press('Enter');
   const dialog = page.getByRole('dialog');
@@ -375,7 +375,7 @@ test('refus expliqué, dérogation depuis la carte, commentaire obligatoire : à
   const toasts = page.getByRole('alert');
 
   // 1. Passage non déclaré : phrase claire, étapes proposées, carte restée en place, aucun mot interne.
-  await dragCardToPosition(page, 'A-1', { state: 'a_faire', bottom: true }); // retour à « À faire » : prévu ? non (En cours → À faire non déclaré)
+  await dragCardToPosition(page, 'A-1', { name: 'À faire', bottom: true }); // retour à « À faire » : prévu ? non (En cours → À faire non déclaré)
   const notAllowed = toasts.filter({ hasText: 'Cette étape n’est pas permise par votre méthode' });
   await expect(notAllowed).toContainText('A-1 ne peut pas passer de « En cours » à « À faire » : votre méthode ne prévoit pas ce passage.');
   await expect(notAllowed).toContainText('Étapes proposées depuis « En cours » : « Bloquée », « Terminée ».');
@@ -385,7 +385,7 @@ test('refus expliqué, dérogation depuis la carte, commentaire obligatoire : à
   expect(await column(page, 'en_cours')).toEqual(['A-1', 'A-4']);
 
   // 2. Condition non remplie, dérogeable : titre et raison du noyau inchangés, phrase d'aide, bouton « Déroger… » sur la carte.
-  await dragCardToPosition(page, 'A-1', { state: 'terminee', before: 'A-2' });
+  await dragCardToPosition(page, 'A-1', { name: 'Terminée', before: 'A-2' });
   const blocked = toasts.filter({ hasText: 'A-1 ne peut pas passer à « Terminée »' });
   await expect(blocked).toContainText('Le champ « Responsable » doit être renseigné.');
   await expect(blocked).toContainText('Vous pouvez passer outre en le justifiant : bouton « Déroger… » sur la carte.');
@@ -412,13 +412,13 @@ test('refus expliqué, dérogation depuis la carte, commentaire obligatoire : à
 
   // 3. Commentaire obligatoire : « Annuler » laisse la carte en place ; « Confirmer » vide est impossible ; la carte arrive à la
   //    position du dépôt (avant A-5) et le commentaire est dans l'historique.
-  await dragCardToPosition(page, 'A-4', { state: 'bloquee', before: 'A-5' });
+  await dragCardToPosition(page, 'A-4', { name: 'Bloquée', before: 'A-5' });
   await expect(dialog).toContainText('Commentaire obligatoire');
   await shot(page, 'd1a-commentaire-fenetre');
   await dialog.getByRole('button', { name: 'Annuler' }).click();
   await expect(dialog).toBeHidden();
   expect(await column(page, 'en_cours')).toEqual(['A-4']);
-  await dragCardToPosition(page, 'A-4', { state: 'bloquee', before: 'A-5' });
+  await dragCardToPosition(page, 'A-4', { name: 'Bloquée', before: 'A-5' });
   await expect(dialog.getByRole('button', { name: 'Confirmer' })).toBeDisabled();
   await dialog.getByLabel('Commentaire obligatoire').fill('Dépend d’une livraison');
   await dialog.getByRole('button', { name: 'Confirmer' }).click();
@@ -441,7 +441,7 @@ test('refus, dérogation et commentaire obligatoire au clavier seul (Alt + →),
 
   // À faire → En cours : passage libre.
   await page.keyboard.press('Alt+ArrowRight');
-  await expect(page.locator('.kanban-col[data-state="en_cours"] .kanban-card[data-item-ref="A-1"]')).toBeVisible();
+  await expect(page.locator('.kanban-col[aria-label="Colonne En cours"] .kanban-card[data-item-ref="A-1"]')).toBeVisible();
   await expect(open).toBeFocused();
   // En cours → Bloquée : commentaire obligatoire. Annuler laisse la carte ; Confirmer pose le commentaire.
   await page.keyboard.press('Alt+ArrowRight');

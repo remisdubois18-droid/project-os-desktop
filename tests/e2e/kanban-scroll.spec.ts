@@ -58,7 +58,7 @@ test('glisser une carte vers une colonne hors écran : défilement automatique p
 
   await page.getByRole('tab', { name: 'Kanban' }).click();
   const board = page.locator('.view.kanban');
-  const target = page.locator('.kanban-col[data-state="annulee"]');
+  const target = page.locator('.kanban-col[aria-label="Colonne Annulée"]');
   await expect(page.locator('.kanban-col')).toHaveCount(8);
   await expect(target).not.toBeInViewport();
   expect(await board.evaluate((el) => el.scrollLeft)).toBe(0);
@@ -78,6 +78,6 @@ test('glisser une carte vers une colonne hors écran : défilement automatique p
   await page.mouse.move(t.x + t.width / 2, t.y + 120, { steps: 4 });
   await page.mouse.up();
   await expect(target.locator('.kanban-card[data-item-ref="A-1"]')).toBeVisible();
-  await expect(page.locator('.kanban-col[data-state="a_faire"] .kanban-card')).toHaveCount(0);
+  await expect(page.locator('.kanban-col[aria-label="Colonne À faire"] .kanban-card')).toHaveCount(0);
   await app.close();
 });
