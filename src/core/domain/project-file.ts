@@ -5,6 +5,8 @@
  */
 import {
   HISTORY_RELATIONS,
+  type ListEntryStatus,
+  type MigrationCompat,
   PROJECT_FILE_EXTENSION,
   PROJECT_FILE_FORMAT,
   PROJECT_FILE_FORMAT_VERSION,
@@ -18,7 +20,7 @@ import {
   type ProjectFileReason,
 } from '../contracts/project-file';
 import { METHOD_DEFINITION_MAX_BYTES, jsonByteLength } from '../contracts/api/common';
-import { portableFileName } from './archive-paths';
+import { isPortableSegment, portableFileName } from './archive-paths';
 
 export type Refusal = { ok: false; reason: ProjectFileReason; message: string };
 const refuse = (reason: ProjectFileReason): Refusal => ({ ok: false, reason, message: PROJECT_FILE_PHRASES[reason] });
@@ -181,4 +183,65 @@ export function historyRelation(local: readonly string[], file: readonly string[
   for (const id of f) if (!l.has(id)) fileOnly++;
   const relation: HistoryRelation = localOnly === 0 && fileOnly === 0 ? 'identical' : localOnly === 0 ? 'file-newer' : fileOnly === 0 ? 'local-newer' : 'diverged';
   return HISTORY_RELATIONS.includes(relation) ? relation : 'diverged';
+}
+
+/* ------------------------------------------------------------------ Liste du dossier partagé (F2) ---------- */
+
+/**
+ * Compatibilité des versions de structure d'après les seules listes de migrations (`mine` : ce poste, `theirs` : le fichier) :
+ * même ensemble, le fichier en a de plus (`file-newer`), ce poste en a de plus (`here-newer`), ou chacun en a que l'autre n'a
+ * pas (`both`). Ordre et doublons sans effet. Règle unique, employée par la liste et par `verify.ts`.
+ */
+export function migrationSides(mine: readonly string[], theirs: readonly string[]): MigrationCompat {
+  const m = new Set(mine);
+  const t = new Set(theirs);
+  const newerInFile = [...t].some((x) => !m.has(x));
+  const newerHere = [...m].some((x) => !t.has(x));
+  return newerInFile && newerHere ? 'both' : newerInFile ? 'file-newer' : newerHere ? 'here-newer' : 'same';
+}
+
+const DISPLAY_MAX = 120;
+// Contrôles C0 (sauf les blancs : tabulation, saut de ligne…, regroupés ensuite) et C1, suppression, direction d'écriture (marques, formes isolées, isolats), marque de lettre arabe.
+const NOT_DISPLAYED = /[\u0000-\u0008\u000e-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
+const LONE_HALF = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g;
+
+/**
+ * Texte venu d'un fichier, prêt à s'afficher : sans caractère de contrôle ni de direction d'écriture, sans moitié isolée de
+ * paire, blancs regroupés, coupé à 120 signes entiers (jamais au milieu d'une paire) avec « … ». **Idempotent** : `f(f(x)) =
+ * f(x)` (leçon 7). Les balises ne sont pas interprétées : elles restent du texte, l'écran n'insère jamais de HTML.
+ */
+export function displayText(value: string): string {
+  const cleaned = value.replace(LONE_HALF, '').replace(NOT_DISPLAYED, '').replace(/\s+/g, ' ').trim();
+  const signs = [...cleaned];
+  if (signs.length <= DISPLAY_MAX) return cleaned;
+  return `${signs.slice(0, DISPLAY_MAX - 1).join('').trimEnd()}…`;
+}
+
+const LISTABLE_FORBIDDEN = /[\u0000-\u001f\\/:*?"<>|]/;
+const TEMP_NAME_SUFFIX = '.project-os-tmp';
+
+/**
+ * Vrai si le nom d'une entrée du dossier réservé peut être lu comme un fichier du projet : nom portable sur tous les systèmes
+ * (jamais de séparateur, de flux, de nom réservé de Windows, de point ou d'espace final), d'au plus 255 signes, suffixe
+ * `.posprojet` (casse indifférente), jamais un temporaire d'écriture. Jamais d'ouverture « pour voir ».
+ */
+export function isListableName(name: string): boolean {
+  if (name.length === 0 || name.length > 255) return false;
+  if (!isCleanText(name) || LISTABLE_FORBIDDEN.test(name) || !isPortableSegment(name)) return false;
+  const lower = name.toLowerCase();
+  if (lower.endsWith(TEMP_NAME_SUFFIX) || !lower.endsWith(PROJECT_FILE_EXTENSION)) return false;
+  // Le nom avant l'extension ne finit ni par un point ni par une espace (Windows les retire : deux noms s'y confondraient).
+  const stem = name.slice(0, -PROJECT_FILE_EXTENSION.length);
+  return stem !== '' && !/[. ]$/.test(stem);
+}
+
+/** État d'une entrée dont l'en-tête est lisible : taille de fichier exacte = en-tête + 1 + corps, sinon copie en cours ou coupée. */
+export function listEntryState(headerBytes: number, header: ProjectFileHeader, size: number): Extract<ListEntryStatus, 'ok' | 'incomplete' | 'too-big'> {
+  if (size > PROJECT_FILE_LIMITS.fileBytes || header.body.bytes > PROJECT_FILE_LIMITS.fileBytes) return 'too-big';
+  return size === headerBytes + 1 + header.body.bytes ? 'ok' : 'incomplete';
+}
+
+/** État d'une entrée dont l'en-tête n'a pas pu être lu, d'après la famille de refus. */
+export function listFailureState(reason: ProjectFileReason): Extract<ListEntryStatus, 'incomplete' | 'not-project-file' | 'too-new'> {
+  return reason === 'too_new' ? 'too-new' : reason === 'truncated' ? 'incomplete' : 'not-project-file';
 }

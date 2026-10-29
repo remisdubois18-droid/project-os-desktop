@@ -11,6 +11,7 @@ import { buildProjectFile, isTeamSpace, refusal } from './service';
 import { verifyProjectFile } from './verify';
 import { applyProjectFile } from './apply';
 import { resolve } from 'node:path';
+import { PosError } from '../../../core/contracts/errors';
 import { PROJECT_FILE_PHRASES } from '../../../core/contracts/project-file';
 
 export const projectfileModule: BackendModule = {
@@ -26,6 +27,13 @@ export const projectfileModule: BackendModule = {
       const path = resolve(p.filePath);
       const read = await readProjectFile(path);
       return (await verifyProjectFile({ session, modules: ctx.app.modules, profile: ctx.app.profile(), path, read })).inspection;
+    },
+    // Étape 1 : contrat seulement ; les gestionnaires arrivent aux étapes 2 (liste) et 3 (dépôt).
+    'projectfile.list': () => {
+      throw new PosError('UNSUPPORTED', 'La liste du dossier partagé n’est pas encore disponible.');
+    },
+    'projectfile.deposit': () => {
+      throw new PosError('UNSUPPORTED', 'Le dépôt dans le dossier partagé n’est pas encore disponible.');
     },
     'projectfile.apply': async (p) => {
       const session = ctx.requireSession();

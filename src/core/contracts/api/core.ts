@@ -98,13 +98,32 @@ const proposalSource = {
   sourceExcerpt: shortText(10000).nullable().optional(),
 };
 
+/** Ancien nom du poste, avec la date où il a été remplacé (F2). */
+export interface NameHistoryEntry {
+  name: string;
+  at: string;
+}
+/** État du nom de session du poste (F2) : confirmé au premier geste de partage, puis modifiable une seule fois. */
+export interface NameStatus {
+  name: string;
+  confirmed: boolean;
+  locked: boolean;
+  changesLeft: 0 | 1;
+  history: NameHistoryEntry[];
+}
+
 export const coreParams = {
   'app.info': noParams,
   /** État du démarrage : dernier espace et éventuelle erreur de réouverture automatique (UC-02). */
   'app.startup': noParams,
 
   'profile.get': noParams,
-  'profile.update': z.strictObject({ name: shortText(120).min(1) }),
+  /** `acknowledged` : posé seulement par la fenêtre qui a montré « ce sera la seule fois » (F2) ; sans lui, un nom confirmé ne se change pas. */
+  'profile.update': z.strictObject({ name: shortText(120).min(1), acknowledged: z.boolean().optional() }),
+  /** État du nom de session du poste : confirmé, verrouillé, anciens noms (F2). */
+  'profile.nameStatus': noParams,
+  /** Confirme le nom du profil tel qu'il est, sans saisie (premier geste de partage, F2). */
+  'profile.confirmName': noParams,
 
   'workspace.current': noParams,
   'workspace.recent': noParams,
@@ -390,6 +409,8 @@ export interface CoreResults {
   'app.startup': { lastWorkspace: string | null; reopenError: PosErrorData | null; opening: WorkspaceOpening | null; reopening: boolean };
   'profile.get': Actor;
   'profile.update': Actor;
+  'profile.nameStatus': NameStatus;
+  'profile.confirmName': NameStatus;
   'workspace.current': WorkspaceInfo | null;
   'workspace.recent': RecentWorkspace[];
   'workspace.suggestDirectory': string;
