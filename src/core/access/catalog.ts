@@ -758,6 +758,7 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   // Groupe « Sauvegardes » : aucun préréglage ne reçoit ces capacités. Le fichier est en clair et contient tout le projet :
   // il se fabrique sur le droit de tout lire (`admin`), comme l'export de toutes les données.
   'projectfile.build': a('Fabriquer le fichier d’un projet', 'backup'),
+  'projectfile.apply': a('Reprendre un fichier du projet dans cet espace', 'backup'),
   'projectfile.inspect': r('Examiner un fichier du projet', 'backup', WS, { sources: ['filePath'] }),
 
   /* ---------------------------------------------------------------- Comptes et droits */

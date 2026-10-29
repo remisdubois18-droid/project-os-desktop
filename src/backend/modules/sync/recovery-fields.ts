@@ -372,6 +372,7 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   'cardfile.add': create('fileRef'),
   'cardfile.remove': none(),
   // Fichier du projet (F1A) : n'écrit qu'un fichier hors de l'espace ; ne s'exécute jamais en équipe (aucun réalignement à alimenter).
+  'projectfile.apply': station('refuse un espace d’équipe : n’écrit que dans un espace individuel, jamais répliqué ni réaligné'),
   'projectfile.inspect': station('lecture seule d’un fichier de ce poste : aucune écriture'),
   'projectfile.build': station('n’écrit qu’un fichier hors de l’espace, sur ce poste, et refuse un espace d’équipe : aucune écriture répliquée'),
   /* ------------------------------------------------------------ Communications (COM-1b ; copie : lecture, aucune entrée) */

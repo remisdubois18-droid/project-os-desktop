@@ -145,6 +145,8 @@ export const ACTION_LABELS: Record<string, string> = {
   // Pièces jointes d'une carte (D2B) : le nom du fichier est dans le résumé, jamais un chemin du poste.
   'cardfile.added': 'Pièce jointe ajoutée',
   'cardfile.removed': 'Pièce jointe retirée',
+  // Fichier du projet repris dans cet espace (F1A) : genre d'élément `project_file`.
+  received: 'Fichier du projet reçu',
 };
 
 /**
