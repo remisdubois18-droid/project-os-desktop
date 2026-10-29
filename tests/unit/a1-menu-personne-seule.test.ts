@@ -1,15 +1,15 @@
 /**
  * Chantier A1-MENU-SIMPLE, étape 1 : le modèle de menu « Personne seule » (D-59). Groupes et entrées exacts, aucune clé
- * deux fois, les 21 rubriques connues toutes placées (aucune dans « Autres rubriques »), groupe « Équipe » ajouté en équipe.
+ * deux fois, les 22 rubriques connues toutes placées (aucune dans « Autres rubriques »), groupe « Équipe » ajouté en équipe.
  */
 import { describe, expect, it } from 'vitest';
 import { resolveMenu } from '../../src/core/ui/resolve';
 import { FIXED_BOTTOM, OTHER_GROUP, PLUS_GROUP, providedHome, providedMenu, SHELL_KEYS } from '../../src/core/ui/templates';
 
-// Les 21 rubriques connues (3 du cadre + 18 des modules). Le registre réel des rubriques vit côté interface : il est
+// Les 22 rubriques connues (3 du cadre + 19 des modules ; F2 ajoute « sharing », sous « Plus »). Le registre réel des rubriques vit côté interface : il est
 // contrôlé dans `tests/unit-web/a1-menu-defaut.test.ts` (le projet TypeScript « node » n'a pas la bibliothèque DOM).
 const KNOWN = [
-  SHELL_KEYS.myWork, SHELL_KEYS.projects, SHELL_KEYS.meetings, 'portfolio', 'recordings', 'documents', 'documents-formats', 'documents-folder',
+  SHELL_KEYS.myWork, SHELL_KEYS.projects, SHELL_KEYS.meetings, 'portfolio', 'recordings', 'documents', 'documents-formats', 'documents-folder', 'sharing',
   'team-setup', 'access', 'sync', 'hosting', 'studio', 'packs', 'extensions', 'connectors', 'providers', 'imports', 'backup', 'journal', 'vault',
 ];
 const available = () => [...KNOWN, ...FIXED_BOTTOM].map((key) => ({ key, label: key }));
@@ -34,7 +34,7 @@ describe('modèle « Personne seule »', () => {
       [SHELL_KEYS.meetings, 'recordings'],
       ['documents'],
       ['studio', 'backup'],
-      ['portfolio', 'documents-formats', 'documents-folder', 'team-setup', 'access', 'sync', 'hosting', 'packs', 'extensions', 'connectors', 'providers', 'imports', 'journal', 'vault'],
+      ['portfolio', 'documents-formats', 'documents-folder', 'sharing', 'team-setup', 'access', 'sync', 'hosting', 'packs', 'extensions', 'connectors', 'providers', 'imports', 'journal', 'vault'],
     ]);
   });
 
@@ -43,11 +43,11 @@ describe('modèle « Personne seule »', () => {
     expect(new Set(all).size).toBe(all.length);
   });
 
-  it('les 21 rubriques connues sont toutes placées, aucune dans « Autres rubriques »', () => {
+  it('les 22 rubriques connues sont toutes placées, aucune dans « Autres rubriques »', () => {
     const r = resolveMenu(m, available(), () => 'yes');
     expect(r.groups.find((g) => g.key === OTHER_GROUP.key)).toBeUndefined();
     const placed = r.groups.flatMap((g) => g.entries.map((e) => e.key));
-    expect(placed).toHaveLength(21);
+    expect(placed).toHaveLength(22);
     for (const e of available().filter((x) => !(FIXED_BOTTOM as readonly string[]).includes(x.key))) expect(placed, e.key).toContain(e.key);
     expect(r.bottom.map((e) => e.key)).toEqual([...FIXED_BOTTOM]);
     expect(r.outOfMenu).toEqual([]);
@@ -61,7 +61,7 @@ describe('modèle « Personne seule »', () => {
     expect(plus.entries).not.toContain('access');
     const all = t.groups.flatMap((g) => g.entries);
     expect(new Set(all).size).toBe(all.length);
-    expect(all).toHaveLength(21);
+    expect(all).toHaveLength(22);
   });
 
   it('« Mon travail » : mêmes encarts que les autres modèles, base personne-seule', () => {

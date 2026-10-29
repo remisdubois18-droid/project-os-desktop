@@ -28,6 +28,8 @@ export const KIND_LABELS: Record<string, string> = {
   comment: 'Commentaire',
   card_file: 'Pièce jointe',
   project_file: 'Fichier du projet',
+  project_file_out: 'Fichier du projet déposé',
+  profile: 'Nom de session',
   project: 'Projet',
   item: 'Objet',
   link: 'Lien',

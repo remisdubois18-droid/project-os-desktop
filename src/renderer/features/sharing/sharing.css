@@ -1,0 +1,12 @@
+/* Module Partage de projets — classes préfixées « sharing- » (ne pas modifier styles.css). */
+.sharing-page { display: grid; gap: 18px; max-width: 880px; }
+.sharing-block { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; }
+.sharing-block h2 { margin-top: 0; }
+.sharing-plain { border-left: 4px solid var(--warning, #b7791f); padding-left: 10px; }
+.sharing-entries { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 10px; }
+.sharing-entry { border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; display: grid; gap: 4px; justify-items: start; }
+.sharing-entry-title { font-size: 1.02em; }
+.sharing-meta { margin: 0 0 8px; padding-left: 18px; }
+.sharing-result { outline: none; }
+.sharing-result:focus-visible, .sharing-page h1:focus-visible, .sharing-detail h2:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.sharing-actions { display: flex; gap: 8px; flex-wrap: wrap; }

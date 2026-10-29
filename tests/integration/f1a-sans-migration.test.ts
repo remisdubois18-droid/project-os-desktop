@@ -86,7 +86,8 @@ describe('F1A — UC-02 : une personne seule ne voit aucun écran ni mot nouveau
     };
     walk('src/renderer');
     const hits = files.filter((f) => /project_file|projectfile/.test(readFileSync(f, 'utf8'))).map((f) => f.replaceAll('\\', '/')).sort();
-    expect(hits).toEqual(['src/renderer/features/history/JournalPage.tsx', 'src/renderer/features/projects/history-text.ts']);
+    // F2 : la rubrique « Partage de projets » (rangée sous « Plus ») appelle `projectfile.*` ; aucun autre écran ne le fait.
+    expect(hits.filter((f) => !f.startsWith('src/renderer/features/sharing/'))).toEqual(['src/renderer/features/history/JournalPage.tsx', 'src/renderer/features/projects/history-text.ts']);
   });
 });
 

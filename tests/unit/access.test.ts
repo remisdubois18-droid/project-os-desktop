@@ -163,7 +163,9 @@ describe('catalogue des capacités déduit des méthodes (RC-03)', () => {
     // 76 (C2, UC-31 ; A4 ajoute deux autres méthodes : 72 + 2 + 2) : `recordings.transcriptionProgress` et `recordings.cancelTranscription` — suivent (ou arrêtent) une
     // transcription déjà autorisée, lancée par ce compte sur ce poste ; le service refuse celle d'un autre compte
     // (`FORBIDDEN`).
-    expect(always.length).toBeLessThanOrEqual(76);
+    // F2 (UC-37, nom de session du poste) : `profile.nameStatus` et `profile.confirmName` — lecture et confirmation du nom du profil
+    // de ce poste (settings.json), comme `profile.get` et `profile.update` ; jamais les données de l'espace (76 + 2).
+    expect(always.length).toBeLessThanOrEqual(78);
     expect(always.map((r) => r.method).filter((m) => m.startsWith('access.') && /Share|Owner/.test(m))).toEqual([]);
     expect(always.map((r) => r.method)).toContain('shell.notifyDesktop');
     const recovery = always.filter((r) => r.method.startsWith('sync.recovery'));
