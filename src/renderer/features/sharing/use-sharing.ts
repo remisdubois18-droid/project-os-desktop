@@ -30,13 +30,17 @@ export function useSharing(): SharingData {
   return { team, folder, list, projects, name };
 }
 
-/** Donne le focus à l'élément d'identifiant `id` (jamais perdu sur `body`) ; attend le rendu suivant si l'élément n'existe pas encore. */
+/**
+ * Donne le focus à l'élément d'identifiant `id` (jamais perdu sur `body`). L'élément peut n'exister qu'après le rendu qui suit l'appel :
+ * quelques images sont attendues (une demi-seconde au plus) avant de renoncer.
+ */
 export function focusId(id: string | null): void {
   if (id === null) return;
-  const go = (): boolean => {
+  let frames = 0;
+  const go = (): void => {
     const el = document.getElementById(id);
-    el?.focus();
-    return !!el;
+    if (el) el.focus();
+    else if (++frames < 30) requestAnimationFrame(go);
   };
-  if (!go()) requestAnimationFrame(() => void go());
+  go();
 }
