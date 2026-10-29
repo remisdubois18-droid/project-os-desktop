@@ -9,6 +9,7 @@ import type { NameStatus } from '../../../core/contracts/api/core';
 import type { ProjectFileReason } from '../../../core/contracts/project-file';
 import { NAME_PHRASES } from '../../../core/domain/session-name';
 import { notCarriedText, refusalSentence, refusalText, type RefusalSide } from '../../../core/domain/sharing-text';
+import { displayText } from '../../../core/domain/project-file';
 import { plural } from '../../components/text';
 
 export const SHARING_TITLE = 'Partage de projets';
@@ -86,7 +87,7 @@ export function entryExplanation(e: ProjectFileListEntry): string | null {
 export const entryOpenable = (e: ProjectFileListEntry): boolean => e.status === 'ok';
 
 export function entryTitle(e: ProjectFileListEntry): string {
-  return e.summary?.name || e.fileName;
+  return e.summary?.name || displayText(e.fileName);
 }
 
 export function formatDay(iso: string): string {
@@ -108,7 +109,7 @@ export function countsLine(counts: Record<string, number>): string {
 
 export function entryDetail(e: ProjectFileListEntry): string {
   const s = e.summary;
-  if (!s) return e.fileName;
+  if (!s) return displayText(e.fileName);
   const by = `enregistré par ${s.createdBy.name || 'une personne'}${s.createdAt ? ` le ${formatDay(s.createdAt)}` : ''}`;
   return `${by} · ${countsLine(s.counts)}`;
 }
@@ -201,9 +202,11 @@ export { refusalText };
 /* ------------------------------------------------------------------ Dépôt et création ------------------------- */
 
 export function depositResultView(r: { fileName: string; unchanged: boolean; warnings: string[] }, projectName: string): { headline: string; lines: string[] } {
+  // Le nom d'un fichier déjà présent vient du dossier partagé : il est nettoyé avant d'être montré.
+  const fileName = displayText(r.fileName);
   const headline = r.unchanged
-    ? `Ce projet est déjà enregistré tel quel dans le fichier ${r.fileName} : rien n’a été écrit.`
-    : `Le projet « ${projectName} » est enregistré dans le dossier partagé. Fichier : ${r.fileName}`;
+    ? `Ce projet est déjà enregistré tel quel dans le fichier ${fileName} : rien n’a été écrit.`
+    : `Le projet « ${projectName} » est enregistré dans le dossier partagé. Fichier : ${fileName}`;
   return { headline, lines: [...r.warnings, REMOVE_OLD_FILE] };
 }
 

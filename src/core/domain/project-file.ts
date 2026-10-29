@@ -217,7 +217,8 @@ export function displayText(value: string): string {
   return `${signs.slice(0, DISPLAY_MAX - 1).join('').trimEnd()}…`;
 }
 
-const LISTABLE_FORBIDDEN = /[\u0000-\u001f\\/:*?"<>|]/;
+// Contrôles, direction d'écriture et séparateurs : un nom ne se fait jamais passer pour un autre (extension déguisée par un RLO).
+const LISTABLE_FORBIDDEN = /[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069\\/:*?"<>|]/;
 const TEMP_NAME_SUFFIX = '.project-os-tmp';
 
 /**

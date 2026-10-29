@@ -100,6 +100,12 @@ describe('F2 — liste : le texte de chaque état', () => {
     expect(entryWord(entry({ status: 'unreadable', summary: null }))).toBe('Illisible avec vos droits');
     expect(entryExplanation(entry({ status: 'unreadable', summary: null }))).toMatch(/n’a pas le droit de le lire.*d’en ouvrir la lecture/);
   });
+  it('un nom de fichier venu du dossier est nettoyé avant d’être montré (titre, détail, résultat du dépôt)', () => {
+    const e = entry({ summary: null, status: 'not-project-file', fileName: 'x\u202Ey\u0007z.posprojet' });
+    expect(entryDetail(e)).toBe('xyz.posprojet');
+    expect(viewButtonName(e)).toBe('Voir ce que contient le fichier du projet xyz.posprojet');
+    expect(depositResultView({ fileName: 'a\u202Eb.posprojet', unchanged: true, warnings: [] }, 'X').headline).toBe('Ce projet est déjà enregistré tel quel dans le fichier ab.posprojet : rien n’a été écrit.');
+  });
   it('entrée sans résumé : le nom du fichier tient lieu de titre', () => {
     expect(entryDetail(entry({ summary: null, status: 'not-project-file' }))).toBe('a.posprojet');
   });
