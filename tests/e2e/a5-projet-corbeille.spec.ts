@@ -59,7 +59,7 @@ test('supprimer à la souris et au clavier, retrouver, restaurer, relancer, avis
   const s = sandbox();
   let { app, page } = await launch(s);
   await applyHostedDisplay(app);
-  console.log(`[e2e] a5 : fenêtre ${await page.evaluate(() => `${window.innerWidth}x${window.innerHeight}`)} px utiles`);
+  console.log(`[e2e] a5 : fenêtre ${await page.evaluate(() => { const w = globalThis as unknown as { innerWidth: number; innerHeight: number }; return `${w.innerWidth}x${w.innerHeight}`; })} px utiles`);
   await createSpace(page, join(s.workspaces, 'Projets'), 'Projets');
   const { alpha, beta } = await seed(page);
   await goProjects(page);
