@@ -22,6 +22,8 @@ import type { Db } from '../../db/sqlite';
 import { DOCUMENTS_FILES_PREFIX, attachDocumentsFolder, documentsFolderOf, requiredFiles } from '../../workspace/integrity';
 import { TEMP_SUFFIX, copyFileAtomic } from '../../util/files';
 import { isWithinDirectory } from '../../util/paths';
+import { PROJECT_FILES_DIR } from '../../../core/contracts/project-file';
+import { UUID_PATTERN } from '../../../core/domain/ids';
 
 /** Délai maximal d'un contrôle asynchrone du dossier (partage coupé ou lent). */
 export const PROBE_TIMEOUT_MS = 5000;
@@ -167,6 +169,8 @@ function listFiles(root: string): string[] {
   const walk = (dir: string, rel: string) => {
     for (const name of readdirSync(dir).sort()) {
       if (isTemporary(name)) continue;
+      // Dossier réservé aux fichiers du projet (F2) : propre au dossier partagé, il ne se copie ni vers un autre dossier ni dans l'espace.
+      if (rel === '' && name === PROJECT_FILES_DIR) continue;
       const path = join(dir, name);
       const st = lstatSync(path);
       if (st.isDirectory()) walk(path, rel ? `${rel}/${name}` : name);
@@ -222,10 +226,12 @@ export async function changeFolder(input: ChangeFolderInput): Promise<DocumentsF
   let alreadyThere = 0;
   if (!same) {
     // Un dossier partagé ne reçoit que les documents de l'espace : il est vide, ou ne contient que des éléments connus
-    // (dossiers des documents et des modèles déjà enregistrés), comme celui qu'un autre poste a déjà rempli.
+    // (dossiers des documents et des modèles, dossier réservé aux fichiers du projet), comme celui qu'un autre poste a déjà
+    // rempli. Un nom de forme identifiant ne peut être que celui d'un document (le chemin d'une version est contrôlé contre le
+    // chemin dérivé) : le dossier d'un document d'un autre poste est connu sans que cet espace le connaisse (F2).
     if (target !== null && existsSync(target)) {
-      const known = new Set(['modeles', ...db.all<{ id: string }>('SELECT document_id AS id FROM document_details').map((r) => r.id)]);
-      const foreign = readdirSync(target).filter((name) => !isTemporary(name) && !known.has(name));
+      const known = new Set(['modeles', PROJECT_FILES_DIR, ...db.all<{ id: string }>('SELECT document_id AS id FROM document_details').map((r) => r.id)]);
+      const foreign = readdirSync(target).filter((name) => !isTemporary(name) && !known.has(name) && !UUID_PATTERN.test(name));
       if (foreign.length > 0) {
         throw new PosError(
           'VALIDATION',
