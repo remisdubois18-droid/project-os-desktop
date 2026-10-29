@@ -20,8 +20,9 @@ import type {
 } from '../contracts/api/finance';
 import type { MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { dayNumber, formatDateFr, fromDayNumber, isIsoDate } from '../domain/dates';
-import { findType, stateCategory } from '../domain/method-model';
+import { findType } from '../domain/method-model';
 import { formatAmount, roundAmount } from './format';
+import { itemCategory } from '../domain/item-done';
 
 const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 
@@ -147,7 +148,7 @@ export function computeWorkload(def: MethodDefinition, state: FinanceConfigState
   for (const it of items) {
     const r = byType.get(it.typeKey);
     if (!r || it.deletedAt) continue;
-    const cat = stateCategory(def, it.typeKey, it.state);
+    const cat = itemCategory(def, it);
     if (cat === 'cancelled') continue;
     if (cat === 'done' && !config.includeDone) {
       skippedDone++;

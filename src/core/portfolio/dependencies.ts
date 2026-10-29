@@ -11,6 +11,7 @@ import type { DependencyConflict, DependencyEdge, DependencyEnd } from '../contr
 import { MASKED_PROJECT_LABEL } from '../access/masking';
 import { formatDateFr } from '../domain/dates';
 import { findState, findType, findWorkflow, roleDate } from '../domain/method-model';
+import { isOpenCategory, itemCategory } from '../domain/item-done';
 
 export const DEPENDENCY_KIND = 'depends_on';
 
@@ -28,7 +29,7 @@ export function dependencyEnd(item: Item, def: MethodDefinition, project: Projec
     deleted: !!item.deletedAt,
     typeLabel: type?.label ?? item.typeKey,
     stateLabel: state?.label ?? null,
-    category: state?.category ?? null,
+    category: itemCategory(def, item),
     start: roleDate(findType(def, item.typeKey), item.fields, 'start'),
     due: roleDate(findType(def, item.typeKey), item.fields, 'due', 'date'),
     projectId: project.id,
@@ -62,7 +63,7 @@ export function replacementEnd(end: LinkEnd): DependencyEnd {
   };
 }
 
-const isOpen = (e: DependencyEnd) => e.category === 'todo' || e.category === 'active' || e.category === null;
+const isOpen = (e: DependencyEnd) => isOpenCategory(e.category);
 // Une extrémité de remplacement n'a pas de projet à nommer : la charge D8 est sa seule donnée (rien au-delà, §5).
 const name = (e: DependencyEnd, other: DependencyEnd) =>
   `${e.ref} « ${e.title} »${e.nature === 'replacement' ? ` (${REPLACEMENT_END_LABEL})` : e.projectId !== other.projectId ? ` (projet ${e.projectName})` : ''}`;
