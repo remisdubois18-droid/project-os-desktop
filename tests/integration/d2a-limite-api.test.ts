@@ -67,6 +67,8 @@ async function threeColumns(app: BackendApp, projectId: string) {
   ).columns;
 }
 const setLimit = (app: BackendApp, projectId: string, columnKey: string, limit: number | null) => app.call('board.setLimit', { projectId, viewKey: VIEW, columnKey, limit });
+/** Identifiant de la colonne de départ (une par étape de la Méthode simple, K-LIBRE) qui porte ce nom. */
+const startId = async (app: BackendApp, projectId: string, label: string) => (await get(app, projectId)).columns.find((c) => c.label === label)!.id;
 const events = async (app: BackendApp, projectId: string) => (await app.call('history.list', { projectId, limit: 300 })).filter((e) => e.entityKind === 'board');
 const limitEvents = async (app: BackendApp, projectId: string) => (await events(app, projectId)).filter((e) => e.action === 'board.limitSet' || e.action === 'board.limitCleared');
 const summaryOf = (e: { data: unknown }) => (e.data as { summary: string }).summary;
@@ -78,42 +80,37 @@ describe('board.get rend les limites (a)', () => {
     expect(await get(app, libre.id)).toEqual({ projectId: libre.id, viewKey: VIEW, mode: 'free', columns: [], placements: [], display: [], limits: [] });
     // K-LIBRE : un projet à étapes naît avec ses colonnes de départ (une par étape) ; elles ne portent ni placement ni limite.
     const state = await get(app, fixe.id);
-    expect(state).toMatchObject({ projectId: fixe.id, viewKey: VIEW, mode: 'fixed', placements: [], display: [], limits: [] });
+    expect(state).toMatchObject({ projectId: fixe.id, viewKey: VIEW, mode: 'free', placements: [], display: [], limits: [] });
     expect(state.columns.map((c) => c.label)).toEqual(['À faire', 'En cours', 'Bloquée', 'Terminée', 'Annulée']);
   });
   it('une limite réglée figure dans l’état, avec la clé de la colonne', async () => {
     const { app, libre, fixe } = await setup();
     const [, doing] = await threeColumns(app, libre.id);
     await setLimit(app, libre.id, doing!.id, 3);
-    await setLimit(app, fixe.id, 'en_cours', 5);
+    const started = await startId(app, fixe.id, 'En cours');
+    await setLimit(app, fixe.id, started, 5);
     expect((await get(app, libre.id)).limits).toEqual([{ columnKey: doing!.id, limit: 3 }]);
-    expect((await get(app, fixe.id)).limits).toEqual([{ columnKey: 'en_cours', limit: 5 }]);
+    expect((await get(app, fixe.id)).limits).toEqual([{ columnKey: started, limit: 5 }]);
   });
 });
 
 describe('board.setLimit (b)', () => {
-  it('mode fixe : étape connue réglée, retirée par null ; étape inconnue refusée ; valeurs 1 et 999 acceptées, 0 et 1000 refusées en français', async () => {
+  it('colonne de départ d’un projet à étapes : réglée, retirée par null ; clé d’étape et colonne inconnue refusées ; valeurs 1 et 999 acceptées, 0 et 1000 refusées en français', async () => {
     const { app, fixe } = await setup();
-    expect((await setLimit(app, fixe.id, 'en_cours', 1)).limits).toEqual([{ columnKey: 'en_cours', limit: 1 }]);
-    expect((await setLimit(app, fixe.id, 'en_cours', 999)).limits).toEqual([{ columnKey: 'en_cours', limit: 999 }]);
+    const doing = await startId(app, fixe.id, 'En cours');
+    expect((await setLimit(app, fixe.id, doing, 1)).limits).toEqual([{ columnKey: doing, limit: 1 }]);
+    expect((await setLimit(app, fixe.id, doing, 999)).limits).toEqual([{ columnKey: doing, limit: 999 }]);
     for (const bad of [0, 1000, -1]) {
-      const e = await rejected(setLimit(app, fixe.id, 'en_cours', bad), 'VALIDATION');
+      const e = await rejected(setLimit(app, fixe.id, doing, bad), 'VALIDATION');
       expect(JSON.stringify(e)).toContain('La limite est un nombre entier de 1 à 999.');
     }
-    await rejected(app.call('board.setLimit', { projectId: fixe.id, viewKey: VIEW, columnKey: 'en_cours', limit: 2.5 }), 'VALIDATION');
-    await rejected(app.call('board.setLimit', { projectId: fixe.id, viewKey: VIEW, columnKey: 'en_cours', limit: '5' as unknown as number }), 'VALIDATION');
-    await rejected(setLimit(app, fixe.id, 'etape_inconnue', 3), 'VALIDATION');
-    expect((await get(app, fixe.id)).limits).toEqual([{ columnKey: 'en_cours', limit: 999 }]);
-    expect((await setLimit(app, fixe.id, 'en_cours', null)).limits).toEqual([]);
+    await rejected(app.call('board.setLimit', { projectId: fixe.id, viewKey: VIEW, columnKey: doing, limit: 2.5 }), 'VALIDATION');
+    await rejected(app.call('board.setLimit', { projectId: fixe.id, viewKey: VIEW, columnKey: doing, limit: '5' as unknown as number }), 'VALIDATION');
+    await rejected(setLimit(app, fixe.id, 'etape_inconnue', 3), 'NOT_FOUND');
+    await rejected(setLimit(app, fixe.id, 'en_cours', 3), 'NOT_FOUND'); // la clé d'une étape de la méthode n'est plus une colonne
+    expect((await get(app, fixe.id)).limits).toEqual([{ columnKey: doing, limit: 999 }]);
+    expect((await setLimit(app, fixe.id, doing, null)).limits).toEqual([]);
     expect(stored(app, fixe.id)).toBe(0);
-  });
-  it('étape accueillie par une autre colonne : refusée avec la phrase qui dit où régler la limite', async () => {
-    const { app, fixe } = await setup();
-    await app.call('board.setDisplay', { projectId: fixe.id, viewKey: VIEW, stateKey: 'annulee', mergedInto: 'terminee' });
-    const e = await rejected(setLimit(app, fixe.id, 'annulee', 3), 'VALIDATION');
-    expect(e.message).toBe('La colonne « Annulée » est regroupée avec « Terminée » : réglez la limite sur « Terminée ».');
-    await setLimit(app, fixe.id, 'terminee', 4);
-    expect((await get(app, fixe.id)).limits).toEqual([{ columnKey: 'terminee', limit: 4 }]);
   });
   it('mode libre : colonne connue réglée ; colonne provisoire refusée (« Créez d’abord une colonne ») ; identifiant d’un autre projet sous un projectId forgé : introuvable, rien d’écrit', async () => {
     const { app, libre, autre } = await setup();
@@ -131,39 +128,44 @@ describe('board.setLimit (b)', () => {
   });
   it('même valeur : aucune écriture, aucun événement ; retirer une limite absente : rien', async () => {
     const { app, fixe } = await setup();
-    await setLimit(app, fixe.id, 'en_cours', 3);
+    const doing = await startId(app, fixe.id, 'En cours');
+    await setLimit(app, fixe.id, doing, 3);
     const n = (await limitEvents(app, fixe.id)).length;
     const before = app.requireSession().db.get<{ updated_at: string }>('SELECT updated_at FROM board_limits WHERE project_id = ?', fixe.id)!.updated_at;
-    await setLimit(app, fixe.id, 'en_cours', 3);
-    await setLimit(app, fixe.id, 'a_faire', null);
+    await setLimit(app, fixe.id, doing, 3);
+    await setLimit(app, fixe.id, await startId(app, fixe.id, 'À faire'), null);
     expect(await limitEvents(app, fixe.id)).toHaveLength(n);
     expect(app.requireSession().db.get<{ updated_at: string }>('SELECT updated_at FROM board_limits WHERE project_id = ?', fixe.id)!.updated_at).toBe(before);
   });
   it('projet clôturé ou archivé, copie : refusé sans rien écrire', async () => {
     const { app, fixe } = await setup();
-    await setLimit(app, fixe.id, 'en_cours', 3);
+    const doing = await startId(app, fixe.id, 'En cours');
+    await setLimit(app, fixe.id, doing, 3);
     const p = (await app.call('projects.get', { id: fixe.id })).project;
     const closed = await app.call('projects.close', { id: fixe.id, rev: p.rev, kind: 'approved', comment: 'Projet terminé, bilan fait.' });
-    await rejected(setLimit(app, fixe.id, 'en_cours', 7), 'FORBIDDEN');
-    await rejected(setLimit(app, fixe.id, 'en_cours', null), 'FORBIDDEN');
-    expect((await get(app, fixe.id)).limits).toEqual([{ columnKey: 'en_cours', limit: 3 }]);
+    await rejected(setLimit(app, fixe.id, doing, 7), 'FORBIDDEN');
+    await rejected(setLimit(app, fixe.id, doing, null), 'FORBIDDEN');
+    expect((await get(app, fixe.id)).limits).toEqual([{ columnKey: doing, limit: 3 }]);
     await app.call('projects.archive', { id: fixe.id, rev: closed.rev });
-    await rejected(setLimit(app, fixe.id, 'en_cours', 7), 'FORBIDDEN');
+    await rejected(setLimit(app, fixe.id, doing, 7), 'FORBIDDEN');
   });
 });
 
 describe('la limite survit au tableau (c)', () => {
-  it('renommer, déplacer, masquer, regrouper une étape ne change pas sa limite ; « Revenir aux colonnes de la méthode » non plus', async () => {
+  it('colonne de départ renommée ou déplacée : elle garde sa limite ; les réglages d’affichage stockés d’avant n’y changent rien ; masquer et regrouper sont refusés', async () => {
     const { app, fixe } = await setup();
-    await setLimit(app, fixe.id, 'en_cours', 3);
-    await app.call('board.setDisplay', { projectId: fixe.id, viewKey: VIEW, stateKey: 'en_cours', label: 'Je m’en occupe' });
-    await app.call('board.setDisplay', { projectId: fixe.id, viewKey: VIEW, stateKey: 'en_cours', rank: '00000001V' });
-    await app.call('board.setDisplay', { projectId: fixe.id, viewKey: VIEW, stateKey: 'en_cours', hidden: true });
-    await app.call('board.setDisplay', { projectId: fixe.id, viewKey: VIEW, stateKey: 'en_cours', hidden: false });
-    await app.call('board.setDisplay', { projectId: fixe.id, viewKey: VIEW, stateKey: 'bloquee', mergedInto: 'en_cours' });
-    expect((await get(app, fixe.id)).limits).toEqual([{ columnKey: 'en_cours', limit: 3 }]);
-    await app.call('board.resetDisplay', { projectId: fixe.id, viewKey: VIEW });
-    expect((await get(app, fixe.id)).limits).toEqual([{ columnKey: 'en_cours', limit: 3 }]);
+    const doing = await startId(app, fixe.id, 'En cours');
+    await setLimit(app, fixe.id, doing, 3);
+    await app.call('board.updateColumn', { projectId: fixe.id, id: doing, label: 'Je m’en occupe', rank: '00000001V' });
+    expect((await get(app, fixe.id)).limits).toEqual([{ columnKey: doing, limit: 3 }]);
+    app.requireSession().db.run(
+      `INSERT INTO board_display (project_id, view_key, state_key, label, hidden, rank, merged_into, created_at, created_by, updated_at, updated_by) VALUES (?, ?, 'en_cours', 'Ancien nom', 1, NULL, NULL, 'x', 'x', 'x', 'x')`,
+      fixe.id, VIEW,
+    );
+    expect((await get(app, fixe.id)).limits).toEqual([{ columnKey: doing, limit: 3 }]);
+    await rejected(app.call('board.setDisplay', { projectId: fixe.id, viewKey: VIEW, stateKey: 'en_cours', hidden: true }), 'VALIDATION');
+    await rejected(app.call('board.resetDisplay', { projectId: fixe.id, viewKey: VIEW }), 'VALIDATION');
+    expect((await get(app, fixe.id)).limits).toEqual([{ columnKey: doing, limit: 3 }]);
   });
   it('colonne libre : renommée ou déplacée, elle garde sa limite ; retirée, elle la perd (les autres limites restent)', async () => {
     const { app, libre, l1 } = await setup();
@@ -180,9 +182,10 @@ describe('la limite survit au tableau (c)', () => {
 });
 
 describe('migration de méthode (d) — UC-14, non-régression', () => {
-  it('les limites de l’autre mode restent stockées et ignorées ; elles reviennent avec le tableau à étapes', async () => {
+  it('les limites des colonnes sont celles du projet : une migration de méthode ou son annulation n’y touche pas', async () => {
     const { app, fixe } = await setup();
-    await setLimit(app, fixe.id, 'en_cours', 3);
+    const doing = await startId(app, fixe.id, 'En cours');
+    await setLimit(app, fixe.id, doing, 3);
     const draft = await app.call('methods.createDraft', { from: { key: 'builtin.simple', version: '1.3.0' }, key: 'user.sans_etapes', name: 'Sans étapes' });
     const def = structuredClone(draft.definition) as MethodDefinition;
     delete (def.objectTypes.find((t) => t.key === 'action') as { workflow?: string }).workflow;
@@ -191,13 +194,14 @@ describe('migration de méthode (d) — UC-14, non-régression', () => {
     const without = await app.call('methods.publish', { key: 'user.sans_etapes', version: draft.version });
     const p0 = (await app.call('projects.get', { id: fixe.id })).project;
     const migrated = await app.call('projects.migrate', { id: fixe.id, rev: p0.rev, toVersion: without.version, toKey: 'user.sans_etapes', acceptDataLoss: true });
+    // K-LIBRE : la colonne et sa limite sont celles du projet, pas de la méthode : une migration de méthode n'y touche pas
     const free = await get(app, fixe.id);
     expect(free.mode).toBe('free');
-    expect(free.limits).toEqual([]);
+    expect(free.limits).toEqual([{ columnKey: doing, limit: 3 }]);
     expect(stored(app, fixe.id)).toBe(1);
     const p1 = (await app.call('projects.get', { id: fixe.id })).project;
     await app.call('projects.revertMigration', { id: fixe.id, rev: p1.rev, migrationId: migrated.migration.id });
-    expect((await get(app, fixe.id)).limits).toEqual([{ columnKey: 'en_cours', limit: 3 }]);
+    expect((await get(app, fixe.id)).limits).toEqual([{ columnKey: doing, limit: 3 }]);
   });
 });
 
@@ -221,19 +225,21 @@ describe('droits en équipe (e)', () => {
   it('Responsable de projet et administrateur règlent ; Contributeur, Valideur, Observateur refusés mais lisent `limits`', async () => {
     const { app, fixe, as } = await team();
     await as('administrateur');
-    await setLimit(app, fixe.id, 'en_cours', 2);
+    const doing = await startId(app, fixe.id, 'En cours');
+    await setLimit(app, fixe.id, doing, 2);
     await as('responsable-projet');
-    await setLimit(app, fixe.id, 'en_cours', 3);
+    await setLimit(app, fixe.id, doing, 3);
     for (const role of ['contributeur', 'valideur', 'observateur']) {
       await as(role);
-      await rejected(setLimit(app, fixe.id, 'en_cours', 8), 'FORBIDDEN');
-      await rejected(setLimit(app, fixe.id, 'en_cours', null), 'FORBIDDEN');
-      if (role !== 'valideur') expect((await get(app, fixe.id)).limits).toEqual([{ columnKey: 'en_cours', limit: 3 }]);
+      await rejected(setLimit(app, fixe.id, doing, 8), 'FORBIDDEN');
+      await rejected(setLimit(app, fixe.id, doing, null), 'FORBIDDEN');
+      if (role !== 'valideur') expect((await get(app, fixe.id)).limits).toEqual([{ columnKey: doing, limit: 3 }]);
     }
   });
   it('lecture limitée (type, objets, règle « @moi ») : board.get refusé, aucune limite rendue', async () => {
     const { app, fixe, f1, owner } = await team();
-    await setLimit(app, fixe.id, 'en_cours', 3);
+    const doing = await startId(app, fixe.id, 'En cours');
+    await setLimit(app, fixe.id, doing, 3);
     const scoped = async (name: string, permissions: AccessPermission[]) => {
       const acc = await app.call('access.createAccount', { name });
       const role = await app.call('access.createRole', { name: `Rôle ${name}`, permissions });
@@ -246,7 +252,7 @@ describe('droits en équipe (e)', () => {
     for (const id of [byType, byObject, byRule]) {
       await app.call('access.selectAccount', { accountId: id });
       await rejected(get(app, fixe.id), 'FORBIDDEN');
-      await rejected(setLimit(app, fixe.id, 'en_cours', 5), 'FORBIDDEN');
+      await rejected(setLimit(app, fixe.id, doing, 5), 'FORBIDDEN');
       const history = await app.call('history.list', { projectId: fixe.id, limit: 300 }).catch(() => []);
       expect(history.filter((e) => e.action === 'board.limitSet')).toEqual([]);
     }
@@ -257,11 +263,12 @@ describe('droits en équipe (e)', () => {
 describe('Journal (f)', () => {
   it('libellés français, résumé avec le nom affiché de la colonne et l’ancienne et la nouvelle valeur, aucun changes, entityId = le projet', async () => {
     const { app, fixe } = await setup();
-    await app.call('board.setDisplay', { projectId: fixe.id, viewKey: VIEW, stateKey: 'en_cours', label: 'Je m’en occupe' });
-    await setLimit(app, fixe.id, 'en_cours', 3);
-    await setLimit(app, fixe.id, 'en_cours', 5);
-    await setLimit(app, fixe.id, 'en_cours', null);
-    await setLimit(app, fixe.id, 'a_faire', 1);
+    const doing = await startId(app, fixe.id, 'En cours');
+    await app.call('board.updateColumn', { projectId: fixe.id, id: doing, label: 'Je m’en occupe' });
+    await setLimit(app, fixe.id, doing, 3);
+    await setLimit(app, fixe.id, doing, 5);
+    await setLimit(app, fixe.id, doing, null);
+    await setLimit(app, fixe.id, await startId(app, fixe.id, 'À faire'), 1);
     const ev = (await limitEvents(app, fixe.id)).reverse();
     expect(ev.map(summaryOf)).toEqual(['Limite de « Je m’en occupe » : 3 cartes (aucune avant)', 'Limite de « Je m’en occupe » : de 3 à 5 cartes', 'Limite de « Je m’en occupe » retirée (c’était 5 cartes)', 'Limite de « À faire » : 1 carte (aucune avant)']);
     for (const e of ev) {
@@ -292,7 +299,8 @@ describe('export, sauvegarde (g)', () => {
     const admin = (await app.call('access.roles')).find((r) => r.fromPreset === 'administrateur')!;
     await app.call('access.assign', { accountId: bernard.id, roleId: admin.id, scope: WS });
     await app.call('access.selectAccount', { accountId: bernard.id });
-    await setLimit(app, fixe.id, 'en_cours', 3);
+    const doing = await startId(app, fixe.id, 'En cours');
+    await setLimit(app, fixe.id, doing, 3);
     await app.call('access.selectAccount', { accountId: status.currentAccount!.id });
     const { mkdirSync } = await import('node:fs');
     const { decryptPayload } = await import('../../src/backend/modules/backup/crypto');
@@ -303,7 +311,7 @@ describe('export, sauvegarde (g)', () => {
     const doc = JSON.parse((await decryptPayload(full, { password: PW })).plain.toString('utf8'));
     const rows = tableOf(doc, 'board_limits').rows;
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ column_key: 'en_cours', max_cards: 3, created_by: 'Bernard', updated_by: 'Bernard' });
+    expect(rows[0]).toMatchObject({ column_key: doing, max_cards: 3, created_by: 'Bernard', updated_by: 'Bernard' });
     const anon = join(out, 'anonyme.json');
     await app.call('backup.exportData', { destination: anon, password: PW, privacy: { anonymizeOthers: true } });
     const raw = (await decryptPayload(anon, { password: PW })).plain.toString('utf8');
@@ -317,7 +325,7 @@ describe('export, sauvegarde (g)', () => {
     const { app, libre, fixe } = await setup();
     const [, doing] = await threeColumns(app, libre.id);
     await setLimit(app, libre.id, doing!.id, 2);
-    await setLimit(app, fixe.id, 'en_cours', 5);
+    await setLimit(app, fixe.id, await startId(app, fixe.id, 'En cours'), 5);
     const before = [await get(app, libre.id), await get(app, fixe.id)];
     const archive = join(env.root, 'copie.posbackup');
     await app.call('backup.create', { destination: archive, password: PW });
@@ -335,7 +343,7 @@ describe('aucune limite ne bloque rien côté serveur (h) — décision du choix
     const { app, libre, fixe, l1 } = await setup();
     const methodBefore = JSON.stringify(await app.call('methods.list', {}));
     // tableau à étapes : limite 1 sur « En cours », trois cartes y passent
-    await setLimit(app, fixe.id, 'en_cours', 1);
+    await setLimit(app, fixe.id, await startId(app, fixe.id, 'En cours'), 1);
     const cards = [];
     for (const t of ['A', 'B', 'C']) cards.push(await app.call('items.create', { projectId: fixe.id, typeKey: 'action', title: t }));
     for (const c of cards) await app.call('items.transition', { id: c.id, rev: c.rev, to: 'en_cours' });

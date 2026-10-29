@@ -33,8 +33,8 @@ const def = {
 const item = { id: 'i1', ref: 'A-3', title: 'Peindre « le » mur', typeKey: 'carte', state: null, fields: {}, rev: 1 } as unknown as Item;
 
 const base: KanbanCardProps = {
-  item, def, column: {}, stateLabels: {}, dragging: false, overdue: false, dropSpot: undefined, readOnly: false, derogable: false,
-  computedKeys: [], computed: undefined, onOpen: () => undefined, onDragStart: () => undefined, onDragEnd: () => undefined, onKeyDown: () => undefined, onDerogate: () => undefined,
+  item, def, stateLabels: {}, dragging: false, overdue: false, dropSpot: undefined, readOnly: false,
+  computedKeys: [], computed: undefined, onOpen: () => undefined, onDragStart: () => undefined, onDragEnd: () => undefined, onKeyDown: () => undefined,
 };
 const card = (o: Partial<KanbanCardProps> = {}) => renderToStaticMarkup(createElement('ul', null, createElement(KanbanCard, { ...base, ...o })));
 const box = (over: Partial<NonNullable<NonNullable<KanbanCardProps['done']>['box']>> = {}) => ({ busy: false, error: null, onChange: () => undefined, onFocus: () => undefined, onBlur: () => undefined, ...over });

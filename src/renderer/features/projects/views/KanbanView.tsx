@@ -1,8 +1,8 @@
 /**
- * Vue Kanban : colonnes = étapes de la méthode (réglables pour ce projet, D1B) ou colonnes libres. Glisser une carte déclenche la même
- * transition contrôlée que depuis la fiche (conditions, commentaire obligatoire). Les valeurs calculées par un
- * module pour les types de la vue (niveau de risque, document à examiner : écarts EC-09, EC-16) s'affichent sur
- * les cartes.
+ * Vue Kanban : des colonnes libres sur tous les projets, quelle que soit la méthode (D-64, K-LIBRE). Glisser une carte, Alt + flèches
+ * et l'ajout rapide ne font que la ranger (`board.placeCard`, `items.reorder`) : le tableau ne change jamais l'étape d'une carte ni
+ * n'avance le projet (D-66) ; l'étape se change dans la fiche, volet « Statut ». Les valeurs calculées par un module pour les types
+ * de la vue (niveau de risque, document à examiner : écarts EC-09, EC-16) s'affichent sur les cartes.
  */
 import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
 import type { Item } from '../../../../core/contracts/entities';
@@ -19,7 +19,7 @@ import { overdueIds } from '../../../components/overdue';
 import type { ProjectContext } from '../../types';
 import { isCopy } from '../copy-text';
 import { useModuleColumnValues } from './module-columns';
-import { announceEdge, announcePosition, derogationHint, KEYBOARD_HINT, notAllowedLines, notAllowedTitle } from './kanban-messages';
+import { announceEdge, announcePosition, KEYBOARD_HINT } from './kanban-messages';
 import { insertionIndex, verticalScrollStep, type KeyDirection } from './kanban-order';
 import { RANK_OVERFLOW_MESSAGE } from '../../../../core/domain/rank';
 import './kanban-board.css';
@@ -33,8 +33,7 @@ import { KanbanLimitConfirm, KanbanLimitDialog } from './KanbanLimitDialog';
 import { KanbanColumnsPanel } from './KanbanColumnsPanel';
 import { KanbanModeNote } from './KanbanModeNote';
 import { KanbanQuickAdd } from './KanbanQuickAdd';
-import { KanbanReason } from './KanbanReason';
-import { MODE_MIXED, shownName } from './kanban-columns-messages';
+import { MODE_MIXED, columnPosition } from './kanban-columns-messages';
 import { EMPTY_FILTER, applyFilter, hiddenCardCount, isFilterActive, labelIdsByItem, makeFilterEnv, matchesFilter, peopleIn, planFilteredDrop, planFilteredKeyMove, pruneLabelIds, type KanbanFilter } from './kanban-filter';
 import { addedButHidden, labelFilterRemoved, leftTheFilter } from './kanban-filter-messages';
 import { LABELS_LIMITED } from './kanban-labels-messages';
@@ -43,15 +42,15 @@ import { useCardCounts } from './use-card-counts';
 import { useDoneState } from './use-done-state';
 import { useLabelsState } from './use-labels-state';
 import { limitSentenceFor, useLimitGuard } from './use-limit-guard';
-import { buildColumns, useBoardState, type ViewColumn } from './use-board-state';
+import { buildColumns, stepColumnNames, useBoardState, type ViewColumn } from './use-board-state';
 
 /** Colonne du tableau avec les cartes terminées du tableau (elles ne comptent pas dans la limite, D3). */
 type DoneColumn = ViewColumn & { done: ReadonlySet<string> };
 
 export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) {
   const def = ctx.method.definition;
-  // Copie partielle (L5-3b), projet clôturé ou archivé : lecture seule — ni glisser-déposer, ni clavier, ni ajout (aucune
-  // transition possible ; les éléments d'une copie ne portent pas d'état), pas d'appel aux règles des modules.
+  // Copie partielle (L5-3b), projet clôturé ou archivé : lecture seule — ni glisser-déposer, ni clavier, ni ajout, pas d'appel
+  // aux règles des modules.
   const copy = isCopy(ctx.project);
   const readOnly = copy || ctx.project.status !== 'active';
   const toast = useToast();
@@ -82,8 +81,12 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   // Colonne dont la fenêtre « Limite de cartes » est ouverte (clé de la colonne ; rendue ici, au niveau du tableau).
   const [limitFor, setLimitFor] = useState<string | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
-  // Réglage des colonnes : rien à régler dans un tableau libre sans colonne (la fenêtre n'aurait rien à montrer).
-  const arrangeable = board.canArrange && (info.mode === 'fixed' || (board.board?.columns.length ?? 0) > 0);
+  // Réglage des colonnes : rien à régler dans un tableau sans colonne (la fenêtre n'aurait rien à montrer).
+  const arrangeable = board.canArrange && (board.board?.columns.length ?? 0) > 0;
+  // Repli en lecture seule (lecture limitée, copie partielle) : aucune carte ne se déplace, rien ne se range.
+  const moveLocked = readOnly || board.fallback;
+  // « Commencer avec les étapes de la méthode » vient de créer les colonnes : le focus passe à la première, quand elle apparaît.
+  const startFocus = useRef(false);
   useEffect(() => {
     if (!arrangeable) setPanelOpen(false);
   }, [arrangeable]);
@@ -102,10 +105,6 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     setFilterState({ viewKey: view.key, filter });
     setLive(labelFilterRemoved(removedLabelIds.map((id) => labelNames.current.get(id)).filter((n): n is string => !!n)));
   }, [removedKey]);
-  // Fenêtre de commentaire obligatoire ou de justification d'une dérogation : la place du dépôt (rang) y est retenue.
-  const [reason, setReason] = useState<{ kind: 'comment' | 'derogation'; item: Item; to: string; stepLabel: string; target: string; rank: string | null; announce: string | null; limitNote?: string } | null>(null);
-  // Carte dont le passage vient d'être refusé par une condition dérogeable : elle porte un bouton « Déroger… ».
-  const [refused, setRefused] = useState<{ item: Item; to: string; target: string; rank: string | null; announce: string | null } | null>(null);
   const boardRef = useRef<HTMLDivElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const pendingFocus = useRef<{ id: string; until: number } | null>(null);
@@ -155,6 +154,15 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     if (button && document.activeElement !== button) button.focus();
   });
 
+  // Les colonnes créées par une invite : le focus passe à la première (le bouton de l'invite a disparu avec elle).
+  useEffect(() => {
+    if (!startFocus.current) return;
+    const first = board.board?.columns[0];
+    if (!first) return;
+    startFocus.current = false;
+    document.getElementById(`kanban-quick-${first.id}-open`)?.focus();
+  });
+
   // La case d'une carte retirée du tableau pendant qu'elle avait le focus : le focus ne se perd pas, une phrase le dit.
   useEffect(() => {
     const f = doneFocus.current;
@@ -169,20 +177,15 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
 
   if (info.mode === 'mixed') return <p className="muted">{MODE_MIXED}</p>;
   if (!board.ready) return null;
-  const free = info.mode === 'free';
   const items = ctx.items.filter((i) => view.typeKeys.includes(i.typeKey));
   // Case « Terminé » : seules comptent les marques des cartes réellement affichées dans CE tableau (type sans étapes).
   const doneIds: ReadonlySet<string> = done.limited ? new Set<string>() : markedOnBoard(done.rows, items.filter((i) => cardHasDoneBox(def, i.typeKey)).map((i) => i.id));
   const built = buildColumns({ mode: info.mode, workflow, items, board: board.board, limited: board.limited });
-  const { hidden, states, stateLabels } = built;
+  const { stateLabels } = built;
   // Les cartes terminées ne comptent pas dans la limite de cartes d'une colonne : chaque colonne porte l'ensemble.
   const columns: DoneColumn[] = built.columns.map((c) => ({ ...c, done: doneIds }));
   const countedIn = (col: DoneColumn) => countedCards(col.cards.map((c) => c.id), doneIds);
   const doneIn = (col: DoneColumn) => col.cards.filter((c) => doneIds.has(c.id)).length;
-  // Nom d'une étape dans les phrases du tableau : le nom affiché ; renommée, suivi de l'étape de la méthode (les raisons de
-  // refus qui viennent de la méthode gardent ses mots).
-  const labelOf = (key: string | null) => (key !== null ? states[key]?.label : undefined) ?? workflow?.states.find((s) => s.key === key)?.label ?? key ?? '';
-  const shownOf = (key: string | null) => (key !== null && states[key]?.renamed ? shownName(states[key]!) : null);
   // Retard : règle du noyau (R1).
   const late = overdueIds(def, ctx.items);
   const toggleDone = async (item: Item, next: boolean) => {
@@ -221,8 +224,6 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
               }
             : null,
         };
-  // « Déroger… » suit l'état réel : plus proposé quand la carte est déjà passée à l'étape visée (par la fiche, par un autre poste).
-  const refusedNow = refused && ctx.items.find((i) => i.id === refused.item.id)?.state !== refused.to ? refused : null;
   // Filtre : cartes affichées par colonne ; le rang, le clavier et les annonces comptent sur elles (`kanban-filter.ts`).
   const filterEnv = { ...makeFilterEnv({ def, items: ctx.items, assignments: labels.state?.assignments ?? [], late, today: toIsoDate(new Date()) }), doneIds };
   const boxCards = items.filter((i) => cardHasDoneBox(def, i.typeKey)).length;
@@ -254,79 +255,6 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     leftNote.current = null;
   };
 
-  /**
-   * Passe la carte dans une autre colonne, à la position `rank` si elle est donnée. Rend `true` si la carte a bougé. Les règles
-   * de la méthode sont celles du noyau (conditions, commentaire obligatoire, dérogation) : l'écran les explique, ne les contourne pas.
-   */
-  const move = async (
-    shown: Item,
-    to: string,
-    opts: { comment?: string; derogation?: string; rank?: string | null; announce?: string | null; limitOk?: boolean } = {},
-  ): Promise<boolean> => {
-    // La carte telle qu'elle est maintenant (une fenêtre restée ouverte ne doit pas écrire sur une révision périmée).
-    const item = ctx.items.find((i) => i.id === shown.id) ?? shown;
-    if (readOnly) return false;
-    if (item.state === to) {
-      // Fenêtre de commentaire ou de justification restée ouverte alors que la carte est déjà à l'étape visée (par la fiche, par
-      // un autre poste) : elle se ferme, avec une phrase, au lieu de rester ouverte sans rien faire.
-      if (reason?.item.id === item.id) {
-        setReason(null);
-        toast.info(`${item.ref} est déjà à l’étape « ${labelOf(to)} » : rien à enregistrer.`);
-      }
-      return false;
-    }
-    if (opts.derogation === undefined) setRefused(null);
-    try {
-      const options = await call('items.availableTransitions', { id: item.id });
-      const option = options.find((o) => o.to === to);
-      const target = labelOf(to);
-      const rank = opts.rank ?? null;
-      const announce = opts.announce ?? null;
-      if (!option) {
-        toast.error(notAllowedTitle(), notAllowedLines(item.ref, labelOf(item.state), target, options.filter((o) => o.to !== item.state).map((o) => labelOf(o.to)), { from: shownOf(item.state), to: shownOf(to) }));
-        return false;
-      }
-      const derogating = opts.derogation !== undefined;
-      if (!option.allowed && !(derogating && option.derogable)) {
-        toast.error(`${item.ref} ne peut pas passer à ${shownOf(to) ?? `« ${target} »`}`, option.derogable ? [...option.reasons, derogationHint()] : option.reasons);
-        if (option.derogable) setRefused({ item, to, target, rank, announce });
-        return false;
-      }
-      // Colonne d'arrivée déjà à sa limite : la phrase s'ajoute à la fenêtre de commentaire (une seule fenêtre) ; sinon une
-      // confirmation précède l'écriture. Un passage que la méthode refuse n'arrive jamais ici : le refus est dit sans parler de la limite.
-      const limitAsk = opts.limitOk ? null : limitAskFor(columns.find((c) => c.key === to), item);
-      if (option.commentRequired && opts.comment === undefined && !derogating) {
-        setReason({ kind: 'comment', item, to, stepLabel: option.label, target, rank, announce, ...(limitAsk ? { limitNote: limitAsk } : {}) });
-        return false;
-      }
-      if (limitAsk && !(await guard.ask(limitAsk))) return false;
-      await call('items.transition', {
-        id: item.id,
-        rev: item.rev,
-        to,
-        ...(opts.comment ? { comment: opts.comment } : {}),
-        ...(derogating ? { derogation: { reason: opts.derogation! } } : {}),
-        ...(rank ? { rank } : {}),
-      });
-      toast.success(`${item.ref} → ${target}`);
-      // Le déplacement peut faire sortir la carte du filtre (« En retard » : une carte terminée n'est plus en retard) : l'annonce
-      // le dit au lieu d'une position dans la colonne d'arrivée, et le focus va au bouton « Filtrer » (la carte n'est plus là).
-      const stays = !filtering || matchesFilter(item, filter, { ...filterEnv, late: overdueIds(def, ctx.items.map((i) => (i.id === item.id ? { ...i, state: to } : i))) });
-      say(stays ? announce : leftTheFilter(item.ref), limitNote(columns.find((c) => c.key === to), item.id));
-      if (!stays) {
-        pendingFocus.current = null;
-        if (byKeyboard.current) wrapRef.current?.querySelector<HTMLElement>('.kanban-filter-open')?.focus();
-      } else if (byKeyboard.current) pendingFocus.current = { id: item.id, until: Date.now() + 2500 };
-      setReason(null);
-      setRefused(null);
-      return true;
-    } catch (e) {
-      const err = toApiError(e);
-      toast.error(err.message, err.reasons);
-      return false;
-    }
-  };
-
   /** Change la place d'une carte dans sa colonne. */
   const reorder = async (item: Item, rank: string, announce: string): Promise<boolean> => {
     try {
@@ -341,11 +269,12 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   };
 
   /**
-   * Tableau libre : range la carte dans une colonne, à la position `rank` si elle est donnée. Aucune étape n'est écrite
-   * (`board.placeCard` ne passe jamais par les règles d'étape). Rend `true` si la carte a bougé.
+   * Range la carte dans une colonne, à la position `rank` si elle est donnée. Aucune étape n'est écrite (`board.placeCard` ne
+   * passe jamais par les règles d'étape, D-66) : la carte garde son étape, le tableau de bord et les rappels ne bougent pas.
+   * Rend `true` si la carte a bougé.
    */
   const place = async (item: Item, to: DoneColumn, rank: string | null, announce: string): Promise<boolean> => {
-    if (readOnly || to.provisional) return false;
+    if (moveLocked || to.provisional) return false;
     try {
       const limitAsk = limitAskFor(to, item);
       if (limitAsk && !(await guard.ask(limitAsk))) return false;
@@ -384,7 +313,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     setDrop(null);
     pointerY.current = null;
     byKeyboard.current = false;
-    if (readOnly) return;
+    if (moveLocked) return;
     const id = e.dataTransfer.getData('text/plain') || dragging;
     const item = items.find((i) => i.id === id);
     setDragging(null);
@@ -394,13 +323,9 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
       const plan = planFilteredDrop(column.cards, column.shown, item, indexAt(e.currentTarget, e.clientY));
       if (plan.noop) return;
       const announce = announcePosition(item.ref, plan.position, plan.total, column.label);
-      if (free) {
-        if (column.cards.some((c) => c.id === item.id)) {
-          if (plan.rank) void reorder(item, plan.rank, announce);
-        } else void place(item, column, plan.rank, announce);
-      } else if (item.state !== null && column.stateKeys?.includes(item.state)) {
+      if (column.cards.some((c) => c.id === item.id)) {
         if (plan.rank) void reorder(item, plan.rank, announce);
-      } else void move(item, state, { rank: plan.rank, announce });
+      } else void place(item, column, plan.rank, announce);
     } catch (err) {
       failure(err);
     }
@@ -408,7 +333,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
 
   /** Alt + flèches : haut / bas = une place dans la colonne ; gauche / droite = colonne voisine, en bas. */
   const onCardKey = (e: KeyboardEvent<HTMLElement>, item: Item) => {
-    if (readOnly || !e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    if (moveLocked || !e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
     const direction: KeyDirection | undefined = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }[e.key] as KeyDirection | undefined;
     if (!direction) return;
     e.preventDefault();
@@ -431,7 +356,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
       else {
         const target = columns.find((c) => c.key === plan.to)!;
         const announce = announcePosition(item.ref, plan.position, plan.total, target.label);
-        void (free ? place(item, target, plan.rank, announce) : move(item, plan.to, { rank: plan.rank, announce })).then(release);
+        void place(item, target, plan.rank, announce).then(release);
       }
     } catch (err) {
       failure(err);
@@ -454,15 +379,15 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
 
   return (
     <div className="kanban-wrap" ref={wrapRef}>
-      <KanbanModeNote mode={info.mode} methodName={ctx.method.definition.name} limited={board.limited} hidden={hidden} canArrange={arrangeable} onOpenColumns={() => setPanelOpen(true)} />
+      <KanbanModeNote steps={workflow !== null} methodName={ctx.method.definition.name} limited={board.fallback} canArrange={arrangeable} onOpenColumns={() => setPanelOpen(true)} />
       <KanbanFilterBar filter={filter} onChange={setFilter} labels={labels.limited ? null : (labels.state?.labels ?? null)} people={peopleIn(items, filterEnv.personOf)} hidden={hiddenCards} doneInfo={boxCards > 0 && !done.limited ? { done: doneIds.size, total: boxCards } : null} />
       {labels.limited && (
         <p className="kanban-labels-limited small muted" data-testid="kanban-labels-limited">
           {LABELS_LIMITED}
         </p>
       )}
-      <div className="view kanban" data-view={view.key} data-board-mode={info.mode} ref={boardRef} onDragOver={autoScroll}>
-        {shownColumns.map((col) => {
+      <div className="view kanban" data-view={view.key} data-board-mode="free" ref={boardRef} onDragOver={autoScroll}>
+        {shownColumns.map((col, index) => {
           const lineAt = drop && drop.state === col.key && dragging ? drop.index : null;
           const others = col.shown.filter((c) => c.id !== dragging);
           let seen = 0;
@@ -471,7 +396,8 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
               key={col.key}
               className={`kanban-col ${over === col.key ? 'drop-target' : ''}${col.category ? ` cat-${col.category}` : ''}`}
               aria-label={`Colonne ${col.label}`}
-              {...(free ? { 'data-column-id': col.key, 'data-board-mode': 'free' } : { 'data-state': col.key })}
+              aria-describedby={`kanban-position-${col.key}`}
+              data-column-id={col.key}
               onDragOver={(e) => onDragOverColumn(e, col.key)}
               onDragLeave={(e) => {
                 if (e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget)) return;
@@ -480,6 +406,9 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
               }}
               onDrop={(e) => onDrop(e, col.key)}
             >
+              <span id={`kanban-position-${col.key}`} className="sr-only">
+                {columnPosition(index + 1, shownColumns.length)}
+              </span>
               <KanbanColumnHeader
                 label={col.label}
                 count={col.shown.length}
@@ -499,13 +428,11 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
                       key={i.id}
                       item={i}
                       def={def}
-                      column={col}
                       stateLabels={stateLabels}
                       dragging={dragging === i.id}
                       overdue={late.has(i.id)}
                       dropSpot={dropSpot}
-                      readOnly={readOnly}
-                      derogable={refusedNow?.item.id === i.id}
+                      readOnly={moveLocked}
                       computedKeys={computedDefs.map((c) => c.key)}
                       computed={computed.data}
                       onOpen={() => ctx.openItem(i.id)}
@@ -526,11 +453,6 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
                       onLabels={labels.canAttach || labels.canCreate || labels.canManage ? () => setLabelsFor(i) : undefined}
                       counts={cardCounts.of(i.id)}
                       done={doneFor(i)}
-                      onDerogate={() => {
-                        if (!refusedNow) return;
-                        const limitNote = limitAskFor(columns.find((c) => c.key === refusedNow.to), refusedNow.item);
-                        setReason({ kind: 'derogation', item: refusedNow.item, to: refusedNow.to, stepLabel: '', target: refusedNow.target, rank: refusedNow.rank, announce: refusedNow.announce, ...(limitNote ? { limitNote } : {}) });
-                      }}
                     />
                   );
                 })}
@@ -540,12 +462,8 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
                 view={view}
                 state={col.key}
                 stateLabel={col.label}
-                stateShown={free ? null : shownOf(col.key)}
-                initial={workflow ? workflow.initial : col.key}
-                initialLabel={workflow ? labelOf(workflow.initial) : col.label}
-                initialShown={workflow ? shownOf(workflow.initial) : null}
-                {...(free && !col.provisional ? { place: { columnId: col.key, first: col.key === columns[0]!.key } } : {})}
-                readOnly={readOnly}
+                {...(!board.fallback && !col.provisional ? { place: { columnId: col.key, first: col.key === columns[0]!.key } } : {})}
+                readOnly={readOnly || (board.fallback && index > 0)}
                 {...(col.limit !== undefined && addWouldExceed(countedIn(col), col.limit, false)
                   ? { confirmBefore: (title: string) => guard.ask(limitSentenceFor(col, { ref: `la carte « ${title} »` })!) }
                   : {})}
@@ -557,16 +475,20 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
             </section>
           );
         })}
-        {free && board.canArrange && (
-          <KanbanAddColumn projectId={ctx.project.id} viewKey={view.key} columns={board.board?.columns ?? []} provisional={columns[0]?.provisional === true} />
+        {board.canArrange && (
+          <KanbanAddColumn
+            projectId={ctx.project.id}
+            viewKey={view.key}
+            columns={board.board?.columns ?? []}
+            provisional={columns[0]?.provisional === true}
+            stepNames={stepColumnNames(workflow)}
+            onStarted={() => (startFocus.current = true)}
+          />
         )}
         {panelOpen && arrangeable && (
           <KanbanColumnsPanel
-            mode={info.mode}
             projectId={ctx.project.id}
             viewKey={view.key}
-            workflow={workflow}
-            settings={board.board?.display ?? []}
             columns={board.board?.columns ?? []}
             placements={board.board?.placements ?? []}
             items={items}
@@ -581,6 +503,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
             label={columns.find((c) => c.key === limitFor)!.label}
             current={columns.find((c) => c.key === limitFor)!.limit ?? null}
             cards={countedIn(columns.find((c) => c.key === limitFor)!)}
+            notCounted={doneIn(columns.find((c) => c.key === limitFor)!)}
             onClose={() => setLimitFor(null)}
             onState={() => board.reload()}
           />
@@ -602,26 +525,8 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
           />
         )}
         {guard.pending !== null && <KanbanLimitConfirm sentence={guard.pending} onConfirm={() => guard.answer(true)} onCancel={() => guard.answer(false)} />}
-        {reason && (
-          <KanbanReason
-            kind={reason.kind}
-            cardRef={reason.item.ref}
-            stepLabel={reason.stepLabel}
-            target={reason.target}
-            limitNote={reason.limitNote}
-            onCancel={() => setReason(null)}
-            onConfirm={(text) =>
-              void move(reason.item, reason.to, {
-                rank: reason.rank,
-                announce: reason.announce,
-                limitOk: true,
-                ...(reason.kind === 'derogation' ? { derogation: text } : { comment: text }),
-              })
-            }
-          />
-        )}
       </div>
-      {!readOnly && <p className="kanban-hint small muted">{KEYBOARD_HINT}</p>}
+      {!moveLocked && <p className="kanban-hint small muted">{KEYBOARD_HINT}</p>}
       <p className="sr-only" role="status" aria-live="polite" data-testid="kanban-live">
         {live}
       </p>

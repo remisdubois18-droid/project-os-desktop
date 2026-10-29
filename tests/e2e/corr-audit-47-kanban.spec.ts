@@ -154,47 +154,38 @@ async function publishRefusMethod(page: Page): Promise<void> {
   await api(page, 'methods.publish', { key: draft.key, version: draft.version });
 }
 
-test('« Déroger… » : suit l’état réel de la carte, et une confirmation qui ne peut plus rien faire ferme la fenêtre en le disant', async () => {
+test('plus de « Déroger… » au tableau : déposer une carte vers une étape que la méthode refuse la range sans rien refuser ni écrire ; la fiche garde les règles (K-LIBRE, D-66)', async () => {
   test.setTimeout(180_000);
   const s = sandbox();
   const { app, page, projectId } = await setup(s, 'Projet refus', /Méthode d’essai refus/, publishRefusMethod);
   const make = (title: string) => api<{ id: string; ref: string }>(page, 'items.create', { projectId, typeKey: 'action', title });
   const put = async (id: string, to: string) => api(page, 'items.transition', { id, rev: (await api<{ rev: number }>(page, 'items.get', { id })).rev, to });
-  const fill = async (id: string) => api(page, 'items.update', { id, rev: (await api<{ rev: number }>(page, 'items.get', { id })).rev, fields: { responsable: 'Alex' } });
   const a1 = await make('Une');
-  const a2 = await make('Deux');
   await put(a1.id, 'en_cours');
-  await put(a2.id, 'en_cours');
   await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
-  await expect(page.locator('.kanban-card')).toHaveCount(2);
-  const toasts = page.getByRole('alert');
-  const derogate = (ref: string) => page.locator(`.kanban-card[data-item-ref="${ref}"]`).getByRole('button', { name: 'Déroger…' });
+  await expect(page.locator('.kanban-card')).toHaveCount(1);
+  const before = await api<{ state: string; rev: number }>(page, 'items.get', { id: a1.id });
 
-  // 1. Refus dérogeable ; la carte passe ensuite à l'étape visée par un autre chemin (la fiche) : plus de « Déroger… ».
+  // 1. « Terminer » exige un responsable (condition dérogeable) : le tableau ne le demande pas, il range la carte.
   await dragCardToPosition(page, 'A-1', { name: 'Terminée', bottom: true });
-  await expect(derogate('A-1')).toBeVisible();
-  await toasts.filter({ hasText: 'A-1 ne peut pas passer à « Terminée »' }).getByRole('button', { name: 'Fermer la notification' }).click();
-  await fill(a1.id);
-  await put(a1.id, 'terminee');
   await expect(page.locator('.kanban-col[aria-label="Colonne Terminée"] .kanban-card[data-item-ref="A-1"]')).toBeVisible();
-  await expect(derogate('A-1')).toHaveCount(0);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Déroger…' })).toHaveCount(0);
+  await expect(page.locator('.kanban-derogate')).toHaveCount(0);
+  expect(await api(page, 'items.get', { id: a1.id })).toMatchObject({ state: before.state, rev: before.rev });
+  expect((await api<{ action: string }[]>(page, 'history.list', { entityId: a1.id })).filter((e) => e.action.includes('transition'))).toHaveLength(1); // le seul passage est celui fait par l'API avant
 
-  // 2. Fenêtre de justification ouverte, la carte arrive à l'étape par la fiche : « Confirmer » ferme la fenêtre avec une phrase.
-  await dragCardToPosition(page, 'A-2', { name: 'Terminée', bottom: true });
-  await expect(derogate('A-2')).toBeVisible();
-  await derogate('A-2').click();
+  // 2. Les règles de la méthode restent celles de la fiche : « Terminer » y est refusé sans responsable, et « Déroger… » y est proposé.
+  await page.locator('.kanban-card[data-item-ref="A-1"] .kanban-card-open').click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByLabel(/Justification de la dérogation/).fill('Validé en comité');
-  await fill(a2.id);
-  await put(a2.id, 'terminee');
-  await expect(page.locator('.kanban-col[aria-label="Colonne Terminée"] .kanban-card[data-item-ref="A-2"]')).toBeVisible();
-  await dialog.getByRole('button', { name: 'Confirmer' }).click();
+  await expect(dialog.getByRole('button', { name: 'Terminer', exact: true })).toBeDisabled();
+  await expect(dialog.getByRole('button', { name: 'Déroger…' })).toBeVisible();
+  await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
-  await expect(page.locator('.kanban-toasts, [role="status"], [role="alert"]').filter({ hasText: 'A-2 est déjà à l’étape « Terminée »' }).first()).toBeVisible();
   await app.close();
 });
 
-test('filtre « En retard » : une carte qui en sort par un déplacement est annoncée, le focus va au bouton « Filtrer »', async () => {
+test('filtre « En retard » : déplacer une carte au clavier ne la fait pas sortir du filtre (son étape ne change pas) ; elle en sort quand son étape change par la fiche', async () => {
   test.setTimeout(180_000);
   const s = sandbox();
   const { app, page, projectId } = await setup(s, 'Projet retard', /Méthode simple/);
@@ -210,18 +201,25 @@ test('filtre « En retard » : une carte qui en sort par un déplacement est ann
   await expect(dlg).toBeHidden();
   await expect.poll(() => shown(page)).toEqual(['A-1']);
 
-  // Au clavier : Alt + → jusqu'à « Terminée » ; la carte sort du filtre.
+  // Au clavier : Alt + → jusqu'à « Terminée » ; la carte est rangée de colonne en colonne, son étape et son retard ne changent pas : elle reste dans le filtre.
   const open = page.locator('.kanban-card[data-item-ref="A-1"] .kanban-card-open');
   await tabUntilFocused(page, open);
   for (const column of ['en_cours', 'bloquee', 'terminee']) {
     await page.keyboard.press('Alt+ArrowRight');
-    if (column !== 'terminee') await expect(page.locator(`.kanban-col[aria-label="Colonne ${START_COLUMN[column] ?? column}"] .kanban-card[data-item-ref="A-1"]`)).toBeVisible();
+    await expect(page.locator(`.kanban-col[aria-label="Colonne ${START_COLUMN[column] ?? column}"] .kanban-card[data-item-ref="A-1"]`)).toBeVisible();
+    await expect(open).toBeFocused();
   }
-  await expect.poll(() => shown(page)).toEqual([]);
-  await expect(live(page)).toHaveText(/A-1 n’est plus affichée : elle ne correspond plus au filtre\./);
-  await expect(live(page)).not.toContainText('position');
-  await expect(page.getByTestId('kanban-filter-open')).toBeFocused();
+  await expect.poll(() => shown(page)).toEqual(['A-1']);
+  await expect(live(page)).toHaveText(/A-1 est maintenant en position 1 sur 1 dans « Terminée »\./);
+  await expect(live(page)).not.toContainText('plus affichée');
+  await expect(page.locator('.kanban-card[data-item-ref="A-1"] [data-testid="kanban-card-step"]')).toHaveText('Étape « À faire »');
   await shot(page, 'corr-audit-47-sortie-du-filtre');
+
+  // L'étape change par la fiche : la carte n'est plus en retard (terminée), elle sort du filtre.
+  const items = await api<{ id: string; ref: string; rev: number }[]>(page, 'items.list', { projectId });
+  const a1 = items.find((i) => i.ref === 'A-1')!;
+  for (const to of ['en_cours', 'bloquee', 'terminee']) await api(page, 'items.transition', { id: a1.id, rev: (await api<{ rev: number }>(page, 'items.get', { id: a1.id })).rev, to });
+  await expect.poll(() => shown(page)).toEqual([]);
 
   await app.close();
 });
