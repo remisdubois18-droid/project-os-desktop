@@ -9,7 +9,8 @@ import type { Item } from '../../../../core/contracts/entities';
 import type { LabelState } from '../../../../core/contracts/api/labels';
 import type { ViewDef } from '../../../../core/contracts/method';
 import { boardMode } from '../../../../core/domain/board';
-import { addWouldExceed, limitAnnouncement, reachedByAdding } from '../../../../core/domain/board-limits';
+import { cardHasDoneBox, countedCards, doneAnnouncement, markedOnBoard } from '../../../../core/domain/board-done';
+import { addWouldExceed, limitAnnouncement, limitState, reachedByAdding } from '../../../../core/domain/board-limits';
 import { toIsoDate } from '../../../../core/domain/dates';
 import { moduleColumnsFor } from '../../../../core/domain/view-columns';
 import { call, toApiError } from '../../../api/client';
@@ -37,10 +38,15 @@ import { MODE_MIXED, shownName } from './kanban-columns-messages';
 import { EMPTY_FILTER, applyFilter, hiddenCardCount, isFilterActive, labelIdsByItem, makeFilterEnv, matchesFilter, peopleIn, planFilteredDrop, planFilteredKeyMove, pruneLabelIds, type KanbanFilter } from './kanban-filter';
 import { addedButHidden, labelFilterRemoved, leftTheFilter } from './kanban-filter-messages';
 import { LABELS_LIMITED } from './kanban-labels-messages';
+import { doneCardGone } from './kanban-done-messages';
 import { useCardCounts } from './use-card-counts';
+import { useDoneState } from './use-done-state';
 import { useLabelsState } from './use-labels-state';
 import { limitSentenceFor, useLimitGuard } from './use-limit-guard';
 import { buildColumns, useBoardState, type ViewColumn } from './use-board-state';
+
+/** Colonne du tableau avec les cartes terminées du tableau (elles ne comptent pas dans la limite, D3). */
+type DoneColumn = ViewColumn & { done: ReadonlySet<string> };
 
 export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) {
   const def = ctx.method.definition;
@@ -54,6 +60,10 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const board = useBoardState(ctx, view.key, info.mode, readOnly);
   const labels = useLabelsState(ctx, readOnly);
   const cardCounts = useCardCounts(ctx);
+  // Case « Terminé » (D3) : un simple repère du tableau, que rien du projet ne lit (D-66).
+  const done = useDoneState({ projectId: ctx.project.id, readOnly, copy });
+  // Carte dont la case a le focus : si la carte disparaît du tableau (retirée par un autre poste), le focus va au bouton « Filtrer ».
+  const doneFocus = useRef<{ id: string; ref: string } | null>(null);
   // Confirmation avant d'ajouter une carte à une colonne déjà à sa limite : une seule fenêtre à la fois, jamais un refus.
   const guard = useLimitGuard();
   // Carte dont la fenêtre « Étiquettes » est ouverte (rendue ici, au niveau du tableau).
@@ -81,6 +91,11 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const [over, setOver] = useState<string | null>(null);
   const [drop, setDrop] = useState<{ state: string; index: number } | null>(null);
   const [live, setLive] = useState('');
+  // D3 : le composant est réutilisé d'un tableau à l'autre du même projet ; l'annonce et la carte à case focalisée du premier ne restent pas dans le second.
+  useEffect(() => {
+    setLive('');
+    doneFocus.current = null;
+  }, [view.key]);
   const removedKey = removedLabelIds.join(',');
   useEffect(() => {
     if (removedLabelIds.length === 0) return;
@@ -140,29 +155,87 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     if (button && document.activeElement !== button) button.focus();
   });
 
+  // La case d'une carte retirée du tableau pendant qu'elle avait le focus : le focus ne se perd pas, une phrase le dit.
+  useEffect(() => {
+    const f = doneFocus.current;
+    if (!f || !boardRef.current) return;
+    if (boardRef.current.querySelector(`.kanban-card[data-item-id="${f.id}"]`)) return;
+    const active = document.activeElement;
+    if (active && active !== document.body) return;
+    doneFocus.current = null;
+    wrapRef.current?.querySelector<HTMLElement>('.kanban-filter-open')?.focus();
+    setLive(doneCardGone(f.ref));
+  });
+
   if (info.mode === 'mixed') return <p className="muted">{MODE_MIXED}</p>;
   if (!board.ready) return null;
   const free = info.mode === 'free';
   const items = ctx.items.filter((i) => view.typeKeys.includes(i.typeKey));
-  const { columns, hidden, states, stateLabels } = buildColumns({ mode: info.mode, workflow, items, board: board.board, limited: board.limited });
+  // Case « Terminé » : seules comptent les marques des cartes réellement affichées dans CE tableau (type sans étapes).
+  const doneIds: ReadonlySet<string> = done.limited ? new Set<string>() : markedOnBoard(done.rows, items.filter((i) => cardHasDoneBox(def, i.typeKey)).map((i) => i.id));
+  const built = buildColumns({ mode: info.mode, workflow, items, board: board.board, limited: board.limited });
+  const { hidden, states, stateLabels } = built;
+  // Les cartes terminées ne comptent pas dans la limite de cartes d'une colonne : chaque colonne porte l'ensemble.
+  const columns: DoneColumn[] = built.columns.map((c) => ({ ...c, done: doneIds }));
+  const countedIn = (col: DoneColumn) => countedCards(col.cards.map((c) => c.id), doneIds);
+  const doneIn = (col: DoneColumn) => col.cards.filter((c) => doneIds.has(c.id)).length;
   // Nom d'une étape dans les phrases du tableau : le nom affiché ; renommée, suivi de l'étape de la méthode (les raisons de
   // refus qui viennent de la méthode gardent ses mots).
   const labelOf = (key: string | null) => (key !== null ? states[key]?.label : undefined) ?? workflow?.states.find((s) => s.key === key)?.label ?? key ?? '';
   const shownOf = (key: string | null) => (key !== null && states[key]?.renamed ? shownName(states[key]!) : null);
   // Retard : règle du noyau (R1).
   const late = overdueIds(def, ctx.items);
+  const toggleDone = async (item: Item, next: boolean) => {
+    // Cocher pendant que « Masquer les cartes terminées » est actif fait disparaître la carte : une phrase le dit et le focus va au
+    // bouton « Filtrer » (la case n'est plus là pour le garder).
+    const leaves = next && filter.hideDone === true;
+    const col = columns.find((c) => c.cards.some((x) => x.id === item.id));
+    const counted = col ? countedIn(col) : 0;
+    if (leaves) doneFocus.current = null;
+    const r = await done.set(item, next);
+    if (!r) return;
+    if (!r.ok) {
+      setLive(r.message);
+      return;
+    }
+    // Décocher peut faire atteindre ou dépasser la limite de la colonne : l'annonce le dit, jamais un refus.
+    const reached = !r.done && col?.limit !== undefined && ['reached', 'exceeded'].includes(limitState(counted + 1, col.limit)) ? limitAnnouncement(col.label, counted + 1, col.limit) : null;
+    say([doneAnnouncement(item.ref, r.done), r.done && leaves ? leftTheFilter(item.ref) : null].filter(Boolean).join(' '), reached);
+    if (r.done && leaves) wrapRef.current?.querySelector<HTMLElement>('.kanban-filter-open')?.focus();
+  };
+  const doneFor = (i: Item) =>
+    done.limited || !cardHasDoneBox(def, i.typeKey)
+      ? undefined
+      : {
+          isDone: doneIds.has(i.id),
+          doneAt: done.rows.find((r) => r.itemId === i.id)?.doneAt ?? null,
+          box: done.canSet
+            ? {
+                busy: done.busy(i.id),
+                error: done.errorOf(i.id),
+                onChange: (next: boolean) => void toggleDone(i, next),
+                onFocus: () => (doneFocus.current = { id: i.id, ref: i.ref }),
+                onBlur: (toOther: boolean) => {
+                  if (toOther && doneFocus.current?.id === i.id) doneFocus.current = null;
+                },
+              }
+            : null,
+        };
   // « Déroger… » suit l'état réel : plus proposé quand la carte est déjà passée à l'étape visée (par la fiche, par un autre poste).
   const refusedNow = refused && ctx.items.find((i) => i.id === refused.item.id)?.state !== refused.to ? refused : null;
   // Filtre : cartes affichées par colonne ; le rang, le clavier et les annonces comptent sur elles (`kanban-filter.ts`).
-  const filterEnv = makeFilterEnv({ def, items: ctx.items, assignments: labels.state?.assignments ?? [], late, today: toIsoDate(new Date()) });
+  const filterEnv = { ...makeFilterEnv({ def, items: ctx.items, assignments: labels.state?.assignments ?? [], late, today: toIsoDate(new Date()) }), doneIds };
+  const boxCards = items.filter((i) => cardHasDoneBox(def, i.typeKey)).length;
   const filtering = isFilterActive(filter);
   const shownColumns = columns.map((c) => ({ ...c, shown: filtering ? applyFilter(c.cards, filter, filterEnv) : c.cards }));
   const hiddenCards = hiddenCardCount(columns, filter, filterEnv);
   // Limite de cartes : un geste qui fait atteindre ou dépasser la limite de la colonne d'arrivée l'annonce (jamais un refus).
-  const limitNote = (to: ViewColumn | undefined, itemId: string): string | null => {
-    if (!to || to.limit === undefined) return null;
-    return reachedByAdding(to.cards.length, to.limit, to.cards.some((c) => c.id === itemId)) ? limitAnnouncement(to.label, to.cards.length + 1, to.limit) : null;
+  const limitNote = (to: DoneColumn | undefined, itemId: string): string | null => {
+    if (!to || to.limit === undefined || doneIds.has(itemId)) return null;
+    return reachedByAdding(countedIn(to), to.limit, to.cards.some((c) => c.id === itemId)) ? limitAnnouncement(to.label, countedIn(to) + 1, to.limit) : null;
   };
+  // Une carte terminée ne demande jamais de confirmation de limite (elle ne compte pas).
+  const limitAskFor = (col: DoneColumn | undefined, item: { id: string; ref: string }) => limitSentenceFor(col, { id: item.id, ref: item.ref, done: doneIds.has(item.id) });
   const say = (announce: string | null, note: string | null) => {
     const text = [announce, note].filter(Boolean).join(' ');
     if (text) setLive(text);
@@ -221,7 +294,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
       }
       // Colonne d'arrivée déjà à sa limite : la phrase s'ajoute à la fenêtre de commentaire (une seule fenêtre) ; sinon une
       // confirmation précède l'écriture. Un passage que la méthode refuse n'arrive jamais ici : le refus est dit sans parler de la limite.
-      const limitAsk = opts.limitOk ? null : limitSentenceFor(columns.find((c) => c.key === to), item);
+      const limitAsk = opts.limitOk ? null : limitAskFor(columns.find((c) => c.key === to), item);
       if (option.commentRequired && opts.comment === undefined && !derogating) {
         setReason({ kind: 'comment', item, to, stepLabel: option.label, target, rank, announce, ...(limitAsk ? { limitNote: limitAsk } : {}) });
         return false;
@@ -271,10 +344,10 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
    * Tableau libre : range la carte dans une colonne, à la position `rank` si elle est donnée. Aucune étape n'est écrite
    * (`board.placeCard` ne passe jamais par les règles d'étape). Rend `true` si la carte a bougé.
    */
-  const place = async (item: Item, to: ViewColumn, rank: string | null, announce: string): Promise<boolean> => {
+  const place = async (item: Item, to: DoneColumn, rank: string | null, announce: string): Promise<boolean> => {
     if (readOnly || to.provisional) return false;
     try {
-      const limitAsk = limitSentenceFor(to, item);
+      const limitAsk = limitAskFor(to, item);
       if (limitAsk && !(await guard.ask(limitAsk))) return false;
       await call('board.placeCard', { itemId: item.id, viewKey: view.key, columnId: to.key, ...(rank ? { rank } : {}) });
       toast.success(`${item.ref} → ${to.label}`);
@@ -382,7 +455,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   return (
     <div className="kanban-wrap" ref={wrapRef}>
       <KanbanModeNote mode={info.mode} methodName={ctx.method.definition.name} limited={board.limited} hidden={hidden} canArrange={arrangeable} onOpenColumns={() => setPanelOpen(true)} />
-      <KanbanFilterBar filter={filter} onChange={setFilter} labels={labels.limited ? null : (labels.state?.labels ?? null)} people={peopleIn(items, filterEnv.personOf)} hidden={hiddenCards} />
+      <KanbanFilterBar filter={filter} onChange={setFilter} labels={labels.limited ? null : (labels.state?.labels ?? null)} people={peopleIn(items, filterEnv.personOf)} hidden={hiddenCards} doneInfo={boxCards > 0 && !done.limited ? { done: doneIds.size, total: boxCards } : null} />
       {labels.limited && (
         <p className="kanban-labels-limited small muted" data-testid="kanban-labels-limited">
           {LABELS_LIMITED}
@@ -411,6 +484,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
                 label={col.label}
                 count={col.shown.length}
                 total={col.cards.length}
+                done={doneIn(col)}
                 limit={col.limit ?? null}
                 provisional={col.provisional === true && board.canLimit}
                 {...(board.canLimit && !col.provisional ? { onLimit: () => setLimitFor(col.key) } : {})}
@@ -451,9 +525,10 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
                       labels={labels.labelsOf(i.id)}
                       onLabels={labels.canAttach || labels.canCreate || labels.canManage ? () => setLabelsFor(i) : undefined}
                       counts={cardCounts.of(i.id)}
+                      done={doneFor(i)}
                       onDerogate={() => {
                         if (!refusedNow) return;
-                        const limitNote = limitSentenceFor(columns.find((c) => c.key === refusedNow.to), refusedNow.item);
+                        const limitNote = limitAskFor(columns.find((c) => c.key === refusedNow.to), refusedNow.item);
                         setReason({ kind: 'derogation', item: refusedNow.item, to: refusedNow.to, stepLabel: '', target: refusedNow.target, rank: refusedNow.rank, announce: refusedNow.announce, ...(limitNote ? { limitNote } : {}) });
                       }}
                     />
@@ -471,7 +546,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
                 initialShown={workflow ? shownOf(workflow.initial) : null}
                 {...(free && !col.provisional ? { place: { columnId: col.key, first: col.key === columns[0]!.key } } : {})}
                 readOnly={readOnly}
-                {...(col.limit !== undefined && addWouldExceed(col.cards.length, col.limit, false)
+                {...(col.limit !== undefined && addWouldExceed(countedIn(col), col.limit, false)
                   ? { confirmBefore: (title: string) => guard.ask(limitSentenceFor(col, { ref: `la carte « ${title} »` })!) }
                   : {})}
                 onCreated={(created, placed) => {
@@ -505,7 +580,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
             columnKey={limitFor}
             label={columns.find((c) => c.key === limitFor)!.label}
             current={columns.find((c) => c.key === limitFor)!.limit ?? null}
-            cards={columns.find((c) => c.key === limitFor)!.cards.length}
+            cards={countedIn(columns.find((c) => c.key === limitFor)!)}
             onClose={() => setLimitFor(null)}
             onState={() => board.reload()}
           />
