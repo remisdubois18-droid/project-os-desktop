@@ -73,11 +73,11 @@ const PLACEMENTS = (x: BackendApp) =>
 const LIMITS = (x: BackendApp) => x.requireSession().db.all<{ project_id: string; view_key: string; column_key: string; max_cards: number }>(`SELECT project_id, view_key, column_key, max_cards FROM board_limits ORDER BY project_id, view_key, column_key`);
 const ITEMS = (x: BackendApp) => x.requireSession().db.all<{ id: string; rank: string; state: string | null; rev: number }>(`SELECT id, rank, state, rev FROM items ORDER BY id`);
 const ALL = (x: BackendApp) => ({ columns: COLUMNS(x), placements: PLACEMENTS(x), limits: LIMITS(x), items: ITEMS(x) });
-/** Lignes de la migration, heures et auteurs compris. */
+/** Lignes de la migration (auteur « système »), heures et auteurs compris : les lignes rejouées d'avant, elles, n'ont pas la même milliseconde. */
 const RAW = (x: BackendApp) => ({
   columns: x.requireSession().db.all(`SELECT * FROM board_columns ORDER BY id`),
   placements: x.requireSession().db.all(`SELECT * FROM board_placements ORDER BY item_id, view_key`),
-  limits: x.requireSession().db.all(`SELECT * FROM board_limits ORDER BY project_id, view_key, column_key`),
+  limits: x.requireSession().db.all(`SELECT * FROM board_limits WHERE created_by = 'système' ORDER BY project_id, view_key, column_key`),
 });
 const failedHere = (x: BackendApp) => x.requireSession().db.all<{ method: string; error: string }>(`SELECT method, error FROM sync_received WHERE outcome = 'failed'`);
 
@@ -272,6 +272,22 @@ describe('K-LIBRE : projet neuf et opérations de colonne sur deux postes à jou
       expect(point.items.every((i) => i.state === 'a_faire')).toBe(true);
     }, 300_000);
 
+    it('A retire « Annulée » pendant que N y règle une limite : aucune limite orpheline nulle part, le retrait s’applique', async () => {
+      const w = await world();
+      const { project, columns } = await board(w);
+      const cancelled = columns.find((c) => c.label === 'Annulée')!;
+      await w.a.call('board.removeColumn', { projectId: project.id, viewKey: VIEW, id: cancelled.id, destinationId: columns[0]!.id, cardIds: [] });
+      await w.n.call('board.setLimit', { projectId: project.id, viewKey: VIEW, columnKey: cancelled.id, limit: 4 });
+      await settle(w);
+      await noConflict(w);
+      same(w);
+      for (const x of [w.a, w.n, w.p]) {
+        expect(COLUMNS(x).map((c) => c.id)).not.toContain(cancelled.id);
+        expect(LIMITS(x).filter((l) => l.column_key === cancelled.id)).toEqual([]);
+      }
+      for (const f of [...failedHere(w.a), ...failedHere(w.n), ...failedHere(w.p)]) expect(f.method).toBe('board.setLimit');
+    }, 300_000);
+
     it('A retire X vers Y pendant que N retire Y : mêmes lignes partout, aucune ligne orpheline', async () => {
       const w = await world();
       const { project, cards, columns } = await board(w);
@@ -332,7 +348,9 @@ describe('K-LIBRE : migration jouée séparément sur chaque poste (UC-42)', () 
     expect(RAW(w.n)).toEqual(migrated);
     expect(RAW(w.p)).toEqual(migrated);
     expect(migrated.placements).toHaveLength(3);
-    expect(migrated.limits).toHaveLength(2); // la limite d'origine et celle de la colonne de départ
+    expect(migrated.limits).toHaveLength(1); // la limite recopiée sous la clé de la colonne de départ (celle d'origine, rejouée, est comparée plus bas)
+    expect(ALL(w.n).limits).toEqual(ALL(w.a).limits);
+    expect(ALL(w.n).limits).toHaveLength(2);
     expect((migrated.columns as { label: string }[]).map((c) => c.label).sort()).toEqual([...SIMPLE_STATES.filter((s) => s !== 'En cours'), 'Je m’en occupe'].sort());
     // aucune carte n'a changé d'étape
     expect(ITEMS(w.a).map((i) => i.state)).toEqual(expect.arrayContaining(['a_faire', 'en_cours', 'terminee']));
@@ -534,27 +552,35 @@ describe('K-LIBRE : versions mixtes (h) — création de projet entre un poste m
     }
   };
 
-  it('poste à jour qui crée (A et le point à jour), poste ancien qui rejoue (N) : constat du résultat réel', async () => {
+  it('(h) poste à jour qui crée (A et le point), poste ancien qui rejoue (N) : projet appliqué sans colonnes, aucun échec signalé ; migré ensuite, N a des colonnes aux AUTRES identifiants (écart durable constaté, non accepté : « Demandes » 8 et 11)', async () => {
     const w = await mixed(['a', 'p']);
     const project = await w.a.call('projects.create', { name: 'Créé sur un poste à jour', methodKey: 'builtin.simple' });
     await w.a.call('access.shareProject', { projectId: project.id, accountId: w.nina.id, level: 'write' });
     await loops(w);
-    const onN = await w.n.call('projects.list', {});
-    const journal = await w.n.call('sync.journal');
-    const outcome = { projectOnN: onN.some((p) => p.id === project.id), divergences: journal.divergences.length, failedOnN: failedHere(w.n).map((f) => f.method), columnsOnN: COLUMNS(w.n).length, columnsAtPoint: COLUMNS(w.p).length };
-    require('node:fs').appendFileSync('/tmp/claude-0/-home-user-project-os-desktop/8bef3759-4cb9-5b7d-9f82-1b9141756e21/scratchpad/klibre-2h.txt', 'A->N ' + JSON.stringify(outcome) + '\n');
-    expect(outcome).toBeDefined();
+    expect((await w.n.call('projects.list', {})).some((p) => p.id === project.id)).toBe(true);
+    expect((await w.n.call('sync.journal')).divergences).toEqual([]);
+    expect(failedHere(w.n)).toEqual([]);
+    expect(COLUMNS(w.n).filter((c) => c.project_id === project.id)).toEqual([]);
+    expect(COLUMNS(w.a).filter((c) => c.project_id === project.id)).toHaveLength(5);
+    expect(COLUMNS(w.p).filter((c) => c.project_id === project.id)).toHaveLength(5);
+    // N se met à jour : sa migration crée des colonnes de départ aux identifiants calculés, A et le point ont ceux du crochet.
+    await upgrade(w, ['n']);
+    await settle(w);
+    const of = (x: BackendApp) => COLUMNS(x).filter((c) => c.project_id === project.id);
+    expect(of(w.n).map((c) => c.label).sort()).toEqual(of(w.a).map((c) => c.label).sort());
+    expect(of(w.a).map((c) => c.id)).toEqual(of(w.p).map((c) => c.id));
+    const shared = of(w.n).filter((c) => of(w.a).some((d) => d.id === c.id));
+    expect(shared, 'identifiants communs à N et à A').toEqual([]); // écart durable : cinq colonnes de chaque côté, aucune en commun
   }, 600_000);
 
-  it('poste ancien qui crée (A), point et poste à jour (N et le point) qui rejouent : constat du résultat réel', async () => {
+  it('(h) poste ancien qui crée (A), poste à jour qui rejoue (le point) : la création est refusée en entier (CONFLICT) ; le projet n’existe que sur A', async () => {
     const w = await mixed(['p', 'n']);
     const project = await w.a.call('projects.create', { name: 'Créé sur un poste ancien', methodKey: 'builtin.simple' });
     await loops(w);
-    const onN = await w.n.call('projects.list', {});
-    const onP = await w.p.call('projects.list', {});
-    const opState = w.a.requireSession().db.all<{ method: string; state: string; error: string | null }>(`SELECT method, state, error FROM sync_ops WHERE method = 'projects.create'`);
-    const outcome = { projectOnA: (await w.a.call('projects.list', {})).some((p) => p.id === project.id), projectOnN: onN.some((p) => p.id === project.id), projectAtPoint: onP.some((p) => p.id === project.id), opState: opState.map((o) => `${o.state}:${o.error ? (JSON.parse(o.error) as { code: string }).code : ''}`), columnsAtPoint: COLUMNS(w.p).length };
-    require('node:fs').appendFileSync('/tmp/claude-0/-home-user-project-os-desktop/8bef3759-4cb9-5b7d-9f82-1b9141756e21/scratchpad/klibre-2h.txt', 'ancien->nouveau ' + JSON.stringify(outcome) + '\n');
-    expect(outcome).toBeDefined();
+    expect((await w.a.call('projects.list', {})).some((p) => p.id === project.id)).toBe(true);
+    expect((await w.p.call('projects.list', {})).some((p) => p.id === project.id)).toBe(false);
+    expect((await w.n.call('projects.list', {})).some((p) => p.id === project.id)).toBe(false);
+    const ops = w.a.requireSession().db.all<{ state: string; error: string | null }>(`SELECT state, error FROM sync_ops WHERE method = 'projects.create'`);
+    expect(ops.map((o) => `${o.state}:${o.error ? (JSON.parse(o.error) as { code: string }).code : ''}`)).toEqual(['refused:CONFLICT']);
   }, 600_000);
 });
