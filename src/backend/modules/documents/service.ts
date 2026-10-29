@@ -84,7 +84,7 @@ import { documentsFolderOf } from '../../workspace/integrity';
 import { isProgramFile, PROGRAM_IMPORT_REFUSAL } from '../../../core/documents/program-files';
 import { keptBindings } from '../../../core/documents/auto-bindings';
 import { generationStartValues } from '../../../core/documents/generation-fields';
-import { applyCarriedValues, carryOverEventSuffix, carryOverSentence, checkOtherProjectSource, OTHER_PROJECT_NOTE, parseCarryOver, planFields, planSlots, REUSE_LIMITS, slotsAvailability, UNSAVED_SOURCE_NOTE, unsavedCopySentence, type CarryOverValue, type SameProjectTrace } from '../../../core/documents/reuse';
+import { applyCarriedValues, carryOverEventSuffix, carryOverSentence, checkOtherProjectSource, OTHER_PROJECT_NOTE, parseCarryOver, planFields, planSlots, REUSE_LIMITS, slotsAvailability, UNSAVED_SOURCE_NOTE, unsavedCopySentence, isOtherProjectTrace, type CarryOverTrace, type CarryOverValue } from '../../../core/documents/reuse';
 import { normalizeFieldValue } from '../../../core/domain/fields';
 import type { ReusePlan, ReuseSourceProject, ReuseSources } from '../../../core/contracts/api/documents';
 
@@ -2939,6 +2939,7 @@ export class DocumentService {
       const project = this.s.projects.get(p.projectId);
       if (authoritative && project.status !== 'active') throw new PosError('CONFLICT', `Le projet « ${project.name} » a été clôturé avant votre document ; votre fichier est conservé.`);
       if (authoritative) this.s.projects.assertWritable(project);
+      if (authoritative) this.assertDeclaredSource(project, p.versions);
       const type = this.documentType(this.s.projects.methodOf(project), p.typeKey);
       const templateId = p.templateId && this.s.db.get('SELECT 1 AS x FROM document_templates WHERE id = ?', p.templateId) ? p.templateId : null;
       const item = this.createDocumentItem(project, type, p.title, p.fields, templateId, '', p.origin, p.workingName);
@@ -2966,7 +2967,10 @@ export class DocumentService {
       const rows = this.versionRows(p.documentId);
       const latest = rows[rows.length - 1];
       if (p.versions.length > 0) {
-        if (authoritative) this.assertRecordable(c, rows, p);
+        if (authoritative) {
+          this.assertRecordable(c, rows, p);
+          this.assertDeclaredSource(c.project, p.versions);
+        }
         // Poste dont la copie de travail est antérieure à la base (document d'avant la mise à jour) : la copie vient de la
         // dernière version connue, jamais d'une version qui arrive.
         if (latest && !this.s.db.get('SELECT 1 AS x FROM document_working_copies WHERE document_id = ?', p.documentId)) this.setBase(p.documentId, latest);
@@ -3086,6 +3090,28 @@ export class DocumentService {
        ON CONFLICT (origin_operation_id, kind, item_key) DO NOTHING`,
       newId(), account.id, project.id, item.id, basename(relativePath), JSON.stringify(payload), Number(r.size), r.sha256, relativePath, this.s.callInfo().operationId ?? r.id, r.id, this.s.now(),
     );
+  }
+
+  /**
+   * Source déclarée par une opération rejouée (B4, choix 7). **Seulement là où le serveur fait foi** (origine, point, rejeu
+   * local : les appelants ne l'invoquent pas pour une opération reçue du point, que les postes appliquent telle quelle).
+   * Une opération dont le compte rendu se déclare repris d'un document d'un autre projet est refusée **en entière** si ce
+   * document est présent sur ce nœud et que son auteur ne le lit pas, si le projet déclaré n'est pas le sien, ou si sa
+   * méthode n'est pas celle du projet où l'on écrit. Un document absent de ce nœud n'est pas un motif de refus. Menace
+   * visée : la cohérence de la trace, pas la confidentialité. Le refus ne nomme rien.
+   */
+  private assertDeclaredSource(project: Project, versions: readonly RecordedVersion[]): void {
+    for (const v of versions) {
+      const trace = parseCarryOver(v.report);
+      if (!trace || !isOtherProjectTrace(trace)) continue;
+      const row = this.s.db.get<{ id: string }>('SELECT id FROM items WHERE id = ?', trace.source.documentId);
+      if (!row) continue;
+      const refuse = () => new PosError('FORBIDDEN', 'Cette opération déclare une reprise depuis un document que son auteur ne peut pas lire ou qui n’est pas d’une méthode compatible : elle n’a pas été appliquée.');
+      const item = this.s.items.get(row.id);
+      if (!this.callerReads(item)) throw refuse();
+      if (item.projectId !== trace.source.projectId || item.projectId === project.id) throw refuse();
+      if (this.s.projects.get(item.projectId).methodKey !== project.methodKey) throw refuse();
+    }
   }
 
   /** Contrôles du point avant d'accepter des versions (voir `recordVersion`) : refus `CONFLICT`, message en français clair. */
@@ -3213,7 +3239,7 @@ export class DocumentService {
    * Vérifie une demande de reprise avant toute écriture et rend ce qu'elle écrira : les textes d'emplacements lus **par le
    * serveur** dans la version d'origine (jamais ceux du client) et la trace (références et libellés, aucune valeur).
    */
-  private prepareCarryOver(p: { projectId: string; templateId: string; templateVersion?: number | undefined; documentId?: string | undefined; fields?: FieldValues | undefined }, c: CarryOverParam): { slotValues: Record<string, string>; trace: SameProjectTrace } {
+  private prepareCarryOver(p: { projectId: string; templateId: string; templateVersion?: number | undefined; documentId?: string | undefined; fields?: FieldValues | undefined }, c: CarryOverParam): { slotValues: Record<string, string>; trace: CarryOverTrace } {
     const fieldKeys = c.fields ?? [];
     const slotKeys = c.slots ?? [];
     const total = fieldKeys.length + slotKeys.length;
@@ -3226,8 +3252,8 @@ export class DocumentService {
     }
     if (slotKeys.length && !c.fromVersionId) throw new PosError('VALIDATION', 'Pour reprendre des valeurs du fichier, indiquez la version du document d’origine que vous avez vue.');
     const plan = this.reusePlan({ projectId: p.projectId, templateId: p.templateId, templateVersion: p.templateVersion, fromDocumentId: c.fromDocumentId, fromVersionId: c.fromVersionId, documentId: p.documentId });
-    // Le cas 3 écrit sa propre trace (B4, étape 3) : tant qu'elle n'existe pas, aucun chemin ne la laisse passer.
-    if (plan.mode === 'other_project') throw new PosError('VALIDATION', 'La reprise depuis un autre projet n’est pas encore disponible.');
+    // Cas 3 : le plan est déjà décidé (lecture, méthode, document) ; ici seulement la forme de la demande.
+    if (plan.mode === 'other_project' && slotKeys.length) throw new PosError('VALIDATION', 'Une reprise depuis un autre projet ne reprend que des champs du document.');
     if (plan.fromVersion === null) throw new PosError('VALIDATION', 'Ce document n’a encore aucune version : rien à reprendre.');
     const stale = 'actualisez la reprise pour voir ce qui peut être repris.';
     const slotValues: Record<string, string> = {};
@@ -3249,6 +3275,11 @@ export class DocumentService {
       if (!line || typeof line.value !== 'string') throw new PosError('VALIDATION', `Une valeur du fichier à reprendre ne peut pas l’être : ${stale}`);
       slotValues[key] = line.value;
       values.push({ key, label: line.label, kind: 'slot' });
+    }
+    if (plan.mode === 'other_project') {
+      // Identifiants lus par le serveur (le client n'a envoyé que `fromDocumentId`), jamais la référence ni le titre.
+      const source = this.s.items.get(plan.fromDocumentId);
+      return { slotValues, trace: { kind: 'other_project', fromVersion: plan.fromVersion, values: values.map((v) => ({ key: v.key, label: v.label, kind: 'field' as const })), source: { projectId: source.projectId, documentId: source.id } } };
     }
     return { slotValues, trace: { fromRef: plan.fromRef, fromVersion: plan.fromVersion, values } };
   }
