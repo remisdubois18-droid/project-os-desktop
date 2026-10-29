@@ -25,6 +25,13 @@ const MODULE_IMPORT_EXCEPTIONS = [
   { from: 'backend/modules/backup/audit.ts', to: 'backend/modules/sync/station.ts', names: ['retiredStationEventRanges', 'RetiredStationEventRange'] },
   // D-42 (SCR-E5b) : le module des réunions dérive le PDF d'une pièce jointe par le convertisseur facultatif du module des documents.
   { from: 'backend/modules/meetings/index.ts', to: 'backend/modules/documents/conversions.ts', names: ['PreviewStore', 'deriveSlideDeckPdf'] },
+  // F1A (fichier du projet) : la sélection des lignes d'un projet lit les portées déclarées des tables et les données propres
+  // au poste par les fonctions de K, sans les recopier ; passage accordé le 2026-10-29 par ORCH (P-6).
+  { from: 'backend/modules/projectfile/select.ts', to: 'backend/modules/sync/scopes.ts', names: ['scopedTables'] },
+  { from: 'backend/modules/projectfile/select.ts', to: 'backend/modules/sync/station.ts', names: ['stationDataOf', 'isStationHistory'] },
+  // La vérification d'un fichier reçu juge chaque ligne par le verdict de portée de K (le projet du fichier pour seule vue).
+  { from: 'backend/modules/projectfile/verify.ts', to: 'backend/modules/sync/scopes.ts', names: ['scopedTables', 'rowVerdict', 'ScopeReader'] },
+  { from: 'backend/modules/projectfile/verify.ts', to: 'backend/modules/sync/station.ts', names: ['stationDataOf', 'isStationHistory'] },
 ];
 // Texte du guide lu à la construction par l'Aide (U-9 (b), U-14 ; choix réversible R-42 du moment C MC73) : seuls les
 // fichiers de `renderer/features/help/` importent un fichier `docs/guide/<nom>.md` suivi de `?raw` (texte seul, jamais
