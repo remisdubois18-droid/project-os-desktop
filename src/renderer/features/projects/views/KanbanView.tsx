@@ -506,7 +506,12 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
             projectId={ctx.project.id}
             state={labels.state}
             access={{ canCreate: labels.canCreate, canAttach: labels.canAttach, canManage: labels.canManage }}
-            onClose={() => setLabelsFor(null)}
+            onClose={() => {
+              // La carte de la fenêtre peut être sortie du filtre par la pose : sa pastille n'existe plus, le focus va au bouton « Filtrer ».
+              const gone = filtering && !matchesFilter(labelsFor, filter, filterEnv);
+              setLabelsFor(null);
+              if (gone) setTimeout(() => wrapRef.current?.querySelector<HTMLElement>('.kanban-filter-open')?.focus(), 0);
+            }}
             onState={onLabelsState}
             onAnnounce={onLabelsAnnounce}
           />
