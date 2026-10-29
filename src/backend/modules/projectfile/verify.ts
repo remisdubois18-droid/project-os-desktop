@@ -72,6 +72,8 @@ function crossCheck(header: ProjectFileHeader, body: ProjectFileBody): void {
   const row = projects?.rows.length === 1 ? Object.fromEntries(projects.columns.map((c, i) => [c, projects.rows[0]![i]])) : null;
   const p = header.project;
   if (!row || row.id !== p.id || row.name !== p.name || (row.code ?? '') !== p.code || row.status !== p.status || row.method_key !== p.methodKey || row.method_version !== p.methodVersion) altered();
+  // Projet supprimé (A5) : un fichier ne porte jamais de date de suppression (contenu reçu) ; refusé, jamais appliqué.
+  if (row?.deleted_at !== undefined && row.deleted_at !== null) throw hostile();
   if (body.method.key !== p.methodKey || body.method.version !== p.methodVersion) throw hostile();
 }
 
