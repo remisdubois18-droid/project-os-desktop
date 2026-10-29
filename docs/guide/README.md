@@ -55,6 +55,7 @@ des **exemples non validés**, que vous pouvez modifier ou ignorer.
 | 13 | [Comptes, rôles et travail en équipe](13-comptes-equipe.md) | UC-36, UC-42 |
 | 14 | [Historique](14-historique.md) | UC-37 |
 | 15 | [Communications](15-communications.md) | UC-23 à UC-25, UC-32 |
+| 16 | [Partage de projet par le dossier partagé](16-partage-de-projet.md) | UC-42 (en partie), UC-03 (en partie), UC-37 |
 
 Annexe : [tableau des états par cas d’usage](etats.md) (d’où viennent les mentions du guide, et les contradictions
 relevées dans `STATUS.md`).
