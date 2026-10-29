@@ -1,0 +1,435 @@
+/**
+ * Vérification d'un fichier du projet reçu (F1A) : rien n'est écrit dans l'espace du receveur. Les fautes de structure,
+ * d'intégrité et de sécurité sont des **erreurs** (`details.reason` stable, phrase française, aucune valeur du fichier
+ * recopiée) ; ce qui est valide mais ne s'applique pas ici (projet déjà présent, code pris, méthode, Dossier des documents)
+ * est rendu en **obstacles**. Ordre du moins cher au plus cher : recoupement en-tête et corps, compatibilité des versions,
+ * base de contrôle en mémoire dont le schéma est copié de celui du receveur (contraintes, clés étrangères, JSON, portée de
+ * chaque ligne), règles de ligne, comparaisons avec le receveur (en lecture).
+ */
+import type { ProjectFileBlocker, ProjectFileInspection, ProjectFileInspectedFile } from '../../../core/contracts/api/projectfile';
+import type { Actor } from '../../../core/contracts/entities';
+import { PosError } from '../../../core/contracts/errors';
+import { PROJECT_FILE_LIMITS, PROJECT_FILE_PHRASES, type ProjectFileBody, type ProjectFileHeader, type ProjectFileReason } from '../../../core/contracts/project-file';
+import { isPortableSegment, isSafeArchivePath, windowsReservedSegment } from '../../../core/domain/archive-paths';
+import { UUID_PATTERN } from '../../../core/domain/ids';
+import { validateMethodDefinition } from '../../../core/domain/method-validation';
+import { historyRelation, parseProjectFileBody } from '../../../core/domain/project-file';
+import { plural } from '../../../core/domain/text';
+import { isLibraryKey, libraryEntry, matchesLibrary } from '../../../core/studio/library';
+import { SqliteDb } from '../../db/sqlite';
+import { checksumOf } from '../../util/hash';
+import { documentsFolderOf, requireDataIntegrity, requiredFiles } from '../../workspace/integrity';
+import type { WorkspaceSession } from '../../workspace/session';
+import { isStationHistory, stationDataOf } from '../sync/station';
+import { rowVerdict, scopedTables, type ScopeReader } from '../sync/scopes';
+import type { BackendModule } from '../types';
+import { fileError, type ReadFile } from './read';
+import { classifyTables, orderByDependencies, outgoingRefs, type OutgoingRef, type TableClass } from './select';
+import { readSchema, type Schema } from './schema-info';
+import { probe } from './service';
+import { join } from 'node:path';
+
+export interface VerifyInput {
+  session: WorkspaceSession;
+  modules: readonly BackendModule[];
+  /** Profil de l'installation du receveur. */
+  profile: Actor;
+  path: string;
+  read: ReadFile;
+}
+
+export interface Verified {
+  inspection: ProjectFileInspection;
+  header: ProjectFileHeader;
+  body: ProjectFileBody;
+}
+
+const hostile = (): PosError => fileError('hostile');
+const ID_NOT_A_ROW = new Set(['actor_id', 'author_id', 'account_id', 'source_id', 'correlation_id', 'entity_id', 'decision_ref', 'template_id', 'template_version_id', 'created_by_account_id']);
+const PATH_COLUMNS = new Set(['relative_path', 'working_path', 'stored_path', 'file_path']);
+const DAY_MS = 86_400_000;
+const UUID_IN_TEXT = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
+
+const sameJson = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+
+/* ------------------------------------------------------------------ Recoupement en-tête et corps ----------- */
+
+function crossCheck(header: ProjectFileHeader, body: ProjectFileBody): void {
+  const altered = (): never => {
+    throw fileError('altered');
+  };
+  if (!sameJson(header.project, body.meta.project) || !sameJson(header.schema.migrations, body.meta.migrations) || !sameJson(header.history, body.meta.history) || !sameJson(header.counts, body.meta.counts)) altered();
+  const actual = Object.fromEntries(body.tables.map((t) => [t.name, t.rows.length]));
+  if (!sameJson(Object.entries(actual).sort(), Object.entries(header.counts).sort())) altered();
+  const events = body.tables.find((t) => t.name === 'events');
+  const eventRows = events?.rows ?? [];
+  const last = eventRows[eventRows.length - 1];
+  const idCol = events?.columns.indexOf('id') ?? -1;
+  const atCol = events?.columns.indexOf('at') ?? -1;
+  const head = last && idCol >= 0 ? { eventId: String(last[idCol]), at: String(last[atCol]) } : null;
+  if (header.history.events !== eventRows.length || !sameJson(header.history.head, head)) altered();
+  const projects = body.tables.find((t) => t.name === 'projects');
+  const row = projects?.rows.length === 1 ? Object.fromEntries(projects.columns.map((c, i) => [c, projects.rows[0]![i]])) : null;
+  const p = header.project;
+  if (!row || row.id !== p.id || row.name !== p.name || (row.code ?? '') !== p.code || row.status !== p.status || row.method_key !== p.methodKey || row.method_version !== p.methodVersion) altered();
+  if (body.method.key !== p.methodKey || body.method.version !== p.methodVersion) throw hostile();
+}
+
+/* ------------------------------------------------------------------ Compatibilité des versions ------------- */
+
+function checkCompatibility(session: WorkspaceSession, header: ProjectFileHeader, body: ProjectFileBody, schema: Schema, classes: ReadonlyMap<string, TableClass>): void {
+  const mine = new Set(session.db.all<{ id: string }>('SELECT id FROM _migrations').map((m) => m.id));
+  const theirs = new Set(header.schema.migrations);
+  const newerInFile = [...theirs].some((m) => !mine.has(m));
+  const newerHere = [...mine].some((m) => !theirs.has(m));
+  const differs = (text: string): never => {
+    throw new PosError('VALIDATION', text, { reason: 'schema_differs' });
+  };
+  if (newerInFile && !newerHere) differs('Ce fichier a été fabriqué avec une version plus récente de Project OS que la vôtre : mettez le logiciel à jour ici, puis recommencez. Rien n’a été modifié.');
+  if (newerHere && !newerInFile) differs('Ce fichier a été fabriqué avec une version plus ancienne de Project OS que la vôtre : demandez à son auteur de mettre son logiciel à jour et de refaire le fichier. Rien n’a été modifié.');
+  if (newerHere && newerInFile) differs('Ce fichier et votre logiciel ne sont pas à la même version : mettez le logiciel à jour des deux côtés, puis refaites le fichier. Rien n’a été modifié.');
+  const carried = new Set([...classes].filter(([, c]) => c.kind === 'carried').map(([t]) => t));
+  const inFile = new Set<string>();
+  for (const t of body.tables) {
+    if (!carried.has(t.name)) throw hostile();
+    inFile.add(t.name);
+    const expected = schema.get(t.name)!.columns.map((c) => c.name).filter((c) => !(t.name === 'events' && c === 'seq'));
+    if (!sameJson([...expected].sort(), [...t.columns].sort())) differs(PROJECT_FILE_PHRASES.schema_differs);
+  }
+  for (const name of carried) if (!inFile.has(name)) differs(PROJECT_FILE_PHRASES.schema_differs);
+}
+
+/* ------------------------------------------------------------------ Base de contrôle ---------------------- */
+
+function buildControl(session: WorkspaceSession, schema: Schema, header: ProjectFileHeader, body: ProjectFileBody, definition: Record<string, unknown>, checksum: string, clearable: readonly OutgoingRef[]): SqliteDb {
+  const control = new SqliteDb(':memory:');
+  try {
+    const ddl = session.db.all<{ sql: string }>(
+      "SELECT sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' ORDER BY CASE type WHEN 'table' THEN 0 WHEN 'index' THEN 1 ELSE 2 END, rowid",
+    );
+    for (const d of ddl) control.exec(d.sql);
+    control.exec('PRAGMA foreign_keys = ON');
+    control.transaction(() => {
+      control.exec('PRAGMA defer_foreign_keys = ON');
+      control.run(
+        `INSERT INTO method_versions (method_key, version, status, origin, name, description, definition, checksum, created_at, created_by, published_at, published_by)
+         VALUES (?, ?, 'published', 'imported', ?, ?, ?, ?, ?, 'fichier', ?, 'fichier')`,
+        header.project.methodKey,
+        header.project.methodVersion,
+        String(definition.name ?? ''),
+        String(definition.description ?? ''),
+        JSON.stringify(definition),
+        checksum,
+        header.createdAt,
+        header.createdAt,
+      );
+      for (const t of orderByDependencies(body.tables.map((x) => x.name), schema)) {
+        const table = body.tables.find((x) => x.name === t)!;
+        const sql = `INSERT INTO "${table.name}" (${table.columns.map((c) => `"${c}"`).join(', ')}) VALUES (${table.columns.map(() => '?').join(', ')})`;
+        // Les lignes visées par ces clés (modèles de documents) ne sont pas dans le fichier : elles ne s'y jugent pas.
+        const cleared = clearable.filter((r) => r.table === table.name).map((r) => table.columns.indexOf(r.column));
+        for (const row of table.rows) control.run(sql, ...row.map((v, i) => (cleared.includes(i) ? null : v)));
+      }
+    });
+    return control;
+  } catch {
+    control.close();
+    throw hostile();
+  }
+}
+
+/* ------------------------------------------------------------------ Règles de ligne ---------------------- */
+
+const safeSegment = (s: string): boolean => isSafeArchivePath(s, 255) && !s.includes('/') && windowsReservedSegment(s) === null && isPortableSegment(s);
+
+function pathIsSafe(p: string): boolean {
+  return isSafeArchivePath(p, 1024) && windowsReservedSegment(p) === null && !p.split('/').includes('.contents');
+}
+
+function judgeRows(control: SqliteDb, modules: readonly BackendModule[], header: ProjectFileHeader, body: ProjectFileBody, now: number, classes: ReadonlyMap<string, TableClass>): { uuids: Set<string>; owned: Set<string>; authors: Map<string, { name: string; events: number }> } {
+  const P = header.project.id;
+  const scoped = scopedTables(modules);
+  const eventKinds = new Set(stationDataOf(modules).eventKinds);
+  const uuids = new Set<string>();
+  const owned = new Set<string>([P]);
+  const refs: string[] = [];
+  const authors = new Map<string, { name: string; events: number }>();
+  const reader: ScopeReader = { get: (sql, ...params) => control.get(sql, ...params) };
+  const inProject = { accountId: '', readableProjects: new Set([P]) };
+  const nowhere = { accountId: '', readableProjects: new Set<string>() };
+
+  for (const table of body.tables) {
+    const cls = classes.get(table.name);
+    const scope = cls?.kind === 'carried' ? scoped.get(table.name)?.scope : undefined;
+    if (!scope) throw hostile();
+    const colIndex = new Map(table.columns.map((c, i) => [c, i] as const));
+    const cacheIn = new Map();
+    const cacheOut = new Map();
+    // Les lignes sont relues de la base de contrôle (valeurs telles que la base les a acceptées).
+    const rows = control.all<Record<string, unknown>>(`SELECT * FROM "${table.name}"`);
+    for (const r of rows) {
+      // Portée : le projet du fichier est la seule vue ; une ligne de portée espace ou d'origine seule n'est pas du projet.
+      if (rowVerdict(reader, scope, r, inProject, cacheIn) !== 'delivered' || rowVerdict(reader, scope, r, nowhere, cacheOut) !== 'out-of-scope') throw hostile();
+      for (const [c, v] of Object.entries(r)) {
+        if (typeof v !== 'string') continue;
+        if ((c === 'id' || c.endsWith('_id')) && !ID_NOT_A_ROW.has(c) && !UUID_PATTERN.test(v)) throw hostile();
+        if (c === 'id' && table.name !== 'events') owned.add(v);
+        else if (c.endsWith('_id') && !ID_NOT_A_ROW.has(c)) refs.push(v);
+        if (PATH_COLUMNS.has(c) && !pathIsSafe(v)) throw hostile();
+        if (table.name !== 'events') for (const m of v.matchAll(UUID_IN_TEXT)) uuids.add(m[0]);
+      }
+      pathRules(table.name, r);
+      if (table.name === 'events') eventRule(r, P, eventKinds, now, uuids, authors);
+    }
+    void colIndex;
+  }
+  // Toute référence d'une ligne désigne une ligne du fichier (ou le projet) : jamais un objet absent ou d'un autre projet.
+  for (const ref of refs) if (!owned.has(ref)) throw hostile();
+  return { uuids, owned, authors };
+}
+
+function pathRules(table: string, r: Record<string, unknown>): void {
+  const s = (c: string): string => String(r[c] ?? '');
+  switch (table) {
+    case 'document_versions':
+      if (s('relative_path') !== `files/documents/${s('document_id')}/versions/${s('file_name')}` || !s('file_name').startsWith(`v${s('version')}-`) || !safeSegment(s('file_name'))) throw hostile();
+      break;
+    case 'document_details': {
+      const prefix = `files/documents/${s('document_id')}/`;
+      const rest = s('working_path').slice(prefix.length);
+      if (!s('working_path').startsWith(prefix) || !safeSegment(rest) || rest === 'versions') throw hostile();
+      break;
+    }
+    case 'meeting_attachments':
+      if (s('relative_path') !== `files/meetings/${s('meeting_id')}/${s('id')}-${s('file_name')}` || !safeSegment(s('file_name'))) throw hostile();
+      break;
+    case 'card_files':
+      if (s('relative_path') !== `files/cards/${s('item_id')}/${s('id')}-${s('file_name')}` || !safeSegment(s('file_name'))) throw hostile();
+      break;
+    case 'import_batches':
+      if (r.stored_path !== null) throw hostile();
+      break;
+    default:
+      for (const c of PATH_COLUMNS) if (c in r && r[c] !== null) throw hostile();
+  }
+}
+
+function eventRule(r: Record<string, unknown>, P: string, eventKinds: ReadonlySet<string>, now: number, uuids: Set<string>, authors: Map<string, { name: string; events: number }>): void {
+  if (r.project_id !== P) throw hostile();
+  if (isStationHistory({ action: String(r.action), entity_kind: String(r.entity_kind) }, eventKinds)) throw hostile();
+  const entity = String(r.entity_id);
+  const kind = String(r.entity_kind);
+  if (!(kind === 'finance_capacity' ? new RegExp(`^${UUID_PATTERN.source.slice(1, -1)}:.{1,200}$`, 's').test(entity) : UUID_PATTERN.test(entity))) throw hostile();
+  if (r.correlation_id !== null && !UUID_PATTERN.test(String(r.correlation_id))) throw hostile();
+  const at = Date.parse(String(r.at));
+  if (!Number.isFinite(at) || at > now + DAY_MS) throw hostile();
+  for (const m of entity.matchAll(UUID_IN_TEXT)) uuids.add(m[0]);
+  for (const c of ['changes', 'data'] as const) {
+    const text = r[c];
+    if (typeof text !== 'string') continue;
+    for (const m of text.matchAll(UUID_IN_TEXT)) uuids.add(m[0]);
+    if (c === 'data') {
+      let d: unknown;
+      try {
+        d = JSON.parse(text);
+      } catch {
+        throw hostile();
+      }
+      if (d && typeof d === 'object' && !Array.isArray(d) && 'toProjectId' in d && (d as { toProjectId: unknown }).toProjectId !== P) throw hostile();
+    }
+  }
+  const who = String(r.actor_id ?? '');
+  const entry = authors.get(who) ?? { name: String(r.actor_name ?? ''), events: 0 };
+  entry.name = String(r.actor_name ?? entry.name);
+  entry.events += 1;
+  authors.set(who, entry);
+}
+
+/* ------------------------------------------------------------------ Comparaisons avec le receveur ---------- */
+
+const chunks = <T>(list: readonly T[], size: number): T[][] => Array.from({ length: Math.ceil(list.length / size) }, (_, i) => list.slice(i * size, (i + 1) * size));
+
+/** Lignes du receveur qui portent déjà l'une de ces valeurs dans `column` de `table` (lecture seule). */
+function existingIn(session: WorkspaceSession, table: string, column: string, values: readonly string[]): string[] {
+  const out: string[] = [];
+  for (const part of chunks(values, 400)) {
+    out.push(...session.db.all<{ v: string }>(`SELECT "${column}" AS v FROM "${table}" WHERE "${column}" IN (${part.map(() => '?').join(',')})`, ...part).map((r) => r.v));
+  }
+  return out;
+}
+
+/** Colonnes à valeur unique d'une table du receveur (clé primaire simple, index unique d'une seule colonne). */
+function uniqueColumns(session: WorkspaceSession, table: string): string[] {
+  const cols = new Set<string>();
+  const pk = session.db.all<{ name: string; pk: number }>('SELECT name, pk FROM pragma_table_info(?)', table).filter((c) => c.pk > 0);
+  if (pk.length === 1) cols.add(pk[0]!.name);
+  for (const idx of session.db.all<{ name: string; unique: number }>('SELECT name, "unique" FROM pragma_index_list(?)', table)) {
+    if (idx.unique !== 1) continue;
+    const info = session.db.all<{ name: string }>('SELECT name FROM pragma_index_info(?)', idx.name);
+    if (info.length === 1) cols.add(info[0]!.name);
+  }
+  return [...cols];
+}
+
+function methodBlocker(session: WorkspaceSession, def: Record<string, unknown>, checksum: string): { blocker: ProjectFileBlocker | null; present: boolean } {
+  const key = String(def.key);
+  const version = String(def.version);
+  const row = session.db.get<{ checksum: string; status: string }>('SELECT checksum, status FROM method_versions WHERE method_key = ? AND version = ?', key, version);
+  const unavailable = (message: string): { blocker: ProjectFileBlocker; present: boolean } => ({ blocker: { reason: 'method_unavailable', message }, present: false });
+  if (key.startsWith('builtin.')) {
+    return row && row.checksum === checksum ? { blocker: null, present: true } : unavailable('La méthode de ce projet est fournie avec une autre version du logiciel : mettez Project OS à jour, puis recommencez. Rien n’a été modifié.');
+  }
+  if (isLibraryKey(key) && !matchesLibrary(def as never)) {
+    return unavailable(
+      libraryEntry(key, version)
+        ? 'La méthode prête à l’emploi de ce projet ne correspond pas à celle de votre logiciel : mettez Project OS à jour, puis recommencez. Rien n’a été modifié.'
+        : 'La méthode prête à l’emploi de ce projet n’existe pas dans votre version du logiciel : mettez Project OS à jour, puis recommencez. Rien n’a été modifié.',
+    );
+  }
+  if (!row) return { blocker: null, present: false };
+  if (row.checksum !== checksum) return { blocker: { reason: 'method_conflict', message: PROJECT_FILE_PHRASES.method_conflict }, present: true };
+  if (row.status === 'draft') return unavailable('Une version de cette méthode existe ici en brouillon : publiez-la ou supprimez-la, puis recommencez. Rien n’a été modifié.');
+  return { blocker: null, present: true };
+}
+
+/* ------------------------------------------------------------------ Vérification complète ----------------- */
+
+/**
+ * Un fichier hostile peut déclencher une erreur que ce code n'a pas prévue : elle devient un refus générique (`hostile`), qui ne
+ * recopie aucune valeur du fichier (le message d'une erreur système pourrait la citer, et la trace de l'appel avec lui).
+ */
+export async function verifyProjectFile(input: VerifyInput): Promise<Verified> {
+  try {
+    return await verifyUnguarded(input);
+  } catch (e) {
+    if (PosError.is(e)) throw e;
+    throw hostile();
+  }
+}
+
+async function verifyUnguarded(input: VerifyInput): Promise<Verified> {
+  const { session, modules, read } = input;
+  const header = read.header;
+  const judged = parseProjectFileBody(read.bodyValue);
+  if (!judged.ok) throw hostile();
+  const body = judged.body;
+  crossCheck(header, body);
+  const schema = readSchema(session.db);
+  const { classes } = classifyTables(modules, schema);
+  checkCompatibility(session, header, body, schema, classes);
+  const checked = validateMethodDefinition(body.method);
+  if (!checked.ok || !checked.definition) throw hostile();
+  const definition = body.method;
+  const checksum = checksumOf(checked.definition);
+  const now = Date.parse(session.now());
+
+  const control = buildControl(session, schema, header, body, definition, checksum, outgoingRefs(schema, classes).clearable);
+  let found: ReturnType<typeof judgeRows>;
+  try {
+    try {
+      requireDataIntegrity(control);
+      requiredFiles(control);
+    } catch {
+      throw hostile();
+    }
+    if (control.all('PRAGMA foreign_key_check').length > 0) throw hostile();
+    found = judgeRows(control, modules, header, body, now, classes);
+  } finally {
+    control.close();
+  }
+
+  const P = header.project.id;
+  const blockers: ProjectFileBlocker[] = [];
+  const present = !!session.db.get('SELECT 1 AS x FROM projects WHERE id = ?', P);
+  const eventTable = body.tables.find((t) => t.name === 'events')!;
+  const fileEvents = eventTable.rows.map((r) => String(r[eventTable.columns.indexOf('id')]));
+  let relation: ProjectFileInspection['relation'] = 'absent';
+  if (present) {
+    const kinds = new Set(stationDataOf(modules).eventKinds);
+    const local = session.db
+      .all<{ id: string; action: string; entity_kind: string }>('SELECT id, action, entity_kind FROM events WHERE project_id = ?', P)
+      .filter((e) => !isStationHistory(e, kinds))
+      .map((e) => e.id);
+    relation = historyRelation(local, fileEvents);
+    blockers.push({ reason: 'already_present', message: PROJECT_FILE_PHRASES.already_present });
+  } else {
+    // Collisions : une clé du fichier déjà prise chez le receveur autrement que par ce projet (jamais l'écraser ni le toucher).
+    for (const table of body.tables) {
+      const idx = new Map(table.columns.map((c, i) => [c, i] as const));
+      for (const col of uniqueColumns(session, table.name)) {
+        if (!idx.has(col) || (table.name === 'projects' && col === 'code')) continue;
+        const values = [...new Set(table.rows.map((r) => r[idx.get(col)!]).filter((v): v is string => typeof v === 'string'))];
+        if (existingIn(session, table.name, col, values).length > 0) throw hostile();
+      }
+    }
+    // Références croisées : un identifiant cité par le fichier qui est celui d'une ligne d'un autre projet du receveur.
+    const foreign = [...found.uuids].filter((u) => !found.owned.has(u));
+    for (const table of ['items', 'projects']) if (existingIn(session, table, 'id', foreign).length > 0) throw hostile();
+  }
+  const code = header.project.code;
+  if (!present && code !== '' && session.db.get('SELECT 1 AS x FROM projects WHERE code = ? AND id <> ?', code, P)) blockers.push({ reason: 'code_taken', message: PROJECT_FILE_PHRASES.code_taken });
+  const method = methodBlocker(session, definition, checksum);
+  if (method.blocker) blockers.push(method.blocker);
+  const documentsFolder = documentsFolderOf(session.db);
+  const documentVersions = body.tables.find((t) => t.name === 'document_versions')?.rows.length ?? 0;
+  if (documentVersions > 0 && documentsFolder === null) blockers.push({ reason: 'documents_folder_required', message: PROJECT_FILE_PHRASES.documents_folder_required });
+
+  // État des fichiers chez le receveur (existence et taille seulement).
+  const files: ProjectFileInspectedFile[] = [];
+  for (const f of body.files) {
+    const t = body.tables.find((x) => x.name === f.table);
+    const decl = modules.flatMap((m) => m.replication?.managedFiles ?? []).find((d) => d.table === f.table);
+    const row = t?.rows.find((r) => String(r[t.columns.indexOf('id')]) === f.rowId);
+    if (!t || !decl || !row) throw hostile();
+    const relative = String(row[t.columns.indexOf(decl.pathColumn)]);
+    const absolute = decl.locate ? decl.locate(session, relative) : join(session.info.directory, ...relative.split('/'));
+    const shared = decl.table === 'document_versions' ? documentsFolder : null;
+    files.push({ table: f.table, name: f.name, itemRef: f.itemRef, location: f.location, presentAtOrigin: f.presentAtOrigin, state: await probe(absolute, f.size, shared) });
+  }
+
+  // Auteurs et homonymes.
+  const authors = [...found.authors].map(([id, a]) => ({ id, name: a.name, events: a.events })).sort((a, b) => b.events - a.events || a.id.localeCompare(b.id));
+  const mine = input.profile;
+  const homonyms: string[] = [];
+  const sameName = authors.find((a) => a.id !== mine.id && a.name.trim().toLowerCase() === mine.name.trim().toLowerCase());
+  if (sameName) homonyms.push(`Des actions du fichier portent le même nom que le vôtre (« ${mine.name} ») mais ont été faites sous un autre profil. Si c’est vous sur un autre ordinateur, tout va bien ; sinon, changez votre nom pour qu’on vous distingue.`);
+  const sameId = authors.find((a) => a.id === mine.id && a.name.trim().toLowerCase() !== mine.name.trim().toLowerCase());
+  if (sameId) homonyms.push('Des actions du fichier portent votre profil sous un autre nom : si vous avez changé de nom depuis, tout va bien.');
+
+  const items = body.tables.find((t) => t.name === 'items');
+  const deletedItems = items ? items.rows.filter((r) => r[items.columns.indexOf('deleted_at')] !== null).length : 0;
+  const warnings: string[] = [];
+  if (deletedItems > 0) warnings.push(`${plural(deletedItems, 'élément supprimé voyage', 'éléments supprimés voyagent')} avec le projet, avec leur contenu.`);
+  const missing = files.filter((f) => f.state === 'missing' || f.state === 'size-differs' || f.state === 'unreachable').length;
+  if (missing > 0) warnings.push(`${plural(missing, 'fichier', 'fichiers')} du projet ${missing > 1 ? 'ne sont pas retrouvés' : 'n’est pas retrouvé'} sur ce poste : ${missing > 1 ? 'ils apparaîtront' : 'il apparaîtra'} comme manquant${missing > 1 ? 's' : ''} jusqu’à ce que ${missing > 1 ? 'les fichiers soient rangés' : 'le fichier soit rangé'} dans le Dossier des documents.`);
+
+  const p = header.project;
+  const inspection: ProjectFileInspection = {
+    path: input.path,
+    size: read.size,
+    bodySha256: read.bodySha256,
+    createdAt: header.createdAt,
+    createdBy: header.createdBy,
+    origin: header.origin,
+    appVersion: header.appVersion,
+    project: { id: p.id, name: p.name, code: p.code, status: p.status, methodKey: p.methodKey, methodVersion: p.methodVersion },
+    counts: header.counts,
+    events: header.history.events,
+    head: header.history.head,
+    notCarried: body.notCarried,
+    authors,
+    homonyms,
+    method: { key: p.methodKey, version: p.methodVersion, status: method.present ? 'present' : 'to-add' },
+    files,
+    documentsFolderSet: documentsFolder !== null,
+    deletedItems,
+    relation,
+    warnings,
+    blockers,
+    canApply: blockers.length === 0,
+  };
+  void PROJECT_FILE_LIMITS;
+  return { inspection, header, body };
+}
+
+export type { ProjectFileReason };
