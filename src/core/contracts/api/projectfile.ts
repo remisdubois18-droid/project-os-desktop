@@ -88,6 +88,29 @@ export interface ProjectFileInspection {
   canApply: boolean;
 }
 
+/** Résultat de l'application : ce qui a été repris, d'où, par qui ; base de la suite (relais, synthèse « pendant votre absence »). */
+export interface ProjectFileApplied {
+  projectId: string;
+  name: string;
+  bodySha256: string;
+  counts: Record<string, number>;
+  events: number;
+  /** Tête d'historique reçue (dernier événement du projet dans le fichier). */
+  head: { eventId: string; at: string } | null;
+  origin: { workspaceId: string; workspaceName: string };
+  createdBy: { id: string; name: string };
+  /** Auteurs des actions du fichier : leur nom d'origine est conservé. */
+  authors: ProjectFileAuthor[];
+  /** Vrai si la version de méthode du projet a été ajoutée à cet espace (version publiée d'origine « importée »). */
+  methodAdded: boolean;
+  /** Liens vers un modèle de document absent ici, vidés. */
+  clearedTemplateLinks: number;
+  /** Fichiers désignés par le projet, par état chez le receveur. */
+  files: Record<ProjectFileState, number>;
+  notCarried: Record<string, number>;
+  warnings: string[];
+}
+
 export const projectfileParams = {
   /**
    * Fabrique le fichier du projet à `filePath` (hors du dossier de l'espace, extension `.posprojet`, jamais d'écrasement).
@@ -99,11 +122,19 @@ export const projectfileParams = {
    * s'appliquerait ici (aperçu et obstacles). Le fichier est une entrée hostile.
    */
   'projectfile.inspect': z.strictObject({ filePath }),
+  /**
+   * Applique un fichier du projet dans cet espace : le projet est reconstitué avec ses identifiants, ses lignes, son
+   * historique et les auteurs d'origine, en une seule transaction ; rien n'est jamais écrasé (un projet déjà présent est
+   * refusé). `expected.bodySha256` est celui d'`inspect` : il n'empêche que la substitution du fichier entre l'aperçu et
+   * l'application, pas l'application d'un faux fichier jamais inspecté.
+   */
+  'projectfile.apply': z.strictObject({ filePath, expected: z.strictObject({ bodySha256: z.string().regex(/^[0-9a-f]{64}$/) }) }),
 };
 
 export interface ProjectFileResults {
   'projectfile.build': ProjectFileBuilt;
   'projectfile.inspect': ProjectFileInspection;
+  'projectfile.apply': ProjectFileApplied;
 }
 
 export type ProjectFileApi = ModuleApi<typeof projectfileParams, ProjectFileResults>;
