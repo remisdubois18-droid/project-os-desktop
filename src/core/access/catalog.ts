@@ -130,6 +130,9 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'app.startup': always('État du démarrage', 'workspace', POSTE),
   'profile.get': always('Lire le profil du poste', 'workspace', POSTE),
   'profile.update': always('Modifier le nom du profil du poste', 'workspace', POSTE, 'write'),
+  // F2 : état du nom de session du poste, et confirmation sans saisie au premier geste de partage (comme `profile.get` et `profile.update`).
+  'profile.nameStatus': always('Lire l’état du nom du profil du poste', 'workspace', POSTE),
+  'profile.confirmName': always('Confirmer le nom du profil du poste', 'workspace', POSTE, 'write'),
   'workspace.current': always('Espace ouvert', 'workspace', OPENING),
   'workspace.recent': always('Espaces récents', 'workspace', POSTE),
   'workspace.suggestDirectory': always('Proposer un dossier', 'workspace', POSTE),
@@ -766,6 +769,10 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   // Nature « administration » (comme la fabrication et la reprise) : une lecture de fichier ne donne pas, par les préréglages de
   // lecture, l'accès à un projet entier fabriqué en clair par une autre personne. `filePath` est un fichier source.
   'projectfile.inspect': { ...a('Examiner un fichier du projet', 'backup'), sources: ['filePath'] },
+  // F2 : mêmes règles (« administration », aucun préréglage). La liste ne lit que les en-têtes du dossier réservé du dossier partagé ;
+  // le dépôt écrit le fichier du projet, en clair, dans ce dossier.
+  'projectfile.list': a('Lister les fichiers du projet du dossier partagé', 'backup'),
+  'projectfile.deposit': a('Enregistrer un projet dans le dossier partagé', 'backup'),
 
   /* ---------------------------------------------------------------- Comptes et droits */
   'access.status': always('État des droits et compte courant', 'access', ACCOUNT),

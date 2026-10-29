@@ -9,6 +9,7 @@ import { open } from 'node:fs/promises';
 import { PosError } from '../../../core/contracts/errors';
 import { PROJECT_FILE_LIMITS, PROJECT_FILE_PHRASES, type ProjectFileHeader, type ProjectFileReason } from '../../../core/contracts/project-file';
 import { parseProjectFileHeader } from '../../../core/domain/project-file';
+import { READ_NONBLOCK } from '../../util/bounded-file';
 
 const BLOCK = 1024 * 1024;
 
@@ -29,7 +30,8 @@ export interface ReadFile {
 export async function readProjectFile(path: string, limits: { fileBytes: number } = PROJECT_FILE_LIMITS, hooks: { afterBlock?: () => void } = {}): Promise<ReadFile> {
   let handle;
   try {
-    handle = await open(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
+    // Ouverture non bloquante : un tube nommé sans écrivain ne gèle pas un fil du moteur (le type est contrôlé sur le descripteur).
+    handle = await open(path, READ_NONBLOCK | (constants.O_NOFOLLOW ?? 0));
   } catch {
     throw fileError('unreadable_source');
   }
