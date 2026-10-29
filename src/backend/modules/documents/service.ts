@@ -84,9 +84,9 @@ import { documentsFolderOf } from '../../workspace/integrity';
 import { isProgramFile, PROGRAM_IMPORT_REFUSAL } from '../../../core/documents/program-files';
 import { keptBindings } from '../../../core/documents/auto-bindings';
 import { generationStartValues } from '../../../core/documents/generation-fields';
-import { applyCarriedValues, carryOverEventSuffix, carryOverSentence, parseCarryOver, planFields, planSlots, REUSE_LIMITS, slotsAvailability, UNSAVED_SOURCE_NOTE, unsavedCopySentence, type CarryOverValue, type SameProjectTrace } from '../../../core/documents/reuse';
+import { applyCarriedValues, carryOverEventSuffix, carryOverSentence, checkOtherProjectSource, OTHER_PROJECT_NOTE, parseCarryOver, planFields, planSlots, REUSE_LIMITS, slotsAvailability, UNSAVED_SOURCE_NOTE, unsavedCopySentence, type CarryOverValue, type SameProjectTrace } from '../../../core/documents/reuse';
 import { normalizeFieldValue } from '../../../core/domain/fields';
-import type { ReusePlan } from '../../../core/contracts/api/documents';
+import type { ReusePlan, ReuseSourceProject, ReuseSources } from '../../../core/contracts/api/documents';
 
 export const DOCUMENT_ENTITY = 'document';
 /**
@@ -213,6 +213,18 @@ type RecordedVersion = RecordVersionParams['versions'][number];
 type RecordTemplateParams = z.infer<(typeof documentsParams)['documents.recordTemplate']>;
 type RecordTemplateVersionParams = z.infer<(typeof documentsParams)['documents.recordTemplateVersion']>;
 type RecordedTemplateVersion = RecordTemplateParams['version'];
+/**
+ * Bornes de la liste des sources de reprise (B4) : 50 projets (un écran de choix reste lisible), 200 documents par projet,
+ * 2 000 décisions de lecture par appel (chaque décision traverse le moteur d'accès). Modifiables par les essais seulement.
+ */
+export const REUSE_SOURCE_LIMITS = { projects: 50, documentsPerProject: 200, decisions: 2000 };
+
+/** Date de suppression d'un projet, si le contrat des projets en porte une (A5) ; sinon `null`. */
+const projectDeletedAt = (project: object): string | null => {
+  const v = (project as { deletedAt?: unknown }).deletedAt;
+  return typeof v === 'string' && v ? v : null;
+};
+
 type CarryOverParam = NonNullable<z.infer<(typeof documentsParams)['documents.generate']>['carryOver']>;
 
 /** Version décidée par le geste local, avant toute écriture : de quoi publier son fichier, écrire sa ligne et la journaliser. */
@@ -3214,6 +3226,8 @@ export class DocumentService {
     }
     if (slotKeys.length && !c.fromVersionId) throw new PosError('VALIDATION', 'Pour reprendre des valeurs du fichier, indiquez la version du document d’origine que vous avez vue.');
     const plan = this.reusePlan({ projectId: p.projectId, templateId: p.templateId, templateVersion: p.templateVersion, fromDocumentId: c.fromDocumentId, fromVersionId: c.fromVersionId, documentId: p.documentId });
+    // Le cas 3 écrit sa propre trace (B4, étape 3) : tant qu'elle n'existe pas, aucun chemin ne la laisse passer.
+    if (plan.mode === 'other_project') throw new PosError('VALIDATION', 'La reprise depuis un autre projet n’est pas encore disponible.');
     if (plan.fromVersion === null) throw new PosError('VALIDATION', 'Ce document n’a encore aucune version : rien à reprendre.');
     const stale = 'actualisez la reprise pour voir ce qui peut être repris.';
     const slotValues: Record<string, string> = {};
@@ -3263,10 +3277,88 @@ export class DocumentService {
   }
 
   /**
-   * Document d'origine d'une reprise. Aucun oracle : un identifiant inconnu, un document que le compte ne lit pas et un
-   * élément qui n'existe pas donnent le même refus. Le refus « supprimé » n'est dit qu'à qui lit le document.
+   * Le compte de l'appel lit-il ce projet ? Même décision « à blanc » que `callerReads`, pour `projects.get` (précédents :
+   * `extensions/reads.ts`, `portfolio/reads.ts`). Mode individuel : toute lecture accordée. Une décision qui échoue vaut
+   * « non lu », jamais une exception.
    */
-  private reuseSource(documentId: string): ReturnType<DocumentService['docContext']> {
+  private callerReadsProject(project: Project): boolean {
+    const info = this.s.callInfo();
+    const actor = this.s.actor;
+    type WriteCheck = Parameters<WorkspaceSession['checkServiceWrite']>[0];
+    try {
+      return this.s.checkServiceWrite({
+        operation: { kind: 'document' as string as WriteCheck['operation']['kind'], operationId: info.operationId ?? project.id, accountId: actor.id, accountName: actor.name, label: 'Liste des documents d’autres projets à reprendre' },
+        action: 'update',
+        method: 'projects.get',
+        target: { projectId: project.id },
+      }).allowed;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Documents d'autres projets de la même méthode que le compte peut reprendre (B4). **Lecture seule.** Filtrée ici, jamais
+   * par un oracle : un projet n'est listé, avec son nom, que si le compte lit le projet lui-même et au moins un de ses
+   * documents ; seuls les documents lus sont rendus. Ordre : filtrer d'abord (projet lu, document lu), borner ensuite ;
+   * `more` ne compte que des éléments lus (sinon c'est un oracle d'existence). Un projet clôturé ou archivé est une source
+   * valide. Un compte qui lit un document sans lire son projet ne le voit pas ici (il peut le reprendre par identifiant).
+   */
+  reuseSources(p: { projectId: string }): ReuseSources {
+    const target = this.s.projects.get(p.projectId);
+    const lim = REUSE_SOURCE_LIMITS;
+    let decisions = 0;
+    let partial = false;
+    const decide = (f: () => boolean): boolean | null => {
+      if (decisions >= lim.decisions) {
+        partial = true;
+        return null;
+      }
+      decisions += 1;
+      return f();
+    };
+    const projects: ReuseSourceProject[] = [];
+    let more = 0;
+    const candidates = this.s.projects
+      .list()
+      .filter((x) => x.id !== target.id && x.methodKey === target.methodKey && !projectDeletedAt(x))
+      .sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : 0));
+    for (const candidate of candidates) {
+      const readsProject = decide(() => this.callerReadsProject(candidate));
+      if (readsProject === null) break;
+      if (!readsProject) continue;
+      const def = this.s.projects.methodOf(candidate);
+      const documents = this.s.items
+        .list({ projectId: candidate.id })
+        .filter((it) => !it.deletedAt && (findType(def, it.typeKey)?.traits.includes('document') || this.details(it.id)))
+        .sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : 0));
+      const entry: ReuseSourceProject = { id: candidate.id, name: candidate.name, documents: [], more: 0 };
+      const listed = projects.length < lim.projects;
+      let found = false;
+      for (const it of documents) {
+        const reads = decide(() => this.callerReads(it));
+        if (reads === null) break;
+        if (!reads) continue;
+        found = true;
+        if (!listed) break;
+        if (entry.documents.length < lim.documentsPerProject) entry.documents.push({ id: it.id, ref: it.ref, title: it.title, updatedAt: it.updatedAt });
+        else entry.more += 1;
+      }
+      if (found) {
+        if (listed) projects.push(entry);
+        else more += 1;
+      }
+      if (partial) break;
+    }
+    return { projects, more, partial };
+  }
+
+  /**
+   * Document d'origine d'une reprise. Aucun oracle : un identifiant inconnu, un document que le compte ne lit pas et un
+   * élément qui n'existe pas donnent le même refus. Les refus clairs ne sont dits qu'à qui lit le document. Même projet :
+   * ordre de B3 (supprimé, puis type) ; autre projet : pas un document, supprimé, projet supprimé, méthode.
+   */
+  private reuseSource(documentId: string, target: Project): ReturnType<DocumentService['docContext']> {
     const notFound = () => new PosError('NOT_FOUND', 'Document d’origine introuvable.');
     let item: Item;
     try {
@@ -3275,8 +3367,14 @@ export class DocumentService {
       throw PosError.is(e) ? notFound() : e;
     }
     if (!this.callerReads(item)) throw notFound();
-    if (item.deletedAt) throw new PosError('IMMUTABLE', 'Le document d’origine a été supprimé : restaurez-le pour reprendre ses valeurs.');
-    return this.docContext(documentId);
+    if (item.projectId === target.id) {
+      if (item.deletedAt) throw new PosError('IMMUTABLE', 'Le document d’origine a été supprimé : restaurez-le pour reprendre ses valeurs.');
+      return this.docContext(documentId);
+    }
+    const c = this.docContext(documentId);
+    const refusal = checkOtherProjectSource({ targetMethodKey: target.methodKey, sourceMethodKey: c.project.methodKey, sourceProject: c.project, documentDeleted: Boolean(item.deletedAt) });
+    if (refusal) throw new PosError(refusal.code, refusal.message);
+    return c;
   }
 
   /**
@@ -3300,7 +3398,7 @@ export class DocumentService {
     const def = this.s.projects.methodOf(project);
     const type = this.documentType(def, t.type_key);
 
-    const src = this.reuseSource(p.fromDocumentId);
+    const src = this.reuseSource(p.fromDocumentId, project);
     let mode: ReusePlan['mode'];
     if (p.documentId) {
       if (p.documentId !== p.fromDocumentId) throw new PosError('VALIDATION', 'Pour régénérer un document, la version à reprendre est celle de ce même document.');
@@ -3311,7 +3409,7 @@ export class DocumentService {
     } else if (src.item.projectId === project.id) {
       mode = 'project';
     } else {
-      throw new PosError('VALIDATION', 'La reprise depuis un autre projet n’est pas encore disponible.');
+      mode = 'other_project';
     }
     const bindings = parseJson<Binding[]>(tv.bindings, []);
     // Mêmes droits que la génération : celui qui ne lit pas tout ce que lit le modèle cible n'a pas de plan.
@@ -3320,6 +3418,19 @@ export class DocumentService {
     const rows = this.versionRows(src.item.id);
     const row = p.fromVersionId ? rows.find((r) => r.id === p.fromVersionId) : rows[rows.length - 1];
     if (p.fromVersionId && !row) throw new PosError('NOT_FOUND', 'Version introuvable.');
+    if (mode === 'other_project') {
+      // Champs seulement : on retourne avant toute lecture du fichier de l'autre document (copie de travail, version, emplacements).
+      return {
+        mode,
+        fromDocumentId: src.item.id,
+        fromRef: src.item.ref,
+        fromVersionId: row?.id ?? null,
+        fromVersion: row ? Number(row.version) : null,
+        fields: planFields({ target: type.fields, source: src.type.fields, sourceValues: src.item.fields, current: generationStartValues(type.fields) }),
+        slots: [],
+        notes: [OTHER_PROJECT_NOTE],
+      };
+    }
     const notes: string[] = [];
     const out: ReusePlan = { mode, fromDocumentId: src.item.id, fromRef: src.item.ref, fromVersionId: row?.id ?? null, fromVersion: row ? Number(row.version) : null, fields: [], slots: [], notes };
     if (mode === 'project') {
