@@ -101,6 +101,8 @@
   `npm run verify` code 0 (156 fichiers de tests passés, 1 ignoré ; 1886 tests, 7 ignorés ; 76 e2e passés, 1 ignoré) ;
   `node docs/guide/verifier-guide.mjs` : liens et images valides (93 images, toutes encore produites par les e2e).
 
+2026-10-29 — **Annonce d'ORCH (P-6) : passage accordé à K-LIBRE-COLONNES** (D-63, D3 intégrée) pour les fichiers de cette zone listés dans « Fichiers attribués » de `docs/chantiers/K-LIBRE-COLONNES.md` : `docs/guide/03-methodes-studio.md` et `docs/guide/04-projets-vues.md` (sections de K-LIBRE seulement). Passage limité à ce que la fiche K-LIBRE écrit (« uniquement … ») ; aucune session ne tourne pour S-guide.
+
 ## Compte rendu (première version, 2026-09-30)
 
 - **UC couverts** (documentation seulement, aucun code) : UC-01 à UC-42, chacun avec l'état de `STATUS.md` au commit

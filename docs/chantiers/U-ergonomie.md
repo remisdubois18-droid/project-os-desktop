@@ -956,6 +956,10 @@ Format du protocole `docs/coordination/README.md`. Attendues dès U0 :
 
 2026-10-29 — **Annonce d'ORCH (P-6) : passage accordé à D3-CARTE-TERMINEE** (réécrite selon D-66, D-63) pour les fichiers de cette zone listés dans « Fichiers attribués » de `docs/chantiers/D3-CARTE-TERMINEE.md` : `src/renderer/features/projects/views/KanbanView.tsx` et `src/renderer/features/projects/ItemEditor.tsx` (câblage de la case, du compteur et du filtre ; section « Terminé » du panneau latéral). Passage limité à ce que la fiche D3 écrit (« uniquement … ») ; aucune session ne tourne pour U.
 
+2026-10-29 — **Annonce d'ORCH (P-6) : passage accordé à F2-DEPOT-DOSSIER** (D-63, F1A intégrée) pour les fichiers de cette zone listés dans « Fichiers attribués » de `docs/chantiers/F2-DEPOT-DOSSIER.md` : `src/renderer/features/registry.ts` (une ligne), `src/core/ui/templates.ts` (une entrée de rubrique sous « Plus »), `src/renderer/shell/Welcome.tsx` (champ « Votre nom » en lecture seule dès la confirmation), `src/renderer/features/projects/history-text.ts` et `src/renderer/features/history/JournalPage.tsx` (une entrée de genre chacun). Passage limité à ce que la fiche F2 écrit (« uniquement … ») ; aucune session ne tourne pour U-ergonomie.
+
+2026-10-29 — **Annonce d'ORCH (P-6) : passage accordé à K-LIBRE-COLONNES** (D-63, D3 intégrée) pour les fichiers de cette zone listés dans « Fichiers attribués » de `docs/chantiers/K-LIBRE-COLONNES.md` : `src/renderer/features/projects/views/KanbanView.tsx`, `src/renderer/features/help/functions-help.tsx` (phrases du sujet Kanban seulement), `tests/e2e/kanban-scroll.spec.ts`, `tests/e2e/resilience.spec.ts` (assertions adaptées). Passage limité à ce que la fiche K-LIBRE écrit (« uniquement … ») ; aucune session ne tourne pour U-ergonomie.
+
 ## Compte rendu
 
 (à compléter par le chantier)

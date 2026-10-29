@@ -1559,6 +1559,8 @@ qu'ADR-K9 et ADR-K10 sont déjà pris (C-3).
   (`REP-20260928-0900-K-*`) ; statuts passés à `répondue`.
 - Reste à faire : élévation de privilèges ; K-3 ; K-4 ; limite K-5 ; `shell.openPath` ; comptes de la fiche.
 
+2026-10-29 — **Annonce d'ORCH (P-6) : passage accordé à K-LIBRE-COLONNES** (D-63, D3 intégrée) pour les fichiers de cette zone listés dans « Fichiers attribués » de `docs/chantiers/K-LIBRE-COLONNES.md` : `docs/CONTRACTS.md` (une ligne) et les libellés `board.*` de `src/core/access/catalog.ts`. Passage limité à ce que la fiche K-LIBRE écrit (« uniquement … ») ; aucune session ne tourne pour K-collaboration.
+
 ## Compte rendu final (mission 1, lots C1 et C2) — 2026-09-28
 
 **UC couverts** : UC-36 (comptes, rôles, droits ; mode individuel sans annuaire) — **intégré sur la branche, vérifié
