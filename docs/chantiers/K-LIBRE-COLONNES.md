@@ -115,6 +115,8 @@ Relevé à la réécriture, sur la tête `b36523d8` ; **à relire à l'étape 0*
 
 2026-10-29 — **Accord d'ORCH (non lancée)** : K-LIBRE ne part qu'**après l'intégration de D3** (migration `boards.0003_board_done`, mêmes fichiers) ; elle prend `boards.0004_free_columns`. Choix adoptés comme recommandés, réversibles : Q1 (projets existants : une colonne par étape, noms et places repris), Q2 (projets neufs : colonnes de départ créées avec le projet), Q3 (« Masquer » et « Regrouper » retirés ; « Archiver » viendra avec T2), phrase du tableau « déplacer une carte ne change ni son étape… ». Le chemin de changement d'étape est le volet « Statut » de la fiche de la carte (existant, non modifié). Passages P-6 accordés **au lancement** seulement, après vérification des journaux de U, STU, R, K, S. Décisions : D-64, D-66.
 
+2026-10-29 — **Note d'ORCH** : **D3 intégrée le 2026-10-29** (fusion `c3864147`) : la migration `boards.0003_board_done` est prise ; K-LIBRE prend `boards.0004_free_columns`. La marque « terminé » vit dans la table `board_done` (module `boards`), non dans `items` : tout texte de cette fiche qui dit « D3 ajoute `done_at` à `items` » est périmé. Demande 12 de D3 reportée ici : `KanbanLimitDialog.tsx` (fichier de D2A) doit recevoir `notCounted?: number` et passer `alreadyContains(cards, typed, notCounted ?? 0)`, `KanbanView.tsx` passant le nombre de cartes terminées de la colonne : à faire dans cette tranche (passage accordé par ORCH, P-6, le 2026-10-29), avec l'essai qui l'exige.
+
 ## Demandes au coordinateur
 
 Préparées avant le lancement par le rédacteur ; la session de construction ajoute les siennes sous le numéro suivant.

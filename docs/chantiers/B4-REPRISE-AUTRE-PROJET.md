@@ -80,6 +80,8 @@ Relevé à la rédaction (les fiches de F1A, D3, A5 et M1 lues dans l'arbre ; **
 
 2026-10-29 — Fiche écrite par le rédacteur de fiches du workflow d'ORCH (vague 48, brouillon) d'après la fiche B3 (cas 3, choix 6(c), Limites, Journal étapes 2 et 5, Demandes 10), le code de `reuse.ts`, `service.ts` (`reusePlan`, `reuseSource`, `callerReads`, `prepareCarryOver`, `writeRecordedVersions`), `ReusePanel.tsx`, `GenerateDialog.tsx`, le contrat `documents.ts` et le catalogue d'accès, les décisions D-59 à D-63 et les fiches voisines F1A, D3, A5 et M1. **Aucun essai exécuté, aucune construction, aucun commit de code.** Recherche dans les autres branches : seulement `git grep` sur l'arbre courant (voir constat 11) ; la recherche par nom et par fichier modifié sur les branches distantes reste à faire au départ.
 
+2026-10-29 — **Note d'ORCH** : **D3 intégrée le 2026-10-29** (fusion `c3864147`) : toute mention de `items.setDone` dans cette fiche se lit `board.setDone` (module `boards`) ; F1A et D3 sont intégrées, rejouer leurs essais à l'étape 0.
+
 ## Demandes au coordinateur
 
 Préparées avant le lancement par le rédacteur ; la session de construction ajoute les siennes sous le numéro suivant.
