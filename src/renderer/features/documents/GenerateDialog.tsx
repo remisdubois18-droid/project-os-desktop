@@ -29,6 +29,7 @@ export function GenerateDialog({ ctx, documentId, templateId, onClose, onDone }:
   /** Reprise (B3) : choix de la source, cases cochées ; le plan est calculé par le serveur. */
   const [reuseMode, setReuseMode] = useState<ReuseMode>('none');
   const [fromDocumentId, setFromDocumentId] = useState<string | null>(null);
+  const [fromProjectId, setFromProjectId] = useState<string | null>(null);
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
   const applied = useRef<ReusePlan | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
@@ -43,8 +44,20 @@ export function GenerateDialog({ ctx, documentId, templateId, onClose, onDone }:
   const ordered = [...groups.main, ...groups.others];
   const referenceOptions = (refType: string | undefined) => ctx.items.filter((i) => i.typeKey === refType).map((i) => ({ id: i.id, label: `${i.ref} — ${i.title}` }));
 
-  const sourceId = reuseMode === 'previous' ? (documentId ?? null) : reuseMode === 'project' ? fromDocumentId : null;
+  const sourceId = reuseMode === 'previous' ? (documentId ?? null) : reuseMode === 'project' || reuseMode === 'other_project' ? fromDocumentId : null;
+  const otherSources = useQuery(() => (!documentId && reuseMode === 'other_project' ? call('documents.reuseSources', { projectId: ctx.project.id }) : Promise.resolve(null)), [ctx.project.id, documentId, reuseMode]);
   const sources = useQuery(() => (!documentId && reuseMode === 'project' ? call('documents.list', { projectId: ctx.project.id }) : Promise.resolve([])), [ctx.project.id, documentId, reuseMode]);
+  // Un projet ou un document d'origine qui n'est plus dans la liste rechargée (supprimé, devenu illisible) n'est plus un choix :
+  // aucun plan ni synthèse de l'ancien choix ne reste affiché.
+  useEffect(() => {
+    const projects = otherSources.data?.projects;
+    if (reuseMode !== 'other_project' || !projects || otherSources.loading) return;
+    const project = projects.find((p) => p.id === fromProjectId);
+    if (fromProjectId && !project) {
+      setFromProjectId(null);
+      setFromDocumentId(null);
+    } else if (fromDocumentId && !project?.documents.some((d) => d.id === fromDocumentId)) setFromDocumentId(null);
+  }, [otherSources.data, otherSources.loading, reuseMode, fromProjectId, fromDocumentId]);
   const planQuery = useReusePlan({ projectId: ctx.project.id, templateId: template?.id, templateVersion: version ? Number(version) : undefined, documentId: reuseMode === 'previous' ? documentId : undefined, fromDocumentId: sourceId });
   const activePlan: ReusePlan | null = reuseMode === 'none' || planQuery.error || planQuery.loading ? null : (planQuery.data ?? null);
   const startValues = useMemo(() => generationStartValues(docType?.fields ?? []), [docType]);
@@ -82,7 +95,7 @@ export function GenerateDialog({ ctx, documentId, templateId, onClose, onDone }:
   };
   const reuseNotes: Record<string, string> = {};
   for (const l of activePlan?.fields ?? []) {
-    if (checked.has(lineKey(l))) reuseNotes[l.key] = `Repris du document ${activePlan!.fromRef}`;
+    if (checked.has(lineKey(l))) reuseNotes[l.key] = activePlan!.mode === 'other_project' ? 'Repris d’un document d’un autre projet' : `Repris du document ${activePlan!.fromRef}`;
     else if (l.state === 'missing') reuseNotes[l.key] = 'Manque dans le document d’origine';
     else if (l.state === 'differs') reuseNotes[l.key] = 'Diffère du document d’origine : non repris';
   }
@@ -99,6 +112,7 @@ export function GenerateDialog({ ctx, documentId, templateId, onClose, onDone }:
     setErrors({});
     setReuseMode('none');
     setFromDocumentId(null);
+    setFromProjectId(null);
     applied.current = null;
   }, [template?.id]);
 
@@ -199,11 +213,20 @@ export function GenerateDialog({ ctx, documentId, templateId, onClose, onDone }:
         )}
         {template && (
           <ReusePanel
-            modes={documentId ? ['none', 'previous'] : ['none', 'project']}
+            modes={documentId ? ['none', 'previous'] : ['none', 'project', 'other_project']}
             mode={reuseMode}
             onMode={(m) => {
               setReuseMode(m);
-              if (m !== 'project') setFromDocumentId(null);
+              // Aucun état de l'ancien choix ne survit à un autre mode.
+              setFromDocumentId(null);
+              setFromProjectId(null);
+            }}
+            otherSources={otherSources.data ?? null}
+            otherLoading={reuseMode === 'other_project' && otherSources.loading}
+            fromProjectId={fromProjectId}
+            onProject={(id) => {
+              setFromProjectId(id);
+              setFromDocumentId(null);
             }}
             documents={sources.data ?? []}
             fromDocumentId={fromDocumentId}
