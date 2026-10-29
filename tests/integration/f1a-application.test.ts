@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { applyProjectFile } from '../../src/backend/modules/projectfile/apply';
+import { PosError } from '../../src/core/contracts/errors';
 import { readProjectFile } from '../../src/backend/modules/projectfile/read';
 import { collectProject } from '../../src/backend/modules/projectfile/select';
 import { forge, forgeText, hostileKit, poste, setCell, spaceFingerprint, table, testEnv, type Kit, type TestEnv } from './f1a-montage';
@@ -255,6 +256,46 @@ describe('F1A — refus : rien n’est écrit', () => {
   });
 });
 
+describe('F1A — modèles de documents : lien conservé s’il existe chez le receveur, vidé et signalé sinon', () => {
+  const TEMPLATE = '01a00000-0000-7000-8000-0000000000e1';
+  const TEMPLATE_VERSION = '01a00000-0000-7000-8000-0000000000e2';
+  const linked = () =>
+    forge(kit.good, (body) => {
+      setCell(table(body, 'document_details'), 0, 'template_id', TEMPLATE);
+      setCell(table(body, 'document_versions'), 0, 'template_version_id', TEMPLATE_VERSION);
+    });
+
+  it('modèle absent chez le receveur : la fabrication garde le lien, l’aperçu accepte, l’application vide les deux liens et le dit', async () => {
+    const { writeFileSync } = await import('node:fs');
+    const x = (await poste(env, 'Tess')).app;
+    await call(x, 'documents.setFolder', { folderPath: join(env.root, 'partage') });
+    const path = join(env.root, 'recus', 'modele-absent.posprojet');
+    writeFileSync(path, linked());
+    const insp = await call(x, 'projectfile.inspect', { filePath: path });
+    expect(insp.canApply).toBe(true);
+    const r = await call(x, 'projectfile.apply', { filePath: path, expected: { bodySha256: insp.bodySha256 } });
+    expect(r.clearedTemplateLinks).toBe(2);
+    expect(r.warnings.join(' ')).toMatch(/2 liens vers un modèle de document ont été vidés/);
+    const d = x.requireSession().db;
+    expect(d.get<{ n: number }>('SELECT count(*) AS n FROM document_details WHERE template_id IS NOT NULL')!.n).toBe(0);
+    expect(d.get<{ n: number }>('SELECT count(*) AS n FROM document_versions WHERE template_version_id IS NOT NULL')!.n).toBe(0);
+  });
+
+  it('modèle présent chez le receveur : le lien est conservé', async () => {
+    const { writeFileSync } = await import('node:fs');
+    const x = (await poste(env, 'Tom')).app;
+    await call(x, 'documents.setFolder', { folderPath: join(env.root, 'partage') });
+    const d = x.requireSession().db;
+    d.run(`INSERT INTO document_templates (id, name, method_key, type_key, format, created_at, created_by, updated_at, updated_by) VALUES (?, 'Modèle', 'exemple.demenagement', 'document', 'docx', '2026-10-20T10:00:00.000Z', 'Tom', '2026-10-20T10:00:00.000Z', 'Tom')`, TEMPLATE);
+    const path = join(env.root, 'recus', 'modele-present.posprojet');
+    writeFileSync(path, linked());
+    const insp = await call(x, 'projectfile.inspect', { filePath: path });
+    const r = await call(x, 'projectfile.apply', { filePath: path, expected: { bodySha256: insp.bodySha256 } });
+    expect(r.clearedTemplateLinks).toBe(1); // la version de modèle manque, le modèle existe
+    expect(d.get<{ template_id: string }>('SELECT template_id FROM document_details')!.template_id).toBe(TEMPLATE);
+  });
+});
+
 describe('F1A — atomicité et receveur averti', () => {
   it('un échec à la dernière table ne laisse rien : ni ligne, ni méthode jointe, ni événement', async () => {
     const bare = env.makeApp({ settingsDir: join(env.root, 'reglages-Ana'), defaultWorkspacesDir: join(env.root, 'espaces'), defaultUserName: 'Ana' });
@@ -265,10 +306,17 @@ describe('F1A — atomicité et receveur averti', () => {
     const read = await readProjectFile(kit.goodPath);
     const last = collectProject(kit.a.requireSession().db, kit.a.modules, projectId).tables.at(-1)!.name;
     await expect(
-      applyProjectFile({ session: s, modules: bare.modules, profile: bare.profile(), path: kit.goodPath, read, expectedSha256: read.bodySha256 }, { afterTable: (name) => { if (name === last) throw new Error('échec simulé à la dernière table'); } }),
+      applyProjectFile({ session: s, modules: bare.modules, profile: bare.profile(), path: kit.goodPath, read, expectedSha256: read.bodySha256 }, { afterTable: (name) => { if (name === last) throw new PosError('INTERNAL', 'échec simulé à la dernière table'); } }),
     ).rejects.toThrow(/échec simulé/);
     expect(spaceFingerprint(s.db)).toBe(before);
     expect(s.db.get("SELECT 1 AS x FROM method_versions WHERE method_key = 'exemple.demenagement'")).toBeUndefined();
+    // Une erreur système imprévue devient une phrase générique, sans valeur du fichier, et ne laisse rien non plus.
+    const generic = await applyProjectFile(
+      { session: s, modules: bare.modules, profile: bare.profile(), path: kit.goodPath, read, expectedSha256: read.bodySha256 },
+      { afterTable: (name) => { if (name === last) throw new Error('détail système avec une valeur TITRE-CANARI'); } },
+    ).then(() => null, (e) => e);
+    expect(generic).toMatchObject({ code: 'INTERNAL', message: 'Le projet n’a pas pu être repris : rien n’a été modifié.' });
+    expect(spaceFingerprint(s.db)).toBe(before);
   });
   it('le receveur porte le même nom qu’un auteur du fichier sous un autre identifiant : le rapport le dit, sans refuser', async () => {
     const homonym = env.makeApp({ settingsDir: join(env.root, 'reglages-Paul2'), defaultWorkspacesDir: join(env.root, 'espaces'), defaultUserName: 'Paul' });
