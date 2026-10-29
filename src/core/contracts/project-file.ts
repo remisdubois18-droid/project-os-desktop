@@ -51,6 +51,9 @@ export const PROJECT_FILE_REASONS = [
   'method_unavailable',
   'team_space',
   'documents_folder_required',
+  /** Familles propres au dépôt dans le dossier partagé (F2). */
+  'folder_not_set',
+  'folder_unreachable',
 ] as const;
 export type ProjectFileReason = (typeof PROJECT_FILE_REASONS)[number];
 
@@ -71,7 +74,33 @@ export const PROJECT_FILE_PHRASES: Record<ProjectFileReason, string> = {
   team_space:
     'Le fichier du projet est pour les espaces individuels : un espace d’équipe partage ses projets par les droits et le point de synchronisation.',
   documents_folder_required: 'Ce projet contient des documents : réglez d’abord le Dossier des documents de ce poste, puis réessayez. Rien n’a été modifié.',
+  folder_not_set: 'Choisissez d’abord le dossier partagé.',
+  folder_unreachable: 'Le dossier partagé est injoignable : vérifiez qu’il est accessible et que vous pouvez y écrire, puis réessayez. Rien n’a été écrit.',
 };
+
+/* ------------------------------------------------------------------ Dossier partagé (F2) -------------------- */
+
+/** Dossier réservé aux fichiers du projet, à la racine du Dossier des documents : créé au premier dépôt (F2, proposé). */
+export const PROJECT_FILES_DIR = 'projets-partages';
+/** Entrées de dossier examinées au plus par la liste ; au-delà, le parcours s'arrête et le dit (jamais « injoignable »). */
+export const LIST_MAX_ENTRIES = 5000;
+/** Fichiers dont l'en-tête est lu au plus (les plus récents) ; les autres sont comptés. */
+export const LIST_MAX_FILES = 200;
+/** Délai total de la liste ; un dossier qui ne répond pas dans ce délai est dit injoignable, jamais vide. */
+export const LIST_TIMEOUT_MS = 8000;
+
+/** État d'une entrée de la liste, jugé sur l'en-tête et la taille seulement. */
+export const LIST_ENTRY_STATUSES = ['ok', 'incomplete', 'too-big', 'not-project-file', 'too-new', 'unreadable'] as const;
+export type ListEntryStatus = (typeof LIST_ENTRY_STATUSES)[number];
+
+/** Compatibilité des versions de structure, d'après les seules listes de migrations. */
+export const MIGRATION_SIDES = ['file-newer', 'here-newer', 'both'] as const;
+export type MigrationSide = (typeof MIGRATION_SIDES)[number];
+export type MigrationCompat = 'same' | MigrationSide;
+
+/** État du dossier partagé dans la liste. */
+export const LIST_FOLDER_STATES = ['none', 'unreachable', 'ready'] as const;
+export type ListFolderState = (typeof LIST_FOLDER_STATES)[number];
 
 /** Relation entre l'historique local d'un projet et celui du fichier (base de T3). */
 export const HISTORY_RELATIONS = ['identical', 'file-newer', 'local-newer', 'diverged'] as const;
