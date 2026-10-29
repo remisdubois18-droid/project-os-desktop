@@ -29,6 +29,9 @@ const MODULE_IMPORT_EXCEPTIONS = [
   // au poste par les fonctions de K, sans les recopier ; passage accordé le 2026-10-29 par ORCH (P-6).
   { from: 'backend/modules/projectfile/select.ts', to: 'backend/modules/sync/scopes.ts', names: ['scopedTables'] },
   { from: 'backend/modules/projectfile/select.ts', to: 'backend/modules/sync/station.ts', names: ['stationDataOf', 'isStationHistory'] },
+  // F2 (dépôt dans le dossier partagé) : le dépôt contrôle que le Dossier des documents est joignable et inscriptible par le contrôle
+  // borné du module des documents, sans le recopier ; passage accordé le 2026-10-29 par ORCH (P-6).
+  { from: 'backend/modules/projectfile/shared.ts', to: 'backend/modules/documents/folder.ts', names: ['probeFolder'] },
   // La vérification d'un fichier reçu juge chaque ligne par le verdict de portée de K (le projet du fichier pour seule vue).
   { from: 'backend/modules/projectfile/verify.ts', to: 'backend/modules/sync/scopes.ts', names: ['scopedTables', 'rowVerdict', 'ScopeReader'] },
   { from: 'backend/modules/projectfile/verify.ts', to: 'backend/modules/sync/station.ts', names: ['stationDataOf', 'isStationHistory'] },

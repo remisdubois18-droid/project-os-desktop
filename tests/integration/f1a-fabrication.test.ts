@@ -322,7 +322,9 @@ describe('F1A — documents et pièces : inventoriés, signalés, jamais joints'
     expect([...tables].sort()).toEqual(['card_files', 'document_versions']);
     expect(f.body.files.every((x) => x.location === 'workspace' && x.presentAtOrigin === 'found')).toBe(true);
     expect(f.body.files.find((x) => x.table === 'card_files')!.itemRef).toMatch(/^A-/);
-    expect(r.warnings.join(' ')).toMatch(/3 fichiers ne sont que sur ce poste/);
+    // F2 (constat 9) : les documents (conseil réalisable) et les pièces (aucun conseil) ont chacun leur phrase.
+    expect(r.warnings.join(' ')).toMatch(/2 documents ne sont que sur ce poste/);
+    expect(r.warnings.join(' ')).toMatch(/1 pièce jointe reste sur ce poste/);
     // Aucun octet de fichier n’est dans le fichier du projet.
     expect(f.text).not.toContain('Plan version un');
     expect(f.text).not.toContain('cartons, scotch');
