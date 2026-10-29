@@ -58,8 +58,8 @@ import { throwIfAborted, type RunControl } from './operation';
 import { expectedSchemaObjects, type MigrationsModule, type SchemaObject } from './schema';
 import type { MeetingGuestPorts, ServiceWriteInput, ServiceWriteTarget } from '../types';
 
-/** Genres d'éléments dont le sujet affiché est le résumé du module (demandes K-1, M-1). */
-const SUMMARY_SUBJECT = /^(access_|provider)/;
+/** Genres d'éléments dont le sujet affiché est le résumé du module (demandes K-1, M-1 ; commentaires, étiquettes, pièces jointes et tableaux : CORR-AUDIT-47, point 5). */
+const SUMMARY_SUBJECT = /^(access_|provider|comment$|label$|card_file$|board$)/;
 
 export interface AuditFilters {
   projectId?: string | null | undefined;
