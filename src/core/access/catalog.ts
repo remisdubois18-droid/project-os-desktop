@@ -754,6 +754,11 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'cardfile.remove': w('Retirer une pièce jointe d’une carte', 'items', entity()),
   'cardfile.counts': r('Compter les pièces jointes des cartes d’un projet', 'items', project()),
 
+  /* ---------------------------------------------------------------- Fichier du projet (module `projectfile`, F1A) */
+  // Groupe « Sauvegardes » : aucun préréglage ne reçoit ces capacités. Le fichier est en clair et contient tout le projet :
+  // il se fabrique sur le droit de tout lire (`admin`), comme l'export de toutes les données.
+  'projectfile.build': a('Fabriquer le fichier d’un projet', 'backup'),
+
   /* ---------------------------------------------------------------- Comptes et droits */
   'access.status': always('État des droits et compte courant', 'access', ACCOUNT),
   'access.selectAccount': always('Choisir son compte sur ce poste', 'access', ACCOUNT, 'write'),

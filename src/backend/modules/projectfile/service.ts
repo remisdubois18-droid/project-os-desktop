@@ -1,0 +1,248 @@
+/**
+ * Fabrication du fichier du projet (F1A, UC-42 partiel) : contrôle de la destination, collecte des lignes du projet par les
+ * déclarations des modules, inventaire des fichiers non repris, écriture atomique. Lecture seule sur l'espace : ni événement,
+ * ni révision, ni fichier. Pas de trace de la fabrication (la sortie réelle d'un projet est son dépôt, tranche suivante).
+ */
+import { lstatSync, statSync } from 'node:fs';
+import { stat } from 'node:fs/promises';
+import { basename, dirname, join, resolve } from 'node:path';
+import type { ProjectFileBuilt } from '../../../core/contracts/api/projectfile';
+import type { Actor } from '../../../core/contracts/entities';
+import { PosError } from '../../../core/contracts/errors';
+import {
+  PROJECT_FILE_EXTENSION,
+  PROJECT_FILE_FORMAT,
+  PROJECT_FILE_FORMAT_VERSION,
+  PROJECT_FILE_LIMITS,
+  PROJECT_FILE_PHRASES,
+  type ProjectFileBody,
+  type ProjectFileHeader,
+  type ProjectFileInventoryEntry,
+} from '../../../core/contracts/project-file';
+import { isWindowsReservedName } from '../../../core/domain/archive-paths';
+import { parseProjectFileBody, projectFileName } from '../../../core/domain/project-file';
+import { isProgramFile } from '../../../core/documents/program-files';
+import { documentsFolderOf } from '../../workspace/integrity';
+import type { WorkspaceSession } from '../../workspace/session';
+import { isWithinDirectory, refuseInsideDirectory } from '../../util/paths';
+import { sha256 } from '../../util/hash';
+import type { BackendModule } from '../types';
+import { collectProject, tooBigText, type Collected } from './select';
+import { writeNewFile } from './write';
+
+export type Limits = { -readonly [K in keyof typeof PROJECT_FILE_LIMITS]: number };
+
+export interface BuildInput {
+  session: WorkspaceSession;
+  modules: readonly BackendModule[];
+  /** Profil de l'installation : auteur du fichier. */
+  profile: Actor;
+  projectId: string;
+  filePath: string;
+  plain?: boolean | undefined;
+}
+
+/** Aides internes des essais : bornes injectées et échec simulé, jamais lus d'une variable d'environnement. */
+export interface BuildInternals {
+  limits?: Partial<Limits>;
+  beforePublish?: () => void;
+}
+
+const FLUX = /:/;
+const PROBE_TIMEOUT_MS = 3000;
+
+/** Espace d'équipe (`access_settings.team`) : la table peut manquer dans un très ancien espace. */
+export function isTeamSpace(session: WorkspaceSession): boolean {
+  const db = session.db;
+  if (!db.get("SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = 'access_settings'")) return false;
+  return db.get<{ value: string }>("SELECT value FROM access_settings WHERE key = 'team'")?.value === '1';
+}
+
+export const refusal = (code: 'VALIDATION' | 'UNSUPPORTED' | 'CONFLICT' | 'NOT_FOUND', reason: keyof typeof PROJECT_FILE_PHRASES | null, message: string): PosError =>
+  new PosError(code, message, reason ? { reason } : undefined);
+
+/** Contrôle de la destination, avant tout travail : extension, nom sûr, hors de l'espace, dossier existant, rien d'existant. */
+function checkDestination(session: WorkspaceSession, filePath: string): string {
+  const target = resolve(filePath);
+  const name = basename(target);
+  const stem = name.slice(0, -PROJECT_FILE_EXTENSION.length);
+  if (!name.toLowerCase().endsWith(PROJECT_FILE_EXTENSION) || stem === '')
+    throw refusal('VALIDATION', null, `Le fichier du projet porte l’extension « ${PROJECT_FILE_EXTENSION} » : choisissez un nom comme « Projet${PROJECT_FILE_EXTENSION} ».`);
+  if (FLUX.test(name) || isWindowsReservedName(name) || isWindowsReservedName(stem) || isProgramFile(stem) || isProgramFile(name))
+    throw refusal('VALIDATION', null, 'Ce nom de fichier n’est pas utilisable : évitez les « : », les noms réservés de Windows et les noms de programmes.');
+  refuseInsideDirectory(session.info.directory, target, 'Le fichier du projet');
+  let parent;
+  try {
+    parent = statSync(dirname(target));
+  } catch {
+    throw refusal('VALIDATION', null, 'Le dossier de destination n’existe pas : choisissez un dossier existant.');
+  }
+  if (!parent.isDirectory()) throw refusal('VALIDATION', null, 'Le dossier de destination n’existe pas : choisissez un dossier existant.');
+  try {
+    lstatSync(target);
+    throw refusal('CONFLICT', null, 'Un fichier existe déjà à cet emplacement : rien n’a été remplacé.');
+  } catch (e) {
+    if (PosError.is(e)) throw e;
+  }
+  return target;
+}
+
+/* ------------------------------------------------------------------ Inventaire des fichiers ---------------- */
+
+async function probe(path: string, expectedSize: number, sharedRoot: string | null): Promise<ProjectFileInventoryEntry['presentAtOrigin']> {
+  let timer: NodeJS.Timeout | undefined;
+  const timeout = new Promise<'timeout'>((done) => {
+    timer = setTimeout(() => done('timeout'), PROBE_TIMEOUT_MS);
+    timer.unref();
+  });
+  try {
+    const r = await Promise.race([stat(path).then((s) => s, (e: NodeJS.ErrnoException) => e), timeout]);
+    if (r === 'timeout') return 'unreachable';
+    if (r instanceof Error) {
+      if (r.code !== 'ENOENT' && r.code !== 'ENOTDIR') return 'unreachable';
+      // Dossier partagé absent : le fichier n'est pas « manquant », on ne peut pas le dire.
+      if (sharedRoot !== null) {
+        const root = await stat(sharedRoot).then(() => true, () => false);
+        if (!root) return 'unreachable';
+      }
+      return 'missing';
+    }
+    return r.isFile() && r.size === expectedSize ? 'found' : 'size-differs';
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+const OWNER_COLUMNS = ['item_id', 'document_id', 'meeting_id'];
+
+/** Fichiers désignés par les lignes reprises (déclarations `managedFiles` des tables reprises), sans en lire le contenu. */
+async function inventoryOf(session: WorkspaceSession, modules: readonly BackendModule[], c: Collected): Promise<ProjectFileInventoryEntry[]> {
+  const out: ProjectFileInventoryEntry[] = [];
+  const items = c.tables.find((t) => t.name === 'items');
+  const refOf = new Map<string, string>();
+  if (items) {
+    const idi = items.columns.indexOf('id');
+    const refi = items.columns.indexOf('ref');
+    for (const r of items.rows) refOf.set(String(r[idi]), String(r[refi]));
+  }
+  const sharedRoot = documentsFolderOf(session.db);
+  for (const m of modules) {
+    for (const d of m.replication?.managedFiles ?? []) {
+      const t = c.tables.find((x) => x.name === d.table);
+      if (!t) continue;
+      const ix = (col: string) => t.columns.indexOf(col);
+      const owner = OWNER_COLUMNS.find((col) => ix(col) >= 0);
+      for (const r of t.rows) {
+        const relative = String(r[ix(d.pathColumn)]);
+        const absolute = d.locate ? d.locate(session, relative) : join(session.info.directory, ...relative.split('/'));
+        const inWorkspace = isWithinDirectory(session.info.directory, absolute);
+        const size = Number(r[ix(d.sizeColumn)]);
+        out.push({
+          table: d.table,
+          rowId: String(r[ix('id')] ?? r[0]),
+          itemRef: owner ? (refOf.get(String(r[ix(owner)])) ?? null) : null,
+          name: String(r[ix('file_name')] ?? basename(relative)),
+          size,
+          sha256: typeof r[ix(d.sha256Column)] === 'string' ? String(r[ix(d.sha256Column)]) : null,
+          location: inWorkspace ? 'workspace' : 'shared',
+          presentAtOrigin: await probe(absolute, size, inWorkspace ? null : sharedRoot),
+        });
+      }
+    }
+  }
+  return out;
+}
+
+function warningsOf(files: readonly ProjectFileInventoryEntry[]): string[] {
+  const out: string[] = [];
+  const local = files.filter((f) => f.location === 'workspace');
+  if (local.length > 0) {
+    const names = local.slice(0, 5).map((f) => f.name).join(', ') + (local.length > 5 ? '…' : '');
+    const subject = local.length === 1 ? '1 fichier n’est que sur ce poste' : `${local.length} fichiers ne sont que sur ce poste`;
+    out.push(`${subject} (dans l’espace : ${names}) : la personne qui reprendra le projet ne les retrouvera pas ; rangez les documents dans le Dossier des documents partagé.`);
+  }
+  const lost = files.filter((f) => f.presentAtOrigin === 'missing' || f.presentAtOrigin === 'size-differs');
+  if (lost.length > 0) out.push(lost.length === 1 ? '1 fichier est déjà introuvable ou modifié sur ce poste.' : `${lost.length} fichiers sont déjà introuvables ou modifiés sur ce poste.`);
+  const unreachable = files.filter((f) => f.presentAtOrigin === 'unreachable');
+  if (unreachable.length > 0) out.push(unreachable.length === 1 ? '1 fichier n’a pas pu être vérifié (dossier injoignable).' : `${unreachable.length} fichiers n’ont pas pu être vérifiés (dossier injoignable).`);
+  return out;
+}
+
+/* ------------------------------------------------------------------ Fabrication --------------------------- */
+
+export async function buildProjectFile(input: BuildInput, internals: BuildInternals = {}): Promise<ProjectFileBuilt> {
+  const limits: Limits = { ...PROJECT_FILE_LIMITS, ...internals.limits };
+  const { session, modules } = input;
+  if (input.plain !== true)
+    throw refusal('VALIDATION', null, 'Le fichier du projet est en clair : toute personne qui peut le lire lit tout le projet. Confirmez que vous voulez un fichier en clair pour continuer.');
+  if (isTeamSpace(session)) throw refusal('UNSUPPORTED', 'team_space', PROJECT_FILE_PHRASES.team_space);
+  const project = session.db.get<{ id: string; name: string; code: string | null; status: string; method_key: string; method_version: string }>(
+    'SELECT id, name, code, status, method_key, method_version FROM projects WHERE id = ?',
+    input.projectId,
+  );
+  if (!project) throw refusal('NOT_FOUND', null, 'Ce projet n’existe pas dans cet espace.');
+  const target = checkDestination(session, input.filePath);
+
+  const collected = collectProject(session.db, modules, project.id);
+  const rowsTotal = collected.tables.reduce((n, t) => n + t.rows.length, 0);
+  const tooBig = (text: string) => refusal('VALIDATION', 'too_big', text);
+  if (collected.tables.length > limits.tables) throw tooBig(tooBigText('tables', collected.tables.length, limits.tables));
+  for (const t of collected.tables) {
+    if (t.columns.length > limits.columnsPerTable) throw tooBig(tooBigText('colonnes', t.columns.length, limits.columnsPerTable));
+    if (t.rows.length > limits.rowsPerTable) throw tooBig(tooBigText('lignes dans une même table', t.rows.length, limits.rowsPerTable));
+  }
+  if (rowsTotal > limits.rowsTotal) throw tooBig(tooBigText('lignes', rowsTotal, limits.rowsTotal));
+
+  const methodRow = session.db.get<{ definition: string }>('SELECT definition FROM method_versions WHERE method_key = ? AND version = ?', project.method_key, project.method_version);
+  if (!methodRow) throw refusal('VALIDATION', null, 'La méthode de ce projet est introuvable dans cet espace : le fichier n’a pas été fabriqué.');
+  const files = await inventoryOf(session, modules, collected);
+  if (files.length > limits.inventoryEntries) throw tooBig(tooBigText('fichiers', files.length, limits.inventoryEntries));
+
+  const migrations = session.db.all<{ id: string }>('SELECT id FROM _migrations ORDER BY rowid').map((m) => m.id);
+  if (migrations.length > limits.migrationIds) throw tooBig(tooBigText('versions de structure', migrations.length, limits.migrationIds));
+  const counts = Object.fromEntries(collected.tables.map((t) => [t.name, t.rows.length]));
+  const projectIdentity = { id: project.id, name: project.name, code: project.code ?? '', status: project.status, methodKey: project.method_key, methodVersion: project.method_version };
+  const history = { events: collected.eventIds.length, head: collected.head };
+  const body: ProjectFileBody = {
+    meta: { project: projectIdentity, migrations, history, counts },
+    method: JSON.parse(methodRow.definition) as Record<string, unknown>,
+    tables: collected.tables,
+    files,
+    notCarried: collected.notCarried,
+  };
+  // Ce que l'on écrit doit pouvoir être relu par le lecteur du même logiciel.
+  const judged = parseProjectFileBody(JSON.parse(JSON.stringify(body)));
+  if (!judged.ok) throw refusal('VALIDATION', null, 'Une valeur de ce projet ne peut pas être écrite dans un fichier du projet : le fichier n’a pas été fabriqué.');
+  const bodyBytes = Buffer.from(JSON.stringify(body), 'utf8');
+  const bodySha256 = sha256(bodyBytes);
+  const header: ProjectFileHeader = {
+    format: PROJECT_FILE_FORMAT,
+    formatVersion: PROJECT_FILE_FORMAT_VERSION,
+    createdAt: session.now(),
+    createdBy: { id: input.profile.id, name: input.profile.name },
+    appVersion: session.appVersion,
+    origin: { workspaceId: session.info.id, workspaceName: session.info.name },
+    project: projectIdentity,
+    schema: { migrations },
+    history,
+    counts,
+    body: { bytes: bodyBytes.length, sha256: bodySha256 },
+  };
+  const headerBytes = Buffer.from(JSON.stringify(header), 'utf8');
+  if (headerBytes.length > limits.headerBytes) throw tooBig(tooBigText('octets d’en-tête', headerBytes.length, limits.headerBytes));
+  const size = headerBytes.length + 1 + bodyBytes.length;
+  if (size > limits.fileBytes) throw tooBig(tooBigText('octets', size, limits.fileBytes));
+  const data = Buffer.concat([headerBytes, Buffer.from('\n'), bodyBytes]);
+  writeNewFile(target, data, internals.beforePublish ? { beforePublish: internals.beforePublish } : {});
+  return {
+    path: target,
+    size,
+    bodySha256,
+    counts,
+    head: collected.head,
+    events: collected.eventIds.length,
+    warnings: warningsOf(files),
+    notCarried: collected.notCarried,
+    suggestedName: projectFileName(project.name, header.createdAt, bodySha256),
+  };
+}
