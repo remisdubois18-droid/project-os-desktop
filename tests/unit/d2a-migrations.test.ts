@@ -130,7 +130,7 @@ describe('D2a : migration boards.0002_board_limits', () => {
     const now = dump(db1, otherTables);
     for (const t of otherTables) expect(t === 'actors' ? stripSeen(now[t]!) : now[t], `table ${t}`).toEqual(t === 'actors' ? stripSeen(snapshot[t]!) : snapshot[t]);
     for (const t of BOARD_TABLES_BEFORE) expect(tableNames(db1)).toContain(t);
-    expect(appliedMigrations(db1).map((m) => m.id)).toEqual([...appliedBefore, 'boards.0002_board_limits', 'boards.0003_board_done']);
+    expect(appliedMigrations(db1).map((m) => m.id)).toEqual([...appliedBefore, 'boards.0002_board_limits', 'boards.0003_board_done', 'boards.0004_free_columns']);
     expect((await after.call('board.get', { projectId: project.id, viewKey: 'kanban' })).display).toHaveLength(1);
   });
 

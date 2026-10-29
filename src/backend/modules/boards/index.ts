@@ -1,6 +1,6 @@
 /**
- * Module backend « boards » — responsable : chantier D1B (colonnes du tableau Kanban : colonnes libres quand la méthode ne
- * fixe pas d'étapes, réglage d'affichage quand elle en fixe ; UC-16, UC-37, UC-42).
+ * Module backend « boards » — responsable : chantier D1B (colonnes du tableau Kanban ; UC-16, UC-37, UC-42), puis K-LIBRE
+ * (colonnes libres sur tous les projets, colonnes de départ à la création d'un projet, migration `boards.0004_free_columns`).
  * Migrations : identifiants `boards.NNNN_nom`. Méthodes d'API : `board.*` (contrat : src/core/contracts/api/boards.ts).
  */
 import type { BoardApi } from '../../../core/contracts/api';
@@ -29,6 +29,11 @@ export const boardsModule: BackendModule = {
   id: 'boards',
   migrations: boardsMigrations,
   createHandlers: createBoardHandlers,
+  /**
+   * Colonnes de départ d'un projet neuf (K-LIBRE, Q2 A) : une par étape de chaque vue Kanban à étapes, aux noms de la méthode.
+   * Dans la transaction de la création : captées et rejouées avec elle ; leurs identifiants passent par `newEntityId()`.
+   */
+  afterProjectCreate: (session, e) => session.service('boards', (s) => new BoardService(s)).createStartColumns(e.project),
   /**
    * Réplication : les tables sont répliquées, de portée projet (colonne `project_id` de la ligne, comme les listes à
    * cocher). Les écritures sont captées et rejouées ; l'identifiant d'une colonne libre est créé par
