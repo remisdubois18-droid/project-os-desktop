@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { launch, sandbox, shot, type Sandbox } from './app';
-import { applyHostedDisplay, dragCardToColumn, dragCardToFreeSpot, dragCardToPosition } from './helpers/kanban';
+import { applyHostedDisplay, dragCardToColumn, dragCardToPosition, START_COLUMN } from './helpers/kanban';
 
 /** Appelle l'API du noyau comme l'écran (pont du processus de rendu). */
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
@@ -74,8 +74,8 @@ async function reopen(app: ElectronApplication, s: Sandbox, projectName: string)
 }
 
 const order = (page: Page) => page.locator('.kanban-col').evaluateAll((els) => els.map((e) => (e as unknown as { dataset: Record<string, string> }).dataset.state));
-const header = (page: Page, state: string) => page.locator(`.kanban-col[data-state="${state}"] .kanban-col-header > span`).first();
-const cards = (page: Page, state: string) => page.locator(`.kanban-col[data-state="${state}"] .kanban-card .ref`).allTextContents();
+const header = (page: Page, state: string) => page.locator(`.kanban-col[aria-label="Colonne ${START_COLUMN[state] ?? state}"] .kanban-col-header > span`).first();
+const cards = (page: Page, state: string) => page.locator(`.kanban-col[aria-label="Colonne ${START_COLUMN[state] ?? state}"] .kanban-card .ref`).allTextContents();
 const panel = (page: Page) => page.getByRole('dialog', { name: 'Colonnes du tableau' });
 const openPanel = async (page: Page) => {
   await page.getByTestId('kanban-columns-open').click();
@@ -117,13 +117,13 @@ test('mode fixe : bandeau, renommer, masquer, réordonner, revenir aux colonnes 
   await panel(page).getByRole('button', { name: 'Enregistrer' }).click();
   await expect(row(page, 'en_cours')).toContainText('(étape « En cours » de la méthode)');
   await closePanel(page);
-  await expect(header(page, 'en_cours')).toHaveText('Je m’en occupe');
-  await expect(page.locator('.kanban-col[data-state="en_cours"]')).toHaveCount(1);
+  await expect(header(page, 'Je m’en occupe')).toHaveText('Je m’en occupe');
+  await expect(page.locator('.kanban-col[aria-label="Colonne En cours"]')).toHaveCount(0);
 
   // 3. Masquer une colonne vide (sans confirmation), puis une colonne non vide (avec confirmation).
   await openPanel(page);
   await row(page, 'bloquee').getByRole('button', { name: /^Masquer/ }).click();
-  await expect(page.locator('.kanban-col[data-state="bloquee"]')).toHaveCount(0);
+  await expect(page.locator('.kanban-col[aria-label="Colonne Bloquée"]')).toHaveCount(0);
   await expect(page.getByTestId('kanban-hidden-line')).toHaveText(/1 colonne masquée \(0 carte\)/);
   // La colonne de départ n'a pas de « Masquer » et dit pourquoi.
   await expect(row(page, 'a_faire').getByRole('button', { name: /^Masquer/ })).toHaveCount(0);
@@ -131,10 +131,10 @@ test('mode fixe : bandeau, renommer, masquer, réordonner, revenir aux colonnes 
   await row(page, 'annulee').getByRole('button', { name: /^Masquer/ }).click();
   const confirm = panel(page).getByTestId('kanban-hide-confirm');
   await expect(confirm).toContainText('Masquer la colonne « Annulée » ? Sa carte reste dans le projet (liste, calendrier…)');
-  await expect(page.locator('.kanban-col[data-state="annulee"]')).toHaveCount(1); // pas encore masquée
+  await expect(page.locator('.kanban-col[aria-label="Colonne Annulée"]')).toHaveCount(1); // pas encore masquée
   await shot(page, 'd1b-fixe-masquer-confirmation');
   await confirm.getByRole('button', { name: 'Masquer' }).click();
-  await expect(page.locator('.kanban-col[data-state="annulee"]')).toHaveCount(0);
+  await expect(page.locator('.kanban-col[aria-label="Colonne Annulée"]')).toHaveCount(0);
   await closePanel(page);
   await expect(page.getByTestId('kanban-hidden-line')).toHaveText(/2 colonnes masquées \(1 carte\)/);
   await shot(page, 'd1b-fixe-colonnes-masquees');
@@ -143,7 +143,7 @@ test('mode fixe : bandeau, renommer, masquer, réordonner, revenir aux colonnes 
   // « Afficher » rouvre la fenêtre, où chaque colonne masquée se réaffiche.
   await page.getByTestId('kanban-hidden-show').click();
   await row(page, 'bloquee').getByRole('button', { name: /^Afficher/ }).click();
-  await expect(page.locator('.kanban-col[data-state="bloquee"]')).toHaveCount(1);
+  await expect(page.locator('.kanban-col[aria-label="Colonne Bloquée"]')).toHaveCount(1);
   await closePanel(page);
   await expect(page.getByTestId('kanban-hidden-line')).toHaveText(/1 colonne masquée \(1 carte\)/);
 
@@ -163,7 +163,7 @@ test('mode fixe : bandeau, renommer, masquer, réordonner, revenir aux colonnes 
   // 5. Relance complète : même disposition (ordre, nom, colonnes masquées).
   ({ app, page } = await reopen(app, s, 'Projet colonnes'));
   await expect.poll(() => order(page)).toEqual(['terminee', 'a_faire', 'en_cours', 'bloquee']);
-  await expect(header(page, 'en_cours')).toHaveText('Je m’en occupe');
+  await expect(header(page, 'Je m’en occupe')).toHaveText('Je m’en occupe');
   await expect(page.getByTestId('kanban-hidden-line')).toHaveText(/1 colonne masquée \(1 carte\)/);
 
   // 6. « Revenir aux colonnes de la méthode ».
@@ -196,33 +196,33 @@ test('mode fixe : le glisser reste soumis aux règles de la méthode, colonne re
   await row(page, 'terminee').getByRole('button', { name: /^Monter/ }).click();
   await row(page, 'terminee').getByRole('button', { name: /^Monter/ }).click();
   await closePanel(page);
-  await expect(header(page, 'terminee')).toHaveText('Fini');
+  await expect(header(page, 'Fini')).toHaveText('Fini');
 
   // Passage non déclaré (« À faire » → « Terminée ») : refusé, la notification cite le nom affiché suivi de l'étape de la méthode.
-  await dragCardToColumn(page, 'A-1', 'terminee');
+  await dragCardToColumn(page, 'A-1', { name: 'Fini' });
   const refusal = page.getByRole('alert').filter({ hasText: 'Cette étape n’est pas permise par votre méthode' });
   await expect(refusal).toContainText('A-1 ne peut pas passer de « À faire » à « Fini » (étape « Terminée » de la méthode) : votre méthode ne prévoit pas ce passage.');
-  await expect(page.locator('.kanban-col[data-state="a_faire"] .kanban-card[data-item-ref="A-1"]')).toBeVisible();
+  await expect(page.locator('.kanban-col[aria-label="Colonne À faire"] .kanban-card[data-item-ref="A-1"]')).toBeVisible();
   await shot(page, 'd1b-fixe-refus-nom-affiche');
   await refusal.getByRole('button', { name: 'Fermer la notification' }).click();
 
   // Passage permis, puis commentaire obligatoire (« En cours » → « Terminée » renommée « Fini »).
-  await dragCardToColumn(page, 'A-1', 'en_cours');
-  await expect(page.locator('.kanban-col[data-state="en_cours"] .kanban-card[data-item-ref="A-1"]')).toBeVisible();
-  await dragCardToColumn(page, 'A-1', 'terminee');
+  await dragCardToColumn(page, 'A-1', { name: 'En cours' });
+  await expect(page.locator('.kanban-col[aria-label="Colonne En cours"] .kanban-card[data-item-ref="A-1"]')).toBeVisible();
+  await dragCardToColumn(page, 'A-1', { name: 'Fini' });
   const reason = page.getByRole('dialog', { name: /A-1/ });
   await expect(reason).toContainText('Commentaire obligatoire');
   await reason.getByLabel('Commentaire obligatoire').fill('Livré et vérifié.');
   await reason.getByRole('button', { name: 'Confirmer' }).click();
-  await expect(page.locator('.kanban-col[data-state="terminee"] .kanban-card[data-item-ref="A-1"]')).toBeVisible();
+  await expect(page.locator('.kanban-col[aria-label="Colonne Fini"] .kanban-card[data-item-ref="A-1"]')).toBeVisible();
 
   // Condition non remplie (« En cours » → « Bloquée » exige un responsable) : refus avec les raisons de la méthode.
-  await dragCardToColumn(page, 'A-2', 'en_cours');
-  await expect(page.locator('.kanban-col[data-state="en_cours"] .kanban-card[data-item-ref="A-2"]')).toBeVisible();
-  await dragCardToColumn(page, 'A-2', 'bloquee');
+  await dragCardToColumn(page, 'A-2', { name: 'En cours' });
+  await expect(page.locator('.kanban-col[aria-label="Colonne En cours"] .kanban-card[data-item-ref="A-2"]')).toBeVisible();
+  await dragCardToColumn(page, 'A-2', { name: 'Bloquée' });
   const condition = page.getByRole('alert').filter({ hasText: 'ne peut pas passer à « Bloquée »' });
   await expect(condition).toContainText('Le champ « Responsable » doit être renseigné.');
-  await expect(page.locator('.kanban-col[data-state="en_cours"] .kanban-card[data-item-ref="A-2"]')).toBeVisible();
+  await expect(page.locator('.kanban-col[aria-label="Colonne En cours"] .kanban-card[data-item-ref="A-2"]')).toBeVisible();
   await app.close();
 });
 
@@ -325,9 +325,9 @@ test('mode libre : colonnes construites, départ rapide sans doublon, cartes ran
 
   // 5. Glisser une carte dans « Je m’en occupe », à une position précise ; aucune étape n'est écrite.
   const doingId = await idOf(page, projectId, 'Je m’en occupe');
-  await dragCardToFreeSpot(page, 'A-1', { column: doingId, bottom: true });
+  await dragCardToPosition(page, 'A-1', { id: doingId, bottom: true });
   await expect.poll(() => freeCards(page, doingId)).toEqual(['A-1']);
-  await dragCardToFreeSpot(page, 'A-2', { column: doingId, before: 'A-1' }, async () => {
+  await dragCardToPosition(page, 'A-2', { id: doingId, before: 'A-1' }, async () => {
     await expect(page.locator('.kanban-card[data-drop]')).toHaveCount(1);
     await shot(page, 'd1b-libre-glisser-position');
   });
@@ -335,7 +335,7 @@ test('mode libre : colonnes construites, départ rapide sans doublon, cartes ran
   const items = await api<{ ref: string; state: string | null; rev: number }[]>(page, 'items.list', { projectId });
   for (const ref of ['A-1', 'A-2']) expect(items.find((i) => i.ref === ref)).toMatchObject({ state: null, rev: 1 });
   // Dans la même colonne : un simple changement de place (aucun placement écrit).
-  await dragCardToFreeSpot(page, 'A-1', { column: doingId, before: 'A-2' });
+  await dragCardToPosition(page, 'A-1', { id: doingId, before: 'A-2' });
   await expect.poll(() => freeCards(page, doingId)).toEqual(['A-1', 'A-2']);
   await shot(page, 'd1b-libre-garni');
   // Relance : même place.
@@ -411,7 +411,7 @@ test('regrouper « Annulée » avec « Terminée » : une carte garde son étape
   await expect.poll(() => cards(page, 'annulee')).toEqual(['A-2']);
   // « Bloquée » est masquée : à 1024 px de large, le tableau garde ainsi trois colonnes atteignables à la souris.
   await api(page, 'board.setDisplay', { projectId, viewKey: 'kanban', stateKey: 'bloquee', hidden: true });
-  await expect(page.locator('.kanban-col[data-state="bloquee"]')).toHaveCount(0);
+  await expect(page.locator('.kanban-col[aria-label="Colonne Bloquée"]')).toHaveCount(0);
 
   // 1. Regrouper : la fenêtre propose les colonnes qui peuvent accueillir (jamais la colonne elle-même), dit ce qui se passe.
   await openPanel(page);
@@ -423,7 +423,7 @@ test('regrouper « Annulée » avec « Terminée » : une carte garde son étape
   await merge.getByLabel('Regrouper avec la colonne').selectOption({ label: 'Terminée' });
   await expect(merge).toContainText('Regrouper « Annulée » avec « Terminée » : les cartes des deux étapes s’affichent dans une seule colonne.');
   await merge.getByRole('button', { name: 'Regrouper' }).click();
-  await expect(page.locator('.kanban-col[data-state="annulee"]')).toHaveCount(0);
+  await expect(page.locator('.kanban-col[aria-label="Colonne Annulée"]')).toHaveCount(0);
   // Ni chaîne ni cycle à l'écran : l'hôte ne se regroupe plus, et la colonne regroupée n'est plus proposée comme hôte.
   await expect(row(page, 'terminee').getByRole('button', { name: /^Regrouper avec/ })).toHaveCount(0);
   await expect(row(page, 'annulee').getByRole('button', { name: /^Défaire le regroupement/ })).toBeVisible();
@@ -436,30 +436,30 @@ test('regrouper « Annulée » avec « Terminée » : une carte garde son étape
   await expect.poll(() => cards(page, 'terminee')).toEqual(['A-1', 'A-2']);
   await expect(page.locator('.kanban-card[data-item-ref="A-1"] [data-testid="kanban-card-step"]')).toHaveText('Étape « Terminée »');
   await expect(page.locator('.kanban-card[data-item-ref="A-2"] [data-testid="kanban-card-step"]')).toHaveText('Étape « Annulée »');
-  await expect(page.locator('.kanban-col[data-state="a_faire"] [data-testid="kanban-card-step"]')).toHaveCount(0);
+  await expect(page.locator('.kanban-col[aria-label="Colonne À faire"] [data-testid="kanban-card-step"]')).toHaveCount(0);
   await shot(page, 'd1b-fixe-colonne-regroupee');
 
   // 3. Dépôt dans la colonne où la carte est déjà affichée : un simple changement de place, jamais un passage d'étape.
   const before = await api<{ ref: string; state: string; rev: number }[]>(page, 'items.list', { projectId });
-  await dragCardToPosition(page, 'A-2', { state: 'terminee', before: 'A-1' });
+  await dragCardToPosition(page, 'A-2', { name: 'Terminée', before: 'A-1' });
   await expect.poll(() => cards(page, 'terminee')).toEqual(['A-2', 'A-1']);
   const after = await api<{ ref: string; state: string; rev: number }[]>(page, 'items.list', { projectId });
   expect(after.find((i) => i.ref === 'A-2')).toMatchObject({ state: 'annulee', rev: before.find((i) => i.ref === 'A-2')!.rev });
   await expect(page.locator('.kanban-card[data-item-ref="A-2"] [data-testid="kanban-card-step"]')).toHaveText('Étape « Annulée »');
 
   // 4. Un dépôt d'une carte venue d'une autre colonne affichée donne l'étape de l'hôte (avec les règles de la méthode).
-  await dragCardToColumn(page, 'A-3', 'terminee');
+  await dragCardToColumn(page, 'A-3', { name: 'Terminée' });
   await expect.poll(() => cards(page, 'terminee')).toContain('A-3');
   expect((await api<{ ref: string; state: string }[]>(page, 'items.list', { projectId })).find((i) => i.ref === 'A-3')!.state).toBe('terminee');
   await expect(page.locator('.kanban-card[data-item-ref="A-3"] [data-testid="kanban-card-step"]')).toHaveText('Étape « Terminée »');
 
   // 5. Relance : le regroupement est conservé ; « Défaire » rend les deux colonnes.
   ({ app, page } = await reopen(app, s, 'Projet regroupé'));
-  await expect(page.locator('.kanban-col[data-state="annulee"]')).toHaveCount(0);
+  await expect(page.locator('.kanban-col[aria-label="Colonne Annulée"]')).toHaveCount(0);
   await expect.poll(() => cards(page, 'terminee')).toHaveLength(3);
   await openPanel(page);
   await row(page, 'annulee').getByRole('button', { name: /^Défaire le regroupement/ }).click();
-  await expect(page.locator('.kanban-col[data-state="annulee"]')).toHaveCount(1);
+  await expect(page.locator('.kanban-col[aria-label="Colonne Annulée"]')).toHaveCount(1);
   await closePanel(page);
   await expect.poll(() => cards(page, 'annulee')).toEqual(['A-2']);
   await expect(page.locator('[data-testid="kanban-card-step"]')).toHaveCount(0);
@@ -470,17 +470,17 @@ test('regrouper : un dépôt vers l’hôte que la méthode refuse depuis l’é
   const s = sandbox();
   const { app, page, projectId } = await setup(s, 'Projet regroupé règles', 2, /Méthode à passages déclarés/, publishRulesMethod);
   await api(page, 'board.setDisplay', { projectId, viewKey: 'kanban', stateKey: 'bloquee', hidden: true });
-  await expect(page.locator('.kanban-col[data-state="bloquee"]')).toHaveCount(0);
+  await expect(page.locator('.kanban-col[aria-label="Colonne Bloquée"]')).toHaveCount(0);
   await openPanel(page);
   await row(page, 'annulee').getByRole('button', { name: /^Regrouper avec/ }).click();
   await panel(page).getByTestId('kanban-merge-confirm').getByLabel('Regrouper avec la colonne').selectOption({ label: 'Terminée' });
   await panel(page).getByTestId('kanban-merge-confirm').getByRole('button', { name: 'Regrouper' }).click();
   await closePanel(page);
-  await expect(page.locator('.kanban-col[data-state="annulee"]')).toHaveCount(0);
+  await expect(page.locator('.kanban-col[aria-label="Colonne Annulée"]')).toHaveCount(0);
   // « À faire » → « Terminée » n'est pas déclaré : le dépôt dans la colonne regroupée est refusé, la carte reste en place.
-  await dragCardToColumn(page, 'A-1', 'terminee');
+  await dragCardToColumn(page, 'A-1', { name: 'Terminée' });
   await expect(page.getByRole('alert').filter({ hasText: 'Cette étape n’est pas permise par votre méthode' })).toContainText('A-1 ne peut pas passer de « À faire » à « Terminée »');
-  await expect(page.locator('.kanban-col[data-state="a_faire"] .kanban-card[data-item-ref="A-1"]')).toBeVisible();
+  await expect(page.locator('.kanban-col[aria-label="Colonne À faire"] .kanban-card[data-item-ref="A-1"]')).toBeVisible();
   await app.close();
 });
 
@@ -488,7 +488,7 @@ test('regrouper : Alt + flèche et ajout rapide vers la colonne regroupée donne
   const s = sandbox();
   const { app, page, projectId } = await setup(s, 'Projet regroupé clavier', 2);
   await api(page, 'board.setDisplay', { projectId, viewKey: 'kanban', stateKey: 'annulee', mergedInto: 'terminee' });
-  await expect(page.locator('.kanban-col[data-state="annulee"]')).toHaveCount(0);
+  await expect(page.locator('.kanban-col[aria-label="Colonne Annulée"]')).toHaveCount(0);
   const card = page.locator('.kanban-card[data-item-ref="A-1"] .kanban-card-open');
   await card.focus();
   for (const next of ['en_cours', 'bloquee', 'terminee']) {
@@ -499,10 +499,10 @@ test('regrouper : Alt + flèche et ajout rapide vers la colonne regroupée donne
   await expect(page.getByTestId('kanban-live')).toHaveText('A-1 est maintenant en position 1 sur 1 dans « Terminée ».');
   expect((await api<{ ref: string; state: string }[]>(page, 'items.list', { projectId })).find((i) => i.ref === 'A-1')!.state).toBe('terminee');
   // Ajout rapide dans la colonne regroupée : la carte est créée puis passe à l'étape de l'hôte.
-  await page.locator('.kanban-col[data-state="terminee"]').getByRole('button', { name: '+ Ajouter une carte' }).click();
+  await page.locator('.kanban-col[aria-label="Colonne Terminée"]').getByRole('button', { name: '+ Ajouter une carte' }).click();
   await page.getByLabel('Titre de la carte').fill('Carte rapide');
   await page.getByLabel('Titre de la carte').press('Enter');
-  await expect(page.locator('.kanban-col[data-state="terminee"] .kanban-card')).toHaveCount(2);
+  await expect(page.locator('.kanban-col[aria-label="Colonne Terminée"] .kanban-card')).toHaveCount(2);
   expect((await api<{ title: string; state: string }[]>(page, 'items.list', { projectId })).find((i) => i.title === 'Carte rapide')!.state).toBe('terminee');
   await app.close();
 });
@@ -544,7 +544,7 @@ test('méthode fournie « Tableau libre » : un projet neuf montre un tableau li
   const todoId = await idOf(page, projectId, 'À faire');
   const doingId = await idOf(page, projectId, 'En cours');
   await expect.poll(() => freeCards(page, todoId)).toEqual(['C-1', 'C-2', 'C-3']);
-  await dragCardToFreeSpot(page, 'C-1', { column: doingId, bottom: true });
+  await dragCardToPosition(page, 'C-1', { id: doingId, bottom: true });
   await expect.poll(() => freeCards(page, doingId)).toEqual(['C-1']);
   const items = await api<{ ref: string; state: string | null; rev: number }[]>(page, 'items.list', { projectId });
   expect(items.find((i) => i.ref === 'C-1')).toMatchObject({ state: null, rev: 1 });
