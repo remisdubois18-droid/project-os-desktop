@@ -353,7 +353,7 @@ dit.
 ## Fiche projet et historique
 
 L’onglet **Fiche projet** regroupe les informations du projet (code, objectif, dates…), éventuellement en sections, et
-les commandes de migration et de clôture. L’onglet **Historique** retrace chaque modification avec son auteur ; il
+les commandes de migration, de clôture et de suppression. L’onglet **Historique** retrace chaque modification avec son auteur ; il
 est conservé après redémarrage.
 
 ![Fiche projet en sections](images/ec10-02-fiche.webp)
@@ -382,9 +382,50 @@ Les boutons **Ce projet** et **Tous les projets** choisissent l’étendue de la
 - Seuls les éléments supprimés depuis leur fiche se retrouvent ici. Les dépendances retirées, les cases à cocher
   retirées, les points d’ordre du jour, les participants et les pièces jointes d’une réunion supprimés ne passent pas
   par cet onglet.
-- Rien ne se vide et rien ne s’efface tout seul : aucune suppression définitive n’est proposée. Un projet ne se supprime
-  pas : il se clôture, puis s’archive.
+- Rien ne se vide et rien ne s’efface tout seul : aucune suppression définitive n’est proposée. Un projet entier se
+  retire autrement : voir « Supprimer un projet » ci-dessous.
 - L’Historique du projet garde la suppression puis la restauration.
+
+## Supprimer un projet
+
+Pour retirer un projet de vos listes, ouvrez sa **Fiche projet** et descendez à la section **Supprimer ce projet**. Le
+bouton **Supprimer le projet…** (nommé avec le projet) ouvre une fenêtre qui rappelle ce qui disparaît et ce qui reste ;
+elle s’ouvre sur **Annuler**, et **Échap** la ferme sans rien faire. Un projet actif, clôturé ou archivé peut être
+supprimé : il garde son statut, et le retrouve quand vous le restaurez.
+
+**Ce qui disparaît.** Le projet n’apparaît plus dans la page « Projets » (rubriques « Actifs », « Clôturés »,
+« Archivés » et « Tous »), le menu des projets, « Mon travail », les rappels, le portefeuille, les réunions, la liste
+des enregistrements et les formulaires qui proposent des projets. Il ne peut plus être modifié tant qu’il est
+supprimé : toute écriture est refusée avec la phrase « Ce projet est supprimé : restaurez-le avant de le modifier. ».
+Son code reste pris : créer un autre projet avec le même code est refusé, et la phrase le dit.
+
+**Ce qui reste.** **Supprimer n’efface rien.** L’historique du projet et du Journal, les éléments, les documents du
+dossier partagé (jamais touchés), les enregistrements et les transcriptions (ils restent sur le poste ; seul le réglage de
+conservation en efface), la place sur le disque, les sauvegardes déjà faites et l’exportation complète : tout y est encore.
+Une capture audio en cours doit être arrêtée avant la suppression, ou après la restauration du projet : tant que le
+projet est supprimé, elle ne peut pas être arrêtée en enregistrement (le fichier de la capture reste intact).
+
+**Le retrouver et le restaurer.** Dès qu’au moins un projet est supprimé, la page « Projets » montre une rubrique
+**Supprimés (N)** après « Tous ». Elle liste chaque projet avec « le … par … » (la date et la personne), son statut écrit
+en toutes lettres, et un bouton **Restaurer** nommé avec le projet. Le bouton agit en un clic, sans confirmation ; un
+message dit où le projet est revenu et il retrouve son statut. Un lien direct vers un projet supprimé, ou un projet
+supprimé pendant que vous le regardez (même depuis un autre poste), n’affiche qu’un avis avec **Restaurer le projet** et
+**Retour aux projets**.
+
+**En équipe.** Comme pour archiver, la suppression et la restauration sont réservées à l’administrateur, au
+« Responsable de projet », au partage « Modification » et au « Propriétaire » **de ce projet** ; le Contributeur, le
+Valideur et l’Observateur n’ont ni la section ni la rubrique, et l’écran le dit sans inscrire de refus au Journal. Un compte
+à lecture limitée ne reçoit ni le nom ni la copie d’un projet supprimé. **Tous les postes doivent être à jour** avant
+d’employer la suppression d’un projet : un poste plus ancien ne sait pas la rejouer.
+
+**Ce qui n’est pas fait.** Aucune suppression définitive, aucun vidage, aucun délai : un projet supprimé reste supprimé
+jusqu’à ce que vous le restauriez. Les dépendances d’autres projets vers ce projet ne sont pas retirées. Le bouton
+« Restaurer » d’un élément supprimé depuis sa **fiche** n’est pas encore atteignable : aucun écran n’ouvre la fiche d’un
+élément supprimé (restaurez-le depuis l’onglet « Éléments supprimés »).
+
+**Ce qui n’est pas essayé.** Windows, une vraie personne devant l’écran, un lecteur d’écran, deux postes réels (les
+essais simulent deux postes et un point dans un seul processus) et la migration de la base d’un espace réel : seuls des
+espaces construits par les essais ont été migrés.
 
 ## Rappels et notifications
 
