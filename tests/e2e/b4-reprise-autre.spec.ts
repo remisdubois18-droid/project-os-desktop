@@ -171,7 +171,7 @@ test('cas 3 — document d’un autre projet : deux listes, états, prérempliss
   await page.evaluate(async ([id, rev]) => {
     const bridge = (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs;
     await bridge.invoke('items.delete' as never, { id, rev } as never);
-    (document.querySelector('button[form="documents-generate"]') as HTMLButtonElement).click();
+    (globalThis as unknown as { document: { querySelector(s: string): { click(): void } } }).document.querySelector('button[form="documents-generate"]').click();
   }, [ephemeral, e.rev] as const);
   const banner = d3.locator('[role="alert"]').first();
   await expect(banner).toBeVisible();

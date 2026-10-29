@@ -3359,10 +3359,16 @@ export class DocumentService {
       if (readsProject === null) break;
       if (!readsProject) continue;
       const def = this.s.projects.methodOf(candidate);
-      const documents = this.s.items
-        .list({ projectId: candidate.id })
-        .filter((it) => !it.deletedAt && (findType(def, it.typeKey)?.traits.includes('document') || this.details(it.id)))
-        .sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : 0));
+      let documents: Item[];
+      try {
+        documents = this.s.items
+          .list({ projectId: candidate.id })
+          .filter((it) => !it.deletedAt && (findType(def, it.typeKey)?.traits.includes('document') || this.details(it.id)))
+          .sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : 0));
+      } catch {
+        // Un projet dont les éléments ne se relisent plus n'est pas une source : la liste des autres continue, sans message.
+        continue;
+      }
       const entry: ReuseSourceProject = { id: candidate.id, name: candidate.name, documents: [], more: 0 };
       const listed = projects.length < lim.projects;
       let found = false;
