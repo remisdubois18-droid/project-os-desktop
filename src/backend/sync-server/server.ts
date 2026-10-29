@@ -352,70 +352,87 @@ export function createSyncServer(opts: SyncServerOptions): Server {
     // fichier temporaire du dossier du point — jamais accumulé. Borne dépassée : `413`, requête détruite,
     // temporaire retiré ; coupure ou erreur : temporaire retiré, rien rangé, aucun descripteur laissé.
     if (a && account && path.startsWith(CONTENT_ROUTE_PREFIX) && req.method === 'PUT') {
-      const temp = a.contentTempFile();
-      // Temporaire privé dès sa création (SEC-F-5, comme le fichier des jetons ; ignoré sous Windows).
-      const ws = createWriteStream(temp, { mode: 0o600 });
-      /** Temporaire retiré une fois le descripteur fermé (`closed` déjà vrai après une erreur : retrait aussitôt). */
-      const dropTemp = () => {
-        const rm = () => {
-          try {
-            unlinkSync(temp);
-          } catch {
-            /* déjà retiré */
-          }
-        };
-        if (ws.closed) return rm();
-        ws.once('close', rm);
-        if (!ws.destroyed) ws.destroy();
-      };
-      let size = 0;
-      let tooLarge = false;
-      void (async () => {
-        try {
-          for await (const chunk of req) {
-            const b = chunk as Buffer;
-            size += b.length;
-            if (!tooLarge && size > CONTENT_MAX_BYTES) {
-              tooLarge = true;
-              // Le refus suffit à condamner ce contenu. Ne pas conserver le fichier jusqu’à la fin
-              // du corps : le client peut cesser d’envoyer sans fermer sa requête après le 413.
-              dropTemp();
-              send(res, 413, { error: 'too_large', message: `Requête trop volumineuse (limite : ${CONTENT_MAX_BYTES} octets).` }, contentError(req, 'too_large'));
-              // Le reste du corps est lu puis ignoré (jamais écrit) : détruire la socket tout de suite l'enverrait
-              // en RST avec des données non lues, et le `413` serait perdu — le poste le lit toujours.
+      const receiveContent = () => {
+        const temp = a.contentTempFile();
+        // Temporaire privé dès sa création (SEC-F-5, comme le fichier des jetons ; ignoré sous Windows).
+        const ws = createWriteStream(temp, { mode: 0o600 });
+        /** Temporaire retiré une fois le descripteur fermé (`closed` déjà vrai après une erreur : retrait aussitôt). */
+        const dropTemp = () => {
+          const rm = () => {
+            try {
+              unlinkSync(temp);
+            } catch {
+              /* déjà retiré */
             }
-            if (!tooLarge && !ws.write(b)) await once(ws, 'drain');
-          }
-        } catch {
-          /* coupure ou erreur d'écriture : corps partiel, rien rangé */
-        }
-        if (tooLarge) {
-          dropTemp();
-          req.destroy(); // corps entièrement lu : destruction propre, après le `413`
-          return;
-        }
-        // Corps incomplet (connexion perdue avant la fin) : rien à répondre — le poste renverra au cycle suivant.
-        // `readableEnded` seul vaut preuve : `req.destroyed` est posé dès le message entièrement lu (message
-        // libéré pour la réutilisation keep-alive de la socket), pas seulement sur une coupure.
-        if (!req.readableEnded) {
-          dropTemp();
+          };
+          if (ws.closed) return rm();
+          ws.once('close', rm);
+          if (!ws.destroyed) ws.destroy();
+        };
+        let size = 0;
+        let tooLarge = false;
+        void (async () => {
           try {
-            res.destroy();
+            for await (const chunk of req) {
+              const b = chunk as Buffer;
+              size += b.length;
+              if (!tooLarge && size > CONTENT_MAX_BYTES) {
+                tooLarge = true;
+                // Le refus suffit à condamner ce contenu. Ne pas conserver le fichier jusqu’à la fin
+                // du corps : le client peut cesser d’envoyer sans fermer sa requête après le 413.
+                dropTemp();
+                send(res, 413, { error: 'too_large', message: `Requête trop volumineuse (limite : ${CONTENT_MAX_BYTES} octets).` }, contentError(req, 'too_large'));
+                // Le reste du corps est lu puis ignoré (jamais écrit) : détruire la socket tout de suite l'enverrait
+                // en RST avec des données non lues, et le `413` serait perdu — le poste le lit toujours.
+              }
+              if (!tooLarge && !ws.write(b)) await once(ws, 'drain');
+            }
           } catch {
-            /* socket déjà parti */
+            /* coupure ou erreur d'écriture : corps partiel, rien rangé */
           }
-          return;
-        }
-        const flushed = await new Promise<boolean>((ok) => ws.end((e: Error | null | undefined) => ok(!e)));
-        if (!flushed) {
-          dropTemp();
-          return send(res, 500, { error: 'INTERNAL', message: 'Erreur du point.' }, { [POS_ERROR_HEADER]: 'INTERNAL' });
-        }
-        void a
-          .content(account, 'PUT', path.slice(CONTENT_ROUTE_PREFIX.length), new URLSearchParams(query ?? '').get('projectId'), { file: temp, size }, new URLSearchParams(query ?? '').get(CONTENT_SCOPE_PARAM))
-          .then((r) => writeContentReply(req, res, r), () => send(res, 500, { error: 'INTERNAL', message: 'Erreur du point.' }, { [POS_ERROR_HEADER]: 'INTERNAL' }));
-      })();
-      ws.on('error', () => req.destroy());
+          if (tooLarge) {
+            dropTemp();
+            req.destroy(); // corps entièrement lu : destruction propre, après le `413`
+            return;
+          }
+          // Corps incomplet (connexion perdue avant la fin) : rien à répondre — le poste renverra au cycle suivant.
+          // `readableEnded` seul vaut preuve : `req.destroyed` est posé dès le message entièrement lu (message
+          // libéré pour la réutilisation keep-alive de la socket), pas seulement sur une coupure.
+          if (!req.readableEnded) {
+            dropTemp();
+            try {
+              res.destroy();
+            } catch {
+              /* socket déjà parti */
+            }
+            return;
+          }
+          const flushed = await new Promise<boolean>((ok) => ws.end((e: Error | null | undefined) => ok(!e)));
+          if (!flushed) {
+            dropTemp();
+            return send(res, 500, { error: 'INTERNAL', message: 'Erreur du point.' }, { [POS_ERROR_HEADER]: 'INTERNAL' });
+          }
+          void a
+            .content(account, 'PUT', path.slice(CONTENT_ROUTE_PREFIX.length), new URLSearchParams(query ?? '').get('projectId'), { file: temp, size }, new URLSearchParams(query ?? '').get(CONTENT_SCOPE_PARAM))
+            .then((r) => writeContentReply(req, res, r), () => send(res, 500, { error: 'INTERNAL', message: 'Erreur du point.' }, { [POS_ERROR_HEADER]: 'INTERNAL' }));
+        })();
+        ws.on('error', () => req.destroy());
+      };
+      // Droit d'écriture connu avant le corps (jeton, projet de la requête) : un refus ne crée aucun temporaire et le corps
+      // reçu est jeté sans être écrit (CORR-AUDIT-47, point 6). `content` refait le contrôle sous verrou ; une panne du
+      // contrôle préalable laisse ce contrôle décider.
+      const params = new URLSearchParams(query ?? '');
+      void Promise.resolve(a.contentDepositRefusal?.(account, params.get('projectId'), params.get(CONTENT_SCOPE_PARAM))).then(
+        (refusal) => {
+          if (!refusal) return receiveContent();
+          // Même réponse que le contrôle sous verrou de `content`, sans corps : refus au premier contrôle d'accès, aucun temporaire.
+          void a
+            .content(account, 'PUT', path.slice(CONTENT_ROUTE_PREFIX.length), params.get('projectId'), null, params.get(CONTENT_SCOPE_PARAM))
+            .then((r) => writeContentReply(req, res, r), () => send(res, 500, { error: 'INTERNAL', message: 'Erreur du point.' }, { [POS_ERROR_HEADER]: 'INTERNAL' }));
+          req.resume();
+        },
+        () => receiveContent(),
+      );
       return;
     }
     const limit = path === '/v1/ops' ? maxOpsBody : path.startsWith(CONTENT_ROUTE_PREFIX) ? CONTENT_MAX_BYTES : maxBody;
