@@ -383,6 +383,9 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   // B3 : plan de reprise des valeurs d'un document. Cible = le document **écrit** (`documentId`, version précédente) puis
   // le projet où l'on génère ; le document d'origine (`fromDocumentId`) est décidé par le service, jamais comme cible.
   'documents.reusePlan': r('Lire le plan de reprise des valeurs d’un document', 'documents', { kind: 'firstOf', rules: [item('documentId'), project()] }),
+  // B4 : documents d'autres projets que le compte peut reprendre. Cible = le projet où l'on génère ; chaque projet et chaque
+  // document de la liste est décidé par le service (`projects.get` puis `items.get`), jamais comme cible.
+  'documents.reuseSources': r('Lister les documents d’autres projets que l’on peut reprendre', 'documents', project()),
   'documents.applyDivergence': w('Reporter un écart de document', 'documents', item('documentId')),
   // P4B : réglage propre au poste (hors espace) ; lecture ouverte à qui travaille dans l'espace, changement explicite.
   'documents.getFolder': r('Lire le dossier des documents de ce poste', 'documents', WS, { anyScope: true }),

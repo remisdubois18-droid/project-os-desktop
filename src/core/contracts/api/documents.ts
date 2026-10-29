@@ -462,6 +462,33 @@ export interface ReusePlan {
   notes: string[];
 }
 
+/** Un document d'un autre projet que l'on peut reprendre (B4). */
+export interface ReuseSourceDocument {
+  id: string;
+  ref: string;
+  title: string;
+  updatedAt: string;
+}
+
+/** Un autre projet de la même méthode que le compte lit, avec les seuls documents qu'il lit. */
+export interface ReuseSourceProject {
+  id: string;
+  name: string;
+  documents: ReuseSourceDocument[];
+  /** Documents lus non montrés (borne). Ne compte jamais un document illisible. */
+  more: number;
+}
+
+/**
+ * Sources de reprise d'un autre projet (B4). `more` : projets listés non montrés (borne), jamais un projet illisible ;
+ * `partial` : le plafond de décisions a été atteint, la liste est incomplète (sans compte).
+ */
+export interface ReuseSources {
+  projects: ReuseSourceProject[];
+  more: number;
+  partial: boolean;
+}
+
 /** Réglage « Dossier des documents » de ce poste (P4B) : jamais synchronisé ni sauvegardé avec l'espace. */
 export interface DocumentsFolderState {
   /** Dossier contrôlé (réglé sur ce poste, ou candidat) ; `null` : les documents sont dans l'espace. */
@@ -917,6 +944,11 @@ export const documentsParams = {
     fromVersionId: idSchema.optional(),
     documentId: idSchema.optional(),
   }),
+  /**
+   * Documents d'autres projets de la même méthode que ce compte peut reprendre (B4, lecture seule, non captée) : `projectId`
+   * est le projet où l'on génère (cible d'accès), rien d'autre. Le serveur filtre selon les droits de lecture du compte.
+   */
+  'documents.reuseSources': z.strictObject({ projectId: idSchema }),
   /** Reporte la valeur lue dans le document vers la donnée de référence (écriture par le noyau, tracée). */
   'documents.applyDivergence': z.strictObject({ documentId: idSchema, versionId: idSchema, key: z.string().min(1).max(300) }),
   /** « Dossier des documents » de ce poste (P4B) : état du réglage et du dossier. */
@@ -996,6 +1028,7 @@ export interface DocumentsResults {
   'documents.setArchived': DocumentDetail;
   'documents.divergences': DivergenceReport;
   'documents.reusePlan': ReusePlan;
+  'documents.reuseSources': ReuseSources;
   'documents.applyDivergence': { divergences: DivergenceReport; issues: Issue[] };
   'documents.getFolder': DocumentsFolderState;
   'documents.setFolder': DocumentsFolderChange;
