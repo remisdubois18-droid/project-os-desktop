@@ -52,6 +52,8 @@ describe('ce que l’écran dit : ce qu’il joue, ce qu’il ne joue pas', () =
   });
   it('le tableau de l’essai n’est pas le vrai tableau, la fenêtre le dit', () => {
     expect(plain(html)).toContain('Le tableau de l’essai n’est pas le vrai tableau : pas de glisser, pas d’ordre manuel.');
+    // K-LIBRE : l'essai range les cartes par étape pour montrer les passages ; un vrai projet a des colonnes libres qui ne changent jamais l'étape.
+    expect(plain(html)).toContain('Il range les cartes par étape pour montrer les passages ; dans un vrai projet, les colonnes sont libres et ne changent jamais l’étape d’une carte.');
   });
   it('rien n’est dit « vérifié » ni garanti au-delà de la parité prouvée', () => {
     expect(plain(html)).toMatch(/mêmes règles que le logiciel pour les passages, les champs, les contrôles du type et les colonnes libres/);

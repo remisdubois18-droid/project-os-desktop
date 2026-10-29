@@ -58,11 +58,12 @@ La même action apparaît, **sous la même référence**, dans toutes les vues. 
 passée porte la pastille **En retard** dans la liste, le Kanban et le planning, et le mot « En retard » dans le
 calendrier ; le mot est toujours écrit, la couleur ne suffit pas.
 
-- **Kanban** : glissez une carte pour la **placer où vous voulez**, dans sa colonne ou dans une autre (un trait montre
+- **Kanban** : glissez une carte pour la **ranger où vous voulez**, dans sa colonne ou dans une autre (un trait montre
   où elle ira) ; au clavier, **Alt + flèches** ; **+ Ajouter une carte** au bas de chaque colonne ; un tableau large ou
-  haut défile de lui-même près du bord (voir « Ordre des cartes, ajout rapide et refus ») ; les colonnes sont les étapes
-  de la méthode, que vous pouvez renommer, ordonner, masquer ou regrouper pour ce projet, ou, quand la méthode ne fixe
-  pas d’étapes, des colonnes que vous construisez vous-même (voir « Les colonnes du tableau : deux modes ») ;
+  haut défile de lui-même près du bord (voir « Ordre des cartes et ajout rapide »). **Les colonnes sont à vous** : vous les
+  créez, nommez, déplacez et retirez, quelle que soit la méthode du projet (voir « Les colonnes du tableau sont à vous »).
+  **Le tableau est facultatif et ne fait jamais avancer le projet** : ranger une carte ne change ni son étape, ni
+  l’avancement, ni le tableau de bord, ni les rappels. Pour changer l’étape d’une carte, ouvrez-la (volet « Statut ») ;
 
 ![Kanban](images/04-kanban.webp)
 
@@ -75,16 +76,16 @@ calendrier ; le mot est toujours écrit, la couleur ne suffit pas.
 ![Calendrier](images/06-calendrier.webp)
 
 Quand une transition est interdite par la méthode, l’application **explique pourquoi** (par exemple « Le champ
-« Décideur » doit être renseigné. ») au lieu de l’appliquer.
+« Décideur » doit être renseigné. ») au lieu de l’appliquer. Ces règles se jouent dans la fiche de la carte, volet « Statut ».
 
 ![Transition bloquée expliquée](images/07-transition-bloquee.webp)
 
-### Ordre des cartes, ajout rapide et refus
+### Ordre des cartes et ajout rapide
 
 **Placer une carte.** Dans le Kanban, glissez une carte et lâchez-la entre deux cartes, au-dessus de la première ou en
 bas d’une colonne : un trait bleu terminé par deux carrés montre l’endroit. Lâchée dans sa propre colonne, la carte
-change de place ; lâchée dans une autre, elle change d’étape **à la place choisie**. Lâchée à sa place, elle ne bouge
-pas et rien n’est écrit. L’ordre est gardé quand vous fermez puis rouvrez l’application. Il est propre au Kanban : la
+change de place ; lâchée dans une autre, elle est **rangée dans cette colonne, à la place choisie, sans changer d’étape**.
+Lâchée à sa place, elle ne bouge pas et rien n’est écrit. L’ordre est gardé quand vous fermez puis rouvrez l’application. Il est propre au Kanban : la
 Liste, le Planning et le Calendrier gardent leur tri (par colonne choisie, par référence, par date). Une carte créée
 arrive toujours **en bas**.
 
@@ -97,22 +98,19 @@ rapprochées : la seconde est ignorée tant que la première n’est pas enregis
 **Ajouter une carte.** Au bas de chaque colonne, **+ Ajouter une carte** ouvre un champ « Titre de la carte » : tapez
 le titre, Entrée crée la carte (en bas de la colonne) et le champ reste ouvert pour la suivante ; Échap le ferme.
 « Fiche complète… » ouvre la fiche avec le titre déjà saisi. Un type de carte qui demande d’autres informations
-obligatoires passe directement par la fiche complète. L’ajout rapide **ne contourne aucune règle** de la méthode : la
-carte est d’abord créée dans la première colonne, puis placée dans la colonne choisie si la méthode le permet ; sinon
-elle reste dans la première colonne et le message le dit.
+obligatoires passe directement par la fiche complète. La carte est créée **à l’étape de départ de son type** (aucune
+règle de la méthode n’est contournée), puis rangée dans la colonne où vous l’avez ajoutée.
 
-**Quand la méthode refuse.** Un passage que la méthode ne prévoit pas donne « Cette étape n’est pas permise par votre
-méthode », la phrase qui l’explique et les étapes proposées ; la carte reste en place. Un passage bloqué par une
-condition garde ses explications (« Le champ « Responsable » doit être renseigné. ») ; quand la méthode permet de
-passer outre, la carte porte un bouton **Déroger…** : une justification est obligatoire, puis la carte arrive à
-l’endroit où vous l’aviez lâchée, et la dérogation est tracée dans l’historique. Un passage qui demande un commentaire
-ouvre une fenêtre « Commentaire obligatoire » : Annuler laisse la carte en place, Confirmer la place là où vous l’aviez
-lâchée.
+**Le tableau ne refuse rien.** Ranger une carte ne passe par aucune règle de la méthode : ni passage à vérifier, ni
+commentaire obligatoire, ni justification. Les règles de passage jouent quand vous **changez l’étape** dans la fiche
+(volet « Statut ») : un passage que la méthode ne prévoit pas est refusé avec « Cette étape n’est pas permise par votre
+méthode » et les étapes proposées ; un passage bloqué par une condition garde ses explications (« Le champ
+« Responsable » doit être renseigné. ») ; quand la méthode permet de passer outre, **Déroger…** demande une justification,
+tracée dans l’historique ; un passage qui demande un commentaire ouvre une fenêtre « Commentaire obligatoire ».
 
 **Les droits.** Changer la place d’une carte est une écriture du groupe « Objets » (« Changer la place d’une carte ») :
-le rôle Contributeur l’a ; le rôle Valideur peut déposer une carte dans une autre colonne à une place précise (il a
-« Changer l’état d’un objet ») mais pas la réordonner dans sa colonne ; l’Observateur et un compte à lecture partielle
-ne la déplacent pas. Un projet clôturé, archivé ou une copie reçue est en lecture seule (aucune carte glissable, aucun
+le rôle Contributeur l’a ; le rôle Valideur change l’étape par la fiche mais ne range ni ne réordonne les cartes ;
+l’Observateur et un compte à lecture partielle ne les déplacent pas. Un projet clôturé, archivé ou une copie reçue est en lecture seule (aucune carte glissable, aucun
 ajout).
 
 **Ce qui n’est pas essayé.** Windows (le glisser natif n’y a jamais été mesuré), une vraie personne devant l’écran,
@@ -121,52 +119,65 @@ synchronisation de l’ordre n’a été essayée qu’avec deux postes simulés
 déplacent **la même carte** en même temps ne se mettent pas d’accord tout de suite : un déplacement suivant de cette
 carte les remet d’accord.
 
-### Les colonnes du tableau : deux modes
+### Les colonnes du tableau sont à vous
 
-Au-dessus des colonnes, une ligne dit dans quel mode est le tableau, avec un bouton **Pourquoi ?** qui l’explique. Le mode
-est celui de la **méthode** du projet : il ne se choisit pas par un bouton.
+Le tableau Kanban est un **outil de rangement, facultatif**. Sur tous les projets, quelle que soit leur méthode, vous
+**créez, renommez, déplacez et retirez** les colonnes comme vous voulez, pour ce projet seulement et pour toutes les
+personnes qui y travaillent. **Déposer une carte dans une colonne ne change ni son étape, ni l’avancement du projet, ni le
+tableau de bord, ni les rappels, ni les retards** : une colonne nommée « Terminée » n’est qu’une colonne, la carte qui s’y
+trouve n’est pas terminée. Au-dessus des colonnes, une ligne « Vos colonnes : à votre idée. » le rappelle, avec un bouton
+**Pourquoi ?**.
 
-**Quand la méthode fixe des étapes** (toutes les méthodes fournies), les colonnes sont ces étapes. Le bouton **Colonnes**
-ouvre une fenêtre où vous pouvez, **pour ce projet seulement** et pour toutes les personnes qui y travaillent :
+**Changer l’étape d’une carte.** Ouvrez la carte (clic ou Entrée), puis le volet **Statut** de la fiche : un bouton par étape
+permise, les raisons d’un refus, **Déroger…** quand la méthode le permet. La carte garde sa colonne et sa place ; son étape
+est écrite en texte sur la carte (« Étape « En cours » »), pour que la colonne ne soit pas prise pour l’étape.
 
-- **renommer** une colonne (le tableau et ses messages emploient alors votre nom, suivi de « (étape « En cours » de la
-  méthode) » quand ils parlent d’une règle de la méthode) ;
-- **monter** ou **descendre** une colonne (boutons, sans glisser) ;
-- **masquer** une colonne : ses cartes restent dans le projet (liste, calendrier…), elles ne s’affichent plus sur ce
-  tableau ; la ligne « 2 colonnes masquées (5 cartes) · Afficher » reste toujours visible. La colonne de départ, qui reçoit
-  les cartes nouvelles, ne se masque pas ;
-- **regrouper** une colonne avec une autre : les cartes des deux étapes s’affichent dans une seule colonne et **chaque
-  carte garde son étape visible**. Une carte déposée là depuis une autre colonne prend l’étape de la colonne qui accueille,
-  **si la méthode le permet** ; déposée dans la colonne où elle est déjà, elle change seulement de place. **Défaire le
-  regroupement** se fait en un geste ;
-- **Revenir aux colonnes de la méthode** : noms, ordre, colonnes masquées et regroupées reprennent ceux de la méthode ;
-  aucune carte n’est modifiée.
+**Régler les colonnes.** Le bouton **Colonnes** ouvre une fenêtre : **Renommer**, **Monter**, **Descendre** (boutons, sans
+glisser) et **Retirer** ; **+ Ajouter une colonne** est au bout du tableau. Un nom compte 60 signes au plus, sans saut de ligne
+ni caractère de contrôle ; deux colonnes peuvent porter le même nom (un lecteur d’écran dit alors « 2 sur 5 »). Un tableau
+compte 30 colonnes au plus. La **première colonne** reçoit les cartes nouvelles créées hors du tableau (fiche, import,
+réunion, connecteur, proposition) : elle ne se retire pas, quelle que soit l’étape de la carte. **Le retrait d’une colonne
+est définitif** : son nom et sa limite de cartes sont perdus, et ses cartes vont dans la colonne que vous choisissez ;
+aucune carte n’est supprimée, mais rien ne rétablit la colonne. « Archiver » une colonne viendra avec les menus de colonne.
 
-Ces réglages ne changent **ni la méthode ni ses règles de passage** : un passage que la méthode refuse reste refusé,
-colonne renommée ou déplacée. **Ajouter ou retirer une étape** demande une nouvelle version de la méthode (menu
-Méthodes) : ce n’est pas possible depuis le tableau.
+**Projet neuf.** Un projet dont les cartes ont des étapes naît avec **une colonne par étape**, aux noms de la méthode
+(« À faire », « En cours », « Terminée »…) : ce ne sont que des colonnes, à vous dès le premier jour. Un tableau sans
+colonne (par exemple un fichier du projet reçu d’une version plus ancienne) affiche une colonne « Cartes » et propose
+**Commencer avec les étapes de la méthode** (si les cartes ont des étapes, 10 au plus), **Commencer avec À faire, En cours,
+Fait** ou **Ajouter une colonne**.
 
-**Quand la méthode ne fixe pas d’étapes** pour ces cartes, le tableau est **libre** : vous créez, renommez, déplacez et
-retirez les colonnes. Tant qu’il n’en a aucune, une colonne « Cartes » porte toutes les cartes et le tableau propose
-**Commencer avec À faire, En cours, Fait** ou **Ajouter une colonne**. Une carte sans colonne, ou dont la colonne a été
-retirée, est dans la **première colonne** ; la première colonne ne se retire pas (elle reçoit les cartes nouvelles). Retirer
-une colonne qui contient des cartes demande **où les mettre** ; aucune carte n’est jamais supprimée par un retrait.
+**Projet déjà commencé.** À la mise à jour, chaque tableau à étapes a reçu **une colonne par étape, avec le nom et la place
+que vous aviez réglés** ; une colonne que vous aviez **masquée est devenue visible** ; une colonne que vous aviez
+**regroupée** n’a pas de colonne à elle : ses cartes sont dans la colonne qui l’accueillait, comme à l’écran avant la
+mise à jour ; les limites de cartes ont suivi. **Aucune carte n’est perdue, aucune ne change d’étape**, la méthode n’est pas
+touchée. **Masquer, Regrouper et Revenir aux colonnes de la méthode n’existent plus** : retirez ou déplacez la colonne. Les
+anciens réglages restent enregistrés, sans effet. **Personne n’est prévenu à l’ouverture** : ce paragraphe est le seul
+avertissement. **Avant la mise à jour, l’application fait une sauvegarde automatique** (fichier « avant-migration-… »
+dans le dossier `files/backup/auto/` de l’espace) ; pour revenir en arrière, restaurez-la (voir « Restaurer » dans le
+chapitre sur l’espace et la sauvegarde). Un espace mis à jour ne se rouvre plus avec une version plus ancienne.
 
-**Placer une carte ne la termine pas.** Dans un tableau libre, déposer une carte dans « Fait » ne change aucune étape de la
-méthode : pour le tableau de bord, les retards et les rappels, la carte reste « ouverte ». Le rangement dans une colonne libre
-n’apparaît que sur le tableau (ni la Liste, ni le Planning, ni le Calendrier).
+**Lecture limitée et copie reçue.** Un compte dont la lecture est limitée (à un type, à des objets ou par une règle
+« seulement mes éléments ») et une copie partielle voient un **repli en lecture seule** : les cartes à étapes rangées par
+étape (colonnes d’après les étapes de la méthode, sans réglage), les autres dans une colonne « Cartes », aucune commande de
+colonne, et une phrase qui le dit : l’organisation du chef de projet ne leur est pas montrée. Un projet clôturé ou archivé est
+en lecture seule : aucun réglage, aucune carte déplaçable.
 
-**Les droits.** Placer une carte est une écriture du groupe « Objets » (rôle Contributeur) ; régler les colonnes est une
-configuration du projet (groupe « Projets » : Responsable de projet et administrateur, pas le Contributeur). Un compte dont la
-lecture est limitée (à un type, à des objets ou par une règle « seulement mes éléments ») voit les colonnes de la méthode sans
-réglage, ou la colonne « Cartes » d’un tableau libre, avec une phrase qui le dit. Un projet clôturé, archivé ou une copie reçue
-est en lecture seule : aucun réglage.
+**Les droits.** Ranger une carte est une écriture du groupe « Objets » (rôle Contributeur) ; régler les colonnes est une
+configuration du projet (groupe « Projets » : Responsable de projet et administrateur, pas le Contributeur) ; le Valideur
+change l’étape par la fiche sans ranger ni régler.
 
-**Ce qui n’est pas essayé.** Windows (le glisser natif n’y a jamais été mesuré), une vraie personne devant l’écran, un lecteur
-d’écran, de grands tableaux (des centaines de cartes, des dizaines de colonnes) et deux postes réels (la synchronisation des
-colonnes n’a été essayée qu’avec deux postes simulés dans un seul processus). Deux postes qui renomment **la même colonne** en
-même temps ne se mettent pas d’accord tout de suite : une écriture suivante de cette colonne les remet d’accord. Créer une
-colonne libre ou régler un tableau après un changement de méthode empêche d’**annuler** ce changement de méthode d’un clic.
+**Limites.** La colonne d’une carte ne se voit que sur le tableau (ni la Liste, ni le Planning, ni le Calendrier, ni la fiche).
+**En équipe, tous les postes doivent être à jour, et synchronisés au même point, avant de créer un projet ou de toucher aux
+colonnes d’un projet à étapes** : une opération de colonne reçue par un poste pas encore mis à jour est refusée chez lui et ne
+lui est pas rejouée ensuite, et une carte créée ou changée d’étape sur un poste avant sa mise à jour peut apparaître dans la
+première colonne chez un autre jusqu’à ce qu’elle soit rangée de nouveau. Deux postes qui renomment **la même colonne** en même
+temps ne se mettent pas d’accord tout de suite : une écriture suivante de cette colonne les remet d’accord. Créer une colonne
+ou ranger une carte après un changement de méthode empêche d’**annuler** ce changement de méthode d’un clic.
+
+**Ce qui n’est pas essayé.** Windows (le glisser natif n’y a jamais été mesuré), une vraie personne devant le tableau, un
+lecteur d’écran, **la mise à jour d’un espace réel** (elle n’a été jouée que sur des espaces d’essai construits par les
+versions précédentes), deux PC réels (seulement des postes simulés dans un seul processus), de grands tableaux (des
+centaines de cartes, plus de 30 colonnes).
 
 ### Étiquettes, filtres et limite de cartes
 
@@ -189,9 +200,7 @@ plusieurs cases d’un même critère par **OU** (« Urgent **ou** Client »). *
 seulement des cartes sur cet écran, il n’est ni enregistré, ni partagé, ni écrit dans l’historique. Tant qu’il est actif, un
 bandeau dit « 4 cartes masquées par le filtre · Effacer », et l’en-tête d’une colonne écrit « 2 sur 5 » ; les colonnes vides
 restent affichées. Il **survit à l’ouverture d’une fiche** mais **se perd quand vous quittez le tableau**, quand vous passez
-à un autre tableau du projet, et à la fermeture de l’application. Il y a **deux lignes distinctes** : « N cartes masquées par le
-filtre · Effacer » (le filtre) et « N colonnes masquées (M cartes) · Afficher » (colonnes cachées par un réglage du projet) ;
-les cartes d’une colonne masquée ne comptent pas dans la première. **« Cette semaine »** est la semaine civile, du lundi au
+à un autre tableau du projet, et à la fermeture de l’application.  **« Cette semaine »** est la semaine civile, du lundi au
 dimanche, quelle que soit l’étape de la carte ; ce n’est **pas** le « Cette semaine » des réunions (aujourd’hui et les six
 jours suivants). L’**export de la vue** (« Exporter… ») **ne tient pas compte du filtre** : il contient toutes les cartes du
 tableau.
@@ -209,15 +218,13 @@ prévient. L’en-tête de la colonne écrit « 3 cartes sur 5 », puis « 5 car
 limite dépassée », avec un contour, et le tableau l’annonce quand un geste fait atteindre ou dépasser la limite. La limite
 compte les cartes réelles de la colonne, **filtre ignoré** (« 2 affichées · 5 cartes sur 5 »). **Avant d’ajouter une carte à une
 colonne déjà à sa limite** (glisser, Alt + ←/→, ajout rapide), une fenêtre demande « Placer quand même A-7 ici ? » : Annuler
-n’écrit rien ; si un commentaire ou une justification est de toute façon demandé, la phrase de limite s’y ajoute (une seule
-fenêtre) ; si la méthode refuse le passage, le refus est dit et la limite n’est pas évoquée. Changer l’ordre dans la colonne et
+n’écrit rien. Changer l’ordre dans la colonne et
 en sortir une carte ne demandent rien. **Rien ne demande confirmation hors du tableau** : le bouton d’étape de la fiche, un
-import, une réunion, la synchronisation d’un autre poste ; l’en-tête dit alors l’état après coup. Trois chemins de l’ajout rapide
-échappent aussi à la confirmation : un type de carte à champ obligatoire (fiche complète), une colonne autre que la première (la
-carte est d’abord créée dans la première colonne), un passage refusé (la carte reste dans la première colonne, qui peut dépasser
-sa propre limite). La limite se règle par colonne : l’étape de la méthode (la colonne qui accueille quand des colonnes sont
-regroupées) ou la colonne libre ; renommer, déplacer, masquer ou regrouper une colonne ne la change pas, **« Revenir aux colonnes de la
-méthode » non plus** ; retirer une colonne libre retire sa limite. La limite est un réglage du **projet**, pas de la méthode : la méthode
+import, une réunion, la synchronisation d’un autre poste ; l’en-tête dit alors l’état après coup. Deux chemins de l’ajout rapide
+échappent aussi à la confirmation : un type de carte à champ obligatoire (fiche complète) et une colonne autre que la première (la
+carte est d’abord créée dans la première colonne, qui peut dépasser sa propre limite le temps du geste). La limite se règle par
+colonne ; renommer ou déplacer une colonne ne la change pas ; **retirer une colonne retire sa limite**. Les cartes cochées
+« Terminé » ne comptent pas dans la limite. La limite est un réglage du **projet**, pas de la méthode : la méthode
 « Kanban : flux continu » garde son champ « limite d’en-cours » tel quel, qui n’est pas lu.
 
 **Les droits.** Lire les étiquettes, en créer et les poser relèvent du groupe « Objets » (le rôle Contributeur le peut) ;
