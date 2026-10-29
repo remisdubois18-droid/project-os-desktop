@@ -63,6 +63,8 @@ const ACTION_LABELS: Record<string, string> = {
   reopened: 'Réouverture',
   archived: 'Archivage',
   unarchived: 'Sortie des archives',
+  // Dépôt du fichier du projet dans le dossier partagé (F2) : trace propre au poste, qui devient la dernière activité du projet.
+  deposited: 'Projet enregistré dans le dossier partagé',
 };
 
 const ACTIVE: ProjectStatus[] = ['active'];

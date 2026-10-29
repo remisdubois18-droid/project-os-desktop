@@ -960,6 +960,8 @@ Format du protocole `docs/coordination/README.md`. Attendues dès U0 :
 
 2026-10-29 — **Annonce d'ORCH (P-6) : passage accordé à K-LIBRE-COLONNES** (D-63, D3 intégrée) pour les fichiers de cette zone listés dans « Fichiers attribués » de `docs/chantiers/K-LIBRE-COLONNES.md` : `src/renderer/features/projects/views/KanbanView.tsx`, `src/renderer/features/help/functions-help.tsx` (phrases du sujet Kanban seulement), `tests/e2e/kanban-scroll.spec.ts`, `tests/e2e/resilience.spec.ts` (assertions adaptées). Passage limité à ce que la fiche K-LIBRE écrit (« uniquement … ») ; aucune session ne tourne pour U-ergonomie.
 
+2026-10-29 — **Annonce d'ORCH (P-6) : passages accordés à A5-CORBEILLE-SUITE** (D-63) pour `ProjectsPage.tsx`, `ProjectPage.tsx`, `ProjectSheet.tsx`, `ItemEditor.tsx`, `components/restore-item.tsx` (suppression d'un projet et bouton « Restaurer » dans la fiche d'un élément supprimé), « uniquement » ce que la fiche A5 écrit ; aucune session ne tourne pour U.
+
 ## Compte rendu
 
 (à compléter par le chantier)

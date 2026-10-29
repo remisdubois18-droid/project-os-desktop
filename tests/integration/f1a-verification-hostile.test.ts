@@ -42,7 +42,8 @@ describe('F1A — un fichier intact est accepté', () => {
     expect(r.canApply).toBe(true);
     expect(r.documentsFolderSet).toBe(true);
     expect(r.authors[0]).toMatchObject({ name: 'Paul' });
-    expect(r.method).toEqual({ key: 'exemple.demenagement', version: '1.0.0', status: 'present' });
+    expect(r.method).toMatchObject({ key: 'exemple.demenagement', version: '1.0.0', status: 'present' });
+    expect(typeof r.method.name).toBe('string'); // F2 : nom français de la méthode, ajout additif de l'aperçu
     expect(r.bodySha256).toMatch(/^[0-9a-f]{64}$/);
     expect(r.deletedItems).toBe(1);
     expect(r.warnings.join(' ')).toMatch(/1 élément supprimé voyage avec le projet/);

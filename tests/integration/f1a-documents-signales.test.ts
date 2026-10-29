@@ -54,7 +54,9 @@ describe('F1A — documents et pièces signalés', () => {
     const local = insp.files.filter((f: any) => f.table !== 'document_versions');
     expect(local.map((f: any) => f.table).sort()).toEqual(['card_files', 'meeting_attachments']);
     expect(local.every((f: any) => f.location === 'workspace' && f.state === 'missing')).toBe(true);
-    expect(w.built.warnings.join(' ')).toMatch(/2 fichiers ne sont que sur ce poste \(dans l’espace : [^)]*cartons\.txt/);
+    // F2 (constat 9) : une pièce de réunion ou de carte ne se range pas dans le Dossier des documents : phrase « pièces jointes », aucun conseil impossible.
+    expect(w.built.warnings.join(' ')).toMatch(/2 pièces jointes restent sur ce poste \([^)]*cartons\.txt[^)]*\) : elles ne voyagent pas avec le projet/);
+    expect(w.built.warnings.join(' ')).not.toMatch(/rangez/);
     // Appliqué : les documents du receveur s'ouvrent depuis le dossier partagé.
     await call(w.b, 'projectfile.apply', { filePath: w.file, expected: { bodySha256: insp.bodySha256 } });
     const doc = await call(w.b, 'documents.get', { documentId: w.docId });
@@ -64,7 +66,9 @@ describe('F1A — documents et pièces signalés', () => {
 
   it('documents dans l’espace de l’auteur : avertissement avec les noms ; « introuvable » chez le receveur, documents « manquants » sans erreur', async () => {
     const w = await world({ sharedForAuthor: false });
-    expect(w.built.warnings.join(' ')).toMatch(/4 fichiers ne sont que sur ce poste \(dans l’espace : .*Plan du camion/);
+    // F2 (constat 9) : deux phrases distinctes ; seul le conseil sur les documents est réalisable.
+    expect(w.built.warnings.join(' ')).toMatch(/2 documents ne sont que sur ce poste \(dans l’espace : .*Plan du camion.*\) : .*rangez-les dans le Dossier des documents partagé/);
+    expect(w.built.warnings.join(' ')).toMatch(/2 pièces jointes restent sur ce poste/);
     const insp = await call(w.b, 'projectfile.inspect', { filePath: w.file });
     expect(insp.files.map((f: any) => f.state)).toEqual(['missing', 'missing', 'missing', 'missing']);
     expect(insp.files.filter((f: any) => f.table === 'document_versions').every((f: any) => f.location === 'workspace')).toBe(true);
