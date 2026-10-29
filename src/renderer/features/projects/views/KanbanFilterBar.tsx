@@ -61,7 +61,17 @@ export function KanbanFilterBar({ filter, onChange, labels, people, hidden, defa
           <p className="kanban-filter-banner small" role="status" data-testid="kanban-filter-banner" data-hidden-count={hidden}>
             <strong>{hiddenByFilter(hidden)}</strong>
             <span aria-hidden="true">·</span>
-            <Button size="sm" variant="ghost" data-testid="kanban-filter-clear" onClick={() => onChange({ ...filter, text: '', labelIds: [], noLabel: false, people: [], noPerson: false, overdue: false, thisWeek: false })}>
+            <Button
+              size="sm"
+              variant="ghost"
+              data-testid="kanban-filter-clear"
+              onClick={(e) => {
+                // Le bandeau disparaît avec le filtre : le focus va au bouton « Filtrer ».
+                const openButton = e.currentTarget.closest('.kanban-filter')?.querySelector<HTMLElement>('.kanban-filter-open');
+                onChange({ ...filter, text: '', labelIds: [], noLabel: false, people: [], noPerson: false, overdue: false, thisWeek: false });
+                openButton?.focus();
+              }}
+            >
               {BANNER_CLEAR}
             </Button>
             {summary && <span className="kanban-filter-summary">{summary}</span>}
