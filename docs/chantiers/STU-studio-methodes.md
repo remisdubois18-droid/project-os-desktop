@@ -1070,3 +1070,6 @@ Posées par la session STU (outil de question à choix), options recommandées e
   inutilisée » retirée : chacune fait échouer l'e2e. **Limites** : seul le compte qui fait le passage retrouve sa disposition ;
   jamais de reprise vers une copie déjà utilisée ; l'annulation garde la disposition reprise ; jamais essayé par une personne
   ni sous Windows (O-STU-5). Restent de stu-T4 : STU-5 b (SD), STU-19 (PIL, `pil-PIL-V2`), O-STU-13.
+
+2026-10-29 — **Annonce d'ORCH (P-6) : passage accordé à K-LIBRE-COLONNES** (D-63, D3 intégrée) pour les fichiers de cette zone listés dans « Fichiers attribués » de `docs/chantiers/K-LIBRE-COLONNES.md` : `src/core/studio/simulation.ts`, `tests/unit/studio-simulation.test.ts`, `tests/e2e/studio.spec.ts` (phrases et appels de `boardMode` seulement). Passage limité à ce que la fiche K-LIBRE écrit (« uniquement … ») ; aucune session ne tourne pour STU-studio-methodes.
+

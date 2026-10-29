@@ -117,6 +117,8 @@ Relevé à la réécriture, sur la tête `b36523d8` ; **à relire à l'étape 0*
 
 2026-10-29 — **Note d'ORCH** : **D3 intégrée le 2026-10-29** (fusion `c3864147`) : la migration `boards.0003_board_done` est prise ; K-LIBRE prend `boards.0004_free_columns`. La marque « terminé » vit dans la table `board_done` (module `boards`), non dans `items` : tout texte de cette fiche qui dit « D3 ajoute `done_at` à `items` » est périmé. Demande 12 de D3 reportée ici : `KanbanLimitDialog.tsx` (fichier de D2A) doit recevoir `notCounted?: number` et passer `alreadyContains(cards, typed, notCounted ?? 0)`, `KanbanView.tsx` passant le nombre de cartes terminées de la colonne : à faire dans cette tranche (passage accordé par ORCH, P-6, le 2026-10-29), avec l'essai qui l'exige.
 
+2026-10-29 — **Accord d'ORCH avant lancement** (D-63, D3 intégrée `c3864147`). Q1 à Q3 adoptées comme recommandées (voir l'accord précédent) ; chemin de changement d'étape = volet « Statut » de la fiche (non modifié) ; demande 12 de D3 (`KanbanLimitDialog.tsx`) incluse dans la tranche. **Passages P-6 accordés le 2026-10-29 par ORCH** ; annonces écrites aux journaux de U-ergonomie, STU, R-noyau, S-guide et K-collaboration (commit du lancement). Migration `boards.0004_free_columns` (D3 a pris `boards.0003`). En parallèle de F2 (disjointe sauf une ligne de `catalog.ts` et `docs/CONTRACTS.md` chacune) : fusion de `claude/scr-integration` avant de pousser. Contrôle statique : 0 bloquant nouveau.
+
 ## Demandes au coordinateur
 
 Préparées avant le lancement par le rédacteur ; la session de construction ajoute les siennes sous le numéro suivant.
