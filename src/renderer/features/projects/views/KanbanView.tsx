@@ -68,6 +68,11 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   // Colonne dont la fenêtre « Limite de cartes » est ouverte (clé de la colonne ; rendue ici, au niveau du tableau).
   const [limitFor, setLimitFor] = useState<string | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
+  // Réglage des colonnes : rien à régler dans un tableau libre sans colonne (la fenêtre n'aurait rien à montrer).
+  const arrangeable = board.canArrange && (info.mode === 'fixed' || (board.board?.columns.length ?? 0) > 0);
+  useEffect(() => {
+    if (!arrangeable) setPanelOpen(false);
+  }, [arrangeable]);
   const [dragging, setDragging] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
   const [drop, setDrop] = useState<{ state: string; index: number } | null>(null);
@@ -348,7 +353,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
 
   return (
     <div className="kanban-wrap">
-      <KanbanModeNote mode={info.mode} methodName={ctx.method.definition.name} limited={board.limited} hidden={hidden} canArrange={board.canArrange} onOpenColumns={() => setPanelOpen(true)} />
+      <KanbanModeNote mode={info.mode} methodName={ctx.method.definition.name} limited={board.limited} hidden={hidden} canArrange={arrangeable} onOpenColumns={() => setPanelOpen(true)} />
       <KanbanFilterBar filter={filter} onChange={setFilter} labels={labels.limited ? null : (labels.state?.labels ?? null)} people={peopleIn(items, filterEnv.personOf)} hidden={hiddenCards} />
       {labels.limited && (
         <p className="kanban-labels-limited small muted" data-testid="kanban-labels-limited">
@@ -452,7 +457,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
         {free && board.canArrange && (
           <KanbanAddColumn projectId={ctx.project.id} viewKey={view.key} columns={board.board?.columns ?? []} provisional={columns[0]?.provisional === true} />
         )}
-        {panelOpen && board.canArrange && (
+        {panelOpen && arrangeable && (
           <KanbanColumnsPanel
             mode={info.mode}
             projectId={ctx.project.id}
