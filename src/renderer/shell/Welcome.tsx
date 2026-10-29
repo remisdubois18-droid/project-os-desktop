@@ -40,8 +40,12 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
   const [documentsFolder, setDocumentsFolder] = useState('');
   const docsId = useId();
 
+  /** Nom de session confirmé au premier partage de projet (F2) : il ne se change plus ici, mais par la rubrique « Partage de projets » (une seule fois). */
+  const [nameConfirmed, setNameConfirmed] = useState(false);
+
   useEffect(() => {
     void call('profile.get').then((p) => setUserName(p.name));
+    void call('profile.nameStatus').then((s) => setNameConfirmed(s.confirmed), () => undefined);
   }, []);
 
   useEffect(() => {
@@ -70,7 +74,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
   const create = (e: FormEvent) => {
     e.preventDefault();
     void run(async () => {
-      if (userName.trim()) await call('profile.update', { name: userName.trim() });
+      if (!nameConfirmed && userName.trim()) await call('profile.update', { name: userName.trim() });
       await call('workspace.create', { directory: directory.trim(), name: name.trim() });
     });
   };
@@ -214,8 +218,12 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
                 )}
               </div>
             </FormField>
-            <FormField label="Votre nom" htmlFor="ws-user" hint="Utilisé dans l’historique pour indiquer qui a fait quoi.">
-              <input id="ws-user" value={userName} onChange={(e) => setUserName(e.target.value)} maxLength={120} />
+            <FormField
+              label="Votre nom"
+              htmlFor="ws-user"
+              hint={nameConfirmed ? 'Votre nom est confirmé : il ne se change plus ici. Pour le changer (une seule fois), ouvrez la rubrique Partage de projets.' : 'Utilisé dans l’historique pour indiquer qui a fait quoi.'}
+            >
+              <input id="ws-user" value={userName} onChange={(e) => setUserName(e.target.value)} maxLength={120} readOnly={nameConfirmed} />
             </FormField>
             <Button variant="primary" type="submit" disabled={busy || !name.trim() || !directory.trim()}>
               Créer l’espace
