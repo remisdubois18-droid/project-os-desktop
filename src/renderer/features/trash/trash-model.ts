@@ -32,14 +32,8 @@ export function groupTrash(entries: readonly { project: Project; items: readonly
     .filter((g) => g.items.length > 0);
 }
 
-/** Raison pour laquelle restaurer est impossible dans ce projet, sinon `null`. */
-export function restoreBlockedReason(project: Pick<Project, 'status'>): string | null {
-  if (project.status === 'closed') return 'Ce projet est clôturé : rouvrez-le pour restaurer cet élément.';
-  if (project.status === 'archived') return 'Ce projet est archivé : désarchivez-le pour restaurer cet élément.';
-  return null;
-}
-
-export const NO_RESTORE_RIGHT = 'Votre compte ne peut pas restaurer d’élément dans ce projet.';
+// Réexportés du composant partagé (A5, Demande 7) : la fiche d'un élément supprimé s'en sert aussi.
+export { NO_RESTORE_RIGHT, restoreBlockedReason, restoreMessage } from '../../components/restore-item';
 
 export function trashSummary(count: number): string {
   return plural(count, 'élément supprimé', 'éléments supprimés', 'Aucun élément supprimé');
@@ -47,9 +41,4 @@ export function trashSummary(count: number): string {
 
 export function trashEmptyText(scope: TrashScope): string {
   return scope === 'project' ? 'Aucun élément supprimé dans ce projet.' : 'Aucun élément supprimé dans vos projets.';
-}
-
-/** Message de succès : nomme l'élément et dit où il est revenu. */
-export function restoreMessage(item: Pick<Item, 'ref' | 'title'>, project: Pick<Project, 'name'> | null = null): string {
-  return `${item.ref} « ${item.title} » est revenu dans ${project ? `le projet « ${project.name} »` : 'ce projet'}.`;
 }

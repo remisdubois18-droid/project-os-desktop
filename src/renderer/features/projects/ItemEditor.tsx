@@ -25,6 +25,7 @@ import { CHECKLIST_MAX_ENTRIES, CHECKLIST_TEXT_MAX, type Checklist } from '../..
 import { CardComments } from './CardComments';
 import { CardFiles } from './CardFiles';
 import { ItemDoneSection } from './views/KanbanDoneBox';
+import { DeletedItemBanner, useRestoreItem } from '../../components/restore-item';
 
 export type EditorTarget = { mode: 'create'; typeKey: string; preset?: { title?: string; fields?: Record<string, unknown> } } | { mode: 'edit'; itemId: string };
 
@@ -108,6 +109,22 @@ export function ItemEditor({
     [projectId, target.mode],
     (n) => n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'workspace'),
   ).data;
+  // Restaurer l'élément (A5, Demande 7), sur la fiche d'un élément supprimé seulement : droit et projet lus sans trace.
+  const restoreRight = useQuery(
+    () => (item?.deletedAt ? permissionFor('items.restore', projectId) : Promise.resolve<Permission | undefined>(undefined)),
+    [projectId, item?.id, item?.deletedAt],
+    (n) => n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'workspace'),
+  ).data;
+  const deletedProject =
+    useQuery(
+      () => (item?.deletedAt ? callIfAllowed('projects.get', { id: projectId }, projectId).then((d) => d?.project ?? null) : Promise.resolve(null)),
+      [projectId, item?.id, item?.deletedAt],
+    ).data ?? null;
+  const restoring = useRestoreItem(() => void window.setTimeout(() => document.getElementById('item-title')?.focus(), 150));
+  // Le focus va au titre de la fiche une fois le bandeau et le bouton disparus (jamais sur un bouton qui n'existe plus).
+  const restoreHere = async () => {
+    if (item) await restoring.restore(item, deletedProject);
+  };
   // Historique de l'élément : lu seulement si le droit est acquis (lecture sans trace, MC69-U-2).
   const history = useQuery(() => (item ? callIfAllowed('history.list', { entityId: item.id, limit: 50 }, projectId) : Promise.resolve([] as HistoryEvent[])), [item?.id, item?.rev]);
 
@@ -303,7 +320,8 @@ export function ItemEditor({
       }
     >
       <ErrorBanner error={error} />
-      {item?.deletedAt && <div className="banner banner-warning">Cet élément a été supprimé le {formatDateTime(item.deletedAt)}.</div>}
+      {item && <DeletedItemBanner item={item} project={deletedProject} right={restoreRight} busy={restoring.busyId === item.id} onRestore={() => void restoreHere()} />}
+      {restoring.error && <ErrorBanner error={restoring.error} />}
       <div className="editor">
         <form id="item-form" className="editor-main" onSubmit={save}>
           {/* Aide au bon endroit (UI-05) : risques et lignes budgétaires — probabilité, impact, prévu, engagé,

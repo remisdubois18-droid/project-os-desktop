@@ -244,6 +244,39 @@ describe('documents (c)', () => {
   });
 });
 
+describe('restaurer un élément (Demande 7)', () => {
+  it('items.restore refusé proprement dans un projet supprimé ou clôturé, et pour une carte d’un projet où l’auteur n’écrit pas ; rien d’écrit', async () => {
+    const { p, a } = await seed();
+    const delItem = await app.call('items.delete', { id: a.id, rev: a.rev });
+    const del = await app.call('projects.delete', { id: p.id, rev: p.rev });
+    const before = fingerprint(app);
+    await expect(app.call('items.restore', { id: a.id, rev: delItem.rev })).rejects.toMatchObject({ message: expect.stringContaining(TRASHED) });
+    expect(fingerprint(app)).toEqual(before);
+    await app.call('projects.restore', { id: p.id, rev: del.rev });
+    const cur = await app.call('projects.get', { id: p.id });
+    await app.call('projects.close', { id: p.id, rev: cur.project.rev, kind: 'approved', comment: 'Fini' });
+    const closedBefore = fingerprint(app);
+    await expect(app.call('items.restore', { id: a.id, rev: delItem.rev })).rejects.toMatchObject({ code: 'FORBIDDEN', message: expect.stringContaining('clôturé ou archivé') });
+    expect(fingerprint(app)).toEqual(closedBefore);
+  });
+
+  it('en équipe : un compte qui n’écrit pas dans le projet de la carte ne la restaure pas', async () => {
+    const { p, a } = await seed();
+    const delItem = await app.call('items.delete', { id: a.id, rev: a.rev });
+    await app.call('access.enableTeam', { confirm: true });
+    const acc = await app.call('access.createAccount', { name: 'Lou' });
+    const other = await app.call('projects.create', { name: 'Autre', methodKey: 'builtin.simple' });
+    const role = await app.call('access.createRole', { name: 'Écrit ailleurs', fromPreset: 'contributeur' });
+    await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope: { kind: 'project', projectId: other.id } });
+    await app.call('access.selectAccount', { accountId: acc.id });
+    const before = fingerprint(app);
+    await expect(app.call('items.restore', { id: a.id, rev: delItem.rev })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    const now = fingerprint(app);
+    for (const t of Object.keys(before)) if (!/^(access_|audit|denials|events)/.test(t)) expect(now[t], t).toEqual(before[t]);
+    void p;
+  });
+});
+
 describe('code de projet (d)', () => {
   it('le code d’un projet supprimé reste pris, et la phrase le dit', async () => {
     const { p } = await seed('Alpha', 'AL');
