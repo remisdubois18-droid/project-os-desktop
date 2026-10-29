@@ -15,6 +15,7 @@ import type { MethodDefinition, ViewDef } from '../../../core/contracts/method';
 import {
   boardMode,
   compareFreeColumns,
+  startColumns,
   validateColumnLabel,
   validateHide,
   validateMerge,
@@ -61,7 +62,6 @@ interface Board {
 }
 
 const MIXED_MESSAGE = 'Ce tableau mélange des cartes avec et sans étapes : il ne peut pas s’afficher. Corrigez la méthode (menu Méthodes).';
-const FIXED_MESSAGE = 'Les colonnes de ce tableau sont les étapes de la méthode : elles ne se créent pas ici. Vous pouvez en changer le nom, l’ordre, en masquer ou en regrouper.';
 const FREE_MESSAGE = 'Ce tableau est libre : ses colonnes se règlent une à une, pas par étape de la méthode.';
 const UNKNOWN_COLUMN = 'Cette colonne n’existe plus : rouvrez la fenêtre et recommencez.';
 const UNKNOWN_STATE = 'Cette colonne n’existe pas dans la méthode.';
@@ -109,19 +109,22 @@ export class BoardService {
     return row;
   }
 
-  /** État à jour : seules les données du mode du tableau sont rendues (celles de l'autre mode restent stockées, ignorées). */
+  /**
+   * État à jour d'un tableau. K-LIBRE : les colonnes, les placements et les limites sont rendus pour **tout** tableau (les
+   * colonnes sont libres sur tous les projets) ; tant que l'écran garde son mode fixe (étapes 1 à 3a), `mode` et `display`
+   * restent ceux d'avant. Les réglages d'affichage d'un tableau sans étapes restent stockés, ignorés.
+   */
   private state(b: Board): BoardState {
     const base = { projectId: b.project.id, viewKey: b.view.key };
     if (b.info.mode === 'mixed') throw new PosError('VALIDATION', MIXED_MESSAGE);
-    if (b.info.mode === 'free') {
-      const columns: BoardColumnRecord[] = this.columnRows(b.project.id, b.view.key).map(toFree).sort(compareFreeColumns);
-      const placements: BoardPlacementRecord[] = this.s.db
-        .all<PlacementRow>('SELECT item_id, column_id FROM board_placements WHERE project_id = ? AND view_key = ? ORDER BY item_id', b.project.id, b.view.key)
-        .map((r) => ({ itemId: r.item_id, columnId: r.column_id }));
-      return { ...base, mode: 'free', columns, placements, display: [], limits: this.limits(b, columns.map((c) => c.id)) };
-    }
+    const columns: BoardColumnRecord[] = this.columnRows(b.project.id, b.view.key).map(toFree).sort(compareFreeColumns);
+    const placements: BoardPlacementRecord[] = this.s.db
+      .all<PlacementRow>('SELECT item_id, column_id FROM board_placements WHERE project_id = ? AND view_key = ? ORDER BY item_id', b.project.id, b.view.key)
+      .map((r) => ({ itemId: r.item_id, columnId: r.column_id }));
+    if (b.info.mode === 'free') return { ...base, mode: 'free', columns, placements, display: [], limits: this.limits(b, columns.map((c) => c.id)) };
     const display: BoardDisplayRecord[] = this.settings(b.project.id, b.view.key).map((x) => ({ stateKey: x.stateKey, label: x.label, hidden: x.hidden, rank: x.rank, mergedInto: x.mergedInto }));
-    return { ...base, mode: 'fixed', columns: [], placements: [], display, limits: this.limits(b, b.info.workflow?.states.map((st) => st.key) ?? []) };
+    const stateKeys = b.info.workflow.states.map((st) => st.key);
+    return { ...base, mode: 'fixed', columns, placements, display, limits: this.limits(b, [...stateKeys, ...columns.map((c) => c.id)]) };
   }
 
   /** Limites du mode du tableau seulement : celles de l'autre mode restent stockées, ignorées. `keys` : les colonnes du mode. */
@@ -132,9 +135,9 @@ export class BoardService {
       .map((r) => ({ columnKey: r.column_key, limit: Number(r.max_cards) }));
   }
 
-  private requireFree(b: Board): void {
+  /** Un tableau qui mélange des cartes avec et sans étapes n'a pas de colonnes (refus pour tous) ; tous les autres sont libres. */
+  private requireBoard(b: Board): void {
     if (b.info.mode === 'mixed') throw new PosError('VALIDATION', MIXED_MESSAGE);
-    if (b.info.mode === 'fixed') throw new PosError('VALIDATION', FIXED_MESSAGE);
   }
 
   private record(b: Board, entityId: string, action: string, summary: string, extra: Record<string, unknown> = {}): void {
@@ -149,13 +152,30 @@ export class BoardService {
 
   /* --------------------------------------------------------------------------------------- Colonnes libres */
 
-  private insertColumn(b: Board, label: string, rank: string, now: string, who: string): string {
+  private insertColumn(b: Pick<Board, 'project' | 'view'>, label: string, rank: string, now: string, who: string): string {
     const id = this.s.newEntityId();
     this.s.db.run(
       `INSERT INTO board_columns (id, project_id, view_key, label, rank, created_at, created_by, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       id, b.project.id, b.view.key, label, rank, now, who, now, who,
     );
     return id;
+  }
+
+  /**
+   * Colonnes de départ d'un projet neuf (K-LIBRE, crochet de création de projet) : pour chaque vue Kanban dont tous les types
+   * ont le même flux non vide, une colonne par étape, aux noms de la méthode. Ni placement, ni événement : les cartes sans
+   * ligne sont dans la première colonne. Identifiants créés par `newEntityId()` (imposés au rejeu).
+   */
+  createStartColumns(project: Project): void {
+    const def = this.s.projects.methodOf(project);
+    const now = this.s.now();
+    const who = this.s.actor.name;
+    for (const view of def.views) {
+      if (view.kind !== 'kanban') continue;
+      const info = boardMode(def, view);
+      if (info.mode !== 'fixed') continue;
+      for (const column of startColumns(info.workflow, [])) this.insertColumn({ project, view }, column.label, column.rank, now, who);
+    }
   }
 
   createColumn(p: { projectId: string; viewKey: string; label: string; rank: string }): BoardState {
@@ -173,7 +193,7 @@ export class BoardService {
         labels.push(check.label);
       }
       if (!this.replayed) {
-        this.requireFree(b);
+        this.requireBoard(b);
         const message = validateNewColumns(this.columnRows(b.project.id, b.view.key).length, p.columns.length);
         if (message) throw new PosError('VALIDATION', message);
       }
@@ -222,7 +242,7 @@ export class BoardService {
       if (!existing && !replayed) throw new PosError('NOT_FOUND', UNKNOWN_COLUMN, { id: p.id });
       const destination = p.destinationId ?? null;
       if (!replayed) {
-        this.requireFree(b);
+        this.requireBoard(b);
         const columns = this.columnRows(b.project.id, b.view.key).map(toFree);
         const placed = this.s.db.all<PlacementRow>('SELECT item_id, column_id FROM board_placements WHERE project_id = ? AND view_key = ? AND column_id = ?', b.project.id, b.view.key, p.id).map((r) => r.item_id);
         const message = validateRemoveColumn(columns, p.id, destination, placed.length);
@@ -274,9 +294,9 @@ export class BoardService {
   /* ----------------------------------------------------------------------------------- Ranger une carte */
 
   /**
-   * Place une carte d'un tableau libre dans une colonne, et à `rank` si l'écran en envoie un (appel du service de D1A dans la
-   * même transaction : ni `rev`, ni `updated_*` de la carte ne changent). Ne touche jamais `state` : une carte d'un type à
-   * étapes passe par `items.transition` et ses règles.
+   * Place une carte dans une colonne du tableau, et à `rank` si l'écran en envoie un (appel du service de D1A dans la même
+   * transaction : ni `rev`, ni `updated_*` de la carte ne changent). **Ne touche jamais `state`** (D-66) : une carte d'un type à
+   * étapes peut être rangée dans n'importe quelle colonne, son étape se change par `items.transition` et ses règles, jamais ici.
    */
   placeCard(p: { itemId: string; viewKey: string; columnId: string; rank?: string | undefined }): BoardState {
     return this.s.tx(() => {
@@ -284,10 +304,7 @@ export class BoardService {
       const b = this.board(item.projectId, p.viewKey, true);
       if (!this.replayed) {
         if (item.deletedAt) throw new PosError('IMMUTABLE', 'Cet élément est supprimé : restaurez-le avant de le placer.');
-        if (b.info.mode === 'mixed') throw new PosError('VALIDATION', MIXED_MESSAGE);
-        if (b.info.mode === 'fixed' || findType(b.def, item.typeKey)?.workflow) {
-          throw new PosError('VALIDATION', 'Ce tableau suit les étapes de la méthode : une carte change de colonne en changeant d’étape.');
-        }
+        this.requireBoard(b);
         if (!b.view.typeKeys.includes(item.typeKey)) throw new PosError('VALIDATION', 'Cette carte n’est pas dans ce tableau.');
       }
       const column = this.s.db.get<ColumnRow>('SELECT id, project_id, view_key, label, rank FROM board_columns WHERE id = ? AND project_id = ? AND view_key = ?', p.columnId, item.projectId, p.viewKey);
@@ -392,7 +409,12 @@ export class BoardService {
         if (problem) throw new PosError('VALIDATION', problem);
       }
       let name = p.columnKey;
-      if (b.info.mode === 'fixed') {
+      // K-LIBRE : une colonne du tableau (libre ou colonne de départ) se désigne par son identifiant, sur tous les tableaux ;
+      // sur un tableau à étapes, la clé d'une étape de la méthode garde sa lecture d'avant jusqu'à la bascule de l'écran.
+      const column = this.s.db.get<ColumnRow>('SELECT id, project_id, view_key, label, rank FROM board_columns WHERE id = ? AND project_id = ? AND view_key = ?', p.columnKey, b.project.id, b.view.key);
+      if (column) {
+        name = column.label;
+      } else if (b.info.mode === 'fixed') {
         const workflow = b.info.workflow;
         const state = workflow.states.find((st) => st.key === p.columnKey);
         const settings = this.settings(b.project.id, b.view.key);
@@ -408,11 +430,9 @@ export class BoardService {
         name = shown(p.columnKey);
       } else {
         if (origin && p.columnKey === '') throw new PosError('VALIDATION', PROVISIONAL_LIMIT);
-        const column = this.s.db.get<ColumnRow>('SELECT id, project_id, view_key, label, rank FROM board_columns WHERE id = ? AND project_id = ? AND view_key = ?', p.columnKey, b.project.id, b.view.key);
         // Une limite ne naît jamais sur une colonne introuvable (à l'origine comme au rejeu) ; à l'origine, une colonne inconnue est
         // toujours refusée ; au rejeu, retirer la limite d'une colonne déjà retirée reste sans effet.
-        if (!column && (origin || p.limit !== null)) throw new PosError('NOT_FOUND', UNKNOWN_COLUMN, { id: p.columnKey });
-        name = column?.label ?? p.columnKey;
+        if (origin || p.limit !== null) throw new PosError('NOT_FOUND', UNKNOWN_COLUMN, { id: p.columnKey });
       }
       const current = this.s.db.get<LimitRow>('SELECT column_key, max_cards FROM board_limits WHERE project_id = ? AND view_key = ? AND column_key = ?', b.project.id, b.view.key, p.columnKey);
       const before = current ? Number(current.max_cards) : null;

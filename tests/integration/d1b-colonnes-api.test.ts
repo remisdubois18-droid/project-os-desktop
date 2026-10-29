@@ -80,7 +80,10 @@ describe('board.get (a)', () => {
   });
   it('tableau à étapes neuf : mode fixe, aucun réglage', async () => {
     const { app, fixe } = await setup();
-    expect(await get(app, fixe.id)).toEqual({ projectId: fixe.id, viewKey: VIEW, mode: 'fixed', columns: [], placements: [], display: [], limits: [] });
+    // K-LIBRE : un projet à étapes naît avec ses colonnes de départ (une par étape) ; ni placement ni réglage.
+    const state = await get(app, fixe.id);
+    expect(state).toMatchObject({ projectId: fixe.id, viewKey: VIEW, mode: 'fixed', placements: [], display: [], limits: [] });
+    expect(state.columns.map((c) => c.label)).toEqual(['À faire', 'En cours', 'Bloquée', 'Terminée', 'Annulée']);
   });
   it('vue inconnue, vue qui n’est pas un tableau ou projet inconnu : NOT_FOUND', async () => {
     const { app, libre } = await setup();
@@ -103,11 +106,10 @@ describe('colonnes libres (b)', () => {
     expect(again.columns.map((c) => c.label)).toEqual(['Idées', 'Idées']);
     expect(new Set(again.columns.map((c) => c.id)).size).toBe(2);
   });
-  it('mode fixe : refus en français qui dit que les colonnes sont celles de la méthode', async () => {
+  it('tableau à étapes : la création de colonne n’est plus refusée (K-LIBRE : colonnes libres sur tous les projets)', async () => {
     const { app, fixe } = await setup();
-    const e = await rejected(app.call('board.createColumn', { projectId: fixe.id, viewKey: VIEW, label: 'Neuve', rank: 'V' }), 'VALIDATION');
-    expect(e.message).toMatch(/colonnes de ce tableau sont les étapes de la méthode/);
-    expect((await get(app, fixe.id)).columns).toEqual([]);
+    const s = await app.call('board.createColumn', { projectId: fixe.id, viewKey: VIEW, label: 'Neuve', rank: 'V' });
+    expect(s.columns.map((c) => c.label)).toEqual(['À faire', 'En cours', 'Bloquée', 'Terminée', 'Annulée', 'Neuve']);
   });
   it('libellé vide ou trop long, rang mal formé, plafond de 30 colonnes : refusés sans rien écrire', async () => {
     const { app, libre } = await setup();
@@ -264,13 +266,16 @@ describe('placer une carte (d)', () => {
     const after = await app.call('items.get', { id: l1.id });
     expect(after).toMatchObject({ rev: before.rev, updatedAt: before.updatedAt, updatedBy: before.updatedBy, state: null, rank: 'M' });
   });
-  it('carte d’un type à étapes refusée : aucune règle de passage contournée, état inchangé', async () => {
+  it('carte d’un type à étapes : rangée sans toucher à son étape (K-LIBRE, D-66 : aucune règle de passage en jeu)', async () => {
     const { app, fixe, f1 } = await setup();
     const before = await app.call('items.get', { id: f1.id });
-    // sur le tableau à étapes lui-même (mode fixe) comme sur un tableau libre qui le citerait
-    await rejected(app.call('board.placeCard', { itemId: f1.id, viewKey: VIEW, columnId: 'nimporte' }), 'VALIDATION');
+    // une colonne inconnue reste refusée ; une colonne du tableau range la carte, l'étape ne bouge pas
+    await rejected(app.call('board.placeCard', { itemId: f1.id, viewKey: VIEW, columnId: 'nimporte' }), 'NOT_FOUND');
     expect(await app.call('items.get', { id: f1.id })).toEqual(before);
-    expect((await get(app, fixe.id)).placements).toEqual([]);
+    const done = (await get(app, fixe.id)).columns.find((c) => c.label === 'Terminée')!;
+    await app.call('board.placeCard', { itemId: f1.id, viewKey: VIEW, columnId: done.id });
+    expect(await app.call('items.get', { id: f1.id })).toEqual(before);
+    expect((await get(app, fixe.id)).placements).toEqual([{ itemId: f1.id, columnId: done.id }]);
   });
   it('carte supprimée, d’un autre projet, d’un type absent de la vue, ou colonne d’un autre projet : refusées', async () => {
     const { app, libre, l1, l2 } = await setup();
@@ -432,8 +437,9 @@ describe('migration de méthode (j) — UC-14, non-régression', () => {
     expect(free.mode).toBe('free');
     expect(free.display).toEqual([]); // les réglages de l'autre mode ne sont pas rendus ...
     expect(stored(app, 'board_display', fixe.id)).toBe(3); // ... mais restent stockés, aucune ligne effacée
+    // K-LIBRE : les 5 colonnes de départ du projet restent (la migration de méthode n'y touche pas) ; deux colonnes s'y ajoutent.
     const created = await app.call('board.createColumns', { projectId: fixe.id, viewKey: VIEW, columns: [{ label: 'À voir', rank: 'G' }, { label: 'Vu', rank: 'P' }] });
-    await app.call('board.placeCard', { itemId: f1.id, viewKey: VIEW, columnId: created.columns[1]!.id });
+    await app.call('board.placeCard', { itemId: f1.id, viewKey: VIEW, columnId: created.columns.find((c) => c.label === 'Vu')!.id });
     await rejected(app.call('board.setDisplay', { projectId: fixe.id, viewKey: VIEW, stateKey: 'en_cours', label: 'Non' }), 'VALIDATION');
     expect(stored(app, 'board_display', fixe.id)).toBe(3);
 
@@ -456,8 +462,9 @@ describe('migration de méthode (j) — UC-14, non-régression', () => {
     const again = await get(app, fixe.id);
     expect(again.mode).toBe('fixed');
     expect(again.display).toEqual(settings); // réglages intacts
-    expect(again.columns).toEqual([]); // colonnes libres ignorées ...
-    expect(stored(app, 'board_columns', fixe.id)).toBe(2); // ... mais conservées
+    // K-LIBRE : toutes les colonnes du projet sont rendues (cinq de départ, deux créées), à étapes ou non ; rien n'est perdu
+    expect(again.columns.map((c) => c.label)).toEqual(['À faire', 'En cours', 'Bloquée', 'Terminée', 'Annulée', 'À voir', 'Vu']);
+    expect(stored(app, 'board_columns', fixe.id)).toBe(7);
     expect(stored(app, 'board_placements', fixe.id)).toBe(1);
   });
 
@@ -652,12 +659,15 @@ describe('export, sauvegarde (i)', () => {
     const full = join(out, 'complet.json');
     await app.call('backup.exportData', { destination: full, password: PW });
     const doc = JSON.parse((await decryptPayload(full, { password: PW })).plain.toString('utf8'));
+    // K-LIBRE : les colonnes de départ du projet à étapes, créées avant l'équipe, figurent aussi dans l'export (auteur du poste) ;
+    // les lignes écrites par Bernard sont celles du tableau libre.
     for (const t of ['board_columns', 'board_placements', 'board_display']) {
-      const rows = tableOf(doc, t).rows;
+      const rows = tableOf(doc, t).rows.filter((r) => t !== 'board_columns' || r.project_id === libre.id);
       expect(rows.length, t).toBeGreaterThan(0);
       expect(rows.every((r) => r.created_by === 'Bernard' && r.updated_by === 'Bernard'), t).toBe(true);
     }
-    expect(tableOf(doc, 'board_columns').rows.map((r) => r.label)).toEqual(['À faire', 'En cours', 'Fait']);
+    expect(tableOf(doc, 'board_columns').rows.filter((r) => r.project_id === libre.id).map((r) => r.label)).toEqual(['À faire', 'En cours', 'Fait']);
+    expect(tableOf(doc, 'board_columns').rows.filter((r) => r.project_id === fixe.id).map((r) => r.label)).toEqual(['À faire', 'En cours', 'Bloquée', 'Terminée', 'Annulée']);
 
     const anon = join(out, 'anonyme.json');
     await app.call('backup.exportData', { destination: anon, password: PW, privacy: { anonymizeOthers: true } });
@@ -665,7 +675,8 @@ describe('export, sauvegarde (i)', () => {
     expect(raw).not.toContain('Bernard');
     const doc2 = JSON.parse(raw);
     for (const t of ['board_columns', 'board_placements', 'board_display']) {
-      const rows = tableOf(doc2, t).rows;
+      // K-LIBRE : les colonnes de départ ont pour auteur la personne qui exporte (non pseudonymisée) ; seules les lignes de Bernard le sont
+      const rows = tableOf(doc2, t).rows.filter((r) => t !== 'board_columns' || r.project_id === libre.id);
       expect(rows.length, t).toBeGreaterThan(0);
       for (const r of rows) {
         expect(r.created_by, t).toMatch(/^Personne \d+$/);

@@ -76,7 +76,10 @@ describe('board.get rend les limites (a)', () => {
   it('tableau neuf : `limits` est toujours rendu, vide quand aucune limite', async () => {
     const { app, libre, fixe } = await setup();
     expect(await get(app, libre.id)).toEqual({ projectId: libre.id, viewKey: VIEW, mode: 'free', columns: [], placements: [], display: [], limits: [] });
-    expect(await get(app, fixe.id)).toEqual({ projectId: fixe.id, viewKey: VIEW, mode: 'fixed', columns: [], placements: [], display: [], limits: [] });
+    // K-LIBRE : un projet à étapes naît avec ses colonnes de départ (une par étape) ; elles ne portent ni placement ni limite.
+    const state = await get(app, fixe.id);
+    expect(state).toMatchObject({ projectId: fixe.id, viewKey: VIEW, mode: 'fixed', placements: [], display: [], limits: [] });
+    expect(state.columns.map((c) => c.label)).toEqual(['À faire', 'En cours', 'Bloquée', 'Terminée', 'Annulée']);
   });
   it('une limite réglée figure dans l’état, avec la clé de la colonne', async () => {
     const { app, libre, fixe } = await setup();

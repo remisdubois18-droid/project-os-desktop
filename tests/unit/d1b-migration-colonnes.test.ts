@@ -26,7 +26,8 @@ describe('D1B : migration boards.0001_init', () => {
   it('le module existe et porte une seule migration additive', () => {
     expect(BACKEND_MODULES.map((m) => m.id)).toContain('boards');
     // D2a : `boards.0002_board_limits`, puis D3 : `boards.0003_board_done` s'ajoutent après `boards.0001_init` (cette liste et la suivante sont les seules lignes changées).
-    expect(boardsMigrations.map((m) => m.id)).toEqual(['boards.0001_init', 'boards.0002_board_limits', 'boards.0003_board_done']);
+    // K-LIBRE : `boards.0004_free_columns` s'ajoute après `boards.0003_board_done`.
+    expect(boardsMigrations.map((m) => m.id)).toEqual(['boards.0001_init', 'boards.0002_board_limits', 'boards.0003_board_done', 'boards.0004_free_columns']);
   });
 
   it('espace monté jusqu’avant : trois tables neuves vides, rien d’autre n’est touché', async () => {
@@ -49,12 +50,15 @@ describe('D1B : migration boards.0001_init', () => {
     await after.call('workspace.open', { directory: dir });
     const db1 = after.requireSession().db as unknown as SqliteDb;
     expect(tableNames(db1).filter((t) => BOARD_TABLES.includes(t))).toEqual(BOARD_TABLES);
-    for (const t of BOARD_TABLES) expect(db1.get<{ n: number }>(`SELECT COUNT(*) AS n FROM "${t}"`)!.n, t).toBe(0);
+    // K-LIBRE : `boards.0004_free_columns` remplit, pour le projet à étapes « Alpha » (Méthode simple), une colonne par étape (5)
+    // et un placement par carte (1) ; les autres tables restent vides.
+    const filled: Record<string, number> = { board_columns: 5, board_placements: 1 };
+    for (const t of BOARD_TABLES) expect(db1.get<{ n: number }>(`SELECT COUNT(*) AS n FROM "${t}"`)!.n, t).toBe(filled[t] ?? 0);
     const now = dump(db1, otherTables);
     // Seule l'heure de dernière vue du poste change à chaque ouverture, migration ou non.
     const stripSeen = (rows: unknown[]) => (rows as Record<string, unknown>[]).map(({ last_seen_at: _seen, ...rest }) => rest);
     for (const t of otherTables) expect(t === 'actors' ? stripSeen(now[t]!) : now[t], `table ${t}`).toEqual(t === 'actors' ? stripSeen(snapshot[t]!) : snapshot[t]);
-    expect(appliedMigrations(db1).map((m) => m.id)).toEqual([...appliedBefore, 'boards.0001_init', 'boards.0002_board_limits', 'boards.0003_board_done']);
+    expect(appliedMigrations(db1).map((m) => m.id)).toEqual([...appliedBefore, 'boards.0001_init', 'boards.0002_board_limits', 'boards.0003_board_done', 'boards.0004_free_columns']);
     // Les projets existants sont intacts et lisibles.
     expect((await after.call('projects.list', {})).map((p) => p.name)).toEqual(['Alpha']);
   });

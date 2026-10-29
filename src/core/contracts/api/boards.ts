@@ -3,12 +3,14 @@
  * Les méthodes de ce module sont préfixées par `board.`. Seul le responsable du module modifie ce fichier.
  *
  * Principes :
- * - un tableau = (projet, clé de la vue Kanban) ; son mode est lu dans la méthode (`boardMode`), jamais choisi : **fixe**
- *   (les types de la vue partagent un flux : les colonnes sont ses étapes, seul l'affichage se règle) ou **libre** (aucun
- *   type n'a de flux : la personne construit ses colonnes) ;
- * - trois tables répliquées de portée projet : `board_columns` (colonnes libres), `board_placements` (colonne d'une carte
- *   d'un tableau libre), `board_display` (réglage d'affichage d'une étape de la méthode). `Item` et `items.*` ne changent
- *   pas ; la méthode n'est jamais modifiée (aucune version, aucun brouillon) ;
+ * - un tableau = (projet, clé de la vue Kanban). **K-LIBRE : les colonnes sont libres sur tous les projets** ; la méthode ne les
+ *   fixe plus (D-64 (3)) et le tableau ne change jamais l'étape d'une carte (D-66). Un projet à étapes naît avec une colonne
+ *   de départ par étape (crochet de création) ou les reçoit par la migration `boards.0004_free_columns` ; le champ `mode` de
+ *   `BoardState` reste lu dans la méthode (`boardMode`) tant que l'écran garde son affichage d'avant, il ne conditionne plus
+ *   aucune écriture de colonne ;
+ * - trois tables répliquées de portée projet : `board_columns` (colonnes), `board_placements` (colonne d'une carte, étape
+ *   ou non), `board_display` (ancien réglage d'affichage des étapes, conservé, sans effet à terme). `Item` et `items.*` ne
+ *   changent pas ; la méthode n'est jamais modifiée (aucune version, aucun brouillon) ;
  * - toutes les écritures posent une **valeur absolue** (rang, colonne, nom, masquage) : le rejeu est identique sur tous les
  *   postes. Le service valide la forme d'un rang, il ne le calcule jamais ;
  * - `board.removeColumn` reçoit la colonne d'arrivée **et** la liste des cartes à ranger : rien n'est calculé d'après l'état du
@@ -28,6 +30,7 @@ export interface BoardDoneState {
   done: BoardDoneRecord[];
 }
 
+/** Lu dans la méthode (jamais choisi) ; depuis K-LIBRE il ne dit plus quelles colonnes existent, seulement si les cartes ont des étapes. */
 export type BoardApiMode = 'fixed' | 'free';
 
 /** Colonne libre d'un tableau libre. */
