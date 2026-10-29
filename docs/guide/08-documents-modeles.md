@@ -263,7 +263,7 @@ Dans la fenêtre « Générer un document » ou « Régénérer le document », 
 document (facultatif)** permet de ne pas tout ressaisir. Par défaut, « Ne rien reprendre » est choisi. Rien n’est repris
 sans que vous le voyiez dans ce bloc, ligne par ligne, **avant** de cliquer sur « Générer » ; annuler ne change rien.
 
-**Deux cas sont disponibles.**
+**Trois cas sont disponibles.**
 
 - **La version précédente du même document** (« Régénérer depuis le modèle », puis « La version précédente de ce
   document »). Le bloc propose les valeurs que vous avez **saisies dans le fichier** (par exemple dans Word) à la place
@@ -275,6 +275,19 @@ sans que vous le voyiez dans ce bloc, ligne par ligne, **avant** de cliquer sur 
   (facultatif) », cette section s’ouvre et le bloc compte ces valeurs. Les valeurs saisies dans le fichier du document
   d’origine sont reprises de la même façon, **d’après la donnée du projet** à laquelle elles sont liées, pas d’après le nom
   de l’emplacement.
+- **Un document d’un autre projet de la même méthode** (« Générer un document », puis « Un document d’un autre projet de
+  la même méthode », puis le « Projet d’origine » et le « Document d’origine »). Par exemple le plan de projet de l’an
+  dernier, dans un projet clôturé ou archivé : il reste une source valide, il n’est jamais modifié. **Seuls les champs du
+  document sont repris**, avec la même règle (même nom, même type) ; les versions de la méthode peuvent différer, et un
+  champ qui n’existe plus d’un côté est dit « Manque » ou « Ne peut pas être repris ». **Ne sont pas repris** : les données
+  de l’autre projet, ses éléments, les valeurs saisies dans le fichier de l’autre document (le fichier n’est même pas
+  ouvert), les champs qui désignent un élément. Ce cas n’existe que pour un **nouveau** document, pas pour une
+  régénération. **Qui voit quoi** : la liste ne montre que les projets que vous lisez et, dedans, les documents que vous
+  lisez ; un document que vous lisez dans un projet que vous ne lisez pas n’y figure pas. Si rien n’est lisible, la
+  fenêtre dit « Aucun autre projet de la même méthode ne contient de document que vous puissiez lire. », sans distinguer
+  les deux situations. Un projet d’une **autre méthode** est refusé. Le compte rendu et le journal disent « N valeurs
+  reprises d’un document d’un autre projet de la même méthode (version N) », **sans** nom de projet, de document ni de
+  valeur.
 
 **Cinq états, avec leur raison.** « Sera repris » (coché), « Déjà identique », « Manque dans le document d’origine »
 (jamais inventé), « Diffère » (la valeur d’origine n’est pas celle que le nouveau document aurait : à vous de choisir,
@@ -297,9 +310,8 @@ nom des valeurs, jamais leur texte.
 produits, aux formats qui se relisent (Word, RTF, Excel, texte et classeur ODF) ; pas dans une présentation, ni dans un
 fichier importé : seuls les champs du document sont alors repris, et le bloc le dit. Si le fichier du document a été
 modifié hors de l’application et pas encore enregistré, enregistrez-le d’abord (« Enregistrer comme version N »). Pour
-reprendre depuis un document, il faut pouvoir le lire, ainsi que tout ce que lit le modèle. **Reprendre depuis un
-document d’un autre projet n’est pas livré.** **Pas essayé** : un vrai Word, Excel ou PowerPoint ouvrant le résultat ou
-ayant enregistré les valeurs saisies ; Windows ; deux instances réelles ; lecteur d’écran ; très gros fichiers.
+reprendre depuis un document, il faut pouvoir le lire, ainsi que tout ce que lit le modèle. **Pas essayé** : un vrai Word, Excel ou PowerPoint ouvrant le résultat ou
+ayant enregistré les valeurs saisies ; la reprise depuis un autre projet avec un compte limité **à l’écran** (prouvée seulement par l’API) ; un projet supprimé comme source ; Windows ; deux instances réelles ; lecteur d’écran ; très gros fichiers.
 
 ## Divergences
 
