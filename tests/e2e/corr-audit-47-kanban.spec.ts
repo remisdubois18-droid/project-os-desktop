@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { isoToday, launch, sandbox, shot, type Sandbox } from './app';
-import { applyHostedDisplay, dragCardToPosition } from './helpers/kanban';
+import { applyHostedDisplay, dragCardToPosition, START_COLUMN } from './helpers/kanban';
 import { tabUntilFocused } from './helpers/keyboard';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
@@ -53,7 +53,7 @@ async function addHybrid(page: Page): Promise<void> {
   await nav.getByRole('button', { name: 'Projets', exact: true }).click();
 }
 
-const addButton = (page: Page, column: string) => page.locator(`.kanban-col[data-state="${column}"] .kanban-add`);
+const addButton = (page: Page, column: string) => page.locator(`.kanban-col[aria-label="Colonne ${START_COLUMN[column] ?? column}"] .kanban-add`);
 const live = (page: Page) => page.getByTestId('kanban-live');
 const shown = (page: Page) => page.locator('.kanban-card .ref').allTextContents();
 
@@ -171,23 +171,23 @@ test('« Déroger… » : suit l’état réel de la carte, et une confirmation 
   const derogate = (ref: string) => page.locator(`.kanban-card[data-item-ref="${ref}"]`).getByRole('button', { name: 'Déroger…' });
 
   // 1. Refus dérogeable ; la carte passe ensuite à l'étape visée par un autre chemin (la fiche) : plus de « Déroger… ».
-  await dragCardToPosition(page, 'A-1', { state: 'terminee', bottom: true });
+  await dragCardToPosition(page, 'A-1', { name: 'Terminée', bottom: true });
   await expect(derogate('A-1')).toBeVisible();
   await toasts.filter({ hasText: 'A-1 ne peut pas passer à « Terminée »' }).getByRole('button', { name: 'Fermer la notification' }).click();
   await fill(a1.id);
   await put(a1.id, 'terminee');
-  await expect(page.locator('.kanban-col[data-state="terminee"] .kanban-card[data-item-ref="A-1"]')).toBeVisible();
+  await expect(page.locator('.kanban-col[aria-label="Colonne Terminée"] .kanban-card[data-item-ref="A-1"]')).toBeVisible();
   await expect(derogate('A-1')).toHaveCount(0);
 
   // 2. Fenêtre de justification ouverte, la carte arrive à l'étape par la fiche : « Confirmer » ferme la fenêtre avec une phrase.
-  await dragCardToPosition(page, 'A-2', { state: 'terminee', bottom: true });
+  await dragCardToPosition(page, 'A-2', { name: 'Terminée', bottom: true });
   await expect(derogate('A-2')).toBeVisible();
   await derogate('A-2').click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel(/Justification de la dérogation/).fill('Validé en comité');
   await fill(a2.id);
   await put(a2.id, 'terminee');
-  await expect(page.locator('.kanban-col[data-state="terminee"] .kanban-card[data-item-ref="A-2"]')).toBeVisible();
+  await expect(page.locator('.kanban-col[aria-label="Colonne Terminée"] .kanban-card[data-item-ref="A-2"]')).toBeVisible();
   await dialog.getByRole('button', { name: 'Confirmer' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.locator('.kanban-toasts, [role="status"], [role="alert"]').filter({ hasText: 'A-2 est déjà à l’étape « Terminée »' }).first()).toBeVisible();
@@ -215,7 +215,7 @@ test('filtre « En retard » : une carte qui en sort par un déplacement est ann
   await tabUntilFocused(page, open);
   for (const column of ['en_cours', 'bloquee', 'terminee']) {
     await page.keyboard.press('Alt+ArrowRight');
-    if (column !== 'terminee') await expect(page.locator(`.kanban-col[data-state="${column}"] .kanban-card[data-item-ref="A-1"]`)).toBeVisible();
+    if (column !== 'terminee') await expect(page.locator(`.kanban-col[aria-label="Colonne ${START_COLUMN[column] ?? column}"] .kanban-card[data-item-ref="A-1"]`)).toBeVisible();
   }
   await expect.poll(() => shown(page)).toEqual([]);
   await expect(live(page)).toHaveText(/A-1 n’est plus affichée : elle ne correspond plus au filtre\./);
