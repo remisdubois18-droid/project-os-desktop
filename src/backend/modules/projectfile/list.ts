@@ -1,0 +1,183 @@
+/**
+ * Liste des fichiers du projet du dossier partagé (F2, UC-42 partiel) : **les en-têtes seulement** (les 64 premiers Kio de
+ * chaque fichier), jamais le corps. Le dossier est une entrée hostile : toute personne qui y écrit peut y préparer un nom, un
+ * lien, un tube ou un fichier truqué. Règles : parcours itératif asynchrone et borné en entrées (`LIST_MAX_ENTRIES`), noms
+ * portables seulement, fichiers ordinaires seulement (jamais un lien, un dossier ni un tube), ouverture non bloquante, en-tête
+ * borné, 200 fichiers lus au plus (les plus récents), délai total (`LIST_TIMEOUT_MS`) ; un dossier qui ne répond pas est dit
+ * **injoignable**, jamais vide ; un dossier trop rempli est dit **trop rempli**. Aucune écriture, aucun témoin, aucun programme.
+ * Les bornes et le lecteur d'en-tête sont injectés par les essais, jamais lus d'une variable d'environnement.
+ */
+import { constants } from 'node:fs';
+import { lstat, open, opendir } from 'node:fs/promises';
+import { basename, join } from 'node:path';
+import type { ProjectFileList, ProjectFileListEntry } from '../../../core/contracts/api/projectfile';
+import { LIST_MAX_ENTRIES, LIST_MAX_FILES, LIST_TIMEOUT_MS, PROJECT_FILE_EXTENSION, PROJECT_FILE_LIMITS } from '../../../core/contracts/project-file';
+import { isProgramFile } from '../../../core/documents/program-files';
+import { displayText, isListableName, listEntryState, listFailureState, migrationSides, parseProjectFileHeader } from '../../../core/domain/project-file';
+import type { WorkspaceSession } from '../../workspace/session';
+import { READ_NONBLOCK } from '../../util/bounded-file';
+import { inspectReserved } from './shared';
+
+export interface HeaderRead {
+  /** Taille du fichier relevée sur le descripteur ouvert. */
+  size: number;
+  /** Au plus `headerBytes + 1` premiers octets. */
+  bytes: Uint8Array;
+}
+
+/** Entrée qui n'est pas (ou plus) un fichier ordinaire au moment de l'ouverture : ignorée et comptée. */
+export class NotRegularFile extends Error {}
+
+export interface ListInternals {
+  maxEntries?: number;
+  maxFiles?: number;
+  timeoutMs?: number;
+  /** Lecteur d'en-tête (ouverture, contrôle du type sur le descripteur, lecture bornée). */
+  readHeader?: (path: string) => Promise<HeaderRead>;
+}
+
+/** Ouverture non bloquante (un tube nommé sans écrivain ne gèle rien), lien refusé à l'ouverture, type et taille sur le descripteur. */
+export async function readHeaderOf(path: string): Promise<HeaderRead> {
+  const handle = await open(path, READ_NONBLOCK | (constants.O_NOFOLLOW ?? 0));
+  try {
+    const st = await handle.stat();
+    if (!st.isFile()) throw new NotRegularFile();
+    const buffer = Buffer.alloc(Math.min(st.size, PROJECT_FILE_LIMITS.headerBytes + 1));
+    const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0);
+    return { size: st.size, bytes: buffer.subarray(0, bytesRead) };
+  } finally {
+    await handle.close();
+  }
+}
+
+const EMPTY = { entries: [], ignored: 0, truncatedList: 0, tooManyEntries: false } as const;
+
+const mapLimited = async <T, R>(items: readonly T[], width: number, work: (item: T) => Promise<R>): Promise<R[]> => {
+  const out: R[] = new Array(items.length);
+  let next = 0;
+  const lane = async (): Promise<void> => {
+    for (let i = next++; i < items.length; i = next++) out[i] = await work(items[i]!);
+  };
+  await Promise.all(Array.from({ length: Math.min(width, items.length) }, lane));
+  return out;
+};
+
+export async function listProjectFiles(session: WorkspaceSession, internals: ListInternals = {}): Promise<ProjectFileList> {
+  const maxEntries = internals.maxEntries ?? LIST_MAX_ENTRIES;
+  const maxFiles = internals.maxFiles ?? LIST_MAX_FILES;
+  const timeoutMs = internals.timeoutMs ?? LIST_TIMEOUT_MS;
+  const readHeader = internals.readHeader ?? readHeaderOf;
+
+  const state = await inspectReserved(session.db);
+  if (state.kind === 'none') return { folder: { state: 'none', path: null, message: null }, ...EMPTY, entries: [] };
+  if (state.kind === 'unreachable') return { folder: { state: 'unreachable', path: state.path, message: state.message }, ...EMPTY, entries: [] };
+  if (state.kind === 'absent') return { folder: { state: 'ready', path: state.path, message: null }, ...EMPTY, entries: [] };
+
+  const mine = session.db.all<{ id: string }>('SELECT id FROM _migrations').map((m) => m.id);
+  const stopped = { value: false };
+
+  const scan = async (): Promise<ProjectFileList> => {
+    let ignored = 0;
+    let examined = 0;
+    let tooMany = false;
+    const candidates: string[] = [];
+    const dir = await opendir(state.path);
+    try {
+      for await (const d of dir) {
+        if (stopped.value) break;
+        if (++examined > maxEntries) {
+          tooMany = true;
+          break;
+        }
+        const name = d.name;
+        const stem = name.slice(0, -PROJECT_FILE_EXTENSION.length);
+        if (!isListableName(name) || isProgramFile(stem)) {
+          ignored++;
+          continue;
+        }
+        if (d.isFile()) candidates.push(name);
+        else if (d.isDirectory() || d.isSymbolicLink() || d.isFIFO() || d.isSocket() || d.isCharacterDevice() || d.isBlockDevice()) ignored++;
+        else candidates.push(name); // type que le système de fichiers ne donne pas : relevé ci-dessous
+      }
+    } finally {
+      await dir.close().catch(() => undefined);
+    }
+
+    // Date de modification et type de chaque candidat (sans suivre de lien), puis les plus récents d'abord.
+    const stats = await mapLimited(candidates, 32, async (name) => {
+      try {
+        const st = await lstat(join(state.path, name));
+        return st.isFile() ? { name, mtimeMs: st.mtimeMs } : null;
+      } catch {
+        return null;
+      }
+    });
+    const files = stats.filter((s): s is { name: string; mtimeMs: number } => s !== null);
+    ignored += stats.length - files.length;
+    files.sort((a, b) => b.mtimeMs - a.mtimeMs || a.name.localeCompare(b.name));
+    const chosen = files.slice(0, maxFiles);
+    const truncatedList = files.length - chosen.length;
+
+    const read = await mapLimited(chosen, 8, async (f): Promise<ProjectFileListEntry | 'ignored'> => {
+      if (stopped.value) return 'ignored';
+      const path = join(state.path, f.name);
+      const base = { path, fileName: basename(path), modifiedAt: new Date(f.mtimeMs).toISOString() };
+      let head: HeaderRead;
+      try {
+        head = await readHeader(path);
+      } catch (e) {
+        const code = (e as NodeJS.ErrnoException).code;
+        if (code === 'EACCES' || code === 'EPERM') return { ...base, size: 0, status: 'unreadable', compat: null, alreadyHere: false, summary: null };
+        return 'ignored'; // disparu, devenu un lien ou un tube entre-temps
+      }
+      if (head.size > PROJECT_FILE_LIMITS.fileBytes) return { ...base, size: head.size, status: 'too-big', compat: null, alreadyHere: false, summary: null };
+      const parsed = parseProjectFileHeader(head.bytes);
+      if (!parsed.ok) return { ...base, size: head.size, status: listFailureState(parsed.reason), compat: null, alreadyHere: false, summary: null };
+      const h = parsed.header;
+      return {
+        ...base,
+        size: head.size,
+        status: listEntryState(parsed.headerBytes, h, head.size),
+        compat: migrationSides(mine, h.schema.migrations),
+        alreadyHere: !!session.db.get('SELECT 1 AS x FROM projects WHERE id = ?', h.project.id),
+        summary: {
+          projectId: displayText(h.project.id),
+          name: displayText(h.project.name),
+          code: displayText(h.project.code),
+          status: displayText(h.project.status),
+          createdAt: displayText(h.createdAt),
+          createdBy: { id: displayText(h.createdBy.id), name: displayText(h.createdBy.name) },
+          workspaceName: displayText(h.origin.workspaceName),
+          events: h.history.events,
+          counts: h.counts,
+          bodySha256: h.body.sha256,
+        },
+      };
+    });
+    const entries = read.filter((r): r is ProjectFileListEntry => r !== 'ignored');
+    ignored += read.length - entries.length;
+    return { folder: { state: 'ready', path: state.path, message: null }, entries, ignored, truncatedList, tooManyEntries: tooMany };
+  };
+
+  let timer: NodeJS.Timeout | undefined;
+  const timeout = new Promise<'timeout'>((done) => {
+    timer = setTimeout(() => done('timeout'), timeoutMs);
+    timer.unref();
+  });
+  try {
+    const scanning = scan();
+    scanning.catch(() => undefined); // un parcours abandonné par le délai ne doit pas laisser de rejet non traité
+    const result = await Promise.race([scanning, timeout]);
+    if (result === 'timeout') {
+      // Le dossier ne répond pas : jamais « vide ». Une lecture déjà lancée peut finir ou rester bloquée en arrière-plan (limite dite).
+      stopped.value = true;
+      return { folder: { state: 'unreachable', path: state.path, message: `Le dossier partagé « ${state.folder} » ne répond pas (plus de ${Math.round(timeoutMs / 1000)} secondes) : réessayez dans un moment.` }, ...EMPTY, entries: [] };
+    }
+    return result;
+  } catch {
+    stopped.value = true;
+    return { folder: { state: 'unreachable', path: state.path, message: `Le dossier partagé « ${state.folder} » ne peut pas être lu : vérifiez qu’il est accessible, puis réessayez.` }, ...EMPTY, entries: [] };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
