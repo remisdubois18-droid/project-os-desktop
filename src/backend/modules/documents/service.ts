@@ -84,7 +84,7 @@ import { documentsFolderOf } from '../../workspace/integrity';
 import { isProgramFile, PROGRAM_IMPORT_REFUSAL } from '../../../core/documents/program-files';
 import { keptBindings } from '../../../core/documents/auto-bindings';
 import { generationStartValues } from '../../../core/documents/generation-fields';
-import { applyCarriedValues, carryOverEventSuffix, carryOverSentence, parseCarryOver, planFields, planSlots, REUSE_LIMITS, slotsAvailability, UNSAVED_SOURCE_NOTE, unsavedCopySentence, type CarryOverTrace } from '../../../core/documents/reuse';
+import { applyCarriedValues, carryOverEventSuffix, carryOverSentence, parseCarryOver, planFields, planSlots, REUSE_LIMITS, slotsAvailability, UNSAVED_SOURCE_NOTE, unsavedCopySentence, type CarryOverValue, type SameProjectTrace } from '../../../core/documents/reuse';
 import { normalizeFieldValue } from '../../../core/domain/fields';
 import type { ReusePlan } from '../../../core/contracts/api/documents';
 
@@ -3201,7 +3201,7 @@ export class DocumentService {
    * Vérifie une demande de reprise avant toute écriture et rend ce qu'elle écrira : les textes d'emplacements lus **par le
    * serveur** dans la version d'origine (jamais ceux du client) et la trace (références et libellés, aucune valeur).
    */
-  private prepareCarryOver(p: { projectId: string; templateId: string; templateVersion?: number | undefined; documentId?: string | undefined; fields?: FieldValues | undefined }, c: CarryOverParam): { slotValues: Record<string, string>; trace: CarryOverTrace } {
+  private prepareCarryOver(p: { projectId: string; templateId: string; templateVersion?: number | undefined; documentId?: string | undefined; fields?: FieldValues | undefined }, c: CarryOverParam): { slotValues: Record<string, string>; trace: SameProjectTrace } {
     const fieldKeys = c.fields ?? [];
     const slotKeys = c.slots ?? [];
     const total = fieldKeys.length + slotKeys.length;
@@ -3217,7 +3217,7 @@ export class DocumentService {
     if (plan.fromVersion === null) throw new PosError('VALIDATION', 'Ce document n’a encore aucune version : rien à reprendre.');
     const stale = 'actualisez la reprise pour voir ce qui peut être repris.';
     const slotValues: Record<string, string> = {};
-    const values: CarryOverTrace['values'] = [];
+    const values: CarryOverValue[] = [];
     const t = this.templateRow(p.templateId);
     const type = this.documentType(this.s.projects.methodOf(this.s.projects.get(p.projectId)), t.type_key);
     for (const key of fieldKeys) {
