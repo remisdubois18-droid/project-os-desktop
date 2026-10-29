@@ -8,6 +8,7 @@
  * - un espace d'équipe ne fabrique ni n'applique : il partage ses projets par les droits et le point de synchronisation.
  */
 import { z } from 'zod';
+import type { FileLocation, FilePresence, HistoryRelation, ProjectFileReason } from '../project-file';
 import { idSchema, type ModuleApi } from './common';
 
 const filePath = z.string().min(1).max(4096);
@@ -32,16 +33,77 @@ export interface ProjectFileBuilt {
   suggestedName: string;
 }
 
+/** État d'un fichier désigné par le projet, chez le receveur : relevé par existence et taille, jamais par le contenu. */
+export type ProjectFileState = 'found' | 'size-differs' | 'missing' | 'unreachable';
+
+export interface ProjectFileInspectedFile {
+  table: string;
+  name: string;
+  itemRef: string | null;
+  /** Où le fichier était à l'origine : dans l'espace de l'auteur, ou dans le Dossier des documents partagé. */
+  location: FileLocation;
+  presentAtOrigin: FilePresence;
+  /** État chez le receveur. */
+  state: ProjectFileState;
+}
+
+export interface ProjectFileAuthor {
+  id: string;
+  name: string;
+  events: number;
+}
+
+/** Obstacle : le fichier est valide, mais ne peut pas s'appliquer ici tel quel. */
+export interface ProjectFileBlocker {
+  reason: ProjectFileReason;
+  message: string;
+}
+
+export interface ProjectFileInspection {
+  path: string;
+  size: number;
+  /** Code de contrôle du corps : à redonner tel quel à `projectfile.apply` (`expected.bodySha256`). */
+  bodySha256: string;
+  createdAt: string;
+  createdBy: { id: string; name: string };
+  origin: { workspaceId: string; workspaceName: string };
+  appVersion: string;
+  project: { id: string; name: string; code: string; status: string; methodKey: string; methodVersion: string };
+  counts: Record<string, number>;
+  events: number;
+  head: { eventId: string; at: string } | null;
+  notCarried: Record<string, number>;
+  authors: ProjectFileAuthor[];
+  /** Phrases neutres sur des auteurs de même nom ou de même identifiant que le receveur. */
+  homonyms: string[];
+  method: { key: string; version: string; status: 'present' | 'to-add' };
+  files: ProjectFileInspectedFile[];
+  documentsFolderSet: boolean;
+  deletedItems: number;
+  /** Relation entre l'historique du projet ici et celui du fichier ; `absent` : le projet n'existe pas ici. */
+  relation: 'absent' | HistoryRelation;
+  warnings: string[];
+  blockers: ProjectFileBlocker[];
+  /** Vrai si aucun obstacle : `projectfile.apply` peut être appelée. */
+  canApply: boolean;
+}
+
 export const projectfileParams = {
   /**
    * Fabrique le fichier du projet à `filePath` (hors du dossier de l'espace, extension `.posprojet`, jamais d'écrasement).
    * `plain: true` est obligatoire : le fichier est en clair, toute personne qui peut le lire lit tout le projet.
    */
   'projectfile.build': z.strictObject({ projectId: idSchema, filePath, plain: z.boolean().optional() }),
+  /**
+   * Examine un fichier du projet sans rien écrire : validité (structure, intégrité, sécurité : erreurs), puis ce qui
+   * s'appliquerait ici (aperçu et obstacles). Le fichier est une entrée hostile.
+   */
+  'projectfile.inspect': z.strictObject({ filePath }),
 };
 
 export interface ProjectFileResults {
   'projectfile.build': ProjectFileBuilt;
+  'projectfile.inspect': ProjectFileInspection;
 }
 
 export type ProjectFileApi = ModuleApi<typeof projectfileParams, ProjectFileResults>;

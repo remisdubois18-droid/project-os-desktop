@@ -89,7 +89,7 @@ function checkDestination(session: WorkspaceSession, filePath: string): string {
 
 /* ------------------------------------------------------------------ Inventaire des fichiers ---------------- */
 
-async function probe(path: string, expectedSize: number, sharedRoot: string | null): Promise<ProjectFileInventoryEntry['presentAtOrigin']> {
+export async function probe(path: string, expectedSize: number, sharedRoot: string | null): Promise<ProjectFileInventoryEntry['presentAtOrigin']> {
   let timer: NodeJS.Timeout | undefined;
   const timeout = new Promise<'timeout'>((done) => {
     timer = setTimeout(() => done('timeout'), PROBE_TIMEOUT_MS);

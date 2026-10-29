@@ -200,3 +200,127 @@ export async function seedExtras(a: BackendApp, s: Seed): Promise<Extras> {
   await call('baselines.capture', { projectId: phased.id, label: 'Constat initial' });
   return { batchId, mailAccountId, spokenMeetingId: spoken, citedProposalId: cited.id as string, migratedProjectId: migrated.id as string, phasesProjectId: phased.id as string };
 }
+
+/* ------------------------------------------------------------------ Fichiers forgés ------------------------- */
+
+export interface Split {
+  header: any;
+  body: any;
+  bodyText: string;
+}
+
+export function splitFile(bytes: Buffer): Split {
+  const eol = bytes.indexOf(10);
+  const bodyText = bytes.subarray(eol + 1).toString('utf8');
+  return { header: JSON.parse(bytes.subarray(0, eol).toString('utf8')), body: JSON.parse(bodyText), bodyText };
+}
+
+/** Réécrit un fichier : longueur et code de contrôle du corps recalculés pour que l'intégrité passe. */
+export function joinFile(header: any, bodyText: string): Buffer {
+  const body = Buffer.from(bodyText, 'utf8');
+  const h = { ...header, body: { bytes: body.length, sha256: sha(body) } };
+  return Buffer.concat([Buffer.from(JSON.stringify(h), 'utf8'), Buffer.from('\n'), body]);
+}
+
+/** Fichier bien formé mais forgé : `mutate` change le corps (et l'en-tête) ; comptages et tête d'historique sont recalculés. */
+export function forge(bytes: Buffer, mutate: (body: any, header: any) => void, opts: { recount?: boolean } = {}): Buffer {
+  const { header, body } = splitFile(bytes);
+  mutate(body, header);
+  if (opts.recount !== false) {
+    header.counts = Object.fromEntries(body.tables.map((t: any) => [t.name, t.rows.length]));
+    const events = body.tables.find((t: any) => t.name === 'events');
+    const last = events?.rows[events.rows.length - 1];
+    header.history = { events: events?.rows.length ?? 0, head: last ? { eventId: last[events.columns.indexOf('id')], at: last[events.columns.indexOf('at')] } : null };
+    body.meta = { project: header.project, migrations: header.schema.migrations, history: header.history, counts: header.counts };
+  }
+  return joinFile(header, JSON.stringify(body));
+}
+
+/** Fichier forgé au niveau du texte du corps (clés `__proto__`, JSON invalide…). */
+export function forgeText(bytes: Buffer, mutate: (text: string) => string): Buffer {
+  const { header, bodyText } = splitFile(bytes);
+  return joinFile(header, mutate(bodyText));
+}
+
+export const table = (body: any, name: string): { columns: string[]; rows: any[][] } => body.tables.find((t: any) => t.name === name);
+export const cell = (t: { columns: string[]; rows: any[][] }, row: number, column: string): any => t.rows[row]![t.columns.indexOf(column)];
+export const setCell = (t: { columns: string[]; rows: any[][] }, row: number, column: string, value: unknown): void => {
+  t.rows[row]![t.columns.indexOf(column)] = value;
+};
+
+/* ------------------------------------------------------------------ Monde « fichier reçu » ----------------- */
+
+export const HOSTILE_CANARY = 'CANARI-HOSTILE-4242';
+
+export interface Kit {
+  env: TestEnv;
+  /** Poste de l'auteur (Paul) et du receveur (Marie, avec son propre projet et un Dossier des documents réglé). */
+  a: BackendApp;
+  b: BackendApp;
+  seed: Seed;
+  extras: Extras;
+  good: Buffer;
+  goodPath: string;
+  bOther: { projectId: string; itemId: string };
+  /** Écrit un fichier dans le dossier des fichiers reçus ; rend son chemin. */
+  put(bytes: Buffer, name?: string): string;
+  history(x: BackendApp, projectId: string): Promise<unknown>;
+  inspectOk(path: string): Promise<any>;
+  /**
+   * Refus attendu de `projectfile.inspect` : famille de refus, phrase française sans valeur du fichier ni jargon, rien d'écrit
+   * chez le receveur (empreinte de l'espace), l'autre projet du receveur intact (empreinte et historique avec jointure), aucun
+   * temporaire, dossier des fichiers reçus inchangé.
+   */
+  refused(path: string, reasons: string | string[]): Promise<{ code: string; message: string; details: any }>;
+}
+
+export async function hostileKit(): Promise<Kit> {
+  const { readFileSync, readdirSync, existsSync } = await import('node:fs');
+  const { expect } = await import('vitest');
+  const env = testEnv();
+  const call = (x: BackendApp, m: string, p?: unknown): Promise<any> => (x.call as (m: string, p?: unknown) => Promise<any>).call(x, m, p);
+  const pa = await poste(env, 'Paul');
+  const a = pa.app;
+  const seed = await seedDemenagement(a, env);
+  const extras = await seedExtras(a, seed);
+  await seedTableauLibre(a);
+  const out = join(env.root, 'recus');
+  mkdirSync(out, { recursive: true });
+  const goodPath = join(out, 'bon.posprojet');
+  await call(a, 'projectfile.build', { projectId: seed.projectId, filePath: goodPath, plain: true });
+  const good = readFileSync(goodPath);
+  const pb = await poste(env, 'Marie');
+  const b = pb.app;
+  const mine = await call(b, 'projects.create', { name: 'Chez Marie', code: 'MAR', methodKey: METHOD_KEY });
+  const item = await call(b, 'items.create', { projectId: mine.id, typeKey: 'action', title: 'Acheter du papier' });
+  const bOther = { projectId: mine.id as string, itemId: item.id as string };
+  const shared = join(env.root, 'partage');
+  mkdirSync(shared, { recursive: true });
+  await call(b, 'documents.setFolder', { folderPath: shared });
+  let n = 0;
+  const put = (bytes: Buffer, name?: string): string => {
+    const path = join(out, name ?? `cas-${++n}.posprojet`);
+    writeFileSync(path, bytes);
+    return path;
+  };
+  const history = (x: BackendApp, projectId: string) => call(x, 'history.list', { projectId, limit: 500, includeIncomingLinks: true });
+  const tempFiles = (dir: string): string[] => (existsSync(dir) ? (readdirSync(dir, { recursive: true }) as string[]).filter((f) => String(f).endsWith('.project-os-tmp')) : []);
+  const refused: Kit['refused'] = async (path, reasons) => {
+    const dbB = b.requireSession().db;
+    const before = { fp: spaceFingerprint(dbB), hist: await history(b, bOther.projectId), tmp: tempFiles(pb.directory), recus: readdirSync(out).length };
+    const e = await call(b, 'projectfile.inspect', { filePath: path }).then(() => null, (x) => x);
+    expect(e, 'le fichier aurait dû être refusé').not.toBeNull();
+    const allowed = Array.isArray(reasons) ? reasons : [reasons];
+    expect(allowed, `${e.code} ${e.message}`).toContain(e.details?.reason);
+    expect(e.message).toMatch(/[a-zéè]/);
+    expect(e.message).not.toContain(HOSTILE_CANARY);
+    expect(JSON.stringify(e.details ?? {})).not.toContain(HOSTILE_CANARY);
+    expect(e.message).not.toMatch(/paquet|empreinte|rejeu|migration|identifiant/i);
+    expect(spaceFingerprint(dbB)).toBe(before.fp);
+    expect(await history(b, bOther.projectId)).toEqual(before.hist);
+    expect(tempFiles(pb.directory)).toEqual(before.tmp);
+    expect(readdirSync(out).length).toBe(before.recus);
+    return e;
+  };
+  return { env, a, b, seed, extras, good, goodPath, bOther, put, history, inspectOk: (path) => call(b, 'projectfile.inspect', { filePath: path }), refused };
+}
