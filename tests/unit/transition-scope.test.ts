@@ -58,7 +58,7 @@ describe('moteur de workflow', () => {
     expect(checkTransition(wf, subject({ responsable: 'Alice' }), 'termine', ACTION_FIELDS, 'action').allowed).toBe(true);
     const other = checkTransition(wf, subject({}), 'termine', DECISION_FIELDS, 'decision');
     expect(other.allowed).toBe(false);
-    expect(other.reasons).toEqual(['Le passage de « À faire » à « Terminé » n’est pas prévu pour ce type d’objet.']);
+    expect(other.reasons).toEqual(['Le passage de « À faire » à « Terminé » n’est pas prévu pour ce type d’élément.']);
     expect(transitionOptions(wf, subject({}), DECISION_FIELDS, 'decision')).toEqual([]);
     expect(transitionOptions(wf, subject({ responsable: 'Alice' }), ACTION_FIELDS, 'action').map((o) => [o.to, o.allowed])).toEqual([['termine', true]]);
   });

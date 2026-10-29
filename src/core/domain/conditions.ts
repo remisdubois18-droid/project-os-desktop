@@ -100,15 +100,15 @@ export function linkedResolver(
 
 function evaluateLinked(cond: LinkedCondition, ctx: ConditionContext): ConditionResult {
   const res = ctx.linked?.({ typeKey: cond.typeKey, via: cond.via, states: cond.states });
-  if (!res) return { ok: false, reasons: ['Les objets liés ne peuvent pas être vérifiés ici : la condition n’est évaluée qu’à la transition d’un objet existant.'] };
+  if (!res) return { ok: false, reasons: ['Les éléments liés ne peuvent pas être vérifiés ici : la condition n’est évaluée qu’à la transition d’un élément existant.'] };
   const states = cond.states?.map((k) => res.stateLabels[k] ?? k).join(' ou ');
   const where = states ? ` à l’état « ${states} »` : '';
-  const objects = (k: number) => `${k === 1 ? 'objet' : 'objets'} « ${res.typeLabel} »`;
+  const objects = (k: number) => `${k === 1 ? 'élément' : 'éléments'} « ${res.typeLabel} »`;
   const out = (n: number, reason: string): ConditionResult => ({ ok: false, reasons: [cond.message ? cond.message.replaceAll('{n}', String(n)) : reason] });
   const n = res.objects.length;
   switch (cond.require) {
     case 'none':
-      return n === 0 ? { ok: true, reasons: [] } : out(n, `Il ne doit rester aucun objet « ${res.typeLabel} »${where} lié (${n} trouvé${n > 1 ? 's' : ''}).`);
+      return n === 0 ? { ok: true, reasons: [] } : out(n, `Il ne doit rester aucun élément « ${res.typeLabel} »${where} lié (${n} trouvé${n > 1 ? 's' : ''}).`);
     case 'min':
       return n >= cond.count ? { ok: true, reasons: [] } : out(n, `Il faut au moins ${cond.count} ${objects(cond.count)}${where} lié${cond.count > 1 ? 's' : ''} (${n} trouvé${n > 1 ? 's' : ''}).`);
     case 'filled': {

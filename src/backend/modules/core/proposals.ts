@@ -280,7 +280,7 @@ export function assertAcceptance(s: WorkspaceSession, p: Proposal, overrides: Ac
   throw new PosError('FORBIDDEN', ACCEPTANCE_REFUSED[path], { reason: 'proposal_acceptance' });
 }
 
-const STALE_MESSAGE = 'Proposition périmée : l’objet a changé depuis la proposition. Rien n’a été modifié ; rejetez-la ou demandez une nouvelle proposition.';
+const STALE_MESSAGE = 'Proposition périmée : l’élément a changé depuis la proposition. Rien n’a été modifié ; rejetez-la ou demandez une nouvelle proposition.';
 
 const toProposal = (r: ProposalRow, stale = false): Proposal => ({
   id: r.id,
@@ -380,7 +380,7 @@ export class ProposalService {
           if (patched.issues.length) throw new PosError('VALIDATION', 'La proposition contient des valeurs invalides.', patched.issues);
           const changedKeys = Object.keys(patch).filter((k) => !jsonEqual(patched.values[k] ?? null, target!.fields[k] ?? null));
           const titleChanged = title !== undefined && title !== target.title;
-          if (!titleChanged && changedKeys.length === 0) throw new PosError('VALIDATION', 'La proposition ne change rien à l’objet.');
+          if (!titleChanged && changedKeys.length === 0) throw new PosError('VALIDATION', 'La proposition ne change rien à l’élément.');
           expected = {
             ...(titleChanged ? { title: target.title } : {}),
             fields: Object.fromEntries(changedKeys.map((k) => [k, target!.fields[k] ?? null])),
@@ -389,9 +389,9 @@ export class ProposalService {
           subject = { title: payload.title, state: target.state, fields: patched.values };
         } else {
           const workflow = findWorkflow(def, type.key);
-          if (!workflow) throw new PosError('VALIDATION', `Le type « ${type.label} » n’a pas de workflow.`);
+          if (!workflow) throw new PosError('VALIDATION', `Le type « ${type.label} » n’a pas d’étapes.`);
           if (!this.s.items.availableTransitions(target.id).some((t) => t.to === params.to)) {
-            throw new PosError('VALIDATION', `Aucune transition de « ${target.state ?? '—'} » vers « ${params.to} » dans le workflow de « ${type.label} ».`);
+            throw new PosError('VALIDATION', `Aucune transition de « ${target.state ?? '—'} » vers « ${params.to} » dans les étapes du type « ${type.label} ».`);
           }
           expected = { state: target.state };
           toState = params.to;
@@ -474,10 +474,10 @@ export class ProposalService {
   /** Objet visé par une modification ou une transition : du projet, non supprimé, à la révision lue par l'auteur. */
   private targetOf(projectId: string, itemId: string, baseRev: number): Item {
     const item = this.s.items.get(itemId);
-    if (item.projectId !== projectId) throw new PosError('VALIDATION', 'L’objet visé doit appartenir au projet.');
-    if (item.deletedAt) throw new PosError('VALIDATION', 'L’objet visé est supprimé.');
+    if (item.projectId !== projectId) throw new PosError('VALIDATION', 'L’élément visé doit appartenir au projet.');
+    if (item.deletedAt) throw new PosError('VALIDATION', 'L’élément visé est supprimé.');
     if (item.rev !== baseRev) {
-      throw new PosError('CONFLICT', 'L’objet a été modifié depuis sa lecture : relisez-le avant de proposer.', { currentRev: item.rev, expectedRev: baseRev });
+      throw new PosError('CONFLICT', 'L’élément a été modifié depuis sa lecture : relisez-le avant de proposer.', { currentRev: item.rev, expectedRev: baseRev });
     }
     return item;
   }
