@@ -1,0 +1,210 @@
+/**
+ * Dossier réservé aux fichiers du projet dans le dossier partagé (F2, UC-42 partiel) : `projets-partages`, à la racine du
+ * Dossier des documents de ce poste. Le chemin est **toujours dérivé** du réglage du poste (jamais saisi, jamais construit par
+ * un écran) ; le dossier réservé n'est jamais un lien ni un fichier. Aucune écriture ici pour l'état : `inspectReserved` lit.
+ */
+import { chmodSync, mkdirSync, rmdirSync } from 'node:fs';
+import { lstat, stat } from 'node:fs/promises';
+import { join } from 'node:path';
+import type { ProjectFileDeposited } from '../../../core/contracts/api/projectfile';
+import type { Actor } from '../../../core/contracts/entities';
+import { PosError } from '../../../core/contracts/errors';
+import { LIST_MAX_ENTRIES, PROJECT_FILES_DIR, PROJECT_FILE_PHRASES } from '../../../core/contracts/project-file';
+import { fsErrorMessage } from '../../../core/backup/errors';
+import { isProgramFile } from '../../../core/documents/program-files';
+import { isListableName, projectFileName } from '../../../core/domain/project-file';
+import type { Db } from '../../db/sqlite';
+import { isWithinDirectory } from '../../util/paths';
+import { documentsFolderOf } from '../../workspace/integrity';
+import type { WorkspaceSession } from '../../workspace/session';
+import type { BackendModule } from '../types';
+import { probeFolder } from '../documents/folder';
+import { listProjectFiles } from './list';
+import { readProjectFile } from './read';
+import { fabricateProjectFile, refusal, type Limits } from './service';
+import { writeNewFile } from './write';
+
+export const reservedPathOf = (folder: string): string => join(folder, PROJECT_FILES_DIR);
+
+export type ReservedState =
+  /** Aucun Dossier des documents réglé sur ce poste. */
+  | { kind: 'none' }
+  /** Le dossier partagé ou son dossier réservé ne peut pas être lu (introuvable, pas un dossier, lien, droits). */
+  | { kind: 'unreachable'; folder: string; path: string; message: string }
+  /** Dossier partagé joignable, dossier réservé pas encore créé. */
+  | { kind: 'absent'; folder: string; path: string }
+  | { kind: 'ready'; folder: string; path: string };
+
+const down = (folder: string, why: string): string => `Le dossier partagé « ${folder} » est injoignable : ${why}`;
+
+/** Relève l'état du dossier partagé et du dossier réservé sans rien écrire (ni témoin, ni dossier). */
+export async function inspectReserved(db: Db): Promise<ReservedState> {
+  const folder = documentsFolderOf(db);
+  if (folder === null) return { kind: 'none' };
+  const path = reservedPathOf(folder);
+  try {
+    if (!(await stat(folder)).isDirectory()) return { kind: 'unreachable', folder, path, message: down(folder, 'ce n’est pas un dossier.') };
+  } catch {
+    return { kind: 'unreachable', folder, path, message: down(folder, 'il est introuvable (lecteur réseau déconnecté, dossier déplacé ou supprimé ?).') };
+  }
+  let st;
+  try {
+    st = await lstat(path);
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return { kind: 'absent', folder, path };
+    return { kind: 'unreachable', folder, path, message: down(folder, `le dossier « ${PROJECT_FILES_DIR} » n’est pas lisible avec vos droits.`) };
+  }
+  if (!st.isDirectory()) {
+    // Un lien (même vers un dossier) ou un fichier à cette place n'est jamais suivi.
+    return { kind: 'unreachable', folder, path, message: down(folder, `« ${PROJECT_FILES_DIR} » n’est pas un dossier ordinaire (c’est un lien ou un fichier) : il n’est pas lu.`) };
+  }
+  return { kind: 'ready', folder, path };
+}
+
+/* ------------------------------------------------------------------ Dépôt (geste 1) ------------------------- */
+
+/** Droits du fichier déposé : propriétaire en écriture, groupe en lecture (proposé, à ratifier ; dépend du système, sans effet sous Windows). */
+export const DEPOSIT_MODE = 0o640;
+const DEPOSITED_SUMMARY = 'Projet enregistré dans le dossier partagé';
+const NOTHING_WRITTEN = 'Rien n’a été écrit.';
+const IN_PROGRESS = 'Un enregistrement de ce projet est déjà en cours ou a été interrompu : rien n’a été remplacé. Attendez un moment, puis réessayez ; si cela persiste, demandez à qui gère le dossier partagé de retirer le fichier de même nom qui se termine par « .project-os-tmp ».';
+
+export interface DepositInput {
+  session: WorkspaceSession;
+  modules: readonly BackendModule[];
+  /** Profil de l'installation : auteur du fichier et de la trace. */
+  profile: Actor;
+  projectId: string;
+  plain?: boolean | undefined;
+}
+
+/** Aides internes des essais : bornes injectées et échecs simulés, jamais lus d'une variable d'environnement. */
+export interface DepositInternals {
+  limits?: Partial<Limits>;
+  /** Plafond d'entrées examinées pour chercher un fichier identique. */
+  maxEntries?: number;
+  /** Appelé avec le chemin cible, juste avant l'écriture du temporaire (le dossier réservé existe alors). */
+  beforeWrite?: (target: string) => void;
+  /** Appelé avec le chemin cible, temporaire écrit, avant la publication. */
+  beforePublish?: (target: string) => void;
+}
+
+const removeEmptyDir = (dir: string): void => {
+  try {
+    rmdirSync(dir); // refuse un dossier non vide : un fichier d'une autre personne n'est jamais retiré
+  } catch {
+    /* rien à retirer */
+  }
+};
+
+/**
+ * Dépose le fichier d'un projet dans le dossier réservé du dossier partagé : **rien n'est écrit tant que tous les contrôles ne
+ * sont pas passés** (équipe, projet connu, dossier réglé, joignable et inscriptible, dossier réservé ordinaire, bornes, méthode,
+ * nom). Jamais d'écrasement ; un projet déjà enregistré tel quel (relecture entière et recoupement du corps) n'écrit rien.
+ */
+export async function depositProject(input: DepositInput, internals: DepositInternals = {}): Promise<ProjectFileDeposited> {
+  const { session } = input;
+  let folder = '';
+  const found: { state: ReservedState } = { state: { kind: 'none' } };
+  const f = await fabricateProjectFile(
+    { session, modules: input.modules, profile: input.profile, projectId: input.projectId, plain: input.plain },
+    internals.limits ? { limits: internals.limits } : {},
+    async () => {
+      const set = documentsFolderOf(session.db);
+      if (set === null) throw refusal('VALIDATION', 'folder_not_set', PROJECT_FILE_PHRASES.folder_not_set);
+      folder = set;
+      const reason = await probeFolder(folder);
+      if (reason !== null) throw refusal('VALIDATION', 'folder_unreachable', `${reason} ${NOTHING_WRITTEN}`);
+      found.state = await inspectReserved(session.db);
+      if (found.state.kind === 'unreachable') throw refusal('VALIDATION', 'folder_unreachable', `${found.state.message} ${NOTHING_WRITTEN}`);
+    },
+  );
+  const state = found.state;
+  const dir = reservedPathOf(folder);
+  const name = projectFileName(f.project.name, f.header.createdAt, f.bodySha256);
+  const target = join(dir, name);
+  if (!isListableName(name) || isProgramFile(name.slice(0, -'.posprojet'.length)) || isWithinDirectory(session.info.directory, target))
+    throw refusal('VALIDATION', null, 'Ce nom de fichier n’est pas utilisable : le projet n’a pas été enregistré. Rien n’a été écrit.');
+
+  const deposited = (fileName: string, size: number, unchanged: boolean, extra: string[] = []): ProjectFileDeposited => ({
+    fileName,
+    folderPath: dir,
+    size,
+    bodySha256: f.bodySha256,
+    counts: f.counts,
+    events: f.events,
+    head: f.head,
+    warnings: [...f.warnings, ...extra],
+    notCarried: f.notCarried,
+    unchanged,
+  });
+
+  /** Le fichier est-il de ce projet et de même corps ? Relu entier : le corps est recoupé (longueur et code de contrôle). */
+  const sameAs = async (path: string): Promise<{ size: number } | null> => {
+    try {
+      const read = await readProjectFile(path);
+      return read.header.project.id === f.project.id && read.bodySha256 === f.bodySha256 && read.header.body.bytes === f.bodyBytes.length ? { size: read.size } : null;
+    } catch {
+      return null;
+    }
+  };
+
+  // Pas de doublon silencieux : un fichier déjà là, du même projet, de même code de contrôle et recoupé.
+  if (state.kind === 'ready') {
+    const maxEntries = internals.maxEntries ?? LIST_MAX_ENTRIES;
+    const listed = await listProjectFiles(session, { maxEntries, maxFiles: maxEntries });
+    if (listed.folder.state === 'ready' && !listed.tooManyEntries) {
+      for (const e of listed.entries) {
+        if (e.status !== 'ok' || e.summary?.projectId !== f.project.id || e.summary.bodySha256 !== f.bodySha256) continue;
+        const same = await sameAs(e.path);
+        if (same) return deposited(e.fileName, same.size, true);
+      }
+    }
+  }
+
+  // Le dossier réservé n'est créé qu'au dernier moment, et retiré s'il a été créé par ce dépôt et que l'écriture échoue.
+  let created = false;
+  try {
+    if (state.kind === 'absent') {
+      try {
+        mkdirSync(dir);
+        created = true;
+        if (process.platform !== 'win32') chmodSync(dir, 0o750);
+      } catch (e) {
+        // Un autre dépôt vient de le créer : il est à lui, jamais retiré par celui-ci ; il doit être un vrai dossier.
+        if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
+        if (!(await lstat(dir)).isDirectory()) throw refusal('VALIDATION', 'folder_unreachable', `${PROJECT_FILE_PHRASES.folder_unreachable}`);
+      }
+    }
+    internals.beforeWrite?.(target);
+    writeNewFile(target, f.data, internals.beforePublish ? { beforePublish: () => internals.beforePublish!(target) } : {}, DEPOSIT_MODE);
+  } catch (e) {
+    if (PosError.is(e) && e.code === 'CONFLICT') {
+      // Un autre dépôt, du même contenu, a publié ce nom entre-temps : relecture. Sinon refus clair, rien n'est écrasé.
+      const same = await sameAs(target);
+      if (same) return deposited(name, same.size, true);
+      throw new PosError('CONFLICT', IN_PROGRESS);
+    }
+    if (created) removeEmptyDir(dir);
+    if (PosError.is(e)) throw e;
+    const why = fsErrorMessage((e as NodeJS.ErrnoException).code) ?? 'Le dossier partagé n’a pas accepté l’écriture.';
+    throw new PosError('INTERNAL', `Le projet n’a pas pu être enregistré dans le dossier partagé : ${why} ${NOTHING_WRITTEN}`);
+  }
+
+  // Trace propre au poste, écrite après l'écriture réussie : texte fixe et nombres, jamais un nom. Son échec ne défait pas le fichier.
+  const extra: string[] = [];
+  try {
+    session.tx(() =>
+      session.record({
+        projectId: f.project.id,
+        entityKind: 'project_file_out',
+        entityId: f.project.id,
+        action: 'deposited',
+        data: { summary: DEPOSITED_SUMMARY, bodySha256: f.bodySha256, events: f.events, counts: f.counts },
+      }),
+    );
+  } catch {
+    extra.push('Le projet est enregistré, mais la trace de cet enregistrement n’a pas pu être écrite dans l’historique.');
+  }
+  return deposited(name, f.size, false, extra);
+}
