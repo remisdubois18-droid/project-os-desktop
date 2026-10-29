@@ -130,10 +130,10 @@ describe('K-LIBRE (a) : colonnes de départ à la création d’un projet', () =
 });
 
 describe('K-LIBRE (b) : board.get rend les colonnes et les placements de tout tableau', () => {
-  it('règle d’arbitrage de l’intervalle : tableau à étapes = mode et display inchangés, columns et limits en plus', async () => {
+  it('tableau à étapes : mode libre, aucun réglage d’affichage, colonnes et limites rendues (les colonnes sont libres sur tous les projets)', async () => {
     const { app, simple } = await setup();
     const s = await get(app, simple.id);
-    expect(s.mode).toBe('fixed');
+    expect(s.mode).toBe('free');
     expect(s.display).toEqual([]);
     expect(s.columns).toHaveLength(5);
     expect(s.limits).toEqual([]);
@@ -251,7 +251,7 @@ describe('K-LIBRE (d) : créer, renommer, déplacer, retirer sur un tableau à �
   it('créer : bornes de D1B inchangées (30 colonnes, 60 signes, 10 d’un coup)', async () => {
     const { app, simple } = await setup();
     const s = await app.call('board.createColumn', { projectId: simple.id, viewKey: VIEW, label: '  Revue  ', rank: 'zz' });
-    expect(s.mode).toBe('fixed');
+    expect(s.mode).toBe('free');
     expect(s.columns.map((c) => c.label)).toEqual([...SIMPLE_STATES, 'Revue']);
     await rejected(app.call('board.createColumn', { projectId: simple.id, viewKey: VIEW, label: 'x'.repeat(61), rank: 'zz1' }), 'VALIDATION');
     await rejected(app.call('board.createColumn', { projectId: simple.id, viewKey: VIEW, label: '   ', rank: 'zz2' }), 'VALIDATION');
@@ -288,15 +288,21 @@ describe('K-LIBRE (d) : créer, renommer, déplacer, retirer sur un tableau à �
   });
 });
 
-describe('K-LIBRE (e) : réglage d’affichage et limites à l’étape 1', () => {
-  it('setDisplay et resetDisplay inchangés (le refus à l’origine vient avec l’écran, étape 3)', async () => {
+describe('K-LIBRE (e) : réglage d’affichage et limites (étape 3)', () => {
+  const GONE = 'Les colonnes de ce tableau sont à vous : masquer et regrouper n’existent plus, retirez ou déplacez la colonne.';
+  it('setDisplay et resetDisplay refusés à l’origine, en français, rien d’écrit ; les réglages déjà stockés restent', async () => {
     const { app, simple } = await setup();
-    const s = await app.call('board.setDisplay', { projectId: simple.id, viewKey: VIEW, stateKey: 'en_cours', label: 'En route' });
-    expect(s.display).toEqual([{ stateKey: 'en_cours', label: 'En route', hidden: false, rank: null, mergedInto: null }]);
-    const r = await app.call('board.resetDisplay', { projectId: simple.id, viewKey: VIEW });
-    expect(r.display).toEqual([]);
+    dbOf(app).run(`INSERT INTO board_display (project_id, view_key, state_key, label, hidden, rank, merged_into, created_at, created_by, updated_at, updated_by) VALUES (?, ?, 'en_cours', 'Ancien nom', 1, NULL, NULL, 'x', 'x', 'x', 'x')`, simple.id, VIEW);
+    const before = JSON.stringify([await get(app, simple.id), await boardEvents(app, simple.id)]);
+    for (const patch of [{ label: 'En route' }, { hidden: true }, { mergedInto: 'a_faire' }, { rank: 'zz' }]) {
+      const e = await rejected(app.call('board.setDisplay', { projectId: simple.id, viewKey: VIEW, stateKey: 'en_cours', ...patch }), 'VALIDATION');
+      expect(e.message).toBe(GONE);
+    }
+    expect((await rejected(app.call('board.resetDisplay', { projectId: simple.id, viewKey: VIEW }), 'VALIDATION')).message).toBe(GONE);
+    expect(JSON.stringify([await get(app, simple.id), await boardEvents(app, simple.id)])).toBe(before);
+    expect(dbOf(app).all(`SELECT state_key, label, hidden FROM board_display WHERE project_id = ?`, simple.id)).toEqual([{ state_key: 'en_cours', label: 'Ancien nom', hidden: 1 }]);
   });
-  it('setLimit par identifiant de colonne : posée, retirée ; colonne d’un autre projet introuvable ; par clé d’étape : lecture du mode gardée', async () => {
+  it('setLimit par identifiant de colonne seulement : posée, retirée ; colonne d’un autre projet ou clé d’étape introuvables', async () => {
     const { app, simple } = await setup();
     const other = await app.call('projects.create', { name: 'Autre', methodKey: 'builtin.simple' });
     const cols = (await get(app, simple.id)).columns;
@@ -305,9 +311,9 @@ describe('K-LIBRE (e) : réglage d’affichage et limites à l’étape 1', () =
     expect((await get(app, simple.id)).limits).toEqual([{ columnKey: cols[1]!.id, limit: 4 }]);
     await app.call('board.setLimit', { projectId: simple.id, viewKey: VIEW, columnKey: cols[1]!.id, limit: null });
     expect((await get(app, simple.id)).limits).toEqual([]);
-    await rejected(app.call('board.setLimit', { projectId: simple.id, viewKey: VIEW, columnKey: otherCols[1]!.id, limit: 2 }), 'VALIDATION');
-    const byState = await app.call('board.setLimit', { projectId: simple.id, viewKey: VIEW, columnKey: 'en_cours', limit: 5 });
-    expect(byState.limits).toEqual([{ columnKey: 'en_cours', limit: 5 }]);
+    await rejected(app.call('board.setLimit', { projectId: simple.id, viewKey: VIEW, columnKey: otherCols[1]!.id, limit: 2 }), 'NOT_FOUND');
+    await rejected(app.call('board.setLimit', { projectId: simple.id, viewKey: VIEW, columnKey: 'en_cours', limit: 5 }), 'NOT_FOUND');
+    expect((await get(app, simple.id)).limits).toEqual([]);
   });
 });
 

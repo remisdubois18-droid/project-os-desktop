@@ -332,10 +332,17 @@ describe('K-LIBRE : migration jouée séparément sur chaque poste (UC-42)', () 
       const item = await w.a.call('items.get', { id: cards[i]!.id });
       await w.a.call('items.transition', { id: item.id, rev: item.rev, to });
     }
-    await w.a.call('board.setDisplay', { projectId: project.id, viewKey: VIEW, stateKey: 'en_cours', label: 'Je m’en occupe' });
-    await w.a.call('board.setDisplay', { projectId: project.id, viewKey: VIEW, stateKey: 'annulee', hidden: true });
-    await w.a.call('board.setLimit', { projectId: project.id, viewKey: VIEW, columnKey: 'en_cours', limit: 3 });
     await settle(w);
+    // Réglages de l'ancien écran (nom, masquage, limite sur une étape) : l'API d'aujourd'hui les refuse (étape 3), ils sont posés tels
+    // qu'un poste ancien les aurait écrits, identiques sur les trois postes.
+    for (const x of [w.a, w.n, w.p]) {
+      const db = x.requireSession().db;
+      const row = `'${project.id}', '${VIEW}'`;
+      const stamp = `'2026-10-28T10:00:00.000Z', 'Camille', '2026-10-28T10:00:00.000Z', 'Camille'`;
+      db.run(`INSERT INTO board_display (project_id, view_key, state_key, label, hidden, rank, merged_into, created_at, created_by, updated_at, updated_by) VALUES (${row}, 'en_cours', 'Je m’en occupe', 0, NULL, NULL, ${stamp})`);
+      db.run(`INSERT INTO board_display (project_id, view_key, state_key, label, hidden, rank, merged_into, created_at, created_by, updated_at, updated_by) VALUES (${row}, 'annulee', NULL, 1, NULL, NULL, ${stamp})`);
+      db.run(`INSERT INTO board_limits (project_id, view_key, column_key, max_cards, created_at, created_by, updated_at, updated_by) VALUES (${row}, 'en_cours', 3, ${stamp})`);
+    }
     for (const x of [w.a, w.n, w.p]) expect(COLUMNS(x)).toEqual([]);
     return { w, project, cards };
   }
@@ -534,6 +541,50 @@ describe('K-LIBRE (g) : opérations forgées au point et chez le second poste (l
     const sharedColumns = (y: BackendApp) => COLUMNS(y).filter((c) => c.project_id === x.shared.id);
     expect(sharedColumns(w.a)).toEqual(sharedColumns(w.p));
     expect(sharedColumns(w.n)).toEqual(sharedColumns(w.p));
+  }, 600_000);
+});
+
+describe('K-LIBRE (j) : un poste ancien qui règle l’affichage (étape 3)', () => {
+  it('board.setDisplay et board.resetDisplay rejoués : stockés sans effet, aucune ligne au Journal, colonnes inchangées partout', async () => {
+    const w = await world();
+    const shared = await w.a.call('projects.create', { name: 'Partagé', methodKey: 'builtin.simple' });
+    await w.a.call('access.shareProject', { projectId: shared.id, accountId: w.nina.id, level: 'write' });
+    await settle(w);
+    await w.n.call('board.createColumn', { projectId: shared.id, viewKey: VIEW, label: 'Modèle', rank: 'zz' });
+    await settle(w);
+    const db = (x: BackendApp) => x.requireSession().db;
+    const stateOf = (x: BackendApp, id: string) => {
+      const r = db(x).get<{ state: string }>('SELECT state FROM sync_ops WHERE id = ?', id);
+      return r ? { state: r.state } : undefined;
+    };
+    const template = db(w.n).get<{ id: string }>(`SELECT id FROM sync_ops WHERE method = 'board.createColumn' ORDER BY rowid DESC LIMIT 1`)!;
+    const forgeAs = (id: string, method: string, params: unknown) => {
+      db(w.n).run(
+        `INSERT INTO sync_ops (id, method, params, created_ids, base_revs, account_id, account_name, at, hlc, node, state, reason, transactions, error, point_seq, updated_at)
+         SELECT ?, ?, ?, '[]', base_revs, account_id, account_name, at, NULL, node, 'pending', NULL, transactions, NULL, NULL, updated_at FROM sync_ops WHERE id = ?`,
+        id, method, JSON.stringify(params), template.id,
+      );
+    };
+    const eventsOf = (x: BackendApp) => db(x).all<{ action: string }>(`SELECT action FROM events WHERE project_id = ? AND action LIKE 'board.display%'`, shared.id);
+    const columnsBefore = COLUMNS(w.p);
+    forgeAs('op-ancien-affichage', 'board.setDisplay', { projectId: shared.id, viewKey: VIEW, stateKey: 'en_cours', label: 'Nom d’un poste ancien', hidden: true });
+    await w.n.call('sync.syncNow');
+    await settle(w);
+    expect(stateOf(w.n, 'op-ancien-affichage')).toMatchObject({ state: 'applied' });
+    // L'opération forgée n'a jamais été jouée sur N (qui la file) : A et le point la rejouent, N reste au nom d'avant.
+    for (const x of [w.a, w.p]) {
+      expect(db(x).all(`SELECT state_key, label, hidden FROM board_display WHERE project_id = ?`, shared.id)).toEqual([{ state_key: 'en_cours', label: 'Nom d’un poste ancien', hidden: 1 }]);
+    }
+    for (const x of [w.a, w.n, w.p]) {
+      expect(eventsOf(x)).toEqual([]);
+      expect(COLUMNS(x)).toEqual(columnsBefore);
+    }
+    forgeAs('op-ancien-remise', 'board.resetDisplay', { projectId: shared.id, viewKey: VIEW });
+    await w.n.call('sync.syncNow');
+    await settle(w);
+    for (const x of [w.a, w.p]) expect(db(x).all(`SELECT state_key FROM board_display WHERE project_id = ?`, shared.id)).toEqual([]);
+    for (const x of [w.a, w.n, w.p]) expect(eventsOf(x)).toEqual([]);
+    expect((await w.n.call('board.get', { projectId: shared.id, viewKey: VIEW })).display).toEqual([]);
   }, 600_000);
 });
 

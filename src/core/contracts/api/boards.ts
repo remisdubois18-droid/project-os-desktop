@@ -5,9 +5,10 @@
  * Principes :
  * - un tableau = (projet, clé de la vue Kanban). **K-LIBRE : les colonnes sont libres sur tous les projets** ; la méthode ne les
  *   fixe plus (D-64 (3)) et le tableau ne change jamais l'étape d'une carte (D-66). Un projet à étapes naît avec une colonne
- *   de départ par étape (crochet de création) ou les reçoit par la migration `boards.0004_free_columns` ; le champ `mode` de
- *   `BoardState` reste lu dans la méthode (`boardMode`) tant que l'écran garde son affichage d'avant, il ne conditionne plus
- *   aucune écriture de colonne ;
+ *   de départ par étape (crochet de création, identifiants calculés) ou les reçoit par la migration `boards.0004_free_columns` ;
+ *   depuis l'étape 3 de K-LIBRE, `BoardState.mode` est toujours `free` et `display` toujours vide ; `board.setDisplay` et
+ *   `board.resetDisplay` restent au contrat pour le rejeu d'un poste ancien (stockés sans effet, aucune ligne au Journal) et sont
+ *   refusés à l'origine ; un nom de colonne ne contient ni saut de ligne ni caractère de contrôle ;
  * - trois tables répliquées de portée projet : `board_columns` (colonnes), `board_placements` (colonne d'une carte, étape
  *   ou non), `board_display` (ancien réglage d'affichage des étapes, conservé, sans effet à terme). `Item` et `items.*` ne
  *   changent pas ; la méthode n'est jamais modifiée (aucune version, aucun brouillon) ;
@@ -30,7 +31,7 @@ export interface BoardDoneState {
   done: BoardDoneRecord[];
 }
 
-/** Lu dans la méthode (jamais choisi) ; depuis K-LIBRE il ne dit plus quelles colonnes existent, seulement si les cartes ont des étapes. */
+/** Depuis K-LIBRE (étape 3) toujours `free` : les colonnes sont libres sur tous les projets. `fixed` n'est plus rendu, il reste dans le type pour les postes anciens. */
 export type BoardApiMode = 'fixed' | 'free';
 
 /** Colonne libre d'un tableau libre. */

@@ -1,6 +1,8 @@
 /**
- * Ajout de colonnes à un tableau libre (D1B, UC-16) : « + Ajouter une colonne » au bout du tableau, et, tant que le tableau n'a
- * aucune colonne, l'invite « Commencer avec À faire, En cours, Fait » (un seul appel, une seule ligne au Journal). Un verrou
+ * Ajout de colonnes au tableau (D1B, K-LIBRE, UC-16) : « + Ajouter une colonne » au bout du tableau, et, tant que le tableau n'a
+ * aucune colonne, les invites « Commencer avec les étapes de la méthode » (quand les cartes ont des étapes, 10 au plus) et
+ * « Commencer avec À faire, En cours, Fait » (un seul appel, une seule ligne au Journal). Les cartes ne changent pas d'étape : la
+ * première colonne reçoit celles qui n'ont pas de rangement, et le focus passe à la première colonne créée. Un verrou
  * pris à l'instant du clic évite le double envoi : un double clic donne trois colonnes, pas six. Le rang est envoyé en valeur
  * absolue : après la dernière colonne ; le service ne le calcule jamais.
  */
@@ -18,6 +20,7 @@ import {
   ADD_COLUMN_SUBMIT,
   FREE_EMPTY,
   FREE_START,
+  FREE_START_STEPS,
   FREE_START_COLUMNS,
   ORDER_IMPOSSIBLE,
 } from './kanban-columns-messages';
@@ -27,13 +30,17 @@ export interface KanbanAddColumnProps {
   viewKey: string;
   /** Colonnes réelles du tableau (la colonne provisoire n'en est pas une). */
   columns: readonly FreeColumn[];
-  /** Le tableau n'a aucune colonne : l'invite est affichée. */
+  /** Le tableau n'a aucune colonne : les invites sont affichées. */
   provisional: boolean;
+  /** Noms des colonnes de « Commencer avec les étapes de la méthode » ; `null` : pas de cette invite (cartes sans étapes, plus de 10 étapes). */
+  stepNames: readonly string[] | null;
+  /** Les colonnes viennent d'être créées par une invite : le tableau y met le focus. */
+  onStarted?: () => void;
   /** Pour l'essai de rendu statique : le champ est ouvert d'emblée. */
   defaultOpen?: boolean;
 }
 
-export function KanbanAddColumn({ projectId, viewKey, columns, provisional, defaultOpen = false }: KanbanAddColumnProps) {
+export function KanbanAddColumn({ projectId, viewKey, columns, provisional, stepNames, onStarted, defaultOpen = false }: KanbanAddColumnProps) {
   const toast = useToast();
   const [open, setOpen] = useState(defaultOpen);
   const [name, setName] = useState('');
@@ -55,15 +62,16 @@ export function KanbanAddColumn({ projectId, viewKey, columns, provisional, defa
     }
   };
 
-  const start = () =>
+  const start = (names: readonly string[]) =>
     locked(async () => {
       const ranks: string[] = [];
-      for (let i = 0; i < FREE_START_COLUMNS.length; i++) {
+      for (let i = 0; i < names.length; i++) {
         const next = rankForColumnMove(ranks, ranks.length);
         if (!next.ok) throw new Error(ORDER_IMPOSSIBLE);
         ranks.push(next.rank);
       }
-      await call('board.createColumns', { projectId, viewKey, columns: FREE_START_COLUMNS.map((label, i) => ({ label, rank: ranks[i]! })) });
+      await call('board.createColumns', { projectId, viewKey, columns: names.map((label, i) => ({ label, rank: ranks[i]! })) });
+      onStarted?.();
     });
 
   const submit = async (e?: FormEvent) => {
@@ -91,7 +99,12 @@ export function KanbanAddColumn({ projectId, viewKey, columns, provisional, defa
       {provisional && (
         <div className="kanban-add-column-invite">
           <p className="small">{FREE_EMPTY}</p>
-          <Button size="sm" variant="primary" data-testid="kanban-start-columns" onClick={() => void start()}>
+          {stepNames && (
+            <Button size="sm" variant="primary" data-testid="kanban-start-steps" onClick={() => void start(stepNames)}>
+              {FREE_START_STEPS}
+            </Button>
+          )}
+          <Button size="sm" variant={stepNames ? 'secondary' : 'primary'} data-testid="kanban-start-columns" onClick={() => void start(FREE_START_COLUMNS)}>
             {FREE_START}
           </Button>
         </div>

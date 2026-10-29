@@ -17,8 +17,6 @@ import {
   compareFreeColumns,
   startColumns,
   validateColumnLabel,
-  validateHide,
-  validateMerge,
   validateNewColumns,
   validateRemoveColumn,
   type BoardModeInfo,
@@ -63,9 +61,8 @@ interface Board {
 }
 
 const MIXED_MESSAGE = 'Ce tableau mélange des cartes avec et sans étapes : il ne peut pas s’afficher. Corrigez la méthode (menu Méthodes).';
-const FREE_MESSAGE = 'Ce tableau est libre : ses colonnes se règlent une à une, pas par étape de la méthode.';
+const DISPLAY_GONE = 'Les colonnes de ce tableau sont à vous : masquer et regrouper n’existent plus, retirez ou déplacez la colonne.';
 const UNKNOWN_COLUMN = 'Cette colonne n’existe plus : rouvrez la fenêtre et recommencez.';
-const UNKNOWN_STATE = 'Cette colonne n’existe pas dans la méthode.';
 const PROVISIONAL_LIMIT = 'Créez d’abord une colonne : une limite se règle sur une colonne du tableau.';
 
 /** « « A » », « « A » et « B » », « « A », « B » et « C » ». */
@@ -111,9 +108,9 @@ export class BoardService {
   }
 
   /**
-   * État à jour d'un tableau. K-LIBRE : les colonnes, les placements et les limites sont rendus pour **tout** tableau (les
-   * colonnes sont libres sur tous les projets) ; tant que l'écran garde son mode fixe (étapes 1 à 3a), `mode` et `display`
-   * restent ceux d'avant. Les réglages d'affichage d'un tableau sans étapes restent stockés, ignorés.
+   * État à jour d'un tableau. K-LIBRE : les colonnes sont libres sur tous les projets ; `mode` est toujours `free` et `display`
+   * toujours vide (les réglages d'affichage de l'ancien mode fixe restent stockés, sans effet). Un tableau qui mélange des
+   * cartes avec et sans étapes n'a pas de colonnes (refus pour tous).
    */
   private state(b: Board): BoardState {
     const base = { projectId: b.project.id, viewKey: b.view.key };
@@ -122,13 +119,10 @@ export class BoardService {
     const placements: BoardPlacementRecord[] = this.s.db
       .all<PlacementRow>('SELECT item_id, column_id FROM board_placements WHERE project_id = ? AND view_key = ? ORDER BY item_id', b.project.id, b.view.key)
       .map((r) => ({ itemId: r.item_id, columnId: r.column_id }));
-    if (b.info.mode === 'free') return { ...base, mode: 'free', columns, placements, display: [], limits: this.limits(b, columns.map((c) => c.id)) };
-    const display: BoardDisplayRecord[] = this.settings(b.project.id, b.view.key).map((x) => ({ stateKey: x.stateKey, label: x.label, hidden: x.hidden, rank: x.rank, mergedInto: x.mergedInto }));
-    const stateKeys = b.info.workflow.states.map((st) => st.key);
-    return { ...base, mode: 'fixed', columns, placements, display, limits: this.limits(b, [...stateKeys, ...columns.map((c) => c.id)]) };
+    return { ...base, mode: 'free', columns, placements, display: [], limits: this.limits(b, columns.map((c) => c.id)) };
   }
 
-  /** Limites du mode du tableau seulement : celles de l'autre mode restent stockées, ignorées. `keys` : les colonnes du mode. */
+  /** Limites des colonnes du tableau seulement : celles des anciennes clés d'étape restent stockées, ignorées. `keys` : les colonnes. */
   private limits(b: Board, keys: readonly string[]): BoardLimitRecord[] {
     return this.s.db
       .all<LimitRow>('SELECT column_key, max_cards FROM board_limits WHERE project_id = ? AND view_key = ? ORDER BY column_key', b.project.id, b.view.key)
@@ -322,15 +316,15 @@ export class BoardService {
     });
   }
 
-  /* ---------------------------------------------------------------------------- Réglage d'affichage (mode fixe) */
+  /* ---------------------------------------------------- Réglage d'affichage (ancien mode fixe : sans effet, K-LIBRE) */
 
   setDisplay(p: { projectId: string; viewKey: string; stateKey: string; label?: string | null | undefined; hidden?: boolean | undefined; rank?: string | null | undefined; mergedInto?: string | null | undefined }): BoardState {
     return this.s.tx(() => {
       const b = this.board(p.projectId, p.viewKey, true);
       if (b.info.mode === 'mixed') throw new PosError('VALIDATION', MIXED_MESSAGE);
-      const workflow = b.info.workflow;
-      const origin = !this.replayed;
-      if (origin && workflow === null) throw new PosError('VALIDATION', FREE_MESSAGE);
+      // K-LIBRE : masquer et regrouper n'existent plus. À l'origine, refus ; au rejeu (un poste ancien peut encore l'envoyer), la
+      // ligne est stockée sans effet et aucune ligne n'est écrite au Journal.
+      if (!this.replayed) throw new PosError('VALIDATION', DISPLAY_GONE);
       const all = this.settings(b.project.id, b.view.key);
       const cur: DisplaySetting = all.find((x) => x.stateKey === p.stateKey) ?? { stateKey: p.stateKey, label: null, hidden: false, rank: null, mergedInto: null };
       const typed = p.label === undefined ? undefined : p.label === null ? '' : p.label.trim();
@@ -345,30 +339,7 @@ export class BoardService {
         const check = validateColumnLabel(next.label);
         if (!check.ok) throw new PosError('VALIDATION', check.message);
       }
-      if (origin && workflow) {
-        if (!workflow.states.some((st) => st.key === p.stateKey)) throw new PosError('VALIDATION', UNKNOWN_STATE);
-        let problem: string | null = null;
-        if (next.hidden && !cur.hidden) problem = validateHide(workflow, all, p.stateKey);
-        if (!problem && next.mergedInto !== null && next.mergedInto !== cur.mergedInto) problem = validateMerge(workflow, all, p.stateKey, next.mergedInto);
-        if (!problem && next.hidden && next.mergedInto !== null) problem = 'Une colonne regroupée ne se masque pas : défaites le regroupement d’abord.';
-        if (problem) throw new PosError('VALIDATION', problem);
-      }
       if (next.label === cur.label && next.hidden === cur.hidden && next.rank === cur.rank && next.mergedInto === cur.mergedInto) return this.state(b);
-
-      const name = (key: string, settings: readonly DisplaySetting[]): string => {
-        const state = workflow?.states.find((st) => st.key === key);
-        const typedName = settings.find((x) => x.stateKey === key)?.label;
-        return typedName && typedName !== '' ? typedName : state?.label ?? key;
-      };
-      const before = name(p.stateKey, all);
-      const parts: string[] = [];
-      if (next.label !== cur.label) parts.push(next.label === null ? `Colonne « ${before} » : nom de la méthode rétabli` : `Colonne « ${before} » renommée « ${next.label} »`);
-      if (next.hidden !== cur.hidden) parts.push(`Colonne « ${before} » ${next.hidden ? 'masquée' : 'affichée'}`);
-      if (next.rank !== cur.rank) parts.push(next.rank === null ? `Colonne « ${before} » remise à sa place dans la méthode` : `Colonne « ${before} » déplacée`);
-      if (next.mergedInto !== cur.mergedInto) {
-        parts.push(next.mergedInto === null ? `Regroupement de « ${before} » défait` : `Colonne « ${before} » regroupée avec « ${name(next.mergedInto, all)} »`);
-      }
-
       const now = this.s.now();
       const who = this.s.actor.name;
       this.s.db.run(
@@ -376,19 +347,17 @@ export class BoardService {
          ON CONFLICT (project_id, view_key, state_key) DO UPDATE SET label = excluded.label, hidden = excluded.hidden, rank = excluded.rank, merged_into = excluded.merged_into, updated_at = excluded.updated_at, updated_by = excluded.updated_by`,
         b.project.id, b.view.key, p.stateKey, next.label, next.hidden ? 1 : 0, next.rank, next.mergedInto, now, who, now, who,
       );
-      this.record(b, b.project.id, 'displayChanged', parts.join(' ; '));
       return this.state(b);
     });
   }
 
-  /** Retire tous les réglages de ce tableau (ceux des autres tableaux et projets restent). */
+  /** Au rejeu seulement : retire les réglages stockés de ce tableau (ceux des autres tableaux et projets restent). */
   resetDisplay(p: { projectId: string; viewKey: string }): BoardState {
     return this.s.tx(() => {
       const b = this.board(p.projectId, p.viewKey, true);
       if (b.info.mode === 'mixed') throw new PosError('VALIDATION', MIXED_MESSAGE);
-      if (!this.replayed && b.info.mode === 'free') throw new PosError('VALIDATION', FREE_MESSAGE);
-      const removed = this.s.db.run('DELETE FROM board_display WHERE project_id = ? AND view_key = ?', b.project.id, b.view.key).changes;
-      if (removed > 0) this.record(b, b.project.id, 'displayReset', 'Colonnes de la méthode rétablies');
+      if (!this.replayed) throw new PosError('VALIDATION', DISPLAY_GONE);
+      this.s.db.run('DELETE FROM board_display WHERE project_id = ? AND view_key = ?', b.project.id, b.view.key);
       return this.state(b);
     });
   }
@@ -397,10 +366,9 @@ export class BoardService {
 
   /**
    * Règle (`limit`) ou retire (`null`) la limite de cartes d'une colonne. Une limite signale, elle ne bloque jamais : aucun
-   * autre service ne la lit. **À l'origine** : colonne connue du tableau (étape de la méthode qui n'est pas accueillie par une
-   * autre ; identifiant d'une colonne libre du tableau), projet modifiable, valeur de 1 à 999. **Au rejeu** : en mode libre la
-   * colonne doit exister pour qu'une limite naisse (aucune ligne orpheline) ; en mode fixe aucune garde. Même valeur : aucune
-   * écriture, aucun événement. L'ancienne et la nouvelle valeur sont écrites dans la phrase du Journal.
+   * autre service ne la lit. **À l'origine** : identifiant d'une colonne du tableau, projet modifiable, valeur de 1 à 999.
+   * **Au rejeu** : la colonne doit exister pour qu'une limite naisse (aucune ligne orpheline). Même valeur : aucune écriture,
+   * aucun événement. L'ancienne et la nouvelle valeur sont écrites dans la phrase du Journal.
    */
   setLimit(p: { projectId: string; viewKey: string; columnKey: string; limit: number | null }): BoardState {
     return this.s.tx(() => {
@@ -411,34 +379,16 @@ export class BoardService {
         const problem = limitProblem(p.limit);
         if (problem) throw new PosError('VALIDATION', problem);
       }
-      let name = p.columnKey;
-      // K-LIBRE : une colonne du tableau (libre ou colonne de départ) se désigne par son identifiant, sur tous les tableaux ;
-      // sur un tableau à étapes, la clé d'une étape de la méthode garde sa lecture d'avant jusqu'à la bascule de l'écran.
+      // K-LIBRE : une colonne du tableau se désigne par son identifiant, sur tous les tableaux (la clé d'une étape de la méthode n'est
+      // plus une colonne). Une limite ne naît jamais sur une colonne introuvable (à l'origine comme au rejeu : aucune ligne
+      // orpheline, la colonne a pu être retirée) ; à l'origine, une colonne inconnue est toujours refusée ; au rejeu, retirer la
+      // limite d'une colonne déjà retirée reste sans effet.
       const column = this.s.db.get<ColumnRow>('SELECT id, project_id, view_key, label, rank FROM board_columns WHERE id = ? AND project_id = ? AND view_key = ?', p.columnKey, b.project.id, b.view.key);
-      if (column) {
-        name = column.label;
-      } else if (b.info.mode === 'fixed') {
-        const workflow = b.info.workflow;
-        const state = workflow.states.find((st) => st.key === p.columnKey);
-        const settings = this.settings(b.project.id, b.view.key);
-        const shown = (key: string): string => {
-          const typed = settings.find((x) => x.stateKey === key)?.label;
-          return typed && typed !== '' ? typed : (workflow.states.find((st) => st.key === key)?.label ?? key);
-        };
-        if (origin) {
-          if (!state) throw new PosError('VALIDATION', UNKNOWN_STATE);
-          const host = settings.find((x) => x.stateKey === p.columnKey)?.mergedInto ?? null;
-          if (host !== null) throw new PosError('VALIDATION', `La colonne « ${shown(p.columnKey)} » est regroupée avec « ${shown(host)} » : réglez la limite sur « ${shown(host)} ».`);
-        }
-        // Au rejeu, une limite ne naît jamais sur ni une étape ni une colonne connues (aucune ligne orpheline : la colonne a pu être retirée).
-        if (!origin && !state && p.limit !== null) throw new PosError('NOT_FOUND', UNKNOWN_COLUMN, { id: p.columnKey });
-        name = shown(p.columnKey);
-      } else {
+      if (!column) {
         if (origin && p.columnKey === '') throw new PosError('VALIDATION', PROVISIONAL_LIMIT);
-        // Une limite ne naît jamais sur une colonne introuvable (à l'origine comme au rejeu) ; à l'origine, une colonne inconnue est
-        // toujours refusée ; au rejeu, retirer la limite d'une colonne déjà retirée reste sans effet.
         if (origin || p.limit !== null) throw new PosError('NOT_FOUND', UNKNOWN_COLUMN, { id: p.columnKey });
       }
+      const name = column?.label ?? p.columnKey;
       const current = this.s.db.get<LimitRow>('SELECT column_key, max_cards FROM board_limits WHERE project_id = ? AND view_key = ? AND column_key = ?', b.project.id, b.view.key, p.columnKey);
       const before = current ? Number(current.max_cards) : null;
       if (before === p.limit) return this.state(b);

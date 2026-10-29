@@ -1,31 +1,20 @@
 /**
- * Ligne du mode du tableau (D1B, UC-16) : dit si les colonnes sont celles de la méthode (réglables pour ce projet) ou libres,
- * avec un « Pourquoi ? » dépliable, le bouton « Colonnes » pour qui peut régler, et la ligne des colonnes masquées. Aucun
- * bouton ne fait passer un tableau d'un mode à l'autre : le mode est celui de la méthode.
+ * Ligne du tableau (D1B, K-LIBRE, UC-16) : dit que les colonnes sont à la personne, avec un « Pourquoi ? » dépliable et le bouton
+ * « Colonnes » pour qui peut les régler. Une seule ligne pour tous les tableaux, quelle que soit la méthode du projet ; seul le
+ * « Pourquoi ? » diffère, selon que les cartes ont des étapes (le tableau range, il ne fait jamais avancer le projet, D-66) ou non.
+ * Aucun bouton ne change la nature d'un tableau.
  */
 import { useId, useState } from 'react';
 import { Button } from '../../../components/ui';
-import {
-  COLUMNS_BUTTON,
-  HIDDEN_SHOW,
-  LIMITED_FIXED,
-  LIMITED_FREE,
-  MODE_FIXED_WHY,
-  MODE_FREE_LINE,
-  WHY_BUTTON,
-  hiddenLine,
-  modeFixedLine,
-  modeFreeWhy,
-} from './kanban-columns-messages';
+import { COLUMNS_BUTTON, LIMITED_FREE, LIMITED_STEPS, MODE_LINE, MODE_STEPS_WHY, WHY_BUTTON, modeFreeWhy } from './kanban-columns-messages';
 
 export interface KanbanModeNoteProps {
-  mode: 'fixed' | 'free';
+  /** Les cartes de ce tableau ont des étapes (la méthode en fixe pour leur type). */
+  steps: boolean;
   /** Nom de la méthode du projet. */
   methodName: string;
-  /** Lecture limitée : les réglages de ce tableau ne sont pas montrés. */
+  /** Repli en lecture seule (lecture limitée, copie partielle) : l'organisation du tableau n'est pas montrée. */
   limited: boolean;
-  /** Colonnes masquées et cartes qu'elles contiennent (mode fixe). */
-  hidden: { columns: number; cards: number };
   /** Le compte peut régler les colonnes et le projet est actif : le bouton « Colonnes » est proposé. */
   canArrange: boolean;
   onOpenColumns: () => void;
@@ -33,15 +22,14 @@ export interface KanbanModeNoteProps {
   defaultWhyOpen?: boolean;
 }
 
-export function KanbanModeNote({ mode, methodName, limited, hidden, canArrange, onOpenColumns, defaultWhyOpen = false }: KanbanModeNoteProps) {
+export function KanbanModeNote({ steps, methodName, limited, canArrange, onOpenColumns, defaultWhyOpen = false }: KanbanModeNoteProps) {
   const [open, setOpen] = useState(defaultWhyOpen);
   const whyId = useId();
-  const line = mode === 'fixed' ? modeFixedLine(methodName) : MODE_FREE_LINE;
   return (
-    <div className="kanban-mode" data-board-mode={mode}>
+    <div className="kanban-mode" data-board-mode="free">
       <div className="kanban-mode-row">
         <span className="kanban-mode-line small" data-testid="kanban-mode-line">
-          {line}
+          {MODE_LINE}
         </span>
         <Button size="sm" variant="ghost" aria-expanded={open} aria-controls={whyId} data-testid="kanban-why" onClick={() => setOpen((v) => !v)}>
           {WHY_BUTTON}
@@ -54,25 +42,12 @@ export function KanbanModeNote({ mode, methodName, limited, hidden, canArrange, 
       </div>
       {open && (
         <p id={whyId} className="kanban-mode-why small muted" data-testid="kanban-mode-why">
-          {mode === 'fixed' ? MODE_FIXED_WHY : modeFreeWhy(methodName)}
+          {steps ? MODE_STEPS_WHY : modeFreeWhy(methodName)}
         </p>
       )}
       {limited && (
         <p className="kanban-mode-limited small muted" data-testid="kanban-limited">
-          {mode === 'fixed' ? LIMITED_FIXED : LIMITED_FREE}
-        </p>
-      )}
-      {hidden.columns > 0 && (
-        <p className="kanban-hidden-line small" data-testid="kanban-hidden-line">
-          {hiddenLine(hidden.columns, hidden.cards)}
-          {canArrange && (
-            <>
-              {' · '}
-              <Button size="sm" variant="ghost" data-testid="kanban-hidden-show" onClick={onOpenColumns}>
-                {HIDDEN_SHOW}
-              </Button>
-            </>
-          )}
+          {steps ? LIMITED_STEPS : LIMITED_FREE}
         </p>
       )}
     </div>
