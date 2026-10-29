@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { WORKLOAD_PERIODS, type FinanceConfig, type FinanceConfigState } from '../contracts/api/finance';
 import type { Issue } from '../contracts/errors';
 import { KEY_PATTERN, MethodDefinitionSchema, type FieldDef, type FieldType, type MethodDefinition, type ObjectTypeDef } from '../contracts/method';
+import { TRAIT_LABELS } from '../domain/method-model';
 
 export const FINANCE_MODULE_ID = 'finance';
 
@@ -41,7 +42,7 @@ export const WorkloadTypeConfigSchema = z.strictObject({
 });
 
 export const WorkloadConfigSchema = z.strictObject({
-  types: z.array(WorkloadTypeConfigSchema).min(1, 'Au moins un type d’objet portant une charge.').max(20),
+  types: z.array(WorkloadTypeConfigSchema).min(1, 'Au moins un type d’élément portant une charge.').max(20),
   period: z.enum(WORKLOAD_PERIODS),
   unit: z.string().trim().min(1, 'Unité de charge obligatoire.').max(20),
   includeDone: z.boolean().optional(),
@@ -69,8 +70,8 @@ export function crossCheckFinanceConfig(config: FinanceConfig, def: MethodDefini
   config.budget?.types.forEach((cfg, i) => {
     const p = `${PREFIX}.budget.types.${i}`;
     const type = def.objectTypes.find((t) => t.key === cfg.typeKey);
-    if (!type) return void issues.push({ path: `${p}.typeKey`, message: `Type d’objet inconnu : ${cfg.typeKey}.` });
-    if (!type.traits.includes('cost')) issues.push({ path: `${p}.typeKey`, message: `Le type « ${type.label} » doit porter le trait « cost ».` });
+    if (!type) return void issues.push({ path: `${p}.typeKey`, message: `Type d’élément inconnu : ${cfg.typeKey}.` });
+    if (!type.traits.includes('cost')) issues.push({ path: `${p}.typeKey`, message: `Le type « ${type.label} » doit porter l’usage « ${TRAIT_LABELS.cost} ».` });
     check(type, cfg.plannedField, ['number'], `${p}.plannedField`, 'Montant prévu', issues);
     check(type, cfg.committedField, ['number'], `${p}.committedField`, 'Montant engagé', issues);
     check(type, cfg.actualField, ['number'], `${p}.actualField`, 'Montant réalisé', issues);
@@ -85,7 +86,7 @@ export function crossCheckFinanceConfig(config: FinanceConfig, def: MethodDefini
   config.workload?.types.forEach((cfg, i) => {
     const p = `${PREFIX}.workload.types.${i}`;
     const type = def.objectTypes.find((t) => t.key === cfg.typeKey);
-    if (!type) return void issues.push({ path: `${p}.typeKey`, message: `Type d’objet inconnu : ${cfg.typeKey}.` });
+    if (!type) return void issues.push({ path: `${p}.typeKey`, message: `Type d’élément inconnu : ${cfg.typeKey}.` });
     check(type, cfg.loadField, ['number'], `${p}.loadField`, 'Charge', issues);
     const resource = cfg.resourceField ?? type.roles?.assignee;
     if (!resource) issues.push({ path: `${p}.resourceField`, message: `Ressource : le type « ${type.label} » n’a ni champ désigné ni responsable (rôle « assignee »).` });
