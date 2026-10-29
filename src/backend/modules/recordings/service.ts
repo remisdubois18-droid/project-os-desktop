@@ -1111,8 +1111,19 @@ export class RecordingService {
   }
 
   list(p: { projectId?: string | undefined; meetingId?: string | undefined } = {}): RecordingSummary[] {
+    // Sans filtre, les enregistrements d'un projet supprimé ne sont pas listés (A5, Q3) ; par projet ou par réunion, la
+    // lecture par identifiant reste permise, et la règle de conservation les voit toujours (elle ne passe pas par ici).
+    const unfiltered = !p.projectId && !p.meetingId;
     return this.s.db
-      .all<RecordingRow>('SELECT * FROM recordings WHERE (? IS NULL OR project_id = ?) AND (? IS NULL OR meeting_id = ?) ORDER BY created_at', p.projectId ?? null, p.projectId ?? null, p.meetingId ?? null, p.meetingId ?? null)
+      .all<RecordingRow>(
+        `SELECT * FROM recordings WHERE (? IS NULL OR project_id = ?) AND (? IS NULL OR meeting_id = ?)
+           AND (? = 0 OR NOT EXISTS (SELECT 1 FROM projects pr WHERE pr.id = recordings.project_id AND pr.deleted_at IS NOT NULL)) ORDER BY created_at`,
+        p.projectId ?? null,
+        p.projectId ?? null,
+        p.meetingId ?? null,
+        p.meetingId ?? null,
+        unfiltered ? 1 : 0,
+      )
       .map((r) => this.toSummary(r));
   }
 

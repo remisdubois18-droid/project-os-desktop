@@ -135,6 +135,11 @@ export interface Project {
   updatedBy: string;
   rev: number;
   /**
+   * Projet supprimé (A5, UC-37) : instant de la suppression. **Présent seulement quand il est posé** (absent = pas supprimé,
+   * comme `copy`) ; le statut ne change pas et rien n'est effacé.
+   */
+  deletedAt?: Timestamp;
+  /**
    * Rendu d'une **copie partielle** reçue du point (lecture seule, L5-3) — jamais une ligne réelle. Présent et
    * `true` seulement quand l'entité vient de `sync_copy_documents` ; absent ou indéfini pour toute donnée réelle.
    */

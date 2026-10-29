@@ -12,6 +12,7 @@ import { migrateFieldValues, migrateState, planMethodMigration, type StateMappin
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import { notFound, requireRev } from './errors';
+import { isProjectTrashed, PROJECT_TRASHED_PHRASE } from '../../../core/domain/project-trash';
 
 interface MigrationRow {
   id: string;
@@ -90,7 +91,8 @@ export class ProjectMigrationService {
       mappings,
       currentPhase: project.currentPhase,
     });
-    if (project.status !== 'active') plan.blocking.push('Le projet est clôturé ou archivé : il ne peut pas changer de version de méthode.');
+    if (isProjectTrashed(project)) plan.blocking.push('Ce projet est supprimé : restaurez-le avant de changer sa version de méthode.');
+    else if (project.status !== 'active') plan.blocking.push('Le projet est clôturé ou archivé : il ne peut pas changer de version de méthode.');
     // Limite (STU-5 b, SD) : les modèles de documents de l'ancienne méthode ne servent plus à ce projet après un changement de clé.
     return plan;
   }
@@ -102,6 +104,7 @@ export class ProjectMigrationService {
     return this.s.tx(() => {
       const project = this.s.projects.get(params.id);
       requireRev(project.rev, params.rev);
+      if (isProjectTrashed(project)) throw new PosError('FORBIDDEN', PROJECT_TRASHED_PHRASE);
       this.s.authorizeServiceWrite('migrate', 'projects.migrate', { projectId: project.id });
       const mappings = params.stateMappings ?? {};
       const toKey = this.targetKey(project, params.toKey, params.toVersion);
@@ -258,6 +261,7 @@ export class ProjectMigrationService {
     return this.s.tx(() => {
       const project = this.s.projects.get(params.id);
       requireRev(project.rev, params.rev);
+      if (isProjectTrashed(project)) throw new PosError('FORBIDDEN', PROJECT_TRASHED_PHRASE);
       this.s.authorizeServiceWrite('migrate', 'projects.revertMigration', { projectId: project.id });
       const row = this.row(params.migrationId);
       if (row.project_id !== project.id) throw notFound('Migration', params.migrationId);
