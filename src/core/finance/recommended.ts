@@ -21,7 +21,7 @@ export const RECOMMENDED_BUDGET_TYPE: ObjectTypeDef = {
   pluralLabel: 'Lignes budgétaires',
   refPrefix: 'B',
   titleLabel: 'Objet de la dépense',
-  description: 'Dépense prévue, engagée puis réalisée. Exemple : « achat de licences ». Son cycle d’achat est le workflow du type ; exemple modifiable.',
+  description: 'Dépense prévue, engagée puis réalisée. Exemple : « achat de licences ». Son cycle d’achat est celui des étapes du type ; exemple modifiable.',
   traits: ['cost'],
   workflow: 'achat',
   fields: [

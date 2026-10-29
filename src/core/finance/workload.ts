@@ -92,7 +92,7 @@ function emptySummary(state: FinanceConfigState): WorkloadSummary {
     ignoredCapacities: [],
     explanations: [
       state.issues.length
-        ? 'La configuration du module Finance de la méthode est invalide : corrigez le bloc « modules.finance » dans le Studio.'
+        ? 'La configuration du module Finance de la méthode est invalide : corrigez le bloc « modules.finance » dans Méthodes.'
         : 'La méthode de ce projet ne configure pas la charge (partie « workload » du bloc « modules.finance » absente).',
     ],
   };
@@ -221,11 +221,11 @@ export function computeWorkload(def: MethodDefinition, state: FinanceConfigState
     alerts,
     ignoredCapacities: [],
     explanations: [
-      `Charge d’une ressource sur une ${kind === 'week' ? 'semaine' : 'période mensuelle'} = somme des charges des objets dont elle est la ressource, réparties au prorata des jours calendaires entre début et fin (une seule date : charge entière dans sa période ; aucune date : « non planifiée »).`,
+      `Charge d’une ressource sur une ${kind === 'week' ? 'semaine' : 'période mensuelle'} = somme des charges des éléments dont elle est la ressource, réparties au prorata des jours calendaires entre début et fin (une seule date : charge entière dans sa période ; aucune date : « non planifiée »).`,
       `${typeTexts.join(' ; ')}.`,
       config.includeDone
-        ? 'Objets annulés exclus ; objets terminés comptés (réglage de la méthode).'
-        : `Seule la charge saisie des objets non terminés compte, en entier (pas de « reste à faire » calculé) : objets terminés et annulés exclus${skippedDone ? ` (${skippedDone} objet(s) terminé(s) ignoré(s))` : ''}.`,
+        ? 'Éléments annulés exclus ; éléments terminés comptés (réglage de la méthode).'
+        : `Seule la charge saisie des éléments non terminés compte, en entier (pas de « reste à faire » calculé) : éléments terminés et annulés exclus${skippedDone ? ` (${skippedDone} élément(s) terminé(s) ignoré(s))` : ''}.`,
       `Surcharge = charge de la période supérieure à la capacité du projet, saisie dans cet onglet pour la ressource (en ${unit} par ${kind === 'week' ? 'semaine' : 'mois'}). La capacité partagée saisie dans le portefeuille (charge de tous les projets) n’est pas appliquée ici. Ressource = valeur libre du champ, faute de comptes utilisateurs.`,
     ],
   };

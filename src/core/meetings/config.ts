@@ -27,7 +27,7 @@ export const MINUTES_KIND_LABELS: Record<MinutesSectionKind, string> = {
   rejected: 'Propositions écartées',
   uncertain: 'Points incertains',
   free: 'Texte libre',
-  items: 'Liste d’objets d’un type',
+  items: 'Liste d’éléments d’un type',
 };
 
 const keySchema = z.string().regex(KEY_PATTERN, 'Clé invalide : minuscules, chiffres et « _ », commençant par une lettre.');
@@ -48,8 +48,8 @@ export const MinutesSectionConfigSchema = z
     items: MinutesItemsOptionsSchema.optional(),
   })
   .superRefine((s, ctx) => {
-    if (s.kind === 'items' && !s.items) ctx.addIssue({ code: 'custom', path: ['items'], message: 'Une section « liste d’objets » indique le type d’objet à lister.' });
-    if (s.kind !== 'items' && s.items) ctx.addIssue({ code: 'custom', path: ['items'], message: 'Les options de liste d’objets ne s’appliquent qu’à une section « liste d’objets ».' });
+    if (s.kind === 'items' && !s.items) ctx.addIssue({ code: 'custom', path: ['items'], message: 'Une section « liste d’éléments » indique le type d’élément à lister.' });
+    if (s.kind !== 'items' && s.items) ctx.addIssue({ code: 'custom', path: ['items'], message: 'Les options de liste d’éléments ne s’appliquent qu’à une section « liste d’éléments ».' });
   });
 
 export const MeetingTypeConfigSchema = z.strictObject({

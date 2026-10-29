@@ -143,7 +143,7 @@ describe('packs d’éléments (UC-13, EC-39)', () => {
     const pack = JSON.parse(readFileSync(file, 'utf8'));
     pack.content.workflows[0].workflow.states[0].label = 'Modifié';
     writeFileSync(file, JSON.stringify(pack));
-    await expect(app.call('packs.read', { path: file })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('empreinte invalide') });
+    await expect(app.call('packs.read', { path: file })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('code de contrôle invalide') });
     await expect(app.call('packs.import', { path: file, checksum: pack.checksum })).rejects.toMatchObject({ code: 'VALIDATION' });
   });
 
