@@ -6,11 +6,11 @@ import type { PartialProjectDocument } from '../../../core/sync';
 import { diffRecords } from '../../../core/domain/diff';
 import { applyFormulas } from '../../../core/domain/expressions';
 import { applyFieldPatch, initialFieldValues, missingRequired } from '../../../core/domain/fields';
-import { stateCategory } from '../../../core/domain/method-model';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import { notFound, requireRev } from './errors';
 import { emptyDefinition } from './methods';
+import { itemCategory } from '../../../core/domain/item-done';
 
 interface ProjectRow {
   id: string;
@@ -195,8 +195,8 @@ export class ProjectService {
        JOIN method_versions m ON m.method_key = p.method_key AND m.version = p.method_version
        ORDER BY p.updated_at DESC`,
     );
-    const counts = this.s.db.all<{ project_id: string; type_key: string; state: string | null; n: number }>(
-      `SELECT project_id, type_key, state, COUNT(*) AS n FROM items WHERE deleted_at IS NULL GROUP BY project_id, type_key, state`,
+    const counts = this.s.db.all<{ project_id: string; type_key: string; state: string | null; done_at: string | null; n: number }>(
+      `SELECT project_id, type_key, state, done_at, COUNT(*) AS n FROM items WHERE deleted_at IS NULL GROUP BY project_id, type_key, state, done_at`,
     );
     return rows
       .filter((r) => !opts.status || opts.status.includes(r.status))
@@ -207,7 +207,7 @@ export class ProjectService {
         for (const row of counts.filter((x) => x.project_id === r.id)) {
           const n = Number(row.n);
           c.total += n;
-          c[stateCategory(def, row.type_key, row.state) ?? 'none'] += n;
+          c[itemCategory(def, { typeKey: row.type_key, state: row.state, doneAt: row.done_at }) ?? 'none'] += n;
         }
         return { ...project, methodName: r.method_name, counts: c };
       });

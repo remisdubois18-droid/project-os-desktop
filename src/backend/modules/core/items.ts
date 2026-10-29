@@ -19,6 +19,7 @@ import type { WorkspaceSession } from '../../workspace/session';
 import { notFound, requireRev } from './errors';
 import { instantOfId, isValidRank, rankForNewItem } from '../../../core/domain/rank';
 import { decideCreation, decideTransition, rejectComputedFields } from '../../../core/domain/item-decisions';
+import { hasDoneBox, isCanonicalInstant } from '../../../core/domain/item-done';
 
 interface ItemRow {
   id: string;
@@ -39,6 +40,8 @@ interface ItemRow {
   phase: string | null;
   /** Rang d'ordre manuel (D1A) ; vide : sans rang. */
   rank: string;
+  /** Instant de la coche « Terminé » (D3) ; nul : carte non cochée. */
+  done_at: string | null;
 }
 
 export function toItem(r: ItemRow): Item {
@@ -68,6 +71,7 @@ export function toItem(r: ItemRow): Item {
     rev: Number(r.rev),
     deletedAt: r.deleted_at,
     ...(r.rank ? { rank: r.rank } : {}),
+    ...(r.done_at ? { doneAt: r.done_at } : {}),
   };
 }
 
@@ -422,6 +426,44 @@ export class ItemService {
       });
       return this.get(current.id);
     });
+  }
+
+  /**
+   * Coche ou décoche la case « Terminé » d'une carte sans étapes (D3, UC-15, UC-37, UC-42), en valeur absolue. Comme
+   * `reorder`, ni `rev`, ni `updated_at`, ni `updated_by` ne changent : une fiche ouverte ailleurs s'enregistre toujours.
+   * L'instant est celui de l'opération, épinglé pour que le rejeu écrive la même valeur que l'origine. La marque n'est
+   * jamais écrite sur une carte à étapes : aucune règle de passage ni condition de la méthode n'est contournée. Même
+   * valeur : aucune écriture, aucun événement. L'événement porte la phrase (référence seulement, jamais le titre), jamais
+   * de `changes`. Aucune opération de service ne coche : seul l'appel direct, jugé par le répartiteur, arrive ici.
+   */
+  setDone(params: { id: string; done: boolean; correlationId?: string | undefined }): Item {
+    return this.s.atInstant(this.s.now(), () =>
+      this.s.tx(() => {
+        const current = this.get(params.id);
+        if (current.deletedAt) throw new PosError('IMMUTABLE', 'Cet élément est supprimé.');
+        const project = this.s.projects.get(current.projectId);
+        this.s.projects.assertWritable(project);
+        if (!hasDoneBox(this.s.projects.methodOf(project), current.typeKey)) {
+          throw new PosError('VALIDATION', 'La case « Terminé » n’existe que sur les cartes sans étapes : cette carte se termine en arrivant à son étape finale.');
+        }
+        let value: string | null = null;
+        if (params.done) {
+          if (isCanonicalInstant(current.doneAt)) return current;
+          value = this.s.now();
+          if (!isCanonicalInstant(value)) throw new PosError('VALIDATION', 'L’heure de cette opération est illisible : la carte n’a pas été cochée.');
+        } else if (!current.doneAt) return current;
+        this.s.db.run('UPDATE items SET done_at = ? WHERE id = ?', value, current.id);
+        this.s.record({
+          projectId: current.projectId,
+          entityKind: 'item',
+          entityId: current.id,
+          action: params.done ? 'done_checked' : 'done_unchecked',
+          data: { ref: current.ref, summary: `${current.ref} : case « Terminé » ${params.done ? 'cochée (non → oui)' : 'décochée (oui → non)'}` },
+          correlationId: params.correlationId ?? null,
+        });
+        return this.get(current.id);
+      }),
+    );
   }
 
   /** `correlationId` : option de service, hors API publique (voir `update`). */

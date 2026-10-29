@@ -393,6 +393,14 @@ export const coreMigrations: Migration[] = [
       }
     },
   },
+  {
+    id: 'core.0013_item_done',
+    description:
+      'Case « Terminé » d’une carte (D3, UC-15, UC-37, UC-42) : colonne `items.done_at` (instant de la coche, nul tant que la carte n’est pas cochée), additive, nulle pour toutes les lignes existantes',
+    up(db) {
+      db.exec(`ALTER TABLE items ADD COLUMN done_at TEXT;`);
+    },
+  },
 ];
 
 /** Clé de départ de `core.0012_item_rank` : entier en base 62 sur 8 signes (même résultat que `rankFromIndex`, copie voulue). */
