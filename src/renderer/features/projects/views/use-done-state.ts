@@ -112,7 +112,6 @@ export function useDoneState(a: { projectId: string; readOnly: boolean; copy: bo
       }
       return result;
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [q.reload],
   );
 

@@ -239,6 +239,21 @@ describe('droits (d)', () => {
     await as('administrateur');
     expect(rowsOf(app).map((r) => r.item_id)).toEqual([l1.id]);
   });
+  it('aperçu des droits (ce que lit l’écran) : la case est offerte à l’administrateur, au Responsable de projet et au Contributeur, pas aux autres ; les marques se lisent pour qui lit le projet', async () => {
+    const { app, libre, as } = await team();
+    const decision = async (method: string) => (await app.call('access.myPermissions', { projectId: libre.id })).capabilities.find((c) => c.method === method)?.decision;
+    for (const role of ['administrateur', 'responsable-projet', 'contributeur']) {
+      await as(role);
+      expect(['granted', 'always'], `${role} : board.setDone`).toContain(await decision('board.setDone'));
+      expect(['granted', 'always'], `${role} : board.getDone`).toContain(await decision('board.getDone'));
+    }
+    for (const role of ['valideur', 'observateur']) {
+      await as(role);
+      expect(['granted', 'always'], `${role} : board.setDone`).not.toContain(await decision('board.setDone'));
+    }
+    await as('observateur');
+    expect(['granted', 'always']).toContain(await decision('board.getDone'));
+  });
   it('lecture : l’Observateur lit les marques ; un compte à lecture limitée (type, objet, règle « @moi ») ne les voit pas et ne peut pas cocher', async () => {
     const { app, libre, l1, f1, scoped, as, owner } = await team();
     const byType = await scoped('Par type', [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'type', typeKey: 'action' } }]);
