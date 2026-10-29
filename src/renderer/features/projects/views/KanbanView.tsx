@@ -34,8 +34,8 @@ import { KanbanModeNote } from './KanbanModeNote';
 import { KanbanQuickAdd } from './KanbanQuickAdd';
 import { KanbanReason } from './KanbanReason';
 import { MODE_MIXED, shownName } from './kanban-columns-messages';
-import { EMPTY_FILTER, applyFilter, hiddenCardCount, isFilterActive, labelIdsByItem, makeFilterEnv, matchesFilter, peopleIn, planFilteredDrop, planFilteredKeyMove, type KanbanFilter } from './kanban-filter';
-import { addedButHidden, leftTheFilter } from './kanban-filter-messages';
+import { EMPTY_FILTER, applyFilter, hiddenCardCount, isFilterActive, labelIdsByItem, makeFilterEnv, matchesFilter, peopleIn, planFilteredDrop, planFilteredKeyMove, pruneLabelIds, type KanbanFilter } from './kanban-filter';
+import { addedButHidden, labelFilterRemoved, leftTheFilter } from './kanban-filter-messages';
 import { LABELS_LIMITED } from './kanban-labels-messages';
 import { useCardCounts } from './use-card-counts';
 import { useLabelsState } from './use-labels-state';
@@ -61,22 +61,38 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   // Filtre du tableau (D2a) : un état local à l'écran, jamais stocké ni envoyé ; il survit à l'ouverture d'une fiche, se perd en
   // quittant le tableau et se remet à zéro quand on passe à un autre tableau du même projet (le composant est réutilisé).
   const [filterState, setFilterState] = useState<{ viewKey: string; filter: KanbanFilter }>({ viewKey: view.key, filter: EMPTY_FILTER });
-  const filter = filterState.viewKey === view.key ? filterState.filter : EMPTY_FILTER;
+  // Une étiquette retirée (ici ou depuis un autre poste) sort du filtre : `filter` n'est jamais recalé que sur les étiquettes qui existent.
+  const known = labels.limited ? null : (labels.state?.labels ?? null);
+  const { filter, removed: removedLabelIds } = pruneLabelIds(filterState.viewKey === view.key ? filterState.filter : EMPTY_FILTER, known ? known.map((l) => l.id) : null);
+  const labelNames = useRef(new Map<string, string>());
+  for (const l of known ?? []) labelNames.current.set(l.id, l.name);
   const setFilter = (next: KanbanFilter) => setFilterState({ viewKey: view.key, filter: next });
   // Phrase à ajouter à l'annonce de la pose d'une étiquette qui fait sortir la carte du filtre.
   const leftNote = useRef<string | null>(null);
   // Colonne dont la fenêtre « Limite de cartes » est ouverte (clé de la colonne ; rendue ici, au niveau du tableau).
   const [limitFor, setLimitFor] = useState<string | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
+  // Réglage des colonnes : rien à régler dans un tableau libre sans colonne (la fenêtre n'aurait rien à montrer).
+  const arrangeable = board.canArrange && (info.mode === 'fixed' || (board.board?.columns.length ?? 0) > 0);
+  useEffect(() => {
+    if (!arrangeable) setPanelOpen(false);
+  }, [arrangeable]);
   const [dragging, setDragging] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
   const [drop, setDrop] = useState<{ state: string; index: number } | null>(null);
   const [live, setLive] = useState('');
+  const removedKey = removedLabelIds.join(',');
+  useEffect(() => {
+    if (removedLabelIds.length === 0) return;
+    setFilterState({ viewKey: view.key, filter });
+    setLive(labelFilterRemoved(removedLabelIds.map((id) => labelNames.current.get(id)).filter((n): n is string => !!n)));
+  }, [removedKey]);
   // Fenêtre de commentaire obligatoire ou de justification d'une dérogation : la place du dépôt (rang) y est retenue.
   const [reason, setReason] = useState<{ kind: 'comment' | 'derogation'; item: Item; to: string; stepLabel: string; target: string; rank: string | null; announce: string | null; limitNote?: string } | null>(null);
   // Carte dont le passage vient d'être refusé par une condition dérogeable : elle porte un bouton « Déroger… ».
   const [refused, setRefused] = useState<{ item: Item; to: string; target: string; rank: string | null; announce: string | null } | null>(null);
   const boardRef = useRef<HTMLDivElement>(null);
+  const wrapRef = useRef<HTMLDivElement>(null);
   const pendingFocus = useRef<{ id: string; until: number } | null>(null);
   // Une touche est ignorée tant que l'écriture de la précédente n'est pas revenue dans la liste (sinon elle partirait de l'ancien ordre).
   const keyLock = useRef<{ items: Item[]; until: number } | null>(null);
@@ -135,6 +151,8 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const shownOf = (key: string | null) => (key !== null && states[key]?.renamed ? shownName(states[key]!) : null);
   // Retard : règle du noyau (R1).
   const late = overdueIds(def, ctx.items);
+  // « Déroger… » suit l'état réel : plus proposé quand la carte est déjà passée à l'étape visée (par la fiche, par un autre poste).
+  const refusedNow = refused && ctx.items.find((i) => i.id === refused.item.id)?.state !== refused.to ? refused : null;
   // Filtre : cartes affichées par colonne ; le rang, le clavier et les annonces comptent sur elles (`kanban-filter.ts`).
   const filterEnv = makeFilterEnv({ def, items: ctx.items, assignments: labels.state?.assignments ?? [], late, today: toIsoDate(new Date()) });
   const filtering = isFilterActive(filter);
@@ -174,7 +192,16 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   ): Promise<boolean> => {
     // La carte telle qu'elle est maintenant (une fenêtre restée ouverte ne doit pas écrire sur une révision périmée).
     const item = ctx.items.find((i) => i.id === shown.id) ?? shown;
-    if (readOnly || item.state === to) return false;
+    if (readOnly) return false;
+    if (item.state === to) {
+      // Fenêtre de commentaire ou de justification restée ouverte alors que la carte est déjà à l'étape visée (par la fiche, par
+      // un autre poste) : elle se ferme, avec une phrase, au lieu de rester ouverte sans rien faire.
+      if (reason?.item.id === item.id) {
+        setReason(null);
+        toast.info(`${item.ref} est déjà à l’étape « ${labelOf(to)} » : rien à enregistrer.`);
+      }
+      return false;
+    }
     if (opts.derogation === undefined) setRefused(null);
     try {
       const options = await call('items.availableTransitions', { id: item.id });
@@ -209,8 +236,14 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
         ...(rank ? { rank } : {}),
       });
       toast.success(`${item.ref} → ${target}`);
-      say(announce, limitNote(columns.find((c) => c.key === to), item.id));
-      if (byKeyboard.current) pendingFocus.current = { id: item.id, until: Date.now() + 2500 };
+      // Le déplacement peut faire sortir la carte du filtre (« En retard » : une carte terminée n'est plus en retard) : l'annonce
+      // le dit au lieu d'une position dans la colonne d'arrivée, et le focus va au bouton « Filtrer » (la carte n'est plus là).
+      const stays = !filtering || matchesFilter(item, filter, { ...filterEnv, late: overdueIds(def, ctx.items.map((i) => (i.id === item.id ? { ...i, state: to } : i))) });
+      say(stays ? announce : leftTheFilter(item.ref), limitNote(columns.find((c) => c.key === to), item.id));
+      if (!stays) {
+        pendingFocus.current = null;
+        if (byKeyboard.current) wrapRef.current?.querySelector<HTMLElement>('.kanban-filter-open')?.focus();
+      } else if (byKeyboard.current) pendingFocus.current = { id: item.id, until: Date.now() + 2500 };
       setReason(null);
       setRefused(null);
       return true;
@@ -347,8 +380,8 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   };
 
   return (
-    <div className="kanban-wrap">
-      <KanbanModeNote mode={info.mode} methodName={ctx.method.definition.name} limited={board.limited} hidden={hidden} canArrange={board.canArrange} onOpenColumns={() => setPanelOpen(true)} />
+    <div className="kanban-wrap" ref={wrapRef}>
+      <KanbanModeNote mode={info.mode} methodName={ctx.method.definition.name} limited={board.limited} hidden={hidden} canArrange={arrangeable} onOpenColumns={() => setPanelOpen(true)} />
       <KanbanFilterBar filter={filter} onChange={setFilter} labels={labels.limited ? null : (labels.state?.labels ?? null)} people={peopleIn(items, filterEnv.personOf)} hidden={hiddenCards} />
       {labels.limited && (
         <p className="kanban-labels-limited small muted" data-testid="kanban-labels-limited">
@@ -398,7 +431,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
                       overdue={late.has(i.id)}
                       dropSpot={dropSpot}
                       readOnly={readOnly}
-                      derogable={refused?.item.id === i.id}
+                      derogable={refusedNow?.item.id === i.id}
                       computedKeys={computedDefs.map((c) => c.key)}
                       computed={computed.data}
                       onOpen={() => ctx.openItem(i.id)}
@@ -419,9 +452,9 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
                       onLabels={labels.canAttach || labels.canCreate || labels.canManage ? () => setLabelsFor(i) : undefined}
                       counts={cardCounts.of(i.id)}
                       onDerogate={() => {
-                        if (!refused) return;
-                        const limitNote = limitSentenceFor(columns.find((c) => c.key === refused.to), refused.item);
-                        setReason({ kind: 'derogation', item: refused.item, to: refused.to, stepLabel: '', target: refused.target, rank: refused.rank, announce: refused.announce, ...(limitNote ? { limitNote } : {}) });
+                        if (!refusedNow) return;
+                        const limitNote = limitSentenceFor(columns.find((c) => c.key === refusedNow.to), refusedNow.item);
+                        setReason({ kind: 'derogation', item: refusedNow.item, to: refusedNow.to, stepLabel: '', target: refusedNow.target, rank: refusedNow.rank, announce: refusedNow.announce, ...(limitNote ? { limitNote } : {}) });
                       }}
                     />
                   );
@@ -452,7 +485,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
         {free && board.canArrange && (
           <KanbanAddColumn projectId={ctx.project.id} viewKey={view.key} columns={board.board?.columns ?? []} provisional={columns[0]?.provisional === true} />
         )}
-        {panelOpen && board.canArrange && (
+        {panelOpen && arrangeable && (
           <KanbanColumnsPanel
             mode={info.mode}
             projectId={ctx.project.id}
@@ -483,7 +516,12 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
             projectId={ctx.project.id}
             state={labels.state}
             access={{ canCreate: labels.canCreate, canAttach: labels.canAttach, canManage: labels.canManage }}
-            onClose={() => setLabelsFor(null)}
+            onClose={() => {
+              // La carte de la fenêtre peut être sortie du filtre par la pose : sa pastille n'existe plus, le focus va au bouton « Filtrer ».
+              const gone = filtering && !matchesFilter(labelsFor, filter, filterEnv);
+              setLabelsFor(null);
+              if (gone) setTimeout(() => wrapRef.current?.querySelector<HTMLElement>('.kanban-filter-open')?.focus(), 0);
+            }}
             onState={onLabelsState}
             onAnnounce={onLabelsAnnounce}
           />
