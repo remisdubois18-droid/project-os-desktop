@@ -79,6 +79,17 @@ Un champ ajouté plus tard est **facultatif** et nommé au contrat par la tranch
 - **Le fichier est en clair** : toute personne qui peut le lire lit tout le projet, **y compris les éléments supprimés et le texte des commentaires supprimés** (gardés dans `events.changes`). La fabrication exige `plain: true` et le crée en mode `0600`, dans un fichier temporaire voisin `<nom>.project-os-tmp` (un lecteur de dossier doit ignorer ces noms).
 - Un nom de fichier qui est un programme est accepté comme donnée mais n'est jamais ouvert.
 
+## Dossier partagé (F2-DEPOT-DOSSIER) — le format ne change pas
+
+**`formatVersion` reste 1** : aucun champ de l'en-tête ni du corps n'est ajouté. F2 range et lit ces fichiers dans le dossier partagé.
+
+- **Le dossier réservé** : `projets-partages`, à la **racine du Dossier des documents** de ce poste (constante `PROJECT_FILES_DIR`). Il est créé au premier dépôt, jamais un lien ni un fichier, jamais suivi s'il en est un. Il ne suit pas un changement de Dossier des documents (les fichiers restent dans l'ancien). `documents/folder.ts` le reconnaît, avec `modeles` et tout nom de dossier racine de forme identifiant (un document d'un autre poste).
+- **Le nom de fichier du dépôt** : `AAAAMMJJ-<nom portable, 40 signes au plus>-<8 premiers signes du code de contrôle>.posprojet`. Deux enregistrements du même contenu le même jour portent le même nom : le second n'écrit rien (« déjà enregistré tel quel » après relecture entière et recoupement du corps) ; un fichier de même nom de contenu différent n'est jamais remplacé.
+- **Lire pour lister** : la liste ne lit que **les 64 premiers Kio + 1** de chaque fichier (l'en-tête), jamais le corps ; elle ne suit aucun lien, ouvre en lecture non bloquante (un tube nommé ne gèle rien), n'examine que les noms portables de suffixe `.posprojet` (casse indifférente) et ignore les temporaires `.project-os-tmp` et les programmes. Bornes : 5 000 entrées examinées, 200 fichiers lus (les plus récents), 8 s au total.
+- **L'état d'une entrée** (taille et en-tête seuls) : `ok` quand la taille du fichier vaut `longueur de l'en-tête + 1 + body.bytes` ; `incomplete` (copie en cours ou coupée, un octet de moins ou de plus compris) ; `too-big` au-delà de `fileBytes` ; `not-project-file` ; `too-new` (`formatVersion` plus grand) ; `unreadable` (droits). Les décomptes, l'auteur et le nom du projet de la liste viennent de l'en-tête, **non couvert par le code de contrôle** : indications recoupées à l'aperçu.
+- **Le mode du fichier déposé** : 0640 (propriétaire en écriture, groupe en lecture), posé explicitement sur le descripteur avant publication hors Windows ; il dépend du système, de l'umask du poste, des ACL et du groupe de l'autre personne. `build` garde 0600.
+- **La compatibilité par la liste des versions** : `schema.migrations` de l'en-tête est comparée à celles de ce poste **sans lire le corps** (`same`, `file-newer`, `here-newer`, `both`, fonction `migrationSides`, la même règle que l'ouverture). Deux logiciels aux versions égales mais aux colonnes différentes sont dits `same` par la liste et refusés à l'ouverture sans nommer de côté. Un fichier d'avant une migration ne s'applique pas après : il se refait.
+
 ## Exemple minimal (forme)
 
 ```

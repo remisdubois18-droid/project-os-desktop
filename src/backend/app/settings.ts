@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { writePrivateFileDurable } from '../util/files';
 import { join } from 'node:path';
 import { z } from 'zod';
+import { NAME_HISTORY_MAX } from '../../core/domain/session-name';
 
 const SettingsSchema = z.object({
   version: z.literal(1),
@@ -20,10 +21,24 @@ const SettingsSchema = z.object({
   reminderDays: z.record(z.string(), z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).catch({}),
   /** « Dossier des documents » (P4B) : réglage de ce poste, clé = identifiant d'espace, jamais synchronisé ni sauvegardé ; absent = dans l'espace. */
   documentsFolders: z.record(z.string(), z.string()).default({}),
+  /**
+   * Nom de session confirmé au premier geste de partage, puis modifiable une seule fois (F2, UC-37) : réglage de ce poste, jamais
+   * synchronisé. `null` = non confirmé (le nom se change librement). `.catch` : une valeur illisible ne fait perdre ni le profil ni
+   * les espaces récents ni les dossiers des documents. Le verrou protège la traçabilité, pas la sécurité (le fichier est modifiable à la main).
+   */
+  profileNameLock: z
+    .object({ confirmedAt: z.string(), changesUsed: z.union([z.literal(0), z.literal(1)]) })
+    .nullable()
+    .catch(null),
+  /** Noms adoptés depuis la confirmation (le plus ancien en premier), dix au plus ; illisible : vide. */
+  nameHistory: z
+    .array(z.object({ name: z.string(), at: z.string() }))
+    .catch([])
+    .transform((h) => h.slice(-NAME_HISTORY_MAX)),
 });
 export type AppSettings = z.infer<typeof SettingsSchema>;
 
-const DEFAULTS: AppSettings = { version: 1, profile: null, recent: [], lastWorkspace: null, desktopReminders: true, reminderFrequency: 'launch', reminderDays: {}, documentsFolders: {} };
+const DEFAULTS: AppSettings = { version: 1, profile: null, recent: [], lastWorkspace: null, desktopReminders: true, reminderFrequency: 'launch', reminderDays: {}, documentsFolders: {}, profileNameLock: null, nameHistory: [] };
 export const MAX_RECENT = 10;
 
 export class AppSettingsStore {

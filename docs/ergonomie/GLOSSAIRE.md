@@ -62,3 +62,22 @@ par le chantier de cet écran ; « poste » reste le mot de l'ordinateur (tablea
 | disposition (du menu) | réglages d'affichage | menu, aide | validé (provisoire) |
 | Connecté localement | Vous êtes | pied du menu | validé (provisoire) |
 
+
+## Mots du partage de projet (F2-DEPOT-DOSSIER, rubrique « Partage de projets »)
+
+Mots que l'écran « Partage de projets » emploie. Statut **proposé** : le propriétaire ne les a pas relus ; aucun n'est appliqué par
+un contrôle (`tests/unit-web/a1-glossaire.test.ts` ne lit que les mots « validés »). Mots que le propriétaire doit relire :
+« Partage de projets », « dossier partagé », « Enregistrer un projet dans le dossier partagé », « Ouvrir un projet du dossier
+partagé », « fichier du projet », « Mon nom », « Garder ce nom », « Changer mon nom (une seule fois) », « retrouvé dans le dossier
+partagé », « seulement sur un autre poste », « enregistré avec une autre version de Project OS », « Déjà sur ce poste ».
+
+| Mot ou tournure | Remplacement | Où F2 l'applique | Statut |
+|---|---|---|---|
+| paquet, archive de projet | fichier du projet | écran, guide, messages de refus | proposé |
+| dossier d'échange, boîte de dépôt | dossier partagé | écran, guide | proposé |
+| déposer, dépôt (geste 1) | Enregistrer un projet dans le dossier partagé | bouton et titre du bloc | proposé |
+| importer, appliquer un fichier (geste 2) | Ouvrir un projet du dossier partagé, puis Créer le projet sur ce poste | titre du bloc, bouton | proposé |
+| fabriqué (un fichier) | enregistré | écran, phrases de refus | proposé |
+| profil, identité, session | Mon nom | bloc « Mon nom » | proposé |
+| verrou du nom | « une seule fois » | fenêtre du nom, bloc « Mon nom » | proposé |
+| doublon, hash, empreinte du fichier | code de contrôle | écran, guide | proposé |

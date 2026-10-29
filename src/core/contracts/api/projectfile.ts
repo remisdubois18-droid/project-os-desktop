@@ -5,10 +5,11 @@
  *
  * - `projectfile.build` : fabrique le fichier d'un projet (en clair, jamais d'écrasement) ; ne modifie rien dans l'espace ;
  * - ni les documents, ni les pièces, ni les enregistrements ne voyagent : ils sont inventoriés et signalés ;
+ * - `projectfile.list` et `projectfile.deposit` (F2) : lire les en-têtes du dossier partagé et y déposer le fichier d'un projet ;
  * - un espace d'équipe ne fabrique ni n'applique : il partage ses projets par les droits et le point de synchronisation.
  */
 import { z } from 'zod';
-import type { FileLocation, FilePresence, HistoryRelation, ProjectFileReason } from '../project-file';
+import type { FileLocation, FilePresence, HistoryRelation, ListEntryStatus, ListFolderState, MigrationCompat, ProjectFileReason } from '../project-file';
 import { idSchema, type ModuleApi } from './common';
 
 const filePath = z.string().min(1).max(4096);
@@ -76,7 +77,8 @@ export interface ProjectFileInspection {
   authors: ProjectFileAuthor[];
   /** Phrases neutres sur des auteurs de même nom ou de même identifiant que le receveur. */
   homonyms: string[];
-  method: { key: string; version: string; status: 'present' | 'to-add' };
+  /** `name` : nom français de la méthode, lu dans la définition jointe (texte du fichier, nettoyé pour l'affichage). */
+  method: { key: string; version: string; status: 'present' | 'to-add'; name: string };
   files: ProjectFileInspectedFile[];
   documentsFolderSet: boolean;
   deletedItems: number;
@@ -111,6 +113,66 @@ export interface ProjectFileApplied {
   warnings: string[];
 }
 
+/** Résumé d'une entrée de la liste : tout vient de l'en-tête, **non couvert par le code de contrôle** (indication, recoupée à l'aperçu). Textes nettoyés pour l'affichage. */
+export interface ProjectFileListSummary {
+  projectId: string;
+  name: string;
+  code: string;
+  status: string;
+  /** Date de l'enregistrement du fichier. */
+  createdAt: string;
+  createdBy: { id: string; name: string };
+  workspaceName: string;
+  events: number;
+  /** Décomptes par table de ce qui est repris (éléments, décisions, réunions, documents… : l'écran choisit). */
+  counts: Record<string, number>;
+  /** Code de contrôle annoncé par l'en-tête ; l'aperçu (`inspect`) le relit. */
+  bodySha256: string;
+}
+
+export interface ProjectFileListEntry {
+  /** Chemin dérivé du dossier réservé : jamais construit par l'écran. */
+  path: string;
+  fileName: string;
+  size: number;
+  modifiedAt: string;
+  status: ListEntryStatus;
+  /** Compatibilité des versions d'après l'en-tête seul ; `null` si l'en-tête n'est pas lisible. */
+  compat: MigrationCompat | null;
+  /** Un projet de même identifiant existe déjà dans cet espace. */
+  alreadyHere: boolean;
+  summary: ProjectFileListSummary | null;
+}
+
+export interface ProjectFileList {
+  folder: { state: ListFolderState; path: string | null; message: string | null };
+  entries: ProjectFileListEntry[];
+  /** Entrées examinées mais ignorées : liens, dossiers, tubes, noms non portables, temporaires. */
+  ignored: number;
+  /** Fichiers lisibles au-delà de ceux dont l'en-tête a été lu. */
+  truncatedList: number;
+  /** Le dossier réservé contient trop d'entrées : le parcours s'est arrêté (jamais « injoignable »). */
+  tooManyEntries: boolean;
+}
+
+/** Résultat du dépôt d'un projet dans le dossier partagé. */
+export interface ProjectFileDeposited {
+  /** Nom du fichier écrit ; si `unchanged`, celui du fichier déjà présent. */
+  fileName: string;
+  /** Chemin complet du dossier réservé (dérivé, jamais saisi). */
+  folderPath: string;
+  size: number;
+  bodySha256: string;
+  counts: Record<string, number>;
+  events: number;
+  head: { eventId: string; at: string } | null;
+  /** Avertissements en français : documents et pièces qui ne voyagent pas, trace du dépôt non écrite. */
+  warnings: string[];
+  notCarried: Record<string, number>;
+  /** Vrai : le projet était déjà enregistré tel quel, rien n'a été écrit. */
+  unchanged: boolean;
+}
+
 export const projectfileParams = {
   /**
    * Fabrique le fichier du projet à `filePath` (hors du dossier de l'espace, extension `.posprojet`, jamais d'écrasement).
@@ -128,6 +190,13 @@ export const projectfileParams = {
    * refusé). `expected.bodySha256` est celui d'`inspect` : il n'empêche que la substitution du fichier entre l'aperçu et
    * l'application, pas l'application d'un faux fichier jamais inspecté.
    */
+  /** Lit les en-têtes des fichiers du dossier réservé du dossier partagé : aucune écriture, aucun programme appelé. Refusée en espace d'équipe. */
+  'projectfile.list': z.strictObject({}),
+  /**
+   * Dépose le fichier du projet dans le dossier réservé du dossier partagé (nom lisible, jamais d'écrasement). `plain: true`
+   * est obligatoire, comme pour `build` : l'écran montre avant le clic que le fichier est en clair.
+   */
+  'projectfile.deposit': z.strictObject({ projectId: idSchema, plain: z.boolean().optional() }),
   'projectfile.apply': z.strictObject({ filePath, expected: z.strictObject({ bodySha256: z.string().regex(/^[0-9a-f]{64}$/) }) }),
 };
 
@@ -135,6 +204,8 @@ export interface ProjectFileResults {
   'projectfile.build': ProjectFileBuilt;
   'projectfile.inspect': ProjectFileInspection;
   'projectfile.apply': ProjectFileApplied;
+  'projectfile.list': ProjectFileList;
+  'projectfile.deposit': ProjectFileDeposited;
 }
 
 export type ProjectFileApi = ModuleApi<typeof projectfileParams, ProjectFileResults>;

@@ -13,7 +13,7 @@ import { PROJECT_FILE_LIMITS, PROJECT_FILE_PHRASES, type ProjectFileBody, type P
 import { isPortableSegment, isSafeArchivePath, windowsReservedSegment } from '../../../core/domain/archive-paths';
 import { UUID_PATTERN } from '../../../core/domain/ids';
 import { validateMethodDefinition } from '../../../core/domain/method-validation';
-import { historyRelation, parseProjectFileBody } from '../../../core/domain/project-file';
+import { displayText, historyRelation, migrationSides, parseProjectFileBody } from '../../../core/domain/project-file';
 import { plural } from '../../../core/domain/text';
 import { isLibraryKey, libraryEntry, matchesLibrary } from '../../../core/studio/library';
 import { SqliteDb } from '../../db/sqlite';
@@ -78,16 +78,17 @@ function crossCheck(header: ProjectFileHeader, body: ProjectFileBody): void {
 /* ------------------------------------------------------------------ Compatibilité des versions ------------- */
 
 function checkCompatibility(session: WorkspaceSession, header: ProjectFileHeader, body: ProjectFileBody, schema: Schema, classes: ReadonlyMap<string, TableClass>): void {
-  const mine = new Set(session.db.all<{ id: string }>('SELECT id FROM _migrations').map((m) => m.id));
-  const theirs = new Set(header.schema.migrations);
-  const newerInFile = [...theirs].some((m) => !mine.has(m));
-  const newerHere = [...mine].some((m) => !theirs.has(m));
-  const differs = (text: string): never => {
-    throw new PosError('VALIDATION', text, { reason: 'schema_differs' });
+  const side = migrationSides(
+    session.db.all<{ id: string }>('SELECT id FROM _migrations').map((m) => m.id),
+    header.schema.migrations,
+  );
+  // `details.side` nomme le côté en retard (seules les listes de versions le disent) ; absent quand les colonnes diffèrent à versions égales.
+  const differs = (text: string, withSide?: Exclude<typeof side, 'same'>): never => {
+    throw new PosError('VALIDATION', text, withSide ? { reason: 'schema_differs', side: withSide } : { reason: 'schema_differs' });
   };
-  if (newerInFile && !newerHere) differs('Ce fichier a été fabriqué avec une version plus récente de Project OS que la vôtre : mettez le logiciel à jour ici, puis recommencez. Rien n’a été modifié.');
-  if (newerHere && !newerInFile) differs('Ce fichier a été fabriqué avec une version plus ancienne de Project OS que la vôtre : demandez à son auteur de mettre son logiciel à jour et de refaire le fichier. Rien n’a été modifié.');
-  if (newerHere && newerInFile) differs('Ce fichier et votre logiciel ne sont pas à la même version : mettez le logiciel à jour des deux côtés, puis refaites le fichier. Rien n’a été modifié.');
+  if (side === 'file-newer') differs('Ce fichier a été fabriqué avec une version plus récente de Project OS que la vôtre : mettez le logiciel à jour ici, puis recommencez. Rien n’a été modifié.', side);
+  if (side === 'here-newer') differs('Ce fichier a été fabriqué avec une version plus ancienne de Project OS que la vôtre : demandez à son auteur de mettre son logiciel à jour et de refaire le fichier. Rien n’a été modifié.', side);
+  if (side === 'both') differs('Ce fichier et votre logiciel ne sont pas à la même version : mettez le logiciel à jour des deux côtés, puis refaites le fichier. Rien n’a été modifié.', side);
   const carried = new Set([...classes].filter(([, c]) => c.kind === 'carried').map(([t]) => t));
   const inFile = new Set<string>();
   for (const t of body.tables) {
@@ -392,7 +393,9 @@ async function verifyUnguarded(input: VerifyInput): Promise<Verified> {
   const mine = input.profile;
   const homonyms: string[] = [];
   const sameName = authors.find((a) => a.id !== mine.id && a.name.trim().toLowerCase() === mine.name.trim().toLowerCase());
-  if (sameName) homonyms.push(`Des actions du fichier portent le même nom que le vôtre (« ${mine.name} ») mais ont été faites sous un autre profil. Si c’est vous sur un autre ordinateur, tout va bien ; sinon, changez votre nom pour qu’on vous distingue.`);
+  // Constat neutre : la conduite (« vous pouvez encore changer votre nom une fois », « votre nom ne peut plus être changé ») dépend de l'état
+  // du nom de ce poste et est écrite par l'écran, d'après `profile.nameStatus`.
+  if (sameName) homonyms.push(`Des actions du fichier portent le même nom que le vôtre (« ${displayText(mine.name)} ») mais ont été faites sous un autre profil.`);
   const sameId = authors.find((a) => a.id === mine.id && a.name.trim().toLowerCase() !== mine.name.trim().toLowerCase());
   if (sameId) homonyms.push('Des actions du fichier portent votre profil sous un autre nom : si vous avez changé de nom depuis, tout va bien.');
 
@@ -419,7 +422,7 @@ async function verifyUnguarded(input: VerifyInput): Promise<Verified> {
     notCarried: body.notCarried,
     authors,
     homonyms,
-    method: { key: p.methodKey, version: p.methodVersion, status: method.present ? 'present' : 'to-add' },
+    method: { key: p.methodKey, version: p.methodVersion, status: method.present ? 'present' : 'to-add', name: displayText(String(definition.name ?? '')) },
     files,
     documentsFolderSet: documentsFolder !== null,
     deletedItems,
@@ -430,6 +433,26 @@ async function verifyUnguarded(input: VerifyInput): Promise<Verified> {
   };
   void PROJECT_FILE_LIMITS;
   return { inspection, header, body };
+}
+
+/**
+ * Aperçu prêt à s'afficher : tout texte qui vient du fichier (auteurs, nom du projet, de l'espace d'origine, de la méthode, noms de
+ * pièces, références, texte des homonymes) passe par `displayText` (contrôle et direction d'écriture retirés, coupé, idempotent).
+ * Sur une **copie** : l'aperçu brut reste celui qu'`apply` emploie (les noms d'auteur y sont inscrits tels qu'ils sont dans le fichier).
+ */
+export function inspectionForDisplay(i: ProjectFileInspection): ProjectFileInspection {
+  const text = displayText;
+  return {
+    ...i,
+    createdBy: { id: text(i.createdBy.id), name: text(i.createdBy.name) },
+    origin: { workspaceId: text(i.origin.workspaceId), workspaceName: text(i.origin.workspaceName) },
+    appVersion: text(i.appVersion),
+    project: { ...i.project, name: text(i.project.name), code: text(i.project.code), status: text(i.project.status), methodKey: text(i.project.methodKey), methodVersion: text(i.project.methodVersion) },
+    authors: i.authors.map((a) => ({ ...a, id: text(a.id), name: text(a.name) })),
+    homonyms: i.homonyms.map(text),
+    method: { ...i.method, name: text(i.method.name) },
+    files: i.files.map((f) => ({ ...f, name: text(f.name), itemRef: f.itemRef === null ? null : text(f.itemRef) })),
+  };
 }
 
 export type { ProjectFileReason };
