@@ -20,6 +20,7 @@ import { evaluateMilestone, suggestMilestoneDates } from '../../../core/domain/p
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import { requireRev } from './errors';
+import { isProjectTrashed, PROJECT_TRASHED_PHRASE } from '../../../core/domain/project-trash';
 
 interface PhaseRow {
   project_id: string;
@@ -412,6 +413,7 @@ export class PhaseService {
     return this.s.tx(() => {
       const project = this.s.projects.get(params.id);
       requireRev(project.rev, params.rev);
+      if (isProjectTrashed(project)) throw new PosError('FORBIDDEN', PROJECT_TRASHED_PHRASE);
       if (project.status !== 'active') throw new PosError('CONFLICT', 'Seul un projet actif peut être clôturé.');
       this.s.authorizeServiceWrite('decide', 'projects.close', { projectId: project.id });
       const def = this.s.projects.methodOf(project);
@@ -439,6 +441,7 @@ export class PhaseService {
     return this.s.tx(() => {
       const project = this.s.projects.get(id);
       requireRev(project.rev, rev);
+      if (isProjectTrashed(project)) throw new PosError('FORBIDDEN', PROJECT_TRASHED_PHRASE);
       if (project.status !== from) throw new PosError('CONFLICT', `Opération impossible : le projet est « ${project.status} ».`);
       this.s.authorizeServiceWrite('status', STATUS_METHODS[action], { projectId: id });
       this.s.db.run('UPDATE projects SET status = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?', to, this.s.now(), this.s.actor.name, id);

@@ -30,8 +30,10 @@ export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi &
   const projectsList = (p: ApiParsedParams<'projects.list'>): ProjectSummary[] => {
     const session = s();
     const rows = session.projects.list(p ?? {});
-    if (!copies) return rows;
-    const present = new Set(rows.map((r) => r.id));
+    // Aucune copie quand on ne demande que les projets supprimés (A5) : une copie n'est jamais « supprimée ».
+    if (!copies || p?.deleted === 'only') return rows;
+    // `present` couvre tous les projets réels, supprimés compris : une copie du même identifiant n'est jamais servie pour un projet supprimé.
+    const present = new Set(session.db.all<{ id: string }>('SELECT id FROM projects').map((r) => r.id));
     const extras = copies
       .projectCopies(session)
       .filter((d) => !present.has(d.projectId))
@@ -222,6 +224,8 @@ export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi &
     'projects.reopen': (p) => write(() => s().phases.reopen(p)),
     'projects.archive': (p) => write(() => s().phases.archive(p)),
     'projects.unarchive': (p) => write(() => s().phases.unarchive(p)),
+    'projects.delete': (p) => write(() => s().projects.trash(p)),
+    'projects.restore': (p) => write(() => s().projects.untrash(p)),
     'baselines.list': (p) => s().baselines.list(p.projectId),
     'baselines.capture': (p) => {
       // F5 de `COLLAB_CONFLITS` : l'instantané est porté à tous les postes tel que cet espace le voit ; un poste qui ne

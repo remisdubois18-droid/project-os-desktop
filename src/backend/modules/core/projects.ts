@@ -11,6 +11,7 @@ import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import { notFound, requireRev } from './errors';
 import { emptyDefinition } from './methods';
+import { isProjectTrashed, projectWriteRefusal } from '../../../core/domain/project-trash';
 
 interface ProjectRow {
   id: string;
@@ -27,6 +28,7 @@ interface ProjectRow {
   updated_by: string;
   rev: number;
   current_phase: string | null;
+  deleted_at?: string | null;
 }
 
 export function toProject(r: ProjectRow): Project {
@@ -45,6 +47,8 @@ export function toProject(r: ProjectRow): Project {
     updatedAt: r.updated_at,
     updatedBy: r.updated_by,
     rev: Number(r.rev),
+    // Présent seulement quand il est posé (absent = pas supprimé) : ni les copies ni un projet entier comparé ne changent.
+    ...(r.deleted_at ? { deletedAt: r.deleted_at } : {}),
   };
 }
 
@@ -182,14 +186,49 @@ export class ProjectService {
     return this.s.methods.definition(project.methodKey, project.methodVersion);
   }
 
-  /** Refuse l'écriture dans un projet clôturé ou archivé. */
+  /** Refuse l'écriture dans un projet supprimé, clôturé ou archivé (règle unique : `project-trash`). */
   assertWritable(project: Project): void {
-    if (project.status !== 'active') {
-      throw new PosError('FORBIDDEN', 'Ce projet est clôturé ou archivé : il est consultable mais plus modifiable.');
-    }
+    const refusal = projectWriteRefusal(project);
+    if (refusal) throw new PosError('FORBIDDEN', refusal);
   }
 
-  list(opts: { status?: ProjectStatus[] } = {}): ProjectSummary[] {
+  /** Supprime un projet (A5) : pose `deleted_at` seulement ; statut et contenu inchangés, aucun effacement. Idempotent à la même révision. */
+  trash(params: { id: string; rev: number }): Project {
+    return this.s.tx(() => {
+      const current = this.get(params.id);
+      requireRev(current.rev, params.rev);
+      if (isProjectTrashed(current)) return current;
+      this.s.authorizeServiceWrite('status', 'projects.delete', { projectId: current.id });
+      const now = this.s.now();
+      this.s.db.run('UPDATE projects SET deleted_at = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?', now, now, this.s.actor.name, current.id);
+      this.s.record({ projectId: current.id, entityKind: 'project', entityId: current.id, action: 'deleted', data: { summary: 'Projet supprimé' } });
+      return this.get(current.id);
+    });
+  }
+
+  /** Restaure un projet supprimé (A5) : retire `deleted_at` ; le statut d'avant est retrouvé tel quel. */
+  untrash(params: { id: string; rev: number }): Project {
+    return this.s.tx(() => {
+      const current = this.get(params.id);
+      requireRev(current.rev, params.rev);
+      if (!isProjectTrashed(current)) return current;
+      this.s.authorizeServiceWrite('status', 'projects.restore', { projectId: current.id });
+      this.s.db.run('UPDATE projects SET deleted_at = NULL, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?', this.s.now(), this.s.actor.name, current.id);
+      this.s.record({ projectId: current.id, entityKind: 'project', entityId: current.id, action: 'restored', data: { summary: 'Projet restauré' } });
+      return this.get(current.id);
+    });
+  }
+
+  /** Code déjà pris : la phrase dit si le détenteur est supprimé (il garde son code). */
+  private codeTaken(code: string, exceptId?: string): string | null {
+    const row = this.s.db.get<{ deleted_at: string | null }>(`SELECT deleted_at FROM projects WHERE code = ? AND id <> ?`, code, exceptId ?? '');
+    if (!row) return null;
+    return row.deleted_at
+      ? `Le code projet « ${code} » est déjà utilisé par un projet supprimé : restaurez-le ou choisissez un autre code.`
+      : `Le code projet « ${code} » est déjà utilisé.`;
+  }
+
+  list(opts: { status?: ProjectStatus[]; deleted?: 'only' | 'include' } = {}): ProjectSummary[] {
     const rows = this.s.db.all<ProjectRow & { method_name: string }>(
       `SELECT p.*, m.name AS method_name FROM projects p
        JOIN method_versions m ON m.method_key = p.method_key AND m.version = p.method_version
@@ -200,6 +239,7 @@ export class ProjectService {
     );
     return rows
       .filter((r) => !opts.status || opts.status.includes(r.status))
+      .filter((r) => (opts.deleted === 'include' ? true : opts.deleted === 'only' ? !!r.deleted_at : !r.deleted_at))
       .map((r) => {
         const project = toProject(r);
         const def = this.methodOf(project);
@@ -235,9 +275,8 @@ export class ProjectService {
       issues.push(...missingRequired(method.definition.projectFields, values));
       if (issues.length) throw new PosError('VALIDATION', 'Certaines informations du projet sont invalides.', issues);
       const code = params.code?.trim() || null;
-      if (code && this.s.db.get('SELECT 1 FROM projects WHERE code = ?', code)) {
-        throw new PosError('CONFLICT', `Le code projet « ${code} » est déjà utilisé.`);
-      }
+      const taken = code ? this.codeTaken(code) : null;
+      if (taken) throw new PosError('CONFLICT', taken);
       this.s.authorizeServiceWrite('create', 'projects.create', { projectId: null, subject: { title: params.name.trim(), state: null, fields: values } });
       const id = this.s.newEntityId();
       const now = this.s.now();
@@ -294,9 +333,8 @@ export class ProjectService {
         code: params.code === undefined ? current.code : params.code?.trim() || null,
         description: params.description?.trim() ?? current.description,
       };
-      if (next.code && next.code !== current.code && this.s.db.get('SELECT 1 FROM projects WHERE code = ? AND id <> ?', next.code, current.id)) {
-        throw new PosError('CONFLICT', `Le code projet « ${next.code} » est déjà utilisé.`);
-      }
+      const taken = next.code && next.code !== current.code ? this.codeTaken(next.code, current.id) : null;
+      if (taken) throw new PosError('CONFLICT', taken);
       const changes = [
         ...diffRecords(
           { name: current.name, code: current.code, description: current.description },
