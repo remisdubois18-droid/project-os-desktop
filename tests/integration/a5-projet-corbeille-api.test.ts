@@ -277,6 +277,26 @@ describe('restaurer un élément (Demande 7)', () => {
   });
 });
 
+describe('relevé des documents modifiés hors de l’application (c)', () => {
+  // Écriture sans garde « supprimé » dans un fichier non attribué (`documents/service.ts:2651`, `syncOne` : statut seul) :
+  // constatée **rouge** (version 2 créée dans le projet supprimé), rangée en `it.fails` — « Demandes » 15. Elle redevient rouge
+  // (le test échoue) dès que la garde arrive : retirer alors `.fails`.
+  it.fails('Demandes 15 : syncExternal ne crée aucune version dans un projet supprimé', async () => {
+    const { p } = await seed();
+    const file = join(env.root, 'note.txt');
+    writeFileSync(file, 'premier texte');
+    const doc = await app.call('documents.importFile', { projectId: p.id, typeKey: 'document', sourcePath: file, title: 'Note' });
+    const documentId = doc.item.id;
+    const working = (await app.call('documents.pathToOpen', { documentId })).path;
+    await app.call('projects.delete', { id: p.id, rev: p.rev });
+    writeFileSync(working, 'texte modifié hors de l’application, assez long pour changer la taille et l’empreinte');
+    const before = fingerprint(app);
+    const changed = await app.call('documents.syncExternal', { documentId }).catch((e: unknown) => e);
+    expect(Array.isArray(changed) ? changed : [], 'aucun relevé').toEqual([]);
+    expect(fingerprint(app)).toEqual(before);
+  });
+});
+
 describe('code de projet (d)', () => {
   it('le code d’un projet supprimé reste pris, et la phrase le dit', async () => {
     const { p } = await seed('Alpha', 'AL');
