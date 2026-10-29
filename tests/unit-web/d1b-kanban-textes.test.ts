@@ -57,7 +57,7 @@ describe('D1B : textes du tableau', () => {
 
   it('aucune phrase du module ne contient un mot interne, un « (s) » ou une forme d’identifiant', () => {
     const texts = allTexts();
-    expect(texts.length).toBeGreaterThan(60);
+    expect(texts.length).toBeGreaterThan(40); // K-LIBRE : le module a perdu les phrases de Masquer, Regrouper et du mode fixe (49 phrases restent balayées)
     for (const text of texts) {
       expect(internalWord.test(text), text).toBe(false);
       expect(UUID_SHAPE.test(text), text).toBe(false);
@@ -68,40 +68,23 @@ describe('D1B : textes du tableau', () => {
     for (const text of allTexts()) expect(text.trim().length, text).toBeGreaterThan(0);
   });
 
-  describe('mode fixe', () => {
-    it('ligne du mode et « Pourquoi ? »', () => {
-      expect(T.modeFixedLine('Méthode simple')).toBe('Ces colonnes sont les étapes de votre méthode (« Méthode simple »).');
+  describe('ligne du tableau (K-LIBRE : un seul texte, plus de mode fixe)', () => {
+    it('ligne et « Pourquoi ? » : le tableau range, il ne change ni l’étape ni l’avancement', () => {
+      expect(T.MODE_LINE).toBe('Vos colonnes : à votre idée.');
       expect(T.WHY_BUTTON).toBe('Pourquoi ?');
-      expect(T.MODE_FIXED_WHY).toContain('Pour ce projet seulement');
-      expect(T.MODE_FIXED_WHY).toContain('cela ne change ni la méthode ni ses règles');
-      expect(T.MODE_FIXED_WHY).toContain('il faut une nouvelle version de la méthode (menu Méthodes)');
+      expect(T.MODE_STEPS_WHY).toContain('Le tableau est un outil de rangement : déplacer une carte ne change ni son étape, ni l’avancement du projet, ni le tableau de bord, ni les rappels.');
+      expect(T.MODE_STEPS_WHY).toContain('ouvrez-la et utilisez le volet « Statut »');
     });
-    it('nom affiché suivi de « (étape « X » de la méthode) » seulement si la colonne est renommée', () => {
-      expect(T.shownName({ label: 'Je m’en occupe', methodLabel: 'En cours', renamed: true })).toBe('« Je m’en occupe » (étape « En cours » de la méthode)');
-      expect(T.shownName({ label: 'En cours', methodLabel: 'En cours', renamed: false })).toBe('« En cours »');
-    });
-    it('masquage, colonne de départ, regroupement et retour', () => {
-      expect(T.hideAsk('Annulée', 4)).toBe('Masquer la colonne « Annulée » ? Ses 4 cartes restent dans le projet (liste, calendrier…) ; elles ne s’affichent plus sur ce tableau tant que la colonne est masquée.');
-      expect(T.hideAsk('Annulée', 1)).toContain('Sa carte reste dans le projet');
-      expect(T.hiddenLine(2, 5)).toBe('2 colonnes masquées (5 cartes)');
-      expect(T.hiddenLine(1, 1)).toBe('1 colonne masquée (1 carte)');
-      expect(T.HIDDEN_SHOW).toBe('Afficher');
-      expect(T.startColumnCannotHide('À faire')).toBe('La colonne « À faire » reçoit les cartes nouvelles : elle ne peut pas être masquée.');
-      expect(T.mergeAsk('Annulée', 'Terminée')).toBe(
-        'Regrouper « Annulée » avec « Terminée » : les cartes des deux étapes s’affichent dans une seule colonne. Une carte déposée là prend l’étape « Terminée » si la méthode le permet ; chaque carte garde son étape visible.',
-      );
-      expect(T.resetAsk()).toBe('Revenir aux colonnes de la méthode : les noms, l’ordre, les colonnes masquées et regroupées de ce tableau reprendront ceux de la méthode. Aucune carte n’est modifiée.');
-      expect(T.COLUMNS_RESET).toBe('Revenir aux colonnes de la méthode');
-    });
-    it('mélangé et lecture limitée', () => {
+    it('étape en texte, position de colonne, mélangé et repli en lecture seule', () => {
+      expect(T.stepNote('En cours')).toBe('Étape « En cours »');
+      expect(T.columnPosition(2, 5)).toBe('2 sur 5');
       expect(T.MODE_MIXED).toBe('Ce tableau mélange des cartes avec et sans étapes : il ne peut pas s’afficher. Corrigez la méthode (menu Méthodes).');
-      expect(T.LIMITED_FIXED).toBe('Vous voyez ici les colonnes de la méthode ; les réglages de ce tableau ne vous sont pas montrés.');
+      expect(T.LIMITED_STEPS).toBe('Vous voyez ici les cartes rangées selon leurs étapes, en lecture seule : l’organisation en colonnes du chef de projet ne vous est pas montrée.');
     });
   });
 
-  describe('mode libre', () => {
-    it('ligne du mode et « Pourquoi ? »', () => {
-      expect(T.MODE_FREE_LINE).toBe('Tableau libre : vos colonnes, à votre idée.');
+  describe('tableau sans étapes et colonnes', () => {
+    it('ligne et « Pourquoi ? » : la phrase de D1B', () => {
       expect(T.modeFreeWhy('Tableau libre')).toBe(
         'Votre méthode (« Tableau libre ») ne fixe pas d’étapes pour ces cartes : vous créez, nommez, déplacez et retirez les colonnes comme vous voulez. Placer une carte dans une colonne ne change aucune étape de la méthode, et ne la marque ni « terminée » ni « en retard » dans le tableau de bord et les rappels.',
       );
@@ -109,6 +92,7 @@ describe('D1B : textes du tableau', () => {
     it('tableau vide, départ rapide, ajout', () => {
       expect(T.FREE_EMPTY).toBe('Ce tableau n’a pas encore de colonnes.');
       expect(T.FREE_START).toBe('Commencer avec À faire, En cours, Fait');
+      expect(T.FREE_START_STEPS).toBe('Commencer avec les étapes de la méthode');
       expect([...T.FREE_START_COLUMNS]).toEqual(['À faire', 'En cours', 'Fait']);
       expect(T.ADD_COLUMN).toBe('Ajouter une colonne');
       expect(T.PROVISIONAL_COLUMN_LABEL).toBe('Cartes');
@@ -120,6 +104,7 @@ describe('D1B : textes du tableau', () => {
       expect(T.FIRST_COLUMN_CANNOT_REMOVE).toBe('La première colonne reçoit les cartes nouvelles : placez d’abord une autre colonne en première position.');
       expect(T.removeStale('Idées')).toBe('La colonne « Idées » a changé depuis que vous l’avez affichée : rouvrez la fenêtre et recommencez.');
       expect(T.removeTooMany('Idées')).toBe('La colonne « Idées » contient plus de 500 cartes : déplacez-en d’abord une partie.');
+      expect(T.REMOVE_FINAL).toBe('Le retrait est définitif : le nom de la colonne et sa limite de cartes sont perdus.');
     });
     it('ordre impossible et lecture limitée', () => {
       expect(T.ORDER_IMPOSSIBLE).toBe('Cette colonne a été déplacée trop de fois à cet endroit : placez-la ailleurs.');
