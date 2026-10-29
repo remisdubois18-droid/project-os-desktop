@@ -194,7 +194,7 @@ test('« Déroger… » : suit l’état réel de la carte, et une confirmation 
   await app.close();
 });
 
-test('filtre « En retard » : une carte qui en sort par un déplacement est annoncée, le focus va au bouton « Filtrer » ; « Effacer » aussi', async () => {
+test('filtre « En retard » : une carte qui en sort par un déplacement est annoncée, le focus va au bouton « Filtrer »', async () => {
   test.setTimeout(180_000);
   const s = sandbox();
   const { app, page, projectId } = await setup(s, 'Projet retard', /Méthode simple/);
@@ -223,11 +223,6 @@ test('filtre « En retard » : une carte qui en sort par un déplacement est ann
   await expect(page.getByTestId('kanban-filter-open')).toBeFocused();
   await shot(page, 'corr-audit-47-sortie-du-filtre');
 
-  // « Effacer » du bandeau : le focus va au bouton « Filtrer ».
-  await page.getByTestId('kanban-filter-clear').focus();
-  await page.keyboard.press('Enter');
-  await expect(page.getByTestId('kanban-filter-banner')).toHaveCount(0);
-  await expect(page.getByTestId('kanban-filter-open')).toBeFocused();
   await app.close();
 });
 

@@ -82,6 +82,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   // Carte dont le passage vient d'être refusé par une condition dérogeable : elle porte un bouton « Déroger… ».
   const [refused, setRefused] = useState<{ item: Item; to: string; target: string; rank: string | null; announce: string | null } | null>(null);
   const boardRef = useRef<HTMLDivElement>(null);
+  const wrapRef = useRef<HTMLDivElement>(null);
   const pendingFocus = useRef<{ id: string; until: number } | null>(null);
   // Une touche est ignorée tant que l'écriture de la précédente n'est pas revenue dans la liste (sinon elle partirait de l'ancien ordre).
   const keyLock = useRef<{ items: Item[]; until: number } | null>(null);
@@ -225,8 +226,14 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
         ...(rank ? { rank } : {}),
       });
       toast.success(`${item.ref} → ${target}`);
-      say(announce, limitNote(columns.find((c) => c.key === to), item.id));
-      if (byKeyboard.current) pendingFocus.current = { id: item.id, until: Date.now() + 2500 };
+      // Le déplacement peut faire sortir la carte du filtre (« En retard » : une carte terminée n'est plus en retard) : l'annonce
+      // le dit au lieu d'une position dans la colonne d'arrivée, et le focus va au bouton « Filtrer » (la carte n'est plus là).
+      const stays = !filtering || matchesFilter(item, filter, { ...filterEnv, late: overdueIds(def, ctx.items.map((i) => (i.id === item.id ? { ...i, state: to } : i))) });
+      say(stays ? announce : leftTheFilter(item.ref), limitNote(columns.find((c) => c.key === to), item.id));
+      if (!stays) {
+        pendingFocus.current = null;
+        if (byKeyboard.current) wrapRef.current?.querySelector<HTMLElement>('.kanban-filter-open')?.focus();
+      } else if (byKeyboard.current) pendingFocus.current = { id: item.id, until: Date.now() + 2500 };
       setReason(null);
       setRefused(null);
       return true;
@@ -363,7 +370,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   };
 
   return (
-    <div className="kanban-wrap">
+    <div className="kanban-wrap" ref={wrapRef}>
       <KanbanModeNote mode={info.mode} methodName={ctx.method.definition.name} limited={board.limited} hidden={hidden} canArrange={arrangeable} onOpenColumns={() => setPanelOpen(true)} />
       <KanbanFilterBar filter={filter} onChange={setFilter} labels={labels.limited ? null : (labels.state?.labels ?? null)} people={peopleIn(items, filterEnv.personOf)} hidden={hiddenCards} />
       {labels.limited && (
