@@ -324,7 +324,15 @@ export interface GenerationReport {
    * Reprise des valeurs d'un autre document (B3, additif) : référence et version du document d'origine, clé et libellé de
    * chaque valeur reprise. Jamais le texte d'une valeur. Absent quand rien n'est repris.
    */
-  carryOver?: { fromRef: string; fromVersion: number; values: { key: string; label: string; kind: 'field' | 'slot' }[] };
+  carryOver?: {
+    /** Cas 1 et 2 : référence du document d'origine. Absente pour le cas 3 (aucune référence d'un autre projet). */
+    fromRef?: string;
+    /** Cas 3 (B4, additif) : `other_project` ; `source` = deux identifiants opaques (document, projet), jamais un nom. */
+    kind?: 'other_project';
+    fromVersion: number;
+    values: { key: string; label: string; kind: 'field' | 'slot' }[];
+    source?: { projectId: string; documentId: string };
+  };
 }
 
 export interface DocumentVersion {

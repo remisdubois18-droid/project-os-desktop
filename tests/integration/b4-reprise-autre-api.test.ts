@@ -273,3 +273,153 @@ describe('B4 mode équipe — comptes limités, aucune fuite', () => {
     expect(await outcome(plan(closedDoc))).toMatchObject({ ok: false, code: 'FORBIDDEN' });
   });
 });
+
+/* ------------------------------------------------------------------ Étape 3 : générer avec reprise */
+
+const carry = (fromDocumentId: string, fields: string[], extra: Record<string, unknown> = {}) => ({ fromDocumentId, fields, ...extra });
+const generateFrom = (carryOver: unknown, fields: Record<string, unknown>, title = 'Plan de projet 2026') =>
+  app.call('documents.generate', { projectId: m.targetId, templateId: m.templateId, title, fields, carryOver } as never);
+const SOURCE_FIELDS = { auteur: 'Alice', resume: SENTINELS.resume, echeance: '2026-01-31' };
+const eventsOf = async (entityId: string) => (await app.call('history.list', { entityId })).map((e) => ({ summary: String((e.data as { summary?: string }).summary ?? '') }));
+
+/** Ce que le service ne doit pas toucher de l'autre projet : révisions, historique, versions, fichiers. */
+function sourceSide(): string {
+  const s = app.requireSession();
+  return JSON.stringify({
+    item: s.db.all('SELECT id, rev, updated_at FROM items WHERE project_id IN (?, ?)', m.closedId, m.archivedId),
+    project: s.db.all('SELECT id, rev FROM projects WHERE id IN (?, ?)', m.closedId, m.archivedId),
+    events: s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM events WHERE project_id IN (?, ?)', m.closedId, m.archivedId),
+    versions: s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM document_versions WHERE project_id IN (?, ?)', m.closedId, m.archivedId),
+  });
+}
+
+describe('B4 génération avec reprise (mode individuel)', () => {
+  it('crée le nouveau document avec les champs repris ; l’autre projet n’est jamais écrit', async () => {
+    const before = sourceSide();
+    const g = await generateFrom(carry(closedDoc, ['auteur', 'resume', 'echeance']), SOURCE_FIELDS);
+    const item = await app.call('items.get', { id: g.document.item.id });
+    expect(item.projectId).toBe(m.targetId);
+    expect(item.fields).toMatchObject({ auteur: 'Alice', resume: SENTINELS.resume, echeance: '2026-01-31' });
+    expect(sourceSide()).toBe(before);
+  });
+
+  it('trace : genre, version, libellés cibles, identifiants lus par le serveur ; aucune référence, titre, nom ni valeur', async () => {
+    const g = await generateFrom(carry(closedDoc, ['auteur', 'resume']), SOURCE_FIELDS);
+    const sourceItem = await app.call('items.get', { id: closedDoc });
+    expect(g.report.carryOver).toEqual({
+      kind: 'other_project',
+      fromVersion: 1,
+      values: [{ key: 'auteur', label: 'Auteur', kind: 'field' }, { key: 'resume', label: 'Résumé', kind: 'field' }],
+      source: { projectId: m.closedId, documentId: closedDoc },
+    });
+    expect(g.report.notices).toContain('2 valeurs reprises d’un document d’un autre projet de la même méthode (version 1) : Auteur, Résumé.');
+    const summary = (await eventsOf(g.document.item.id)).map((e) => e.summary).join('\n');
+    expect(summary).toContain(' — 2 valeurs reprises d’un document d’un autre projet de la même méthode (version 1)');
+    const everything = JSON.stringify([g.report, summary]);
+    for (const leak of [sourceItem.ref + ' ', `"${sourceItem.ref}"`, SENTINELS.docTitle, SENTINELS.closedName, SENTINELS.resume]) expect(everything, leak).not.toContain(leak);
+  });
+
+  it('contrat vérifié par le serveur : clé non carriable, valeur forgée ou obligatoire manquant → refus, rien d’écrit', async () => {
+    const before = footprint();
+    for (const keys of [['service'], ['inconnue'], ['auteur', 'auteur']]) {
+      expect(await outcome(generateFrom(carry(closedDoc, keys), { auteur: 'Alice' })), keys.join()).toMatchObject({ ok: false, code: 'VALIDATION' });
+    }
+    // Valeur déclarée reprise qui diffère de celle de la source.
+    expect(await outcome(generateFrom(carry(closedDoc, ['auteur']), { auteur: 'Texte forgé' }))).toMatchObject({ ok: false, code: 'VALIDATION' });
+    // Emplacements : jamais pour un autre projet.
+    expect(await outcome(generateFrom(carry(closedDoc, ['auteur'], { slots: ['objectif'], fromVersionId: (await plan(closedDoc)).fromVersionId }), { auteur: 'Alice' }))).toMatchObject({ ok: false, code: 'VALIDATION' });
+    // Champ obligatoire absent et non repris : refus par la création de l'élément.
+    expect(await outcome(generateFrom(carry(closedDoc, ['resume']), { resume: SENTINELS.resume }))).toMatchObject({ ok: false });
+    expect(footprint()).toBe(before);
+  });
+
+  it('une valeur modifiée par la personne et non déclarée passe comme une saisie et n’entre pas dans la trace', async () => {
+    const g = await generateFrom(carry(closedDoc, ['auteur']), { auteur: 'Alice', resume: 'Saisie libre' });
+    const item = await app.call('items.get', { id: g.document.item.id });
+    expect(item.fields.resume).toBe('Saisie libre');
+    expect(g.report.carryOver?.values).toEqual([{ key: 'auteur', label: 'Auteur', kind: 'field' }]);
+  });
+
+  it('source forgée à l’origine : inconnue, forme hostile, autre méthode, projet → refus, aucune écriture', async () => {
+    const before = footprint();
+    const refusals = [];
+    for (const id of ['identifiant-inexistant-0001', '../../etc/passwd', m.closedId, 'x'.repeat(65)]) {
+      refusals.push(await outcome(generateFrom(carry(id, ['auteur']), { auteur: 'Alice' })));
+    }
+    for (const r of refusals) expect(r.ok).toBe(false);
+    expect(refusals[0]).toMatchObject({ code: 'NOT_FOUND', message: 'Document d’origine introuvable.' });
+    expect(refusals[2]).toEqual(refusals[0]);
+    expect(await outcome(generateFrom(carry(foreignDoc, ['redacteur']), { auteur: 'A' }))).toMatchObject({ ok: false, code: 'VALIDATION' });
+    expect(footprint()).toBe(before);
+  });
+
+  it('sans reprise : aucun `carryOver` dans le compte rendu, aucune phrase de reprise (caractérisation)', async () => {
+    const g = await app.call('documents.generate', { projectId: m.targetId, templateId: m.templateId, title: 'Sans reprise', fields: { auteur: 'Z' } });
+    expect(g.report.carryOver).toBeUndefined();
+    expect((await eventsOf(g.document.item.id)).map((e) => e.summary).join()).not.toContain('reprise');
+  });
+});
+
+describe('B4 génération avec reprise (mode équipe)', () => {
+  const WS = { kind: 'workspace' } as const;
+  const onTarget = () => ({ kind: 'project', projectId: m.targetId }) as const;
+  const cap = (method: string, scope: AccessPermission['scope'] = WS): AccessPermission => ({ grant: { kind: 'capability', method }, scope });
+  const nature = (n: 'read' | 'write', scope: AccessPermission['scope']): AccessPermission => ({ grant: { kind: 'nature', nature: n }, scope });
+  /** Compte qui lit et écrit le projet cible (génère) et ne lit rien des autres projets. */
+  const generator = (): AccessPermission[] => [
+    cap('documents.generate', onTarget()),
+    cap('documents.reusePlan', onTarget()),
+    cap('projects.get', onTarget()),
+    nature('read', onTarget()),
+    nature('write', onTarget()),
+  ];
+  async function asAccount(name: string, perms: AccessPermission[]) {
+    const acc = await app.call('access.createAccount', { name });
+    const role = await app.call('access.createRole', { name: `Rôle ${name}`, permissions: perms });
+    await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope: WS });
+    await app.call('access.selectAccount', { accountId: acc.id });
+    return acc.id;
+  }
+  const SENTINEL_RE = /SENTINELLE|Plan 2025|Archive 2024/;
+
+  it('opération forgée à l’origine : un compte qui ne lit pas l’autre projet ne peut pas s’en déclarer le repreneur ; refus uniforme, état identique', async () => {
+    await app.call('access.enableTeam', { confirm: true });
+    await asAccount('Générateur', generator());
+    const before = footprint();
+    const attempts = [closedDoc, archivedDoc, 'identifiant-inexistant-0001', '../../x', foreignDoc, m.closedId];
+    const results: Outcome[] = [];
+    for (const id of attempts) results.push(await outcome(generateFrom(carry(id, ['auteur']), { auteur: 'Alice' })));
+    for (const r of results) expect(r).toEqual(results[2]);
+    expect(results[2]).toMatchObject({ ok: false, code: 'NOT_FOUND', message: 'Document d’origine introuvable.' });
+    expect(SENTINEL_RE.test(JSON.stringify(results))).toBe(false);
+    expect(footprint()).toBe(before);
+  });
+
+  it('un compte qui lit le document d’origine peut reprendre ses valeurs (par identifiant), sans lire le projet', async () => {
+    await app.call('access.enableTeam', { confirm: true });
+    await asAccount('Lecteur du document', [...generator(), nature('read', { kind: 'object', objectId: closedDoc })]);
+    const g = await generateFrom(carry(closedDoc, ['auteur']), { auteur: 'Alice' });
+    expect(g.report.carryOver).toMatchObject({ kind: 'other_project', source: { documentId: closedDoc } });
+  });
+
+  it('phrase de reprise : invisible à qui ne lit pas le nouveau document, sans nom ni référence pour qui le lit', async () => {
+    const ownerId = (await app.call('access.enableTeam', { confirm: true })).currentAccount!.id;
+    await asAccount('Lecteur du document', [...generator(), nature('read', { kind: 'object', objectId: closedDoc })]);
+    const g = await generateFrom(carry(closedDoc, ['auteur']), { auteur: 'Alice' });
+    const newId = g.document.item.id;
+    const summaries = (await eventsOf(newId)).map((e) => e.summary).join('\n');
+    expect(summaries).toContain('un document d’un autre projet de la même méthode');
+    expect(SENTINEL_RE.test(JSON.stringify([g.report, summaries, await app.call('documents.get', { documentId: newId })]))).toBe(false);
+    // Un compte qui ne lit pas le nouveau document ne voit pas la phrase.
+    await app.call('access.selectAccount', { accountId: ownerId });
+    await asAccount('Sans lecture du document', [cap('projects.get', onTarget()), cap('documents.reusePlan', onTarget()), nature('read', { kind: 'type', typeKey: 'action', projectId: m.targetId })]);
+    const hist = JSON.stringify(await app.call('history.list', { projectId: m.targetId, limit: 1000 }).catch((e: { code: string }) => e.code));
+    expect(hist).not.toContain('autre projet de la même méthode');
+    expect(hist).not.toContain(newId);
+    const portfolio = JSON.stringify(await app.call('portfolio.overview', { today: '2026-10-29' }).catch((e: { code: string }) => e.code));
+    expect(portfolio).not.toContain('autre projet de la même méthode');
+    const detail = await outcome(app.call('documents.get', { documentId: newId }));
+    expect(detail.ok).toBe(false);
+    expect(SENTINEL_RE.test(JSON.stringify(detail))).toBe(false);
+  });
+});
