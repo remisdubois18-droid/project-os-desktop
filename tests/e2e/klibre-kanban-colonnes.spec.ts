@@ -318,7 +318,7 @@ test('deux tableaux d’un même projet : un menu, un titre à moitié saisi ou 
   await expect(page.locator('.kanban[data-view="tableau_taches"]')).toBeVisible();
   const tasksColumns = await headers(page);
   expect(tasksColumns.length).toBeGreaterThan(1);
-  // Un titre à moitié saisi et une fenêtre « Colonnes » ouverte sur le premier tableau.
+  // Un titre à moitié saisi sur le premier tableau ne passe pas au second (une fenêtre ouverte masque les onglets : elle ne peut pas suivre).
   await page.locator('.kanban-col').first().locator('.kanban-add').click();
   await page.getByLabel('Titre de la carte').fill('Brouillon de tâche');
   await page.getByRole('tab', { name: 'Tableau des actions', exact: true }).click();
