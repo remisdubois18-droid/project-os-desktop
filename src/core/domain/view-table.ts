@@ -8,8 +8,9 @@
 import type { Item, ModuleCell, ModuleColumnValues } from '../contracts/entities';
 import type { MethodDefinition, ViewDef } from '../contracts/method';
 import { displayValue } from './fields';
-import { findType, findWorkflow, stateCategory } from './method-model';
+import { findType, findWorkflow } from './method-model';
 import { isModuleColumn, moduleColumnsFor } from './view-columns';
+import { itemCategory } from './item-done';
 
 /** Options d'affichage d'une vue : recherche, masquage des éléments terminés ou annulés, tri. */
 export interface ViewTableOptions {
@@ -91,7 +92,7 @@ export function viewRows(def: MethodDefinition, view: ViewDef, items: readonly I
     .filter((i) => !q || i.title.toLowerCase().includes(q) || i.ref.toLowerCase().includes(q))
     .filter((i) => {
       if (!options.hideClosed) return true;
-      const c = stateCategory(def, i.typeKey, i.state);
+      const c = itemCategory(def, i);
       return c !== 'done' && c !== 'cancelled';
     });
   const { key, dir } = options.sort;

@@ -8,6 +8,7 @@ import type { MethodDefinition, ObjectTypeDef, StateCategory } from '../contract
 import { findState, findType, findWorkflow, roleDate } from './method-model';
 import { evaluateRules } from './rules';
 import { OPEN_STATE_CATEGORIES } from './dashboard';
+import { isOpenCategory, itemCategory } from './item-done';
 
 export interface CockpitEntry {
   id: string;
@@ -46,8 +47,6 @@ export interface Cockpit {
   /** Objets ouverts qui déclenchent une alerte de contrôle (UC-11), avec les messages. */
   warnings: (CockpitEntry & { messages: string[] })[];
 }
-
-const OPEN: (StateCategory | null)[] = ['todo', 'active', null];
 
 function entry(def: MethodDefinition, item: Item, date: string | null): CockpitEntry {
   const type = findType(def, item.typeKey);
@@ -88,9 +87,9 @@ export function viewCardEntries(
   const matches = items
     .filter((i) => !i.deletedAt && typeKeys.includes(i.typeKey))
     .filter((i) => {
-      const category = findState(findWorkflow(def, i.typeKey), i.state)?.category ?? null;
+      const category = itemCategory(def, i);
       // Sans catégorie (type sans workflow) : élément ouvert, retenu dès qu'un état ouvert l'est (NOUVEAU-C-10).
-      if (!wanted) return OPEN.includes(category);
+      if (!wanted) return isOpenCategory(category);
       return category === null ? wanted.some((c) => OPEN_STATE_CATEGORIES.includes(c)) : wanted.includes(category);
     })
     .map((i) => entry(def, i, roleDate(findType(def, i.typeKey), i.fields, 'due', 'date', 'start')))
@@ -100,8 +99,8 @@ export function viewCardEntries(
 
 export function computeCockpit(def: MethodDefinition, items: Item[], today: string): Cockpit {
   const live = items.filter((i) => !i.deletedAt);
-  const category = (i: Item): StateCategory | null => findState(findWorkflow(def, i.typeKey), i.state)?.category ?? null;
-  const isOpen = (i: Item) => OPEN.includes(category(i));
+  const category = (i: Item): StateCategory | null => itemCategory(def, i);
+  const isOpen = (i: Item) => isOpenCategory(category(i));
   const hasTrait = (i: Item, t: ObjectTypeDef['traits'][number]) => !!findType(def, i.typeKey)?.traits.includes(t);
 
   // Avancement : objets de travail. Les risques et les lignes budgétaires ont leurs propres encarts (modules) :

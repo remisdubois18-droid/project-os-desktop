@@ -309,6 +309,11 @@ export interface Item {
    * Absent ou vide : sans rang (copie partielle, ligne ancienne), rangé après les cartes à rang.
    */
   rank?: string;
+  /**
+   * Instant où la carte a été cochée « Terminé » (D3) : propriété de la carte, pas de la colonne. Absent : non cochée.
+   * Ne compte que pour un type sans étapes (`src/core/domain/item-done.ts`) ; n'augmente ni `rev` ni `updatedAt`.
+   */
+  doneAt?: Timestamp;
   /** Rendu d'une copie partielle (voir `Project.copy`) — jamais une ligne réelle. */
   copy?: true;
 }

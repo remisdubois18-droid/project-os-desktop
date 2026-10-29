@@ -8,9 +8,9 @@
 import type { Item, PhaseState } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { computeCockpit } from '../domain/cockpit';
-import { OPEN_STATE_CATEGORIES } from '../domain/dashboard';
 import { dayNumber } from '../domain/dates';
-import { findState, findType, findWorkflow, roleDate } from '../domain/method-model';
+import { findType, roleDate } from '../domain/method-model';
+import { isItemOpen } from '../domain/item-done';
 
 /** Horizon d'une échéance proche ou d'un jalon, aujourd'hui compris (à ratifier). */
 export const SOON_DAYS = 3;
@@ -81,10 +81,7 @@ export function computeReminders(projects: readonly ReminderProject[], today: st
       placed.add(item.id);
       lines[group].push({ group, projectId: p.id, projectName: p.name, itemId: item.id, ref: item.ref, title: item.title, date, days: gap(date), phaseKey: null });
     };
-    const isOpen = (i: Item) => {
-      const category = findState(findWorkflow(def, i.typeKey), i.state)?.category ?? null;
-      return category === null || OPEN_STATE_CATEGORIES.includes(category);
-    };
+    const isOpen = (i: Item) => isItemOpen(def, i);
     const hasTrait = (i: Item, trait: 'meeting' | 'milestone') => !!findType(def, i.typeKey)?.traits.includes(trait);
     const dateOf = (i: Item, ...roles: ('due' | 'date' | 'start')[]) => roleDate(findType(def, i.typeKey), i.fields, ...roles);
 
