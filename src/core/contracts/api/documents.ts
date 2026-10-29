@@ -324,7 +324,15 @@ export interface GenerationReport {
    * Reprise des valeurs d'un autre document (B3, additif) : référence et version du document d'origine, clé et libellé de
    * chaque valeur reprise. Jamais le texte d'une valeur. Absent quand rien n'est repris.
    */
-  carryOver?: { fromRef: string; fromVersion: number; values: { key: string; label: string; kind: 'field' | 'slot' }[] };
+  carryOver?: {
+    /** Cas 1 et 2 : référence du document d'origine. Absente pour le cas 3 (aucune référence d'un autre projet). */
+    fromRef?: string;
+    /** Cas 3 (B4, additif) : `other_project` ; `source` = deux identifiants opaques (document, projet), jamais un nom. */
+    kind?: 'other_project';
+    fromVersion: number;
+    values: { key: string; label: string; kind: 'field' | 'slot' }[];
+    source?: { projectId: string; documentId: string };
+  };
 }
 
 export interface DocumentVersion {
@@ -460,6 +468,33 @@ export interface ReusePlan {
   slots: ReuseLine[];
   /** Phrases d'ensemble (valeurs du fichier non disponibles, modification non enregistrée…). */
   notes: string[];
+}
+
+/** Un document d'un autre projet que l'on peut reprendre (B4). */
+export interface ReuseSourceDocument {
+  id: string;
+  ref: string;
+  title: string;
+  updatedAt: string;
+}
+
+/** Un autre projet de la même méthode que le compte lit, avec les seuls documents qu'il lit. */
+export interface ReuseSourceProject {
+  id: string;
+  name: string;
+  documents: ReuseSourceDocument[];
+  /** Documents lus non montrés (borne). Ne compte jamais un document illisible. */
+  more: number;
+}
+
+/**
+ * Sources de reprise d'un autre projet (B4). `more` : projets listés non montrés (borne), jamais un projet illisible ;
+ * `partial` : le plafond de décisions a été atteint, la liste est incomplète (sans compte).
+ */
+export interface ReuseSources {
+  projects: ReuseSourceProject[];
+  more: number;
+  partial: boolean;
 }
 
 /** Réglage « Dossier des documents » de ce poste (P4B) : jamais synchronisé ni sauvegardé avec l'espace. */
@@ -917,6 +952,11 @@ export const documentsParams = {
     fromVersionId: idSchema.optional(),
     documentId: idSchema.optional(),
   }),
+  /**
+   * Documents d'autres projets de la même méthode que ce compte peut reprendre (B4, lecture seule, non captée) : `projectId`
+   * est le projet où l'on génère (cible d'accès), rien d'autre. Le serveur filtre selon les droits de lecture du compte.
+   */
+  'documents.reuseSources': z.strictObject({ projectId: idSchema }),
   /** Reporte la valeur lue dans le document vers la donnée de référence (écriture par le noyau, tracée). */
   'documents.applyDivergence': z.strictObject({ documentId: idSchema, versionId: idSchema, key: z.string().min(1).max(300) }),
   /** « Dossier des documents » de ce poste (P4B) : état du réglage et du dossier. */
@@ -996,6 +1036,7 @@ export interface DocumentsResults {
   'documents.setArchived': DocumentDetail;
   'documents.divergences': DivergenceReport;
   'documents.reusePlan': ReusePlan;
+  'documents.reuseSources': ReuseSources;
   'documents.applyDivergence': { divergences: DivergenceReport; issues: Issue[] };
   'documents.getFolder': DocumentsFolderState;
   'documents.setFolder': DocumentsFolderChange;

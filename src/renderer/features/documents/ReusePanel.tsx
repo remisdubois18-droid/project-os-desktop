@@ -4,7 +4,7 @@
  * soit affiché ici. Présentation seulement : le plan est calculé par le serveur (`documents.reusePlan`), l'état (choix,
  * cases cochées) reste à `GenerateDialog.tsx`. Les données du projet ne sont jamais modifiées par la reprise.
  */
-import type { DocumentSummary, ReuseLine, ReusePlan, ReuseState } from '../../../core/contracts/api/documents';
+import type { DocumentSummary, ReuseLine, ReusePlan, ReuseSources, ReuseState } from '../../../core/contracts/api/documents';
 import { REUSE_STATE_LABELS } from '../../../core/documents/reuse';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -13,14 +13,17 @@ import { ErrorBanner, FormField, Spinner } from '../../components/ui';
 import { plural } from '../../components/text';
 import './reuse.css';
 
-export type ReuseMode = 'none' | 'previous' | 'project';
+export type ReuseMode = 'none' | 'previous' | 'project' | 'other_project';
 
 export const REUSE_TITLE = 'Reprendre les valeurs d’un autre document (facultatif)';
 export const REUSE_OPTIONS: Record<ReuseMode, string> = {
   none: 'Ne rien reprendre',
   previous: 'La version précédente de ce document',
   project: 'Un autre document de ce projet',
+  other_project: 'Un document d’un autre projet de la même méthode',
 };
+export const NO_OTHER_SOURCE = 'Aucun autre projet de la même méthode ne contient de document que vous puissiez lire.';
+export const OTHER_PROJECT_FIRST = 'Choisissez d’abord un projet d’origine.';
 export const REUSE_REMINDER =
   'Rien n’est repris sans que vous le voyiez ici. Les données du projet ne sont pas modifiées : pour qu’une valeur devienne la donnée du projet, utilisez « Reporter dans la donnée » dans les écarts du document.';
 
@@ -114,6 +117,10 @@ export function ReusePanel({
   onToggle,
   hiddenCount,
   idPrefix = 'documents-reuse',
+  otherSources,
+  otherLoading = false,
+  fromProjectId = null,
+  onProject,
 }: {
   modes: readonly ReuseMode[];
   mode: ReuseMode;
@@ -129,7 +136,14 @@ export function ReusePanel({
   /** Valeurs reprises placées dans la section repliée « Autres informations » (comptées ici, jamais reprises en silence). */
   hiddenCount: number;
   idPrefix?: string;
+  /** Troisième mode (B4) : documents d'autres projets de la même méthode que le compte lit. */
+  otherSources?: ReuseSources | null;
+  otherLoading?: boolean;
+  fromProjectId?: string | null;
+  onProject?: (id: string | null) => void;
 }) {
+  const otherProjects = otherSources?.projects ?? [];
+  const chosenProject = otherProjects.find((p) => p.id === fromProjectId) ?? null;
   const lines = plan ? [...plan.fields, ...plan.slots] : [];
   return (
     <section className="reuse-panel" data-reuse-panel aria-labelledby={`${idPrefix}-title`}>
@@ -155,12 +169,68 @@ export function ReusePanel({
           </select>
         </FormField>
       )}
+      {mode === 'other_project' && otherLoading && <Spinner />}
+      {mode === 'other_project' && !otherLoading && otherSources && otherProjects.length === 0 && (
+        <p className="small muted" role="status" data-reuse-no-source>
+          {NO_OTHER_SOURCE}
+        </p>
+      )}
+      {mode === 'other_project' && otherProjects.length > 0 && (
+        <>
+          <FormField label="Projet d’origine" htmlFor={`${idPrefix}-project`}>
+            <select id={`${idPrefix}-project`} value={fromProjectId ?? ''} onChange={(e) => onProject?.(e.target.value || null)}>
+              <option value="">— Choisir un projet —</option>
+              {otherProjects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </FormField>
+          <FormField label="Document d’origine" htmlFor={`${idPrefix}-source`}>
+            <select
+              id={`${idPrefix}-source`}
+              value={fromDocumentId ?? ''}
+              disabled={!chosenProject}
+              aria-describedby={chosenProject ? undefined : `${idPrefix}-source-why`}
+              onChange={(e) => onSource(e.target.value || null)}
+            >
+              <option value="">— Choisir un document —</option>
+              {(chosenProject?.documents ?? []).map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.ref} — {d.title}
+                </option>
+              ))}
+            </select>
+          </FormField>
+          {!chosenProject && (
+            <p id={`${idPrefix}-source-why`} className="small muted" data-reuse-source-why>
+              {OTHER_PROJECT_FIRST}
+            </p>
+          )}
+          {(otherSources?.more ?? 0) > 0 && (
+            <p className="small muted" data-reuse-more>
+              {plural(otherSources!.more, 'autre projet n’est pas montré', 'autres projets ne sont pas montrés')}.
+            </p>
+          )}
+          {chosenProject && chosenProject.more > 0 && (
+            <p className="small muted" data-reuse-more-docs>
+              {plural(chosenProject.more, 'autre document n’est pas montré', 'autres documents ne sont pas montrés')}.
+            </p>
+          )}
+        </>
+      )}
+      {mode === 'other_project' && otherSources?.partial && (
+        <p className="small muted" role="status" data-reuse-partial>
+          La liste est peut-être incomplète.
+        </p>
+      )}
       {mode !== 'none' && loading && <Spinner />}
       {mode !== 'none' && error && <ErrorBanner error={error} />}
       {mode !== 'none' && plan && !error && (
         <>
           <p className="reuse-summary" data-reuse-summary role="status">
-            Depuis {plan.fromRef}
+            {plan.mode === 'other_project' ? 'Depuis un document d’un autre projet' : `Depuis ${plan.fromRef}`}
             {plan.fromVersion !== null ? ` (version ${plan.fromVersion})` : ''} : {reuseSummary(lines)}
           </p>
           {hiddenCount > 0 && (
