@@ -86,14 +86,11 @@ describe('P3-1 : capture des opérations', () => {
     const project = await app.call('projects.create', { name: 'Refonte', methodKey: 'exemple.simple_pilotage' });
     expect(r.txs).toHaveLength(1);
     const tx = r.txs[0]!;
-    // K-LIBRE : le crochet du module `boards` crée les 5 colonnes de départ de la « Méthode simple » par `newEntityId()` : leurs
-    // identifiants suivent celui du projet dans la même opération.
-    const startColumnIds = Array.from({ length: 5 }, () => expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-/));
-    expect(tx).toMatchObject({ method: 'projects.create', uncaptured: null, replayed: false, txIndex: 0, createdIds: [project.id, ...startColumnIds] });
+    expect(tx).toMatchObject({ method: 'projects.create', uncaptured: null, replayed: false, txIndex: 0, createdIds: [project.id] });
     expect(tx.params).toEqual({ name: 'Refonte', methodKey: 'exemple.simple_pilotage' });
     expect(tx.operationId).toMatch(/^[0-9a-f]{8}-/);
     expect(tx.actor.name).toBe('Profil a');
-    expect(r.ends).toEqual([expect.objectContaining({ operationId: tx.operationId, method: 'projects.create', ok: true, transactions: 1, createdIds: [project.id, ...startColumnIds] })]);
+    expect(r.ends).toEqual([expect.objectContaining({ operationId: tx.operationId, method: 'projects.create', ok: true, transactions: 1, createdIds: [project.id] })]);
     // Lecture : aucune transaction qui écrit, aucun signal.
     await app.call('projects.get', { id: project.id });
     expect(r.txs).toHaveLength(1);
@@ -481,10 +478,7 @@ describe('P3-1 : rejeu sous le compte auteur, identifiants imposés', () => {
     );
     await b.call('sync.test');
     expect((await b.call('projects.list', {}))[0]!.id).toBe(project.id);
-    expect(rb.txs).toEqual([expect.objectContaining({ operationId: op.operationId, method: 'projects.create', uncaptured: null, replayed: true, createdIds: op.createdIds })]);
-    // K-LIBRE : le projet, puis les 5 colonnes de départ du crochet de `boards`.
-    expect(op.createdIds).toHaveLength(6);
-    expect(op.createdIds[0]).toBe(project.id);
+    expect(rb.txs).toEqual([expect.objectContaining({ operationId: op.operationId, method: 'projects.create', uncaptured: null, replayed: true, createdIds: [project.id] })]);
     expect(rb.txs[0]!.actor.name).toBe('Camille');
   });
 
@@ -522,7 +516,7 @@ describe('P3-1 : rejeu sous le compte auteur, identifiants imposés', () => {
     expect(await syncB.capture.replay({ ...base, createdIds: [] })).toMatchObject({ ok: false, error: { code: 'CONFLICT' } });
     expect(await b.call('projects.list', {})).toHaveLength(0);
     const fewer = await syncB.capture.replay({ ...base, createdIds: [...op.createdIds, '01900000-0000-7000-8000-000000000000'] });
-    expect(fewer).toMatchObject({ ok: false, error: { code: 'CONFLICT', details: { imposed: op.createdIds.length + 1, used: op.createdIds.length, transactions: 1 } } });
+    expect(fewer).toMatchObject({ ok: false, error: { code: 'CONFLICT', details: { imposed: 2, used: 1, transactions: 1 } } });
     // Transaction déjà validée : le projet existe, la divergence est rendue pour être présentée (jamais ignorée).
     expect(await b.call('projects.list', {})).toHaveLength(1);
   });

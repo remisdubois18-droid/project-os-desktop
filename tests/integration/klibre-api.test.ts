@@ -14,7 +14,7 @@ import { PosError } from '../../src/core/contracts/errors';
 import type { AccessPermission } from '../../src/core/contracts/api/access';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { rankFromIndex } from '../../src/core/domain/rank';
-import { boardsMigrations } from '../../src/backend/modules/boards/migrations';
+import { boardsMigrations, startColumnId } from '../../src/backend/modules/boards/migrations';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -74,6 +74,17 @@ describe('K-LIBRE (a) : colonnes de départ à la création d’un projet', () =
     expect(new Set(s.columns.map((c) => c.id)).size).toBe(5);
     expect(s.placements).toEqual([]);
     expect(await boardEvents(app, simple.id)).toEqual([]);
+  });
+
+  it('identifiants calculés (décision A d’ORCH) : ceux de la migration pour la même étape, sans appel à newEntityId', async () => {
+    const { app, simple } = await setup();
+    const s = await get(app, simple.id);
+    const def = await app.call('methods.get', { key: simple.methodKey, version: simple.methodVersion });
+    const flow = def.definition.workflows[0]!;
+    const view = def.definition.views.find((v) => v.key === s.viewKey)!;
+    expect(view.kind).toBe('kanban');
+    const expected = flow.states.map((st) => startColumnId(simple.id, s.viewKey, st.key));
+    expect(s.columns.map((c) => c.id).sort()).toEqual([...expected].sort());
   });
 
   it('« Tableau libre » (cartes sans étapes) : aucune colonne créée', async () => {
@@ -412,6 +423,23 @@ describe('K-LIBRE (h) : leçon 1 — le placement n’est cité qu’à qui lit 
     }
     await app.call('access.selectAccount', { accountId: owner.id });
   }, 60_000);
+});
+
+describe('K-LIBRE (demande 12) : un nom de colonne sans saut de ligne ni caractère de contrôle', () => {
+  it('création, création en lot et renommage refusés à l’origine, rien d’écrit ; une colonne déjà nommée ainsi se lit telle quelle', async () => {
+    const { app, simple } = await setup();
+    const before = JSON.stringify(await get(app, simple.id));
+    for (const bad of ['Deux\nlignes', 'a\u0000b', 'sép\u2028arateur']) {
+      await rejected(app.call('board.createColumn', { projectId: simple.id, viewKey: VIEW, label: bad, rank: 'zz' }), 'VALIDATION');
+      await rejected(app.call('board.createColumns', { projectId: simple.id, viewKey: VIEW, columns: [{ label: 'Bon', rank: 'zy' }, { label: bad, rank: 'zz' }] }), 'VALIDATION');
+      await rejected(app.call('board.updateColumn', { projectId: simple.id, id: (await get(app, simple.id)).columns[0]!.id, label: bad }), 'VALIDATION');
+    }
+    expect(JSON.stringify(await get(app, simple.id))).toBe(before);
+    // Lue telle quelle : aucune migration de nom (la ligne est posée directement, comme une colonne d'avant la règle).
+    const col = (await get(app, simple.id)).columns[0]!;
+    app.requireSession().db.run('UPDATE board_columns SET label = ? WHERE id = ?', 'Deux\nlignes', col.id);
+    expect((await get(app, simple.id)).columns.find((c) => c.id === col.id)!.label).toBe('Deux\nlignes');
+  });
 });
 
 describe('K-LIBRE (i) : leçon 2 — opérations forgées', () => {

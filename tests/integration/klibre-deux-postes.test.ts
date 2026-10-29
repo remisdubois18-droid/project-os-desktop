@@ -513,24 +513,24 @@ describe('K-LIBRE (g) : opérations forgées au point et chez le second poste (l
     void before;
   }, 600_000);
 
-  it('leçon 3 : nom de colonne hors bornes (61 signes, vide, blanc) refusé comme à l’origine ; un saut de ligne passe comme à l’origine (constaté, non corrigé : « Demandes » 12)', async () => {
+  it('leçon 3 : nom de colonne hors bornes (61 signes, vide, blanc) refusé comme à l’origine ; un saut de ligne ou un caractère de contrôle est refusé comme à l’origine (« Demandes » 12, règle adoptée par ORCH)', async () => {
     const w = await world();
     const x = await twoProjects(w);
     await w.n.call('board.createColumn', { projectId: x.shared.id, viewKey: VIEW, label: 'Modèle', rank: 'zz' });
     await settle(w);
     const template = opsOf(w.n, 'board.createColumn').at(-1)!;
     const columnsBefore = COLUMNS(w.p).length;
-    const labels: Record<string, string> = { long: 'x'.repeat(61), vide: '', blanc: '    ' };
+    const labels: Record<string, string> = { long: 'x'.repeat(61), vide: '', blanc: '    ', 'saut de ligne': 'Deux\nlignes', nul: 'a\u0000b' };
     let i = 0;
     for (const label of Object.values(labels)) forge(w.n, template, `op-forgee-nom-${++i}`, { projectId: x.shared.id, viewKey: VIEW, label, rank: 'zx' }, ['01900000-0000-7000-8000-0000000000aa']);
     await w.n.call('sync.syncNow');
     await settle(w);
     for (let k = 1; k <= i; k++) expect(stateOf(w.n, `op-forgee-nom-${k}`), Object.keys(labels)[k - 1]).toMatchObject({ state: 'refused', code: 'VALIDATION' });
     expect(COLUMNS(w.p)).toHaveLength(columnsBefore);
-    // Constat : un nom avec saut de ligne est accepté, à l'origine comme au rejeu (aucune règle sur les caractères de contrôle).
-    await w.n.call('board.createColumn', { projectId: x.shared.id, viewKey: VIEW, label: 'Deux\nlignes', rank: 'zw' });
+    // Même refus à l'origine : le nom avec saut de ligne n'a pas été créé, nulle part.
+    await expect(w.n.call('board.createColumn', { projectId: x.shared.id, viewKey: VIEW, label: 'Deux\nlignes', rank: 'zw' })).rejects.toBeInstanceOf(Error);
     await settle(w);
-    expect(COLUMNS(w.p).some((c) => c.label === 'Deux\nlignes')).toBe(true);
+    expect(COLUMNS(w.p).some((c) => c.label.includes('\n'))).toBe(false);
     const sharedColumns = (y: BackendApp) => COLUMNS(y).filter((c) => c.project_id === x.shared.id);
     expect(sharedColumns(w.a)).toEqual(sharedColumns(w.p));
     expect(sharedColumns(w.n)).toEqual(sharedColumns(w.p));
@@ -552,7 +552,7 @@ describe('K-LIBRE : versions mixtes (h) — création de projet entre un poste m
     }
   };
 
-  it('(h) poste à jour qui crée (A et le point), poste ancien qui rejoue (N) : projet appliqué sans colonnes, aucun échec signalé ; migré ensuite, N a des colonnes aux AUTRES identifiants (écart durable constaté, non accepté : « Demandes » 8 et 11)', async () => {
+  it('(h) poste à jour qui crée (A et le point), poste ancien qui rejoue (N) : projet appliqué sans colonnes ; migré ensuite, N a les MÊMES colonnes de départ (identifiants calculés, décision A d’ORCH)', async () => {
     const w = await mixed(['a', 'p']);
     const project = await w.a.call('projects.create', { name: 'Créé sur un poste à jour', methodKey: 'builtin.simple' });
     await w.a.call('access.shareProject', { projectId: project.id, accountId: w.nina.id, level: 'write' });
@@ -561,26 +561,35 @@ describe('K-LIBRE : versions mixtes (h) — création de projet entre un poste m
     expect((await w.n.call('sync.journal')).divergences).toEqual([]);
     expect(failedHere(w.n)).toEqual([]);
     expect(COLUMNS(w.n).filter((c) => c.project_id === project.id)).toEqual([]);
-    expect(COLUMNS(w.a).filter((c) => c.project_id === project.id)).toHaveLength(5);
-    expect(COLUMNS(w.p).filter((c) => c.project_id === project.id)).toHaveLength(5);
-    // N se met à jour : sa migration crée des colonnes de départ aux identifiants calculés, A et le point ont ceux du crochet.
+    const of = (x: BackendApp) => COLUMNS(x).filter((c) => c.project_id === project.id);
+    expect(of(w.a)).toHaveLength(5);
+    expect(of(w.p)).toHaveLength(5);
+    // Les identifiants du crochet sont calculés comme ceux de la migration : N, migré à son tour, retrouve les mêmes cinq.
     await upgrade(w, ['n']);
     await settle(w);
-    const of = (x: BackendApp) => COLUMNS(x).filter((c) => c.project_id === project.id);
-    expect(of(w.n).map((c) => c.label).sort()).toEqual(of(w.a).map((c) => c.label).sort());
-    expect(of(w.a).map((c) => c.id)).toEqual(of(w.p).map((c) => c.id));
-    const shared = of(w.n).filter((c) => of(w.a).some((d) => d.id === c.id));
-    expect(shared, 'identifiants communs à N et à A').toEqual([]); // écart durable : cinq colonnes de chaque côté, aucune en commun
+    const rows = (x: BackendApp) => of(x).map((c) => ({ id: c.id, label: c.label, rank: c.rank, view_key: c.view_key }));
+    expect(rows(w.n)).toHaveLength(5);
+    expect(rows(w.n)).toEqual(rows(w.a));
+    expect(rows(w.p)).toEqual(rows(w.a));
+    for (const c of of(w.a)) expect(c.id).toMatch(UUID_PATTERN);
   }, 600_000);
 
-  it('(h) poste ancien qui crée (A), poste à jour qui rejoue (le point) : la création est refusée en entier (CONFLICT) ; le projet n’existe que sur A', async () => {
+  it('(h) poste ancien qui crée (A), poste à jour qui rejoue (le point) : la création est appliquée avec cinq colonnes ; A, migré ensuite, retrouve les MÊMES identifiants', async () => {
     const w = await mixed(['p', 'n']);
     const project = await w.a.call('projects.create', { name: 'Créé sur un poste ancien', methodKey: 'builtin.simple' });
+    await w.a.call('access.shareProject', { projectId: project.id, accountId: w.nina.id, level: 'write' });
     await loops(w);
     expect((await w.a.call('projects.list', {})).some((p) => p.id === project.id)).toBe(true);
-    expect((await w.p.call('projects.list', {})).some((p) => p.id === project.id)).toBe(false);
-    expect((await w.n.call('projects.list', {})).some((p) => p.id === project.id)).toBe(false);
+    expect((await w.p.call('projects.list', {})).some((p) => p.id === project.id)).toBe(true);
     const ops = w.a.requireSession().db.all<{ state: string; error: string | null }>(`SELECT state, error FROM sync_ops WHERE method = 'projects.create'`);
-    expect(ops.map((o) => `${o.state}:${o.error ? (JSON.parse(o.error) as { code: string }).code : ''}`)).toEqual(['refused:CONFLICT']);
+    expect(ops.map((o) => `${o.state}:${o.error ? (JSON.parse(o.error) as { code: string }).code : ''}`)).toEqual(['applied:']);
+    const of = (x: BackendApp) => COLUMNS(x).filter((c) => c.project_id === project.id);
+    expect(of(w.a)).toEqual([]);
+    expect(of(w.p)).toHaveLength(5);
+    await upgrade(w, ['a']);
+    await settle(w);
+    const rows = (x: BackendApp) => of(x).map((c) => ({ id: c.id, label: c.label, rank: c.rank, view_key: c.view_key }));
+    expect(rows(w.a)).toEqual(rows(w.p));
+    expect(rows(w.n)).toEqual(rows(w.p));
   }, 600_000);
 });

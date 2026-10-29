@@ -17,7 +17,7 @@
  *   poste qui rejoue.
  */
 import { z } from 'zod';
-import { BOARD_CREATE_MAX, BOARD_LABEL_MAX, BOARD_REMOVE_MAX_CARDS } from '../../domain/board';
+import { BOARD_CREATE_MAX, BOARD_LABEL_CONTROL, BOARD_LABEL_CONTROL_MESSAGE, BOARD_LABEL_MAX, BOARD_REMOVE_MAX_CARDS } from '../../domain/board';
 import { BOARD_LIMIT_MAX, BOARD_LIMIT_MIN, LIMIT_PROBLEM } from '../../domain/board-limits';
 import type { BoardDoneRecord } from '../../domain/board-done';
 import { idSchema, type ModuleApi } from './common';
@@ -77,7 +77,12 @@ const viewKey = z.string().min(1).max(100);
 const stateKey = z.string().min(1).max(100);
 /** Forme d'un rang (celle de `rank.ts`) : 1 à 128 chiffres ou lettres non accentuées. */
 const rank = z.string().regex(/^[0-9A-Za-z]{1,128}$/, 'La place doit compter de 1 à 128 chiffres ou lettres non accentuées.');
-const label = z.string().trim().min(1, 'Le nom de la colonne est obligatoire.').max(BOARD_LABEL_MAX, `Le nom d’une colonne tient en ${BOARD_LABEL_MAX} signes au plus.`);
+const label = z
+  .string()
+  .trim()
+  .min(1, 'Le nom de la colonne est obligatoire.')
+  .max(BOARD_LABEL_MAX, `Le nom d’une colonne tient en ${BOARD_LABEL_MAX} signes au plus.`)
+  .refine((v) => !BOARD_LABEL_CONTROL.test(v), BOARD_LABEL_CONTROL_MESSAGE);
 /** Nom d'affichage d'une étape : vide ou blanc = nom de la méthode. */
 const displayLabel = z.string().trim().max(BOARD_LABEL_MAX, `Le nom d’une colonne tient en ${BOARD_LABEL_MAX} signes au plus.`).nullable();
 

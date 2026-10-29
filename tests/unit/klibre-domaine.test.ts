@@ -192,4 +192,15 @@ describe('K-LIBRE : non-régression du noyau existant', () => {
     expect(empty.columns).toHaveLength(1);
     expect(empty.columns[0]!.id).toBe(PROVISIONAL_COLUMN_ID);
   });
+
+  it('validateColumnLabel (demande 12) : caractères de contrôle et sauts de ligne refusés, même sous les espaces', () => {
+    for (const bad of ['Deux\nlignes', 'Retour\rchariot', 'Tab\tulation', 'nul\u0000', 'del\u007f', 'sép\u2028arateur', 'para\u2029graphe', 'c1\u0085x']) {
+      const check = validateColumnLabel(bad);
+      expect(check.ok, JSON.stringify(bad)).toBe(false);
+      if (!check.ok) expect(check.message).toBe('Le nom d’une colonne ne peut pas contenir de saut de ligne ni de caractère de contrôle.');
+    }
+    // Les espaces autour sont retirés d'abord : un saut de ligne en bout de nom n'est pas un nom refusé.
+    expect(validateColumnLabel('  Idées\n')).toEqual({ ok: true, label: 'Idées' });
+    expect(validateColumnLabel('À faire — « vite »')).toEqual({ ok: true, label: 'À faire — « vite »' });
+  });
 });
