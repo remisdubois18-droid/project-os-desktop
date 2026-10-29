@@ -94,10 +94,15 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const [over, setOver] = useState<string | null>(null);
   const [drop, setDrop] = useState<{ state: string; index: number } | null>(null);
   const [live, setLive] = useState('');
-  // D3 : le composant est réutilisé d'un tableau à l'autre du même projet ; l'annonce et la carte à case focalisée du premier ne restent pas dans le second.
+  // Le composant est réutilisé d'un tableau à l'autre du même projet : l'annonce, la carte à case focalisée, la fenêtre « Colonnes »,
+  // la limite et les étiquettes ouvertes sur le premier ne restent pas dans le second (D3, K-LIBRE leçon 6).
   useEffect(() => {
     setLive('');
     doneFocus.current = null;
+    startFocus.current = false;
+    setPanelOpen(false);
+    setLimitFor(null);
+    setLabelsFor(null);
   }, [view.key]);
   const removedKey = removedLabelIds.join(',');
   useEffect(() => {
