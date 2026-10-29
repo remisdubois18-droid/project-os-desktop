@@ -19,6 +19,9 @@ export const FILTER_DUE = 'Échéance';
 export const FILTER_OVERDUE = 'En retard';
 export const FILTER_WEEK = 'Cette semaine';
 /** « Cette semaine » du tableau n'est pas celui des réunions (aujourd'hui + 6 jours) : le dit à l'écran. */
+/** Cartes terminées (D3) : un repère du tableau, masqué sur cet écran seulement. */
+export const FILTER_DONE = 'Cartes terminées';
+export const FILTER_HIDE_DONE = 'Masquer les cartes terminées';
 export const FILTER_WEEK_HELP = 'Du lundi au dimanche de la semaine en cours.';
 
 /* ------------------------------------------------------------------------------------------------ Bandeau */
@@ -34,6 +37,7 @@ export interface FilterSummaryParts {
   noPerson: boolean;
   overdue: boolean;
   thisWeek: boolean;
+  hideDone?: boolean;
 }
 
 /** Les critères renseignés, dans une phrase : OU dans un critère, jamais la couleur pour porter le sens. */
@@ -46,6 +50,7 @@ export function filterSummary(p: FilterSummaryParts): string {
   if (people.length > 0) parts.push(`personne : ${people.join(' ou ')}`);
   const due = [...(p.overdue ? [FILTER_OVERDUE.toLowerCase()] : []), ...(p.thisWeek ? [FILTER_WEEK.toLowerCase()] : [])];
   if (due.length > 0) parts.push(`échéance : ${due.join(' ou ')}`);
+  if (p.hideDone === true) parts.push('cartes terminées masquées');
   return parts.join(' · ');
 }
 
