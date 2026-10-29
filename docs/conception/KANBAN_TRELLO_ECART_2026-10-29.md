@@ -2,7 +2,7 @@
 
 Document de conception pour le propriétaire. Il suit la décision D-62 : le Kanban reprend les fonctionnalités de Trello et son mode de fonctionnement. On reprend les fonctions et l'ergonomie, jamais la marque, les textes, les images ni le code.
 
-Statut : proposition. Rien n'est décidé ici. Rien n'a été essayé à l'écran.
+Statut : proposition. Rien n'a été essayé à l'écran. **Réponses du propriétaire le 29 octobre : voir D-64** (« Archiver » seul mot restaurable ; un tableau par projet plus un tableau libre sans projet ; colonnes libres partout, indépendantes des étapes de la méthode ; ordre T1 à T12 accepté). La réponse sur les colonnes impose une tranche préalable K-LIBRE avant T1.
 
 ## En bref
 
