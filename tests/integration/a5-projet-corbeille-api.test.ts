@@ -281,7 +281,7 @@ describe('relevé des documents modifiés hors de l’application (c)', () => {
   // Écriture sans garde « supprimé » dans un fichier non attribué (`documents/service.ts:2651`, `syncOne` : statut seul) :
   // constatée **rouge** (version 2 créée dans le projet supprimé), rangée en `it.fails` — « Demandes » 15. Elle redevient rouge
   // (le test échoue) dès que la garde arrive : retirer alors `.fails`.
-  it.fails('Demandes 15 : syncExternal ne crée aucune version dans un projet supprimé', async () => {
+  it('Demandes 15 : syncExternal ne crée aucune version dans un projet supprimé', async () => {
     const { p } = await seed();
     const file = join(env.root, 'note.txt');
     writeFileSync(file, 'premier texte');

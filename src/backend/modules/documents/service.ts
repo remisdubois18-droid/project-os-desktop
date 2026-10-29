@@ -87,6 +87,7 @@ import { generationStartValues } from '../../../core/documents/generation-fields
 import { applyCarriedValues, carryOverEventSuffix, carryOverSentence, checkOtherProjectSource, OTHER_PROJECT_NOTE, parseCarryOver, planFields, planSlots, REUSE_LIMITS, slotsAvailability, UNSAVED_SOURCE_NOTE, unsavedCopySentence, isOtherProjectTrace, type CarryOverTrace, type CarryOverValue } from '../../../core/documents/reuse';
 import { normalizeFieldValue } from '../../../core/domain/fields';
 import type { ReusePlan, ReuseSourceProject, ReuseSources } from '../../../core/contracts/api/documents';
+import { projectWriteRefusal } from '../../../core/domain/project-trash';
 
 export const DOCUMENT_ENTITY = 'document';
 /**
@@ -2660,7 +2661,7 @@ export class DocumentService {
       return this.inOneInstant(() => {
         const c = this.docContext(documentId);
         // Un document archivé, supprimé ou d'un projet clôturé n'accepte pas de nouvelle version : signalé tel quel.
-        if (c.item.deletedAt || !c.details || c.details.archived_at || c.project.status !== 'active') return null;
+        if (c.item.deletedAt || !c.details || c.details.archived_at || projectWriteRefusal(c.project) !== null) return null;
         const plan = this.planFileVersion(c.item, c.details, prep.staged, 'external', prep.text, prep.note, this.nextVersion(documentId));
         this.declareVersions(c.project.id, c.item.id, [plan]);
         this.writeVersion(plan, c.details, written);
@@ -2791,7 +2792,7 @@ export class DocumentService {
   oneExternalSnapshot(documentId: string, p: ExternalSyncParams = { documentId }): OneExternalSnapshot | null {
     const c = this.docContext(documentId);
     if (!c.details || extname(c.details.working_path).toLowerCase() !== '.one') return null;
-    if (c.item.deletedAt || c.details.archived_at || c.project.status !== 'active') return null;
+    if (c.item.deletedAt || c.details.archived_at || projectWriteRefusal(c.project) !== null) return null;
     const rows = this.versionRows(documentId), latest = rows[rows.length - 1];
     // Relevé qui décide de créer une version : octets relus (hors relevé automatique, sur une identité qui n'a pas bougé) ;
     // les octets capturés sont comparés à la dernière version ci-dessous, puis dans la transaction.
@@ -3122,7 +3123,7 @@ export class DocumentService {
       const by = c.details.archived_by ? ` par ${c.details.archived_by}` : '';
       throw new PosError('CONFLICT', `Ce document a été archivé${by} avant votre version ; ${kept}`, { documentId: p.documentId });
     }
-    if (c.project.status !== 'active') throw new PosError('CONFLICT', `Le projet « ${c.project.name} » a été clôturé avant votre version ; ${kept}`, { documentId: p.documentId });
+    if (projectWriteRefusal(c.project) !== null) throw new PosError('CONFLICT', `Le projet « ${c.project.name} » a été clôturé avant votre version ; ${kept}`, { documentId: p.documentId });
     const latest = rows[rows.length - 1];
     if ((latest?.id ?? null) !== p.baseVersionId) {
       const base = rows.find((r) => r.id === p.baseVersionId);
