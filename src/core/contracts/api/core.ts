@@ -313,6 +313,8 @@ export const coreParams = {
   }),
   /** Change la place d'une carte sans toucher à son contenu (D1A) : ni `rev`, ni dates, ni auteur ; rang identique : rien d'écrit. */
   'items.reorder': z.strictObject({ id: idSchema, rank: rankSchema }),
+  /** Coche (`true`) ou décoche (`false`) la case « Terminé » d'une carte sans étapes (D3) : valeur absolue, ni `rev` ni dates ni auteur ; même valeur : rien d'écrit. */
+  'items.setDone': z.strictObject({ id: idSchema, done: z.boolean() }),
   'items.delete': z.strictObject({ id: idSchema, rev: revSchema }),
   'items.restore': z.strictObject({ id: idSchema, rev: revSchema }),
 
@@ -439,6 +441,7 @@ export interface CoreResults {
   'items.availableTransitions': TransitionOption[];
   'items.transition': Item;
   'items.reorder': Item;
+  'items.setDone': Item;
   'items.delete': Item;
   'items.restore': Item;
   /** `toEnd` (additif, lot L5) : extrémité de remplacement servie quand l'objet cible est absent de la copie détenue. */

@@ -253,6 +253,7 @@ export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi &
     'items.availableTransitions': (p) => itemTransitions(p.id),
     'items.transition': (p) => write(() => s().items.transition(p)),
     'items.reorder': (p) => write(() => s().items.reorder(p)),
+    'items.setDone': (p) => write(() => s().items.setDone(p)),
     'items.delete': (p) => write(() => s().items.delete(p)),
     'items.restore': (p) => write(() => s().items.restore(p)),
 

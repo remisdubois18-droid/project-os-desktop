@@ -51,6 +51,8 @@ const ACTION_LABELS: Record<string, string> = {
   updated: 'Modification',
   transitioned: 'Changement de statut',
   reordered: 'Changement de place',
+  done_checked: 'Case « Terminé » cochée',
+  done_unchecked: 'Case « Terminé » décochée',
   deleted: 'Suppression',
   restored: 'Restauration',
   accepted: 'Proposition acceptée',
@@ -116,6 +118,8 @@ interface ItemRow {
   rev: number;
   deleted_at: string | null;
   phase: string | null;
+  /** Instant de la coche « Terminé » (D3). */
+  done_at: string | null;
 }
 
 /** Même construction que `toItem` du noyau (`items.list`) : lecture groupée seulement, aucune règle nouvelle. */
@@ -135,6 +139,7 @@ const toCachedItem = (r: ItemRow): Item => ({
   updatedBy: r.updated_by,
   rev: Number(r.rev),
   deletedAt: r.deleted_at,
+  ...(r.done_at ? { doneAt: r.done_at } : {}),
 });
 
 /** Ligne `links` (même lecture que `LinkService`, pour la requête groupée EC-19). */

@@ -110,6 +110,8 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   'items.transition': update({ path: 'to', key: 'state' }),
   // D1A : le rang d'une carte est un rangement, pas une saisie (ni conflit présenté ni valeur versée).
   'items.reorder': none(),
+  // D3 : la marque « Terminé » est un état de la carte posé en valeur absolue, pas une saisie (ni conflit présenté ni valeur versée).
+  'items.setDone': none(),
   'items.delete': none(),
   'items.restore': none(),
   'links.create': create('kind'),
