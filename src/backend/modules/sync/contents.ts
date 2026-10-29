@@ -13,7 +13,7 @@
  * Écrivain unique des lignes `received` (K14-7) ; les lignes `published` ne sont jamais modifiées ici.
  */
 import { createHash } from 'node:crypto';
-import { chmodSync, closeSync, createReadStream, existsSync, openSync, statSync, unlinkSync, writeSync } from 'node:fs';
+import { chmodSync, closeSync, createReadStream, existsSync, lstatSync, mkdtempSync, openSync, statSync, unlinkSync, writeSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
@@ -22,7 +22,8 @@ import { newId } from '../../../core/domain/ids';
 import { CONTENT_GONE_STATUS, CONTENT_MAX_BYTES, CONTENT_ROUTE_PREFIX, CONTENT_SCOPE_PARAM, CONTENT_SCOPE_SPACE, contentKeySchema, POS_ERROR_HEADER, SHARED_CONTENT_MAX_BYTES } from '../../../core/sync';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, FilesPort, ManagedFilesDeclaration, SharedContentDeclaration } from '../types';
-import { copyFileAtomic } from '../../util/files';
+import { copyFileAtomic, removeTreeSync } from '../../util/files';
+import { workspacePaths } from '../../workspace/layout';
 
 /**
  * Réception branchée dans le cycle de synchronisation : oui (réponse K-20, option (a), choix réversible de la
@@ -602,8 +603,15 @@ export class ManagedFiles {
    * descripteur est toujours fermé.
    */
   private async getToStore(ref: FileRef, projectId: ContentScope): Promise<{ res: ContentResponse; staged: boolean; sizeMismatch: boolean }> {
-    const tmp = join(tmpdir(), `pos-managed-${newId()}`);
-    const fd = openSync(tmp, 'w');
+    const dir = this.privateTempDir();
+    const tmp = join(dir, `pos-managed-${newId()}`);
+    let fd: number;
+    try {
+      fd = openSync(tmp, 'wx', 0o600);
+    } catch (e) {
+      removeTreeSync(dir);
+      throw e;
+    }
     const hash = createHash('sha256');
     let received = 0;
     try {
@@ -634,7 +642,29 @@ export class ManagedFiles {
       } catch {
         /* temporaire déjà retiré */
       }
+      try {
+        removeTreeSync(dir);
+      } catch {
+        /* dossier déjà retiré, ou retenu : repris au nettoyage du magasin à l'ouverture de l'espace */
+      }
     }
+  }
+
+  /**
+   * Dossier **privé** (0700, créé atomiquement par `mkdtemp`) du temporaire de réception : les autres comptes du poste ne
+   * lisent ni ne remplacent le contenu en cours de réception (CORR-AUDIT-47, point 4). Dans le magasin de l'espace s'il
+   * existe (vrai dossier, du compte ; nom `.pos-tmp-…` : un arrêt brutal est nettoyé par `cleanTemporaries`, à l'ouverture
+   * de l'espace), sinon dans les temporaires du système.
+   */
+  private privateTempDir(): string {
+    const store = workspacePaths(this.s.info.directory).contents;
+    try {
+      const st = lstatSync(store);
+      if (st.isDirectory() && !st.isSymbolicLink() && (process.platform === 'win32' || st.uid === process.getuid?.())) return mkdtempSync(join(store, '.pos-tmp-recv-'));
+    } catch {
+      /* magasin absent ou refusé : temporaires du système */
+    }
+    return mkdtempSync(join(tmpdir(), 'pos-managed-'));
   }
 
   /** Flux de lecture du contenu `path` pour un `PUT` (longueur = taille de la référence, jamais accumulé). */
