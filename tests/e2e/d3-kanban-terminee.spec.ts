@@ -97,6 +97,14 @@ test('case « Terminé » : à la souris et au clavier, barrée avec le mot « T
   const doing = await colId(page, projectId, 'En cours');
   await expect.poll(() => columnRefs(page, todo)).toEqual(['C-1', 'C-2', 'C-3', 'C-4', 'C-5']);
   await expect(page.getByTestId('kanban-done-box')).toHaveCount(5);
+  // Taille réelle de la fenêtre (la passe `POS_E2E_WINDOW=1024x700` n'est réelle que si elle est celle-ci).
+  const win = await page.evaluate(() => {
+    const w = globalThis as unknown as { innerWidth: number; innerHeight: number };
+    return { w: w.innerWidth, h: w.innerHeight };
+  });
+  console.log(`[e2e] case « Terminé » : fenêtre ${win.w}×${win.h} px`);
+  const wanted = /^(\d{3,5})x(\d{3,5})$/.exec(process.env.POS_E2E_WINDOW ?? '');
+  if (wanted) expect(win).toEqual({ w: Number(wanted[1]), h: Number(wanted[2]) });
   await shot(page, 'd3-carte-non-terminee');
 
   // 1. À la souris : cliquer la case, puis attendre l'état. La carte est barrée, porte « Terminée », reste dans sa colonne à sa place.
