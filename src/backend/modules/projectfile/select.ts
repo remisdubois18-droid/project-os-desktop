@@ -1,0 +1,396 @@
+/**
+ * Sélection des lignes d'un projet pour le fichier du projet (F1A). Le plan vient des **déclarations** des modules
+ * (portées des tables, tables propres au poste, colonnes propres au poste) : aucune liste de tables ni de colonnes codée en
+ * dur, hors les exclusions de principe nommées ci-dessous. Une table que ce code ne sait pas classer fait refuser la
+ * fabrication si elle peut porter des données d'un projet (garde de complétude, aussi à l'essai).
+ */
+import { PosError } from '../../../core/contracts/errors';
+import { UNSHARED_RECORDING_MENTION } from '../../../core/contracts/api/recordingShares';
+import { AI_SUMMARY_SECTION_KEY, SPOKEN_SECTION_KEY } from '../../../core/meetings/spoken';
+import type { Db } from '../../db/sqlite';
+import { quoteIdent } from '../../db/sqlite';
+import { scopedTables } from '../sync/scopes';
+import { isStationHistory, stationDataOf } from '../sync/station';
+import type { BackendModule, ProjectPath, TableScope } from '../types';
+import { isBinaryType, primaryKeyOf, readSchema, type Schema, type TableInfo } from './schema-info';
+
+/* ------------------------------------------------------------------ Classement des tables ------------------- */
+
+/**
+ * Tables que le fichier ne reprend **jamais**, quelle que soit leur portée déclarée, avec la raison (une phrase). Une table
+ * de portée projet qui n'est pas ici est reprise : l'ajouter à cette carte est la seule façon de l'exclure.
+ */
+export const PRINCIPLE_EXCLUSIONS: Readonly<Record<string, string>> = {
+  link_ends: 'extrémités de lien posées par la synchronisation d’équipe : jamais reprises, un espace individuel n’en a pas',
+  recording_shares: 'partage d’un enregistrement : propre à un espace d’équipe, jamais repris',
+  recording_share_grants: 'accord de partage d’un enregistrement : propre à un espace d’équipe, jamais repris',
+  connector_mail_accounts: 'messagerie du projet : adresses, serveurs et libellés saisis ne voyagent pas, le mot de passe est au coffre du poste',
+  connector_mail_proposals: 'messagerie du projet : correspondances de messages et d’auteurs qui ne voyagent pas',
+  connector_mail_sends: 'messagerie du projet : destinataires et objets de messages envoyés qui ne voyagent pas',
+  ui_preferences: 'préférences d’interface, sans lien avec un projet',
+  ui_team_templates: 'modèles de disposition de l’interface d’équipe, sans lien avec un projet',
+};
+
+/** Tables internes au moteur de migrations. */
+const INTERNAL_TABLES: ReadonlySet<string> = new Set(['_migrations']);
+
+export type TableClass =
+  | { kind: 'carried'; scope: TableScope; module: string }
+  | { kind: 'workspace' }
+  | { kind: 'station' }
+  | { kind: 'excluded'; reason: string }
+  | { kind: 'internal' };
+
+export interface Classification {
+  classes: Map<string, TableClass>;
+  /** Tables du schéma qu'aucune règle ne classe. */
+  unclassified: string[];
+}
+
+/** Classe chaque table du schéma d'après les déclarations des modules. */
+export function classifyTables(modules: readonly BackendModule[], schema: Schema): Classification {
+  const scoped = scopedTables(modules);
+  const station = new Set(stationDataOf(modules).tables);
+  const workspaceScoped = new Set<string>();
+  for (const m of modules) for (const [t, s] of Object.entries(m.tableScopes ?? {})) if (s.kind === 'workspace' || s.kind === 'account') workspaceScoped.add(t);
+  const classes = new Map<string, TableClass>();
+  const unclassified: string[] = [];
+  for (const name of schema.keys()) {
+    const exclusion = PRINCIPLE_EXCLUSIONS[name];
+    const carried = scoped.get(name);
+    if (INTERNAL_TABLES.has(name)) classes.set(name, { kind: 'internal' });
+    else if (exclusion !== undefined) classes.set(name, { kind: 'excluded', reason: exclusion });
+    else if (station.has(name)) classes.set(name, { kind: 'station' });
+    else if (carried) classes.set(name, { kind: 'carried', scope: carried.scope, module: carried.module });
+    else if (workspaceScoped.has(name)) classes.set(name, { kind: 'workspace' });
+    else unclassified.push(name);
+  }
+  return { classes, unclassified };
+}
+
+/** Vrai si la table peut porter des données d'un projet : colonne `project_id`, ou clé étrangère vers `projects`, `items` ou une table reprise. */
+export function linkedToProject(table: string, schema: Schema, classes: ReadonlyMap<string, TableClass>): boolean {
+  const info = schema.get(table);
+  if (!info) return false;
+  if (info.columns.some((c) => c.name === 'project_id')) return true;
+  return info.foreignKeys.some((fk) => fk.table === 'projects' || fk.table === 'items' || classes.get(fk.table)?.kind === 'carried');
+}
+
+export interface OutgoingRef {
+  table: string;
+  column: string;
+  /** Table visée (de portée espace) et sa colonne (la clé primaire `id` si la clé étrangère n'en nomme pas). */
+  target: string;
+  targetColumn: string;
+}
+
+/**
+ * Clés étrangères des tables reprises vers une table qui n'est pas reprise. La méthode du projet est jointe (ligne de
+ * `method_versions`) ; une clé vers une table de **portée espace** (modèles de documents) est conservée telle quelle à la
+ * fabrication et **vidée à l'application** si la ligne manque chez le receveur ; toute autre clé sortante est une erreur de
+ * classement qui fait refuser la fabrication (aucune dépendance ne disparaît en silence).
+ */
+export function outgoingRefs(schema: Schema, classes: ReadonlyMap<string, TableClass>): { clearable: OutgoingRef[]; unsupported: string[] } {
+  const clearable: OutgoingRef[] = [];
+  const unsupported: string[] = [];
+  for (const [name, cls] of classes) {
+    if (cls.kind !== 'carried') continue;
+    const info = schema.get(name)!;
+    for (const fk of info.foreignKeys) {
+      const target = classes.get(fk.table);
+      if (target?.kind === 'carried' || fk.table === 'method_versions') continue;
+      const column = info.columns.find((c) => c.name === fk.from)!;
+      if (target?.kind === 'workspace' && !column.notNull) {
+        const targetInfo = schema.get(fk.table)!;
+        clearable.push({ table: name, column: fk.from, target: fk.table, targetColumn: fk.to ?? primaryKeyOf(targetInfo)[0] ?? 'id' });
+      } else unsupported.push(`${name}.${fk.from}`);
+    }
+  }
+  return { clearable, unsupported };
+}
+
+/** Tables reprises, ordonnées d'après les clés étrangères entre elles (cycles tolérés : l'ordre d'arrivée sert de repli). */
+export function orderByDependencies(names: readonly string[], schema: Schema): string[] {
+  const set = new Set(names);
+  const out: string[] = [];
+  const state = new Map<string, 1 | 2>();
+  const visit = (n: string): void => {
+    if (state.has(n)) return;
+    state.set(n, 1);
+    for (const fk of schema.get(n)?.foreignKeys ?? []) if (fk.table !== n && set.has(fk.table)) visit(fk.table);
+    state.set(n, 2);
+    out.push(n);
+  };
+  for (const n of [...names].sort()) visit(n);
+  return out;
+}
+
+/* ------------------------------------------------------------------ Requête de portée ----------------------- */
+
+const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
+const ident = (s: string): string => {
+  if (!IDENT.test(s)) throw new PosError('INTERNAL', 'Nom de table ou de colonne invalide dans une déclaration de portée.');
+  return quoteIdent(s);
+};
+
+interface Built {
+  joins: string[];
+  condition: string;
+}
+
+/** Condition « cette ligne est de ce projet » pour un chemin de portée : colonne propre, puis jonctions `via`. */
+function pathCondition(path: ProjectPath, n: number): Built {
+  const joins: string[] = [];
+  let ref = `t.${ident(path.column)}`;
+  let last = ref;
+  (path.via ?? []).forEach((step, i) => {
+    const alias = `j${n}_${i}`;
+    joins.push(`JOIN ${ident(step.table)} ${alias} ON ${alias}.${ident(step.key)} = ${ref}`);
+    ref = `${alias}.${ident(step.column)}`;
+    last = ref;
+  });
+  return { joins, condition: `${last} = ?` };
+}
+
+/** `SELECT … FROM table WHERE <ligne du projet>` ; `mode: 'any'` : une seule extrémité d'un lien suffit. */
+function scopeQuery(table: string, scope: TableScope, projectId: string, mode: 'all' | 'any'): { from: string; params: string[] } | null {
+  const paths: ProjectPath[] = scope.kind === 'project' ? [scope.project] : scope.kind === 'link' ? [...scope.ends] : [];
+  if (paths.length === 0) return null;
+  const parts = paths.map((p, i) => pathCondition(p, i));
+  const joinKind = mode === 'any' ? 'LEFT JOIN' : 'JOIN';
+  const joins = parts.flatMap((p) => p.joins.map((j) => j.replace(/^JOIN/, joinKind)));
+  const glue = mode === 'any' ? ' OR ' : ' AND ';
+  return { from: `${ident(table)} t ${joins.join(' ')} WHERE ${parts.map((p) => `(${p.condition})`).join(glue)}`, params: parts.map(() => projectId) };
+}
+
+/* ------------------------------------------------------------------ Valeurs ------------------------------- */
+
+export type Value = string | number | null;
+
+function toValue(v: unknown, where: string): Value {
+  if (v === null || v === undefined) return null;
+  if (typeof v === 'string') return v;
+  if (typeof v === 'number') return v;
+  if (typeof v === 'bigint') {
+    if (v > BigInt(Number.MAX_SAFE_INTEGER) || v < -BigInt(Number.MAX_SAFE_INTEGER))
+      throw new PosError('VALIDATION', `Une valeur entière de ce projet dépasse ce qu’un fichier du projet peut porter (${where}) : le fichier n’a pas été fabriqué.`);
+    return Number(v);
+  }
+  throw new PosError('VALIDATION', `Une valeur de ce projet ne peut pas être écrite dans un fichier du projet (${where}) : le fichier n’a pas été fabriqué.`);
+}
+
+/* ------------------------------------------------------------------ Citations d'enregistrement -------------- */
+
+const LEGACY_CITATION = /^Assistant « [\s\S]*? — « ([\s\S]*) »$/;
+
+/** Propositions d'origine enregistrement : celles des extractions (même transcription purgée) et celles d'ancienne forme. */
+function recordingProposalIds(db: Db): Set<string> {
+  const ids = new Set<string>();
+  const has = db.get("SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = 'recording_extractions'");
+  if (!has) return ids;
+  for (const e of db.all<{ proposal_ids: string }>('SELECT proposal_ids FROM recording_extractions')) {
+    try {
+      const list: unknown = JSON.parse(e.proposal_ids);
+      if (Array.isArray(list)) for (const id of list) if (typeof id === 'string') ids.add(id);
+    } catch {
+      /* ligne illisible : ignorée, la forme ancienne est reconnue par le texte */
+    }
+  }
+  return ids;
+}
+
+/** Mention neutre à la place d'une citation : le début de la source (assistant, fournisseur, modèle) est gardé. */
+function neutralExcerpt(text: string): string {
+  if (text.includes(UNSHARED_RECORDING_MENTION)) return text;
+  const i = text.indexOf(' — ');
+  const prefix = i > 0 && text.startsWith('Assistant') ? text.slice(0, i) : 'Assistant';
+  return `${prefix} — ${UNSHARED_RECORDING_MENTION}`;
+}
+
+/** Remplace, à toute profondeur d'un JSON, les chaînes qui reproduisent la citation d'origine ou une citation d'ancienne forme. */
+function scrubJson(value: unknown, replacements: ReadonlyMap<string, string>): unknown {
+  if (typeof value === 'string') {
+    let s = value;
+    for (const [from, to] of replacements) if (s.includes(from)) s = s.split(from).join(to);
+    return LEGACY_CITATION.test(s) ? neutralExcerpt(s) : s;
+  }
+  if (Array.isArray(value)) return value.map((x) => scrubJson(x, replacements));
+  if (value !== null && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, scrubJson(v, replacements)]));
+  return value;
+}
+
+/**
+ * Événement d'un lien vers un autre projet : le lien n'est pas repris, l'événement reste dans l'historique du projet mais ne
+ * cite plus ni l'objet ni le projet visés (identifiants d'un autre projet ; leur jointure à la lecture ferait apparaître un
+ * faux événement dans l'historique d'un autre projet du receveur).
+ */
+function withoutForeignLink(data: unknown, projectId: string): unknown {
+  if (typeof data !== 'string') return data;
+  try {
+    const parsed: unknown = JSON.parse(data);
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      const d = parsed as Record<string, unknown>;
+      if (typeof d.toProjectId === 'string' && d.toProjectId !== projectId) {
+        const { toId: _toId, toProjectId: _toProjectId, ...rest } = d;
+        return JSON.stringify(rest);
+      }
+    }
+  } catch {
+    /* texte illisible : laissé tel quel, jugé à la vérification */
+  }
+  return data;
+}
+
+/* ------------------------------------------------------------------ Collecte ------------------------------ */
+
+export interface CollectedTable {
+  name: string;
+  columns: string[];
+  rows: Value[][];
+}
+
+export interface Collected {
+  tables: CollectedTable[];
+  /** Décomptes de ce qui n'est pas repris (nombres seulement). */
+  notCarried: Record<string, number>;
+  /** Événements repris : identifiants dans l'ordre d'origine. */
+  eventIds: string[];
+  head: { eventId: string; at: string } | null;
+  /** Classement des tables (pour l'inventaire des fichiers). */
+  classes: ReadonlyMap<string, TableClass>;
+  schema: Schema;
+}
+
+const SPOKEN_KEYS = new Set([SPOKEN_SECTION_KEY, AI_SUMMARY_SECTION_KEY]);
+
+/** Vrai si un brouillon de compte rendu reprend du texte parlé ou un résumé d'assistant (règle Q-1 : il ne voyage pas). */
+function draftCarriesSpoken(db: Db, row: { meeting_id: unknown; sections: unknown }): boolean {
+  const has = db.get("SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = 'meeting_minutes_choice'");
+  if (has && db.get<{ drafted_spoken: number | null }>('SELECT drafted_spoken FROM meeting_minutes_choice WHERE meeting_id = ?', row.meeting_id)?.drafted_spoken === 1) return true;
+  try {
+    const sections: unknown = JSON.parse(String(row.sections));
+    return Array.isArray(sections) && sections.some((x) => x && typeof x === 'object' && SPOKEN_KEYS.has((x as { key?: string }).key ?? '') && String((x as { body?: string }).body ?? '').trim() !== '');
+  } catch {
+    return true; // sections illisibles : par prudence, le brouillon ne voyage pas
+  }
+}
+
+export function collectProject(db: Db, modules: readonly BackendModule[], projectId: string): Collected {
+  const schema = readSchema(db);
+  const { classes, unclassified } = classifyTables(modules, schema);
+  const notCarried: Record<string, number> = {};
+  for (const t of unclassified.sort()) {
+    if (linkedToProject(t, schema, classes))
+      throw new PosError('VALIDATION', `Cette version du logiciel ne sait pas classer la table « ${t} » : le fichier n’a pas été fabriqué.`, { reason: 'unclassified', table: t });
+    const n = db.get<{ n: number }>(`SELECT count(*) AS n FROM ${quoteIdent(t)}`)!.n;
+    if (n > 0) notCarried[`unclassified:${t}`] = n;
+  }
+  const carried = [...classes].filter(([, c]) => c.kind === 'carried').map(([t]) => t);
+  const refs = outgoingRefs(schema, classes);
+  if (refs.unsupported.length > 0)
+    throw new PosError('VALIDATION', `Cette version du logiciel ne sait pas reprendre la dépendance « ${refs.unsupported[0]} » : le fichier n’a pas été fabriqué.`, { reason: 'unclassified', table: refs.unsupported[0] });
+  const stationColumns = new Set(modules.flatMap((m) => (m.replication?.stationColumns ?? []).map((c) => `${c.table}.${c.column}`)));
+  const eventKinds = new Set(stationDataOf(modules).eventKinds);
+  const recordingProposals = recordingProposalIds(db);
+  const replacements = new Map<string, string>();
+  const rewrittenProposals = new Set<string>();
+  const tables: CollectedTable[] = [];
+  let eventIds: string[] = [];
+  let head: Collected['head'] = null;
+
+  for (const name of orderByDependencies(carried, schema)) {
+    const info: TableInfo = schema.get(name)!;
+    const cls = classes.get(name) as Extract<TableClass, { kind: 'carried' }>;
+    for (const c of info.columns) if (isBinaryType(c.type)) throw new PosError('VALIDATION', `Cette version du logiciel ne sait pas écrire la colonne « ${name}.${c.name} » (valeur binaire) : le fichier n’a pas été fabriqué.`);
+    const columns = info.columns.map((c) => c.name).filter((c) => !(name === 'events' && c === 'seq'));
+    const q = scopeQuery(name, cls.scope, projectId, 'all');
+    if (!q) continue;
+    const pk = primaryKeyOf(info);
+    const order = pk.length > 0 ? pk.map((c) => `t.${ident(c)}`).join(', ') : 't.rowid';
+    let raw: Record<string, unknown>[];
+    try {
+      raw = db.all<Record<string, unknown>>(`SELECT ${info.columns.map((c) => `t.${ident(c.name)} AS ${ident(c.name)}`).join(', ')} FROM ${q.from} ORDER BY ${order}`, ...q.params);
+    } catch (e) {
+      // Le port refuse un entier au-delà de ±2^53 : le fichier ne sait pas le porter (aucune perte silencieuse).
+      if ((e as { code?: string }).code === 'ERR_OUT_OF_RANGE')
+        throw new PosError('VALIDATION', `Une valeur entière de ce projet dépasse ce qu’un fichier du projet peut porter (${name}) : le fichier n’a pas été fabriqué.`);
+      throw e;
+    }
+    const rows: Value[][] = [];
+    for (const r of raw) {
+      if (name === 'events' && isStationHistory({ action: String(r.action), entity_kind: String(r.entity_kind) }, eventKinds)) continue;
+      if (name === 'meeting_minutes_drafts' && draftCarriesSpoken(db, r as { meeting_id: unknown; sections: unknown })) {
+        notCarried.meeting_minutes_drafts = (notCarried.meeting_minutes_drafts ?? 0) + 1;
+        continue;
+      }
+      if (name === 'proposals' && typeof r.source_excerpt === 'string' && (recordingProposals.has(String(r.id)) || LEGACY_CITATION.test(r.source_excerpt))) {
+        const neutral = neutralExcerpt(r.source_excerpt);
+        if (neutral !== r.source_excerpt) {
+          replacements.set(r.source_excerpt, neutral);
+          rewrittenProposals.add(String(r.id));
+          r.source_excerpt = neutral;
+        }
+      }
+      if (name === 'events') r.data = withoutForeignLink(r.data, projectId);
+      for (const c of columns) if (stationColumns.has(`${name}.${c}`)) r[c] = null;
+      rows.push(columns.map((c) => toValue(r[c], `${name}.${c}`)));
+    }
+    tables.push({ name, columns, rows });
+    if (name === 'events') {
+      const idCol = columns.indexOf('id');
+      const atCol = columns.indexOf('at');
+      eventIds = rows.map((r) => String(r[idCol]));
+      const last = rows[rows.length - 1];
+      head = last ? { eventId: String(last[idCol]), at: String(last[atCol]) } : null;
+    }
+  }
+
+  // Citations anciennes : aussi dans `changes` et `data` des événements des propositions d'origine enregistrement.
+  const ev = tables.find((t) => t.name === 'events');
+  if (ev && (rewrittenProposals.size > 0 || recordingProposals.size > 0)) {
+    const ci = ev.columns.indexOf('changes');
+    const di = ev.columns.indexOf('data');
+    const ei = ev.columns.indexOf('entity_id');
+    for (const row of ev.rows) {
+      const id = String(row[ei]);
+      if (!rewrittenProposals.has(id) && !recordingProposals.has(id)) continue;
+      for (const idx of [ci, di]) {
+        const text = row[idx];
+        if (typeof text !== 'string') continue;
+        try {
+          row[idx] = JSON.stringify(scrubJson(JSON.parse(text), replacements));
+        } catch {
+          row[idx] = idx === ci ? '[]' : null; // JSON illisible : une citation pourrait y rester, la valeur n'est pas reprise
+        }
+      }
+    }
+  }
+
+  // Ce qui n'est pas repris : liens vers d'autres projets, tables exclues, données du poste liées au projet.
+  const links = classes.get('links');
+  if (links?.kind === 'carried') {
+    const all = scopeQuery('links', links.scope, projectId, 'all')!;
+    const any = scopeQuery('links', links.scope, projectId, 'any')!;
+    const nAll = db.get<{ n: number }>(`SELECT count(*) AS n FROM ${all.from}`, ...all.params)!.n;
+    const nAny = db.get<{ n: number }>(`SELECT count(*) AS n FROM ${any.from}`, ...any.params)!.n;
+    if (nAny - nAll > 0) notCarried.links = nAny - nAll;
+  }
+  for (const [name, cls] of classes) {
+    if (cls.kind === 'excluded') {
+      const scope = scopedTables(modules).get(name)?.scope;
+      const q = scope ? scopeQuery(name, scope, projectId, 'all') : null;
+      if (!q) continue;
+      const n = db.get<{ n: number }>(`SELECT count(*) AS n FROM ${q.from}`, ...q.params)!.n;
+      if (n > 0) notCarried[name] = n;
+    } else if (cls.kind === 'station' && schema.get(name)!.columns.some((c) => c.name === 'project_id')) {
+      const n = db.get<{ n: number }>(`SELECT count(*) AS n FROM ${quoteIdent(name)} WHERE project_id = ?`, projectId)!.n;
+      if (n > 0) notCarried[`station:${name}`] = n;
+    }
+  }
+  return { tables, notCarried, eventIds, head, classes, schema };
+}
+
+/** « 312 000 lignes, 250 000 au plus. » */
+export function tooBigText(what: string, got: number, max: number): string {
+  return `Ce projet est trop volumineux pour un fichier du projet : ${got.toLocaleString('fr-FR')} ${what}, ${max.toLocaleString('fr-FR')} au plus.`;
+}
