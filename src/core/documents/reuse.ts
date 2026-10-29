@@ -12,6 +12,7 @@ import type { FieldDef } from '../contracts/method';
 import { displayValue, isEmpty, normalizeFieldValue } from '../domain/fields';
 import { plural } from '../domain/text';
 import type { BuiltModel } from './sources';
+import { UUID_PATTERN } from '../domain/ids';
 
 /** Bornes d'une reprise : une valeur plus longue n'est jamais tronquée, elle n'est pas reprise. */
 export const REUSE_LIMITS = { valueChars: 10_000, values: 200, labelChars: 300, keyChars: 120, refChars: 40, labelsInSentence: 10 } as const;
@@ -230,56 +231,117 @@ export function applyCarriedValues(built: BuiltModel, carried: Record<string, st
 
 /* ------------------------------------------------------------------ Trace et phrases */
 
-export interface CarryOverTrace {
+export type CarryOverValue = { key: string; label: string; kind: 'field' | 'slot' };
+
+/** Cas 1 et 2 (B3) : le document d'origine est dans le même projet. */
+export interface SameProjectTrace {
   /** Référence du document d'origine (jamais son titre ni le nom de son projet). */
   fromRef: string;
   fromVersion: number;
   /** Clé et libellé de chaque valeur reprise, jamais le texte de la valeur. */
-  values: { key: string; label: string; kind: 'field' | 'slot' }[];
+  values: CarryOverValue[];
 }
+
+/**
+ * Cas 3 (B4) : le document d'origine est dans un autre projet. Aucune référence, aucun titre, aucun nom : deux identifiants
+ * opaques seulement, gardés pour revérifier une opération rejouée. Les libellés sont ceux des champs du projet cible.
+ */
+export interface OtherProjectTrace {
+  kind: 'other_project';
+  fromVersion: number;
+  values: { key: string; label: string; kind: 'field' }[];
+  source: { projectId: string; documentId: string };
+}
+
+export type CarryOverTrace = SameProjectTrace | OtherProjectTrace;
+
+export const isOtherProjectTrace = (t: CarryOverTrace): t is OtherProjectTrace => 'kind' in t;
 
 const REF_PATTERN = /^[\p{L}\p{N} ._-]+$/u;
 const TRACE_KEYS = ['fromRef', 'fromVersion', 'values'];
+const OTHER_TRACE_KEYS = ['kind', 'fromVersion', 'values', 'source'];
+const SOURCE_KEYS = ['projectId', 'documentId'];
 const ENTRY_KEYS = ['key', 'label', 'kind'];
 const hasOnly = (o: Record<string, unknown>, keys: string[]) => Object.keys(o).every((k) => keys.includes(k)) && keys.every((k) => k in o);
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
-/**
- * Garde stricte de la partie « reprise » d'un compte rendu reçu d'un autre poste (non validé par le contrat : enregistrement
- * libre). Rend la trace ou `null` ; ne lève jamais.
- */
-export function parseCarryOver(report: unknown): CarryOverTrace | null {
-  if (!isObject(report) || !isObject(report.carryOver)) return null;
-  const c = report.carryOver;
-  if (!hasOnly(c, TRACE_KEYS)) return null;
-  const { fromRef, fromVersion, values } = c;
-  if (typeof fromRef !== 'string' || fromRef.length < 1 || fromRef.length > REUSE_LIMITS.refChars || !REF_PATTERN.test(fromRef)) return null;
-  if (typeof fromVersion !== 'number' || !Number.isInteger(fromVersion) || fromVersion < 1 || fromVersion > 1_000_000) return null;
+function parseValues(values: unknown, fieldsOnly: boolean): CarryOverValue[] | null {
   if (!Array.isArray(values) || values.length < 1 || values.length > REUSE_LIMITS.values) return null;
-  const out: CarryOverTrace['values'] = [];
+  const out: CarryOverValue[] = [];
   for (const v of values) {
     if (!isObject(v) || !hasOnly(v, ENTRY_KEYS)) return null;
     if (typeof v.key !== 'string' || v.key.length < 1 || v.key.length > REUSE_LIMITS.keyChars) return null;
     if (typeof v.label !== 'string' || v.label.length < 1 || v.label.length > REUSE_LIMITS.labelChars) return null;
-    if (v.kind !== 'field' && v.kind !== 'slot') return null;
+    if (v.kind !== 'field' && !(v.kind === 'slot' && !fieldsOnly)) return null;
     out.push({ key: v.key, label: v.label, kind: v.kind });
   }
-  return { fromRef, fromVersion, values: out };
+  return out;
+}
+
+const validVersion = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 1_000_000;
+
+/**
+ * Garde stricte de la partie « reprise » d'un compte rendu reçu d'un autre poste (non validé par le contrat : enregistrement
+ * libre). Rend la trace (forme de B3 ou forme du cas 3) ou `null` ; ne lève jamais.
+ */
+export function parseCarryOver(report: unknown): CarryOverTrace | null {
+  if (!isObject(report) || !isObject(report.carryOver)) return null;
+  const c = report.carryOver;
+  if (hasOnly(c, OTHER_TRACE_KEYS)) {
+    const { kind, fromVersion, values, source } = c;
+    if (kind !== 'other_project' || !validVersion(fromVersion)) return null;
+    if (!isObject(source) || !hasOnly(source, SOURCE_KEYS)) return null;
+    const { projectId, documentId } = source;
+    if (typeof projectId !== 'string' || typeof documentId !== 'string' || !UUID_PATTERN.test(projectId) || !UUID_PATTERN.test(documentId) || projectId === documentId) return null;
+    const list = parseValues(values, true);
+    if (!list) return null;
+    return { kind: 'other_project', fromVersion, values: list as OtherProjectTrace['values'], source: { projectId, documentId } };
+  }
+  if (!hasOnly(c, TRACE_KEYS)) return null;
+  const { fromRef, fromVersion, values } = c;
+  if (typeof fromRef !== 'string' || fromRef.length < 1 || fromRef.length > REUSE_LIMITS.refChars || !REF_PATTERN.test(fromRef)) return null;
+  if (!validVersion(fromVersion)) return null;
+  const list = parseValues(values, false);
+  if (!list) return null;
+  return { fromRef, fromVersion, values: list };
 }
 
 const countText = (n: number) => plural(n, 'valeur reprise', 'valeurs reprises');
+
+/** D'où viennent les valeurs, dans les phrases : un nom pour le même projet, une formule fixe pour un autre projet. */
+const originText = (t: CarryOverTrace) => (isOtherProjectTrace(t) ? 'd’un document d’un autre projet de la même méthode' : `du document ${t.fromRef}`);
 
 /** Ligne du compte rendu de génération (`notices`). */
 export function carryOverSentence(t: CarryOverTrace): string {
   const shown = t.values.slice(0, REUSE_LIMITS.labelsInSentence).map((v) => v.label);
   const rest = t.values.length - shown.length;
   const labels = rest > 0 ? `${shown.join(', ')}, et ${plural(rest, 'autre', 'autres')}` : shown.join(', ');
-  return `${countText(t.values.length)} du document ${t.fromRef} (version ${t.fromVersion}) : ${labels}.`;
+  return `${countText(t.values.length)} ${originText(t)} (version ${t.fromVersion}) : ${labels}.`;
 }
 
 /** Fin de la phrase de l'événement « généré » : la même à l'origine et au rejeu. */
 export function carryOverEventSuffix(t: CarryOverTrace): string {
-  return ` — ${countText(t.values.length)} du document ${t.fromRef} (version ${t.fromVersion})`;
+  return ` — ${countText(t.values.length)} ${originText(t)} (version ${t.fromVersion})`;
+}
+
+/** Phrase d'ensemble du plan d'une reprise depuis un autre projet : ce qui n'est jamais repris. */
+export const OTHER_PROJECT_NOTE = 'Seuls les champs du document sont repris : ni les données de l’autre projet, ni les valeurs saisies dans son fichier, ni les champs qui désignent un élément.';
+
+export interface SourceRefusal {
+  code: 'VALIDATION' | 'IMMUTABLE';
+  message: string;
+}
+
+/**
+ * Refus clairs d'une source d'un autre projet, **à n'appeler qu'après** la décision de lecture (ils disent des choses que
+ * seul un lecteur du document peut apprendre). Ordre : document supprimé, projet supprimé (seulement si le projet porte
+ * une date de suppression), méthode. Un projet clôturé ou archivé reste une source valide : la source n'est jamais écrite.
+ */
+export function checkOtherProjectSource(p: { targetMethodKey: string; sourceMethodKey: string; sourceProject: object; documentDeleted: boolean }): SourceRefusal | null {
+  if (p.documentDeleted) return { code: 'IMMUTABLE', message: 'Le document d’origine a été supprimé : restaurez-le pour reprendre ses valeurs.' };
+  if ((p.sourceProject as { deletedAt?: unknown }).deletedAt) return { code: 'IMMUTABLE', message: 'Le projet du document d’origine a été supprimé : restaurez-le pour reprendre ses valeurs.' };
+  if (p.sourceMethodKey !== p.targetMethodKey) return { code: 'VALIDATION', message: 'Ce document appartient à un projet d’une autre méthode : la reprise entre méthodes différentes n’existe pas.' };
+  return null;
 }
 
 /** Phrase quand la copie de travail du document a été modifiée hors de l'application et n'est pas encore enregistrée. */
