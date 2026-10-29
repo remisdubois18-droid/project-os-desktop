@@ -15,6 +15,9 @@ import { compareRank, rankBetween, rankFromIndex } from './rank';
 /** Bornes partagées par l'écran et le service (décision à ratifier : 30 colonnes, 60 signes, 10 créées d'un coup). */
 export const BOARD_MAX_COLUMNS = 30;
 export const BOARD_LABEL_MAX = 60;
+/** Caractères refusés dans un nom de colonne : contrôle (sauts de ligne, tabulation, nul…) et séparateurs de ligne ou de paragraphe. */
+export const BOARD_LABEL_CONTROL = /[\p{Cc}\p{Zl}\p{Zp}]/u;
+export const BOARD_LABEL_CONTROL_MESSAGE = 'Le nom d’une colonne ne peut pas contenir de saut de ligne ni de caractère de contrôle.';
 export const BOARD_CREATE_MAX = 10;
 /** Cartes rangées d'un coup quand une colonne est retirée. */
 export const BOARD_REMOVE_MAX_CARDS = 500;
@@ -313,11 +316,12 @@ export function validateRemoveColumn(columns: readonly FreeColumn[], id: string,
 
 export type LabelCheck = { ok: true; label: string } | { ok: false; message: string };
 
-/** Nom d'une colonne : espaces autour retirés, obligatoire, 60 signes au plus ; les doublons sont permis. */
+/** Nom d'une colonne : espaces autour retirés, obligatoire, 60 signes au plus, sans saut de ligne ni caractère de contrôle ; les doublons sont permis. */
 export function validateColumnLabel(input: string): LabelCheck {
   const label = input.trim();
   if (label === '') return { ok: false, message: 'Le nom de la colonne est obligatoire.' };
   if (label.length > BOARD_LABEL_MAX) return { ok: false, message: `Le nom d’une colonne tient en ${BOARD_LABEL_MAX} signes au plus.` };
+  if (BOARD_LABEL_CONTROL.test(label)) return { ok: false, message: BOARD_LABEL_CONTROL_MESSAGE };
   return { ok: true, label };
 }
 

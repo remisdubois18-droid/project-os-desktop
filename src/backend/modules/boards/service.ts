@@ -29,6 +29,7 @@ import { limitClearedSummary, limitProblem, limitSetSummary } from '../../../cor
 import { cardHasDoneBox, DONE_DELETED, DONE_NOT_ON_BOARD, DONE_ON_STEPS, doneSummary } from '../../../core/domain/board-done';
 import { findType } from '../../../core/domain/method-model';
 import type { WorkspaceSession } from '../../workspace/session';
+import { startColumnId } from './migrations';
 
 interface ColumnRow {
   id: string;
@@ -152,8 +153,8 @@ export class BoardService {
 
   /* --------------------------------------------------------------------------------------- Colonnes libres */
 
-  private insertColumn(b: Pick<Board, 'project' | 'view'>, label: string, rank: string, now: string, who: string): string {
-    const id = this.s.newEntityId();
+  private insertColumn(b: Pick<Board, 'project' | 'view'>, label: string, rank: string, now: string, who: string, fixedId?: string): string {
+    const id = fixedId ?? this.s.newEntityId();
     this.s.db.run(
       `INSERT INTO board_columns (id, project_id, view_key, label, rank, created_at, created_by, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       id, b.project.id, b.view.key, label, rank, now, who, now, who,
@@ -164,7 +165,9 @@ export class BoardService {
   /**
    * Colonnes de départ d'un projet neuf (K-LIBRE, crochet de création de projet) : pour chaque vue Kanban dont tous les types
    * ont le même flux non vide, une colonne par étape, aux noms de la méthode. Ni placement, ni événement : les cartes sans
-   * ligne sont dans la première colonne. Identifiants créés par `newEntityId()` (imposés au rejeu).
+   * ligne sont dans la première colonne. **Identifiants calculés** (`startColumnId`, ceux de la migration `boards.0004`), jamais
+   * tirés : un poste pas encore à jour, migré ensuite, retrouve les mêmes lignes, et l'opération `projects.create` ne consomme
+   * aucun identifiant de plus (décision A d'ORCH sur la demande 11).
    */
   createStartColumns(project: Project): void {
     const def = this.s.projects.methodOf(project);
@@ -174,7 +177,7 @@ export class BoardService {
       if (view.kind !== 'kanban') continue;
       const info = boardMode(def, view);
       if (info.mode !== 'fixed') continue;
-      for (const column of startColumns(info.workflow, [])) this.insertColumn({ project, view }, column.label, column.rank, now, who);
+      for (const column of startColumns(info.workflow, [])) this.insertColumn({ project, view }, column.label, column.rank, now, who, startColumnId(project.id, view.key, column.key));
     }
   }
 
