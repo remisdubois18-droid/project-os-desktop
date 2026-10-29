@@ -427,6 +427,8 @@ export class BoardService {
           const host = settings.find((x) => x.stateKey === p.columnKey)?.mergedInto ?? null;
           if (host !== null) throw new PosError('VALIDATION', `La colonne « ${shown(p.columnKey)} » est regroupée avec « ${shown(host)} » : réglez la limite sur « ${shown(host)} ».`);
         }
+        // Au rejeu, une limite ne naît jamais sur ni une étape ni une colonne connues (aucune ligne orpheline : la colonne a pu être retirée).
+        if (!origin && !state && p.limit !== null) throw new PosError('NOT_FOUND', UNKNOWN_COLUMN, { id: p.columnKey });
         name = shown(p.columnKey);
       } else {
         if (origin && p.columnKey === '') throw new PosError('VALIDATION', PROVISIONAL_LIMIT);
