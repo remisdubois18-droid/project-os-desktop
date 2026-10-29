@@ -551,6 +551,8 @@ dans son fichier. Choix réversibles, à revoir.
   chevauchements « aucun chevauchement trouvé » ; Vitest 164 fichiers, 1923 tests réussis, 8 ignorés ; e2e 76 réussis,
   1 ignoré).
 
+2026-10-29 — **Annonce d'ORCH (P-6) : passage accordé à K-LIBRE-COLONNES** (D-63, D3 intégrée) pour les fichiers de cette zone listés dans « Fichiers attribués » de `docs/chantiers/K-LIBRE-COLONNES.md` : `src/core/studio/simulation.ts` (part de R, phrases seulement). Passage limité à ce que la fiche K-LIBRE écrit (« uniquement … ») ; aucune session ne tourne pour R-noyau.
+
 ## Compte rendu d'étape (2026-09-30T17:35Z) — mission non terminée, en attente des réponses R-1 à R-6
 
 | Lot | UC | État | Fichiers | Vérification |

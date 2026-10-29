@@ -41,6 +41,8 @@ Preuve : essais rouges puis verts, sorties citées ; `npm run typecheck` des deu
 2026-10-28 — Preuves : typecheck node+web, lint:boundaries verts ; 137 fichiers d'essais ciblés verts hors `documents-one` (4 échecs préexistants constatés aussi sans correctif) ; e2e deux passes.
 2026-10-28 — Audit : `newEntityId()` (communications, ui, checklists, recordings/shares, meetings, access, imports) passe par le garde ; les autres `newId()` (session.record, recordings, providers, extensions, sync) sont des identifiants locaux non imposés au rejeu. Aucune fixture existante adaptée (aucun essai existant rouge).
 
+2026-10-29 — **Annonce d'ORCH (P-6) : passage accordé à F2-DEPOT-DOSSIER** (D-63, F1A intégrée) pour les fichiers de cette zone listés dans « Fichiers attribués » de `docs/chantiers/F2-DEPOT-DOSSIER.md` : `src/backend/modules/sync/recovery-fields.ts` (entrées `projectfile.*` seulement) et `src/backend/modules/backup/audit.ts` (entrées de libellés et regex `SUMMARY_SUBJECT` : extension confirmée par ORCH). Passage limité à ce que la fiche F2 écrit (« uniquement … ») ; aucune session ne tourne pour SEC-REPLAY-NOYAU.
+
 ## Demandes au coordinateur
 
 (vide)
