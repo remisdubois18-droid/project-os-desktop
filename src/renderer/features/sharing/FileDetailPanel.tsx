@@ -9,7 +9,7 @@ import type { ProjectFileApplied, ProjectFileInspection, ProjectFileListEntry } 
 import { call, toApiError } from '../../api/client';
 import { Button, Spinner } from '../../components/ui';
 import { useNavigation } from '../../shell/navigation';
-import { FOCUS_IDS, NO_UPDATE, createResultView, entryTitle, focusTarget, previewView, refusalMessage } from './sharing-messages';
+import { FOCUS_IDS, createResultView, entryTitle, focusTarget, previewView, refusalMessage } from './sharing-messages';
 import { focusId } from './use-sharing';
 
 export function FileDetailPanel({ entry, name, confirmName, onBack, onCreated }: { entry: ProjectFileListEntry; name: NameStatus | undefined; confirmName: () => Promise<boolean>; onBack: () => void; onCreated: () => void }) {
@@ -132,7 +132,6 @@ export function FileDetailPanel({ entry, name, confirmName, onBack, onCreated }:
                   <li key={i}>{m}</li>
                 ))}
               </ul>
-              {insp?.blockers.some((b) => b.reason === 'already_present') && <p>{NO_UPDATE}</p>}
             </div>
           )}
         </>
