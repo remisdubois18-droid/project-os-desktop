@@ -234,8 +234,12 @@ export class BoardService {
       }
       const now = this.s.now();
       const who = this.s.actor.name;
-      if (destination !== null) {
-        for (const itemId of p.cardIds) this.upsertPlacement(b.project.id, b.view.key, itemId, destination, now, who);
+      // Au rejeu, l'opération vient d'un autre poste : seules les cartes de ce projet vont dans une colonne de ce tableau
+      // (les autres sont ignorées, jamais déplacées ni placées au nom de ce projet).
+      const cardIds = replayed ? this.ownCards(b.project.id, p.cardIds) : p.cardIds;
+      const target = destination !== null && (!replayed || this.columnRows(b.project.id, b.view.key).some((c) => c.id === destination)) ? destination : null;
+      if (target !== null) {
+        for (const itemId of cardIds) this.upsertPlacement(b.project.id, b.view.key, itemId, target, now, who);
       }
       if (existing) this.s.db.run('DELETE FROM board_columns WHERE id = ?', existing.id);
       // La limite d'une colonne retirée disparaît avec elle (à l'origine comme au rejeu, par l'identifiant de la colonne retirée).
@@ -245,18 +249,23 @@ export class BoardService {
         b.project.id, b.view.key, b.project.id, b.view.key,
       );
       if (existing) {
-        const target = destination === null ? null : this.s.db.get<{ label: string }>('SELECT label FROM board_columns WHERE id = ?', destination)?.label ?? null;
-        const moved = p.cardIds.length > 0 && target !== null ? `${p.cardIds.length === 1 ? ' ; sa carte est' : ' ; ses cartes sont'} dans « ${target} »` : '';
+        const targetLabel = target === null ? null : this.s.db.get<{ label: string }>('SELECT label FROM board_columns WHERE id = ?', target)?.label ?? null;
+        const moved = cardIds.length > 0 && targetLabel !== null ? `${cardIds.length === 1 ? ' ; sa carte est' : ' ; ses cartes sont'} dans « ${targetLabel} »` : '';
         this.record(b, b.project.id, 'columnRemoved', `Colonne « ${existing.label} » retirée${moved}`);
       }
       return this.state(b);
     });
   }
 
+  /** Cartes (supprimées comprises) de ce projet parmi les identifiants reçus. */
+  private ownCards(projectId: string, ids: readonly string[]): string[] {
+    return [...new Set(ids)].filter((id) => this.s.db.get<{ id: string }>('SELECT id FROM items WHERE id = ? AND project_id = ?', id, projectId) !== undefined);
+  }
+
   private upsertPlacement(projectId: string, viewKey: string, itemId: string, columnId: string, now: string, who: string): void {
     this.s.db.run(
       `INSERT INTO board_placements (item_id, view_key, project_id, column_id, created_at, created_by, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT (item_id, view_key) DO UPDATE SET column_id = excluded.column_id, updated_at = excluded.updated_at, updated_by = excluded.updated_by`,
+       ON CONFLICT (item_id, view_key) DO UPDATE SET project_id = excluded.project_id, column_id = excluded.column_id, updated_at = excluded.updated_at, updated_by = excluded.updated_by`,
       itemId, viewKey, projectId, columnId, now, who, now, who,
     );
   }

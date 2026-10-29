@@ -185,6 +185,12 @@ export interface SyncAuthority {
    * serveur y écrit le corps d'un `PUT` en flux — même volume que le magasin, rangement par renommage atomique.
    */
   contentTempFile(): string;
+  /**
+   * Refus de dépôt connu **avant** de lire le corps (CORR-AUDIT-47, point 6) : le droit d'écriture ne dépend que du compte du jeton
+   * et du projet (ou de la portée « espace ») de la requête. `null` : le dépôt peut suivre ; le contrôle sous verrou de `content`
+   * reste (défense en profondeur). Optionnel : une autorité qui ne le porte pas contrôle seulement à la fin.
+   */
+  contentDepositRefusal?(account: AuthorityAccount, projectId: string | null, scope: string | null): Promise<ContentReply | null>;
   revokeToken(body: unknown): Promise<{ accountId: string; revoked: boolean }>;
   /**
    * Renouvellement du jeton présenté par son titulaire (`POST /v1/tokens/rotate`, CH-97 — décision « mono-poste par
@@ -2376,6 +2382,22 @@ export class PointAuthority implements SyncAuthority {
   /** Temporaire du dossier des contenus pour un corps `PUT` écrit en flux par le serveur (même volume : rangement atomique). */
   contentTempFile(): string {
     return this.contents.tempPath();
+  }
+
+  contentDepositRefusal(account: AuthorityAccount, projectId: string | null, scope: string | null): Promise<ContentReply | null> {
+    return this.exclusive(async () => {
+      const access = accessService(this.app.requireSession());
+      if (scope !== null) {
+        if (scope !== CONTENT_SCOPE_SPACE || projectId) return reply(400, 'invalid_scope', 'Portée de contenu inconnue, ou combinée à un projet.');
+        if (!access.accounts().some((a) => a.id === account.accountId && a.active)) return reply(403, 'forbidden', 'Compte inconnu ou désactivé : accès au contenu refusé.');
+        if (!this.accountWritesSpaceContent(access, account.accountId)) return reply(403, 'no_write_access', `Le compte « ${account.accountName} » ne peut pas déposer de modèle dans cet espace : dépôt refusé.`);
+        return null;
+      }
+      if (!projectId) return reply(400, 'project_required', 'Projet du contenu exigé (paramètre « projectId »).');
+      if (!this.db.get('SELECT 1 AS x FROM projects WHERE id = ?', projectId)) return reply(404, 'unknown_project', 'Projet inconnu du point.');
+      if (!access.accountWritesInProject(account.accountId, projectId)) return reply(403, 'no_write_access', `Le compte « ${account.accountName} » n’écrit pas dans ce projet : dépôt refusé.`);
+      return null;
+    });
   }
 
   /**
