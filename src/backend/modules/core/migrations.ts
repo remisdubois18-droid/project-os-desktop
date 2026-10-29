@@ -393,6 +393,14 @@ export const coreMigrations: Migration[] = [
       }
     },
   },
+  {
+    id: 'core.0013_project_trash',
+    description:
+      'Projet supprimé (A5, UC-37, UC-42) : colonne facultative `projects.deleted_at` (nulle partout) ; le statut et le contenu du projet ne changent pas, rien n’est effacé',
+    up(db) {
+      db.exec(`ALTER TABLE projects ADD COLUMN deleted_at TEXT;`);
+    },
+  },
 ];
 
 /** Clé de départ de `core.0012_item_rank` : entier en base 62 sur 8 signes (même résultat que `rankFromIndex`, copie voulue). */

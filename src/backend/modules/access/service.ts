@@ -1215,6 +1215,12 @@ export class AccessService {
         const projected: ProjectSummary[] = [];
         const copies: unknown[] = [];
         for (const p of result as ProjectSummary[]) {
+          // Projet supprimé (A5) : rendu seulement à qui lit le projet en entier et peut le restaurer ; sinon écarté
+          // (ni nom, ni résumé projeté, ni copie).
+          if (p.deletedAt) {
+            if (canRead('projects.get', p.id) && canRead('projects.restore', p.id)) entire.push(p);
+            continue;
+          }
           if (canRead('projects.get', p.id)) entire.push(p);
           else if (this.copyProjectHeld(p.id)) copies.push(p);
           else {
