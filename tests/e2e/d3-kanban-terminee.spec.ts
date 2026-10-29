@@ -238,8 +238,14 @@ test('repère du tableau, rien d’autre : le tableau de bord, la page des proje
   expect(dashBefore.length).toBeGreaterThan(100);
   const projectsBefore = await projectsPage();
   await page.locator('.project-card', { hasText: 'Projet en retard' }).click();
-  const remindersBefore = await reminders();
-  expect(remindersBefore.panel).toMatch(/Carte 1/);
+  // Le centre de rappels se remplit après son ouverture : attendre l'état chargé (relecture à chaque essai), pas une lecture unique.
+  let remindersBefore = await reminders();
+  await expect
+    .poll(async () => {
+      remindersBefore = await reminders();
+      return remindersBefore.panel;
+    }, { timeout: 8000 })
+    .toMatch(/Carte 1/);
   expect(projectsBefore.join(' ')).toContain('Projet en retard');
   await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
   for (const n of [1, 2, 3]) {
