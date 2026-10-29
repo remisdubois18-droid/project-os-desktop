@@ -24,7 +24,7 @@ import { isStationHistory, stationDataOf } from '../sync/station';
 import { rowVerdict, scopedTables, type ScopeReader } from '../sync/scopes';
 import type { BackendModule } from '../types';
 import { fileError, type ReadFile } from './read';
-import { classifyTables, orderByDependencies, type TableClass } from './select';
+import { classifyTables, orderByDependencies, outgoingRefs, type OutgoingRef, type TableClass } from './select';
 import { readSchema, type Schema } from './schema-info';
 import { probe } from './service';
 import { join } from 'node:path';
@@ -101,7 +101,7 @@ function checkCompatibility(session: WorkspaceSession, header: ProjectFileHeader
 
 /* ------------------------------------------------------------------ Base de contrôle ---------------------- */
 
-function buildControl(session: WorkspaceSession, schema: Schema, header: ProjectFileHeader, body: ProjectFileBody, definition: Record<string, unknown>, checksum: string): SqliteDb {
+function buildControl(session: WorkspaceSession, schema: Schema, header: ProjectFileHeader, body: ProjectFileBody, definition: Record<string, unknown>, checksum: string, clearable: readonly OutgoingRef[]): SqliteDb {
   const control = new SqliteDb(':memory:');
   try {
     const ddl = session.db.all<{ sql: string }>(
@@ -126,7 +126,9 @@ function buildControl(session: WorkspaceSession, schema: Schema, header: Project
       for (const t of orderByDependencies(body.tables.map((x) => x.name), schema)) {
         const table = body.tables.find((x) => x.name === t)!;
         const sql = `INSERT INTO "${table.name}" (${table.columns.map((c) => `"${c}"`).join(', ')}) VALUES (${table.columns.map(() => '?').join(', ')})`;
-        for (const row of table.rows) control.run(sql, ...row);
+        // Les lignes visées par ces clés (modèles de documents) ne sont pas dans le fichier : elles ne s'y jugent pas.
+        const cleared = clearable.filter((r) => r.table === table.name).map((r) => table.columns.indexOf(r.column));
+        for (const row of table.rows) control.run(sql, ...row.map((v, i) => (cleared.includes(i) ? null : v)));
       }
     });
     return control;
@@ -292,7 +294,20 @@ function methodBlocker(session: WorkspaceSession, def: Record<string, unknown>, 
 
 /* ------------------------------------------------------------------ Vérification complète ----------------- */
 
+/**
+ * Un fichier hostile peut déclencher une erreur que ce code n'a pas prévue : elle devient un refus générique (`hostile`), qui ne
+ * recopie aucune valeur du fichier (le message d'une erreur système pourrait la citer, et la trace de l'appel avec lui).
+ */
 export async function verifyProjectFile(input: VerifyInput): Promise<Verified> {
+  try {
+    return await verifyUnguarded(input);
+  } catch (e) {
+    if (PosError.is(e)) throw e;
+    throw hostile();
+  }
+}
+
+async function verifyUnguarded(input: VerifyInput): Promise<Verified> {
   const { session, modules, read } = input;
   const header = read.header;
   const judged = parseProjectFileBody(read.bodyValue);
@@ -308,7 +323,7 @@ export async function verifyProjectFile(input: VerifyInput): Promise<Verified> {
   const checksum = checksumOf(checked.definition);
   const now = Date.parse(session.now());
 
-  const control = buildControl(session, schema, header, body, definition, checksum);
+  const control = buildControl(session, schema, header, body, definition, checksum, outgoingRefs(schema, classes).clearable);
   let found: ReturnType<typeof judgeRows>;
   try {
     try {

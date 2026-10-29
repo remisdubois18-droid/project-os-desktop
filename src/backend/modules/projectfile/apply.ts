@@ -14,6 +14,8 @@ import type { BackendModule } from '../types';
 import { fileError, type ReadFile } from './read';
 import { isTeamSpace, refusal } from './service';
 import { verifyProjectFile } from './verify';
+import { classifyTables, outgoingRefs } from './select';
+import { readSchema } from './schema-info';
 import { PROJECT_FILE_PHRASES } from '../../../core/contracts/project-file';
 
 export interface ApplyInput {
@@ -45,82 +47,90 @@ export async function applyProjectFile(input: ApplyInput, internals: ApplyIntern
     throw new PosError('CONFLICT', first.message, { reason: first.reason, blockers: inspection.blockers });
   }
   const P = header.project.id;
+  const schema = readSchema(session.db);
+  const clearable = outgoingRefs(schema, classifyTables(modules, schema).classes).clearable;
   let cleared = 0;
   let methodAdded = false;
   const received = { id: '' };
 
-  session.tx(() => {
-    const db = session.db;
-    // Revérifié dans la transaction : un autre appel a pu s'intercaler depuis la vérification.
-    if (db.get('SELECT 1 AS x FROM projects WHERE id = ?', P)) throw refusal('VALIDATION', 'already_present', PROJECT_FILE_PHRASES.already_present);
-    if (inspection.method.status === 'to-add') {
-      session.methods.importDefinition(body.method);
-      methodAdded = true;
-    }
-    db.exec('PRAGMA defer_foreign_keys = ON');
-    const byName = new Map(body.tables.map((t) => [t.name, t]));
-    // L'historique d'abord : les numéros locaux sont attribués dans l'ordre d'origine ; la trace de réception vient juste
-    // après, puis les autres lignes. Les colonnes qui portent un numéro d'historique (migration de méthode) sont remappées.
-    const events = byName.get('events')!;
-    const eventSeq = new Map<string, number>();
-    const insertInto = (name: string, row: (string | number | null)[], cols: string[]): number => {
-      const sql = `INSERT INTO "${name}" (${cols.map((c) => `"${c}"`).join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`;
-      return db.run(sql, ...row).lastInsertRowid;
-    };
-    const corr = events.columns.indexOf('correlation_id');
-    let lastEventSeq = 0;
-    for (const row of events.rows) {
-      lastEventSeq = insertInto('events', row, events.columns);
-      if (typeof row[corr] === 'string' && !eventSeq.has(row[corr] as string)) eventSeq.set(row[corr] as string, lastEventSeq);
-    }
-    internals.afterTable?.('events');
-    // Une seule trace de réception, au nom du receveur : texte fixe et nombres seulement, aucun nom saisi.
-    const receivedAt = session.record({
-      projectId: P,
-      entityKind: 'project_file',
-      entityId: P,
-      action: 'received',
-      data: {
-        summary: RECEIVED_SUMMARY,
-        bodySha256: read.bodySha256,
-        originWorkspaceId: header.origin.workspaceId,
-        authorId: header.createdBy.id,
-        events: header.history.events,
-        counts: header.counts,
-        head: header.history.head,
-      },
-    });
-    received.id = receivedAt.id;
-    for (const t of body.tables) {
-      if (t.name === 'events') continue;
-      const tpl = t.name === 'document_details' ? t.columns.indexOf('template_id') : t.name === 'document_versions' ? t.columns.indexOf('template_version_id') : -1;
-      const tplTable = t.name === 'document_details' ? 'document_templates' : 'document_template_versions';
-      const seqCol = t.name === 'project_migrations' ? t.columns.indexOf('event_seq') : -1;
-      const idCol = t.columns.indexOf('id');
-      for (const row of t.rows) {
-        const values = [...row];
-        if (tpl >= 0 && typeof values[tpl] === 'string' && !db.get(`SELECT 1 AS x FROM "${tplTable}" WHERE id = ?`, values[tpl])) {
-          values[tpl] = null;
-          cleared += 1;
-        }
-        if (seqCol >= 0) {
-          // La trace de réception ne compte pas comme une modification : sans événement d'origine après la migration, le
-          // retour arrière reste possible, comme dans l'espace d'origine (UC-14).
-          const own = eventSeq.get(String(values[idCol])) ?? 0;
-          values[seqCol] = own > 0 && own >= lastEventSeq ? receivedAt.seq : own;
-        }
-        insertInto(t.name, values, t.columns);
+  try {
+    session.tx(() => {
+      const db = session.db;
+      // Revérifié dans la transaction : un autre appel a pu s'intercaler depuis la vérification.
+      if (db.get('SELECT 1 AS x FROM projects WHERE id = ?', P)) throw refusal('VALIDATION', 'already_present', PROJECT_FILE_PHRASES.already_present);
+      if (inspection.method.status === 'to-add') {
+        session.methods.importDefinition(body.method);
+        methodAdded = true;
       }
-      internals.afterTable?.(t.name);
-    }
-    // Les personnes vues : insertion si absente, jamais de mise à jour d'une ligne existante.
-    const now = session.now();
-    for (const a of inspection.authors) {
-      if (a.id === '') continue;
-      db.run('INSERT INTO actors (id, name, first_seen_at, last_seen_at) SELECT ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM actors WHERE id = ?)', a.id, a.name, now, now, a.id);
-    }
-    if (db.all('PRAGMA foreign_key_check').length > 0) throw new PosError('INTERNAL', 'Le projet repris contient une référence rompue : rien n’a été appliqué.');
-  });
+      db.exec('PRAGMA defer_foreign_keys = ON');
+      const byName = new Map(body.tables.map((t) => [t.name, t]));
+      // L'historique d'abord : les numéros locaux sont attribués dans l'ordre d'origine ; la trace de réception vient juste
+      // après, puis les autres lignes. Les colonnes qui portent un numéro d'historique (migration de méthode) sont remappées.
+      const events = byName.get('events')!;
+      const eventSeq = new Map<string, number>();
+      const insertInto = (name: string, row: (string | number | null)[], cols: string[]): number => {
+        const sql = `INSERT INTO "${name}" (${cols.map((c) => `"${c}"`).join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`;
+        return db.run(sql, ...row).lastInsertRowid;
+      };
+      const corr = events.columns.indexOf('correlation_id');
+      let lastEventSeq = 0;
+      for (const row of events.rows) {
+        lastEventSeq = insertInto('events', row, events.columns);
+        if (typeof row[corr] === 'string' && !eventSeq.has(row[corr] as string)) eventSeq.set(row[corr] as string, lastEventSeq);
+      }
+      internals.afterTable?.('events');
+      // Une seule trace de réception, au nom du receveur : texte fixe et nombres seulement, aucun nom saisi.
+      const receivedAt = session.record({
+        projectId: P,
+        entityKind: 'project_file',
+        entityId: P,
+        action: 'received',
+        data: {
+          summary: RECEIVED_SUMMARY,
+          bodySha256: read.bodySha256,
+          originWorkspaceId: header.origin.workspaceId,
+          authorId: header.createdBy.id,
+          events: header.history.events,
+          counts: header.counts,
+          head: header.history.head,
+        },
+      });
+      received.id = receivedAt.id;
+      for (const t of body.tables) {
+        if (t.name === 'events') continue;
+        const tpl = t.name === 'document_details' ? t.columns.indexOf('template_id') : t.name === 'document_versions' ? t.columns.indexOf('template_version_id') : -1;
+        const tplTable = t.name === 'document_details' ? 'document_templates' : 'document_template_versions';
+        const seqCol = t.name === 'project_migrations' ? t.columns.indexOf('event_seq') : -1;
+        const idCol = t.columns.indexOf('id');
+        for (const row of t.rows) {
+          const values = [...row];
+          if (tpl >= 0 && typeof values[tpl] === 'string' && !db.get(`SELECT 1 AS x FROM "${tplTable}" WHERE id = ?`, values[tpl])) {
+            values[tpl] = null;
+            cleared += 1;
+          }
+          if (seqCol >= 0) {
+            // La trace de réception ne compte pas comme une modification : sans événement d'origine après la migration, le
+            // retour arrière reste possible, comme dans l'espace d'origine (UC-14).
+            const own = eventSeq.get(String(values[idCol])) ?? 0;
+            values[seqCol] = own > 0 && own >= lastEventSeq ? receivedAt.seq : own;
+          }
+          insertInto(t.name, values, t.columns);
+        }
+        internals.afterTable?.(t.name);
+      }
+      // Les personnes vues : insertion si absente, jamais de mise à jour d'une ligne existante.
+      const now = session.now();
+      for (const a of inspection.authors) {
+        if (a.id === '') continue;
+        db.run('INSERT INTO actors (id, name, first_seen_at, last_seen_at) SELECT ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM actors WHERE id = ?)', a.id, a.name, now, now, a.id);
+      }
+      if (db.all('PRAGMA foreign_key_check').length > 0) throw new PosError('INTERNAL', 'Le projet repris contient une référence rompue : rien n’a été appliqué.');
+    });
+  } catch (e) {
+    // Une contrainte de la base ou une erreur système : jamais recopiée (elle pourrait citer une valeur du fichier).
+    if (PosError.is(e)) throw e;
+    throw new PosError('INTERNAL', 'Le projet n’a pas pu être repris : rien n’a été modifié.');
+  }
 
   const files: Record<ProjectFileState, number> = { found: 0, 'size-differs': 0, missing: 0, unreachable: 0 };
   for (const f of inspection.files) files[f.state] += 1;

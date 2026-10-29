@@ -76,6 +76,39 @@ export function linkedToProject(table: string, schema: Schema, classes: Readonly
   return info.foreignKeys.some((fk) => fk.table === 'projects' || fk.table === 'items' || classes.get(fk.table)?.kind === 'carried');
 }
 
+export interface OutgoingRef {
+  table: string;
+  column: string;
+  /** Table visée (de portée espace) et sa colonne (la clé primaire `id` si la clé étrangère n'en nomme pas). */
+  target: string;
+  targetColumn: string;
+}
+
+/**
+ * Clés étrangères des tables reprises vers une table qui n'est pas reprise. La méthode du projet est jointe (ligne de
+ * `method_versions`) ; une clé vers une table de **portée espace** (modèles de documents) est conservée telle quelle à la
+ * fabrication et **vidée à l'application** si la ligne manque chez le receveur ; toute autre clé sortante est une erreur de
+ * classement qui fait refuser la fabrication (aucune dépendance ne disparaît en silence).
+ */
+export function outgoingRefs(schema: Schema, classes: ReadonlyMap<string, TableClass>): { clearable: OutgoingRef[]; unsupported: string[] } {
+  const clearable: OutgoingRef[] = [];
+  const unsupported: string[] = [];
+  for (const [name, cls] of classes) {
+    if (cls.kind !== 'carried') continue;
+    const info = schema.get(name)!;
+    for (const fk of info.foreignKeys) {
+      const target = classes.get(fk.table);
+      if (target?.kind === 'carried' || fk.table === 'method_versions') continue;
+      const column = info.columns.find((c) => c.name === fk.from)!;
+      if (target?.kind === 'workspace' && !column.notNull) {
+        const targetInfo = schema.get(fk.table)!;
+        clearable.push({ table: name, column: fk.from, target: fk.table, targetColumn: fk.to ?? primaryKeyOf(targetInfo)[0] ?? 'id' });
+      } else unsupported.push(`${name}.${fk.from}`);
+    }
+  }
+  return { clearable, unsupported };
+}
+
 /** Tables reprises, ordonnées d'après les clés étrangères entre elles (cycles tolérés : l'ordre d'arrivée sert de repli). */
 export function orderByDependencies(names: readonly string[], schema: Schema): string[] {
   const set = new Set(names);
@@ -253,6 +286,9 @@ export function collectProject(db: Db, modules: readonly BackendModule[], projec
     if (n > 0) notCarried[`unclassified:${t}`] = n;
   }
   const carried = [...classes].filter(([, c]) => c.kind === 'carried').map(([t]) => t);
+  const refs = outgoingRefs(schema, classes);
+  if (refs.unsupported.length > 0)
+    throw new PosError('VALIDATION', `Cette version du logiciel ne sait pas reprendre la dépendance « ${refs.unsupported[0]} » : le fichier n’a pas été fabriqué.`, { reason: 'unclassified', table: refs.unsupported[0] });
   const stationColumns = new Set(modules.flatMap((m) => (m.replication?.stationColumns ?? []).map((c) => `${c.table}.${c.column}`)));
   const eventKinds = new Set(stationDataOf(modules).eventKinds);
   const recordingProposals = recordingProposalIds(db);
