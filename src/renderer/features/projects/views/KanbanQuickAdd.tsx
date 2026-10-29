@@ -5,7 +5,7 @@
  * deux écritures ne sont pas atomiques : si la seconde est refusée, la carte reste dans la première colonne et l'écran le dit.
  * Un type dont un champ est obligatoire passe par la fiche complète, titre déjà saisi.
  */
-import { useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import type { Item } from '../../../../core/contracts/entities';
 import type { ViewDef } from '../../../../core/contracts/method';
 import { initialFieldValues, missingRequired } from '../../../../core/domain/fields';
@@ -68,11 +68,21 @@ export function KanbanQuickAdd({ ctx, view, state, stateLabel, initial, initialL
     setChosen(null);
   }
   const id = `kanban-quick-${state}`;
+  const openId = `${id}-open`;
   const busy = useRef(false);
   const input = useRef<HTMLInputElement>(null);
+  // Le formulaire disparaît avec son bouton : le focus revient à « + Ajouter une carte » (avant l'ouverture de la fiche, pour qu'elle
+  // y revienne aussi à sa fermeture).
+  const refocus = useRef(false);
+  useLayoutEffect(() => {
+    if (open || !refocus.current) return;
+    refocus.current = false;
+    document.getElementById(openId)?.focus();
+  });
   if (readOnly) return null;
 
   const close = () => {
+    refocus.current = true;
     setOpen(false);
     setTitle('');
     setError('');
@@ -140,7 +150,7 @@ export function KanbanQuickAdd({ ctx, view, state, stateLabel, initial, initialL
 
   if (!open) {
     return (
-      <Button size="sm" variant="ghost" className="kanban-add" onClick={() => setOpen(true)}>
+      <Button id={openId} size="sm" variant="ghost" className="kanban-add" onClick={() => setOpen(true)}>
         {QUICK_ADD_OPEN}
       </Button>
     );
