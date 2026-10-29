@@ -198,6 +198,8 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'projects.reopen': w('Rouvrir un projet', 'projects', project('id')),
   'projects.archive': w('Archiver un projet', 'projects', project('id')),
   'projects.unarchive': w('Sortir un projet des archives', 'projects', project('id')),
+  'projects.delete': w('Supprimer un projet', 'projects', project('id')),
+  'projects.restore': w('Restaurer un projet', 'projects', project('id')),
 
   /* ---------------------------------------------------------------- Phases, jalons, références */
   'baselines.list': r('Lister les références', 'milestones', project()),

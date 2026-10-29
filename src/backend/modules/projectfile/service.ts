@@ -221,11 +221,13 @@ export async function fabricateProjectFile(input: FabricateInput, internals: Bui
   if (input.plain !== true)
     throw refusal('VALIDATION', null, 'Le fichier du projet est en clair : toute personne qui peut le lire lit tout le projet. Confirmez que vous voulez un fichier en clair pour continuer.');
   if (isTeamSpace(session)) throw refusal('UNSUPPORTED', 'team_space', PROJECT_FILE_PHRASES.team_space);
-  const project = session.db.get<{ id: string; name: string; code: string | null; status: string; method_key: string; method_version: string }>(
-    'SELECT id, name, code, status, method_key, method_version FROM projects WHERE id = ?',
+  const project = session.db.get<{ id: string; name: string; code: string | null; status: string; method_key: string; method_version: string; deleted_at: string | null }>(
+    'SELECT id, name, code, status, method_key, method_version, deleted_at FROM projects WHERE id = ?',
     input.projectId,
   );
   if (!project) throw refusal('NOT_FOUND', null, 'Ce projet n’existe pas dans cet espace.');
+  // Projet supprimé (A5) : ni enregistré dans le dossier partagé ni donné ; rien n'est écrit.
+  if (project.deleted_at) throw refusal('VALIDATION', null, 'Ce projet est supprimé : restaurez-le avant de l’enregistrer ou de le donner.');
   await beforeCollect?.({ id: project.id, name: project.name });
 
   const collected = collectProject(session.db, modules, project.id);

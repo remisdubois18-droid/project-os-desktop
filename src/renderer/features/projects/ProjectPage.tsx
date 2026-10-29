@@ -40,6 +40,7 @@ import { ViewActions } from './views/view-actions';
 import { DEFAULT_VIEW_TABLE_OPTIONS } from '../../../core/domain/view-table';
 import { callIfAllowed, callOrIfAllowed } from '../../components/permissions';
 import { PartialReadNotice } from './partial-read-notice';
+import { TrashedProjectNotice } from './TrashedProjectNotice';
 
 /** Onglets propres à l'écran du projet (hors modules et vues), accessibles par `ProjectContext.showTab` —
  *  chaque clé produite par `projectNavAdapter` sans préfixe `tab:`/`view:` y figure. */
@@ -203,6 +204,9 @@ export function ProjectPage({
   // chargement sans fin (fiche `uc08-visibilite`, T0). Aucun appel contrôlé ajouté : le message est choisi par l'aperçu.
   if (!ctx && (detail.data === null || items.data === null)) return <div className="page"><PartialReadNotice projectId={projectId} /></div>;
   if (!ctx) return <div className="page"><Spinner /></div>;
+
+  // Projet supprimé (A5) : un avis à la place du projet, aucun onglet rendu ; jamais l'avis d'un autre projet (état d'avant).
+  if (ctx.project.id === projectId && ctx.project.deletedAt) return <TrashedProjectNotice key={projectId} project={ctx.project} />;
 
   const def = ctx.method.definition;
   const { project } = ctx;

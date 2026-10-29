@@ -11,6 +11,7 @@ import { projectFormSections } from '../../../core/domain/method-model';
 import { ClosurePanel } from './ClosurePanel';
 import { FormSections } from './FormSections';
 import { MigrationPanel } from './MigrationPanel';
+import { ProjectTrashPanel } from './ProjectTrashPanel';
 
 /** Choix d'un champ « Référence à un élément » : éléments du projet du type visé, libellé « référence — titre » (comme ItemEditor). */
 export function projectReferenceOptions(items: ProjectContext['items'], refType: string | undefined) {
@@ -107,6 +108,7 @@ export function ProjectSheet({ project, method, ctx }: { project: Project; metho
     </form>
     <MigrationPanel project={project} methodName={method.name} />
     <ClosurePanel ctx={ctx} project={project} />
+    <ProjectTrashPanel project={project} ctx={ctx} />
     </div>
   );
 }

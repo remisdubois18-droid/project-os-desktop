@@ -93,6 +93,8 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   'projects.reopen': none(),
   'projects.archive': none(),
   'projects.unarchive': none(),
+  'projects.delete': none(),
+  'projects.restore': none(),
   'projects.revertMigration': none(),
   'baselines.capture': create('label'),
   // Journalisée sous `baselines.apply` (S3 de `COLLAB_CONFLITS`) : même libellé saisi, créé par l'opération ; l'instantané n'est pas saisi.

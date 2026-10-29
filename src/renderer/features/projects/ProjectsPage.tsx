@@ -1,17 +1,19 @@
 /** Liste des projets de l'espace et création (UC-04, UC-05). */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ProjectReach } from '../../../core/contracts/api/access';
 import { toIsoDate } from '../../../core/domain/dates';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, Spinner } from '../../components/ui';
-import { callIfAllowed } from '../../components/permissions';
+import { callIfAllowed, readProjectRights } from '../../components/permissions';
 import { plural } from '../../components/text';
 import { useNavigation } from '../../shell/navigation';
 import { copyScopeCount, isCopy, neutralDateTime } from './copy-text';
 import { ModulePanels } from './module-panels';
 import { NewProjectWizard } from './NewProjectWizard';
 import { ListErrorNotice } from './partial-read-notice';
+import { TrashedProjects, ProjectsNoticeRegion, takeProjectsNotice } from './TrashedProjects';
+import { trashedChipLabel, trashedProjects, TRASHED_LIST_TITLE } from './project-trash-model';
 
 const STATUS_LABEL = { active: 'Actif', closed: 'Clôturé', archived: 'Archivé' } as const;
 
@@ -27,10 +29,20 @@ const REACH_BADGE: Record<Exclude<ProjectReach, 'entire'>, { label: string; tone
   none: { label: 'Non reçu par ce poste', tone: 'muted' },
 };
 
+/** Puce « Supprimés (N) » (A5) : n'existe que s'il y a au moins un projet supprimé ; le nombre est dans son nom. */
+export function TrashedChip({ count, pressed, onClick }: { count: number; pressed: boolean; onClick: () => void }) {
+  if (count === 0) return null;
+  return (
+    <Button size="sm" variant={pressed ? 'primary' : 'secondary'} aria-pressed={pressed} onClick={onClick}>
+      {trashedChipLabel(count)}
+    </Button>
+  );
+}
+
 export function ProjectsPage() {
   const { navigate } = useNavigation();
-  const [filter, setFilter] = useState<'active' | 'closed' | 'archived' | 'all'>('active');
-  const projects = useQuery(() => call('projects.list', filter === 'all' ? {} : { status: [filter] }), [filter]);
+  const [filter, setFilter] = useState<'active' | 'closed' | 'archived' | 'all' | 'trashed'>('active');
+  const projects = useQuery(() => (filter === 'trashed' ? Promise.resolve([]) : call('projects.list', filter === 'all' ? {} : { status: [filter] })), [filter]);
   const [creating, setCreating] = useState(false);
   // Réception par projet du compte courant (L3.4) : `access.myPermissions` est toujours permise — aucun refus inscrit.
   // Mode individuel ou aucun compte choisi : `reach` vide, aucun badge.
@@ -48,12 +60,41 @@ export function ProjectsPage() {
     for (const row of overview.data?.rows ?? []) if (row.overdue.applicable) map.set(row.projectId, row.overdue.value.length);
     return map;
   }, [overview.data]);
+  // Projets supprimés (A5), après les lectures existantes : lus sans trace ; un compte qui ne peut pas les restaurer n'en reçoit aucun.
+  const trashed = useQuery(() => callIfAllowed('projects.list', { deleted: 'only' }), []);
+  const trashedList = useMemo(() => trashedProjects(Array.isArray(trashed.data) ? trashed.data : []), [trashed.data]);
+  const [notice, setNotice] = useState('');
+  const title = useRef<HTMLHeadingElement>(null);
+  // Message laissé par une suppression depuis la fiche : annoncé une fois, le titre prend le focus.
+  useEffect(() => {
+    const m = takeProjectsNotice();
+    if (m) {
+      setNotice(m);
+      title.current?.focus();
+    }
+  }, []);
+  // La dernière suppression restaurée : retour aux projets actifs (la puce disparaît).
+  useEffect(() => {
+    if (filter === 'trashed' && trashed.data && trashedList.length === 0) setFilter('active');
+  }, [filter, trashed.data, trashedList.length]);
+  const rightsOf = useQuery(
+    async () => {
+      if (trashedList.length === 0) return {} as Record<string, boolean>;
+      const rights = await readProjectRights(['projects.restore']);
+      const out: Record<string, boolean> = {};
+      for (const p of trashedList) out[p.id] = (await rights.forProject(p.id))('projects.restore');
+      return out;
+    },
+    [trashedList.map((p) => p.id).join(',')],
+  );
 
   return (
     <div className="page">
       <header className="page-header">
         <div>
-          <h1>Projets</h1>
+          <h1 tabIndex={-1} ref={title}>
+            Projets
+          </h1>
           <p className="muted">Chaque projet suit une méthode et une version précises.</p>
         </div>
         <Button variant="primary" onClick={() => setCreating(true)}>
@@ -73,7 +114,9 @@ export function ProjectsPage() {
             {label}
           </Button>
         ))}
+        <TrashedChip count={trashedList.length} pressed={filter === 'trashed'} onClick={() => setFilter('trashed')} />
       </div>
+      <ProjectsNoticeRegion message={notice} />
       {/* Liste refusée : message expliqué avec « Détails » (fiche `uc08-visibilite`, T0) ; autre erreur : bandeau habituel. */}
       <ListErrorNotice error={projects.error} />
       {overview.error && (
@@ -81,9 +124,20 @@ export function ProjectsPage() {
           Les retards par projet n’ont pas pu être lus : {overview.error.message}
         </p>
       )}
-      {projects.loading && !projects.data && <Spinner />}
-      {projects.data && projects.data.length === 0 && filter !== 'active' && <p className="muted">Aucun projet dans cette catégorie.</p>}
-      {projects.data && projects.data.length === 0 && filter === 'active' && (
+      {filter === 'trashed' && (
+        <>
+          <h2 className="ptrash-heading">{TRASHED_LIST_TITLE}</h2>
+          <TrashedProjects
+            projects={trashedList}
+            canRestore={(id) => rightsOf.data?.[id] === true}
+            announce={setNotice}
+            focusTitle={() => title.current?.focus()}
+          />
+        </>
+      )}
+      {filter !== 'trashed' && projects.loading && !projects.data && <Spinner />}
+      {filter !== 'trashed' && projects.data && projects.data.length === 0 && filter !== 'active' && <p className="muted">Aucun projet dans cette catégorie.</p>}
+      {filter !== 'trashed' && projects.data && projects.data.length === 0 && filter === 'active' && (
         <EmptyState
           title="Aucun projet pour l’instant"
           action={
@@ -97,7 +151,7 @@ export function ProjectsPage() {
         </EmptyState>
       )}
       <ul className="project-grid">
-        {projects.data?.map((p) => {
+        {(filter === 'trashed' ? [] : projects.data)?.map((p) => {
           // Copie partielle (L5-3b) : compteurs et dates du périmètre seulement — jamais de totaux implicites
           // (les éléments d'une copie ne portent pas d'état) ni de date invalide ; badge de réception conservé.
           const copy = isCopy(p);

@@ -187,7 +187,13 @@ export const coreParams = {
    */
   'methods.importDefinition': z.strictObject({ definition: methodDefinition }),
 
-  'projects.list': z.strictObject({ status: z.array(z.enum(PROJECT_STATUSES)).max(PROJECT_STATUSES.length).optional() }).optional(),
+  /**
+   * `deleted` (A5) : par défaut les projets supprimés ne sont pas listés ; `'only'` ne rend qu'eux (liste « Supprimés »),
+   * `'include'` rend tout (export complet).
+   */
+  'projects.list': z
+    .strictObject({ status: z.array(z.enum(PROJECT_STATUSES)).max(PROJECT_STATUSES.length).optional(), deleted: z.enum(['only', 'include']).optional() })
+    .optional(),
   'projects.get': z.strictObject({ id: idSchema }),
   /**
    * Valeurs des colonnes calculées par les modules pour les objets du projet (écarts EC-09, EC-16) : chaque module
@@ -206,6 +212,13 @@ export const coreParams = {
     methodVersion: z.string().min(1).max(32).optional(),
     fields: fieldValuesSchema.optional(),
   }),
+  /**
+   * Supprime un projet (A5, UC-37) : il sort des listes et ne se modifie plus, son statut et tout son contenu restent ;
+   * aucune date n'est reçue (posée par le service). Idempotent à la même révision. `restore` le rend tel qu'il était.
+   * Migration `core.0013_project_trash` à sens unique : en équipe, tous les postes doivent être à jour avant de l'employer.
+   */
+  'projects.delete': z.strictObject({ id: idSchema, rev: revSchema }),
+  'projects.restore': z.strictObject({ id: idSchema, rev: revSchema }),
   'projects.update': z.strictObject({
     id: idSchema,
     rev: revSchema,
@@ -445,6 +458,8 @@ export interface CoreResults {
   'projects.reopen': Project;
   'projects.archive': Project;
   'projects.unarchive': Project;
+  'projects.delete': Project;
+  'projects.restore': Project;
   'baselines.list': Baseline[];
   'baselines.capture': Baseline;
   'baselines.apply': Baseline;
