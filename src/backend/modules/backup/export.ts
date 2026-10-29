@@ -480,7 +480,8 @@ export async function exportData(
   encryption: { password: string } | null,
 ): Promise<ExportResult> {
   const methods = s.methods.list({ includeDrafts: true }).map((m) => s.methods.get(m.key, m.version));
-  const projects = s.projects.list().map(({ counts: _c, methodName: _m, ...p }) => p);
+  // Les projets supprimés y sont aussi (A5) : supprimer n'efface rien, l'export complet garde tout.
+  const projects = s.projects.list({ deleted: 'include' }).map(({ counts: _c, methodName: _m, ...p }) => p);
   // Inventaire des fichiers : empreintes calculées par blocs (mémoire bornée), en rendant la main entre deux blocs.
   const files: { path: string; size: number; sha256: string }[] = [];
   const managed = listManagedFiles(s.info.directory).map((f) => ({ ...f, size: statSync(f.abs).size }));

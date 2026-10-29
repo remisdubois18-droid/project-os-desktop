@@ -1806,6 +1806,11 @@ export class PointAuthority implements SyncAuthority {
     );
   }
 
+  /** Projet supprimé (A5) ? Le point garde la ligne ; seul `deleted_at` change. */
+  private projectTrashed(projectId: string): boolean {
+    return !!this.db.get('SELECT 1 AS x FROM projects WHERE id = ? AND deleted_at IS NOT NULL', projectId);
+  }
+
   /** Tous les projets de l'espace du point (portée complète — inscription sans jonction réduite). */
   private allProjectIds(): string[] {
     return this.db.all<{ id: string }>('SELECT id FROM projects ORDER BY id').map((r) => r.id);
@@ -1861,6 +1866,8 @@ export class PointAuthority implements SyncAuthority {
             )
             .map((r) => r.account_id);
       if (!guests.includes(account.accountId)) continue;
+      // Projet supprimé (A5) : aucune réunion servie ; la copie déjà remise est retirée ci-dessous, et revient à la restauration.
+      if (this.projectTrashed(row.project_id)) continue;
       // Lecteur du projet : pas de copie — la réunion lui est distribuée comme objet du projet (§B, R-48).
       if (access.accountReadsProject(account.accountId, row.project_id)) continue;
       const built = port?.guestDocument(session, row.meeting_id);
@@ -2104,6 +2111,8 @@ export class PointAuthority implements SyncAuthority {
     for (const projectId of this.allProjectIds()) {
       // Projet lu entier par le compte : jamais de copie — les lignes réelles sont servies par les opérations.
       if (current.has(projectId)) continue;
+      // Projet supprimé (A5) : aucun document servi ; une copie déjà remise est retirée ci-dessous, et revient à la restauration.
+      if (this.projectTrashed(projectId)) continue;
       let reach: ProjectReach;
       try {
         reach = access.accountReach(account.accountId, projectId, this.app.modules);

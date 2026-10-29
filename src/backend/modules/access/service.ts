@@ -2842,7 +2842,7 @@ export class AccessService {
    * masqué qui ne serait pas reçu n'est pas listé. Projets nommés d'abord, masqués ensuite.
    */
   private projectReaches(account: AccessAccount, guests: MeetingGuestPorts | null, lists: (projectId: string) => boolean): ProjectReachEntry[] {
-    const rows = this.s.db.all<{ id: string; name: string }>('SELECT id, name FROM projects ORDER BY name COLLATE NOCASE, id');
+    const rows = this.s.db.all<{ id: string; name: string }>('SELECT id, name FROM projects WHERE deleted_at IS NULL ORDER BY name COLLATE NOCASE, id');
     const visible: ProjectReachEntry[] = [];
     const masked: ProjectReachEntry[] = [];
     for (const p of rows) {
@@ -4488,7 +4488,7 @@ export class AccessService {
     const caller = state.accounts.find((a) => a.id === this.s.actor.id) ?? null;
     const lists = this.listedMemo(caller);
     const out: OwnerlessProject[] = [];
-    for (const row of this.s.db.all<{ id: string; name: string }>('SELECT id, name FROM projects ORDER BY name COLLATE NOCASE, id')) {
+    for (const row of this.s.db.all<{ id: string; name: string }>('SELECT id, name FROM projects WHERE deleted_at IS NULL ORDER BY name COLLATE NOCASE, id')) {
       if (!caller || !lists(row.id)) continue;
       const owners = ownerAssignments(state, row.id);
       const accounts = owners.map((o) => ({ id: o.accountId, account: state.accounts.find((a) => a.id === o.accountId) }));
