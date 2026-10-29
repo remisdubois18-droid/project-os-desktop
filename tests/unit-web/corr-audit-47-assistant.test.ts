@@ -21,11 +21,12 @@ vi.mock('../../src/renderer/features/studio/trial-view', async (original) => {
 const view = await import('../../src/renderer/features/studio/trial-view');
 const { TrialPanel } = await import('../../src/renderer/features/studio/TrialPanel');
 
-const savedTz = process.env.TZ;
+const env = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env;
+const savedTz = env.TZ;
 afterEach(() => {
   vi.useRealTimers();
-  if (savedTz === undefined) delete process.env.TZ;
-  else process.env.TZ = savedTz;
+  if (savedTz === undefined) delete env.TZ;
+  else env.TZ = savedTz;
 });
 beforeAll(() => {
   if (typeof Intl === 'undefined') throw new Error('Intl requis');
@@ -33,7 +34,7 @@ beforeAll(() => {
 
 describe('point 8 — date de l’essai', () => {
   it('à Paris, 00 h 30 le 16 janvier (23 h 30 UTC le 15) : l’essai compte avec le 16, comme le tableau de bord', () => {
-    process.env.TZ = 'Europe/Paris';
+    env.TZ = 'Europe/Paris';
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-01-15T23:30:00Z'));
     expect(toIsoDate(new Date())).toBe('2026-01-16'); // le jour local du vrai tableau de bord
