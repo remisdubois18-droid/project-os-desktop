@@ -13,6 +13,8 @@ import { computeReminders } from '../../src/core/reminders/compute';
 import { computeProjectRow, type ProjectInput } from '../../src/core/portfolio';
 import { dependencyEnd } from '../../src/core/portfolio/dependencies';
 import { simpleMethod } from '../../src/core/methods/builtin';
+import { boardMethod_1_0_0 } from '../../src/core/methods/builtin/board-1.0.0';
+import { addTrialCard, newTrialProject, trialSummary } from '../../src/core/studio/trial';
 
 const TODAY = '2026-10-10';
 const DONE_AT = '2026-10-09T10:00:00.000Z';
@@ -120,6 +122,11 @@ describe('item-done : consommateurs', () => {
     expect(c.nextAction?.ref).toBe(open.ref);
     expect(computeCockpit(method, [closed], TODAY).overdue).toEqual([]);
     expect(computeCockpit(method, [closed], TODAY).nextAction).toBeNull();
+    // Avancement des types sans étapes (étape 1c) : une ligne, terminées sur total.
+    expect(c.progress.find((p) => p.typeKey === 'carte')).toMatchObject({ total: 2, done: 1, open: 1, ratio: 0.5 });
+    // Ni risque, ni coût, ni réunion, ni jalon, ni décision, ni document ne gagnent de ligne d'avancement.
+    const others = computeCockpit(method, ['cr', 'cc', 'cm', 'cj', 'cd', 'cdoc'].map((k) => item(k, null)), TODAY).progress.map((p) => p.typeKey);
+    expect(others).toEqual([]);
     // Encart « liste » : ouverts par défaut.
     expect(viewCardEntries(method, ['carte'], [open, closed], { limit: 10 }).entries.map((e) => e.ref)).toEqual([open.ref]);
     expect(viewCardEntries(method, ['carte'], [open, closed], { categories: ['done'], limit: 10 }).entries.map((e) => e.ref)).toEqual([closed.ref]);
@@ -159,6 +166,15 @@ describe('item-done : consommateurs', () => {
     const row = computeProjectRow(input(items), TODAY);
     const cockpit = computeCockpit(method, items, TODAY);
     expect(row.overdue.applicable && row.overdue.value.map((o) => o.ref).sort()).toEqual(cockpit.overdue.map((o) => o.ref).sort());
+    const total = cockpit.progress.reduce((s, p) => s + p.total, 0);
+    const done = cockpit.progress.reduce((s, p) => s + p.done, 0);
+    expect(total).toBe(4);
+    expect(row.progress).toMatchObject({ applicable: true, value: { counted: total, done } });
+    // Méthode sans aucune étape : l'avancement et les retards ne sont plus « sans objet » dès qu'un type porte la case.
+    const free: MethodDefinition = { ...method, objectTypes: [carte], workflows: [] };
+    const freeRow = computeProjectRow({ ...input([item('carte', null, late)]), def: free }, TODAY);
+    expect(freeRow.progress).toMatchObject({ applicable: true });
+    expect(freeRow.overdue).toMatchObject({ applicable: true });
   });
 
   it('Liste : « masquer terminés ou annulés » masque la carte cochée', () => {
@@ -173,6 +189,17 @@ describe('item-done : consommateurs', () => {
   it('dépendances : l’extrémité cochée a la catégorie « terminé »', () => {
     expect(dependencyEnd(item('carte', null, {}, { doneAt: DONE_AT }), method, project).category).toBe('done');
     expect(dependencyEnd(item('carte', null), method, project).category).toBeNull();
+  });
+});
+
+describe('item-done : essai de méthode', () => {
+  it('l’essai n’a pas de case : son avancement ne montre que les types à étapes', () => {
+    const added = addTrialCard(newTrialProject(boardMethod_1_0_0), { typeKey: 'carte', title: 'Une carte' });
+    if (!added.ok) throw new Error('carte refusée');
+    expect(trialSummary(added.project, TODAY).progress).toEqual([]);
+    const withFlow = addTrialCard(newTrialProject(simpleMethod), { typeKey: 'action', title: 'Une action' });
+    if (!withFlow.ok) throw new Error('action refusée');
+    expect(trialSummary(withFlow.project, TODAY).progress.map((p) => p.typeKey)).toEqual(['action']);
   });
 });
 

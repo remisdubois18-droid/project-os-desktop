@@ -274,7 +274,7 @@ const asItem = (c: TrialCard): Item => ({
 
 /**
  * Compteurs de l'essai, chacun d'une source nommée : `progress`, `overdue` et `blocked` de `computeCockpit` pour les genres à
- * étapes, et le nombre de cartes de chaque colonne. Une carte sans étapes (tableau libre) n'est jamais comptée terminée ni en retard.
+ * étapes, et le nombre de cartes de chaque colonne. Une carte sans étapes (tableau libre) n'est jamais comptée terminée ni en retard dans l'essai, qui n'a pas de case « Terminé ».
  */
 export function trialSummary(p: TrialProject, today: string): TrialSummary {
   const cockpit = computeCockpit(p.def, p.cards.map(asItem), today);
@@ -283,7 +283,8 @@ export function trialSummary(p: TrialProject, today: string): TrialSummary {
   const keep = (e: CockpitEntry) => withFlow.has(cardType.get(e.ref) ?? '');
   const boards = trialBoards(p.def);
   return {
-    progress: cockpit.progress,
+    // L'essai n'a pas de case « Terminé » : seuls les genres à étapes y ont un avancement.
+    progress: cockpit.progress.filter((p) => withFlow.has(p.typeKey)),
     overdue: cockpit.overdue.filter(keep),
     blocked: cockpit.blocked.filter(keep),
     columns: boards.map((b) => ({ boardKey: b.key, label: b.label, columns: trialColumns(p, b).map((c) => ({ id: c.id, label: c.label, count: c.cardIds.length })) })),

@@ -8,7 +8,7 @@ import type { MethodDefinition, ObjectTypeDef, StateCategory } from '../contract
 import { findState, findType, findWorkflow, roleDate } from './method-model';
 import { evaluateRules } from './rules';
 import { OPEN_STATE_CATEGORIES } from './dashboard';
-import { isOpenCategory, itemCategory } from './item-done';
+import { isOpenCategory, itemCategory, typeHasDoneBox } from './item-done';
 
 export interface CockpitEntry {
   id: string;
@@ -106,7 +106,7 @@ export function computeCockpit(def: MethodDefinition, items: Item[], today: stri
   // Avancement : objets de travail. Les risques et les lignes budgétaires ont leurs propres encarts (modules) :
   // un risque clos ou une dépense payée ne mesure pas l'avancement du projet.
   const progress: TypeProgress[] = def.objectTypes
-    .filter((t) => t.workflow && !t.traits.some((x) => x === 'risk' || x === 'cost'))
+    .filter((t) => (t.workflow && !t.traits.some((x) => x === 'risk' || x === 'cost')) || typeHasDoneBox(t))
     .map((t) => {
       const list = live.filter((i) => i.typeKey === t.key);
       const done = list.filter((i) => category(i) === 'done').length;
