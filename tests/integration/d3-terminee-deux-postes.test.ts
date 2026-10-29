@@ -359,7 +359,7 @@ describe('D3 : opérations forgées (leçon 2 de l’audit croisé)', () => {
     await settle(w);
     const template = opsOf(w.a, 'board.setDone').at(-1)!;
     const instants = ['illisible', ' ', 'x'.repeat(40), '1970-01-01T00:00:00.000Z', '2999-12-31T23:59:59.999Z', 'Jan 1 2000', '12'];
-    const targets = [];
+    const targets: { id: string; title: string }[] = [];
     for (const [i] of instants.entries()) targets.push((await w.a.call('items.create', { projectId: libre.id, typeKey: 'action', title: `Carte instant ${i}` }))!);
     await settle(w);
     const before = new Map<string, unknown>();
