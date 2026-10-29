@@ -31,7 +31,7 @@ import { isIsoDate } from '../domain/dates';
 import { plural } from '../domain/text';
 import { formatAmount, resolveFinanceConfig, roundAmount } from '../finance';
 import { levelOf, resolveRisksConfig } from '../risks';
-import { categoryOfType, isOpenCategory } from '../domain/item-done';
+import { categoryOfType, isOpenCategory, typeHasDoneBox } from '../domain/item-done';
 
 /**
  * Vue des phases suffisante aux indicateurs (EC-19) : seuls les champs lus par `phaseIndicator` et
@@ -126,14 +126,14 @@ function prepare(def: MethodDefinition): Prepared {
   let hasDecision = false;
   for (const t of def.objectTypes) {
     const workflow = t.workflow ? workflows.get(t.workflow) : undefined;
-    const work = !!t.workflow && !t.traits.some((x) => x === 'risk' || x === 'cost');
+    const work = (!!t.workflow && !t.traits.some((x) => x === 'risk' || x === 'cost')) || typeHasDoneBox(t);
     // Premier gagnant, comme `findType`/`findState` (une clé dupliquée garderait sa première déclaration).
     const states = new Map<string, WorkflowStateDef>();
     for (const s of workflow?.states ?? []) if (!states.has(s.key)) states.set(s.key, s);
     if (!types.has(t.key)) types.set(t.key, { type: t, states, work });
     if (work) workTypes.push(t);
     if (t.traits.includes('milestone')) noMilestoneType = false;
-    if (t.workflow && t.roles?.due) hasDue = true;
+    if ((t.workflow || typeHasDoneBox(t)) && t.roles?.due) hasDue = true;
     if (t.traits.includes('decision')) hasDecision = true;
   }
   const hasBlocked = def.workflows.some((w) => w.states.some((s) => s.blocked));
