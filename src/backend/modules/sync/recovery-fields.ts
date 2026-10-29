@@ -371,6 +371,8 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   // Comme `meetings.addAttachment` : le fichier est gardé par son contenu (`fileRef`), jamais un texte saisi.
   'cardfile.add': create('fileRef'),
   'cardfile.remove': none(),
+  // Fichier du projet (F1A) : n'écrit qu'un fichier hors de l'espace ; ne s'exécute jamais en équipe (aucun réalignement à alimenter).
+  'projectfile.build': station('n’écrit qu’un fichier hors de l’espace, sur ce poste, et refuse un espace d’équipe : aucune écriture répliquée'),
   /* ------------------------------------------------------------ Communications (COM-1b ; copie : lecture, aucune entrée) */
   'communications.create': create('title', 'subject', 'body'),
   // Le contenu vient du standard de la bibliothèque, pas d'une saisie : rien à verser.
