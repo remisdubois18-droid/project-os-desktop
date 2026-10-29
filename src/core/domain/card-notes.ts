@@ -72,8 +72,22 @@ const RESERVED = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])$/i;
 /**
  * Nom portable d'une pièce : caractères interdits remplacés, points et espaces de bord retirés, nom réservé évité, au plus
  * `CARD_FILE_NAME_MAX` caractères **en gardant l'extension** (on coupe le nom d'avant l'extension, jamais sa fin).
+ *
+ * **Idempotent** (`cardFileName(cardFileName(x)) === cardFileName(x)`, CORR-AUDIT-47 point 7) : la coupe d'un nom long peut
+ * faire apparaître en fin de nom un suffixe court après un point, qu'une seconde passe prend pour l'extension ; la passe
+ * est donc répétée jusqu'à un nom stable (la longueur ne croît jamais, deux passes suffisent en pratique ; borne de sûreté).
  */
 export function cardFileName(name: string): string {
+  let current = cardFileNameOnce(name);
+  for (let pass = 0; pass < 8; pass++) {
+    const next = cardFileNameOnce(current);
+    if (next === current) break;
+    current = next;
+  }
+  return current;
+}
+
+function cardFileNameOnce(name: string): string {
   const cleaned = name
     .replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, '_')
     .replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_')
