@@ -280,6 +280,48 @@ même commentaire en même temps ne se mettent pas d’accord tout de suite** : 
 rouvre pas avec une version plus ancienne, et en équipe **tous les postes doivent être à jour** avant d’y écrire des commentaires
 ou d’y joindre des fichiers.
 
+### La case « Terminé » d’une carte
+
+Sur le **tableau Kanban**, une carte qui ne suit pas d’étapes (par exemple celles de la méthode « Tableau libre ») porte une case
+**« Terminé »**. Elle sert à **vous repérer** : cochée, la carte reste dans sa colonne, à sa place, avec son titre **barré**, le
+mot **« Terminée »** et la date (« Terminée le 12/10/2026 »). La couleur n’est jamais seule à le dire.
+
+**Ce que la case n’est pas.** C’est un repère du tableau, rien de plus : elle **ne change ni l’étape, ni l’avancement, ni le
+tableau de bord, ni les rappels, ni les retards du projet**. Une carte cochée dont l’échéance est dépassée reste « en retard » au
+tableau de bord et dans les rappels, et le filtre « En retard » du tableau la garde. Le tableau est un outil facultatif : il ne
+fait pas avancer le projet.
+
+- **Sur quelles cartes.** Seulement celles qui ne suivent pas d’étapes **et** dont le type figure dans un tableau Kanban de la
+  méthode du projet. Une carte qui suit les étapes de la méthode se termine en **changeant d’étape** : elle n’a pas de case.
+- **Cocher et décocher.** À la souris, ou au clavier : Tab jusqu’à la case, puis Espace. Le focus reste sur la case. La même case
+  est dans la **fiche** de la carte (section « Terminé »), avant le statut. Après Alt + flèches lancé depuis la case, le focus
+  revient au bouton d’ouverture de la carte.
+- **Masquer les cartes terminées.** Dans « Filtrer », le critère « Masquer les cartes terminées » cache les cartes cochées ; il se
+  combine avec les autres critères, ne s’écrit nulle part et se perd en quittant le tableau. Cocher une carte pendant qu’il est actif
+  la fait disparaître : une phrase le dit et le focus revient au bouton « Filtrer ».
+- **Décomptes.** L’en-tête d’une colonne indique « dont 2 terminées » ; près du bouton « Filtrer », le tableau dit « 2 cartes
+  terminées sur 5 ».
+- **Limite de cartes.** Les cartes terminées **ne comptent pas** dans la limite d’une colonne : « 3 cartes sur 5 (2 terminées non
+  comptées) ». Cocher libère de la place ; décocher peut faire atteindre ou dépasser la limite, et l’annonce le dit. Une limite ne
+  refuse jamais rien, et une carte terminée qu’on ajoute à une colonne pleine ne demande aucune confirmation.
+- **Qui peut cocher.** Le Contributeur, le Responsable de projet et l’administrateur (c’est le droit de placer une carte). Ni le
+  Valideur, ni l’Observateur, ni un compte à lecture partielle. Un projet clôturé, archivé ou supprimé est en lecture seule : le mot
+  « Terminée » reste, la case disparaît.
+- **La trace.** Chaque geste est écrit au Journal avec la personne, l’heure, l’ancien et le nouvel état (« A-3 : case « Terminé »
+  cochée (non → oui) »). La date affichée sur la carte est celle du geste ; le nom de la personne est au Journal.
+
+**Ce que la case ne fait pas.** Ni la **Liste**, ni le **Planning**, ni le **Calendrier** ne la montrent : elle ne se voit que sur le
+tableau et dans la fiche. Un **import** ou un **connecteur** ne coche jamais une carte. Un compte dont la lecture est limitée (à un
+type, à des objets ou par une règle « seulement mes éléments ») ne voit pas la marque, ni le compteur, ni le critère. Deux postes qui
+cochent et décochent **la même carte** en même temps ne se mettent pas d’accord tout de suite : l’un peut garder l’état de l’autre
+jusqu’à la prochaine écriture de cette carte. Une carte supprimée puis restaurée garde sa case. Cette fonction s’ajoute par une
+**migration de données à sens unique** : un espace migré ne se rouvre pas avec une version plus ancienne, et en équipe **tous les
+postes doivent être à jour** avant d’utiliser la case.
+
+**Ce qui n’est pas essayé.** Windows, une vraie personne devant l’écran, un lecteur d’écran (les annonces et le nom de la case),
+une personne daltonienne, un écran tactile, deux PC réels (la synchronisation n’a été essayée qu’avec deux postes simulés dans un
+seul processus) et la migration sur un espace réel (elle n’est jouée que sur des espaces construits par les essais).
+
 ## Exporter une vue
 
 Le bouton d’export d’une vue (**Exporter…**) enregistre ce qui est affiché — mêmes colonnes, filtres, recherche et tri
