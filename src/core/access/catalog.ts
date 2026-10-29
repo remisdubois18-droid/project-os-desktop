@@ -722,6 +722,10 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'board.resetDisplay': w('Revenir aux colonnes de la méthode', 'projects', project()),
   // Limite de cartes d'une colonne (D2a) : un réglage du projet, comme l'affichage des colonnes (Responsable de projet et administrateur).
   'board.setLimit': w('Régler la limite de cartes d’une colonne', 'projects', project()),
+  // D3 : la case « Terminé » est un repère du tableau (D-66). Écrire = droit d'écrire sur la carte (groupe « Objets »), comme `board.placeCard` ;
+  // lire vise le projet entier, comme `board.get` : un compte à lecture limitée ne voit pas la marque.
+  'board.setDone': w('Marquer une carte comme terminée ou non', 'items', item('itemId')),
+  'board.getDone': r('Lire les cartes terminées d’un tableau', 'items', project()),
 
   /* ---------------------------------------------------------------- Étiquettes d'un projet (module `labels`, D2a) */
   // Lire, créer et poser relèvent du groupe « Objets » (le Contributeur crée et pose sans quitter le tableau) ; renommer,
