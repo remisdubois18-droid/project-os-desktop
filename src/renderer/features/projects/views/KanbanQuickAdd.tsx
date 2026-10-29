@@ -53,12 +53,24 @@ export function KanbanQuickAdd({ ctx, view, state, stateLabel, initial, initialL
   const types = view.typeKeys.map((k) => findType(def, k)).filter((t): t is NonNullable<typeof t> => !!t);
   const [open, setOpen] = useState(defaultOpen);
   const [title, setTitle] = useState('');
-  const [typeKey, setTypeKey] = useState(types[0]?.key ?? view.typeKeys[0]!);
+  // Le type choisi appartient au tableau où il a été choisi : la page réutilise cet écran quand on passe à un autre tableau du même
+  // projet, et le type d'un tableau n'est pas forcément dans l'autre.
+  const [chosen, setChosen] = useState<{ viewKey: string; typeKey: string } | null>(null);
+  const typeKey = chosen && chosen.viewKey === view.key && types.some((t) => t.key === chosen.typeKey) ? chosen.typeKey : (types[0]?.key ?? view.typeKeys[0]!);
   const [error, setError] = useState('');
+  // Un titre à moitié saisi ne passe pas d'un tableau à l'autre.
+  const [seenView, setSeenView] = useState(view.key);
+  if (seenView !== view.key) {
+    setSeenView(view.key);
+    setOpen(defaultOpen);
+    setTitle('');
+    setError('');
+    setChosen(null);
+  }
+  const id = `kanban-quick-${state}`;
   const busy = useRef(false);
   const input = useRef<HTMLInputElement>(null);
   if (readOnly) return null;
-  const id = `kanban-quick-${state}`;
 
   const close = () => {
     setOpen(false);
@@ -144,7 +156,7 @@ export function KanbanQuickAdd({ ctx, view, state, stateLabel, initial, initialL
   return (
     <form className="kanban-quick-add" onSubmit={(e) => void submit(e)} onKeyDown={onKeyDown} {...(place ? { 'data-column-id': state } : { 'data-state': state })}>
       {types.length > 1 && (
-        <select aria-label={QUICK_ADD_TYPE} value={typeKey} onChange={(e) => setTypeKey(e.target.value)}>
+        <select aria-label={QUICK_ADD_TYPE} value={typeKey} onChange={(e) => setChosen({ viewKey: view.key, typeKey: e.target.value })}>
           {types.map((t) => (
             <option key={t.key} value={t.key}>
               {t.label}
