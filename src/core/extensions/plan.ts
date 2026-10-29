@@ -21,6 +21,7 @@ import type { PackPreview } from '../contracts/api/studio';
 import type { PackFilePreview } from '../contracts/api/packs';
 import { SEMVER_PATTERN } from '../contracts/method';
 import { compareSemver } from '../domain/semver';
+import { plural } from '../domain/text';
 
 export interface MethodFacts {
   contributionId: string;
@@ -147,7 +148,7 @@ export function buildInstallPlan(input: InstallPlanInput): InstallPlan {
         ...base,
         pack,
         action: 'add',
-        message: `Pack d’éléments « ${p.pack.name} » ${p.pack.version} ajouté à la bibliothèque des packs (${p.pack.counts.workflows} workflow(s), ${p.pack.counts.forms} formulaire(s)) ; il reste dans la bibliothèque des packs si l’extension est désactivée ou désinstallée.`,
+        message: `Pack d’éléments « ${p.pack.name} » ${p.pack.version} ajouté à la bibliothèque des packs (${plural(p.pack.counts.workflows, 'jeu d’étapes', 'jeux d’étapes')}, ${p.pack.counts.forms} formulaire(s)) ; il reste dans la bibliothèque des packs si l’extension est désactivée ou désinstallée.`,
       };
     }
     if (c.kind === 'method') {

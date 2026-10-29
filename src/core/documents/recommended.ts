@@ -12,7 +12,7 @@ export const RECOMMENDED_DOCUMENT_TYPE: ObjectTypeDef = {
   label: 'Document',
   pluralLabel: 'Documents',
   refPrefix: 'DOC',
-  description: 'Document généré depuis un modèle ou importé, puis versionné (note de cadrage, compte rendu…). Configuration d’exemple, modifiable dans le Studio.',
+  description: 'Document généré depuis un modèle ou importé, puis versionné (note de cadrage, compte rendu…). Configuration d’exemple, modifiable dans Méthodes.',
   traits: ['document'],
   workflow: 'document',
   fields: [

@@ -186,7 +186,7 @@ export class PacksService {
     templates: { templateId: string; versionId?: string | undefined }[];
   }): Promise<PackDetail> {
     if (p.workflows.length + p.forms.length + p.templates.length === 0) {
-      throw new PosError('VALIDATION', 'Choisissez au moins un workflow, un formulaire ou une référence de modèle.');
+      throw new PosError('VALIDATION', 'Choisissez au moins un jeu d’étapes, un formulaire ou une référence de modèle.');
     }
     if (this.row(p.key, p.version)) {
       throw new PosError('CONFLICT', `La version ${p.version} du pack « ${p.key} » existe déjà : choisissez une version supérieure.`);
