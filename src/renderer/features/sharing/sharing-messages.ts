@@ -20,7 +20,6 @@ export const REMOVE_OLD_FILE = 'Pour retirer un ancien fichier, supprimez-le dan
 export const REFRESH_HINT = 'Rien reçu pour l’instant ? Un dossier partagé peut mettre un moment à montrer un nouveau fichier.';
 export const HEADER_HINT = 'Le nom du projet, l’auteur et les décomptes viennent de l’en-tête du fichier : ils sont recoupés quand vous voyez ce que le fichier contient.';
 export const FOLDER_STAYS = 'Si vous changez de dossier partagé, les fichiers de projet restent dans l’ancien dossier.';
-export const NO_UPDATE = 'La mise à jour d’un projet déjà présent n’existe pas encore : un projet déjà sur ce poste n’est pas remplacé.';
 export const TEAM_GESTURES = 'Dans un espace d’équipe, les projets se partagent par les droits et le point de synchronisation.';
 export const TEAM_NAME = 'Dans un espace d’équipe, votre nom est celui de votre compte.';
 
