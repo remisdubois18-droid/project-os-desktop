@@ -338,6 +338,32 @@ describe('droits en équipe (f)', () => {
     await app.call('access.selectAccount', { accountId: owner.id });
   });
 
+  it('lecture limitée (type, objet, règle « @moi ») : projects.delete et projects.restore refusés, rien d’écrit', async () => {
+    const { p, a } = await team();
+    const before = fingerprint(app);
+    const scoped = async (name: string, permissions: AccessPermission[]) => {
+      const acc = await app.call('access.createAccount', { name });
+      const role = await app.call('access.createRole', { name: `Rôle ${name}`, permissions });
+      await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope: WS });
+      return acc.id;
+    };
+    const ids = [
+      await scoped('Par type', [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'type', typeKey: 'action' } }]),
+      await scoped('Par objet', [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'object', objectId: a.id } }]),
+      await scoped('Par règle', [{ grant: { kind: 'nature', nature: 'read' }, scope: WS, rule: { op: 'eq', field: 'responsable', value: '@moi' } }]),
+    ];
+    const afterAccounts = fingerprint(app);
+    for (const id of ids) {
+      await app.call('access.selectAccount', { accountId: id });
+      await expect(app.call('projects.delete', { id: p.id, rev: 1 })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+      await expect(app.call('projects.restore', { id: p.id, rev: 1 })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    }
+    const drop = (t: string) => /^(access_|audit|denials|events)/.test(t);
+    const now = fingerprint(app);
+    for (const t of Object.keys(afterAccounts)) if (!drop(t)) expect(now[t], t).toEqual(afterAccounts[t]);
+    void before;
+  });
+
   it('partage « Modification » sur ce projet : peut supprimer ; « Lecture » : non', async () => {
     const { p, owner } = await team();
     const w = await app.call('access.createAccount', { name: 'Éditeur' });
