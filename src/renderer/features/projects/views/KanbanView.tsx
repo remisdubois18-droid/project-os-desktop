@@ -34,8 +34,8 @@ import { KanbanModeNote } from './KanbanModeNote';
 import { KanbanQuickAdd } from './KanbanQuickAdd';
 import { KanbanReason } from './KanbanReason';
 import { MODE_MIXED, shownName } from './kanban-columns-messages';
-import { EMPTY_FILTER, applyFilter, hiddenCardCount, isFilterActive, labelIdsByItem, makeFilterEnv, matchesFilter, peopleIn, planFilteredDrop, planFilteredKeyMove, type KanbanFilter } from './kanban-filter';
-import { addedButHidden, leftTheFilter } from './kanban-filter-messages';
+import { EMPTY_FILTER, applyFilter, hiddenCardCount, isFilterActive, labelIdsByItem, makeFilterEnv, matchesFilter, peopleIn, planFilteredDrop, planFilteredKeyMove, pruneLabelIds, type KanbanFilter } from './kanban-filter';
+import { addedButHidden, labelFilterRemoved, leftTheFilter } from './kanban-filter-messages';
 import { LABELS_LIMITED } from './kanban-labels-messages';
 import { useCardCounts } from './use-card-counts';
 import { useLabelsState } from './use-labels-state';
@@ -61,7 +61,11 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   // Filtre du tableau (D2a) : un état local à l'écran, jamais stocké ni envoyé ; il survit à l'ouverture d'une fiche, se perd en
   // quittant le tableau et se remet à zéro quand on passe à un autre tableau du même projet (le composant est réutilisé).
   const [filterState, setFilterState] = useState<{ viewKey: string; filter: KanbanFilter }>({ viewKey: view.key, filter: EMPTY_FILTER });
-  const filter = filterState.viewKey === view.key ? filterState.filter : EMPTY_FILTER;
+  // Une étiquette retirée (ici ou depuis un autre poste) sort du filtre : `filter` n'est jamais recalé que sur les étiquettes qui existent.
+  const known = labels.limited ? null : (labels.state?.labels ?? null);
+  const { filter, removed: removedLabelIds } = pruneLabelIds(filterState.viewKey === view.key ? filterState.filter : EMPTY_FILTER, known ? known.map((l) => l.id) : null);
+  const labelNames = useRef(new Map<string, string>());
+  for (const l of known ?? []) labelNames.current.set(l.id, l.name);
   const setFilter = (next: KanbanFilter) => setFilterState({ viewKey: view.key, filter: next });
   // Phrase à ajouter à l'annonce de la pose d'une étiquette qui fait sortir la carte du filtre.
   const leftNote = useRef<string | null>(null);
@@ -77,6 +81,12 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const [over, setOver] = useState<string | null>(null);
   const [drop, setDrop] = useState<{ state: string; index: number } | null>(null);
   const [live, setLive] = useState('');
+  const removedKey = removedLabelIds.join(',');
+  useEffect(() => {
+    if (removedLabelIds.length === 0) return;
+    setFilterState({ viewKey: view.key, filter });
+    setLive(labelFilterRemoved(removedLabelIds.map((id) => labelNames.current.get(id)).filter((n): n is string => !!n)));
+  }, [removedKey]);
   // Fenêtre de commentaire obligatoire ou de justification d'une dérogation : la place du dépôt (rang) y est retenue.
   const [reason, setReason] = useState<{ kind: 'comment' | 'derogation'; item: Item; to: string; stepLabel: string; target: string; rank: string | null; announce: string | null; limitNote?: string } | null>(null);
   // Carte dont le passage vient d'être refusé par une condition dérogeable : elle porte un bouton « Déroger… ».
