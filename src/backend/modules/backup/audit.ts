@@ -59,7 +59,7 @@ import { expectedSchemaObjects, type MigrationsModule, type SchemaObject } from 
 import type { MeetingGuestPorts, ServiceWriteInput, ServiceWriteTarget } from '../types';
 
 /** Genres d'éléments dont le sujet affiché est le résumé du module (demandes K-1, M-1 ; commentaires, étiquettes, pièces jointes et tableaux : CORR-AUDIT-47, point 5). */
-const SUMMARY_SUBJECT = /^(access_|provider|comment$|label$|card_file$|board$)/;
+const SUMMARY_SUBJECT = /^(access_|provider|comment$|label$|card_file$|board$|project_file$)/;
 
 export interface AuditFilters {
   projectId?: string | null | undefined;
@@ -88,6 +88,7 @@ export const ENTITY_KIND_LABELS: Record<string, string> = {
   label: 'Étiquette',
   comment: 'Commentaire',
   card_file: 'Pièce jointe',
+  project_file: 'Fichier du projet',
 };
 
 interface Row {
