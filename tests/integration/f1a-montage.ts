@@ -324,3 +324,29 @@ export async function hostileKit(): Promise<Kit> {
   };
   return { env, a, b, seed, extras, good, goodPath, bOther, put, history, inspectOk: (path) => call(b, 'projectfile.inspect', { filePath: path }), refused };
 }
+
+/** Projet synthétique volumineux (éléments et événements insérés en SQL direct) pour la mesure de la borne. */
+export async function seedBigProject(a: BackendApp, items = 5000, events = 60_000): Promise<string> {
+  const call = a.call.bind(a) as (m: string, p?: unknown) => Promise<any>;
+  const project = await call('projects.create', { name: 'Gros chantier', code: 'GRO', methodKey: METHOD_KEY });
+  const db = a.requireSession().db;
+  const now = '2026-10-20T10:00:00.000Z';
+  db.exec('BEGIN');
+  for (let i = 0; i < items; i++) {
+    const id = `01a00000-0000-7000-8000-${String(i).padStart(12, '0')}`;
+    db.run(
+      `INSERT INTO items (id, project_id, type_key, ref, seq, title, state, fields, origin, created_at, created_by, updated_at, updated_by, rev)
+       VALUES (?, ?, 'action', ?, ?, ?, 'a_faire', '{"responsable":"Paul","description":"${'texte '.repeat(20)}"}', '{"kind":"manual"}', ?, 'Paul', ?, 'Paul', 1)`,
+      id, project.id, `A-${i + 1000}`, i + 1000, `Élément ${i}`, now, now,
+    );
+  }
+  for (let i = 0; i < events; i++) {
+    db.run(
+      `INSERT INTO events (id, at, actor_id, actor_name, project_id, entity_kind, entity_id, action, changes, data, correlation_id)
+       VALUES (?, ?, 'u', 'Paul', ?, 'item', ?, 'updated', '[{"field":"title","before":"a","after":"b"}]', NULL, NULL)`,
+      `01a10000-0000-7000-8000-${String(i).padStart(12, '0')}`, now, project.id, `01a00000-0000-7000-8000-${String(i % items).padStart(12, '0')}`,
+    );
+  }
+  db.exec('COMMIT');
+  return project.id as string;
+}

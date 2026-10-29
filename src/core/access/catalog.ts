@@ -759,7 +759,9 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   // il se fabrique sur le droit de tout lire (`admin`), comme l'export de toutes les données.
   'projectfile.build': a('Fabriquer le fichier d’un projet', 'backup'),
   'projectfile.apply': a('Reprendre un fichier du projet dans cet espace', 'backup'),
-  'projectfile.inspect': r('Examiner un fichier du projet', 'backup', WS, { sources: ['filePath'] }),
+  // Nature « administration » (comme la fabrication et la reprise) : une lecture de fichier ne donne pas, par les préréglages de
+  // lecture, l'accès à un projet entier fabriqué en clair par une autre personne. `filePath` est un fichier source.
+  'projectfile.inspect': { ...a('Examiner un fichier du projet', 'backup'), sources: ['filePath'] },
 
   /* ---------------------------------------------------------------- Comptes et droits */
   'access.status': always('État des droits et compte courant', 'access', ACCOUNT),

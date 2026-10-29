@@ -280,6 +280,16 @@ describe('F1A — fabrication : écriture', () => {
     expect(e).not.toBeNull();
     expect(readdirSync(w.out)).toEqual([]);
   });
+  it('un temporaire de même nom déjà là (fabrication interrompue ou en cours) : refusé, le fichier de l’autre n’est pas supprimé', async () => {
+    const w = await world();
+    const temp = join(w.out, 'x.posprojet.project-os-tmp');
+    writeFileSync(temp, 'en cours chez quelqu’un d’autre');
+    const e = await build(w, 'x.posprojet').then(() => null, (y) => y);
+    expect(e).toMatchObject({ code: 'CONFLICT' });
+    expect(e.message).toMatch(/déjà en cours ou a été interrompue/);
+    expect(readFileSync(temp, 'utf8')).toBe('en cours chez quelqu’un d’autre');
+    expect(existsSync(join(w.out, 'x.posprojet'))).toBe(false);
+  });
   it('rend le résultat attendu : chemin, taille, code de contrôle, comptages, tête, avertissements, nom proposé', async () => {
     const w = await world();
     const r = await build(w);
