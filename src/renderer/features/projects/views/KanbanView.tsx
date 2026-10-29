@@ -140,6 +140,8 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const shownOf = (key: string | null) => (key !== null && states[key]?.renamed ? shownName(states[key]!) : null);
   // Retard : règle du noyau (R1).
   const late = overdueIds(def, ctx.items);
+  // « Déroger… » suit l'état réel : plus proposé quand la carte est déjà passée à l'étape visée (par la fiche, par un autre poste).
+  const refusedNow = refused && ctx.items.find((i) => i.id === refused.item.id)?.state !== refused.to ? refused : null;
   // Filtre : cartes affichées par colonne ; le rang, le clavier et les annonces comptent sur elles (`kanban-filter.ts`).
   const filterEnv = makeFilterEnv({ def, items: ctx.items, assignments: labels.state?.assignments ?? [], late, today: toIsoDate(new Date()) });
   const filtering = isFilterActive(filter);
@@ -179,7 +181,16 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   ): Promise<boolean> => {
     // La carte telle qu'elle est maintenant (une fenêtre restée ouverte ne doit pas écrire sur une révision périmée).
     const item = ctx.items.find((i) => i.id === shown.id) ?? shown;
-    if (readOnly || item.state === to) return false;
+    if (readOnly) return false;
+    if (item.state === to) {
+      // Fenêtre de commentaire ou de justification restée ouverte alors que la carte est déjà à l'étape visée (par la fiche, par
+      // un autre poste) : elle se ferme, avec une phrase, au lieu de rester ouverte sans rien faire.
+      if (reason?.item.id === item.id) {
+        setReason(null);
+        toast.info(`${item.ref} est déjà à l’étape « ${labelOf(to)} » : rien à enregistrer.`);
+      }
+      return false;
+    }
     if (opts.derogation === undefined) setRefused(null);
     try {
       const options = await call('items.availableTransitions', { id: item.id });
@@ -403,7 +414,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
                       overdue={late.has(i.id)}
                       dropSpot={dropSpot}
                       readOnly={readOnly}
-                      derogable={refused?.item.id === i.id}
+                      derogable={refusedNow?.item.id === i.id}
                       computedKeys={computedDefs.map((c) => c.key)}
                       computed={computed.data}
                       onOpen={() => ctx.openItem(i.id)}
@@ -424,9 +435,9 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
                       onLabels={labels.canAttach || labels.canCreate || labels.canManage ? () => setLabelsFor(i) : undefined}
                       counts={cardCounts.of(i.id)}
                       onDerogate={() => {
-                        if (!refused) return;
-                        const limitNote = limitSentenceFor(columns.find((c) => c.key === refused.to), refused.item);
-                        setReason({ kind: 'derogation', item: refused.item, to: refused.to, stepLabel: '', target: refused.target, rank: refused.rank, announce: refused.announce, ...(limitNote ? { limitNote } : {}) });
+                        if (!refusedNow) return;
+                        const limitNote = limitSentenceFor(columns.find((c) => c.key === refusedNow.to), refusedNow.item);
+                        setReason({ kind: 'derogation', item: refusedNow.item, to: refusedNow.to, stepLabel: '', target: refusedNow.target, rank: refusedNow.rank, announce: refusedNow.announce, ...(limitNote ? { limitNote } : {}) });
                       }}
                     />
                   );
