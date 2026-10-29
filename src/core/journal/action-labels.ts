@@ -149,6 +149,8 @@ export const ACTION_LABELS: Record<string, string> = {
   'cardfile.removed': 'Pièce jointe retirée',
   // Fichier du projet repris dans cet espace (F1A) : genre d'élément `project_file`.
   received: 'Fichier du projet reçu',
+  // Dépôt du fichier du projet dans le dossier partagé (F2) : genre `project_file_out` ; le libellé du genre (`KIND_ACTION_LABELS`) a priorité.
+  deposited: 'Projet enregistré dans le dossier partagé',
 };
 
 /**
@@ -166,6 +168,9 @@ export const KIND_ACTION_LABELS: Record<string, Record<string, string>> = {
     retired: 'Copie échue retirée',
   },
   recording_share_gap: { gap: 'Écart avec le point', updated: 'Écart avec le point' },
+  // Partage de projet par le dossier partagé (F2) : libellés distincts de « Fichier du projet reçu » (genre `project_file`, F1A).
+  project_file_out: { deposited: 'Projet enregistré dans le dossier partagé' },
+  profile: { 'profile.name_confirmed': 'Nom de session confirmé', 'profile.name_changed': 'Nom de session changé' },
 };
 
 /** Actions propres à un module (`meetings.agenda_added`) : libellé du module, le détail est dans le résumé. */

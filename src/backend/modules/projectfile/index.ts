@@ -9,11 +9,12 @@ import type { BackendModule, Handlers } from '../types';
 import { listProjectFiles } from './list';
 import { readProjectFile } from './read';
 import { buildProjectFile, isTeamSpace, refusal } from './service';
-import { verifyProjectFile } from './verify';
+import { depositProject } from './shared';
+import { inspectionForDisplay, verifyProjectFile } from './verify';
 import { applyProjectFile } from './apply';
 import { resolve } from 'node:path';
-import { PosError } from '../../../core/contracts/errors';
 import { PROJECT_FILE_PHRASES } from '../../../core/contracts/project-file';
+import { displayText } from '../../../core/domain/project-file';
 
 export const projectfileModule: BackendModule = {
   id: 'projectfile',
@@ -28,23 +29,28 @@ export const projectfileModule: BackendModule = {
       if (isTeamSpace(session)) throw refusal('UNSUPPORTED', 'team_space', PROJECT_FILE_PHRASES.team_space);
       const path = resolve(p.filePath);
       const read = await readProjectFile(path);
-      return (await verifyProjectFile({ session, modules: ctx.app.modules, profile: ctx.app.profile(), path, read })).inspection;
+      return inspectionForDisplay((await verifyProjectFile({ session, modules: ctx.app.modules, profile: ctx.app.profile(), path, read })).inspection);
     },
-    // Le dépôt arrive à l'étape 3 (gestionnaire provisoire qui refuse).
     'projectfile.list': async () => {
       const session = ctx.requireSession();
       if (isTeamSpace(session)) throw refusal('UNSUPPORTED', 'team_space', PROJECT_FILE_PHRASES.team_space);
       return listProjectFiles(session);
     },
-    'projectfile.deposit': () => {
-      throw new PosError('UNSUPPORTED', 'Le dépôt dans le dossier partagé n’est pas encore disponible.');
-    },
+    'projectfile.deposit': (p) => depositProject({ session: ctx.requireSession(), modules: ctx.app.modules, profile: ctx.app.profile(), projectId: p.projectId, plain: p.plain }),
     'projectfile.apply': async (p) => {
       const session = ctx.requireSession();
       if (isTeamSpace(session)) throw refusal('UNSUPPORTED', 'team_space', PROJECT_FILE_PHRASES.team_space);
       const path = resolve(p.filePath);
       const read = await readProjectFile(path);
-      return applyProjectFile({ session, modules: ctx.app.modules, profile: ctx.app.profile(), path, read, expectedSha256: p.expected.bodySha256 });
+      const applied = await applyProjectFile({ session, modules: ctx.app.modules, profile: ctx.app.profile(), path, read, expectedSha256: p.expected.bodySha256 });
+      // Ce que l'écran affiche : les textes venus du fichier sont nettoyés (ce qui est inscrit dans l'espace reste tel que dans le fichier).
+      return {
+        ...applied,
+        name: displayText(applied.name),
+        origin: { ...applied.origin, workspaceName: displayText(applied.origin.workspaceName) },
+        createdBy: { ...applied.createdBy, name: displayText(applied.createdBy.name) },
+        authors: applied.authors.map((a) => ({ ...a, name: displayText(a.name) })),
+      };
     },
   }),
 };

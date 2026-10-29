@@ -153,13 +153,28 @@ async function inventoryOf(session: WorkspaceSession, modules: readonly BackendM
   return out;
 }
 
-function warningsOf(files: readonly ProjectFileInventoryEntry[]): string[] {
+/** Tables dont les fichiers sont des **documents** : seuls ceux-là peuvent être rangés dans le Dossier des documents partagé (conseil réalisable). */
+const isDocumentTable = (table: string): boolean => table.startsWith('document_');
+
+const namesOf = (files: readonly ProjectFileInventoryEntry[]): string => files.slice(0, 5).map((f) => f.name).join(', ') + (files.length > 5 ? '…' : '');
+
+export function warningsOf(files: readonly ProjectFileInventoryEntry[]): string[] {
   const out: string[] = [];
   const local = files.filter((f) => f.location === 'workspace');
-  if (local.length > 0) {
-    const names = local.slice(0, 5).map((f) => f.name).join(', ') + (local.length > 5 ? '…' : '');
-    const subject = local.length === 1 ? '1 fichier n’est que sur ce poste' : `${local.length} fichiers ne sont que sur ce poste`;
-    out.push(`${subject} (dans l’espace : ${names}) : la personne qui reprendra le projet ne les retrouvera pas ; rangez les documents dans le Dossier des documents partagé.`);
+  // Documents : le conseil est réalisable (les ranger dans le Dossier des documents partagé).
+  const documents = local.filter((f) => isDocumentTable(f.table));
+  if (documents.length > 0) {
+    const subject = documents.length === 1 ? '1 document n’est que sur ce poste' : `${documents.length} documents ne sont que sur ce poste`;
+    out.push(`${subject} (dans l’espace : ${namesOf(documents)}) : la personne qui reprendra le projet ne les retrouvera pas ; rangez-les dans le Dossier des documents partagé.`);
+  }
+  // Pièces jointes de réunions et de cartes : elles sont toujours dans l'espace, aucun conseil n'est réalisable pour elles.
+  const attachments = local.filter((f) => !isDocumentTable(f.table));
+  if (attachments.length > 0) {
+    out.push(
+      attachments.length === 1
+        ? `1 pièce jointe reste sur ce poste (${namesOf(attachments)}) : elle ne voyage pas avec le projet.`
+        : `${attachments.length} pièces jointes restent sur ce poste (${namesOf(attachments)}) : elles ne voyagent pas avec le projet.`,
+    );
   }
   const lost = files.filter((f) => f.presentAtOrigin === 'missing' || f.presentAtOrigin === 'size-differs');
   if (lost.length > 0) out.push(lost.length === 1 ? '1 fichier est déjà introuvable ou modifié sur ce poste.' : `${lost.length} fichiers sont déjà introuvables ou modifiés sur ce poste.`);
@@ -170,7 +185,37 @@ function warningsOf(files: readonly ProjectFileInventoryEntry[]): string[] {
 
 /* ------------------------------------------------------------------ Fabrication --------------------------- */
 
-export async function buildProjectFile(input: BuildInput, internals: BuildInternals = {}): Promise<ProjectFileBuilt> {
+/** Fichier fabriqué en mémoire, pas encore écrit : tout ce qu'il faut pour l'écrire sous un nom (build) ou le placer (dépôt, F2). */
+export interface Fabricated {
+  project: { id: string; name: string };
+  header: ProjectFileHeader;
+  bodyBytes: Buffer;
+  bodySha256: string;
+  /** En-tête, saut de ligne, corps : le contenu exact du fichier. */
+  data: Buffer;
+  size: number;
+  counts: Record<string, number>;
+  head: { eventId: string; at: string } | null;
+  events: number;
+  warnings: string[];
+  notCarried: Record<string, number>;
+  files: ProjectFileInventoryEntry[];
+}
+
+export interface FabricateInput {
+  session: WorkspaceSession;
+  modules: readonly BackendModule[];
+  profile: Actor;
+  projectId: string;
+  plain?: boolean | undefined;
+}
+
+/**
+ * Fabrique le fichier d'un projet en mémoire : contrôles du moins cher au plus cher, aucune écriture. `beforeCollect` est
+ * appelé après les contrôles d'entrée (clair, équipe, projet connu) et avant la collecte des lignes : c'est là que `build`
+ * contrôle sa destination et que le dépôt contrôle le dossier partagé (placement, F2).
+ */
+export async function fabricateProjectFile(input: FabricateInput, internals: BuildInternals = {}, beforeCollect?: (project: { id: string; name: string }) => void | Promise<void>): Promise<Fabricated> {
   const limits: Limits = { ...PROJECT_FILE_LIMITS, ...internals.limits };
   const { session, modules } = input;
   if (input.plain !== true)
@@ -181,7 +226,7 @@ export async function buildProjectFile(input: BuildInput, internals: BuildIntern
     input.projectId,
   );
   if (!project) throw refusal('NOT_FOUND', null, 'Ce projet n’existe pas dans cet espace.');
-  const target = checkDestination(session, input.filePath);
+  await beforeCollect?.({ id: project.id, name: project.name });
 
   const collected = collectProject(session.db, modules, project.id);
   const rowsTotal = collected.tables.reduce((n, t) => n + t.rows.length, 0);
@@ -233,16 +278,38 @@ export async function buildProjectFile(input: BuildInput, internals: BuildIntern
   const size = headerBytes.length + 1 + bodyBytes.length;
   if (size > limits.fileBytes) throw tooBig(tooBigText('octets', size, limits.fileBytes));
   const data = Buffer.concat([headerBytes, Buffer.from('\n'), bodyBytes]);
-  writeNewFile(target, data, internals.beforePublish ? { beforePublish: internals.beforePublish } : {});
   return {
-    path: target,
-    size,
+    project: { id: project.id, name: project.name },
+    header,
+    bodyBytes,
     bodySha256,
+    data,
+    size,
     counts,
     head: collected.head,
     events: collected.eventIds.length,
     warnings: warningsOf(files),
     notCarried: collected.notCarried,
-    suggestedName: projectFileName(project.name, header.createdAt, bodySha256),
+    files,
+  };
+}
+
+export async function buildProjectFile(input: BuildInput, internals: BuildInternals = {}): Promise<ProjectFileBuilt> {
+  let target = '';
+  const f = await fabricateProjectFile(input, internals, () => {
+    // Contrôle de la destination, avant tout travail coûteux.
+    target = checkDestination(input.session, input.filePath);
+  });
+  writeNewFile(target, f.data, internals.beforePublish ? { beforePublish: internals.beforePublish } : {});
+  return {
+    path: target,
+    size: f.size,
+    bodySha256: f.bodySha256,
+    counts: f.counts,
+    head: f.head,
+    events: f.events,
+    warnings: f.warnings,
+    notCarried: f.notCarried,
+    suggestedName: projectFileName(f.project.name, f.header.createdAt, f.bodySha256),
   };
 }

@@ -393,7 +393,9 @@ async function verifyUnguarded(input: VerifyInput): Promise<Verified> {
   const mine = input.profile;
   const homonyms: string[] = [];
   const sameName = authors.find((a) => a.id !== mine.id && a.name.trim().toLowerCase() === mine.name.trim().toLowerCase());
-  if (sameName) homonyms.push(`Des actions du fichier portent le même nom que le vôtre (« ${mine.name} ») mais ont été faites sous un autre profil. Si c’est vous sur un autre ordinateur, tout va bien ; sinon, changez votre nom pour qu’on vous distingue.`);
+  // Constat neutre : la conduite (« vous pouvez encore changer votre nom une fois », « votre nom ne peut plus être changé ») dépend de l'état
+  // du nom de ce poste et est écrite par l'écran, d'après `profile.nameStatus`.
+  if (sameName) homonyms.push(`Des actions du fichier portent le même nom que le vôtre (« ${displayText(mine.name)} ») mais ont été faites sous un autre profil.`);
   const sameId = authors.find((a) => a.id === mine.id && a.name.trim().toLowerCase() !== mine.name.trim().toLowerCase());
   if (sameId) homonyms.push('Des actions du fichier portent votre profil sous un autre nom : si vous avez changé de nom depuis, tout va bien.');
 
@@ -431,6 +433,26 @@ async function verifyUnguarded(input: VerifyInput): Promise<Verified> {
   };
   void PROJECT_FILE_LIMITS;
   return { inspection, header, body };
+}
+
+/**
+ * Aperçu prêt à s'afficher : tout texte qui vient du fichier (auteurs, nom du projet, de l'espace d'origine, de la méthode, noms de
+ * pièces, références, texte des homonymes) passe par `displayText` (contrôle et direction d'écriture retirés, coupé, idempotent).
+ * Sur une **copie** : l'aperçu brut reste celui qu'`apply` emploie (les noms d'auteur y sont inscrits tels qu'ils sont dans le fichier).
+ */
+export function inspectionForDisplay(i: ProjectFileInspection): ProjectFileInspection {
+  const text = displayText;
+  return {
+    ...i,
+    createdBy: { id: text(i.createdBy.id), name: text(i.createdBy.name) },
+    origin: { workspaceId: text(i.origin.workspaceId), workspaceName: text(i.origin.workspaceName) },
+    appVersion: text(i.appVersion),
+    project: { ...i.project, name: text(i.project.name), code: text(i.project.code), status: text(i.project.status), methodKey: text(i.project.methodKey), methodVersion: text(i.project.methodVersion) },
+    authors: i.authors.map((a) => ({ ...a, id: text(a.id), name: text(a.name) })),
+    homonyms: i.homonyms.map(text),
+    method: { ...i.method, name: text(i.method.name) },
+    files: i.files.map((f) => ({ ...f, name: text(f.name), itemRef: f.itemRef === null ? null : text(f.itemRef) })),
+  };
 }
 
 export type { ProjectFileReason };

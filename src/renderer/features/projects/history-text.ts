@@ -79,6 +79,8 @@ const MODULE_KIND_LABELS: Record<string, string> = {
   recording_share_authorization: 'Autorisation de partage',
   recording_share_gap: 'Écart avec le point',
   project_file: 'Fichier du projet',
+  project_file_out: 'Fichier du projet déposé',
+  profile: 'Nom de session',
   element_pack: 'Pack d’éléments',
   board: 'Tableau',
   label: 'Étiquette',
