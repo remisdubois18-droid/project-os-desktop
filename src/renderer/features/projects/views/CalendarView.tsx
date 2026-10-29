@@ -3,7 +3,8 @@ import { useMemo, useState } from 'react';
 import type { Item } from '../../../../core/contracts/entities';
 import type { ViewDef } from '../../../../core/contracts/method';
 import { toIsoDate } from '../../../../core/domain/dates';
-import { findType, stateCategory } from '../../../../core/domain/method-model';
+import { itemCategory } from '../../../../core/domain/item-done';
+import { findType } from '../../../../core/domain/method-model';
 import { Button } from '../../../components/ui';
 import { overdueIds } from '../../../components/overdue';
 import { plural } from '../../../components/text';
@@ -93,7 +94,7 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
                     <div className="calendar-day-number">{day.getDate()}</div>
                     <ul className="calendar-items">
                       {list.slice(0, MAX_PER_DAY).map((i) => {
-                        const cat = stateCategory(def, i.typeKey, i.state);
+                        const cat = itemCategory(def, i);
                         return (
                           <li key={i.id} data-item-ref={i.ref}>
                             <button

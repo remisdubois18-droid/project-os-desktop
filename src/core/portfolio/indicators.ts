@@ -31,6 +31,7 @@ import { isIsoDate } from '../domain/dates';
 import { plural } from '../domain/text';
 import { formatAmount, resolveFinanceConfig, roundAmount } from '../finance';
 import { levelOf, resolveRisksConfig } from '../risks';
+import { categoryOfType, isOpenCategory } from '../domain/item-done';
 
 /**
  * Vue des phases suffisante aux indicateurs (EC-19) : seuls les champs lus par `phaseIndicator` et
@@ -380,8 +381,8 @@ export function computeProjectRow(input: ProjectInput, today: string): Portfolio
   for (const i of live) {
     const slot = prep.types.get(i.typeKey);
     const st = slot && i.state !== null ? slot.states.get(i.state) : undefined;
-    const category = st?.category ?? null;
-    const open = category === null || category === 'todo' || category === 'active';
+    const category = categoryOfType(slot?.type, st?.category ?? null, i.doneAt);
+    const open = isOpenCategory(category);
 
     if (slot?.work) {
       const b = progressBuckets.get(i.typeKey) ?? { total: 0, done: 0, cancelled: 0 };

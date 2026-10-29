@@ -2,7 +2,7 @@
 import { useMemo } from 'react';
 import type { ViewDef } from '../../../../core/contracts/method';
 import { addDays, dayNumber, formatDateFr, fromDayNumber, toIsoDate } from '../../../../core/domain/dates';
-import { stateCategory } from '../../../../core/domain/method-model';
+import { itemCategory } from '../../../../core/domain/item-done';
 import { OverdueTag, overdueIds } from '../../../components/overdue';
 import type { ProjectContext } from '../../types';
 import { isCopy } from '../copy-text';
@@ -83,7 +83,7 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
             {planned.map(({ item, start, end }) => {
               const left = (dayNumber(start) - from) * dayWidth;
               const w = (dayNumber(end) - dayNumber(start) + 1) * dayWidth;
-              const cat = stateCategory(def, item.typeKey, item.state) ?? 'todo';
+              const cat = itemCategory(def, item) ?? 'todo';
               return (
                 <div key={item.id} className="timeline-row" data-item-ref={item.ref}>
                   <div className="timeline-label-col">
