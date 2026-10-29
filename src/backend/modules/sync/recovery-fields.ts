@@ -347,6 +347,7 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   'board.setDisplay': none(),
   'board.removeColumn': none(),
   'board.placeCard': none(),
+  'board.setDone': none(),
   'board.resetDisplay': none(),
   // D2a : valeur numérique bornée, aucune saisie de texte à verser au dossier de récupération.
   'board.setLimit': none(),

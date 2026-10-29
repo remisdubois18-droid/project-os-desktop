@@ -20,6 +20,8 @@ function createBoardHandlers(ctx: ModuleContext): Handlers<keyof BoardApi & stri
     'board.setDisplay': (p) => b().setDisplay(p),
     'board.resetDisplay': (p) => b().resetDisplay(p),
     'board.setLimit': (p) => b().setLimit(p),
+    'board.setDone': (p) => b().setDone(p),
+    'board.getDone': (p) => b().getDone(p.projectId),
   };
 }
 
@@ -28,16 +30,18 @@ export const boardsModule: BackendModule = {
   migrations: boardsMigrations,
   createHandlers: createBoardHandlers,
   /**
-   * Réplication : les trois tables sont répliquées, de portée projet (colonne `project_id` de la ligne, comme les listes à
+   * Réplication : les tables sont répliquées, de portée projet (colonne `project_id` de la ligne, comme les listes à
    * cocher). Les écritures sont captées et rejouées ; l'identifiant d'une colonne libre est créé par
    * `session.newEntityId()` (imposé au rejeu) ; rang, colonne, nom, masquage et limite sont posés en valeur absolue, jamais
    * incrémentés. Aucun fichier géré, aucune méthode non captée. `board_limits` (D2a) : limite de cartes d'une colonne.
+   * `board_done` (D3) : case « Terminé » d'une carte, clé = la carte (existante : aucun identifiant créé), posée en valeur absolue.
    */
-  replication: { replicatedTables: ['board_columns', 'board_placements', 'board_display', 'board_limits'] },
+  replication: { replicatedTables: ['board_columns', 'board_placements', 'board_display', 'board_limits', 'board_done'] },
   tableScopes: {
     board_columns: { kind: 'project', project: { column: 'project_id' } },
     board_placements: { kind: 'project', project: { column: 'project_id' } },
     board_display: { kind: 'project', project: { column: 'project_id' } },
     board_limits: { kind: 'project', project: { column: 'project_id' } },
+    board_done: { kind: 'project', project: { column: 'project_id' } },
   },
 };

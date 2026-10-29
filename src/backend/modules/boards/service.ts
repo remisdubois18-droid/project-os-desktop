@@ -9,7 +9,7 @@
  * calculé d'après l'état du poste qui rejoue : rang, colonne, nom et masquage sont des valeurs absolues reçues.
  */
 import { PosError } from '../../../core/contracts/errors';
-import type { BoardColumnRecord, BoardDisplayRecord, BoardLimitRecord, BoardPlacementRecord, BoardState } from '../../../core/contracts/api/boards';
+import type { BoardColumnRecord, BoardDisplayRecord, BoardDoneState, BoardLimitRecord, BoardPlacementRecord, BoardState } from '../../../core/contracts/api/boards';
 import type { Project } from '../../../core/contracts/entities';
 import type { MethodDefinition, ViewDef } from '../../../core/contracts/method';
 import {
@@ -25,6 +25,7 @@ import {
   type FreeColumn,
 } from '../../../core/domain/board';
 import { limitClearedSummary, limitProblem, limitSetSummary } from '../../../core/domain/board-limits';
+import { cardHasDoneBox, DONE_DELETED, DONE_NOT_ON_BOARD, DONE_ON_STEPS, doneSummary } from '../../../core/domain/board-done';
 import { findType } from '../../../core/domain/method-model';
 import type { WorkspaceSession } from '../../workspace/session';
 
@@ -430,6 +431,52 @@ export class BoardService {
         this.record(b, b.project.id, 'limitSet', limitSetSummary(name, before, p.limit));
       }
       return this.state(b);
+    });
+  }
+
+  /* ------------------------------------------------------------------------------- Case « Terminé » (D3, D-66) */
+
+  /** Cartes cochées du projet, jointes à `items` : une ligne forgée (carte inconnue ou d'un autre projet) n'est jamais rendue. */
+  getDone(projectId: string): BoardDoneState {
+    const project = this.s.projects.get(projectId);
+    const done = this.s.db
+      .all<{ item_id: string; created_at: string }>(
+        `SELECT d.item_id, d.created_at FROM board_done d JOIN items i ON i.id = d.item_id WHERE d.project_id = ? AND i.project_id = ? ORDER BY d.item_id`,
+        project.id, project.id,
+      )
+      .map((r) => ({ itemId: r.item_id, doneAt: r.created_at }));
+    return { projectId: project.id, done };
+  }
+
+  /**
+   * Coche (`done`) ou décoche la case « Terminé » d'une carte : un repère du tableau, **valeur absolue**, qui ne touche ni la
+   * carte (ni `rev`, ni `updated_*`), ni son étape, ni aucun calcul du projet. La ligne porte le projet **de la carte**, jamais un
+   * paramètre. Même valeur : aucune écriture, aucun événement. **À l'origine** : copie partielle refusée, projet modifiable, carte
+   * non supprimée, type sans étapes présent dans une vue Kanban. **Au rejeu** (règles à l'origine seulement, en-tête) ne restent
+   * que la copie partielle et l'existence de la carte.
+   */
+  setDone(p: { itemId: string; done: boolean }): BoardDoneState {
+    return this.s.tx(() => {
+      const item = this.s.items.get(p.itemId);
+      const project = this.s.projects.get(item.projectId);
+      if (project.copy) throw new PosError('FORBIDDEN', 'Une copie partielle se consulte seulement : ses cartes ne se marquent pas.');
+      if (!this.replayed) {
+        this.s.projects.assertWritable(project);
+        if (item.deletedAt) throw new PosError('IMMUTABLE', DONE_DELETED);
+        const def = this.s.projects.methodOf(project);
+        if (findType(def, item.typeKey)?.workflow) throw new PosError('VALIDATION', DONE_ON_STEPS);
+        if (!cardHasDoneBox(def, item.typeKey)) throw new PosError('VALIDATION', DONE_NOT_ON_BOARD);
+      }
+      const current = this.s.db.get<{ item_id: string }>('SELECT item_id FROM board_done WHERE item_id = ?', item.id);
+      if ((current !== undefined) !== p.done) {
+        if (p.done) {
+          this.s.db.run('INSERT INTO board_done (item_id, project_id, created_at, created_by) VALUES (?, ?, ?, ?)', item.id, item.projectId, this.s.now(), this.s.actor.name);
+        } else {
+          this.s.db.run('DELETE FROM board_done WHERE item_id = ?', item.id);
+        }
+        this.s.record({ projectId: item.projectId, entityKind: 'board', entityId: item.id, action: p.done ? 'board.doneChecked' : 'board.doneUnchecked', data: { summary: doneSummary(item.ref, p.done), ref: item.ref } });
+      }
+      return this.getDone(item.projectId);
     });
   }
 }
