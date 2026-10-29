@@ -38,11 +38,15 @@ export function reachedByAdding(cards: number, limit: number | null, alreadyIn: 
 
 const cardsOf = (n: number): string => plural(n, 'carte', 'cartes');
 
-/** En-tête d'une colonne qui porte une limite : le sens est écrit, jamais la couleur seule. */
-export function limitHeader(cards: number, limit: number): string {
+/**
+ * En-tête d'une colonne qui porte une limite : le sens est écrit, jamais la couleur seule. `cards` : les cartes **comptées**
+ * (les cartes terminées ne comptent pas, D3) ; `notCounted` : les cartes terminées de la colonne, dites à part.
+ */
+export function limitHeader(cards: number, limit: number, notCounted = 0): string {
   const base = `${cardsOf(cards)} sur ${limit}`;
   const state = limitState(cards, limit);
-  return state === 'reached' ? `${base} : limite atteinte` : state === 'exceeded' ? `${base} : limite dépassée` : base;
+  const text = state === 'reached' ? `${base} : limite atteinte` : state === 'exceeded' ? `${base} : limite dépassée` : base;
+  return notCounted > 0 ? `${text} (${plural(notCounted, 'terminée non comptée', 'terminées non comptées')})` : text;
 }
 
 /** Annonce de la zone d'état quand un geste fait atteindre ou dépasser la limite. */

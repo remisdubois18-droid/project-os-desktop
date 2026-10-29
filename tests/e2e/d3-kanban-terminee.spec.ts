@@ -242,6 +242,12 @@ test('repère du tableau, rien d’autre : le tableau de bord, la page des proje
   // Une carte cochée dont l'échéance est dépassée reste en retard (voulu : c'est le projet qui décide).
   await expect(page.locator('.kanban-card.is-overdue')).toHaveCount(3);
   await expect(page.locator('.kanban-card[data-done="true"] [data-testid="overdue-tag"], .kanban-card[data-done="true"] .overdue-tag')).not.toHaveCount(0);
+  // Le filtre « En retard » ne change pas après une coche : les trois cartes (terminées) y sont toujours.
+  await page.getByTestId('kanban-filter-open').click();
+  await page.getByTestId('kanban-filter-overdue').check();
+  await page.locator('.modal-footer').getByRole('button', { name: 'Fermer' }).click();
+  await expect(page.locator('.kanban-card')).toHaveCount(3);
+  await page.getByTestId('kanban-filter-clear').click();
   expect(await dashboard()).toBe(dashBefore);
   expect(await projectsPage()).toEqual(projectsBefore);
   await page.locator('.project-card', { hasText: 'Projet en retard' }).click();
@@ -340,5 +346,86 @@ test('compte à lecture limitée : ni case, ni état, ni compteur, ni critère �
   await page.getByRole('button', { name: 'Lecture limitée' }).first().click();
   await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
   await expect(doneBox(page, 'C-1', 'Carte 1')).toBeChecked();
+  await app.close();
+});
+
+const header = (page: Page, columnId: string) => page.locator(`.kanban-col[data-column-id="${columnId}"] .kanban-col-header .count`);
+
+test('compteur, limite de cartes et filtre « Masquer les cartes terminées » : les cartes terminées ne comptent pas dans la limite, jamais de refus', async () => {
+  test.setTimeout(240_000);
+  const s = sandbox();
+  const { app, page, projectId } = await freeBoard(s, 'Limite et filtre', 5);
+  const todo = await colId(page, projectId, 'À faire');
+  const doing = await colId(page, projectId, 'En cours');
+  const ids = Object.fromEntries((await api<{ id: string; ref: string }[]>(page, 'items.list', { projectId })).map((i) => [i.ref, i.id]));
+  for (const ref of ['C-3', 'C-4', 'C-5']) await api(page, 'board.placeCard', { itemId: ids[ref], viewKey: 'kanban', columnId: doing });
+  await expect.poll(() => columnRefs(page, todo)).toEqual(['C-1', 'C-2']);
+  await api(page, 'board.setLimit', { projectId, viewKey: 'kanban', columnKey: todo, limit: 2 });
+  await expect(header(page, todo)).toHaveText('2 cartes sur 2 : limite atteinte');
+  await expect(header(page, doing)).toHaveText('3');
+  await expect(page.getByTestId('kanban-done-count')).toHaveCount(0);
+
+  // 1. Cocher libère de la place : « 1 carte sur 2 (1 terminée non comptée) », l'annonce le dit, aucun refus.
+  await doneBox(page, 'C-1', 'Carte 1').click();
+  await expect(doneBox(page, 'C-1', 'Carte 1')).toBeChecked();
+  await expect(header(page, todo)).toHaveText('1 carte sur 2 (1 terminée non comptée)');
+  await expect(header(page, todo)).toHaveAttribute('data-limit-state', 'below');
+  await expect(live(page)).toContainText('C-1 : marquée terminée.');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  // « dont 1 terminée » dans une colonne sans limite ; compteur du tableau près du bouton « Filtrer ».
+  await doneBox(page, 'C-3', 'Carte 3').click();
+  await expect(doneBox(page, 'C-3', 'Carte 3')).toBeChecked();
+  await expect(header(page, doing)).toHaveText('3 (dont 1 terminée)');
+  await expect(page.getByTestId('kanban-done-count')).toHaveText('2 cartes terminées sur 5');
+  await shot(page, 'd3-compteur-et-limite');
+
+  // 2. Une carte terminée ajoutée ou déplacée ne demande jamais de confirmation, même dans une colonne pleine.
+  await api(page, 'board.placeCard', { itemId: ids['C-5'], viewKey: 'kanban', columnId: todo });
+  await expect(header(page, todo)).toHaveText('2 cartes sur 2 : limite atteinte (1 terminée non comptée)');
+  await doneBox(page, 'C-3', 'Carte 3').focus();
+  await page.keyboard.press('Alt+ArrowLeft');
+  await expect.poll(() => columnRefs(page, todo)).toContain('C-3');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(header(page, todo)).toHaveText('2 cartes sur 2 : limite atteinte (2 terminées non comptées)');
+
+  // 3. Décocher peut faire dépasser : l'annonce le dit, jamais un refus.
+  await doneBox(page, 'C-1', 'Carte 1').click();
+  await expect(doneBox(page, 'C-1', 'Carte 1')).not.toBeChecked();
+  await expect(header(page, todo)).toHaveText('3 cartes sur 2 : limite dépassée (1 terminée non comptée)');
+  await expect(live(page)).toContainText('n’est plus marquée terminée.');
+  await expect(live(page)).toContainText('dépasse sa limite : 3 cartes sur 2.');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  // 4. « Masquer les cartes terminées » : le bandeau, les colonnes gardées, rien d'écrit.
+  const rowsBefore = JSON.stringify(await doneRowsOf(page, projectId));
+  await page.getByTestId('kanban-filter-open').click();
+  await page.getByTestId('kanban-filter-hide-done').check();
+  await page.locator('.modal-footer').getByRole('button', { name: 'Fermer' }).click();
+  await expect(page.getByTestId('kanban-filter-banner')).toContainText('1 carte masquée par le filtre');
+  await expect(page.getByTestId('kanban-filter-banner')).toContainText('cartes terminées masquées');
+  await expect(page.locator('.kanban-col')).toHaveCount(3);
+  await expect(card(page, 'C-3')).toHaveCount(0);
+  await shot(page, 'd3-filtre-masquer-les-terminees');
+  // Cocher une carte pendant que le filtre est actif la fait disparaître : une phrase le dit, le focus va au bouton « Filtrer ».
+  await doneBox(page, 'C-2', 'Carte 2').click();
+  await expect(card(page, 'C-2')).toHaveCount(0);
+  await expect(live(page)).toContainText('C-2 : marquée terminée. C-2 n’est plus affichée : elle ne correspond plus au filtre.');
+  await expect(page.getByTestId('kanban-filter-open')).toBeFocused();
+  await expect(page.getByTestId('kanban-filter-banner')).toContainText('2 cartes masquées par le filtre');
+  // « Effacer » rend le focus au bouton « Filtrer » et les cartes reviennent.
+  await page.getByTestId('kanban-filter-clear').click();
+  await expect(page.getByTestId('kanban-filter-open')).toBeFocused();
+  await expect(card(page, 'C-2')).toHaveCount(1);
+  await expect(card(page, 'C-3')).toHaveCount(1);
+  // Le filtre ne s'écrit nulle part : même état des marques ; il se perd en quittant le tableau.
+  expect(JSON.stringify(await doneRowsOf(page, projectId))).not.toBe(rowsBefore);
+  await page.getByTestId('kanban-filter-open').click();
+  await page.getByTestId('kanban-filter-hide-done').check();
+  await page.locator('.modal-footer').getByRole('button', { name: 'Fermer' }).click();
+  await expect(page.getByTestId('kanban-filter-banner')).toBeVisible();
+  await page.getByRole('tab', { name: 'Tableau de bord' }).click();
+  await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await expect(page.getByTestId('kanban-filter-banner')).toHaveCount(0);
+  await expect(card(page, 'C-2')).toHaveCount(1);
   await app.close();
 });
