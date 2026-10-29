@@ -43,6 +43,9 @@ const toCapacity = (r: CapacityRow): SharedCapacity => ({
   updatedBy: r.updated_by,
 });
 
+/** Repli quand le résumé d'un événement n'est pas montré et que l'action n'a pas de libellé. */
+const NEUTRAL_ACTIVITY = 'Activité';
+
 const ACTION_LABELS: Record<string, string> = {
   created: 'Création',
   updated: 'Modification',
@@ -495,11 +498,17 @@ export class PortfolioService {
    * le compte de l'appel le lit (`reads`, décision `items.get` à blanc) — un lien vers l'objet d'un autre projet illisible,
    * ou l'événement d'un objet caché lu par un lecteur de l'historique du projet, le nommaient. Objet illisible : même repli
    * qu'un objet introuvable. La charge D8 d'une extrémité de remplacement suit la même règle (ci-dessous). Le
-   * texte stocké de l'événement (`data.summary`) suit la règle de l'historique (inchangé).
+   * texte stocké de l'événement (`data.summary`) cite des noms saisis (pièce, étiquette, colonne, titre) : il n'est rendu
+   * que si le compte lit **l'objet** de l'événement — la carte (`entityId` désigne un objet : lecture de cet objet), sinon
+   * le projet entier (`whole`) ; repli sur le libellé neutre de l'action (CORR-AUDIT-47, point 1 ; tous les genres à résumé).
    */
-  private describeEvent(ev: HistoryEvent, cache: ReadCache, reads: ReadDecider): string {
+  private describeEvent(ev: HistoryEvent, cache: ReadCache, reads: ReadDecider, whole: boolean): string {
     const summary = (ev.data as { summary?: unknown } | null)?.summary;
-    if (typeof summary === 'string' && summary.trim()) return summary;
+    if (typeof summary === 'string' && summary.trim()) {
+      const card = cache.item(ev.entityId);
+      if (card ? reads.row(card.item) : whole) return summary;
+      return ACTION_LABELS[ev.action] ?? NEUTRAL_ACTIVITY;
+    }
     const action = ACTION_LABELS[ev.action] ?? ev.action;
     if (ev.entityKind === 'item') {
       const found = cache.item(ev.entityId);
@@ -596,7 +605,7 @@ export class PortfolioService {
           items,
           phases: card ? (phases.get(p.id) ?? null) : null,
           lastEvent,
-          lastEventSummary: lastEvent ? this.describeEvent(lastEvent, cache, reads) : undefined,
+          lastEventSummary: lastEvent ? this.describeEvent(lastEvent, cache, reads, whole.has(p.id)) : undefined,
           dependencyConflicts: conflictsByProject.get(p.id) ?? 0,
         },
         today,

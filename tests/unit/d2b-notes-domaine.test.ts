@@ -99,4 +99,9 @@ describe('D2B : pièces jointes, bornes et noms', () => {
     expect(notes.cardFileLimitMessage()).toMatch(/20/);
     for (const t of [notes.cardFileTooBigMessage(), notes.cardFileLimitMessage(), notes.CARD_FILE_MEETING_MESSAGE, notes.CARD_FILE_DOCUMENT_MESSAGE, notes.CARD_FILE_INVALID_MESSAGE, notes.CARD_FILE_CARD_DELETED_MESSAGE]) expect(t, t).not.toMatch(INTERNAL_WORDS);
   });
+
+  it('cardFileName est idempotent (CORR-AUDIT-47, point 7) : une seconde application ne change jamais le nom', () => {
+    const names = ['a'.repeat(70) + ' .abcdefghij', `${'x '.repeat(40)}.y`, `${'é.'.repeat(45)}z`, 'CON.txt', '  .. ', `${'a'.repeat(100)}.docx`, 'rapport.pdf.'];
+    for (const n of names) expect(notes.cardFileName(notes.cardFileName(n)), n).toBe(notes.cardFileName(n));
+  });
 });

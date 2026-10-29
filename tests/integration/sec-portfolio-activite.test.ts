@@ -21,10 +21,12 @@
  * charge prise sur un autre lien, mémoire de la charge indexée par l'objet seul (J1 de la relecture finale : TROIS
  * LIENS, UNE SYNTHÈSE).
  */
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { AccessPermission } from '../../src/core/contracts/api/access';
+import type { MethodDefinition } from '../../src/core/contracts/method';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;
@@ -309,4 +311,75 @@ describe('SEC E — non-régressions : synthèse inchangée pour qui lit tout', 
     await app.call('links.create', { projectId: alpha.id, fromId: a.id, toId: b.id, kind: 'depends_on' });
     expect(await summaryOf(app, alpha.id)).toBe(`Création d’un lien : ${a.ref} « Action A » dépend de ${b.ref} « Action B »`);
   }, 60_000);
+});
+
+describe('CORR-AUDIT-47 point 1 — le résumé d’un événement n’est cité qu’à qui lit son objet', () => {
+  const readObject = (objectId: string): AccessPermission => ({ grant: READ, scope: { kind: 'object', objectId } });
+
+  /** Tableau libre (Méthode vierge sans flux) : une carte lue par Tia (L1), une carte qu'elle ne lit pas (L2). */
+  async function libre() {
+    const app = await workspace();
+    const draft = await app.call('methods.createDraft', { from: { key: 'builtin.blank', version: '1.0.0' }, key: 'essai.libre', name: 'Essai libre' });
+    const def = structuredClone(draft.definition) as MethodDefinition;
+    delete (def.objectTypes[0] as { workflow?: string }).workflow;
+    def.workflows = [];
+    await app.call('methods.updateDraft', { key: 'essai.libre', version: draft.version, definition: def });
+    await app.call('methods.publish', { key: 'essai.libre', version: draft.version });
+    const alpha = await app.call('projects.create', { name: 'Alpha', methodKey: 'essai.libre' });
+    const lue = await app.call('items.create', { projectId: alpha.id, typeKey: 'action', title: 'Carte lue' });
+    const cachee = await app.call('items.create', { projectId: alpha.id, typeKey: 'action', title: 'Carte cachée' });
+    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
+    const tia = await member(app, owner.id, 'Tia', [group('portfolio'), readHistory(alpha.id), readCard(alpha.id), readObject(lue.id)]);
+    return { app, alpha, lue, cachee, owner, tia };
+  }
+  const source = (name: string) => {
+    const dir = join(env.root, 'sources');
+    mkdirSync(dir, { recursive: true });
+    const p = join(dir, name);
+    writeFileSync(p, 'contenu');
+    return p;
+  };
+
+  /** Le propriétaire écrit, puis Tia lit la synthèse (les deux comptes alternent sur le même poste). */
+  async function asTia(w: Awaited<ReturnType<typeof libre>>, write: () => Promise<unknown>) {
+    await w.app.call('access.selectAccount', { accountId: w.owner.id });
+    await write();
+    const full = await summaryOf(w.app, w.alpha.id);
+    await w.app.call('access.selectAccount', { accountId: w.tia.id });
+    return { full, seen: await summaryOf(w.app, w.alpha.id) };
+  }
+
+  it('carte non lue : pièce jointe, étiquette, commentaire et placement ne livrent ni nom, ni référence', async () => {
+    const w = await libre();
+    await expect(w.app.call('items.get', { id: w.cachee.id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    const col = (await w.app.call('access.selectAccount', { accountId: w.owner.id }), (await w.app.call('board.createColumn', { projectId: w.alpha.id, viewKey: 'kanban', label: 'Colonne secrète', rank: 'K' })).columns[0]!);
+    const label = (await w.app.call('label.create', { projectId: w.alpha.id, name: 'Licenciement', color: 'orange' })).labels[0]!;
+    const cases: [string, () => Promise<unknown>, string][] = [
+      ['pièce jointe', () => w.app.call('cardfile.add', { itemId: w.cachee.id, sourcePath: source('salaires-direction.pdf') }), 'salaires-direction'],
+      ['étiquette', () => w.app.call('label.attach', { itemId: w.cachee.id, labelId: label.id }), 'Licenciement'],
+      ['commentaire', () => w.app.call('comment.add', { itemId: w.cachee.id, text: 'Texte du commentaire' }), w.cachee.ref],
+      ['placement', () => w.app.call('board.placeCard', { itemId: w.cachee.id, viewKey: 'kanban', columnId: col.id }), w.cachee.ref],
+    ];
+    for (const [genre, write, secret] of cases) {
+      const { full, seen } = await asTia(w, write);
+      expect(full, `${genre} : le propriétaire voit le résumé`).toContain(secret);
+      expect(seen, `${genre} : Tia ne lit pas la carte`).not.toContain(secret);
+      expect(seen, `${genre} : Tia ne lit pas la carte`).not.toContain('Carte cachée');
+    }
+  }, 120_000);
+
+  it('carte lue : le résumé reste montré à Tia', async () => {
+    const w = await libre();
+    const { seen } = await asTia(w, () => w.app.call('comment.add', { itemId: w.lue.id, text: 'Texte' }));
+    expect(seen).toBe(`Commentaire ajouté sur ${w.lue.ref}`);
+    const again = await asTia(w, () => w.app.call('cardfile.add', { itemId: w.lue.id, sourcePath: source('plan.pdf') }));
+    expect(again.seen).toContain('plan.pdf');
+  }, 120_000);
+
+  it('événement de projet (étiquette créée) : montré au seul lecteur du projet entier', async () => {
+    const w = await libre();
+    const { full, seen } = await asTia(w, () => w.app.call('label.create', { projectId: w.alpha.id, name: 'Confidentiel-RH', color: 'orange' }));
+    expect(full).toContain('Confidentiel-RH');
+    expect(seen).not.toContain('Confidentiel-RH');
+  }, 120_000);
 });
