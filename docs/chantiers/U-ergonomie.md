@@ -954,6 +954,8 @@ Format du protocole `docs/coordination/README.md`. Attendues dès U0 :
   18:05Z, sortie 0 : 0 bloquant nouveau, 0 bloquant connu, 0 « à examiner », 24 informations connues ; « aucun
   chevauchement trouvé ».
 
+2026-10-29 — **Annonce d'ORCH (P-6) : passage accordé à D3-CARTE-TERMINEE** (réécrite selon D-66, D-63) pour les fichiers de cette zone listés dans « Fichiers attribués » de `docs/chantiers/D3-CARTE-TERMINEE.md` : `src/renderer/features/projects/views/KanbanView.tsx` et `src/renderer/features/projects/ItemEditor.tsx` (câblage de la case, du compteur et du filtre ; section « Terminé » du panneau latéral). Passage limité à ce que la fiche D3 écrit (« uniquement … ») ; aucune session ne tourne pour U.
+
 ## Compte rendu
 
 (à compléter par le chantier)
