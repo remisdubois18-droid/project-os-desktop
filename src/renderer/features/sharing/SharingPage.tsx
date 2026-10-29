@@ -1,0 +1,106 @@
+/**
+ * Rubrique « Partage de projets » (F2, UC-42 partiel, UC-03 partiel, UC-37) : de haut en bas, le dossier partagé, les deux gestes
+ * (enregistrer un projet, ouvrir un projet) et « Mon nom ». Rangée sous « Plus » : une personne qui ne partage rien ne voit aucun mot
+ * nouveau ailleurs. En espace d'équipe, les deux gestes sont remplacés par une phrase (les projets s'y partagent par les droits).
+ * Le nom est confirmé au premier geste de partage (fenêtre `NameDialog`) ; sa seule modification passe par la même fenêtre.
+ */
+import { useRef, useState } from 'react';
+import { call, toApiError } from '../../api/client';
+import { Spinner } from '../../components/ui';
+import { NameBlock } from './NameBlock';
+import { NameDialog, type NameDialogMode } from './NameDialog';
+import { OpenProjectPanel } from './OpenProjectPanel';
+import { SaveProjectPanel } from './SaveProjectPanel';
+import { SharedFolderBlock } from './SharedFolderBlock';
+import { FOCUS_IDS, SHARING_TITLE, TEAM_GESTURES, refusalMessage } from './sharing-messages';
+import { useSharing } from './use-sharing';
+
+export function SharingPage() {
+  const data = useSharing();
+  const [dialog, setDialog] = useState<NameDialogMode | null>(null);
+  const [dialogBusy, setDialogBusy] = useState(false);
+  const [dialogError, setDialogError] = useState<string | null>(null);
+  const settle = useRef<((ok: boolean) => void) | null>(null);
+
+  if (data.team.data === undefined && data.team.loading) return <Spinner />;
+  const team = data.team.data === true;
+  const name = data.name.data;
+
+  /** Ouvre la fenêtre de confirmation du nom ; rend vrai si la personne garde son nom (le nom est alors confirmé), faux si elle annule. */
+  const confirmName = (): Promise<boolean> =>
+    new Promise((resolve) => {
+      settle.current = resolve;
+      setDialogError(null);
+      setDialog({ kind: 'confirm', name: name?.name ?? '' });
+    });
+  const close = (ok: boolean) => {
+    settle.current?.(ok);
+    settle.current = null;
+    setDialog(null);
+  };
+  const onDialogConfirm = async (newName: string | null) => {
+    setDialogBusy(true);
+    setDialogError(null);
+    try {
+      if (dialog?.kind === 'confirm') await call('profile.confirmName', {});
+      else if (newName) await call('profile.update', { name: newName, acknowledged: true });
+      data.name.reload();
+      close(true);
+    } catch (e) {
+      setDialogError(refusalMessage(toApiError(e)));
+    } finally {
+      setDialogBusy(false);
+    }
+  };
+  const openChange = () => {
+    settle.current = null;
+    setDialogError(null);
+    setDialog({ kind: 'change', name: name?.name ?? '' });
+  };
+
+  return (
+    <div className="page sharing-page">
+      <header>
+        <h1 id={FOCUS_IDS.title} tabIndex={-1}>
+          {SHARING_TITLE}
+        </h1>
+        <p className="muted">Passez un projet à une autre personne par un dossier partagé : vous enregistrez le projet dans le dossier, elle l’ouvre depuis son poste. Un projet à la fois, à la main.</p>
+      </header>
+      {team ? (
+        <section aria-labelledby="sharing-team-title" className="sharing-block">
+          <h2 id="sharing-team-title">Projets</h2>
+          <p>{TEAM_GESTURES}</p>
+        </section>
+      ) : (
+        <>
+          <SharedFolderBlock folder={data.folder.data} />
+          <SaveProjectPanel
+            projects={data.projects.data}
+            folderSet={data.folder.data?.folder != null}
+            name={name}
+            confirmName={confirmName}
+            onDeposited={() => {
+              data.list.reload();
+              data.name.reload();
+            }}
+          />
+          <OpenProjectPanel
+            list={data.list.data}
+            loading={data.list.loading}
+            error={data.list.error}
+            name={name}
+            confirmName={confirmName}
+            reload={data.list.reload}
+            onCreated={() => {
+              data.list.reload();
+              data.projects.reload();
+              data.name.reload();
+            }}
+          />
+        </>
+      )}
+      <NameBlock status={name} team={team} onChange={openChange} />
+      {dialog && <NameDialog mode={dialog} busy={dialogBusy} error={dialogError} onCancel={() => close(false)} onConfirm={(n) => void onDialogConfirm(n)} />}
+    </div>
+  );
+}
