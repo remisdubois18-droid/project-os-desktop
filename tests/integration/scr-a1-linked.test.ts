@@ -67,7 +67,7 @@ describe('SCR-A1 : objets liés par la table des liens', () => {
     await app.call('links.create', { projectId, fromId: m.meeting.id, toId: a.id, kind: KIND });
     const done = await app.call('items.transition', { id: a.id, rev: a.rev, to: 'terminee' });
     await expect(app.call('items.transition', { id: m.meeting.id, rev: m.meeting.rev, to: 'tenue' })).rejects.toMatchObject({
-      message: 'Le champ « Responsable » est à renseigner sur 1 objet « Action » : « Sans responsable ».',
+      message: 'Le champ « Responsable » est à renseigner sur 1 élément « Action » : « Sans responsable ».',
     });
     await app.call('items.update', { id: done.id, rev: done.rev, fields: { responsable: 'Ana' } });
     await expect(app.call('items.transition', { id: m.meeting.id, rev: m.meeting.rev, to: 'tenue' })).resolves.toMatchObject({ state: 'tenue' });

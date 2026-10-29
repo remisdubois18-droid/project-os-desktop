@@ -97,7 +97,7 @@ test('propositions de modification et de transition validées dans l’onglet «
     await expect(transition.getByTestId('proposal-transition')).toContainText('→');
     await expect(transition.getByText('Périmée')).toBeVisible();
     await expect(transition.getByRole('button', { name: /Accepter/ })).toHaveCount(0);
-    await expect(transition.getByText(/L’objet a changé depuis la proposition/)).toBeVisible();
+    await expect(transition.getByText(/L’élément a changé depuis la proposition/)).toBeVisible();
     await transition.getByLabel(/Note de décision/).fill('Objet modifié depuis');
     await transition.getByRole('button', { name: /Rejeter/ }).click();
     await expect(page.getByRole('heading', { name: 'Propositions à valider (1)' })).toBeVisible();
