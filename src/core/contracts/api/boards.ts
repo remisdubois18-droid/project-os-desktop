@@ -17,7 +17,16 @@
 import { z } from 'zod';
 import { BOARD_CREATE_MAX, BOARD_LABEL_MAX, BOARD_REMOVE_MAX_CARDS } from '../../domain/board';
 import { BOARD_LIMIT_MAX, BOARD_LIMIT_MIN, LIMIT_PROBLEM } from '../../domain/board-limits';
+import type { BoardDoneRecord } from '../../domain/board-done';
 import { idSchema, type ModuleApi } from './common';
+
+export type { BoardDoneRecord };
+
+/** Cartes cochées « Terminé » d'un projet (D3) : un repère du tableau, rangé dans `board_done`, que rien du projet ne lit. */
+export interface BoardDoneState {
+  projectId: string;
+  done: BoardDoneRecord[];
+}
 
 export type BoardApiMode = 'fixed' | 'free';
 
@@ -109,6 +118,9 @@ export const boardParams = {
     columnKey: z.string().max(100),
     limit: z.number({ error: LIMIT_PROBLEM }).int(LIMIT_PROBLEM).min(BOARD_LIMIT_MIN, LIMIT_PROBLEM).max(BOARD_LIMIT_MAX, LIMIT_PROBLEM).nullable(),
   }),
+  /** Cocher (`true`) ou décocher (`false`) la case « Terminé » d'une carte sans étapes : valeur absolue, jamais une bascule. */
+  'board.setDone': z.strictObject({ itemId: idSchema, done: z.boolean() }),
+  'board.getDone': z.strictObject({ projectId: idSchema }),
 };
 
 export interface BoardResults {
@@ -121,6 +133,8 @@ export interface BoardResults {
   'board.setDisplay': BoardState;
   'board.resetDisplay': BoardState;
   'board.setLimit': BoardState;
+  'board.setDone': BoardDoneState;
+  'board.getDone': BoardDoneState;
 }
 
 export type BoardApi = ModuleApi<typeof boardParams, BoardResults>;
