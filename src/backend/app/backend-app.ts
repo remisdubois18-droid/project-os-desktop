@@ -24,6 +24,8 @@ import { createVaultHandlers, type VaultManager } from './vault';
 import { MicrophoneGate, scopedMediaGate } from './media-gate';
 import { scopedPrintPort, type HtmlPrinter } from './print-gate';
 import { storeStationFolder } from '../workspace/station-folder';
+import type { NameStatus } from '../../core/contracts/api/core';
+import { NAME_MAX, NAME_PHRASES, appendNameHistory, confirmLock, decideNameChange, nameStatusOf } from '../../core/domain/session-name';
 
 export interface BackendAppOptions {
   settingsDir: string;
@@ -299,13 +301,70 @@ export class BackendApp {
     return profile;
   }
 
-  updateProfile(name: string): Actor {
-    const profile = { ...this.profile(), name: name.trim() };
+  /**
+   * Change le nom du profil du poste. Avant la confirmation du nom (au premier geste de partage), le nom se change librement, comme
+   * toujours ; ensuite un autre nom n'est accepté qu'une seule fois, et seulement si l'appel dit que l'avertissement « ce sera la seule
+   * fois » a été montré (`acknowledged`) ; le même nom ne fait rien et ne consomme rien (règle pure : `core/domain/session-name.ts`).
+   * Le verrou protège la traçabilité, pas la sécurité : le fichier de réglages de ce poste reste modifiable à la main.
+   */
+  updateProfile(name: string, acknowledged?: boolean): Actor {
+    const current = this.profile();
+    const lock = this.settings.get().profileNameLock;
+    const decision = decideNameChange({ lock, current: current.name, requested: name, acknowledged });
+    if (decision.kind === 'invalid') throw new PosError('VALIDATION', `Indiquez un nom de 1 à ${NAME_MAX} signes.`);
+    if (decision.kind === 'refuse') throw new PosError('IMMUTABLE', NAME_PHRASES[decision.reason], { reason: decision.reason });
+    if (decision.kind === 'same') return current;
+    const profile = { ...current, name: decision.name };
+    const at = new Date().toISOString();
     this.settings.update((s) => {
       s.profile = profile;
+      if (decision.kind === 'consume') {
+        s.profileNameLock = { confirmedAt: lock!.confirmedAt, changesUsed: 1 };
+        s.nameHistory = appendNameHistory(s.nameHistory, { name: decision.name, at });
+      }
     });
     if (this.session) this.session.actor = profile;
+    if (decision.kind === 'consume') this.traceName('profile.name_changed', 'Nom de session changé', current.name, decision.name, profile.id);
     return profile;
+  }
+
+  /** État du nom de session de ce poste : confirmé, verrouillé, noms adoptés depuis la confirmation. */
+  nameStatus(): NameStatus {
+    const s = this.settings.get();
+    return nameStatusOf(this.profile().name, s.profileNameLock, s.nameHistory);
+  }
+
+  /** Confirme le nom du profil tel qu'il est (sans saisie) : le verrou « une seule modification » commence ici. Sans effet si déjà confirmé. */
+  confirmName(): NameStatus {
+    const profile = this.profile();
+    if (this.settings.get().profileNameLock === null) {
+      const at = new Date().toISOString();
+      this.settings.update((s) => {
+        s.profileNameLock = confirmLock(s.profileNameLock, at);
+        s.nameHistory = appendNameHistory(s.nameHistory, { name: profile.name, at });
+      });
+      this.traceName('profile.name_confirmed', 'Nom de session confirmé', profile.name, profile.name, profile.id);
+    }
+    return this.nameStatus();
+  }
+
+  /**
+   * Trace du nom dans l'historique de l'espace ouvert : seulement dans un espace individuel (un espace d'équipe n'emploie pas ce nom,
+   * l'acteur y est le compte), texte fixe dans le résumé, les noms dans `changes`. Événement propre au poste (action en `profile.`).
+   * Jamais fatale : si l'écriture est refusée ou impossible, `nameHistory` reste la seule trace.
+   */
+  private traceName(action: string, summary: string, before: string, after: string, profileId: string): void {
+    const session = this.session;
+    if (!session) return;
+    try {
+      const team = session.db.get("SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = 'access_settings'")
+        ? session.db.get<{ value: string }>("SELECT value FROM access_settings WHERE key = 'team'")?.value === '1'
+        : false;
+      if (team) return;
+      session.tx(() => session.record({ projectId: null, entityKind: 'profile', entityId: profileId, action, changes: [{ field: 'name', before, after }], data: { summary } }));
+    } catch {
+      /* la trace est facultative : le changement du poste est déjà fait */
+    }
   }
 
   /* ------------------------------------------------------------ Espaces */

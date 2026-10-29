@@ -172,14 +172,9 @@ export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi &
     'app.info': () => ctx.app.info(),
     'app.startup': () => ctx.app.startupStatus(),
     'profile.get': () => ctx.app.profile(),
-    'profile.update': (p) => ctx.app.updateProfile(p.name),
-    // Étape 1 : contrat seulement ; le nom confirmé arrive à l'étape 4.
-    'profile.nameStatus': () => {
-      throw new PosError('UNSUPPORTED', 'Le nom de session n’est pas encore disponible.');
-    },
-    'profile.confirmName': () => {
-      throw new PosError('UNSUPPORTED', 'Le nom de session n’est pas encore disponible.');
-    },
+    'profile.update': (p) => ctx.app.updateProfile(p.name, p.acknowledged),
+    'profile.nameStatus': () => ctx.app.nameStatus(),
+    'profile.confirmName': () => ctx.app.confirmName(),
 
     'workspace.current': () => ctx.app.currentInfo(),
     'workspace.recent': () => ctx.app.recent(),
