@@ -5,6 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { limitHeader, limitState } from '../../src/core/domain/board-limits';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import {
   boardDoneSentence,
@@ -113,4 +114,23 @@ describe('feuille de style de la case (le sens n’est jamais porté par la coul
     expect(css).toMatch(/\.kanban-done-box input\[type='checkbox'\]\s*\{[^}]*width:\s*24px[^}]*height:\s*24px/);
   });
   it('couleurs par les jetons, jamais en dur', () => expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgb\(/));
+});
+
+describe('limite de cartes : les cartes terminées ne comptent pas (phrases du noyau)', () => {
+  it('« 3 cartes sur 5 (2 terminées non comptées) », avec l’état écrit quand la limite est atteinte ou dépassée', () => {
+    expect(limitHeader(3, 5, 2)).toBe('3 cartes sur 5 (2 terminées non comptées)');
+    expect(limitHeader(1, 5, 1)).toBe('1 carte sur 5 (1 terminée non comptée)');
+    expect(limitHeader(5, 5, 1)).toBe('5 cartes sur 5 : limite atteinte (1 terminée non comptée)');
+    expect(limitHeader(6, 5, 3)).toBe('6 cartes sur 5 : limite dépassée (3 terminées non comptées)');
+  });
+  it('sans carte terminée : la phrase d’avant, à l’identique', () => {
+    expect(limitHeader(3, 5)).toBe('3 cartes sur 5');
+    expect(limitHeader(3, 5, 0)).toBe('3 cartes sur 5');
+    expect(limitHeader(5, 5)).toBe('5 cartes sur 5 : limite atteinte');
+  });
+  it('cocher libère de la place : une colonne de 2 cartes à la limite de 2 repasse sous la limite', () => {
+    expect(limitState(2, 2)).toBe('reached');
+    expect(limitState(countedCards(['a', 'b'], new Set(['a'])), 2)).toBe('below');
+    expect(limitState(countedCards(['a', 'b'], new Set()), 2)).toBe('reached');
+  });
 });

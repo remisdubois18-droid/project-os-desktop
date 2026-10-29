@@ -17,10 +17,14 @@ export const LIMIT_SAVE = 'Enregistrer';
 export const LIMIT_REMOVE = 'Retirer la limite';
 export const LIMIT_CANCEL = 'Annuler';
 
-/** Ce que la valeur saisie ferait à la colonne telle qu'elle est ; `null` : rien à signaler. */
-export function alreadyContains(cards: number, limit: number): string | null {
-  if (cards > limit) return `Cette colonne contient déjà ${plural(cards, 'carte', 'cartes')} : elle sera signalée comme dépassée.`;
-  if (cards === limit) return `Cette colonne contient déjà ${plural(cards, 'carte', 'cartes')} : la limite sera signalée comme atteinte.`;
+/**
+ * Ce que la valeur saisie ferait à la colonne telle qu'elle est ; `null` : rien à signaler. `cards` : les cartes comptées ;
+ * `notCounted` : les cartes terminées de la colonne, qui ne comptent pas (D3) — la phrase le dit quand il y en a.
+ */
+export function alreadyContains(cards: number, limit: number, notCounted = 0): string | null {
+  const contains = `Cette colonne contient déjà ${plural(cards, 'carte', 'cartes')}${notCounted > 0 ? ' (terminées non comptées)' : ''}`;
+  if (cards > limit) return `${contains} : elle sera signalée comme dépassée.`;
+  if (cards === limit) return `${contains} : la limite sera signalée comme atteinte.`;
   return null;
 }
 

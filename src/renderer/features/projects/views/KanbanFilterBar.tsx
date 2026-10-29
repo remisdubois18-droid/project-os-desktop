@@ -5,6 +5,7 @@
  * ligne « N colonnes masquées · Afficher » de D1B (colonnes cachées par un réglage du projet) : autre mot, autre bouton.
  */
 import { useState } from 'react';
+import { boardDoneSentence } from '../../../../core/domain/board-done';
 import type { LabelRecord } from '../../../../core/domain/labels';
 import { Button, FormField, Modal } from '../../../components/ui';
 import './kanban-filter.css';
@@ -14,7 +15,9 @@ import {
   FILTER_BUTTON,
   FILTER_CLEAR_ALL,
   FILTER_CLOSE,
+  FILTER_DONE,
   FILTER_DUE,
+  FILTER_HIDE_DONE,
   FILTER_LABELS,
   FILTER_NOTE,
   FILTER_NO_LABEL,
@@ -39,24 +42,34 @@ export interface KanbanFilterBarProps {
   people: readonly string[];
   /** Cartes masquées par le filtre dans les colonnes affichées. */
   hidden: number;
+  /**
+   * Cartes terminées de CE tableau (D3) : le compteur « N cartes terminées sur M » et le critère « Masquer les cartes terminées ».
+   * `null` ou absent : le compte ne lit pas les marques, ou aucune carte du tableau ne peut en porter — ni compteur, ni critère.
+   */
+  doneInfo?: { done: number; total: number } | null | undefined;
   /** Pour l'essai de rendu statique : la fenêtre est ouverte d'emblée. */
   defaultOpen?: boolean;
 }
 
 const toggle = <T,>(list: readonly T[], value: T, on: boolean): T[] => (on ? [...list.filter((v) => v !== value), value] : list.filter((v) => v !== value));
 
-export function KanbanFilterBar({ filter, onChange, labels, people, hidden, defaultOpen = false }: KanbanFilterBarProps) {
+export function KanbanFilterBar({ filter, onChange, labels, people, hidden, doneInfo = null, defaultOpen = false }: KanbanFilterBarProps) {
   const [open, setOpen] = useState(defaultOpen);
   const active = isFilterActive(filter);
   const set = (patch: Partial<KanbanFilter>) => onChange({ ...filter, ...patch });
   const labelNames = (labels ?? []).filter((l) => filter.labelIds.includes(l.id)).map((l) => l.name);
-  const summary = filterSummary({ text: filter.text, labels: labelNames, noLabel: filter.noLabel, people: filter.people, noPerson: filter.noPerson, overdue: filter.overdue, thisWeek: filter.thisWeek });
+  const summary = filterSummary({ text: filter.text, labels: labelNames, noLabel: filter.noLabel, people: filter.people, noPerson: filter.noPerson, overdue: filter.overdue, thisWeek: filter.thisWeek, hideDone: filter.hideDone === true });
   return (
     <div className="kanban-filter" data-testid="kanban-filter">
       <div className="kanban-filter-row">
         <Button size="sm" className="kanban-filter-open" data-testid="kanban-filter-open" aria-haspopup="dialog" onClick={() => setOpen(true)}>
           {FILTER_BUTTON}
         </Button>
+        {doneInfo && doneInfo.done > 0 && (
+          <span className="kanban-done-count small muted" data-testid="kanban-done-count">
+            {boardDoneSentence(doneInfo.done, doneInfo.total)}
+          </span>
+        )}
         {active && (
           <p className="kanban-filter-banner small" role="status" data-testid="kanban-filter-banner" data-hidden-count={hidden}>
             <strong>{hiddenByFilter(hidden)}</strong>
@@ -68,7 +81,7 @@ export function KanbanFilterBar({ filter, onChange, labels, people, hidden, defa
               onClick={(e) => {
                 // Le bandeau disparaît avec le filtre : le focus va au bouton « Filtrer ».
                 const openButton = e.currentTarget.closest('.kanban-filter')?.querySelector<HTMLElement>('.kanban-filter-open');
-                onChange({ ...filter, text: '', labelIds: [], noLabel: false, people: [], noPerson: false, overdue: false, thisWeek: false });
+                onChange({ ...filter, text: '', labelIds: [], noLabel: false, people: [], noPerson: false, overdue: false, thisWeek: false, hideDone: false });
                 openButton?.focus();
               }}
             >
@@ -84,7 +97,7 @@ export function KanbanFilterBar({ filter, onChange, labels, people, hidden, defa
           onClose={() => setOpen(false)}
           footer={
             <>
-              <Button disabled={!active} data-testid="kanban-filter-clear-all" onClick={() => onChange({ ...filter, text: '', labelIds: [], noLabel: false, people: [], noPerson: false, overdue: false, thisWeek: false })}>
+              <Button disabled={!active} data-testid="kanban-filter-clear-all" onClick={() => onChange({ ...filter, text: '', labelIds: [], noLabel: false, people: [], noPerson: false, overdue: false, thisWeek: false, hideDone: false })}>
                 {FILTER_CLEAR_ALL}
               </Button>
               <Button variant="primary" onClick={() => setOpen(false)}>
@@ -144,6 +157,17 @@ export function KanbanFilterBar({ filter, onChange, labels, people, hidden, defa
               </div>
               <span className="small muted">{FILTER_WEEK_HELP}</span>
             </fieldset>
+            {doneInfo && (
+              <fieldset className="kanban-filter-group" data-testid="kanban-filter-done">
+                <legend>{FILTER_DONE}</legend>
+                <div className="kanban-filter-choices">
+                  <label className="kanban-filter-choice">
+                    <input type="checkbox" data-testid="kanban-filter-hide-done" checked={filter.hideDone === true} onChange={(e) => set({ hideDone: e.target.checked })} />
+                    {FILTER_HIDE_DONE}
+                  </label>
+                </div>
+              </fieldset>
+            )}
           </div>
         </Modal>
       )}

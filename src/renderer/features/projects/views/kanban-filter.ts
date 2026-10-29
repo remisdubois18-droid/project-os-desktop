@@ -29,6 +29,8 @@ export interface KanbanFilter {
   noPerson: boolean;
   overdue: boolean;
   thisWeek: boolean;
+  /** « Masquer les cartes terminées » (D3) : facultatif — absent ou faux, aucune carte n'est masquée pour cette raison. */
+  hideDone?: boolean;
 }
 
 export const EMPTY_FILTER: KanbanFilter = { text: '', labelIds: [], noLabel: false, people: [], noPerson: false, overdue: false, thisWeek: false };
@@ -43,6 +45,8 @@ export interface FilterEnv {
   late: ReadonlySet<string>;
   /** Jour local, `AAAA-MM-JJ`. */
   today: string;
+  /** Cartes terminées du tableau (D3), pour « Masquer les cartes terminées » ; absent : le critère ne masque rien. */
+  doneIds?: ReadonlySet<string>;
 }
 
 /** Étiquettes posées, par carte (une carte sans pose n'a pas d'entrée). */
@@ -88,7 +92,7 @@ export function pruneLabelIds(f: KanbanFilter, existing: readonly string[] | nul
 }
 
 export function isFilterActive(f: KanbanFilter): boolean {
-  return f.text.trim() !== '' || f.labelIds.length > 0 || f.noLabel || f.people.length > 0 || f.noPerson || f.overdue || f.thisWeek;
+  return f.text.trim() !== '' || f.labelIds.length > 0 || f.noLabel || f.people.length > 0 || f.noPerson || f.overdue || f.thisWeek || f.hideDone === true;
 }
 
 /** Échéance dans la semaine civile (lundi au dimanche) qui contient `today` : la règle est `periodOf` du noyau. */
@@ -109,6 +113,7 @@ export function matchesFilter(card: FilterCard, f: KanbanFilter, env: FilterEnv)
     const person = env.personOf(card);
     if (!((f.noPerson && person === null) || (person !== null && f.people.includes(person)))) return false;
   }
+  if (f.hideDone === true && env.doneIds?.has(card.id)) return false;
   if (f.overdue || f.thisWeek) {
     if (!((f.overdue && env.late.has(card.id)) || (f.thisWeek && inThisWeek(env.dueOf(card), env.today)))) return false;
   }
