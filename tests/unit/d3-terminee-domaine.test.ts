@@ -2,6 +2,8 @@
  * D3 (UC-16, UC-37, UC-42) : fonctions pures de la case « Terminé » (`src/core/domain/board-done.ts`). La marque est un
  * repère du tableau (D-66) : ces fonctions ne lisent ni étape, ni échéance, ni avancement. Aucune troncature, aucun jargon.
  */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import {
@@ -101,4 +103,14 @@ describe('date de la carte : forme ISO stricte, sinon le mot seul', () => {
     expect(doneDateSentence(null)).toBe('Terminée');
     expect(doneDateSentence(undefined)).toBe('Terminée');
   });
+});
+
+describe('feuille de style de la case (le sens n’est jamais porté par la couleur seule)', () => {
+  const css = readFileSync(join(process.cwd(), 'src/renderer/features/projects/views/kanban-done.css'), 'utf8');
+  it('titre barré d’une carte terminée', () => expect(css).toMatch(/\[data-done='true'\][^{]*kanban-card-title[^{]*\{[^}]*line-through/));
+  it('cible de la case d’au moins 24 × 24 px', () => {
+    expect(css).toMatch(/\.kanban-done-box\s*\{[^}]*min-height:\s*24px/);
+    expect(css).toMatch(/\.kanban-done-box input\[type='checkbox'\]\s*\{[^}]*width:\s*24px[^}]*height:\s*24px/);
+  });
+  it('couleurs par les jetons, jamais en dur', () => expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgb\(/));
 });

@@ -14,6 +14,7 @@ import { Button } from '../../../components/ui';
 import { OverdueTag } from '../../../components/overdue';
 import { dateOf, roleOf } from './common';
 import { KanbanCardBadges } from './KanbanCardBadges';
+import { DoneMark, KanbanDoneBox, type DoneBoxHandlers } from './KanbanDoneBox';
 import { KanbanLabelChips, KanbanLabelsButton } from './KanbanLabelChips';
 import { DEROGATE_BUTTON } from './kanban-messages';
 import { ModuleCellView } from './module-columns';
@@ -45,9 +46,14 @@ export interface KanbanCardProps {
   onLabels?: (() => void) | undefined;
   /** Compteurs de la carte (D2B) : commentaires ; absent ou à zéro, rien n'est affiché. */
   counts?: CardCount | undefined;
+  /**
+   * Case « Terminé » (D3), un simple repère du tableau : absent quand la carte n'en porte pas (type à étapes, type hors tableau)
+   * ou quand le compte ne lit pas les marques. `box: null` : lecture seule, le mot sans la case.
+   */
+  done?: { isDone: boolean; doneAt: string | null; box: DoneBoxHandlers | null } | undefined;
 }
 
-export function KanbanCard({ item: i, def, column, stateLabels, dragging, overdue, dropSpot, readOnly, derogable, computedKeys, computed, onOpen, onDragStart, onDragEnd, onKeyDown, onDerogate, labels = [], onLabels, counts }: KanbanCardProps) {
+export function KanbanCard({ item: i, def, column, stateLabels, dragging, overdue, dropSpot, readOnly, derogable, computedKeys, computed, onOpen, onDragStart, onDragEnd, onKeyDown, onDerogate, labels = [], onLabels, counts, done }: KanbanCardProps) {
   const type = findType(def, i.typeKey);
   const assignee = roleOf(def, i, 'assignee');
   const due = dateOf(def, i, 'due', 'date');
@@ -61,10 +67,18 @@ export function KanbanCard({ item: i, def, column, stateLabels, dragging, overdu
       draggable={!readOnly}
       data-item-ref={i.ref}
       data-item-id={i.id}
+      {...(done?.isDone ? { 'data-done': 'true' } : {})}
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}
       onKeyDown={onKeyDown}
     >
+      {done && (done.box || done.isDone) && (
+        <div className="kanban-card-done">
+          {done.box && <KanbanDoneBox itemRef={i.ref} title={i.title} done={done.isDone} busy={done.box.busy} onChange={done.box.onChange} onFocus={done.box.onFocus} onBlur={done.box.onBlur} />}
+          {done.isDone && <DoneMark doneAt={done.doneAt} />}
+          {done.box?.error && <p className="kanban-done-error small">{done.box.error}</p>}
+        </div>
+      )}
       <button type="button" className="kanban-card-open" onClick={onOpen}>
         <span className="ref">{i.ref}</span>
         <span className="kanban-card-title">{i.title}</span>
