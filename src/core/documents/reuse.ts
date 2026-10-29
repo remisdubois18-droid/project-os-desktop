@@ -337,9 +337,9 @@ export interface SourceRefusal {
  * seul un lecteur du document peut apprendre). Ordre : document supprimé, projet supprimé (seulement si le projet porte
  * une date de suppression), méthode. Un projet clôturé ou archivé reste une source valide : la source n'est jamais écrite.
  */
-export function checkOtherProjectSource(p: { targetMethodKey: string; sourceMethodKey: string; sourceProject: { deletedAt?: string | null }; documentDeleted: boolean }): SourceRefusal | null {
+export function checkOtherProjectSource(p: { targetMethodKey: string; sourceMethodKey: string; sourceProject: object; documentDeleted: boolean }): SourceRefusal | null {
   if (p.documentDeleted) return { code: 'IMMUTABLE', message: 'Le document d’origine a été supprimé : restaurez-le pour reprendre ses valeurs.' };
-  if (p.sourceProject.deletedAt) return { code: 'IMMUTABLE', message: 'Le projet du document d’origine a été supprimé : restaurez-le pour reprendre ses valeurs.' };
+  if ((p.sourceProject as { deletedAt?: unknown }).deletedAt) return { code: 'IMMUTABLE', message: 'Le projet du document d’origine a été supprimé : restaurez-le pour reprendre ses valeurs.' };
   if (p.sourceMethodKey !== p.targetMethodKey) return { code: 'VALIDATION', message: 'Ce document appartient à un projet d’une autre méthode : la reprise entre méthodes différentes n’existe pas.' };
   return null;
 }
