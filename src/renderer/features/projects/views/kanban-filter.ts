@@ -77,6 +77,16 @@ export function makeFilterEnv(args: { def: MethodDefinition; items: readonly Ite
   };
 }
 
+/**
+ * Retire du filtre les étiquettes qui n'existent plus (retirées ici ou depuis un autre poste) ; `removed` : leurs identifiants.
+ * `existing` : les étiquettes du projet, `null` quand elles ne sont pas lues (le filtre est alors laissé tel quel).
+ */
+export function pruneLabelIds(f: KanbanFilter, existing: readonly string[] | null): { filter: KanbanFilter; removed: string[] } {
+  if (existing === null) return { filter: f, removed: [] };
+  const removed = f.labelIds.filter((id) => !existing.includes(id));
+  return removed.length === 0 ? { filter: f, removed } : { filter: { ...f, labelIds: f.labelIds.filter((id) => existing.includes(id)) }, removed };
+}
+
 export function isFilterActive(f: KanbanFilter): boolean {
   return f.text.trim() !== '' || f.labelIds.length > 0 || f.noLabel || f.people.length > 0 || f.noPerson || f.overdue || f.thisWeek;
 }

@@ -15,6 +15,7 @@ import {
   kindPluralLabel,
   offeredInfos,
   validateAnswers,
+  viewAvailability,
   PROVISIONAL_METHOD_VERSION,
   type GuidedAnswers,
   type GuidedGenre,
@@ -148,8 +149,19 @@ export function withGenre(a: GuidedAnswers, genre: GuidedGenre, on: boolean): Gu
   return cleaned({ ...a, genres, otherNames });
 }
 
-export function withOtherNames(a: GuidedAnswers, otherNames: string[]): GuidedAnswers {
-  return cleaned({ ...a, otherNames });
+/**
+ * `removed` : position du nom retiré. Les clés `autre:<position>` des choix suivent leur nom : ceux du nom retiré sont jetés,
+ * ceux des noms suivants reculent d'une place.
+ */
+export function withOtherNames(a: GuidedAnswers, otherNames: string[], removed?: number): GuidedAnswers {
+  if (removed === undefined) return cleaned({ ...a, otherNames });
+  const kinds: GuidedAnswers['kinds'] = {};
+  for (const [kind, choices] of Object.entries(a.kinds)) {
+    const at = kind.startsWith('autre:') ? Number(kind.slice(6)) : -1;
+    if (at === removed) continue;
+    kinds[at > removed ? `autre:${at - 1}` : kind] = choices;
+  }
+  return cleaned({ ...a, otherNames, kinds });
 }
 
 export function withStages(a: GuidedAnswers, kind: KindId, stages: StagePlan): GuidedAnswers {
@@ -159,7 +171,10 @@ export function withStages(a: GuidedAnswers, kind: KindId, stages: StagePlan): G
 export function withInfo(a: GuidedAnswers, kind: KindId, info: StandardInfo, on: boolean): GuidedAnswers {
   const current = a.kinds[kind]?.infos ?? defaultInfos(kind);
   const infos = offeredInfos(kind).filter((i) => (i === info ? on : current.includes(i)));
-  return { ...a, kinds: { ...a.kinds, [kind]: { ...a.kinds[kind], infos } } };
+  const next = { ...a, kinds: { ...a.kinds, [kind]: { ...a.kinds[kind], infos } } };
+  // Sans information de date, le calendrier et le planning sont grisés à la page 6 : ils ne restent pas dans les réponses.
+  const avail = viewAvailability(next);
+  return { ...next, views: next.views.filter((v) => avail[v].available) };
 }
 
 export function withView(a: GuidedAnswers, view: GuidedView, on: boolean): GuidedAnswers {

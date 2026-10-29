@@ -23,6 +23,7 @@ import {
   type TrialCardView,
 } from './trial-view';
 import './studio-guided.css';
+import { toIsoDate } from '../../../core/domain/dates';
 
 export type TrialRefusal = Extract<TrialMoveResult, { ok: false }> & { to?: string };
 
@@ -301,7 +302,7 @@ export function TrialPanel({
   const [refusals, setRefusals] = useState<Record<string, TrialRefusal>>({});
   const [addIssues, setAddIssues] = useState<string[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = toIsoDate(new Date());
 
   const actions: TrialActions = {
     addCard: (input) => {

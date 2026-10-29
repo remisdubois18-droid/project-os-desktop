@@ -55,3 +55,10 @@ export const columnCount = (shown: number, total: number): string => `${shown} s
 /* ------------------------------------------------------------------------------------------------ Annonces */
 export const addedButHidden = (ref: string): string => `${ref} a été ajoutée, mais le filtre la masque.`;
 export const leftTheFilter = (ref: string): string => `${ref} n’est plus affichée : elle ne correspond plus au filtre.`;
+/** Étiquette(s) cochée(s) dans le filtre qui n'existent plus : le critère est retiré, la phrase le dit (`names` : leurs noms, quand ils sont connus). */
+export const labelFilterRemoved = (names: readonly string[] = []): string =>
+  names.length === 0
+    ? 'Le filtre par une étiquette a été retiré : elle n’existe plus.'
+    : names.length === 1
+      ? `Le filtre par l’étiquette « ${names[0]} » a été retiré : elle n’existe plus.`
+      : `Le filtre par les étiquettes ${names.map((n) => `« ${n} »`).join(', ')} a été retiré : elles n’existent plus.`;
