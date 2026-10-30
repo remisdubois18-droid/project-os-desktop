@@ -380,12 +380,25 @@ un clic, sans confirmation : il retrouve sa référence, son état, ses valeurs,
 reparaît dans toutes ses vues. Un message dit où il est revenu : « A-1 « Titre » est revenu dans le projet « Nom ». ».
 Les boutons **Ce projet** et **Tous les projets** choisissent l’étendue de la liste.
 
-À savoir :
+**Ouvrir la fiche d’un élément supprimé.** Trois chemins mènent à sa fiche, qui montre « Cet élément a été supprimé le … »
+et le bouton **Restaurer** (« Restaurer A-1 »). Depuis l’onglet, le bouton **Ouvrir** (« Ouvrir A-1 ») de la ligne.
+Depuis l’**Historique** du projet, la ligne de l’élément supprimé est un bouton. Par un lien direct (une référence ouverte
+depuis un autre écran), la fiche s’ouvre si l’élément appartient au projet demandé. Restaurer depuis la fiche remet
+l’élément en place : la ligne disparaît de l’onglet et le focus passe à la ligne suivante, ou au titre de l’onglet
+quand il n’en reste plus. Ouvrir une fiche n’écrit rien. Dans la fiche d’un élément supprimé, enregistrer un changement
+est refusé : « Cet élément est supprimé : restaurez-le avant de le modifier. »
 
 - Dans un projet clôturé ou archivé, « Restaurer » est désactivé et l’écran en dit la raison : rouvrez ou désarchivez le
   projet d’abord.
 - Si votre compte n’a pas le droit de restaurer, le bouton est désactivé et l’écran le dit ; la lecture de l’onglet
-  n’inscrit aucun refus au Journal.
+  n’inscrit aucun refus au Journal. Dans la fiche d’un élément supprimé, un compte qui ne peut pas restaurer voit la phrase
+  « Votre compte ne peut pas restaurer d’élément dans ce projet. » et n’a pas le bouton.
+- Seul un compte qui lit **tout le projet** peut ouvrir la fiche d’un élément supprimé. Un compte à lecture partielle ou
+  limitée à un type n’a ni bouton ni lien pour cela ; pour un lien direct qui échoue (élément d’un autre projet,
+  inexistant ou refusé), l’écran affiche le même message habituel, sans dire si l’élément existe. Une copie partielle ne
+  reçoit jamais d’élément supprimé.
+- Dans un projet supprimé, aucune fiche ne s’ouvre : restaurez d’abord le projet ; la fiche ouverte pendant que le projet
+  est supprimé est fermée et ne se rouvre pas toute seule.
 - Seuls les éléments supprimés depuis leur fiche se retrouvent ici. Les dépendances retirées, les cases à cocher
   retirées, les points d’ordre du jour, les participants et les pièces jointes d’une réunion supprimés ne passent pas
   par cet onglet.
@@ -426,9 +439,9 @@ Valideur et l’Observateur n’ont ni la section ni la rubrique, et l’écran 
 d’employer la suppression d’un projet : un poste plus ancien ne sait pas la rejouer.
 
 **Ce qui n’est pas fait.** Aucune suppression définitive, aucun vidage, aucun délai : un projet supprimé reste supprimé
-jusqu’à ce que vous le restauriez. Les dépendances d’autres projets vers ce projet ne sont pas retirées. Le bouton
-« Restaurer » d’un élément supprimé depuis sa **fiche** n’est pas encore atteignable : aucun écran n’ouvre la fiche d’un
-élément supprimé (restaurez-le depuis l’onglet « Éléments supprimés »).
+jusqu’à ce que vous le restauriez. Les dépendances d’autres projets vers ce projet ne sont pas retirées. Tant que le projet est
+supprimé, la fiche d’un de ses éléments supprimés ne s’ouvre pas (restaurez d’abord le projet) ; ensuite, elle s’ouvre par
+l’Historique, l’onglet « Éléments supprimés » ou un lien direct, comme décrit dans « Éléments supprimés ».
 
 **Ce qui n’est pas essayé.** Windows, une vraie personne devant l’écran, un lecteur d’écran, deux postes réels (les
 essais simulent deux postes et un point dans un seul processus) et la migration de la base d’un espace réel : seuls des

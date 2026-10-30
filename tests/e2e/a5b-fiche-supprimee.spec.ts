@@ -55,7 +55,8 @@ async function navigateTo(page: Page, route: { kind: 'project'; projectId: strin
 async function go(page: Page, route: unknown) {
   const ok = await page.evaluate((route) => {
     type Fiber = { child: Fiber | null; sibling: Fiber | null; memoizedProps?: { value?: { navigate?: (r: unknown) => void; route?: unknown } } };
-    for (const el of Array.from(document.body.children)) {
+    const doc = (globalThis as unknown as { document: { body: { children: ArrayLike<object> } } }).document;
+    for (const el of Array.from(doc.body.children)) {
       const key = Object.keys(el).find((k) => k.startsWith('__reactContainer$'));
       if (!key) continue;
       const stack: Fiber[] = [(el as unknown as Record<string, Fiber>)[key]!];
@@ -190,6 +191,15 @@ test('trois chemins : Historique, onglet « Éléments supprimés », lien direc
   await page.getByRole('tab', { name: 'Éléments supprimés' }).click();
   await expect(page.locator('.trash-panel').getByText('Carte de Bêta')).toBeVisible();
   await expect(page.locator('.trash-panel').getByText('Première action')).toHaveCount(0);
+  // « Tous les projets » : deux projets ont chacun « A-1 » ; « Ouvrir A-1 » du groupe d'Alpha ouvre la fiche d'Alpha (lien direct).
+  await page.getByRole('button', { name: 'Tous les projets' }).click();
+  await expect(page.locator('.trash-panel tr[data-item-id]')).toHaveCount(2);
+  await page.locator('.trash-panel section[aria-label="Projet Alpha"]').getByRole('button', { name: 'Ouvrir A-1' }).click();
+  await expect(page.getByRole('heading', { name: /Alpha/ }).first()).toBeVisible();
+  await expect(dialog.getByTestId('deleted-item-banner')).toBeVisible();
+  await expect(dialog.getByLabel('Titre')).toHaveValue('Première action');
+  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await expect(dialog).toBeHidden();
 
   // Liens forgés : la même phrase que celle de ProjectPage.tsx avant la lecture ciblée ; aucun refus inscrit ; rien d'écrit.
   const phrase = referencePhrase();
