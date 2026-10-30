@@ -643,7 +643,7 @@ export class ImportService {
           if (cell.target.startsWith('field:')) row.patch[cell.target.slice('field:'.length)] = null;
           else if (cell.target === 'phase') row.phaseValue = null;
           else if (cell.target === 'state') {
-            row.errors.push({ column: plan.columns[ci]!.header, message: 'Le statut NULL ne peut pas être conservé à la création : le workflow exige un état. Excluez cette colonne pour accepter son état initial.' });
+            row.errors.push({ column: plan.columns[ci]!.header, message: 'Le statut NULL ne peut pas être conservé à la création : les étapes du type exigent un état. Excluez cette colonne pour accepter son état initial.' });
             row.status = 'error';
             row.proposed = null;
             row.decision = null;
@@ -1354,7 +1354,7 @@ export class ImportService {
     else if (Number(current.rev) !== Number(r.item_rev)) reasons.push(`${current.ref} a été modifié depuis l’import.`);
     const before = r.outcome === 'updated' ? parseJson<BeforeSnapshot | null>(r.before ?? 'null', null) : null;
     if (before?.stateChanged) {
-      reasons.push(`L’import a changé le statut de ${current.ref} : ce changement ne s’annule que par le workflow, depuis la fiche de l’élément.`);
+      reasons.push(`L’import a changé le statut de ${current.ref} : ce changement ne s’annule que par un passage d’étape, depuis la fiche de l’élément.`);
     }
     const refusal = this.revertRefusal(b, r, before);
     if (refusal) reasons.push(`${current.ref} : ${refusal}`);

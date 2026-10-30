@@ -260,7 +260,7 @@ export function ReviewPanel({ detail, ctx }: { detail: MeetingDetail; ctx: Proje
         <h3 id="meetings-produced-h">Éléments produits par cette réunion ({detail.produced.length})</h3>
         {/* UI-13 : les suites se retrouvent aussi dans « Travail » — même objet, même référence. */}
         <p className="small muted">
-          Chaque élément accepté est un objet du projet : on le retrouve dans les vues de la famille « Travail » (actions, décisions…).
+          Chaque proposition acceptée devient un élément du projet : on le retrouve dans les vues de la famille « Travail » (actions, décisions…).
         </p>
         {detail.produced.length === 0 ? (
           <p className="muted">Aucun élément accepté pour l’instant.</p>

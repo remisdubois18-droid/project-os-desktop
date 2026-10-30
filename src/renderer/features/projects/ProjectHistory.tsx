@@ -48,7 +48,7 @@ export function ProjectHistory({ ctx }: { ctx: ProjectContext }) {
       <div className="view-toolbar">
         <label className="checkbox">
           <input type="checkbox" checked={onlyDerogations} onChange={(e) => setOnlyDerogations(e.target.checked)} />
-          Dérogations uniquement
+          Exceptions justifiées uniquement
         </label>
       </div>
       {history.data && history.data.length === 0 && <EmptyState title={copy ? 'Aucun événement visible dans votre périmètre.' : 'Aucun événement'} />}

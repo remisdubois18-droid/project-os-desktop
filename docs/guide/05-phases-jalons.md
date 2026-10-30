@@ -22,7 +22,7 @@ changer (voir ci-dessous).
 Dans **Méthodes**, ouvrez un brouillon, onglet **Phases**. Pour chaque phase :
 
 - **Éléments attendus dans la phase** : cochez les types d’éléments à produire pendant la phase (livrables, actions…).
-- **Jalon de sortie** : un **libellé** facultatif, la case **Dérogation permise** (passage motivé quand des prérequis
+- **Jalon de sortie** : un **libellé** facultatif, la case **Exception justifiée permise** (passage motivé quand des prérequis
   manquent), et des **prérequis** ajoutés par **+ Tous les éléments…**, **+ Au moins N éléments…** ou **+ Fiche du
   projet…**. Pour chaque prérequis, choisissez les types concernés, les éléments comptés (ceux de la phase ou tout le
   projet), la condition (par exemple « Catégorie d’état est égal à Terminé ») et le **texte affiché**, que verra la
@@ -31,7 +31,7 @@ Dans **Méthodes**, ouvrez un brouillon, onglet **Phases**. Pour chaque phase :
 Après la liste des phases, le **Jalon de clôture du projet** se règle de la même façon (les éléments comptés sont alors
 tous ceux du projet). Sans prérequis, un jalon se franchit
 par simple décision. L’onglet **Simulation** signale un prérequis qui ne pourra jamais être rempli (par exemple
-« terminé » exigé d’un type dont le workflow n’a pas d’état terminé). La consultation d’une méthode publiée liste les
+« terminé » exigé d’un type dont les étapes n’ont pas d’état terminé). La consultation d’une méthode publiée liste les
 éléments attendus et les prérequis de chaque jalon.
 
 Limites : un problème de validation sur le jalon de clôture ouvre l’onglet **Général** du brouillon, pas l’onglet
@@ -73,7 +73,7 @@ de son projet (depuis `4a75ee7`), comme un administrateur.
 
 - **Validé** et **Validé avec réserves** (réserves à écrire) : proposés seulement si les prérequis sont satisfaits ;
 - **Refusé** (motif obligatoire ; la phase ne change pas) ;
-- **Passage par dérogation** (motif obligatoire) : proposé seulement si les prérequis ne sont pas satisfaits et si la
+- **Passage par exception justifiée** (motif obligatoire) : proposé seulement si les prérequis ne sont pas satisfaits et si la
   méthode l’autorise.
 
 Chaque décision est conservée, avec son auteur, sa date, son motif et l’état des prérequis. Elle ne se modifie plus.
