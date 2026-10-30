@@ -21,7 +21,7 @@ export const DECISION_LABELS: Record<MilestoneDecisionKind, string> = {
   approved: 'Validé',
   approved_with_reserves: 'Validé avec réserves',
   rejected: 'Refusé',
-  derogation: 'Passage par dérogation',
+  derogation: 'Passage par exception justifiée',
 };
 
 export function PhaseStepper({ overview }: { overview: PhaseOverview }) {
@@ -153,7 +153,7 @@ export function DecisionDialog({
         </FormField>
       )}
       <FormField
-        label={commentLabel ?? (kind === 'derogation' ? 'Motif de la dérogation' : kind === 'rejected' ? 'Motif du refus' : 'Commentaire')}
+        label={commentLabel ?? (kind === 'derogation' ? 'Motif de l’exception justifiée' : kind === 'rejected' ? 'Motif du refus' : 'Commentaire')}
         htmlFor="decision-comment"
         required={commentRequired}
         hint="Enregistré avec votre nom et la date ; la décision ne pourra plus être modifiée."
@@ -428,7 +428,7 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
               <Button variant="primary" onClick={() => setDeciding(true)}>
                 Décider le jalon…
               </Button>
-              {!o.canApprove && <span className="small muted"> {o.derogable ? 'Validation impossible sans dérogation motivée.' : 'Validation impossible tant que les prérequis ne sont pas remplis.'}</span>}
+              {!o.canApprove && <span className="small muted"> {o.derogable ? 'Validation impossible sans exception justifiée.' : 'Validation impossible tant que les prérequis ne sont pas remplis.'}</span>}
             </p>
           )}
         </section>

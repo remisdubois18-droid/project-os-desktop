@@ -31,9 +31,3 @@ export const QUICK_ADD_TYPE = 'Type de carte';
 export const titleTooLong = (max: number): string => `Le titre est trop long (${max} signes au plus).`;
 
 export const needsFullSheet = (typeLabel: string): string => `Une carte « ${typeLabel} » demande d’autres informations : complétez la fiche.`;
-
-/* ------------------------------------------------------------------------------------------------ Fenêtre de justification */
-// K-LIBRE : le tableau ne refuse plus rien et ne propose plus de dérogation (le glisser ne change jamais l'étape, D-66). Ces deux
-// phrases ne servent plus qu'à `KanbanReason.tsx`, devenu inutilisé par le tableau (« Demandes » 6).
-export const derogationTitle = (target: string): string => `Justification de la dérogation (« ${target} »)`;
-export const DEROGATION_TRACE_NOTE = 'La dérogation et les conditions non remplies seront tracées dans l’historique.';

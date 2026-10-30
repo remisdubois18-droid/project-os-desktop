@@ -54,19 +54,19 @@ export function QuickObjectDialog({
 
   return (
     <Modal
-      title={`Saisir un objet depuis « ${sourceLabel} »`}
+      title={`Saisir un élément depuis « ${sourceLabel} »`}
       onClose={onClose}
       wide
       footer={
         <>
           <Button onClick={onClose}>{created ? 'Fermer' : 'Annuler'}</Button>
           <Button variant="primary" type="submit" form="meetings-quick-object" disabled={busy || !type || !title.trim()}>
-            {created ? 'Réessayer l’ajout à l’ordre du jour' : 'Enregistrer l’objet'}
+            {created ? 'Réessayer l’ajout à l’ordre du jour' : 'Enregistrer l’élément'}
           </Button>
         </>
       }
     >
-      <p className="small muted">L’objet est créé dans le registre du projet puis ajouté à l’ordre du jour de la réunion : il figurera dans les sections du compte rendu qui listent ce type.</p>
+      <p className="small muted">L’élément est créé dans le registre du projet puis ajouté à l’ordre du jour de la réunion : il figurera dans les sections du compte rendu qui listent ce type.</p>
       {created && (
         <div className="banner" role="status">
           <strong>{created.ref}</strong> est créé dans le registre, mais n’a pas pu être ajouté à l’ordre du jour. Réessayez, ou ajoutez-le depuis l’étape « Préparation ».
@@ -74,7 +74,7 @@ export function QuickObjectDialog({
       )}
       <ErrorBanner error={error} />
       <form id="meetings-quick-object" onSubmit={submit}>
-        <FormField label="Nature de l’objet" htmlFor="meetings-quick-type">
+        <FormField label="Nature de l’élément" htmlFor="meetings-quick-type">
           <select
             id="meetings-quick-type"
             value={typeKey}

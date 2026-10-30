@@ -144,7 +144,7 @@ function Grid({ w, ctx, writable, canEdit }: { w: WorkloadSummary; ctx: ProjectC
       </p>
       <ErrorBanner error={error} title="Capacité non enregistrée." />
       {w.resources.length === 0 ? (
-        <p className="muted small">Aucune charge renseignée sur les objets du projet.</p>
+        <p className="muted small">Aucune charge renseignée sur les éléments du projet.</p>
       ) : (
         <div className="table-wrap">
           <table className="table finance-workload">
@@ -313,7 +313,7 @@ export function WorkloadTab({ ctx }: { ctx: ProjectContext }) {
       <Grid w={w} ctx={ctx} writable={writable} canEdit={allowed} />
       {w.unscheduled.length > 0 && (
         <section className="finance-block" aria-labelledby="finance-unscheduled-title" data-finance="non-planifiee">
-          <h2 id="finance-unscheduled-title">Charge non planifiée (objets sans date)</h2>
+          <h2 id="finance-unscheduled-title">Charge non planifiée (éléments sans date)</h2>
           <ul className="finance-explain">
             {w.unscheduled.map((u) => (
               <li key={u.itemId}>

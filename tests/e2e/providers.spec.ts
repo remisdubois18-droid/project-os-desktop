@@ -118,7 +118,7 @@ test('fournisseur local simulé : test, activation consentie, assistant, proposi
     const sent = server.requests.length;
     await shot(page, 'm02-apercu');
     await preview.getByRole('button', { name: 'Envoyer à Ollama (local)' }).click();
-    await expect(page.getByRole('status').filter({ hasText: '2 proposition(s) à valider.' })).toContainText('Aucun objet n’a été créé.');
+    await expect(page.getByRole('status').filter({ hasText: '2 proposition(s) à valider.' })).toContainText('Aucun élément n’a été créé.');
     expect(server.requests.length).toBe(sent + 1);
     const items = await api<{ title: string }[]>(page, 'items.list', { projectId: project.id });
     expect(items.map((i) => i.title)).not.toContain('Envoyer le compte rendu aux participants');

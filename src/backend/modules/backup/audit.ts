@@ -75,7 +75,7 @@ export const ENTITY_KIND_LABELS: Record<string, string> = {
   workspace: 'Espace',
   method: 'Méthode',
   project: 'Projet',
-  item: 'Objet',
+  item: 'Élément',
   link: 'Lien',
   proposal: 'Proposition',
   meeting: 'Réunion',
@@ -417,7 +417,7 @@ export class AuditService {
     for (const k of kinds) {
       if (k === 'item') {
         for (const [key, labels] of [...typeLabels].sort((a, b) => a[0].localeCompare(b[0]))) {
-          elementTypes.push({ value: `item:${key}`, label: `Objet — ${[...labels].join(' / ')}` });
+          elementTypes.push({ value: `item:${key}`, label: `Élément — ${[...labels].join(' / ')}` });
         }
         continue;
       }

@@ -51,7 +51,7 @@ const KIND_LABELS: Record<MilestoneDecisionKind, string> = {
   approved: 'validé',
   approved_with_reserves: 'validé avec réserves',
   rejected: 'refusé',
-  derogation: 'passage par dérogation',
+  derogation: 'passage par exception justifiée',
 };
 
 /** Attribution d'un rôle de projet (colonne JSON `projects.role_assignments`, ADR-R7). */
@@ -312,15 +312,15 @@ export class PhaseService {
     if ((kind === 'approved' || kind === 'approved_with_reserves') && unmet.length > 0) {
       throw new PosError(
         'VALIDATION',
-        derogable ? 'Des prérequis ne sont pas remplis : complétez-les ou décidez un passage par dérogation motivée.' : 'Des prérequis ne sont pas remplis.',
+        derogable ? 'Des prérequis ne sont pas remplis : complétez-les ou décidez un passage par exception justifiée.' : 'Des prérequis ne sont pas remplis.',
         unmet.map((message) => ({ message })),
       );
     }
     if (kind === 'approved_with_reserves' && !reserves) throw new PosError('VALIDATION', 'Précisez les réserves.');
     if (kind === 'derogation') {
-      if (!derogable) throw new PosError('FORBIDDEN', 'La méthode n’autorise pas de dérogation pour ce jalon.');
-      if (unmet.length === 0) throw new PosError('VALIDATION', 'Tous les prérequis sont remplis : aucune dérogation n’est nécessaire.');
-      if (!comment) throw new PosError('VALIDATION', 'Le motif de la dérogation est obligatoire.');
+      if (!derogable) throw new PosError('FORBIDDEN', 'La méthode n’autorise pas d’exception justifiée pour ce jalon.');
+      if (unmet.length === 0) throw new PosError('VALIDATION', 'Tous les prérequis sont remplis : aucune exception justifiée n’est nécessaire.');
+      if (!comment) throw new PosError('VALIDATION', 'Le motif de l’exception justifiée est obligatoire.');
     }
     if (kind === 'rejected' && !comment) throw new PosError('VALIDATION', 'Le motif du refus est obligatoire.');
   }

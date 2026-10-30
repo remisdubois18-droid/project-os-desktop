@@ -20,9 +20,11 @@ Cas d’usage : UC-07 à UC-14. [Retour au sommaire](README.md)
 
 > **Mots.** Les écrans de « Méthodes » (l’assistant, l’essai, la publication **et l’éditeur habituel**) disent « étapes »,
 > « éléments », « nom court », « usage », « exception justifiée », « code de contrôle » et « valeur 1 », « valeur 2 » (au lieu
-> de « workflow », « objet », « clé technique », « trait », « dérogation », « empreinte » et « opérande »). **Ce ne sont pas
-> encore tous les mots** : les raisons de refus d’un passage rendues par le moteur partagé, les écrans des packs d’éléments, l’écran
-> de migration, l’aide et les méthodes fournies gardent les leurs (« objet », « workflow »…). Ces mots sont des choix de
+> de « workflow », « objet », « clé technique », « trait », « dérogation », « empreinte » et « opérande »). Les raisons de
+> refus d’un passage rendues par le moteur partagé, les écrans des packs d’éléments, la fiche d’un élément, l’historique et les
+> décisions de jalon les disent aussi. **Ce ne sont pas encore tous les mots** : l’aide, les méthodes fournies, les écrans de
+> documents et les écrans d’administration (droits, synchronisation, connecteurs, extensions, portefeuille, import de fichiers)
+> gardent les leurs (« objet », « workflow »…). Ces mots sont des choix de
 > l’équipe de conception, que le propriétaire n’a pas relus et que personne n’a encore essayés à l’écran. La liste des mots
 > employés, leur statut et leurs limites sont dans [le glossaire des méthodes](../ergonomie/GLOSSAIRE_METHODES.md).
 
@@ -187,7 +189,7 @@ sur les éléments liés** puis :
 - **États des éléments liés** (aucun coché : tous) ;
 - **Message d’explication** (« {n} » est remplacé par le nombre d’éléments concernés).
 
-Quand la condition n’est pas remplie, la transition est refusée avec ce message ; si elle est dérogeable, **Déroger…**
+Quand la condition n’est pas remplie, la transition est refusée avec ce message ; si elle est dérogeable, **Exception justifiée…**
 reste possible avec une justification. Les types, états et genres de lien sont ceux de **votre** méthode : le noyau n’en
 impose aucun.
 
@@ -195,9 +197,9 @@ impose aucun.
 
 Un **contrôle** empêche une saisie incohérente (par exemple « L’échéance ne peut pas précéder la date de début. ») ou
 affiche une alerte au tableau de bord. Quand la méthode l’autorise, une transition bloquée peut être franchie par
-**Déroger…**, avec une justification obligatoire, inscrite à l’historique.
+**Exception justifiée…**, avec un motif obligatoire, inscrit à l’historique.
 
-![Dérogation tracée](images/10-derogation.webp)
+![Exception justifiée tracée (la capture montre l’ancien mot « dérogation »)](images/10-derogation.webp)
 
 ## Vues et tableau de bord
 
@@ -218,18 +220,18 @@ adapter. Les seuils incohérents sont refusés.
 
 ![Module Risques](images/studio2-03-risques.webp)
 
-### Sections de compte rendu qui listent des objets
+### Sections de compte rendu qui listent des éléments
 
 Dans le bloc **Réunions**, chaque type de réunion a ses **Sections du compte rendu**. Pour une section, la **Nature**
-« Liste d’objets d’un type » fait lister dans le compte rendu les objets d’un type de votre méthode. Réglez :
+« Liste d’éléments d’un type » fait lister dans le compte rendu les éléments d’un type de votre méthode. Réglez :
 
-- **Type d’objet listé** ;
+- **Type d’élément listé** ;
 - **États retenus** (aucun coché : tous les états) ;
-- **Champs affichés dans la ligne du compte rendu** : ceux que vous cochez sont ajoutés à la ligne de chaque objet, avec leur libellé ;
-- **Genre de lien** (facultatif) : vide, la section reprend les objets de l’ordre du jour de la réunion ; sinon, ceux reliés par ce genre de lien.
+- **Champs affichés dans la ligne du compte rendu** : ceux que vous cochez sont ajoutés à la ligne de chaque élément, avec leur libellé ;
+- **Genre de lien** (facultatif) : vide, la section reprend les éléments de l’ordre du jour de la réunion ; sinon, ceux reliés par ce genre de lien.
 
 Changer le type remet à zéro les états et champs choisis. Une section de cette nature sans type est refusée.
-Les objets saisis en séance (chapitre [Réunions](09-reunions-enregistrements.md)) rejoignent l’ordre du jour et donc ces listes.
+Les éléments saisis en séance (chapitre [Réunions](09-reunions-enregistrements.md)) rejoignent l’ordre du jour et donc ces listes.
 
 ## Simuler
 
@@ -258,7 +260,7 @@ pas** : les phases et jalons, les modules, les liens entre éléments et les con
 essayées »), les droits, les rappels, les actions automatiques à la clôture, les vues Planning et Calendrier ; son tableau est
 simplifié (pas de glisser, pas d’ordre manuel ; il range les cartes par étape pour montrer les passages, alors que dans un vrai
 projet les colonnes sont libres et ne changent jamais l’étape). Les raisons de refus d’un passage
-gardent les mots du moteur partagé (par exemple « objet » ou « workflow ») : ils ne sont pas encore remplacés, contrairement aux autres textes de « Méthodes ». L’onglet
+sont celles du moteur partagé, dans les mêmes mots que les autres textes de « Méthodes » (« élément », « étapes »). L’onglet
 **Simulation** reste utile pour les alertes de la méthode ; chacun renvoie à l’autre.
 
 ## Publier et versionner
@@ -308,9 +310,9 @@ en service** annule la dépréciation.
 
 ![Aperçu de l’import d’un pack](images/studio-08-apercu-import.webp)
 
-- **Packs d’éléments** (menu **Packs d’éléments**) : partagez seulement des workflows ou des formulaires. **Créer un
+- **Packs d’éléments** (menu **Packs d’éléments**) : partagez seulement des étapes ou des formulaires. **Créer un
   pack…** depuis une méthode, **Exporter…**, puis **Importer un pack…** ailleurs ; au Studio, « Insérer un formulaire
-  (ou un workflow) depuis un pack d’éléments » montre ce que fera l’insertion avant de l’appliquer.
+  (ou des étapes) depuis un pack d’éléments » montre ce que fera l’insertion avant de l’appliquer.
 
 ![Insertion d’un formulaire depuis un pack](images/packs-03-insertion-formulaire.webp)
 

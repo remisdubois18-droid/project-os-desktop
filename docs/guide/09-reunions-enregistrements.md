@@ -96,22 +96,22 @@ console écrit « Pour voir ce fichier dans l’application, installez LibreOffi
 (l’adresse s’affiche en texte à copier) et propose **Vérifier de nouveau** ; si le rendu échoue, elle l’indique et propose
 **Ouvrir le .pptx**. Les images sont jetables : rien n’est enregistré ni synchronisé.
 
-### Saisir un objet en séance
+### Saisir un élément en séance
 
-Sous chaque point (et sous les notes générales), **Saisir un objet…** ouvre un formulaire : choisissez la **Nature de
-l’objet** (les types viennent de la méthode du projet, hors le type de la réunion elle-même), le titre et les champs,
-puis **Enregistrer l’objet**. L’objet est créé dans le registre du projet **et** ajouté à l’ordre du jour de la réunion ;
-il apparaîtra dans les sections du compte rendu qui listent ce type. Si l’ajout à l’ordre du jour échoue, l’objet reste
+Sous chaque point (et sous les notes générales), **Saisir un élément…** ouvre un formulaire : choisissez la **Nature de
+l’élément** (les types viennent de la méthode du projet, hors le type de la réunion elle-même), le titre et les champs,
+puis **Enregistrer l’élément**. L’élément est créé dans le registre du projet **et** ajouté à l’ordre du jour de la réunion ;
+il apparaîtra dans les sections du compte rendu qui listent ce type. Si l’ajout à l’ordre du jour échoue, l’élément reste
 créé et le bouton devient **Réessayer l’ajout à l’ordre du jour** (il n’est pas créé deux fois). Le bouton n’est
-proposé que si l’ordre du jour n’est pas figé. À la différence d’une proposition (ci-dessous), l’objet est créé tout de suite.
+proposé que si l’ordre du jour n’est pas figé. À la différence d’une proposition (ci-dessous), l’élément est créé tout de suite.
 
 ### Avant de tenir la réunion : les présences
 
 Tant qu’un participant a une présence « inconnue », le bandeau **À faire avant de tenir la réunion** les nomme. Le passage
 de la réunion à l’état « Tenue » est refusé avec le même message : indiquez présent, excusé ou absent pour chacun. Si la
-méthode a déclaré cette transition dérogeable, **Déroger…** (dans « Fiche et statut ») permet de passer quand même,
+méthode a déclaré cette transition dérogeable, **Exception justifiée…** (dans « Fiche et statut ») permet de passer quand même,
 avec une justification obligatoire inscrite à l’historique. Les autres contrôles de clôture (par exemple une réserve
-bloquante encore ouverte) dépendent de la méthode : voir [Conditions sur les objets liés](03-methodes-studio.md).
+bloquante encore ouverte) dépendent de la méthode : voir [Conditions sur les éléments liés](03-methodes-studio.md).
 
 ## Proposer des actions et des décisions
 

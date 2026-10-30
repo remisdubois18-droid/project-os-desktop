@@ -189,7 +189,7 @@ export function ProjectPage({
       setItemNotice(
         isCopy(project)
           ? 'L’élément demandé n’est pas visible dans votre périmètre.'
-          : 'L’objet demandé n’appartient pas à ce projet ou n’est plus disponible.',
+          : 'L’élément demandé n’appartient pas à ce projet ou n’est plus disponible.',
       );
     if (isCopy(project)) return unavailable();
     void deletedLoader.load(project, [id]).then((found) => {

@@ -800,7 +800,7 @@ async function realignOnPoint(ctx: ModuleContext, s: SyncService, c: SyncConflic
       } catch (e) {
         // Retour au statut du point interdit par le workflow (MC16-K-4) : limite écrite ; seul « prendre acte » reste.
         if (PosError.is(e) && e.code === 'TRANSITION_BLOCKED') {
-          throw new PosError('VALIDATION', `Le workflow ne permet pas de revenir ici au statut du point (« ${stateLabelOf(ctx.requireSession(), c.entityId, theirs)} ») : prenez acte (le statut de ce poste y reste, non synchronisé). ${e.message}`);
+          throw new PosError('VALIDATION', `Les étapes du type ne permettent pas de revenir ici au statut du point (« ${stateLabelOf(ctx.requireSession(), c.entityId, theirs)} ») : prenez acte (le statut de ce poste y reste, non synchronisé). ${e.message}`);
         }
         throw e;
       }
