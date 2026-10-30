@@ -132,7 +132,7 @@ test('sauvegarde, restauration sur une nouvelle installation et journal filtré'
   await expect(restoredRow).toContainText('Recenser les besoins des services');
   await expect(restoredRow).toContainText('À faire');
   await page.getByRole('tab', { name: 'Kanban' }).click();
-  await expect(page.locator('.kanban-col[data-state="a_faire"] .kanban-card[data-item-ref="A-1"]')).toBeVisible();
+  await expect(page.locator('.kanban-col[aria-label="Colonne À faire"] .kanban-card[data-item-ref="A-1"]')).toBeVisible();
   await page.getByRole('tab', { name: 'Actions' }).click();
 
   // Nouvelle écriture par la personne du poste 2.

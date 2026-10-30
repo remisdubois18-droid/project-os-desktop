@@ -3,19 +3,22 @@
  * Les méthodes de ce module sont préfixées par `board.`. Seul le responsable du module modifie ce fichier.
  *
  * Principes :
- * - un tableau = (projet, clé de la vue Kanban) ; son mode est lu dans la méthode (`boardMode`), jamais choisi : **fixe**
- *   (les types de la vue partagent un flux : les colonnes sont ses étapes, seul l'affichage se règle) ou **libre** (aucun
- *   type n'a de flux : la personne construit ses colonnes) ;
- * - trois tables répliquées de portée projet : `board_columns` (colonnes libres), `board_placements` (colonne d'une carte
- *   d'un tableau libre), `board_display` (réglage d'affichage d'une étape de la méthode). `Item` et `items.*` ne changent
- *   pas ; la méthode n'est jamais modifiée (aucune version, aucun brouillon) ;
+ * - un tableau = (projet, clé de la vue Kanban). **K-LIBRE : les colonnes sont libres sur tous les projets** ; la méthode ne les
+ *   fixe plus (D-64 (3)) et le tableau ne change jamais l'étape d'une carte (D-66). Un projet à étapes naît avec une colonne
+ *   de départ par étape (crochet de création, identifiants calculés) ou les reçoit par la migration `boards.0004_free_columns` ;
+ *   depuis l'étape 3 de K-LIBRE, `BoardState.mode` est toujours `free` et `display` toujours vide ; `board.setDisplay` et
+ *   `board.resetDisplay` restent au contrat pour le rejeu d'un poste ancien (stockés sans effet, aucune ligne au Journal) et sont
+ *   refusés à l'origine ; un nom de colonne ne contient ni saut de ligne ni caractère de contrôle ;
+ * - trois tables répliquées de portée projet : `board_columns` (colonnes), `board_placements` (colonne d'une carte, étape
+ *   ou non), `board_display` (ancien réglage d'affichage des étapes, conservé, sans effet à terme). `Item` et `items.*` ne
+ *   changent pas ; la méthode n'est jamais modifiée (aucune version, aucun brouillon) ;
  * - toutes les écritures posent une **valeur absolue** (rang, colonne, nom, masquage) : le rejeu est identique sur tous les
  *   postes. Le service valide la forme d'un rang, il ne le calcule jamais ;
  * - `board.removeColumn` reçoit la colonne d'arrivée **et** la liste des cartes à ranger : rien n'est calculé d'après l'état du
  *   poste qui rejoue.
  */
 import { z } from 'zod';
-import { BOARD_CREATE_MAX, BOARD_LABEL_MAX, BOARD_REMOVE_MAX_CARDS } from '../../domain/board';
+import { BOARD_CREATE_MAX, BOARD_LABEL_CONTROL, BOARD_LABEL_CONTROL_MESSAGE, BOARD_LABEL_MAX, BOARD_REMOVE_MAX_CARDS } from '../../domain/board';
 import { BOARD_LIMIT_MAX, BOARD_LIMIT_MIN, LIMIT_PROBLEM } from '../../domain/board-limits';
 import type { BoardDoneRecord } from '../../domain/board-done';
 import { idSchema, type ModuleApi } from './common';
@@ -28,6 +31,7 @@ export interface BoardDoneState {
   done: BoardDoneRecord[];
 }
 
+/** Depuis K-LIBRE (étape 3) toujours `free` : les colonnes sont libres sur tous les projets. `fixed` n'est plus rendu, il reste dans le type pour les postes anciens. */
 export type BoardApiMode = 'fixed' | 'free';
 
 /** Colonne libre d'un tableau libre. */
@@ -74,7 +78,12 @@ const viewKey = z.string().min(1).max(100);
 const stateKey = z.string().min(1).max(100);
 /** Forme d'un rang (celle de `rank.ts`) : 1 à 128 chiffres ou lettres non accentuées. */
 const rank = z.string().regex(/^[0-9A-Za-z]{1,128}$/, 'La place doit compter de 1 à 128 chiffres ou lettres non accentuées.');
-const label = z.string().trim().min(1, 'Le nom de la colonne est obligatoire.').max(BOARD_LABEL_MAX, `Le nom d’une colonne tient en ${BOARD_LABEL_MAX} signes au plus.`);
+const label = z
+  .string()
+  .trim()
+  .min(1, 'Le nom de la colonne est obligatoire.')
+  .max(BOARD_LABEL_MAX, `Le nom d’une colonne tient en ${BOARD_LABEL_MAX} signes au plus.`)
+  .refine((v) => !BOARD_LABEL_CONTROL.test(v), BOARD_LABEL_CONTROL_MESSAGE);
 /** Nom d'affichage d'une étape : vide ou blanc = nom de la méthode. */
 const displayLabel = z.string().trim().max(BOARD_LABEL_MAX, `Le nom d’une colonne tient en ${BOARD_LABEL_MAX} signes au plus.`).nullable();
 

@@ -11,7 +11,7 @@ import { buildSync } from 'esbuild';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { creerCompte, ensureTestVault, isoToday, launch, passerEnEquipe, prendreCompte, sandbox, shot, type Sandbox } from './app';
-import { applyHostedDisplay, dragCardToColumn, dragCardToFreeSpot, dragCardToPosition } from './helpers/kanban';
+import { applyHostedDisplay, dragCardToColumn, dragCardToPosition, START_COLUMN } from './helpers/kanban';
 import { existsSync, readFileSync } from 'node:fs';
 
 /** Appelle l'API du noyau comme l'écran (pont du processus de rendu). */
@@ -57,6 +57,15 @@ async function reopen(app: ElectronApplication, s: Sandbox, projectName: string)
   await next.page.getByRole('button', { name: projectName }).first().click();
   await next.page.getByRole('tab', { name: 'Kanban', exact: true }).click();
   return next;
+}
+
+/**
+ * Range une carte dans la colonne qui porte ce nom, par l'API (comme un geste fait hors du tableau, ou par un autre poste).
+ * K-LIBRE : une écriture d'étape (`items.transition`) ne déplace plus la carte dans le tableau ; seul le rangement la déplace.
+ */
+async function placeApi(page: Page, projectId: string, itemId: string, columnName: string): Promise<void> {
+  const board = await api<{ columns: { id: string; label: string }[] }>(page, 'board.get', { projectId, viewKey: 'kanban' });
+  await api(page, 'board.placeCard', { itemId, viewKey: 'kanban', columnId: board.columns.find((c) => c.label === columnName)!.id });
 }
 
 const card = (page: Page, ref: string) => page.locator(`.kanban-card[data-item-ref="${ref}"]`);
@@ -200,7 +209,7 @@ test('étiquettes au clavier seul : Tab, Entrée, Espace, flèches des couleurs,
   await page.keyboard.press('Alt+ArrowDown');
   await page.keyboard.press('Alt+ArrowRight');
   await expect(live).toHaveText(announced);
-  await expect(page.locator('.kanban-col[data-state="a_faire"] .kanban-card')).toHaveCount(3);
+  await expect(page.locator('.kanban-col[aria-label="Colonne À faire"] .kanban-card')).toHaveCount(3);
   await page.keyboard.press('Escape');
   await expect(dlg).toBeHidden();
   await expect(button).toBeFocused();
@@ -208,7 +217,7 @@ test('étiquettes au clavier seul : Tab, Entrée, Espace, flèches des couleurs,
   // Alt + flèches fonctionnent toujours sur une carte étiquetée (A-2 → colonne voisine, focus gardé).
   await card(page, 'A-2').locator('.kanban-card-open').focus();
   await page.keyboard.press('Alt+ArrowRight');
-  await expect(page.locator('.kanban-col[data-state="en_cours"] .kanban-card[data-item-ref="A-2"]')).toBeVisible();
+  await expect(page.locator('.kanban-col[aria-label="Colonne En cours"] .kanban-card[data-item-ref="A-2"]')).toBeVisible();
   await expect(card(page, 'A-2').locator('.kanban-card-open')).toBeFocused();
   await expect(chips(page, 'A-2')).toHaveText(['Urgent']);
   await app.close();
@@ -224,11 +233,11 @@ test('étiquettes : glisser une carte étiquetée, ajout rapide inchangé, proje
   await expect.poll(() => chipTexts(page, 'A-1')).toEqual(['Urgent']);
 
   // Glisser : les étiquettes suivent la carte.
-  await dragCardToColumn(page, 'A-1', 'en_cours');
-  await expect(page.locator('.kanban-col[data-state="en_cours"] .kanban-card[data-item-ref="A-1"] .kanban-label')).toHaveText(['Urgent']);
+  await dragCardToColumn(page, 'A-1', { name: 'En cours' });
+  await expect(page.locator('.kanban-col[aria-label="Colonne En cours"] .kanban-card[data-item-ref="A-1"] .kanban-label')).toHaveText(['Urgent']);
 
   // Ajout rapide inchangé : titre + Entrée, la carte arrive sans étiquette.
-  await page.locator('.kanban-col[data-state="a_faire"]').getByRole('button', { name: '+ Ajouter une carte' }).click();
+  await page.locator('.kanban-col[aria-label="Colonne À faire"]').getByRole('button', { name: '+ Ajouter une carte' }).click();
   await page.getByLabel('Titre de la carte').fill('Carte rapide');
   await page.keyboard.press('Enter');
   await expect(page.locator('.kanban-card')).toHaveCount(4);
@@ -273,7 +282,7 @@ test('étiquettes : glisser une carte étiquetée, ajout rapide inchangé, proje
 
 /* ----------------------------------------------------------------------------------------------- Filtres (étape 5) */
 
-const shownRefs = (page: Page, state = 'a_faire') => page.locator(`.kanban-col[data-state="${state}"] .kanban-card .ref`).allTextContents();
+const shownRefs = (page: Page, state = 'a_faire') => page.locator(`.kanban-col[aria-label="Colonne ${START_COLUMN[state] ?? state}"] .kanban-card .ref`).allTextContents();
 const allShown = (page: Page) => page.locator('.kanban-card .ref').allTextContents();
 /**
  * Coche une case de la fenêtre des étiquettes : son état vient de l'écran après l'appel au serveur (case désactivée
@@ -331,8 +340,8 @@ test('filtres : étiquette, personne, texte, échéance, combinaison, effacer ; 
   await expect.poll(() => allShown(page)).toEqual(['A-1', 'A-2', 'A-3']);
   await expect(banner(page)).toContainText('2 cartes masquées par le filtre');
   await expect(page.locator('.kanban-col')).toHaveCount(5);
-  await expect(page.locator('.kanban-col[data-state="a_faire"] .kanban-col-header .count')).toHaveText('3 sur 5');
-  await expect(page.locator('.kanban-col[data-state="en_cours"] .kanban-col-header .count')).toHaveText('0');
+  await expect(page.locator('.kanban-col[aria-label="Colonne À faire"] .kanban-col-header .count')).toHaveText('3 sur 5');
+  await expect(page.locator('.kanban-col[aria-label="Colonne En cours"] .kanban-col-header .count')).toHaveText('0');
   await shot(page, 'd2a-filtre-bandeau-actif');
   // Un seul critère à la fois : « Urgent » seule.
   dlg = await filterOpen(page);
@@ -456,7 +465,7 @@ test('filtre et dépôt : une carte déposée entre deux cartes affichées reste
   for (const ref of ['A-1', 'A-4', 'A-6']) await api(page, 'label.attach', { itemId: id(ref), labelId: visible });
   const a9 = await api<{ id: string; rev: number }>(page, 'items.create', { projectId, typeKey: 'action', title: 'Carte 9' });
   await api(page, 'label.attach', { itemId: a9.id, labelId: visible });
-  await api(page, 'items.transition', { id: a9.id, rev: a9.rev, to: 'en_cours' });
+  await placeApi(page, projectId, a9.id, 'En cours');
   await expect(page.locator('.kanban-card')).toHaveCount(9);
   await expect.poll(() => chipTexts(page, 'A-6')).toEqual(['Visible']);
 
@@ -465,7 +474,7 @@ test('filtre et dépôt : une carte déposée entre deux cartes affichées reste
   await filterClose(page);
   expect(await shownRefs(page)).toEqual(['A-1', 'A-4', 'A-6']);
   await expect(banner(page)).toContainText('5 cartes masquées par le filtre');
-  await expect(page.locator('.kanban-col[data-state="a_faire"] .kanban-col-header .count')).toHaveText('3 sur 8');
+  await expect(page.locator('.kanban-col[aria-label="Colonne À faire"] .kanban-col-header .count')).toHaveText('3 sur 8');
 
   /** Efface le filtre, relève l'ordre de toute la colonne, puis remet le filtre. */
   const orderCleared = async () => {
@@ -478,26 +487,26 @@ test('filtre et dépôt : une carte déposée entre deux cartes affichées reste
   };
 
   // Déposer A-6 entre A-1 et A-4 (deux cartes masquées entre elles) : juste après la carte affichée qui précède, avant les masquées.
-  await dragCardToPosition(page, 'A-6', { state: 'a_faire', before: 'A-4' });
+  await dragCardToPosition(page, 'A-6', { name: 'À faire', before: 'A-4' });
   await expect.poll(() => shownRefs(page)).toEqual(['A-1', 'A-6', 'A-4']);
   await expect(page.getByTestId('kanban-live')).toHaveText('A-6 est maintenant en position 2 sur 3 dans « À faire ».');
   expect(await orderCleared()).toEqual(['A-1', 'A-6', 'A-2', 'A-3', 'A-4', 'A-5', 'A-7', 'A-8']);
 
   // Dépôt en tête : avant la première carte affichée, donc en tête de la colonne entière
   // (la première carte d'une colonne se vise en haut de la colonne : `dragCardToColumn` lâche au-dessus du milieu de la première carte).
-  await dragCardToColumn(page, 'A-4', 'a_faire');
+  await dragCardToColumn(page, 'A-4', { name: 'À faire' });
   await expect.poll(() => shownRefs(page)).toEqual(['A-4', 'A-1', 'A-6']);
   expect(await orderCleared()).toEqual(['A-4', 'A-1', 'A-6', 'A-2', 'A-3', 'A-5', 'A-7', 'A-8']);
 
   // Dépôt en bas : après la dernière carte affichée, en bas de la colonne entière ; les masquées gardent leur ordre.
-  await dragCardToPosition(page, 'A-1', { state: 'a_faire', bottom: true });
+  await dragCardToPosition(page, 'A-1', { name: 'À faire', bottom: true });
   await expect.poll(() => shownRefs(page)).toEqual(['A-4', 'A-6', 'A-1']);
   expect(await orderCleared()).toEqual(['A-4', 'A-6', 'A-2', 'A-3', 'A-5', 'A-7', 'A-8', 'A-1']);
 
   // Dépôt « à sa place affichée » : aucune écriture (aucun événement de changement de place).
   const reorders = await eventsOf(page, projectId, 'items.reordered');
   const before = await eventsOf(page, projectId);
-  await dragCardToPosition(page, 'A-6', { state: 'a_faire', before: 'A-1' });
+  await dragCardToPosition(page, 'A-6', { name: 'À faire', before: 'A-1' });
   await page.waitForTimeout(500);
   expect(await eventsOf(page, projectId, 'items.reordered')).toBe(reorders);
   expect(await eventsOf(page, projectId)).toBe(before);
@@ -514,7 +523,7 @@ test('filtre et dépôt : une carte déposée entre deux cartes affichées reste
   await expect.poll(() => shownRefs(page)).toEqual(['A-4', 'A-6', 'A-1']);
   // Alt + → : colonne affichée voisine, en bas de la colonne entière.
   await page.keyboard.press('Alt+ArrowRight');
-  await expect(page.locator('.kanban-col[data-state="en_cours"] .kanban-card[data-item-ref="A-6"]')).toBeVisible();
+  await expect(page.locator('.kanban-col[aria-label="Colonne En cours"] .kanban-card[data-item-ref="A-6"]')).toBeVisible();
   await expect.poll(() => shownRefs(page, 'en_cours')).toEqual(['A-9', 'A-6']);
   await expect(live).toHaveText('A-6 est maintenant en position 2 sur 2 dans « En cours ».');
   await expect(card(page, 'A-6').locator('.kanban-card-open')).toBeFocused();
@@ -522,13 +531,13 @@ test('filtre et dépôt : une carte déposée entre deux cartes affichées reste
   // Dépôt dans une colonne dont toutes les cartes sont masquées (elle n'est pas vide) : la carte arrive en bas de la colonne entière.
   for (const title of ['Masquée 1', 'Masquée 2']) {
     const made = await api<{ id: string; rev: number }>(page, 'items.create', { projectId, typeKey: 'action', title });
-    await api(page, 'items.transition', { id: made.id, rev: made.rev, to: 'bloquee' });
+    await placeApi(page, projectId, made.id, 'Bloquée');
   }
-  await expect(page.locator('.kanban-col[data-state="bloquee"] .kanban-col-header .count')).toHaveText('0 sur 2');
-  await expect(page.locator('.kanban-col[data-state="bloquee"] .kanban-card')).toHaveCount(0);
-  await dragCardToColumn(page, 'A-4', 'bloquee');
+  await expect(page.locator('.kanban-col[aria-label="Colonne Bloquée"] .kanban-col-header .count')).toHaveText('0 sur 2');
+  await expect(page.locator('.kanban-col[aria-label="Colonne Bloquée"] .kanban-card')).toHaveCount(0);
+  await dragCardToColumn(page, 'A-4', { name: 'Bloquée' });
   await expect.poll(() => shownRefs(page, 'bloquee')).toEqual(['A-4']);
-  await expect(page.locator('.kanban-col[data-state="bloquee"] .kanban-col-header .count')).toHaveText('1 sur 3');
+  await expect(page.locator('.kanban-col[aria-label="Colonne Bloquée"] .kanban-col-header .count')).toHaveText('1 sur 3');
   await page.getByTestId('kanban-filter-clear').click();
   expect(await shownRefs(page, 'bloquee')).toEqual(['A-10', 'A-11', 'A-4']);
   await app.close();
@@ -570,7 +579,7 @@ test('filtre : une pose qui fait sortir la carte du filtre, ajout rapide masqué
   await dlg.locator('#kanban-filter-text').fill('Carte');
   await filterClose(page);
   await expect(banner(page)).toContainText('Le filtre est actif : aucune carte n’est masquée');
-  await page.locator('.kanban-col[data-state="a_faire"]').getByRole('button', { name: '+ Ajouter une carte' }).click();
+  await page.locator('.kanban-col[aria-label="Colonne À faire"]').getByRole('button', { name: '+ Ajouter une carte' }).click();
   await page.getByLabel('Titre de la carte').fill('Autre sujet');
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('kanban-live')).toHaveText('A-4 a été ajoutée, mais le filtre la masque.');
@@ -593,7 +602,7 @@ test('filtre : une pose qui fait sortir la carte du filtre, ajout rapide masqué
 
 /* ----------------------------------------------------------------------------------------------- Limite de cartes (7a) */
 
-const col = (page: Page, state: string) => page.locator(`.kanban-col[data-state="${state}"]`);
+const col = (page: Page, state: string) => page.locator(`.kanban-col[aria-label="Colonne ${START_COLUMN[state] ?? state}"]`);
 const countOf = (page: Page, state: string) => col(page, state).locator('.kanban-col-header .count');
 const limitDialog = (page: Page, name: string) => page.getByRole('dialog', { name: `Limite de cartes de la colonne « ${name} »` });
 const setLimitUi = async (page: Page, state: string, name: string, value: string) => {
@@ -605,7 +614,7 @@ const setLimitUi = async (page: Page, state: string, name: string, value: string
   await expect(dlg).toBeHidden();
 };
 
-test('limite de cartes : régler, lire « atteinte » et « dépassée » avec l’annonce, retirer ; elle survit à la relance, au renommage, au masquage et à « Revenir aux colonnes de la méthode » ; le filtre ne change pas le décompte', async () => {
+test('limite de cartes : régler, lire « atteinte » et « dépassée » avec l’annonce, retirer ; elle survit à la relance et au renommage de la colonne ; le filtre ne change pas le décompte', async () => {
   test.setTimeout(240_000);
   const s = sandbox();
   let { app, page, projectId } = await setup(s, 'Projet limite', 5);
@@ -628,36 +637,38 @@ test('limite de cartes : régler, lire « atteinte » et « dépassée » avec l
   await expect(countOf(page, 'en_cours')).toHaveAttribute('data-limit-state', 'below');
 
   // 2. Deux cartes : « 2 cartes sur 2 : limite atteinte », l'annonce se lit.
-  await dragCardToColumn(page, 'A-1', 'en_cours');
+  await dragCardToColumn(page, 'A-1', { name: 'En cours' });
   await expect(countOf(page, 'en_cours')).toHaveText('1 carte sur 2');
   await expect(page.getByTestId('kanban-live')).not.toContainText('limite');
-  await dragCardToColumn(page, 'A-2', 'en_cours');
+  await dragCardToColumn(page, 'A-2', { name: 'En cours' });
   await expect(countOf(page, 'en_cours')).toHaveText('2 cartes sur 2 : limite atteinte');
   await expect(countOf(page, 'en_cours')).toHaveAttribute('data-limit-state', 'reached');
   await expect(page.getByTestId('kanban-live')).toContainText('« En cours » a atteint sa limite : 2 cartes sur 2.');
   await shot(page, 'd2a-limite-atteinte');
 
   // 3. Sortir une carte : l'en-tête redevient « sur 2 », l'annonce de limite disparaît.
-  await dragCardToColumn(page, 'A-2', 'a_faire');
+  await dragCardToColumn(page, 'A-2', { name: 'À faire' });
   await expect(countOf(page, 'en_cours')).toHaveText('1 carte sur 2');
   await expect(page.getByTestId('kanban-live')).not.toContainText('limite');
 
-  // 4. Dépassée (par un passage fait hors du tableau, qui ne demande rien) : « 2 cartes sur 1 : limite dépassée ».
+  // 4. Dépassée (par un rangement fait hors du tableau, qui ne demande rien) : « 2 cartes sur 1 : limite dépassée ».
   await setLimitUi(page, 'en_cours', 'En cours', '1');
   await expect(countOf(page, 'en_cours')).toHaveText('1 carte sur 1 : limite atteinte');
   const items = await api<{ id: string; ref: string; rev: number }[]>(page, 'items.list', { projectId });
   const a3 = items.find((i) => i.ref === 'A-3')!;
-  await api(page, 'items.transition', { id: a3.id, rev: a3.rev, to: 'en_cours' });
+  await placeApi(page, projectId, a3.id, 'En cours');
   await expect(countOf(page, 'en_cours')).toHaveText('2 cartes sur 1 : limite dépassée');
   await expect(countOf(page, 'en_cours')).toHaveAttribute('data-limit-state', 'exceeded');
   await shot(page, 'd2a-limite-depassee');
 
-  // 5. Elle survit au renommage, au masquage, au regroupement, à « Revenir aux colonnes de la méthode » et à la relance complète.
-  await api(page, 'board.setDisplay', { projectId, viewKey: 'kanban', stateKey: 'en_cours', label: 'Je m’en occupe' });
-  await expect(col(page, 'en_cours').locator('.kanban-col-header > span').first()).toHaveText('Je m’en occupe');
-  await expect(countOf(page, 'en_cours')).toHaveText('2 cartes sur 1 : limite dépassée');
-  await api(page, 'board.setDisplay', { projectId, viewKey: 'kanban', stateKey: 'bloquee', hidden: true });
-  await api(page, 'board.resetDisplay', { projectId, viewKey: 'kanban' });
+  // 5. Elle survit au renommage et au déplacement de la colonne, et à la relance complète ; masquer et regrouper n'existent plus (refusés).
+  const doingId = (await api<{ columns: { id: string; label: string }[] }>(page, 'board.get', { projectId, viewKey: 'kanban' })).columns.find((c) => c.label === 'En cours')!.id;
+  await api(page, 'board.updateColumn', { projectId, id: doingId, label: 'Je m’en occupe' });
+  await expect(col(page, 'Je m’en occupe').locator('.kanban-col-header > span').first()).toHaveText('Je m’en occupe');
+  await expect(countOf(page, 'Je m’en occupe')).toHaveText('2 cartes sur 1 : limite dépassée');
+  await expect(api(page, 'board.setDisplay', { projectId, viewKey: 'kanban', stateKey: 'bloquee', hidden: true })).rejects.toThrow('masquer et regrouper n’existent plus');
+  await expect(api(page, 'board.resetDisplay', { projectId, viewKey: 'kanban' })).rejects.toThrow('masquer et regrouper n’existent plus');
+  await api(page, 'board.updateColumn', { projectId, id: doingId, label: 'En cours' });
   await expect(col(page, 'en_cours').locator('.kanban-col-header > span').first()).toHaveText('En cours');
   await expect(countOf(page, 'en_cours')).toHaveText('2 cartes sur 1 : limite dépassée');
   ({ app, page } = await reopen(app, s, 'Projet limite'));
@@ -739,22 +750,22 @@ test('limite : un geste du tableau qui ajoute une carte à une colonne pleine de
   const s = sandbox();
   const { app, page, projectId } = await setup(s, 'Projet confirmation', 6);
   await setLimitUi(page, 'en_cours', 'En cours', '2');
-  await dragCardToColumn(page, 'A-1', 'en_cours');
-  await dragCardToColumn(page, 'A-2', 'en_cours');
+  await dragCardToColumn(page, 'A-1', { name: 'En cours' });
+  await dragCardToColumn(page, 'A-2', { name: 'En cours' });
   await expect(countOf(page, 'en_cours')).toHaveText('2 cartes sur 2 : limite atteinte');
   // Réordonner dans la colonne et la sortir d'une carte ne demandent rien : aucune fenêtre.
-  await dragCardToPosition(page, 'A-2', { state: 'en_cours', bottom: true });
+  await dragCardToPosition(page, 'A-2', { name: 'En cours', bottom: true });
   await expect(confirmDialog(page)).toHaveCount(0);
-  await dragCardToColumn(page, 'A-2', 'a_faire');
+  await dragCardToColumn(page, 'A-2', { name: 'À faire' });
   await expect(confirmDialog(page)).toHaveCount(0);
   await expect(countOf(page, 'en_cours')).toHaveText('1 carte sur 2');
-  await dragCardToColumn(page, 'A-2', 'en_cours');
+  await dragCardToColumn(page, 'A-2', { name: 'En cours' });
   await expect(confirmDialog(page)).toHaveCount(0);
   await expect(countOf(page, 'en_cours')).toHaveText('2 cartes sur 2 : limite atteinte');
 
   // 1. Glisser une troisième carte : la confirmation précède toute écriture ; « Annuler » laisse la carte en place.
   const eventsBefore = await eventsCount(page, projectId);
-  await dragCardToColumn(page, 'A-3', 'en_cours');
+  await dragCardToColumn(page, 'A-3', { name: 'En cours' });
   const dlg = confirmDialog(page);
   await expect(dlg).toBeVisible();
   await expect(dlg).toContainText('La colonne « En cours » a déjà atteint sa limite (2 cartes sur 2). Placer quand même A-3 ici ?');
@@ -763,11 +774,11 @@ test('limite : un geste du tableau qui ajoute une carte à une colonne pleine de
   expect(await eventsCount(page, projectId)).toBe(eventsBefore);
   await dlg.getByRole('button', { name: 'Annuler', exact: true }).click();
   await expect(dlg).toBeHidden();
-  await expect(card(page, 'A-3').locator('xpath=ancestor::section')).toHaveAttribute('data-state', 'a_faire');
+  await expect(card(page, 'A-3').locator('xpath=ancestor::section')).toHaveAttribute('aria-label', 'Colonne À faire');
   expect(await eventsCount(page, projectId)).toBe(eventsBefore);
   await expect(countOf(page, 'en_cours')).toHaveText('2 cartes sur 2 : limite atteinte');
   // « Placer quand même » : la carte est placée, l'en-tête dit « dépassée » et l'annonce le dit.
-  await dragCardToColumn(page, 'A-3', 'en_cours');
+  await dragCardToColumn(page, 'A-3', { name: 'En cours' });
   await confirmDialog(page).getByRole('button', { name: 'Placer quand même' }).click();
   await expect(confirmDialog(page)).toBeHidden();
   await expect(countOf(page, 'en_cours')).toHaveText('3 cartes sur 2 : limite dépassée');
@@ -802,72 +813,72 @@ test('limite : un geste du tableau qui ajoute une carte à une colonne pleine de
   // 4. Tout ce qui ne passe pas par le tableau ne demande rien : l'en-tête dit l'état après coup.
   const items = await api<{ id: string; ref: string; rev: number }[]>(page, 'items.list', { projectId });
   const a5 = items.find((i) => i.ref === 'A-5')!;
-  await api(page, 'items.transition', { id: a5.id, rev: a5.rev, to: 'en_cours' });
+  await placeApi(page, projectId, a5.id, 'En cours');
   await expect(countOf(page, 'en_cours')).toHaveText('6 cartes sur 2 : limite dépassée');
   await expect(confirmDialog(page)).toHaveCount(0);
   await app.close();
 });
 
-test('limite : une seule fenêtre quand un commentaire est obligatoire ; un passage refusé par la méthode ne parle pas de la limite ; les trois chemins de l’ajout rapide qui échappent à la confirmation', async () => {
+test('limite : le glisser ne demande plus de commentaire ni ne refuse le passage (K-LIBRE) : la confirmation de limite est la seule fenêtre ; l’ajout rapide dans une colonne pleine demande d’abord', async () => {
   test.setTimeout(240_000);
   const s = sandbox();
   const { app, page, projectId } = await setup(s, 'Projet passages', 4, /Méthode à passages déclarés/, 'action', publishRulesMethod);
   const items = await api<{ id: string; ref: string; rev: number }[]>(page, 'items.list', { projectId });
   const ref = (r: string) => items.find((i) => i.ref === r)!;
-  // « Terminée » limitée à 1 carte, déjà pleine (la première carte y est passée avec son commentaire).
-  const a1 = ref('A-1');
-  const started = await api<{ rev: number }>(page, 'items.transition', { id: a1.id, rev: a1.rev, to: 'en_cours' });
-  await api(page, 'items.transition', { id: a1.id, rev: started.rev, to: 'terminee', comment: 'Terminé hier.' });
+  // « Terminée » limitée à 1 carte, déjà pleine : la première carte y est rangée (son étape reste celle d'avant).
+  await placeApi(page, projectId, ref('A-1').id, 'Terminée');
   await setLimitUi(page, 'terminee', 'Terminée', '1');
   await expect(countOf(page, 'terminee')).toHaveText('1 carte sur 1 : limite atteinte');
-  const a2 = ref('A-2');
-  await api(page, 'items.transition', { id: a2.id, rev: a2.rev, to: 'en_cours' });
-  await expect(card(page, 'A-2')).toBeVisible();
 
-  // 1. Commentaire obligatoire + limite : UNE seule fenêtre, avec les deux phrases.
-  await dragCardToColumn(page, 'A-2', 'terminee');
-  const reason = page.getByRole('dialog', { name: /A-2/ });
-  await expect(reason).toBeVisible();
+  // 1. « En cours » → « Terminée » demandait un commentaire à la méthode : le tableau ne le demande plus. UNE seule fenêtre, la
+  //    confirmation de limite, sans « Commentaire obligatoire » ; la carte garde son étape et aucun passage n'est tracé.
+  const a2 = ref('A-2');
+  await dragCardToColumn(page, 'A-2', { name: 'Terminée' });
+  const dlg = confirmDialog(page);
+  await expect(dlg).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(1);
-  await expect(reason).toContainText('Commentaire obligatoire');
-  await expect(reason).toContainText('La colonne « Terminée » a déjà atteint sa limite (1 carte sur 1). Placer quand même A-2 ici ?');
+  await expect(dlg).not.toContainText('Commentaire obligatoire');
+  await expect(dlg).toContainText('La colonne « Terminée » a déjà atteint sa limite (1 carte sur 1). Placer quand même A-2 ici ?');
   await shot(page, 'd2a-limite-commentaire');
-  await reason.locator('#kanban-reason').fill('Terminé avec la limite en connaissance de cause.');
-  await reason.getByRole('button', { name: 'Confirmer' }).click();
+  await dlg.getByRole('button', { name: 'Placer quand même' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(countOf(page, 'terminee')).toHaveText('2 cartes sur 1 : limite dépassée');
+  expect(await api(page, 'items.get', { id: a2.id })).toMatchObject({ state: 'a_faire', rev: a2.rev });
+  expect((await api<{ action: string }[]>(page, 'history.list', { entityId: a2.id })).filter((e) => e.action === 'transitioned')).toHaveLength(0);
 
-  // 2. Passage que la méthode refuse (« À faire » → « Bloquée » n'est pas déclaré ; colonne voisine, atteignable à 1024 px) : le
-  //    refus est dit et la limite n'est pas évoquée, même quand la colonne visée est déjà pleine.
+  // 2. Un passage que la méthode ne déclare pas (« À faire » → « Bloquée ») n'est plus refusé : le tableau demande seulement
+  //    la limite, quand la colonne visée est pleine.
   await setLimitUi(page, 'bloquee', 'Bloquée', '1');
-  const pre = await api<{ id: string; rev: number }>(page, 'items.create', { projectId, typeKey: 'action', title: 'Déjà bloquée', fields: { responsable: 'Alex' } });
-  const preStarted = await api<{ rev: number }>(page, 'items.transition', { id: pre.id, rev: pre.rev, to: 'en_cours' });
-  await api(page, 'items.transition', { id: pre.id, rev: preStarted.rev, to: 'bloquee' });
+  const pre = await api<{ id: string }>(page, 'items.create', { projectId, typeKey: 'action', title: 'Déjà rangée', fields: { responsable: 'Alex' } });
+  await placeApi(page, projectId, pre.id, 'Bloquée');
   await expect(countOf(page, 'bloquee')).toHaveText('1 carte sur 1 : limite atteinte');
-  await dragCardToColumn(page, 'A-3', 'bloquee');
-  await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(page.getByText('Cette étape n’est pas permise par votre méthode')).toBeVisible();
-  await expect(card(page, 'A-3').locator('xpath=ancestor::section')).toHaveAttribute('data-state', 'a_faire');
+  await dragCardToColumn(page, 'A-3', { name: 'Bloquée' });
+  await expect(confirmDialog(page)).toContainText('Placer quand même A-3 ici ?');
+  await expect(page.getByText('Cette étape n’est pas permise par votre méthode')).toHaveCount(0);
+  await confirmDialog(page).getByRole('button', { name: 'Annuler', exact: true }).click();
+  await expect(card(page, 'A-3').locator('xpath=ancestor::section')).toHaveAttribute('aria-label', 'Colonne À faire');
   await expect(countOf(page, 'bloquee')).toHaveText('1 carte sur 1 : limite atteinte');
 
-  // 3. Les trois chemins de l'ajout rapide qui échappent à « la confirmation avant toute écriture » (constat, rien d'autre).
-  //    (a) la première colonne reçoit la carte sans confirmation le temps du geste, même quand elle est pleine :
-  await setLimitUi(page, 'a_faire', 'À faire', '2');
-  await expect(countOf(page, 'a_faire')).toHaveText('2 cartes sur 2 : limite atteinte');
+  // 3. Ajout rapide. (a) La première colonne reçoit la carte sans confirmation le temps du geste, même quand elle est pleine :
+  await setLimitUi(page, 'a_faire', 'À faire', '1');
+  await expect(countOf(page, 'a_faire')).toHaveText('2 cartes sur 1 : limite dépassée');
   await col(page, 'en_cours').getByRole('button', { name: '+ Ajouter une carte' }).click();
   await col(page, 'en_cours').getByLabel('Titre de la carte').fill('Vers En cours');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('dialog')).toHaveCount(0); // « En cours » n'a pas de limite, « À faire » n'est pas la colonne visée
   await expect.poll(() => shownRefs(page, 'en_cours')).toContain('A-6');
-  await expect(countOf(page, 'a_faire')).toHaveText('2 cartes sur 2 : limite atteinte'); // la carte est partie : la première colonne est revenue à son nombre
-  //    (b) passage refusé : la carte reste dans la première colonne, qui dépasse sa limite sans confirmation.
+  await expect(countOf(page, 'a_faire')).toHaveText('2 cartes sur 1 : limite dépassée'); // la carte est partie : la première colonne est revenue à son nombre
+  //    (b) Une colonne pleine : la confirmation précède la création, puis la carte arrive dans la colonne choisie, à l'étape de départ.
+  await page.keyboard.press('Escape');
   await col(page, 'terminee').getByRole('button', { name: '+ Ajouter une carte' }).click();
   await col(page, 'terminee').getByLabel('Titre de la carte').fill('Vers Terminée');
   await page.keyboard.press('Enter');
-  await expect(confirmDialog(page)).toContainText('Placer quand même la carte « Vers Terminée » ici ?'); // « Terminée » est pleine : la confirmation précède la création
+  await expect(confirmDialog(page)).toContainText('Placer quand même la carte « Vers Terminée » ici ?');
   await confirmDialog(page).getByRole('button', { name: 'Placer quand même' }).click();
-  await expect(page.getByText(/A-7 a été ajoutée dans « À faire »/)).toBeVisible(); // la méthode refuse « À faire » → « Terminée »
-  await expect(countOf(page, 'a_faire')).toHaveText('3 cartes sur 2 : limite dépassée'); // dépassée sans aucune confirmation
+  await expect.poll(() => shownRefs(page, 'terminee')).toContain('A-7');
+  await expect(page.getByText(/A-7 a été ajoutée dans « À faire »/)).toHaveCount(0);
+  await expect(card(page, 'A-7').locator('[data-testid="kanban-card-step"]')).toHaveText('Étape « À faire »');
+  await expect(countOf(page, 'terminee')).toHaveText('3 cartes sur 1 : limite dépassée');
   await app.close();
 });
 
@@ -905,9 +916,9 @@ test('limite : un tableau libre demande aussi avant de ranger une carte dans une
   await freeCol(doing.id).getByTestId('kanban-limit-open').click();
   await limitDialog(page, 'En cours').locator('#kanban-limit-field').fill('1');
   await limitDialog(page, 'En cours').getByTestId('kanban-limit-save').click();
-  await dragCardToFreeSpot(page, 'C-1', { column: doing.id, bottom: true });
+  await dragCardToPosition(page, 'C-1', { id: doing.id, bottom: true });
   await expect(freeCol(doing.id).locator('.kanban-col-header .count')).toHaveText('1 carte sur 1 : limite atteinte');
-  await dragCardToFreeSpot(page, 'C-2', { column: doing.id, bottom: true });
+  await dragCardToPosition(page, 'C-2', { id: doing.id, bottom: true });
   await expect(confirmDialog(page)).toContainText('La colonne « En cours » a déjà atteint sa limite (1 carte sur 1). Placer quand même C-2 ici ?');
   await confirmDialog(page).getByRole('button', { name: 'Placer quand même' }).click();
   await expect(freeCol(doing.id).locator('.kanban-col-header .count')).toHaveText('2 cartes sur 1 : limite dépassée');

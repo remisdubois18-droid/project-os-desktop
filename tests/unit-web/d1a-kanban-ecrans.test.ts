@@ -1,6 +1,7 @@
 /**
  * D1A, écran 2/3 et 3/3 — rendu statique des éléments du tableau Kanban (UC-16, UC-10, UC-11) : ajout rapide au bas de
- * chaque colonne, aucun mot interne, rien pour une copie partielle ni un projet non actif ; textes de refus.
+ * chaque colonne, aucun mot interne, rien pour une copie partielle ni un projet non actif ; textes d'ajout. K-LIBRE : les phrases de
+ * refus du glisser et de dérogation sur la carte n'existent plus (le tableau ne change jamais l'étape).
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -20,7 +21,7 @@ const render = (props: Partial<Parameters<typeof KanbanQuickAdd>[0]> & { typeKey
     createElement(
       ToastProvider,
       null,
-      createElement(KanbanQuickAdd, { ctx, view: view(props.typeKeys ?? ['action']), state: 'en_cours', stateLabel: 'En cours', initial: 'a_faire', initialLabel: 'À faire', readOnly: false, ...props }),
+      createElement(KanbanQuickAdd, { ctx, view: view(props.typeKeys ?? ['action']), state: 'colonne-1', stateLabel: 'En cours', readOnly: false, ...props }),
     ),
   );
 
@@ -65,41 +66,20 @@ describe('textes du tableau', () => {
       messages.QUICK_ADD_CANCEL,
       messages.QUICK_ADD_FULL,
       messages.titleTooLong(500),
-      messages.addedInFirstColumn('A-4', 'À faire', 'En cours'),
       messages.needsFullSheet('Décision'),
-      messages.notAllowedTitle(),
-      ...messages.notAllowedLines('A-2', 'En cours', 'Terminée', ['À faire']),
-      ...messages.notAllowedLines('A-2', 'En cours', 'Terminée', []),
-      messages.derogationHint(),
-      messages.DEROGATE_BUTTON,
       messages.derogationTitle('Terminée'),
       messages.DEROGATION_TRACE_NOTE,
-      messages.NO_STEPS_MESSAGE,
     ];
     for (const t of texts) {
       expect(t, t).not.toMatch(INTERNAL);
       expect(t.length).toBeGreaterThan(0);
     }
   });
-  it('passage non prévu : titre, phrase et étapes proposées', () => {
-    expect(messages.notAllowedTitle()).toBe('Cette étape n’est pas permise par votre méthode');
-    expect(messages.notAllowedLines('A-2', 'En cours', 'Terminée', ['À faire', 'Bloquée'])).toEqual([
-      'A-2 ne peut pas passer de « En cours » à « Terminée » : votre méthode ne prévoit pas ce passage.',
-      'Étapes proposées depuis « En cours » : « À faire », « Bloquée ».',
-    ]);
-    expect(messages.notAllowedLines('A-2', 'En cours', 'Terminée', [])).toEqual([
-      'A-2 ne peut pas passer de « En cours » à « Terminée » : votre méthode ne prévoit pas ce passage.',
-      'Votre méthode ne propose aucune autre étape depuis « En cours ».',
-    ]);
-  });
-  it('dérogation : mêmes mots que la fiche', () => {
-    expect(messages.DEROGATE_BUTTON).toBe('Déroger…');
-    expect(messages.derogationHint()).toBe('Vous pouvez passer outre en le justifiant : bouton « Déroger… » sur la carte.');
+  it('dérogation : mêmes mots que la fiche (fenêtre que le tableau n’ouvre plus)', () => {
     expect(messages.derogationTitle('Terminée')).toBe('Justification de la dérogation (« Terminée »)');
     expect(messages.DEROGATION_TRACE_NOTE).toBe('La dérogation et les conditions non remplies seront tracées dans l’historique.');
   });
-  it('ajout rapide : phrases d’échec', () => {
-    expect(messages.addedInFirstColumn('A-4', 'À faire', 'En cours')).toBe('A-4 a été ajoutée dans « À faire » : votre méthode ne permet pas de la placer directement dans « En cours ».');
+  it('ajout rapide : phrases d’échec (plus de refus de placement : la carte est rangée sans changer d’étape)', () => {
     expect(messages.titleTooLong(500)).toBe('Le titre est trop long (500 signes au plus).');
     expect(messages.needsFullSheet('Décision')).toBe('Une carte « Décision » demande d’autres informations : complétez la fiche.');
   });

@@ -126,21 +126,29 @@ test('parcours 2 : méthode personnalisée, de la copie à la nouvelle version',
   await page.getByRole('tab', { name: 'Actions' }).click();
   await expect(page.locator('.view-list tr[data-item-ref="A-1"]')).toContainText('Chiffrer la solution');
 
-  // 9. Kanban : la colonne « En validation » existe ; le passage sans responsable est bloqué et expliqué.
+  // 9. Kanban : la colonne « En validation » existe ; K-LIBRE (D-66) : le tableau range les cartes, il ne passe aucune règle de la
+  // méthode et ne change pas l'étape ; le passage sans responsable est bloqué et expliqué dans la fiche (volet « Statut »).
   await page.getByRole('tab', { name: 'Kanban' }).click();
-  await expect(page.locator('.kanban-col[data-state="en_validation"]')).toContainText('En validation');
+  await expect(page.locator('.kanban-col[aria-label="Colonne En validation"]')).toContainText('En validation');
   // Glisser à la souris réelle (helpers/kanban.ts) : le dépôt doit atteindre la colonne, le résultat est vérifié ici.
-  await dragCardToColumn(page, 'A-1', 'en_cours');
-  await expect(page.locator('.kanban-col[data-state="en_cours"] .kanban-card[data-item-ref="A-1"]')).toBeVisible();
+  await dragCardToColumn(page, 'A-1', { name: 'En cours' });
+  await expect(page.locator('.kanban-col[aria-label="Colonne En cours"] .kanban-card[data-item-ref="A-1"]')).toBeVisible();
   await expect(page.getByRole('status').filter({ hasText: 'A-1 → En cours' })).toBeVisible();
-  await dragCardToColumn(page, 'A-1', 'en_validation');
-  const alert = page.getByRole('alert').filter({ hasText: 'ne peut pas passer à « En validation »' });
-  await expect(alert).toContainText('Le champ « Responsable » doit être renseigné.');
-  await expect(page.locator('.kanban-col[data-state="en_cours"] .kanban-card[data-item-ref="A-1"]')).toBeVisible();
+  await dragCardToColumn(page, 'A-1', { name: 'En validation' });
+  await expect(page.locator('.kanban-col[aria-label="Colonne En validation"] .kanban-card[data-item-ref="A-1"]')).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0); // rien n'est refusé : la carte est seulement rangée
+  await expect(page.locator('.kanban-card[data-item-ref="A-1"] [data-testid="kanban-card-step"]')).toHaveText('Étape « À faire »');
+  // Les règles de la méthode se jouent dans la fiche : « À faire » → « En cours » passe, puis « En validation » exige un responsable.
+  await page.locator('.kanban-card[data-item-ref="A-1"] .kanban-card-open').click();
+  const status = dialog.locator('aside[aria-label="Statut et historique"]');
+  await status.getByRole('button', { name: 'En cours', exact: true }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'A-1 : En cours' })).toBeVisible();
+  await expect(status.getByRole('button', { name: 'En validation', exact: true })).toBeDisabled();
+  await expect(dialog.getByText('Le champ « Responsable » doit être renseigné.')).toBeVisible();
   await shot(page, 'studio-06-kanban-bloque');
-  // Une notification d'erreur est persistante par conception : l'utilisateur la ferme avant de poursuivre.
-  await alert.getByRole('button', { name: 'Fermer la notification' }).click();
-  await expect(page.getByRole('alert')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(page.locator('.kanban-col[aria-label="Colonne En validation"] .kanban-card[data-item-ref="A-1"] [data-testid="kanban-card-step"]')).toHaveText('Étape « En cours »');
 
   // 10. Nouvelle version 1.1.0 modifiée et publiée ; le projet existant reste en 1.0.0.
   await openMethods(page);
