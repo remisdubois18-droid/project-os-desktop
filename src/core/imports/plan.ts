@@ -344,7 +344,7 @@ export function buildPlan(input: PlanInput): Plan {
         if (p === null) {
           errors.push({
             column: null,
-            message: `Le statut « ${findState(workflow, to)?.label ?? to} » n’est pas atteignable depuis « ${findState(workflow, from)?.label ?? from} » selon le workflow.`,
+            message: `Le statut « ${findState(workflow, to)?.label ?? to} » n’est pas atteignable depuis « ${findState(workflow, from)?.label ?? from} » selon les étapes du type.`,
           });
         } else {
           path = p;
