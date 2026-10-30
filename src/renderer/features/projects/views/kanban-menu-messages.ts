@@ -3,6 +3,7 @@
  * un nom de colonne cité en entier ou coupé par `cutColumnName` (idempotent), jamais tronqué à la main.
  */
 import { cutColumnName } from '../../../../core/domain/board';
+import { plural } from '../../../components/text';
 import type { BoardMenuKey, ColumnMenuKey } from '../../../../core/domain/board-menu';
 
 // ---- Menu du tableau
@@ -47,3 +48,17 @@ export const CLOSE_SEE_CHECKS = 'Voir les contrôles';
 export const CLOSE_DISMISS = 'Fermer';
 /** Le compte peut clôturer mais ne lit pas les contrôles de clôture : la fenêtre ne devine rien. */
 export const CLOSE_CHECKS_UNREADABLE = 'Les contrôles de clôture ne peuvent pas être lus avec votre compte : ouvrez la fiche du projet.';
+
+// ---- Historique du projet : « Commentaires uniquement » et « Afficher plus » (TL2, lecture seulement)
+export const HISTORY_COMMENTS_ONLY = 'Commentaires uniquement';
+export const HISTORY_MORE = 'Afficher plus';
+/** Compte qui ne lit pas tout le projet : le filtre ne porte que sur ce qui est déjà affiché ; on n'affirme jamais qu'il n'y a rien de plus ancien. */
+export const HISTORY_LOCAL_NOTE = 'Seuls les événements déjà affichés sont filtrés.';
+/** Fin exacte, dite seulement pour un compte qui lit tout le projet. */
+export const HISTORY_END = 'Aucun événement plus ancien.';
+export const HISTORY_NO_COMMENT = 'Aucun commentaire dans ce projet.';
+export const HISTORY_NO_COMMENT_LOCAL = 'Aucun commentaire parmi les événements affichés.';
+export const eventsAdded = (n: number): string => `${plural(n, 'événement ajouté', 'événements ajoutés')}.`;
+export const eventsShown = (n: number): string => `${plural(n, 'événement affiché', 'événements affichés')}.`;
+/** Compte qui ne lit pas l'historique du projet : rien n'est demandé, rien n'est inscrit au Journal. */
+export const HISTORY_UNREADABLE = 'Votre compte ne lit pas l’historique de ce projet.';
