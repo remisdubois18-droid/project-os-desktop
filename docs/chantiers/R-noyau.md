@@ -561,6 +561,8 @@ dans son fichier. Choix réversibles, à revoir.
 
 2026-10-30 — **Annonce d'ORCH (P-6) : passages accordés à CORR-VERSION-PROJET** (D-63) pour les fichiers de cette zone listés dans « Fichiers attribués » de `docs/chantiers/CORR-VERSION-PROJET.md`, « uniquement » ce que cette fiche écrit ; aucune session ne tourne pour R-noyau.
 
+2026-10-30 — **Annonce d'ORCH (P-6) : passages accordés à TL3-FILTRES-COMPLETS** (D-63) pour `src/core/contracts/api/shell.ts` (deux méthodes du réglage des touches seulement), `src/main/shell-handlers.ts` et `src/main/main.ts` (câblage seulement), « uniquement » ce que `docs/chantiers/TL3-FILTRES-COMPLETS.md` écrit dans « Fichiers attribués » ; aucune session ne tourne pour R.
+
 ## Compte rendu d'étape (2026-09-30T17:35Z) — mission non terminée, en attente des réponses R-1 à R-6
 
 | Lot | UC | État | Fichiers | Vérification |

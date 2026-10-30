@@ -12394,3 +12394,5 @@ la construction ; aucun essai sous Windows ni à deux vrais PC (la chaîne est e
 prix) ; le réalignement d'un PC revenu au mode individuel n'est pas essayé ; (X1r) n'est essayé qu'avec une heure de
 retard ; chemin OneNote non essayé ; suite complète, build et e2e non relancés ; observations 1 et 2 non traitées
 (consigne) ; demandes 12, 13, 20 à 24 sans réponse ; D-FUITE-1 et D-CH-1 à D-CH-5 non posées.
+
+2026-10-30 — **Annonce d'ORCH (P-6) : passages accordés à TL3-FILTRES-COMPLETS** (D-63) pour `src/core/access/catalog.ts` et `tests/unit/access.test.ts` (deux lignes « toujours permises » du poste seulement), « uniquement » ce que `docs/chantiers/TL3-FILTRES-COMPLETS.md` écrit dans « Fichiers attribués » ; aucune session ne tourne pour SD.
