@@ -1,0 +1,325 @@
+/**
+ * Mettre à jour un projet déjà présent par un fichier du projet (F3, étape 6, UC-42 partiel) : la seule fonction qui
+ * **modifie des lignes existantes** à partir d'un fichier reçu. Rien n'est écrasé tant que toutes les gardes ne sont pas vraies :
+ * U3 (une ligne de relais de ce poste porte un état commun), U4 (l'état d'ici **est** cet état commun, recalculé sur la
+ * **même projection** que le don : `collectProject`), U5 (le fichier est strictement plus récent), U6 (chaque événement d'ici est
+ * dans le fichier, identique), U7 (tables en ajout seul : lignes nouvelles et rien d'autre ; les autres : ajout, modification,
+ * retrait de lignes **de la projection**), U8 (aucune clé du fichier ne désigne une ligne d'un autre projet ou hors projection),
+ * U9 (colonnes propres au poste jamais écrasées), U10 (contrôles d'intégrité dans la transaction), U11 (Dossier des documents).
+ * `planUpdate` ne lit que : il sert à l'aperçu puis, rejoué dans la transaction, à l'application (`writeUpdate`).
+ * Aucun octet de document, de pièce ou d'enregistrement n'est lu, écrit ou supprimé (U12).
+ */
+import type { ProjectFileBlocker } from '../../../core/contracts/api/projectfile';
+import { PROJECT_FILE_PHRASES, type ProjectFileBody, type ProjectFileHeader } from '../../../core/contracts/project-file';
+import { PosError } from '../../../core/contracts/errors';
+import { canonicalRows, summarizeAbsence, type AbsenceEvent, type AbsenceSummary } from '../../../core/domain/project-relay';
+import { historyRelation } from '../../../core/domain/project-file';
+import { requireDataIntegrity } from '../../workspace/integrity';
+import type { WorkspaceSession } from '../../workspace/session';
+import { sha256 } from '../../util/hash';
+import type { BackendModule } from '../types';
+import { fileError } from './read';
+import { RELAY_TABLE, commonStateRelay, offerOf, ownOfferIds, type RelayRow } from './relay';
+import { collectProject, classifyTables, orderByDependencies, outgoingRefs, type Value } from './select';
+import { primaryKeyOf, readSchema, type Schema } from './schema-info';
+
+export interface UpdateCounts {
+  inserted: number;
+  modified: number;
+  retired: number;
+}
+
+interface TablePlan {
+  name: string;
+  columns: string[];
+  key: string[];
+  insert: Value[][];
+  modify: { key: Value[]; set: [string, Value][] }[];
+  retire: Value[][];
+  /** Lignes modifiées retirées puis réinsérées (permutation de valeurs uniques, table sans enfant). */
+  parked: { key: Value[]; row: Value[] }[];
+}
+
+export interface UpdatePlan {
+  line: RelayRow;
+  counts: Record<string, UpdateCounts>;
+  tables: TablePlan[];
+  eventColumns: string[];
+  newEvents: Value[][];
+  absence: AbsenceSummary;
+  /** Version de méthode : la ligne du projet change de version (migration de méthode faite de l'autre côté). */
+  newDocumentVersions: number;
+}
+
+export interface Planned {
+  blockers: ProjectFileBlocker[];
+  plan: UpdatePlan | null;
+}
+
+export interface PlanInput {
+  session: WorkspaceSession;
+  modules: readonly BackendModule[];
+  header: ProjectFileHeader;
+  body: ProjectFileBody;
+}
+
+const hostile = (): PosError => fileError('hostile');
+const keyText = (values: readonly Value[]): string => JSON.stringify(values);
+const blocker = (reason: 'update_unknown' | 'changed_here' | 'already_current' | 'history_older' | 'history_diverged' | 'in_trash'): Planned => ({ blockers: [{ reason, message: PROJECT_FILE_PHRASES[reason] }], plan: null });
+
+/** Colonnes propres au poste d'une table : jamais comparées ni écrites sur une ligne existante. */
+function ignoredColumns(modules: readonly BackendModule[], table: string): Set<string> {
+  const out = new Set<string>(modules.flatMap((m) => (m.replication?.stationColumns ?? []).filter((c) => c.table === table).map((c) => c.column)));
+  if (table === 'project_migrations') out.add('event_seq');
+  return out;
+}
+
+/** Tables en ajout seul : un déclencheur refuse la modification ou la suppression (lu de `sqlite_master`, jamais listé en dur). */
+function appendOnlyTables(session: WorkspaceSession): Set<string> {
+  const out = new Set<string>();
+  for (const t of session.db.all<{ tbl_name: string; sql: string }>("SELECT tbl_name, sql FROM sqlite_master WHERE type = 'trigger' AND sql IS NOT NULL")) {
+    if (/\bBEFORE\s+(UPDATE|DELETE)\b/i.test(t.sql)) out.add(t.tbl_name);
+  }
+  return out;
+}
+
+/** Index uniques d'une table (colonnes nommées seulement ; un index d'expression est laissé à la contrainte de la base). */
+function uniqueIndexes(session: WorkspaceSession, table: string): string[][] {
+  const out: string[][] = [];
+  for (const idx of session.db.all<{ name: string; unique: number; partial: number }>('SELECT name, "unique", partial FROM pragma_index_list(?)', table)) {
+    if (idx.unique !== 1) continue;
+    const cols = session.db.all<{ name: string | null }>('SELECT name FROM pragma_index_info(?) ORDER BY seqno', idx.name).map((c) => c.name);
+    if (cols.some((c) => c === null)) continue;
+    out.push(cols as string[]);
+  }
+  return out;
+}
+
+const q = (s: string): string => `"${s.replace(/"/g, '""')}"`;
+
+/** Plan de mise à jour : lecture seule. Les refus d'un fichier hostile sont des erreurs ; les autres gardes sont des obstacles. */
+export function planUpdate(input: PlanInput): Planned {
+  const { session, modules, header, body } = input;
+  const db = session.db;
+  const P = header.project.id;
+  const present = db.get<{ deleted_at: string | null }>('SELECT deleted_at FROM projects WHERE id = ?', P);
+  if (!present) throw new PosError('INTERNAL', 'Le projet à mettre à jour est absent.');
+  if (present.deleted_at) return blocker('in_trash');
+
+  // U3 : la ligne qui porte l'état commun (celle à laquelle le fichier répond si ce relais est de ce poste, sinon la plus récente).
+  const offer = offerOf(header);
+  const replies = offer?.kind === 'return' && offer.inReplyTo !== null && ownOfferIds(session).has(offer.inReplyTo) ? offer.inReplyTo : null;
+  const line = commonStateRelay(session, P, replies);
+  if (!line || line.state_rows_sha256 === null) return blocker('update_unknown');
+
+  // U4 : l'état d'ici, sur la forme collectée (la projection du don), est l'état commun.
+  const local = collectProject(db, modules, P);
+  const here = { head: local.head?.eventId ?? null, events: local.eventIds.length, rows: sha256(Buffer.from(canonicalRows(local.tables), 'utf8')) };
+  if (here.head !== line.state_head_event_id || here.events !== line.state_events || here.rows !== line.state_rows_sha256) return blocker('changed_here');
+
+  // U5 : le fichier est strictement plus récent.
+  const fileEvents = body.tables.find((t) => t.name === 'events');
+  if (!fileEvents) throw hostile();
+  const fileIds = fileEvents.rows.map((r) => String(r[fileEvents.columns.indexOf('id')]));
+  const relation = historyRelation(local.eventIds, fileIds);
+  if (relation === 'identical') return blocker('already_current');
+  if (relation === 'local-newer') return blocker('history_older');
+  if (relation === 'diverged') return blocker('history_diverged');
+
+  const schema: Schema = readSchema(db);
+  const { classes } = classifyTables(modules, schema);
+  const appendOnly = appendOnlyTables(session);
+  const localTables = new Map(local.tables.map((t) => [t.name, t]));
+  const counts: Record<string, UpdateCounts> = {};
+  const plans: TablePlan[] = [];
+  let newEvents: Value[][] = [];
+  let eventColumns: string[] = [];
+  let newDocumentVersions = 0;
+  const fileTables = new Map(body.tables.map((t) => [t.name, t]));
+
+  for (const name of orderByDependencies([...localTables.keys()], schema)) {
+    const lt = localTables.get(name)!;
+    const ft = fileTables.get(name);
+    if (!ft) throw hostile();
+    const info = schema.get(name)!;
+    const pk = primaryKeyOf(info);
+    const key = pk.length > 0 && pk.every((c) => lt.columns.includes(c)) ? pk : lt.columns.includes('id') ? ['id'] : [...lt.columns];
+    const keyIdx = key.map((c) => lt.columns.indexOf(c));
+    const toLocal = (row: readonly Value[]): Value[] => lt.columns.map((c) => row[ft.columns.indexOf(c)] as Value);
+    const keyOf = (row: readonly Value[]): Value[] => keyIdx.map((i) => row[i] as Value);
+    const ignored = ignoredColumns(modules, name);
+    const compared = lt.columns.map((c, i) => [c, i] as const).filter(([c]) => !ignored.has(c));
+    const localByKey = new Map(lt.rows.map((r) => [keyText(keyOf(r)), r] as const));
+    const fileRows = ft.rows.map(toLocal);
+    const fileByKey = new Map(fileRows.map((r) => [keyText(keyOf(r)), r] as const));
+    const plan: TablePlan = { name, columns: lt.columns, key, insert: [], modify: [], retire: [], parked: [] };
+    const append = appendOnly.has(name);
+
+    if (name === 'events') {
+      // U6 : chaque événement d'ici est dans le fichier, avec le même contenu (toutes colonnes).
+      for (const [k, r] of localByKey) {
+        const f = fileByKey.get(k);
+        if (!f || compared.some(([, i]) => f[i] !== r[i])) throw hostile();
+      }
+      eventColumns = lt.columns;
+      newEvents = fileRows.filter((r) => !localByKey.has(keyText(keyOf(r))));
+      if (newEvents.length > 0) counts.events = { inserted: newEvents.length, modified: 0, retired: 0 };
+      continue;
+    }
+
+    for (const r of fileRows) {
+      const mine = localByKey.get(keyText(keyOf(r)));
+      if (!mine) plan.insert.push(r);
+      else {
+        const differing = compared.filter(([, i]) => r[i] !== mine[i]);
+        if (differing.length === 0) continue;
+        if (append) throw hostile();
+        plan.modify.push({ key: keyOf(r), set: differing.map(([c, i]) => [c, r[i] as Value]) });
+      }
+    }
+    for (const [k, r] of localByKey) if (!fileByKey.has(k)) {
+      if (append) throw hostile();
+      plan.retire.push(keyOf(r));
+    }
+
+    // U8 : une ligne nouvelle ne prend la clé ni une valeur unique d'une ligne qui n'est pas de la projection de ce projet.
+    const written = [...plan.insert, ...plan.modify.map((m) => fileByKey.get(keyText(m.key))!)];
+    const selectKey = key.map(q).join(', ');
+    for (const r of plan.insert) {
+      const hit = db.get(`SELECT 1 AS x FROM ${q(name)} WHERE ${key.map((c) => `${q(c)} IS ?`).join(' AND ')} LIMIT 1`, ...keyOf(r));
+      if (hit) throw hostile();
+    }
+    for (const cols of uniqueIndexes(session, name)) {
+      if (cols.some((c) => !lt.columns.includes(c))) continue;
+      for (const r of written) {
+        const values = cols.map((c) => r[lt.columns.indexOf(c)] as Value);
+        if (values.some((v) => v === null)) continue;
+        for (const other of db.all<Record<string, Value>>(`SELECT ${selectKey} FROM ${q(name)} WHERE ${cols.map((c) => `${q(c)} = ?`).join(' AND ')}`, ...values)) {
+          if (!localByKey.has(keyText(key.map((c) => other[c] as Value)))) throw hostile();
+        }
+      }
+    }
+    // Permutation de valeurs uniques : une ligne modifiée dont une valeur unique est prise par une autre ligne du projet (table sans enfant) est retirée puis réinsérée.
+    const referenced = [...schema.values()].some((t) => t.name !== name && t.foreignKeys.some((fk) => fk.table === name));
+    if (plan.modify.length > 0 && !referenced) {
+      const uniques = uniqueIndexes(session, name).flat();
+      const moving = plan.modify.filter((m) => m.set.some(([c]) => uniques.includes(c)));
+      if (moving.length > 1) {
+        plan.parked = moving.map((m) => ({ key: m.key, row: fileByKey.get(keyText(m.key))! }));
+        plan.modify = plan.modify.filter((m) => !moving.includes(m));
+      }
+    }
+    if (name === 'document_versions') newDocumentVersions = plan.insert.length;
+    if (plan.insert.length + plan.modify.length + plan.retire.length + plan.parked.length > 0) {
+      counts[name] = { inserted: plan.insert.length, modified: plan.modify.length + plan.parked.length, retired: plan.retire.length };
+      plans.push(plan);
+    }
+  }
+  void classes;
+  void outgoingRefs;
+
+  // Synthèse « pendant votre absence » : les événements du fichier absents d'ici, par jour et par personne, sans texte saisi.
+  const col = (c: string): number => fileEvents.columns.indexOf(c);
+  const localIds = new Set(local.eventIds);
+  const events: AbsenceEvent[] = fileEvents.rows.map((r) => {
+    const e: AbsenceEvent = { id: String(r[col('id')]), at: String(r[col('at')]), actorName: String(r[col('actor_name')] ?? ''), actorId: String(r[col('actor_id')] ?? ''), entityKind: String(r[col('entity_kind')]), action: String(r[col('action')]) };
+    if (e.action === 'relay_taken_over' && typeof r[col('changes')] === 'string') {
+      try {
+        const changes: unknown = JSON.parse(r[col('changes')] as string);
+        const motive = Array.isArray(changes) ? changes.find((c) => c && typeof c === 'object' && c.field === 'motive') : undefined;
+        if (motive && typeof motive.after === 'string') e.motive = motive.after;
+      } catch {
+        /* texte illisible : aucun motif */
+      }
+    }
+    return e;
+  });
+  const absence = summarizeAbsence(events, localIds, line.closed_at ?? line.opened_at);
+  return { blockers: [], plan: { line, counts, tables: plans, eventColumns, newEvents, absence, newDocumentVersions } };
+}
+
+/* ------------------------------------------------------------------ Écriture (dans la transaction) ----------- */
+
+export interface WriteInput {
+  session: WorkspaceSession;
+  modules: readonly BackendModule[];
+  plan: UpdatePlan;
+  projectId: string;
+  /** Appelé dans la transaction après les événements du fichier : écrit la trace et rend le numéro de son dernier événement. */
+  trace: (ctx: { lastEventSeq: number }) => number;
+  authors: readonly { id: string; name: string }[];
+  afterTable?: ((name: string) => void) | undefined;
+}
+
+/** Applique le plan (déjà jugé dans cette transaction par `planUpdate`) : événements, trace, retraits, modifications, ajouts. */
+export function writeUpdate(input: WriteInput): { cleared: number } {
+  const { session, plan } = input;
+  const db = session.db;
+  const P = input.projectId;
+  const schema = readSchema(db);
+  const clearable = outgoingRefs(schema, classifyTables(input.modules, schema).classes).clearable;
+  let cleared = 0;
+  db.exec('PRAGMA defer_foreign_keys = ON');
+  const insert = (name: string, cols: readonly string[], row: readonly Value[]): number =>
+    db.run(`INSERT INTO ${q(name)} (${cols.map(q).join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`, ...row).lastInsertRowid;
+  let lastEventSeq = db.get<{ s: number | null }>('SELECT max(seq) AS s FROM events WHERE project_id = ?', P)?.s ?? 0;
+  for (const row of plan.newEvents) lastEventSeq = insert('events', plan.eventColumns, row);
+  input.afterTable?.('events');
+  const traceSeq = input.trace({ lastEventSeq });
+
+  const where = (key: readonly string[]): string => key.map((c) => `${q(c)} IS ?`).join(' AND ');
+  // Retraits d'abord (enfants avant parents), puis modifications, puis ajouts (parents avant enfants).
+  if (plan.counts.links && plan.counts.links.retired > 0 && db.get("SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = 'link_ends'") && db.get('SELECT 1 AS x FROM link_ends LIMIT 1')) throw fileError('changed_here');
+  for (const t of [...plan.tables].reverse()) {
+    for (const key of t.retire) db.run(`DELETE FROM ${q(t.name)} WHERE ${where(t.key)}`, ...key);
+    for (const p of t.parked) db.run(`DELETE FROM ${q(t.name)} WHERE ${where(t.key)}`, ...p.key);
+  }
+  for (const t of plan.tables) {
+    for (const m of t.modify) {
+      // Une colonne que la projection a modifiée (propre au poste, citation neutralisée) n'est jamais écrite sur une ligne d'ici.
+      const actual = db.get<Record<string, Value>>(`SELECT * FROM ${q(t.name)} WHERE ${where(t.key)}`, ...m.key);
+      if (!actual) throw new PosError('INTERNAL', 'Le projet n’a pas pu être mis à jour : rien n’a été modifié.');
+      const kept = m.set.filter(([c]) => !(t.name === 'proposals' && c === 'source_excerpt'));
+      if (kept.length === 0) continue;
+      db.run(`UPDATE ${q(t.name)} SET ${kept.map(([c]) => `${q(c)} = ?`).join(', ')} WHERE ${where(t.key)}`, ...kept.map(([, v]) => v), ...m.key);
+    }
+    input.afterTable?.(t.name);
+  }
+  const seqCol = (cols: readonly string[]): number => cols.indexOf('event_seq');
+  const written: string[] = [];
+  for (const t of plan.tables) {
+    const rows = [...t.insert, ...t.parked.map((p) => p.row)];
+    const tpl = t.name === 'document_details' ? t.columns.indexOf('template_id') : t.name === 'document_versions' ? t.columns.indexOf('template_version_id') : -1;
+    const tplTable = t.name === 'document_details' ? 'document_templates' : 'document_template_versions';
+    const idCol = t.columns.indexOf('id');
+    for (const row of rows) {
+      const values = [...row];
+      if (tpl >= 0 && typeof values[tpl] === 'string' && !db.get(`SELECT 1 AS x FROM ${q(tplTable)} WHERE id = ?`, values[tpl])) {
+        values[tpl] = null;
+        cleared += 1;
+      }
+      if (t.name === 'project_migrations' && seqCol(t.columns) >= 0) {
+        // Comme à l'application : la trace ne compte pas comme une modification (retour arrière de la méthode, UC-14).
+        const own = db.get<{ s: number | null }>('SELECT min(seq) AS s FROM events WHERE project_id = ? AND correlation_id = ?', P, values[idCol])?.s ?? 0;
+        values[seqCol(t.columns)] = own > 0 && own >= lastEventSeq ? traceSeq : own;
+      }
+      insert(t.name, t.columns, values);
+    }
+    written.push(t.name);
+    void clearable;
+  }
+  const now = session.now();
+  for (const a of input.authors) {
+    if (a.id === '') continue;
+    db.run('INSERT INTO actors (id, name, first_seen_at, last_seen_at) SELECT ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM actors WHERE id = ?)', a.id, a.name, now, now, a.id);
+  }
+  return { cleared };
+}
+
+/** Contrôles de fin de transaction (U10). */
+export function checkAfterUpdate(session: WorkspaceSession): void {
+  if (session.db.all('PRAGMA foreign_key_check').length > 0) throw new PosError('INTERNAL', 'Le projet mis à jour contient une référence rompue : rien n’a été modifié.');
+  requireDataIntegrity(session.db);
+}
+
+export { RELAY_TABLE };

@@ -27,6 +27,7 @@ import { fileError, type ReadFile } from './read';
 import { classifyTables, orderByDependencies, outgoingRefs, type OutgoingRef, type TableClass } from './select';
 import { readSchema, type Schema } from './schema-info';
 import { relayInspection } from './relay';
+import { planUpdate, type UpdatePlan } from './update';
 import { probe } from './service';
 import { join } from 'node:path';
 
@@ -37,12 +38,16 @@ export interface VerifyInput {
   profile: Actor;
   path: string;
   read: ReadFile;
+  /** F3 : un projet déjà présent est jugé pour une mise à jour (gardes U1 à U13 de `update.ts`) au lieu de l'obstacle `already_present`. */
+  forUpdate?: boolean;
 }
 
 export interface Verified {
   inspection: ProjectFileInspection;
   header: ProjectFileHeader;
   body: ProjectFileBody;
+  /** Plan de mise à jour (lecture seule) ; `null` : création, ou une garde de mise à jour est un obstacle. */
+  plan: UpdatePlan | null;
 }
 
 const hostile = (): PosError => fileError('hostile');
@@ -265,7 +270,7 @@ function existingIn(session: WorkspaceSession, table: string, column: string, va
 }
 
 /** Colonnes à valeur unique d'une table du receveur (clé primaire simple, index unique d'une seule colonne). */
-function uniqueColumns(session: WorkspaceSession, table: string): string[] {
+export function uniqueColumns(session: WorkspaceSession, table: string): string[] {
   const cols = new Set<string>();
   const pk = session.db.all<{ name: string; pk: number }>('SELECT name, pk FROM pragma_table_info(?)', table).filter((c) => c.pk > 0);
   if (pk.length === 1) cols.add(pk[0]!.name);
@@ -350,6 +355,7 @@ async function verifyUnguarded(input: VerifyInput): Promise<Verified> {
   const eventTable = body.tables.find((t) => t.name === 'events')!;
   const fileEvents = eventTable.rows.map((r) => String(r[eventTable.columns.indexOf('id')]));
   let relation: ProjectFileInspection['relation'] = 'absent';
+  let plan: UpdatePlan | null = null;
   if (present) {
     const kinds = new Set(stationDataOf(modules).eventKinds);
     const local = session.db
@@ -357,7 +363,16 @@ async function verifyUnguarded(input: VerifyInput): Promise<Verified> {
       .filter((e) => !isStationHistory(e, kinds))
       .map((e) => e.id);
     relation = historyRelation(local, fileEvents);
-    blockers.push({ reason: 'already_present', message: PROJECT_FILE_PHRASES.already_present });
+    if (!input.forUpdate) blockers.push({ reason: 'already_present', message: PROJECT_FILE_PHRASES.already_present });
+    else {
+      const planned = planUpdate({ session, modules, header, body });
+      plan = planned.plan;
+      blockers.push(...planned.blockers);
+      // Un projet présent que ce poste n'a jamais donné ni rendu ne se met pas à jour : il reste aussi « déjà présent » (F1A, F2).
+      if (planned.blockers.some((b) => b.reason === 'update_unknown')) blockers.push({ reason: 'already_present', message: PROJECT_FILE_PHRASES.already_present });
+      const foreign = [...found.uuids].filter((u) => !found.owned.has(u));
+      for (const table of ['items', 'projects']) if (existingIn(session, table, 'id', foreign).length > 0) throw hostile();
+    }
   } else {
     // Collisions : une clé du fichier déjà prise chez le receveur autrement que par ce projet (jamais l'écraser ni le toucher).
     for (const table of body.tables) {
@@ -377,7 +392,7 @@ async function verifyUnguarded(input: VerifyInput): Promise<Verified> {
   const method = methodBlocker(session, definition, checksum);
   if (method.blocker) blockers.push(method.blocker);
   const documentsFolder = documentsFolderOf(session.db);
-  const documentVersions = body.tables.find((t) => t.name === 'document_versions')?.rows.length ?? 0;
+  const documentVersions = present && input.forUpdate ? (plan?.newDocumentVersions ?? 0) : (body.tables.find((t) => t.name === 'document_versions')?.rows.length ?? 0);
   if (documentVersions > 0 && documentsFolder === null) blockers.push({ reason: 'documents_folder_required', message: PROJECT_FILE_PHRASES.documents_folder_required });
 
   // État des fichiers chez le receveur (existence et taille seulement).
@@ -414,8 +429,10 @@ async function verifyUnguarded(input: VerifyInput): Promise<Verified> {
   // Horloge d'un autre poste : un fichier daté de plus de 5 minutes dans le futur d'ici est signalé (jamais refusé : le refus est `clock_ahead`).
   const skew = Date.parse(header.createdAt) - now;
   if (Number.isFinite(skew) && skew > 5 * 60_000) warnings.push('Ce fichier est daté d’un moment qui n’est pas encore arrivé sur ce poste : vérifiez la date et l’heure des deux postes.');
-  const { offerRaw: _offer, ...relay } = relayInspection(session, header, input.profile);
+  const { offerRaw: _offer, ...relayBase } = relayInspection(session, header, input.profile);
   void _offer;
+  const updating = present && input.forUpdate === true;
+  const relay = { ...relayBase, mode: updating ? ('update' as const) : ('create' as const), update: plan ? { counts: plan.counts, absence: plan.absence } : null };
   const p = header.project;
   const inspection: ProjectFileInspection = {
     path: input.path,
@@ -443,7 +460,7 @@ async function verifyUnguarded(input: VerifyInput): Promise<Verified> {
     relay,
   };
   void PROJECT_FILE_LIMITS;
-  return { inspection, header, body };
+  return { inspection, header, body, plan };
 }
 
 /**

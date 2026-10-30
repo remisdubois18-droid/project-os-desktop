@@ -32,7 +32,7 @@ export const projectfileModule: BackendModule = {
       if (isTeamSpace(session)) throw refusal('UNSUPPORTED', 'team_space', PROJECT_FILE_PHRASES.team_space);
       const path = resolve(p.filePath);
       const read = await readProjectFile(path);
-      return inspectionForDisplay((await verifyProjectFile({ session, modules: ctx.app.modules, profile: ctx.app.profile(), path, read })).inspection);
+      return inspectionForDisplay((await verifyProjectFile({ session, modules: ctx.app.modules, profile: ctx.app.profile(), path, read, forUpdate: true })).inspection);
     },
     'projectfile.list': async () => {
       const session = ctx.requireSession();

@@ -206,7 +206,7 @@ describe('F3 — créer le projet chez Marie', () => {
     kit.marie.app.requireSession().db.run('DELETE FROM project_relays');
     const g2 = await call(kit.paul.app, 'projectfile.deposit', { projectId: kit.seed.projectId, plain: true });
     const state = kit.state(kit.marie);
-    await expect(inspectThenTake(pathOf(g2), 'je reprends le projet')).rejects.toMatchObject({ details: { reason: 'already_present' } });
+    await expect(inspectThenTake(pathOf(g2), 'je reprends le projet')).rejects.toMatchObject({ details: { reason: 'update_unknown' } });
     const row = (await call(kit.marie.app, 'projects.get', { id: kit.seed.projectId })).project;
     await call(kit.marie.app, 'projects.delete', { id: kit.seed.projectId, rev: row.rev });
     await expect(inspectThenTake(pathOf(g2), 'je reprends le projet')).rejects.toMatchObject({ details: { reason: 'in_trash' } });
