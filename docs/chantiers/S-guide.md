@@ -103,6 +103,12 @@
 
 2026-10-29 — **Annonce d'ORCH (P-6) : passage accordé à K-LIBRE-COLONNES** (D-63, D3 intégrée) pour les fichiers de cette zone listés dans « Fichiers attribués » de `docs/chantiers/K-LIBRE-COLONNES.md` : `docs/guide/03-methodes-studio.md` et `docs/guide/04-projets-vues.md` (sections de K-LIBRE seulement). Passage limité à ce que la fiche K-LIBRE écrit (« uniquement … ») ; aucune session ne tourne pour S-guide.
 
+2026-10-30 — **Annonce d'ORCH (P-6) : passages accordés à TL1-TABLEAU-LIBRE-DATES** (D-63) pour les fichiers de cette zone listés dans « Fichiers attribués » de `docs/chantiers/TL1-TABLEAU-LIBRE-DATES.md`, « uniquement » ce que cette fiche écrit ; aucune session ne tourne pour S-guide.
+
+2026-10-30 — **Annonce d'ORCH (P-6) : passages accordés à F3-RELAIS-PROJET** (D-63) pour les fichiers de cette zone listés dans « Fichiers attribués » de `docs/chantiers/F3-RELAIS-PROJET.md`, « uniquement » ce que cette fiche écrit ; aucune session ne tourne pour S-guide.
+
+2026-10-30 — **Annonce d'ORCH (P-6) : passages accordés à A5B-RESTAURER-FICHE** (D-63) pour les fichiers de cette zone listés dans « Fichiers attribués » de `docs/chantiers/A5B-RESTAURER-FICHE.md`, « uniquement » ce que cette fiche écrit ; aucune session ne tourne pour S-guide.
+
 ## Compte rendu (première version, 2026-09-30)
 
 - **UC couverts** (documentation seulement, aucun code) : UC-01 à UC-42, chacun avec l'état de `STATUS.md` au commit

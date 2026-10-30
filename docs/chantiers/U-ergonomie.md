@@ -962,6 +962,12 @@ Format du protocole `docs/coordination/README.md`. Attendues dès U0 :
 
 2026-10-29 — **Annonce d'ORCH (P-6) : passages accordés à A5-CORBEILLE-SUITE** (D-63) pour `ProjectsPage.tsx`, `ProjectPage.tsx`, `ProjectSheet.tsx`, `ItemEditor.tsx`, `components/restore-item.tsx` (suppression d'un projet et bouton « Restaurer » dans la fiche d'un élément supprimé), « uniquement » ce que la fiche A5 écrit ; aucune session ne tourne pour U.
 
+2026-10-30 — **Annonce d'ORCH (P-6) : passages accordés à TL1-TABLEAU-LIBRE-DATES** (D-63) pour les fichiers de cette zone listés dans « Fichiers attribués » de `docs/chantiers/TL1-TABLEAU-LIBRE-DATES.md`, « uniquement » ce que cette fiche écrit ; aucune session ne tourne pour U-ergonomie.
+
+2026-10-30 — **Annonce d'ORCH (P-6) : passages accordés à F3-RELAIS-PROJET** (D-63) pour les fichiers de cette zone listés dans « Fichiers attribués » de `docs/chantiers/F3-RELAIS-PROJET.md`, « uniquement » ce que cette fiche écrit ; aucune session ne tourne pour U-ergonomie.
+
+2026-10-30 — **Annonce d'ORCH (P-6) : passages accordés à A5B-RESTAURER-FICHE** (D-63) pour les fichiers de cette zone listés dans « Fichiers attribués » de `docs/chantiers/A5B-RESTAURER-FICHE.md`, « uniquement » ce que cette fiche écrit ; aucune session ne tourne pour U-ergonomie.
+
 ## Compte rendu
 
 (à compléter par le chantier)
