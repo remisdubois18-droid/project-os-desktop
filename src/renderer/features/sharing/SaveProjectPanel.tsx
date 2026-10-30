@@ -8,7 +8,8 @@ import type { NameStatus } from '../../../core/contracts/api/core';
 import type { ProjectFileDeposited } from '../../../core/contracts/api/projectfile';
 import type { ProjectSummary } from '../../../core/contracts/entities';
 import { call, toApiError } from '../../api/client';
-import { Button, FormField, Spinner } from '../../components/ui';
+import { Button, Spinner } from '../../components/ui';
+import { ProjectPicker } from './ProjectPicker';
 import { FOCUS_IDS, PLAIN_MORE, PLAIN_WARNING, depositResultView, focusTarget, refusalMessage } from './sharing-messages';
 import { focusId } from './use-sharing';
 
@@ -56,19 +57,9 @@ export function SaveProjectPanel({
   return (
     <section aria-labelledby="sharing-save-title" className="sharing-block">
       <h2 id="sharing-save-title">Enregistrer un projet dans le dossier partagé</h2>
-      <p className="muted">Le fichier est rangé dans le dossier partagé : une autre personne pourra l’ouvrir depuis son poste. Les documents restent dans le dossier partagé, ils ne sont pas copiés.</p>
+      <p className="muted">Le fichier est rangé dans le dossier partagé : une autre personne pourra l’ouvrir depuis son poste. Les documents restent dans le dossier partagé, ils ne sont pas copiés. Pour passer un projet à une personne avec une date de retour, utilisez « Donner un projet », plus bas.</p>
       {!folderSet && <p className="banner banner-warning">Aucun dossier partagé n’est choisi sur ce poste : choisissez-le d’abord, ci-dessus.</p>}
-      <FormField label="Projet à enregistrer" htmlFor={fieldId}>
-        <select id={fieldId} value={projectId} onChange={(e) => setProjectId(e.target.value)} disabled={busy || !folderSet}>
-          <option value="">Choisir un projet…</option>
-          {(projects ?? []).map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-              {p.code ? ` (${p.code})` : ''}
-            </option>
-          ))}
-        </select>
-      </FormField>
+      <ProjectPicker id={fieldId} label="Projet à enregistrer" projects={projects} value={projectId} onChange={setProjectId} disabled={busy || !folderSet} />
       <p className="sharing-plain" role="note">
         <strong>{PLAIN_WARNING}</strong> {PLAIN_MORE}
       </p>
