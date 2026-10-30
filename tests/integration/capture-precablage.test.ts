@@ -87,7 +87,7 @@ describe('P3-1 : capture des opérations', () => {
     expect(r.txs).toHaveLength(1);
     const tx = r.txs[0]!;
     expect(tx).toMatchObject({ method: 'projects.create', uncaptured: null, replayed: false, txIndex: 0, createdIds: [project.id] });
-    expect(tx.params).toEqual({ name: 'Refonte', methodKey: 'exemple.simple_pilotage' });
+    expect(tx.params).toEqual({ name: 'Refonte', methodKey: 'exemple.simple_pilotage', methodVersion: '1.0.0' });
     expect(tx.operationId).toMatch(/^[0-9a-f]{8}-/);
     expect(tx.actor.name).toBe('Profil a');
     expect(r.ends).toEqual([expect.objectContaining({ operationId: tx.operationId, method: 'projects.create', ok: true, transactions: 1, createdIds: [project.id] })]);
