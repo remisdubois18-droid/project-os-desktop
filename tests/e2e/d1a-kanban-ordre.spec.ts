@@ -355,7 +355,7 @@ async function refusWorld(s: Sandbox) {
   return { ...w, projectId, create, put, fill, history };
 }
 
-test('plus de refus, de dérogation ni de commentaire obligatoire au glisser : la carte est rangée à la position du dépôt, son étape et son historique ne changent pas (K-LIBRE, D-66)', async () => {
+test('plus de refus, d’exception justifiée ni de commentaire obligatoire au glisser : la carte est rangée à la position du dépôt, son étape et son historique ne changent pas (K-LIBRE, D-66)', async () => {
   const s = sandbox();
   const w = await refusWorld(s);
   const { page } = w;
@@ -374,7 +374,7 @@ test('plus de refus, de dérogation ni de commentaire obligatoire au glisser : l
   expect(await column(page, 'a_faire')).toEqual([]);
   await expect(page.getByRole('alert')).toHaveCount(0);
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Déroger…' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Exception justifiée…' })).toHaveCount(0);
   await shot(page, 'd1a-refus-non-prevu');
 
   // 2. Rien n'a bougé du côté de la méthode : même étape, même révision, aucune ligne de passage de plus.

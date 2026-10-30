@@ -170,7 +170,7 @@ export function describeItemEvent(ev: HistoryEvent, type: ObjectTypeDef | undefi
     case 'transitioned': {
       const c = ev.changes[0];
       const data = ev.data as { comment?: string; derogation?: { reason: string } } | null;
-      if (data?.derogation) return `Statut : ${value('state', c?.before)} → ${value('state', c?.after)} — dérogation : « ${data.derogation.reason} »`;
+      if (data?.derogation) return `Statut : ${value('state', c?.before)} → ${value('state', c?.after)} — exception justifiée : « ${data.derogation.reason} »`;
       return `Statut : ${value('state', c?.before)} → ${value('state', c?.after)}${data?.comment ? ` — « ${data.comment} »` : ''}`;
     }
     case 'updated':
@@ -237,7 +237,7 @@ export function describeProjectEvent(ev: HistoryEvent, method: MethodVersionReco
       detail:
         `${findState(wf, String(c?.before))?.label ?? c?.before} → ${findState(wf, String(c?.after))?.label ?? c?.after}` +
         (data.derogation
-          ? ` — DÉROGATION : « ${data.derogation.reason} »${data.derogation.unmetConditions?.length ? ` (conditions non remplies : ${data.derogation.unmetConditions.join(' ; ')})` : ''}`
+          ? ` — EXCEPTION JUSTIFIÉE : « ${data.derogation.reason} »${data.derogation.unmetConditions?.length ? ` (conditions non remplies : ${data.derogation.unmetConditions.join(' ; ')})` : ''}`
           : data.comment
             ? ` — « ${data.comment} »`
             : ''),

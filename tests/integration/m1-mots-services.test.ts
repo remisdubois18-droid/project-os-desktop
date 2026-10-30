@@ -131,3 +131,38 @@ describe('proposals.create / accept : messages', () => {
     expect((await app.call('items.get', { id: action.id })).title).toBe('Changé ailleurs');
   });
 });
+
+describe('phases : exception justifiée à la place de « dérogation » (étape 5)', () => {
+  const MOT = /dérogation|déroger/i;
+  it('refus d’une validation, motif, prérequis remplis : textes exacts, codes inchangés', async () => {
+    const p = await app.call('projects.create', { name: 'Phasé', methodKey: 'builtin.phases' });
+    const rev = async () => (await app.call('projects.get', { id: p.id })).project.rev;
+    await app.call('items.create', { projectId: p.id, typeKey: 'action', title: SECRET, phase: 'realisation' });
+    const actuel = await rev();
+    const sans = await refusSansMot(app.call('phases.decide', { projectId: p.id, rev: actuel, phaseKey: 'cadrage', kind: 'approved' }), MOT);
+    expect(sans).toMatchObject({ code: 'VALIDATION', message: 'Des prérequis ne sont pas remplis : complétez-les ou décidez un passage par exception justifiée.' });
+    const sansMotif = await refusSansMot(app.call('phases.decide', { projectId: p.id, rev: actuel, phaseKey: 'cadrage', kind: 'derogation' }), MOT);
+    expect(sansMotif).toMatchObject({ code: 'VALIDATION', message: 'Le motif de l’exception justifiée est obligatoire.' });
+    // Résumé stocké de l'événement : seul le mot change (« passage par exception justifiée »), aucune donnée de plus.
+    const o = await app.call('phases.decide', { projectId: p.id, rev: actuel, phaseKey: 'cadrage', kind: 'derogation', comment: 'Calendrier imposé' });
+    expect(o.current).toBe('realisation');
+    const [ev] = await app.call('history.list', { projectId: p.id, limit: 1 });
+    expect(ev!.data).toMatchObject({ kind: 'derogation' });
+    const resume = String((ev!.data as { summary: string }).summary);
+    expect(resume).toMatch(/^Jalon « .+ » : passage par exception justifiée — « Calendrier imposé »$/);
+    expect(resume).not.toMatch(MOT);
+    expect(resume).not.toContain(SECRET);
+  });
+});
+
+async function refusSansMot(p: Promise<unknown>, mot: RegExp) {
+  try {
+    await p;
+  } catch (e) {
+    const err = e as { code: string; message: string };
+    expect(err.message).not.toMatch(mot);
+    expect(err.message).not.toContain(SECRET);
+    return err;
+  }
+  throw new Error('Un refus était attendu.');
+}

@@ -85,7 +85,7 @@ test('prérequis de jalon écrits au Studio, simulés, publiés puis appliqués 
   await expect(page.locator('.check-ko').first()).toContainText('Au moins une action du cadrage est terminée.');
   await page.getByRole('button', { name: 'Décider le jalon…' }).click();
   await expect(dialog.getByRole('radio', { name: 'Validé', exact: true })).toHaveCount(0);
-  await expect(dialog.getByRole('radio', { name: 'Passage par dérogation' })).toBeVisible();
+  await expect(dialog.getByRole('radio', { name: 'Passage par exception justifiée' })).toBeVisible();
   await dialog.getByRole('radio', { name: 'Refusé' }).check();
   await dialog.getByLabel('Motif du refus').fill('Note de cadrage à terminer');
   await dialog.getByRole('button', { name: 'Enregistrer la décision' }).click();

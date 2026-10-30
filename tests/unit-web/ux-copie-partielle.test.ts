@@ -219,7 +219,7 @@ describe('copie partielle : bandeau et fiches', () => {
     expect(h).toContain('Récupérer auprès du point');
     expect(h).not.toContain('<form');
     expect(h).not.toContain('<input');
-    expect(h).not.toContain('Déroger');
+    expect(h).not.toContain('Exception justifiée');
     expect(h).not.toContain('Enregistrer');
   });
 

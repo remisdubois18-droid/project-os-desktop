@@ -190,7 +190,7 @@ test('copie partielle : bandeau permanent, onglets réduits, aucune écriture, c
     await expect(fiche.locator('form')).toHaveCount(0);
     await expect(fiche.locator('input, textarea, select')).toHaveCount(0);
     await expect(fiche.getByRole('button', { name: 'Supprimer' })).toHaveCount(0);
-    await expect(fiche.getByRole('button', { name: 'Déroger' })).toHaveCount(0);
+    await expect(fiche.getByRole('button', { name: 'Exception justifiée' })).toHaveCount(0);
     await expect(fiche).toContainText('Historique disponible sur ce poste');
     await fiche.locator('.modal-footer').getByRole('button', { name: 'Fermer' }).click();
     await expect(fiche).toBeHidden();
