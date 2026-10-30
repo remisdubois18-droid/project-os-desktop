@@ -28,7 +28,9 @@ test('comptes limités : entrées de menu absentes sans le droit, gestes complet
   await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Aide', exact: true }).click();
 
   const alpha = await api<{ id: string }>(page, 'projects.create', { name: 'Alpha', methodKey: 'builtin.simple', methodVersion: '1.3.0', fields: {} });
-  for (const t of ['Une', 'Deux']) await api(page, 'items.create', { projectId: alpha.id, typeKey: 'action', title: t });
+  const cards: { id: string }[] = [];
+  for (const t of ['Une', 'Deux']) cards.push(await api<{ id: string }>(page, 'items.create', { projectId: alpha.id, typeKey: 'action', title: t }));
+  await api(page, 'comment.add', { itemId: cards[0]!.id, text: 'Mot lisible' });
   const owner = await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true });
   const accounts: Record<string, string> = {};
   const roles: Record<string, unknown[]> = {
@@ -66,6 +68,12 @@ test('comptes limités : entrées de menu absentes sans le droit, gestes complet
   await expect(page.getByTestId('kanban-col-menu')).toHaveCount(0);
   await expect(page.getByTestId('kanban-col-title')).toHaveCount(0);
   expect(await headers(page)).toEqual(['À faire', 'En cours', 'Bloquée', 'Terminée', 'Annulée']);
+
+  // Lise ouvre l'historique du projet : son compte ne le lit pas, l'écran le dit et n'appelle rien (aucun refus au Journal).
+  await boardMenuButton(page).click();
+  await page.getByRole('menuitem', { name: 'Historique du projet' }).click();
+  await expect(page.getByTestId('history-unreadable')).toHaveText('Votre compte ne lit pas l’historique de ce projet.');
+  await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
 
   // Dana : crée sans pouvoir réordonner — « Ajouter une carte en haut » absent ; renommer présent, geste complet.
   await openBoard('Dana');

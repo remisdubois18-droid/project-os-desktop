@@ -54,6 +54,60 @@ const methodLocalKey = z.string().min(1).max(200);
 export const METHOD_DEPRECATION_REASON_MAX = 1000;
 
 /**
+ * Genres d'événement d'historique (`entity_kind`) que le code écrit, relevés le 2026-10-30 : le filtre `kinds` de `history.list`
+ * n'accepte que ceux-là. `tests/integration/tl2-historique-api.test.ts` relit le code et échoue si un genre écrit manque ici.
+ */
+export const HISTORY_KINDS = [
+  'access_account',
+  'access_assignment',
+  'access_denial',
+  'access_invitation',
+  'access_recovery',
+  'access_role',
+  'board',
+  'card_file',
+  'checklist',
+  'comment',
+  'communication',
+  'connector',
+  'connector_sync',
+  'document',
+  'document_template',
+  'element_pack',
+  'extension',
+  'finance_capacity',
+  'import',
+  'item',
+  'label',
+  'link',
+  'mail_account',
+  'meeting',
+  'method',
+  'portfolio_capacity',
+  'profile',
+  'project',
+  'project_file',
+  'project_file_out',
+  'project_relay',
+  'project_relay_out',
+  'proposal',
+  'provider',
+  'provider_run',
+  'recording',
+  'recording_capture',
+  'recording_consent',
+  'recording_retention',
+  'recording_share',
+  'recording_share_authorization',
+  'recording_share_gap',
+  'recording_share_grant',
+  'recording_transcript',
+  'sync_point',
+  'ui_template',
+  'workspace',
+] as const;
+
+/**
  * Instantané d'une référence de base **tel que l'auteur l'a vu** (`baselines.apply`, S3 de `COLLAB_CONFLITS`) : formes de
  * `BaselineItem`, `BaselineMilestone` et `BaselineBudgetSnapshot` (`entities.ts`), sans clé supplémentaire. Chaque clé
  * est exigée : une capture écrit toujours les quatre parties (une référence plus ancienne, sans jalons ni budget, n'est
@@ -402,6 +456,17 @@ export const coreParams = {
 
   'history.list': z
     .strictObject({
+      /**
+       * TL2 (lecture seule) : ne garder que ces genres d'événement (`entity_kind`), filtrés **dans la requête, avant la borne** `limit`.
+       * 1 à 16 genres, sans doublon, pris dans `HISTORY_KINDS` (les genres écrits par le code) ; toute autre entrée est refusée en
+       * entier. Absent : comportement inchangé. La forme du résultat ne change pas.
+       */
+      kinds: z
+        .array(z.enum(HISTORY_KINDS))
+        .min(1)
+        .max(16)
+        .refine((k) => new Set(k).size === k.length, 'Un genre d’événement ne se répète pas.')
+        .optional(),
       projectId: idSchema.optional(),
       entityId: idSchema.optional(),
       limit: z.number().int().min(1).max(1000).optional(),

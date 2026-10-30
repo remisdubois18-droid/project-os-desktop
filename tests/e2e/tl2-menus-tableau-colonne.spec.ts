@@ -358,3 +358,55 @@ test('menu du tableau : étiquettes sans carte, historique du projet, clôturer 
   await expect(page.getByTestId('kanban-col-menu')).toHaveCount(5);
   await app.close();
 });
+
+/* --------------------------------------------------------------------------------------------- Étape 5 : historique du projet */
+
+test('historique du projet : « Commentaires uniquement » (filtré avant la borne) et « Afficher plus », souris et clavier, annonces, focus', async () => {
+  test.setTimeout(300_000);
+  const s = sandbox();
+  const { app, page, projectId } = await setupBoard(s, 'Projet historique', 1);
+  const card = (await api<{ id: string; rev: number }[]>(page, 'items.list', { projectId }))[0]!;
+  // Trois commentaires très anciens, puis plus de 300 événements d'une autre nature : sans filtre serveur, ils sortiraient de la page.
+  for (const t of ['Premier mot', 'Deuxième mot', 'Troisième mot']) await api(page, 'comment.add', { itemId: card.id, text: t });
+  let rev = card.rev;
+  for (let i = 0; i < 310; i++) rev = (await api<{ rev: number }>(page, 'items.update', { id: card.id, rev, title: `Titre ${i}` })).rev;
+  await page.getByRole('tab', { name: 'Historique' }).click();
+  const rows = page.locator('.project-history tbody tr');
+  const only = page.getByLabel('Commentaires uniquement');
+  const derog = page.getByLabel('Exceptions justifiées uniquement');
+  const more = page.getByRole('button', { name: 'Afficher plus' });
+  const live = page.getByTestId('history-live');
+  await expect(rows).toHaveCount(300);
+  await expect(more).toBeVisible();
+  expect(await page.locator('.project-history').getByText('Actualiser').count()).toBe(0);
+
+  // « Afficher plus » (clic, puis attente de l'état) : la page plus ancienne s'ajoute, le focus reste sur le bouton tant qu'il existe.
+  await more.click();
+  await expect(live).toContainText('événements ajoutés');
+  await expect.poll(() => rows.count()).toBeGreaterThan(300);
+  const total = await rows.count();
+  if (await more.count()) await expect(more).toBeFocused();
+  else await expect(page.locator('.project-history')).toContainText('Aucun événement plus ancien.');
+
+  // « Commentaires uniquement » : filtré dans la requête, les trois commentaires plus anciens que 300 événements sont trouvés.
+  await only.click();
+  await expect(only).toBeChecked();
+  await expect(rows).toHaveCount(3);
+  await expect(live).toContainText('3 événements affichés');
+  await expect(more).toHaveCount(0);
+  // Cocher l'autre filtre décoche celui-ci (une exception justifiée n'est jamais un commentaire).
+  await derog.click();
+  await expect(derog).toBeChecked();
+  await expect(only).not.toBeChecked();
+  await derog.click();
+  await expect(derog).not.toBeChecked();
+  // Au clavier : la case se coche à l'espace, et revient à la liste complète.
+  await tabUntilFocused(page, only);
+  await page.keyboard.press('Space');
+  await expect(rows).toHaveCount(3);
+  await page.keyboard.press('Space');
+  await expect(only).not.toBeChecked();
+  await expect.poll(() => rows.count()).toBeGreaterThanOrEqual(300);
+  expect(total).toBeGreaterThan(300);
+  await app.close();
+});
