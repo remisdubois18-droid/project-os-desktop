@@ -10,7 +10,13 @@ Cas d’usage : UC-37. [Retour au sommaire](README.md)
 ## L’historique d’un projet
 
 Onglet **Historique** du projet : chaque création, modification, changement d’état, décision de jalon, exception justifiée,
-import ou synchronisation, avec son auteur et sa date. Un filtre isole les exceptions justifiées.
+import ou synchronisation, avec son auteur et sa date. Un filtre isole les exceptions justifiées ; une case voisine,
+**Commentaires uniquement**, n’affiche que les commentaires (cocher l’une décoche l’autre). Le bouton **Afficher plus** lit les
+événements plus anciens quand la liste est pleine ; il annonce combien d’événements ont été ajoutés. **Pour un compte qui ne lit
+pas tout le projet** (et en copie partielle), le filtre ne porte que sur les événements déjà affichés, sans lire plus loin, et
+l’écran ne dit jamais qu’il n’y a rien de plus ancien ; le filtre « Exceptions justifiées uniquement » ne cherche pas non plus
+plus loin que ce qui est affiché. Un compte à qui la lecture de l’historique est refusée voit une phrase qui le dit et rien n’est
+demandé au noyau. Depuis le tableau, l’entrée **Historique du projet** du Menu du tableau ouvre cet onglet.
 
 ## Le journal de l’espace
 
