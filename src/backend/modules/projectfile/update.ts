@@ -20,7 +20,7 @@ import { sha256 } from '../../util/hash';
 import type { BackendModule } from '../types';
 import { fileError } from './read';
 import { RELAY_TABLE, commonStateRelay, offerOf, ownOfferIds, type RelayRow } from './relay';
-import { collectProject, classifyTables, orderByDependencies, outgoingRefs, type Value } from './select';
+import { collectProject, orderByDependencies, type Value } from './select';
 import { primaryKeyOf, readSchema, type Schema } from './schema-info';
 
 export interface UpdateCounts {
@@ -47,7 +47,7 @@ export interface UpdatePlan {
   eventColumns: string[];
   newEvents: Value[][];
   absence: AbsenceSummary;
-  /** Version de méthode : la ligne du projet change de version (migration de méthode faite de l'autre côté). */
+  /** Nombre de versions de documents que le fichier ajoute (le Dossier des documents doit être réglé, U11). */
   newDocumentVersions: number;
 }
 
@@ -127,7 +127,6 @@ export function planUpdate(input: PlanInput): Planned {
   if (relation === 'diverged') return blocker('history_diverged');
 
   const schema: Schema = readSchema(db);
-  const { classes } = classifyTables(modules, schema);
   const appendOnly = appendOnlyTables(session);
   const localTables = new Map(local.tables.map((t) => [t.name, t]));
   const counts: Record<string, UpdateCounts> = {};
@@ -215,8 +214,6 @@ export function planUpdate(input: PlanInput): Planned {
       plans.push(plan);
     }
   }
-  void classes;
-  void outgoingRefs;
 
   // Synthèse « pendant votre absence » : les événements du fichier absents d'ici, par jour et par personne, sans texte saisi.
   const col = (c: string): number => fileEvents.columns.indexOf(c);
@@ -256,8 +253,6 @@ export function writeUpdate(input: WriteInput): { cleared: number } {
   const { session, plan } = input;
   const db = session.db;
   const P = input.projectId;
-  const schema = readSchema(db);
-  const clearable = outgoingRefs(schema, classifyTables(input.modules, schema).classes).clearable;
   let cleared = 0;
   db.exec('PRAGMA defer_foreign_keys = ON');
   const insert = (name: string, cols: readonly string[], row: readonly Value[]): number =>
@@ -277,8 +272,7 @@ export function writeUpdate(input: WriteInput): { cleared: number } {
   for (const t of plan.tables) {
     for (const m of t.modify) {
       // Une colonne que la projection a modifiée (propre au poste, citation neutralisée) n'est jamais écrite sur une ligne d'ici.
-      const actual = db.get<Record<string, Value>>(`SELECT * FROM ${q(t.name)} WHERE ${where(t.key)}`, ...m.key);
-      if (!actual) throw new PosError('INTERNAL', 'Le projet n’a pas pu être mis à jour : rien n’a été modifié.');
+      if (!db.get(`SELECT 1 AS x FROM ${q(t.name)} WHERE ${where(t.key)}`, ...m.key)) throw new PosError('INTERNAL', 'Le projet n’a pas pu être mis à jour : rien n’a été modifié.');
       const kept = m.set.filter(([c]) => !(t.name === 'proposals' && c === 'source_excerpt'));
       if (kept.length === 0) continue;
       db.run(`UPDATE ${q(t.name)} SET ${kept.map(([c]) => `${q(c)} = ?`).join(', ')} WHERE ${where(t.key)}`, ...kept.map(([, v]) => v), ...m.key);
@@ -286,7 +280,6 @@ export function writeUpdate(input: WriteInput): { cleared: number } {
     input.afterTable?.(t.name);
   }
   const seqCol = (cols: readonly string[]): number => cols.indexOf('event_seq');
-  const written: string[] = [];
   for (const t of plan.tables) {
     const rows = [...t.insert, ...t.parked.map((p) => p.row)];
     const tpl = t.name === 'document_details' ? t.columns.indexOf('template_id') : t.name === 'document_versions' ? t.columns.indexOf('template_version_id') : -1;
@@ -305,8 +298,6 @@ export function writeUpdate(input: WriteInput): { cleared: number } {
       }
       insert(t.name, t.columns, values);
     }
-    written.push(t.name);
-    void clearable;
   }
   const now = session.now();
   for (const a of input.authors) {
