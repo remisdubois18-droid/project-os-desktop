@@ -315,7 +315,10 @@ describe('F2 — balayages statiques du module', () => {
   it('aucun appel du module à l’API en dehors des méthodes prévues', () => {
     const all = Object.values(SOURCES).join('\n');
     const methods = [...all.matchAll(/call\('([a-zA-Z.]+)'/g)].map((m) => m[1]!);
-    expect([...new Set(methods)].sort()).toEqual(['access.status', 'documents.getFolder', 'profile.confirmName', 'profile.nameStatus', 'profile.update', 'projectfile.deposit', 'projectfile.extend', 'projectfile.give', 'projectfile.givePreview', 'projectfile.handBack', 'projectfile.inspect', 'projectfile.list', 'projectfile.reclaim', 'projectfile.relays', 'projectfile.take', 'projects.list']);
+    expect([...new Set(methods)].sort()).toEqual(['access.status', 'documents.getFolder', 'profile.confirmName', 'profile.nameStatus', 'profile.update', 'projectfile.deposit', 'projectfile.extend', 'projectfile.give', 'projectfile.givePreview', 'projectfile.handBack', 'projectfile.inspect', 'projectfile.list', 'projectfile.reclaim', 'projectfile.take', 'projects.list']);
+    // `projectfile.relays` n'est appelée que par `callIfAllowed` (droit lu sans trace : aucun refus inscrit pour un compte limité).
+    expect(all).toMatch(/callIfAllowed\('projectfile\.relays'/);
+    expect(all).not.toMatch(/\bcall\('projectfile\.relays'/);
     expect(methods).not.toContain('shell.openPath');
   });
   it('un titre de niveau 1 et des zones nommées ; l’état d’une opération est annoncé (role=status, aria-live) ; aria-busy sur les boutons d’opération', () => {
