@@ -43,6 +43,8 @@ import { useDoneState } from './use-done-state';
 import { useLabelsState } from './use-labels-state';
 import { limitSentenceFor, useLimitGuard } from './use-limit-guard';
 import { buildColumns, stepColumnNames, useBoardState, type ViewColumn } from './use-board-state';
+import { cardDatePassedIds } from '../../../../core/domain/card-dates';
+import { DATE_PASSED_FILTER_NOTE } from './kanban-dates-messages';
 
 /** Colonne du tableau avec les cartes terminées du tableau (elles ne comptent pas dans la limite, D3). */
 type DoneColumn = ViewColumn & { done: ReadonlySet<string> };
@@ -193,10 +195,14 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const doneIn = (col: DoneColumn) => col.cards.filter((c) => doneIds.has(c.id)).length;
   // Retard : règle du noyau (R1).
   const late = overdueIds(def, ctx.items);
+  // Échéance dépassée d'une carte sans étapes (TL1, D-66) : indication du tableau, jamais un retard du projet. Sans lecture de la
+  // marque « Terminé », ou tant qu'elle n'est pas chargée, ni mention ni retenue par le filtre « En retard ».
+  const datePassed = cardDatePassedIds(def, items, toIsoDate(new Date()), doneIds, !done.limited && done.ready, late);
+  const lateOnBoard: ReadonlySet<string> = datePassed.size === 0 ? late : new Set([...late, ...datePassed]);
   const toggleDone = async (item: Item, next: boolean) => {
     // Cocher pendant que « Masquer les cartes terminées » est actif fait disparaître la carte : une phrase le dit et le focus va au
     // bouton « Filtrer » (la case n'est plus là pour le garder).
-    const leaves = next && filter.hideDone === true;
+    const leaves = next && (filter.hideDone === true || (filter.overdue && datePassed.has(item.id)));
     const col = columns.find((c) => c.cards.some((x) => x.id === item.id));
     const counted = col ? countedIn(col) : 0;
     if (leaves) doneFocus.current = null;
@@ -230,7 +236,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
             : null,
         };
   // Filtre : cartes affichées par colonne ; le rang, le clavier et les annonces comptent sur elles (`kanban-filter.ts`).
-  const filterEnv = { ...makeFilterEnv({ def, items: ctx.items, assignments: labels.state?.assignments ?? [], late, today: toIsoDate(new Date()) }), doneIds };
+  const filterEnv = { ...makeFilterEnv({ def, items: ctx.items, assignments: labels.state?.assignments ?? [], late: lateOnBoard, today: toIsoDate(new Date()) }), doneIds };
   const boxCards = items.filter((i) => cardHasDoneBox(def, i.typeKey)).length;
   const filtering = isFilterActive(filter);
   const shownColumns = columns.map((c) => ({ ...c, shown: filtering ? applyFilter(c.cards, filter, filterEnv) : c.cards }));
@@ -386,6 +392,11 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     <div className="kanban-wrap" ref={wrapRef}>
       <KanbanModeNote steps={workflow !== null} methodName={ctx.method.definition.name} limited={board.fallback} canArrange={arrangeable} onOpenColumns={() => setPanelOpen(true)} />
       <KanbanFilterBar filter={filter} onChange={setFilter} labels={labels.limited ? null : (labels.state?.labels ?? null)} people={peopleIn(items, filterEnv.personOf)} hidden={hiddenCards} doneInfo={boxCards > 0 && !done.limited ? { done: doneIds.size, total: boxCards } : null} />
+      {filter.overdue && info.mode === 'free' ? (
+        <p className="muted small" data-testid="kanban-date-passed-note">
+          {DATE_PASSED_FILTER_NOTE}
+        </p>
+      ) : null}
       {labels.limited && (
         <p className="kanban-labels-limited small muted" data-testid="kanban-labels-limited">
           {LABELS_LIMITED}
@@ -436,6 +447,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
                       stateLabels={stateLabels}
                       dragging={dragging === i.id}
                       overdue={late.has(i.id)}
+                      datePassed={datePassed.has(i.id)}
                       dropSpot={dropSpot}
                       readOnly={moveLocked}
                       computedKeys={computedDefs.map((c) => c.key)}
