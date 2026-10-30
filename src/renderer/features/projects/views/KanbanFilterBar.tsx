@@ -28,10 +28,25 @@ import {
   FILTER_TITLE,
   FILTER_WEEK,
   FILTER_WEEK_HELP,
+  FILTER_DAYS7,
+  FILTER_DAYS7_HELP,
+  FILTER_DONE_ONLY,
+  FILTER_DUE_NONE,
+  FILTER_MONTH,
+  FILTER_MONTH_HELP,
+  FILTER_TODAY,
+  FILTER_WORDS,
+  FILTER_WORDS_HELP,
+  SHARED_FILTER_NOTE,
+  filterMine,
   filterSummary,
+  filterTitle,
   hiddenByFilter,
+  hiddenByFilterOf,
+  sharedFilterSummary,
+  type FilterNoun,
 } from './kanban-filter-messages';
-import { isFilterActive, type KanbanFilter } from './kanban-filter';
+import { DUE_RANGES, EMPTY_FILTER, FILTER_MAX_TEXT, dueRangesOf, isFilterActive, type DueRange, type KanbanFilter } from './kanban-filter';
 
 export interface KanbanFilterBarProps {
   filter: KanbanFilter;
@@ -49,16 +64,39 @@ export interface KanbanFilterBarProps {
   doneInfo?: { done: number; total: number } | null | undefined;
   /** Pour l'essai de rendu statique : la fenêtre est ouverte d'emblée. */
   defaultOpen?: boolean;
+  /**
+   * Filtre commun gardé pendant la session (TL3, D-84) : plusieurs mots, plages d'échéance, « Mes cartes », « Seulement les
+   * terminées », et la note qui le dit. Absent : la barre de D2A, telle quelle.
+   */
+  shared?: boolean;
+  /** Nom de ce qui est filtré (« cartes » par défaut ; « éléments » dans la Liste, le Calendrier et le Planning). */
+  what?: FilterNoun;
+  /** Nom de la personne de l'écran, pour « Mes cartes » ; `null` ou absent : le critère n'est pas proposé. */
+  me?: string | null | undefined;
 }
 
 const toggle = <T,>(list: readonly T[], value: T, on: boolean): T[] => (on ? [...list.filter((v) => v !== value), value] : list.filter((v) => v !== value));
 
-export function KanbanFilterBar({ filter, onChange, labels, people, hidden, doneInfo = null, defaultOpen = false }: KanbanFilterBarProps) {
+export function KanbanFilterBar({ filter, onChange, labels, people, hidden, doneInfo = null, defaultOpen = false, shared = false, what = 'cartes', me = null }: KanbanFilterBarProps) {
   const [open, setOpen] = useState(defaultOpen);
   const active = isFilterActive(filter);
   const set = (patch: Partial<KanbanFilter>) => onChange({ ...filter, ...patch });
   const labelNames = (labels ?? []).filter((l) => filter.labelIds.includes(l.id)).map((l) => l.name);
-  const summary = filterSummary({ text: filter.text, labels: labelNames, noLabel: filter.noLabel, people: filter.people, noPerson: filter.noPerson, overdue: filter.overdue, thisWeek: filter.thisWeek, hideDone: filter.hideDone === true });
+  const ranges = dueRangesOf(filter);
+  const summary = shared
+    ? sharedFilterSummary({ text: filter.text, labels: labelNames, noLabel: filter.noLabel, people: filter.people, noPerson: filter.noPerson, ranges, done: filter.hideDone === true ? 'hide' : filter.doneOnly === true ? 'only' : 'all', mine: filter.mine === true })
+    : filterSummary({ text: filter.text, labels: labelNames, noLabel: filter.noLabel, people: filter.people, noPerson: filter.noPerson, overdue: filter.overdue, thisWeek: filter.thisWeek, hideDone: filter.hideDone === true });
+  // Les cases d'échéance écrivent `due` et gardent `overdue` / `thisWeek` d'accord (D2A les lit encore).
+  const setRange = (range: DueRange, on: boolean) => {
+    const next = DUE_RANGES.filter((r) => (r === range ? on : ranges.includes(r)));
+    set({ due: next, overdue: next.includes('late'), thisWeek: next.includes('week') });
+  };
+  const rangeBox = (range: DueRange, id: string, label: string) => (
+    <label className="kanban-filter-choice">
+      <input type="checkbox" data-testid={id} checked={ranges.includes(range)} onChange={(e) => setRange(range, e.target.checked)} />
+      {label}
+    </label>
+  );
   return (
     <div className="kanban-filter" data-testid="kanban-filter">
       <div className="kanban-filter-row">
@@ -72,7 +110,7 @@ export function KanbanFilterBar({ filter, onChange, labels, people, hidden, done
         )}
         {active && (
           <p className="kanban-filter-banner small" role="status" data-testid="kanban-filter-banner" data-hidden-count={hidden}>
-            <strong>{hiddenByFilter(hidden)}</strong>
+            <strong>{shared ? hiddenByFilterOf(hidden, what) : hiddenByFilter(hidden)}</strong>
             <span aria-hidden="true">·</span>
             <Button
               size="sm"
@@ -81,7 +119,7 @@ export function KanbanFilterBar({ filter, onChange, labels, people, hidden, done
               onClick={(e) => {
                 // Le bandeau disparaît avec le filtre : le focus va au bouton « Filtrer ».
                 const openButton = e.currentTarget.closest('.kanban-filter')?.querySelector<HTMLElement>('.kanban-filter-open');
-                onChange({ ...filter, text: '', labelIds: [], noLabel: false, people: [], noPerson: false, overdue: false, thisWeek: false, hideDone: false });
+                onChange(EMPTY_FILTER);
                 openButton?.focus();
               }}
             >
@@ -93,11 +131,11 @@ export function KanbanFilterBar({ filter, onChange, labels, people, hidden, done
       </div>
       {open && (
         <Modal
-          title={FILTER_TITLE}
+          title={shared ? filterTitle(what) : FILTER_TITLE}
           onClose={() => setOpen(false)}
           footer={
             <>
-              <Button disabled={!active} data-testid="kanban-filter-clear-all" onClick={() => onChange({ ...filter, text: '', labelIds: [], noLabel: false, people: [], noPerson: false, overdue: false, thisWeek: false, hideDone: false })}>
+              <Button disabled={!active} data-testid="kanban-filter-clear-all" onClick={() => onChange(EMPTY_FILTER)}>
                 {FILTER_CLEAR_ALL}
               </Button>
               <Button variant="primary" onClick={() => setOpen(false)}>
@@ -107,10 +145,11 @@ export function KanbanFilterBar({ filter, onChange, labels, people, hidden, done
           }
         >
           <div className="kanban-filter-form">
-            <p className="kanban-filter-note small muted">{FILTER_NOTE}</p>
-            <FormField label={FILTER_TEXT} htmlFor="kanban-filter-text">
-              <input id="kanban-filter-text" type="search" value={filter.text} autoComplete="off" onChange={(e) => set({ text: e.target.value })} />
+            <p className="kanban-filter-note small muted">{shared ? SHARED_FILTER_NOTE(what) : FILTER_NOTE}</p>
+            <FormField label={shared ? FILTER_WORDS : FILTER_TEXT} htmlFor="kanban-filter-text">
+              <input id="kanban-filter-text" type="search" value={filter.text} maxLength={shared ? FILTER_MAX_TEXT : undefined} autoComplete="off" onChange={(e) => set({ text: e.target.value })} />
             </FormField>
+            {shared && <span className="small muted">{FILTER_WORDS_HELP}</span>}
             {labels !== null && labels.length > 0 && (
               <fieldset className="kanban-filter-group" data-testid="kanban-filter-labels">
                 <legend>{FILTER_LABELS}</legend>
@@ -141,30 +180,60 @@ export function KanbanFilterBar({ filter, onChange, labels, people, hidden, done
                   <input type="checkbox" data-testid="kanban-filter-no-person" checked={filter.noPerson} onChange={(e) => set({ noPerson: e.target.checked })} />
                   {FILTER_NO_PERSON}
                 </label>
+                {shared && me !== null && me !== '' && (
+                  <label className="kanban-filter-choice">
+                    <input type="checkbox" data-testid="kanban-filter-mine" checked={filter.mine === true} onChange={(e) => set({ mine: e.target.checked })} />
+                    {filterMine(me)}
+                  </label>
+                )}
               </div>
             </fieldset>
             <fieldset className="kanban-filter-group" data-testid="kanban-filter-due">
               <legend>{FILTER_DUE}</legend>
-              <div className="kanban-filter-choices">
-                <label className="kanban-filter-choice">
-                  <input type="checkbox" data-testid="kanban-filter-overdue" checked={filter.overdue} onChange={(e) => set({ overdue: e.target.checked })} />
-                  {FILTER_OVERDUE}
-                </label>
-                <label className="kanban-filter-choice">
-                  <input type="checkbox" data-testid="kanban-filter-week" checked={filter.thisWeek} onChange={(e) => set({ thisWeek: e.target.checked })} />
-                  {FILTER_WEEK}
-                </label>
-              </div>
-              <span className="small muted">{FILTER_WEEK_HELP}</span>
+              {shared ? (
+                <>
+                  <div className="kanban-filter-choices">
+                    {rangeBox('none', 'kanban-filter-none', FILTER_DUE_NONE)}
+                    {rangeBox('late', 'kanban-filter-overdue', FILTER_OVERDUE)}
+                    {rangeBox('today', 'kanban-filter-today', FILTER_TODAY)}
+                    {rangeBox('days7', 'kanban-filter-days7', FILTER_DAYS7)}
+                    {rangeBox('week', 'kanban-filter-week', FILTER_WEEK)}
+                    {rangeBox('month', 'kanban-filter-month', FILTER_MONTH)}
+                  </div>
+                  <span className="small muted">
+                    {FILTER_DAYS7}&nbsp;: {FILTER_DAYS7_HELP} {FILTER_WEEK}&nbsp;: {FILTER_WEEK_HELP} {FILTER_MONTH}&nbsp;: {FILTER_MONTH_HELP}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <div className="kanban-filter-choices">
+                    <label className="kanban-filter-choice">
+                      <input type="checkbox" data-testid="kanban-filter-overdue" checked={filter.overdue} onChange={(e) => set({ overdue: e.target.checked })} />
+                      {FILTER_OVERDUE}
+                    </label>
+                    <label className="kanban-filter-choice">
+                      <input type="checkbox" data-testid="kanban-filter-week" checked={filter.thisWeek} onChange={(e) => set({ thisWeek: e.target.checked })} />
+                      {FILTER_WEEK}
+                    </label>
+                  </div>
+                  <span className="small muted">{FILTER_WEEK_HELP}</span>
+                </>
+              )}
             </fieldset>
             {doneInfo && (
               <fieldset className="kanban-filter-group" data-testid="kanban-filter-done">
                 <legend>{FILTER_DONE}</legend>
                 <div className="kanban-filter-choices">
                   <label className="kanban-filter-choice">
-                    <input type="checkbox" data-testid="kanban-filter-hide-done" checked={filter.hideDone === true} onChange={(e) => set({ hideDone: e.target.checked })} />
+                    <input type="checkbox" data-testid="kanban-filter-hide-done" checked={filter.hideDone === true} onChange={(e) => set(shared && e.target.checked ? { hideDone: true, doneOnly: false } : { hideDone: e.target.checked })} />
                     {FILTER_HIDE_DONE}
                   </label>
+                  {shared && (
+                    <label className="kanban-filter-choice">
+                      <input type="checkbox" data-testid="kanban-filter-done-only" checked={filter.doneOnly === true} onChange={(e) => set(e.target.checked ? { doneOnly: true, hideDone: false } : { doneOnly: false })} />
+                      {FILTER_DONE_ONLY}
+                    </label>
+                  )}
                 </div>
               </fieldset>
             )}
