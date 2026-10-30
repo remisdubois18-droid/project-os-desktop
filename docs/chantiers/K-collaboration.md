@@ -1569,6 +1569,8 @@ qu'ADR-K9 et ADR-K10 sont déjà pris (C-3).
 
 2026-10-30 — **Annonce d'ORCH (P-6) : passages accordés à CORR-VERSION-PROJET** (D-63) pour les fichiers de cette zone listés dans « Fichiers attribués » de `docs/chantiers/CORR-VERSION-PROJET.md`, « uniquement » ce que cette fiche écrit ; aucune session ne tourne pour K-collaboration.
 
+2026-10-30 — **Annonce d'ORCH (P-6) : passages accordés à TL3-FILTRES-COMPLETS** (D-63) pour `src/core/access/catalog.ts` et `tests/unit/access.test.ts` (deux lignes « toujours permises » du poste seulement), « uniquement » ce que `docs/chantiers/TL3-FILTRES-COMPLETS.md` écrit dans « Fichiers attribués » ; aucune session ne tourne pour K.
+
 ## Compte rendu final (mission 1, lots C1 et C2) — 2026-09-28
 
 **UC couverts** : UC-36 (comptes, rôles, droits ; mode individuel sans annuaire) — **intégré sur la branche, vérifié

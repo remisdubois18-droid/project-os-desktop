@@ -1780,3 +1780,5 @@ la v14 et de la v14.1 : compagnon, parties M.7 et N ; ceux des v12 à v13 : part
   fiche poussée (v14.1), pas cette révision non commitée.
 - **Citations** : les huit lignes Q-AP-1 à Q-AP-8 du §4.4 sont comparées par script au texte de `DECISIONS.md:239-246` :
   identiques. Aucun essai du produit n'est lancé par cette révision.
+
+2026-10-30 — **Annonce d'ORCH (P-6) : passages accordés à TL3-FILTRES-COMPLETS** (D-63) pour `src/core/access/catalog.ts` et `tests/unit/access.test.ts` (deux lignes « toujours permises » du poste seulement), « uniquement » ce que `docs/chantiers/TL3-FILTRES-COMPLETS.md` écrit dans « Fichiers attribués » ; aucune session ne tourne pour AP.

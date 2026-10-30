@@ -171,6 +171,8 @@ Relevé à la rédaction (2026-10-29) : **les fiches de F1A, D3, A5 et B4 sont l
 
 2026-10-30 — **Annonce d'ORCH (P-6) : passages accordés à TL2-MENUS-TABLEAU-COLONNE** (D-63) pour les fichiers de cette zone listés dans « Fichiers attribués » de `docs/chantiers/TL2-MENUS-TABLEAU-COLONNE.md`, « uniquement » ce que cette fiche écrit ; aucune session ne tourne pour M1-MOTS-MOTEUR.
 
+2026-10-30 — **Annonce d'ORCH (P-6) : passages accordés à TL3-FILTRES-COMPLETS** (D-63) pour `docs/guide/04-projets-vues.md` (section « Filtrer » seulement) et les mots de la barre du filtre, « uniquement » ce que `docs/chantiers/TL3-FILTRES-COMPLETS.md` écrit dans « Fichiers attribués » ; M1 est close.
+
 ## Demandes au coordinateur
 
 1. **Registre** (P-1, P-8). La ligne du chantier est fournie avec la fiche (restitution d'ORCH), à inscrire au lancement, état `actif` et « Lancé le … par ORCH ». **Ligne de fonction prête** (colonnes : Id | UC | Fonction | Responsable | Branche | État | Fichiers ou interfaces | Preuve) : « UC10.mots-moteur | UC-10, UC-11, UC-13 | Mots simples des raisons de refus d'un passage, des messages de validation et de packs, des écrans de projet : essais de mots et de services | M1-MOTS-MOTEUR | `claude/m1-mots-moteur` | prévu | `tests/unit/m1-mots-moteur.test.ts`, `tests/unit-web/m1-mots-ecrans.test.ts`, `tests/integration/m1-mots-services.test.ts`, `tests/e2e/m1-mots-refus.spec.ts` | Fiche ; essais m1-mots-* ». **Les fonctions des fichiers modifiés restent à leurs responsables** (lignes `UC10.moteur-workflow`, `UC10.condition-objets-lies`, `UC13.*` des packs, `UC30.*` des réunions, `ERGO.gains-rapides` de U, et celles de COORD pour `phases.ts`, `proposals.ts`, `items.ts`) : M1 reçoit un passage pour des **phrases**, pas la fonction.

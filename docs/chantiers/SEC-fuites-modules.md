@@ -351,3 +351,5 @@ objets (seuil proposé 300 ms ; lecture par lots = emplacement commun) ; un comp
 « partiel » pour l'import de dossier (critère prudent) ; « rattacher » (SEC-4) compris comme « déjà présent, ignoré »,
 sans nouvelle version — à confirmer ; essai d'écran du bandeau neutre non ajouté (harnais e2e hors zone). Rien n'est
 « terminé » avant l'intégration sur le produit assemblé.
+
+2026-10-30 — **Annonce d'ORCH (P-6) : passages accordés à TL3-FILTRES-COMPLETS** (D-63) pour `src/core/access/catalog.ts` et `tests/unit/access.test.ts` (deux lignes « toujours permises » du poste seulement), « uniquement » ce que `docs/chantiers/TL3-FILTRES-COMPLETS.md` écrit dans « Fichiers attribués » ; aucune session ne tourne pour SEC.
