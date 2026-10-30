@@ -7,6 +7,9 @@ import { OverdueTag, overdueIds } from '../../../components/overdue';
 import type { ProjectContext } from '../../types';
 import { isCopy } from '../copy-text';
 import { dateOf, refNumber } from './common';
+import { KanbanFilterBar } from './KanbanFilterBar';
+import { FILTER_EMPTY_PLANNING } from './kanban-filter-messages';
+import { useViewFilter } from './use-shared-filter';
 
 const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 
@@ -16,7 +19,10 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
   const today = toIsoDate(new Date());
   // Retard : règle du noyau (R1).
   const late = overdueIds(def, ctx.items, today);
-  const items = ctx.items.filter((i) => view.typeKeys.includes(i.typeKey)).sort((a, b) => refNumber(a.ref) - refNumber(b.ref));
+  const viewItems = ctx.items.filter((i) => view.typeKeys.includes(i.typeKey));
+  // Filtre commun des vues (TL3) : une ligne masquée n'est pas rendue ; « Non planifiés » ne liste que les éléments gardés.
+  const filter = useViewFilter(ctx, view.typeKeys, viewItems);
+  const items = [...filter.kept].sort((a, b) => refNumber(a.ref) - refNumber(b.ref));
 
   const rows = useMemo(
     () =>
@@ -50,8 +56,13 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
 
   return (
     <div className="view timeline" data-view={view.key}>
+      <KanbanFilterBar {...filter.barProps} />
       {planned.length === 0 &&
-        (copy ? (
+        (filter.active && viewItems.length > 0 && unplanned.length === 0 ? (
+          <p className="muted" role="status" data-testid="view-filter-empty">
+            {FILTER_EMPTY_PLANNING}
+          </p>
+        ) : copy ? (
           <p className="muted">Aucun élément daté dans votre périmètre.</p>
         ) : (
           <p className="muted">Aucun élément daté. Renseignez un début ou une échéance pour l’afficher au planning.</p>

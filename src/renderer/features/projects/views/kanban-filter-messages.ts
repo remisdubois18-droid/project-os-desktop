@@ -88,6 +88,7 @@ export const FILTER_DAYS7 = 'Dans les 7 jours';
 export const FILTER_DAYS7_HELP = 'Aujourd’hui et les six jours suivants.';
 export const FILTER_MONTH = 'Ce mois-ci';
 export const FILTER_MONTH_HELP = 'Du premier au dernier jour du mois en cours.';
+export const FILTER_DONE_OTHER_VIEW = 'Les cartes terminées sont celles cochées sur le tableau ; cette vue ne montre pas la case.';
 export const FILTER_DONE_ONLY = 'Seulement les terminées';
 export const filterMine = (me = ''): string => `Mes cartes (responsable : ${me})`;
 
@@ -127,3 +128,8 @@ export function sharedFilterSummary(p: SharedFilterSummaryParts = NO_CRITERIA): 
   else if (p.done === 'hide') parts.push('cartes terminées masquées');
   return parts.join(' · ');
 }
+
+/** Ce que dit une vue quand le filtre ne garde rien à y montrer (le filtre n'efface rien : « Effacer » les rend). */
+export const FILTER_EMPTY_LIST = 'Aucun élément ne correspond au filtre.';
+export const FILTER_EMPTY_CALENDAR = 'Aucun élément daté ne correspond au filtre.';
+export const FILTER_EMPTY_PLANNING = 'Aucun élément planifié ne correspond au filtre.';

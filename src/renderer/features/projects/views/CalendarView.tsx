@@ -9,6 +9,9 @@ import { overdueIds } from '../../../components/overdue';
 import { plural } from '../../../components/text';
 import type { ProjectContext } from '../../types';
 import { dateOf, typeColor } from './common';
+import { KanbanFilterBar } from './KanbanFilterBar';
+import { FILTER_EMPTY_CALENDAR } from './kanban-filter-messages';
+import { useViewFilter } from './use-shared-filter';
 
 const MONTH_NAMES = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 const DAY_NAMES = ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'];
@@ -22,10 +25,13 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
   // Retard : règle du noyau (R1).
   const late = useMemo(() => overdueIds(def, ctx.items, today), [def, ctx.items, today]);
 
+  const viewItems = useMemo(() => ctx.items.filter((x) => view.typeKeys.includes(x.typeKey)), [ctx.items, view.typeKeys]);
+  // Filtre commun des vues (TL3) : un élément masqué n'est pas placé ; le compte « sans date » ne compte que les éléments gardés.
+  const filter = useViewFilter(ctx, view.typeKeys, viewItems);
   const { byDate, undated } = useMemo(() => {
     const map = new Map<string, Item[]>();
     let none = 0;
-    for (const i of ctx.items.filter((x) => view.typeKeys.includes(x.typeKey))) {
+    for (const i of filter.kept) {
       const d = dateOf(def, i, 'date', 'due');
       if (!d) {
         none++;
@@ -34,7 +40,7 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
       map.set(d, [...(map.get(d) ?? []), i]);
     }
     return { byDate: map, undated: none };
-  }, [ctx.items, view.typeKeys, def]);
+  }, [filter.kept, def]);
 
   const first = new Date(month.y, month.m, 1);
   const offset = (first.getDay() + 6) % 7;
@@ -43,8 +49,10 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
   const weeks = [0, 1, 2, 3, 4, 5].map((w) => cells.slice(w * 7, w * 7 + 7)).filter((w, idx) => idx < 5 || w[0]!.getMonth() === month.m);
   const shift = (delta: number) => setMonth(({ y, m }) => ({ y: m + delta < 0 ? y - 1 : m + delta > 11 ? y + 1 : y, m: (m + delta + 12) % 12 }));
 
+  const placed = filter.kept.length - undated;
   return (
     <div className="view calendar" data-view={view.key}>
+      <KanbanFilterBar {...filter.barProps} />
       <div className="view-toolbar">
         <Button size="sm" onClick={() => shift(-1)} aria-label="Mois précédent">
           ‹
@@ -68,6 +76,11 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
         </span>
         {undated > 0 && <span className="muted small">{plural(undated, 'élément sans date non affiché', 'éléments sans date non affichés')}</span>}
       </div>
+      {filter.active && viewItems.length > 0 && placed === 0 && (
+        <p className="muted small" role="status" data-testid="view-filter-empty">
+          {FILTER_EMPTY_CALENDAR}
+        </p>
+      )}
       {/* Cadre défilant (UI-12) : la grille garde ~80 px par jour plutôt que d'écraser le texte ; la barre
           d'outils au-dessus ne défile pas avec. */}
       <div className="calendar-wrap">

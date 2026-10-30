@@ -10,6 +10,7 @@ import type { LabelRecord } from '../../../../core/domain/labels';
 import { Button, FormField, Modal } from '../../../components/ui';
 import './kanban-filter.css';
 import { KanbanLabelChip } from './KanbanLabelChips';
+import { LABELS_LIMITED } from './kanban-labels-messages';
 import {
   BANNER_CLEAR,
   FILTER_BUTTON,
@@ -31,6 +32,7 @@ import {
   FILTER_DAYS7,
   FILTER_DAYS7_HELP,
   FILTER_DONE_ONLY,
+  FILTER_DONE_OTHER_VIEW,
   FILTER_DUE_NONE,
   FILTER_MONTH,
   FILTER_MONTH_HELP,
@@ -73,11 +75,15 @@ export interface KanbanFilterBarProps {
   what?: FilterNoun;
   /** Nom de la personne de l'écran, pour « Mes cartes » ; `null` ou absent : le critère n'est pas proposé. */
   me?: string | null | undefined;
+  /** Vue qui ne montre pas la case « Terminé » (Liste, Calendrier, Planning) : ni compteur de terminées, mais la phrase qui le dit. */
+  otherView?: boolean;
+  /** Le compte ne lit pas les étiquettes : une phrase le dit, le critère est absent. */
+  labelsLimited?: boolean;
 }
 
 const toggle = <T,>(list: readonly T[], value: T, on: boolean): T[] => (on ? [...list.filter((v) => v !== value), value] : list.filter((v) => v !== value));
 
-export function KanbanFilterBar({ filter, onChange, labels, people, hidden, doneInfo = null, defaultOpen = false, shared = false, what = 'cartes', me = null }: KanbanFilterBarProps) {
+export function KanbanFilterBar({ filter, onChange, labels, people, hidden, doneInfo = null, defaultOpen = false, shared = false, what = 'cartes', me = null, otherView = false, labelsLimited = false }: KanbanFilterBarProps) {
   const [open, setOpen] = useState(defaultOpen);
   const active = isFilterActive(filter);
   const set = (patch: Partial<KanbanFilter>) => onChange({ ...filter, ...patch });
@@ -103,7 +109,7 @@ export function KanbanFilterBar({ filter, onChange, labels, people, hidden, done
         <Button size="sm" className="kanban-filter-open" data-testid="kanban-filter-open" aria-haspopup="dialog" onClick={() => setOpen(true)}>
           {FILTER_BUTTON}
         </Button>
-        {doneInfo && doneInfo.done > 0 && (
+        {!otherView && doneInfo && doneInfo.done > 0 && (
           <span className="kanban-done-count small muted" data-testid="kanban-done-count">
             {boardDoneSentence(doneInfo.done, doneInfo.total)}
           </span>
@@ -129,6 +135,11 @@ export function KanbanFilterBar({ filter, onChange, labels, people, hidden, done
           </p>
         )}
       </div>
+      {labelsLimited && (
+        <p className="kanban-labels-limited small muted" data-testid="kanban-labels-limited">
+          {LABELS_LIMITED}
+        </p>
+      )}
       {open && (
         <Modal
           title={shared ? filterTitle(what) : FILTER_TITLE}
@@ -235,6 +246,7 @@ export function KanbanFilterBar({ filter, onChange, labels, people, hidden, done
                     </label>
                   )}
                 </div>
+                {otherView && <span className="small muted">{FILTER_DONE_OTHER_VIEW}</span>}
               </fieldset>
             )}
           </div>
