@@ -80,7 +80,7 @@ const notice = (page: Page) => page.getByTestId('item-notice');
 /** La phrase de référence : celle de `ProjectPage.tsx` pour un élément absent (hors copie), lue dans le source. */
 function referencePhrase(): string {
   const source = readFileSync(join(__dirname, '../../src/renderer/features/projects/ProjectPage.tsx'), 'utf8');
-  const m = source.match(/'(L[’']\w+ demandé n[’']appartient pas à ce projet ou n[’']est plus disponible\.)'/u);
+  const m = source.match(/'(L[’'][\p{L}]+ demandé n[’']appartient pas à ce projet ou n[’']est plus disponible\.)'/u);
   if (!m) throw new Error('phrase du lien direct introuvable dans ProjectPage.tsx');
   return m[1]!;
 }
