@@ -1571,6 +1571,8 @@ qu'ADR-K9 et ADR-K10 sont déjà pris (C-3).
 
 2026-10-30 — **Annonce d'ORCH (P-6) : passages accordés à TL3-FILTRES-COMPLETS** (D-63) pour `src/core/access/catalog.ts` et `tests/unit/access.test.ts` (deux lignes « toujours permises » du poste seulement), « uniquement » ce que `docs/chantiers/TL3-FILTRES-COMPLETS.md` écrit dans « Fichiers attribués » ; aucune session ne tourne pour K.
 
+2026-10-30 — **Annonce d'ORCH (P-6) : passages accordés à T4-ARCHIVER** (D-63, lot T4a : cartes ; le lot T4b suivra séparément) pour `src/core/access/catalog.ts` et `src/backend/app/recovery-fields.ts`, « uniquement » ce que `docs/chantiers/T4-ARCHIVER.md` écrit dans « Fichiers attribués » ; aucune session ne tourne pour K.
+
 ## Compte rendu final (mission 1, lots C1 et C2) — 2026-09-28
 
 **UC couverts** : UC-36 (comptes, rôles, droits ; mode individuel sans annuaire) — **intégré sur la branche, vérifié

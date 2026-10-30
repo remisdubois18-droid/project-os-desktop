@@ -76,6 +76,7 @@ partagé », « seulement sur un autre poste », « enregistré avec une autre v
 | Mot ou tournure | Remplacement | Où F2 l'applique | Statut |
 |---|---|---|---|
 | paquet, archive de projet | fichier du projet | écran, guide, messages de refus | proposé |
+| Archiver (une carte, une colonne), Éléments archivés | Archiver | écran du tableau, guide ; seul mot pour mettre de côté, restaurable, jamais supprimé ; l'objet est toujours nommé (« Archiver la carte ») ; ne pas confondre avec « Supprimer » (corbeille) | proposé |
 | dossier d'échange, boîte de dépôt | dossier partagé | écran, guide | proposé |
 | déposer, dépôt (geste 1) | Enregistrer un projet dans le dossier partagé | bouton et titre du bloc | proposé |
 | importer, appliquer un fichier (geste 2) | Ouvrir un projet du dossier partagé, puis Reprendre | titre du bloc, bouton | proposé |

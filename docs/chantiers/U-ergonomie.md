@@ -974,6 +974,8 @@ Format du protocole `docs/coordination/README.md`. Attendues dès U0 :
 
 2026-10-30 — **Annonce d'ORCH (P-6) : passages accordés à TL3-FILTRES-COMPLETS** (D-63) pour `KanbanView.tsx`, `ListView.tsx`, `CalendarView.tsx`, `TimelineView.tsx`, `projectNavAdapter.ts` et les fichiers `kanban-filter*`/`KanbanFilterBar.tsx` (zone des vues du projet), « uniquement » ce que `docs/chantiers/TL3-FILTRES-COMPLETS.md` écrit dans « Fichiers attribués » ; aucune session ne tourne pour U-ergonomie.
 
+2026-10-30 — **Annonce d'ORCH (P-6) : passages accordés à T4-ARCHIVER** (D-63, lot T4a : cartes ; le lot T4b suivra séparément) pour les fichiers des vues du projet, `ItemEditor.tsx` et `KanbanView.tsx`, « uniquement » ce que `docs/chantiers/T4-ARCHIVER.md` écrit dans « Fichiers attribués » ; aucune session ne tourne pour U-ergonomie.
+
 ## Compte rendu
 
 (à compléter par le chantier)

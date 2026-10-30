@@ -76,3 +76,5 @@ aucune modification produit ONE ni activation Windows.
 2026-10-25 — ORCH (P-6, annoncé) : passage accordé à P1a sur `access/**` (partage simple d'un projet). IDENTITE n'a ni session ni branche poussée.
 
 2026-10-30 — **Annonce d'ORCH (P-6) : passages accordés à TL3-FILTRES-COMPLETS** (D-63) pour `src/core/access/catalog.ts` et `tests/unit/access.test.ts` (deux lignes « toujours permises » du poste seulement), « uniquement » ce que `docs/chantiers/TL3-FILTRES-COMPLETS.md` écrit dans « Fichiers attribués » ; IDENTITE n'a ni session ni branche poussée.
+
+2026-10-30 — **Annonce d'ORCH (P-6) : passages accordés à T4-ARCHIVER** (D-63, lot T4a : cartes ; le lot T4b suivra séparément) pour `src/core/access/catalog.ts` et `src/backend/app/recovery-fields.ts`, « uniquement » ce que `docs/chantiers/T4-ARCHIVER.md` écrit dans « Fichiers attribués » ; IDENTITE n'a ni session ni branche poussée.
