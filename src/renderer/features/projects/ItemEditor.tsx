@@ -25,6 +25,7 @@ import { CHECKLIST_MAX_ENTRIES, CHECKLIST_TEXT_MAX, type Checklist } from '../..
 import { CardComments } from './CardComments';
 import { CardFiles } from './CardFiles';
 import { ItemDoneSection } from './views/KanbanDoneBox';
+import { ItemArchiveSection, focusBoardFallback } from './views/KanbanArchivePanel';
 import { DeletedItemBanner, useRestoreItem } from '../../components/restore-item';
 
 export type EditorTarget = { mode: 'create'; typeKey: string; preset?: { title?: string; fields?: Record<string, unknown> } } | { mode: 'edit'; itemId: string };
@@ -155,6 +156,8 @@ export function ItemEditor({
     else setConfirmExit(true);
   };
 
+  // Archiver (T4a) : la carte du tableau Kanban du projet, s'il y en a un.
+  const kanbanView = method.definition.views.find((v) => v.kind === 'kanban');
   const issues = new Map((error?.issues ?? []).map((i) => [i.path, i.message]));
   const referenceOptions = (refType: string | undefined) =>
     items.filter((i) => i.typeKey === refType && i.id !== item?.id).map((i) => ({ id: i.id, label: `${i.ref} — ${i.title}` }));
@@ -387,6 +390,17 @@ export function ItemEditor({
         {item && (
           <aside className="editor-side" aria-label="Statut et historique">
             <ItemDoneSection item={item} def={method.definition} projectId={projectId} />
+            <ItemArchiveSection
+              item={item}
+              kanbanViewKey={kanbanView?.key ?? null}
+              inKanban={kanbanView?.typeKeys.includes(item.typeKey) === true}
+              projectId={projectId}
+              copy={false}
+              onArchived={() => {
+                requestClose();
+                focusBoardFallback();
+              }}
+            />
             {workflow && (
               <section>
                 <h3>Statut</h3>

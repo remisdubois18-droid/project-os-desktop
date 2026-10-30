@@ -13,6 +13,7 @@ import { displayValue } from '../../../../core/domain/fields';
 import { findType } from '../../../../core/domain/method-model';
 import { OverdueTag } from '../../../components/overdue';
 import { dateOf, roleOf } from './common';
+import { KanbanArchiveButton } from './KanbanArchivePanel';
 import { KanbanCardBadges } from './KanbanCardBadges';
 import { DoneMark, KanbanDoneBox, type DoneBoxHandlers } from './KanbanDoneBox';
 import { KanbanLabelChips, KanbanLabelsButton } from './KanbanLabelChips';
@@ -49,9 +50,11 @@ export interface KanbanCardProps {
    * ou quand le compte ne lit pas les marques. `box: null` : lecture seule, le mot sans la case.
    */
   done?: { isDone: boolean; doneAt: string | null; box: DoneBoxHandlers | null } | undefined;
+  /** Archiver (T4a) : le bouton « Archiver », après « Étiquettes » dans l'ordre de tabulation ; absent sans le droit ou en lecture seule. */
+  archive?: { busy: boolean; onArchive: () => void } | undefined;
 }
 
-export function KanbanCard({ item: i, def, stateLabels, dragging, overdue, datePassed, dropSpot, readOnly, computedKeys, computed, onOpen, onDragStart, onDragEnd, onKeyDown, labels = [], onLabels, counts, done }: KanbanCardProps) {
+export function KanbanCard({ item: i, def, stateLabels, dragging, overdue, datePassed, dropSpot, readOnly, computedKeys, computed, onOpen, onDragStart, onDragEnd, onKeyDown, labels = [], onLabels, counts, done, archive }: KanbanCardProps) {
   const type = findType(def, i.typeKey);
   const assignee = roleOf(def, i, 'assignee');
   const due = dateOf(def, i, 'due', 'date');
@@ -108,6 +111,7 @@ export function KanbanCard({ item: i, def, stateLabels, dragging, overdue, dateP
           {onLabels && <KanbanLabelsButton itemRef={i.ref} hasLabels={labels.length > 0} onClick={onLabels} />}
         </div>
       )}
+      {archive && <KanbanArchiveButton itemRef={i.ref} title={i.title} busy={archive.busy} onClick={archive.onArchive} />}
     </li>
   );
 }
