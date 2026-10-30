@@ -10,7 +10,6 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { computeCockpit, viewCardEntries } from '../../src/core/domain/cockpit';
 import { computeReminders } from '../../src/core/reminders/compute';
-import { overdueIds } from '../../src/renderer/components/overdue';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;
@@ -53,7 +52,7 @@ async function readings(app: BackendApp, projectId: string) {
   return {
     cockpit: JSON.parse(JSON.stringify({ overdue: (overdue as unknown[]).length, blocked, nextAction, alerts, rest }).replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, 'ID')),
     nextAssignee,
-    lateIds: [...overdueIds(def, items, TODAY)].length,
+    lateIds: computeCockpit(def, items, TODAY).overdue.length, // même règle que `overdueIds` du renderer (qui n'en retient que les identifiants) ; pas d'import d'un fichier .tsx dans le projet node
     cardsListed: { total: cards.total, count: cards.entries.length },
     reminders: { total: reminders.total, counts: reminders.counts },
     portfolio: JSON.parse(JSON.stringify(portfolio)),
