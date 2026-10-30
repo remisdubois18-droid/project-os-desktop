@@ -13,6 +13,7 @@ import { scopedTables } from '../sync/scopes';
 import { isStationHistory, stationDataOf } from '../sync/station';
 import type { BackendModule, ProjectPath, TableScope } from '../types';
 import { isBinaryType, primaryKeyOf, readSchema, type Schema, type TableInfo } from './schema-info';
+import { RELAY_TABLE } from './relay';
 
 /* ------------------------------------------------------------------ Classement des tables ------------------- */
 
@@ -382,7 +383,7 @@ export function collectProject(db: Db, modules: readonly BackendModule[], projec
       if (!q) continue;
       const n = db.get<{ n: number }>(`SELECT count(*) AS n FROM ${q.from}`, ...q.params)!.n;
       if (n > 0) notCarried[name] = n;
-    } else if (cls.kind === 'station' && schema.get(name)!.columns.some((c) => c.name === 'project_id')) {
+    } else if (cls.kind === 'station' && name !== RELAY_TABLE && schema.get(name)!.columns.some((c) => c.name === 'project_id')) {
       const n = db.get<{ n: number }>(`SELECT count(*) AS n FROM ${quoteIdent(name)} WHERE project_id = ?`, projectId)!.n;
       if (n > 0) notCarried[`station:${name}`] = n;
     }
