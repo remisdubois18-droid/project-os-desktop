@@ -3,10 +3,11 @@
  * « Tableau libre » en retard ou à échéance proche ont leur groupe « Cartes du tableau » dans le centre « Rappels », à part
  * des rappels du projet : le premier nombre du bouton ne change pas, un second « Cartes N » apparaît. Les cases se
  * **cliquent** puis on attend l'état (jamais `check()` ni `uncheck()` sur une case dont l'état suit l'écriture).
- * Étape 2b : le groupe et « Me prévenir ». La notification et sa case viennent à l'étape 3 (suite de ce fichier).
+ * Étape 2b : le groupe et « Me prévenir ». Étape 3 : la notification de bureau (double de notification de développement : l'appel
+ * au système est prouvé par une ligne JSON, pas l'affichage par un vrai système) et sa case.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { isoToday, launch, sandbox, shot, type Sandbox } from './app';
@@ -260,5 +261,237 @@ test('équipe : un compte à lecture partielle ne voit ni ligne, ni nombre, ni t
   await expect(button(page)).toHaveAccessibleName('Rappels du jour : aucun ; cartes du tableau : 2', { timeout: 20_000 });
   const events = await api<{ seq: number; entityKind: string; entityId: string }[]>(page, 'history.list', { limit: 1000 });
   expect(events.filter((e) => e.seq > fromSeq && e.entityKind === 'access_denial').map((e) => e.entityId)).toEqual([]);
+  await app.close();
+});
+
+// ───────────────────────── Étape 3 : la notification de bureau des cartes du tableau ─────────────────────────
+
+const CARDS_TITLE = 'Project OS · Cartes du tableau';
+const lines = (file: string) => (existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l) as { title: string; body: string }) : []);
+const cardLines = (file: string) => lines(file).filter((l) => l.title === CARDS_TITLE);
+const oldLines = (file: string) => lines(file).filter((l) => l.title === 'Project OS');
+
+/** Lance l'application avec le double de notification : ligne JSON par notification émise dans `file` (`:unsupported` : poste sans notification). */
+async function launchWithFake(s: Sandbox, file: string, suffix = '') {
+  process.env.PROJECT_OS_FAKE_NOTIFICATION = `${file}${suffix}`;
+  try {
+    return await launch(s);
+  } finally {
+    delete process.env.PROJECT_OS_FAKE_NOTIFICATION;
+  }
+}
+
+/** Espace préparé, application fermée : un Tableau libre (C-1 en retard, C-2 proche, …) et, si demandé, un projet à étapes avec une action en retard. */
+async function prepared(s: Sandbox, withLateAction: boolean) {
+  const { app, page } = await start(s);
+  const { ids } = await board(page);
+  if (withLateAction) {
+    const p = await api<{ id: string }>(page, 'projects.create', { name: 'Projet à étapes', methodKey: 'builtin.simple', fields: {} });
+    await api(page, 'items.create', { projectId: p.id, typeKey: 'action', title: 'Relancer le fournisseur', fields: { echeance: addDays(isoToday(), -3) } });
+  }
+  await app.close();
+  return ids;
+}
+
+test('notification des cartes : deux lignes distinctes au lancement (texte existant inchangé), nombres seulement, une par jour', async () => {
+  test.setTimeout(300_000);
+  const s = sandbox();
+  await prepared(s, true);
+  const file = join(s.root, 'notifications.jsonl');
+  let { app, page } = await launchWithFake(s, file);
+  await expect.poll(() => lines(file).length, { timeout: 30_000 }).toBe(2);
+  const sorted = [...lines(file)].sort((a, b) => a.title.localeCompare(b.title));
+  expect(sorted).toEqual([
+    { title: 'Project OS', body: '1 élément en retard' }, // la notification existante : texte inchangé
+    { title: CARDS_TITLE, body: '1 carte en retard, 1 carte à échéance proche' },
+  ]);
+  expect(JSON.stringify(lines(file))).not.toMatch(/Carte \d|fournisseur/); // aucun titre
+  // Rechargement de l'interface : la garde du processus principal empêche une seconde notification des cartes.
+  await expect(button(page)).toBeVisible({ timeout: 20_000 });
+  await page.reload();
+  await expect(button(page)).toBeVisible({ timeout: 20_000 });
+  await page.waitForTimeout(4_000);
+  expect(cardLines(file)).toHaveLength(1);
+  expect(lines(file)).toHaveLength(2);
+  await app.close();
+
+  // Relance le même jour : aucune notification des cartes (le jour est inscrit) ; l'existante, « au lancement », repart.
+  ({ app, page } = await launchWithFake(s, file));
+  await expect(button(page)).toBeVisible({ timeout: 20_000 });
+  await expect.poll(() => oldLines(file).length, { timeout: 30_000 }).toBe(2);
+  await page.waitForTimeout(4_000);
+  expect(cardLines(file)).toHaveLength(1);
+  await app.close();
+
+  // Veille inscrite dans « boardReminderDays » : une notification des cartes de plus.
+  const saved = settingsOf(s) as { boardReminderDays?: Record<string, string> };
+  const days = saved.boardReminderDays ?? {};
+  expect(Object.keys(days)).toHaveLength(1);
+  const workspace = Object.keys(days)[0]!;
+  writeFileSync(join(s.userData, 'settings.json'), JSON.stringify({ ...saved, boardReminderDays: { [workspace]: addDays(isoToday(), -1) } }));
+  ({ app, page } = await launchWithFake(s, file));
+  await expect.poll(() => cardLines(file).length, { timeout: 30_000 }).toBe(2);
+  expect((settingsOf(s).boardReminderDays as Record<string, string>)[workspace]).toBe(isoToday());
+  await shot(page, 'tl1b-rappels-05-notification', { hideNotifications: true });
+  await app.close();
+});
+
+test('une carte du tableau seule ne déclenche jamais la notification existante ; cartes toutes cochées : aucune notification', async () => {
+  test.setTimeout(300_000);
+  const s = sandbox();
+  const ids = await prepared(s, false);
+  const file = join(s.root, 'notifications.jsonl');
+  let { app, page } = await launchWithFake(s, file);
+  await expect.poll(() => cardLines(file).length, { timeout: 30_000 }).toBe(1);
+  await page.waitForTimeout(4_000);
+  expect(oldLines(file)).toEqual([]); // contrainte (a) : « N éléments en retard » ne parle pas des cartes
+  expect(cardLines(file)[0]!.body).toBe('1 carte en retard, 1 carte à échéance proche');
+  // Toutes les cartes datées cochées : plus rien à signaler.
+  await api(page, 'board.setDone', { itemId: ids[0]!, done: true });
+  await api(page, 'board.setDone', { itemId: ids[1]!, done: true });
+  await expect(button(page)).toHaveAccessibleName('Rappels du jour : aucun', { timeout: 20_000 });
+  await app.close();
+  const saved = settingsOf(s);
+  writeFileSync(join(s.userData, 'settings.json'), JSON.stringify({ ...saved, boardReminderDays: {} }));
+  const file2 = join(s.root, 'notifications2.jsonl');
+  ({ app, page } = await launchWithFake(s, file2));
+  await expect(button(page)).toBeVisible({ timeout: 20_000 });
+  await page.waitForTimeout(5_000);
+  expect(lines(file2)).toEqual([]);
+  await app.close();
+});
+
+test('notification des cartes coupée à l’écran (clic puis état, puis clavier) : relance sans ligne des cartes, ligne existante inchangée', async () => {
+  test.setTimeout(300_000);
+  const s = sandbox();
+  await prepared(s, true);
+  const file = join(s.root, 'notifications.jsonl');
+  let { app, page } = await launchWithFake(s, file);
+  await expect.poll(() => lines(file).length, { timeout: 30_000 }).toBe(2);
+  await button(page).click();
+  const box = page.getByTestId('reminders-board-settings').getByLabel('Notification des cartes du tableau');
+  await expect(box).toBeChecked();
+  await expect(page.getByTestId('reminders-board-settings')).toContainText('Elle ne dit que des nombres, jamais le titre d’une carte.');
+  await expect(page.getByTestId('reminders-board-settings')).toContainText('le même jour, vous pouvez recevoir les deux.');
+  await box.click();
+  await expect(box).not.toBeChecked();
+  await expect.poll(() => settingsOf(s).boardReminders).toBe(false);
+  expect(settingsOf(s).desktopReminders).not.toBe(false); // la notification existante n'est pas touchée
+  expect(settingsOf(s).profile).not.toBeNull();
+  await shot(page, 'tl1b-rappels-06-case', { hideNotifications: true });
+  await app.close();
+
+  writeFileSync(join(s.userData, 'settings.json'), JSON.stringify({ ...settingsOf(s), boardReminderDays: {} }));
+  const file2 = join(s.root, 'notifications2.jsonl');
+  ({ app, page } = await launchWithFake(s, file2));
+  await expect.poll(() => oldLines(file2).length, { timeout: 30_000 }).toBe(1);
+  expect(oldLines(file2)[0]!.body).toBe('1 élément en retard'); // existante inchangée
+  await page.waitForTimeout(4_000);
+  expect(cardLines(file2)).toEqual([]);
+  // Rallumée au clavier : Tab jusqu'à la case, Espace, puis l'état attendu.
+  await button(page).click();
+  const box2 = page.getByTestId('reminders-board-settings').getByLabel('Notification des cartes du tableau');
+  await expect(box2).not.toBeChecked();
+  await tabUntilFocused(page, box2);
+  await page.keyboard.press('Space');
+  await expect(box2).toBeChecked();
+  await expect.poll(() => settingsOf(s).boardReminders).toBe(true);
+  await app.close();
+  // Réglage conservé à la relance.
+  ({ app, page } = await launch(s));
+  await expect(button(page)).toBeVisible({ timeout: 20_000 });
+  await button(page).click();
+  await expect(page.getByTestId('reminders-board-settings').getByLabel('Notification des cartes du tableau')).toBeChecked();
+  await app.close();
+});
+
+test('ancien settings.json avec la notification de bureau coupée : celle des cartes la suit, aucune surprise', async () => {
+  test.setTimeout(300_000);
+  const s = sandbox();
+  await prepared(s, true);
+  writeFileSync(join(s.userData, 'settings.json'), JSON.stringify({ ...settingsOf(s), desktopReminders: false }));
+  const file = join(s.root, 'notifications.jsonl');
+  const { app, page } = await launchWithFake(s, file);
+  await expect(button(page)).toBeVisible({ timeout: 20_000 });
+  await page.waitForTimeout(5_000);
+  expect(lines(file)).toEqual([]);
+  await button(page).click();
+  await expect(page.getByTestId('reminders-board-settings').getByLabel('Notification des cartes du tableau')).not.toBeChecked();
+  await expect(button(page)).toHaveAccessibleName('Rappels du jour : 1 ; cartes du tableau : 2'); // le centre reste rempli
+  await app.close();
+});
+
+test('système sans notification : phrase propre à l’écran, distincte de celle des rappels du projet', async () => {
+  test.setTimeout(300_000);
+  const s = sandbox();
+  await prepared(s, true);
+  const file = join(s.root, 'notifications.jsonl');
+  const { app, page } = await launchWithFake(s, file, ':unsupported');
+  await expect(page.getByText(/La notification des cartes du tableau n’est pas prise en charge/)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(/rappels de bureau ne sont pas pris en charge/)).toBeVisible({ timeout: 30_000 });
+  expect(lines(file)).toEqual([]);
+  await app.close();
+});
+
+test('équipe : un compte limité, relance sans état du jour : ni notification ni nombre pour la carte qu’il ne lit pas', async () => {
+  test.setTimeout(300_000);
+  const s = sandbox();
+  const { app, page } = await launch(s);
+  await page.getByLabel('Nom de l’espace').fill('Équipe');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Equipe'));
+  await page.getByLabel('Votre nom').fill('Camille Test');
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
+  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Aide', exact: true }).click();
+  const t = await api<{ id: string }>(page, 'projects.create', { name: 'Tableau d’équipe', methodKey: 'builtin.board', fields: {} });
+  const lue = await api<{ id: string }>(page, 'items.create', { projectId: t.id, typeKey: 'carte', title: 'Carte lue de Lou', fields: { echeance: addDays(isoToday(), -2) } });
+  await api(page, 'items.create', { projectId: t.id, typeKey: 'carte', title: 'Carte SECRETE', fields: { echeance: addDays(isoToday(), -2) } });
+  const owner = await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true });
+  const lou = await api<{ id: string }>(page, 'access.createAccount', { name: 'Lou' });
+  const role = await api<{ id: string }>(page, 'access.createRole', {
+    name: 'Lecture partielle',
+    permissions: [
+      { grant: { kind: 'group', group: 'projects', nature: 'read' }, scope: { kind: 'workspace' } },
+      { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'object', objectId: lue.id } },
+    ],
+  });
+  await api(page, 'access.assign', { accountId: lou.id, roleId: role.id, scope: { kind: 'workspace' } });
+  const fromSeq = (await api<{ seq: number }[]>(page, 'history.list', { limit: 1 }))[0]?.seq ?? 0;
+  await api(page, 'access.selectAccount', { accountId: lou.id });
+  await expect(page.getByTestId('current-account')).toContainText('Lou');
+  await app.close();
+
+  // Nouveau lancement sous le compte limité, jour non inscrit : aucune notification ni nombre.
+  writeFileSync(join(s.userData, 'settings.json'), JSON.stringify({ ...settingsOf(s), boardReminderDays: {}, reminderDays: {} }));
+  const file = join(s.root, 'notifications.jsonl');
+  const next = await launchWithFake(s, file);
+  await expect(next.page.getByTestId('reminders-button')).toBeVisible({ timeout: 30_000 });
+  await next.page.waitForTimeout(5_000);
+  expect(cardLines(file)).toEqual([]);
+  expect(JSON.stringify(lines(file))).not.toContain('SECRETE');
+  await expect(next.page.getByTestId('reminders-button')).toHaveAccessibleName('Rappels du jour : aucun');
+  await expect(next.page.getByTestId('current-account')).toContainText('Lou');
+  // Retour au compte complet pour lire le Journal (le compte limité ne le lit pas : l'essai ne l'interroge pas sous son nom).
+  await api(next.page, 'access.selectAccount', { accountId: owner.currentAccount.id });
+  await expect(next.page.getByTestId('current-account')).toContainText('Camille');
+  const events = await api<{ seq: number; entityKind: string; entityId: string }[]>(next.page, 'history.list', { limit: 1000 });
+  expect(events.filter((e) => e.seq > fromSeq && e.entityKind === 'access_denial').map((e) => e.entityId)).toEqual([]);
+  await next.app.close();
+});
+
+test('minuit application ouverte : le centre des cartes se recalcule', async () => {
+  test.setTimeout(300_000);
+  const s = sandbox();
+  await prepared(s, false);
+  const { app, page } = await launchWithFake(s, join(s.root, 'notifications.jsonl'));
+  await expect(button(page)).toBeVisible({ timeout: 20_000 });
+  await page.clock.install();
+  await page.reload();
+  await expect(button(page)).toBeVisible({ timeout: 20_000 });
+  await button(page).click();
+  await expect(section(page).locator('[data-board-group="overdue"]')).toContainText('en retard de 4 jours');
+  await page.clock.fastForward(24 * 60 * 60 * 1000 + 60_000);
+  await expect(section(page).locator('[data-board-group="overdue"]')).toContainText('en retard de 5 jours', { timeout: 15_000 });
+  await expect(section(page).locator('[data-board-group="soon"]')).toContainText('demain');
   await app.close();
 });

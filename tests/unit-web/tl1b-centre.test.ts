@@ -3,8 +3,8 @@
  * placé après les groupes du projet, deux listes, lignes avec référence, titre, projet, échéance en toutes lettres et itinéraire
  * vers la fiche ; second nombre « Cartes N » séparé et jamais additionné ; liste « Me prévenir » ; accroches d'essai propres à
  * la section (aucun `data-group`, aucun `data-reminder-ref`) ; « Rien à signaler » exact ; aucun jargon, aucun « (s) ».
- * À l'étape 2b la notification n'existe pas et l'écran ne la mentionne pas (la case arrive à l'étape 3) : le contrôle des sources
- * est dans `tests/unit/tl1b-sources.test.ts` (projet « node », qui lit les fichiers).
+ * Étape 2b : la notification n'existait pas et l'écran ne la mentionnait pas ; étape 3 : la case et ses deux phrases arrivent avec
+ * le déclencheur (le contrôle des sources est dans `tests/unit/tl1b-sources.test.ts`, projet « node », qui lit les fichiers).
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -13,7 +13,7 @@ import { shellParams } from '../../src/core/contracts/api/shell';
 import type { BoardCardReminders } from '../../src/core/reminders/board-cards';
 import type { ReminderLine, Reminders } from '../../src/core/reminders/compute';
 import { ReminderPanel } from '../../src/renderer/features/reminders/ReminderCenter';
-import { boardBadgeName, boardCountName, boardSectionTitle, LEAD_LABELS } from '../../src/renderer/features/reminders/board-cards-model';
+import { BOARD_NOTIFICATION_LABEL, BOARD_NOTIFICATION_NOTE, BOARD_NOTIFICATION_ONLY_NOTE, boardBadgeName, boardCountName, boardSectionTitle, LEAD_LABELS } from '../../src/renderer/features/reminders/board-cards-model';
 import { REMINDERS_EMPTY, badgeName, lineRoute, skippedMessages } from '../../src/renderer/features/reminders/reminders-model';
 
 const line = (over: Partial<ReminderLine> & Pick<ReminderLine, 'group'>): ReminderLine => ({
@@ -124,9 +124,23 @@ describe('liste « Me prévenir »', () => {
     expect(html).toContain('ne sont disponibles que dans l’application de bureau');
   });
 
-  it('à l’étape 2b, l’écran ne mentionne pas la notification des cartes (ni case, ni phrase)', () => {
+  it('sans les propriétés de la notification, ni case ni phrase (le panneau ne promet que ce qu’il peut écrire)', () => {
     const html = board(cards([overdue, soon]));
-    expect(html).not.toContain('Notification des cartes du tableau');
+    expect(html).not.toContain(BOARD_NOTIFICATION_LABEL);
+    expect(html).not.toContain(BOARD_NOTIFICATION_NOTE);
+  });
+
+  it('étape 3 : la case « Notification des cartes du tableau » et ses deux phrases exactes', () => {
+    const html = board(cards([overdue]), { boardEnabled: true, onBoardEnabled: () => undefined });
+    expect(html).toMatch(/<input type="checkbox" checked=""[^>]*\/>Notification des cartes du tableau/);
+    expect(BOARD_NOTIFICATION_LABEL).toBe('Notification des cartes du tableau');
+    expect(html).toContain(BOARD_NOTIFICATION_NOTE);
+    expect(BOARD_NOTIFICATION_NOTE).toBe('Cette notification s’affiche une fois par jour, au lancement de l’application ou au passage de minuit si elle reste ouverte. Elle ne dit que des nombres, jamais le titre d’une carte.');
+    expect(html).toContain(BOARD_NOTIFICATION_ONLY_NOTE);
+    expect(BOARD_NOTIFICATION_ONLY_NOTE).toBe('Elle est indépendante de la notification de bureau des rappels : le même jour, vous pouvez recevoir les deux.');
+    // Coupée : la case n'est pas cochée ; hors application de bureau : grisée.
+    expect(board(cards([]), { boardEnabled: false, onBoardEnabled: () => undefined })).not.toMatch(/<input type="checkbox" checked=""[^>]*\/>Notification des cartes/);
+    expect(board(cards([]), { boardEnabled: true, onBoardEnabled: () => undefined }, false)).toMatch(/<input type="checkbox"[^>]*disabled=""[^>]*\/>Notification des cartes/);
   });
 
   it('aucun jargon, aucun « (s) », aucune troncature', () => {

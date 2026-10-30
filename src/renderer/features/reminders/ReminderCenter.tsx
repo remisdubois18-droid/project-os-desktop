@@ -12,7 +12,7 @@ import { call, onAppEvent, toApiError, type ApiError } from '../../api/client';
 import { Button, ErrorBanner } from '../../components/ui';
 import { useNavigation, type Route } from '../../shell/navigation';
 import { BoardCardsSection } from './BoardCardsSection';
-import { LEAD_CHOICES, LEAD_LABEL, LEAD_LABELS, BOARD_SECTION_LABEL, boardBadgeName } from './board-cards-model';
+import { BOARD_NOTIFICATION_LABEL, BOARD_NOTIFICATION_NOTE, BOARD_NOTIFICATION_ONLY_NOTE, LEAD_CHOICES, LEAD_LABEL, LEAD_LABELS, BOARD_SECTION_LABEL, boardBadgeName } from './board-cards-model';
 import { cancelReminders, loadRemindersShared, localToday, type RemindersLoad } from './data';
 import {
   NO_SKIPPED,
@@ -51,6 +51,8 @@ export function ReminderPanel({
   board,
   boardLead,
   onBoardLead,
+  boardEnabled,
+  onBoardEnabled,
 }: {
   reminders: Reminders;
   today: string;
@@ -64,6 +66,9 @@ export function ReminderPanel({
   board?: BoardCardReminders;
   boardLead?: BoardLeadDays;
   onBoardLead?: (lead: BoardLeadDays) => void;
+  /** Notification des cartes du tableau (TL1B, étape 3) : la case n'existe que si le panneau sait l'écrire. */
+  boardEnabled?: boolean;
+  onBoardEnabled?: (enabled: boolean) => void;
 }) {
   const groups = centerGroups(reminders);
   const boardTotal = board?.total ?? 0;
@@ -155,6 +160,12 @@ export function ReminderPanel({
       {onBoardLead && boardLead !== undefined && (
         <fieldset className="reminders-settings" data-testid="reminders-board-settings">
           <legend>{BOARD_SECTION_LABEL}</legend>
+          {onBoardEnabled && boardEnabled !== undefined && (
+            <label className="reminders-choice">
+              <input type="checkbox" checked={boardEnabled} disabled={off} onChange={(e) => onBoardEnabled(e.target.checked)} />
+              {BOARD_NOTIFICATION_LABEL}
+            </label>
+          )}
           <div className="reminders-lead">
             <label htmlFor={leadId}>{LEAD_LABEL}</label>
             <select id={leadId} value={boardLead} disabled={off} onChange={(e) => onBoardLead(Number(e.target.value) as BoardLeadDays)}>
@@ -165,6 +176,12 @@ export function ReminderPanel({
               ))}
             </select>
           </div>
+          {onBoardEnabled && boardEnabled !== undefined && (
+            <>
+              <p className="muted small reminders-note">{BOARD_NOTIFICATION_NOTE}</p>
+              <p className="muted small reminders-note">{BOARD_NOTIFICATION_ONLY_NOTE}</p>
+            </>
+          )}
         </fieldset>
       )}
     </div>
@@ -187,6 +204,7 @@ export function ReminderCenter() {
   const [settings, setSettings] = useState<SettingsView>(UNAVAILABLE);
   const [settingsError, setSettingsError] = useState<ApiError | null>(null);
   const [lead, setLead] = useState<BoardLeadDays>(DEFAULT_LEAD);
+  const [boardEnabled, setBoardEnabled] = useState(true);
   const button = useRef<HTMLButtonElement>(null);
   const panelId = useId();
   const dayRef = useRef('');
@@ -235,7 +253,10 @@ export function ReminderCenter() {
   // « Me prévenir » : réglage du poste, relu avec les autres ; non pris en charge (hors application de bureau) : 3 jours.
   const readLead = () =>
     call('shell.getBoardReminderSettings').then(
-      (s) => setLead(s.leadDays),
+      (s) => {
+        setLead(s.leadDays);
+        setBoardEnabled(s.enabled);
+      },
       () => setLead(DEFAULT_LEAD),
     );
   useEffect(() => {
@@ -262,6 +283,18 @@ export function ReminderCenter() {
     setLead(leadDays);
     call('shell.setBoardReminderSettings', { leadDays }).then(
       (s) => setLead(s.leadDays),
+      (e) => {
+        setSettingsError(toApiError(e));
+        void readLead();
+      },
+    );
+  };
+  // La notification des cartes : le changement s'applique à l'écran, la valeur écrite par le poste le confirme.
+  const changeBoardEnabled = (enabled: boolean) => {
+    setSettingsError(null);
+    setBoardEnabled(enabled);
+    call('shell.setBoardReminderSettings', { enabled }).then(
+      (s) => setBoardEnabled(s.enabled),
       (e) => {
         setSettingsError(toApiError(e));
         void readLead();
@@ -320,6 +353,8 @@ export function ReminderCenter() {
               board={board}
               boardLead={lead}
               onBoardLead={changeLead}
+              boardEnabled={boardEnabled}
+              onBoardEnabled={changeBoardEnabled}
               settingsError={settingsError}
               onSettings={change}
               onClose={close}

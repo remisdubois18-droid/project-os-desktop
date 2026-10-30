@@ -146,6 +146,10 @@ export function createShellHandlers(
       if (!boardReminders) throw new PosError('UNSUPPORTED', 'Les rappels des cartes du tableau ne sont pas disponibles ici.');
       return boardReminders.getSettings();
     },
+    'shell.notifyBoardCards': (p) => {
+      if (!boardReminders) throw new PosError('UNSUPPORTED', 'Les rappels des cartes du tableau ne sont pas disponibles ici.');
+      return boardReminders.notify(p);
+    },
     'shell.setBoardReminderSettings': (p) => {
       if (!boardReminders) throw new PosError('UNSUPPORTED', 'Les rappels des cartes du tableau ne sont pas disponibles ici.');
       return boardReminders.setSettings({ ...(p.enabled !== undefined ? { enabled: p.enabled } : {}), ...(p.leadDays !== undefined ? { leadDays: p.leadDays } : {}) });

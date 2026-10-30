@@ -34,6 +34,7 @@ import { CodeDefautNotices } from '../features/access/CodeDefaut';
 import { JoinFinish } from '../features/team-setup/JoinFinish';
 import { NavigationContext, type LeaveGuard, type Route } from './navigation';
 import { ReminderCenter } from '../features/reminders/ReminderCenter';
+import { startBoardCardsReminder } from './board-reminder';
 
 export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   // Écran d'arrivée : celui de la disposition du compte ; sans disposition enregistrée, « Mon travail »
@@ -131,6 +132,8 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
       }),
     [],
   );
+  // Notification des cartes du tableau (TL1B, D-69) : son propre déclencheur, indépendant du précédent.
+  useEffect(() => startBoardCardsReminder((message) => sayRef.current(message)), []);
 
   const saveName = async (e: FormEvent) => {
     e.preventDefault();
