@@ -174,3 +174,74 @@ test('rappels : une carte à échéance dépassée ne déclenche aucune notifica
   expect(existsSync(file) ? readFileSync(file, 'utf8').trim() : '').toBe('');
   await next.app.close();
 });
+
+const projectsPage = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets' }).first();
+
+test('« Nouveau tableau » : un nom, Entrée ; un seul tableau malgré les doubles envois ; nom vide ou trop long refusé ; focus rendu ; clavier seul', async () => {
+  test.setTimeout(240_000);
+  const s = sandbox();
+  const { page } = await start(s);
+  await projectsPage(page).click().catch(() => undefined);
+  const buttons = page.getByRole('button', { name: 'Nouveau tableau' });
+  await expect(buttons).toHaveCount(2); // l'en-tête et l'état vide
+  const names = async () => (await api<{ name: string; methodKey: string; methodVersion: string }[]>(page, 'projects.list', {}));
+
+  // 1. Échap et « Annuler » : le champ se ferme et le focus revient au bouton qui l'a ouvert (celui de l'état vide, puis celui de l'en-tête).
+  await buttons.nth(1).click();
+  const field = page.getByLabel('Nom du tableau');
+  await expect(field).toBeFocused();
+  await expect(page.getByTestId('new-board-field')).toContainText('Un tableau est un projet « Tableau libre » : des cartes rangées dans des colonnes que vous créez.');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('new-board-field')).toHaveCount(0);
+  await expect(buttons.nth(1)).toBeFocused();
+  await buttons.nth(0).click();
+  await page.getByRole('button', { name: 'Annuler' }).click();
+  await expect(page.getByTestId('new-board-field')).toHaveCount(0);
+  await expect(buttons.nth(0)).toBeFocused();
+  expect(await names()).toEqual([]);
+
+  // 2. Nom vide, d'espaces ou de 201 signes : message dit, rien créé, le champ garde le texte et le focus.
+  await buttons.nth(0).click();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('alert')).toHaveText('Donnez un nom au tableau.');
+  await expect(field).toBeFocused();
+  await expect(field).toHaveAttribute('aria-invalid', 'true');
+  await expect(field).toHaveAttribute('aria-describedby', /new-board-error/);
+  await field.fill('     ');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('alert')).toHaveText('Donnez un nom au tableau.');
+  const long = 'é'.repeat(201);
+  await field.fill(long);
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('alert')).toHaveText('Ce nom est trop long : 200 signes au plus.');
+  await expect(field).toHaveValue(long);
+  expect(await names()).toEqual([]);
+
+  // 3. Un nom valide + Entrée deux fois : un seul tableau, méthode « Tableau libre » 1.2.0, onglet Kanban, tableau vide et invite.
+  await field.fill('  Plan d’été  ');
+  await field.press('Enter');
+  await field.press('Enter').catch(() => undefined);
+  await expect(page.getByRole('tab', { name: 'Kanban', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('kanban-start-columns')).toBeVisible();
+  await expect(page.locator('.kanban-card')).toHaveCount(0);
+  const created = await names();
+  expect((await api<{ columns: unknown[] }>(page, 'board.get', { projectId: (await api<{ id: string }[]>(page, 'projects.list', {}))[0]!.id, viewKey: 'kanban' })).columns).toEqual([]); // aucune colonne créée d'office (P3)
+  expect(created.map((p) => [p.name, p.methodKey, p.methodVersion])).toEqual([['Plan d’été', 'builtin.board', '1.2.0']]);
+  await shot(page, 'tl1-nouveau-tableau-cree');
+
+  // 4. Clic puis Entrée, et un second tableau de même nom : permis (deux projets). Parcours au clavier seul (Tab, Entrée).
+  await projectsPage(page).click();
+  const header = page.getByRole('button', { name: 'Nouveau tableau' });
+  await header.focus();
+  await page.keyboard.press('Enter');
+  await expect(field).toBeFocused();
+  await page.keyboard.type('Plan d’été');
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Créer le tableau' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Annuler' })).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('tab', { name: 'Kanban', exact: true })).toHaveAttribute('aria-selected', 'true');
+  expect((await names()).filter((p) => p.name === 'Plan d’été')).toHaveLength(2);
+});
