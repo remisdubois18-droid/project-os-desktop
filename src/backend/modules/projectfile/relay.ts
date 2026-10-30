@@ -3,13 +3,13 @@
  * relais de ce poste. Aucune écriture dans ce fichier à ce stade ; les transitions (donner, rendre, reprendre la main,
  * prolonger) viennent aux étapes suivantes. Lecture seule, refusée en espace d'équipe.
  */
-import type { ProjectFileGivePreview, ProjectFileGiven, ProjectFileOfferView, ProjectFileRelayInspection, ProjectRelayView } from '../../../core/contracts/api/projectfile';
+import type { ProjectFileGivePreview, ProjectFileGiven, ProjectFileHandedBack, ProjectRelayChanged, ProjectFileOfferView, ProjectFileRelayInspection, ProjectRelayView } from '../../../core/contracts/api/projectfile';
 import type { Actor } from '../../../core/contracts/entities';
 import { PROJECT_FILE_PHRASES, type ProjectFileHeader } from '../../../core/contracts/project-file';
 import type { RelayClosedReason, RelayKind, RelayRole, RelayState } from '../../../core/contracts/project-relay';
 import { newId } from '../../../core/domain/ids';
 import { displayText } from '../../../core/domain/project-file';
-import { canGive, isAddressedTo, judgeRecipient, judgeUntil, motiveRequired, parseRelayOffer, relayDue } from '../../../core/domain/project-relay';
+import { canExtend, canGive, canHandBack, canReclaim, isAddressedTo, judgeMotive, judgeRecipient, judgeUntil, motiveRequired, parseRelayOffer, relayDue } from '../../../core/domain/project-relay';
 import type { RelayOffer } from '../../../core/contracts/project-relay';
 import { dueText } from '../../../core/domain/relay-text';
 import { documentsFolderOf } from '../../workspace/integrity';
@@ -258,4 +258,139 @@ export function relayInspection(session: WorkspaceSession, header: Pick<ProjectF
     motiveRequired: motiveRequired(offer, profile, ownOfferIds(session)),
     alreadyTaken: offer !== null && offer.kind === 'give' && alreadyTaken(session, offer.relayId),
   };
+}
+
+/* ------------------------------------------------------------------ Rendre, reprendre la main, prolonger (F3) ---- */
+
+const HANDED_BACK_SUMMARY = 'Projet rendu depuis ce poste';
+const RECLAIMED_SUMMARY = 'Main reprise sur un projet donné';
+const EXTENDED_SUMMARY = 'Date de fin d’un prêt changée';
+
+/** Trace propre au poste d'un acte local ; son échec ne défait pas l'acte (avertissement dit par l'appelant). */
+function traceOut(session: WorkspaceSession, projectId: string, relayId: string, action: string, summary: string, changes: { field: string; before: unknown; after: unknown }[], data: Record<string, unknown> = {}): boolean {
+  try {
+    session.tx(() => session.record({ projectId, entityKind: 'project_relay_out', entityId: relayId, action, data: { summary, ...data }, changes }));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export interface HandBackInput {
+  session: WorkspaceSession;
+  modules: readonly BackendModule[];
+  profile: Actor;
+  projectId: string;
+  plain?: boolean | undefined;
+}
+
+/**
+ * Rend un projet prêté : écrit un fichier `return` (à l'offre vérifiée : `to` = la personne qui a prêté, `inReplyTo` = l'offre
+ * du prêt), ferme la ligne `handed_back` et y met l'état commun, qui permettra de recevoir plus tard une mise à jour de l'autre.
+ * Même ordre que le don : ligne, fichier, trace. Un projet déjà rendu tel quel n'écrit rien (« déjà rendu »).
+ */
+export async function handBackProject(input: HandBackInput, internals: DepositInternals = {}): Promise<ProjectFileHandedBack> {
+  const { session } = input;
+  if (input.plain !== true) throw refusal('VALIDATION', null, NOT_PLAIN);
+  if (isTeamSpace(session)) throw refusal('UNSUPPORTED', 'team_space', PROJECT_FILE_PHRASES.team_space);
+  const project = session.db.get<{ deleted_at: string | null }>('SELECT deleted_at FROM projects WHERE id = ?', input.projectId);
+  if (!project) throw refusal('NOT_FOUND', null, 'Ce projet n’existe pas dans cet espace.');
+  if (project.deleted_at) throw refusal('VALIDATION', 'in_trash', PROJECT_FILE_PHRASES.in_trash);
+  const open = openRelayOf(session, input.projectId);
+  const verdict = canHandBack(open === null ? null : { role: open.role, kind: open.kind, state: open.state });
+  if (!verdict.ok || open === null) throw refusal('VALIDATION', 'not_lent', PROJECT_FILE_PHRASES.not_lent);
+  const db = session.db;
+  const relayId = newId();
+  const closedAt = (): string => session.now();
+
+  const relay: DepositRelay = {
+    kind: 'return',
+    relayId,
+    offer: {
+      kind: 'return',
+      relayId,
+      from: { id: input.profile.id, name: input.profile.name },
+      to: open.counterpart_name === null ? null : { ...(open.counterpart_id ? { id: open.counterpart_id } : {}), name: open.counterpart_name },
+      until: null,
+      inReplyTo: open.offer_id,
+      takeover: false,
+    },
+    open: (f) => {
+      session.tx(() =>
+        db.run(
+          `UPDATE ${RELAY_TABLE} SET state = 'closed', closed_reason = 'handed_back', closed_at = ?, state_head_event_id = ?, state_events = ?, state_rows_sha256 = ? WHERE id = ? AND state = 'open'`,
+          closedAt(),
+          f.common!.headEventId,
+          f.common!.events,
+          f.common!.rowsSha256,
+          open.id,
+        ),
+      );
+    },
+    abort: () => {
+      try {
+        session.tx(() =>
+          db.run(`UPDATE ${RELAY_TABLE} SET state = 'open', closed_reason = NULL, closed_at = NULL, state_head_event_id = ?, state_events = ?, state_rows_sha256 = ? WHERE id = ?`, open.state_head_event_id, open.state_events, open.state_rows_sha256, open.id),
+        );
+      } catch {
+        /* la compensation ne masque pas la cause de l'échec */
+      }
+    },
+    written: (fileName, f) => {
+      const warnings: string[] = [];
+      try {
+        session.tx(() => db.run(`UPDATE ${RELAY_TABLE} SET file_name = ?, file_body_sha256 = ? WHERE id = ?`, fileName, f.bodySha256, open.id));
+      } catch {
+        warnings.push(NO_COMPLETE);
+      }
+      if (!traceOut(session, input.projectId, open.id, 'relay_handed_back', HANDED_BACK_SUMMARY, [{ field: 'returnedTo', before: null, after: open.counterpart_name }], { bodySha256: f.bodySha256, events: f.events })) warnings.push('Le projet est rendu, mais la trace de ce retour n’a pas pu être écrite dans l’historique.');
+      return warnings;
+    },
+  };
+  const deposited = await depositProject({ session, modules: input.modules, profile: input.profile, projectId: input.projectId, plain: true, relay }, internals);
+  return { ...deposited, relayId, returnedTo: open.counterpart_name === null ? null : displayText(open.counterpart_name), alreadyHandedBack: false };
+}
+
+export interface ReclaimInput {
+  session: WorkspaceSession;
+  projectId: string;
+  motive: string;
+}
+
+/** Reprendre la main : acte local sur la table (permis pour un projet supprimé, clos ou archivé et pour une ligne « fichier non écrit »). Le fichier donné reste. */
+export function reclaimRelay(input: ReclaimInput): ProjectRelayChanged & { warnings: string[] } {
+  const { session } = input;
+  if (isTeamSpace(session)) throw refusal('UNSUPPORTED', 'team_space', PROJECT_FILE_PHRASES.team_space);
+  const open = openRelayOf(session, input.projectId);
+  const verdict = canReclaim(open === null ? null : { role: open.role, kind: open.kind, state: open.state });
+  if (!verdict.ok || open === null) throw refusal('VALIDATION', 'not_given', PROJECT_FILE_PHRASES.not_given);
+  const motive = judgeMotive(input.motive);
+  if (!motive.ok) throw refusal('VALIDATION', motive.reason, PROJECT_FILE_PHRASES[motive.reason]);
+  session.tx(() =>
+    session.db.run(`UPDATE ${RELAY_TABLE} SET state = 'closed', closed_reason = 'reclaimed', closed_at = ?, motive = ? WHERE id = ?`, session.now(), motive.value, open.id),
+  );
+  const warnings: string[] = [];
+  if (!traceOut(session, input.projectId, open.id, 'relay_reclaimed', RECLAIMED_SUMMARY, [{ field: 'motive', before: null, after: motive.value }])) warnings.push('La main est reprise, mais la trace n’a pas pu être écrite dans l’historique.');
+  return { relayId: open.id, projectId: input.projectId, fileName: open.file_name, until: open.until_date, warnings };
+}
+
+export interface ExtendInput {
+  session: WorkspaceSession;
+  projectId: string;
+  until: string;
+}
+
+/** Prolonger : la date **de ce poste** seulement ; l'autre poste garde celle de l'offre qu'il a lue. */
+export function extendRelay(input: ExtendInput): ProjectRelayChanged & { warnings: string[] } {
+  const { session } = input;
+  if (isTeamSpace(session)) throw refusal('UNSUPPORTED', 'team_space', PROJECT_FILE_PHRASES.team_space);
+  const open = openRelayOf(session, input.projectId);
+  const verdict = canExtend(open === null ? null : { role: open.role, kind: open.kind, state: open.state }, open?.until_date != null);
+  if (!verdict.ok || open === null) throw refusal('VALIDATION', verdict.ok ? 'not_lent' : verdict.reason, PROJECT_FILE_PHRASES[verdict.ok ? 'not_lent' : verdict.reason]);
+  const until = judgeUntil(input.until, todayOf(session));
+  if (!until.ok || until.value === null) throw refusal('VALIDATION', 'date_invalid', PROJECT_FILE_PHRASES.date_invalid);
+  session.tx(() => session.db.run(`UPDATE ${RELAY_TABLE} SET until_date = ? WHERE id = ?`, until.value, open.id));
+  const warnings: string[] = [];
+  if (!traceOut(session, input.projectId, open.id, 'relay_extended', EXTENDED_SUMMARY, [{ field: 'until', before: open.until_date, after: until.value }])) warnings.push('La date est changée, mais la trace n’a pas pu être écrite dans l’historique.');
+  return { relayId: open.id, projectId: input.projectId, fileName: open.file_name, until: until.value, warnings };
 }
