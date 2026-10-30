@@ -742,6 +742,11 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   // lire vise le projet entier, comme `board.get` : un compte à lecture limitée ne voit pas la marque.
   'board.setDone': w('Marquer une carte comme terminée ou non', 'items', item('itemId')),
   'board.getDone': r('Lire les cartes terminées d’un tableau', 'items', project()),
+  // T4a : archiver une carte. Lire l'archive vise le projet entier, comme `board.get` (un compte à lecture limitée ne la lit pas). Écrire :
+  // groupe « Objets » ; la cible de l'appel est le projet (une liste de cartes), le service contrôle le droit d'écrire sur chaque carte.
+  'board.getArchive': r('Lire les cartes archivées d’un tableau', 'items', project()),
+  'board.archiveCards': w('Archiver des cartes du tableau', 'items', project()),
+  'board.restoreCards': w('Restaurer des cartes archivées du tableau', 'items', project()),
 
   /* ---------------------------------------------------------------- Étiquettes d'un projet (module `labels`, D2a) */
   // Lire, créer et poser relèvent du groupe « Objets » (le Contributeur crée et pose sans quitter le tableau) ; renommer,
