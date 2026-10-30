@@ -55,7 +55,7 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
   }
 
   return (
-    <div className="view timeline" data-view={view.key}>
+    <div className="view timeline" data-view={view.key} data-filter-frame="" {...filter.frameProps}>
       <KanbanFilterBar {...filter.barProps} />
       {planned.length === 0 &&
         (filter.active && viewItems.length > 0 && unplanned.length === 0 ? (

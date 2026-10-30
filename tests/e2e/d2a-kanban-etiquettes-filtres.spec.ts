@@ -1032,7 +1032,8 @@ test('copie partielle : la vue Kanban n’y est pas proposée ; ni pastille, ni 
       await expect(pageB.getByTestId('kanban-labels')).toHaveCount(0);
       await expect(pageB.getByTestId('kanban-labels-open')).toHaveCount(0);
       await expect(pageB.getByTestId('kanban-labels-limited')).toHaveCount(0);
-      await expect(pageB.getByTestId('kanban-filter-open')).toHaveCount(0);
+      // TL3 (D-63) : le filtre commun fonctionne sur les éléments rendus d'une copie partielle (aucune lecture de plus) ; sans filtre, aucun bandeau.
+      await expect(pageB.getByTestId('kanban-filter-open')).toHaveCount(name === 'Historique' ? 0 : 1);
       await expect(pageB.getByTestId('kanban-filter-banner')).toHaveCount(0);
       await expect(pageB.getByTestId('kanban-limit-open')).toHaveCount(0);
       await expect(pageB.getByTestId('kanban-col-menu')).toHaveCount(0); // TL2 : ni menu de colonne, donc aucune entrée « Limite de cartes… »

@@ -7,7 +7,7 @@
  * tableau (échéance du noyau, plus l'échéance dépassée d'une carte sans étapes de TL1), la marque « Terminé » n'est lue que si elle
  * est lisible (sinon « terminé » ne masque rien), la personne de l'écran vient de `use-current-person.ts`.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import type { Item } from '../../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import { cardHasDoneBox, markedOnBoard, type BoardDoneRecord } from '../../../../core/domain/board-done';
@@ -16,8 +16,10 @@ import { toIsoDate } from '../../../../core/domain/dates';
 import { overdueIds } from '../../../components/overdue';
 import type { ProjectContext } from '../../types';
 import { isCopy } from '../copy-text';
+import { callIfAllowed } from '../../../components/permissions';
 import { rememberFilter, rememberedFilter } from '../projectNavAdapter';
-import { EMPTY_FILTER, applyToItems, isFilterActive, makeFilterEnv, peopleIn, pruneLabelIds, type FilterEnv, type KanbanFilter } from './kanban-filter';
+import { EMPTY_FILTER, applyToItems, isFilterActive, makeFilterEnv, peopleIn, pruneLabelIds, shortcutAction, type FilterEnv, type KanbanFilter } from './kanban-filter';
+import { KEYS_NOTHING, keysCleared, type FilterNoun } from './kanban-filter-messages';
 import type { KanbanFilterBarProps } from './KanbanFilterBar';
 import { useCurrentPerson } from './use-current-person';
 import { useDoneState } from './use-done-state';
@@ -101,6 +103,80 @@ export function useSharedFilter(projectId: string, knownLabelIds: readonly strin
   return { filter, setFilter, clear: () => setFilter(EMPTY_FILTER), active: isFilterActive(filter), removedLabelIds: removed, me: scope.me };
 }
 
+export interface FilterKeys {
+  /** Touches actives : vrai seulement une fois le réglage du poste lu. */
+  enabled: boolean;
+  /** Le réglage a été lu : sans lecture, la case n'est pas proposée et les touches restent coupées. */
+  readable: boolean;
+  /** Dernière annonce (« Filtre effacé… », « Aucun filtre à effacer. »), pour la région `role="status"`. */
+  notice: string;
+  onToggle: (enabled: boolean) => void;
+}
+
+const NOTICE_MS = 6000;
+
+/**
+ * Touches `f` (ouvrir le filtre) et `x` (l'effacer) d'une vue (TL3). Le gestionnaire se pose sur le cadre de la vue (jamais
+ * `window`) : la touche n'agit que si un contrôle de la vue, ou le cadre lui-même, a le focus. Le réglage du poste est lu une fois,
+ * après vérification du droit sans trace ; en cas d'échec ou de refus, les touches restent coupées. Ouvrir donne d'abord le focus au
+ * bouton « Filtrer » : la fenêtre le rend à sa fermeture. Effacer passe par le bouton « Effacer » du bandeau (qui rend le focus à « Filtrer »).
+ */
+export function useFilterKeys(active: boolean, what: FilterNoun): { frameProps: { tabIndex: -1; onKeyDown: (e: KeyboardEvent<HTMLElement>) => void }; keys: FilterKeys } {
+  const [setting, setSetting] = useState<{ enabled: boolean; readable: boolean }>({ enabled: false, readable: false });
+  const [notice, setNotice] = useState('');
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    let live = true;
+    callIfAllowed('shell.getShortcutSettings', undefined)
+      .then((r) => {
+        if (live && r) setSetting({ enabled: r.enabled, readable: true });
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+      if (timer.current) clearTimeout(timer.current);
+    };
+  }, []);
+  const say = (text: string) => {
+    setNotice(text);
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => setNotice(''), NOTICE_MS);
+  };
+  const onToggle = (enabled: boolean) => {
+    // La case suit l'écriture faite au poste, pas le clic.
+    callIfAllowed('shell.setShortcutSettings', { enabled })
+      .then((r) => {
+        if (r) setSetting({ enabled: r.enabled, readable: true });
+      })
+      .catch(() => undefined);
+  };
+  const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
+    const action = shortcutAction(
+      { key: e.key, ctrlKey: e.ctrlKey, altKey: e.altKey, metaKey: e.metaKey, repeat: e.repeat, isComposing: e.nativeEvent.isComposing, target: e.target as HTMLElement },
+      setting.enabled,
+      document.querySelector('[role="dialog"]') !== null,
+    );
+    if (!action) return;
+    const frame = e.currentTarget;
+    if (action === 'open') {
+      const button = frame.querySelector<HTMLElement>('[data-testid="kanban-filter-open"]');
+      if (!button) return;
+      e.preventDefault();
+      button.focus();
+      button.click();
+      return;
+    }
+    e.preventDefault();
+    if (!active) {
+      say(KEYS_NOTHING);
+      return;
+    }
+    frame.querySelector<HTMLElement>('[data-testid="kanban-filter-clear"]')?.click();
+    say(keysCleared(what));
+  };
+  return { frameProps: { tabIndex: -1, onKeyDown }, keys: { enabled: setting.enabled, readable: setting.readable, notice, onToggle } };
+}
+
 /**
  * Ce que le filtre lit pour une vue autre que le Kanban, et seulement quand cela sert : les étiquettes ne se lisent pas en copie
  * partielle ; la marque « Terminé » ne se lit que si un type de la vue peut la porter (et jamais en copie). Le droit de lire est
@@ -118,6 +194,8 @@ export interface ViewFilter {
   active: boolean;
   /** Ce que la barre reçoit : `<KanbanFilterBar {...barProps} />`. */
   barProps: KanbanFilterBarProps;
+  /** À poser sur le cadre de la vue : `<div {...frameProps}>` (focalisable, reçoit les touches `f` et `x`). */
+  frameProps: ReturnType<typeof useFilterKeys>['frameProps'];
 }
 
 /**
@@ -144,6 +222,7 @@ export function useViewFilter(ctx: ProjectContext, typeKeys: readonly string[], 
     doneLimited: done.limited || !reads.done,
     doneReady: done.ready,
   });
+  const { frameProps, keys } = useFilterKeys(shared.active, 'éléments');
   const kept = applyToItems(items, shared.filter, env);
   const hidden = items.length - kept.length;
   const boxes = reads.done && !done.limited ? items.filter((i) => cardHasDoneBox(def, i.typeKey)).length : 0;
@@ -151,7 +230,9 @@ export function useViewFilter(ctx: ProjectContext, typeKeys: readonly string[], 
     kept,
     hidden,
     active: shared.active,
+    frameProps,
     barProps: {
+      keys,
       shared: true,
       what: 'éléments',
       me: shared.me,

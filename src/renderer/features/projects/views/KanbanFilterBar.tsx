@@ -39,6 +39,8 @@ import {
   FILTER_TODAY,
   FILTER_WORDS,
   FILTER_WORDS_HELP,
+  KEYS_HELP,
+  KEYS_LABEL,
   SHARED_FILTER_NOTE,
   filterMine,
   filterSummary,
@@ -48,6 +50,7 @@ import {
   sharedFilterSummary,
   type FilterNoun,
 } from './kanban-filter-messages';
+import type { FilterKeys } from './use-shared-filter';
 import { DUE_RANGES, EMPTY_FILTER, FILTER_MAX_TEXT, dueRangesOf, isFilterActive, type DueRange, type KanbanFilter } from './kanban-filter';
 
 export interface KanbanFilterBarProps {
@@ -79,11 +82,13 @@ export interface KanbanFilterBarProps {
   otherView?: boolean;
   /** Le compte ne lit pas les étiquettes : une phrase le dit, le critère est absent. */
   labelsLimited?: boolean;
+  /** Touches `f` et `x` (TL3) : l'interrupteur du poste, et l'annonce de la dernière touche. Absent : ni case, ni annonce. */
+  keys?: FilterKeys;
 }
 
 const toggle = <T,>(list: readonly T[], value: T, on: boolean): T[] => (on ? [...list.filter((v) => v !== value), value] : list.filter((v) => v !== value));
 
-export function KanbanFilterBar({ filter, onChange, labels, people, hidden, doneInfo = null, defaultOpen = false, shared = false, what = 'cartes', me = null, otherView = false, labelsLimited = false }: KanbanFilterBarProps) {
+export function KanbanFilterBar({ filter, onChange, labels, people, hidden, doneInfo = null, defaultOpen = false, shared = false, what = 'cartes', me = null, otherView = false, labelsLimited = false, keys }: KanbanFilterBarProps) {
   const [open, setOpen] = useState(defaultOpen);
   const active = isFilterActive(filter);
   const set = (patch: Partial<KanbanFilter>) => onChange({ ...filter, ...patch });
@@ -135,6 +140,11 @@ export function KanbanFilterBar({ filter, onChange, labels, people, hidden, done
           </p>
         )}
       </div>
+      {keys && (
+        <p className={keys.notice ? 'small muted' : 'sr-only'} role="status" data-testid="kanban-filter-notice">
+          {keys.notice}
+        </p>
+      )}
       {labelsLimited && (
         <p className="kanban-labels-limited small muted" data-testid="kanban-labels-limited">
           {LABELS_LIMITED}
@@ -248,6 +258,15 @@ export function KanbanFilterBar({ filter, onChange, labels, people, hidden, done
                 </div>
                 {otherView && <span className="small muted">{FILTER_DONE_OTHER_VIEW}</span>}
               </fieldset>
+            )}
+            {shared && keys?.readable && (
+              <div className="kanban-filter-keys">
+                <label className="kanban-filter-choice">
+                  <input type="checkbox" data-testid="kanban-filter-keys" checked={keys.enabled} onChange={(e) => keys.onToggle(e.target.checked)} />
+                  {KEYS_LABEL}
+                </label>
+                <span className="small muted">{KEYS_HELP}</span>
+              </div>
             )}
           </div>
         </Modal>

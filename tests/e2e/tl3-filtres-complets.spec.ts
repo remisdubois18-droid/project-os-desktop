@@ -418,3 +418,130 @@ test('filtre complet dans la Liste, le Calendrier et le Planning : mêmes critè
   expect(JSON.stringify(await doneRowsOf(page, projectId))).toBe(marksBefore);
   await app.close();
 });
+
+/** Élément qui a le focus : dans la fenêtre « Filtrer », ou le bouton « Filtrer » ? */
+const focusIs = (page: Page, testId: string) => expect(page.getByTestId(testId)).toBeFocused();
+const dialogs = (page: Page) => page.locator('[role="dialog"]');
+/** Donne le focus au cadre de la vue (rien d'autre n'a le focus dans la vue). */
+const focusFrame = (page: Page) => page.locator('[data-filter-frame]').first().focus();
+
+test('touches f et x : ouvrent et effacent le filtre dans chaque vue, jamais dans un champ ni un menu ; focus rendu ; interrupteur gardé au poste', async () => {
+  test.setTimeout(300_000);
+  const s = sandbox();
+  const { app, page } = await start(s);
+  const today = isoToday();
+  const projectId = await createBoard(page, 'Touches', [
+    { title: 'Rapport budget', fields: { responsable: 'Camille', echeance: today } },
+    { title: 'Réunion équipe', fields: { echeance: addDays(today, 2) } },
+    { title: 'Sans date' },
+  ]);
+  const eventsBefore = await eventsOf(page, projectId);
+  await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await expect(page.locator('.kanban-card')).toHaveCount(3);
+
+  // Kanban : f ouvre la fenêtre, le focus y entre ; Échap la ferme et le focus revient à « Filtrer ».
+  await focusFrame(page);
+  await page.keyboard.press('f');
+  await expect(page.getByRole('dialog', { name: 'Filtrer les cartes' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Filtrer les cartes' }).locator(':focus')).toHaveCount(1);
+  // f tapé dans le champ de texte : le caractère est écrit, aucune autre fenêtre ne s'ouvre.
+  await page.locator('#kanban-filter-text').fill('');
+  await page.locator('#kanban-filter-text').pressSequentially('rapport f');
+  await expect(page.locator('#kanban-filter-text')).toHaveValue('rapport f');
+  await expect(dialogs(page)).toHaveCount(1);
+  await page.locator('#kanban-filter-text').fill('rapport');
+  await page.keyboard.press('Escape');
+  await expect(dialogs(page)).toHaveCount(0);
+  await focusIs(page, 'kanban-filter-open');
+  await expect.poll(() => shown(page)).toEqual(['C-1']);
+
+  // x efface (le bandeau disparaît), le focus va à « Filtrer », l'annonce est dite dans une région status.
+  await focusFrame(page);
+  await page.keyboard.press('x');
+  await expect(banner(page)).toHaveCount(0);
+  await expect.poll(() => shown(page)).toEqual(['C-1', 'C-2', 'C-3']);
+  await focusIs(page, 'kanban-filter-open');
+  await expect(page.getByTestId('kanban-filter-notice')).toHaveText('Filtre effacé : toutes les cartes sont affichées.');
+  expect(await page.getByTestId('kanban-filter-notice').getAttribute('role')).toBe('status');
+  // x sans filtre actif : annonce, le focus ne bouge pas.
+  await page.keyboard.press('X');
+  await expect(page.getByTestId('kanban-filter-notice')).toHaveText('Aucun filtre à effacer.');
+  await focusIs(page, 'kanban-filter-open');
+
+  // f dans le champ d'ajout rapide d'une carte : rien ne s'ouvre, le caractère est écrit.
+  await page.locator('[id^="kanban-quick-"][id$="-open"]').first().click();
+  const quick = page.locator('.kanban-quick-add input, .kanban-quick-add textarea').first();
+  await quick.pressSequentially('f x');
+  await expect(quick).toHaveValue('f x');
+  await expect(dialogs(page)).toHaveCount(0);
+  await page.keyboard.press('Escape');
+
+  // Avec un menu du tableau ouvert, f et x n'ouvrent ni n'effacent rien.
+  await withFilter(page, async (dlg) => dlg.locator('#kanban-filter-text').fill('budget'));
+  await expect.poll(() => shown(page)).toEqual(['C-1']);
+  await page.getByTestId('kanban-board-menu').click();
+  await expect(page.getByRole('menu')).toBeVisible();
+  await page.keyboard.press('f');
+  await page.keyboard.press('x');
+  await expect(dialogs(page)).toHaveCount(0);
+  await expect(banner(page)).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await clearAll(page);
+
+  // Un parcours par vue : cadre focalisé, f ouvre ; focus hors de la vue, rien ; x efface.
+  for (const tab of ['Liste', 'Calendrier', 'Planning']) {
+    await page.getByRole('tab', { name: tab, exact: true }).click();
+    await expect(page.locator('[data-filter-frame]').first()).toBeVisible();
+    await page.getByRole('tab', { name: tab, exact: true }).focus();
+    await page.keyboard.press('f');
+    await expect(dialogs(page), `${tab} : focus hors de la vue`).toHaveCount(0);
+    await focusFrame(page);
+    await page.keyboard.press('f');
+    await expect(page.getByRole('dialog', { name: 'Filtrer les éléments' }), tab).toBeVisible();
+    await page.locator('#kanban-filter-text').fill('budget');
+    await page.keyboard.press('Escape');
+    await expect(dialogs(page)).toHaveCount(0);
+    await focusIs(page, 'kanban-filter-open');
+    await expect(banner(page), tab).toHaveCount(1);
+    await focusFrame(page);
+    await page.keyboard.press('x');
+    await expect(banner(page), tab).toHaveCount(0);
+    await focusIs(page, 'kanban-filter-open');
+    await expect(page.getByTestId('kanban-filter-notice')).toHaveText('Filtre effacé : tous les éléments sont affichés.');
+  }
+
+  // Interrupteur : coché au départ ; décocher (cliquer puis attendre l'état) coupe f et x ; la relance garde le choix.
+  await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await filterOpen(page);
+  const box = page.getByTestId('kanban-filter-keys');
+  await expect(box).toBeChecked();
+  await expect(page.getByRole('dialog', { name: 'Filtrer les cartes' })).toContainText('Décochez-la si vous utilisez un lecteur d’écran ou une dictée vocale.');
+  await shot(page, 'tl3-fenetre-filtrer-touches');
+  await box.click();
+  await expect(box).not.toBeChecked();
+  await filterClose(page);
+  await focusFrame(page);
+  await page.keyboard.press('f');
+  await expect(dialogs(page)).toHaveCount(0);
+  expect(await api<{ enabled: boolean }>(page, 'shell.getShortcutSettings', {})).toEqual({ enabled: false });
+  await app.close();
+  const next = await launch(s);
+  await applyHostedDisplay(next.app);
+  await next.page.getByRole('button', { name: 'Touches' }).first().click();
+  await next.page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await expect(next.page.locator('.kanban-card')).toHaveCount(3);
+  await focusFrame(next.page);
+  await next.page.keyboard.press('f');
+  await expect(dialogs(next.page)).toHaveCount(0);
+  await filterOpen(next.page);
+  await expect(next.page.getByTestId('kanban-filter-keys')).not.toBeChecked();
+  await next.page.getByTestId('kanban-filter-keys').click();
+  await expect(next.page.getByTestId('kanban-filter-keys')).toBeChecked();
+  await filterClose(next.page);
+  await focusFrame(next.page);
+  await next.page.keyboard.press('f');
+  await expect(next.page.getByRole('dialog', { name: 'Filtrer les cartes' })).toBeVisible();
+  await next.page.keyboard.press('Escape');
+  expect(await eventsOf(next.page, projectId)).toBe(eventsBefore);
+  await next.app.close();
+});
