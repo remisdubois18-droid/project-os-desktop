@@ -413,7 +413,7 @@ test('filtres : étiquette, personne, texte, échéance, combinaison, effacer ; 
   await dlg.getByTestId('kanban-filter-clear-all').click();
   await filterClose(page);
 
-  // 5. Local : aucune écriture, aucun événement ; il survit à l'ouverture d'une fiche et se perd en quittant le tableau et à la relance.
+  // 5. Local : aucune écriture, aucun événement ; il survit à l'ouverture d'une fiche et au passage à une autre vue (TL3, D-84), et se perd à la relance.
   dlg = await filterOpen(page);
   await dlg.locator('#kanban-filter-text').fill('rapport');
   await filterClose(page);
@@ -438,11 +438,11 @@ test('filtres : étiquette, personne, texte, échéance, combinaison, effacer ; 
   expect(existsSync(csv)).toBe(true);
   const exported = readFileSync(csv, 'utf8');
   for (const title of ['Préparer la réunion', 'Écrire le rapport', 'Relire', 'Archiver', 'Clôturer le budget']) expect(exported).toContain(title);
-  // Quitter le tableau : le filtre est perdu.
+  // Quitter le tableau pour une autre vue du projet : le filtre est gardé (TL3, D-84).
   await page.getByRole('tab', { name: 'Calendrier', exact: true }).click();
   await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
-  await expect.poll(() => allShown(page)).toHaveLength(5);
-  await expect(banner(page)).toHaveCount(0);
+  await expect.poll(() => allShown(page)).toEqual(['A-2']);
+  await expect(banner(page)).toContainText('4 cartes masquées par le filtre');
   // Un filtre actif puis une relance complète : plus de filtre.
   dlg = await filterOpen(page);
   await dlg.locator('#kanban-filter-text').fill('rapport');
@@ -587,17 +587,17 @@ test('filtre : une pose qui fait sortir la carte du filtre, ajout rapide masqué
   await expect(banner(page)).toContainText('1 carte masquée par le filtre');
   await expect.poll(() => allShown(page)).toEqual(['A-1', 'A-2', 'A-3']);
 
-  // Deux tableaux d'un même projet : le filtre de l'un n'apparaît pas dans l'autre, et se remet à zéro au changement de tableau.
+  // Deux tableaux d'un même projet : le filtre est commun au projet (TL3, D-84) — le second tableau le montre, et ce qui y est
+  // changé se retrouve dans le premier.
   await page.getByRole('tab', { name: 'Kanban bis' }).click();
-  await expect(page.locator('.kanban-card')).toHaveCount(4);
-  await expect(banner(page)).toHaveCount(0);
+  await expect(banner(page)).toContainText('1 carte masquée par le filtre');
   dlg = await filterOpen(page);
   await dlg.locator('#kanban-filter-text').fill('Autre');
   await filterClose(page);
   await expect.poll(() => allShown(page)).toEqual(['A-4']);
   await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
-  await expect(page.locator('.kanban-card')).toHaveCount(4);
-  await expect(banner(page)).toHaveCount(0);
+  await expect.poll(() => allShown(page)).toEqual(['A-4']);
+  await expect(banner(page)).toContainText('3 cartes masquées par le filtre');
   await app.close();
 });
 

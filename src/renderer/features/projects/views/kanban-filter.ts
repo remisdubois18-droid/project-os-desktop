@@ -83,7 +83,7 @@ export function labelIdsByItem(assignments: readonly { itemId: string; labelId: 
  * rôle `assignee` (un type sans ce rôle n'a pas de responsable), l'échéance celle des rôles `due` puis `date`, le retard
  * l'ensemble `overdueIds`. Aucune règle n'est copiée ici.
  */
-export function makeFilterEnv(args: { def: MethodDefinition; items: readonly Item[]; assignments: readonly { itemId: string; labelId: string }[]; late: ReadonlySet<string>; today: string }): FilterEnv {
+export function makeFilterEnv(args: { def: MethodDefinition; items: readonly Item[]; assignments: readonly { itemId: string; labelId: string }[]; late: ReadonlySet<string>; today: string; me?: string | null }): FilterEnv {
   const byId = new Map(args.items.map((i) => [i.id, i]));
   const labels = labelIdsByItem(args.assignments);
   return {
@@ -100,6 +100,12 @@ export function makeFilterEnv(args: { def: MethodDefinition; items: readonly Ite
     },
     late: args.late,
     today: args.today,
+    me: args.me ?? null,
+    descriptionOf: (c) => {
+      const item = byId.get(c.id);
+      const value = item ? roleOf(args.def, item, 'description') : undefined;
+      return value === undefined || value === null ? null : String(value);
+    },
   };
 }
 
