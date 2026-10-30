@@ -25,5 +25,7 @@ export const shellModule: BackendModule = {
     'shell.notifyDesktop': unsupported,
     'shell.getReminderSettings': unsupported,
     'shell.setReminderSettings': unsupported,
+    'shell.getBoardReminderSettings': unsupported,
+    'shell.setBoardReminderSettings': unsupported,
   }),
 };
