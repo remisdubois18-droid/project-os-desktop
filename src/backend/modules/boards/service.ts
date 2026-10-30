@@ -29,6 +29,10 @@ import { findType } from '../../../core/domain/method-model';
 import type { WorkspaceSession } from '../../workspace/session';
 import { startColumnId } from './migrations';
 
+/** Date et auteur des colonnes de départ : copie des constantes de la migration `boards.0004` (figée, non modifiée), pour que le crochet et la migration écrivent les mêmes lignes. */
+const START_AT = '2026-10-29T00:00:00.000Z';
+const START_BY = 'système';
+
 interface ColumnRow {
   id: string;
   project_id: string;
@@ -165,8 +169,11 @@ export class BoardService {
    */
   createStartColumns(project: Project): void {
     const def = this.s.projects.methodOf(project);
-    const now = this.s.now();
-    const who = this.s.actor.name;
+    // Mêmes date et auteur constants que la migration `boards.0004` : le crochet tourne aussi au rejeu, et chaque poste qui
+    // rejoue la même création de projet doit écrire exactement les mêmes lignes (empreinte de réplication), à l'identique
+    // d'un poste migré séparément.
+    const now = START_AT;
+    const who = START_BY;
     for (const view of def.views) {
       if (view.kind !== 'kanban') continue;
       const info = boardMode(def, view);

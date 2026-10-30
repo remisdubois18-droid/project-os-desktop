@@ -90,8 +90,11 @@ export async function seedDemenagement(a: BackendApp, env: TestEnv): Promise<See
   await call('comment.add', { itemId: a1, text: 'Penser à vérifier le contrat.' });
   const label = await call('label.create', { projectId, name: 'Urgent', color: 'rouge' });
   await call('label.attach', { itemId: a1, labelId: (label.labels ?? [])[0]?.id });
-  await call('board.setDisplay', { projectId, viewKey: 'kanban', stateKey: 'a_faire', label: 'Pour demain' });
-  await call('board.setLimit', { projectId, viewKey: 'kanban', columnKey: 'a_faire', limit: 5 });
+  // Colonnes libres (K-LIBRE) : la première colonne du tableau est renommée, puis reçoit une limite de cartes.
+  const board = await call('board.get', { projectId, viewKey: 'kanban' });
+  const firstColumn = board.columns[0];
+  await call('board.updateColumn', { projectId, id: firstColumn.id, label: 'Pour demain' });
+  await call('board.setLimit', { projectId, viewKey: 'kanban', columnKey: firstColumn.id, limit: 5 });
   await call('checklist.add', { itemId: a2, text: 'Scotch' });
   const file = join(src, 'liste.txt');
   writeFileSync(file, 'cartons, scotch\n');
