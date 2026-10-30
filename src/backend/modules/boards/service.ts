@@ -310,6 +310,9 @@ export class BoardService {
         if (item.deletedAt) throw new PosError('IMMUTABLE', 'Cet élément est supprimé : restaurez-le avant de le placer.');
         this.requireBoard(b);
         if (!b.view.typeKeys.includes(item.typeKey)) throw new PosError('VALIDATION', 'Cette carte n’est pas dans ce tableau.');
+        // T4a : une carte archivée ne se range plus (restaurez-la d'abord). Au rejeu l'opération est appliquée : le rang et le
+        // rangement sont écrits, la carte reste archivée (la ligne d'archive n'est pas touchée).
+        if (this.s.db.get('SELECT 1 AS x FROM board_archived_cards WHERE item_id = ?', item.id)) throw new PosError('IMMUTABLE', 'Cette carte est archivée : restaurez-la d’abord.');
       }
       const column = this.s.db.get<ColumnRow>('SELECT id, project_id, view_key, label, rank FROM board_columns WHERE id = ? AND project_id = ? AND view_key = ?', p.columnId, item.projectId, p.viewKey);
       if (!column) throw new PosError('NOT_FOUND', UNKNOWN_COLUMN, { id: p.columnId });

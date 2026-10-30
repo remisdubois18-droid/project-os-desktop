@@ -7,6 +7,7 @@ import { OverdueTag, overdueIds } from '../../../components/overdue';
 import type { ProjectContext } from '../../types';
 import { isCopy } from '../copy-text';
 import { dateOf, refNumber } from './common';
+import { ArchiveMention } from './KanbanArchivePanel';
 import { KanbanFilterBar } from './KanbanFilterBar';
 import { FILTER_EMPTY_PLANNING } from './kanban-filter-messages';
 import { useViewFilter } from './use-shared-filter';
@@ -57,6 +58,7 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
   return (
     <div className="view timeline" data-view={view.key} data-filter-frame="" {...filter.frameProps}>
       <KanbanFilterBar {...filter.barProps} />
+      <ArchiveMention count={filter.archived} withExport={false} />
       {planned.length === 0 &&
         (filter.active && viewItems.length > 0 && unplanned.length === 0 ? (
           <p className="muted" role="status" data-testid="view-filter-empty">
