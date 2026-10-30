@@ -1,72 +1,196 @@
 /**
- * Menu déroulant (R8 du chantier U, constat 19 de l'audit) : se ferme avec Échap, par un clic ailleurs ou après un
- * choix ; flèches haut et bas entre les entrées ; le focus revient au bouton à la fermeture par le clavier.
+ * Menu déroulant (R8 du chantier U, constat 19 de l'audit ; corrigé et étendu par TL2, étape 1) : rôles `menu` et `menuitem`,
+ * `aria-haspopup`, `aria-expanded`, `aria-controls`. Entrée, Espace ou flèche bas ouvrent et placent le focus sur la première
+ * entrée ; flèches haut et bas, Début et Fin circulent ; Échap ferme **le menu seul** et rend le focus au bouton ; Tab et
+ * Maj + Tab ferment et laissent le focus suivre l'ordre naturel ; un choix rend d'abord le focus au bouton, puis agit : une fenêtre
+ * qu'il ouvre rend donc le focus au bouton à sa fermeture, même si l'entrée a disparu. Le clic ailleurs ferme (et rend le focus au
+ * bouton si rien d'autre ne l'a pris). Options facultatives, que les appelants actuels ne passent pas : entrée désactivée avec sa
+ * raison (lue, atteignable aux flèches, Entrée ne fait rien), séparateur, identifiants d'essai, rappel de fermeture, liste
+ * flottante (position fixe, recalculée au défilement et au redimensionnement) pour un bouton placé dans un conteneur qui défile.
  */
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Button } from './ui';
 
 export interface MenuEntry {
   key: string;
   label: ReactNode;
   onSelect(): void;
+  /** Identifiant d'essai de l'entrée. */
+  testId?: string;
+  /** Entrée indisponible : la raison est écrite sous l'entrée et lue avec elle ; l'entrée reste atteignable, choisir ne fait rien. */
+  disabled?: string;
+  /** Trait de séparation avant l'entrée. */
+  separatorBefore?: boolean;
 }
 
-export function MenuButton({ label, ariaLabel, entries }: { label: ReactNode; ariaLabel?: string; entries: MenuEntry[] }) {
-  const [open, setOpen] = useState(false);
+export interface MenuButtonProps {
+  label: ReactNode;
+  ariaLabel?: string;
+  entries: MenuEntry[];
+  /** Identifiant d'essai du bouton. */
+  testId?: string;
+  size?: 'sm';
+  /** Liste en position fixe, calée sur le bouton : jamais coupée par un conteneur qui défile. */
+  floating?: boolean;
+  /** Appelé à la fermeture du menu (choix, Échap, Tab, clic ailleurs). */
+  onClose?: () => void;
+  /** Pour l'essai de rendu statique : le menu est ouvert d'emblée. */
+  defaultOpen?: boolean;
+}
+
+// Le rendu statique (essais) n'exécute aucun effet : pas d'avertissement de mise en page côté serveur.
+const useLayoutEffectSafe = typeof window === 'undefined' ? useEffect : useLayoutEffect;
+const GAP = 4;
+const MARGIN = 8;
+
+export function MenuButton({ label, ariaLabel, entries, testId, size, floating = false, onClose, defaultOpen = false }: MenuButtonProps) {
+  const [open, setOpen] = useState(defaultOpen);
   const anchor = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLUListElement>(null);
+  // Le bouton est celui que `Button` rend dans l'ancre : repéré par son rôle, sans lui passer de référence.
+  const trigger = { get current() { return anchor.current?.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]') ?? null; } };
+  const listId = useId();
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  const items = (): HTMLButtonElement[] => [...(list.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [])];
+
+  // Cale la liste sur le bouton : alignée à droite comme avant, au-dessus si elle ne tient pas en dessous, bornée à la fenêtre.
+  const place = () => {
+    const l = list.current;
+    const t = trigger.current;
+    if (!l || !t) return;
+    const r = t.getBoundingClientRect();
+    l.style.maxHeight = `${Math.max(120, window.innerHeight - 2 * MARGIN)}px`;
+    l.style.overflowY = 'auto';
+    const w = l.offsetWidth;
+    const h = l.offsetHeight;
+    const left = Math.min(Math.max(MARGIN, r.right - w), Math.max(MARGIN, window.innerWidth - w - MARGIN));
+    let top = r.bottom + GAP;
+    if (top + h > window.innerHeight - MARGIN) top = r.top - GAP - h >= MARGIN ? r.top - GAP - h : Math.max(MARGIN, window.innerHeight - MARGIN - h);
+    l.style.left = `${left}px`;
+    l.style.top = `${top}px`;
+  };
+
+  useLayoutEffectSafe(() => {
+    if (!open) return;
+    if (floating) {
+      place();
+      window.addEventListener('resize', place);
+      window.addEventListener('scroll', place, true);
+    }
+    items()[0]?.focus();
+    return () => {
+      if (floating) {
+        window.removeEventListener('resize', place);
+        window.removeEventListener('scroll', place, true);
+      }
+    };
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => {
-      if (anchor.current && !anchor.current.contains(e.target as Node)) setOpen(false);
+      if (anchor.current && !anchor.current.contains(e.target as Node)) {
+        setOpen(false);
+        onCloseRef.current?.();
+        // Un clic sur une zone sans contrôle laisserait le focus sur la page : il revient au bouton.
+        setTimeout(() => {
+          const active = document.activeElement;
+          if (!active || active === document.body || !active.isConnected) trigger.current?.focus();
+        }, 0);
+      }
     };
     document.addEventListener('mousedown', onDown);
-    list.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus();
     return () => document.removeEventListener('mousedown', onDown);
   }, [open]);
 
+  /** Ferme le menu et rend le focus au bouton. */
   const close = () => {
+    trigger.current?.focus();
     setOpen(false);
-    anchor.current?.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')?.focus();
+    onCloseRef.current?.();
   };
+
   const onKeyDown = (e: KeyboardEvent) => {
-    if (!open) return;
+    if (!open) {
+      if (e.key === 'ArrowDown' && e.target === trigger.current) {
+        e.preventDefault();
+        setOpen(true);
+      }
+      return;
+    }
     if (e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
       close();
       return;
     }
-    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    if (e.key === 'Tab') {
+      // Le focus passe au bouton avant que le navigateur ne déplace le focus : Tab va à ce qui suit le bouton, Maj + Tab à ce qui le précède.
+      close();
+      return;
+    }
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
     e.preventDefault();
-    const buttons = [...(list.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [])];
+    const buttons = items();
+    if (buttons.length === 0) return;
     const i = buttons.indexOf(document.activeElement as HTMLButtonElement);
-    const next = e.key === 'ArrowDown' ? (i + 1) % buttons.length : (i - 1 + buttons.length) % buttons.length;
+    const next =
+      e.key === 'Home' ? 0 : e.key === 'End' ? buttons.length - 1 : e.key === 'ArrowDown' ? (i + 1) % buttons.length : (i - 1 + buttons.length) % buttons.length;
     buttons[next]?.focus();
   };
 
   return (
     <div className="menu-anchor" ref={anchor} onKeyDown={onKeyDown}>
-      <Button aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} aria-label={ariaLabel}>
+      <Button
+        aria-haspopup="menu"
+        aria-expanded={open}
+        {...(open ? { 'aria-controls': listId } : {})}
+        onClick={() => (open ? close() : setOpen(true))}
+        aria-label={ariaLabel}
+        {...(testId ? { 'data-testid': testId } : {})}
+        {...(size ? { size } : {})}
+      >
         {label}
       </Button>
       {open && (
-        <ul className="menu" role="menu" ref={list}>
-          {entries.map((entry) => (
-            <li key={entry.key} role="none">
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setOpen(false);
-                  entry.onSelect();
-                }}
-              >
-                {entry.label}
-              </button>
-            </li>
-          ))}
+        <ul
+          className="menu"
+          role="menu"
+          id={listId}
+          ref={list}
+          {...(floating ? { style: { position: 'fixed', right: 'auto', top: 0, left: 0, margin: 0 } } : {})}
+        >
+          {entries.map((entry) => {
+            const reasonId = `${listId}-${entry.key}-why`;
+            return (
+              <li key={entry.key} role="none">
+                {entry.separatorBefore && <hr role="separator" style={{ margin: '4px 0', border: 0, borderTop: '1px solid var(--border)' }} />}
+                <button
+                  type="button"
+                  role="menuitem"
+                  {...(entry.testId ? { 'data-testid': entry.testId } : {})}
+                  {...(entry.disabled ? { 'aria-disabled': 'true' as const, 'aria-describedby': reasonId } : {})}
+                  onClick={() => {
+                    if (entry.disabled) return;
+                    // Le focus revient d'abord au bouton : une fenêtre ouverte par le choix le lui rendra à sa fermeture.
+                    trigger.current?.focus();
+                    setOpen(false);
+                    onCloseRef.current?.();
+                    entry.onSelect();
+                  }}
+                >
+                  {entry.label}
+                </button>
+                {entry.disabled && (
+                  <span id={reasonId} className="small muted" style={{ display: 'block', padding: '0 10px 6px' }}>
+                    {entry.disabled}
+                  </span>
+                )}
+              </li>
+            );
+          })}
         </ul>
       )}
     </div>
