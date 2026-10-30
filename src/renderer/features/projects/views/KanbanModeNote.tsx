@@ -1,12 +1,12 @@
 /**
- * Ligne du tableau (D1B, K-LIBRE, UC-16) : dit que les colonnes sont à la personne, avec un « Pourquoi ? » dépliable et le bouton
- * « Colonnes » pour qui peut les régler. Une seule ligne pour tous les tableaux, quelle que soit la méthode du projet ; seul le
+ * Ligne du tableau (D1B, K-LIBRE, UC-16) : dit que les colonnes sont à la personne, avec un « Pourquoi ? » dépliable et le menu du
+ * tableau (TL2), qui porte « Colonnes… » pour qui peut les régler. Une seule ligne pour tous les tableaux, quelle que soit la méthode du projet ; seul le
  * « Pourquoi ? » diffère, selon que les cartes ont des étapes (le tableau range, il ne fait jamais avancer le projet, D-66) ou non.
  * Aucun bouton ne change la nature d'un tableau.
  */
-import { useId, useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { Button } from '../../../components/ui';
-import { COLUMNS_BUTTON, LIMITED_FREE, LIMITED_STEPS, MODE_LINE, MODE_STEPS_WHY, WHY_BUTTON, modeFreeWhy } from './kanban-columns-messages';
+import { LIMITED_FREE, LIMITED_STEPS, MODE_LINE, MODE_STEPS_WHY, WHY_BUTTON, modeFreeWhy } from './kanban-columns-messages';
 
 export interface KanbanModeNoteProps {
   /** Les cartes de ce tableau ont des étapes (la méthode en fixe pour leur type). */
@@ -15,14 +15,13 @@ export interface KanbanModeNoteProps {
   methodName: string;
   /** Repli en lecture seule (lecture limitée, copie partielle) : l'organisation du tableau n'est pas montrée. */
   limited: boolean;
-  /** Le compte peut régler les colonnes et le projet est actif : le bouton « Colonnes » est proposé. */
-  canArrange: boolean;
-  onOpenColumns: () => void;
+  /** Menu du tableau (TL2) ; absent : rien de plus. */
+  menu?: ReactNode;
   /** Pour l'essai de rendu statique : l'explication est ouverte d'emblée. */
   defaultWhyOpen?: boolean;
 }
 
-export function KanbanModeNote({ steps, methodName, limited, canArrange, onOpenColumns, defaultWhyOpen = false }: KanbanModeNoteProps) {
+export function KanbanModeNote({ steps, methodName, limited, menu, defaultWhyOpen = false }: KanbanModeNoteProps) {
   const [open, setOpen] = useState(defaultWhyOpen);
   const whyId = useId();
   return (
@@ -34,11 +33,7 @@ export function KanbanModeNote({ steps, methodName, limited, canArrange, onOpenC
         <Button size="sm" variant="ghost" aria-expanded={open} aria-controls={whyId} data-testid="kanban-why" onClick={() => setOpen((v) => !v)}>
           {WHY_BUTTON}
         </Button>
-        {canArrange && (
-          <Button size="sm" data-testid="kanban-columns-open" onClick={onOpenColumns}>
-            {COLUMNS_BUTTON}
-          </Button>
-        )}
+        {menu}
       </div>
       {open && (
         <p id={whyId} className="kanban-mode-why small muted" data-testid="kanban-mode-why">

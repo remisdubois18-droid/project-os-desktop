@@ -5,11 +5,11 @@
  * limite de cartes, l'en-tête **écrit** son état (« 3 cartes sur 5 », « 5 cartes sur 5 : limite atteinte », « 6 cartes sur 5 :
  * limite dépassée ») avec un contour, jamais la couleur seule ; la limite compte les cartes réelles, filtre ignoré.
  */
+import type { ReactNode } from 'react';
 import { columnDoneNote } from '../../../../core/domain/board-done';
 import { limitHeader, limitState } from '../../../../core/domain/board-limits';
-import { Button } from '../../../components/ui';
 import { columnCount } from './kanban-filter-messages';
-import { LIMIT_BUTTON, LIMIT_CREATE_FIRST, limitButtonName, shownAndLimit } from './kanban-limit-messages';
+import { LIMIT_CREATE_FIRST, shownAndLimit } from './kanban-limit-messages';
 import './kanban-limit.css';
 
 export interface KanbanColumnHeaderProps {
@@ -20,15 +20,17 @@ export interface KanbanColumnHeaderProps {
   total?: number;
   /** Limite de cartes de la colonne ; `null` ou absent : aucune. */
   limit?: number | null;
-  /** Ouvre la fenêtre de réglage de la limite ; absent sans le droit, en lecture seule ou pour la colonne provisoire. */
-  onLimit?: () => void;
   /** Cartes terminées de la colonne (D3), filtre ignoré : elles ne comptent pas dans la limite ; absent ou zéro : rien de plus. */
   done?: number;
   /** Colonne provisoire d'un tableau libre sans colonne : la phrase « Créez d'abord une colonne » remplace le bouton. */
   provisional?: boolean;
+  /** Titre à la place du simple nom (TL2 : le bouton qui renomme sur place) ; il reste dans le premier `span` de l'en-tête. */
+  title?: ReactNode;
+  /** Menu de la colonne (TL2) ; absent : rien de plus, le balisage reste celui d'avant. */
+  menu?: ReactNode;
 }
 
-export function KanbanColumnHeader({ label, count, total, limit = null, onLimit, provisional = false, done = 0 }: KanbanColumnHeaderProps) {
+export function KanbanColumnHeader({ label, count, total, limit = null, provisional = false, done = 0, title, menu }: KanbanColumnHeaderProps) {
   const real = total ?? count;
   const filtered = real !== count;
   // La limite compte les cartes réelles de la colonne, filtre ignoré, **terminées exclues** (D3).
@@ -40,22 +42,17 @@ export function KanbanColumnHeader({ label, count, total, limit = null, onLimit,
   return (
     <>
       <header className="kanban-col-header">
-        <span>{label}</span>
+        <span>{title ?? label}</span>
         <span className="count" {...(state ? { 'data-limit-state': state } : {})}>
           {text}
         </span>
+        {menu}
       </header>
-      {(onLimit || provisional) && (
+      {provisional && (
         <div className="kanban-limit-line small">
-          {provisional ? (
-            <span className="muted" data-testid="kanban-limit-first">
-              {LIMIT_CREATE_FIRST}
-            </span>
-          ) : (
-            <Button size="sm" variant="ghost" data-testid="kanban-limit-open" aria-label={limitButtonName(label)} onClick={onLimit}>
-              {LIMIT_BUTTON}
-            </Button>
-          )}
+          <span className="muted" data-testid="kanban-limit-first">
+            {LIMIT_CREATE_FIRST}
+          </span>
         </div>
       )}
     </>

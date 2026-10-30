@@ -1,0 +1,67 @@
+/**
+ * Entrées du menu du tableau et du menu de la colonne (TL2, UC-16) : calcul pur, sans texte d'écran, sans importation hors du noyau.
+ * Il rend la **liste des clés** d'entrées disponibles d'après les droits (lus sans trace par l'écran), l'état du projet, la colonne
+ * et la lecture seule ; les phrases vivent dans `kanban-menu-messages.ts`. Les tranches suivantes (archiver, copier, trier, replier)
+ * **ajoutent** des clés ici sans réécrire les composants. Aucune entrée « bientôt » : une clé absente n'est jamais affichée,
+ * même inactive. Un menu sans clé n'est pas affiché.
+ */
+
+export type ProjectState = 'active' | 'closed' | 'archived';
+
+export type ColumnMenuKey = 'rename' | 'addTop' | 'limit';
+
+export interface ColumnMenuState {
+  /** Colonne provisoire d'un tableau sans colonne (identifiant vide, jamais modifiable). */
+  provisional: boolean;
+  /** Lecture seule du tableau (projet clos ou archivé, copie) ou repli (lecture limitée, copie partielle) : même drapeau que le glisser. */
+  locked: boolean;
+  /** Droit de renommer une colonne (`board.updateColumn`). */
+  canRename: boolean;
+  /** Droits de l'ajout en tête : créer une carte **et** la placer (réordonner dans la première colonne, ranger dans les autres). */
+  canAddTop: boolean;
+  /** Droit de régler la limite de cartes (`board.setLimit`) : lecture complète, droit acquis, projet actif. */
+  canLimit: boolean;
+}
+
+/** Entrées du menu d'une colonne, dans l'ordre d'affichage. */
+export function columnMenuEntries(s: ColumnMenuState): ColumnMenuKey[] {
+  if (s.provisional || s.locked) return [];
+  const keys: ColumnMenuKey[] = [];
+  if (s.canRename) keys.push('rename');
+  if (s.canAddTop) keys.push('addTop');
+  if (s.canLimit) keys.push('limit');
+  return keys;
+}
+
+export type BoardMenuKey = 'columns' | 'labels' | 'history' | 'close' | 'reopen';
+
+export interface BoardMenuState {
+  status: ProjectState;
+  /** Le compte peut régler les colonnes (droit lu sans trace), le projet est actif et le tableau a au moins une colonne. */
+  canColumns: boolean;
+  /** Copie partielle : ni étiquettes ni clôture. */
+  copy: boolean;
+  /** Le compte peut créer ou gérer les étiquettes et les lit (lecture non limitée). */
+  canLabels: boolean;
+  /** Droits de clôture lus sans trace (`projects.close`, `projects.reopen`). */
+  canClose: boolean;
+  canReopen: boolean;
+}
+
+/** Entrées du menu du tableau, dans l'ordre d'affichage. L'historique du projet y est toujours, comme l'onglet « Historique ». */
+export function boardMenuEntries(s: BoardMenuState): BoardMenuKey[] {
+  const keys: BoardMenuKey[] = [];
+  if (s.status === 'active' && !s.copy && s.canColumns) keys.push('columns');
+  if (s.status === 'active' && !s.copy && s.canLabels) keys.push('labels');
+  keys.push('history');
+  if (!s.copy) {
+    if (s.status === 'active' && s.canClose) keys.push('close');
+    if (s.status === 'closed' && s.canReopen) keys.push('reopen');
+  }
+  return keys;
+}
+
+/** Phrase à dire à côté du menu : un projet archivé ne se clôture ni ne se rouvre. */
+export function boardMenuNote(s: Pick<BoardMenuState, 'status' | 'copy'>): 'archived' | null {
+  return s.status === 'archived' && !s.copy ? 'archived' : null;
+}
