@@ -249,7 +249,7 @@ export function offerView(offer: RelayOffer): ProjectFileOfferView {
 }
 
 /** Ce que l'offre d'un fichier veut dire pour ce poste : adressage, motif requis, déjà repris. */
-export function relayInspection(session: WorkspaceSession, header: Pick<ProjectFileHeader, 'relay' | 'history'>, profile: Actor): ProjectFileRelayInspection & { offerRaw: RelayOffer | null } {
+export function relayInspection(session: WorkspaceSession, header: Pick<ProjectFileHeader, 'relay' | 'history'>, profile: Actor): Omit<ProjectFileRelayInspection, 'mode' | 'update'> & { offerRaw: RelayOffer | null } {
   const offer = offerOf(header);
   return {
     offerRaw: offer,

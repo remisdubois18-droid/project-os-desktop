@@ -82,6 +82,18 @@ export interface ProjectFileRelayInspection {
   motiveRequired: boolean;
   /** Ce poste a déjà repris ce don. */
   alreadyTaken: boolean;
+  /** `update` : le projet est déjà présent ; `projectfile.take` le met à jour si les gardes passent. */
+  mode: 'create' | 'update';
+  /** Mise à jour possible : décomptes par table et synthèse « pendant votre absence » ; `null` en création ou si une garde refuse. */
+  update: { counts: Record<string, { inserted: number; modified: number; retired: number }>; absence: ProjectFileAbsence } | null;
+}
+
+/** Synthèse « pendant votre absence » : par jour et par personne, décomptes par catégorie, aucun texte saisi. */
+export interface ProjectFileAbsence {
+  total: number;
+  days: { day: string; people: { name: string; counts: Record<'created' | 'modified' | 'decision' | 'meeting' | 'comment' | 'other', number> }[] }[];
+  traces: { kind: 'received' | 'refreshed' | 'taken_over'; day: string; personName: string; motive: string | null }[];
+  inconsistentDates: boolean;
 }
 
 export interface ProjectFileInspection {
@@ -251,6 +263,9 @@ export interface ProjectFileTaken extends ProjectFileApplied {
   fromName: string | null;
   /** Vrai : reprise sans l'accord de la personne qui le tenait (motif écrit dans l'historique, qui voyage avec le projet). */
   withoutConsent: boolean;
+  /** `updated` : le projet était déjà présent et a été mis à jour ; `counts` dit alors ce qui a changé, par table. */
+  mode: 'created' | 'updated';
+  update: { counts: Record<string, { inserted: number; modified: number; retired: number }>; absence: ProjectFileAbsence } | null;
 }
 
 /** Résultat d'un retour : le dépôt de F2 plus ce que le relais ajoute. `alreadyHandedBack` : le projet avait déjà été rendu tel quel, rien n'est écrit. */
