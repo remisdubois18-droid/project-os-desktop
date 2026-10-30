@@ -33,7 +33,7 @@ export function columnMenuEntries(s: ColumnMenuState): ColumnMenuKey[] {
   return keys;
 }
 
-export type BoardMenuKey = 'columns' | 'labels' | 'history' | 'close' | 'reopen';
+export type BoardMenuKey = 'columns' | 'labels' | 'archive' | 'history' | 'close' | 'reopen';
 
 export interface BoardMenuState {
   status: ProjectState;
@@ -43,6 +43,8 @@ export interface BoardMenuState {
   copy: boolean;
   /** Le compte peut créer ou gérer les étiquettes et les lit (lecture non limitée). */
   canLabels: boolean;
+  /** T4a : le compte lit l'archive des cartes (droit lu sans trace, lecture non limitée) : l'entrée « Éléments archivés… » ouvre le panneau. */
+  canArchive?: boolean;
   /** Droits de clôture lus sans trace (`projects.close`, `projects.reopen`). */
   canClose: boolean;
   canReopen: boolean;
@@ -53,6 +55,7 @@ export function boardMenuEntries(s: BoardMenuState): BoardMenuKey[] {
   const keys: BoardMenuKey[] = [];
   if (s.status === 'active' && !s.copy && s.canColumns) keys.push('columns');
   if (s.status === 'active' && !s.copy && s.canLabels) keys.push('labels');
+  if (s.status === 'active' && !s.copy && s.canArchive === true) keys.push('archive');
   keys.push('history');
   if (!s.copy) {
     if (s.status === 'active' && s.canClose) keys.push('close');

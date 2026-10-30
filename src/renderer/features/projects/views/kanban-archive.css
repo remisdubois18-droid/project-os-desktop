@@ -1,0 +1,14 @@
+/* Archive des cartes (T4a) : couleurs par les jetons de styles.css ; le sens est écrit (mot « Archiver », message, mention), jamais la couleur seule. */
+.kanban-card-archive { margin-top: 4px; }
+.kanban-card-archive button { min-height: 24px; }
+.kanban-archive-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 6px 0; padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); }
+.kanban-archive-bar p { margin: 0; font-weight: 600; }
+.kanban-archive-mention { margin: 4px 0; padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px; width: fit-content; max-width: 100%; }
+.archive-panel { display: grid; gap: 10px; }
+.archive-panel h3 { margin: 0; }
+.archive-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.archive-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 8px; border: 1px solid var(--border); border-radius: 6px; }
+.archive-row-text { display: grid; gap: 2px; min-width: 0; }
+.archive-row-title { overflow-wrap: anywhere; }
+.item-archive-section { display: grid; gap: 6px; }
+.item-archive-section p { margin: 0; }

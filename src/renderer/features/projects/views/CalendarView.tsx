@@ -9,6 +9,7 @@ import { overdueIds } from '../../../components/overdue';
 import { plural } from '../../../components/text';
 import type { ProjectContext } from '../../types';
 import { dateOf, typeColor } from './common';
+import { ArchiveMention } from './KanbanArchivePanel';
 import { KanbanFilterBar } from './KanbanFilterBar';
 import { FILTER_EMPTY_CALENDAR } from './kanban-filter-messages';
 import { useViewFilter } from './use-shared-filter';
@@ -53,6 +54,7 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
   return (
     <div className="view calendar" data-view={view.key} data-filter-frame="" {...filter.frameProps}>
       <KanbanFilterBar {...filter.barProps} />
+      <ArchiveMention count={filter.archived} withExport={false} />
       <div className="view-toolbar">
         <Button size="sm" onClick={() => shift(-1)} aria-label="Mois précédent">
           ‹

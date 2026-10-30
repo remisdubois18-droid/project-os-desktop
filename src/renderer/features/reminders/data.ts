@@ -24,7 +24,7 @@ export interface RemindersLoad {
   boardProjects: BoardCardProject[];
 }
 
-const RIGHTS = ['projects.get', 'items.list', 'phases.overview', 'board.getDone'] as const;
+const RIGHTS = ['projects.get', 'items.list', 'phases.overview', 'board.getDone', 'board.getArchive'] as const;
 
 /** Jour local du poste (date civile), utilisé pour tout calcul de l'interface. */
 export const localToday = (): string => toIsoDate(new Date());
@@ -75,7 +75,18 @@ export async function loadReminders(): Promise<RemindersLoad> {
       inputs.push({ id: summary.id, name: summary.name, definition: detail.method.definition, items, phases });
       // Cartes du tableau : la marque « Terminé » n'est lue que s'il y a une carte candidate datée et si le droit est acquis
       // (aucun appel refusé). Droit absent ou lecture en échec : la marque est « non lue » (jamais « aucune cochée »).
-      const cards = boardCardItems(detail.method.definition, items);
+      let cards = boardCardItems(detail.method.definition, items);
+      // Archive (T4a, D-69) : une carte archivée ne rappelle plus. L'archive n'est lue que s'il y a une carte candidate et si le droit
+      // est acquis (aucun appel refusé) ; lecture impossible ou droit absent : les cartes restent telles que le compte les lit.
+      if (cards.length > 0 && can('board.getArchive')) {
+        rights.ensureCurrent();
+        try {
+          const archived = new Set((await call('board.getArchive', { projectId: summary.id })).cards.map((c) => c.itemId));
+          cards = cards.filter((c) => !archived.has(c.id));
+        } catch (e) {
+          if (e instanceof SupersededLoadError) throw e;
+        }
+      }
       if (cards.length > 0) {
         let doneIds: Set<string> | null = null;
         if (can('board.getDone')) {

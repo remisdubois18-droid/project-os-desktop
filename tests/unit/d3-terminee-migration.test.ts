@@ -26,7 +26,7 @@ const withOldBoards = BACKEND_MODULES.map((m) => (m.id === 'boards' ? boardsUnti
 describe('D3 : migration boards.0003_board_done', () => {
   it('le module garde ses deux migrations et en ajoute une troisième, additive', () => {
     // K-LIBRE : `boards.0004_free_columns` s'ajoute après (seule ligne changée de cet essai).
-    expect(boardsMigrations.map((m) => m.id)).toEqual(['boards.0001_init', 'boards.0002_board_limits', 'boards.0003_board_done', 'boards.0004_free_columns']);
+    expect(boardsMigrations.map((m) => m.id)).toEqual(['boards.0001_init', 'boards.0002_board_limits', 'boards.0003_board_done', 'boards.0004_free_columns', 'boards.0005_archived_cards']);
   });
 
   it('espace monté jusqu’à boards.0002 : table neuve et vide, rien d’autre n’est touché, lectures identiques', async () => {

@@ -193,7 +193,8 @@ barre du tableau et celle de la vue.
   l’écran le dit) et **Limite de cartes…**. La colonne provisoire « Cartes » n’a pas de menu.
 - **Menu du tableau** (ligne « Vos colonnes : à votre idée. ») : **Colonnes…**, **Étiquettes…** (créer, renommer, recolorer et
   retirer les étiquettes du projet sans passer par une carte ; pour en poser une, ouvrez les étiquettes depuis une carte),
-  **Historique du projet** (ouvre l’onglet Historique), **Clôturer le projet…** ou **Rouvrir le projet…**.
+  **Éléments archivés (N)…** (le panneau des cartes archivées, voir « Archiver une carte » ; absent d’un projet clôturé ou archivé, d’une
+  copie reçue et d’un compte qui ne lit pas l’archive), **Historique du projet** (ouvre l’onglet Historique), **Clôturer le projet…** ou **Rouvrir le projet…**.
 
 **Clôturer et rouvrir depuis le tableau.** Ces deux entrées ouvrent **les mêmes fenêtres que la fiche du projet**, avec les
 mêmes règles : le bilan de clôture est obligatoire, toutes les phases doivent être passées, les prérequis de la méthode doivent
@@ -202,7 +203,7 @@ mêmes règles : le bilan de clôture est obligatoire, toutes les phases doivent
 jamais rien, et aucun menu ne change l’étape, l’avancement, le tableau de bord ni les rappels. Un projet archivé n’offre ni l’une
 ni l’autre, et l’écran le dit.
 
-**Limites.** Pas d’archivage, de copie, de tri ni de repli de colonne ou de carte, et aucune entrée « bientôt » : ces fonctions
+**Limites.** Pas d’archivage de colonne, de copie, de tri ni de repli de colonne ou de carte, et aucune entrée « bientôt » : ces fonctions
 viendront plus tard. Le menu et la fenêtre ouverts ne sont prouvés que sous Linux, au clavier par essais automatiques ; aucun
 lecteur d’écran ni Windows n’a été essayé.
 
@@ -385,6 +386,60 @@ postes doivent être à jour** avant d’utiliser la case.
 une personne daltonienne, un écran tactile, deux PC réels (la synchronisation n’a été essayée qu’avec deux postes simulés dans un
 seul processus) et la migration sur un espace réel (elle n’est jouée que sur des espaces construits par les essais).
 
+### Archiver une carte
+
+**Archiver** range une carte **hors du tableau et des autres vues** (Liste, Calendrier, Planning), sans rien retirer du projet : la
+carte reste dans le projet, et on peut toujours la **restaurer**. Il n’y a pas de suppression définitive. La phrase de l’écran : « Archiver une
+carte la range hors du tableau et des autres vues ; elle reste dans le projet et ne change ni son avancement ni ses rappels. Pour la
+retirer du projet, utilisez Supprimer. »
+
+- **Où.** Un bouton **Archiver** (texte visible) à la fin de chaque carte du tableau, après « Étiquettes » dans l’ordre de tabulation, et
+  une section **Archiver** dans la fiche de la carte. Son nom lu par un lecteur d’écran cite la référence et le titre en entier.
+- **Après l’archivage.** La carte quitte le tableau (« 2 sur 5 », la limite de cartes et les décomptes ne la comptent plus) et un message
+  **« Carte archivée · Annuler »** s’affiche : c’est une région d’état annoncée aux lecteurs d’écran, qui reste jusqu’à ce que vous la fermiez
+  (« Fermer ce message »), qu’une autre carte soit archivée ou que vous changiez de tableau. **Annuler** restaure la carte à sa place et
+  lui rend le focus. Au clavier, le focus passe à la carte suivante de la colonne, sinon à la précédente, sinon au bouton « Menu » de la
+  colonne ; depuis la fiche, la fiche se ferme et le focus va à un contrôle visible du tableau.
+- **Ce qui ne change pas.** Archiver ne change ni l’étape de la carte, ni l’avancement du projet, ni le tableau de bord, ni le cockpit, ni
+  les rappels **du projet**, ni la clôture, ni le portefeuille, ni les nombres de la liste des projets (l’en-tête de la page compte toujours la
+  carte). Son **rang**, sa **colonne**, ses **étiquettes**, ses **commentaires**, ses **pièces jointes** et sa marque « Terminé » sont gardés tels
+  quels pendant l’archive. Le Journal écrit une ligne par carte, « A-12 archivée du tableau », sans titre ; la « dernière activité » du
+  portefeuille peut donc citer l’archivage (sans titre) : c’est la seule chose qui bouge.
+- **La différence avec Supprimer.** **Supprimer** retire la carte **du projet** (elle quitte aussi les nombres) et la range dans « Éléments
+  supprimés » du projet ; **Archiver** la range hors du tableau seulement, dans « Éléments archivés » du tableau. Rien ne se supprime depuis le
+  panneau des archives (un seul geste : « Restaurer »). Une carte archivée puis supprimée n’est plus dans le panneau ; restaurée depuis les
+  éléments supprimés, **elle revient archivée**.
+- **Le panneau « Éléments archivés (N)… »** (menu du tableau). Chaque ligne donne la référence, le titre en entier, la colonne d’origine,
+  la personne et l’heure de l’archivage (« Archivée par Marie le … ») et un bouton **Restaurer** (« Restaurer la carte A-12 — titre »). Vide :
+  « Rien n’est archivé sur ce tableau. » ; la lecture en cours ou en échec est dite par une phrase ; sans le droit de restaurer, ou dans un
+  projet en lecture seule, le bouton est absent et la raison est écrite. Après une restauration, le focus passe à la ligne suivante, sinon au
+  titre du panneau. Le panneau d’un tableau liste les cartes archivées dont le type est dans ce tableau.
+- **Restaurer.** La carte retrouve sa colonne et sa place. Si son rangement pointe vers une colonne qui n’existe plus, elle revient dans la
+  première colonne et l’écran le dit (« Sa colonne n’est plus là : la carte est revenue dans « … ». »). Quand on retire une colonne, ses cartes
+  archivées vont, comme les autres, dans la colonne d’arrivée choisie. Si la colonne d’arrivée est à sa limite de cartes, la restauration a
+  lieu et la limite est **signalée**, jamais refusée.
+- **Les autres vues.** La Liste, le Calendrier et le Planning ne montrent pas une carte archivée et le disent : « N éléments archivés
+  masqués. Ils se restaurent depuis « Éléments archivés » du tableau Kanban. » (un texte simple, sans lien). Le nombre d’éléments de la Liste, les
+  « sans date » du Calendrier et les « non planifiés » du Planning comptent les éléments gardés. **« Effacer » ne rend pas ces cartes** : ce n’est pas un
+  filtre. **L’export de la Liste contient toutes les cartes**, archivées comprises, et la mention le dit. Un projet **sans vue Kanban** ne
+  masque rien (rien ne s’y archive : aucun chemin de restauration n’existerait).
+- **Les rappels des cartes du tableau.** Une carte archivée ne rappelle plus ; restaurée, elle rappelle de nouveau. L’archive n’est lue que si
+  votre compte a le droit de la lire ; sinon rien ne change pour lui.
+- **Qui peut quoi.** Archiver et restaurer relèvent du droit d’écrire sur les cartes : l’administrateur, le Responsable de projet et le
+  Contributeur le peuvent, pas le Valideur ni l’Observateur. Une liste de cartes est refusée **en entier** si une seule ne peut pas être
+  modifiée par votre compte. Un compte **qui ne lit pas l’archive** (lecture partielle) n’a ni bouton, ni panneau, ni mention : il voit les cartes
+  qu’il lit déjà, archivées ou non, comme avant ; en équipe, le poste d’un compte à lecture partielle ne reçoit aucune ligne d’archive ni aucun
+  événement d’archive. Une copie reçue, un projet clôturé, archivé ou supprimé est en lecture seule.
+- **En équipe.** L’archive est répliquée entre les postes. Une migration de l’espace est nécessaire (comme pour les colonnes libres) : elle
+  est à sens unique, un espace migré ne se rouvre plus avec une version plus ancienne ; **tous les postes doivent être à jour avant d’archiver**
+  (un poste pas à jour refuse l’archivage et ne le rejoue pas ensuite). Le dernier qui écrit l’emporte sur la même carte. Archiver une carte déjà
+  archivée, ou restaurer une carte non archivée, ne fait rien.
+
+**Limites.** Pas d’archivage d’une colonne, ni de « tout archiver » d’une colonne, ni de « tout déplacer » : ces fonctions viendront plus tard.
+Le reclassement d’une carte archivée par l’API (`items.reorder`) n’est pas refusé : l’écran ne l’offre pas. Les tableaux d’un projet partagent
+l’archive d’une carte (toutes les vues Kanban du projet la masquent). **Pas essayé** : Windows, une vraie personne devant l’écran, un lecteur
+d’écran, deux PC réels, de grands tableaux (centaines de cartes).
+
 ### Un tableau avec dates et responsable
 
 **Où.** Sur la page « Projets », le bouton **« Nouveau tableau »** (à côté de « Nouveau projet ») ouvre un champ : tapez un nom, puis
@@ -435,7 +490,7 @@ fait jamais avancer le projet.
 (c’est le cas d’un « Tableau libre »), **y compris dans un projet à étapes dont la méthode contient un tel type**. Elles sont rappelées
 quand l’échéance est **passée** (« En retard ») ou **proche** (« Échéance proche », de aujourd’hui jusqu’à l’avance choisie). Le début
 d’une carte et son responsable ne comptent pas : toutes les cartes que **votre compte peut lire** sont rappelées. Une carte reste « en
-retard » tant qu’elle n’est pas cochée « Terminé » ou supprimée.
+retard » tant qu’elle n’est pas cochée « Terminé », archivée ou supprimée.
 
 **Où.** Dans le panneau « Rappels du jour », un groupe **« Cartes du tableau (N) »** est placé **sous** les groupes du projet, avec
 deux listes, « En retard » et « Échéance proche » (une liste vide n’est pas affichée). Chaque ligne donne la référence, le titre, le
@@ -462,7 +517,7 @@ fermée** : aucun service, aucun démarrage automatique. Elle est **séparée** 
 pouvez recevoir les deux. Si le poste ne sait pas afficher de notification, une phrase le dit à l’écran.
 
 **Ce que ces rappels ne font pas.** Ils **ne changent aucun nombre, retard ni alerte** du tableau de bord, de « Mon travail », de la liste
-des projets, du portefeuille ni de l’agenda exporté, ni les rappels du projet. **Ne rappellent rien** : une carte cochée « Terminé », une
+des projets, du portefeuille ni de l’agenda exporté, ni les rappels du projet. **Ne rappellent rien** : une carte cochée « Terminé », une carte archivée (voir « Archiver une carte »), une
 carte supprimée, une carte d’un projet clos ou archivé, une carte que votre compte ne lit pas (en équipe, un compte à lecture partielle
 ne voit ni ligne, ni nombre, ni titre de cette carte). Un compte qui ne lit pas la marque « Terminé » d’un projet n’est **pas rappelé des
 cartes de ce projet**, même de celles qu’il lit, et le panneau le dit : « Votre compte ne lit pas les cartes terminées de N projets :

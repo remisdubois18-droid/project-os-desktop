@@ -15,15 +15,35 @@
  * - toutes les écritures posent une **valeur absolue** (rang, colonne, nom, masquage) : le rejeu est identique sur tous les
  *   postes. Le service valide la forme d'un rang, il ne le calcule jamais ;
  * - `board.removeColumn` reçoit la colonne d'arrivée **et** la liste des cartes à ranger : rien n'est calculé d'après l'état du
- *   poste qui rejoue.
+ *   poste qui rejoue ;
+ * - T4a (« Archiver » une carte, restaurable, D-64 (1)) : table répliquée `board_archived_cards` (portée projet, clé = la carte).
+ *   `board.archiveCards` / `board.restoreCards` reçoivent une liste de 1 à 500 cartes ; une liste dont **une seule** carte est d'un
+ *   autre projet ou de forme hostile est refusée **en entier** (à l'origine comme au rejeu, sans l'indulgence de `removeColumn`).
+ *   Archiver ne touche ni `Item`, ni `items.*`, ni rang, ni rangement, ni étape (D-66) ; `board.getArchive` ne rend jamais un titre.
  */
 import { z } from 'zod';
 import { BOARD_CREATE_MAX, BOARD_LABEL_CONTROL, BOARD_LABEL_CONTROL_MESSAGE, BOARD_LABEL_MAX, BOARD_REMOVE_MAX_CARDS } from '../../domain/board';
 import { BOARD_LIMIT_MAX, BOARD_LIMIT_MIN, LIMIT_PROBLEM } from '../../domain/board-limits';
 import type { BoardDoneRecord } from '../../domain/board-done';
-import { idSchema, type ModuleApi } from './common';
+import { ARCHIVE_MAX_CARDS } from '../../domain/board-archive';
+import { idSchema, replayIdSchema, type ModuleApi } from './common';
 
 export type { BoardDoneRecord };
+
+/** Une carte archivée, sans titre (l'écran joint avec `items.list`) ; `columnId` : colonne de son rangement dans le tableau annoncé, ou `null`. */
+export interface BoardArchivedCardRecord {
+  itemId: string;
+  archivedAt: string;
+  archivedBy: string;
+  columnId: string | null;
+}
+
+/** Cartes archivées d'un projet (T4a), non supprimées, dans l'ordre de l'archivage. */
+export interface BoardArchiveState {
+  projectId: string;
+  viewKey: string | null;
+  cards: BoardArchivedCardRecord[];
+}
 
 /** Cartes cochées « Terminé » d'un projet (D3) : un repère du tableau, rangé dans `board_done`, que rien du projet ne lit. */
 export interface BoardDoneState {
@@ -75,6 +95,8 @@ export interface BoardState {
 }
 
 const viewKey = z.string().min(1).max(100);
+/** Carte d'une opération d'archive : la forme d'un identifiant créé par l'application (une opération forgée est refusée en entier). */
+const cardId = replayIdSchema;
 const stateKey = z.string().min(1).max(100);
 /** Forme d'un rang (celle de `rank.ts`) : 1 à 128 chiffres ou lettres non accentuées. */
 const rank = z.string().regex(/^[0-9A-Za-z]{1,128}$/, 'La place doit compter de 1 à 128 chiffres ou lettres non accentuées.');
@@ -130,6 +152,19 @@ export const boardParams = {
   /** Cocher (`true`) ou décocher (`false`) la case « Terminé » d'une carte sans étapes : valeur absolue, jamais une bascule. */
   'board.setDone': z.strictObject({ itemId: idSchema, done: z.boolean() }),
   'board.getDone': z.strictObject({ projectId: idSchema }),
+  /** Cartes archivées d'un projet. Avec `viewKey` : celles dont le type est dans ce tableau (panneau) ; sans : toutes (les autres vues). */
+  'board.getArchive': z.strictObject({ projectId: idSchema, viewKey: viewKey.optional() }),
+  /** Archiver une liste de cartes (1 à 500) du tableau annoncé : tout ou rien. */
+  'board.archiveCards': z.strictObject({ projectId: idSchema, viewKey, itemIds: z.array(cardId).min(1, 'Aucune carte à archiver.').max(ARCHIVE_MAX_CARDS, `On n’archive pas plus de ${ARCHIVE_MAX_CARDS} cartes à la fois : procédez en deux fois.`) }),
+  /**
+   * Restaurer une liste de cartes. Pour chaque carte, `columnId` est la colonne d'arrivée **absolue** décidée par l'écran (P5) ou
+   * `null` : ne rien changer au rangement.
+   */
+  'board.restoreCards': z.strictObject({
+    projectId: idSchema,
+    viewKey,
+    cards: z.array(z.strictObject({ itemId: cardId, columnId: cardId.nullable() })).min(1, 'Aucune carte à restaurer.').max(ARCHIVE_MAX_CARDS, `On ne restaure pas plus de ${ARCHIVE_MAX_CARDS} cartes à la fois : procédez en deux fois.`),
+  }),
 };
 
 export interface BoardResults {
@@ -144,6 +179,9 @@ export interface BoardResults {
   'board.setLimit': BoardState;
   'board.setDone': BoardDoneState;
   'board.getDone': BoardDoneState;
+  'board.getArchive': BoardArchiveState;
+  'board.archiveCards': BoardArchiveState;
+  'board.restoreCards': BoardArchiveState;
 }
 
 export type BoardApi = ModuleApi<typeof boardParams, BoardResults>;

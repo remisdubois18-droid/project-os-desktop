@@ -149,6 +149,25 @@ export const boardsMigrations: Migration[] = [
       }
     },
   },
+  {
+    id: 'boards.0005_archived_cards',
+    description: 'Cartes archivées du tableau Kanban (T4a) : un simple repère du tableau, restaurable, sans effet sur le projet',
+    up(db) {
+      db.exec(`
+        -- Une ligne = une carte archivée ; restaurer supprime la ligne (le rang, le rangement, la limite, les étiquettes, la marque
+        -- « Terminé » sont intacts). Repère du tableau (D-66) : rien du projet ne la lit. Clé = la carte (existante : aucun identifiant
+        -- créé), portée = le projet (toutes les vues Kanban du projet). Ni clé étrangère vers la carte (un rejeu applique ce qu'il reçoit ;
+        -- la lecture joint items et écarte une ligne forgée).
+        CREATE TABLE board_archived_cards (
+          item_id TEXT PRIMARY KEY,
+          project_id TEXT NOT NULL REFERENCES projects (id),
+          archived_at TEXT NOT NULL,
+          archived_by TEXT NOT NULL
+        );
+        CREATE INDEX board_archived_cards_project ON board_archived_cards (project_id);
+      `);
+    },
+  },
 ];
 
 /* ------------------------------------------------------------------------------------------------- boards.0004 */

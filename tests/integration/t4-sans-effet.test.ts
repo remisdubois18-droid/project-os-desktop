@@ -1,0 +1,191 @@
+/**
+ * T4a, étape 3 (d) — l'essai qui porte D-66 et D-69 pour l'archive : « en aucun cas le Kanban fait avancer le projet ». Archiver et
+ * restaurer des cartes ne change **aucun nombre du projet** : ni étape, ni avancement, ni retards (tableau de bord, cockpit), ni
+ * rappels du projet, ni portefeuille, ni liste des projets (l'en-tête « N éléments »), ni charge, ni dépendances, ni clôture. Le
+ * relevé complet est pris avant et après ; il est identique à l'octet près, hors Journal (la « dernière activité » du portefeuille
+ * peut citer l'archivage, sans titre : elle est exclue de la comparaison). Jumeau de `d3-terminee-sans-effet.test.ts`. Fichier `.ts`,
+ * aucun import d'un `.tsx` (piège 2). Balayage des sources : aucun code du projet ne lit l'archive hors des lecteurs déclarés.
+ */
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join, relative, sep } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import type { BackendApp } from '../../src/backend/app/backend-app';
+import type { MethodDefinition } from '../../src/core/contracts/method';
+import { computeCockpit } from '../../src/core/domain/cockpit';
+import { computeReminders } from '../../src/core/reminders/compute';
+import { testEnv, type TestEnv } from '../helpers/backend';
+
+let env: TestEnv;
+afterEach(() => env?.cleanup());
+const TODAY = '2026-10-29';
+const VIEW = 'kanban';
+
+/** Supprime récursivement les clés qui portent le Journal (dernière activité) : seul le Journal a le droit de bouger. */
+function withoutActivity(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(withoutActivity);
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).filter(([k]) => k !== 'lastActivity').map(([k, x]) => [k, withoutActivity(x)]));
+  return v;
+}
+
+async function world() {
+  env = testEnv();
+  const app = env.makeApp();
+  await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Équipe' });
+  const draft = await app.call('methods.createDraft', { from: { key: 'builtin.blank', version: '1.0.0' }, key: 'essai.libre', name: 'Essai libre' });
+  const def = structuredClone(draft.definition) as MethodDefinition;
+  delete (def.objectTypes[0] as { workflow?: string }).workflow;
+  def.workflows = [];
+  await app.call('methods.updateDraft', { key: 'essai.libre', version: draft.version, definition: def });
+  await app.call('methods.publish', { key: 'essai.libre', version: draft.version });
+  const libre = await app.call('projects.create', { name: 'Libre', methodKey: 'essai.libre' });
+  const fixe = await app.call('projects.create', { name: 'À étapes', methodKey: 'builtin.simple' });
+  const late = (await app.call('items.create', { projectId: libre.id, typeKey: 'action', title: 'En retard', fields: { echeance: '2026-10-01' } }))!;
+  const later = (await app.call('items.create', { projectId: libre.id, typeKey: 'action', title: 'À venir', fields: { echeance: '2026-12-01' } }))!;
+  await app.call('items.create', { projectId: libre.id, typeKey: 'action', title: 'Sans date' });
+  const stepLate = (await app.call('items.create', { projectId: fixe.id, typeKey: 'action', title: 'Étape en retard', fields: { echeance: '2026-10-02' } }))!;
+  await app.call('items.create', { projectId: fixe.id, typeKey: 'action', title: 'Étape', fields: { echeance: '2026-11-15' } });
+  await app.call('links.create', { projectId: libre.id, fromId: later.id, toId: late.id, kind: 'depends_on' }).catch(() => undefined);
+  await app.call('board.setDone', { itemId: later.id, done: true });
+  return { app, libre, fixe, late, later, stepLate };
+}
+
+/** Tout ce que le projet calcule, hors Journal. */
+async function survey(app: BackendApp, ids: string[]) {
+  const out: Record<string, unknown> = {};
+  out.projects = withoutActivity(await app.call('projects.list', {}));
+  out.overview = withoutActivity(await app.call('portfolio.overview', { today: TODAY }));
+  out.dependencies = await app.call('portfolio.dependencies', { today: TODAY });
+  out.sharedWorkload = await app.call('portfolio.workload', { period: 'week' });
+  const reminderProjects = [];
+  for (const id of ids) {
+    const detail = await app.call('projects.get', { id });
+    const items = await app.call('items.list', { projectId: id, includeDeleted: true });
+    const definition = detail.method.definition;
+    out[`project:${id}`] = detail.project;
+    out[`items:${id}`] = items;
+    out[`cockpit:${id}`] = computeCockpit(definition, items, TODAY);
+    out[`workload:${id}`] = await app.call('finance.workload', { projectId: id });
+    out[`closure:${id}`] = await app.call('projects.closureOverview', { id });
+    out[`done:${id}`] = (await app.call('board.getDone', { projectId: id })).done.map((d) => d.itemId);
+    reminderProjects.push({ id, name: detail.project.name, definition, items });
+  }
+  out.reminders = computeReminders(reminderProjects, TODAY);
+  return JSON.stringify(out);
+}
+
+const archive = (app: BackendApp, projectId: string, itemIds: string[]) => app.call('board.archiveCards', { projectId, viewKey: VIEW, itemIds });
+const restore = (app: BackendApp, projectId: string, itemIds: string[]) => app.call('board.restoreCards', { projectId, viewKey: VIEW, cards: itemIds.map((itemId) => ({ itemId, columnId: null })) });
+
+describe('archiver ne change aucun nombre du projet (D-66, D-69)', () => {
+  it('relevé avant et après archiver, restaurer, réarchiver : identique à l’octet près (étape, retards, cockpit, rappels, portefeuille, charge, dépendances, clôture, « N éléments »)', async () => {
+    const { app, libre, fixe, late, later, stepLate } = await world();
+    const ids = [libre.id, fixe.id];
+    const before = await survey(app, ids);
+    expect(before.length).toBeGreaterThan(2000);
+    await archive(app, libre.id, [late.id, later.id]);
+    await archive(app, fixe.id, [stepLate.id]);
+    expect(await survey(app, ids)).toBe(before);
+    await restore(app, libre.id, [late.id]);
+    expect(await survey(app, ids)).toBe(before);
+    await archive(app, libre.id, [late.id]);
+    expect(await survey(app, ids)).toBe(before);
+    await restore(app, libre.id, [late.id, later.id]);
+    await restore(app, fixe.id, [stepLate.id]);
+    expect(await survey(app, ids)).toBe(before);
+  });
+
+  it('une carte en retard puis archivée reste en retard au cockpit et aux rappels du projet (voulu : c’est le projet qui décide)', async () => {
+    const { app, libre, late } = await world();
+    const detail = await app.call('projects.get', { id: libre.id });
+    const overdueIds = async () => computeCockpit(detail.method.definition, await app.call('items.list', { projectId: libre.id }), TODAY).overdue.map((e) => e.id);
+    const before = await overdueIds();
+    expect(before).toContain(late.id);
+    await archive(app, libre.id, [late.id]);
+    expect(await overdueIds()).toEqual(before);
+  });
+
+  it('archiver n’écrit rien dans items (ni rev, ni updated_*, ni étape) : seules la table de l’archive et le Journal changent ; items.list est identique', async () => {
+    const { app, libre, late, stepLate, fixe } = await world();
+    const db = app.requireSession().db;
+    const row = (id: string) => db.get<Record<string, unknown>>('SELECT * FROM items WHERE id = ?', id);
+    const count = () => db.get<{ n: number }>('SELECT COUNT(*) AS n FROM items')!.n;
+    const list = async (projectId: string) => app.call('items.list', { projectId });
+    const [a, b, n, la, lb] = [row(late.id), row(stepLate.id), count(), await list(libre.id), await list(fixe.id)];
+    await archive(app, libre.id, [late.id]);
+    await archive(app, fixe.id, [stepLate.id]);
+    expect([row(late.id), row(stepLate.id), count()]).toEqual([a, b, n]);
+    expect([await list(libre.id), await list(fixe.id)]).toEqual([la, lb]);
+    // Le Journal ne dit rien d'une étape : une ligne de genre « board » par carte, sans titre.
+    const events = await app.call('history.list', { projectId: fixe.id, limit: 50 });
+    const mine = events.filter((e) => e.action === 'board.cardArchived');
+    expect(mine).toHaveLength(1);
+    expect(JSON.stringify(mine)).not.toContain('Étape en retard');
+  });
+
+  it('une carte cochée « Terminé » puis archivée garde sa marque ; la restaurer ne la change pas', async () => {
+    const { app, libre, later } = await world();
+    const marks = async () => (await app.call('board.getDone', { projectId: libre.id })).done;
+    const before = await marks();
+    expect(before.map((d) => d.itemId)).toEqual([later.id]);
+    await archive(app, libre.id, [later.id]);
+    expect(await marks()).toEqual(before);
+    await restore(app, libre.id, [later.id]);
+    expect(await marks()).toEqual(before);
+  });
+});
+
+/** Fichiers où une mention de l'archive n'est pas une lecture (registres, libellés). */
+const MENTION_ONLY = new Set(['src/core/access/catalog.ts', 'src/backend/modules/sync/recovery-fields.ts', 'src/core/journal/action-labels.ts']);
+/** Où la lecture de l'archive est permise : le module `boards`, son contrat, la règle pure, l'écran du tableau et le chargeur des rappels. */
+const READERS = [
+  'src/backend/modules/boards/',
+  'src/core/contracts/api/boards.ts',
+  'src/core/domain/board-archive.ts',
+  'src/renderer/features/projects/views/use-archive-state.ts',
+  'src/renderer/features/projects/views/KanbanArchivePanel.tsx',
+  'src/renderer/features/projects/views/kanban-archive-messages.ts',
+  'src/renderer/features/projects/views/KanbanView.tsx',
+  'src/renderer/features/projects/views/use-shared-filter.ts',
+  'src/renderer/features/reminders/data.ts',
+];
+const PATTERN = /board\.getArchive|board\.archiveCards|board\.restoreCards|board_archived_cards|board_archived_columns|board_intake/;
+
+function walk(dir: string, out: string[] = []): string[] {
+  for (const name of readdirSync(dir)) {
+    const full = join(dir, name);
+    if (statSync(full).isDirectory()) walk(full, out);
+    else if (/\.(ts|tsx|mjs|js)$/.test(name)) out.push(full);
+  }
+  return out;
+}
+
+describe('aucun code du projet ne lit l’archive hors des lecteurs déclarés (balayage des sources)', () => {
+  it('toute occurrence de `board.getArchive`, des méthodes d’écriture ou de la table est dans le module boards, son contrat, la règle pure ou un écran attribué', () => {
+    const root = process.cwd();
+    const offenders: string[] = [];
+    let seen = 0;
+    for (const file of walk(join(root, 'src'))) {
+      const rel = relative(root, file).split(sep).join('/');
+      const text = readFileSync(file, 'utf8');
+      if (!PATTERN.test(text)) continue;
+      seen += 1;
+      if (MENTION_ONLY.has(rel)) continue;
+      if (READERS.some((r) => rel === r || (r.endsWith('/') && rel.startsWith(r)))) continue;
+      offenders.push(rel);
+    }
+    expect(offenders).toEqual([]);
+    expect(seen).toBeGreaterThan(0);
+  });
+  it('le noyau du projet (cockpit, rappels, portefeuille, comptes de projets, charge, dépendances, éléments) ne cite jamais l’archive', () => {
+    const root = process.cwd();
+    for (const f of ['src/core/domain/cockpit.ts', 'src/core/domain/dashboard.ts', 'src/core/reminders/compute.ts', 'src/core/reminders/board-cards.ts', 'src/core/portfolio/indicators.ts', 'src/core/portfolio/dependencies.ts', 'src/backend/modules/portfolio/service.ts', 'src/backend/modules/core/projects.ts', 'src/core/finance/workload.ts', 'src/backend/modules/core/items.ts', 'src/core/domain/board-done.ts']) {
+      expect(readFileSync(join(root, f), 'utf8'), f).not.toMatch(/archivedCards|board_archived|getArchive|hiddenCardIds|withoutArchived|board-archive/);
+    }
+  });
+  it('les lecteurs de la marque « Terminé » de D3 restent inchangés : l’essai de D3 n’est pas modifié par T4 (aucun fichier de D3 ne cite l’archive)', () => {
+    const root = process.cwd();
+    for (const f of ['src/renderer/features/projects/views/use-done-state.ts', 'src/renderer/features/projects/views/KanbanDoneBox.tsx', 'src/renderer/features/projects/views/kanban-done-messages.ts']) {
+      expect(readFileSync(join(root, f), 'utf8'), f).not.toMatch(/archive/i);
+    }
+  });
+});
