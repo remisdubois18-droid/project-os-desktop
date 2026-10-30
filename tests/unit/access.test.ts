@@ -165,7 +165,11 @@ describe('catalogue des capacités déduit des méthodes (RC-03)', () => {
     // (`FORBIDDEN`).
     // F2 (UC-37, nom de session du poste) : `profile.nameStatus` et `profile.confirmName` — lecture et confirmation du nom du profil
     // de ce poste (settings.json), comme `profile.get` et `profile.update` ; jamais les données de l'espace (76 + 2).
-    expect(always.length).toBeLessThanOrEqual(78);
+    // P0 + 3 = 81 (TL1B, rappels des cartes du tableau ; P0 = 78 lu à l'étape 0) : `shell.getBoardReminderSettings` et
+    // `shell.setBoardReminderSettings` — lecture et écriture de la notification et de « Me prévenir » de ce poste (settings.json),
+    // comme `shell.getReminderSettings` et `shell.setReminderSettings` ; et `shell.notifyBoardCards` (étape 3), comme
+    // `shell.notifyDesktop` : deux nombres bornés, jamais les données de l'espace.
+    expect(always.length).toBeLessThanOrEqual(81);
     expect(always.map((r) => r.method).filter((m) => m.startsWith('access.') && /Share|Owner/.test(m))).toEqual([]);
     expect(always.map((r) => r.method)).toContain('shell.notifyDesktop');
     const recovery = always.filter((r) => r.method.startsWith('sync.recovery'));

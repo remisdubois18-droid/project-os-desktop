@@ -10,14 +10,21 @@ import { computeReminders, type ReminderPhases, type ReminderProject, type Remin
 import { call } from '../../api/client';
 import { callIfAllowed, loadGenerations, readProjectRights, SupersededLoadError } from '../../components/permissions';
 import type { Skipped } from './reminders-model';
+import { boardCardItems, type BoardCardProject } from '../../../core/reminders/board-cards';
 
 export interface RemindersLoad {
   today: string;
   reminders: Reminders;
   skipped: Skipped;
+  /**
+   * Cartes du tableau (TL1B, D-69) : par projet, les cartes retenues et datées (référence, titre, date) et la marque « Terminé »
+   * (`null` : non lue, jamais prise pour « aucune cochée »). Le délai « Me prévenir » s'applique à l'affichage : il ne relit rien.
+   * Indépendant de `reminders`, qui est identique avec ou sans ces données.
+   */
+  boardProjects: BoardCardProject[];
 }
 
-const RIGHTS = ['projects.get', 'items.list', 'phases.overview'] as const;
+const RIGHTS = ['projects.get', 'items.list', 'phases.overview', 'board.getDone'] as const;
 
 /** Jour local du poste (date civile), utilisé pour tout calcul de l'interface. */
 export const localToday = (): string => toIsoDate(new Date());
@@ -35,9 +42,10 @@ export async function loadReminders(): Promise<RemindersLoad> {
   rights.ensureCurrent();
   const list: ProjectSummary[] | null = await callIfAllowed('projects.list', { status: ['active'] });
   rights.ensureCurrent();
-  if (list === null) return { today, reminders: computeReminders([], today), skipped: { ...skipped, list: true } };
+  if (list === null) return { today, reminders: computeReminders([], today), skipped: { ...skipped, list: true }, boardProjects: [] };
 
   const inputs: ReminderProject[] = [];
+  const boardProjects: BoardCardProject[] = [];
   for (const summary of list) {
     if (summary.copy) continue;
     try {
@@ -65,13 +73,29 @@ export async function loadReminders(): Promise<RemindersLoad> {
         }
       }
       inputs.push({ id: summary.id, name: summary.name, definition: detail.method.definition, items, phases });
+      // Cartes du tableau : la marque « Terminé » n'est lue que s'il y a une carte candidate datée et si le droit est acquis
+      // (aucun appel refusé). Droit absent ou lecture en échec : la marque est « non lue » (jamais « aucune cochée »).
+      const cards = boardCardItems(detail.method.definition, items);
+      if (cards.length > 0) {
+        let doneIds: Set<string> | null = null;
+        if (can('board.getDone')) {
+          rights.ensureCurrent();
+          try {
+            doneIds = new Set((await call('board.getDone', { projectId: summary.id })).done.map((r) => r.itemId));
+          } catch (e) {
+            if (e instanceof SupersededLoadError) throw e;
+          }
+        }
+        if (doneIds === null) skipped.doneUnread = (skipped.doneUnread ?? 0) + 1;
+        boardProjects.push({ id: summary.id, name: summary.name, definition: detail.method.definition, items: cards, doneIds });
+      }
     } catch (e) {
       if (e instanceof SupersededLoadError) throw e;
       skipped.failed++;
     }
   }
   rights.ensureCurrent();
-  return { today, reminders: computeReminders(inputs, today), skipped };
+  return { today, reminders: computeReminders(inputs, today), skipped, boardProjects };
 }
 
 let inflight: Promise<RemindersLoad> | null = null;

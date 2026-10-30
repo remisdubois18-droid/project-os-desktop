@@ -12,6 +12,7 @@ import { refusedSecrets, VaultManager } from '../backend/app/vault';
 import { registerExtensionHost } from '../backend/modules/extensions/host-port';
 import { IPC_EVENT_CHANNEL, IPC_INVOKE_CHANNEL, type AppEventMap } from '../core/contracts/bridge';
 import { createExtensionHost } from './extension-host';
+import { BoardDesktopReminders, readBoardSettings, writeBoardSettings } from './board-reminders';
 import { DesktopReminders, electronNotificationPort, recordingNotificationPort } from './desktop-reminders';
 import { ElectronHtmlPrinter } from './print-host';
 import { createCommunicationsHandlers, createShellHandlers } from './shell-handlers';
@@ -397,6 +398,23 @@ if (!app.requestSingleInstanceLock()) {
         }),
         // Dossier des documents réglé sur ce poste (P4B) : ses fichiers s'ouvrent comme ceux de l'espace.
         () => (b.currentSession ? documentsFolderOf(b.currentSession.db) : null),
+        // Rappels des cartes du tableau (TL1B, D-69) : service séparé de celui ci-dessus (ses réglages, sa garde, son texte).
+        new BoardDesktopReminders({
+          read: () => readBoardSettings(b.settings),
+          write: (patch) => writeBoardSettings(b.settings, patch),
+          port: fakeNotificationPort() ?? electronNotificationPort(Notification),
+          today: () => toIsoDate(new Date()),
+          workspaceId: () => b.currentSession?.info.id ?? null,
+          lastDay: (id) => b.settings.get().boardReminderDays[id] ?? null,
+          setLastDay: (id, day) => void b.settings.update((draft) => void (draft.boardReminderDays[id] = day)),
+          focusWindow: () => {
+            if (!mainWindow) return;
+            if (mainWindow.isMinimized()) mainWindow.restore();
+            mainWindow.show();
+            mainWindow.focus();
+          },
+          title: `${APP_NAME} · Cartes du tableau`,
+        }),
       ),
       { override: true },
     );
