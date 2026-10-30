@@ -780,6 +780,8 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'projectfile.list': a('Lister les fichiers du projet du dossier partagé', 'backup'),
   'projectfile.deposit': a('Enregistrer un projet dans le dossier partagé', 'backup'),
   'projectfile.relays': a('Lister les projets donnés et prêtés depuis ce poste', 'backup'),
+  'projectfile.givePreview': a('Voir ce qui voyagerait dans le don d’un projet', 'backup'),
+  'projectfile.give': a('Donner un projet dans le dossier partagé', 'backup'),
 
   /* ---------------------------------------------------------------- Comptes et droits */
   'access.status': always('État des droits et compte courant', 'access', ACCOUNT),

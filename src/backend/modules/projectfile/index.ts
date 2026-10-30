@@ -13,7 +13,7 @@ import { depositProject } from './shared';
 import { inspectionForDisplay, verifyProjectFile } from './verify';
 import { applyProjectFile } from './apply';
 import { projectfileMigrations } from './migrations';
-import { listRelays } from './relay';
+import { givePreview, giveProject, listRelays } from './relay';
 import { resolve } from 'node:path';
 import { PROJECT_FILE_PHRASES } from '../../../core/contracts/project-file';
 import { displayText } from '../../../core/domain/project-file';
@@ -22,7 +22,7 @@ export const projectfileModule: BackendModule = {
   id: 'projectfile',
   migrations: projectfileMigrations,
   // `project_file_out` : trace du dépôt, propre au poste (F2) ; ni le fichier du projet, ni la tête d'historique, ni la relation ne la portent.
-  replication: { uncapturedMethods: ['projectfile.*'], stationTables: ['project_relays'], stationEventKinds: ['project_file_out'] },
+  replication: { uncapturedMethods: ['projectfile.*'], stationTables: ['project_relays'], stationEventKinds: ['project_file_out', 'project_relay_out'] },
   createHandlers: (ctx): Handlers<keyof ProjectFileApi & string> => ({
     'projectfile.build': (p) =>
       buildProjectFile({ session: ctx.requireSession(), modules: ctx.app.modules, profile: ctx.app.profile(), projectId: p.projectId, filePath: p.filePath, plain: p.plain }),
@@ -44,6 +44,8 @@ export const projectfileModule: BackendModule = {
       if (isTeamSpace(session)) throw refusal('UNSUPPORTED', 'team_space', PROJECT_FILE_PHRASES.team_space);
       return listRelays(session);
     },
+    'projectfile.givePreview': (p) => givePreview({ session: ctx.requireSession(), modules: ctx.app.modules, profile: ctx.app.profile(), projectId: p.projectId }),
+    'projectfile.give': (p) => giveProject({ session: ctx.requireSession(), modules: ctx.app.modules, profile: ctx.app.profile(), projectId: p.projectId, plain: p.plain, to: p.to, until: p.until }),
     'projectfile.apply': async (p) => {
       const session = ctx.requireSession();
       if (isTeamSpace(session)) throw refusal('UNSUPPORTED', 'team_space', PROJECT_FILE_PHRASES.team_space);

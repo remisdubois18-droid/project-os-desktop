@@ -194,6 +194,29 @@ export interface ProjectRelayView {
   fileWritten: boolean;
 }
 
+/** Ce qui voyagerait dans un don : lecture seule, rien n'est écrit (F3). */
+export interface ProjectFileGivePreview {
+  projectId: string;
+  projectName: string;
+  size: number;
+  counts: Record<string, number>;
+  events: number;
+  head: { eventId: string; at: string } | null;
+  /** Avertissements en français : documents seulement sur ce poste, pièces qui restent. Montrés avant le clic. */
+  warnings: string[];
+  notCarried: Record<string, number>;
+  /** Vrai : ce poste tient ce projet par un don définitif ou une reprise ; donner ferme sa ligne (`handed_on`). */
+  closesHolding: boolean;
+}
+
+/** Résultat d'un don : le dépôt de F2 plus ce que le relais ajoute. */
+export interface ProjectFileGiven extends ProjectFileDeposited {
+  relayId: string;
+  kind: 'lend' | 'transfer';
+  until: string | null;
+  to: string | null;
+}
+
 export const projectfileParams = {
   /**
    * Fabrique le fichier du projet à `filePath` (hors du dossier de l'espace, extension `.posprojet`, jamais d'écrasement).
@@ -220,6 +243,14 @@ export const projectfileParams = {
   'projectfile.deposit': z.strictObject({ projectId: idSchema, plain: z.boolean().optional() }),
   /** Relais de ce poste (F3) : lecture seule, ouverts d'abord, avec l'échéance. Refusée en espace d'équipe. */
   'projectfile.relays': z.strictObject({}),
+  /** Aperçu d'un don (F3) : mêmes contrôles que le don, rien n'est écrit. */
+  'projectfile.givePreview': z.strictObject({ projectId: idSchema }),
+  /**
+   * Donne le projet : écrit dans le dossier partagé un fichier du projet qui porte une offre, et ouvre un relais sur ce poste.
+   * `plain: true` obligatoire. `until` : jour de fin du prêt ; `null` ou absent : don définitif. `to` : nom de la personne,
+   * facultatif. Jamais d'écrasement ; un seul relais ouvert par projet.
+   */
+  'projectfile.give': z.strictObject({ projectId: idSchema, plain: z.boolean().optional(), to: z.string().max(20_000).nullable().optional(), until: z.string().max(40).nullable().optional() }),
   'projectfile.apply': z.strictObject({ filePath, expected: z.strictObject({ bodySha256: z.string().regex(/^[0-9a-f]{64}$/) }) }),
 };
 
@@ -230,6 +261,8 @@ export interface ProjectFileResults {
   'projectfile.list': ProjectFileList;
   'projectfile.deposit': ProjectFileDeposited;
   'projectfile.relays': ProjectRelayView[];
+  'projectfile.givePreview': ProjectFileGivePreview;
+  'projectfile.give': ProjectFileGiven;
 }
 
 export type ProjectFileApi = ModuleApi<typeof projectfileParams, ProjectFileResults>;
