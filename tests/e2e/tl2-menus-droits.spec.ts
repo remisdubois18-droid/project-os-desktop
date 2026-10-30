@@ -98,7 +98,7 @@ test('comptes limités : entrées de menu absentes sans le droit, gestes complet
   // Bob : le menu complet, la fenêtre d'étiquettes sans carte, l'historique, la fenêtre de clôture ouverte puis annulée.
   await openBoard('Bob');
   await boardMenuButton(page).click();
-  await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Étiquettes…', 'Historique du projet', 'Clôturer le projet…']);
+  await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Colonnes…', 'Étiquettes…', 'Historique du projet', 'Clôturer le projet…']);
   await page.getByRole('menuitem', { name: 'Étiquettes…' }).click();
   await expect(page.getByRole('dialog', { name: 'Étiquettes du projet' })).toBeVisible();
   await page.getByRole('dialog').getByRole('button', { name: 'Fermer' }).first().click();

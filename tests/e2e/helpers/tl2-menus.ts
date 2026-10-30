@@ -62,3 +62,15 @@ export async function chooseBoardEntry(page: Page, entry: string): Promise<void>
   await boardMenuButton(page).click();
   await page.getByRole('menuitem', { name: entry }).click();
 }
+
+/** « Colonnes… » du menu du tableau (la fenêtre « Colonnes du tableau »). */
+export const openColumnsPanel = (page: Page): Promise<void> => chooseBoardEntry(page, 'Colonnes…');
+/** « Limite de cartes… » du menu d'une colonne, désignée par son nom. */
+export const openLimitDialog = (page: Page, columnName: string): Promise<void> => chooseColumnEntry(page, columnName, 'Limite de cartes…');
+/** Entrées proposées par le menu du tableau (ouvert puis refermé par Échap, le focus revient au bouton). */
+export async function boardMenuEntries(page: Page): Promise<string[]> {
+  await boardMenuButton(page).click();
+  const entries = await page.getByRole('menu').getByRole('menuitem').allTextContents();
+  await page.keyboard.press('Escape');
+  return entries;
+}

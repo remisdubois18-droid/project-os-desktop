@@ -127,7 +127,7 @@ test('menu de la colonne et renommer sur place : titre, entrée, Entrée, Échap
   await tabUntilFocused(page, menuBtn);
   await page.keyboard.press('Enter');
   const entries = page.getByRole('menu').getByRole('menuitem');
-  await expect(entries).toHaveText(['Renommer la colonne', 'Ajouter une carte en haut']);
+  await expect(entries).toHaveText(['Renommer la colonne', 'Ajouter une carte en haut', 'Limite de cartes…']);
   await page.keyboard.press('Escape');
   await expect(menuBtn).toBeFocused();
 
@@ -183,7 +183,19 @@ test('menu de la colonne et renommer sur place : titre, entrée, Entrée, Échap
   await expect(columnMenuButton(page, sixty)).toBeVisible();
   expect(await headers(page)).toContain(sixty);
 
-  // 6. Sans le droit de renommer, ou en lecture seule : ni titre cliquable ni entrée (couvert par tl2-menus-droits.spec.ts).
+  // 6. Plus aucune porte en double : « Colonnes » et « Limite de cartes… » ne sont plus des boutons du tableau (P1) ; la limite se règle
+  // par le menu de la colonne, la fenêtre rend le focus au bouton « Menu » de la colonne, et l'en-tête écrit l'état de la limite.
+  await expect(page.getByTestId('kanban-columns-open')).toHaveCount(0);
+  await expect(page.getByTestId('kanban-limit-open')).toHaveCount(0);
+  await chooseColumnEntry(page, 'En route', 'Limite de cartes…');
+  const limit = page.getByRole('dialog', { name: 'Limite de cartes de la colonne « En route »' });
+  await limit.locator('#kanban-limit-field').fill('4');
+  await limit.getByTestId('kanban-limit-save').click();
+  await expect(limit).toBeHidden();
+  await expect(column(page, 'En route').locator('.kanban-col-header .count')).toHaveText('0 carte sur 4');
+  await expect(columnMenuButton(page, 'En route')).toBeFocused();
+
+  // 7. Sans le droit de renommer, ou en lecture seule : ni titre cliquable ni entrée (couvert par tl2-menus-droits.spec.ts).
   expect(await activeText(page)).toBeDefined();
   expect(await activeAttr(page, 'data-testid')).toBeDefined();
   await app.close();
@@ -294,7 +306,7 @@ test('menu du tableau : étiquettes sans carte, historique du projet, clôturer 
   await expect(menu).toHaveText('Menu du tableau ▾');
   await tabUntilFocused(page, menu);
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Étiquettes…', 'Historique du projet', 'Clôturer le projet…']);
+  await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Colonnes…', 'Étiquettes…', 'Historique du projet', 'Clôturer le projet…']);
   await page.keyboard.press('Escape');
   await expect(menu).toBeFocused();
 
@@ -353,7 +365,7 @@ test('menu du tableau : étiquettes sans carte, historique du projet, clôturer 
   await expect(reopen).toBeHidden();
   await expect(menu).toBeFocused();
   await menu.click();
-  await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Étiquettes…', 'Historique du projet', 'Clôturer le projet…']);
+  await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Colonnes…', 'Étiquettes…', 'Historique du projet', 'Clôturer le projet…']);
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('kanban-col-menu')).toHaveCount(5);
   await app.close();

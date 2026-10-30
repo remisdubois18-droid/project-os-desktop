@@ -12,6 +12,7 @@ import { addDays } from '../../src/core/domain/dates';
 import { isoToday, launch, sandbox, shot, type Sandbox } from './app';
 import { applyHostedDisplay, dragCardToColumn, dragCardToPosition } from './helpers/kanban';
 import { tabUntilFocused } from './helpers/keyboard';
+import { boardMenuButton, boardMenuEntries, openColumnsPanel } from './helpers/tl2-menus';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -60,7 +61,7 @@ const step = (page: Page, ref: string) => page.locator(`.kanban-card[data-item-r
 const panel = (page: Page) => page.getByRole('dialog', { name: 'Colonnes du tableau' });
 const rowOf = (page: Page, label: string) => panel(page).locator('.kanban-columns-row', { has: page.locator('strong', { hasText: new RegExp(`^${label}$`) }) });
 const openPanel = async (page: Page) => {
-  await page.getByTestId('kanban-columns-open').click();
+  await openColumnsPanel(page); // TL2 : la porte est l'entrée « Colonnes… » du menu du tableau
   await expect(panel(page)).toBeVisible();
 };
 const closePanel = async (page: Page) => {
@@ -130,7 +131,7 @@ test('projet à étapes : colonnes de départ, ajouter, renommer, déplacer, ret
   await ask.getByRole('button', { name: 'Retirer la colonne' }).click();
   await expect.poll(() => headers(page)).toEqual(['Revue', 'À faire', 'Je m’en occupe', 'Terminée', 'Annulée']);
   await closePanel(page);
-  await expect(page.getByTestId('kanban-columns-open')).toBeFocused(); // la fenêtre rend le focus à son bouton d'ouverture
+  await expect(boardMenuButton(page)).toBeFocused(); // la fenêtre rend le focus au bouton du menu du tableau, d'où elle s'ouvre
   // Relance complète : même disposition ; les cartes sans rangement sont dans la première colonne (« Revue »).
   ({ app, page } = await reopen(app, s, 'Projet colonnes libres'));
   await expect.poll(() => headers(page)).toEqual(['Revue', 'À faire', 'Je m’en occupe', 'Terminée', 'Annulée']);
@@ -208,9 +209,12 @@ test('clavier seul : les commandes de colonne ont une voie sans glisser, avec le
   await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
   await expect.poll(() => headers(page)).toEqual(['À faire', 'En cours', 'Bloquée', 'Terminée', 'Annulée']);
 
-  // La fenêtre « Colonnes » : ouverture au clavier ; Échap la ferme et rend le focus au bouton d'ouverture.
-  const openButton = page.getByTestId('kanban-columns-open');
+  // La fenêtre « Colonnes » : ouverture au clavier par le menu du tableau (Entrée, puis l'entrée « Colonnes… ») ; Échap la ferme
+  // et rend le focus au bouton du menu du tableau.
+  const openButton = boardMenuButton(page);
   await tabUntilFocused(page, openButton);
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('menuitem', { name: 'Colonnes…' })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(panel(page)).toBeVisible();
   await page.keyboard.press('Escape');
@@ -218,7 +222,9 @@ test('clavier seul : les commandes de colonne ont une voie sans glisser, avec le
   await expect(openButton).toBeFocused();
 
   // Monter / descendre : le focus reste sur la commande utilisée ; en bout de liste elle se désactive, le focus passe à l'autre.
-  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter'); // ouvre le menu du tableau
+  await page.keyboard.press('Enter'); // « Colonnes… » (première entrée) ouvre la fenêtre
+  await expect(panel(page)).toBeVisible();
   const up = rowOf(page, 'En cours').getByRole('button', { name: /^Monter/ });
   const down = rowOf(page, 'En cours').getByRole('button', { name: /^Descendre/ });
   await up.focus();
@@ -347,10 +353,11 @@ test('projet clôturé : la ligne du tableau reste, aucune commande de colonne, 
   const { app, page, projectId } = await setup(s, 'Projet clos libre');
   for (const t of ['Une', 'Deux']) await api(page, 'items.create', { projectId, typeKey: 'action', title: t });
   await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
-  await expect(page.getByTestId('kanban-columns-open')).toBeVisible();
+  expect(await boardMenuEntries(page)).toContain('Colonnes…');
   const detail = await api<{ project: { rev: number } }>(page, 'projects.get', { id: projectId });
   await api(page, 'projects.close', { id: projectId, rev: detail.project.rev, kind: 'approved', comment: 'Projet terminé, bilan établi.' });
   await expect(page.getByTestId('kanban-columns-open')).toHaveCount(0);
+  expect(await boardMenuEntries(page)).not.toContain('Colonnes…'); // projet clos : l'entrée est absente
   await expect(page.getByTestId('kanban-add-column')).toHaveCount(0);
   await expect(page.locator('.kanban-add')).toHaveCount(0);
   await expect(page.locator('.kanban-mode-line')).toHaveText('Vos colonnes : à votre idée.');

@@ -11,6 +11,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { isoToday, launch, sandbox, shot, type Sandbox } from './app';
 import { applyHostedDisplay, dragCardToPosition, START_COLUMN } from './helpers/kanban';
 import { tabUntilFocused } from './helpers/keyboard';
+import { boardMenuEntries } from './helpers/tl2-menus';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -134,12 +135,12 @@ test('tableau libre sans colonne : « Colonnes » ne promet rien, et la fenêtre
   const { app, page } = await setup(s, 'Projet libre vide', /Tableau libre d’essai/, publishFreeMethod);
   await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
   await expect(page.getByTestId('kanban-add-column')).toContainText('Ce tableau n’a pas encore de colonnes.');
-  const open = page.getByTestId('kanban-columns-open');
-  if ((await open.count()) > 0) await open.click();
+  // TL2 : « Colonnes… » est une entrée du menu du tableau ; sans colonne, elle ne promet rien (absente).
+  expect(await boardMenuEntries(page)).not.toContain('Colonnes…');
   await page.getByTestId('kanban-start-columns').click();
   await expect(page.locator('.kanban-col')).toHaveCount(3);
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(page.getByTestId('kanban-columns-open')).toBeVisible();
+  expect(await boardMenuEntries(page)).toContain('Colonnes…');
   await app.close();
 });
 

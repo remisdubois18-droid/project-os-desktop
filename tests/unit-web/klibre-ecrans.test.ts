@@ -14,7 +14,9 @@ import { CAPABILITY_PRECISIONS as ACCESS_CATALOG } from '../../src/core/access/c
 import { ToastProvider } from '../../src/renderer/components/toast';
 import { FUNCTION_TOPICS } from '../../src/renderer/features/help/functions-help';
 import { KanbanAddColumn } from '../../src/renderer/features/projects/views/KanbanAddColumn';
+import { KanbanBoardMenu } from '../../src/renderer/features/projects/views/KanbanBoardMenu';
 import { KanbanCard } from '../../src/renderer/features/projects/views/KanbanCard';
+import { boardMenuEntries } from '../../src/core/domain/board-menu';
 import { KanbanColumnsPanel } from '../../src/renderer/features/projects/views/KanbanColumnsPanel';
 import { KanbanLimitDialog } from '../../src/renderer/features/projects/views/KanbanLimitDialog';
 import { KanbanModeNote } from '../../src/renderer/features/projects/views/KanbanModeNote';
@@ -129,12 +131,17 @@ describe('étape d’une carte : du texte, jamais un bouton', () => {
 });
 
 describe('ligne du tableau et « Pourquoi ? »', () => {
-  const base = { methodName: 'Méthode simple', limited: false, canArrange: true, onOpenColumns: () => undefined };
+  const base = { methodName: 'Méthode simple', limited: false };
+  const entries = (canColumns: boolean) => boardMenuEntries({ status: 'active', copy: false, canColumns, canLabels: false, canClose: false, canReopen: false });
+  const boardMenu = (canColumns: boolean) => renderToStaticMarkup(createElement(KanbanBoardMenu, { keys: entries(canColumns), status: 'active', copy: false, onSelect: () => undefined, defaultOpen: true }));
   it('cartes à étapes : « Vos colonnes : à votre idée. », « Pourquoi ? » dit que le tableau ne change ni l’étape ni l’avancement et où l’étape se change', () => {
     const closed = renderToStaticMarkup(createElement(KanbanModeNote, { ...base, steps: true }));
     expect(text(closed)).toContain('Vos colonnes : à votre idée.');
     expect(closed).toContain('aria-expanded="false"');
-    expect(closed).toContain('data-testid="kanban-columns-open"');
+    // TL2 : « Colonnes » n'est plus un bouton de la ligne ; la porte est l'entrée « Colonnes… » du menu du tableau.
+    expect(closed).not.toContain('data-testid="kanban-columns-open"');
+    expect(boardMenu(true)).toContain('data-testid="kanban-board-menu-columns"');
+    expect(text(boardMenu(true))).toContain('Colonnes…');
     const open = renderToStaticMarkup(createElement(KanbanModeNote, { ...base, steps: true, defaultWhyOpen: true }));
     expect(open).toContain('aria-expanded="true"');
     const why = text(open);
@@ -158,12 +165,13 @@ describe('ligne du tableau et « Pourquoi ? »', () => {
     }
   });
   it('sans le droit de régler : aucune commande ; repli en lecture seule : la phrase qui le dit', () => {
-    const none = renderToStaticMarkup(createElement(KanbanModeNote, { ...base, steps: true, canArrange: false }));
+    const none = renderToStaticMarkup(createElement(KanbanModeNote, { ...base, steps: true }));
     expect(none).not.toContain('data-testid="kanban-columns-open"');
-    const steps = renderToStaticMarkup(createElement(KanbanModeNote, { ...base, steps: true, limited: true, canArrange: false }));
+    expect(boardMenu(false)).not.toContain('kanban-board-menu-columns'); // l'entrée est absente (le menu garde l'historique du projet)
+    const steps = renderToStaticMarkup(createElement(KanbanModeNote, { ...base, steps: true, limited: true }));
     expect(text(steps)).toContain('en lecture seule');
     expect(text(steps)).toContain('ne vous est pas montrée');
-    const stepless = renderToStaticMarkup(createElement(KanbanModeNote, { ...base, steps: false, limited: true, canArrange: false }));
+    const stepless = renderToStaticMarkup(createElement(KanbanModeNote, { ...base, steps: false, limited: true }));
     expect(text(stepless)).toContain('Les colonnes de ce tableau ne vous sont pas montrées');
     noInternal(steps);
     noInternal(stepless);
