@@ -43,7 +43,7 @@ const entry = (over: Partial<ProjectFileListEntry> = {}): ProjectFileListEntry =
   status: 'ok',
   compat: 'same',
   alreadyHere: false,
-  summary: { projectId: 'p1', name: 'Déménagement', code: 'DEM', status: 'active', createdAt: '2026-10-29T09:00:00.000Z', createdBy: { id: 'u1', name: 'Paul' }, workspaceName: 'Espace de Paul', events: 10, counts: { items: 7, meeting_details: 1, document_details: 2 }, bodySha256: 'a'.repeat(64) },
+  summary: { projectId: 'p1', name: 'Déménagement', code: 'DEM', status: 'active', createdAt: '2026-10-29T09:00:00.000Z', createdBy: { id: 'u1', name: 'Paul' }, workspaceName: 'Espace de Paul', events: 10, counts: { items: 7, meeting_details: 1, document_details: 2 }, bodySha256: 'a'.repeat(64), relay: null },
   ...over,
 });
 const list = (over: Partial<ProjectFileList> = {}): ProjectFileList => ({ folder: { state: 'ready', path: '/partage/projets-partages', message: null }, entries: [entry()], ignored: 0, truncatedList: 0, tooManyEntries: false, ...over });

@@ -27,6 +27,15 @@ export interface ApplyInput {
   read: ReadFile;
   /** Code de contrôle donné par l'aperçu. */
   expectedSha256: string;
+  /**
+   * Crochets internes de `projectfile.take` (F3), appelés **dans la transaction** : `afterReceived` après la trace de réception
+   * (rend le numéro du dernier événement de trace, que `project_migrations.event_seq` prend à la place de la réception), et
+   * `beforeIntegrity` avant le contrôle des clés étrangères. `projectfile.apply` n'en passe aucun : son comportement ne change pas.
+   */
+  hooks?: {
+    afterReceived?: (ctx: { projectId: string; receivedSeq: number }) => number;
+    beforeIntegrity?: (ctx: { projectId: string }) => void;
+  };
 }
 
 /** Aides internes des essais (échec simulé) : jamais lues d'une variable d'environnement. */
@@ -96,6 +105,7 @@ export async function applyProjectFile(input: ApplyInput, internals: ApplyIntern
         },
       });
       received.id = receivedAt.id;
+      const traceSeq = input.hooks?.afterReceived?.({ projectId: P, receivedSeq: receivedAt.seq }) ?? receivedAt.seq;
       for (const t of body.tables) {
         if (t.name === 'events') continue;
         const tpl = t.name === 'document_details' ? t.columns.indexOf('template_id') : t.name === 'document_versions' ? t.columns.indexOf('template_version_id') : -1;
@@ -112,7 +122,7 @@ export async function applyProjectFile(input: ApplyInput, internals: ApplyIntern
             // La trace de réception ne compte pas comme une modification : sans événement d'origine après la migration, le
             // retour arrière reste possible, comme dans l'espace d'origine (UC-14).
             const own = eventSeq.get(String(values[idCol])) ?? 0;
-            values[seqCol] = own > 0 && own >= lastEventSeq ? receivedAt.seq : own;
+            values[seqCol] = own > 0 && own >= lastEventSeq ? traceSeq : own;
           }
           insertInto(t.name, values, t.columns);
         }
@@ -124,6 +134,7 @@ export async function applyProjectFile(input: ApplyInput, internals: ApplyIntern
         if (a.id === '') continue;
         db.run('INSERT INTO actors (id, name, first_seen_at, last_seen_at) SELECT ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM actors WHERE id = ?)', a.id, a.name, now, now, a.id);
       }
+      input.hooks?.beforeIntegrity?.({ projectId: P });
       if (db.all('PRAGMA foreign_key_check').length > 0) throw new PosError('INTERNAL', 'Le projet repris contient une référence rompue : rien n’a été appliqué.');
     });
   } catch (e) {
