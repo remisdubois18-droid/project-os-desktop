@@ -46,6 +46,13 @@ async function openProject(page: Page, name: string) {
 
 /** `navigate` du cadre de l'espace (lien direct), trouvé dans l'arbre React : aucun chemin à l'écran ne mène à un élément supprimé. */
 async function navigateTo(page: Page, route: { kind: 'project'; projectId: string; itemId?: string; tab?: string }) {
+  // La page d'un projet est montée par projet (`key`) : un lien vers le même projet depuis lui-même ne la remonte pas ; comme
+  // tout lien venu d'un autre écran (portefeuille, réunions, « Mon travail »), il part d'un autre écran.
+  await go(page, { kind: 'projects' });
+  await page.waitForTimeout(50);
+  await go(page, route);
+}
+async function go(page: Page, route: unknown) {
   const ok = await page.evaluate((route) => {
     type Fiber = { child: Fiber | null; sibling: Fiber | null; memoizedProps?: { value?: { navigate?: (r: unknown) => void; route?: unknown } } };
     for (const el of Array.from(document.body.children)) {
@@ -76,8 +83,8 @@ function referencePhrase(): string {
   if (!m) throw new Error('phrase du lien direct introuvable dans ProjectPage.tsx');
   return m[1]!;
 }
-const denialCount = async (page: Page) => (await api<{ entityKind: string }[]>(page, 'history.list', { limit: 5000 })).filter((e) => e.entityKind === 'access_denial').length;
-const eventCount = async (page: Page) => (await api<unknown[]>(page, 'history.list', { limit: 5000 })).length;
+const denialCount = async (page: Page) => (await api<{ entityKind: string }[]>(page, 'history.list', { limit: 1000 })).filter((e) => e.entityKind === 'access_denial').length;
+const eventCount = async (page: Page) => (await api<unknown[]>(page, 'history.list', { limit: 1000 })).length;
 
 async function newWorkspace(page: Page, dir: string, name: string, team = false) {
   await page.getByLabel('Nom de l’espace').fill(name);
@@ -91,6 +98,7 @@ interface Made {
   betaId: string;
   alpha: { a1: string; a2: string; a3: string };
   betaA1: string;
+  betaLive: string;
 }
 /** Alpha : A-1 et A-2 supprimées, A-3 vivante ; Bêta : A-1 supprimée (« Carte de Bêta »), A-2 vivante. */
 async function seed(page: Page): Promise<Made> {
@@ -105,8 +113,8 @@ async function seed(page: Page): Promise<Made> {
   const a2 = await make(alpha.id, 'Seconde action', true);
   const a3 = await make(alpha.id, 'Troisième action', false);
   const betaA1 = await make(beta.id, 'Carte de Bêta', true);
-  await make(beta.id, 'Autre carte de Bêta', false);
-  return { alphaId: alpha.id, betaId: beta.id, alpha: { a1, a2, a3 }, betaA1 };
+  const betaLive = await make(beta.id, 'Autre carte de Bêta', false);
+  return { alphaId: alpha.id, betaId: beta.id, alpha: { a1, a2, a3 }, betaA1, betaLive };
 }
 
 test('trois chemins : Historique, onglet « Éléments supprimés », lien direct ; focus ; instance réutilisée ; liens forgés', async () => {
@@ -121,7 +129,7 @@ test('trois chemins : Historique, onglet « Éléments supprimés », lien direc
 
   // Chemin 1 — l'Historique : le bouton existe, la fiche s'ouvre avec « Restaurer A-1 » ; à la fermeture, le bouton d'ouverture reprend le focus.
   await page.getByRole('tab', { name: 'Historique' }).click();
-  const fromHistory = page.getByRole('button', { name: /A-1 .Première action/ }).first();
+  const fromHistory = page.getByRole('button', { name: /A-1.*Première action/ }).first();
   await fromHistory.click();
   await expect(dialog.getByTestId('deleted-item-banner')).toContainText('Cet élément a été supprimé le');
   await expect(dialog.getByRole('button', { name: 'Restaurer A-1' })).toBeEnabled();
@@ -133,6 +141,7 @@ test('trois chemins : Historique, onglet « Éléments supprimés », lien direc
   await page.getByRole('tab', { name: 'Éléments supprimés' }).click();
   const panel = page.locator('.trash-panel');
   await expect(panel.locator('tr[data-item-id]')).toHaveCount(2);
+  await shot(page, 'a5b-fiche-supprimee-03-onglet', { hideNotifications: true });
   await panel.getByRole('button', { name: 'Ouvrir A-1' }).click();
   await expect(dialog.getByTestId('deleted-item-banner')).toBeVisible();
   await dialog.getByRole('button', { name: 'Restaurer A-1' }).click();
@@ -189,7 +198,7 @@ test('trois chemins : Historique, onglet « Éléments supprimés », lien direc
     ['identifiant supprimé d’un autre projet', made.betaA1],
     ['identifiant inexistant', 'a5b00000-0000-4000-8000-000000000000'],
     ['identifiant de 65 caractères', 'x'.repeat(65)],
-    ['identifiant vivant d’un autre projet', made.alpha.a3],
+    ['identifiant vivant d’un autre projet', made.betaLive],
   ];
   for (const [label, itemId] of forged) {
     await navigateTo(page, { kind: 'project', projectId: made.alphaId, itemId });
@@ -244,15 +253,20 @@ test('équipe : Observateur (fiche et phrase, sans bouton) ; lecture limitée (n
   await api(page, 'access.assign', { accountId: limited.id, roleId: limitedRole.id, scope: { kind: 'workspace' } });
   const dialog = page.getByRole('dialog');
   const fromSeq = ((await api<{ seq: number }[]>(page, 'history.list', { limit: 1 }))[0]?.seq ?? 0);
-  const denialsSince = async () =>
-    (await api<{ seq: number; entityKind: string; entityId: string }[]>(page, 'history.list', { limit: 5000 })).filter((e) => e.seq > fromSeq && e.entityKind === 'access_denial').map((e) => e.entityId);
+  // Le Journal se lit sous le compte titulaire ; le compte courant est ensuite rétabli.
+  const denialsSince = async (current: string) => {
+    await api(page, 'access.selectAccount', { accountId: owner.currentAccount.id });
+    const refused = (await api<{ seq: number; entityKind: string; entityId: string }[]>(page, 'history.list', { limit: 1000 })).filter((e) => e.seq > fromSeq && e.entityKind === 'access_denial');
+    await api(page, 'access.selectAccount', { accountId: current });
+    return refused.map((e) => e.entityId);
+  };
 
   // Observateur : la fiche s'ouvre par l'Historique, la phrase de droits, aucun bouton.
   await api(page, 'access.selectAccount', { accountId: accounts['observateur'] });
   await expect(page.getByTestId('current-account')).toContainText('Olivia');
   await openProject(page, 'Alpha');
   await page.getByRole('tab', { name: 'Historique' }).click();
-  await page.getByRole('button', { name: /A-1 .Première action/ }).first().click();
+  await page.getByRole('button', { name: /A-1.*Première action/ }).first().click();
   await expect(dialog.getByTestId('deleted-item-banner')).toContainText('Cet élément a été supprimé le');
   await expect(dialog.getByRole('button', { name: 'Restaurer A-1' })).toHaveCount(0);
   await expect(dialog.getByTestId('deleted-item-banner')).toContainText('Votre compte ne peut pas restaurer d’élément dans ce projet.');
@@ -264,15 +278,15 @@ test('équipe : Observateur (fiche et phrase, sans bouton) ; lecture limitée (n
   await expect(page.getByRole('button', { name: /Carte de Bêta/ })).toHaveCount(0);
 
   // Lecture limitée : la page du projet n'est pas atteinte (PartialReadNotice) ; ni bouton ni fiche ; aucun refus inscrit.
+  const deniedBefore = (await denialsSince(accounts['observateur']!)).length;
   await api(page, 'access.selectAccount', { accountId: limited.id });
   await expect(page.getByTestId('current-account')).toContainText('Léa');
-  const deniedBefore = (await denialsSince()).length;
   await navigateTo(page, { kind: 'project', projectId: made.alphaId, itemId: made.alpha.a1 });
   await expect(page.getByText(/Votre compte ne lit/).first()).toBeVisible();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByRole('button', { name: /Restaurer|Ouvrir A-1|Première action/ })).toHaveCount(0);
   await expect(page.getByRole('tab', { name: 'Éléments supprimés' })).toHaveCount(0);
-  expect((await denialsSince()).length).toBe(deniedBefore);
+  expect((await denialsSince(limited.id)).length).toBe(deniedBefore);
 
   // Contributeur : restaure depuis l'onglet « Éléments supprimés » ; et, avant, enregistre le titre d'une fiche supprimée.
   await api(page, 'access.selectAccount', { accountId: accounts['contributeur'] });
@@ -280,11 +294,11 @@ test('équipe : Observateur (fiche et phrase, sans bouton) ; lecture limitée (n
   await openProject(page, 'Alpha');
   await page.getByRole('tab', { name: 'Éléments supprimés' }).click();
   await page.locator('.trash-panel').getByRole('button', { name: 'Ouvrir A-1' }).click();
-  const events = await eventCount(page);
+  const asRead = await api<{ rev: number; title: string }>(page, 'items.get', { id: made.alpha.a1 });
   await dialog.getByLabel('Titre').fill('Titre modifié dans une fiche supprimée');
   await dialog.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(dialog.getByText(/restaurez-le avant de le modifier/)).toBeVisible();
-  expect(await eventCount(page)).toBe(events);
+  expect(await api(page, 'items.get', { id: made.alpha.a1 })).toMatchObject({ rev: asRead.rev, title: asRead.title });
   await dialog.getByRole('button', { name: 'Annuler' }).click();
   const discard = page.getByRole('button', { name: /Abandonner|Quitter sans enregistrer|Fermer sans enregistrer/ });
   if (await discard.count()) await discard.first().click();
@@ -292,7 +306,7 @@ test('équipe : Observateur (fiche et phrase, sans bouton) ; lecture limitée (n
   await page.locator('.trash-panel').getByRole('button', { name: 'Ouvrir A-1' }).click();
   await dialog.getByRole('button', { name: 'Restaurer A-1' }).click();
   await expect(page.getByText('A-1 « Première action » est revenu dans le projet « Alpha ».').first()).toBeVisible();
-  expect(await denialsSince()).toEqual([]);
+  expect(await denialsSince(accounts['contributeur']!)).toEqual([]);
   await api(page, 'access.selectAccount', { accountId: owner.currentAccount.id });
   await app.close();
 });

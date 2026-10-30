@@ -191,7 +191,7 @@ describe('onglet « Éléments supprimés » : bouton « Ouvrir »', () => {
   it('sans onOpen : aucun « Ouvrir », rendu identique à celui d’A4 (le reste du balisage ne bouge pas)', () => {
     expect(without).not.toContain('Ouvrir');
     expect(without).not.toContain('data-item-id');
-    const stripped = withOpen.replace(/ data-item-id="[^"]*"/g, '').replace(/<button[^>]*aria-label="Ouvrir [^"]*"[^>]*>Ouvrir<\/button>/g, '');
+    const stripped = withOpen.replace(/ data-item-id="[^"]*"/g, '').replace(/<button[^>]*aria-label="Ouvrir [^"]*"[^>]*>Ouvrir<\/button> /g, '');
     expect(stripped).toBe(without);
   });
 
