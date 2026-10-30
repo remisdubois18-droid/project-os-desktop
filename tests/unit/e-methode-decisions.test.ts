@@ -89,7 +89,7 @@ describe('decideTransition : mêmes décisions que items.transition', () => {
     expect(move('a_faire', 'en_cours')).toEqual({ allowed: true, comment: null, derogation: null });
   });
   it('même état, passage non prévu : la raison du moteur partagé, première raison en message', () => {
-    expect(move('a_faire', 'a_faire')).toMatchObject({ allowed: false, message: 'L’objet est déjà à l’état « À faire ».', derogable: false });
+    expect(move('a_faire', 'a_faire')).toMatchObject({ allowed: false, message: 'L’élément est déjà à l’état « À faire ».', derogable: false });
     const undeclared = move('a_faire', 'termine');
     expect(undeclared).toMatchObject({ allowed: false, reasons: [expect.stringContaining('n’est pas prévu')], derogable: false });
   });
@@ -119,7 +119,7 @@ describe('decideTransition : mêmes décisions que items.transition', () => {
     const wf: WorkflowDef = { ...WORKFLOW, transitions: [{ from: ['a_faire'], to: 'termine', conditions: [{ op: 'linked', typeKey: 'tache', via: { link: 'produced_by' }, require: 'none' }] }] };
     const without = decideTransition({ workflow: wf, type: TYPE, item: { title: 'T', state: 'a_faire', fields: {} }, to: 'termine' });
     expect(without).toMatchObject({ allowed: false });
-    expect(without.allowed === false && without.reasons[0]).toContain('Les objets liés ne peuvent pas être vérifiés ici');
+    expect(without.allowed === false && without.reasons[0]).toContain('Les éléments liés ne peuvent pas être vérifiés ici');
     const none = decideTransition({
       workflow: wf,
       type: TYPE,

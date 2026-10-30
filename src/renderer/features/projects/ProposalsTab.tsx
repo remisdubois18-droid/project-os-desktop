@@ -149,7 +149,7 @@ function ProposalRow({ p, ctx, onDone }: { p: Proposal; ctx: ProjectContext; onD
       </div>
       {p.stale && p.status === 'pending' && (
         <p className="small" role="note">
-          L’objet a changé depuis la proposition : elle ne peut plus être acceptée. Rejetez-la ; une nouvelle proposition peut être faite.
+          L’élément a changé depuis la proposition : elle ne peut plus être acceptée. Rejetez-la ; une nouvelle proposition peut être faite.
         </p>
       )}
       <Details p={p} ctx={ctx} target={target} />
@@ -164,7 +164,7 @@ function ProposalRow({ p, ctx, onDone }: { p: Proposal; ctx: ProjectContext; onD
         <p className="small" data-testid="proposal-blocked">
           Changement d’état actuellement bloqué : {blocked.join(' ; ')}.{' '}
           {check?.derogable
-            ? 'Une dérogation ne se fait pas par une proposition : rejetez-la, puis changez l’état depuis la fiche de l’objet.'
+            ? 'Une dérogation ne se fait pas par une proposition : rejetez-la, puis changez l’état depuis la fiche de l’élément.'
             : 'La proposition ne peut pas être acceptée tant que ces conditions ne sont pas remplies.'}
         </p>
       )}
@@ -172,7 +172,7 @@ function ProposalRow({ p, ctx, onDone }: { p: Proposal; ctx: ProjectContext; onD
         <div className="input-row">
           <input
             aria-label={`Note de décision — ${heading}`}
-            placeholder={noteRequired ? 'Note obligatoire (commentaire exigé par le workflow)' : 'Note (facultative)'}
+            placeholder={noteRequired ? 'Note obligatoire (commentaire exigé par les étapes du type)' : 'Note (facultative)'}
             required={noteRequired}
             value={note}
             onChange={(e) => setNote(e.target.value)}

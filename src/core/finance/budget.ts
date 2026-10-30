@@ -62,7 +62,7 @@ function emptySummary(state: FinanceConfigState, config: BudgetConfig | undefine
         label: 'Configuration',
         value: null,
         text: state.issues.length
-          ? 'La configuration du module Finance de la méthode est invalide : corrigez le bloc « modules.finance » dans le Studio.'
+          ? 'La configuration du module Finance de la méthode est invalide : corrigez le bloc « modules.finance » dans Méthodes.'
           : 'La méthode de ce projet ne configure pas de budget (partie « budget » du bloc « modules.finance » absente).',
       },
     ],
@@ -250,7 +250,7 @@ export function computeBudget(def: MethodDefinition, state: FinanceConfigState, 
     key: 'by_state',
     label: 'Ventilation par état',
     value: null,
-    text: 'Sommes par état du workflow du type (cycle d’achat configuré dans la méthode), dans l’ordre des états ; les états « annulé » sont affichés pour information et exclus des totaux.',
+    text: 'Sommes par état des étapes du type (cycle d’achat configuré dans la méthode), dans l’ordre des états ; les états « annulé » sont affichés pour information et exclus des totaux.',
   });
 
   return {
