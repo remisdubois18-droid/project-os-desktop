@@ -280,7 +280,7 @@ export class ProjectService {
       const method = this.s.methods.get(params.methodKey, version);
       // Appel de premier niveau sans version : la version résolue par CE poste est portée par l'opération journalisée, pour
       // que tous les postes créent le projet dans la même version (ou le refusent) au lieu de le résoudre chacun de leur côté.
-      if (params.methodVersion === undefined && !call.replayed && call.operationId !== null && call.depth === 0) {
+      if (params.methodVersion === undefined && !call.replayed && call.operationId !== null && call.depth === 0 && call.method === 'projects.create') {
         this.s.journalUnder('projects.create', { ...params, methodVersion: version });
       }
       if (method.status === 'draft') throw new PosError('VALIDATION', 'Un projet ne peut utiliser qu’une version de méthode publiée.');
