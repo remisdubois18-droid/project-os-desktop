@@ -13,6 +13,7 @@ import type { Db } from '../../src/backend/db/sqlite';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import { upgradeStationRangesForRealign } from '../../src/backend/modules/sync/station';
 import { encodeStartRank } from '../../src/backend/modules/core/migrations';
+import { cutStartName, planStartColumns, startColumnId, startViewsOf } from '../../src/backend/modules/boards/migrations';
 
 /** SQL exécuté par une migration (texte seul, espaces normalisés ; les paramètres ne comptent pas). */
 function recordedSql(up: (db: Db) => void): string {
@@ -274,6 +275,8 @@ const INTEGRATED: Record<string, string> = {
   'boards.0002_board_limits': '66550a7f61de3eac868e9d2af92bf2f7dbd0920c5571d7afaa5234220ec443ab',
   // D3 (2026-10-29) : case « Terminé » d'une carte du tableau Kanban, une table répliquée créée vide (DDL seul) ; figée dès l'intégration (règle 11).
   'boards.0003_board_done': '50b1a3e9b297e8e603f34900afa43b7061883bd6770a26ed45416f039608baf6',
+  // K-LIBRE (2026-10-29) : colonnes de départ des tableaux à étapes (lignes insérées ; le DDL est vide, les lectures et le texte sont figés plus bas) ; figée dès l'intégration (règle 11).
+  'boards.0004_free_columns': 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
   // D2B (2026-10-28) : commentaires libres d'une carte, une table répliquée créée vide (DDL seul) ; figée dès l'intégration (règle 11).
   'comments.0001_init': 'f16d89328a5aeed1862ac8b4ee3d2b5d10423b7de014da6e27a3deb87bd49af0',
   // D2B (2026-10-28) : pièces jointes d'une carte, une table répliquée créée vide (DDL seul) ; figée dès l'intégration (règle 11).
@@ -302,6 +305,8 @@ const INTEGRATED_READS: Record<string, string> = {
   'sync.0016_recovery': 'f5f22dd11028431fa466f627ce89d33d14d531ec5c2c60704ec35d1dc1fc9685',
   // D1A (2026-10-28) : lit les éléments (projet, séquence, type, identifiant) avant d'écrire leur rang.
   'core.0012_item_rank': 'ae3a8207ef893d8de7e374b6dd417f027b774d05a8e2c7b7e0878fd1189fbfa5',
+  // K-LIBRE (2026-10-29) : lit les projets avant d'écrire les colonnes de départ.
+  'boards.0004_free_columns': 'da02a827b54261a23502a2b52f28d45ff2ac6aae23fda4cfd5f4ce06e3c5f818',
 };
 
 /**
@@ -332,6 +337,8 @@ const INTEGRATED_SOURCES: Record<string, string> = {
   'imports.0002_saved_mappings': '3983d68d4d2f69379dc97da8bc6f9993b1c7e18165671a6361aff3c81f529ec4',
   // D1A (2026-10-28) : remplissage du rang, boucle sur les lignes lues.
   'core.0012_item_rank': 'f18a19e5c19f01e0bd9a4465aaef4a111bb13c2c16c3942fbaaf60e9c49f6691',
+  // K-LIBRE (2026-10-29) : boucles sur les projets, les vues, les cartes et les limites lus.
+  'boards.0004_free_columns': 'f3e8bf52a090e427f41ed987c059d39cf99c0035cf09aa566faa469687d242e0',
 };
 
 /**
@@ -346,6 +353,12 @@ const INTEGRATED_HELPERS: Record<string, { fn: () => string; hash: string }> = {
   },
   // D1A : l'encodeur de la clé de départ porte la valeur écrite par `core.0012_item_rank`.
   'core.0012_item_rank → encodeStartRank': { fn: () => encodeStartRank.toString(), hash: '8f36c1c8f34cf78e34a42a505eebc4f9bc8a2cb72ec2e19f708725796d39afd1' },
+  // K-LIBRE : les quatre fonctions autonomes qui portent les valeurs écrites par `boards.0004_free_columns` (lecture de la méthode,
+  // identifiant calculé, coupure du nom, colonnes de départ).
+  'boards.0004_free_columns → startViewsOf': { fn: () => startViewsOf.toString(), hash: '0de4960f441427996d208dbc3999b8e11c036e032284e9eb128de2db7211aa0f' },
+  'boards.0004_free_columns → startColumnId': { fn: () => startColumnId.toString(), hash: '7f15e405c27052f4d6c25068aa4c626dbc5becd7f837d1c0ec56583859dde6b4' },
+  'boards.0004_free_columns → cutStartName': { fn: () => cutStartName.toString(), hash: '7a1b064a5ed6c75cba72df5a2f3ef939bd2fa8acda36e489f0fc4cbec5056483' },
+  'boards.0004_free_columns → planStartColumns': { fn: () => planStartColumns.toString(), hash: '30b08e7f6deb5c86a53bac39e4465eaac2cf8f48721ac8772e64e380f5a168bb' },
 };
 
 describe('migrations livrées figées', () => {

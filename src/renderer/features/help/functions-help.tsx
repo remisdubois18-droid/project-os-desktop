@@ -23,7 +23,7 @@ export const FUNCTION_TOPICS: readonly FunctionTopic[] = [
     id: 'kanban',
     title: 'Le tableau Kanban d’un projet',
     entry: 'shell:projects',
-    text: 'Le Kanban range les éléments d’un projet en colonnes : celles de la méthode, ou des colonnes que vous créez quand la méthode n’en fixe pas. Ouvrez un projet dans « {rubrique} », choisissez la vue Kanban, puis glissez une carte pour la déplacer ou la placer à l’endroit voulu. Sur une carte, « Étiquettes » pose des mots colorés ; « Filtrer » cache des cartes sur cet écran sans rien changer à vos données ; « Limite de cartes… » vous prévient quand le nombre fixé pour une colonne est atteint, sans jamais bloquer.',
+    text: 'Le tableau Kanban range les cartes d’un projet en colonnes que vous créez, nommez, déplacez et retirez comme vous voulez. C’est un outil facultatif : déplacer une carte ne change ni son étape ni l’avancement du projet. Pour changer l’étape d’une carte, ouvrez-la.',
   },
   {
     id: 'documents-projet',

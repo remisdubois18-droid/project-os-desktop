@@ -187,7 +187,7 @@ test('réunion manuelle : préparation, tenue, propositions, compte rendu, inté
   await expect(row).toContainText('Rédiger le cahier des charges');
   await expect(row).toContainText('Alex');
   await page.getByRole('tab', { name: 'Kanban' }).click();
-  await expect(page.locator('.kanban-col[data-state="a_faire"] .kanban-card[data-item-ref="A-2"]')).toContainText('Rédiger le cahier des charges');
+  await expect(page.locator('.kanban-col[aria-label="Colonne À faire"] .kanban-card[data-item-ref="A-2"]')).toContainText('Rédiger le cahier des charges');
   await page.getByRole('tab', { name: 'Planning' }).click();
   await expect(page.locator('.timeline-row[data-item-ref="A-2"] .timeline-bar')).toBeVisible();
   await page.getByRole('tab', { name: 'Calendrier' }).click();

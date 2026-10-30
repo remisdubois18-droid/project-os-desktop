@@ -719,15 +719,16 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   // Lire un tableau et ranger une carte relèvent du groupe « Objets » (le Contributeur place les cartes) ; régler les colonnes
   // est une configuration du projet (groupe « Projets », comme `phases.assignRole`) : responsable de projet et administrateur.
   // `board.get` vise le projet entier (sans type ni objet) : un compte à lecture limitée est refusé, voulu (il voit les colonnes
-  // de la méthode, sans réglage).
+  // de la méthode, sans réglage). K-LIBRE : les colonnes sont libres sur tous les projets ; les deux droits d'affichage restent au
+  // catalogue (un poste ancien peut encore envoyer ces opérations, stockées sans effet), le libellé le dit.
   'board.get': r('Lire les colonnes d’un tableau', 'items', project()),
-  'board.placeCard': w('Ranger une carte dans une colonne d’un tableau libre', 'items', item('itemId')),
-  'board.createColumn': w('Ajouter une colonne à un tableau libre', 'projects', project()),
-  'board.createColumns': w('Ajouter plusieurs colonnes à un tableau libre', 'projects', project()),
-  'board.updateColumn': w('Renommer ou déplacer une colonne d’un tableau libre', 'projects', project()),
-  'board.removeColumn': w('Retirer une colonne d’un tableau libre', 'projects', project()),
-  'board.setDisplay': w('Régler l’affichage d’une colonne de la méthode', 'projects', project()),
-  'board.resetDisplay': w('Revenir aux colonnes de la méthode', 'projects', project()),
+  'board.placeCard': w('Ranger une carte dans une colonne du tableau', 'items', item('itemId')),
+  'board.createColumn': w('Ajouter une colonne au tableau', 'projects', project()),
+  'board.createColumns': w('Ajouter plusieurs colonnes au tableau', 'projects', project()),
+  'board.updateColumn': w('Renommer ou déplacer une colonne du tableau', 'projects', project()),
+  'board.removeColumn': w('Retirer une colonne du tableau', 'projects', project()),
+  'board.setDisplay': w('Réglage d’affichage ancien (sans effet)', 'projects', project()),
+  'board.resetDisplay': w('Réglage d’affichage ancien (sans effet)', 'projects', project()),
   // Limite de cartes d'une colonne (D2a) : un réglage du projet, comme l'affichage des colonnes (Responsable de projet et administrateur).
   'board.setLimit': w('Régler la limite de cartes d’une colonne', 'projects', project()),
   // D3 : la case « Terminé » est un repère du tableau (D-66). Écrire = droit d'écrire sur la carte (groupe « Objets »), comme `board.placeCard` ;

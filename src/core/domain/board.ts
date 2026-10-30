@@ -15,6 +15,9 @@ import { compareRank, rankBetween, rankFromIndex } from './rank';
 /** Bornes partagées par l'écran et le service (décision à ratifier : 30 colonnes, 60 signes, 10 créées d'un coup). */
 export const BOARD_MAX_COLUMNS = 30;
 export const BOARD_LABEL_MAX = 60;
+/** Caractères refusés dans un nom de colonne : contrôle (sauts de ligne, tabulation, nul…) et séparateurs de ligne ou de paragraphe. */
+export const BOARD_LABEL_CONTROL = /[\p{Cc}\p{Zl}\p{Zp}]/u;
+export const BOARD_LABEL_CONTROL_MESSAGE = 'Le nom d’une colonne ne peut pas contenir de saut de ligne ni de caractère de contrôle.';
 export const BOARD_CREATE_MAX = 10;
 /** Cartes rangées d'un coup quand une colonne est retirée. */
 export const BOARD_REMOVE_MAX_CARDS = 500;
@@ -164,6 +167,60 @@ export function fixedBoardColumns(workflow: WorkflowDef, settings: readonly Disp
   };
 }
 
+/* ------------------------------------------------------------------------------- Colonnes de départ (K-LIBRE) */
+
+/** Colonne de départ d'un flux : une par étape non regroupée, à renommer, déplacer et retirer librement ensuite. */
+export interface StartColumn {
+  /** Clé de l'étape dont elle reprend le nom (sert à calculer l'identifiant déterministe de la colonne). */
+  key: string;
+  label: string;
+  rank: string;
+  /** Étapes dont les cartes y sont rangées au départ : la sienne d'abord, puis celles qu'elle accueillait. */
+  stateKeys: string[];
+}
+
+/**
+ * Nom d'une colonne bâti sur un libellé d'étape (120 signes au plus) : espaces autour retirés, puis coupé à 60 signes sans
+ * séparer une paire de substitution ni un signe de ses accents décomposés, puis espaces de fin retirés. **Idempotente** :
+ * `cutColumnName(cutColumnName(x)) === cutColumnName(x)`. Vide si le nom n'a rien de visible.
+ */
+export function cutColumnName(name: string): string {
+  const text = name.trim();
+  if (text.length <= BOARD_LABEL_MAX) return text;
+  let end = BOARD_LABEL_MAX;
+  // Jamais la moitié d'un signe hors plan de base (paire de substitution).
+  if (/[\uD800-\uDBFF]/.test(text.charAt(end - 1))) end -= 1;
+  // Jamais un accent décomposé séparé de sa lettre : on recule jusqu'à la lettre, qui sort aussi.
+  while (end > 0 && /^\p{M}/u.test(text.slice(end))) {
+    end -= 1;
+    if (end > 0 && /[\uDC00-\uDFFF]/.test(text.charAt(end)) && /[\uD800-\uDBFF]/.test(text.charAt(end - 1))) end -= 1;
+  }
+  const cut = text.slice(0, end).trimEnd();
+  return cut === '' ? text.slice(0, BOARD_LABEL_MAX).trim() : cut;
+}
+
+/**
+ * Colonnes de départ d'un flux, d'après l'ancien affichage des étapes (`fixedBoardColumns`) : une colonne par étape qui n'est
+ * pas regroupée (une étape **masquée** a la sienne, visible), dans l'ordre d'affichage d'avant (rang réglé, puis position),
+ * nom réglé ou nom de la méthode coupé par `cutColumnName`, **place `rankFromIndex(i + 1)`** (les rangs réglés ne servent qu'à
+ * fixer l'ordre). Flux vide : aucune colonne.
+ */
+export function startColumns(workflow: WorkflowDef, settings: readonly DisplaySetting[]): StartColumn[] {
+  return fixedBoardColumns(workflow, settings)
+    .all.filter((c) => c.mergedInto === null)
+    .map((c, i): StartColumn => ({
+      key: c.key,
+      label: cutColumnName(c.label) || cutColumnName(c.methodLabel),
+      rank: rankFromIndex(i + 1),
+      stateKeys: c.stateKeys,
+    }));
+}
+
+/** Colonne de départ d'une carte d'après son étape ; `undefined` : carte sans étape ou d'une étape inconnue de la méthode. */
+export function startColumnOf(columns: readonly StartColumn[], state: string | null): StartColumn | undefined {
+  return state === null ? undefined : columns.find((c) => c.stateKeys.includes(state));
+}
+
 const displayLabel = (workflow: WorkflowDef, settings: readonly DisplaySetting[], key: string): string =>
   resolve(workflow, settings).find((c) => c.key === key)?.label ?? key;
 
@@ -259,11 +316,12 @@ export function validateRemoveColumn(columns: readonly FreeColumn[], id: string,
 
 export type LabelCheck = { ok: true; label: string } | { ok: false; message: string };
 
-/** Nom d'une colonne : espaces autour retirés, obligatoire, 60 signes au plus ; les doublons sont permis. */
+/** Nom d'une colonne : espaces autour retirés, obligatoire, 60 signes au plus, sans saut de ligne ni caractère de contrôle ; les doublons sont permis. */
 export function validateColumnLabel(input: string): LabelCheck {
   const label = input.trim();
   if (label === '') return { ok: false, message: 'Le nom de la colonne est obligatoire.' };
   if (label.length > BOARD_LABEL_MAX) return { ok: false, message: `Le nom d’une colonne tient en ${BOARD_LABEL_MAX} signes au plus.` };
+  if (BOARD_LABEL_CONTROL.test(label)) return { ok: false, message: BOARD_LABEL_CONTROL_MESSAGE };
   return { ok: true, label };
 }
 

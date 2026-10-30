@@ -13,7 +13,7 @@ import { CONFIRM_CANCEL, CONFIRM_PLACE, CONFIRM_TITLE, LIMIT_CANCEL, LIMIT_FIELD
 export interface KanbanLimitDialogProps {
   projectId: string;
   viewKey: string;
-  /** Clé de la colonne (étape de la méthode, ou identifiant de la colonne libre). */
+  /** Identifiant de la colonne du tableau. */
   columnKey: string;
   /** Nom affiché de la colonne. */
   label: string;
@@ -21,17 +21,19 @@ export interface KanbanLimitDialogProps {
   current: number | null;
   /** Cartes de la colonne (filtre ignoré). */
   cards: number;
+  /** Cartes terminées de la colonne, qui ne comptent pas dans la limite (D3) : la phrase le dit quand il y en a. */
+  notCounted?: number;
   onClose: () => void;
   /** État du tableau rendu par l'appel : le tableau l'adopte sans attendre la relecture. */
   onState: (state: BoardState) => void;
 }
 
-export function KanbanLimitDialog({ projectId, viewKey, columnKey, label, current, cards, onClose, onState }: KanbanLimitDialogProps) {
+export function KanbanLimitDialog({ projectId, viewKey, columnKey, label, current, cards, notCounted, onClose, onState }: KanbanLimitDialogProps) {
   const [value, setValue] = useState(current === null ? '' : String(current));
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const typed = value.trim() === '' ? null : Number(value.trim());
-  const note = typed !== null && limitProblem(typed) === null ? alreadyContains(cards, typed) : null;
+  const note = typed !== null && limitProblem(typed) === null ? alreadyContains(cards, typed, notCounted ?? 0) : null;
 
   const save = async (limit: number | null) => {
     if (busy) return;

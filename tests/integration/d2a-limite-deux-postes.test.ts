@@ -137,20 +137,24 @@ async function boards(w: Awaited<ReturnType<typeof world>>) {
   return { libre, fixe, columns: state.columns };
 }
 
+/** Identifiant de la colonne de départ « En cours » du projet à étapes (K-LIBRE : une colonne par étape, identifiants calculés). */
+const doingOf = async (w: { a: BackendApp }, projectId: string): Promise<string> => (await w.a.call('board.get', { projectId, viewKey: VIEW })).columns.find((c) => c.label === 'En cours')!.id;
+
 describe('D2a : limites de cartes sur deux postes et un point (UC-42)', () => {
-  it('une limite réglée sur A arrive sur N et au point à l’identique (étape de la méthode et colonne libre) ; la retirer sur N est vu partout', async () => {
+  it('une limite réglée sur A arrive sur N et au point à l’identique (colonne de départ d’un projet à étapes et colonne créée) ; la retirer sur N est vu partout', async () => {
     const w = await world();
     const { libre, fixe, columns } = await boards(w);
-    await w.a.call('board.setLimit', { projectId: fixe.id, viewKey: VIEW, columnKey: 'en_cours', limit: 3 });
+    const fixeDoing = await doingOf(w, fixe.id);
+    await w.a.call('board.setLimit', { projectId: fixe.id, viewKey: VIEW, columnKey: fixeDoing, limit: 3 });
     await w.a.call('board.setLimit', { projectId: libre.id, viewKey: VIEW, columnKey: columns[1]!.id, limit: 2 });
     await settle(w);
     noFailure(w);
     await noConflict(w);
     const point = same(w);
     expect(point.limits).toHaveLength(2);
-    expect(point.limits.find((l) => l.column_key === 'en_cours')).toMatchObject({ max_cards: 3, created_by: 'Camille', project_id: fixe.id });
+    expect(point.limits.find((l) => l.column_key === fixeDoing)).toMatchObject({ max_cards: 3, created_by: 'Camille', project_id: fixe.id });
     expect((await w.n.call('board.get', { projectId: libre.id, viewKey: VIEW })).limits).toEqual([{ columnKey: columns[1]!.id, limit: 2 }]);
-    await w.n.call('board.setLimit', { projectId: fixe.id, viewKey: VIEW, columnKey: 'en_cours', limit: null });
+    await w.n.call('board.setLimit', { projectId: fixe.id, viewKey: VIEW, columnKey: fixeDoing, limit: null });
     await settle(w);
     noFailure(w);
     expect(same(w).limits).toHaveLength(1);
@@ -175,8 +179,9 @@ describe('D2a : limites de cartes sur deux postes et un point (UC-42)', () => {
   it('même colonne réglée sur A et N avant synchronisation : aucun échec, aucun conflit présenté ; une écriture suivante ramène les trois postes ensemble', async () => {
     const w = await world();
     const { fixe } = await boards(w);
-    await w.a.call('board.setLimit', { projectId: fixe.id, viewKey: VIEW, columnKey: 'en_cours', limit: 3 });
-    await w.n.call('board.setLimit', { projectId: fixe.id, viewKey: VIEW, columnKey: 'en_cours', limit: 7 });
+    const doing = await doingOf(w, fixe.id);
+    await w.a.call('board.setLimit', { projectId: fixe.id, viewKey: VIEW, columnKey: doing, limit: 3 });
+    await w.n.call('board.setLimit', { projectId: fixe.id, viewKey: VIEW, columnKey: doing, limit: 7 });
     await settle(w);
     await noConflict(w);
     noFailure(w);
@@ -184,7 +189,7 @@ describe('D2a : limites de cartes sur deux postes et un point (UC-42)', () => {
     for (const x of [w.a, w.n, w.p]) expect([3, 7]).toContain(held(x));
     // Constat : le résultat observé après deux tours est écrit dans le Journal de la fiche, sans être promis.
     expect({ a: held(w.a), n: held(w.n), p: held(w.p) }).toEqual(OBSERVED_SAME);
-    await w.a.call('board.setLimit', { projectId: fixe.id, viewKey: VIEW, columnKey: 'en_cours', limit: 9 });
+    await w.a.call('board.setLimit', { projectId: fixe.id, viewKey: VIEW, columnKey: doing, limit: 9 });
     await settle(w);
     noFailure(w);
     expect([held(w.a), held(w.n), held(w.p)]).toEqual([9, 9, 9]);
@@ -210,7 +215,7 @@ describe('D2a : limites de cartes sur deux postes et un point (UC-42)', () => {
     );
     const w = await world(older);
     const { fixe } = await boards(w);
-    await w.a.call('board.setLimit', { projectId: fixe.id, viewKey: VIEW, columnKey: 'en_cours', limit: 3 });
+    await w.a.call('board.setLimit', { projectId: fixe.id, viewKey: VIEW, columnKey: await doingOf(w, fixe.id), limit: 3 });
     const later = await w.a.call('items.create', { projectId: fixe.id, typeKey: 'action', title: 'Après la limite' });
     const out: unknown[] = [];
     for (let i = 0; i < 3; i++) out.push(await w.a.call('sync.syncNow'), await w.n.call('sync.syncNow'));
