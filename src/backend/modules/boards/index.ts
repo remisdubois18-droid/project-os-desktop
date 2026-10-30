@@ -5,11 +5,13 @@
  */
 import type { BoardApi } from '../../../core/contracts/api';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
+import { BoardArchiveService } from './archive';
 import { boardsMigrations } from './migrations';
 import { BoardService } from './service';
 
 function createBoardHandlers(ctx: ModuleContext): Handlers<keyof BoardApi & string> {
   const b = () => ctx.requireSession().service('boards', (s) => new BoardService(s));
+  const a = () => ctx.requireSession().service('boards.archive', (s) => new BoardArchiveService(s));
   return {
     'board.get': (p) => b().get(p.projectId, p.viewKey),
     'board.createColumn': (p) => b().createColumn(p),
@@ -22,6 +24,9 @@ function createBoardHandlers(ctx: ModuleContext): Handlers<keyof BoardApi & stri
     'board.setLimit': (p) => b().setLimit(p),
     'board.setDone': (p) => b().setDone(p),
     'board.getDone': (p) => b().getDone(p.projectId),
+    'board.getArchive': (p) => a().getArchive(p.projectId, p.viewKey),
+    'board.archiveCards': (p) => a().archiveCards(p),
+    'board.restoreCards': (p) => a().restoreCards(p),
   };
 }
 
@@ -39,14 +44,16 @@ export const boardsModule: BackendModule = {
    * cocher). Les écritures sont captées et rejouées ; l'identifiant d'une colonne libre est créé par
    * `session.newEntityId()` (imposé au rejeu) ; rang, colonne, nom, masquage et limite sont posés en valeur absolue, jamais
    * incrémentés. Aucun fichier géré, aucune méthode non captée. `board_limits` (D2a) : limite de cartes d'une colonne.
+   * `board_archived_cards` (T4a) : carte archivée, clé = la carte, portée = le projet ; posée en valeur absolue, aucun identifiant créé.
    * `board_done` (D3) : case « Terminé » d'une carte, clé = la carte (existante : aucun identifiant créé), posée en valeur absolue.
    */
-  replication: { replicatedTables: ['board_columns', 'board_placements', 'board_display', 'board_limits', 'board_done'] },
+  replication: { replicatedTables: ['board_columns', 'board_placements', 'board_display', 'board_limits', 'board_done', 'board_archived_cards'] },
   tableScopes: {
     board_columns: { kind: 'project', project: { column: 'project_id' } },
     board_placements: { kind: 'project', project: { column: 'project_id' } },
     board_display: { kind: 'project', project: { column: 'project_id' } },
     board_limits: { kind: 'project', project: { column: 'project_id' } },
     board_done: { kind: 'project', project: { column: 'project_id' } },
+    board_archived_cards: { kind: 'project', project: { column: 'project_id' } },
   },
 };
