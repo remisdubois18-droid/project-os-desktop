@@ -19,6 +19,16 @@ const SettingsSchema = z.object({
   reminderFrequency: z.enum(['launch', 'daily']).catch('launch'),
   /** Dernier jour (AAAA-MM-JJ, date locale du poste) où un rappel de bureau a été affiché, par identifiant d'espace (A4) ; jamais synchronisé. */
   reminderDays: z.record(z.string(), z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).catch({}),
+  /**
+   * Rappels des cartes du tableau (TL1B, D-69) : réglages de ce poste, jamais synchronisés, indépendants de ceux des rappels du projet.
+   * `boardReminders` absent = suit `desktopReminders` (qui avait coupé la notification de bureau n'en découvre pas une nouvelle) ;
+   * `boardLeadDays` absent ou illisible = 3 ; un réglage reçu seul n'écrit pas l'autre. `.catch` : une valeur illisible ne fait
+   * perdre ni le profil ni les espaces récents.
+   */
+  boardReminders: z.boolean().optional().catch(undefined),
+  boardLeadDays: z.union([z.literal(0), z.literal(1), z.literal(3), z.literal(7)]).optional().catch(undefined),
+  /** Dernier jour (AAAA-MM-JJ) où la notification des cartes du tableau a été affichée, par identifiant d'espace (TL1B) ; jamais synchronisé. */
+  boardReminderDays: z.record(z.string(), z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).catch({}),
   /** « Dossier des documents » (P4B) : réglage de ce poste, clé = identifiant d'espace, jamais synchronisé ni sauvegardé ; absent = dans l'espace. */
   documentsFolders: z.record(z.string(), z.string()).default({}),
   /**
@@ -38,7 +48,7 @@ const SettingsSchema = z.object({
 });
 export type AppSettings = z.infer<typeof SettingsSchema>;
 
-const DEFAULTS: AppSettings = { version: 1, profile: null, recent: [], lastWorkspace: null, desktopReminders: true, reminderFrequency: 'launch', reminderDays: {}, documentsFolders: {}, profileNameLock: null, nameHistory: [] };
+const DEFAULTS: AppSettings = { version: 1, profile: null, recent: [], lastWorkspace: null, desktopReminders: true, reminderFrequency: 'launch', reminderDays: {}, boardReminderDays: {}, documentsFolders: {}, profileNameLock: null, nameHistory: [] };
 export const MAX_RECENT = 10;
 
 export class AppSettingsStore {
