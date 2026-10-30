@@ -779,6 +779,7 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   // le dépôt écrit le fichier du projet, en clair, dans ce dossier.
   'projectfile.list': a('Lister les fichiers du projet du dossier partagé', 'backup'),
   'projectfile.deposit': a('Enregistrer un projet dans le dossier partagé', 'backup'),
+  'projectfile.relays': a('Lister les projets donnés et prêtés depuis ce poste', 'backup'),
 
   /* ---------------------------------------------------------------- Comptes et droits */
   'access.status': always('État des droits et compte courant', 'access', ACCOUNT),

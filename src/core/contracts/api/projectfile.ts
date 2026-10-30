@@ -10,6 +10,7 @@
  */
 import { z } from 'zod';
 import type { FileLocation, FilePresence, HistoryRelation, ListEntryStatus, ListFolderState, MigrationCompat, ProjectFileReason } from '../project-file';
+import type { RelayClosedReason, RelayKind, RelayRole, RelayState } from '../project-relay';
 import { idSchema, type ModuleApi } from './common';
 
 const filePath = z.string().min(1).max(4096);
@@ -173,6 +174,26 @@ export interface ProjectFileDeposited {
   unchanged: boolean;
 }
 
+/** Un relais de ce poste (F3) : ce poste a donné, ou tient, ce projet. Les noms viennent d'un fichier : nettoyés pour l'affichage. */
+export interface ProjectRelayView {
+  id: string;
+  projectId: string;
+  projectName: string;
+  role: RelayRole;
+  kind: RelayKind;
+  state: RelayState;
+  closedReason: RelayClosedReason | null;
+  counterpartName: string | null;
+  /** Date de fin propre à ce poste (AAAA-MM-JJ), `null` pour un don définitif. */
+  until: string | null;
+  openedAt: string;
+  closedAt: string | null;
+  /** Échéance d'après le jour de ce poste : affichée, jamais appliquée. `text` est vide sans date. */
+  due: { state: 'none' | 'later' | 'upcoming' | 'today' | 'overdue'; days: number; text: string };
+  /** Faux : la ligne est ouverte mais le fichier n'a pas été écrit (arrêt brutal) ; la conduite est « Reprendre la main ». */
+  fileWritten: boolean;
+}
+
 export const projectfileParams = {
   /**
    * Fabrique le fichier du projet à `filePath` (hors du dossier de l'espace, extension `.posprojet`, jamais d'écrasement).
@@ -197,6 +218,8 @@ export const projectfileParams = {
    * est obligatoire, comme pour `build` : l'écran montre avant le clic que le fichier est en clair.
    */
   'projectfile.deposit': z.strictObject({ projectId: idSchema, plain: z.boolean().optional() }),
+  /** Relais de ce poste (F3) : lecture seule, ouverts d'abord, avec l'échéance. Refusée en espace d'équipe. */
+  'projectfile.relays': z.strictObject({}),
   'projectfile.apply': z.strictObject({ filePath, expected: z.strictObject({ bodySha256: z.string().regex(/^[0-9a-f]{64}$/) }) }),
 };
 
@@ -206,6 +229,7 @@ export interface ProjectFileResults {
   'projectfile.apply': ProjectFileApplied;
   'projectfile.list': ProjectFileList;
   'projectfile.deposit': ProjectFileDeposited;
+  'projectfile.relays': ProjectRelayView[];
 }
 
 export type ProjectFileApi = ModuleApi<typeof projectfileParams, ProjectFileResults>;
