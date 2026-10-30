@@ -37,11 +37,11 @@ afterEach(async () => {
   vi.resetModules();
 });
 
-const current = (name: string): BackendApp =>
-  env.makeApp({ settingsDir: join(env.root, `reglages-${name}`), defaultWorkspacesDir: join(env.root, 'espaces'), defaultUserName: name, secrets: new MemorySecretStore() });
+const current = (name: string, secrets: MemorySecretStore = new MemorySecretStore()): BackendApp =>
+  env.makeApp({ settingsDir: join(env.root, `reglages-${name}`), defaultWorkspacesDir: join(env.root, 'espaces'), defaultUserName: name, secrets });
 
 /** Application dont le code ne contient pas la 1.2.0 : modules rechargés avec une liste de méthodes fournies sans elle. */
-async function oldApp(name: string): Promise<BackendApp> {
+async function oldApp(name: string, secrets: MemorySecretStore = new MemorySecretStore()): Promise<BackendApp> {
   vi.resetModules();
   vi.doMock('../../src/core/methods/builtin/index', async (importOriginal) => {
     const original = await importOriginal<typeof import('../../src/core/methods/builtin/index')>();
@@ -58,7 +58,7 @@ async function oldApp(name: string): Promise<BackendApp> {
     defaultWorkspacesDir: join(env.root, 'espaces'),
     defaultUserName: name,
     codeRequirement: 'off',
-    secrets: new MemorySecretStore(),
+    secrets,
     modules: oldModules,
   });
   oldApps.push(x);
@@ -111,11 +111,13 @@ async function world(opts: Options = {}) {
   if (opts.pointAncien) dropRow(p);
   const token = (await a.call('sync.issueAccountToken', { accountId: nina.id, bootstrapToken: BOOT })).token;
   const ancienN = (opts.n ?? 'ancien-sans-ligne') === 'ancien-sans-ligne';
-  const n = ancienN ? await oldApp('N-ancien') : current('N');
+  // Le coffre de N (identité du poste, jeton) survit à sa mise à jour : même instance rendue au code courant.
+  const nSecrets = new MemorySecretStore();
+  const n = ancienN ? await oldApp('N-ancien', nSecrets) : current('N', nSecrets);
   await n.call('sync.join', { url, profile: 'poste', token, directory: join(root, 'espaces', 'N') });
   await n.call('access.selectAccount', { accountId: nina.id });
   if (ancienN) dropRow(n);
-  return { a, p, n, nina, camille, url };
+  return { a, p, n, nina, camille, url, nSecrets };
 }
 
 const sync = async (x: BackendApp) => {
@@ -321,5 +323,44 @@ describe('(v) compatibilité : une opération déjà enregistrée sans version s
     for (const x of [w.p, w.n]) expect(failedMethods(x)).toEqual([]);
     expect(rowsOf(w.a, `SELECT state FROM sync_ops WHERE id = 'op-ancienne-sans-version'`)).toEqual([{ state: 'applied' }]);
     expect(modele.id).toBeTruthy();
+  }, 300_000);
+});
+
+describe('étape 4 : que devient un poste après sa mise à jour ? (leçon 8 : la phrase du refus doit rester vraie)', () => {
+  it('CONSTAT : N est mis à jour (le code courant ouvre son espace et ajoute la ligne de la 1.2.0) ; après une, deux, trois rondes, le projet refusé n’arrive PAS tout seul ; A ne le renvoie pas', async () => {
+    const w = await world();
+    const { nina } = w;
+    await seed(w);
+    expect(projectNames(w.n)).toEqual(['Autre projet']);
+    // Mise à jour de N : un code courant ouvre le même espace (même dossier, mêmes réglages).
+    const directory = join(env.root, 'espaces', 'N');
+    w.n.dispose();
+    const mis = current('N-ancien', w.nSecrets);
+    await mis.call('workspace.open', { directory });
+    await mis.call('access.selectAccount', { accountId: nina.id });
+    expect(rowsOf(mis, `SELECT status FROM method_versions WHERE method_key = 'builtin.board' AND version = '1.2.0'`), 'la ligne de la 1.2.0 est ajoutée à l’ouverture').toEqual([{ status: 'published' }]);
+    const state = async () => ({
+      noms: projectNames(mis),
+      echecs: failedMethods(mis),
+      enFile: rowsOf<{ n: number }>(w.a, `SELECT COUNT(*) AS n FROM sync_ops WHERE state = 'pending'`)[0]!.n,
+    });
+    const rondes: Array<Awaited<ReturnType<typeof state>>> = [];
+    for (let i = 0; i < 3; i++) {
+      await sync(mis);
+      await sync(w.a);
+      await sync(mis);
+      rondes.push(await state());
+    }
+    // RÉSULTAT NOMMÉ (assertion sur l'état réel) : après mise à jour et trois rondes, le tableau n'est toujours pas chez N,
+    // l'opération reste « reçue non appliquée » et A n'a rien à renvoyer. Aucune reprise n'existe aujourd'hui.
+    for (const r of rondes) {
+      expect(r.noms).toEqual(['Autre projet']);
+      expect(r.echecs).toEqual(['projects.create']);
+      expect(r.enFile).toBe(0);
+    }
+    expect(projectNames(w.a)).toEqual(['Autre projet', 'Tableau récent']);
+    expect(rowsOf(mis, `SELECT id FROM items WHERE title IN ('Carte datée', 'Carte simple')`)).toEqual([]);
+    // Ni rejouer, ni réaligner par un geste existant : le tableau reste absent chez N tant qu'une reprise n'est pas faite.
+    mis.dispose();
   }, 300_000);
 });
