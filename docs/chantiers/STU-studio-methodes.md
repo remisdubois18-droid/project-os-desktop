@@ -1077,3 +1077,5 @@ Posées par la session STU (outil de question à choix), options recommandées e
 
 2026-10-30 — **Annonce d'ORCH (P-6) : passages accordés à TL3-FILTRES-COMPLETS** (D-63) pour `docs/guide/04-projets-vues.md` (section « Filtrer » et phrases devenues fausses seulement), « uniquement » ce que `docs/chantiers/TL3-FILTRES-COMPLETS.md` écrit dans « Fichiers attribués » ; aucune session ne tourne pour STU.
 
+2026-10-30 — **Annonce d'ORCH (P-6) : passages accordés à T4-ARCHIVER** (D-63, lot T4a : cartes ; le lot T4b suivra séparément) pour `docs/guide/04-projets-vues.md` (section « Archiver » et phrases devenues fausses seulement), « uniquement » ce que `docs/chantiers/T4-ARCHIVER.md` écrit dans « Fichiers attribués » ; aucune session ne tourne pour STU.
+
