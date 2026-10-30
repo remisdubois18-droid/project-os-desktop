@@ -282,3 +282,79 @@ test('liste du menu non coupée : dernière colonne, colonne plus haute que l’
   await page.keyboard.press('Escape');
   await app.close();
 });
+
+/* ------------------------------------------------------------------------------------------------------ Étape 4 : tableau */
+import { boardMenuButton as boardMenuBtn } from './helpers/tl2-menus';
+
+test('menu du tableau : étiquettes sans carte, historique du projet, clôturer (bilan obligatoire) puis rouvrir (motif obligatoire), focus rendu', async () => {
+  test.setTimeout(240_000);
+  const s = sandbox();
+  const { app, page } = await setupBoard(s, 'Projet tableau', 2);
+  const menu = boardMenuBtn(page);
+  await expect(menu).toHaveText('Menu du tableau ▾');
+  await tabUntilFocused(page, menu);
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Étiquettes…', 'Historique du projet', 'Clôturer le projet…']);
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeFocused();
+
+  // 1. Étiquettes sans carte : gérer (créer, renommer, retirer), aucune case « posée », l'aide dit où poser ; le focus revient au menu.
+  await menu.click();
+  await page.getByRole('menuitem', { name: 'Étiquettes…' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Étiquettes du projet' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByTestId('labels-pick-from-card')).toHaveText('Pour poser une étiquette, ouvrez les étiquettes depuis une carte.');
+  await dialog.getByLabel('Nom de l’étiquette').fill('Urgent');
+  await dialog.getByTestId('label-create').click();
+  await expect(dialog.locator('[data-label-row="Urgent"]')).toBeVisible();
+  await expect(dialog.locator('input[type="checkbox"]')).toHaveCount(0);
+  await dialog.getByTestId('label-edit').click();
+  await dialog.locator('#kanban-label-edit-name').fill('Important');
+  await dialog.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(dialog.locator('[data-label-row="Important"]')).toBeVisible();
+  await dialog.getByTestId('label-remove').click();
+  await dialog.getByRole('button', { name: 'Retirer l’étiquette', exact: true }).click();
+  await expect(dialog.locator('[data-label-row]')).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Fermer' }).first().click();
+  await expect(dialog).toBeHidden();
+  await expect(menu).toBeFocused();
+
+  // 2. Historique du projet : l'onglet existant.
+  await menu.click();
+  await page.getByRole('menuitem', { name: 'Historique du projet' }).click();
+  await expect(page.getByRole('tab', { name: 'Historique' })).toHaveAttribute('aria-selected', 'true');
+  await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+
+  // 3. Clôturer : les fenêtres de la fiche ; le bilan est obligatoire ; Annuler ne ferme rien et rend le focus au menu.
+  await menu.click();
+  await page.getByRole('menuitem', { name: 'Clôturer le projet…' }).click();
+  const closeDialog = page.getByRole('dialog', { name: 'Clôturer le projet' });
+  await expect(closeDialog).toBeVisible();
+  await expect(closeDialog.getByRole('button', { name: 'Enregistrer la décision' })).toBeDisabled();
+  await closeDialog.getByRole('button', { name: 'Annuler' }).click();
+  await expect(menu).toBeFocused();
+  await expect(page.locator('.kanban-card')).toHaveCount(2);
+  await menu.click();
+  await page.getByRole('menuitem', { name: 'Clôturer le projet…' }).click();
+  await closeDialog.getByLabel('Bilan de clôture').fill('Tableau terminé ; bilan écrit depuis le menu.');
+  await closeDialog.getByRole('button', { name: 'Enregistrer la décision' }).click();
+  await expect(closeDialog).toBeHidden();
+  await expect(page.getByText('Clôturé', { exact: true }).first()).toBeVisible();
+  await expect(menu).toBeFocused();
+  // Projet clos : le tableau est en lecture seule ; le menu ne propose plus que l'historique et « Rouvrir… » ; ni menu de colonne.
+  await menu.click();
+  await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Historique du projet', 'Rouvrir le projet…']);
+  await expect(page.getByTestId('kanban-col-menu')).toHaveCount(0);
+  await page.getByRole('menuitem', { name: 'Rouvrir le projet…' }).click();
+  const reopen = page.getByRole('dialog', { name: 'Rouvrir le projet' });
+  await expect(reopen.getByRole('button', { name: 'Rouvrir', exact: true })).toBeDisabled();
+  await reopen.getByLabel('Motif de la réouverture').fill('Reprise du travail');
+  await reopen.getByRole('button', { name: 'Rouvrir', exact: true }).click();
+  await expect(reopen).toBeHidden();
+  await expect(menu).toBeFocused();
+  await menu.click();
+  await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Étiquettes…', 'Historique du projet', 'Clôturer le projet…']);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('kanban-col-menu')).toHaveCount(5);
+  await app.close();
+});
