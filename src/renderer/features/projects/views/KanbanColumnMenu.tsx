@@ -4,12 +4,13 @@ import { MenuButton } from '../../../components/Menu';
 import { COLUMN_ENTRY, COLUMN_MENU_BUTTON, columnMenuName } from './kanban-menu-messages';
 import './kanban-menu.css';
 
-export function KanbanColumnMenu({ label, keys, onSelect }: { label: string; keys: ColumnMenuKey[]; onSelect: (key: ColumnMenuKey) => void }) {
+export function KanbanColumnMenu({ label, keys, onSelect, defaultOpen }: { label: string; keys: ColumnMenuKey[]; onSelect: (key: ColumnMenuKey) => void; defaultOpen?: boolean }) {
   if (keys.length === 0) return null;
   return (
     <MenuButton
       floating
       size="sm"
+      {...(defaultOpen ? { defaultOpen } : {})}
       label={COLUMN_MENU_BUTTON}
       ariaLabel={columnMenuName(label)}
       testId="kanban-col-menu"

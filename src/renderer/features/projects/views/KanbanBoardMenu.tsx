@@ -13,7 +13,7 @@ import { BOARD_ARCHIVED_NOTE, BOARD_ENTRY, BOARD_MENU_BUTTON, BOARD_MENU_NAME, C
 import type { ClosureEntry } from './use-closure-entry';
 import './kanban-menu.css';
 
-export function KanbanBoardMenu({ keys, status, copy, onSelect }: { keys: BoardMenuKey[]; status: 'active' | 'closed' | 'archived'; copy: boolean; onSelect: (key: BoardMenuKey) => void }) {
+export function KanbanBoardMenu({ keys, status, copy, onSelect, defaultOpen }: { keys: BoardMenuKey[]; status: 'active' | 'closed' | 'archived'; copy: boolean; onSelect: (key: BoardMenuKey) => void; defaultOpen?: boolean }) {
   if (keys.length === 0) return null;
   const note = boardMenuNote({ status, copy });
   return (
@@ -21,6 +21,7 @@ export function KanbanBoardMenu({ keys, status, copy, onSelect }: { keys: BoardM
       <MenuButton
         floating
         size="sm"
+        {...(defaultOpen ? { defaultOpen } : {})}
         label={BOARD_MENU_BUTTON}
         ariaLabel={BOARD_MENU_NAME}
         testId="kanban-board-menu"

@@ -8,7 +8,7 @@
 
 export type ProjectState = 'active' | 'closed' | 'archived';
 
-export type ColumnMenuKey = 'rename' | 'addTop';
+export type ColumnMenuKey = 'rename' | 'addTop' | 'limit';
 
 export interface ColumnMenuState {
   /** Colonne provisoire d'un tableau sans colonne (identifiant vide, jamais modifiable). */
@@ -19,6 +19,8 @@ export interface ColumnMenuState {
   canRename: boolean;
   /** Droits de l'ajout en tête : créer une carte **et** la placer (réordonner dans la première colonne, ranger dans les autres). */
   canAddTop: boolean;
+  /** Droit de régler la limite de cartes (`board.setLimit`) : lecture complète, droit acquis, projet actif. */
+  canLimit: boolean;
 }
 
 /** Entrées du menu d'une colonne, dans l'ordre d'affichage. */
@@ -27,13 +29,16 @@ export function columnMenuEntries(s: ColumnMenuState): ColumnMenuKey[] {
   const keys: ColumnMenuKey[] = [];
   if (s.canRename) keys.push('rename');
   if (s.canAddTop) keys.push('addTop');
+  if (s.canLimit) keys.push('limit');
   return keys;
 }
 
-export type BoardMenuKey = 'labels' | 'history' | 'close' | 'reopen';
+export type BoardMenuKey = 'columns' | 'labels' | 'history' | 'close' | 'reopen';
 
 export interface BoardMenuState {
   status: ProjectState;
+  /** Le compte peut régler les colonnes (droit lu sans trace), le projet est actif et le tableau a au moins une colonne. */
+  canColumns: boolean;
   /** Copie partielle : ni étiquettes ni clôture. */
   copy: boolean;
   /** Le compte peut créer ou gérer les étiquettes et les lit (lecture non limitée). */
@@ -46,6 +51,7 @@ export interface BoardMenuState {
 /** Entrées du menu du tableau, dans l'ordre d'affichage. L'historique du projet y est toujours, comme l'onglet « Historique ». */
 export function boardMenuEntries(s: BoardMenuState): BoardMenuKey[] {
   const keys: BoardMenuKey[] = [];
+  if (s.status === 'active' && !s.copy && s.canColumns) keys.push('columns');
   if (s.status === 'active' && !s.copy && s.canLabels) keys.push('labels');
   keys.push('history');
   if (!s.copy) {

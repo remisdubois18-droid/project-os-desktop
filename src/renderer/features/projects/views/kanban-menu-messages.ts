@@ -4,6 +4,7 @@
  */
 import { cutColumnName } from '../../../../core/domain/board';
 import { plural } from '../../../components/text';
+import { LIMIT_BUTTON } from './kanban-limit-messages';
 import type { BoardMenuKey, ColumnMenuKey } from '../../../../core/domain/board-menu';
 
 // ---- Menu du tableau
@@ -11,6 +12,7 @@ export const BOARD_MENU_BUTTON = 'Menu du tableau ▾';
 export const BOARD_MENU_NAME = 'Menu du tableau';
 
 export const BOARD_ENTRY: Record<BoardMenuKey, string> = {
+  columns: 'Colonnes…',
   labels: 'Étiquettes…',
   history: 'Historique du projet',
   close: 'Clôturer le projet…',
@@ -27,6 +29,7 @@ export const columnMenuName = (column: string): string => `Menu de la colonne «
 export const COLUMN_ENTRY: Record<ColumnMenuKey, string> = {
   rename: 'Renommer la colonne',
   addTop: 'Ajouter une carte en haut',
+  limit: LIMIT_BUTTON,
 };
 
 // ---- Renommer sur place

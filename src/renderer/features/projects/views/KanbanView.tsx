@@ -47,7 +47,7 @@ import { limitSentenceFor, useLimitGuard } from './use-limit-guard';
 import { buildColumns, stepColumnNames, useBoardState, type ViewColumn } from './use-board-state';
 import { cardDatePassedIds } from '../../../../core/domain/card-dates';
 import { DATE_PASSED_FILTER_NOTE } from './kanban-dates-messages';
-import { boardMenuEntries, columnMenuEntries, type BoardMenuKey } from '../../../../core/domain/board-menu';
+import { boardMenuEntries, columnMenuEntries, type BoardMenuKey, type ColumnMenuKey } from '../../../../core/domain/board-menu';
 import { usePilotRights } from '../../../components/pilot-rights';
 import { ClosureEntryDialogs, KanbanBoardMenu } from './KanbanBoardMenu';
 import { useClosureEntry } from './use-closure-entry';
@@ -408,20 +408,27 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   // Menu du tableau (modèle pur) : droits de clôture lus sans trace ; l'historique y est toujours, comme l'onglet « Historique ».
   const boardKeys = boardMenuEntries({
     status: ctx.project.status,
+    canColumns: arrangeable,
     copy,
     canLabels: !labels.limited && labels.state !== null && (labels.canCreate || labels.canManage),
     canClose: pilot?.('projects.close') === true,
     canReopen: pilot?.('projects.reopen') === true,
   });
+  const onColumnEntry = (columnId: string, key: ColumnMenuKey) => {
+    if (key === 'rename') menus.startRename(columnId);
+    else if (key === 'addTop') menus.openTop(columnId);
+    else setLimitFor(columnId);
+  };
   const onBoardEntry = (key: BoardMenuKey) => {
-    if (key === 'labels') setLabelsProject(true);
+    if (key === 'columns') setPanelOpen(true);
+    else if (key === 'labels') setLabelsProject(true);
     else if (key === 'history') ctx.showTab('history');
     else closure.start(key);
   };
 
   return (
     <div className="kanban-wrap" ref={wrapRef}>
-      <KanbanModeNote steps={workflow !== null} methodName={ctx.method.definition.name} limited={board.fallback} canArrange={arrangeable} onOpenColumns={() => setPanelOpen(true)} menu={<KanbanBoardMenu keys={boardKeys} status={ctx.project.status} copy={copy} onSelect={onBoardEntry} />} />
+      <KanbanModeNote steps={workflow !== null} methodName={ctx.method.definition.name} limited={board.fallback} menu={<KanbanBoardMenu keys={boardKeys} status={ctx.project.status} copy={copy} onSelect={onBoardEntry} />} />
       <KanbanFilterBar filter={filter} onChange={setFilter} labels={labels.limited ? null : (labels.state?.labels ?? null)} people={peopleIn(items, filterEnv.personOf)} hidden={hiddenCards} doneInfo={boxCards > 0 && !done.limited ? { done: doneIds.size, total: boxCards } : null} />
       {filter.overdue && info.mode === 'free' ? (
         <p className="muted small" data-testid="kanban-date-passed-note">
@@ -444,6 +451,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
             locked: moveLocked,
             canRename: menuRights.rename,
             canAddTop: menuRights.create && (index === 0 ? menuRights.reorder : menuRights.place),
+            canLimit: board.canLimit,
           });
           // Propriétés communes de l'ajout en bas et de l'ajout en tête : mêmes règles (type, champ obligatoire, limite, refus dits).
           const quickAddShared = {
@@ -485,12 +493,11 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
                 done={doneIn(col)}
                 limit={col.limit ?? null}
                 provisional={col.provisional === true && board.canLimit}
-                {...(board.canLimit && !col.provisional ? { onLimit: () => setLimitFor(col.key) } : {})}
                 {...(menuKeys.includes('rename')
                   ? { title: <KanbanColumnTitle projectId={ctx.project.id} columnId={col.key} label={col.label} editing={menus.renaming === col.key} canRename onStart={() => menus.startRename(col.key)} onDone={() => menus.endRename(col.key)} /> }
                   : {})}
                 {...(menuKeys.length > 0
-                  ? { menu: <KanbanColumnMenu label={col.label} keys={menuKeys} onSelect={(key) => (key === 'rename' ? menus.startRename(col.key) : menus.openTop(col.key))} /> }
+                  ? { menu: <KanbanColumnMenu label={col.label} keys={menuKeys} onSelect={(key) => onColumnEntry(col.key, key)} /> }
                   : {})}
               />
               {menus.topFor === col.key && <KanbanQuickAdd {...quickAddShared} at="top" open onClose={() => menus.closeTop(col.key)} rankAtTop={() => rankForIndex(col.cards, 0)} readOnly={moveLocked} />}
