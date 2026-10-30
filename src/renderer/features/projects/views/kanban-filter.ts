@@ -1,6 +1,7 @@
 /**
- * Filtre du tableau Kanban (D2a, UC-16) : fonctions pures. Le filtre n'existe qu'à l'écran : jamais stocké, jamais envoyé,
- * jamais écrit. Il masque des cartes, jamais une colonne. Il se combine par ET entre critères et OU dans un critère.
+ * Filtre du tableau Kanban (D2a, UC-16), étendu par TL3 (plusieurs mots, plages d'échéance, terminé, « Mes cartes ») et
+ * commun aux quatre vues : fonctions pures. Le filtre n'existe qu'à l'écran (mémoire de session, D-84) : jamais stocké sur le
+ * disque, jamais envoyé, jamais écrit. Il masque des cartes, jamais une colonne. Il se combine par ET entre critères et OU dans un critère.
  *
  * Il règle aussi le rang d'un dépôt quand des cartes sont masquées : `rankForIndex` de D1A (`kanban-order.ts`, inchangé) est
  * repris tel quel **sur la colonne entière** ; ici on ne fait que convertir l'index d'insertion parmi les cartes affichées
@@ -8,6 +9,7 @@
  */
 import type { Item } from '../../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../../core/contracts/method';
+import { addDays } from '../../../../core/domain/dates';
 import { foldText } from '../../../../core/domain/text';
 import { periodOf } from '../../../../core/finance/workload';
 import { dateOf, roleOf } from './common';
@@ -27,11 +29,27 @@ export interface KanbanFilter {
   /** Responsables cochés (un au moins). */
   people: readonly string[];
   noPerson: boolean;
+  /** Lu comme `due: ['late']` (D2A) ; voir `dueRangesOf`. */
   overdue: boolean;
+  /** Lu comme `due: ['week']` (D2A) ; voir `dueRangesOf`. */
   thisWeek: boolean;
   /** « Masquer les cartes terminées » (D3) : facultatif — absent ou faux, aucune carte n'est masquée pour cette raison. */
   hideDone?: boolean;
+  /** Plages d'échéance cochées (une au moins, OU entre elles) ; facultatif (TL3). */
+  due?: readonly DueRange[];
+  /** « Seulement les terminées » (TL3) : exclusif de `hideDone` (`hideDone` gagne). */
+  doneOnly?: boolean;
+  /** « Mes cartes » (TL3) : le responsable est la personne de l'écran. */
+  mine?: boolean;
 }
+
+export type DueRange = 'none' | 'late' | 'today' | 'days7' | 'week' | 'month';
+export const DUE_RANGES: readonly DueRange[] = ['none', 'late', 'today', 'days7', 'week', 'month'];
+
+/** Limites d'un filtre reçu ou tapé : une entrée forgée ne fige pas l'écran. */
+export const FILTER_MAX_TEXT = 200;
+export const FILTER_MAX_WORDS = 20;
+export const FILTER_MAX_LIST = 200;
 
 export const EMPTY_FILTER: KanbanFilter = { text: '', labelIds: [], noLabel: false, people: [], noPerson: false, overdue: false, thisWeek: false };
 
@@ -47,6 +65,10 @@ export interface FilterEnv {
   today: string;
   /** Cartes terminées du tableau (D3), pour « Masquer les cartes terminées » ; absent : le critère ne masque rien. */
   doneIds?: ReadonlySet<string>;
+  /** Nom de la personne de l'écran (TL3) ; absent ou `null` : « Mes cartes » ne masque rien. */
+  me?: string | null;
+  /** Valeur du champ qui tient le rôle `description` (TL3) ; absent : la description n'est pas cherchée. */
+  descriptionOf?: (card: FilterCard) => string | null;
 }
 
 /** Étiquettes posées, par carte (une carte sans pose n'a pas d'entrée). */
@@ -91,8 +113,31 @@ export function pruneLabelIds(f: KanbanFilter, existing: readonly string[] | nul
   return removed.length === 0 ? { filter: f, removed } : { filter: { ...f, labelIds: f.labelIds.filter((id) => existing.includes(id)) }, removed };
 }
 
+/** Plages d'échéance en vigueur : `due`, plus les cases historiques `overdue` (`late`) et `thisWeek` (`week`). */
+export function dueRangesOf(f: KanbanFilter): DueRange[] {
+  const out = new Set<DueRange>(f.due ?? []);
+  if (f.overdue) out.add('late');
+  if (f.thisWeek) out.add('week');
+  return DUE_RANGES.filter((r) => out.has(r));
+}
+
+/** Mots du texte : découpés sur les espaces, jamais compilés en expression. */
+export function wordsOf(text: string): string[] {
+  return text.split(/\s+/).filter((w) => w !== '');
+}
+
 export function isFilterActive(f: KanbanFilter): boolean {
-  return f.text.trim() !== '' || f.labelIds.length > 0 || f.noLabel || f.people.length > 0 || f.noPerson || f.overdue || f.thisWeek || f.hideDone === true;
+  return (
+    f.text.trim() !== '' ||
+    f.labelIds.length > 0 ||
+    f.noLabel ||
+    f.people.length > 0 ||
+    f.noPerson ||
+    dueRangesOf(f).length > 0 ||
+    f.hideDone === true ||
+    f.doneOnly === true ||
+    f.mine === true
+  );
 }
 
 /** Échéance dans la semaine civile (lundi au dimanche) qui contient `today` : la règle est `periodOf` du noyau. */
@@ -102,9 +147,44 @@ export function inThisWeek(due: string | null, today: string): boolean {
   return due >= week.start && due <= week.end;
 }
 
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Date `AAAA-MM-JJ` lisible, sinon `null` (une date illisible est « sans échéance », jamais une erreur). */
+function readableDay(due: string | null): string | null {
+  if (!due || !ISO_DAY.test(due)) return null;
+  return Number.isNaN(Date.parse(`${due}T00:00:00Z`)) ? null : due;
+}
+
+function inRange(range: DueRange, card: FilterCard, env: FilterEnv): boolean {
+  if (range === 'late') return env.late.has(card.id);
+  const due = readableDay(env.dueOf(card));
+  if (range === 'none') return due === null;
+  if (due === null) return false;
+  if (range === 'today') return due === env.today;
+  if (range === 'days7') return due >= env.today && due <= addDays(env.today, 6);
+  if (range === 'week') return inThisWeek(due, env.today);
+  const month = periodOf('month', env.today);
+  return due >= month.start && due <= month.end;
+}
+
+/** Texte cherché d'une carte, sans casse ni accents : calculé une fois par carte tant que titre, référence et description ne changent pas. */
+const haystacks = new WeakMap<object, { key: string; folded: string }>();
+function haystack(card: FilterCard, env: FilterEnv): string {
+  const description = env.descriptionOf?.(card) ?? '';
+  const key = `${card.title}\u0000${card.ref}\u0000${description}`;
+  const hit = haystacks.get(card);
+  if (hit && hit.key === key) return hit.folded;
+  const folded = foldText(key.replace(/\u0000/g, ' '));
+  haystacks.set(card, { key, folded });
+  return folded;
+}
+
 export function matchesFilter(card: FilterCard, f: KanbanFilter, env: FilterEnv): boolean {
-  const text = foldText(f.text.trim());
-  if (text !== '' && !foldText(card.title).includes(text) && !foldText(card.ref).includes(text)) return false;
+  const words = wordsOf(f.text);
+  if (words.length > 0) {
+    const text = haystack(card, env);
+    if (!words.every((w) => text.includes(foldText(w)))) return false;
+  }
   if (f.labelIds.length > 0 || f.noLabel) {
     const own = env.labelIdsOf(card.id);
     if (!((f.noLabel && own.length === 0) || own.some((id) => f.labelIds.includes(id)))) return false;
@@ -113,15 +193,84 @@ export function matchesFilter(card: FilterCard, f: KanbanFilter, env: FilterEnv)
     const person = env.personOf(card);
     if (!((f.noPerson && person === null) || (person !== null && f.people.includes(person)))) return false;
   }
-  if (f.hideDone === true && env.doneIds?.has(card.id)) return false;
-  if (f.overdue || f.thisWeek) {
-    if (!((f.overdue && env.late.has(card.id)) || (f.thisWeek && inThisWeek(env.dueOf(card), env.today)))) return false;
+  if (f.mine === true && env.me !== undefined && env.me !== null && env.personOf(card) !== env.me) return false;
+  if (env.doneIds) {
+    if (f.hideDone === true) {
+      if (env.doneIds.has(card.id)) return false;
+    } else if (f.doneOnly === true && !env.doneIds.has(card.id)) return false;
   }
+  const ranges = dueRangesOf(f);
+  if (ranges.length > 0 && !ranges.some((r) => inRange(r, card, env))) return false;
   return true;
 }
 
 export function applyFilter<T extends FilterCard>(cards: readonly T[], f: KanbanFilter, env: FilterEnv): T[] {
   return isFilterActive(f) ? cards.filter((c) => matchesFilter(c, f, env)) : [...cards];
+}
+
+/** La même règle pour des éléments quelconques (Liste, Calendrier, Planning) : un `Item` est une `FilterCard`. */
+export function applyToItems<T extends FilterCard>(items: readonly T[], f: KanbanFilter, env: FilterEnv): T[] {
+  return applyFilter(items, f, env);
+}
+
+/** Éléments masqués parmi ceux qui sont donnés (le compte ne compte que ce qu'il lit : la liste est déjà limitée). */
+export function hiddenCount(items: readonly FilterCard[], f: KanbanFilter, env: FilterEnv): number {
+  return isFilterActive(f) ? items.filter((c) => !matchesFilter(c, f, env)).length : 0;
+}
+
+const own = (o: object, k: string): boolean => Object.prototype.hasOwnProperty.call(o, k);
+const strings = (v: unknown, maxLen: number): string[] => {
+  if (!Array.isArray(v)) return [];
+  const out: string[] = [];
+  for (const x of v) {
+    if (typeof x === 'string' && x !== '' && x.length <= maxLen && !out.includes(x)) out.push(x);
+    if (out.length >= FILTER_MAX_LIST) break;
+  }
+  return out;
+};
+
+/** Texte coupé à 200 caractères puis à 20 mots, en gardant ce qui a été tapé (espaces compris) ; idempotent. */
+function limitText(text: string): string {
+  let out = text.slice(0, FILTER_MAX_TEXT);
+  let seen = 0;
+  const re = /\S+/g;
+  for (let m = re.exec(out); m; m = re.exec(out)) {
+    seen += 1;
+    if (seen > FILTER_MAX_WORDS) {
+      out = out.slice(0, m.index).trimEnd();
+      break;
+    }
+  }
+  return out;
+}
+
+/**
+ * Reconstruit un filtre reçu (mémoire de session) champ par champ : un champ inconnu ou de mauvais type est ignoré, jamais
+ * recopié. `overdue` et `thisWeek` sont repris dans `due` ; `hideDone` gagne sur `doneOnly`.
+ */
+export function normalizeFilter(raw: unknown): KanbanFilter {
+  const r = raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+  const get = (k: string): unknown => (own(r, k) ? r[k] : undefined);
+  const text = typeof get('text') === 'string' ? limitText(get('text') as string) : '';
+  const base: KanbanFilter = {
+    ...EMPTY_FILTER,
+    text,
+    labelIds: strings(get('labelIds'), 200),
+    noLabel: get('noLabel') === true,
+    people: strings(get('people'), FILTER_MAX_TEXT),
+    noPerson: get('noPerson') === true,
+    overdue: get('overdue') === true,
+    thisWeek: get('thisWeek') === true,
+  };
+  const rawDue = Array.isArray(get('due')) ? (get('due') as unknown[]) : [];
+  const due = dueRangesOf({ ...base, due: DUE_RANGES.filter((x) => rawDue.includes(x)) });
+  const hideDone = get('hideDone') === true;
+  const out: KanbanFilter = { ...base, overdue: due.includes('late'), thisWeek: due.includes('week') };
+  if (due.length > 0) out.due = due;
+  if (hideDone) out.hideDone = true;
+  else if (get('doneOnly') === true) out.doneOnly = true;
+  if (get('mine') === true) out.mine = true;
+  return out;
 }
 
 /** Cartes masquées par le filtre dans les colonnes **affichées** (celles d'une colonne masquée par un réglage ne comptent pas). */
