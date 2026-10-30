@@ -26,6 +26,7 @@ import type { BackendModule } from '../types';
 import { fileError, type ReadFile } from './read';
 import { classifyTables, orderByDependencies, outgoingRefs, type OutgoingRef, type TableClass } from './select';
 import { readSchema, type Schema } from './schema-info';
+import { relayInspection } from './relay';
 import { probe } from './service';
 import { join } from 'node:path';
 
@@ -225,7 +226,9 @@ function eventRule(r: Record<string, unknown>, P: string, eventKinds: ReadonlySe
   if (!(kind === 'finance_capacity' ? new RegExp(`^${UUID_PATTERN.source.slice(1, -1)}:.{1,200}$`, 's').test(entity) : UUID_PATTERN.test(entity))) throw hostile();
   if (r.correlation_id !== null && !UUID_PATTERN.test(String(r.correlation_id))) throw hostile();
   const at = Date.parse(String(r.at));
-  if (!Number.isFinite(at) || at > now + DAY_MS) throw hostile();
+  if (!Number.isFinite(at)) throw hostile();
+  // Un événement daté au-delà de l'horloge d'ici + 1 jour : l'horloge de l'autre poste avance, ce n'est pas un fichier hostile.
+  if (at > now + DAY_MS) throw fileError('clock_ahead');
   for (const m of entity.matchAll(UUID_IN_TEXT)) uuids.add(m[0]);
   for (const c of ['changes', 'data'] as const) {
     const text = r[c];
@@ -408,6 +411,11 @@ async function verifyUnguarded(input: VerifyInput): Promise<Verified> {
   const missing = files.filter((f) => f.state === 'missing' || f.state === 'size-differs' || f.state === 'unreachable').length;
   if (missing > 0) warnings.push(`${plural(missing, 'fichier', 'fichiers')} du projet ${missing > 1 ? 'ne sont pas retrouvés' : 'n’est pas retrouvé'} sur ce poste : ${missing > 1 ? 'ils apparaîtront' : 'il apparaîtra'} comme manquant${missing > 1 ? 's' : ''} jusqu’à ce que ${missing > 1 ? 'les fichiers soient rangés' : 'le fichier soit rangé'} dans le Dossier des documents.`);
 
+  // Horloge d'un autre poste : un fichier daté de plus de 5 minutes dans le futur d'ici est signalé (jamais refusé : le refus est `clock_ahead`).
+  const skew = Date.parse(header.createdAt) - now;
+  if (Number.isFinite(skew) && skew > 5 * 60_000) warnings.push('Ce fichier est daté d’un moment qui n’est pas encore arrivé sur ce poste : vérifiez la date et l’heure des deux postes.');
+  const { offerRaw: _offer, ...relay } = relayInspection(session, header, input.profile);
+  void _offer;
   const p = header.project;
   const inspection: ProjectFileInspection = {
     path: input.path,
@@ -432,6 +440,7 @@ async function verifyUnguarded(input: VerifyInput): Promise<Verified> {
     warnings,
     blockers,
     canApply: blockers.length === 0,
+    relay,
   };
   void PROJECT_FILE_LIMITS;
   return { inspection, header, body };

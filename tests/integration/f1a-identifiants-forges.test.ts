@@ -50,7 +50,7 @@ describe('F1A — identifiants, références et chemins forgés', () => {
     await refused(ev((t) => setCell(t, 0, 'correlation_id', 'pas-un-uuid')), 'hostile');
     await refused(ev((t) => setCell(t, 0, 'data', JSON.stringify({ toId: bOther.itemId, toProjectId: bOther.projectId, kind: 'depends_on' }))), 'hostile');
     await refused(ev((t) => setCell(t, 0, 'data', JSON.stringify({ itemId: bOther.itemId }))), 'hostile');
-    await refused(ev((t) => setCell(t, 0, 'at', '2999-01-01T00:00:00.000Z')), 'hostile');
+    await refused(ev((t) => setCell(t, 0, 'at', '2999-01-01T00:00:00.000Z')), 'clock_ahead');
     await refused(ev((t) => setCell(t, 0, 'at', 'pas une date')), 'hostile');
   });
   it('un faux événement de lien ne s’affiche jamais dans l’historique d’un autre projet du receveur', async () => {

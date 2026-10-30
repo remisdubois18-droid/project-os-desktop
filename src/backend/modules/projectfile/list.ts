@@ -14,9 +14,11 @@ import type { ProjectFileList, ProjectFileListEntry } from '../../../core/contra
 import { LIST_MAX_ENTRIES, LIST_MAX_FILES, LIST_TIMEOUT_MS, PROJECT_FILE_EXTENSION, PROJECT_FILE_LIMITS } from '../../../core/contracts/project-file';
 import { isProgramFile } from '../../../core/documents/program-files';
 import { displayText, isListableName, listEntryState, listFailureState, migrationSides, parseProjectFileHeader } from '../../../core/domain/project-file';
+import type { Actor } from '../../../core/contracts/entities';
 import type { WorkspaceSession } from '../../workspace/session';
 import { READ_NONBLOCK } from '../../util/bounded-file';
 import { inspectReserved } from './shared';
+import { relayInspection } from './relay';
 
 export interface HeaderRead {
   /** Taille du fichier relevée sur le descripteur ouvert. */
@@ -34,6 +36,8 @@ export interface ListInternals {
   timeoutMs?: number;
   /** Lecteur d'en-tête (ouverture, contrôle du type sur le descripteur, lecture bornée). */
   readHeader?: (path: string) => Promise<HeaderRead>;
+  /** Profil de ce poste : sans lui, aucune offre n'est dite « pour vous » (l'adressage se juge sur lui). */
+  profile?: Actor;
 }
 
 /** Ouverture non bloquante (un tube nommé sans écrivain ne gèle rien), lien refusé à l'ouverture, type et taille sur le descripteur. */
@@ -48,6 +52,12 @@ export async function readHeaderOf(path: string): Promise<HeaderRead> {
   } finally {
     await handle.close();
   }
+}
+
+/** L'offre d'une entrée, vue de ce poste (l'en-tête n'est pas couvert par le code de contrôle : indication, recoupée à l'aperçu). */
+function relayOfSummary(session: WorkspaceSession, h: Parameters<typeof relayInspection>[1], profile: Actor | undefined): ProjectFileListEntry['summary'] extends infer S ? (S extends { relay: infer R } ? R : never) : never {
+  const r = relayInspection(session, h, profile ?? { id: '', name: '' });
+  return r.offer === null ? null : { ...r.offer, addressedToMe: profile ? r.addressedToMe : false, alreadyTaken: r.alreadyTaken, motiveRequired: r.motiveRequired };
 }
 
 const EMPTY = { entries: [], ignored: 0, truncatedList: 0, tooManyEntries: false } as const;
@@ -151,6 +161,7 @@ export async function listProjectFiles(session: WorkspaceSession, internals: Lis
           events: h.history.events,
           counts: h.counts,
           bodySha256: h.body.sha256,
+          relay: relayOfSummary(session, h, internals.profile),
         },
       };
     });
