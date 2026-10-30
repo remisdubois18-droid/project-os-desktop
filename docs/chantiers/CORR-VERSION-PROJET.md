@@ -61,6 +61,8 @@
 
 2026-10-30 — Fiche écrite par ORCH d'après la Demande 18 de `TL1-TABLEAU-LIBRE-DATES.md` (ligne `projects.ts:265`), la règle d'équipe de D-78, les constats de A2 (`a2-methodes-deux-postes.test.ts`, (b) et (c)), la lecture de `core/projects.ts`, `dispatcher.ts` (`declareJournal`), `session.ts`, `call-context.ts`, `sync/service.ts` et des essais cités. Rien n'a été exécuté pour écrire cette fiche (ni build, ni essai) ; les comportements décrits sont ceux **relus** et ceux **constatés par TL1 et A2**.
 
+2026-10-30 — **Accord d'ORCH avant lancement** (D-63). Constat de TL1 (Demande 18, D-78) : la version de méthode doit être portée par l'opération `projects.create` au rejeu. **Annonces P-6 écrites** aux journaux de R, K, TL1 et SEC-REPLAY-NOYAU ; pour tout autre titulaire (COORD, noyau), **cette entrée tient lieu d'annonce**, passages **accordés le 2026-10-30 par ORCH** pour `src/backend/modules/core/projects.ts` et ce que la fiche liste (uniquement) : ne t'arrête pas à l'étape 0 pour cela. Sécurité d'abord : une opération forgée avec une version inexistante est refusée en entier ; le comportement reste inchangé quand toutes les versions sont présentes ; les opérations déjà enregistrées sans version restent rejouables. En parallèle de TL2 (Kanban : fichiers disjoints, `docs/CONTRACTS.md` une ligne chacune ; récupère `claude/scr-integration` avant de pousser). Contrôle statique : 0 bloquant nouveau.
+
 ## Demandes au coordinateur
 
 Préparées avant le lancement par le rédacteur ; la session de construction ajoute les siennes sous le numéro suivant.
