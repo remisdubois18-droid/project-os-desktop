@@ -74,7 +74,7 @@ grisé, avec la raison écrite dessous, tant que la page n’est pas complète.
 5. **Les documents** (si vous en suivez) : les sortes de documents, par exemple « Compte rendu » ou « Rapport ». Vos modèles
    s’importent ensuite dans « Modèles de documents ».
 6. **Les vues** : liste, tableau (Kanban), calendrier, planning. Le calendrier et le planning sont grisés, avec la raison,
-   tant qu’aucune date n’est choisie et toujours pour un tableau libre.
+   tant qu’aucune date n’est choisie et toujours pour un tableau libre créé par l’assistant.
 7. **Récapitulatif** : « Voici votre méthode » en phrases, puis **Créer le brouillon**.
 
 Le brouillon s’ouvre dans l’éditeur habituel, qui devient le **mode expert** (un bandeau le dit) : tout ce que
@@ -82,10 +82,14 @@ l’assistant a préparé s’y modifie, onglet par onglet, et un brouillon reto
 un autre. **Il n’y a pas de retour de l’éditeur vers les questions** : pour refaire l’assistant, abandonnez le brouillon et
 recommencez.
 
-**Un tableau libre** n’a ni étapes, ni échéance, ni début : une carte sans étapes ne peut pas être terminée, elle serait
+**Un tableau libre créé par l’assistant** n’a ni étapes, ni échéance, ni début : une carte sans étapes ne peut pas être terminée, elle serait
 « en retard » pour toujours si elle avait une échéance. Le tableau de bord ne compte donc ni cartes terminées ni cartes en
 retard pour ce tableau, et le calendrier, le planning et le « modèle d’exemple » de tableau de suivi des documents ne lui
 sont pas proposés. Vous pouvez ajouter une échéance en mode expert, en sachant l’effet sur les retards.
+
+Le « Tableau libre » **fourni avec le logiciel** (version 1.2.0) est une autre méthode : il a un responsable, un début et une
+échéance facultatifs, un Calendrier et un Planning. Ces dates ne changent ni l’avancement ni le tableau de bord (voir « Un
+tableau avec dates et responsable » dans le guide des projets).
 
 **Ce que l’assistant ne règle pas** (mode expert) : les liens entre éléments (le champ « référence à un élément »), les
 phases et jalons, les rôles de projet, les contrôles de cohérence, les formules, le budget et la charge, les éléments de

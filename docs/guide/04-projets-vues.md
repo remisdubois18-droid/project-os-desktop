@@ -294,9 +294,11 @@ Sur le **tableau Kanban**, une carte qui ne suit pas d’étapes (par exemple ce
 mot **« Terminée »** et la date (« Terminée le 12/10/2026 »). La couleur n’est jamais seule à le dire.
 
 **Ce que la case n’est pas.** C’est un repère du tableau, rien de plus : elle **ne change ni l’étape, ni l’avancement, ni le
-tableau de bord, ni les rappels, ni les retards du projet**. Une carte cochée dont l’échéance est dépassée reste « en retard » au
-tableau de bord et dans les rappels, et le filtre « En retard » du tableau la garde. Le tableau est un outil facultatif : il ne
-fait pas avancer le projet.
+tableau de bord, ni les rappels, ni les retards du projet**. Si l’échéance de la carte est une **échéance de tâche** (celle
+d’une méthode qui compte les retards du projet), cocher la case ne l’en retire pas : la carte reste « en retard » au tableau de bord
+et dans les rappels, et le filtre « En retard » du tableau la garde. L’échéance d’une carte du « Tableau libre » (version 1.2.0) est
+d’une autre nature : elle n’est jamais un retard du projet, et la mention « Échéance dépassée » de la carte disparaît dès que vous
+cochez la case (voir « Un tableau avec dates et responsable »). Le tableau est un outil facultatif : il ne fait pas avancer le projet.
 
 - **Sur quelles cartes.** Seulement celles qui ne suivent pas d’étapes **et** dont le type figure dans un tableau Kanban de la
   méthode du projet. Une carte qui suit les étapes de la méthode se termine en **changeant d’étape** : elle n’a pas de case.
@@ -351,9 +353,8 @@ mais seulement si vous employez ces fonctions.
 
 **« Échéance dépassée ».** Quand l'échéance d'une carte est passée, la carte l'écrit en toutes lettres. C'est une **indication du
 tableau**, pas le retard du projet : elle disparaît dès que vous cochez la case « Terminé » de la carte, et le filtre « En retard »
-retient ces cartes tant qu'elles ne sont pas cochées. Elle n'est pas montrée dans le Calendrier ni dans le Planning. **Cela précise la
-phrase de la section précédente** (« une carte cochée dont l'échéance est dépassée reste en retard ») : elle vaut pour les cartes dont
-l'échéance est une échéance de tâche ; sur ce tableau, rien n'est « en retard » pour le projet. Si vous n'avez pas le droit de lire
+retient ces cartes tant qu'elles ne sont pas cochées. Elle n'est pas montrée dans le Calendrier ni dans le Planning. **Cela va avec ce que dit la
+section précédente** : une carte cochée reste « en retard » seulement quand son échéance est une échéance de tâche ; sur ce tableau, rien n'est « en retard » pour le projet. Si vous n'avez pas le droit de lire
 la case « Terminé », la mention n'est pas affichée non plus.
 
 **Le responsable et les comptes.** Le responsable est un nom libre. En équipe, **un nom identique (même casse, mêmes espaces) à celui
