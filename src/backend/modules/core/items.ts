@@ -349,7 +349,7 @@ export class ItemService {
       const { project, def, type } = this.context(current.projectId, current.typeKey);
       this.s.projects.assertWritable(project);
       const workflow = findWorkflow(def, type.key);
-      if (!workflow) throw new PosError('TRANSITION_BLOCKED', `Le type « ${type.label} » n’a pas de workflow.`, { reasons: [] });
+      if (!workflow) throw new PosError('TRANSITION_BLOCKED', `Le type « ${type.label} » n’a pas d’étapes.`, { reasons: [] });
       const decision = decideTransition({
         workflow,
         type,

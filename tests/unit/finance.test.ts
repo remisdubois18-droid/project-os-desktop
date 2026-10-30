@@ -83,7 +83,7 @@ describe('configuration recommandée et validation', () => {
       def,
     );
     expect(r.issues.map((i) => i.message)).toEqual([
-      'Le type « Action » doit porter le trait « cost ».',
+      'Le type « Action » doit porter l’usage « Ligne budgétaire (module Budget) ».',
       'Montant prévu : champ « titre » inconnu dans le type « Action ».',
       'Catégorie : le champ « Début » doit être de type enum (actuellement date).',
       'Enveloppe : le champ « Objectif » doit être de type number.',
@@ -225,7 +225,7 @@ describe('charge par ressource', () => {
     expect(w.alerts).toEqual([
       { resource: 'Alice', period: '2026-10-05', message: 'Surcharge : Alice — Semaine du 05/10/2026 : 6 j pour une capacité du projet de 5 j (dépassement de 1 j).' },
     ]);
-    expect(w.explanations.join(' ')).toContain('objets terminés et annulés exclus (1 objet(s) terminé(s) ignoré(s))');
+    expect(w.explanations.join(' ')).toContain('éléments terminés et annulés exclus (1 élément(s) terminé(s) ignoré(s))');
   });
 
   it('compte les objets terminés si la méthode le demande', () => {
@@ -283,7 +283,7 @@ describe('relance 2 : défauts corrigés', () => {
   it('l’explication de charge ne parle pas de « charge restante » (la charge saisie est comptée entière)', () => {
     const w = computeWorkload(def, state, [action({ responsable: 'Alice', charge: 2, echeance: '2026-10-06' }, 'en_cours')], {});
     expect(w.explanations.join(' ')).not.toContain('charge restante');
-    expect(w.explanations.join(' ')).toContain('charge saisie des objets non terminés');
+    expect(w.explanations.join(' ')).toContain('charge saisie des éléments non terminés');
   });
 });
 

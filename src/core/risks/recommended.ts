@@ -12,7 +12,7 @@ export const RECOMMENDED_RISK_TYPE: ObjectTypeDef = {
   label: 'Risque',
   pluralLabel: 'Risques',
   refPrefix: 'RQ',
-  description: 'Événement incertain qui pourrait affecter le projet (par exemple, un retard de livraison). Configuration d’exemple, modifiable dans le Studio.',
+  description: 'Événement incertain qui pourrait affecter le projet (par exemple, un retard de livraison). Configuration d’exemple, modifiable dans Méthodes.',
   traits: ['risk'],
   workflow: 'risque',
   fields: [

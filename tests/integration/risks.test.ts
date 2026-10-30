@@ -59,7 +59,7 @@ describe('configuration', () => {
       block: { types: [{ typeKey: 'action', probabilityField: 'priorite', impactField: 'priorite' }], levels: [{ key: 'a', label: 'A', min: 1 }] },
       definition: def,
     });
-    expect(res.issues.map((i) => i.message)).toContain('Le type « Action » doit porter le trait « risk ».');
+    expect(res.issues.map((i) => i.message)).toContain('Le type « Action » doit porter l’usage « Risque (module Risques : matrice et registre) ».');
     expect((await app.call('risks.validateConfig', { block: {}, definition: { nimporte: 'quoi' } })).issues).toEqual([
       { path: 'definition', message: 'La définition de méthode fournie est invalide.' },
     ]);

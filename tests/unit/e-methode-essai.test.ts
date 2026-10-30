@@ -78,7 +78,7 @@ describe('moveTrialCard : mêmes décisions qu’un passage', () => {
     if (!go.ok) return;
     expect(go.project.cards[0]!.state).toBe('en_cours');
     expect(a.project.cards[0]!.state).toBe('a_faire');
-    expect(moveTrialCard(go.project, a.id, 'en_cours')).toMatchObject({ ok: false, message: 'L’objet est déjà à l’état « En cours ».', derogable: false });
+    expect(moveTrialCard(go.project, a.id, 'en_cours')).toMatchObject({ ok: false, message: 'L’élément est déjà à l’état « En cours ».', derogable: false });
   });
   it('passage déclaré avec conditions : refus avec la raison du moteur, puis permis quand elles sont remplies', () => {
     const d = added(simple(), 'decision', 'Choisir le prestataire');
@@ -112,7 +112,7 @@ describe('moveTrialCard : mêmes décisions qu’un passage', () => {
     const d = added(newTrialProject(def), 'decision', 'Liée', { decideur: 'Alex', date_decision: '2026-10-01' });
     const r = moveTrialCard(d.project, d.id, 'prise');
     expect(r).toMatchObject({ ok: false, linkedNotTried: true });
-    if (!r.ok) expect(r.reasons[0]).toContain('Les objets liés ne peuvent pas être vérifiés ici');
+    if (!r.ok) expect(r.reasons[0]).toContain('Les éléments liés ne peuvent pas être vérifiés ici');
     const options = trialOptions(d.project, d.id);
     expect(options.find((o) => o.to === 'prise')).toMatchObject({ allowed: false, linkedNotTried: true });
     expect(options.find((o) => o.to === 'abandonnee')).toMatchObject({ linkedNotTried: false });

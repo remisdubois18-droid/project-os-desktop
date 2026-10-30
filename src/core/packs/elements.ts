@@ -14,7 +14,7 @@ import { fieldClosure, workflowFieldKeys } from './remap';
  */
 export function workflowElement(def: MethodDefinition, workflowKey: string): WorkflowElement {
   const source = def.workflows.find((w) => w.key === workflowKey);
-  if (!source) throw new PosError('NOT_FOUND', `Workflow inconnu dans la méthode : ${workflowKey}.`);
+  if (!source) throw new PosError('NOT_FOUND', `Étapes inconnues dans la méthode : ${workflowKey}.`);
   const workflow: WorkflowDef = structuredClone(source);
   if (workflow.transitions) {
     workflow.transitions = workflow.transitions.map((t): TransitionDef => {
@@ -31,8 +31,8 @@ export function workflowElement(def: MethodDefinition, workflowKey: string): Wor
 /** Mise en page d'un type comme élément de pack : sections et champs supposés (formules comprises). */
 export function formElement(def: MethodDefinition, typeKey: string): FormElement {
   const type = def.objectTypes.find((t) => t.key === typeKey);
-  if (!type) throw new PosError('NOT_FOUND', `Type d’objet inconnu dans la méthode : ${typeKey}.`);
-  if (!type.form) throw new PosError('VALIDATION', `Le type « ${type.label} » n’a pas de formulaire en sections : organisez-le d’abord dans le Studio.`);
+  if (!type) throw new PosError('NOT_FOUND', `Type d’élément inconnu dans la méthode : ${typeKey}.`);
+  if (!type.form) throw new PosError('VALIDATION', `Le type « ${type.label} » n’a pas de formulaire en sections : organisez-le d’abord dans Méthodes.`);
   const placed = type.form.sections.flatMap((s) => s.fields);
   return { key: type.key, label: type.label, fields: structuredClone(fieldClosure(placed, type.fields)), form: structuredClone(type.form) };
 }
@@ -70,7 +70,7 @@ export function compareContents(before: ElementPackContent, after: ElementPackCo
     before.workflows,
     after.workflows,
     (w) => w.workflow.key,
-    (w) => `workflow « ${w.workflow.label} »`,
+    (w) => `étapes « ${w.workflow.label} »`,
     (x, y) => {
       const d: string[] = [];
       const newStates = y.workflow.states.filter((s) => !x.workflow.states.some((t) => t.key === s.key)).map((s) => s.label);
