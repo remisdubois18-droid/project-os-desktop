@@ -105,7 +105,7 @@ règle de la méthode n’est contournée), puis rangée dans la colonne où vou
 commentaire obligatoire, ni justification. Les règles de passage jouent quand vous **changez l’étape** dans la fiche
 (volet « Statut ») : un passage que la méthode ne prévoit pas est refusé avec « Cette étape n’est pas permise par votre
 méthode » et les étapes proposées ; un passage bloqué par une condition garde ses explications (« Le champ
-« Responsable » doit être renseigné. ») ; quand la méthode permet de passer outre, **Déroger…** demande une justification,
+« Responsable » doit être renseigné. ») ; quand la méthode permet de passer outre, **Exception justifiée…** demande un motif,
 tracée dans l’historique ; un passage qui demande un commentaire ouvre une fenêtre « Commentaire obligatoire ».
 
 **Les droits.** Changer la place d’une carte est une écriture du groupe « Objets » (« Changer la place d’une carte ») :
@@ -129,7 +129,7 @@ trouve n’est pas terminée. Au-dessus des colonnes, une ligne « Vos colonnes 
 **Pourquoi ?**.
 
 **Changer l’étape d’une carte.** Ouvrez la carte (clic ou Entrée), puis le volet **Statut** de la fiche : un bouton par étape
-permise, les raisons d’un refus, **Déroger…** quand la méthode le permet. La carte garde sa colonne et sa place ; son étape
+permise, les raisons d’un refus, **Exception justifiée…** quand la méthode le permet. La carte garde sa colonne et sa place ; son étape
 est écrite en texte sur la carte (« Étape « En cours » »), pour que la colonne ne soit pas prise pour l’étape.
 
 **Régler les colonnes.** Le bouton **Colonnes** ouvre une fenêtre : **Renommer**, **Monter**, **Descendre** (boutons, sans
