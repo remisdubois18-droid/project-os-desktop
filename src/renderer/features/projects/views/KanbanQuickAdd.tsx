@@ -65,6 +65,11 @@ export function KanbanQuickAdd({ ctx, view, state, stateLabel, place, readOnly, 
   const id = `kanban-quick-${state}`;
   const openId = `${id}-open`;
   const busy = useRef(false);
+  // Valeur du champ lue de façon synchrone : après un envoi réussi elle est vidée tout de suite, avant que l'état React
+  // (`setTitle('')`) soit réaffiché ; sinon une seconde touche Entrée très proche relirait l'ancien titre et créerait une
+  // seconde carte (garde `busy` déjà levée).
+  const titleNow = useRef(title);
+  titleNow.current = title;
   const input = useRef<HTMLInputElement>(null);
   // Le formulaire disparaît avec son bouton : le focus revient à « + Ajouter une carte » (avant l'ouverture de la fiche, pour qu'elle
   // y revienne aussi à sa fermeture).
@@ -91,7 +96,7 @@ export function KanbanQuickAdd({ ctx, view, state, stateLabel, place, readOnly, 
 
   const submit = async (e?: FormEvent) => {
     e?.preventDefault();
-    const text = title.trim();
+    const text = titleNow.current.trim();
     if (!text || busy.current) return;
     if (text.length > TITLE_MAX) {
       setError(titleTooLong(TITLE_MAX));
@@ -124,6 +129,7 @@ export function KanbanQuickAdd({ ctx, view, state, stateLabel, place, readOnly, 
         }
       }
       onCreated?.(created, placed);
+      titleNow.current = '';
       setTitle('');
       input.current?.focus();
     } catch (failure) {

@@ -13,6 +13,7 @@ import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
+import { plural } from '../../components/text';
 
 const FILTERS = [{ name: 'Pack d’éléments Project OS', extensions: ['json'] }];
 
@@ -31,11 +32,11 @@ export function TemplateRefs({ resolutions }: { resolutions: TemplateRefResoluti
           <strong>{r.ref.name}</strong> <span className="muted small">({r.ref.format})</span> —{' '}
           {r.match ? (
             <>
-              <Badge tone="success">Présent</Badge> modèle « {r.match.templateName} » v{r.match.version} (empreinte identique)
+              <Badge tone="success">Présent</Badge> modèle « {r.match.templateName} » v{r.match.version} (code de contrôle identique)
             </>
           ) : (
             <>
-              <Badge tone="warning">Modèle absent</Badge> aucun modèle de l’espace n’a cette empreinte. Aucun fichier n’est transporté par un pack.
+              <Badge tone="warning">Modèle absent</Badge> aucun modèle de l’espace n’a ce code de contrôle. Aucun fichier n’est transporté par un pack.
               {r.sameName.length > 0 && (
                 <span>
                   {' '}
@@ -120,7 +121,7 @@ function CreateDialog({ packs, onClose }: { packs: PackSummary[]; onClose: () =>
       <form id="packs-create-form" onSubmit={(e) => void submit(e)} className="packs-form">
         <ErrorBanner error={error} />
         <p className="muted">
-          Un pack d’éléments copie des workflows et des formulaires d’une méthode, et référence des modèles documentaires par leur empreinte. Il
+          Un pack d’éléments copie des jeux d’étapes et des formulaires d’une méthode, et référence des modèles documentaires par leur code de contrôle. Il
           n’appartient à personne d’autre que vous et reste indépendant de la méthode d’origine.
         </p>
         <FormField label="Méthode d’origine" htmlFor="packs-method">
@@ -144,12 +145,12 @@ function CreateDialog({ packs, onClose }: { packs: PackSummary[]; onClose: () =>
         {def && (
           <div className="packs-choices">
             <fieldset>
-              <legend>Workflows</legend>
-              {def.workflows.length === 0 && <p className="muted small">Aucun workflow.</p>}
+              <legend>Étapes</legend>
+              {def.workflows.length === 0 && <p className="muted small">Aucun jeu d’étapes.</p>}
               {def.workflows.map((w) => (
                 <label key={w.key} className="checkbox">
                   <input type="checkbox" checked={workflows.includes(w.key)} onChange={() => toggle(workflows, setWorkflows, w.key)} />
-                  Workflow {w.label}
+                  Étapes {w.label}
                 </label>
               ))}
             </fieldset>
@@ -179,7 +180,7 @@ function CreateDialog({ packs, onClose }: { packs: PackSummary[]; onClose: () =>
           <FormField label="Nom du pack" htmlFor="packs-name">
             <input id="packs-name" value={name} maxLength={120} onChange={(e) => setName(e.target.value)} />
           </FormField>
-          <FormField label="Clé technique" htmlFor="packs-key" hint={existing.length ? `Versions déjà présentes : ${existing.join(', ')}` : 'Identifie les versions successives du pack.'}>
+          <FormField label="Nom court" htmlFor="packs-key" hint={existing.length ? `Versions déjà présentes : ${existing.join(', ')}` : 'Identifie les versions successives du pack.'}>
             <input
               id="packs-key"
               value={effectiveKey}
@@ -251,7 +252,7 @@ function ExportDialog({ pack, onClose }: { pack: PackSummary; onClose: () => voi
       }
     >
       <ErrorBanner error={error} />
-      <p className="muted">Le fichier contient les éléments, les références de modèles (sans leurs fichiers), l’auteur et l’empreinte d’intégrité.</p>
+      <p className="muted">Le fichier contient les éléments, les références de modèles (sans leurs fichiers), l’auteur et le code de contrôle d’intégrité.</p>
       <FormField label="Fichier de destination" htmlFor="packs-export-path" hint={`Chemin complet, par exemple …/${pack.key}-${pack.version}.json`}>
         <div className="input-row">
           <input
@@ -343,7 +344,7 @@ function ImportDialog({ onClose }: { onClose: () => void }) {
           </p>
           {p.description && <p>{p.description}</p>}
           <ul className="small">
-            <li>Workflows : {p.content.workflows.map((w) => w.workflow.label).join(', ') || 'aucun'}</li>
+            <li>Étapes : {p.content.workflows.map((w) => w.workflow.label).join(', ') || 'aucun'}</li>
             <li>Formulaires : {p.content.forms.map((f) => f.label).join(', ') || 'aucun'}</li>
             <li>Modèles référencés : {p.content.templates.map((t) => t.name).join(', ') || 'aucun'} (références seulement, aucun fichier)</li>
           </ul>
@@ -379,10 +380,10 @@ function PackDetailPanel({ pack, all, onExport }: { pack: PackSummary; all: Pack
       </header>
       <p className="small">
         <code className="packs-key">{d.key}</code> · auteur : {d.author || '(non indiqué)'} · {d.origin === 'created' ? 'créé' : d.source ? `importé par l’extension « ${d.source.extensionId} » version ${d.source.extensionVersion}` : 'importé'} le {formatDateTime(d.addedAt)} par{' '}
-        {d.addedBy} · empreinte <code className="packs-key">{d.checksum.slice(0, 12)}…</code>
+        {d.addedBy} · code de contrôle <code className="packs-key">{d.checksum.slice(0, 12)}…</code>
       </p>
       {d.description && <p>{d.description}</p>}
-      <h3>Workflows</h3>
+      <h3>Étapes</h3>
       {d.content.workflows.length === 0 ? (
         <p className="muted small">Aucun.</p>
       ) : (
@@ -442,7 +443,7 @@ export function LibraryPage() {
       <header className="page-header">
         <div>
           <h1>Packs d’éléments</h1>
-          <p className="muted">Workflows et formulaires réutilisables, partagés par fichier ; insérés par copie dans un brouillon de méthode depuis Méthodes.</p>
+          <p className="muted">Jeux d’étapes et formulaires réutilisables, partagés par fichier ; insérés par copie dans un brouillon de méthode depuis Méthodes.</p>
         </div>
         <div className="create-group">
           <Button onClick={() => setDialog('import')}>Importer un pack…</Button>
@@ -480,7 +481,7 @@ export function LibraryPage() {
                     </td>
                     <td>{p.version}</td>
                     <td className="small">
-                      {p.counts.workflows} workflow(s), {p.counts.forms} formulaire(s), {p.counts.templates} modèle(s)
+                      {plural(p.counts.workflows, 'jeu d’étapes', 'jeux d’étapes')}, {p.counts.forms} formulaire(s), {p.counts.templates} modèle(s)
                     </td>
                     <td>{p.origin === 'created' ? 'Créé ici' : p.source ? `Extension « ${p.source.extensionId} »` : 'Importé'}</td>
                   </tr>
