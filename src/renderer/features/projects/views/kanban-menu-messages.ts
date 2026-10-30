@@ -34,3 +34,9 @@ export const RENAME_FIELD = 'Nom de la colonne';
 export const RENAME_HINT = 'Entrée enregistre, Échap annule.';
 export const renameSaved = (label: string): string => `La colonne s’appelle maintenant « ${label} ».`;
 export const RENAME_GONE = 'Cette colonne n’existe plus : un autre poste l’a retirée.';
+
+// ---- Ajouter une carte en haut
+/** La carte est créée, mais la seconde écriture (la mettre en tête) a échoué : elle reste en bas de sa colonne. */
+export const addedNotOnTop = (ref: string, target: string): string => `${ref} a été ajoutée, mais elle n’a pas pu être mise en haut de « ${cutColumnName(target)} » : elle est en bas.`;
+/** La carte a été retirée entre la création et la mise en tête (un autre poste). */
+export const addedGone = (ref: string): string => `${ref} a été ajoutée, puis retirée avant d’être mise en haut : elle n’existe plus.`;
