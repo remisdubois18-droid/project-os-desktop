@@ -422,3 +422,19 @@ test('historique du projet : « Commentaires uniquement » (filtré avant la bor
   expect(total).toBeGreaterThan(300);
   await app.close();
 });
+
+test('projet archivé : le menu du tableau ne propose que l’historique du projet et dit pourquoi aucune entrée de clôture n’est proposée', async () => {
+  test.setTimeout(180_000);
+  const s = sandbox();
+  const { app, page, projectId } = await setupBoard(s, 'Projet archivé', 1);
+  const detail = await api<{ project: { rev: number } }>(page, 'projects.get', { id: projectId });
+  await api(page, 'projects.close', { id: projectId, rev: detail.project.rev, kind: 'approved', comment: 'Terminé, bilan écrit.' });
+  const closed = await api<{ project: { rev: number } }>(page, 'projects.get', { id: projectId });
+  await api(page, 'projects.archive', { id: projectId, rev: closed.project.rev });
+  await expect(page.getByTestId('kanban-board-menu-note')).toHaveText('Ce projet est archivé : il ne peut plus être clôturé ni rouvert.');
+  await boardMenuBtn(page).click();
+  await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Historique du projet']);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('kanban-col-menu')).toHaveCount(0);
+  await app.close();
+});
