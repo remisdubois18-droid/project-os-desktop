@@ -152,6 +152,8 @@ Relevé à la rédaction, sur la tête `669c8a52` ; **à relire à l'étape 0** 
 
 2026-10-30 — **Étape 3 (R3)** : `NewBoardField.tsx`, `new-board-messages.ts`, montage dans `ProjectsPage.tsx` (bouton « Nouveau tableau » dans l'en-tête et dans l'état vide, champ ouvert sur place ; aucune colonne créée). Essais d'écran (7, dont 3 pour le champ) et e2e (4e essai de `tl1-tableau-libre-dates`) : Échap et « Annuler » rendent le focus au bouton qui a ouvert le champ, nom vide, d'espaces ou de 201 signes refusé sans rien créer, Entrée deux fois = un seul tableau en 1.2.0 sur l'onglet Kanban, aucune colonne, deux tableaux de même nom permis, Tab et Entrée au clavier seul. `tranche1` et `d1b-kanban-colonnes` rejoués : 10 passés. **Honnêteté** : le composant a été écrit dans la même commande que ses essais d'écran, le rouge de ces trois essais n'a pas été capturé ; l'e2e, lui, a été écrit avant le composant n'ayant jamais tourné sans lui. Non fait : compte sans droit de création, A5 (suppression puis restauration d'un tableau), leçon 1 pour le nom du tableau (compte à lecture partielle), 201 signes composés/décomposés en e2e (l'essai unitaire couvre 200 signes composés).
 
+2026-10-30 — **Étape 4** : section du guide, preuve exécutée (voir « Livraison » des Limites), poussée sur la branche. Statut visé : intégré (Linux), non « vérifié ».
+
 ## Demandes au coordinateur
 
 Préparées avant le lancement par le rédacteur ; la session de construction ajoute les siennes sous le numéro suivant. **Les points P1 à P3 sont les seules questions au propriétaire.**
@@ -211,7 +213,7 @@ Limites connues **avant** de coder ; la session les complète ou les corrige à 
 - **Étape 3, non essayé** : compte sans droit de création de projet, tableau créé puis supprimé puis restauré (A5), nom du tableau cité à un compte à lecture partielle (leçon 1), champ ouvert dans une fenêtre de 1024×700 (passe non jouée si elle ne figure pas à la restitution).
 - **Étape 2, non essayé** : compte sans droit sur la marque « Terminé » en e2e (garde prouvée par l'essai unitaire de la fonction pure et par `done.limited`), projet clos ou archivé (la mention reste ou non : non constaté), carte supprimée puis restaurée avec mention.
 - **Essais d'écran du champ** : écrits avec le composant dans la même commande, rouge non capturé.
-- **Livraison** : à compléter par la session (étapes faites, repère atteint, ce qui n'a pas été essayé).
+- **Livraison** : étapes 0 à 4 faites, repère R3 atteint. Preuve : vitest large 269 fichiers passés, 2579 essais passés, 61 ignorés ; e2e des 14 fichiers en deux passes : passe 1 = 70 passés et 1 échec (`d3-kanban-terminee.spec.ts:204`, texte du tableau de bord différant de deux lignes vides finales ; rejoué seul 3 fois, 3 passés ; **cause non établie**), passe 2 = 71 passés ; `tl1-tableau-libre-dates` avec `POS_E2E_WINDOW=1024x700` : 4 passés, **la taille de fenêtre n'est ni mesurée ni imprimée par ce fichier** (écart avec la fiche) ; captures `tl1-carte-echeance-depassee` et `tl1-nouveau-tableau-cree` relues, les trois autres (Calendrier, Planning, Liste) non relues. Relecture adversariale de mon diff : non faite en passe séparée.
 
 ## Règles de travail (économie voulue par le propriétaire, 2026-10-25)
 
