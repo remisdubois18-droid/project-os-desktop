@@ -8,7 +8,7 @@
  * Copie partielle (`project.copy`, L5-3b) : sources distinguées — « Historique disponible sur ce poste » pour
  * `history.list` local, note permanente sur le périmètre, puis « Récupérer auprès du point » (`remote-history`).
  */
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, EmptyState, ErrorBanner } from '../../components/ui';
@@ -17,6 +17,7 @@ import type { ProjectContext } from '../types';
 import { COPY_HISTORY_NOTE, isCopy } from './copy-text';
 import { isDerogation } from './history-text';
 import { HistoryEventsTable, RemoteHistory } from './remote-history';
+import { createDeletedItemsLoader, withDeleted } from './deleted-items';
 
 // Déplacé dans `history-text` (partagé avec la table des événements du point) ; ré-exporté pour les appelants.
 export { linkEventDetail } from './history-text';
@@ -26,7 +27,12 @@ export function ProjectHistory({ ctx }: { ctx: ProjectContext }) {
   const history = useQuery(() => call('history.list', { projectId: ctx.project.id, limit: 300, includeIncomingLinks: true }), [ctx.project.id]);
   const projects = useQuery(() => call('projects.list', {}), []);
   const projectName = new Map((projects.data ?? []).map((p) => [p.id, p.name]));
-  const byId = new Map(ctx.items.map((i) => [i.id, i]));
+  // Éléments supprimés (A5B) : lus à part de l'historique (une panne ici ne touche pas l'historique), une fois par projet, relus
+  // quand la liste des éléments change ; seulement pour qui lit tout le projet (jamais une copie, aucun refus inscrit).
+  const loader = useMemo(createDeletedItemsLoader, []);
+  useEffect(() => () => loader.cancel(), [loader]);
+  const deleted = useQuery(() => loader.load(ctx.project), [ctx.project.id, ctx.items], () => false);
+  const byId = new Map(withDeleted(ctx.items, deleted.data ?? [], ctx.project.id).map((i) => [i.id, i]));
   const [onlyDerogations, setOnlyDerogations] = useState(false);
   const events = (history.data ?? []).filter((ev) => !onlyDerogations || isDerogation(ev));
 
