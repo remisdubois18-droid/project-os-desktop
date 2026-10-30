@@ -138,6 +138,8 @@ Fichiers que tu **ne touches pas** (écris une demande si un besoin apparaît) :
 
 2026-10-29 — **Annonce d'ORCH (P-6) : passage accordé à D3-CARTE-TERMINEE** (réécrite selon D-66, D-63) pour les fichiers de cette zone listés dans « Fichiers attribués » de `docs/chantiers/D3-CARTE-TERMINEE.md` : `ItemEditor.tsx` (section « Terminé » du panneau latéral seulement) et `KanbanCard.tsx` (la case et le rendu d'une carte terminée). Passage limité à ce que la fiche D3 écrit (« uniquement … ») ; aucune session ne tourne pour D2B (close).
 
+2026-10-30 — **Annonce d'ORCH (P-6) : passages accordés à TL1-TABLEAU-LIBRE-DATES** (D-63) pour les fichiers de cette zone listés dans « Fichiers attribués » de `docs/chantiers/TL1-TABLEAU-LIBRE-DATES.md`, « uniquement » ce que cette fiche écrit ; aucune session ne tourne pour D2B-KANBAN-COMMENTAIRES-PIECES.
+
 ## Demandes au coordinateur
 
 Préparées avant le lancement par le rédacteur (moment A) ; la session de construction ajoute les siennes sous le numéro suivant.
