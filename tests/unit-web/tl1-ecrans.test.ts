@@ -5,6 +5,8 @@ import { describe, expect, it } from 'vitest';
 import type { Item } from '../../src/core/contracts/entities';
 import { boardMethod_1_2_0 } from '../../src/core/methods/builtin';
 import { KanbanCard } from '../../src/renderer/features/projects/views/KanbanCard';
+import { NewBoardField } from '../../src/renderer/features/projects/NewBoardField';
+import * as M from '../../src/renderer/features/projects/new-board-messages';
 import { DATE_PASSED, DATE_PASSED_FILTER_NOTE } from '../../src/renderer/features/projects/views/kanban-dates-messages';
 
 const JARGON = /\b(rôle|flux|clé|identifiant)\b|\(s\)/i;
@@ -36,5 +38,30 @@ describe('mention « Échéance dépassée »', () => {
     expect(DATE_PASSED).toBe('Échéance dépassée');
     expect(DATE_PASSED_FILTER_NOTE).toMatch(/échéance dépassée/i);
     for (const t of [DATE_PASSED, DATE_PASSED_FILTER_NOTE]) expect(t).not.toMatch(JARGON);
+  });
+});
+
+describe('champ « Nouveau tableau »', () => {
+  const render = (props: Record<string, unknown> = {}) => renderToStaticMarkup(createElement(NewBoardField, { onClose: () => undefined, onCreated: () => undefined, trigger: null, ...props } as never));
+  it('étiquette liée au champ, boutons, aide vraie reliée par aria-describedby', () => {
+    const h = render();
+    expect(h).toContain('Nom du tableau');
+    expect(h).toContain('Créer le tableau');
+    expect(h).toContain('Annuler');
+    expect(h).toContain(M.NEW_BOARD_HELP);
+    expect(h).toMatch(/<label[^>]*for="new-board-name"/);
+    expect(h).toMatch(/aria-describedby="new-board-help"/);
+    expect(h).not.toContain('aria-invalid');
+  });
+  it('les messages d’erreur et la validation : espaces retirés, jamais coupé', () => {
+    expect(M.validateBoardName('   ')).toEqual({ ok: false, message: 'Donnez un nom au tableau.' });
+    expect(M.validateBoardName('')).toEqual({ ok: false, message: 'Donnez un nom au tableau.' });
+    expect(M.validateBoardName('x'.repeat(201))).toEqual({ ok: false, message: 'Ce nom est trop long : 200 signes au plus.' });
+    expect(M.validateBoardName('  Plan d’été  ')).toEqual({ ok: true, name: 'Plan d’été' });
+    const long = 'é'.repeat(200);
+    expect(M.validateBoardName(long)).toEqual({ ok: true, name: long });
+  });
+  it('aucun jargon dans les textes', () => {
+    for (const t of [M.NEW_BOARD, M.NEW_BOARD_FIELD, M.NEW_BOARD_SUBMIT, M.NEW_BOARD_CANCEL, M.NEW_BOARD_HELP, M.NAME_REQUIRED, M.NAME_TOO_LONG]) expect(t).not.toMatch(JARGON);
   });
 });
