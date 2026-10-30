@@ -116,6 +116,10 @@ const READERS = [
   'src/renderer/features/projects/views/KanbanView.tsx',
   'src/renderer/features/projects/views/KanbanCard.tsx',
   'src/renderer/features/projects/ItemEditor.tsx',
+  // TL1b (D-69) : les rappels des cartes du tableau sont propres au Kanban ; une carte cochée « Terminé » n'y rappelle rien. Lecture seule,
+  // dans le chargeur de l'écran des rappels ; le calcul du projet (cockpit, rappels du projet, portefeuille…) ne cite toujours jamais la marque
+  // (l'essai suivant le prouve). Passage accordé par ORCH le 2026-10-30.
+  'src/renderer/features/reminders/data.ts',
 ];
 
 function walk(dir: string, out: string[] = []): string[] {
