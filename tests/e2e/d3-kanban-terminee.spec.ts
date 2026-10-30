@@ -431,7 +431,8 @@ test('compteur, limite de cartes et filtre « Masquer les cartes terminées » :
   await expect(page.getByTestId('kanban-filter-open')).toBeFocused();
   await expect(card(page, 'C-2')).toHaveCount(1);
   await expect(card(page, 'C-3')).toHaveCount(1);
-  // Le filtre ne s'écrit nulle part : même état des marques ; il se perd en quittant le tableau.
+  // Le filtre ne s'écrit nulle part : même état des marques ; il est gardé en quittant le tableau pour une autre rubrique du projet
+  // (TL3, D-84), jamais sur le disque.
   expect(JSON.stringify(await doneRowsOf(page, projectId))).not.toBe(rowsBefore);
   await page.getByTestId('kanban-filter-open').click();
   await page.getByTestId('kanban-filter-hide-done').check();
@@ -439,7 +440,7 @@ test('compteur, limite de cartes et filtre « Masquer les cartes terminées » :
   await expect(page.getByTestId('kanban-filter-banner')).toBeVisible();
   await page.getByRole('tab', { name: 'Tableau de bord' }).click();
   await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
-  await expect(page.getByTestId('kanban-filter-banner')).toHaveCount(0);
-  await expect(card(page, 'C-2')).toHaveCount(1);
+  await expect(page.getByTestId('kanban-filter-banner')).toBeVisible();
+  await expect(card(page, 'C-2')).toHaveCount(0);
   await app.close();
 });
