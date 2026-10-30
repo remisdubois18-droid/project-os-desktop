@@ -14,6 +14,8 @@ import { NewProjectWizard } from './NewProjectWizard';
 import { ListErrorNotice } from './partial-read-notice';
 import { TrashedProjects, ProjectsNoticeRegion, takeProjectsNotice } from './TrashedProjects';
 import { trashedChipLabel, trashedProjects, TRASHED_LIST_TITLE } from './project-trash-model';
+import { NewBoardField } from './NewBoardField';
+import { NEW_BOARD } from './new-board-messages';
 
 const STATUS_LABEL = { active: 'Actif', closed: 'Clôturé', archived: 'Archivé' } as const;
 
@@ -44,6 +46,12 @@ export function ProjectsPage() {
   const [filter, setFilter] = useState<'active' | 'closed' | 'archived' | 'all' | 'trashed'>('active');
   const projects = useQuery(() => (filter === 'trashed' ? Promise.resolve([]) : call('projects.list', filter === 'all' ? {} : { status: [filter] })), [filter]);
   const [creating, setCreating] = useState(false);
+  const [newBoard, setNewBoard] = useState(false);
+  const boardTrigger = useRef<HTMLElement | null>(null);
+  const openNewBoard = (e: { currentTarget: HTMLElement }) => {
+    boardTrigger.current = e.currentTarget;
+    setNewBoard(true);
+  };
   // Réception par projet du compte courant (L3.4) : `access.myPermissions` est toujours permise — aucun refus inscrit.
   // Mode individuel ou aucun compte choisi : `reach` vide, aucun badge.
   const mine = useQuery(() => call('access.myPermissions', {}), []);
@@ -97,10 +105,22 @@ export function ProjectsPage() {
           </h1>
           <p className="muted">Chaque projet suit une méthode et une version précises.</p>
         </div>
-        <Button variant="primary" onClick={() => setCreating(true)}>
-          Nouveau projet
-        </Button>
+        <div className="input-row">
+          <Button variant="primary" onClick={() => setCreating(true)}>
+            Nouveau projet
+          </Button>
+          <Button onClick={openNewBoard}>{NEW_BOARD}</Button>
+        </div>
       </header>
+      {newBoard && (
+        <NewBoardField
+          trigger={boardTrigger.current}
+          onClose={() => setNewBoard(false)}
+          onCreated={(id) => {
+            navigate({ kind: 'project', projectId: id, tab: 'view:kanban' });
+          }}
+        />
+      )}
       <div className="view-toolbar" role="group" aria-label="Filtrer les projets">
         {(
           [
@@ -141,9 +161,12 @@ export function ProjectsPage() {
         <EmptyState
           title="Aucun projet pour l’instant"
           action={
-            <Button variant="primary" onClick={() => setCreating(true)}>
-              Créer mon premier projet
-            </Button>
+            <>
+              <Button variant="primary" onClick={() => setCreating(true)}>
+                Créer mon premier projet
+              </Button>
+              <Button onClick={openNewBoard}>{NEW_BOARD}</Button>
+            </>
           }
         >
           Choisissez une méthode fournie ou la méthode vierge : l’assistant explique chaque choix et annonce
