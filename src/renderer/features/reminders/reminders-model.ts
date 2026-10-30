@@ -90,5 +90,6 @@ export function skippedMessages(s: Skipped): string[] {
     ...(s.projects > 0 ? [`Votre compte ne lit pas ${plural(s.projects, 'projet', 'projets')} : ${own(s.projects)} rappels ne sont pas comptés.`] : []),
     ...(s.failed > 0 ? [`La lecture de ${plural(s.failed, 'projet', 'projets')} a échoué : ${own(s.failed)} rappels ne sont pas comptés.`] : []),
     ...(s.phases > 0 ? [`Les sorties de phase de ${plural(s.phases, 'projet', 'projets')} ne sont pas lues.`] : []),
+    ...((s.doneUnread ?? 0) > 0 ? [`Votre compte ne lit pas les cartes terminées de ${plural(s.doneUnread!, 'projet', 'projets')} : ${(s.doneUnread ?? 0) === 1 ? 'ses' : 'leurs'} cartes ne sont pas rappelées.`] : []),
   ];
 }
