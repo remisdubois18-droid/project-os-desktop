@@ -129,6 +129,8 @@ Relevé à la correction de la fiche, sur la tête `7387512a` : `docs/chantiers/
 
 2026-10-30 — **Annonce d'ORCH (P-6) : passages accordés à TL1-TABLEAU-LIBRE-DATES** (D-63) pour les fichiers de cette zone listés dans « Fichiers attribués » de `docs/chantiers/TL1-TABLEAU-LIBRE-DATES.md`, « uniquement » ce que cette fiche écrit ; aucune session ne tourne pour D2A-KANBAN-ETIQUETTES-FILTRES.
 
+2026-10-30 — **Annonce d'ORCH (P-6) : passages accordés à TL2-MENUS-TABLEAU-COLONNE** (D-63) pour les fichiers de cette zone listés dans « Fichiers attribués » de `docs/chantiers/TL2-MENUS-TABLEAU-COLONNE.md`, « uniquement » ce que cette fiche écrit ; aucune session ne tourne pour D2A-KANBAN-ETIQUETTES-FILTRES.
+
 ## Demandes au coordinateur
 
 Préparées avant le lancement par le rédacteur (moment A) ; la session de construction ajoute les siennes sous le numéro suivant.

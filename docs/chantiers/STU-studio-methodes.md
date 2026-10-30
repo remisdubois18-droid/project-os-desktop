@@ -1073,3 +1073,5 @@ Posées par la session STU (outil de question à choix), options recommandées e
 
 2026-10-29 — **Annonce d'ORCH (P-6) : passage accordé à K-LIBRE-COLONNES** (D-63, D3 intégrée) pour les fichiers de cette zone listés dans « Fichiers attribués » de `docs/chantiers/K-LIBRE-COLONNES.md` : `src/core/studio/simulation.ts`, `tests/unit/studio-simulation.test.ts`, `tests/e2e/studio.spec.ts` (phrases et appels de `boardMode` seulement). Passage limité à ce que la fiche K-LIBRE écrit (« uniquement … ») ; aucune session ne tourne pour STU-studio-methodes.
 
+2026-10-30 — **Annonce d'ORCH (P-6) : passages accordés à TL2-MENUS-TABLEAU-COLONNE** (D-63) pour les fichiers de cette zone listés dans « Fichiers attribués » de `docs/chantiers/TL2-MENUS-TABLEAU-COLONNE.md`, « uniquement » ce que cette fiche écrit ; aucune session ne tourne pour STU-studio-methodes.
+
