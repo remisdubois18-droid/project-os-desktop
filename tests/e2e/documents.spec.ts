@@ -104,7 +104,7 @@ test('document géré : modèle, génération, ouverture, modification externe, 
   await bind('statut', 'Note — Statut');
   await bind('reference', 'Note — Référence');
   await bind('date', 'Date de génération');
-  await tpl.getByLabel('Objets listés pour « actions »').selectOption({ label: 'Actions' });
+  await tpl.getByLabel('Éléments listés pour « actions »').selectOption({ label: 'Actions' });
   await tpl.getByLabel('Filtre').selectOption('open');
   await tpl.getByLabel('{{actions.ref}}').selectOption({ label: 'Référence' });
   await tpl.getByLabel('{{actions.titre}}').selectOption({ label: 'Titre' });

@@ -334,13 +334,7 @@ const ETAPE_DE: Record<string, number> = {};
  * Tranche 1 (R1, étapes 1 et 2) : cercles 1 et 2 faits ; restent les étapes 3 (écrans de la personne seule), 4 (« workflow » des
  * autres domaines) et 5 (exception justifiée, sous-étape 5b du Kanban après K-LIBRE).
  */
-const NON_FAIT: Record<string, Mot[]> = {
-  'src/core/documents/sources.ts': ['objet', 'trait'],
-  'src/backend/modules/documents/service.ts': ['workflow', 'objet', 'trait'],
-  'src/renderer/features/documents/TemplateView.tsx': ['objet'],
-  'src/renderer/features/documents/DocumentView.tsx': ['workflow'],
-  'src/core/meetings/minutes-docx.ts': ['objet'],
-};
+const NON_FAIT: Record<string, Mot[]> = {};
 void ETAPE_DE;
 
 /**

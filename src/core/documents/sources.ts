@@ -153,7 +153,7 @@ function checkList(b: ListBinding, slot: TemplateSlot | undefined, def: MethodDe
       severity: 'error',
       message: renamed
         ? `« ${b.slot} » : le type « ${b.label} » (${b.typeKey}) n’existe plus dans la méthode ${def.key} ${def.version} ; il semble avoir été renommé en « ${renamed.key} ».`
-        : `« ${b.slot} » : le type d’objet « ${b.label} » (${b.typeKey}) n’existe pas dans la méthode ${def.key} ${def.version}.`,
+        : `« ${b.slot} » : le type d’élément « ${b.label} » (${b.typeKey}) n’existe pas dans la méthode ${def.key} ${def.version}.`,
       suggestion: renamed ? { typeKey: renamed.key, label: renamed.pluralLabel } : undefined,
     });
     return issues;
@@ -199,7 +199,7 @@ export function validateBindings(bindings: Binding[], slots: TemplateSlot[], tar
     return [{ slot: null, severity: 'error', message: `Le type de document « ${docTypeKey} » n’existe pas dans la méthode ${def.key} ${def.version}.` }];
   }
   if (!docType.traits.includes('document')) {
-    issues.push({ slot: null, severity: 'error', message: `Le type « ${docType.label} » n’est pas un type de document (trait « document ») dans la méthode ${def.key} ${def.version}.` });
+    issues.push({ slot: null, severity: 'error', message: `Le type « ${docType.label} » n’est pas un type de document (usage « document ») dans la méthode ${def.key} ${def.version}.` });
   }
   const seen = new Set<string>();
   for (const b of bindings) {
@@ -214,7 +214,7 @@ export function validateBindings(bindings: Binding[], slots: TemplateSlot[], tar
       issues.push({
         slot: b.slot,
         severity: 'error',
-        message: slot.kind === 'list' ? `« ${b.slot} » est une liste dans le modèle : choisissez un type d’objet.` : `« ${b.slot} » est une valeur simple dans le modèle : choisissez une donnée.`,
+        message: slot.kind === 'list' ? `« ${b.slot} » est une liste dans le modèle : choisissez un type d’élément.` : `« ${b.slot} » est une valeur simple dans le modèle : choisissez une donnée.`,
       });
       continue;
     }
@@ -493,6 +493,6 @@ export function parseDocumentValue(def: FieldDef, text: string | null): { value:
       return { value: keys };
     }
     case 'reference':
-      return { issue: `« ${def.label} » référence un objet : modifiez-le depuis sa fiche.` };
+      return { issue: `« ${def.label} » référence un élément : modifiez-le depuis sa fiche.` };
   }
 }
