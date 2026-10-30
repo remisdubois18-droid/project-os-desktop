@@ -9,8 +9,8 @@ Cas d’usage : UC-37. [Retour au sommaire](README.md)
 
 ## L’historique d’un projet
 
-Onglet **Historique** du projet : chaque création, modification, changement d’état, décision de jalon, dérogation,
-import ou synchronisation, avec son auteur et sa date. Un filtre isole les dérogations.
+Onglet **Historique** du projet : chaque création, modification, changement d’état, décision de jalon, exception justifiée,
+import ou synchronisation, avec son auteur et sa date. Un filtre isole les exceptions justifiées.
 
 ## Le journal de l’espace
 

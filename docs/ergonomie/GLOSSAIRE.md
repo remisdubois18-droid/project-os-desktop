@@ -7,6 +7,9 @@
 
 | Notion | Mot retenu à l'écran | Mots à ne plus employer à l'écran | Remarque |
 |---|---|---|---|
+| Position d'un élément dans le cycle de sa méthode (À faire, En cours, Terminé…), qui se change dans la fiche de l'élément | **étape** | workflow, état, statut (non unifiés : « Demandes » 7 de M1) | **proposé** (K-LIBRE, M1, 2026-10-30) : l'étape n'est **pas** la colonne du tableau ; la carte la montre en texte (« Étape « En cours » ») |
+| Colonne d'un tableau Kanban | **colonne** | étape | **proposé** : les colonnes sont libres et propres au tableau ; déplacer une carte ne change jamais son étape (D-64, D-66) |
+| Type d'élément ou méthode dont les éléments n'ont pas d'étapes | **sans étapes** | tableau libre | **proposé** (K-LIBRE, Demande 3) : « tableau libre » reste dans les textes de K-LIBRE tant que le propriétaire n'a pas tranché ; passage accordé par ORCH le 2026-10-30 |
 | Ce que contient un projet (action, décision, réunion, risque…) | **élément** | objet, objet de travail, entité | « objet » reste dans le code et l'API ; l'écran dit « élément » |
 | Sorte d'élément définie par la méthode | **type d'élément** | type d'objet, trait | « trait » n'apparaît jamais à l'écran |
 | Façon de travailler d'un projet | **méthode** | méthodologie, template | « Méthode simple », « Méthode par phases » : noms fixés par les méthodes fournies |
@@ -33,7 +36,6 @@
 
 | Écart | Où | Responsable | Suite |
 |---|---|---|---|
-| « Objet » comme genre du Journal | `features/history/JournalPage.tsx` (`KIND_LABELS`) | U | à reprendre par U avec le lot U5 (« Élément ») |
 | groupes « Objets » et « Studio (packs de méthodes) » du catalogue des droits | `src/core/access/catalog.ts` | K | demande à la coordination (transmission du guide du ton) |
 | « Type d'objet à importer », « Types d'objets » | `features/imports/**`, Studio | R, coordination | même demande |
 | « Studio » dans les textes (« À enrichir dans le Studio ») | Studio, packs | coordination, G | même demande |

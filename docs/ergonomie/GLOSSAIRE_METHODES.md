@@ -15,7 +15,8 @@
 | dérogation | exception justifiée | essai : « Passer avec une exception justifiée », « Motif de l'exception justifiée » | validé (A1, provisoire) |
 | empreinte, portée | non employés dans les écrans nouveaux | — | validé (A1, provisoire) |
 | objet, type d'objet | élément, sorte d'élément | « Sorte d'élément », « Ajouter une carte » | proposé (mot du tableau de U, au-delà de la liste d'A1) |
-| type d'un tableau sans étapes | tableau libre | page 3, onglet des vues, essai | proposé |
+| type d'un tableau sans étapes | tableau libre (et, proposé par K-LIBRE et M1, « sans étapes » : à trancher) | page 3, onglet des vues, essai | proposé |
+| étape (celle de la méthode) / colonne (celle du tableau) | **étape** : ce qui se change dans la fiche ; **colonne** : libre, propre au tableau, ne change jamais l'étape | essai (« Étape », colonnes), cartes du tableau | proposé (K-LIBRE, M1, 2026-10-30) |
 | carte | carte (un élément vu sur un tableau) | essai | proposé |
 | brouillon abandonné | Abandonner (catalogue), Abandonner ce brouillon (éditeur, essai) | un seul libellé par lieu, une seule confirmation | proposé |
 | projet d'essai | Ceci est un projet d'essai : il n'existe qu'à l'écran | « Essayer ma méthode » | proposé |
@@ -35,8 +36,8 @@ Mots ajoutés par E1-METHODE-GUIDEE à ceux d'A1 (`GLOSSAIRE.md`, lignes « vali
 
 - **Étape 5 faite (relance E-bis)** : l'éditeur habituel, la visionneuse, les dialogues de packs de méthode, la simulation et les messages de la validation et de la simulation disent les mots des deux tableaux ci-dessus (« Étapes », « Types d'éléments », « Nom court », « Usages transverses », « Exception justifiée possible », « valeur 1 », « valeur 2 », « code de contrôle »…). « opérande » devient « valeur 1 », « valeur 2 » (**pas** « valeur comparée », qui ne convient pas aux termes d'une formule). Ce sont des choix d'ORCH réversibles, pas des décisions du propriétaire ; `tests/unit-web/e-methode-mots.test.ts` lit le code et ces deux tableaux.
 - **Exception de l'essai de mots** : `starter-items.ts` (« un objet » : type de valeur au sens de la donnée, fichier non attribué). Le message du cas mélangé de la vue Kanban (`method-validation.ts`) a été reformulé par ORCH à l'intégration : « … exige des types qui ont les mêmes étapes ». Le sujet d'une réunion s'appelle « Sujet » dans les méthodes créées par l'assistant (« Objet » dans « Méthode simple » : mot du glossaire, version figée).
-- **Les raisons de refus d'un passage rendues par le moteur partagé gardent leurs mots**, y compris à l'écran de l'essai (`workflow.ts` et `conditions.ts` : « objet », « workflow ») : l'essai les affiche telles quelles, sans les traduire (ce serait une seconde règle de texte). Passe séparée à confier à un responsable unique.
-- « Pack », « jalon », les noms des modules (« Risques », « Budget et charge », « Réunions »), `TRAIT_LABELS`, l'écran de migration, les packs d'éléments, l'aide et les textes figés des méthodes fournies : inchangés.
+- **Les raisons de refus d'un passage rendues par le moteur partagé disent maintenant « élément » et « étapes »** (M1-MOTS-MOTEUR, tranche 1, `workflow.ts` et `conditions.ts`) : l'essai les affiche toujours telles quelles, sans les traduire (aucune seconde règle de texte) ; les anciens textes d'un poste non à jour peuvent encore dire « objet » ou « workflow ».
+- « Pack », « jalon », les noms des modules (« Risques », « Budget et charge », « Réunions »), `TRAIT_LABELS`, l'écran de migration, l'aide et les textes figés des méthodes fournies : inchangés (les écrans des packs d'éléments disent « étapes », « nom court », « code de contrôle », « périmètre » depuis M1).
 
 ## Phrases
 
