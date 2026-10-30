@@ -252,7 +252,7 @@ export function DocumentView({ documentId, ctx }: { documentId: string; ctx: Pro
               Voir dans l’application
             </Button>
           )}
-          <Button onClick={() => ctx.openItem(d.item.id)} title="Champs, statut documentaire (workflow) et historique">
+          <Button onClick={() => ctx.openItem(d.item.id)} title="Champs, statut documentaire (étapes) et historique">
             Fiche et statut
           </Button>
         </div>
@@ -303,7 +303,7 @@ export function DocumentView({ documentId, ctx }: { documentId: string; ctx: Pro
       {d.awaitingReview ? (
         <div className="banner banner-warning" role="status" data-awaiting-review="true">
           Le statut « {d.stateLabel} » a été donné à la version v{d.lastValidatedVersion}, qui reste consultable ci-dessous. La version{' '}
-          {d.currentVersion} est plus récente et n’a pas été examinée : utilisez la fiche et le workflow de la méthode pour la faire valider.
+          {d.currentVersion} est plus récente et n’a pas été examinée : utilisez la fiche et les étapes de la méthode pour la faire valider.
         </div>
       ) : (
         d.lastValidatedVersion !== null &&

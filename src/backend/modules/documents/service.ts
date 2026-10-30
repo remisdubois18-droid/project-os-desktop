@@ -814,7 +814,7 @@ export class DocumentService {
   private documentType(def: MethodDefinition, typeKey: string): ObjectTypeDef {
     const type = findType(def, typeKey);
     if (!type) throw new PosError('VALIDATION', `Le type « ${typeKey} » n’existe pas dans la méthode ${def.key} ${def.version}.`);
-    if (!type.traits.includes('document')) throw new PosError('VALIDATION', `Le type « ${type.label} » n’est pas un type de document (trait « document »).`);
+    if (!type.traits.includes('document')) throw new PosError('VALIDATION', `Le type « ${type.label} » n’est pas un type de document (usage « document »).`);
     return type;
   }
 
@@ -3677,11 +3677,11 @@ export class DocumentService {
         return f ? { kind: 'item', itemId: c.item.id, field: f } : { reason: 'Ce champ n’existe plus dans le type de document.' };
       }
       if (p.attr === 'title') return { kind: 'item', itemId: c.item.id, title: true };
-      return { reason: p.attr === 'state' ? 'Le statut change par une transition du workflow, depuis la fiche.' : 'La référence d’un objet est stable et ne se modifie pas.' };
+      return { reason: p.attr === 'state' ? 'Le statut change par un passage d’étape, depuis la fiche.' : 'La référence d’un élément est stable et ne se modifie pas.' };
     }
     const col = b.columns.find((x) => x.column === d.column);
     const type = findType(c.def, b.typeKey);
-    if (!col || !type || !d.itemId) return { reason: 'Objet ou colonne introuvable.' };
+    if (!col || !type || !d.itemId) return { reason: 'Élément ou colonne introuvable.' };
     const p = parseColumn(col.source);
     if (!p) return { reason: 'Colonne inconnue.' };
     if ('field' in p) {
@@ -3689,7 +3689,7 @@ export class DocumentService {
       return f ? { kind: 'item', itemId: d.itemId, field: f } : { reason: 'Ce champ n’existe plus dans la méthode du projet.' };
     }
     if (p.attr === 'title') return { kind: 'item', itemId: d.itemId, title: true };
-    return { reason: p.attr === 'state' ? 'Le statut change par une transition du workflow, depuis la fiche de l’objet.' : 'La référence d’un objet est stable et ne se modifie pas.' };
+    return { reason: p.attr === 'state' ? 'Le statut change par un passage d’étape, depuis la fiche de l’élément.' : 'La référence d’un élément est stable et ne se modifie pas.' };
   }
 
   private applicability(
@@ -3890,7 +3890,7 @@ export class DocumentService {
           else this.s.items.update({ id: item.id, rev: item.rev, title: String(value ?? '').trim() });
         };
         if (item.id === c.item.id) write();
-        else onBehalf(`l’objet ${item.ref}`, 'items.update', write);
+        else onBehalf(`l’élément ${item.ref}`, 'items.update', write);
       }
       this.record(c.project.id, DOCUMENT_ENTITY, c.item.id, 'divergence_applied', `Valeur du document v${report.version} reportée dans la donnée de référence : ${d.label} (${d.provenance})`, {
         ref: c.item.ref,
