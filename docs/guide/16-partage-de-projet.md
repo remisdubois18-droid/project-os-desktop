@@ -78,10 +78,10 @@ l’aperçu. **Actualiser** relit le dossier ; un dossier partagé peut mettre u
 
 **Voir ce que contient ce fichier** ouvre l’aperçu : nom, code, méthode, auteurs, décomptes, **documents retrouvés dans le
 dossier partagé** ou **seulement sur un autre poste**, **pièces qui restent sur le poste d’origine**, ce qui n’est pas repris,
-avertissements. **Créer le projet sur ce poste** crée le projet ; **Ouvrir le projet** y mène. L’application ne lance aucun
+avertissements. **Reprendre** crée le projet (ou le met à jour, voir plus bas) ; **Ouvrir le projet** y mène. L’application ne lance aucun
 programme et n’ouvre aucun fichier avec un autre logiciel.
 
-- **Un projet déjà présent n’est pas remplacé** : « La mise à jour d’un projet déjà présent n’existe pas encore. »
+- **Un projet déjà présent n’est remplacé que par le retour de la personne à qui vous l’avez donné ou prêté** (voir « Pendant votre absence ») : tout autre fichier du même projet est refusé, et rien n’est modifié.
 - **Versions différentes.** Un fichier n’est ouvert que si les deux postes ont les **mêmes versions de structure**. La liste dit
   avant d’ouvrir lequel est en retard : mettez Project OS à jour de ce côté, puis — si c’est le fichier qui est en retard —
   **enregistrez de nouveau** le projet (un nouveau fichier, l’ancien reste). C’est aussi le cas d’un fichier enregistré avant
@@ -90,6 +90,57 @@ programme et n’ouvre aucun fichier avec un autre logiciel.
 - La lecture est bornée : les en-têtes seuls, 200 fichiers au plus (les plus récents), un délai de 8 secondes ; un dossier qui
   ne répond pas est dit **injoignable**, jamais vide ; un dossier trop rempli est dit tel. Les liens, dossiers, tubes nommés,
   programmes et noms non portables sont ignorés et comptés.
+
+## Donner un projet
+
+Dans la rubrique « Partage de projets », **Donner un projet** passe un projet à une personne. Choisissez le projet, la personne
+(facultatif : son nom n’est qu’une indication écrite dans le fichier) et la date **Jusqu’au** (facultatif : **sans date, le don est
+définitif**). **Voir ce qui voyage** montre, avant tout geste, ce que contient le fichier : les documents qui ne sont que sur ce
+poste et les pièces jointes qui restent. Le fichier est en clair, comme pour « Enregistrer » ; **Donner le projet** vaut accord. Le
+fichier est rangé dans le dossier partagé, et la liste **Prêts en cours** note : « Chez Marie ».
+
+- **Un prêt n’empêche rien.** Vous pouvez continuer à ouvrir et modifier le projet. Mais si vous le modifiez, le retour de l’autre
+  personne sera refusé (« Le projet a changé sur ce poste depuis qu’il a été donné »), sans rien écraser : gardez votre version.
+- La fiche du projet porte un bandeau : « Chez Marie jusqu’au 14/11/2026 ». Il n’y a **ni verrou ni confirmation avant chaque
+  modification**. Le rappel de fin de prêt est dit dans ce bandeau et dans la liste, avec des mots (« À rendre aujourd’hui »,
+  « En retard de 3 jours ») ; il n’y a pas de notification.
+- Un projet que l’on vous a **prêté** ne se redonne pas : rendez-le d’abord. Un projet donné **définitivement** (ou repris) peut se donner à son tour.
+- Donner deux fois le même projet est refusé tant que le premier don est ouvert. Si l’écriture du fichier a échoué après la note du
+  don (arrêt de l’ordinateur), la liste dit « Fichier non écrit » : **Reprendre la main** permet de recommencer.
+
+## Reprendre
+
+Dans « Ouvrir un projet du dossier partagé », le détail d’un fichier montre son offre (« Don de Paul à Marie, prêt jusqu’au … »).
+**Reprendre** crée le projet sur ce poste. Si le fichier **vous est adressé**, aucun motif n’est demandé ; sinon — un fichier
+« Enregistrer » ordinaire, un don à quelqu’un d’autre, un retour qui ne répond pas à un prêt de ce poste — un **motif** de 2 à 500
+caractères est **obligatoire**. C’est une reprise **sans l’accord** de la personne qui tenait le projet : le motif est écrit dans
+l’historique du projet, qui voyage avec lui. La personne qui l’avait ne le voit qu’après un geste de la nouvelle détentrice
+(enregistrer ou donner le projet) : l’application n’écrit rien dans le dossier de sa propre initiative. Un don déjà repris ne se
+reprend pas deux fois.
+
+## Rendre le projet
+
+Un projet **prêté** se rend par **Rendre le projet** (dans « Prêts en cours ») : un fichier de retour est rangé dans le dossier
+partagé, à l’adresse de la personne qui a prêté. Le projet reste ouvert sur ce poste ; la liste dit « Rendu ». **Prolonger** change la
+date de fin **de ce poste seulement** : l’autre personne garde la date qu’elle a lue.
+
+## Pendant votre absence
+
+Quand la personne vous rend le projet, son fichier de retour **met à jour** le projet que vous avez gardé. L’aperçu dit ce qui change
+(lignes ajoutées, modifiées, retirées) et **Pendant votre absence** : par jour et par personne, le nombre de modifications, de
+commentaires, de décisions…, la reprise de l’autre à part — **jamais le texte de ce qu’elle a écrit**. **Reprendre** applique la
+mise à jour, tout ou rien. Chaque action garde le nom de la personne qui l’a faite.
+
+La mise à jour n’a lieu que si le projet **n’a pas changé ici depuis qu’il a été donné** (Project OS compare les lignes, pas
+seulement l’historique) ; sinon le fichier est refusé et reste dans le dossier. Sont aussi refusés : un fichier dont l’historique
+est plus ancien, déjà appliqué, ou qui ne contient pas tout l’historique d’ici ; un fichier forgé qui touche un autre projet. Ce qui
+ne voyage pas (documents, pièces jointes, lots d’import, messagerie, textes parlés) n’est jamais retiré ni écrasé.
+
+## Reprendre la main
+
+**Reprendre la main** met fin à un don ou à un prêt de ce poste, avec un **motif**. Il **n’efface pas le fichier donné** : il reste
+dans le dossier partagé, supprimez-le à la main si vous ne voulez plus qu’on puisse l’ouvrir. Si l’autre personne rend ensuite ses
+changements, le retour est refusé s’il se base sur un état ancien.
 
 ## Mon nom
 
@@ -114,8 +165,16 @@ les noms adoptés.
   L’attribution des actions d’un projet ouvert (« qui a fait quoi ») est **déclarative et non authentifiée** : elle reprend ce que
   le fichier dit. L’aperçu avertit seulement quand des actions portent votre nom sous un autre profil, ou votre profil sous un
   autre nom.
-- **Fichier en clair, un projet à la fois, pas de mise à jour, pas de fusion.** Le relais (« Donner / Reprendre / Rendre », dates,
-  rappels, synthèse « pendant votre absence ») n’existe pas encore.
+- **Fichier en clair, un projet à la fois, pas de fusion.** Si le projet a changé des deux côtés, le retour est refusé : il n’y a
+  pas de fusion, vous gardez votre version. Un faux retour bien formé, déposé par une personne qui écrit dans le dossier, peut
+  remplacer le contenu d’un projet prêté : l’aperçu montre la synthèse avant « Reprendre », aucune signature n’est ajoutée.
+- **Pas de verrou ni de rappel à l’écran en dehors du bandeau et de la liste.** Rien n’est envoyé, rien n’est notifié.
+- **Le fichier d’un don reste dans le dossier** après « Reprendre la main » ; **un projet donné ne peut plus être retourné en
+  arrière dans sa méthode** chez celui qui l’a donné (le don est compté comme un changement de ce poste).
+- **Une mise à jour de plusieurs jours** garde les anciennes dates telles que l’autre poste les a écrites ; deux horloges qui
+  s’écartent de plus d’un jour font refuser le fichier (« horloge »). Les fichiers enregistrés avant cette version sont à refaire.
+- **Une permutation de valeurs uniques** dans une table dont d’autres lignes dépendent n’est pas gérée : la mise à jour échoue
+  alors en entier, sans rien écrire.
 - **Gros fichiers** : la lecture se fait sans barre d’avancement ni annulation.
 - **Les droits du dossier sont ceux du partage** ; la liste peut montrer un nouveau fichier avec retard sur un lecteur réseau ;
   chemins longs, noms réservés et antivirus de Windows n’ont pas été essayés.
