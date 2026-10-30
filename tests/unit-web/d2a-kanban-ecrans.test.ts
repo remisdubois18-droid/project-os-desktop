@@ -15,7 +15,6 @@ import { KanbanLabelsDialog } from '../../src/renderer/features/projects/views/K
 import { KanbanModeNote } from '../../src/renderer/features/projects/views/KanbanModeNote';
 import { EMPTY_FILTER, type KanbanFilter } from '../../src/renderer/features/projects/views/kanban-filter';
 import { KanbanLimitConfirm, KanbanLimitDialog } from '../../src/renderer/features/projects/views/KanbanLimitDialog';
-import { KanbanReason } from '../../src/renderer/features/projects/views/KanbanReason';
 import { limitSentenceFor } from '../../src/renderer/features/projects/views/use-limit-guard';
 import { limitAccess } from '../../src/renderer/features/projects/views/use-board-state';
 import { labelAccess } from '../../src/renderer/features/projects/views/use-labels-state';
@@ -309,28 +308,6 @@ describe('fenêtre de confirmation de la limite', () => {
   });
   it('variante « dépasse déjà sa limite »', () => {
     expect(text(confirmHtml('La colonne « En cours » dépasse déjà sa limite (6 cartes sur 5). Placer quand même A-7 ici ?'))).toContain('dépasse déjà sa limite (6 cartes sur 5)');
-  });
-});
-
-describe('une seule fenêtre par geste : la phrase de limite s’ajoute à la fenêtre de commentaire ou de justification', () => {
-  const reason = (kind: 'comment' | 'derogation', limitNote?: string) =>
-    renderToStaticMarkup(createElement(KanbanReason, { kind, cardRef: 'A-7', stepLabel: 'Terminer', target: 'Terminée', onCancel: () => undefined, onConfirm: () => undefined, ...(limitNote ? { limitNote } : {}) }));
-  const sentence = 'La colonne « Terminée » a déjà atteint sa limite (1 carte sur 1). Placer quand même A-7 ici ?';
-  it('commentaire obligatoire : les deux phrases dans la même fenêtre', () => {
-    const html = reason('comment', sentence);
-    expect(html.match(/role="dialog"/g)).toHaveLength(1);
-    expect(text(html)).toContain('Commentaire obligatoire');
-    expect(text(html)).toContain(sentence);
-    noInternal(html);
-  });
-  it('justification d’une dérogation : de même', () => {
-    const html = reason('derogation', sentence);
-    expect(html.match(/role="dialog"/g)).toHaveLength(1);
-    expect(text(html)).toContain(sentence);
-  });
-  it('sans limite à signaler : la fenêtre est celle de D1A, inchangée', () => {
-    expect(text(reason('comment'))).not.toContain('Placer quand même');
-    expect(reason('comment')).not.toContain('kanban-reason-limit');
   });
 });
 

@@ -164,7 +164,7 @@ function ProposalRow({ p, ctx, onDone }: { p: Proposal; ctx: ProjectContext; onD
         <p className="small" data-testid="proposal-blocked">
           Changement d’état actuellement bloqué : {blocked.join(' ; ')}.{' '}
           {check?.derogable
-            ? 'Une dérogation ne se fait pas par une proposition : rejetez-la, puis changez l’état depuis la fiche de l’élément.'
+            ? 'Une exception justifiée ne se fait pas par une proposition : rejetez-la, puis changez l’état depuis la fiche de l’élément.'
             : 'La proposition ne peut pas être acceptée tant que ces conditions ne sont pas remplies.'}
         </p>
       )}
