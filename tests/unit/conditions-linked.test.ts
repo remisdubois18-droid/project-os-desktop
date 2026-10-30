@@ -55,7 +55,7 @@ describe('condition linked', () => {
       { fromId: 'X', toId: 'e', kind: 'meetings.agenda_item' },
     ];
     const r = evaluateCondition(none, subject, { linked: linkedResolver(def, 'M', { items, links }) });
-    expect(r).toEqual({ ok: false, reasons: ['Il ne doit rester aucun objet « Réserve » à l’état « Bloquante » lié (1 trouvé).'] });
+    expect(r).toEqual({ ok: false, reasons: ['Il ne doit rester aucun élément « Réserve » à l’état « Bloquante » lié (1 trouvé).'] });
     const levee = items.map((i) => (i.id === 'a' ? { ...i, state: 'levee' } : i));
     expect(evaluateCondition(none, subject, { linked: linkedResolver(def, 'M', { items: levee, links }) }).ok).toBe(true);
   });
@@ -71,9 +71,9 @@ describe('condition linked', () => {
     const ctx = { linked: linkedResolver(def, 'M', { items }) };
     const via = { reference: 'reunion' };
     expect(evaluateCondition({ op: 'linked', typeKey: 'reserve', via, require: 'min', count: 2 }, subject, ctx).ok).toBe(true);
-    expect(evaluateCondition({ op: 'linked', typeKey: 'reserve', via, require: 'min', count: 3 }, subject, ctx).reasons[0]).toContain('Il faut au moins 3 objets « Réserve »');
+    expect(evaluateCondition({ op: 'linked', typeKey: 'reserve', via, require: 'min', count: 3 }, subject, ctx).reasons[0]).toContain('Il faut au moins 3 éléments « Réserve »');
     const f = evaluateCondition({ op: 'linked', typeKey: 'reserve', via, require: 'filled', field: 'responsable' }, subject, ctx);
-    expect(f.reasons[0]).toBe('Le champ « Responsable » est à renseigner sur 1 objet « Réserve » : « Réserve b ».');
+    expect(f.reasons[0]).toBe('Le champ « Responsable » est à renseigner sur 1 élément « Réserve » : « Réserve b ».');
   });
 
   it('non évaluable (pas de résolveur, liens non fournis, type inconnu) : échoue, jamais un passage silencieux', () => {

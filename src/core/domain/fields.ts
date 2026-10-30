@@ -71,7 +71,7 @@ export function normalizeFieldValue(def: FieldDef, raw: unknown): { value: Field
     }
     case 'reference':
       if (raw === '') return { value: null };
-      if (typeof raw !== 'string') return { value: null, issue: `${label} doit référencer un objet.` };
+      if (typeof raw !== 'string') return { value: null, issue: `${label} doit référencer un élément.` };
       return { value: raw };
   }
 }

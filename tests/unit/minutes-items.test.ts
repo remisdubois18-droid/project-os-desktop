@@ -17,7 +17,7 @@ describe('configuration des sections « items »', () => {
   const cfg = (sections: unknown[]) => validateMeetingsConfig({ meetingTypes: [{ key: 't', label: 'T', sections }] });
   it('accepte une section items avec options, refuse son absence ou son usage sur une autre nature', () => {
     expect(cfg([section]).issues).toEqual([]);
-    expect(cfg([{ key: 'a', kind: 'items', title: 'A' }]).issues[0]!.message).toMatch(/type d’objet/);
+    expect(cfg([{ key: 'a', kind: 'items', title: 'A' }]).issues[0]!.message).toMatch(/type d’élément/);
     expect(cfg([{ key: 'a', kind: 'free', title: 'A', items: { typeKey: 'note' } }]).issues[0]!.message).toMatch(/ne s’appliquent qu’à/);
     expect(cfg([{ key: 'a', kind: 'items', title: 'A', items: { typeKey: 'note', extra: 1 } }]).config).toBeNull();
   });
