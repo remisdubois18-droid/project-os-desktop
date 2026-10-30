@@ -306,7 +306,6 @@ const PERIMETRE = new Map<string, Entree>([
   ]),
   ...cercle(5, ['dérogation'], [
     'src/renderer/features/projects/views/kanban-messages.ts',
-    'src/renderer/features/projects/views/KanbanReason.tsx',
     'src/renderer/features/projects/ItemEditor.tsx',
     'src/renderer/features/projects/history-text.ts',
     'src/renderer/features/projects/ProjectHistory.tsx',
@@ -336,19 +335,11 @@ const ETAPE_DE: Record<string, number> = {};
  * autres domaines) et 5 (exception justifiée, sous-étape 5b du Kanban après K-LIBRE).
  */
 const NON_FAIT: Record<string, Mot[]> = {
-  'src/renderer/features/projects/ProposalsTab.tsx': ['dérogation'],
-  'src/backend/modules/core/phases.ts': ['dérogation'],
   'src/core/documents/sources.ts': ['objet', 'trait'],
   'src/backend/modules/documents/service.ts': ['workflow', 'objet', 'trait'],
   'src/renderer/features/documents/TemplateView.tsx': ['objet'],
   'src/renderer/features/documents/DocumentView.tsx': ['workflow'],
   'src/core/meetings/minutes-docx.ts': ['objet'],
-  'src/renderer/features/projects/views/kanban-messages.ts': ['dérogation'],
-  'src/renderer/features/projects/views/KanbanReason.tsx': ['dérogation'],
-  'src/renderer/features/projects/ItemEditor.tsx': ['dérogation'],
-  'src/renderer/features/projects/history-text.ts': ['dérogation'],
-  'src/renderer/features/projects/ProjectHistory.tsx': ['dérogation'],
-  'src/renderer/features/projects/PhasesTab.tsx': ['dérogation'],
 };
 void ETAPE_DE;
 

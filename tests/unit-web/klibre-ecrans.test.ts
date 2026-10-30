@@ -110,14 +110,14 @@ describe('étape d’une carte : du texte, jamais un bouton', () => {
     onDragEnd: () => undefined,
     onKeyDown: () => undefined,
   });
-  it('la carte à étapes montre son étape en texte, liée à la carte, sans « Déroger… » ni bouton d’étape', () => {
+  it('la carte à étapes montre son étape en texte, liée à la carte, sans « Exception justifiée… » ni bouton d’étape', () => {
     const html = renderToStaticMarkup(createElement(KanbanCard, props('en_cours')));
     expect(html).toContain('data-testid="kanban-card-step"');
     expect(html).toContain('Étape « En cours »');
     expect(html).toMatch(/aria-describedby="kanban-step-7"/);
     expect(html).toContain('id="kanban-step-7"');
     expect(html).not.toContain('kanban-derogate');
-    expect(html).not.toMatch(/Déroger/);
+    expect(html).not.toMatch(/Déroger|Exception justifiée/);
     expect((html.match(/<button/g) ?? []).length).toBe(1); // « ouvrir la carte » seulement
     noInternal(html);
   });
