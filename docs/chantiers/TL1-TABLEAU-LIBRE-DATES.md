@@ -158,6 +158,8 @@ Relevé à la rédaction, sur la tête `669c8a52` ; **à relire à l'étape 0** 
 
 2026-10-30 — **Annonce d'ORCH (P-6) : passages accordés à TL1B-RAPPELS-KANBAN** (D-63) pour les fichiers de cette zone listés dans « Fichiers attribués » de `docs/chantiers/TL1B-RAPPELS-KANBAN.md`, « uniquement » ce que cette fiche écrit ; aucune session ne tourne pour TL1-TABLEAU-LIBRE-DATES.
 
+2026-10-30 — **Annonce d'ORCH (P-6) : passages accordés à CORR-VERSION-PROJET** (D-63) pour les fichiers de cette zone listés dans « Fichiers attribués » de `docs/chantiers/CORR-VERSION-PROJET.md`, « uniquement » ce que cette fiche écrit ; aucune session ne tourne pour TL1-TABLEAU-LIBRE-DATES.
+
 ## Demandes au coordinateur
 
 Préparées avant le lancement par le rédacteur ; la session de construction ajoute les siennes sous le numéro suivant. **Les points P1 à P3 sont les seules questions au propriétaire.**
