@@ -47,7 +47,7 @@ export function checkTransition(
   const target = workflow.states.find((s) => s.key === to);
   if (!target) return { allowed: false, reasons: [`État inconnu : ${to}.`], transition: null, commentRequired: false, derogable: false };
   if (subject.state === to) {
-    return { allowed: false, reasons: [`L’objet est déjà à l’état « ${target.label} ».`], transition: null, commentRequired: false, derogable: false };
+    return { allowed: false, reasons: [`L’élément est déjà à l’état « ${target.label} ».`], transition: null, commentRequired: false, derogable: false };
   }
   if (!workflow.transitions) return { allowed: true, reasons: [], transition: null, commentRequired: false, derogable: false };
 
@@ -58,7 +58,7 @@ export function checkTransition(
     const forOthers = matchingTransitions(workflow, subject.state, to).length > 0;
     return {
       allowed: false,
-      reasons: [`Le passage de « ${from} » à « ${target.label} » n’est pas prévu ${forOthers ? 'pour ce type d’objet' : 'par le workflow'}.`],
+      reasons: [`Le passage de « ${from} » à « ${target.label} » n’est pas prévu ${forOthers ? 'pour ce type d’élément' : 'par les étapes du type'}.`],
       transition: null,
       commentRequired: false,
       derogable: false,

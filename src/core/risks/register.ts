@@ -94,7 +94,7 @@ export function computeRiskRegister(def: MethodDefinition, state: RisksConfigSta
     return emptyRegister(
       state,
       state.issues.length
-        ? 'La configuration du module Risques de la méthode est invalide : corrigez le bloc « modules.risks » dans le Studio.'
+        ? 'La configuration du module Risques de la méthode est invalide : corrigez le bloc « modules.risks » dans Méthodes.'
         : 'La méthode de ce projet ne configure pas le module Risques (bloc « modules.risks » absent).',
     );
   }
@@ -191,7 +191,7 @@ export function computeRiskRegister(def: MethodDefinition, state: RisksConfigSta
   const thresholds = legend.map((l) => `${l.label} à partir de ${l.min}`).join(', ');
   const scopeText =
     scope === 'open'
-      ? `Sélection : « ${type.pluralLabel} » dans un état « à faire » ou « en cours » du workflow (${rows.length}).`
+      ? `Sélection : « ${type.pluralLabel} » dans un état « à faire » ou « en cours » des étapes du type (${rows.length}).`
       : `Sélection : « ${type.pluralLabel} » dans tous les états, y compris terminés et annulés (${rows.length}).`;
 
   return {

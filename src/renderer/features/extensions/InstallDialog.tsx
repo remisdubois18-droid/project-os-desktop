@@ -13,6 +13,7 @@ import { useToast } from '../../components/toast';
 import { EMPTY_GRANT, GrantFields, TeamGrantNotice, toGrant, type GrantDraft } from './CodePanel';
 import { grantText } from '../../../core/extensions/permissions';
 import { ACTION_LABELS, ACTION_TONES, FILE_FILTERS, KIND_LABELS, MODE_LABELS, SEVERITY_BANNERS, SEVERITY_LABELS, signatureText } from './labels';
+import { plural } from '../../components/text';
 
 /** Constats qui signalent du code, un script ou du contenu actif (macros…) : NOUVEAU-R-9. */
 const CODE_FINDINGS = new Set(['executable', 'template_active_content']);
@@ -76,7 +77,7 @@ function Report({ inspection }: { inspection: ExtensionInspection }) {
                   )}
                   {c.pack && (
                     <div className="small muted">
-                      Clé <code>{c.pack.key}</code> · {c.pack.counts.workflows} workflow(s), {c.pack.counts.forms} formulaire(s), {c.pack.counts.templates} modèle(s) référencé(s)
+                      Clé <code>{c.pack.key}</code> · {plural(c.pack.counts.workflows, 'jeu d’étapes', 'jeux d’étapes')}, {c.pack.counts.forms} formulaire(s), {c.pack.counts.templates} modèle(s) référencé(s)
                     </div>
                   )}
                 </td>

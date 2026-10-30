@@ -102,11 +102,11 @@ describe('validation du bloc modules.risks', () => {
       def,
     );
     expect(r.issues.map((i) => i.message)).toEqual([
-      'Le type « Action » doit porter le trait « risk ».',
+      'Le type « Action » doit porter l’usage « Risque (module Risques : matrice et registre) ».',
       'Impact : le champ « Description » doit être de type enum (actuellement longtext).',
       'Criticité : le champ « Priorité » doit être de type number (actuellement enum).',
       'Traitement : champ « inconnu » inconnu dans le type « Action ».',
-      'Type d’objet inconnu : absent.',
+      'Type d’élément inconnu : absent.',
     ]);
     // Un bloc invalide est signalé par la configuration résolue.
     const broken = { ...def, modules: { risks: { types: [{ typeKey: 'absent', probabilityField: 'a', impactField: 'b' }], levels: [{ key: 'n', label: 'N', min: 0 }] } } };

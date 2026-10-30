@@ -61,7 +61,7 @@ describe('transition limitée à certains types (EC-11)', () => {
     expect((await app.call('items.availableTransitions', { id: decision.id })).map((o) => o.to)).toEqual(['abandonne']);
     await expect(app.call('items.transition', { id: decision.id, rev: decision.rev, to: 'termine' })).rejects.toMatchObject({
       code: 'TRANSITION_BLOCKED',
-      message: 'Le passage de « À faire » à « Terminé » n’est pas prévu pour ce type d’objet.',
+      message: 'Le passage de « À faire » à « Terminé » n’est pas prévu pour ce type d’élément.',
     });
     expect((await app.call('items.transition', { id: action.id, rev: action.rev, to: 'termine' })).state).toBe('termine');
     expect((await app.call('items.transition', { id: decision.id, rev: decision.rev, to: 'abandonne' })).state).toBe('abandonne');

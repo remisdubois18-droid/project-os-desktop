@@ -1160,7 +1160,7 @@ describe('revue du moment C (MC17-K-1, MC17-K-3)', () => {
     await expect(s.b.call('sync.resolveConflict', { id: t.id, choice: 'theirs' })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/Le workflow ne permet pas de revenir ici au statut du point/) });
     expect((await s.b.call('sync.conflicts')).map((c) => c.id)).toContain(t.id);
     // « Garder la mienne » : ce poste est déjà au statut, le point n'admet pas ce passage : message des faits (MC18-K-3).
-    await expect(s.b.call('sync.resolveConflict', { id: t.id, choice: 'mine' })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/Ce poste est déjà au statut « Abandonnée », mais le point n’admet pas ce passage depuis « Prise » : Le passage de « Prise » à « Abandonnée » n’est pas prévu par le workflow\./) });
+    await expect(s.b.call('sync.resolveConflict', { id: t.id, choice: 'mine' })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/Ce poste est déjà au statut « Abandonnée », mais le point n’admet pas ce passage depuis « Prise » : Le passage de « Prise » à « Abandonnée » n’est pas prévu par les étapes du type\./) });
     // Proposition remise en attente sur B (MC18-K-1) : même statut qu'au point.
     expect(s.b.requireSession().db.get<{ status: string }>('SELECT status FROM proposals WHERE id = ?', p.id)!.status).toBe('pending');
     expect(await s.b.call('sync.resolveConflict', { id: t.id, choice: 'acknowledge' })).toMatchObject({ state: 'resolved' });

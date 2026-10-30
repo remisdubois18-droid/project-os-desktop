@@ -142,7 +142,7 @@ describe('format project-os/element-pack', () => {
     const pack = buildElementPack(meta, contentFromMethod(source(), { workflows: ['suivi'], forms: [] }, []), checksumOf);
     const altered = structuredClone(pack);
     altered.content.workflows[0]!.workflow.label = 'Changé';
-    expect(() => parseElementPack(JSON.stringify(altered), checksumOf)).toThrow(/empreinte invalide/);
+    expect(() => parseElementPack(JSON.stringify(altered), checksumOf)).toThrow(/code de contrôle invalide/);
     expect(() => parseElementPack('{', checksumOf)).toThrow(/JSON invalide/);
     expect(() => parseElementPack(JSON.stringify({ format: 'project-os/method-pack' }), checksumOf)).toThrow(/pack de méthode/);
     expect(() => parseElementPack(JSON.stringify({ ...pack, formatVersion: 9 }), checksumOf)).toThrow(/plus récente/);
@@ -164,7 +164,7 @@ describe('format project-os/element-pack', () => {
     const cmp = compareContents(a, b);
     expect(cmp.added).toEqual(['formulaire « Tâche »']);
     expect(cmp.removed).toEqual(['référence au modèle « Compte rendu »']);
-    expect(cmp.changed).toEqual(['workflow « Suivi » : états ajoutés : Abandonné']);
+    expect(cmp.changed).toEqual(['étapes « Suivi » : états ajoutés : Abandonné']);
   });
 });
 
@@ -222,7 +222,7 @@ describe('insertion dans un brouillon (sans effacer ni imposer)', () => {
     // Un type qui a déjà un workflow n'est pas modifié.
     const again = insertWorkflow(r.definition!, workflowElement(source(), 'suivi'), { label: 'Encore', typeKey: 'action' });
     expect(again.definition).toBeNull();
-    expect(again.issues[0]!.message).toMatch(/n’est pas remplacé/);
+    expect(again.issues[0]!.message).toMatch(/ne sont pas remplacées/);
   });
 
   it('nouveau workflow sans type alors que ses conditions citent des champs : refusé, expliqué', () => {
@@ -432,7 +432,7 @@ describe('relance 1 : règles mineures (M2-G-4, M2-G-6, M2-G-7, M2-G-10)', () =>
   it('l’empreinte couvre toute l’enveloppe : nom, auteur ou clé modifiés sont détectés', () => {
     const pack = buildElementPack(meta, contentFromMethod(source(), { workflows: ['suivi'], forms: [] }, []), checksumOf);
     for (const change of [{ name: 'Autre nom' }, { author: 'Quelqu’un' }, { key: 'autre_cle' }, { createdAt: '2020-01-01T00:00:00.000Z' }]) {
-      expect(() => parseElementPack(JSON.stringify({ ...pack, ...change }), checksumOf)).toThrow(/empreinte invalide/);
+      expect(() => parseElementPack(JSON.stringify({ ...pack, ...change }), checksumOf)).toThrow(/code de contrôle invalide/);
     }
   });
 
@@ -609,9 +609,9 @@ describe('relance 2 : empreinte de l’enveloppe (R1-G-5)', () => {
       { createdAt: '2020-01-01T00:00:00.000Z' },
       { software: { name: 'Project OS', version: '9.9.9' } },
     ];
-    for (const change of changes) expect(() => parseElementPack(JSON.stringify({ ...pack, ...change }), checksumOf), JSON.stringify(change)).toThrow(/empreinte invalide/);
+    for (const change of changes) expect(() => parseElementPack(JSON.stringify({ ...pack, ...change }), checksumOf), JSON.stringify(change)).toThrow(/code de contrôle invalide/);
     const legacy = { ...pack, checksum: checksumOf(pack.content) };
-    expect(() => parseElementPack(JSON.stringify(legacy), checksumOf)).toThrow(/empreinte invalide/);
+    expect(() => parseElementPack(JSON.stringify(legacy), checksumOf)).toThrow(/code de contrôle invalide/);
   });
 });
 
@@ -875,7 +875,7 @@ describe('relance 4 : champs écartés, ordre des retraits, copies orphelines', 
     const el = { workflow: { key: 'w', label: 'W', initial: 'a', states, transitions: [{ from: ['a'], to: 'b', conditions: [{ op: 'filled' as const, field: 'x' }] }] }, fields: [{ key: 'x', label: 'X', type: 'number' as const }] };
     const def: MethodDefinition = { ...structuredClone(blankMethod), key: 'user.vide', views: [], phases: [], objectTypes: [], workflows: [{ key: 'w', label: 'W', initial: 'a', states, transitions: [{ from: '*', to: 'a' }] }] };
     const r = completeWorkflow(def, 'w', el, { states: [], transitions: [transitionId(el.workflow.transitions[0]!)] });
-    expect(r.notes).toContain('Aucun ajout fait : le workflow est inchangé.');
+    expect(r.notes).toContain('Aucun ajout fait : les étapes sont inchangées.');
   });
 });
 
