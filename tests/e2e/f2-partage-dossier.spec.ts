@@ -243,7 +243,11 @@ test('Paul enregistre un projet dans le dossier partagé, Marie l’ouvre depuis
 
     // Créer le projet : la fenêtre du nom (premier geste de Marie) ; Échap l'annule : rien n'est créé, focus au bouton d'origine.
     await openA.click();
-    const create = page.getByRole('button', { name: 'Créer le projet sur ce poste' });
+    const create = page.getByRole('button', { name: 'Reprendre', exact: true });
+    // Un fichier enregistré sans offre ne vous est pas adressé (F3) : le motif est requis, « Reprendre » attend qu'il soit écrit.
+    await expect(create).toBeDisabled();
+    await page.getByLabel(/Pourquoi reprenez-vous ce projet/).fill('Premier partage entre Paul et Marie');
+    await expect(create).toBeEnabled();
     await tabUntilFocused(page, create);
     await page.keyboard.press('Enter');
     const dialog = page.getByRole('dialog');
@@ -251,15 +255,15 @@ test('Paul enregistre un projet dans le dossier partagé, Marie l’ouvre depuis
     await expect(dialog).toContainText('« Marie »');
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
-    await expect.poll(() => activeLabel(marie.page)).toBe('Créer le projet sur ce poste');
+    await expect.poll(() => activeLabel(marie.page)).toBe('Reprendre');
     expect((await invoke(marie.page, 'projects.list', {})).length).toBe(0);
     expect((await invoke(marie.page, 'profile.nameStatus')).confirmed).toBe(false);
     // Puis elle garde son nom : le projet est créé, le résultat reçoit le focus, « Ouvrir le projet » est le contrôle suivant.
     await create.click();
     await dialog.getByRole('button', { name: 'Garder ce nom' }).click();
     await expect(dialog).toBeHidden();
-    const status = page.getByRole('status').filter({ hasText: 'est créé sur ce poste' });
-    await expect(status).toContainText('Le projet « Déménagement » est créé sur ce poste');
+    const status = page.getByRole('status').filter({ hasText: 'est repris sur ce poste' });
+    await expect(status).toContainText('Le projet « Déménagement » est repris sur ce poste');
     await expect.poll(() => activeId(marie.page)).toBe('sharing-create-result');
     await page.keyboard.press('Tab');
     expect(await activeLabel(marie.page)).toBe('Ouvrir le projet');
@@ -278,8 +282,8 @@ test('Paul enregistre un projet dans le dossier partagé, Marie l’ouvre depuis
     await expect(entries.nth(1)).toContainText('Déjà sur ce poste');
     await openA.click();
     await expect(page.getByText('Ce projet est déjà sur ce poste. Project OS ne le remplace pas.').first()).toBeVisible();
-    await expect(page.getByText('La mise à jour d’un projet déjà présent n’existe pas encore')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Créer le projet sur ce poste' })).toBeDisabled();
+    await expect(page.getByText('le fichier de retour de l’autre personne le met à jour')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Reprendre', exact: true })).toBeDisabled();
     await page.getByRole('button', { name: 'Retour à la liste' }).click();
 
     // Marie : nom confirmé, champ « Votre nom » de l'accueil en lecture seule ; un second espace ne consomme rien.
