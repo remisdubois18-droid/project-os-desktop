@@ -165,7 +165,7 @@ describe('A2 — équipe (R-ANCIEN) : constats', () => {
     expect((await t.b.call('items.list', { projectId: p.id })).map((i) => i.title).sort()).toEqual(['Plan', 'Une action']);
   });
 
-  it('(b) poste récepteur ancien : avec la version dans l’appel, opération non appliquée sans arrêt ; sans version, projet créé en 1.3.0 sans erreur', async () => {
+  it('(b) poste récepteur ancien : avec ou sans version dans l’appel, opération non appliquée sans arrêt (la version résolue est portée par l’opération, CORR-VERSION-PROJET)', async () => {
     const t = await team(true, false);
     expect(hasVersion(t.b, 'builtin.simple@1.6.0')).toBe(false);
     expect(hasVersion(t.point, 'builtin.simple@1.6.0')).toBe(true);
@@ -182,13 +182,13 @@ describe('A2 — équipe (R-ANCIEN) : constats', () => {
     expect(without.methodVersion).toBe('1.6.0');
     await t.a.call('sync.syncNow');
     const rb2 = await t.b.call('sync.syncNow');
-    constat('(b) poste ancien, projects.create sans methodVersion : résultat de B', rb2);
-    expect(rb2).toMatchObject({ ok: true, received: 1, receivedFailed: 0 });
-    expect(versionOf(t.b, 'Sans version')).toBe('1.3.0');
+    constat('(b) poste ancien, projects.create sans methodVersion (version résolue portée par l’opération) : résultat de B', rb2);
+    expect(rb2).toMatchObject({ ok: true, received: 0, receivedFailed: 1 });
+    expect(versionOf(t.b, 'Sans version')).toBeUndefined();
     expect(withVersion.methodVersion).toBe('1.6.0');
   });
 
-  it('(c) point plus ancien que le poste qui écrit : refus durable avec la version ; création en 1.3.0 au point sans version', async () => {
+  it('(c) point plus ancien que le poste qui écrit : refus durable avec ou sans version dans l’appel (la version résolue est portée par l’opération, CORR-VERSION-PROJET)', async () => {
     const t = await team(false, false);
     expect(hasVersion(t.point, 'builtin.simple@1.6.0')).toBe(false);
     expect(hasVersion(t.a, 'builtin.simple@1.6.0')).toBe(true);
@@ -201,9 +201,9 @@ describe('A2 — équipe (R-ANCIEN) : constats', () => {
     const silent = await t.a.call('projects.create', { name: 'Divergent', methodKey: 'builtin.simple' });
     expect(silent.methodVersion).toBe('1.6.0');
     const r2 = await t.a.call('sync.syncNow');
-    constat('(c) point ancien, projects.create sans methodVersion : résultat de A', r2);
-    expect(r2).toMatchObject({ ok: true, sent: 1, refused: 0 });
-    expect(versionOf(t.point, 'Divergent')).toBe('1.3.0');
+    constat('(c) point ancien, projects.create sans methodVersion (version résolue portée par l’opération) : résultat de A', r2);
+    expect(r2).toMatchObject({ ok: true, sent: 0, refused: 1 });
+    expect(versionOf(t.point, 'Divergent')).toBeUndefined();
   });
 
   it('(e) modèle d’exemple : créé et publié sur A, présent sur B ; B génère un document identique à celui de A pour le texte relu', async () => {

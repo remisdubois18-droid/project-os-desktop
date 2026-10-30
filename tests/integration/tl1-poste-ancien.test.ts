@@ -3,7 +3,7 @@
  * ANCIENNE : son code ne connaît pas la « Tableau libre » 1.2.0 (le graphe de modules de N est chargé avec une liste de
  * méthodes fournies sans elle) ; son cache des définitions est donc froid et `installBuiltins` ne l'ajoute pas. Postes A
  * et point : code courant. Même harnais que `tl1-deux-postes.test.ts`. Postes simulés dans un seul processus : jamais deux
- * PC. Le test CONSTATE (rien n'est corrigé dans le noyau) et prouve ce qui doit rester vrai : aucun lecteur d'espace ne
+ * PC. Le test (ii) était un CONSTAT de la Demande 18 ; CORR-VERSION-PROJET l’a inversé (refus net) et prouve ce qui doit rester vrai : aucun lecteur d'espace ne
  * tombe pour les AUTRES projets.
  */
 import type { Server } from 'node:http';
@@ -140,28 +140,25 @@ describe('poste ancien (code sans la 1.2.0), cache des définitions froid', () =
     expect(w.n.requireSession().db.all(`SELECT method FROM sync_ops WHERE state = 'refused'`)).toEqual([]);
   }, 300_000);
 
-  it('(ii) CONSTAT, Demande 18 : sans la ligne de la 1.2.0, le tableau est créé en 1.0.0 chez N (version non portée par l’opération) et ses cartes datées échouent ; les autres projets et tous les lecteurs de N fonctionnent', async () => {
+  it('(ii) Demande 18 levée (CORR-VERSION-PROJET) : sans la ligne de la 1.2.0, l’opération porte la version et N refuse le tableau en entier ; les autres projets et tous les lecteurs de N fonctionnent', async () => {
     const w = await world(true);
-    const { autre, tab } = await seed(w);
-    // L'opération rejouée ne porte pas de version (la ligne exacte : `projects.ts:265`, `params.methodVersion ?? latestPublished`).
+    const { tab } = await seed(w);
+    // L'opération rejouée porte la version résolue par A (avant le correctif : `{ name, methodKey }` seulement).
     const op = w.a.requireSession().db.get<{ params: string }>(`SELECT params FROM sync_ops WHERE method = 'projects.create' AND params LIKE '%Tableau récent%'`)!;
-    expect(JSON.parse(op.params)).toEqual({ name: 'Tableau récent', methodKey: 'builtin.board' });
+    expect(JSON.parse(op.params)).toEqual({ name: 'Tableau récent', methodKey: 'builtin.board', methodVersion: '1.2.0' });
     // A : inchangé.
     expect((await w.a.call('projects.get', { id: tab.id })).project.methodVersion).toBe('1.2.0');
-    // N : le projet NE disparaît PAS de la liste et AUCUN lecteur ne tombe, pour le tableau comme pour les autres projets.
+    // N : AUCUN lecteur ne tombe ; le tableau n'existe pas chez N (ni en 1.0.0, ni autrement) ; les autres projets sont intacts.
     const onN = await readAll(w.n);
     expect(onN['Autre projet']).toEqual({ version: '1.6.0', titles: ['Action ordinaire'] });
-    expect(Object.keys(onN).sort()).toEqual(['Autre projet', 'Tableau récent']);
-    // CONSTAT : version divergente (1.0.0 chez N, 1.2.0 chez A) ; la carte datée n'arrive pas (champs inconnus de la 1.0.0), la simple oui.
-    expect(onN['Tableau récent']!.version).toBe('1.0.0');
-    expect(onN['Tableau récent']!.titles).toEqual(['Carte simple']);
+    expect(Object.keys(onN)).toEqual(['Autre projet']);
+    // Refus net : la création est reçue non appliquée avec une phrase simple ; les cartes du tableau n'arrivent pas.
     const failedN = w.n.requireSession().db.all<{ method: string; error: string }>(`SELECT method, error FROM sync_received WHERE outcome = 'failed'`);
-    expect(failedN.map((f) => f.method)).toEqual(['items.create']);
-    expect(failedN[0]!.error).toContain('VALIDATION');
-    // La file de N n'est pas arrêtée : les opérations suivantes de A arrivent (carte simple, autre projet) ; rien n'est refusé en entier côté A.
+    expect(failedN.map((f) => f.method)).toEqual(['projects.create']);
+    expect(JSON.parse(failedN[0]!.error)).toEqual({ code: 'NOT_FOUND', message: 'Ce poste doit être mis à jour pour créer ce projet.' });
+    // La file de N n'est pas arrêtée : les opérations suivantes de A arrivent (autre projet) ; rien n'est refusé en entier côté A.
     expect(w.a.requireSession().db.all(`SELECT method FROM sync_received WHERE outcome = 'failed'`)).toEqual([]);
-    void autre;
-    // N ne peut pas saisir de date sur ce tableau (il le voit en 1.0.0) : refus clair, rien d'écrit.
-    await expect(w.n.call('items.create', { projectId: tab.id, typeKey: 'carte', title: 'Depuis N', fields: { echeance: '2026-12-01' } })).rejects.toMatchObject({ code: 'VALIDATION' });
+    // N ne connaît pas ce tableau : aucune saisie de date possible chez lui.
+    await expect(w.n.call('items.create', { projectId: tab.id, typeKey: 'carte', title: 'Depuis N', fields: { echeance: '2026-12-01' } })).rejects.toBeDefined();
   }, 300_000);
 });
