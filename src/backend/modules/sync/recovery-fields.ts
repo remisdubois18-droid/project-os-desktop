@@ -380,6 +380,8 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   'projectfile.build': station('n’écrit qu’un fichier hors de l’espace, sur ce poste, et refuse un espace d’équipe : aucune écriture répliquée'),
   // F2 : la liste ne lit que des en-têtes de ce poste ; le dépôt n'écrit qu'un fichier dans le dossier partagé et un événement propre au poste.
   'projectfile.relays': station('lecture seule de la table du poste des relais de projets : aucune écriture'),
+  'projectfile.givePreview': station('lecture seule : fabrique le fichier en mémoire sans rien écrire'),
+  'projectfile.give': station('n’écrit qu’un fichier dans le dossier partagé de ce poste, une ligne de la table du poste des relais et un événement propre au poste ; refuse un espace d’équipe : aucune écriture répliquée'),
   'projectfile.list': station('lecture seule des en-têtes du dossier partagé de ce poste : aucune écriture'),
   'projectfile.deposit': station('n’écrit qu’un fichier dans le dossier partagé de ce poste et un événement propre au poste ; refuse un espace d’équipe : aucune écriture répliquée'),
   /* ------------------------------------------------------------ Communications (COM-1b ; copie : lecture, aucune entrée) */

@@ -80,6 +80,8 @@ const MODULE_KIND_LABELS: Record<string, string> = {
   recording_share_gap: 'Écart avec le point',
   project_file: 'Fichier du projet',
   project_file_out: 'Fichier du projet déposé',
+  project_relay_out: 'Don ou prêt de projet',
+  project_relay: 'Reprise de projet',
   profile: 'Nom de session',
   element_pack: 'Pack d’éléments',
   board: 'Tableau',
