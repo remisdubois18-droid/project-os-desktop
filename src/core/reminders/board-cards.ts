@@ -6,6 +6,7 @@
  * donc jamais comptée deux fois. Le retard est la règle unique de `cardDatePassedIds` (TL1) ; l'échéance proche s'y ajoute.
  * Aucune horloge : « aujourd'hui » est un paramètre.
  */
+import { BOARD_LEAD_DAYS, type BoardLeadDays } from '../contracts/api/shell';
 import type { Item } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { cardHasDoneBox } from '../domain/board-done';
@@ -14,9 +15,8 @@ import { dayNumber, isIsoDate } from '../domain/dates';
 import { findType, roleDate } from '../domain/method-model';
 import type { ReminderLine } from './compute';
 
-/** Avances proposées pour « Me prévenir » (liste fermée : aucune valeur hostile ne passe). */
-export const BOARD_LEAD_DAYS = [0, 1, 3, 7] as const;
-export type BoardLeadDays = (typeof BOARD_LEAD_DAYS)[number];
+/** Avances proposées pour « Me prévenir » : la liste fermée du contrat `shell.*`. */
+export { BOARD_LEAD_DAYS, type BoardLeadDays };
 /** Même horizon que les échéances proches du projet (`SOON_DAYS`). */
 export const DEFAULT_BOARD_LEAD: BoardLeadDays = 3;
 

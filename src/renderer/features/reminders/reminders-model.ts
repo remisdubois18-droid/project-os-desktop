@@ -76,6 +76,8 @@ export interface Skipped {
   phases: number;
   /** La liste des projets elle-même n'est pas lue. */
   list?: boolean;
+  /** Projets dont la marque « Terminé » des cartes n'est pas lue (TL1B) : leurs cartes ne sont pas rappelées. Absent : aucun. */
+  doneUnread?: number;
 }
 
 export const NO_SKIPPED: Skipped = { projects: 0, failed: 0, phases: 0 };
