@@ -14,7 +14,7 @@ function strings(): string[] {
   const out: string[] = [];
   for (const v of Object.values(messages)) {
     if (typeof v === 'string') out.push(v);
-    else if (typeof v === 'function') for (const n of NAMES) out.push(String((v as (a: string) => unknown)(n)));
+    else if (typeof v === 'function') for (const n of NAMES) out.push(String((v as (...a: string[]) => unknown)(n, n)));
     else if (v && typeof v === 'object') out.push(...Object.values(v as Record<string, string>));
   }
   return out;

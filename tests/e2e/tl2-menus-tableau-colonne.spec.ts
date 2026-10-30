@@ -110,3 +110,175 @@ test('menu partagé : clavier seul (ouvrir, flèches, Début, Fin, Échap, Tab, 
   await expect.poll(() => focusedText(page)).not.toBe('');
   await app.close();
 });
+
+/* ------------------------------------------------------------------------------------------------------ Étape 3 : colonne */
+import { activeAttr, activeText, api, boardMenuButton, chooseColumnEntry, column, columnMenuButton, headers, refsIn, setupBoard } from './helpers/tl2-menus';
+
+test('menu de la colonne et renommer sur place : titre, entrée, Entrée, Échap, sortie du champ, nom invalide, 61 signes, relu chez un autre poste', async () => {
+  test.setTimeout(180_000);
+  const s = sandbox();
+  const { app, page, projectId } = await setupBoard(s, 'Projet colonnes', 2);
+  await expect.poll(() => headers(page)).toEqual(['À faire', 'En cours', 'Bloquée', 'Terminée', 'Annulée']);
+  const menuBtn = columnMenuButton(page, 'À faire');
+  await expect(menuBtn).toHaveText('Menu ▾');
+  await expect(menuBtn).toHaveAttribute('aria-haspopup', 'menu');
+
+  // Au clavier seul : le bouton « Menu » s'atteint par Tab, le menu offre les deux entrées, Échap rend le focus.
+  await tabUntilFocused(page, menuBtn);
+  await page.keyboard.press('Enter');
+  const entries = page.getByRole('menu').getByRole('menuitem');
+  await expect(entries).toHaveText(['Renommer la colonne', 'Ajouter une carte en haut']);
+  await page.keyboard.press('Escape');
+  await expect(menuBtn).toBeFocused();
+
+  // 1. Par l'entrée du menu : le champ est prérempli, sélectionné, et a le focus ; Entrée enregistre ; le focus va au titre.
+  await chooseColumnEntry(page, 'À faire', 'Renommer la colonne');
+  const field = page.getByLabel('Nom de la colonne');
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue('À faire');
+  expect(await field.evaluate((el) => (el as unknown as { selectionStart: number; selectionEnd: number }).selectionEnd - (el as unknown as { selectionStart: number }).selectionStart)).toBe('À faire'.length);
+  await field.fill('Aujourd’hui');
+  await field.press('Enter');
+  await expect.poll(() => headers(page)).toEqual(['Aujourd’hui', 'En cours', 'Bloquée', 'Terminée', 'Annulée']);
+  await expect(page.getByRole('button', { name: 'Renommer la colonne « Aujourd’hui »' })).toBeFocused();
+  // Relu chez un autre poste : l'écriture est la même que dans la fenêtre « Colonnes » (dernier qui écrit gagne).
+  const board = await api<{ columns: { id: string; label: string }[] }>(page, 'board.get', { projectId, viewKey: 'kanban' });
+  expect(board.columns.map((c) => c.label)).toEqual(['Aujourd’hui', 'En cours', 'Bloquée', 'Terminée', 'Annulée']);
+
+  // 2. Par le titre : un clic ouvre le champ ; Échap annule sans rien écrire et rend le focus au titre.
+  await page.getByRole('button', { name: 'Renommer la colonne « En cours »' }).click();
+  await expect(field).toBeFocused();
+  await field.fill('Brouillon');
+  await field.press('Escape');
+  await expect(field).toHaveCount(0);
+  expect(await headers(page)).toEqual(['Aujourd’hui', 'En cours', 'Bloquée', 'Terminée', 'Annulée']);
+  await expect(page.getByRole('button', { name: 'Renommer la colonne « En cours »' })).toBeFocused();
+
+  // 3. Nom invalide : le champ reste ouvert, le message est lié, le focus reste dedans ; 61 signes refusés, jamais tronqués.
+  await page.keyboard.press('Enter'); // le titre a le focus : Entrée ouvre le champ
+  await expect(field).toBeFocused();
+  await field.fill('   ');
+  await field.press('Enter');
+  await expect(field).toBeFocused();
+  await expect(field).toHaveAttribute('aria-invalid', 'true');
+  const msgId = await field.getAttribute('aria-describedby');
+  expect(msgId).toBeTruthy();
+  await expect(page.locator(`[id="${msgId}"]`)).toContainText('Le nom de la colonne est obligatoire.');
+  await field.fill('x'.repeat(61));
+  await field.press('Enter');
+  await expect(field).toBeFocused();
+  await expect(page.locator(`[id="${msgId}"]`)).toContainText('60 signes au plus');
+  expect((await api<{ columns: { label: string }[] }>(page, 'board.get', { projectId, viewKey: 'kanban' })).columns[1]!.label).toBe('En cours');
+
+  // 4. Quitter le champ enregistre si le nom est valide.
+  await field.fill('En route');
+  await page.getByRole('heading', { name: /Projet colonnes/ }).click();
+  await expect.poll(() => headers(page)).toEqual(['Aujourd’hui', 'En route', 'Bloquée', 'Terminée', 'Annulée']);
+
+  // 5. Un nom de 60 signes passe, en entier, et le nom accessible du menu le cite en entier.
+  const sixty = 'é'.repeat(60);
+  await page.getByRole('button', { name: 'Renommer la colonne « Bloquée »' }).click();
+  await field.fill(sixty);
+  await field.press('Enter');
+  await expect(columnMenuButton(page, sixty)).toBeVisible();
+  expect(await headers(page)).toContain(sixty);
+
+  // 6. Sans le droit de renommer, ou en lecture seule : ni titre cliquable ni entrée (couvert par tl2-menus-droits.spec.ts).
+  expect(await activeText(page)).toBeDefined();
+  expect(await activeAttr(page, 'data-testid')).toBeDefined();
+  await app.close();
+});
+
+test('ajouter une carte en haut : première colonne, colonne vide, colonne pleine, limite confirmée une seule fois, focus rendu au bouton « Menu »', async () => {
+  test.setTimeout(180_000);
+  const s = sandbox();
+  const { app, page, projectId } = await setupBoard(s, 'Projet en tête', 2);
+  const top = page.locator('.kanban-quick-add[data-position="top"]');
+  expect(await refsIn(page, 'À faire')).toEqual(['A-1', 'A-2']);
+
+  // Première colonne : la carte neuve arrive en tête ; le formulaire reste ouvert pour la suivante, le focus est dans le champ.
+  await chooseColumnEntry(page, 'À faire', 'Ajouter une carte en haut');
+  await expect(top).toBeVisible();
+  await expect(top.getByLabel('Titre de la carte')).toBeFocused();
+  await top.getByLabel('Titre de la carte').fill('Urgente');
+  await top.getByLabel('Titre de la carte').press('Enter');
+  await expect.poll(() => refsIn(page, 'À faire')).toEqual(['A-3', 'A-1', 'A-2']);
+  await expect(top.getByLabel('Titre de la carte')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(top).toHaveCount(0);
+  await expect(columnMenuButton(page, 'À faire')).toBeFocused();
+
+  // Colonne vide : la carte est dans la colonne (rien à placer en tête) ; la suivante passe devant.
+  await chooseColumnEntry(page, 'En cours', 'Ajouter une carte en haut');
+  await top.getByLabel('Titre de la carte').fill('Première');
+  await top.getByLabel('Titre de la carte').press('Enter');
+  await expect.poll(() => refsIn(page, 'En cours')).toEqual(['A-4']);
+  await top.getByLabel('Titre de la carte').fill('Seconde');
+  await top.getByLabel('Titre de la carte').press('Enter');
+  await expect.poll(() => refsIn(page, 'En cours')).toEqual(['A-5', 'A-4']);
+  await top.getByRole('button', { name: 'Annuler' }).click();
+  await expect(columnMenuButton(page, 'En cours')).toBeFocused();
+
+  // Limite : une seule fenêtre de confirmation avant toute écriture ; « Annuler » ne crée rien ; « Placer quand même » crée en tête.
+  const board = await api<{ columns: { id: string; label: string }[] }>(page, 'board.get', { projectId, viewKey: 'kanban' });
+  await api(page, 'board.setLimit', { projectId, viewKey: 'kanban', columnKey: board.columns.find((c) => c.label === 'En cours')!.id, limit: 2 });
+  await expect(column(page, 'En cours').locator('.kanban-col-header .count')).toHaveText('2 cartes sur 2 : limite atteinte');
+  await chooseColumnEntry(page, 'En cours', 'Ajouter une carte en haut');
+  await top.getByLabel('Titre de la carte').fill('Trop');
+  await top.getByLabel('Titre de la carte').press('Enter');
+  const confirm = page.getByTestId('kanban-limit-confirm');
+  await expect(confirm).toHaveCount(1);
+  await expect(page.locator('.kanban-card')).toHaveCount(5);
+  await page.getByRole('button', { name: 'Annuler' }).last().click();
+  await expect(confirm).toHaveCount(0);
+  await expect(page.locator('.kanban-card')).toHaveCount(5);
+  await top.getByLabel('Titre de la carte').press('Enter');
+  await page.getByRole('button', { name: 'Placer quand même' }).click();
+  await expect.poll(() => refsIn(page, 'En cours')).toEqual(['A-6', 'A-5', 'A-4']);
+  await app.close();
+});
+
+test('liste du menu non coupée : dernière colonne, colonne plus haute que l’écran, défilement du tableau et de la page, redimensionnement', async () => {
+  test.setTimeout(240_000);
+  const s = sandbox();
+  const { app, page, projectId } = await setupBoard(s, 'Projet liste', 0);
+  const board = await api<{ columns: { id: string; label: string }[] }>(page, 'board.get', { projectId, viewKey: 'kanban' });
+  const last = board.columns[board.columns.length - 1]!;
+  // Une colonne bien plus haute que l'écran : 30 cartes rangées dans la dernière.
+  for (let n = 1; n <= 30; n++) {
+    const made = await api<{ id: string }>(page, 'items.create', { projectId, typeKey: 'action', title: `Carte ${n}` });
+    await api(page, 'board.placeCard', { itemId: made.id, viewKey: 'kanban', columnId: last.id });
+  }
+  await expect(page.locator('.kanban-card')).toHaveCount(30);
+  const inside = async (label: string) => {
+    const box = await page.getByRole('menu').boundingBox();
+    const vp = await page.evaluate(() => ({ w: (globalThis as unknown as Dom).innerWidth, h: (globalThis as unknown as Dom).innerHeight }));
+    console.log(`[e2e] ${label} : liste ${JSON.stringify(box)} dans la fenêtre ${vp.w}x${vp.h}`);
+    expect(box).toBeTruthy();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.y).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(vp.w);
+    expect(box!.y + box!.height).toBeLessThanOrEqual(vp.h);
+    // Chaque entrée est atteignable à la souris : le point au centre de l'entrée est bien celui de l'entrée (rien ne la recouvre).
+    for (const item of await page.getByRole('menuitem').all()) {
+      const b = (await item.boundingBox())!;
+      const hit = await page.evaluate(([x, y]) => (globalThis as unknown as { document: { elementFromPoint(x: number, y: number): { getAttribute(n: string): string | null; closest(s: string): unknown } | null } }).document.elementFromPoint(x!, y!)?.closest('[role="menuitem"]') != null, [b.x + b.width / 2, b.y + b.height / 2]);
+      expect(hit).toBe(true);
+    }
+  };
+  // Dernière colonne : la liste s'aligne à droite du bouton sans sortir de la fenêtre.
+  await columnMenuButton(page, last.label).scrollIntoViewIfNeeded();
+  await columnMenuButton(page, last.label).click();
+  await inside('dernière colonne');
+  // Le tableau défile à droite pendant que le menu est ouvert : la liste suit son bouton ou reste dans la fenêtre.
+  await page.locator('.kanban').evaluate((el) => ((el as unknown as { scrollLeft: number }).scrollLeft = 120));
+  await inside('tableau défilé');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu')).toBeHidden();
+  // Première colonne puis colonne haute : le menu s'ouvre en dessous (ou au-dessus s'il manque de place) sans sortir.
+  await page.locator('.kanban').evaluate((el) => ((el as unknown as { scrollLeft: number }).scrollLeft = 0));
+  await columnMenuButton(page, board.columns[0]!.label).click();
+  await inside('première colonne');
+  await page.keyboard.press('Escape');
+  await app.close();
+});

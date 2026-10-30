@@ -61,6 +61,9 @@ export function MenuButton({ label, ariaLabel, entries, testId, size, floating =
     const t = trigger.current;
     if (!l || !t) return;
     const r = t.getBoundingClientRect();
+    // Mesure à vide : la largeur naturelle de la liste ne dépend pas de la place laissée à droite par la position précédente.
+    l.style.left = '0px';
+    l.style.top = '0px';
     l.style.maxHeight = `${Math.max(120, window.innerHeight - 2 * MARGIN)}px`;
     l.style.overflowY = 'auto';
     const w = l.offsetWidth;

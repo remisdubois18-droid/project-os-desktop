@@ -20,13 +20,15 @@ import type { ProjectContext } from '../../types';
 import { isCopy } from '../copy-text';
 import { useModuleColumnValues } from './module-columns';
 import { announceEdge, announcePosition, KEYBOARD_HINT } from './kanban-messages';
-import { insertionIndex, verticalScrollStep, type KeyDirection } from './kanban-order';
+import { insertionIndex, rankForIndex, verticalScrollStep, type KeyDirection } from './kanban-order';
 import { RANK_OVERFLOW_MESSAGE } from '../../../../core/domain/rank';
 import './kanban-board.css';
 import './kanban-columns.css';
 import { KanbanAddColumn } from './KanbanAddColumn';
 import { KanbanCard } from './KanbanCard';
 import { KanbanColumnHeader } from './KanbanColumnHeader';
+import { KanbanColumnMenu } from './KanbanColumnMenu';
+import { KanbanColumnTitle } from './KanbanColumnTitle';
 import { KanbanFilterBar } from './KanbanFilterBar';
 import { KanbanLabelsDialog } from './KanbanLabelsDialog';
 import { KanbanLimitConfirm, KanbanLimitDialog } from './KanbanLimitDialog';
@@ -45,6 +47,8 @@ import { limitSentenceFor, useLimitGuard } from './use-limit-guard';
 import { buildColumns, stepColumnNames, useBoardState, type ViewColumn } from './use-board-state';
 import { cardDatePassedIds } from '../../../../core/domain/card-dates';
 import { DATE_PASSED_FILTER_NOTE } from './kanban-dates-messages';
+import { columnMenuEntries } from '../../../../core/domain/board-menu';
+import { useBoardMenus, useMenuRights } from './use-board-menus';
 
 /** Colonne du tableau avec les cartes terminées du tableau (elles ne comptent pas dans la limite, D3). */
 type DoneColumn = ViewColumn & { done: ReadonlySet<string> };
@@ -60,6 +64,8 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const workflow = info.workflow;
   const board = useBoardState(ctx, view.key, info.mode, readOnly);
   const labels = useLabelsState(ctx, readOnly);
+  // Menus (TL2) : droits lus sans trace, renommage et ajout en tête ouverts, focus rendu ; remis à zéro avec le tableau.
+  const menuRights = useMenuRights(ctx.project.id, readOnly || board.fallback || info.mode === 'mixed');
   const cardCounts = useCardCounts(ctx);
   // Case « Terminé » (D3) : un simple repère du tableau, que rien du projet ne lit (D-66).
   const done = useDoneState({ projectId: ctx.project.id, readOnly, copy });
@@ -105,6 +111,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     setPanelOpen(false);
     setLimitFor(null);
     setLabelsFor(null);
+    menus.reset();
   }, [view.key]);
   const removedKey = removedLabelIds.join(',');
   useEffect(() => {
@@ -114,6 +121,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   }, [removedKey]);
   const boardRef = useRef<HTMLDivElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
+  const menus = useBoardMenus(view.key, board.board?.columns.map((c) => c.id) ?? [], wrapRef);
   const pendingFocus = useRef<{ id: string; until: number } | null>(null);
   // Une touche est ignorée tant que l'écriture de la précédente n'est pas revenue dans la liste (sinon elle partirait de l'ancien ordre).
   const keyLock = useRef<{ items: Item[]; until: number } | null>(null);
@@ -407,6 +415,28 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
           const lineAt = drop && drop.state === col.key && dragging ? drop.index : null;
           const others = col.shown.filter((c) => c.id !== dragging);
           let seen = 0;
+          // Entrées du menu de la colonne (modèle pur) : ajouter en tête exige de créer puis de placer, droits lus sans trace.
+          const menuKeys = columnMenuEntries({
+            provisional: col.provisional === true,
+            locked: moveLocked,
+            canRename: menuRights.rename,
+            canAddTop: menuRights.create && (index === 0 ? menuRights.reorder : menuRights.place),
+          });
+          // Propriétés communes de l'ajout en bas et de l'ajout en tête : mêmes règles (type, champ obligatoire, limite, refus dits).
+          const quickAddShared = {
+            ctx,
+            view,
+            state: col.key,
+            stateLabel: col.label,
+            ...(!board.fallback && !col.provisional ? { place: { columnId: col.key, first: col.key === columns[0]!.key } } : {}),
+            ...(col.limit !== undefined && addWouldExceed(countedIn(col), col.limit, false)
+              ? { confirmBefore: (title: string) => guard.ask(limitSentenceFor(col, { ref: `la carte « ${title} »` })!) }
+              : {}),
+            onCreated: (created: Item, placed: boolean) => {
+              const hiddenNote = filtering && !matchesFilter(created, filter, filterEnv) ? addedButHidden(created.ref) : null;
+              say(hiddenNote, placed ? limitNote(col, created.id) : null);
+            },
+          };
           return (
             <section
               key={col.key}
@@ -433,7 +463,14 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
                 limit={col.limit ?? null}
                 provisional={col.provisional === true && board.canLimit}
                 {...(board.canLimit && !col.provisional ? { onLimit: () => setLimitFor(col.key) } : {})}
+                {...(menuKeys.includes('rename')
+                  ? { title: <KanbanColumnTitle projectId={ctx.project.id} columnId={col.key} label={col.label} editing={menus.renaming === col.key} canRename onStart={() => menus.startRename(col.key)} onDone={() => menus.endRename(col.key)} /> }
+                  : {})}
+                {...(menuKeys.length > 0
+                  ? { menu: <KanbanColumnMenu label={col.label} keys={menuKeys} onSelect={(key) => (key === 'rename' ? menus.startRename(col.key) : menus.openTop(col.key))} /> }
+                  : {})}
               />
+              {menus.topFor === col.key && <KanbanQuickAdd {...quickAddShared} at="top" open onClose={() => menus.closeTop(col.key)} rankAtTop={() => rankForIndex(col.cards, 0)} readOnly={moveLocked} />}
               <ul className="kanban-cards">
                 {col.shown.map((i) => {
                   // Trait d'insertion : porté par la carte voisine (avant elle, ou après la dernière), sans rien ajouter à la mise en page.
@@ -474,21 +511,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
                   );
                 })}
               </ul>
-              <KanbanQuickAdd
-                ctx={ctx}
-                view={view}
-                state={col.key}
-                stateLabel={col.label}
-                {...(!board.fallback && !col.provisional ? { place: { columnId: col.key, first: col.key === columns[0]!.key } } : {})}
-                readOnly={readOnly || (board.fallback && index > 0)}
-                {...(col.limit !== undefined && addWouldExceed(countedIn(col), col.limit, false)
-                  ? { confirmBefore: (title: string) => guard.ask(limitSentenceFor(col, { ref: `la carte « ${title} »` })!) }
-                  : {})}
-                onCreated={(created, placed) => {
-                  const hiddenNote = filtering && !matchesFilter(created, filter, filterEnv) ? addedButHidden(created.ref) : null;
-                  say(hiddenNote, placed ? limitNote(col, created.id) : null);
-                }}
-              />
+              <KanbanQuickAdd {...quickAddShared} readOnly={readOnly || (board.fallback && index > 0)} />
             </section>
           );
         })}
