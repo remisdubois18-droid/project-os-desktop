@@ -121,6 +121,8 @@ Sur le tableau d'un projet, une personne seule doit pouvoir, **sans quitter le t
 
 2026-10-30 — **Étape 1 (R1a)** : `Menu.tsx` corrigé (aria-controls, Début, Fin, Tab, focus rendu au bouton avant tout choix, entrée désactivée avec raison, séparateur, liste flottante en position fixe recalculée au défilement et au redimensionnement). `tl2-menu-ecrans.test.ts` constaté rouge (5 sur 6) puis vert ; `tl2-menus-tableau-colonne.spec.ts` constaté rouge sur l'ancien `Menu.tsx` (`aria-controls` absent) puis vert ; `ux-gains-rapides` (vitest et e2e) passe sans modification. Le mode flottant n'est visible nulle part avant l'étape 3 : sa preuve à 1024 × 700 est donnée à l'étape 3.
 
+2026-10-30 — **Étape 2** : `board-menu.ts` (modèle pur : clés d'entrées d'après droits, état du projet, colonne, lecture seule ; aucune entrée « bientôt ») et `kanban-menu-messages.ts` ; `tl2-menu-domaine.test.ts` et `tl2-textes.test.ts` constatés rouges (module absent) puis verts (m1-mots-ecrans vert avec le fichier neuf). Les phrases s'ajoutent à ce fichier au fil des étapes.
+
 ## Demandes au coordinateur
 
 Préparées avant le lancement par le rédacteur ; la session de construction ajoute les siennes sous le numéro suivant. **Les points P1 à P5 sont les seules questions au propriétaire.**
