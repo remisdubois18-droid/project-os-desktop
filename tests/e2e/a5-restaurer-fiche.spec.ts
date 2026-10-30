@@ -163,8 +163,9 @@ test('équipe : un Observateur n’a pas le bouton et aucun refus n’est inscri
   await dialog.getByRole('button', { name: 'Restaurer A-1' }).click();
   await expect(page.getByText('A-1 « Action supprimée » est revenu dans le projet « Alpha ».')).toBeVisible();
 
+  // Le Journal se lit sous le compte titulaire (un Contributeur de projet ne lit pas l'historique de l'espace).
+  await api(page, 'access.selectAccount', { accountId: owner.currentAccount.id });
   const events = await api<{ seq: number; entityKind: string; entityId: string }[]>(page, 'history.list', { limit: 1000 });
   expect(events.filter((e) => e.seq > fromSeq && e.entityKind === 'access_denial').map((e) => e.entityId)).toEqual([]);
-  await api(page, 'access.selectAccount', { accountId: owner.currentAccount.id });
   await app.close();
 });
