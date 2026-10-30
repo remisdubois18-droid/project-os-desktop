@@ -17,6 +17,9 @@ export const LABELS_LIMITED = 'Les étiquettes de ce projet ne vous sont pas mon
 
 /* ------------------------------------------------------------------------------------------------ Fenêtre */
 export const labelsDialogTitle = (ref: string): string => `${ref} — Étiquettes`;
+/** Fenêtre ouverte depuis le menu du tableau, sans carte (TL2) : on gère les étiquettes, on n'en pose pas. */
+export const LABELS_PROJECT_TITLE = 'Étiquettes du projet';
+export const LABELS_PICK_FROM_CARD = 'Pour poser une étiquette, ouvrez les étiquettes depuis une carte.';
 export const LABELS_LIST_TITLE = 'Étiquettes du projet';
 export const LABELS_NONE = 'Ce projet n’a pas encore d’étiquette. Créez-en une ci-dessous.';
 export const LABELS_CLOSE = 'Fermer';

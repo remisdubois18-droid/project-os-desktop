@@ -73,6 +73,8 @@ export interface HistoryListParams {
    * filtre des droits (`filterResult`) le traite donc comme un événement de ce projet-là.
    */
   includeIncomingLinks?: boolean | undefined;
+  /** Genres d'événement à garder (TL2) : filtrés dans la requête, avant la borne ; absent : tous. Valeurs déjà validées par le contrat. */
+  kinds?: readonly string[] | undefined;
 }
 
 export class HistoryService {
@@ -80,12 +82,16 @@ export class HistoryService {
 
   list(params: HistoryListParams = {}): HistoryEvent[] {
     const incoming = params.includeIncomingLinks === true && params.projectId !== undefined;
+    // `kinds` s'applique à l'ensemble de la clause du projet (ET, clause entière entre parenthèses), avant `LIMIT` ; les genres sont
+    // des valeurs liées, jamais du texte assemblé.
+    const kinds = params.kinds ?? [];
+    const kindClause = kinds.length > 0 ? `AND entity_kind IN (${kinds.map(() => '?').join(', ')})` : '';
     return this.s.db
       .all<EventRow>(
         `SELECT * FROM events
          WHERE (? IS NULL OR project_id = ?
                 OR (? = 1 AND entity_kind = 'link' AND project_id <> ? AND json_extract(data, '$.toProjectId') = ?))
-           AND (? IS NULL OR entity_id = ?) AND (? IS NULL OR seq < ?)
+           AND (? IS NULL OR entity_id = ?) AND (? IS NULL OR seq < ?) ${kindClause}
          ORDER BY seq DESC LIMIT ?`,
         params.projectId ?? null,
         params.projectId ?? null,
@@ -96,6 +102,7 @@ export class HistoryService {
         params.entityId ?? null,
         params.beforeSeq ?? null,
         params.beforeSeq ?? null,
+        ...kinds,
         params.limit ?? 200,
       )
       .map((r) => this.withEnd(toEvent(r)));

@@ -10,6 +10,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { launch, sandbox, shot, type Sandbox } from './app';
 import { applyHostedDisplay, dragCardToColumn, dragCardToPosition, START_COLUMN } from './helpers/kanban';
+import { boardMenuEntries, openColumnsPanel } from './helpers/tl2-menus';
 
 /** Appelle l'API du noyau comme l'écran (pont du processus de rendu). */
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
@@ -59,7 +60,7 @@ async function reopen(app: ElectronApplication, s: Sandbox, projectName: string)
 const cards = (page: Page, state: string) => page.locator(`.kanban-col[aria-label="Colonne ${START_COLUMN[state] ?? state}"] .kanban-card .ref`).allTextContents();
 const panel = (page: Page) => page.getByRole('dialog', { name: 'Colonnes du tableau' });
 const openPanel = async (page: Page) => {
-  await page.getByTestId('kanban-columns-open').click();
+  await openColumnsPanel(page); // TL2 : la porte est l'entrée « Colonnes… » du menu du tableau
   await expect(panel(page)).toBeVisible();
 };
 const closePanel = async (page: Page) => {
@@ -117,11 +118,12 @@ test('projet à étapes : colonnes de départ libres — ligne du tableau, renom
 test('projet clôturé : le tableau reste lisible, aucune commande de réglage', async () => {
   const s = sandbox();
   const { app, page, projectId } = await setup(s, 'Projet clos', 2);
-  await expect(page.getByTestId('kanban-columns-open')).toBeVisible();
+  expect(await boardMenuEntries(page)).toContain('Colonnes…');
   const detail = await api<{ project: { rev: number } }>(page, 'projects.get', { id: projectId });
   await api(page, 'projects.close', { id: projectId, rev: detail.project.rev, kind: 'approved', comment: 'Projet terminé, bilan établi.' });
   // L'écran suit le changement de statut : lecture seule, la ligne du tableau reste, les réglages disparaissent.
   await expect(page.getByTestId('kanban-columns-open')).toHaveCount(0);
+  expect(await boardMenuEntries(page)).not.toContain('Colonnes…'); // projet clos : l'entrée est absente (le menu garde l'historique)
   await expect(page.locator('.kanban-mode')).toHaveAttribute('data-board-mode', 'free');
   await expect(page.locator('.kanban-card')).toHaveCount(2);
   await expect(page.locator('.kanban-card[draggable="true"]')).toHaveCount(0);
@@ -276,10 +278,11 @@ test('mode libre : projet clôturé, aucune commande de colonne, cartes non dép
   const { app, page, projectId } = await setup(s, 'Libre clos', 2, /Tableau libre d’essai/, publishFreeMethod);
   await api(page, 'board.createColumns', { projectId, viewKey: 'kanban', columns: [{ label: 'À faire', rank: 'G' }, { label: 'Fait', rank: 'P' }] });
   await expect(page.locator('.kanban-col')).toHaveCount(2);
-  await expect(page.getByTestId('kanban-columns-open')).toBeVisible();
+  expect(await boardMenuEntries(page)).toContain('Colonnes…');
   const detail = await api<{ project: { rev: number } }>(page, 'projects.get', { id: projectId });
   await api(page, 'projects.close', { id: projectId, rev: detail.project.rev, kind: 'approved', comment: 'Projet terminé, bilan établi.' });
   await expect(page.getByTestId('kanban-columns-open')).toHaveCount(0);
+  expect(await boardMenuEntries(page)).not.toContain('Colonnes…'); // projet clos : l'entrée est absente (le menu garde l'historique)
   await expect(page.getByTestId('kanban-add-column')).toHaveCount(0);
   await expect(page.locator('.kanban-add')).toHaveCount(0);
   await expect(page.locator('.kanban-card[draggable="true"]')).toHaveCount(0);
