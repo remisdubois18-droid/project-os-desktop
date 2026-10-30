@@ -19,7 +19,7 @@ Cas d’usage : UC-06. [Retour au sommaire](README.md)
 
 1. Menu **Import** : « Importer un projet déjà commencé ».
 2. Choisissez **Nouveau projet** (nom et méthode) ou un **Projet** existant.
-3. **Parcourir…** (fichier CSV ou XLSX ; aussi contacts `.vcf`, planification `.mpx` ou XML de projet, voir le tableau), **Type d’objet à importer** (action, décision…), **Analyser le fichier**.
+3. **Parcourir…** (fichier CSV ou XLSX ; aussi contacts `.vcf`, planification `.mpx` ou XML de projet, voir le tableau), **Type d’élément à importer** (action, décision…), **Analyser le fichier**.
 4. **Correspondances** : l’encodage et le séparateur détectés sont affichés. Chaque colonne a une destination
    proposée, modifiable. Une valeur inconnue de la méthode (par exemple un statut « Suspendue ») doit être associée à
    une valeur existante. Pour un classeur, choisissez la **Feuille du classeur**.
@@ -133,7 +133,7 @@ méthode porte un libellé équivalent ; sinon la valeur reste à choisir à la 
   crée rien par un lot reçu. De même, l'annulation d'un lot sur un autre poste laisse en l'état les éléments modifiés
   depuis et le dit (« N lignes non annulées »). Le plan reçu est cru tel quel pour le reste (état visé, confirmation des
   décisions importées comme prises) : il a été confirmé à l'aperçu sur le poste de l'auteur et il est rejoué avec **les
-  droits de l'auteur**, contrôlés écriture par écriture ; les conditions de transition du workflow sont revérifiées.
+  droits de l'auteur**, contrôlés écriture par écriture ; les conditions de transition des étapes du type sont revérifiées.
 - **Droits et taille en équipe.** Importer en équipe ne demande que « Exécuter un import » : le rejeu sur les autres postes
   s'évalue comme lui (même capacité, même projet) ; « Appliquer un import reçu d'un autre poste » (`imports.apply`) n'est
   jamais appelable seule et n'est pas à accorder. Une
@@ -142,6 +142,6 @@ méthode porte un libellé équivalent ; sinon la valeur reste à choisir à la 
   point de synchronisation, rien n'est partagé et aucune limite ne s'applique. Un lot importé avant cette version n'existe que
   sur son poste importateur : son annulation est refusée en équipe (supprimez ses éléments depuis leurs fiches).
 - **Rien n'est renvoyé à l'outil** : l'import est une lecture de fichier, sans réseau.
-- Le changement de statut apporté par un import ne s'annule pas par lot (il passe par le workflow de l'élément) ; les
+- Le changement de statut apporté par un import ne s'annule pas par lot (il passe par un passage d’étape, depuis la fiche de l'élément) ; les
   autres modifications et les créations s'annulent. Un lot retrouvé par numéro de ticket qui change un statut ne
   s'annule donc pas non plus.

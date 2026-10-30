@@ -81,7 +81,7 @@ le **Dossier du nouvel espace** et le mode :
 ## Exporter
 
 Menu **Sauvegarde et restauration**, choisissez un **mot de passe de l’export** (8 caractères minimum, confirmé),
-**Exporter les données (JSON chiffré)…** : fichier lisible reprenant tout l’espace (méthodes, projets, objets,
+**Exporter les données (JSON chiffré)…** : fichier lisible reprenant tout l’espace (méthodes, projets, éléments,
 liens, propositions, historique et tables des modules) **ainsi que les journaux du poste** (opérations de
 synchronisation, tests et exécutions des assistants, envois des connecteurs, appels d’extensions — aucun secret
 de coffre n’y figure jamais). À ne pas confondre avec la sauvegarde `.posbackup`, qui est toujours complète et
