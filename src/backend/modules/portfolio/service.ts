@@ -65,6 +65,13 @@ const ACTION_LABELS: Record<string, string> = {
   unarchived: 'Sortie des archives',
   // Dépôt du fichier du projet dans le dossier partagé (F2) : trace propre au poste, qui devient la dernière activité du projet.
   deposited: 'Projet enregistré dans le dossier partagé',
+  // Relais d'un projet (F3) : traces propres au poste, qui deviennent la dernière activité du projet.
+  relay_given: 'Projet donné',
+  relay_handed_back: 'Projet rendu',
+  relay_reclaimed: 'Projet repris en main',
+  relay_extended: 'Date de fin du prêt changée',
+  relay_taken_over: 'Projet repris sans l’accord de la personne qui le tenait',
+  refreshed: 'Projet mis à jour depuis un fichier',
 };
 
 const ACTIVE: ProjectStatus[] = ['active'];

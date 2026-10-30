@@ -4,6 +4,7 @@
  * ailleurs : ni dans l'écran d'un projet, ni dans l'accueil, ni dans le menu principal).
  */
 import type { FeatureModule } from '../types';
+import { RelayBanner } from './RelayBanner';
 import { SharingPage } from './SharingPage';
 import { SHARING_TITLE } from './sharing-messages';
 import './sharing.css';
@@ -11,4 +12,6 @@ import './sharing.css';
 export const sharingFeature: FeatureModule = {
   id: 'sharing',
   sections: [{ key: 'sharing', label: SHARING_TITLE, order: 23, render: () => <SharingPage /> }],
+  // Bandeau « Chez Marie jusqu'au … » de la fiche d'un projet (F3) : par `modulePanels`, `ProjectPage.tsx` n'est pas touché.
+  modulePanels: [{ key: 'relay', order: 20, placements: ['project'], render: (ctx) => (ctx.projectId ? <RelayBanner projectId={ctx.projectId} /> : null) }],
 };

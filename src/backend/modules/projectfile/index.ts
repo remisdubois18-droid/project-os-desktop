@@ -1,6 +1,6 @@
 /**
  * Module backend « projectfile » — responsable : chantier F1A (fichier du projet ; UC-42 partiel, UC-03 partiel, UC-37).
- * Aucune migration, aucune table : le module lit les déclarations des autres modules et le schéma de l'espace. Méthodes
+ * Une seule table, `project_relays` (F3), propre au poste : le module lit sinon les déclarations des autres modules et le schéma de l'espace. Méthodes
  * d'API : `projectfile.*` (contrat : src/core/contracts/api/projectfile.ts), jamais captées (elles agissent sur un fichier
  * de ce poste, et un espace d'équipe ne fabrique ni n'applique).
  */
@@ -12,15 +12,18 @@ import { buildProjectFile, isTeamSpace, refusal } from './service';
 import { depositProject } from './shared';
 import { inspectionForDisplay, verifyProjectFile } from './verify';
 import { applyProjectFile } from './apply';
+import { projectfileMigrations } from './migrations';
+import { extendRelay, givePreview, giveProject, handBackProject, listRelays, reclaimRelay } from './relay';
+import { takeProject } from './take';
 import { resolve } from 'node:path';
 import { PROJECT_FILE_PHRASES } from '../../../core/contracts/project-file';
 import { displayText } from '../../../core/domain/project-file';
 
 export const projectfileModule: BackendModule = {
   id: 'projectfile',
-  migrations: [],
+  migrations: projectfileMigrations,
   // `project_file_out` : trace du dépôt, propre au poste (F2) ; ni le fichier du projet, ni la tête d'historique, ni la relation ne la portent.
-  replication: { uncapturedMethods: ['projectfile.*'], stationEventKinds: ['project_file_out'] },
+  replication: { uncapturedMethods: ['projectfile.*'], stationTables: ['project_relays'], stationEventKinds: ['project_file_out', 'project_relay_out'] },
   createHandlers: (ctx): Handlers<keyof ProjectFileApi & string> => ({
     'projectfile.build': (p) =>
       buildProjectFile({ session: ctx.requireSession(), modules: ctx.app.modules, profile: ctx.app.profile(), projectId: p.projectId, filePath: p.filePath, plain: p.plain }),
@@ -29,14 +32,38 @@ export const projectfileModule: BackendModule = {
       if (isTeamSpace(session)) throw refusal('UNSUPPORTED', 'team_space', PROJECT_FILE_PHRASES.team_space);
       const path = resolve(p.filePath);
       const read = await readProjectFile(path);
-      return inspectionForDisplay((await verifyProjectFile({ session, modules: ctx.app.modules, profile: ctx.app.profile(), path, read })).inspection);
+      return inspectionForDisplay((await verifyProjectFile({ session, modules: ctx.app.modules, profile: ctx.app.profile(), path, read, forUpdate: true })).inspection);
     },
     'projectfile.list': async () => {
       const session = ctx.requireSession();
       if (isTeamSpace(session)) throw refusal('UNSUPPORTED', 'team_space', PROJECT_FILE_PHRASES.team_space);
-      return listProjectFiles(session);
+      return listProjectFiles(session, { profile: ctx.app.profile() });
     },
     'projectfile.deposit': (p) => depositProject({ session: ctx.requireSession(), modules: ctx.app.modules, profile: ctx.app.profile(), projectId: p.projectId, plain: p.plain }),
+    'projectfile.relays': () => {
+      const session = ctx.requireSession();
+      if (isTeamSpace(session)) throw refusal('UNSUPPORTED', 'team_space', PROJECT_FILE_PHRASES.team_space);
+      return listRelays(session);
+    },
+    'projectfile.givePreview': (p) => givePreview({ session: ctx.requireSession(), modules: ctx.app.modules, profile: ctx.app.profile(), projectId: p.projectId }),
+    'projectfile.give': (p) => giveProject({ session: ctx.requireSession(), modules: ctx.app.modules, profile: ctx.app.profile(), projectId: p.projectId, plain: p.plain, to: p.to, until: p.until }),
+    'projectfile.handBack': (p) => handBackProject({ session: ctx.requireSession(), modules: ctx.app.modules, profile: ctx.app.profile(), projectId: p.projectId, plain: p.plain }),
+    'projectfile.reclaim': (p) => reclaimRelay({ session: ctx.requireSession(), projectId: p.projectId, motive: p.motive }),
+    'projectfile.extend': (p) => extendRelay({ session: ctx.requireSession(), projectId: p.projectId, until: p.until }),
+    'projectfile.take': async (p) => {
+      const session = ctx.requireSession();
+      if (isTeamSpace(session)) throw refusal('UNSUPPORTED', 'team_space', PROJECT_FILE_PHRASES.team_space);
+      const path = resolve(p.filePath);
+      const read = await readProjectFile(path);
+      const taken = await takeProject({ session, modules: ctx.app.modules, profile: ctx.app.profile(), path, read, expected: p.expected, motive: p.motive });
+      return {
+        ...taken,
+        name: displayText(taken.name),
+        origin: { ...taken.origin, workspaceName: displayText(taken.origin.workspaceName) },
+        createdBy: { ...taken.createdBy, name: displayText(taken.createdBy.name) },
+        authors: taken.authors.map((a) => ({ ...a, name: displayText(a.name) })),
+      };
+    },
     'projectfile.apply': async (p) => {
       const session = ctx.requireSession();
       if (isTeamSpace(session)) throw refusal('UNSUPPORTED', 'team_space', PROJECT_FILE_PHRASES.team_space);
