@@ -64,7 +64,7 @@ test('sauvegarde, restauration sur une nouvelle installation et journal filtré'
   await saveCard.getByRole('button', { name: 'Créer une sauvegarde…' }).click();
   await expect(page.getByRole('heading', { name: 'Sauvegarde créée et vérifiée' })).toBeVisible();
   await expect(page.locator('.backup-result')).toContainText(archive);
-  await expect(page.locator('.backup-result')).toContainText('1 projet, 1 objet');
+  await expect(page.locator('.backup-result')).toContainText('1 projet, 1 élément');
   expect(existsSync(archive)).toBe(true);
   expect(readdirSync(sorties)).toEqual(['Espace DSI.posbackup']);
   await shot(page, 'a-01-sauvegarde');
