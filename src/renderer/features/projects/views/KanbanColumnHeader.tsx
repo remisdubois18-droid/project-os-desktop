@@ -8,9 +8,8 @@
 import type { ReactNode } from 'react';
 import { columnDoneNote } from '../../../../core/domain/board-done';
 import { limitHeader, limitState } from '../../../../core/domain/board-limits';
-import { Button } from '../../../components/ui';
 import { columnCount } from './kanban-filter-messages';
-import { LIMIT_BUTTON, LIMIT_CREATE_FIRST, limitButtonName, shownAndLimit } from './kanban-limit-messages';
+import { LIMIT_CREATE_FIRST, shownAndLimit } from './kanban-limit-messages';
 import './kanban-limit.css';
 
 export interface KanbanColumnHeaderProps {
@@ -21,8 +20,6 @@ export interface KanbanColumnHeaderProps {
   total?: number;
   /** Limite de cartes de la colonne ; `null` ou absent : aucune. */
   limit?: number | null;
-  /** Ouvre la fenêtre de réglage de la limite ; absent sans le droit, en lecture seule ou pour la colonne provisoire. */
-  onLimit?: () => void;
   /** Cartes terminées de la colonne (D3), filtre ignoré : elles ne comptent pas dans la limite ; absent ou zéro : rien de plus. */
   done?: number;
   /** Colonne provisoire d'un tableau libre sans colonne : la phrase « Créez d'abord une colonne » remplace le bouton. */
@@ -33,7 +30,7 @@ export interface KanbanColumnHeaderProps {
   menu?: ReactNode;
 }
 
-export function KanbanColumnHeader({ label, count, total, limit = null, onLimit, provisional = false, done = 0, title, menu }: KanbanColumnHeaderProps) {
+export function KanbanColumnHeader({ label, count, total, limit = null, provisional = false, done = 0, title, menu }: KanbanColumnHeaderProps) {
   const real = total ?? count;
   const filtered = real !== count;
   // La limite compte les cartes réelles de la colonne, filtre ignoré, **terminées exclues** (D3).
@@ -51,17 +48,11 @@ export function KanbanColumnHeader({ label, count, total, limit = null, onLimit,
         </span>
         {menu}
       </header>
-      {(onLimit || provisional) && (
+      {provisional && (
         <div className="kanban-limit-line small">
-          {provisional ? (
-            <span className="muted" data-testid="kanban-limit-first">
-              {LIMIT_CREATE_FIRST}
-            </span>
-          ) : (
-            <Button size="sm" variant="ghost" data-testid="kanban-limit-open" aria-label={limitButtonName(label)} onClick={onLimit}>
-              {LIMIT_BUTTON}
-            </Button>
-          )}
+          <span className="muted" data-testid="kanban-limit-first">
+            {LIMIT_CREATE_FIRST}
+          </span>
         </div>
       )}
     </>

@@ -9,6 +9,7 @@ import type { LabelState } from '../../src/core/contracts/api/labels';
 import { LABEL_COLORS } from '../../src/core/domain/labels';
 import { ToastProvider } from '../../src/renderer/components/toast';
 import { KanbanLabelChips, KanbanLabelsButton } from '../../src/renderer/features/projects/views/KanbanLabelChips';
+import { KanbanColumnMenu } from '../../src/renderer/features/projects/views/KanbanColumnMenu';
 import { KanbanColumnHeader } from '../../src/renderer/features/projects/views/KanbanColumnHeader';
 import { KanbanFilterBar } from '../../src/renderer/features/projects/views/KanbanFilterBar';
 import { KanbanLabelsDialog } from '../../src/renderer/features/projects/views/KanbanLabelsDialog';
@@ -198,7 +199,7 @@ describe('barre et fenêtre du filtre', () => {
     expect(text(html)).toContain('2 cartes masquées par le filtre');
   });
   it('deux lignes distinctes : la ligne du tableau (K-LIBRE : plus de colonnes masquées) et « cartes masquées par le filtre · Effacer »', () => {
-    const modeNote = renderToStaticMarkup(createElement(KanbanModeNote, { steps: true, methodName: 'Simple', limited: false, canArrange: true, onOpenColumns: () => undefined }));
+    const modeNote = renderToStaticMarkup(createElement(KanbanModeNote, { steps: true, methodName: 'Simple', limited: false }));
     const filterBanner = bar({ filter: f({ text: 'x' }), hidden: 4 });
     expect(text(modeNote)).not.toContain('masquée');
     expect(text(modeNote)).not.toContain('Afficher');
@@ -220,8 +221,8 @@ describe('barre et fenêtre du filtre', () => {
 });
 
 /* ------------------------------------------------------------------------------------------------ Étape 7a : limite de cartes */
-const header = (o: Partial<{ label: string; count: number; total: number; limit: number | null; onLimit: () => void; provisional: boolean }> = {}) =>
-  renderToStaticMarkup(createElement(KanbanColumnHeader, { label: o.label ?? 'En cours', count: o.count ?? 3, ...(o.total !== undefined ? { total: o.total } : {}), ...(o.limit !== undefined ? { limit: o.limit } : {}), ...(o.onLimit ? { onLimit: o.onLimit } : {}), ...(o.provisional ? { provisional: true } : {}) }));
+const header = (o: Partial<{ label: string; count: number; total: number; limit: number | null; provisional: boolean }> = {}) =>
+  renderToStaticMarkup(createElement(KanbanColumnHeader, { label: o.label ?? 'En cours', count: o.count ?? 3, ...(o.total !== undefined ? { total: o.total } : {}), ...(o.limit !== undefined ? { limit: o.limit } : {}), ...(o.provisional ? { provisional: true } : {}) }));
 
 describe('droit de régler la limite (fonction pure)', () => {
   it('compte qui lit et peut régler, projet actif : oui', () => {
@@ -258,14 +259,17 @@ describe('en-tête de colonne et limite', () => {
     // le filtre ne masque rien dans cette colonne : l'en-tête ne parle pas de cartes affichées
     expect(text(header({ count: 4, total: 4, limit: 5 }))).not.toContain('affichée');
   });
-  it('le bouton « Limite de cartes… » n’existe que si l’écran le propose ; son nom cite la colonne', () => {
-    const html = header({ onLimit: () => undefined });
-    expect(html).toContain('data-testid="kanban-limit-open"');
+  it('TL2 : « Limite de cartes… » n’est plus un bouton de l’en-tête ; c’est une entrée du menu de la colonne, que le menu ne propose que si le droit est acquis ; son nom cite la colonne', () => {
+    expect(header({})).not.toContain('kanban-limit-open');
+    const menu = (keys: ('rename' | 'addTop' | 'limit')[]) => renderToStaticMarkup(createElement(KanbanColumnMenu, { label: 'En cours', keys, onSelect: () => undefined, defaultOpen: true }));
+    const html = menu(['limit']);
+    expect(html).toContain('data-testid="kanban-col-menu-limit"');
     expect(text(html)).toContain('Limite de cartes…');
-    expect(html).toContain('aria-label="Limite de cartes de la colonne « En cours »"');
+    expect(html).toContain('aria-label="Menu de la colonne « En cours »"');
+    expect(menu(['rename'])).not.toContain('kanban-col-menu-limit');
   });
   it('colonne provisoire « Cartes » : pas de bouton, la phrase « Créez d’abord une colonne »', () => {
-    const html = header({ label: 'Cartes', provisional: true, onLimit: () => undefined });
+    const html = header({ label: 'Cartes', provisional: true });
     expect(html).not.toContain('kanban-limit-open');
     expect(text(html)).toContain('Créez d’abord une colonne');
   });
