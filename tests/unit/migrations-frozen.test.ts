@@ -277,6 +277,8 @@ const INTEGRATED: Record<string, string> = {
   'boards.0003_board_done': '50b1a3e9b297e8e603f34900afa43b7061883bd6770a26ed45416f039608baf6',
   // K-LIBRE (2026-10-29) : colonnes de départ des tableaux à étapes (lignes insérées ; le DDL est vide, les lectures et le texte sont figés plus bas) ; figée dès l'intégration (règle 11).
   'boards.0004_free_columns': 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+  // T4a (2026-10-30) : cartes archivées du tableau Kanban, une table répliquée créée vide (DDL seul) ; figée dès l'intégration (règle 11).
+  'boards.0005_archived_cards': 'fe9f2134491d753b3612712f4024b3c91e32327ec388720249536c86c952c7c4',
   // D2B (2026-10-28) : commentaires libres d'une carte, une table répliquée créée vide (DDL seul) ; figée dès l'intégration (règle 11).
   'comments.0001_init': 'f16d89328a5aeed1862ac8b4ee3d2b5d10423b7de014da6e27a3deb87bd49af0',
   // D2B (2026-10-28) : pièces jointes d'une carte, une table répliquée créée vide (DDL seul) ; figée dès l'intégration (règle 11).
