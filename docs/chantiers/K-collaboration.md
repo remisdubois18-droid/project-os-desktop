@@ -1561,6 +1561,8 @@ qu'ADR-K9 et ADR-K10 sont déjà pris (C-3).
 
 2026-10-29 — **Annonce d'ORCH (P-6) : passage accordé à K-LIBRE-COLONNES** (D-63, D3 intégrée) pour les fichiers de cette zone listés dans « Fichiers attribués » de `docs/chantiers/K-LIBRE-COLONNES.md` : `docs/CONTRACTS.md` (une ligne) et les libellés `board.*` de `src/core/access/catalog.ts`. Passage limité à ce que la fiche K-LIBRE écrit (« uniquement … ») ; aucune session ne tourne pour K-collaboration.
 
+2026-10-30 — **Annonce d'ORCH (P-6) : passages accordés à F3-RELAIS-PROJET** (D-63) pour les fichiers de cette zone listés dans « Fichiers attribués » de `docs/chantiers/F3-RELAIS-PROJET.md`, « uniquement » ce que cette fiche écrit ; aucune session ne tourne pour K-collaboration.
+
 ## Compte rendu final (mission 1, lots C1 et C2) — 2026-09-28
 
 **UC couverts** : UC-36 (comptes, rôles, droits ; mode individuel sans annuaire) — **intégré sur la branche, vérifié

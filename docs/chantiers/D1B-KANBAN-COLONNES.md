@@ -97,6 +97,8 @@ Preuve : essais rouges puis verts, sorties citées (avec le nombre d'essais **ig
 
 2026-10-29 — **Annonce d'ORCH (P-6) : passage accordé à D3-CARTE-TERMINEE** (réécrite selon D-66, D-63) pour les fichiers de cette zone listés dans « Fichiers attribués » de `docs/chantiers/D3-CARTE-TERMINEE.md` : module `boards` (`migrations.ts` : migration `boards.0003_board_done` seulement ; `service.ts`, `index.ts`, `src/core/contracts/api/boards.ts` : `board.setDone` et `board.getDone` seulement), `KanbanView.tsx`, `KanbanCard.tsx`, `KanbanColumnHeader.tsx`, `tests/unit/d1b-migration-colonnes.test.ts` (assertions de liste de migrations). Passage limité à ce que la fiche D3 écrit (« uniquement … ») ; aucune session ne tourne pour D1B (close).
 
+2026-10-30 — **Annonce d'ORCH (P-6) : passages accordés à TL1-TABLEAU-LIBRE-DATES** (D-63) pour les fichiers de cette zone listés dans « Fichiers attribués » de `docs/chantiers/TL1-TABLEAU-LIBRE-DATES.md`, « uniquement » ce que cette fiche écrit ; aucune session ne tourne pour D1B-KANBAN-COLONNES.
+
 ## Demandes au coordinateur
 
 Préparées avant le lancement par le rédacteur ; la session de construction ajoute les siennes sous le numéro suivant.

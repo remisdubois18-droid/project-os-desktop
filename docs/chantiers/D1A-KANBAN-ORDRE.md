@@ -89,6 +89,8 @@ Preuve : essais rouges puis verts, sorties citées (avec le nombre d'essais **ig
 
 2026-10-29 — **Annonce d'ORCH (P-6) : passage accordé à D3-CARTE-TERMINEE** (réécrite selon D-66, D-63) pour les fichiers de cette zone listés dans « Fichiers attribués » de `docs/chantiers/D3-CARTE-TERMINEE.md` : `tests/e2e/helpers/kanban.ts` (une aide seulement si un essai l'exige) et les fichiers du tableau cités. Passage limité à ce que la fiche D3 écrit (« uniquement … ») ; aucune session ne tourne pour D1A (close).
 
+2026-10-30 — **Annonce d'ORCH (P-6) : passages accordés à TL1-TABLEAU-LIBRE-DATES** (D-63) pour les fichiers de cette zone listés dans « Fichiers attribués » de `docs/chantiers/TL1-TABLEAU-LIBRE-DATES.md`, « uniquement » ce que cette fiche écrit ; aucune session ne tourne pour D1A-KANBAN-ORDRE.
+
 ## Demandes au coordinateur
 
 Préparées avant le lancement par le rédacteur (moment A) ; la session de construction ajoute les siennes sous le numéro suivant.
