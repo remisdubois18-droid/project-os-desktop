@@ -20,6 +20,7 @@ import { COPY_EMPTY_DETAIL, COPY_EMPTY_TITLE, copyScopeCount, isCopy } from '../
 import { useViewTableOptions } from '../projectNavAdapter';
 import { StateBadge } from '../StateBadge';
 import { typesOf } from './common';
+import { ArchiveMention } from './KanbanArchivePanel';
 import { KanbanFilterBar } from './KanbanFilterBar';
 import { FILTER_EMPTY_LIST } from './kanban-filter-messages';
 import { ModuleCellView, useModuleColumnValues } from './module-columns';
@@ -64,6 +65,7 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
         </p>
       )}
       <KanbanFilterBar {...filter.barProps} />
+      <ArchiveMention count={filter.archived} withExport={true} />
       <div className="view-toolbar">
         <label className="sr-only" htmlFor={`search-${view.key}`}>
           Rechercher

@@ -4,6 +4,7 @@
  */
 import { cutColumnName } from '../../../../core/domain/board';
 import { plural } from '../../../components/text';
+import { ARCHIVE_ENTRY } from './kanban-archive-messages';
 import { LIMIT_BUTTON } from './kanban-limit-messages';
 import type { BoardMenuKey, ColumnMenuKey } from '../../../../core/domain/board-menu';
 
@@ -14,6 +15,7 @@ export const BOARD_MENU_NAME = 'Menu du tableau';
 export const BOARD_ENTRY: Record<BoardMenuKey, string> = {
   columns: 'Colonnes…',
   labels: 'Étiquettes…',
+  archive: ARCHIVE_ENTRY,
   history: 'Historique du projet',
   close: 'Clôturer le projet…',
   reopen: 'Rouvrir le projet…',

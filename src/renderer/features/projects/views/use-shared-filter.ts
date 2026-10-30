@@ -24,6 +24,8 @@ import type { KanbanFilterBarProps } from './KanbanFilterBar';
 import { useCurrentPerson } from './use-current-person';
 import { useDoneState } from './use-done-state';
 import { useLabelsState } from './use-labels-state';
+import { useArchiveState } from './use-archive-state';
+import { withoutArchived } from '../../../../core/domain/board-archive';
 
 export interface FilterContext {
   /** Retard du noyau (`overdueIds`) : celui que les cartes marquent. */
@@ -191,6 +193,8 @@ export interface ViewFilter {
   kept: Item[];
   /** Éléments masqués par le filtre. */
   hidden: number;
+  /** Cartes archivées retirées de la vue (T4a) : ce n'est pas un filtre, « Effacer » ne les rend pas ; la mention les compte. */
+  archived: number;
   active: boolean;
   /** Ce que la barre reçoit : `<KanbanFilterBar {...barProps} />`. */
   barProps: KanbanFilterBarProps;
@@ -211,9 +215,13 @@ export function useViewFilter(ctx: ProjectContext, typeKeys: readonly string[], 
   const done = useDoneState({ projectId: ctx.project.id, readOnly, copy: !reads.done });
   const known = labels.limited || !reads.labels ? null : (labels.state?.labels ?? null);
   const shared = useSharedFilter(ctx.project.id, known ? known.map((l) => l.id) : null);
+  // Archive (T4a) : un second critère, hors filtre, au même point d'application. Aucune écriture ici (readOnly) : le droit de lire est
+  // lu sans trace et un compte à lecture limitée, une copie partielle ou un projet sans vue Kanban ne masquent rien.
+  const archive = useArchiveState({ projectId: ctx.project.id, readOnly: true, copy });
+  const unarchived = withoutArchived(items, archive.hidden);
   const { env } = computeFilterContext({
     def,
-    items,
+    items: unarchived,
     allItems: ctx.items,
     assignments: labels.state?.assignments ?? [],
     today: toIsoDate(new Date()),
@@ -223,12 +231,14 @@ export function useViewFilter(ctx: ProjectContext, typeKeys: readonly string[], 
     doneReady: done.ready,
   });
   const { frameProps, keys } = useFilterKeys(shared.active, 'éléments');
-  const kept = applyToItems(items, shared.filter, env);
-  const hidden = items.length - kept.length;
-  const boxes = reads.done && !done.limited ? items.filter((i) => cardHasDoneBox(def, i.typeKey)).length : 0;
+  const kept = applyToItems(unarchived, shared.filter, env);
+  const hidden = unarchived.length - kept.length;
+  const boxes = reads.done && !done.limited ? unarchived.filter((i) => cardHasDoneBox(def, i.typeKey)).length : 0;
   return {
     kept,
     hidden,
+    // Toutes les cartes archivées de la vue, que la recherche de la Liste les retienne ou non : la mention dit ce que l'archive masque.
+    archived: archive.hidden.size === 0 ? 0 : ctx.items.filter((i) => typeKeys.includes(i.typeKey) && archive.hidden.has(i.id)).length,
     active: shared.active,
     frameProps,
     barProps: {
@@ -239,7 +249,7 @@ export function useViewFilter(ctx: ProjectContext, typeKeys: readonly string[], 
       filter: shared.filter,
       onChange: shared.setFilter,
       labels: known,
-      people: peopleIn(items, env.personOf),
+      people: peopleIn(unarchived, env.personOf),
       hidden,
       doneInfo: boxes > 0 ? { done: env.doneIds ? env.doneIds.size : 0, total: boxes } : null,
       otherView: true,

@@ -10,10 +10,11 @@ import type { ProjectContext } from '../../types';
 import { CLOSE_BLOCKED_NOTE, ClosureDialog, PHASES_FIRST_NOTE, ReopenDialog, closureKinds } from '../ClosurePanel';
 import { CheckList } from '../PhasesTab';
 import { BOARD_ARCHIVED_NOTE, BOARD_ENTRY, BOARD_MENU_BUTTON, BOARD_MENU_NAME, CLOSE_CHECKS_UNREADABLE, CLOSE_DISMISS, CLOSE_SEE_CHECKS, CLOSE_TITLE } from './kanban-menu-messages';
+import { archiveEntryWithCount } from './kanban-archive-messages';
 import type { ClosureEntry } from './use-closure-entry';
 import './kanban-menu.css';
 
-export function KanbanBoardMenu({ keys, status, copy, onSelect, defaultOpen }: { keys: BoardMenuKey[]; status: 'active' | 'closed' | 'archived'; copy: boolean; onSelect: (key: BoardMenuKey) => void; defaultOpen?: boolean }) {
+export function KanbanBoardMenu({ keys, status, copy, onSelect, defaultOpen, archivedCount }: { keys: BoardMenuKey[]; status: 'active' | 'closed' | 'archived'; copy: boolean; onSelect: (key: BoardMenuKey) => void; defaultOpen?: boolean; archivedCount?: number }) {
   if (keys.length === 0) return null;
   const note = boardMenuNote({ status, copy });
   return (
@@ -25,7 +26,7 @@ export function KanbanBoardMenu({ keys, status, copy, onSelect, defaultOpen }: {
         label={BOARD_MENU_BUTTON}
         ariaLabel={BOARD_MENU_NAME}
         testId="kanban-board-menu"
-        entries={keys.map((k) => ({ key: k, label: BOARD_ENTRY[k], testId: `kanban-board-menu-${k}`, onSelect: () => onSelect(k) }))}
+        entries={keys.map((k) => ({ key: k, label: k === 'archive' && archivedCount !== undefined ? archiveEntryWithCount(archivedCount) : BOARD_ENTRY[k], testId: `kanban-board-menu-${k}`, onSelect: () => onSelect(k) }))}
       />
       {note && (
         <span className="small muted" data-testid="kanban-board-menu-note">

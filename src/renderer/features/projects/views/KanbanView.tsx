@@ -51,6 +51,10 @@ import { ClosureEntryDialogs, KanbanBoardMenu } from './KanbanBoardMenu';
 import { useClosureEntry } from './use-closure-entry';
 import { useBoardMenus, useMenuRights } from './use-board-menus';
 import { computeFilterContext, useFilterKeys, useSharedFilter } from './use-shared-filter';
+import { withoutArchived } from '../../../../core/domain/board-archive';
+import { ArchivePanel, ArchiveUndoBar } from './KanbanArchivePanel';
+import { archiveFailed, restoreFailed } from './kanban-archive-messages';
+import { useArchiveState } from './use-archive-state';
 
 /** Colonne du tableau avec les cartes terminées du tableau (elles ne comptent pas dans la limite, D3). */
 type DoneColumn = ViewColumn & { done: ReadonlySet<string> };
@@ -75,6 +79,11 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const cardCounts = useCardCounts(ctx);
   // Case « Terminé » (D3) : un simple repère du tableau, que rien du projet ne lit (D-66).
   const done = useDoneState({ projectId: ctx.project.id, readOnly, copy });
+  // Archive des cartes (T4a) : un repère du tableau (D-66) ; droit lu sans trace, aucune lecture en copie ou en lecture limitée.
+  const archive = useArchiveState({ projectId: ctx.project.id, viewKey: view.key, readOnly, copy });
+  const [archiveOpen, setArchiveOpen] = useState(false);
+  const [undo, setUndo] = useState<{ id: string; ref: string; title: string } | null>(null);
+  const [archiveBusy, setArchiveBusy] = useState<string | null>(null);
   // Carte dont la case a le focus : si la carte disparaît du tableau (retirée par un autre poste), le focus va au bouton « Filtrer ».
   const doneFocus = useRef<{ id: string; ref: string } | null>(null);
   // Confirmation avant d'ajouter une carte à une colonne déjà à sa limite : une seule fenêtre à la fois, jamais un refus.
@@ -119,6 +128,9 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     menus.reset();
     setLabelsProject(false);
     closure.close();
+    setArchiveOpen(false);
+    setUndo(null);
+    setArchiveBusy(null);
   }, [view.key]);
   const removedKey = removedLabelIds.join(',');
   useEffect(() => {
@@ -203,7 +215,8 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
 
   if (info.mode === 'mixed') return <p className="muted">{MODE_MIXED}</p>;
   if (!board.ready) return null;
-  const items = ctx.items.filter((i) => view.typeKeys.includes(i.typeKey));
+  // Une carte archivée n'est plus sur le tableau (ni « 2 sur 5 », ni limite, ni glisser, ni ajout) : la règle est celle du noyau.
+  const items = withoutArchived(ctx.items.filter((i) => view.typeKeys.includes(i.typeKey)), archive.hidden);
   // Ce que le filtre lit des cartes, calculé à un seul endroit pour toutes les vues (`use-shared-filter.ts`). Case « Terminé » : seules
   // comptent les marques des cartes réellement affichées dans CE tableau (type sans étapes). Retard : règle du noyau (R1) et échéance
   // dépassée d'une carte sans étapes (TL1, D-66 : indication du tableau, jamais un retard du projet ; sans lecture de la marque, ni
@@ -409,6 +422,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     canColumns: arrangeable,
     copy,
     canLabels: !labels.limited && labels.state !== null && (labels.canCreate || labels.canManage),
+    canArchive: !copy && archive.ready && !archive.limited && !archive.failed,
     canClose: pilot?.('projects.close') === true,
     canReopen: pilot?.('projects.reopen') === true,
   });
@@ -420,13 +434,59 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const onBoardEntry = (key: BoardMenuKey) => {
     if (key === 'columns') setPanelOpen(true);
     else if (key === 'labels') setLabelsProject(true);
+    else if (key === 'archive') setArchiveOpen(true);
     else if (key === 'history') ctx.showTab('history');
     else closure.start(key);
   };
 
+  /** Archive la carte ; le focus passe à la carte suivante, sinon à la précédente, sinon au « Menu » de la colonne ; « Annuler » la restaure à sa place. */
+  const archiveCard = async (item: Item, column: { key: string; shown: Item[] }) => {
+    const at = column.shown.findIndex((c) => c.id === item.id);
+    const neighbour = column.shown[at + 1] ?? column.shown[at - 1];
+    setArchiveBusy(item.id);
+    try {
+      await archive.archive([item.id]);
+      setUndo({ id: item.id, ref: item.ref, title: item.title });
+      setLive(`${item.ref} archivée.`);
+      if (neighbour) pendingFocus.current = { id: neighbour.id, until: Date.now() + 2500 };
+      else menus.closeTop(column.key);
+    } catch (e) {
+      const message = archiveFailed(item.ref, toApiError(e).message);
+      setLive(message);
+      toast.error(message);
+    } finally {
+      setArchiveBusy(null);
+    }
+  };
+  const undoArchive = async () => {
+    if (!undo) return;
+    setArchiveBusy(undo.id);
+    try {
+      await archive.restore([{ itemId: undo.id, columnId: null }]);
+      pendingFocus.current = { id: undo.id, until: Date.now() + 2500 };
+      setLive(`${undo.ref} restaurée.`);
+      setUndo(null);
+    } catch (e) {
+      const message = restoreFailed(undo.ref, toApiError(e).message);
+      setLive(message);
+      toast.error(message);
+    } finally {
+      setArchiveBusy(null);
+    }
+  };
+  const closeArchivePanel = () => {
+    setArchiveOpen(false);
+    window.setTimeout(() => wrapRef.current?.querySelector<HTMLElement>('[data-testid="kanban-board-menu"]')?.focus(), 0);
+  };
+  /** Limite de la colonne d'arrivée d'une carte restaurée : signalée, jamais un refus. */
+  const restoredLimitNote = (itemId: string, columnId: string | null): string | null => {
+    const key = columnId ?? archive.cards.find((c) => c.itemId === itemId)?.columnId ?? columns[0]?.key;
+    return limitNote(columns.find((c) => c.key === key), itemId);
+  };
+
   return (
     <div className="kanban-wrap" ref={wrapRef} data-filter-frame="" {...filterKeys.frameProps}>
-      <KanbanModeNote steps={workflow !== null} methodName={ctx.method.definition.name} limited={board.fallback} menu={<KanbanBoardMenu keys={boardKeys} status={ctx.project.status} copy={copy} onSelect={onBoardEntry} />} />
+      <KanbanModeNote steps={workflow !== null} methodName={ctx.method.definition.name} limited={board.fallback} menu={<KanbanBoardMenu keys={boardKeys} status={ctx.project.status} copy={copy} onSelect={onBoardEntry} archivedCount={archive.cards.length} />} />
       <KanbanFilterBar shared what="cartes" me={me} keys={filterKeys.keys} filter={filter} onChange={setFilter} labels={labels.limited ? null : (labels.state?.labels ?? null)} people={peopleIn(items, filterEnv.personOf)} hidden={hiddenCards} doneInfo={boxCards > 0 && !done.limited ? { done: doneIds.size, total: boxCards } : null} />
       {dueRangesOf(filter).includes('late') && info.mode === 'free' ? (
         <p className="muted small" data-testid="kanban-date-passed-note">
@@ -438,6 +498,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
           {LABELS_LIMITED}
         </p>
       )}
+      {undo && <ArchiveUndoBar itemRef={undo.ref} title={undo.title} busy={archiveBusy === undo.id} onUndo={() => void undoArchive()} onClose={() => setUndo(null)} />}
       <div className="view kanban" data-view={view.key} data-board-mode="free" ref={boardRef} onDragOver={autoScroll}>
         {shownColumns.map((col, index) => {
           const lineAt = drop && drop.state === col.key && dragging ? drop.index : null;
@@ -535,6 +596,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
                       onLabels={labels.canAttach || labels.canCreate || labels.canManage ? () => setLabelsFor(i) : undefined}
                       counts={cardCounts.of(i.id)}
                       done={doneFor(i)}
+                      archive={archive.canWrite && !moveLocked ? { busy: archiveBusy === i.id, onArchive: () => void archiveCard(i, col) } : undefined}
                     />
                   );
                 })}
@@ -591,6 +653,20 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
             }}
             onState={onLabelsState}
             onAnnounce={onLabelsAnnounce}
+          />
+        )}
+        {archiveOpen && !archive.limited && (
+          <ArchivePanel
+            cards={archive.cards}
+            items={ctx.items}
+            columns={(board.board?.columns ?? []).map((c) => ({ id: c.id, label: c.label }))}
+            ready={archive.ready}
+            failed={archive.failed}
+            canRestore={archive.canWrite}
+            readOnly={readOnly}
+            onRestore={archive.restore}
+            limitNote={restoredLimitNote}
+            onClose={closeArchivePanel}
           />
         )}
         <ClosureEntryDialogs ctx={ctx} entry={closure} />
