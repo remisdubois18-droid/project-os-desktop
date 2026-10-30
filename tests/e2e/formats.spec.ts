@@ -68,7 +68,7 @@ test('modèle ODT : import, correspondances, aperçu, génération d’un .odt ;
   await bind('statut', 'Note — Statut');
   await bind('reference', 'Note — Référence');
   await bind('date', 'Date de génération');
-  await tpl.getByLabel('Objets listés pour « actions »').selectOption({ label: 'Actions' });
+  await tpl.getByLabel('Éléments listés pour « actions »').selectOption({ label: 'Actions' });
   await tpl.getByLabel('{{actions.ref}}').selectOption({ label: 'Référence' });
   await tpl.getByLabel('{{actions.titre}}').selectOption({ label: 'Titre' });
   await tpl.getByLabel('{{actions.echeance}}').selectOption({ label: 'Échéance' });

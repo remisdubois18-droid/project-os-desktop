@@ -130,7 +130,7 @@ function BindingsEditor({ t, version, catalog, issues, editable, onSaved }: { t:
     return (
       <div className="documents-list-binding">
         <div className="documents-inline">
-          <FormField label={`Objets listés pour « ${s.slot} »`} htmlFor={`documents-bind-${s.slot}`}>
+          <FormField label={`Éléments listés pour « ${s.slot} »`} htmlFor={`documents-bind-${s.slot}`}>
             <select id={`documents-bind-${s.slot}`} value={lb?.typeKey ?? NONE} disabled={!editable} onChange={(e) => setList(e.target.value, lb?.filter ?? 'all')}>
               <option value={NONE}>— Non relié —</option>
               {lb && !listOpt && <option value={lb.typeKey}>{lb.label} (introuvable dans la méthode)</option>}

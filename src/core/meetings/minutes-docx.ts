@@ -35,7 +35,7 @@ function listTable(header: string, rows: string[]): string {
 
 function sectionXml(s: MinutesSection): string {
   const heading = para(run(s.title, '<w:b/><w:sz w:val="26"/>'), '<w:keepNext/><w:spacing w:before="240" w:after="120"/>');
-  const body = s.kind === 'items' && s.body.trim() !== '' ? listTable('Objets', lines(s.body)) : lines(s.body).map((l) => para(run(l))).join('');
+  const body = s.kind === 'items' && s.body.trim() !== '' ? listTable('Éléments', lines(s.body)) : lines(s.body).map((l) => para(run(l))).join('');
   return heading + body;
 }
 
