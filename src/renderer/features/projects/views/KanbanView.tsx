@@ -47,7 +47,10 @@ import { limitSentenceFor, useLimitGuard } from './use-limit-guard';
 import { buildColumns, stepColumnNames, useBoardState, type ViewColumn } from './use-board-state';
 import { cardDatePassedIds } from '../../../../core/domain/card-dates';
 import { DATE_PASSED_FILTER_NOTE } from './kanban-dates-messages';
-import { columnMenuEntries } from '../../../../core/domain/board-menu';
+import { boardMenuEntries, columnMenuEntries, type BoardMenuKey } from '../../../../core/domain/board-menu';
+import { usePilotRights } from '../../../components/pilot-rights';
+import { ClosureEntryDialogs, KanbanBoardMenu } from './KanbanBoardMenu';
+import { useClosureEntry } from './use-closure-entry';
 import { useBoardMenus, useMenuRights } from './use-board-menus';
 
 /** Colonne du tableau avec les cartes terminées du tableau (elles ne comptent pas dans la limite, D3). */
@@ -65,6 +68,10 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const board = useBoardState(ctx, view.key, info.mode, readOnly);
   const labels = useLabelsState(ctx, readOnly);
   // Menus (TL2) : droits lus sans trace, renommage et ajout en tête ouverts, focus rendu ; remis à zéro avec le tableau.
+  const pilot = usePilotRights(ctx.project);
+  const closure = useClosureEntry(ctx);
+  // Fenêtre « Étiquettes du projet » ouverte depuis le menu du tableau (sans carte).
+  const [labelsProject, setLabelsProject] = useState(false);
   const menuRights = useMenuRights(ctx.project.id, readOnly || board.fallback || info.mode === 'mixed');
   const cardCounts = useCardCounts(ctx);
   // Case « Terminé » (D3) : un simple repère du tableau, que rien du projet ne lit (D-66).
@@ -112,6 +119,8 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     setLimitFor(null);
     setLabelsFor(null);
     menus.reset();
+    setLabelsProject(false);
+    closure.close();
   }, [view.key]);
   const removedKey = removedLabelIds.join(',');
   useEffect(() => {
@@ -396,9 +405,23 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     else if (e.clientX < r.left + edge) el.scrollLeft -= 6 + Math.round((r.left + edge - e.clientX) / 3);
   };
 
+  // Menu du tableau (modèle pur) : droits de clôture lus sans trace ; l'historique y est toujours, comme l'onglet « Historique ».
+  const boardKeys = boardMenuEntries({
+    status: ctx.project.status,
+    copy,
+    canLabels: !labels.limited && labels.state !== null && (labels.canCreate || labels.canManage),
+    canClose: pilot?.('projects.close') === true,
+    canReopen: pilot?.('projects.reopen') === true,
+  });
+  const onBoardEntry = (key: BoardMenuKey) => {
+    if (key === 'labels') setLabelsProject(true);
+    else if (key === 'history') ctx.showTab('history');
+    else closure.start(key);
+  };
+
   return (
     <div className="kanban-wrap" ref={wrapRef}>
-      <KanbanModeNote steps={workflow !== null} methodName={ctx.method.definition.name} limited={board.fallback} canArrange={arrangeable} onOpenColumns={() => setPanelOpen(true)} />
+      <KanbanModeNote steps={workflow !== null} methodName={ctx.method.definition.name} limited={board.fallback} canArrange={arrangeable} onOpenColumns={() => setPanelOpen(true)} menu={<KanbanBoardMenu keys={boardKeys} status={ctx.project.status} copy={copy} onSelect={onBoardEntry} />} />
       <KanbanFilterBar filter={filter} onChange={setFilter} labels={labels.limited ? null : (labels.state?.labels ?? null)} people={peopleIn(items, filterEnv.personOf)} hidden={hiddenCards} doneInfo={boxCards > 0 && !done.limited ? { done: doneIds.size, total: boxCards } : null} />
       {filter.overdue && info.mode === 'free' ? (
         <p className="muted small" data-testid="kanban-date-passed-note">
@@ -548,22 +571,24 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
             onState={() => board.reload()}
           />
         )}
-        {labelsFor && labels.state && (
+        {(labelsFor || labelsProject) && labels.state && (
           <KanbanLabelsDialog
-            item={{ id: labelsFor.id, ref: labelsFor.ref }}
+            {...(labelsFor ? { item: { id: labelsFor.id, ref: labelsFor.ref } } : {})}
             projectId={ctx.project.id}
             state={labels.state}
             access={{ canCreate: labels.canCreate, canAttach: labels.canAttach, canManage: labels.canManage }}
             onClose={() => {
               // La carte de la fenêtre peut être sortie du filtre par la pose : sa pastille n'existe plus, le focus va au bouton « Filtrer ».
-              const gone = filtering && !matchesFilter(labelsFor, filter, filterEnv);
+              const gone = labelsFor !== null && filtering && !matchesFilter(labelsFor, filter, filterEnv);
               setLabelsFor(null);
+              setLabelsProject(false);
               if (gone) setTimeout(() => wrapRef.current?.querySelector<HTMLElement>('.kanban-filter-open')?.focus(), 0);
             }}
             onState={onLabelsState}
             onAnnounce={onLabelsAnnounce}
           />
         )}
+        <ClosureEntryDialogs ctx={ctx} entry={closure} />
         {guard.pending !== null && <KanbanLimitConfirm sentence={guard.pending} onConfirm={() => guard.answer(true)} onCancel={() => guard.answer(false)} />}
       </div>
       {!moveLocked && <p className="kanban-hint small muted">{KEYBOARD_HINT}</p>}
