@@ -826,7 +826,7 @@ describe('documents.applyDivergence : la permission d’écrire le document ne s
     ]);
     const key = `actions[${a1.ref}].titre`;
     const err = await failure(app.call('documents.applyDivergence', { documentId, versionId, key }));
-    expect(err).toEqual({ code: 'FORBIDDEN', message: expect.stringMatching(new RegExp(`^Report refusé : cette valeur irait dans l’objet ${a1.ref}`)), details: REPORT_DETAILS('items.update', key) });
+    expect(err).toEqual({ code: 'FORBIDDEN', message: expect.stringMatching(new RegExp(`^Report refusé : cette valeur irait dans l’élément ${a1.ref}`)), details: REPORT_DETAILS('items.update', key) });
     expect(leaks(err.details, ['Mia', 'Titre du document', 'Action une'])).toEqual([]);
     await app.call('access.selectAccount', { accountId: owner.id });
     expect((await app.call('items.get', { id: a1.id })).title).toBe('Action une');
@@ -942,7 +942,7 @@ describe('documents.applyDivergence : réponse identique sans rien écrire, avec
       { grant: READ, scope: object(d1.id) },
     ]);
     expect(await tryReport(app, documentId, workingPath, 'redacteur', 'pos:redacteur', `${d1.ref} — Décision SECRÈTE`)).toMatchObject({ code: 'NOT_FOUND' });
-    expect(await tryReport(app, documentId, workingPath, 'redacteur', 'pos:redacteur', `${d1.ref} — Mauvais titre`)).toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/référence un objet/) });
+    expect(await tryReport(app, documentId, workingPath, 'redacteur', 'pos:redacteur', `${d1.ref} — Mauvais titre`)).toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/référence un élément/) });
     expect(await tryReport(app, documentId, workingPath, 'redacteur', 'pos:redacteur', '')).toEqual({ applied: true });
     await app.call('access.selectAccount', { accountId: owner.id });
     expect((await app.call('items.get', { id: documentId })).fields.liee ?? null).toBeNull();
@@ -974,7 +974,7 @@ describe('documents.applyDivergence : réponse identique sans rien écrire, avec
       { grant: READ, scope: { kind: 'type', typeKey: 'decision' } },
     ]);
     expect(await tryReport(app, documentId, workingPath, key, `pos:${key}`, `${d1.ref} — Décision SECRÈTE`)).toMatchObject({ code: 'NOT_FOUND' });
-    expect(await tryReport(app, documentId, workingPath, key, `pos:${key}`, `${d1.ref} — Mauvais titre`)).toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/référence un objet/) });
+    expect(await tryReport(app, documentId, workingPath, key, `pos:${key}`, `${d1.ref} — Mauvais titre`)).toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/référence un élément/) });
   }, 60_000);
 
   it('champ « référence » de la fiche, lue et modifiable, vers une action illisible : même refus ; lecteur de l’action : réponses du module', async () => {
@@ -1001,7 +1001,7 @@ describe('documents.applyDivergence : réponse identique sans rien écrire, avec
       { grant: READ, scope: object(a2.id) },
     ]);
     expect(await tryReport(app, documentId, workingPath, 'statut', 'pos:statut', `${a2.ref} — Phare SECRÈTE`)).toMatchObject({ code: 'NOT_FOUND' });
-    expect(await tryReport(app, documentId, workingPath, 'statut', 'pos:statut', `${a2.ref} — Mauvais titre`)).toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/référence un objet/) });
+    expect(await tryReport(app, documentId, workingPath, 'statut', 'pos:statut', `${a2.ref} — Mauvais titre`)).toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/référence un élément/) });
   }, 60_000);
 
   it('« Modifier un projet » sans « Lire un projet » : même refus pour toute liaison de la fiche, valeur devinée ou non ; rien n’est écrit', async () => {
