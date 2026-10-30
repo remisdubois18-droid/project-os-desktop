@@ -7,6 +7,7 @@ import { z } from 'zod';
 import type { RiskTypeConfig, RisksConfig, RisksConfigState } from '../contracts/api/risks';
 import type { Issue } from '../contracts/errors';
 import { KEY_PATTERN, MethodDefinitionSchema, type FieldDef, type FieldType, type MethodDefinition } from '../contracts/method';
+import { TRAIT_LABELS } from '../domain/method-model';
 
 export const RISKS_MODULE_ID = 'risks';
 
@@ -63,10 +64,10 @@ export function crossCheckRisksConfig(config: RisksConfig, def: MethodDefinition
     const p = `${PREFIX}.types.${i}`;
     const type = def.objectTypes.find((t) => t.key === cfg.typeKey);
     if (!type) {
-      issues.push({ path: `${p}.typeKey`, message: `Type d’objet inconnu : ${cfg.typeKey}.` });
+      issues.push({ path: `${p}.typeKey`, message: `Type d’élément inconnu : ${cfg.typeKey}.` });
       return;
     }
-    if (!type.traits.includes('risk')) issues.push({ path: `${p}.typeKey`, message: `Le type « ${type.label} » doit porter le trait « risk ».` });
+    if (!type.traits.includes('risk')) issues.push({ path: `${p}.typeKey`, message: `Le type « ${type.label} » doit porter l’usage « ${TRAIT_LABELS.risk} ».` });
     checkField(def, cfg, cfg.probabilityField, ['enum'], `${p}.probabilityField`, 'Probabilité', issues);
     checkField(def, cfg, cfg.impactField, ['enum'], `${p}.impactField`, 'Impact', issues);
     checkField(def, cfg, cfg.scoreField, ['number'], `${p}.scoreField`, 'Criticité', issues);

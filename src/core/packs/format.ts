@@ -46,7 +46,7 @@ export const ELEMENT_PACK_MAX_BYTES = 1024 * 1024;
 export const ELEMENT_PACK_LIMITS = { workflows: 50, forms: 50, templates: 100, fields: 200 } as const;
 
 const keySchema = z.string().regex(KEY_PATTERN, 'Clé invalide : minuscules, chiffres et « _ », commençant par une lettre.');
-const sha256Schema = z.string().regex(/^[0-9a-f]{64}$/, 'Empreinte SHA-256 attendue.');
+const sha256Schema = z.string().regex(/^[0-9a-f]{64}$/, 'Code de contrôle SHA-256 attendu.');
 
 export const WorkflowElementSchema = z.strictObject({
   workflow: WorkflowSchema,
@@ -174,7 +174,7 @@ export function formElementIssues(el: FormElement): Issue[] {
 export function contentIssues(content: ElementPackContent): Issue[] {
   const issues: Issue[] = [];
   content.workflows.forEach((w, i) =>
-    workflowElementIssues(w).forEach((x) => issues.push({ path: `workflows.${i}`, message: `Workflow « ${w.workflow.label} » : ${x.message}` })),
+    workflowElementIssues(w).forEach((x) => issues.push({ path: `workflows.${i}`, message: `Étapes « ${w.workflow.label} » : ${x.message}` })),
   );
   content.forms.forEach((f, i) => formElementIssues(f).forEach((x) => issues.push({ path: `forms.${i}`, message: `Formulaire « ${f.label} » : ${x.message}` })));
   const dup = (keys: string[], what: string, path: string) => {
@@ -184,13 +184,13 @@ export function contentIssues(content: ElementPackContent): Issue[] {
       seen.add(k);
     }
   };
-  dup(content.workflows.map((w) => w.workflow.key), 'Workflow', 'workflows');
+  dup(content.workflows.map((w) => w.workflow.key), 'Étapes', 'workflows');
   dup(content.forms.map((f) => f.key), 'Formulaire', 'forms');
   dup(content.templates.map((t) => t.sha256), 'Référence de modèle', 'templates');
   // Portée d'une transition par types (`typeKeys`) : propre à la méthode d'origine, jamais admise dans un pack (ADR G-2).
   content.workflows.forEach((w, i) => {
     if ((w.workflow.transitions ?? []).some((t) => t.typeKeys !== undefined)) {
-      issues.push({ path: `workflows.${i}`, message: `Workflow « ${w.workflow.label} » : une transition porte une portée par types (typeKeys), propre à une méthode : non admise dans un pack.` });
+      issues.push({ path: `workflows.${i}`, message: `Étapes « ${w.workflow.label} » : une transition porte un périmètre par types (typeKeys), propre à une méthode : non admis dans un pack.` });
     }
   });
   return issues;
@@ -239,7 +239,7 @@ function parseUnguarded(text: string, checksumOf: ChecksumFn): ElementPack {
   }
   const pack = parsed.data as ElementPack;
   if (checksumOf(envelopeOf(pack)) !== pack.checksum) {
-    throw new PosError('VALIDATION', 'Le pack a été modifié après sa création (empreinte invalide) : il n’est pas importé. Demandez un nouvel export à son auteur.');
+    throw new PosError('VALIDATION', 'Le pack a été modifié après sa création (code de contrôle invalide) : il n’est pas importé. Demandez un nouvel export à son auteur.');
   }
   const issues = contentIssues(pack.content);
   if (issues.length > 0) throw new PosError('VALIDATION', 'Le pack contient des éléments incohérents : il n’est pas importé.', issues.slice(0, 20));
