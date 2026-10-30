@@ -67,6 +67,26 @@ const REFUSALS: Record<ProjectFileReason, SharingText> = {
     finding: 'Le dossier partagé est injoignable : il est déconnecté, déplacé, ou vous n’avez pas le droit d’y écrire.',
     advice: `Rétablissez l’accès au dossier, puis réessayez. ${NOTHING_WRITTEN}`,
   },
+  // Relais d'un projet (F3). « Rien n'a été modifié » seulement là où l'essai de l'étape qui le prouve existe.
+  clock_ahead: {
+    finding: 'Les dates de ce fichier sont dans le futur par rapport à l’horloge de ce poste.',
+    advice: `Vérifiez la date et l’heure des deux postes, puis réessayez. ${NOTHING_CHANGED}`,
+  },
+  motive_required: { finding: 'Ce fichier ne vous est pas adressé : le reprendre, c’est reprendre le projet sans l’accord de la personne qui le tenait.', advice: `Indiquez le motif de la reprise, puis réessayez. ${NOTHING_CHANGED}` },
+  motive_invalid: { finding: 'Le motif n’est pas valable : il doit faire de 3 à 500 caractères, sans caractère de contrôle ni code technique.', advice: `Corrigez le motif, puis réessayez. ${NOTHING_CHANGED}` },
+  recipient_invalid: { finding: 'Le nom de la personne à qui donner le projet n’est pas valable.', advice: `Écrivez un nom habituel, puis réessayez. ${NOTHING_WRITTEN}` },
+  offer_changed: { finding: 'Ce fichier a changé depuis que vous l’avez regardé.', advice: `Regardez-le de nouveau avant de le reprendre. ${NOTHING_CHANGED}` },
+  update_unknown: { finding: 'Ce projet n’a pas été donné ni rendu depuis ce poste : ce fichier ne le remplace pas.', advice: 'Gardez votre version.' },
+  changed_here: { finding: 'Le projet a changé sur ce poste depuis qu’il a été donné.', advice: 'Gardez votre version : le fichier reste dans le dossier partagé.' },
+  already_current: { finding: 'Ce projet est déjà à jour avec ce fichier.', advice: 'Il n’y a rien à reprendre.' },
+  history_older: { finding: 'L’historique de ce fichier est plus ancien que celui de ce poste.', advice: 'Gardez votre version.' },
+  history_diverged: { finding: 'Ce poste et ce fichier ont chacun des modifications que l’autre n’a pas.', advice: 'Gardez votre version : le fichier reste dans le dossier partagé.' },
+  relay_busy: { finding: 'Ce projet a déjà un don ou un prêt en cours sur ce poste.', advice: `Rendez-le ou reprenez la main d’abord. ${NOTHING_WRITTEN}` },
+  holding: { finding: 'Ce projet vous a été prêté.', advice: `Rendez-le d’abord à la personne qui vous l’a prêté. ${NOTHING_WRITTEN}` },
+  not_lent: { finding: 'Ce projet ne vous a pas été prêté.', advice: `Il n’y a rien à rendre. ${NOTHING_WRITTEN}` },
+  not_given: { finding: 'Ce projet n’a pas de don en cours sur ce poste.', advice: `Il n’y a rien à reprendre ni à prolonger. ${NOTHING_WRITTEN}` },
+  date_invalid: { finding: 'La date de fin n’est pas valable : elle doit être un jour réel du calendrier, pas avant aujourd’hui et dans les trois ans.', advice: `Choisissez une autre date, ou laissez vide pour donner définitivement. ${NOTHING_WRITTEN}` },
+  in_trash: { finding: 'Ce projet est dans la corbeille de ce poste.', advice: `Restaurez-le d’abord, puis recommencez. ${NOTHING_WRITTEN}` },
 };
 
 /** Phrases propres à la différence de version : le côté en retard est nommé. Sans côté (colonnes différentes à versions égales) : phrase générique. */
