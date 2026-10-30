@@ -19,6 +19,7 @@ import { KanbanLabelChips, KanbanLabelsButton } from './KanbanLabelChips';
 import { ModuleCellView } from './module-columns';
 import { stepMention } from './use-board-state';
 import type { CardCount } from './use-card-counts';
+import { DATE_PASSED } from './kanban-dates-messages';
 
 export interface KanbanCardProps {
   item: Item;
@@ -26,6 +27,8 @@ export interface KanbanCardProps {
   stateLabels: Readonly<Record<string, string>>;
   dragging: boolean;
   overdue: boolean;
+  /** Échéance dépassée d'une carte sans étapes (TL1) : une indication du tableau, absente d'une carte cochée « Terminé ». */
+  datePassed?: boolean | undefined;
   /** Trait d'insertion porté par cette carte : avant elle, ou après la dernière. */
   dropSpot: 'before' | 'after' | undefined;
   readOnly: boolean;
@@ -48,7 +51,7 @@ export interface KanbanCardProps {
   done?: { isDone: boolean; doneAt: string | null; box: DoneBoxHandlers | null } | undefined;
 }
 
-export function KanbanCard({ item: i, def, stateLabels, dragging, overdue, dropSpot, readOnly, computedKeys, computed, onOpen, onDragStart, onDragEnd, onKeyDown, labels = [], onLabels, counts, done }: KanbanCardProps) {
+export function KanbanCard({ item: i, def, stateLabels, dragging, overdue, datePassed, dropSpot, readOnly, computedKeys, computed, onOpen, onDragStart, onDragEnd, onKeyDown, labels = [], onLabels, counts, done }: KanbanCardProps) {
   const type = findType(def, i.typeKey);
   const assignee = roleOf(def, i, 'assignee');
   const due = dateOf(def, i, 'due', 'date');
@@ -88,6 +91,11 @@ export function KanbanCard({ item: i, def, stateLabels, dragging, overdue, dropS
         {assignee ? <span>{String(assignee)}</span> : null}
         {due ? <span>Échéance {displayValue({ key: 'd', label: 'd', type: 'date' }, due)}</span> : null}
         {overdue ? <OverdueTag compact /> : null}
+        {datePassed ? (
+          <span className="badge badge-danger" data-date-passed="true">
+            {DATE_PASSED}
+          </span>
+        ) : null}
         {priority ? <span className={`prio prio-${String(priority)}`}>{displayValue(priorityField, priority)}</span> : null}
         {computedKeys.map((key) => (
           <ModuleCellView key={key} cell={computed?.[key]?.[i.id]} column={key} />

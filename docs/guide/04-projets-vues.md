@@ -329,6 +329,47 @@ postes doivent être à jour** avant d’utiliser la case.
 une personne daltonienne, un écran tactile, deux PC réels (la synchronisation n’a été essayée qu’avec deux postes simulés dans un
 seul processus) et la migration sur un espace réel (elle n’est jouée que sur des espaces construits par les essais).
 
+### Un tableau avec dates et responsable
+
+**Où.** Sur la page « Projets », le bouton **« Nouveau tableau »** (à côté de « Nouveau projet ») ouvre un champ : tapez un nom, puis
+Entrée. Un tableau **est** un projet de la méthode « Tableau libre » (dernière version, 1.2.0) : il apparaît dans « Projets » avec les
+autres, et il est créé **vide** (« Commencer avec À faire, En cours, Fait » est proposé sur le tableau). Un nom vide est refusé, un nom de
+plus de 200 signes aussi (il n'est jamais coupé). Échap ou « Annuler » ferme le champ.
+
+**Les trois champs.** Dans la fiche de la carte : **Responsable** (un seul nom libre), **Début** et **Échéance**, tous facultatifs. Ils
+se voient sur la carte, dans la fiche, dans la **Liste**, le **Calendrier** (la carte est placée à son échéance ; une carte qui n'a
+qu'un début n'y figure pas), le **Planning** (une barre du début à l'échéance) et dans les filtres du tableau (« Cette semaine », par
+personne).
+
+**Ce que l'échéance ne fait pas.** Elle est une information de la carte, rien de plus : elle **ne change ni l'avancement, ni aucun
+nombre, retard ou alerte du tableau de bord, ni les Rappels et la notification du lancement, ni la liste des projets, ni le
+portefeuille, ni l'agenda exporté**. Une carte de ce tableau ne vous « sonne » donc jamais. Le tableau reste un outil facultatif.
+**Ce qui montre ces dates sans les compter :** l'encart « Cartes » du tableau de bord (il écrit la date et le responsable de chaque
+carte et les range par date), l'encart « Prochaine action » (il écrit le responsable) et, sur votre geste et après votre accord,
+l'envoi du contexte à un assistant IA, qui peut citer ces dates. **Dépendances** et **Références de planning** lisent aussi ces dates,
+mais seulement si vous employez ces fonctions.
+
+**« Échéance dépassée ».** Quand l'échéance d'une carte est passée, la carte l'écrit en toutes lettres. C'est une **indication du
+tableau**, pas le retard du projet : elle disparaît dès que vous cochez la case « Terminé » de la carte, et le filtre « En retard »
+retient ces cartes tant qu'elles ne sont pas cochées. Elle n'est pas montrée dans le Calendrier ni dans le Planning. **Cela précise la
+phrase de la section précédente** (« une carte cochée dont l'échéance est dépassée reste en retard ») : elle vaut pour les cartes dont
+l'échéance est une échéance de tâche ; sur ce tableau, rien n'est « en retard » pour le projet. Si vous n'avez pas le droit de lire
+la case « Terminé », la mention n'est pas affichée non plus.
+
+**Le responsable et les comptes.** Le responsable est un nom libre. En équipe, **un nom identique (même casse, mêmes espaces) à celui
+d'un compte désigne ce compte** : la carte lui apparaît dans « Ce qui me concerne » et une règle « seulement mes éléments » peut lui
+ouvrir la carte.
+
+**Un tableau déjà créé.** Il reste en version 1.0.0 (sans ces champs) tant que vous n'acceptez pas la migration : « Fiche projet »,
+**Version de la méthode**. L'examen annonce « aucune valeur retirée » ; le retour à la 1.0.0 est possible, mais une fois des dates saisies
+il retirerait ces valeurs et le dit avant d'agir.
+
+**Limites.** Pas d'heure d'échéance, un seul responsable par carte, un début après l'échéance est accepté. Deux postes qui modifient la
+même date avant de se synchroniser présentent un conflit « même champ » à arbitrer. En équipe, un poste pas encore mis à jour ne
+connaît pas la version 1.2.0 : mettez tous les postes à jour avant de créer un tableau (le fichier d'un projet de cette version est
+refusé en clair sur un poste qui ne l'a pas). **Pas essayé** : Windows, une vraie personne devant l'écran, un lecteur d'écran (annonce
+de « Échéance dépassée » et du champ « Nom du tableau »), deux PC réels, la migration sur un espace réel.
+
 ## Exporter une vue
 
 Le bouton d’export d’une vue (**Exporter…**) enregistre ce qui est affiché — mêmes colonnes, filtres, recherche et tri
