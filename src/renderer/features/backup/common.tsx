@@ -26,7 +26,7 @@ export function defaultBackupName(workspaceName: string, ext = 'posbackup', labe
 export function SummaryLine({ summary }: { summary: BackupSummary }) {
   return (
     <span>
-      {plural(summary.projects, 'projet', 'projets')}, {plural(summary.items, 'objet', 'objets')}, {plural(summary.links, 'lien', 'liens')},{' '}
+      {plural(summary.projects, 'projet', 'projets')}, {plural(summary.items, 'élément', 'éléments')}, {plural(summary.links, 'lien', 'liens')},{' '}
       {plural(summary.proposals, 'proposition', 'propositions')}, {plural(summary.methods, 'version de méthode', 'versions de méthodes')},{' '}
       {plural(summary.events, 'événement', 'événements')}, {plural(summary.files, 'fichier', 'fichiers')}
     </span>

@@ -343,8 +343,8 @@ export function TranscriptPanel({ transcriptId, projectId, recordingId, afterTex
                           r.run.outcome === 'failed'
                             ? `Aucune proposition : ${r.run.error}`
                             : r.run.outcome === 'drafted'
-                              ? `${r.drafts.length} proposition(s) présentée(s) ci-dessous : publiez-les dans l’équipe. Aucun objet ni proposition n’a été créé.`
-                              : `${r.proposals.length} proposition(s) à valider (onglet « Assistants » du projet). Aucun objet n’a été créé.`,
+                              ? `${r.drafts.length} proposition(s) présentée(s) ci-dessous : publiez-les dans l’équipe. Aucun élément ni proposition n’a été créé.`
+                              : `${r.proposals.length} proposition(s) à valider (onglet « Assistants » du projet). Aucun élément n’a été créé.`,
                         );
                         setPreview(null);
                         setRepeat(false);
@@ -365,7 +365,7 @@ export function TranscriptPanel({ transcriptId, projectId, recordingId, afterTex
         <fieldset className="recordings-box">
           <legend>Propositions à publier dans l’équipe</legend>
           <p className="small muted">
-            Ces propositions sont présentées sur ce poste seulement : aucun objet ni proposition n’existe encore dans l’équipe. La publication les crée pour tous les
+            Ces propositions sont présentées sur ce poste seulement : aucun élément ni proposition n’existe encore dans l’équipe. La publication les crée pour tous les
             membres, en une seule opération ; la citation reste sur ce poste.
           </p>
           {t.extractions

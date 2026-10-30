@@ -63,7 +63,7 @@ function MethodSummary({ record }: { record: MethodVersionRecord | undefined }) 
   return (
     <div className="method-summary">
       <div>
-        <strong>Contenu :</strong> {d.objectTypes.map((t) => t.pluralLabel).join(', ') || 'aucun type d’objet'}
+        <strong>Contenu :</strong> {d.objectTypes.map((t) => t.pluralLabel).join(', ') || 'aucun type d’élément'}
       </div>
       <div>
         <strong>Vues :</strong> {d.views.map((v) => v.label).join(', ') || 'aucune'}

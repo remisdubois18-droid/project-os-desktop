@@ -205,7 +205,7 @@ export function GuestMeetingDoc({ doc: d }: { doc: GuestMeetingDocument }) {
                 </li>
               ))}
             </ul>
-            <p className="small muted">Ces objets appartiennent au projet d’origine ; la copie ne permet pas de les ouvrir.</p>
+            <p className="small muted">Ces éléments appartiennent au projet d’origine ; la copie ne permet pas de les ouvrir.</p>
           </section>
         )}
         {d.minutesDraft !== null && (

@@ -62,7 +62,7 @@ function ScheduleDialog({ ctx, onClose, onScheduled }: { ctx: ProjectContext; on
       )}
       <form id="meetings-schedule" onSubmit={submit}>
         {objectTypes.length > 1 && (
-          <FormField label="Type d’objet" htmlFor="meetings-object-type">
+          <FormField label="Type d’élément" htmlFor="meetings-object-type">
             <select id="meetings-object-type" value={typeKey} onChange={(e) => setTypeKey(e.target.value)}>
               {objectTypes.map((t) => (
                 <option key={t.key} value={t.key}>
