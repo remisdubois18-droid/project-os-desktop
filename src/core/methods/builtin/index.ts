@@ -7,6 +7,7 @@ import { blankMethod } from './blank';
 import { blankMethod_1_0_0 } from './blank-1.0.0';
 import { blankMethod_1_1_0 } from './blank-1.1.0';
 import { boardMethod_1_0_0 } from './board-1.0.0';
+import { boardMethod_1_2_0 } from './board-1.2.0';
 import { phasesMethod } from './phases';
 import { phasesMethod_1_0_0 } from './phases-1.0.0';
 import { phasesMethod_1_3_0 } from './phases-1.3.0';
@@ -29,12 +30,14 @@ export const BUILTIN_METHODS: readonly MethodDefinition[] = [
   blankMethod,
   blankMethod_1_0_0,
   boardMethod_1_0_0,
+  boardMethod_1_2_0,
 ];
 export {
   blankMethod,
   blankMethod_1_0_0,
   blankMethod_1_1_0,
   boardMethod_1_0_0,
+  boardMethod_1_2_0,
   phasesMethod,
   phasesMethod_1_0_0,
   phasesMethod_1_3_0,
