@@ -253,6 +253,24 @@ export interface ProjectFileTaken extends ProjectFileApplied {
   withoutConsent: boolean;
 }
 
+/** Résultat d'un retour : le dépôt de F2 plus ce que le relais ajoute. `alreadyHandedBack` : le projet avait déjà été rendu tel quel, rien n'est écrit. */
+export interface ProjectFileHandedBack extends ProjectFileDeposited {
+  relayId: string;
+  returnedTo: string | null;
+  alreadyHandedBack: boolean;
+}
+
+/** Fin ou changement d'un relais de ce poste (reprise de la main, prolongation) : actes locaux, jamais un fichier supprimé. */
+export interface ProjectRelayChanged {
+  relayId: string;
+  projectId: string;
+  /** Nom du fichier donné, qui **reste** dans le dossier partagé (l'application ne supprime jamais) ; `null` s'il n'avait pas été écrit. */
+  fileName: string | null;
+  until: string | null;
+  /** Avertissements en français : la trace n'a pas pu être écrite. Jamais un refus. */
+  warnings: string[];
+}
+
 export const projectfileParams = {
   /**
    * Fabrique le fichier du projet à `filePath` (hors du dossier de l'espace, extension `.posprojet`, jamais d'écrasement).
@@ -297,6 +315,12 @@ export const projectfileParams = {
    * facultatif. Jamais d'écrasement ; un seul relais ouvert par projet.
    */
   'projectfile.give': z.strictObject({ projectId: idSchema, plain: z.boolean().optional(), to: z.string().max(20_000).nullable().optional(), until: z.string().max(40).nullable().optional() }),
+  /** Rend un projet prêté (F3) : écrit un fichier de retour dans le dossier partagé et ferme le prêt. `plain: true` obligatoire. */
+  'projectfile.handBack': z.strictObject({ projectId: idSchema, plain: z.boolean().optional() }),
+  /** Reprend la main sur un projet donné (F3) : ferme le relais de ce poste, motif obligatoire ; le fichier donné reste dans le dossier. */
+  'projectfile.reclaim': z.strictObject({ projectId: idSchema, motive: z.string().max(5_000) }),
+  /** Prolonge un prêt (F3) : change **la date de ce poste** seulement ; l'autre poste garde celle qu'il a lue. */
+  'projectfile.extend': z.strictObject({ projectId: idSchema, until: z.string().max(40) }),
   'projectfile.apply': z.strictObject({ filePath, expected: z.strictObject({ bodySha256: z.string().regex(/^[0-9a-f]{64}$/) }) }),
 };
 
@@ -310,6 +334,9 @@ export interface ProjectFileResults {
   'projectfile.givePreview': ProjectFileGivePreview;
   'projectfile.give': ProjectFileGiven;
   'projectfile.take': ProjectFileTaken;
+  'projectfile.handBack': ProjectFileHandedBack;
+  'projectfile.reclaim': ProjectRelayChanged;
+  'projectfile.extend': ProjectRelayChanged;
 }
 
 export type ProjectFileApi = ModuleApi<typeof projectfileParams, ProjectFileResults>;
