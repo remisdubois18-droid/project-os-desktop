@@ -23,6 +23,7 @@ import type { MethodDefinition, ViewDef } from '../../../core/contracts/method';
 import { findType } from '../../../core/domain/method-model';
 import { DEFAULT_VIEW_TABLE_OPTIONS, type ViewTableOptions } from '../../../core/domain/view-table';
 import type { ProjectTab } from '../types';
+import { EMPTY_FILTER, normalizeFilter, type KanbanFilter } from './views/kanban-filter';
 
 /* ------------------------------------------------------------------ UI-06 : six familles */
 
@@ -185,6 +186,8 @@ interface ProjectNavSession {
   tab: string | null;
   /** Options d'affichage mémorisées par vue Liste. */
   viewOptions: Map<string, ViewSession>;
+  /** Filtre commun des quatre vues (TL3, D-84) et la clé du compte sous laquelle il a été posé ; `null` : aucun filtre. */
+  filter: { accountKey: string; value: KanbanFilter } | null;
 }
 
 const sessions = new Map<string, ProjectNavSession>();
@@ -199,7 +202,7 @@ function sessionFor(projectId: string): ProjectNavSession {
   for (const key of sessions.keys()) if (key !== projectId) sessions.delete(key);
   let s = sessions.get(projectId);
   if (!s) {
-    s = { tab: null, viewOptions: new Map() };
+    s = { tab: null, viewOptions: new Map(), filter: null };
     sessions.set(projectId, s);
   }
   return s;
@@ -229,6 +232,28 @@ export function rememberedNavTab(projectId: string): string | null {
 
 export function rememberNavTab(projectId: string, tab: string): void {
   sessionFor(projectId).tab = tab;
+}
+
+/**
+ * Filtre commun des quatre vues (TL3, D-84), gardé **dans la mémoire de l'écran seulement** (jamais écrit, jamais envoyé) : rendu
+ * au retour dans le même projet sous le même compte, vide sinon. La clé du compte est comparée ici : l'effacement ne dépend pas de
+ * `navScopeChanged` (appelée après le premier rendu) — le texte tapé par un autre compte n'est jamais rendu. Le filtre rendu est
+ * reconstruit champ par champ (`normalizeFilter`) ; un autre projet efface celui-ci avec les autres repères (`sessionFor`).
+ */
+export function rememberedFilter(projectId: string, accountKey: string | null): KanbanFilter {
+  const session = sessionFor(projectId);
+  if (accountKey === null || session.filter === null) return EMPTY_FILTER;
+  if (session.filter.accountKey !== accountKey) {
+    session.filter = null;
+    return EMPTY_FILTER;
+  }
+  return normalizeFilter(session.filter.value);
+}
+
+/** Mémorise le filtre du projet pour la session ; compte pas encore lu (`null`) : rien n'est mémorisé. */
+export function rememberFilter(projectId: string, accountKey: string | null, filter: KanbanFilter): void {
+  if (accountKey === null) return;
+  sessionFor(projectId).filter = { accountKey, value: normalizeFilter(filter) };
 }
 
 /** Dit une fois à l'écran qu'un filtre mémorisé devenu incompatible a été remis à zéro (UI-10). */

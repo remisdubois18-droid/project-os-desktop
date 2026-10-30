@@ -27,6 +27,8 @@ const SettingsSchema = z.object({
    */
   boardReminders: z.boolean().optional().catch(undefined),
   boardLeadDays: z.union([z.literal(0), z.literal(1), z.literal(3), z.literal(7)]).optional().catch(undefined),
+  /** Touches `f` et `x` du filtre (TL3) : réglage de ce poste, jamais synchronisé ; absent ou illisible = activé (une valeur illisible ne fait perdre ni le profil ni les espaces récents). */
+  keyShortcuts: z.boolean().optional().catch(undefined),
   /** Dernier jour (AAAA-MM-JJ) où la notification des cartes du tableau a été affichée, par identifiant d'espace (TL1B) ; jamais synchronisé. */
   boardReminderDays: z.record(z.string(), z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).catch({}),
   /** « Dossier des documents » (P4B) : réglage de ce poste, clé = identifiant d'espace, jamais synchronisé ni sauvegardé ; absent = dans l'espace. */

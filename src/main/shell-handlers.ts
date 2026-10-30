@@ -11,6 +11,7 @@ import { PREVIEW_PREFIX } from '../backend/modules/documents/conversions';
 import { isWithinDirectory, realPathOf } from '../backend/util/paths';
 import type { BoardDesktopReminders } from './board-reminders';
 import type { DesktopReminders } from './desktop-reminders';
+import type { KeyShortcuts } from './key-shortcuts';
 import type { SecretClipboard } from './secret-clipboard';
 import { isProgramFile, PROGRAM_OPEN_REFUSAL } from '../core/documents/program-files';
 
@@ -84,6 +85,7 @@ export function createShellHandlers(
   reminders?: DesktopReminders,
   getDocumentsDir: () => string | null = () => null,
   boardReminders?: BoardDesktopReminders,
+  keyShortcuts?: KeyShortcuts,
 ): Handlers<keyof ShellApi & string> {
   const withWindow = <T>(fn: (w: BrowserWindow | undefined) => Promise<T>) => fn(getWindow() ?? undefined);
   return {
@@ -153,6 +155,14 @@ export function createShellHandlers(
     'shell.setBoardReminderSettings': (p) => {
       if (!boardReminders) throw new PosError('UNSUPPORTED', 'Les rappels des cartes du tableau ne sont pas disponibles ici.');
       return boardReminders.setSettings({ ...(p.enabled !== undefined ? { enabled: p.enabled } : {}), ...(p.leadDays !== undefined ? { leadDays: p.leadDays } : {}) });
+    },
+    'shell.getShortcutSettings': () => {
+      if (!keyShortcuts) throw new PosError('UNSUPPORTED', 'Le réglage des touches n’est pas disponible ici.');
+      return keyShortcuts.getSettings();
+    },
+    'shell.setShortcutSettings': (p) => {
+      if (!keyShortcuts) throw new PosError('UNSUPPORTED', 'Le réglage des touches n’est pas disponible ici.');
+      return keyShortcuts.setSettings({ enabled: p.enabled });
     },
   };
 }

@@ -17,3 +17,7 @@
 .kanban-filter-choices { display: flex; flex-wrap: wrap; gap: 4px 14px; }
 .kanban-filter-choice { display: inline-flex; align-items: center; gap: 6px; min-height: 24px; }
 .kanban-filter-note { margin: 0; }
+
+/* Touches f et x (TL3) : le cadre de la vue reçoit le focus sans anneau (il n'est pas un contrôle) ; la case de la fenêtre. */
+[data-filter-frame]:focus { outline: none; }
+.kanban-filter-keys { display: grid; gap: 4px; }
