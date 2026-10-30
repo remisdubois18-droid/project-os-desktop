@@ -3,7 +3,9 @@
  * l'avance « Me prévenir ») puis, à l'étape 3, la notification de bureau. Service **séparé** de `DesktopReminders` : ni sa garde,
  * ni son interrupteur, ni son texte, ni son contrat (`shell.notifyDesktop`) ne sont touchés. Aucun service d'arrière-plan.
  */
-import { BOARD_LEAD_DAYS, type BoardReminderSettings } from '../core/contracts/api/shell';
+import { BOARD_LEAD_DAYS, type BoardReminderSettings, type DesktopReminderSkip } from '../core/contracts/api/shell';
+import { plural } from '../core/domain/text';
+import type { NotificationPort } from './desktop-reminders';
 
 export type { BoardReminderSettings };
 
@@ -37,14 +39,67 @@ export function writeBoardSettings(store: BoardSettingsStore, patch: Partial<Boa
   return readBoardSettings(store);
 }
 
+/** Les deux nombres de la notification (ceux du centre pour le délai « Me prévenir » du poste). */
+export interface BoardCardCounts {
+  overdue: number;
+  soon: number;
+}
+
+/** Phrase de la notification ; `null` si rien n'est à signaler. Seuls les nombres y entrent : jamais un titre de carte (écran verrouillé, partage d'écran). */
+export function boardReminderText(c: BoardCardCounts): string | null {
+  const parts = [
+    ...(c.overdue > 0 ? [plural(c.overdue, 'carte en retard', 'cartes en retard')] : []),
+    ...(c.soon > 0 ? [plural(c.soon, 'carte à échéance proche', 'cartes à échéance proche')] : []),
+  ];
+  return parts.length > 0 ? parts.join(', ') : null;
+}
+
 export interface BoardDesktopRemindersDeps {
   /** Réglages du poste, relus à chaque demande. */
   read: () => BoardReminderSettings;
   write: (patch: Partial<BoardReminderSettings>) => BoardReminderSettings;
+  /** Port de notification partagé avec `DesktopReminders` (le même double d'essai en développement), jamais sa garde. */
+  port: NotificationPort;
+  /** Jour du poste (AAAA-MM-JJ, date locale) : injectable dans les essais. */
+  today: () => string;
+  /** Espace ouvert (`null` : aucun). */
+  workspaceId: () => string | null;
+  /** Dernier jour notifié pour cet espace, et son inscription (`boardReminderDays`, propre à cette notification). */
+  lastDay: (workspaceId: string) => string | null;
+  setLastDay: (workspaceId: string, day: string) => void;
+  /** Clic sur la notification : fenêtre au premier plan. */
+  focusWindow: () => void;
+  title: string;
 }
 
 export class BoardDesktopReminders {
   constructor(private readonly deps: BoardDesktopRemindersDeps) {}
+
+  /**
+   * Une fois par jour et par espace, au premier tour de la journée (lancement ou passage de minuit application ouverte). Le jour
+   * n'est inscrit qu'à l'émission : un interrupteur coupé, un refus du système ou un jour sans rien à signaler n'épuisent rien.
+   * Ni la garde ni l'interrupteur de la notification existante n'interviennent.
+   */
+  notify(counts: BoardCardCounts): { shown: boolean; reason?: DesktopReminderSkip } {
+    if (!this.deps.read().enabled) return { shown: false, reason: 'disabled' };
+    const workspace = this.deps.workspaceId();
+    if (workspace === null) return { shown: false, reason: 'nothing' };
+    const day = this.deps.today();
+    if (this.deps.lastDay(workspace) === day) return { shown: false, reason: 'already' };
+    const body = boardReminderText(counts);
+    if (body === null) return { shown: false, reason: 'nothing' };
+    if (!this.deps.port.isSupported()) return { shown: false, reason: 'unsupported' };
+    try {
+      const n = this.deps.port.create({ title: this.deps.title, body });
+      n.onClick(this.deps.focusWindow);
+      n.show();
+    } catch {
+      // Le système a refusé l'affichage : rien n'est inscrit, un prochain tour peut réessayer.
+      return { shown: false, reason: 'unsupported' };
+    }
+    this.deps.setLastDay(workspace, day);
+    return { shown: true };
+  }
 
   getSettings(): BoardReminderSettings {
     return this.deps.read();

@@ -159,6 +159,8 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   // TL1B : notification et « Me prévenir » des rappels des cartes du tableau, réglages de ce poste (settings.json), jamais synchronisés.
   'shell.getBoardReminderSettings': always('Lire les réglages des rappels des cartes du tableau de ce poste', 'workspace', POSTE),
   'shell.setBoardReminderSettings': always('Régler les rappels des cartes du tableau de ce poste (notification, avance)', 'workspace', POSTE, 'write'),
+  // TL1B : notification des cartes du tableau ; deux nombres bornés reçus, texte composé par le processus principal, aucune donnée de l'espace lue.
+  'shell.notifyBoardCards': always('Afficher la notification des cartes du tableau (nombres seulement)', 'workspace', POSTE),
   // Coffre des secrets du poste (CH-87, SEC-01) : réglage du poste lui-même, jamais les données de l'espace.
   'vault.status': always('Lire l’état du coffre des secrets', 'workspace', POSTE),
   'vault.create': always('Créer un coffre applicatif', 'workspace', POSTE, 'write'),

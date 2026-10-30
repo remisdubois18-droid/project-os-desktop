@@ -93,6 +93,15 @@ export const shellParams = {
   /** Réglages des rappels des cartes du tableau de ce poste (TL1B) : la notification, activée ou coupée, et l'avance « Me prévenir ». Jamais synchronisés. */
   'shell.getBoardReminderSettings': noParams,
   'shell.setBoardReminderSettings': z.strictObject({ enabled: z.boolean().optional(), leadDays: boardLead.optional() }),
+  /**
+   * Notification de bureau des cartes du tableau (TL1B, D-69) : deux entiers bornés (cartes en retard, cartes à échéance proche),
+   * aucun texte, aucun titre de carte. Le processus principal compose la phrase et émet la notification, une fois par jour et par
+   * espace selon le réglage ; elle est indépendante de `shell.notifyDesktop` (garde, interrupteur, texte).
+   */
+  'shell.notifyBoardCards': z.strictObject({
+    overdue: z.number().int().min(0).max(REMINDER_COUNT_MAX),
+    soon: z.number().int().min(0).max(REMINDER_COUNT_MAX),
+  }),
 } as const;
 
 /** Destination choisie ; `replaceConfirmed` : la cible existe et son remplacement a été confirmé (EC-51). */
@@ -120,6 +129,8 @@ export interface ShellResults {
   'shell.setReminderSettings': ReminderSettings;
   'shell.getBoardReminderSettings': BoardReminderSettings;
   'shell.setBoardReminderSettings': BoardReminderSettings;
+  /** Comme `shell.notifyDesktop` : `shown` faux, `reason` dit pourquoi. */
+  'shell.notifyBoardCards': { shown: boolean; reason?: DesktopReminderSkip };
 }
 
 export type ShellApi = ModuleApi<typeof shellParams, ShellResults>;

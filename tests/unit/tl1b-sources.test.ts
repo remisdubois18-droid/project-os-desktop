@@ -16,6 +16,7 @@ describe('sources de l’interface', () => {
     const defined = 'shell.notifyBoardCards' in shellParams;
     const hits = walk('src/renderer').filter((f) => readFileSync(f, 'utf8').includes('Notification des cartes du tableau'));
     if (!defined) expect(hits).toEqual([]);
+    else expect(hits.length).toBeGreaterThan(0); // défini au contrat : la case existe à l'écran (jamais une notification sans son interrupteur)
   });
 
   it('clés propres à la section des cartes : jamais « groupe:identifiant », qui collisionnerait avec celles du projet', () => {

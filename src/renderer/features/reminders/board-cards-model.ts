@@ -11,6 +11,12 @@ import { badgeName } from './reminders-model';
 export const BOARD_SECTION_LABEL = 'Cartes du tableau';
 export const LEAD_LABEL = 'Me prévenir';
 
+/** Case de la notification des cartes du tableau (étape 3) et ses deux phrases d'information. */
+export const BOARD_NOTIFICATION_LABEL = 'Notification des cartes du tableau';
+export const BOARD_NOTIFICATION_NOTE =
+  'Cette notification s’affiche une fois par jour, au lancement de l’application ou au passage de minuit si elle reste ouverte. Elle ne dit que des nombres, jamais le titre d’une carte.';
+export const BOARD_NOTIFICATION_ONLY_NOTE = 'Elle est indépendante de la notification de bureau des rappels : le même jour, vous pouvez recevoir les deux.';
+
 export const BOARD_GROUP_LABELS: Record<BoardCardGroupKey, string> = {
   overdue: 'En retard',
   soon: 'Échéance proche',
