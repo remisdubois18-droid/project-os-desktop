@@ -141,12 +141,12 @@ test('séance : réserve saisie en séance, console, clôture, brouillon, public
   await shot(page, 'e3-01-console');
 
   // 3. Saisie rapide d'une réserve depuis le point courant (SCR-S1).
-  await r1.getByRole('button', { name: 'Saisir un objet depuis « Hébergement »' }).click();
-  await dialog.getByLabel('Nature de l’objet').selectOption({ label: 'Réserve' });
+  await r1.getByRole('button', { name: 'Saisir un élément depuis « Hébergement »' }).click();
+  await dialog.getByLabel('Nature de l’élément').selectOption({ label: 'Réserve' });
   await dialog.getByLabel('Titre', { exact: false }).first().fill('Hébergement non validé');
   await dialog.getByLabel('Acteur').fill('sponsor');
   await shot(page, 'e3-02-saisie-reserve');
-  await dialog.getByRole('button', { name: 'Enregistrer l’objet' }).click();
+  await dialog.getByRole('button', { name: 'Enregistrer l’élément' }).click();
   await expect(dialog).toBeHidden();
   await r1.getByRole('tab', { name: /^Préparation/ }).click();
   await expect(r1.locator('.meetings-agenda li', { hasText: 'RS-1' })).toBeVisible();

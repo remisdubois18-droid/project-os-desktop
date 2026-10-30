@@ -48,8 +48,8 @@ function PointNotes({ point, index, current, editable, onPropose, onCreate }: { 
               Proposer…
             </Button>
             {onCreate && (
-              <Button size="sm" onClick={() => onCreate(point.title)} aria-label={`Saisir un objet depuis « ${point.title} »`}>
-                Saisir un objet…
+              <Button size="sm" onClick={() => onCreate(point.title)} aria-label={`Saisir un élément depuis « ${point.title} »`}>
+                Saisir un élément…
               </Button>
             )}
           </>
@@ -82,8 +82,8 @@ function GeneralNotes({ detail, onPropose, onCreate }: { detail: MeetingDetail; 
             Proposer…
           </Button>
           {onCreate && (
-            <Button size="sm" onClick={() => onCreate('Notes générales')} aria-label="Saisir un objet depuis les notes générales">
-              Saisir un objet…
+            <Button size="sm" onClick={() => onCreate('Notes générales')} aria-label="Saisir un élément depuis les notes générales">
+              Saisir un élément…
             </Button>
           )}
           {dirty && <span className="small meetings-dirty">Modifications non enregistrées</span>}

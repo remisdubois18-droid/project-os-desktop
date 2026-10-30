@@ -1,6 +1,6 @@
 /**
  * CORR-AUDIT-47 — corrections de l'audit croisé sur le tableau Kanban (UC-16) : type de la carte de l'ajout rapide selon le
- * tableau courant, bouton « Colonnes » d'un tableau libre vide, « Déroger… » périmé, sortie du filtre par un déplacement,
+ * tableau courant, bouton « Colonnes » d'un tableau libre vide, « Exception justifiée… » périmé, sortie du filtre par un déplacement,
  * focus au clavier (ajout rapide, filtre) et filtre par une étiquette retirée. Écran réel (Electron), souris et clavier.
  * Règle : jamais `check()` / `uncheck()` sur une case dont l'état vient de l'écriture au serveur : on clique, puis on attend l'état.
  */
@@ -154,7 +154,7 @@ async function publishRefusMethod(page: Page): Promise<void> {
   await api(page, 'methods.publish', { key: draft.key, version: draft.version });
 }
 
-test('plus de « Déroger… » au tableau : déposer une carte vers une étape que la méthode refuse la range sans rien refuser ni écrire ; la fiche garde les règles (K-LIBRE, D-66)', async () => {
+test('plus de « Exception justifiée… » au tableau : déposer une carte vers une étape que la méthode refuse la range sans rien refuser ni écrire ; la fiche garde les règles (K-LIBRE, D-66)', async () => {
   test.setTimeout(180_000);
   const s = sandbox();
   const { app, page, projectId } = await setup(s, 'Projet refus', /Méthode d’essai refus/, publishRefusMethod);
@@ -170,16 +170,16 @@ test('plus de « Déroger… » au tableau : déposer une carte vers une étape 
   await dragCardToPosition(page, 'A-1', { name: 'Terminée', bottom: true });
   await expect(page.locator('.kanban-col[aria-label="Colonne Terminée"] .kanban-card[data-item-ref="A-1"]')).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Déroger…' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Exception justifiée…' })).toHaveCount(0);
   await expect(page.locator('.kanban-derogate')).toHaveCount(0);
   expect(await api(page, 'items.get', { id: a1.id })).toMatchObject({ state: before.state, rev: before.rev });
   expect((await api<{ action: string }[]>(page, 'history.list', { entityId: a1.id })).filter((e) => e.action.includes('transition'))).toHaveLength(1); // le seul passage est celui fait par l'API avant
 
-  // 2. Les règles de la méthode restent celles de la fiche : « Terminer » y est refusé sans responsable, et « Déroger… » y est proposé.
+  // 2. Les règles de la méthode restent celles de la fiche : « Terminer » y est refusé sans responsable, et « Exception justifiée… » y est proposé.
   await page.locator('.kanban-card[data-item-ref="A-1"] .kanban-card-open').click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByRole('button', { name: 'Terminer', exact: true })).toBeDisabled();
-  await expect(dialog.getByRole('button', { name: 'Déroger…' })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Exception justifiée…' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await app.close();

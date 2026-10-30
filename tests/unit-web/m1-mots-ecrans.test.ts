@@ -219,13 +219,15 @@ export function visible(source: string): string {
     .replace(/^[ \t]*import[^\n]*$/gm, '')
     .replace(/^[ \t]*export[^\n]*\sfrom\s[^\n]*$/gm, '');
   // Texte JSX entre une balise ou une accolade fermante et la balise ou l'accolade suivante : `>texte<`, `>texte{`, `}texte<`, `}texte{`.
-  const jsx = [...sansChaines.matchAll(/[>}]([^<>{}=;&|]*[A-Za-zÀ-ÿ][^<>{}=;&|]*)(?=[<{])/g)].map((m) => m[1]!).filter((t) => !/\b(export|function|const|let|return|interface|type)\b|[[\]]|[A-Za-z_]\.[A-Za-z_]|^\s*\./.test(t));
+  const jsx = [...sansChaines.matchAll(/[>}]([^<>{}=&|]*[A-Za-zÀ-ÿ][^<>{}=&|]*)(?=[<{])/g)].map((m) => m[1]!).filter((t) => !/\b(export|function|const|let|return|interface|type)\b|[[\]]|[A-Za-z_]\.[A-Za-z_]|^\s*\./.test(t));
   const MOTS_CLES = /^(return|const|let|var|if|else|for|while|import|export|type|interface|function|case|default|throw|await|async|new|switch|try|catch)\b/;
   const seules = sansChaines
     .split('\n')
     .map((l) => l.trim())
     .filter((l) => /^[A-Za-zÀ-ÿ’«(][^<>=[\]`$\\]*\s[^<>=[\]`$\\]*$/.test(l) && !/;\s*$/.test(l) && !MOTS_CLES.test(l) && !/\w\.\w|\w\(|\?\.|=>|^\w+:\s/.test(l));
-  return [...chaines, ...jsx, ...seules].join('\n');
+  // `plural(n, 'objet', 'objets')` : les deux mots sont affichés, même seuls en minuscules (la règle des mots isolés les écarterait).
+  const pluriels = [...source.matchAll(/\bplural\([^,()]+,\s*(['"])([^'"\n]+)\1,\s*(['"])([^'"\n]+)\3/g)].flatMap((m) => [m[2]!, m[4]!]);
+  return [...chaines, ...pluriels, ...jsx, ...seules].join('\n');
 }
 
 /** « sans objet » (non applicable) : la seule exception de langue du mot « objet ». */
@@ -304,7 +306,6 @@ const PERIMETRE = new Map<string, Entree>([
   ]),
   ...cercle(5, ['dérogation'], [
     'src/renderer/features/projects/views/kanban-messages.ts',
-    'src/renderer/features/projects/views/KanbanReason.tsx',
     'src/renderer/features/projects/ItemEditor.tsx',
     'src/renderer/features/projects/history-text.ts',
     'src/renderer/features/projects/ProjectHistory.tsx',
@@ -334,37 +335,11 @@ const ETAPE_DE: Record<string, number> = {};
  * autres domaines) et 5 (exception justifiée, sous-étape 5b du Kanban après K-LIBRE).
  */
 const NON_FAIT: Record<string, Mot[]> = {
-  'src/renderer/features/projects/ProposalsTab.tsx': ['dérogation'],
-  'src/backend/modules/core/phases.ts': ['dérogation'],
-  'src/renderer/features/projects/ProjectPage.tsx': ['objet'],
-  'src/renderer/features/projects/NewProjectWizard.tsx': ['objet'],
-  'src/renderer/features/finance/WorkloadTab.tsx': ['objet'],
-  'src/renderer/features/meetings/MeetingsTab.tsx': ['objet'],
-  'src/renderer/features/meetings/QuickObjectDialog.tsx': ['objet'],
-  'src/renderer/features/meetings/SessionPanel.tsx': ['objet'],
-  'src/renderer/features/meetings/ReviewPanel.tsx': ['objet'],
-  'src/renderer/features/recordings/RecordingsPage.tsx': ['objet'],
-  'src/renderer/features/providers/AssistantsTab.tsx': ['objet'],
-  'src/backend/modules/providers/service.ts': ['objet'],
-  'src/renderer/features/history/JournalPage.tsx': ['objet'],
-  'src/backend/modules/backup/audit.ts': ['objet'],
-  'src/renderer/features/backup/BackupPage.tsx': ['objet'],
   'src/core/documents/sources.ts': ['objet', 'trait'],
   'src/backend/modules/documents/service.ts': ['workflow', 'objet', 'trait'],
   'src/renderer/features/documents/TemplateView.tsx': ['objet'],
   'src/renderer/features/documents/DocumentView.tsx': ['workflow'],
   'src/core/meetings/minutes-docx.ts': ['objet'],
-  'src/backend/modules/imports/service.ts': ['workflow'],
-  'src/core/imports/plan.ts': ['workflow'],
-  'src/core/connectors/spreadsheet.ts': ['workflow'],
-  'src/renderer/features/imports/ImportWizard.tsx': ['workflow'],
-  'src/backend/modules/sync/index.ts': ['workflow'],
-  'src/renderer/features/projects/views/kanban-messages.ts': ['dérogation'],
-  'src/renderer/features/projects/views/KanbanReason.tsx': ['dérogation'],
-  'src/renderer/features/projects/ItemEditor.tsx': ['dérogation'],
-  'src/renderer/features/projects/history-text.ts': ['dérogation'],
-  'src/renderer/features/projects/ProjectHistory.tsx': ['dérogation'],
-  'src/renderer/features/projects/PhasesTab.tsx': ['dérogation'],
 };
 void ETAPE_DE;
 
@@ -373,6 +348,9 @@ void ETAPE_DE;
  * avant de chercher les mots, et échoue si l'un d'eux n'est plus dans le fichier.
  */
 const CONSERVES: Record<string, Record<string, string>> = {
+  'src/backend/modules/backup/audit.ts': {
+    'Type d’objet': 'en-tête de colonne du CSV exporté du Journal : format d’export (EC-59), non renommé (décision d’ORCH du 2026-10-29, « Demandes » 8)',
+  },
   'src/core/finance/recommended.ts': {
     'Objet de la dépense': 'titre d’une dépense au sens de son but, libellé par défaut des méthodes prêtes à l’emploi (figé par empreinte)',
   },
@@ -421,6 +399,7 @@ describe('extracteur de texte visible (auto-essai)', () => {
     'const d = `Le passage n’est pas prévu ${forOthers ? \'pour ce type d’objet\' : \'par le workflow\'}.`;',
     '<p className="studio-card studio-module" data-migration="trait">Aucun trait lié</p>',
     '<p>{n} objet(s) {x ? "a" : "b"} (par le workflow)</p>',
+    "const p = plural(n, 'objet', 'objets');",
     '<label>',
     '  Nom du workflow',
     '</label>',
@@ -434,6 +413,10 @@ describe('extracteur de texte visible (auto-essai)', () => {
     expect(v).toContain(' objet(s) ');
     expect(v).toContain('(par le workflow)'.replace(/[()]/g, '')); // texte JSX collé après « } »
     expect(v).toContain('Nom du workflow');
+    expect(v).toContain('objets'); // mot seul d'un plural(…)
+  });
+  it('lit le texte JSX qui contient un point-virgule', () => {
+    expect(visible('<p>Ces objets appartiennent au projet ; la copie ne les ouvre pas.</p>')).toContain('Ces objets appartiennent au projet ; la copie');
   });
   it('ignore les identifiants, les classes, les attributs data-*, les imports et les commentaires', () => {
     expect(v).not.toContain('studio.exportPack');

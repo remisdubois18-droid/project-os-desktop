@@ -420,7 +420,7 @@ export function ItemEditor({
                         )}
                         {!t.allowed && t.derogable && (
                           <Button size="sm" variant="ghost" disabled={busy} onClick={() => void (saveFirst ? saveThenTransition(t, true) : doTransition(t, undefined, true))}>
-                            Déroger…
+                            Exception justifiée…
                           </Button>
                         )}
                       </div>
@@ -432,12 +432,12 @@ export function ItemEditor({
                     <FormField
                       label={
                         pendingTransition.derogation
-                          ? `Justification de la dérogation (« ${pendingTransition.option.label} »)`
+                          ? `Motif de l’exception justifiée (« ${pendingTransition.option.label} »)`
                           : `Commentaire pour « ${pendingTransition.option.label} »`
                       }
                       htmlFor="transition-comment"
                       required
-                      hint={pendingTransition.derogation ? 'La dérogation et les conditions non remplies seront tracées dans l’historique.' : undefined}
+                      hint={pendingTransition.derogation ? 'L’exception justifiée et les conditions non remplies seront tracées dans l’historique.' : undefined}
                     >
                       <textarea id="transition-comment" rows={2} value={comment} onChange={(e) => setComment(e.target.value)} />
                     </FormField>
@@ -447,7 +447,7 @@ export function ItemEditor({
                       disabled={!comment.trim() || busy}
                       onClick={() => void doTransition(pendingTransition.option, comment.trim(), pendingTransition.derogation)}
                     >
-                      {pendingTransition.derogation ? 'Déroger' : 'Confirmer'}
+                      {pendingTransition.derogation ? 'Passer avec une exception justifiée' : 'Confirmer'}
                     </Button>
                     <Button size="sm" variant="ghost" onClick={() => setPendingTransition(null)}>
                       Annuler

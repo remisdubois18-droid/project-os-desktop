@@ -64,18 +64,18 @@ describe('SessionPanel : console et saisie rapide', () => {
   const detail = (editable: boolean, agenda = editable) =>
     ({ meeting, meetingType: { key: 'c', label: 'C', sections: [] }, date: null, category: 'todo', generalNotes: '', editable: { agenda, content: editable }, agenda: points, participants: [], attachments: [], proposals: [], produced: [], minutesDraft: null, minutesVersions: [] }) as unknown as MeetingDetail;
   const html = (editable: boolean, agenda = editable) => renderToStaticMarkup(createElement(ToastProvider, null, createElement(SessionPanel, { detail: detail(editable, agenda), ctx })));
-  it('propose « Saisir un objet… » pour le point courant et pour les notes générales', () => {
+  it('propose « Saisir un élément… » pour le point courant et pour les notes générales', () => {
     const h = html(true);
     expect(h).toContain('data-console');
-    expect(h).toContain('aria-label="Saisir un objet depuis « Budget »"');
-    expect(h).toContain('aria-label="Saisir un objet depuis les notes générales"');
+    expect(h).toContain('aria-label="Saisir un élément depuis « Budget »"');
+    expect(h).toContain('aria-label="Saisir un élément depuis les notes générales"');
   });
   it('lecture seule : aucune saisie d’objet', () => {
-    expect(html(false)).not.toContain('Saisir un objet');
+    expect(html(false)).not.toContain('Saisir un élément');
   });
   it('ordre du jour figé (réunion tenue) mais notes modifiables : pas de saisie d’objet, les notes restent éditables', () => {
     const h = html(true, false);
-    expect(h).not.toContain('Saisir un objet');
+    expect(h).not.toContain('Saisir un élément');
     expect(h).toContain('Proposer une action ou une décision depuis « Budget »');
   });
 });

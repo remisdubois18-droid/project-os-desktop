@@ -62,15 +62,15 @@ test('phases, jalons (refus, réserves, dérogation), clôture en lecture seule 
   await expect(stepper.locator('[aria-current="step"]')).toContainText('Réalisation');
   await shot(page, '12-phases');
 
-  // Réalisation : une action ouverte → passage par dérogation motivée.
+  // Réalisation : une action ouverte → passage par exception justifiée motivée.
   await page.getByRole('button', { name: 'Créer un autre type d’élément' }).click();
   await page.getByRole('menuitem', { name: 'Action' }).click();
   await dialog.getByLabel('Titre').fill('Migrer les boîtes aux lettres');
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
   await page.getByRole('button', { name: 'Décider le jalon…' }).click();
-  await dialog.getByRole('radio', { name: 'Passage par dérogation' }).check();
-  await dialog.getByLabel('Motif de la dérogation').fill('Bascule imposée par la fin du contrat actuel');
+  await dialog.getByRole('radio', { name: 'Passage par exception justifiée' }).check();
+  await dialog.getByLabel('Motif de l’exception justifiée').fill('Bascule imposée par la fin du contrat actuel');
   await dialog.getByRole('button', { name: 'Enregistrer la décision' }).click();
   await expect(stepper.locator('[aria-current="step"]')).toContainText('Clôture');
   await page.getByRole('button', { name: 'Décider le jalon…' }).click();
@@ -107,6 +107,6 @@ test('phases, jalons (refus, réserves, dérogation), clôture en lecture seule 
   await expect(page.getByRole('button', { name: '+ Action' })).toBeVisible();
   await page.getByRole('tab', { name: 'Historique' }).click();
   await expect(page.locator('.project-history')).toContainText('Projet rouvert — motif : « Réserve budgétaire à lever »');
-  await expect(page.locator('.project-history')).toContainText('passage par dérogation');
+  await expect(page.locator('.project-history')).toContainText('passage par exception justifiée');
   await app.close();
 });

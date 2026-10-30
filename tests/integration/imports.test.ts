@@ -351,7 +351,7 @@ describe('lots', () => {
     expect(batch.counts).toMatchObject({ created: 1, updated: 1 });
     // La mise à jour a changé le statut (À faire → En cours) : annulation refusée, motif expliqué.
     expect(batch.revertible.ok).toBe(false);
-    expect(batch.revertible.reasons.join(' ')).toContain('ne s’annule que par le workflow');
+    expect(batch.revertible.reasons.join(' ')).toContain('ne s’annule que par un passage d’étape');
     await expect(app.call('imports.revert', { id: batch.id, reason: 'Erreur de fichier' })).rejects.toMatchObject({ code: 'CONFLICT' });
 
     // Fichier sans statut : l'annulation est possible tant que rien n'a bougé.

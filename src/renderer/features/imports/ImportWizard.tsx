@@ -596,7 +596,7 @@ function RowMessages({ row }: { row: ImportRowPreview }) {
           {c.label} : {c.before || '(vide)'} → {c.after || '(vide)'}
         </li>
       ))}
-      {row.state && row.state.steps.length > 0 && <li>Statut : {row.state.steps.join(' → ')} (par le workflow)</li>}
+      {row.state && row.state.steps.length > 0 && <li>Statut : {row.state.steps.join(' → ')} (par les étapes du type)</li>}
     </ul>
   );
 }
