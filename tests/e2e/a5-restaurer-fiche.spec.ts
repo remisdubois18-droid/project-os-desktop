@@ -1,17 +1,13 @@
 /**
- * **État constaté : ces deux scénarios sont marqués « échec attendu » (`test.fail`) — Demande 14 de la fiche.** La fiche
- * d'un élément supprimé n'est atteignable par aucun écran à cette tête : dans l'« Historique » du projet, les lignes d'un
- * élément supprimé sont du texte sans bouton (`remote-history.tsx`, `byId.has(ev.entityId)` ne connaît que les éléments
- * non supprimés de `items.list`), et le lien profond d'un élément supprimé est refusé par `ProjectPage.tsx` (même liste). Le
- * bouton « Restaurer » de la fiche (`components/restore-item.tsx`, `ItemEditor.tsx`) est construit et prouvé en rendu
- * statique, mais rien ne l'ouvre. Quand la demande sera traitée, ces scénarios deviennent verts et `test.fail` les rend
- * rouges : retirer alors les deux lignes `test.fail`.
- *
  * A5, étape 5 (Demande 7 d'A4) — « Restaurer » dans la fiche d'un élément supprimé, application assemblée : supprimer A-1
  * depuis sa fiche, ouvrir l'« Historique » du projet, ouvrir la fiche de A-1, « Restaurer A-1 » : message, bandeau et bouton
  * disparus, focus sur le titre de la fiche, A-1 revient dans la Liste sous la même référence ; au clavier seul ; projet
- * clôturé ou supprimé : bouton désactivé avec sa raison ; en équipe, un Observateur n'a pas le bouton et aucun refus n'est
- * inscrit au Journal, un Contributeur restaure.
+ * clôturé ou archivé : bouton désactivé avec sa raison ; projet supprimé pendant que la fiche est ouverte : la page devient
+ * l'avis, la fiche est fermée (focus à l'avis) et ne se rouvre pas à la restauration du projet ; en équipe, un Observateur
+ * n'a pas le bouton et aucun refus n'est inscrit au Journal, un Contributeur restaure.
+ *
+ * Ces deux scénarios étaient marqués `test.fail` (Demande 14 d'A5 : aucun écran n'ouvrait la fiche d'un élément supprimé) ;
+ * A5B (bouton dans l'Historique, lien direct, bouton « Ouvrir » de l'onglet « Éléments supprimés ») les rend verts.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
@@ -47,7 +43,6 @@ async function openDeletedFromHistory(page: Page) {
 }
 
 test('supprimer A-1, ouvrir sa fiche depuis l’historique, « Restaurer A-1 » à la souris puis au clavier ; projet clôturé ou supprimé', async () => {
-  test.fail(true, 'Demande 14 : la fiche d’un élément supprimé n’est atteignable depuis aucun écran (historique : texte sans bouton).');
   const s = sandbox();
   const { app, page } = await launch(s);
   page.setDefaultTimeout(5_000);
@@ -110,15 +105,37 @@ test('supprimer A-1, ouvrir sa fiche depuis l’historique, « Restaurer A-1 » 
   await dialog.getByRole('button', { name: 'Annuler' }).click();
   await api(page, 'projects.reopen', { id: alpha.id, rev: await rev(page, alpha.id), reason: 'Retour' });
 
-  // Projet supprimé (par le pont) pendant que la fiche est ouverte : la page devient l'avis ; restauré, la fiche dit la raison tant que…
+  // Projet supprimé (par le pont) pendant que la fiche est ouverte : la page devient l'avis, la fiche est fermée et le focus
+  // est à l'avis ; aucun bouton « Restaurer A-1 » nulle part.
   await page.getByRole('tab', { name: 'Historique' }).click();
   await page.getByRole('button', { name: /A-1/ }).first().click();
   await expect(dialog.getByRole('button', { name: 'Restaurer A-1' })).toBeEnabled();
+  await api(page, 'projects.delete', { id: alpha.id, rev: await rev(page, alpha.id) });
+  await expect(page.getByTestId('trashed-project-notice')).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Restaurer A-1' })).toHaveCount(0);
+  await expect(page.getByTestId('trashed-project-notice')).toBeFocused();
+  // Projet restauré : la fiche ne se rouvre pas toute seule ; on la rouvre par l'Historique, le bouton est actif.
+  await api(page, 'projects.restore', { id: alpha.id, rev: await rev(page, alpha.id) });
+  await expect(page.getByTestId('trashed-project-notice')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: /Alpha/ }).first()).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+  await page.getByRole('tab', { name: 'Historique' }).click();
+  await page.getByRole('button', { name: /A-1/ }).first().click();
+  await expect(dialog.getByRole('button', { name: 'Restaurer A-1' })).toBeEnabled();
+  await dialog.getByRole('button', { name: 'Annuler' }).click();
+
+  // Projet archivé (clôturé puis archivé) : bouton désactivé avec sa raison.
+  await api(page, 'projects.close', { id: alpha.id, rev: await rev(page, alpha.id), kind: 'approved', comment: 'Terminé' });
+  await api(page, 'projects.archive', { id: alpha.id, rev: await rev(page, alpha.id) });
+  await page.getByRole('button', { name: /A-1/ }).first().click();
+  await expect(dialog.getByRole('button', { name: 'Restaurer A-1' })).toBeDisabled();
+  await expect(dialog.getByRole('button', { name: 'Restaurer A-1' })).toHaveAccessibleDescription('Ce projet est archivé : désarchivez-le pour restaurer cet élément.');
+  await dialog.getByRole('button', { name: 'Annuler' }).click();
   await app.close();
 });
 
 test('équipe : un Observateur n’a pas le bouton et aucun refus n’est inscrit au Journal ; un Contributeur restaure', async () => {
-  test.fail(true, 'Demande 14 : la fiche d’un élément supprimé n’est atteignable depuis aucun écran (historique : texte sans bouton).');
   const s = sandbox();
   const { app, page } = await launch(s);
   page.setDefaultTimeout(5_000);
@@ -165,8 +182,9 @@ test('équipe : un Observateur n’a pas le bouton et aucun refus n’est inscri
   await dialog.getByRole('button', { name: 'Restaurer A-1' }).click();
   await expect(page.getByText('A-1 « Action supprimée » est revenu dans le projet « Alpha ».')).toBeVisible();
 
+  // Le Journal se lit sous le compte titulaire (un Contributeur de projet ne lit pas l'historique de l'espace).
+  await api(page, 'access.selectAccount', { accountId: owner.currentAccount.id });
   const events = await api<{ seq: number; entityKind: string; entityId: string }[]>(page, 'history.list', { limit: 1000 });
   expect(events.filter((e) => e.seq > fromSeq && e.entityKind === 'access_denial').map((e) => e.entityId)).toEqual([]);
-  await api(page, 'access.selectAccount', { accountId: owner.currentAccount.id });
   await app.close();
 });
