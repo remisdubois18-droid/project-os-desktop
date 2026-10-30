@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { takeProject } from '../../src/backend/modules/projectfile/take';
 import { readProjectFile } from '../../src/backend/modules/projectfile/read';
 import { call, relayKit, type RelayKit } from './f3-montage';
-import { seedExtras } from './f1a-montage';
+import { seedBigProject, seedExtras } from './f1a-montage';
 import { inspectAt, marieWorks, pathIn, projected, setDay, sql, takeAt, without } from './f3-retour-montage';
 
 let kit: RelayKit;
@@ -185,4 +185,68 @@ describe('F3 — second cycle et deux relais successifs', () => {
     await expect(takeAt(pathIn(kit, back), kit.paul)).rejects.toMatchObject({ details: { reason: 'changed_here' } });
     expect(kit.state(kit.paul)).toBe(before);
   });
+});
+
+describe('F3 — dons croisés et passage en équipe avec un relais ouvert', () => {
+  it('dons croisés : Paul donne définitivement, Marie redonne à Paul — Paul reprend la mise à jour, sa ligne « gave » se ferme « superseded »', async () => {
+    kit = await relayKit();
+    const g = await call(kit.paul.app, 'projectfile.give', { projectId: P(), plain: true, to: 'Marie', until: null });
+    setDay(kit, '2026-11-02');
+    await takeAt(pathIn(kit, g), kit.marie);
+    const a1 = await call(kit.marie.app, 'items.get', { id: kit.seed.items.a1 });
+    await call(kit.marie.app, 'items.update', { id: kit.seed.items.a1, rev: a1.rev, title: 'Marie a travaillé' });
+    const again = await call(kit.marie.app, 'projectfile.give', { projectId: P(), plain: true, to: 'Paul', until: '2026-11-20' });
+    expect(sql(kit.marie, "SELECT closed_reason FROM project_relays WHERE role = 'holds'")[0].closed_reason).toBe('handed_on');
+    const done = await takeAt(pathIn(kit, again), kit.paul);
+    expect(done).toMatchObject({ mode: 'updated', kind: 'lend' });
+    expect(sql(kit.paul, 'SELECT role, state, closed_reason FROM project_relays ORDER BY rowid')).toEqual([
+      { role: 'gave', state: 'closed', closed_reason: 'superseded' },
+      { role: 'holds', state: 'open', closed_reason: null },
+    ]);
+    expect(without(projected(kit.paul, P()), 'events')).toEqual(without(projected(kit.marie, P()), 'events'));
+  });
+
+  it('passage en équipe avec un relais ouvert : reprendre et mettre à jour sont refusés (team_space), rien d’écrit', async () => {
+    kit = await relayKit();
+    const { back } = await marieWorks(kit);
+    await call(kit.paul.app, 'access.enableTeam', { confirm: true });
+    const before = kit.state(kit.paul);
+    await expect(takeAt(pathIn(kit, back), kit.paul)).rejects.toMatchObject({ details: { reason: 'team_space' } });
+    await expect(call(kit.paul.app, 'projectfile.relays', {})).rejects.toMatchObject({ details: { reason: 'team_space' } });
+    expect(kit.state(kit.paul)).toBe(before);
+  });
+});
+
+describe('F3 — mesure sur un gros projet (sans promesse)', () => {
+  it('la boucle donner, reprendre, modifier, rendre, mettre à jour passe sur 5 000 éléments et 60 000 événements', async () => {
+    kit = await relayKit({ seedProject: false });
+    const id = await seedBigProject(kit.paul.app);
+    const t = (label: string, since: number): string => `${label}=${Date.now() - since}ms`;
+    const marks: string[] = [];
+    const start = Date.now();
+    let t0 = start;
+    const g = await call(kit.paul.app, 'projectfile.give', { projectId: id, plain: true, to: 'Marie', until: '2026-11-14' });
+    marks.push(t('give', t0), `taille=${Math.round(g.size / 1e6)}Mo`);
+    setDay(kit, '2026-11-02');
+    t0 = Date.now();
+    await takeAt(pathIn(kit, g), kit.marie);
+    marks.push(t('take(création)', t0));
+    const first = sql(kit.marie, 'SELECT id, rev, title FROM items WHERE project_id = ? ORDER BY ref LIMIT 3', id);
+    for (const it of first) await call(kit.marie.app, 'items.update', { id: it.id, rev: it.rev, title: `${it.title} (Marie)` });
+    setDay(kit, '2026-11-04');
+    t0 = Date.now();
+    const back = await call(kit.marie.app, 'projectfile.handBack', { projectId: id, plain: true });
+    marks.push(t('handBack', t0), `retour=${Math.round(back.size / 1e6)}Mo`);
+    t0 = Date.now();
+    const insp = await inspectAt(pathIn(kit, back), kit.paul);
+    marks.push(t('inspect(mise à jour)', t0));
+    expect(insp.canApply).toBe(true);
+    t0 = Date.now();
+    const done = await takeAt(pathIn(kit, back), kit.paul);
+    marks.push(t('take(mise à jour)', t0), `tas=${Math.round(process.memoryUsage().heapUsed / 1e6)}Mo`);
+    expect(done.update.counts.items).toMatchObject({ modified: 3 });
+    // Mesure relevée au Journal (une mesure, pas une promesse) : ici seulement une borne large pour détecter une dérive grossière.
+    expect(Date.now() - start).toBeLessThan(300_000);
+    void marks;
+  }, 600_000);
 });
