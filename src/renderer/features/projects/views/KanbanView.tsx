@@ -9,13 +9,12 @@ import type { Item } from '../../../../core/contracts/entities';
 import type { LabelState } from '../../../../core/contracts/api/labels';
 import type { ViewDef } from '../../../../core/contracts/method';
 import { boardMode } from '../../../../core/domain/board';
-import { cardHasDoneBox, countedCards, doneAnnouncement, markedOnBoard } from '../../../../core/domain/board-done';
+import { cardHasDoneBox, countedCards, doneAnnouncement } from '../../../../core/domain/board-done';
 import { addWouldExceed, limitAnnouncement, limitState, reachedByAdding } from '../../../../core/domain/board-limits';
 import { toIsoDate } from '../../../../core/domain/dates';
 import { moduleColumnsFor } from '../../../../core/domain/view-columns';
 import { call, toApiError } from '../../../api/client';
 import { useToast } from '../../../components/toast';
-import { overdueIds } from '../../../components/overdue';
 import type { ProjectContext } from '../../types';
 import { isCopy } from '../copy-text';
 import { useModuleColumnValues } from './module-columns';
@@ -36,7 +35,7 @@ import { KanbanColumnsPanel } from './KanbanColumnsPanel';
 import { KanbanModeNote } from './KanbanModeNote';
 import { KanbanQuickAdd } from './KanbanQuickAdd';
 import { MODE_MIXED, columnPosition } from './kanban-columns-messages';
-import { EMPTY_FILTER, applyFilter, hiddenCardCount, isFilterActive, labelIdsByItem, makeFilterEnv, matchesFilter, peopleIn, planFilteredDrop, planFilteredKeyMove, pruneLabelIds, type KanbanFilter } from './kanban-filter';
+import { applyFilter, dueRangesOf, hiddenCardCount, isFilterActive, labelIdsByItem, matchesFilter, peopleIn, planFilteredDrop, planFilteredKeyMove } from './kanban-filter';
 import { addedButHidden, labelFilterRemoved, leftTheFilter } from './kanban-filter-messages';
 import { LABELS_LIMITED } from './kanban-labels-messages';
 import { doneCardGone } from './kanban-done-messages';
@@ -45,13 +44,13 @@ import { useDoneState } from './use-done-state';
 import { useLabelsState } from './use-labels-state';
 import { limitSentenceFor, useLimitGuard } from './use-limit-guard';
 import { buildColumns, stepColumnNames, useBoardState, type ViewColumn } from './use-board-state';
-import { cardDatePassedIds } from '../../../../core/domain/card-dates';
 import { DATE_PASSED_FILTER_NOTE } from './kanban-dates-messages';
 import { boardMenuEntries, columnMenuEntries, type BoardMenuKey, type ColumnMenuKey } from '../../../../core/domain/board-menu';
 import { usePilotRights } from '../../../components/pilot-rights';
 import { ClosureEntryDialogs, KanbanBoardMenu } from './KanbanBoardMenu';
 import { useClosureEntry } from './use-closure-entry';
 import { useBoardMenus, useMenuRights } from './use-board-menus';
+import { computeFilterContext, useSharedFilter } from './use-shared-filter';
 
 /** Colonne du tableau avec les cartes terminées du tableau (elles ne comptent pas dans la limite, D3). */
 type DoneColumn = ViewColumn & { done: ReadonlySet<string> };
@@ -82,15 +81,13 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const guard = useLimitGuard();
   // Carte dont la fenêtre « Étiquettes » est ouverte (rendue ici, au niveau du tableau).
   const [labelsFor, setLabelsFor] = useState<Item | null>(null);
-  // Filtre du tableau (D2a) : un état local à l'écran, jamais stocké ni envoyé ; il survit à l'ouverture d'une fiche, se perd en
-  // quittant le tableau et se remet à zéro quand on passe à un autre tableau du même projet (le composant est réutilisé).
-  const [filterState, setFilterState] = useState<{ viewKey: string; filter: KanbanFilter }>({ viewKey: view.key, filter: EMPTY_FILTER });
+  // Filtre commun des quatre vues (TL3, D-84) : un seul état par projet, gardé dans la mémoire de l'écran (jamais stocké ni envoyé) ;
+  // il survit au passage d'une vue ou d'un tableau à l'autre du projet, et s'oublie en changeant de projet, de compte ou à la fermeture.
   // Une étiquette retirée (ici ou depuis un autre poste) sort du filtre : `filter` n'est jamais recalé que sur les étiquettes qui existent.
   const known = labels.limited ? null : (labels.state?.labels ?? null);
-  const { filter, removed: removedLabelIds } = pruneLabelIds(filterState.viewKey === view.key ? filterState.filter : EMPTY_FILTER, known ? known.map((l) => l.id) : null);
+  const { filter, setFilter, removedLabelIds, me } = useSharedFilter(ctx.project.id, known ? known.map((l) => l.id) : null);
   const labelNames = useRef(new Map<string, string>());
   for (const l of known ?? []) labelNames.current.set(l.id, l.name);
-  const setFilter = (next: KanbanFilter) => setFilterState({ viewKey: view.key, filter: next });
   // Phrase à ajouter à l'annonce de la pose d'une étiquette qui fait sortir la carte du filtre.
   const leftNote = useRef<string | null>(null);
   // Colonne dont la fenêtre « Limite de cartes » est ouverte (clé de la colonne ; rendue ici, au niveau du tableau).
@@ -125,7 +122,6 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const removedKey = removedLabelIds.join(',');
   useEffect(() => {
     if (removedLabelIds.length === 0) return;
-    setFilterState({ viewKey: view.key, filter });
     setLive(labelFilterRemoved(removedLabelIds.map((id) => labelNames.current.get(id)).filter((n): n is string => !!n)));
   }, [removedKey]);
   const boardRef = useRef<HTMLDivElement>(null);
@@ -207,24 +203,22 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   if (info.mode === 'mixed') return <p className="muted">{MODE_MIXED}</p>;
   if (!board.ready) return null;
   const items = ctx.items.filter((i) => view.typeKeys.includes(i.typeKey));
-  // Case « Terminé » : seules comptent les marques des cartes réellement affichées dans CE tableau (type sans étapes).
-  const doneIds: ReadonlySet<string> = done.limited ? new Set<string>() : markedOnBoard(done.rows, items.filter((i) => cardHasDoneBox(def, i.typeKey)).map((i) => i.id));
+  // Ce que le filtre lit des cartes, calculé à un seul endroit pour toutes les vues (`use-shared-filter.ts`). Case « Terminé » : seules
+  // comptent les marques des cartes réellement affichées dans CE tableau (type sans étapes). Retard : règle du noyau (R1) et échéance
+  // dépassée d'une carte sans étapes (TL1, D-66 : indication du tableau, jamais un retard du projet ; sans lecture de la marque, ni
+  // mention ni retenue par le filtre « En retard »).
+  const today = toIsoDate(new Date());
+  const { late, datePassed, doneIds, boxCards, env: filterEnv } = computeFilterContext({ def, items, allItems: ctx.items, assignments: labels.state?.assignments ?? [], today, me, doneRows: done.rows, doneLimited: done.limited, doneReady: done.ready });
   const built = buildColumns({ mode: info.mode, workflow, items, board: board.board, limited: board.limited });
   const { stateLabels } = built;
   // Les cartes terminées ne comptent pas dans la limite de cartes d'une colonne : chaque colonne porte l'ensemble.
   const columns: DoneColumn[] = built.columns.map((c) => ({ ...c, done: doneIds }));
   const countedIn = (col: DoneColumn) => countedCards(col.cards.map((c) => c.id), doneIds);
   const doneIn = (col: DoneColumn) => col.cards.filter((c) => doneIds.has(c.id)).length;
-  // Retard : règle du noyau (R1).
-  const late = overdueIds(def, ctx.items);
-  // Échéance dépassée d'une carte sans étapes (TL1, D-66) : indication du tableau, jamais un retard du projet. Sans lecture de la
-  // marque « Terminé », ou tant qu'elle n'est pas chargée, ni mention ni retenue par le filtre « En retard ».
-  const datePassed = cardDatePassedIds(def, items, toIsoDate(new Date()), doneIds, !done.limited && done.ready, late);
-  const lateOnBoard: ReadonlySet<string> = datePassed.size === 0 ? late : new Set([...late, ...datePassed]);
   const toggleDone = async (item: Item, next: boolean) => {
     // Cocher pendant que « Masquer les cartes terminées » est actif fait disparaître la carte : une phrase le dit et le focus va au
     // bouton « Filtrer » (la case n'est plus là pour le garder).
-    const leaves = next && (filter.hideDone === true || (filter.overdue && datePassed.has(item.id)));
+    const leaves = next ? filter.hideDone === true || (dueRangesOf(filter).includes('late') && datePassed.has(item.id)) : filter.doneOnly === true;
     const col = columns.find((c) => c.cards.some((x) => x.id === item.id));
     const counted = col ? countedIn(col) : 0;
     if (leaves) doneFocus.current = null;
@@ -236,8 +230,8 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     }
     // Décocher peut faire atteindre ou dépasser la limite de la colonne : l'annonce le dit, jamais un refus.
     const reached = !r.done && col?.limit !== undefined && ['reached', 'exceeded'].includes(limitState(counted + 1, col.limit)) ? limitAnnouncement(col.label, counted + 1, col.limit) : null;
-    say([doneAnnouncement(item.ref, r.done), r.done && leaves ? leftTheFilter(item.ref) : null].filter(Boolean).join(' '), reached);
-    if (r.done && leaves) wrapRef.current?.querySelector<HTMLElement>('.kanban-filter-open')?.focus();
+    say([doneAnnouncement(item.ref, r.done), leaves ? leftTheFilter(item.ref) : null].filter(Boolean).join(' '), reached);
+    if (leaves) wrapRef.current?.querySelector<HTMLElement>('.kanban-filter-open')?.focus();
   };
   const doneFor = (i: Item) =>
     done.limited || !cardHasDoneBox(def, i.typeKey)
@@ -258,8 +252,6 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
             : null,
         };
   // Filtre : cartes affichées par colonne ; le rang, le clavier et les annonces comptent sur elles (`kanban-filter.ts`).
-  const filterEnv = { ...makeFilterEnv({ def, items: ctx.items, assignments: labels.state?.assignments ?? [], late: lateOnBoard, today: toIsoDate(new Date()) }), doneIds };
-  const boxCards = items.filter((i) => cardHasDoneBox(def, i.typeKey)).length;
   const filtering = isFilterActive(filter);
   const shownColumns = columns.map((c) => ({ ...c, shown: filtering ? applyFilter(c.cards, filter, filterEnv) : c.cards }));
   const hiddenCards = hiddenCardCount(columns, filter, filterEnv);
@@ -434,8 +426,8 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   return (
     <div className="kanban-wrap" ref={wrapRef}>
       <KanbanModeNote steps={workflow !== null} methodName={ctx.method.definition.name} limited={board.fallback} menu={<KanbanBoardMenu keys={boardKeys} status={ctx.project.status} copy={copy} onSelect={onBoardEntry} />} />
-      <KanbanFilterBar filter={filter} onChange={setFilter} labels={labels.limited ? null : (labels.state?.labels ?? null)} people={peopleIn(items, filterEnv.personOf)} hidden={hiddenCards} doneInfo={boxCards > 0 && !done.limited ? { done: doneIds.size, total: boxCards } : null} />
-      {filter.overdue && info.mode === 'free' ? (
+      <KanbanFilterBar shared what="cartes" me={me} filter={filter} onChange={setFilter} labels={labels.limited ? null : (labels.state?.labels ?? null)} people={peopleIn(items, filterEnv.personOf)} hidden={hiddenCards} doneInfo={boxCards > 0 && !done.limited ? { done: doneIds.size, total: boxCards } : null} />
+      {dueRangesOf(filter).includes('late') && info.mode === 'free' ? (
         <p className="muted small" data-testid="kanban-date-passed-note">
           {DATE_PASSED_FILTER_NOTE}
         </p>
