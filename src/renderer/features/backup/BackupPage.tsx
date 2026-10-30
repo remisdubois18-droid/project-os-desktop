@@ -505,7 +505,7 @@ export function BackupPage() {
         </section>
         <section className="card backup-card" aria-labelledby="backup-export">
           <h2 id="backup-export">Exporter les données</h2>
-          <p className="muted">Document JSON : méthodes, projets, objets, liens, propositions et historique.</p>
+          <p className="muted">Document JSON : méthodes, projets, éléments, liens, propositions et historique.</p>
           <p className="muted small">
             L’export contient toutes les données de l’espace, y compris celles des autres comptes (historique,
             opérations de synchronisation, transcriptions) : à remettre seulement à une personne ayant le droit de

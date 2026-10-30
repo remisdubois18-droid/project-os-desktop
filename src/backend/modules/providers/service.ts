@@ -1042,7 +1042,7 @@ export class ProviderService {
             entityKind: PROVIDER_RUN_ENTITY,
             entityId: runId,
             action: 'created',
-            data: { ref: 'Assistant', title: preview.assistant.label, summary: `Assistant « ${preview.assistant.label} » (${preview.config.label}, ${preview.config.destination}) : ${drafts.length} proposition(s) à publier dans l’équipe — aucun objet ni proposition créée` },
+            data: { ref: 'Assistant', title: preview.assistant.label, summary: `Assistant « ${preview.assistant.label} » (${preview.config.label}, ${preview.config.destination}) : ${drafts.length} proposition(s) à publier dans l’équipe — aucun élément ni proposition créée` },
           });
         });
       } catch (e) {
@@ -1127,7 +1127,7 @@ export class ProviderService {
           data: {
             ref: 'Assistant',
             title: preview.assistant.label,
-            summary: `Assistant « ${preview.assistant.label} » (${preview.config.label}, ${preview.config.destination}) : ${proposals.length} proposition(s) à valider${refused ? `, ${refused} refusée(s) pour le compte « ${actor.name} »` : ''} — aucun objet créé`,
+            summary: `Assistant « ${preview.assistant.label} » (${preview.config.label}, ${preview.config.destination}) : ${proposals.length} proposition(s) à valider${refused ? `, ${refused} refusée(s) pour le compte « ${actor.name} »` : ''} — aucun élément créé`,
           },
         });
       }));

@@ -94,6 +94,7 @@ describe('EC-59 : journal exporté en CSV avec les libellés de l’écran', () 
     expect(labels).not.toContain('created');
     expect(labels).not.toContain('updated');
     expect(rows.some((row) => row[genre] === 'Projet' && row[action] === 'Création')).toBe(true);
+    expect(rows.some((row) => row[genre] === 'Élément')).toBe(true); // M1 : le genre d’un événement d’élément (l’en-tête « Type d’objet » reste : format d’export)
   });
 
   it('libellés de la recette (M6) : codes cités par le rapport Windows', () => {

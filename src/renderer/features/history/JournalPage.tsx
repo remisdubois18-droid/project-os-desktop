@@ -33,7 +33,7 @@ export const KIND_LABELS: Record<string, string> = {
   project_relay: 'Reprise de projet',
   profile: 'Nom de session',
   project: 'Projet',
-  item: 'Objet',
+  item: 'Élément',
   link: 'Lien',
   proposal: 'Proposition',
   meeting: 'Réunion',
