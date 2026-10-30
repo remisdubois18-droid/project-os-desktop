@@ -779,6 +779,14 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   // le dépôt écrit le fichier du projet, en clair, dans ce dossier.
   'projectfile.list': a('Lister les fichiers du projet du dossier partagé', 'backup'),
   'projectfile.deposit': a('Enregistrer un projet dans le dossier partagé', 'backup'),
+  'projectfile.relays': a('Lister les projets donnés et prêtés depuis ce poste', 'backup'),
+  'projectfile.givePreview': a('Voir ce qui voyagerait dans le don d’un projet', 'backup'),
+  'projectfile.give': a('Donner un projet dans le dossier partagé', 'backup'),
+  'projectfile.handBack': a('Rendre un projet prêté', 'backup'),
+  'projectfile.reclaim': a('Reprendre la main sur un projet donné', 'backup'),
+  'projectfile.extend': a('Prolonger la date de fin d’un prêt de projet', 'backup'),
+  // Reprendre : comme `apply` (« administration », aucun préréglage) ; `filePath` est un fichier source.
+  'projectfile.take': { ...a('Reprendre un projet donné ou enregistré par un autre poste', 'backup'), sources: ['filePath'] },
 
   /* ---------------------------------------------------------------- Comptes et droits */
   'access.status': always('État des droits et compte courant', 'access', ACCOUNT),

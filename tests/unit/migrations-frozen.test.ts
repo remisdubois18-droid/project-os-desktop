@@ -281,6 +281,8 @@ const INTEGRATED: Record<string, string> = {
   'comments.0001_init': 'f16d89328a5aeed1862ac8b4ee3d2b5d10423b7de014da6e27a3deb87bd49af0',
   // D2B (2026-10-28) : pièces jointes d'une carte, une table répliquée créée vide (DDL seul) ; figée dès l'intégration (règle 11).
   'cardfiles.0001_init': 'd07725fbbedc2a1982f95ad9435a1bd2f836a74e54a04dbb263c86df6595e3ad',
+  // F3 (2026-10-30) : relais d'un projet, une table propre au poste créée vide (DDL seul) ; figée dès l'intégration (règle 11).
+  'projectfile.0001_project_relays': 'f4a485fa19cdeb4d3ccd4de6fe533afcfd68e150824cfca687817998e886ea8d',
 };
 
 /**

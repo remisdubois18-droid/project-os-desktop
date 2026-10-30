@@ -10,6 +10,7 @@
  */
 import { z } from 'zod';
 import type { FileLocation, FilePresence, HistoryRelation, ListEntryStatus, ListFolderState, MigrationCompat, ProjectFileReason } from '../project-file';
+import type { RelayClosedReason, RelayKind, RelayRole, RelayState } from '../project-relay';
 import { idSchema, type ModuleApi } from './common';
 
 const filePath = z.string().min(1).max(4096);
@@ -60,6 +61,41 @@ export interface ProjectFileBlocker {
   message: string;
 }
 
+/** L'offre d'un fichier, lue par `parseRelayOffer` (jamais exécutée) : textes nettoyés pour l'affichage. */
+export interface ProjectFileOfferView {
+  kind: 'give' | 'return' | 'copy';
+  relayId: string;
+  fromName: string;
+  toName: string | null;
+  until: string | null;
+  inReplyTo: string | null;
+  takeover: boolean;
+}
+
+/** Ce que le relais ajoute à l'aperçu d'un fichier (F3). */
+export interface ProjectFileRelayInspection {
+  /** `null` : fichier ordinaire (offre absente, illisible ou incohérente). */
+  offer: ProjectFileOfferView | null;
+  /** Vrai si l'offre est un don adressé à ce poste. */
+  addressedToMe: boolean;
+  /** Le motif est obligatoire : reprise sans l'accord de la personne qui le tenait. */
+  motiveRequired: boolean;
+  /** Ce poste a déjà repris ce don. */
+  alreadyTaken: boolean;
+  /** `update` : le projet est déjà présent ; `projectfile.take` le met à jour si les gardes passent. */
+  mode: 'create' | 'update';
+  /** Mise à jour possible : décomptes par table et synthèse « pendant votre absence » ; `null` en création ou si une garde refuse. */
+  update: { counts: Record<string, { inserted: number; modified: number; retired: number }>; absence: ProjectFileAbsence } | null;
+}
+
+/** Synthèse « pendant votre absence » : par jour et par personne, décomptes par catégorie, aucun texte saisi. */
+export interface ProjectFileAbsence {
+  total: number;
+  days: { day: string; people: { name: string; counts: Record<'created' | 'modified' | 'decision' | 'meeting' | 'comment' | 'other', number> }[] }[];
+  traces: { kind: 'received' | 'refreshed' | 'taken_over'; day: string; personName: string; motive: string | null }[];
+  inconsistentDates: boolean;
+}
+
 export interface ProjectFileInspection {
   path: string;
   size: number;
@@ -88,6 +124,7 @@ export interface ProjectFileInspection {
   blockers: ProjectFileBlocker[];
   /** Vrai si aucun obstacle : `projectfile.apply` peut être appelée. */
   canApply: boolean;
+  relay: ProjectFileRelayInspection;
 }
 
 /** Résultat de l'application : ce qui a été repris, d'où, par qui ; base de la suite (relais, synthèse « pendant votre absence »). */
@@ -128,6 +165,8 @@ export interface ProjectFileListSummary {
   counts: Record<string, number>;
   /** Code de contrôle annoncé par l'en-tête ; l'aperçu (`inspect`) le relit. */
   bodySha256: string;
+  /** Offre de l'en-tête (non couverte par le code de contrôle : indication, recoupée à l'aperçu) ; `null` : fichier ordinaire. */
+  relay: (ProjectFileOfferView & { addressedToMe: boolean; alreadyTaken: boolean; motiveRequired: boolean }) | null;
 }
 
 export interface ProjectFileListEntry {
@@ -173,6 +212,80 @@ export interface ProjectFileDeposited {
   unchanged: boolean;
 }
 
+/** Un relais de ce poste (F3) : ce poste a donné, ou tient, ce projet. Les noms viennent d'un fichier : nettoyés pour l'affichage. */
+export interface ProjectRelayView {
+  id: string;
+  projectId: string;
+  projectName: string;
+  role: RelayRole;
+  kind: RelayKind;
+  state: RelayState;
+  closedReason: RelayClosedReason | null;
+  counterpartName: string | null;
+  /** Date de fin propre à ce poste (AAAA-MM-JJ), `null` pour un don définitif. */
+  until: string | null;
+  openedAt: string;
+  closedAt: string | null;
+  /** Échéance d'après le jour de ce poste : affichée, jamais appliquée. `text` est vide sans date. */
+  due: { state: 'none' | 'later' | 'upcoming' | 'today' | 'overdue'; days: number; text: string };
+  /** Faux : la ligne est ouverte mais le fichier n'a pas été écrit (arrêt brutal) ; la conduite est « Reprendre la main ». */
+  fileWritten: boolean;
+}
+
+/** Ce qui voyagerait dans un don : lecture seule, rien n'est écrit (F3). */
+export interface ProjectFileGivePreview {
+  projectId: string;
+  projectName: string;
+  size: number;
+  counts: Record<string, number>;
+  events: number;
+  head: { eventId: string; at: string } | null;
+  /** Avertissements en français : documents seulement sur ce poste, pièces qui restent. Montrés avant le clic. */
+  warnings: string[];
+  notCarried: Record<string, number>;
+  /** Vrai : ce poste tient ce projet par un don définitif ou une reprise ; donner ferme sa ligne (`handed_on`). */
+  closesHolding: boolean;
+}
+
+/** Résultat d'un don : le dépôt de F2 plus ce que le relais ajoute. */
+export interface ProjectFileGiven extends ProjectFileDeposited {
+  relayId: string;
+  kind: 'lend' | 'transfer';
+  until: string | null;
+  to: string | null;
+}
+
+/** Résultat d'une reprise : ce qu'`apply` rend, plus la ligne de relais ouverte sur ce poste. */
+export interface ProjectFileTaken extends ProjectFileApplied {
+  relayId: string;
+  kind: 'lend' | 'transfer' | 'takeover';
+  until: string | null;
+  fromName: string | null;
+  /** Vrai : reprise sans l'accord de la personne qui le tenait (motif écrit dans l'historique, qui voyage avec le projet). */
+  withoutConsent: boolean;
+  /** `updated` : le projet était déjà présent et a été mis à jour ; `counts` dit alors ce qui a changé, par table. */
+  mode: 'created' | 'updated';
+  update: { counts: Record<string, { inserted: number; modified: number; retired: number }>; absence: ProjectFileAbsence } | null;
+}
+
+/** Résultat d'un retour : le dépôt de F2 plus ce que le relais ajoute. `alreadyHandedBack` : le projet avait déjà été rendu tel quel, rien n'est écrit. */
+export interface ProjectFileHandedBack extends ProjectFileDeposited {
+  relayId: string;
+  returnedTo: string | null;
+  alreadyHandedBack: boolean;
+}
+
+/** Fin ou changement d'un relais de ce poste (reprise de la main, prolongation) : actes locaux, jamais un fichier supprimé. */
+export interface ProjectRelayChanged {
+  relayId: string;
+  projectId: string;
+  /** Nom du fichier donné, qui **reste** dans le dossier partagé (l'application ne supprime jamais) ; `null` s'il n'avait pas été écrit. */
+  fileName: string | null;
+  until: string | null;
+  /** Avertissements en français : la trace n'a pas pu être écrite. Jamais un refus. */
+  warnings: string[];
+}
+
 export const projectfileParams = {
   /**
    * Fabrique le fichier du projet à `filePath` (hors du dossier de l'espace, extension `.posprojet`, jamais d'écrasement).
@@ -197,6 +310,32 @@ export const projectfileParams = {
    * est obligatoire, comme pour `build` : l'écran montre avant le clic que le fichier est en clair.
    */
   'projectfile.deposit': z.strictObject({ projectId: idSchema, plain: z.boolean().optional() }),
+  /** Relais de ce poste (F3) : lecture seule, ouverts d'abord, avec l'échéance. Refusée en espace d'équipe. */
+  'projectfile.relays': z.strictObject({}),
+  /**
+   * Reprend un fichier du projet absent de cet espace (F3) : un seul geste, avec motif quand le fichier n'est pas adressé à
+   * ce poste. `expected` redonne ce que l'aperçu a montré (code de contrôle, offre, exigence de motif) : l'en-tête n'est pas
+   * couvert par le code de contrôle, un en-tête modifié entre l'aperçu et la reprise est refusé (`offer_changed`).
+   */
+  'projectfile.take': z.strictObject({
+    filePath,
+    expected: z.strictObject({ bodySha256: z.string().regex(/^[0-9a-f]{64}$/), offerId: z.string().max(64).nullable(), motiveRequired: z.boolean() }),
+    motive: z.string().max(5_000).optional(),
+  }),
+  /** Aperçu d'un don (F3) : mêmes contrôles que le don, rien n'est écrit. */
+  'projectfile.givePreview': z.strictObject({ projectId: idSchema }),
+  /**
+   * Donne le projet : écrit dans le dossier partagé un fichier du projet qui porte une offre, et ouvre un relais sur ce poste.
+   * `plain: true` obligatoire. `until` : jour de fin du prêt ; `null` ou absent : don définitif. `to` : nom de la personne,
+   * facultatif. Jamais d'écrasement ; un seul relais ouvert par projet.
+   */
+  'projectfile.give': z.strictObject({ projectId: idSchema, plain: z.boolean().optional(), to: z.string().max(20_000).nullable().optional(), until: z.string().max(40).nullable().optional() }),
+  /** Rend un projet prêté (F3) : écrit un fichier de retour dans le dossier partagé et ferme le prêt. `plain: true` obligatoire. */
+  'projectfile.handBack': z.strictObject({ projectId: idSchema, plain: z.boolean().optional() }),
+  /** Reprend la main sur un projet donné (F3) : ferme le relais de ce poste, motif obligatoire ; le fichier donné reste dans le dossier. */
+  'projectfile.reclaim': z.strictObject({ projectId: idSchema, motive: z.string().max(5_000) }),
+  /** Prolonge un prêt (F3) : change **la date de ce poste** seulement ; l'autre poste garde celle qu'il a lue. */
+  'projectfile.extend': z.strictObject({ projectId: idSchema, until: z.string().max(40) }),
   'projectfile.apply': z.strictObject({ filePath, expected: z.strictObject({ bodySha256: z.string().regex(/^[0-9a-f]{64}$/) }) }),
 };
 
@@ -206,6 +345,13 @@ export interface ProjectFileResults {
   'projectfile.apply': ProjectFileApplied;
   'projectfile.list': ProjectFileList;
   'projectfile.deposit': ProjectFileDeposited;
+  'projectfile.relays': ProjectRelayView[];
+  'projectfile.givePreview': ProjectFileGivePreview;
+  'projectfile.give': ProjectFileGiven;
+  'projectfile.take': ProjectFileTaken;
+  'projectfile.handBack': ProjectFileHandedBack;
+  'projectfile.reclaim': ProjectRelayChanged;
+  'projectfile.extend': ProjectRelayChanged;
 }
 
 export type ProjectFileApi = ModuleApi<typeof projectfileParams, ProjectFileResults>;

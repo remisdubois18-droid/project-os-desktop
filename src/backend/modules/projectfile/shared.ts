@@ -21,8 +21,11 @@ import type { BackendModule } from '../types';
 import { probeFolder } from '../documents/folder';
 import { listProjectFiles } from './list';
 import { readProjectFile } from './read';
-import { fabricateProjectFile, refusal, type Limits } from './service';
+import { fabricateProjectFile, refusal, type Fabricated, type Limits, type RelayOfferInput } from './service';
 import { writeNewFile } from './write';
+import { openRelayOf } from './relay';
+import { newId } from '../../../core/domain/ids';
+import { relayFileName } from '../../../core/domain/project-relay';
 
 export const reservedPathOf = (folder: string): string => join(folder, PROJECT_FILES_DIR);
 
@@ -69,6 +72,22 @@ const DEPOSITED_SUMMARY = 'Projet enregistré dans le dossier partagé';
 const NOTHING_WRITTEN = 'Rien n’a été écrit.';
 const IN_PROGRESS = 'Un enregistrement de ce projet est déjà en cours ou a été interrompu : rien n’a été remplacé. Attendez un moment, puis réessayez ; si cela persiste, demandez à qui gère le dossier partagé de retirer le fichier de même nom qui se termine par « .project-os-tmp ».';
 
+/**
+ * Relais demandé par un don ou un retour (F3) : l'offre de l'en-tête, le suffixe du nom et trois temps que `depositProject`
+ * appelle dans l'ordre « ligne, fichier, trace ». Un don n'est jamais « inchangé » (l'identifiant de l'offre est neuf).
+ */
+export interface DepositRelay {
+  kind: 'give' | 'return';
+  relayId: string;
+  offer: RelayOfferInput;
+  /** Après tous les contrôles et avant l'écriture du fichier : inscrit la ligne de relais. Lève pour renoncer. */
+  open(f: Fabricated): void;
+  /** Le fichier n'a pas été écrit : défait ce que `open` a fait. Ne lève pas. */
+  abort(): void;
+  /** Le fichier est écrit sous ce nom : complète la ligne, écrit la trace. Rend les avertissements ; ne lève pas. */
+  written(fileName: string, f: Fabricated): string[];
+}
+
 export interface DepositInput {
   session: WorkspaceSession;
   modules: readonly BackendModule[];
@@ -76,6 +95,7 @@ export interface DepositInput {
   profile: Actor;
   projectId: string;
   plain?: boolean | undefined;
+  relay?: DepositRelay | undefined;
 }
 
 /** Aides internes des essais : bornes injectées et échecs simulés, jamais lus d'une variable d'environnement. */
@@ -106,8 +126,16 @@ export async function depositProject(input: DepositInput, internals: DepositInte
   const { session } = input;
   let folder = '';
   const found: { state: ReservedState } = { state: { kind: 'none' } };
+  // Un enregistrement ordinaire fait par un poste qui a un relais ouvert porte une offre `copy` : elle dit, à qui lira le dossier,
+  // que ce poste tient le projet (et s'il le tient par une reprise sans accord). Elle ne change ni le corps ni le code de contrôle.
+  const open = input.relay ? null : openRelayOf(session, input.projectId);
+  const offer: RelayOfferInput | undefined = input.relay
+    ? input.relay.offer
+    : open
+      ? { kind: 'copy', relayId: newId(), from: { id: input.profile.id, name: input.profile.name }, to: null, until: null, inReplyTo: null, takeover: open.kind === 'takeover' }
+      : undefined;
   const f = await fabricateProjectFile(
-    { session, modules: input.modules, profile: input.profile, projectId: input.projectId, plain: input.plain },
+    { session, modules: input.modules, profile: input.profile, projectId: input.projectId, plain: input.plain, relay: offer },
     internals.limits ? { limits: internals.limits } : {},
     async () => {
       const set = documentsFolderOf(session.db);
@@ -121,7 +149,13 @@ export async function depositProject(input: DepositInput, internals: DepositInte
   );
   const state = found.state;
   const dir = reservedPathOf(folder);
-  const name = projectFileName(f.project.name, f.header.createdAt, f.bodySha256);
+  // Don et retour ont leur nom (identifiant de l'offre neuf : jamais « inchangé ») ; une copie aussi, pour ne pas se confondre avec un
+  // enregistrement ordinaire du même jour. Un enregistrement sans relais ouvert garde le nom de F2.
+  const name = input.relay
+    ? relayFileName(input.relay.kind, f.project.name, f.header.createdAt, f.bodySha256, input.relay.relayId)
+    : f.relay
+      ? relayFileName('copy', f.project.name, f.header.createdAt, f.bodySha256, f.relay.relayId)
+      : projectFileName(f.project.name, f.header.createdAt, f.bodySha256);
   const target = join(dir, name);
   if (!isListableName(name) || isProgramFile(name.slice(0, -'.posprojet'.length)) || isWithinDirectory(session.info.directory, target))
     throw refusal('VALIDATION', null, 'Ce nom de fichier n’est pas utilisable : le projet n’a pas été enregistré. Rien n’a été écrit.');
@@ -150,12 +184,15 @@ export async function depositProject(input: DepositInput, internals: DepositInte
   };
 
   // Pas de doublon silencieux : un fichier déjà là, du même projet, de même code de contrôle et recoupé.
-  if (state.kind === 'ready') {
+  if (state.kind === 'ready' && !input.relay) {
     const maxEntries = internals.maxEntries ?? LIST_MAX_ENTRIES;
     const listed = await listProjectFiles(session, { maxEntries, maxFiles: maxEntries });
     if (listed.folder.state === 'ready' && !listed.tooManyEntries) {
       for (const e of listed.entries) {
         if (e.status !== 'ok' || e.summary?.projectId !== f.project.id || e.summary.bodySha256 !== f.bodySha256) continue;
+        // Un fichier qui porte l'offre d'un don ou d'un retour n'est jamais « le même enregistrement » : l'offre dit autre chose.
+        const kind = e.summary.relay?.kind ?? null;
+        if (f.relay ? !(kind === 'copy' && e.summary.relay?.takeover === f.relay.takeover) : kind !== null) continue;
         const same = await sameAs(e.path);
         if (same) return deposited(e.fileName, same.size, true);
       }
@@ -164,6 +201,8 @@ export async function depositProject(input: DepositInput, internals: DepositInte
 
   // Le dossier réservé n'est créé qu'au dernier moment, et retiré s'il a été créé par ce dépôt et que l'écriture échoue.
   let created = false;
+  // La ligne de relais d'abord : si elle ne s'écrit pas, rien d'autre n'est écrit.
+  input.relay?.open(f);
   try {
     if (state.kind === 'absent') {
       try {
@@ -179,6 +218,15 @@ export async function depositProject(input: DepositInput, internals: DepositInte
     internals.beforeWrite?.(target);
     writeNewFile(target, f.data, internals.beforePublish ? { beforePublish: () => internals.beforePublish!(target) } : {}, DEPOSIT_MODE);
   } catch (e) {
+    if (input.relay) {
+      // Compensation : la ligne neuve est retirée et l'ancienne rouverte, dans la même transaction.
+      input.relay.abort();
+      if (created) removeEmptyDir(dir);
+      if (PosError.is(e) && e.code === 'CONFLICT') throw new PosError('CONFLICT', IN_PROGRESS);
+      if (PosError.is(e)) throw e;
+      const why = fsErrorMessage((e as NodeJS.ErrnoException).code) ?? 'Le dossier partagé n’a pas accepté l’écriture.';
+      throw new PosError('INTERNAL', `Le projet n’a pas pu être donné : ${why} ${NOTHING_WRITTEN}`);
+    }
     if (PosError.is(e) && e.code === 'CONFLICT') {
       // Un autre dépôt, du même contenu, a publié ce nom entre-temps : relecture. Sinon refus clair, rien n'est écrasé.
       const same = await sameAs(target);
@@ -191,6 +239,8 @@ export async function depositProject(input: DepositInput, internals: DepositInte
     throw new PosError('INTERNAL', `Le projet n’a pas pu être enregistré dans le dossier partagé : ${why} ${NOTHING_WRITTEN}`);
   }
 
+  // Don ou retour : la ligne est complétée et la trace écrite par le relais (texte fixe, jamais un nom dans le résumé).
+  if (input.relay) return deposited(name, f.size, false, input.relay.written(name, f));
   // Trace propre au poste, écrite après l'écriture réussie : texte fixe et nombres, jamais un nom. Son échec ne défait pas le fichier.
   const extra: string[] = [];
   try {

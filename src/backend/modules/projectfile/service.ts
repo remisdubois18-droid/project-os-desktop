@@ -21,6 +21,8 @@ import {
 } from '../../../core/contracts/project-file';
 import { isWindowsReservedName } from '../../../core/domain/archive-paths';
 import { parseProjectFileBody, projectFileName } from '../../../core/domain/project-file';
+import { RELAY_OFFER_VERSION, type RelayOffer } from '../../../core/contracts/project-relay';
+import { canonicalRows } from '../../../core/domain/project-relay';
 import { isProgramFile } from '../../../core/documents/program-files';
 import { documentsFolderOf } from '../../workspace/integrity';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -200,7 +202,21 @@ export interface Fabricated {
   warnings: string[];
   notCarried: Record<string, number>;
   files: ProjectFileInventoryEntry[];
+  /** Offre écrite dans l'en-tête, si un relais l'a demandée. */
+  relay: RelayOffer | null;
+  /** Le projet tel que ce fichier le contient (dernier état commun), calculé seulement si un relais l'a demandé. */
+  common: CommonState | null;
 }
+
+/** Tête d'historique, nombre d'événements et empreinte des lignes retenues par `collectProject` : le dernier état commun (F3). */
+export interface CommonState {
+  headEventId: string;
+  events: number;
+  rowsSha256: string;
+}
+
+/** Ce que l'appelant fixe de l'offre ; `v` et `headEventId` sont posés par la fabrication (la tête est celle du corps écrit). */
+export type RelayOfferInput = Omit<RelayOffer, 'v' | 'headEventId'>;
 
 export interface FabricateInput {
   session: WorkspaceSession;
@@ -208,6 +224,8 @@ export interface FabricateInput {
   profile: Actor;
   projectId: string;
   plain?: boolean | undefined;
+  /** Offre du relais à écrire dans l'en-tête (F3). Le corps ne change pas : le code de contrôle d'un projet inchangé non plus. */
+  relay?: RelayOfferInput | undefined;
 }
 
 /**
@@ -275,6 +293,14 @@ export async function fabricateProjectFile(input: FabricateInput, internals: Bui
     counts,
     body: { bytes: bodyBytes.length, sha256: bodySha256 },
   };
+  let relay: RelayOffer | null = null;
+  let common: CommonState | null = null;
+  if (input.relay) {
+    if (collected.head === null) throw refusal('VALIDATION', null, 'Ce projet n’a encore aucun historique : il ne peut pas être donné.');
+    relay = { v: RELAY_OFFER_VERSION, ...input.relay, headEventId: collected.head.eventId };
+    header.relay = relay;
+    common = { headEventId: collected.head.eventId, events: collected.eventIds.length, rowsSha256: sha256(Buffer.from(canonicalRows(collected.tables), 'utf8')) };
+  }
   const headerBytes = Buffer.from(JSON.stringify(header), 'utf8');
   if (headerBytes.length > limits.headerBytes) throw tooBig(tooBigText('octets d’en-tête', headerBytes.length, limits.headerBytes));
   const size = headerBytes.length + 1 + bodyBytes.length;
@@ -293,6 +319,8 @@ export async function fabricateProjectFile(input: FabricateInput, internals: Bui
     warnings: warningsOf(files),
     notCarried: collected.notCarried,
     files,
+    relay,
+    common,
   };
 }
 

@@ -7,16 +7,20 @@
 import { useRef, useState } from 'react';
 import { call, toApiError } from '../../api/client';
 import { Spinner } from '../../components/ui';
+import { GivePanel } from './GivePanel';
 import { NameBlock } from './NameBlock';
 import { NameDialog, type NameDialogMode } from './NameDialog';
 import { OpenProjectPanel } from './OpenProjectPanel';
+import { RelaysPanel } from './RelaysPanel';
 import { SaveProjectPanel } from './SaveProjectPanel';
 import { SharedFolderBlock } from './SharedFolderBlock';
 import { FOCUS_IDS, SHARING_TITLE, TEAM_GESTURES, refusalMessage } from './sharing-messages';
+import { useRelays } from './use-relays';
 import { useSharing } from './use-sharing';
 
 export function SharingPage() {
   const data = useSharing();
+  const relays = useRelays();
   const [dialog, setDialog] = useState<NameDialogMode | null>(null);
   const [dialogBusy, setDialogBusy] = useState(false);
   const [dialogError, setDialogError] = useState<string | null>(null);
@@ -64,7 +68,7 @@ export function SharingPage() {
         <h1 id={FOCUS_IDS.title} tabIndex={-1}>
           {SHARING_TITLE}
         </h1>
-        <p className="muted">Passez un projet à une autre personne par un dossier partagé : vous enregistrez le projet dans le dossier, elle l’ouvre depuis son poste. Un projet à la fois, à la main.</p>
+        <p className="muted">Passez un projet à une autre personne par un dossier partagé : vous le donnez ou le prêtant en le rangeant dans le dossier, elle le reprend depuis son poste, puis vous le rend. Un projet à la fois, à la main.</p>
       </header>
       {team ? (
         <section aria-labelledby="sharing-team-title" className="sharing-block">
@@ -74,6 +78,18 @@ export function SharingPage() {
       ) : (
         <>
           <SharedFolderBlock folder={data.folder.data} />
+          <GivePanel
+            projects={data.projects.data}
+            folderSet={data.folder.data?.folder != null}
+            name={name}
+            confirmName={confirmName}
+            onGiven={() => {
+              data.list.reload();
+              data.name.reload();
+              relays.reload();
+            }}
+          />
+          <RelaysPanel relays={relays.data} loading={relays.loading} name={name} confirmName={confirmName} reload={relays.reload} />
           <SaveProjectPanel
             projects={data.projects.data}
             folderSet={data.folder.data?.folder != null}
@@ -95,6 +111,7 @@ export function SharingPage() {
               data.list.reload();
               data.projects.reload();
               data.name.reload();
+              relays.reload();
             }}
           />
         </>
