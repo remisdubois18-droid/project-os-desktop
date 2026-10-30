@@ -102,6 +102,8 @@ Preuve : essais rouges puis verts, sorties citées ; `npm run typecheck` des deu
 
 2026-10-29 — **Annonce d'ORCH (P-6) : passage accordé à F2-DEPOT-DOSSIER** (D-63, F1A intégrée) pour les fichiers de cette zone listés dans « Fichiers attribués » de `docs/chantiers/F2-DEPOT-DOSSIER.md` : `tests/unit/a1-menu-personne-seule.test.ts`, `tests/unit-web/a1-menu-defaut.test.ts`, `tests/e2e/a1-menu-simple.spec.ts` (assertions adaptées nominativement, sans affaiblissement). Passage limité à ce que la fiche F2 écrit (« uniquement … ») ; aucune session ne tourne pour A1-MENU-SIMPLE.
 
+2026-10-30 — **Annonce d'ORCH (P-6) : passages accordés à TL1B-RAPPELS-KANBAN** (D-63) pour les fichiers de cette zone listés dans « Fichiers attribués » de `docs/chantiers/TL1B-RAPPELS-KANBAN.md`, « uniquement » ce que cette fiche écrit ; aucune session ne tourne pour A1-MENU-SIMPLE.
+
 ## Demandes au coordinateur
 
 1. **Passages et ordre d'intégration** : tous les fichiers de « zone U » ci-dessus sont accordés par P-6 pour les seuls changements dits. **Proposition d'ordre : A1 se fusionne avant A4** (`WorkspaceLayout.tsx` : A4, rappels et notifications, y touchera probablement — le rédacteur ne connaît pas sa fiche —, A1 y refait les lignes 187-219 et le pied du menu) et avant B1 (`DocumentView.tsx` : A1 ne change que trois lignes de la table des versions). Une demande d'un autre chantier de la vague qui vise un fichier d'A1 (une ligne d'aide de B1, C1, C2 ou D1A dans `HelpPage.tsx`, le rangement de la rubrique « Corbeille » de A4 dans `templates.ts`) passe par ORCH (P-9) ; **la rubrique de A4 arrive d'elle-même dans « Autres rubriques »** tant que `templates.ts` ne la range pas : n'invente aucune clé.
