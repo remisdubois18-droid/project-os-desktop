@@ -39,8 +39,18 @@ export function focusId(id: string | null): void {
   let frames = 0;
   const go = (): void => {
     const el = document.getElementById(id);
-    if (el) el.focus();
-    else if (++frames < 30) requestAnimationFrame(go);
+    if (el) {
+      el.focus();
+      // Une fenêtre qui se ferme rend parfois le focus à son déclencheur (déjà retiré de la page) juste après : le focus tombe
+      // alors sur le corps du document. On le reprend une fois, deux images plus tard, seulement s'il est perdu (jamais volé
+      // à un autre élément que la personne a choisi).
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          const now = document.activeElement;
+          if ((now === null || now === document.body) && el.isConnected) el.focus();
+        }),
+      );
+    } else if (++frames < 30) requestAnimationFrame(go);
   };
   go();
 }
