@@ -169,7 +169,10 @@ export function ProjectPage({
     };
   }, [deletedLoader]);
   useEffect(() => {
-    if (!pendingItem || !items.data || !detail.data) return;
+    if (!pendingItem) return;
+    // Lecture de base abstenue (droit partiel ou absent) : la demande est oubliée, elle ne suit pas un changement de compte.
+    if (detail.data === null || items.data === null) return setPendingItem(null);
+    if (!items.data || !detail.data) return;
     const id = pendingItem;
     const project = detail.data.project;
     setPendingItem(null);

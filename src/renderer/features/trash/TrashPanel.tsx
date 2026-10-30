@@ -1,9 +1,9 @@
 /**
  * Onglet de projet « Éléments supprimés » (A4, UC-37, UC-16) : liste des éléments supprimés depuis leur fiche, avec
- * « Restaurer » en un clic. Aucune suppression définitive, aucun vidage. Droits lus sans trace (`readProjectRights`) :
+ * « Ouvrir » (la fiche, A5B) et « Restaurer » en un clic. Aucune suppression définitive, aucun vidage. Droits lus sans trace (`readProjectRights`) :
  * aucun appel refusé n'est inscrit au Journal par l'ouverture de l'onglet.
  */
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Item, Project } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { findType } from '../../../core/domain/method-model';
@@ -11,6 +11,7 @@ import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { callIfAllowed, readProjectRights, loadGenerations } from '../../components/permissions';
 import { Button, EmptyState, ErrorBanner, Spinner, formatDateTime } from '../../components/ui';
+import { useNavigation } from '../../shell/navigation';
 import type { ProjectContext } from '../types';
 import { RestoreItemButton, useRestoreItem } from './RestoreItemButton';
 import {
@@ -35,6 +36,7 @@ export function TrashTable({
   canRestore,
   busyId,
   onRestore,
+  onOpen,
 }: {
   groups: TrashGroup[];
   scope: TrashScope;
@@ -42,6 +44,8 @@ export function TrashTable({
   canRestore: RightOf;
   busyId: string | null;
   onRestore: (item: Item, project: Project) => void;
+  /** Ouvre la fiche de l'élément (A5B) ; absent : ni bouton « Ouvrir » ni repère de ligne, rendu inchangé. */
+  onOpen?: ((item: Item, project: Project) => void) | undefined;
 }) {
   const allowed = (projectId: string) => (typeof canRestore === 'function' ? canRestore(projectId) : canRestore);
   const total = groups.reduce((n, g) => n + g.items.length, 0);
@@ -77,7 +81,7 @@ export function TrashTable({
                         const reason = blocked;
                         const reasonId = `trash-reason-${i.id}`;
                         return (
-                          <tr key={i.id} data-item-ref={i.ref}>
+                          <tr key={i.id} data-item-ref={i.ref} {...(onOpen ? { 'data-item-id': i.id } : {})}>
                             <td>
                               <span className="ref">{i.ref}</span> {i.title}
                             </td>
@@ -86,6 +90,13 @@ export function TrashTable({
                               le {formatDateTime(i.deletedAt ?? i.updatedAt)} par {i.updatedBy}
                             </td>
                             <td className="trash-action">
+                              {onOpen && (
+                                <>
+                                  <button type="button" className="link-button" aria-label={`Ouvrir ${i.ref}`} onClick={() => onOpen(i, g.project)}>
+                                    Ouvrir
+                                  </button>{' '}
+                                </>
+                              )}
                               <RestoreItemButton
                                 item={i}
                                 busy={busyId === i.id}
@@ -157,11 +168,17 @@ async function loadTrash(scope: TrashScope, ctx: ProjectContext): Promise<Loaded
 }
 
 export function TrashPanel({ ctx }: { ctx: ProjectContext }) {
+  const { navigate } = useNavigation();
   const [scope, setScope] = useState<TrashScope>('project');
   const heading = useRef<HTMLHeadingElement>(null);
   const tableRef = useRef<HTMLDivElement>(null);
-  const query = useQuery(() => loadTrash(scope, ctx), [scope, ctx.project.id]);
+  // Relue quand la liste des éléments du projet change : une restauration faite dans la fiche retire la ligne affichée.
+  const query = useQuery(() => loadTrash(scope, ctx), [scope, ctx.project.id, ctx.items]);
   const { busyId, error, restore } = useRestoreItem(() => undefined);
+  const rows = () => Array.from(tableRef.current?.querySelectorAll<HTMLElement>('tr[data-item-id]') ?? []);
+  // Ligne d'où la fiche a été ouverte : si sa restauration la fait disparaître, le focus passe à la ligne qui prend sa place.
+  const opened = useRef<{ id: string; index: number } | null>(null);
+  const watcher = useRef<MutationObserver | null>(null);
 
   const focusAfter = (index: number) => {
     // Le focus est rendu à la ligne qui prend la place de celle restaurée (sinon à l'en-tête de l'onglet).
@@ -171,10 +188,42 @@ export function TrashPanel({ ctx }: { ctx: ProjectContext }) {
       (next ?? heading.current)?.focus();
     }, 150);
   };
+  const focusRowAt = (index: number) => {
+    const open = Array.from(tableRef.current?.querySelectorAll<HTMLButtonElement>('tr[data-item-id] button[aria-label^="Ouvrir "]') ?? []);
+    (open.length > 0 ? open[Math.min(index, open.length - 1)] : heading.current)?.focus();
+  };
+  const lost = () => !document.activeElement || document.activeElement === document.body || !document.activeElement.isConnected;
+
+  useEffect(() => {
+    const from = opened.current;
+    if (!from || !query.data || rows().some((r) => r.dataset['itemId'] === from.id)) return;
+    opened.current = null;
+    if (!document.querySelector('[role="dialog"]')) {
+      if (lost()) focusRowAt(from.index);
+      return;
+    }
+    // La fiche est encore ouverte : à sa fermeture (le dialogue quitte la page), si rien n'a repris le focus, il va à la ligne.
+    watcher.current?.disconnect();
+    const observer = new MutationObserver(() => {
+      if (document.querySelector('[role="dialog"]')) return;
+      observer.disconnect();
+      watcher.current = null;
+      window.setTimeout(() => lost() && focusRowAt(from.index), 0);
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    watcher.current = observer;
+  }, [query.data]);
+  useEffect(() => () => watcher.current?.disconnect(), []);
 
   const onRestore = (item: Item, project: Project) => {
-    const index = Array.from(tableRef.current?.querySelectorAll('button[aria-label^="Restaurer "]') ?? []).findIndex((b) => b.getAttribute('aria-label') === `Restaurer ${item.ref}`);
+    opened.current = null;
+    const index = rows().findIndex((r) => r.dataset['itemId'] === item.id);
     void restore(item, project).then(() => focusAfter(Math.max(index, 0)));
+  };
+  const onOpen = (item: Item, project: Project) => {
+    if (project.id !== ctx.project.id) return navigate({ kind: 'project', projectId: project.id, itemId: item.id });
+    opened.current = { id: item.id, index: Math.max(rows().findIndex((r) => r.dataset['itemId'] === item.id), 0) };
+    ctx.openItem(item.id);
   };
 
   return (
@@ -215,6 +264,7 @@ export function TrashPanel({ ctx }: { ctx: ProjectContext }) {
                 canRestore={(projectId) => query.data?.restorable[projectId] === true}
                 busyId={busyId}
                 onRestore={onRestore}
+                onOpen={onOpen}
               />
             )}
           </div>
