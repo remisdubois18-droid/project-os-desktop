@@ -47,7 +47,6 @@ async function openDeletedFromHistory(page: Page) {
 }
 
 test('supprimer A-1, ouvrir sa fiche depuis l’historique, « Restaurer A-1 » à la souris puis au clavier ; projet clôturé ou supprimé', async () => {
-  test.fail(true, 'Demande 14 : la fiche d’un élément supprimé n’est atteignable depuis aucun écran (historique : texte sans bouton).');
   const s = sandbox();
   const { app, page } = await launch(s);
   page.setDefaultTimeout(5_000);
@@ -118,7 +117,6 @@ test('supprimer A-1, ouvrir sa fiche depuis l’historique, « Restaurer A-1 » 
 });
 
 test('équipe : un Observateur n’a pas le bouton et aucun refus n’est inscrit au Journal ; un Contributeur restaure', async () => {
-  test.fail(true, 'Demande 14 : la fiche d’un élément supprimé n’est atteignable depuis aucun écran (historique : texte sans bouton).');
   const s = sandbox();
   const { app, page } = await launch(s);
   page.setDefaultTimeout(5_000);
