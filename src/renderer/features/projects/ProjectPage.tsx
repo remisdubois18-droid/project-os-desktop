@@ -41,6 +41,7 @@ import { DEFAULT_VIEW_TABLE_OPTIONS } from '../../../core/domain/view-table';
 import { callIfAllowed, callOrIfAllowed } from '../../components/permissions';
 import { PartialReadNotice } from './partial-read-notice';
 import { TrashedProjectNotice } from './TrashedProjectNotice';
+import { createDeletedItemsLoader } from './deleted-items';
 
 /** Onglets propres à l'écran du projet (hors modules et vues), accessibles par `ProjectContext.showTab` —
  *  chaque clé produite par `projectNavAdapter` sans préfixe `tab:`/`view:` y figure. */
@@ -151,18 +152,64 @@ export function ProjectPage({
     [detail.data, items.data],
   );
 
-  // Fiche demandée par un panneau de module (P3-7) : un objet absent de ce projet n'est jamais ouvert ici.
+  // Fiche demandée par un panneau de module ou un lien direct (P3-7) : un élément absent de ce projet n'est jamais ouvert ici.
+  // Un élément supprimé (A5B) se lit par une lecture ciblée, pour qui lit tout le projet ; pour tout autre échec (introuvable,
+  // d'un autre projet, droit non acquis, copie partielle) la même phrase, afin que rien ne dise si un identifiant existe.
+  const deletedLoader = useMemo(createDeletedItemsLoader, []);
+  const alive = useRef(true);
+  const latestProject = useRef(detail.data?.project);
+  latestProject.current = detail.data?.project;
+  const heading = useRef<HTMLHeadingElement>(null);
+  const openedByLink = useRef(false);
   useEffect(() => {
-    if (!pendingItem || !items.data) return;
-    if (items.data.some((i) => i.id === pendingItem) && confirmLeaveGuards()) setEditor({ mode: 'edit', itemId: pendingItem });
-    else if (!items.data.some((i) => i.id === pendingItem))
+    alive.current = true;
+    return () => {
+      alive.current = false;
+      deletedLoader.cancel();
+    };
+  }, [deletedLoader]);
+  useEffect(() => {
+    if (!pendingItem || !items.data || !detail.data) return;
+    const id = pendingItem;
+    const project = detail.data.project;
+    setPendingItem(null);
+    // Projet supprimé : l'avis tient lieu de page, ni lecture ni ouverture.
+    if (project.deletedAt) return;
+    const open = () => {
+      if (confirmLeaveGuards()) {
+        openedByLink.current = true;
+        setEditor({ mode: 'edit', itemId: id });
+      }
+    };
+    if (items.data.some((i) => i.id === id)) return open();
+    const unavailable = () =>
       setItemNotice(
-        isCopy(detail.data?.project)
+        isCopy(project)
           ? 'L’élément demandé n’est pas visible dans votre périmètre.'
           : 'L’objet demandé n’appartient pas à ce projet ou n’est plus disponible.',
       );
-    setPendingItem(null);
+    if (isCopy(project)) return unavailable();
+    void deletedLoader.load(project, [id]).then((found) => {
+      const now = latestProject.current;
+      if (!alive.current || now?.id !== project.id || now.deletedAt) return;
+      if (found.some((i) => i.id === id && i.projectId === project.id)) open();
+      else unavailable();
+    });
   }, [pendingItem, items.data, detail.data]);
+  // Projet supprimé pendant qu'une fiche est ouverte : l'avis remplace la page, la fiche est fermée (elle ne se rouvre pas à
+  // la restauration du projet) et le focus va à l'avis.
+  useEffect(() => {
+    if (detail.data?.project.deletedAt) setEditor(null);
+  }, [detail.data?.project.deletedAt]);
+  // Fiche ouverte par un lien direct puis fermée : si rien n'a repris le focus, il va au titre de la page.
+  const closeEditor = () => {
+    setEditor(null);
+    if (!openedByLink.current) return;
+    openedByLink.current = false;
+    window.setTimeout(() => {
+      if (!document.activeElement || document.activeElement === document.body) heading.current?.focus();
+    }, 0);
+  };
 
   // UI-10 : les repères mémorisés appartiennent au compte observé ; à un changement de compte ils sont
   // effacés et l'écran repart du premier onglet (ou du lien explicitement demandé).
@@ -221,7 +268,7 @@ export function ProjectPage({
     <div className="page page-project" {...(copy ? { 'data-partial': 'copy' } : {})}>
       <header className="page-header">
         <div>
-          <h1>
+          <h1 ref={heading} tabIndex={-1}>
             {project.name}
             {project.code && <span className="muted"> · {project.code}</span>}
           </h1>
@@ -289,7 +336,7 @@ export function ProjectPage({
       </TabGroups>
       {editor &&
         (copy || editingItem?.copy === true ? (
-          editingItem && <CopyItemView item={editingItem} method={ctx.method} projectId={project.id} onClose={() => setEditor(null)} />
+          editingItem && <CopyItemView item={editingItem} method={ctx.method} projectId={project.id} onClose={closeEditor} />
         ) : (
           <ItemEditor
             key={editor.mode === 'edit' ? editor.itemId : `new-${editor.typeKey}`}
@@ -297,7 +344,7 @@ export function ProjectPage({
             method={ctx.method}
             items={ctx.items}
             projectId={project.id}
-            onClose={() => setEditor(null)}
+            onClose={closeEditor}
             onOpenItem={(id) => {
               if (confirmLeaveGuards()) setEditor({ mode: 'edit', itemId: id });
             }}
