@@ -398,7 +398,10 @@ describe('accord d’un autre poste : sans effet ici (MC10-N-3)', () => {
     // `station.ts` (transaction unique, déclencheurs levés/recréés, clés étrangères contrôlées, jamais sur l'espace du point).
     // `realign.ts` (lot L2-c) : dépendantes orphelines des tables propres retirées dans la copie préparée fermée
     // (même encadrement : transaction unique, déclencheurs levés puis recréés, rupture hors tables propres = refus).
-    expect(generic).toEqual(['src/backend/modules/sync/contents.ts', 'src/backend/modules/sync/realign.ts', 'src/backend/modules/sync/reduced.ts', 'src/backend/modules/sync/station.ts']);
+    // `projectfile/update.ts` (F3, mise à jour d'un projet présent) : retrait des lignes du seul projet que l'état commun d'un
+    // relais désigne comme retirées chez l'autre poste, dans la transaction unique de `planUpdate` / `writeUpdate`, jamais sur les
+    // tables d'extensions ni sur les données propres au poste (essais `f3-mise-a-jour*`). Passage accordé par ORCH le 2026-10-30.
+    expect(generic).toEqual(['src/backend/modules/projectfile/update.ts', 'src/backend/modules/sync/contents.ts', 'src/backend/modules/sync/realign.ts', 'src/backend/modules/sync/reduced.ts', 'src/backend/modules/sync/station.ts']);
   });
 
   it('(d) erreur de sync.node : jamais traitée comme le mode individuel — aucun accord en vigueur, aucun accord donné', async () => {
