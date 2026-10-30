@@ -288,25 +288,20 @@ describe('D1B : colonnes du tableau sur deux postes et un point (UC-42)', () => 
     }, 300_000);
   });
 
-  it('réglage d’affichage (nom, masquage, ordre, regroupement) fait sur A est vu sur N et au point', async () => {
+  it('réglage d’affichage (K-LIBRE : masquer et regrouper n’existent plus) : refusé à l’origine sur A, rien n’est écrit ni n’arrive sur N ou au point', async () => {
     const w = await world();
     const fixed = await w.a.call('projects.create', { name: 'Tableau à étapes', methodKey: 'builtin.simple' });
     await w.a.call('access.shareProject', { projectId: fixed.id, accountId: w.nina.id, level: 'write' });
     await settle(w);
-    await w.a.call('board.setDisplay', { projectId: fixed.id, viewKey: VIEW, stateKey: 'en_cours', label: 'Je m’en occupe' });
-    await w.a.call('board.setDisplay', { projectId: fixed.id, viewKey: VIEW, stateKey: 'annulee', hidden: true });
-    await w.a.call('board.setDisplay', { projectId: fixed.id, viewKey: VIEW, stateKey: 'terminee', rank: '00000001V' });
-    await w.a.call('board.setDisplay', { projectId: fixed.id, viewKey: VIEW, stateKey: 'bloquee', mergedInto: 'terminee' });
+    for (const patch of [{ stateKey: 'en_cours', label: 'Je m’en occupe' }, { stateKey: 'annulee', hidden: true }, { stateKey: 'bloquee', mergedInto: 'terminee' }]) {
+      await expect(w.a.call('board.setDisplay', { projectId: fixed.id, viewKey: VIEW, ...patch })).rejects.toMatchObject({ code: 'VALIDATION' });
+    }
+    await expect(w.n.call('board.resetDisplay', { projectId: fixed.id, viewKey: VIEW })).rejects.toMatchObject({ code: 'VALIDATION' });
     await settle(w);
     await noConflict(w);
     noFailure(w);
-    const point = same(w);
-    expect(point.display).toHaveLength(4);
-    expect(point.display.find((d) => d.state_key === 'en_cours')).toMatchObject({ label: 'Je m’en occupe', hidden: 0 });
-    expect((await w.n.call('board.get', { projectId: fixed.id, viewKey: VIEW })).display).toHaveLength(4);
-    await w.n.call('board.resetDisplay', { projectId: fixed.id, viewKey: VIEW });
-    await settle(w);
     expect(same(w).display).toEqual([]);
+    expect((await w.n.call('board.get', { projectId: fixed.id, viewKey: VIEW })).display).toEqual([]);
   }, 300_000);
 
   it('même ligne écrite en valeur absolue sur deux postes avant synchronisation : aucun échec, aucun conflit présenté ; une écriture suivante ramène les trois postes ensemble', async () => {

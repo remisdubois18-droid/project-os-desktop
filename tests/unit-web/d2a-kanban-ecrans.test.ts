@@ -198,16 +198,16 @@ describe('barre et fenêtre du filtre', () => {
     expect(html).toMatch(/class="kanban-filter-banner/);
     expect(text(html)).toContain('2 cartes masquées par le filtre');
   });
-  it('deux lignes distinctes : « colonnes masquées · Afficher » (réglage du projet) et « cartes masquées par le filtre · Effacer »', () => {
-    const modeNote = renderToStaticMarkup(createElement(KanbanModeNote, { mode: 'fixed', methodName: 'Simple', limited: false, hidden: { columns: 2, cards: 3 }, canArrange: true, onOpenColumns: () => undefined }));
+  it('deux lignes distinctes : la ligne du tableau (K-LIBRE : plus de colonnes masquées) et « cartes masquées par le filtre · Effacer »', () => {
+    const modeNote = renderToStaticMarkup(createElement(KanbanModeNote, { steps: true, methodName: 'Simple', limited: false, canArrange: true, onOpenColumns: () => undefined }));
     const filterBanner = bar({ filter: f({ text: 'x' }), hidden: 4 });
-    expect(text(modeNote)).toContain('2 colonnes masquées (3 cartes)');
-    expect(text(modeNote)).toContain('Afficher');
+    expect(text(modeNote)).not.toContain('masquée');
+    expect(text(modeNote)).not.toContain('Afficher');
     expect(text(modeNote)).not.toContain('par le filtre');
     expect(text(filterBanner)).toContain('4 cartes masquées par le filtre');
     expect(text(filterBanner)).not.toContain('colonnes masquées');
     expect(text(filterBanner)).not.toContain('Afficher');
-    expect(modeNote).toContain('data-testid="kanban-hidden-line"');
+    expect(modeNote).not.toContain('data-testid="kanban-hidden-line"');
     expect(filterBanner).toContain('data-testid="kanban-filter-banner"');
   });
   it('en-tête de colonne : « 2 sur 5 » quand le filtre masque des cartes, le nombre seul sinon', () => {

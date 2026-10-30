@@ -30,32 +30,10 @@ export const QUICK_ADD_TYPE = 'Type de carte';
 
 export const titleTooLong = (max: number): string => `Le titre est trop long (${max} signes au plus).`;
 
-/**
- * Nom d'une colonne dans une phrase du tableau (D1B) : `shown` est le nom affiché complet, déjà entre guillemets et suivi de
- * « (étape « X » de la méthode) » quand la colonne est renommée ; sans lui, le libellé entre guillemets (D1A, inchangé).
- */
-const named = (label: string, shown?: string | null): string => shown ?? `« ${label} »`;
-
-/** La carte a été créée, mais la méthode n'autorise pas de la placer directement dans la colonne visée. */
-export const addedInFirstColumn = (ref: string, first: string, target: string, shown?: { first?: string | null; target?: string | null }): string =>
-  `${ref} a été ajoutée dans ${named(first, shown?.first)} : votre méthode ne permet pas de la placer directement dans ${named(target, shown?.target)}.`;
-
 export const needsFullSheet = (typeLabel: string): string => `Une carte « ${typeLabel} » demande d’autres informations : complétez la fiche.`;
 
-/* ------------------------------------------------------------------------------------------------ Refus du tableau */
-/** Passage que la méthode ne déclare pas. Les raisons d'une condition non remplie viennent de la méthode, inchangées. */
-export const notAllowedTitle = (): string => 'Cette étape n’est pas permise par votre méthode';
-
-export function notAllowedLines(ref: string, from: string, to: string, proposed: readonly string[], shown?: { from?: string | null; to?: string | null }): string[] {
-  return [
-    `${ref} ne peut pas passer de ${named(from, shown?.from)} à ${named(to, shown?.to)} : votre méthode ne prévoit pas ce passage.`,
-    proposed.length > 0 ? `Étapes proposées depuis ${named(from, shown?.from)} : ${proposed.map((p) => `« ${p} »`).join(', ')}.` : `Votre méthode ne propose aucune autre étape depuis ${named(from, shown?.from)}.`,
-  ];
-}
-
-export const NO_STEPS_MESSAGE = 'Cette vue a besoin d’étapes (colonnes) dans la méthode du projet.';
-
-export const DEROGATE_BUTTON = 'Déroger…';
-export const derogationHint = (): string => `Vous pouvez passer outre en le justifiant : bouton « ${DEROGATE_BUTTON} » sur la carte.`;
+/* ------------------------------------------------------------------------------------------------ Fenêtre de justification */
+// K-LIBRE : le tableau ne refuse plus rien et ne propose plus de dérogation (le glisser ne change jamais l'étape, D-66). Ces deux
+// phrases ne servent plus qu'à `KanbanReason.tsx`, devenu inutilisé par le tableau (« Demandes » 6).
 export const derogationTitle = (target: string): string => `Justification de la dérogation (« ${target} »)`;
 export const DEROGATION_TRACE_NOTE = 'La dérogation et les conditions non remplies seront tracées dans l’historique.';

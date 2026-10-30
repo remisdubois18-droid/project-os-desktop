@@ -229,6 +229,14 @@ describe('règle unusable_view', () => {
     });
     expect(only(def, 'unusable_view').map((f) => f.path)).toEqual(['views[0].columns', 'views[1]']);
   });
+  it('Kanban à un seul état : le message dit que la carte n’a aucune autre étape où passer, et que les colonnes du tableau restent libres (K-LIBRE)', () => {
+    const def = method({ initial: 'seul', states: [{ key: 'seul', label: 'Seul', category: 'done' }] }, {
+      views: [{ key: 'kanban', label: 'Kanban', kind: 'kanban', typeKeys: ['tache'] }],
+    });
+    const [finding] = only(def, 'unusable_view');
+    expect(finding!.message).toBe('La vue Kanban « Kanban » repose sur des étapes qui n’ont qu’un seul état : les cartes n’ont aucune autre étape où passer. Les colonnes du tableau, elles, restent libres.');
+    expect(finding!.message).not.toContain('aucune carte ne peut être déplacée');
+  });
   it('vues exploitables : aucune alerte', () => {
     const def = method({}, {
       views: [
