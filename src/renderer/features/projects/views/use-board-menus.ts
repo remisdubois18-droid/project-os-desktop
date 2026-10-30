@@ -40,6 +40,8 @@ export interface BoardMenus {
   startRename(columnId: string): void;
   /** Fin du renommage : le focus va au titre de la colonne (au menu du tableau si elle a disparu). */
   endRename(columnId: string): void;
+  /** Ferme le renommage et l'ajout en tête ouverts (projet clos, droit retiré, tableau en repli) ; le focus va à un contrôle visible. */
+  closeAll(): void;
   openTop(columnId: string): void;
   /** Fin de l'ajout en tête : le focus va au bouton « Menu » de la colonne. */
   closeTop(columnId: string): void;
@@ -96,6 +98,10 @@ export function useBoardMenus(viewKey: string, columnIds: readonly string[], roo
     closeTop: (columnId) => {
       pending.current = { kind: 'menu', columnId };
       set({ topFor: null });
+    },
+    closeAll: () => {
+      pending.current = { kind: 'board' };
+      setState({ viewKey, renaming: null, topFor: null });
     },
     reset: () => {
       pending.current = null;

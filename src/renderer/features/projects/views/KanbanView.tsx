@@ -131,6 +131,11 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const boardRef = useRef<HTMLDivElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const menus = useBoardMenus(view.key, board.board?.columns.map((c) => c.id) ?? [], wrapRef);
+  // Projet clos ou archivé par un autre poste, repli en lecture seule, droit retiré : un renommage ou un ajout en tête ouvert se referme
+  // (rien n'est écrit) au lieu de rester armé pour une réouverture ; le focus passe à un contrôle visible.
+  useEffect(() => {
+    if ((menus.renaming !== null && (moveLocked || !menuRights.rename)) || (menus.topFor !== null && (moveLocked || !menuRights.create))) menus.closeAll();
+  });
   const pendingFocus = useRef<{ id: string; until: number } | null>(null);
   // Une touche est ignorée tant que l'écriture de la précédente n'est pas revenue dans la liste (sinon elle partirait de l'ancien ordre).
   const keyLock = useRef<{ items: Item[]; until: number } | null>(null);

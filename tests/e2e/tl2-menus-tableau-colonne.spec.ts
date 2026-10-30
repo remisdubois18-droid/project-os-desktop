@@ -438,3 +438,22 @@ test('projet archivé : le menu du tableau ne propose que l’historique du proj
   await expect(page.getByTestId('kanban-col-menu')).toHaveCount(0);
   await app.close();
 });
+
+test('projet clos par un autre poste pendant un renommage ou un ajout en tête ouvert : le champ se ferme, rien n’est écrit, le focus reste sur un contrôle, et rien ne se rouvre à la réouverture', async () => {
+  test.setTimeout(180_000);
+  const s = sandbox();
+  const { app, page, projectId } = await setupBoard(s, 'Projet clos pendant', 1);
+  await page.getByRole('button', { name: 'Renommer la colonne « En cours »' }).click();
+  await page.getByLabel('Nom de la colonne').fill('À moitié saisi');
+  const detail = await api<{ project: { rev: number } }>(page, 'projects.get', { id: projectId });
+  await api(page, 'projects.close', { id: projectId, rev: detail.project.rev, kind: 'approved', comment: 'Terminé, bilan écrit.' });
+  await expect(page.getByLabel('Nom de la colonne')).toHaveCount(0);
+  expect(await headers(page)).toEqual(['À faire', 'En cours', 'Bloquée', 'Terminée', 'Annulée']);
+  await expect.poll(() => activeText(page)).not.toBe('');
+  const reopened = await api<{ project: { rev: number } }>(page, 'projects.get', { id: projectId });
+  await api(page, 'projects.reopen', { id: projectId, rev: reopened.project.rev, reason: 'Reprise' });
+  await expect(columnMenuButton(page, 'En cours')).toBeVisible();
+  await expect(page.getByLabel('Nom de la colonne')).toHaveCount(0); // rien ne s'est rouvert tout seul
+  await expect(page.locator('.kanban-quick-add[data-position="top"]')).toHaveCount(0);
+  await app.close();
+});
