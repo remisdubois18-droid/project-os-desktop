@@ -5,6 +5,7 @@
  * compte (dès le premier rendu) et à la relance. Les cases du filtre se pilotent par clic puis attente de l'état.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { isoToday, launch, sandbox, shot, type Sandbox } from './app';
@@ -255,5 +256,165 @@ test('filtre : posé sous un compte, jamais rendu sous un autre (dès le premier
   await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
   await expect(page.locator('.kanban-card')).toHaveCount(2);
   await expect(banner(page)).toHaveCount(0);
+  await app.close();
+});
+
+// ---------------------------------------------------------------------------------------------- Étape 3 : les trois autres vues
+
+const dialogOf = (page: Page, what: string) => page.getByRole('dialog', { name: `Filtrer les ${what}` });
+async function openFilterIn(page: Page, what: string) {
+  await page.getByTestId('kanban-filter-open').click();
+  const dlg = dialogOf(page, what);
+  await expect(dlg).toBeVisible();
+  return dlg;
+}
+async function closeFilterIn(page: Page, what: string) {
+  await dialogOf(page, what).locator('.modal-footer').getByRole('button', { name: 'Fermer' }).click();
+  await expect(dialogOf(page, what)).toBeHidden();
+}
+async function withFilterIn(page: Page, what: string, fn: (dlg: ReturnType<Page['getByRole']>) => Promise<void>) {
+  const dlg = await openFilterIn(page, what);
+  await fn(dlg);
+  await closeFilterIn(page, what);
+}
+const listRefs = (page: Page) => page.locator('table.table tbody tr[data-item-ref]').evaluateAll((rows) => rows.map((r) => r.getAttribute('data-item-ref')));
+const planningRefs = (page: Page) => page.locator('.timeline-row').evaluateAll((rows) => rows.map((r) => r.getAttribute('data-item-ref')));
+const unplannedRefs = (page: Page) => page.locator('.unplanned li .ref').allTextContents();
+const calendarRefs = (page: Page) => page.locator('.calendar-chip .ref').allTextContents();
+async function exportRefs(page: Page, s: Sandbox, viewKey: string) {
+  const csv = join(s.root, `export-${viewKey}.csv`);
+  return { csv, run: async (app: Awaited<ReturnType<typeof launch>>['app']) => {
+    await app.evaluate(({ dialog }, p) => {
+      (dialog as unknown as Record<string, unknown>).showSaveDialog = async () => ({ canceled: false, filePath: p });
+    }, csv);
+    await page.locator(`[data-view-export="${viewKey}"]`).click();
+    const exportDialog = page.getByRole('dialog', { name: /Exporter la vue/ });
+    await exportDialog.getByLabel('Format').selectOption('csv');
+    await exportDialog.getByRole('button', { name: 'Choisir l’emplacement et exporter' }).click();
+    await expect(exportDialog).toBeHidden();
+    expect(existsSync(csv)).toBe(true);
+    return readFileSync(csv, 'utf8');
+  } };
+}
+/** Le calendrier montre le mois de la date demandée (au plus un mois d'écart). */
+async function showMonthOf(page: Page, iso: string) {
+  for (let k = 0; k < 2 && (await page.locator(`td[data-date="${iso}"]`).count()) === 0; k++) {
+    await page.getByRole('button', { name: iso < isoToday() ? 'Mois précédent' : 'Mois suivant' }).click();
+  }
+  await expect(page.locator(`td[data-date="${iso}"]`)).toHaveCount(1);
+}
+
+test('filtre complet dans la Liste, le Calendrier et le Planning : mêmes critères, même « En retard », bandeau, vide dit, export entier, aucune écriture', async () => {
+  test.setTimeout(300_000);
+  const s = sandbox();
+  const { app, page } = await start(s);
+  const today = isoToday();
+  const projectId = await createBoard(page, 'Vues filtrées', [
+    { title: 'Rapport budget annuel', fields: { responsable: 'Camille', echeance: addDays(today, -1) } }, // C-1 : en retard
+    { title: 'Budget prévisionnel', fields: { responsable: 'Alex', echeance: addDays(today, 40) } }, // C-2 : loin
+    { title: 'Réunion équipe', fields: { responsable: 'Camille', echeance: today } }, // C-3 : aujourd'hui
+    { title: 'Rapport sans date', fields: { description: 'chiffrage détaillé' } }, // C-4 : sans échéance
+    { title: 'Livrer le lot', fields: { echeance: addDays(today, 3) } }, // C-5 : dans les 7 jours
+  ]);
+  const eventsBefore = await eventsOf(page, projectId);
+  const marksBefore = JSON.stringify(await doneRowsOf(page, projectId));
+  const all = ['C-1', 'C-2', 'C-3', 'C-4', 'C-5'];
+
+  // Liste : tous les critères changent les lignes ; le compteur et le bandeau comptent les éléments ; la recherche propre s'ajoute.
+  await page.getByRole('tab', { name: 'Liste', exact: true }).click();
+  await expect.poll(() => listRefs(page)).toEqual(all);
+  await withFilterIn(page, 'éléments', async (dlg) => {
+    await expect(dlg).toContainText('Mots (titre, référence ou description)');
+    await dlg.locator('#kanban-filter-text').fill('rapport');
+    await expect(dlg).toContainText('Les cartes terminées sont celles cochées sur le tableau ; cette vue ne montre pas la case.');
+  });
+  await expect.poll(() => listRefs(page)).toEqual(['C-1', 'C-4']);
+  await expect(banner(page)).toContainText('3 éléments masqués par le filtre');
+  await expect(page.locator('.view-toolbar')).toContainText('2 éléments');
+  await page.getByLabel('Rechercher').fill('sans date');
+  await expect.poll(() => listRefs(page)).toEqual(['C-4']);
+  await page.getByLabel('Rechercher').fill('');
+  await clearAll(page);
+  await expect.poll(() => listRefs(page)).toEqual(all);
+  const ranges: [string, string[]][] = [
+    ['kanban-filter-none', ['C-4']],
+    ['kanban-filter-overdue', ['C-1']],
+    ['kanban-filter-today', ['C-3']],
+    ['kanban-filter-days7', ['C-3', 'C-5']],
+  ];
+  for (const [id, expected] of ranges) {
+    await withFilterIn(page, 'éléments', async () => setBox(page, id, true));
+    await expect.poll(() => listRefs(page), id).toEqual(expected);
+    await withFilterIn(page, 'éléments', async () => setBox(page, id, false));
+    await expect(banner(page)).toHaveCount(0);
+  }
+  await withFilterIn(page, 'éléments', async () => setBox(page, 'kanban-filter-mine', true));
+  await expect.poll(() => listRefs(page)).toEqual(['C-1', 'C-3']);
+  await clearAll(page);
+  await withFilterIn(page, 'éléments', async (dlg) => dlg.locator('#kanban-filter-text').fill('rien de tel'));
+  await expect.poll(() => listRefs(page)).toEqual([]);
+  await expect(page.getByText('Aucun élément ne correspond au filtre.')).toBeVisible();
+  await clearAll(page);
+
+  // Le même « En retard » partout : la carte à échéance passée est C-1 dans les quatre vues.
+  await withFilterIn(page, 'éléments', async () => setBox(page, 'kanban-filter-overdue', true));
+  await expect.poll(() => listRefs(page)).toEqual(['C-1']);
+  await page.getByRole('tab', { name: 'Planning', exact: true }).click();
+  await expect.poll(() => planningRefs(page)).toEqual(['C-1']);
+  await expect(banner(page)).toContainText('4 éléments masqués par le filtre');
+  await expect(page.locator('.unplanned')).toHaveCount(0);
+  await page.getByRole('tab', { name: 'Calendrier', exact: true }).click();
+  await showMonthOf(page, addDays(today, -1));
+  await expect.poll(() => calendarRefs(page)).toEqual(['C-1']);
+  await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await expect.poll(() => shown(page)).toEqual(['C-1']);
+  await expect(banner(page)).toContainText('4 cartes masquées par le filtre');
+  await clearAll(page);
+
+  // Calendrier : « Sans échéance » seul le laisse vide et il le dit ; « Aujourd’hui » ne place que C-3.
+  await page.getByRole('tab', { name: 'Calendrier', exact: true }).click();
+  await expect.poll(() => calendarRefs(page)).toContain('C-3');
+  await withFilterIn(page, 'éléments', async () => setBox(page, 'kanban-filter-none', true));
+  await expect.poll(() => calendarRefs(page)).toEqual([]);
+  await expect(page.getByTestId('view-filter-empty')).toContainText('Aucun élément daté ne correspond au filtre.');
+  await expect(page.locator('.calendar .view-toolbar')).toContainText('1 élément sans date non affiché');
+  await withFilterIn(page, 'éléments', async () => {
+    await setBox(page, 'kanban-filter-none', false);
+    await setBox(page, 'kanban-filter-today', true);
+  });
+  await expect.poll(() => calendarRefs(page)).toEqual(['C-3']);
+  await expect(page.locator('.calendar .view-toolbar')).not.toContainText('sans date');
+  await clearAll(page);
+
+  // Planning : « Non planifiés » ne liste que les éléments gardés.
+  await page.getByRole('tab', { name: 'Planning', exact: true }).click();
+  await expect.poll(() => unplannedRefs(page)).toEqual(['C-4']);
+  await withFilterIn(page, 'éléments', async () => setBox(page, 'kanban-filter-none', true));
+  await expect.poll(() => planningRefs(page)).toEqual([]);
+  await expect.poll(() => unplannedRefs(page)).toEqual(['C-4']);
+  await expect(page.locator('.unplanned h3')).toContainText('Non planifiés (1)');
+  await withFilterIn(page, 'éléments', async () => {
+    await setBox(page, 'kanban-filter-none', false);
+    await setBox(page, 'kanban-filter-days7', true);
+  });
+  await expect.poll(() => planningRefs(page)).toEqual(['C-3', 'C-5']);
+  await expect(page.locator('.unplanned')).toHaveCount(0);
+  await expect(page.getByTestId('kanban-filter-banner')).toContainText('3 éléments masqués par le filtre');
+  await shot(page, 'tl3-filtre-planning');
+
+  // Un seul filtre : posé ici, il est dans la Liste et le Kanban ; l’export de chaque vue contient toutes les cartes.
+  for (const [tab, key] of [['Planning', 'planning'], ['Calendrier', 'calendrier'], ['Liste', 'liste'], ['Kanban', 'kanban']] as const) {
+    await page.getByRole('tab', { name: tab, exact: true }).click();
+    await expect(banner(page)).toContainText('masqué');
+    const ex = await exportRefs(page, s, key);
+    const csv = await ex.run(app);
+    for (const title of ['Rapport budget annuel', 'Budget prévisionnel', 'Réunion équipe', 'Rapport sans date', 'Livrer le lot']) expect(csv, `${key} : ${title}`).toContain(title);
+  }
+  await page.getByRole('tab', { name: 'Liste', exact: true }).click();
+  await expect.poll(() => listRefs(page)).toEqual(['C-3', 'C-5']);
+
+  // Aucune écriture : Journal et marques identiques.
+  expect(await eventsOf(page, projectId)).toBe(eventsBefore);
+  expect(JSON.stringify(await doneRowsOf(page, projectId))).toBe(marksBefore);
   await app.close();
 });
