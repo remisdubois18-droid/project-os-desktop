@@ -51,7 +51,7 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
 
   const placed = filter.kept.length - undated;
   return (
-    <div className="view calendar" data-view={view.key}>
+    <div className="view calendar" data-view={view.key} data-filter-frame="" {...filter.frameProps}>
       <KanbanFilterBar {...filter.barProps} />
       <div className="view-toolbar">
         <Button size="sm" onClick={() => shift(-1)} aria-label="Mois précédent">

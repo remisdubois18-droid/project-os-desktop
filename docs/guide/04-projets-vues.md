@@ -220,17 +220,43 @@ compte 30 étiquettes au plus, une carte 10 au plus ; deux étiquettes ne porten
 ignorés). Les étiquettes sont **communes à tout le projet** (tous ses tableaux, toutes les personnes) et **ne se voient que
 sur le tableau** : ni la Liste, ni le Planning, ni le Calendrier, ni la fiche de la carte ne les montrent.
 
-**Filtrer.** Le bouton **Filtrer** ouvre « Filtrer les cartes » : un texte (titre ou référence, sans tenir compte des
-majuscules ni des accents), des étiquettes (et « Sans étiquette »), des personnes (et « Sans responsable »), l’échéance
-(« En retard », « Cette semaine »). Plusieurs critères se combinent par **ET** (« étiquette Urgent **et** personne Marie ») ;
-plusieurs cases d’un même critère par **OU** (« Urgent **ou** Client »). **Le filtre ne change aucune de vos données** : il cache
-seulement des cartes sur cet écran, il n’est ni enregistré, ni partagé, ni écrit dans l’historique. Tant qu’il est actif, un
-bandeau dit « 4 cartes masquées par le filtre · Effacer », et l’en-tête d’une colonne écrit « 2 sur 5 » ; les colonnes vides
-restent affichées. Il **survit à l’ouverture d’une fiche** mais **se perd quand vous quittez le tableau**, quand vous passez
-à un autre tableau du projet, et à la fermeture de l’application.  **« Cette semaine »** est la semaine civile, du lundi au
-dimanche, quelle que soit l’étape de la carte ; ce n’est **pas** le « Cette semaine » des réunions (aujourd’hui et les six
-jours suivants). L’**export de la vue** (« Exporter… ») **ne tient pas compte du filtre** : il contient toutes les cartes du
-tableau.
+**Filtrer.** Le bouton **Filtrer** ouvre « Filtrer les cartes » (« Filtrer les éléments » dans la Liste, le Calendrier et le
+Planning). On y trouve :
+
+- des **mots** (titre, référence ou description) : tous les mots écrits doivent se trouver dans la carte, dans n'importe quel
+  ordre, sans tenir compte des majuscules ni des accents ; le texte est coupé à 200 signes et 20 mots, et ce que vous écrivez
+  n'est jamais lu comme une expression de recherche ;
+- des **étiquettes** (et « Sans étiquette ») et des **personnes** (et « Sans responsable ») ; « **Mes cartes** » ne garde que
+  celles dont le responsable porte exactement votre nom (le nom du compte choisi en équipe, sinon le nom de session de ce poste) ;
+  la case n'est proposée que si ce nom est connu ;
+- l'**échéance**, par plages : « Sans échéance », « En retard », « Aujourd'hui », « 7 jours » (aujourd'hui et les six jours
+  suivants), « Cette semaine » (du lundi au dimanche) et « Ce mois-ci » (du premier au dernier jour du mois en cours) ;
+- les cartes **terminées** : « Masquer les cartes terminées » ou « Seulement les terminées » (l'un exclut l'autre), proposés quand
+  le tableau porte la case « Terminé » ; la Liste, le Calendrier et le Planning ne montrent pas cette case, et la fenêtre le dit.
+
+Plusieurs critères se combinent par **ET** (« étiquette Urgent **et** personne Marie ») ; plusieurs cases d'un même critère par
+**OU** (« Urgent **ou** Client », « Sans échéance **ou** Aujourd'hui »). **Le filtre ne change aucune de vos données** : il cache
+seulement des cartes sur cet écran, il n'est ni écrit dans l'historique ni envoyé, et il n'entre dans aucun nombre ni aucun rappel
+du projet. Tant qu'il est actif, un bandeau dit « 4 cartes masquées par le filtre · Effacer » (« éléments » hors du Kanban), et
+l'en-tête d'une colonne écrit « 2 sur 5 » ; les colonnes vides restent affichées. Un compte qui ne lit pas toutes les cartes ne
+compte que celles qu'il lit.
+
+**Un seul filtre pour les quatre vues.** Le Kanban, la Liste, le Calendrier et le Planning du projet partagent le même filtre :
+ce que vous réglez dans l'un s'applique aux autres, et « En retard » y signifie la même chose. Il est **gardé en mémoire de
+l'écran seulement, jamais sur le disque** : il survit à l'ouverture d'une fiche, au changement de vue et de tableau tant que
+l'application reste ouverte et que vous restez dans ce projet, sous le même compte. Il est **oublié** à la fermeture de
+l'application, à l'ouverture d'un autre projet et au changement de compte. « Cette semaine » est la semaine civile, du lundi
+au dimanche, quelle que soit l'étape de la carte ; ce n'est **pas** le « Cette semaine » des réunions (aujourd'hui et les six
+jours suivants). L'**export de la vue** (« Exporter… ») **ne tient pas compte du filtre** : il contient tout ce que la vue
+exporterait sans filtre.
+
+**Touches f et x.** Quand un contrôle de la vue (ou le cadre de la vue) a le focus, la touche **f** (ou **F**) ouvre la fenêtre
+« Filtrer » et la touche **x** (ou **X**) efface le filtre ; l'écran annonce « Filtre effacé… » ou, sans filtre actif, « Aucun
+filtre à effacer. ». La touche ne fait rien quand vous écrivez dans un champ, dans un menu, quand une fenêtre est ouverte, avec
+Ctrl, Alt ou Cmd (Alt + flèches continuent de déplacer une carte), en répétition ou pendant une dictée. Elles se règlent avec
+la case **Touches f et x** de la fenêtre « Filtrer » : cochée au départ, propre à ce poste, gardée à la relance ; **décochez-la si
+vous utilisez un lecteur d'écran ou une dictée vocale**. Tant que ce réglage n'a pas pu être lu, les touches restent coupées et
+la case n'est pas affichée.
 
 **Déposer une carte quand le filtre en cache.** La carte prend sa place **parmi les cartes affichées** : lâchée entre deux
 cartes affichées, elle se met **juste après la première** (avant les cartes cachées qui suivent) ; lâchée avant la première
@@ -453,8 +479,8 @@ personne devant l’écran, un lecteur d’écran, deux PC réels, le projet sup
 
 ## Exporter une vue
 
-Le bouton d’export d’une vue (**Exporter…**) enregistre ce qui est affiché — mêmes colonnes, filtres, recherche et tri
-— en `.xlsx`, `.ods` ou `.csv`, hors du dossier de l’espace. Les valeurs sont écrites en texte, sans formule ; un
+Le bouton d’export d’une vue (**Exporter…**) enregistre ce qui est affiché — mêmes colonnes, recherche et tri ; le filtre « Filtrer » des vues n’est pas pris en compte —
+en `.xlsx`, `.ods` ou `.csv`, hors du dossier de l’espace. Les valeurs sont écrites en texte, sans formule ; un
 fichier existant n’est remplacé qu’après votre confirmation (décision R-41, `STATUS.md` UC-23).
 
 ![Exporter une vue](images/l03-export-vue.webp)

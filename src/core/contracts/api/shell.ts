@@ -49,6 +49,11 @@ export interface BoardReminderSettings {
   leadDays: BoardLeadDays;
 }
 
+/** Réglage du poste « Touches f et x » du filtre (TL3, UC-16) : activé au départ ; propre à ce poste, jamais synchronisé. */
+export interface ShortcutSettings {
+  enabled: boolean;
+}
+
 export const shellParams = {
   'shell.chooseDirectory': z.strictObject({ title: dialogText, defaultPath: dialogText }).optional(),
   'shell.chooseFile': z
@@ -93,6 +98,9 @@ export const shellParams = {
   /** Réglages des rappels des cartes du tableau de ce poste (TL1B) : la notification, activée ou coupée, et l'avance « Me prévenir ». Jamais synchronisés. */
   'shell.getBoardReminderSettings': noParams,
   'shell.setBoardReminderSettings': z.strictObject({ enabled: z.boolean().optional(), leadDays: boardLead.optional() }),
+  /** Touches `f` et `x` du filtre des vues d'un projet (TL3) : un booléen, toute autre forme est refusée. Réglage de ce poste. */
+  'shell.getShortcutSettings': noParams,
+  'shell.setShortcutSettings': z.strictObject({ enabled: z.boolean() }),
   /**
    * Notification de bureau des cartes du tableau (TL1B, D-69) : deux entiers bornés (cartes en retard, cartes à échéance proche),
    * aucun texte, aucun titre de carte. Le processus principal compose la phrase et émet la notification, une fois par jour et par
@@ -129,6 +137,8 @@ export interface ShellResults {
   'shell.setReminderSettings': ReminderSettings;
   'shell.getBoardReminderSettings': BoardReminderSettings;
   'shell.setBoardReminderSettings': BoardReminderSettings;
+  'shell.getShortcutSettings': ShortcutSettings;
+  'shell.setShortcutSettings': ShortcutSettings;
   /** Comme `shell.notifyDesktop` : `shown` faux, `reason` dit pourquoi. */
   'shell.notifyBoardCards': { shown: boolean; reason?: DesktopReminderSkip };
 }
