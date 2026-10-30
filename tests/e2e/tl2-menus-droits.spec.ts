@@ -42,6 +42,11 @@ test('comptes limités : entrées de menu absentes sans le droit, gestes complet
     await api(page, 'access.assign', { accountId: account.id, roleId: role.id, scope: { kind: 'project', projectId: alpha.id } });
     accounts[name] = account.id;
   }
+  // Bob : responsable du projet — étiquettes, historique, clôture ; gestes complets sans refus.
+  const bob = await api<{ id: string }>(page, 'access.createAccount', { name: 'Bob' });
+  const bobRole = await api<{ id: string }>(page, 'access.createRole', { name: 'Responsable d’Alpha', fromPreset: 'responsable-projet' });
+  await api(page, 'access.assign', { accountId: bob.id, roleId: bobRole.id, scope: { kind: 'project', projectId: alpha.id } });
+  accounts.Bob = bob.id;
   const before = await api<{ seq: number }[]>(page, 'history.list', { limit: 1 });
   const fromSeq = before[0]?.seq ?? 0;
 
@@ -53,8 +58,11 @@ test('comptes limités : entrées de menu absentes sans le droit, gestes complet
     await expect(page.locator('.kanban-col')).toHaveCount(5);
   };
 
-  // Lise : lecture seule, aucun menu, aucun titre cliquable.
+  // Lise : lecture seule, aucun menu de colonne, aucun titre cliquable ; le menu du tableau ne porte que l'historique du projet.
   await openBoard('Lise');
+  await boardMenuButton(page).click();
+  await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Historique du projet']);
+  await page.keyboard.press('Escape');
   await expect(page.getByTestId('kanban-col-menu')).toHaveCount(0);
   await expect(page.getByTestId('kanban-col-title')).toHaveCount(0);
   expect(await headers(page)).toEqual(['À faire', 'En cours', 'Bloquée', 'Terminée', 'Annulée']);
@@ -73,6 +81,28 @@ test('comptes limités : entrées de menu absentes sans le droit, gestes complet
   await page.keyboard.press('Escape');
   // L'ajout en bas reste ouvert comme avant.
   await expect(column(page, 'Plan').getByRole('button', { name: '+ Ajouter une carte' })).toBeVisible();
+
+  // Dana : ni étiquettes ni clôture (aucun droit), l'historique reste.
+  await boardMenuButton(page).click();
+  await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Historique du projet']);
+  await page.keyboard.press('Escape');
+
+  // Bob : le menu complet, la fenêtre d'étiquettes sans carte, l'historique, la fenêtre de clôture ouverte puis annulée.
+  await openBoard('Bob');
+  await boardMenuButton(page).click();
+  await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Étiquettes…', 'Historique du projet', 'Clôturer le projet…']);
+  await page.getByRole('menuitem', { name: 'Étiquettes…' }).click();
+  await expect(page.getByRole('dialog', { name: 'Étiquettes du projet' })).toBeVisible();
+  await page.getByRole('dialog').getByRole('button', { name: 'Fermer' }).first().click();
+  await boardMenuButton(page).click();
+  await page.getByRole('menuitem', { name: 'Historique du projet' }).click();
+  await expect(page.getByRole('tab', { name: 'Historique' })).toHaveAttribute('aria-selected', 'true');
+  await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await boardMenuButton(page).click();
+  await page.getByRole('menuitem', { name: 'Clôturer le projet…' }).click();
+  await expect(page.getByRole('dialog', { name: 'Clôturer le projet' })).toBeVisible();
+  await page.getByRole('dialog').getByRole('button', { name: 'Annuler' }).click();
+  await expect(boardMenuButton(page)).toBeFocused();
 
   // Eve : crée, réordonne, range — « Ajouter une carte en haut » dans la première colonne et dans une autre, gestes complets.
   await openBoard('Eve');

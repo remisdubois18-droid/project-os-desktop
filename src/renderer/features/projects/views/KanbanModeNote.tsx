@@ -4,7 +4,7 @@
  * « Pourquoi ? » diffère, selon que les cartes ont des étapes (le tableau range, il ne fait jamais avancer le projet, D-66) ou non.
  * Aucun bouton ne change la nature d'un tableau.
  */
-import { useId, useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { Button } from '../../../components/ui';
 import { COLUMNS_BUTTON, LIMITED_FREE, LIMITED_STEPS, MODE_LINE, MODE_STEPS_WHY, WHY_BUTTON, modeFreeWhy } from './kanban-columns-messages';
 
@@ -18,11 +18,13 @@ export interface KanbanModeNoteProps {
   /** Le compte peut régler les colonnes et le projet est actif : le bouton « Colonnes » est proposé. */
   canArrange: boolean;
   onOpenColumns: () => void;
+  /** Menu du tableau (TL2), à côté du bouton « Colonnes » tant que celui-ci existe ; absent : rien de plus. */
+  menu?: ReactNode;
   /** Pour l'essai de rendu statique : l'explication est ouverte d'emblée. */
   defaultWhyOpen?: boolean;
 }
 
-export function KanbanModeNote({ steps, methodName, limited, canArrange, onOpenColumns, defaultWhyOpen = false }: KanbanModeNoteProps) {
+export function KanbanModeNote({ steps, methodName, limited, canArrange, onOpenColumns, menu, defaultWhyOpen = false }: KanbanModeNoteProps) {
   const [open, setOpen] = useState(defaultWhyOpen);
   const whyId = useId();
   return (
@@ -39,6 +41,7 @@ export function KanbanModeNote({ steps, methodName, limited, canArrange, onOpenC
             {COLUMNS_BUTTON}
           </Button>
         )}
+        {menu}
       </div>
       {open && (
         <p id={whyId} className="kanban-mode-why small muted" data-testid="kanban-mode-why">

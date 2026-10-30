@@ -1,4 +1,8 @@
-/** Clôture, archivage et réouverture du projet (UC-22). */
+/**
+ * Clôture, archivage et réouverture du projet (UC-22). Les fenêtres de clôture et de réouverture, le calcul des genres de décision,
+ * les phrases d'indisponibilité et l'affichage d'erreur sont des exports : la fiche du projet **et** le menu du tableau (TL2, une
+ * seconde porte, jamais une seconde règle) les appellent, avec les mêmes propriétés, les mêmes textes et les mêmes refus.
+ */
 import { useState } from 'react';
 import type { MilestoneDecisionKind, Project } from '../../../core/contracts/entities';
 import { call, toApiError, type ApiError } from '../../api/client';
@@ -9,19 +13,86 @@ import type { ProjectContext } from '../types';
 import { CheckList, DECISION_LABELS, DecisionDialog, DecisionHistory } from './PhasesTab';
 import { NoRightNote, usePilotRights } from '../../components/pilot-rights';
 
+/** Genres de décision possibles pour clôturer : approuvé (avec ou sans réserves), sinon dérogation si elle est possible, sinon aucun. */
+export function closureKinds(o: { canClose: boolean; derogable: boolean }): MilestoneDecisionKind[] {
+  return o.canClose ? ['approved', 'approved_with_reserves'] : o.derogable ? ['derogation'] : [];
+}
+
+/** Phrases d'indisponibilité de la clôture (mêmes mots dans la fiche et dans le menu). */
+export const PHASES_FIRST_NOTE = 'Toutes les phases doivent d’abord avoir passé leur jalon (onglet « Phases et jalons »).';
+export const CLOSE_BLOCKED_NOTE = 'Clôture impossible tant que les prérequis ne sont pas remplis.';
+
+/** Fenêtre « Clôturer le projet » : décision, bilan obligatoire ; `kinds` non vide. */
+export function ClosureDialog({ project, kinds, onClose }: { project: Project; kinds: MilestoneDecisionKind[]; onClose: () => void }) {
+  const toast = useToast();
+  return (
+    <DecisionDialog
+      title="Clôturer le projet"
+      kinds={kinds}
+      commentLabel="Bilan de clôture"
+      commentAlwaysRequired
+      onClose={onClose}
+      onSubmit={async (kind, comment, reserves) => {
+        if (kind === 'rejected') return;
+        await call('projects.close', { id: project.id, rev: project.rev, kind, comment, ...(reserves ? { reserves } : {}) });
+        toast.success(`Projet clôturé (${DECISION_LABELS[kind].toLowerCase()})`);
+      }}
+    />
+  );
+}
+
+/** Fenêtre « Rouvrir le projet » : motif obligatoire ; un refus (révision périmée, droit retiré) s'affiche dans la fenêtre. */
+export function ReopenDialog({ project, onClose, onError }: { project: Project; onClose: () => void; onError?: (error: ApiError | null) => void }) {
+  const toast = useToast();
+  const [reason, setReason] = useState('');
+  const [error, setError] = useState<ApiError | null>(null);
+  const fail = (e: ApiError | null) => {
+    setError(e);
+    onError?.(e);
+  };
+  const act = async () => {
+    fail(null);
+    try {
+      await call('projects.reopen', { id: project.id, rev: project.rev, reason: reason.trim() });
+      toast.success('Projet rouvert');
+      onClose();
+    } catch (e) {
+      fail(toApiError(e));
+    }
+  };
+  return (
+    <Modal
+      title="Rouvrir le projet"
+      onClose={onClose}
+      footer={
+        <>
+          <Button onClick={onClose}>Annuler</Button>
+          <Button variant="primary" disabled={!reason.trim()} onClick={() => void act()}>
+            Rouvrir
+          </Button>
+        </>
+      }
+    >
+      <ErrorBanner error={error} />
+      <FormField label="Motif de la réouverture" htmlFor="reopen-reason" required>
+        <textarea id="reopen-reason" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
+      </FormField>
+    </Modal>
+  );
+}
+
 export function ClosurePanel({ ctx, project }: { ctx: ProjectContext; project: Project }) {
   const toast = useToast();
   const concerns = (n: { projectId: string | null }[]) => n.some((x) => x.projectId === project.id);
   const overview = useQuery(() => call('projects.closureOverview', { id: project.id }), [project.id], concerns);
   const [closing, setClosing] = useState(false);
   const [reopening, setReopening] = useState(false);
-  const [reason, setReason] = useState('');
   const [error, setError] = useState<ApiError | null>(null);
   // Boutons absents quand le refus est certain (PIL-B, D-UC08-3) ; aucun bouton tant que les droits ne sont pas lus.
   const can = usePilotRights(project);
   const o = overview.data;
   if (!o) return null;
-  const kinds: MilestoneDecisionKind[] = o.canClose ? ['approved', 'approved_with_reserves'] : o.derogable ? ['derogation'] : [];
+  const kinds = closureKinds(o);
 
   const act = async (fn: () => Promise<unknown>, message: string) => {
     setError(null);
@@ -42,14 +113,14 @@ export function ClosurePanel({ ctx, project }: { ctx: ProjectContext; project: P
       <ErrorBanner error={error} />
       {project.status === 'active' && (
         <>
-          {!o.phasesComplete && <p className="small">Toutes les phases doivent d’abord avoir passé leur jalon (onglet « Phases et jalons »).</p>}
+          {!o.phasesComplete && <p className="small">{PHASES_FIRST_NOTE}</p>}
           <CheckList checks={o.checks} ctx={ctx} />
           {can?.('projects.close') && (
             <p>
               <Button variant="primary" disabled={kinds.length === 0} onClick={() => setClosing(true)}>
                 Clôturer le projet…
               </Button>
-              {kinds.length === 0 && <span className="small muted"> Clôture impossible tant que les prérequis ne sont pas remplis.</span>}
+              {kinds.length === 0 && <span className="small muted"> {CLOSE_BLOCKED_NOTE}</span>}
             </p>
           )}
           {can && !can('projects.close') && <NoRightNote>Vous pouvez consulter les contrôles de clôture ; vous n’avez pas le droit de clôturer le projet.</NoRightNote>}
@@ -80,47 +151,8 @@ export function ClosurePanel({ ctx, project }: { ctx: ProjectContext; project: P
       {project.status === 'archived' && can && !can('projects.unarchive') && <NoRightNote>Vous n’avez pas le droit de sortir le projet des archives.</NoRightNote>}
       <h3>Décisions de clôture</h3>
       <DecisionHistory decisions={o.decisions} label={() => 'clôture'} />
-      {closing && (
-        <DecisionDialog
-          title="Clôturer le projet"
-          kinds={kinds}
-          commentLabel="Bilan de clôture"
-          commentAlwaysRequired
-          onClose={() => setClosing(false)}
-          onSubmit={async (kind, comment, reserves) => {
-            if (kind === 'rejected') return;
-            await call('projects.close', { id: project.id, rev: project.rev, kind, comment, ...(reserves ? { reserves } : {}) });
-            toast.success(`Projet clôturé (${DECISION_LABELS[kind].toLowerCase()})`);
-          }}
-        />
-      )}
-      {reopening && (
-        <Modal
-          title="Rouvrir le projet"
-          onClose={() => setReopening(false)}
-          footer={
-            <>
-              <Button onClick={() => setReopening(false)}>Annuler</Button>
-              <Button
-                variant="primary"
-                disabled={!reason.trim()}
-                onClick={() =>
-                  void act(async () => {
-                    await call('projects.reopen', { id: project.id, rev: project.rev, reason: reason.trim() });
-                    setReopening(false);
-                  }, 'Projet rouvert')
-                }
-              >
-                Rouvrir
-              </Button>
-            </>
-          }
-        >
-          <FormField label="Motif de la réouverture" htmlFor="reopen-reason" required>
-            <textarea id="reopen-reason" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
-          </FormField>
-        </Modal>
-      )}
+      {closing && <ClosureDialog project={project} kinds={kinds} onClose={() => setClosing(false)} />}
+      {reopening && <ReopenDialog project={project} onClose={() => setReopening(false)} />}
     </section>
   );
 }
