@@ -43,7 +43,7 @@ const entry = (over: Partial<ProjectFileListEntry> = {}): ProjectFileListEntry =
   status: 'ok',
   compat: 'same',
   alreadyHere: false,
-  summary: { projectId: 'p1', name: 'Déménagement', code: 'DEM', status: 'active', createdAt: '2026-10-29T09:00:00.000Z', createdBy: { id: 'u1', name: 'Paul' }, workspaceName: 'Espace de Paul', events: 10, counts: { items: 7, meeting_details: 1, document_details: 2 }, bodySha256: 'a'.repeat(64) },
+  summary: { projectId: 'p1', name: 'Déménagement', code: 'DEM', status: 'active', createdAt: '2026-10-29T09:00:00.000Z', createdBy: { id: 'u1', name: 'Paul' }, workspaceName: 'Espace de Paul', events: 10, counts: { items: 7, meeting_details: 1, document_details: 2 }, bodySha256: 'a'.repeat(64), relay: null },
   ...over,
 });
 const list = (over: Partial<ProjectFileList> = {}): ProjectFileList => ({ folder: { state: 'ready', path: '/partage/projets-partages', message: null }, entries: [entry()], ignored: 0, truncatedList: 0, tooManyEntries: false, ...over });
@@ -315,7 +315,7 @@ describe('F2 — balayages statiques du module', () => {
   it('aucun appel du module à l’API en dehors des méthodes prévues', () => {
     const all = Object.values(SOURCES).join('\n');
     const methods = [...all.matchAll(/call\('([a-zA-Z.]+)'/g)].map((m) => m[1]!);
-    expect([...new Set(methods)].sort()).toEqual(['access.status', 'documents.getFolder', 'profile.confirmName', 'profile.nameStatus', 'profile.update', 'projectfile.apply', 'projectfile.deposit', 'projectfile.inspect', 'projectfile.list', 'projects.list']);
+    expect([...new Set(methods)].sort()).toEqual(['access.status', 'documents.getFolder', 'profile.confirmName', 'profile.nameStatus', 'profile.update', 'projectfile.deposit', 'projectfile.extend', 'projectfile.give', 'projectfile.givePreview', 'projectfile.handBack', 'projectfile.inspect', 'projectfile.list', 'projectfile.reclaim', 'projectfile.relays', 'projectfile.take', 'projects.list']);
     expect(methods).not.toContain('shell.openPath');
   });
   it('un titre de niveau 1 et des zones nommées ; l’état d’une opération est annoncé (role=status, aria-live) ; aria-busy sur les boutons d’opération', () => {

@@ -76,8 +76,25 @@ partagé », « seulement sur un autre poste », « enregistré avec une autre v
 | paquet, archive de projet | fichier du projet | écran, guide, messages de refus | proposé |
 | dossier d'échange, boîte de dépôt | dossier partagé | écran, guide | proposé |
 | déposer, dépôt (geste 1) | Enregistrer un projet dans le dossier partagé | bouton et titre du bloc | proposé |
-| importer, appliquer un fichier (geste 2) | Ouvrir un projet du dossier partagé, puis Créer le projet sur ce poste | titre du bloc, bouton | proposé |
+| importer, appliquer un fichier (geste 2) | Ouvrir un projet du dossier partagé, puis Reprendre | titre du bloc, bouton | proposé |
 | fabriqué (un fichier) | enregistré | écran, phrases de refus | proposé |
 | profil, identité, session | Mon nom | bloc « Mon nom » | proposé |
 | verrou du nom | « une seule fois » | fenêtre du nom, bloc « Mon nom » | proposé |
 | doublon, hash, empreinte du fichier | code de contrôle | écran, guide | proposé |
+
+## Partage de projets — relais d'un projet (F3, proposé : à relire par le propriétaire)
+
+| Concept | Mot affiché | Où | Statut |
+|---|---|---|---|
+| passer un projet à quelqu'un | Donner un projet | titre du bloc, bouton « Donner le projet » | proposé |
+| ce qui voyage dans un don | Voir ce qui voyage | bouton | proposé |
+| projets donnés ou prêtés par ce poste | Prêts en cours | titre du bloc | proposé |
+| projet chez l'autre personne | Chez Marie jusqu'au … | bandeau de la fiche du projet, liste | proposé |
+| projet prêté par quelqu'un | Prêté par Paul | bandeau, liste | proposé |
+| appliquer un fichier de don ou de retour | Reprendre | bouton du détail d'un fichier | proposé |
+| raison d'une reprise sans l'accord | motif | champ « Pourquoi reprenez-vous ce projet ? » | proposé |
+| rendre un prêt | Rendre le projet | bouton de la liste | proposé |
+| changer la date de fin de ce poste | Prolonger | bouton, fenêtre | proposé |
+| mettre fin à un don ou un prêt de ce poste | Reprendre la main | bouton, fenêtre du motif | proposé |
+| résumé de la mise à jour | Pendant votre absence | titre dans le détail d'un fichier | proposé |
+| garder le projet d'ici quand le retour est refusé | Gardez votre version | phrase de refus | proposé |

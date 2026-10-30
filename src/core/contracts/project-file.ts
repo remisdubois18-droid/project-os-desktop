@@ -54,6 +54,24 @@ export const PROJECT_FILE_REASONS = [
   /** Familles propres au dépôt dans le dossier partagé (F2). */
   'folder_not_set',
   'folder_unreachable',
+  /** Familles propres au relais d'un projet (F3). */
+  'clock_ahead',
+  'motive_required',
+  'motive_invalid',
+  'recipient_invalid',
+  'offer_changed',
+  'update_unknown',
+  'changed_here',
+  'already_current',
+  'history_older',
+  'history_diverged',
+  'relay_busy',
+  'holding',
+  'not_lent',
+  'not_given',
+  'date_invalid',
+  'in_trash',
+  'already_taken',
 ] as const;
 export type ProjectFileReason = (typeof PROJECT_FILE_REASONS)[number];
 
@@ -76,6 +94,23 @@ export const PROJECT_FILE_PHRASES: Record<ProjectFileReason, string> = {
   documents_folder_required: 'Ce projet contient des documents : réglez d’abord le Dossier des documents de ce poste, puis réessayez. Rien n’a été modifié.',
   folder_not_set: 'Choisissez d’abord le dossier partagé.',
   folder_unreachable: 'Le dossier partagé est injoignable : vérifiez qu’il est accessible et que vous pouvez y écrire, puis réessayez. Rien n’a été écrit.',
+  clock_ahead: 'Les dates de ce fichier sont dans le futur par rapport à l’horloge de ce poste : vérifiez la date et l’heure des deux postes, puis réessayez. Rien n’a été modifié.',
+  motive_required: 'Ce fichier ne vous est pas adressé : indiquez le motif de la reprise, puis réessayez. Rien n’a été modifié.',
+  motive_invalid: 'Le motif doit faire de 3 à 500 caractères, sans caractère de contrôle ni code technique. Rien n’a été modifié.',
+  recipient_invalid: 'Le nom de la personne à qui donner le projet ne doit pas ressembler à un code technique. Rien n’a été écrit.',
+  offer_changed: 'Ce fichier a changé depuis que vous l’avez regardé : regardez-le de nouveau avant de le reprendre. Rien n’a été modifié.',
+  update_unknown: 'Ce projet n’a pas été donné ni rendu depuis ce poste : il n’est pas remplacé par ce fichier. Rien n’a été modifié.',
+  changed_here: 'Le projet a changé sur ce poste depuis qu’il a été donné : il n’est pas remplacé par ce fichier. Rien n’a été modifié.',
+  already_current: 'Ce projet est déjà à jour avec ce fichier : il n’y a rien à reprendre. Rien n’a été modifié.',
+  history_older: 'L’historique de ce fichier est plus ancien que celui de ce poste : il n’est pas repris. Rien n’a été modifié.',
+  history_diverged: 'Ce poste et ce fichier ont chacun des modifications que l’autre n’a pas : le projet n’est pas remplacé. Rien n’a été modifié.',
+  relay_busy: 'Ce projet a déjà un don ou un prêt en cours sur ce poste : rendez-le ou reprenez la main d’abord. Rien n’a été écrit.',
+  holding: 'Ce projet vous a été prêté : rendez-le d’abord à la personne qui vous l’a prêté. Rien n’a été écrit.',
+  not_lent: 'Ce projet ne vous a pas été prêté : il n’y a rien à rendre. Rien n’a été écrit.',
+  not_given: 'Ce projet n’a pas de don en cours sur ce poste. Rien n’a été écrit.',
+  date_invalid: 'La date de fin doit être un jour réel du calendrier, pas avant aujourd’hui et dans les trois ans. Rien n’a été écrit.',
+  in_trash: 'Ce projet est dans la corbeille de ce poste : restaurez-le d’abord. Rien n’a été écrit.',
+  already_taken: 'Ce don a déjà été repris sur ce poste : il n’est pas repris une seconde fois. Rien n’a été modifié.',
 };
 
 /* ------------------------------------------------------------------ Dossier partagé (F2) -------------------- */
