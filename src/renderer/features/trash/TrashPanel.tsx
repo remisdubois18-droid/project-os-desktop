@@ -172,8 +172,8 @@ export function TrashPanel({ ctx }: { ctx: ProjectContext }) {
   const [scope, setScope] = useState<TrashScope>('project');
   const heading = useRef<HTMLHeadingElement>(null);
   const tableRef = useRef<HTMLDivElement>(null);
-  // Relue quand la liste des éléments du projet change : une restauration faite dans la fiche retire la ligne affichée.
-  const query = useQuery(() => loadTrash(scope, ctx), [scope, ctx.project.id, ctx.items]);
+  // Relue après chaque écriture validée (`useQuery`) : une restauration faite dans la fiche retire la ligne affichée.
+  const query = useQuery(() => loadTrash(scope, ctx), [scope, ctx.project.id]);
   const { busyId, error, restore } = useRestoreItem(() => undefined);
   const rows = () => Array.from(tableRef.current?.querySelectorAll<HTMLElement>('tr[data-item-id]') ?? []);
   // Ligne d'où la fiche a été ouverte : si sa restauration la fait disparaître, le focus passe à la ligne qui prend sa place.
