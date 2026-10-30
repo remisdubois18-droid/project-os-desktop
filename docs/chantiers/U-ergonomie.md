@@ -972,6 +972,8 @@ Format du protocole `docs/coordination/README.md`. Attendues dès U0 :
 
 2026-10-30 — **Annonce d'ORCH (P-6) : passages accordés à TL2-MENUS-TABLEAU-COLONNE** (D-63) pour les fichiers de cette zone listés dans « Fichiers attribués » de `docs/chantiers/TL2-MENUS-TABLEAU-COLONNE.md`, « uniquement » ce que cette fiche écrit ; aucune session ne tourne pour U-ergonomie.
 
+2026-10-30 — **Annonce d'ORCH (P-6) : passages accordés à TL3-FILTRES-COMPLETS** (D-63) pour `KanbanView.tsx`, `ListView.tsx`, `CalendarView.tsx`, `TimelineView.tsx`, `projectNavAdapter.ts` et les fichiers `kanban-filter*`/`KanbanFilterBar.tsx` (zone des vues du projet), « uniquement » ce que `docs/chantiers/TL3-FILTRES-COMPLETS.md` écrit dans « Fichiers attribués » ; aucune session ne tourne pour U-ergonomie.
+
 ## Compte rendu
 
 (à compléter par le chantier)
