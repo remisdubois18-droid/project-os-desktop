@@ -253,6 +253,15 @@ export class ProjectService {
       });
   }
 
+  /**
+   * Rejeu : la version portée par l'opération doit exister ici et ne pas être un brouillon. Une version dépréciée suit le
+   * refus habituel de `create` (inchangé). Le refus est un `NOT_FOUND` à texte fixe, sans `details`.
+   */
+  private requireKnownVersion(methodKey: string, version: string): void {
+    const row = this.s.db.get<{ status: string }>('SELECT status FROM method_versions WHERE method_key = ? AND version = ?', methodKey, version);
+    if (!row || row.status === 'draft') throw new PosError('NOT_FOUND', 'Ce poste doit être mis à jour pour créer ce projet.');
+  }
+
   create(params: {
     name: string;
     code?: string | undefined;
@@ -262,9 +271,18 @@ export class ProjectService {
     fields?: FieldValues | undefined;
   }): Project {
     return this.s.tx(() => {
+      const call = this.s.callInfo();
+      // Version portée par l'opération rejouée : ce poste doit la connaître (publiée ou dépréciée), sinon refus en entier,
+      // avant toute lecture du code, tout identifiant tiré et toute écriture. Message fixe : jamais la clé ni la version reçues.
+      if (call.replayed && params.methodVersion !== undefined) this.requireKnownVersion(params.methodKey, params.methodVersion);
       const version = params.methodVersion ?? this.s.methods.latestPublished(params.methodKey);
       if (!version) throw new PosError('VALIDATION', 'Aucune version publiée de cette méthode n’est disponible.');
       const method = this.s.methods.get(params.methodKey, version);
+      // Appel de premier niveau sans version : la version résolue par CE poste est portée par l'opération journalisée, pour
+      // que tous les postes créent le projet dans la même version (ou le refusent) au lieu de le résoudre chacun de leur côté.
+      if (params.methodVersion === undefined && !call.replayed && call.operationId !== null && call.depth === 0) {
+        this.s.journalUnder('projects.create', { ...params, methodVersion: version });
+      }
       if (method.status === 'draft') throw new PosError('VALIDATION', 'Un projet ne peut utiliser qu’une version de méthode publiée.');
       if (method.status === 'deprecated') {
         throw new PosError('VALIDATION', `La version ${method.version} de cette méthode est dépréciée : choisissez une version en vigueur.`);

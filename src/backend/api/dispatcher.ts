@@ -33,6 +33,34 @@ import { internalErrorData, toErrorData } from '../util/errors';
  */
 export { toErrorData };
 
+/**
+ * Clés qu'une méthode peut AJOUTER à ses propres paramètres journalisés (`journalUnder(<même méthode>, …)`), liste
+ * fermée : `projects.create` porte la version de méthode résolue par le poste d'origine (CORR-VERSION-PROJET), rien d'autre.
+ */
+const JOURNAL_ADDABLE_KEYS: Readonly<Record<string, readonly string[]>> = { 'projects.create': ['methodVersion'] };
+
+/** Égalité profonde de valeurs JSON (objets simples, tableaux, scalaires). */
+function sameJson(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  const ka = Object.keys(a);
+  const kb = Object.keys(b);
+  if (ka.length !== kb.length) return false;
+  return ka.every((k) => Object.prototype.hasOwnProperty.call(b, k) && sameJson((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]));
+}
+
+/** Vrai si `next` reprend toutes les clés de `original` à l'identique et n'en ajoute que parmi `addable`. */
+function onlyAddsKeys(original: unknown, next: unknown, addable: readonly string[]): boolean {
+  if (typeof original !== 'object' || original === null || Array.isArray(original) || typeof next !== 'object' || next === null || Array.isArray(next)) return false;
+  const before = original as Record<string, unknown>;
+  const after = next as Record<string, unknown>;
+  for (const key of Object.keys(before)) {
+    if (!Object.prototype.hasOwnProperty.call(after, key) || !sameJson(before[key], after[key])) return false;
+  }
+  return Object.keys(after).every((key) => Object.prototype.hasOwnProperty.call(before, key) || addable.includes(key));
+}
+
 export class ApiDispatcher {
   private readonly handlers = new Map<string, HandlerFn>();
   private guards: ApiGuard[] = [];
@@ -82,6 +110,11 @@ export class ApiDispatcher {
    * (le journal est ouvert à la première) ; méthode **du même module** que l'appel de premier niveau, **capturable**
    * (`uncapturedReason` nul) et paramètres valides pour **son** schéma (les paramètres validés remplacent ceux de l'appel).
    * Aucun nom de module n'est codé ici.
+   *
+   * Branche « même méthode » (CORR-VERSION-PROJET) : la méthode déclarée peut être celle de l'appel, **à la seule condition**
+   * de n'AJOUTER que des clés absentes et listées dans `JOURNAL_ADDABLE_KEYS` ; les autres clés sont reprises à l'identique
+   * (comparaison profonde), les paramètres finaux repassent par le schéma, et tous les garde-fous ci-dessus restent. Les
+   * contrôles d'accès ont jugé les paramètres d'origine : la clé ajoutée n'ouvre aucun droit.
    */
   private declareJournal(op: OperationState, method: string, params: unknown): void {
     const refuse = (message: string, details?: unknown): never => {
@@ -91,15 +124,21 @@ export class ApiDispatcher {
     if (op.journaledAs) refuse('Cette opération est déjà journalisée sous un autre nom.');
     if (op.transactions > 0) refuse('La journalisation sous un autre nom doit être déclarée avant la première écriture.');
     const module = this.moduleOf.get(op.method);
-    if (!module || method === op.method || this.moduleOf.get(method) !== module) {
+    const addable = method === op.method ? JOURNAL_ADDABLE_KEYS[method] : undefined;
+    if (!module || (method === op.method && !addable) || this.moduleOf.get(method) !== module) {
       refuse('Une opération ne peut être journalisée que sous une autre méthode du même module.');
     }
+    // Opération déjà non captée (module non déclaré, secret…) : rien n'est journalisé, il n'y a rien à compléter.
+    if (addable && op.uncaptured !== null) return;
     const schema = API_PARAM_SCHEMAS[method];
     if (!schema || !this.handlers.has(method)) refuse(`Méthode inconnue : ${method}.`);
     const parsed = schema!.safeParse(params);
     if (!parsed.success) {
       refuse('Paramètres invalides pour la méthode de journalisation.', parsed.error.issues.map((i) => ({ path: i.path.map(String).join('.'), message: i.message })));
       return;
+    }
+    if (addable && !onlyAddsKeys(op.params, parsed.data, addable)) {
+      refuse('Une opération ne peut être complétée que par les clés prévues pour sa méthode ; aucune autre valeur ne peut changer.');
     }
     const reason = this.uncapturedReason(method, parsed.data);
     if (reason) refuse(`La méthode de journalisation n’est pas capturable (${reason}).`);
