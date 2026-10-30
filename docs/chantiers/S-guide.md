@@ -109,6 +109,8 @@
 
 2026-10-30 — **Annonce d'ORCH (P-6) : passages accordés à A5B-RESTAURER-FICHE** (D-63) pour les fichiers de cette zone listés dans « Fichiers attribués » de `docs/chantiers/A5B-RESTAURER-FICHE.md`, « uniquement » ce que cette fiche écrit ; aucune session ne tourne pour S-guide.
 
+2026-10-30 — **Annonce d'ORCH (P-6) : passages accordés à TL1B-RAPPELS-KANBAN** (D-63) pour les fichiers de cette zone listés dans « Fichiers attribués » de `docs/chantiers/TL1B-RAPPELS-KANBAN.md`, « uniquement » ce que cette fiche écrit ; aucune session ne tourne pour S-guide.
+
 ## Compte rendu (première version, 2026-09-30)
 
 - **UC couverts** (documentation seulement, aucun code) : UC-01 à UC-42, chacun avec l'état de `STATUS.md` au commit
