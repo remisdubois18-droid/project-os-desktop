@@ -71,6 +71,7 @@ export const PROJECT_FILE_REASONS = [
   'not_given',
   'date_invalid',
   'in_trash',
+  'already_taken',
 ] as const;
 export type ProjectFileReason = (typeof PROJECT_FILE_REASONS)[number];
 
@@ -109,6 +110,7 @@ export const PROJECT_FILE_PHRASES: Record<ProjectFileReason, string> = {
   not_given: 'Ce projet n’a pas de don en cours sur ce poste. Rien n’a été écrit.',
   date_invalid: 'La date de fin doit être un jour réel du calendrier, pas avant aujourd’hui et dans les trois ans. Rien n’a été écrit.',
   in_trash: 'Ce projet est dans la corbeille de ce poste : restaurez-le d’abord. Rien n’a été écrit.',
+  already_taken: 'Ce don a déjà été repris sur ce poste : il n’est pas repris une seconde fois. Rien n’a été modifié.',
 };
 
 /* ------------------------------------------------------------------ Dossier partagé (F2) -------------------- */

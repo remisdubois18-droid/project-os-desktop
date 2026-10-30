@@ -182,8 +182,9 @@ const tail = (relayId: string): string => (UUID_PATTERN.test(relayId) ? relayId.
  * `AAAAMMJJ-<nom>-<8 signes du code de contrôle>-don-<8 signes du relais>.posprojet` (ou `-retour-`). Idempotent comme le nom
  * de F1A (même nom portable), toujours un nom listable. On prend la fin de l'identifiant du relais : le début est l'heure.
  */
-export function relayFileName(kind: 'give' | 'return', name: string, createdAt: string, bodySha256: string, relayId: string): string {
-  const suffix = `-${kind === 'give' ? 'don' : 'retour'}-${tail(relayId)}${PROJECT_FILE_EXTENSION}`;
+export function relayFileName(kind: 'give' | 'return' | 'copy', name: string, createdAt: string, bodySha256: string, relayId: string): string {
+  const word = kind === 'give' ? 'don' : kind === 'return' ? 'retour' : 'copie';
+  const suffix = `-${word}-${tail(relayId)}${PROJECT_FILE_EXTENSION}`;
   const build = (n: string): string => projectFileName(n, createdAt, bodySha256).slice(0, -PROJECT_FILE_EXTENSION.length) + suffix;
   // Le nom d'un projet peut porter des marques de direction d'écriture : un nom ne se fait jamais passer pour un autre.
   const out = build(name.replace(DIRECTION_AND_C1, ''));

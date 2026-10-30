@@ -61,6 +61,29 @@ export interface ProjectFileBlocker {
   message: string;
 }
 
+/** L'offre d'un fichier, lue par `parseRelayOffer` (jamais exécutée) : textes nettoyés pour l'affichage. */
+export interface ProjectFileOfferView {
+  kind: 'give' | 'return' | 'copy';
+  relayId: string;
+  fromName: string;
+  toName: string | null;
+  until: string | null;
+  inReplyTo: string | null;
+  takeover: boolean;
+}
+
+/** Ce que le relais ajoute à l'aperçu d'un fichier (F3). */
+export interface ProjectFileRelayInspection {
+  /** `null` : fichier ordinaire (offre absente, illisible ou incohérente). */
+  offer: ProjectFileOfferView | null;
+  /** Vrai si l'offre est un don adressé à ce poste. */
+  addressedToMe: boolean;
+  /** Le motif est obligatoire : reprise sans l'accord de la personne qui le tenait. */
+  motiveRequired: boolean;
+  /** Ce poste a déjà repris ce don. */
+  alreadyTaken: boolean;
+}
+
 export interface ProjectFileInspection {
   path: string;
   size: number;
@@ -89,6 +112,7 @@ export interface ProjectFileInspection {
   blockers: ProjectFileBlocker[];
   /** Vrai si aucun obstacle : `projectfile.apply` peut être appelée. */
   canApply: boolean;
+  relay: ProjectFileRelayInspection;
 }
 
 /** Résultat de l'application : ce qui a été repris, d'où, par qui ; base de la suite (relais, synthèse « pendant votre absence »). */
@@ -129,6 +153,8 @@ export interface ProjectFileListSummary {
   counts: Record<string, number>;
   /** Code de contrôle annoncé par l'en-tête ; l'aperçu (`inspect`) le relit. */
   bodySha256: string;
+  /** Offre de l'en-tête (non couverte par le code de contrôle : indication, recoupée à l'aperçu) ; `null` : fichier ordinaire. */
+  relay: (ProjectFileOfferView & { addressedToMe: boolean; alreadyTaken: boolean; motiveRequired: boolean }) | null;
 }
 
 export interface ProjectFileListEntry {
@@ -217,6 +243,16 @@ export interface ProjectFileGiven extends ProjectFileDeposited {
   to: string | null;
 }
 
+/** Résultat d'une reprise : ce qu'`apply` rend, plus la ligne de relais ouverte sur ce poste. */
+export interface ProjectFileTaken extends ProjectFileApplied {
+  relayId: string;
+  kind: 'lend' | 'transfer' | 'takeover';
+  until: string | null;
+  fromName: string | null;
+  /** Vrai : reprise sans l'accord de la personne qui le tenait (motif écrit dans l'historique, qui voyage avec le projet). */
+  withoutConsent: boolean;
+}
+
 export const projectfileParams = {
   /**
    * Fabrique le fichier du projet à `filePath` (hors du dossier de l'espace, extension `.posprojet`, jamais d'écrasement).
@@ -243,6 +279,16 @@ export const projectfileParams = {
   'projectfile.deposit': z.strictObject({ projectId: idSchema, plain: z.boolean().optional() }),
   /** Relais de ce poste (F3) : lecture seule, ouverts d'abord, avec l'échéance. Refusée en espace d'équipe. */
   'projectfile.relays': z.strictObject({}),
+  /**
+   * Reprend un fichier du projet absent de cet espace (F3) : un seul geste, avec motif quand le fichier n'est pas adressé à
+   * ce poste. `expected` redonne ce que l'aperçu a montré (code de contrôle, offre, exigence de motif) : l'en-tête n'est pas
+   * couvert par le code de contrôle, un en-tête modifié entre l'aperçu et la reprise est refusé (`offer_changed`).
+   */
+  'projectfile.take': z.strictObject({
+    filePath,
+    expected: z.strictObject({ bodySha256: z.string().regex(/^[0-9a-f]{64}$/), offerId: z.string().max(64).nullable(), motiveRequired: z.boolean() }),
+    motive: z.string().max(5_000).optional(),
+  }),
   /** Aperçu d'un don (F3) : mêmes contrôles que le don, rien n'est écrit. */
   'projectfile.givePreview': z.strictObject({ projectId: idSchema }),
   /**
@@ -263,6 +309,7 @@ export interface ProjectFileResults {
   'projectfile.relays': ProjectRelayView[];
   'projectfile.givePreview': ProjectFileGivePreview;
   'projectfile.give': ProjectFileGiven;
+  'projectfile.take': ProjectFileTaken;
 }
 
 export type ProjectFileApi = ModuleApi<typeof projectfileParams, ProjectFileResults>;

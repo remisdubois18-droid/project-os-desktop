@@ -149,7 +149,13 @@ export async function depositProject(input: DepositInput, internals: DepositInte
   );
   const state = found.state;
   const dir = reservedPathOf(folder);
-  const name = input.relay ? relayFileName(input.relay.kind, f.project.name, f.header.createdAt, f.bodySha256, input.relay.relayId) : projectFileName(f.project.name, f.header.createdAt, f.bodySha256);
+  // Don et retour ont leur nom (identifiant de l'offre neuf : jamais « inchangé ») ; une copie aussi, pour ne pas se confondre avec un
+  // enregistrement ordinaire du même jour. Un enregistrement sans relais ouvert garde le nom de F2.
+  const name = input.relay
+    ? relayFileName(input.relay.kind, f.project.name, f.header.createdAt, f.bodySha256, input.relay.relayId)
+    : f.relay
+      ? relayFileName('copy', f.project.name, f.header.createdAt, f.bodySha256, f.relay.relayId)
+      : projectFileName(f.project.name, f.header.createdAt, f.bodySha256);
   const target = join(dir, name);
   if (!isListableName(name) || isProgramFile(name.slice(0, -'.posprojet'.length)) || isWithinDirectory(session.info.directory, target))
     throw refusal('VALIDATION', null, 'Ce nom de fichier n’est pas utilisable : le projet n’a pas été enregistré. Rien n’a été écrit.');
@@ -184,6 +190,9 @@ export async function depositProject(input: DepositInput, internals: DepositInte
     if (listed.folder.state === 'ready' && !listed.tooManyEntries) {
       for (const e of listed.entries) {
         if (e.status !== 'ok' || e.summary?.projectId !== f.project.id || e.summary.bodySha256 !== f.bodySha256) continue;
+        // Un fichier qui porte l'offre d'un don ou d'un retour n'est jamais « le même enregistrement » : l'offre dit autre chose.
+        const kind = e.summary.relay?.kind ?? null;
+        if (f.relay ? !(kind === 'copy' && e.summary.relay?.takeover === f.relay.takeover) : kind !== null) continue;
         const same = await sameAs(e.path);
         if (same) return deposited(e.fileName, same.size, true);
       }

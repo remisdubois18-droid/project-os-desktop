@@ -86,6 +86,7 @@ const REFUSALS: Record<ProjectFileReason, SharingText> = {
   not_lent: { finding: 'Ce projet ne vous a pas été prêté.', advice: `Il n’y a rien à rendre. ${NOTHING_WRITTEN}` },
   not_given: { finding: 'Ce projet n’a pas de don en cours sur ce poste.', advice: `Il n’y a rien à reprendre ni à prolonger. ${NOTHING_WRITTEN}` },
   date_invalid: { finding: 'La date de fin n’est pas valable : elle doit être un jour réel du calendrier, pas avant aujourd’hui et dans les trois ans.', advice: `Choisissez une autre date, ou laissez vide pour donner définitivement. ${NOTHING_WRITTEN}` },
+  already_taken: { finding: 'Vous avez déjà repris ce don sur ce poste.', advice: `Il n’est pas repris une seconde fois. ${NOTHING_CHANGED}` },
   in_trash: { finding: 'Ce projet est dans la corbeille de ce poste.', advice: `Restaurez-le d’abord, puis recommencez. ${NOTHING_WRITTEN}` },
 };
 

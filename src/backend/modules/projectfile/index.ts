@@ -14,6 +14,7 @@ import { inspectionForDisplay, verifyProjectFile } from './verify';
 import { applyProjectFile } from './apply';
 import { projectfileMigrations } from './migrations';
 import { givePreview, giveProject, listRelays } from './relay';
+import { takeProject } from './take';
 import { resolve } from 'node:path';
 import { PROJECT_FILE_PHRASES } from '../../../core/contracts/project-file';
 import { displayText } from '../../../core/domain/project-file';
@@ -36,7 +37,7 @@ export const projectfileModule: BackendModule = {
     'projectfile.list': async () => {
       const session = ctx.requireSession();
       if (isTeamSpace(session)) throw refusal('UNSUPPORTED', 'team_space', PROJECT_FILE_PHRASES.team_space);
-      return listProjectFiles(session);
+      return listProjectFiles(session, { profile: ctx.app.profile() });
     },
     'projectfile.deposit': (p) => depositProject({ session: ctx.requireSession(), modules: ctx.app.modules, profile: ctx.app.profile(), projectId: p.projectId, plain: p.plain }),
     'projectfile.relays': () => {
@@ -46,6 +47,20 @@ export const projectfileModule: BackendModule = {
     },
     'projectfile.givePreview': (p) => givePreview({ session: ctx.requireSession(), modules: ctx.app.modules, profile: ctx.app.profile(), projectId: p.projectId }),
     'projectfile.give': (p) => giveProject({ session: ctx.requireSession(), modules: ctx.app.modules, profile: ctx.app.profile(), projectId: p.projectId, plain: p.plain, to: p.to, until: p.until }),
+    'projectfile.take': async (p) => {
+      const session = ctx.requireSession();
+      if (isTeamSpace(session)) throw refusal('UNSUPPORTED', 'team_space', PROJECT_FILE_PHRASES.team_space);
+      const path = resolve(p.filePath);
+      const read = await readProjectFile(path);
+      const taken = await takeProject({ session, modules: ctx.app.modules, profile: ctx.app.profile(), path, read, expected: p.expected, motive: p.motive });
+      return {
+        ...taken,
+        name: displayText(taken.name),
+        origin: { ...taken.origin, workspaceName: displayText(taken.origin.workspaceName) },
+        createdBy: { ...taken.createdBy, name: displayText(taken.createdBy.name) },
+        authors: taken.authors.map((a) => ({ ...a, name: displayText(a.name) })),
+      };
+    },
     'projectfile.apply': async (p) => {
       const session = ctx.requireSession();
       if (isTeamSpace(session)) throw refusal('UNSUPPORTED', 'team_space', PROJECT_FILE_PHRASES.team_space);

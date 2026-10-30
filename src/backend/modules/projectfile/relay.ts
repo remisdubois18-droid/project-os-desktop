@@ -3,13 +3,14 @@
  * relais de ce poste. Aucune écriture dans ce fichier à ce stade ; les transitions (donner, rendre, reprendre la main,
  * prolonger) viennent aux étapes suivantes. Lecture seule, refusée en espace d'équipe.
  */
-import type { ProjectFileGivePreview, ProjectFileGiven, ProjectRelayView } from '../../../core/contracts/api/projectfile';
+import type { ProjectFileGivePreview, ProjectFileGiven, ProjectFileOfferView, ProjectFileRelayInspection, ProjectRelayView } from '../../../core/contracts/api/projectfile';
 import type { Actor } from '../../../core/contracts/entities';
-import { PROJECT_FILE_PHRASES } from '../../../core/contracts/project-file';
+import { PROJECT_FILE_PHRASES, type ProjectFileHeader } from '../../../core/contracts/project-file';
 import type { RelayClosedReason, RelayKind, RelayRole, RelayState } from '../../../core/contracts/project-relay';
 import { newId } from '../../../core/domain/ids';
 import { displayText } from '../../../core/domain/project-file';
-import { canGive, judgeRecipient, judgeUntil, relayDue } from '../../../core/domain/project-relay';
+import { canGive, isAddressedTo, judgeRecipient, judgeUntil, motiveRequired, parseRelayOffer, relayDue } from '../../../core/domain/project-relay';
+import type { RelayOffer } from '../../../core/contracts/project-relay';
 import { dueText } from '../../../core/domain/relay-text';
 import { documentsFolderOf } from '../../workspace/integrity';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -218,4 +219,43 @@ export async function giveProject(input: GiveInput, internals: DepositInternals 
 
   const deposited = await depositProject({ session, modules: input.modules, profile: input.profile, projectId: input.projectId, plain: true, relay }, internals);
   return { ...deposited, relayId, kind, until: until.value, to: recipient.value };
+}
+
+/* ------------------------------------------------------------------ Lire une offre (F3) ------------------------- */
+
+/** Offre d'un en-tête, recoupée avec sa tête d'historique ; `null` : fichier ordinaire. Rien n'est exécuté. */
+export const offerOf = (header: Pick<ProjectFileHeader, 'relay' | 'history'>): RelayOffer | null => parseRelayOffer(header.relay, header.history.head?.eventId ?? null);
+
+/** Identifiants d'offre des relais ouverts **par ce poste** : un retour qui y répond est attendu (pas de motif). */
+export function ownOfferIds(session: WorkspaceSession): Set<string> {
+  return new Set(session.db.all<{ offer_id: string }>(`SELECT offer_id FROM ${RELAY_TABLE} WHERE role = 'gave'`).map((r) => r.offer_id));
+}
+
+/** Ce poste a-t-il déjà repris ce don (une ligne `holds` porte l'identifiant de l'offre) ? Jamais rejoué. */
+export function alreadyTaken(session: WorkspaceSession, relayId: string): boolean {
+  return !!session.db.get(`SELECT 1 AS x FROM ${RELAY_TABLE} WHERE role = 'holds' AND offer_id = ?`, relayId);
+}
+
+export function offerView(offer: RelayOffer): ProjectFileOfferView {
+  return {
+    kind: offer.kind,
+    relayId: offer.relayId,
+    fromName: displayText(offer.from.name),
+    toName: offer.to === null ? null : displayText(offer.to.name),
+    until: offer.until,
+    inReplyTo: offer.inReplyTo,
+    takeover: offer.takeover,
+  };
+}
+
+/** Ce que l'offre d'un fichier veut dire pour ce poste : adressage, motif requis, déjà repris. */
+export function relayInspection(session: WorkspaceSession, header: Pick<ProjectFileHeader, 'relay' | 'history'>, profile: Actor): ProjectFileRelayInspection & { offerRaw: RelayOffer | null } {
+  const offer = offerOf(header);
+  return {
+    offerRaw: offer,
+    offer: offer === null ? null : offerView(offer),
+    addressedToMe: offer !== null && isAddressedTo(offer, profile),
+    motiveRequired: motiveRequired(offer, profile, ownOfferIds(session)),
+    alreadyTaken: offer !== null && offer.kind === 'give' && alreadyTaken(session, offer.relayId),
+  };
 }

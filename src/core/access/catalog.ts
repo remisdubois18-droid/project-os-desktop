@@ -782,6 +782,8 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'projectfile.relays': a('Lister les projets donnés et prêtés depuis ce poste', 'backup'),
   'projectfile.givePreview': a('Voir ce qui voyagerait dans le don d’un projet', 'backup'),
   'projectfile.give': a('Donner un projet dans le dossier partagé', 'backup'),
+  // Reprendre : comme `apply` (« administration », aucun préréglage) ; `filePath` est un fichier source.
+  'projectfile.take': { ...a('Reprendre un projet donné ou enregistré par un autre poste', 'backup'), sources: ['filePath'] },
 
   /* ---------------------------------------------------------------- Comptes et droits */
   'access.status': always('État des droits et compte courant', 'access', ACCOUNT),
