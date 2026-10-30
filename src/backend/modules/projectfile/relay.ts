@@ -181,7 +181,7 @@ export async function giveProject(input: GiveInput, internals: DepositInternals 
     abort: () => {
       try {
         session.tx(() => {
-          db.run(`DELETE FROM ${RELAY_TABLE} WHERE id = ?`, relayId);
+          db.run('DELETE FROM project_relays WHERE id = ?', relayId); // table du poste, nommée en clair (compensation de sa propre ligne)
           if (closesHolding && open) db.run(`UPDATE ${RELAY_TABLE} SET state = 'open', closed_reason = NULL, closed_at = NULL WHERE id = ?`, open.id);
         });
       } catch {
