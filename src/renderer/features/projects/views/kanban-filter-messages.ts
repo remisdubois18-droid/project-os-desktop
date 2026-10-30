@@ -133,3 +133,10 @@ export function sharedFilterSummary(p: SharedFilterSummaryParts = NO_CRITERIA): 
 export const FILTER_EMPTY_LIST = 'Aucun élément ne correspond au filtre.';
 export const FILTER_EMPTY_CALENDAR = 'Aucun élément daté ne correspond au filtre.';
 export const FILTER_EMPTY_PLANNING = 'Aucun élément planifié ne correspond au filtre.';
+
+/** Touches `f` et `x` (TL3) : la case de la fenêtre « Filtrer » et les deux annonces. */
+export const KEYS_LABEL = 'Touches f et x';
+export const KEYS_HELP =
+  'Quand cette case est cochée, la touche f ouvre le filtre et la touche x l’efface, quand vous êtes dans cette vue et pas en train d’écrire dans un champ. Décochez-la si vous utilisez un lecteur d’écran ou une dictée vocale.';
+export const keysCleared = (what: FilterNoun = 'cartes'): string => (what === 'cartes' ? 'Filtre effacé : toutes les cartes sont affichées.' : 'Filtre effacé : tous les éléments sont affichés.');
+export const KEYS_NOTHING = 'Aucun filtre à effacer.';

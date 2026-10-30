@@ -57,7 +57,7 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
   const lateColumn = columns.includes('state') ? 'state' : 'title';
 
   return (
-    <div className="view view-list" data-view={view.key}>
+    <div className="view view-list" data-view={view.key} data-filter-frame="" {...filter.frameProps}>
       {resetNote && (
         <p className="muted small" role="status" data-testid="view-options-reset">
           {resetNote}

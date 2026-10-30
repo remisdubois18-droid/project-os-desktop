@@ -169,7 +169,9 @@ describe('catalogue des capacités déduit des méthodes (RC-03)', () => {
     // `shell.setBoardReminderSettings` — lecture et écriture de la notification et de « Me prévenir » de ce poste (settings.json),
     // comme `shell.getReminderSettings` et `shell.setReminderSettings` ; et `shell.notifyBoardCards` (étape 3), comme
     // `shell.notifyDesktop` : deux nombres bornés, jamais les données de l'espace.
-    expect(always.length).toBeLessThanOrEqual(81);
+    // 81 + 2 = 83 (TL3, touches f et x du filtre) : `shell.getShortcutSettings` et `shell.setShortcutSettings` — lecture et écriture de
+    // l'interrupteur des touches de ce poste (settings.json), comme `shell.getBoardReminderSettings` : jamais les données de l'espace.
+    expect(always.length).toBeLessThanOrEqual(83);
     expect(always.map((r) => r.method).filter((m) => m.startsWith('access.') && /Share|Owner/.test(m))).toEqual([]);
     expect(always.map((r) => r.method)).toContain('shell.notifyDesktop');
     const recovery = always.filter((r) => r.method.startsWith('sync.recovery'));

@@ -13,6 +13,7 @@ import { registerExtensionHost } from '../backend/modules/extensions/host-port';
 import { IPC_EVENT_CHANNEL, IPC_INVOKE_CHANNEL, type AppEventMap } from '../core/contracts/bridge';
 import { createExtensionHost } from './extension-host';
 import { BoardDesktopReminders, readBoardSettings, writeBoardSettings } from './board-reminders';
+import { KeyShortcuts, readShortcutSettings, writeShortcutSettings } from './key-shortcuts';
 import { DesktopReminders, electronNotificationPort, recordingNotificationPort } from './desktop-reminders';
 import { ElectronHtmlPrinter } from './print-host';
 import { createCommunicationsHandlers, createShellHandlers } from './shell-handlers';
@@ -415,6 +416,8 @@ if (!app.requestSingleInstanceLock()) {
           },
           title: `${APP_NAME} · Cartes du tableau`,
         }),
+        // Touches f et x du filtre (TL3) : réglage de ce poste.
+        new KeyShortcuts({ read: () => readShortcutSettings(b.settings), write: (patch) => writeShortcutSettings(b.settings, patch) }),
       ),
       { override: true },
     );

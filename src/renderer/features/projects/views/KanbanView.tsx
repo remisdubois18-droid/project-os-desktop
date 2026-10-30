@@ -50,7 +50,7 @@ import { usePilotRights } from '../../../components/pilot-rights';
 import { ClosureEntryDialogs, KanbanBoardMenu } from './KanbanBoardMenu';
 import { useClosureEntry } from './use-closure-entry';
 import { useBoardMenus, useMenuRights } from './use-board-menus';
-import { computeFilterContext, useSharedFilter } from './use-shared-filter';
+import { computeFilterContext, useFilterKeys, useSharedFilter } from './use-shared-filter';
 
 /** Colonne du tableau avec les cartes terminées du tableau (elles ne comptent pas dans la limite, D3). */
 type DoneColumn = ViewColumn & { done: ReadonlySet<string> };
@@ -86,6 +86,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   // Une étiquette retirée (ici ou depuis un autre poste) sort du filtre : `filter` n'est jamais recalé que sur les étiquettes qui existent.
   const known = labels.limited ? null : (labels.state?.labels ?? null);
   const { filter, setFilter, removedLabelIds, me } = useSharedFilter(ctx.project.id, known ? known.map((l) => l.id) : null);
+  const filterKeys = useFilterKeys(isFilterActive(filter), 'cartes');
   const labelNames = useRef(new Map<string, string>());
   for (const l of known ?? []) labelNames.current.set(l.id, l.name);
   // Phrase à ajouter à l'annonce de la pose d'une étiquette qui fait sortir la carte du filtre.
@@ -424,9 +425,9 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   };
 
   return (
-    <div className="kanban-wrap" ref={wrapRef}>
+    <div className="kanban-wrap" ref={wrapRef} data-filter-frame="" {...filterKeys.frameProps}>
       <KanbanModeNote steps={workflow !== null} methodName={ctx.method.definition.name} limited={board.fallback} menu={<KanbanBoardMenu keys={boardKeys} status={ctx.project.status} copy={copy} onSelect={onBoardEntry} />} />
-      <KanbanFilterBar shared what="cartes" me={me} filter={filter} onChange={setFilter} labels={labels.limited ? null : (labels.state?.labels ?? null)} people={peopleIn(items, filterEnv.personOf)} hidden={hiddenCards} doneInfo={boxCards > 0 && !done.limited ? { done: doneIds.size, total: boxCards } : null} />
+      <KanbanFilterBar shared what="cartes" me={me} keys={filterKeys.keys} filter={filter} onChange={setFilter} labels={labels.limited ? null : (labels.state?.labels ?? null)} people={peopleIn(items, filterEnv.personOf)} hidden={hiddenCards} doneInfo={boxCards > 0 && !done.limited ? { done: doneIds.size, total: boxCards } : null} />
       {dueRangesOf(filter).includes('late') && info.mode === 'free' ? (
         <p className="muted small" data-testid="kanban-date-passed-note">
           {DATE_PASSED_FILTER_NOTE}

@@ -360,3 +360,41 @@ export function planFilteredKeyMove(columns: readonly FilteredColumn[], id: stri
   const plan = planFilteredDrop(next.cards, next.shown, dragged, next.shown.length);
   return { kind: 'transition', to: next.key, rank: plan.rank, position: plan.position, total: plan.total };
 }
+
+/** Ce que la décision d'une touche lit de l'événement (sous-ensemble de `KeyboardEvent`, pour l'essayer sans DOM). */
+export interface KeyTargetLike {
+  tagName?: string | undefined;
+  isContentEditable?: boolean | undefined;
+  closest?: ((selector: string) => unknown) | undefined;
+}
+export interface KeyEventLike {
+  key: string;
+  ctrlKey: boolean;
+  altKey: boolean;
+  metaKey: boolean;
+  repeat: boolean;
+  isComposing: boolean;
+  target: KeyTargetLike | null;
+}
+export type ShortcutAction = 'open' | 'clear' | null;
+
+const EDITABLE_TAGS = ['INPUT', 'TEXTAREA', 'SELECT'];
+const IN_MENU = '[role="menu"], [role="menuitem"], [contenteditable=""], [contenteditable="true"]';
+
+/**
+ * Touches `f` (ouvrir le filtre) et `x` (l'effacer), TL3. Pure : `null` quand la touche ne doit rien faire. Maj est acceptée
+ * (`F` = `f`) ; Ctrl, Alt et Cmd, la répétition, la composition (dictée), un champ de saisie, un menu, une fenêtre ouverte et
+ * l'interrupteur coupé ou non lu l'empêchent.
+ */
+export function shortcutAction(e: KeyEventLike, enabled: boolean, dialogOpen: boolean): ShortcutAction {
+  if (!enabled || dialogOpen || e.ctrlKey || e.altKey || e.metaKey || e.repeat || e.isComposing) return null;
+  const key = e.key.toLowerCase();
+  if (key !== 'f' && key !== 'x') return null;
+  const t = e.target;
+  if (t) {
+    if (t.tagName && EDITABLE_TAGS.includes(t.tagName.toUpperCase())) return null;
+    if (t.isContentEditable === true) return null;
+    if (typeof t.closest === 'function' && t.closest(IN_MENU)) return null;
+  }
+  return key === 'f' ? 'open' : 'clear';
+}
