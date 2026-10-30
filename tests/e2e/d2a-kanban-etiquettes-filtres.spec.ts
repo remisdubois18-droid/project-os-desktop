@@ -12,6 +12,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { creerCompte, ensureTestVault, isoToday, launch, passerEnEquipe, prendreCompte, sandbox, shot, type Sandbox } from './app';
 import { applyHostedDisplay, dragCardToColumn, dragCardToPosition, START_COLUMN } from './helpers/kanban';
+import { columnMenuButton, openLimitDialog } from './helpers/tl2-menus';
 import { existsSync, readFileSync } from 'node:fs';
 
 /** Appelle l'API du noyau comme l'écran (pont du processus de rendu). */
@@ -606,7 +607,7 @@ const col = (page: Page, state: string) => page.locator(`.kanban-col[aria-label=
 const countOf = (page: Page, state: string) => col(page, state).locator('.kanban-col-header .count');
 const limitDialog = (page: Page, name: string) => page.getByRole('dialog', { name: `Limite de cartes de la colonne « ${name} »` });
 const setLimitUi = async (page: Page, state: string, name: string, value: string) => {
-  await col(page, state).getByTestId('kanban-limit-open').click();
+  await openLimitDialog(page, name); // TL2 : la porte est l'entrée « Limite de cartes… » du menu de la colonne
   const dlg = limitDialog(page, name);
   await expect(dlg).toBeVisible();
   await dlg.locator('#kanban-limit-field').fill(value);
@@ -619,10 +620,10 @@ test('limite de cartes : régler, lire « atteinte » et « dépassée » avec l
   const s = sandbox();
   let { app, page, projectId } = await setup(s, 'Projet limite', 5);
   await expect(countOf(page, 'en_cours')).toHaveText('0');
-  await expect(col(page, 'en_cours').getByTestId('kanban-limit-open')).toHaveAccessibleName('Limite de cartes de la colonne « En cours »');
+  await expect(columnMenuButton(page, 'En cours')).toHaveAccessibleName('Menu de la colonne « En cours »'); // le menu de la colonne porte « Limite de cartes… »
 
   // 1. Régler 2 sur « En cours » : « 0 carte sur 2 », aucun signal.
-  await col(page, 'en_cours').getByTestId('kanban-limit-open').click();
+  await openLimitDialog(page, 'En cours');
   const dlg = limitDialog(page, 'En cours');
   await expect(dlg).toContainText('Une limite n’empêche rien : elle vous prévient quand elle est atteinte ou dépassée.');
   await expect(dlg.getByTestId('kanban-limit-remove')).toHaveCount(0);
@@ -684,7 +685,7 @@ test('limite de cartes : régler, lire « atteinte » et « dépassée » avec l
   // 7. Changer la limite, puis la retirer : l'en-tête revient au nombre seul.
   await setLimitUi(page, 'en_cours', 'En cours', '5');
   await expect(countOf(page, 'en_cours')).toHaveText('2 cartes sur 5');
-  await col(page, 'en_cours').getByTestId('kanban-limit-open').click();
+  await openLimitDialog(page, 'En cours');
   await expect(limitDialog(page, 'En cours').locator('#kanban-limit-field')).toHaveValue('5');
   await limitDialog(page, 'En cours').getByTestId('kanban-limit-remove').click();
   await expect(limitDialog(page, 'En cours')).toBeHidden();
@@ -707,12 +708,12 @@ test('limite de cartes sur un tableau libre : réglée sur une colonne, dispara�
   const doing = cols.find((c) => c.label === 'En cours')!;
   const done = cols.find((c) => c.label === 'Fait')!;
   const freeCol = (id: string) => page.locator(`.kanban-col[data-column-id="${id}"]`);
-  await freeCol(doing.id).getByTestId('kanban-limit-open').click();
+  await openLimitDialog(page, 'En cours');
   const dlg = limitDialog(page, 'En cours');
   await dlg.locator('#kanban-limit-field').fill('3');
   await dlg.getByTestId('kanban-limit-save').click();
   await expect(freeCol(doing.id).locator('.kanban-col-header .count')).toHaveText('0 carte sur 3');
-  await freeCol(done.id).getByTestId('kanban-limit-open').click();
+  await openLimitDialog(page, 'Fait');
   await limitDialog(page, 'Fait').locator('#kanban-limit-field').fill('1');
   await limitDialog(page, 'Fait').getByTestId('kanban-limit-save').click();
   await expect(freeCol(done.id).locator('.kanban-col-header .count')).toHaveText('0 carte sur 1');
@@ -913,7 +914,7 @@ test('limite : un tableau libre demande aussi avant de ranger une carte dans une
   const cols = (await api<{ columns: { id: string; label: string }[] }>(page, 'board.get', { projectId, viewKey: 'kanban' })).columns;
   const doing = cols.find((c) => c.label === 'En cours')!;
   const freeCol = (id: string) => page.locator(`.kanban-col[data-column-id="${id}"]`);
-  await freeCol(doing.id).getByTestId('kanban-limit-open').click();
+  await openLimitDialog(page, 'En cours');
   await limitDialog(page, 'En cours').locator('#kanban-limit-field').fill('1');
   await limitDialog(page, 'En cours').getByTestId('kanban-limit-save').click();
   await dragCardToPosition(page, 'C-1', { id: doing.id, bottom: true });
@@ -1034,6 +1035,7 @@ test('copie partielle : la vue Kanban n’y est pas proposée ; ni pastille, ni 
       await expect(pageB.getByTestId('kanban-filter-open')).toHaveCount(0);
       await expect(pageB.getByTestId('kanban-filter-banner')).toHaveCount(0);
       await expect(pageB.getByTestId('kanban-limit-open')).toHaveCount(0);
+      await expect(pageB.getByTestId('kanban-col-menu')).toHaveCount(0); // TL2 : ni menu de colonne, donc aucune entrée « Limite de cartes… »
       await expect(pageB.locator('[data-limit-state]')).toHaveCount(0);
     }
     // Aucune étiquette ni pose n'est arrivée sur ce poste (constat de l'étape 3 : portée « objet » ou « type » = rien reçu).

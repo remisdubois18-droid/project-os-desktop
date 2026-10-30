@@ -20,13 +20,15 @@ import type { ProjectContext } from '../../types';
 import { isCopy } from '../copy-text';
 import { useModuleColumnValues } from './module-columns';
 import { announceEdge, announcePosition, KEYBOARD_HINT } from './kanban-messages';
-import { insertionIndex, verticalScrollStep, type KeyDirection } from './kanban-order';
+import { insertionIndex, rankForIndex, verticalScrollStep, type KeyDirection } from './kanban-order';
 import { RANK_OVERFLOW_MESSAGE } from '../../../../core/domain/rank';
 import './kanban-board.css';
 import './kanban-columns.css';
 import { KanbanAddColumn } from './KanbanAddColumn';
 import { KanbanCard } from './KanbanCard';
 import { KanbanColumnHeader } from './KanbanColumnHeader';
+import { KanbanColumnMenu } from './KanbanColumnMenu';
+import { KanbanColumnTitle } from './KanbanColumnTitle';
 import { KanbanFilterBar } from './KanbanFilterBar';
 import { KanbanLabelsDialog } from './KanbanLabelsDialog';
 import { KanbanLimitConfirm, KanbanLimitDialog } from './KanbanLimitDialog';
@@ -45,6 +47,11 @@ import { limitSentenceFor, useLimitGuard } from './use-limit-guard';
 import { buildColumns, stepColumnNames, useBoardState, type ViewColumn } from './use-board-state';
 import { cardDatePassedIds } from '../../../../core/domain/card-dates';
 import { DATE_PASSED_FILTER_NOTE } from './kanban-dates-messages';
+import { boardMenuEntries, columnMenuEntries, type BoardMenuKey, type ColumnMenuKey } from '../../../../core/domain/board-menu';
+import { usePilotRights } from '../../../components/pilot-rights';
+import { ClosureEntryDialogs, KanbanBoardMenu } from './KanbanBoardMenu';
+import { useClosureEntry } from './use-closure-entry';
+import { useBoardMenus, useMenuRights } from './use-board-menus';
 
 /** Colonne du tableau avec les cartes terminées du tableau (elles ne comptent pas dans la limite, D3). */
 type DoneColumn = ViewColumn & { done: ReadonlySet<string> };
@@ -60,6 +67,12 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const workflow = info.workflow;
   const board = useBoardState(ctx, view.key, info.mode, readOnly);
   const labels = useLabelsState(ctx, readOnly);
+  // Menus (TL2) : droits lus sans trace, renommage et ajout en tête ouverts, focus rendu ; remis à zéro avec le tableau.
+  const pilot = usePilotRights(ctx.project);
+  const closure = useClosureEntry(ctx);
+  // Fenêtre « Étiquettes du projet » ouverte depuis le menu du tableau (sans carte).
+  const [labelsProject, setLabelsProject] = useState(false);
+  const menuRights = useMenuRights(ctx.project.id, readOnly || board.fallback || info.mode === 'mixed');
   const cardCounts = useCardCounts(ctx);
   // Case « Terminé » (D3) : un simple repère du tableau, que rien du projet ne lit (D-66).
   const done = useDoneState({ projectId: ctx.project.id, readOnly, copy });
@@ -105,6 +118,9 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     setPanelOpen(false);
     setLimitFor(null);
     setLabelsFor(null);
+    menus.reset();
+    setLabelsProject(false);
+    closure.close();
   }, [view.key]);
   const removedKey = removedLabelIds.join(',');
   useEffect(() => {
@@ -114,6 +130,12 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   }, [removedKey]);
   const boardRef = useRef<HTMLDivElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
+  const menus = useBoardMenus(view.key, board.board?.columns.map((c) => c.id) ?? [], wrapRef);
+  // Projet clos ou archivé par un autre poste, repli en lecture seule, droit retiré : un renommage ou un ajout en tête ouvert se referme
+  // (rien n'est écrit) au lieu de rester armé pour une réouverture ; le focus passe à un contrôle visible.
+  useEffect(() => {
+    if ((menus.renaming !== null && (moveLocked || !menuRights.rename)) || (menus.topFor !== null && (moveLocked || !menuRights.create))) menus.closeAll();
+  });
   const pendingFocus = useRef<{ id: string; until: number } | null>(null);
   // Une touche est ignorée tant que l'écriture de la précédente n'est pas revenue dans la liste (sinon elle partirait de l'ancien ordre).
   const keyLock = useRef<{ items: Item[]; until: number } | null>(null);
@@ -388,9 +410,30 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     else if (e.clientX < r.left + edge) el.scrollLeft -= 6 + Math.round((r.left + edge - e.clientX) / 3);
   };
 
+  // Menu du tableau (modèle pur) : droits de clôture lus sans trace ; l'historique y est toujours, comme l'onglet « Historique ».
+  const boardKeys = boardMenuEntries({
+    status: ctx.project.status,
+    canColumns: arrangeable,
+    copy,
+    canLabels: !labels.limited && labels.state !== null && (labels.canCreate || labels.canManage),
+    canClose: pilot?.('projects.close') === true,
+    canReopen: pilot?.('projects.reopen') === true,
+  });
+  const onColumnEntry = (columnId: string, key: ColumnMenuKey) => {
+    if (key === 'rename') menus.startRename(columnId);
+    else if (key === 'addTop') menus.openTop(columnId);
+    else setLimitFor(columnId);
+  };
+  const onBoardEntry = (key: BoardMenuKey) => {
+    if (key === 'columns') setPanelOpen(true);
+    else if (key === 'labels') setLabelsProject(true);
+    else if (key === 'history') ctx.showTab('history');
+    else closure.start(key);
+  };
+
   return (
     <div className="kanban-wrap" ref={wrapRef}>
-      <KanbanModeNote steps={workflow !== null} methodName={ctx.method.definition.name} limited={board.fallback} canArrange={arrangeable} onOpenColumns={() => setPanelOpen(true)} />
+      <KanbanModeNote steps={workflow !== null} methodName={ctx.method.definition.name} limited={board.fallback} menu={<KanbanBoardMenu keys={boardKeys} status={ctx.project.status} copy={copy} onSelect={onBoardEntry} />} />
       <KanbanFilterBar filter={filter} onChange={setFilter} labels={labels.limited ? null : (labels.state?.labels ?? null)} people={peopleIn(items, filterEnv.personOf)} hidden={hiddenCards} doneInfo={boxCards > 0 && !done.limited ? { done: doneIds.size, total: boxCards } : null} />
       {filter.overdue && info.mode === 'free' ? (
         <p className="muted small" data-testid="kanban-date-passed-note">
@@ -407,6 +450,29 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
           const lineAt = drop && drop.state === col.key && dragging ? drop.index : null;
           const others = col.shown.filter((c) => c.id !== dragging);
           let seen = 0;
+          // Entrées du menu de la colonne (modèle pur) : ajouter en tête exige de créer puis de placer, droits lus sans trace.
+          const menuKeys = columnMenuEntries({
+            provisional: col.provisional === true,
+            locked: moveLocked,
+            canRename: menuRights.rename,
+            canAddTop: menuRights.create && (index === 0 ? menuRights.reorder : menuRights.place),
+            canLimit: board.canLimit,
+          });
+          // Propriétés communes de l'ajout en bas et de l'ajout en tête : mêmes règles (type, champ obligatoire, limite, refus dits).
+          const quickAddShared = {
+            ctx,
+            view,
+            state: col.key,
+            stateLabel: col.label,
+            ...(!board.fallback && !col.provisional ? { place: { columnId: col.key, first: col.key === columns[0]!.key } } : {}),
+            ...(col.limit !== undefined && addWouldExceed(countedIn(col), col.limit, false)
+              ? { confirmBefore: (title: string) => guard.ask(limitSentenceFor(col, { ref: `la carte « ${title} »` })!) }
+              : {}),
+            onCreated: (created: Item, placed: boolean) => {
+              const hiddenNote = filtering && !matchesFilter(created, filter, filterEnv) ? addedButHidden(created.ref) : null;
+              say(hiddenNote, placed ? limitNote(col, created.id) : null);
+            },
+          };
           return (
             <section
               key={col.key}
@@ -432,8 +498,14 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
                 done={doneIn(col)}
                 limit={col.limit ?? null}
                 provisional={col.provisional === true && board.canLimit}
-                {...(board.canLimit && !col.provisional ? { onLimit: () => setLimitFor(col.key) } : {})}
+                {...(menuKeys.includes('rename')
+                  ? { title: <KanbanColumnTitle projectId={ctx.project.id} columnId={col.key} label={col.label} editing={menus.renaming === col.key} canRename onStart={() => menus.startRename(col.key)} onDone={() => menus.endRename(col.key)} /> }
+                  : {})}
+                {...(menuKeys.length > 0
+                  ? { menu: <KanbanColumnMenu label={col.label} keys={menuKeys} onSelect={(key) => onColumnEntry(col.key, key)} /> }
+                  : {})}
               />
+              {menus.topFor === col.key && <KanbanQuickAdd {...quickAddShared} at="top" open onClose={() => menus.closeTop(col.key)} rankAtTop={() => rankForIndex(col.cards, 0)} readOnly={moveLocked} />}
               <ul className="kanban-cards">
                 {col.shown.map((i) => {
                   // Trait d'insertion : porté par la carte voisine (avant elle, ou après la dernière), sans rien ajouter à la mise en page.
@@ -474,21 +546,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
                   );
                 })}
               </ul>
-              <KanbanQuickAdd
-                ctx={ctx}
-                view={view}
-                state={col.key}
-                stateLabel={col.label}
-                {...(!board.fallback && !col.provisional ? { place: { columnId: col.key, first: col.key === columns[0]!.key } } : {})}
-                readOnly={readOnly || (board.fallback && index > 0)}
-                {...(col.limit !== undefined && addWouldExceed(countedIn(col), col.limit, false)
-                  ? { confirmBefore: (title: string) => guard.ask(limitSentenceFor(col, { ref: `la carte « ${title} »` })!) }
-                  : {})}
-                onCreated={(created, placed) => {
-                  const hiddenNote = filtering && !matchesFilter(created, filter, filterEnv) ? addedButHidden(created.ref) : null;
-                  say(hiddenNote, placed ? limitNote(col, created.id) : null);
-                }}
-              />
+              <KanbanQuickAdd {...quickAddShared} readOnly={readOnly || (board.fallback && index > 0)} />
             </section>
           );
         })}
@@ -525,22 +583,24 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
             onState={() => board.reload()}
           />
         )}
-        {labelsFor && labels.state && (
+        {(labelsFor || labelsProject) && labels.state && (
           <KanbanLabelsDialog
-            item={{ id: labelsFor.id, ref: labelsFor.ref }}
+            {...(labelsFor ? { item: { id: labelsFor.id, ref: labelsFor.ref } } : {})}
             projectId={ctx.project.id}
             state={labels.state}
             access={{ canCreate: labels.canCreate, canAttach: labels.canAttach, canManage: labels.canManage }}
             onClose={() => {
               // La carte de la fenêtre peut être sortie du filtre par la pose : sa pastille n'existe plus, le focus va au bouton « Filtrer ».
-              const gone = filtering && !matchesFilter(labelsFor, filter, filterEnv);
+              const gone = labelsFor !== null && filtering && !matchesFilter(labelsFor, filter, filterEnv);
               setLabelsFor(null);
+              setLabelsProject(false);
               if (gone) setTimeout(() => wrapRef.current?.querySelector<HTMLElement>('.kanban-filter-open')?.focus(), 0);
             }}
             onState={onLabelsState}
             onAnnounce={onLabelsAnnounce}
           />
         )}
+        <ClosureEntryDialogs ctx={ctx} entry={closure} />
         {guard.pending !== null && <KanbanLimitConfirm sentence={guard.pending} onConfirm={() => guard.answer(true)} onCancel={() => guard.answer(false)} />}
       </div>
       {!moveLocked && <p className="kanban-hint small muted">{KEYBOARD_HINT}</p>}

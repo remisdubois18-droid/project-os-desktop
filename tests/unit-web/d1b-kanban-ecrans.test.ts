@@ -11,6 +11,7 @@ import type { WorkflowDef } from '../../src/core/contracts/method';
 import type { BoardState } from '../../src/core/contracts/api/boards';
 import { PROVISIONAL_COLUMN_ID } from '../../src/core/domain/board';
 import { ToastProvider } from '../../src/renderer/components/toast';
+import { boardMenuEntries } from '../../src/core/domain/board-menu';
 import { KanbanAddColumn } from '../../src/renderer/features/projects/views/KanbanAddColumn';
 import { KanbanColumnsPanel } from '../../src/renderer/features/projects/views/KanbanColumnsPanel';
 import { KanbanModeNote } from '../../src/renderer/features/projects/views/KanbanModeNote';
@@ -90,14 +91,16 @@ describe('colonnes affichées (fonction pure)', () => {
 });
 
 describe('ligne du tableau (ex-bandeau du mode)', () => {
-  const base = { methodName: 'Méthode simple', limited: false, canArrange: true, onOpenColumns: () => {} };
-  it('ligne unique, « Pourquoi ? » replié, bouton « Colonnes » (contraire de « Ces colonnes sont les étapes de votre méthode »)', () => {
+  const base = { methodName: 'Méthode simple', limited: false };
+  const noColumnsEntry = () => expect(boardMenuEntries({ status: 'active', copy: false, canColumns: false, canLabels: true, canClose: true, canReopen: false })).not.toContain('columns');
+  it('ligne unique, « Pourquoi ? » replié ; « Colonnes… » est une entrée du menu du tableau (TL2) (contraire de « Ces colonnes sont les étapes de votre méthode »)', () => {
     const html = renderToStaticMarkup(createElement(KanbanModeNote, { ...base, steps: true }));
     expect(html).toContain('Vos colonnes : à votre idée.');
     expect(html).not.toContain('Ces colonnes sont les étapes de votre méthode');
     expect(html).toContain('Pourquoi ?');
     expect(html).toContain('aria-expanded="false"');
-    expect(html).toContain('Colonnes');
+    expect(html).not.toContain('kanban-columns-open'); // la porte est l'entrée « Colonnes… » du menu du tableau
+    expect(boardMenuEntries({ status: 'active', copy: false, canColumns: true, canLabels: false, canClose: false, canReopen: false })).toContain('columns');
     noInternal(html);
   });
   it('« Pourquoi ? » ouvert : le tableau range, il ne change ni l’étape ni l’avancement', () => {
@@ -115,12 +118,13 @@ describe('ligne du tableau (ex-bandeau du mode)', () => {
     noInternal(html);
   });
   it('sans le droit de régler (copie, projet non actif, rôle) : aucune commande de réglage, la ligne de lecture reste', () => {
-    const html = renderToStaticMarkup(createElement(KanbanModeNote, { ...base, steps: true, canArrange: false }));
+    const html = renderToStaticMarkup(createElement(KanbanModeNote, { ...base, steps: true }));
     expect(html).not.toContain('data-testid="kanban-columns-open"');
+    noColumnsEntry(); // TL2 : la porte est l'entrée « Colonnes… » du menu du tableau, absente sans le droit
     expect(html).toContain('Vos colonnes : à votre idée.');
   });
   it('lecture limitée : la phrase de repli en lecture seule, aucune commande de réglage', () => {
-    const steps = renderToStaticMarkup(createElement(KanbanModeNote, { ...base, steps: true, limited: true, canArrange: false }));
+    const steps = renderToStaticMarkup(createElement(KanbanModeNote, { ...base, steps: true, limited: true }));
     expect(steps).toContain('Vous voyez ici les cartes rangées selon leurs étapes, en lecture seule');
     expect(steps).not.toContain('data-testid="kanban-columns-open"');
     noInternal(steps);
@@ -239,7 +243,7 @@ describe('étape 6 — fenêtre « Colonnes » d’un tableau sans étapes', () 
 describe('étape 6 — ligne du tableau en lecture limitée, cartes sans étapes', () => {
   it('lecture limitée : colonne provisoire, phrase de repli, aucune commande', () => {
     const out = renderToStaticMarkup(
-      createElement(KanbanModeNote, { steps: false, methodName: 'Tableau libre', limited: true, canArrange: false, onOpenColumns: () => {} }),
+      createElement(KanbanModeNote, { steps: false, methodName: 'Tableau libre', limited: true }),
     );
     expect(out).toContain('Les colonnes de ce tableau ne vous sont pas montrées : toutes les cartes que vous pouvez lire sont rangées ici.');
     expect(out).not.toContain('data-testid="kanban-columns-open"');

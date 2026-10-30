@@ -15,6 +15,8 @@ import {
   COLOR_GROUP,
   CREATE_ONLY,
   LABELS_CLOSE,
+  LABELS_PICK_FROM_CARD,
+  LABELS_PROJECT_TITLE,
   LABELS_LIST_TITLE,
   LABELS_NONE,
   LABEL_CANCEL,
@@ -33,7 +35,8 @@ import {
 } from './kanban-labels-messages';
 
 export interface KanbanLabelsDialogProps {
-  item: { id: string; ref: string };
+  /** La carte dont on pose les étiquettes ; absente (menu du tableau, TL2) : on gère les étiquettes du projet, sans en poser. */
+  item?: { id: string; ref: string };
   projectId: string;
   state: LabelState;
   access: { canCreate: boolean; canAttach: boolean; canManage: boolean };
@@ -72,7 +75,7 @@ export function KanbanLabelsDialog({ item, projectId, state, access, onClose, on
   const [editName, setEditName] = useState(() => state.labels.find((l) => l.id === initialEdit)?.name ?? '');
   const [editColor, setEditColor] = useState(() => state.labels.find((l) => l.id === initialEdit)?.color ?? 'bleu');
   const [removing, setRemoving] = useState<string | null>(initialRemove ?? null);
-  const mine = new Set(labelsOfItem(state.labels, state.assignments, item.id).map((l) => l.id));
+  const mine = new Set(item ? labelsOfItem(state.labels, state.assignments, item.id).map((l) => l.id) : []);
 
   /** Un appel à la fois ; l'erreur est dite en français dans la fenêtre. */
   const run = async (fn: () => Promise<LabelState>): Promise<LabelState | null> => {
@@ -93,6 +96,7 @@ export function KanbanLabelsDialog({ item, projectId, state, access, onClose, on
   };
 
   const toggle = async (label: LabelRecord, on: boolean) => {
+    if (!item) return;
     const next = await run(() => call(on ? 'label.attach' : 'label.detach', { itemId: item.id, labelId: label.id }));
     if (next) onAnnounce?.((on ? attachedAnnounce : detachedAnnounce)(item.ref, label.name));
   };
@@ -108,7 +112,7 @@ export function KanbanLabelsDialog({ item, projectId, state, access, onClose, on
     if (!next) return;
     setName('');
     const made = next.labels.find((l) => l.name === check.name && !state.labels.some((o) => o.id === l.id));
-    if (access.canAttach && made) {
+    if (item && access.canAttach && made) {
       const attached = await run(() => call('label.attach', { itemId: item.id, labelId: made.id }));
       if (attached) onAnnounce?.(attachedAnnounce(item.ref, made.name));
     }
@@ -136,7 +140,7 @@ export function KanbanLabelsDialog({ item, projectId, state, access, onClose, on
 
   return (
     <Modal
-      title={labelsDialogTitle(item.ref)}
+      title={item ? labelsDialogTitle(item.ref) : LABELS_PROJECT_TITLE}
       onClose={onClose}
       footer={
         <Button variant="primary" onClick={onClose}>
@@ -152,10 +156,16 @@ export function KanbanLabelsDialog({ item, projectId, state, access, onClose, on
         <ul className="kanban-labels-list" aria-label={LABELS_LIST_TITLE}>
           {state.labels.map((l) => (
             <li key={l.id} className="kanban-labels-row" data-label-row={l.name}>
-              <label className="kanban-labels-pick">
-                <input type="checkbox" data-label-id={l.id} checked={mine.has(l.id)} disabled={!access.canAttach || busy} onChange={(e) => void toggle(l, e.target.checked)} />
-                <KanbanLabelChip label={l} />
-              </label>
+              {item ? (
+                <label className="kanban-labels-pick">
+                  <input type="checkbox" data-label-id={l.id} checked={mine.has(l.id)} disabled={!access.canAttach || busy} onChange={(e) => void toggle(l, e.target.checked)} />
+                  <KanbanLabelChip label={l} />
+                </label>
+              ) : (
+                <span className="kanban-labels-pick">
+                  <KanbanLabelChip label={l} />
+                </span>
+              )}
               {access.canManage && (
                 <span className="kanban-labels-actions">
                   <Button size="sm" data-testid="label-edit" aria-label={`${LABEL_EDIT} « ${l.name} »`} onClick={() => (setEditing(l.id), setEditName(l.name), setEditColor(displayColor(l.color)), setRemoving(null), setError(''))}>
@@ -212,10 +222,16 @@ export function KanbanLabelsDialog({ item, projectId, state, access, onClose, on
           <ColorChoice name="kanban-label-new-color" value={color} onChange={setColor} />
           <div className="kanban-labels-actions">
             <Button type="submit" variant="primary" size="sm" disabled={busy || !name.trim()} data-testid="label-create">
-              {access.canAttach ? createAndAttach(item.ref) : CREATE_ONLY}
+              {item && access.canAttach ? createAndAttach(item.ref) : CREATE_ONLY}
             </Button>
           </div>
         </form>
+      )}
+
+      {!item && (
+        <p className="muted small" data-testid="labels-pick-from-card">
+          {LABELS_PICK_FROM_CARD}
+        </p>
       )}
 
       {error && (

@@ -126,19 +126,19 @@ Le tableau Kanban est un **outil de rangement, facultatif**. Sur tous les projet
 personnes qui y travaillent. **Déposer une carte dans une colonne ne change ni son étape, ni l’avancement du projet, ni le
 tableau de bord, ni les rappels, ni les retards** : une colonne nommée « Terminée » n’est qu’une colonne, la carte qui s’y
 trouve n’est pas terminée. Au-dessus des colonnes, une ligne « Vos colonnes : à votre idée. » le rappelle, avec un bouton
-**Pourquoi ?**.
+**Pourquoi ?** et le **Menu du tableau** (voir « Menus du tableau et de la colonne »).
 
 **Changer l’étape d’une carte.** Ouvrez la carte (clic ou Entrée), puis le volet **Statut** de la fiche : un bouton par étape
 permise, les raisons d’un refus, **Exception justifiée…** quand la méthode le permet. La carte garde sa colonne et sa place ; son étape
 est écrite en texte sur la carte (« Étape « En cours » »), pour que la colonne ne soit pas prise pour l’étape.
 
-**Régler les colonnes.** Le bouton **Colonnes** ouvre une fenêtre : **Renommer**, **Monter**, **Descendre** (boutons, sans
+**Régler les colonnes.** L’entrée **Colonnes…** du **Menu du tableau** ouvre une fenêtre : **Renommer**, **Monter**, **Descendre** (boutons, sans
 glisser) et **Retirer** ; **+ Ajouter une colonne** est au bout du tableau. Un nom compte 60 signes au plus, sans saut de ligne
 ni caractère de contrôle ; deux colonnes peuvent porter le même nom (un lecteur d’écran dit alors « 2 sur 5 »). Un tableau
 compte 30 colonnes au plus. La **première colonne** reçoit les cartes nouvelles créées hors du tableau (fiche, import,
 réunion, connecteur, proposition) : elle ne se retire pas, quelle que soit l’étape de la carte. **Le retrait d’une colonne
 est définitif** : son nom et sa limite de cartes sont perdus, et ses cartes vont dans la colonne que vous choisissez ;
-aucune carte n’est supprimée, mais rien ne rétablit la colonne. « Archiver » une colonne viendra avec les menus de colonne.
+aucune carte n’est supprimée, mais rien ne rétablit la colonne. « Archiver » une colonne n’existe pas encore.
 
 **Projet neuf.** Un projet dont les cartes ont des étapes naît avec **une colonne par étape**, aux noms de la méthode
 (« À faire », « En cours », « Terminée »…) : ce ne sont que des colonnes, à vous dès le premier jour. Un tableau sans
@@ -179,6 +179,33 @@ lecteur d’écran, **la mise à jour d’un espace réel** (elle n’a été jo
 versions précédentes), deux PC réels (seulement des postes simulés dans un seul processus), de grands tableaux (des
 centaines de cartes, plus de 30 colonnes).
 
+### Menus du tableau et de la colonne
+
+Le tableau a deux menus, atteignables au clavier (Tab jusqu’au bouton, Entrée ou ↓ pour l’ouvrir, ↑ ↓ Début Fin pour circuler,
+Échap pour fermer, le focus revient au bouton) et à la souris. Une entrée n’apparaît que si votre compte peut faire ce qu’elle
+fait ; un menu sans entrée n’est pas affiché. **« Filtrer » et « Exporter » ne sont pas dans ces menus** : ils restent dans la
+barre du tableau et celle de la vue.
+
+- **Menu de la colonne** (bouton **Menu ▾** dans l’en-tête de chaque colonne) : **Renommer la colonne** (vous pouvez aussi cliquer
+  sur le nom : Entrée enregistre, Échap annule, quitter le champ enregistre si le nom est valide), **Ajouter une carte en haut**
+  (même formulaire que l’ajout en bas : titre, type, fiche complète si un champ est obligatoire, confirmation si la colonne est
+  à sa limite ; la carte est d’abord créée, puis mise en tête de la colonne — si la seconde étape échoue, elle reste en bas et
+  l’écran le dit) et **Limite de cartes…**. La colonne provisoire « Cartes » n’a pas de menu.
+- **Menu du tableau** (ligne « Vos colonnes : à votre idée. ») : **Colonnes…**, **Étiquettes…** (créer, renommer, recolorer et
+  retirer les étiquettes du projet sans passer par une carte ; pour en poser une, ouvrez les étiquettes depuis une carte),
+  **Historique du projet** (ouvre l’onglet Historique), **Clôturer le projet…** ou **Rouvrir le projet…**.
+
+**Clôturer et rouvrir depuis le tableau.** Ces deux entrées ouvrent **les mêmes fenêtres que la fiche du projet**, avec les
+mêmes règles : le bilan de clôture est obligatoire, toutes les phases doivent être passées, les prérequis de la méthode doivent
+être remplis (sinon la fenêtre le dit et propose « Voir les contrôles »), et la réouverture demande un motif. Le libellé dit
+« le projet » parce que clôturer ferme tout le projet, pas seulement le tableau. Déplacer, cocher ou ajouter une carte ne clôture
+jamais rien, et aucun menu ne change l’étape, l’avancement, le tableau de bord ni les rappels. Un projet archivé n’offre ni l’une
+ni l’autre, et l’écran le dit.
+
+**Limites.** Pas d’archivage, de copie, de tri ni de repli de colonne ou de carte, et aucune entrée « bientôt » : ces fonctions
+viendront plus tard. Le menu et la fenêtre ouverts ne sont prouvés que sous Linux, au clavier par essais automatiques ; aucun
+lecteur d’écran ni Windows n’a été essayé.
+
 ### Étiquettes, filtres et limite de cartes
 
 Trois aides du **tableau Kanban**, pensées pour une personne seule qui suit ses cartes : des étiquettes colorées, un filtre
@@ -212,7 +239,7 @@ toutes les cartes sont cachées, en bas. Une carte lâchée à sa place visible 
 enjambent les cartes cachées ; les phrases lues comptent les cartes affichées. Si le filtre cache la carte que vous venez de
 créer, ou celle dont vous venez de changer les étiquettes, l’écran le dit.
 
-**Limite de cartes** (« limite de travail en cours » dans les outils Kanban). Le bouton **Limite de cartes…** sous le nom d’une
+**Limite de cartes** (« limite de travail en cours » dans les outils Kanban). L’entrée **Limite de cartes…** du **Menu** de la
 colonne ouvre une petite fenêtre : un nombre de 1 à 999, ou rien pour ne pas limiter. **Une limite n’empêche rien** : elle vous
 prévient. L’en-tête de la colonne écrit « 3 cartes sur 5 », puis « 5 cartes sur 5 : limite atteinte », puis « 6 cartes sur 5 :
 limite dépassée », avec un contour, et le tableau l’annonce quand un geste fait atteindre ou dépasser la limite. La limite
@@ -456,7 +483,8 @@ dit.
 
 L’onglet **Fiche projet** regroupe les informations du projet (code, objectif, dates…), éventuellement en sections, et
 les commandes de migration, de clôture et de suppression. L’onglet **Historique** retrace chaque modification avec son auteur ; il
-est conservé après redémarrage.
+est conservé après redémarrage. Dans l’Historique, la case **Commentaires uniquement** n’affiche que les commentaires et le bouton
+**Afficher plus** lit plus loin dans le passé (voir le guide de l’historique).
 
 ![Fiche projet en sections](images/ec10-02-fiche.webp)
 

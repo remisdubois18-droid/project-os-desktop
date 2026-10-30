@@ -15,6 +15,7 @@ import { Button } from '../../../components/ui';
 import { useToast } from '../../../components/toast';
 import type { ProjectContext } from '../../types';
 import { addedNotPlaced } from './kanban-columns-messages';
+import { addedGone, addedNotOnTop } from './kanban-menu-messages';
 import { needsFullSheet, QUICK_ADD_CANCEL, QUICK_ADD_FIELD, QUICK_ADD_FULL, QUICK_ADD_OPEN, QUICK_ADD_SUBMIT, QUICK_ADD_TYPE, titleTooLong } from './kanban-messages';
 
 /** Même borne que `items.create` (contrat). */
@@ -40,13 +41,25 @@ export interface KanbanQuickAddProps {
    * puis déplacée : la première colonne reçoit la carte le temps du geste), passage refusé (la carte reste dans la première colonne).
    */
   confirmBefore?: (title: string) => Promise<boolean>;
+  /**
+   * TL2 : `top` est le formulaire d'ajout **en tête** de colonne (le même composant, au-dessus des cartes). Il n'a pas de bouton
+   * d'ouverture : `open` le commande, `onClose` le ferme (le tableau rend le focus au bouton « Menu » de la colonne).
+   */
+  at?: 'top';
+  open?: boolean;
+  onClose?: () => void;
+  /** Rang qui met une carte en tête de la colonne entière (cartes masquées par un filtre comprises) ; `null` : colonne sans carte classée. */
+  rankAtTop?: () => string | null;
 }
 
-export function KanbanQuickAdd({ ctx, view, state, stateLabel, place, readOnly, defaultOpen = false, onCreated, confirmBefore }: KanbanQuickAddProps) {
+export function KanbanQuickAdd({ ctx, view, state, stateLabel, place, readOnly, defaultOpen = false, onCreated, confirmBefore, at, open: openProp, onClose, rankAtTop }: KanbanQuickAddProps) {
+  const top = at === 'top';
   const toast = useToast();
   const def = ctx.method.definition;
   const types = view.typeKeys.map((k) => findType(def, k)).filter((t): t is NonNullable<typeof t> => !!t);
-  const [open, setOpen] = useState(defaultOpen);
+  const [openState, setOpenState] = useState(defaultOpen);
+  const open = top ? openProp === true : openState;
+  const setOpen = (value: boolean) => (top ? (value ? undefined : onClose?.()) : setOpenState(value));
   const [title, setTitle] = useState('');
   // Le type choisi appartient au tableau où il a été choisi : la page réutilise cet écran quand on passe à un autre tableau du même
   // projet, et le type d'un tableau n'est pas forcément dans l'autre.
@@ -57,12 +70,12 @@ export function KanbanQuickAdd({ ctx, view, state, stateLabel, place, readOnly, 
   const [seenView, setSeenView] = useState(view.key);
   if (seenView !== view.key) {
     setSeenView(view.key);
-    setOpen(defaultOpen);
+    setOpenState(defaultOpen);
     setTitle('');
     setError('');
     setChosen(null);
   }
-  const id = `kanban-quick-${state}`;
+  const id = top ? `kanban-quick-top-${state}` : `kanban-quick-${state}`;
   const openId = `${id}-open`;
   const busy = useRef(false);
   // Valeur du champ lue de façon synchrone : après un envoi réussi elle est vidée tout de suite, avant que l'état React
@@ -82,7 +95,7 @@ export function KanbanQuickAdd({ ctx, view, state, stateLabel, place, readOnly, 
   if (readOnly) return null;
 
   const close = () => {
-    refocus.current = true;
+    if (!top) refocus.current = true;
     setOpen(false);
     setTitle('');
     setError('');
@@ -116,9 +129,33 @@ export function KanbanQuickAdd({ ctx, view, state, stateLabel, place, readOnly, 
     setError('');
     let created: Item | null = null;
     try {
+      // En tête : le rang est calculé avant la création, sur la colonne telle qu'elle est (la carte neuve n'y est pas encore).
+      let topRank: string | null = null;
+      let topRankFailed = false;
+      if (top && place) {
+        try {
+          topRank = rankAtTop?.() ?? null;
+        } catch {
+          topRankFailed = true;
+        }
+      }
       created = await call('items.create', { projectId: ctx.project.id, typeKey, title: text });
       let placed = true;
-      if (place && !place.first) {
+      if (top && place) {
+        // Deux écritures existantes, non atomiques : créer, puis mettre en tête. Si la seconde échoue, la carte reste en bas (ou dans
+        // la première colonne) et la phrase le dit. Colonne sans carte classée : rien à placer en tête.
+        try {
+          if (topRankFailed) throw new Error('rang');
+          if (place.first) {
+            if (topRank) await call('items.reorder', { id: created.id, rank: topRank });
+          } else await call('board.placeCard', { itemId: created.id, viewKey: view.key, columnId: place.columnId, ...(topRank ? { rank: topRank } : {}) });
+        } catch (e) {
+          const err = toApiError(e);
+          const gone = err.code === 'IMMUTABLE' || err.code === 'NOT_FOUND';
+          if (!place.first) placed = false;
+          toast.error(gone ? addedGone(created.ref) : place.first ? addedNotOnTop(created.ref, stateLabel) : addedNotPlaced(created.ref, stateLabel), err.reasons ?? [err.message]);
+        }
+      } else if (place && !place.first) {
         // Aucune étape n'est écrite : la carte garde l'étape de départ de son type, elle est rangée dans la colonne visée.
         try {
           await call('board.placeCard', { itemId: created.id, viewKey: view.key, columnId: place.columnId });
@@ -141,6 +178,7 @@ export function KanbanQuickAdd({ ctx, view, state, stateLabel, place, readOnly, 
   };
 
   if (!open) {
+    if (top) return null;
     return (
       <Button id={openId} size="sm" variant="ghost" className="kanban-add" onClick={() => setOpen(true)}>
         {QUICK_ADD_OPEN}
@@ -156,7 +194,7 @@ export function KanbanQuickAdd({ ctx, view, state, stateLabel, place, readOnly, 
   };
 
   return (
-    <form className="kanban-quick-add" onSubmit={(e) => void submit(e)} onKeyDown={onKeyDown} data-column-id={state}>
+    <form className="kanban-quick-add" {...(top ? { 'data-position': 'top' } : {})} onSubmit={(e) => void submit(e)} onKeyDown={onKeyDown} data-column-id={state}>
       {types.length > 1 && (
         <select aria-label={QUICK_ADD_TYPE} value={typeKey} onChange={(e) => setChosen({ viewKey: view.key, typeKey: e.target.value })}>
           {types.map((t) => (
