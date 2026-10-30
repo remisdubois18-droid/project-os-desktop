@@ -129,6 +129,7 @@ const settle = async (w: { a: BackendApp; n: BackendApp }) => {
 
 const rowsOf = <T>(x: BackendApp, sql: string, ...args: unknown[]) => x.requireSession().db.all<T>(sql, ...args);
 const failedMethods = (x: BackendApp) => rowsOf<{ method: string }>(x, `SELECT method FROM sync_received WHERE outcome = 'failed' ORDER BY rowid`).map((r) => r.method);
+const appliedMethods = (x: BackendApp) => rowsOf<{ method: string }>(x, `SELECT method FROM sync_received WHERE outcome = 'applied' ORDER BY rowid`).map((r) => r.method);
 const failedTexts = (x: BackendApp) => rowsOf<{ error: string }>(x, `SELECT error FROM sync_received WHERE outcome = 'failed'`).map((r) => r.error);
 const projectNames = (x: BackendApp) => rowsOf<{ name: string }>(x, 'SELECT name FROM projects ORDER BY name').map((r) => r.name);
 
@@ -177,8 +178,10 @@ describe('(i) poste ancien : la création est refusée en entier, avec une phras
     const creation = rowsOf<{ error: string }>(w.n, `SELECT error FROM sync_received WHERE method = 'projects.create' AND outcome = 'failed'`);
     expect(creation).toHaveLength(1);
     expect(JSON.parse(creation[0]!.error)).toEqual({ code: 'NOT_FOUND', message: REFUS });
-    // Liste exacte des opérations de A reçues non appliquées chez N : la création, le partage, les deux cartes.
-    expect(failedMethods(w.n)).toEqual(['projects.create', 'access.shareProject', 'items.create', 'items.create']);
+    // Liste exacte des opérations reçues non appliquées chez N : la création seule (le point ne remet pas à N le partage ni
+    // les cartes d'un projet que N n'a pas ; elles ne sont donc ni appliquées ni échouées chez lui).
+    expect(failedMethods(w.n)).toEqual(['projects.create']);
+    expect(appliedMethods(w.n)).toEqual(['projects.create', 'access.shareProject', 'items.create']);
     for (const text of failedTexts(w.n)) {
       expect(text).not.toContain('1.2.0');
       expect(text).not.toContain('builtin.board');
@@ -201,13 +204,13 @@ describe('(i) poste ancien : la création est refusée en entier, avec une phras
     await w.a.call('projects.restore', { id: tab.id, rev: await rev() });
     await settle(w);
     expect(projectNames(w.n)).toEqual(['Autre projet']);
-    for (const table of ['board_columns', 'comments', 'items']) {
+    for (const table of ['board_columns', 'card_comments', 'items']) {
       const n = rowsOf<{ n: number }>(w.n, `SELECT COUNT(*) AS n FROM ${table} WHERE project_id = ?`, tab.id)[0]?.n ?? 0;
       expect(n, `${table} chez N`).toBe(0);
     }
-    // Les opérations dépendantes sont reçues non appliquées ; leur motif ne répète ni la version ni la clé.
-    const methods = failedMethods(w.n);
-    for (const m of ['projects.create', 'board.createColumns', 'comment.add', 'projects.delete', 'projects.restore']) expect(methods, m).toContain(m);
+    // Les opérations dépendantes ne sont appliquées nulle part chez N ; le motif des refus ne répète ni la version ni la clé.
+    expect(failedMethods(w.n)).toEqual(['projects.create']);
+    for (const m of ['board.createColumns', 'comment.add', 'projects.delete', 'projects.restore']) expect(appliedMethods(w.n), m).not.toContain(m);
     for (const text of failedTexts(w.n)) {
       expect(text).not.toContain('1.2.0');
       expect(text).not.toContain('builtin.board');
@@ -250,9 +253,14 @@ describe('(ii) poste à jour : le comportement est inchangé', () => {
 describe('(iii) tous les chemins d’appel journalisent la version', () => {
   it('avec version explicite : telle quelle, sans clé en double ; sans version : la version résolue ; méthode simple et Tableau libre', async () => {
     const w = await world({ n: 'courant' });
-    await w.a.call('projects.create', { name: 'Assistant', methodKey: 'builtin.board', methodVersion: '1.0.0' });
-    await w.a.call('projects.create', { name: 'Nouveau tableau', methodKey: 'builtin.board' });
-    await w.a.call('projects.create', { name: 'Méthode simple', methodKey: 'builtin.simple' });
+    for (const [name, extra] of [
+      ['Assistant', { methodKey: 'builtin.board', methodVersion: '1.0.0' }],
+      ['Nouveau tableau', { methodKey: 'builtin.board' }],
+      ['Méthode simple', { methodKey: 'builtin.simple' }],
+    ] as const) {
+      const created = await w.a.call('projects.create', { name, ...extra });
+      await w.a.call('access.shareProject', { projectId: created.id, accountId: w.nina.id, level: 'read' });
+    }
     const params = (name: string) => JSON.parse(opsOf(w.a, 'projects.create', `%${name}%`)[0]!.params!) as Record<string, unknown>;
     expect(params('Assistant')).toEqual({ name: 'Assistant', methodKey: 'builtin.board', methodVersion: '1.0.0' });
     expect(params('Nouveau tableau')).toEqual({ name: 'Nouveau tableau', methodKey: 'builtin.board', methodVersion: '1.2.0' });
@@ -269,6 +277,7 @@ describe('(iv) point ancien : A est plus récent que le point', () => {
     const w = await world({ pointAncien: true, n: 'courant' });
     await w.a.call('projects.create', { name: 'Tableau récent', methodKey: 'builtin.board' });
     const autre = await w.a.call('projects.create', { name: 'Autre projet', methodKey: 'builtin.simple' });
+    await w.a.call('access.shareProject', { projectId: autre.id, accountId: w.nina.id, level: 'read' });
     const run = await sync(w.a);
     expect(run.refused).toBeGreaterThanOrEqual(1);
     const refused = rowsOf<{ method: string; error: string | null }>(w.a, `SELECT method, error FROM sync_ops WHERE state = 'refused' ORDER BY rowid`);

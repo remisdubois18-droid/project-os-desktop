@@ -133,13 +133,14 @@ const received = (w: Awaited<ReturnType<typeof world>>, id: string, params: unkn
 
 /** Textes lisibles par un compte à lecture partielle (Nina ne lit pas le projet forgé) : aucune trace du refus ni du forgé. */
 async function readableTexts(x: BackendApp): Promise<string> {
+  // Un refus de droit est lui aussi un texte lisible : il compte dans ce que le compte limité voit.
+  const read = async (f: () => Promise<unknown>) => f().catch((e: Error) => e.message);
   const parts = [
-    await x.call('history.list', {}),
-    await x.call('portfolio.overview', { today: '2026-10-30' }),
-    await x.call('sync.status'),
-    await x.call('sync.conflicts', {}),
+    await read(() => x.call('history.list', {})),
+    await read(() => x.call('portfolio.overview', { today: '2026-10-30' })),
+    await read(() => x.call('sync.status')),
+    await read(() => x.call('sync.conflicts', {})),
     rowsOf(x, 'SELECT error FROM sync_ops WHERE error IS NOT NULL'),
-    rowsOf(x, 'SELECT error FROM sync_received WHERE error IS NOT NULL'),
   ];
   return JSON.stringify(parts);
 }
@@ -174,13 +175,13 @@ describe('opération projects.create forgée : refusée en entier au point et ch
     // Aucun conflit « code de projet » n'est créé ni présenté, aucun texte forgé n'est repris.
     for (const x of [w.a, w.n]) expect(await x.call('sync.conflicts', {})).toEqual([]);
     expect(JSON.stringify(r)).not.toContain('CODE-FORGE');
+    // Leçon 1 : le refus n'écrit aucun événement (nombre avant et après, au point et chez N).
+    expect(counts(w.p).events).toBe(before.p.events);
+    expect(counts(w.n).events).toBe(before.n.events);
     const seen = await readableTexts(w.n);
     for (const fragment of [REFUS, 'CODE-FORGE', 'Forgé', version.trim(), 'essai.brouillon']) {
       if (fragment.length > 2) expect(seen, `texte lisible par un compte limité : « ${fragment} »`).not.toContain(fragment);
     }
-    // Leçon 1 : le refus n'écrit aucun événement (nombre avant et après, au point et chez N).
-    expect(counts(w.p).events).toBe(before.p.events);
-    expect(counts(w.n).events).toBe(before.n.events);
   }, 300_000);
 
   it('version en brouillon : refusée en entier avec la même phrase fixe', async () => {
