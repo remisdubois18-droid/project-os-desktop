@@ -98,7 +98,7 @@ test('import d’un projet déjà commencé : correspondances, aperçu avec erre
   await expect(errorRow).toContainText('Erreur (Échéance) : « 31/02/2026 » : cette date n’existe pas.');
   await expect(errorRow).toContainText('Non importée');
   const blocked = page.locator('.imports-preview tr[data-line="5"]');
-  await expect(blocked).toContainText('Statut : Bloquée (par le workflow)');
+  await expect(blocked).toContainText('Statut : Bloquée (par les étapes du type)');
   await expect(page.locator('.imports-preview tr[data-line="2"]')).toContainText('15/09/2026');
   expect(await api<unknown[]>(page, 'projects.list', undefined)).toHaveLength(0);
   await shot(page, 'h02-apercu');
@@ -293,7 +293,7 @@ test('décisions déjà prises : signalées, confirmation distincte obligatoire,
   await page.getByRole('button', { name: 'Voir l’aperçu' }).click();
   const taken = page.locator('.imports-preview tr[data-line="2"]');
   await expect(taken).toContainText('Décision importée comme prise');
-  await expect(taken).toContainText('Statut : Prise (par le workflow)');
+  await expect(taken).toContainText('Statut : Prise (par les étapes du type)');
   await expect(page.locator('.imports-preview tr[data-line="3"]')).not.toContainText('Décision importée comme prise');
   const importButton = page.getByRole('button', { name: 'Importer 2 lignes' });
   await expect(importButton).toBeDisabled();

@@ -272,7 +272,7 @@ function checkWrite(
     else if (to !== startState) {
       const p = statePath(workflow, startState, String(to));
       const label = (k: string | null) => findState(workflow, k)?.label ?? k ?? '';
-      if (p === null) errors.push(`Le statut « ${label(String(to))} » n’est pas atteignable depuis « ${label(startState)} » selon le workflow.`);
+      if (p === null) errors.push(`Le statut « ${label(String(to))} » n’est pas atteignable depuis « ${label(startState)} » selon les étapes du type.`);
       else {
         let cur = startState;
         for (const step of p) {
