@@ -130,6 +130,8 @@ Ce qui suit a été relu par le rédacteur de la fiche ; **relis-le toi-même av
 
 2026-10-30 — **Annonce d'ORCH (P-6) : passages accordés à F3-RELAIS-PROJET** (D-63) pour les fichiers de cette zone listés dans « Fichiers attribués » de `docs/chantiers/F3-RELAIS-PROJET.md`, « uniquement » ce que cette fiche écrit ; aucune session ne tourne pour F2-DEPOT-DOSSIER.
 
+2026-10-30 — **Annonce d'ORCH (P-6) : passages accordés à TL1B-RAPPELS-KANBAN** (D-63) pour les fichiers de cette zone listés dans « Fichiers attribués » de `docs/chantiers/TL1B-RAPPELS-KANBAN.md`, « uniquement » ce que cette fiche écrit ; aucune session ne tourne pour F2-DEPOT-DOSSIER.
+
 ## Demandes au coordinateur
 
 Préparées avant le lancement par le rédacteur (moment A) ; la session de construction ajoute les siennes sous le numéro suivant.
