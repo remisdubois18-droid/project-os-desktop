@@ -153,7 +153,7 @@ test('deux tableaux : aucun filtre ni état de l’un ne subsiste dans l’autre
   await expect(page.locator('.kanban-card')).toHaveCount(2);
 });
 
-test('rappels : une carte à échéance dépassée ne déclenche aucune notification au lancement (D-66, voie A)', async () => {
+test('rappels : une carte à échéance dépassée ne déclenche pas la notification des rappels du projet ; la sienne est séparée (D-66, D-69, TL1B)', async () => {
   test.setTimeout(240_000);
   const s = sandbox();
   const { app, page } = await start(s);
@@ -171,7 +171,9 @@ test('rappels : une carte à échéance dépassée ne déclenche aucune notifica
   }
   await expect(next.page.getByRole('navigation', { name: 'Navigation de l’espace' })).toBeVisible({ timeout: 15_000 });
   await next.page.waitForTimeout(8_000);
-  expect(existsSync(file) ? readFileSync(file, 'utf8').trim() : '').toBe('');
+  // TL1B (D-69) : la carte a sa propre notification, nombres seulement ; la notification des rappels du projet ne la compte pas.
+  const sent = existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l) as { title: string; body: string }) : [];
+  expect(sent).toEqual([{ title: 'Project OS · Cartes du tableau', body: '1 carte en retard' }]);
   await next.app.close();
 });
 

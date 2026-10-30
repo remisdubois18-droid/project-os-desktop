@@ -4,12 +4,15 @@
  * nom d'un compte ; seuls les réglages du poste s'écrivent (`shell.setReminderSettings`). Pas d'acquittement ni de report :
  * la liste du jour est recalculée à chaque lecture, au changement de données et à minuit.
  */
-import { useEffect, useId, useRef, useState } from 'react';
-import type { ReminderFrequency, ReminderSettings } from '../../../core/contracts/api/shell';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import type { BoardLeadDays, ReminderFrequency, ReminderSettings } from '../../../core/contracts/api/shell';
+import { computeBoardCardReminders, type BoardCardReminders } from '../../../core/reminders/board-cards';
 import type { Reminders } from '../../../core/reminders/compute';
 import { call, onAppEvent, toApiError, type ApiError } from '../../api/client';
 import { Button, ErrorBanner } from '../../components/ui';
 import { useNavigation, type Route } from '../../shell/navigation';
+import { BoardCardsSection } from './BoardCardsSection';
+import { BOARD_NOTIFICATION_LABEL, BOARD_NOTIFICATION_NOTE, BOARD_NOTIFICATION_ONLY_NOTE, LEAD_CHOICES, LEAD_LABEL, LEAD_LABELS, BOARD_SECTION_LABEL, boardBadgeName } from './board-cards-model';
 import { cancelReminders, loadRemindersShared, localToday, type RemindersLoad } from './data';
 import {
   NO_SKIPPED,
@@ -17,7 +20,6 @@ import {
   SETTINGS_NOTE,
   SETTINGS_UNAVAILABLE,
   STATION_NOTE,
-  badgeName,
   centerGroups,
   lineMeta,
   lineRoute,
@@ -46,6 +48,11 @@ export function ReminderPanel({
   onSettings,
   settingsError,
   onClose,
+  board,
+  boardLead,
+  onBoardLead,
+  boardEnabled,
+  onBoardEnabled,
 }: {
   reminders: Reminders;
   today: string;
@@ -55,13 +62,46 @@ export function ReminderPanel({
   onSettings: (patch: Partial<ReminderSettings>) => void;
   settingsError: ApiError | null;
   onClose?: () => void;
+  /** Cartes du tableau (TL1B, D-69) : facultatives, le panneau se rend sans elles comme avant. */
+  board?: BoardCardReminders;
+  boardLead?: BoardLeadDays;
+  onBoardLead?: (lead: BoardLeadDays) => void;
+  /** Notification des cartes du tableau (TL1B, étape 3) : la case n'existe que si le panneau sait l'écrire. */
+  boardEnabled?: boolean;
+  onBoardEnabled?: (enabled: boolean) => void;
 }) {
   const groups = centerGroups(reminders);
+  const boardTotal = board?.total ?? 0;
+  const leadId = useId();
+  const root = useRef<HTMLDivElement>(null);
+  const boardTitle = useRef<HTMLHeadingElement>(null);
+  const focusedCard = useRef<HTMLElement | null>(null);
+  // Une carte focalisée qui disparaît (cochée ailleurs, réglage changé) : le focus va au titre de la section, ou au panneau si
+  // la section entière disparaît, jamais à `body`.
+  useEffect(() => {
+    const el = focusedCard.current;
+    if (el && !el.isConnected) {
+      focusedCard.current = null;
+      (boardTitle.current ?? root.current)?.focus();
+    }
+  });
   const missing = skippedMessages(skipped);
   const name = useId();
   const off = !settings.available;
   return (
-    <div className="reminders-panel" data-testid="reminders-panel">
+    <div
+      className="reminders-panel"
+      data-testid="reminders-panel"
+      ref={root}
+      tabIndex={-1}
+      onFocus={(e) => {
+        const t = e.target as HTMLElement;
+        focusedCard.current = t.closest('[data-board-ref]') ? t : null;
+      }}
+      onBlur={(e) => {
+        if ((e.target as HTMLElement).isConnected) focusedCard.current = null;
+      }}
+    >
       <div className="reminders-head">
         <div>
           <h2>Rappels du jour</h2>
@@ -78,7 +118,7 @@ export function ReminderPanel({
           {m}
         </div>
       ))}
-      {groups.length === 0 && missing.length === 0 && <p role="status">{REMINDERS_EMPTY}</p>}
+      {groups.length === 0 && missing.length === 0 && boardTotal === 0 && <p role="status">{REMINDERS_EMPTY}</p>}
       {groups.map((g) => (
         <section key={g.key} className="reminders-group" aria-label={g.label} data-group={g.key}>
           <h3>
@@ -97,6 +137,7 @@ export function ReminderPanel({
           </ul>
         </section>
       ))}
+      {board && board.total > 0 && <BoardCardsSection ref={boardTitle} board={board} onOpen={onOpen} />}
       <fieldset className="reminders-settings" data-testid="reminders-settings">
         <legend>Réglages des rappels</legend>
         <label className="reminders-choice">
@@ -116,6 +157,33 @@ export function ReminderPanel({
         <p className="muted small reminders-note">{STATION_NOTE}</p>
         <ErrorBanner error={settingsError} />
       </fieldset>
+      {onBoardLead && boardLead !== undefined && (
+        <fieldset className="reminders-settings" data-testid="reminders-board-settings">
+          <legend>{BOARD_SECTION_LABEL}</legend>
+          {onBoardEnabled && boardEnabled !== undefined && (
+            <label className="reminders-choice">
+              <input type="checkbox" checked={boardEnabled} disabled={off} onChange={(e) => onBoardEnabled(e.target.checked)} />
+              {BOARD_NOTIFICATION_LABEL}
+            </label>
+          )}
+          <div className="reminders-lead">
+            <label htmlFor={leadId}>{LEAD_LABEL}</label>
+            <select id={leadId} value={boardLead} disabled={off} onChange={(e) => onBoardLead(Number(e.target.value) as BoardLeadDays)}>
+              {LEAD_CHOICES.map((n) => (
+                <option key={n} value={n}>
+                  {LEAD_LABELS[n]}
+                </option>
+              ))}
+            </select>
+          </div>
+          {onBoardEnabled && boardEnabled !== undefined && (
+            <>
+              <p className="muted small reminders-note">{BOARD_NOTIFICATION_NOTE}</p>
+              <p className="muted small reminders-note">{BOARD_NOTIFICATION_ONLY_NOTE}</p>
+            </>
+          )}
+        </fieldset>
+      )}
     </div>
   );
 }
@@ -124,7 +192,9 @@ const EMPTY_LOAD: RemindersLoad = {
   today: '',
   reminders: { groups: [], counts: { overdue: 0, milestones: 0, meetings: 0, soon: 0, decisions: 0 }, total: 0 },
   skipped: NO_SKIPPED,
+  boardProjects: [],
 };
+const DEFAULT_LEAD: BoardLeadDays = 3;
 
 export function ReminderCenter() {
   const { navigate } = useNavigation();
@@ -133,6 +203,8 @@ export function ReminderCenter() {
   const [open, setOpen] = useState(false);
   const [settings, setSettings] = useState<SettingsView>(UNAVAILABLE);
   const [settingsError, setSettingsError] = useState<ApiError | null>(null);
+  const [lead, setLead] = useState<BoardLeadDays>(DEFAULT_LEAD);
+  const [boardEnabled, setBoardEnabled] = useState(true);
   const button = useRef<HTMLButtonElement>(null);
   const panelId = useId();
   const dayRef = useRef('');
@@ -178,8 +250,18 @@ export function ReminderCenter() {
       (s) => setSettings({ available: true, enabled: s.enabled, frequency: s.frequency }),
       () => setSettings(UNAVAILABLE),
     );
+  // « Me prévenir » : réglage du poste, relu avec les autres ; non pris en charge (hors application de bureau) : 3 jours.
+  const readLead = () =>
+    call('shell.getBoardReminderSettings').then(
+      (s) => {
+        setLead(s.leadDays);
+        setBoardEnabled(s.enabled);
+      },
+      () => setLead(DEFAULT_LEAD),
+    );
   useEffect(() => {
     void readSettings();
+    void readLead();
   }, [open]);
 
   // Le changement s'applique tout de suite à l'écran ; la valeur écrite par le poste le confirme, une erreur est dite et le réglage relu.
@@ -195,6 +277,31 @@ export function ReminderCenter() {
     );
   };
 
+  // Le délai s'applique aux cartes déjà chargées : rien n'est relu.
+  const changeLead = (leadDays: BoardLeadDays) => {
+    setSettingsError(null);
+    setLead(leadDays);
+    call('shell.setBoardReminderSettings', { leadDays }).then(
+      (s) => setLead(s.leadDays),
+      (e) => {
+        setSettingsError(toApiError(e));
+        void readLead();
+      },
+    );
+  };
+  // La notification des cartes : le changement s'applique à l'écran, la valeur écrite par le poste le confirme.
+  const changeBoardEnabled = (enabled: boolean) => {
+    setSettingsError(null);
+    setBoardEnabled(enabled);
+    call('shell.setBoardReminderSettings', { enabled }).then(
+      (s) => setBoardEnabled(s.enabled),
+      (e) => {
+        setSettingsError(toApiError(e));
+        void readLead();
+      },
+    );
+  };
+
   const close = () => {
     setOpen(false);
     button.current?.focus();
@@ -202,6 +309,7 @@ export function ReminderCenter() {
 
   const view = data ?? EMPTY_LOAD;
   const total = view.reminders.total;
+  const board = useMemo(() => computeBoardCardReminders(view.boardProjects, view.today, lead), [view.boardProjects, view.today, lead]);
   return (
     <div
       className="reminders"
@@ -219,7 +327,7 @@ export function ReminderCenter() {
         className="btn btn-secondary btn-sm reminders-button"
         aria-expanded={open}
         aria-controls={panelId}
-        aria-label={badgeName(total)}
+        aria-label={boardBadgeName(total, board.total)}
         data-testid="reminders-button"
         onClick={() => setOpen((v) => !v)}
       >
@@ -227,6 +335,11 @@ export function ReminderCenter() {
         <span className="reminders-count" aria-hidden="true">
           {total}
         </span>
+        {board.total > 0 && (
+          <span className="reminders-cards-count" aria-hidden="true">
+            Cartes {board.total}
+          </span>
+        )}
       </button>
       {open && (
         <div id={panelId} role="region" aria-label="Rappels du jour">
@@ -237,6 +350,11 @@ export function ReminderCenter() {
               today={data.today}
               settings={settings}
               skipped={data.skipped}
+              board={board}
+              boardLead={lead}
+              onBoardLead={changeLead}
+              boardEnabled={boardEnabled}
+              onBoardEnabled={changeBoardEnabled}
               settingsError={settingsError}
               onSettings={change}
               onClose={close}

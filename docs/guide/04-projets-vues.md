@@ -294,7 +294,8 @@ Sur le **tableau Kanban**, une carte qui ne suit pas d’étapes (par exemple ce
 mot **« Terminée »** et la date (« Terminée le 12/10/2026 »). La couleur n’est jamais seule à le dire.
 
 **Ce que la case n’est pas.** C’est un repère du tableau, rien de plus : elle **ne change ni l’étape, ni l’avancement, ni le
-tableau de bord, ni les rappels, ni les retards du projet**. Si l’échéance de la carte est une **échéance de tâche** (celle
+tableau de bord, ni les rappels du projet, ni les retards du projet** ; son seul effet est dans le Kanban : une carte cochée ne figure
+plus dans « Cartes du tableau » (voir « Rappels des cartes du tableau »). Si l’échéance de la carte est une **échéance de tâche** (celle
 d’une méthode qui compte les retards du projet), cocher la case ne l’en retire pas : la carte reste « en retard » au tableau de bord
 et dans les rappels, et le filtre « En retard » du tableau la garde. L’échéance d’une carte du « Tableau libre » (version 1.2.0) est
 d’une autre nature : elle n’est jamais un retard du projet, et la mention « Échéance dépassée » de la carte disparaît dès que vous
@@ -344,8 +345,9 @@ qu'un début n'y figure pas), le **Planning** (une barre du début à l'échéan
 personne).
 
 **Ce que l'échéance ne fait pas.** Elle est une information de la carte, rien de plus : elle **ne change ni l'avancement, ni aucun
-nombre, retard ou alerte du tableau de bord, ni les Rappels et la notification du lancement, ni la liste des projets, ni le
-portefeuille, ni l'agenda exporté**. Une carte de ce tableau ne vous « sonne » donc jamais. Le tableau reste un outil facultatif.
+nombre, retard ou alerte du tableau de bord, ni les rappels et la notification du projet, ni la liste des projets, ni le
+portefeuille, ni l'agenda exporté**. Le tableau reste un outil facultatif : ses cartes ont **leurs propres rappels**, à part, décrits
+dans « Rappels des cartes du tableau » (le groupe « Cartes du tableau » du bouton « Rappels » et une notification par jour).
 **Ce qui montre ces dates sans les compter :** l'encart « Cartes » du tableau de bord (il écrit la date et le responsable de chaque
 carte et les range par date), l'encart « Prochaine action » (il écrit le responsable) et, sur votre geste et après votre accord,
 l'envoi du contexte à un assistant IA, qui peut citer ces dates. **Dépendances** et **Références de planning** lisent aussi ces dates,
@@ -370,6 +372,57 @@ même date avant de se synchroniser présentent un conflit « même champ » à 
 connaît pas la version 1.2.0 : mettez tous les postes à jour avant de créer un tableau (le fichier d'un projet de cette version est
 refusé en clair sur un poste qui ne l'a pas). **Pas essayé** : Windows, une vraie personne devant l'écran, un lecteur d'écran (annonce
 de « Échéance dépassée » et du champ « Nom du tableau »), deux PC réels, la migration sur un espace réel.
+
+### Rappels des cartes du tableau
+
+Les cartes d’un tableau (Kanban) ont **leurs propres rappels**, à part de ceux du projet : le Kanban est un outil facultatif, il ne
+fait jamais avancer le projet.
+
+**Quelles cartes.** Celles d’un type qui **ne suit pas d’étapes** et qui figure dans une vue Kanban, avec une **échéance en « date »**
+(c’est le cas d’un « Tableau libre »), **y compris dans un projet à étapes dont la méthode contient un tel type**. Elles sont rappelées
+quand l’échéance est **passée** (« En retard ») ou **proche** (« Échéance proche », de aujourd’hui jusqu’à l’avance choisie). Le début
+d’une carte et son responsable ne comptent pas : toutes les cartes que **votre compte peut lire** sont rappelées. Une carte reste « en
+retard » tant qu’elle n’est pas cochée « Terminé » ou supprimée.
+
+**Où.** Dans le panneau « Rappels du jour », un groupe **« Cartes du tableau (N) »** est placé **sous** les groupes du projet, avec
+deux listes, « En retard » et « Échéance proche » (une liste vide n’est pas affichée). Chaque ligne donne la référence, le titre, le
+projet et l’échéance en toutes lettres ; un clic ouvre la fiche de la carte. Le nombre du bouton **« Rappels » ne change pas** : il
+compte les rappels du projet. Quand au moins une carte est à regarder, un **second nombre « Cartes N »** apparaît à côté ; il n’est
+jamais additionné au premier, et le nom du bouton lit les deux (« Rappels du jour : 2 ; cartes du tableau : 2 »). La phrase « Rien à
+signaler aujourd’hui. » ne s’affiche que s’il n’y a ni rappel du projet, ni carte, ni lecture sautée.
+
+**Les deux réglages** (dans le même panneau, zone « Cartes du tableau », valables pour **ce poste**) :
+
+- **Notification des cartes du tableau** : une case, **cochée au départ**, sauf si vous aviez déjà coupé la « Notification de bureau » des
+  rappels (la nouvelle suit alors votre choix tant que vous n’avez pas coché ou décoché la vôtre) ;
+- **Me prévenir** : « le jour même », « 1 jour avant », « 3 jours avant » (au départ, comme les échéances proches du projet),
+  « 7 jours avant ». C’est une liste déroulante : Tab pour l’atteindre, les flèches pour changer.
+
+Il n’y a pas de réglage par tableau, par carte ni par heure. Le panneau le dit : « Cette notification s’affiche une fois par jour, au
+lancement de l’application ou au passage de minuit si elle reste ouverte. Elle ne dit que des nombres, jamais le titre d’une carte. » et
+« Elle est indépendante de la notification de bureau des rappels : le même jour, vous pouvez recevoir les deux. »
+
+**La notification.** « Project OS · Cartes du tableau » : par exemple « 2 cartes en retard, 1 carte à échéance proche ». Elle part **une
+fois par jour et par espace**, au premier moment de la journée où l’application est ouverte (au lancement, ou au passage de minuit si
+elle reste ouverte), **seulement s’il y a quelque chose à signaler**. Elle ne contient que des nombres. **Rien n’est envoyé application
+fermée** : aucun service, aucun démarrage automatique. Elle est **séparée** de la notification des rappels du projet : le même jour, vous
+pouvez recevoir les deux. Si le poste ne sait pas afficher de notification, une phrase le dit à l’écran.
+
+**Ce que ces rappels ne font pas.** Ils **ne changent aucun nombre, retard ni alerte** du tableau de bord, de « Mon travail », de la liste
+des projets, du portefeuille ni de l’agenda exporté, ni les rappels du projet. **Ne rappellent rien** : une carte cochée « Terminé », une
+carte supprimée, une carte d’un projet clos ou archivé, une carte que votre compte ne lit pas (en équipe, un compte à lecture partielle
+ne voit ni ligne, ni nombre, ni titre de cette carte). Un compte qui ne lit pas la marque « Terminé » d’un projet n’est **pas rappelé des
+cartes de ce projet**, même de celles qu’il lit, et le panneau le dit : « Votre compte ne lit pas les cartes terminées de N projets :
+leurs cartes ne sont pas rappelées. » (rappeler une carte cochée serait une fausse alerte). Les tâches des types qui **suivent des
+étapes**, ou dont la méthode range l’échéance comme une **échéance de tâche** (cochées « Terminé » comprises), **restent dans les rappels du
+projet** : une carte n’est jamais comptée deux fois. **L’encart « Cartes » du tableau de bord, les références de planning et les
+dépendances montrent la date d’une carte** (sans la compter), comme le dit la section « Un tableau avec dates et responsable ».
+
+**Limites.** Pas d’heure, pas de report ni d’acquittement, ni courriel ; un seul délai pour tout le poste, et en équipe il vaut pour tous
+les comptes du poste (un compte limité peut couper cette notification). Au lancement, la notification est émise sur l’état local, avant
+qu’une synchronisation éventuelle ait tiré les changements des autres postes : une carte cochée ailleurs peut être signalée à tort ce
+jour-là. **Pas essayé** : Windows et macOS, l’affichage par un vrai système (seul l’appel est prouvé par un double d’essai), une vraie
+personne devant l’écran, un lecteur d’écran, deux PC réels, le projet supprimé (corbeille des projets) pour ce groupe.
 
 ## Exporter une vue
 
@@ -502,7 +555,8 @@ n’est pas affiché) :
 - **Échéances proches** : aujourd’hui, demain et jusqu’à 3 jours ;
 - **Décisions à prendre** : les décisions encore ouvertes.
 
-Un élément n’apparaît qu’une fois, dans le premier groupe qui le concerne. Chaque ligne donne la référence, le titre, le
+Ces cinq groupes sont ceux **du projet** ; les cartes d’un tableau ont leur propre groupe, sous eux (voir « Rappels des cartes du
+tableau »). Un élément n’apparaît qu’une fois, dans le premier groupe qui le concerne. Chaque ligne donne la référence, le titre, le
 projet et l’échéance en toutes lettres (« en retard de 3 jours », « aujourd’hui », « demain », « dans 2 jours ») ; un clic
 ouvre l’élément (ou l’onglet « Phases et jalons »). Échap ferme le panneau. Un élément supprimé n’est pas compté ; restauré,
 il l’est de nouveau. Les copies partielles reçues n’ont pas de rappel. Quand votre compte ne lit pas un projet, le panneau
@@ -519,6 +573,6 @@ poste. » et « Ce réglage vaut pour ce poste. » Hors de l’application de bu
 - **Rien n’est rappelé quand l’application est fermée** : aucun service, aucun démarrage automatique, aucune tâche
   planifiée.
 - La notification de bureau ne contient que des nombres (par exemple « 1 élément en retard, 1 échéance proche »), jamais
-  un titre : les titres ne se lisent que dans l’application.
+  un titre : les titres ne se lisent que dans l’application. Elle ne compte jamais les cartes d’un tableau, qui ont la leur.
 - Il n’y a ni report ni acquittement d’un rappel, ni courriel : la liste du jour est recalculée à chaque lecture.
 - Le réglage vaut pour le poste, pas pour un compte, et n’est jamais synchronisé.

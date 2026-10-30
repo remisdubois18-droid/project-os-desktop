@@ -9,6 +9,7 @@ import { PosError } from '../core/contracts/errors';
 import type { Handlers } from '../backend/modules/types';
 import { PREVIEW_PREFIX } from '../backend/modules/documents/conversions';
 import { isWithinDirectory, realPathOf } from '../backend/util/paths';
+import type { BoardDesktopReminders } from './board-reminders';
 import type { DesktopReminders } from './desktop-reminders';
 import type { SecretClipboard } from './secret-clipboard';
 import { isProgramFile, PROGRAM_OPEN_REFUSAL } from '../core/documents/program-files';
@@ -82,6 +83,7 @@ export function createShellHandlers(
   secretClipboard: SecretClipboard,
   reminders?: DesktopReminders,
   getDocumentsDir: () => string | null = () => null,
+  boardReminders?: BoardDesktopReminders,
 ): Handlers<keyof ShellApi & string> {
   const withWindow = <T>(fn: (w: BrowserWindow | undefined) => Promise<T>) => fn(getWindow() ?? undefined);
   return {
@@ -139,6 +141,18 @@ export function createShellHandlers(
     'shell.setReminderSettings': (p) => {
       if (!reminders) throw new PosError('UNSUPPORTED', 'Les rappels de bureau ne sont pas disponibles ici.');
       return reminders.setSettings({ ...(p.enabled !== undefined ? { enabled: p.enabled } : {}), ...(p.frequency !== undefined ? { frequency: p.frequency } : {}) });
+    },
+    'shell.getBoardReminderSettings': () => {
+      if (!boardReminders) throw new PosError('UNSUPPORTED', 'Les rappels des cartes du tableau ne sont pas disponibles ici.');
+      return boardReminders.getSettings();
+    },
+    'shell.notifyBoardCards': (p) => {
+      if (!boardReminders) throw new PosError('UNSUPPORTED', 'Les rappels des cartes du tableau ne sont pas disponibles ici.');
+      return boardReminders.notify(p);
+    },
+    'shell.setBoardReminderSettings': (p) => {
+      if (!boardReminders) throw new PosError('UNSUPPORTED', 'Les rappels des cartes du tableau ne sont pas disponibles ici.');
+      return boardReminders.setSettings({ ...(p.enabled !== undefined ? { enabled: p.enabled } : {}), ...(p.leadDays !== undefined ? { leadDays: p.leadDays } : {}) });
     },
   };
 }
