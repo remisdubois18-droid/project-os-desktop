@@ -331,7 +331,7 @@ export function AssistantsTab({ ctx }: { ctx: ProjectContext }) {
                   </>
                 ) : (
                   <>
-                    <strong>{result.proposals.length} proposition(s) à valider.</strong> Aucun objet n’a été créé.
+                    <strong>{result.proposals.length} proposition(s) à valider.</strong> Aucun élément n’a été créé.
                     {result.run.warnings.length > 0 && (
                       <ul className="small">
                         {result.run.warnings.map((w) => (
