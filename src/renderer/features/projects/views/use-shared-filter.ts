@@ -14,9 +14,14 @@ import { cardHasDoneBox, markedOnBoard, type BoardDoneRecord } from '../../../..
 import { cardDatePassedIds } from '../../../../core/domain/card-dates';
 import { toIsoDate } from '../../../../core/domain/dates';
 import { overdueIds } from '../../../components/overdue';
+import type { ProjectContext } from '../../types';
+import { isCopy } from '../copy-text';
 import { rememberFilter, rememberedFilter } from '../projectNavAdapter';
-import { EMPTY_FILTER, isFilterActive, makeFilterEnv, pruneLabelIds, type FilterEnv, type KanbanFilter } from './kanban-filter';
+import { EMPTY_FILTER, applyToItems, isFilterActive, makeFilterEnv, peopleIn, pruneLabelIds, type FilterEnv, type KanbanFilter } from './kanban-filter';
+import type { KanbanFilterBarProps } from './KanbanFilterBar';
 import { useCurrentPerson } from './use-current-person';
+import { useDoneState } from './use-done-state';
+import { useLabelsState } from './use-labels-state';
 
 export interface FilterContext {
   /** Retard du noyau (`overdueIds`) : celui que les cartes marquent. */
@@ -94,4 +99,70 @@ export function useSharedFilter(projectId: string, knownLabelIds: readonly strin
     if (removedKey !== '') latest.current.setFilter(latest.current.filter);
   }, [removedKey]);
   return { filter, setFilter, clear: () => setFilter(EMPTY_FILTER), active: isFilterActive(filter), removedLabelIds: removed, me: scope.me };
+}
+
+/**
+ * Ce que le filtre lit pour une vue autre que le Kanban, et seulement quand cela sert : les étiquettes ne se lisent pas en copie
+ * partielle ; la marque « Terminé » ne se lit que si un type de la vue peut la porter (et jamais en copie). Le droit de lire est
+ * demandé sans trace avant tout appel (`permissionFor`, dans `useLabelsState` et `useDoneState`).
+ */
+export function viewFilterReads(a: { def: MethodDefinition; typeKeys: readonly string[]; copy: boolean }): { labels: boolean; done: boolean } {
+  return { labels: !a.copy, done: !a.copy && a.typeKeys.some((k) => cardHasDoneBox(a.def, k)) };
+}
+
+export interface ViewFilter {
+  /** Éléments gardés par le filtre, dans l'ordre reçu. */
+  kept: Item[];
+  /** Éléments masqués par le filtre. */
+  hidden: number;
+  active: boolean;
+  /** Ce que la barre reçoit : `<KanbanFilterBar {...barProps} />`. */
+  barProps: KanbanFilterBarProps;
+}
+
+/**
+ * Le filtre commun dans la Liste, le Calendrier et le Planning (TL3). Il ne fait que cacher des éléments sur cet écran : aucune
+ * écriture, aucun événement, aucun nombre du projet. `items` : les éléments de la vue, avant tout filtre.
+ */
+export function useViewFilter(ctx: ProjectContext, typeKeys: readonly string[], items: readonly Item[]): ViewFilter {
+  const def = ctx.method.definition;
+  const copy = isCopy(ctx.project);
+  const readOnly = copy || ctx.project.status !== 'active';
+  const reads = viewFilterReads({ def, typeKeys, copy });
+  const labels = useLabelsState(ctx, readOnly);
+  const done = useDoneState({ projectId: ctx.project.id, readOnly, copy: !reads.done });
+  const known = labels.limited || !reads.labels ? null : (labels.state?.labels ?? null);
+  const shared = useSharedFilter(ctx.project.id, known ? known.map((l) => l.id) : null);
+  const { env } = computeFilterContext({
+    def,
+    items,
+    allItems: ctx.items,
+    assignments: labels.state?.assignments ?? [],
+    today: toIsoDate(new Date()),
+    me: shared.me,
+    doneRows: done.rows,
+    doneLimited: done.limited || !reads.done,
+    doneReady: done.ready,
+  });
+  const kept = applyToItems(items, shared.filter, env);
+  const hidden = items.length - kept.length;
+  const boxes = reads.done && !done.limited ? items.filter((i) => cardHasDoneBox(def, i.typeKey)).length : 0;
+  return {
+    kept,
+    hidden,
+    active: shared.active,
+    barProps: {
+      shared: true,
+      what: 'éléments',
+      me: shared.me,
+      filter: shared.filter,
+      onChange: shared.setFilter,
+      labels: known,
+      people: peopleIn(items, env.personOf),
+      hidden,
+      doneInfo: boxes > 0 ? { done: env.doneIds ? env.doneIds.size : 0, total: boxes } : null,
+      otherView: true,
+      labelsLimited: reads.labels && labels.limited,
+    },
+  };
 }

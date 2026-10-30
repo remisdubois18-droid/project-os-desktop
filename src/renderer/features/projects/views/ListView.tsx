@@ -20,7 +20,10 @@ import { COPY_EMPTY_DETAIL, COPY_EMPTY_TITLE, copyScopeCount, isCopy } from '../
 import { useViewTableOptions } from '../projectNavAdapter';
 import { StateBadge } from '../StateBadge';
 import { typesOf } from './common';
+import { KanbanFilterBar } from './KanbanFilterBar';
+import { FILTER_EMPTY_LIST } from './kanban-filter-messages';
 import { ModuleCellView, useModuleColumnValues } from './module-columns';
+import { useViewFilter } from './use-shared-filter';
 import { ViewActions } from './view-actions';
 
 export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) {
@@ -45,7 +48,10 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
   const toggleSort = (key: string) =>
     setOptions({ ...options, sort: sort.key === key ? { key, dir: sort.dir === 1 ? -1 : 1 } : { key, dir: 1 } });
 
-  const rows = useMemo(() => viewRows(def, view, ctx.items, options, cells), [def, view, ctx.items, options, cells]);
+  const ownRows = useMemo(() => viewRows(def, view, ctx.items, options, cells), [def, view, ctx.items, options, cells]);
+  // Filtre commun des vues (TL3) : s'ajoute à la recherche et au masquage de cette liste ; ne change aucune donnée.
+  const filter = useViewFilter(ctx, view.typeKeys, ownRows);
+  const rows = filter.kept;
   // Retard : règle du noyau (R1), affiché à côté du statut (ou du titre sans colonne de statut).
   const late = useMemo(() => overdueIds(def, ctx.items), [def, ctx.items]);
   const lateColumn = columns.includes('state') ? 'state' : 'title';
@@ -57,6 +63,7 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
           {resetNote}
         </p>
       )}
+      <KanbanFilterBar {...filter.barProps} />
       <div className="view-toolbar">
         <label className="sr-only" htmlFor={`search-${view.key}`}>
           Rechercher
@@ -74,9 +81,13 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
         copy ? (
           <EmptyState title={COPY_EMPTY_TITLE}>{COPY_EMPTY_DETAIL}</EmptyState>
         ) : (
+          filter.active && ownRows.length > 0 ? (
+            <EmptyState title={FILTER_EMPTY_LIST}>Le bouton « Effacer » les rend tous.</EmptyState>
+          ) : (
           <EmptyState title="Aucun élément à afficher">
             Utilisez le bouton « + {types[0]?.label ?? 'Élément'} » pour commencer.
           </EmptyState>
+          )
         )
       ) : (
         <div className="table-wrap">
