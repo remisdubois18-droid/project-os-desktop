@@ -181,23 +181,22 @@ describe('ligne du tableau et « Pourquoi ? »', () => {
 describe('fenêtre « Colonnes » : colonnes libres, sans Masquer ni Regrouper', () => {
   const columns = [{ id: 'k1', label: 'À faire', rank: 'G' }, { id: 'k2', label: 'En cours', rank: 'P' }, { id: 'k3', label: 'En cours', rank: 'W' }];
   const panel = (extra: Record<string, unknown> = {}) =>
-    render(createElement(KanbanColumnsPanel, { projectId: 'p', viewKey: 'kanban', columns, placements: [{ itemId: '1', columnId: 'k2' }], items: [item('1', 'A-1', 'en_cours')], onClose: () => undefined, ...extra }));
-  it('chaque colonne : monter, descendre, renommer, retirer, avec le nom de la colonne ; aucune commande d’affichage', () => {
+    render(createElement(KanbanColumnsPanel, { projectId: 'p', viewKey: 'kanban', columns, placements: [{ itemId: '1', columnId: 'k2' }], items: [item('1', 'A-1', 'en_cours')], onArchive: async () => undefined, onClose: () => undefined, ...extra }));
+  it('chaque colonne : monter, descendre, renommer, archiver la colonne (D-87 : « Retirer » n’existe plus), avec le nom de la colonne ; aucune commande d’affichage', () => {
     const html = panel();
-    for (const command of ['Monter', 'Descendre', 'Renommer', 'Retirer']) expect((html.match(new RegExp(`aria-label="${command} « `, 'g')) ?? []).length, command).toBe(3);
-    expect(html).not.toMatch(/Masquer|Afficher|Regrouper|Revenir aux colonnes de la méthode|data-testid="kanban-columns-reset"/);
+    for (const command of ['Monter', 'Descendre', 'Renommer', 'Archiver la colonne']) expect((html.match(new RegExp(`aria-label="${command} « `, 'g')) ?? []).length, command).toBe(3);
+    expect(html).not.toMatch(/Retirer|Masquer|Afficher|Regrouper|Revenir aux colonnes de la méthode|data-testid="kanban-columns-reset"/);
     expect(html).toMatch(/data-col-action="up"[^>]*disabled/); // la première ne monte pas
     noInternal(html);
   });
-  it('la boîte de retrait dit ce que l’on perd : retrait définitif, nom et limite perdus, cartes redistribuées', () => {
-    const html = panel({ defaultRemoving: 'k2' });
-    expect(html).toContain('data-testid="kanban-remove-confirm"');
+  it('« Archiver la colonne » dit ce qu’elle fait (la colonne se range avec ses cartes et se restaure) ; la colonne des cartes nouvelles est inactive et dit pourquoi', () => {
+    const html = panel();
     const said = text(html);
-    expect(said).toContain('La colonne « En cours » contient 1 carte. Où les mettre ?');
-    expect(said).toContain('Le retrait est définitif : le nom de la colonne et sa limite de cartes sont perdus.');
-    expect(html).toContain('Mettre les cartes dans');
+    expect(said).toContain('Archiver cette colonne la range avec ses cartes ; vous pourrez la restaurer.');
+    expect(said).toContain('Cette colonne reçoit les cartes nouvelles : choisissez d’abord une autre colonne pour cela.');
+    expect(html).toMatch(/data-col-action="archive"[^>]*disabled=""[^>]*aria-describedby="kanban-archive-why-k1"|aria-describedby="kanban-archive-why-k1"[^>]*disabled=""/);
+    expect(html).not.toContain('kanban-remove-confirm');
     noInternal(html);
-    expect(text(panel({ defaultRemoving: 'k3' }))).toContain('est vide : la retirer ?');
   });
   it('un tableau sans colonne n’ouvre pas la fenêtre', () => {
     expect(text(panel({ columns: [] }))).not.toContain('Colonnes du tableau');
@@ -292,7 +291,7 @@ describe('textes : aucun mot interne, aucune promesse devenue fausse', () => {
     return out;
   };
   it('kanban-columns-messages et kanban-messages : sans jargon, sans identifiant, sans « (s) »', () => {
-    const all = [...strings(COLUMN_TEXTS as never, { modeFreeWhy: [['Méthode simple']], removeAsk: [['Idées', 0], ['Idées', 3]], columnMoved: [['Idées', 2, 5]], columnEdge: [['Idées', 'first']] }), ...strings(Object.fromEntries(Object.entries(CARD_TEXTS).filter(([name]) => !/^(derogationTitle|DEROGATION_TRACE_NOTE)$/.test(name))) as never)];
+    const all = [...strings(COLUMN_TEXTS as never, { modeFreeWhy: [['Méthode simple']], columnMoved: [['Idées', 2, 5]], columnEdge: [['Idées', 'first']] }), ...strings(Object.fromEntries(Object.entries(CARD_TEXTS).filter(([name]) => !/^(derogationTitle|DEROGATION_TRACE_NOTE)$/.test(name))) as never)];
     // `derogationTitle` et `DEROGATION_TRACE_NOTE` ne servent plus qu'à `KanbanReason.tsx`, que le tableau n'appelle plus (« Demandes » 6).
     expect(all.length).toBeGreaterThan(40);
     for (const sentence of all) {

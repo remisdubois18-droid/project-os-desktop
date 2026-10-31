@@ -26,7 +26,7 @@ const item = (id: string, projectId: string, fields: Record<string, unknown>) =>
 
 interface World {
   team?: boolean;
-  projects: { id: string; items: unknown[]; archived?: string[] | Error; mayArchive?: boolean }[];
+  projects: { id: string; items: unknown[]; archived?: string[] | Error; archivedColumns?: { columnId: string; cardIds: string[] }[]; mayArchive?: boolean }[];
 }
 function world(w: World): Fn {
   return (method, params) => {
@@ -49,7 +49,7 @@ function world(w: World): Fn {
         return { projectId: p!.id, done: [] };
       case 'board.getArchive':
         if (p!.archived instanceof Error) throw p!.archived;
-        return { projectId: p!.id, viewKey: null, cards: (p!.archived ?? []).map((itemId) => ({ itemId, archivedAt: 't', archivedBy: 'x', columnId: null })) };
+        return { projectId: p!.id, viewKey: null, cards: (p!.archived ?? []).map((itemId) => ({ itemId, archivedAt: 't', archivedBy: 'x', columnId: null })), columns: (p!.archivedColumns ?? []).map((c) => ({ ...c, archivedAt: 't', archivedBy: 'x' })) };
       default:
         return null;
     }
@@ -67,6 +67,13 @@ describe('cartes archivées et rappels du tableau', () => {
   it('une carte archivée ne rappelle plus, les autres restent', async () => {
     impl = world({ projects: [{ id: 'a', items: [item('1', 'a', DATED), item('2', 'a', DATED)], archived: ['1'] }] });
     expect(ids(await load(), 'a')).toEqual(['2']);
+  });
+
+  it('T4b : une carte rangée dans une colonne archivée ne rappelle plus ; la colonne restaurée, elle rappelle de nouveau', async () => {
+    impl = world({ projects: [{ id: 'a', items: [item('1', 'a', DATED), item('2', 'a', DATED)], archivedColumns: [{ columnId: 'k', cardIds: ['1'] }] }] });
+    expect(ids(await load(), 'a')).toEqual(['2']);
+    impl = world({ projects: [{ id: 'a', items: [item('1', 'a', DATED), item('2', 'a', DATED)], archivedColumns: [] }] });
+    expect(ids(await load(), 'a')).toEqual(['1', '2']);
   });
 
   it('restaurée, elle rappelle de nouveau', async () => {
