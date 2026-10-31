@@ -31,6 +31,7 @@ function createBoardHandlers(ctx: ModuleContext): Handlers<keyof BoardApi & stri
     'board.restoreColumn': (p) => a().restoreColumn(p),
     'board.archiveColumnCards': (p) => a().archiveColumnCards(p),
     'board.moveAllCards': (p) => a().moveAllCards(p),
+    'board.setIntakeColumn': (p) => a().setIntakeColumn(p),
   };
 }
 
@@ -50,9 +51,10 @@ export const boardsModule: BackendModule = {
    * incrémentés. Aucun fichier géré, aucune méthode non captée. `board_limits` (D2a) : limite de cartes d'une colonne.
    * `board_archived_cards` (T4a) : carte archivée, clé = la carte, portée = le projet ; posée en valeur absolue, aucun identifiant créé.
    * `board_archived_columns` (T4b) : colonne archivée, clé = la colonne, portée = le projet, tableau = la vue ; posée en valeur absolue.
+   * `board_intake` (T4b) : colonne qui reçoit les cartes nouvelles, clé = (projet, tableau) ; posée en valeur absolue, aucun identifiant créé.
    * `board_done` (D3) : case « Terminé » d'une carte, clé = la carte (existante : aucun identifiant créé), posée en valeur absolue.
    */
-  replication: { replicatedTables: ['board_columns', 'board_placements', 'board_display', 'board_limits', 'board_done', 'board_archived_cards', 'board_archived_columns'] },
+  replication: { replicatedTables: ['board_columns', 'board_placements', 'board_display', 'board_limits', 'board_done', 'board_archived_cards', 'board_archived_columns', 'board_intake'] },
   tableScopes: {
     board_columns: { kind: 'project', project: { column: 'project_id' } },
     board_placements: { kind: 'project', project: { column: 'project_id' } },
@@ -61,5 +63,6 @@ export const boardsModule: BackendModule = {
     board_done: { kind: 'project', project: { column: 'project_id' } },
     board_archived_cards: { kind: 'project', project: { column: 'project_id' } },
     board_archived_columns: { kind: 'project', project: { column: 'project_id' } },
+    board_intake: { kind: 'project', project: { column: 'project_id' } },
   },
 };

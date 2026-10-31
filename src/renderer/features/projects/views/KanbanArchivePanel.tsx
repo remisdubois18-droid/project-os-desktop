@@ -41,6 +41,8 @@ import {
   archiveFailed,
   archivedBy,
   archivedMention,
+  cardsArchivedBar,
+  undoAllName,
   cardRestoredAnnouncement,
   originColumn,
   panelHeading,
@@ -55,13 +57,19 @@ import './kanban-archive.css';
 // ---------------------------------------------------------------------------------------------- Message « Carte archivée · Annuler »
 
 /** Région d'état persistante (jamais retirée seule) : annoncée aux lecteurs d'écran, atteignable au clavier, fermée par « Fermer ce message » ou remplacée par le message suivant. */
-export function ArchiveUndoBar({ itemRef, title, busy, onUndo, onClose }: { itemRef: string; title: string; busy: boolean; onUndo: () => void; onClose: () => void }) {
+export function ArchiveUndoBar({ itemRef, title, busy, onUndo, onClose, many }: { itemRef: string; title: string; busy: boolean; onUndo: () => void; onClose: () => void; many?: { count: number; column: string } }) {
   return (
     <div className="kanban-archive-bar" role="status" aria-live="polite" data-testid="kanban-archive-bar">
       <p>
-        {CARD_ARCHIVED} · <span className="ref">{itemRef}</span>
+        {many ? (
+          cardsArchivedBar(many.count)
+        ) : (
+          <>
+            {CARD_ARCHIVED} · <span className="ref">{itemRef}</span>
+          </>
+        )}
       </p>
-      <Button size="sm" onClick={onUndo} aria-label={undoName(itemRef, title)} {...(busy ? { 'aria-busy': true } : {})} data-testid="kanban-archive-undo">
+      <Button size="sm" onClick={onUndo} aria-label={many ? undoAllName(many.count, many.column) : undoName(itemRef, title)} {...(busy ? { 'aria-busy': true } : {})} data-testid="kanban-archive-undo">
         {CARD_ARCHIVED_BAR_UNDO}
       </Button>
       <Button size="sm" onClick={onClose} aria-label={CARD_ARCHIVED_BAR_CLOSE} data-testid="kanban-archive-bar-close">
@@ -201,10 +209,6 @@ export function ArchivePanel({ cards, archivedColumns = [], allColumns, canResto
           <p role="alert">{PANEL_UNREADABLE}</p>
         ) : (
           <>
-            <h3 tabIndex={-1} ref={headingRef} data-testid="archive-heading">
-              {panelHeading(cards.length)}
-            </h3>
-            {cards.length === 0 && archivedColumns.length === 0 && <p className="muted">{PANEL_EMPTY}</p>}
             {readOnly ? <p className="small muted">{PANEL_READ_ONLY}</p> : !canRestore ? <p className="small muted">{PANEL_NO_RIGHT}</p> : !canRestoreColumns && archivedColumns.length > 0 ? <p className="small muted">{PANEL_NO_COLUMN_RIGHT}</p> : null}
             {archivedColumns.length > 0 && (
               <>
@@ -230,6 +234,10 @@ export function ArchivePanel({ cards, archivedColumns = [], allColumns, canResto
                 </ul>
               </>
             )}
+            <h3 tabIndex={-1} ref={headingRef} data-testid="archive-heading">
+              {panelHeading(cards.length)}
+            </h3>
+            {cards.length === 0 && archivedColumns.length === 0 && <p className="muted">{PANEL_EMPTY}</p>}
             <ul className="archive-list">
               {cards.map((c) => {
                 const item = byId.get(c.itemId);

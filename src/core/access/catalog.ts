@@ -753,6 +753,8 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'board.restoreColumn': w('Restaurer une colonne archivée du tableau', 'projects', project()),
   'board.archiveColumnCards': w('Archiver toutes les cartes d’une colonne', 'items', project()),
   'board.moveAllCards': w('Déplacer toutes les cartes d’une colonne', 'items', project()),
+  // Colonne des cartes nouvelles : un réglage du tableau, comme archiver une colonne (groupe « Projets ») ; la liste des cartes sans rangement est rangée par l'opération.
+  'board.setIntakeColumn': w('Choisir la colonne qui reçoit les cartes nouvelles', 'projects', project()),
 
   /* ---------------------------------------------------------------- Étiquettes d'un projet (module `labels`, D2a) */
   // Lire, créer et poser relèvent du groupe « Objets » (le Contributeur crée et pose sans quitter le tableau) ; renommer,

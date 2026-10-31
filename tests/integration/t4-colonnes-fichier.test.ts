@@ -111,3 +111,66 @@ describe('fichier du projet (F1A) et projet supprimé (A5)', () => {
     expect(await archivedColumns(app, board.projectId)).toEqual([board.doneId]);
   }, 120_000);
 });
+
+describe('colonne des cartes nouvelles (T4b, étape 7) : sauvegarde et fichier du projet', () => {
+  const INTAKE = (a: BackendApp) => JSON.stringify(sql(a, 'SELECT * FROM board_intake ORDER BY project_id'));
+  const intakeOf = async (a: BackendApp, projectId: string) => (await call(a, 'board.getArchive', { projectId, viewKey: 'kanban' })).intakeColumnId as string | null;
+  async function withIntake(a: BackendApp) {
+    const board = await populate(a);
+    await call(a, 'board.setIntakeColumn', { projectId: board.projectId, viewKey: 'kanban', columnId: board.doingId, previousId: board.columnId, cardIds: [] });
+    return board;
+  }
+
+  it('sauvegarde chiffrée puis restauration, et restauration comme copie : la table du réglage est identique', async () => {
+    env = testEnv();
+    const app1 = env.makeApp({ settingsDir: join(env.root, 'reglages-poste1') });
+    await app1.call('workspace.create', { directory: join(env.workspacesDir, 'source'), name: 'Espace à sauvegarder' });
+    const board = await withIntake(app1);
+    const before = INTAKE(app1);
+    expect(JSON.parse(before)).toHaveLength(1);
+    const archive = join(env.root, 'archive.posbackup');
+    await app1.call('backup.create', { destination: archive, password: PW });
+    app1.dispose();
+    const app2 = env.makeApp({ settingsDir: join(env.root, 'reglages-poste2'), defaultUserName: 'Dominique' });
+    const target = join(env.root, 'restauration', 'espace');
+    await app2.call('backup.restore', { path: archive, directory: target, password: PW });
+    await app2.call('workspace.open', { directory: target });
+    expect(INTAKE(app2)).toBe(before);
+    expect(await intakeOf(app2, board.projectId)).toBe(board.doingId);
+    const res = await app2.call('backup.restore', { path: archive, directory: join(env.root, 'copies', 'c1'), copy: {}, password: PW });
+    await app2.call('workspace.open', { directory: res.directory });
+    expect(INTAKE(app2)).toBe(before);
+  }, 120_000);
+
+  it('un projet donné garde son réglage ; une ligne forgée (colonne d’un autre projet, identifiant hostile, colonne absente du fichier, projet étranger) refuse le fichier entier', async () => {
+    kit = await hostileKit();
+    const { a, b } = kit;
+    const board = await withIntake(a);
+    const out = join(kit.env.root, 'recus', 'accueil.posprojet');
+    await call(a, 'projectfile.build', { projectId: board.projectId, filePath: out, plain: true });
+    const good = readFileSync(out);
+    const goodTable = table(JSON.parse(good.subarray(good.indexOf(10) + 1).toString('utf8')), 'board_intake');
+    expect(goodTable.rows).toHaveLength(1);
+    const insp = await kit.inspectOk(out);
+    await call(b, 'projectfile.apply', { filePath: out, expected: { bodySha256: insp.bodySha256 } });
+    expect(await intakeOf(b, board.projectId)).toBe(board.doingId);
+    const withRow = (mutate: (t: ReturnType<typeof table>) => void) => kit!.put(forge(good, (body) => mutate(table(body, 'board_intake'))));
+    for (const bad of ['../x', '..\\x', '', 'pas-un-uuid', HOSTILE_CANARY, '__proto__']) await kit.refused(withRow((t) => setCell(t, 0, 'column_id', bad)), 'hostile');
+    await kit.refused(withRow((t) => setCell(t, 0, 'project_id', kit!.bOther.projectId)), 'hostile');
+    await kit.refused(withRow((t) => setCell(t, 0, 'column_id', '0198a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2b')), 'hostile');
+  }, 180_000);
+
+  it('un retrait rejoué d’un poste ancien de la colonne choisie : aucune ligne qui pend, le fichier fabriqué ensuite est accepté', async () => {
+    kit = await hostileKit();
+    const { a, b } = kit;
+    const board = await withIntake(a);
+    await replayAsOldPost(a, 'board.removeColumn', { projectId: board.projectId, viewKey: 'kanban', id: board.doingId, destinationId: board.columnId, cardIds: [] });
+    expect(JSON.parse(INTAKE(a))).toEqual([]);
+    const out = join(kit.env.root, 'recus', 'accueil-retire.posprojet');
+    await call(a, 'projectfile.build', { projectId: board.projectId, filePath: out, plain: true });
+    const insp = await kit.inspectOk(out);
+    await call(b, 'projectfile.apply', { filePath: out, expected: { bodySha256: insp.bodySha256 } });
+    expect(await intakeOf(b, board.projectId)).toBeNull();
+  }, 180_000);
+});
+

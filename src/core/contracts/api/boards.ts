@@ -26,6 +26,8 @@
  *   (précédent de `board.setDisplay`) : plus aucune suppression définitive. `board.archiveColumnCards` (toutes les cartes affichées
  *   d'une colonne, liste comparée à l'état réel à l'origine) et `board.moveAllCards` (rangs absolus décidés par l'écran) : une ligne de
  *   Journal par carte. Une liste dont une seule carte ou colonne est d'un autre projet est refusée **en entier**, à l'origine et au rejeu.
+ * - T4b (colonne des cartes nouvelles) : table répliquée `board_intake` (une ligne par tableau) ; `board.setIntakeColumn` reçoit la colonne
+ *   choisie, l'ancienne colonne d'accueil et la liste des cartes sans rangement (rangées dans l'ancienne : rien ne bouge à l'écran).
  */
 import { z } from 'zod';
 import { BOARD_CREATE_MAX, BOARD_LABEL_CONTROL, BOARD_LABEL_CONTROL_MESSAGE, BOARD_LABEL_MAX, BOARD_REMOVE_MAX_CARDS } from '../../domain/board';
@@ -59,6 +61,8 @@ export interface BoardArchiveState {
   cards: BoardArchivedCardRecord[];
   /** Colonnes archivées du tableau annoncé (sans `viewKey` : de tous les tableaux du projet). */
   columns: BoardArchivedColumnRecord[];
+  /** Colonne choisie pour recevoir les cartes nouvelles (T4b, tableau annoncé) ; `null` : aucun réglage (la première colonne non archivée). Sans `viewKey` : toujours `null`. */
+  intakeColumnId: string | null;
 }
 
 /** Cartes cochées « Terminé » d'un projet (D3) : un repère du tableau, rangé dans `board_done`, que rien du projet ne lit. */
@@ -191,6 +195,18 @@ export const boardParams = {
     columnId: cardId,
     itemIds: z.array(cardId).min(1, 'Aucune carte à archiver.').max(ARCHIVE_MAX_CARDS, `On n’archive pas plus de ${ARCHIVE_MAX_CARDS} cartes à la fois : procédez en deux fois.`),
   }),
+  /**
+   * T4b : choisir la colonne qui reçoit les cartes nouvelles. `previousId` est la colonne qui les recevait (valeur absolue) et `cardIds`
+   * les cartes alors **sans rangement**, rangées par la même opération dans `previousId` : aucune carte ne change de place à l'écran ;
+   * la liste est comparée à l'état réel à l'origine et plafonnée à 500.
+   */
+  'board.setIntakeColumn': z.strictObject({
+    projectId: idSchema,
+    viewKey,
+    columnId: cardId,
+    previousId: cardId.nullable(),
+    cardIds: z.array(cardId).max(ARCHIVE_MAX_CARDS, `Plus de ${ARCHIVE_MAX_CARDS} cartes n’ont pas de colonne : rangez-en d’abord une partie dans une colonne, puis recommencez.`),
+  }),
   /** T4b : déplacer toutes les cartes affichées d'une colonne vers une autre, chacune à sa place absolue ; `cards` est comparée à l'état réel à l'origine. */
   'board.moveAllCards': z.strictObject({
     projectId: idSchema,
@@ -220,6 +236,7 @@ export interface BoardResults {
   'board.restoreColumn': BoardArchiveState;
   'board.archiveColumnCards': BoardArchiveState;
   'board.moveAllCards': BoardArchiveState;
+  'board.setIntakeColumn': BoardArchiveState;
 }
 
 export type BoardApi = ModuleApi<typeof boardParams, BoardResults>;

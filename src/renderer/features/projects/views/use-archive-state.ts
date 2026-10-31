@@ -21,8 +21,12 @@ export interface ArchiveAccess {
   canWrite: boolean;
   /** T4b : archiver et restaurer une colonne (groupe « Projets ») : projet actif, hors copie, droits acquis. */
   canColumns: boolean;
-  /** T4b : archiver ou déplacer toutes les cartes d'une colonne : droits acquis sur les cartes. */
-  canBulk: boolean;
+  /** T4b : archiver toutes les cartes d'une colonne (et annuler : restaurer) : droits acquis. */
+  canArchiveAll: boolean;
+  /** T4b : déplacer toutes les cartes d'une colonne : droit acquis. */
+  canMoveAll: boolean;
+  /** T4b : choisir la colonne qui reçoit les cartes nouvelles (réglage du tableau, groupe « Projets ») : droit acquis. */
+  canIntake: boolean;
 }
 
 /** Lecture seule (copie partielle, projet clôturé, archivé ou supprimé) : l'archive se lit, jamais d'écriture. */
@@ -35,6 +39,7 @@ export function archiveAccess(a: {
   restoreColumn?: Permission;
   bulk?: Permission;
   move?: Permission;
+  intake?: Permission;
 }): ArchiveAccess {
   const limited = a.read !== 'yes';
   const open = !a.readOnly && !limited;
@@ -42,7 +47,9 @@ export function archiveAccess(a: {
     limited,
     canWrite: open && a.archive === 'yes' && a.restore === 'yes',
     canColumns: open && a.archiveColumn === 'yes' && a.restoreColumn === 'yes',
-    canBulk: open && a.bulk === 'yes' && a.move === 'yes' && a.archive === 'yes',
+    canArchiveAll: open && a.bulk === 'yes' && a.restore === 'yes',
+    canMoveAll: open && a.move === 'yes',
+    canIntake: open && a.intake === 'yes',
   };
 }
 
@@ -50,6 +57,8 @@ export interface ArchiveUiState extends ArchiveAccess {
   cards: BoardArchivedCardRecord[];
   /** T4b : colonnes archivées du tableau (avec les cartes qui y sont rangées). */
   columns: BoardArchivedColumnRecord[];
+  /** T4b : colonne choisie pour recevoir les cartes nouvelles ; `null` : aucun réglage (la première colonne non archivée). */
+  intakeId: string | null;
   /** Identifiants des colonnes archivées (vide quand la lecture est limitée). */
   archivedColumns: ReadonlySet<string>;
   /** Identifiants des cartes archivées une à une (vide quand la lecture est limitée). */
@@ -65,13 +74,14 @@ export interface ArchiveUiState extends ArchiveAccess {
   restoreColumn: (id: string) => Promise<void>;
   archiveColumnCards: (columnId: string, itemIds: string[]) => Promise<void>;
   moveAllCards: (fromId: string, toId: string, cards: { itemId: string; rank: string }[]) => Promise<void>;
+  setIntake: (columnId: string, previousId: string | null, cardIds: string[]) => Promise<void>;
   reload: () => void;
 }
 
 const NO_CARDS: BoardArchivedCardRecord[] = [];
 const NO_COLUMNS: BoardArchivedColumnRecord[] = [];
 const NO_HIDDEN: ReadonlySet<string> = new Set();
-const NO_RIGHTS = { archive: 'no' as Permission, restore: 'no' as Permission, archiveColumn: 'no' as Permission, restoreColumn: 'no' as Permission, bulk: 'no' as Permission, move: 'no' as Permission };
+const NO_RIGHTS = { archive: 'no' as Permission, restore: 'no' as Permission, archiveColumn: 'no' as Permission, restoreColumn: 'no' as Permission, bulk: 'no' as Permission, move: 'no' as Permission, intake: 'no' as Permission };
 
 export function useArchiveState(a: { projectId: string; viewKey?: string | undefined; readOnly: boolean; copy: boolean; skip?: boolean }): ArchiveUiState {
   const { projectId, viewKey, copy } = a;
@@ -85,10 +95,10 @@ export function useArchiveState(a: { projectId: string; viewKey?: string | undef
       const rights = a.readOnly
         ? NO_RIGHTS
         : await (async () => {
-            const [archive, restore, archiveColumn, restoreColumn, bulk, move] = await Promise.all(
-              ['board.archiveCards', 'board.restoreCards', 'board.archiveColumn', 'board.restoreColumn', 'board.archiveColumnCards', 'board.moveAllCards'].map((m) => permissionFor(m, projectId)),
+            const [archive, restore, archiveColumn, restoreColumn, bulk, move, intake] = await Promise.all(
+              ['board.archiveCards', 'board.restoreCards', 'board.archiveColumn', 'board.restoreColumn', 'board.archiveColumnCards', 'board.moveAllCards', 'board.setIntakeColumn'].map((m) => permissionFor(m, projectId)),
             );
-            return { archive: archive!, restore: restore!, archiveColumn: archiveColumn!, restoreColumn: restoreColumn!, bulk: bulk!, move: move! };
+            return { archive: archive!, restore: restore!, archiveColumn: archiveColumn!, restoreColumn: restoreColumn!, bulk: bulk!, move: move!, intake: intake! };
           })();
       return { read, ...rights, state: await call('board.getArchive', { projectId, ...(viewKey ? { viewKey } : {}) }) };
     },
@@ -109,6 +119,7 @@ export function useArchiveState(a: { projectId: string; viewKey?: string | undef
         restoreColumn: q.data?.restoreColumn ?? 'no',
         bulk: q.data?.bulk ?? 'no',
         move: q.data?.move ?? 'no',
+        intake: q.data?.intake ?? 'no',
       }),
     [a.readOnly, skip, q.data],
   );
@@ -163,5 +174,13 @@ export function useArchiveState(a: { projectId: string; viewKey?: string | undef
     [projectId, viewKey],
   );
 
-  return { ...access, cards, columns, archivedCards, archivedColumns, hidden, ready: skip || q.data !== undefined || q.error !== null, failed: q.error !== null && q.data === undefined, archive, restore, archiveColumn, restoreColumn, archiveColumnCards, moveAllCards, reload: q.reload };
+  const setIntake = useCallback(
+    async (columnId: string, previousId: string | null, cardIds: string[]) => {
+      if (!viewKey) throw new Error('Choisir la colonne des cartes nouvelles se fait depuis un tableau.');
+      setFresh(await call('board.setIntakeColumn', { projectId, viewKey, columnId, previousId, cardIds }));
+    },
+    [projectId, viewKey],
+  );
+
+  return { ...access, intakeId: shown?.intakeColumnId ?? null, cards, columns, archivedCards, archivedColumns, hidden, ready: skip || q.data !== undefined || q.error !== null, failed: q.error !== null && q.data === undefined, archive, restore, archiveColumn, restoreColumn, archiveColumnCards, moveAllCards, setIntake, reload: q.reload };
 }

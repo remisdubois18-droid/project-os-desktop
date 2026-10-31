@@ -5,6 +5,7 @@
  */
 import { compareFreeColumns, type FreeColumn } from './board';
 import { UUID_PATTERN } from './ids';
+import { rankBetween } from './rank';
 
 /** Nombre maximal de cartes d'une même opération d'archive (même plafond que `board.removeColumn`). */
 export const ARCHIVE_MAX_CARDS = 500;
@@ -121,3 +122,32 @@ export function validateMoveAll(columns: readonly FreeColumn[], archived: Readon
 export const columnArchivedSummary = (label: string): string => `Colonne « ${label} » archivée`;
 export const columnRestoredSummary = (label: string): string => `Colonne « ${label} » restaurée`;
 export const cardMovedSummary = (ref: string, label: string): string => `${ref} déplacée dans « ${label} »`;
+
+/**
+ * Places absolues de `count` cartes déplacées à la **fin** d'une colonne, dans l'ordre d'avant : chacune prolonge la précédente
+ * (`rankBetween(précédente, aucune)`), la première prolonge le dernier rang de la colonne d'arrivée (`lastRank`, `null` : colonne
+ * sans carte à rang). Lève la phrase de dépassement de `rank.ts` si une clé deviendrait trop longue : rien n'est envoyé.
+ * Les cartes sans rang de la colonne d'arrivée (lignes anciennes) restent à la suite des cartes à rang.
+ */
+export function ranksToAppend(lastRank: string | null, count: number): string[] {
+  const out: string[] = [];
+  let previous = lastRank;
+  for (let i = 0; i < count; i++) {
+    previous = rankBetween(previous, null);
+    out.push(previous);
+  }
+  return out;
+}
+
+export const INTAKE_ARCHIVED_MESSAGE = 'Cette colonne est archivée : choisissez une colonne visible pour recevoir les cartes nouvelles.';
+export const INTAKE_TOO_MANY_MESSAGE = `Plus de ${ARCHIVE_MAX_CARDS} cartes n’ont pas de colonne : rangez-en d’abord une partie dans une colonne, puis recommencez.`;
+export const INTAKE_ALREADY_MESSAGE = 'Cette colonne reçoit déjà les cartes nouvelles.';
+export const INTAKE_HELP = 'Les cartes créées en dehors du tableau (fiche, import, réunion) arrivent dans cette colonne.';
+export const intakeSetSummary = (label: string): string => `Les cartes nouvelles arrivent maintenant dans « ${label} »`;
+
+/** Raison d'un refus de choisir `id` comme colonne des cartes nouvelles, ou `null`. Colonne du tableau, non archivée. */
+export function validateSetIntake(columns: readonly FreeColumn[], archived: ReadonlySet<string>, id: string): string | null {
+  if (!columns.some((c) => c.id === id)) return COLUMN_UNKNOWN_MESSAGE;
+  if (archived.has(id)) return INTAKE_ARCHIVED_MESSAGE;
+  return null;
+}

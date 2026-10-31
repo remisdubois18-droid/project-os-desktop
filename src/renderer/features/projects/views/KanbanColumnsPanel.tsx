@@ -12,7 +12,7 @@ import { COLUMN_INTAKE_MESSAGE, COLUMN_LAST_MESSAGE, intakeColumnId } from '../.
 import { call, toApiError } from '../../../api/client';
 import { useToast } from '../../../components/toast';
 import { Button, FormField, Modal } from '../../../components/ui';
-import { archiveColumnName, columnArchivedAnnouncement } from './kanban-archive-messages';
+import { INTAKE_BADGE, archiveColumnName, columnArchivedAnnouncement } from './kanban-archive-messages';
 import { plural } from '../../../components/text';
 import {
   COLUMN_ARCHIVE_HELP,
@@ -52,7 +52,7 @@ export function KanbanColumnsPanel(props: KanbanColumnsPanelProps) {
 function ColumnsPanel({ projectId, columns, placements = [], items, intakeId = null, onArchive, onClose }: KanbanColumnsPanelProps & { columns: readonly FreeColumn[] }) {
   const toast = useToast();
   const sorted = [...columns].sort(compareFreeColumns);
-  const shown = freeBoardColumns(sorted, items.map((i) => ({ id: i.id, typeKey: '' })), placements).columns;
+  const shown = freeBoardColumns(sorted, items.map((i) => ({ id: i.id, typeKey: '' })), placements, undefined, intakeId).columns;
   const [renaming, setRenaming] = useState<{ id: string; text: string } | null>(null);
   // Message d'un nom refusé, lié au champ (aria-describedby) : le focus reste dans le champ.
   const [renameError, setRenameError] = useState('');
@@ -162,7 +162,11 @@ function ColumnsPanel({ projectId, columns, placements = [], items, intakeId = n
           <li key={c.id} className="kanban-columns-row" data-col-row={c.id}>
             <div className="kanban-columns-name">
               <strong>{c.label}</strong>
-              <span className="small muted"> · {plural(cardsOf(c.id), 'carte', 'cartes')}</span>
+              <span className="small muted">
+                {' '}
+                · {plural(cardsOf(c.id), 'carte', 'cartes')}
+                {c.id === intake ? ` · ${INTAKE_BADGE}` : ''}
+              </span>
             </div>
             {renaming?.id === c.id ? (
               <form
