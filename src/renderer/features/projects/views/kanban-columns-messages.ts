@@ -11,9 +11,9 @@ export const WHY_BUTTON = 'Pourquoi ?';
 export const MODE_LINE = 'Vos colonnes : à votre idée.';
 /** Cartes à étapes : le tableau range, il ne fait jamais avancer le projet (D-66) ; l'étape se change dans la fiche. */
 export const MODE_STEPS_WHY =
-  'Vous créez, nommez, déplacez et retirez les colonnes comme vous voulez. Le tableau est un outil de rangement : déplacer une carte ne change ni son étape, ni l’avancement du projet, ni le tableau de bord, ni les rappels. Pour changer l’étape d’une carte, ouvrez-la et utilisez le volet « Statut ».';
+  'Vous créez, nommez, déplacez et archivez les colonnes comme vous voulez. Le tableau est un outil de rangement : déplacer une carte ne change ni son étape, ni l’avancement du projet, ni le tableau de bord, ni les rappels. Pour changer l’étape d’une carte, ouvrez-la et utilisez le volet « Statut ».';
 export const modeFreeWhy = (methodName: string): string =>
-  `Votre méthode (« ${methodName} ») ne fixe pas d’étapes pour ces cartes : vous créez, nommez, déplacez et retirez les colonnes comme vous voulez. Placer une carte dans une colonne ne change aucune étape de la méthode, et ne la marque ni « terminée » ni « en retard » dans le tableau de bord et les rappels.`;
+  `Votre méthode (« ${methodName} ») ne fixe pas d’étapes pour ces cartes : vous créez, nommez, déplacez et archivez les colonnes comme vous voulez. Placer une carte dans une colonne ne change aucune étape de la méthode, et ne la marque ni « terminée » ni « en retard » dans le tableau de bord et les rappels.`;
 export const MODE_MIXED = 'Ce tableau mélange des cartes avec et sans étapes : il ne peut pas s’afficher. Corrigez la méthode (menu Méthodes).';
 
 /** Lecture limitée ou copie partielle : le compte ne lit pas l'organisation du projet, il voit un repli en lecture seule. */
@@ -30,7 +30,7 @@ export const COLUMN_RENAME_SAVE = 'Enregistrer';
 export const COLUMN_RENAME_CANCEL = 'Annuler';
 export const COLUMN_UP = 'Monter';
 export const COLUMN_DOWN = 'Descendre';
-export const COLUMN_REMOVE = 'Retirer';
+export const COLUMN_REMOVE = 'Archiver la colonne';
 
 /** Étape d'une carte, en texte sur la carte (jamais un bouton). */
 export const stepNote = (stepLabel: string): string => `Étape « ${stepLabel} »`;
@@ -49,15 +49,11 @@ export const ADD_COLUMN_SUBMIT = 'Ajouter';
 export const ADD_COLUMN_CANCEL = 'Annuler';
 export { PROVISIONAL_COLUMN_LABEL };
 
-export const removeAsk = (label: string, cards: number): string => (cards === 0 ? `La colonne « ${label} » est vide : la retirer ?` : `La colonne « ${label} » contient ${plural(cards, 'carte', 'cartes')}. Où les mettre ?`);
-export const REMOVE_DESTINATION = 'Mettre les cartes dans';
-/** Le retrait supprime la colonne pour de bon : rien ne la restaure (« Archiver » viendra avec les menus de colonne). */
-export const REMOVE_FINAL = 'Le retrait est définitif : le nom de la colonne et sa limite de cartes sont perdus.';
-export const REMOVE_CONFIRM = 'Retirer la colonne';
-export const REMOVE_CANCEL = 'Annuler';
-export const FIRST_COLUMN_CANNOT_REMOVE = 'La première colonne reçoit les cartes nouvelles : placez d’abord une autre colonne en première position.';
-export const removeStale = (label: string): string => `La colonne « ${label} » a changé depuis que vous l’avez affichée : rouvrez la fenêtre et recommencez.`;
-export const removeTooMany = (label: string): string => `La colonne « ${label} » contient plus de 500 cartes : déplacez-en d’abord une partie.`;
+/** Archiver une colonne la range avec ses cartes (D-87 : « Retirer » n'existe plus, plus aucune suppression définitive). */
+export const COLUMN_ARCHIVE_HELP = 'Archiver cette colonne la range avec ses cartes ; vous pourrez la restaurer.';
+export const COLUMN_ARCHIVE_WHERE = 'Une colonne archivée se retrouve dans « Éléments archivés » du menu du tableau.';
+/** Raisons dites quand « Archiver la colonne » est inactif (phrases du noyau, une seule source). */
+export { COLUMN_INTAKE_MESSAGE as ARCHIVE_COLUMN_INTAKE, COLUMN_LAST_MESSAGE as ARCHIVE_COLUMN_LAST } from '../../../../core/domain/board-archive';
 
 /** Le calcul du rang d'une colonne a échoué : l'ordre ne change pas. */
 export const ORDER_IMPOSSIBLE = COLUMN_RANK_OVERFLOW_MESSAGE;

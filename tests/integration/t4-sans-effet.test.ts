@@ -148,7 +148,7 @@ const READERS = [
   'src/renderer/features/projects/views/use-shared-filter.ts',
   'src/renderer/features/reminders/data.ts',
 ];
-const PATTERN = /board\.getArchive|board\.archiveCards|board\.restoreCards|board_archived_cards|board_archived_columns|board_intake/;
+const PATTERN = /board\.getArchive|board\.archiveCards|board\.restoreCards|board\.archiveColumn|board\.restoreColumn|board\.archiveColumnCards|board\.moveAllCards|board\.setIntakeColumn|board_archived_cards|board_archived_columns|board_intake/;
 
 function walk(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
@@ -179,7 +179,7 @@ describe('aucun code du projet ne lit l’archive hors des lecteurs déclarés (
   it('le noyau du projet (cockpit, rappels, portefeuille, comptes de projets, charge, dépendances, éléments) ne cite jamais l’archive', () => {
     const root = process.cwd();
     for (const f of ['src/core/domain/cockpit.ts', 'src/core/domain/dashboard.ts', 'src/core/reminders/compute.ts', 'src/core/reminders/board-cards.ts', 'src/core/portfolio/indicators.ts', 'src/core/portfolio/dependencies.ts', 'src/backend/modules/portfolio/service.ts', 'src/backend/modules/core/projects.ts', 'src/core/finance/workload.ts', 'src/backend/modules/core/items.ts', 'src/core/domain/board-done.ts']) {
-      expect(readFileSync(join(root, f), 'utf8'), f).not.toMatch(/archivedCards|board_archived|getArchive|hiddenCardIds|withoutArchived|board-archive/);
+      expect(readFileSync(join(root, f), 'utf8'), f).not.toMatch(/archivedCards|archivedColumns|board_archived|board_intake|getArchive|hiddenCardIds|hiddenIds|withoutArchived|visibleColumns|intakeColumnId|board-archive/);
     }
   });
   it('les lecteurs de la marque « Terminé » de D3 restent inchangés : l’essai de D3 n’est pas modifié par T4 (aucun fichier de D3 ne cite l’archive)', () => {
@@ -187,5 +187,58 @@ describe('aucun code du projet ne lit l’archive hors des lecteurs déclarés (
     for (const f of ['src/renderer/features/projects/views/use-done-state.ts', 'src/renderer/features/projects/views/KanbanDoneBox.tsx', 'src/renderer/features/projects/views/kanban-done-messages.ts']) {
       expect(readFileSync(join(root, f), 'utf8'), f).not.toMatch(/archive/i);
     }
+  });
+});
+
+/* ------------------------------------------------------------------------------------------------ T4b : colonnes */
+
+describe('T4b : archiver une colonne, archiver ou déplacer toutes ses cartes ne change aucun nombre du projet (D-66, D-69)', () => {
+  async function withColumns() {
+    const x = await world();
+    const cols = (await x.app.call('board.createColumns', { projectId: x.libre.id, viewKey: VIEW, columns: [{ label: 'À faire', rank: '00000001V' }, { label: 'En cours', rank: '00000002V' }, { label: 'Fait', rank: '00000003V' }] })).columns;
+    await x.app.call('board.placeCard', { itemId: x.late.id, viewKey: VIEW, columnId: cols[1]!.id });
+    await x.app.call('board.placeCard', { itemId: x.later.id, viewKey: VIEW, columnId: cols[1]!.id });
+    return { ...x, cols: cols as { id: string }[] };
+  }
+  it('relevé avant et après archiver puis restaurer une colonne (avec ses cartes, dont une en retard et une cochée « Terminé ») : identique à l’octet près', async () => {
+    const { app, libre, fixe, cols } = await withColumns();
+    const ids = [libre.id, fixe.id];
+    const before = await survey(app, ids);
+    await app.call('board.archiveColumn', { projectId: libre.id, viewKey: VIEW, id: cols[1]!.id });
+    expect(await survey(app, ids)).toBe(before);
+    await app.call('board.restoreColumn', { projectId: libre.id, viewKey: VIEW, id: cols[1]!.id });
+    expect(await survey(app, ids)).toBe(before);
+  });
+  it('relevé identique après « tout archiver » et après « tout déplacer » : aucune carte ne change d’étape, de rev ni de date', async () => {
+    const { app, libre, fixe, late, later, cols } = await withColumns();
+    const ids = [libre.id, fixe.id];
+    const before = await survey(app, ids);
+    await app.call('board.moveAllCards', { projectId: libre.id, viewKey: VIEW, fromId: cols[1]!.id, toId: cols[2]!.id, cards: [{ itemId: late.id, rank: 'V' }, { itemId: later.id, rank: 'W' }] });
+    // Le rang d'une carte est écrit (c'est le tableau) : seuls ces champs de la carte peuvent changer, jamais l'étape ni la révision.
+    const items = await app.call('items.list', { projectId: libre.id });
+    const after = JSON.parse(await survey(app, ids)) as Record<string, unknown>;
+    const was = JSON.parse(before) as Record<string, unknown>;
+    for (const key of Object.keys(was)) {
+      if (key.startsWith('items:') || key.startsWith('project:')) continue;
+      expect(JSON.stringify(after[key]), key).toBe(JSON.stringify(was[key]));
+    }
+    const stripRank = (rows: unknown) => (rows as { rank?: string }[]).map(({ rank: _rank, ...r }) => r);
+    expect(stripRank(after[`items:${libre.id}`])).toEqual(stripRank(was[`items:${libre.id}`]));
+    expect(items.find((i) => i.id === late.id)).toMatchObject({ state: null, rev: expect.any(Number) });
+    await app.call('board.archiveColumnCards', { projectId: libre.id, viewKey: VIEW, columnId: cols[2]!.id, itemIds: [late.id, later.id] });
+    const afterArchive = JSON.parse(await survey(app, ids)) as Record<string, unknown>;
+    for (const key of Object.keys(was)) {
+      if (key.startsWith('items:') || key.startsWith('project:')) continue;
+      expect(JSON.stringify(afterArchive[key]), key).toBe(JSON.stringify(was[key]));
+    }
+    expect(stripRank(afterArchive[`items:${libre.id}`])).toEqual(stripRank(was[`items:${libre.id}`]));
+  });
+  it('une carte cochée « Terminé » puis rangée dans une colonne archivée garde sa marque', async () => {
+    const { app, libre, later, cols } = await withColumns();
+    const marks = async () => (await app.call('board.getDone', { projectId: libre.id })).done;
+    const before = await marks();
+    await app.call('board.archiveColumn', { projectId: libre.id, viewKey: VIEW, id: cols[1]!.id });
+    expect(await marks()).toEqual(before);
+    expect(before.map((d) => d.itemId)).toEqual([later.id]);
   });
 });

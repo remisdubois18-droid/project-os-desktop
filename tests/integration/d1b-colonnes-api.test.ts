@@ -12,6 +12,7 @@ import { PosError } from '../../src/core/contracts/errors';
 import type { Item, Project } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { rankBetween, rankFromIndex } from '../../src/core/domain/rank';
+import { replayAsOldPost } from './t4-poste-ancien';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;
@@ -211,25 +212,25 @@ describe('modifier, ranger, retirer (c)', () => {
     await rejected(app.call('board.updateColumn', { projectId: libre.id, id: 'inconnue', label: 'X' }), 'NOT_FOUND');
   });
 
-  it('removeColumn : colonne vide retirée ; la première colonne est refusée', async () => {
+  it('removeColumn : refusé à l’origine (D-87, « Archiver la colonne » le remplace), rien d’écrit ; rejoué d’un poste ancien, la colonne vide est retirée', async () => {
     const { app, libre } = await setup();
     const [a, , c] = await threeColumns(app, libre.id);
-    const e = await rejected(app.call('board.removeColumn', { projectId: libre.id, viewKey: VIEW, id: a!.id, cardIds: [] }), 'VALIDATION');
-    expect(e.message).toBe('La première colonne reçoit les cartes nouvelles : placez d’abord une autre colonne en première position.');
-    const s = await app.call('board.removeColumn', { projectId: libre.id, viewKey: VIEW, id: c!.id, cardIds: [] });
+    const before = JSON.stringify(await get(app, libre.id));
+    const gone = 'Retirer une colonne n’existe plus : archivez-la depuis le menu de la colonne, vous pourrez la restaurer.';
+    expect((await rejected(app.call('board.removeColumn', { projectId: libre.id, viewKey: VIEW, id: c!.id, cardIds: [] }), 'VALIDATION')).message).toBe(gone);
+    expect((await rejected(app.call('board.removeColumn', { projectId: libre.id, viewKey: VIEW, id: a!.id, cardIds: [] }), 'VALIDATION')).message).toBe(gone);
+    expect(JSON.stringify(await get(app, libre.id))).toBe(before);
+    const s = await replayAsOldPost(app, 'board.removeColumn', { projectId: libre.id, viewKey: VIEW, id: c!.id, cardIds: [] });
     expect(s.columns.map((x) => x.label)).toEqual(['À faire', 'En cours']);
   });
 
-  it('removeColumn : non vide sans destination refusée (le message dit combien), avec destination les cartes — supprimées comprises — y vont', async () => {
+  it('removeColumn rejoué d’un poste ancien : avec destination les cartes — supprimées comprises — y vont', async () => {
     const { app, libre, l1, l2, l3 } = await setup();
     const [, b, c] = await threeColumns(app, libre.id);
     for (const card of [l1, l2, l3]) await app.call('board.placeCard', { itemId: card.id, viewKey: VIEW, columnId: c!.id });
     const gone = await app.call('items.get', { id: l3.id });
     await app.call('items.delete', { id: l3.id, rev: gone.rev });
-    const e = await rejected(app.call('board.removeColumn', { projectId: libre.id, viewKey: VIEW, id: c!.id, cardIds: [l1.id, l2.id, l3.id] }), 'VALIDATION');
-    expect(e.message).toBe('La colonne « Fait » contient 3 cartes. Où les mettre ?');
-    expect((await get(app, libre.id)).columns).toHaveLength(3);
-    const s = await app.call('board.removeColumn', { projectId: libre.id, viewKey: VIEW, id: c!.id, destinationId: b!.id, cardIds: [l1.id, l2.id, l3.id] });
+    const s = await replayAsOldPost(app, 'board.removeColumn', { projectId: libre.id, viewKey: VIEW, id: c!.id, destinationId: b!.id, cardIds: [l1.id, l2.id, l3.id] });
     expect(s.columns.map((x) => x.label)).toEqual(['À faire', 'En cours']);
     expect(s.placements.map((p) => [p.itemId, p.columnId]).sort()).toEqual([l1, l2, l3].map((x) => [x.id, b!.id]).sort());
     // la carte supprimée puis restaurée ne pointe pas dans le vide
@@ -238,22 +239,16 @@ describe('modifier, ranger, retirer (c)', () => {
     expect((await get(app, libre.id)).placements.find((p) => p.itemId === l3.id)!.columnId).toBe(b!.id);
   });
 
-  it('removeColumn : liste de cartes différente de l’ensemble (en trop, oubliée) ou destination invalide : refusée, rien d’écrit', async () => {
-    const { app, libre, l1, l2, l3 } = await setup();
-    const [a, b, c] = await threeColumns(app, libre.id);
+  it('removeColumn rejoué : la liste reçue est appliquée telle quelle, une destination invalide ne range rien (aucune ligne orpheline) ; plus de 500 cartes refusé par le contrat', async () => {
+    const { app, libre, l1, l2 } = await setup();
+    const [a, , c] = await threeColumns(app, libre.id);
     await app.call('board.placeCard', { itemId: l1.id, viewKey: VIEW, columnId: c!.id });
     await app.call('board.placeCard', { itemId: l2.id, viewKey: VIEW, columnId: c!.id });
-    const before = JSON.stringify(await get(app, libre.id));
-    const eventsBefore = (await eventsOf(app, libre.id)).length;
-    const stale = 'La colonne « Fait » a changé depuis que vous l’avez affichée : rouvrez la fenêtre et recommencez.';
-    expect((await rejected(app.call('board.removeColumn', { projectId: libre.id, viewKey: VIEW, id: c!.id, destinationId: b!.id, cardIds: [l1.id] }), 'VALIDATION')).message).toBe(stale);
-    expect((await rejected(app.call('board.removeColumn', { projectId: libre.id, viewKey: VIEW, id: c!.id, destinationId: b!.id, cardIds: [l1.id, l2.id, l3.id] }), 'VALIDATION')).message).toBe(stale);
-    await rejected(app.call('board.removeColumn', { projectId: libre.id, viewKey: VIEW, id: c!.id, destinationId: c!.id, cardIds: [l1.id, l2.id] }), 'VALIDATION');
-    await rejected(app.call('board.removeColumn', { projectId: libre.id, viewKey: VIEW, id: c!.id, destinationId: 'inconnue', cardIds: [l1.id, l2.id] }), 'VALIDATION');
-    // plus de 500 cartes : refusé par le contrat, jamais coupé
     await rejected(app.call('board.removeColumn', { projectId: libre.id, viewKey: VIEW, id: c!.id, destinationId: a!.id, cardIds: Array.from({ length: 501 }, (_, i) => `c${i}`) }), 'VALIDATION');
-    expect(JSON.stringify(await get(app, libre.id))).toBe(before);
-    expect((await eventsOf(app, libre.id)).length).toBe(eventsBefore);
+    const s = await replayAsOldPost(app, 'board.removeColumn', { projectId: libre.id, viewKey: VIEW, id: c!.id, destinationId: 'inconnue', cardIds: [l1.id] });
+    expect(s.columns.map((x) => x.label)).toEqual(['À faire', 'En cours']);
+    const rows = app.requireSession().db.all<{ column_id: string }>('SELECT column_id FROM board_placements');
+    expect(rows.every((r) => s.columns.some((col) => col.id === r.column_id))).toBe(true);
   });
 
   it('destination d’un autre projet ou d’un autre tableau refusée ; colonne d’un autre projet sous un projectId forgé : introuvable, rien d’écrit', async () => {
@@ -263,9 +258,11 @@ describe('modifier, ranger, retirer (c)', () => {
     const [, , c] = await threeColumns(app, libre.id);
     const otherCols = await threeColumns(app, autre.id);
     await app.call('board.placeCard', { itemId: l1.id, viewKey: VIEW, columnId: c!.id });
+    // Rejoué d'un poste ancien : la destination d'un autre projet ne range rien ; projectId forgé (l'identifiant de colonne est celui du
+    // projet « libre », le projectId annoncé est « autre ») : aucune colonne retirée, aucune carte déplacée.
+    await replayAsOldPost(app, 'board.removeColumn', { projectId: autre.id, viewKey: VIEW, id: c!.id, destinationId: otherCols[1]!.id, cardIds: [l1.id] });
+    expect((await get(app, libre.id)).columns).toHaveLength(3);
     await rejected(app.call('board.removeColumn', { projectId: libre.id, viewKey: VIEW, id: c!.id, destinationId: otherCols[1]!.id, cardIds: [l1.id] }), 'VALIDATION');
-    // projectId forgé : l'identifiant de colonne est celui du projet « libre », le projectId annoncé est « autre »
-    await rejected(app.call('board.removeColumn', { projectId: autre.id, viewKey: VIEW, id: c!.id, destinationId: otherCols[1]!.id, cardIds: [l1.id] }), 'NOT_FOUND');
     await rejected(app.call('board.updateColumn', { projectId: autre.id, id: c!.id, label: 'Forgé' }), 'NOT_FOUND');
     const s = await get(app, libre.id);
     expect(s.columns.map((x) => x.label)).toEqual(['À faire', 'En cours', 'Fait']);
@@ -334,7 +331,7 @@ describe('placer une carte (d)', () => {
     const { app, libre, l1, l2 } = await setup();
     const [a, , c] = await threeColumns(app, libre.id);
     await app.call('board.placeCard', { itemId: l1.id, viewKey: VIEW, columnId: c!.id });
-    await app.call('board.removeColumn', { projectId: libre.id, viewKey: VIEW, id: c!.id, destinationId: a!.id, cardIds: [l1.id] });
+    await replayAsOldPost(app, 'board.removeColumn', { projectId: libre.id, viewKey: VIEW, id: c!.id, destinationId: a!.id, cardIds: [l1.id] });
     const s = await get(app, libre.id);
     const rows = app.requireSession().db.all<{ column_id: string }>('SELECT column_id FROM board_placements');
     expect(rows.every((r) => s.columns.some((col) => col.id === r.column_id))).toBe(true);
@@ -591,7 +588,7 @@ describe('Journal (h)', () => {
     await app.call('board.updateColumn', { projectId: libre.id, id: b!.id, label: 'Je m’en occupe' });
     await app.call('board.updateColumn', { projectId: libre.id, id: b!.id, rank: rankBetween(null, a!.rank) });
     await app.call('board.placeCard', { itemId: l1.id, viewKey: VIEW, columnId: c!.id });
-    await app.call('board.removeColumn', { projectId: libre.id, viewKey: VIEW, id: c!.id, destinationId: a!.id, cardIds: [l1.id] });
+    await replayAsOldPost(app, 'board.removeColumn', { projectId: libre.id, viewKey: VIEW, id: c!.id, destinationId: a!.id, cardIds: [l1.id] });
 
     const libreEvents = await eventsOf(app, libre.id);
     const summaries = libreEvents.map((e) => (e.data as { summary: string }).summary);

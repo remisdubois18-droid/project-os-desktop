@@ -23,6 +23,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { UUID_PATTERN } from '../../src/core/domain/ids';
 import { rankBetween } from '../../src/core/domain/rank';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { replayAsOldPost } from './t4-poste-ancien';
 
 const BOOT = 'jeton-d-amorcage-du-point-0123456789-abcdef';
 const VIEW = 'kanban';
@@ -207,7 +208,7 @@ describe('D1B : colonnes du tableau sur deux postes et un point (UC-42)', () => 
       await w.a.call('board.placeCard', { itemId: cards[0]!.id, viewKey: VIEW, columnId: done!.id });
       await settle(w);
       // Hors synchronisation : A retire « Fait » (sa carte va dans « En cours »), N y place une autre carte.
-      await w.a.call('board.removeColumn', { projectId: project.id, viewKey: VIEW, id: done!.id, destinationId: doing!.id, cardIds: [cards[0]!.id] });
+      await replayAsOldPost(w.a, 'board.removeColumn', { projectId: project.id, viewKey: VIEW, id: done!.id, destinationId: doing!.id, cardIds: [cards[0]!.id] });
       await w.n.call('board.placeCard', { itemId: cards[1]!.id, viewKey: VIEW, columnId: done!.id });
       await settle(w);
       await noConflict(w);
@@ -231,7 +232,7 @@ describe('D1B : colonnes du tableau sur deux postes et un point (UC-42)', () => 
       const [, doing, done] = columns;
       await settle(w);
       const before = ITEM_RANKS(w.a).find((i) => i.id === cards[1]!.id)!.rank;
-      await w.a.call('board.removeColumn', { projectId: project.id, viewKey: VIEW, id: done!.id, destinationId: doing!.id, cardIds: [] });
+      await replayAsOldPost(w.a, 'board.removeColumn', { projectId: project.id, viewKey: VIEW, id: done!.id, destinationId: doing!.id, cardIds: [] });
       await w.n.call('board.placeCard', { itemId: cards[1]!.id, viewKey: VIEW, columnId: done!.id, rank: 'M' });
       await settle(w);
       await noConflict(w);
@@ -257,7 +258,7 @@ describe('D1B : colonnes du tableau sur deux postes et un point (UC-42)', () => 
       const [todo, doing] = columns;
       await w.a.call('board.placeCard', { itemId: cards[0]!.id, viewKey: VIEW, columnId: doing!.id });
       await settle(w);
-      await w.a.call('board.removeColumn', { projectId: project.id, viewKey: VIEW, id: doing!.id, destinationId: todo!.id, cardIds: [cards[0]!.id] });
+      await replayAsOldPost(w.a, 'board.removeColumn', { projectId: project.id, viewKey: VIEW, id: doing!.id, destinationId: todo!.id, cardIds: [cards[0]!.id] });
       await w.n.call('board.updateColumn', { projectId: project.id, id: doing!.id, rank: rankBetween(null, 'G') });
       await settle(w);
       await noConflict(w);
@@ -274,8 +275,8 @@ describe('D1B : colonnes du tableau sur deux postes et un point (UC-42)', () => 
       const [, doing, done] = columns;
       await w.a.call('board.placeCard', { itemId: cards[0]!.id, viewKey: VIEW, columnId: done!.id });
       await settle(w);
-      await w.a.call('board.removeColumn', { projectId: project.id, viewKey: VIEW, id: done!.id, destinationId: doing!.id, cardIds: [cards[0]!.id] });
-      await w.n.call('board.removeColumn', { projectId: project.id, viewKey: VIEW, id: doing!.id, destinationId: columns[0]!.id, cardIds: [] });
+      await replayAsOldPost(w.a, 'board.removeColumn', { projectId: project.id, viewKey: VIEW, id: done!.id, destinationId: doing!.id, cardIds: [cards[0]!.id] });
+      await replayAsOldPost(w.n, 'board.removeColumn', { projectId: project.id, viewKey: VIEW, id: doing!.id, destinationId: columns[0]!.id, cardIds: [] });
       await settle(w);
       await noConflict(w);
       const point = same(w);
