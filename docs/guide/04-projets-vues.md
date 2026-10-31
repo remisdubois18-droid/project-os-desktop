@@ -61,7 +61,7 @@ calendrier ; le mot est toujours écrit, la couleur ne suffit pas.
 - **Kanban** : glissez une carte pour la **ranger où vous voulez**, dans sa colonne ou dans une autre (un trait montre
   où elle ira) ; au clavier, **Alt + flèches** ; **+ Ajouter une carte** au bas de chaque colonne ; un tableau large ou
   haut défile de lui-même près du bord (voir « Ordre des cartes et ajout rapide »). **Les colonnes sont à vous** : vous les
-  créez, nommez, déplacez et retirez, quelle que soit la méthode du projet (voir « Les colonnes du tableau sont à vous »).
+  créez, nommez, déplacez et archivez, quelle que soit la méthode du projet (voir « Les colonnes du tableau sont à vous »).
   **Le tableau est facultatif et ne fait jamais avancer le projet** : ranger une carte ne change ni son étape, ni
   l’avancement, ni le tableau de bord, ni les rappels. Pour changer l’étape d’une carte, ouvrez-la (volet « Statut ») ;
 
@@ -122,7 +122,7 @@ carte les remet d’accord.
 ### Les colonnes du tableau sont à vous
 
 Le tableau Kanban est un **outil de rangement, facultatif**. Sur tous les projets, quelle que soit leur méthode, vous
-**créez, renommez, déplacez et retirez** les colonnes comme vous voulez, pour ce projet seulement et pour toutes les
+**créez, renommez, déplacez et archivez** les colonnes comme vous voulez, pour ce projet seulement et pour toutes les
 personnes qui y travaillent. **Déposer une carte dans une colonne ne change ni son étape, ni l’avancement du projet, ni le
 tableau de bord, ni les rappels, ni les retards** : une colonne nommée « Terminée » n’est qu’une colonne, la carte qui s’y
 trouve n’est pas terminée. Au-dessus des colonnes, une ligne « Vos colonnes : à votre idée. » le rappelle, avec un bouton
@@ -133,12 +133,13 @@ permise, les raisons d’un refus, **Exception justifiée…** quand la méthode
 est écrite en texte sur la carte (« Étape « En cours » »), pour que la colonne ne soit pas prise pour l’étape.
 
 **Régler les colonnes.** L’entrée **Colonnes…** du **Menu du tableau** ouvre une fenêtre : **Renommer**, **Monter**, **Descendre** (boutons, sans
-glisser) et **Retirer** ; **+ Ajouter une colonne** est au bout du tableau. Un nom compte 60 signes au plus, sans saut de ligne
+glisser) et **Archiver la colonne** ; **+ Ajouter une colonne** est au bout du tableau. Un nom compte 60 signes au plus, sans saut de ligne
 ni caractère de contrôle ; deux colonnes peuvent porter le même nom (un lecteur d’écran dit alors « 2 sur 5 »). Un tableau
-compte 30 colonnes au plus. La **première colonne** reçoit les cartes nouvelles créées hors du tableau (fiche, import,
-réunion, connecteur, proposition) : elle ne se retire pas, quelle que soit l’étape de la carte. **Le retrait d’une colonne
-est définitif** : son nom et sa limite de cartes sont perdus, et ses cartes vont dans la colonne que vous choisissez ;
-aucune carte n’est supprimée, mais rien ne rétablit la colonne. « Archiver » une colonne n’existe pas encore.
+compte 30 colonnes au plus, **colonnes archivées comprises**. La colonne qui reçoit les cartes nouvelles créées hors du tableau
+(fiche, import, réunion, connecteur, proposition) est, sans réglage, la **première colonne** ; vous pouvez en choisir une autre
+(voir « Archiver une colonne… ») ; elle ne s’archive pas, quelle que soit l’étape de la carte. **Il n’y a plus de « Retirer »** :
+« Archiver la colonne » range la colonne **avec ses cartes**, sans rien perdre — son nom, sa place et sa limite de cartes
+restent — et on peut toujours la **restaurer** ; aucune suppression définitive.
 
 **Projet neuf.** Un projet dont les cartes ont des étapes naît avec **une colonne par étape**, aux noms de la méthode
 (« À faire », « En cours », « Terminée »…) : ce ne sont que des colonnes, à vous dès le premier jour. Un tableau sans
@@ -150,7 +151,7 @@ Fait** ou **Ajouter une colonne**.
 que vous aviez réglés** ; une colonne que vous aviez **masquée est devenue visible** ; une colonne que vous aviez
 **regroupée** n’a pas de colonne à elle : ses cartes sont dans la colonne qui l’accueillait, comme à l’écran avant la
 mise à jour ; les limites de cartes ont suivi. **Aucune carte n’est perdue, aucune ne change d’étape**, la méthode n’est pas
-touchée. **Masquer, Regrouper et Revenir aux colonnes de la méthode n’existent plus** : retirez ou déplacez la colonne. Les
+touchée. **Masquer, Regrouper et Revenir aux colonnes de la méthode n’existent plus** : archivez ou déplacez la colonne. Les
 anciens réglages restent enregistrés, sans effet. **Personne n’est prévenu à l’ouverture** : ce paragraphe est le seul
 avertissement. **Avant la mise à jour, l’application fait une sauvegarde automatique** (fichier « avant-migration-… »
 dans le dossier `files/backup/auto/` de l’espace) ; pour revenir en arrière, restaurez-la (voir « Restaurer » dans le
@@ -190,7 +191,11 @@ barre du tableau et celle de la vue.
   sur le nom : Entrée enregistre, Échap annule, quitter le champ enregistre si le nom est valide), **Ajouter une carte en haut**
   (même formulaire que l’ajout en bas : titre, type, fiche complète si un champ est obligatoire, confirmation si la colonne est
   à sa limite ; la carte est d’abord créée, puis mise en tête de la colonne — si la seconde étape échoue, elle reste en bas et
-  l’écran le dit) et **Limite de cartes…**. La colonne provisoire « Cartes » n’a pas de menu.
+  l’écran le dit), **Limite de cartes…**, **Déplacer toutes les cartes…**, **Archiver toutes les cartes de cette colonne**, **Faire de
+  cette colonne celle des cartes nouvelles** et **Archiver la colonne** (voir « Archiver une colonne, tout archiver, tout déplacer, la
+  colonne des cartes nouvelles »). Une entrée n’est offerte que si elle a un sens : pas de « tout déplacer » ni de « tout archiver » dans
+  une colonne vide, pas d’« Archiver la colonne » pour la colonne des cartes nouvelles ni pour la dernière colonne visible. La colonne
+  provisoire « Cartes » n’a pas de menu.
 - **Menu du tableau** (ligne « Vos colonnes : à votre idée. ») : **Colonnes…**, **Étiquettes…** (créer, renommer, recolorer et
   retirer les étiquettes du projet sans passer par une carte ; pour en poser une, ouvrez les étiquettes depuis une carte),
   **Éléments archivés (N)…** (le panneau des cartes archivées, voir « Archiver une carte » ; absent d’un projet clôturé ou archivé, d’une
@@ -203,7 +208,7 @@ mêmes règles : le bilan de clôture est obligatoire, toutes les phases doivent
 jamais rien, et aucun menu ne change l’étape, l’avancement, le tableau de bord ni les rappels. Un projet archivé n’offre ni l’une
 ni l’autre, et l’écran le dit.
 
-**Limites.** Pas d’archivage de colonne, de copie, de tri ni de repli de colonne ou de carte, et aucune entrée « bientôt » : ces fonctions
+**Limites.** Pas de copie, de tri ni de repli de colonne ou de carte, et aucune entrée « bientôt » : ces fonctions
 viendront plus tard. Le menu et la fenêtre ouverts ne sont prouvés que sous Linux, au clavier par essais automatiques ; aucun
 lecteur d’écran ni Windows n’a été essayé.
 
@@ -276,8 +281,9 @@ n’écrit rien. Changer l’ordre dans la colonne et
 en sortir une carte ne demandent rien. **Rien ne demande confirmation hors du tableau** : le bouton d’étape de la fiche, un
 import, une réunion, la synchronisation d’un autre poste ; l’en-tête dit alors l’état après coup. Deux chemins de l’ajout rapide
 échappent aussi à la confirmation : un type de carte à champ obligatoire (fiche complète) et une colonne autre que la première (la
-carte est d’abord créée dans la première colonne, qui peut dépasser sa propre limite le temps du geste). La limite se règle par
-colonne ; renommer ou déplacer une colonne ne la change pas ; **retirer une colonne retire sa limite**. Les cartes cochées
+carte est d’abord créée dans la colonne qui reçoit les cartes nouvelles, qui peut dépasser sa propre limite le temps du geste). La limite se règle par
+colonne ; renommer ou déplacer une colonne ne la change pas ; **archiver une colonne garde sa limite** (elle ne compte plus rien tant que la colonne est
+archivée, et revient avec elle). Les cartes archivées ne comptent pas dans la limite. Les cartes cochées
 « Terminé » ne comptent pas dans la limite. La limite est un réglage du **projet**, pas de la méthode : la méthode
 « Kanban : flux continu » garde son champ « limite d’en-cours » tel quel, qui n’est pas lu.
 
@@ -415,8 +421,8 @@ retirer du projet, utilisez Supprimer. »
   projet en lecture seule, le bouton est absent et la raison est écrite. Après une restauration, le focus passe à la ligne suivante, sinon au
   titre du panneau. Le panneau d’un tableau liste les cartes archivées dont le type est dans ce tableau.
 - **Restaurer.** La carte retrouve sa colonne et sa place. Si son rangement pointe vers une colonne qui n’existe plus, elle revient dans la
-  première colonne et l’écran le dit (« Sa colonne n’est plus là : la carte est revenue dans « … ». »). Quand on retire une colonne, ses cartes
-  archivées vont, comme les autres, dans la colonne d’arrivée choisie. Si la colonne d’arrivée est à sa limite de cartes, la restauration a
+  colonne qui reçoit les cartes nouvelles et l’écran le dit (« Sa colonne n’est plus là : la carte est revenue dans « … ». ») ; c’est aussi le cas si sa
+  colonne est archivée. Si la colonne d’arrivée est à sa limite de cartes, la restauration a
   lieu et la limite est **signalée**, jamais refusée.
 - **Les autres vues.** La Liste, le Calendrier et le Planning ne montrent pas une carte archivée et le disent : « N éléments archivés
   masqués. Ils se restaurent depuis « Éléments archivés » du tableau Kanban. » (un texte simple, sans lien). Le nombre d’éléments de la Liste, les
@@ -435,10 +441,61 @@ retirer du projet, utilisez Supprimer. »
   (un poste pas à jour refuse l’archivage et ne le rejoue pas ensuite). Le dernier qui écrit l’emporte sur la même carte. Archiver une carte déjà
   archivée, ou restaurer une carte non archivée, ne fait rien.
 
-**Limites.** Pas d’archivage d’une colonne, ni de « tout archiver » d’une colonne, ni de « tout déplacer » : ces fonctions viendront plus tard.
-Le reclassement d’une carte archivée par l’API (`items.reorder`) n’est pas refusé : l’écran ne l’offre pas. Les tableaux d’un projet partagent
+**Limites.** Le reclassement d’une carte archivée par l’API (`items.reorder`) n’est pas refusé : l’écran ne l’offre pas. Les tableaux d’un projet partagent
 l’archive d’une carte (toutes les vues Kanban du projet la masquent). **Pas essayé** : Windows, une vraie personne devant l’écran, un lecteur
 d’écran, deux PC réels, de grands tableaux (centaines de cartes).
+
+### Archiver une colonne, tout archiver, tout déplacer, la colonne des cartes nouvelles
+
+Quatre gestes du **menu de la colonne** (bouton **Menu ▾**), tous au clavier comme à la souris. Ils rangent ; **aucun ne change une
+étape, l’avancement du projet, le tableau de bord, les rappels du projet ni la clôture**, et ils n’écrivent rien dans les cartes
+(ni révision, ni date de modification). Une colonne archivée, comme une carte archivée, **reste dans le projet** : ses cartes comptent encore
+dans « N éléments », le cockpit et le portefeuille. Les mots sont toujours accompagnés de l’objet : « Archiver la colonne », « Archiver toutes
+les cartes de cette colonne » ; **Supprimer** reste la corbeille des cartes.
+
+- **Archiver la colonne.** « Archiver cette colonne la range avec ses cartes ; vous pourrez la restaurer. » La colonne et ses cartes quittent le
+  tableau, la Liste, le Calendrier et le Planning (la mention « N éléments archivés masqués » les compte) et ne rappellent plus ; son **nom, sa
+  place, sa limite de cartes et les rangements** sont conservés. Le focus passe au menu de la colonne voisine. Le même bouton existe dans la
+  fenêtre **Colonnes…** (qui a remplacé **Retirer** : il n’y a plus de suppression définitive d’une colonne). La colonne qui reçoit les cartes
+  nouvelles et la dernière colonne visible ne s’archivent pas : le bouton est inactif et dit pourquoi (« Cette colonne reçoit les cartes
+  nouvelles : choisissez d’abord une autre colonne pour cela. » ; « Gardez au moins une colonne visible. »). Une colonne archivée ne se renomme
+  pas, ne reçoit pas de carte et n’a pas de limite à régler tant qu’elle n’est pas restaurée.
+- **Restaurer une colonne.** Le panneau **Éléments archivés (N)…** du menu du tableau liste d’abord les **colonnes archivées** (nom, nombre de
+  cartes, « Archivée par Marie le … ») puis les cartes archivées une à une, chaque ligne avec son bouton **Restaurer** (« Restaurer la
+  colonne « … » »). La colonne revient **à sa place, avec ses cartes**, sauf celles que vous aviez archivées une à une avant, qui restent
+  archivées. Une colonne archivée compte dans les 30 colonnes du tableau : restaurer ne dépasse jamais ce plafond, et le refus de créer une
+  31e colonne le dit (« Les colonnes archivées comptent. »).
+- **Archiver toutes les cartes de cette colonne.** Une fenêtre dit le nombre (« Archiver les 12 cartes de « À faire » ? Vous pourrez les
+  restaurer une à une. »). Une seule opération, mais **une ligne du Journal par carte** (« A-12 archivée du tableau », sans titre ni nombre, aucune
+  ligne récapitulative). Un message **« 12 cartes archivées · Annuler »** (région d’état annoncée aux lecteurs d’écran) permet de tout restaurer à
+  la place d’avant. Au plus 500 cartes à la fois : au-delà, la fenêtre dit d’en archiver d’abord une partie. Les cartes de la colonne cachées par un
+  filtre sont archivées aussi (la fenêtre compte toutes les cartes de la colonne).
+- **Déplacer toutes les cartes…** Une fenêtre choisit la **colonne d’arrivée** (le focus y entre ; jamais la colonne de départ, jamais une
+  colonne archivée). Les cartes arrivent **à la fin** de la colonne d’arrivée, **dans l’ordre d’avant**, et **gardent leur étape**. Si la
+  colonne d’arrivée atteint ou dépasse sa limite de cartes, la fenêtre le dit avant d’écrire (« … dépassera sa limite : 5 cartes sur 3. Les
+  cartes seront déplacées quand même. ») : une limite signale, elle ne bloque jamais. Au plus 500 cartes à la fois. Une ligne du Journal par carte
+  (« A-12 déplacée dans « Fait » »). À la fermeture, le focus revient au menu de la colonne. Les cartes archivées à part ne sont pas déplacées.
+- **Faire de cette colonne celle des cartes nouvelles.** « Les cartes créées en dehors du tableau (fiche, import, réunion) arrivent dans cette colonne. »
+  Sans réglage, c’est la première colonne non archivée, comme avant. Le réglage **ne fait bouger aucune carte à l’écran** : les cartes qui n’avaient
+  aucune colonne sont rangées, par la même opération, dans l’ancienne colonne d’accueil. Ensuite, une carte créée par la fiche, l’import, une
+  réunion, un connecteur, une proposition ou l’ajout rapide arrive dans la colonne choisie. L’entrée est inactive, avec sa raison, sur la colonne qui
+  reçoit déjà ; la fenêtre **Colonnes…** nomme la colonne qui reçoit. Cette colonne ne s’archive pas, mais l’ancienne peut l’être. Au plus 500
+  cartes sans colonne à ranger ; au-delà, l’écran dit de ranger d’abord une partie des cartes.
+- **Qui peut quoi.** Archiver, restaurer une colonne et choisir la colonne des cartes nouvelles sont des réglages du projet : l’administrateur et le
+  Responsable de projet. « Archiver toutes les cartes » et « Déplacer toutes les cartes » demandent le droit d’écrire sur **chaque** carte de la
+  colonne (une seule carte interdite refuse tout, rien n’est écrit). Un compte à lecture partielle, une copie reçue, un projet clôturé, archivé ou
+  supprimé n’ont aucune de ces entrées : un compte à lecture partielle ne voit ni le nom, ni le nombre de cartes d’une colonne archivée, ni la mention
+  « archivée », et son poste ne reçoit aucune ligne d’archive.
+- **En équipe.** Tout est répliqué entre les postes ; deux migrations de l’espace sont nécessaires (à sens unique : un espace migré ne se rouvre plus avec
+  une version plus ancienne) et **tous les postes doivent être à jour avant d’archiver une colonne**. Une opération reçue qui désigne une carte ou
+  une colonne d’un autre projet est refusée **en entier**, rien n’est appliqué. Si, pendant le réglage de la colonne des cartes nouvelles, un autre
+  poste crée une carte sans colonne, elle suit la nouvelle colonne chez tous les postes. Un poste ancien qui retirait encore une colonne la retire
+  avec son archive et son réglage, puis tout converge.
+
+**Limites.** Une carte rangée dans une colonne archivée est masquée dans la Liste, le Calendrier et le Planning dès qu’**un** tableau Kanban du
+projet a archivé cette colonne. Un compte qui ne lit pas l’archive mais lit le tableau voit encore les colonnes archivées (le droit de lire
+l’archive est celui de lire le tableau, sauf règle sur mesure). Le contrôle du droit d’écrire sur 500 cartes d’un coup n’a pas été mesuré en équipe.
+**Pas essayé** : Windows, une vraie personne devant l’écran, un lecteur d’écran, deux PC réels, de grands tableaux (centaines de cartes).
 
 ### Un tableau avec dates et responsable
 

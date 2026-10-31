@@ -51,9 +51,10 @@ import { ClosureEntryDialogs, KanbanBoardMenu } from './KanbanBoardMenu';
 import { useClosureEntry } from './use-closure-entry';
 import { useBoardMenus, useMenuRights } from './use-board-menus';
 import { computeFilterContext, useFilterKeys, useSharedFilter } from './use-shared-filter';
-import { intakeColumnId, withoutArchived } from '../../../../core/domain/board-archive';
+import { intakeColumnId, ranksToAppend, withoutArchived } from '../../../../core/domain/board-archive';
 import { ArchivePanel, ArchiveUndoBar } from './KanbanArchivePanel';
-import { archiveFailed, archiveColumnFailed, columnArchivedAnnouncement, restoreFailed } from './kanban-archive-messages';
+import { INTAKE_ALREADY, archiveAllFailed, archiveFailed, archiveColumnFailed, cardsArchivedAnnouncement, cardsMovedAnnouncement, cardsRestoredAnnouncement, columnArchivedAnnouncement, intakeFailed, intakeSetAnnouncement, intakeTooMany, moveAllFailed, restoreFailed } from './kanban-archive-messages';
+import { ArchiveAllDialog, MoveAllDialog } from './KanbanMoveAllDialog';
 import { useArchiveState } from './use-archive-state';
 
 /** Colonne du tableau avec les cartes terminées du tableau (elles ne comptent pas dans la limite, D3). */
@@ -84,7 +85,10 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   // T4b : le tableau sans ses colonnes archivées (`board.get` les rend toujours) ; une carte rangée dans l'une d'elles est masquée avec elle.
   const visibleBoard = withoutArchivedColumns(board.board, archive.archivedColumns);
   const [archiveOpen, setArchiveOpen] = useState(false);
-  const [undo, setUndo] = useState<{ id: string; ref: string; title: string } | null>(null);
+  const [undo, setUndo] = useState<{ ids: string[]; id: string; ref: string; title: string; many?: { count: number; column: string } } | null>(null);
+  // T4b : fenêtre de « Archiver toutes les cartes » ou de « Déplacer toutes les cartes » ouverte sur une colonne.
+  const [bulk, setBulk] = useState<{ kind: 'archive' | 'move'; columnId: string } | null>(null);
+  const [bulkBusy, setBulkBusy] = useState(false);
   const [archiveBusy, setArchiveBusy] = useState<string | null>(null);
   // Carte dont la case a le focus : si la carte disparaît du tableau (retirée par un autre poste), le focus va au bouton « Filtrer ».
   const doneFocus = useRef<{ id: string; ref: string } | null>(null);
@@ -133,6 +137,8 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     setArchiveOpen(false);
     setUndo(null);
     setArchiveBusy(null);
+    setBulk(null);
+    setBulkBusy(false);
   }, [view.key]);
   const removedKey = removedLabelIds.join(',');
   useEffect(() => {
@@ -225,9 +231,9 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   // mention ni retenue par le filtre « En retard »).
   const today = toIsoDate(new Date());
   const { late, datePassed, doneIds, boxCards, env: filterEnv } = computeFilterContext({ def, items, allItems: ctx.items, assignments: labels.state?.assignments ?? [], today, me, doneRows: done.rows, doneLimited: done.limited, doneReady: done.ready });
-  const built = buildColumns({ mode: info.mode, workflow, items, board: visibleBoard, limited: board.limited });
-  // Colonne qui reçoit les cartes nouvelles : la première colonne visible (T4b ; le réglage de l'étape 7 s'y ajoute).
-  const intakeKey = intakeColumnId(visibleBoard?.columns ?? [], new Set(), null);
+  // Colonne qui reçoit les cartes nouvelles (T4b) : la colonne choisie si elle est visible, sinon la première colonne visible (comme avant).
+  const intakeKey = intakeColumnId(visibleBoard?.columns ?? [], new Set(), archive.intakeId);
+  const built = buildColumns({ mode: info.mode, workflow, items, board: visibleBoard, limited: board.limited, intakeId: intakeKey });
   const { stateLabels } = built;
   // Les cartes terminées ne comptent pas dans la limite de cartes d'une colonne : chaque colonne porte l'ensemble.
   const columns: DoneColumn[] = built.columns.map((c) => ({ ...c, done: doneIds }));
@@ -434,6 +440,9 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     if (key === 'rename') menus.startRename(columnId);
     else if (key === 'addTop') menus.openTop(columnId);
     else if (key === 'archive') void archiveColumn(columnId);
+    else if (key === 'intake') void setIntake(columnId);
+    else if (key === 'archiveCards') setBulk({ kind: 'archive', columnId });
+    else if (key === 'moveAll') setBulk({ kind: 'move', columnId });
     else setLimitFor(columnId);
   };
   const onBoardEntry = (key: BoardMenuKey) => {
@@ -451,7 +460,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     setArchiveBusy(item.id);
     try {
       await archive.archive([item.id]);
-      setUndo({ id: item.id, ref: item.ref, title: item.title });
+      setUndo({ ids: [item.id], id: item.id, ref: item.ref, title: item.title });
       setLive(`${item.ref} archivée.`);
       if (neighbour) pendingFocus.current = { id: neighbour.id, until: Date.now() + 2500 };
       else menus.closeTop(column.key);
@@ -467,12 +476,15 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     if (!undo) return;
     setArchiveBusy(undo.id);
     try {
-      await archive.restore([{ itemId: undo.id, columnId: null }]);
-      pendingFocus.current = { id: undo.id, until: Date.now() + 2500 };
-      setLive(`${undo.ref} restaurée.`);
+      await archive.restore(undo.ids.map((itemId) => ({ itemId, columnId: null })));
+      pendingFocus.current = { id: undo.ids[0]!, until: Date.now() + 2500 };
+      // Le bouton « Annuler » a le focus tant que le message est affiché : si un rendu passe avant son retrait, le focus en attente est
+      // abandonné. On le rend donc aussi explicitement, par petites reprises, dès que la carte restaurée est dans le tableau.
+      focusCardSoon(undo.ids[0]!);
+      setLive(undo.many ? cardsRestoredAnnouncement(undo.many.count) : `${undo.ref} restaurée.`);
       setUndo(null);
     } catch (e) {
-      const message = restoreFailed(undo.ref, toApiError(e).message);
+      const message = restoreFailed(undo.many ? `${undo.many.count} cartes` : undo.ref, toApiError(e).message);
       setLive(message);
       toast.error(message);
     } finally {
@@ -494,13 +506,97 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
       toast.error(message);
     }
   };
+  /**
+   * Choisit la colonne des cartes nouvelles. Les cartes qui n'avaient pas de rangement sont rangées, par la même opération, dans l'ancienne
+   * colonne d'accueil : aucune carte ne change de place à l'écran. La liste vient de l'état lu (comparée à l'état réel par le service).
+   */
+  const setIntake = async (columnId: string) => {
+    const label = columns.find((c) => c.key === columnId)?.label ?? '';
+    const known = new Set((board.board?.columns ?? []).map((c) => c.id));
+    const placed = new Map((board.board?.placements ?? []).map((p) => [p.itemId, p.columnId]));
+    const unplaced = ctx.items.filter((i) => view.typeKeys.includes(i.typeKey) && !archive.archivedCards.has(i.id) && !(known.has(placed.get(i.id) ?? '') )).map((i) => i.id);
+    if (unplaced.length > 500) {
+      const message = intakeFailed(label, intakeTooMany(unplaced.length));
+      setLive(message);
+      toast.error(message);
+      return;
+    }
+    try {
+      await archive.setIntake(columnId, intakeKey, unplaced);
+      setLive(intakeSetAnnouncement(label));
+      menus.closeTop(columnId);
+    } catch (e) {
+      const message = intakeFailed(label, toApiError(e).message);
+      setLive(message);
+      toast.error(message);
+    }
+  };
+  /** Rend le focus au bouton d'ouverture d'une carte dès qu'elle est affichée (reprises de 50 ms, 2 s au plus ; le focus n'est pas volé à un autre contrôle choisi entre-temps). */
+  const focusCardSoon = (id: string) => {
+    let tries = 0;
+    const attempt = () => {
+      const button = boardRef.current?.querySelector<HTMLElement>(`.kanban-card[data-item-id="${id}"] .kanban-card-open`);
+      const active = document.activeElement;
+      const free = !active || active === document.body || !active.isConnected || active.closest('[data-testid="kanban-archive-bar"]') !== null || active.closest('.kanban-card') !== null;
+      if (button && free) {
+        button.focus();
+        if (document.activeElement === button) return;
+      }
+      if (++tries < 40 && (button === null || button === undefined || free)) window.setTimeout(attempt, 50);
+    };
+    window.setTimeout(attempt, 0);
+  };
+  /** Rend le focus au menu de la colonne d'où la fenêtre est partie (l'entrée du menu a disparu à la fermeture du menu). */
+  const focusColumnMenu = (columnId: string) =>
+    window.setTimeout(() => wrapRef.current?.querySelector<HTMLElement>(`.kanban-col[data-column-id="${columnId}"] [data-testid="kanban-col-menu"]`)?.focus(), 0);
+  const closeBulk = () => {
+    const id = bulk?.columnId;
+    setBulk(null);
+    if (id) focusColumnMenu(id);
+  };
+  /** Archive toutes les cartes de la colonne (liste comparée à l'état réel par le service) ; « Annuler » les restaure toutes à leur place. */
+  const confirmArchiveAll = async (col: DoneColumn) => {
+    const ids = col.cards.map((c) => c.id);
+    setBulkBusy(true);
+    try {
+      await archive.archiveColumnCards(col.key, ids);
+      setUndo({ ids, id: col.key, ref: '', title: '', many: { count: ids.length, column: col.label } });
+      setLive(cardsArchivedAnnouncement(ids.length, col.label));
+    } catch (e) {
+      const message = archiveAllFailed(col.label, toApiError(e).message);
+      setLive(message);
+      toast.error(message);
+    } finally {
+      setBulkBusy(false);
+      closeBulk();
+    }
+  };
+  /** Déplace toutes les cartes de la colonne à la fin de la colonne d'arrivée, dans l'ordre d'avant (places absolues) ; aucune étape n'est touchée. */
+  const confirmMoveAll = async (from: DoneColumn, toKey: string) => {
+    const to = columns.find((c) => c.key === toKey);
+    if (!to) return;
+    setBulkBusy(true);
+    try {
+      const last = [...to.cards].reverse().find((c) => !!c.rank)?.rank ?? null;
+      const ranks = ranksToAppend(last, from.cards.length);
+      await archive.moveAllCards(from.key, to.key, from.cards.map((c, i) => ({ itemId: c.id, rank: ranks[i]! })));
+      setLive(cardsMovedAnnouncement(from.cards.length, from.label, to.label));
+    } catch (e) {
+      const message = moveAllFailed(from.label, e instanceof Error && e.message === RANK_OVERFLOW_MESSAGE ? RANK_OVERFLOW_MESSAGE : toApiError(e).message);
+      setLive(message);
+      toast.error(message);
+    } finally {
+      setBulkBusy(false);
+      closeBulk();
+    }
+  };
   const closeArchivePanel = () => {
     setArchiveOpen(false);
     window.setTimeout(() => wrapRef.current?.querySelector<HTMLElement>('[data-testid="kanban-board-menu"]')?.focus(), 0);
   };
   /** Limite de la colonne d'arrivée d'une carte restaurée : signalée, jamais un refus. */
   const restoredLimitNote = (itemId: string, columnId: string | null): string | null => {
-    const key = columnId ?? archive.cards.find((c) => c.itemId === itemId)?.columnId ?? columns[0]?.key;
+    const key = columnId ?? archive.cards.find((c) => c.itemId === itemId)?.columnId ?? intakeKey ?? columns[0]?.key;
     return limitNote(columns.find((c) => c.key === key), itemId);
   };
 
@@ -518,7 +614,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
           {LABELS_LIMITED}
         </p>
       )}
-      {undo && <ArchiveUndoBar itemRef={undo.ref} title={undo.title} busy={archiveBusy === undo.id} onUndo={() => void undoArchive()} onClose={() => setUndo(null)} />}
+      {undo && <ArchiveUndoBar itemRef={undo.ref} title={undo.title} busy={archiveBusy === undo.id} onUndo={() => void undoArchive()} onClose={() => setUndo(null)} {...(undo.many ? { many: undo.many } : {})} />}
       <div className="view kanban" data-view={view.key} data-board-mode="free" ref={boardRef} onDragOver={autoScroll}>
         {shownColumns.map((col, index) => {
           const lineAt = drop && drop.state === col.key && dragging ? drop.index : null;
@@ -529,9 +625,12 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
             provisional: col.provisional === true,
             locked: moveLocked,
             canRename: menuRights.rename,
-            canAddTop: menuRights.create && (index === 0 ? menuRights.reorder : menuRights.place),
+            canAddTop: menuRights.create && (col.key === (intakeKey ?? columns[0]?.key) ? menuRights.reorder : menuRights.place),
             canLimit: board.canLimit,
             canArchive: archive.canColumns && !moveLocked && !board.fallback && !col.provisional && columns.length > 1 && col.key !== intakeKey,
+            canArchiveCards: archive.canArchiveAll && !moveLocked && !board.fallback && !col.provisional && col.cards.length > 0,
+            canIntake: archive.canIntake && !moveLocked && !board.fallback && !col.provisional,
+            canMoveAll: archive.canMoveAll && !moveLocked && !board.fallback && !col.provisional && col.cards.length > 0 && columns.length > 1,
           });
           // Propriétés communes de l'ajout en bas et de l'ajout en tête : mêmes règles (type, champ obligatoire, limite, refus dits).
           const quickAddShared = {
@@ -539,7 +638,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
             view,
             state: col.key,
             stateLabel: col.label,
-            ...(!board.fallback && !col.provisional ? { place: { columnId: col.key, first: col.key === columns[0]!.key } } : {}),
+            ...(!board.fallback && !col.provisional ? { place: { columnId: col.key, first: col.key === (intakeKey ?? columns[0]!.key) } } : {}),
             ...(col.limit !== undefined && addWouldExceed(countedIn(col), col.limit, false)
               ? { confirmBefore: (title: string) => guard.ask(limitSentenceFor(col, { ref: `la carte « ${title} »` })!) }
               : {}),
@@ -577,7 +676,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
                   ? { title: <KanbanColumnTitle projectId={ctx.project.id} columnId={col.key} label={col.label} editing={menus.renaming === col.key} canRename onStart={() => menus.startRename(col.key)} onDone={() => menus.endRename(col.key)} /> }
                   : {})}
                 {...(menuKeys.length > 0
-                  ? { menu: <KanbanColumnMenu label={col.label} keys={menuKeys} onSelect={(key) => onColumnEntry(col.key, key)} /> }
+                  ? { menu: <KanbanColumnMenu label={col.label} keys={menuKeys} onSelect={(key) => onColumnEntry(col.key, key)} disabled={col.key === intakeKey ? { intake: INTAKE_ALREADY } : {}} /> }
                   : {})}
               />
               {menus.topFor === col.key && <KanbanQuickAdd {...quickAddShared} at="top" open onClose={() => menus.closeTop(col.key)} rankAtTop={() => rankForIndex(col.cards, 0)} readOnly={moveLocked} />}
@@ -643,6 +742,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
             columns={visibleBoard?.columns ?? []}
             placements={visibleBoard?.placements ?? []}
             items={items}
+            intakeId={intakeKey}
             {...(archive.canColumns ? { onArchive: archive.archiveColumn } : {})}
             onClose={() => setPanelOpen(false)}
           />
@@ -681,7 +781,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
           <ArchivePanel
             cards={archive.cards}
             items={ctx.items}
-            columns={(visibleBoard?.columns ?? []).map((c) => ({ id: c.id, label: c.label }))}
+            columns={[...(visibleBoard?.columns ?? [])].sort((a, b) => (a.id === intakeKey ? -1 : b.id === intakeKey ? 1 : 0)).map((c) => ({ id: c.id, label: c.label }))}
             allColumns={(board.board?.columns ?? []).map((c) => ({ id: c.id, label: c.label }))}
             archivedColumns={archive.columns}
             canRestoreColumns={archive.canColumns}
@@ -693,6 +793,26 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
             onRestore={archive.restore}
             limitNote={restoredLimitNote}
             onClose={closeArchivePanel}
+          />
+        )}
+        {bulk?.kind === 'archive' && columns.some((c) => c.key === bulk.columnId) && (
+          <ArchiveAllDialog
+            label={columns.find((c) => c.key === bulk.columnId)!.label}
+            count={columns.find((c) => c.key === bulk.columnId)!.cards.length}
+            busy={bulkBusy}
+            onConfirm={() => void confirmArchiveAll(columns.find((c) => c.key === bulk.columnId)!)}
+            onClose={closeBulk}
+          />
+        )}
+        {bulk?.kind === 'move' && columns.some((c) => c.key === bulk.columnId) && (
+          <MoveAllDialog
+            label={columns.find((c) => c.key === bulk.columnId)!.label}
+            count={columns.find((c) => c.key === bulk.columnId)!.cards.length}
+            counted={countedIn(columns.find((c) => c.key === bulk.columnId)!)}
+            destinations={columns.filter((c) => c.key !== bulk.columnId && !c.provisional).map((c) => ({ id: c.key, label: c.label, counted: countedIn(c), limit: c.limit }))}
+            busy={bulkBusy}
+            onConfirm={(toKey) => void confirmMoveAll(columns.find((c) => c.key === bulk.columnId)!, toKey)}
+            onClose={closeBulk}
           />
         )}
         <ClosureEntryDialogs ctx={ctx} entry={closure} />

@@ -269,6 +269,7 @@ export class BoardService {
       // La limite et l'archive d'une colonne retirée disparaissent avec elle (par l'identifiant de la colonne retirée).
       this.s.db.run('DELETE FROM board_limits WHERE project_id = ? AND view_key = ? AND column_key = ?', b.project.id, b.view.key, p.id);
       this.s.db.run('DELETE FROM board_archived_columns WHERE project_id = ? AND view_key = ? AND column_id = ?', b.project.id, b.view.key, p.id);
+      this.s.db.run('DELETE FROM board_intake WHERE project_id = ? AND view_key = ? AND column_id = ?', b.project.id, b.view.key, p.id);
       this.s.db.run(
         `DELETE FROM board_placements WHERE project_id = ? AND view_key = ? AND column_id NOT IN (SELECT id FROM board_columns WHERE project_id = ? AND view_key = ?)`,
         b.project.id, b.view.key, b.project.id, b.view.key,

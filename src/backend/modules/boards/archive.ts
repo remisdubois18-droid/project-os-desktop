@@ -24,12 +24,15 @@ import {
   columnRestoredSummary,
   COLUMN_ARCHIVED_MESSAGE,
   COLUMN_UNKNOWN_MESSAGE,
+  INTAKE_TOO_MANY_MESSAGE,
   intakeColumnId,
+  intakeSetSummary,
   MOVE_ALL_STALE_MESSAGE,
   RESTORE_EMPTY_MESSAGE,
   validateArchiveCards,
   validateArchiveColumn,
   validateMoveAll,
+  validateSetIntake,
 } from '../../../core/domain/board-archive';
 import type { WorkspaceSession } from '../../workspace/session';
 import { decidedForCaller, designatedObject } from '../core/proposals';
@@ -54,6 +57,8 @@ const DELETED_CARD = 'Une carte de la liste est supprimée : restaurez-la d’ab
 const UNKNOWN_COLUMN = COLUMN_UNKNOWN_MESSAGE;
 const NOT_WRITABLE = 'Vous ne pouvez pas modifier toutes les cartes de la liste : aucune n’a été archivée.';
 const NOT_WRITABLE_RESTORE = 'Vous ne pouvez pas modifier toutes les cartes de la liste : aucune n’a été restaurée.';
+const NOT_WRITABLE_INTAKE = 'Vous ne pouvez pas modifier toutes les cartes sans colonne : la colonne des cartes nouvelles n’a pas été changée.';
+const ARCHIVE_MAX = 500;
 const NOT_WRITABLE_MOVE = 'Vous ne pouvez pas modifier toutes les cartes de la liste : aucune n’a été déplacée.';
 const MIXED_MESSAGE = 'Ce tableau mélange des cartes avec et sans étapes : il ne peut pas s’afficher. Corrigez la méthode (menu Méthodes).';
 
@@ -123,7 +128,7 @@ export class BoardArchiveService {
       : rows
           .filter((r) => !view || view.typeKeys.includes(r.type_key))
           .map((r) => ({ itemId: r.item_id, archivedAt: r.archived_at, archivedBy: r.archived_by, columnId: placed.get(r.item_id) ?? null }));
-    return { projectId: project.id, viewKey: view?.key ?? null, cards, columns: noBoard ? [] : this.archivedColumns(project, view, def) };
+    return { projectId: project.id, viewKey: view?.key ?? null, cards, columns: noBoard ? [] : this.archivedColumns(project, view, def), intakeColumnId: noBoard || !view ? null : this.chosenIntake(project.id, view.key) };
   }
 
   /**
@@ -229,6 +234,17 @@ export class BoardArchiveService {
     return this.s.db.all<FreeColumn>('SELECT id, label, rank FROM board_columns WHERE project_id = ? AND view_key = ?', b.project.id, b.view.key);
   }
 
+  /** Colonne choisie pour recevoir les cartes nouvelles (jointe à `board_columns` : une ligne forgée ou orpheline n'est jamais rendue), ou `null`. */
+  private chosenIntake(projectId: string, viewKey: string): string | null {
+    return (
+      this.s.db.get<{ column_id: string }>(
+        `SELECT i.column_id FROM board_intake i JOIN board_columns c ON c.id = i.column_id AND c.project_id = i.project_id AND c.view_key = i.view_key
+         WHERE i.project_id = ? AND i.view_key = ?`,
+        projectId, viewKey,
+      )?.column_id ?? null
+    );
+  }
+
   private archivedColumnIds(b: Board): Set<string> {
     return new Set(this.s.db.all<{ column_id: string }>('SELECT column_id FROM board_archived_columns WHERE project_id = ? AND view_key = ?', b.project.id, b.view.key).map((r) => r.column_id));
   }
@@ -246,7 +262,7 @@ export class BoardArchiveService {
     const columns = this.columnRows(b);
     const ids = new Set(columns.map((c) => c.id));
     const archived = this.archivedColumnIds(b);
-    const intake = intakeColumnId(columns, archived, null);
+    const intake = intakeColumnId(columns, archived, this.chosenIntake(b.project.id, b.view.key));
     const placed = new Map(this.s.db.all<{ item_id: string; column_id: string }>('SELECT item_id, column_id FROM board_placements WHERE project_id = ? AND view_key = ?', b.project.id, b.view.key).map((r) => [r.item_id, r.column_id]));
     const gone = new Set(this.s.db.all<{ item_id: string }>('SELECT item_id FROM board_archived_cards WHERE project_id = ?', b.project.id).map((r) => r.item_id));
     const out: string[] = [];
@@ -256,6 +272,70 @@ export class BoardArchiveService {
       if ((at !== undefined && ids.has(at) ? at : intake) === columnId) out.push(i.id);
     }
     return out.sort();
+  }
+
+  /** Cartes du tableau sans rangement, ou rangées dans une colonne disparue : celles que la colonne des cartes nouvelles reçoit sans écriture. */
+  private unplacedCards(b: Board): string[] {
+    const ids = new Set(this.columnRows(b).map((c) => c.id));
+    const placed = new Map(this.s.db.all<{ item_id: string; column_id: string }>('SELECT item_id, column_id FROM board_placements WHERE project_id = ? AND view_key = ?', b.project.id, b.view.key).map((r) => [r.item_id, r.column_id]));
+    const gone = new Set(this.s.db.all<{ item_id: string }>('SELECT item_id FROM board_archived_cards WHERE project_id = ?', b.project.id).map((r) => r.item_id));
+    const out: string[] = [];
+    for (const i of this.s.db.all<{ id: string; type_key: string }>('SELECT id, type_key FROM items WHERE project_id = ? AND deleted_at IS NULL', b.project.id)) {
+      if (!b.view.typeKeys.includes(i.type_key) || gone.has(i.id)) continue;
+      const at = placed.get(i.id);
+      if (at === undefined || !ids.has(at)) out.push(i.id);
+    }
+    return out.sort();
+  }
+
+  /**
+   * Choisit la colonne qui reçoit les cartes nouvelles. Les cartes sans rangement sont rangées, par la même opération, dans l'ancienne
+   * colonne d'accueil (`previousId`, valeur absolue envoyée avec l'opération) : aucune carte ne change de place à l'écran. **À
+   * l'origine** : la colonne est du tableau et non archivée, `previousId` est la colonne d'accueil réelle, la liste est exactement
+   * celle des cartes sans rangement (plafond de 500). **Au rejeu** : la liste est appliquée telle quelle ; une carte créée sans rangement
+   * entre-temps n'est pas dans la liste et suit la nouvelle colonne (convergent : l'ordre d'application est celui du Journal).
+   */
+  setIntakeColumn(p: { projectId: string; viewKey: string; columnId: string; previousId: string | null; cardIds: string[] }): BoardArchiveState {
+    return this.s.tx(() => {
+      const b = this.board(p.projectId, p.viewKey, true);
+      const columns = this.columnRows(b);
+      const archived = this.archivedColumnIds(b);
+      const known = (id: string) => columns.some((c) => c.id === id);
+      const column = columns.find((c) => c.id === p.columnId);
+      if (!column) {
+        if (this.replayed && !this.existsElsewhere(p.columnId)) return this.state(b.project, b.view, b.def);
+        throw new PosError('NOT_FOUND', UNKNOWN_COLUMN);
+      }
+      if (p.previousId !== null && !known(p.previousId) && this.existsElsewhere(p.previousId)) throw new PosError('NOT_FOUND', UNKNOWN_COLUMN);
+      if (p.cardIds.length > 0) {
+        const problem = validateArchiveCards(p.cardIds);
+        if (problem) throw new PosError('VALIDATION', problem);
+      }
+      if (!this.replayed) {
+        const refused = validateSetIntake(columns, archived, p.columnId);
+        if (refused) throw new PosError('VALIDATION', refused);
+        const current = intakeColumnId(columns, archived, this.chosenIntake(b.project.id, b.view.key));
+        if (current === p.columnId) return this.state(b.project, b.view, b.def);
+        if (p.previousId !== current) throw new PosError('VALIDATION', MOVE_ALL_STALE_MESSAGE);
+        const actual = this.unplacedCards(b);
+        if (actual.length > ARCHIVE_MAX) throw new PosError('VALIDATION', INTAKE_TOO_MANY_MESSAGE);
+        const list = [...p.cardIds].sort();
+        if (list.length !== actual.length || list.some((id, i) => id !== actual[i])) throw new PosError('VALIDATION', MOVE_ALL_STALE_MESSAGE);
+      }
+      const cards = p.cardIds.length === 0 ? [] : this.cards(b.project.id, p.cardIds);
+      if (cards.some((c) => !b.view.typeKeys.includes(c.type_key))) throw new PosError('VALIDATION', NOT_IN_BOARD);
+      this.assertMayWrite(cards, NOT_WRITABLE_INTAKE);
+      const now = this.s.now();
+      const who = this.s.actor.name;
+      if (p.previousId !== null && known(p.previousId)) for (const card of cards) this.upsertPlacement(b.project.id, b.view.key, card.id, p.previousId, now, who);
+      this.s.db.run(
+        `INSERT INTO board_intake (project_id, view_key, column_id, set_at, set_by) VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT (project_id, view_key) DO UPDATE SET column_id = excluded.column_id, set_at = excluded.set_at, set_by = excluded.set_by`,
+        b.project.id, b.view.key, p.columnId, now, who,
+      );
+      this.s.record({ projectId: b.project.id, entityKind: 'board', entityId: b.project.id, action: 'board.intakeSet', data: { summary: intakeSetSummary(cutColumnName(column.label)) } });
+      return this.state(b.project, b.view, b.def);
+    });
   }
 
   /** La liste reçue est exactement l'ensemble des cartes affichées de la colonne (à l'origine). */
@@ -278,7 +358,7 @@ export class BoardArchiveService {
       const archived = this.archivedColumnIds(b);
       if (archived.has(p.id)) return this.state(b.project, b.view, b.def);
       if (!this.replayed) {
-        const problem = validateArchiveColumn(columns, archived, null, p.id);
+        const problem = validateArchiveColumn(columns, archived, this.chosenIntake(b.project.id, b.view.key), p.id);
         if (problem) throw new PosError('VALIDATION', problem);
       }
       this.s.db.run('INSERT INTO board_archived_columns (column_id, project_id, view_key, archived_at, archived_by) VALUES (?, ?, ?, ?, ?)', p.id, b.project.id, b.view.key, this.s.now(), this.s.actor.name);

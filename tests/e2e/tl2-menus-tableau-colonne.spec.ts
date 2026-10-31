@@ -127,7 +127,8 @@ test('menu de la colonne et renommer sur place : titre, entrée, Entrée, Échap
   await tabUntilFocused(page, menuBtn);
   await page.keyboard.press('Enter');
   const entries = page.getByRole('menu').getByRole('menuitem');
-  await expect(entries).toHaveText(['Renommer la colonne', 'Ajouter une carte en haut', 'Limite de cartes…']);
+  // T4b : la colonne affiche des cartes et reçoit les cartes nouvelles (la première) : s'y ajoutent « tout déplacer », « tout archiver » et le choix de la colonne d'accueil (inactif ici) ; « Archiver la colonne » n'y est pas.
+  await expect(entries).toHaveText(['Renommer la colonne', 'Ajouter une carte en haut', 'Limite de cartes…', 'Déplacer toutes les cartes…', 'Archiver toutes les cartes de cette colonne', 'Faire de cette colonne celle des cartes nouvelles']);
   await page.keyboard.press('Escape');
   await expect(menuBtn).toBeFocused();
 

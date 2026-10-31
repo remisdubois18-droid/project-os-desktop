@@ -298,14 +298,19 @@ test('archiver depuis la fiche ; supprimée puis restaurée de la corbeille, la 
   await expect.poll(() => columnRefs(page, todo)).toEqual(['C-1', 'C-2']);
   await expect(header(page, todo)).toHaveText(/2 cartes sur 1/);
 
-  // La colonne d'une carte archivée est retirée : la carte va dans la colonne d'arrivée et reste archivée.
+  // T4b (D-87) : « Retirer » n'existe plus ; la colonne d'une carte archivée s'archive à son tour. La carte reste archivée à part ; restaurée,
+  // elle revient dans la colonne qui reçoit les cartes nouvelles et l'écran le dit.
   await api(page, 'board.placeCard', { itemId: c3.id, viewKey: 'kanban', columnId: doing });
   await archiveBtn(page, 'C-3', 'Carte 3').click();
   await expect(card(page, 'C-3')).toHaveCount(0);
-  await api(page, 'board.removeColumn', { projectId, viewKey: 'kanban', id: doing, destinationId: todo, cardIds: [c3.id] });
+  await api(page, 'board.archiveColumn', { projectId, viewKey: 'kanban', id: doing });
   await expect(page.locator('.kanban-col')).toHaveCount(2);
-  dialog = await openPanel(page, 1);
-  await expect(dialog.locator('.archive-row[data-item-ref="C-3"]')).toContainText('Colonne d’origine : À faire');
+  dialog = await openPanel(page, 2);
+  await expect(dialog.locator('.archive-row[data-item-ref="C-3"]')).toContainText('Colonne d’origine : En cours');
+  await dialog.getByRole('button', { name: 'Restaurer la carte C-3 — Carte 3' }).click();
+  await expect(dialog.getByTestId('archive-status-visible')).toContainText('Sa colonne n’est plus là : la carte est revenue dans « À faire ».');
+  await page.keyboard.press('Escape');
+  await expect.poll(() => columnRefs(page, todo)).toContain('C-3');
   await app.close();
 });
 

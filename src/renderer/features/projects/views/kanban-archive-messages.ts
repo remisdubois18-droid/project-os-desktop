@@ -66,3 +66,44 @@ export const columnArchivedAnnouncement = (label: string): string => `Colonne «
 export const columnRestoredAnnouncement = (label: string): string => `Colonne « ${cutColumnName(label)} » restaurée.`;
 export const archiveColumnFailed = (label: string, message: string): string => `La colonne « ${cutColumnName(label)} » n’a pas été archivée. ${message}`;
 export const restoreColumnFailed = (label: string, message: string): string => `La colonne « ${cutColumnName(label)} » n’a pas été restaurée. ${message}`;
+
+// ---- Archiver toutes les cartes d'une colonne, déplacer toutes les cartes (T4b)
+export const ARCHIVE_ALL_ENTRY = 'Archiver toutes les cartes de cette colonne';
+export const MOVE_ALL_ENTRY = 'Déplacer toutes les cartes…';
+export const archiveAllTitle = (label: string): string => `Archiver les cartes de « ${cutColumnName(label)} »`;
+export const archiveAllAsk = (n: number, label: string): string =>
+  n === 1 ? `Archiver la carte de « ${cutColumnName(label)} » ? Vous pourrez la restaurer.` : `Archiver les ${n} cartes de « ${cutColumnName(label)} » ? Vous pourrez les restaurer une à une.`;
+export const archiveAllConfirm = (n: number): string => (n === 1 ? 'Archiver la carte' : `Archiver les ${n} cartes`);
+export const archiveAllTooMany = (n: number): string => `Cette colonne compte ${n} cartes : on n’en archive pas plus de 500 à la fois. Archivez-en d’abord une partie, puis recommencez.`;
+export const ARCHIVE_ALL_CANCEL = 'Annuler';
+export const ARCHIVE_ALL_CLOSE = 'Fermer';
+export const cardsArchivedBar = (n: number): string => plural(n, 'carte archivée', 'cartes archivées');
+export const undoAllName = (n: number, label: string): string => `Annuler l’archivage ${n === 1 ? 'de la carte' : `des ${n} cartes`} de « ${cutColumnName(label)} »`;
+export const cardsArchivedAnnouncement = (n: number, label: string): string => `${cardsArchivedBar(n)} de « ${cutColumnName(label)} ».`;
+export const cardsRestoredAnnouncement = (n: number): string => `${plural(n, 'carte restaurée', 'cartes restaurées')}.`;
+export const archiveAllFailed = (label: string, message: string): string => `Les cartes de « ${cutColumnName(label)} » n’ont pas été archivées. ${message}`;
+
+export const moveAllTitle = (label: string): string => `Déplacer les cartes de « ${cutColumnName(label)} »`;
+export const MOVE_ALL_FIELD = 'Colonne d’arrivée';
+export const MOVE_ALL_HELP = 'Les cartes arrivent à la fin de la colonne choisie, dans l’ordre d’avant. Elles gardent leur étape.';
+export const moveAllConfirm = (n: number): string => (n === 1 ? 'Déplacer la carte' : `Déplacer les ${n} cartes`);
+export const MOVE_ALL_CANCEL = 'Annuler';
+export const MOVE_ALL_NONE = 'Aucune autre colonne visible : créez ou restaurez une colonne pour y déplacer ces cartes.';
+export const moveAllTooMany = (n: number): string => `Cette colonne compte ${n} cartes : on n’en déplace pas plus de 500 à la fois. Déplacez-en d’abord une partie, puis recommencez.`;
+/** Limite de la colonne d'arrivée : signalée avant toute écriture, jamais un refus. */
+export const moveAllLimit = (column: string, after: number, limit: number, state: 'reached' | 'exceeded'): string =>
+  state === 'reached'
+    ? `« ${cutColumnName(column)} » atteindra sa limite de ${plural(limit, 'carte', 'cartes')}.`
+    : `« ${cutColumnName(column)} » dépassera sa limite : ${plural(after, 'carte', 'cartes')} sur ${limit}. Les cartes seront déplacées quand même.`;
+export const cardsMovedAnnouncement = (n: number, from: string, to: string): string => `${plural(n, 'carte déplacée', 'cartes déplacées')} de « ${cutColumnName(from)} » vers « ${cutColumnName(to)} ».`;
+export const moveAllFailed = (from: string, message: string): string => `Les cartes de « ${cutColumnName(from)} » n’ont pas été déplacées. ${message}`;
+
+// ---- Colonne qui reçoit les cartes nouvelles (T4b)
+export const INTAKE_ENTRY = 'Faire de cette colonne celle des cartes nouvelles';
+/** Phrase vraie (guide : fiche, import, réunion, connecteur et proposition créent leurs cartes sans rangement). */
+export const INTAKE_HELP = 'Les cartes créées en dehors du tableau (fiche, import, réunion) arrivent dans cette colonne.';
+export const INTAKE_ALREADY = 'Cette colonne reçoit déjà les cartes nouvelles.';
+export const INTAKE_BADGE = 'reçoit les cartes nouvelles';
+export const intakeSetAnnouncement = (label: string): string => `La colonne « ${cutColumnName(label)} » reçoit maintenant les cartes nouvelles. ${INTAKE_HELP}`;
+export const intakeFailed = (label: string, message: string): string => `La colonne « ${cutColumnName(label)} » ne reçoit pas les cartes nouvelles. ${message}`;
+export const intakeTooMany = (n: number): string => `${n} cartes n’ont pas de colonne : on n’en range pas plus de 500 à la fois. Rangez-en d’abord une partie dans une colonne, puis recommencez.`;

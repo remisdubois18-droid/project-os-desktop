@@ -83,7 +83,7 @@ const limitOf = (board: BoardState | null, key: string): { limit: number } | Rec
  * sans rangement est dans la première colonne ; sans colonne, une colonne provisoire « Cartes » porte toutes les cartes. Repli
  * (`limited` ou tableau non lu) : voir l'en-tête.
  */
-export function buildColumns(args: { mode: BoardMode; workflow: WorkflowDef | null; items: readonly Item[]; board: BoardState | null; limited: boolean }): BuiltColumns {
+export function buildColumns(args: { mode: BoardMode; workflow: WorkflowDef | null; items: readonly Item[]; board: BoardState | null; limited: boolean; intakeId?: string | null }): BuiltColumns {
   const { items, board } = args;
   const stateLabels = args.workflow ? Object.fromEntries(args.workflow.states.map((st) => [st.key, st.label])) : {};
   if ((args.limited || !board) && args.mode === 'fixed' && args.workflow) {
@@ -97,7 +97,7 @@ export function buildColumns(args: { mode: BoardMode; workflow: WorkflowDef | nu
     return { columns, stateLabels };
   }
   const read = args.limited || !board ? null : board;
-  const free = freeBoardColumns(read ? read.columns : [], items, read ? read.placements : []);
+  const free = freeBoardColumns(read ? read.columns : [], items, read ? read.placements : [], undefined, read ? (args.intakeId ?? null) : null);
   const byId = new Map(items.map((i) => [i.id, i]));
   const columns = free.columns.map(
     (c): ViewColumn => ({

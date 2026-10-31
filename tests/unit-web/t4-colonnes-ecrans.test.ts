@@ -44,11 +44,11 @@ describe('entrée « Archiver la colonne » du menu de la colonne (modèle pur)'
 describe('droits de l’archive des colonnes (modèle pur)', () => {
   const rights = { archive: 'yes', restore: 'yes', archiveColumn: 'yes', restoreColumn: 'yes', bulk: 'yes', move: 'yes' } as const;
   it('archiver et restaurer une colonne demandent les deux droits ; lecture refusée ou partielle ou seule : rien', () => {
-    expect(archiveAccess({ readOnly: false, read: 'yes', ...rights })).toMatchObject({ canColumns: true, canWrite: true, canBulk: true });
+    expect(archiveAccess({ readOnly: false, read: 'yes', ...rights })).toMatchObject({ canColumns: true, canWrite: true, canArchiveAll: true, canMoveAll: true });
     expect(archiveAccess({ readOnly: false, read: 'yes', ...rights, restoreColumn: 'no' }).canColumns).toBe(false);
     expect(archiveAccess({ readOnly: false, read: 'yes', ...rights, archiveColumn: 'no' }).canColumns).toBe(false);
     expect(archiveAccess({ readOnly: true, read: 'yes', ...rights }).canColumns).toBe(false);
-    expect(archiveAccess({ readOnly: false, read: 'partial', ...rights })).toMatchObject({ limited: true, canColumns: false, canBulk: false });
+    expect(archiveAccess({ readOnly: false, read: 'partial', ...rights })).toMatchObject({ limited: true, canColumns: false, canArchiveAll: false, canMoveAll: false });
     expect(archiveAccess({ readOnly: false, read: 'no', ...rights }).canColumns).toBe(false);
   });
 });
