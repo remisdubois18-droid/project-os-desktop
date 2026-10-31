@@ -168,6 +168,46 @@ export const boardsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'boards.0006_archived_columns',
+    description: 'Colonnes archivées du tableau Kanban (T4b) : un simple repère du tableau, restaurable, sans effet sur le projet',
+    up(db) {
+      db.exec(`
+        -- Une ligne = une colonne archivée ; restaurer supprime la ligne (le nom, la place, la limite et les rangements restent dans
+        -- leurs tables, intacts). Repère du tableau (D-66) : rien du projet ne la lit. Clé = la colonne (identifiant existant :
+        -- aucun identifiant créé), portée = le projet, tableau = la vue. Ni clé étrangère vers la colonne (un rejeu applique ce qu'il
+        -- reçoit ; la lecture joint board_columns et écarte une ligne forgée).
+        CREATE TABLE board_archived_columns (
+          column_id TEXT PRIMARY KEY,
+          project_id TEXT NOT NULL REFERENCES projects (id),
+          view_key TEXT NOT NULL,
+          archived_at TEXT NOT NULL,
+          archived_by TEXT NOT NULL
+        );
+        CREATE INDEX board_archived_columns_project ON board_archived_columns (project_id, view_key);
+      `);
+    },
+  },
+  {
+    id: 'boards.0007_intake_column',
+    description: 'Colonne qui reçoit les cartes nouvelles du tableau Kanban (T4b) : un réglage du tableau, sans effet sur le projet',
+    up(db) {
+      db.exec(`
+        -- Une ligne par tableau (projet, vue) qui a choisi sa colonne d'accueil ; absence de ligne = la première colonne non archivée
+        -- (comportement d'avant). Repère du tableau (D-66) : rien du projet ne la lit. Ni clé étrangère vers la colonne (un rejeu applique
+        -- ce qu'il reçoit ; la lecture joint board_columns et écarte une ligne forgée ; le retrait d'une colonne rejoué d'un poste ancien
+        -- supprime sa ligne).
+        CREATE TABLE board_intake (
+          project_id TEXT NOT NULL REFERENCES projects (id),
+          view_key TEXT NOT NULL,
+          column_id TEXT NOT NULL,
+          set_at TEXT NOT NULL,
+          set_by TEXT NOT NULL,
+          PRIMARY KEY (project_id, view_key)
+        );
+      `);
+    },
+  },
 ];
 
 /* ------------------------------------------------------------------------------------------------- boards.0004 */

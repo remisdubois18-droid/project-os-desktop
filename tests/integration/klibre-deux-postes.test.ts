@@ -23,6 +23,7 @@ import { createSyncServer } from '../../src/backend/sync-server/server';
 import { UUID_PATTERN } from '../../src/core/domain/ids';
 import { rankBetween } from '../../src/core/domain/rank';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { replayAsOldPost } from './t4-poste-ancien';
 
 const BOOT = 'jeton-d-amorcage-du-point-0123456789-abcdef';
 const VIEW = 'kanban';
@@ -259,7 +260,7 @@ describe('K-LIBRE : projet neuf et opérations de colonne sur deux postes à jou
       const done = columns.find((c) => c.label === 'Terminée')!;
       await w.a.call('board.placeCard', { itemId: cards[0]!.id, viewKey: VIEW, columnId: done.id });
       await settle(w);
-      await w.a.call('board.removeColumn', { projectId: project.id, viewKey: VIEW, id: done.id, destinationId: doing.id, cardIds: [cards[0]!.id] });
+      await replayAsOldPost(w.a, 'board.removeColumn', { projectId: project.id, viewKey: VIEW, id: done.id, destinationId: doing.id, cardIds: [cards[0]!.id] });
       await w.n.call('board.placeCard', { itemId: cards[1]!.id, viewKey: VIEW, columnId: done.id });
       await settle(w);
       await noConflict(w);
@@ -276,7 +277,7 @@ describe('K-LIBRE : projet neuf et opérations de colonne sur deux postes à jou
       const w = await world();
       const { project, columns } = await board(w);
       const cancelled = columns.find((c) => c.label === 'Annulée')!;
-      await w.a.call('board.removeColumn', { projectId: project.id, viewKey: VIEW, id: cancelled.id, destinationId: columns[0]!.id, cardIds: [] });
+      await replayAsOldPost(w.a, 'board.removeColumn', { projectId: project.id, viewKey: VIEW, id: cancelled.id, destinationId: columns[0]!.id, cardIds: [] });
       await w.n.call('board.setLimit', { projectId: project.id, viewKey: VIEW, columnKey: cancelled.id, limit: 4 });
       await settle(w);
       await noConflict(w);
@@ -295,8 +296,8 @@ describe('K-LIBRE : projet neuf et opérations de colonne sur deux postes à jou
       const done = columns.find((c) => c.label === 'Terminée')!;
       await w.a.call('board.placeCard', { itemId: cards[0]!.id, viewKey: VIEW, columnId: done.id });
       await settle(w);
-      await w.a.call('board.removeColumn', { projectId: project.id, viewKey: VIEW, id: done.id, destinationId: doing.id, cardIds: [cards[0]!.id] });
-      await w.n.call('board.removeColumn', { projectId: project.id, viewKey: VIEW, id: doing.id, destinationId: columns[0]!.id, cardIds: [] });
+      await replayAsOldPost(w.a, 'board.removeColumn', { projectId: project.id, viewKey: VIEW, id: done.id, destinationId: doing.id, cardIds: [cards[0]!.id] });
+      await replayAsOldPost(w.n, 'board.removeColumn', { projectId: project.id, viewKey: VIEW, id: doing.id, destinationId: columns[0]!.id, cardIds: [] });
       await settle(w);
       await noConflict(w);
       same(w);
@@ -310,7 +311,7 @@ describe('K-LIBRE : projet neuf et opérations de colonne sur deux postes à jou
       const w = await world();
       const { project, columns } = await board(w);
       const doing = columns.find((c) => c.label === 'En cours')!;
-      await w.a.call('board.removeColumn', { projectId: project.id, viewKey: VIEW, id: doing.id, destinationId: columns[0]!.id, cardIds: [] });
+      await replayAsOldPost(w.a, 'board.removeColumn', { projectId: project.id, viewKey: VIEW, id: doing.id, destinationId: columns[0]!.id, cardIds: [] });
       await w.n.call('board.updateColumn', { projectId: project.id, id: doing.id, rank: rankBetween(null, columns[0]!.rank) });
       await settle(w);
       await noConflict(w);
@@ -502,7 +503,7 @@ describe('K-LIBRE (g) : opérations forgées au point et chez le second poste (l
     await w.n.call('board.createColumn', { projectId: x.shared.id, viewKey: VIEW, label: 'Pour le retrait', rank: 'zz' });
     await settle(w);
     const added = (await w.n.call('board.get', { projectId: x.shared.id, viewKey: VIEW })).columns.find((c) => c.label === 'Pour le retrait')!;
-    await w.n.call('board.removeColumn', { projectId: x.shared.id, viewKey: VIEW, id: added.id, cardIds: [] });
+    await replayAsOldPost(w.n, 'board.removeColumn', { projectId: x.shared.id, viewKey: VIEW, id: added.id, cardIds: [] });
     await settle(w);
     const template = opsOf(w.n, 'board.removeColumn').at(-1)!;
     await w.n.call('board.createColumn', { projectId: x.shared.id, viewKey: VIEW, label: 'Autre pour le retrait', rank: 'zy' });

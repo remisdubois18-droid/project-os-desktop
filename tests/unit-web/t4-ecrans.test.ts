@@ -132,10 +132,10 @@ describe('entrée du menu du tableau et droits (modèle pur)', () => {
     expect(boardMenuEntries({ ...state, status: 'archived', canArchive: true })).not.toContain('archive');
   });
   it('droits : écrire demande les deux droits, lire seul garde la lecture ; lecture refusée ou partielle : limité', () => {
-    expect(archiveAccess({ readOnly: false, read: 'yes', archive: 'yes', restore: 'yes' })).toEqual({ limited: false, canWrite: true });
-    expect(archiveAccess({ readOnly: false, read: 'yes', archive: 'yes', restore: 'no' })).toEqual({ limited: false, canWrite: false });
-    expect(archiveAccess({ readOnly: true, read: 'yes', archive: 'yes', restore: 'yes' })).toEqual({ limited: false, canWrite: false });
-    expect(archiveAccess({ readOnly: false, read: 'partial', archive: 'yes', restore: 'yes' })).toEqual({ limited: true, canWrite: false });
-    expect(archiveAccess({ readOnly: false, read: 'no', archive: 'yes', restore: 'yes' })).toEqual({ limited: true, canWrite: false });
+    expect(archiveAccess({ readOnly: false, read: 'yes', archive: 'yes', restore: 'yes' })).toMatchObject({ limited: false, canWrite: true });
+    expect(archiveAccess({ readOnly: false, read: 'yes', archive: 'yes', restore: 'no' })).toMatchObject({ limited: false, canWrite: false });
+    expect(archiveAccess({ readOnly: true, read: 'yes', archive: 'yes', restore: 'yes' })).toMatchObject({ limited: false, canWrite: false });
+    expect(archiveAccess({ readOnly: false, read: 'partial', archive: 'yes', restore: 'yes' })).toMatchObject({ limited: true, canWrite: false });
+    expect(archiveAccess({ readOnly: false, read: 'no', archive: 'yes', restore: 'yes' })).toMatchObject({ limited: true, canWrite: false });
   });
 });

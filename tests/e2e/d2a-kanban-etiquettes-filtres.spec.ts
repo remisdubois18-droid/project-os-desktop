@@ -718,11 +718,11 @@ test('limite de cartes sur un tableau libre : réglée sur une colonne, dispara�
   await limitDialog(page, 'Fait').getByTestId('kanban-limit-save').click();
   await expect(freeCol(done.id).locator('.kanban-col-header .count')).toHaveText('0 carte sur 1');
   expect((await api<{ limits: { limit: number }[] }>(page, 'board.get', { projectId, viewKey: 'kanban' })).limits.map((l) => l.limit).sort()).toEqual([1, 3]);
-  // Retirer la colonne libre : sa limite disparaît avec elle, l'autre reste.
-  const first = cols[0]!;
-  await api(page, 'board.removeColumn', { projectId, viewKey: 'kanban', id: doing.id, destinationId: first.id, cardIds: [] });
+  // T4b (D-87) : « Retirer » n'existe plus, la colonne s'archive. Archivée, elle quitte le tableau mais garde sa limite (rien n'est
+  // perdu) ; la limite d'un retrait n'existe plus que pour le rejeu d'un poste ancien (essais d'intégration).
+  await api(page, 'board.archiveColumn', { projectId, viewKey: 'kanban', id: doing.id });
   await expect(page.locator('.kanban-col')).toHaveCount(2);
-  expect((await api<{ limits: { columnKey: string; limit: number }[] }>(page, 'board.get', { projectId, viewKey: 'kanban' })).limits).toEqual([{ columnKey: done.id, limit: 1 }]);
+  expect((await api<{ limits: { columnKey: string; limit: number }[] }>(page, 'board.get', { projectId, viewKey: 'kanban' })).limits.sort((a, b) => a.limit - b.limit)).toEqual([{ columnKey: done.id, limit: 1 }, { columnKey: doing.id, limit: 3 }]);
   await shot(page, 'd2a-limite-tableau-libre');
   await app.close();
 });

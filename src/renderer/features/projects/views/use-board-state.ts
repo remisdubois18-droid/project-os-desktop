@@ -12,6 +12,7 @@ import { useMemo } from 'react';
 import type { BoardState } from '../../../../core/contracts/api/boards';
 import type { Item } from '../../../../core/contracts/entities';
 import type { StateCategory, WorkflowDef } from '../../../../core/contracts/method';
+import { visibleColumns } from '../../../../core/domain/board-archive';
 import { cutColumnName, fixedBoardColumns, freeBoardColumns, validateColumnLabel, type BoardMode } from '../../../../core/domain/board';
 import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
@@ -60,6 +61,17 @@ export function stepColumnNames(workflow: WorkflowDef | null): string[] | null {
   return names.every((n) => validateColumnLabel(n).ok) ? names : null;
 }
 
+/**
+ * T4b : le tableau sans ses colonnes archivées. `board.get` rend toujours les colonnes archivées (`board_columns` n'est pas modifiée) ;
+ * c'est ici qu'elles sont écartées, pour tous les consommateurs (colonnes affichées, fenêtre « Colonnes », ajout rapide, menus). Les
+ * rangements restent : une carte rangée dans une colonne archivée est masquée avec elle (`hiddenIds`), jamais déplacée.
+ */
+export function withoutArchivedColumns(board: BoardState | null, archived: ReadonlySet<string>): BoardState | null {
+  if (!board || archived.size === 0) return board;
+  const columns = visibleColumns(board.columns, archived);
+  return { ...board, columns, ...(board.limits ? { limits: board.limits.filter((l) => !archived.has(l.columnKey)) } : {}) };
+}
+
 /** Limite de la colonne `key` d'après l'état du tableau (lecture limitée ou copie : aucune). */
 const limitOf = (board: BoardState | null, key: string): { limit: number } | Record<string, never> => {
   const found = board?.limits?.find((l) => l.columnKey === key);
@@ -71,7 +83,7 @@ const limitOf = (board: BoardState | null, key: string): { limit: number } | Rec
  * sans rangement est dans la première colonne ; sans colonne, une colonne provisoire « Cartes » porte toutes les cartes. Repli
  * (`limited` ou tableau non lu) : voir l'en-tête.
  */
-export function buildColumns(args: { mode: BoardMode; workflow: WorkflowDef | null; items: readonly Item[]; board: BoardState | null; limited: boolean }): BuiltColumns {
+export function buildColumns(args: { mode: BoardMode; workflow: WorkflowDef | null; items: readonly Item[]; board: BoardState | null; limited: boolean; intakeId?: string | null }): BuiltColumns {
   const { items, board } = args;
   const stateLabels = args.workflow ? Object.fromEntries(args.workflow.states.map((st) => [st.key, st.label])) : {};
   if ((args.limited || !board) && args.mode === 'fixed' && args.workflow) {
@@ -85,7 +97,7 @@ export function buildColumns(args: { mode: BoardMode; workflow: WorkflowDef | nu
     return { columns, stateLabels };
   }
   const read = args.limited || !board ? null : board;
-  const free = freeBoardColumns(read ? read.columns : [], items, read ? read.placements : []);
+  const free = freeBoardColumns(read ? read.columns : [], items, read ? read.placements : [], undefined, read ? (args.intakeId ?? null) : null);
   const byId = new Map(items.map((i) => [i.id, i]));
   const columns = free.columns.map(
     (c): ViewColumn => ({

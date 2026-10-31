@@ -275,13 +275,15 @@ export const compareFreeColumns = (a: FreeColumn, b: FreeColumn): number => comp
 /**
  * Colonnes d'un tableau libre et colonne de chaque carte. Une carte sans placement, ou placée dans une colonne qui n'existe
  * plus, est dans la première colonne. Sans colonne : une colonne provisoire « Cartes » porte toutes les cartes.
- * `typeKeys` (facultatif) limite aux types de la vue.
+ * `typeKeys` (facultatif) limite aux types de la vue. `intakeId` (facultatif, T4b) : colonne qui reçoit les cartes sans rangement ou rangées
+ * dans une colonne disparue ; absente ou inconnue : la première colonne, comme avant T4.
  */
 export function freeBoardColumns(
   columns: readonly FreeColumn[],
   cards: readonly { id: string; typeKey: string }[],
   placements: readonly { itemId: string; columnId: string }[],
   typeKeys?: readonly string[],
+  intakeId?: string | null,
 ): { columns: FreeBoardColumn[] } {
   const shown = cards.filter((c) => !typeKeys || typeKeys.includes(c.typeKey));
   const sorted = [...columns].sort(compareFreeColumns);
@@ -291,7 +293,7 @@ export function freeBoardColumns(
   const out: FreeBoardColumn[] = sorted.map((c) => ({ ...c, cardIds: [] }));
   const placed = new Map(placements.map((p) => [p.itemId, p.columnId]));
   for (const card of shown) {
-    const target = out.find((c) => c.id === placed.get(card.id)) ?? out[0]!;
+    const target = out.find((c) => c.id === placed.get(card.id)) ?? out.find((c) => c.id === intakeId) ?? out[0]!;
     target.cardIds.push(card.id);
   }
   return { columns: out };

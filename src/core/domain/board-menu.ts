@@ -8,7 +8,7 @@
 
 export type ProjectState = 'active' | 'closed' | 'archived';
 
-export type ColumnMenuKey = 'rename' | 'addTop' | 'limit';
+export type ColumnMenuKey = 'rename' | 'addTop' | 'limit' | 'moveAll' | 'archiveCards' | 'intake' | 'archive';
 
 export interface ColumnMenuState {
   /** Colonne provisoire d'un tableau sans colonne (identifiant vide, jamais modifiable). */
@@ -21,6 +21,14 @@ export interface ColumnMenuState {
   canAddTop: boolean;
   /** Droit de régler la limite de cartes (`board.setLimit`) : lecture complète, droit acquis, projet actif. */
   canLimit: boolean;
+  /** T4b : « Archiver la colonne » : droit d’archiver et de restaurer une colonne, lu sans trace, projet actif, ni colonne des cartes nouvelles ni dernière colonne visible. */
+  canArchive?: boolean;
+  /** T4b : « Archiver toutes les cartes de cette colonne » : droits acquis, projet actif, la colonne affiche au moins une carte. */
+  canArchiveCards?: boolean;
+  /** T4b : « Déplacer toutes les cartes… » : droit acquis, projet actif, la colonne affiche au moins une carte et une autre colonne visible existe. */
+  canMoveAll?: boolean;
+  /** T4b : « Faire de cette colonne celle des cartes nouvelles » : droit acquis, projet actif (inactive, avec sa raison, quand elle l'est déjà). */
+  canIntake?: boolean;
 }
 
 /** Entrées du menu d'une colonne, dans l'ordre d'affichage. */
@@ -30,6 +38,10 @@ export function columnMenuEntries(s: ColumnMenuState): ColumnMenuKey[] {
   if (s.canRename) keys.push('rename');
   if (s.canAddTop) keys.push('addTop');
   if (s.canLimit) keys.push('limit');
+  if (s.canMoveAll === true) keys.push('moveAll');
+  if (s.canArchiveCards === true) keys.push('archiveCards');
+  if (s.canIntake === true) keys.push('intake');
+  if (s.canArchive === true) keys.push('archive');
   return keys;
 }
 

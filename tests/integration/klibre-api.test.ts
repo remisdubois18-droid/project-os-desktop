@@ -17,6 +17,7 @@ import { rankFromIndex } from '../../src/core/domain/rank';
 import { boardsMigrations, startColumnId } from '../../src/backend/modules/boards/migrations';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { replayAsOldPost } from './t4-poste-ancien';
 
 let env: TestEnv;
 afterEach(() => env?.cleanup());
@@ -237,7 +238,7 @@ describe('K-LIBRE (c) : ranger une carte à étapes ne change jamais son étape 
     // retrait de la colonne alors que la carte A est supprimée : le retrait la compte, elle arrive dans la destination
     const again = await app.call('items.get', { id: a.id });
     await app.call('items.delete', { id: a.id, rev: again.rev });
-    const s = await app.call('board.removeColumn', { projectId: simple.id, viewKey: VIEW, id: cols[3]!.id, destinationId: cols[1]!.id, cardIds: [a.id, b.id] });
+    const s = await replayAsOldPost(app, 'board.removeColumn', { projectId: simple.id, viewKey: VIEW, id: cols[3]!.id, destinationId: cols[1]!.id, cardIds: [a.id, b.id] });
     expect(s.placements.map((p) => [p.itemId, p.columnId]).sort()).toEqual([a.id, b.id].map((id) => [id, cols[1]!.id]).sort());
     const back = await app.call('items.get', { id: a.id });
     await app.call('items.restore', { id: a.id, rev: back.rev });
@@ -260,7 +261,7 @@ describe('K-LIBRE (d) : créer, renommer, déplacer, retirer sur un tableau à �
     expect((await rejected(app.call('board.createColumn', { projectId: simple.id, viewKey: VIEW, label: 'Trente et une', rank: 'zzzz' }), 'VALIDATION')).message).toMatch(/30 colonnes au plus/);
   });
 
-  it('retirer : première colonne refusée, destination obligatoire, liste de cartes comparée à l’ensemble réel ; la limite part avec la colonne', async () => {
+  it('retirer : refusé à l’origine (D-87) ; rejoué d’un poste ancien, la limite part avec la colonne', async () => {
     const { app, simple, a, b } = await setup();
     const cols = (await get(app, simple.id)).columns;
     await rejected(app.call('board.removeColumn', { projectId: simple.id, viewKey: VIEW, id: cols[0]!.id, cardIds: [] }), 'VALIDATION');
@@ -268,9 +269,9 @@ describe('K-LIBRE (d) : créer, renommer, déplacer, retirer sur un tableau à �
     await app.call('board.placeCard', { itemId: b.id, viewKey: VIEW, columnId: cols[2]!.id });
     await app.call('board.setLimit', { projectId: simple.id, viewKey: VIEW, columnKey: cols[2]!.id, limit: 3 });
     expect((await get(app, simple.id)).limits).toEqual([{ columnKey: cols[2]!.id, limit: 3 }]);
-    expect((await rejected(app.call('board.removeColumn', { projectId: simple.id, viewKey: VIEW, id: cols[2]!.id, cardIds: [a.id, b.id] }), 'VALIDATION')).message).toBe('La colonne « Bloquée » contient 2 cartes. Où les mettre ?');
-    await rejected(app.call('board.removeColumn', { projectId: simple.id, viewKey: VIEW, id: cols[2]!.id, destinationId: cols[1]!.id, cardIds: [a.id] }), 'VALIDATION');
-    const s = await app.call('board.removeColumn', { projectId: simple.id, viewKey: VIEW, id: cols[2]!.id, destinationId: cols[1]!.id, cardIds: [a.id, b.id] });
+    expect((await rejected(app.call('board.removeColumn', { projectId: simple.id, viewKey: VIEW, id: cols[2]!.id, cardIds: [a.id, b.id] }), 'VALIDATION')).message).toBe('Retirer une colonne n’existe plus : archivez-la depuis le menu de la colonne, vous pourrez la restaurer.');
+    expect((await get(app, simple.id)).columns).toHaveLength(5);
+    const s = await replayAsOldPost(app, 'board.removeColumn', { projectId: simple.id, viewKey: VIEW, id: cols[2]!.id, destinationId: cols[1]!.id, cardIds: [a.id, b.id] });
     expect(s.columns.map((c) => c.label)).toEqual(['À faire', 'En cours', 'Terminée', 'Annulée']);
     expect(s.placements.every((p) => p.columnId === cols[1]!.id)).toBe(true);
     expect(s.limits).toEqual([]);

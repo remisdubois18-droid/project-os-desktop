@@ -11,6 +11,7 @@ import { call } from '../../api/client';
 import { callIfAllowed, loadGenerations, readProjectRights, SupersededLoadError } from '../../components/permissions';
 import type { Skipped } from './reminders-model';
 import { boardCardItems, type BoardCardProject } from '../../../core/reminders/board-cards';
+import { hiddenIds } from '../../../core/domain/board-archive';
 
 export interface RemindersLoad {
   today: string;
@@ -76,12 +77,13 @@ export async function loadReminders(): Promise<RemindersLoad> {
       // Cartes du tableau : la marque « Terminé » n'est lue que s'il y a une carte candidate datée et si le droit est acquis
       // (aucun appel refusé). Droit absent ou lecture en échec : la marque est « non lue » (jamais « aucune cochée »).
       let cards = boardCardItems(detail.method.definition, items);
-      // Archive (T4a, D-69) : une carte archivée ne rappelle plus. L'archive n'est lue que s'il y a une carte candidate et si le droit
+      // Archive (T4a, T4b, D-69) : une carte archivée, ou rangée dans une colonne archivée, ne rappelle plus. L'archive n'est lue que s'il y a une carte candidate et si le droit
       // est acquis (aucun appel refusé) ; lecture impossible ou droit absent : les cartes restent telles que le compte les lit.
       if (cards.length > 0 && can('board.getArchive')) {
         rights.ensureCurrent();
         try {
-          const archived = new Set((await call('board.getArchive', { projectId: summary.id })).cards.map((c) => c.itemId));
+          const state = await call('board.getArchive', { projectId: summary.id });
+          const archived = hiddenIds(state.cards, state.columns);
           cards = cards.filter((c) => !archived.has(c.id));
         } catch (e) {
           if (e instanceof SupersededLoadError) throw e;

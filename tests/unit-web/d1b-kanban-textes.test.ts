@@ -86,7 +86,7 @@ describe('D1B : textes du tableau', () => {
   describe('tableau sans étapes et colonnes', () => {
     it('ligne et « Pourquoi ? » : la phrase de D1B', () => {
       expect(T.modeFreeWhy('Tableau libre')).toBe(
-        'Votre méthode (« Tableau libre ») ne fixe pas d’étapes pour ces cartes : vous créez, nommez, déplacez et retirez les colonnes comme vous voulez. Placer une carte dans une colonne ne change aucune étape de la méthode, et ne la marque ni « terminée » ni « en retard » dans le tableau de bord et les rappels.',
+        'Votre méthode (« Tableau libre ») ne fixe pas d’étapes pour ces cartes : vous créez, nommez, déplacez et archivez les colonnes comme vous voulez. Placer une carte dans une colonne ne change aucune étape de la méthode, et ne la marque ni « terminée » ni « en retard » dans le tableau de bord et les rappels.',
       );
     });
     it('tableau vide, départ rapide, ajout', () => {
@@ -97,14 +97,12 @@ describe('D1B : textes du tableau', () => {
       expect(T.ADD_COLUMN).toBe('Ajouter une colonne');
       expect(T.PROVISIONAL_COLUMN_LABEL).toBe('Cartes');
     });
-    it('retrait', () => {
-      expect(T.removeAsk('Idées', 3)).toBe('La colonne « Idées » contient 3 cartes. Où les mettre ?');
-      expect(T.removeAsk('Idées', 1)).toBe('La colonne « Idées » contient 1 carte. Où les mettre ?');
-      expect(T.removeAsk('Idées', 0)).toBe('La colonne « Idées » est vide : la retirer ?');
-      expect(T.FIRST_COLUMN_CANNOT_REMOVE).toBe('La première colonne reçoit les cartes nouvelles : placez d’abord une autre colonne en première position.');
-      expect(T.removeStale('Idées')).toBe('La colonne « Idées » a changé depuis que vous l’avez affichée : rouvrez la fenêtre et recommencez.');
-      expect(T.removeTooMany('Idées')).toBe('La colonne « Idées » contient plus de 500 cartes : déplacez-en d’abord une partie.');
-      expect(T.REMOVE_FINAL).toBe('Le retrait est définitif : le nom de la colonne et sa limite de cartes sont perdus.');
+    it('archiver la colonne remplace le retrait (D-87)', () => {
+      expect(T.COLUMN_REMOVE).toBe('Archiver la colonne');
+      expect(T.COLUMN_ARCHIVE_HELP).toBe('Archiver cette colonne la range avec ses cartes ; vous pourrez la restaurer.');
+      expect(T.ARCHIVE_COLUMN_INTAKE).toBe('Cette colonne reçoit les cartes nouvelles : choisissez d’abord une autre colonne pour cela.');
+      expect(T.ARCHIVE_COLUMN_LAST).toBe('Gardez au moins une colonne visible.');
+      expect(Object.keys(T)).not.toEqual(expect.arrayContaining(['removeAsk', 'REMOVE_FINAL']));
     });
     it('ordre impossible et lecture limitée', () => {
       expect(T.ORDER_IMPOSSIBLE).toBe('Cette colonne a été déplacée trop de fois à cet endroit : placez-la ailleurs.');

@@ -6,7 +6,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import type { Item } from '../../../../core/contracts/entities';
-import type { BoardArchivedCardRecord } from '../../../../core/contracts/api/boards';
+import type { BoardArchivedCardRecord, BoardArchivedColumnRecord } from '../../../../core/contracts/api/boards';
 import { restoreTarget } from '../../../../core/domain/board-archive';
 import { toApiError } from '../../../api/client';
 import { Button, Modal, formatDateTime } from '../../../components/ui';
@@ -24,8 +24,15 @@ import {
   NO_COLUMN,
   PANEL_EMPTY,
   PANEL_LOADING,
+  PANEL_NO_COLUMN_RIGHT,
   PANEL_NO_RIGHT,
   PANEL_READ_ONLY,
+  UNKNOWN_COLUMN_LABEL,
+  columnCards,
+  columnRestoredAnnouncement,
+  columnsHeading,
+  restoreColumnFailed,
+  restoreColumnName,
   PANEL_TITLE,
   PANEL_UNREADABLE,
   RESTORE_BUTTON,
@@ -34,6 +41,8 @@ import {
   archiveFailed,
   archivedBy,
   archivedMention,
+  cardsArchivedBar,
+  undoAllName,
   cardRestoredAnnouncement,
   originColumn,
   panelHeading,
@@ -48,13 +57,19 @@ import './kanban-archive.css';
 // ---------------------------------------------------------------------------------------------- Message « Carte archivée · Annuler »
 
 /** Région d'état persistante (jamais retirée seule) : annoncée aux lecteurs d'écran, atteignable au clavier, fermée par « Fermer ce message » ou remplacée par le message suivant. */
-export function ArchiveUndoBar({ itemRef, title, busy, onUndo, onClose }: { itemRef: string; title: string; busy: boolean; onUndo: () => void; onClose: () => void }) {
+export function ArchiveUndoBar({ itemRef, title, busy, onUndo, onClose, many }: { itemRef: string; title: string; busy: boolean; onUndo: () => void; onClose: () => void; many?: { count: number; column: string } }) {
   return (
     <div className="kanban-archive-bar" role="status" aria-live="polite" data-testid="kanban-archive-bar">
       <p>
-        {CARD_ARCHIVED} · <span className="ref">{itemRef}</span>
+        {many ? (
+          cardsArchivedBar(many.count)
+        ) : (
+          <>
+            {CARD_ARCHIVED} · <span className="ref">{itemRef}</span>
+          </>
+        )}
       </p>
-      <Button size="sm" onClick={onUndo} aria-label={undoName(itemRef, title)} {...(busy ? { 'aria-busy': true } : {})} data-testid="kanban-archive-undo">
+      <Button size="sm" onClick={onUndo} aria-label={many ? undoAllName(many.count, many.column) : undoName(itemRef, title)} {...(busy ? { 'aria-busy': true } : {})} data-testid="kanban-archive-undo">
         {CARD_ARCHIVED_BAR_UNDO}
       </Button>
       <Button size="sm" onClick={onClose} aria-label={CARD_ARCHIVED_BAR_CLOSE} data-testid="kanban-archive-bar-close">
@@ -98,6 +113,13 @@ export interface ArchivePanelColumn {
 
 export interface ArchivePanelProps {
   cards: readonly BoardArchivedCardRecord[];
+  /** T4b : colonnes archivées, avec les cartes qui y sont rangées. */
+  archivedColumns?: readonly BoardArchivedColumnRecord[];
+  /** Toutes les colonnes du tableau, archivées comprises : le nom d'une colonne archivée vient d'ici. */
+  allColumns?: readonly ArchivePanelColumn[];
+  /** Restaurer une colonne est possible (projet actif, droits acquis). */
+  canRestoreColumns?: boolean;
+  onRestoreColumn?: (id: string) => Promise<void>;
   items: readonly Pick<Item, 'id' | 'ref' | 'title'>[];
   columns: readonly ArchivePanelColumn[];
   ready: boolean;
@@ -112,15 +134,17 @@ export interface ArchivePanelProps {
   onClose: () => void;
 }
 
-export function ArchivePanel({ cards, items, columns, ready, failed, canRestore, readOnly, onRestore, limitNote, onClose }: ArchivePanelProps) {
+export function ArchivePanel({ cards, archivedColumns = [], allColumns, canRestoreColumns = false, onRestoreColumn, items, columns, ready, failed, canRestore, readOnly, onRestore, limitNote, onClose }: ArchivePanelProps) {
   const toast = useToast();
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const focusAfter = useRef<string | null>(null);
+  const focusAfterColumn = useRef<string | null>(null);
   const byId = new Map(items.map((i) => [i.id, i]));
   // Une carte sans rangement est dans la première colonne : son nom est dit (« Première colonne » seulement s'il n'y a aucune colonne).
-  const columnName = (id: string | null) => columns.find((c) => c.id === id)?.label ?? columns[0]?.label ?? NO_COLUMN;
+  const named = allColumns ?? columns;
+  const columnName = (id: string | null) => named.find((c) => c.id === id)?.label ?? columns[0]?.label ?? NO_COLUMN;
 
   // Après une restauration, le focus passe à la ligne suivante (sinon au titre du panneau) dès que la ligne restaurée a disparu.
   useEffect(() => {
@@ -130,6 +154,31 @@ export function ArchivePanel({ cards, items, columns, ready, failed, canRestore,
     const next = document.querySelector<HTMLElement>('[data-testid="archive-restore"]');
     (next ?? headingRef.current)?.focus();
   });
+
+  // Après la restauration d'une colonne, le focus passe à la ligne de colonne suivante, sinon au titre du panneau.
+  useEffect(() => {
+    const id = focusAfterColumn.current;
+    if (id === null || archivedColumns.some((c) => c.columnId === id)) return;
+    focusAfterColumn.current = null;
+    const next = document.querySelector<HTMLElement>('[data-testid="archive-restore-column"]');
+    (next ?? headingRef.current)?.focus();
+  });
+
+  const restoreColumn = async (column: BoardArchivedColumnRecord) => {
+    const label = named.find((c) => c.id === column.columnId)?.label ?? UNKNOWN_COLUMN_LABEL;
+    setBusy(column.columnId);
+    try {
+      await onRestoreColumn?.(column.columnId);
+      focusAfterColumn.current = column.columnId;
+      setStatus(columnRestoredAnnouncement(label));
+    } catch (e) {
+      const message = restoreColumnFailed(label, toApiError(e).message);
+      setStatus(message);
+      toast.error(message);
+    } finally {
+      setBusy(null);
+    }
+  };
 
   const restore = async (card: BoardArchivedCardRecord) => {
     const item = byId.get(card.itemId);
@@ -160,11 +209,35 @@ export function ArchivePanel({ cards, items, columns, ready, failed, canRestore,
           <p role="alert">{PANEL_UNREADABLE}</p>
         ) : (
           <>
+            {readOnly ? <p className="small muted">{PANEL_READ_ONLY}</p> : !canRestore ? <p className="small muted">{PANEL_NO_RIGHT}</p> : !canRestoreColumns && archivedColumns.length > 0 ? <p className="small muted">{PANEL_NO_COLUMN_RIGHT}</p> : null}
+            {archivedColumns.length > 0 && (
+              <>
+                <h3 data-testid="archive-columns-heading">{columnsHeading(archivedColumns.length)}</h3>
+                <ul className="archive-list" data-testid="archive-columns">
+                  {archivedColumns.map((c) => {
+                    const label = named.find((x) => x.id === c.columnId)?.label ?? UNKNOWN_COLUMN_LABEL;
+                    return (
+                      <li key={c.columnId} className="archive-row" data-column-id={c.columnId}>
+                        <div className="archive-row-text">
+                          <span className="archive-row-title">{label}</span>
+                          <span className="small muted">{columnCards(c.cardIds.length)}</span>
+                          <span className="small muted">{archivedBy(c.archivedBy, formatDateTime(c.archivedAt))}</span>
+                        </div>
+                        {canRestoreColumns && !readOnly && onRestoreColumn && (
+                          <Button size="sm" onClick={() => void restoreColumn(c)} aria-label={restoreColumnName(label)} {...(busy === c.columnId ? { 'aria-busy': true } : {})} data-testid="archive-restore-column">
+                            {RESTORE_BUTTON}
+                          </Button>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </>
+            )}
             <h3 tabIndex={-1} ref={headingRef} data-testid="archive-heading">
               {panelHeading(cards.length)}
             </h3>
-            {cards.length === 0 && <p className="muted">{PANEL_EMPTY}</p>}
-            {readOnly ? <p className="small muted">{PANEL_READ_ONLY}</p> : !canRestore ? <p className="small muted">{PANEL_NO_RIGHT}</p> : null}
+            {cards.length === 0 && archivedColumns.length === 0 && <p className="muted">{PANEL_EMPTY}</p>}
             <ul className="archive-list">
               {cards.map((c) => {
                 const item = byId.get(c.itemId);
@@ -220,7 +293,7 @@ export function ItemArchiveSection({ item, kanbanViewKey, inKanban, projectId, c
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
   if (!inKanban || kanbanViewKey === null || item.deletedAt || archive.limited || !archive.ready || archive.failed) return null;
-  const isArchived = archive.hidden.has(item.id);
+  const isArchived = archive.archivedCards.has(item.id);
   if (!archive.canWrite && !isArchived) return null;
   const run = async (fn: () => Promise<void>, failed: (m: string) => string, done: (() => void) | null) => {
     setBusy(true);

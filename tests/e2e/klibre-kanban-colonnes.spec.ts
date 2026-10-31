@@ -121,14 +121,11 @@ test('projet à étapes : colonnes de départ, ajouter, renommer, déplacer, ret
   await expect(rowOf(page, 'Je m’en occupe')).toBeVisible();
   for (let i = 0; i < 5; i++) await rowOf(page, 'Revue').getByRole('button', { name: /^Monter/ }).click();
   await expect.poll(() => headers(page)).toEqual(['Revue', 'À faire', 'Je m’en occupe', 'Bloquée', 'Terminée', 'Annulée']);
-  // Retirer « Bloquée » (une carte) vers « À faire » : la boîte dit que le retrait est définitif.
-  await rowOf(page, 'Bloquée').getByRole('button', { name: /^Retirer/ }).click();
-  const ask = panel(page).getByTestId('kanban-remove-confirm');
-  await expect(ask).toContainText('La colonne « Bloquée » contient 1 carte. Où les mettre ?');
-  await expect(ask).toContainText('Le retrait est définitif : le nom de la colonne et sa limite de cartes sont perdus.');
-  await ask.getByLabel('Mettre les cartes dans').selectOption({ label: 'À faire' });
-  await shot(page, 'klibre-retrait-colonne-non-vide');
-  await ask.getByRole('button', { name: 'Retirer la colonne' }).click();
+  // T4b (D-87) : « Retirer » n'existe plus. « Archiver la colonne » range « Bloquée » avec sa carte, sans rien perdre.
+  await expect(panel(page).getByRole('button', { name: /^Retirer/ })).toHaveCount(0);
+  await expect(panel(page).getByTestId('kanban-archive-help')).toContainText('Archiver cette colonne la range avec ses cartes ; vous pourrez la restaurer.');
+  await rowOf(page, 'Bloquée').getByRole('button', { name: /^Archiver la colonne/ }).click();
+  await shot(page, 'klibre-archive-colonne-non-vide');
   await expect.poll(() => headers(page)).toEqual(['Revue', 'À faire', 'Je m’en occupe', 'Terminée', 'Annulée']);
   await closePanel(page);
   await expect(boardMenuButton(page)).toBeFocused(); // la fenêtre rend le focus au bouton du menu du tableau, d'où elle s'ouvre
@@ -136,7 +133,7 @@ test('projet à étapes : colonnes de départ, ajouter, renommer, déplacer, ret
   ({ app, page } = await reopen(app, s, 'Projet colonnes libres'));
   await expect.poll(() => headers(page)).toEqual(['Revue', 'À faire', 'Je m’en occupe', 'Terminée', 'Annulée']);
   await expect.poll(() => cardsIn(page, 'Revue')).toEqual(['A-1', 'A-3']);
-  await expect.poll(() => cardsIn(page, 'À faire')).toEqual(['A-2']);
+  await expect.poll(() => cardsIn(page, 'À faire')).toEqual([]);
   expect(await readout(page)).toEqual(t0);
 
   // 2. Glisser A-1 vers « Je m’en occupe » à une position précise : l'étape et la révision de la carte, son historique, le tableau de
@@ -177,9 +174,9 @@ test('projet à étapes : colonnes de départ, ajouter, renommer, déplacer, ret
   await tabUntilFocused(page, open);
   const a3Before = await api<{ state: string; rev: number }>(page, 'items.get', { id: a3.id });
   await page.keyboard.press('Alt+ArrowRight');
-  await expect.poll(() => cardsIn(page, 'À faire')).toEqual(['A-2', 'A-3']);
+  await expect.poll(() => cardsIn(page, 'À faire')).toEqual(['A-3']); // A-2 est archivée avec « Bloquée » (T4b, D-87)
   await expect(open).toBeFocused();
-  await expect(live(page)).toHaveText('A-3 est maintenant en position 2 sur 2 dans « À faire ».');
+  await expect(live(page)).toHaveText('A-3 est maintenant en position 1 sur 1 dans « À faire ».');
   expect(await api(page, 'items.get', { id: a3.id })).toMatchObject({ state: a3Before.state, rev: a3Before.rev });
   await expect(step(page, 'A-3')).toHaveText('Étape « À faire »');
   void a2;
@@ -257,18 +254,10 @@ test('clavier seul : les commandes de colonne ont une voie sans glisser, avec le
   await expect(rowOf(page, 'À examiner')).toBeVisible();
   await expect(rowOf(page, 'À examiner').getByRole('button', { name: /^Renommer/ })).toBeFocused();
 
-  // Retrait : la boîte reçoit le focus ; Échap la ferme (la fenêtre reste) et rend le focus à « Retirer » ; confirmé, le focus va à la colonne voisine.
-  const remove = rowOf(page, 'Annulée').getByRole('button', { name: /^Retirer/ });
-  await remove.focus();
+  // T4b (D-87) : « Archiver la colonne » au clavier (Entrée) ; la ligne disparaît, le focus va à la colonne voisine.
+  const archiveBtn = rowOf(page, 'Annulée').getByRole('button', { name: /^Archiver la colonne/ });
+  await archiveBtn.focus();
   await page.keyboard.press('Enter');
-  const confirm = panel(page).getByTestId('kanban-remove-confirm');
-  await expect(confirm.getByRole('button', { name: 'Retirer la colonne' })).toBeFocused();
-  await page.keyboard.press('Escape');
-  await expect(confirm).toHaveCount(0);
-  await expect(panel(page)).toBeVisible();
-  await expect(remove).toBeFocused();
-  await page.keyboard.press('Enter');
-  await page.keyboard.press('Enter'); // « Retirer la colonne » (focus initial de la boîte)
   await expect.poll(() => headers(page)).toEqual(['À faire', 'En cours', 'À examiner', 'Terminée']);
   await expect(rowOf(page, 'Terminée').getByRole('button', { name: /^Renommer/ })).toBeFocused();
   await page.keyboard.press('Escape');

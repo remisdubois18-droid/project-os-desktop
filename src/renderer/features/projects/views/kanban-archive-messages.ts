@@ -3,6 +3,7 @@
  * « Archiver » range **hors du tableau et des autres vues**, sans rien retirer du projet (D-66) ; « Supprimer » retire la carte du
  * projet (corbeille). La référence et le titre sont cités en entier. Les phrases du Journal viennent du noyau (`board-archive.ts`).
  */
+import { cutColumnName } from '../../../../core/domain/board';
 import { plural } from '../../../components/text';
 
 export const ARCHIVE_BUTTON = 'Archiver';
@@ -30,6 +31,7 @@ export const archiveEntryWithCount = (n: number): string => `Éléments archivé
 // ---- Panneau « Éléments archivés »
 export const PANEL_TITLE = 'Éléments archivés';
 export const PANEL_EMPTY = 'Rien n’est archivé sur ce tableau.';
+export const PANEL_NO_COLUMN_RIGHT = 'Votre compte ne peut pas restaurer de colonnes.';
 export const PANEL_LOADING = 'Chargement des éléments archivés…';
 export const PANEL_UNREADABLE = 'Impossible de lire les éléments archivés.';
 export const PANEL_READ_ONLY = 'Ce tableau est en lecture seule : les cartes archivées ne peuvent pas être restaurées ici.';
@@ -51,3 +53,57 @@ export const ITEM_ARCHIVED_DETAIL = 'Elle n’apparaît ni sur le tableau ni dan
 /** Mention visible : un texte simple, jamais un lien ni la couleur seule ; l'export contient toutes les cartes. */
 export const archivedMention = (n: number, withExport: boolean): string =>
   `${plural(n, 'élément archivé masqué', 'éléments archivés masqués')}. Ils se restaurent depuis « ${ARCHIVE_ENTRY.replace('…', '')} » du tableau Kanban.${withExport ? ' L’export de la vue les contient.' : ''}`;
+
+// ---- Colonnes archivées (T4b)
+export const ARCHIVE_COLUMN_ENTRY = 'Archiver la colonne';
+/** Nom accessible de l'entrée du menu et du bouton de la fenêtre « Colonnes » : l'objet est toujours nommé, le nom de la colonne coupé de façon idempotente. */
+export const archiveColumnName = (label: string): string => `Archiver la colonne « ${cutColumnName(label)} »`;
+export const columnsHeading = (n: number): string => plural(n, 'colonne archivée', 'colonnes archivées', 'Aucune colonne archivée');
+export const columnCards = (n: number): string => plural(n, 'carte', 'cartes', 'Aucune carte');
+export const restoreColumnName = (label: string): string => `Restaurer la colonne « ${cutColumnName(label)} »`;
+export const UNKNOWN_COLUMN_LABEL = 'Colonne introuvable';
+export const columnArchivedAnnouncement = (label: string): string => `Colonne « ${cutColumnName(label)} » archivée. Vous la retrouvez dans « ${ARCHIVE_ENTRY.replace('…', '')} » du menu du tableau.`;
+export const columnRestoredAnnouncement = (label: string): string => `Colonne « ${cutColumnName(label)} » restaurée.`;
+export const archiveColumnFailed = (label: string, message: string): string => `La colonne « ${cutColumnName(label)} » n’a pas été archivée. ${message}`;
+export const restoreColumnFailed = (label: string, message: string): string => `La colonne « ${cutColumnName(label)} » n’a pas été restaurée. ${message}`;
+
+// ---- Archiver toutes les cartes d'une colonne, déplacer toutes les cartes (T4b)
+export const ARCHIVE_ALL_ENTRY = 'Archiver toutes les cartes de cette colonne';
+export const MOVE_ALL_ENTRY = 'Déplacer toutes les cartes…';
+export const archiveAllTitle = (label: string): string => `Archiver les cartes de « ${cutColumnName(label)} »`;
+export const archiveAllAsk = (n: number, label: string): string =>
+  n === 1 ? `Archiver la carte de « ${cutColumnName(label)} » ? Vous pourrez la restaurer.` : `Archiver les ${n} cartes de « ${cutColumnName(label)} » ? Vous pourrez les restaurer une à une.`;
+export const archiveAllConfirm = (n: number): string => (n === 1 ? 'Archiver la carte' : `Archiver les ${n} cartes`);
+export const archiveAllTooMany = (n: number): string => `Cette colonne compte ${n} cartes : on n’en archive pas plus de 500 à la fois. Archivez-en d’abord une partie, puis recommencez.`;
+export const ARCHIVE_ALL_CANCEL = 'Annuler';
+export const ARCHIVE_ALL_CLOSE = 'Fermer';
+export const cardsArchivedBar = (n: number): string => plural(n, 'carte archivée', 'cartes archivées');
+export const undoAllName = (n: number, label: string): string => `Annuler l’archivage ${n === 1 ? 'de la carte' : `des ${n} cartes`} de « ${cutColumnName(label)} »`;
+export const cardsArchivedAnnouncement = (n: number, label: string): string => `${cardsArchivedBar(n)} de « ${cutColumnName(label)} ».`;
+export const cardsRestoredAnnouncement = (n: number): string => `${plural(n, 'carte restaurée', 'cartes restaurées')}.`;
+export const archiveAllFailed = (label: string, message: string): string => `Les cartes de « ${cutColumnName(label)} » n’ont pas été archivées. ${message}`;
+
+export const moveAllTitle = (label: string): string => `Déplacer les cartes de « ${cutColumnName(label)} »`;
+export const MOVE_ALL_FIELD = 'Colonne d’arrivée';
+export const MOVE_ALL_HELP = 'Les cartes arrivent à la fin de la colonne choisie, dans l’ordre d’avant. Elles gardent leur étape.';
+export const moveAllConfirm = (n: number): string => (n === 1 ? 'Déplacer la carte' : `Déplacer les ${n} cartes`);
+export const MOVE_ALL_CANCEL = 'Annuler';
+export const MOVE_ALL_NONE = 'Aucune autre colonne visible : créez ou restaurez une colonne pour y déplacer ces cartes.';
+export const moveAllTooMany = (n: number): string => `Cette colonne compte ${n} cartes : on n’en déplace pas plus de 500 à la fois. Déplacez-en d’abord une partie, puis recommencez.`;
+/** Limite de la colonne d'arrivée : signalée avant toute écriture, jamais un refus. */
+export const moveAllLimit = (column: string, after: number, limit: number, state: 'reached' | 'exceeded'): string =>
+  state === 'reached'
+    ? `« ${cutColumnName(column)} » atteindra sa limite de ${plural(limit, 'carte', 'cartes')}.`
+    : `« ${cutColumnName(column)} » dépassera sa limite : ${plural(after, 'carte', 'cartes')} sur ${limit}. Les cartes seront déplacées quand même.`;
+export const cardsMovedAnnouncement = (n: number, from: string, to: string): string => `${plural(n, 'carte déplacée', 'cartes déplacées')} de « ${cutColumnName(from)} » vers « ${cutColumnName(to)} ».`;
+export const moveAllFailed = (from: string, message: string): string => `Les cartes de « ${cutColumnName(from)} » n’ont pas été déplacées. ${message}`;
+
+// ---- Colonne qui reçoit les cartes nouvelles (T4b)
+export const INTAKE_ENTRY = 'Faire de cette colonne celle des cartes nouvelles';
+/** Phrase vraie (guide : fiche, import, réunion, connecteur et proposition créent leurs cartes sans rangement). */
+export const INTAKE_HELP = 'Les cartes créées en dehors du tableau (fiche, import, réunion) arrivent dans cette colonne.';
+export const INTAKE_ALREADY = 'Cette colonne reçoit déjà les cartes nouvelles.';
+export const INTAKE_BADGE = 'reçoit les cartes nouvelles';
+export const intakeSetAnnouncement = (label: string): string => `La colonne « ${cutColumnName(label)} » reçoit maintenant les cartes nouvelles. ${INTAKE_HELP}`;
+export const intakeFailed = (label: string, message: string): string => `La colonne « ${cutColumnName(label)} » ne reçoit pas les cartes nouvelles. ${message}`;
+export const intakeTooMany = (n: number): string => `${n} cartes n’ont pas de colonne : on n’en range pas plus de 500 à la fois. Rangez-en d’abord une partie dans une colonne, puis recommencez.`;
