@@ -105,13 +105,17 @@ export function KanbanCard({ item: i, def, stateLabels, dragging, overdue, dateP
         ))}
         <KanbanCardBadges itemRef={i.ref} counts={counts} />
       </div>
-      {(labels.length > 0 || onLabels) && (
+      {(labels.length > 0 || onLabels || archive) && (
         <div className="kanban-card-labels">
           <KanbanLabelChips labels={labels} />
-          {onLabels && <KanbanLabelsButton itemRef={i.ref} hasLabels={labels.length > 0} onClick={onLabels} />}
+          {(onLabels || archive) && (
+            <div className="kanban-card-actions">
+              {onLabels && <KanbanLabelsButton itemRef={i.ref} hasLabels={labels.length > 0} onClick={onLabels} />}
+              {archive && <KanbanArchiveButton itemRef={i.ref} title={i.title} busy={archive.busy} onClick={archive.onArchive} />}
+            </div>
+          )}
         </div>
       )}
-      {archive && <KanbanArchiveButton itemRef={i.ref} title={i.title} busy={archive.busy} onClick={archive.onArchive} />}
     </li>
   );
 }
