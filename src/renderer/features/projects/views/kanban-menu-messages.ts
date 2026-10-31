@@ -4,7 +4,7 @@
  */
 import { cutColumnName } from '../../../../core/domain/board';
 import { plural } from '../../../components/text';
-import { ARCHIVE_ENTRY } from './kanban-archive-messages';
+import { ARCHIVE_COLUMN_ENTRY, ARCHIVE_ENTRY } from './kanban-archive-messages';
 import { LIMIT_BUTTON } from './kanban-limit-messages';
 import type { BoardMenuKey, ColumnMenuKey } from '../../../../core/domain/board-menu';
 
@@ -32,6 +32,7 @@ export const COLUMN_ENTRY: Record<ColumnMenuKey, string> = {
   rename: 'Renommer la colonne',
   addTop: 'Ajouter une carte en haut',
   limit: LIMIT_BUTTON,
+  archive: ARCHIVE_COLUMN_ENTRY,
 };
 
 // ---- Renommer sur place

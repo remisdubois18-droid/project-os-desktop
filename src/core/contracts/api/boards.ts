@@ -20,6 +20,12 @@
  *   `board.archiveCards` / `board.restoreCards` reçoivent une liste de 1 à 500 cartes ; une liste dont **une seule** carte est d'un
  *   autre projet ou de forme hostile est refusée **en entier** (à l'origine comme au rejeu, sans l'indulgence de `removeColumn`).
  *   Archiver ne touche ni `Item`, ni `items.*`, ni rang, ni rangement, ni étape (D-66) ; `board.getArchive` ne rend jamais un titre.
+ * - T4b (« Archiver » une colonne, D-87) : table répliquée `board_archived_columns` (portée projet, clé = la colonne, tableau = la vue).
+ *   `board.archiveColumn` / `board.restoreColumn` ; une colonne archivée garde son nom, sa place, sa limite et ses rangements, et
+ *   emporte ses cartes. `board.removeColumn` **reste au contrat pour le rejeu d'un poste ancien** et est **refusé à l'origine**
+ *   (précédent de `board.setDisplay`) : plus aucune suppression définitive. `board.archiveColumnCards` (toutes les cartes affichées
+ *   d'une colonne, liste comparée à l'état réel à l'origine) et `board.moveAllCards` (rangs absolus décidés par l'écran) : une ligne de
+ *   Journal par carte. Une liste dont une seule carte ou colonne est d'un autre projet est refusée **en entier**, à l'origine et au rejeu.
  */
 import { z } from 'zod';
 import { BOARD_CREATE_MAX, BOARD_LABEL_CONTROL, BOARD_LABEL_CONTROL_MESSAGE, BOARD_LABEL_MAX, BOARD_REMOVE_MAX_CARDS } from '../../domain/board';
@@ -38,11 +44,21 @@ export interface BoardArchivedCardRecord {
   columnId: string | null;
 }
 
-/** Cartes archivées d'un projet (T4a), non supprimées, dans l'ordre de l'archivage. */
+/** Une colonne archivée (T4b), sans nom (l'écran joint avec `board.get`) ; `cardIds` : les cartes qui y sont rangées (non supprimées, non archivées une à une), calculées à la lecture. */
+export interface BoardArchivedColumnRecord {
+  columnId: string;
+  archivedAt: string;
+  archivedBy: string;
+  cardIds: string[];
+}
+
+/** Cartes et colonnes archivées d'un projet (T4a, T4b), non supprimées, dans l'ordre de l'archivage. */
 export interface BoardArchiveState {
   projectId: string;
   viewKey: string | null;
   cards: BoardArchivedCardRecord[];
+  /** Colonnes archivées du tableau annoncé (sans `viewKey` : de tous les tableaux du projet). */
+  columns: BoardArchivedColumnRecord[];
 }
 
 /** Cartes cochées « Terminé » d'un projet (D3) : un repère du tableau, rangé dans `board_done`, que rien du projet ne lit. */
@@ -165,6 +181,24 @@ export const boardParams = {
     viewKey,
     cards: z.array(z.strictObject({ itemId: cardId, columnId: cardId.nullable() })).min(1, 'Aucune carte à restaurer.').max(ARCHIVE_MAX_CARDS, `On ne restaure pas plus de ${ARCHIVE_MAX_CARDS} cartes à la fois : procédez en deux fois.`),
   }),
+  /** T4b : archiver (avec ses cartes) ou restaurer une colonne du tableau. */
+  'board.archiveColumn': z.strictObject({ projectId: idSchema, viewKey, id: cardId }),
+  'board.restoreColumn': z.strictObject({ projectId: idSchema, viewKey, id: cardId }),
+  /** T4b : archiver toutes les cartes affichées d'une colonne ; `itemIds` est comparée à l'état réel à l'origine. */
+  'board.archiveColumnCards': z.strictObject({
+    projectId: idSchema,
+    viewKey,
+    columnId: cardId,
+    itemIds: z.array(cardId).min(1, 'Aucune carte à archiver.').max(ARCHIVE_MAX_CARDS, `On n’archive pas plus de ${ARCHIVE_MAX_CARDS} cartes à la fois : procédez en deux fois.`),
+  }),
+  /** T4b : déplacer toutes les cartes affichées d'une colonne vers une autre, chacune à sa place absolue ; `cards` est comparée à l'état réel à l'origine. */
+  'board.moveAllCards': z.strictObject({
+    projectId: idSchema,
+    viewKey,
+    fromId: cardId,
+    toId: cardId,
+    cards: z.array(z.strictObject({ itemId: cardId, rank })).min(1, 'Aucune carte à déplacer.').max(ARCHIVE_MAX_CARDS, `On ne déplace pas plus de ${ARCHIVE_MAX_CARDS} cartes à la fois : procédez en deux fois.`),
+  }),
 };
 
 export interface BoardResults {
@@ -182,6 +216,10 @@ export interface BoardResults {
   'board.getArchive': BoardArchiveState;
   'board.archiveCards': BoardArchiveState;
   'board.restoreCards': BoardArchiveState;
+  'board.archiveColumn': BoardArchiveState;
+  'board.restoreColumn': BoardArchiveState;
+  'board.archiveColumnCards': BoardArchiveState;
+  'board.moveAllCards': BoardArchiveState;
 }
 
 export type BoardApi = ModuleApi<typeof boardParams, BoardResults>;

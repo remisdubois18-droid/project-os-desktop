@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { cutColumnName } from '../../src/core/domain/board';
 import * as messages from '../../src/renderer/features/projects/views/kanban-menu-messages';
 
-const FORBIDDEN = /workflow|objet|trait\b|Studio|dérogation|\brang\b|\bclé\b|identifiant|module|label\b|\btag\b|badge|Archiver|Filtrer|Exporter|bientôt/i;
+const FORBIDDEN = /workflow|objet|trait\b|Studio|dérogation|\brang\b|\bclé\b|identifiant|module|label\b|\btag\b|badge|Filtrer|Exporter|bientôt/i;
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 const NAMES = ['À faire', 'x'.repeat(60), 'é'.repeat(59) + '😀', '  espaces  ', 'Une « colonne » très longue '.repeat(5)];
 

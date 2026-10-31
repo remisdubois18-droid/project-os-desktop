@@ -11,6 +11,7 @@ import { PosError } from '../../src/core/contracts/errors';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { rankFromIndex } from '../../src/core/domain/rank';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { replayAsOldPost } from './t4-poste-ancien';
 
 let env: TestEnv;
 afterEach(() => env?.cleanup());
@@ -175,7 +176,7 @@ describe('la limite survit au tableau (c)', () => {
     await app.call('board.updateColumn', { projectId: libre.id, id: doing!.id, label: 'En route', rank: '00000001V' });
     expect((await get(app, libre.id)).limits).toEqual(expect.arrayContaining([{ columnKey: doing!.id, limit: 4 }, { columnKey: done!.id, limit: 9 }]));
     await app.call('board.placeCard', { itemId: l1.id, viewKey: VIEW, columnId: doing!.id });
-    await app.call('board.removeColumn', { projectId: libre.id, viewKey: VIEW, id: doing!.id, destinationId: todo!.id, cardIds: [l1.id] });
+    await replayAsOldPost(app, 'board.removeColumn', { projectId: libre.id, viewKey: VIEW, id: doing!.id, destinationId: todo!.id, cardIds: [l1.id] });
     expect((await get(app, libre.id)).limits).toEqual([{ columnKey: done!.id, limit: 9 }]);
     expect(stored(app, libre.id)).toBe(1);
   });

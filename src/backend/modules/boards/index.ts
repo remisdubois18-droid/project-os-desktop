@@ -27,6 +27,10 @@ function createBoardHandlers(ctx: ModuleContext): Handlers<keyof BoardApi & stri
     'board.getArchive': (p) => a().getArchive(p.projectId, p.viewKey),
     'board.archiveCards': (p) => a().archiveCards(p),
     'board.restoreCards': (p) => a().restoreCards(p),
+    'board.archiveColumn': (p) => a().archiveColumn(p),
+    'board.restoreColumn': (p) => a().restoreColumn(p),
+    'board.archiveColumnCards': (p) => a().archiveColumnCards(p),
+    'board.moveAllCards': (p) => a().moveAllCards(p),
   };
 }
 
@@ -45,9 +49,10 @@ export const boardsModule: BackendModule = {
    * `session.newEntityId()` (imposé au rejeu) ; rang, colonne, nom, masquage et limite sont posés en valeur absolue, jamais
    * incrémentés. Aucun fichier géré, aucune méthode non captée. `board_limits` (D2a) : limite de cartes d'une colonne.
    * `board_archived_cards` (T4a) : carte archivée, clé = la carte, portée = le projet ; posée en valeur absolue, aucun identifiant créé.
+   * `board_archived_columns` (T4b) : colonne archivée, clé = la colonne, portée = le projet, tableau = la vue ; posée en valeur absolue.
    * `board_done` (D3) : case « Terminé » d'une carte, clé = la carte (existante : aucun identifiant créé), posée en valeur absolue.
    */
-  replication: { replicatedTables: ['board_columns', 'board_placements', 'board_display', 'board_limits', 'board_done', 'board_archived_cards'] },
+  replication: { replicatedTables: ['board_columns', 'board_placements', 'board_display', 'board_limits', 'board_done', 'board_archived_cards', 'board_archived_columns'] },
   tableScopes: {
     board_columns: { kind: 'project', project: { column: 'project_id' } },
     board_placements: { kind: 'project', project: { column: 'project_id' } },
@@ -55,5 +60,6 @@ export const boardsModule: BackendModule = {
     board_limits: { kind: 'project', project: { column: 'project_id' } },
     board_done: { kind: 'project', project: { column: 'project_id' } },
     board_archived_cards: { kind: 'project', project: { column: 'project_id' } },
+    board_archived_columns: { kind: 'project', project: { column: 'project_id' } },
   },
 };

@@ -251,20 +251,18 @@ test('mode libre : colonnes construites, départ rapide sans doublon, cartes ran
   expect(quick.state).toBeNull();
   await page.getByLabel('Titre de la carte').press('Escape');
 
-  // 8. Retrait : la première colonne est refusée avec sa phrase ; une colonne non vide demande où vont ses cartes.
+  // 8. T4b (D-87) : « Retirer » n'existe plus ; la première colonne (celle des cartes nouvelles) ne s'archive pas, la raison est dite ;
+  // une colonne non vide s'archive avec ses cartes (elles reviennent à sa restauration).
   await openPanel(page);
-  await rowOf(page, 'Idées').getByRole('button', { name: /^Retirer/ }).click();
-  await expect(panel(page).getByTestId('kanban-remove-refused')).toHaveText('La première colonne reçoit les cartes nouvelles : placez d’abord une autre colonne en première position.');
-  await rowOf(page, 'Fait').getByRole('button', { name: /^Retirer/ }).click();
-  const ask = panel(page).getByTestId('kanban-remove-confirm');
-  await expect(ask).toContainText('La colonne « Fait » contient 2 cartes. Où les mettre ?');
-  await ask.getByLabel('Mettre les cartes dans').selectOption({ label: 'À faire' });
-  await shot(page, 'd1b-libre-retrait-colonne-non-vide');
-  await ask.getByRole('button', { name: 'Retirer la colonne' }).click();
+  await expect(rowOf(page, 'Idées').getByRole('button', { name: /^Retirer/ })).toHaveCount(0);
+  await expect(rowOf(page, 'Idées').getByRole('button', { name: /^Archiver la colonne/ })).toBeDisabled();
+  await expect(rowOf(page, 'Idées').getByRole('button', { name: /^Archiver la colonne/ })).toHaveAccessibleDescription('Cette colonne reçoit les cartes nouvelles : choisissez d’abord une autre colonne pour cela.');
+  await rowOf(page, 'Fait').getByRole('button', { name: /^Archiver la colonne/ }).click();
+  await shot(page, 'd1b-libre-archive-colonne-non-vide');
   await expect.poll(() => freeHeaders(page)).toEqual(['Idées', 'À faire', 'Je m’en occupe']);
   await closePanel(page);
   const todoNow = await idOf(page, projectId, 'À faire');
-  expect((await freeCards(page, todoNow)).sort()).toEqual([quick.ref, 'A-2'].sort());
+  expect(await freeCards(page, todoNow)).toEqual([]); // les deux cartes de « Fait » sont archivées avec leur colonne (elles reviennent à sa restauration)
 
   // 9. Historique du projet : « Carte placée… » lisible.
   await page.getByRole('tab', { name: 'Historique' }).click();

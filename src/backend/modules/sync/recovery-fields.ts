@@ -353,6 +353,10 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   // T4a : listes d'identifiants, aucune saisie de texte à verser au dossier de récupération.
   'board.archiveCards': none(),
   'board.restoreCards': none(),
+  'board.archiveColumn': none(),
+  'board.restoreColumn': none(),
+  'board.archiveColumnCards': none(),
+  'board.moveAllCards': none(),
   'board.resetDisplay': none(),
   // D2a : valeur numérique bornée, aucune saisie de texte à verser au dossier de récupération.
   'board.setLimit': none(),

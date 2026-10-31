@@ -3,6 +3,7 @@
  * définition de « carte archivée » pour le tableau, les trois autres vues et les rappels du tableau. D-66 : archiver ne retire
  * rien du projet ; seul le tableau et les vues qui le suivent masquent la carte.
  */
+import { compareFreeColumns, type FreeColumn } from './board';
 import { UUID_PATTERN } from './ids';
 
 /** Nombre maximal de cartes d'une même opération d'archive (même plafond que `board.removeColumn`). */
@@ -58,3 +59,65 @@ export function restoreTarget(
 /** Résumé du Journal d'un archivage : la référence seulement, jamais un titre ni un nombre de cartes. */
 export const cardArchivedSummary = (ref: string): string => `${ref} archivée du tableau`;
 export const cardRestoredSummary = (ref: string): string => `${ref} restaurée sur le tableau`;
+
+/* ------------------------------------------------------------------------------------------------ Colonnes (T4b) */
+
+/** Une colonne archivée : sa ligne dans `board_archived_columns` et les cartes qui y sont rangées (calculées à la lecture, jamais stockées). */
+export interface ArchivedColumn {
+  columnId: string;
+  archivedAt: string;
+  archivedBy: string;
+  cardIds: readonly string[];
+}
+
+/** Identifiants des cartes masquées : archivées une à une, ou rangées dans une colonne archivée. Une seule définition pour toutes les vues. */
+export function hiddenIds(cards: readonly Pick<ArchivedCard, 'itemId'>[], columns: readonly Pick<ArchivedColumn, 'cardIds'>[]): Set<string> {
+  const out = hiddenCardIds(cards);
+  for (const c of columns) for (const id of c.cardIds) out.add(id);
+  return out;
+}
+
+/** Colonnes non archivées (ordre conservé). */
+export function visibleColumns<T extends { id: string }>(columns: readonly T[], archived: ReadonlySet<string>): T[] {
+  return archived.size === 0 ? [...columns] : columns.filter((c) => !archived.has(c.id));
+}
+
+/**
+ * Colonne qui reçoit les cartes nouvelles : la colonne choisie si elle existe et n'est pas archivée ; sinon la première colonne non
+ * archivée ; sinon `null` (colonne provisoire). Sans réglage, c'est la première colonne : comportement d'avant T4.
+ */
+export function intakeColumnId(columns: readonly FreeColumn[], archived: ReadonlySet<string>, chosen: string | null): string | null {
+  const visible = visibleColumns(columns, archived);
+  if (chosen !== null && visible.some((c) => c.id === chosen)) return chosen;
+  return [...visible].sort(compareFreeColumns)[0]?.id ?? null;
+}
+
+export const COLUMN_UNKNOWN_MESSAGE = 'Cette colonne n’existe plus : rouvrez le tableau et recommencez.';
+export const COLUMN_ARCHIVED_MESSAGE = 'Cette colonne est archivée : restaurez-la d’abord.';
+export const COLUMN_INTAKE_MESSAGE = 'Cette colonne reçoit les cartes nouvelles : choisissez d’abord une autre colonne pour cela.';
+export const COLUMN_LAST_MESSAGE = 'Gardez au moins une colonne visible.';
+
+/** Raison d'un refus d'archiver la colonne `id`, ou `null`. Refuse la colonne des cartes nouvelles et la dernière colonne visible. */
+export function validateArchiveColumn(columns: readonly FreeColumn[], archived: ReadonlySet<string>, chosen: string | null, id: string): string | null {
+  if (!columns.some((c) => c.id === id)) return COLUMN_UNKNOWN_MESSAGE;
+  const visible = visibleColumns(columns, archived);
+  if (visible.length <= 1) return COLUMN_LAST_MESSAGE;
+  if (intakeColumnId(columns, archived, chosen) === id) return COLUMN_INTAKE_MESSAGE;
+  return null;
+}
+
+export const MOVE_ALL_SAME_MESSAGE = 'Choisissez une autre colonne pour y mettre les cartes.';
+export const MOVE_ALL_STALE_MESSAGE = 'La liste a changé, rouvrez le tableau.';
+export const MOVE_ALL_RANKS_MESSAGE = 'Chaque carte doit recevoir sa place dans la colonne d’arrivée.';
+
+/** Raison d'un refus de déplacer toutes les cartes de `from` vers `to`, ou `null`. Ni la même colonne, ni une colonne archivée. */
+export function validateMoveAll(columns: readonly FreeColumn[], archived: ReadonlySet<string>, from: string, to: string): string | null {
+  if (!columns.some((c) => c.id === from) || !columns.some((c) => c.id === to)) return COLUMN_UNKNOWN_MESSAGE;
+  if (from === to) return MOVE_ALL_SAME_MESSAGE;
+  if (archived.has(from) || archived.has(to)) return COLUMN_ARCHIVED_MESSAGE;
+  return null;
+}
+
+export const columnArchivedSummary = (label: string): string => `Colonne « ${label} » archivée`;
+export const columnRestoredSummary = (label: string): string => `Colonne « ${label} » restaurée`;
+export const cardMovedSummary = (ref: string, label: string): string => `${ref} déplacée dans « ${label} »`;

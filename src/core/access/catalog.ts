@@ -747,6 +747,12 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'board.getArchive': r('Lire les cartes archivées d’un tableau', 'items', project()),
   'board.archiveCards': w('Archiver des cartes du tableau', 'items', project()),
   'board.restoreCards': w('Restaurer des cartes archivées du tableau', 'items', project()),
+  // T4b : archiver ou restaurer une colonne = configuration du projet (groupe « Projets », comme `board.removeColumn` d'avant) ; archiver ou
+  // déplacer toutes les cartes d'une colonne = écrire des cartes (groupe « Objets », cible projet, droit contrôlé carte par carte par le service).
+  'board.archiveColumn': w('Archiver une colonne du tableau', 'projects', project()),
+  'board.restoreColumn': w('Restaurer une colonne archivée du tableau', 'projects', project()),
+  'board.archiveColumnCards': w('Archiver toutes les cartes d’une colonne', 'items', project()),
+  'board.moveAllCards': w('Déplacer toutes les cartes d’une colonne', 'items', project()),
 
   /* ---------------------------------------------------------------- Étiquettes d'un projet (module `labels`, D2a) */
   // Lire, créer et poser relèvent du groupe « Objets » (le Contributeur crée et pose sans quitter le tableau) ; renommer,

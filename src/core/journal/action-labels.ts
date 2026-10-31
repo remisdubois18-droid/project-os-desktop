@@ -136,6 +136,9 @@ export const ACTION_LABELS: Record<string, string> = {
   'board.doneUnchecked': 'Case « Terminé » décochée',
   'board.cardArchived': 'Carte archivée du tableau',
   'board.cardRestored': 'Carte restaurée sur le tableau',
+  'board.columnArchived': 'Colonne archivée',
+  'board.columnRestored': 'Colonne restaurée',
+  'board.cardMoved': 'Carte déplacée dans une autre colonne',
   // Étiquettes d'un projet (D2a) : le détail, avec l'ancienne et la nouvelle valeur, est dans le résumé (`data.summary`).
   'label.created': 'Étiquette créée',
   'label.updated': 'Étiquette modifiée',

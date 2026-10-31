@@ -79,3 +79,57 @@ describe('T4a : résumés du Journal', () => {
     expect(cardRestoredSummary('ACT-12')).toBe('ACT-12 restaurée sur le tableau');
   });
 });
+
+/* ------------------------------------------------------------------------------------------ Colonnes (T4b) */
+
+import {
+  COLUMN_INTAKE_MESSAGE,
+  COLUMN_LAST_MESSAGE,
+  COLUMN_UNKNOWN_MESSAGE,
+  MOVE_ALL_SAME_MESSAGE,
+  hiddenIds,
+  intakeColumnId,
+  validateArchiveColumn,
+  validateMoveAll,
+  visibleColumns,
+} from '../../src/core/domain/board-archive';
+
+describe('T4b : règles pures des colonnes archivées', () => {
+  const cols = [
+    { id: 'a', label: 'À faire', rank: '1' },
+    { id: 'b', label: 'En cours', rank: '2' },
+    { id: 'c', label: 'Fait', rank: '3' },
+  ];
+  it('une carte est masquée si elle est archivée une à une ou rangée dans une colonne archivée : une seule définition', () => {
+    expect([...hiddenIds([{ itemId: 'x' }], [{ cardIds: ['y', 'z'] }, { cardIds: ['x'] }])].sort()).toEqual(['x', 'y', 'z']);
+    expect(hiddenIds([], []).size).toBe(0);
+  });
+  it('colonnes visibles : l’ordre est conservé, rien d’archivé = tout', () => {
+    expect(visibleColumns(cols, new Set(['b'])).map((c) => c.id)).toEqual(['a', 'c']);
+    expect(visibleColumns(cols, new Set()).map((c) => c.id)).toEqual(['a', 'b', 'c']);
+  });
+  it('colonne des cartes nouvelles : la choisie si elle existe et n’est pas archivée, sinon la première colonne non archivée, sinon aucune', () => {
+    expect(intakeColumnId(cols, new Set(), null)).toBe('a');
+    expect(intakeColumnId(cols, new Set(), 'b')).toBe('b');
+    expect(intakeColumnId(cols, new Set(['a']), null)).toBe('b');
+    expect(intakeColumnId(cols, new Set(['b']), 'b')).toBe('a');
+    expect(intakeColumnId(cols, new Set(), 'disparue')).toBe('a');
+    expect(intakeColumnId(cols, new Set(['a', 'b', 'c']), null)).toBeNull();
+    expect(intakeColumnId([], new Set(), null)).toBeNull();
+  });
+  it('archiver une colonne : la colonne des cartes nouvelles et la dernière colonne visible sont refusées, une colonne inconnue aussi', () => {
+    expect(validateArchiveColumn(cols, new Set(), null, 'b')).toBeNull();
+    expect(validateArchiveColumn(cols, new Set(), null, 'a')).toBe(COLUMN_INTAKE_MESSAGE);
+    expect(validateArchiveColumn(cols, new Set(), 'b', 'b')).toBe(COLUMN_INTAKE_MESSAGE);
+    expect(validateArchiveColumn(cols, new Set(), 'b', 'a')).toBeNull();
+    expect(validateArchiveColumn(cols, new Set(['b', 'c']), null, 'a')).toBe(COLUMN_LAST_MESSAGE);
+    expect(validateArchiveColumn(cols, new Set(), null, 'zzz')).toBe(COLUMN_UNKNOWN_MESSAGE);
+  });
+  it('tout déplacer : ni la même colonne, ni une colonne archivée, ni une colonne inconnue', () => {
+    expect(validateMoveAll(cols, new Set(), 'a', 'b')).toBeNull();
+    expect(validateMoveAll(cols, new Set(), 'a', 'a')).toBe(MOVE_ALL_SAME_MESSAGE);
+    expect(validateMoveAll(cols, new Set(['b']), 'a', 'b')).toMatch(/archivée/);
+    expect(validateMoveAll(cols, new Set(['a']), 'a', 'b')).toMatch(/archivée/);
+    expect(validateMoveAll(cols, new Set(), 'a', 'zzz')).toBe(COLUMN_UNKNOWN_MESSAGE);
+  });
+});

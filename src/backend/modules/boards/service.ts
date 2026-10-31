@@ -18,7 +18,6 @@ import {
   startColumns,
   validateColumnLabel,
   validateNewColumns,
-  validateRemoveColumn,
   type BoardModeInfo,
   type DisplaySetting,
   type FreeColumn,
@@ -67,6 +66,8 @@ interface Board {
 const MIXED_MESSAGE = 'Ce tableau mélange des cartes avec et sans étapes : il ne peut pas s’afficher. Corrigez la méthode (menu Méthodes).';
 const DISPLAY_GONE = 'Les colonnes de ce tableau sont à vous : masquer et regrouper n’existent plus, retirez ou déplacez la colonne.';
 const UNKNOWN_COLUMN = 'Cette colonne n’existe plus : rouvrez la fenêtre et recommencez.';
+const REMOVE_GONE = 'Retirer une colonne n’existe plus : archivez-la depuis le menu de la colonne, vous pourrez la restaurer.';
+const COLUMN_ARCHIVED = 'Cette colonne est archivée : restaurez-la d’abord.';
 const PROVISIONAL_LIMIT = 'Créez d’abord une colonne : une limite se règle sur une colonne du tableau.';
 
 /** « « A » », « « A » et « B » », « « A », « B » et « C » ». */
@@ -134,6 +135,11 @@ export class BoardService {
       .map((r) => ({ columnKey: r.column_key, limit: Number(r.max_cards) }));
   }
 
+  /** T4b : une colonne archivée ne se renomme, ne se déplace, ne reçoit ni carte ni limite (restaurez-la d'abord) ; à l'origine seulement. */
+  private assertNotArchived(columnId: string): void {
+    if (!this.replayed && this.s.db.get('SELECT 1 AS x FROM board_archived_columns WHERE column_id = ?', columnId)) throw new PosError('IMMUTABLE', COLUMN_ARCHIVED);
+  }
+
   /** Un tableau qui mélange des cartes avec et sans étapes n'a pas de colonnes (refus pour tous) ; tous les autres sont libres. */
   private requireBoard(b: Board): void {
     if (b.info.mode === 'mixed') throw new PosError('VALIDATION', MIXED_MESSAGE);
@@ -199,7 +205,11 @@ export class BoardService {
       if (!this.replayed) {
         this.requireBoard(b);
         const message = validateNewColumns(this.columnRows(b.project.id, b.view.key).length, p.columns.length);
-        if (message) throw new PosError('VALIDATION', message);
+        if (message) {
+          // Les colonnes archivées comptent dans le plafond : la phrase le dit quand il y en a.
+          const archived = this.s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM board_archived_columns WHERE project_id = ? AND view_key = ?', b.project.id, b.view.key)?.n ?? 0;
+          throw new PosError('VALIDATION', archived > 0 && message.includes('au plus') ? `${message} Les colonnes archivées comptent.` : message);
+        }
       }
       const now = this.s.now();
       const who = this.s.actor.name;
@@ -213,6 +223,7 @@ export class BoardService {
     return this.s.tx(() => {
       const row = this.column(p.projectId, p.id);
       const b = this.board(row.project_id, row.view_key, true);
+      this.assertNotArchived(row.id);
       let label = row.label;
       if (p.label !== undefined) {
         const check = validateColumnLabel(p.label);
@@ -231,44 +242,33 @@ export class BoardService {
   }
 
   /**
-   * Retire une colonne libre. L'écran envoie la colonne d'arrivée et la liste des cartes à ranger ; **à l'origine** la liste
-   * doit être exactement l'ensemble des cartes alors placées dans la colonne (supprimées comprises). **Au rejeu** la liste reçue
-   * est appliquée telle quelle, la colonne est supprimée si elle existe encore, et toute ligne de placement du tableau dont la
-   * colonne n'existe plus est supprimée (aucune ligne orpheline : la carte se lit dans la première colonne).
+   * Retire une colonne libre — **refusé à l'origine** depuis T4b (D-87 : plus aucune suppression définitive ; « Archiver la colonne »
+   * la remplace, restaurable), sur le précédent de `board.setDisplay`. L'opération reste au contrat **pour le rejeu d'un poste
+   * ancien** : la liste reçue est appliquée telle quelle, la colonne est supprimée si elle existe encore, et toute ligne de
+   * placement du tableau dont la colonne n'existe plus est supprimée (aucune ligne orpheline : la carte se lit dans la première
+   * colonne). Sa limite, sa ligne d'archive de colonne disparaissent avec elle (sinon le fichier que le projet fabrique serait refusé).
    */
   removeColumn(p: { projectId: string; viewKey: string; id: string; destinationId?: string | undefined; cardIds: string[] }): BoardState {
     return this.s.tx(() => {
       const replayed = this.replayed;
+      if (!replayed) throw new PosError('VALIDATION', REMOVE_GONE);
       const b = this.board(p.projectId, p.viewKey, true);
       // Colonne du projet et du tableau annoncés : l'identifiant d'un autre projet est introuvable (rien n'est écrit).
       const existing = this.s.db.get<ColumnRow>('SELECT id, project_id, view_key, label, rank FROM board_columns WHERE id = ? AND project_id = ? AND view_key = ?', p.id, p.projectId, p.viewKey);
-      // Au rejeu, une colonne déjà retirée n'est jamais un échec.
-      if (!existing && !replayed) throw new PosError('NOT_FOUND', UNKNOWN_COLUMN, { id: p.id });
       const destination = p.destinationId ?? null;
-      if (!replayed) {
-        this.requireBoard(b);
-        const columns = this.columnRows(b.project.id, b.view.key).map(toFree);
-        const placed = this.s.db.all<PlacementRow>('SELECT item_id, column_id FROM board_placements WHERE project_id = ? AND view_key = ? AND column_id = ?', b.project.id, b.view.key, p.id).map((r) => r.item_id);
-        const message = validateRemoveColumn(columns, p.id, destination, placed.length);
-        if (message) throw new PosError('VALIDATION', message);
-        const sent = [...new Set(p.cardIds)].sort();
-        const actual = [...placed].sort();
-        if (sent.length !== p.cardIds.length || sent.length !== actual.length || sent.some((id, i) => id !== actual[i])) {
-          throw new PosError('VALIDATION', `La colonne « ${existing!.label} » a changé depuis que vous l’avez affichée : rouvrez la fenêtre et recommencez.`);
-        }
-      }
       const now = this.s.now();
       const who = this.s.actor.name;
-      // Au rejeu, l'opération vient d'un autre poste : seules les cartes de ce projet vont dans une colonne de ce tableau
+      // L'opération vient d'un autre poste : seules les cartes de ce projet vont dans une colonne de ce tableau
       // (les autres sont ignorées, jamais déplacées ni placées au nom de ce projet).
-      const cardIds = replayed ? this.ownCards(b.project.id, p.cardIds) : p.cardIds;
-      const target = destination !== null && (!replayed || this.columnRows(b.project.id, b.view.key).some((c) => c.id === destination)) ? destination : null;
+      const cardIds = this.ownCards(b.project.id, p.cardIds);
+      const target = destination !== null && this.columnRows(b.project.id, b.view.key).some((c) => c.id === destination) ? destination : null;
       if (target !== null) {
         for (const itemId of cardIds) this.upsertPlacement(b.project.id, b.view.key, itemId, target, now, who);
       }
       if (existing) this.s.db.run('DELETE FROM board_columns WHERE id = ?', existing.id);
-      // La limite d'une colonne retirée disparaît avec elle (à l'origine comme au rejeu, par l'identifiant de la colonne retirée).
+      // La limite et l'archive d'une colonne retirée disparaissent avec elle (par l'identifiant de la colonne retirée).
       this.s.db.run('DELETE FROM board_limits WHERE project_id = ? AND view_key = ? AND column_key = ?', b.project.id, b.view.key, p.id);
+      this.s.db.run('DELETE FROM board_archived_columns WHERE project_id = ? AND view_key = ? AND column_id = ?', b.project.id, b.view.key, p.id);
       this.s.db.run(
         `DELETE FROM board_placements WHERE project_id = ? AND view_key = ? AND column_id NOT IN (SELECT id FROM board_columns WHERE project_id = ? AND view_key = ?)`,
         b.project.id, b.view.key, b.project.id, b.view.key,
@@ -316,6 +316,7 @@ export class BoardService {
       }
       const column = this.s.db.get<ColumnRow>('SELECT id, project_id, view_key, label, rank FROM board_columns WHERE id = ? AND project_id = ? AND view_key = ?', p.columnId, item.projectId, p.viewKey);
       if (!column) throw new PosError('NOT_FOUND', UNKNOWN_COLUMN, { id: p.columnId });
+      this.assertNotArchived(column.id);
       const placed = this.s.db.get<PlacementRow>('SELECT item_id, column_id FROM board_placements WHERE item_id = ? AND view_key = ?', item.id, p.viewKey);
       if (placed?.column_id !== column.id) {
         this.upsertPlacement(item.projectId, p.viewKey, item.id, column.id, this.s.now(), this.s.actor.name);
@@ -398,6 +399,7 @@ export class BoardService {
         if (origin && p.columnKey === '') throw new PosError('VALIDATION', PROVISIONAL_LIMIT);
         if (origin || p.limit !== null) throw new PosError('NOT_FOUND', UNKNOWN_COLUMN, { id: p.columnKey });
       }
+      if (column) this.assertNotArchived(column.id);
       const name = column?.label ?? p.columnKey;
       const current = this.s.db.get<LimitRow>('SELECT column_key, max_cards FROM board_limits WHERE project_id = ? AND view_key = ? AND column_key = ?', b.project.id, b.view.key, p.columnKey);
       const before = current ? Number(current.max_cards) : null;

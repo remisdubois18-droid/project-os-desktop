@@ -18,6 +18,7 @@ import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-serve
 import { createSyncServer } from '../../src/backend/sync-server/server';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { replayAsOldPost } from './t4-poste-ancien';
 
 const BOOT = 'jeton-d-amorcage-du-point-0123456789-abcdef';
 let env: TestEnv;
@@ -164,7 +165,7 @@ describe('D2a : limites de cartes sur deux postes et un point (UC-42)', () => {
     const w = await world();
     const { libre, columns } = await boards(w);
     const [todo, doing] = columns;
-    await w.a.call('board.removeColumn', { projectId: libre.id, viewKey: VIEW, id: doing!.id, destinationId: todo!.id, cardIds: [] });
+    await replayAsOldPost(w.a, 'board.removeColumn', { projectId: libre.id, viewKey: VIEW, id: doing!.id, destinationId: todo!.id, cardIds: [] });
     await w.n.call('board.setLimit', { projectId: libre.id, viewKey: VIEW, columnKey: doing!.id, limit: 2 });
     await settle(w);
     await noConflict(w);
