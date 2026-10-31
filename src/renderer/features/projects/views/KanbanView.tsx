@@ -43,7 +43,7 @@ import { useCardCounts } from './use-card-counts';
 import { useDoneState } from './use-done-state';
 import { useLabelsState } from './use-labels-state';
 import { limitSentenceFor, useLimitGuard } from './use-limit-guard';
-import { buildColumns, stepColumnNames, useBoardState, type ViewColumn } from './use-board-state';
+import { buildColumns, stepColumnNames, useBoardState, withoutArchivedColumns, type ViewColumn } from './use-board-state';
 import { DATE_PASSED_FILTER_NOTE } from './kanban-dates-messages';
 import { boardMenuEntries, columnMenuEntries, type BoardMenuKey, type ColumnMenuKey } from '../../../../core/domain/board-menu';
 import { usePilotRights } from '../../../components/pilot-rights';
@@ -51,9 +51,9 @@ import { ClosureEntryDialogs, KanbanBoardMenu } from './KanbanBoardMenu';
 import { useClosureEntry } from './use-closure-entry';
 import { useBoardMenus, useMenuRights } from './use-board-menus';
 import { computeFilterContext, useFilterKeys, useSharedFilter } from './use-shared-filter';
-import { withoutArchived } from '../../../../core/domain/board-archive';
+import { intakeColumnId, withoutArchived } from '../../../../core/domain/board-archive';
 import { ArchivePanel, ArchiveUndoBar } from './KanbanArchivePanel';
-import { archiveFailed, restoreFailed } from './kanban-archive-messages';
+import { archiveFailed, archiveColumnFailed, columnArchivedAnnouncement, restoreFailed } from './kanban-archive-messages';
 import { useArchiveState } from './use-archive-state';
 
 /** Colonne du tableau avec les cartes terminées du tableau (elles ne comptent pas dans la limite, D3). */
@@ -81,6 +81,8 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const done = useDoneState({ projectId: ctx.project.id, readOnly, copy });
   // Archive des cartes (T4a) : un repère du tableau (D-66) ; droit lu sans trace, aucune lecture en copie ou en lecture limitée.
   const archive = useArchiveState({ projectId: ctx.project.id, viewKey: view.key, readOnly, copy });
+  // T4b : le tableau sans ses colonnes archivées (`board.get` les rend toujours) ; une carte rangée dans l'une d'elles est masquée avec elle.
+  const visibleBoard = withoutArchivedColumns(board.board, archive.archivedColumns);
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [undo, setUndo] = useState<{ id: string; ref: string; title: string } | null>(null);
   const [archiveBusy, setArchiveBusy] = useState<string | null>(null);
@@ -104,7 +106,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const [limitFor, setLimitFor] = useState<string | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
   // Réglage des colonnes : rien à régler dans un tableau sans colonne (la fenêtre n'aurait rien à montrer).
-  const arrangeable = board.canArrange && (board.board?.columns.length ?? 0) > 0;
+  const arrangeable = board.canArrange && (visibleBoard?.columns.length ?? 0) > 0;
   // Repli en lecture seule (lecture limitée, copie partielle) : aucune carte ne se déplace, rien ne se range.
   const moveLocked = readOnly || board.fallback;
   // « Commencer avec les étapes de la méthode » vient de créer les colonnes : le focus passe à la première, quand elle apparaît.
@@ -139,7 +141,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   }, [removedKey]);
   const boardRef = useRef<HTMLDivElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
-  const menus = useBoardMenus(view.key, board.board?.columns.map((c) => c.id) ?? [], wrapRef);
+  const menus = useBoardMenus(view.key, visibleBoard?.columns.map((c) => c.id) ?? [], wrapRef);
   // Projet clos ou archivé par un autre poste, repli en lecture seule, droit retiré : un renommage ou un ajout en tête ouvert se referme
   // (rien n'est écrit) au lieu de rester armé pour une réouverture ; le focus passe à un contrôle visible.
   useEffect(() => {
@@ -223,7 +225,9 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   // mention ni retenue par le filtre « En retard »).
   const today = toIsoDate(new Date());
   const { late, datePassed, doneIds, boxCards, env: filterEnv } = computeFilterContext({ def, items, allItems: ctx.items, assignments: labels.state?.assignments ?? [], today, me, doneRows: done.rows, doneLimited: done.limited, doneReady: done.ready });
-  const built = buildColumns({ mode: info.mode, workflow, items, board: board.board, limited: board.limited });
+  const built = buildColumns({ mode: info.mode, workflow, items, board: visibleBoard, limited: board.limited });
+  // Colonne qui reçoit les cartes nouvelles : la première colonne visible (T4b ; le réglage de l'étape 7 s'y ajoute).
+  const intakeKey = intakeColumnId(visibleBoard?.columns ?? [], new Set(), null);
   const { stateLabels } = built;
   // Les cartes terminées ne comptent pas dans la limite de cartes d'une colonne : chaque colonne porte l'ensemble.
   const columns: DoneColumn[] = built.columns.map((c) => ({ ...c, done: doneIds }));
@@ -429,6 +433,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const onColumnEntry = (columnId: string, key: ColumnMenuKey) => {
     if (key === 'rename') menus.startRename(columnId);
     else if (key === 'addTop') menus.openTop(columnId);
+    else if (key === 'archive') void archiveColumn(columnId);
     else setLimitFor(columnId);
   };
   const onBoardEntry = (key: BoardMenuKey) => {
@@ -474,6 +479,21 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
       setArchiveBusy(null);
     }
   };
+  /** Archive la colonne avec ses cartes ; le focus passe au menu de la colonne voisine (celle d'après, sinon celle d'avant). */
+  const archiveColumn = async (columnId: string) => {
+    const at = columns.findIndex((c) => c.key === columnId);
+    const label = columns[at]?.label ?? '';
+    const neighbour = columns[at + 1] ?? columns[at - 1];
+    try {
+      await archive.archiveColumn(columnId);
+      setLive(columnArchivedAnnouncement(label));
+      if (neighbour) menus.closeTop(neighbour.key);
+    } catch (e) {
+      const message = archiveColumnFailed(label, toApiError(e).message);
+      setLive(message);
+      toast.error(message);
+    }
+  };
   const closeArchivePanel = () => {
     setArchiveOpen(false);
     window.setTimeout(() => wrapRef.current?.querySelector<HTMLElement>('[data-testid="kanban-board-menu"]')?.focus(), 0);
@@ -486,7 +506,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
 
   return (
     <div className="kanban-wrap" ref={wrapRef} data-filter-frame="" {...filterKeys.frameProps}>
-      <KanbanModeNote steps={workflow !== null} methodName={ctx.method.definition.name} limited={board.fallback} menu={<KanbanBoardMenu keys={boardKeys} status={ctx.project.status} copy={copy} onSelect={onBoardEntry} archivedCount={archive.cards.length} />} />
+      <KanbanModeNote steps={workflow !== null} methodName={ctx.method.definition.name} limited={board.fallback} menu={<KanbanBoardMenu keys={boardKeys} status={ctx.project.status} copy={copy} onSelect={onBoardEntry} archivedCount={archive.cards.length + archive.columns.length} />} />
       <KanbanFilterBar shared what="cartes" me={me} keys={filterKeys.keys} filter={filter} onChange={setFilter} labels={labels.limited ? null : (labels.state?.labels ?? null)} people={peopleIn(items, filterEnv.personOf)} hidden={hiddenCards} doneInfo={boxCards > 0 && !done.limited ? { done: doneIds.size, total: boxCards } : null} />
       {dueRangesOf(filter).includes('late') && info.mode === 'free' ? (
         <p className="muted small" data-testid="kanban-date-passed-note">
@@ -511,6 +531,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
             canRename: menuRights.rename,
             canAddTop: menuRights.create && (index === 0 ? menuRights.reorder : menuRights.place),
             canLimit: board.canLimit,
+            canArchive: archive.canColumns && !moveLocked && !board.fallback && !col.provisional && columns.length > 1 && col.key !== intakeKey,
           });
           // Propriétés communes de l'ajout en bas et de l'ajout en tête : mêmes règles (type, champ obligatoire, limite, refus dits).
           const quickAddShared = {
@@ -609,7 +630,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
           <KanbanAddColumn
             projectId={ctx.project.id}
             viewKey={view.key}
-            columns={board.board?.columns ?? []}
+            columns={visibleBoard?.columns ?? []}
             provisional={columns[0]?.provisional === true}
             stepNames={stepColumnNames(workflow)}
             onStarted={() => (startFocus.current = true)}
@@ -619,9 +640,10 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
           <KanbanColumnsPanel
             projectId={ctx.project.id}
             viewKey={view.key}
-            columns={board.board?.columns ?? []}
-            placements={board.board?.placements ?? []}
+            columns={visibleBoard?.columns ?? []}
+            placements={visibleBoard?.placements ?? []}
             items={items}
+            {...(archive.canColumns ? { onArchive: archive.archiveColumn } : {})}
             onClose={() => setPanelOpen(false)}
           />
         )}
@@ -659,7 +681,11 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
           <ArchivePanel
             cards={archive.cards}
             items={ctx.items}
-            columns={(board.board?.columns ?? []).map((c) => ({ id: c.id, label: c.label }))}
+            columns={(visibleBoard?.columns ?? []).map((c) => ({ id: c.id, label: c.label }))}
+            allColumns={(board.board?.columns ?? []).map((c) => ({ id: c.id, label: c.label }))}
+            archivedColumns={archive.columns}
+            canRestoreColumns={archive.canColumns}
+            onRestoreColumn={archive.restoreColumn}
             ready={archive.ready}
             failed={archive.failed}
             canRestore={archive.canWrite}

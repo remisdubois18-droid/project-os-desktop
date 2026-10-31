@@ -144,15 +144,16 @@ describe('fenêtre « Colonnes » d’un projet à étapes (plus de mode fixe)',
           items: [item('1', 'A-1', 'annulee'), item('2', 'A-2', 'annulee'), item('3', 'A-3', 'a_faire')],
           columns,
           placements: [{ itemId: '1', columnId: 'c' }, { itemId: '2', columnId: 'c' }],
+          onArchive: async () => undefined,
           onClose: () => {},
           ...over,
         }),
       ),
     );
-  it('une ligne par colonne du tableau avec Monter, Descendre, Renommer, Retirer (contraire de « Masquer / Afficher »)', () => {
+  it('une ligne par colonne du tableau avec Monter, Descendre, Renommer, Archiver la colonne (D-87 ; contraire de « Masquer / Afficher »)', () => {
     const html = render();
     expect(html).toContain('Colonnes du tableau');
-    for (const label of ['Monter', 'Descendre', 'Renommer', 'Retirer']) expect(html).toContain(label);
+    for (const label of ['Monter', 'Descendre', 'Renommer', 'Archiver la colonne']) expect(html).toContain(label);
     for (const gone of ['Masquer', 'Afficher', 'Regrouper', 'Défaire le regroupement']) expect(html).not.toContain(gone);
     expect(html).toContain('data-col-row="a"');
     expect(html).not.toContain('(étape « En cours » de la méthode)');
@@ -213,15 +214,16 @@ describe('étape 6 — fenêtre « Colonnes » d’un tableau sans étapes', () 
           columns,
           placements: [{ itemId: '1', columnId: 'c' }, { itemId: '2', columnId: 'c' }],
           items: [item('1', 'C-1', null), item('2', 'C-2', null), item('3', 'C-3', null)],
+          onArchive: async () => undefined,
           onClose: () => {},
           ...over,
         }),
       ),
     );
-  it('une ligne par colonne avec Monter, Descendre, Renommer, Retirer ; le nombre de cartes de chaque colonne', () => {
+  it('une ligne par colonne avec Monter, Descendre, Renommer, Archiver la colonne ; le nombre de cartes de chaque colonne', () => {
     const out = render();
     for (const id of ['a', 'b', 'c']) expect(out).toContain(`data-col-row="${id}"`);
-    for (const label of ['Monter', 'Descendre', 'Renommer', 'Retirer']) expect(out).toContain(label);
+    for (const label of ['Monter', 'Descendre', 'Renommer', 'Archiver la colonne']) expect(out).toContain(label);
     const last = out.slice(out.indexOf('data-col-row="c"'));
     expect(last).toContain('2 cartes');
     const first = out.slice(out.indexOf('data-col-row="a"'), out.indexOf('data-col-row="b"'));
