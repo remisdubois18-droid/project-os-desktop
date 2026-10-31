@@ -17,6 +17,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { UUID_PATTERN } from '../../src/core/domain/ids';
 import { rankBetween } from '../../src/core/domain/rank';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { replayAsOldPost } from './t4-poste-ancien';
 
 const BOOT = 'jeton-d-amorcage-du-point-0123456789-abcdef';
 const VIEW = 'kanban';
@@ -179,7 +180,7 @@ describe('CORR-AUDIT-47 point 2 : board.removeColumn rejoué avec des cartes d�
 
     // Un vrai retrait donne la forme de l'opération ; la copie forgée désigne les cartes de B.
     const [first, second, third] = [columns[0]!, columns[1]!, columns[2]!];
-    await w.a.call('board.removeColumn', { projectId: a1.id, viewKey: VIEW, id: third.id, destinationId: second.id, cardIds: [] });
+    await replayAsOldPost(w.a, 'board.removeColumn', { projectId: a1.id, viewKey: VIEW, id: third.id, destinationId: second.id, cardIds: [] });
     const original = opsOf(w.a, 'board.removeColumn').at(-1)!;
     forge(w.a, original, 'op-forgee-retrait', { ...JSON.parse(original.params!), id: first.id, destinationId: second.id, cardIds: [x.id, y.id] });
     await w.a.call('sync.syncNow');

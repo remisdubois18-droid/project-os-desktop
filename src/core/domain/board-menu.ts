@@ -8,7 +8,7 @@
 
 export type ProjectState = 'active' | 'closed' | 'archived';
 
-export type ColumnMenuKey = 'rename' | 'addTop' | 'limit';
+export type ColumnMenuKey = 'rename' | 'addTop' | 'limit' | 'archive';
 
 export interface ColumnMenuState {
   /** Colonne provisoire d'un tableau sans colonne (identifiant vide, jamais modifiable). */
@@ -21,6 +21,8 @@ export interface ColumnMenuState {
   canAddTop: boolean;
   /** Droit de régler la limite de cartes (`board.setLimit`) : lecture complète, droit acquis, projet actif. */
   canLimit: boolean;
+  /** T4b : « Archiver la colonne » : droit d’archiver et de restaurer une colonne, lu sans trace, projet actif, ni colonne des cartes nouvelles ni dernière colonne visible. */
+  canArchive?: boolean;
 }
 
 /** Entrées du menu d'une colonne, dans l'ordre d'affichage. */
@@ -30,6 +32,7 @@ export function columnMenuEntries(s: ColumnMenuState): ColumnMenuKey[] {
   if (s.canRename) keys.push('rename');
   if (s.canAddTop) keys.push('addTop');
   if (s.canLimit) keys.push('limit');
+  if (s.canArchive === true) keys.push('archive');
   return keys;
 }
 
