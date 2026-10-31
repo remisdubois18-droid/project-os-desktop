@@ -4,7 +4,7 @@ import { MenuButton } from '../../../components/Menu';
 import { COLUMN_ENTRY, COLUMN_MENU_BUTTON, columnMenuName } from './kanban-menu-messages';
 import './kanban-menu.css';
 
-export function KanbanColumnMenu({ label, keys, onSelect, defaultOpen }: { label: string; keys: ColumnMenuKey[]; onSelect: (key: ColumnMenuKey) => void; defaultOpen?: boolean }) {
+export function KanbanColumnMenu({ label, keys, onSelect, defaultOpen, disabled }: { label: string; keys: ColumnMenuKey[]; onSelect: (key: ColumnMenuKey) => void; defaultOpen?: boolean; disabled?: Partial<Record<ColumnMenuKey, string>> }) {
   if (keys.length === 0) return null;
   return (
     <MenuButton
@@ -14,7 +14,7 @@ export function KanbanColumnMenu({ label, keys, onSelect, defaultOpen }: { label
       label={COLUMN_MENU_BUTTON}
       ariaLabel={columnMenuName(label)}
       testId="kanban-col-menu"
-      entries={keys.map((k) => ({ key: k, label: COLUMN_ENTRY[k], testId: `kanban-col-menu-${k}`, onSelect: () => onSelect(k) }))}
+      entries={keys.map((k) => ({ key: k, label: COLUMN_ENTRY[k], testId: `kanban-col-menu-${k}`, onSelect: () => onSelect(k), ...(disabled?.[k] ? { disabled: disabled[k]! } : {}) }))}
     />
   );
 }

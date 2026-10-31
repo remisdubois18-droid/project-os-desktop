@@ -139,6 +139,7 @@ export const ACTION_LABELS: Record<string, string> = {
   'board.columnArchived': 'Colonne archivée',
   'board.columnRestored': 'Colonne restaurée',
   'board.cardMoved': 'Carte déplacée dans une autre colonne',
+  'board.intakeSet': 'Colonne des cartes nouvelles choisie',
   // Étiquettes d'un projet (D2a) : le détail, avec l'ancienne et la nouvelle valeur, est dans le résumé (`data.summary`).
   'label.created': 'Étiquette créée',
   'label.updated': 'Étiquette modifiée',

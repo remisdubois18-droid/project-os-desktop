@@ -238,3 +238,38 @@ describe('T4b : opérations de colonne forgées reçues (leçon 2 de l’audit c
     for (const t of traced) expect(['board.archiveColumn', 'board.restoreColumn']).toContain(t.method);
   }, 300_000);
 });
+
+describe('T4b : compte à lecture partielle et réplication d’équipe (P7, relevé des colonnes)', () => {
+  it('relevé de ce que reçoit un compte qui ne lit qu’une partie du projet : lignes d’archive de colonne et de réglage, événements, noms de colonnes, archive par l’API', async () => {
+    const w = await world();
+    const role = await w.a.call('access.createRole', {
+      name: 'Mes objets',
+      permissions: [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' }, rule: { op: 'eq', field: 'responsable', value: '@moi' } }],
+    });
+    const projet = await w.a.call('projects.create', { name: 'Lecture partielle', methodKey: 'builtin.board' });
+    await w.a.call('access.assign', { accountId: w.nina.id, roleId: role.id, scope: { kind: 'project', projectId: projet.id } });
+    const cols = (await w.a.call('board.createColumns', { projectId: projet.id, viewKey: VIEW, columns: [{ label: 'Première', rank: '00000001V' }, { label: 'COLONNE-SECRETE-DE-CAMILLE', rank: '00000002V' }, { label: 'Troisième', rank: '00000003V' }] })).columns;
+    const secret = cols.find((c) => c.label === 'COLONNE-SECRETE-DE-CAMILLE')!;
+    const first = cols.find((c) => c.label === 'Première')!;
+    const third = cols.find((c) => c.label === 'Troisième')!;
+    await settle(w);
+    await w.a.call('board.archiveColumn', { projectId: projet.id, viewKey: VIEW, id: secret.id });
+    await w.a.call('board.setIntakeColumn', { projectId: projet.id, viewKey: VIEW, columnId: third.id, previousId: first.id, cardIds: [] });
+    await settle(w);
+    for (const x of [w.a, w.n, w.p]) expect(failedHere(x)).toEqual([]);
+    const db = w.n.requireSession().db;
+    const archived = COLS(w.n);
+    const intake = db.all(`SELECT * FROM board_intake`);
+    const events = colEvents(w.n);
+    const named = db.all<{ label: string }>(`SELECT label FROM board_columns WHERE label LIKE 'COLONNE-SECRETE%'`);
+    // Constat consigné au Journal de la fiche : ce que le poste de Nina reçoit.
+    console.info(`[t4b] constat partiel : archives de colonne reçues ${archived.length}, réglages ${intake.length}, événements ${events.length}, noms de colonne ${named.length}`);
+    expect(archived, 'aucune ligne d’archive de colonne ne parvient à ce poste').toEqual([]);
+    expect(intake, 'aucun réglage de la colonne d’accueil ne parvient à ce poste').toEqual([]);
+    expect(events, 'aucun événement d’archive de colonne ne parvient à ce poste').toEqual([]);
+    expect(JSON.stringify([archived, intake, events])).not.toContain('COLONNE-SECRETE-DE-CAMILLE');
+    expect(named, 'le nom de la colonne ne parvient pas à ce poste').toEqual([]);
+    await expect(w.n.call('board.getArchive', { projectId: projet.id, viewKey: VIEW })).rejects.toBeTruthy();
+    await expect(w.n.call('board.archiveColumn', { projectId: projet.id, viewKey: VIEW, id: first.id })).rejects.toBeTruthy();
+  }, 300_000);
+});
