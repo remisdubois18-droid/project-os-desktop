@@ -52,7 +52,7 @@ describe('F3B partie B — fin de prêt', () => {
     const name = kit.files().find((f) => f.includes('-retour-'))!;
     const path = `${kit.reserved}/${name}`;
     const view = await call(kit.paul.app, 'projectfile.inspect', { filePath: path });
-    await call(kit.paul.app, 'projectfile.take', { filePath: path, expected: { bodySha256: view.bodySha256, offerId: view.relay.offer?.relayId ?? null, motiveRequired: view.relay.motiveRequired } });
+    await call(kit.paul.app, 'projectfile.take', { filePath: path, expected: { bodySha256: view.bodySha256, offerId: view.relay.offer?.relayId ?? null, motiveRequired: view.relay.motiveRequired, signerFingerprint: view.signature.fingerprint } });
     expect(await notices(kit.paul)).toEqual([]);
     const relays = await call(kit.paul.app, 'projectfile.relays', {});
     expect(relays.find((r: any) => r.projectId === kit.seed.projectId).state).toBe('closed');

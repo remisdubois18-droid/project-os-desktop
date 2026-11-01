@@ -18,7 +18,7 @@ afterEach(() => kit?.env.cleanup());
 const give = (to: string | null = 'Marie', until: string | null = '2026-11-14', projectId?: string, app = kit.paul.app) => call(app, 'projectfile.give', { projectId: projectId ?? kit.seed.projectId, plain: true, to, until });
 /** Appel direct avec une panne injectée (comme F2 : les aides internes ne passent jamais par l’API). */
 const direct = (internals: Parameters<typeof giveProject>[1], to: string | null = 'Marie', until: string | null = null, app = kit.paul.app) =>
-  giveProject({ session: app.requireSession(), modules: app.modules, profile: app.profile(), projectId: kit.seed.projectId, plain: true, to, until }, internals);
+  giveProject({ session: app.requireSession(), modules: app.modules, profile: app.profile(), projectId: kit.seed.projectId, plain: true, to, until, secrets: app === kit.paul.app ? kit.paul.secrets : kit.marie.secrets }, internals);
 const diskFull = { beforePublish: () => { throw new Error('disque plein'); } };
 const relays = (s = kit.paul) => s.app.requireSession().db.all<any>('SELECT * FROM project_relays ORDER BY rowid');
 const headerOf = (name: string) => {

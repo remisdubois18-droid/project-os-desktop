@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import { ACCESS_PRESETS } from '../../src/core/access/presets';
 import { PROJECT_FILES_DIR } from '../../src/core/contracts/project-file';
-import { forge, table } from './f1a-montage';
+import { signerOf, forge, table } from './f1a-montage';
 import { call, depositKit, spaceFingerprint, tree, type DepositKit } from './f2-montage';
 
 let kit: DepositKit;
@@ -28,7 +28,7 @@ describe('F2 — aucune migration, aucun droit changé', () => {
     await call(kit.paul.app, 'projectfile.list', {});
     const insp = await call(kit.marie.app, 'projectfile.inspect', { filePath: join(kit.reserved, r.fileName) });
     const marieBefore = migrationsOf(kit.marie);
-    await call(kit.marie.app, 'projectfile.apply', { filePath: join(kit.reserved, r.fileName), expected: { bodySha256: insp.bodySha256 } });
+    await call(kit.marie.app, 'projectfile.apply', { filePath: join(kit.reserved, r.fileName), expected: { bodySha256: insp.bodySha256, signerFingerprint: insp.signature.fingerprint } });
     expect(migrationsOf(kit.paul)).toEqual(before);
     expect(migrationsOf(kit.marie)).toEqual(marieBefore);
     expect(before).toEqual(marieBefore);
@@ -80,7 +80,7 @@ describe('F2 — UC-14, SEC-REPLAY : un fichier forgé reste régi par les règl
       writeFileSync(p, forged);
       const e = await call(kit.marie.app, 'projectfile.inspect', { filePath: p }).then(() => null, (x) => x);
       expect(e?.details?.reason, bad).toMatch(/hostile|altered/);
-      const a = await call(kit.marie.app, 'projectfile.apply', { filePath: p, expected: { bodySha256: 'b'.repeat(64) } }).then(() => null, (x) => x);
+      const a = await call(kit.marie.app, 'projectfile.apply', { filePath: p, expected: { bodySha256: 'b'.repeat(64), signerFingerprint: '0'.repeat(64) } }).then(() => null, (x) => x);
       expect(a, bad).not.toBeNull();
     }
     expect(spaceFingerprint(kit.marie.app.requireSession().db)).toBe(before);

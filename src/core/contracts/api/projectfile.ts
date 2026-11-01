@@ -10,6 +10,7 @@
  */
 import { z } from 'zod';
 import type { FileLocation, FilePresence, HistoryRelation, ListEntryStatus, ListFolderState, MigrationCompat, ProjectFileReason } from '../project-file';
+import type { ProjectFileSignature } from '../project-signature';
 import type { RelayClosedReason, RelayKind, RelayRole, RelayState } from '../project-relay';
 import { idSchema, type ModuleApi } from './common';
 
@@ -98,6 +99,8 @@ export interface ProjectFileAbsence {
 
 export interface ProjectFileInspection {
   path: string;
+  /** Signature du fichier (F1B) : toujours `mine` ou `recognized` ici, un autre état est refusé avant que le corps soit lu. */
+  signature: ProjectFileSignature;
   size: number;
   /** Code de contrôle du corps : à redonner tel quel à `projectfile.apply` (`expected.bodySha256`). */
   bodySha256: string;
@@ -176,6 +179,8 @@ export interface ProjectFileListEntry {
   size: number;
   modifiedAt: string;
   status: ListEntryStatus;
+  /** Signature d'après l'en-tête seul (F1B) ; `null` si l'en-tête n'est pas lisible. Un fichier de signataire inconnu reste visible pour être reconnu. */
+  signature: ProjectFileSignature | null;
   /** Compatibilité des versions d'après l'en-tête seul ; `null` si l'en-tête n'est pas lisible. */
   compat: MigrationCompat | null;
   /** Un projet de même identifiant existe déjà dans cet espace. */
@@ -347,7 +352,7 @@ export const projectfileParams = {
    */
   'projectfile.take': z.strictObject({
     filePath,
-    expected: z.strictObject({ bodySha256: z.string().regex(/^[0-9a-f]{64}$/), offerId: z.string().max(64).nullable(), motiveRequired: z.boolean() }),
+    expected: z.strictObject({ bodySha256: z.string().regex(/^[0-9a-f]{64}$/), offerId: z.string().max(64).nullable(), motiveRequired: z.boolean(), signerFingerprint: z.string().regex(/^[0-9a-f]{64}$/) }),
     motive: z.string().max(5_000).optional(),
   }),
   /** Aperçu d'un don (F3) : mêmes contrôles que le don, rien n'est écrit. */
@@ -391,7 +396,13 @@ export const projectfileParams = {
   'projectfile.recognize': z.strictObject({ filePath, name: z.string().max(20_000) }),
   /** « Ne plus reconnaître » (F1B) : les fichiers de cet ordinateur sont ensuite refusés, quelle que soit leur date. */
   'projectfile.retire': z.strictObject({ fingerprint: z.string().max(200) }),
-  'projectfile.apply': z.strictObject({ filePath, expected: z.strictObject({ bodySha256: z.string().regex(/^[0-9a-f]{64}$/) }) }),
+  /**
+   * Remise à jour automatique (F1B, D-88 (2)) : les anciens fichiers du dossier partagé que CE poste a lui-même fabriqués
+   * (reconnus à son profil, à son espace et à l'enregistrement qu'il en a gardé) sont refaits et signés, sans geste. Le fichier
+   * d'une autre personne n'est jamais signé ici. Refusée en espace d'équipe ; ne crée de sceau que s'il y a un fichier à refaire.
+   */
+  'projectfile.refreshOwn': z.strictObject({}),
+  'projectfile.apply': z.strictObject({ filePath, expected: z.strictObject({ bodySha256: z.string().regex(/^[0-9a-f]{64}$/), signerFingerprint: z.string().regex(/^[0-9a-f]{64}$/) }) }),
 };
 
 /** Un message de fin de prêt : ce qu'un fichier du dossier partagé dit, jamais un fait. */
@@ -403,6 +414,12 @@ export interface ProjectEndNotice {
   fromName: string;
   text: string;
 }
+/** Résultat de la remise à jour automatique : nombre de fichiers refaits et signés, et de fichiers de ce poste laissés tels quels (verrou du coffre, doute). */
+export interface ProjectFileRefreshed {
+  refreshed: number;
+  left: number;
+}
+
 export interface ProjectEndNotices {
   notices: ProjectEndNotice[];
 }
@@ -434,6 +451,7 @@ export interface ProjectFileResults {
   'projectfile.signers': ProjectSignerView[];
   'projectfile.recognize': ProjectSignerRecognized;
   'projectfile.retire': { signer: ProjectSignerView; alreadyRetired: boolean };
+  'projectfile.refreshOwn': ProjectFileRefreshed;
 }
 
 export type ProjectFileApi = ModuleApi<typeof projectfileParams, ProjectFileResults>;

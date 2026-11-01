@@ -1,13 +1,15 @@
 /**
  * Lecture d'un fichier du projet reçu (F1A) : la source est une entrée hostile. Rien n'est écrit. Ordre du moins cher au plus
- * cher : type et taille avant toute lecture (même descripteur, lien refusé à l'ouverture), en-tête seul, longueur exacte du
- * corps, code de contrôle, puis seulement l'analyse du JSON. Un fichier qui change pendant la lecture est refusé.
+ * cher : type et taille avant toute lecture (même descripteur, lien refusé à l'ouverture), en-tête seul, **signature (F1B)**,
+ * longueur exacte du corps, code de contrôle, puis seulement l'analyse du JSON. Un fichier qui change pendant la lecture est refusé.
  */
 import { createHash } from 'node:crypto';
 import { constants } from 'node:fs';
 import { open } from 'node:fs/promises';
 import { PosError } from '../../../core/contracts/errors';
 import { PROJECT_FILE_LIMITS, PROJECT_FILE_PHRASES, type ProjectFileHeader, type ProjectFileReason } from '../../../core/contracts/project-file';
+import type { SignerJudgement } from '../../../core/contracts/project-signature';
+import { canResume } from '../../../core/domain/project-signature';
 import { parseProjectFileHeader } from '../../../core/domain/project-file';
 import { READ_NONBLOCK } from '../../util/bounded-file';
 
@@ -16,9 +18,27 @@ const BLOCK = 1024 * 1024;
 export const fileError = (reason: ProjectFileReason, code: 'VALIDATION' | 'UNSUPPORTED' = 'VALIDATION'): PosError =>
   new PosError(reason === 'too_new' ? 'UNSUPPORTED' : code, PROJECT_FILE_PHRASES[reason], { reason });
 
+/** Jugement de l'en-tête (F1B), fourni par les gestionnaires qui connaissent la clé du poste et les personnes reconnues. */
+export type HeaderJudge = (header: ProjectFileHeader) => SignerJudgement;
+
+const REFUSED_AS: Record<'unknown' | 'retired' | 'unsigned' | 'invalid', ProjectFileReason> = {
+  unknown: 'signer_unknown',
+  retired: 'signer_retired',
+  unsigned: 'unsigned',
+  invalid: 'signature_invalid',
+};
+
+/** Seuls un fichier de ce poste et un fichier d'une personne reconnue passent ; tout autre état est refusé, phrase fixe, rien du fichier cité. */
+export function requireResumable(judgement: SignerJudgement): void {
+  if (canResume(judgement.state)) return;
+  throw fileError(REFUSED_AS[judgement.state as keyof typeof REFUSED_AS]);
+}
+
 export interface ReadFile {
   size: number;
   header: ProjectFileHeader;
+  /** Jugement de la signature (`mine` ou `recognized` : sinon la lecture a été refusée avant le corps). */
+  signer: SignerJudgement;
   /** Corps décodé du JSON, pas encore jugé. */
   bodyValue: unknown;
   bodySha256: string;
@@ -58,9 +78,13 @@ export async function readProjectFileHeader(path: string, limits: { fileBytes: n
 }
 
 /**
+ * Lecture entière d'un fichier reçu, en deux temps : l'**en-tête** est lu et **jugé** (`judge`) ; si la signature n'est pas celle
+ * d'un poste ou d'une personne reconnue, le fichier est refusé **sans que son corps soit lu** (ni longueur, ni code de contrôle,
+ * ni analyse). Seul un signataire reconnu expose ce code à un corps.
+ * @param judge jugement de l'en-tête (obligatoire : aucune lecture de corps sans lui)
  * @param limits bornes (injectées par les essais ; jamais lues d'une variable d'environnement)
  */
-export async function readProjectFile(path: string, limits: { fileBytes: number } = PROJECT_FILE_LIMITS, hooks: { afterBlock?: () => void } = {}): Promise<ReadFile> {
+export async function readProjectFile(path: string, judge: HeaderJudge, limits: { fileBytes: number } = PROJECT_FILE_LIMITS, hooks: { afterBlock?: () => void } = {}): Promise<ReadFile> {
   let handle;
   try {
     // Ouverture non bloquante : un tube nommé sans écrivain ne gèle pas un fil du moteur (le type est contrôlé sur le descripteur).
@@ -77,6 +101,8 @@ export async function readProjectFile(path: string, limits: { fileBytes: number 
     const parsed = parseProjectFileHeader(head.subarray(0, bytesRead));
     if (!parsed.ok) throw fileError(parsed.reason);
     const header = parsed.header;
+    const signer = judge(header);
+    requireResumable(signer);
     const bodyStart = parsed.headerBytes + 1;
     const present = st.size - bodyStart;
     if (header.body.bytes > limits.fileBytes) throw fileError('too_big');
@@ -101,7 +127,7 @@ export async function readProjectFile(path: string, limits: { fileBytes: number 
     } catch {
       throw fileError('hostile');
     }
-    return { size: st.size, header, bodyValue, bodySha256 };
+    return { size: st.size, header, signer, bodyValue, bodySha256 };
   } finally {
     await handle.close();
   }

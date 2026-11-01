@@ -30,6 +30,8 @@ import { isWithinDirectory, refuseInsideDirectory } from '../../util/paths';
 import { sha256 } from '../../util/hash';
 import type { BackendModule } from '../types';
 import { collectProject, tooBigText, type Collected } from './select';
+import { applySigning, signingFor, type Signing } from './signature';
+import type { SecretStore } from '../../app/secrets';
 import { writeNewFile } from './write';
 
 export type Limits = { -readonly [K in keyof typeof PROJECT_FILE_LIMITS]: number };
@@ -42,6 +44,8 @@ export interface BuildInput {
   projectId: string;
   filePath: string;
   plain?: boolean | undefined;
+  /** Coffre du poste (vue du module) : le fichier est signé avec le sceau de ce poste, créé au premier geste qui signe. */
+  secrets: SecretStore;
 }
 
 /** Aides internes des essais : bornes injectées et échec simulé, jamais lus d'une variable d'environnement. */
@@ -226,6 +230,8 @@ export interface FabricateInput {
   plain?: boolean | undefined;
   /** Offre du relais à écrire dans l'en-tête (F3). Le corps ne change pas : le code de contrôle d'un projet inchangé non plus. */
   relay?: RelayOfferInput | undefined;
+  /** Tout fichier fabriqué est signé (F1B) ; seul l'aperçu d'un don réserve la place d'une signature sans toucher au coffre. */
+  signing: Signing;
 }
 
 /**
@@ -301,6 +307,8 @@ export async function fabricateProjectFile(input: FabricateInput, internals: Bui
     header.relay = relay;
     common = { headEventId: collected.head.eventId, events: collected.eventIds.length, rowsSha256: sha256(Buffer.from(canonicalRows(collected.tables), 'utf8')) };
   }
+  // La signature couvre l'en-tête entier (relais compris) : elle est posée en dernier, après tous les autres contrôles.
+  applySigning(header, input.signing);
   const headerBytes = Buffer.from(JSON.stringify(header), 'utf8');
   if (headerBytes.length > limits.headerBytes) throw tooBig(tooBigText('octets d’en-tête', headerBytes.length, limits.headerBytes));
   const size = headerBytes.length + 1 + bodyBytes.length;
@@ -326,7 +334,8 @@ export async function fabricateProjectFile(input: FabricateInput, internals: Bui
 
 export async function buildProjectFile(input: BuildInput, internals: BuildInternals = {}): Promise<ProjectFileBuilt> {
   let target = '';
-  const f = await fabricateProjectFile(input, internals, () => {
+  const { secrets, ...fabricateInput } = input;
+  const f = await fabricateProjectFile({ ...fabricateInput, signing: signingFor(secrets, () => input.session.now()) }, internals, () => {
     // Contrôle de la destination, avant tout travail coûteux.
     target = checkDestination(input.session, input.filePath);
   });

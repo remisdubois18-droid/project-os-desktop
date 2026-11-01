@@ -19,6 +19,8 @@ import type { WorkspaceSession } from '../../workspace/session';
 import { READ_NONBLOCK } from '../../util/bounded-file';
 import { inspectReserved } from './shared';
 import { relayInspection } from './relay';
+import { makeJudge, signatureView } from './judge';
+import type { SecretStore } from '../../app/secrets';
 
 export interface HeaderRead {
   /** Taille du fichier relevée sur le descripteur ouvert. */
@@ -38,6 +40,8 @@ export interface ListInternals {
   readHeader?: (path: string) => Promise<HeaderRead>;
   /** Profil de ce poste : sans lui, aucune offre n'est dite « pour vous » (l'adressage se juge sur lui). */
   profile?: Actor;
+  /** Coffre du poste (vue du module), lu **sans rien créer ni déverrouiller** : sert à reconnaître les fichiers de ce poste. Absent : aucun fichier n'est dit « de ce poste » (échec sûr). */
+  secrets?: SecretStore;
 }
 
 /** Ouverture non bloquante (un tube nommé sans écrivain ne gèle rien), lien refusé à l'ouverture, type et taille sur le descripteur. */
@@ -77,6 +81,8 @@ export async function listProjectFiles(session: WorkspaceSession, internals: Lis
   const maxFiles = internals.maxFiles ?? LIST_MAX_FILES;
   const timeoutMs = internals.timeoutMs ?? LIST_TIMEOUT_MS;
   const readHeader = internals.readHeader ?? readHeaderOf;
+  // L'état de signature se juge sur l'en-tête seul : jamais un corps lu pour la liste, jamais de clé créée ni de déverrouillage.
+  const judge = makeJudge(session, internals.secrets);
 
   const state = await inspectReserved(session.db);
   if (state.kind === 'none') return { folder: { state: 'none', path: null, message: null }, ...EMPTY, entries: [] };
@@ -137,17 +143,18 @@ export async function listProjectFiles(session: WorkspaceSession, internals: Lis
         head = await readHeader(path);
       } catch (e) {
         const code = (e as NodeJS.ErrnoException).code;
-        if (code === 'EACCES' || code === 'EPERM') return { ...base, size: 0, status: 'unreadable', compat: null, alreadyHere: false, summary: null };
+        if (code === 'EACCES' || code === 'EPERM') return { ...base, size: 0, status: 'unreadable', signature: null, compat: null, alreadyHere: false, summary: null };
         return 'ignored'; // disparu, devenu un lien ou un tube entre-temps
       }
-      if (head.size > PROJECT_FILE_LIMITS.fileBytes) return { ...base, size: head.size, status: 'too-big', compat: null, alreadyHere: false, summary: null };
+      if (head.size > PROJECT_FILE_LIMITS.fileBytes) return { ...base, size: head.size, status: 'too-big', signature: null, compat: null, alreadyHere: false, summary: null };
       const parsed = parseProjectFileHeader(head.bytes);
-      if (!parsed.ok) return { ...base, size: head.size, status: listFailureState(parsed.reason), compat: null, alreadyHere: false, summary: null };
+      if (!parsed.ok) return { ...base, size: head.size, status: listFailureState(parsed.reason), signature: null, compat: null, alreadyHere: false, summary: null };
       const h = parsed.header;
       return {
         ...base,
         size: head.size,
         status: listEntryState(parsed.headerBytes, h, head.size),
+        signature: signatureView(judge(h), h),
         compat: migrationSides(mine, h.schema.migrations),
         alreadyHere: !!session.db.get('SELECT 1 AS x FROM projects WHERE id = ?', h.project.id),
         summary: {
