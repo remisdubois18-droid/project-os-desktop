@@ -99,10 +99,11 @@ définitif**). **Voir ce qui voyage** montre, avant tout geste, ce que contient 
 poste et les pièces jointes qui restent. Le fichier est en clair, comme pour « Enregistrer » ; **Donner le projet** vaut accord. Le
 fichier est rangé dans le dossier partagé, et la liste **Prêts en cours** note : « Chez Marie ».
 
-- **Un prêt n’empêche rien.** Vous pouvez continuer à ouvrir et modifier le projet. Mais si vous le modifiez, le retour de l’autre
-  personne sera refusé (« Le projet a changé sur ce poste depuis qu’il a été donné »), sans rien écraser : gardez votre version.
-- La fiche du projet porte un bandeau : « Chez Marie jusqu’au 14/11/2026 ». Il n’y a **ni verrou ni confirmation avant chaque
-  modification**. Le rappel de fin de prêt est dit dans ce bandeau et dans la liste, avec des mots (« À rendre aujourd’hui »,
+- **Un prêt n’interdit pas d’ouvrir le projet, mais la modification demande une confirmation, valable 2 minutes pour ce projet** (voir « Quand vous avez donné un
+  projet »). Si vous le modifiez, le retour de l’autre personne peut ne plus pouvoir s’appliquer (« Le projet a changé sur ce poste
+  depuis qu’il a été donné »), sans rien écraser : gardez votre version.
+- La fiche du projet porte un bandeau : « Chez Marie jusqu’au 14/11/2026 ». Il n’y a **pas de verrou** ; chez celui qui a
+  donné, le bandeau rappelle qu’une confirmation est demandée avant de modifier ce projet (elle vaut 2 minutes). Le rappel de fin de prêt est dit dans ce bandeau et dans la liste, avec des mots (« À rendre aujourd’hui »,
   « En retard de 3 jours ») ; il n’y a pas de notification.
 - Un projet que l’on vous a **prêté** ne se redonne pas : rendez-le d’abord. Un projet donné **définitivement** (ou repris) peut se donner à son tour.
 - Donner deux fois le même projet est refusé tant que le premier don est ouvert. Si l’écriture du fichier a échoué après la note du
@@ -159,6 +160,47 @@ les noms adoptés.
 - Le verrou protège la **traçabilité**, pas la sécurité : le fichier de réglages de ce poste reste modifiable à la main.
   Les événements d’avant un changement gardent l’ancien nom.
 
+## Quand vous avez donné un projet
+
+Tant qu’un projet est chez quelqu’un d’autre (**prêt**, ou **don définitif** sans date de fin), l’ouvrir et le lire reste libre : rien
+n’est jamais demandé pour **lire**. Pour le **modifier** sur ce poste, une fenêtre s’ouvre une première fois : « Ce projet est chez
+Marie » (ou « Vous avez donné ce projet à Marie »), depuis quand, jusqu’à quand (« il devait être rendu le 14/11/2026 » si la date est
+dépassée), et ce que cela change : si vous le modifiez ici, le retour de Marie **peut ne plus pouvoir s’appliquer** à ce projet, son
+fichier restant dans le dossier partagé.
+
+- **Modifier quand même** : la modification a lieu, et la confirmation est **valable 2 minutes pour ce projet**. Pendant ces 2
+  minutes, vos gestes sur ce projet (ajouter une carte, la glisser, poser une étiquette, commenter…) ne redemandent rien : pour vous
+  un geste, c’est un geste, pas deux confirmations. Au bout des 2 minutes, la fenêtre revient à la modification suivante.
+- **Ne rien modifier** (ou Échap) : « Rien n’a été modifié. » La fenêtre s’ouvre sur ce bouton ; au clavier, Tab passe au second.
+- La confirmation ne vaut **que pour ce projet** : un autre projet donné à quelqu’un d’autre demande la sienne, un projet qui n’a pas
+  été donné depuis ce poste n’en demande jamais. Elle s’arrête avant les 2 minutes si vous reprenez la main ou si le projet est rendu
+  ou repris, si l’état du projet change (clôture, archivage, suppression), si le compte du poste change, ou si vous fermez
+  l’application.
+- Chaque confirmation est **notée** dans l’historique du poste (« Modification confirmée sur un projet prêté ») ; si cette note
+  ne peut pas s’écrire, la confirmation n’est pas donnée. Elle devient la dernière activité du projet au portefeuille, comme un don,
+  et ne change aucun nombre ni aucun rappel.
+- Ce que la personne **ne fait pas elle-même** (une écriture automatique, un import, un connecteur, une extension) n’ouvre jamais de
+  fenêtre et reste refusé avec la même phrase : « Rien n’a été modifié. » Rendre, reprendre la main, prolonger et enregistrer dans le
+  dossier partagé ne demandent aucune confirmation.
+- Un espace d’équipe ne donne ni ne reprend ni ne rend : cette fenêtre n’y existe pas.
+
+## Quand un prêt se termine
+
+Au **lancement** de l’application, si vous avez un projet prêté ou donné, Project OS lit les **en-têtes** (jamais le contenu) des
+fichiers du dossier partagé. Quand un fichier **dit** que le projet vous a été **rendu** ou qu’une autre personne l’a **repris**, un
+bandeau s’affiche en haut de l’espace :
+
+- « Un fichier du dossier partagé dit que Marie vous a rendu le projet « Déménagement ». Ouvrez « Partage de projets » pour le reprendre. »
+- « Un fichier du dossier partagé dit que Léa a repris le projet « Déménagement » à la place de Marie. »
+
+**Voir** ouvre « Partage de projets » ; **Fermer**, d’un clic, retire le message : il ne revient pas (le choix est un réglage de **ce
+poste**, pas de l’espace). Au plus trois messages s’affichent, puis « et N autres messages dans Partage de projets ». Le message ne
+**ferme pas le prêt** et ne change aucun nombre ni aucun rappel : la confirmation avant modification continue de s’appliquer jusqu’à
+ce que vous appliquiez le retour ou repreniez la main. Il disparaît tout seul quand le prêt se ferme. Le **motif** d’une reprise
+n’est pas cité : il se lit à l’aperçu du fichier.
+
+Un message est ce qu’**un fichier dit**, pas un fait : voir les limites ci-dessous.
+
 ## Limites connues
 
 - **Aucune authenticité.** Toute personne qui peut écrire dans le dossier partagé peut y déposer un faux fichier bien formé.
@@ -168,7 +210,20 @@ les noms adoptés.
 - **Fichier en clair, un projet à la fois, pas de fusion.** Si le projet a changé des deux côtés, le retour est refusé : il n’y a
   pas de fusion, vous gardez votre version. Un faux retour bien formé, déposé par une personne qui écrit dans le dossier, peut
   remplacer le contenu d’un projet prêté : l’aperçu montre la synthèse avant « Reprendre », aucune signature n’est ajoutée.
-- **Pas de verrou ni de rappel à l’écran en dehors du bandeau et de la liste.** Rien n’est envoyé, rien n’est notifié.
+- **Pas de verrou.** Rien n’est envoyé à l’autre poste, aucune notification de bureau ni aucun son. Chez celui qui a donné, l’écran
+  montre le bandeau de la fiche, la liste, la confirmation avant modification (2 minutes par projet) et, au lancement, le message de
+  fin de prêt ; ce n’est **pas une frontière de sécurité** : un code qui tient déjà l’interface ou le fichier de l’espace peut la
+  contourner, elle protège contre la modification par mégarde et par un appel automatique.
+- **Les 2 minutes sont pour un geste, pas pour une session** : au-delà, la fenêtre revient. Quelques écritures qui ne passent pas
+  par la règle commune d’écriture d’un projet (enregistrement des versions de documents, changement de version de la méthode) ne
+  sont pas gardées pendant un prêt ; elles sont notées comme point ouvert.
+- **Un seul poste est averti.** La même personne sur deux PC n’est avertie que sur celui qui a donné ; une sauvegarde faite avant le
+  don n’a pas de ligne de prêt, donc pas de confirmation après sa restauration.
+- **Le message de fin de prêt est ce qu’un fichier dit** : toute personne qui écrit dans le dossier partagé peut y déposer un faux
+  fichier de retour ou de reprise (les en-têtes ne sont pas signés), un fichier retiré du dossier fait cesser le message, un dossier
+  qui ne répond pas n’en donne **aucun** (et aucune erreur) ; « Paul a repris la main » n’écrit aucun fichier, personne n’en est
+  averti ; une date dépassée ne termine rien ; « remplacé » n’est pas annoncé. Le message fermé est dans les réglages du poste :
+  s’ils sont effacés, il revient une fois. La liste lue au lancement est bornée (200 fichiers les plus récents).
 - **Le fichier d’un don reste dans le dossier** après « Reprendre la main » ; **un projet donné ne peut plus être retourné en
   arrière dans sa méthode** chez celui qui l’a donné (le don est compté comme un changement de ce poste).
 - **Une mise à jour de plusieurs jours** garde les anciennes dates telles que l’autre poste les a écrites ; deux horloges qui
