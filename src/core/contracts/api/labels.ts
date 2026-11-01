@@ -12,7 +12,8 @@
  */
 import { z } from 'zod';
 import { LABEL_NAME_MAX, type LabelAssignmentRecord, type LabelRecord } from '../../domain/labels';
-import { idSchema, type ModuleApi } from './common';
+import { ARCHIVE_MAX_CARDS } from '../../domain/board-archive';
+import { idSchema, replayIdSchema, type ModuleApi } from './common';
 
 export type { LabelAssignmentRecord, LabelRecord };
 
@@ -36,6 +37,16 @@ export const labelParams = {
   'label.remove': z.strictObject({ projectId: idSchema, id: idSchema }),
   'label.attach': z.strictObject({ itemId: idSchema, labelId: idSchema }),
   'label.detach': z.strictObject({ itemId: idSchema, labelId: idSchema }),
+  /**
+   * T5a : poser ou enlever **une** étiquette sur une liste de 1 à 500 cartes choisies, en valeur absolue (`attached`), tout ou rien.
+   * Idempotente. Rend `{ changedIds }` (les cartes envoyées qui ont réellement changé), jamais l'état du projet.
+   */
+  'label.setOnCards': z.strictObject({
+    projectId: idSchema,
+    labelId: idSchema,
+    itemIds: z.array(replayIdSchema).min(1, 'Aucune carte choisie.').max(ARCHIVE_MAX_CARDS, `On n’étiquette pas plus de ${ARCHIVE_MAX_CARDS} cartes à la fois : procédez en deux fois.`),
+    attached: z.boolean(),
+  }),
 };
 
 export interface LabelResults {
@@ -45,6 +56,7 @@ export interface LabelResults {
   'label.remove': LabelState;
   'label.attach': LabelState;
   'label.detach': LabelState;
+  'label.setOnCards': { changedIds: string[] };
 }
 
 export type LabelApi = ModuleApi<typeof labelParams, LabelResults>;

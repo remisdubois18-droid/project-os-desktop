@@ -16,6 +16,7 @@ function createLabelHandlers(ctx: ModuleContext): Handlers<keyof LabelApi & stri
     'label.remove': (p) => l().remove(p),
     'label.attach': (p) => l().attach(p.itemId, p.labelId),
     'label.detach': (p) => l().detach(p.itemId, p.labelId),
+    'label.setOnCards': (p) => l().setOnCards(p),
   };
 }
 
