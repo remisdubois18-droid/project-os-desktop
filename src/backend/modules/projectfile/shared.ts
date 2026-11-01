@@ -20,7 +20,7 @@ import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule } from '../types';
 import { probeFolder } from '../documents/folder';
 import { listProjectFiles } from './list';
-import { readProjectFile } from './read';
+import { readProjectFile, readProjectFileHeader } from './read';
 import { makeJudge } from './judge';
 import { signingFor } from './signature';
 import type { SecretStore } from '../../app/secrets';
@@ -241,9 +241,17 @@ export async function depositProject(input: DepositInput, internals: DepositInte
       // Le nom est pris par un fichier qui n'est pas « le même » (ancien fichier sans signature, d'une personne non reconnue, abîmé) :
       // jamais écrasé, jamais « déjà enregistré » à tort — le nouveau fichier prend un nom suffixé. Un temporaire déjà là (dépôt en
       // cours) n'est pas ce cas : le refus « en cours » reste.
-      const taken = await lstat(target).then(() => true, () => false);
+      // Seul un fichier que la lecture refuse pour sa signature (sans signature, signature fausse, personne inconnue ou retirée) laisse
+      // la place à un nom suffixé. Un fichier de ce poste ou d'une personne reconnue, de contenu différent ou abîmé, garde le refus
+      // de F2 : jamais remplacé, jamais doublé.
+      let blockedBySignature = false;
+      try {
+        blockedBySignature = !canResume(makeJudge(session, input.secrets)((await readProjectFileHeader(target)).header).state);
+      } catch {
+        blockedBySignature = false; // absent, illisible ou en-tête abîmé : refus de F2
+      }
       let alt: { name: string; target: string } | null = null;
-      for (let k = 2; taken && k <= 9 && alt === null; k++) {
+      for (let k = 2; blockedBySignature && k <= 9 && alt === null; k++) {
         const candidate = name.replace(new RegExp(`${PROJECT_FILE_EXTENSION.replace('.', '\\.')}$`), `-${k}${PROJECT_FILE_EXTENSION}`);
         if (!isListableName(candidate)) break;
         const path = join(dir, candidate);
@@ -251,7 +259,11 @@ export async function depositProject(input: DepositInput, internals: DepositInte
           writeNewFile(path, f.data, internals.beforePublish ? { beforePublish: () => internals.beforePublish!(path) } : {}, DEPOSIT_MODE);
           alt = { name: candidate, target: path };
         } catch (e2) {
-          if (!(PosError.is(e2) && e2.code === 'CONFLICT')) throw e2;
+          if (!(PosError.is(e2) && e2.code === 'CONFLICT')) {
+            if (PosError.is(e2)) throw e2;
+            const why = fsErrorMessage((e2 as NodeJS.ErrnoException).code) ?? 'Le dossier partagé n’a pas accepté l’écriture.';
+            throw new PosError('INTERNAL', `Le projet n’a pas pu être enregistré dans le dossier partagé : ${why} ${NOTHING_WRITTEN}`);
+          }
           const again = await sameAs(path);
           if (again) return deposited(candidate, again.size, true);
         }
@@ -260,10 +272,10 @@ export async function depositProject(input: DepositInput, internals: DepositInte
       name = alt.name;
       target = alt.target;
     } else {
-    if (created) removeEmptyDir(dir);
-    if (PosError.is(e)) throw e;
-    const why = fsErrorMessage((e as NodeJS.ErrnoException).code) ?? 'Le dossier partagé n’a pas accepté l’écriture.';
-    throw new PosError('INTERNAL', `Le projet n’a pas pu être enregistré dans le dossier partagé : ${why} ${NOTHING_WRITTEN}`);
+      if (created) removeEmptyDir(dir);
+      if (PosError.is(e)) throw e;
+      const why = fsErrorMessage((e as NodeJS.ErrnoException).code) ?? 'Le dossier partagé n’a pas accepté l’écriture.';
+      throw new PosError('INTERNAL', `Le projet n’a pas pu être enregistré dans le dossier partagé : ${why} ${NOTHING_WRITTEN}`);
     }
   }
 

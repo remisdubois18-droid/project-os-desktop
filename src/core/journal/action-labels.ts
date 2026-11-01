@@ -160,6 +160,8 @@ export const ACTION_LABELS: Record<string, string> = {
   // Relais d'un projet (F3) : noms qui ne collisionnent avec aucun libellé plat (`updated`, `created`…).
   relay_given: 'Projet donné',
   relay_handed_back: 'Projet rendu',
+  signer_recognized: 'Personne reconnue',
+  signer_retired: 'Personne qui n’est plus reconnue',
   relay_reclaimed: 'Projet repris en main',
   relay_write_confirmed: 'Modification confirmée sur un projet donné',
   relay_extended: 'Date de fin du prêt changée',

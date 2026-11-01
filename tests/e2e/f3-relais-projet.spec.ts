@@ -15,7 +15,7 @@ import { expect, test, type ElectronApplication, type Page } from '@playwright/t
 import { mkdirSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
-import { launch, sandbox, type Sandbox } from './app';
+import { ensureTestVault, launch, sandbox, type Sandbox } from './app';
 import { tabUntilFocused } from './helpers/keyboard';
 
 test.describe.configure({ mode: 'serial' });
@@ -80,6 +80,16 @@ async function createSpace(page: Page, s: Sandbox, space: string, person: string
   await expect(page.locator('.sidebar-ws-name')).toHaveText(space);
 }
 
+/** F1B : « C'est bien cette personne » par l'écran (le fichier ouvert est celui d'une personne que ce poste ne connaît pas encore). */
+async function recognizeOnScreen(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Reconnaître cette personne' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('heading', { name: 'Reconnaître cette personne' })).toBeVisible();
+  await dialog.getByRole('button', { name: 'C’est bien cette personne' }).click();
+  await expect(dialog).toBeHidden();
+  await expect.poll(() => activeId(page)).toBe('sharing-resume');
+}
+
 async function chooseSharedFolder(app: ElectronApplication, page: Page): Promise<void> {
   await section(page, 'Dossier des documents').click();
   const screen = page.locator('.documents-folder');
@@ -110,6 +120,7 @@ test('Paul donne un projet à Marie, Marie le reprend, le modifie et le rend, Pa
     /* ------------------------------------------------------------------ Paul donne */
     const p = paul.page;
     await createSpace(p, paulBox, 'Espace de Paul', 'Paul');
+    await ensureTestVault(p);
     const project = await invoke(p, 'projects.create', { name: 'Déménagement', code: 'DEM', methodKey: 'builtin.simple' });
     const titles = ['Réserver le camion', 'Emballer la cuisine', 'Prévenir le voisin'];
     for (const title of titles) await invoke(p, 'items.create', { projectId: project.id, typeKey: 'action', title });
@@ -147,6 +158,7 @@ test('Paul donne un projet à Marie, Marie le reprend, le modifie et le rend, Pa
     /* ------------------------------------------------------------------ Marie reprend */
     const m = marie.page;
     await createSpace(m, marieBox, 'Espace de Marie', 'Marie');
+    await ensureTestVault(m);
     await chooseSharedFolder(marie.app, m);
     await section(m, 'Partage de projets').click();
     await m.getByRole('button', { name: 'Actualiser' }).click();
@@ -155,6 +167,7 @@ test('Paul donne un projet à Marie, Marie le reprend, le modifie et le rend, Pa
     await open.click();
     await expect(m.getByRole('heading', { name: 'Déménagement', level: 2 })).toBeVisible();
     await expect.poll(() => activeId(m)).toBe('sharing-detail-title');
+    await recognizeOnScreen(m);
     await expect(m.getByText(`Don de Paul à Marie, prêt jusqu’au ${frDay(until)}.`)).toBeVisible();
     // Adressé à Marie : aucun motif demandé.
     await expect(m.getByLabel(/Pourquoi reprenez-vous ce projet/)).toHaveCount(0);
@@ -201,6 +214,7 @@ test('Paul donne un projet à Marie, Marie le reprend, le modifie et le rend, Pa
     await expect(entries).toHaveCount(2);
     await entries.filter({ hasText: 'Marie' }).first().getByRole('button', { name: /Voir ce que contient/ }).click();
     await expect.poll(() => activeId(p)).toBe('sharing-detail-title');
+    await recognizeOnScreen(p);
     await expect(p.getByText('Ce fichier met à jour le projet qui est déjà sur ce poste')).toBeVisible();
     await expect(p.getByRole('heading', { name: 'Pendant votre absence' })).toBeVisible();
     await expect(p.getByText(/Marie : \d+ modifications?/)).toBeVisible();
@@ -247,6 +261,8 @@ test('refus et divergence : le retour est refusé si Paul a écrit ; Prolonger, 
     const m = marie.page;
     await createSpace(p, paul2Box, 'Espace de Paul', 'Paul');
     await createSpace(m, marie2Box, 'Espace de Marie', 'Marie');
+    await ensureTestVault(p);
+    await ensureTestVault(m);
     await choose(paul.app, p);
     await choose(marie.app, m);
     const project = await invoke(p, 'projects.create', { name: 'Déménagement', code: 'DEM', methodKey: 'builtin.simple' });
@@ -257,12 +273,14 @@ test('refus et divergence : le retour est refusé si Paul a écrit ; Prolonger, 
     // Don, reprise et retour par l'API (parcours 1 les a faits par l'écran) ; Paul écrit pendant le prêt.
     const gift = await invoke(p, 'projectfile.give', { projectId: project.id, plain: true, to: 'Marie', until });
     const giftPath = join(reserved2, gift.fileName);
+    await invoke(m, 'projectfile.recognize', { filePath: giftPath, name: 'Paul' }); // reconnaissance préalable (l'écran en est prouvé au parcours 1)
     const insp = await invoke(m, 'projectfile.inspect', { filePath: giftPath });
-    await invoke(m, 'projectfile.take', { filePath: giftPath, expected: { bodySha256: insp.bodySha256, offerId: insp.relay.offer.relayId, motiveRequired: false } });
+    await invoke(m, 'projectfile.take', { filePath: giftPath, expected: { bodySha256: insp.bodySha256, offerId: insp.relay.offer.relayId, motiveRequired: false, signerFingerprint: insp.signature.fingerprint } });
     const mp = (await invoke(m, 'projects.list', {}))[0];
     const mi = (await invoke(m, 'items.list', { projectId: mp.id }))[0];
     await invoke(m, 'items.update', { id: mi.id, rev: mi.rev, title: 'Réserver le camion (Marie)' });
-    await invoke(m, 'projectfile.handBack', { projectId: mp.id, plain: true });
+    const back = await invoke(m, 'projectfile.handBack', { projectId: mp.id, plain: true });
+    await invoke(p, 'projectfile.recognize', { filePath: join(reserved2, back.fileName), name: 'Marie' });
     await invokeConfirmed(p, 'items.update', { id: a.id, rev: a.rev, title: 'Réserver le camion (Paul)' });
 
     // Paul ouvre le retour de Marie : refusé, « a changé sur ce poste », rien n'est écrit.
