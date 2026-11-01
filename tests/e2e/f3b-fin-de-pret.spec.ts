@@ -125,6 +125,11 @@ test('Marie rend deux projets : Paul relance, voit deux messages, les ferme (cla
     for (const mp of await invoke<any[]>(m, 'projects.list', {})) await invoke(m, 'projectfile.handBack', { projectId: mp.id, plain: true });
     expect(readdirSync(reserved).filter((f) => f.includes('-retour-'))).toHaveLength(2);
 
+    /* F1B (D-88) : un message de fin de prêt ne s'appuie que sur un fichier d'une personne reconnue. Paul reconnaît Marie par le vrai geste
+       sur l'un de ses retours (les deux sont signés par le même ordinateur) ; sans cela il ne verrait aucun message. */
+    const marieBack = readdirSync(reserved).find((f) => f.endsWith('.posprojet') && f.includes('-retour-'))!;
+    await invoke(p, 'projectfile.recognize', { filePath: join(reserved, marieBack), name: 'Marie' });
+
     /* Paul n'a rien vu tant qu'il n'a pas relancé : les messages se lisent au lancement. */
     await expect(p.locator('[data-end-notices]')).toHaveCount(0);
     await paul.app.close();
