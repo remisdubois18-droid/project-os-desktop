@@ -976,6 +976,8 @@ Format du protocole `docs/coordination/README.md`. Attendues dès U0 :
 
 2026-10-30 — **Annonce d'ORCH (P-6) : passages accordés à T4-ARCHIVER** (D-63, lot T4a : cartes ; le lot T4b suivra séparément) pour les fichiers des vues du projet, `ItemEditor.tsx` et `KanbanView.tsx`, « uniquement » ce que `docs/chantiers/T4-ARCHIVER.md` écrit dans « Fichiers attribués » ; aucune session ne tourne pour U-ergonomie.
 
+2026-11-01 — **Annonce d'ORCH (P-6) : passages accordés à F3B-PRET-CONFIRMATION** (D-63, suite de F3 ; D-87 du propriétaire : confirmation avant modification pendant un prêt, message de fin de prêt) pour les fichiers de cette zone listés dans « Fichiers attribués » de la fiche (module `projectfile`, partage, `projects.ts` et `phases.ts` pour l'appel du garde seulement, réglages du poste, contrats `projectfile`) ; écrans du partage et montage du bandeau dans `WorkspaceLayout.tsx`, « uniquement » ce que `docs/chantiers/F3B-PRET-CONFIRMATION.md` écrit dans « Fichiers attribués » ; aucune session ne tourne pour U-ergonomie.
+
 ## Compte rendu
 
 (à compléter par le chantier)

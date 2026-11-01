@@ -810,3 +810,5 @@ Verdict « approuvée sous réserves ». Traitement en §4.6 v2.1 :
 | L10 | mineur | Textes périmés | §4.5, §6 et essais alignés |
 | L11 | mineur | Ancienne version refuse `generated` | [V] ; à décider avec SD |
 | L12 | mineur | Packs et extensions sans écart | Écart inscrit (point 1) |
+
+2026-11-01 — **Annonce d'ORCH (P-6) : passages accordés à F3B-PRET-CONFIRMATION** (D-63, suite de F3 ; D-87 du propriétaire : confirmation avant modification pendant un prêt, message de fin de prêt) pour `WorkspaceLayout.tsx` (montage du bandeau seulement) et `portfolio/service.ts` (une ligne de libellé), « uniquement » ce que `docs/chantiers/F3B-PRET-CONFIRMATION.md` écrit dans « Fichiers attribués » ; aucune session ne tourne pour PIL.

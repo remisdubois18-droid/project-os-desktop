@@ -1079,3 +1079,5 @@ Posées par la session STU (outil de question à choix), options recommandées e
 
 2026-10-30 — **Annonce d'ORCH (P-6) : passages accordés à T4-ARCHIVER** (D-63, lot T4a : cartes ; le lot T4b suivra séparément) pour `docs/guide/04-projets-vues.md` (section « Archiver » et phrases devenues fausses seulement), « uniquement » ce que `docs/chantiers/T4-ARCHIVER.md` écrit dans « Fichiers attribués » ; aucune session ne tourne pour STU.
 
+2026-11-01 — **Annonce d'ORCH (P-6) : passages accordés à F3B-PRET-CONFIRMATION** (D-63, suite de F3 ; D-87 du propriétaire : confirmation avant modification pendant un prêt, message de fin de prêt) pour `src/core/access/catalog.ts`, `src/backend/modules/sync/recovery-fields.ts`, `docs/CONTRACTS.md` (lignes neuves seulement) et `src/backend/modules/core/projects.ts` (appel du garde seulement), « uniquement » ce que `docs/chantiers/F3B-PRET-CONFIRMATION.md` écrit dans « Fichiers attribués » ; aucune session ne tourne pour STU.
+

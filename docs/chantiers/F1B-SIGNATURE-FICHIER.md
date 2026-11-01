@@ -191,3 +191,4 @@ Limites connues **avant** de coder ; la session les complète ou les corrige à 
 - Pas de pull request. Pousse sur ta branche. Rends : UC couverts, fichiers modifiés, commandes exécutées et résultats, limites, points ouverts (CLAUDE.md « Restitution »). Ne dis jamais « terminé » sans preuve exécutée sur l'application assemblée.
 - Le journal de cette fiche reçoit une ligne par étape.
 
+2026-11-01 — **Annonce d'ORCH (P-6) : passages accordés à F3B-PRET-CONFIRMATION** (D-63, suite de F3 ; D-87 du propriétaire : confirmation avant modification pendant un prêt, message de fin de prêt) pour les fichiers communs du partage (`relay.ts`, `take.ts`, `api/projectfile.ts`, `sharing.css`, guide 16) : F3B passe AVANT F1B, qui se rebase sur elle, « uniquement » ce que `docs/chantiers/F3B-PRET-CONFIRMATION.md` écrit dans « Fichiers attribués » ; F1B reste non lancée tant que F3B n'est pas intégrée.
