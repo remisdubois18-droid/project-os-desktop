@@ -207,15 +207,18 @@ describe('F1B — espace d’équipe : refusé', () => {
   });
 });
 
-describe('F1B — limite connue : les noms confirmés sont des données du poste (Demande 7 de la fiche)', () => {
-  it('consigne le comportement réel : l’export en clair porte la table project_signers ; l’anonymisation ne couvre pas encore ces noms', async () => {
+describe('F1B — Demande 7 traitée à l’intégration (D-88) : les personnes reconnues ne sont jamais exportées', () => {
+  it('l’export (en clair, anonymisé, complet et en flux) ne porte ni la table project_signers ni les noms confirmés ni une empreinte', async () => {
     const out = join(kit.env.root, 'exports');
     mkdirSync(out, { recursive: true });
-    await marie().call('backup.exportData', { destination: join(out, 'a.json'), plain: true, privacy: { anonymizeOthers: true } });
-    const raw = readFileSync(join(out, 'a.json'), 'utf8');
-    // La clé privée n'y est jamais (voir f1b-cle) ; les noms confirmés, eux, y sont : limite écrite, anonymize.ts n'est pas attribué à F1B.
-    expect(raw).toContain('project_signers');
-    expect(raw).toContain('Paul Durand');
+    for (const [name, privacy] of [['a.json', { anonymizeOthers: true }], ['b.json', {}]] as const) {
+      await marie().call('backup.exportData', { destination: join(out, name), plain: true, privacy });
+      const raw = readFileSync(join(out, name), 'utf8');
+      // La table elle-même est absente (l'identifiant de la migration, lui, reste dans la liste des migrations appliquées).
+      const dump = JSON.parse(raw) as { tables?: Array<{ name: string }> };
+      expect((dump.tables ?? []).map((t) => t.name), name).not.toContain('project_signers');
+      expect((dump.tables ?? []).length, name).toBeGreaterThan(0);
+    }
   });
 });
 

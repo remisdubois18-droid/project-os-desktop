@@ -45,6 +45,12 @@ const DOCUMENTATION = {
 /** Tables déjà reprises ci-dessus sous une forme structurée ; toutes les autres le sont ligne à ligne (écart EC-28). */
 const STRUCTURED_TABLES = new Set(['method_versions', 'projects', 'items', 'links', 'proposals', 'events']);
 
+/**
+ * Tables propres à ce poste, jamais exportées (F1B, D-88) : `project_signers` garde les personnes que CET ordinateur a reconnues (nom confirmé,
+ * empreinte de leur ordinateur) ; la confiance ne se transporte pas avec un export, et l'anonymisation ne saurait en couvrir les noms.
+ */
+const STATION_ONLY_TABLES = new Set(['project_signers']);
+
 type TableDump = { name: string; columns: string[]; rows: Record<string, unknown>[] };
 
 /**
@@ -81,7 +87,7 @@ const toDumpRow = (columns: string[], row: Record<string, unknown>): Record<stri
 function otherTables(s: WorkspaceSession): TableDump[] {
   const all = listOtherTableMeta(s);
   return all
-    .filter((t) => !STRUCTURED_TABLES.has(t.name) && !isShadow(all, t.name))
+    .filter((t) => !STRUCTURED_TABLES.has(t.name) && !STATION_ONLY_TABLES.has(t.name) && !isShadow(all, t.name))
     .map((t) => {
       const quoted = quoteIdent(t.name);
       const columns = s.db.all<{ name: string }>(`PRAGMA table_info(${quoted})`).map((c) => c.name);
@@ -100,7 +106,7 @@ const TABLE_ROW_PAGE = 500;
 function* otherTablesStreaming(s: WorkspaceSession): Generator<TableSection> {
   const all = listOtherTableMeta(s);
   for (const t of all) {
-    if (STRUCTURED_TABLES.has(t.name) || isShadow(all, t.name)) continue;
+    if (STRUCTURED_TABLES.has(t.name) || STATION_ONLY_TABLES.has(t.name) || isShadow(all, t.name)) continue;
     const quoted = quoteIdent(t.name);
     const columns = s.db.all<{ name: string }>(`PRAGMA table_info(${quoted})`).map((c) => c.name);
     const rows = function* (): Generator<Record<string, unknown>> {

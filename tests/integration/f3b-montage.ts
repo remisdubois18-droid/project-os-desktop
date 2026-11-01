@@ -27,14 +27,18 @@ export async function marieGivesBack(kit: RelayKit) {
 export const notices = async (s: Station) => (await call(s.app, 'projectfile.endNotices', {})).notices as Array<{ id: string; kind: string; projectName: string; fromName: string; text: string }>;
 
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import type { SecretStore } from '../../src/backend/app/secrets';
+import { resignHeader } from './f1a-montage';
 
 /** Fabrique un fichier du dossier à partir d'un vrai, en changeant son en-tête (le corps est gardé tel quel) : un fichier forgé cohérent. */
-export function forgeFile(kit: RelayKit, sourceName: string, newName: string, mutate: (header: any) => void): string {
+export function forgeFile(kit: RelayKit, sourceName: string, newName: string, mutate: (header: any) => void, signer?: SecretStore): string {
   const buf = readFileSync(`${kit.reserved}/${sourceName}`);
   const eol = buf.indexOf(0x0a);
   const header = JSON.parse(buf.subarray(0, eol).toString('utf8'));
   mutate(header);
-  const out = Buffer.concat([Buffer.from(JSON.stringify(header), 'utf8'), buf.subarray(eol)]);
+  // Sans `signer` : l'en-tête réécrit garde l'ancienne signature, donc elle ne correspond plus (fichier forgé, jamais cru).
+  // Avec `signer` : l'en-tête est resigné par le sceau de ce poste simulé (un fichier d'une personne que les autres ont reconnue).
+  const out = Buffer.concat([Buffer.from(JSON.stringify(signer ? resignHeader(header, signer) : header), 'utf8'), buf.subarray(eol)]);
   writeFileSync(`${kit.reserved}/${newName}`, out);
   return `${kit.reserved}/${newName}`;
 }
