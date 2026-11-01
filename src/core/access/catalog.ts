@@ -809,6 +809,11 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'projectfile.endNotices': a('Voir les messages de fin de prêt de projet', 'backup'),
   'projectfile.dismissEndNotice': a('Fermer un message de fin de prêt de projet', 'backup'),
   // Reprendre : comme `apply` (« administration », aucun préréglage) ; `filePath` est un fichier source.
+  'projectfile.signer': a('Voir le sceau de ce poste (lecture seule)', 'backup'),
+  'projectfile.createSigner': a('Créer le sceau de ce poste pour signer les fichiers du projet', 'backup'),
+  'projectfile.signers': a('Lister les personnes reconnues par ce poste', 'backup'),
+  'projectfile.recognize': { ...a('Reconnaître la personne qui a signé un fichier du projet', 'backup'), sources: ['filePath'] },
+  'projectfile.retire': a('Ne plus reconnaître une personne', 'backup'),
   'projectfile.take': { ...a('Reprendre un projet donné ou enregistré par un autre poste', 'backup'), sources: ['filePath'] },
 
   /* ---------------------------------------------------------------- Comptes et droits */

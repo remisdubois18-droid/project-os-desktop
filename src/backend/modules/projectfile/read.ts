@@ -24,6 +24,39 @@ export interface ReadFile {
   bodySha256: string;
 }
 
+export interface ReadHeader {
+  size: number;
+  header: ProjectFileHeader;
+  /** Octets de la ligne d'en-tête, saut de ligne exclu. */
+  headerBytes: number;
+}
+
+/**
+ * Lecture de l'**en-tête seul** (F1B) : type et taille avant toute lecture, 64 Kio + 1 au plus, jamais le corps (ni code de
+ * contrôle, ni analyse du JSON). C'est ce que lit un fichier pas encore reconnu : la surface d'un corps hostile n'est exposée
+ * qu'à un signataire reconnu.
+ */
+export async function readProjectFileHeader(path: string, limits: { fileBytes: number } = PROJECT_FILE_LIMITS): Promise<ReadHeader> {
+  let handle;
+  try {
+    handle = await open(path, READ_NONBLOCK | (constants.O_NOFOLLOW ?? 0));
+  } catch {
+    throw fileError('unreadable_source');
+  }
+  try {
+    const st = await handle.stat();
+    if (!st.isFile()) throw fileError('unreadable_source');
+    if (st.size > limits.fileBytes) throw fileError('too_big');
+    const head = Buffer.alloc(Math.min(st.size, PROJECT_FILE_LIMITS.headerBytes + 1));
+    const { bytesRead } = await handle.read(head, 0, head.length, 0);
+    const parsed = parseProjectFileHeader(head.subarray(0, bytesRead));
+    if (!parsed.ok) throw fileError(parsed.reason);
+    return { size: st.size, header: parsed.header, headerBytes: parsed.headerBytes };
+  } finally {
+    await handle.close();
+  }
+}
+
 /**
  * @param limits bornes (injectées par les essais ; jamais lues d'une variable d'environnement)
  */
