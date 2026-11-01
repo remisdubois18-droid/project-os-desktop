@@ -20,6 +20,7 @@ import { COPY_EMPTY_DETAIL, COPY_EMPTY_TITLE, copyScopeCount, isCopy } from '../
 import { useViewTableOptions } from '../projectNavAdapter';
 import { StateBadge } from '../StateBadge';
 import { typesOf } from './common';
+import { ExportScopePublisher } from './export-scope-publisher';
 import { ArchiveMention } from './KanbanArchivePanel';
 import { KanbanFilterBar } from './KanbanFilterBar';
 import { FILTER_EMPTY_LIST } from './kanban-filter-messages';
@@ -69,6 +70,7 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
           {resetNote}
         </p>
       )}
+      <ExportScopePublisher projectId={ctx.project.id} viewKey={view.key} scope={scope} />
       <KanbanFilterBar {...filter.barProps} exportRule="choice" />
       <ArchiveMention count={filter.archived} withExport={true} exportRule="choice" />
       <div className="view-toolbar">
@@ -81,7 +83,7 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
           Masquer les éléments terminés ou annulés
         </label>
         <span className="muted small">{copy ? copyScopeCount(rows.length) : plural(rows.length, 'élément', 'éléments', 'Aucun élément')}</span>
-        <ViewActions view={view} ctx={ctx} options={options} scope={scope} />
+        <ViewActions view={view} ctx={ctx} options={options} />
       </div>
       {computed.error && <ErrorBanner error={computed.error} />}
       {rows.length === 0 ? (

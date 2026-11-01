@@ -45,7 +45,7 @@ describe('quand le choix est offert (P3)', () => {
   it('les autres vues (pas de scope) : jamais de choix', () => {
     expect(exportChoiceOffered(undefined)).toBe(false);
     expect(itemIdsFor('shown', undefined)).toBeUndefined();
-    expect(EXPORT_NO_CHOICE).toBe('Toutes les lignes de la vue sont exportées, sans tenir compte du filtre.');
+    expect(EXPORT_NO_CHOICE).toBe('Toutes les lignes de la vue seront exportées.'); // TL3C (P6) : la phrase de repli ne promet plus rien sur le filtre
   });
 });
 

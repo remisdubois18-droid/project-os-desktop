@@ -92,12 +92,15 @@ export interface ViewActionContext {
   project: ProjectContext;
   view: ViewDef;
   options: ViewTableOptions;
-  /** Ce que la vue affiche, pour que l'export puisse offrir le choix (TL3B). Absent : la vue n'offre pas ce choix (Kanban, Calendrier, Planning). */
-  scope?: ViewExportScope;
+  /**
+   * Lit, au clic sur « Exporter… », ce que la vue affiche (TL3B pour la Liste, TL3C pour les quatre vues) pour offrir le choix.
+   * `undefined` : la vue n'a rien publié (Kanban en mode mixte, tableau pas prêt) ; aucun choix n'est alors offert.
+   */
+  readScope?: () => ViewExportScope | undefined;
 }
 
 /**
- * Lignes d'une vue Liste (TL3B) : `total` = toutes ses lignes avec sa recherche et son masquage, SANS le filtre commun ;
+ * Lignes d'une vue (TL3B pour la Liste, TL3C pour les quatre vues) : `total` = toutes ses lignes avec sa recherche et son masquage, SANS le filtre commun ;
  * `shownIds` = les identifiants des lignes affichées, dans l'ordre de l'écran ; `filterActive` = un filtre commun est actif ;
  * `archived` = cartes archivées de la vue, retirées de l'écran sans être un filtre (T4a).
  */
@@ -106,6 +109,8 @@ export interface ViewExportScope {
   shownIds: readonly string[];
   filterActive: boolean;
   archived: number;
+  /** Calendrier seulement : éléments affichés (retenus par le filtre) qui n'ont pas de date, absents de la grille mais présents dans le fichier. */
+  undated?: number;
 }
 
 /** Action ajoutée par un module à la barre d'une vue de la méthode (ex. « Exporter »). */
