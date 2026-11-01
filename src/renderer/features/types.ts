@@ -92,6 +92,20 @@ export interface ViewActionContext {
   project: ProjectContext;
   view: ViewDef;
   options: ViewTableOptions;
+  /** Ce que la vue affiche, pour que l'export puisse offrir le choix (TL3B). Absent : la vue n'offre pas ce choix (Kanban, Calendrier, Planning). */
+  scope?: ViewExportScope;
+}
+
+/**
+ * Lignes d'une vue Liste (TL3B) : `total` = toutes ses lignes avec sa recherche et son masquage, SANS le filtre commun ;
+ * `shownIds` = les identifiants des lignes affichées, dans l'ordre de l'écran ; `filterActive` = un filtre commun est actif ;
+ * `archived` = cartes archivées de la vue, retirées de l'écran sans être un filtre (T4a).
+ */
+export interface ViewExportScope {
+  total: number;
+  shownIds: readonly string[];
+  filterActive: boolean;
+  archived: number;
 }
 
 /** Action ajoutée par un module à la barre d'une vue de la méthode (ex. « Exporter »). */

@@ -42,6 +42,7 @@ import {
   KEYS_HELP,
   KEYS_LABEL,
   SHARED_FILTER_NOTE,
+  type ExportRule,
   filterMine,
   filterSummary,
   filterTitle,
@@ -76,6 +77,8 @@ export interface KanbanFilterBarProps {
   shared?: boolean;
   /** Nom de ce qui est filtré (« cartes » par défaut ; « éléments » dans la Liste, le Calendrier et le Planning). */
   what?: FilterNoun;
+  /** Ce que la note dit de l'export (TL3B) : `'choice'` dans la Liste ; absent : « l'export n'en tient pas compte ». */
+  exportRule?: ExportRule;
   /** Nom de la personne de l'écran, pour « Mes cartes » ; `null` ou absent : le critère n'est pas proposé. */
   me?: string | null | undefined;
   /** Vue qui ne montre pas la case « Terminé » (Liste, Calendrier, Planning) : ni compteur de terminées, mais la phrase qui le dit. */
@@ -88,7 +91,7 @@ export interface KanbanFilterBarProps {
 
 const toggle = <T,>(list: readonly T[], value: T, on: boolean): T[] => (on ? [...list.filter((v) => v !== value), value] : list.filter((v) => v !== value));
 
-export function KanbanFilterBar({ filter, onChange, labels, people, hidden, doneInfo = null, defaultOpen = false, shared = false, what = 'cartes', me = null, otherView = false, labelsLimited = false, keys }: KanbanFilterBarProps) {
+export function KanbanFilterBar({ filter, onChange, labels, people, hidden, doneInfo = null, defaultOpen = false, shared = false, what = 'cartes', exportRule = 'ignored', me = null, otherView = false, labelsLimited = false, keys }: KanbanFilterBarProps) {
   const [open, setOpen] = useState(defaultOpen);
   const active = isFilterActive(filter);
   const set = (patch: Partial<KanbanFilter>) => onChange({ ...filter, ...patch });
@@ -166,7 +169,7 @@ export function KanbanFilterBar({ filter, onChange, labels, people, hidden, done
           }
         >
           <div className="kanban-filter-form">
-            <p className="kanban-filter-note small muted">{shared ? SHARED_FILTER_NOTE(what) : FILTER_NOTE}</p>
+            <p className="kanban-filter-note small muted">{shared ? SHARED_FILTER_NOTE(what, exportRule) : FILTER_NOTE}</p>
             <FormField label={shared ? FILTER_WORDS : FILTER_TEXT} htmlFor="kanban-filter-text">
               <input id="kanban-filter-text" type="search" value={filter.text} maxLength={shared ? FILTER_MAX_TEXT : undefined} autoComplete="off" onChange={(e) => set({ text: e.target.value })} />
             </FormField>

@@ -41,6 +41,7 @@ import {
   archiveFailed,
   archivedBy,
   archivedMention,
+  archivedMentionChoice,
   cardsArchivedBar,
   undoAllName,
   cardRestoredAnnouncement,
@@ -95,11 +96,11 @@ export function KanbanArchiveButton({ itemRef, title, busy, onClick }: { itemRef
 // ---------------------------------------------------------------------------------------------- Mention des autres vues
 
 /** Texte simple avec contour : jamais un lien, jamais la couleur seule. Absent quand rien n'est masqué. */
-export function ArchiveMention({ count, withExport }: { count: number; withExport?: boolean }) {
+export function ArchiveMention({ count, withExport, exportRule }: { count: number; withExport?: boolean; exportRule?: 'choice' }) {
   if (count <= 0) return null;
   return (
     <p className="kanban-archive-mention small" data-testid="view-archive-mention">
-      {archivedMention(count, withExport === true)}
+      {exportRule === 'choice' && withExport === true ? archivedMentionChoice(count) : archivedMention(count, withExport === true)}
     </p>
   );
 }
