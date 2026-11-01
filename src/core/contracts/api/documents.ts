@@ -104,6 +104,12 @@ export type TemplateFormat = (typeof TEMPLATE_FORMATS)[number];
 
 /** Formats de l'export d'une vue de la méthode (mission 3 de L, point 4). */
 export const VIEW_EXPORT_FORMATS = ['xlsx', 'ods', 'csv', 'pdf'] as const;
+/**
+ * Éléments affichés transmis à l'export de la Liste (TL3B), au plus : 4 fois les 5 000 de `items.list.ids` sans conséquence ici (le
+ * croisement se fait en mémoire, jamais par `items.list`), et la borne de lignes d'une impression (`PRINT_HTML_LIMITS.maxRows`). Une
+ * liste pleine pèse environ 1,3 Mo (identifiants de 64 signes) : une fois, par l'IPC, au clic. Constante unique, reprise par l'écran.
+ */
+export const EXPORT_IDS_MAX = 20_000;
 export type ViewExportFormat = (typeof VIEW_EXPORT_FORMATS)[number];
 
 /** Familles que le convertisseur facultatif du poste sait traiter (mission 4 de L, FMT-4 et FMT-5 ; ADR-L3-2). */
@@ -692,6 +698,12 @@ export const documentsParams = {
    * `.xlsx`, `.ods`, `.csv` ou `.pdf` à l'emplacement choisi (PDF : impression intégrée, `ctx.print`, décision Q-23 ;
    * 20 000 lignes au plus par impression, refus `VALIDATION` avant l'impression ; sans imprimeur, `UNSUPPORTED`). Chaque valeur est écrite comme du texte : une valeur qui commence
    * par `=`, `+`, `-` ou `@` n'est jamais une formule (préfixe « ' » en CSV). Hors de l'espace ; un fichier existant n'est remplacé que si la personne l'a confirmé dans la fenêtre d'enregistrement (`overwrite`, venu de `shell.chooseSaveTarget` ; décision R-41, aide commune `export-target.ts`), jamais dans le dossier de l'espace ; dossier de destination absent : refus. Portée : les vues de la méthode (les registres propres des modules sont hors mission).
+   *
+   * `itemIds` (TL3B, facultatif) : les éléments affichés par la Liste. Absent : toutes les lignes de la vue, comme avant, octet pour
+   * octet. Présent : le serveur ne garde, parmi les éléments que le compte lit, que ceux dont l'identifiant figure dans la liste (en
+   * mémoire, avant la règle de la table : même ordre qu'à l'écran) ; un identifiant bien formé mais inconnu, d'un autre projet, supprimé
+   * ou illisible est ignoré sans le dire ; une liste vide, un identifiant mal formé ou plus de `EXPORT_IDS_MAX` identifiants sont refusés
+   * en entier ; zéro ligne après croisement : refus « Aucune ligne à exporter. » avant toute écriture. Le résultat dit les lignes écrites.
    */
   'documents.exportView': z.strictObject({
     projectId: idSchema,
@@ -705,6 +717,11 @@ export const documentsParams = {
         hideClosed: z.boolean(),
         sort: z.strictObject({ key: z.string().min(1).max(200), dir: z.union([z.literal(1), z.literal(-1)]) }),
       })
+      .optional(),
+    itemIds: z
+      .array(idSchema)
+      .min(1, 'Aucune ligne à exporter.')
+      .max(EXPORT_IDS_MAX, `On n’exporte pas plus de ${EXPORT_IDS_MAX.toLocaleString('fr-FR')} lignes choisies à la fois : filtrez davantage ou exportez tout.`)
       .optional(),
   }),
   /**
