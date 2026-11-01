@@ -78,3 +78,5 @@ aucune modification produit ONE ni activation Windows.
 2026-10-30 — **Annonce d'ORCH (P-6) : passages accordés à TL3-FILTRES-COMPLETS** (D-63) pour `src/core/access/catalog.ts` et `tests/unit/access.test.ts` (deux lignes « toujours permises » du poste seulement), « uniquement » ce que `docs/chantiers/TL3-FILTRES-COMPLETS.md` écrit dans « Fichiers attribués » ; IDENTITE n'a ni session ni branche poussée.
 
 2026-10-30 — **Annonce d'ORCH (P-6) : passages accordés à T4-ARCHIVER** (D-63, lot T4a : cartes ; le lot T4b suivra séparément) pour `src/core/access/catalog.ts` et `src/backend/app/recovery-fields.ts`, « uniquement » ce que `docs/chantiers/T4-ARCHIVER.md` écrit dans « Fichiers attribués » ; IDENTITE n'a ni session ni branche poussée.
+
+2026-11-01 — **Annonce d'ORCH (P-6) : passages accordés à F3B-PRET-CONFIRMATION** (D-63, suite de F3 ; D-87 du propriétaire : confirmation avant modification pendant un prêt, message de fin de prêt) pour `src/core/access/catalog.ts` (lignes « toujours permises » neuves seulement), « uniquement » ce que `docs/chantiers/F3B-PRET-CONFIRMATION.md` écrit dans « Fichiers attribués » ; IDENTITE n'a ni session ni branche poussée.

@@ -1407,3 +1407,5 @@ Source : `/tmp/claude-0/-home-user-project-os-desktop/7ce8c1c8-8b01-572d-afee-65
 - **Mineurs** : m1 (`fromPreset` d'un modèle à grille, « Rétablir le modèle d'origine »), m2 (`creator_role` sans méthode ni garde),
   m3 (désactivation, en-tête) : reportés dans cette version (§8.0).
 - **Interdits respectés** : arbre `/dev/shm/rev192` retiré, `git worktree prune` passé, dépôt inchangé.
+
+2026-11-01 — **Annonce d'ORCH (P-6) : passages accordés à F3B-PRET-CONFIRMATION** (D-63, suite de F3 ; D-87 du propriétaire : confirmation avant modification pendant un prêt, message de fin de prêt) pour `src/backend/modules/core/projects.ts` et `phases.ts` (appel du garde seulement) et `src/backend/modules/portfolio/service.ts` (une ligne de libellé), « uniquement » ce que `docs/chantiers/F3B-PRET-CONFIRMATION.md` écrit dans « Fichiers attribués » ; aucune session ne tourne pour UC08.

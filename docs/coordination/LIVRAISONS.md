@@ -2157,3 +2157,5 @@ Zones de STU, SAV et PIL inscrites au registre ; réponses aux demandes de STU, 
 Fiches fusionnées sans code (STU `5a5bc87d`, SAV `0bdaabbd`, PIL `195e2db8`) ; fiche SEC `1bb0a3e9` copiée seule (commit PAUSE sur sa branche).
 Transfert à SAV de `features/backup/**` (U) et de `backup/{archive,index}.ts` (DATA) : CH-110 « accepté ». Preuve : `npm run lint:overlaps` code 0 ;
 contrôles ciblés STU, SAV, PIL, SEC sans bloquant (vérification incomplète : branches `codex/*` absentes). Consigne à transmettre à chaque session par la coordination.
+
+2026-11-01 — **Annonce d'ORCH (P-6) à COORD : passages accordés à F3B-PRET-CONFIRMATION** (D-63, suite de F3, D-87/D-91) pour `src/backend/modules/types.ts`, `src/renderer/shell/WorkspaceLayout.tsx` (montage du bandeau seulement), `docs/CONTRACTS.md` (lignes neuves seulement) et `docs/ergonomie/GLOSSAIRE.md` (section « proposé »), uniquement ce que la fiche `docs/chantiers/F3B-PRET-CONFIRMATION.md` écrit. Annonces écrites aux journaux de U, PIL, STU, DATA, SEC, IDENTITE, CF, UC08, AP et F1B ; `check-overlaps` : 0 bloquant.
