@@ -71,7 +71,7 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
         </p>
       )}
       <ExportScopePublisher projectId={ctx.project.id} viewKey={view.key} scope={scope} />
-      <KanbanFilterBar {...filter.barProps} exportRule="choice" />
+      <KanbanFilterBar {...filter.barProps} />
       <ArchiveMention count={filter.archived} withExport={true} exportRule="choice" />
       <div className="view-toolbar">
         <label className="sr-only" htmlFor={`search-${view.key}`}>
