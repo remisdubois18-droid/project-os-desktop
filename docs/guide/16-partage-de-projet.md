@@ -99,10 +99,11 @@ définitif**). **Voir ce qui voyage** montre, avant tout geste, ce que contient 
 poste et les pièces jointes qui restent. Le fichier est en clair, comme pour « Enregistrer » ; **Donner le projet** vaut accord. Le
 fichier est rangé dans le dossier partagé, et la liste **Prêts en cours** note : « Chez Marie ».
 
-- **Un prêt n’empêche rien.** Vous pouvez continuer à ouvrir et modifier le projet. Mais si vous le modifiez, le retour de l’autre
-  personne sera refusé (« Le projet a changé sur ce poste depuis qu’il a été donné »), sans rien écraser : gardez votre version.
-- La fiche du projet porte un bandeau : « Chez Marie jusqu’au 14/11/2026 ». Il n’y a **ni verrou ni confirmation avant chaque
-  modification**. Le rappel de fin de prêt est dit dans ce bandeau et dans la liste, avec des mots (« À rendre aujourd’hui »,
+- **Un prêt n’interdit pas d’ouvrir le projet, mais chaque modification demande une confirmation** (voir « Quand vous avez donné un
+  projet »). Si vous le modifiez, le retour de l’autre personne peut ne plus pouvoir s’appliquer (« Le projet a changé sur ce poste
+  depuis qu’il a été donné »), sans rien écraser : gardez votre version.
+- La fiche du projet porte un bandeau : « Chez Marie jusqu’au 14/11/2026 ». Il n’y a **pas de verrou** ; chez celui qui a
+  donné, le bandeau rappelle qu’une confirmation est demandée avant chaque modification. Le rappel de fin de prêt est dit dans ce bandeau et dans la liste, avec des mots (« À rendre aujourd’hui »,
   « En retard de 3 jours ») ; il n’y a pas de notification.
 - Un projet que l’on vous a **prêté** ne se redonne pas : rendez-le d’abord. Un projet donné **définitivement** (ou repris) peut se donner à son tour.
 - Donner deux fois le même projet est refusé tant que le premier don est ouvert. Si l’écriture du fichier a échoué après la note du
@@ -168,7 +169,7 @@ les noms adoptés.
 - **Fichier en clair, un projet à la fois, pas de fusion.** Si le projet a changé des deux côtés, le retour est refusé : il n’y a
   pas de fusion, vous gardez votre version. Un faux retour bien formé, déposé par une personne qui écrit dans le dossier, peut
   remplacer le contenu d’un projet prêté : l’aperçu montre la synthèse avant « Reprendre », aucune signature n’est ajoutée.
-- **Pas de verrou ni de rappel à l’écran en dehors du bandeau et de la liste.** Rien n’est envoyé, rien n’est notifié.
+- **Pas de verrou.** Rien n’est envoyé, rien n’est notifié. Hors du bandeau et de la liste, seule la confirmation avant modification se montre à l’écran.
 - **Le fichier d’un don reste dans le dossier** après « Reprendre la main » ; **un projet donné ne peut plus être retourné en
   arrière dans sa méthode** chez celui qui l’a donné (le don est compté comme un changement de ce poste).
 - **Une mise à jour de plusieurs jours** garde les anciennes dates telles que l’autre poste les a écrites ; deux horloges qui
