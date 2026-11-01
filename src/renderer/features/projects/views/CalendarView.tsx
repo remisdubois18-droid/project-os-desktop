@@ -7,9 +7,10 @@ import { findType, stateCategory } from '../../../../core/domain/method-model';
 import { Button } from '../../../components/ui';
 import { overdueIds } from '../../../components/overdue';
 import { plural } from '../../../components/text';
-import type { ProjectContext } from '../../types';
+import type { ProjectContext, ViewExportScope } from '../../types';
 import { dateOf, typeColor } from './common';
 import { ArchiveMention } from './KanbanArchivePanel';
+import { ExportScopePublisher } from './export-scope-publisher';
 import { KanbanFilterBar } from './KanbanFilterBar';
 import { FILTER_EMPTY_CALENDAR } from './kanban-filter-messages';
 import { useViewFilter } from './use-shared-filter';
@@ -51,10 +52,17 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
   const shift = (delta: number) => setMonth(({ y, m }) => ({ y: m + delta < 0 ? y - 1 : m + delta > 11 ? y + 1 : y, m: (m + delta + 12) % 12 }));
 
   const placed = filter.kept.length - undated;
+  // Ce que l'export peut offrir (TL3C, P2) : « affiché » = ce que le filtre retient, quel que soit le mois visible et le nombre de pastilles
+  // par jour, éléments sans date compris (ils sont dans le fichier) ; « tout » = les éléments des types de la vue, archivés compris.
+  const exportScope = useMemo<ViewExportScope>(
+    () => ({ total: viewItems.length, shownIds: filter.kept.map((i) => i.id), filterActive: filter.active, archived: filter.archived, undated }),
+    [viewItems, filter.kept, filter.active, filter.archived, undated],
+  );
   return (
     <div className="view calendar" data-view={view.key} data-filter-frame="" {...filter.frameProps}>
+      <ExportScopePublisher projectId={ctx.project.id} viewKey={view.key} scope={exportScope} />
       <KanbanFilterBar {...filter.barProps} />
-      <ArchiveMention count={filter.archived} withExport={false} />
+      <ArchiveMention count={filter.archived} withExport={true} exportRule="choice" />
       <div className="view-toolbar">
         <Button size="sm" onClick={() => shift(-1)} aria-label="Mois précédent">
           ‹
