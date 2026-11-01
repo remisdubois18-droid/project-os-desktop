@@ -7,15 +7,16 @@ import { Fragment } from 'react';
 import type { ViewDef } from '../../../../core/contracts/method';
 import type { ViewTableOptions } from '../../../../core/domain/view-table';
 import { viewActions } from '../../registry';
-import type { ProjectContext, ViewExportScope } from '../../types';
+import type { ProjectContext } from '../../types';
+import { readPublishedScope } from './export-scope-publisher';
 
-export function ViewActions({ view, ctx, options, scope }: { view: ViewDef; ctx: ProjectContext; options: ViewTableOptions; scope?: ViewExportScope }) {
+export function ViewActions({ view, ctx, options }: { view: ViewDef; ctx: ProjectContext; options: ViewTableOptions }) {
   const actions = viewActions();
   if (!actions.length) return null;
   return (
     <span className="view-actions" data-testid={`view-actions-${view.key}`}>
       {actions.map((a) => (
-        <Fragment key={a.key}>{a.render({ project: ctx, view, options, ...(scope ? { scope } : {}) })}</Fragment>
+        <Fragment key={a.key}>{a.render({ project: ctx, view, options, readScope: () => readPublishedScope(ctx.project.id, view.key) })}</Fragment>
       ))}
     </span>
   );
