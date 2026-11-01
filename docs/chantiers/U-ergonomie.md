@@ -984,6 +984,8 @@ Format du protocole `docs/coordination/README.md`. Attendues dès U0 :
 
 2026-11-01 — **Annonce d'ORCH (P-6) : passages accordés à TL3C-EXPORT-VUES** (D-63, suite de TL3B ; D-94 (4) du propriétaire : le choix à l'export vaut dans les quatre vues) pour `ListView.tsx`, `KanbanView.tsx`, `CalendarView.tsx`, `TimelineView.tsx` (publication des lignes affichées et choix à l'export seulement), « uniquement » ce que `docs/chantiers/TL3C-EXPORT-VUES.md` écrit dans « Fichiers attribués » ; aucune session ne tourne pour U-ergonomie.
 
+2026-11-01 — **Annonce d'ORCH (P-6) : passages accordés à T5-COPIER-MODELES** (D-63, D-100 ; lot T5a : copier une carte, choisir plusieurs cartes et agir ; le lot T5b suivra séparément) pour `ItemEditor.tsx`, `KanbanView.tsx` et les fichiers de vues du Kanban listés par la fiche (section « Réutiliser cette carte », mode « Choisir des cartes »), « uniquement » ce que `docs/chantiers/T5-COPIER-MODELES.md` écrit dans « Fichiers attribués » ; aucune session ne tourne pour U-ergonomie.
+
 ## Compte rendu
 
 (à compléter par le chantier)
