@@ -357,6 +357,8 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   'board.restoreColumn': none(),
   'board.archiveColumnCards': none(),
   'board.moveAllCards': none(),
+  // T5a : identifiants et rangs seulement, aucune saisie de texte à verser au dossier de récupération.
+  'board.moveCards': none(),
   'board.setIntakeColumn': none(),
   'board.resetDisplay': none(),
   // D2a : valeur numérique bornée, aucune saisie de texte à verser au dossier de récupération.
@@ -371,6 +373,7 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   'label.update': none(),
   'label.attach': none(),
   'label.detach': none(),
+  'label.setOnCards': none(),
   'label.remove': none(),
   /* ------------------------------------------------------------ Commentaires d'une carte (D2B, table répliquée `card_comments`) */
   // `comments/service.ts` : `text` écrit `trim` (fins de ligne ramenées à `\n`), rien si égal au texte en place. Le texte tapé

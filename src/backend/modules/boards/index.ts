@@ -32,6 +32,7 @@ function createBoardHandlers(ctx: ModuleContext): Handlers<keyof BoardApi & stri
     'board.archiveColumnCards': (p) => a().archiveColumnCards(p),
     'board.moveAllCards': (p) => a().moveAllCards(p),
     'board.setIntakeColumn': (p) => a().setIntakeColumn(p),
+    'board.moveCards': (p) => a().moveCards(p),
   };
 }
 

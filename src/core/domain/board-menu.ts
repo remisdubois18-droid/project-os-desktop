@@ -8,7 +8,7 @@
 
 export type ProjectState = 'active' | 'closed' | 'archived';
 
-export type ColumnMenuKey = 'rename' | 'addTop' | 'limit' | 'moveAll' | 'archiveCards' | 'intake' | 'archive';
+export type ColumnMenuKey = 'rename' | 'addTop' | 'limit' | 'selectAll' | 'moveAll' | 'archiveCards' | 'intake' | 'archive';
 
 export interface ColumnMenuState {
   /** Colonne provisoire d'un tableau sans colonne (identifiant vide, jamais modifiable). */
@@ -29,6 +29,8 @@ export interface ColumnMenuState {
   canMoveAll?: boolean;
   /** T4b : « Faire de cette colonne celle des cartes nouvelles » : droit acquis, projet actif (inactive, avec sa raison, quand elle l'est déjà). */
   canIntake?: boolean;
+  /** T5a : « Choisir toutes les cartes de cette colonne » : le mode « Choisir des cartes » est ouvert et la colonne affiche au moins une carte. */
+  canSelectAll?: boolean;
 }
 
 /** Entrées du menu d'une colonne, dans l'ordre d'affichage. */
@@ -38,6 +40,7 @@ export function columnMenuEntries(s: ColumnMenuState): ColumnMenuKey[] {
   if (s.canRename) keys.push('rename');
   if (s.canAddTop) keys.push('addTop');
   if (s.canLimit) keys.push('limit');
+  if (s.canSelectAll === true) keys.push('selectAll');
   if (s.canMoveAll === true) keys.push('moveAll');
   if (s.canArchiveCards === true) keys.push('archiveCards');
   if (s.canIntake === true) keys.push('intake');
@@ -45,7 +48,7 @@ export function columnMenuEntries(s: ColumnMenuState): ColumnMenuKey[] {
   return keys;
 }
 
-export type BoardMenuKey = 'columns' | 'labels' | 'archive' | 'history' | 'close' | 'reopen';
+export type BoardMenuKey = 'columns' | 'labels' | 'select' | 'archive' | 'history' | 'close' | 'reopen';
 
 export interface BoardMenuState {
   status: ProjectState;
@@ -57,6 +60,8 @@ export interface BoardMenuState {
   canLabels: boolean;
   /** T4a : le compte lit l'archive des cartes (droit lu sans trace, lecture non limitée) : l'entrée « Éléments archivés… » ouvre le panneau. */
   canArchive?: boolean;
+  /** T5a : « Choisir des cartes » : écriture possible sur le tableau, projet actif, hors copie reçue et hors repli en lecture limitée ; absente quand le mode est déjà ouvert. */
+  canSelect?: boolean;
   /** Droits de clôture lus sans trace (`projects.close`, `projects.reopen`). */
   canClose: boolean;
   canReopen: boolean;
@@ -67,6 +72,7 @@ export function boardMenuEntries(s: BoardMenuState): BoardMenuKey[] {
   const keys: BoardMenuKey[] = [];
   if (s.status === 'active' && !s.copy && s.canColumns) keys.push('columns');
   if (s.status === 'active' && !s.copy && s.canLabels) keys.push('labels');
+  if (s.status === 'active' && !s.copy && s.canSelect === true) keys.push('select');
   if (s.status === 'active' && !s.copy && s.canArchive === true) keys.push('archive');
   keys.push('history');
   if (!s.copy) {

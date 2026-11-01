@@ -27,7 +27,9 @@ import {
   validateLabelName,
   validateNewLabelCount,
 } from '../../../core/domain/labels';
+import { validateSelection } from '../../../core/domain/board-selection';
 import type { WorkspaceSession } from '../../workspace/session';
+import { decidedForCaller, designatedObject } from '../core/proposals';
 
 interface LabelRow {
   id: string;
@@ -42,6 +44,10 @@ interface AssignmentRow {
 
 const UNKNOWN_LABEL = 'Cette étiquette n’existe plus : rouvrez la fenêtre et recommencez.';
 const OTHER_PROJECT = 'Cette étiquette et cette carte ne sont pas du même projet.';
+const UNKNOWN_CARD = 'Une carte de la liste n’existe pas dans ce projet : rouvrez le tableau et recommencez.';
+const DELETED_CARD = 'Une carte de la liste est supprimée : restaurez-la d’abord depuis les éléments supprimés.';
+const NOT_WRITABLE_POSE = 'Vous ne pouvez pas modifier toutes les cartes de la liste : aucune étiquette n’a été posée.';
+const NOT_WRITABLE_REMOVE = 'Vous ne pouvez pas modifier toutes les cartes de la liste : aucune étiquette n’a été enlevée.';
 const BAD_COLOR = 'Choisissez une couleur de la palette.';
 
 const toRecord = (r: LabelRow): LabelRecord => ({ id: r.id, name: r.name, color: r.color });
@@ -186,6 +192,52 @@ export class LabelService {
       this.s.db.run('DELETE FROM label_assignments WHERE item_id = ? AND label_id = ?', item.id, labelId);
       this.record(project, item.id, 'detached', detachedSummary(item.ref, label?.name ?? 'supprimée'), { ref: item.ref, title: item.title });
       return this.state(project.id);
+    });
+  }
+  /**
+   * T5a : pose ou enlève **une** étiquette sur une liste de cartes, tout ou rien, valeur absolue, idempotent. Garde d'identité et de
+   * forme (à l'origine comme au rejeu, refus en entier) : liste valide, étiquette et cartes du projet annoncé. Gardes de règle (origine
+   * seulement) : carte supprimée, plafond d'étiquettes par carte, droit d'écrire sur chaque carte (`label.attach` pour poser,
+   * `label.detach` pour enlever : ils peuvent différer). Une ligne de Journal par carte qui change réellement : même résumé que
+   * `attach`/`detach`, mais `data` ne porte que la référence, jamais le titre.
+   */
+  setOnCards(p: { projectId: string; labelId: string; itemIds: string[]; attached: boolean }): { changedIds: string[] } {
+    return this.s.tx(() => {
+      const project = this.project(p.projectId, true);
+      const problem = validateSelection(p.itemIds);
+      if (problem) throw new PosError('VALIDATION', problem);
+      const label = this.label(project.id, p.labelId);
+      const cards = p.itemIds.map((id) => this.s.db.get<{ id: string; project_id: string; ref: string; deleted_at: string | null }>('SELECT id, project_id, ref, deleted_at FROM items WHERE id = ?', id));
+      if (cards.some((c) => c === undefined || c.project_id !== project.id)) throw new PosError('NOT_FOUND', UNKNOWN_CARD);
+      const rows = cards as { id: string; project_id: string; ref: string; deleted_at: string | null }[];
+      const info = this.s.callInfo();
+      const decides = !(info.replayed && info.replaySource === 'received');
+      if (!this.replayed && rows.some((c) => c.deleted_at !== null)) throw new PosError('IMMUTABLE', DELETED_CARD);
+      if (decides) {
+        const method = p.attached ? 'label.attach' : 'label.detach';
+        for (const card of rows) {
+          const { target } = designatedObject(this.s, card.id);
+          if (!decidedForCaller(this.s, 'update', method, target, 'label')) throw new PosError('FORBIDDEN', p.attached ? NOT_WRITABLE_POSE : NOT_WRITABLE_REMOVE);
+        }
+      }
+      const has = (id: string): boolean => this.s.db.get('SELECT 1 AS x FROM label_assignments WHERE item_id = ? AND label_id = ?', id, label.id) !== undefined;
+      const todo = rows.filter((c) => has(c.id) !== p.attached);
+      if (p.attached && !this.replayed) {
+        for (const card of todo) {
+          const full = validateAttachCount(Number(this.s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM label_assignments WHERE item_id = ?', card.id)?.n ?? 0));
+          if (full) throw new PosError('VALIDATION', full);
+        }
+      }
+      for (const card of todo) {
+        if (p.attached) {
+          this.s.db.run('INSERT INTO label_assignments (item_id, label_id, project_id, created_at, created_by) VALUES (?, ?, ?, ?, ?)', card.id, label.id, project.id, this.s.now(), this.s.actor.name);
+          this.record(project, card.id, 'attached', attachedSummary(card.ref, label.name), { ref: card.ref });
+        } else {
+          this.s.db.run('DELETE FROM label_assignments WHERE item_id = ? AND label_id = ?', card.id, label.id);
+          this.record(project, card.id, 'detached', detachedSummary(card.ref, label.name), { ref: card.ref });
+        }
+      }
+      return { changedIds: todo.map((c) => c.id) };
     });
   }
 }

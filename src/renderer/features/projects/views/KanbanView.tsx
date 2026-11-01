@@ -57,6 +57,11 @@ import { ExportScopePublisher } from './export-scope-publisher';
 import { INTAKE_ALREADY, archiveAllFailed, archiveFailed, archiveColumnFailed, cardsArchivedAnnouncement, cardsMovedAnnouncement, cardsRestoredAnnouncement, columnArchivedAnnouncement, intakeFailed, intakeSetAnnouncement, intakeTooMany, moveAllFailed, restoreFailed } from './kanban-archive-messages';
 import { ArchiveAllDialog, MoveAllDialog } from './KanbanMoveAllDialog';
 import { useArchiveState } from './use-archive-state';
+import { pruneSelection } from '../../../../core/domain/board-selection';
+import { KanbanSelectionLayer } from './KanbanSelectionBar';
+import { useSelectionRights, useSelectionState } from './use-selection-state';
+import { useCopyRights } from './use-card-copy';
+import './kanban-select.css';
 
 /** Colonne du tableau avec les cartes terminées du tableau (elles ne comptent pas dans la limite, D3). */
 type DoneColumn = ViewColumn & { done: ReadonlySet<string> };
@@ -85,6 +90,10 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const archive = useArchiveState({ projectId: ctx.project.id, viewKey: view.key, readOnly, copy });
   // T4b : le tableau sans ses colonnes archivées (`board.get` les rend toujours) ; une carte rangée dans l'une d'elles est masquée avec elle.
   const visibleBoard = withoutArchivedColumns(board.board, archive.archivedColumns);
+  // Choix de plusieurs cartes (T5a) : le mode, le choix et les droits des actions groupées (lus sans trace). Le mode se ferme avec le droit.
+  const selectRights = useSelectionRights(ctx.project.id, readOnly || board.fallback || info.mode === 'mixed');
+  const copyRights = useCopyRights(ctx.project.id, readOnly || board.fallback || info.mode === 'mixed');
+  const selectAllowed = !readOnly && !board.fallback && info.mode !== 'mixed' && (selectRights.move || selectRights.label || archive.canWrite || copyRights.create);
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [undo, setUndo] = useState<{ ids: string[]; id: string; ref: string; title: string; many?: { count: number; column: string } } | null>(null);
   // T4b : fenêtre de « Archiver toutes les cartes » ou de « Déplacer toutes les cartes » ouverte sur une colonne.
@@ -140,6 +149,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     setArchiveBusy(null);
     setBulk(null);
     setBulkBusy(false);
+    select.reset();
   }, [view.key]);
   const removedKey = removedLabelIds.join(',');
   useEffect(() => {
@@ -148,6 +158,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   }, [removedKey]);
   const boardRef = useRef<HTMLDivElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
+  const select = useSelectionState({ viewKey: view.key, allowed: selectAllowed, root: wrapRef, say: setLive });
   const menus = useBoardMenus(view.key, visibleBoard?.columns.map((c) => c.id) ?? [], wrapRef);
   // Projet clos ou archivé par un autre poste, repli en lecture seule, droit retiré : un renommage ou un ajout en tête ouvert se referme
   // (rien n'est écrit) au lieu de rester armé pour une réouverture ; le focus passe à un contrôle visible.
@@ -280,6 +291,9 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const filtering = isFilterActive(filter);
   const shownColumns = columns.map((c) => ({ ...c, shown: filtering ? applyFilter(c.cards, filter, filterEnv) : c.cards }));
   const hiddenCards = hiddenCardCount(columns, filter, filterEnv);
+  // Choix de plusieurs cartes (T5a) : seules les cartes réellement affichées peuvent rester choisies (`pruneSelection`, règle du noyau).
+  const shownIds = shownColumns.flatMap((c) => c.shown.map((i) => i.id));
+  const selected = select.active ? pruneSelection(select.raw, shownIds) : [];
   // Ce que l'export peut offrir (TL3C, D-97) : « affiché » = les cartes réellement dessinées dans les colonnes ; un élément hors colonne
   // affichée (étapes fixes, lecture limitée) n'y est pas, mais il est dans « tout » ; « tout » = éléments des types de la vue, archivés compris.
   const exportScope: ViewExportScope = {
@@ -442,6 +456,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     copy,
     canLabels: !labels.limited && labels.state !== null && (labels.canCreate || labels.canManage),
     canArchive: !copy && archive.ready && !archive.limited && !archive.failed,
+    canSelect: select.allowed && !select.active,
     canClose: pilot?.('projects.close') === true,
     canReopen: pilot?.('projects.reopen') === true,
   });
@@ -452,12 +467,17 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     else if (key === 'intake') void setIntake(columnId);
     else if (key === 'archiveCards') setBulk({ kind: 'archive', columnId });
     else if (key === 'moveAll') setBulk({ kind: 'move', columnId });
+    else if (key === 'selectAll') {
+      const col = shownColumns.find((c) => c.key === columnId);
+      select.chooseColumn(col?.shown.map((i) => i.id) ?? [], col?.label ?? '');
+    }
     else setLimitFor(columnId);
   };
   const onBoardEntry = (key: BoardMenuKey) => {
     if (key === 'columns') setPanelOpen(true);
     else if (key === 'labels') setLabelsProject(true);
     else if (key === 'archive') setArchiveOpen(true);
+    else if (key === 'select') select.enter();
     else if (key === 'history') ctx.showTab('history');
     else closure.start(key);
   };
@@ -610,7 +630,22 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   };
 
   return (
-    <div className="kanban-wrap" ref={wrapRef} data-filter-frame="" {...filterKeys.frameProps}>
+    <div
+      className="kanban-wrap"
+      ref={wrapRef}
+      data-filter-frame=""
+      {...filterKeys.frameProps}
+      onKeyDown={(e) => {
+        // Les touches « f » et « x » du filtre (TL3) restent servies : mon gestionnaire s'ajoute au sien, il ne le remplace pas.
+        filterKeys.frameProps.onKeyDown(e);
+        // Échap quitte le mode « Choisir des cartes », sauf si une fenêtre est ouverte ou si un champ de saisie a le focus (ils gardent la main).
+        if (e.key !== 'Escape' || !select.active || select.busy || e.defaultPrevented || document.querySelector('[role="dialog"]')) return;
+        const target = e.target as HTMLElement;
+        if (target.closest('[role="menu"]') || (target.matches('input, textarea, select') && !target.matches('input[type="checkbox"]'))) return;
+        e.preventDefault();
+        select.leave();
+      }}
+    >
       <ExportScopePublisher projectId={ctx.project.id} viewKey={view.key} scope={exportScope} />
       <KanbanModeNote steps={workflow !== null} methodName={ctx.method.definition.name} limited={board.fallback} menu={<KanbanBoardMenu keys={boardKeys} status={ctx.project.status} copy={copy} onSelect={onBoardEntry} archivedCount={archive.cards.length + archive.columns.length} />} />
       <KanbanFilterBar shared what="cartes" me={me} keys={filterKeys.keys} filter={filter} onChange={setFilter} labels={labels.limited ? null : (labels.state?.labels ?? null)} people={peopleIn(items, filterEnv.personOf)} hidden={hiddenCards} doneInfo={boxCards > 0 && !done.limited ? { done: doneIds.size, total: boxCards } : null} />
@@ -623,6 +658,36 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
         <p className="kanban-labels-limited small muted" data-testid="kanban-labels-limited">
           {LABELS_LIMITED}
         </p>
+      )}
+      {(select.active || select.undo) && (
+        <KanbanSelectionLayer
+          projectId={ctx.project.id}
+          viewKey={view.key}
+          def={def}
+          select={select}
+          selected={selected}
+          columns={columns}
+          placement={{
+            viewKey: view.key,
+            columns: board.board?.columns ?? [],
+            placements: board.board?.placements ?? [],
+            limits: (board.board?.limits ?? []).map((l) => ({ columnKey: l.columnKey, limit: l.limit })),
+            archivedColumnIds: archive.archivedColumns,
+            archivedCardIds: archive.archivedCards,
+            intakeId: archive.intakeId,
+            items,
+            doneIds,
+          }}
+          labels={labels}
+          rights={selectRights}
+          canArchive={archive.canWrite}
+          copyRights={copyRights}
+          guard={guard}
+          hiddenByFilter={(item) => filtering && !matchesFilter(item, filter, filterEnv)}
+          archiveMany={archive.archive}
+          restoreMany={(ids) => archive.restore(ids.map((itemId) => ({ itemId, columnId: null })))}
+          say={setLive}
+        />
       )}
       {undo && <ArchiveUndoBar itemRef={undo.ref} title={undo.title} busy={archiveBusy === undo.id} onUndo={() => void undoArchive()} onClose={() => setUndo(null)} {...(undo.many ? { many: undo.many } : {})} />}
       <div className="view kanban" data-view={view.key} data-board-mode="free" ref={boardRef} onDragOver={autoScroll}>
@@ -640,6 +705,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
             canArchive: archive.canColumns && !moveLocked && !board.fallback && !col.provisional && columns.length > 1 && col.key !== intakeKey,
             canArchiveCards: archive.canArchiveAll && !moveLocked && !board.fallback && !col.provisional && col.cards.length > 0,
             canIntake: archive.canIntake && !moveLocked && !board.fallback && !col.provisional,
+            canSelectAll: select.active && !col.provisional && col.shown.length > 0,
             canMoveAll: archive.canMoveAll && !moveLocked && !board.fallback && !col.provisional && col.cards.length > 0 && columns.length > 1,
           });
           // Propriétés communes de l'ajout en bas et de l'ajout en tête : mêmes règles (type, champ obligatoire, limite, refus dits).
@@ -727,6 +793,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
                       counts={cardCounts.of(i.id)}
                       done={doneFor(i)}
                       archive={archive.canWrite && !moveLocked ? { busy: archiveBusy === i.id, onArchive: () => void archiveCard(i, col) } : undefined}
+                      choice={select.active ? { checked: selected.includes(i.id), onChange: () => select.toggle(i.id) } : undefined}
                     />
                   );
                 })}

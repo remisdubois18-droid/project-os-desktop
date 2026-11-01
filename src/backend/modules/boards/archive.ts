@@ -34,6 +34,7 @@ import {
   validateMoveAll,
   validateSetIntake,
 } from '../../../core/domain/board-archive';
+import { validateSelection } from '../../../core/domain/board-selection';
 import type { WorkspaceSession } from '../../workspace/session';
 import { decidedForCaller, designatedObject } from '../core/proposals';
 
@@ -60,7 +61,10 @@ const NOT_WRITABLE_RESTORE = 'Vous ne pouvez pas modifier toutes les cartes de l
 const NOT_WRITABLE_INTAKE = 'Vous ne pouvez pas modifier toutes les cartes sans colonne : la colonne des cartes nouvelles n’a pas été changée.';
 const ARCHIVE_MAX = 500;
 const NOT_WRITABLE_MOVE = 'Vous ne pouvez pas modifier toutes les cartes de la liste : aucune n’a été déplacée.';
+const ARCHIVED_CARD = 'Une carte de la liste est archivée : restaurez-la d’abord.';
 const MIXED_MESSAGE = 'Ce tableau mélange des cartes avec et sans étapes : il ne peut pas s’afficher. Corrigez la méthode (menu Méthodes).';
+
+const columnLabel = (columns: readonly FreeColumn[], id: string): string => columns.find((c) => c.id === id)?.label ?? '';
 
 interface Board {
   project: Project;
@@ -434,6 +438,58 @@ export class BoardArchiveService {
         this.record(b, card, 'cardMoved', cardMovedSummary(card.ref, cutColumnName(to.label)));
       });
       return this.state(b.project, b.view, b.def);
+    });
+  }
+
+  /**
+   * T5a : déplace des cartes choisies, chacune vers **sa** colonne à **son** rang absolus (tout ou rien). Garde d'identité et de forme
+   * (refus en entier, à l'origine et au rejeu) : liste valide, cartes du projet, colonnes du tableau annoncé (une colonne d'un autre
+   * projet ou d'un autre tableau est forgée), type dans la vue. Gardes de règle (origine seulement) : colonne archivée, carte archivée
+   * ou supprimée, droit d'écrire sur chaque carte. Au rejeu, une colonne qui n'existe plus nulle part est tolérée : ses cartes ne bougent pas.
+   * Une ligne de Journal par carte qui change réellement, sans titre. Rend les identifiants envoyés qui ont changé.
+   */
+  moveCards(p: { projectId: string; viewKey: string; cards: { itemId: string; columnId: string; rank: string }[] }): { changedIds: string[] } {
+    return this.s.tx(() => {
+      const b = this.board(p.projectId, p.viewKey, true);
+      const ids = p.cards.map((c) => c.itemId);
+      const problem = validateSelection(ids);
+      if (problem) throw new PosError('VALIDATION', problem);
+      const known = new Set(this.columnRows(b).map((c) => c.id));
+      const archivedColumns = this.archivedColumnIds(b);
+      const gone = new Set<string>();
+      for (const columnId of new Set(p.cards.map((c) => c.columnId))) {
+        if (known.has(columnId)) {
+          if (!this.replayed && archivedColumns.has(columnId)) throw new PosError('VALIDATION', COLUMN_ARCHIVED_MESSAGE);
+          continue;
+        }
+        if (this.replayed && !this.existsElsewhere(columnId)) gone.add(columnId);
+        else throw new PosError('NOT_FOUND', UNKNOWN_COLUMN);
+      }
+      const cards = this.cards(b.project.id, ids);
+      if (cards.some((c) => !b.view.typeKeys.includes(c.type_key))) throw new PosError('VALIDATION', NOT_IN_BOARD);
+      if (!this.replayed) {
+        if (cards.some((c) => c.deleted_at !== null)) throw new PosError('IMMUTABLE', DELETED_CARD);
+        if (cards.some((c) => this.isArchived(c.id))) throw new PosError('VALIDATION', ARCHIVED_CARD);
+      }
+      this.assertMayWrite(cards, NOT_WRITABLE_MOVE);
+      const now = this.s.now();
+      const who = this.s.actor.name;
+      const changedIds: string[] = [];
+      p.cards.forEach((c, i) => {
+        if (gone.has(c.columnId)) return;
+        const card = cards[i]!;
+        const placed = this.s.db.get<{ column_id: string }>('SELECT column_id FROM board_placements WHERE item_id = ? AND view_key = ?', card.id, b.view.key);
+        const current = this.s.db.get<{ rank: string | null }>('SELECT rank FROM items WHERE id = ?', card.id);
+        if (placed?.column_id === c.columnId && current?.rank === c.rank) return;
+        this.upsertPlacement(b.project.id, b.view.key, card.id, c.columnId, now, who);
+        // Carte supprimée entre l'origine et le rejeu (le poste d'origine l'a déplacée vivante) : `items.reorder` la refuse ; le rang
+        // est posé quand même, en valeur absolue, pour que tous les postes convergent (la carte revient à cette place de la corbeille).
+        if (card.deleted_at !== null) this.s.db.run('UPDATE items SET rank = ? WHERE id = ?', c.rank, card.id);
+        else this.s.items.reorder({ id: card.id, rank: c.rank });
+        this.record(b, card, 'cardMoved', cardMovedSummary(card.ref, cutColumnName(columnLabel(this.columnRows(b), c.columnId))));
+        changedIds.push(card.id);
+      });
+      return { changedIds };
     });
   }
 
