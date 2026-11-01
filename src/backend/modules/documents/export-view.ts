@@ -79,7 +79,12 @@ export async function exportView(ctx: ModuleContext, p: ApiParams<'documents.exp
   const view = def.views.find((v) => v.key === p.viewKey);
   if (!view) throw new PosError('NOT_FOUND', `La vue « ${p.viewKey} » n’existe pas dans la méthode du projet.`, { viewKey: p.viewKey });
   const options = p.options ?? DEFAULT_VIEW_TABLE_OPTIONS;
-  const items = await ctx.app.call('items.list', { projectId: p.projectId, typeKeys: view.typeKeys });
+  const listed = await ctx.app.call('items.list', { projectId: p.projectId, typeKeys: view.typeKeys });
+  // Éléments affichés (TL3B) : croisement en mémoire avec ce que le compte lit ; un identifiant inconnu, d'un autre projet, supprimé ou
+  // illisible n'est pas dans `listed` et disparaît sans le dire. Avant `viewTable` : le tri stable garde l'ordre relatif de l'écran.
+  const shown = p.itemIds ? new Set<string>(p.itemIds) : null;
+  const items = shown ? listed.filter((i) => shown.has(i.id)) : listed;
+  if (shown && items.length === 0) throw new PosError('VALIDATION', 'Aucune ligne à exporter.');
   // Valeurs des colonnes calculées affichées, et de la colonne de tri si elle est calculée.
   const keys = [...new Set([...viewColumnKeys(def, view), options.sort.key].filter(isModuleColumn))];
   const cells: ModuleColumnValues = {};

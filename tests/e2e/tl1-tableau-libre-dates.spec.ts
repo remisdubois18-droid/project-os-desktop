@@ -28,6 +28,8 @@ const addDays = (iso: string, n: number) => {
   d.setDate(d.getDate() + n);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
+/** « Cette semaine » va du lundi au dimanche : demain n'en fait plus partie un dimanche ; l'échéance de C-3 reste donc dans la semaine en cours quel que soit le jour d'exécution de l'essai. */
+const dueThisWeek = (iso: string) => (new Date(`${iso}T12:00:00`).getDay() === 0 ? iso : addDays(iso, 1));
 const card = (page: Page, ref: string) => page.locator(`.kanban-card[data-item-ref="${ref}"]`);
 const doneBox = (page: Page, ref: string, title: string) => page.getByRole('checkbox', { name: `Terminé : ${ref} — ${title}` });
 const shown = (page: Page) => page.locator('.kanban-card .ref').allTextContents();
@@ -78,7 +80,7 @@ test('carte datée : fiche, « Échéance dépassée », case « Terminé », fi
   // Les autres cartes par l'API : future, proche (cette semaine), sans date.
   const rev = async (id: string) => (await api<{ rev: number }>(page, 'items.get', { id })).rev;
   await api(page, 'items.update', { id: idOf('C-2'), rev: await rev(idOf('C-2')), fields: { echeance: addDays(today, 40), responsable: 'Alex' } });
-  await api(page, 'items.update', { id: idOf('C-3'), rev: await rev(idOf('C-3')), fields: { echeance: addDays(today, 1), debut: today } });
+  await api(page, 'items.update', { id: idOf('C-3'), rev: await rev(idOf('C-3')), fields: { echeance: dueThisWeek(today), debut: today } });
 
   // 2. « Échéance dépassée » : en toutes lettres, seulement sur la carte datée du passé.
   await expect(card(page, 'C-1').locator('[data-date-passed]')).toHaveText('Échéance dépassée');
