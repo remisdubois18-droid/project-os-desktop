@@ -753,6 +753,8 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'board.restoreColumn': w('Restaurer une colonne archivée du tableau', 'projects', project()),
   'board.archiveColumnCards': w('Archiver toutes les cartes d’une colonne', 'items', project()),
   'board.moveAllCards': w('Déplacer toutes les cartes d’une colonne', 'items', project()),
+  // T5a : déplacer des cartes choisies = écrire des cartes (groupe « Objets », cible projet) ; le service contrôle le droit sur chaque carte (tout ou rien).
+  'board.moveCards': w('Déplacer des cartes choisies', 'items', project()),
   // Colonne des cartes nouvelles : un réglage du tableau, comme archiver une colonne (groupe « Projets ») ; la liste des cartes sans rangement est rangée par l'opération.
   'board.setIntakeColumn': w('Choisir la colonne qui reçoit les cartes nouvelles', 'projects', project()),
 
@@ -764,6 +766,8 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'label.create': w('Créer une étiquette', 'items', project()),
   'label.attach': w('Poser une étiquette sur une carte', 'items', item('itemId')),
   'label.detach': w('Enlever une étiquette d’une carte', 'items', item('itemId')),
+  // T5a : poser ou enlever une étiquette sur des cartes choisies ; cible projet, le service contrôle `label.attach` / `label.detach` carte par carte (tout ou rien).
+  'label.setOnCards': w('Poser ou enlever une étiquette sur des cartes choisies', 'items', project()),
   'label.update': w('Renommer ou recolorer une étiquette', 'projects', project()),
   'label.remove': w('Retirer une étiquette du projet', 'projects', project()),
 
