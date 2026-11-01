@@ -342,8 +342,29 @@ export const projectfileParams = {
    * au plus. Refusée hors d'un appel de premier niveau et en espace d'équipe ; tracée (échec de la trace : aucun accord).
    */
   'projectfile.confirmLentWrite': z.strictObject({ projectId: idSchema, token: z.string().min(1).max(64) }),
+  /**
+   * Fin de prêt (F3B partie B, D-87 (3)) : les messages que le dossier partagé permet de dire (« rendu », « repris »), calculés
+   * depuis les en-têtes au lancement ; lecture seule, refusée en espace d'équipe ; aucun message si aucun prêt n'est ouvert (le
+   * dossier n'est alors pas lu), si le dossier ne répond pas ou si le message est fermé.
+   */
+  'projectfile.endNotices': z.strictObject({}),
+  /** Ferme un message d'un clic : valide la forme de l'identifiant et l'écrit aux réglages du poste, sans relire le dossier. */
+  'projectfile.dismissEndNotice': z.strictObject({ id: z.string().min(1).max(120) }),
   'projectfile.apply': z.strictObject({ filePath, expected: z.strictObject({ bodySha256: z.string().regex(/^[0-9a-f]{64}$/) }) }),
 };
+
+/** Un message de fin de prêt : ce qu'un fichier du dossier partagé dit, jamais un fait. */
+export interface ProjectEndNotice {
+  id: string;
+  kind: 'returned' | 'taken_over';
+  projectId: string;
+  projectName: string;
+  fromName: string;
+  text: string;
+}
+export interface ProjectEndNotices {
+  notices: ProjectEndNotice[];
+}
 
 /** Réponse de `projectfile.confirmLentWrite` (F3B). */
 export interface ProjectLentConfirmed {
@@ -365,6 +386,8 @@ export interface ProjectFileResults {
   'projectfile.reclaim': ProjectRelayChanged;
   'projectfile.extend': ProjectRelayChanged;
   'projectfile.confirmLentWrite': ProjectLentConfirmed;
+  'projectfile.endNotices': ProjectEndNotices;
+  'projectfile.dismissEndNotice': { id: string };
 }
 
 export type ProjectFileApi = ModuleApi<typeof projectfileParams, ProjectFileResults>;

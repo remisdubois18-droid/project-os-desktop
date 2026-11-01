@@ -806,6 +806,8 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'projectfile.reclaim': a('Reprendre la main sur un projet donné', 'backup'),
   'projectfile.extend': a('Prolonger la date de fin d’un prêt de projet', 'backup'),
   'projectfile.confirmLentWrite': a('Confirmer la modification d’un projet que vous avez donné', 'backup'),
+  'projectfile.endNotices': a('Voir les messages de fin de prêt de projet', 'backup'),
+  'projectfile.dismissEndNotice': a('Fermer un message de fin de prêt de projet', 'backup'),
   // Reprendre : comme `apply` (« administration », aucun préréglage) ; `filePath` est un fichier source.
   'projectfile.take': { ...a('Reprendre un projet donné ou enregistré par un autre poste', 'backup'), sources: ['filePath'] },
 
