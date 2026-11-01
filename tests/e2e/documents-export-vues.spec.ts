@@ -1,6 +1,6 @@
 /**
  * Chantier L, mission 3, point 4 — export d'une vue de la méthode depuis l'application assemblée : action « Exporter… »
- * de la barre de la vue Liste (point d'extension des actions d'une vue, P3-4), avec la recherche et le filtre en cours ;
+ * de la barre de la vue Liste (point d'extension des actions d'une vue, P3-4), avec la recherche et le masquage en cours (TL3B : la phrase nomme ce qui est actif, le « filtre » étant le filtre commun) ;
  * fichier `.csv` puis `.xlsx` écrits à l'emplacement choisi (boîte de dialogue simulée), valeurs de l'écran, formule
  * neutralisée. UC-16.
  */
@@ -64,7 +64,7 @@ test('vue Liste : « Exporter… » en .csv puis .xlsx, avec la recherche et le 
   await stubSaveDialog(app, csv);
   await page.locator('[data-view-export="actions"]').click();
   const dialog = page.getByRole('dialog', { name: 'Exporter la vue « Actions »' });
-  await expect(dialog).toContainText('avec la recherche et le filtre en cours');
+  await expect(dialog).toContainText('avec le masquage en cours');
   await dialog.getByLabel('Format').selectOption('csv');
   await shot(page, 'l03-export-vue');
   await dialog.getByRole('button', { name: 'Choisir l’emplacement et exporter' }).click();
