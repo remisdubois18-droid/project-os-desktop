@@ -11,7 +11,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { decryptPayload } from '../../src/backend/modules/backup/crypto';
 import type { AccessPermission } from '../../src/core/contracts/api/access';
-import { hostileKit, type Kit, type TestEnv } from './f1a-montage';
+import { signerOf, hostileKit, type Kit, type TestEnv } from './f1a-montage';
 
 const call = (x: BackendApp, m: string, p?: unknown): Promise<any> => (x.call as (m: string, p?: unknown) => Promise<any>).call(x, m, p);
 const WS = { kind: 'workspace' } as const;
@@ -37,7 +37,7 @@ beforeAll(async () => {
   b = kit.b;
   P = kit.seed.projectId;
   const sha = (await call(b, 'projectfile.inspect', { filePath: kit.goodPath })).bodySha256;
-  await call(b, 'projectfile.apply', { filePath: kit.goodPath, expected: { bodySha256: sha } });
+  await call(b, 'projectfile.apply', { filePath: kit.goodPath, expected: { bodySha256: sha, signerFingerprint: await signerOf(b, kit.goodPath) } });
   owner = (await call(b, 'access.enableTeam', { confirm: true })).currentAccount;
   const member = async (name: string, permissions: AccessPermission[]) => {
     await call(b, 'access.selectAccount', { accountId: owner.id });

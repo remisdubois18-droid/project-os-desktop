@@ -10,6 +10,7 @@
  */
 import { z } from 'zod';
 import type { FileLocation, FilePresence, HistoryRelation, ListEntryStatus, ListFolderState, MigrationCompat, ProjectFileReason } from '../project-file';
+import type { ProjectFileSignature } from '../project-signature';
 import type { RelayClosedReason, RelayKind, RelayRole, RelayState } from '../project-relay';
 import { idSchema, type ModuleApi } from './common';
 
@@ -98,6 +99,8 @@ export interface ProjectFileAbsence {
 
 export interface ProjectFileInspection {
   path: string;
+  /** Signature du fichier (F1B) : toujours `mine` ou `recognized` ici, un autre état est refusé avant que le corps soit lu. */
+  signature: ProjectFileSignature;
   size: number;
   /** Code de contrôle du corps : à redonner tel quel à `projectfile.apply` (`expected.bodySha256`). */
   bodySha256: string;
@@ -176,6 +179,8 @@ export interface ProjectFileListEntry {
   size: number;
   modifiedAt: string;
   status: ListEntryStatus;
+  /** Signature d'après l'en-tête seul (F1B) ; `null` si l'en-tête n'est pas lisible. Un fichier de signataire inconnu reste visible pour être reconnu. */
+  signature: ProjectFileSignature | null;
   /** Compatibilité des versions d'après l'en-tête seul ; `null` si l'en-tête n'est pas lisible. */
   compat: MigrationCompat | null;
   /** Un projet de même identifiant existe déjà dans cet espace. */
@@ -286,6 +291,34 @@ export interface ProjectRelayChanged {
   warnings: string[];
 }
 
+/** Le sceau de ce poste vu de l'extérieur (F1B) : jamais la clé privée. `state` : `none` = aucun geste de partage encore fait ; `locked` = coffre verrouillé ; `unavailable` = coffre inutilisable. */
+export interface ProjectSignerSelf {
+  state: 'ready' | 'none' | 'locked' | 'unavailable';
+  /** Identité de ce poste (64 hexadécimaux) et son identifiant court à comparer à l'œil ; `null` hors `ready`. */
+  fingerprint: string | null;
+  short: string | null;
+  /** Nom du profil de ce poste, tel qu'il sera écrit dans les fichiers. */
+  name: string | null;
+}
+
+/** Une personne reconnue par ce poste. `label` est le nom confirmé ici, jamais celui d'un fichier. */
+export interface ProjectSignerView {
+  id: string;
+  fingerprint: string;
+  short: string;
+  label: string;
+  recognizedAt: string;
+  retiredAt: string | null;
+}
+
+export interface ProjectSignerRecognized {
+  signer: ProjectSignerView;
+  /** Vrai : la personne était déjà reconnue, rien n'a été écrit. */
+  alreadyRecognized: boolean;
+  /** Vrai : le fichier est de ce poste ; il est déjà reconnu, rien n'a été écrit. */
+  mine: boolean;
+}
+
 export const projectfileParams = {
   /**
    * Fabrique le fichier du projet à `filePath` (hors du dossier de l'espace, extension `.posprojet`, jamais d'écrasement).
@@ -319,7 +352,7 @@ export const projectfileParams = {
    */
   'projectfile.take': z.strictObject({
     filePath,
-    expected: z.strictObject({ bodySha256: z.string().regex(/^[0-9a-f]{64}$/), offerId: z.string().max(64).nullable(), motiveRequired: z.boolean() }),
+    expected: z.strictObject({ bodySha256: z.string().regex(/^[0-9a-f]{64}$/), offerId: z.string().max(64).nullable(), motiveRequired: z.boolean(), signerFingerprint: z.string().regex(/^[0-9a-f]{64}$/) }),
     motive: z.string().max(5_000).optional(),
   }),
   /** Aperçu d'un don (F3) : mêmes contrôles que le don, rien n'est écrit. */
@@ -350,7 +383,26 @@ export const projectfileParams = {
   'projectfile.endNotices': z.strictObject({}),
   /** Ferme un message d'un clic : valide la forme de l'identifiant et l'écrit aux réglages du poste, sans relire le dossier. */
   'projectfile.dismissEndNotice': z.strictObject({ id: z.string().min(1).max(120) }),
-  'projectfile.apply': z.strictObject({ filePath, expected: z.strictObject({ bodySha256: z.string().regex(/^[0-9a-f]{64}$/) }) }),
+  /** Lecture pure du sceau de ce poste (F1B) : ne crée jamais de clé, ne déclenche jamais de déverrouillage. */
+  'projectfile.signer': z.strictObject({}),
+  /** Geste « Mon identifiant » (F1B) : crée le sceau de ce poste s'il n'existe pas encore (un geste de partage), une seule fois. */
+  'projectfile.createSigner': z.strictObject({}),
+  /** Les personnes reconnues par ce poste (F1B), retirées comprises. */
+  'projectfile.signers': z.strictObject({}),
+  /**
+   * « C'est bien cette personne » (F1B, D-88) : relit l'en-tête du fichier (jamais son corps), vérifie sa signature et reconnaît
+   * son signataire sous le nom confirmé. Aucun code à recopier.
+   */
+  'projectfile.recognize': z.strictObject({ filePath, name: z.string().max(20_000) }),
+  /** « Ne plus reconnaître » (F1B) : les fichiers de cet ordinateur sont ensuite refusés, quelle que soit leur date. */
+  'projectfile.retire': z.strictObject({ fingerprint: z.string().max(200) }),
+  /**
+   * Remise à jour automatique (F1B, D-88 (2)) : les anciens fichiers du dossier partagé que CE poste a lui-même fabriqués
+   * (reconnus à son profil, à son espace et à l'enregistrement qu'il en a gardé) sont refaits et signés, sans geste. Le fichier
+   * d'une autre personne n'est jamais signé ici. Refusée en espace d'équipe ; ne crée de sceau que s'il y a un fichier à refaire.
+   */
+  'projectfile.refreshOwn': z.strictObject({}),
+  'projectfile.apply': z.strictObject({ filePath, expected: z.strictObject({ bodySha256: z.string().regex(/^[0-9a-f]{64}$/), signerFingerprint: z.string().regex(/^[0-9a-f]{64}$/) }) }),
 };
 
 /** Un message de fin de prêt : ce qu'un fichier du dossier partagé dit, jamais un fait. */
@@ -362,6 +414,12 @@ export interface ProjectEndNotice {
   fromName: string;
   text: string;
 }
+/** Résultat de la remise à jour automatique : nombre de fichiers refaits et signés, et de fichiers de ce poste laissés tels quels (verrou du coffre, doute). */
+export interface ProjectFileRefreshed {
+  refreshed: number;
+  left: number;
+}
+
 export interface ProjectEndNotices {
   notices: ProjectEndNotice[];
 }
@@ -388,6 +446,12 @@ export interface ProjectFileResults {
   'projectfile.confirmLentWrite': ProjectLentConfirmed;
   'projectfile.endNotices': ProjectEndNotices;
   'projectfile.dismissEndNotice': { id: string };
+  'projectfile.signer': ProjectSignerSelf;
+  'projectfile.createSigner': ProjectSignerSelf;
+  'projectfile.signers': ProjectSignerView[];
+  'projectfile.recognize': ProjectSignerRecognized;
+  'projectfile.retire': { signer: ProjectSignerView; alreadyRetired: boolean };
+  'projectfile.refreshOwn': ProjectFileRefreshed;
 }
 
 export type ProjectFileApi = ModuleApi<typeof projectfileParams, ProjectFileResults>;

@@ -29,7 +29,7 @@ describe('F3 — horloges décalées', () => {
     const { filePath, run } = await giveThenInspect(-12 * H);
     const insp = await run();
     expect(insp.canApply).toBe(true);
-    const r = await call(kit.marie.app, 'projectfile.take', { filePath, expected: { bodySha256: insp.bodySha256, offerId: insp.relay.offer.relayId, motiveRequired: false } });
+    const r = await call(kit.marie.app, 'projectfile.take', { filePath, expected: { bodySha256: insp.bodySha256, offerId: insp.relay.offer.relayId, motiveRequired: false, signerFingerprint: insp.signature.fingerprint } });
     expect(r.projectId).toBe(kit.seed.projectId);
   });
 
@@ -37,7 +37,7 @@ describe('F3 — horloges décalées', () => {
     const { filePath, run } = await giveThenInspect(-2 * D);
     const before = spaceFingerprint(kit.marie.app.requireSession().db);
     await expect(run()).rejects.toMatchObject({ message: PROJECT_FILE_PHRASES.clock_ahead, details: { reason: 'clock_ahead' } });
-    await expect(call(kit.marie.app, 'projectfile.take', { filePath, expected: { bodySha256: '0'.repeat(64), offerId: null, motiveRequired: true }, motive: 'motif de test' })).rejects.toMatchObject({ details: { reason: expect.stringMatching(/clock_ahead|altered/) } });
+    await expect(call(kit.marie.app, 'projectfile.take', { filePath, expected: { bodySha256: '0'.repeat(64), offerId: null, motiveRequired: true, signerFingerprint: '0'.repeat(64) }, motive: 'motif de test' })).rejects.toMatchObject({ details: { reason: expect.stringMatching(/clock_ahead|altered/) } });
     expect(spaceFingerprint(kit.marie.app.requireSession().db)).toBe(before);
     // La tolérance d’un jour n’est pas assouplie : 23 h d’avance passent, 25 h ne passent pas.
     kit.marie.clock.set(at(-23 * H));
@@ -63,7 +63,7 @@ describe('F3 — horloges décalées', () => {
     const insp = await run();
     expect(insp.canApply).toBe(true);
     expect(insp.warnings.join(' ')).not.toMatch(/date et l’heure/);
-    const r = await call(kit.marie.app, 'projectfile.take', { filePath, expected: { bodySha256: insp.bodySha256, offerId: insp.relay.offer.relayId, motiveRequired: false } });
+    const r = await call(kit.marie.app, 'projectfile.take', { filePath, expected: { bodySha256: insp.bodySha256, offerId: insp.relay.offer.relayId, motiveRequired: false, signerFingerprint: insp.signature.fingerprint } });
     expect(r.kind).toBe('lend');
   });
 });

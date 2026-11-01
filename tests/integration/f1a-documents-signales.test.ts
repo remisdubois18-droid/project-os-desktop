@@ -58,7 +58,7 @@ describe('F1A — documents et pièces signalés', () => {
     expect(w.built.warnings.join(' ')).toMatch(/2 pièces jointes restent sur ce poste \([^)]*cartons\.txt[^)]*\) : elles ne voyagent pas avec le projet/);
     expect(w.built.warnings.join(' ')).not.toMatch(/rangez/);
     // Appliqué : les documents du receveur s'ouvrent depuis le dossier partagé.
-    await call(w.b, 'projectfile.apply', { filePath: w.file, expected: { bodySha256: insp.bodySha256 } });
+    await call(w.b, 'projectfile.apply', { filePath: w.file, expected: { bodySha256: insp.bodySha256, signerFingerprint: insp.signature.fingerprint } });
     const doc = await call(w.b, 'documents.get', { documentId: w.docId });
     expect(doc.currentVersion).toBe(2);
     expect(doc.workingCopy).not.toBe('missing');
@@ -73,7 +73,7 @@ describe('F1A — documents et pièces signalés', () => {
     expect(insp.files.map((f: any) => f.state)).toEqual(['missing', 'missing', 'missing', 'missing']);
     expect(insp.files.filter((f: any) => f.table === 'document_versions').every((f: any) => f.location === 'workspace')).toBe(true);
     expect(insp.warnings.join(' ')).toMatch(/4 fichiers du projet ne sont pas retrouvés sur ce poste/);
-    await call(w.b, 'projectfile.apply', { filePath: w.file, expected: { bodySha256: insp.bodySha256 } });
+    await call(w.b, 'projectfile.apply', { filePath: w.file, expected: { bodySha256: insp.bodySha256, signerFingerprint: insp.signature.fingerprint } });
     const doc = await call(w.b, 'documents.get', { documentId: w.docId });
     expect(doc.workingCopy).toBe('missing'); // « manquant », pas une erreur
     expect((await call(w.b, 'documents.list', { projectId: w.project.id })).length).toBe(1);
@@ -98,7 +98,7 @@ describe('F1A — documents et pièces signalés', () => {
     await call(w.a, 'projectfile.build', { projectId: w.project.id, filePath: join(env.root, 'second.posprojet'), plain: true });
     const insp = await call(w.b, 'projectfile.inspect', { filePath: w.file });
     expect({ a: tree(w.dirA), b: tree(w.dirB), shared: tree(w.shared) }).toEqual(before);
-    await call(w.b, 'projectfile.apply', { filePath: w.file, expected: { bodySha256: insp.bodySha256 } });
+    await call(w.b, 'projectfile.apply', { filePath: w.file, expected: { bodySha256: insp.bodySha256, signerFingerprint: insp.signature.fingerprint } });
     expect({ a: tree(w.dirA), b: tree(w.dirB), shared: tree(w.shared) }).toEqual(before);
     expect(readdirSync(env.root).filter((f) => f.endsWith('.project-os-tmp'))).toEqual([]);
   });

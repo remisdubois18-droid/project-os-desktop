@@ -11,9 +11,11 @@
  * `formatVersion` supérieur au sien ; tout changement non additif incrémente `formatVersion`.
  */
 import { z } from 'zod';
+import { SIGNATURE_PHRASES, SIGNATURE_REASONS } from './project-signature';
 
 export const PROJECT_FILE_FORMAT = 'project-os/project-file';
-export const PROJECT_FILE_FORMAT_VERSION = 1;
+/** Version 2 (F1B) : l'en-tête porte le membre `signature`. Un lecteur v2 lit aussi la v1, qu'il juge `unsigned`. */
+export const PROJECT_FILE_FORMAT_VERSION = 2;
 export const PROJECT_FILE_EXTENSION = '.posprojet';
 
 /**
@@ -72,6 +74,8 @@ export const PROJECT_FILE_REASONS = [
   'date_invalid',
   'in_trash',
   'already_taken',
+  /** Familles propres à la signature du fichier (F1B). */
+  ...SIGNATURE_REASONS,
 ] as const;
 export type ProjectFileReason = (typeof PROJECT_FILE_REASONS)[number];
 
@@ -111,6 +115,7 @@ export const PROJECT_FILE_PHRASES: Record<ProjectFileReason, string> = {
   date_invalid: 'La date de fin doit être un jour réel du calendrier, pas avant aujourd’hui et dans les trois ans. Rien n’a été écrit.',
   in_trash: 'Ce projet est dans la corbeille de ce poste : restaurez-le d’abord. Rien n’a été écrit.',
   already_taken: 'Ce don a déjà été repris sur ce poste : il n’est pas repris une seconde fois. Rien n’a été modifié.',
+  ...SIGNATURE_PHRASES,
 };
 
 /* ------------------------------------------------------------------ Dossier partagé (F2) -------------------- */
@@ -186,6 +191,8 @@ export const projectFileHeaderSchema = z.strictObject({
   body: z.strictObject({ bytes: z.number().int().min(0).max(PROJECT_FILE_LIMITS.fileBytes), sha256: z.string().regex(/^[0-9a-f]{64}$/) }),
   /** Réservé à T3 ; jamais interprété ici. */
   relay: z.record(z.string().max(200), z.unknown()).optional(),
+  /** Signature de l'en-tête (F1B) : jugée à part (`parseSignatureMember`), jamais par ce schéma : un membre mal formé donne `invalid`, pas `not_project_file`. */
+  signature: z.unknown().optional(),
 });
 export type ProjectFileHeader = z.infer<typeof projectFileHeaderSchema>;
 

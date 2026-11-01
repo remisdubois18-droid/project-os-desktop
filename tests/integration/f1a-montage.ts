@@ -4,8 +4,8 @@
  * aides de comparaison. Statut maximal de la preuve : « intégré (Linux), postes simulés » (deux applications dans un même
  * processus, aucun vrai partage réseau).
  */
-import { createHash } from 'node:crypto';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { createHash, sign } from 'node:crypto';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { Db } from '../../src/backend/db/sqlite';
@@ -13,6 +13,11 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { withRecommendedFinance } from '../../src/core/finance/recommended';
 import { simpleMethod } from '../../src/core/methods/builtin/simple';
 import { newId } from '../../src/core/domain/ids';
+import { MemorySecretStore, type SecretStore } from '../../src/backend/app/secrets';
+import { makeJudge } from '../../src/backend/modules/projectfile/judge';
+import { PROJECT_SIGNATURE_ALGORITHM, PROJECT_SIGNATURE_VERSION } from '../../src/core/contracts/project-signature';
+import { signedMessage } from '../../src/core/domain/project-signature';
+import { ensureOwnSigner, readOwnSigner } from '../../src/backend/modules/projectfile/signature';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 export { testEnv };
@@ -25,13 +30,37 @@ export function demenagementMethod(): MethodDefinition {
   return { ...withRecommendedFinance(simpleMethod), key: METHOD_KEY, version: '1.0.0', name: 'Méthode simple — déménagement (essai)' };
 }
 
-/** Une application neuve, profil `userName`, avec son espace individuel `name`. */
-export async function poste(env: TestEnv, userName: string, name = `Espace de ${userName}`): Promise<{ app: BackendApp; directory: string }> {
-  const app = env.makeApp({ settingsDir: join(env.root, `reglages-${userName}`), defaultWorkspacesDir: join(env.root, 'espaces'), defaultUserName: userName });
+/**
+ * Postes créés par `poste` dans un même environnement d'essai : chacun reconnaît les autres par le **vrai** geste
+ * (`projectfile.recognize` sur un fichier de présentation signé), comme des collègues qui se sont déjà reconnus. Les essais de la
+ * signature (f1b-*) créent leurs postes eux-mêmes et décident qui reconnaît qui.
+ */
+const colleagues = new Map<string, Array<{ app: BackendApp; secrets: SecretStore; name: string }>>();
+
+/**
+ * Une application neuve, profil `userName`, avec son espace individuel `name`. Son coffre mémoire est passé **explicitement**
+ * (`secrets`) pour que l'aide d'essai atteigne le sceau du poste : resigner un fichier forgé, lire son identité.
+ */
+export async function poste(env: TestEnv, userName: string, name = `Espace de ${userName}`): Promise<{ app: BackendApp; directory: string; secrets: MemorySecretStore }> {
+  const secrets = new MemorySecretStore();
+  const app = env.makeApp({ settingsDir: join(env.root, `reglages-${userName}`), defaultWorkspacesDir: join(env.root, 'espaces'), defaultUserName: userName, secrets });
   const directory = join(env.root, 'espaces', userName);
   await app.call('workspace.create', { directory, name });
   await app.call('methods.importDefinition', { definition: demenagementMethod() });
-  return { app, directory };
+  const known = colleagues.get(env.root) ?? [];
+  for (const other of known) {
+    try {
+      other.app.requireSession();
+    } catch {
+      continue; // le poste d'un autre essai du même fichier a fermé son espace : il ne reconnaît plus personne
+    }
+    // Un collègue passé en espace d'équipe (ou sans la permission de reconnaître) ne reconnaît personne : l'essai qui le fait n'en dépend pas.
+    await introduce({ app, secrets }, userName, other.app, env).catch(() => undefined);
+    await introduce(other, other.name, app, env).catch(() => undefined);
+  }
+  if (known.length === 0) forgeSecrets = secrets; // le premier poste d'un essai est l'auteur des fichiers forgés
+  colleagues.set(env.root, [...known, { app, secrets, name: userName }]);
+  return { app, directory, secrets };
 }
 
 export const sql = <T>(x: BackendApp, query: string, ...args: unknown[]): T[] => x.requireSession().db.all<T>(query, ...args);
@@ -218,10 +247,38 @@ export function splitFile(bytes: Buffer): Split {
   return { header: JSON.parse(bytes.subarray(0, eol).toString('utf8')), body: JSON.parse(bodyText), bodyText };
 }
 
-/** Réécrit un fichier : longueur et code de contrôle du corps recalculés pour que l'intégrité passe. */
+/**
+ * Coffre du poste qui signe les fichiers forgés des essais (F1B) : celui de l'auteur du kit en cours. Sans lui, un fichier forgé
+ * n'a pas de signature (donc `unsigned`) : c'est voulu pour les essais qui ne cherchent pas la signature.
+ */
+let forgeSecrets: SecretStore | null = null;
+export const setForgeSigner = (secrets: SecretStore | null): void => {
+  forgeSecrets = secrets;
+};
+
+/** Resigne un en-tête (objet) avec le sceau d'un coffre simulé. Le membre `signature` existant est écarté. */
+export function resignHeader(header: Record<string, any>, secrets: SecretStore): Record<string, any> {
+  const r0 = readOwnSigner(secrets);
+  if (r0.state === 'none') ensureOwnSigner(secrets, () => '2026-10-30T09:00:00.000Z');
+  const r = readOwnSigner(secrets);
+  if (r.state !== 'ready') throw new Error('Ce poste simulé n’a pas de sceau utilisable.');
+  const { signature: _drop, ...rest } = header;
+  void _drop;
+  const sig = sign(null, Buffer.from(signedMessage(rest), 'utf8'), r.signer.privateKey);
+  return { ...rest, formatVersion: rest.formatVersion === 1 ? 2 : rest.formatVersion, signature: { v: PROJECT_SIGNATURE_VERSION, alg: PROJECT_SIGNATURE_ALGORITHM, publicKey: r.signer.publicKeyDer.toString('base64'), signature: sig.toString('base64') } };
+}
+
+/** Jugement d'un poste simulé (pour lire un fichier avec `readProjectFile`) : sa clé, ses personnes reconnues. */
+export const judgeOf = (x: { app: BackendApp; secrets: SecretStore }) => makeJudge(x.app.requireSession(), x.secrets);
+
+/**
+ * Réécrit un fichier : longueur et code de contrôle du corps recalculés pour que l'intégrité passe, puis (si un poste signataire
+ * est réglé par `setForgeSigner`) l'en-tête est **resigné** : le fichier forgé reste un fichier signé par un poste reconnu.
+ */
 export function joinFile(header: any, bodyText: string): Buffer {
   const body = Buffer.from(bodyText, 'utf8');
-  const h = { ...header, body: { bytes: body.length, sha256: sha(body) } };
+  const raw = { ...header, body: { bytes: body.length, sha256: sha(body) } };
+  const h = forgeSecrets ? resignHeader(raw, forgeSecrets) : raw;
   return Buffer.concat([Buffer.from(JSON.stringify(h), 'utf8'), Buffer.from('\n'), body]);
 }
 
@@ -255,11 +312,65 @@ export const setCell = (t: { columns: string[]; rows: any[][] }, row: number, co
 
 export const HOSTILE_CANARY = 'CANARI-HOSTILE-4242';
 
+/**
+ * Présentation réelle entre deux postes : l'expéditeur crée son sceau, signe un fichier de présentation (en-tête seul, hors du
+ * dossier partagé), et le destinataire le reconnaît par le **vrai** geste `projectfile.recognize`. Jamais une écriture directe
+ * de la table. L'espace de l'expéditeur n'est pas touché (aucun projet créé).
+ */
+export async function introduce(from: { app: BackendApp; secrets: SecretStore }, fromName: string, to: BackendApp, env: TestEnv): Promise<void> {
+  const call = (x: BackendApp, m: string, p?: unknown): Promise<any> => (x.call as (m: string, p?: unknown) => Promise<any>).call(x, m, p);
+  await call(from.app, 'projectfile.createSigner', {});
+  const header = resignHeader(
+    {
+      format: 'project-os/project-file',
+      formatVersion: 2,
+      createdAt: '2026-10-30T09:00:00.000Z',
+      createdBy: { id: from.app.profile().id, name: fromName },
+      appVersion: '0.0.0-test',
+      origin: { workspaceId: newId(), workspaceName: `Espace de ${fromName}` },
+      project: { id: newId(), name: 'Présentation', code: '', status: 'active', methodKey: METHOD_KEY, methodVersion: '1.0.0' },
+      schema: { migrations: [] },
+      history: { events: 0, head: null },
+      counts: {},
+      body: { bytes: 0, sha256: sha('') },
+    },
+    from.secrets,
+  );
+  const path = join(env.root, `presentation-${fromName}-${newId()}.posprojet`);
+  writeFileSync(path, `${JSON.stringify(header)}\n`);
+  await call(to, 'projectfile.recognize', { filePath: path, name: fromName });
+}
+
+/**
+ * Signataire vu à l'aperçu (ce que l'écran redonne à `apply`). Si le fichier n'est pas montrable (cas de refus), l'identité est
+ * relevée dans le membre `signature` de son en-tête ; des zéros si le fichier n'est pas signé du tout.
+ */
+export async function signerOf(x: BackendApp, filePath: string): Promise<string> {
+  try {
+    const i = await (x.call as (m: string, p?: unknown) => Promise<any>).call(x, 'projectfile.inspect', { filePath });
+    return i.signature.fingerprint as string;
+  } catch {
+    try {
+      const bytes = readFileSync(filePath);
+      const header = JSON.parse(bytes.subarray(0, bytes.indexOf(10)).toString('utf8'));
+      return createHash('sha256').update(Buffer.from(header.signature.publicKey, 'base64')).digest('hex');
+    } catch {
+      return '0'.repeat(64);
+    }
+  }
+}
+
+/** Le receveur reconnaît l'auteur d'un fichier par le vrai geste « C'est bien cette personne ». */
+export const recognizes = (to: BackendApp, filePath: string, name = 'Paul'): Promise<unknown> => (to.call as (m: string, p?: unknown) => Promise<any>).call(to, 'projectfile.recognize', { filePath, name });
+
 export interface Kit {
   env: TestEnv;
   /** Poste de l'auteur (Paul) et du receveur (Marie, avec son propre projet et un Dossier des documents réglé). */
   a: BackendApp;
   b: BackendApp;
+  /** Coffres des deux postes (Paul = a, Marie = b). */
+  aSecrets: SecretStore;
+  bSecrets: SecretStore;
   seed: Seed;
   extras: Extras;
   good: Buffer;
@@ -284,6 +395,8 @@ export async function hostileKit(): Promise<Kit> {
   const call = (x: BackendApp, m: string, p?: unknown): Promise<any> => (x.call as (m: string, p?: unknown) => Promise<any>).call(x, m, p);
   const pa = await poste(env, 'Paul');
   const a = pa.app;
+  await call(a, 'projectfile.createSigner', {});
+  setForgeSigner(pa.secrets);
   const seed = await seedDemenagement(a, env);
   const extras = await seedExtras(a, seed);
   await seedTableauLibre(a);
@@ -294,6 +407,8 @@ export async function hostileKit(): Promise<Kit> {
   const good = readFileSync(goodPath);
   const pb = await poste(env, 'Marie');
   const b = pb.app;
+  // Marie reconnaît Paul par le vrai geste, sur un fichier de Paul : ses fichiers forgés, resignés par Paul, sont ensuite ceux d'une personne reconnue.
+  await call(b, 'projectfile.recognize', { filePath: goodPath, name: 'Paul' });
   const mine = await call(b, 'projects.create', { name: 'Chez Marie', code: 'MAR', methodKey: METHOD_KEY });
   const item = await call(b, 'items.create', { projectId: mine.id, typeKey: 'action', title: 'Acheter du papier' });
   const bOther = { projectId: mine.id as string, itemId: item.id as string };
@@ -325,7 +440,7 @@ export async function hostileKit(): Promise<Kit> {
     expect(readdirSync(out).length).toBe(before.recus);
     return e;
   };
-  return { env, a, b, seed, extras, good, goodPath, bOther, put, history, inspectOk: (path) => call(b, 'projectfile.inspect', { filePath: path }), refused };
+  return { env, a, b, aSecrets: pa.secrets, bSecrets: pb.secrets, seed, extras, good, goodPath, bOther, put, history, inspectOk: (path) => call(b, 'projectfile.inspect', { filePath: path }), refused };
 }
 
 /** Projet synthétique volumineux (éléments et événements insérés en SQL direct) pour la mesure de la borne. */

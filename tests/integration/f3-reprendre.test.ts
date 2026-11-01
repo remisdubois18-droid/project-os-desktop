@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { takeProject } from '../../src/backend/modules/projectfile/take';
 import { readProjectFile } from '../../src/backend/modules/projectfile/read';
+import { judgeOf, resignHeader } from './f1a-montage';
 import { call, relayKit, spaceFingerprint, stationAt, type RelayKit } from './f3-montage';
 
 let kit: RelayKit;
@@ -17,7 +18,7 @@ const pathOf = (r: { fileName: string }) => join(kit.reserved, r.fileName);
 const relaysOf = (s = kit.marie) => s.app.requireSession().db.all<any>('SELECT * FROM project_relays ORDER BY rowid');
 async function inspectThenTake(path: string, motive?: string, s = kit.marie) {
   const insp = await call(s.app, 'projectfile.inspect', { filePath: path });
-  return call(s.app, 'projectfile.take', { filePath: path, expected: { bodySha256: insp.bodySha256, offerId: insp.relay.offer?.relayId ?? null, motiveRequired: insp.relay.motiveRequired }, ...(motive === undefined ? {} : { motive }) });
+  return call(s.app, 'projectfile.take', { filePath: path, expected: { bodySha256: insp.bodySha256, offerId: insp.relay.offer?.relayId ?? null, motiveRequired: insp.relay.motiveRequired, signerFingerprint: insp.signature.fingerprint }, ...(motive === undefined ? {} : { motive }) });
 }
 
 /** Copie d’un fichier dont l’en-tête est modifié (non couvert par le code de contrôle). */
@@ -27,7 +28,8 @@ function forge(path: string, change: (header: Record<string, any>) => unknown, r
   const eol = bytes.indexOf(10);
   const header = JSON.parse(bytes.subarray(0, eol).toString('utf8'));
   change(header);
-  const line = raw ?? JSON.stringify(header);
+  // L'en-tête retouché est resigné par Paul, que Marie reconnaît : le fichier forgé reste d'une personne reconnue, seule l'offre change.
+  const line = raw ?? JSON.stringify(resignHeader(header, kit.paul.secrets));
   const out = join(kit.reserved, `20261030-forge-${++forged}-aaaaaaaa-don-${String(forged).padStart(8, '0')}.posprojet`);
   writeFileSync(out, Buffer.concat([Buffer.from(line, 'utf8'), bytes.subarray(eol)]));
   return out;
@@ -216,13 +218,13 @@ describe('F3 — créer le projet chez Marie', () => {
   it('atomicité : un échec à la dernière table ne laisse ni projet, ni ligne de relais, ni événement', async () => {
     kit = await relayKit();
     const ordinary = await call(kit.paul.app, 'projectfile.deposit', { projectId: kit.seed.projectId, plain: true });
-    const read = await readProjectFile(pathOf(ordinary));
+    const read = await readProjectFile(pathOf(ordinary), judgeOf(kit.marie));
     const total = Object.keys(read.header.counts).length;
     const before = spaceFingerprint(kit.marie.app.requireSession().db);
     let seen = 0;
     await expect(
       takeProject(
-        { session: kit.marie.app.requireSession(), modules: kit.marie.app.modules, profile: kit.marie.app.profile(), path: pathOf(ordinary), read, expected: { bodySha256: read.bodySha256, offerId: null, motiveRequired: true }, motive: 'Reprise de test' },
+        { session: kit.marie.app.requireSession(), modules: kit.marie.app.modules, profile: kit.marie.app.profile(), path: pathOf(ordinary), read, expected: { bodySha256: read.bodySha256, offerId: null, motiveRequired: true, signerFingerprint: read.signer.fingerprint! }, motive: 'Reprise de test' },
         { afterTable: () => { if (++seen >= total) throw new Error('panne'); } },
       ),
     ).rejects.toBeTruthy();
@@ -239,14 +241,14 @@ describe('F3 — créer le projet chez Marie', () => {
     // L’en-tête est changé : le don n’est plus adressé à Marie. Le code de contrôle du corps est le même.
     const p = forge(pathOf(g), (h) => (h.relay.to = { name: 'Léa' }));
     const state = kit.state(kit.marie);
-    await expect(call(kit.marie.app, 'projectfile.take', { filePath: p, expected: { bodySha256: insp.bodySha256, offerId: insp.relay.offer.relayId, motiveRequired: false } })).rejects.toMatchObject({ details: { reason: 'offer_changed' } });
+    await expect(call(kit.marie.app, 'projectfile.take', { filePath: p, expected: { bodySha256: insp.bodySha256, offerId: insp.relay.offer.relayId, motiveRequired: false, signerFingerprint: insp.signature.fingerprint } })).rejects.toMatchObject({ details: { reason: 'offer_changed' } });
     expect(kit.state(kit.marie)).toBe(state);
   });
 
   it('un code de contrôle discordant est refusé et la liste reste utilisable ; espace d’équipe : refus', async () => {
     kit = await relayKit();
     const g = await give('Marie');
-    await expect(call(kit.marie.app, 'projectfile.take', { filePath: pathOf(g), expected: { bodySha256: '0'.repeat(64), offerId: null, motiveRequired: true }, motive: 'xxxx' })).rejects.toMatchObject({ details: { reason: 'altered' } });
+    await expect(call(kit.marie.app, 'projectfile.take', { filePath: pathOf(g), expected: { bodySha256: '0'.repeat(64), offerId: null, motiveRequired: true, signerFingerprint: '0'.repeat(64) }, motive: 'xxxx' })).rejects.toMatchObject({ details: { reason: 'altered' } });
     expect((await listed()).length).toBe(1);
     await call(kit.marie.app, 'access.enableTeam', { confirm: true, accountName: 'Marie' });
     await expect(inspectThenTake(pathOf(g), 'motif').catch((e) => { throw e; })).rejects.toMatchObject({ details: { reason: 'team_space' } });
@@ -254,7 +256,7 @@ describe('F3 — créer le projet chez Marie', () => {
 
   it('un chemin forgé hors du dossier réservé est régi par F1A : aucune méthode de T3 ne construit un chemin', async () => {
     kit = await relayKit();
-    await expect(call(kit.marie.app, 'projectfile.take', { filePath: join(kit.env.root, 'absent.posprojet'), expected: { bodySha256: '0'.repeat(64), offerId: null, motiveRequired: true }, motive: 'xxxx' })).rejects.toMatchObject({ details: { reason: 'unreadable_source' } });
+    await expect(call(kit.marie.app, 'projectfile.take', { filePath: join(kit.env.root, 'absent.posprojet'), expected: { bodySha256: '0'.repeat(64), offerId: null, motiveRequired: true, signerFingerprint: '0'.repeat(64) }, motive: 'xxxx' })).rejects.toMatchObject({ details: { reason: 'unreadable_source' } });
   });
 });
 
@@ -263,7 +265,7 @@ describe('F3 — projectfile.apply est inchangé', () => {
     kit = await relayKit();
     const g = await give('Marie');
     const insp = await call(kit.marie.app, 'projectfile.inspect', { filePath: pathOf(g) });
-    await call(kit.marie.app, 'projectfile.apply', { filePath: pathOf(g), expected: { bodySha256: insp.bodySha256 } });
+    await call(kit.marie.app, 'projectfile.apply', { filePath: pathOf(g), expected: { bodySha256: insp.bodySha256, signerFingerprint: insp.signature.fingerprint } });
     expect(relaysOf()).toEqual([]);
     expect(kit.marie.app.requireSession().db.all("SELECT 1 FROM events WHERE entity_kind = 'project_relay'")).toEqual([]);
     void stationAt;
@@ -290,7 +292,7 @@ describe('F3 — UC-14 : le retour arrière de la méthode là où il est vrai',
       const g = await call(kit.paul.app, 'projectfile.give', { projectId: id, plain: true, to: 'Marie', until: '2026-11-14' });
       const path = join(kit.reserved, g.fileName);
       const insp = await call(kit.marie.app, 'projectfile.inspect', { filePath: path });
-      await call(kit.marie.app, 'projectfile.take', { filePath: path, expected: { bodySha256: insp.bodySha256, offerId: insp.relay.offer.relayId, motiveRequired: false } });
+      await call(kit.marie.app, 'projectfile.take', { filePath: path, expected: { bodySha256: insp.bodySha256, offerId: insp.relay.offer.relayId, motiveRequired: false, signerFingerprint: insp.signature.fingerprint } });
       expect(await revertible(kit.marie, id), `later=${later}`).toEqual(before);
       // Chez celui qui a donné, le don est un événement propre au poste que `revertible` compte : impossible après le don, limite assumée.
       expect(await revertible(kit.paul, id)).toEqual([false]);

@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import { ACCESS_PRESETS } from '../../src/core/access/presets';
-import { forge, hostileKit, poste, setCell, spaceFingerprint, table, type Kit, type TestEnv } from './f1a-montage';
+import { recognizes, forge, hostileKit, poste, setCell, spaceFingerprint, table, type Kit, type TestEnv } from './f1a-montage';
 
 const call = (x: BackendApp, m: string, p?: unknown): Promise<any> => (x.call as (m: string, p?: unknown) => Promise<any>).call(x, m, p);
 let kit: Kit;
@@ -25,13 +25,13 @@ afterAll(() => env?.cleanup());
 const METHODS = ['projectfile.build', 'projectfile.inspect', 'projectfile.apply'] as const;
 
 describe('F1A — aucun schéma nouveau', () => {
-  it('le module n’a qu’une migration (F3 : projectfile.0001_project_relays) et qu’une table, propre au poste ; F1A elle-même n’en ajoute aucune', () => {
+  it('le module n’a que les migrations de F3 (projectfile.0001_project_relays) et de F1B (projectfile.0002_project_signers), deux tables propres au poste ; F1A elle-même n’en ajoute aucune', () => {
     const m = BACKEND_MODULES.find((x) => x.id === 'projectfile')!;
-    expect(m.migrations.map((x) => x.id)).toEqual(['projectfile.0001_project_relays']);
+    expect(m.migrations.map((x) => x.id)).toEqual(['projectfile.0001_project_relays', 'projectfile.0002_project_signers']);
     const ids = kit.a.requireSession().db.all<{ id: string }>('SELECT id FROM _migrations').map((x) => x.id);
-    expect(ids.filter((id) => id.startsWith('projectfile.'))).toEqual(['projectfile.0001_project_relays']);
+    expect(ids.filter((id) => id.startsWith('projectfile.'))).toEqual(['projectfile.0001_project_relays', 'projectfile.0002_project_signers']);
     const tables = kit.a.requireSession().db.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table'").map((t) => t.name);
-    expect(tables.filter((t) => /projectfile|project_file|relay/i.test(t))).toEqual(['project_relays']);
+    expect(tables.filter((t) => /projectfile|project_file|relay|signer/i.test(t)).sort()).toEqual(['project_relays', 'project_signers']);
   });
   it('méthodes jamais captées (déclaration du module)', () => {
     expect(BACKEND_MODULES.find((x) => x.id === 'projectfile')!.replication?.uncapturedMethods).toEqual(['projectfile.*']);
@@ -51,7 +51,7 @@ describe('F1A — UC-36 : aucun compte, aucune règle de droit modifiée', () =>
     expect(fp(kit.a)).toBe(before.a);
     const insp = await call(kit.b, 'projectfile.inspect', { filePath: kit.goodPath });
     expect(fp(kit.b)).toBe(before.b);
-    await call(kit.b, 'projectfile.apply', { filePath: kit.goodPath, expected: { bodySha256: insp.bodySha256 } });
+    await call(kit.b, 'projectfile.apply', { filePath: kit.goodPath, expected: { bodySha256: insp.bodySha256, signerFingerprint: insp.signature.fingerprint } });
     expect(fp(kit.b)).toBe(before.b);
   });
 
@@ -98,9 +98,10 @@ describe('F1A — UC-14 : la méthode jointe est une version immuable', () => {
     await x.call('workspace.create', { directory: join(env.root, 'espaces', 'Uc14'), name: 'Espace UC14' });
     const shared = join(env.root, 'partage');
     await call(x, 'documents.setFolder', { folderPath: shared });
+    await recognizes(x, kit.goodPath);
     const insp = await call(x, 'projectfile.inspect', { filePath: kit.goodPath });
     expect(insp.method.status).toBe('to-add');
-    await call(x, 'projectfile.apply', { filePath: kit.goodPath, expected: { bodySha256: insp.bodySha256 } });
+    await call(x, 'projectfile.apply', { filePath: kit.goodPath, expected: { bodySha256: insp.bodySha256, signerFingerprint: insp.signature.fingerprint } });
     const d = x.requireSession().db;
     expect(d.get("SELECT status, origin FROM method_versions WHERE method_key = 'exemple.demenagement'")).toEqual({ status: 'published', origin: 'imported' });
     expect(() => d.run("UPDATE method_versions SET definition = '{}' WHERE method_key = 'exemple.demenagement'")).toThrow(/IMMUTABLE/);
@@ -121,7 +122,7 @@ describe('F1A — (e) aucune trace d’appel ne contient le texte d’une ligne'
       await call(a, 'projectfile.build', { projectId: p.id, filePath: path, plain: true });
       const y = (await poste(env, 'Reçu')).app;
       const insp = await call(y, 'projectfile.inspect', { filePath: path });
-      await call(y, 'projectfile.apply', { filePath: path, expected: { bodySha256: insp.bodySha256 } });
+      await call(y, 'projectfile.apply', { filePath: path, expected: { bodySha256: insp.bodySha256, signerFingerprint: insp.signature.fingerprint } });
       // Un fichier refusé ne laisse pas non plus de trace avec sa valeur.
       const bad = join(env.root, 'recus', 'trace-ko.posprojet');
       (await import('node:fs')).writeFileSync(bad, forge(readFileSync(path), (body) => setCell(table(body, 'items'), 0, 'title', `${CANARY_TITLE}\u0000`)));

@@ -27,6 +27,8 @@ export interface ApplyInput {
   read: ReadFile;
   /** Code de contrôle donné par l'aperçu. */
   expectedSha256: string;
+  /** Signataire vu à l'aperçu (F1B) : un autre fichier reconnu mis à la place entre l'aperçu et la reprise est refusé. */
+  expectedSigner: string;
   /**
    * Crochets internes de `projectfile.take` (F3), appelés **dans la transaction** : `afterReceived` après la trace de réception
    * (rend le numéro du dernier événement de trace, que `project_migrations.event_seq` prend à la place de la réception), et
@@ -50,6 +52,7 @@ export async function applyProjectFile(input: ApplyInput, internals: ApplyIntern
   if (isTeamSpace(session)) throw refusal('UNSUPPORTED', 'team_space', PROJECT_FILE_PHRASES.team_space);
   // Le fichier remplacé entre l'aperçu et l'application est refusé (garde contre la substitution, pas contre un faux fichier).
   if (input.expectedSha256 !== read.bodySha256) throw fileError('altered');
+  if (input.expectedSigner !== read.signer.fingerprint) throw fileError('offer_changed');
   const { inspection, header, body } = await verifyProjectFile({ session, modules, profile: input.profile, path: input.path, read });
   if (inspection.blockers.length > 0) {
     const first = inspection.blockers[0]!;

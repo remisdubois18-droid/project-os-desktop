@@ -8,7 +8,8 @@ import { existsSync, lstatSync, mkdirSync, readdirSync, statSync } from 'node:fs
 import { join } from 'node:path';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { PROJECT_FILES_DIR } from '../../src/core/contracts/project-file';
-import { poste, seedDemenagement, spaceFingerprint, testEnv, type Seed, type TestEnv } from './f1a-montage';
+import type { MemorySecretStore } from '../../src/backend/app/secrets';
+import { introduce, poste, setForgeSigner, seedDemenagement, spaceFingerprint, testEnv, type Seed, type TestEnv } from './f1a-montage';
 
 export { poste, seedDemenagement, spaceFingerprint, testEnv };
 export type { Seed, TestEnv };
@@ -17,8 +18,8 @@ export const call = (x: BackendApp, m: string, p?: unknown): Promise<any> => (x.
 
 export interface DepositKit {
   env: TestEnv;
-  paul: { app: BackendApp; directory: string };
-  marie: { app: BackendApp; directory: string };
+  paul: { app: BackendApp; directory: string; secrets: MemorySecretStore };
+  marie: { app: BackendApp; directory: string; secrets: MemorySecretStore };
   seed: Seed;
   shared: string;
   reserved: string;
@@ -54,6 +55,10 @@ export async function depositKit(options: { seedProject?: boolean } = {}): Promi
   const seed = options.seedProject === false ? ({ projectId: '' } as Seed) : await seedDemenagement(paul.app, env);
   const marie = await poste(env, 'Marie');
   await call(marie.app, 'documents.setFolder', { folderPath: shared });
+  // Chacun a reconnu l'autre par le vrai geste (un fichier de présentation signé, hors du dossier partagé).
+  await introduce(paul, 'Paul', marie.app, env);
+  await introduce(marie, 'Marie', paul.app, env);
+  setForgeSigner(paul.secrets); // les fichiers forgés des essais sont resignés par Paul, que Marie reconnaît
   const reserved = join(shared, PROJECT_FILES_DIR);
   return {
     env,

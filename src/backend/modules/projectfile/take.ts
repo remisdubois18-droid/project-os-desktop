@@ -28,7 +28,7 @@ export interface TakeInput {
   profile: Actor;
   path: string;
   read: ReadFile;
-  expected: { bodySha256: string; offerId: string | null; motiveRequired: boolean };
+  expected: { bodySha256: string; offerId: string | null; motiveRequired: boolean; signerFingerprint: string };
   motive?: string | undefined;
 }
 
@@ -44,6 +44,8 @@ export async function takeProject(input: TakeInput, internals: TakeInternals = {
   if (isTeamSpace(session)) throw refusal('UNSUPPORTED', 'team_space', PROJECT_FILE_PHRASES.team_space);
   // Le fichier remplacé entre l'aperçu et la reprise est refusé (code de contrôle) ; l'en-tête, lui, n'est pas couvert par ce code.
   if (input.expected.bodySha256 !== read.bodySha256) throw fileError('altered');
+  // Le signataire vu à l'aperçu : un autre fichier reconnu mis à la place, ou un en-tête resigné, est refusé.
+  if (input.expected.signerFingerprint !== read.signer.fingerprint) throw fileError('offer_changed');
   const header = read.header;
   const P = header.project.id;
   const seen = relayInspection(session, header, profile);
@@ -75,6 +77,7 @@ export async function takeProject(input: TakeInput, internals: TakeInternals = {
       path: input.path,
       read,
       expectedSha256: input.expected.bodySha256,
+      expectedSigner: input.expected.signerFingerprint,
       hooks: {
         afterReceived: ({ projectId, receivedSeq }) => {
           if (!withoutConsent) return receivedSeq;

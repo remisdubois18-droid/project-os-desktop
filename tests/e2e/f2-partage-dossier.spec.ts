@@ -13,11 +13,12 @@
  * sur une case dont l'état suit l'écriture au serveur ; ici aucune case, des clics suivis d'une attente de l'état.
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { createHash } from 'node:crypto';
+import { createHash, generateKeyPairSync, sign } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
-import { launch, sandbox, type Sandbox } from './app';
+import { signedMessage } from '../../src/core/domain/project-signature';
+import { ensureTestVault, launch, sandbox, type Sandbox } from './app';
 import { tabUntilFocused } from './helpers/keyboard';
 
 test.describe.configure({ mode: 'serial' });
@@ -73,7 +74,19 @@ async function chooseSharedFolderThroughScreen(app: ElectronApplication, page: P
 }
 
 const sha = (b: Buffer | string): string => createHash('sha256').update(b).digest('hex');
-/** Fichier du projet bien formé mais forgé : l'en-tête et le corps sont refaits (longueur et code de contrôle recalculés). */
+/**
+ * F1B : un fichier forgé est signé par un poste que Marie a reconnu (« Léa », clé propre à l'essai) : la signature est juste, seule
+ * l'assertion d'origine (structure, version, homonyme) est jugée. Sans cela, tout fichier retouché serait « signature fausse ».
+ */
+const forger = generateKeyPairSync('ed25519');
+const forgerDer = forger.publicKey.export({ format: 'der', type: 'spki' });
+const signedBy = (header: any): any => {
+  const { signature: _drop, ...rest } = header;
+  void _drop;
+  const signature = sign(null, Buffer.from(signedMessage(rest), 'utf8'), forger.privateKey);
+  return { ...rest, signature: { v: 1, alg: 'ed25519', publicKey: forgerDer.toString('base64'), signature: signature.toString('base64') } };
+};
+/** Fichier du projet bien formé mais forgé : l'en-tête et le corps sont refaits (longueur et code de contrôle recalculés), puis signés par « Léa ». */
 function forged(bytes: Buffer, change: (header: any, body: any) => void): Buffer {
   const eol = bytes.indexOf(10);
   const header = JSON.parse(bytes.subarray(0, eol).toString('utf8'));
@@ -81,7 +94,7 @@ function forged(bytes: Buffer, change: (header: any, body: any) => void): Buffer
   change(header, body);
   const bodyBytes = Buffer.from(JSON.stringify(body), 'utf8');
   header.body = { bytes: bodyBytes.length, sha256: sha(bodyBytes) };
-  return Buffer.concat([Buffer.from(JSON.stringify(header), 'utf8'), Buffer.from('\n'), bodyBytes]);
+  return Buffer.concat([Buffer.from(JSON.stringify(signedBy(header)), 'utf8'), Buffer.from('\n'), bodyBytes]);
 }
 
 test('Paul enregistre un projet dans le dossier partagé, Marie l’ouvre depuis son poste', async () => {
@@ -93,6 +106,7 @@ test('Paul enregistre un projet dans le dossier partagé, Marie l’ouvre depuis
   try {
     const page = paul.page;
     await createSpace(page, paulBox, 'Espace de Paul', 'Paul');
+    await ensureTestVault(page); // le sceau de ce poste vit dans le coffre (F1B)
     const project = await invoke(page, 'projects.create', { name: 'Déménagement', code: 'DEM', methodKey: 'builtin.simple' });
     for (const title of ['Réserver le camion', 'Emballer la cuisine', 'Prévenir le voisin']) await invoke(page, 'items.create', { projectId: project.id, typeKey: 'action', title });
     const other = await invoke(page, 'projects.create', { name: 'Autre chantier', code: 'AUT', methodKey: 'builtin.simple' });
@@ -201,6 +215,7 @@ test('Paul enregistre un projet dans le dossier partagé, Marie l’ouvre depuis
   try {
     const page = marie.page;
     await createSpace(page, marieBox, 'Espace de Marie', 'Marie');
+    await ensureTestVault(page);
     // Le dossier de Paul contient déjà <identifiant>/ (le document de Paul), projets-partages/ : la vraie rubrique l'accepte.
     expect(readdirSync(share).filter((n) => n !== 'projets-partages').length).toBeGreaterThan(0);
     await chooseSharedFolderThroughScreen(marie.app, page, 'direct');
@@ -226,6 +241,19 @@ test('Paul enregistre un projet dans le dossier partagé, Marie l’ouvre depuis
     await openA.click();
     await expect(page.getByRole('heading', { name: 'Déménagement', level: 2 })).toBeVisible();
     await expect.poll(() => activeId(marie.page)).toBe('sharing-detail-title');
+    // F1B : Paul est inconnu de Marie. Le fichier est visible mais ne se reprend pas ; son contenu n'est pas lu ; un clic le reconnaît.
+    await expect(page.getByText('Signature d’une personne que cet ordinateur ne connaît pas').first()).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Reprendre', exact: true })).toHaveCount(0);
+    await expect(page.getByText('1 document retrouvé dans le dossier partagé.')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Reconnaître cette personne' }).click();
+    const recognize = page.getByRole('dialog');
+    await expect(recognize.getByRole('heading', { name: 'Reconnaître cette personne' })).toBeVisible();
+    await expect(recognize.locator('.sharing-short')).toHaveText(/^[0-9A-F]{4} [0-9A-F]{4} [0-9A-F]{4}$/);
+    await recognize.getByRole('button', { name: 'C’est bien cette personne' }).click();
+    await expect(recognize).toBeHidden();
+    // Un enregistrement ordinaire demande un motif : « Reprendre » reste désactivé (il ne peut pas avoir le focus), le focus va au champ du motif.
+    await expect(page.getByLabel(/Pourquoi reprenez-vous ce projet/)).toBeFocused();
+    await expect(page.getByText('Signé par Paul — reconnu').first()).toBeVisible();
     await expect(page.getByText('1 document retrouvé dans le dossier partagé.')).toBeVisible();
     await expect(page.getByText('1 pièce jointe reste sur le poste d’origine : elle ne voyage pas avec le projet.')).toBeVisible();
     await expect(page.getByText('Les noms des auteurs sont ceux écrits dans le fichier')).toBeVisible();
@@ -342,11 +370,14 @@ test('refus : un dossier partagé truqué n’empêche rien, chaque entrée dit 
       }),
     );
     const before = readdirSync(reserved).sort();
+    await ensureTestVault(page);
     // L'application rouvre le dernier espace de Marie (« Second espace ») : elle retourne à son premier, qui a le dossier partagé réglé.
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Second espace');
     await page.getByRole('button', { name: 'Changer d’espace' }).click();
     await page.locator('.recent-open', { hasText: 'Espace de Marie' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace de Marie');
+    // « Léa », qui signe les fichiers forgés ci-dessus, est reconnue par Marie dans cet espace (les personnes reconnues sont propres à chaque espace) : sa signature est juste.
+    await invoke(page, 'projectfile.recognize', { filePath: join(reserved, 'autre-version.posprojet'), name: 'Léa' });
     await section(page, 'Partage de projets').click();
     const region = page.getByRole('region', { name: 'Ouvrir un projet du dossier partagé' });
     const entries = region.getByRole('list', { name: 'Fichiers de projet du dossier partagé' }).getByRole('listitem');
