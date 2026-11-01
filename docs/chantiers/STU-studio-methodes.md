@@ -1083,3 +1083,5 @@ Posées par la session STU (outil de question à choix), options recommandées e
 
 2026-11-01 — **Annonce d'ORCH (P-6) : passages accordés à TL3B-EXPORT-CHOIX** (D-63, suite de TL3 ; D-87 (6) du propriétaire : l'export de la Liste laisse la personne choisir entre tout exporter et seulement ce qui est affiché) pour `docs/guide/04-projets-vues.md` (phrases d'export seulement), « uniquement » ce que `docs/chantiers/TL3B-EXPORT-CHOIX.md` écrit dans « Fichiers attribués » ; aucune session ne tourne pour STU.
 
+2026-11-01 — **Annonce d'ORCH (P-6) : passages accordés à F1B-SIGNATURE-FICHIER** (D-63, suite de F1A, F2 et F3 ; D-87 (4), D-88 et D-94 du propriétaire : les fichiers du projet sont signés) pour `src/core/access/catalog.ts`, `src/backend/modules/sync/recovery-fields.ts` et `src/core/journal/action-labels.ts` (lignes neuves seulement) et `docs/guide/16-partage-de-projet.md` (sections nouvelles et « Limites connues »), « uniquement » ce que `docs/chantiers/F1B-SIGNATURE-FICHIER.md` écrit dans « Fichiers attribués » (ajouts en fin de liste) ; aucune session ne tourne pour STU.
+
