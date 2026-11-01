@@ -143,3 +143,42 @@ export async function builtAndSigned(s: SignStation, projectId: string, to: stri
 }
 
 export { fingerprintOf, SIGNING_KEY };
+
+/* ------------------------------------------------------------------ Aides de R2 (signer, juger) ------------ */
+
+/** Aperçu puis reprise, comme l'écran : `expected` redonne ce que l'aperçu a montré, signataire compris. */
+export async function takeFile(s: SignStation, path: string, motive?: string): Promise<any> {
+  const insp = await call(s.app, 'projectfile.inspect', { filePath: path });
+  return call(s.app, 'projectfile.take', {
+    filePath: path,
+    expected: { bodySha256: insp.bodySha256, offerId: insp.relay.offer?.relayId ?? null, motiveRequired: insp.relay.motiveRequired, signerFingerprint: insp.signature.fingerprint },
+    ...(motive === undefined ? {} : { motive }),
+  });
+}
+
+/** Erreur d'un appel (jamais une réussite) ; échoue l'essai si l'appel réussit. */
+export async function failure(p: Promise<unknown>): Promise<any> {
+  const r = await p.then(() => ({ ok: true }) as const, (e) => ({ ok: false, e }) as const);
+  if (r.ok) throw new Error('L’appel aurait dû être refusé.');
+  return r.e;
+}
+
+export const headerOf = (path: string): Record<string, any> => split(readFileSync(path)).header;
+
+/** Réécrit un fichier sur place : l'en-tête est transformé, puis resigné (par `signer`) ou laissé tel quel (`signer: null`). */
+export function rewriteHeader(path: string, change: (h: Record<string, any>) => Record<string, any>, signer: SignStation | null): void {
+  const { header, bodyText } = split(readFileSync(path));
+  const next = change({ ...header });
+  writeFileSync(path, joinFile(signer ? resign(next, signer) : next, bodyText));
+}
+
+/** Écrit un fichier de plus dans le dossier réservé (copie d'un fichier existant, transformée). */
+export function plant(kit: SignKit, name: string, bytes: Buffer): string {
+  mkdirSync(kit.reserved, { recursive: true });
+  const path = join(kit.reserved, name);
+  writeFileSync(path, bytes);
+  return path;
+}
+
+/** Empreinte de ce qui peut changer chez un poste : toutes les tables, dossier partagé, clés du coffre (les valeurs ne sont pas lues). */
+export const stationState = (kit: SignKit, s: SignStation): string => JSON.stringify([spaceFingerprint(s.app.requireSession().db), s.vault.inner.keys(), tree(kit.shared), tree(s.directory)]);
