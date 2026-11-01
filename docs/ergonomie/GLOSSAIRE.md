@@ -101,3 +101,17 @@ partagé », « seulement sur un autre poste », « enregistré avec une autre v
 | mettre fin à un don ou un prêt de ce poste | Reprendre la main | bouton, fenêtre du motif | proposé |
 | résumé de la mise à jour | Pendant votre absence | titre dans le détail d'un fichier | proposé |
 | garder le projet d'ici quand le retour est refusé | Gardez votre version | phrase de refus | proposé |
+
+## Partage de projets — confirmation avant modification et fin de prêt (F3B, proposé : à relire par le propriétaire)
+
+| Concept | Mot affiché | Où | Statut |
+|---|---|---|---|
+| demande avant de modifier un projet que l'on a donné | « Ce projet est chez Marie » / « Vous avez donné ce projet à Marie » | titre de la fenêtre | proposé |
+| accepter de modifier | Modifier quand même | bouton de la fenêtre | proposé |
+| renoncer | Ne rien modifier ; « Rien n'a été modifié. » | bouton, message | proposé |
+| durée de la confirmation (D-91) | Valable 2 minutes pour ce projet. | dernière phrase de la fenêtre, bandeau de la fiche | proposé |
+| message de fin de prêt, rendu | « Un fichier du dossier partagé dit que Marie vous a rendu le projet … » | bandeau de lancement | proposé |
+| message de fin de prêt, repris | « Un fichier du dossier partagé dit que Léa a repris le projet … » | bandeau de lancement | proposé |
+| ouvrir la rubrique depuis le message | Voir | bouton du bandeau | proposé |
+| retirer le message | Fermer | bouton du bandeau | proposé |
+| (mots interdits à l'écran) | verrou, bloqué, gel, relais, paquet, empreinte, accord | — | proposé |
