@@ -117,6 +117,8 @@
 
 2026-10-30 — **Annonce d'ORCH (P-6) : passages accordés à T4-ARCHIVER** (D-63, lot T4a : cartes ; le lot T4b suivra séparément) pour `docs/guide/04-projets-vues.md` (section « Archiver » et phrases devenues fausses seulement), « uniquement » ce que `docs/chantiers/T4-ARCHIVER.md` écrit dans « Fichiers attribués » ; aucune session ne tourne pour S.
 
+2026-11-01 — **Annonce d'ORCH (P-6) : passages accordés à TL3B-EXPORT-CHOIX** (D-63, suite de TL3 ; D-87 (6) du propriétaire : l'export de la Liste laisse la personne choisir entre tout exporter et seulement ce qui est affiché) pour `docs/guide/04-projets-vues.md` (phrases d'export seulement), « uniquement » ce que `docs/chantiers/TL3B-EXPORT-CHOIX.md` écrit dans « Fichiers attribués » ; aucune session ne tourne pour S.
+
 ## Compte rendu (première version, 2026-09-30)
 
 - **UC couverts** (documentation seulement, aucun code) : UC-01 à UC-42, chacun avec l'état de `STATUS.md` au commit
