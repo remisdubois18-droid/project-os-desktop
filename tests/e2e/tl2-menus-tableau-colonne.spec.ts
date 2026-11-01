@@ -307,7 +307,7 @@ test('menu du tableau : étiquettes sans carte, historique du projet, clôturer 
   await expect(menu).toHaveText('Menu du tableau ▾');
   await tabUntilFocused(page, menu);
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Colonnes…', 'Étiquettes…', 'Éléments archivés (0)…', 'Historique du projet', 'Clôturer le projet…']);
+  await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Colonnes…', 'Étiquettes…', 'Choisir des cartes', 'Éléments archivés (0)…', 'Historique du projet', 'Clôturer le projet…']);
   await page.keyboard.press('Escape');
   await expect(menu).toBeFocused();
 
@@ -366,7 +366,7 @@ test('menu du tableau : étiquettes sans carte, historique du projet, clôturer 
   await expect(reopen).toBeHidden();
   await expect(menu).toBeFocused();
   await menu.click();
-  await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Colonnes…', 'Étiquettes…', 'Éléments archivés (0)…', 'Historique du projet', 'Clôturer le projet…']);
+  await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Colonnes…', 'Étiquettes…', 'Choisir des cartes', 'Éléments archivés (0)…', 'Historique du projet', 'Clôturer le projet…']);
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('kanban-col-menu')).toHaveCount(5);
   await app.close();
