@@ -5,7 +5,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { takeProject } from '../../src/backend/modules/projectfile/take';
 import { readProjectFile } from '../../src/backend/modules/projectfile/read';
-import { call, relayKit, type RelayKit } from './f3-montage';
+import { call, callConfirmed, relayKit, type RelayKit } from './f3-montage';
 import { seedBigProject, seedExtras } from './f1a-montage';
 import { inspectAt, marieWorks, pathIn, projected, setDay, sql, takeAt, without } from './f3-retour-montage';
 
@@ -177,10 +177,10 @@ describe('F3 — second cycle et deux relais successifs', () => {
     kit = await relayKit();
     const { back } = await marieWorks(kit);
     const row = (await call(kit.paul.app, 'projects.get', { id: P() })).project;
-    const del = await call(kit.paul.app, 'projects.delete', { id: P(), rev: row.rev });
+    const del = await callConfirmed(kit.paul.app, 'projects.delete', { id: P(), rev: row.rev });
     // Supprimé : refusé « dans la corbeille ».
     await expect(takeAt(pathIn(kit, back), kit.paul)).rejects.toMatchObject({ details: { reason: 'in_trash' } });
-    await call(kit.paul.app, 'projects.restore', { id: P(), rev: del.rev });
+    await callConfirmed(kit.paul.app, 'projects.restore', { id: P(), rev: del.rev });
     const before = kit.state(kit.paul);
     await expect(takeAt(pathIn(kit, back), kit.paul)).rejects.toMatchObject({ details: { reason: 'changed_here' } });
     expect(kit.state(kit.paul)).toBe(before);

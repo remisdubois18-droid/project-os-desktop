@@ -46,6 +46,28 @@ async function invoke<T = any>(page: Page, method: string, params: unknown = {})
   ) as Promise<T>;
 }
 
+/**
+ * F3B : une écriture chez celui qui a donné demande l'accord de la personne (le pont brut ne passe pas par le client de l'écran).
+ * Même geste que l'écran : tente, confirme avec le jeton du refus, rejoue une fois ; l'assertion du parcours reste la même.
+ */
+async function invokeConfirmed<T = any>(page: Page, method: string, params: unknown = {}): Promise<T> {
+  return page.evaluate(
+    async ([m, p]) => {
+      const b = (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs;
+      let r = await b.invoke(m as never, p as never);
+      const d = !r.ok ? (r.error.details as { reason?: string; token?: string; projectId?: string } | undefined) : undefined;
+      if (!r.ok && d?.reason === 'lent_confirmation_required' && d.token) {
+        const c = await b.invoke('projectfile.confirmLentWrite' as never, { projectId: d.projectId, token: d.token } as never);
+        if (!c.ok) throw new Error(c.error.message);
+        r = await b.invoke(m as never, p as never);
+      }
+      if (!r.ok) throw new Error(r.error.message);
+      return r.data;
+    },
+    [method, params] as [string, unknown],
+  ) as Promise<T>;
+}
+
 const activeId = (page: Page): Promise<string> => page.evaluate("document.activeElement ? document.activeElement.id : ''") as Promise<string>;
 const activeLabel = (page: Page): Promise<string> =>
   page.evaluate("document.activeElement ? ((document.activeElement.getAttribute('aria-label') || document.activeElement.textContent || '').trim()) : ''") as Promise<string>;
@@ -104,7 +126,7 @@ test('Paul donne un projet à Marie, Marie le reprend, le modifie et le rend, Pa
     await tabUntilFocused(p, p.getByRole('button', { name: 'Voir ce qui voyage' }));
     await p.keyboard.press('Enter');
     await expect(p.locator('#relay-give-preview')).toContainText('Ce qui voyage avec « Déménagement »');
-    await expect(p.locator('#relay-give-preview')).toContainText('n’empêche rien');
+    await expect(p.locator('#relay-give-preview')).toContainText('une confirmation vous sera demandée avant de le modifier');
     await expect.poll(() => activeId(p)).toBe('relay-give-preview');
     await tabUntilFocused(p, p.getByRole('button', { name: 'Donner le projet' }));
     await p.keyboard.press('Enter');
@@ -241,7 +263,7 @@ test('refus et divergence : le retour est refusé si Paul a écrit ; Prolonger, 
     const mi = (await invoke(m, 'items.list', { projectId: mp.id }))[0];
     await invoke(m, 'items.update', { id: mi.id, rev: mi.rev, title: 'Réserver le camion (Marie)' });
     await invoke(m, 'projectfile.handBack', { projectId: mp.id, plain: true });
-    await invoke(p, 'items.update', { id: a.id, rev: a.rev, title: 'Réserver le camion (Paul)' });
+    await invokeConfirmed(p, 'items.update', { id: a.id, rev: a.rev, title: 'Réserver le camion (Paul)' });
 
     // Paul ouvre le retour de Marie : refusé, « a changé sur ce poste », rien n'est écrit.
     await section(p, 'Partage de projets').click();

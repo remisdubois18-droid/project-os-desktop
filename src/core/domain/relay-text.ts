@@ -1,13 +1,14 @@
 /**
  * Phrases du relais d'un projet (F3, UC-42 partiel) : état d'un prêt, échéance, bandeau de la fiche du projet. Noyau pur.
  * Mots du glossaire : « Chez Marie », « Prêté par Paul », « Rendre le projet » ; jamais « paquet », « relais », « empreinte »,
- * « synchroniser ». **Aucune phrase ne promet un verrou** : le prêt est souple (rien n'empêche d'écrire, un retour est refusé
- * si le projet a changé). Un nom venu d'un fichier passe par `displayText` avant d'arriver ici (l'appelant). Proposé, à relire
+ * « synchroniser ». **Aucune phrase ne promet un verrou** : le prêt n'interdit rien, mais (F3B, D-87) une confirmation est
+ * demandée avant de modifier chez celui qui a donné (valable 2 minutes pour ce projet) ; un retour est refusé si le projet a changé. Un nom venu d'un fichier passe par `displayText` avant d'arriver ici (l'appelant). Proposé, à relire
  * par le propriétaire (P-9).
  */
 import type { RelayClosedReason, RelayKind, RelayRole } from '../contracts/project-relay';
 import type { RelayDue } from './project-relay';
 import { plural } from './text';
+import { LENT_WINDOW_MINUTES } from './relay-guard';
 
 /** `2026-11-14` → `14/11/2026`. Une chaîne qui n'est pas une date est rendue telle quelle. */
 export function formatRelayDay(day: string): string {
@@ -48,4 +49,47 @@ export function bannerText(line: RelayLineView): string {
   if (line.role === 'gave') return line.kind === 'lend' && line.until ? `Chez ${who(line.counterpartName)} jusqu’au ${formatRelayDay(line.until)}` : `Donné à ${who(line.counterpartName)} le ${day}`;
   if (line.kind === 'lend') return `Prêté par ${who(line.counterpartName)}${line.until ? ` jusqu’au ${formatRelayDay(line.until)}` : ''}`;
   return line.kind === 'takeover' ? `Repris sans l’accord de ${who(line.counterpartName)} le ${day}` : `Donné par ${who(line.counterpartName)} le ${day}`;
+}
+
+/* ------------------------------------------------------------------ Confirmation avant modification (F3B) -------- */
+
+/** Ce que la fenêtre de confirmation et le refus de repli disent d'un projet donné (verdict `ask` de `relay-guard`). */
+export interface LentTextInput {
+  relayKind: 'lend' | 'transfer';
+  counterpartName: string;
+  since: string;
+  until: string | null;
+  overdueDays: number;
+}
+
+/** Fenêtre de confirmation (D-87 (2)) : à qui, depuis quand, jusqu'à quand, et ce que cela change pour le retour. Mots simples. */
+/** Ce que la confirmation vaut, dit en mots simples (D-91) : une seule fois pour les gestes qui suivent. */
+export const LENT_WINDOW_NOTE = `Valable ${LENT_WINDOW_MINUTES} minutes pour ce projet.`;
+
+export function lentWindowText(v: LentTextInput): { title: string; body: string } {
+  const since = formatRelayDay(v.since);
+  const effect = `Si vous le modifiez ici, le retour de ${v.counterpartName} peut ne plus pouvoir s’appliquer à ce projet : son fichier restera dans le dossier partagé.`;
+  if (v.relayKind === 'transfer' || v.until === null) {
+    return { title: `Vous avez donné ce projet à ${v.counterpartName}`, body: `Vous l’avez donné le ${since}. ${effect} ${LENT_WINDOW_NOTE}` };
+  }
+  const until = formatRelayDay(v.until);
+  const period = v.overdueDays > 0 ? `Vous l’avez prêté le ${since} ; il devait être rendu le ${until}.` : `Vous l’avez prêté le ${since}, jusqu’au ${until}.`;
+  return { title: `Ce projet est chez ${v.counterpartName}`, body: `${period} ${effect} ${LENT_WINDOW_NOTE}` };
+}
+
+/** Phrase de repli d'un refus pour un appelant qui ne sait pas rejouer. */
+export function lentFallbackText(v: LentTextInput): string {
+  const where = v.relayKind === 'transfer' ? `Vous avez donné ce projet à ${v.counterpartName}` : `Ce projet est chez ${v.counterpartName}`;
+  return `${where} : confirmez la modification dans l’application. Rien n’a été modifié.`;
+}
+
+export const LENT_DECLINED_TEXT = 'Rien n’a été modifié.';
+
+/** Message de fin de prêt (F3B partie B) : ce qu'un fichier dit, jamais un fait ; aucun pronom, aucun motif, aucun nombre. */
+export function endNoticeText(v: { kind: 'returned' | 'taken_over'; fromName: string; projectName: string; previousName: string | null }): string {
+  if (v.kind === 'returned') {
+    return `Un fichier du dossier partagé dit que ${v.fromName} vous a rendu le projet « ${v.projectName} ». Ouvrez « Partage de projets » pour le reprendre.`;
+  }
+  const place = v.previousName === null || v.previousName === '' ? '' : ` à la place de ${v.previousName}`;
+  return `Un fichier du dossier partagé dit que ${v.fromName} a repris le projet « ${v.projectName} »${place}.`;
 }
