@@ -771,6 +771,12 @@ export interface BackendModule {
    */
   afterProjectCreate?(session: WorkspaceSession, e: { project: Project }): void;
   /**
+   * Garde d'un projet donné (F3B, D-87 (2)) : appelée par le noyau avant chaque écriture dans un projet (`assertWritable` et
+   * les écritures de statut), **après** le refus d'un projet supprimé, clôturé ou archivé. Lève `FORBIDDEN` quand la personne
+   * doit confirmer ; ne fait rien sinon. Le noyau n'importe aucun module : seule cette fonction de rappel facultative les relie.
+   */
+  lentWriteGate?(session: WorkspaceSession, projectId: string): void;
+  /**
    * Contrôle d'accès fourni par le module (pré-câblage du 2026-09-28 pour le chantier K, décision R-21) : appelé pour
    * chaque appel d'API de tous les modules. Sans module qui en fournit, tout est permis (état actuel : usage
    * individuel, aucun compte).
@@ -820,6 +826,9 @@ export type ProjectCreateHooks = ReadonlyMap<string, (session: WorkspaceSession,
 export type ItemTransitionHooks = ReadonlyMap<string, (session: WorkspaceSession, e: { item: Item; from: string | null; to: string }) => void>;
 
 /** Calcul des colonnes de vue par module, par identifiant de module (EC-09, EC-16). */
+/** Garde d'un projet donné (F3B) : lève `FORBIDDEN` quand la personne doit confirmer. */
+export type LentWriteGate = (session: WorkspaceSession, projectId: string) => void;
+
 export type ViewColumnProviders = ReadonlyMap<
   string,
   (session: WorkspaceSession, project: Project, definition: MethodDefinition, column: string) => Record<string, ModuleCell>

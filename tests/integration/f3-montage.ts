@@ -89,4 +89,20 @@ export async function relayKit(options: { lea?: boolean; seedProject?: boolean; 
   };
 }
 
+/**
+ * F3B : une écriture chez celui qui a donné demande l'accord de la personne. Comme l'écran, cet appel tente l'écriture ; si le
+ * service la refuse (`lent_confirmation_required`), il confirme avec le jeton du refus puis la rejoue **une fois**. L'assertion
+ * des essais qui l'emploient reste la même : seul le geste d'accord est ajouté.
+ */
+export async function callConfirmed(app: BackendApp, method: string, params: unknown): Promise<any> {
+  try {
+    return await call(app, method, params);
+  } catch (e: any) {
+    const d = e?.details;
+    if (d?.reason !== 'lent_confirmation_required' || !d.token) throw e;
+    await call(app, 'projectfile.confirmLentWrite', { projectId: d.projectId, token: d.token });
+    return call(app, method, params);
+  }
+}
+
 export type { DepositKit };

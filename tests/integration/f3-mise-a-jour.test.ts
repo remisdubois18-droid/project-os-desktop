@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { attachDocumentsFolder } from '../../src/backend/workspace/integrity';
 import { takeProject } from '../../src/backend/modules/projectfile/take';
 import { readProjectFile } from '../../src/backend/modules/projectfile/read';
-import { call, relayKit, type RelayKit, type Station } from './f3-montage';
+import { call, callConfirmed, relayKit, type RelayKit, type Station } from './f3-montage';
 import { inspectAt, marieWorks, pathIn, projected, sql, takeAt, without } from './f3-retour-montage';
 
 let kit: RelayKit;
@@ -83,7 +83,7 @@ describe('F3 — gardes de la mise à jour : un essai de refus chacune, rien d�
     kit = await relayKit();
     const { back } = await marieWorksNow();
     const cur = await call(kit.paul.app, 'items.get', { id: kit.seed.items.decision });
-    await call(kit.paul.app, 'items.update', { id: kit.seed.items.decision, rev: cur.rev, title: 'Paul a changé ceci' });
+    await callConfirmed(kit.paul.app, 'items.update', { id: kit.seed.items.decision, rev: cur.rev, title: 'Paul a changé ceci' });
     await refused(pathOf(back), 'changed_here');
   });
 
@@ -140,7 +140,7 @@ describe('F3 — gardes de la mise à jour : un essai de refus chacune, rien d�
     kit = await relayKit();
     const { back } = await marieWorksNow();
     const row = (await call(kit.paul.app, 'projects.get', { id: kit.seed.projectId })).project;
-    await call(kit.paul.app, 'projects.delete', { id: kit.seed.projectId, rev: row.rev });
+    await callConfirmed(kit.paul.app, 'projects.delete', { id: kit.seed.projectId, rev: row.rev });
     await refused(pathOf(back), 'in_trash');
   });
 
