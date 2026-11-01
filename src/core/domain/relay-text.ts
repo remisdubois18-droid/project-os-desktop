@@ -84,3 +84,12 @@ export function lentFallbackText(v: LentTextInput): string {
 }
 
 export const LENT_DECLINED_TEXT = 'Rien n’a été modifié.';
+
+/** Message de fin de prêt (F3B partie B) : ce qu'un fichier dit, jamais un fait ; aucun pronom, aucun motif, aucun nombre. */
+export function endNoticeText(v: { kind: 'returned' | 'taken_over'; fromName: string; projectName: string; previousName: string | null }): string {
+  if (v.kind === 'returned') {
+    return `Un fichier du dossier partagé dit que ${v.fromName} vous a rendu le projet « ${v.projectName} ». Ouvrez « Partage de projets » pour le reprendre.`;
+  }
+  const place = v.previousName === null || v.previousName === '' ? '' : ` à la place de ${v.previousName}`;
+  return `Un fichier du dossier partagé dit que ${v.fromName} a repris le projet « ${v.projectName} »${place}.`;
+}

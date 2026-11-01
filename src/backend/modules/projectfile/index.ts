@@ -19,6 +19,7 @@ import { resolve } from 'node:path';
 import { PROJECT_FILE_PHRASES } from '../../../core/contracts/project-file';
 import { displayText } from '../../../core/domain/project-file';
 import { confirmLentWrite, lentWriteGate } from './lent-guard';
+import { dismissEndNotice, endNotices } from './end-notices';
 
 export const projectfileModule: BackendModule = {
   id: 'projectfile',
@@ -52,6 +53,8 @@ export const projectfileModule: BackendModule = {
     'projectfile.handBack': (p) => handBackProject({ session: ctx.requireSession(), modules: ctx.app.modules, profile: ctx.app.profile(), projectId: p.projectId, plain: p.plain }),
     'projectfile.reclaim': (p) => reclaimRelay({ session: ctx.requireSession(), projectId: p.projectId, motive: p.motive }),
     'projectfile.confirmLentWrite': (p) => confirmLentWrite(ctx.requireSession(), p),
+    'projectfile.endNotices': () => endNotices({ session: ctx.requireSession(), settings: ctx.app.settings, profile: ctx.app.profile() }),
+    'projectfile.dismissEndNotice': (p) => dismissEndNotice({ session: ctx.requireSession(), settings: ctx.app.settings, profile: ctx.app.profile(), id: p.id }),
     'projectfile.extend': (p) => extendRelay({ session: ctx.requireSession(), projectId: p.projectId, until: p.until }),
     'projectfile.take': async (p) => {
       const session = ctx.requireSession();
