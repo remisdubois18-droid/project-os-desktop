@@ -1081,3 +1081,5 @@ Posées par la session STU (outil de question à choix), options recommandées e
 
 2026-11-01 — **Annonce d'ORCH (P-6) : passages accordés à F3B-PRET-CONFIRMATION** (D-63, suite de F3 ; D-87 du propriétaire : confirmation avant modification pendant un prêt, message de fin de prêt) pour `src/core/access/catalog.ts`, `src/backend/modules/sync/recovery-fields.ts`, `docs/CONTRACTS.md` (lignes neuves seulement) et `src/backend/modules/core/projects.ts` (appel du garde seulement), « uniquement » ce que `docs/chantiers/F3B-PRET-CONFIRMATION.md` écrit dans « Fichiers attribués » ; aucune session ne tourne pour STU.
 
+2026-11-01 — **Annonce d'ORCH (P-6) : passages accordés à TL3B-EXPORT-CHOIX** (D-63, suite de TL3 ; D-87 (6) du propriétaire : l'export de la Liste laisse la personne choisir entre tout exporter et seulement ce qui est affiché) pour `docs/guide/04-projets-vues.md` (phrases d'export seulement), « uniquement » ce que `docs/chantiers/TL3B-EXPORT-CHOIX.md` écrit dans « Fichiers attribués » ; aucune session ne tourne pour STU.
+
