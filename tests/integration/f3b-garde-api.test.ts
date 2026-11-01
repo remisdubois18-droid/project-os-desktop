@@ -231,7 +231,7 @@ describe('F3B — garde de service', () => {
     const name = kit.files()[0]!;
     const path = `${kit.reserved}/${name}`;
     const view = await call(kit.marie.app, 'projectfile.inspect', { filePath: path });
-    await call(kit.marie.app, 'projectfile.take', { filePath: path, expected: { bodySha256: view.bodySha256, offerId: view.relay.offer?.relayId ?? null, motiveRequired: view.relay.motiveRequired } });
+    await call(kit.marie.app, 'projectfile.take', { filePath: path, expected: { bodySha256: view.bodySha256, offerId: view.relay.offer?.relayId ?? null, motiveRequired: view.relay.motiveRequired, signerFingerprint: view.signature.fingerprint } });
     const marieItems = await call(kit.marie.app, 'projects.list', {});
     expect(marieItems.length).toBe(1);
     const mi = await call(kit.marie.app, 'items.list', { projectId: marieItems[0].id });

@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { buildProjectFile } from '../../src/backend/modules/projectfile/service';
+import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { PROJECT_FILE_LIMITS } from '../../src/core/contracts/project-file';
 import { parseProjectFileBody, parseProjectFileHeader } from '../../src/core/domain/project-file';
 import { MAIL_SUBJECT, OLD_CITATION, SPOKEN_TEXT, poste, seedDemenagement, seedExtras, seedTableauLibre, sha, spaceFingerprint, sql, testEnv, type TestEnv } from './f1a-montage';
@@ -230,7 +231,7 @@ describe('F1A — fabrication : refus', () => {
   it('projet au-delà des bornes (bornes injectées) : phrase qui dit la borne, aucun fichier', async () => {
     const w = await world();
     const s = w.app.requireSession();
-    const input = { session: s, modules: w.app.modules, profile: w.app.profile(), projectId: w.seed.projectId, filePath: join(w.out, 'gros.posprojet'), plain: true as const };
+    const input = { session: s, modules: w.app.modules, profile: w.app.profile(), projectId: w.seed.projectId, filePath: join(w.out, 'gros.posprojet'), plain: true as const, secrets: new MemorySecretStore() };
     const e = await buildProjectFile(input, { limits: { rowsTotal: 50 } }).then(() => null, (x) => x);
     expect(e.code).toBe('VALIDATION');
     expect(e.message).toMatch(/trop volumineux pour un fichier du projet : \d+ lignes, 50 au plus/);
@@ -275,7 +276,7 @@ describe('F1A — fabrication : écriture', () => {
   });
   it('un échec avant la publication ne laisse ni temporaire ni fichier partiel', async () => {
     const w = await world();
-    const input = { session: w.app.requireSession(), modules: w.app.modules, profile: w.app.profile(), projectId: w.seed.projectId, filePath: join(w.out, 'x.posprojet'), plain: true as const };
+    const input = { session: w.app.requireSession(), modules: w.app.modules, profile: w.app.profile(), projectId: w.seed.projectId, filePath: join(w.out, 'x.posprojet'), plain: true as const, secrets: new MemorySecretStore() };
     const e = await buildProjectFile(input, { beforePublish: () => { throw new Error('disque plein simulé'); } }).then(() => null, (x) => x);
     expect(e).not.toBeNull();
     expect(readdirSync(w.out)).toEqual([]);

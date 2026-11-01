@@ -8,6 +8,8 @@ import type { ProjectFileApi } from '../../../core/contracts/api';
 import type { BackendModule, Handlers } from '../types';
 import { listProjectFiles } from './list';
 import { readProjectFile } from './read';
+import { makeJudge } from './judge';
+import { refreshOwnFiles } from './refresh';
 import { buildProjectFile, isTeamSpace, refusal } from './service';
 import { depositProject } from './shared';
 import { inspectionForDisplay, verifyProjectFile } from './verify';
@@ -30,28 +32,28 @@ export const projectfileModule: BackendModule = {
   lentWriteGate,
   createHandlers: (ctx): Handlers<keyof ProjectFileApi & string> => ({
     'projectfile.build': (p) =>
-      buildProjectFile({ session: ctx.requireSession(), modules: ctx.app.modules, profile: ctx.app.profile(), projectId: p.projectId, filePath: p.filePath, plain: p.plain }),
+      buildProjectFile({ session: ctx.requireSession(), modules: ctx.app.modules, profile: ctx.app.profile(), projectId: p.projectId, filePath: p.filePath, plain: p.plain, secrets: ctx.secrets }),
     'projectfile.inspect': async (p) => {
       const session = ctx.requireSession();
       if (isTeamSpace(session)) throw refusal('UNSUPPORTED', 'team_space', PROJECT_FILE_PHRASES.team_space);
       const path = resolve(p.filePath);
-      const read = await readProjectFile(path);
+      const read = await readProjectFile(path, makeJudge(session, ctx.secrets));
       return inspectionForDisplay((await verifyProjectFile({ session, modules: ctx.app.modules, profile: ctx.app.profile(), path, read, forUpdate: true })).inspection);
     },
     'projectfile.list': async () => {
       const session = ctx.requireSession();
       if (isTeamSpace(session)) throw refusal('UNSUPPORTED', 'team_space', PROJECT_FILE_PHRASES.team_space);
-      return listProjectFiles(session, { profile: ctx.app.profile() });
+      return listProjectFiles(session, { profile: ctx.app.profile(), secrets: ctx.secrets });
     },
-    'projectfile.deposit': (p) => depositProject({ session: ctx.requireSession(), modules: ctx.app.modules, profile: ctx.app.profile(), projectId: p.projectId, plain: p.plain }),
+    'projectfile.deposit': (p) => depositProject({ session: ctx.requireSession(), modules: ctx.app.modules, profile: ctx.app.profile(), projectId: p.projectId, plain: p.plain, secrets: ctx.secrets }),
     'projectfile.relays': () => {
       const session = ctx.requireSession();
       if (isTeamSpace(session)) throw refusal('UNSUPPORTED', 'team_space', PROJECT_FILE_PHRASES.team_space);
       return listRelays(session);
     },
     'projectfile.givePreview': (p) => givePreview({ session: ctx.requireSession(), modules: ctx.app.modules, profile: ctx.app.profile(), projectId: p.projectId }),
-    'projectfile.give': (p) => giveProject({ session: ctx.requireSession(), modules: ctx.app.modules, profile: ctx.app.profile(), projectId: p.projectId, plain: p.plain, to: p.to, until: p.until }),
-    'projectfile.handBack': (p) => handBackProject({ session: ctx.requireSession(), modules: ctx.app.modules, profile: ctx.app.profile(), projectId: p.projectId, plain: p.plain }),
+    'projectfile.give': (p) => giveProject({ session: ctx.requireSession(), modules: ctx.app.modules, profile: ctx.app.profile(), projectId: p.projectId, plain: p.plain, to: p.to, until: p.until, secrets: ctx.secrets }),
+    'projectfile.handBack': (p) => handBackProject({ session: ctx.requireSession(), modules: ctx.app.modules, profile: ctx.app.profile(), projectId: p.projectId, plain: p.plain, secrets: ctx.secrets }),
     'projectfile.reclaim': (p) => reclaimRelay({ session: ctx.requireSession(), projectId: p.projectId, motive: p.motive }),
     'projectfile.confirmLentWrite': (p) => confirmLentWrite(ctx.requireSession(), p),
     'projectfile.endNotices': () => endNotices({ session: ctx.requireSession(), settings: ctx.app.settings, profile: ctx.app.profile() }),
@@ -61,7 +63,7 @@ export const projectfileModule: BackendModule = {
       const session = ctx.requireSession();
       if (isTeamSpace(session)) throw refusal('UNSUPPORTED', 'team_space', PROJECT_FILE_PHRASES.team_space);
       const path = resolve(p.filePath);
-      const read = await readProjectFile(path);
+      const read = await readProjectFile(path, makeJudge(session, ctx.secrets));
       const taken = await takeProject({ session, modules: ctx.app.modules, profile: ctx.app.profile(), path, read, expected: p.expected, motive: p.motive });
       return {
         ...taken,
@@ -76,12 +78,13 @@ export const projectfileModule: BackendModule = {
     'projectfile.signers': () => listForApi(ctx.requireSession()),
     'projectfile.recognize': (p) => recognizeFromFile(ctx.requireSession(), ctx.secrets, resolve(p.filePath), p.name),
     'projectfile.retire': (p) => retireForApi(ctx.requireSession(), ctx.secrets, p.fingerprint),
+    'projectfile.refreshOwn': () => refreshOwnFiles(ctx.requireSession(), ctx.secrets, ctx.app.profile()),
     'projectfile.apply': async (p) => {
       const session = ctx.requireSession();
       if (isTeamSpace(session)) throw refusal('UNSUPPORTED', 'team_space', PROJECT_FILE_PHRASES.team_space);
       const path = resolve(p.filePath);
-      const read = await readProjectFile(path);
-      const applied = await applyProjectFile({ session, modules: ctx.app.modules, profile: ctx.app.profile(), path, read, expectedSha256: p.expected.bodySha256 });
+      const read = await readProjectFile(path, makeJudge(session, ctx.secrets));
+      const applied = await applyProjectFile({ session, modules: ctx.app.modules, profile: ctx.app.profile(), path, read, expectedSha256: p.expected.bodySha256, expectedSigner: p.expected.signerFingerprint });
       // Ce que l'écran affiche : les textes venus du fichier sont nettoyés (ce qui est inscrit dans l'espace reste tel que dans le fichier).
       return {
         ...applied,

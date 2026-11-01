@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { takeProject } from '../../src/backend/modules/projectfile/take';
 import { readProjectFile } from '../../src/backend/modules/projectfile/read';
 import { call, callConfirmed, relayKit, type RelayKit } from './f3-montage';
-import { seedBigProject, seedExtras } from './f1a-montage';
+import { judgeOf, seedBigProject, seedExtras } from './f1a-montage';
 import { inspectAt, marieWorks, pathIn, projected, setDay, sql, takeAt, without } from './f3-retour-montage';
 
 let kit: RelayKit;
@@ -101,7 +101,7 @@ describe('F3 — permutation de deux valeurs uniques et atomicité', () => {
     const names: string[] = [];
     await expect(
       takeProject(
-        { session: kit.paul.app.requireSession(), modules: kit.paul.app.modules, profile: kit.paul.app.profile(), path, read: await readProjectFile(path), expected: { bodySha256: insp.bodySha256, offerId: insp.relay.offer.relayId, motiveRequired: false } },
+        { session: kit.paul.app.requireSession(), modules: kit.paul.app.modules, profile: kit.paul.app.profile(), path, read: await readProjectFile(path, judgeOf(kit.paul)), expected: { bodySha256: insp.bodySha256, offerId: insp.relay.offer.relayId, motiveRequired: false, signerFingerprint: insp.signature.fingerprint } },
         {
           afterTable: (n) => {
             names.push(n);

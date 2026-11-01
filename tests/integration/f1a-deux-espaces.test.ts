@@ -12,7 +12,7 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import { SqliteDb } from '../../src/backend/db/sqlite';
 import { collectProject } from '../../src/backend/modules/projectfile/select';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
-import { poste, seedDemenagement, spaceFingerprint, testEnv, type Seed, type TestEnv } from './f1a-montage';
+import { recognizes, poste, seedDemenagement, spaceFingerprint, testEnv, type Seed, type TestEnv } from './f1a-montage';
 
 const call = (x: BackendApp, m: string, p?: unknown): Promise<any> => (x.call as (m: string, p?: unknown) => Promise<any>).call(x, m, p);
 
@@ -90,7 +90,7 @@ describe('F1A — chaîne Paul → Marie → Léa', () => {
     expect(insp.authors.map((x: any) => x.name)).toEqual(['Paul']);
     expect(insp.files.length).toBe(3);
     expect(insp.files.every((f: any) => f.state === 'missing')).toBe(true);
-    await call(b, 'projectfile.apply', { filePath: f1, expected: { bodySha256: insp.bodySha256 } });
+    await call(b, 'projectfile.apply', { filePath: f1, expected: { bodySha256: insp.bodySha256, signerFingerprint: insp.signature.fingerprint } });
     sameProject(a, b, seed.projectId, b.profile().id);
   });
 
@@ -118,7 +118,7 @@ describe('F1A — chaîne Paul → Marie → Léa', () => {
     const insp = await call(c, 'projectfile.inspect', { filePath: f2 });
     expect(insp.authors.map((x: any) => x.name).sort()).toEqual(['Marie', 'Paul']);
     expect(insp.relation).toBe('absent');
-    await call(c, 'projectfile.apply', { filePath: f2, expected: { bodySha256: insp.bodySha256 } });
+    await call(c, 'projectfile.apply', { filePath: f2, expected: { bodySha256: insp.bodySha256, signerFingerprint: insp.signature.fingerprint } });
     sameProject(b, c, seed.projectId, c.profile().id);
     const ev = await call(c, 'history.list', { projectId: seed.projectId, limit: 1000 });
     expect(new Set(ev.map((e: any) => e.actorName))).toEqual(new Set(['Paul', 'Marie', 'Léa']));
@@ -130,7 +130,7 @@ describe('F1A — chaîne Paul → Marie → Léa', () => {
     const ia = await call(a, 'projectfile.inspect', { filePath: f2 });
     expect(ia.relation).toBe('file-newer');
     const before = spaceFingerprint(a.requireSession().db);
-    await expect(call(a, 'projectfile.apply', { filePath: f2, expected: { bodySha256: ia.bodySha256 } })).rejects.toMatchObject({ code: 'CONFLICT', details: { reason: 'already_present' } });
+    await expect(call(a, 'projectfile.apply', { filePath: f2, expected: { bodySha256: ia.bodySha256, signerFingerprint: ia.signature.fingerprint } })).rejects.toMatchObject({ code: 'CONFLICT', details: { reason: 'already_present' } });
     expect(spaceFingerprint(a.requireSession().db)).toBe(before);
     expect((await call(b, 'projectfile.inspect', { filePath: f1 })).relation).toBe('local-newer');
     expect((await call(a, 'projectfile.inspect', { filePath: f1 })).relation).toBe('identical');
@@ -156,6 +156,7 @@ describe('F1A — chaîne Paul → Marie → Léa', () => {
     expect(existsSync(dir)).toBe(true);
     const r = env.makeApp({ settingsDir: join(env.root, 'reglages-restaure'), defaultWorkspacesDir: join(env.root, 'espaces'), defaultUserName: 'Paul restauré' });
     await call(r, 'workspace.open', { directory: dir });
+    await recognizes(r, f1);
     const insp = await call(r, 'projectfile.inspect', { filePath: f1 });
     expect(insp.relation).toBe('file-newer');
     expect(insp.blockers.map((x: any) => x.reason)).toContain('already_present');

@@ -74,7 +74,7 @@ describe('fichier du projet (F1A) et projet supprimé (A5)', () => {
     expect(goodTable.rows).toHaveLength(2);
     // Receveur : la ligne arrive, sous la carte reçue.
     const insp = await kit.inspectOk(out);
-    await call(b, 'projectfile.apply', { filePath: out, expected: { bodySha256: insp.bodySha256 } });
+    await call(b, 'projectfile.apply', { filePath: out, expected: { bodySha256: insp.bodySha256, signerFingerprint: insp.signature.fingerprint } });
     expect((await archived(b, board.projectId)).sort()).toEqual([board.cardId, board.secondId].sort());
     // Fichier forgé : une ligne dont la carte est celle d'un autre projet du receveur, ou n'est pas un identifiant, ou dont le projet est un autre.
     const withRow = (mutate: (t: ReturnType<typeof table>) => void) => kit!.put(forge(good, (body) => mutate(table(body, 'board_archived_cards'))));

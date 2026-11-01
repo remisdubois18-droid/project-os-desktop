@@ -57,3 +57,21 @@ export const SIGNATURE_PHRASES: Record<SignatureReason, string> = {
 
 /** Limites du nom confirmé d'une personne reconnue. */
 export const SIGNER_LABEL_MAX = 80;
+
+/** Jugement d'un en-tête par ce poste : l'état, l'identité du signataire (64 hexadécimaux, `null` si la signature n'est pas juste) et le nom confirmé ici (`null` si aucune ligne). */
+export interface SignerJudgement {
+  state: SignerState;
+  fingerprint: string | null;
+  label: string | null;
+}
+
+/** Ce que l'écran montre de la signature d'un fichier. `nameConfirmed` : le nom est celui que cette personne a confirmé sur ce poste ; sinon c'est le nom écrit dans le fichier (non vérifié). */
+export interface ProjectFileSignature {
+  state: SignerState;
+  /** Identifiant court de l'ordinateur signataire (à comparer à l'œil), `null` si la signature n'est pas juste. */
+  short: string | null;
+  /** Identité entière du signataire, redonnée à `take` et `apply` (`expected.signerFingerprint`) ; `null` si la signature n'est pas juste. */
+  fingerprint: string | null;
+  name: string;
+  nameConfirmed: boolean;
+}

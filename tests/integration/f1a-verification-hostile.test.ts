@@ -9,14 +9,19 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { readProjectFile } from '../../src/backend/modules/projectfile/read';
+import type { SecretStore } from '../../src/backend/app/secrets';
 import { verifyProjectFile } from '../../src/backend/modules/projectfile/verify';
 import { PROJECT_FILE_LIMITS } from '../../src/core/contracts/project-file';
-import { HOSTILE_CANARY, cell, forge, forgeText, hostileKit, joinFile, poste, setCell, spaceFingerprint, splitFile, table, type Kit, type Seed, type TestEnv } from './f1a-montage';
+import { HOSTILE_CANARY, resignHeader, judgeOf, cell, forge, forgeText, hostileKit, joinFile, poste, setCell, spaceFingerprint, splitFile, table, type Kit, type Seed, type TestEnv } from './f1a-montage';
 
 const CANARY = HOSTILE_CANARY;
 let env: TestEnv;
 let a: BackendApp;
 let b: BackendApp;
+let bSecrets: SecretStore;
+let aSecrets: SecretStore;
+/** En-tête écrit à la main puis resigné par Paul (reconnu de Marie) : le fichier forgé reste signé, seule l'assertion d'origine est jugée. */
+const signedLine = (h: object): Buffer => Buffer.from(JSON.stringify(resignHeader(h as Record<string, any>, aSecrets)));
 let seed: Seed;
 let good: Buffer;
 let goodPath: string;
@@ -30,6 +35,8 @@ const call = (x: BackendApp, m: string, p?: unknown): Promise<any> => (x.call as
 beforeAll(async () => {
   const k = await hostileKit();
   ({ env, a, b, seed, good, goodPath, bOther, refused, put, history, inspectOk } = k);
+  bSecrets = k.bSecrets;
+  aSecrets = k.aSecrets;
 }, 180_000);
 afterAll(() => env?.cleanup());
 
@@ -89,9 +96,9 @@ describe('F1A — famille A : fichiers abîmés', () => {
   it('longueur ou code de contrôle annoncés discordants : le fichier entier est refusé', async () => {
     const { header, bodyText } = splitFile(good);
     const bytes = Buffer.from(bodyText, 'utf8');
-    await refused(put(Buffer.concat([Buffer.from(JSON.stringify({ ...header, body: { ...header.body, bytes: bytes.length + 5 } })), Buffer.from('\n'), bytes])), ['truncated', 'altered']);
-    await refused(put(Buffer.concat([Buffer.from(JSON.stringify({ ...header, body: { ...header.body, bytes: bytes.length - 5 } })), Buffer.from('\n'), bytes])), 'altered');
-    await refused(put(Buffer.concat([Buffer.from(JSON.stringify({ ...header, body: { ...header.body, sha256: 'a'.repeat(64) } })), Buffer.from('\n'), bytes])), 'altered');
+    await refused(put(Buffer.concat([signedLine({ ...header, body: { ...header.body, bytes: bytes.length + 5 } }), Buffer.from('\n'), bytes])), ['truncated', 'altered']);
+    await refused(put(Buffer.concat([signedLine({ ...header, body: { ...header.body, bytes: bytes.length - 5 } }), Buffer.from('\n'), bytes])), 'altered');
+    await refused(put(Buffer.concat([signedLine({ ...header, body: { ...header.body, sha256: 'a'.repeat(64) } }), Buffer.from('\n'), bytes])), 'altered');
   });
   it('en-tête qui ment sur le corps (comptage, tête, projet) : refusé', async () => {
     const { header, bodyText } = splitFile(good);
@@ -121,11 +128,11 @@ describe('F1A — source du fichier', () => {
     await refused(link, 'unreadable_source');
   });
   it('fichier plus grand que la borne : refusé avant lecture (borne injectée)', async () => {
-    await expect(readProjectFile(goodPath, { fileBytes: 1000 })).rejects.toMatchObject({ details: { reason: 'too_big' } });
+    await expect(readProjectFile(goodPath, judgeOf({ app: b, secrets: bSecrets }), { fileBytes: 1000 })).rejects.toMatchObject({ details: { reason: 'too_big' } });
   });
   it('fichier qui change pendant la lecture', async () => {
     const path = put(Buffer.from(good), 'bouge.posprojet');
-    await expect(readProjectFile(path, PROJECT_FILE_LIMITS, { afterBlock: () => writeFileSync(path, Buffer.concat([good, Buffer.from(' ')])) })).rejects.toMatchObject({ details: { reason: 'unreadable_source' } });
+    await expect(readProjectFile(path, judgeOf({ app: b, secrets: bSecrets }), PROJECT_FILE_LIMITS, { afterBlock: () => writeFileSync(path, Buffer.concat([good, Buffer.from(' ')])) })).rejects.toMatchObject({ details: { reason: 'unreadable_source' } });
   });
 });
 
@@ -177,7 +184,7 @@ describe('F1A — famille B : bien formés mais forgés', () => {
   it('en-tête qui annonce la taille maximale alors que le fichier est bien plus court : incomplet', async () => {
     const { header, bodyText } = splitFile(good);
     const bytes = Buffer.from(bodyText, 'utf8');
-    await refused(put(Buffer.concat([Buffer.from(JSON.stringify({ ...header, body: { bytes: PROJECT_FILE_LIMITS.fileBytes, sha256: header.body.sha256 } })), Buffer.from('\n'), bytes])), 'truncated');
+    await refused(put(Buffer.concat([signedLine({ ...header, body: { bytes: PROJECT_FILE_LIMITS.fileBytes, sha256: header.body.sha256 } }), Buffer.from('\n'), bytes])), 'truncated');
   });
 });
 
@@ -200,6 +207,7 @@ describe('F1A — obstacles : valide mais non applicable ici', () => {
   });
   it('documents sans Dossier des documents réglé sur ce poste : documents_folder_required', async () => {
     const lea = (await poste(env, 'Léa')).app;
+    await call(lea, 'projectfile.recognize', { filePath: goodPath, name: 'Paul' });
     const r = await call(lea, 'projectfile.inspect', { filePath: goodPath });
     expect(r.documentsFolderSet).toBe(false);
     expect(r.blockers.map((x: any) => x.reason)).toContain('documents_folder_required');
@@ -249,7 +257,7 @@ describe('F1A — la base de contrôle est libérée et le fichier lu n’est ja
   it('verifyProjectFile ne touche pas l’espace (empreinte avant et après)', async () => {
     const s = b.requireSession();
     const before = spaceFingerprint(s.db);
-    const read = await readProjectFile(goodPath);
+    const read = await readProjectFile(goodPath, judgeOf({ app: b, secrets: bSecrets }));
     await verifyProjectFile({ session: s, modules: b.modules, profile: b.profile(), path: goodPath, read });
     expect(spaceFingerprint(s.db)).toBe(before);
   });
