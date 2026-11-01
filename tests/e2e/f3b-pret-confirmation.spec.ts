@@ -15,7 +15,7 @@ import { expect, test, type ElectronApplication, type Page } from '@playwright/t
 import { mkdirSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
-import { launch, sandbox, type Sandbox } from './app';
+import { ensureTestVault, launch, sandbox, type Sandbox } from './app';
 import { tabUntilFocused } from './helpers/keyboard';
 
 test.describe.configure({ mode: 'serial' });
@@ -104,6 +104,7 @@ test('Paul donne son projet : lire est libre, la première modification demande 
   try {
     const p = paul.page;
     await createSpace(p, paulBox, 'Espace de Paul', 'Paul');
+    await ensureTestVault(p); // le sceau de ce poste vit dans le coffre (F1B)
     const project = await invoke(p, 'projects.create', { name: 'Déménagement', code: 'DEM', methodKey: 'builtin.simple' });
     const other = await invoke(p, 'projects.create', { name: 'Autre chantier', code: 'AUT', methodKey: 'builtin.simple' });
     await invoke(p, 'items.create', { projectId: project.id, typeKey: 'action', title: 'Réserver le camion' });
@@ -185,12 +186,14 @@ test('Paul donne son projet : lire est libre, la première modification demande 
     /* ------------------------------------------------------------------ Marie rend : le retour est refusé comme annoncé */
     const m = marie.page;
     await createSpace(m, marieBox, 'Espace de Marie', 'Marie');
+    await ensureTestVault(m);
     await chooseSharedFolder(marie.app, m);
     // Marie reprend le don de « Déménagement » (le fichier dont l'aperçu porte ce nom), modifie, rend.
     const candidates = readdirSync(reserved).filter((f) => f.endsWith('.posprojet'));
     let giftPath = '';
     let insp: any = null;
     for (const f of candidates) {
+      await invoke(m, 'projectfile.recognize', { filePath: join(reserved, f), name: 'Paul' }); // Marie reconnaît Paul (vrai geste)
       const i = await invoke(m, 'projectfile.inspect', { filePath: join(reserved, f) });
       if (i.project.name === 'Déménagement') {
         giftPath = join(reserved, f);
@@ -198,13 +201,14 @@ test('Paul donne son projet : lire est libre, la première modification demande 
       }
     }
     expect(giftPath, 'le fichier du don de « Déménagement » doit être trouvé').not.toBe('');
-    await invoke(m, 'projectfile.take', { filePath: giftPath, expected: { bodySha256: insp.bodySha256, offerId: insp.relay.offer?.relayId ?? null, motiveRequired: insp.relay.motiveRequired } });
+    await invoke(m, 'projectfile.take', { filePath: giftPath, expected: { bodySha256: insp.bodySha256, offerId: insp.relay.offer?.relayId ?? null, motiveRequired: insp.relay.motiveRequired, signerFingerprint: insp.signature.fingerprint } });
     await invoke(m, 'projectfile.handBack', { projectId: (await invoke(m, 'projects.list', {}))[0].id, plain: true });
     const back = readdirSync(reserved).filter((f) => f.includes('retour'));
     expect(back).toHaveLength(1);
     const backPath = join(reserved, back[0]!);
+    await invoke(p, 'projectfile.recognize', { filePath: backPath, name: 'Marie' });
     const bi = await invoke(p, 'projectfile.inspect', { filePath: backPath });
-    const refused = await invokeError(p, 'projectfile.take', { filePath: backPath, expected: { bodySha256: bi.bodySha256, offerId: bi.relay.offer?.relayId ?? null, motiveRequired: bi.relay.motiveRequired } });
+    const refused = await invokeError(p, 'projectfile.take', { filePath: backPath, expected: { bodySha256: bi.bodySha256, offerId: bi.relay.offer?.relayId ?? null, motiveRequired: bi.relay.motiveRequired, signerFingerprint: bi.signature.fingerprint } });
     expect(refused?.reason).toBe('changed_here');
   } finally {
     await paul.app.close();

@@ -17,3 +17,9 @@
 .relay-end-notice p { margin: 0; flex: 1 1 18em; }
 .relay-end-actions { display: flex; gap: 8px; }
 .relay-end-more { margin: 0; }
+
+/* Signature des fichiers du projet (F1B) : le repère d'un ordinateur se lit à l'œil, par groupes de quatre ; aucune mise en page existante n'est déplacée. */
+.sharing-short { font-variant-numeric: tabular-nums; letter-spacing: 0.04em; white-space: nowrap; }
+.sharing-signature p { margin: 0 0 6px; }
+.sharing-signature-word { font-size: 0.95em; }
+.sharing-signers [tabindex='-1']:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }

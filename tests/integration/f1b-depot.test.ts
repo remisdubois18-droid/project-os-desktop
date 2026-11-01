@@ -7,7 +7,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { call, headerOf, ownFingerprint, plant, rewriteHeader, signKit, split, type SignKit } from './f1b-montage';
+import { call, failure, headerOf, ownFingerprint, plant, rewriteHeader, signKit, split, type SignKit } from './f1b-montage';
 
 let kit: SignKit;
 afterEach(() => kit?.env.cleanup());
@@ -54,18 +54,17 @@ describe('F1B — doublon au dépôt', () => {
     expect(ownFingerprint(kit.paul)).toMatch(/^[0-9a-f]{64}$/);
   });
 
-  it('un fichier abîmé de même nom : jamais écrasé ni dit « déjà enregistré » (comportement de F2 conservé)', async () => {
+  it('un fichier de ce poste abîmé, de même nom : refus clair comme en F2, jamais écrasé ni doublé', async () => {
     kit = await signKit();
     const first = await call(kit.paul.app, 'projectfile.deposit', { projectId: kit.seed.projectId, plain: true });
     const path = join(kit.reserved, first.fileName);
-    const bytes = readFileSync(path);
-    const damaged = Buffer.from(bytes);
+    const damaged = Buffer.from(readFileSync(path));
     damaged[damaged.length - 10] = damaged[damaged.length - 10] === 0x41 ? 0x42 : 0x41;
     plant(kit, first.fileName, damaged);
-    const second = await call(kit.paul.app, 'projectfile.deposit', { projectId: kit.seed.projectId, plain: true });
-    expect(second.unchanged).toBe(false);
+    const e = await failure(call(kit.paul.app, 'projectfile.deposit', { projectId: kit.seed.projectId, plain: true }));
+    expect(e.code).toBe('CONFLICT');
     expect(readFileSync(path).equals(damaged)).toBe(true);
-    expect(readdirSync(kit.reserved)).toHaveLength(2);
-    expect(split(readFileSync(join(kit.reserved, second.fileName))).header.formatVersion).toBe(2);
+    expect(readdirSync(kit.reserved)).toHaveLength(1);
+    expect(split(readFileSync(path)).header.formatVersion).toBe(2);
   });
 });

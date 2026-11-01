@@ -287,6 +287,8 @@ const INTEGRATED: Record<string, string> = {
   'cardfiles.0001_init': 'd07725fbbedc2a1982f95ad9435a1bd2f836a74e54a04dbb263c86df6595e3ad',
   // F3 (2026-10-30) : relais d'un projet, une table propre au poste créée vide (DDL seul) ; figée dès l'intégration (règle 11).
   'projectfile.0001_project_relays': 'f4a485fa19cdeb4d3ccd4de6fe533afcfd68e150824cfca687817998e886ea8d',
+  // F1B (2026-11-01) : personnes reconnues par ce poste, une table propre au poste créée vide (DDL seul) ; figée dès l'intégration (règle 11).
+  'projectfile.0002_project_signers': '779c4b185c6fcd15696bef2dd1d975bc7daab5f04b2b30f6cc5a467412e4d781',
 };
 
 /**
