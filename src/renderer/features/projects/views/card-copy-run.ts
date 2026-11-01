@@ -13,7 +13,10 @@ import type { Checklist } from '../../../../core/contracts/api/checklists';
 import type { LabelState } from '../../../../core/contracts/api/labels';
 import type { Item } from '../../../../core/contracts/entities';
 import type { ObjectTypeDef } from '../../../../core/contracts/method';
-import { copyRecipe } from '../../../../core/domain/card-copy';
+import { compareFreeColumns } from '../../../../core/domain/board';
+import { intakeColumnId } from '../../../../core/domain/board-archive';
+import { copyRecipe, planCopyRanks } from '../../../../core/domain/card-copy';
+import { compareItemsByRank } from '../../../../core/domain/rank';
 
 /** Appel d'une méthode de l'API (le `call` du renderer, ou celui d'un poste d'essai). */
 export type CopyCall = (method: string, params: unknown) => Promise<unknown>;
@@ -24,7 +27,10 @@ export interface CopyRights {
   readChecklist: boolean;
   attachLabels: boolean;
   addEntries: boolean;
+  /** `board.placeCard` (colonne d'arrivée ordinaire). */
   placeCard: boolean;
+  /** `items.reorder` (colonne qui reçoit les cartes nouvelles : seul le rang change). */
+  reorder: boolean;
 }
 
 /** Où ranger la copie. `null` : aucun tableau (fiche ouverte hors d'un tableau, ou tableau non lu) : la copie n'est pas rangée. */
@@ -111,7 +117,7 @@ export async function runCardCopy(
     return result;
   }
   result.item = copy;
-  if (placement && placement.rank !== null && (placement.columnId === null || rights.placeCard)) {
+  if (placement && placement.rank !== null && (placement.columnId === null ? rights.reorder : rights.placeCard)) {
     try {
       if (placement.columnId === null) await call('items.reorder', { id: copy.id, rank: placement.rank });
       else await call('board.placeCard', { itemId: copy.id, viewKey: placement.viewKey, columnId: placement.columnId, rank: placement.rank });
@@ -148,4 +154,70 @@ export async function runCardCopy(
     result.failures.push({ stage: 'entries', message: 'Vous ne pouvez pas ajouter de case à la liste.', code: 'FORBIDDEN', reason: null });
   }
   return result;
+}
+
+/* ------------------------------------------------------------------------------------------------ Où ranger les copies */
+
+export interface PlacementInput {
+  viewKey: string;
+  /** Colonnes du tableau (`board.get`). */
+  columns: readonly { id: string; label: string; rank: string }[];
+  placements: readonly { itemId: string; columnId: string }[];
+  limits: readonly { columnKey: string; limit: number }[];
+  archivedColumnIds: ReadonlySet<string>;
+  archivedCardIds: ReadonlySet<string>;
+  /** Colonne choisie pour recevoir les cartes nouvelles (`null` : la première colonne visible). */
+  intakeId: string | null;
+  /** Cartes des types du tableau. */
+  items: readonly Item[];
+  /** Cartes cochées « Terminé » : elles ne comptent pas dans la limite. */
+  doneIds: ReadonlySet<string>;
+}
+
+export interface PlacementPlan {
+  /** Pour chaque carte d'origine : où ranger sa copie (`null` : pas de tableau lisible, la copie n'est pas rangée). */
+  byOriginal: Map<string, CopyPlacement | null>;
+  /** Colonnes qui dépasseraient leur limite avec les copies : une seule confirmation les dit toutes. */
+  overLimit: { columnId: string; label: string; count: number; limit: number }[];
+}
+
+/**
+ * Où ranger les copies de `originals` : chacune juste sous son original, dans la colonne **entière** (cartes masquées par un filtre
+ * comprises, cartes archivées exclues). Une carte sans rangement valable est dans la colonne des cartes nouvelles, où seul son rang
+ * change. Aucune écriture.
+ */
+export function planCopyPlacements(input: PlacementInput, originals: readonly string[]): PlacementPlan {
+  const visible = input.columns.filter((c) => !input.archivedColumnIds.has(c.id)).sort(compareFreeColumns);
+  const byOriginal = new Map<string, CopyPlacement | null>();
+  const overLimit: PlacementPlan['overLimit'] = [];
+  if (visible.length === 0) {
+    for (const id of originals) byOriginal.set(id, null);
+    return { byOriginal, overLimit };
+  }
+  const intake = intakeColumnId(visible, new Set(), input.intakeId);
+  const placedIn = new Map(input.placements.map((p) => [p.itemId, p.columnId]));
+  const columnOf = (itemId: string): string => {
+    const c = placedIn.get(itemId);
+    return c !== undefined && visible.some((v) => v.id === c) ? c : (intake ?? visible[0]!.id);
+  };
+  const cards = input.items.filter((i) => !input.archivedCardIds.has(i.id));
+  const groups = new Map<string, string[]>();
+  for (const id of originals) {
+    const item = input.items.find((i) => i.id === id);
+    if (!item) {
+      byOriginal.set(id, null);
+      continue;
+    }
+    const col = columnOf(id);
+    groups.set(col, [...(groups.get(col) ?? []), id]);
+  }
+  for (const [col, ids] of groups) {
+    const column = cards.filter((i) => columnOf(i.id) === col).sort(compareItemsByRank);
+    const ranks = planCopyRanks(column.map((c) => ({ id: c.id, rank: c.rank })), ids);
+    for (const id of ids) byOriginal.set(id, { viewKey: input.viewKey, columnId: col === intake ? null : col, rank: ranks.get(id) ?? null });
+    const limit = input.limits.find((l) => l.columnKey === col)?.limit;
+    const counted = column.filter((c) => !input.doneIds.has(c.id)).length;
+    if (limit !== undefined && counted + ids.length > limit) overLimit.push({ columnId: col, label: visible.find((v) => v.id === col)!.label, count: counted + ids.length, limit });
+  }
+  return { byOriginal, overLimit };
 }

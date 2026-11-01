@@ -26,6 +26,7 @@ import { CardComments } from './CardComments';
 import { CardFiles } from './CardFiles';
 import { ItemDoneSection } from './views/KanbanDoneBox';
 import { ItemArchiveSection, focusBoardFallback } from './views/KanbanArchivePanel';
+import { CardReuse } from './CardReuse';
 import { DeletedItemBanner, useRestoreItem } from '../../components/restore-item';
 
 export type EditorTarget = { mode: 'create'; typeKey: string; preset?: { title?: string; fields?: Record<string, unknown> } } | { mode: 'edit'; itemId: string };
@@ -472,6 +473,7 @@ export function ItemEditor({
             )}
             {type.traits.includes('meeting') && <HeldParticipants meetingId={item.id} projectId={projectId} />}
             {type.traits.includes('action') && <ChecklistBlock itemId={item.id} projectId={projectId} deleted={!!item.deletedAt} />}
+            <CardReuse item={item} def={method.definition} projectId={projectId} items={items} dirty={dirty} onOpenItem={onOpenItem} />
             <CardComments itemId={item.id} projectId={projectId} deleted={!!item.deletedAt} />
             {!type.traits.includes('meeting') && !type.traits.includes('document') && <CardFiles itemId={item.id} projectId={projectId} deleted={!!item.deletedAt} />}
             <section>
