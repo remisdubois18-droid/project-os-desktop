@@ -121,6 +121,8 @@
 
 2026-11-01 — **Annonce d'ORCH (P-6) : passages accordés à F1B-SIGNATURE-FICHIER** (D-63, suite de F1A, F2 et F3 ; D-87 (4), D-88 et D-94 du propriétaire : les fichiers du projet sont signés) pour `docs/guide/16-partage-de-projet.md` (sections nouvelles et « Limites connues ») et `docs/formats/POSPROJET.md` (version 2), « uniquement » ce que `docs/chantiers/F1B-SIGNATURE-FICHIER.md` écrit dans « Fichiers attribués » (ajouts en fin de liste) ; aucune session ne tourne pour S.
 
+2026-11-01 — **Annonce d'ORCH (P-6) : passages accordés à TL3C-EXPORT-VUES** (D-63, suite de TL3B ; D-94 (4) du propriétaire : le choix à l'export vaut dans les quatre vues) pour `docs/guide/04-projets-vues.md` (phrases d'export seulement) et deux images du guide, « uniquement » ce que `docs/chantiers/TL3C-EXPORT-VUES.md` écrit dans « Fichiers attribués » ; aucune session ne tourne pour S.
+
 ## Compte rendu (première version, 2026-09-30)
 
 - **UC couverts** (documentation seulement, aucun code) : UC-01 à UC-42, chacun avec l'état de `STATUS.md` au commit
