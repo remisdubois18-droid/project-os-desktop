@@ -66,18 +66,38 @@ describe('F3B partie B — fichiers forgés du dossier', () => {
     await lend(kit);
     const { gift } = names(kit);
     const hostile = `Léa‮\u0000\n${'y'.repeat(400)}`;
+    // Fichier signé par le sceau de Léa, que Paul a reconnue (un en-tête resigné ; le nom dans l'en-tête est hostile).
     forgeFile(kit, gift, '20261030-Reprise-de-Lea.posprojet', (h) => {
       h.createdBy = { id: 'lea', name: hostile };
       h.relay.takeover = true;
       h.history.events += 5;
       h.relay.relayId = OTHER;
-    });
+    }, kit.lea!.secrets);
     const out = await notices(kit.paul);
     expect(out).toHaveLength(1);
     expect(out[0]!.kind).toBe('taken_over');
     expect(out[0]!.text).not.toMatch(/[‮\u0000\n]/);
     expect(out[0]!.text.length).toBeLessThan(400);
     expect(out[0]!.text).not.toMatch(/motif/i);
+  });
+
+  it('F1B (D-88) : le même en-tête réécrit mais NON resigné, ou signé par un inconnu, ne fabrique aucun message', async () => {
+    kit = await relayKit({ lea: true });
+    await lend(kit);
+    const { gift } = names(kit);
+    const forge = (h: any) => {
+      h.createdBy = { id: 'lea', name: 'Léa' };
+      h.relay.takeover = true;
+      h.history.events += 5;
+      h.relay.relayId = OTHER;
+    };
+    forgeFile(kit, gift, '20261030-Reprise-non-signee.posprojet', forge); // l'ancienne signature ne correspond plus
+    const before = tree(kit.shared);
+    expect(await notices(kit.paul)).toEqual([]);
+    expect(tree(kit.shared)).toEqual(before);
+    // Signé par Léa que Paul a reconnue : le même fichier, lui, dit « repris ».
+    forgeFile(kit, gift, '20261030-Reprise-signee.posprojet', forge, kit.lea!.secrets);
+    expect((await notices(kit.paul)).map((n) => n.kind)).toEqual(['taken_over']);
   });
 
   it('un dépôt de moi-même sous mon ancien nom ou mon identifiant ne dit rien', async () => {
