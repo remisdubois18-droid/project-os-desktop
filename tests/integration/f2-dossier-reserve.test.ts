@@ -59,7 +59,7 @@ describe('F2 — dossier réservé : un second poste choisit le dossier déjà r
     const insp = await call(marie.app, 'projectfile.inspect', { filePath: path });
     expect(insp.canApply).toBe(true);
     expect(insp.documentsFolderSet).toBe(true);
-    const applied = await call(marie.app, 'projectfile.apply', { filePath: path, expected: { bodySha256: insp.bodySha256 } });
+    const applied = await call(marie.app, 'projectfile.apply', { filePath: path, expected: { bodySha256: insp.bodySha256, signerFingerprint: insp.signature.fingerprint } });
     expect(applied.projectId).toBe(seed.projectId);
   });
 

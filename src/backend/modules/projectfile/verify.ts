@@ -29,6 +29,7 @@ import { readSchema, type Schema } from './schema-info';
 import { relayInspection } from './relay';
 import { planUpdate, type UpdatePlan } from './update';
 import { probe } from './service';
+import { signatureView } from './judge';
 import { join } from 'node:path';
 
 export interface VerifyInput {
@@ -436,6 +437,7 @@ async function verifyUnguarded(input: VerifyInput): Promise<Verified> {
   const p = header.project;
   const inspection: ProjectFileInspection = {
     path: input.path,
+    signature: signatureView(read.signer, header),
     size: read.size,
     bodySha256: read.bodySha256,
     createdAt: header.createdAt,

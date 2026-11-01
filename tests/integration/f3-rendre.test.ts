@@ -17,7 +17,7 @@ const pathOf = (r: { fileName: string }) => join(kit.reserved, r.fileName);
 const give = (to: string | null = 'Marie', until: string | null = '2026-11-14') => call(kit.paul.app, 'projectfile.give', { projectId: kit.seed.projectId, plain: true, to, until });
 async function take(path: string, motive?: string, s = kit.marie) {
   const insp = await call(s.app, 'projectfile.inspect', { filePath: path });
-  return call(s.app, 'projectfile.take', { filePath: path, expected: { bodySha256: insp.bodySha256, offerId: insp.relay.offer?.relayId ?? null, motiveRequired: insp.relay.motiveRequired }, ...(motive === undefined ? {} : { motive }) });
+  return call(s.app, 'projectfile.take', { filePath: path, expected: { bodySha256: insp.bodySha256, offerId: insp.relay.offer?.relayId ?? null, motiveRequired: insp.relay.motiveRequired, signerFingerprint: insp.signature.fingerprint }, ...(motive === undefined ? {} : { motive }) });
 }
 const handBack = (s = kit.marie, projectId = kit.seed.projectId) => call(s.app, 'projectfile.handBack', { projectId, plain: true });
 const lines = (s: typeof kit.paul) => s.app.requireSession().db.all<any>('SELECT * FROM project_relays ORDER BY rowid');
@@ -88,7 +88,7 @@ describe('F3 — Rendre', () => {
     const before = JSON.stringify(lines(kit.marie));
     const filesBefore = kit.files();
     await expect(
-      handBackProject({ session: s, modules: kit.marie.app.modules, profile: kit.marie.app.profile(), projectId: kit.seed.projectId, plain: true }, { beforePublish: () => { throw new Error('disque plein'); } }),
+      handBackProject({ session: s, modules: kit.marie.app.modules, profile: kit.marie.app.profile(), projectId: kit.seed.projectId, plain: true, secrets: kit.marie.secrets }, { beforePublish: () => { throw new Error('disque plein'); } }),
     ).rejects.toBeTruthy();
     expect(JSON.stringify(lines(kit.marie))).toBe(before);
     expect(kit.files()).toEqual(filesBefore);

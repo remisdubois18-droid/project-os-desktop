@@ -12,7 +12,7 @@ import { listProjectFiles } from '../../src/backend/modules/projectfile/list';
 import { readProjectFile } from '../../src/backend/modules/projectfile/read';
 import { LIST_MAX_ENTRIES, LIST_MAX_FILES, PROJECT_FILES_DIR, PROJECT_FILE_PHRASES } from '../../src/core/contracts/project-file';
 import { displayText } from '../../src/core/domain/project-file';
-import { forge, joinFile, METHOD_KEY, poste, spaceFingerprint, splitFile, table, testEnv, type TestEnv } from './f1a-montage';
+import { judgeOf, setForgeSigner, forge, joinFile, METHOD_KEY, poste, spaceFingerprint, splitFile, table, testEnv, type TestEnv } from './f1a-montage';
 
 const call = (x: BackendApp, m: string, p?: unknown): Promise<any> => (x.call as (m: string, p?: unknown) => Promise<any>).call(x, m, p);
 const isRoot = typeof process.getuid === 'function' && process.getuid() === 0;
@@ -28,8 +28,8 @@ const hasMkfifo = (() => {
 let env: TestEnv;
 let shared: string;
 let reserved: string;
-let paul: { app: BackendApp; directory: string };
-let marie: { app: BackendApp; directory: string };
+let paul: Awaited<ReturnType<typeof poste>>;
+let marie: Awaited<ReturnType<typeof poste>>;
 let good: Buffer;
 let projectId: string;
 
@@ -57,6 +57,8 @@ beforeEach(async () => {
   await call(paul.app, 'projectfile.build', { projectId, filePath: join(out, 'bon.posprojet'), plain: true });
   good = readFileSync(join(out, 'bon.posprojet'));
   marie = await poste(env, 'Marie');
+  setForgeSigner(paul.secrets); // les fichiers forgés sont resignés par Paul, que Marie reconnaît (vrai geste)
+  await call(marie.app, 'projectfile.recognize', { filePath: join(out, 'bon.posprojet'), name: 'Paul' });
   shared = join(env.root, 'partage');
   reserved = join(shared, PROJECT_FILES_DIR);
   mkdirSync(reserved, { recursive: true });
@@ -125,7 +127,7 @@ describe('F2 — la liste : un fichier valide', () => {
   it('alreadyHere : vrai après la création du projet ici', async () => {
     const path = put('a.posprojet', good);
     const insp = await call(marie.app, 'projectfile.inspect', { filePath: path });
-    await call(marie.app, 'projectfile.apply', { filePath: path, expected: { bodySha256: insp.bodySha256 } });
+    await call(marie.app, 'projectfile.apply', { filePath: path, expected: { bodySha256: insp.bodySha256, signerFingerprint: insp.signature.fingerprint } });
     expect((await list()).entries[0]).toMatchObject({ status: 'ok', alreadyHere: true });
   });
   it('le plus récent d’abord', async () => {
@@ -158,7 +160,7 @@ describe('F2 — la liste : fichiers hostiles, sans empêcher de lister les autr
       ['json-invalide.posprojet', '{"format": ', 'not-project-file'],
       ['bom.posprojet', Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), good]), 'not-project-file'],
       ['autre-format.posprojet', `${JSON.stringify({ ...header, format: 'autre/chose' })}\n{}`, 'not-project-file'],
-      ['plus-recent.posprojet', `${JSON.stringify({ format: header.format, formatVersion: 2 })}\n{}`, 'too-new'],
+      ['plus-recent.posprojet', `${JSON.stringify({ format: header.format, formatVersion: 3 })}\n{}`, 'too-new'],
       ['un-octet-de-moins.posprojet', good.subarray(0, good.length - 1), 'incomplete'],
       ['un-octet-de-plus.posprojet', Buffer.concat([good, Buffer.from('x')]), 'incomplete'],
       ['tronque.posprojet', good.subarray(0, Math.floor(good.length / 2)), 'incomplete'],
@@ -350,7 +352,7 @@ describe('F2 — lecture d’un chemin forgé vers un tube nommé (constat 8 : n
   it.skipIf(!hasMkfifo)('readProjectFile sur un tube nommé : refus « unreadable_source » en moins de 3 s', async () => {
     const fifo = join(env.root, 'tube-lecture.posprojet');
     execFileSync('mkfifo', [fifo]);
-    const r = await guard(readProjectFile(fifo), unblock(fifo));
+    const r = await guard(readProjectFile(fifo, judgeOf(marie)), unblock(fifo));
     expect(r.done, 'l’ouverture d’un tube nommé a bloqué').toBe(true);
     expect((r as any).error?.details?.reason).toBe('unreadable_source');
   });

@@ -10,6 +10,7 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import { readProjectFile } from '../../src/backend/modules/projectfile/read';
 import { depositProject, type DepositInternals } from '../../src/backend/modules/projectfile/shared';
 import { PROJECT_FILES_DIR, PROJECT_FILE_PHRASES } from '../../src/core/contracts/project-file';
+import { judgeOf } from './f1a-montage';
 import { call, depositKit, spaceFingerprint, tree, type DepositKit } from './f2-montage';
 
 const isRoot = typeof process.getuid === 'function' && process.getuid() === 0;
@@ -18,7 +19,7 @@ let kit: DepositKit;
 afterEach(() => kit?.env.cleanup());
 
 const direct = (app: BackendApp, projectId: string, internals: DepositInternals = {}) =>
-  depositProject({ session: app.requireSession(), modules: app.modules, profile: app.profile(), projectId, plain: true }, internals);
+  depositProject({ session: app.requireSession(), modules: app.modules, profile: app.profile(), projectId, plain: true, secrets: app === kit.marie.app ? kit.marie.secrets : kit.paul.secrets }, internals);
 const events = (app: BackendApp, kind = 'project_file_out'): any[] => app.requireSession().db.all('SELECT * FROM events WHERE entity_kind = ? ORDER BY seq', kind);
 
 /** Rien n'est écrit : l'espace et le dossier partagé sont tels qu'avant, et aucun temporaire ne reste. */
@@ -48,7 +49,7 @@ describe('F2 — dépôt d’un projet complet', () => {
     expect(kit.files()).toEqual([r.fileName]); // aucun temporaire, aucun autre fichier
     const path = join(kit.reserved, r.fileName);
     expect(statSync(path).size).toBe(r.size);
-    const read = await readProjectFile(path);
+    const read = await readProjectFile(path, judgeOf(kit.paul));
     expect(read.bodySha256).toBe(r.bodySha256);
     expect(read.header.body.sha256).toBe(r.bodySha256);
     expect(r.counts.items).toBeGreaterThan(0);
@@ -143,7 +144,7 @@ describe('F2 — jamais d’écrasement, doublons, dépôts simultanés', () => 
     expect(ok.length).toBeGreaterThanOrEqual(1);
     expect(ok.filter((r) => !r.value.unchanged)).toHaveLength(1);
     for (const r of results) if (r.status === 'rejected') expect(String((r.reason as Error).message)).toMatch(/déjà en cours ou a été interrompu/);
-    await readProjectFile(join(kit.reserved, kit.files()[0]!)); // relu entier : valide
+    await readProjectFile(join(kit.reserved, kit.files()[0]!), judgeOf(kit.paul)); // relu entier : valide
   });
 
   it('un temporaire de même nom resté d’un autre dépôt : refus clair, rien n’est écrasé, le temporaire n’est pas retiré', async () => {
@@ -177,7 +178,7 @@ describe('F2 — jamais d’écrasement, doublons, dépôts simultanés', () => 
     expect(second.unchanged).toBe(false);
     expect(kit.files()).toEqual(['abime.posprojet', first.fileName].sort());
     expect(readFileSync(join(kit.reserved, 'abime.posprojet')).equals(damaged)).toBe(true);
-    expect((await readProjectFile(original)).bodySha256).toBe(first.bodySha256); // le nouveau fichier est valide, de même corps
+    expect((await readProjectFile(original, judgeOf(kit.paul))).bodySha256).toBe(first.bodySha256); // le nouveau fichier est valide, de même corps
   });
 
   it('le fichier de même nom est abîmé : refus clair, jamais remplacé ni supprimé', async () => {

@@ -10,7 +10,7 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import { buildProjectFile } from '../../src/backend/modules/projectfile/service';
 import { readProjectFile } from '../../src/backend/modules/projectfile/read';
 import { PROJECT_FILE_LIMITS } from '../../src/core/contracts/project-file';
-import { HOSTILE_CANARY, forge, hostileKit, joinFile, poste, seedBigProject, splitFile, table, testEnv, type Kit, type TestEnv } from './f1a-montage';
+import { HOSTILE_CANARY, judgeOf, forge, hostileKit, joinFile, poste, seedBigProject, splitFile, table, testEnv, type Kit, type TestEnv } from './f1a-montage';
 
 const call = (x: BackendApp, m: string, p?: unknown): Promise<any> => (x.call as (m: string, p?: unknown) => Promise<any>).call(x, m, p);
 let kit: Kit;
@@ -31,7 +31,7 @@ describe('F1A — fichiers forgés au-dessus des bornes', () => {
     const t0 = Date.now();
     await kit.refused(path, 'too_big');
     expect(Date.now() - t0).toBeLessThan(2000);
-    await expect(readProjectFile(path)).rejects.toMatchObject({ details: { reason: 'too_big' } });
+    await expect(readProjectFile(path, judgeOf({ app: kit.b, secrets: kit.bSecrets }))).rejects.toMatchObject({ details: { reason: 'too_big' } });
   });
   it('en-tête de plus de 64 Kio, trop de tables, trop de migrations annoncées : refusés dès l’en-tête', async () => {
     const { header, bodyText } = splitFile(kit.good);
@@ -72,14 +72,14 @@ describe('F1A — fabrication refusée à la borne (bornes injectées)', () => {
   ])('%s : phrase qui dit la borne, aucun fichier', async (_n, limits) => {
     const path = join(env.root, 'sortie-borne.posprojet');
     const e = await buildProjectFile(
-      { session: kit.a.requireSession(), modules: kit.a.modules, profile: kit.a.profile(), projectId: kit.seed.projectId, filePath: path, plain: true },
+      { session: kit.a.requireSession(), modules: kit.a.modules, profile: kit.a.profile(), projectId: kit.seed.projectId, filePath: path, plain: true, secrets: kit.aSecrets },
       { limits },
     ).then(() => null, (x) => x);
     expect(e).not.toBeNull();
     expect(e.details.reason).toBe('too_big');
     expect(e.message).toMatch(/Ce projet est trop volumineux pour un fichier du projet : [\d\s  ,.]+\S* [^,]*, [\d\s  ]+ au plus\./);
     expect(e.message).not.toContain(HOSTILE_CANARY);
-    await expect(readProjectFile(path)).rejects.toMatchObject({ details: { reason: 'unreadable_source' } });
+    await expect(readProjectFile(path, judgeOf({ app: kit.a, secrets: kit.aSecrets }))).rejects.toMatchObject({ details: { reason: 'unreadable_source' } });
   });
 });
 
@@ -100,7 +100,7 @@ describe('F1A — mesure du gros projet rejouée jusqu’à l’application', ()
     const tInspect = Date.now() - t1;
     const t2 = Date.now();
     const rss0 = process.memoryUsage().rss;
-    await call(receiver.app, 'projectfile.apply', { filePath: out, expected: { bodySha256: insp.bodySha256 } });
+    await call(receiver.app, 'projectfile.apply', { filePath: out, expected: { bodySha256: insp.bodySha256, signerFingerprint: insp.signature.fingerprint } });
     const tApply = Date.now() - t2;
     console.info(`MESURE F1A (volumineux) : ${built.size} octets ; fabrication ${tBuild} ms ; aperçu ${tInspect} ms ; application ${tApply} ms ; résident +${Math.round((process.memoryUsage().rss - rss0) / 1e6)} Mo ; ${insp.counts.items} éléments, ${insp.events} événements`);
     expect(built.size).toBeLessThan(PROJECT_FILE_LIMITS.fileBytes);

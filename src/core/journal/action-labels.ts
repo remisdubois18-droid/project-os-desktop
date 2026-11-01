@@ -160,6 +160,8 @@ export const ACTION_LABELS: Record<string, string> = {
   // Relais d'un projet (F3) : noms qui ne collisionnent avec aucun libellé plat (`updated`, `created`…).
   relay_given: 'Projet donné',
   relay_handed_back: 'Projet rendu',
+  signer_recognized: 'Personne reconnue',
+  signer_retired: 'Personne qui n’est plus reconnue',
   relay_reclaimed: 'Projet repris en main',
   relay_write_confirmed: 'Modification confirmée sur un projet donné',
   relay_extended: 'Date de fin du prêt changée',
@@ -185,6 +187,8 @@ export const KIND_ACTION_LABELS: Record<string, Record<string, string>> = {
   // Partage de projet par le dossier partagé (F2) : libellés distincts de « Fichier du projet reçu » (genre `project_file`, F1A).
   project_file_out: { deposited: 'Projet enregistré dans le dossier partagé' },
   // Relais d'un projet (F3) : `project_relay_out` est propre au poste ; `project_relay` voyage avec le projet.
+  // Personnes reconnues (F1B) : propre au poste, sans projet.
+  project_signer_out: { signer_recognized: 'Personne reconnue', signer_retired: 'Personne qui n’est plus reconnue' },
   project_relay_out: { relay_given: 'Projet donné', relay_handed_back: 'Projet rendu', relay_reclaimed: 'Projet repris en main', relay_extended: 'Date de fin du prêt changée', relay_write_confirmed: 'Modification confirmée sur un projet donné' },
   project_relay: { relay_taken_over: 'Projet repris sans l’accord de la personne qui le tenait' },
   profile: { 'profile.name_confirmed': 'Nom de session confirmé', 'profile.name_changed': 'Nom de session changé' },

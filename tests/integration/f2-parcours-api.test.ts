@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { collectProject } from '../../src/backend/modules/projectfile/select';
 import { PROJECT_FILES_DIR } from '../../src/core/contracts/project-file';
-import { forge, forgeText, splitFile } from './f1a-montage';
+import { signerOf, forge, forgeText, splitFile } from './f1a-montage';
 import { call, depositKit, spaceFingerprint, type DepositKit } from './f2-montage';
 
 let kit: DepositKit;
@@ -56,7 +56,7 @@ describe('F2 — Paul dépose, Marie lit le dossier partagé', () => {
 
   it('Marie applique : projet identique à celui de Paul ; l’événement de dépôt n’a pas voyagé ; elle le voit « déjà ici »', async () => {
     const insp = await call(kit.marie.app, 'projectfile.inspect', { filePath: path });
-    const applied = await call(kit.marie.app, 'projectfile.apply', { filePath: path, expected: { bodySha256: insp.bodySha256 } });
+    const applied = await call(kit.marie.app, 'projectfile.apply', { filePath: path, expected: { bodySha256: insp.bodySha256, signerFingerprint: insp.signature.fingerprint } });
     expect(applied.projectId).toBe(kit.seed.projectId);
     const a = tablesOf(kit.paul.app, kit.seed.projectId);
     const b = tablesOf(kit.marie.app, kit.seed.projectId);
@@ -76,7 +76,7 @@ describe('F2 — Paul dépose, Marie lit le dossier partagé', () => {
     expect(insp.canApply).toBe(false);
     expect(insp.relation).toBe('local-newer'); // la copie de Marie porte en plus la trace de réception
     expect(insp.blockers.map((b: any) => b.reason)).toContain('already_present');
-    await expect(call(kit.marie.app, 'projectfile.apply', { filePath: path, expected: { bodySha256: insp.bodySha256 } })).rejects.toMatchObject({ code: 'CONFLICT', details: { reason: 'already_present' } });
+    await expect(call(kit.marie.app, 'projectfile.apply', { filePath: path, expected: { bodySha256: insp.bodySha256, signerFingerprint: insp.signature.fingerprint } })).rejects.toMatchObject({ code: 'CONFLICT', details: { reason: 'already_present' } });
     expect(spaceFingerprint(kit.marie.app.requireSession().db)).toBe(before);
   });
 });
@@ -104,7 +104,7 @@ describe('F2 — fichier déposé avant une différence de version', () => {
     for (const [p, side] of [[before, 'here-newer'], [after, 'file-newer']] as const) {
       const e = await call(kit.marie.app, 'projectfile.inspect', { filePath: p }).then(() => null, (x) => x);
       expect(e?.details).toMatchObject({ reason: 'schema_differs', side });
-      const a = await call(kit.marie.app, 'projectfile.apply', { filePath: p, expected: { bodySha256: splitFile(readFileSync(p)).header.body.sha256 } }).then(() => null, (x) => x);
+      const a = await call(kit.marie.app, 'projectfile.apply', { filePath: p, expected: { bodySha256: splitFile(readFileSync(p)).header.body.sha256, signerFingerprint: await signerOf(kit.marie.app, p) } }).then(() => null, (x) => x);
       expect(a?.details).toMatchObject({ reason: 'schema_differs', side });
     }
     expect(spaceFingerprint(kit.marie.app.requireSession().db)).toBe(space);

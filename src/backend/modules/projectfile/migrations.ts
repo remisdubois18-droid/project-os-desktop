@@ -39,4 +39,23 @@ export const projectfileMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'projectfile.0002_project_signers',
+    description: 'Personnes reconnues par ce poste (F1B) : table propre au poste, jamais répliquée ni reprise dans le fichier du projet ; la clé de ce poste n’y a aucune ligne (elle est dans le coffre)',
+    up(db) {
+      db.exec(`
+        -- Table PROPRE AU POSTE (stationTables). Une personne = l'empreinte de la clé de son ordinateur (SHA-256 de sa clé publique) ;
+        -- le nom est celui que CE poste a confirmé, jamais celui du fichier. Pas de clé étrangère, aucune table existante touchée.
+        CREATE TABLE project_signers (
+          id TEXT PRIMARY KEY,
+          fingerprint TEXT NOT NULL UNIQUE CHECK (length(fingerprint) = 64 AND fingerprint NOT GLOB '*[^0-9a-f]*'),
+          public_key TEXT NOT NULL CHECK (length(public_key) = 60),
+          label TEXT NOT NULL CHECK (length(label) BETWEEN 1 AND 320),
+          recognized_at TEXT NOT NULL,
+          retired_at TEXT,
+          retired_reason TEXT CHECK (retired_reason IS NULL OR length(retired_reason) BETWEEN 1 AND 200)
+        );
+      `);
+    },
+  },
 ];

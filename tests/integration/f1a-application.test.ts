@@ -9,10 +9,12 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { applyProjectFile } from '../../src/backend/modules/projectfile/apply';
+import { MemorySecretStore } from '../../src/backend/app/secrets';
+import { makeJudge } from '../../src/backend/modules/projectfile/judge';
 import { PosError } from '../../src/core/contracts/errors';
 import { readProjectFile } from '../../src/backend/modules/projectfile/read';
 import { collectProject } from '../../src/backend/modules/projectfile/select';
-import { forge, forgeText, hostileKit, poste, setCell, spaceFingerprint, table, testEnv, type Kit, type TestEnv } from './f1a-montage';
+import { recognizes, signerOf, forge, forgeText, hostileKit, poste, setCell, spaceFingerprint, table, testEnv, type Kit, type TestEnv } from './f1a-montage';
 
 const call = (x: BackendApp, m: string, p?: unknown): Promise<any> => (x.call as (m: string, p?: unknown) => Promise<any>).call(x, m, p);
 let kit: Kit;
@@ -31,7 +33,7 @@ afterAll(() => env?.cleanup());
 const inspectSha = async (path: string) => (await call(b, 'projectfile.inspect', { filePath: path })).bodySha256 as string;
 const apply = async (x: BackendApp, path: string) => {
   const sha = (await call(x, 'projectfile.inspect', { filePath: path })).bodySha256;
-  return call(x, 'projectfile.apply', { filePath: path, expected: { bodySha256: sha } });
+  return call(x, 'projectfile.apply', { filePath: path, expected: { bodySha256: sha, signerFingerprint: await signerOf(x, path) } });
 };
 /** Lignes du projet telles que le fichier les reprend, par table. */
 const rowsByTable = (x: BackendApp, id: string) => Object.fromEntries(collectProject(x.requireSession().db, x.modules, id).tables.map((t) => [t.name, t]));
@@ -44,7 +46,7 @@ const comparable = (t: { columns: string[]; rows: unknown[][] }, drop: string[] 
 describe('F1A — application dans un autre espace', () => {
   it('Paul → Marie : mêmes lignes, mêmes identifiants, mêmes auteurs, un seul événement de réception', async () => {
     const sha = await inspectSha(kit.goodPath);
-    const r = await call(b, 'projectfile.apply', { filePath: kit.goodPath, expected: { bodySha256: sha } });
+    const r = await call(b, 'projectfile.apply', { filePath: kit.goodPath, expected: { bodySha256: sha, signerFingerprint: await signerOf(b, kit.goodPath) } });
     expect(r).toMatchObject({ projectId, name: 'Déménagement', bodySha256: sha, createdBy: { name: 'Paul' }, origin: { workspaceName: 'Espace de Paul' }, methodAdded: false });
     const fromA = rowsByTable(a, projectId);
     const atB = rowsByTable(b, projectId);
@@ -103,7 +105,7 @@ describe('F1A — application dans un autre espace', () => {
 
   it('second application du même fichier : déjà présent, rien n’est écrit', async () => {
     const before = spaceFingerprint(b.requireSession().db);
-    const e = await call(b, 'projectfile.apply', { filePath: kit.goodPath, expected: { bodySha256: await inspectSha(kit.goodPath) } }).then(() => null, (x) => x);
+    const e = await call(b, 'projectfile.apply', { filePath: kit.goodPath, expected: { bodySha256: await inspectSha(kit.goodPath), signerFingerprint: await signerOf(b, kit.goodPath) } }).then(() => null, (x) => x);
     expect(e).toMatchObject({ code: 'CONFLICT', details: { reason: 'already_present' } });
     expect(spaceFingerprint(b.requireSession().db)).toBe(before);
   });
@@ -166,6 +168,7 @@ describe('F1A — retour arrière de la méthode (UC-14), méthode jointe, état
     // Espace sans la méthode d'exemple : on le crée à part.
     const bare = env.makeApp({ settingsDir: join(env.root, 'reglages-Zoe'), defaultWorkspacesDir: join(env.root, 'espaces'), defaultUserName: 'Zoé' });
     await bare.call('workspace.create', { directory: join(env.root, 'espaces', 'Zoe'), name: 'Espace de Zoé' });
+    await recognizes(bare, kit.goodPath);
     const dbZ = bare.requireSession().db;
     expect(dbZ.get("SELECT 1 AS x FROM method_versions WHERE method_key = 'exemple.demenagement'")).toBeUndefined();
     const folder = join(env.root, 'partage-zoe');
@@ -203,7 +206,7 @@ describe('F1A — refus : rien n’est écrit', () => {
   const refusedApply = async (x: BackendApp, path: string, sha: string) => {
     const dbX = x.requireSession().db;
     const before = spaceFingerprint(dbX);
-    const e = await call(x, 'projectfile.apply', { filePath: path, expected: { bodySha256: sha } }).then(() => null, (y) => y);
+    const e = await call(x, 'projectfile.apply', { filePath: path, expected: { bodySha256: sha, signerFingerprint: await signerOf(x, path) } }).then(() => null, (y) => y);
     expect(e).not.toBeNull();
     expect(spaceFingerprint(dbX)).toBe(before);
     return e;
@@ -273,7 +276,7 @@ describe('F1A — modèles de documents : lien conservé s’il existe chez le r
     writeFileSync(path, linked());
     const insp = await call(x, 'projectfile.inspect', { filePath: path });
     expect(insp.canApply).toBe(true);
-    const r = await call(x, 'projectfile.apply', { filePath: path, expected: { bodySha256: insp.bodySha256 } });
+    const r = await call(x, 'projectfile.apply', { filePath: path, expected: { bodySha256: insp.bodySha256, signerFingerprint: insp.signature.fingerprint } });
     expect(r.clearedTemplateLinks).toBe(2);
     expect(r.warnings.join(' ')).toMatch(/2 liens vers un modèle de document ont été vidés/);
     const d = x.requireSession().db;
@@ -290,7 +293,7 @@ describe('F1A — modèles de documents : lien conservé s’il existe chez le r
     const path = join(env.root, 'recus', 'modele-present.posprojet');
     writeFileSync(path, linked());
     const insp = await call(x, 'projectfile.inspect', { filePath: path });
-    const r = await call(x, 'projectfile.apply', { filePath: path, expected: { bodySha256: insp.bodySha256 } });
+    const r = await call(x, 'projectfile.apply', { filePath: path, expected: { bodySha256: insp.bodySha256, signerFingerprint: insp.signature.fingerprint } });
     expect(r.clearedTemplateLinks).toBe(1); // la version de modèle manque, le modèle existe
     expect(d.get<{ template_id: string }>('SELECT template_id FROM document_details')!.template_id).toBe(TEMPLATE);
   });
@@ -298,21 +301,23 @@ describe('F1A — modèles de documents : lien conservé s’il existe chez le r
 
 describe('F1A — atomicité et receveur averti', () => {
   it('un échec à la dernière table ne laisse rien : ni ligne, ni méthode jointe, ni événement', async () => {
-    const bare = env.makeApp({ settingsDir: join(env.root, 'reglages-Ana'), defaultWorkspacesDir: join(env.root, 'espaces'), defaultUserName: 'Ana' });
+    const anaSecrets = new MemorySecretStore();
+    const bare = env.makeApp({ settingsDir: join(env.root, 'reglages-Ana'), defaultWorkspacesDir: join(env.root, 'espaces'), defaultUserName: 'Ana', secrets: anaSecrets });
     await bare.call('workspace.create', { directory: join(env.root, 'espaces', 'Ana'), name: 'Espace d’Ana' });
     await call(bare, 'documents.setFolder', { folderPath: join(env.root, 'partage') });
+    await call(bare, 'projectfile.recognize', { filePath: kit.goodPath, name: 'Paul' }); // Ana a reconnu Paul (vrai geste)
     const s = bare.requireSession();
     const before = spaceFingerprint(s.db);
-    const read = await readProjectFile(kit.goodPath);
+    const read = await readProjectFile(kit.goodPath, makeJudge(s, anaSecrets));
     const last = collectProject(kit.a.requireSession().db, kit.a.modules, projectId).tables.at(-1)!.name;
     await expect(
-      applyProjectFile({ session: s, modules: bare.modules, profile: bare.profile(), path: kit.goodPath, read, expectedSha256: read.bodySha256 }, { afterTable: (name) => { if (name === last) throw new PosError('INTERNAL', 'échec simulé à la dernière table'); } }),
+      applyProjectFile({ session: s, modules: bare.modules, profile: bare.profile(), path: kit.goodPath, read, expectedSha256: read.bodySha256, expectedSigner: read.signer.fingerprint! }, { afterTable: (name) => { if (name === last) throw new PosError('INTERNAL', 'échec simulé à la dernière table'); } }),
     ).rejects.toThrow(/échec simulé/);
     expect(spaceFingerprint(s.db)).toBe(before);
     expect(s.db.get("SELECT 1 AS x FROM method_versions WHERE method_key = 'exemple.demenagement'")).toBeUndefined();
     // Une erreur système imprévue devient une phrase générique, sans valeur du fichier, et ne laisse rien non plus.
     const generic = await applyProjectFile(
-      { session: s, modules: bare.modules, profile: bare.profile(), path: kit.goodPath, read, expectedSha256: read.bodySha256 },
+      { session: s, modules: bare.modules, profile: bare.profile(), path: kit.goodPath, read, expectedSha256: read.bodySha256, expectedSigner: read.signer.fingerprint! },
       { afterTable: (name) => { if (name === last) throw new Error('détail système avec une valeur TITRE-CANARI'); } },
     ).then(() => null, (e) => e);
     expect(generic).toMatchObject({ code: 'INTERNAL', message: 'Le projet n’a pas pu être repris : rien n’a été modifié.' });
@@ -321,6 +326,7 @@ describe('F1A — atomicité et receveur averti', () => {
   it('le receveur porte le même nom qu’un auteur du fichier sous un autre identifiant : le rapport le dit, sans refuser', async () => {
     const homonym = env.makeApp({ settingsDir: join(env.root, 'reglages-Paul2'), defaultWorkspacesDir: join(env.root, 'espaces'), defaultUserName: 'Paul' });
     await homonym.call('workspace.create', { directory: join(env.root, 'espaces', 'Paul2'), name: 'Autre espace de Paul' });
+    await recognizes(homonym, kit.goodPath);
     await homonym.call('methods.importDefinition', { definition: (await import('./f1a-montage')).demenagementMethod() });
     await call(homonym, 'documents.setFolder', { folderPath: join(env.root, 'partage') });
     const insp = await call(homonym, 'projectfile.inspect', { filePath: kit.goodPath });
@@ -331,6 +337,7 @@ describe('F1A — atomicité et receveur averti', () => {
   it('un auteur du fichier déjà connu du receveur sous un autre nom : l’application réussit sans modifier sa ligne', async () => {
     const known = env.makeApp({ settingsDir: join(env.root, 'reglages-Eve'), defaultWorkspacesDir: join(env.root, 'espaces'), defaultUserName: 'Eve' });
     await known.call('workspace.create', { directory: join(env.root, 'espaces', 'Eve'), name: 'Espace d’Eve' });
+    await recognizes(known, kit.goodPath);
     await call(known, 'documents.setFolder', { folderPath: join(env.root, 'partage') });
     const paulId = kit.a.profile().id;
     const db = known.requireSession().db;
@@ -341,6 +348,7 @@ describe('F1A — atomicité et receveur averti', () => {
   it('deux projets du même auteur appliqués dans le même espace', async () => {
     const x = env.makeApp({ settingsDir: join(env.root, 'reglages-Ivo'), defaultWorkspacesDir: join(env.root, 'espaces'), defaultUserName: 'Ivo' });
     await x.call('workspace.create', { directory: join(env.root, 'espaces', 'Ivo'), name: 'Espace d’Ivo' });
+    await recognizes(x, kit.goodPath);
     await call(x, 'documents.setFolder', { folderPath: join(env.root, 'partage') });
     await apply(x, kit.goodPath);
     const path = join(env.root, 'recus', 'phases-ivo.posprojet');
@@ -351,6 +359,7 @@ describe('F1A — atomicité et receveur averti', () => {
   it('les autres projets du receveur ne changent pas (empreinte de leurs tables)', async () => {
     const x = env.makeApp({ settingsDir: join(env.root, 'reglages-Lou'), defaultWorkspacesDir: join(env.root, 'espaces'), defaultUserName: 'Lou' });
     await x.call('workspace.create', { directory: join(env.root, 'espaces', 'Lou'), name: 'Espace de Lou' });
+    await recognizes(x, kit.goodPath);
     await x.call('methods.importDefinition', { definition: (await import('./f1a-montage')).demenagementMethod() });
     await call(x, 'documents.setFolder', { folderPath: join(env.root, 'partage') });
     const mine = await call(x, 'projects.create', { name: 'Mon projet', code: 'MON', methodKey: 'exemple.demenagement' });
@@ -364,6 +373,7 @@ describe('F1A — atomicité et receveur averti', () => {
   it('le texte d’un fichier forgé ne peut pas faire écrire ailleurs : un chemin hors du dossier prévu est refusé avant toute écriture', async () => {
     const x = env.makeApp({ settingsDir: join(env.root, 'reglages-Rex'), defaultWorkspacesDir: join(env.root, 'espaces'), defaultUserName: 'Rex' });
     await x.call('workspace.create', { directory: join(env.root, 'espaces', 'Rex'), name: 'Espace de Rex' });
+    await recognizes(x, kit.goodPath);
     await call(x, 'documents.setFolder', { folderPath: join(env.root, 'partage') });
     const { writeFileSync } = await import('node:fs');
     const path = join(env.root, 'recus', 'evasion.posprojet');

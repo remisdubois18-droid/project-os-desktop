@@ -8,8 +8,9 @@ import { mkdirSync, existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { PROJECT_FILES_DIR } from '../../src/core/contracts/project-file';
+import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { call, tree, type DepositKit } from './f2-montage';
-import { demenagementMethod, seedDemenagement, spaceFingerprint, testEnv, type Seed, type TestEnv } from './f1a-montage';
+import { demenagementMethod, introduce, setForgeSigner, seedDemenagement, spaceFingerprint, testEnv, type Seed, type TestEnv } from './f1a-montage';
 
 export { call, tree, spaceFingerprint };
 export type { Seed, TestEnv };
@@ -38,6 +39,7 @@ export interface Station {
   directory: string;
   clock: TestClock;
   name: string;
+  secrets: MemorySecretStore;
 }
 
 export interface RelayKit {
@@ -56,11 +58,12 @@ export interface RelayKit {
 /** Poste à horloge injectée : même chaîne de création que `poste` de F1A, plus `clock`. */
 export async function stationAt(env: TestEnv, userName: string, iso: string): Promise<Station> {
   const clock = clockAt(iso);
-  const app = env.makeApp({ settingsDir: join(env.root, `reglages-${userName}`), defaultWorkspacesDir: join(env.root, 'espaces'), defaultUserName: userName, clock });
+  const secrets = new MemorySecretStore();
+  const app = env.makeApp({ settingsDir: join(env.root, `reglages-${userName}`), defaultWorkspacesDir: join(env.root, 'espaces'), defaultUserName: userName, clock, secrets });
   const directory = join(env.root, 'espaces', userName);
   await app.call('workspace.create', { directory, name: `Espace de ${userName}` });
   await app.call('methods.importDefinition', { definition: demenagementMethod() });
-  return { app, directory, clock, name: userName };
+  return { app, directory, clock, name: userName, secrets };
 }
 
 export async function relayKit(options: { lea?: boolean; seedProject?: boolean; start?: string } = {}): Promise<RelayKit> {
@@ -75,6 +78,10 @@ export async function relayKit(options: { lea?: boolean; seedProject?: boolean; 
   await call(marie.app, 'documents.setFolder', { folderPath: shared });
   const lea = options.lea ? await stationAt(env, 'Léa', start) : null;
   if (lea) await call(lea.app, 'documents.setFolder', { folderPath: shared });
+  // Chacun a reconnu les autres par le vrai geste (un fichier de présentation signé, hors du dossier partagé).
+  const everyone = [paul, marie, ...(lea ? [lea] : [])];
+  for (const from of everyone) for (const to of everyone) if (from !== to) await introduce(from, from.name, to.app, env);
+  setForgeSigner(paul.secrets);
   const reserved = join(shared, PROJECT_FILES_DIR);
   return {
     env,
