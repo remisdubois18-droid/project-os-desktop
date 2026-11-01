@@ -18,12 +18,14 @@ import { takeProject } from './take';
 import { resolve } from 'node:path';
 import { PROJECT_FILE_PHRASES } from '../../../core/contracts/project-file';
 import { displayText } from '../../../core/domain/project-file';
+import { confirmLentWrite, lentWriteGate } from './lent-guard';
 
 export const projectfileModule: BackendModule = {
   id: 'projectfile',
   migrations: projectfileMigrations,
   // `project_file_out` : trace du dépôt, propre au poste (F2) ; ni le fichier du projet, ni la tête d'historique, ni la relation ne la portent.
   replication: { uncapturedMethods: ['projectfile.*'], stationTables: ['project_relays'], stationEventKinds: ['project_file_out', 'project_relay_out'] },
+  lentWriteGate,
   createHandlers: (ctx): Handlers<keyof ProjectFileApi & string> => ({
     'projectfile.build': (p) =>
       buildProjectFile({ session: ctx.requireSession(), modules: ctx.app.modules, profile: ctx.app.profile(), projectId: p.projectId, filePath: p.filePath, plain: p.plain }),
@@ -49,6 +51,7 @@ export const projectfileModule: BackendModule = {
     'projectfile.give': (p) => giveProject({ session: ctx.requireSession(), modules: ctx.app.modules, profile: ctx.app.profile(), projectId: p.projectId, plain: p.plain, to: p.to, until: p.until }),
     'projectfile.handBack': (p) => handBackProject({ session: ctx.requireSession(), modules: ctx.app.modules, profile: ctx.app.profile(), projectId: p.projectId, plain: p.plain }),
     'projectfile.reclaim': (p) => reclaimRelay({ session: ctx.requireSession(), projectId: p.projectId, motive: p.motive }),
+    'projectfile.confirmLentWrite': (p) => confirmLentWrite(ctx.requireSession(), p),
     'projectfile.extend': (p) => extendRelay({ session: ctx.requireSession(), projectId: p.projectId, until: p.until }),
     'projectfile.take': async (p) => {
       const session = ctx.requireSession();

@@ -415,6 +415,7 @@ export class PhaseService {
       requireRev(project.rev, params.rev);
       if (isProjectTrashed(project)) throw new PosError('FORBIDDEN', PROJECT_TRASHED_PHRASE);
       if (project.status !== 'active') throw new PosError('CONFLICT', 'Seul un projet actif peut être clôturé.');
+      this.s.projects.assertLentConfirmed(project);
       this.s.authorizeServiceWrite('decide', 'projects.close', { projectId: project.id });
       const def = this.s.projects.methodOf(project);
       const overview = this.closureOverview(project.id);
@@ -443,6 +444,7 @@ export class PhaseService {
       requireRev(project.rev, rev);
       if (isProjectTrashed(project)) throw new PosError('FORBIDDEN', PROJECT_TRASHED_PHRASE);
       if (project.status !== from) throw new PosError('CONFLICT', `Opération impossible : le projet est « ${project.status} ».`);
+      this.s.projects.assertLentConfirmed(project);
       this.s.authorizeServiceWrite('status', STATUS_METHODS[action], { projectId: id });
       this.s.db.run('UPDATE projects SET status = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?', to, this.s.now(), this.s.actor.name, id);
       this.s.record({

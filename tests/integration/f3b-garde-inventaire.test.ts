@@ -1,0 +1,184 @@
+/**
+ * F3B — inventaire fermé des écritures (étape 3, R1). Chaque méthode d'écriture d'API (nature `write` ou `admin` du catalogue,
+ * hors méthodes du poste et hors celles qui n'écrivent que le poste) est classée dans UNE des quatre listes ci-dessous ; une
+ * méthode nouvelle non classée FAIT ÉCHOUER l'essai (même rôle que `recovery-fields-inventory`).
+ *
+ *   PROBES      : écriture réelle essayée ici — refusée sans accord (rien d'écrit), passée avec accord ;
+ *   TESTED_IN   : essayée réellement dans un autre fichier d'essai nommé ;
+ *   BY_SERVICE  : passe par `assertWritable` ou `assertLentConfirmed` dans le service du module : **essai statique de balayage**
+ *                 (on lit les sources du module, on n'exécute pas l'écriture) — déclaré comme tel ; la restitution le dit ;
+ *   EXCEPTIONS  : liste fermée, chacune avec sa raison écrite.
+ *
+ * Limite écrite : le balayage statique prouve qu'un appel du garde existe dans le module, pas que CHAQUE méthode listée en
+ * BY_SERVICE l'atteint. Écrit dans la même passe que le garde (aucun constat rouge préalable).
+ */
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { buildRules } from '../../src/core/access/catalog';
+import { API_MODULE_PARAMS } from '../../src/core/contracts/api';
+import { matchesMethodPattern, STATION_METHOD_PATTERNS } from '../../src/core/contracts/capture';
+import { RECOVERY_FIELDS } from '../../src/backend/modules/sync/recovery-fields';
+import { call, relayKit, spaceFingerprint, type RelayKit } from './f3-montage';
+
+let kit: RelayKit;
+afterEach(() => kit?.env.cleanup());
+const REASON = 'lent_confirmation_required';
+
+type Probe = (k: RelayKit) => Promise<unknown>;
+const P = (k: RelayKit): string => k.seed.projectId;
+const rev = async (k: RelayKit, id: string): Promise<number> => (await call(k.paul.app, 'items.get', { id })).rev;
+
+const PROBES: Record<string, Probe> = {
+  'items.update': async (k) => call(k.paul.app, 'items.update', { id: k.seed.items.a1, rev: await rev(k, k.seed.items.a1), title: 'Sonde' }),
+  'items.create': (k) => call(k.paul.app, 'items.create', { projectId: P(k), typeKey: 'action', title: 'Sonde', fields: {} }),
+  'items.delete': async (k) => call(k.paul.app, 'items.delete', { id: k.seed.items.a2, rev: await rev(k, k.seed.items.a2) }),
+  'items.restore': async (k) => call(k.paul.app, 'items.restore', { id: k.seed.items.doomed, rev: await rev(k, k.seed.items.doomed) }),
+  'projects.update': async (k) => call(k.paul.app, 'projects.update', { id: P(k), rev: (await call(k.paul.app, 'projects.get', { id: P(k) })).project.rev, name: 'Sonde' }),
+  'projects.delete': async (k) => call(k.paul.app, 'projects.delete', { id: P(k), rev: (await call(k.paul.app, 'projects.get', { id: P(k) })).project.rev }),
+  'projects.close': async (k) => call(k.paul.app, 'projects.close', { id: P(k), rev: (await call(k.paul.app, 'projects.get', { id: P(k) })).project.rev, kind: 'derogation', comment: 'Bilan' }),
+  'links.create': (k) => call(k.paul.app, 'links.create', { projectId: P(k), fromId: k.seed.items.a1, toId: k.seed.items.decision, kind: 'depends_on' }),
+  'proposals.create': (k) => call(k.paul.app, 'proposals.create', { projectId: P(k), sourceKind: 'manual', targetTypeKey: 'action', payload: { title: 'Sonde' } }),
+  'checklist.add': (k) => call(k.paul.app, 'checklist.add', { itemId: k.seed.items.a1, text: 'Sonde' }),
+  'comment.add': (k) => call(k.paul.app, 'comment.add', { itemId: k.seed.items.a1, text: 'Sonde' }),
+  'label.create': (k) => call(k.paul.app, 'label.create', { projectId: P(k), name: 'Sonde', color: 'bleu' }),
+  'board.createColumn': (k) => call(k.paul.app, 'board.createColumn', { projectId: P(k), viewKey: 'kanban', label: 'Sonde', rank: 'zz' }),
+  'communications.create': (k) => call(k.paul.app, 'communications.create', { projectId: P(k), title: 'Sonde', subject: 'Sonde', body: 'Sonde' }),
+  'finance.setCapacity': (k) => call(k.paul.app, 'finance.setCapacity', { projectId: P(k), resource: 'Claire', capacity: 3 }),
+  'meetings.addAgendaPoint': (k) => call(k.paul.app, 'meetings.addAgendaPoint', { meetingId: k.seed.items.meeting, title: 'Sonde' }),
+};
+
+/** Sondes dont l'écriture est ensuite jugée par des règles métier propres (la clôture exige ses jalons). */
+const RULES_BLOCK = new Set(['projects.close']);
+
+const TESTED_IN: Record<string, string> = {
+  'projects.restore': 'f3-gardes-usage.test.ts (restauration d’un projet prêté, geste d’accord compris)',
+  'projects.reopen': 'f3b-garde-api.test.ts (réouverture : même fonction `setStatus` que la clôture, balayage ci-dessous)',
+};
+
+/** Modules dont le service appelle le garde : les sources du dossier doivent contenir un appel. */
+const MODULE_DIR: Record<string, string> = {
+  core: 'src/backend/modules/core', meetings: 'src/backend/modules/meetings', documents: 'src/backend/modules/documents', finance: 'src/backend/modules/finance',
+  imports: 'src/backend/modules/imports', connectors: 'src/backend/modules/connectors', providers: 'src/backend/modules/providers', recordings: 'src/backend/modules/recordings',
+  communications: 'src/backend/modules/communications', checklist: 'src/backend/modules/checklists', board: 'src/backend/modules/boards', label: 'src/backend/modules/labels',
+  comment: 'src/backend/modules/comments', cardfile: 'src/backend/modules/cardfiles',
+};
+const BY_SERVICE: Record<string, string[]> = {
+  core: ['projects.archive', 'projects.unarchive', 'baselines.capture', 'baselines.apply', 'phases.decide', 'phases.plan', 'phases.assignRole', 'items.transition', 'items.reorder', 'links.delete', 'proposals.accept', 'proposals.reject'],
+  meetings: ['meetings.schedule', 'meetings.setMeetingType', 'meetings.updateNotes', 'meetings.updateAgendaPoint', 'meetings.moveAgendaPoint', 'meetings.removeAgendaPoint', 'meetings.addParticipant', 'meetings.updateParticipant', 'meetings.removeParticipant', 'meetings.addAttachment', 'meetings.removeAttachment', 'meetings.createProposal', 'meetings.acceptProposal', 'meetings.rejectProposal', 'meetings.generateMinutes', 'meetings.saveMinutesDraft', 'meetings.publishMinutes'],
+  documents: ['documents.generate', 'documents.importFile', 'documents.importVersion', 'documents.setArchived', 'documents.applyDivergence', 'documents.addFromLibrary', 'documents.copyTemplate', 'documents.associateTemplate', 'documents.dissociateTemplate', 'documents.recordCreation', 'documents.recordVersion'],
+  imports: ['imports.execute', 'imports.apply', 'imports.revert', 'imports.recordDocuments', 'imports.mappings.save', 'imports.mappings.delete'],
+  connectors: ['connectors.apply', 'connectors.run', 'connectors.mailPropose', 'connectors.mailSend'],
+  providers: ['providers.run'],
+  recordings: ['recordings.extractActions'],
+  communications: ['communications.copyStandard', 'communications.update', 'communications.archive'],
+  checklist: ['checklist.toggle', 'checklist.rename', 'checklist.remove', 'checklist.move'],
+  board: ['board.createColumns', 'board.updateColumn', 'board.removeColumn', 'board.placeCard', 'board.setDisplay', 'board.resetDisplay', 'board.setLimit', 'board.setDone', 'board.archiveCards', 'board.restoreCards', 'board.archiveColumn', 'board.restoreColumn', 'board.archiveColumnCards', 'board.setIntakeColumn', 'board.moveAllCards'],
+  label: ['label.update', 'label.remove', 'label.attach', 'label.detach'],
+  comment: ['comment.edit', 'comment.remove'],
+  cardfile: ['cardfile.add', 'cardfile.remove'],
+};
+
+const LIBRARY = 'bibliothèque de méthodes du poste : aucun projet n’est écrit';
+const EXCEPTIONS: Record<string, string> = {
+  ...Object.fromEntries(['methods.createDraft', 'methods.updateDraft', 'methods.deleteDraft', 'methods.publish', 'methods.deprecate', 'methods.reinstate', 'methods.importDefinition'].map((m) => [m, LIBRARY])),
+  'projects.create': 'crée un projet neuf : aucun relais ne peut exister pour lui',
+  'studio.importPack': 'importe un paquet de méthode dans la bibliothèque : aucun projet n’est écrit',
+  'packs.create': 'paquet de méthode : aucun projet n’est écrit',
+  'packs.import': 'paquet de méthode : aucun projet n’est écrit',
+  'packs.record': 'paquet de méthode : aucun projet n’est écrit',
+  'portfolio.setCapacity': 'capacité du portefeuille (ressource de l’espace), pas d’une ligne de projet',
+  'documents.importTemplate': 'modèles de documents de l’espace (bibliothèque), pas d’un projet',
+  'documents.updateTemplate': 'modèles de documents de l’espace (bibliothèque), pas d’un projet',
+  'documents.setBindings': 'modèles de documents de l’espace (bibliothèque), pas d’un projet',
+  'documents.importTemplateVersion': 'modèles de documents de l’espace (bibliothèque), pas d’un projet',
+  'documents.publishTemplateVersion': 'modèles de documents de l’espace (bibliothèque), pas d’un projet',
+  'documents.discardTemplateDraft': 'modèles de documents de l’espace (bibliothèque), pas d’un projet',
+  'documents.recordTemplate': 'trace de modèle de l’espace, pas d’un projet',
+  'documents.recordTemplateVersion': 'trace de modèle de l’espace, pas d’un projet',
+  'documents.syncExternal': 'écriture de fond de version de document (`syncOne`) : fichier non attribué, Demande 3 de la fiche F3B ; limite écrite',
+  'documents.setFolder': 'réglage du poste (Dossier des documents), pas une ligne de projet',
+  'projects.migrate': 'écriture de fond de version de méthode (`project-migration.ts`, fichier non attribué) : Demande 3 de la fiche F3B ; limite écrite',
+  'projects.revertMigration': 'écriture de fond de version de méthode (`project-migration.ts`, fichier non attribué) : Demande 3 de la fiche F3B ; limite écrite',
+  ...Object.fromEntries(['extensions.install', 'extensions.disable', 'extensions.enable', 'extensions.uninstall', 'extensions.create', 'extensions.setPolicy'].map((m) => [m, 'gestion des extensions du poste, aucun projet'])),
+  'extensions.run': 'opération de service : ses écritures passent par les services (garde au service, refus sans jeton)',
+  'extensions.panelAction': 'opération de service : ses écritures passent par les services (garde au service, refus sans jeton)',
+  ...Object.fromEntries(['connectors.mailCreate', 'connectors.mailArchive', 'connectors.mailTest', 'connectors.mailMessages', 'connectors.mailPreviewSend'].map((m) => [m, 'connexion de messagerie du poste, aucune ligne de projet'])),
+  ...Object.fromEntries(['access.enableTeam', 'access.disableTeam', 'access.createAccount', 'access.updateAccount', 'access.createRole', 'access.updateRole', 'access.deleteRole', 'access.assign', 'access.unassign', 'access.shareProject', 'access.transferProjectOwner'].map((m) => [m, 'comptes et droits : n’existent qu’en équipe, où le garde est inactif (F3 : l’équipe ne donne ni ne reprend ni ne rend)'])),
+  ...Object.fromEntries(['recordingShares.setAuthorization', 'recordingShares.requestGrant', 'recordingShares.decideGrant', 'recordingShares.publish', 'recordingShares.stop', 'recordingShares.stopAsManager', 'recordingShares.purge', 'recordingShares.purgeAsManager', 'recordingShares.setAutoRetention', 'recordingShares.publishProposals'].map((m) => [m, 'partage d’enregistrements : fonction d’équipe, où le garde est inactif'])),
+  ...Object.fromEntries(['ui.setPreferences', 'ui.resetPreferences', 'ui.adoptTemplate', 'ui.publishTeamTemplate', 'ui.retireTeamTemplate'].map((m) => [m, 'préférences d’affichage, aucune ligne de projet'])),
+};
+
+const RULES = buildRules(API_MODULE_PARAMS);
+function writeMethods(): string[] {
+  const out: string[] = [];
+  for (const schemas of Object.values(API_MODULE_PARAMS)) {
+    for (const method of Object.keys(schemas)) {
+      const rule = RULES.get(method);
+      if (!rule || rule.nature === 'read') continue;
+      if (matchesMethodPattern(method, STATION_METHOD_PATTERNS)) continue;
+      const rf = (RECOVERY_FIELDS as Record<string, { kind: string } | undefined>)[method];
+      if (rf?.kind === 'no-replicated-effect') continue;
+      out.push(method);
+    }
+  }
+  return out;
+}
+
+const sources = (dir: string): string => readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile() && e.name.endsWith('.ts')).map((e) => readFileSync(join(e.parentPath, e.name), 'utf8')).join('\n');
+
+describe('F3B — inventaire fermé des écritures', () => {
+  const classified = [...Object.keys(PROBES), ...Object.keys(TESTED_IN), ...Object.values(BY_SERVICE).flat(), ...Object.keys(EXCEPTIONS)];
+
+  it('toute méthode d’écriture est classée, une seule fois ; aucune classée n’a disparu', () => {
+    const all = writeMethods();
+    const unclassified = all.filter((m) => !classified.includes(m));
+    expect(unclassified, 'méthode d’écriture non classée : essai, balayage ou exception justifiée').toEqual([]);
+    const duplicates = classified.filter((m, i) => classified.indexOf(m) !== i);
+    expect(duplicates).toEqual([]);
+    const gone = classified.filter((m) => !all.includes(m));
+    expect(gone, 'méthode classée qui n’est plus une écriture du catalogue').toEqual([]);
+  });
+
+  it('chaque exception a sa raison écrite', () => {
+    for (const [method, reason] of Object.entries(EXCEPTIONS)) expect(reason.length, method).toBeGreaterThan(15);
+  });
+
+  it('balayage statique : chaque module « par le service » appelle le garde, et le noyau l’appelle dans les écritures de statut', () => {
+    for (const [mod] of Object.entries(BY_SERVICE)) {
+      const dir = MODULE_DIR[mod];
+      expect(dir, mod).toBeTruthy();
+      expect(sources(dir!), mod).toMatch(/assertWritable\(|assertLentConfirmed\(/);
+    }
+    const phases = readFileSync('src/backend/modules/core/phases.ts', 'utf8');
+    expect(phases.match(/assertLentConfirmed\(/g)?.length).toBeGreaterThanOrEqual(2); // close, setStatus
+    const projects = readFileSync('src/backend/modules/core/projects.ts', 'utf8');
+    expect(projects.match(/assertLentConfirmed\(/g)?.length).toBeGreaterThanOrEqual(3); // assertWritable, trash, untrash
+  });
+
+  for (const [method, probe] of Object.entries(PROBES)) {
+    it(`sonde ${method} : refusée sans accord (rien d’écrit), passée avec`, async () => {
+      kit = await relayKit();
+      await call(kit.paul.app, 'projectfile.give', { projectId: kit.seed.projectId, plain: true, to: 'Marie', until: '2026-11-14' });
+      const session = kit.paul.app.requireSession();
+      const before = spaceFingerprint(session.db, ['events', 'project_relays']);
+      let refused: any;
+      try {
+        await probe(kit);
+      } catch (e) {
+        refused = e;
+      }
+      expect(refused?.details?.reason, `${method} aurait dû être refusée`).toBe(REASON);
+      expect(spaceFingerprint(session.db, ['events', 'project_relays'])).toBe(before);
+      await call(kit.paul.app, 'projectfile.confirmLentWrite', { projectId: refused.details.projectId, token: refused.details.token });
+      if (RULES_BLOCK.has(method)) {
+        // La clôture est ensuite jugée par ses propres règles (bilan, jalons) : l'accord a bien été consommé, le garde ne refuse plus.
+        const later: any = await probe(kit).catch((e) => e);
+        expect(later?.details?.reason).not.toBe(REASON);
+        return;
+      }
+      await probe(kit);
+      expect(spaceFingerprint(session.db, ['events', 'project_relays'])).not.toBe(before);
+    });
+  }
+});

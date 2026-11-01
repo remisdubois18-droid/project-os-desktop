@@ -391,6 +391,7 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   'projectfile.take': station('refuse un espace d’équipe : n’écrit que dans un espace individuel (projet, ligne de la table du poste, événements d’historique), jamais répliqué ni réaligné'),
   'projectfile.handBack': station('n’écrit qu’un fichier dans le dossier partagé de ce poste, la table du poste des relais et un événement propre au poste ; refuse un espace d’équipe : aucune écriture répliquée'),
   'projectfile.reclaim': station('n’écrit que la table du poste des relais et un événement propre au poste ; refuse un espace d’équipe : aucune écriture répliquée'),
+  'projectfile.confirmLentWrite': station('n’écrit qu’un événement propre au poste (trace de la confirmation) et un accord en mémoire de la session ; refuse un espace d’équipe : aucune écriture répliquée'),
   'projectfile.extend': station('n’écrit que la table du poste des relais et un événement propre au poste ; refuse un espace d’équipe : aucune écriture répliquée'),
   'projectfile.givePreview': station('lecture seule : fabrique le fichier en mémoire sans rien écrire'),
   'projectfile.give': station('n’écrit qu’un fichier dans le dossier partagé de ce poste, une ligne de la table du poste des relais et un événement propre au poste ; refuse un espace d’équipe : aucune écriture répliquée'),

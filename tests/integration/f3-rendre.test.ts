@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { handBackProject } from '../../src/backend/modules/projectfile/relay';
 import { parseProjectFileHeader } from '../../src/core/domain/project-file';
 import { parseRelayOffer } from '../../src/core/domain/project-relay';
-import { call, relayKit, type RelayKit } from './f3-montage';
+import { call, callConfirmed, relayKit, type RelayKit } from './f3-montage';
 
 let kit: RelayKit;
 afterEach(() => kit?.env.cleanup());
@@ -124,7 +124,7 @@ describe('F3 — Reprendre la main', () => {
     const ins = (id: string) => db.run(`INSERT INTO project_relays (id, project_id, role, kind, state, offer_id, counterpart_name, until_date, opened_at) VALUES (?, ?, 'gave', 'lend', 'open', ?, 'Marie', '2026-11-14', '2026-10-30T09:00:00.000Z')`, id, kit.seed.projectId, id);
     ins('0192f000-0000-7000-8000-00000000f001');
     const row = (await call(kit.paul.app, 'projects.get', { id: kit.seed.projectId })).project;
-    await call(kit.paul.app, 'projects.delete', { id: kit.seed.projectId, rev: row.rev });
+    await callConfirmed(kit.paul.app, 'projects.delete', { id: kit.seed.projectId, rev: row.rev });
     const r = await call(kit.paul.app, 'projectfile.reclaim', { projectId: kit.seed.projectId, motive: 'Projet supprimé, je reprends la main' });
     expect(r.fileName).toBeNull();
     expect(lines(kit.paul)[0].state).toBe('closed');

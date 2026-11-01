@@ -69,6 +69,7 @@ const ACTION_LABELS: Record<string, string> = {
   relay_given: 'Projet donné',
   relay_handed_back: 'Projet rendu',
   relay_reclaimed: 'Projet repris en main',
+  relay_write_confirmed: 'Modification confirmée sur un projet donné',
   relay_extended: 'Date de fin du prêt changée',
   relay_taken_over: 'Projet repris sans l’accord de la personne qui le tenait',
   refreshed: 'Projet mis à jour depuis un fichier',
