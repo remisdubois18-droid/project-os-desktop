@@ -6,6 +6,7 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import { call, relayKit, spaceFingerprint, type RelayKit } from './f3-montage';
+import { seedTableauLibre } from './f1a-montage';
 
 let kit: RelayKit;
 afterEach(() => kit?.env.cleanup());
@@ -49,46 +50,113 @@ describe('F3B — garde de service', () => {
     expect(kit.state()).toBe(bodyState);
   });
 
-  it('avec l’accord la modification passe une seule fois, puis le refus revient', async () => {
+  it('l’accord vaut 2 minutes pour ce projet : le geste rejoué passe, les suivants aussi, puis la fenêtre revient', async () => {
     kit = await relayKit();
     await give();
     const err = await fail(edit('Titre un'));
     const ok = await confirmFor(err);
-    expect(ok).toMatchObject({ projectId: kit.seed.projectId, validForSeconds: 60 });
-    // L'accord est lié à l'appel refusé : le rejeu à l'identique passe…
+    expect(ok).toMatchObject({ projectId: kit.seed.projectId, validForSeconds: 120 });
     const item = await call(kit.paul.app, 'items.get', { id: kit.seed.items.a1 });
-    expect(item.title).not.toBe('Titre un');
     await call(kit.paul.app, 'items.update', { id: kit.seed.items.a1, rev: item.rev, title: 'Titre un' });
     expect((await call(kit.paul.app, 'items.get', { id: kit.seed.items.a1 })).title).toBe('Titre un');
-    // …et une seconde modification redemande.
-    const again = await fail(edit('Titre deux'));
+    // Un autre geste du même projet, dans les 2 minutes : aucune nouvelle fenêtre.
+    await edit('Titre deux', kit.seed.items.a2);
+    expect((await call(kit.paul.app, 'items.get', { id: kit.seed.items.a2 })).title).toBe('Titre deux');
+    // Passé 2 minutes, la fenêtre revient avec un nouveau jeton.
+    kit.paul.clock.shift(121_000);
+    const again = await fail(edit('Titre trois'));
     expect(again.details.reason).toBe(REASON);
     expect(again.details.token).not.toBe(err.details.token);
   });
 
-  it('l’accord est lié à l’appel refusé : un autre appel concurrent ne peut pas le consommer', async () => {
+  it('l’accord est lié à ce projet : un autre projet donné demande sa propre confirmation, un projet libre jamais', async () => {
     kit = await relayKit();
     await give();
     const err = await fail(edit('Titre voulu'));
     await confirmFor(err);
-    // Autre fiche, autres paramètres : refusé, l'accord reste à son appel.
-    const other = await fail(edit('Autre fiche', kit.seed.items.a2));
-    expect(other.details.reason).toBe(REASON);
-    const item = await call(kit.paul.app, 'items.get', { id: kit.seed.items.a1 });
-    await call(kit.paul.app, 'items.update', { id: kit.seed.items.a1, rev: item.rev, title: 'Titre voulu' });
-    expect((await call(kit.paul.app, 'items.get', { id: kit.seed.items.a1 })).title).toBe('Titre voulu');
+    const other = await call(kit.paul.app, 'items.get', { id: kit.seed.items.other });
+    await call(kit.paul.app, 'items.update', { id: kit.seed.items.other, rev: other.rev, title: 'Libre' });
+    // Un second projet donné à Léa : l'accord du premier ne le couvre pas.
+    const free = await seedTableauLibre(kit.paul.app);
+    await call(kit.paul.app, 'projectfile.give', { projectId: free.projectId, plain: true, to: 'Léa', until: '2026-11-15' });
+    const refused = await fail(call(kit.paul.app, 'board.setDone', { itemId: free.cardId, done: true }));
+    expect(refused.details).toMatchObject({ reason: REASON, projectId: free.projectId, counterpartName: 'Léa' });
+    await call(kit.paul.app, 'projectfile.confirmLentWrite', { projectId: free.projectId, token: refused.details.token });
+    // Et celui de Léa ne couvre pas le premier, qui garde sa propre échéance.
+    kit.paul.clock.shift(121_000);
+    expect((await fail(edit('Après 2 minutes'))).details.reason).toBe(REASON);
   });
 
-  it('l’accord s’éteint après 60 secondes (horloge injectée)', async () => {
+  it('l’accord s’éteint à 2 minutes pile (horloge injectée), pas avant', async () => {
     kit = await relayKit();
     await give();
-    const err = await fail(edit('Trop tard'));
-    await confirmFor(err);
-    kit.paul.clock.shift(61_000);
-    const item = await call(kit.paul.app, 'items.get', { id: kit.seed.items.a1 });
-    const late = await fail(call(kit.paul.app, 'items.update', { id: kit.seed.items.a1, rev: item.rev, title: 'Trop tard' }));
+    await confirmFor(await fail(edit('x')));
+    kit.paul.clock.shift(119_000);
+    await edit('Encore valable');
+    kit.paul.clock.shift(2_000);
+    const late = await fail(edit('Trop tard'));
     expect(late.details.reason).toBe(REASON);
-    expect((await call(kit.paul.app, 'items.get', { id: kit.seed.items.a1 })).title).not.toBe('Trop tard');
+    expect((await call(kit.paul.app, 'items.get', { id: kit.seed.items.a1 })).title).toBe('Encore valable');
+  });
+
+  it('l’accord s’éteint à la reprise de la main, au rendu et si le prêt est repris à nouveau', async () => {
+    kit = await relayKit();
+    await give();
+    await confirmFor(await fail(edit('a')));
+    await edit('Valable');
+    await call(kit.paul.app, 'projectfile.reclaim', { projectId: kit.seed.projectId, motive: 'Je reprends.' });
+    await edit('Libre'); // plus de prêt : libre
+    // Un nouveau prêt du même projet, dans les 2 minutes : l'ancien accord ne le couvre pas.
+    await give('Léa', '2026-11-20');
+    const err = await fail(edit('Nouveau prêt'));
+    expect(err.details).toMatchObject({ reason: REASON, counterpartName: 'Léa' });
+  });
+
+  it('l’accord s’éteint si le compte du poste change', async () => {
+    kit = await relayKit();
+    await give();
+    await confirmFor(await fail(edit('a')));
+    await edit('Même compte');
+    const session = kit.paul.app.requireSession();
+    const saved = session.actor;
+    session.actor = { id: 'autre-compte', name: 'Autre' } as never;
+    try {
+      const err = await fail(edit('Autre compte'));
+      expect(err.details.reason).toBe(REASON);
+    } finally {
+      session.actor = saved;
+    }
+  });
+
+  it('l’accord s’éteint quand l’état du projet change (suppression), et une écriture de fond reste refusée pendant l’accord', async () => {
+    kit = await relayKit();
+    await give();
+    await confirmFor(await fail(edit('a')));
+    const session = kit.paul.app.requireSession();
+    // Pendant l'accord, une écriture de fond (aucune personne) reste refusée avec la phrase du prêt, sans jeton.
+    let caught: any;
+    try {
+      session.projects.assertWritable(session.projects.get(kit.seed.projectId));
+    } catch (e) {
+      caught = e;
+    }
+    expect(caught.details).toMatchObject({ reason: REASON, token: null });
+    const p = await call(kit.paul.app, 'projects.get', { id: kit.seed.projectId });
+    const del = await call(kit.paul.app, 'projects.delete', { id: kit.seed.projectId, rev: p.project.rev });
+    // Le projet n'est plus dans l'état où la personne a confirmé : la restauration redemande.
+    const err = await fail(call(kit.paul.app, 'projects.restore', { id: kit.seed.projectId, rev: del.rev }));
+    expect(err.details.reason).toBe(REASON);
+  });
+
+  it('plusieurs refus en attente pour un projet : un seul accord écrit une seule trace', async () => {
+    kit = await relayKit();
+    await give();
+    const first = await fail(edit('Premier'));
+    const second = await fail(edit('Second', kit.seed.items.a2));
+    await confirmFor(first);
+    const again = await confirmFor(second);
+    expect(again.validForSeconds).toBeLessThanOrEqual(120);
+    expect(events('relay_write_confirmed')).toHaveLength(1);
   });
 
   it('un jeton éteint ou inconnu ne donne aucun accord, sans aucune trace', async () => {

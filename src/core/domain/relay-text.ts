@@ -2,12 +2,13 @@
  * Phrases du relais d'un projet (F3, UC-42 partiel) : état d'un prêt, échéance, bandeau de la fiche du projet. Noyau pur.
  * Mots du glossaire : « Chez Marie », « Prêté par Paul », « Rendre le projet » ; jamais « paquet », « relais », « empreinte »,
  * « synchroniser ». **Aucune phrase ne promet un verrou** : le prêt n'interdit rien, mais (F3B, D-87) une confirmation est
- * demandée avant chaque modification chez celui qui a donné ; un retour est refusé si le projet a changé. Un nom venu d'un fichier passe par `displayText` avant d'arriver ici (l'appelant). Proposé, à relire
+ * demandée avant de modifier chez celui qui a donné (valable 2 minutes pour ce projet) ; un retour est refusé si le projet a changé. Un nom venu d'un fichier passe par `displayText` avant d'arriver ici (l'appelant). Proposé, à relire
  * par le propriétaire (P-9).
  */
 import type { RelayClosedReason, RelayKind, RelayRole } from '../contracts/project-relay';
 import type { RelayDue } from './project-relay';
 import { plural } from './text';
+import { LENT_WINDOW_MINUTES } from './relay-guard';
 
 /** `2026-11-14` → `14/11/2026`. Une chaîne qui n'est pas une date est rendue telle quelle. */
 export function formatRelayDay(day: string): string {
@@ -62,15 +63,18 @@ export interface LentTextInput {
 }
 
 /** Fenêtre de confirmation (D-87 (2)) : à qui, depuis quand, jusqu'à quand, et ce que cela change pour le retour. Mots simples. */
+/** Ce que la confirmation vaut, dit en mots simples (D-91) : une seule fois pour les gestes qui suivent. */
+export const LENT_WINDOW_NOTE = `Valable ${LENT_WINDOW_MINUTES} minutes pour ce projet.`;
+
 export function lentWindowText(v: LentTextInput): { title: string; body: string } {
   const since = formatRelayDay(v.since);
   const effect = `Si vous le modifiez ici, le retour de ${v.counterpartName} peut ne plus pouvoir s’appliquer à ce projet : son fichier restera dans le dossier partagé.`;
   if (v.relayKind === 'transfer' || v.until === null) {
-    return { title: `Vous avez donné ce projet à ${v.counterpartName}`, body: `Vous l’avez donné le ${since}. ${effect}` };
+    return { title: `Vous avez donné ce projet à ${v.counterpartName}`, body: `Vous l’avez donné le ${since}. ${effect} ${LENT_WINDOW_NOTE}` };
   }
   const until = formatRelayDay(v.until);
   const period = v.overdueDays > 0 ? `Vous l’avez prêté le ${since} ; il devait être rendu le ${until}.` : `Vous l’avez prêté le ${since}, jusqu’au ${until}.`;
-  return { title: `Ce projet est chez ${v.counterpartName}`, body: `${period} ${effect}` };
+  return { title: `Ce projet est chez ${v.counterpartName}`, body: `${period} ${effect} ${LENT_WINDOW_NOTE}` };
 }
 
 /** Phrase de repli d'un refus pour un appelant qui ne sait pas rejouer. */

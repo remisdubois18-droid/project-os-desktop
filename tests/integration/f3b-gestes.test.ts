@@ -13,7 +13,9 @@ let kit: RelayKit;
 afterEach(() => kit?.env.cleanup());
 
 /** Joue une suite d'appels comme l'écran : chaque refus est confirmé puis rejoué une fois ; rend le nombre de confirmations. */
-async function windowsFor(steps: Array<() => Promise<unknown>>): Promise<number> {
+async function windowsFor(steps: Array<() => Promise<unknown>>, alone = true): Promise<number> {
+  // Chaque geste est mesuré seul : l'accord de 2 minutes du geste précédent est échu (horloge injectée).
+  if (alone) kit.paul.clock.shift(121_000);
   let windows = 0;
   const origin = kit.paul.app.call.bind(kit.paul.app) as (m: string, p?: unknown) => Promise<unknown>;
   const counting = (async (m: string, p?: unknown) => {
@@ -64,7 +66,23 @@ describe('F3B — nombre de confirmations par geste courant (mesure)', () => {
         },
       ]),
     };
-    // Chiffres mesurés ce jour (ils vont au Journal de la fiche) : un geste à un appel = une confirmation ; l'ajout rapide en demande deux.
+    // Les mêmes gestes enchaînés dans les 2 minutes (accord pour ce projet, D-91) : une seule fenêtre en tout.
+    kit.paul.clock.shift(121_000);
+    const chained = await windowsFor(
+      [
+        c('comment.add', { itemId: a, text: 'Enchaîné' }),
+        c('checklist.add', { itemId: a, text: 'Enchaîné' }),
+        c('board.placeCard', { itemId: a, viewKey: 'kanban', columnId: col }),
+        c('items.reorder', { id: a, rank: 'n' }),
+        async () => {
+          const created = await call(kit.paul.app, 'items.create', { projectId: p, typeKey: 'action', title: 'Rapide 2', fields: {} });
+          return call(kit.paul.app, 'board.placeCard', { itemId: created.id, viewKey: 'kanban', columnId: col });
+        },
+      ],
+      false,
+    );
+    expect(chained).toBe(1);
+    // Chiffres mesurés ce jour (ils vont au Journal de la fiche), chaque geste seul : une fenêtre ; l'ajout rapide aussi (le repli par série).
     expect(measured).toEqual({
       'cocher « Terminé » (Tableau libre)': 1,
       'modifier une fiche': 1,
@@ -72,7 +90,7 @@ describe('F3B — nombre de confirmations par geste courant (mesure)', () => {
       'ajouter une case': 1,
       'glisser une carte (changer de colonne)': 1,
       'Alt + flèche (un cran)': 1,
-      'ajout rapide dans une colonne (créer puis placer)': 2,
+      'ajout rapide dans une colonne (créer puis placer)': 1,
     });
   });
 });
