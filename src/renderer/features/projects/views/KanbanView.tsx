@@ -636,6 +636,8 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
       data-filter-frame=""
       {...filterKeys.frameProps}
       onKeyDown={(e) => {
+        // Les touches « f » et « x » du filtre (TL3) restent servies : mon gestionnaire s'ajoute au sien, il ne le remplace pas.
+        filterKeys.frameProps.onKeyDown(e);
         // Échap quitte le mode « Choisir des cartes », sauf si une fenêtre est ouverte ou si un champ de saisie a le focus (ils gardent la main).
         if (e.key !== 'Escape' || !select.active || select.busy || e.defaultPrevented || document.querySelector('[role="dialog"]')) return;
         const target = e.target as HTMLElement;

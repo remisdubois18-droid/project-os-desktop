@@ -92,7 +92,7 @@ test('comptes limités : entrées de menu absentes sans le droit, gestes complet
 
   // Dana : ni étiquettes ni clôture (aucun droit), l'historique reste.
   await boardMenuButton(page).click();
-  await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Éléments archivés (0)…', 'Historique du projet']);
+  await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Choisir des cartes', 'Éléments archivés (0)…', 'Historique du projet']);
   await page.keyboard.press('Escape');
 
   // Bob : le menu complet, la fenêtre d'étiquettes sans carte, l'historique, la fenêtre de clôture ouverte puis annulée.
