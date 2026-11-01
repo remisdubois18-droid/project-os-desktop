@@ -15,7 +15,7 @@ import { toIsoDate } from '../../../../core/domain/dates';
 import { moduleColumnsFor } from '../../../../core/domain/view-columns';
 import { call, toApiError } from '../../../api/client';
 import { useToast } from '../../../components/toast';
-import type { ProjectContext } from '../../types';
+import type { ProjectContext, ViewExportScope } from '../../types';
 import { isCopy } from '../copy-text';
 import { useModuleColumnValues } from './module-columns';
 import { announceEdge, announcePosition, KEYBOARD_HINT } from './kanban-messages';
@@ -53,6 +53,7 @@ import { useBoardMenus, useMenuRights } from './use-board-menus';
 import { computeFilterContext, useFilterKeys, useSharedFilter } from './use-shared-filter';
 import { intakeColumnId, ranksToAppend, withoutArchived } from '../../../../core/domain/board-archive';
 import { ArchivePanel, ArchiveUndoBar } from './KanbanArchivePanel';
+import { ExportScopePublisher } from './export-scope-publisher';
 import { INTAKE_ALREADY, archiveAllFailed, archiveFailed, archiveColumnFailed, cardsArchivedAnnouncement, cardsMovedAnnouncement, cardsRestoredAnnouncement, columnArchivedAnnouncement, intakeFailed, intakeSetAnnouncement, intakeTooMany, moveAllFailed, restoreFailed } from './kanban-archive-messages';
 import { ArchiveAllDialog, MoveAllDialog } from './KanbanMoveAllDialog';
 import { useArchiveState } from './use-archive-state';
@@ -279,6 +280,14 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const filtering = isFilterActive(filter);
   const shownColumns = columns.map((c) => ({ ...c, shown: filtering ? applyFilter(c.cards, filter, filterEnv) : c.cards }));
   const hiddenCards = hiddenCardCount(columns, filter, filterEnv);
+  // Ce que l'export peut offrir (TL3C, D-97) : « affiché » = les cartes réellement dessinées dans les colonnes ; un élément hors colonne
+  // affichée (étapes fixes, lecture limitée) n'y est pas, mais il est dans « tout » ; « tout » = éléments des types de la vue, archivés compris.
+  const exportScope: ViewExportScope = {
+    total: ctx.items.filter((i) => view.typeKeys.includes(i.typeKey)).length,
+    shownIds: shownColumns.flatMap((c) => c.shown.map((i) => i.id)),
+    filterActive: filtering,
+    archived: archive.hidden.size === 0 ? 0 : ctx.items.filter((i) => view.typeKeys.includes(i.typeKey) && archive.hidden.has(i.id)).length,
+  };
   // Limite de cartes : un geste qui fait atteindre ou dépasser la limite de la colonne d'arrivée l'annonce (jamais un refus).
   const limitNote = (to: DoneColumn | undefined, itemId: string): string | null => {
     if (!to || to.limit === undefined || doneIds.has(itemId)) return null;
@@ -602,6 +611,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
 
   return (
     <div className="kanban-wrap" ref={wrapRef} data-filter-frame="" {...filterKeys.frameProps}>
+      <ExportScopePublisher projectId={ctx.project.id} viewKey={view.key} scope={exportScope} />
       <KanbanModeNote steps={workflow !== null} methodName={ctx.method.definition.name} limited={board.fallback} menu={<KanbanBoardMenu keys={boardKeys} status={ctx.project.status} copy={copy} onSelect={onBoardEntry} archivedCount={archive.cards.length + archive.columns.length} />} />
       <KanbanFilterBar shared what="cartes" me={me} keys={filterKeys.keys} filter={filter} onChange={setFilter} labels={labels.limited ? null : (labels.state?.labels ?? null)} people={peopleIn(items, filterEnv.personOf)} hidden={hiddenCards} doneInfo={boxCards > 0 && !done.limited ? { done: doneIds.size, total: boxCards } : null} />
       {dueRangesOf(filter).includes('late') && info.mode === 'free' ? (
