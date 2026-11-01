@@ -88,6 +88,28 @@ const REFUSALS: Record<ProjectFileReason, SharingText> = {
   date_invalid: { finding: 'La date de fin n’est pas valable : elle doit être un jour réel du calendrier, pas avant aujourd’hui et dans les trois ans.', advice: `Choisissez une autre date, ou laissez vide pour donner définitivement. ${NOTHING_WRITTEN}` },
   already_taken: { finding: 'Vous avez déjà repris ce don sur ce poste.', advice: `Il n’est pas repris une seconde fois. ${NOTHING_CHANGED}` },
   in_trash: { finding: 'Ce projet est dans la corbeille de ce poste.', advice: `Restaurez-le d’abord, puis recommencez. ${NOTHING_WRITTEN}` },
+  // Signature des fichiers (F1B). Aucune phrase ne reprend un nom ni un repère du fichier.
+  unsigned: {
+    finding: 'Ce fichier a été fait avant l’arrivée de la signature : Project OS ne peut pas vérifier qui l’a fait.',
+    advice: `Demandez à la personne de l’enregistrer de nouveau. ${NOTHING_CHANGED}`,
+  },
+  signature_invalid: {
+    finding: 'La signature de ce fichier est fausse : il a été modifié, ou il n’est pas ce qu’il prétend être.',
+    advice: `Ne l’utilisez pas et prévenez la personne qui vous l’a donné. ${NOTHING_CHANGED}`,
+  },
+  signer_unknown: {
+    finding: 'Ce fichier est signé par une personne que ce poste ne connaît pas.',
+    advice: `Vérifiez que c’est bien elle, puis cliquez sur « C’est bien cette personne ». ${NOTHING_CHANGED}`,
+  },
+  signer_retired: {
+    finding: 'Ce fichier est signé par une personne que vous avez décidé de ne plus reconnaître.',
+    advice: `Il n’est pas utilisé. Si c’est une erreur, reconnaissez-la de nouveau depuis un de ses fichiers. ${NOTHING_CHANGED}`,
+  },
+  signing_unavailable: {
+    finding: 'Le coffre de ce poste n’est pas utilisable : le fichier ne peut pas être signé.',
+    advice: `Choisissez un coffre dans Paramètres › Coffre, puis réessayez. ${NOTHING_WRITTEN}`,
+  },
+  own_signer: { finding: 'Ce fichier a été fait par ce poste : il est déjà reconnu.', advice: `Il n’y a rien à retirer. ${NOTHING_CHANGED}` },
 };
 
 /** Phrases propres à la différence de version : le côté en retard est nommé. Sans côté (colonnes différentes à versions égales) : phrase générique. */

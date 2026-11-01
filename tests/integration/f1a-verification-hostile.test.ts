@@ -104,7 +104,7 @@ describe('F1A — famille A : fichiers abîmés', () => {
   });
   it('un format plus récent', async () => {
     const { header, bodyText } = splitFile(good);
-    await refused(put(joinFile({ ...header, formatVersion: 2 }, bodyText)), 'too_new');
+    await refused(put(joinFile({ ...header, formatVersion: 3 }, bodyText)), 'too_new');
   });
 });
 
