@@ -54,6 +54,13 @@ export const ITEM_ARCHIVED_DETAIL = 'Elle n’apparaît ni sur le tableau ni dan
 export const archivedMention = (n: number, withExport: boolean): string =>
   `${plural(n, 'élément archivé masqué', 'éléments archivés masqués')}. Ils se restaurent depuis « ${ARCHIVE_ENTRY.replace('…', '')} » du tableau Kanban.${withExport ? ' L’export de la vue les contient.' : ''}`;
 
+/**
+ * Mention de la Liste depuis le choix à l'export (TL3B) : l'export de la Liste contient les cartes archivées seulement si la
+ * personne choisit « tout exporter ». `archivedMention` garde son texte (les essais de T4a restent vrais).
+ */
+export const archivedMentionChoice = (n: number): string =>
+  `${archivedMention(n, false)} L’export de la vue les contient, sauf si vous choisissez « seulement ce qui est affiché ».`;
+
 // ---- Colonnes archivées (T4b)
 export const ARCHIVE_COLUMN_ENTRY = 'Archiver la colonne';
 /** Nom accessible de l'entrée du menu et du bouton de la fenêtre « Colonnes » : l'objet est toujours nommé, le nom de la colonne coupé de façon idempotente. */

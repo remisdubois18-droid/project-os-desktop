@@ -75,8 +75,10 @@ export type FilterNoun = 'cartes' | 'éléments';
 
 export const filterTitle = (what: FilterNoun = 'cartes'): string => `Filtrer les ${what}`;
 /** Note de la fenêtre quand le filtre est commun et gardé pendant la session (le texte de D2A, `FILTER_NOTE`, reste pour l'ancienne barre). */
-export const SHARED_FILTER_NOTE = (what: FilterNoun = 'cartes'): string =>
-  `Le filtre ne change aucune donnée : il cache seulement des ${what} sur cet écran. Il est gardé tant que l’application reste ouverte et que vous restez dans ce projet ; il vaut pour le Kanban, la Liste, le Calendrier et le Planning. L’export de la vue n’en tient pas compte.`;
+/** Règle de l'export : `'ignored'` (défaut : l'export n'en tient pas compte) ou `'choice'` (la Liste : on choisit à l'export, TL3B). */
+export type ExportRule = 'ignored' | 'choice';
+export const SHARED_FILTER_NOTE = (what: FilterNoun = 'cartes', exportRule: ExportRule = 'ignored'): string =>
+  `Le filtre ne change aucune donnée : il cache seulement des ${what} sur cet écran. Il est gardé tant que l’application reste ouverte et que vous restez dans ce projet ; il vaut pour le Kanban, la Liste, le Calendrier et le Planning. ${exportRule === 'choice' ? 'À l’export, vous choisissez : tout, ou seulement ce qui est affiché.' : 'L’export de la vue n’en tient pas compte.'}`;
 export const hiddenByFilterOf = (n = 0, what: FilterNoun = 'cartes'): string =>
   what === 'cartes' ? hiddenByFilter(n) : n === 0 ? 'Le filtre est actif : aucun élément n’est masqué' : `${plural(n, 'élément masqué', 'éléments masqués')} par le filtre`;
 
