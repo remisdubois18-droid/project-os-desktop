@@ -76,12 +76,13 @@ describe('barre du filtre complet (filtre commun)', () => {
     expect(t).toContain(SHARED_FILTER_NOTE('éléments'));
     expect(t).not.toContain('Filtrer les cartes');
   });
-  it('la note dit la vérité : gardé pendant la session, quatre vues, export non filtré', () => {
+  it('la note dit la vérité : gardé pendant la session, quatre vues, l’export se choisit (TL3C, P5)', () => {
     const n = SHARED_FILTER_NOTE('cartes');
     expect(n).toContain('Le filtre ne change aucune donnée : il cache seulement des cartes sur cet écran.');
     expect(n).toContain('tant que l’application reste ouverte et que vous restez dans ce projet');
     expect(n).toContain('le Kanban, la Liste, le Calendrier et le Planning');
-    expect(n).toContain('L’export de la vue n’en tient pas compte.');
+    expect(n).toContain('À l’export, vous choisissez : tout, ou seulement ce qui est affiché.');
+    expect(n).not.toContain('n’en tient pas compte');
   });
   it('cases cochées selon le filtre ; « Effacer le filtre » actif', () => {
     const html = full({ filter: f({ due: ['today', 'month'], mine: true, doneOnly: true }) });

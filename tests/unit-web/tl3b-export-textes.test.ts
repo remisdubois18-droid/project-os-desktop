@@ -34,22 +34,18 @@ describe('phrases du choix', () => {
   });
 });
 
-describe('passages d’autres chantiers : texte par défaut inchangé', () => {
-  it('SHARED_FILTER_NOTE : sans paramètre, elle dit encore que l’export n’en tient pas compte (essais de TL3 et D2A)', () => {
-    expect(SHARED_FILTER_NOTE()).toMatch(/L’export de la vue n’en tient pas compte\.$/);
-    expect(SHARED_FILTER_NOTE('éléments')).toMatch(/L’export de la vue n’en tient pas compte\.$/);
+describe('passages d’autres chantiers : texte amendé par TL3C (P5), mention d’archive inchangée', () => {
+  it('SHARED_FILTER_NOTE : les quatre vues disent la même chose de l’export (TL3C, P5)', () => {
+    for (const t of [SHARED_FILTER_NOTE(), SHARED_FILTER_NOTE('éléments')]) {
+      expect(t).toMatch(/À l’export, vous choisissez : tout, ou seulement ce qui est affiché\.$/);
+      expect(t).not.toContain('n’en tient pas compte');
+    }
+    expect(SHARED_FILTER_NOTE('éléments').replace(/ À l’export.*$/, '')).toBe(SHARED_FILTER_NOTE('cartes').replace(/ À l’export.*$/, '').replace('des cartes', 'des éléments'));
   });
-  it('SHARED_FILTER_NOTE : dans la Liste, elle dit que l’on choisit à l’export', () => {
-    const t = SHARED_FILTER_NOTE('éléments', 'choice');
-    expect(t).toContain('À l’export, vous choisissez : tout, ou seulement ce qui est affiché.');
-    expect(t).not.toContain('n’en tient pas compte');
-    expect(t.replace(/ À l’export.*$/, '')).toBe(SHARED_FILTER_NOTE('éléments').replace(/ L’export de la vue n’en tient pas compte\.$/, ''));
-  });
-  it('la barre : la note change seulement avec `exportRule`', () => {
+  it('la barre rendue : la même note, sans paramètre à passer', () => {
     const bar = (extra: object) => text(renderToStaticMarkup(createElement(KanbanFilterBar, { filter: EMPTY_FILTER, onChange: () => undefined, labels: [], people: [], hidden: 0, defaultOpen: true, shared: true, what: 'éléments', ...extra })));
-    expect(bar({})).toContain('n’en tient pas compte');
-    expect(bar({ exportRule: 'choice' })).toContain('vous choisissez : tout, ou seulement ce qui est affiché');
-    expect(bar({ exportRule: 'choice' })).not.toContain('n’en tient pas compte');
+    expect(bar({})).toContain('vous choisissez : tout, ou seulement ce qui est affiché');
+    expect(bar({})).not.toContain('n’en tient pas compte');
   });
   it('archivedMention garde son texte (essais de T4a) ; la variante de la Liste ajoute la réserve', () => {
     expect(archivedMention(3, true)).toMatch(/L’export de la vue les contient\.$/);

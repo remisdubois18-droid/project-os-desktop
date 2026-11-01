@@ -4,10 +4,11 @@ import type { ViewDef } from '../../../../core/contracts/method';
 import { addDays, dayNumber, formatDateFr, fromDayNumber, toIsoDate } from '../../../../core/domain/dates';
 import { stateCategory } from '../../../../core/domain/method-model';
 import { OverdueTag, overdueIds } from '../../../components/overdue';
-import type { ProjectContext } from '../../types';
+import type { ProjectContext, ViewExportScope } from '../../types';
 import { isCopy } from '../copy-text';
 import { dateOf, refNumber } from './common';
 import { ArchiveMention } from './KanbanArchivePanel';
+import { ExportScopePublisher } from './export-scope-publisher';
 import { KanbanFilterBar } from './KanbanFilterBar';
 import { FILTER_EMPTY_PLANNING } from './kanban-filter-messages';
 import { useViewFilter } from './use-shared-filter';
@@ -24,6 +25,12 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
   // Filtre commun des vues (TL3) : une ligne masquée n'est pas rendue ; « Non planifiés » ne liste que les éléments gardés.
   const filter = useViewFilter(ctx, view.typeKeys, viewItems);
   const items = [...filter.kept].sort((a, b) => refNumber(a.ref) - refNumber(b.ref));
+
+  // Ce que l'export peut offrir (TL3C) : tout ce que le filtre retient est affiché (lignes datées et « Non planifiés »).
+  const exportScope = useMemo<ViewExportScope>(
+    () => ({ total: viewItems.length, shownIds: filter.kept.map((i) => i.id), filterActive: filter.active, archived: filter.archived }),
+    [viewItems.length, filter.kept, filter.active, filter.archived],
+  );
 
   const rows = useMemo(
     () =>
@@ -57,8 +64,9 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
 
   return (
     <div className="view timeline" data-view={view.key} data-filter-frame="" {...filter.frameProps}>
+      <ExportScopePublisher projectId={ctx.project.id} viewKey={view.key} scope={exportScope} />
       <KanbanFilterBar {...filter.barProps} />
-      <ArchiveMention count={filter.archived} withExport={false} />
+      <ArchiveMention count={filter.archived} withExport={true} exportRule="choice" />
       {planned.length === 0 &&
         (filter.active && viewItems.length > 0 && unplanned.length === 0 ? (
           <p className="muted" role="status" data-testid="view-filter-empty">
