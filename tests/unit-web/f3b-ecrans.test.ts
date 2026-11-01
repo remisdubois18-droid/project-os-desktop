@@ -139,3 +139,28 @@ describe('F3B — bandeau : la phrase n’est dite que chez celui qui a donné',
     expect(relayBannerHint([], 'p1')).toBeNull();
   });
 });
+
+/* ------------------------------------------------------------------ Partie B : bandeau de fin de prêt (logique pure) ---- */
+import { closeLabelOf, nextFocusAfterClose, shownNotices, withoutNotice } from '../../src/renderer/features/sharing/end-notice-messages';
+
+describe('F3B partie B — bandeau de fin de prêt (logique)', () => {
+  const n = (i: number) => ({ id: `id-${i}`, kind: 'returned' as const, projectId: `p${i}`, projectName: `Projet ${i}`, fromName: 'Marie', text: `Texte ${i}` });
+  it('au plus trois messages, puis « et N autres » accordé', () => {
+    expect(shownNotices([n(1), n(2), n(3)])).toEqual({ shown: [n(1), n(2), n(3)], more: null });
+    expect(shownNotices([n(1), n(2), n(3), n(4)]).more).toBe('et 1 autre message dans Partage de projets.');
+    expect(shownNotices([1, 2, 3, 4, 5, 6].map(n)).more).toBe('et 3 autres messages dans Partage de projets.');
+    expect(shownNotices([])).toEqual({ shown: [], more: null });
+  });
+  it('fermer retire le message (idempotent) ; le focus passe au suivant ou à la page', () => {
+    const all = [n(1), n(2), n(3), n(4)];
+    expect(withoutNotice(all, 'id-2').map((x) => x.id)).toEqual(['id-1', 'id-3', 'id-4']);
+    expect(withoutNotice(withoutNotice(all, 'id-2'), 'id-2')).toHaveLength(3);
+    expect(nextFocusAfterClose(all, 'id-1')).toBe('id-2');
+    expect(nextFocusAfterClose([n(1)], 'id-1')).toBeNull();
+  });
+  it('aucun état d’un message précédent : la logique ne garde rien entre deux appels', () => {
+    expect(shownNotices([n(1)]).shown[0]!.text).toBe('Texte 1');
+    expect(shownNotices([n(9)]).shown[0]!.text).toBe('Texte 9');
+    expect(closeLabelOf(n(1))).toBe('Fermer le message sur « Projet 1 »');
+  });
+});

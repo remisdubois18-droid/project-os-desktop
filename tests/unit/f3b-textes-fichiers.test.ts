@@ -6,7 +6,14 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 const FORBIDDEN = /verrou|bloqu|\bgel\b|relais|paquet|empreinte|accord|synchronis/i;
-const NEW_FILES = ['src/renderer/features/sharing/LentConfirmGate.tsx', 'src/renderer/features/sharing/lent-confirm-messages.ts'];
+const NEW_FILES = [
+  'src/renderer/features/sharing/LentConfirmGate.tsx',
+  'src/renderer/features/sharing/lent-confirm-messages.ts',
+  // Partie B : bandeau de fin de prêt.
+  'src/renderer/features/sharing/RelayEndNotices.tsx',
+  'src/renderer/features/sharing/end-notice-messages.ts',
+  'src/renderer/features/sharing/use-end-notices.ts',
+];
 
 describe('F3B — fichiers d’écran neufs (balayage statique)', () => {
   it('les fichiers neufs n’écrivent aucun mot interdit dans leurs chaînes affichées et ne recopient pas `plural`', () => {

@@ -18,3 +18,19 @@ describe('F3B — textes de la confirmation', () => {
     }
   });
 });
+
+import { endNoticeText } from '../../src/core/domain/relay-text';
+describe('F3B partie B — textes du message de fin de prêt', () => {
+  it('aucun mot interdit, aucun pronom deviné, aucun motif ni nombre', () => {
+    for (const t of [
+      endNoticeText({ kind: 'returned', fromName: 'Marie', projectName: 'Déménagement', previousName: 'Marie' }),
+      endNoticeText({ kind: 'taken_over', fromName: 'Léa', projectName: 'Déménagement', previousName: 'Marie' }),
+      endNoticeText({ kind: 'taken_over', fromName: 'Léa', projectName: 'Déménagement', previousName: null }),
+    ]) {
+      expect(t).not.toMatch(/verrou|bloqu|\bgel\b|relais|paquet|empreinte|accord|synchronis/i);
+      expect(t).not.toMatch(/\b(elle|il|lui)\b/i);
+      expect(t).not.toMatch(/motif|\d/);
+      expect(t.startsWith('Un fichier du dossier partagé dit que')).toBe(true);
+    }
+  });
+});

@@ -43,6 +43,21 @@ describe('F3B partie B — fin de prêt', () => {
     expect(await notices(kit.paul)).toEqual([]);
   });
 
+  it('retour appliqué par Paul (le prêt se ferme) : plus de message, et la modification n’est plus confirmée', async () => {
+    kit = await relayKit();
+    await lend(kit);
+    await take(kit);
+    await marieGivesBack(kit);
+    expect(await notices(kit.paul)).toHaveLength(1);
+    const name = kit.files().find((f) => f.includes('-retour-'))!;
+    const path = `${kit.reserved}/${name}`;
+    const view = await call(kit.paul.app, 'projectfile.inspect', { filePath: path });
+    await call(kit.paul.app, 'projectfile.take', { filePath: path, expected: { bodySha256: view.bodySha256, offerId: view.relay.offer?.relayId ?? null, motiveRequired: view.relay.motiveRequired } });
+    expect(await notices(kit.paul)).toEqual([]);
+    const relays = await call(kit.paul.app, 'projectfile.relays', {});
+    expect(relays.find((r: any) => r.projectId === kit.seed.projectId).state).toBe('closed');
+  });
+
   it('un prêt expiré (date dépassée) ne termine rien : aucun message', async () => {
     kit = await relayKit();
     await lend(kit);
