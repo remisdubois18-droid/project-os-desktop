@@ -15,7 +15,7 @@ import { viewColumn, viewColumnKeys, viewRows } from '../../../../core/domain/vi
 import { EmptyState, ErrorBanner } from '../../../components/ui';
 import { OverdueTag, overdueIds } from '../../../components/overdue';
 import { plural } from '../../../components/text';
-import type { ProjectContext } from '../../types';
+import type { ProjectContext, ViewExportScope } from '../../types';
 import { COPY_EMPTY_DETAIL, COPY_EMPTY_TITLE, copyScopeCount, isCopy } from '../copy-text';
 import { useViewTableOptions } from '../projectNavAdapter';
 import { StateBadge } from '../StateBadge';
@@ -53,6 +53,11 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
   // Filtre commun des vues (TL3) : s'ajoute à la recherche et au masquage de cette liste ; ne change aucune donnée.
   const filter = useViewFilter(ctx, view.typeKeys, ownRows);
   const rows = filter.kept;
+  // Ce que l'export de la Liste peut offrir (TL3B) : « tout » = `ownRows` (recherche et masquage de la Liste, sans le filtre), « affiché » = `rows`.
+  const scope = useMemo<ViewExportScope>(
+    () => ({ total: ownRows.length, shownIds: rows.map((i) => i.id), filterActive: filter.active, archived: filter.archived }),
+    [ownRows, rows, filter.active, filter.archived],
+  );
   // Retard : règle du noyau (R1), affiché à côté du statut (ou du titre sans colonne de statut).
   const late = useMemo(() => overdueIds(def, ctx.items), [def, ctx.items]);
   const lateColumn = columns.includes('state') ? 'state' : 'title';
@@ -64,8 +69,8 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
           {resetNote}
         </p>
       )}
-      <KanbanFilterBar {...filter.barProps} />
-      <ArchiveMention count={filter.archived} withExport={true} />
+      <KanbanFilterBar {...filter.barProps} exportRule="choice" />
+      <ArchiveMention count={filter.archived} withExport={true} exportRule="choice" />
       <div className="view-toolbar">
         <label className="sr-only" htmlFor={`search-${view.key}`}>
           Rechercher
@@ -76,7 +81,7 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
           Masquer les éléments terminés ou annulés
         </label>
         <span className="muted small">{copy ? copyScopeCount(rows.length) : plural(rows.length, 'élément', 'éléments', 'Aucun élément')}</span>
-        <ViewActions view={view} ctx={ctx} options={options} />
+        <ViewActions view={view} ctx={ctx} options={options} scope={scope} />
       </div>
       {computed.error && <ErrorBanner error={computed.error} />}
       {rows.length === 0 ? (

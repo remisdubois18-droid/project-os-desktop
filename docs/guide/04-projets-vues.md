@@ -253,8 +253,7 @@ l'écran seulement, jamais sur le disque** : il survit à l'ouverture d'une fich
 l'application reste ouverte et que vous restez dans ce projet, sous le même compte. Il est **oublié** à la fermeture de
 l'application, à l'ouverture d'un autre projet et au changement de compte. « Cette semaine » est la semaine civile, du lundi
 au dimanche, quelle que soit l'étape de la carte ; ce n'est **pas** le « Cette semaine » des réunions (aujourd'hui et les six
-jours suivants). L'**export de la vue** (« Exporter… ») **ne tient pas compte du filtre** : il contient tout ce que la vue
-exporterait sans filtre.
+jours suivants). **À l'export** (« Exporter… »), la **Liste** vous laisse choisir entre tout et seulement ce qui est affiché (voir « Exporter une vue ») ; le **Kanban, le Calendrier et le Planning** exportent toutes leurs lignes, sans tenir compte du filtre.
 
 **Touches f et x.** Quand un contrôle de la vue (ou le cadre de la vue) a le focus, la touche **f** (ou **F**) ouvre la fenêtre
 « Filtrer » et la touche **x** (ou **X**) efface le filtre ; l'écran annonce « Filtre effacé… » ou, sans filtre actif, « Aucun
@@ -427,7 +426,7 @@ retirer du projet, utilisez Supprimer. »
 - **Les autres vues.** La Liste, le Calendrier et le Planning ne montrent pas une carte archivée et le disent : « N éléments archivés
   masqués. Ils se restaurent depuis « Éléments archivés » du tableau Kanban. » (un texte simple, sans lien). Le nombre d’éléments de la Liste, les
   « sans date » du Calendrier et les « non planifiés » du Planning comptent les éléments gardés. **« Effacer » ne rend pas ces cartes** : ce n’est pas un
-  filtre. **L’export de la Liste contient toutes les cartes**, archivées comprises, et la mention le dit. Un projet **sans vue Kanban** ne
+  filtre. **L’export de la Liste contient toutes les cartes**, archivées comprises, **sauf si vous choisissez « Seulement ce qui est affiché »** dans la fenêtre d’export ; la mention le dit. Un projet **sans vue Kanban** ne
   masque rien (rien ne s’y archive : aucun chemin de restauration n’existerait).
 - **Les rappels des cartes du tableau.** Une carte archivée ne rappelle plus ; restaurée, elle rappelle de nouveau. L’archive n’est lue que si
   votre compte a le droit de la lire ; sinon rien ne change pour lui.
@@ -591,9 +590,18 @@ personne devant l’écran, un lecteur d’écran, deux PC réels, le projet sup
 
 ## Exporter une vue
 
-Le bouton d’export d’une vue (**Exporter…**) enregistre ce qui est affiché — mêmes colonnes, recherche et tri ; le filtre « Filtrer » des vues n’est pas pris en compte —
-en `.xlsx`, `.ods` ou `.csv`, hors du dossier de l’espace. Les valeurs sont écrites en texte, sans formule ; un
+Le bouton d’export d’une vue (**Exporter…**) enregistre la vue — mêmes colonnes, recherche, masquage et tri —
+en `.xlsx`, `.ods`, `.csv` ou `.pdf`, hors du dossier de l’espace. Les valeurs sont écrites en texte, sans formule ; un
 fichier existant n’est remplacé qu’après votre confirmation (décision R-41, `STATUS.md` UC-23).
+
+**Dans la Liste, vous choisissez ce que vous exportez.** Quand ce que la Liste affiche diffère de tout — un **filtre** est actif, ou des **cartes archivées** sont masquées —, la fenêtre pose la question « Que voulez-vous exporter ? » avec deux réponses et leur nombre de lignes :
+
+- **Toutes les lignes de la liste** (réponse proposée à chaque ouverture) : comme avant. Ce sont les lignes de la Liste **avec sa recherche et son masquage des éléments terminés ou annulés** (le libellé les nomme quand ils sont actifs), **sans le filtre**, cartes archivées comprises. Sans filtre actif, le fichier est identique à celui d’avant.
+- **Seulement ce qui est affiché** : exactement les lignes que vous voyez, dans le même ordre et avec les mêmes colonnes. Cette réponse est grisée, avec sa raison, quand aucune ligne n’est affichée ou quand il y en a plus de 20 000.
+
+La phrase de tête dit le nombre de lignes de chaque cas. Les nombres sont ceux de l’écran **au moment où vous ouvrez la fenêtre** : ils ne bougent pas fenêtre ouverte. Le choix revient à « tout » à chaque ouverture, et n’est pas gardé. Sans écart (ni filtre, ni cartes archivées), aucun choix n’est montré : la fenêtre dit combien de lignes seront exportées. Le texte du filtre n’est écrit ni dans le fichier ni dans son nom. Exporter ne change aucune donnée du projet ni aucun nombre.
+
+Le **Kanban, le Calendrier et le Planning** n’offrent pas ce choix : ils exportent **toutes** les lignes de la vue, filtre actif ou non, et leur fenêtre le dit (« Toutes les lignes de la vue sont exportées, sans tenir compte du filtre. »).
 
 ![Exporter une vue](images/l03-export-vue.webp)
 
