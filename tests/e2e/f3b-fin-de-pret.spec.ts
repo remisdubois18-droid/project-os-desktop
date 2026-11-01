@@ -10,7 +10,7 @@ import { expect, test, type ElectronApplication, type Page } from '@playwright/t
 import { mkdirSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
-import { launch, sandbox, type Sandbox } from './app';
+import { ensureTestVault, launch, sandbox, type Sandbox } from './app';
 import { tabUntilFocused } from './helpers/keyboard';
 
 test.describe.configure({ mode: 'serial' });
@@ -100,6 +100,7 @@ test('Marie rend deux projets : Paul relance, voit deux messages, les ferme (cla
   try {
     let p = paul.page;
     await createSpace(p, paulBox, 'Espace de Paul', 'Paul');
+    await ensureTestVault(p); // le sceau de ce poste vit dans le coffre (F1B)
     const a = await invoke(p, 'projects.create', { name: 'Déménagement', code: 'DEM', methodKey: 'builtin.simple' });
     const b = await invoke(p, 'projects.create', { name: 'Autre chantier', code: 'AUT', methodKey: 'builtin.simple' });
     await chooseSharedFolder(paul.app, p);
@@ -109,15 +110,17 @@ test('Marie rend deux projets : Paul relance, voit deux messages, les ferme (cla
     /* Marie reprend les deux projets, puis les rend. */
     const m = marie.page;
     await createSpace(m, marieBox, 'Espace de Marie', 'Marie');
+    await ensureTestVault(m);
     await chooseSharedFolder(marie.app, m);
     for (const name of ['Déménagement', 'Autre chantier']) {
       let found: { path: string; insp: any } | null = null;
       for (const f of readdirSync(reserved).filter((x) => x.endsWith('.posprojet') && x.includes('-don-'))) {
+        await invoke(m, 'projectfile.recognize', { filePath: join(reserved, f), name: 'Paul' }); // Marie reconnaît Paul (vrai geste ; l'écran est prouvé par f1b)
         const insp = await invoke(m, 'projectfile.inspect', { filePath: join(reserved, f) });
         if (insp.project.name === name) found = { path: join(reserved, f), insp };
       }
       expect(found, `le don de « ${name} » doit être trouvé`).not.toBeNull();
-      await invoke(m, 'projectfile.take', { filePath: found!.path, expected: { bodySha256: found!.insp.bodySha256, offerId: found!.insp.relay.offer?.relayId ?? null, motiveRequired: found!.insp.relay.motiveRequired } });
+      await invoke(m, 'projectfile.take', { filePath: found!.path, expected: { bodySha256: found!.insp.bodySha256, offerId: found!.insp.relay.offer?.relayId ?? null, motiveRequired: found!.insp.relay.motiveRequired, signerFingerprint: found!.insp.signature.fingerprint } });
     }
     for (const mp of await invoke<any[]>(m, 'projects.list', {})) await invoke(m, 'projectfile.handBack', { projectId: mp.id, plain: true });
     expect(readdirSync(reserved).filter((f) => f.includes('-retour-'))).toHaveLength(2);
