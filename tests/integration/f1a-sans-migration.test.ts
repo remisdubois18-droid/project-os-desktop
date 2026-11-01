@@ -25,13 +25,13 @@ afterAll(() => env?.cleanup());
 const METHODS = ['projectfile.build', 'projectfile.inspect', 'projectfile.apply'] as const;
 
 describe('F1A — aucun schéma nouveau', () => {
-  it('le module n’a qu’une migration (F3 : projectfile.0001_project_relays) et qu’une table, propre au poste ; F1A elle-même n’en ajoute aucune', () => {
+  it('le module n’a que les migrations de F3 (projectfile.0001_project_relays) et de F1B (projectfile.0002_project_signers), deux tables propres au poste ; F1A elle-même n’en ajoute aucune', () => {
     const m = BACKEND_MODULES.find((x) => x.id === 'projectfile')!;
-    expect(m.migrations.map((x) => x.id)).toEqual(['projectfile.0001_project_relays']);
+    expect(m.migrations.map((x) => x.id)).toEqual(['projectfile.0001_project_relays', 'projectfile.0002_project_signers']);
     const ids = kit.a.requireSession().db.all<{ id: string }>('SELECT id FROM _migrations').map((x) => x.id);
-    expect(ids.filter((id) => id.startsWith('projectfile.'))).toEqual(['projectfile.0001_project_relays']);
+    expect(ids.filter((id) => id.startsWith('projectfile.'))).toEqual(['projectfile.0001_project_relays', 'projectfile.0002_project_signers']);
     const tables = kit.a.requireSession().db.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table'").map((t) => t.name);
-    expect(tables.filter((t) => /projectfile|project_file|relay/i.test(t))).toEqual(['project_relays']);
+    expect(tables.filter((t) => /projectfile|project_file|relay|signer/i.test(t)).sort()).toEqual(['project_relays', 'project_signers']);
   });
   it('méthodes jamais captées (déclaration du module)', () => {
     expect(BACKEND_MODULES.find((x) => x.id === 'projectfile')!.replication?.uncapturedMethods).toEqual(['projectfile.*']);
