@@ -34,6 +34,7 @@ import type {
   ServiceWriteDecision,
   ServiceWriteInput,
   ServiceWriteTarget,
+  LentWriteGate,
   ViewColumnProviders,
   WriteAuthorizer,
 } from '../modules/types';
@@ -95,6 +96,8 @@ export class WorkspaceSession {
   readonly projectDataProbes: ProjectDataProbes;
   /** Calcul des colonnes de vue par module (EC-09, EC-16). */
   readonly viewColumnProviders: ViewColumnProviders;
+  /** Garde d'un projet donné (F3B), fournie par le module `projectfile` ; `null` : aucun garde. */
+  readonly lentWriteGate: LentWriteGate | null;
   /** Crochets après transition d'un objet, fournis par les modules installés (SCR-A2b). */
   readonly itemTransitionHooks: ItemTransitionHooks;
   /** Crochets après création d'un projet, fournis par les modules installés (P1a). */
@@ -114,6 +117,7 @@ export class WorkspaceSession {
     methodBlockValidators?: MethodBlockValidators;
     projectDataProbes?: ProjectDataProbes;
     viewColumnProviders?: ViewColumnProviders;
+    lentWriteGate?: LentWriteGate | null;
     itemTransitionHooks?: ItemTransitionHooks;
     projectCreateHooks?: ProjectCreateHooks;
   }) {
@@ -126,6 +130,7 @@ export class WorkspaceSession {
     this.methodBlockValidators = opts.methodBlockValidators ?? new Map();
     this.projectDataProbes = opts.projectDataProbes ?? new Map();
     this.viewColumnProviders = opts.viewColumnProviders ?? new Map();
+    this.lentWriteGate = opts.lentWriteGate ?? null;
     this.itemTransitionHooks = opts.itemTransitionHooks ?? new Map();
     this.projectCreateHooks = opts.projectCreateHooks ?? new Map();
   }

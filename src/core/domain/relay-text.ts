@@ -49,3 +49,34 @@ export function bannerText(line: RelayLineView): string {
   if (line.kind === 'lend') return `Prêté par ${who(line.counterpartName)}${line.until ? ` jusqu’au ${formatRelayDay(line.until)}` : ''}`;
   return line.kind === 'takeover' ? `Repris sans l’accord de ${who(line.counterpartName)} le ${day}` : `Donné par ${who(line.counterpartName)} le ${day}`;
 }
+
+/* ------------------------------------------------------------------ Confirmation avant modification (F3B) -------- */
+
+/** Ce que la fenêtre de confirmation et le refus de repli disent d'un projet donné (verdict `ask` de `relay-guard`). */
+export interface LentTextInput {
+  relayKind: 'lend' | 'transfer';
+  counterpartName: string;
+  since: string;
+  until: string | null;
+  overdueDays: number;
+}
+
+/** Fenêtre de confirmation (D-87 (2)) : à qui, depuis quand, jusqu'à quand, et ce que cela change pour le retour. Mots simples. */
+export function lentWindowText(v: LentTextInput): { title: string; body: string } {
+  const since = formatRelayDay(v.since);
+  const effect = `Si vous le modifiez ici, le retour de ${v.counterpartName} peut ne plus pouvoir s’appliquer à ce projet : son fichier restera dans le dossier partagé.`;
+  if (v.relayKind === 'transfer' || v.until === null) {
+    return { title: `Vous avez donné ce projet à ${v.counterpartName}`, body: `Vous l’avez donné le ${since}. ${effect}` };
+  }
+  const until = formatRelayDay(v.until);
+  const period = v.overdueDays > 0 ? `Vous l’avez prêté le ${since} ; il devait être rendu le ${until}.` : `Vous l’avez prêté le ${since}, jusqu’au ${until}.`;
+  return { title: `Ce projet est chez ${v.counterpartName}`, body: `${period} ${effect}` };
+}
+
+/** Phrase de repli d'un refus pour un appelant qui ne sait pas rejouer. */
+export function lentFallbackText(v: LentTextInput): string {
+  const where = v.relayKind === 'transfer' ? `Vous avez donné ce projet à ${v.counterpartName}` : `Ce projet est chez ${v.counterpartName}`;
+  return `${where} : confirmez la modification dans l’application. Rien n’a été modifié.`;
+}
+
+export const LENT_DECLINED_TEXT = 'Rien n’a été modifié.';

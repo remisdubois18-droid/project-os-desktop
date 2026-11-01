@@ -336,8 +336,20 @@ export const projectfileParams = {
   'projectfile.reclaim': z.strictObject({ projectId: idSchema, motive: z.string().max(5_000) }),
   /** Prolonge un prêt (F3) : change **la date de ce poste** seulement ; l'autre poste garde celle qu'il a lue. */
   'projectfile.extend': z.strictObject({ projectId: idSchema, until: z.string().max(40) }),
+  /**
+   * Confirme, pour la personne, la modification refusée d'un projet qu'elle a donné (F3B, D-87 (2)). `token` est celui du refus
+   * (`details.token`, en mémoire du service) : l'accord ne vaut que pour **le rejeu de cet appel**, une seule fois, 60 secondes
+   * au plus. Refusée hors d'un appel de premier niveau et en espace d'équipe ; tracée (échec de la trace : aucun accord).
+   */
+  'projectfile.confirmLentWrite': z.strictObject({ projectId: idSchema, token: z.string().min(1).max(64) }),
   'projectfile.apply': z.strictObject({ filePath, expected: z.strictObject({ bodySha256: z.string().regex(/^[0-9a-f]{64}$/) }) }),
 };
+
+/** Réponse de `projectfile.confirmLentWrite` (F3B). */
+export interface ProjectLentConfirmed {
+  projectId: string;
+  validForSeconds: number;
+}
 
 export interface ProjectFileResults {
   'projectfile.build': ProjectFileBuilt;
@@ -352,6 +364,7 @@ export interface ProjectFileResults {
   'projectfile.handBack': ProjectFileHandedBack;
   'projectfile.reclaim': ProjectRelayChanged;
   'projectfile.extend': ProjectRelayChanged;
+  'projectfile.confirmLentWrite': ProjectLentConfirmed;
 }
 
 export type ProjectFileApi = ModuleApi<typeof projectfileParams, ProjectFileResults>;
