@@ -176,19 +176,23 @@ describe('fichier du projet de F1A (g)', () => {
     await a.call('items.create', { projectId: p.id, typeKey: 'carte', title: 'Carte', fields: { responsable: 'Camille', debut: '2026-11-02', echeance: '2026-11-20' } });
     const file = join(env.root, 'plan.posprojet');
     await a.call('projectfile.build', { projectId: p.id, filePath: file, plain: true });
-    const sha = (await a.call('projectfile.inspect', { filePath: file })).bodySha256;
+    const first = await a.call('projectfile.inspect', { filePath: file });
+    const sha = first.bodySha256;
+    const signerFingerprint = first.signature.fingerprint!;
 
     const b = await mk('B');
-    const ok = await b.call('projectfile.apply', { filePath: file, expected: { bodySha256: sha } });
+    await b.call('projectfile.recognize', { filePath: file, name: 'A' }); // B reconnaît A (F1B)
+    const ok = await b.call('projectfile.apply', { filePath: file, expected: { bodySha256: sha, signerFingerprint } });
     expect(ok.projectId).toBe(p.id);
     expect((await b.call('items.list', { projectId: p.id }))[0]!.fields).toMatchObject({ responsable: 'Camille', echeance: '2026-11-20' });
 
     // Poste simulé sans la 1.2.0 (déclencheurs d'immuabilité levés dans cette base d'essai seulement).
     const c = await mk('C');
+    await c.call('projectfile.recognize', { filePath: file, name: 'A' });
     const db = c.requireSession().db;
     for (const t of db.all<{ name: string }>(`SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'method_versions'`)) db.run(`DROP TRIGGER "${t.name}"`);
     db.run(`DELETE FROM method_versions WHERE method_key = 'builtin.board' AND version = '1.2.0'`);
-    const res = await c.call('projectfile.apply', { filePath: file, expected: { bodySha256: sha } }).then(() => 'appliqué', (e: Error) => `refus : ${e.message.slice(0, 120)}`);
+    const res = await c.call('projectfile.apply', { filePath: file, expected: { bodySha256: sha, signerFingerprint } }).then(() => 'appliqué', (e: Error) => `refus : ${e.message.slice(0, 120)}`);
     console.log('CONSTAT-TL1-g', res);
     expect(typeof res).toBe('string');
   }, 120_000);

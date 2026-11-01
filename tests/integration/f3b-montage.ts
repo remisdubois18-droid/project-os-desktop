@@ -13,7 +13,7 @@ export const lend = (kit: RelayKit, to: string | null = 'Marie', until: string |
 export async function take(kit: RelayKit, s: Station = kit.marie, name = kit.files().at(-1)!) {
   const path = `${kit.reserved}/${name}`;
   const view = await call(s.app, 'projectfile.inspect', { filePath: path });
-  await call(s.app, 'projectfile.take', { filePath: path, expected: { bodySha256: view.bodySha256, offerId: view.relay.offer?.relayId ?? null, motiveRequired: view.relay.motiveRequired } });
+  await call(s.app, 'projectfile.take', { filePath: path, expected: { bodySha256: view.bodySha256, offerId: view.relay.offer?.relayId ?? null, motiveRequired: view.relay.motiveRequired, signerFingerprint: view.signature.fingerprint } });
   return { path, view };
 }
 

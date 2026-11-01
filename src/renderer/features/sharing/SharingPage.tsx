@@ -4,7 +4,7 @@
  * nouveau ailleurs. En espace d'équipe, les deux gestes sont remplacés par une phrase (les projets s'y partagent par les droits).
  * Le nom est confirmé au premier geste de partage (fenêtre `NameDialog`) ; sa seule modification passe par la même fenêtre.
  */
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { call, toApiError } from '../../api/client';
 import { Spinner } from '../../components/ui';
 import { GivePanel } from './GivePanel';
@@ -14,6 +14,10 @@ import { OpenProjectPanel } from './OpenProjectPanel';
 import { RelaysPanel } from './RelaysPanel';
 import { SaveProjectPanel } from './SaveProjectPanel';
 import { SharedFolderBlock } from './SharedFolderBlock';
+import { SignersPanel } from './SignersPanel';
+import { showSigners } from './signature-messages';
+import { useSigners } from './use-signers';
+import { callIfAllowed } from '../../components/permissions';
 import { FOCUS_IDS, SHARING_TITLE, TEAM_GESTURES, refusalMessage } from './sharing-messages';
 import { useRelays } from './use-relays';
 import { useSharing } from './use-sharing';
@@ -21,13 +25,35 @@ import { useSharing } from './use-sharing';
 export function SharingPage() {
   const data = useSharing();
   const relays = useRelays();
+  const isTeam = data.team.data === true;
+  const people = useSigners(data.team.data === false);
+  const reloadList = data.list.reload;
+  const reloadPeople = people.reload;
+  // Remise à jour automatique (D-88 (2)) : à l'ouverture de la rubrique, les anciens fichiers que CE poste a fabriqués sont refaits et
+  // signés, sans geste. Droit lu sans trace ; rien n'est fait en espace d'équipe ni sans droit, et aucun repère n'est créé s'il n'y a rien à refaire.
+  useEffect(() => {
+    if (data.team.data !== false) return;
+    let active = true;
+    callIfAllowed('projectfile.refreshOwn', {}).then(
+      (r) => {
+        if (active && r && r.refreshed > 0) {
+          reloadList();
+          reloadPeople();
+        }
+      },
+      () => undefined,
+    );
+    return () => {
+      active = false;
+    };
+  }, [data.team.data, reloadList, reloadPeople]);
   const [dialog, setDialog] = useState<NameDialogMode | null>(null);
   const [dialogBusy, setDialogBusy] = useState(false);
   const [dialogError, setDialogError] = useState<string | null>(null);
   const settle = useRef<((ok: boolean) => void) | null>(null);
 
   if (data.team.data === undefined && data.team.loading) return <Spinner />;
-  const team = data.team.data === true;
+  const team = isTeam;
   const name = data.name.data;
 
   /** Ouvre la fenêtre de confirmation du nom ; rend vrai si la personne garde son nom (le nom est alors confirmé), faux si elle annule. */
@@ -113,7 +139,12 @@ export function SharingPage() {
               data.name.reload();
               relays.reload();
             }}
+            onRecognized={() => {
+              data.list.reload();
+              people.reload();
+            }}
           />
+          {showSigners(people.signers.data, data.list.data?.entries, people.self.data) && <SignersPanel signers={people.signers.data} self={people.self.data} reload={people.reload} />}
         </>
       )}
       <NameBlock status={name} team={team} onChange={openChange} />

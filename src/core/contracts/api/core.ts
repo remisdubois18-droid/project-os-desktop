@@ -90,6 +90,7 @@ export const HISTORY_KINDS = [
   'project_file_out',
   'project_relay',
   'project_relay_out',
+  'project_signer_out',
   'proposal',
   'provider',
   'provider_run',

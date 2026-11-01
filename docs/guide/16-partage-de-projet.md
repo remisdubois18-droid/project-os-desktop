@@ -2,6 +2,11 @@
 
 Cas d’usage : UC-42 (en partie), UC-03 (en partie), UC-37. [Retour au sommaire](README.md)
 
+**Signature des fichiers (chantier F1B-SIGNATURE-FICHIER, ajouté à ce chapitre)** : **intégré sous Linux, postes simulés** (deux applications
+Electron réelles sur la même machine, un coffre chacune). **Jamais essayé** : Windows, un vrai dossier réseau, deux ordinateurs
+réels, un vrai trousseau du système. Les décisions D-87 (4), D-88 et D-94 sont celles du propriétaire ; les points marqués
+« recommandation » ne sont pas confirmés. UC-42 et UC-03 restent **en partie** couverts.
+
 **État (source : `STATUS.md`, commit `dfb816a9`)** : livré par le chantier F2-DEPOT-DOSSIER, **intégré sous Linux, postes
 simulés** — deux applications dans un même processus et deux applications Electron réelles sur la même machine, avec un
 dossier local. **Jamais essayé** : Windows, un vrai dossier réseau, deux ordinateurs réels, une personne devant l’écran. Le
@@ -143,6 +148,61 @@ ne voyage pas (documents, pièces jointes, lots d’import, messagerie, textes p
 dans le dossier partagé, supprimez-le à la main si vous ne voulez plus qu’on puisse l’ouvrir. Si l’autre personne rend ensuite ses
 changements, le retour est refusé s’il se base sur un état ancien.
 
+## Signature et personnes reconnues
+
+Chaque fichier de projet que **cet ordinateur** écrit (enregistrer, donner, rendre) est **signé**. La signature dit de quel ordinateur
+vient le fichier et qu’il n’a pas changé depuis. Quand vous ouvrez le fichier d’une autre personne, votre ordinateur vérifie sa
+signature : il ne reprend le fichier que si cette personne est **reconnue**.
+
+- **Rien à faire tant que vous ne partagez pas.** Une personne seule qui ne partage rien ne voit ni « Personnes reconnues » ni un
+  mot de signature, et aucune clé n’est créée. Le bloc **Personnes reconnues** n’apparaît que s’il a quelque chose à dire : une
+  personne déjà reconnue, un fichier non reconnu dans la liste, ou le repère de votre ordinateur déjà créé.
+- **Chaque ligne de la liste dit l’état de la signature, en toutes lettres** : « Signé par vous », « Signé par Paul — reconnu »,
+  « Signature d’une personne que cet ordinateur ne connaît pas », « Sans signature : fait avant la signature », « Signature
+  fausse : ce fichier a été modifié ou n’est pas ce qu’il prétend être », « Personne que vous ne reconnaissez plus ».
+- **Un fichier d’une personne que votre ordinateur ne connaît pas** reste visible, mais son contenu n’est pas lu et il ne se reprend
+  pas. Ouvrez-le : le bouton **Reconnaître cette personne** ouvre une fenêtre qui montre le nom écrit dans le fichier (il n’est pas
+  vérifié, vous pouvez le corriger) et le **repère de son ordinateur**. **Aucun code n’est à recopier.** Demandez à la personne,
+  de vive voix ou par un message que vous avez reçu d’elle, le repère de son ordinateur (chez elle : **Partage de projets**,
+  **Le repère de mon ordinateur**) et cliquez sur **C’est bien cette personne** seulement si c’est le même. Ne le lisez pas dans le
+  fichier lui-même : un faux fichier montrerait un faux repère. Échap annule : rien n’est reconnu. Après le clic, **Reprendre**
+  remplace le bouton et reçoit le focus (ou le champ du motif, s’il est demandé).
+- **Le clic est le seul garde-fou** : c’est la voie la plus simple et la moins sûre des trois étudiées (D-88). Un clic distrait
+  reconnaît un faux. La fenêtre le dit, et montre le nom et le repère pour que la comparaison se fasse avant de cliquer.
+- **Ne plus reconnaître** (par exemple ordinateur perdu ou volé) : dans le bloc **Personnes reconnues**, avec une confirmation qui
+  nomme la personne. Ses fichiers sont ensuite refusés **quelle que soit leur date** : on ne peut pas savoir quand ils ont été faits.
+- **Ordinateur changé, sceau perdu, coffre vidé** : le nouvel ordinateur a un nouveau repère ; chacun clique de nouveau « C’est bien
+  cette personne ». Le sceau n’est dans aucune sauvegarde ni aucun export.
+
+### Le repère de mon ordinateur
+
+Le bouton **Le repère de mon ordinateur** montre le repère de cet ordinateur (12 signes en groupes de quatre) à donner à un
+collègue. **Cliquer dessus est un geste de partage** : il crée le sceau de cet ordinateur s’il n’existe pas encore (il est gardé
+dans le coffre de l’ordinateur, jamais dans le projet). Coffre verrouillé : déverrouillez-le d’abord. Coffre inutilisable : la
+fenêtre le dit (« choisissez un coffre dans Paramètres › Coffre ») et rien n’est écrit.
+
+### Si un fichier est refusé
+
+- **« Sans signature : fait avant la signature »** : le fichier a été fait avant l’arrivée de la signature et ne peut pas être
+  vérifié. Demandez à la personne de l’enregistrer de nouveau. Les fichiers que **votre** ordinateur avait faits sont refaits et
+  signés tout seuls à l’ouverture de la rubrique **Partage de projets** (seulement ceux dont il garde la trace de dépôt ; jamais
+  celui d’une autre personne).
+- **« Signature fausse »** : le fichier a été modifié ou n’est pas ce qu’il prétend être. Il n’a pas été utilisé. Redemandez-le à la
+  personne.
+- **« Personne que vous ne reconnaissez plus »** : vous avez décidé de ne plus la reconnaître.
+- **Une personne injoignable, à remplacer** : ouvrez son fichier, cliquez **Reconnaître cette personne** (la fenêtre montre son nom
+  et le repère de son ordinateur), puis **Reprendre** avec un **motif écrit**. C’est un clic de plus qu’avant (D-88 amende D-61 (4)).
+- **Une mise à jour du logiciel** est nécessaire des deux côtés : un ordinateur plus ancien refuse un fichier signé (« mettez le
+  logiciel à jour »), et un fichier enregistré avant la dernière version est aussi refusé comme d’une autre version de la structure.
+
+### Ce que la signature prouve, et ne prouve pas
+
+Elle prouve que le fichier a été fait par un ordinateur dont **vous avez reconnu** le repère, et qu’il **n’a pas été modifié**
+depuis (ni l’en-tête, ni le contenu, ni l’offre de prêt). Elle ne prouve **pas** que la personne est honnête, que son ordinateur est
+sain, que le fichier est récent, ni que le contenu est sûr : un fichier signé par un collègue reconnu **passe encore toute la
+validation** habituelle. Elle ne **chiffre** rien : le fichier reste en clair. Elle ne remplace pas le droit d’accès au dossier
+partagé.
+
 ## Mon nom
 
 Les actions que vous faites sur un projet partagé portent votre nom dans l’historique. Ce nom est **proposé** par votre poste
@@ -203,13 +263,15 @@ Un message est ce qu’**un fichier dit**, pas un fait : voir les limites ci-des
 
 ## Limites connues
 
-- **Aucune authenticité.** Toute personne qui peut écrire dans le dossier partagé peut y déposer un faux fichier bien formé.
-  L’attribution des actions d’un projet ouvert (« qui a fait quoi ») est **déclarative et non authentifiée** : elle reprend ce que
+- **Authenticité limitée à la signature.** Toute personne qui peut écrire dans le dossier partagé peut y déposer un fichier, mais il
+  est refusé s’il n’est pas signé par une personne que votre ordinateur a reconnue. La signature ne dit pas que la personne est
+  honnête ni que le contenu est sûr. L’attribution des actions d’un projet ouvert (« qui a fait quoi ») est **déclarative et non authentifiée** : elle reprend ce que
   le fichier dit. L’aperçu avertit seulement quand des actions portent votre nom sous un autre profil, ou votre profil sous un
   autre nom.
 - **Fichier en clair, un projet à la fois, pas de fusion.** Si le projet a changé des deux côtés, le retour est refusé : il n’y a
-  pas de fusion, vous gardez votre version. Un faux retour bien formé, déposé par une personne qui écrit dans le dossier, peut
-  remplacer le contenu d’un projet prêté : l’aperçu montre la synthèse avant « Reprendre », aucune signature n’est ajoutée.
+  pas de fusion, vous gardez votre version. **Un collègue reconnu peut rendre un projet qui ne lui a pas été prêté** : la signature
+  lie le fichier à son auteur, pas à la personne à qui le projet a été prêté, et le nom écrit dans le fichier reste déclaratif
+  (décision D-94, limite écrite ; essai `f1b-rejeu`). L’aperçu montre la synthèse avant « Reprendre ».
 - **Pas de verrou.** Rien n’est envoyé à l’autre poste, aucune notification de bureau ni aucun son. Chez celui qui a donné, l’écran
   montre le bandeau de la fiche, la liste, la confirmation avant modification (2 minutes par projet) et, au lancement, le message de
   fin de prêt ; ce n’est **pas une frontière de sécurité** : un code qui tient déjà l’interface ou le fichier de l’espace peut la
@@ -220,7 +282,7 @@ Un message est ce qu’**un fichier dit**, pas un fait : voir les limites ci-des
 - **Un seul poste est averti.** La même personne sur deux PC n’est avertie que sur celui qui a donné ; une sauvegarde faite avant le
   don n’a pas de ligne de prêt, donc pas de confirmation après sa restauration.
 - **Le message de fin de prêt est ce qu’un fichier dit** : toute personne qui écrit dans le dossier partagé peut y déposer un faux
-  fichier de retour ou de reprise (les en-têtes ne sont pas signés), un fichier retiré du dossier fait cesser le message, un dossier
+  fichier de retour ou de reprise (la liste de ces messages ne tient pas compte de la signature : demande 8 de la fiche F1B), un fichier retiré du dossier fait cesser le message, un dossier
   qui ne répond pas n’en donne **aucun** (et aucune erreur) ; « Paul a repris la main » n’écrit aucun fichier, personne n’en est
   averti ; une date dépassée ne termine rien ; « remplacé » n’est pas annoncé. Le message fermé est dans les réglages du poste :
   s’ils sont effacés, il revient une fois. La liste lue au lancement est bornée (200 fichiers les plus récents).
@@ -235,3 +297,10 @@ Un message est ce qu’**un fichier dit**, pas un fait : voir les limites ci-des
   chemins longs, noms réservés et antivirus de Windows n’ont pas été essayés.
 - Deux enregistrements simultanés du même projet : un seul fichier est écrit, l’autre le constate (ou dit qu’un enregistrement
   est déjà en cours) ; deux postes qui enregistrent au même instant avec une date différente peuvent chacun écrire un fichier.
+- **Signature : limites du chantier F1B.** La reconnaissance est propre à **chaque espace** (une personne reconnue dans un espace
+  ne l’est pas dans un autre espace du même poste). Un clic distrait reconnaît un faux. La remise à jour automatique se fait à
+  l’ouverture de la rubrique, pas au lancement de l’application, et seulement pour les enregistrements ordinaires que ce poste
+  retrouve dans sa trace. Le nom confirmé d’une personne reconnue et le repère de son ordinateur sont dans les données du poste,
+  donc dans une sauvegarde ou un export des données de ce poste (y compris anonymisé : demande 7 de la fiche F1B) ; la clé privée,
+  jamais. Une seule vérification de signature par fichier, au plus 200 en-têtes à la liste : mesure, pas promesse. Jamais essayé :
+  Windows, un vrai dossier réseau, deux ordinateurs réels, un vrai trousseau du système.

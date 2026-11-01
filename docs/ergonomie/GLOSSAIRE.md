@@ -115,3 +115,21 @@ partagé », « seulement sur un autre poste », « enregistré avec une autre v
 | ouvrir la rubrique depuis le message | Voir | bouton du bandeau | proposé |
 | retirer le message | Fermer | bouton du bandeau | proposé |
 | (mots interdits à l'écran) | verrou, bloqué, gel, relais, paquet, empreinte, accord | — | proposé |
+
+## Partage de projets — signature des fichiers et personnes reconnues (F1B, proposé : à relire par le propriétaire)
+
+| Concept | Mot affiché | Où | Statut |
+|---|---|---|---|
+| fichier fait par cet ordinateur | « Signé par vous » | ligne de la liste, aperçu | proposé |
+| fichier d'une personne reconnue | « Signé par Paul — reconnu » | ligne de la liste, aperçu | proposé |
+| fichier d'une personne inconnue | « Signature d'une personne que cet ordinateur ne connaît pas » (« fichier non reconnu ») | ligne de la liste, aperçu | proposé |
+| fichier d'avant la signature | « Sans signature : fait avant la signature » | ligne de la liste, aperçu | proposé |
+| fichier modifié ou faux | « Signature fausse : ce fichier a été modifié ou n'est pas ce qu'il prétend être » | ligne de la liste, aperçu | proposé |
+| personne retirée | « Personne que vous ne reconnaissez plus » | ligne de la liste, aperçu | proposé |
+| les personnes dont on reconnaît les fichiers | Personnes reconnues | titre du bloc de « Partage de projets » | proposé |
+| reconnaître une personne (aucun code à recopier, D-88) | Reconnaître cette personne ; « C'est bien cette personne » | bouton de l'aperçu, bouton de la fenêtre | proposé |
+| identifiant court de l'ordinateur d'une personne | « repère de son ordinateur » (12 signes par groupes de quatre) | fenêtre de reconnaissance, bloc des personnes | proposé |
+| voir le repère de cet ordinateur | Le repère de mon ordinateur | bouton, fenêtre | proposé |
+| ne plus faire confiance à une personne | Ne plus reconnaître | bouton, confirmation qui nomme la personne | proposé |
+| (mots interdits à l'écran) | clé, empreinte, jeton, hash, certificat, Ed25519, SHA, signature numérique, identifiant | — | proposé |
+

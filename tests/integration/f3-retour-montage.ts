@@ -7,6 +7,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { collectProject } from '../../src/backend/modules/projectfile/select';
 import { call, type RelayKit, type Station } from './f3-montage';
+import { resignHeader } from './f1a-montage';
 
 export const pathIn = (kit: RelayKit, r: { fileName: string }): string => join(kit.reserved, r.fileName);
 export const sql = <T = any>(s: Station, q: string, ...a: unknown[]): T[] => s.app.requireSession().db.all<T>(q, ...a);
@@ -14,7 +15,7 @@ export const inspectAt = (path: string, s: Station): Promise<any> => call(s.app,
 
 export async function takeAt(path: string, s: Station, motive?: string): Promise<any> {
   const insp = await inspectAt(path, s);
-  return call(s.app, 'projectfile.take', { filePath: path, expected: { bodySha256: insp.bodySha256, offerId: insp.relay.offer?.relayId ?? null, motiveRequired: insp.relay.motiveRequired }, ...(motive === undefined ? {} : { motive }) });
+  return call(s.app, 'projectfile.take', { filePath: path, expected: { bodySha256: insp.bodySha256, offerId: insp.relay.offer?.relayId ?? null, motiveRequired: insp.relay.motiveRequired, signerFingerprint: insp.signature.fingerprint }, ...(motive === undefined ? {} : { motive }) });
 }
 
 /** Lignes collectées d'un poste, par table, sans la colonne `event_seq` (numéro local d'historique). */
@@ -80,8 +81,10 @@ export function forgedCopy(kit: RelayKit, path: string, mutate: (body: any, head
   const text = Buffer.from(JSON.stringify(body), 'utf8');
   
   header.body = { bytes: text.length, sha256: createHash('sha256').update(text).digest('hex') };
+  // Le fichier forgé est resigné par le poste de Marie (qui a rendu le projet) : Paul la reconnaît, la signature est donc juste.
+  const signed = resignHeader(header, kit.marie.secrets);
   const out = join(kit.reserved, `20261104-forge-${++forged}-aaaaaaaa-retour-${String(forged).padStart(8, '0')}.posprojet`);
-  writeFileSync(out, Buffer.concat([Buffer.from(JSON.stringify(header), 'utf8'), Buffer.from('\n'), text]));
+  writeFileSync(out, Buffer.concat([Buffer.from(JSON.stringify(signed), 'utf8'), Buffer.from('\n'), text]));
   return out;
 }
 export const tableOf = (body: any, name: string): { columns: string[]; rows: any[][] } => body.tables.find((t: any) => t.name === name);

@@ -10,6 +10,7 @@ import { Badge, Button, ErrorBanner, Spinner } from '../../components/ui';
 import type { ApiError } from '../../api/client';
 import { FileDetailPanel } from './FileDetailPanel';
 import { FOCUS_IDS, HEADER_HINT, REFRESH_HINT, entryDetail, entryExplanation, entryOpenable, entryTitle, entryWord, focusTarget, listView, viewButtonName } from './sharing-messages';
+import { entrySignatureWord } from './signature-messages';
 import { focusId } from './use-sharing';
 
 export function OpenProjectPanel({
@@ -20,6 +21,7 @@ export function OpenProjectPanel({
   confirmName,
   reload,
   onCreated,
+  onRecognized,
 }: {
   list: ProjectFileList | null | undefined;
   loading: boolean;
@@ -28,6 +30,7 @@ export function OpenProjectPanel({
   confirmName: () => Promise<boolean>;
   reload: () => void;
   onCreated: () => void;
+  onRecognized: () => void;
 }) {
   const [open, setOpen] = useState<string | null>(null); // nom du fichier ouvert : une clé stable de la liste
   const wasRefreshing = useRef(false);
@@ -55,7 +58,7 @@ export function OpenProjectPanel({
   };
 
   if (entry)
-    return <FileDetailPanel key={entry.path} entry={entry} name={name} confirmName={confirmName} onBack={() => back(entry.fileName)} onCreated={onCreated} />;
+    return <FileDetailPanel key={entry.path} entry={entry} name={name} confirmName={confirmName} onBack={() => back(entry.fileName)} onCreated={onCreated} onRecognized={onRecognized} />;
 
   const view = list ? listView(list) : null;
   return (
@@ -86,6 +89,7 @@ export function OpenProjectPanel({
                     <strong>{entryTitle(e)}</strong> {word && <Badge tone={word === 'Déjà sur ce poste' ? undefined : 'warning'}>{word}</Badge>}
                   </div>
                   <div className="muted">{entryDetail(e)}</div>
+                  {entrySignatureWord(e) && <div className="muted sharing-signature-word">{entrySignatureWord(e)}</div>}
                   {why && <div className="muted">{why}</div>}
                   {entryOpenable(e) && (
                     <Button id={FOCUS_IDS.entry(e.fileName)} size="sm" aria-label={viewButtonName(e)} onClick={() => setOpen(e.fileName)}>
