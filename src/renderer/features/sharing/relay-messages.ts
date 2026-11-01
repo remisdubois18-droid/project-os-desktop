@@ -12,7 +12,7 @@ import { FOCUS_IDS, countsLine } from './sharing-messages';
 export const GIVE_TITLE = 'Donner un projet';
 export const RELAYS_TITLE = 'Prêts en cours';
 export const GIVE_INTRO = 'Passez un projet à une personne : le projet est rangé dans le dossier partagé, avec la date jusqu’à laquelle vous le lui prêtez. Sans date, le don est définitif.';
-export const GIVE_NO_LOCK = 'Un prêt n’empêche rien : vous pouvez encore ouvrir le projet ici. Si vous le modifiez, le retour de l’autre personne sera refusé et vous devrez garder votre version.';
+export const GIVE_NO_LOCK = 'Un prêt n’interdit pas d’ouvrir le projet ici : une confirmation vous sera demandée avant chaque modification. Si vous le modifiez, le retour de l’autre personne peut ne plus pouvoir s’appliquer et vous devrez garder votre version.';
 export const RECLAIM_NOTE = 'Le fichier donné reste dans le dossier partagé : supprimez-le à la main si vous ne voulez plus qu’on puisse l’ouvrir.';
 export const NO_RELAYS = 'Aucun prêt ni don en cours sur ce poste.';
 
@@ -79,6 +79,15 @@ export function relayBannerText(relays: readonly ProjectRelayView[], projectId: 
   const text = bannerText({ role: open.role, kind: open.kind, open: true, counterpartName: open.counterpartName, until: open.until, openedAt: open.openedAt, closedReason: open.closedReason });
   const due = open.due.text;
   return due && (open.due.state === 'today' || open.due.state === 'overdue') ? `${text}. ${due}` : text;
+}
+
+/** Phrase ajoutée au bandeau chez celui qui a donné (F3B) : dite seulement parce que l'e2e `f3b-pret-confirmation` exécute la confirmation. */
+export const GAVE_CONFIRM_HINT = 'Une confirmation vous sera demandée avant chaque modification.';
+
+/** Chez celui qui a donné (relais ouvert), le rappel de la confirmation ; `null` ailleurs (celui qui tient le projet n'en reçoit pas). */
+export function relayBannerHint(relays: readonly ProjectRelayView[], projectId: string): string | null {
+  const open = relays.find((r) => r.projectId === projectId && r.state === 'open');
+  return open && open.role === 'gave' ? GAVE_CONFIRM_HINT : null;
 }
 
 /** Résultat d'un geste sur une ligne. */

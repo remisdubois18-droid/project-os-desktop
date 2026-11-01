@@ -14,8 +14,6 @@
  * c'est une protection contre la modification par mégarde et par un appelant automatique.
  */
 import { PosError } from '../../../core/contracts/errors';
-import type { OperationState } from '../../workspace/call-context';
-import { currentCall, currentOperation } from '../../workspace/call-context';
 import { canonicalJson } from '../../../core/domain/canonical';
 import { newId } from '../../../core/domain/ids';
 import { lentVerdict, type LentVerdict } from '../../../core/domain/relay-guard';
@@ -28,6 +26,8 @@ import { isTeamSpace, refusal } from './service';
 
 /** Durée d'un accord non consommé (horloge du poste, injectée dans les essais). */
 export const LENT_CONFIRM_TTL_MS = 60_000;
+/** Refus en attente gardés par projet (les plus récents). */
+const MAX_PENDING_PER_PROJECT = 20;
 export const LENT_CONFIRMATION_REQUIRED = 'lent_confirmation_required';
 
 const CONFIRMED_SUMMARY_LEND = 'Modification confirmée sur un projet prêté';
@@ -46,7 +46,7 @@ interface GuardState {
   tableKnown: boolean | null;
   refusals: Map<string, Pending>;
   grants: Map<string, Grant>;
-  consumed: WeakMap<OperationState, Set<string>>;
+  consumed: WeakMap<object, Set<string>>;
 }
 
 const states = new WeakMap<WorkspaceSession, GuardState>();
@@ -112,16 +112,16 @@ export function lentWriteGate(session: WorkspaceSession, projectId: string): voi
   if (isTeamSpace(session)) return;
   const verdict = verdictOf(session, row);
   if (verdict.kind !== 'ask') return;
-  const frame = currentCall();
-  const op = currentOperation(frame);
-  if (op?.replay) return;
+  const call = session.lentCallInfo();
+  const op = call.handle;
+  if (call.replayed) return;
   purge(session, st);
   if (op && st.consumed.get(op)?.has(projectId)) return;
-  const automatic = !op || !!frame?.service;
+  const automatic = !op || call.service;
   if (!automatic) {
-    const hash = paramsHashOf(op.params);
+    const hash = paramsHashOf(call.params);
     for (const [token, g] of st.grants) {
-      if (g.projectId === projectId && g.method === op.method && g.paramsHash === hash) {
+      if (g.projectId === projectId && g.method === call.method && g.paramsHash === hash) {
         st.grants.delete(token);
         const set = st.consumed.get(op) ?? new Set<string>();
         set.add(projectId);
@@ -133,9 +133,11 @@ export function lentWriteGate(session: WorkspaceSession, projectId: string): voi
   // Refus : un seul refus en attente par projet ; jamais de jeton pour une écriture de fond ou un appelant automatique.
   let token: string | null = null;
   if (!automatic) {
-    for (const [t, r] of st.refusals) if (r.projectId === projectId) st.refusals.delete(t);
+    // Plusieurs refus peuvent attendre pour un projet (gestes enchaînés pendant qu'une fenêtre est ouverte) : on garde les plus récents.
+    const mine = [...st.refusals].filter(([, r]) => r.projectId === projectId);
+    for (const [t] of mine.slice(0, Math.max(0, mine.length - (MAX_PENDING_PER_PROJECT - 1)))) st.refusals.delete(t);
     token = newId();
-    st.refusals.set(token, { projectId, method: op.method, paramsHash: paramsHashOf(op.params), at: nowMs(session) });
+    st.refusals.set(token, { projectId, method: call.method, paramsHash: paramsHashOf(call.params), at: nowMs(session) });
   }
   throw new PosError('FORBIDDEN', lentFallbackText(verdict), {
     reason: LENT_CONFIRMATION_REQUIRED,
@@ -164,9 +166,8 @@ const STALE = 'Cette confirmation n’est plus valable : refaites la modificatio
  */
 export function confirmLentWrite(session: WorkspaceSession, input: { projectId: string; token: string }): LentConfirmed {
   const st = stateOf(session);
-  const frame = currentCall();
-  const op = currentOperation(frame);
-  if (!frame || !op || frame.depth !== 0 || frame.service || op.replay) {
+  const call = session.lentCallInfo();
+  if (!call.handle || call.depth !== 0 || call.service || call.replayed) {
     throw new PosError('FORBIDDEN', 'Seule la personne devant l’application peut confirmer une modification.');
   }
   if (isTeamSpace(session)) throw refusal('UNSUPPORTED', 'team_space', PROJECT_FILE_PHRASES.team_space);

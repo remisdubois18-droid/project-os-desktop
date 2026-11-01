@@ -35,6 +35,7 @@ import { JoinFinish } from '../features/team-setup/JoinFinish';
 import { NavigationContext, type LeaveGuard, type Route } from './navigation';
 import { ReminderCenter } from '../features/reminders/ReminderCenter';
 import { startBoardCardsReminder } from './board-reminder';
+import { LentConfirmGate } from '../features/sharing/LentConfirmGate';
 
 export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   // Écran d'arrivée : celui de la disposition du compte ; sans disposition enregistrée, « Mon travail »
@@ -319,6 +320,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
           </button>
           {workspace.networkShare && <NetworkShareNotice />}
           <ReminderCenter />
+          <LentConfirmGate />
           <JoinFinish status={access.data} reload={access.reload} quiet={showModelChoice(prefs, choiceDismissed)} />
           <CodeDefautNotices status={access.data} reload={access.reload} quiet={showModelChoice(prefs, choiceDismissed)} />
           {showModelChoice(prefs, choiceDismissed) && <MenuModelChoice prefs={prefs} available={available} right={rights.right} onClose={dismissModelChoice} />}

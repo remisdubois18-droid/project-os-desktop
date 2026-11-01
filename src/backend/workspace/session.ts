@@ -41,6 +41,16 @@ import type {
 import type { WorkspaceLock } from './lock';
 import type { RowScope } from '../../core/sync';
 
+/** Appel en cours pour le garde d'un projet donné (F3B) ; voir `WorkspaceSession.lentCallInfo`. */
+export interface LentCallInfo {
+  handle: object | null;
+  method: string;
+  params: unknown;
+  depth: number;
+  replayed: boolean;
+  service: boolean;
+}
+
 export interface RecordInput {
   projectId: Id | null;
   entityKind: EntityKind;
@@ -205,6 +215,24 @@ export class WorkspaceSession {
   private get historyActor(): Actor {
     const op = currentCall()?.operation;
     return op && !op.ended && op.replay ? (op.replay.historyActor ?? op.replay.actor) : (this.serviceActor ?? this.baseActor);
+  }
+
+  /**
+   * Appel en cours, vu par le garde d'un projet donné (F3B) : les modules n'importent pas le contexte d'appel (port réservé,
+   * `capture-declarations`), la session leur donne ce qu'il faut. `handle` : l'opération de premier niveau (clé d'un accord
+   * consommé), `null` hors appel d'API, pendant les contrôles ou après la fin de l'appel (écriture de fond).
+   */
+  lentCallInfo(): LentCallInfo {
+    const frame = currentCall();
+    const op = currentOperation(frame);
+    return {
+      handle: op,
+      method: op?.method ?? '',
+      params: op?.params,
+      depth: op && frame ? frame.depth : 0,
+      replayed: !!op?.replay,
+      service: !!frame?.service,
+    };
   }
 
   /** Appel en cours, vu par les modules. */

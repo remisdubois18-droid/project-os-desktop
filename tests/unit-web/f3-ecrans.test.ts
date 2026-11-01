@@ -167,7 +167,7 @@ describe('F3 — donner : ce qui voyage', () => {
   it('les avertissements de F2 et la mention qu’un prêt ne verrouille rien', () => {
     const v = givePreviewView({ projectId: 'p', projectName: 'Déménagement', size: 1, counts: { items: 4 }, events: 3, head: null, warnings: ['2 documents sont seulement sur ce poste.'], notCarried: {}, closesHolding: true });
     expect(v.warnings).toEqual(['2 documents sont seulement sur ce poste.']);
-    expect(v.notes.join(' ')).toContain('n’empêche rien');
+    expect(v.notes.join(' ')).toContain('confirmation vous sera demandée'); // F3B : la phrase ne dit plus « n’empêche rien »
     expect(v.notes.join(' ')).toContain('vous ne le tenez plus');
   });
   it('chaque nouvelle raison de refus est dite par la table du noyau, jamais le message brut', () => {
@@ -208,8 +208,12 @@ describe('F3 — balayage statique des écrans du relais', () => {
     }
   });
   it('aucun appel projectfile hors de features/sharing', () => {
-    const outside = Object.entries(OUTSIDE).filter(([, t]) => /projectfile\./.test(t)).map(([k]) => k);
+    // F3B : le client central (`api/client.ts`) est le seul fichier hors du dossier qui cite `projectfile.` (la garde des méthodes
+    // du relais et l'appel de confirmation) ; aucun écran du projet n'en appelle une.
+    const outside = Object.entries(OUTSIDE).filter(([k, t]) => !k.endsWith('/renderer/api/client.ts') && /projectfile\./.test(t)).map(([k]) => k);
     expect(outside).toEqual([]);
+    const client = Object.entries(OUTSIDE).find(([k]) => k.endsWith('/renderer/api/client.ts'))![1];
+    expect([...new Set(client.match(/projectfile\.[A-Za-z]*/g))].sort()).toEqual(['projectfile.', 'projectfile.confirmLentWrite']);
   });
   it('les mots interdits n’apparaissent dans aucun texte montré', () => {
     for (const f of ['GivePanel.tsx', 'RelaysPanel.tsx', 'MotiveDialog.tsx', 'RelayBanner.tsx']) {
