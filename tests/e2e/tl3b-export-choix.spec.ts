@@ -295,17 +295,6 @@ test('cartes archivées seules : le choix est offert, « tout » les contient, �
   expect(csvTable(join(s.root, 'archives-affiche.csv')).length).toBe(5);
   expect(await eventsOf(page, projectId)).toBe(eventsBefore);
 
-  // Autres vues : filtre actif, pas de choix, la phrase le dit, l'export contient toutes les lignes.
-  await setFilter(page, 'rapport');
-  for (const [name, key] of [['Kanban', 'kanban'], ['Calendrier', 'calendrier'], ['Planning', 'planning']] as const) {
-    await tab(page, name).click();
-    await stubSave(app, join(s.root, `autre-${key}.csv`));
-    dlg = await openExport(page, key);
-    await expect(dlg.getByTestId('export-scope-headline')).toHaveText('Toutes les lignes de la vue sont exportées, sans tenir compte du filtre.');
-    await expect(dlg.getByRole('radio')).toHaveCount(0);
-    if (key === 'kanban') await shot(page, 'tl3b-export-kanban');
-    const text = await doExport(page, dlg, join(s.root, `autre-${key}.csv`));
-    for (const t of TITLES.filter((t) => t !== 'Budget prévisionnel')) expect(text, `${key} : ${t}`).toContain(t);
-  }
+  // Les autres vues (Kanban, Calendrier, Planning) ont maintenant le même choix : voir `tl3c-export-vues.spec.ts` (TL3C, D-94 (4)).
   await app.close();
 });

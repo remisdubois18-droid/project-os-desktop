@@ -1,10 +1,11 @@
 /**
- * Choix à l'export de la Liste (TL3B, UC-23 ; D-87 (6), D-92) : « tout exporter » ou « seulement ce qui est affiché ». Logique pure,
+ * Choix à l'export des vues (TL3B pour la Liste, TL3C pour les trois autres, UC-23 ; D-87 (6), D-92) : « tout exporter » ou « seulement ce qui est affiché ». Logique pure,
  * sans React ni import de `features/projects` : quand le choix est offert, les nombres, les phrases, les identifiants à envoyer.
  * « Tout » = comme avant l'arrivée du choix : toutes les lignes de la Liste avec sa recherche et son masquage propres, sans le filtre
  * commun ; c'est ce qui rend le fichier identique à celui d'avant quand aucun filtre n'est actif.
  */
 import { EXPORT_IDS_MAX } from '../../../core/contracts/api/documents';
+import type { ViewKind } from '../../../core/contracts/method';
 import { plural } from '../../components/text';
 import type { ViewExportScope } from '../types';
 
@@ -16,8 +17,10 @@ export interface ListRestriction {
   hideClosed: boolean;
 }
 
-/** Les trois autres vues ne publient pas leurs lignes affichées : elles exportent toutes leurs lignes. */
-export const EXPORT_NO_CHOICE = 'Toutes les lignes de la vue sont exportées, sans tenir compte du filtre.';
+/** Une vue qui n'a rien publié (Kanban en mode mixte, tableau pas prêt) : aucun choix, et aucune promesse sur le filtre (TL3C, P6). */
+export const EXPORT_NO_CHOICE = 'Toutes les lignes de la vue seront exportées.';
+/** Ce que le fichier contient, dit de la même façon pour les quatre vues (TL3C, P4) : la table de la vue, rangée par référence. */
+export const EXPORT_FILE_ORDER = 'Le fichier est la table de la vue (références, titres, statuts…), rangée par référence.';
 export const EXPORT_CHOICE_LEGEND = 'Que voulez-vous exporter ?';
 export const EXPORT_SHOWN_EMPTY = 'Aucune ligne n’est affichée : rien à exporter dans ce cas.';
 export const EXPORT_SHOWN_TOO_MANY = 'Trop de lignes affichées pour cet export ; filtrez davantage ou exportez tout.';
@@ -70,20 +73,32 @@ export interface ExportSentences {
   shownDisabled: string | null;
 }
 
-export function exportSentences(scope: ViewExportScope, restriction: ListRestriction): ExportSentences {
+/** Le nom de la vue dans les phrases : seul mot qui change d'une vue à l'autre (TL3C, P3). */
+const VIEW_NAMES: Record<ViewKind, { subject: string; low: string; of: string }> = {
+  list: { subject: 'La liste', low: 'la liste', of: 'de la liste' },
+  kanban: { subject: 'Le tableau', low: 'le tableau', of: 'du tableau' },
+  calendar: { subject: 'Le calendrier', low: 'le calendrier', of: 'du calendrier' },
+  timeline: { subject: 'Le planning', low: 'le planning', of: 'du planning' },
+};
+
+export function exportSentences(scope: ViewExportScope, restriction: ListRestriction, kind: ViewKind = 'list'): ExportSentences {
   const { all, shown } = exportCounts(scope);
+  const name = VIEW_NAMES[kind];
   const archived = scope.archived > 0 ? ` ${plural(scope.archived, 'carte archivée n’est pas affichée', 'cartes archivées ne sont pas affichées')}.` : '';
   const shownText = shown === 0 ? 'ne montre aucune ligne' : `montre ${lines(shown)}`;
   let headline: string;
   if (!exportChoiceOffered(scope)) {
-    headline = all === 0 ? 'La liste ne contient aucune ligne : le fichier n’aura que les titres des colonnes.' : all === 1 ? 'La liste compte 1 ligne : elle sera exportée.' : `La liste compte ${all} lignes : toutes seront exportées.`;
-  } else if (scope.filterActive && shown === all && scope.archived === 0) headline = `Un filtre est actif, mais il ne masque aucune ligne : la liste en montre ${all}.`;
-  else headline = `${scope.filterActive ? 'Un filtre est actif : la liste' : 'La liste'} ${shownText} sur ${all}.${archived}`;
+    headline = all === 0 ? `${name.subject} ne contient aucune ligne : le fichier n’aura que les titres des colonnes.` : all === 1 ? `${name.subject} compte 1 ligne : elle sera exportée.` : `${name.subject} compte ${all} lignes : toutes seront exportées.`;
+  } else if (scope.filterActive && shown === all && scope.archived === 0) headline = `Un filtre est actif, mais il ne masque aucune ligne : ${name.low} en montre ${all}.`;
+  else headline = `${scope.filterActive ? `Un filtre est actif : ${name.low}` : name.subject} ${shownText} sur ${all}.${archived}`;
+  // Calendrier : les éléments sans date que le filtre retient ne sont pas dans la grille, mais ils sont dans le fichier (TL3C, P2).
+  const undated = kind === 'calendar' ? (scope.undated ?? 0) : 0;
+  if (undated > 0) headline += ` ${plural(undated, 'élément sans date est absent de la grille mais présent', 'éléments sans date sont absents de la grille mais présents')} dans le fichier.`;
   const own = restrictionPhrase(restriction);
   const tail = [own ? `avec ${own} en cours` : scope.filterActive ? 'sans le filtre' : null, own && scope.filterActive ? 'sans le filtre' : null, scope.archived > 0 ? 'archivées comprises' : null].filter(Boolean);
   return {
     headline,
-    all: `Toutes les lignes de la liste (${all})${tail.length ? `, ${tail.join(', ')}` : ''}`,
+    all: `Toutes les lignes ${name.of} (${all})${tail.length ? `, ${tail.join(', ')}` : ''}`,
     shown: `Seulement ce qui est affiché (${shown})${scope.filterActive ? ', avec le filtre' : ''}`,
     shownDisabled: shownDisabledReason(scope),
   };

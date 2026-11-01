@@ -12,7 +12,7 @@ import { call } from '../../api/client';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import type { ViewActionContext, ViewExportScope } from '../types';
 import { useRunner } from './common';
-import { EXPORT_CHOICE_LEGEND, EXPORT_NO_CHOICE, effectiveChoice, exportChoiceOffered, exportSentences, itemIdsFor, restrictionPhrase, type ExportChoice } from './export-scope';
+import { EXPORT_CHOICE_LEGEND, EXPORT_FILE_ORDER, EXPORT_NO_CHOICE, effectiveChoice, exportChoiceOffered, exportSentences, itemIdsFor, restrictionPhrase, type ExportChoice } from './export-scope';
 
 const FORMAT_LABELS: Record<ViewExportFormat, string> = {
   xlsx: 'Classeur Excel (.xlsx)',
@@ -41,7 +41,7 @@ export function ExportViewAction({ ctx }: { ctx: ViewActionContext }) {
     setChoice('all');
   }, [projectId, ctx.view.key]);
   const offered = exportChoiceOffered(snapshot);
-  const sentences = snapshot ? exportSentences(snapshot, restriction) : null;
+  const sentences = snapshot ? exportSentences(snapshot, restriction, ctx.view.kind) : null;
   const applied = effectiveChoice(choice, snapshot);
 
   const exportTo = async () => {
@@ -58,7 +58,7 @@ export function ExportViewAction({ ctx }: { ctx: ViewActionContext }) {
 
   return (
     <>
-      <Button size="sm" variant="secondary" onClick={() => { setError(null); setSnapshot(ctx.scope); setChoice('all'); setOpen(true); }} data-view-export={ctx.view.key}>
+      <Button size="sm" variant="secondary" onClick={() => { setError(null); setSnapshot(ctx.readScope?.()); setChoice('all'); setOpen(true); }} data-view-export={ctx.view.key}>
         Exporter…
       </Button>
       {open && (
@@ -77,7 +77,7 @@ export function ExportViewAction({ ctx }: { ctx: ViewActionContext }) {
           }
         >
           <p className="muted small">
-            Colonnes, ordre et valeurs de la vue telle qu’affichée{restrictionText ? `, avec ${restrictionText} en cours` : ''}. {format === 'pdf'
+            {ctx.view.kind === 'list' ? `Colonnes, ordre et valeurs de la vue telle qu’affichée${restrictionText ? `, avec ${restrictionText} en cours` : ''}.` : EXPORT_FILE_ORDER} {format === 'pdf'
               ? 'Toutes les valeurs sont imprimées comme du texte (A4 paysage, en-tête répété à chaque page).'
               : 'Toutes les valeurs sont écrites comme du texte : aucune formule n’est créée dans le fichier.'}
           </p>
