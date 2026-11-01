@@ -15,6 +15,7 @@ import { OverdueTag } from '../../../components/overdue';
 import { dateOf, roleOf } from './common';
 import { KanbanArchiveButton } from './KanbanArchivePanel';
 import { KanbanCardBadges } from './KanbanCardBadges';
+import { KanbanCardChoice } from './KanbanCardChoice';
 import { DoneMark, KanbanDoneBox, type DoneBoxHandlers } from './KanbanDoneBox';
 import { KanbanLabelChips, KanbanLabelsButton } from './KanbanLabelChips';
 import { ModuleCellView } from './module-columns';
@@ -52,9 +53,11 @@ export interface KanbanCardProps {
   done?: { isDone: boolean; doneAt: string | null; box: DoneBoxHandlers | null } | undefined;
   /** Archiver (T4a) : le bouton « Archiver », après « Étiquettes » dans l'ordre de tabulation ; absent sans le droit ou en lecture seule. */
   archive?: { busy: boolean; onArchive: () => void } | undefined;
+  /** Mode « Choisir des cartes » (T5a) : la case de choix, juste après le bouton d'ouverture ; le glisser est désactivé tant que le mode est ouvert. */
+  choice?: { checked: boolean; onChange: () => void } | undefined;
 }
 
-export function KanbanCard({ item: i, def, stateLabels, dragging, overdue, datePassed, dropSpot, readOnly, computedKeys, computed, onOpen, onDragStart, onDragEnd, onKeyDown, labels = [], onLabels, counts, done, archive }: KanbanCardProps) {
+export function KanbanCard({ item: i, def, stateLabels, dragging, overdue, datePassed, dropSpot, readOnly, computedKeys, computed, onOpen, onDragStart, onDragEnd, onKeyDown, labels = [], onLabels, counts, done, archive, choice }: KanbanCardProps) {
   const type = findType(def, i.typeKey);
   const assignee = roleOf(def, i, 'assignee');
   const due = dateOf(def, i, 'due', 'date');
@@ -64,9 +67,9 @@ export function KanbanCard({ item: i, def, stateLabels, dragging, overdue, dateP
   const stepId = `kanban-step-${i.id}`;
   return (
     <li
-      className={`kanban-card ${dragging ? 'dragging' : ''}${overdue ? ' is-overdue' : ''}${dropSpot ? ` drop-${dropSpot}` : ''}`}
+      className={`kanban-card ${dragging ? 'dragging' : ''}${overdue ? ' is-overdue' : ''}${dropSpot ? ` drop-${dropSpot}` : ''}${choice ? ` choosing${choice.checked ? ' is-chosen' : ''}` : ''}`}
       data-drop={dropSpot}
-      draggable={!readOnly}
+      draggable={!readOnly && !choice}
       data-item-ref={i.ref}
       data-item-id={i.id}
       {...(done?.isDone ? { 'data-done': 'true' } : {})}
@@ -85,6 +88,7 @@ export function KanbanCard({ item: i, def, stateLabels, dragging, overdue, dateP
         <span className="ref">{i.ref}</span>
         <span className="kanban-card-title">{i.title}</span>
       </button>
+      {choice && <KanbanCardChoice itemRef={i.ref} title={i.title} checked={choice.checked} onChange={choice.onChange} />}
       <div className="kanban-card-meta small muted">
         {step && (
           <span id={stepId} className="kanban-card-step" data-testid="kanban-card-step">

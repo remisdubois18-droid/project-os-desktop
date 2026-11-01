@@ -62,6 +62,21 @@ export interface MoveAllDestination {
   limit?: number | undefined;
 }
 
+/** Choix de la colonne d'arrivée (liste des destinations), partagé par « Déplacer toutes les cartes… » et « Déplacer vers… » (T5a). */
+export function DestinationField({ destinations, value, onChange, field = MOVE_ALL_FIELD }: { destinations: readonly MoveAllDestination[]; value: string; onChange: (id: string) => void; field?: string }) {
+  return (
+    <FormField label={field} htmlFor="move-all-to">
+      <select id="move-all-to" value={value} data-autofocus="" onChange={(e) => onChange(e.target.value)} data-testid="move-all-to">
+        {destinations.map((d) => (
+          <option key={d.id} value={d.id}>
+            {d.label}
+          </option>
+        ))}
+      </select>
+    </FormField>
+  );
+}
+
 export function MoveAllDialog({
   label,
   count,
@@ -113,15 +128,7 @@ export function MoveAllDialog({
         </p>
       ) : (
         <>
-          <FormField label={MOVE_ALL_FIELD} htmlFor="move-all-to">
-            <select id="move-all-to" value={to} data-autofocus="" onChange={(e) => setTo(e.target.value)} data-testid="move-all-to">
-              {destinations.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.label}
-                </option>
-              ))}
-            </select>
-          </FormField>
+          <DestinationField destinations={destinations} value={to} onChange={setTo} />
           <p className="small muted">{MOVE_ALL_HELP}</p>
           {note && (
             <p role="status" className="kanban-archive-mention small" data-testid="move-all-limit">

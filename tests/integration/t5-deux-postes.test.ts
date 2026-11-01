@@ -209,7 +209,7 @@ describe('T5a : déplacer et étiqueter des cartes sur deux postes et un point (
     const type = def.objectTypes.find((t) => t.key === 'action')!;
     const item = await w.a.call('items.get', { id: cards.c1.id });
     const plan = planCopyRanks([{ id: cards.c1.id, rank: 'a1' }, { id: cards.c2.id, rank: 'a2' }], [cards.c1.id]).get(cards.c1.id)!;
-    const result = await runCardCopy((m, p) => (w.a.call as (m: string, p: unknown) => Promise<unknown>)(m, p), item, type, { viewKey: VIEW, columnId: todo.id, rank: plan }, { readLabels: true, readChecklist: true, attachLabels: true, addEntries: true, placeCard: true });
+    const result = await runCardCopy((m, p) => (w.a.call as (m: string, p: unknown) => Promise<unknown>)(m, p), item, type, { viewKey: VIEW, columnId: todo.id, rank: plan }, { readLabels: true, readChecklist: true, attachLabels: true, addEntries: true, placeCard: true, reorder: true });
     expect(result.failures).toEqual([]);
     expect(result).toMatchObject({ placed: true, labelsDone: 1, entriesDone: 2 });
     await settle(w);
@@ -221,8 +221,8 @@ describe('T5a : déplacer et étiqueter des cartes sur deux postes et un point (
     expect(ENTRIES(w.p).filter((e) => e.item_id === copyId).map((e) => e.text)).toEqual(['Premier', 'Second']);
     expect(PLACE(w.n).find((p) => p.item_id === copyId)!.column_id).toBe(todo.id);
     const ranks = RANKS(w.n);
-    const [r1, rc, r2] = [cards.c1.id, copyId, cards.c2.id].map((id) => ranks.find((r) => r.id === id)!.rank!);
-    expect(r1 < rc && rc < r2).toBe(true);
+    const rankById = (id: string): string => ranks.find((r) => r.id === id)?.rank ?? '';
+    expect(rankById(cards.c1.id) < rankById(copyId) && rankById(copyId) < rankById(cards.c2.id)).toBe(true);
   }, 300_000);
 });
 

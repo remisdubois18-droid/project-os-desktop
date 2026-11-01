@@ -311,7 +311,7 @@ describe('projet prêté ou donné (F3B)', () => {
     const refusedLabel = await rawCall(app, 'label.setOnCards', { projectId: seed.projectId, labelId: label, itemIds: [seed.cardId], attached: true }).then(() => null, (e: PosError) => e);
     expect(refusedLabel?.details).toMatchObject({ reason: 'lent_confirmation_required' });
     expect(JSON.stringify([placements(app), app.requireSession().db.all('SELECT * FROM label_assignments')])).toBe(before);
-    await rawCall(app, 'projectfile.confirmLentWrite', { projectId: seed.projectId, token: refused!.details.token });
+    await rawCall(app, 'projectfile.confirmLentWrite', { projectId: seed.projectId, token: (refused as { details: { token: string } }).details.token });
     expect((await rawCall(app, 'board.moveCards', moveParams)).changedIds).toEqual([seed.cardId]);
     expect((await rawCall(app, 'label.setOnCards', { projectId: seed.projectId, labelId: label, itemIds: [seed.cardId], attached: true })).changedIds).toEqual([seed.cardId]);
   });

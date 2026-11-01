@@ -22,7 +22,7 @@ afterEach(() => {
   kit = null;
 });
 const VIEW = 'kanban';
-const ALL: CopyRights = { readLabels: true, readChecklist: true, attachLabels: true, addEntries: true, placeCard: true };
+const ALL: CopyRights = { readLabels: true, readChecklist: true, attachLabels: true, addEntries: true, placeCard: true, reorder: true };
 
 const callOf = (app: BackendApp): CopyCall => (m, p) => (app.call as (m: string, p: unknown) => Promise<unknown>)(m, p);
 /** `call` qui note ce qu'on lui demande et peut refuser une méthode. */
