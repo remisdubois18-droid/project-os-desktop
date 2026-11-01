@@ -34,11 +34,22 @@ import type {
   ServiceWriteDecision,
   ServiceWriteInput,
   ServiceWriteTarget,
+  LentWriteGate,
   ViewColumnProviders,
   WriteAuthorizer,
 } from '../modules/types';
 import type { WorkspaceLock } from './lock';
 import type { RowScope } from '../../core/sync';
+
+/** Appel en cours pour le garde d'un projet donné (F3B) ; voir `WorkspaceSession.lentCallInfo`. */
+export interface LentCallInfo {
+  handle: object | null;
+  method: string;
+  params: unknown;
+  depth: number;
+  replayed: boolean;
+  service: boolean;
+}
 
 export interface RecordInput {
   projectId: Id | null;
@@ -95,6 +106,8 @@ export class WorkspaceSession {
   readonly projectDataProbes: ProjectDataProbes;
   /** Calcul des colonnes de vue par module (EC-09, EC-16). */
   readonly viewColumnProviders: ViewColumnProviders;
+  /** Garde d'un projet donné (F3B), fournie par le module `projectfile` ; `null` : aucun garde. */
+  readonly lentWriteGate: LentWriteGate | null;
   /** Crochets après transition d'un objet, fournis par les modules installés (SCR-A2b). */
   readonly itemTransitionHooks: ItemTransitionHooks;
   /** Crochets après création d'un projet, fournis par les modules installés (P1a). */
@@ -114,6 +127,7 @@ export class WorkspaceSession {
     methodBlockValidators?: MethodBlockValidators;
     projectDataProbes?: ProjectDataProbes;
     viewColumnProviders?: ViewColumnProviders;
+    lentWriteGate?: LentWriteGate | null;
     itemTransitionHooks?: ItemTransitionHooks;
     projectCreateHooks?: ProjectCreateHooks;
   }) {
@@ -126,6 +140,7 @@ export class WorkspaceSession {
     this.methodBlockValidators = opts.methodBlockValidators ?? new Map();
     this.projectDataProbes = opts.projectDataProbes ?? new Map();
     this.viewColumnProviders = opts.viewColumnProviders ?? new Map();
+    this.lentWriteGate = opts.lentWriteGate ?? null;
     this.itemTransitionHooks = opts.itemTransitionHooks ?? new Map();
     this.projectCreateHooks = opts.projectCreateHooks ?? new Map();
   }
@@ -200,6 +215,24 @@ export class WorkspaceSession {
   private get historyActor(): Actor {
     const op = currentCall()?.operation;
     return op && !op.ended && op.replay ? (op.replay.historyActor ?? op.replay.actor) : (this.serviceActor ?? this.baseActor);
+  }
+
+  /**
+   * Appel en cours, vu par le garde d'un projet donné (F3B) : les modules n'importent pas le contexte d'appel (port réservé,
+   * `capture-declarations`), la session leur donne ce qu'il faut. `handle` : l'opération de premier niveau (clé d'un accord
+   * consommé), `null` hors appel d'API, pendant les contrôles ou après la fin de l'appel (écriture de fond).
+   */
+  lentCallInfo(): LentCallInfo {
+    const frame = currentCall();
+    const op = currentOperation(frame);
+    return {
+      handle: op,
+      method: op?.method ?? '',
+      params: op?.params,
+      depth: op && frame ? frame.depth : 0,
+      replayed: !!op?.replay,
+      service: !!frame?.service,
+    };
   }
 
   /** Appel en cours, vu par les modules. */

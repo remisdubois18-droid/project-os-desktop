@@ -54,6 +54,69 @@ export function onVaultUnlockRequest(handler: VaultUnlockHandler | null): void {
   vaultUnlockHandler = handler;
 }
 
+/**
+ * Projet donné (F3B, D-87 (2)) : une écriture chez celui qui a donné le projet est refusée par le service (`FORBIDDEN`,
+ * `details.reason = 'lent_confirmation_required'`, `details.token`). Le geste installé par l'interface (`LentConfirmGate`)
+ * montre la fenêtre et rend vrai (« Modifier quand même ») ou faux (« Ne rien modifier ») ; vrai : le client confirme
+ * (`projectfile.confirmLentWrite`) puis **rejoue l'appel une seule fois** ; un second refus est rendu tel quel (jamais de boucle).
+ * Les appels qui arrivent pendant qu'une fenêtre est ouverte pour le même projet attendent sa réponse (jamais une seconde
+ * fenêtre). Jamais pour les méthodes `projectfile.*` (le relais lui-même).
+ */
+export interface LentRefusal {
+  projectId: string;
+  token: string;
+  relayKind: 'lend' | 'transfer';
+  counterpartName: string;
+  since: string;
+  until: string | null;
+  overdueDays: number;
+}
+export interface LentConfirmRequest {
+  refusal: LentRefusal;
+  /** Contrôle qui avait le focus quand l'appel est parti : le focus lui revient à la fermeture (ou à un contrôle visible). */
+  trigger: HTMLElement | null;
+}
+export type LentConfirmHandler = (request: LentConfirmRequest) => Promise<boolean>;
+let lentConfirmHandler: LentConfirmHandler | null = null;
+export function onLentConfirmRequest(handler: LentConfirmHandler | null): void {
+  lentConfirmHandler = handler;
+}
+/** Réponse en cours par projet : un seul refus en attente à la fois, les autres appels attendent son résultat. */
+const lentDecisions = new Map<string, Promise<boolean>>();
+
+export const LENT_DECLINED_MESSAGE = 'Rien n’a été modifié.';
+const LENT_REASON = 'lent_confirmation_required';
+
+/** Le refus d'un projet donné, lu des détails d'une erreur ; `null` pour tout autre refus (et pour une écriture de fond : sans jeton). */
+export function lentRefusalOf(code: ErrorCode, details: unknown): LentRefusal | null {
+  const d = details as Partial<Record<keyof LentRefusal | 'reason', unknown>> | undefined;
+  if (code !== 'FORBIDDEN' || !d || d.reason !== LENT_REASON) return null;
+  if (typeof d.token !== 'string' || d.token === '' || typeof d.projectId !== 'string') return null;
+  if (d.relayKind !== 'lend' && d.relayKind !== 'transfer') return null;
+  return {
+    projectId: d.projectId,
+    token: d.token,
+    relayKind: d.relayKind,
+    counterpartName: typeof d.counterpartName === 'string' ? d.counterpartName : 'une autre personne',
+    since: typeof d.since === 'string' ? d.since : '',
+    until: typeof d.until === 'string' ? d.until : null,
+    overdueDays: typeof d.overdueDays === 'number' ? d.overdueDays : 0,
+  };
+}
+
+/** Réponse de la personne pour ce projet : une seule fenêtre à la fois, les gestes enchaînés attendent la même réponse. */
+function askLent(refusal: LentRefusal, trigger: HTMLElement | null): Promise<boolean> {
+  const handler = lentConfirmHandler;
+  if (!handler) return Promise.resolve(false);
+  const running = lentDecisions.get(refusal.projectId);
+  if (running) return running;
+  const decision = handler({ refusal, trigger }).finally(() => {
+    if (lentDecisions.get(refusal.projectId) === decision) lentDecisions.delete(refusal.projectId);
+  });
+  lentDecisions.set(refusal.projectId, decision);
+  return decision;
+}
+
 const isVaultLocked = (code: ErrorCode, details: unknown): boolean =>
   code === 'VALIDATION' && (details as { vaultLocked?: unknown } | undefined)?.vaultLocked === true;
 
@@ -118,7 +181,12 @@ export function isAccountChanged(e: unknown): boolean {
 }
 
 export async function call<M extends ApiMethod>(method: M, ...args: Args<M>): Promise<ApiResult<M>> {
+  return callOnce(method, args, true);
+}
+
+async function callOnce<M extends ApiMethod>(method: M, args: Args<M>, mayAskLent: boolean): Promise<ApiResult<M>> {
   const generation = accountGeneration;
+  const trigger = typeof document !== 'undefined' && document.activeElement instanceof HTMLElement ? document.activeElement : null;
   const r = await bridge().invoke(method, args[0], expectedAccountId === undefined ? undefined : { expectedAccountId });
   if (r.ok && (method === 'access.status' || method === 'access.selectAccount' || method === 'access.leaveAccount' || method === 'access.claimAccount' || method === 'access.recoverAdministrator')) {
     // Le choix, l'abandon, la prise et la reprise (clé de récupération) d'un compte rendent le statut d'après le geste : appris comme une lecture du statut.
@@ -132,6 +200,16 @@ export async function call<M extends ApiMethod>(method: M, ...args: Args<M>): Pr
     // Jamais pour les méthodes du coffre elles-mêmes (vault.unlock échouant ne doit pas se relancer).
     if (isVaultLocked(r.error.code, r.error.details) && vaultUnlockHandler && !method.startsWith('vault.')) {
       if (await vaultUnlockHandler()) return call(method, ...args);
+    }
+    // Projet donné (F3B) : jamais pour une méthode du relais, jamais en rejeu (pas de boucle), jamais sans fenêtre installée.
+    const lent = mayAskLent && lentConfirmHandler && !method.startsWith('projectfile.') ? lentRefusalOf(r.error.code, r.error.details) : null;
+    if (lent) {
+      if (await askLent(lent, trigger)) {
+        const confirmed = await bridge().invoke('projectfile.confirmLentWrite', { projectId: lent.projectId, token: lent.token }, expectedAccountId === undefined ? undefined : { expectedAccountId });
+        if (confirmed.ok) return callOnce(method, args, false);
+        throw new ApiError(confirmed.error.code, confirmed.error.message, confirmed.error.details);
+      }
+      throw new ApiError('FORBIDDEN', LENT_DECLINED_MESSAGE, { reason: 'lent_declined' });
     }
     throw new ApiError(r.error.code, r.error.message, r.error.details);
   }

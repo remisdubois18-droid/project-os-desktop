@@ -5,7 +5,7 @@
  */
 import { Button } from '../../components/ui';
 import { useNavigation } from '../../shell/navigation';
-import { relayBannerText } from './relay-messages';
+import { relayBannerHint, relayBannerText } from './relay-messages';
 import { useRelays } from './use-relays';
 
 export function RelayBanner({ projectId }: { projectId: string }) {
@@ -13,9 +13,11 @@ export function RelayBanner({ projectId }: { projectId: string }) {
   const nav = useNavigation();
   const text = relayBannerText(relays.data ?? [], projectId);
   if (text === null) return null;
+  const hint = relayBannerHint(relays.data ?? [], projectId);
   return (
     <div className="banner banner-warning sharing-banner" role="note" aria-label="Partage de ce projet">
       <span>{text}</span>{' '}
+      {hint && <span data-relay-confirm-hint>{hint}</span>}{' '}
       <Button size="sm" onClick={() => nav.navigate({ kind: 'section', key: 'sharing' })}>
         Voir les prêts en cours
       </Button>

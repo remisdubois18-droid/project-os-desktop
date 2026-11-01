@@ -10,3 +10,10 @@
 .sharing-result { outline: none; }
 .sharing-result:focus-visible, .sharing-page h1:focus-visible, .sharing-detail h2:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .sharing-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* Fin de prêt (F3B partie B) : bandeau en tête du contenu, sans déplacer la mise en page des écrans existants. */
+.relay-end-notices { display: grid; gap: 8px; margin-bottom: 12px; }
+.relay-end-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 0; }
+.relay-end-notice p { margin: 0; flex: 1 1 18em; }
+.relay-end-actions { display: flex; gap: 8px; }
+.relay-end-more { margin: 0; }

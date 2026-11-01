@@ -1,0 +1,91 @@
+/**
+ * Fin de prêt (F3B partie B, UC-42 partiel ; D-87 (3)) : `projectfile.endNotices` calcule, depuis les **en-têtes** du dossier
+ * partagé (aucun corps lu, aucun fichier écrit), les messages « rendu » et « repris » des prêts ouverts de ce poste ;
+ * `projectfile.dismissEndNotice` ferme un message d'un clic en l'écrivant aux **réglages du poste** (aucune migration, aucune
+ * ligne de l'espace). Rien ne ferme le prêt, rien ne change un nombre ni un rappel (D-66, D-69). Un dossier qui ne répond pas, un
+ * espace d'équipe ou une personne sans prêt ouvert : aucun message, aucune lecture inutile, aucune erreur au lancement.
+ */
+import { PosError } from '../../../core/contracts/errors';
+import type { ProjectEndNotices } from '../../../core/contracts/api/projectfile';
+import type { Actor } from '../../../core/contracts/entities';
+import { PROJECT_FILE_PHRASES } from '../../../core/contracts/project-file';
+import { UUID_PATTERN } from '../../../core/domain/ids';
+import { END_NOTICE_ID, endNoticesOf, type EndEntry, type EndRelay } from '../../../core/domain/relay-end';
+import type { AppSettingsStore } from '../../app/settings';
+import { END_NOTICES_CLOSED_MAX } from '../../app/settings';
+import type { WorkspaceSession } from '../../workspace/session';
+import { listProjectFiles, type ListInternals } from './list';
+import { RELAY_TABLE, type RelayRow } from './relay';
+import { isTeamSpace, refusal } from './service';
+
+interface Input {
+  session: WorkspaceSession;
+  settings: AppSettingsStore;
+  profile: Actor;
+}
+
+function openGaveRelays(session: WorkspaceSession): Array<RelayRow & { project_name: string | null }> {
+  try {
+    return session.db.all(
+      `SELECT r.*, p.name AS project_name FROM ${RELAY_TABLE} r LEFT JOIN projects p ON p.id = r.project_id
+       WHERE r.state = 'open' AND r.role = 'gave' ORDER BY r.opened_at DESC, r.rowid DESC`,
+    );
+  } catch {
+    return []; // très ancien espace sans table de relais : rien à dire
+  }
+}
+
+export async function endNotices(input: Input, internals: ListInternals = {}): Promise<ProjectEndNotices> {
+  const { session, settings, profile } = input;
+  if (isTeamSpace(session)) throw refusal('UNSUPPORTED', 'team_space', PROJECT_FILE_PHRASES.team_space);
+  const rows = openGaveRelays(session);
+  if (rows.length === 0) return { notices: [] }; // aucun prêt ouvert : le dossier n'est pas lu
+  const relays: EndRelay[] = rows.map((r) => ({
+    id: r.id,
+    projectId: r.project_id,
+    projectName: r.project_name ?? 'ce projet',
+    offerId: r.offer_id,
+    counterpartName: r.counterpart_name,
+    stateEvents: r.state_events,
+  }));
+  let entries: EndEntry[];
+  try {
+    const list = await listProjectFiles(session, { ...internals, profile });
+    if (list.folder.state !== 'ready') return { notices: [] };
+    entries = list.entries;
+  } catch {
+    return { notices: [] }; // jamais une erreur au lancement
+  }
+  const data = settings.get();
+  const names = [profile.name, ...data.nameHistory.map((h) => h.name)];
+  const closed = new Set(data.endNoticesClosed[session.info.id] ?? []);
+  const notices = endNoticesOf(relays, entries, { id: profile.id, names }, closed);
+  return { notices: notices.map((n) => ({ id: n.id, kind: n.kind, projectId: n.projectId, projectName: n.projectName, fromName: n.fromName, text: n.text })) };
+}
+
+/**
+ * Ferme un message : forme de l'identifiant vérifiée, prêt de ce poste connu ; **le dossier n'est pas relu** (un dossier injoignable
+ * ne fait jamais échouer « Fermer »). Refus en entier, réglages inchangés, pour tout identifiant hors forme, trop long ou d'un
+ * prêt qui n'est pas celui de ce poste.
+ */
+export function dismissEndNotice(input: Input & { id: string }): { id: string } {
+  const { session, settings, id } = input;
+  if (isTeamSpace(session)) throw refusal('UNSUPPORTED', 'team_space', PROJECT_FILE_PHRASES.team_space);
+  const stale = new PosError('VALIDATION', 'Ce message n’existe pas ou n’est plus à fermer.');
+  if (id.length > 120 || !END_NOTICE_ID.test(id)) throw stale;
+  const relayId = id.slice(0, 36);
+  if (!UUID_PATTERN.test(relayId)) throw stale;
+  let known = false;
+  try {
+    known = !!session.db.get(`SELECT 1 AS x FROM ${RELAY_TABLE} WHERE id = ? AND role = 'gave'`, relayId);
+  } catch {
+    known = false;
+  }
+  if (!known) throw stale;
+  const space = session.info.id;
+  settings.update((draft) => {
+    const list = draft.endNoticesClosed[space] ?? [];
+    if (!list.includes(id)) draft.endNoticesClosed[space] = [...list, id].slice(-END_NOTICES_CLOSED_MAX);
+  });
+  return { id };
+}

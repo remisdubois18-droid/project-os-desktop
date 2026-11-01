@@ -190,6 +190,15 @@ export class ProjectService {
   assertWritable(project: Project): void {
     const refusal = projectWriteRefusal(project);
     if (refusal) throw new PosError('FORBIDDEN', refusal);
+    this.assertLentConfirmed(project);
+  }
+
+  /**
+   * Garde d'un projet donné (F3B) : une écriture dans un projet que ce poste a donné demande la confirmation de la personne.
+   * Fonction de rappel facultative fournie par un module ; sans elle (ou sans projet donné), ne fait rien.
+   */
+  assertLentConfirmed(project: Pick<Project, 'id'>): void {
+    this.s.lentWriteGate?.(this.s, project.id);
   }
 
   /** Supprime un projet (A5) : pose `deleted_at` seulement ; statut et contenu inchangés, aucun effacement. Idempotent à la même révision. */
@@ -198,6 +207,7 @@ export class ProjectService {
       const current = this.get(params.id);
       requireRev(current.rev, params.rev);
       if (isProjectTrashed(current)) return current;
+      this.assertLentConfirmed(current);
       this.s.authorizeServiceWrite('status', 'projects.delete', { projectId: current.id });
       const now = this.s.now();
       this.s.db.run('UPDATE projects SET deleted_at = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?', now, now, this.s.actor.name, current.id);
@@ -212,6 +222,7 @@ export class ProjectService {
       const current = this.get(params.id);
       requireRev(current.rev, params.rev);
       if (!isProjectTrashed(current)) return current;
+      this.assertLentConfirmed(current);
       this.s.authorizeServiceWrite('status', 'projects.restore', { projectId: current.id });
       this.s.db.run('UPDATE projects SET deleted_at = NULL, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?', this.s.now(), this.s.actor.name, current.id);
       this.s.record({ projectId: current.id, entityKind: 'project', entityId: current.id, action: 'restored', data: { summary: 'Projet restauré' } });

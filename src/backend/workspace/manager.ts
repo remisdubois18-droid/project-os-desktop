@@ -118,6 +118,10 @@ export class WorkspaceManager {
       methodBlockValidators: new Map(this.opts.modules.flatMap((m) => (m.validateMethodBlock ? [[m.id, m.validateMethodBlock.bind(m)] as const] : []))),
       projectDataProbes: new Map(this.opts.modules.flatMap((m) => (m.hasProjectData ? [[m.id, m.hasProjectData.bind(m)] as const] : []))),
       viewColumnProviders: new Map(this.opts.modules.flatMap((m) => (m.viewColumnValues ? [[m.id, m.viewColumnValues.bind(m)] as const] : []))),
+      lentWriteGate: (() => {
+        const provider = this.opts.modules.find((m) => m.lentWriteGate);
+        return provider ? provider.lentWriteGate!.bind(provider) : null;
+      })(),
       itemTransitionHooks: new Map(this.opts.modules.flatMap((m) => (m.afterItemTransition ? [[m.id, m.afterItemTransition.bind(m)] as const] : []))),
       projectCreateHooks: new Map(this.opts.modules.flatMap((m) => (m.afterProjectCreate ? [[m.id, m.afterProjectCreate.bind(m)] as const] : []))),
       ...(this.opts.clock ? { clock: this.opts.clock } : {}),
