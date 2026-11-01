@@ -38,8 +38,8 @@ function insert(r: Record<string, unknown>): void {
 describe('F3 — la table du poste', () => {
   it('le module déclare la migration, la table du poste et la méthode non captée', () => {
     const m = BACKEND_MODULES.find((x) => x.id === 'projectfile')!;
-    expect(m.migrations.map((x) => x.id)).toEqual(['projectfile.0001_project_relays']);
-    expect(m.replication?.stationTables).toEqual(['project_relays']);
+    expect(m.migrations.map((x) => x.id)).toEqual(['projectfile.0001_project_relays', 'projectfile.0002_project_signers']);
+    expect(m.replication?.stationTables).toEqual(['project_relays', 'project_signers']);
     expect(m.replication?.uncapturedMethods).toEqual(['projectfile.*']);
   });
   it('la migration est enregistrée dans un espace qui avait déjà des projets, des documents et une méthode', () => {

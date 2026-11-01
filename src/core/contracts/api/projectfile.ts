@@ -286,6 +286,34 @@ export interface ProjectRelayChanged {
   warnings: string[];
 }
 
+/** Le sceau de ce poste vu de l'extérieur (F1B) : jamais la clé privée. `state` : `none` = aucun geste de partage encore fait ; `locked` = coffre verrouillé ; `unavailable` = coffre inutilisable. */
+export interface ProjectSignerSelf {
+  state: 'ready' | 'none' | 'locked' | 'unavailable';
+  /** Identité de ce poste (64 hexadécimaux) et son identifiant court à comparer à l'œil ; `null` hors `ready`. */
+  fingerprint: string | null;
+  short: string | null;
+  /** Nom du profil de ce poste, tel qu'il sera écrit dans les fichiers. */
+  name: string | null;
+}
+
+/** Une personne reconnue par ce poste. `label` est le nom confirmé ici, jamais celui d'un fichier. */
+export interface ProjectSignerView {
+  id: string;
+  fingerprint: string;
+  short: string;
+  label: string;
+  recognizedAt: string;
+  retiredAt: string | null;
+}
+
+export interface ProjectSignerRecognized {
+  signer: ProjectSignerView;
+  /** Vrai : la personne était déjà reconnue, rien n'a été écrit. */
+  alreadyRecognized: boolean;
+  /** Vrai : le fichier est de ce poste ; il est déjà reconnu, rien n'a été écrit. */
+  mine: boolean;
+}
+
 export const projectfileParams = {
   /**
    * Fabrique le fichier du projet à `filePath` (hors du dossier de l'espace, extension `.posprojet`, jamais d'écrasement).
@@ -350,6 +378,19 @@ export const projectfileParams = {
   'projectfile.endNotices': z.strictObject({}),
   /** Ferme un message d'un clic : valide la forme de l'identifiant et l'écrit aux réglages du poste, sans relire le dossier. */
   'projectfile.dismissEndNotice': z.strictObject({ id: z.string().min(1).max(120) }),
+  /** Lecture pure du sceau de ce poste (F1B) : ne crée jamais de clé, ne déclenche jamais de déverrouillage. */
+  'projectfile.signer': z.strictObject({}),
+  /** Geste « Mon identifiant » (F1B) : crée le sceau de ce poste s'il n'existe pas encore (un geste de partage), une seule fois. */
+  'projectfile.createSigner': z.strictObject({}),
+  /** Les personnes reconnues par ce poste (F1B), retirées comprises. */
+  'projectfile.signers': z.strictObject({}),
+  /**
+   * « C'est bien cette personne » (F1B, D-88) : relit l'en-tête du fichier (jamais son corps), vérifie sa signature et reconnaît
+   * son signataire sous le nom confirmé. Aucun code à recopier.
+   */
+  'projectfile.recognize': z.strictObject({ filePath, name: z.string().max(20_000) }),
+  /** « Ne plus reconnaître » (F1B) : les fichiers de cet ordinateur sont ensuite refusés, quelle que soit leur date. */
+  'projectfile.retire': z.strictObject({ fingerprint: z.string().max(200) }),
   'projectfile.apply': z.strictObject({ filePath, expected: z.strictObject({ bodySha256: z.string().regex(/^[0-9a-f]{64}$/) }) }),
 };
 
@@ -388,6 +429,11 @@ export interface ProjectFileResults {
   'projectfile.confirmLentWrite': ProjectLentConfirmed;
   'projectfile.endNotices': ProjectEndNotices;
   'projectfile.dismissEndNotice': { id: string };
+  'projectfile.signer': ProjectSignerSelf;
+  'projectfile.createSigner': ProjectSignerSelf;
+  'projectfile.signers': ProjectSignerView[];
+  'projectfile.recognize': ProjectSignerRecognized;
+  'projectfile.retire': { signer: ProjectSignerView; alreadyRetired: boolean };
 }
 
 export type ProjectFileApi = ModuleApi<typeof projectfileParams, ProjectFileResults>;

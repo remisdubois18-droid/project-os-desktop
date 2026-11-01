@@ -81,6 +81,7 @@ const MODULE_KIND_LABELS: Record<string, string> = {
   project_file: 'Fichier du projet',
   project_file_out: 'Fichier du projet déposé',
   project_relay_out: 'Don ou prêt de projet',
+  project_signer_out: 'Personne reconnue',
   project_relay: 'Reprise de projet',
   profile: 'Nom de session',
   element_pack: 'Pack d’éléments',

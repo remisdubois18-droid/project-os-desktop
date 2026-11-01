@@ -40,7 +40,7 @@ export const SIGNER_STATES = ['mine', 'recognized', 'unknown', 'retired', 'unsig
 export type SignerState = (typeof SIGNER_STATES)[number];
 
 /** Raisons de refus propres à la signature (liste fermée ; reprises dans `PROJECT_FILE_REASONS`). */
-export const SIGNATURE_REASONS = ['unsigned', 'signature_invalid', 'signer_unknown', 'signer_retired', 'signing_unavailable', 'own_signer'] as const;
+export const SIGNATURE_REASONS = ['unsigned', 'signature_invalid', 'signer_unknown', 'signer_retired', 'signing_unavailable', 'own_signer', 'name_invalid'] as const;
 export type SignatureReason = (typeof SIGNATURE_REASONS)[number];
 
 /** Phrases fixes : aucune ne recopie une valeur du fichier (ni nom, ni identifiant), aucune ne dit « refusé pour toujours ». */
@@ -52,6 +52,7 @@ export const SIGNATURE_PHRASES: Record<SignatureReason, string> = {
   signer_retired: 'Ce fichier est signé par une personne que vous avez décidé de ne plus reconnaître : il n’a pas été utilisé. Rien n’a été modifié.',
   signing_unavailable: 'Le coffre de cet ordinateur n’est pas utilisable : choisissez un coffre dans Paramètres › Coffre, puis réessayez. Rien n’a été écrit.',
   own_signer: 'Ce fichier a été fait par cet ordinateur : il est déjà reconnu et ne peut pas être retiré. Rien n’a été modifié.',
+  name_invalid: 'Le nom de la personne doit faire de 1 à 80 caractères, sans caractère de contrôle ni code technique. Rien n’a été modifié.',
 };
 
 /** Limites du nom confirmé d'une personne reconnue. */

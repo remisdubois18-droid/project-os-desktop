@@ -3,8 +3,8 @@ import { SqliteDb } from '../../src/backend/db/sqlite';
 import { projectfileMigrations } from '../../src/backend/modules/projectfile/migrations';
 
 describe('F3 : la migration projectfile.0001_project_relays', () => {
-  it('est la seule migration du module, avec un identifiant du module', () => {
-    expect(projectfileMigrations.map((m) => m.id)).toEqual(['projectfile.0001_project_relays']);
+  it('est la première des deux migrations du module (F1B ajoute projectfile.0002_project_signers), avec un identifiant du module', () => {
+    expect(projectfileMigrations.map((m) => m.id)).toEqual(['projectfile.0001_project_relays', 'projectfile.0002_project_signers']);
     expect(projectfileMigrations[0]!.description.length).toBeGreaterThan(20);
   });
   it('ne crée que project_relays et ses index, et ne touche aucune table existante (additive)', () => {

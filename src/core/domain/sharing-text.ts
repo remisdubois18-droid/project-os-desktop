@@ -109,6 +109,7 @@ const REFUSALS: Record<ProjectFileReason, SharingText> = {
     finding: 'Le coffre de ce poste n’est pas utilisable : le fichier ne peut pas être signé.',
     advice: `Choisissez un coffre dans Paramètres › Coffre, puis réessayez. ${NOTHING_WRITTEN}`,
   },
+  name_invalid: { finding: 'Le nom de la personne n’est pas valable : de 1 à 80 caractères, sans caractère de contrôle ni code technique.', advice: `Corrigez-le, puis recommencez. ${NOTHING_CHANGED}` },
   own_signer: { finding: 'Ce fichier a été fait par ce poste : il est déjà reconnu.', advice: `Il n’y a rien à retirer. ${NOTHING_CHANGED}` },
 };
 

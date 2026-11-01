@@ -20,8 +20,8 @@ const migrationsOf = (x: DepositKit['paul']): string[] => x.app.requireSession()
 
 describe('F2 — aucune migration, aucun droit changé', () => {
   it('le module projectfile n’a aucune migration ; la liste des migrations de l’espace ne bouge ni au dépôt ni à la liste ni à l’application', async () => {
-    // F3 : le module n'a qu'une migration, `projectfile.0001_project_relays` (table du poste).
-    expect(BACKEND_MODULES.find((m) => m.id === 'projectfile')!.migrations.map((x) => x.id)).toEqual(['projectfile.0001_project_relays']);
+    // F3 : `projectfile.0001_project_relays` (table du poste) ; F1B : `projectfile.0002_project_signers` (table du poste). Aucune n'est de F2.
+    expect(BACKEND_MODULES.find((m) => m.id === 'projectfile')!.migrations.map((x) => x.id)).toEqual(['projectfile.0001_project_relays', 'projectfile.0002_project_signers']);
     kit = await depositKit();
     const before = migrationsOf(kit.paul);
     const r = await kit.deposit();
