@@ -563,6 +563,8 @@ dans son fichier. Choix réversibles, à revoir.
 
 2026-10-30 — **Annonce d'ORCH (P-6) : passages accordés à TL3-FILTRES-COMPLETS** (D-63) pour `src/core/contracts/api/shell.ts` (deux méthodes du réglage des touches seulement), `src/main/shell-handlers.ts` et `src/main/main.ts` (câblage seulement), « uniquement » ce que `docs/chantiers/TL3-FILTRES-COMPLETS.md` écrit dans « Fichiers attribués » ; aucune session ne tourne pour R.
 
+2026-11-01 — **Annonce d'ORCH (P-6) : passages accordés à F1B-SIGNATURE-FICHIER** (D-63, suite de F1A, F2 et F3 ; D-87 (4), D-88 et D-94 du propriétaire : les fichiers du projet sont signés) pour `src/core/contracts/api/core.ts` (uniquement l'entrée `project_signer_out` ajoutée en fin de `HISTORY_KINDS`), « uniquement » ce que `docs/chantiers/F1B-SIGNATURE-FICHIER.md` écrit dans « Fichiers attribués » (ajouts en fin de liste) ; aucune session ne tourne pour R.
+
 ## Compte rendu d'étape (2026-09-30T17:35Z) — mission non terminée, en attente des réponses R-1 à R-6
 
 | Lot | UC | État | Fichiers | Vérification |
