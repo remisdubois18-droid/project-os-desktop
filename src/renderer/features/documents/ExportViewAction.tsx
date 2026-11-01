@@ -5,13 +5,14 @@
  * décision Q-23), à l'emplacement choisi ; toutes
  * les valeurs en texte, aucune formule. Le calcul de la table est celui du noyau, fait par `documents.exportView`.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { VIEW_EXPORT_FORMATS, type ViewExportFormat } from '../../../core/contracts/api/documents';
 import { portableFileName } from '../../../core/domain/archive-paths';
 import { call } from '../../api/client';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
-import type { ViewActionContext } from '../types';
+import type { ViewActionContext, ViewExportScope } from '../types';
 import { useRunner } from './common';
+import { EXPORT_CHOICE_LEGEND, EXPORT_NO_CHOICE, effectiveChoice, exportChoiceOffered, exportSentences, itemIdsFor, restrictionPhrase, type ExportChoice } from './export-scope';
 
 const FORMAT_LABELS: Record<ViewExportFormat, string> = {
   xlsx: 'Classeur Excel (.xlsx)',
@@ -26,8 +27,22 @@ const fileNameOf = (label: string, format: ViewExportFormat) => `${portableFileN
 export function ExportViewAction({ ctx }: { ctx: ViewActionContext }) {
   const [open, setOpen] = useState(false);
   const [format, setFormat] = useState<ViewExportFormat>('xlsx');
+  // Cliché des lignes affichées pris à l'ouverture (TL3B) : la phrase et l'envoi gardent les nombres et les identifiants de l'ouverture,
+  // quoi que devienne l'écran fenêtre ouverte. Le choix revient à « tout » à chaque ouverture et quand la vue ou le projet change.
+  const [snapshot, setSnapshot] = useState<ViewExportScope | undefined>(undefined);
+  const [choice, setChoice] = useState<ExportChoice>('all');
   const { run, error, setError, busy } = useRunner();
-  const filtered = ctx.options.query.trim() !== '' || ctx.options.hideClosed;
+  const restriction = { query: ctx.options.query.trim() !== '', hideClosed: ctx.options.hideClosed };
+  const restrictionText = restrictionPhrase(restriction);
+  const projectId = ctx.project.project.id;
+  useEffect(() => {
+    setOpen(false);
+    setSnapshot(undefined);
+    setChoice('all');
+  }, [projectId, ctx.view.key]);
+  const offered = exportChoiceOffered(snapshot);
+  const sentences = snapshot ? exportSentences(snapshot, restriction) : null;
+  const applied = effectiveChoice(choice, snapshot);
 
   const exportTo = async () => {
     const target = await run(() =>
@@ -35,7 +50,7 @@ export function ExportViewAction({ ctx }: { ctx: ViewActionContext }) {
     );
     if (!target) return;
     const done = await run(
-      () => call('documents.exportView', { projectId: ctx.project.project.id, viewKey: ctx.view.key, format, targetPath: target.path, overwrite: target.replaceConfirmed, options: ctx.options }),
+      () => call('documents.exportView', { projectId: ctx.project.project.id, viewKey: ctx.view.key, format, targetPath: target.path, overwrite: target.replaceConfirmed, options: ctx.options, ...(itemIdsFor(choice, snapshot) ? { itemIds: itemIdsFor(choice, snapshot)! } : {}) }),
       (r) => `Vue exportée : ${r.rows} ligne(s), ${r.columns} colonne(s)${r.truncated ? ` ; ${r.truncated} cellule(s) raccourcie(s) à 32 767 caractères (${format === 'pdf' ? 'limite d’une cellule imprimée' : 'limite d’une cellule de classeur'})` : ''}${r.replaced ? ' ; fichier existant remplacé' : ''} — ${r.path}`,
     );
     if (done) setOpen(false);
@@ -43,7 +58,7 @@ export function ExportViewAction({ ctx }: { ctx: ViewActionContext }) {
 
   return (
     <>
-      <Button size="sm" variant="secondary" onClick={() => { setError(null); setOpen(true); }} data-view-export={ctx.view.key}>
+      <Button size="sm" variant="secondary" onClick={() => { setError(null); setSnapshot(ctx.scope); setChoice('all'); setOpen(true); }} data-view-export={ctx.view.key}>
         Exporter…
       </Button>
       {open && (
@@ -62,10 +77,52 @@ export function ExportViewAction({ ctx }: { ctx: ViewActionContext }) {
           }
         >
           <p className="muted small">
-            Colonnes, ordre et valeurs de la vue telle qu’affichée{filtered ? ', avec la recherche et le filtre en cours' : ''}. {format === 'pdf'
+            Colonnes, ordre et valeurs de la vue telle qu’affichée{restrictionText ? `, avec ${restrictionText} en cours` : ''}. {format === 'pdf'
               ? 'Toutes les valeurs sont imprimées comme du texte (A4 paysage, en-tête répété à chaque page).'
               : 'Toutes les valeurs sont écrites comme du texte : aucune formule n’est créée dans le fichier.'}
           </p>
+          {snapshot ? (
+            <>
+              <p className="muted small" role="status" data-testid="export-scope-headline">
+                {sentences!.headline}
+              </p>
+              {offered && (
+                <fieldset className="form-section export-scope" data-testid="export-scope">
+                  <legend>{EXPORT_CHOICE_LEGEND}</legend>
+                  <div>
+                  <label className="checkbox">
+                    <input type="radio" name="view-export-scope" value="all" checked={applied === 'all'} onChange={() => setChoice('all')} data-autofocus={applied === 'all' ? '' : undefined} />
+                    {sentences!.all}
+                  </label>
+                  </div>
+                  <div>
+                  <label className="checkbox">
+                    <input
+                      type="radio"
+                      name="view-export-scope"
+                      value="shown"
+                      checked={applied === 'shown'}
+                      disabled={sentences!.shownDisabled !== null}
+                      aria-describedby={sentences!.shownDisabled ? 'view-export-shown-why' : undefined}
+                      onChange={() => setChoice('shown')}
+                      data-autofocus={applied === 'shown' ? '' : undefined}
+                    />
+                    {sentences!.shown}
+                  </label>
+                  </div>
+                  {sentences!.shownDisabled && (
+                    <p id="view-export-shown-why" className="muted small">
+                      {sentences!.shownDisabled}
+                    </p>
+                  )}
+                </fieldset>
+              )}
+            </>
+          ) : (
+            <p className="muted small" data-testid="export-scope-headline">
+              {EXPORT_NO_CHOICE}
+            </p>
+          )}
           <FormField label="Format" htmlFor="view-export-format">
             <select id="view-export-format" value={format} onChange={(e) => setFormat(e.target.value as ViewExportFormat)}>
               {VIEW_EXPORT_FORMATS.map((f) => (

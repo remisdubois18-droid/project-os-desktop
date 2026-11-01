@@ -211,7 +211,7 @@ test('quatre vues : une carte archivée n’est dans aucune, la mention la compt
   await expect(page.locator('table.table tbody tr[data-item-ref]')).toHaveCount(2);
   await expect(page.locator('table.table tbody tr[data-item-ref="C-2"]')).toHaveCount(0);
   const mention = page.getByTestId('view-archive-mention');
-  await expect(mention).toHaveText('1 élément archivé masqué. Ils se restaurent depuis « Éléments archivés » du tableau Kanban. L’export de la vue les contient.');
+  await expect(mention).toHaveText('1 élément archivé masqué. Ils se restaurent depuis « Éléments archivés » du tableau Kanban. L’export de la vue les contient, sauf si vous choisissez « seulement ce qui est affiché ».');
   await expect(mention.locator('a, button')).toHaveCount(0);
   await expect(page.getByText('2 éléments')).toBeVisible();
   await shot(page, 't4-mention-liste');
