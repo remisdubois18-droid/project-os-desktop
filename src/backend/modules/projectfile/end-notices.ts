@@ -11,6 +11,7 @@ import type { Actor } from '../../../core/contracts/entities';
 import { PROJECT_FILE_PHRASES } from '../../../core/contracts/project-file';
 import { UUID_PATTERN } from '../../../core/domain/ids';
 import { END_NOTICE_ID, endNoticesOf, type EndEntry, type EndRelay } from '../../../core/domain/relay-end';
+import type { SecretStore } from '../../app/secrets';
 import type { AppSettingsStore } from '../../app/settings';
 import { END_NOTICES_CLOSED_MAX } from '../../app/settings';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -22,6 +23,8 @@ interface Input {
   session: WorkspaceSession;
   settings: AppSettingsStore;
   profile: Actor;
+  /** Coffre du poste (vue du module), lu sans rien créer : sert à juger la signature des en-têtes. Absent : aucun fichier n'est reconnu, donc aucun message (échec sûr). */
+  secrets?: SecretStore;
 }
 
 function openGaveRelays(session: WorkspaceSession): Array<RelayRow & { project_name: string | null }> {
@@ -50,9 +53,11 @@ export async function endNotices(input: Input, internals: ListInternals = {}): P
   }));
   let entries: EndEntry[];
   try {
-    const list = await listProjectFiles(session, { ...internals, profile });
+    const list = await listProjectFiles(session, { ...internals, profile, ...(input.secrets ? { secrets: input.secrets } : {}) });
     if (list.folder.state !== 'ready') return { notices: [] };
-    entries = list.entries;
+    // F1B (D-88) : un message « rendu » ou « repris » ne s'appuie que sur un fichier signé par ce poste ou par une personne reconnue ;
+    // un en-tête forgé, non signé ou signé par un inconnu ne fabrique jamais de message.
+    entries = list.entries.filter((e) => e.signature?.state === 'mine' || e.signature?.state === 'recognized');
   } catch {
     return { notices: [] }; // jamais une erreur au lancement
   }
