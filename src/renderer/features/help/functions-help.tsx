@@ -23,7 +23,7 @@ export const FUNCTION_TOPICS: readonly FunctionTopic[] = [
     id: 'kanban',
     title: 'Le tableau Kanban d’un projet',
     entry: 'shell:projects',
-    text: 'Le tableau Kanban range les cartes d’un projet en colonnes que vous créez, nommez, déplacez et retirez comme vous voulez. C’est un outil facultatif : déplacer une carte ne change ni son étape ni l’avancement du projet. Pour changer l’étape d’une carte, ouvrez-la.',
+    text: 'Le tableau Kanban range les cartes d’un projet en colonnes que vous créez, nommez, déplacez et archivez comme vous voulez. C’est un outil facultatif : déplacer une carte ne change ni son étape ni l’avancement du projet. Pour changer l’étape d’une carte, ouvrez-la.',
   },
   {
     id: 'documents-projet',
