@@ -38,7 +38,7 @@ async function start(s: Sandbox) {
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   return { app, page };
 }
-async function createBoard(page: Page, name: string, titles = TITLES) {
+async function createBoard(page: Page, name: string, titles = TITLES, fieldsOf: (n: number) => Record<string, string> = () => ({})) {
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Tableau libre/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
@@ -46,7 +46,7 @@ async function createBoard(page: Page, name: string, titles = TITLES) {
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   const projectId = (await api<{ id: string; name: string }[]>(page, 'projects.list', {})).find((p) => p.name === name)!.id;
   const ids: string[] = [];
-  for (const title of titles) ids.push((await api<{ id: string }>(page, 'items.create', { projectId, typeKey: 'carte', title, fields: {} })).id);
+  for (const [n, title] of titles.entries()) ids.push((await api<{ id: string }>(page, 'items.create', { projectId, typeKey: 'carte', title, fields: fieldsOf(n) })).id);
   return { projectId, ids };
 }
 
@@ -135,7 +135,7 @@ test('Kanban : le choix, tout comme avant, seulement les cartes affichées, déf
   // 2a. « Tout » : les 5 cartes, le message de fin dit 5.
   const tout = await doExport(dlg, out('tout.csv'));
   for (const t of TITLES) expect(tout).toContain(t);
-  await expect(page.getByText(/Vue exportée : 5 ligne\(s\)/)).toBeVisible();
+  await expect(page.getByText(/Vue exportée : 5 ligne\(s\)/).last()).toBeVisible();
   await expect(exportButton(page, 'kanban')).toBeFocused();
 
   // 2b. Réouverture : de nouveau « tout » ; on choisit « affiché » : exactement les références des cartes de l'écran.
@@ -144,7 +144,7 @@ test('Kanban : le choix, tout comme avant, seulement les cartes affichées, déf
   await expect(dlg.getByRole('radio', { name: /Toutes les lignes du tableau/ })).toBeChecked();
   await choose(dlg, /Seulement ce qui est affiché/);
   await doExport(dlg, out('affiche.csv'));
-  await expect(page.getByText(/Vue exportée : 2 ligne\(s\)/)).toBeVisible();
+  await expect(page.getByText(/Vue exportée : 2 ligne\(s\)/).last()).toBeVisible();
   const onScreen = await Promise.all((await kanbanIds(page)).map((id) => refOf(page, id)));
   const file = csvTable(out('affiche.csv'));
   expect(file.slice(1).map((r) => r[0]).sort()).toEqual([...onScreen].sort());
@@ -156,5 +156,259 @@ test('Kanban : le choix, tout comme avant, seulement les cartes affichées, déf
   expect(new Set(await proposedNames(app)).size).toBe(1);
   expect(await eventsOf(page, projectId)).toBe(eventsBefore);
   void kanbanRefs;
+  await app.close();
+});
+
+/** Premier jour du mois en cours (jamais « aujourd'hui », « demain » ni un jour de la semaine) : toujours dans le mois visible du Calendrier. */
+const firstOfThisMonth = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
+};
+const FAR = '2031-06-15';
+/** C-1 et C-3 datés ce mois-ci, C-2 lointain, C-4 et C-5 sans date. */
+const dated = (n: number): Record<string, string> => (n === 0 || n === 2 ? { echeance: firstOfThisMonth() } : n === 1 ? { echeance: FAR } : {});
+const planningRows = (page: Page) => page.locator('.timeline-row').evaluateAll((rows) => rows.map((r) => r.getAttribute('data-item-ref')!));
+const unplannedRefs = (page: Page) => page.locator('.unplanned li .ref').allTextContents();
+const refsInFile = (file: string) => csvTable(file).slice(1).map((r) => r[0]!).sort();
+
+test('Calendrier et Planning : « affiché » = ce que le filtre retient (sans date compris), le mois visible ne compte pas, la phrase, le message et le fichier disent le même nombre', async () => {
+  test.setTimeout(300_000);
+  const s = sandbox();
+  const { app, page } = await start(s);
+  const { projectId } = await createBoard(page, 'Choix export dates', TITLES, dated);
+  const out = (n: string) => join(s.root, n);
+  const eventsBefore = await eventsOf(page, projectId);
+
+  // ---- Calendrier : sans filtre, aucun choix ; la phrase dit aussi les éléments sans date (ils sont dans le fichier).
+  await tab(page, 'Calendrier').click();
+  await expect(page.locator('.calendar-chip')).toHaveCount(2);
+  await stubSave(app, out('cal-tout-sans-filtre.csv'));
+  let dlg = await openExport(page, 'calendrier');
+  await expect(dlg.getByTestId('export-scope-headline')).toHaveText('Le calendrier compte 5 lignes : toutes seront exportées. 2 éléments sans date sont absents de la grille mais présents dans le fichier.');
+  await expect(dlg.getByRole('radio')).toHaveCount(0);
+  await doExport(dlg, out('cal-tout-sans-filtre.csv'));
+  await expect(page.getByText(/Vue exportée : 5 ligne\(s\)/).last()).toBeVisible();
+  expect(refsInFile(out('cal-tout-sans-filtre.csv'))).toEqual(['C-1', 'C-2', 'C-3', 'C-4', 'C-5']);
+
+  // ---- Calendrier avec le filtre « rapport » : C-1 (daté, mois visible) et C-4 (sans date) sont retenus ; C-2 (lointain) et C-3 non.
+  await setFilter(page, 'rapport');
+  await expect(page.locator('.calendar-chip .ref')).toHaveText(['C-1']);
+  await stubSave(app, out('cal-tout.csv'));
+  dlg = await openExport(page, 'calendrier');
+  await expect(dlg.getByTestId('export-scope-headline')).toHaveText('Un filtre est actif : le calendrier montre 2 lignes sur 5. 1 élément sans date est absent de la grille mais présent dans le fichier.');
+  await expect(dlg.getByRole('radio', { name: /Toutes les lignes du calendrier \(5\), sans le filtre/ })).toBeChecked();
+  await shot(page, 'tl3c-export-calendrier');
+  await doExport(dlg, out('cal-tout.csv'));
+  expect(refsInFile(out('cal-tout.csv'))).toEqual(['C-1', 'C-2', 'C-3', 'C-4', 'C-5']);
+  await expect(exportButton(page, 'calendrier')).toBeFocused();
+
+  // Le mois change entre-temps : la grille ne montre plus C-1, l'export « affiché » reste celui du filtre.
+  await page.getByRole('button', { name: 'Mois suivant' }).click();
+  await expect(page.locator('.calendar-chip')).toHaveCount(0);
+  await stubSave(app, out('cal-affiche.csv'));
+  dlg = await openExport(page, 'calendrier');
+  await expect(dlg.getByRole('radio', { name: /Toutes les lignes du calendrier/ })).toBeChecked();
+  await choose(dlg, /Seulement ce qui est affiché \(2\), avec le filtre/);
+  await doExport(dlg, out('cal-affiche.csv'));
+  await expect(page.getByText(/Vue exportée : 2 ligne\(s\)/).last()).toBeVisible();
+  expect(refsInFile(out('cal-affiche.csv'))).toEqual(['C-1', 'C-4']);
+  expect(readFileSync(out('cal-affiche.csv'), 'utf8').toLowerCase()).not.toContain('rapport;');
+
+  // La mention d'archive existe aussi (rien d'archivé ici) : pas de mention. Le filtre est commun : il vaut pour le Planning.
+  // ---- Planning : « affiché » = les lignes de la frise ET « Non planifiés » retenus (C-1 ligne, C-4 non planifié).
+  await tab(page, 'Planning').click();
+  await expect.poll(() => planningRows(page)).toEqual(['C-1']);
+  await expect.poll(() => unplannedRefs(page)).toEqual(['C-4']);
+  await stubSave(app, out('plan-tout.csv'));
+  dlg = await openExport(page, 'planning');
+  await expect(dlg.getByTestId('export-scope-headline')).toHaveText('Un filtre est actif : le planning montre 2 lignes sur 5.');
+  await expect(dlg.getByRole('radio', { name: /Toutes les lignes du planning \(5\), sans le filtre/ })).toBeChecked();
+  await shot(page, 'tl3c-export-planning');
+  await doExport(dlg, out('plan-tout.csv'));
+  expect(refsInFile(out('plan-tout.csv'))).toEqual(['C-1', 'C-2', 'C-3', 'C-4', 'C-5']);
+  await stubSave(app, out('plan-affiche.csv'));
+  dlg = await openExport(page, 'planning');
+  await choose(dlg, /Seulement ce qui est affiché \(2\)/);
+  const messages = page.getByText(/Vue exportée : 2 ligne\(s\)/);
+  const messagesBefore = await messages.count();
+  await doExport(dlg, out('plan-affiche.csv'));
+  await expect(messages).toHaveCount(messagesBefore + 1);
+  const onScreen = [...(await planningRows(page)), ...(await unplannedRefs(page))].sort();
+  expect(refsInFile(out('plan-affiche.csv'))).toEqual(onScreen);
+
+  // Nom proposé identique avec ou sans filtre (par vue) ; aucune écriture.
+  const names = await proposedNames(app);
+  expect(names.filter((n) => n.includes('alendrier')).length).toBeGreaterThan(1);
+  expect(new Set(names.filter((n) => n.includes('alendrier'))).size).toBe(1);
+  expect(await eventsOf(page, projectId)).toBe(eventsBefore);
+  await app.close();
+});
+
+test('Kanban : cartes archivées (à la main et colonne archivée) — choix offert sans filtre, « tout » les contient, « affiché » non, la phrase les compte', async () => {
+  test.setTimeout(300_000);
+  const s = sandbox();
+  const { app, page } = await start(s);
+  const { projectId, ids } = await createBoard(page, 'Choix export archives');
+  const out = (n: string) => join(s.root, n);
+  await tab(page, 'Kanban').click();
+  await page.getByTestId('kanban-start-columns').click();
+  await expect(page.locator('.kanban-col')).toHaveCount(3);
+  const cols = (await api<{ columns: { id: string; label: string }[] }>(page, 'board.get', { projectId, viewKey: 'kanban' })).columns;
+  const doing = cols.find((c) => c.label === 'En cours')!.id;
+  // C-5 passe dans « En cours », puis la colonne est archivée avec sa carte ; C-4 est archivée à la main.
+  await api(page, 'board.placeCard', { itemId: ids[4]!, viewKey: 'kanban', columnId: doing });
+  await page.getByRole('button', { name: 'Archiver la carte C-4 — Rapport sans date', exact: true }).click();
+  await expect(page.locator('.kanban-card[data-item-id]')).toHaveCount(4);
+  await api(page, 'board.archiveColumn', { projectId, viewKey: 'kanban', id: doing });
+  await expect(page.locator('.kanban-col')).toHaveCount(2);
+  await expect(page.locator('.kanban-card[data-item-id]')).toHaveCount(3);
+
+  // Aucun filtre, mais 2 cartes archivées : le choix est offert.
+  await stubSave(app, out('tout.csv'));
+  let dlg = await openExport(page, 'kanban');
+  await expect(dlg.getByTestId('export-scope-headline')).toHaveText('Le tableau montre 3 lignes sur 5. 2 cartes archivées ne sont pas affichées.');
+  const all = dlg.getByRole('radio', { name: /Toutes les lignes du tableau \(5\), archivées comprises/ });
+  await expect(all).toBeChecked();
+  await doExport(dlg, out('tout.csv'));
+  expect(refsInFile(out('tout.csv'))).toEqual(['C-1', 'C-2', 'C-3', 'C-4', 'C-5']);
+  await stubSave(app, out('affiche.csv'));
+  dlg = await openExport(page, 'kanban');
+  await choose(dlg, /Seulement ce qui est affiché \(3\)/);
+  await doExport(dlg, out('affiche.csv'));
+  await expect(page.getByText(/Vue exportée : 3 ligne\(s\)/).last()).toBeVisible();
+  const onScreen = await Promise.all((await kanbanIds(page)).map((id) => refOf(page, id)));
+  expect(refsInFile(out('affiche.csv'))).toEqual([...onScreen].sort());
+  expect(refsInFile(out('affiche.csv'))).not.toContain('C-4');
+  expect(refsInFile(out('affiche.csv'))).not.toContain('C-5');
+  await app.close();
+});
+
+test('changement de vue et de projet : le choix, le nombre et la phrase ne gardent rien de l’ancien ; clavier seul dans les trois vues', async () => {
+  test.setTimeout(300_000);
+  const s = sandbox();
+  const { app, page } = await start(s);
+  const a = await createBoard(page, 'Projet A', TITLES, dated);
+  await tab(page, 'Kanban').click();
+  await setFilter(page, 'rapport');
+  await expect(page.locator('.kanban-card[data-item-id]')).toHaveCount(2);
+
+  // Ouvrir, choisir « affiché », fermer ; rouvrir : de nouveau « tout ». Changer de vue : le filtre est commun, la phrase est celle de la vue.
+  let dlg = await openExport(page, 'kanban');
+  await choose(dlg, /Seulement ce qui est affiché/);
+  await page.keyboard.press('Escape');
+  await expect(dlg).toBeHidden();
+  await expect(exportButton(page, 'kanban')).toBeFocused();
+  await tab(page, 'Liste').click();
+  dlg = await openExport(page, 'liste');
+  await expect(dlg.getByTestId('export-scope-headline')).toContainText('la liste');
+  await expect(dlg.getByRole('radio', { name: /Toutes les lignes de la liste/ })).toBeChecked();
+  await dlg.getByRole('button', { name: 'Annuler' }).click();
+  await expect(exportButton(page, 'liste')).toBeFocused();
+
+  // Un second projet sans filtre : aucune trace de l'ancien (ni nombre, ni choix, ni filtre).
+  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
+  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await page.getByRole('radio', { name: /Tableau libre/ }).check();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByLabel('Nom du projet').fill('Projet B');
+  await page.getByRole('button', { name: 'Créer le projet' }).click();
+  const bId = (await api<{ id: string; name: string }[]>(page, 'projects.list', {})).find((p) => p.name === 'Projet B')!.id;
+  for (const title of ['Alpha', 'Beta']) await api(page, 'items.create', { projectId: bId, typeKey: 'carte', title, fields: {} });
+  await tab(page, 'Kanban').click();
+  await expect(page.locator('.kanban-card[data-item-id]')).toHaveCount(2);
+  dlg = await openExport(page, 'kanban');
+  await expect(dlg.getByTestId('export-scope-headline')).toHaveText('Le tableau compte 2 lignes : toutes seront exportées.');
+  await expect(dlg.getByRole('radio')).toHaveCount(0);
+  // Sans choix offert : le focus initial est le champ « Format » (premier contrôle de la fenêtre), constaté.
+  await expect(dlg.getByLabel('Format')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(exportButton(page, 'kanban')).toBeFocused();
+  void a;
+  await app.close();
+});
+
+test('clavier seul dans le Kanban, le Calendrier et le Planning : ouverture, flèches entre les deux réponses, format, export, Échap ; focus initial et ordre de tabulation', async () => {
+  test.setTimeout(300_000);
+  const s = sandbox();
+  const { app, page } = await start(s);
+  const { projectId } = await createBoard(page, 'Clavier export', TITLES, dated);
+  const out = (n: string) => join(s.root, n);
+  const eventsBefore = await eventsOf(page, projectId);
+  await tab(page, 'Kanban').click();
+  await setFilter(page, 'rapport');
+  for (const [name, view] of [['Kanban', 'kanban'], ['Calendrier', 'calendrier'], ['Planning', 'planning']] as const) {
+    await tab(page, name).click();
+    await stubSave(app, out(`${view}-clavier.csv`));
+    const button = exportButton(page, view);
+    await button.focus();
+    await page.keyboard.press('Enter');
+    const dlg = exportDialog(page);
+    await expect(dlg).toBeVisible();
+    // Choix offert : le focus initial est sur la réponse cochée (« tout »).
+    const all = dlg.getByRole('radio', { name: /^Toutes les lignes/ });
+    const shown = dlg.getByRole('radio', { name: /^Seulement ce qui est affiché/ });
+    await expect(all).toBeFocused();
+    await expect(all).toBeChecked();
+    // Les flèches passent à l'autre réponse et la cochent ; la phrase de tête (région status) reste celle de la vue.
+    await page.keyboard.press('ArrowDown');
+    await expect(shown).toBeChecked();
+    await expect(shown).toBeFocused();
+    await expect(dlg.getByRole('status').first()).toContainText('sur 5');
+    // Tabulation : les radios, puis le format.
+    await page.keyboard.press('Tab');
+    await expect(dlg.getByLabel('Format')).toBeFocused();
+    await dlg.getByLabel('Format').selectOption('csv');
+    await dlg.getByRole('button', { name: 'Choisir l’emplacement et exporter' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(dlg).toBeHidden();
+    await expect(button).toBeFocused();
+    expect(refsInFile(out(`${view}-clavier.csv`))).toEqual(['C-1', 'C-4']);
+    // Échap ferme sans exporter et rend le focus au bouton.
+    await page.keyboard.press('Enter');
+    await expect(dlg).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dlg).toBeHidden();
+    await expect(button).toBeFocused();
+  }
+  expect(await eventsOf(page, projectId)).toBe(eventsBefore);
+  await app.close();
+});
+
+test('Kanban en étapes fixes (méthode simple) : les deux nombres sont ceux de l’écran et du fichier', async () => {
+  test.setTimeout(300_000);
+  const s = sandbox();
+  const { app, page } = await launch(s);
+  await applyHostedDisplay(app);
+  await page.getByLabel('Nom de l’espace').fill('Etapes');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Etapes'));
+  await page.getByLabel('Votre nom').fill('Camille');
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await page.getByRole('radio', { name: /Méthode simple/ }).check();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByLabel('Nom du projet').fill('Etapes fixes');
+  await page.getByRole('button', { name: 'Créer le projet' }).click();
+  await expect(page.getByText(/Méthode simple · v/)).toBeVisible();
+  await page.getByTestId('menu-model-choice').getByRole('button', { name: 'Décider plus tard' }).click();
+  const projectId = (await api<{ id: string; name: string }[]>(page, 'projects.list', {})).find((p) => p.name === 'Etapes fixes')!.id;
+  for (const title of ['Rapport un', 'Rapport deux', 'Autre chose', 'Encore autre']) await api(page, 'items.create', { projectId, typeKey: 'action', title });
+  await tab(page, 'Kanban').click();
+  await expect(page.locator('.kanban-card[data-item-id]')).toHaveCount(4);
+  const out = (n: string) => join(s.root, n);
+  const eventsBefore = await eventsOf(page, projectId);
+  await setFilter(page, 'rapport');
+  await expect(page.locator('.kanban-card[data-item-id]')).toHaveCount(2);
+  await stubSave(app, out('etapes-affiche.csv'));
+  const dlg = await openExport(page, 'kanban');
+  await expect(dlg.getByTestId('export-scope-headline')).toHaveText('Un filtre est actif : le tableau montre 2 lignes sur 4.');
+  await choose(dlg, /Seulement ce qui est affiché \(2\)/);
+  await doExport(dlg, out('etapes-affiche.csv'));
+  const onScreen = await Promise.all((await kanbanIds(page)).map((id) => refOf(page, id)));
+  expect(refsInFile(out('etapes-affiche.csv'))).toEqual([...onScreen].sort());
+  await stubSave(app, out('etapes-tout.csv'));
+  const dlg2 = await openExport(page, 'kanban');
+  await doExport(dlg2, out('etapes-tout.csv'));
+  expect(refsInFile(out('etapes-tout.csv'))).toHaveLength(4);
+  expect(await eventsOf(page, projectId)).toBe(eventsBefore);
   await app.close();
 });
