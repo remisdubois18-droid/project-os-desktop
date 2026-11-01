@@ -15,7 +15,7 @@ import { dueText } from '../../../core/domain/relay-text';
 import { documentsFolderOf } from '../../workspace/integrity';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule } from '../types';
-import { fabricateProjectFile, isTeamSpace, refusal } from './service';
+import { fabricateProjectFile, isTeamSpace, refusal, type BuildInternals } from './service';
 import { PLACEHOLDER_SIGNING } from './signature';
 import type { SecretStore } from '../../app/secrets';
 import { depositProject, type DepositInternals, type DepositRelay } from './shared';
@@ -121,10 +121,10 @@ function checkGiftable(session: WorkspaceSession, projectId: string): { open: Re
 }
 
 /** Ce qui voyagerait dans un don : mêmes contrôles que le don, le fichier est fabriqué en mémoire et n'est pas écrit. */
-export async function givePreview(input: Omit<GiveInput, 'to' | 'until' | 'plain' | 'secrets'>): Promise<ProjectFileGivePreview> {
+export async function givePreview(input: Omit<GiveInput, 'to' | 'until' | 'plain' | 'secrets'>, internals: BuildInternals = {}): Promise<ProjectFileGivePreview> {
   const { session } = input;
   const { closesHolding } = checkGiftable(session, input.projectId);
-  const f = await fabricateProjectFile({ session, modules: input.modules, profile: input.profile, projectId: input.projectId, plain: true, signing: PLACEHOLDER_SIGNING }, {}, () => {
+  const f = await fabricateProjectFile({ session, modules: input.modules, profile: input.profile, projectId: input.projectId, plain: true, signing: PLACEHOLDER_SIGNING }, internals, () => {
     if (documentsFolderOf(session.db) === null) throw refusal('VALIDATION', 'folder_not_set', PROJECT_FILE_PHRASES.folder_not_set);
   });
   return { projectId: f.project.id, projectName: displayText(f.project.name), size: f.size, counts: f.counts, events: f.events, head: f.head, warnings: f.warnings, notCarried: f.notCarried, closesHolding };

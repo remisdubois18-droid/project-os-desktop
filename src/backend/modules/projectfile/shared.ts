@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import type { ProjectFileDeposited } from '../../../core/contracts/api/projectfile';
 import type { Actor } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
-import { LIST_MAX_ENTRIES, PROJECT_FILES_DIR, PROJECT_FILE_PHRASES } from '../../../core/contracts/project-file';
+import { LIST_MAX_ENTRIES, PROJECT_FILES_DIR, PROJECT_FILE_EXTENSION, PROJECT_FILE_PHRASES } from '../../../core/contracts/project-file';
 import { fsErrorMessage } from '../../../core/backup/errors';
 import { isProgramFile } from '../../../core/documents/program-files';
 import { isListableName, projectFileName } from '../../../core/domain/project-file';
@@ -157,12 +157,12 @@ export async function depositProject(input: DepositInput, internals: DepositInte
   const dir = reservedPathOf(folder);
   // Don et retour ont leur nom (identifiant de l'offre neuf : jamais « inchangé ») ; une copie aussi, pour ne pas se confondre avec un
   // enregistrement ordinaire du même jour. Un enregistrement sans relais ouvert garde le nom de F2.
-  const name = input.relay
+  let name = input.relay
     ? relayFileName(input.relay.kind, f.project.name, f.header.createdAt, f.bodySha256, input.relay.relayId)
     : f.relay
       ? relayFileName('copy', f.project.name, f.header.createdAt, f.bodySha256, f.relay.relayId)
       : projectFileName(f.project.name, f.header.createdAt, f.bodySha256);
-  const target = join(dir, name);
+  let target = join(dir, name);
   if (!isListableName(name) || isProgramFile(name.slice(0, -'.posprojet'.length)) || isWithinDirectory(session.info.directory, target))
     throw refusal('VALIDATION', null, 'Ce nom de fichier n’est pas utilisable : le projet n’a pas été enregistré. Rien n’a été écrit.');
 
@@ -238,12 +238,33 @@ export async function depositProject(input: DepositInput, internals: DepositInte
       // Un autre dépôt, du même contenu, a publié ce nom entre-temps : relecture. Sinon refus clair, rien n'est écrasé.
       const same = await sameAs(target);
       if (same) return deposited(name, same.size, true);
-      throw new PosError('CONFLICT', IN_PROGRESS);
-    }
+      // Le nom est pris par un fichier qui n'est pas « le même » (ancien fichier sans signature, d'une personne non reconnue, abîmé) :
+      // jamais écrasé, jamais « déjà enregistré » à tort — le nouveau fichier prend un nom suffixé. Un temporaire déjà là (dépôt en
+      // cours) n'est pas ce cas : le refus « en cours » reste.
+      const taken = await lstat(target).then(() => true, () => false);
+      let alt: { name: string; target: string } | null = null;
+      for (let k = 2; taken && k <= 9 && alt === null; k++) {
+        const candidate = name.replace(new RegExp(`${PROJECT_FILE_EXTENSION.replace('.', '\\.')}$`), `-${k}${PROJECT_FILE_EXTENSION}`);
+        if (!isListableName(candidate)) break;
+        const path = join(dir, candidate);
+        try {
+          writeNewFile(path, f.data, internals.beforePublish ? { beforePublish: () => internals.beforePublish!(path) } : {}, DEPOSIT_MODE);
+          alt = { name: candidate, target: path };
+        } catch (e2) {
+          if (!(PosError.is(e2) && e2.code === 'CONFLICT')) throw e2;
+          const again = await sameAs(path);
+          if (again) return deposited(candidate, again.size, true);
+        }
+      }
+      if (alt === null) throw new PosError('CONFLICT', IN_PROGRESS);
+      name = alt.name;
+      target = alt.target;
+    } else {
     if (created) removeEmptyDir(dir);
     if (PosError.is(e)) throw e;
     const why = fsErrorMessage((e as NodeJS.ErrnoException).code) ?? 'Le dossier partagé n’a pas accepté l’écriture.';
     throw new PosError('INTERNAL', `Le projet n’a pas pu être enregistré dans le dossier partagé : ${why} ${NOTHING_WRITTEN}`);
+    }
   }
 
   // Don ou retour : la ligne est complétée et la trace écrite par le relais (texte fixe, jamais un nom dans le résumé).
