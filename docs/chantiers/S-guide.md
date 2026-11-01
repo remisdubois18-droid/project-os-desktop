@@ -125,6 +125,8 @@
 
 2026-11-01 — **Annonce d'ORCH (P-6) : passages accordés à T5-COPIER-MODELES** (D-63, D-100 ; lot T5a : copier une carte, choisir plusieurs cartes et agir ; le lot T5b suivra séparément) pour `docs/guide/04-projets-vues.md` (section « Copier une carte » et phrases devenues fausses seulement), « uniquement » ce que `docs/chantiers/T5-COPIER-MODELES.md` écrit dans « Fichiers attribués » ; aucune session ne tourne pour S.
 
+2026-11-02 — **Annonce d'ORCH (P-6) : passages accordés à T5-COPIER-MODELES, lot T5b** (D-63, D-100 ; collage de plusieurs lignes, modèles de carte, migration `boards.0008_card_templates`) pour `docs/guide/04-projets-vues.md` (sections « Coller plusieurs lignes » et « Modèles de carte » seulement), « uniquement » ce que `docs/chantiers/T5-COPIER-MODELES.md` écrit dans « Fichiers attribués » pour T5b ; aucune session ne tourne pour S.
+
 ## Compte rendu (première version, 2026-09-30)
 
 - **UC couverts** (documentation seulement, aucun code) : UC-01 à UC-42, chacun avec l'état de `STATUS.md` au commit

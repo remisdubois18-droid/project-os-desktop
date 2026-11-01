@@ -1089,3 +1089,5 @@ Posées par la session STU (outil de question à choix), options recommandées e
 
 2026-11-01 — **Annonce d'ORCH (P-6) : passages accordés à T5-COPIER-MODELES** (D-63, D-100 ; lot T5a : copier une carte, choisir plusieurs cartes et agir ; le lot T5b suivra séparément) pour `docs/guide/04-projets-vues.md`, `src/core/journal/action-labels.ts` et `tests/unit/migrations-frozen.test.ts` (lignes neuves seulement), « uniquement » ce que `docs/chantiers/T5-COPIER-MODELES.md` écrit dans « Fichiers attribués » ; aucune session ne tourne pour STU.
 
+2026-11-02 — **Annonce d'ORCH (P-6) : passages accordés à T5-COPIER-MODELES, lot T5b** (D-63, D-100 ; collage de plusieurs lignes, modèles de carte, migration `boards.0008_card_templates`) pour `docs/guide/04-projets-vues.md`, `src/core/journal/action-labels.ts` et `tests/unit/migrations-frozen.test.ts` (lignes neuves seulement), « uniquement » ce que `docs/chantiers/T5-COPIER-MODELES.md` écrit dans « Fichiers attribués » pour T5b ; aucune session ne tourne pour STU.
+
