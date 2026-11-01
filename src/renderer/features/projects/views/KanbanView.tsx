@@ -718,6 +718,9 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
             ...(col.limit !== undefined && addWouldExceed(countedIn(col), col.limit, false)
               ? { confirmBefore: (title: string) => guard.ask(limitSentenceFor(col, { ref: `la carte « ${title} »` })!) }
               : {}),
+            // T5b, collage : la limite est dite dans l'aperçu (une seule fenêtre) et le filtre actif masque-t-il les cartes créées.
+            ...(col.limit !== undefined ? { limitCounts: { counted: countedIn(col), limit: col.limit } } : {}),
+            countHidden: (created: Item[]) => (filtering ? created.filter((c) => !matchesFilter(c, filter, filterEnv)).length : 0),
             onCreated: (created: Item, placed: boolean) => {
               const hiddenNote = filtering && !matchesFilter(created, filter, filterEnv) ? addedButHidden(created.ref) : null;
               say(hiddenNote, placed ? limitNote(col, created.id) : null);
