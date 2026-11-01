@@ -978,6 +978,8 @@ Format du protocole `docs/coordination/README.md`. Attendues dès U0 :
 
 2026-11-01 — **Annonce d'ORCH (P-6) : passages accordés à F3B-PRET-CONFIRMATION** (D-63, suite de F3 ; D-87 du propriétaire : confirmation avant modification pendant un prêt, message de fin de prêt) pour les fichiers de cette zone listés dans « Fichiers attribués » de la fiche (module `projectfile`, partage, `projects.ts` et `phases.ts` pour l'appel du garde seulement, réglages du poste, contrats `projectfile`) ; écrans du partage et montage du bandeau dans `WorkspaceLayout.tsx`, « uniquement » ce que `docs/chantiers/F3B-PRET-CONFIRMATION.md` écrit dans « Fichiers attribués » ; aucune session ne tourne pour U-ergonomie.
 
+2026-11-01 — **Annonce d'ORCH (P-6) : passages accordés à TL3B-EXPORT-CHOIX** (D-63, suite de TL3 ; D-87 (6) du propriétaire : l'export de la Liste laisse la personne choisir entre tout exporter et seulement ce qui est affiché) pour `ListView.tsx` (le choix à l'export seulement), « uniquement » ce que `docs/chantiers/TL3B-EXPORT-CHOIX.md` écrit dans « Fichiers attribués » ; aucune session ne tourne pour U-ergonomie.
+
 ## Compte rendu
 
 (à compléter par le chantier)
