@@ -28,6 +28,11 @@
  *   Journal par carte. Une liste dont une seule carte ou colonne est d'un autre projet est refusée **en entier**, à l'origine et au rejeu.
  * - T4b (colonne des cartes nouvelles) : table répliquée `board_intake` (une ligne par tableau) ; `board.setIntakeColumn` reçoit la colonne
  *   choisie, l'ancienne colonne d'accueil et la liste des cartes sans rangement (rangées dans l'ancienne : rien ne bouge à l'écran).
+ * - T5a (choisir plusieurs cartes) : `board.moveCards` déplace une liste de 1 à 500 cartes, **chacune avec sa colonne d'arrivée et son rang
+ *   absolus** (c'est ce qui rend « Annuler » possible en une opération : l'écran renvoie les anciens couples). Tout ou rien : une carte
+ *   d'un autre projet, de forme hostile ou interdite refuse la liste entière, à l'origine comme au rejeu. Aucune étape ne change (D-66).
+ *   Elle rend `{ changedIds }` (les identifiants **envoyés** qui ont réellement changé), jamais un état du projet : un compte à lecture
+ *   partielle peut écrire sans lire.
  */
 import { z } from 'zod';
 import { BOARD_CREATE_MAX, BOARD_LABEL_CONTROL, BOARD_LABEL_CONTROL_MESSAGE, BOARD_LABEL_MAX, BOARD_REMOVE_MAX_CARDS } from '../../domain/board';
@@ -120,6 +125,8 @@ const cardId = replayIdSchema;
 const stateKey = z.string().min(1).max(100);
 /** Forme d'un rang (celle de `rank.ts`) : 1 à 128 chiffres ou lettres non accentuées. */
 const rank = z.string().regex(/^[0-9A-Za-z]{1,128}$/, 'La place doit compter de 1 à 128 chiffres ou lettres non accentuées.');
+/** Plafond d'une liste de cartes déplacées d'un coup (même plafond que l'archive). */
+const MOVE_CARDS_MAX = ARCHIVE_MAX_CARDS;
 const label = z
   .string()
   .trim()
@@ -215,7 +222,18 @@ export const boardParams = {
     toId: cardId,
     cards: z.array(z.strictObject({ itemId: cardId, rank })).min(1, 'Aucune carte à déplacer.').max(ARCHIVE_MAX_CARDS, `On ne déplace pas plus de ${ARCHIVE_MAX_CARDS} cartes à la fois : procédez en deux fois.`),
   }),
+  /** T5a : déplacer des cartes choisies, chacune à sa colonne et à son rang absolus (tout ou rien). */
+  'board.moveCards': z.strictObject({
+    projectId: idSchema,
+    viewKey,
+    cards: z.array(z.strictObject({ itemId: cardId, columnId: cardId, rank })).min(1, 'Aucune carte à déplacer.').max(MOVE_CARDS_MAX, `On ne déplace pas plus de ${MOVE_CARDS_MAX} cartes à la fois : procédez en deux fois.`),
+  }),
 };
+
+/** Résultat d'une action groupée (T5a) : les identifiants envoyés par l'appelant qui ont réellement changé, ni nom ni état de projet. */
+export interface ChangedIds {
+  changedIds: string[];
+}
 
 export interface BoardResults {
   'board.get': BoardState;
@@ -237,6 +255,7 @@ export interface BoardResults {
   'board.archiveColumnCards': BoardArchiveState;
   'board.moveAllCards': BoardArchiveState;
   'board.setIntakeColumn': BoardArchiveState;
+  'board.moveCards': ChangedIds;
 }
 
 export type BoardApi = ModuleApi<typeof boardParams, BoardResults>;
