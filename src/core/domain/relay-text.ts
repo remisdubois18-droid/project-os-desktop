@@ -1,8 +1,8 @@
 /**
  * Phrases du relais d'un projet (F3, UC-42 partiel) : état d'un prêt, échéance, bandeau de la fiche du projet. Noyau pur.
  * Mots du glossaire : « Chez Marie », « Prêté par Paul », « Rendre le projet » ; jamais « paquet », « relais », « empreinte »,
- * « synchroniser ». **Aucune phrase ne promet un verrou** : le prêt est souple (rien n'empêche d'écrire, un retour est refusé
- * si le projet a changé). Un nom venu d'un fichier passe par `displayText` avant d'arriver ici (l'appelant). Proposé, à relire
+ * « synchroniser ». **Aucune phrase ne promet un verrou** : le prêt n'interdit rien, mais (F3B, D-87) une confirmation est
+ * demandée avant chaque modification chez celui qui a donné ; un retour est refusé si le projet a changé. Un nom venu d'un fichier passe par `displayText` avant d'arriver ici (l'appelant). Proposé, à relire
  * par le propriétaire (P-9).
  */
 import type { RelayClosedReason, RelayKind, RelayRole } from '../contracts/project-relay';
