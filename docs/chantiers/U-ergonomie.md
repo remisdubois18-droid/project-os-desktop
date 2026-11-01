@@ -986,6 +986,8 @@ Format du protocole `docs/coordination/README.md`. Attendues dès U0 :
 
 2026-11-01 — **Annonce d'ORCH (P-6) : passages accordés à T5-COPIER-MODELES** (D-63, D-100 ; lot T5a : copier une carte, choisir plusieurs cartes et agir ; le lot T5b suivra séparément) pour `ItemEditor.tsx`, `KanbanView.tsx` et les fichiers de vues du Kanban listés par la fiche (section « Réutiliser cette carte », mode « Choisir des cartes »), « uniquement » ce que `docs/chantiers/T5-COPIER-MODELES.md` écrit dans « Fichiers attribués » ; aucune session ne tourne pour U-ergonomie.
 
+2026-11-02 — **Annonce d'ORCH (P-6) : passages accordés à T5-COPIER-MODELES, lot T5b** (D-63, D-100 ; collage de plusieurs lignes, modèles de carte, migration `boards.0008_card_templates`) pour `ItemEditor.tsx`, `KanbanView.tsx` et les fichiers de vues du Kanban listés par la fiche (ajout rapide : collage ; modèles de carte), « uniquement » ce que `docs/chantiers/T5-COPIER-MODELES.md` écrit dans « Fichiers attribués » pour T5b ; aucune session ne tourne pour U-ergonomie.
+
 ## Compte rendu
 
 (à compléter par le chantier)
