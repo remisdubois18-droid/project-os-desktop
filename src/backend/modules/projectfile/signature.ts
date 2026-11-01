@@ -11,7 +11,7 @@ import { createHash, createPrivateKey, createPublicKey, generateKeyPairSync, sig
 import { PosError } from '../../../core/contracts/errors';
 import type { ProjectFileHeader } from '../../../core/contracts/project-file';
 import { PROJECT_FILE_PHRASES } from '../../../core/contracts/project-file';
-import { PROJECT_SIGNATURE_ALGORITHM, PROJECT_SIGNATURE_VERSION, type SignatureMember } from '../../../core/contracts/project-signature';
+import { PLACEHOLDER_SIGNATURE_MEMBER, PROJECT_SIGNATURE_ALGORITHM, PROJECT_SIGNATURE_VERSION, type SignatureMember } from '../../../core/contracts/project-signature';
 import { parseSignatureMember, signedMessage, type SignatureEvidence } from '../../../core/domain/project-signature';
 import type { SecretStore } from '../../app/secrets';
 
@@ -117,4 +117,19 @@ export function verifyHeaderSignature(header: ProjectFileHeader): SignatureEvide
   } catch {
     return { kind: 'invalid' };
   }
+}
+
+/**
+ * Comment la fabrication signe. `sign` : le sceau de ce poste, créé s'il n'existe pas encore, **à l'instant où l'en-tête est prêt**
+ * (après tous les autres contrôles, avant toute écriture). `placeholder` : l'aperçu d'un don, qui ne fabrique qu'en mémoire — il
+ * réserve la taille d'un membre `signature` fictif et **ne touche jamais au coffre**.
+ */
+export type Signing = { kind: 'sign'; signer: () => OwnSigner } | { kind: 'placeholder' };
+
+export const signingFor = (secrets: SecretStore, now: () => string): Signing => ({ kind: 'sign', signer: () => ensureOwnSigner(secrets, now) });
+export const PLACEHOLDER_SIGNING: Signing = { kind: 'placeholder' };
+
+/** Pose le membre `signature` (vrai, ou fictif de même longueur) dans l'en-tête. */
+export function applySigning(header: ProjectFileHeader, signing: Signing): void {
+  header.signature = signing.kind === 'sign' ? signHeader(header, signing.signer()) : { ...PLACEHOLDER_SIGNATURE_MEMBER };
 }

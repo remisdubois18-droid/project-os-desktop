@@ -76,7 +76,7 @@ describe('fichier du projet (F1A) et projet supprimé (A5)', () => {
     const goodTable = table(JSON.parse(good.subarray(good.indexOf(10) + 1).toString('utf8')), 'board_archived_columns');
     expect(goodTable.rows).toHaveLength(1);
     const insp = await kit.inspectOk(out);
-    await call(b, 'projectfile.apply', { filePath: out, expected: { bodySha256: insp.bodySha256 } });
+    await call(b, 'projectfile.apply', { filePath: out, expected: { bodySha256: insp.bodySha256, signerFingerprint: insp.signature.fingerprint } });
     expect(await archivedColumns(b, board.projectId)).toEqual([board.doneId]);
     const withRow = (mutate: (t: ReturnType<typeof table>) => void) => kit!.put(forge(good, (body) => mutate(table(body, 'board_archived_columns'))));
     for (const bad of ['../x', '..\\x', '', 'pas-un-uuid', HOSTILE_CANARY, '__proto__']) await kit.refused(withRow((t) => setCell(t, 0, 'column_id', bad)), 'hostile');
@@ -94,7 +94,7 @@ describe('fichier du projet (F1A) et projet supprimé (A5)', () => {
     const out = join(kit.env.root, 'recus', 'apres-retrait.posprojet');
     await call(a, 'projectfile.build', { projectId: board.projectId, filePath: out, plain: true });
     const insp = await kit.inspectOk(out);
-    await call(b, 'projectfile.apply', { filePath: out, expected: { bodySha256: insp.bodySha256 } });
+    await call(b, 'projectfile.apply', { filePath: out, expected: { bodySha256: insp.bodySha256, signerFingerprint: insp.signature.fingerprint } });
     expect(await archivedColumns(b, board.projectId)).toEqual([]);
   }, 180_000);
 
@@ -152,7 +152,7 @@ describe('colonne des cartes nouvelles (T4b, étape 7) : sauvegarde et fichier d
     const goodTable = table(JSON.parse(good.subarray(good.indexOf(10) + 1).toString('utf8')), 'board_intake');
     expect(goodTable.rows).toHaveLength(1);
     const insp = await kit.inspectOk(out);
-    await call(b, 'projectfile.apply', { filePath: out, expected: { bodySha256: insp.bodySha256 } });
+    await call(b, 'projectfile.apply', { filePath: out, expected: { bodySha256: insp.bodySha256, signerFingerprint: insp.signature.fingerprint } });
     expect(await intakeOf(b, board.projectId)).toBe(board.doingId);
     const withRow = (mutate: (t: ReturnType<typeof table>) => void) => kit!.put(forge(good, (body) => mutate(table(body, 'board_intake'))));
     for (const bad of ['../x', '..\\x', '', 'pas-un-uuid', HOSTILE_CANARY, '__proto__']) await kit.refused(withRow((t) => setCell(t, 0, 'column_id', bad)), 'hostile');
@@ -169,7 +169,7 @@ describe('colonne des cartes nouvelles (T4b, étape 7) : sauvegarde et fichier d
     const out = join(kit.env.root, 'recus', 'accueil-retire.posprojet');
     await call(a, 'projectfile.build', { projectId: board.projectId, filePath: out, plain: true });
     const insp = await kit.inspectOk(out);
-    await call(b, 'projectfile.apply', { filePath: out, expected: { bodySha256: insp.bodySha256 } });
+    await call(b, 'projectfile.apply', { filePath: out, expected: { bodySha256: insp.bodySha256, signerFingerprint: insp.signature.fingerprint } });
     expect(await intakeOf(b, board.projectId)).toBeNull();
   }, 180_000);
 });

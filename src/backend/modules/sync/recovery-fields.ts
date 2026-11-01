@@ -402,6 +402,7 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   'projectfile.signers': station('lecture seule de la table du poste des personnes reconnues : aucune écriture'),
   'projectfile.recognize': station('n’écrit que la table du poste des personnes reconnues et un événement propre au poste ; refuse un espace d’équipe : aucune écriture répliquée'),
   'projectfile.retire': station('n’écrit que la table du poste des personnes reconnues et un événement propre au poste ; refuse un espace d’équipe : aucune écriture répliquée'),
+  'projectfile.refreshOwn': station('refait des fichiers du dossier partagé que ce poste a lui-même fabriqués (aucune écriture dans l’espace, hors le coffre de ce poste) ; refuse un espace d’équipe : aucune écriture répliquée'),
   'projectfile.list': station('lecture seule des en-têtes du dossier partagé de ce poste : aucune écriture'),
   'projectfile.deposit': station('n’écrit qu’un fichier dans le dossier partagé de ce poste et un événement propre au poste ; refuse un espace d’équipe : aucune écriture répliquée'),
   /* ------------------------------------------------------------ Communications (COM-1b ; copie : lecture, aucune entrée) */

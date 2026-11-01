@@ -21,6 +21,10 @@ import type { BackendModule } from '../types';
 import { probeFolder } from '../documents/folder';
 import { listProjectFiles } from './list';
 import { readProjectFile } from './read';
+import { makeJudge } from './judge';
+import { signingFor } from './signature';
+import type { SecretStore } from '../../app/secrets';
+import { canResume } from '../../../core/domain/project-signature';
 import { fabricateProjectFile, refusal, type Fabricated, type Limits, type RelayOfferInput } from './service';
 import { writeNewFile } from './write';
 import { openRelayOf } from './relay';
@@ -96,6 +100,8 @@ export interface DepositInput {
   projectId: string;
   plain?: boolean | undefined;
   relay?: DepositRelay | undefined;
+  /** Coffre du poste (vue du module) : le fichier déposé est signé avec le sceau de ce poste, et le doublon est jugé avec la même signature. */
+  secrets: SecretStore;
 }
 
 /** Aides internes des essais : bornes injectées et échecs simulés, jamais lus d'une variable d'environnement. */
@@ -135,7 +141,7 @@ export async function depositProject(input: DepositInput, internals: DepositInte
       ? { kind: 'copy', relayId: newId(), from: { id: input.profile.id, name: input.profile.name }, to: null, until: null, inReplyTo: null, takeover: open.kind === 'takeover' }
       : undefined;
   const f = await fabricateProjectFile(
-    { session, modules: input.modules, profile: input.profile, projectId: input.projectId, plain: input.plain, relay: offer },
+    { session, modules: input.modules, profile: input.profile, projectId: input.projectId, plain: input.plain, relay: offer, signing: signingFor(input.secrets, () => session.now()) },
     internals.limits ? { limits: internals.limits } : {},
     async () => {
       const set = documentsFolderOf(session.db);
@@ -176,7 +182,8 @@ export async function depositProject(input: DepositInput, internals: DepositInte
   /** Le fichier est-il de ce projet et de même corps ? Relu entier : le corps est recoupé (longueur et code de contrôle). */
   const sameAs = async (path: string): Promise<{ size: number } | null> => {
     try {
-      const read = await readProjectFile(path);
+      // Un fichier qui n'est pas de ce poste ou d'une personne reconnue n'est jamais « le même » : son corps n'est même pas relu.
+      const read = await readProjectFile(path, makeJudge(session, input.secrets));
       return read.header.project.id === f.project.id && read.bodySha256 === f.bodySha256 && read.header.body.bytes === f.bodyBytes.length ? { size: read.size } : null;
     } catch {
       return null;
@@ -186,10 +193,10 @@ export async function depositProject(input: DepositInput, internals: DepositInte
   // Pas de doublon silencieux : un fichier déjà là, du même projet, de même code de contrôle et recoupé.
   if (state.kind === 'ready' && !input.relay) {
     const maxEntries = internals.maxEntries ?? LIST_MAX_ENTRIES;
-    const listed = await listProjectFiles(session, { maxEntries, maxFiles: maxEntries });
+    const listed = await listProjectFiles(session, { maxEntries, maxFiles: maxEntries, secrets: input.secrets });
     if (listed.folder.state === 'ready' && !listed.tooManyEntries) {
       for (const e of listed.entries) {
-        if (e.status !== 'ok' || e.summary?.projectId !== f.project.id || e.summary.bodySha256 !== f.bodySha256) continue;
+        if (e.status !== 'ok' || !e.signature || !canResume(e.signature.state) || e.summary?.projectId !== f.project.id || e.summary.bodySha256 !== f.bodySha256) continue;
         // Un fichier qui porte l'offre d'un don ou d'un retour n'est jamais « le même enregistrement » : l'offre dit autre chose.
         const kind = e.summary.relay?.kind ?? null;
         if (f.relay ? !(kind === 'copy' && e.summary.relay?.takeover === f.relay.takeover) : kind !== null) continue;
