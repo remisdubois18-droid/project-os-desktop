@@ -7,7 +7,7 @@
  *
  * Parcours 1 : Paul donne le projet ; il LIT (aucune fenêtre) ; il ajoute une case : la fenêtre apparaît (focus sur « Ne rien
  * modifier »), Échap, rien n'a changé, le focus revient ; il recommence au clavier, « Modifier quand même », la case existe et la
- * fenêtre ne revient pas pour ce geste ; une seconde case la redemande ; il coche une case (cliquer, attendre la fenêtre, confirmer,
+ * fenêtre ne revient pas pour ce geste ni pour les suivants (accord de 2 minutes pour ce projet) ; il coche une case (cliquer,
  * attendre l'état) ; Marie rend le projet : le retour est refusé `changed_here` (la phrase de la fenêtre l'avait annoncé).
  * Parcours 2 : un second projet donné à une autre personne n'affiche rien du premier ; une personne qui ne partage rien ne voit rien.
  */
@@ -95,7 +95,7 @@ async function openItem(page: Page, title: string): Promise<void> {
   await expect(page.getByRole('dialog')).toBeVisible();
 }
 
-test('Paul donne son projet : lire est libre, chaque modification demande confirmation, le retour est refusé comme annoncé', async () => {
+test('Paul donne son projet : lire est libre, la première modification demande confirmation (valable 2 minutes), le retour est refusé comme annoncé', async () => {
   test.setTimeout(480_000);
   mkdirSync(share, { recursive: true });
   const until = inDays(10);
@@ -115,7 +115,7 @@ test('Paul donne son projet : lire est libre, chaque modification demande confir
 
     /* ------------------------------------------------------------------ Lire : aucune fenêtre */
     await openProject(p, 'Déménagement');
-    await expect(p.getByRole('note', { name: 'Partage de ce projet' })).toContainText('Une confirmation vous sera demandée avant chaque modification.');
+    await expect(p.getByRole('note', { name: 'Partage de ce projet' })).toContainText('Une confirmation vous sera demandée avant de modifier ce projet ; elle vaut 2 minutes.');
     await openItem(p, 'Réserver le camion');
     const dialog = p.getByRole('dialog');
     const block = dialog.getByTestId('checklist-block');
@@ -131,6 +131,7 @@ test('Paul donne son projet : lire est libre, chaque modification demande confir
     await expect(gate).toBeVisible();
     await expect(gate).toContainText(`jusqu’au ${frDay(until)}`);
     await expect(gate).toContainText('peut ne plus pouvoir s’appliquer');
+    await expect(gate).toContainText('Valable 2 minutes pour ce projet.');
     await expect(gate).not.toContainText(/verrou|bloqué|gel|relais|paquet|empreinte|accord/i);
     await expect(gate.getByRole('button', { name: 'Ne rien modifier' })).toBeFocused();
     await p.keyboard.press('Escape');
@@ -152,22 +153,19 @@ test('Paul donne son projet : lire est libre, chaque modification demande confir
     expect(await confirmations(p, project.id)).toBe(1);
     await expect(gate).toHaveCount(0); // la fenêtre ne revient pas pour ce même geste
 
-    /* ------------------------------------------------------------------ Une seconde modification la redemande */
+    /* ------------------------------------------------------------------ Les gestes suivants, dans les 2 minutes : aucune nouvelle fenêtre (D-91) */
     await field.fill('Faire valider');
     await add.click();
-    await expect(gate).toBeVisible();
-    await gate.getByRole('button', { name: 'Modifier quand même' }).click();
     await expect(block.locator('[data-checklist-entry="Faire valider"]')).toBeVisible();
-    expect(await confirmations(p, project.id)).toBe(2);
+    await expect(gate).toHaveCount(0);
 
-    /* ------------------------------------------------------------------ Cocher : cliquer, attendre la fenêtre, confirmer, attendre l'état */
+    /* ------------------------------------------------------------------ Cocher : cliquer, puis attendre l'état (jamais check()) */
     const box = block.getByRole('checkbox', { name: 'Case « Écrire le scénario »' });
     await box.click();
-    await expect(gate).toBeVisible();
-    await gate.getByRole('button', { name: 'Modifier quand même' }).click();
     await expect(box).toBeChecked();
     await expect(dialog.getByTestId('checklist-counter')).toHaveText('1/2');
-    expect(await confirmations(p, project.id)).toBe(3);
+    await expect(gate).toHaveCount(0);
+    expect(await confirmations(p, project.id)).toBe(1); // une seule confirmation, donc une seule trace, pour trois gestes
     await dialog.getByRole('button', { name: 'Annuler' }).click();
     await expect(dialog).toBeHidden();
 

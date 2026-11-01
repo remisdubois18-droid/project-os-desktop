@@ -21,6 +21,9 @@ export type LentVerdict =
   | { kind: 'none' }
   | { kind: 'ask'; relayKind: 'lend' | 'transfer'; counterpartName: string; since: string; until: string | null; overdueDays: number };
 
+/** Durée de l'accord donné par la confirmation, pour un projet (D-91, précision du 2026-11-01) : une « modification » est un geste. */
+export const LENT_WINDOW_MINUTES = 2;
+
 const NO_NAME = 'une autre personne';
 
 /** `none` : aucune ligne ouverte, ou ligne de celui qui tient le projet, ou ligne fermée ; sinon `ask` (prêt ou don définitif). */

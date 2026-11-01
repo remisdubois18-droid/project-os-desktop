@@ -132,7 +132,7 @@ describe('F3B — phrases de la fenêtre', () => {
 describe('F3B — bandeau : la phrase n’est dite que chez celui qui a donné', () => {
   const relay = (o: object) => ({ id: 'r', projectId: 'p1', role: 'gave', kind: 'lend', state: 'open', closedReason: null, counterpartName: 'Marie', until: '2026-11-14', openedAt: '2026-10-30T09:00:00.000Z', due: { state: 'upcoming', days: 5, text: '' }, ...o }) as never;
   it('donné : oui ; tenu, fermé, autre projet, aucun relais : non', () => {
-    expect(relayBannerHint([relay({})], 'p1')).toBe('Une confirmation vous sera demandée avant chaque modification.');
+    expect(relayBannerHint([relay({})], 'p1')).toBe('Une confirmation vous sera demandée avant de modifier ce projet ; elle vaut 2 minutes.');
     expect(relayBannerHint([relay({ role: 'holds' })], 'p1')).toBeNull();
     expect(relayBannerHint([relay({ state: 'closed' })], 'p1')).toBeNull();
     expect(relayBannerHint([relay({ projectId: 'autre' })], 'p1')).toBeNull();

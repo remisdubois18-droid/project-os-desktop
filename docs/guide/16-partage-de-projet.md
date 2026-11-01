@@ -99,11 +99,11 @@ définitif**). **Voir ce qui voyage** montre, avant tout geste, ce que contient 
 poste et les pièces jointes qui restent. Le fichier est en clair, comme pour « Enregistrer » ; **Donner le projet** vaut accord. Le
 fichier est rangé dans le dossier partagé, et la liste **Prêts en cours** note : « Chez Marie ».
 
-- **Un prêt n’interdit pas d’ouvrir le projet, mais chaque modification demande une confirmation** (voir « Quand vous avez donné un
+- **Un prêt n’interdit pas d’ouvrir le projet, mais la modification demande une confirmation, valable 2 minutes pour ce projet** (voir « Quand vous avez donné un
   projet »). Si vous le modifiez, le retour de l’autre personne peut ne plus pouvoir s’appliquer (« Le projet a changé sur ce poste
   depuis qu’il a été donné »), sans rien écraser : gardez votre version.
 - La fiche du projet porte un bandeau : « Chez Marie jusqu’au 14/11/2026 ». Il n’y a **pas de verrou** ; chez celui qui a
-  donné, le bandeau rappelle qu’une confirmation est demandée avant chaque modification. Le rappel de fin de prêt est dit dans ce bandeau et dans la liste, avec des mots (« À rendre aujourd’hui »,
+  donné, le bandeau rappelle qu’une confirmation est demandée avant de modifier ce projet (elle vaut 2 minutes). Le rappel de fin de prêt est dit dans ce bandeau et dans la liste, avec des mots (« À rendre aujourd’hui »,
   « En retard de 3 jours ») ; il n’y a pas de notification.
 - Un projet que l’on vous a **prêté** ne se redonne pas : rendez-le d’abord. Un projet donné **définitivement** (ou repris) peut se donner à son tour.
 - Donner deux fois le même projet est refusé tant que le premier don est ouvert. Si l’écriture du fichier a échoué après la note du

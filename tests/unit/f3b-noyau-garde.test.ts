@@ -47,6 +47,9 @@ describe('lentVerdict', () => {
     expect(lentWindowText(lend).body).toContain('peut ne plus pouvoir s’appliquer');
     expect(lentWindowText(give).title).toBe('Vous avez donné ce projet à Marie');
     expect(lentWindowText(give).body).toContain('Vous l’avez donné le 12/11/2026.');
+    // D-91 : la phrase dit ce que la confirmation vaut, en mots simples, pour le prêt comme pour le don.
+    expect(lentWindowText(lend).body).toMatch(/Valable 2 minutes pour ce projet\.$/);
+    expect(lentWindowText(give).body).toMatch(/Valable 2 minutes pour ce projet\.$/);
     expect(lentFallbackText(lend)).toBe('Ce projet est chez Marie : confirmez la modification dans l’application. Rien n’a été modifié.');
     for (const t of [lentWindowText(lend), lentWindowText(give)]) expect(`${t.title} ${t.body}`).not.toMatch(/verrou|bloqu|gel|relais|paquet|empreinte|accord/i);
   });
