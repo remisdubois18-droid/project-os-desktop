@@ -191,14 +191,16 @@ barre du tableau et celle de la vue.
   sur le nom : Entrée enregistre, Échap annule, quitter le champ enregistre si le nom est valide), **Ajouter une carte en haut**
   (même formulaire que l’ajout en bas : titre, type, fiche complète si un champ est obligatoire, confirmation si la colonne est
   à sa limite ; la carte est d’abord créée, puis mise en tête de la colonne — si la seconde étape échoue, elle reste en bas et
-  l’écran le dit), **Limite de cartes…**, **Déplacer toutes les cartes…**, **Archiver toutes les cartes de cette colonne**, **Faire de
+  l’écran le dit), **Limite de cartes…**, **Choisir toutes les cartes de cette colonne** (seulement quand le mode « Choisir des cartes » est ouvert),
+  **Déplacer toutes les cartes…**, **Archiver toutes les cartes de cette colonne**, **Faire de
   cette colonne celle des cartes nouvelles** et **Archiver la colonne** (voir « Archiver une colonne, tout archiver, tout déplacer, la
   colonne des cartes nouvelles »). Une entrée n’est offerte que si elle a un sens : pas de « tout déplacer » ni de « tout archiver » dans
   une colonne vide, pas d’« Archiver la colonne » pour la colonne des cartes nouvelles ni pour la dernière colonne visible. La colonne
   provisoire « Cartes » n’a pas de menu.
 - **Menu du tableau** (ligne « Vos colonnes : à votre idée. ») : **Colonnes…**, **Étiquettes…** (créer, renommer, recolorer et
   retirer les étiquettes du projet sans passer par une carte ; pour en poser une, ouvrez les étiquettes depuis une carte),
-  **Éléments archivés (N)…** (le panneau des cartes archivées, voir « Archiver une carte » ; absent d’un projet clôturé ou archivé, d’une
+  **Choisir des cartes** (voir « Copier une carte, choisir plusieurs cartes » ; absent d’un projet clôturé ou archivé, d’une copie reçue et d’un
+  compte qui ne peut rien faire sur plusieurs cartes), **Éléments archivés (N)…** (le panneau des cartes archivées, voir « Archiver une carte » ; absent d’un projet clôturé ou archivé, d’une
   copie reçue et d’un compte qui ne lit pas l’archive), **Historique du projet** (ouvre l’onglet Historique), **Clôturer le projet…** ou **Rouvrir le projet…**.
 
 **Clôturer et rouvrir depuis le tableau.** Ces deux entrées ouvrent **les mêmes fenêtres que la fiche du projet**, avec les
@@ -208,8 +210,8 @@ mêmes règles : le bilan de clôture est obligatoire, toutes les phases doivent
 jamais rien, et aucun menu ne change l’étape, l’avancement, le tableau de bord ni les rappels. Un projet archivé n’offre ni l’une
 ni l’autre, et l’écran le dit.
 
-**Limites.** Pas de copie, de tri ni de repli de colonne ou de carte, et aucune entrée « bientôt » : ces fonctions
-viendront plus tard. Le menu et la fenêtre ouverts ne sont prouvés que sous Linux, au clavier par essais automatiques ; aucun
+**Limites.** Pas de tri, de repli, de glisser ni de copie **de colonne**, et aucune entrée « bientôt » : ces fonctions
+viendront plus tard. La **copie d’une carte** se fait depuis sa fiche ou depuis « Choisir des cartes » (voir « Copier une carte, choisir plusieurs cartes »). Le menu et la fenêtre ouverts ne sont prouvés que sous Linux, au clavier par essais automatiques ; aucun
 lecteur d’écran ni Windows n’a été essayé.
 
 ### Étiquettes, filtres et limite de cartes
@@ -495,6 +497,65 @@ les cartes de cette colonne » ; **Supprimer** reste la corbeille des cartes.
 projet a archivé cette colonne. Un compte qui ne lit pas l’archive mais lit le tableau voit encore les colonnes archivées (le droit de lire
 l’archive est celui de lire le tableau, sauf règle sur mesure). Le contrôle du droit d’écrire sur 500 cartes d’un coup n’a pas été mesuré en équipe.
 **Pas essayé** : Windows, une vraie personne devant l’écran, un lecteur d’écran, deux PC réels, de grands tableaux (centaines de cartes).
+
+### Copier une carte, choisir plusieurs cartes
+
+**Copier la carte** crée une **carte neuve** à partir d’une carte du tableau ; **Choisir des cartes** permet d’agir sur plusieurs cartes d’un coup. Ni l’un ni
+l’autre ne change l’étape d’une carte, l’avancement, le tableau de bord ni la clôture : le tableau ne fait jamais avancer le projet.
+
+**Copier la carte depuis sa fiche.** La section **Réutiliser cette carte** de la fiche (une carte supprimée, une copie reçue, un projet clôturé ou archivé
+et un compte qui ne peut pas créer de carte n’ont pas cette section ; une carte archivée y lit « restaurez-la d’abord pour la copier »). La phrase de
+l’écran : « Copier la carte reprend le titre, tous les champs saisis, les étiquettes et la liste à cocher (cases décochées). Elle ne reprend ni les
+commentaires, ni les pièces jointes, ni la marque « Terminé ». La carte d’origine ne change pas. Les dates sont reprises : changez-les si
+besoin. » Pour un type à étapes, elle ajoute : « La nouvelle carte commence à l’étape de départ. »
+
+- **Ce qui est repris.** Le titre **tel quel** (sans « Copie de »), les champs saisis (pas les champs calculés), les étiquettes et la liste à
+  cocher. **Ce qui ne l’est pas** : commentaires, pièces jointes, marque « Terminé », archive, historique. La carte nouvelle **ne garde aucun lien**
+  avec l’original ; son numéro de référence est le suivant du projet.
+- **Où elle arrive.** Juste **sous son original**, dans le premier tableau du projet qui contient le type de la carte (la fiche ne sait pas de quel
+  tableau elle a été ouverte : avec deux tableaux pour le même type, c’est le premier). Sans tableau lisible par votre compte, elle n’est pas rangée
+  et la phrase le dit. Si la colonne est à sa limite de cartes, **une fenêtre le dit avant d’écrire** : copier quand même, ou annuler ; jamais un refus.
+- **Le résultat.** Un message annoncé aux lecteurs d’écran, qui reste jusqu’à ce que vous le fermiez : **« Carte copiée : A-14 »** avec le bouton
+  **Ouvrir la copie** (la fiche de la nouvelle carte remplace celle-ci, le focus va au titre). Le bouton « Copier la carte » est inactif tant que la fiche a des
+  modifications non enregistrées (« Enregistrez d’abord la carte : la copie reprend l’état enregistré. »).
+- **Elle n’est pas atomique.** La copie crée la carte, la range, pose les étiquettes puis ajoute les cases, une opération après l’autre ; si l’une échoue,
+  la carte existe et la phrase dit ce qui manque (« Les étiquettes n’ont pas pu être posées… », « La liste à cocher n’est pas complète… »). Dans un projet donné ou prêté,
+  la confirmation de prêt peut expirer en route : la phrase le dit.
+- **Les nombres du projet.** Une carte copiée **compte comme toute carte nouvelle** : +1 carte, et, si le type a des étapes, +1 aux cartes ouvertes de son type.
+  **Les dates sont reprises** : copier une carte dont l’échéance est passée crée une carte ouverte en retard, donc **+1 retard au cockpit** pour un type qui
+  a une échéance de tâche, ou **+1 dans « Cartes du tableau » des rappels** pour une carte de tableau sans échéance de tâche ; copier une carte terminée
+  et datée dans le passé crée une carte non terminée en retard. Changez les dates si vous ne voulez pas de retard. Aucun autre nombre ne bouge, et
+  la carte d’origine reste identique.
+
+**Choisir des cartes.** Menu du tableau, **Choisir des cartes**. Chaque carte reçoit une **case** (« Choisir C-12 : titre ») ; Tab l’atteint juste après le
+bouton d’ouverture de la carte, **Espace** la coche, la souris la clique. Une **barre** s’affiche au-dessus du tableau : « 3 cartes choisies » (annoncé), et les
+actions **Déplacer vers…**, **Étiqueter…**, **Archiver**, **Copier**, **Tout désélectionner** et **Terminer**. **Échap** (ou Terminer) quitte le mode et le focus
+revient à « Menu du tableau ». Pendant le mode, le glisser à la souris est désactivé (Alt + flèches reste disponible). L’entrée **Choisir toutes les cartes de cette colonne**
+du menu de la colonne (dans le mode seulement) coche les cartes **affichées** de la colonne. Pas de choix « du premier au dernier » avec Maj.
+
+- **Choisir des cartes, puis une action.** « Déplacer, Étiqueter et Archiver s’appliquent à toutes les cartes choisies ou à aucune. Copier crée les cartes une par une. »
+  À zéro carte, les actions restent là mais sont inactives et la barre dit « Choisissez au moins une carte. » ; une action dont votre compte n’a pas le droit est absente.
+- **Le choix suit l’affichage.** Une carte que le filtre masque, ou qui est archivée ou supprimée par un autre poste, sort du choix et une phrase le dit
+  (« 2 cartes ne sont plus affichées : elles ne sont plus choisies. ») : une action ne s’applique jamais à une carte que vous ne voyez pas.
+- **Déplacer vers…** Une colonne d’arrivée (jamais une colonne archivée) ; les cartes arrivent **à la fin**, dans l’ordre du tableau, et gardent leur étape. La limite de la colonne
+  d’arrivée est dite dans la fenêtre, jamais un refus. **Étiqueter…** : **une** étiquette du projet, **Poser** ou **Enlever** sur toutes les cartes choisies ; au plus 10 étiquettes
+  par carte (sinon rien n’est posé, et c’est dit). **Archiver** : comme pour une carte, les cartes se retrouvent dans « Éléments archivés ».
+- **Tout ou rien, et Annuler.** Ces trois actions sont une seule opération : si une carte ne peut pas être modifiée par votre compte, **aucune** ne l’est. Un message **« … · Annuler »**
+  reste affiché (même après « Terminer ») : Annuler remet les cartes à leur place d’avant, ôte ou repose l’étiquette **seulement sur les cartes qui ont réellement changé**, ou restaure
+  les cartes archivées. L’annulation d’un déplacement est refusée en entier si, entre-temps, une colonne d’origine a été archivée.
+- **Copier** crée les cartes **une par une** (25 au plus à la fois), chacune sous son original, avec **une seule fenêtre** de confirmation si une ou plusieurs colonnes dépasseraient leur limite.
+  Le résultat est dit (« 12 cartes copiées sur 12. » ou « 7 cartes copiées sur 12 : la carte A-8 n’a pas pu être copiée (…) ; les suivantes ne sont pas faites. ») et il n’y a **pas d’Annuler** :
+  pour retirer des copies, choisissez-les puis Archiver. Une copie masquée par le filtre actif est dite. Après une action, le choix est vidé, le mode reste ouvert et le focus va à **Terminer**.
+- **Qui peut quoi.** Les mêmes droits que pour déplacer, étiqueter, archiver et créer une carte : le droit est contrôlé **carte par carte**. Un compte à **lecture partielle** ne
+  choisit que les cartes qu’il lit ; un compte qui ne lit pas les étiquettes n’a pas « Étiqueter… » ; une copie reçue, un projet clôturé, archivé ou supprimé n’ont pas le mode.
+  Les lignes du Journal (« A-12 déplacée dans « Fini » », « A-12 posée… ») sont rattachées à la carte et ne citent jamais un titre : un compte qui ne lit pas la carte ne les voit pas.
+- **En équipe.** Déplacer et étiqueter plusieurs cartes sont des opérations rejouées sur les autres postes ; **tous les postes doivent être à jour avant de les employer** (un poste pas à jour refuse
+  l’opération et ne la rejoue pas ensuite). Une opération reçue qui désigne une carte ou une colonne d’un autre projet est refusée en entier. Aucune migration de l’espace n’est nécessaire pour cette tranche.
+
+**Limites.** La copie ne reprend pas les commentaires ni les pièces jointes et ne garde aucun lien avec l’original ; elle n’offre ni destination, ni titre modifiable, ni choix de ce qui est repris
+(écarts avec les outils de tableau habituels, à trancher par le propriétaire). Une seule étiquette à la fois. Pas de choix par plage ni de « Supprimer », « Terminé » ou changement d’étape groupés.
+Un compte à écriture limitée à une carte précise ne peut pas déplacer ni étiqueter plusieurs cartes (le droit est celui du projet, puis contrôlé carte par carte). **Pas essayé** : Windows, une vraie
+personne devant l’écran, un lecteur d’écran, deux PC réels, de grands tableaux ; les modèles de carte et le collage de plusieurs lignes ne sont pas livrés.
 
 ### Un tableau avec dates et responsable
 
