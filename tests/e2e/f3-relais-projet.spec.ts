@@ -126,7 +126,7 @@ test('Paul donne un projet à Marie, Marie le reprend, le modifie et le rend, Pa
     await tabUntilFocused(p, p.getByRole('button', { name: 'Voir ce qui voyage' }));
     await p.keyboard.press('Enter');
     await expect(p.locator('#relay-give-preview')).toContainText('Ce qui voyage avec « Déménagement »');
-    await expect(p.locator('#relay-give-preview')).toContainText('une confirmation vous sera demandée avant chaque modification');
+    await expect(p.locator('#relay-give-preview')).toContainText('une confirmation vous sera demandée avant de le modifier');
     await expect.poll(() => activeId(p)).toBe('relay-give-preview');
     await tabUntilFocused(p, p.getByRole('button', { name: 'Donner le projet' }));
     await p.keyboard.press('Enter');
