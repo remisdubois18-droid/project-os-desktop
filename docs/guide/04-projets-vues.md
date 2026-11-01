@@ -590,7 +590,7 @@ personne devant l’écran, un lecteur d’écran, deux PC réels, le projet sup
 
 ## Exporter une vue
 
-Le bouton d’export d’une vue (**Exporter…**) enregistre la vue (voir « L’ordre du fichier » plus bas)
+Le bouton d’export d’une vue (**Exporter…**) enregistre la vue (voir plus bas le paragraphe sur l’ordre du fichier)
 en `.xlsx`, `.ods`, `.csv` ou `.pdf`, hors du dossier de l’espace. Les valeurs sont écrites en texte, sans formule ; un
 fichier existant n’est remplacé qu’après votre confirmation (décision R-41, `STATUS.md` UC-23).
 
