@@ -8,16 +8,32 @@
  * carte à l'autre. L5 — le focus est rendu à un contrôle visible après un retrait ou un déplacement.
  */
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import type { Item } from '../../../core/contracts/entities';
+import type { MethodDefinition } from '../../../core/contracts/method';
+import { isCaseLate } from '../../../core/domain/checklist-cases';
 import { CHECKLIST_MAX_LISTS } from '../../../core/domain/checklist-lists';
+import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { CHECKLIST_MAX_ENTRIES, CHECKLIST_TEXT_MAX, type Checklist, type ChecklistEntry, type ChecklistList } from '../../../core/contracts/api/checklists';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { permissionFor } from '../../components/permissions';
+import { PersonInput } from '../../components/PersonInput';
+import { usePeople } from '../../components/people-context';
+import { callIfAllowed, permissionFor } from '../../components/permissions';
 import { Button, ErrorBanner } from '../../components/ui';
+import { ChecklistCaseConvert } from './ChecklistCaseConvert';
+import type { ConvertResult } from './views/case-convert-run';
+import { useConvertRights } from './views/use-case-convert';
 import {
   ADD_CASE,
   ADD_LIST,
+  CASE_DETAILS_SAVED,
+  CASE_DUE_LABEL,
+  CASE_LATE,
+  CASE_WHO_LABEL,
   CHECKLIST_DELETED,
+  CONVERTED_NEUTRAL,
+  CONVERT_BUTTON,
+  CONVERT_OPEN,
   CHECKLIST_EMPTY,
   CHECKLIST_LIST_EMPTY,
   CHECKLIST_LIST_TITLE_MAX_LENGTH,
@@ -29,6 +45,12 @@ import {
   NEW_LIST_LABEL,
   NEW_LIST_PLACEHOLDER,
   caseCheckbox,
+  caseDueField,
+  caseWhoField,
+  convertButtonName,
+  convertOutcome,
+  convertedOpen,
+  convertedWith,
   caseMoveDown,
   caseMoveUp,
   caseRemoveButton,
@@ -46,10 +68,95 @@ import {
 import './checklist.css';
 
 type Run = (fn: () => Promise<unknown>, focusAfter?: FocusTarget) => Promise<boolean>;
+
+/** Ce que chaque case sait de la fiche (T7b) : la date du jour donnée par l'écran, la conversion, l'ouverture d'une carte. */
+interface CaseContext {
+  projectId: string;
+  today: string;
+  canConvert: boolean;
+  onConvert: (entry: ChecklistEntry) => void;
+  onOpenItem?: ((id: string) => void) | undefined;
+}
 /** Contrôle qui reçoit le focus quand la relecture est arrivée (le contrôle qui l'avait a pu disparaître). */
 type FocusTarget = { selector: string; fallback?: string };
 
-function Entry({ entry, index, last, editable, busy, run }: { entry: ChecklistEntry; index: number; last: boolean; editable: boolean; busy: boolean; run: Run }) {
+function CaseDetails({ entry, editable, busy, run, ctx }: { entry: ChecklistEntry; editable: boolean; busy: boolean; run: Run; ctx: CaseContext }) {
+  const people = usePeople();
+  const [who, setWho] = useState(entry.assignee ?? '');
+  const [due, setDue] = useState(entry.dueOn ?? '');
+  // Un autre poste ou une relecture change la case : les champs suivent la valeur enregistrée.
+  useEffect(() => setWho(entry.assignee ?? ''), [entry.assignee]);
+  useEffect(() => setDue(entry.dueOn ?? ''), [entry.dueOn]);
+  const late = isCaseLate(entry, ctx.today);
+  const converted = useQuery<string | null>(
+    () => (entry.convertedItemId ? callIfAllowed('items.get', { id: entry.convertedItemId }, ctx.projectId).then((i) => i?.ref ?? null) : Promise.resolve(null)),
+    [entry.convertedItemId, ctx.projectId],
+  );
+  // « Au départ du champ » : l'enregistrement part quand la personne quitte le champ, jamais à chaque touche ni par un bouton par case.
+  const save = () => {
+    const assignee = who.trim() === '' ? null : who.trim();
+    const dueOn = due === '' ? null : due;
+    if (assignee === entry.assignee && dueOn === entry.dueOn) return;
+    void run(() => call('checklist.setDetails', { id: entry.id, assignee, dueOn }));
+  };
+  return (
+    <div className="checklist-details" data-testid="checklist-case-details">
+      {editable ? (
+        <>
+          <label htmlFor={`checklist-who-${entry.id}`} className="small">
+            {CASE_WHO_LABEL}
+          </label>
+          <PersonInput id={`checklist-who-${entry.id}`} aria-label={caseWhoField(entry.text)} value={who} maxLength={200} choices={people} disabled={busy} onChange={setWho} onBlur={save} />
+          <label htmlFor={`checklist-due-${entry.id}`} className="small">
+            {CASE_DUE_LABEL}
+          </label>
+          <input id={`checklist-due-${entry.id}`} type="date" aria-label={caseDueField(entry.text)} value={due} disabled={busy} onChange={(e) => setDue(e.target.value)} onBlur={save} />
+        </>
+      ) : (
+        <>
+          {entry.assignee !== null && (
+            <span className="small">
+              {CASE_WHO_LABEL} : {entry.assignee}
+            </span>
+          )}
+          {entry.dueOn !== null && (
+            <span className="small">
+              {CASE_DUE_LABEL} {formatDateFr(entry.dueOn)}
+            </span>
+          )}
+        </>
+      )}
+      {/* En retard : en mots, jamais la couleur seule ; une case cochée garde son échéance sans « En retard ». */}
+      {late && (
+        <span className="badge badge-danger" data-testid="checklist-case-late">
+          {CASE_LATE}
+        </span>
+      )}
+      {entry.converted ? (
+        <span className="small" data-testid="checklist-case-converted">
+          {converted.data ? convertedWith(converted.data) : CONVERTED_NEUTRAL}
+          {converted.data && ctx.onOpenItem && entry.convertedItemId && (
+            <>
+              {' '}
+              <Button size="sm" variant="ghost" data-focus={`open-case-${entry.id}`} aria-label={convertedOpen(converted.data)} onClick={() => ctx.onOpenItem?.(entry.convertedItemId!)}>
+                {CONVERT_OPEN}
+              </Button>
+            </>
+          )}
+        </span>
+      ) : (
+        editable &&
+        ctx.canConvert && (
+          <Button size="sm" variant="ghost" disabled={busy} data-focus={`convert-case-${entry.id}`} aria-label={convertButtonName(entry.text)} onClick={() => ctx.onConvert(entry)}>
+            {CONVERT_BUTTON}
+          </Button>
+        )
+      )}
+    </div>
+  );
+}
+
+function Entry({ entry, index, last, editable, busy, run, ctx }: { entry: ChecklistEntry; index: number; last: boolean; editable: boolean; busy: boolean; run: Run; ctx: CaseContext }) {
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(entry.text);
   const save = async (e: FormEvent) => {
@@ -129,6 +236,7 @@ function Entry({ entry, index, last, editable, busy, run }: { entry: ChecklistEn
           )}
         </>
       )}
+      {!editing && <CaseDetails entry={entry} editable={editable} busy={busy} run={run} ctx={ctx} />}
     </li>
   );
 }
@@ -206,7 +314,7 @@ function ListHead({ list, index, last, editable, busy, run, onAskRemove }: { lis
   );
 }
 
-function ListSection({ itemId, list, index, last, editable, canAddCase, busy, run, single }: { itemId: string; list: ChecklistList; index: number; last: boolean; editable: boolean; canAddCase: boolean; busy: boolean; run: Run; single: boolean }) {
+function ListSection({ itemId, list, index, last, editable, canAddCase, busy, run, single, ctx }: { itemId: string; list: ChecklistList; index: number; last: boolean; editable: boolean; canAddCase: boolean; busy: boolean; run: Run; single: boolean; ctx: CaseContext }) {
   const [text, setText] = useState('');
   const [asking, setAsking] = useState(false);
   const add = async (e: FormEvent) => {
@@ -235,7 +343,7 @@ function ListSection({ itemId, list, index, last, editable, canAddCase, busy, ru
       {list.entries.length > 0 && (
         <ul className="plain-list">
           {list.entries.map((entry, i) => (
-            <Entry key={entry.id} entry={entry} index={i} last={i === list.entries.length - 1} editable={editable} busy={busy} run={run} />
+            <Entry key={entry.id} entry={entry} index={i} last={i === list.entries.length - 1} editable={editable} busy={busy} run={run} ctx={ctx} />
           ))}
         </ul>
       )}
@@ -254,7 +362,21 @@ function ListSection({ itemId, list, index, last, editable, canAddCase, busy, ru
   );
 }
 
-export function ChecklistPanel({ itemId, projectId, deleted }: { itemId: string; projectId: string; deleted: boolean }) {
+export function ChecklistPanel({
+  itemId,
+  projectId,
+  deleted,
+  convert,
+  today: todayProp,
+}: {
+  itemId: string;
+  projectId: string;
+  deleted: boolean;
+  /** La carte, la méthode et les cartes du projet : nécessaires pour « Créer une carte » ; absent, aucune conversion. */
+  convert?: { item: Item; def: MethodDefinition; items: Item[]; onOpenItem?: ((id: string) => void) | undefined } | undefined;
+  /** Date du jour AAAA-MM-JJ ; absente, celle du poste (les essais passent une date fixe). */
+  today?: string | undefined;
+}) {
   const list = useQuery<Checklist>(
     () => call('checklist.list', { itemId }),
     [itemId],
@@ -268,6 +390,18 @@ export function ChecklistPanel({ itemId, projectId, deleted }: { itemId: string;
   const [busy, setBusy] = useState(false);
   const pendingFocus = useRef<FocusTarget | null>(null);
   const editable = !deleted && right.data !== 'no';
+  const today = todayProp ?? toIsoDate(new Date());
+  const convertRights = useConvertRights(projectId, deleted || !convert);
+  const [converting, setConverting] = useState<ChecklistEntry | null>(null);
+  const [convertMessage, setConvertMessage] = useState('');
+  const canConvert = !!convert && convertRights.ready && convertRights.rights.create && convertRights.rights.markConverted;
+  const onConvertDone = (entry: ChecklistEntry, result: ConvertResult) => {
+    setConverting(null);
+    setConvertMessage(convertOutcome({ itemRef: result.item?.ref ?? null, placed: result.placed, marked: result.marked, failures: result.failures }));
+    pendingFocus.current = { selector: `[data-focus="open-case-${entry.id}"]`, fallback: `[data-focus="convert-case-${entry.id}"]` };
+    list.reload();
+  };
+  const ctx: CaseContext = { projectId, today, canConvert, onConvert: setConverting, onOpenItem: convert?.onOpenItem };
 
   // L5 : une fois la relecture arrivée, le focus va au contrôle demandé (ou à son remplaçant) s'il est visible.
   useEffect(() => {
@@ -329,8 +463,13 @@ export function ChecklistPanel({ itemId, projectId, deleted }: { itemId: string;
         </form>
       )}
       {lists.map((l, i) => (
-        <ListSection key={l.id} itemId={itemId} list={l} index={i} last={i === lists.length - 1} editable={editable} canAddCase={(data?.total ?? 0) < CHECKLIST_MAX_ENTRIES} busy={busy} run={run} single={lists.length === 1} />
+        <ListSection key={l.id} itemId={itemId} list={l} index={i} last={i === lists.length - 1} editable={editable} canAddCase={(data?.total ?? 0) < CHECKLIST_MAX_ENTRIES} busy={busy} run={run} single={lists.length === 1} ctx={ctx} />
       ))}
+      {convertMessage && (
+        <p className="small" role="status" data-testid="convert-status">
+          {convertMessage}
+        </p>
+      )}
       {deleted && <p className="small muted">{CHECKLIST_DELETED}</p>}
       {canAddList && (
         <form className="input-row" onSubmit={addList}>
@@ -344,6 +483,19 @@ export function ChecklistPanel({ itemId, projectId, deleted }: { itemId: string;
         </form>
       )}
       {editable && lists.length >= CHECKLIST_MAX_LISTS && <p className="small muted">{LISTS_LIMIT}</p>}
+      {converting && convert && (
+        <ChecklistCaseConvert
+          entry={{ id: converting.id, text: converting.text, assignee: converting.assignee, dueOn: converting.dueOn }}
+          item={convert.item}
+          def={convert.def}
+          items={convert.items}
+          projectId={projectId}
+          rights={convertRights.rights}
+          today={today}
+          onClose={() => setConverting(null)}
+          onDone={(r) => onConvertDone(converting, r)}
+        />
+      )}
     </section>
   );
 }

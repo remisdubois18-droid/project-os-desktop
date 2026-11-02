@@ -1,7 +1,7 @@
 /** T7b, étape 7 : règles pures des détails d'une case (src/core/domain/checklist-cases.ts). « Aujourd'hui » est toujours injecté : dates fixes. */
 import { describe, expect, it } from 'vitest';
 import type { ObjectTypeDef } from '../../src/core/contracts/method';
-import { isCaseLate, isValidDay, lateBadge, lateCount, normalizeAssignee, normalizeDueOn, planCaseToCard } from '../../src/core/domain/checklist-cases';
+import { isCaseLate, isValidDay, lateCount, normalizeAssignee, normalizeDueOn, planCaseToCard } from '../../src/core/domain/checklist-cases';
 import { simpleMethod } from '../../src/core/methods/builtin/simple';
 import { boardMethod_1_2_0 as boardMethod } from '../../src/core/methods/builtin/board-1.2.0';
 
@@ -37,9 +37,6 @@ describe('T7b : échéance', () => {
     expect(isCaseLate({ done: true, dueOn: '2026-01-01' }, today)).toBe(false);
     expect(isCaseLate({ done: false, dueOn: null }, today)).toBe(false);
     expect(lateCount(['2026-03-01', '2026-03-14', '2026-03-15', '2026-04-01'], today)).toBe(2);
-    expect(lateBadge(0)).toBeNull();
-    expect(lateBadge(1)).toBe('1 case en retard');
-    expect(lateBadge(3)).toBe('3 cases en retard');
   });
 });
 

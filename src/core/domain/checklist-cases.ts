@@ -53,11 +53,6 @@ export function lateCount(dues: readonly string[], today: string): number {
   return dues.filter((d) => d < today).length;
 }
 
-/** Texte du repère de la carte : « 1 case en retard », « 2 cases en retard » ; rien à zéro. */
-export function lateBadge(n: number): string | null {
-  return n <= 0 ? null : n === 1 ? '1 case en retard' : `${n} cases en retard`;
-}
-
 /* ------------------------------------------------------------------------------------------------ Conversion en carte */
 
 export interface CaseToCardPlan {
