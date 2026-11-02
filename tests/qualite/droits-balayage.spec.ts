@@ -72,7 +72,7 @@ async function balayer(page: Page, capabilities: Capability[], ids: Record<strin
 }
 
 /** Méthodes `anyAccount` du catalogue d'accès (`src/core/access/catalog.ts`) : exécutées pour tout compte actif. */
-const ANY_ACCOUNT = ['methods.list', 'methods.get', 'projects.list', 'projects.create'];
+const ANY_ACCOUNT = ['methods.list', 'methods.get', 'projects.list', 'projects.create', 'search.run'];
 
 function report(name: string, data: object, results: Result[]): Result[] {
   mkdirSync('test-results/qualite', { recursive: true });
@@ -109,7 +109,7 @@ test('compte sans attribution : toute capacité non « toujours permise » et no
   expect(results.filter((r) => r.leaks).map((r) => `${r.method} : ${r.leaks?.join(', ')}`)).toEqual([]);
   // … et `projects.list`, filtrée, ne rend aucun projet à ce compte (liste vide), contrôle direct hors balayage.
   expect(await apiRaw(page, 'projects.list', undefined)).toEqual({ ok: true, data: [] });
-  // Les quatre méthodes anyAccount ont bien été sondées (le balayage n'a pas silencieusement changé de forme).
+  // Les cinq méthodes anyAccount ont bien été sondées (le balayage n'a pas silencieusement changé de forme).
   expect(anyAccount.map((r) => r.method).sort()).toEqual([...ANY_ACCOUNT].sort());
   await app.close();
   expect(suspects.map((r) => r.method)).toEqual([]);
