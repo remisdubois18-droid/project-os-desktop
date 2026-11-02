@@ -59,10 +59,10 @@ test('listes à cocher : deux listes, cinq cases, « Cases 2/5 », renommer, dé
   const block = dialog.getByTestId('checklist-block');
   await expect(block).toContainText('Aucune case');
   for (const title of ['Avant la réunion', 'Après la réunion']) {
-    await block.getByLabel('Titre de la nouvelle liste').fill(title);
+    await block.getByLabel('Nom de la nouvelle liste').fill(title);
     await page.keyboard.press('Enter');
     await expect(listBox(dialog, title)).toBeVisible();
-    await expect(block.getByLabel('Titre de la nouvelle liste')).toBeFocused();
+    await expect(block.getByLabel('Nom de la nouvelle liste')).toBeFocused();
   }
   const fill = async (title: string, texts: string[]) => {
     for (const text of texts) {
@@ -86,12 +86,12 @@ test('listes à cocher : deux listes, cinq cases, « Cases 2/5 », renommer, dé
 
   // Renommer une liste : Entrée valide, Échap annule, le focus revient au bouton.
   await block.getByRole('button', { name: 'Renommer la liste « Après la réunion »' }).click();
-  await block.getByLabel('Nouveau titre de la liste « Après la réunion »').fill('Suites');
+  await block.getByLabel('Nouveau nom de la liste « Après la réunion »').fill('Suites');
   await page.keyboard.press('Escape');
   await expect(listBox(dialog, 'Après la réunion')).toBeVisible();
   await expect(block.getByRole('button', { name: 'Renommer la liste « Après la réunion »' })).toBeFocused();
   await block.getByRole('button', { name: 'Renommer la liste « Après la réunion »' }).click();
-  await block.getByLabel('Nouveau titre de la liste « Après la réunion »').fill('Suites');
+  await block.getByLabel('Nouveau nom de la liste « Après la réunion »').fill('Suites');
   await page.keyboard.press('Enter');
   await expect(listBox(dialog, 'Suites')).toBeVisible();
 
@@ -109,9 +109,9 @@ test('listes à cocher : deux listes, cinq cases, « Cases 2/5 », renommer, dé
   await block.getByRole('button', { name: 'Confirmer le retrait de la liste « Suites »' }).click();
   await expect(listBox(dialog, 'Suites')).toHaveCount(0);
   await expect(dialog.getByTestId('checklist-counter')).toHaveText('1/3');
-  await expect(block.getByLabel('Titre de la nouvelle liste')).toBeFocused();
+  await expect(block.getByLabel('Nom de la nouvelle liste')).toBeFocused();
   // Remise : la liste retirée est recréée avec ses cases, pour la suite (cinq cases en tout).
-  await block.getByLabel('Titre de la nouvelle liste').fill('Suites');
+  await block.getByLabel('Nom de la nouvelle liste').fill('Suites');
   await page.keyboard.press('Enter');
   await listBox(dialog, 'Suites').getByLabel(/Nouvelle case/).fill('Envoyer le compte rendu');
   await page.keyboard.press('Enter');

@@ -425,7 +425,7 @@ ou d’y joindre des fichiers.
 
 ### Listes à cocher d'une carte
 
-Une **action** (une carte qui suit un type d'action) peut porter **plusieurs listes à cocher** : par exemple « Avant la réunion » et « Après la réunion ». Dans la fiche, le bloc **Liste à cocher** montre chaque liste avec son titre, son compteur (« 2/5 ») et ses cases ; en bas, **Ajouter une liste** (un titre de 100 signes au plus). Une carte porte **20 listes** au plus et **200 cases en tout**.
+Une **action** (une carte qui suit un type d'action) peut porter **plusieurs listes à cocher** : par exemple « Avant la réunion » et « Après la réunion ». Dans la fiche, le bloc **Liste à cocher** montre chaque liste avec son titre, son compteur (« 2/5 ») et ses cases ; en bas, un champ « Nom de la nouvelle liste » et le bouton **Créer la liste** (100 signes au plus). Une carte porte **20 listes** au plus et **200 cases en tout**.
 
 - **Une liste** se renomme (bouton **Renommer**, Entrée enregistre, Échap annule), se monte, se descend et se retire. **Retirer une liste retire aussi ses cases** : une confirmation dit combien. Leur texte reste lisible dans le Journal.
 - **Une case** se coche, se renomme, se monte, se descend et se retire, **dans sa liste** : il n'y a pas de glisser d'une liste à l'autre (retirez la case, puis recréez-la dans l'autre liste).
