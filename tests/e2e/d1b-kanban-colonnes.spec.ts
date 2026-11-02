@@ -206,7 +206,6 @@ test('mode libre : colonnes construites, départ rapide sans doublon, cartes ran
   await closePanel(page);
   // T6a (point 4) : « Idées » est devenue première, mais l'ancienne première (« À faire ») reste la colonne des cartes nouvelles : les cartes sans placement n'ont pas bougé.
   const ideasId = await idOf(page, projectId, 'Idées');
-  const todoId = await idOf(page, projectId, 'À faire');
   await expect.poll(() => freeCards(page, todoId)).toEqual(['A-1', 'A-2', 'A-3']);
   expect(await freeCards(page, ideasId)).toEqual([]);
 
