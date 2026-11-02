@@ -602,7 +602,7 @@ n’est pas gardée. Jusqu’à 50 cartes à la fois. »
   **avant** cette fonction n’est plus applicable (l’application le refuse avec la phrase habituelle) ; un fichier dont une ligne de modèle désigne un modèle absent ou un autre projet est refusé **en entier**. Les textes d’un fichier
   fabriqué à la main ne sont pas tous contrôlés à l’entrée : l’application les nettoie et les borne à la lecture (un modèle dont les champs sont illisibles ou trop gros est marqué « illisible » et ne sert pas).
 - **En équipe.** Les modèles ajoutent trois tables à l’espace : **tous les postes doivent être à jour avant de les employer**, et un espace ainsi migré ne se rouvre plus avec une version plus ancienne de l’application.
-  Deux postes qui archivent le même modèle en même temps ne se refusent rien : la date et l’auteur affichés sont ceux du geste le plus récent.
+  Deux postes qui archivent le même modèle en même temps ne se refusent rien : la date et l’auteur enregistrés sont ceux du geste le plus récent (l’écran ne les montre pas).
 - **Ce qui ne change pas.** Ni l’étape, ni l’avancement, ni le tableau de bord, ni les rappels, ni la clôture : enregistrer, archiver et restaurer un modèle ne change **aucun nombre** du projet ; créer une carte depuis un modèle ajoute **une carte**, comme l’ajout rapide.
 
 **Limites.** Un modèle n’est pas partagé entre projets ni modifiable sur place ; la création d’une carte depuis un modèle n’est pas atomique (la carte existe même si une étiquette ou une case échoue, et la phrase le dit) ;
