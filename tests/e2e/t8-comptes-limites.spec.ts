@@ -27,8 +27,18 @@ async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
  * lit (filtre, archive, « Terminé ») et qui est encore ouverte au moment du changement peut voir une lecture lancée sous l'ancien compte
  * aboutir sous le nouveau (limite existante de `permissionFor`, hors T8) ; la section de répartition ne lit pas pendant ce temps.
  */
+
+/** La section de répartition est repliée à l'ouverture du tableau de bord et ne lit rien tant qu'elle l'est (D-113) : la déplier. */
+async function openSpread(page: Page) {
+  const toggle = page.getByTestId('board-spread-toggle');
+  await expect(toggle).toBeVisible();
+  if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+}
+
 async function settleBeforeSwitch(page: Page) {
   await tab(page, 'Tableau de bord').click();
+  await openSpread(page);
   await expect(page.getByTestId('board-spread-block')).toBeVisible();
   await page.waitForTimeout(500);
 }
