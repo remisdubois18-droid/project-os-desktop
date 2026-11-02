@@ -857,3 +857,5 @@
   **Reste** : revue visuelle humaine des 10 images remplacées ; les captures non remplacées gardent les données
   d'essai du passage du 2026-10-08 (dates, jetons, chemins) ; recette humaine Windows inchangée (Word, micro réel,
   dialogues natifs).
+
+2026-11-02 — **Annonce d'ORCH (P-6) : passages accordés à T6-COLONNES, lot T6a** (D-63, D-100 ; replier, insérer, déplacer et glisser les colonnes, aucune migration) pour `docs/guide/04-projets-vues.md` (section neuve et phrases devenues fausses), « uniquement » ce que `docs/chantiers/T6-COLONNES.md` écrit dans « Fichiers attribués » pour le lot T6a ; aucune session ne tourne pour ce titulaire.
