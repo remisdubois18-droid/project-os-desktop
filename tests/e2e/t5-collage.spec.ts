@@ -6,7 +6,7 @@
  * la même passe que le code (écart à « essais d'abord », dit au journal de la fiche).
  */
 import { expect, test, type Page } from '@playwright/test';
-import { sandbox } from './app';
+import { sandbox, shot } from './app';
 import { api, column, refsIn, setupBoard, chooseColumnEntry } from './helpers/tl2-menus';
 
 /** Colle `text` dans le champ de titre ouvert (évènement `paste` avec un presse-papiers texte). */
@@ -37,9 +37,11 @@ test('coller 5 lignes : aperçu, Créer, cartes dans l’ordre dans la colonne v
   await expect(dialog).toBeVisible();
   await expect(page.getByRole('dialog')).toContainText(`Créer 5 cartes dans « ${target} » ?`);
   await expect(page.getByTestId('paste-lines').locator('li')).toHaveText(['Un', 'Deux', 'Trois', 'Quatre', '=2+2']);
+  await shot(page, 't5-collage-apercu');
   await expect(field(page, target)).toHaveValue('');
   await page.getByTestId('paste-create').click();
   await expect(page.getByTestId('paste-result')).toHaveText('5 cartes créées sur 5.');
+  await shot(page, 't5-collage-resultat');
   await expect(page.getByTestId('paste-result')).toBeFocused();
   await page.getByTestId('paste-close').click();
   await expect(dialog).toHaveCount(0);
