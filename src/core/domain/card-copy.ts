@@ -1,12 +1,19 @@
 /**
  * Règle pure de la copie d'une carte (T5a, UC-16, UC-37). Une recette dit **ce qui est copié** (P2) : le titre tel quel, les champs
- * saisis, les noms des étiquettes et les textes des cases de la liste à cocher. Elle ne contient ni commentaires, ni pièces jointes,
+ * saisis, les noms des étiquettes et les listes à cocher (titre de chaque liste et texte de ses cases, **décochées**, sans responsable ni échéance : T7). Elle ne contient ni commentaires, ni pièces jointes,
  * ni marque « Terminé », ni archive, ni historique, ni champ calculé. La copie ne change jamais la carte d'origine ni une étape
  * (D-66). Aucun accès à la base ni à l'écran, aucun texte d'écran. La même recette sert, T5b, à l'enregistrement d'un modèle.
  */
 import type { FieldValues } from '../contracts/entities';
 import type { ObjectTypeDef } from '../contracts/method';
 import { compareRank, rankBetween } from './rank';
+import { DEFAULT_LIST_TITLE } from './checklist-lists';
+
+/** Une liste à cocher copiée : son titre et les textes de ses cases, dans l'ordre. */
+export interface CopyList {
+  title: string;
+  entries: string[];
+}
 
 export interface CopyRecipe {
   typeKey: string;
@@ -16,8 +23,10 @@ export interface CopyRecipe {
   fields: FieldValues;
   /** Noms des étiquettes (gardés par leur nom : une étiquette retirée entre-temps n'est simplement pas posée). */
   labelNames: string[];
-  /** Textes des cases dans l'ordre ; vide pour un type sans le trait `action` (la liste n'existe que pour lui). */
+  /** Textes de toutes les cases, dans l'ordre des listes ; vide pour un type sans le trait `action` (la liste n'existe que pour lui). */
   entries: string[];
+  /** Les listes à cocher, avec leur titre (T7a) ; vide pour un type sans le trait `action`. L'enregistrement en modèle ne garde que `entries` (P8). */
+  lists: CopyList[];
 }
 
 /** La recette d'une copie, d'après la carte, son type, les noms de ses étiquettes et les textes de ses cases. */
@@ -26,6 +35,7 @@ export function copyRecipe(
   type: ObjectTypeDef,
   labelNames: readonly string[],
   entries: readonly string[],
+  lists?: readonly CopyList[],
 ): CopyRecipe {
   const fields: FieldValues = {};
   for (const def of type.fields) {
@@ -40,6 +50,7 @@ export function copyRecipe(
     fields,
     labelNames: [...new Set(labelNames)],
     entries: type.traits.includes('action') ? [...entries] : [],
+    lists: type.traits.includes('action') ? (lists ?? (entries.length > 0 ? [{ title: DEFAULT_LIST_TITLE, entries: [...entries] }] : [])).map((l) => ({ title: l.title, entries: [...l.entries] })) : [],
   };
 }
 

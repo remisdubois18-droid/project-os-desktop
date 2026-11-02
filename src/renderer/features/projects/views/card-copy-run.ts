@@ -4,7 +4,7 @@
  *
  * Ordre fixe : (a) lire avant d'écrire (étiquettes et liste à cocher de la carte, **seulement si le droit est acquis**) ;
  * (b) `items.create` ; (c) rangement juste sous l'original (`items.reorder` dans la colonne qui reçoit les cartes nouvelles,
- * `board.placeCard` avec rang sinon) ; (d) `label.attach` pour chaque étiquette ; (e) `checklist.add` pour chaque case, dans l'ordre.
+ * `board.placeCard` avec rang sinon) ; (d) `label.attach` pour chaque étiquette ; (e) `checklist.addList` puis `checklist.add` pour chaque liste et chaque case, dans l'ordre (T7a ; cases décochées).
  * Ni commentaires, ni pièces jointes, ni « Terminé », ni archive : la recette (`card-copy.ts`) ne les contient pas. La suite n'est pas
  * atomique : un échec laisse la carte créée et le résultat dit ce qui manque. Elle s'arrête au premier refus d'un lot (étiquettes,
  * cases) : un refus de confirmation de prêt se répéterait pour chaque appel.
@@ -15,7 +15,7 @@ import type { Item } from '../../../../core/contracts/entities';
 import type { ObjectTypeDef } from '../../../../core/contracts/method';
 import { compareFreeColumns } from '../../../../core/domain/board';
 import { intakeColumnId } from '../../../../core/domain/board-archive';
-import { copyRecipe, planCopyRanks } from '../../../../core/domain/card-copy';
+import { copyRecipe, planCopyRanks, type CopyList } from '../../../../core/domain/card-copy';
 import { compareItemsByRank } from '../../../../core/domain/rank';
 
 /** Appel d'une méthode de l'API (le `call` du renderer, ou celui d'un poste d'essai). */
@@ -27,6 +27,8 @@ export interface CopyRights {
   readChecklist: boolean;
   attachLabels: boolean;
   addEntries: boolean;
+  /** `checklist.addList` (T7a) : absent ou faux, les cases vont à la suite dans une seule liste « Liste à cocher ». */
+  addLists?: boolean | undefined;
   /** `board.placeCard` (colonne d'arrivée ordinaire). */
   placeCard: boolean;
   /** `items.reorder` (colonne qui reçoit les cartes nouvelles : seul le rang change). */
@@ -75,7 +77,7 @@ function failureOf(stage: CopyStage, e: unknown): CopyFailure {
 }
 
 /** Lit les noms (et identifiants) d'étiquettes et les textes de cases de la carte, **seulement** si les droits le permettent. */
-export async function readCopySource(call: CopyCall, item: Item, type: ObjectTypeDef, rights: Pick<CopyRights, 'readLabels' | 'readChecklist'>): Promise<{ labels: { id: string; name: string }[]; entries: string[] }> {
+export async function readCopySource(call: CopyCall, item: Item, type: ObjectTypeDef, rights: Pick<CopyRights, 'readLabels' | 'readChecklist'>): Promise<{ labels: { id: string; name: string }[]; entries: string[]; lists: CopyList[] }> {
   let labels: { id: string; name: string }[] = [];
   if (rights.readLabels) {
     const state = (await call('label.get', { projectId: item.projectId })) as LabelState;
@@ -83,11 +85,14 @@ export async function readCopySource(call: CopyCall, item: Item, type: ObjectTyp
     labels = state.labels.filter((l) => mine.has(l.id)).map((l) => ({ id: l.id, name: l.name }));
   }
   let entries: string[] = [];
+  let lists: CopyList[] = [];
   if (rights.readChecklist && type.traits.includes('action')) {
     const list = (await call('checklist.list', { itemId: item.id })) as Checklist;
-    entries = [...list.entries].sort((a, b) => a.position - b.position).map((e) => e.text);
+    // Listes dans leur ordre, cases dans leur ordre : titres et textes seulement (décochées, sans responsable ni échéance).
+    lists = [...list.lists].sort((a, b) => a.position - b.position).map((l) => ({ title: l.title, entries: [...l.entries].sort((a, b) => a.position - b.position).map((e) => e.text) }));
+    entries = lists.flatMap((l) => l.entries);
   }
-  return { labels, entries };
+  return { labels, entries, lists };
 }
 
 /** Copie une carte. Ne lève jamais : tout échec est dans `failures`. */
@@ -106,7 +111,7 @@ export async function runCardCopy(
     result.failures.push(failureOf('create', e));
     return result;
   }
-  const recipe = copyRecipe(item, type, source.labels.map((l) => l.name), source.entries);
+  const recipe = copyRecipe(item, type, source.labels.map((l) => l.name), source.entries, source.lists);
   result.labelsTotal = recipe.labelNames.length;
   result.entriesTotal = recipe.entries.length;
   let copy: Item;
@@ -140,17 +145,41 @@ export async function runCardCopy(
   } else if (recipe.labelNames.length > 0) {
     result.failures.push({ stage: 'labels', message: 'Vous ne pouvez pas poser d’étiquette.', code: 'FORBIDDEN', reason: null });
   }
-  if (recipe.entries.length > 0 && rights.addEntries) {
-    for (const text of recipe.entries) {
-      try {
-        await call('checklist.add', { itemId: copy.id, text });
-        result.entriesDone += 1;
-      } catch (e) {
-        result.failures.push(failureOf('entries', e));
-        break;
+  if ((recipe.entries.length > 0 || recipe.lists.length > 0) && rights.addEntries) {
+    if (rights.addLists) {
+      // Une liste après l'autre : titre, puis ses cases dans l'ordre. Un échec au milieu arrête la suite et se dit (non atomique).
+      lists: for (const list of recipe.lists) {
+        let listId: string;
+        try {
+          const made = (await call('checklist.addList', { itemId: copy.id, title: list.title })) as Checklist;
+          listId = made.lists[made.lists.length - 1]!.id;
+        } catch (e) {
+          result.failures.push(failureOf('entries', e));
+          break;
+        }
+        for (const text of list.entries) {
+          try {
+            await call('checklist.add', { itemId: copy.id, text, listId });
+            result.entriesDone += 1;
+          } catch (e) {
+            result.failures.push(failureOf('entries', e));
+            break lists;
+          }
+        }
+      }
+    } else {
+      // Sans le droit d'ajouter une liste : les cases vont, à la suite, dans la liste « Liste à cocher » que la première case crée.
+      for (const text of recipe.entries) {
+        try {
+          await call('checklist.add', { itemId: copy.id, text });
+          result.entriesDone += 1;
+        } catch (e) {
+          result.failures.push(failureOf('entries', e));
+          break;
+        }
       }
     }
-  } else if (recipe.entries.length > 0) {
+  } else if (recipe.entries.length > 0 || recipe.lists.length > 0) {
     result.failures.push({ stage: 'entries', message: 'Vous ne pouvez pas ajouter de case à la liste.', code: 'FORBIDDEN', reason: null });
   }
   return result;
