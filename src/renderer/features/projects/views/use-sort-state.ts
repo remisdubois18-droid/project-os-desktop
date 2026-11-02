@@ -79,13 +79,19 @@ export function useSortState(viewKey: string): SortState {
  * Cartes que le tableau affiche dans la colonne, lues de nouveau (tableau, archive, cartes) : types de la vue, ni supprimées ni archivées,
  * rangées ici ou — sans rangement — dans la colonne des cartes nouvelles. Le filtre n'y est pour rien (toutes les cartes de la colonne).
  */
-export async function readColumn(projectId: string, viewKey: string, columnId: string, def: MethodDefinition, typeKeys: readonly string[]): Promise<SortCard[]> {
-  const [board, archive, items] = await Promise.all([call('board.get', { projectId, viewKey }), call('board.getArchive', { projectId, viewKey }), call('items.list', { projectId })]);
-  const archivedColumns = new Set(archive.columns.map((c) => c.columnId));
-  const archivedCards = new Set(archive.cards.map((c) => c.itemId));
+export interface ArchiveView {
+  archivedColumns: ReadonlySet<string>;
+  archivedCards: ReadonlySet<string>;
+  intakeId: string | null;
+}
+
+export async function readColumn(projectId: string, viewKey: string, columnId: string, def: MethodDefinition, typeKeys: readonly string[], archive: ArchiveView): Promise<SortCard[]> {
+  const [board, items] = await Promise.all([call('board.get', { projectId, viewKey }), call('items.list', { projectId })]);
+  const archivedColumns = archive.archivedColumns;
+  const archivedCards = archive.archivedCards;
   const columns = [...board.columns].sort(compareFreeColumns);
   const known = new Set(columns.map((c) => c.id));
-  const intake = intakeColumnId(columns, archivedColumns, archive.intakeColumnId);
+  const intake = intakeColumnId(columns, archivedColumns, archive.intakeId);
   const placed = new Map(board.placements.map((p) => [p.itemId, p.columnId]));
   return items
     .filter((i) => typeKeys.includes(i.typeKey) && !i.deletedAt && !archivedCards.has(i.id))
