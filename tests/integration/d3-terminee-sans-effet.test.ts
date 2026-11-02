@@ -113,6 +113,9 @@ const READERS = [
   'src/renderer/features/projects/views/KanbanDoneBox.tsx',
   'src/renderer/features/projects/views/kanban-done-messages.ts',
   'src/renderer/features/projects/views/use-done-state.ts',
+  // T11a : les boutons lisent la marque (aperçu, exécution) pour la poser ou la défaire par `board.setDone`, jamais pour un calcul du projet.
+  'src/renderer/features/projects/views/automation-run.ts',
+  'src/renderer/features/projects/views/use-automations.ts',
   'src/renderer/features/projects/views/KanbanView.tsx',
   'src/renderer/features/projects/views/KanbanCard.tsx',
   'src/renderer/features/projects/ItemEditor.tsx',

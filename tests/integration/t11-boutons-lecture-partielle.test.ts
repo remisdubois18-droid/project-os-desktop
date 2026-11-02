@@ -95,7 +95,7 @@ describe('T11a : lecture partielle (L1)', () => {
   it('le propriétaire lit tout, et les résumés des méthodes d’écriture ne portent ni titre, ni nom de bouton, ni nombre', async () => {
     await app.call('access.selectAccount', { accountId: ownerId });
     const all = await app.call('history.list', { projectId, limit: 500 });
-    const mine = all.filter((e) => e.entityKind === 'automation');
+    const mine = all.filter((e) => e.action.startsWith('automation.'));
     expect(mine.length).toBeGreaterThanOrEqual(5);
     for (const e of mine) {
       const summary = String((e.data as { summary?: string }).summary);

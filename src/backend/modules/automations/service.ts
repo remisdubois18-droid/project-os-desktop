@@ -316,6 +316,6 @@ export class AutomationService {
   }
 
   private record(projectId: string, entityId: string, action: string, summary: string, extra: Record<string, unknown>): void {
-    this.s.record({ projectId, entityKind: 'automation', entityId, action, data: { summary, ...extra } });
+    this.s.record({ projectId, entityKind: 'board', entityId, action, data: { summary, ...extra } });
   }
 }

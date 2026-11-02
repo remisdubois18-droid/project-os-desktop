@@ -75,6 +75,7 @@ describe('T11a — boutons : parcours', () => {
     await app.call('automation.finishRun', { projectId: pid, runId: run.id, status: 'done', effects: JSON.stringify({ cards: [{ id: alice.id, changes: [] }] }) });
     await app.call('automation.markUndone', { projectId: pid, runId: run.id, status: 'undone', restored: 7 });
     const events = app.requireSession().db.all<{ action: string; entity_id: string; data: string }>(`SELECT action, entity_id, data FROM events WHERE action LIKE 'automation.%' ORDER BY seq`);
+    expect(app.requireSession().db.all(`SELECT DISTINCT entity_kind FROM events WHERE action LIKE 'automation.%'`)).toEqual([{ entity_kind: 'board' }]);
     expect(events.map((e) => e.action)).toEqual(['automation.button_added', 'automation.run_started', 'automation.run_finished', 'automation.run_undone']);
     const summaries = events.map((e) => (JSON.parse(e.data) as { summary: string }).summary);
     expect(summaries).toEqual(['Bouton de carte ajouté', `Bouton utilisé sur ${alice.ref}`, 'Bilan du bouton', `Exécution annulée sur ${alice.ref}`]);

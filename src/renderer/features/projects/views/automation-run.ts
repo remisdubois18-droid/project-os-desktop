@@ -7,7 +7,7 @@
  * (ligne « réclamée » : un plantage laisse une ligne « démarrée », jamais une exécution silencieuse) ; (d) chaque geste par la méthode
  * existante, carte par carte, l'écriture dite « par la personne » (aucun événement n'est publié : `call` direct, pas de `card.done`) ;
  * (e) `automation.finishRun` avec les valeurs d'avant. Ne lève jamais : tout échec est dans `failures`. S'arrête au premier refus de
- * confirmation de prêt au lieu de le répéter. **Jamais** `items.transition`, `projects.*`, `phases.*` : l'étape et le projet ne sont pas touchés.
+ * confirmation de prêt au lieu de le répéter. **Jamais** de changement d’étape ni d’action sur le projet.
  */
 import type { Item } from '../../../../core/contracts/entities';
 import type { BoardArchiveState, BoardState, BoardTemplatesState } from '../../../../core/contracts/api/boards';
