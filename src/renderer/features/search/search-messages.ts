@@ -29,9 +29,9 @@ export const SEARCH_PLACEHOLDER_HINT = 'Tapez au moins deux lettres.';
 
 export const STATE_LABEL: Record<Exclude<SearchState, null>, string> = { archived: 'Archivée', trash: 'Dans la corbeille' };
 
-export const KIND_LABEL: Record<SearchKind, string> = { project: 'Projets', card: 'Cartes', meeting: 'Réunions', comment: 'Commentaires' };
+export const KIND_LABEL: Record<SearchKind, string> = { project: 'Projets', card: 'Cartes', meeting: 'Réunions', comment: 'Commentaires', case: 'Cases à cocher' };
 /** Ordre des familles à l'écran. */
-export const KIND_ORDER: readonly SearchKind[] = ['project', 'card', 'meeting', 'comment'];
+export const KIND_ORDER: readonly SearchKind[] = ['project', 'card', 'meeting', 'comment', 'case'];
 
 export const SORT_LABEL: Record<SearchSort, string> = {
   relevance: 'Les plus utiles d’abord',

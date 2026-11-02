@@ -52,15 +52,15 @@ export function SearchResults({
                 onClick={() => onOpen(h)}
               >
                 <span className="search-option-main">
-                  {h.kind !== 'project' && h.ref && <span className="ref">{h.ref}</span>} <strong>{h.kind === 'comment' ? h.snippet || h.title : h.title}</strong>
+                  {h.kind !== 'project' && h.ref && <span className="ref">{h.ref}</span>} <strong>{h.kind === 'comment' || h.kind === 'case' ? h.snippet || h.title : h.title}</strong>
                   {h.state && <span className="badge search-state">{STATE_LABEL[h.state]}</span>}
                 </span>
                 <span className="small muted search-option-meta">
-                  {[h.kind === 'card' || h.kind === 'meeting' ? h.typeLabel : '', h.kind === 'comment' ? `sur la carte « ${h.title} »` : '', h.kind === 'project' ? '' : h.projectName ?? '']
+                  {[h.kind === 'card' || h.kind === 'meeting' ? h.typeLabel : '', h.kind === 'comment' || h.kind === 'case' ? `sur la carte « ${h.title} »` : '', h.kind === 'project' ? '' : h.projectName ?? '']
                     .filter((x) => x !== '')
                     .join(' · ')}
                 </span>
-                {h.snippet && h.kind !== 'comment' && <span className="small search-snippet">{h.snippet}</span>}
+                {h.snippet && h.kind !== 'comment' && h.kind !== 'case' && <span className="small search-snippet">{h.snippet}</span>}
               </div>
             ))}
           </div>

@@ -17,7 +17,7 @@ import type { SearchField, SearchSort } from '../../domain/search-rank';
 import { UUID_PATTERN } from '../../domain/ids';
 import type { ModuleApi } from './common';
 
-export const SEARCH_KINDS = ['project', 'card', 'meeting', 'comment'] as const;
+export const SEARCH_KINDS = ['project', 'card', 'meeting', 'comment', 'case'] as const;
 export type SearchKind = (typeof SEARCH_KINDS)[number];
 export type SearchState = 'archived' | 'trash' | null;
 
@@ -49,13 +49,13 @@ export interface SearchRawField {
 /** Ligne brute du module : **jamais rendue à l'écran** (voir l'en-tête). */
 export interface SearchRawRow {
   kind: SearchKind;
-  /** Identifiant de la ligne : projet, carte, réunion ou commentaire. */
+  /** Identifiant de la ligne : projet, carte, réunion, commentaire ou case. */
   id: string;
   projectId: string;
-  /** Carte, réunion ou carte du commentaire ; `null` pour un projet. */
+  /** Carte, réunion ou carte du commentaire ou de la case ; `null` pour un projet. */
   itemId: string | null;
   projectName: string;
-  /** Nom du projet, titre de la carte ou de la réunion ; pour un commentaire, titre de sa carte. */
+  /** Nom du projet, titre de la carte ou de la réunion ; pour un commentaire ou une case, titre de sa carte. */
   title: string;
   ref: string;
   /** Libellé du type de l'objet (« Action », « Risque »…) ; vide pour un projet. */
