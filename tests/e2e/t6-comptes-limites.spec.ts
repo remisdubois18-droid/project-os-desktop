@@ -1,7 +1,7 @@
 /**
- * T6b — comptes et états qui ne peuvent pas trier (UC-16, UC-37), modèle `t4-comptes-limites` : (1) compte à **lecture limitée** : `board.get` est
- * refusé, l'écran est en repli, **aucune entrée** de tri, de déplacement, d'insertion ni de repli ; `board.sortColumn` appelé directement est
- * refusé **en entier** (phrase unique, sans titre ni nombre), rien n'est écrit, rien au Journal ; (2) compte à **écriture limitée à un objet** (il
+ * T6b et T6c — comptes et états qui ne peuvent pas trier ni copier (UC-16, UC-37), modèle `t4-comptes-limites` : (1) compte à **lecture limitée** : `board.get` est
+ * refusé, l'écran est en repli, **aucune entrée** de tri, de copie, de déplacement, d'insertion ni de repli ; `board.sortColumn` et `board.copyColumn` appelés directement sont
+ * refusés **en entier** (phrase unique, sans titre ni nombre), rien n'est écrit, rien au Journal ; (2) compte à **écriture limitée à un objet** (il
  * lit la colonne) : une carte non écrivable dans la liste fait refuser tout le tri, rien n'est écrit ; (3) **projet clos** : le menu de la colonne
  * ne propose plus que « Replier la colonne ». Le cas « copie reçue » est prouvé au service (`t6-tri-api`) : la méthode refuse une copie partielle.
  */
@@ -86,8 +86,15 @@ test('lecture limitée : repli sans colonne ni entrée ; board.sortColumn refus�
   expect(refused.ok).toBe(false);
   expect(refused.error!.code).toBe('FORBIDDEN');
   expect(refused.error!.message).not.toMatch(/secret|Zèbre|Abeille|Mouton|\b3\b/);
+  // La copie d'une colonne appelée directement est refusée de la même façon (phrase sans nom de colonne, ni titre, ni nombre).
+  const copyRefused = await raw(page, 'board.copyColumn', { projectId, viewKey: 'kanban', sourceId: columnId, label: 'Copie secrète', rank: '00000009V' });
+  expect(copyRefused.ok).toBe(false);
+  expect(copyRefused.error!.code).toBe('FORBIDDEN');
+  expect(copyRefused.error!.message).not.toMatch(/secret|Zèbre|Abeille|Mouton|\b3\b/);
   await api(page, 'access.selectAccount', { accountId: owner.id });
   expect(await sortEvents(page, projectId)).toBe(before);
+  expect((await api<{ action: string }[]>(page, 'history.list', { projectId, limit: 500 })).filter((e) => e.action === 'board.columnCopied')).toHaveLength(0);
+  expect((await api<{ columns: unknown[] }>(page, 'board.get', { projectId, viewKey: 'kanban' })).columns).toHaveLength(2);
   await app.close();
 });
 
@@ -128,6 +135,7 @@ test('projet clos : le menu de la colonne ne propose plus que « Replier la colo
   const menu = page.locator(`.kanban-col[data-column-id="${columnId}"]`).getByTestId('kanban-col-menu');
   await menu.click();
   await expect(page.getByRole('menuitem', { name: 'Trier…' })).toHaveCount(0);
+  await expect(page.getByRole('menuitem', { name: 'Copier la colonne…' })).toHaveCount(0);
   await expect(page.getByRole('menuitem')).toHaveCount(1);
   await expect(page.getByRole('menuitem', { name: 'Replier la colonne' })).toHaveCount(1);
   await app.close();

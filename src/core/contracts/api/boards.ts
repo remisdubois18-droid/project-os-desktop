@@ -248,6 +248,12 @@ export const boardParams = {
     criterion: z.enum([...SORT_CRITERIA, 'restore']),
     cards: z.array(z.strictObject({ itemId: cardId, rank })).min(1, 'Aucune carte à trier.').max(MOVE_CARDS_MAX, `On ne trie pas plus de ${MOVE_CARDS_MAX} cartes à la fois : archivez ou déplacez-en d’abord une partie.`),
   }),
+  /**
+   * T6c : copier une colonne (**la colonne seule** : nom, rang, limite de cartes). L'identifiant de la colonne neuve est créé à l'origine par
+   * `newEntityId()` (imposé au rejeu) ; le nom et le rang sont des valeurs absolues décidées par l'écran. Les cartes d'une copie « avec ses
+   * cartes » sont copiées ensuite, une à une, par le moteur de copie d'une carte (T5), jamais par cette méthode.
+   */
+  'board.copyColumn': z.strictObject({ projectId: idSchema, viewKey, sourceId: cardId, label, rank }),
   /** T5b : lire les modèles de carte du projet (lecture entière du projet exigée). */
   'board.getTemplates': z.strictObject({ projectId: idSchema }),
   /** T5b : enregistrer un modèle de carte (recette d'une carte : titre, champs saisis, noms d'étiquettes, textes de cases). Texte déjà propre exigé. */
@@ -312,6 +318,7 @@ export interface BoardResults {
   'board.setIntakeColumn': BoardArchiveState;
   'board.moveCards': ChangedIds;
   'board.sortColumn': ChangedIds;
+  'board.copyColumn': { id: string };
   'board.getTemplates': BoardTemplatesState;
   'board.saveTemplate': { id: string };
   'board.archiveTemplate': { changed: boolean };

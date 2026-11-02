@@ -14,7 +14,8 @@ import { PosError } from '../../../core/contracts/errors';
 import type { ChangedIds } from '../../../core/contracts/api/boards';
 import type { Project } from '../../../core/contracts/entities';
 import type { MethodDefinition, ViewDef } from '../../../core/contracts/method';
-import { boardMode } from '../../../core/domain/board';
+import { boardMode, validateColumnLabel } from '../../../core/domain/board';
+import { columnCopiedSummary, copyColumnProblem } from '../../../core/domain/board-arrange';
 import { COLUMN_ARCHIVED_MESSAGE, COLUMN_UNKNOWN_MESSAGE, intakeColumnId, validateArchiveCards } from '../../../core/domain/board-archive';
 import { columnSortedSummary, type SortCriterion } from '../../../core/domain/board-sort';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -145,6 +146,43 @@ export class BoardSortCopyService {
         this.s.record({ projectId: b.project.id, entityKind: 'board', entityId: b.project.id, action: 'board.columnSorted', data: { summary: columnSortedSummary(column.label, p.criterion) } });
       }
       return { changedIds };
+    });
+  }
+  /**
+   * Copie une colonne : la colonne **seule** (nom, rang, limite de cartes). Identifiant créé par `newEntityId()` (imposé au rejeu). À
+   * l'origine : source du projet et du tableau annoncés, non archivée, plafond de 30 colonnes (archivées comprises), nom valide. La copie n'est
+   * ni archivée ni la colonne des cartes nouvelles. Au rejeu : une source d'un autre projet ou tableau est forgée (refusée en entier) ; une
+   * source disparue n'empêche pas la colonne de naître (sans limite). Rend `{ id }`, jamais un état du projet.
+   */
+  copyColumn(p: { projectId: string; viewKey: string; sourceId: string; label: string; rank: string }): { id: string } {
+    return this.s.tx(() => {
+      const b = this.board(p.projectId, p.viewKey);
+      const columns = this.columns(b);
+      const source = columns.find((c) => c.id === p.sourceId);
+      if (!source && (!this.replayed || this.existsElsewhere(p.sourceId))) throw new PosError('NOT_FOUND', COLUMN_UNKNOWN_MESSAGE);
+      const check = validateColumnLabel(p.label);
+      if (!check.ok) throw new PosError('VALIDATION', check.message);
+      if (!this.replayed) {
+        if (this.archivedColumns(b).has(p.sourceId)) throw new PosError('IMMUTABLE', COLUMN_ARCHIVED_MESSAGE);
+        const message = copyColumnProblem(columns.length);
+        if (message) throw new PosError('VALIDATION', this.archivedColumns(b).size > 0 && message.includes('au plus') ? `${message} Les colonnes archivées comptent.` : message);
+      }
+      const now = this.s.now();
+      const who = this.s.actor.name;
+      const id = this.s.newEntityId();
+      this.s.db.run(
+        `INSERT INTO board_columns (id, project_id, view_key, label, rank, created_at, created_by, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        id, b.project.id, b.view.key, check.label, p.rank, now, who, now, who,
+      );
+      const limit = source ? this.s.db.get<{ max_cards: number }>('SELECT max_cards FROM board_limits WHERE project_id = ? AND view_key = ? AND column_key = ?', b.project.id, b.view.key, source.id) : undefined;
+      if (limit) {
+        this.s.db.run(
+          `INSERT INTO board_limits (project_id, view_key, column_key, max_cards, created_at, created_by, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+          b.project.id, b.view.key, id, Number(limit.max_cards), now, who, now, who,
+        );
+      }
+      this.s.record({ projectId: b.project.id, entityKind: 'board', entityId: b.project.id, action: 'board.columnCopied', data: { summary: columnCopiedSummary(source?.label ?? check.label, check.label) } });
+      return { id };
     });
   }
 }

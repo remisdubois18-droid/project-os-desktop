@@ -38,6 +38,7 @@ function createBoardHandlers(ctx: ModuleContext): Handlers<keyof BoardApi & stri
     'board.setIntakeColumn': (p) => a().setIntakeColumn(p),
     'board.moveCards': (p) => a().moveCards(p),
     'board.sortColumn': (p) => sc().sortColumn(p),
+    'board.copyColumn': (p) => sc().copyColumn(p),
     'board.getTemplates': (p) => t().getTemplates(p.projectId),
     'board.saveTemplate': (p) => t().saveTemplate(p),
     'board.archiveTemplate': (p) => t().archiveTemplate(p),

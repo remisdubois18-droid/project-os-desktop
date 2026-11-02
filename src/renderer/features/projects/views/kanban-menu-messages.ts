@@ -7,6 +7,7 @@ import { plural } from '../../../components/text';
 import { ARCHIVE_ALL_ENTRY, ARCHIVE_COLUMN_ENTRY, ARCHIVE_ENTRY, INTAKE_ENTRY, MOVE_ALL_ENTRY } from './kanban-archive-messages';
 import { INSERT_LEFT_ENTRY, INSERT_RIGHT_ENTRY, MOVE_LEFT_ENTRY, MOVE_RIGHT_ENTRY } from './kanban-arrange-messages';
 import { FOLD_ALL_ENTRY, FOLD_ENTRY, UNFOLD_ALL_ENTRY } from './kanban-fold-messages';
+import { COPY_ENTRY } from './kanban-copy-messages';
 import { LIMIT_BUTTON } from './kanban-limit-messages';
 import { SORT_ENTRY } from './kanban-sort-messages';
 import { SELECT_BOARD_ENTRY, SELECT_COLUMN_ENTRY } from './kanban-select-messages';
@@ -47,6 +48,7 @@ export const COLUMN_ENTRY: Record<ColumnMenuKey, string> = {
   moveLeft: MOVE_LEFT_ENTRY,
   moveRight: MOVE_RIGHT_ENTRY,
   fold: FOLD_ENTRY,
+  copy: COPY_ENTRY,
   limit: LIMIT_BUTTON,
   selectAll: SELECT_COLUMN_ENTRY,
   moveAll: MOVE_ALL_ENTRY,
