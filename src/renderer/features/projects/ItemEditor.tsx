@@ -27,6 +27,7 @@ import { CardFiles } from './CardFiles';
 import { ItemDoneSection } from './views/KanbanDoneBox';
 import { ItemArchiveSection, focusBoardFallback } from './views/KanbanArchivePanel';
 import { CardReuse } from './CardReuse';
+import { DescriptionField } from './DescriptionField';
 import { DeletedItemBanner, useRestoreItem } from '../../components/restore-item';
 
 export type EditorTarget = { mode: 'create'; typeKey: string; preset?: { title?: string; fields?: Record<string, unknown> } } | { mode: 'edit'; itemId: string };
@@ -376,13 +377,24 @@ export function ItemEditor({
             renderField={(f) => (
               <div key={f.key} className={f.type === 'longtext' || f.type === 'multienum' ? 'span-2' : ''}>
                 <FormField label={f.label} htmlFor={`item-f-${f.key}`} required={f.required} hint={f.description} error={issues.get(`fields.${f.key}`)}>
-                  <FieldInput
-                    def={f}
-                    id={`item-f-${f.key}`}
-                    value={currentValues[f.key]}
-                    onChange={(v) => setValues({ ...currentValues, [f.key]: v })}
-                    referenceOptions={referenceOptions(f.refType)}
-                  />
+                  {type.roles?.description === f.key && f.type === 'longtext' && !f.formula ? (
+                    <DescriptionField
+                      key={item?.id ?? 'new'}
+                      id={`item-f-${f.key}`}
+                      name={f.key}
+                      value={typeof currentValues[f.key] === 'string' ? (currentValues[f.key] as string) : ''}
+                      onChange={(v) => setValues({ ...currentValues, [f.key]: v })}
+                      readOnly={!!item?.deletedAt}
+                    />
+                  ) : (
+                    <FieldInput
+                      def={f}
+                      id={`item-f-${f.key}`}
+                      value={currentValues[f.key]}
+                      onChange={(v) => setValues({ ...currentValues, [f.key]: v })}
+                      referenceOptions={referenceOptions(f.refType)}
+                    />
+                  )}
                 </FormField>
               </div>
             )}
