@@ -66,6 +66,7 @@ interface ListRow {
   project_id: string;
   position: number;
   title: string;
+  updated_at: string;
 }
 
 const toEntry = (r: Row, position: number, listId: string): ChecklistEntry => ({
@@ -156,7 +157,7 @@ export class ChecklistService {
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       id, a.item.id, a.project.id, DEFAULT_LIST_POSITION, DEFAULT_LIST_TITLE, at, DEFAULT_LIST_ACTOR, at, DEFAULT_LIST_ACTOR,
     );
-    return { id, item_id: a.item.id, project_id: a.project.id, position: DEFAULT_LIST_POSITION, title: DEFAULT_LIST_TITLE };
+    return { id, item_id: a.item.id, project_id: a.project.id, position: DEFAULT_LIST_POSITION, title: DEFAULT_LIST_TITLE, updated_at: at };
   }
 
   /**
