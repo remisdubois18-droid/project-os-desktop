@@ -37,6 +37,8 @@ import { ReminderCenter } from '../features/reminders/ReminderCenter';
 import { startBoardCardsReminder } from './board-reminder';
 import { LentConfirmGate } from '../features/sharing/LentConfirmGate';
 import { RelayEndNotices } from '../features/sharing/RelayEndNotices';
+import { SearchButton, SearchDialog } from '../features/search/SearchDialog';
+import { otherDialogOpen, shortcutOpensSearch } from '../features/search/use-search';
 
 export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   // Écran d'arrivée : celui de la disposition du compte ; sans disposition enregistrée, « Mon travail »
@@ -119,6 +121,23 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   // Personnes proposées dans les champs « personne » (PIL-P) : comptes actifs de l'équipe, ou le nom du profil hors équipe.
   const people = useMemo(() => peopleFrom(access.data, profile.data?.name), [access.data, profile.data?.name]);
   const toast = useToast();
+  // Recherche globale (T10) : fenêtre montée seulement ouverte (rien n'est gardé) ; Ctrl + K (Cmd + K) l'ouvre tant que l'espace
+  // est ouvert, sauf dans un texte riche ou un commentaire, pendant une composition ou quand un autre dialogue est ouvert ; un
+  // changement de compte la ferme.
+  const [searchOpen, setSearchOpen] = useState(false);
+  const searchOpenRef = useRef(false);
+  searchOpenRef.current = searchOpen;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!shortcutOpensSearch(e, { searchOpen: searchOpenRef.current, otherDialogOpen: otherDialogOpen() })) return;
+      e.preventDefault();
+      setSearchOpen(true);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
+  const accountId = access.data?.currentAccount?.id ?? null;
+  useEffect(() => setSearchOpen(false), [accountId]);
   const [editingName, setEditingName] = useState<string | null>(null);
   // Rappel de bureau au lancement (P3a) : une fois après l'ouverture d'un espace, quel que soit l'écran d'arrivée.
   const sayRef = useRef(toast.info);
@@ -199,7 +218,10 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
           }}
         >
           <div className="sidebar-ws">
-            <span className="sidebar-ws-label">Espace</span>
+            <div className="sidebar-ws-head">
+              <span className="sidebar-ws-label">Espace</span>
+              <SearchButton onOpen={() => setSearchOpen(true)} />
+            </div>
             <strong className="sidebar-ws-name" title={workspace.directory}>
               {workspace.name}
             </strong>
@@ -322,6 +344,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
           {workspace.networkShare && <NetworkShareNotice />}
           <ReminderCenter />
           <RelayEndNotices />
+          {searchOpen && <SearchDialog key={accountId ?? 'aucun'} team={access.data?.team === true} onClose={() => setSearchOpen(false)} />}
           <LentConfirmGate />
           <JoinFinish status={access.data} reload={access.reload} quiet={showModelChoice(prefs, choiceDismissed)} />
           <CodeDefautNotices status={access.data} reload={access.reload} quiet={showModelChoice(prefs, choiceDismissed)} />
