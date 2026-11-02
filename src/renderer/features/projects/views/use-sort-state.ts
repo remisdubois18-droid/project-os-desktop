@@ -13,14 +13,18 @@ import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { permissionFor } from '../../../components/permissions';
 
-/** Droit de trier (`board.sortColumn`), lu sans trace ; relu quand les comptes ou les droits changent. */
-export function useSortRight(projectId: string, skip: boolean): boolean {
+/** Droits de trier (`board.sortColumn`) et de copier une colonne (`board.copyColumn`), lus sans trace ; relus quand les comptes ou les droits changent. */
+export function useSortRights(projectId: string, skip: boolean): { sort: boolean; copy: boolean } {
   const q = useQuery(
-    async (): Promise<boolean> => (skip ? false : (await permissionFor('board.sortColumn', projectId)) === 'yes'),
+    async (): Promise<{ sort: boolean; copy: boolean }> => {
+      if (skip) return { sort: false, copy: false };
+      const [sort, copy] = await Promise.all(['board.sortColumn', 'board.copyColumn'].map((m) => permissionFor(m, projectId)));
+      return { sort: sort === 'yes', copy: copy === 'yes' };
+    },
     [projectId, skip],
     (notices) => notices.some((n) => n.entityKind.startsWith('access')),
   );
-  return q.data ?? false;
+  return q.data ?? { sort: false, copy: false };
 }
 
 export interface SortUndo {
@@ -34,32 +38,40 @@ export interface SortUndo {
 interface Raw {
   viewKey: string;
   columnId: string | null;
+  /** Colonne dont la fenêtre « Copier la colonne » est ouverte. */
+  copyId: string | null;
   undo: SortUndo | null;
 }
 
 export interface SortState {
   /** Colonne dont la fenêtre « Trier » est ouverte. */
   columnId: string | null;
+  copyId: string | null;
   undo: SortUndo | null;
   openFor(columnId: string): void;
   close(): void;
+  openCopy(columnId: string): void;
+  closeCopy(): void;
   setUndo(undo: SortUndo | null): void;
   reset(): void;
 }
 
 export function useSortState(viewKey: string): SortState {
-  const [state, setState] = useState<Raw>({ viewKey, columnId: null, undo: null });
-  const current: Raw = state.viewKey === viewKey ? state : { viewKey, columnId: null, undo: null };
+  const [state, setState] = useState<Raw>({ viewKey, columnId: null, copyId: null, undo: null });
+  const current: Raw = state.viewKey === viewKey ? state : { viewKey, columnId: null, copyId: null, undo: null };
   // Mises à jour fonctionnelles : deux changements dans le même geste (message « Annuler » puis fermeture de la fenêtre) ne s'écrasent pas.
-  const patch = (change: Partial<Pick<Raw, 'columnId' | 'undo'>>) =>
-    setState((prev) => ({ ...(prev.viewKey === viewKey ? prev : { viewKey, columnId: null, undo: null }), viewKey, ...change }));
+  const patch = (change: Partial<Pick<Raw, 'columnId' | 'copyId' | 'undo'>>) =>
+    setState((prev) => ({ ...(prev.viewKey === viewKey ? prev : { viewKey, columnId: null, copyId: null, undo: null }), viewKey, ...change }));
   return {
     columnId: current.columnId,
+    copyId: current.copyId,
     undo: current.undo,
     openFor: (columnId) => patch({ columnId }),
     close: () => patch({ columnId: null }),
+    openCopy: (columnId) => patch({ copyId: columnId }),
+    closeCopy: () => patch({ copyId: null }),
     setUndo: (undo) => patch({ undo }),
-    reset: () => setState({ viewKey, columnId: null, undo: null }),
+    reset: () => setState({ viewKey, columnId: null, copyId: null, undo: null }),
   };
 }
 

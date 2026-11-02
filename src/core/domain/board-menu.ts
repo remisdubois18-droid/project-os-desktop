@@ -8,7 +8,7 @@
 
 export type ProjectState = 'active' | 'closed' | 'archived';
 
-export type ColumnMenuKey = 'rename' | 'addTop' | 'fromTemplate' | 'sort' | 'insertLeft' | 'insertRight' | 'moveLeft' | 'moveRight' | 'fold' | 'limit' | 'selectAll' | 'moveAll' | 'archiveCards' | 'intake' | 'archive';
+export type ColumnMenuKey = 'rename' | 'addTop' | 'fromTemplate' | 'sort' | 'insertLeft' | 'insertRight' | 'moveLeft' | 'moveRight' | 'fold' | 'copy' | 'limit' | 'selectAll' | 'moveAll' | 'archiveCards' | 'intake' | 'archive';
 
 export interface ColumnMenuState {
   /** Colonne provisoire d'un tableau sans colonne (identifiant vide, jamais modifiable). */
@@ -41,6 +41,8 @@ export interface ColumnMenuState {
   canMoveLeft?: boolean;
   /** T6a : « Déplacer à droite » : droit de ranger, projet actif, la colonne n'est pas la dernière colonne visible. */
   canMoveRight?: boolean;
+  /** T6c : « Copier la colonne… » : droit de copier (`board.copyColumn`) lu sans trace, projet actif, moins de 30 colonnes (archivées comprises). */
+  canCopy?: boolean;
   /** T6a : « Replier la colonne » : un état d'écran, offert même en lecture seule ; jamais pour la dernière colonne visible non repliée. */
   canFold?: boolean;
 }
@@ -58,6 +60,7 @@ export function columnMenuEntries(s: ColumnMenuState): ColumnMenuKey[] {
   if (s.canMoveLeft === true) keys.push('moveLeft');
   if (s.canMoveRight === true) keys.push('moveRight');
   if (s.canFold === true) keys.push('fold');
+  if (s.canCopy === true) keys.push('copy');
   if (s.canLimit) keys.push('limit');
   if (s.canSelectAll === true) keys.push('selectAll');
   if (s.canMoveAll === true) keys.push('moveAll');

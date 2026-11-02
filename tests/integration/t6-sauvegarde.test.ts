@@ -1,7 +1,7 @@
 /**
  * T6b (UC-42) : un tri, une insertion de colonne et un déplacement survivent à une sauvegarde puis à une restauration d'espace (y compris
  * comme copie) ; une carte supprimée n'est jamais triée et reprend sa place à la restauration de la corbeille ; une colonne restaurée après
- * archivage garde son rang. Modèle : `t4-sauvegarde`. (La copie d'une colonne s'ajoute à ce fichier au lot T6c.)
+ * archivage garde son rang ; une colonne copiée (avec sa limite et, « avec ses cartes », ses cartes copiées) aussi. Modèle : `t4-sauvegarde`.
  */
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -10,6 +10,7 @@ import { compareFreeColumns } from '../../src/core/domain/board';
 import { rankBeside } from '../../src/core/domain/board-arrange';
 import { planSort } from '../../src/core/domain/board-sort';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { columnCards, copyLikeTheScreen } from './t6-tri-montage';
 import { publishFree } from './t6-tri-montage';
 
 let env: TestEnv | undefined;
@@ -92,4 +93,40 @@ describe('sauvegarde et restauration d’une colonne triée, insérée ou dépla
     await app.call('board.restoreColumn', { projectId: p.id, viewKey: VIEW, id: b!.id });
     expect(columnsOf(app, p.id)).toEqual(before);
   }, 120_000);
+});
+
+describe('sauvegarde et restauration d’une colonne copiée', () => {
+  it('chiffrée, sur une nouvelle installation : la colonne copiée, sa limite et ses cartes copiées sont identiques ; la restauration comme copie aussi', async () => {
+    env = testEnv();
+    const app1 = env.makeApp({ settingsDir: join(env.root, 'reglages-poste1') });
+    await app1.call('workspace.create', { directory: join(env.workspacesDir, 'source'), name: 'Espace à sauvegarder' });
+    await publishFree(app1, 'essai.libre');
+    const p = await app1.call('projects.create', { name: 'Libre', methodKey: 'essai.libre' });
+    const [a] = (await app1.call('board.createColumns', { projectId: p.id, viewKey: VIEW, columns: [{ label: 'A', rank: '00000001V' }, { label: 'B', rank: '00000002V' }] })).columns;
+    for (const title of ['Zèbre', 'Abeille']) await app1.call('items.create', { projectId: p.id, typeKey: 'action', title });
+    await app1.call('board.setLimit', { projectId: p.id, viewKey: VIEW, columnKey: a!.id, limit: 6 });
+    const { id } = await copyLikeTheScreen(app1, p.id, a!.id, true);
+    const expectedColumns = columnsOf(app1, p.id);
+    const expectedCopied = (await columnCards(app1, p.id, id)).map((c) => c.title).sort();
+    const limitsOf = (x: BackendApp) => x.requireSession().db.all<{ column_key: string; max_cards: number }>('SELECT column_key, max_cards FROM board_limits WHERE project_id = ? ORDER BY column_key', p.id);
+    const expectedLimits = limitsOf(app1);
+    expect(expectedLimits).toHaveLength(2);
+    expect(expectedCopied).toEqual(['Abeille', 'Zèbre']);
+    const archive = join(env.root, 'archive-copie.posbackup');
+    await app1.call('backup.create', { destination: archive, password: PW });
+    app1.dispose();
+
+    const app2 = env.makeApp({ settingsDir: join(env.root, 'reglages-poste2'), defaultUserName: 'Dominique' });
+    const target = join(env.root, 'restauration-copie', 'espace');
+    await app2.call('backup.restore', { path: archive, directory: target, password: PW });
+    await app2.call('workspace.open', { directory: target });
+    expect(columnsOf(app2, p.id)).toEqual(expectedColumns);
+    expect(limitsOf(app2)).toEqual(expectedLimits);
+    expect((await columnCards(app2, p.id, id)).map((c) => c.title).sort()).toEqual(expectedCopied);
+    const copie = join(env.root, 'copies', 'c2');
+    const res = await app2.call('backup.restore', { path: archive, directory: copie, copy: {}, password: PW });
+    await app2.call('workspace.open', { directory: res.directory });
+    expect(columnsOf(app2, p.id)).toEqual(expectedColumns);
+    expect((await columnCards(app2, p.id, id)).map((c) => c.title).sort()).toEqual(expectedCopied);
+  }, 180_000);
 });
