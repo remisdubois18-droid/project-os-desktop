@@ -4,8 +4,8 @@
  * `access`) réduit avant toute sortie (`contracts/api/search.ts`, `sources.ts`).
  *
  * Ce que l'on cherche : projet (nom, code, description) ; carte (titre, référence, description et responsable, **par les rôles
- * de la méthode** — jamais en parcourant toutes les valeurs) ; réunion (titre, référence, type). Un élément est carte ou
- * réunion, jamais les deux. Cède la main entre deux pages et deux projets (`setImmediate`) : `node:sqlite` est synchrone.
+ * de la méthode** — jamais en parcourant toutes les valeurs) ; réunion (titre, référence, type, notes générales et points de
+ * l'ordre du jour) ; commentaire (texte non supprimé). Un élément est carte ou réunion, jamais les deux. Cède la main entre deux pages et deux projets (`setImmediate`) : `node:sqlite` est synchrone.
  */
 import { PosError } from '../../../core/contracts/errors';
 import type { SearchKind, SearchRawResult, SearchRawRow, SearchRawField, SearchState } from '../../../core/contracts/api/search';
@@ -46,6 +46,18 @@ interface ItemRow {
   deleted_at: string | null;
 }
 
+interface CommentRow {
+  id: string;
+  item_id: string;
+  text: string;
+  created_at: string;
+  edited_at: string | null;
+  type_key: string;
+  ref: string;
+  title: string;
+  item_deleted_at: string | null;
+}
+
 const yieldTurn = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
 
 /** Texte d'un champ de rôle : une chaîne, ou une liste de chaînes jointes ; tout le reste n'est pas un texte à chercher. */
@@ -83,7 +95,19 @@ export class SearchService {
       // Un projet supprimé n'est cherché qu'avec la case « corbeille » ; ses éléments suivent.
       if (projectDeleted && !p.includeTrash) continue;
       if (wants('project')) this.projectRow(row, projectDeleted, words, add);
-      if (wants('card') || wants('meeting')) await this.itemRows(row, projectDeleted, words, p, wants, add, () => capped);
+      if (wants('card') || wants('meeting') || wants('comment')) {
+        let def: MethodDefinition | null = null;
+        try {
+          def = this.s.methods.definition(row.method_key, row.method_version);
+        } catch {
+          def = null; // méthode introuvable : le projet n'a pas d'éléments cherchables, jamais une exception
+        }
+        if (def) {
+          const archived = this.archivedIds(row.id, def);
+          if (wants('card') || wants('meeting')) await this.itemRows(row, def, projectDeleted, words, p, wants, add, () => capped, archived);
+          if (wants('comment') && !capped) await this.commentRows(row, def, projectDeleted, words, p, add, () => capped, archived);
+        }
+      }
       await yieldTurn();
     }
     return { rows, wordCount: words.length, capped };
@@ -114,22 +138,22 @@ export class SearchService {
 
   private async itemRows(
     project: ProjectRow,
+    def: MethodDefinition,
     projectDeleted: boolean,
     words: readonly string[],
     p: SearchRunParams,
     wants: (k: SearchKind) => boolean,
     add: (r: SearchRawRow) => boolean,
     isCapped: () => boolean,
+    archivedSet: Set<string>,
   ): Promise<void> {
-    let def: MethodDefinition;
-    try {
-      def = this.s.methods.definition(project.method_key, project.method_version);
-    } catch {
-      return; // méthode introuvable : le projet n'a pas d'éléments lisibles pour la recherche, jamais une exception
-    }
     const meetingConfig = resolveMeetingsConfig(def).config;
-    const meetingTypes = new Map(this.s.db.all<{ meeting_id: string; meeting_type: string }>(SQL.meetingTypes, project.id).map((r) => [r.meeting_id, r.meeting_type]));
-    const archived = this.archivedIds(project.id, def);
+    const details = new Map(this.s.db.all<{ meeting_id: string; meeting_type: string; general_notes: string }>(SQL.meetingTypes, project.id).map((r) => [r.meeting_id, r]));
+    const meetingTypes = new Map([...details].map(([id, r]) => [id, r.meeting_type]));
+    // Notes et points de l'ordre du jour, lus seulement si une réunion peut être trouvée (kinds) ; le filtre de droits décide qui les lit.
+    const agenda = new Map<string, { title: string; notes: string }[]>();
+    if (wants('meeting')) for (const a of this.s.db.all<{ meeting_id: string; title: string; notes: string }>(SQL.agendaPoints, project.id)) (agenda.get(a.meeting_id) ?? agenda.set(a.meeting_id, []).get(a.meeting_id)!).push(a);
+    const archived = archivedSet;
     let after = '';
     for (;;) {
       const page = this.s.db.all<ItemRow>(SQL.itemsPage, project.id, after, PAGE_SIZE);
@@ -152,6 +176,12 @@ export class SearchService {
         push('ref', item.ref);
         if (isMeeting) {
           push('type', meetingTypeOf(meetingConfig ?? { meetingTypes: [] } as never, meetingTypes.get(item.id)).label);
+          // Notes générales et points de l'ordre du jour : un champ « note » par morceau ; le filtre de droits les retire pour qui ne lit pas la réunion.
+          push('note', details.get(item.id)?.general_notes ?? '');
+          for (const a of agenda.get(item.id) ?? []) {
+            push('note', a.title);
+            push('note', a.notes);
+          }
         } else {
           let values: FieldValues | null = null;
           if (item.fields !== '{}') {
@@ -182,6 +212,53 @@ export class SearchService {
           projectDeleted,
           updatedAt: item.updated_at,
           fields,
+        })) return;
+      }
+      if (isCapped()) return;
+      await yieldTurn();
+    }
+  }
+
+  /**
+   * Commentaires (T10b) : texte d'un commentaire non supprimé (le texte d'un commentaire supprimé est vidé : jamais trouvé) ; le nom
+   * de l'auteur n'est pas un champ cherché et n'est pas rendu. Une ligne par commentaire ; l'état suit celui de sa carte.
+   */
+  private async commentRows(
+    project: ProjectRow,
+    def: MethodDefinition,
+    projectDeleted: boolean,
+    words: readonly string[],
+    p: SearchRunParams,
+    add: (r: SearchRawRow) => boolean,
+    isCapped: () => boolean,
+    archived: Set<string>,
+  ): Promise<void> {
+    let after = '';
+    for (;;) {
+      const page = this.s.db.all<CommentRow>(SQL.commentsPage, project.id, after, PAGE_SIZE);
+      if (page.length === 0) return;
+      after = page[page.length - 1]!.id;
+      for (const c of page) {
+        const trashed = projectDeleted || c.item_deleted_at !== null;
+        if (trashed && !p.includeTrash) continue;
+        const type = findType(def, c.type_key);
+        if (!type) continue;
+        const m = matchText(c.text, words);
+        if (m.hits.length === 0 || new Set(m.hits.map((h) => h.word)).size < words.length) continue;
+        const state: SearchState = trashed ? 'trash' : archived.has(c.item_id) ? 'archived' : null;
+        if (!add({
+          kind: 'comment',
+          id: c.id,
+          projectId: project.id,
+          itemId: c.item_id,
+          projectName: project.name,
+          title: c.title,
+          ref: c.ref,
+          typeLabel: type.label,
+          state,
+          projectDeleted,
+          updatedAt: c.edited_at ?? c.created_at,
+          fields: [{ field: 'comment', hits: m.hits, snippet: m.snippet }],
         })) return;
       }
       if (isCapped()) return;

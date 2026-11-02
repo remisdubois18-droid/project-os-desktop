@@ -2796,7 +2796,11 @@ export class AccessService {
             if (!includeArchived) continue;
           } else state = null;
         }
-        allowed = new Set<SearchField>(row.kind === 'comment' ? ['comment'] : row.kind === 'meeting' ? ['title', 'ref', 'type'] : ['title', 'ref', 'description', 'assignee']);
+        const fieldsOf: SearchField[] = row.kind === 'comment' ? ['comment'] : row.kind === 'meeting' ? ['title', 'ref', 'type'] : ['title', 'ref', 'description', 'assignee'];
+        // Notes et ordre du jour d'une réunion : avec le droit **ordinaire** « Lire une réunion » sur elle (celui de `meetings.get`,
+        // dont le détail rend ces textes tels quels) ; jamais par la seule permission dérivée d'invité, qui ne reçoit que sa copie.
+        if (row.kind === 'meeting' && (!team || this.decideFor('meetings.get', resolveTarget(ACCESS_RULES.get('meetings.get')!.target, { meetingId: row.itemId }, lookup), account).allowed)) fieldsOf.push('note');
+        allowed = new Set<SearchField>(fieldsOf);
       }
       const shown = allowed;
       lines.push({
