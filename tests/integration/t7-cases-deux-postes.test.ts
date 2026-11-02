@@ -31,6 +31,18 @@ describe('T7b : détails et conversion sur deux postes', () => {
     for (const x of [w.a, w.b, w.p]) expect(CASES(x)[0]).toMatchObject({ assignee: null, due_on: null });
   }, 240_000);
 
+  it('un poste coche pendant que l’autre fixe l’échéance de la même case : les deux écritures sont gardées partout (la garde se fait champ par champ)', async () => {
+    const w = await montage();
+    const card = await w.a.call('items.create', { projectId: w.projectId, typeKey: 'action', title: 'Livrer' });
+    const c = (await w.a.call('checklist.add', { itemId: card.id, text: 'Case' })).entries[0]!;
+    await settle(w.a, w.b);
+    await w.a.call('checklist.setDetails', { id: c.id, assignee: 'Camille', dueOn: '2026-03-10' });
+    await w.b.call('checklist.toggle', { id: c.id, done: true });
+    await settle(w.a, w.b);
+    for (const x of [w.a, w.b, w.p]) expect(CASES(x)[0], 'poste').toMatchObject({ assignee: 'Camille', due_on: '2026-03-10', done: 1 });
+    for (const x of [w.a, w.b, w.p]) expect(failedHere(x)).toEqual([]);
+  }, 240_000);
+
   it('deux postes convertissent la même case en même temps : deux cartes peuvent exister, une seule référence reste, tables égales', async () => {
     const w = await montage();
     const card = await w.a.call('items.create', { projectId: w.projectId, typeKey: 'action', title: 'Livrer' });

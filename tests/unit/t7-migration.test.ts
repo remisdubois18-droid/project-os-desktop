@@ -95,7 +95,7 @@ describe('T7a : migration checklists.0002_lists', () => {
 
 describe('T7b : migration checklists.0003_case_details', () => {
   const ID3 = 'checklists.0003_case_details';
-  it('le module ajoute la troisième migration, additive : trois colonnes vides sur les cases existantes, rien d’autre ne bouge', async () => {
+  it('le module ajoute la troisième migration, additive : quatre colonnes vides sur les cases existantes, rien d’autre ne bouge', async () => {
     expect(checklistsMigrations.map((m) => m.id).slice(0, 3)).toEqual(['checklists.0001_init', ID, ID3]);
     env = testEnv();
     const upTo2: BackendModule = { ...BACKEND_MODULES.find((m) => m.id === 'checklists')!, migrations: checklistsMigrations.filter((m) => m.id !== ID3) };
@@ -115,7 +115,7 @@ describe('T7b : migration checklists.0003_case_details', () => {
     await after.call('workspace.open', { directory: dir });
     const db1 = after.requireSession().db as unknown as SqliteDb;
     const rows1 = db1.all<Record<string, unknown>>('SELECT * FROM checklist_items');
-    expect(rows1.map(({ assignee, due_on, converted_item_id, ...rest }) => ({ assignee, due_on, converted_item_id, rest }))).toEqual(rows0.map((r) => ({ assignee: null, due_on: null, converted_item_id: null, rest: r })));
+    expect(rows1.map(({ assignee, due_on, converted_item_id, details_at, ...rest }) => ({ assignee, due_on, converted_item_id, details_at, rest }))).toEqual(rows0.map((r) => ({ assignee: null, due_on: null, converted_item_id: null, details_at: null, rest: r })));
     expect(db1.all('SELECT * FROM checklist_lists')).toEqual(lists0);
     expect(await after.call('checklist.list', { itemId: card.id })).toMatchObject({ total: 1, entries: [{ assignee: null, dueOn: null, converted: false, convertedItemId: null }] });
   }, 60_000);
