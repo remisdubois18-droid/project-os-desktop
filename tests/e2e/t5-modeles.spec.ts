@@ -118,7 +118,7 @@ test('créer une carte depuis un modèle : titre prérempli et modifiable, champ
   await app.close();
 });
 
-test('un compte sans droit d’enregistrer ne voit pas « Enregistrer comme modèle » ; un compte à lecture partielle n’a ni « Modèles de carte… » ni « Ajouter une carte depuis un modèle… », sans appel refusé', async () => {
+test('un compte sans droit d’enregistrer ne voit pas « Garder comme modèle de carte » ; un compte à lecture partielle n’a ni « Modèles de carte… » ni « Ajouter une carte depuis un modèle… », sans appel refusé', async () => {
   test.setTimeout(300_000);
   const s = sandbox();
   const { app, page, projectId } = await withSourceCard(s, 'Droits des modèles');
