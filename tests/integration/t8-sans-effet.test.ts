@@ -5,7 +5,8 @@
  * hors « dernière activité ». Un compte à lecture partielle ne reçoit aucun nom qu'il ne lit pas. Fichier `.ts`, aucun import d'un
  * `.tsx`. Complété à chaque lot (T8a Calendrier et Liste, T8b Planning).
  */
-import { join } from 'node:path';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join, relative, sep } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { AccessPermission } from '../../src/core/contracts/api/access';
@@ -129,5 +130,47 @@ describe('lire pour afficher ne change rien (T8a Calendrier et Liste, T8b Planni
     if (allowed('label.get')) seen.push(JSON.stringify(await app.call('label.get', { projectId: p.id })));
     expect(seen.join('\n')).not.toContain('Étiquette privée');
     expect(await countEvents()).toBe(before);
+  });
+});
+
+function walk(dir: string, out: string[] = []): string[] {
+  for (const name of readdirSync(dir)) {
+    const full = join(dir, name);
+    if (statSync(full).isDirectory()) walk(full, out);
+    else if (/\.(ts|tsx)$/.test(name)) out.push(full);
+  }
+  return out;
+}
+
+describe('balayage des sources : ce que le tableau décrit n’entre dans aucun nombre du projet (T8c)', () => {
+  const root = process.cwd();
+  const T8_NAMES = /card-groups|calendar-weeks|timeline-scale|BoardSpreadSection|board-spread|board-columns-view|view-display-memory/;
+  it('cockpit.ts, rappels, portefeuille et view-table.ts n’importent aucun fichier de T8', () => {
+    const files = [
+      join(root, 'src/core/domain/cockpit.ts'),
+      join(root, 'src/core/domain/view-table.ts'),
+      join(root, 'src/core/domain/view-columns.ts'),
+      ...walk(join(root, 'src/core/reminders')),
+      ...walk(join(root, 'src/core/portfolio')),
+    ];
+    const offenders = files.filter((f) => T8_NAMES.test(readFileSync(f, 'utf8'))).map((f) => relative(root, f).split(sep).join('/'));
+    expect(offenders).toEqual([]);
+  });
+  it('aucun fichier du serveur n’importe un fichier de T8 ; les règles du noyau de T8 n’importent rien de l’écran', () => {
+    const offenders: string[] = [];
+    for (const f of walk(join(root, 'src/backend'))) if (T8_NAMES.test(readFileSync(f, 'utf8'))) offenders.push(relative(root, f).split(sep).join('/'));
+    expect(offenders).toEqual([]);
+    for (const f of ['calendar-weeks', 'timeline-scale', 'card-groups']) {
+      const text = readFileSync(join(root, `src/core/domain/${f}.ts`), 'utf8');
+      expect(text, f).not.toMatch(/from '\.\.\/\.\.\/renderer|from 'react|node:/);
+    }
+  });
+  it('l’export des vues (view-table.ts) ne cite aucune étiquette ni aucun regroupement', () => {
+    const text = readFileSync(join(root, 'src/core/domain/view-table.ts'), 'utf8');
+    expect(text).not.toMatch(/label\.|Étiquettes|groupCards/);
+  });
+  it('la section de répartition n’importe aucun .tsx par un essai : ce fichier-ci est du .ts et ne cite que des fichiers du noyau', () => {
+    const own = readFileSync(join(root, 'tests/integration/t8-sans-effet.test.ts'), 'utf8');
+    expect(own).not.toMatch(/from '[^']*\.tsx'|renderer\/features\/projects\/(Board|Cockpit)/);
   });
 });
