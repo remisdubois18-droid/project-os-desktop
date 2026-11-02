@@ -5,7 +5,7 @@
  * limite de cartes, l'en-tête **écrit** son état (« 3 cartes sur 5 », « 5 cartes sur 5 : limite atteinte », « 6 cartes sur 5 :
  * limite dépassée ») avec un contour, jamais la couleur seule ; la limite compte les cartes réelles, filtre ignoré.
  */
-import type { ReactNode } from 'react';
+import type { HTMLAttributes, ReactNode } from 'react';
 import { columnDoneNote } from '../../../../core/domain/board-done';
 import { limitHeader, limitState } from '../../../../core/domain/board-limits';
 import { columnCount } from './kanban-filter-messages';
@@ -28,9 +28,11 @@ export interface KanbanColumnHeaderProps {
   title?: ReactNode;
   /** Menu de la colonne (TL2) ; absent : rien de plus, le balisage reste celui d'avant. */
   menu?: ReactNode;
+  /** T6a : prise de glisser et cible du clavier de la colonne (nom accessible, `tabIndex`, `draggable`, touches) ; absent : le balisage reste celui d'avant. */
+  grip?: HTMLAttributes<HTMLElement> & { draggable?: boolean };
 }
 
-export function KanbanColumnHeader({ label, count, total, limit = null, provisional = false, done = 0, title, menu }: KanbanColumnHeaderProps) {
+export function KanbanColumnHeader({ label, count, total, limit = null, provisional = false, done = 0, title, menu, grip }: KanbanColumnHeaderProps) {
   const real = total ?? count;
   const filtered = real !== count;
   // La limite compte les cartes réelles de la colonne, filtre ignoré, **terminées exclues** (D3).
@@ -41,7 +43,7 @@ export function KanbanColumnHeader({ label, count, total, limit = null, provisio
   const text = limit !== null ? (filtered ? shownAndLimit(count, limitHeader(counted, limit, done)) : limitHeader(counted, limit, done)) : note ? `${plain} (${note})` : filtered ? columnCount(count, real) : count;
   return (
     <>
-      <header className="kanban-col-header">
+      <header className="kanban-col-header" {...(grip ?? {})}>
         <span>{title ?? label}</span>
         <span className="count" {...(state ? { 'data-limit-state': state } : {})}>
           {text}

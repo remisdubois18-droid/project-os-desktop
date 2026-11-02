@@ -63,9 +63,13 @@ test('comptes limités : entrées de menu absentes sans le droit, gestes complet
   // Lise : lecture seule, aucun menu de colonne, aucun titre cliquable ; le menu du tableau ne porte que l'historique du projet.
   await openBoard('Lise');
   await boardMenuButton(page).click();
-  await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Modèles de carte…', 'Éléments archivés (0)…', 'Historique du projet']);
+  await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Tout replier sauf la première', 'Modèles de carte…', 'Éléments archivés (0)…', 'Historique du projet']);
   await page.keyboard.press('Escape');
-  await expect(page.getByTestId('kanban-col-menu')).toHaveCount(0);
+  // T6a : en lecture seule, le menu de chaque colonne ne propose que « Replier la colonne » (un état d'écran, il n'écrit rien).
+  await expect(page.getByTestId('kanban-col-menu')).toHaveCount(5);
+  await page.getByTestId('kanban-col-menu').first().click();
+  await expect(page.getByRole('menuitem')).toHaveText(['Replier la colonne']);
+  await page.keyboard.press('Escape');
   await expect(page.getByTestId('kanban-col-title')).toHaveCount(0);
   expect(await headers(page)).toEqual(['À faire', 'En cours', 'Bloquée', 'Terminée', 'Annulée']);
 
@@ -79,26 +83,26 @@ test('comptes limités : entrées de menu absentes sans le droit, gestes complet
   await openBoard('Dana');
   await expect(page.getByTestId('kanban-col-menu')).toHaveCount(5);
   await columnMenuButton(page, 'À faire').click();
-  await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Renommer la colonne']);
+  await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Renommer la colonne', 'Replier la colonne']);
   await page.getByRole('menuitem', { name: 'Renommer la colonne' }).click();
   await page.getByLabel('Nom de la colonne').fill('Plan');
   await page.getByLabel('Nom de la colonne').press('Enter');
   await expect.poll(() => headers(page)).toEqual(['Plan', 'En cours', 'Bloquée', 'Terminée', 'Annulée']);
   await columnMenuButton(page, 'En cours').click();
-  await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Renommer la colonne']); // placer n'est pas permis non plus
+  await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Renommer la colonne', 'Replier la colonne']); // placer n'est pas permis non plus
   await page.keyboard.press('Escape');
   // L'ajout en bas reste ouvert comme avant.
   await expect(column(page, 'Plan').getByRole('button', { name: '+ Ajouter une carte' })).toBeVisible();
 
   // Dana : ni étiquettes ni clôture (aucun droit), l'historique reste.
   await boardMenuButton(page).click();
-  await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Choisir des cartes', 'Modèles de carte…', 'Éléments archivés (0)…', 'Historique du projet']);
+  await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Tout replier sauf la première', 'Choisir des cartes', 'Modèles de carte…', 'Éléments archivés (0)…', 'Historique du projet']);
   await page.keyboard.press('Escape');
 
   // Bob : le menu complet, la fenêtre d'étiquettes sans carte, l'historique, la fenêtre de clôture ouverte puis annulée.
   await openBoard('Bob');
   await boardMenuButton(page).click();
-  await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Colonnes…', 'Étiquettes…', 'Choisir des cartes', 'Modèles de carte…', 'Éléments archivés (0)…', 'Historique du projet', 'Clôturer le projet…']);
+  await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Colonnes…', 'Tout replier sauf la première', 'Étiquettes…', 'Choisir des cartes', 'Modèles de carte…', 'Éléments archivés (0)…', 'Historique du projet', 'Clôturer le projet…']);
   await page.getByRole('menuitem', { name: 'Étiquettes…' }).click();
   await expect(page.getByRole('dialog', { name: 'Étiquettes du projet' })).toBeVisible();
   await page.getByRole('dialog').getByRole('button', { name: 'Fermer' }).first().click();
@@ -123,7 +127,7 @@ test('comptes limités : entrées de menu absentes sans le droit, gestes complet
 
   async function chooseAndAddTop(columnName: string, title: string) {
     await columnMenuButton(page, columnName).click();
-    await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Renommer la colonne', 'Ajouter une carte en haut']);
+    await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Renommer la colonne', 'Ajouter une carte en haut', 'Replier la colonne']);
     await page.getByRole('menuitem', { name: 'Ajouter une carte en haut' }).click();
     const field = page.locator('.kanban-quick-add[data-position="top"]').getByLabel('Titre de la carte');
     await field.fill(title);

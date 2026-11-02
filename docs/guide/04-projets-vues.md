@@ -191,14 +191,16 @@ barre du tableau et celle de la vue.
   sur le nom : Entrée enregistre, Échap annule, quitter le champ enregistre si le nom est valide), **Ajouter une carte en haut**
   (même formulaire que l’ajout en bas : titre, type, fiche complète si un champ est obligatoire, confirmation si la colonne est
   à sa limite ; la carte est d’abord créée, puis mise en tête de la colonne — si la seconde étape échoue, elle reste en bas et
-  l’écran le dit), **Limite de cartes…**, **Choisir toutes les cartes de cette colonne** (seulement quand le mode « Choisir des cartes » est ouvert),
+  l’écran le dit), **Ajouter une colonne à gauche…** et **à droite…**, **Déplacer à gauche** et **Déplacer à droite**, **Replier la colonne**
+  (voir « Replier, insérer, déplacer et glisser une colonne »), **Limite de cartes…**, **Choisir toutes les cartes de cette colonne** (seulement quand le mode « Choisir des cartes » est ouvert),
   **Ajouter une carte depuis un modèle…** (voir « Coller des lignes, modèles de carte » ; seulement s'il existe un modèle de carte utilisable dans ce tableau),
   **Déplacer toutes les cartes…**, **Archiver toutes les cartes de cette colonne**, **Faire de
   cette colonne celle des cartes nouvelles** et **Archiver la colonne** (voir « Archiver une colonne, tout archiver, tout déplacer, la
   colonne des cartes nouvelles »). Une entrée n’est offerte que si elle a un sens : pas de « tout déplacer » ni de « tout archiver » dans
   une colonne vide, pas d’« Archiver la colonne » pour la colonne des cartes nouvelles ni pour la dernière colonne visible. La colonne
   provisoire « Cartes » n’a pas de menu.
-- **Menu du tableau** (ligne « Vos colonnes : à votre idée. ») : **Colonnes…**, **Étiquettes…** (créer, renommer, recolorer et
+- **Menu du tableau** (ligne « Vos colonnes : à votre idée. ») : **Colonnes…**, **Tout replier sauf la première** et **Tout déplier** (voir « Replier, insérer, déplacer et glisser une colonne » ;
+  ces deux entrées restent offertes même quand le projet est clos, archivé ou une copie reçue : elles n’écrivent rien), **Étiquettes…** (créer, renommer, recolorer et
   retirer les étiquettes du projet sans passer par une carte ; pour en poser une, ouvrez les étiquettes depuis une carte),
   **Choisir des cartes** (voir « Copier une carte, choisir plusieurs cartes » ; absent d’un projet clôturé ou archivé, d’une copie reçue et d’un
   compte qui ne peut rien faire sur plusieurs cartes), **Modèles de carte…** (voir « Coller des lignes, modèles de carte » ; absente d’un projet clôturé ou archivé,
@@ -212,9 +214,48 @@ mêmes règles : le bilan de clôture est obligatoire, toutes les phases doivent
 jamais rien, et aucun menu ne change l’étape, l’avancement, le tableau de bord ni les rappels. Un projet archivé n’offre ni l’une
 ni l’autre, et l’écran le dit.
 
-**Limites.** Pas de tri, de repli, de glisser ni de copie **de colonne**, et aucune entrée « bientôt » : ces fonctions
-viendront plus tard. La **copie d’une carte** se fait depuis sa fiche ou depuis « Choisir des cartes » (voir « Copier une carte, choisir plusieurs cartes »). Le menu et la fenêtre ouverts ne sont prouvés que sous Linux, au clavier par essais automatiques ; aucun
+**Limites.** Pas de tri ni de copie **de colonne** (le repli, l’insertion, le déplacement et le glisser des colonnes existent : voir la section suivante),
+et aucune entrée « bientôt » : ces fonctions viendront plus tard. La **copie d’une carte** se fait depuis sa fiche ou depuis « Choisir des cartes » (voir « Copier une carte, choisir plusieurs cartes »). Le menu et la fenêtre ouverts ne sont prouvés que sous Linux, au clavier par essais automatiques ; aucun
 lecteur d’écran ni Windows n’a été essayé.
+
+### Replier, insérer, déplacer et glisser une colonne
+
+Quatre gestes sur les colonnes, sans rien changer à l’avancement du projet, au tableau de bord, aux rappels ni à la clôture : **le tableau
+reste facultatif et ne fait jamais avancer le projet**.
+
+**Replier une colonne.** **Replier la colonne** (menu de la colonne) la remplace par une **bande étroite** : un bouton qui écrit le nom de la colonne,
+son nombre de cartes et l’état de sa limite en mots (« 3 cartes sur 5 », « limite atteinte »), jamais la couleur seule. Cliquer la bande, ou son
+bouton **Déplier la colonne « … » (N cartes)**, la déplie. **Tout replier sauf la première** et **Tout déplier** sont dans le menu du tableau.
+Ce qu’il faut savoir :
+
+- **Replier n’est pas filtrer.** Aucun nombre ne change : ni le « 2 sur 5 » d’une colonne, ni la limite, ni le bandeau « N cartes masquées par le
+  filtre » (il ne compte pas les cartes d’une colonne repliée), ni le nombre d’éléments du projet. Les cartes d’une colonne repliée existent, elles ne sont
+  seulement pas dessinées. Une phrase le rappelle sous le tableau tant qu’une colonne est repliée : « Replier ne change rien aux nombres ni au projet. »
+- **Rien n’est écrit, rien n’est partagé.** Le repli est gardé tant que vous restez sur ce tableau ; il est oublié dès que vous changez de projet ou de
+  compte, ou que vous fermez l’application. Un collègue ne voit jamais vos colonnes repliées.
+- **On ne replie pas la dernière colonne dépliée** : « Replier la colonne » disparaît du menu quand il n’en resterait aucune.
+- Une colonne repliée **ne reçoit pas de carte** quand on en glisse une, et **Alt + flèches** d’une carte **saute** les colonnes repliées (la phrase annoncée le dit).
+  Le repli est offert **même en lecture seule** (projet clos ou archivé, copie reçue, compte sans droit de ranger).
+- Les colonnes dépliées gardent leur largeur ; la bande est plus étroite qu’une colonne. Sans colonne repliée, la mise en page est exactement celle d’avant.
+
+**Insérer une colonne.** **Ajouter une colonne à gauche…** ou **à droite…** (menu de la colonne) demande le nom, puis place la nouvelle colonne juste à côté de celle du menu,
+et non plus seulement à la fin du tableau. Un tableau compte **30 colonnes au plus, archivées comprises**. Une colonne archivée garde sa place et compte dans le calcul : une colonne placée entre deux colonnes
+visibles peut se retrouver d’un côté ou de l’autre d’une colonne archivée qui se trouve entre elles ; à la restauration, l’archivée réapparaît à sa place, à côté.
+
+**Déplacer et glisser.** Une colonne se déplace de trois façons, toutes équivalentes : **glisser son en-tête** (le curseur devient une main ; un trait vertical montre
+où elle ira), **Déplacer à gauche** / **Déplacer à droite** (menu de la colonne ; absents au bord du tableau),
+ou **Alt + Maj + flèche gauche ou droite** quand l’en-tête a le focus (Tab y arrive ; la touche est ignorée dans un champ de saisie ou pendant un renommage ; Alt + flèches
+seules restent aux cartes). Le focus reste sur l’en-tête déplacée et une phrase annonce sa place (« Colonne « En cours » : 2e sur 5 »). Les boutons **Monter** et **Descendre** de la
+fenêtre « Colonnes… » calculent leur place de la même façon. Glisser une colonne n’est jamais lu comme le glisser d’une carte, et inversement.
+**Ces gestes demandent le droit de ranger les colonnes** : sans lui, ou en lecture seule, l’en-tête n’est pas une prise et aucune de ces entrées n’est proposée.
+
+**La colonne des cartes nouvelles ne bouge pas sans que vous le sachiez.** Les cartes qui n’ont pas de colonne (créées depuis une fiche, un import, une réunion) arrivent dans la
+**première colonne**, sauf si vous avez choisi une autre colonne pour elles. Quand la première colonne **change** (vous en ajoutez une à sa gauche, vous glissez ou déplacez une autre colonne
+en tête, ou vous déplacez la première ailleurs) et que vous n’avez encore rien choisi, l’application **garde comme colonne des cartes nouvelles celle qui était première**, range ses cartes qui n’avaient
+pas de colonne, et le dit en une phrase (« « À faire » reste la colonne des cartes nouvelles : aucune carte n’a changé de colonne. »). Si vous aviez déjà choisi une colonne, rien n’est touché.
+Ce réglage s’écrit **avant** le déplacement, en plusieurs écritures (deux appels au réglage, puis le déplacement) : si le déplacement échoue, la colonne gardée reste celle des cartes nouvelles
+(un choix explicite, dit à l’écran) et aucune carte n’a bougé. En équipe, **tous les postes doivent être à jour d’abord** : un poste qui ne rejoue que le déplacement, sans le réglage,
+verrait les cartes sans colonne changer de colonne tant que les deux écritures ne sont pas arrivées ensemble.
 
 ### Étiquettes, filtres et limite de cartes
 
