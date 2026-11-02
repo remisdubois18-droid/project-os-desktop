@@ -1,0 +1,85 @@
+/**
+ * État d'écran du tri d'une colonne (T6b, UC-16, UC-37) : fenêtre ouverte, message « Annuler » et lecture fraîche de la colonne avant
+ * d'envoyer. Tout est rangé avec le tableau où il est né : un état du tableau précédent n'est jamais lu (leçon 6 : une instance d'écran
+ * est réutilisée d'un tableau à l'autre). Le droit de trier est lu **sans trace** (`permissionFor`, jamais un appel pour voir).
+ */
+import { useState } from 'react';
+import type { MethodDefinition } from '../../../../core/contracts/method';
+import { compareFreeColumns } from '../../../../core/domain/board';
+import { intakeColumnId } from '../../../../core/domain/board-archive';
+import { findType, roleDate } from '../../../../core/domain/method-model';
+import type { SortCard, SortCriterion } from '../../../../core/domain/board-sort';
+import { call } from '../../../api/client';
+import { useQuery } from '../../../api/hooks';
+import { permissionFor } from '../../../components/permissions';
+
+/** Droit de trier (`board.sortColumn`), lu sans trace ; relu quand les comptes ou les droits changent. */
+export function useSortRight(projectId: string, skip: boolean): boolean {
+  const q = useQuery(
+    async (): Promise<boolean> => (skip ? false : (await permissionFor('board.sortColumn', projectId)) === 'yes'),
+    [projectId, skip],
+    (notices) => notices.some((n) => n.entityKind.startsWith('access')),
+  );
+  return q.data ?? false;
+}
+
+export interface SortUndo {
+  columnId: string;
+  label: string;
+  criterion: SortCriterion;
+  /** Ordre d'avant et rangs d'avant (`''` : sans rang), dans l'ordre d'affichage d'avant. */
+  before: { itemId: string; rank: string }[];
+}
+
+interface Raw {
+  viewKey: string;
+  columnId: string | null;
+  undo: SortUndo | null;
+}
+
+export interface SortState {
+  /** Colonne dont la fenêtre « Trier » est ouverte. */
+  columnId: string | null;
+  undo: SortUndo | null;
+  openFor(columnId: string): void;
+  close(): void;
+  setUndo(undo: SortUndo | null): void;
+  reset(): void;
+}
+
+export function useSortState(viewKey: string): SortState {
+  const [state, setState] = useState<Raw>({ viewKey, columnId: null, undo: null });
+  const current: Raw = state.viewKey === viewKey ? state : { viewKey, columnId: null, undo: null };
+  // Mises à jour fonctionnelles : deux changements dans le même geste (message « Annuler » puis fermeture de la fenêtre) ne s'écrasent pas.
+  const patch = (change: Partial<Pick<Raw, 'columnId' | 'undo'>>) =>
+    setState((prev) => ({ ...(prev.viewKey === viewKey ? prev : { viewKey, columnId: null, undo: null }), viewKey, ...change }));
+  return {
+    columnId: current.columnId,
+    undo: current.undo,
+    openFor: (columnId) => patch({ columnId }),
+    close: () => patch({ columnId: null }),
+    setUndo: (undo) => patch({ undo }),
+    reset: () => setState({ viewKey, columnId: null, undo: null }),
+  };
+}
+
+/**
+ * Cartes que le tableau affiche dans la colonne, lues de nouveau (tableau, archive, cartes) : types de la vue, ni supprimées ni archivées,
+ * rangées ici ou — sans rangement — dans la colonne des cartes nouvelles. Le filtre n'y est pour rien (toutes les cartes de la colonne).
+ */
+export async function readColumn(projectId: string, viewKey: string, columnId: string, def: MethodDefinition, typeKeys: readonly string[]): Promise<SortCard[]> {
+  const [board, archive, items] = await Promise.all([call('board.get', { projectId, viewKey }), call('board.getArchive', { projectId, viewKey }), call('items.list', { projectId })]);
+  const archivedColumns = new Set(archive.columns.map((c) => c.columnId));
+  const archivedCards = new Set(archive.cards.map((c) => c.itemId));
+  const columns = [...board.columns].sort(compareFreeColumns);
+  const known = new Set(columns.map((c) => c.id));
+  const intake = intakeColumnId(columns, archivedColumns, archive.intakeColumnId);
+  const placed = new Map(board.placements.map((p) => [p.itemId, p.columnId]));
+  return items
+    .filter((i) => typeKeys.includes(i.typeKey) && !i.deletedAt && !archivedCards.has(i.id))
+    .filter((i) => {
+      const at = placed.get(i.id);
+      return (at !== undefined && known.has(at) ? at : intake) === columnId;
+    })
+    .map((i) => ({ id: i.id, ref: i.ref, typeKey: i.typeKey, title: i.title, rank: i.rank, createdAt: i.createdAt, due: roleDate(findType(def, i.typeKey), i.fields, 'due', 'date') }));
+}

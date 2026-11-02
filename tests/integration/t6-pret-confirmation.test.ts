@@ -32,10 +32,13 @@ describe('T6a : projet prêté — insérer, déplacer et régler la colonne des
     await call(app, 'projectfile.give', { projectId: board.projectId, plain: true, to: 'Marie', until: '2026-11-14' });
     const before = spaceFingerprint(app.requireSession().db, ['project_relays']);
 
+    const sortCards = (await call(app, 'items.list', { projectId: board.projectId })) as { id: string }[];
     const gestures = [
       () => call(app, 'board.createColumn', { projectId: board.projectId, viewKey: 'kanban', label: 'Insérée', rank: '00000000V' }),
       () => call(app, 'board.updateColumn', { projectId: board.projectId, id: doing.id, rank: '00000000A' }),
       () => call(app, 'board.setIntakeColumn', { projectId: board.projectId, viewKey: 'kanban', columnId: doing.id, previousId: first.id, cardIds: [] }),
+      // T6b : trier une colonne est refusé sans l'accord (garde de `assertWritable`), rien n'est écrit.
+      () => call(app, 'board.sortColumn', { projectId: board.projectId, viewKey: 'kanban', columnId: first.id, criterion: 'title', cards: sortCards.map((c, i) => ({ itemId: c.id, rank: `W${i}` })) }),
     ];
     for (const gesture of gestures) {
       const err = await fail(gesture());

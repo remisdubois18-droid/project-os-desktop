@@ -69,6 +69,11 @@ import { CREATED, dragCarriesColumn, effectiveFolded, foldRules, intakeAfterStep
 import { columnArrowKey, useColumnDrag } from './use-column-drag';
 import { useFoldState } from './use-fold-state';
 import { InsertColumnDialog, KanbanFoldedColumn } from './KanbanFoldedColumn';
+import { KanbanSortBar, KanbanSortDialog } from './KanbanSortDialog';
+import { readColumn, useSortRight, useSortState } from './use-sort-state';
+import { SORT_ALREADY, SORT_BAR_CLOSE, SORT_UNDO, sortBarText, sortFailed, sortedAnnouncement, undoDone, undoFailed, undoSortName } from './kanban-sort-messages';
+import { planRestore, planSort, type SortKind } from '../../../../core/domain/board-sort';
+import { findType, roleDate } from '../../../../core/domain/method-model';
 import { ALL_FOLDED, ALL_UNFOLDED, FOLD_HELP, FOLD_SKIPPED, columnFolded, columnUnfolded } from './kanban-fold-messages';
 import { HEADER_HINT, NO_EDGE_LEFT, NO_EDGE_RIGHT, arrangeFailed, arrangeFailedAfterIntake, arrangeFailedIntakeMoved, columnInserted, insertedAtEnd, columnPlace, headerName, keptAsIntake } from './kanban-arrange-messages';
 
@@ -171,6 +176,9 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     setArrangeBusy(false);
     uiFocus.current = null;
     columnDrag.reset();
+    sort.reset();
+    setSortBusy(false);
+    setSortError(null);
   }, [view.key]);
   const removedKey = removedLabelIds.join(',');
   useEffect(() => {
@@ -183,6 +191,11 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const menus = useBoardMenus(view.key, visibleBoard?.columns.map((c) => c.id) ?? [], wrapRef);
   // T6a : repli des colonnes (état d'écran, jamais écrit), insertion d'une colonne et glisser des colonnes.
   const fold = useFoldState(ctx.project.id, view.key);
+  // T6b : trier une colonne (droit lu sans trace, fenêtre ouverte, message « Annuler »), remis à zéro avec le tableau.
+  const sortRight = useSortRight(ctx.project.id, readOnly || board.fallback || info.mode === 'mixed');
+  const sort = useSortState(view.key);
+  const [sortBusy, setSortBusy] = useState(false);
+  const [sortError, setSortError] = useState<string | null>(null);
   const [insertAt, setInsertAt] = useState<{ anchorId: string; side: 'before' | 'after' } | null>(null);
   const [arrangeBusy, setArrangeBusy] = useState(false);
   const uiFocus = useRef<{ selector: string; until: number } | null>(null);
@@ -525,6 +538,10 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     else if (key === 'moveLeft') void moveByKey(columnId, -1);
     else if (key === 'moveRight') void moveByKey(columnId, 1);
     else if (key === 'fold') foldColumn(columnId);
+    else if (key === 'sort') {
+      setSortError(null);
+      sort.openFor(columnId);
+    }
     else if (key === 'archiveCards') setBulk({ kind: 'archive', columnId });
     else if (key === 'moveAll') setBulk({ kind: 'move', columnId });
     else if (key === 'selectAll') {
@@ -790,6 +807,60 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
       closeBulk();
     }
   };
+  const closeSort = () => {
+    const id = sort.columnId;
+    sort.close();
+    setSortError(null);
+    if (id) focusColumnMenu(id);
+  };
+  /** Trie la colonne : relit la colonne entière (filtre ignoré), calcule l'ordre, envoie des rangs absolus ; propose « Annuler ». */
+  const confirmSort = async (col: DoneColumn, kind: SortKind) => {
+    setSortBusy(true);
+    setSortError(null);
+    try {
+      const cards = await readColumn(ctx.project.id, view.key, col.key, def, view.typeKeys);
+      const plan = planSort(cards, kind);
+      if (!plan.ok) throw new Error(plan.message);
+      if (plan.same) {
+        setLive(SORT_ALREADY);
+        closeSort();
+        return;
+      }
+      await call('board.sortColumn', { projectId: ctx.project.id, viewKey: view.key, columnId: col.key, criterion: kind, cards: plan.cards });
+      sort.setUndo({ columnId: col.key, label: col.label, criterion: kind, before: plan.before });
+      setLive(sortedAnnouncement(col.label, kind));
+      closeSort();
+    } catch (e) {
+      const reason = e instanceof Error && !(e as { code?: unknown }).code ? e.message : toApiError(e).message;
+      const message = sortFailed(col.label, reason);
+      setSortError(message);
+      setLive(message);
+      toast.error(message);
+    } finally {
+      setSortBusy(false);
+    }
+  };
+  /** « Annuler » : relit la colonne, ne remet que les cartes qui y sont encore (anciens rangs), et dit les autres. */
+  const undoSort = async () => {
+    const u = sort.undo;
+    if (!u) return;
+    setSortBusy(true);
+    try {
+      const now = await readColumn(ctx.project.id, view.key, u.columnId, def, view.typeKeys);
+      const plan = planRestore(u.before, now);
+      if (!plan.ok) throw new Error(plan.message);
+      await call('board.sortColumn', { projectId: ctx.project.id, viewKey: view.key, columnId: u.columnId, criterion: 'restore', cards: plan.cards });
+      setLive(undoDone(u.label, plan.skipped));
+      sort.setUndo(null);
+      focusColumnMenu(u.columnId);
+    } catch (e) {
+      const message = undoFailed(e instanceof Error && !(e as { code?: unknown }).code ? e.message : toApiError(e).message);
+      setLive(message);
+      toast.error(message);
+    } finally {
+      setSortBusy(false);
+    }
+  };
   const closeArchivePanel = () => {
     setArchiveOpen(false);
     window.setTimeout(() => wrapRef.current?.querySelector<HTMLElement>('[data-testid="kanban-board-menu"]')?.focus(), 0);
@@ -860,6 +931,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
           say={setLive}
         />
       )}
+      {sort.undo && <KanbanSortBar text={sortBarText(sort.undo.label, sort.undo.criterion)} undoName={undoSortName(sort.undo.label)} busy={sortBusy} onUndo={() => void undoSort()} onClose={() => sort.setUndo(null)} closeName={SORT_BAR_CLOSE} undoLabel={SORT_UNDO} />}
       {undo && <ArchiveUndoBar itemRef={undo.ref} title={undo.title} busy={archiveBusy === undo.id} onUndo={() => void undoArchive()} onClose={() => setUndo(null)} {...(undo.many ? { many: undo.many } : {})} />}
       <div
         className="view kanban"
@@ -918,6 +990,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
             canMoveLeft: canRangeColumns && !col.provisional && index > 0,
             canMoveRight: canRangeColumns && !col.provisional && index < shownColumns.length - 1,
             canFold: !board.fallback && !col.provisional && foldInfo.canFold(col.key),
+            canSort: sortRight && !moveLocked && !board.fallback && !col.provisional && col.cards.length > 1,
           });
           // Propriétés communes de l'ajout en bas et de l'ajout en tête : mêmes règles (type, champ obligatoire, limite, refus dits).
           const quickAddShared = {
@@ -1123,6 +1196,17 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
             busy={bulkBusy}
             onConfirm={(toKey) => void confirmMoveAll(columns.find((c) => c.key === bulk.columnId)!, toKey)}
             onClose={closeBulk}
+          />
+        )}
+        {sort.columnId !== null && columns.some((c) => c.key === sort.columnId) && (
+          <KanbanSortDialog
+            label={columns.find((c) => c.key === sort.columnId)!.label}
+            cards={columns.find((c) => c.key === sort.columnId)!.cards.map((i) => ({ id: i.id, ref: i.ref, typeKey: i.typeKey, title: i.title, createdAt: i.createdAt, due: roleDate(findType(def, i.typeKey), i.fields, 'due', 'date') }))}
+            filtering={filtering}
+            busy={sortBusy}
+            error={sortError}
+            onConfirm={(kind) => void confirmSort(columns.find((c) => c.key === sort.columnId)!, kind)}
+            onClose={closeSort}
           />
         )}
         {insertAt !== null && columns.some((c) => c.key === insertAt.anchorId) && (

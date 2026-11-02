@@ -8,7 +8,7 @@
 
 export type ProjectState = 'active' | 'closed' | 'archived';
 
-export type ColumnMenuKey = 'rename' | 'addTop' | 'fromTemplate' | 'insertLeft' | 'insertRight' | 'moveLeft' | 'moveRight' | 'fold' | 'limit' | 'selectAll' | 'moveAll' | 'archiveCards' | 'intake' | 'archive';
+export type ColumnMenuKey = 'rename' | 'addTop' | 'fromTemplate' | 'sort' | 'insertLeft' | 'insertRight' | 'moveLeft' | 'moveRight' | 'fold' | 'limit' | 'selectAll' | 'moveAll' | 'archiveCards' | 'intake' | 'archive';
 
 export interface ColumnMenuState {
   /** Colonne provisoire d'un tableau sans colonne (identifiant vide, jamais modifiable). */
@@ -33,6 +33,8 @@ export interface ColumnMenuState {
   canSelectAll?: boolean;
   /** T5b : « Ajouter une carte depuis un modèle… » : droit de créer et de ranger, lecture des modèles acquise, au moins un modèle utilisable dans ce tableau, projet actif. */
   canFromTemplate?: boolean;
+  /** T6b : « Trier… » : droit de trier (`board.sortColumn`) lu sans trace, projet actif, la colonne affiche au moins deux cartes. */
+  canSort?: boolean;
   /** T6a : « Ajouter une colonne à gauche / à droite » : droit de ranger les colonnes, projet actif, moins de 30 colonnes (archivées comprises). */
   canInsert?: boolean;
   /** T6a : « Déplacer à gauche » : droit de ranger, projet actif, la colonne n'est pas la première colonne visible. */
@@ -51,6 +53,7 @@ export function columnMenuEntries(s: ColumnMenuState): ColumnMenuKey[] {
   if (s.canRename) keys.push('rename');
   if (s.canAddTop) keys.push('addTop');
   if (s.canFromTemplate === true) keys.push('fromTemplate');
+  if (s.canSort === true) keys.push('sort');
   if (s.canInsert === true) keys.push('insertLeft', 'insertRight');
   if (s.canMoveLeft === true) keys.push('moveLeft');
   if (s.canMoveRight === true) keys.push('moveRight');
