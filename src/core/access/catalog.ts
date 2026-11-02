@@ -722,6 +722,16 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'checklist.rename': w('Renommer une case', 'checklist', entity()),
   'checklist.remove': w('Retirer une case', 'checklist', entity()),
   'checklist.move': w('Déplacer une case', 'checklist', entity()),
+  // T7a : plusieurs listes par carte. `renameList`, `removeList` et `moveList` reçoivent l'identifiant d'une liste (le module la
+  // résout vers sa carte) ; `counts` vise le projet et ne rend que les cartes que l'appelant lit (le service filtre).
+  'checklist.addList': w('Ajouter une liste à cocher à une carte', 'checklist', item('itemId')),
+  'checklist.renameList': w('Renommer une liste à cocher', 'checklist', entity()),
+  'checklist.removeList': w('Retirer une liste à cocher et ses cases', 'checklist', entity()),
+  'checklist.moveList': w('Déplacer une liste à cocher', 'checklist', entity()),
+  // T7b : responsable et échéance d'une case (valeurs absolues) ; la carte créée depuis une case est notée sans que la méthode crée rien.
+  'checklist.setDetails': w('Changer le responsable ou l’échéance d’une case', 'checklist', entity()),
+  'checklist.markConverted': w('Noter la carte créée depuis une case', 'checklist', entity()),
+  'checklist.counts': r('Compter les cases cochées des cartes d’un projet', 'checklist', project()),
 
   /* ---------------------------------------------------------------- Colonnes du tableau Kanban (module `boards`, D1B) */
   // Lire un tableau et ranger une carte relèvent du groupe « Objets » (le Contributeur place les cartes) ; régler les colonnes

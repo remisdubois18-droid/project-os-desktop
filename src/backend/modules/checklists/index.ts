@@ -1,5 +1,5 @@
 /**
- * Module backend « checklists » — responsable : chantier P3b (liste à cocher libre sur une action, UC-31, RC-15).
+ * Module backend « checklists » — titulaire : chantier T7-LISTES-A-COCHER (plusieurs listes par carte ; P3b pour la liste libre d'origine).
  * Migrations : identifiants `checklists.NNNN_nom`. Méthodes d'API : `checklist.*` (contrat : src/core/contracts/api/checklists.ts).
  */
 import type { ChecklistApi } from '../../../core/contracts/api';
@@ -12,11 +12,18 @@ function createChecklistHandlers(ctx: ModuleContext): Handlers<keyof ChecklistAp
   const c = () => ctx.requireSession().service('checklists', (s) => new ChecklistService(s));
   return {
     'checklist.list': (p) => c().list(p.itemId),
-    'checklist.add': (p) => c().add(p.itemId, p.text),
+    'checklist.add': (p) => c().add(p.itemId, p.text, p.listId),
     'checklist.toggle': (p) => c().toggle(p.id, p.done),
     'checklist.rename': (p) => c().rename(p.id, p.text),
     'checklist.remove': (p) => c().remove(p.id),
     'checklist.move': (p) => c().move(p.id, p.direction),
+    'checklist.addList': (p) => c().addList(p.itemId, p.title),
+    'checklist.renameList': (p) => c().renameList(p.id, p.title),
+    'checklist.removeList': (p) => c().removeList(p.id),
+    'checklist.moveList': (p) => c().moveList(p.id, p.direction),
+    'checklist.counts': (p) => c().counts(p.projectId),
+    'checklist.setDetails': (p) => c().setDetails(p.id, p.assignee, p.dueOn),
+    'checklist.markConverted': (p) => c().markConverted(p.id, p.itemId),
   };
 }
 
@@ -26,11 +33,14 @@ export const checklistsModule: BackendModule = {
   createHandlers: createChecklistHandlers,
   resolveAccessTarget: resolveChecklistAccessTarget,
   /**
-   * Réplication : `checklist_items` est répliquée, de portée projet (colonne `project_id` de la ligne, comme
+   * Réplication : `checklist_items` et `checklist_lists` (T7a) sont répliquées, de portée projet (colonne `project_id` de la ligne, comme
    * `meeting_details`). Les écritures sont captées et rejouées ; les identifiants des cases sont créés par
    * `session.newEntityId()` (imposés au rejeu) ; `toggle` pose l'état demandé, `move` échange deux positions : rejeu
    * déterministe. Aucun fichier géré, aucune méthode non captée.
    */
-  replication: { replicatedTables: ['checklist_items'] },
-  tableScopes: { checklist_items: { kind: 'project', project: { column: 'project_id' } } },
+  replication: { replicatedTables: ['checklist_items', 'checklist_lists'] },
+  tableScopes: {
+    checklist_items: { kind: 'project', project: { column: 'project_id' } },
+    checklist_lists: { kind: 'project', project: { column: 'project_id' } },
+  },
 };
