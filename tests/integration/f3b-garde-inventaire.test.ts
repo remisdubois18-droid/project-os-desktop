@@ -73,7 +73,7 @@ const BY_SERVICE: Record<string, string[]> = {
   providers: ['providers.run'],
   recordings: ['recordings.extractActions'],
   communications: ['communications.copyStandard', 'communications.update', 'communications.archive'],
-  checklist: ['checklist.toggle', 'checklist.rename', 'checklist.remove', 'checklist.move', 'checklist.renameList', 'checklist.removeList', 'checklist.moveList'],
+  checklist: ['checklist.toggle', 'checklist.rename', 'checklist.remove', 'checklist.move', 'checklist.renameList', 'checklist.removeList', 'checklist.moveList', 'checklist.setDetails', 'checklist.markConverted'],
   board: ['board.createColumns', 'board.updateColumn', 'board.removeColumn', 'board.placeCard', 'board.setDisplay', 'board.resetDisplay', 'board.setLimit', 'board.setDone', 'board.archiveCards', 'board.restoreCards', 'board.archiveColumn', 'board.restoreColumn', 'board.archiveColumnCards', 'board.setIntakeColumn', 'board.moveAllCards', 'board.moveCards', 'board.sortColumn', 'board.copyColumn', 'board.saveTemplate', 'board.archiveTemplate', 'board.restoreTemplate'],
   label: ['label.update', 'label.remove', 'label.attach', 'label.detach', 'label.setOnCards'],
   comment: ['comment.edit', 'comment.remove'],

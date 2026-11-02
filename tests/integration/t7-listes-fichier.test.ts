@@ -68,7 +68,7 @@ describe('T7a : listes à cocher dans le fichier du projet signé', () => {
     expect(atB.lists.map((l: any) => l.title)).toEqual(['Liste à cocher', 'Après', 'Avant'].filter((t) => atA.lists.some((l: any) => l.title === t)));
     expect(atB.lists.find((l: any) => l.title === 'Avant').entries.map((e: any) => [e.text, e.done])).toEqual([['Relire', true], ['Écrire', false]]);
     expect(atB.total).toBe(atA.total);
-    expect((await call(b, 'checklist.counts', { projectId })).counts[itemId]).toEqual({ done: 1, total: atA.total, nextDue: null });
+    expect((await call(b, 'checklist.counts', { projectId })).counts[itemId]).toEqual({ done: 1, total: atA.total, nextDue: null, dues: [] });
   });
 
 });

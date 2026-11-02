@@ -166,6 +166,8 @@ export const ACTION_LABELS: Record<string, string> = {
   'checklist.listRenamed': 'Liste à cocher renommée',
   'checklist.listRemoved': 'Liste à cocher retirée',
   'checklist.listMoved': 'Liste à cocher déplacée',
+  'checklist.detailsSet': 'Responsable ou échéance de case changé',
+  'checklist.converted': 'Carte créée depuis une case',
   // Pièces jointes d'une carte (D2B) : le nom du fichier est dans le résumé, jamais un chemin du poste.
   'cardfile.added': 'Pièce jointe ajoutée',
   'cardfile.removed': 'Pièce jointe retirée',
