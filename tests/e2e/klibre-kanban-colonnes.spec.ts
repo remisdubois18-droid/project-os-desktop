@@ -174,9 +174,10 @@ test('projet à étapes : colonnes de départ, ajouter, renommer, déplacer, ret
   await tabUntilFocused(page, open);
   const a3Before = await api<{ state: string; rev: number }>(page, 'items.get', { id: a3.id });
   await page.keyboard.press('Alt+ArrowRight');
-  await expect.poll(() => cardsIn(page, 'À faire')).toEqual(['A-3']); // A-2 est archivée avec « Bloquée » (T4b, D-87)
+  // T6a (point 4) : A-3 était restée dans « À faire » (ancienne première) ; la colonne voisine est « Je m’en occupe » ; A-2 est archivée avec « Bloquée » (T4b, D-87).
+  await expect.poll(() => cardsIn(page, 'Je m’en occupe')).toEqual(['A-3']);
   await expect(open).toBeFocused();
-  await expect(live(page)).toHaveText('A-3 est maintenant en position 1 sur 1 dans « À faire ».');
+  await expect(live(page)).toHaveText('A-3 est maintenant en position 1 sur 1 dans « Je m’en occupe ».');
   expect(await api(page, 'items.get', { id: a3.id })).toMatchObject({ state: a3Before.state, rev: a3Before.rev });
   await expect(step(page, 'A-3')).toHaveText('Étape « À faire »');
   void a2;
