@@ -108,7 +108,7 @@ test('menu « Personne seule », « Plus » replié, accueil replié, menu gard�
   await entry(page, 'Méthodes').click();
   await entry(page, 'Aide').click();
   await expect(page.getByRole('tab', { name: 'Les fonctions principales' })).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByTestId('help-fonctions').getByRole('button', { name: 'Y aller' })).toHaveCount(6);
+  await expect(page.getByTestId('help-fonctions').getByRole('button', { name: 'Y aller' })).toHaveCount(8); // 8 sujets depuis AIDE-T6-T10 (D-120)
   await shot(page, 'a1-07-aide-fonctions', { hideNotifications: true });
   await page.getByTestId('help-fonctions').locator('[data-topic="modeles"]').getByRole('button', { name: 'Y aller' }).click();
   await expect(page.getByRole('heading', { name: 'Modèles de documents', exact: true })).toBeVisible();
