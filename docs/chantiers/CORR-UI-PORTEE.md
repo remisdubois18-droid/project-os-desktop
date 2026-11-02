@@ -38,9 +38,16 @@
 
 2026-11-02 — **Accord d'ORCH avant lancement** (D-114) : annonces P-6 écrites aux journaux de U et de SD ; T9a est intégrée (D-113) : pars de la tête de `claude/scr-integration`. Enchaîne les étapes 0 à 3 SANS demander de validation ; arrête-toi à la fin prouvée et poussée, ou si une décision manque réellement (par exemple si la portée `account` exige de changer une règle de droit : alors arrête-toi et écris la Demande).
 
+2026-11-02 — **Étape 0** : départ de `claude/scr-integration` = `e058906930487308e322a36f80e4ff7f52a7ee21`. Lecteurs des portées relevés (`grep tableScopes|scopedTables|rowVerdict`) : `sync/scopes.ts` (`rowVerdict`, `rowScopesOf`), `sync/reduced.ts` (compte `no-account`), `sync/concordance.ts`, `sync/realign.ts` (l. 297), `sync/service.ts` (l. 2343), `sync-server/authority.ts` (tirage l. 1415, mémoire `noAccount` l. 1753-1893), `projectfile/verify.ts` : tous traitent déjà `account`. Aucun lecteur à corriger : `scopes.ts` et `reduced.ts` non modifiés. `projectfile/select.ts` classe `account` comme espace (hors fichiers attribués, effet nul : `ui_preferences` y est déjà exclue par principe l. 31).
+2026-11-02 — **Étape 1** : `tests/integration/corr-ui-portee.test.ts` écrit ; rouge constaté (état réduit de Lou : 3 lignes servies — Camille, Lou, `local` — au lieu d'1 ; portée non déclarée).
+2026-11-02 — **Étape 2** : `tableScopes: { ui_preferences: { kind: 'account', column: 'account_key', noAccountValues: ['local'] } }` dans `ui/index.ts` ; caractérisation de `t9-marques-api.test.ts` remplacée par la garantie. Essais verts.
+2026-11-02 — **Étape 3** : `npm run typecheck` vert ; `lint:boundaries` conforme ; `lint:overlaps` code 0 (avertissements d'attribution partagée attendus : passages accordés par ORCH) ; vitest `sync*`, `t9*`, `corr-ui*`, `transition-scope`, `access-replay-scope`, `sync-portees-declarees` : 59 fichiers, 634 verts, 1 attendu en échec, 1 ignoré ; e2e `t9-marques-comptes-limites`, `sync`, `sync-capacites`, `team-setup` : 7 verts.
+
 ## Demandes au coordinateur
 
 ## Limites
+
+- Non exécutés : e2e `t9-favoris-recents`, `t9-recherche-projet`, `connectors-equipe-bandeau`, `sync-conflicts`, `sync-move-leave`, `sync-dossier-recuperation`. Le fichier de projet (`projectfile`) et le suivi de lecture d'un poste déjà joint n'ont pas d'essai dédié ici.
 
 - Aucune donnée existante n'est modifiée : seule la remise aux postes change. Un poste qui a déjà reçu des lignes d'autres comptes avant la correction les garde jusqu'à sa prochaine jonction : à écrire au journal si c'est le cas.
 

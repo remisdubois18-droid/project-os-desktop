@@ -83,7 +83,7 @@ async function served(s: Awaited<ReturnType<typeof setup>>, token: string, name:
   return new SqliteDb(join(copy, 'workspace.sqlite'));
 }
 
-const keys = (db: SqliteDb) => db.all<{ account_key: string }>('SELECT account_key FROM ui_preferences ORDER BY account_key').map((r) => r.account_key);
+const keys = (db: Pick<SqliteDb, 'all'> | { all<T>(sql: string, ...p: unknown[]): T[] }) => db.all<{ account_key: string }>('SELECT account_key FROM ui_preferences ORDER BY account_key').map((r) => r.account_key);
 
 describe('CORR-UI-PORTEE : `ui_preferences` à portée `account`', () => {
   it('la table déclare la portée `account` sur `account_key`, `local` ne désignant aucun compte', () => {
