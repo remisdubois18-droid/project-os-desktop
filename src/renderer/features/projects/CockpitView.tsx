@@ -21,6 +21,7 @@ import type { ProjectContext } from '../types';
 import { describeProjectEvent, PROPOSAL_SOURCE_LABELS } from './history-text';
 import { plural } from '../../components/text';
 import { callIfAllowed } from '../../components/permissions';
+import { BoardSpreadSection } from './BoardSpreadSection';
 
 function EntryLine({ e, ctx, dateLabel }: { e: CockpitEntry; ctx: ProjectContext; dateLabel?: string }) {
   return (
@@ -254,7 +255,8 @@ function DashboardPersonalization({
   );
 }
 
-export function CockpitView({ ctx }: { ctx: ProjectContext }) {
+/** Corps du tableau de bord : les encarts de la méthode, inchangés par T8. */
+function CockpitBody({ ctx }: { ctx: ProjectContext }) {
   const prefs = usePrefs();
   const today = toIsoDate(new Date());
   const cockpit = useMemo(() => computeCockpit(ctx.method.definition, ctx.items, today), [ctx.method.definition, ctx.items, today]);
@@ -535,5 +537,15 @@ export function CockpitView({ ctx }: { ctx: ProjectContext }) {
         {builtin.activite()}
       </div>
     </div>
+  );
+}
+
+/** Tableau de bord : le corps actuel, puis (T8) la section de répartition des cartes du tableau, qui n'est pas un encart de la méthode. */
+export function CockpitView({ ctx }: { ctx: ProjectContext }) {
+  return (
+    <>
+      <CockpitBody ctx={ctx} />
+      <BoardSpreadSection ctx={ctx} />
+    </>
   );
 }
