@@ -10,7 +10,7 @@
  * - Une lettre ne suffit pas : un mot d'une seule lettre est écarté ; sans aucun mot d'au moins deux lettres, la requête
  *   est refusée avec sa phrase (`SEARCH_TOO_SHORT`).
  *
- * Écarts écrits avec le filtre du tableau (`kanban-filter.ts` : `wordsOf` + `foldText` + `includes`) : pour les mots d'au
+ * Écarts écrits avec le filtre du tableau (TL3 : découpe en mots, `foldText`, `includes`) : pour les mots d'au
  * moins deux lettres, **quand le filtre dit oui, la recherche dit oui** ; la recherche est plus tolérante sur « œ/æ »,
  * les apostrophes typographiques et les espaces insécables, et plus stricte sur un mot d'une lettre.
  */
