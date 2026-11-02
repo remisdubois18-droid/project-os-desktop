@@ -36,6 +36,8 @@
 
 (Une ligne par étape.)
 
+2026-11-02 — **Accord d'ORCH avant lancement** (D-114) : annonces P-6 écrites aux journaux de U et de SD ; T9a est intégrée (D-113) : pars de la tête de `claude/scr-integration`. Enchaîne les étapes 0 à 3 SANS demander de validation ; arrête-toi à la fin prouvée et poussée, ou si une décision manque réellement (par exemple si la portée `account` exige de changer une règle de droit : alors arrête-toi et écris la Demande).
+
 ## Demandes au coordinateur
 
 ## Limites
