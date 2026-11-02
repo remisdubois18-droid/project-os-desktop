@@ -11,6 +11,8 @@ import messagesSource from '../../src/renderer/features/search/search-messages.t
 import droitsSource from '../integration/t10-recherche-droits.test.ts?raw';
 import archivesSource from '../integration/t10-recherche-archives.test.ts?raw';
 import effetSource from '../integration/t10-sans-effet.test.ts?raw';
+import guideSource from '../../docs/guide/01-installer-demarrer.md?raw';
+import casesSource from '../integration/t10-cases.test.ts?raw';
 
 const strings: [string, string][] = Object.entries(messages as Record<string, unknown>).flatMap(([k, v]): [string, string][] =>
   typeof v === 'string' ? [[k, v]] : typeof v === 'object' && v ? Object.entries(v as Record<string, string>).map(([kk, vv]): [string, string] => [`${k}.${kk}`, vv]) : [],
@@ -29,7 +31,7 @@ describe('t10 — phrases', () => {
     expect(messages.SEARCH_COPY_NOTE).toBe('Les projets que ce poste ne détient qu’en copie partielle ne sont pas cherchés.');
     expect(messages.SEARCH_DRAFT_REFUSAL).toBe('Terminez ou annulez ce que vous écrivez avant d’ouvrir un résultat.');
     expect(messages.SORT_LABEL).toEqual({ relevance: 'Les plus utiles d’abord', recent: 'Les plus récents', project: 'Par projet', title: 'Par titre' });
-    expect(messages.KIND_LABEL).toMatchObject({ project: 'Projets', card: 'Cartes', meeting: 'Réunions', comment: 'Commentaires' });
+    expect(messages.KIND_LABEL).toMatchObject({ project: 'Projets', card: 'Cartes', meeting: 'Réunions', comment: 'Commentaires', case: 'Cases à cocher' });
   });
   it('pluriel : 1 résultat, 12 résultats, jamais « (s) »', () => {
     expect(messages.resultCountText(1)).toBe('1 résultat');
@@ -54,6 +56,13 @@ describe('t10 — phrases', () => {
     for (const [f, text] of [['SearchDialog.tsx', dialogSource], ['SearchResults.tsx', resultsSource], ['use-search.ts', hookSource], ['search-messages.ts', messagesSource]] as const) {
       expect(text.replace(/\/\*[\s\S]*?\*\//g, ''), f).not.toMatch(/localStorage|sessionStorage|indexedDB/);
     }
+  });
+  it('le guide nomme les familles comme l’écran (« Cases à cocher » comprise) et ses promesses sur les cases ont leur essai', () => {
+    const section = guideSource.slice(guideSource.indexOf('## Chercher partout'));
+    for (const label of Object.values(messages.KIND_LABEL)) expect(section, label).toContain(`**${label}**`);
+    expect(messages.KIND_ORDER).toHaveLength(Object.keys(messages.KIND_LABEL).length);
+    expect(casesSource).toContain('ne fait jamais trouver une case seul');
+    expect(casesSource).toContain('checklist.list');
   });
   it('les promesses de l’écran sont prouvées ailleurs : essais d’octets, de droits et de corbeille', () => {
     for (const text of [effetSource, droitsSource, archivesSource]) expect(text.length).toBeGreaterThan(1000);
