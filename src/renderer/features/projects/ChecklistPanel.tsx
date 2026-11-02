@@ -272,11 +272,11 @@ export function ChecklistPanel({ itemId, projectId, deleted }: { itemId: string;
   // L5 : une fois la relecture arrivée, le focus va au contrôle demandé (ou à son remplaçant) s'il est visible.
   useEffect(() => {
     const target = pendingFocus.current;
-    if (!target || busy) return;
+    if (!target || busy || list.loading) return;
     pendingFocus.current = null;
     const el = document.querySelector<HTMLElement>(target.selector) ?? (target.fallback ? document.querySelector<HTMLElement>(target.fallback) : null);
     el?.focus();
-  }, [list.data, busy]);
+  }, [list.data, list.loading, busy]);
 
   const run: Run = async (fn, focusAfter) => {
     setBusy(true);

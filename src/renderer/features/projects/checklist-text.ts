@@ -43,7 +43,7 @@ export function listRemoveAsk(title: string, cases: number): string {
     ? `Retirer la liste « ${title} » ? Elle est vide.`
     : `Retirer la liste « ${title} » ? ${plural(cases, 'case sera retirée', 'cases seront retirées')} avec elle ; leur texte reste lisible dans le Journal.`;
 }
-export const listRemoveConfirm = (title: string): string => `Retirer la liste « ${title} »`;
+export const listRemoveConfirm = (title: string): string => `Confirmer le retrait de la liste « ${title} »`;
 
 export const caseRenameButton = (text: string): string => `Renommer la case « ${text} »`;
 export const caseMoveUp = (text: string): string => `Monter la case « ${text} »`;
