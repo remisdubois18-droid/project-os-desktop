@@ -155,6 +155,18 @@ export const ACTION_LABELS: Record<string, string> = {
   'comment.added': 'Commentaire ajouté',
   'comment.edited': 'Commentaire modifié',
   'comment.removed': 'Commentaire supprimé',
+  // Boutons du Kanban (T11a) : le nom du bouton et les nombres sont dans le détail de l'événement, le résumé n'en porte aucun.
+  'automation.button_added': 'Bouton ajouté',
+  'automation.button_saved': 'Bouton modifié',
+  'automation.button_archived': 'Bouton mis de côté',
+  'automation.button_restored': 'Bouton remis en service',
+  'automation.button_paused': 'Bouton mis en pause',
+  'automation.button_resumed': 'Bouton remis en marche',
+  'automation.project_paused': 'Automatisations mises en pause',
+  'automation.project_resumed': 'Automatisations reprises',
+  'automation.run_started': 'Bouton utilisé',
+  'automation.run_finished': 'Bilan du bouton',
+  'automation.run_undone': 'Exécution annulée',
   // Listes à cocher d'une carte (T7a, T7b) : le texte de la case et le titre de la liste sont dans le détail de l'événement, le résumé n'en porte aucun.
   'checklist.added': 'Case ajoutée',
   'checklist.checked': 'Case cochée',

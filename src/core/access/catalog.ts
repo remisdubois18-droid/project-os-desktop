@@ -815,6 +815,20 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'cardfile.remove': w('Retirer une pièce jointe d’une carte', 'items', entity()),
   'cardfile.counts': r('Compter les pièces jointes des cartes d’un projet', 'items', project()),
 
+  /* ---------------------------------------------------------------- Boutons du Kanban (module `automations`, T11a) */
+  // Lire vise le projet entier (comme `board.getDone`) : un compte à lecture limitée ne voit ni les boutons ni les exécutions (voulu : un bilan
+  // cite des cartes). Créer, modifier, mettre de côté, mettre en pause un bouton : le droit de régler les colonnes (groupe « Projets », comme
+  // `board.createColumn`). Appuyer (réclamer, clore, annuler une exécution) : droit de modifier une carte (groupe « Objets », cible projet,
+  // comme `board.archiveCards`) ; chaque geste du bouton garde son propre droit, lu par l'écran avant d'appuyer.
+  'automation.list': r('Lire les boutons et les exécutions d’un tableau', 'items', project()),
+  'automation.saveButton': w('Créer ou modifier un bouton du tableau', 'projects', project()),
+  'automation.archiveButton': w('Mettre un bouton de côté', 'projects', project()),
+  'automation.restoreButton': w('Remettre un bouton en service', 'projects', project()),
+  'automation.setPaused': w('Mettre les automatisations du projet ou un bouton en pause', 'projects', project()),
+  'automation.beginRun': w('Commencer l’exécution d’un bouton', 'items', project()),
+  'automation.finishRun': w('Terminer l’exécution d’un bouton', 'items', project()),
+  'automation.markUndone': w('Noter l’annulation d’une exécution de bouton', 'items', project()),
+
   /* ---------------------------------------------------------------- Fichier du projet (module `projectfile`, F1A) */
   // Groupe « Sauvegardes » : aucun préréglage ne reçoit ces capacités. Le fichier est en clair et contient tout le projet :
   // il se fabrique sur le droit de tout lire (`admin`), comme l'export de toutes les données.
