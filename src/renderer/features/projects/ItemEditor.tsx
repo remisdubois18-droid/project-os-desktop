@@ -21,7 +21,7 @@ import { ATTENDANCE_LABELS } from '../../components/attendance';
 import { callIfAllowed, permissionFor, type Permission } from '../../components/permissions';
 import { plural } from '../../components/text';
 import { FIELDS_HELP_TITLE, FieldsHelpModal, fieldsHelpApplies } from './fields-help';
-import { CHECKLIST_MAX_ENTRIES, CHECKLIST_TEXT_MAX, type Checklist } from '../../../core/contracts/api/checklists';
+import { ChecklistPanel } from './ChecklistPanel';
 import { CardComments } from './CardComments';
 import { CardFiles } from './CardFiles';
 import { ItemDoneSection } from './views/KanbanDoneBox';
@@ -484,7 +484,7 @@ export function ItemEditor({
               </section>
             )}
             {type.traits.includes('meeting') && <HeldParticipants meetingId={item.id} projectId={projectId} />}
-            {type.traits.includes('action') && <ChecklistBlock itemId={item.id} projectId={projectId} deleted={!!item.deletedAt} />}
+            {type.traits.includes('action') && <ChecklistPanel key={item.id} itemId={item.id} projectId={projectId} deleted={!!item.deletedAt} />}
             <CardReuse item={item} def={method.definition} projectId={projectId} items={items} dirty={dirty} onOpenItem={onOpenItem} />
             <CardComments itemId={item.id} projectId={projectId} deleted={!!item.deletedAt} />
             {!type.traits.includes('meeting') && !type.traits.includes('document') && <CardFiles itemId={item.id} projectId={projectId} deleted={!!item.deletedAt} />}
@@ -599,150 +599,3 @@ function HeldParticipants({ meetingId, projectId }: { meetingId: string; project
   );
 }
 
-/* ------------------------------------------------------------------ Liste à cocher libre d'une action (P3b, UC-31, RC-15) */
-/*
- * Bloc « Liste à cocher » (cases libres, compteur « 2/5 ») : lecture et écritures par `checklist.*`, aucune règle de
- * clôture n'en dépend. Placé ici parce qu'un module d'interface ne peut pas importer un autre module d'interface
- * (`scripts/check-boundaries.mjs`) et que la fiche est le seul point d'accroche.
- */
-/** Texte du compteur : « 2/5 », ou « Aucune case » pour une liste vide. */
-export function checklistCounter(c: { done: number; total: number }): string {
-  return c.total === 0 ? 'Aucune case' : `${c.done}/${c.total}`;
-}
-
-function Entry({
-  entry,
-  index,
-  last,
-  editable,
-  busy,
-  run,
-}: {
-  entry: Checklist['entries'][number];
-  index: number;
-  last: boolean;
-  editable: boolean;
-  busy: boolean;
-  run: (fn: () => Promise<unknown>) => Promise<boolean>;
-}) {
-  const [editing, setEditing] = useState(false);
-  const [value, setValue] = useState(entry.text);
-  const save = async (e: FormEvent) => {
-    e.preventDefault();
-    if (await run(() => call('checklist.rename', { id: entry.id, text: value }))) setEditing(false);
-  };
-  return (
-    <li data-checklist-entry={entry.text} className="checklist-entry">
-      <input
-        type="checkbox"
-        checked={entry.done}
-        disabled={!editable || busy}
-        onChange={(e) => void run(() => call('checklist.toggle', { id: entry.id, done: e.target.checked }))}
-        aria-label={`Case « ${entry.text} »`}
-      />
-      {editing ? (
-        <form className="input-row" onSubmit={save}>
-          <label className="sr-only" htmlFor={`checklist-rename-${entry.id}`}>
-            Texte de la case
-          </label>
-          <input id={`checklist-rename-${entry.id}`} value={value} onChange={(e) => setValue(e.target.value)} maxLength={CHECKLIST_TEXT_MAX} />
-          <Button size="sm" variant="primary" type="submit" disabled={busy || !value.trim()}>
-            Enregistrer
-          </Button>
-          <Button size="sm" variant="ghost" onClick={() => { setValue(entry.text); setEditing(false); }}>
-            Annuler
-          </Button>
-        </form>
-      ) : (
-        <>
-          <span style={entry.done ? { textDecoration: 'line-through' } : undefined}>{entry.text}</span>
-          {entry.done && entry.doneBy && <span className="small muted"> — {entry.doneBy}</span>}
-          {editable && (
-            <span className="checklist-tools">
-              <Button size="sm" variant="ghost" disabled={busy} onClick={() => setEditing(true)} aria-label={`Renommer la case « ${entry.text} »`}>
-                Renommer
-              </Button>
-              <Button size="sm" disabled={busy || index === 0} onClick={() => void run(() => call('checklist.move', { id: entry.id, direction: 'up' }))} aria-label={`Monter la case « ${entry.text} »`}>
-                ↑
-              </Button>
-              <Button size="sm" disabled={busy || last} onClick={() => void run(() => call('checklist.move', { id: entry.id, direction: 'down' }))} aria-label={`Descendre la case « ${entry.text} »`}>
-                ↓
-              </Button>
-              <Button size="sm" variant="danger" disabled={busy} onClick={() => void run(() => call('checklist.remove', { id: entry.id }))} aria-label={`Retirer la case « ${entry.text} »`}>
-                Retirer
-              </Button>
-            </span>
-          )}
-        </>
-      )}
-    </li>
-  );
-}
-
-function ChecklistBlock({ itemId, projectId, deleted }: { itemId: string; projectId: string; deleted: boolean }) {
-  const list = useQuery(
-    () => call('checklist.list', { itemId }),
-    [itemId],
-    (n) => n.some((x) => x.entityId === itemId || x.projectId === projectId),
-  );
-  // Droit d'écriture : un compte qui ne peut certainement pas écrire ne voit pas les commandes (le refus reste dit par le serveur sinon).
-  const right = useQuery(() => permissionFor('checklist.add', projectId), [projectId]);
-  const [text, setText] = useState('');
-  const [error, setError] = useState<ApiError | null>(null);
-  const [busy, setBusy] = useState(false);
-  const editable = !deleted && right.data !== 'no';
-
-  const run = async (fn: () => Promise<unknown>): Promise<boolean> => {
-    setBusy(true);
-    setError(null);
-    try {
-      await fn();
-      list.reload();
-      return true;
-    } catch (e) {
-      setError(toApiError(e));
-      return false;
-    } finally {
-      setBusy(false);
-    }
-  };
-  const add = async (e: FormEvent) => {
-    e.preventDefault();
-    if (await run(() => call('checklist.add', { itemId, text }))) setText('');
-  };
-
-  const data = list.data;
-  return (
-    <section data-testid="checklist-block" aria-labelledby={`checklist-h-${itemId}`}>
-      <h3 id={`checklist-h-${itemId}`}>
-        Liste à cocher{' '}
-        {data && (
-          <span className="small muted" data-testid="checklist-counter">
-            {checklistCounter(data)}
-          </span>
-        )}
-      </h3>
-      <ErrorBanner error={list.error ?? error} />
-      {data && data.entries.length === 0 && <p className="small muted">Aucune case. Une liste libre aide à suivre les étapes de l’action ; elle ne bloque aucun changement d’état.</p>}
-      {data && data.entries.length > 0 && (
-        <ul className="plain-list">
-          {data.entries.map((entry, i) => (
-            <Entry key={entry.id} entry={entry} index={i} last={i === data.entries.length - 1} editable={editable} busy={busy} run={run} />
-          ))}
-        </ul>
-      )}
-      {deleted && <p className="small muted">Action supprimée : sa liste est en lecture seule.</p>}
-      {editable && (!data || data.total < CHECKLIST_MAX_ENTRIES) && (
-        <form className="input-row" onSubmit={add}>
-          <label className="sr-only" htmlFor={`checklist-new-${itemId}`}>
-            Nouvelle case
-          </label>
-          <input id={`checklist-new-${itemId}`} value={text} onChange={(e) => setText(e.target.value)} maxLength={CHECKLIST_TEXT_MAX} placeholder="Nouvelle case…" />
-          <Button size="sm" type="submit" disabled={busy || !text.trim()}>
-            Ajouter
-          </Button>
-        </form>
-      )}
-    </section>
-  );
-}
