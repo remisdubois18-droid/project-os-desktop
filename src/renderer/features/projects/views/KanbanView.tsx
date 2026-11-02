@@ -830,7 +830,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     setSortBusy(true);
     setSortError(null);
     try {
-      const cards = await readColumn(ctx.project.id, view.key, col.key, def, view.typeKeys);
+      const cards = await readColumn(ctx.project.id, view.key, col.key, def, view.typeKeys, archive);
       const plan = planSort(cards, kind);
       if (!plan.ok) throw new Error(plan.message);
       if (plan.same) {
@@ -909,7 +909,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     if (!u) return;
     setSortBusy(true);
     try {
-      const now = await readColumn(ctx.project.id, view.key, u.columnId, def, view.typeKeys);
+      const now = await readColumn(ctx.project.id, view.key, u.columnId, def, view.typeKeys, archive);
       const plan = planRestore(u.before, now);
       if (!plan.ok) throw new Error(plan.message);
       await call('board.sortColumn', { projectId: ctx.project.id, viewKey: view.key, columnId: u.columnId, criterion: 'restore', cards: plan.cards });

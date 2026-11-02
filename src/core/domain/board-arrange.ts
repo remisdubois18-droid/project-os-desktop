@@ -9,7 +9,6 @@
  *   l'ancienne première est gardée comme colonne des cartes nouvelles ; rien ne bouge sans que la personne le sache.
  */
 import { BOARD_MAX_COLUMNS, compareFreeColumns, cutColumnName, rankForColumnMove, validateColumnLabel, validateNewColumns, type ColumnMove, type FreeColumn } from './board';
-import { COPY_MAX_CARDS } from './board-selection';
 import { ranksToAppend } from './board-archive';
 import { compareRank } from './rank';
 
@@ -274,8 +273,8 @@ export const copyColumnProblem = (existing: number): string | null => validateNe
 
 /** « La colonne avec ses cartes » : possible jusqu'à la borne du moteur de copie d'une carte (T5), et s'il y a une carte à copier. */
 export const COPY_WITH_CARDS_EMPTY = 'Cette colonne n’a aucune carte à copier.';
-export const copyWithCardsProblem = (count: number): { reason: string } | null =>
-  count === 0 ? { reason: COPY_WITH_CARDS_EMPTY } : count > COPY_MAX_CARDS ? { reason: `Cette colonne a plus de ${COPY_MAX_CARDS} cartes : la copie de cartes en compte ${COPY_MAX_CARDS} au plus.` } : null;
+export const copyWithCardsProblem = (count: number, max: number): { reason: string } | null =>
+  count === 0 ? { reason: COPY_WITH_CARDS_EMPTY } : count > max ? { reason: `Cette colonne a plus de ${max} cartes : la copie de cartes en compte ${max} au plus.` } : null;
 
 /**
  * Où ranger les copies des cartes dans la colonne neuve : `column` est la colonne copiée, **cartes affichées** (archivées exclues, filtre

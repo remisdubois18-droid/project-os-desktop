@@ -7,6 +7,7 @@
 import { useState } from 'react';
 import { validateColumnLabel } from '../../../../core/domain/board';
 import { copyColumnName, copyWithCardsProblem } from '../../../../core/domain/board-arrange';
+import { COPY_MAX_CARDS } from '../../../../core/domain/board-selection';
 import { Button, FormField, Modal } from '../../../components/ui';
 import {
   COPY_ARCHIVED_STAY,
@@ -42,7 +43,7 @@ export function KanbanCopyColumnDialog({ label, cardCount, canCopyCards, filteri
   const [name, setName] = useState(() => copyColumnName(label));
   const [withCards, setWithCards] = useState(false);
   const [problem, setProblem] = useState('');
-  const why = !canCopyCards ? COPY_NO_CREATE : (copyWithCardsProblem(cardCount)?.reason ?? null);
+  const why = !canCopyCards ? COPY_NO_CREATE : (copyWithCardsProblem(cardCount, COPY_MAX_CARDS)?.reason ?? null);
   const submit = () => {
     const check = validateColumnLabel(name);
     if (!check.ok) {

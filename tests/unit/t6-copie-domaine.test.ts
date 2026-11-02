@@ -54,10 +54,10 @@ describe('T6c — rang et plafond', () => {
 describe('T6c — « La colonne avec ses cartes »', () => {
   it('possible de 1 carte à la borne de T5 ; au-delà, inactive avec sa raison ; aucune carte, inactive avec sa raison', () => {
     expect(COPY_MAX_CARDS).toBe(25);
-    expect(copyWithCardsProblem(1)).toBeNull();
-    expect(copyWithCardsProblem(COPY_MAX_CARDS)).toBeNull();
-    expect(copyWithCardsProblem(COPY_MAX_CARDS + 1)).toEqual({ reason: 'Cette colonne a plus de 25 cartes : la copie de cartes en compte 25 au plus.' });
-    expect(copyWithCardsProblem(0)).toEqual({ reason: COPY_WITH_CARDS_EMPTY });
+    expect(copyWithCardsProblem(1, COPY_MAX_CARDS)).toBeNull();
+    expect(copyWithCardsProblem(COPY_MAX_CARDS, COPY_MAX_CARDS)).toBeNull();
+    expect(copyWithCardsProblem(COPY_MAX_CARDS + 1, COPY_MAX_CARDS)).toEqual({ reason: 'Cette colonne a plus de 25 cartes : la copie de cartes en compte 25 au plus.' });
+    expect(copyWithCardsProblem(0, COPY_MAX_CARDS)).toEqual({ reason: COPY_WITH_CARDS_EMPTY });
   });
   it('rangs des copies : ceux des originaux quand ils sont distincts, sinon des rangs ajoutés ; toujours dans l’ordre', () => {
     const reuse = copyCardRanks([{ id: 'a', rank: 'B1' }, { id: 'b', rank: 'B2' }, { id: 'c', rank: 'B3' }]);
