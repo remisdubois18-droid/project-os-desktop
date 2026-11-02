@@ -5,6 +5,8 @@
  */
 import { z } from 'zod';
 import { METHOD_KEY_PATTERN } from '../contracts/method';
+import { UUID_PATTERN } from '../domain/ids';
+import { FAVORITES_MAX, RECENT_MAX } from '../domain/project-marks';
 
 /** Libellé saisi par la personne (nom de groupe, de modèle). */
 export const uiLabel = z.string().trim().min(1).max(80);
@@ -14,7 +16,7 @@ const keys = z.array(key).max(200);
 const METHOD_KEY_SOURCE = METHOD_KEY_PATTERN.source.replace(/^\^/, '').replace(/\$$/, '');
 /** Portée d'une préférence : `menu`, `home` ou `dashboard:<clé de méthode>` (ADR-U1 §10, MC71-UC-13). */
 export const DASHBOARD_SCOPE_PATTERN = new RegExp(`^dashboard:(${METHOD_KEY_SOURCE})$`);
-export const uiScopeSchema = z.union([z.literal('menu'), z.literal('home'), z.string().max(90).regex(DASHBOARD_SCOPE_PATTERN, 'Portée de préférence invalide.')]);
+export const uiScopeSchema = z.union([z.literal('menu'), z.literal('home'), z.literal('projects'), z.string().max(90).regex(DASHBOARD_SCOPE_PATTERN, 'Portée de préférence invalide.')]);
 export type UiScope = z.infer<typeof uiScopeSchema>;
 
 /** Modèles fournis (dans le code) ; un modèle d'équipe s'écrit `team:<id>`. */
@@ -61,7 +63,25 @@ export const DashboardOverlaySchema = z.strictObject({
 });
 export type DashboardOverlay = z.infer<typeof DashboardOverlaySchema>;
 
-export const UiDocumentSchema = z.discriminatedUnion('format', [MenuLayoutSchema, HomeLayoutSchema, DashboardOverlaySchema]);
+const projectIdList = (max: number) =>
+  z
+    .array(z.string().regex(UUID_PATTERN, 'Identifiant de projet invalide.'))
+    .max(max)
+    .refine((l) => new Set(l).size === l.length, 'Un projet ne figure qu’une fois.');
+
+/**
+ * Favoris et récents de la page « Projets » (T9a ; portée `projects`) : des identifiants de projet seulement, jamais un
+ * nom ni un nombre. Document strict ; il ne voyage pas avec le fichier d'un projet (`ui_preferences` en est exclue).
+ */
+export const ProjectsMarksSchema = z.strictObject({
+  format: z.literal('project-os/ui-projects'),
+  version: z.literal(1),
+  favorites: projectIdList(FAVORITES_MAX),
+  recent: projectIdList(RECENT_MAX),
+});
+export type ProjectsMarks = z.infer<typeof ProjectsMarksSchema>;
+
+export const UiDocumentSchema = z.discriminatedUnion('format', [MenuLayoutSchema, HomeLayoutSchema, DashboardOverlaySchema, ProjectsMarksSchema]);
 export type UiDocument = z.infer<typeof UiDocumentSchema>;
 
 /** Taille maximale d'un document enregistré (64 Kio). */
@@ -71,6 +91,7 @@ export const MAX_DOCUMENT_BYTES = 64 * 1024;
 export function documentFitsScope(scope: string, doc: UiDocument): boolean {
   if (scope === 'menu') return doc.format === 'project-os/ui-menu';
   if (scope === 'home') return doc.format === 'project-os/ui-home';
+  if (scope === 'projects') return doc.format === 'project-os/ui-projects';
   const m = DASHBOARD_SCOPE_PATTERN.exec(scope);
   return !!m && doc.format === 'project-os/ui-dashboard' && doc.methodKey === m[1];
 }
