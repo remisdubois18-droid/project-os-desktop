@@ -16,7 +16,7 @@
  */
 import { z } from 'zod';
 import type { Timestamp } from '../entities';
-import { CHECKLIST_LIST_TITLE_MAX, CHECKLIST_MAX_LISTS, normalizeListTitle } from '../../domain/checklist-lists';
+import { CHECKLIST_LIST_TITLE_MAX, CHECKLIST_MAX_LISTS } from '../../domain/checklist-lists';
 import { idSchema, type ModuleApi } from './common';
 
 export { CHECKLIST_LIST_TITLE_MAX, CHECKLIST_MAX_LISTS };
@@ -75,13 +75,8 @@ export interface ChecklistCounts {
 
 const text = z.string().trim().min(1, 'Le texte de la case est obligatoire.').max(CHECKLIST_TEXT_MAX);
 
-const listTitle = z
-  .string()
-  .max(CHECKLIST_LIST_TITLE_MAX + 50)
-  .superRefine((raw, ctx) => {
-    const r = normalizeListTitle(raw);
-    if (!r.ok) ctx.addIssue({ code: 'custom', message: r.message });
-  });
+/** Le titre est jugé par le service (`normalizeListTitle`) pour que le refus dise la phrase en français ; ici une borne contre une entrée démesurée. */
+const listTitle = z.string().max(CHECKLIST_LIST_TITLE_MAX * 20);
 
 export const checklistParams = {
   'checklist.list': z.strictObject({ itemId: idSchema }),
