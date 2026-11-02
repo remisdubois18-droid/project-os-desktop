@@ -3,7 +3,7 @@
  * celles de l'écran (`items.list`, `label.get`, `board.get`, `board.getArchive`) plus les règles pures de T8 appliquées aux
  * résultats ; le relevé complet (étape, cockpit, rappels, portefeuille, Journal) est pris avant et après, identique à l'octet près,
  * hors « dernière activité ». Un compte à lecture partielle ne reçoit aucun nom qu'il ne lit pas. Fichier `.ts`, aucun import d'un
- * `.tsx`. Complété à chaque lot (T8a : Calendrier et Liste).
+ * `.tsx`. Complété à chaque lot (T8a Calendrier et Liste, T8b Planning).
  */
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -11,6 +11,9 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { AccessPermission } from '../../src/core/contracts/api/access';
 import { computeCockpit } from '../../src/core/domain/cockpit';
 import { dayLongName, shiftMonths, shiftWeeks, weekOf, weekTitle } from '../../src/core/domain/calendar-weeks';
+import { distinctCount, groupCards } from '../../src/core/domain/card-groups';
+import { graduations, monthSegments, planScale, scaleAvailable } from '../../src/core/domain/timeline-scale';
+import { labelsOfItem, sortLabels } from '../../src/core/domain/labels';
 import { computeReminders } from '../../src/core/reminders/compute';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -54,7 +57,7 @@ async function world() {
   return { app, p, a: a!, b: b! };
 }
 
-describe('lire pour afficher ne change rien (T8a : Calendrier et Liste)', () => {
+describe('lire pour afficher ne change rien (T8a Calendrier et Liste, T8b Planning)', () => {
   it('toutes les lectures de l’écran et les règles de semaine : relevé identique, Journal inchangé', async () => {
     const { app, p } = await world();
     const before = await survey(app, p.id);
@@ -70,6 +73,36 @@ describe('lire pour afficher ne change rien (T8a : Calendrier et Liste)', () => 
       }
       expect(await survey(app, p.id)).toBe(before);
     }
+  });
+
+  it('les règles d’échelle et de regroupement appliquées aux lectures : relevé identique, un seul décompte des éléments, Journal inchangé (T8b)', async () => {
+    const { app, p, a, b } = await world();
+    const before = await survey(app, p.id);
+    const items = await app.call('items.list', { projectId: p.id });
+    const state = await app.call('label.get', { projectId: p.id });
+    const second = await app.call('label.create', { projectId: p.id, name: 'Autre', color: 'vert' });
+    const otherId = second.labels.find((l) => l.name === 'Autre')!.id;
+    await app.call('label.attach', { itemId: a.id, labelId: otherId });
+    const afterWrites = await survey(app, p.id);
+    const fresh = await app.call('label.get', { projectId: p.id });
+    for (let k = 0; k < 3; k++) {
+      const labels = sortLabels(fresh.labels);
+      const groups = groupCards({ cards: items, by: 'label', labels, labelsOf: (id) => labelsOfItem(fresh.labels, fresh.assignments, id) });
+      expect(groups.map((g) => g.label)).toEqual(['Autre', 'Étiquette privée', '']);
+      expect(groups.reduce((n, g) => n + g.ids.length, 0)).toBe(3);
+      expect(distinctCount(groups)).toBe(2);
+      const days = 400;
+      for (const scale of ['auto', 'day', 'week', 'month'] as const) {
+        const plan = planScale(scale, days);
+        monthSegments(20_000, plan.drawnDays, plan.dayWidth);
+        graduations(20_000, plan);
+        scaleAvailable(scale, days);
+      }
+      expect(await survey(app, p.id)).toBe(afterWrites);
+    }
+    expect(state.labels).toHaveLength(1);
+    expect(b.id).not.toBe(a.id);
+    void before;
   });
 
   it('un compte qui ne lit pas les étiquettes ne reçoit aucun nom d’étiquette, et son usage n’écrit rien au Journal', async () => {
