@@ -28,7 +28,7 @@ async function setup() {
   const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
   const project = await app.call('projects.create', { name: 'Projet fictif', methodKey: 'builtin.simple' });
   const limited = await app.call('access.createAccount', { name: 'Compte sans rôle fictif' });
-  return { app, owner, limited, projectId: (project as { id?: string; project?: { id: string } }).id ?? (project as { project: { id: string } }).project.id };
+  return { app, owner, limited, projectId: project.id };
 }
 
 type Setup = Awaited<ReturnType<typeof setup>>;
