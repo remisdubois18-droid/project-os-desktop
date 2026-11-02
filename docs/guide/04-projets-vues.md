@@ -191,8 +191,8 @@ barre du tableau et celle de la vue.
   sur le nom : Entrée enregistre, Échap annule, quitter le champ enregistre si le nom est valide), **Ajouter une carte en haut**
   (même formulaire que l’ajout en bas : titre, type, fiche complète si un champ est obligatoire, confirmation si la colonne est
   à sa limite ; la carte est d’abord créée, puis mise en tête de la colonne — si la seconde étape échoue, elle reste en bas et
-  l’écran le dit), **Ajouter une colonne à gauche…** et **à droite…**, **Déplacer à gauche** et **Déplacer à droite**, **Replier la colonne**
-  (voir « Replier, insérer, déplacer et glisser une colonne »), **Limite de cartes…**, **Choisir toutes les cartes de cette colonne** (seulement quand le mode « Choisir des cartes » est ouvert),
+  l’écran le dit), **Trier…** (voir « Trier et copier une colonne »), **Ajouter une colonne à gauche…** et **à droite…**, **Déplacer à gauche** et **Déplacer à droite**, **Replier la colonne**
+  (voir « Replier, insérer, déplacer et glisser une colonne »), **Copier la colonne…** (voir « Trier et copier une colonne »), **Limite de cartes…**, **Choisir toutes les cartes de cette colonne** (seulement quand le mode « Choisir des cartes » est ouvert),
   **Ajouter une carte depuis un modèle…** (voir « Coller des lignes, modèles de carte » ; seulement s'il existe un modèle de carte utilisable dans ce tableau),
   **Déplacer toutes les cartes…**, **Archiver toutes les cartes de cette colonne**, **Faire de
   cette colonne celle des cartes nouvelles** et **Archiver la colonne** (voir « Archiver une colonne, tout archiver, tout déplacer, la
@@ -214,8 +214,8 @@ mêmes règles : le bilan de clôture est obligatoire, toutes les phases doivent
 jamais rien, et aucun menu ne change l’étape, l’avancement, le tableau de bord ni les rappels. Un projet archivé n’offre ni l’une
 ni l’autre, et l’écran le dit.
 
-**Limites.** Pas de tri ni de copie **de colonne** (le repli, l’insertion, le déplacement et le glisser des colonnes existent : voir la section suivante),
-et aucune entrée « bientôt » : ces fonctions viendront plus tard. La **copie d’une carte** se fait depuis sa fiche ou depuis « Choisir des cartes » (voir « Copier une carte, choisir plusieurs cartes »). Le menu et la fenêtre ouverts ne sont prouvés que sous Linux, au clavier par essais automatiques ; aucun
+**Limites.** Il n’y a aucune entrée « bientôt » : une entrée absente n’existe pas, ou votre compte ne peut pas la faire. Le repli, l’insertion, le déplacement et le glisser des colonnes
+sont décrits dans la section suivante, le tri et la copie d’une colonne dans « Trier et copier une colonne ». La **copie d’une carte** se fait depuis sa fiche ou depuis « Choisir des cartes » (voir « Copier une carte, choisir plusieurs cartes »). Le menu et la fenêtre ouverts ne sont prouvés que sous Linux, au clavier par essais automatiques ; aucun
 lecteur d’écran ni Windows n’a été essayé.
 
 ### Replier, insérer, déplacer et glisser une colonne
@@ -256,6 +256,38 @@ pas de colonne, et le dit en une phrase (« « À faire » reste la colonne des 
 Ce réglage s’écrit **avant** le déplacement, en plusieurs écritures (deux appels au réglage, puis le déplacement) : si le déplacement échoue, la colonne gardée reste celle des cartes nouvelles
 (un choix explicite, dit à l’écran) et aucune carte n’a bougé. En équipe, **tous les postes doivent être à jour d’abord** : un poste qui ne rejoue que le déplacement, sans le réglage,
 verrait les cartes sans colonne changer de colonne tant que les deux écritures ne sont pas arrivées ensemble.
+
+### Trier et copier une colonne
+
+Deux gestes du menu de la colonne. Comme le reste du tableau, ils ne changent **ni l’étape d’une carte, ni l’avancement, ni le tableau de bord, ni les rappels, ni la clôture, ni un seul nombre du projet** :
+le tableau reste facultatif et ne fait jamais avancer le projet.
+
+**Trier…** ouvre une fenêtre à quatre choix : **Par titre**, **Par échéance** (la plus proche d’abord ; les cartes sans échéance restent à la fin), **Par date de création, la plus récente d’abord**
+et **Par date de création, la plus ancienne d’abord**. À égalité, la carte dont le numéro de référence est le plus petit passe d’abord. L’échéance est la date « échéance » de la carte, sinon sa date ; le choix
+est inactif, avec sa raison, quand aucune carte de la colonne n’en a. Les accents et les majuscules sont ignorés, et « Tâche 2 » vient avant « Tâche 10 ».
+
+- **Trier range vraiment les cartes** : la colonne se met dans l’ordre choisi et y reste, sur tous les postes ; ce n’est pas un affichage. Vous pouvez ensuite **glisser une carte à la main** : elle reste où vous la mettez.
+- **« Annuler »** est proposé juste après, dans un message (« Colonne « À faire » triée par titre. Annuler ») qui reste affiché jusqu’à ce que vous le fermiez ou changiez de projet, et qui s’atteint au clavier.
+  Annuler rétablit **l’ordre relatif d’avant** pour les cartes qui sont encore dans la colonne ; les autres (archivées, supprimées ou déplacées depuis) **ne sont pas remises**, et la phrase le dit.
+  Une carte qui n’avait pas de rang d’ordre en reçoit un à l’annulation : l’absence de rang ne se rétablit pas.
+- **Le filtre est ignoré** : toutes les cartes de la colonne sont triées, même celles qu’il masque (la fenêtre le dit quand un filtre est actif). **Les cartes archivées ne sont pas déplacées.**
+- Si la colonne est **déjà dans cet ordre**, rien n’est écrit et l’écran le dit.
+- Tout ou rien : si une seule carte de la colonne n’est pas modifiable par votre compte, **aucune** n’est triée. Un compte qui ne lit pas le tableau n’a pas l’entrée, et le Journal du tableau ne cite jamais un titre ni un
+  nombre de cartes (« Colonne « À faire » triée par titre »).
+- Une colonne d’une seule carte n’a pas d’entrée « Trier… » ; on ne trie pas plus de 500 cartes à la fois. Une **colonne repliée** n’a pas de menu : dépliez-la d’abord.
+- En équipe, **deux postes qui trient la même colonne en même temps** peuvent finir avec deux ordres différents (comme deux déplacements simultanés de la même carte) : le dernier tri synchronisé gagne, relancez le tri si besoin.
+
+**Copier la colonne…** demande le **nom** de la copie (« Copie de … » est proposé, 60 signes au plus) et offre deux choix :
+
+- **Seulement la colonne** (proposé d’abord) : une colonne neuve se place **juste à droite** de l’originale, avec sa **limite de cartes**, sans aucune carte. Elle n’est ni archivée ni la colonne des cartes nouvelles.
+- **La colonne avec ses cartes** : après la colonne, les cartes sont copiées **une par une**, dans l’ordre de la colonne, **exactement comme « Copier la carte »** (voir « Copier une carte, choisir plusieurs cartes » : titre, champs saisis,
+  étiquettes et cases décochées ; pas de commentaires, de pièces jointes ni de marque « Terminé »). Les mêmes bornes s’appliquent : **25 cartes au plus** (au-delà, le choix est inactif et la raison est dite). **Ce n’est pas tout ou rien** :
+  si une copie échoue au milieu, les cartes déjà copiées restent et la phrase le dit ; **la copie des cartes ne s’annule pas d’un geste**. Les cartes archivées ne sont pas copiées, le filtre est ignoré.
+- Une colonne archivée ne se copie pas (restaurez-la d’abord). Un tableau compte 30 colonnes au plus, archivées comprises : à 30, l’entrée n’est plus offerte. La copie demande le même droit que d’ajouter une colonne.
+  Une colonne ne se copie pas vers un autre tableau ni un autre projet.
+- Le Journal garde une ligne (« Colonne « À faire » copiée sous le nom « Copie de À faire » »), sans nombre de cartes ni titre.
+
+En équipe, **tous les postes doivent être à jour d’abord** : un poste pas encore à jour refuse ces opérations et ne les rejoue pas ensuite.
 
 ### Étiquettes, filtres et limite de cartes
 

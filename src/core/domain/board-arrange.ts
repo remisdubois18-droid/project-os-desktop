@@ -8,7 +8,10 @@
  * - **Colonne des cartes nouvelles** (point 4 de la fiche) : quand la première colonne visible change et que personne n'a rien choisi,
  *   l'ancienne première est gardée comme colonne des cartes nouvelles ; rien ne bouge sans que la personne le sache.
  */
-import { BOARD_MAX_COLUMNS, compareFreeColumns, rankForColumnMove, validateColumnLabel, type ColumnMove, type FreeColumn } from './board';
+import { BOARD_MAX_COLUMNS, compareFreeColumns, cutColumnName, rankForColumnMove, validateColumnLabel, validateNewColumns, type ColumnMove, type FreeColumn } from './board';
+import { COPY_MAX_CARDS } from './board-selection';
+import { ranksToAppend } from './board-archive';
+import { compareRank } from './rank';
 
 /** Type de données d'un glisser de colonne (celui d'une carte est `text/plain`). */
 export const COLUMN_DRAG_TYPE = 'application/x-pos-column';
@@ -255,3 +258,38 @@ export function foldRules(visibleIds: readonly string[], folded: ReadonlySet<str
 
 /** Rang ordinal en français pour une annonce : « 1re », « 2e », « 3e ». */
 export const ordinalFr = (n: number): string => (n === 1 ? '1re' : `${n}e`);
+
+/* ------------------------------------------------------------------------------------------ Copier une colonne (T6c) */
+
+export const COPY_NAME_PREFIX = 'Copie de ';
+
+/** Nom proposé pour la copie d'une colonne : « Copie de X », coupé à 60 signes par `cutColumnName` (idempotent : `cut(cut(x)) = cut(x)`). */
+export const copyColumnName = (label: string): string => cutColumnName(`${COPY_NAME_PREFIX}${label}`);
+
+/** Rang de la copie : juste à droite de la source, calculé sur **tous** les rangs (archivées comprises), comme toute insertion. */
+export const rankAfterSource = (all: readonly FreeColumn[], sourceId: string): ColumnMove => rankBeside(all, sourceId, 'after', null);
+
+/** Plafond de 30 colonnes (archivées comprises) : la phrase du refus, ou `null`. Même phrase que l'ajout d'une colonne. */
+export const copyColumnProblem = (existing: number): string | null => validateNewColumns(existing, 1);
+
+/** « La colonne avec ses cartes » : possible jusqu'à la borne du moteur de copie d'une carte (T5), et s'il y a une carte à copier. */
+export const COPY_WITH_CARDS_EMPTY = 'Cette colonne n’a aucune carte à copier.';
+export const copyWithCardsProblem = (count: number): { reason: string } | null =>
+  count === 0 ? { reason: COPY_WITH_CARDS_EMPTY } : count > COPY_MAX_CARDS ? { reason: `Cette colonne a plus de ${COPY_MAX_CARDS} cartes : la copie de cartes en compte ${COPY_MAX_CARDS} au plus.` } : null;
+
+/**
+ * Où ranger les copies des cartes dans la colonne neuve : `column` est la colonne copiée, **cartes affichées** (archivées exclues, filtre
+ * ignoré), dans l'ordre d'affichage. Les rangs d'origine sont repris quand ils sont distincts et non vides ; sinon des rangs sont ajoutés à la
+ * fin. Rend, pour chaque carte, le rang absolu de sa copie (le même ordre que l'original). Aucune règle de copie de carte ici (T5 décide).
+ */
+export function copyCardRanks(column: readonly { id: string; rank?: string | undefined }[]): Map<string, string> {
+  const ranks = column.map((c) => c.rank ?? '');
+  const reusable = ranks.every((r) => r !== '') && new Set(ranks).size === ranks.length;
+  const sortedRanks = reusable ? [...ranks].sort(compareRank) : ranksToAppend(null, column.length);
+  const out = new Map<string, string>();
+  column.forEach((c, i) => out.set(c.id, sortedRanks[i]!));
+  return out;
+}
+
+/** Résumé du Journal d'une copie de colonne : le nom de la source et celui de la copie, jamais un nombre de cartes ni un titre. */
+export const columnCopiedSummary = (source: string, copy: string): string => `Colonne « ${cutColumnName(source)} » copiée sous le nom « ${cutColumnName(copy)} »`;

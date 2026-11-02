@@ -12,6 +12,7 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { compareFreeColumns } from '../../src/core/domain/board';
 import { planArrangement, runArrangement, type ArrangeAction } from '../../src/core/domain/board-arrange';
+import { copyColumnName, rankAfterSource } from '../../src/core/domain/board-arrange';
 import { planSort } from '../../src/core/domain/board-sort';
 import { computeCockpit } from '../../src/core/domain/cockpit';
 import { computeReminders } from '../../src/core/reminders/compute';
@@ -182,5 +183,25 @@ describe('trier une colonne ne change aucun nombre du projet (D-66, D-69)', () =
     expect(lines).toHaveLength(1);
     expect(JSON.stringify(lines[0]!.data)).not.toMatch(/\d+ cartes?|En retard|À venir|Sans date|2026-/);
     expect(JSON.stringify(lines[0]!.data)).toContain('« A »');
+  }, 120_000);
+});
+
+describe('copier une colonne (sans cartes) ne change aucun nombre du projet (D-66, D-69)', () => {
+  it('relevé avant et après : identique à l’octet près ; les cartes ne bougent pas ; le Journal cite les deux noms sans nombre ni titre', async () => {
+    const { app, libre, fixe } = await world();
+    const ids = [libre.id, fixe.id];
+    for (const projectId of ids) await app.call('board.createColumns', { projectId, viewKey: VIEW, columns: [{ label: 'A', rank: '00000001V' }, { label: 'B', rank: '00000002V' }] });
+    const before = await survey(app, ids);
+    for (const projectId of ids) {
+      const board = await app.call('board.get', { projectId, viewKey: VIEW });
+      const first = [...board.columns].sort(compareFreeColumns)[0]!;
+      const rank = rankAfterSource(board.columns, first.id);
+      if (!rank.ok) throw new Error(rank.message);
+      await app.call('board.copyColumn', { projectId, viewKey: VIEW, sourceId: first.id, label: copyColumnName(first.label), rank: rank.rank });
+      expect(await survey(app, ids)).toBe(before);
+    }
+    const lines = (await app.call('history.list', { projectId: libre.id, limit: 100 })).filter((e) => e.action === 'board.columnCopied');
+    expect(lines).toHaveLength(1);
+    expect(JSON.stringify(lines[0]!.data)).toBe(JSON.stringify({ summary: 'Colonne « A » copiée sous le nom « Copie de A »' }));
   }, 120_000);
 });
