@@ -60,6 +60,8 @@ export const uiModule: BackendModule = {
   id: 'ui',
   migrations: uiMigrations,
   replication: { stationTables: ['ui_station_preferences', 'ui_meta'], uncapturedMethods: ['ui.*'] },
+  // CORR-UI-PORTEE (D-114) : les préférences d'un compte ne sont servies qu'à ce compte ; la ligne `local` à personne.
+  tableScopes: { ui_preferences: { kind: 'account', column: 'account_key', noAccountValues: ['local'] } },
   createHandlers: (ctx): Handlers<keyof UiApi & string> => {
     const svc = () => new UiService(ctx);
     return {
