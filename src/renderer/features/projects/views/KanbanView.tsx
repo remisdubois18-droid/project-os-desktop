@@ -61,6 +61,9 @@ import { pruneSelection } from '../../../../core/domain/board-selection';
 import { KanbanSelectionLayer } from './KanbanSelectionBar';
 import { useSelectionRights, useSelectionState } from './use-selection-state';
 import { useCopyRights } from './use-card-copy';
+import { KanbanTemplateLayer, type TemplateLayerOpen } from './KanbanTemplatesDialog';
+import { fromTemplateLimit } from './kanban-template-messages';
+import { useTemplatesState } from './use-templates-state';
 import './kanban-select.css';
 
 /** Colonne du tableau avec les cartes terminées du tableau (elles ne comptent pas dans la limite, D3). */
@@ -99,6 +102,9 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   // T4b : fenêtre de « Archiver toutes les cartes » ou de « Déplacer toutes les cartes » ouverte sur une colonne.
   const [bulk, setBulk] = useState<{ kind: 'archive' | 'move'; columnId: string } | null>(null);
   const [bulkBusy, setBulkBusy] = useState(false);
+  // T5b : fenêtre des modèles de carte (liste, ou création dans une colonne) ; droits et modèles lus sans trace pour un compte limité.
+  const [tplOpen, setTplOpen] = useState<TemplateLayerOpen>(null);
+  const templates = useTemplatesState(ctx.project.id, copy);
   const [archiveBusy, setArchiveBusy] = useState<string | null>(null);
   // Carte dont la case a le focus : si la carte disparaît du tableau (retirée par un autre poste), le focus va au bouton « Filtrer ».
   const doneFocus = useRef<{ id: string; ref: string } | null>(null);
@@ -149,6 +155,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     setArchiveBusy(null);
     setBulk(null);
     setBulkBusy(false);
+    setTplOpen(null);
     select.reset();
   }, [view.key]);
   const removedKey = removedLabelIds.join(',');
@@ -457,14 +464,18 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     canLabels: !labels.limited && labels.state !== null && (labels.canCreate || labels.canManage),
     canArchive: !copy && archive.ready && !archive.limited && !archive.failed,
     canSelect: select.allowed && !select.active,
+    canTemplates: !copy && templates.rights.read && templates.templates !== null,
     canClose: pilot?.('projects.close') === true,
     canReopen: pilot?.('projects.reopen') === true,
   });
+  // T5b : modèles de carte actifs et lisibles dont le type est dans ce tableau (« Ajouter une carte depuis un modèle… » n'est proposée que s'il y en a).
+  const usableTemplates = (templates.templates ?? []).filter((t) => t.archivedAt === null && t.usable && view.typeKeys.includes(t.typeKey)).length;
   const onColumnEntry = (columnId: string, key: ColumnMenuKey) => {
     if (key === 'rename') menus.startRename(columnId);
     else if (key === 'addTop') menus.openTop(columnId);
     else if (key === 'archive') void archiveColumn(columnId);
     else if (key === 'intake') void setIntake(columnId);
+    else if (key === 'fromTemplate') setTplOpen({ kind: 'create', columnKey: columnId });
     else if (key === 'archiveCards') setBulk({ kind: 'archive', columnId });
     else if (key === 'moveAll') setBulk({ kind: 'move', columnId });
     else if (key === 'selectAll') {
@@ -478,6 +489,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     else if (key === 'labels') setLabelsProject(true);
     else if (key === 'archive') setArchiveOpen(true);
     else if (key === 'select') select.enter();
+    else if (key === 'templates') setTplOpen({ kind: 'list' });
     else if (key === 'history') ctx.showTab('history');
     else closure.start(key);
   };
@@ -706,6 +718,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
             canArchiveCards: archive.canArchiveAll && !moveLocked && !board.fallback && !col.provisional && col.cards.length > 0,
             canIntake: archive.canIntake && !moveLocked && !board.fallback && !col.provisional,
             canSelectAll: select.active && !col.provisional && col.shown.length > 0,
+            canFromTemplate: !moveLocked && usableTemplates > 0 && templates.rights.create && !col.provisional && (col.key === (intakeKey ?? columns[0]?.key) || templates.rights.place),
             canMoveAll: archive.canMoveAll && !moveLocked && !board.fallback && !col.provisional && col.cards.length > 0 && columns.length > 1,
           });
           // Propriétés communes de l'ajout en bas et de l'ajout en tête : mêmes règles (type, champ obligatoire, limite, refus dits).
@@ -896,6 +909,22 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
           />
         )}
         <ClosureEntryDialogs ctx={ctx} entry={closure} />
+        <KanbanTemplateLayer
+          open={tplOpen}
+          onClose={() => setTplOpen(null)}
+          state={templates}
+          def={def}
+          view={view}
+          projectId={ctx.project.id}
+          locked={moveLocked}
+          columnInfo={(key) => {
+            const col = columns.find((c) => c.key === key);
+            if (!col) return null;
+            const counted = countedIn(col as DoneColumn);
+            return { label: col.label, first: key === (intakeKey ?? columns[0]?.key), limitNote: col.limit !== undefined && addWouldExceed(counted, col.limit, false) ? fromTemplateLimit(col.label, counted, col.limit) : null };
+          }}
+          hiddenByFilter={(item) => filtering && !matchesFilter(item, filter, filterEnv)}
+        />
         {guard.pending !== null && <KanbanLimitConfirm sentence={guard.pending} onConfirm={() => guard.answer(true)} onCancel={() => guard.answer(false)} />}
       </div>
       {!moveLocked && <p className="kanban-hint small muted">{KEYBOARD_HINT}</p>}
