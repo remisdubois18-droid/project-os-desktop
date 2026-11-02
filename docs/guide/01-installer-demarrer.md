@@ -114,7 +114,7 @@ chemin que les cartes du tableau de bord est suivi.
 
 ## Le menu latéral
 
-La barre latérale, sombre, donne le nom de l’espace puis les rubriques rangées par groupes (avec le modèle fourni
+La barre latérale, sombre, donne le nom de l’espace — avec, sur la même ligne, le bouton **Rechercher** ([voir « Chercher partout »](#chercher-partout)) — puis les rubriques rangées par groupes (avec le modèle fourni
 « Complet » : **Travail**, **Réunions**, **Documents**, **Équipe**, **Réglages** ; avec « Personne seule » : **Travail**,
 **Réunions**, **Documents**, **Réglages**, puis **Plus**). Le groupe **Plus** est replié : cliquez dessus pour voir les
 autres rubriques ; il s’ouvre de lui-même quand la rubrique affichée en fait partie. Chaque entrée principale porte une
@@ -174,6 +174,46 @@ compte ; sinon le dialogue le dit.
 > **Limite connue** : votre disposition (menu, page « Mon travail », tableaux de bord personnalisés) et les modèles
 > d’équipe ne sont pas encore synchronisés entre les postes ; les dispositions enregistrées sur un poste sont
 > retirées quand ce poste rejoint un point de synchronisation.
+
+## Chercher partout
+
+Le bouton **Rechercher**, en haut de la barre latérale (sur la ligne « Espace »), ouvre une petite fenêtre ; la combinaison
+**Ctrl + K** (**Cmd + K** sur Mac) fait de même. Tapez : les résultats apparaissent en dessous, rangés par famille —
+**Projets**, **Cartes**, **Réunions**. Une carte est tout élément qui a une fiche (action, décision, risque…) ; son type est
+écrit sur la ligne.
+
+- **Ce qui est cherché.** Un projet : son nom, son code, sa description. Une carte : son titre, sa référence, sa description
+  et son responsable. Une réunion : son titre, sa référence et son type. Les documents gardent leur propre recherche
+  (onglet **Documents** d’un projet) ; les enregistrements et leurs transcriptions, les pièces jointes, les noms de colonnes,
+  les étiquettes et les modèles de carte ne sont pas cherchés. Les projets que ce poste ne détient qu’en copie partielle ne
+  sont pas cherchés non plus.
+- **Comment les mots sont compris.** Tous les mots tapés doivent se trouver (ils peuvent être dans le titre et dans la
+  description d’un même élément), sans tenir compte des majuscules, des accents ni de l’apostrophe ; un morceau de mot suffit
+  (« réuni » trouve « réunion »). Il faut au moins deux lettres : un mot d’une seule lettre est laissé de côté, et si rien
+  d’autre n’est tapé la fenêtre dit « Tapez au moins deux lettres. »
+- **Archivées et corbeille.** Par défaut on cherche ce qui est en cours. Les deux cases **Chercher aussi dans les cartes
+  archivées** et **Chercher aussi dans la corbeille** (décochées au départ) ajoutent ces éléments ; une ligne qui en vient
+  porte le mot **Archivée** ou **Dans la corbeille**. Cliquer un résultat de la corbeille ouvre l’élément sans rien
+  restaurer : la restauration reste le geste de l’onglet **Éléments supprimés** ou de la liste des projets supprimés. Rien
+  n’est jamais effacé pour de bon.
+- **L’ordre.** **Les plus utiles d’abord** (un mot trouvé dans le titre passe avant un mot trouvé dans la description, un mot
+  entier avant un morceau de mot, puis le plus récemment modifié), **Les plus récents**, **Par projet**, **Par titre**.
+- **Ouvrir un résultat.** Un clic, ou **Entrée** sur la ligne choisie avec les flèches **↑** et **↓**, ouvre la fiche, la
+  réunion (onglet **Réunions** du projet) ou le projet, et ferme la fenêtre. **Échap** ferme sans rien faire et rend le
+  clavier à l’endroit d’où vous veniez. Si un formulaire est commencé et pas enregistré (par exemple une méthode en brouillon dans le
+  Studio), l’ouverture est refusée avec une phrase (« Terminez ou annulez ce que vous écrivez avant d’ouvrir un résultat. ») plutôt que de le
+  perdre. **Ctrl + K** n’est pas pris dans un commentaire ou un champ de texte long, ni quand une autre fenêtre est
+  ouverte : le bouton **Rechercher** reste le chemin sûr.
+- **Dans une équipe**, les résultats ne montrent que ce que votre compte peut lire : ni titre, ni extrait, ni nom de projet,
+  ni nombre d’un élément que vous ne lisez pas. Un projet que vous ne lisez qu’en partie apparaît par son nom seulement ; un
+  mot qui ne se trouve que dans sa description ne le fait pas apparaître. « Archivée » ne se dit qu’à qui lit le tableau
+  (sinon la carte est une carte comme une autre) ; la corbeille ne se montre qu’à qui peut restaurer. Sans compte choisi sur
+  ce poste, la fenêtre le dit et ne cherche pas.
+- **Ce qui ne change pas.** Chercher n’écrit rien : ni l’avancement ni l’étape d’un projet, ni les rappels, ni le tableau de
+  bord, ni le portefeuille, ni la dernière activité, ni le Journal, ni le fichier du projet. **Rien de ce que vous cherchez
+  n’est gardé** : pas de recherches récentes, et la fenêtre se rouvre vide.
+- **Les grands espaces.** La recherche relit vos projets à chaque fois (elle est toujours à jour, sans rien à reconstruire) et
+  s’arrête à 5 000 lignes qui correspondent : elle le dit (« Affinez votre recherche pour voir la suite. »).
 
 ## Créer un premier projet
 
