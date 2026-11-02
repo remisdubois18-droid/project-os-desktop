@@ -121,7 +121,7 @@ export function useAutomations(a: { projectId: string; viewKey: string; def: Met
       return { ...r, me: scope.me ?? '', state };
     },
     [projectId, viewKey, skip],
-    (notices) => notices.some((n) => n.entityKind === 'automation' || n.entityKind.startsWith('access') || (n.entityKind === 'project' && n.entityId === projectId)),
+    (notices) => notices.some((n) => (n.entityKind === 'board' && n.projectId === projectId) || n.entityKind.startsWith('access') || (n.entityKind === 'project' && n.entityId === projectId)),
   );
   const [dead, setDead] = useState(false);
   useEffect(() => setDead(false), [projectId]);
