@@ -75,7 +75,7 @@ export interface BoardColumnsView {
   /** Le compte lit les colonnes du tableau (sinon, en étapes fixes, ce sont les colonnes de la méthode). */
   columnsRead: boolean;
   /** Le compte lit l'archive : les cartes archivées ne sont alors pas comptées. */
-  archiveRead: boolean;
+  readsArchive: boolean;
 }
 
 /** Colonnes visibles de la vue Kanban `view` (`null` : pas de tableau, rien n'est lu). */
@@ -105,6 +105,6 @@ export function useBoardColumnsView(ctx: ProjectContext, view: ViewDef | null): 
     columns: available ? built.columns : [],
     items: built.items,
     columnsRead: available && !board.limited,
-    archiveRead: available && !archive.limited,
+    readsArchive: available && !archive.limited,
   };
 }
