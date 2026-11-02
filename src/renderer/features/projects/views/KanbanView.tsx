@@ -8,7 +8,7 @@ import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent } from 
 import type { Item } from '../../../../core/contracts/entities';
 import type { LabelState } from '../../../../core/contracts/api/labels';
 import type { ViewDef } from '../../../../core/contracts/method';
-import { boardMode } from '../../../../core/domain/board';
+import { BOARD_MAX_COLUMNS, COLUMN_RANK_OVERFLOW_MESSAGE, boardMode, compareFreeColumns } from '../../../../core/domain/board';
 import { cardHasDoneBox, countedCards, doneAnnouncement } from '../../../../core/domain/board-done';
 import { addWouldExceed, limitAnnouncement, limitState, reachedByAdding } from '../../../../core/domain/board-limits';
 import { toIsoDate } from '../../../../core/domain/dates';
@@ -65,6 +65,16 @@ import { KanbanTemplateLayer, type TemplateLayerOpen } from './KanbanTemplatesDi
 import { fromTemplateLimit } from './kanban-template-messages';
 import { useTemplatesState } from './use-templates-state';
 import './kanban-select.css';
+import { CREATED, dragCarriesColumn, effectiveFolded, foldRules, neighbourPlacement, planArrangement, runArrangement, type ArrangeAction } from '../../../../core/domain/board-arrange';
+import { columnArrowKey, useColumnDrag } from './use-column-drag';
+import { useFoldState } from './use-fold-state';
+import { InsertColumnDialog, KanbanFoldedColumn } from './KanbanFoldedColumn';
+import { ALL_FOLDED, ALL_UNFOLDED, FOLD_HELP, FOLD_SKIPPED, columnFolded, columnUnfolded } from './kanban-fold-messages';
+import { HEADER_HINT, NO_EDGE_LEFT, NO_EDGE_RIGHT, arrangeFailed, arrangeFailedAfterIntake, columnInserted, columnPlace, headerName, keptAsIntake } from './kanban-arrange-messages';
+
+/** Pistes de la grille posées en ligne seulement quand une colonne est repliée : la règle de `styles.css` pour les autres, une bande étroite pour les repliées. */
+const OPEN_TRACK = 'minmax(min(200px, 100%), 1fr)';
+const FOLDED_TRACK = '48px';
 
 /** Colonne du tableau avec les cartes terminées du tableau (elles ne comptent pas dans la limite, D3). */
 type DoneColumn = ViewColumn & { done: ReadonlySet<string> };
@@ -157,6 +167,10 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     setBulkBusy(false);
     setTplOpen(null);
     select.reset();
+    setInsertAt(null);
+    setArrangeBusy(false);
+    uiFocus.current = null;
+    columnDrag.reset();
   }, [view.key]);
   const removedKey = removedLabelIds.join(',');
   useEffect(() => {
@@ -167,6 +181,14 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const wrapRef = useRef<HTMLDivElement>(null);
   const select = useSelectionState({ viewKey: view.key, allowed: selectAllowed, root: wrapRef, say: setLive });
   const menus = useBoardMenus(view.key, visibleBoard?.columns.map((c) => c.id) ?? [], wrapRef);
+  // T6a : repli des colonnes (état d'écran, jamais écrit), insertion d'une colonne et glisser des colonnes.
+  const fold = useFoldState(ctx.project.id, view.key);
+  const [insertAt, setInsertAt] = useState<{ anchorId: string; side: 'before' | 'after' } | null>(null);
+  const [arrangeBusy, setArrangeBusy] = useState(false);
+  const uiFocus = useRef<{ selector: string; until: number } | null>(null);
+  const dropColumn = useRef<(id: string, index: number) => void>(() => undefined);
+  const visibleIds = [...(visibleBoard?.columns ?? [])].sort(compareFreeColumns).map((c) => c.id);
+  const columnDrag = useColumnDrag({ boardRef, visibleIds, viewKey: view.key, onDropAt: (id, index) => dropColumn.current(id, index) });
   // Projet clos ou archivé par un autre poste, repli en lecture seule, droit retiré : un renommage ou un ajout en tête ouvert se referme
   // (rien n'est écrit) au lieu de rester armé pour une réouverture ; le focus passe à un contrôle visible.
   useEffect(() => {
@@ -217,6 +239,17 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     }
     const button = boardRef.current?.querySelector<HTMLElement>(`.kanban-card[data-item-id="${pending.id}"] .kanban-card-open`);
     if (button && document.activeElement !== button) button.focus();
+  });
+
+  // T6a : le focus demandé (en-tête d'une colonne déplacée ou dépliée, bande qui vient de se replier) est rendu dès que sa cible existe.
+  useEffect(() => {
+    const want = uiFocus.current;
+    if (!want) return;
+    const el = wrapRef.current?.querySelector<HTMLElement>(want.selector);
+    if (el) {
+      uiFocus.current = null;
+      el.focus();
+    } else if (Date.now() > want.until) uiFocus.current = null;
   });
 
   // Les colonnes créées par une invite : le focus passe à la première (le bouton de l'invite a disparu avec elle).
@@ -298,8 +331,13 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const filtering = isFilterActive(filter);
   const shownColumns = columns.map((c) => ({ ...c, shown: filtering ? applyFilter(c.cards, filter, filterEnv) : c.cards }));
   const hiddenCards = hiddenCardCount(columns, filter, filterEnv);
+  // T6a : colonnes repliées (état d'écran) et droit de ranger les colonnes (droit de `board.updateColumn` lu sans trace, hors lecture seule).
+  const foldedNow = effectiveFolded(visibleIds, fold.ids);
+  const foldInfo = foldRules(visibleIds, fold.ids);
+  const canRangeColumns = board.canArrange && menuRights.rename && !moveLocked && !board.fallback;
+  const allColumnCount = board.board?.columns.length ?? 0;
   // Choix de plusieurs cartes (T5a) : seules les cartes réellement affichées peuvent rester choisies (`pruneSelection`, règle du noyau).
-  const shownIds = shownColumns.flatMap((c) => c.shown.map((i) => i.id));
+  const shownIds = shownColumns.filter((c) => !foldedNow.has(c.key)).flatMap((c) => c.shown.map((i) => i.id));
   const selected = select.active ? pruneSelection(select.raw, shownIds) : [];
   // Ce que l'export peut offrir (TL3C, D-97) : « affiché » = les cartes réellement dessinées dans les colonnes ; un élément hors colonne
   // affichée (étapes fixes, lecture limitée) n'y est pas, mais il est dans « tout » ; « tout » = éléments des types de la vue, archivés compris.
@@ -380,6 +418,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   };
 
   const onDragOverColumn = (e: DragEvent<HTMLElement>, state: string) => {
+    if (dragCarriesColumn(Array.from(e.dataTransfer.types))) return; // un glisser de colonne n'est jamais une carte
     e.preventDefault();
     setOver(state);
     const index = indexAt(e.currentTarget, e.clientY);
@@ -387,6 +426,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   };
 
   const onDrop = (e: DragEvent<HTMLElement>, state: string) => {
+    if (dragCarriesColumn(Array.from(e.dataTransfer.types))) return; // la colonne est déposée par le tableau, pas par une colonne
     e.preventDefault();
     setOver(null);
     setDrop(null);
@@ -420,7 +460,8 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     if (keyLock.current && keyLock.current.items === ctx.items && Date.now() < keyLock.current.until) return;
     const label = columns.find((c) => c.cards.some((x) => x.id === item.id))?.label ?? '';
     try {
-      const plan = planFilteredKeyMove(shownColumns, item.id, direction);
+      const openColumns = shownColumns.filter((c) => !foldedNow.has(c.key));
+      const plan = planFilteredKeyMove(openColumns, item.id, direction);
       if (!plan) return;
       if (plan.kind === 'edge') {
         setLive(announceEdge(plan.edge, item.ref, label));
@@ -434,7 +475,8 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
       if (plan.kind === 'reorder') void reorder(item, plan.rank, announcePosition(item.ref, plan.position, plan.total, label)).then(release);
       else {
         const target = columns.find((c) => c.key === plan.to)!;
-        const announce = announcePosition(item.ref, plan.position, plan.total, target.label);
+        const skipped = Math.abs(shownColumns.findIndex((c) => c.key === plan.to) - shownColumns.findIndex((c) => c.cards.some((x) => x.id === item.id))) > 1;
+        const announce = `${announcePosition(item.ref, plan.position, plan.total, target.label)}${skipped ? ` ${FOLD_SKIPPED}` : ''}`;
         void place(item, target, plan.rank, announce).then(release);
       }
     } catch (err) {
@@ -460,6 +502,8 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const boardKeys = boardMenuEntries({
     status: ctx.project.status,
     canColumns: arrangeable,
+    canFoldAll: !board.fallback && foldInfo.foldAllIds.length > 0,
+    canUnfoldAll: !board.fallback && foldInfo.canUnfoldAll,
     copy,
     canLabels: !labels.limited && labels.state !== null && (labels.canCreate || labels.canManage),
     canArchive: !copy && archive.ready && !archive.limited && !archive.failed,
@@ -476,6 +520,11 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     else if (key === 'archive') void archiveColumn(columnId);
     else if (key === 'intake') void setIntake(columnId);
     else if (key === 'fromTemplate') setTplOpen({ kind: 'create', columnKey: columnId });
+    else if (key === 'insertLeft') setInsertAt({ anchorId: columnId, side: 'before' });
+    else if (key === 'insertRight') setInsertAt({ anchorId: columnId, side: 'after' });
+    else if (key === 'moveLeft') void moveByKey(columnId, -1);
+    else if (key === 'moveRight') void moveByKey(columnId, 1);
+    else if (key === 'fold') foldColumn(columnId);
     else if (key === 'archiveCards') setBulk({ kind: 'archive', columnId });
     else if (key === 'moveAll') setBulk({ kind: 'move', columnId });
     else if (key === 'selectAll') {
@@ -486,12 +535,118 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   };
   const onBoardEntry = (key: BoardMenuKey) => {
     if (key === 'columns') setPanelOpen(true);
+    else if (key === 'foldAll') {
+      fold.foldMany(foldInfo.foldAllIds);
+      setLive(ALL_FOLDED);
+      focusUi('[data-testid="kanban-board-menu"]');
+    } else if (key === 'unfoldAll') {
+      fold.unfoldAll();
+      setLive(ALL_UNFOLDED);
+      focusUi('[data-testid="kanban-board-menu"]');
+    }
     else if (key === 'labels') setLabelsProject(true);
     else if (key === 'archive') setArchiveOpen(true);
     else if (key === 'select') select.enter();
     else if (key === 'templates') setTplOpen({ kind: 'list' });
     else if (key === 'history') ctx.showTab('history');
     else closure.start(key);
+  };
+
+  /** Rend le focus à un contrôle dès qu'il existe (au prochain rendu, 2 s au plus). */
+  const focusUi = (selector: string) => {
+    uiFocus.current = { selector, until: Date.now() + 2000 };
+  };
+  const headerSelector = (id: string) => `.kanban-col[data-column-id="${id}"] .kanban-col-header, .kanban-col[data-column-id="${id}"] [data-testid="kanban-fold-open"]`;
+  const foldColumn = (id: string) => {
+    const label = columns.find((c) => c.key === id)?.label ?? '';
+    fold.fold(id);
+    setLive(columnFolded(label));
+    focusUi(`.kanban-col[data-column-id="${id}"] [data-testid="kanban-fold-open"]`);
+  };
+  const unfoldColumn = (id: string) => {
+    const label = columns.find((c) => c.key === id)?.label ?? '';
+    fold.unfold(id);
+    setLive(columnUnfolded(label));
+    focusUi(`.kanban-col[data-column-id="${id}"] .kanban-col-header`);
+  };
+  /** Unplaced : les cartes sans rangement du tableau (celles que la colonne des cartes nouvelles reçoit), comparées à l'état réel par le service. */
+  const unplacedIds = (): string[] => {
+    const known = new Set((board.board?.columns ?? []).map((c) => c.id));
+    const placed = new Map((board.board?.placements ?? []).map((p) => [p.itemId, p.columnId]));
+    return ctx.items.filter((i) => view.typeKeys.includes(i.typeKey) && !archive.archivedCards.has(i.id) && !known.has(placed.get(i.id) ?? '')).map((i) => i.id);
+  };
+  /**
+   * Insère ou déplace une colonne (T6a) : le rang est calculé sur tous les rangs (`board-arrange.ts`), les écritures sont jouées dans l'ordre
+   * (réglage de la colonne des cartes nouvelles, puis le geste). Rend la phrase d'un refus, ou `null` quand c'est écrit.
+   */
+  const arrangeColumns = async (action: ArrangeAction): Promise<string | null> => {
+    if (arrangeBusy) return null;
+    const all = board.board?.columns ?? [];
+    const labelOf = (id: string) => all.find((c) => c.id === id)?.label ?? '';
+    const plan = planArrangement({ all, visible: visibleBoard?.columns ?? [], chosen: archive.intakeId, unplaced: unplacedIds(), action });
+    if (!plan.ok) {
+      setLive(arrangeFailed(plan.message));
+      toast.error(plan.message);
+      return plan.message;
+    }
+    setArrangeBusy(true);
+    let createdId: string | null = null;
+    const known = new Set(all.map((c) => c.id));
+    const result = await runArrangement(
+      {
+        intake: async (columnId, previousId, cardIds) => archive.setIntake(columnId, previousId, cardIds),
+        rank: async (id, rank) => void (await call('board.updateColumn', { projectId: ctx.project.id, id, rank })),
+        create: async (label, rank) => {
+          const next = await call('board.createColumn', { projectId: ctx.project.id, viewKey: view.key, label, rank });
+          createdId = next.columns.find((c) => !known.has(c.id))?.id ?? null;
+          if (!createdId) throw new Error('La colonne ajoutée n’a pas été retrouvée.');
+          return createdId;
+        },
+      },
+      plan.steps,
+    );
+    setArrangeBusy(false);
+    if (!result.ok) {
+      const reason = result.error instanceof Error && result.error.message === COLUMN_RANK_OVERFLOW_MESSAGE ? result.error.message : toApiError(result.error).message;
+      const message = plan.keep && result.done > 0 ? arrangeFailedAfterIntake(labelOf(plan.keep), reason) : arrangeFailed(reason);
+      setLive(message);
+      toast.error(message);
+      return message;
+    }
+    const movedId = action.kind === 'move' ? action.id : createdId;
+    const where = plan.after.map((id) => (id === CREATED ? (createdId ?? id) : id));
+    const place = where.indexOf(movedId ?? '') + 1;
+    const name = action.kind === 'move' ? labelOf(action.id) : action.label.trim();
+    const first = action.kind === 'insert' ? columnInserted(name, action.side, labelOf(action.anchorId)) : columnPlace(name, place, where.length);
+    setLive([first, plan.keep ? keptAsIntake(labelOf(plan.keep)) : null].filter(Boolean).join(' '));
+    if (movedId) focusUi(headerSelector(movedId));
+    return null;
+  };
+  /** Déplace la colonne d'une place (menu ou clavier) ; au bord, une phrase le dit. */
+  const moveByKey = async (id: string, delta: -1 | 1) => {
+    const target = neighbourPlacement(visibleIds, id, delta);
+    if (!target) {
+      setLive(delta < 0 ? NO_EDGE_LEFT : NO_EDGE_RIGHT);
+      return;
+    }
+    await arrangeColumns({ kind: 'move', id, anchorId: target.anchorId, side: target.side });
+  };
+  // Glisser une colonne : l'index est celui parmi les autres colonnes visibles ; déposée à sa place, rien n'est écrit.
+  dropColumn.current = (id, index) => {
+    if (!canRangeColumns) return;
+    const others = visibleIds.filter((x) => x !== id);
+    if (index === visibleIds.indexOf(id)) return;
+    const anchorId = index < others.length ? others[index]! : others[others.length - 1]!;
+    void arrangeColumns({ kind: 'move', id, anchorId, side: index < others.length ? 'before' : 'after' });
+  };
+  /** Prise de glisser et clavier de l'en-tête (ou de la bande) d'une colonne. */
+  const columnKeys = (id: string) => (e: KeyboardEvent<HTMLElement>) => {
+    if (!canRangeColumns || menus.renaming !== null) return;
+    const delta = columnArrowKey(e);
+    if (delta === 0) return;
+    if (e.currentTarget.tagName === 'HEADER' && e.target !== e.currentTarget) return;
+    e.preventDefault();
+    void moveByKey(id, delta);
   };
 
   /** Archive la carte ; le focus passe à la carte suivante, sinon à la précédente, sinon au « Menu » de la colonne ; « Annuler » la restaure à sa place. */
@@ -702,8 +857,43 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
         />
       )}
       {undo && <ArchiveUndoBar itemRef={undo.ref} title={undo.title} busy={archiveBusy === undo.id} onUndo={() => void undoArchive()} onClose={() => setUndo(null)} {...(undo.many ? { many: undo.many } : {})} />}
-      <div className="view kanban" data-view={view.key} data-board-mode="free" ref={boardRef} onDragOver={autoScroll}>
+      <div
+        className="view kanban"
+        data-view={view.key}
+        data-board-mode="free"
+        ref={boardRef}
+        {...(foldedNow.size > 0
+          ? { style: { gridTemplateColumns: shownColumns.map((c) => (foldedNow.has(c.key) ? FOLDED_TRACK : OPEN_TRACK)).join(' ') } }
+          : {})}
+        onDragOver={(e) => {
+          autoScroll(e);
+          columnDrag.boardProps.onDragOver(e);
+        }}
+        onDragLeave={columnDrag.boardProps.onDragLeave}
+        onDrop={columnDrag.boardProps.onDrop}
+      >
+        <span id="kanban-col-hint" className="sr-only">
+          {HEADER_HINT}
+        </span>
         {shownColumns.map((col, index) => {
+          if (foldedNow.has(col.key)) {
+            return (
+              <KanbanFoldedColumn
+                key={col.key}
+                columnId={col.key}
+                label={col.label}
+                cards={col.cards.length}
+                limit={col.limit ?? null}
+                counted={countedIn(col)}
+                done={doneIn(col)}
+                className={`${columnDrag.dragging === col.key ? 'col-dragging' : ''} ${col.category ? `cat-${col.category}` : ''}`}
+                dropSpot={columnDrag.spotOf(col.key)}
+                onUnfold={() => unfoldColumn(col.key)}
+                onKeyDown={columnKeys(col.key)}
+                dragProps={columnDrag.gripProps(col.key, canRangeColumns)}
+              />
+            );
+          }
           const lineAt = drop && drop.state === col.key && dragging ? drop.index : null;
           const others = col.shown.filter((c) => c.id !== dragging);
           let seen = 0;
@@ -720,6 +910,10 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
             canSelectAll: select.active && !col.provisional && col.shown.length > 0,
             canFromTemplate: !moveLocked && usableTemplates > 0 && templates.rights.create && !col.provisional && (col.key === (intakeKey ?? columns[0]?.key) || templates.rights.place),
             canMoveAll: archive.canMoveAll && !moveLocked && !board.fallback && !col.provisional && col.cards.length > 0 && columns.length > 1,
+            canInsert: canRangeColumns && !col.provisional && allColumnCount < BOARD_MAX_COLUMNS,
+            canMoveLeft: canRangeColumns && !col.provisional && index > 0,
+            canMoveRight: canRangeColumns && !col.provisional && index < shownColumns.length - 1,
+            canFold: !board.fallback && !col.provisional && foldInfo.canFold(col.key),
           });
           // Propriétés communes de l'ajout en bas et de l'ajout en tête : mêmes règles (type, champ obligatoire, limite, refus dits).
           const quickAddShared = {
@@ -742,7 +936,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
           return (
             <section
               key={col.key}
-              className={`kanban-col ${over === col.key ? 'drop-target' : ''}${col.category ? ` cat-${col.category}` : ''}`}
+              className={`kanban-col ${over === col.key ? 'drop-target' : ''}${col.category ? ` cat-${col.category}` : ''}${columnDrag.dragging === col.key ? ' col-dragging' : ''}${columnDrag.spotOf(col.key) ? ` col-drop-${columnDrag.spotOf(col.key)}` : ''}`}
               aria-label={`Colonne ${col.label}`}
               aria-describedby={`kanban-position-${col.key}`}
               data-column-id={col.key}
@@ -764,6 +958,18 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
                 done={doneIn(col)}
                 limit={col.limit ?? null}
                 provisional={col.provisional === true && board.canLimit}
+                {...(!board.fallback && !col.provisional && visibleIds.length > 0
+                  ? {
+                      grip: {
+                        ...columnDrag.gripProps(col.key, canRangeColumns && menus.renaming === null),
+                        role: 'group',
+                        tabIndex: 0,
+                        'aria-label': headerName(col.label, index + 1, shownColumns.length),
+                        'aria-describedby': 'kanban-col-hint',
+                        onKeyDown: columnKeys(col.key),
+                      },
+                    }
+                  : {})}
                 {...(menuKeys.includes('rename')
                   ? { title: <KanbanColumnTitle projectId={ctx.project.id} columnId={col.key} label={col.label} editing={menus.renaming === col.key} canRename onStart={() => menus.startRename(col.key)} onDone={() => menus.endRename(col.key)} /> }
                   : {})}
@@ -908,6 +1114,19 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
             onClose={closeBulk}
           />
         )}
+        {insertAt !== null && columns.some((c) => c.key === insertAt.anchorId) && (
+          <InsertColumnDialog
+            side={insertAt.side}
+            anchorLabel={columns.find((c) => c.key === insertAt.anchorId)!.label}
+            busy={arrangeBusy}
+            onClose={() => setInsertAt(null)}
+            onSubmit={async (name) => {
+              const refused = await arrangeColumns({ kind: 'insert', label: name, anchorId: insertAt.anchorId, side: insertAt.side });
+              if (refused === null) setInsertAt(null);
+              return refused;
+            }}
+          />
+        )}
         <ClosureEntryDialogs ctx={ctx} entry={closure} />
         <KanbanTemplateLayer
           open={tplOpen}
@@ -928,6 +1147,11 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
         {guard.pending !== null && <KanbanLimitConfirm sentence={guard.pending} onConfirm={() => guard.answer(true)} onCancel={() => guard.answer(false)} />}
       </div>
       {!moveLocked && <p className="kanban-hint small muted">{KEYBOARD_HINT}</p>}
+      {foldedNow.size > 0 && (
+        <p className="kanban-fold-help small muted" data-testid="kanban-fold-help">
+          {FOLD_HELP}
+        </p>
+      )}
       <p className="sr-only" role="status" aria-live="polite" data-testid="kanban-live">
         {live}
       </p>
