@@ -6,13 +6,14 @@
  * `null` : le compte ne peut pas lire. Limite : avec `partial`, un compte qui lit la réunion sans lire ses
  * enregistrements peut encore inscrire un refus au Journal.
  */
-import { call, toApiError } from '../../api/client';
-import { permissionFor } from '../../components/permissions';
+import { callFor, toApiError } from '../../api/client';
+import { decisionFor } from '../../components/permissions';
 
 export async function meetingRecordingRead(meetingId: string, projectId: string) {
-  if ((await permissionFor('recordings.meeting', projectId)) === 'no') return null;
+  const decided = await decisionFor('recordings.meeting', projectId);
+  if (decided.permission === 'no') return null;
   try {
-    return await call('recordings.meeting', { meetingId });
+    return await callFor(decided.account, 'recordings.meeting', { meetingId });
   } catch (e) {
     if (toApiError(e).code === 'FORBIDDEN') return null;
     throw e;
