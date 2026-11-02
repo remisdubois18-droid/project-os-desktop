@@ -11,6 +11,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { computeCockpit } from '../../src/core/domain/cockpit';
 import { computeBoardCardReminders } from '../../src/core/reminders/board-cards';
 import { computeReminders } from '../../src/core/reminders/compute';
+import { runCaseConvert } from '../../src/renderer/features/projects/views/case-convert-run';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;
@@ -116,3 +117,31 @@ describe('T7a : les listes à cocher ne font jamais avancer le projet (D-66, D-6
     expect(await app.call('checklist.list', { itemId: late.id })).toEqual(before);
   });
 });
+
+describe('T7b : responsable, échéance et conversion ne changent aucun nombre hors le +1 carte dit', () => {
+  it('responsable et échéance de case (même passée) : relevé identique hors Journal ; conversion : +1 carte, rien d’autre ne bouge ailleurs', async () => {
+    const { app, libre, fixe, tab, late } = await world();
+    const ids = [libre.id, fixe.id, tab.id];
+    const entry = (await app.call('checklist.add', { itemId: late.id, text: 'Une case' })).entries[0]!;
+    const was = await survey(app, ids);
+    // Responsable et échéance, dans le passé comme dans l'avenir : aucun nombre du projet ne bouge (une case en retard n'est pas une carte en retard).
+    await app.call('checklist.setDetails', { id: entry.id, assignee: 'Camille', dueOn: '2020-01-01' });
+    await app.call('checklist.setDetails', { id: entry.id, assignee: 'Nina', dueOn: '2099-01-01' });
+    expect(await survey(app, ids)).toBe(was);
+    // Conversion : +1 carte (échéance à venir : aucun retard), tout le reste égal hors les clés qui comptent les cartes du projet.
+    const type = ((await app.call('projects.get', { id: libre.id })).method.definition as MethodDefinition).objectTypes.find((t) => t.key === 'action')!;
+    const r = await runCaseConvert((m, p) => (app.call as (m: string, p: unknown) => Promise<unknown>)(m, p), late, type, { id: entry.id, text: 'Une case', assignee: 'Nina', dueOn: '2099-01-01' }, null, { create: true, placeCard: true, reorder: true, markConverted: true });
+    expect(r.failures).toEqual([]);
+    const before = JSON.parse(was) as Record<string, unknown>;
+    const after = JSON.parse(await survey(app, ids)) as Record<string, unknown>;
+    const changed = Object.keys(after).filter((k) => JSON.stringify(after[k]) !== JSON.stringify(before[k]));
+    const COUNTS = new Set([`items:${libre.id}`, `cockpit:${libre.id}`, 'overview', 'projects', `board:${libre.id}`]);
+    expect(changed.filter((k) => !COUNTS.has(k))).toEqual([]);
+    expect((after[`items:${libre.id}`] as unknown[]).length).toBe((before[`items:${libre.id}`] as unknown[]).length + 1);
+    expect(after[`done:${libre.id}`]).toEqual(before[`done:${libre.id}`]);
+    expect(after[`closure:${libre.id}`]).toEqual(before[`closure:${libre.id}`]);
+    expect(after.reminders).toEqual(before.reminders);
+    expect(after.boardReminders).toEqual(before.boardReminders);
+  }, 120_000);
+});
+
