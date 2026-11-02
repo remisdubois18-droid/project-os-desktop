@@ -63,6 +63,8 @@ export function KanbanCard({ item: i, def, stateLabels, dragging, overdue, dateP
   const due = dateOf(def, i, 'due', 'date');
   const priorityField = type?.roles?.priority ? type.fields.find((f) => f.key === type.roles?.priority) : undefined;
   const priority = priorityField ? i.fields[priorityField.key] : undefined;
+  const descriptionKey = type?.roles?.description;
+  const hasDescription = descriptionKey !== undefined && typeof i.fields[descriptionKey] === 'string' && (i.fields[descriptionKey] as string).trim() !== '';
   const step = stepMention(i, stateLabels);
   const stepId = `kanban-step-${i.id}`;
   return (
@@ -107,7 +109,7 @@ export function KanbanCard({ item: i, def, stateLabels, dragging, overdue, dateP
         {computedKeys.map((key) => (
           <ModuleCellView key={key} cell={computed?.[key]?.[i.id]} column={key} />
         ))}
-        <KanbanCardBadges itemRef={i.ref} counts={counts} />
+        <KanbanCardBadges itemRef={i.ref} counts={counts} hasDescription={hasDescription} />
       </div>
       {(labels.length > 0 || onLabels || archive) && (
         <div className="kanban-card-labels">
