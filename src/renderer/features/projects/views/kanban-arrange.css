@@ -1,0 +1,12 @@
+/* Glisser et déplacer les colonnes (T6a) : curseur « main » sur l'en-tête, trait d'insertion entre deux colonnes porté par la colonne
+   voisine (aucune mise en page ajoutée), colonne glissée estompée. Jamais de largeur ni de piste de grille ici. */
+.kanban-col { position: relative; }
+.kanban-col-header[draggable='true'] { cursor: grab; }
+.kanban-col-header:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 4px; }
+.kanban-col.col-dragging { opacity: 0.5; }
+.kanban-col.col-drop-before::before, .kanban-col.col-drop-after::after {
+  content: ''; position: absolute; top: 0; bottom: 0; width: 6px; z-index: 2; pointer-events: none; background: var(--primary); border-radius: 3px;
+}
+.kanban-col.col-drop-before::before { left: 0; }
+.kanban-col.col-drop-after::after { right: 0; }
+.kanban-insert-column-form { display: grid; gap: 8px; }
