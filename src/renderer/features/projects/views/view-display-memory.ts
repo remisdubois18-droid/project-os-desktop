@@ -7,6 +7,8 @@
  * gardé. Les trois formes de réglages sont fixées ici, en entier, pour que les lots suivants n'aient rien à modifier.
  */
 import { useState } from 'react';
+import type { CardGroupBy } from '../../../../core/domain/card-groups';
+import type { TimelineScale } from '../../../../core/domain/timeline-scale';
 import { navScopeChanged } from '../projectNavAdapter';
 import { useCurrentPerson } from './use-current-person';
 
@@ -16,8 +18,8 @@ export interface CalendarDisplay {
   anchor: string | null;
 }
 export interface TimelineDisplay {
-  scale: 'auto' | 'day' | 'week' | 'month';
-  groupBy: 'none' | 'assignee' | 'label' | 'column';
+  scale: TimelineScale;
+  groupBy: CardGroupBy;
 }
 export interface SpreadDisplay {
   folded: boolean;
