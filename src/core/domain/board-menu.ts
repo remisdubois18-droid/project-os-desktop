@@ -8,7 +8,7 @@
 
 export type ProjectState = 'active' | 'closed' | 'archived';
 
-export type ColumnMenuKey = 'rename' | 'addTop' | 'limit' | 'selectAll' | 'moveAll' | 'archiveCards' | 'intake' | 'archive';
+export type ColumnMenuKey = 'rename' | 'addTop' | 'fromTemplate' | 'limit' | 'selectAll' | 'moveAll' | 'archiveCards' | 'intake' | 'archive';
 
 export interface ColumnMenuState {
   /** Colonne provisoire d'un tableau sans colonne (identifiant vide, jamais modifiable). */
@@ -31,6 +31,8 @@ export interface ColumnMenuState {
   canIntake?: boolean;
   /** T5a : « Choisir toutes les cartes de cette colonne » : le mode « Choisir des cartes » est ouvert et la colonne affiche au moins une carte. */
   canSelectAll?: boolean;
+  /** T5b : « Ajouter une carte depuis un modèle… » : droit de créer et de ranger, lecture des modèles acquise, au moins un modèle utilisable dans ce tableau, projet actif. */
+  canFromTemplate?: boolean;
 }
 
 /** Entrées du menu d'une colonne, dans l'ordre d'affichage. */
@@ -39,6 +41,7 @@ export function columnMenuEntries(s: ColumnMenuState): ColumnMenuKey[] {
   const keys: ColumnMenuKey[] = [];
   if (s.canRename) keys.push('rename');
   if (s.canAddTop) keys.push('addTop');
+  if (s.canFromTemplate === true) keys.push('fromTemplate');
   if (s.canLimit) keys.push('limit');
   if (s.canSelectAll === true) keys.push('selectAll');
   if (s.canMoveAll === true) keys.push('moveAll');
@@ -48,7 +51,7 @@ export function columnMenuEntries(s: ColumnMenuState): ColumnMenuKey[] {
   return keys;
 }
 
-export type BoardMenuKey = 'columns' | 'labels' | 'select' | 'archive' | 'history' | 'close' | 'reopen';
+export type BoardMenuKey = 'columns' | 'labels' | 'select' | 'templates' | 'archive' | 'history' | 'close' | 'reopen';
 
 export interface BoardMenuState {
   status: ProjectState;
@@ -62,6 +65,8 @@ export interface BoardMenuState {
   canArchive?: boolean;
   /** T5a : « Choisir des cartes » : écriture possible sur le tableau, projet actif, hors copie reçue et hors repli en lecture limitée ; absente quand le mode est déjà ouvert. */
   canSelect?: boolean;
+  /** T5b : « Modèles de carte… » : le compte lit les modèles (droit lu sans trace, lecture entière du projet), projet actif, hors copie reçue. */
+  canTemplates?: boolean;
   /** Droits de clôture lus sans trace (`projects.close`, `projects.reopen`). */
   canClose: boolean;
   canReopen: boolean;
@@ -73,6 +78,7 @@ export function boardMenuEntries(s: BoardMenuState): BoardMenuKey[] {
   if (s.status === 'active' && !s.copy && s.canColumns) keys.push('columns');
   if (s.status === 'active' && !s.copy && s.canLabels) keys.push('labels');
   if (s.status === 'active' && !s.copy && s.canSelect === true) keys.push('select');
+  if (s.status === 'active' && !s.copy && s.canTemplates === true) keys.push('templates');
   if (s.status === 'active' && !s.copy && s.canArchive === true) keys.push('archive');
   keys.push('history');
   if (!s.copy) {

@@ -221,3 +221,174 @@ export function planCopyPlacements(input: PlacementInput, originals: readonly st
   }
   return { byOriginal, overLimit };
 }
+
+/* ------------------------------------------------------------------------------------ Carte créée depuis un modèle (T5b) */
+
+/** Ce que la suite lit et écrit pour une carte née d'un modèle (droits **déjà lus** sans trace, comme `CopyRights`). */
+export type TemplateRunRights = Pick<CopyRights, 'readLabels' | 'attachLabels' | 'addEntries' | 'placeCard'>;
+
+export interface TemplateRecipe {
+  typeKey: string;
+  fields: Record<string, unknown>;
+  labelNames: readonly string[];
+  entries: readonly string[];
+}
+
+export interface TemplateResult {
+  /** La carte créée ; `null` si la création a été refusée (rien n'est écrit). */
+  item: Item | null;
+  placed: boolean;
+  /** Étiquettes du modèle qu'on n'a pas retrouvées par leur nom exact (renommées ou retirées). */
+  missingLabels: string[];
+  /** `true` : les étiquettes n'ont pas été cherchées ni posées faute de droit. */
+  labelsDenied: boolean;
+  labelsDone: number;
+  entriesTotal: number;
+  entriesDone: number;
+  failures: CopyFailure[];
+}
+
+/**
+ * Crée une carte depuis un modèle de carte, par la même suite d'opérations existantes que la copie : `items.create` (type du modèle,
+ * titre choisi, champs), rangement **en bas** de la colonne visée (`board.placeCard` sans rang ; la colonne qui reçoit les cartes
+ * nouvelles n'a rien à ranger), `label.attach` pour chaque étiquette retrouvée **par son nom exact**, `checklist.add` pour chaque case,
+ * dans l'ordre. Ne lève jamais : tout échec est dans `failures`. Aucun nombre du projet ne change autrement que +1 carte (D-66).
+ */
+export async function runTemplateCard(
+  call: CopyCall,
+  projectId: string,
+  recipe: TemplateRecipe,
+  title: string,
+  place: { viewKey: string; columnId: string | null } | null,
+  rights: TemplateRunRights,
+): Promise<TemplateResult> {
+  const out: TemplateResult = { item: null, placed: false, missingLabels: [], labelsDenied: false, labelsDone: 0, entriesTotal: recipe.entries.length, entriesDone: 0, failures: [] };
+  let item: Item;
+  try {
+    item = (await call('items.create', { projectId, typeKey: recipe.typeKey, title, fields: recipe.fields })) as Item;
+  } catch (e) {
+    out.failures.push(failureOf('create', e));
+    return out;
+  }
+  out.item = item;
+  if (place && place.columnId !== null && rights.placeCard) {
+    try {
+      await call('board.placeCard', { itemId: item.id, viewKey: place.viewKey, columnId: place.columnId });
+      out.placed = true;
+    } catch (e) {
+      out.failures.push(failureOf('place', e));
+    }
+  } else if (place && place.columnId === null) out.placed = true;
+  if (recipe.labelNames.length > 0) {
+    if (!rights.readLabels || !rights.attachLabels) out.labelsDenied = true;
+    else {
+      try {
+        const state = (await call('label.get', { projectId })) as LabelState;
+        const byName = new Map(state.labels.map((l) => [l.name, l.id]));
+        for (const name of recipe.labelNames) {
+          const id = byName.get(name);
+          if (id === undefined) out.missingLabels.push(name);
+          else {
+            await call('label.attach', { itemId: item.id, labelId: id });
+            out.labelsDone += 1;
+          }
+        }
+      } catch (e) {
+        out.failures.push(failureOf('labels', e));
+      }
+    }
+  }
+  if (recipe.entries.length > 0) {
+    if (!rights.addEntries) out.failures.push({ stage: 'entries', message: 'Vous ne pouvez pas ajouter de case à la liste.', code: 'FORBIDDEN', reason: null });
+    else {
+      for (const text of recipe.entries) {
+        try {
+          await call('checklist.add', { itemId: item.id, text });
+          out.entriesDone += 1;
+        } catch (e) {
+          out.failures.push(failureOf('entries', e));
+          break;
+        }
+      }
+    }
+  }
+  return out;
+}
+
+/* ------------------------------------------------------------------------------------ Collage de plusieurs lignes (T5b) */
+/* Suite de création sans React (importable par un essai du projet node : aucun import de `react` ici, sinon les types du DOM changent). */
+
+export type PasteCall = (method: string, params: unknown) => Promise<unknown>;
+
+export interface PasteTarget {
+  projectId: string;
+  typeKey: string;
+  viewKey: string;
+  /** Colonne où ranger chaque carte ; `first` : c'est la colonne qui reçoit les cartes nouvelles (rien à ranger). Absent : colonne provisoire ou repli. */
+  place?: { columnId: string; first: boolean } | undefined;
+}
+
+export interface PasteOutcome {
+  created: Item[];
+  /** Cartes créées **et** rangées dans la colonne visée. */
+  placed: number;
+  stopped: boolean;
+  /** Premier refus : la ligne (à partir de 1) et le motif, ou `null`. `stage` dit si c'est la création ou le rangement. */
+  failure: { line: number; stage: 'create' | 'place'; reason: string } | null;
+}
+
+const reasonOf = (e: unknown): string => {
+  const err = e as { reasons?: unknown; message?: unknown };
+  if (Array.isArray(err?.reasons) && typeof err.reasons[0] === 'string') return err.reasons[0];
+  return typeof err?.message === 'string' ? err.message : 'échec inattendu';
+};
+
+/** Crée les cartes une à une. Ne lève jamais. `shouldStop` est relu avant chaque ligne ; `onProgress` après chaque carte créée. */
+export async function runPaste(
+  call: PasteCall,
+  target: PasteTarget,
+  lines: readonly string[],
+  shouldStop: () => boolean,
+  onProgress?: (done: number) => void,
+): Promise<PasteOutcome> {
+  const out: PasteOutcome = {
+    created: [],
+    placed: 0,
+    stopped: false,
+    failure: null,
+  };
+  for (let i = 0; i < lines.length; i++) {
+    if (shouldStop()) {
+      out.stopped = true;
+      return out;
+    }
+    let item: Item;
+    try {
+      item = (await call('items.create', {
+        projectId: target.projectId,
+        typeKey: target.typeKey,
+        title: lines[i],
+      })) as Item;
+    } catch (e) {
+      out.failure = { line: i + 1, stage: 'create', reason: reasonOf(e) };
+      return out;
+    }
+    out.created.push(item);
+    onProgress?.(out.created.length);
+    if (target.place && !target.place.first) {
+      try {
+        await call('board.placeCard', {
+          itemId: item.id,
+          viewKey: target.viewKey,
+          columnId: target.place.columnId,
+        });
+        out.placed += 1;
+      } catch (e) {
+        out.failure = { line: i + 1, stage: 'place', reason: reasonOf(e) };
+        return out;
+      }
+    } else out.placed += 1;
+  }
+  return out;
+}
+

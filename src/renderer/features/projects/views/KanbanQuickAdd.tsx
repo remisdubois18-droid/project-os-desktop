@@ -5,9 +5,10 @@
  * (D-66). Les deux écritures ne sont pas atomiques : si la seconde est refusée, la carte reste dans la première colonne et
  * l'écran le dit. Un type dont un champ est obligatoire passe par la fiche complète, titre déjà saisi.
  */
-import { useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent } from 'react';
 import type { Item } from '../../../../core/contracts/entities';
 import type { ViewDef } from '../../../../core/contracts/method';
+import { isMultiLinePaste, normalizePaste } from '../../../../core/domain/board-paste';
 import { initialFieldValues, missingRequired } from '../../../../core/domain/fields';
 import { findType } from '../../../../core/domain/method-model';
 import { call, toApiError } from '../../../api/client';
@@ -15,7 +16,10 @@ import { Button } from '../../../components/ui';
 import { useToast } from '../../../components/toast';
 import type { ProjectContext } from '../../types';
 import { addedNotPlaced } from './kanban-columns-messages';
+import { KanbanPasteDialog } from './KanbanPasteDialog';
 import { addedGone, addedNotOnTop } from './kanban-menu-messages';
+import { PASTE_TOP_FORM, pasteLimit, pasteNeedsSheet, pasteRefusal } from './kanban-paste-messages';
+import { usePasteCards, type PasteCall } from './use-paste-cards';
 import { needsFullSheet, QUICK_ADD_CANCEL, QUICK_ADD_FIELD, QUICK_ADD_FULL, QUICK_ADD_OPEN, QUICK_ADD_SUBMIT, QUICK_ADD_TYPE, titleTooLong } from './kanban-messages';
 
 /** Même borne que `items.create` (contrat). */
@@ -50,9 +54,15 @@ export interface KanbanQuickAddProps {
   onClose?: () => void;
   /** Rang qui met une carte en tête de la colonne entière (cartes masquées par un filtre comprises) ; `null` : colonne sans carte classée. */
   rankAtTop?: () => string | null;
+  /** T5b, collage : cartes de la colonne qui comptent dans sa limite, et sa limite (absente : aucune) — dites dans l'aperçu, jamais un refus. */
+  limitCounts?: { counted: number; limit: number };
+  /** T5b : combien de cartes créées le filtre actif masque (dit dans le résultat du collage). */
+  countHidden?: (items: Item[]) => number;
+  /** T5b : rappel après un collage (cartes créées, rangées ou non). */
+  onPasted?: (items: Item[]) => void;
 }
 
-export function KanbanQuickAdd({ ctx, view, state, stateLabel, place, readOnly, defaultOpen = false, onCreated, confirmBefore, at, open: openProp, onClose, rankAtTop }: KanbanQuickAddProps) {
+export function KanbanQuickAdd({ ctx, view, state, stateLabel, place, readOnly, defaultOpen = false, onCreated, confirmBefore, at, open: openProp, onClose, rankAtTop, limitCounts, countHidden, onPasted }: KanbanQuickAddProps) {
   const top = at === 'top';
   const toast = useToast();
   const def = ctx.method.definition;
@@ -65,6 +75,8 @@ export function KanbanQuickAdd({ ctx, view, state, stateLabel, place, readOnly, 
   // projet, et le type d'un tableau n'est pas forcément dans l'autre.
   const [chosen, setChosen] = useState<{ viewKey: string; typeKey: string } | null>(null);
   const typeKey = chosen && chosen.viewKey === view.key && types.some((t) => t.key === chosen.typeKey) ? chosen.typeKey : (types[0]?.key ?? view.typeKeys[0]!);
+  // T5b : coller plusieurs lignes ouvre un aperçu (50 cartes et 500 signes par ligne au plus ; rien n'est coupé en silence).
+  const paste = usePasteCards(call as unknown as PasteCall, { projectId: ctx.project.id, typeKey, viewKey: view.key, place }, (outcome) => onPasted?.(outcome.created));
   const [error, setError] = useState('');
   // Un titre à moitié saisi ne passe pas d'un tableau à l'autre.
   const [seenView, setSeenView] = useState(view.key);
@@ -74,6 +86,7 @@ export function KanbanQuickAdd({ ctx, view, state, stateLabel, place, readOnly, 
     setTitle('');
     setError('');
     setChosen(null);
+    paste.close();
   }
   const id = top ? `kanban-quick-top-${state}` : `kanban-quick-${state}`;
   const openId = `${id}-open`;
@@ -186,6 +199,28 @@ export function KanbanQuickAdd({ ctx, view, state, stateLabel, place, readOnly, 
     );
   }
 
+  const onPaste = (e: ClipboardEvent<HTMLInputElement>) => {
+    const text = e.clipboardData.getData('text/plain');
+    if (!isMultiLinePaste(text)) return;
+    e.preventDefault();
+    if (top) {
+      setError(PASTE_TOP_FORM);
+      return;
+    }
+    const type = findType(def, typeKey);
+    if (type && missingRequired(type.fields, initialFieldValues(type.fields, {}).values).length > 0) {
+      setError(pasteNeedsSheet(type.label));
+      return;
+    }
+    const result = normalizePaste(text);
+    if (!result.ok) {
+      setError(pasteRefusal(result.refusal));
+      return;
+    }
+    setError('');
+    paste.open(result.lines);
+  };
+
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key === 'Escape') {
       e.stopPropagation();
@@ -193,7 +228,11 @@ export function KanbanQuickAdd({ ctx, view, state, stateLabel, place, readOnly, 
     }
   };
 
+  const phase = paste.phase;
+  const limitNote = limitCounts && phase?.kind === 'preview' && limitCounts.counted + phase.lines.length > limitCounts.limit ? pasteLimit(stateLabel, limitCounts.counted, limitCounts.limit, phase.lines.length) : null;
+
   return (
+    <>
     <form className="kanban-quick-add" {...(top ? { 'data-position': 'top' } : {})} onSubmit={(e) => void submit(e)} onKeyDown={onKeyDown} data-column-id={state}>
       {types.length > 1 && (
         <select aria-label={QUICK_ADD_TYPE} value={typeKey} onChange={(e) => setChosen({ viewKey: view.key, typeKey: e.target.value })}>
@@ -205,7 +244,7 @@ export function KanbanQuickAdd({ ctx, view, state, stateLabel, place, readOnly, 
         </select>
       )}
       <label htmlFor={id}>{QUICK_ADD_FIELD}</label>
-      <input id={id} ref={input} type="text" value={title} autoFocus autoComplete="off" onChange={(e) => setTitle(e.target.value)} aria-invalid={error ? true : undefined} />
+      <input id={id} ref={input} type="text" value={title} autoFocus autoComplete="off" onChange={(e) => setTitle(e.target.value)} onPaste={onPaste} aria-invalid={error ? true : undefined} />
       {error && (
         <p className="kanban-quick-add-error small" role="alert">
           {error}
@@ -223,5 +262,17 @@ export function KanbanQuickAdd({ ctx, view, state, stateLabel, place, readOnly, 
         </Button>
       </div>
     </form>
+    {phase && (
+      <KanbanPasteDialog
+        phase={phase}
+        columnLabel={stateLabel}
+        limitNote={limitNote}
+        hiddenCount={phase.kind === 'done' ? (countHidden?.(phase.outcome.created) ?? 0) : 0}
+        onCreate={() => void paste.create()}
+        onStop={paste.stop}
+        onClose={paste.close}
+      />
+    )}
+    </>
   );
 }

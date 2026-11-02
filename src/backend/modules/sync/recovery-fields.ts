@@ -359,6 +359,10 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   'board.moveAllCards': none(),
   // T5a : identifiants et rangs seulement, aucune saisie de texte à verser au dossier de récupération.
   'board.moveCards': none(),
+  // T5b : le titre d'un modèle refusé au rejeu est gardé au dossier de récupération ; archiver et restaurer ne portent que des identifiants.
+  'board.saveTemplate': create('title'),
+  'board.archiveTemplate': none(),
+  'board.restoreTemplate': none(),
   'board.setIntakeColumn': none(),
   'board.resetDisplay': none(),
   // D2a : valeur numérique bornée, aucune saisie de texte à verser au dossier de récupération.
