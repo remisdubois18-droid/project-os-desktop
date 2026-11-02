@@ -53,7 +53,7 @@ describe('T7a : lecture partielle (L1)', () => {
     await member('Léa', [readObject(ids.open!), readChecklist]);
     const counts = await app.call('checklist.counts', { projectId });
     expect(Object.keys(counts.counts)).toEqual([ids.open]);
-    expect(counts.counts[ids.open!]).toEqual({ done: 0, total: 1, nextDue: null });
+    expect(counts.counts[ids.open!]).toEqual({ done: 0, total: 1, nextDue: null, dues: [] });
     expect(JSON.stringify(counts)).not.toContain(ids.secret!);
   });
 

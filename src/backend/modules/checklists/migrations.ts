@@ -88,4 +88,17 @@ export const checklistsMigrations: Migration[] = [
       }
     },
   },
+  {
+    id: 'checklists.0003_case_details',
+    description: 'Listes à cocher : responsable, échéance et carte créée d’une case (colonnes additives, vides)',
+    up(db) {
+      db.exec(`
+        -- T7b : trois colonnes facultatives, vides pour les cases existantes. converted_item_id désigne une ligne de items (le fichier
+        -- du projet la vérifie comme une référence de ligne).
+        ALTER TABLE checklist_items ADD COLUMN assignee TEXT;
+        ALTER TABLE checklist_items ADD COLUMN due_on TEXT;
+        ALTER TABLE checklist_items ADD COLUMN converted_item_id TEXT;
+      `);
+    },
+  },
 ];

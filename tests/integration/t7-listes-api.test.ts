@@ -147,9 +147,9 @@ describe('T7a : plusieurs listes sur une carte', () => {
     await app.call('checklist.addList', { itemId: other.id, title: 'Liste sans case' });
     await app.call('checklist.add', { itemId: betaCard.id, text: 'Ailleurs' });
     const counts = await app.call('checklist.counts', { projectId: alpha.id });
-    expect(counts).toEqual({ projectId: alpha.id, counts: { [card.id]: { done: 1, total: 2, nextDue: null } } });
+    expect(counts).toEqual({ projectId: alpha.id, counts: { [card.id]: { done: 1, total: 2, nextDue: null, dues: [] } } });
     expect(JSON.stringify(counts)).not.toMatch(/secret/i);
-    expect((await app.call('checklist.counts', { projectId: beta.id })).counts).toEqual({ [betaCard.id]: { done: 0, total: 1, nextDue: null } });
+    expect((await app.call('checklist.counts', { projectId: beta.id })).counts).toEqual({ [betaCard.id]: { done: 0, total: 1, nextDue: null, dues: [] } });
   });
 
   it('Journal : un libellé par action, résumé sans texte ni titre, détail dans « Texte avant / après » ; noms d’action distincts', async () => {
