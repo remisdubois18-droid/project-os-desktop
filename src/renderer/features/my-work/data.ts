@@ -19,7 +19,7 @@ import { MY_WORK_ENCARTS } from '../../../core/ui/templates';
 import type { ProjectSummary, Proposal } from '../../../core/contracts/entities';
 import { computeCockpit, type CockpitEntry } from '../../../core/domain/cockpit';
 import { addDays, formatDateFr, toIsoDate } from '../../../core/domain/dates';
-import { call } from '../../api/client';
+import { call, callFor } from '../../api/client';
 import { loadGenerations, readProjectRights, SupersededLoadError, type ProjectRights } from '../../components/permissions';
 
 /** Lectures faites par projet. */
@@ -227,7 +227,7 @@ export async function loadMyWork(resolveMe?: () => Promise<Me | null>): Promise<
   rights.ensureCurrent();
   const me = resolveMe ? await resolveMe() : null;
   rights.ensureCurrent();
-  const projects = await call('projects.list', { status: ['active'] });
+  const projects = await callFor(rights.account, 'projects.list', { status: ['active'] });
   // Projets lus en parallèle (chargement court : moins de temps exposé à un changement de compte, mesuré,
   // LIV-20261006-0735-U) ; aucun appel d'un chargement dépassé.
   const rows = await Promise.all(projects.map((project) => loadProject(project, rights, today, weekEnd, me)));
@@ -274,11 +274,11 @@ async function loadProject(project: ProjectSummary, rights: ProjectRights, today
       return empty;
     }
   };
-  const detail = await ifCan('projects.get', () => call('projects.get', { id: project.id }), null);
-  const items = await ifCan('items.list', () => call('items.list', { projectId: project.id }), []);
+  const detail = await ifCan('projects.get', () => callFor(rights.account, 'projects.get', { id: project.id }), null);
+  const items = await ifCan('items.list', () => callFor(rights.account, 'items.list', { projectId: project.id }), []);
   const cockpit = detail ? computeCockpit(detail.method.definition, items, today) : null;
-  const meetings = await ifCan('meetings.list', () => call('meetings.list', { projectId: project.id }), [] as MeetingSummary[]);
-  const proposals = await ifCan('proposals.list', () => call('proposals.list', { projectId: project.id, status: ['pending'] }), [] as Proposal[]);
+  const meetings = await ifCan('meetings.list', () => callFor(rights.account, 'meetings.list', { projectId: project.id }), [] as MeetingSummary[]);
+  const proposals = await ifCan('proposals.list', () => callFor(rights.account, 'proposals.list', { projectId: project.id, status: ['pending'] }), [] as Proposal[]);
   const week = meetings.filter((m) => !!m.date && m.date >= today && m.date <= weekEnd && m.category !== 'cancelled');
   // Ce qui me concerne (PIL-M) : éléments désignés parmi les éléments lus ; réunions dont je suis participant, parmi celles de la
   // semaine et les sources des propositions (participants lus seulement si `meetings.get` est permis ; refus ou échec : non compté,
@@ -292,7 +292,7 @@ async function loadProject(project: ProjectSummary, rights: ProjectRights, today
     for (const meetingId of toCheck) {
       rights.ensureCurrent();
       try {
-        const detail = await call('meetings.get', { meetingId });
+        const detail = await callFor(rights.account, 'meetings.get', { meetingId });
         const isMe = (p: { accountId: string | null; name: string }) => (me.accountId ? p.accountId === me.accountId : p.name === me.name);
         if (detail.participants.some(isMe)) meetingIds.push(meetingId);
       } catch (e) {

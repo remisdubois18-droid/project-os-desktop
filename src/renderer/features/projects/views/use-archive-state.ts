@@ -10,9 +10,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { BoardArchiveState, BoardArchivedCardRecord, BoardArchivedColumnRecord } from '../../../../core/contracts/api/boards';
 import { hiddenIds } from '../../../../core/domain/board-archive';
-import { call } from '../../../api/client';
+import { call, callFor } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
-import { permissionFor, type Permission } from '../../../components/permissions';
+import { decisionFor, permissionFor, type Permission } from '../../../components/permissions';
 
 export interface ArchiveAccess {
   /** Lecture refusée ou partielle : ni panneau, ni nombre, ni mention, ni masquage. */
@@ -89,7 +89,8 @@ export function useArchiveState(a: { projectId: string; viewKey?: string | undef
   const q = useQuery(
     async () => {
       if (skip) return { read: 'yes' as Permission, ...NO_RIGHTS, state: null as BoardArchiveState | null };
-      const read = await permissionFor('board.getArchive', projectId);
+      const decided = await decisionFor('board.getArchive', projectId);
+      const read = decided.permission;
       if (read !== 'yes') return { read, ...NO_RIGHTS, state: null as BoardArchiveState | null };
       // Droits lus sans trace (jamais un appel pour voir) : cartes, colonnes, « tout archiver » et « tout déplacer ».
       const rights = a.readOnly
@@ -100,7 +101,7 @@ export function useArchiveState(a: { projectId: string; viewKey?: string | undef
             );
             return { archive: archive!, restore: restore!, archiveColumn: archiveColumn!, restoreColumn: restoreColumn!, bulk: bulk!, move: move!, intake: intake! };
           })();
-      return { read, ...rights, state: await call('board.getArchive', { projectId, ...(viewKey ? { viewKey } : {}) }) };
+      return { read, ...rights, state: await callFor(decided.account, 'board.getArchive', { projectId, ...(viewKey ? { viewKey } : {}) }) };
     },
     [projectId, viewKey, skip, a.readOnly],
     (notices) => notices.some((n) => n.projectId === projectId || n.entityKind.startsWith('access') || (n.entityKind === 'project' && n.entityId === projectId)),

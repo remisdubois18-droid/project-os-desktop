@@ -41,9 +41,25 @@
 
 2026-11-02 — **Accord d'ORCH avant lancement** (D-116) : annonces P-6 écrites aux journaux de U et de K et à `docs/coordination/LIVRAISONS.md` ; T7a+T7b tourne en parallèle sur les fichiers listés en exception : ne les touche pas. Enchaîne les étapes 0 à 3 SANS demander de validation ; arrête-toi à la fin prouvée et poussée, ou si une décision manque réellement (toute idée de retirer un vrai refus du Journal est une décision du propriétaire : arrête-toi).
 
+2026-11-02 — **Étape 0** : base = tête de `claude/scr-integration`, SHA `67122a5c576d35b051f03fa88c954add2f893d92`. Garde du noyau relue (`guardApi`, dispatcher, `main.ts`) : juste, **inchangée** (`access/index.ts` non touché). Sites « droit puis appel à la main » adaptés : `use-board-state`, `use-archive-state`, `use-done-state`, `use-labels-state`, `ProjectHistory`, `recordings/reads`. Sites « `readProjectRights` puis appels » adaptés : `reminders/data`, `my-work/data`, `projects/deleted-items`, `meetings/AllMeetingsPage`, `trash/TrashPanel`. `callIfAllowed` épingle seul. Sites qui lisent un droit pour l'afficher sans appel dépendant : inchangés. Aucun fichier de l'exception T7a+T7b touché (`use-card-copy.ts` et `ItemEditor.tsx` lisent des droits : voir Limites).
+
+2026-11-02 — **Étape 1** : essais d'abord. Écran `tests/unit-web/corr-course-compte.test.ts` (rouge avant : `decisionFor` absent, appel parti sous le compte global). Intégration `tests/integration/corr-course-compte.test.ts` : verte d'emblée (la garde du noyau est juste ; l'essai la fige, et prouve qu'un vrai refus reste inscrit, avec ou sans compte attendu). E2e `tests/e2e/corr-course-compte.spec.ts` : **rouge 5/5 sur la base** (refus inscrits), vert 5/5 après correction.
+
+2026-11-02 — **Étape 2** : `client.ts` (`callFor`, `accountOfStatus`, compte épinglé aussi au rejeu coffre et projet donné) ; `permissions.ts` (`decisionFor`, `ProjectRights.account`, `callIfAllowed` épinglé) ; écrans ci-dessus. Simulations du client de 18 essais d'écran adaptées (`tests/helpers/client-pin-mock.ts`). `--repeat-each=5` sur ux-droits-sans-trace, a5b-fiche-supprimee, uc08-lecture-limitee, t8-comptes-limites, tl3-comptes-limites : 35/35 verts.
+
+2026-11-02 — **Étape 3** : typecheck, `lint:boundaries`, `lint:overlaps` verts ; vitest unit-web 189 fichiers / 1874 essais verts ; e2e complet : 409 verts, 7 ignorés, 2 rouges — `documents-one` (composant ONE absent de ce poste, hors périmètre) et `f1b-signature-fichier` (rouge une fois sous charge, 6/6 vert rejoué seul ; fichier sans lien avec les comptes courus).
+
 ## Demandes au coordinateur
 
+- À l'intégration : `use-card-copy.ts` (`permissionFor` puis appels) et `ItemEditor.tsx` (`permissionFor`, `callIfAllowed`), fichiers de T7a+T7b, ne sont pas épinglés. `callIfAllowed` l'est déjà pour ses appels ; seuls les appels manuels après `permissionFor` restent sur le compte appris.
+
 ## Limites
+
+- Un appel manuel après `permissionFor` (sans `decisionFor`/`callFor`) suit encore le compte appris du client : ancienne limite, écrite en tête de `permissions.ts`.
+- Une écriture préparée sous X qui arrive sous Y est refusée sans être faite, sans inscription au Journal : voulu (D-116). L'écran se recharge.
+- Épinglage à `undefined` (mode individuel ou statut non lu) : l'appel suit le compte appris.
+- Aucun vrai refus n'est retiré du Journal (essais d'intégration et témoin e2e).
+- Vitest complet : échecs restants hors périmètre, liés à l'absence des composants ONE `build/one/win32-x64/*` (documents-one, formats-*, one-wasm-*) ; non rejoués sur la base.
 
 ## Règles de travail
 

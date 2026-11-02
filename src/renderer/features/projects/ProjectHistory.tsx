@@ -14,9 +14,9 @@
  * `history.list` local, note permanente sur le périmètre, puis « Récupérer auprès du point » (`remote-history`).
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { call, toApiError, type ApiError } from '../../api/client';
+import { call, callFor, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { permissionFor } from '../../components/permissions';
+import { decisionFor } from '../../components/permissions';
 import { Button, EmptyState, ErrorBanner } from '../../components/ui';
 import type { HistoryEvent } from '../../../core/contracts/entities';
 import { HISTORY_PAGE, endState, historyMode, mergeOlder, oldestSeq } from '../../../core/domain/history-page';
@@ -49,16 +49,18 @@ export function ProjectHistory({ ctx }: { ctx: ProjectContext }) {
   // un compte à qui la lecture est refusée n'appelle rien (aucun refus inscrit au Journal).
   const readReach = async () => {
     if (copy) return null;
-    const [history, items] = await Promise.all([permissionFor('history.list', projectId), permissionFor('items.get', projectId)]);
-    return history === 'yes' && items === 'yes' ? ('yes' as const) : history === 'no' ? ('no' as const) : ('partial' as const);
+    const [history, items] = await Promise.all([decisionFor('history.list', projectId), decisionFor('items.get', projectId)]);
+    const reach = history.permission === 'yes' && items.permission === 'yes' ? ('yes' as const) : history.permission === 'no' ? ('no' as const) : ('partial' as const);
+    return { reach, account: history.account };
   };
-  const reach = useQuery(readReach, [projectId, copy], (notices) => notices.some((n) => n.entityKind.startsWith('access')));
+  const reach = useQuery(async () => (await readReach())?.reach ?? null, [projectId, copy], (notices) => notices.some((n) => n.entityKind.startsWith('access')));
   const mode = historyMode({ copy, permission: reach.data ?? null });
   const serverFilter = commentsOnly && mode === 'server';
   const history = useQuery(
     async () => {
-      if ((await readReach()) === 'no') return [];
-      return call('history.list', { projectId, limit: HISTORY_PAGE, includeIncomingLinks: true, ...(serverFilter ? { kinds: ['comment'] } : {}) });
+      const decided = await readReach();
+      if (decided?.reach === 'no') return [];
+      return callFor(decided?.account, 'history.list', { projectId, limit: HISTORY_PAGE, includeIncomingLinks: true, ...(serverFilter ? { kinds: ['comment'] } : {}) });
     },
     [projectId, serverFilter],
   );
