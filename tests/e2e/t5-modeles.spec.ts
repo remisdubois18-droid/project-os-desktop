@@ -5,7 +5,7 @@
  * Aucune date du jour. Essai écrit dans la même passe que le code (écart à « essais d'abord », dit au journal de la fiche).
  */
 import { expect, test, type Page } from '@playwright/test';
-import { sandbox } from './app';
+import { sandbox, shot } from './app';
 import { api, boardMenuButton, chooseBoardEntry, chooseColumnEntry, column, columnMenuButton, setupBoard } from './helpers/tl2-menus';
 
 const card = (page: Page, ref: string) => page.locator(`.kanban-card[data-item-ref="${ref}"]`);
@@ -29,9 +29,11 @@ test('enregistrer comme modèle depuis une fiche, puis la liste « Modèles de c
   await card(page, source.ref).locator('.kanban-card-open').click();
   const section = page.getByTestId('card-reuse');
   await expect(section).toBeVisible();
+  await shot(page, 't5-fiche-reutiliser');
   await section.getByTestId('card-reuse-save').click();
   await expect(page.getByTestId('save-template-dialog')).toBeVisible();
   await expect(page.getByLabel('Nom du modèle (titre de la future carte)')).toHaveValue('Carte 1');
+  await shot(page, 't5-enregistrer-modele');
   await page.getByLabel('Nom du modèle (titre de la future carte)').fill('Modèle de réunion');
   await page.getByTestId('save-template-confirm').click();
   await expect(page.getByTestId('card-reuse-save-status')).toHaveText('Modèle de carte enregistré.');
@@ -55,6 +57,7 @@ test('enregistrer comme modèle depuis une fiche, puis la liste « Modèles de c
   await dialog.getByRole('button', { name: 'Archiver le modèle de carte « Modèle de réunion »' }).click();
   await expect(dialog.getByTestId('templates-status')).toHaveText('Modèle de carte « Modèle de réunion » archivé.');
   await expect(dialog.getByTestId('templates-archived').getByTestId('template-row')).toHaveCount(1);
+  await shot(page, 't5-modeles-liste');
   await expect(dialog.getByTestId('templates-empty')).toBeVisible();
   // Archivé : le modèle n'est plus proposé pour créer une carte.
   await page.getByTestId('templates-close').click();
@@ -87,6 +90,7 @@ test('créer une carte depuis un modèle : titre prérempli et modifiable, champ
   await expect(dialog).toBeVisible();
   await expect(page.getByTestId('from-template-choice')).toBeFocused();
   await expect(page.getByTestId('from-template-title')).toHaveValue('Compte rendu');
+  await shot(page, 't5-depuis-un-modele');
   await page.getByTestId('from-template-title').fill('Compte rendu de mardi');
   await page.getByTestId('from-template-create').click();
   const result = page.getByTestId('from-template-result');
