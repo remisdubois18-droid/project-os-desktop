@@ -89,6 +89,10 @@ export function ProjectsPage() {
   useEffect(() => {
     if (filter === 'trashed') setQuery('');
   }, [filter]);
+  // Le champ n'existe que pour une liste d'au moins 6 projets : sans lui, aucun texte caché ne filtre la liste ni ne revient plus tard.
+  useEffect(() => {
+    if (!searchFieldShown((filter === 'trashed' ? [] : (projects.data ?? [])).length)) setQuery('');
+  }, [filter, projects.data]);
   // Message laissé par une suppression depuis la fiche : annoncé une fois, le titre prend le focus.
   useEffect(() => {
     const m = takeProjectsNotice();
