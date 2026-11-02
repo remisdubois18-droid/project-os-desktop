@@ -1,0 +1,48 @@
+/**
+ * Sources de la recherche globale (T10) : **le seul fichier qui dit quelles tables et quelles colonnes sont lues, avec leur
+ * propriétaire**. Le module `search` n'importe aucun autre module : il lit ces tables en SQL, en lecture seule. L'essai
+ * `tests/unit/t10-sources.test.ts` compare cette liste à `PRAGMA table_info` d'un espace neuf : si la migration d'un autre
+ * chantier change une colonne lue, l'essai casse au lieu de renvoyer des résultats faux.
+ *
+ * INVARIANT (écrit aussi dans `contracts/api/search.ts`) : `search.run` rend un résultat **brut, non filtré** ; il n'est appelé
+ * que par le dispatcher de l'API, dont le filtre de droits (`filterResult`, module `access`) le réduit avant toute sortie.
+ * Aucun module n'appelle `search.run`.
+ *
+ * Données hostiles (D-60 (14)) : l'archive est jointe à `items` avec `project_id` égal ; un commentaire dont le projet diffère de
+ * celui de sa carte est ignoré ; un `fields` illisible ou un `type_key` inconnu de la méthode ignore la ligne.
+ */
+
+export interface SearchSource {
+  table: string;
+  /** Module qui possède la table (et sa migration). */
+  owner: string;
+  columns: readonly string[];
+}
+
+export const SEARCH_SOURCES: readonly SearchSource[] = [
+  { table: 'projects', owner: 'core', columns: ['id', 'name', 'code', 'description', 'method_key', 'method_version', 'updated_at', 'deleted_at'] },
+  { table: 'items', owner: 'core', columns: ['id', 'project_id', 'type_key', 'ref', 'title', 'fields', 'updated_at', 'deleted_at'] },
+  { table: 'meeting_details', owner: 'meetings', columns: ['meeting_id', 'project_id', 'meeting_type'] },
+  { table: 'board_archived_cards', owner: 'boards', columns: ['item_id', 'project_id'] },
+  { table: 'board_archived_columns', owner: 'boards', columns: ['column_id', 'project_id', 'view_key'] },
+  { table: 'board_columns', owner: 'boards', columns: ['id', 'project_id', 'view_key'] },
+  { table: 'board_placements', owner: 'boards', columns: ['item_id', 'view_key', 'project_id', 'column_id'] },
+];
+
+/** Lignes lues par page : la lecture cède la main entre deux pages. */
+export const PAGE_SIZE = 1000;
+
+export const SQL = {
+  projects: 'SELECT id, name, code, description, method_key, method_version, updated_at, deleted_at FROM projects ORDER BY id',
+  project: 'SELECT id, name, code, description, method_key, method_version, updated_at, deleted_at FROM projects WHERE id = ?',
+  itemsPage: 'SELECT id, type_key, ref, title, fields, updated_at, deleted_at FROM items WHERE project_id = ? AND id > ? ORDER BY id LIMIT ?',
+  meetingTypes: 'SELECT meeting_id, meeting_type FROM meeting_details WHERE project_id = ?',
+  /** Carte archivée une à une : l'archive est jointe à `items` avec le même projet (une ligne forgée d'un autre projet est ignorée). */
+  archivedCards: 'SELECT a.item_id AS item_id FROM board_archived_cards a JOIN items i ON i.id = a.item_id AND i.project_id = a.project_id WHERE a.project_id = ?',
+  /** Cartes rangées dans une colonne archivée (colonne jointe : une ligne forgée n'est jamais comptée). */
+  archivedColumnCards:
+    'SELECT p.item_id AS item_id, p.view_key AS view_key FROM board_placements p ' +
+    'JOIN board_archived_columns ac ON ac.column_id = p.column_id AND ac.project_id = p.project_id AND ac.view_key = p.view_key ' +
+    'JOIN board_columns c ON c.id = ac.column_id AND c.project_id = ac.project_id AND c.view_key = ac.view_key ' +
+    'JOIN items i ON i.id = p.item_id AND i.project_id = p.project_id WHERE p.project_id = ?',
+} as const;

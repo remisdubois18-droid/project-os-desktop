@@ -49,6 +49,8 @@ import type {
 } from '../../../core/contracts/entities';
 import type { DependencyOverview, DependencyTarget, PortfolioItemRef, PortfolioOverview, PortfolioProjectRow, SharedCapacity, SharedWorkload } from '../../../core/contracts/api/portfolio';
 import type { MeetingDetail, MeetingProposal, MeetingSummary, Preparation, ProposalAlert } from '../../../core/contracts/api/meetings';
+import type { SearchHit as GlobalSearchHit, SearchRawResult, SearchRawRow, SearchResult as GlobalSearchResult } from '../../../core/contracts/api/search';
+import { cutPage, rankLines, SEARCH_PAGE_DEFAULT, SEARCH_PAGE_MAX, SEARCH_SORTS, type RankInput, type SearchField, type SearchSort } from '../../../core/domain/search-rank';
 import type { Divergence, DivergenceReport, DocumentSummary, SearchHit, TemplatePreview } from '../../../core/contracts/api/documents';
 import type { ConnectorAnalysis, ConnectorPolicyRun, ConnectorSummary, ConnectorSync, ConnectorSyncDetail, ConnectorSyncRow } from '../../../core/contracts/api/connectors';
 import type { DocumentScan, ImportBatch, ImportBatchDetail, ImportPreview, ImportRowPreview } from '../../../core/contracts/api/imports';
@@ -1154,7 +1156,10 @@ export class AccessService {
    *   (`finance.capacities`, `portfolio.capacities`, et `ignoredCapacities` des vues de charge), qui peuvent égaler le
    *   responsable d'un objet illisible — donnée du module, sans lien à un objet (point ouvert, D9).
    */
-  filterResult(method: string, result: unknown, profile: Actor): unknown {
+  filterResult(method: string, result: unknown, profile: Actor, params?: unknown): unknown {
+    // Recherche globale (T10) : traitée **avant** le cas du mode individuel — le résultat brut du module ne sort jamais tel
+    // quel ; en mode individuel, seuls le classement et la coupe s'appliquent.
+    if (method === 'search.run') return this.filterSearch(result as SearchRawResult, profile, params);
     if (!this.isTeam()) return result;
     // Graphe des dépendances (MC19-K-8) : extrémités d'un projet illisible masquées.
     if (method === 'portfolio.dependencies' && result && typeof result === 'object') return this.maskDependencies(result as DependencyOverview, profile);
@@ -2714,6 +2719,114 @@ export class AccessService {
       if (!memo.has(projectId)) memo.set(projectId, this.listsProject(account, projectId));
       return memo.get(projectId)!;
     };
+  }
+
+  /**
+   * Recherche globale (T10, `search.run`) : le module rend des lignes **brutes, non coupées** ; ce filtre est le cœur du lot. Dans
+   * cet ordre : (i) retire chaque ligne que le compte ne lit pas, **avec les mêmes décisions que les listes** — projet : lu en
+   * entier, ou résumé projeté (`listsProject`, **nom seulement**), supprimé (A5) seulement s'il lit le projet et peut le
+   * restaurer ; carte et réunion : `items.get` (`itemReader`, invité et copie partielle compris) ; commentaire : `items.get` et
+   * `comment.list` ; (ii) retire de chaque ligne conservée les **champs que le compte ne lit pas** ; (iii) ne garde la ligne que si
+   * les mots trouvés dans les seuls champs lisibles couvrent **tous** les mots (un compte n'apprend jamais qu'un mot figure
+   * dans un champ qu'il ne lit pas) ; (iv) recalcule score, extrait et ordre sur ces seuls champs (`rankLines`) **avant** toute
+   * coupe ; la date d'un projet lu en résumé est neutralisée ; (v) `total` compte les lignes conservées, puis coupe à `limit`
+   * à partir de `offset`. Archivée : seulement pour qui lit le tableau (`board.get`), sinon la carte est ordinaire ; corbeille :
+   * seulement pour qui peut restaurer. Le nom du projet n'est rendu que s'il figure dans `projects.list` du compte. Rien n'est
+   * mémorisé entre deux appels : un droit retiré joue à la recherche suivante.
+   * Limite écrite : au plafond de lignes brutes, `capped` n'est rendu qu'à un compte qui voit au moins un résultat (un seuil, jamais
+   * un nombre) ; il dit seulement que la recherche est incomplète.
+   */
+  private filterSearch(raw: SearchRawResult, profile: Actor, params: unknown): GlobalSearchResult {
+    const p = (params && typeof params === 'object' ? params : {}) as { includeArchived?: unknown; sort?: unknown; offset?: unknown; limit?: unknown };
+    const includeArchived = p.includeArchived === true;
+    const sort: SearchSort = SEARCH_SORTS.includes(p.sort as SearchSort) ? (p.sort as SearchSort) : 'relevance';
+    const offset = typeof p.offset === 'number' && Number.isInteger(p.offset) && p.offset >= 0 ? p.offset : 0;
+    const limit = typeof p.limit === 'number' && Number.isInteger(p.limit) && p.limit >= 1 ? Math.min(p.limit, SEARCH_PAGE_MAX) : SEARCH_PAGE_DEFAULT;
+    const empty: GlobalSearchResult = { hits: [], total: 0, more: false, capped: false };
+    // Un résultat qui n'a pas la forme brute n'est jamais rendu tel quel.
+    if (!raw || !Array.isArray(raw.rows) || typeof raw.wordCount !== 'number') return empty;
+    const team = this.isTeam();
+    const account = team ? this.callerAccount(profile.id) : null;
+    const canRead = new Map<string, boolean>();
+    const decide = (method: string, projectId: string): boolean => {
+      const key = `${method}|${projectId}`;
+      if (!canRead.has(key)) canRead.set(key, this.decideFor(method, { projectId }, account).allowed);
+      return canRead.get(key)!;
+    };
+    const listed = team ? this.listedMemo(account) : () => true;
+    const everyItem = team && this.readsEveryItem(account, null);
+    const reads = team && !everyItem ? this.itemReader(account, [...new Set(raw.rows.flatMap((r) => (r.itemId ? [r.itemId] : [])))]) : null;
+    const itemRead = (id: string): boolean => !team || everyItem || reads!.item(id);
+    const lookup = this.lookup;
+    const readOn = new Map<string, (target: CallTarget) => boolean>();
+    const readItemMethod = (method: string, param: string, id: string): boolean => {
+      if (!readOn.has(method)) readOn.set(method, this.readGranted(method, account));
+      return readOn.get(method)!(resolveTarget(ACCESS_RULES.get(method)!.target, { [param]: id }, lookup));
+    };
+
+    const lines: (RankInput & { row: SearchRawRow; state: SearchRawRow['state']; shownProject: string | null; summary: boolean })[] = [];
+    for (const row of raw.rows) {
+      let allowed: ReadonlySet<SearchField> | null = null;
+      let state = row.state;
+      let summary = false;
+      if (!team) {
+        allowed = new Set(row.fields.map((f) => f.field));
+        if (state === 'archived' && !includeArchived) continue;
+      } else if (row.kind === 'project') {
+        const full = decide('projects.get', row.projectId);
+        if (row.projectDeleted) {
+          if (!(full && decide('projects.restore', row.projectId))) continue;
+          allowed = new Set<SearchField>(['name', 'code', 'description']);
+        } else if (full) allowed = new Set<SearchField>(['name', 'code', 'description']);
+        else if (listed(row.projectId)) {
+          // Résumé projeté : nom seulement (`partialSummary`) ; code, description et date de modification ne sont pas lus.
+          allowed = new Set<SearchField>(['name']);
+          summary = true;
+        } else continue;
+      } else {
+        if (!row.itemId || !itemRead(row.itemId)) continue;
+        if (row.kind === 'comment' && !readItemMethod('comment.list', 'itemId', row.itemId)) continue;
+        if (state === 'trash') {
+          // Corbeille : seulement pour qui peut restaurer (le projet supprimé, ou l'élément).
+          const may = row.projectDeleted ? decide('projects.get', row.projectId) && decide('projects.restore', row.projectId) : readItemMethod('items.restore', 'id', row.itemId);
+          if (!may) continue;
+        } else if (state === 'archived') {
+          // Archivée : l'état ne se montre qu'à qui lit le tableau ; sinon la carte est une carte ordinaire.
+          if (decide('board.get', row.projectId)) {
+            if (!includeArchived) continue;
+          } else state = null;
+        }
+        allowed = new Set<SearchField>(row.kind === 'comment' ? ['comment'] : row.kind === 'meeting' ? ['title', 'ref', 'type'] : ['title', 'ref', 'description', 'assignee']);
+      }
+      const shown = allowed;
+      lines.push({
+        id: `${row.kind}:${row.id}`,
+        updatedAt: summary ? '' : row.updatedAt,
+        projectName: !team || listed(row.projectId) ? row.projectName : '',
+        title: row.title,
+        fields: row.fields.filter((f) => shown.has(f.field)),
+        row,
+        state,
+        shownProject: !team || listed(row.projectId) ? row.projectName : null,
+        summary,
+      });
+    }
+    const ranked = rankLines(lines, raw.wordCount, sort);
+    const { page, total, more } = cutPage(ranked, offset, limit);
+    const hits: GlobalSearchHit[] = page.map(({ line, snippet, snippetField }) => ({
+      kind: line.row.kind,
+      id: line.row.id,
+      projectId: line.row.projectId,
+      itemId: line.row.itemId,
+      projectName: line.shownProject,
+      title: line.row.title,
+      ref: line.summary ? '' : line.row.ref,
+      typeLabel: line.row.typeLabel,
+      state: line.state,
+      snippet: snippetField === 'title' || snippetField === 'name' ? '' : snippet,
+      snippetField,
+    }));
+    return { hits, total, more, capped: raw.capped === true && total > 0 };
   }
 
   /**
