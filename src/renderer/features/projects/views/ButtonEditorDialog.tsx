@@ -111,7 +111,7 @@ export function ButtonEditorDialog({ scope, initial, columns, templates, labelNa
   };
 
   const select = (key: string, value: string, set: (v: string) => void, options: readonly { value: string; label: string }[]) => (
-    <select id={`${id}-${key}`} value={value} onChange={(e) => set(e.target.value)}>
+    <select id={`${id}-${key}`} data-testid={`automation-editor-${key}`} value={value} onChange={(e) => set(e.target.value)}>
       {options.map((o) => (
         <option key={o.value} value={o.value}>
           {o.label}
