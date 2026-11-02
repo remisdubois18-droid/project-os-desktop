@@ -8,6 +8,8 @@
 import type { CardFileCounts } from '../../../../core/contracts/api/cardfiles';
 import type { ChecklistCounts } from '../../../../core/contracts/api/checklists';
 import type { CommentCounts } from '../../../../core/contracts/api/comments';
+import { lateCount } from '../../../../core/domain/checklist-cases';
+import { toIsoDate } from '../../../../core/domain/dates';
 import { useQuery } from '../../../api/hooks';
 import { callIfAllowed } from '../../../components/permissions';
 import type { ProjectContext } from '../../types';
@@ -18,6 +20,8 @@ export interface CardCount {
   files: number;
   /** Progression des cases cochées (toutes les listes de la carte) ; `null` quand la carte n'a pas de case ou que rien n'est lu. */
   cases?: { done: number; total: number } | null | undefined;
+  /** Nombre de cases non cochées dont l'échéance est passée (T7b) : calculé ici avec la date du jour du poste, jamais par le serveur. */
+  late?: number | undefined;
 }
 
 const NONE: CardCount = { comments: 0, files: 0, cases: null };
@@ -40,6 +44,7 @@ export function useCardCounts(ctx: ProjectContext): CardCounts {
     [projectId, copy],
     (n) => n.some((x) => (x.entityKind === 'card_file' && x.projectId === projectId) || x.entityKind.startsWith('access')),
   ).data;
+  const today = toIsoDate(new Date());
   const cases = useQuery<ChecklistCounts | null>(
     () => (copy ? Promise.resolve(null) : callIfAllowed('checklist.counts', { projectId }, projectId)),
     [projectId, copy],
@@ -48,7 +53,12 @@ export function useCardCounts(ctx: ProjectContext): CardCounts {
   return {
     of: (itemId) => {
       const c = cases?.counts[itemId];
-      return { comments: comments?.counts[itemId] ?? NONE.comments, files: files?.counts[itemId] ?? NONE.files, cases: c && c.total > 0 ? { done: c.done, total: c.total } : null };
+      return {
+        comments: comments?.counts[itemId] ?? NONE.comments,
+        files: files?.counts[itemId] ?? NONE.files,
+        cases: c && c.total > 0 ? { done: c.done, total: c.total } : null,
+        late: c ? lateCount(c.dues, today) : 0,
+      };
     },
   };
 }
