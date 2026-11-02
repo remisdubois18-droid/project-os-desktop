@@ -81,3 +81,48 @@ export function matchesProjectSearch(query: string, project: { name: string; cod
 export function searchFieldShown(projectCount: number): boolean {
   return projectCount >= SEARCH_MIN_PROJECTS;
 }
+
+/* ------------------------------------------------------------------ File d'écritures (sans lien avec l'écran) */
+
+export type MarksTarget = 'workspace' | 'station';
+
+/** Ce que la file lit juste avant d'écrire. `null` : lecture non permise. */
+export interface MarksSnapshot {
+  marks: ProjectMarks;
+  accountKey: string | null;
+  writesTo: MarksTarget | null;
+}
+
+export interface MarksIO {
+  read(): Promise<MarksSnapshot | null>;
+  write(marks: ProjectMarks, target: MarksTarget): Promise<void>;
+}
+
+export type UpdateStatus = 'written' | 'unchanged' | 'impossible';
+
+const sameList = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
+export const sameMarks = (a: ProjectMarks, b: ProjectMarks) => sameList(a.favorites, b.favorites) && sameList(a.recent, b.recent);
+
+/**
+ * File d'écritures : chaque mise à jour relit le document, applique `mutate`, n'écrit **que si le résultat diffère**
+ * (un projet déjà premier des récents ne réécrit rien), puis laisse la place à la suivante. Une mise à jour qui échoue
+ * ne bloque pas les suivantes.
+ */
+export function createMarksQueue(io: MarksIO) {
+  let tail: Promise<unknown> = Promise.resolve();
+  function update(mutate: (current: ProjectMarks) => ProjectMarks): Promise<UpdateStatus> {
+    const run = async (): Promise<UpdateStatus> => {
+      const snap = await io.read();
+      if (!snap || snap.accountKey === null || snap.writesTo === null) return 'impossible';
+      const next = mutate(snap.marks);
+      if (sameMarks(next, snap.marks)) return 'unchanged';
+      await io.write(next, snap.writesTo);
+      return 'written';
+    };
+    const result = tail.then(run, run);
+    tail = result.catch(() => undefined);
+    return result;
+  }
+  return { update };
+}
+
