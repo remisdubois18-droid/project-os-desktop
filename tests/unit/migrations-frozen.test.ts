@@ -13,6 +13,7 @@ import type { Db } from '../../src/backend/db/sqlite';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import { upgradeStationRangesForRealign } from '../../src/backend/modules/sync/station';
 import { encodeStartRank } from '../../src/backend/modules/core/migrations';
+import { frozenDefaultListId } from '../../src/backend/modules/checklists/migrations';
 import { cutStartName, planStartColumns, startColumnId, startViewsOf } from '../../src/backend/modules/boards/migrations';
 
 /** SQL exécuté par une migration (texte seul, espaces normalisés ; les paramètres ne comptent pas). */
@@ -291,6 +292,8 @@ const INTEGRATED: Record<string, string> = {
   'projectfile.0001_project_relays': 'f4a485fa19cdeb4d3ccd4de6fe533afcfd68e150824cfca687817998e886ea8d',
   // F1B (2026-11-01) : personnes reconnues par ce poste, une table propre au poste créée vide (DDL seul) ; figée dès l'intégration (règle 11).
   'projectfile.0002_project_signers': '779c4b185c6fcd15696bef2dd1d975bc7daab5f04b2b30f6cc5a467412e4d781',
+  // T7a (2026-11-02) : plusieurs listes par carte (table répliquée `checklist_lists`, colonne `list_id`) ; figée dès l'intégration (règle 11).
+  'checklists.0002_lists': '09d8185f33ffdabc939d2d92ce13601852e7bad77c401a31c5df12c58d4dd420',
 };
 
 /**
@@ -317,6 +320,8 @@ const INTEGRATED_READS: Record<string, string> = {
   'core.0012_item_rank': 'ae3a8207ef893d8de7e374b6dd417f027b774d05a8e2c7b7e0878fd1189fbfa5',
   // K-LIBRE (2026-10-29) : lit les projets avant d'écrire les colonnes de départ.
   'boards.0004_free_columns': 'da02a827b54261a23502a2b52f28d45ff2ac6aae23fda4cfd5f4ce06e3c5f818',
+  // T7a (2026-11-02) : lit les cases avant d'écrire les listes (une par carte, lignes déterministes).
+  'checklists.0002_lists': '2e4b26fd0f4df462e0c3cbdf5ffe1631ee6a84da766ce6fd633f0ab0b893dc9d',
 };
 
 /**
@@ -349,6 +354,8 @@ const INTEGRATED_SOURCES: Record<string, string> = {
   'core.0012_item_rank': 'f18a19e5c19f01e0bd9a4465aaef4a111bb13c2c16c3942fbaaf60e9c49f6691',
   // K-LIBRE (2026-10-29) : boucles sur les projets, les vues, les cartes et les limites lus.
   'boards.0004_free_columns': 'f3e8bf52a090e427f41ed987c059d39cf99c0035cf09aa566faa469687d242e0',
+  // T7a (2026-11-02) : boucle sur les cartes lues, une liste déterministe par carte.
+  'checklists.0002_lists': '90e0d9cf748f3cbbf335f15fef718679bf1330c28ab6581c612ff07e2b96f621',
 };
 
 /**
@@ -368,6 +375,8 @@ const INTEGRATED_HELPERS: Record<string, { fn: () => string; hash: string }> = {
   'boards.0004_free_columns → startViewsOf': { fn: () => startViewsOf.toString(), hash: '0de4960f441427996d208dbc3999b8e11c036e032284e9eb128de2db7211aa0f' },
   'boards.0004_free_columns → startColumnId': { fn: () => startColumnId.toString(), hash: '7f15e405c27052f4d6c25068aa4c626dbc5becd7f837d1c0ec56583859dde6b4' },
   'boards.0004_free_columns → cutStartName': { fn: () => cutStartName.toString(), hash: '7a1b064a5ed6c75cba72df5a2f3ef939bd2fa8acda36e489f0fc4cbec5056483' },
+  // T7a : la copie figée de la dérivation de l'identifiant de la liste par défaut, écrite par `checklists.0002_lists`.
+  'checklists.0002_lists → frozenDefaultListId': { fn: () => frozenDefaultListId.toString(), hash: '063a0c8c99a94e4edea4d8a7b540bd7ec0221cc5cbb7ca43b0a3fdbdf717c4b3' },
   'boards.0004_free_columns → planStartColumns': { fn: () => planStartColumns.toString(), hash: '30b08e7f6deb5c86a53bac39e4465eaac2cf8f48721ac8772e64e380f5a168bb' },
 };
 
