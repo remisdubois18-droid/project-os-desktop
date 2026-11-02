@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { normalizePaste, PASTE_MAX_LINES } from '../../src/core/domain/board-paste';
-import { runPaste, type PasteCall } from '../../src/renderer/features/projects/views/use-paste-cards';
+import { runPaste, type PasteCall } from '../../src/renderer/features/projects/views/card-copy-run';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;
