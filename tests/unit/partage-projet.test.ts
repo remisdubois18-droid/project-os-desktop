@@ -93,16 +93,16 @@ describe('rôles système du partage', () => {
 });
 
 describe('anyAccount : tout compte actif crée ses projets (RC-16)', () => {
-  it('seulement projects.create, projects.list, methods.list, methods.get', () => {
+  it('seulement projects.create, projects.list, methods.list, methods.get, search.run (T10)', () => {
     const flagged = [...RULES.values()].filter((r) => r.anyAccount).map((r) => r.method).sort();
-    expect(flagged).toEqual(['methods.get', 'methods.list', 'projects.create', 'projects.list']);
-    // Aucune méthode « toujours permise » ajoutée par ce chantier : les quatre sont précisées, pas « always ».
+    expect(flagged).toEqual(['methods.get', 'methods.list', 'projects.create', 'projects.list', 'search.run']);
+    // Aucune méthode « toujours permise » ajoutée : les cinq sont précisées, pas « always ».
     for (const m of flagged) expect(RULES.get(m)!.status).toBe('precise');
   });
 
   it('un compte sans aucun rôle crée un projet et lit les listes, mais rien d’autre ; un compte désactivé, rien', () => {
     const s = state([acc('n', 'Nina'), acc('x', 'Xavier', false)], []);
-    for (const m of ['projects.create', 'projects.list', 'methods.list', 'methods.get']) {
+    for (const m of ['projects.create', 'projects.list', 'methods.list', 'methods.get', 'search.run']) {
       expect(can(m, s, 'n', null), m).toBe(true);
       expect(can(m, s, 'x', null), `désactivé ${m}`).toBe(false);
     }
