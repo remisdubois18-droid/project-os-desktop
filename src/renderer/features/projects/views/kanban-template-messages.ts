@@ -12,7 +12,7 @@ export const FROM_TEMPLATE_ENTRY = 'Ajouter une carte depuis un modèle…';
 
 // ---- Ce que garde un modèle (phrase de la fiche, exacte)
 export const TEMPLATE_HELP =
-  'Un modèle de carte garde le titre, les champs saisis, les étiquettes (par leur nom) et la liste à cocher d’une carte. Il appartient à ce projet et suit le fichier du projet. Une étiquette renommée ou retirée n’est pas posée.';
+  'Un modèle de carte garde le titre, les champs saisis, les étiquettes (par leur nom) et les cases de la liste à cocher d’une carte, à la suite dans une seule liste « Liste à cocher » (les titres des listes ne sont pas gardés). Il appartient à ce projet et suit le fichier du projet. Une étiquette renommée ou retirée n’est pas posée.';
 export const TEMPLATE_NO_EDIT = 'Un modèle de carte ne se modifie pas : enregistrez-en un nouveau, puis archivez l’ancien.';
 
 // ---- Enregistrer depuis la fiche
