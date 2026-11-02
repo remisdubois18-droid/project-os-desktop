@@ -24,6 +24,8 @@ import { ExportScopePublisher } from './export-scope-publisher';
 import { ArchiveMention } from './KanbanArchivePanel';
 import { KanbanFilterBar } from './KanbanFilterBar';
 import { FILTER_EMPTY_LIST } from './kanban-filter-messages';
+import { LIST_LABELS_HEADER, LIST_LABELS_LIMITED } from './list-labels-messages';
+import { ListLabelsCell } from './ListLabelsCell';
 import { ModuleCellView, useModuleColumnValues } from './module-columns';
 import { useViewFilter } from './use-shared-filter';
 import { ViewActions } from './view-actions';
@@ -62,6 +64,12 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
   // Retard : règle du noyau (R1), affiché à côté du statut (ou du titre sans colonne de statut).
   const late = useMemo(() => overdueIds(def, ctx.items), [def, ctx.items]);
   const lateColumn = columns.includes('state') ? 'state' : 'title';
+  // Colonne d'écran « Étiquettes » (T8) : après les colonnes de la méthode, jamais dans l'export ni dans le tri ; seulement si le compte
+  // lit les étiquettes (sinon une phrase) et si l'une d'elles est posée sur un élément de la vue. Lues par le filtre commun : aucune lecture de plus.
+  const labels = filter.labels;
+  const labelsLimited = !copy && labels.limited;
+  const labelledIds = useMemo(() => new Set((labels.state?.assignments ?? []).map((a) => a.itemId)), [labels.state]);
+  const showLabels = !copy && !labels.limited && rows.some((i) => labelledIds.has(i.id));
 
   return (
     <div className="view view-list" data-view={view.key} data-filter-frame="" {...filter.frameProps}>
@@ -85,6 +93,11 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
         <span className="muted small">{copy ? copyScopeCount(rows.length) : plural(rows.length, 'élément', 'éléments', 'Aucun élément')}</span>
         <ViewActions view={view} ctx={ctx} options={options} />
       </div>
+      {labelsLimited && (
+        <p className="muted small" data-testid="list-labels-limited">
+          {LIST_LABELS_LIMITED}
+        </p>
+      )}
       {computed.error && <ErrorBanner error={computed.error} />}
       {rows.length === 0 ? (
         copy ? (
@@ -110,6 +123,7 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
                     </button>
                   </th>
                 ))}
+                {showLabels && <th scope="col">{LIST_LABELS_HEADER}</th>}
               </tr>
             </thead>
             <tbody>
@@ -132,6 +146,7 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
                         {c !== 'ref' && c !== 'title' && c !== 'state' && c !== 'phase' && !isModuleColumn(c) && displayValue(type?.fields.find((f) => f.key === c), i.fields[c])}
                       </td>
                     ))}
+                    {showLabels && <ListLabelsCell labels={labels.labelsOf(i.id)} />}
                   </tr>
                 );
               })}
