@@ -8,10 +8,12 @@ import type { BackendModule, Handlers, ModuleContext } from '../types';
 import { BoardArchiveService } from './archive';
 import { boardsMigrations } from './migrations';
 import { BoardService } from './service';
+import { BoardTemplateService } from './templates';
 
 function createBoardHandlers(ctx: ModuleContext): Handlers<keyof BoardApi & string> {
   const b = () => ctx.requireSession().service('boards', (s) => new BoardService(s));
   const a = () => ctx.requireSession().service('boards.archive', (s) => new BoardArchiveService(s));
+  const t = () => ctx.requireSession().service('boards.templates', (s) => new BoardTemplateService(s));
   return {
     'board.get': (p) => b().get(p.projectId, p.viewKey),
     'board.createColumn': (p) => b().createColumn(p),
@@ -33,6 +35,10 @@ function createBoardHandlers(ctx: ModuleContext): Handlers<keyof BoardApi & stri
     'board.moveAllCards': (p) => a().moveAllCards(p),
     'board.setIntakeColumn': (p) => a().setIntakeColumn(p),
     'board.moveCards': (p) => a().moveCards(p),
+    'board.getTemplates': (p) => t().getTemplates(p.projectId),
+    'board.saveTemplate': (p) => t().saveTemplate(p),
+    'board.archiveTemplate': (p) => t().archiveTemplate(p),
+    'board.restoreTemplate': (p) => t().restoreTemplate(p),
   };
 }
 
@@ -53,9 +59,11 @@ export const boardsModule: BackendModule = {
    * `board_archived_cards` (T4a) : carte archivée, clé = la carte, portée = le projet ; posée en valeur absolue, aucun identifiant créé.
    * `board_archived_columns` (T4b) : colonne archivée, clé = la colonne, portée = le projet, tableau = la vue ; posée en valeur absolue.
    * `board_intake` (T4b) : colonne qui reçoit les cartes nouvelles, clé = (projet, tableau) ; posée en valeur absolue, aucun identifiant créé.
+   * `board_card_templates`, `board_card_template_labels`, `board_card_template_entries` (T5b) : modèles de carte du projet, ses étiquettes par nom et ses cases ;
+   * identifiants créés par `session.newEntityId()` (imposés au rejeu), valeurs absolues.
    * `board_done` (D3) : case « Terminé » d'une carte, clé = la carte (existante : aucun identifiant créé), posée en valeur absolue.
    */
-  replication: { replicatedTables: ['board_columns', 'board_placements', 'board_display', 'board_limits', 'board_done', 'board_archived_cards', 'board_archived_columns', 'board_intake'] },
+  replication: { replicatedTables: ['board_columns', 'board_placements', 'board_display', 'board_limits', 'board_done', 'board_archived_cards', 'board_archived_columns', 'board_intake', 'board_card_templates', 'board_card_template_labels', 'board_card_template_entries'] },
   tableScopes: {
     board_columns: { kind: 'project', project: { column: 'project_id' } },
     board_placements: { kind: 'project', project: { column: 'project_id' } },
@@ -65,5 +73,8 @@ export const boardsModule: BackendModule = {
     board_archived_cards: { kind: 'project', project: { column: 'project_id' } },
     board_archived_columns: { kind: 'project', project: { column: 'project_id' } },
     board_intake: { kind: 'project', project: { column: 'project_id' } },
+    board_card_templates: { kind: 'project', project: { column: 'project_id' } },
+    board_card_template_labels: { kind: 'project', project: { column: 'project_id' } },
+    board_card_template_entries: { kind: 'project', project: { column: 'project_id' } },
   },
 };

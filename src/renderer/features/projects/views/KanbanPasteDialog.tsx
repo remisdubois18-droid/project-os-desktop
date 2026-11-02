@@ -11,6 +11,7 @@ import {
   PASTE_CANCEL,
   PASTE_CLOSE,
   PASTE_CREATE,
+  PASTE_HELP,
   PASTE_STOP,
   pasteDone,
   pasteFailed,
@@ -87,6 +88,7 @@ export function KanbanPasteDialog({ phase, columnLabel, limitNote, hiddenCount, 
           </ol>
         )}
         {phase.kind !== 'done' && lines.length > shown.length && <p className="small muted">{pasteMore(lines.length - shown.length)}</p>}
+        {phase.kind === 'preview' && <p className="small muted">{PASTE_HELP}</p>}
         {phase.kind === 'preview' && limitNote && (
           <p className="small" data-testid="paste-limit">
             {limitNote}

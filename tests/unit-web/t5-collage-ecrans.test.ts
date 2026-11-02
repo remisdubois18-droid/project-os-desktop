@@ -66,6 +66,7 @@ describe('fenêtre du collage', () => {
     expect(out).toContain('et 3 autres');
     expect(out).toContain('>Annuler<');
     expect(out).toContain('>Créer<');
+    expect(out).toContain(M.PASTE_HELP);
     const hostile = html({ kind: 'preview', lines: ['<img src=x onerror=alert(1)>'] });
     expect(hostile).toContain('&lt;img src=x onerror=alert(1)&gt;');
     expect(hostile).not.toContain('<img');
