@@ -36,7 +36,7 @@ describe('phrases du repli', () => {
     expect(cited.length).toBeLessThanOrEqual(60);
   });
   it('aucun mot interdit (jargon interne)', () => {
-    const all = Object.values(fold).filter((v): v is string => typeof v === 'string');
+    const all = Object.values(fold).filter((v) => typeof v === 'string') as string[];
     for (const text of all) for (const word of ['workflow', 'objet', 'trait', 'Studio', 'dérogation']) expect(text.toLowerCase()).not.toContain(word.toLowerCase());
   });
 });

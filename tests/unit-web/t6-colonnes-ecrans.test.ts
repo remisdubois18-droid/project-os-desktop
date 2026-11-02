@@ -10,7 +10,7 @@ import { InsertColumnDialog } from '../../src/renderer/features/projects/views/K
 import { columnArrowKey } from '../../src/renderer/features/projects/views/use-column-drag';
 import { COLUMN_DRAG_TYPE } from '../../src/core/domain/board-arrange';
 
-const key = (over: Partial<Parameters<typeof columnArrowKey>[0]>) => columnArrowKey({ altKey: true, shiftKey: true, ctrlKey: false, metaKey: false, key: 'ArrowLeft', target: null, ...over });
+const key = (over: Partial<Parameters<typeof columnArrowKey>[0]>) => columnArrowKey({ altKey: true, shiftKey: true, ctrlKey: false, metaKey: false, key: 'ArrowLeft', target: {} as unknown as EventTarget, ...over });
 
 describe('l’en-tête de la colonne', () => {
   it('sans prise, le balisage reste celui d’avant T6 (aucun attribut neuf)', () => {

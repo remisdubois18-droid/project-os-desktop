@@ -9,6 +9,7 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { validateColumnLabel, type FreeColumn } from '../../../../core/domain/board';
 import { rankForColumnMove } from '../../../../core/domain/board';
+import { rankAtEnd } from '../../../../core/domain/board-arrange';
 import { call, toApiError } from '../../../api/client';
 import { Button } from '../../../components/ui';
 import { useToast } from '../../../components/toast';
@@ -30,6 +31,8 @@ export interface KanbanAddColumnProps {
   viewKey: string;
   /** Colonnes réelles du tableau (la colonne provisoire n'en est pas une). */
   columns: readonly FreeColumn[];
+  /** T6a : toutes les colonnes du tableau, archivées comprises (le rang « à la fin » les compte) ; absent : `columns`. */
+  allColumns?: readonly FreeColumn[];
   /** Le tableau n'a aucune colonne : les invites sont affichées. */
   provisional: boolean;
   /** Noms des colonnes de « Commencer avec les étapes de la méthode » ; `null` : pas de cette invite (cartes sans étapes, plus de 10 étapes). */
@@ -40,14 +43,13 @@ export interface KanbanAddColumnProps {
   defaultOpen?: boolean;
 }
 
-export function KanbanAddColumn({ projectId, viewKey, columns, provisional, stepNames, onStarted, defaultOpen = false }: KanbanAddColumnProps) {
+export function KanbanAddColumn({ projectId, viewKey, columns, allColumns, provisional, stepNames, onStarted, defaultOpen = false }: KanbanAddColumnProps) {
   const toast = useToast();
   const [open, setOpen] = useState(defaultOpen);
   const [name, setName] = useState('');
   const [error, setError] = useState('');
   const busy = useRef(false);
   const input = useRef<HTMLInputElement>(null);
-  const last = [...columns].sort((a, b) => (a.rank < b.rank ? -1 : a.rank > b.rank ? 1 : a.id < b.id ? -1 : 1)).map((c) => c.rank);
 
   const locked = async (action: () => Promise<void>) => {
     if (busy.current) return;
@@ -81,7 +83,7 @@ export function KanbanAddColumn({ projectId, viewKey, columns, provisional, step
       setError(check.message);
       return;
     }
-    const where = rankForColumnMove(last, last.length);
+    const where = rankAtEnd(allColumns ?? columns);
     if (!where.ok) {
       setError(ORDER_IMPOSSIBLE);
       return;

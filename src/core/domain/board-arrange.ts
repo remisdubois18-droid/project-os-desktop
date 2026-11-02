@@ -28,6 +28,11 @@ export function rankBeside(all: readonly FreeColumn[], anchorId: string, side: S
   return rankForColumnMove(others.map((c) => c.rank), side === 'before' ? at : at + 1);
 }
 
+/** Rang d'une colonne ajoutée à la fin du tableau : après la dernière colonne, archivées comprises. */
+export function rankAtEnd(all: readonly FreeColumn[]): ColumnMove {
+  return rankForColumnMove([...all].sort(compareFreeColumns).map((c) => c.rank), all.length);
+}
+
 /**
  * Rang d'une colonne `movingId` déposée à l'index `visibleIndex` parmi les colonnes **visibles** sans elle (celles que la personne voit).
  * Au bout : après la dernière visible. Le calcul se fait sur tous les rangs.
@@ -66,7 +71,7 @@ export function dragCarriesColumn(types: readonly string[] | undefined): boolean
 
 /**
  * Colonne des cartes nouvelles à garder quand l'ordre des colonnes visibles passe de `before` à `after` (identifiants). `chosen` : le choix
- * déjà fait (`board_intake`), `null` si personne n'a rien choisi. Un choix qui ne désigne plus une colonne visible vaut « aucun choix ».
+ * déjà fait (le réglage de la colonne des cartes nouvelles), `null` si personne n'a rien choisi. Un choix qui ne désigne plus une colonne visible vaut « aucun choix ».
  * Rend `{ keep }` (l'ancienne première) quand la première colonne change sans choix ; `null` sinon.
  */
 export function firstColumnChange(before: readonly string[], after: readonly string[], chosen: string | null): { keep: string } | null {
@@ -87,7 +92,7 @@ export function validateInsertion(existing: number, name: string): { ok: true; l
 export const CREATED = '@created';
 
 export type ArrangeStep =
-  /** `board.setIntakeColumn` : `cardIds` = les cartes sans rangement, rangées dans `previousId` par la même opération. */
+  /** `setIntakeColumn` : `cardIds` = les cartes sans rangement, rangées dans `previousId` par la même opération. */
   | { kind: 'intake'; columnId: string; previousId: string; cardIds: string[] }
   /** `board.updateColumn` (rang seul). */
   | { kind: 'rank'; id: string; rank: string }
@@ -103,7 +108,7 @@ export interface ArrangeInput {
   all: readonly FreeColumn[];
   /** Colonnes visibles (non archivées). */
   visible: readonly FreeColumn[];
-  /** Colonne des cartes nouvelles déjà choisie (`board_intake`), `null` : aucun choix. */
+  /** Colonne des cartes nouvelles déjà choisie (le réglage de la colonne des cartes nouvelles), `null` : aucun choix. */
   chosen: string | null;
   /** Cartes sans rangement (rangées dans l'ancienne première par le réglage). */
   unplaced: readonly string[];
@@ -132,7 +137,7 @@ function orderAfter(visible: readonly string[], action: ArrangeAction): string[]
 /**
  * Écritures d'un déplacement ou d'une insertion, **dans l'ordre**. Le rang est calculé ici (tous les rangs) ; le service ne calcule rien.
  * Quand la première colonne visible change et que personne n'a rien choisi, l'ancienne première est gardée comme colonne des cartes
- * nouvelles **avant** le geste : `board.setIntakeColumn` ne fait rien sur la colonne qui reçoit déjà (rien à choisir), on passe donc par une
+ * nouvelles **avant** le geste : `setIntakeColumn` ne fait rien sur la colonne qui reçoit déjà (rien à choisir), on passe donc par une
  * autre colonne visible (les cartes sans rangement sont rangées dans l'ancienne première, puis le choix revient sur elle). Sans autre
  * colonne visible (insertion à gauche de l'unique colonne), la colonne est d'abord créée à droite, sert de relais, puis passe à gauche.
  * Si une écriture suivante échoue, l'état visible reste celui d'avant : les cartes ne bougent pas, la seule trace est le choix explicite.
@@ -183,6 +188,17 @@ export function planArrangement(input: ArrangeInput): ArrangePlan | { ok: false;
       { kind: 'rank', id: CREATED, rank: rank.rank },
     ],
   };
+}
+
+/**
+ * Colonne des cartes nouvelles **explicitement choisie** par les écritures déjà faites (`done` premières étapes du plan), ou `null` quand le
+ * plan n'a encore rien choisi. `createdId` : l'identifiant donné par le service à la colonne créée par le plan. Sert à dire la vérité quand le
+ * geste échoue au milieu : après le premier réglage, c'est la colonne relais qui reçoit les cartes nouvelles, pas encore l'ancienne première.
+ */
+export function intakeAfterSteps(steps: readonly ArrangeStep[], done: number, createdId: string | null): string | null {
+  let chosen: string | null = null;
+  for (const s of steps.slice(0, done)) if (s.kind === 'intake') chosen = s.columnId === CREATED ? (createdId ?? s.columnId) : s.columnId;
+  return chosen;
 }
 
 export interface ArrangeApi {
