@@ -30,7 +30,7 @@ let rightsFailFor: string | null = null;
 const denials: string[] = [];
 const dataCalls: string[] = [];
 
-vi.mock('../../src/renderer/api/client', () => ({
+vi.mock('../../src/renderer/api/client', async () => (await import('../helpers/client-pin-mock')).withPinned({
   call: vi.fn(async (method: string, params?: { projectId?: string; id?: string }) => {
     await Promise.resolve();
     const projectId = params?.projectId ?? params?.id;

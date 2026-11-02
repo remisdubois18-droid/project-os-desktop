@@ -15,7 +15,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { FieldDef } from '../../src/core/contracts/method';
 
 const calls: string[] = [];
-vi.mock('../../src/renderer/api/client', () => ({
+vi.mock('../../src/renderer/api/client', async () => (await import('../helpers/client-pin-mock')).withPinned({
   call: (method: string) => {
     calls.push(method);
     return Promise.reject(new Error(`appel inattendu : ${method}`));

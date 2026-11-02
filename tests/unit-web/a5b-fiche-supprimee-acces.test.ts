@@ -17,7 +17,7 @@ const bridge = {
   listError: null as Error | null,
   calls: [] as string[],
 };
-vi.mock('../../src/renderer/api/client', async (importOriginal) => ({
+vi.mock('../../src/renderer/api/client', async (importOriginal) => (await import('../helpers/client-pin-mock')).withPinned({
   ...(await importOriginal<typeof import('../../src/renderer/api/client')>()),
   call: vi.fn(async (method: string, params?: { ids?: string[]; includeDeleted?: boolean }) => {
     bridge.calls.push(method);

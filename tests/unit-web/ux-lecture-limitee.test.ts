@@ -49,7 +49,7 @@ const forbidden = () => Object.assign(new Error('Accès refusé : « Lister les 
 
 vi.mock('../../src/renderer/api/client', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/renderer/api/client')>();
-  return {
+  return (await import('../helpers/client-pin-mock')).withPinned({
     ...actual,
     call: vi.fn(async (method: string, params?: { projectId?: string; id?: string }) => {
       await Promise.resolve();
@@ -69,7 +69,7 @@ vi.mock('../../src/renderer/api/client', async (importOriginal) => {
       return [];
     }),
     onAppEvent: () => () => undefined,
-  };
+  });
 });
 vi.mock('../../src/core/domain/cockpit', () => ({ computeCockpit: () => ({ overdue: [], pendingDecisions: [] }) }));
 

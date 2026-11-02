@@ -10,7 +10,7 @@ let team = true;
 let decision: string | undefined = 'granted';
 let failStatus = false;
 
-vi.mock('../../src/renderer/api/client', () => ({
+vi.mock('../../src/renderer/api/client', async () => (await import('../helpers/client-pin-mock')).withPinned({
   call: vi.fn(async (method: string) => {
     calls.push(method);
     if (method === 'access.status') {
