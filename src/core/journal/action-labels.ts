@@ -155,6 +155,17 @@ export const ACTION_LABELS: Record<string, string> = {
   'comment.added': 'Commentaire ajouté',
   'comment.edited': 'Commentaire modifié',
   'comment.removed': 'Commentaire supprimé',
+  // Listes à cocher d'une carte (T7a, T7b) : le texte de la case et le titre de la liste sont dans le détail de l'événement, le résumé n'en porte aucun.
+  'checklist.added': 'Case ajoutée',
+  'checklist.checked': 'Case cochée',
+  'checklist.unchecked': 'Case décochée',
+  'checklist.renamed': 'Case renommée',
+  'checklist.removed': 'Case retirée',
+  'checklist.moved': 'Case déplacée',
+  'checklist.listAdded': 'Liste à cocher ajoutée',
+  'checklist.listRenamed': 'Liste à cocher renommée',
+  'checklist.listRemoved': 'Liste à cocher retirée',
+  'checklist.listMoved': 'Liste à cocher déplacée',
   // Pièces jointes d'une carte (D2B) : le nom du fichier est dans le résumé, jamais un chemin du poste.
   'cardfile.added': 'Pièce jointe ajoutée',
   'cardfile.removed': 'Pièce jointe retirée',
