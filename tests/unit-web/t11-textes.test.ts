@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import * as M from '../../src/renderer/features/projects/views/automation-messages';
 
-const texts = (): string[] => Object.values(M).flatMap((v) => (typeof v === 'string' ? [v] : typeof v === 'object' && v !== null ? Object.values(v).filter((x): x is string => typeof x === 'string') : []));
+const texts = (): string[] => Object.values(M).flatMap((v): string[] => (typeof v === 'string' ? [v] : typeof v === 'object' && v !== null ? (Object.values(v) as unknown[]).filter((x): x is string => typeof x === 'string') : []));
 
 describe('mots interdits', () => {
   it('aucune phrase fixe ne dit règle, déclencheur, événement, script, identifiant, réplication, quota', () => {
