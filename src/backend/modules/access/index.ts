@@ -173,7 +173,11 @@ export const accessModule: BackendModule = {
   },
   filterApiResult: (ctx) => (call, result) => {
     const session = ctx.app.currentSession;
-    if (!session || session.isClosed) return result;
-    return accessService(session, ctx.secrets).filterResult(call.method, result, ctx.app.profile());
+    if (!session || session.isClosed) {
+      // Une recherche (T10) rend un résultat brut non filtré : sans session, jamais rendu tel quel (l'espace s'est fermé pendant la lecture).
+      if (call.method === 'search.run') throw new PosError('CONFLICT', 'L’espace de travail s’est fermé : relancez la recherche.');
+      return result;
+    }
+    return accessService(session, ctx.secrets).filterResult(call.method, result, ctx.app.profile(), call.params);
   },
 };

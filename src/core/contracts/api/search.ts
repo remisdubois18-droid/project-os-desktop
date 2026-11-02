@@ -1,0 +1,109 @@
+/**
+ * CONTRAT DE MODULE « search » — responsable : chantier T10-RECHERCHE-GLOBALE (recherche globale dans les projets, les cartes,
+ * les réunions, puis les commentaires ; fonction de l'axe D, sans UC du catalogue). Seul le responsable du module modifie ce
+ * fichier.
+ *
+ * Principes :
+ * - **lecture seule** : aucune table, aucune migration, aucune écriture, aucune méthode rejouée, aucun identifiant créé ;
+ * - **lecture directe** (pas d'index) : le module lit les tables d'un projet à la fois et plie en mémoire ;
+ * - `search.run` rend, côté module, un résultat **brut non coupé** (`SearchRawResult`) qui **ne sort jamais tel quel** : le
+ *   filtre de droits (`filterResult`, module `access`) le transforme en `SearchResult` — il retire les lignes et les champs que
+ *   le compte ne lit pas, recalcule score, extrait et ordre sur les seuls champs lisibles, **puis** coupe. `search.run` n'est
+ *   appelé que par le dispatcher de l'API (jamais depuis un autre module) ;
+ * - rien de ce qui est tapé n'est gardé.
+ */
+import { z } from 'zod';
+import type { SearchField, SearchSort } from '../../domain/search-rank';
+import { UUID_PATTERN } from '../../domain/ids';
+import type { ModuleApi } from './common';
+
+export const SEARCH_KINDS = ['project', 'card', 'meeting', 'comment'] as const;
+export type SearchKind = (typeof SEARCH_KINDS)[number];
+export type SearchState = 'archived' | 'trash' | null;
+
+/** Marge de transport : la règle de la requête (200 signes, 10 mots) est celle de `search-text.ts`. */
+const QUERY_TRANSPORT_MAX = 2000;
+/** Projet cherché : la forme d'un identifiant créé par l'application, jamais un chemin ni un texte libre (garde d'usage, leçon 2). */
+const projectId = z.string().regex(UUID_PATTERN, 'Projet non reconnu : rien n’a été cherché.');
+
+export const searchParams = {
+  'search.run': z.strictObject({
+    query: z.string().max(QUERY_TRANSPORT_MAX),
+    kinds: z.array(z.enum(SEARCH_KINDS)).max(SEARCH_KINDS.length).optional(),
+    projectId: projectId.optional(),
+    includeArchived: z.boolean().default(false),
+    includeTrash: z.boolean().default(false),
+    sort: z.enum(['relevance', 'recent', 'project', 'title']).default('relevance'),
+    offset: z.number().int().min(0).max(1_000_000).default(0),
+    limit: z.number().int().min(1).max(100).default(50),
+  }),
+};
+
+/** Mots trouvés dans un champ, avec l'extrait de ce champ (120 signes au plus). */
+export interface SearchRawField {
+  field: SearchField;
+  hits: { word: number; kind: 'word' | 'prefix' | 'part' }[];
+  snippet: string;
+}
+
+/** Ligne brute du module : **jamais rendue à l'écran** (voir l'en-tête). */
+export interface SearchRawRow {
+  kind: SearchKind;
+  /** Identifiant de la ligne : projet, carte, réunion ou commentaire. */
+  id: string;
+  projectId: string;
+  /** Carte, réunion ou carte du commentaire ; `null` pour un projet. */
+  itemId: string | null;
+  projectName: string;
+  /** Nom du projet, titre de la carte ou de la réunion ; pour un commentaire, titre de sa carte. */
+  title: string;
+  ref: string;
+  /** Libellé du type de l'objet (« Action », « Risque »…) ; vide pour un projet. */
+  typeLabel: string;
+  state: SearchState;
+  /** Vrai si le projet de la ligne est à la corbeille (A5). */
+  projectDeleted: boolean;
+  updatedAt: string;
+  fields: SearchRawField[];
+}
+
+export interface SearchRawResult {
+  rows: SearchRawRow[];
+  /** Nombre de mots de la requête (les `word` des champs en sont des indices). */
+  wordCount: number;
+  /** Plafond de lignes brutes atteint. */
+  capped: boolean;
+}
+
+/** Ligne rendue à l'écran, après le filtre de droits. */
+export interface SearchHit {
+  kind: SearchKind;
+  id: string;
+  projectId: string;
+  itemId: string | null;
+  /** Nom du projet ; `null` quand le compte ne le lit pas. */
+  projectName: string | null;
+  title: string;
+  ref: string;
+  typeLabel: string;
+  state: SearchState;
+  /** Extrait d'un champ lisible (120 signes au plus) ; vide si le mot est dans le titre ou le nom. */
+  snippet: string;
+  snippetField: SearchField | null;
+}
+
+export interface SearchResult {
+  hits: SearchHit[];
+  /** Nombre de lignes que le compte voit (jamais d'autres). */
+  total: number;
+  more: boolean;
+  /** Plafond de lignes atteint : la recherche est incomplète, la personne doit l'affiner. */
+  capped: boolean;
+}
+
+export interface SearchResults {
+  'search.run': SearchResult;
+}
+
+export type SearchApi = ModuleApi<typeof searchParams, SearchResults>;
+export type { SearchSort };
