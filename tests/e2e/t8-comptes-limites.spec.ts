@@ -89,3 +89,75 @@ test('T8a : la Liste montre les étiquettes à qui les lit, une phrase sinon ; l
   expect(content(after)).toBe(content(before));
   await app.close();
 });
+
+test('T8b : le Planning d’un compte qui ne lit ni les étiquettes ni les colonnes — « Étiquette » et « Colonne » inactifs avec leur raison, aucun nom rendu, « Responsable » possible', async () => {
+  test.setTimeout(300_000);
+  const s = sandbox();
+  const { app, page } = await launch(s);
+  await applyHostedDisplay(app);
+  await page.getByLabel('Nom de l’espace').fill('Limites planning');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Limites planning'));
+  await page.getByLabel('Votre nom').fill('Camille');
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByTestId('menu-model-choice').getByRole('button', { name: 'Décider plus tard' }).click();
+  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await page.getByRole('radio', { name: /Tableau libre/ }).check();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByLabel('Nom du projet').fill('Planning privé');
+  await page.getByRole('button', { name: 'Créer le projet' }).click();
+  const projectId = (await api<{ id: string; name: string }[]>(page, 'projects.list', {})).find((p) => p.name === 'Planning privé')!.id;
+  const today = toIsoDate(new Date());
+  const a = (await api<{ id: string }>(page, 'items.create', { projectId, typeKey: 'carte', title: 'Rapport', fields: { echeance: today, responsable: 'Marie' } })).id;
+  await api(page, 'items.create', { projectId, typeKey: 'carte', title: 'Réunion', fields: { echeance: today, responsable: 'Zoé' } });
+  const label = (await api<{ labels: { id: string; name: string }[] }>(page, 'label.create', { projectId, name: 'Confidentiel', color: 'rouge' })).labels.find((l) => l.name === 'Confidentiel')!.id;
+  await api(page, 'label.attach', { itemId: a, labelId: label });
+  await api(page, 'board.createColumns', { projectId, viewKey: 'kanban', columns: [{ label: 'Colonne secrète', rank: 'a' }, { label: 'Autre colonne', rank: 'b' }] });
+
+  const owner = (await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true })).currentAccount;
+  const lou = await api<{ id: string }>(page, 'access.createAccount', { name: 'Lou' });
+  const role = await api<{ id: string }>(page, 'access.createRole', {
+    name: 'Lecture des projets et des éléments',
+    permissions: [
+      { grant: { kind: 'group', group: 'projects', nature: 'read' }, scope: { kind: 'workspace' } },
+      { grant: { kind: 'capability', method: 'items.list' }, scope: { kind: 'workspace' } },
+      { grant: { kind: 'capability', method: 'items.get' }, scope: { kind: 'workspace' } },
+    ],
+  });
+  await api(page, 'access.assign', { accountId: lou.id, roleId: role.id, scope: { kind: 'project', projectId } });
+  const before = await history(page);
+
+  // Compte qui lit tout : les trois regroupements sont possibles.
+  await page.locator('.sidebar-sub').getByRole('button', { name: 'Planning privé' }).click();
+  await tab(page, 'Planning').click();
+  const group = (name: string) => page.getByRole('radiogroup', { name: 'Regrouper par' }).getByRole('radio', { name });
+  await expect(group('Étiquette')).not.toHaveAttribute('aria-disabled', 'true');
+  await expect(group('Colonne')).not.toHaveAttribute('aria-disabled', 'true');
+  await group('Colonne').click();
+  await expect(group('Colonne')).toBeChecked();
+  await expect(page.locator('.timeline-lane-title')).toHaveText(['Colonne : Colonne secrète · 2 éléments']);
+
+  // Compte à lecture limitée : le choix du poste précédent n'est pas repris ; deux entrées inactives avec leur raison, aucun nom.
+  await api(page, 'access.selectAccount', { accountId: lou.id });
+  await page.locator('.sidebar-sub').getByRole('button', { name: 'Planning privé' }).click();
+  await tab(page, 'Planning').click();
+  await expect(group('Aucun regroupement')).toBeChecked();
+  await expect(group('Étiquette')).toHaveAttribute('aria-disabled', 'true');
+  await expect(group('Colonne')).toHaveAttribute('aria-disabled', 'true');
+  await expect(group('Responsable')).not.toHaveAttribute('aria-disabled', 'true');
+  const groupBox = page.getByRole('radiogroup', { name: 'Regrouper par' });
+  await expect(groupBox).toContainText('Votre compte ne lit pas les étiquettes de ce projet.');
+  await expect(groupBox).toContainText('Votre compte ne lit pas les colonnes du tableau.');
+  await group('Responsable').click();
+  await expect(group('Responsable')).toBeChecked();
+  await expect(page.locator('.timeline-lane-title')).toHaveText(['Responsable : Marie · 1 élément', 'Responsable : Zoé · 1 élément']);
+  const text = await page.locator('.timeline').innerText();
+  for (const secret of ['Confidentiel', 'Colonne secrète', 'Autre colonne']) expect(text).not.toContain(secret);
+
+  await api(page, 'access.selectAccount', { accountId: owner.id });
+  const after = await history(page);
+  const denials = (h: { entityKind: string }[]) => h.filter((e) => e.entityKind === 'access_denial').length;
+  const content = (h: { entityKind: string }[]) => h.filter((e) => !e.entityKind.startsWith('access')).length;
+  expect(denials(after)).toBe(denials(before));
+  expect(content(after)).toBe(content(before));
+  await app.close();
+});
