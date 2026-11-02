@@ -70,7 +70,7 @@ describe('T7b : créer une carte depuis une case', () => {
     const after = await app.call('items.list', { projectId: libre.id });
     expect(after.length).toBe(before + 1);
     const rank = (id: string) => after.find((i) => i.id === id)!.rank;
-    expect(rank(origin.id) < rank(made.id) && rank(made.id) < rank(neighbour.id)).toBe(true);
+    expect(rank(origin.id)! < rank(made.id)! && rank(made.id)! < rank(neighbour.id)!).toBe(true);
     const now = await app.call('board.get', { projectId: libre.id, viewKey: VIEW });
     expect(now.placements.find((p) => p.itemId === made.id)?.columnId).toBe(cols[1]!.id);
     const list = await app.call('checklist.list', { itemId: origin.id });
