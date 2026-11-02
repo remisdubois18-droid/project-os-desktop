@@ -5,6 +5,8 @@
 import { cutColumnName } from '../../../../core/domain/board';
 import { plural } from '../../../components/text';
 import { ARCHIVE_ALL_ENTRY, ARCHIVE_COLUMN_ENTRY, ARCHIVE_ENTRY, INTAKE_ENTRY, MOVE_ALL_ENTRY } from './kanban-archive-messages';
+import { INSERT_LEFT_ENTRY, INSERT_RIGHT_ENTRY, MOVE_LEFT_ENTRY, MOVE_RIGHT_ENTRY } from './kanban-arrange-messages';
+import { FOLD_ALL_ENTRY, FOLD_ENTRY, UNFOLD_ALL_ENTRY } from './kanban-fold-messages';
 import { LIMIT_BUTTON } from './kanban-limit-messages';
 import { SELECT_BOARD_ENTRY, SELECT_COLUMN_ENTRY } from './kanban-select-messages';
 import { FROM_TEMPLATE_ENTRY, TEMPLATES_ENTRY } from './kanban-template-messages';
@@ -16,6 +18,8 @@ export const BOARD_MENU_NAME = 'Menu du tableau';
 
 export const BOARD_ENTRY: Record<BoardMenuKey, string> = {
   columns: 'Colonnes…',
+  foldAll: FOLD_ALL_ENTRY,
+  unfoldAll: UNFOLD_ALL_ENTRY,
   labels: 'Étiquettes…',
   select: SELECT_BOARD_ENTRY,
   templates: TEMPLATES_ENTRY,
@@ -36,6 +40,11 @@ export const COLUMN_ENTRY: Record<ColumnMenuKey, string> = {
   rename: 'Renommer la colonne',
   addTop: 'Ajouter une carte en haut',
   fromTemplate: FROM_TEMPLATE_ENTRY,
+  insertLeft: INSERT_LEFT_ENTRY,
+  insertRight: INSERT_RIGHT_ENTRY,
+  moveLeft: MOVE_LEFT_ENTRY,
+  moveRight: MOVE_RIGHT_ENTRY,
+  fold: FOLD_ENTRY,
   limit: LIMIT_BUTTON,
   selectAll: SELECT_COLUMN_ENTRY,
   moveAll: MOVE_ALL_ENTRY,
