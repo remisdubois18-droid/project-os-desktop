@@ -129,7 +129,7 @@ test('menu de la colonne et renommer sur place : titre, entrée, Entrée, Échap
   const entries = page.getByRole('menu').getByRole('menuitem');
   // T4b : la colonne affiche des cartes et reçoit les cartes nouvelles (la première) : s'y ajoutent « tout déplacer », « tout archiver » et le choix de la colonne d'accueil (inactif ici) ; « Archiver la colonne » n'y est pas.
   // T6a : s'y ajoutent l'insertion à gauche et à droite, « Déplacer à droite » (c'est la première colonne : pas de « à gauche ») et « Replier la colonne ».
-  await expect(entries).toHaveText(['Renommer la colonne', 'Ajouter une carte en haut', 'Ajouter une colonne à gauche…', 'Ajouter une colonne à droite…', 'Déplacer à droite', 'Replier la colonne', 'Limite de cartes…', 'Déplacer toutes les cartes…', 'Archiver toutes les cartes de cette colonne', 'Faire de cette colonne celle des cartes nouvelles']);
+  await expect(entries).toHaveText(['Renommer la colonne', 'Ajouter une carte en haut', 'Trier…', 'Ajouter une colonne à gauche…', 'Ajouter une colonne à droite…', 'Déplacer à droite', 'Replier la colonne', 'Copier la colonne…', 'Limite de cartes…', 'Déplacer toutes les cartes…', 'Archiver toutes les cartes de cette colonne', 'Faire de cette colonne celle des cartes nouvelles']);
   await page.keyboard.press('Escape');
   await expect(menuBtn).toBeFocused();
 
