@@ -400,6 +400,16 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   // Comme `meetings.addAttachment` : le fichier est gardé par son contenu (`fileRef`), jamais un texte saisi.
   'cardfile.add': create('fileRef'),
   'cardfile.remove': none(),
+  /* ------------------------------------------------------------ Boutons du Kanban (T11a, tables répliquées `automation_*`) */
+  // `saveButton` : le nom tapé est versé au dossier de récupération s'il est refusé au rejeu ; les gestes sont des choix de menu (aucun texte
+  // libre hors le commentaire fixe, gardé dans la définition du bouton). Les autres méthodes ne portent que des identifiants et des valeurs absolues.
+  'automation.saveButton': create('title'),
+  'automation.archiveButton': none(),
+  'automation.restoreButton': none(),
+  'automation.setPaused': none(),
+  'automation.beginRun': none(),
+  'automation.finishRun': none(),
+  'automation.markUndone': none(),
   // Fichier du projet (F1A) : n'écrit qu'un fichier hors de l'espace ; ne s'exécute jamais en équipe (aucun réalignement à alimenter).
   'projectfile.apply': station('refuse un espace d’équipe : n’écrit que dans un espace individuel, jamais répliqué ni réaligné'),
   'projectfile.inspect': station('lecture seule d’un fichier de ce poste : aucune écriture'),

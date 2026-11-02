@@ -16,6 +16,7 @@ import { call, callFor, toApiError } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { decisionFor, permissionFor, type Permission } from '../../../components/permissions';
 import { doneFailed } from './kanban-done-messages';
+import { publishCardEvent } from './automation-events';
 
 export interface DoneAccess {
   /** Lecture limitée ou refusée : ni case, ni état, ni compteur, ni critère de filtre. */
@@ -88,6 +89,7 @@ export function useDoneState(a: { projectId: string; readOnly: boolean; copy: bo
       if (running.current.has(item.id)) return null;
       running.current.add(item.id);
       let last: boolean | undefined;
+      let sentOk: boolean | undefined;
       let result: DoneSetResult = { ok: true, done, message: '' };
       try {
         for (;;) {
@@ -96,8 +98,12 @@ export function useDoneState(a: { projectId: string; readOnly: boolean; copy: bo
           last = value;
           setFresh(await call('board.setDone', { itemId: item.id, done: value }));
           result = { ok: true, done: value, message: '' };
+          sentOk = value;
           if (asked.current.get(item.id) === value) break;
         }
+        // T11a : « card.done » est publié UNE fois, après la sortie de la boucle des clics rapides, si la dernière valeur envoyée avec succès est `true`.
+        // Aucune écriture d'une automatisation ne passe par ici (elles appellent `board.setDone` directement) : jamais de boucle.
+        if (sentOk === true) publishCardEvent({ kind: 'card.done', origin: 'person', projectId, itemId: item.id });
       } catch (e) {
         const message = doneFailed(item.ref, toApiError(e).message);
         result = { ok: false, done: asked.current.get(item.id) ?? done, message };
@@ -113,7 +119,7 @@ export function useDoneState(a: { projectId: string; readOnly: boolean; copy: bo
       }
       return result;
     },
-    [q.reload],
+    [q.reload, projectId],
   );
 
   const base: BoardDoneRecord[] = access.limited ? [] : (fresh ?? q.data?.state)?.done ?? [];
