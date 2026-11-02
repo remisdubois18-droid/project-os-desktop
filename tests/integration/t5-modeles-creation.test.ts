@@ -174,6 +174,10 @@ const READERS = [
   'src/core/domain/board-templates.ts',
   'src/renderer/features/projects/views/use-templates-state.ts',
   'src/renderer/features/projects/CardReuse.tsx',
+  // T11a : un bouton de tableau peut créer une carte depuis un modèle (lecture des modèles, `runTemplateCard` de T5) ; le module vérifie que le modèle est du projet.
+  'src/backend/modules/automations/service.ts',
+  'src/renderer/features/projects/views/automation-run.ts',
+  'src/renderer/features/projects/views/use-automations.ts',
 ];
 const PATTERN = /board\.getTemplates|board\.saveTemplate|board\.archiveTemplate|board\.restoreTemplate|board_card_template/;
 

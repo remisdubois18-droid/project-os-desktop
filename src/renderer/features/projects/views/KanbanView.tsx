@@ -66,6 +66,8 @@ import { copiedIncomplete, copiedMessage, copyStopped } from './kanban-select-me
 import { KanbanTemplateLayer, type TemplateLayerOpen } from './KanbanTemplatesDialog';
 import { fromTemplateLimit } from './kanban-template-messages';
 import { useTemplatesState } from './use-templates-state';
+import { AutomationsDialog } from './AutomationsDialog';
+import { useAutomations } from './use-automations';
 import './kanban-select.css';
 import { CREATED, copyCardRanks, dragCarriesColumn, effectiveFolded, foldRules, intakeAfterSteps, neighbourPlacement, planArrangement, rankAfterSource, runArrangement, type ArrangeAction } from '../../../../core/domain/board-arrange';
 import { columnArrowKey, useColumnDrag } from './use-column-drag';
@@ -123,6 +125,9 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const [bulkBusy, setBulkBusy] = useState(false);
   // T5b : fenêtre des modèles de carte (liste, ou création dans une colonne) ; droits et modèles lus sans trace pour un compte limité.
   const [tplOpen, setTplOpen] = useState<TemplateLayerOpen>(null);
+  const [automationsOpen, setAutomationsOpen] = useState(false);
+  // L6 : la vue est réutilisée d'un projet à l'autre ; la fenêtre ne reste pas ouverte sur le projet suivant.
+  useEffect(() => setAutomationsOpen(false), [ctx.project.id]);
   const templates = useTemplatesState(ctx.project.id, copy);
   const [archiveBusy, setArchiveBusy] = useState<string | null>(null);
   // Carte dont la case a le focus : si la carte disparaît du tableau (retirée par un autre poste), le focus va au bouton « Filtrer ».
@@ -148,6 +153,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const arrangeable = board.canArrange && (visibleBoard?.columns.length ?? 0) > 0;
   // Repli en lecture seule (lecture limitée, copie partielle) : aucune carte ne se déplace, rien ne se range.
   const moveLocked = readOnly || board.fallback;
+  const automations = useAutomations({ projectId: ctx.project.id, viewKey: view.key, def, skip: copy, writable: !moveLocked && !copy });
   // « Commencer avec les étapes de la méthode » vient de créer les colonnes : le focus passe à la première, quand elle apparaît.
   const startFocus = useRef(false);
   useEffect(() => {
@@ -531,6 +537,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     canArchive: !copy && archive.ready && !archive.limited && !archive.failed,
     canSelect: select.allowed && !select.active,
     canTemplates: !copy && templates.rights.read && templates.templates !== null,
+    canAutomations: !copy && automations.ready && !automations.hidden,
     canClose: pilot?.('projects.close') === true,
     canReopen: pilot?.('projects.reopen') === true,
   });
@@ -577,6 +584,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     else if (key === 'archive') setArchiveOpen(true);
     else if (key === 'select') select.enter();
     else if (key === 'templates') setTplOpen({ kind: 'list' });
+    else if (key === 'automations') setAutomationsOpen(true);
     else if (key === 'history') ctx.showTab('history');
     else closure.start(key);
   };
@@ -1299,6 +1307,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
           />
         )}
         <ClosureEntryDialogs ctx={ctx} entry={closure} />
+        {automationsOpen && <AutomationsDialog ui={automations} onClose={() => setAutomationsOpen(false)} editorBoard={automations.board} />}
         <KanbanTemplateLayer
           open={tplOpen}
           onClose={() => setTplOpen(null)}
