@@ -22,8 +22,15 @@ test('glisser une colonne : à droite, à gauche, en première, en dernière ; r
   await expect(header(page, todo)).toHaveAccessibleName('Colonne « À faire », 1re sur 3');
 
   // « Fait » à gauche de « À faire » : elle devient la première ; « À faire » garde les cartes sans colonne.
-  await dragColumn(page, done, todo, 'left');
+  await dragColumn(page, done, todo, 'left', async () => {
+    // Pendant le glisser : la colonne glissée est estompée, un trait d'insertion est porté par la colonne voisine, l'en-tête est une « main ».
+    await expect(col(page, done)).toHaveClass(/col-dragging/);
+    await expect(col(page, todo)).toHaveClass(/col-drop-before/);
+    await expect(page.locator('.col-drop-before, .col-drop-after')).toHaveCount(1);
+    expect(await header(page, done).evaluate((e) => (globalThis as unknown as { getComputedStyle(x: unknown): { cursor: string } }).getComputedStyle(e).cursor)).toBe('grab');
+  });
   await expect.poll(() => orderOf(page, projectId)).toEqual(['Fait', 'À faire', 'En cours']);
+  await expect(page.locator('.col-drop-before, .col-drop-after, .col-dragging')).toHaveCount(0);
   await expect.poll(() => shownOrder(page)).toEqual(['Fait', 'À faire', 'En cours']);
   await expect(live(page)).toContainText('« À faire » reste la colonne des cartes nouvelles');
   await expect(col(page, todo).locator('.kanban-card')).toHaveCount(4);

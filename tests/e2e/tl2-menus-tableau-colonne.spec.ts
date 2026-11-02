@@ -128,7 +128,8 @@ test('menu de la colonne et renommer sur place : titre, entrée, Entrée, Échap
   await page.keyboard.press('Enter');
   const entries = page.getByRole('menu').getByRole('menuitem');
   // T4b : la colonne affiche des cartes et reçoit les cartes nouvelles (la première) : s'y ajoutent « tout déplacer », « tout archiver » et le choix de la colonne d'accueil (inactif ici) ; « Archiver la colonne » n'y est pas.
-  await expect(entries).toHaveText(['Renommer la colonne', 'Ajouter une carte en haut', 'Limite de cartes…', 'Déplacer toutes les cartes…', 'Archiver toutes les cartes de cette colonne', 'Faire de cette colonne celle des cartes nouvelles']);
+  // T6a : s'y ajoutent l'insertion à gauche et à droite, « Déplacer à droite » (c'est la première colonne : pas de « à gauche ») et « Replier la colonne ».
+  await expect(entries).toHaveText(['Renommer la colonne', 'Ajouter une carte en haut', 'Ajouter une colonne à gauche…', 'Ajouter une colonne à droite…', 'Déplacer à droite', 'Replier la colonne', 'Limite de cartes…', 'Déplacer toutes les cartes…', 'Archiver toutes les cartes de cette colonne', 'Faire de cette colonne celle des cartes nouvelles']);
   await page.keyboard.press('Escape');
   await expect(menuBtn).toBeFocused();
 
@@ -307,7 +308,7 @@ test('menu du tableau : étiquettes sans carte, historique du projet, clôturer 
   await expect(menu).toHaveText('Menu du tableau ▾');
   await tabUntilFocused(page, menu);
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Colonnes…', 'Étiquettes…', 'Choisir des cartes', 'Modèles de carte…', 'Éléments archivés (0)…', 'Historique du projet', 'Clôturer le projet…']);
+  await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Colonnes…', 'Tout replier sauf la première', 'Étiquettes…', 'Choisir des cartes', 'Modèles de carte…', 'Éléments archivés (0)…', 'Historique du projet', 'Clôturer le projet…']);
   await page.keyboard.press('Escape');
   await expect(menu).toBeFocused();
 
@@ -356,8 +357,14 @@ test('menu du tableau : étiquettes sans carte, historique du projet, clôturer 
   await expect(menu).toBeFocused();
   // Projet clos : le tableau est en lecture seule ; le menu ne propose plus que l'historique et « Rouvrir… » ; ni menu de colonne.
   await menu.click();
-  await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Historique du projet', 'Rouvrir le projet…']);
-  await expect(page.getByTestId('kanban-col-menu')).toHaveCount(0);
+  await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Tout replier sauf la première', 'Historique du projet', 'Rouvrir le projet…']);
+  await page.keyboard.press('Escape');
+  // T6a : en lecture seule, le menu de chaque colonne ne propose que « Replier la colonne » (un état d'écran, il n'écrit rien).
+  await expect(page.getByTestId('kanban-col-menu')).toHaveCount(5);
+  await page.getByTestId('kanban-col-menu').first().click();
+  await expect(page.getByRole('menuitem')).toHaveText(['Replier la colonne']);
+  await page.keyboard.press('Escape');
+  await menu.click();
   await page.getByRole('menuitem', { name: 'Rouvrir le projet…' }).click();
   const reopen = page.getByRole('dialog', { name: 'Rouvrir le projet' });
   await expect(reopen.getByRole('button', { name: 'Rouvrir', exact: true })).toBeDisabled();
@@ -366,7 +373,7 @@ test('menu du tableau : étiquettes sans carte, historique du projet, clôturer 
   await expect(reopen).toBeHidden();
   await expect(menu).toBeFocused();
   await menu.click();
-  await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Colonnes…', 'Étiquettes…', 'Choisir des cartes', 'Modèles de carte…', 'Éléments archivés (0)…', 'Historique du projet', 'Clôturer le projet…']);
+  await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Colonnes…', 'Tout replier sauf la première', 'Étiquettes…', 'Choisir des cartes', 'Modèles de carte…', 'Éléments archivés (0)…', 'Historique du projet', 'Clôturer le projet…']);
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('kanban-col-menu')).toHaveCount(5);
   await app.close();
@@ -434,9 +441,14 @@ test('projet archivé : le menu du tableau ne propose que l’historique du proj
   await api(page, 'projects.archive', { id: projectId, rev: closed.project.rev });
   await expect(page.getByTestId('kanban-board-menu-note')).toHaveText('Ce projet est archivé : il ne peut plus être clôturé ni rouvert.');
   await boardMenuBtn(page).click();
-  await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Historique du projet']);
+  // T6a : le repli n'écrit rien, il reste offert même sur un projet archivé.
+  await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Tout replier sauf la première', 'Historique du projet']);
   await page.keyboard.press('Escape');
-  await expect(page.getByTestId('kanban-col-menu')).toHaveCount(0);
+  // T6a : en lecture seule, le menu de chaque colonne ne propose que « Replier la colonne » (un état d'écran, il n'écrit rien).
+  await expect(page.getByTestId('kanban-col-menu')).toHaveCount(5);
+  await page.getByTestId('kanban-col-menu').first().click();
+  await expect(page.getByRole('menuitem')).toHaveText(['Replier la colonne']);
+  await page.keyboard.press('Escape');
   await app.close();
 });
 

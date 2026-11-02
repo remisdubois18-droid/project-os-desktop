@@ -118,9 +118,11 @@ test('Alt + flèches saute la colonne repliée et le dit ; une colonne repliée 
   await expect(live(page)).toContainText('Les colonnes repliées sont sautées.');
   // Une colonne repliée ne reçoit pas de carte au glisser : la bande n'accepte pas le dépôt.
   const accepts = await page.evaluate((id) => {
-    const el = document.querySelector(`.kanban-col[data-column-id="${id}"]`)!;
-    const ev = new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: new DataTransfer() });
-    ev.dataTransfer!.setData('text/plain', 'x');
+    type Ev = { defaultPrevented: boolean; dataTransfer: { setData(type: string, value: string): void } };
+    const g = globalThis as unknown as { document: { querySelector(s: string): { dispatchEvent(e: Ev): boolean } }; DragEvent: new (type: string, init: unknown) => Ev; DataTransfer: new () => unknown };
+    const el = g.document.querySelector(`.kanban-col[data-column-id="${id}"]`);
+    const ev = new g.DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: new g.DataTransfer() });
+    ev.dataTransfer.setData('text/plain', 'x');
     el.dispatchEvent(ev);
     return ev.defaultPrevented;
   }, doing);

@@ -7,7 +7,8 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import type { Item } from '../../../../core/contracts/entities';
-import { compareFreeColumns, freeBoardColumns, rankForColumnMove, validateColumnLabel, type FreeColumn } from '../../../../core/domain/board';
+import { compareFreeColumns, freeBoardColumns, validateColumnLabel, type FreeColumn } from '../../../../core/domain/board';
+import { rankBeside } from '../../../../core/domain/board-arrange';
 import { COLUMN_INTAKE_MESSAGE, COLUMN_LAST_MESSAGE, intakeColumnId } from '../../../../core/domain/board-archive';
 import { call, toApiError } from '../../../api/client';
 import { useToast } from '../../../components/toast';
@@ -37,8 +38,15 @@ export interface KanbanColumnsPanelProps {
   /** Colonnes et rangements lus. */
   columns?: readonly { id: string; label: string; rank: string }[];
   placements?: readonly { itemId: string; columnId: string }[];
+  /** T6a : toutes les colonnes du tableau, archivées comprises (le rang d'un déplacement les compte) ; absent : `columns`. */
+  allColumns?: readonly { id: string; label: string; rank: string }[];
   /** Colonne qui reçoit les cartes nouvelles (jamais archivée) ; absente : la première. */
   intakeId?: string | null;
+  /**
+   * T6a : déplace la colonne d'une place par le même chemin que le menu et le glisser (colonne des cartes nouvelles gardée quand la première
+   * change) ; rend `true` quand c'est écrit. Absent : le rang est calculé ici et `board.updateColumn` appelé directement (essais de rendu).
+   */
+  onMove?: (id: string, delta: -1 | 1) => Promise<boolean>;
   /** Archive la colonne (T4b) ; absent : le bouton n'est pas offert (droit non acquis). */
   onArchive?: (id: string) => Promise<void>;
   onClose: () => void;
@@ -49,7 +57,7 @@ export function KanbanColumnsPanel(props: KanbanColumnsPanelProps) {
   return <ColumnsPanel {...props} columns={props.columns!} />;
 }
 
-function ColumnsPanel({ projectId, columns, placements = [], items, intakeId = null, onArchive, onClose }: KanbanColumnsPanelProps & { columns: readonly FreeColumn[] }) {
+function ColumnsPanel({ projectId, columns, allColumns, onMove, placements = [], items, intakeId = null, onArchive, onClose }: KanbanColumnsPanelProps & { columns: readonly FreeColumn[] }) {
   const toast = useToast();
   const sorted = [...columns].sort(compareFreeColumns);
   const shown = freeBoardColumns(sorted, items.map((i) => ({ id: i.id, typeKey: '' })), placements, undefined, intakeId).columns;
@@ -93,8 +101,16 @@ function ColumnsPanel({ projectId, columns, placements = [], items, intakeId = n
   const cardsOf = (id: string): number => shown.find((c) => c.id === id)?.cardIds.length ?? 0;
   const move = (id: string, delta: -1 | 1) => {
     const at = sorted.findIndex((c) => c.id === id);
-    const others = sorted.filter((c) => c.id !== id);
-    const result = rankForColumnMove(others.map((c) => c.rank), at + delta);
+    const neighbour = sorted[at + delta];
+    if (!neighbour) return;
+    // Une seule règle de rang pour tous les gestes de déplacement (`board-arrange.ts`), calculée sur tous les rangs, archivées comprises.
+    if (onMove) {
+      void guard(async () => {
+        if (await onMove(id, delta)) setFocusBack({ id, action: delta < 0 ? 'up' : 'down', from: columns });
+      });
+      return;
+    }
+    const result = rankBeside(allColumns ?? columns, neighbour.id, delta < 0 ? 'before' : 'after', id);
     if (!result.ok) {
       toast.error(result.message === ORDER_IMPOSSIBLE ? ORDER_IMPOSSIBLE : result.message);
       return;

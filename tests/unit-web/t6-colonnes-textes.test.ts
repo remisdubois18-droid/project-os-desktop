@@ -27,12 +27,16 @@ describe('phrases des colonnes', () => {
     expect(m.arrangeFailed('Refusé.')).toBe('La colonne n’a pas été placée : Refusé.');
     expect(m.arrangeFailedAfterIntake('À faire', 'Refusé.')).toBe('La colonne n’a pas été placée : Refusé. « À faire » reste la colonne des cartes nouvelles ; les cartes n’ont pas bougé.');
   });
+  it('échec au milieu : la phrase dit quelle colonne reçoit les cartes nouvelles', () => {
+    expect(m.arrangeFailedIntakeMoved('En cours', 'À faire', 'Refusé.')).toBe('La colonne n’a pas été placée : Refusé. Les cartes n’ont pas bougé, mais « En cours » reçoit maintenant les cartes nouvelles : choisissez « À faire » dans son menu pour la rétablir.');
+    expect(m.insertedAtEnd('Idées')).toBe('La colonne « Idées » a été ajoutée, mais elle est à la fin du tableau.');
+  });
   it('un nom cité est coupé de façon idempotente', () => {
     const long = `${'y'.repeat(59)}éé`;
     const cited = /« (.*) »/.exec(m.columnPlace(long, 2, 3))![1]!;
     expect(cutColumnName(cited)).toBe(cited);
   });
   it('aucun mot interdit', () => {
-    for (const text of Object.values(m).filter((v): v is string => typeof v === 'string')) for (const word of ['workflow', 'objet', 'trait', 'Studio', 'dérogation']) expect(text.toLowerCase()).not.toContain(word.toLowerCase());
+    for (const text of (Object.values(m).filter((v) => typeof v === 'string') as string[])) for (const word of ['workflow', 'objet', 'trait', 'Studio', 'dérogation']) expect(text.toLowerCase()).not.toContain(word.toLowerCase());
   });
 });
