@@ -67,7 +67,7 @@ test('bouton de tableau : aperçu « Appliquer / Ne rien faire », pause du proj
   const todo = await colId(page, projectId, 'À faire');
   const doing = await colId(page, projectId, 'En cours');
   // Largeur de la colonne dans la fenêtre d'essai (1280×813 ; la mise en page existante est celle du chantier T6) : relevée avant, comparée après.
-  for (const [i, label] of ['Revue', 'Livré', 'Plus tard'].entries()) await api(page, 'board.createColumn', { projectId, viewKey: 'kanban', label, rank: `0000000${i + 4}V` });
+  for (const [i, label] of ['Revue', 'Livré', 'Plus tard'].entries()) await api(page, 'board.createColumn', { projectId, viewKey: 'kanban', label, rank: ['Y', 'Z', 'a'][i]! });
   await expect(page.locator('.kanban-col')).toHaveCount(6);
   const before = await col(page, todo).boundingBox();
   console.log(`[e2e T11a] colonne ${Math.round(before!.width)} px, fenêtre ${JSON.stringify(page.viewportSize())}`);
@@ -77,7 +77,7 @@ test('bouton de tableau : aperçu « Appliquer / Ne rien faire », pause du proj
   await expect(dialog).toBeVisible();
   await dialog.getByTestId('automation-new-board').click();
   await page.getByTestId('automation-editor-name').fill('Tout en cours');
-  await page.getByTestId('automation-editor').getByLabel('Colonne').first().selectOption(todo);
+  await page.getByTestId('automation-editor-column').selectOption(todo);
   await page.getByTestId('automation-add-kind').selectOption('move');
   await page.getByTestId('automation-add-step').click();
   await page.getByTestId('automation-step').getByRole('combobox').selectOption(doing);
