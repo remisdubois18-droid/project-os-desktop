@@ -24,13 +24,13 @@ export const NEW_CASE_PLACEHOLDER = 'Nouvelle case…';
 export const newCaseLabel = (listTitle: string | null): string => (listTitle === null ? 'Nouvelle case' : `Nouvelle case dans la liste « ${listTitle} »`);
 export const ADD_CASE = 'Ajouter';
 
-export const NEW_LIST_LABEL = 'Titre de la nouvelle liste';
-export const NEW_LIST_PLACEHOLDER = 'Titre de la nouvelle liste…';
-export const ADD_LIST = 'Ajouter une liste';
+export const NEW_LIST_LABEL = 'Nom de la nouvelle liste';
+export const NEW_LIST_PLACEHOLDER = 'Ajouter une liste : son nom…';
+export const ADD_LIST = 'Créer la liste';
 export const LISTS_LIMIT = `Une carte porte au plus ${CHECKLIST_MAX_LISTS} listes.`;
 
 export const listRenameButton = (title: string): string => `Renommer la liste « ${title} »`;
-export const listRenameField = (title: string): string => `Nouveau titre de la liste « ${title} »`;
+export const listRenameField = (title: string): string => `Nouveau nom de la liste « ${title} »`;
 export const listMoveUp = (title: string): string => `Monter la liste « ${title} »`;
 export const listMoveDown = (title: string): string => `Descendre la liste « ${title} »`;
 export const listRemoveButton = (title: string): string => `Retirer la liste « ${title} »`;
