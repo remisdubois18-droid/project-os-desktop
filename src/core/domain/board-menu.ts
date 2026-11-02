@@ -70,7 +70,7 @@ export function columnMenuEntries(s: ColumnMenuState): ColumnMenuKey[] {
   return keys;
 }
 
-export type BoardMenuKey = 'columns' | 'foldAll' | 'unfoldAll' | 'labels' | 'select' | 'templates' | 'archive' | 'history' | 'close' | 'reopen';
+export type BoardMenuKey = 'columns' | 'foldAll' | 'unfoldAll' | 'labels' | 'select' | 'templates' | 'automations' | 'archive' | 'history' | 'close' | 'reopen';
 
 export interface BoardMenuState {
   status: ProjectState;
@@ -86,6 +86,8 @@ export interface BoardMenuState {
   canSelect?: boolean;
   /** T5b : « Modèles de carte… » : le compte lit les modèles (droit lu sans trace, lecture entière du projet), projet actif, hors copie reçue. */
   canTemplates?: boolean;
+  /** T11a : « Automatisations… » : le compte lit les boutons (droit lu sans trace), hors copie reçue ; la fenêtre se lit même projet clos. */
+  canAutomations?: boolean;
   /** T6a : « Tout replier » : au moins deux colonnes visibles dont une autre que la première est dépliée ; un état d'écran, offert même en lecture seule. */
   canFoldAll?: boolean;
   /** T6a : « Tout déplier » : au moins une colonne est repliée. */
@@ -104,6 +106,7 @@ export function boardMenuEntries(s: BoardMenuState): BoardMenuKey[] {
   if (s.status === 'active' && !s.copy && s.canLabels) keys.push('labels');
   if (s.status === 'active' && !s.copy && s.canSelect === true) keys.push('select');
   if (s.status === 'active' && !s.copy && s.canTemplates === true) keys.push('templates');
+  if (!s.copy && s.canAutomations === true) keys.push('automations');
   if (s.status === 'active' && !s.copy && s.canArchive === true) keys.push('archive');
   keys.push('history');
   if (!s.copy) {

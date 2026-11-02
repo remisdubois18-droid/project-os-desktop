@@ -1,0 +1,218 @@
+/**
+ * Boutons du Kanban pour l'écran (T11a, UC-16, UC-37) : lecture des boutons et des exécutions, droits (lus **sans trace** avant toute lecture ou
+ * écriture : `permissionFor`, jamais un appel refusé), aperçu, appui, annulation, gestion des boutons. Aucune règle ici : les suites pures sont
+ * `automation-run.ts` et `automation-undo.ts`. Rien ne se déclenche seul : chaque appui est un geste de la personne, sur ce poste.
+ * État propre à chaque projet (L6) : tout est relu quand `projectId` ou `viewKey` change ; aucune valeur de l'ancien projet n'est gardée.
+ */
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { AutomationState, ButtonRecord, RunRecord } from '../../../../core/contracts/api/automations';
+import type { MethodDefinition } from '../../../../core/contracts/method';
+import { toIsoDate } from '../../../../core/domain/dates';
+import { newId } from '../../../../core/domain/ids';
+import { blockedSentence, needsPreview, STEP_RIGHT, type ButtonScope, type ButtonSpec, type Plan } from '../../../../core/domain/automation-steps';
+import { call } from '../../../api/client';
+import { useQuery } from '../../../api/hooks';
+import { permissionFor } from '../../../components/permissions';
+import { readScreenScope } from './use-current-person';
+import { previewOf, readButtonContext, runButton, type ButtonContext, type ButtonRunResult, type RunCall, type RunRights } from './automation-run';
+import { undoRun, type UndoResult } from './automation-undo';
+
+/** Identifiant opaque de ce poste pour la durée de la session d'écran : sert à n'offrir « Reprendre » qu'à celui qui a démarré l'exécution. */
+export const STATION = newId();
+
+const NO_RIGHTS: RunRights = { place: false, setDone: false, labels: false, edit: false, archive: false, comment: false, create: false, press: false, restore: false, readLabels: false, readDone: false };
+
+interface Loaded {
+  list: boolean;
+  manage: boolean;
+  rights: RunRights;
+  readTemplates: boolean;
+  me: string;
+  state: AutomationState | null;
+}
+
+const yes = async (m: string, projectId: string): Promise<boolean> => (await permissionFor(m, projectId)) === 'yes';
+
+/** Droits lus sans trace. Droit partiel = non : un bouton n'est jamais appliqué à moitié (le bouton est grisé avec sa phrase). */
+export async function readRights(projectId: string): Promise<{ list: boolean; manage: boolean; rights: RunRights; readTemplates: boolean }> {
+  const methods = ['automation.list', 'automation.saveButton', 'board.placeCard', 'board.setDone', 'label.attach', 'label.detach', 'items.update', 'board.archiveCards', 'comment.add', 'items.create', 'automation.beginRun', 'automation.finishRun', 'automation.markUndone', 'board.restoreCards', 'label.get', 'board.getDone', 'board.getTemplates'];
+  const answers = await Promise.all(methods.map((m) => yes(m, projectId)));
+  const ok = (m: string): boolean => answers[methods.indexOf(m)] === true;
+  return {
+    list: ok('automation.list'),
+    manage: ok('automation.saveButton'),
+    readTemplates: ok('board.getTemplates'),
+    rights: {
+      place: ok('board.placeCard'),
+      setDone: ok('board.setDone'),
+      labels: ok('label.attach') && ok('label.detach'),
+      edit: ok('items.update'),
+      archive: ok('board.archiveCards'),
+      comment: ok('comment.add'),
+      create: ok('items.create') && ok('board.placeCard'),
+      press: ok('automation.beginRun') && ok('automation.finishRun') && ok('automation.markUndone'),
+      restore: ok('board.restoreCards'),
+      readLabels: ok('label.get'),
+      readDone: ok('board.getDone'),
+    },
+  };
+}
+
+/** Phrase du bouton grisé (droits manquants), ou `null` : le bouton se presse. Même règle que l'aperçu (`planButtonRun`). */
+export function blockedOf(spec: ButtonSpec, rights: RunRights, writable: boolean): string | null {
+  if (!writable) return 'Ce projet ne se modifie pas : le bouton ne s’appuie pas.';
+  const missing = spec.steps.filter((s) => !rights[STEP_RIGHT[s.kind]]).map((s) => s.kind);
+  if (spec.target.kind === 'new' && !rights.create) missing.push('move');
+  if (missing.length > 0) return blockedSentence(missing);
+  if (!rights.press) return 'Votre compte ne peut pas utiliser ce bouton.';
+  return null;
+}
+
+export interface PreviewState {
+  button: ButtonRecord;
+  spec: ButtonSpec;
+  pressedId: string | null;
+  plan: Plan;
+  /** Le bouton attend « Appliquer » (tableau, ou geste qui archive) ; sinon il s'applique tout de suite. */
+  ask: boolean;
+}
+
+export interface AutomationsUi {
+  ready: boolean;
+  /** Le compte ne lit pas les boutons : ni section, ni entrée (une fois, sans refus inscrit). */
+  hidden: boolean;
+  state: AutomationState | null;
+  rights: RunRights;
+  manage: boolean;
+  /** Projet modifiable (actif, pas une copie) : sinon les boutons se lisent seulement. */
+  writable: boolean;
+  me: string;
+  /** Identifiant opaque de ce poste (session d'écran). */
+  station: string;
+  today: () => string;
+  reload: () => void;
+  /** Aperçu d'un bouton sur le tableau tel qu'il est maintenant. */
+  preview: (button: ButtonRecord, pressedId: string | null) => Promise<PreviewState | null>;
+  press: (button: ButtonRecord, spec: ButtonSpec, pressedId: string | null) => Promise<ButtonRunResult>;
+  resume: (button: ButtonRecord, spec: ButtonSpec, run: RunRecord) => Promise<ButtonRunResult>;
+  leave: (run: RunRecord) => Promise<void>;
+  undo: (run: RunRecord) => Promise<UndoResult>;
+  save: (a: { id?: string; scope: ButtonScope; title: string; spec: ButtonSpec }) => Promise<void>;
+  setAside: (id: string, aside: boolean) => Promise<void>;
+  setPaused: (buttonId: string | null, paused: boolean) => Promise<void>;
+  /** Colonnes et modèles du tableau, pour l'éditeur. */
+  board: () => Promise<ButtonContext>;
+}
+
+const callAny: RunCall = (m, p) => (call as unknown as (m: string, p: unknown) => Promise<unknown>)(m, p);
+
+export function useAutomations(a: { projectId: string; viewKey: string; def: MethodDefinition; skip: boolean; writable: boolean }): AutomationsUi {
+  const { projectId, viewKey, def, skip, writable } = a;
+  const q = useQuery<Loaded>(
+    async () => {
+      const empty: Loaded = { list: false, manage: false, rights: NO_RIGHTS, readTemplates: false, me: '', state: null };
+      if (skip) return empty;
+      const r = await readRights(projectId);
+      if (!r.list) return { ...empty, ...r, state: null };
+      const [state, scope] = await Promise.all([call('automation.list', { projectId }), readScreenScope()]);
+      return { ...r, me: scope.me ?? '', state };
+    },
+    [projectId, viewKey, skip],
+    (notices) => notices.some((n) => n.entityKind === 'automation' || n.entityKind.startsWith('access') || (n.entityKind === 'project' && n.entityId === projectId)),
+  );
+  const [dead, setDead] = useState(false);
+  useEffect(() => setDead(false), [projectId]);
+  const d = q.data;
+  const read = useMemo(() => ({ labels: d?.rights.readLabels ?? false, done: d?.rights.readDone ?? false, templates: d?.readTemplates ?? false }), [d]);
+  const rights = d?.rights ?? NO_RIGHTS;
+  const me = d?.me ?? '';
+  const today = useCallback(() => toIsoDate(new Date()), []);
+  const board = useCallback(() => readButtonContext(callAny, { projectId, viewKey, def, me, read }), [projectId, viewKey, def, me, read]);
+  const effective: RunRights = useMemo(() => (writable ? rights : NO_RIGHTS), [rights, writable]);
+
+  const preview = useCallback(
+    async (button: ButtonRecord, pressedId: string | null): Promise<PreviewState | null> => {
+      if (!button.spec) return null;
+      const ctx = await board();
+      const plan = previewOf(ctx, button.spec, pressedId, effective, today());
+      return { button, spec: button.spec, pressedId, plan, ask: needsPreview(button.spec) };
+    },
+    [board, effective, today],
+  );
+  const press = useCallback(
+    async (button: ButtonRecord, spec: ButtonSpec, pressedId: string | null) => {
+      const ctx = await board();
+      const result = await runButton(callAny, ctx, { buttonId: button.id, scope: button.scope, spec, pressedId, today: today(), station: STATION, pressId: newId(), rights: effective });
+      q.reload();
+      return result;
+    },
+    [board, effective, today, q],
+  );
+  const resume = useCallback(
+    async (button: ButtonRecord, spec: ButtonSpec, run: RunRecord) => {
+      const ctx = await board();
+      const result = await runButton(callAny, ctx, { buttonId: button.id, scope: button.scope, spec, pressedId: run.cardId, today: today(), station: STATION, pressId: run.occurrenceOn, rights: effective, resume: run });
+      q.reload();
+      return result;
+    },
+    [board, effective, today, q],
+  );
+  const leave = useCallback(
+    async (run: RunRecord) => {
+      await call('automation.finishRun', { projectId, runId: run.id, status: 'partial', effects: '{"cards":[]}' });
+      q.reload();
+    },
+    [projectId, q],
+  );
+  const undo = useCallback(
+    async (run: RunRecord) => {
+      const ctx = await board();
+      const out = await undoRun(callAny, { ctx, runId: run.id, effects: run.effects ?? { cards: [] }, rights: effective, read });
+      q.reload();
+      return out;
+    },
+    [board, effective, read, q],
+  );
+  const save = useCallback(
+    async (x: { id?: string; scope: ButtonScope; title: string; spec: ButtonSpec }) => {
+      await call('automation.saveButton', { projectId, ...(x.id ? { id: x.id } : {}), viewKey, scope: x.scope, title: x.title, spec: x.spec as never });
+      q.reload();
+    },
+    [projectId, viewKey, q],
+  );
+  const setAside = useCallback(
+    async (id: string, aside: boolean) => {
+      await call(aside ? 'automation.archiveButton' : 'automation.restoreButton', { projectId, id });
+      q.reload();
+    },
+    [projectId, q],
+  );
+  const setPaused = useCallback(
+    async (buttonId: string | null, paused: boolean) => {
+      await call('automation.setPaused', { projectId, ...(buttonId ? { buttonId } : {}), paused });
+      q.reload();
+    },
+    [projectId, q],
+  );
+  return {
+    ready: d !== undefined && !dead,
+    hidden: skip || (d !== undefined && !d.list),
+    state: d?.state ?? null,
+    rights: effective,
+    manage: writable && (d?.manage ?? false),
+    writable,
+    me,
+    station: STATION,
+    today,
+    reload: q.reload,
+    preview,
+    press,
+    resume,
+    leave,
+    undo,
+    save,
+    setAside,
+    setPaused,
+    board,
+  };
+}

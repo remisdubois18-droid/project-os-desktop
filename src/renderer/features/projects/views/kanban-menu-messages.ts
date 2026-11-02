@@ -12,6 +12,7 @@ import { LIMIT_BUTTON } from './kanban-limit-messages';
 import { SORT_ENTRY } from './kanban-sort-messages';
 import { SELECT_BOARD_ENTRY, SELECT_COLUMN_ENTRY } from './kanban-select-messages';
 import { FROM_TEMPLATE_ENTRY, TEMPLATES_ENTRY } from './kanban-template-messages';
+import { AUTOMATIONS_ENTRY } from './automation-messages';
 import type { BoardMenuKey, ColumnMenuKey } from '../../../../core/domain/board-menu';
 
 // ---- Menu du tableau
@@ -25,6 +26,7 @@ export const BOARD_ENTRY: Record<BoardMenuKey, string> = {
   labels: 'Étiquettes…',
   select: SELECT_BOARD_ENTRY,
   templates: TEMPLATES_ENTRY,
+  automations: AUTOMATIONS_ENTRY,
   archive: ARCHIVE_ENTRY,
   history: 'Historique du projet',
   close: 'Clôturer le projet…',
