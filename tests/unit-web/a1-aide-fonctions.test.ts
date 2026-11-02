@@ -18,21 +18,21 @@ const render = (props: Parameters<typeof HelpPage>[0] = {}) =>
   renderToStaticMarkup(createElement(NavigationContext.Provider, { value: nav }, createElement(HelpPage, props)));
 
 describe('Aide : « Les fonctions principales »', () => {
-  it('six sujets, chacun avec une rubrique du registre ou un écran du cadre', () => {
-    expect(FUNCTION_TOPICS).toHaveLength(6);
+  it('huit sujets, chacun avec une rubrique du registre ou un écran du cadre', () => {
+    expect(FUNCTION_TOPICS).toHaveLength(8);
     const connues = new Set([...SHELL_ENTRIES.map((e) => e.key), ...workspaceSections().map((s) => s.key)]);
     for (const t of FUNCTION_TOPICS) {
       expect(connues.has(t.entry), t.id).toBe(true);
       expect(labelOfEntry(t.entry), t.id).toBeTruthy();
       expect(routeOf(t.entry).kind, t.id).toBeTruthy();
     }
-    expect(new Set(FUNCTION_TOPICS.map((t) => t.id)).size).toBe(6);
+    expect(new Set(FUNCTION_TOPICS.map((t) => t.id)).size).toBe(8);
   });
 
-  it('l’onglet existe et rend les six sujets avec « Y aller » et le libellé lu au registre', () => {
+  it('l’onglet existe et rend les huit sujets avec « Y aller » et le libellé lu au registre', () => {
     const html = render({ initialPanel: 'fonctions' });
     expect(html).toContain('Les fonctions principales');
-    expect(html.match(/Y aller/g)?.length).toBeGreaterThanOrEqual(6);
+    expect(html.match(/Y aller/g)?.length).toBeGreaterThanOrEqual(8);
     for (const t of FUNCTION_TOPICS) expect(html, t.id).toContain(labelOfEntry(t.entry)!.replace(/'/g, '&#x27;'));
   });
 
@@ -40,7 +40,8 @@ describe('Aide : « Les fonctions principales »', () => {
     for (const t of FUNCTION_TOPICS) {
       const phrases = t.text.split(/(?<=[.!?])\s+/).filter(Boolean);
       expect(phrases.length, t.id).toBeGreaterThanOrEqual(2);
-      expect(phrases.length, t.id).toBeLessThanOrEqual(3);
+      // « Kanban » : trois phrases figées par `klibre-ecrans` (2 d'entre elles, mot pour mot) + une quatrième pour T6/T7 (AIDE-T6-T10).
+      expect(phrases.length, t.id).toBeLessThanOrEqual(t.id === 'kanban' ? 4 : 3);
     }
   });
 
