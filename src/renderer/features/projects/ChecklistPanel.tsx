@@ -93,6 +93,8 @@ function CaseDetails({ entry, editable, busy, run, ctx }: { entry: ChecklistEntr
     [entry.convertedItemId, ctx.projectId],
   );
   // « Au départ du champ » : l'enregistrement part quand la personne quitte le champ, jamais à chaque touche ni par un bouton par case.
+  // Les champs ne sont jamais désactivés pendant un enregistrement (le champ qui a le focus le perdrait) : chaque enregistrement porte les
+  // deux valeurs courantes, le dernier est donc complet.
   const save = () => {
     const assignee = who.trim() === '' ? null : who.trim();
     const dueOn = due === '' ? null : due;
@@ -106,11 +108,11 @@ function CaseDetails({ entry, editable, busy, run, ctx }: { entry: ChecklistEntr
           <label htmlFor={`checklist-who-${entry.id}`} className="small">
             {CASE_WHO_LABEL}
           </label>
-          <PersonInput id={`checklist-who-${entry.id}`} aria-label={caseWhoField(entry.text)} value={who} maxLength={200} choices={people} disabled={busy} onChange={setWho} onBlur={save} />
+          <PersonInput id={`checklist-who-${entry.id}`} aria-label={caseWhoField(entry.text)} value={who} maxLength={200} choices={people} onChange={setWho} onBlur={save} />
           <label htmlFor={`checklist-due-${entry.id}`} className="small">
             {CASE_DUE_LABEL}
           </label>
-          <input id={`checklist-due-${entry.id}`} type="date" aria-label={caseDueField(entry.text)} value={due} disabled={busy} onChange={(e) => setDue(e.target.value)} onBlur={save} />
+          <input id={`checklist-due-${entry.id}`} type="date" aria-label={caseDueField(entry.text)} value={due} onChange={(e) => setDue(e.target.value)} onBlur={save} />
         </>
       ) : (
         <>
@@ -389,6 +391,7 @@ export function ChecklistPanel({
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
   const pendingFocus = useRef<FocusTarget | null>(null);
+  const focusTimer = useRef<number | undefined>(undefined);
   const editable = !deleted && right.data !== 'no';
   const today = todayProp ?? toIsoDate(new Date());
   const convertRights = useConvertRights(projectId, deleted || !convert);
@@ -403,14 +406,23 @@ export function ChecklistPanel({
   };
   const ctx: CaseContext = { projectId, today, canConvert, onConvert: setConverting, onOpenItem: convert?.onOpenItem };
 
-  // L5 : une fois la relecture arrivée, le focus va au contrôle demandé (ou à son remplaçant) s'il est visible.
+  // L5 : une fois la relecture arrivée, le focus va au contrôle demandé (ou à son remplaçant) dès qu'il est visible. Certains contrôles
+  // n'apparaissent qu'un instant après la relecture (la référence d'une carte créée se résout par un appel) : on réessaie un court moment.
   useEffect(() => {
     const target = pendingFocus.current;
     if (!target || busy || list.loading) return;
     pendingFocus.current = null;
-    const el = document.querySelector<HTMLElement>(target.selector) ?? (target.fallback ? document.querySelector<HTMLElement>(target.fallback) : null);
-    el?.focus();
+    let tries = 0;
+    // La suite d'essais continue même si une relecture change `list.data` entre-temps ; elle ne s'arrête qu'au démontage du panneau.
+    const attempt = () => {
+      const el = document.querySelector<HTMLElement>(target.selector) ?? (tries >= 6 && target.fallback ? document.querySelector<HTMLElement>(target.fallback) : null);
+      if (el) el.focus();
+      else if (++tries < 30) focusTimer.current = window.setTimeout(attempt, 50);
+    };
+    window.clearTimeout(focusTimer.current);
+    attempt();
   }, [list.data, list.loading, busy]);
+  useEffect(() => () => window.clearTimeout(focusTimer.current), []);
 
   const run: Run = async (fn, focusAfter) => {
     setBusy(true);

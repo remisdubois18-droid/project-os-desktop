@@ -31,6 +31,27 @@ describe('T7a : repère de la carte du tableau', () => {
   });
 });
 
+describe('T7b : repère « 1 case en retard »', () => {
+  it('écrit en mots, avec la référence de la carte ; rien à zéro ; rien sur une carte « Terminé »', () => {
+    const html = renderToStaticMarkup(createElement(KanbanCardBadges, { itemRef: 'C-4', counts: { comments: 0, files: 0, cases: { done: 0, total: 3 }, late: 1 } }));
+    expect(html).toMatch(/data-count="late"[^>]*>1 case en retard<span class="sr-only"> sur C-4<\/span>/);
+    expect(html).toContain('Cases 0/3');
+    const two = renderToStaticMarkup(createElement(KanbanCardBadges, { itemRef: 'C-4', counts: { comments: 0, files: 0, cases: { done: 0, total: 3 }, late: 2 } }));
+    expect(two).toContain('2 cases en retard');
+    expect(render({ comments: 0, files: 0, cases: null, late: 0 })).toBe('');
+    const done = renderToStaticMarkup(createElement(KanbanCardBadges, { itemRef: 'C-4', counts: { comments: 0, files: 0, cases: { done: 0, total: 3 }, late: 1 }, hideLate: true }));
+    expect(done).not.toContain('en retard');
+    expect(done).toContain('Cases 0/3');
+  });
+  it('le panneau passe la date du jour en paramètre, n’appelle une écriture que si le droit est acquis, garde « En retard » en mots', () => {
+    expect(panelSource).toContain('isCaseLate(entry, ctx.today)');
+    expect(panelSource).toContain('todayProp ?? toIsoDate(new Date())');
+    expect(panelSource).toContain('CASE_LATE');
+    expect(panelSource).toContain('useConvertRights(projectId, deleted || !convert)');
+    expect(panelSource).toContain('onBlur={save}');
+  });
+});
+
 describe('T7a : panneau des listes', () => {
   const panel = panelSource;
   const editor = editorSource;
