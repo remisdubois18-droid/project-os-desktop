@@ -53,7 +53,7 @@ export async function sortLikeTheScreen(app: BackendApp, projectId: string, colu
 
 export async function orderOf(app: BackendApp, projectId: string, columnId: string): Promise<string[]> {
   const cards = await columnCards(app, projectId, columnId);
-  return [...cards].sort((a, b) => (a.rank ?? '').localeCompare(b.rank ?? '') || a.ref.localeCompare(b.ref, 'fr', { numeric: true })).map((c) => c.title);
+  return [...cards].sort((a, b) => ((a.rank ?? '') < (b.rank ?? '') ? -1 : (a.rank ?? '') > (b.rank ?? '') ? 1 : 0) || a.ref.localeCompare(b.ref, 'fr', { numeric: true })).map((c) => c.title);
 }
 
 export async function setupSort(): Promise<{ env: TestEnv; app: BackendApp } & Awaited<ReturnType<typeof seed>>> {

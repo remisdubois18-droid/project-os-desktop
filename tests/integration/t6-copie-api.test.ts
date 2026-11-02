@@ -31,7 +31,7 @@ async function rejected(p: Promise<unknown>, code: string): Promise<PosError> {
 }
 const labels = async (app: BackendApp, projectId: string) => (await app.call('board.get', { projectId, viewKey: VIEW })).columns.sort(compareFreeColumns).map((c) => c.label);
 const events = async (app: BackendApp, projectId: string, re: RegExp) => (await app.call('history.list', { projectId, limit: 600 })).filter((e) => re.test(e.action));
-const titlesIn = async (app: BackendApp, projectId: string, columnId: string) => (await columnCards(app, projectId, columnId)).sort((a, b) => (a.rank ?? '').localeCompare(b.rank ?? '')).map((c) => c.title);
+const titlesIn = async (app: BackendApp, projectId: string, columnId: string) => (await columnCards(app, projectId, columnId)).sort((a, b) => ((a.rank ?? '') < (b.rank ?? '') ? -1 : (a.rank ?? '') > (b.rank ?? '') ? 1 : 0)).map((c) => c.title);
 
 describe('T6c : copier la colonne seule', () => {
   it('colonne neuve à droite de la source, « Copie de … », limite copiée, ni archivée ni colonne des cartes nouvelles ; les cartes ne bougent pas', async () => {
