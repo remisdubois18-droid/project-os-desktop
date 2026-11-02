@@ -28,13 +28,13 @@ export function useCopyRights(projectId: string, skip: boolean): CopyRightsState
   const q = useQuery(
     async (): Promise<CopyRightsState> => {
       if (skip) return { ...NONE, ready: true };
-      const methods = ['items.create', 'label.get', 'label.attach', 'checklist.list', 'checklist.add', 'board.placeCard', 'items.reorder'] as const;
-      const [create, readLabels, attachLabels, readChecklist, addEntries, placeCard, reorder] = await Promise.all(methods.map((m) => permissionFor(m, projectId)));
+      const methods = ['items.create', 'label.get', 'label.attach', 'checklist.list', 'checklist.add', 'board.placeCard', 'items.reorder', 'checklist.addList'] as const;
+      const [create, readLabels, attachLabels, readChecklist, addEntries, placeCard, reorder, addLists] = await Promise.all(methods.map((m) => permissionFor(m, projectId)));
       const yes = (p: string | undefined): boolean => p === 'yes';
       return {
         ready: true,
         create: yes(create),
-        rights: { readLabels: yes(readLabels), attachLabels: yes(attachLabels), readChecklist: yes(readChecklist), addEntries: yes(addEntries), placeCard: yes(placeCard), reorder: yes(reorder) },
+        rights: { readLabels: yes(readLabels), attachLabels: yes(attachLabels), readChecklist: yes(readChecklist), addEntries: yes(addEntries), addLists: yes(addLists), placeCard: yes(placeCard), reorder: yes(reorder) },
       };
     },
     [projectId, skip],

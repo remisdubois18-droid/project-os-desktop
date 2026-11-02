@@ -27,7 +27,7 @@ test('liste à cocher d’une action : créée, cochée, conservée après relan
   await expect(block).toContainText('Aucune case');
   for (const text of ['Écrire le scénario', 'Faire valider', 'Archiver']) {
     await block.getByLabel('Nouvelle case').fill(text);
-    await block.getByRole('button', { name: 'Ajouter' }).click();
+    await block.getByRole('button', { name: 'Ajouter', exact: true }).click();
     await expect(block.locator(`[data-checklist-entry="${text}"]`)).toBeVisible();
   }
   await expect(dialog.getByTestId('checklist-counter')).toHaveText('0/3');

@@ -423,6 +423,40 @@ même commentaire en même temps ne se mettent pas d’accord tout de suite** : 
 rouvre pas avec une version plus ancienne, et en équipe **tous les postes doivent être à jour** avant d’y écrire des commentaires
 ou d’y joindre des fichiers.
 
+### Listes à cocher d'une carte
+
+Une **action** (une carte qui suit un type d'action) peut porter **plusieurs listes à cocher** : par exemple « Avant la réunion » et « Après la réunion ». Dans la fiche, le bloc **Liste à cocher** montre chaque liste avec son titre, son compteur (« 2/5 ») et ses cases ; en bas, un champ « Nom de la nouvelle liste » et le bouton **Créer la liste** (100 signes au plus). Une carte porte **20 listes** au plus et **200 cases en tout**.
+
+- **Une liste** se renomme (bouton **Renommer**, Entrée enregistre, Échap annule), se monte, se descend et se retire. **Retirer une liste retire aussi ses cases** : une confirmation dit combien. Leur texte reste lisible dans le Journal.
+- **Une case** se coche, se renomme, se monte, se descend et se retire, **dans sa liste** : il n'y a pas de glisser d'une liste à l'autre (retirez la case, puis recréez-la dans l'autre liste).
+- **Les cartes qui avaient déjà des cases** les retrouvent dans une liste nommée « Liste à cocher », que vous pouvez renommer ou retirer. Une première case ajoutée à une carte sans liste crée cette liste.
+- **Le tableau.** La carte du tableau affiche **« Cases 2/5 »** (toutes les listes additionnées) quand elle a au moins une case, rien sinon. C'est un **repère** : cocher toutes les cases **ne termine pas la carte** et ne change ni son étape, ni la marque « Terminé », ni le cockpit, le tableau de bord, le portefeuille ou les rappels (le Kanban ne fait jamais avancer le projet). Un compte qui ne lit pas les listes ne voit pas le repère.
+- **Copier une carte** reprend **les listes avec leur titre et leurs cases, décochées**, dans le même ordre. Un **modèle de carte**, lui, garde les cases **à la suite, dans une seule liste « Liste à cocher »** : les titres de listes ne sont pas gardés.
+- **Droits.** Un compte à droits partiels ne coche pas (règle de sécurité inchangée). Une carte supprimée garde ses listes en lecture seule ; restaurée, elle les retrouve.
+- **Ce qui change dans le Journal.** Chaque geste (case ajoutée, cochée, renommée, déplacée, retirée ; liste ajoutée, renommée, déplacée, retirée) a son libellé. **Le résumé ne cite plus le texte de la case ni le titre de la liste** : il dit « Case cochée sur A-4 » ; le texte avant et après est dans le détail de l'événement. Les événements écrits avant cette version gardent leur ancienne phrase (rien n'est jamais purgé).
+- **Deux postes.** Deux personnes qui posent deux titres pour la même liste en même temps : **la dernière écriture, par l'heure du geste, l'emporte** partout. (Cocher et décocher la même case, ou renommer la même case, en même temps sur deux postes garde le comportement d'avant : chaque poste applique les gestes dans son ordre d'arrivée, un nouveau geste les remet d'accord.) Si deux postes ajoutent en même temps la première case à une carte sans liste, une seule liste est créée. Si l'on retire une liste pendant que l'autre y ajoute une case, l'ajout est refusé chez le poste qui reçoit.
+- **Mise à jour.** L'ajout des listes est une **migration à sens unique** : en équipe, **tous les postes doivent être à jour** avant d'employer les listes (un poste plus ancien refuse ces opérations et le dit). **Les fichiers de projet déjà déposés ou donnés** avant la mise à jour sont refusés et doivent être refaits. Une sauvegarde d'avant la mise à jour se restaure puis migre.
+
+### Responsable et échéance d'une case
+
+Sous chaque case de la fiche, deux champs facultatifs : **Responsable** (un nom, comme pour une carte : la liste des personnes de l'équipe est proposée, une saisie libre reste permise) et **Pour le** (une date, **sans heure**). Ils s'enregistrent **quand vous quittez le champ** : il n'y a pas de bouton par case, et une erreur (date qui n'existe pas, nom trop long) est dite en français sous la liste. Dans un champ de date, Tab passe d'un morceau de la date au suivant : quittez le champ pour enregistrer.
+
+- **« En retard ».** Une case **non cochée** dont la date est passée affiche **En retard**, écrit en mots (jamais la couleur seule). Une case cochée garde sa date, sans « En retard ». Le jour même n'est pas en retard. Le calcul se fait sur votre poste avec la date du jour : le serveur ne connaît pas « aujourd'hui ».
+- **Sur le tableau.** La carte affiche **« 1 case en retard »** (« 2 cases en retard »…) à côté de « Cases 2/5 », sauf si la carte est marquée « Terminé ». C'est un repère : **les rappels du projet, le cockpit et le tableau de bord ne changent pas**. Les échéances des cases n'entrent **pas** (encore) dans le centre de rappels du Kanban : le propriétaire a demandé qu'elles y entrent plus tard, à part (décision D-112).
+- **Deux postes.** Deux personnes qui changent le responsable ou la date de la même case en même temps : **la dernière écriture l'emporte**, partout (les deux valeurs d'une même écriture vont ensemble : si l'une change la date et l'autre le responsable, la dernière écriture garde son responsable **et** sa date). Elle est choisie par l'heure du geste.
+- **Journal.** « Responsable de case changé sur A-4 », « Échéance de case changée sur A-4 » : le résumé **ne cite ni le nom ni la date** ; l'ancienne et la nouvelle valeur sont dans le détail de l'événement.
+- **Mise à jour.** Ces champs s'ajoutent par une **migration à sens unique** (comme les listes) : tous les postes à jour avant de s'en servir, fichiers de projet déjà déposés à refaire.
+
+### Créer une carte depuis une case
+
+Sur une case, le bouton **Créer une carte** (visible si votre compte peut créer une carte et noter la carte sur la case) ouvre une fenêtre qui dit : **le titre** de la carte (le texte de la case, tel quel), **la colonne** où elle sera rangée (juste sous la carte d'origine, dans son tableau), l'**échéance** et le **responsable** repris quand le type de carte a ces champs (sinon la fenêtre le dit), et que **les trois gestes se suivent l'un après l'autre : s'il en échoue un, les précédents restent faits** et la phrase le dit. Il n'y a pas d'« Annuler » après coup.
+
+- **Ce qui est repris.** Le texte de la case (titre), son responsable et son échéance. **Rien d'autre** : ni étiquette, ni commentaire, ni autre case.
+- **La case** n'est ni retirée ni cochée : elle affiche **« Carte créée : A-12 »** et un bouton **Ouvrir**. Elle ne peut pas être convertie deux fois. Si votre compte ne lit pas la carte créée, ou si elle est supprimée, la case dit seulement « Carte créée », sans référence ni bouton ; restaurée, la référence revient.
+- **Les nombres du projet.** La carte créée compte **comme toute carte neuve** : +1 carte. Si l'échéance reprise est passée et que le type a une échéance de tâche, c'est **+1 retard au cockpit** (la fenêtre le dit avant de créer) ; pour une carte de tableau sans échéance de tâche, elle entre dans « Cartes du tableau » des rappels. Aucun autre nombre ne bouge.
+- **Deux postes.** Deux personnes qui créent une carte depuis la même case en même temps : **deux cartes peuvent exister** ; la case ne garde **qu'une** référence (la même partout). Rangez ou archivez l'autre carte.
+- **Limites.** Pas de case retirée à la conversion (refusée ici pour ne rien perdre), pas de glisser de la case sur le tableau.
+
 ### Description d'une carte
 
 Dans la fiche d'une carte, la description se met en forme avec des marques simples écrites dans le texte :
@@ -602,12 +636,12 @@ l’autre ne change l’étape d’une carte, l’avancement, le tableau de bord
 
 **Copier la carte depuis sa fiche.** La section **Réutiliser cette carte** de la fiche (une carte supprimée, une copie reçue, un projet clôturé ou archivé
 et un compte qui ne peut pas créer de carte n’ont pas cette section ; une carte archivée y lit « restaurez-la d’abord pour la copier »). La phrase de
-l’écran : « Copier la carte reprend le titre, tous les champs saisis, les étiquettes et la liste à cocher (cases décochées). Elle ne reprend ni les
+l’écran : « Copier la carte reprend le titre, tous les champs saisis, les étiquettes et les listes à cocher avec leur titre (cases décochées, sans responsable ni échéance). Elle ne reprend ni les
 commentaires, ni les pièces jointes, ni la marque « Terminé ». La carte d’origine ne change pas. Les dates sont reprises : changez-les si
 besoin. » Pour un type à étapes, elle ajoute : « La nouvelle carte commence à l’étape de départ. »
 
-- **Ce qui est repris.** Le titre **tel quel** (sans « Copie de »), les champs saisis (pas les champs calculés), les étiquettes et la liste à
-  cocher. **Ce qui ne l’est pas** : commentaires, pièces jointes, marque « Terminé », archive, historique. La carte nouvelle **ne garde aucun lien**
+- **Ce qui est repris.** Le titre **tel quel** (sans « Copie de »), les champs saisis (pas les champs calculés), les étiquettes et les listes à
+  cocher (titres compris, cases décochées). **Ce qui ne l’est pas** : commentaires, pièces jointes, marque « Terminé », archive, historique. La carte nouvelle **ne garde aucun lien**
   avec l’original ; son numéro de référence est le suivant du projet.
 - **Où elle arrive.** Juste **sous son original**, dans le premier tableau du projet qui contient le type de la carte (la fiche ne sait pas de quel
   tableau elle a été ouverte : avec deux tableaux pour le même type, c’est le premier). Sans tableau lisible par votre compte, elle n’est pas rangée
@@ -616,7 +650,7 @@ besoin. » Pour un type à étapes, elle ajoute : « La nouvelle carte commence 
   **Ouvrir la copie** (la fiche de la nouvelle carte remplace celle-ci, le focus va au titre). Le bouton « Copier la carte » est inactif tant que la fiche a des
   modifications non enregistrées (« Enregistrez d’abord la carte : la copie reprend l’état enregistré. »).
 - **Elle n’est pas atomique.** La copie crée la carte, la range, pose les étiquettes puis ajoute les cases, une opération après l’autre ; si l’une échoue,
-  la carte existe et la phrase dit ce qui manque (« Les étiquettes n’ont pas pu être posées… », « La liste à cocher n’est pas complète… »). Dans un projet donné ou prêté,
+  la carte existe et la phrase dit ce qui manque (« Les étiquettes n’ont pas pu être posées… », « Les listes à cocher ne sont pas complètes… »). Dans un projet donné ou prêté,
   la confirmation de prêt peut expirer en route : la phrase le dit.
 - **Les nombres du projet.** Une carte copiée **compte comme toute carte nouvelle** : +1 carte, et, si le type a des étapes, +1 aux cartes ouvertes de son type.
   **Les dates sont reprises** : copier une carte dont l’échéance est passée crée une carte ouverte en retard, donc **+1 retard au cockpit** pour un type qui
@@ -676,8 +710,8 @@ n’est pas gardée. Jusqu’à 50 cartes à la fois. »
   a des champs obligatoires n’a pas de collage : la phrase renvoie à « Fiche complète… ».
 - **Les nombres du projet.** Chaque carte collée compte comme toute carte neuve (+1 carte) ; elle n’a aucune date, donc aucun retard. Aucune étape ne change.
 
-**Modèles de carte.** Un modèle de carte garde le titre, les champs saisis, les étiquettes (par leur **nom**) et la liste à cocher d’une carte. « Un modèle de carte garde le titre, les champs saisis, les
-étiquettes (par leur nom) et la liste à cocher d’une carte. Il appartient à ce projet et suit le fichier du projet. Une étiquette renommée ou retirée n’est pas posée. »
+**Modèles de carte.** Un modèle de carte garde le titre, les champs saisis, les étiquettes (par leur **nom**) et les cases de la liste à cocher d’une carte, **à la suite dans une seule liste « Liste à cocher »** (les titres des listes ne sont pas gardés). « Un modèle de carte garde le titre, les champs saisis, les
+étiquettes (par leur nom) et les cases de la liste à cocher d’une carte, à la suite dans une seule liste « Liste à cocher » (les titres des listes ne sont pas gardés). Il appartient à ce projet et suit le fichier du projet. Une étiquette renommée ou retirée n’est pas posée. »
 
 - **Enregistrer.** Dans la fiche d’une carte, section **Réutiliser cette carte**, **Garder comme modèle de carte** : une petite fenêtre demande **le nom du modèle** (le titre de la future carte, prérempli avec le titre de la carte).
   Le modèle reprend l’état **enregistré** de la carte (le bouton est inactif tant que la fiche a des modifications non enregistrées). Les champs calculés ne sont pas repris ; les commentaires, pièces jointes et la marque « Terminé » non plus.

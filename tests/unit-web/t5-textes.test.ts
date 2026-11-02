@@ -33,7 +33,7 @@ const allStrings = (mod: Record<string, unknown>): string[] => {
 describe('phrases-clés (choix de forme 11)', () => {
   it('Copier la carte : ce qui est copié, ce qui ne l’est pas, les dates, l’étape de départ', () => {
     expect(copyMessages.COPY_HELP).toBe(
-      'Copier la carte reprend le titre, tous les champs saisis, les étiquettes et la liste à cocher (cases décochées). Elle ne reprend ni les commentaires, ni les pièces jointes, ni la marque « Terminé ». La carte d’origine ne change pas.',
+      'Copier la carte reprend le titre, tous les champs saisis, les étiquettes et les listes à cocher avec leur titre (cases décochées, sans responsable ni échéance). Elle ne reprend ni les commentaires, ni les pièces jointes, ni la marque « Terminé ». La carte d’origine ne change pas.',
     );
     expect(copyMessages.COPY_DATES).toBe('Les dates sont reprises : changez-les si besoin.');
     expect(copyMessages.COPY_STEPS).toBe('La nouvelle carte commence à l’étape de départ.');
@@ -112,7 +112,7 @@ describe('la phrase d’une copie qui n’est pas allée au bout dit ce qui manq
     );
     expect(miss.ok).toBe(false);
     expect(miss.text).toContain('Les étiquettes n’ont pas pu être posées : 1 étiquette posée sur 2 (refus).');
-    expect(miss.text).toContain('La liste à cocher n’est pas complète : 1 case reprise sur 3 (trop de cases).');
+    expect(miss.text).toContain('Les listes à cocher ne sont pas complètes : 1 case reprise sur 3 (trop de cases).');
     expect(miss.text).toContain('A-9 est masquée par le filtre actuel.');
     const none = copyMessages.copyOutcome({ item: null, placed: false, labelsTotal: 0, labelsDone: 0, entriesTotal: 0, entriesDone: 0, failures: [{ stage: 'create', message: 'Droit refusé.', code: 'FORBIDDEN', reason: null }] }, { placementWanted: true, hidden: false });
     expect(none.text).toBe('La carte n’a pas été copiée : Droit refusé. Rien n’a été écrit.');

@@ -17,7 +17,7 @@ describe('section « Réutiliser cette carte »', () => {
     const out = html();
     expect(out).toContain('aria-labelledby="card-reuse-title"');
     expect(out).toContain('>Réutiliser cette carte<');
-    expect(out).toContain('Copier la carte reprend le titre, tous les champs saisis, les étiquettes et la liste à cocher (cases décochées).');
+    expect(out).toContain('Copier la carte reprend le titre, tous les champs saisis, les étiquettes et les listes à cocher avec leur titre (cases décochées, sans responsable ni échéance).');
     expect(out).toContain('Les dates sont reprises : changez-les si besoin.');
     expect(out).toContain('>Copier la carte<');
     expect(out).toContain('aria-describedby="card-reuse-help"');

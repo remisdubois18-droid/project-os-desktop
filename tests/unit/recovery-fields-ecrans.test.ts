@@ -130,7 +130,7 @@ describe('T1c (16b-src, forme `whole`) — appels des écrans des réunions : un
   const files = rendererFiles().map((f) => ({ file: relative(ROOT, f), src: readFileSync(f, 'utf8') }));
 
   it('méthodes `whole` connues : texte d’une ligne de liste à cocher et pack rejoué (les notes et les points de réunion sont passés à `update` par S2)', () => {
-    expect(whole.map(([m]) => m).sort()).toEqual(['checklist.rename', 'comment.edit', 'packs.record']);
+    expect(whole.map(([m]) => m).sort()).toEqual(['checklist.rename', 'checklist.renameList', 'comment.edit', 'packs.record']);
   });
 
   // Une méthode « rejeu seul » (DOC-3 : `packs.record`) n'est jamais appelée par un écran : rien à relire dans les écrans.

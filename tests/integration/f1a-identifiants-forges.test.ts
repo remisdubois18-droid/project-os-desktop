@@ -26,12 +26,12 @@ afterAll(() => env?.cleanup());
 
 describe('F1A — identifiants, références et chemins forgés', () => {
   it.each(['../x', '..\\x', '/etc/passwd', 'CON', '.'.repeat(64), '', '01A18835-C0B0-719E-BCF3-2EB595A1F1F1', 'pas-un-uuid'])('identifiant hostile « %s » pour la clé de chaque table', async (bad) => {
-    for (const [name, column] of [['items', 'id'], ['labels', 'id'], ['card_files', 'id'], ['document_versions', 'id'], ['events', 'id'], ['proposals', 'id'], ['checklist_items', 'id']] as const) {
+    for (const [name, column] of [['items', 'id'], ['labels', 'id'], ['card_files', 'id'], ['document_versions', 'id'], ['events', 'id'], ['proposals', 'id'], ['checklist_items', 'id'], ['checklist_lists', 'id']] as const) {
       await refused(put(forge(good, (body) => setCell(table(body, name), 0, column, bad))), 'hostile');
     }
   });
   it('project_id d’un autre projet du receveur', async () => {
-    for (const name of ['items', 'labels', 'checklist_items', 'card_comments', 'board_limits'])
+    for (const name of ['items', 'labels', 'checklist_items', 'checklist_lists', 'card_comments', 'board_limits'])
       await refused(put(forge(good, (body) => setCell(table(body, name), 0, 'project_id', bOther.projectId))), 'hostile');
   });
   it('identifiant d’élément déjà pris par un élément d’un autre projet du receveur : l’autre projet reste intact octet pour octet', async () => {
@@ -77,7 +77,7 @@ describe('F1A — identifiants, références et chemins forgés', () => {
   });
   it('lignes qui désignent un élément absent du fichier ou d’un autre projet', async () => {
     const stray = '01a00000-0000-7000-8000-00000000dead';
-    for (const [name, col] of [['label_assignments', 'item_id'], ['card_files', 'item_id'], ['card_comments', 'item_id'], ['checklist_items', 'item_id'], ['meeting_agenda', 'meeting_id'], ['meeting_participants', 'meeting_id'], ['document_versions', 'document_id']] as const) {
+    for (const [name, col] of [['label_assignments', 'item_id'], ['card_files', 'item_id'], ['card_comments', 'item_id'], ['checklist_items', 'item_id'], ['checklist_lists', 'item_id'], ['checklist_items', 'list_id'], ['checklist_items', 'converted_item_id'], ['meeting_agenda', 'meeting_id'], ['meeting_participants', 'meeting_id'], ['document_versions', 'document_id']] as const) {
       await refused(put(forge(good, (body) => setCell(table(body, name), 0, col, stray))), 'hostile');
       await refused(put(forge(good, (body) => setCell(table(body, name), 0, col, bOther.itemId))), 'hostile');
     }

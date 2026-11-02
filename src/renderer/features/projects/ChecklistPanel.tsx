@@ -1,0 +1,513 @@
+/**
+ * Listes à cocher d'une carte (T7a ; P3b pour la liste unique d'origine, UC-16 partiel). Une carte porte jusqu'à 20 listes,
+ * chacune avec un titre ; chaque liste a ses cases (cocher, renommer, monter, descendre, retirer) et son champ « Nouvelle
+ * case ». Lecture et écritures par `checklist.*` ; cocher n'est jamais une règle de clôture. Placé dans un fichier propre de
+ * `features/projects` : `ItemEditor.tsx` ne garde qu'une ligne d'appel (`scripts/check-boundaries.mjs`).
+ *
+ * L6 — le panneau est monté avec `key={itemId}` par la fiche : aucun état (renommage en cours, confirmation) ne passe d'une
+ * carte à l'autre. L5 — le focus est rendu à un contrôle visible après un retrait ou un déplacement.
+ */
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import type { Item } from '../../../core/contracts/entities';
+import type { MethodDefinition } from '../../../core/contracts/method';
+import { isCaseLate } from '../../../core/domain/checklist-cases';
+import { CHECKLIST_MAX_LISTS } from '../../../core/domain/checklist-lists';
+import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
+import { CHECKLIST_MAX_ENTRIES, CHECKLIST_TEXT_MAX, type Checklist, type ChecklistEntry, type ChecklistList } from '../../../core/contracts/api/checklists';
+import { ApiError, call, toApiError } from '../../api/client';
+import { useQuery } from '../../api/hooks';
+import { PersonInput } from '../../components/PersonInput';
+import { usePeople } from '../../components/people-context';
+import { callIfAllowed, permissionFor } from '../../components/permissions';
+import { Button, ErrorBanner } from '../../components/ui';
+import { ChecklistCaseConvert } from './ChecklistCaseConvert';
+import type { ConvertResult } from './views/case-convert-run';
+import { useConvertRights } from './views/use-case-convert';
+import {
+  ADD_CASE,
+  ADD_LIST,
+  CASE_DETAILS_SAVED,
+  CASE_DUE_LABEL,
+  CASE_LATE,
+  CASE_WHO_LABEL,
+  CHECKLIST_DELETED,
+  CONVERTED_NEUTRAL,
+  CONVERT_BUTTON,
+  CONVERT_OPEN,
+  CHECKLIST_EMPTY,
+  CHECKLIST_LIST_EMPTY,
+  CHECKLIST_LIST_TITLE_MAX_LENGTH,
+  CHECKLIST_TITLE,
+  LISTS_LIMIT,
+  LIST_CANCEL,
+  LIST_SAVE,
+  NEW_CASE_PLACEHOLDER,
+  NEW_LIST_LABEL,
+  NEW_LIST_PLACEHOLDER,
+  caseCheckbox,
+  caseDueField,
+  caseWhoField,
+  convertButtonName,
+  convertOutcome,
+  convertedOpen,
+  convertedWith,
+  caseMoveDown,
+  caseMoveUp,
+  caseRemoveButton,
+  caseRenameButton,
+  checklistCounter,
+  listMoveDown,
+  listMoveUp,
+  listRemoveAsk,
+  listRemoveButton,
+  listRemoveConfirm,
+  listRenameButton,
+  listRenameField,
+  newCaseLabel,
+} from './checklist-text';
+import './checklist.css';
+
+type Run = (fn: () => Promise<unknown>, focusAfter?: FocusTarget) => Promise<boolean>;
+
+/** Ce que chaque case sait de la fiche (T7b) : la date du jour donnée par l'écran, la conversion, l'ouverture d'une carte. */
+interface CaseContext {
+  projectId: string;
+  today: string;
+  canConvert: boolean;
+  onConvert: (entry: ChecklistEntry) => void;
+  onOpenItem?: ((id: string) => void) | undefined;
+}
+/** Contrôle qui reçoit le focus quand la relecture est arrivée (le contrôle qui l'avait a pu disparaître). */
+type FocusTarget = { selector: string; fallback?: string };
+
+function CaseDetails({ entry, editable, busy, run, ctx }: { entry: ChecklistEntry; editable: boolean; busy: boolean; run: Run; ctx: CaseContext }) {
+  const people = usePeople();
+  const [who, setWho] = useState(entry.assignee ?? '');
+  const [due, setDue] = useState(entry.dueOn ?? '');
+  // Un autre poste ou une relecture change la case : les champs suivent la valeur enregistrée.
+  useEffect(() => setWho(entry.assignee ?? ''), [entry.assignee]);
+  useEffect(() => setDue(entry.dueOn ?? ''), [entry.dueOn]);
+  const late = isCaseLate(entry, ctx.today);
+  const converted = useQuery<string | null>(
+    () => (entry.convertedItemId ? callIfAllowed('items.get', { id: entry.convertedItemId }, ctx.projectId).then((i) => i?.ref ?? null) : Promise.resolve(null)),
+    [entry.convertedItemId, ctx.projectId],
+  );
+  // « Au départ du champ » : l'enregistrement part quand la personne quitte le champ, jamais à chaque touche ni par un bouton par case.
+  // Les champs ne sont jamais désactivés pendant un enregistrement (le champ qui a le focus le perdrait) : chaque enregistrement porte les
+  // deux valeurs courantes, le dernier est donc complet.
+  const save = () => {
+    const assignee = who.trim() === '' ? null : who.trim();
+    const dueOn = due === '' ? null : due;
+    if (assignee === entry.assignee && dueOn === entry.dueOn) return;
+    void run(() => call('checklist.setDetails', { id: entry.id, assignee, dueOn }));
+  };
+  return (
+    <div className="checklist-details" data-testid="checklist-case-details">
+      {editable ? (
+        <>
+          <label htmlFor={`checklist-who-${entry.id}`} className="small">
+            {CASE_WHO_LABEL}
+          </label>
+          <PersonInput id={`checklist-who-${entry.id}`} aria-label={caseWhoField(entry.text)} value={who} maxLength={200} choices={people} onChange={setWho} onBlur={save} />
+          <label htmlFor={`checklist-due-${entry.id}`} className="small">
+            {CASE_DUE_LABEL}
+          </label>
+          <input id={`checklist-due-${entry.id}`} type="date" aria-label={caseDueField(entry.text)} value={due} onChange={(e) => setDue(e.target.value)} onBlur={save} />
+        </>
+      ) : (
+        <>
+          {entry.assignee !== null && (
+            <span className="small">
+              {CASE_WHO_LABEL} : {entry.assignee}
+            </span>
+          )}
+          {entry.dueOn !== null && (
+            <span className="small">
+              {CASE_DUE_LABEL} {formatDateFr(entry.dueOn)}
+            </span>
+          )}
+        </>
+      )}
+      {/* En retard : en mots, jamais la couleur seule ; une case cochée garde son échéance sans « En retard ». */}
+      {late && (
+        <span className="badge badge-danger" data-testid="checklist-case-late">
+          {CASE_LATE}
+        </span>
+      )}
+      {entry.converted ? (
+        <span className="small" data-testid="checklist-case-converted">
+          {converted.data ? convertedWith(converted.data) : CONVERTED_NEUTRAL}
+          {converted.data && ctx.onOpenItem && entry.convertedItemId && (
+            <>
+              {' '}
+              <Button size="sm" variant="ghost" data-focus={`open-case-${entry.id}`} aria-label={convertedOpen(converted.data)} onClick={() => ctx.onOpenItem?.(entry.convertedItemId!)}>
+                {CONVERT_OPEN}
+              </Button>
+            </>
+          )}
+        </span>
+      ) : (
+        editable &&
+        ctx.canConvert && (
+          <Button size="sm" variant="ghost" disabled={busy} data-focus={`convert-case-${entry.id}`} aria-label={convertButtonName(entry.text)} onClick={() => ctx.onConvert(entry)}>
+            {CONVERT_BUTTON}
+          </Button>
+        )
+      )}
+    </div>
+  );
+}
+
+function Entry({ entry, index, last, editable, busy, run, ctx }: { entry: ChecklistEntry; index: number; last: boolean; editable: boolean; busy: boolean; run: Run; ctx: CaseContext }) {
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState(entry.text);
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    if (await run(() => call('checklist.rename', { id: entry.id, text: value }), { selector: `[data-focus="rename-case-${entry.id}"]` })) setEditing(false);
+  };
+  const cancel = () => {
+    setValue(entry.text);
+    setEditing(false);
+    window.setTimeout(() => document.querySelector<HTMLElement>(`[data-focus="rename-case-${entry.id}"]`)?.focus(), 0);
+  };
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key === 'Escape') {
+      e.stopPropagation();
+      cancel();
+    }
+  };
+  return (
+    <li data-checklist-entry={entry.text} className="checklist-entry">
+      <input
+        type="checkbox"
+        checked={entry.done}
+        disabled={!editable || busy}
+        onChange={(e) => void run(() => call('checklist.toggle', { id: entry.id, done: e.target.checked }))}
+        aria-label={caseCheckbox(entry.text)}
+      />
+      {editing ? (
+        <form className="input-row" onSubmit={save} onKeyDown={onKey}>
+          <label className="sr-only" htmlFor={`checklist-rename-${entry.id}`}>
+            Texte de la case
+          </label>
+          <input id={`checklist-rename-${entry.id}`} value={value} onChange={(e) => setValue(e.target.value)} maxLength={CHECKLIST_TEXT_MAX} autoFocus />
+          <Button size="sm" variant="primary" type="submit" disabled={busy || !value.trim()}>
+            Enregistrer
+          </Button>
+          <Button size="sm" variant="ghost" onClick={cancel}>
+            Annuler
+          </Button>
+        </form>
+      ) : (
+        <>
+          <span style={entry.done ? { textDecoration: 'line-through' } : undefined}>{entry.text}</span>
+          {entry.done && entry.doneBy && <span className="small muted"> — {entry.doneBy}</span>}
+          {editable && (
+            <span className="checklist-tools">
+              <Button size="sm" variant="ghost" disabled={busy} data-focus={`rename-case-${entry.id}`} onClick={() => setEditing(true)} aria-label={caseRenameButton(entry.text)}>
+                Renommer
+              </Button>
+              <Button
+                size="sm"
+                disabled={busy || index === 0}
+                data-focus={`case-up-${entry.id}`}
+                onClick={() => void run(() => call('checklist.move', { id: entry.id, direction: 'up' }), { selector: `[data-focus="case-up-${entry.id}"]:not(:disabled)`, fallback: `[data-focus="case-down-${entry.id}"]:not(:disabled)` })}
+                aria-label={caseMoveUp(entry.text)}
+              >
+                ↑
+              </Button>
+              <Button
+                size="sm"
+                disabled={busy || last}
+                data-focus={`case-down-${entry.id}`}
+                onClick={() => void run(() => call('checklist.move', { id: entry.id, direction: 'down' }), { selector: `[data-focus="case-down-${entry.id}"]:not(:disabled)`, fallback: `[data-focus="case-up-${entry.id}"]:not(:disabled)` })}
+                aria-label={caseMoveDown(entry.text)}
+              >
+                ↓
+              </Button>
+              <Button
+                size="sm"
+                variant="danger"
+                disabled={busy}
+                onClick={() => void run(() => call('checklist.remove', { id: entry.id }), { selector: `[data-focus="new-case-${entry.listId}"]`, fallback: '[data-focus="new-list"]' })}
+                aria-label={caseRemoveButton(entry.text)}
+              >
+                Retirer
+              </Button>
+            </span>
+          )}
+        </>
+      )}
+      {!editing && <CaseDetails entry={entry} editable={editable} busy={busy} run={run} ctx={ctx} />}
+    </li>
+  );
+}
+
+function ListHead({ list, index, last, editable, busy, run, onAskRemove }: { list: ChecklistList; index: number; last: boolean; editable: boolean; busy: boolean; run: Run; onAskRemove: () => void }) {
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState(list.title);
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    if (await run(() => call('checklist.renameList', { id: list.id, title: value }), { selector: `[data-focus="rename-list-${list.id}"]` })) setEditing(false);
+  };
+  const cancel = () => {
+    setValue(list.title);
+    setEditing(false);
+    window.setTimeout(() => document.querySelector<HTMLElement>(`[data-focus="rename-list-${list.id}"]`)?.focus(), 0);
+  };
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key === 'Escape') {
+      e.stopPropagation();
+      cancel();
+    }
+  };
+  return (
+    <div className="checklist-list-head">
+      {editing ? (
+        <form className="input-row" onSubmit={save} onKeyDown={onKey}>
+          <label className="sr-only" htmlFor={`checklist-list-title-${list.id}`}>
+            {listRenameField(list.title)}
+          </label>
+          <input id={`checklist-list-title-${list.id}`} value={value} onChange={(e) => setValue(e.target.value)} maxLength={CHECKLIST_LIST_TITLE_MAX_LENGTH} autoFocus />
+          <Button size="sm" variant="primary" type="submit" disabled={busy || !value.trim()}>
+            {LIST_SAVE}
+          </Button>
+          <Button size="sm" variant="ghost" onClick={cancel}>
+            {LIST_CANCEL}
+          </Button>
+        </form>
+      ) : (
+        <>
+          <h4>{list.title}</h4>
+          <span className="small muted" data-testid="checklist-list-counter">
+            {checklistCounter(list)}
+          </span>
+          {editable && (
+            <span className="checklist-list-tools">
+              <Button size="sm" variant="ghost" disabled={busy} data-focus={`rename-list-${list.id}`} onClick={() => setEditing(true)} aria-label={listRenameButton(list.title)}>
+                Renommer
+              </Button>
+              <Button
+                size="sm"
+                disabled={busy || index === 0}
+                data-focus={`list-up-${list.id}`}
+                onClick={() => void run(() => call('checklist.moveList', { id: list.id, direction: 'up' }), { selector: `[data-focus="list-up-${list.id}"]:not(:disabled)`, fallback: `[data-focus="list-down-${list.id}"]:not(:disabled)` })}
+                aria-label={listMoveUp(list.title)}
+              >
+                ↑
+              </Button>
+              <Button
+                size="sm"
+                disabled={busy || last}
+                data-focus={`list-down-${list.id}`}
+                onClick={() => void run(() => call('checklist.moveList', { id: list.id, direction: 'down' }), { selector: `[data-focus="list-down-${list.id}"]:not(:disabled)`, fallback: `[data-focus="list-up-${list.id}"]:not(:disabled)` })}
+                aria-label={listMoveDown(list.title)}
+              >
+                ↓
+              </Button>
+              <Button size="sm" variant="danger" disabled={busy} data-focus={`remove-list-${list.id}`} onClick={onAskRemove} aria-label={listRemoveButton(list.title)}>
+                Retirer
+              </Button>
+            </span>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+function ListSection({ itemId, list, index, last, editable, canAddCase, busy, run, single, ctx }: { itemId: string; list: ChecklistList; index: number; last: boolean; editable: boolean; canAddCase: boolean; busy: boolean; run: Run; single: boolean; ctx: CaseContext }) {
+  const [text, setText] = useState('');
+  const [asking, setAsking] = useState(false);
+  const add = async (e: FormEvent) => {
+    e.preventDefault();
+    if (await run(() => call('checklist.add', { itemId, text, listId: list.id }), { selector: `[data-focus="new-case-${list.id}"]` })) setText('');
+  };
+  const cancelAsk = () => {
+    setAsking(false);
+    window.setTimeout(() => document.querySelector<HTMLElement>(`[data-focus="remove-list-${list.id}"]`)?.focus(), 0);
+  };
+  return (
+    <section className="checklist-list" data-checklist-list={list.title} aria-label={`Liste « ${list.title} »`}>
+      <ListHead list={list} index={index} last={last} editable={editable} busy={busy} run={run} onAskRemove={() => setAsking(true)} />
+      {asking && (
+        <div className="checklist-confirm" role="group" aria-label={listRemoveButton(list.title)} onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), cancelAsk())}>
+          <span>{listRemoveAsk(list.title, list.total)}</span>
+          <Button size="sm" variant="danger" disabled={busy} autoFocus onClick={() => void run(() => call('checklist.removeList', { id: list.id }), { selector: '[data-focus="new-list"]' })}>
+            {listRemoveConfirm(list.title)}
+          </Button>
+          <Button size="sm" variant="ghost" onClick={cancelAsk}>
+            {LIST_CANCEL}
+          </Button>
+        </div>
+      )}
+      {list.entries.length === 0 && <p className="small muted">{CHECKLIST_LIST_EMPTY}</p>}
+      {list.entries.length > 0 && (
+        <ul className="plain-list">
+          {list.entries.map((entry, i) => (
+            <Entry key={entry.id} entry={entry} index={i} last={i === list.entries.length - 1} editable={editable} busy={busy} run={run} ctx={ctx} />
+          ))}
+        </ul>
+      )}
+      {editable && canAddCase && (
+        <form className="input-row" onSubmit={add}>
+          <label className="sr-only" htmlFor={`checklist-new-${list.id}`}>
+            {newCaseLabel(single ? null : list.title)}
+          </label>
+          <input id={`checklist-new-${list.id}`} data-focus={`new-case-${list.id}`} value={text} onChange={(e) => setText(e.target.value)} maxLength={CHECKLIST_TEXT_MAX} placeholder={NEW_CASE_PLACEHOLDER} />
+          <Button size="sm" type="submit" disabled={busy || !text.trim()}>
+            {ADD_CASE}
+          </Button>
+        </form>
+      )}
+    </section>
+  );
+}
+
+export function ChecklistPanel({
+  itemId,
+  projectId,
+  deleted,
+  convert,
+  today: todayProp,
+}: {
+  itemId: string;
+  projectId: string;
+  deleted: boolean;
+  /** La carte, la méthode et les cartes du projet : nécessaires pour « Créer une carte » ; absent, aucune conversion. */
+  convert?: { item: Item; def: MethodDefinition; items: Item[]; onOpenItem?: ((id: string) => void) | undefined } | undefined;
+  /** Date du jour AAAA-MM-JJ ; absente, celle du poste (les essais passent une date fixe). */
+  today?: string | undefined;
+}) {
+  const list = useQuery<Checklist>(
+    () => call('checklist.list', { itemId }),
+    [itemId],
+    (n) => n.some((x) => x.entityId === itemId || x.projectId === projectId),
+  );
+  // Droit d'écriture : un compte qui ne peut certainement pas écrire ne voit pas les commandes (le refus reste dit par le serveur sinon).
+  const right = useQuery(() => permissionFor('checklist.add', projectId), [projectId]);
+  const [text, setText] = useState('');
+  const [title, setTitle] = useState('');
+  const [error, setError] = useState<ApiError | null>(null);
+  const [busy, setBusy] = useState(false);
+  const pendingFocus = useRef<FocusTarget | null>(null);
+  const focusTimer = useRef<number | undefined>(undefined);
+  const editable = !deleted && right.data !== 'no';
+  const today = todayProp ?? toIsoDate(new Date());
+  const convertRights = useConvertRights(projectId, deleted || !convert);
+  const [converting, setConverting] = useState<ChecklistEntry | null>(null);
+  const [convertMessage, setConvertMessage] = useState('');
+  const canConvert = !!convert && convertRights.ready && convertRights.rights.create && convertRights.rights.markConverted;
+  const onConvertDone = (entry: ChecklistEntry, result: ConvertResult) => {
+    setConverting(null);
+    setConvertMessage(convertOutcome({ itemRef: result.item?.ref ?? null, placed: result.placed, marked: result.marked, failures: result.failures }));
+    pendingFocus.current = { selector: `[data-focus="open-case-${entry.id}"]`, fallback: `[data-focus="convert-case-${entry.id}"]` };
+    list.reload();
+  };
+  const ctx: CaseContext = { projectId, today, canConvert, onConvert: setConverting, onOpenItem: convert?.onOpenItem };
+
+  // L5 : une fois la relecture arrivée, le focus va au contrôle demandé (ou à son remplaçant) dès qu'il est visible. Certains contrôles
+  // n'apparaissent qu'un instant après la relecture (la référence d'une carte créée se résout par un appel) : on réessaie un court moment.
+  useEffect(() => {
+    const target = pendingFocus.current;
+    if (!target || busy || list.loading) return;
+    pendingFocus.current = null;
+    let tries = 0;
+    // La suite d'essais continue même si une relecture change `list.data` entre-temps ; elle ne s'arrête qu'au démontage du panneau.
+    const attempt = () => {
+      const el = document.querySelector<HTMLElement>(target.selector) ?? (tries >= 6 && target.fallback ? document.querySelector<HTMLElement>(target.fallback) : null);
+      if (el) el.focus();
+      else if (++tries < 30) focusTimer.current = window.setTimeout(attempt, 50);
+    };
+    window.clearTimeout(focusTimer.current);
+    attempt();
+  }, [list.data, list.loading, busy]);
+  useEffect(() => () => window.clearTimeout(focusTimer.current), []);
+
+  const run: Run = async (fn, focusAfter) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await fn();
+      if (focusAfter) pendingFocus.current = focusAfter;
+      list.reload();
+      return true;
+    } catch (e) {
+      setError(toApiError(e));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+  const addFirst = async (e: FormEvent) => {
+    e.preventDefault();
+    if (await run(() => call('checklist.add', { itemId, text }))) setText('');
+  };
+  const addList = async (e: FormEvent) => {
+    e.preventDefault();
+    if (await run(() => call('checklist.addList', { itemId, title }), { selector: '[data-focus="new-list"]' })) setTitle('');
+  };
+
+  const data = list.data;
+  const lists = data?.lists ?? [];
+  const canAddList = editable && lists.length < CHECKLIST_MAX_LISTS;
+  return (
+    <section data-testid="checklist-block" aria-labelledby={`checklist-h-${itemId}`}>
+      <h3 id={`checklist-h-${itemId}`}>
+        {CHECKLIST_TITLE}{' '}
+        {data && (
+          <span className="small muted" data-testid="checklist-counter">
+            {checklistCounter(data)}
+          </span>
+        )}
+      </h3>
+      <ErrorBanner error={list.error ?? error} />
+      {data && lists.length === 0 && <p className="small muted">{CHECKLIST_EMPTY}</p>}
+      {data && lists.length === 0 && editable && (
+        <form className="input-row" onSubmit={addFirst}>
+          <label className="sr-only" htmlFor={`checklist-new-${itemId}`}>
+            Nouvelle case
+          </label>
+          <input id={`checklist-new-${itemId}`} value={text} onChange={(e) => setText(e.target.value)} maxLength={CHECKLIST_TEXT_MAX} placeholder={NEW_CASE_PLACEHOLDER} />
+          <Button size="sm" type="submit" disabled={busy || !text.trim()}>
+            {ADD_CASE}
+          </Button>
+        </form>
+      )}
+      {lists.map((l, i) => (
+        <ListSection key={l.id} itemId={itemId} list={l} index={i} last={i === lists.length - 1} editable={editable} canAddCase={(data?.total ?? 0) < CHECKLIST_MAX_ENTRIES} busy={busy} run={run} single={lists.length === 1} ctx={ctx} />
+      ))}
+      {convertMessage && (
+        <p className="small" role="status" data-testid="convert-status">
+          {convertMessage}
+        </p>
+      )}
+      {deleted && <p className="small muted">{CHECKLIST_DELETED}</p>}
+      {canAddList && (
+        <form className="input-row" onSubmit={addList}>
+          <label className="sr-only" htmlFor={`checklist-new-list-${itemId}`}>
+            {NEW_LIST_LABEL}
+          </label>
+          <input id={`checklist-new-list-${itemId}`} data-focus="new-list" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={CHECKLIST_LIST_TITLE_MAX_LENGTH} placeholder={NEW_LIST_PLACEHOLDER} />
+          <Button size="sm" type="submit" disabled={busy || !title.trim()}>
+            {ADD_LIST}
+          </Button>
+        </form>
+      )}
+      {editable && lists.length >= CHECKLIST_MAX_LISTS && <p className="small muted">{LISTS_LIMIT}</p>}
+      {converting && convert && (
+        <ChecklistCaseConvert
+          entry={{ id: converting.id, text: converting.text, assignee: converting.assignee, dueOn: converting.dueOn }}
+          item={convert.item}
+          def={convert.def}
+          items={convert.items}
+          projectId={projectId}
+          rights={convertRights.rights}
+          today={today}
+          onClose={() => setConverting(null)}
+          onDone={(r) => onConvertDone(converting, r)}
+        />
+      )}
+    </section>
+  );
+}

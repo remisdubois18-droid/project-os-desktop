@@ -9,7 +9,7 @@ import type { CopyFailure, CopyResult } from './card-copy-run';
 export const REUSE_TITLE = 'Réutiliser cette carte';
 export const COPY_BUTTON = 'Copier la carte';
 export const COPY_HELP =
-  'Copier la carte reprend le titre, tous les champs saisis, les étiquettes et la liste à cocher (cases décochées). Elle ne reprend ni les commentaires, ni les pièces jointes, ni la marque « Terminé ». La carte d’origine ne change pas.';
+  'Copier la carte reprend le titre, tous les champs saisis, les étiquettes et les listes à cocher avec leur titre (cases décochées, sans responsable ni échéance). Elle ne reprend ni les commentaires, ni les pièces jointes, ni la marque « Terminé ». La carte d’origine ne change pas.';
 export const COPY_DATES = 'Les dates sont reprises : changez-les si besoin.';
 export const COPY_STEPS = 'La nouvelle carte commence à l’étape de départ.';
 export const COPY_SAVE_FIRST = 'Enregistrez d’abord la carte : la copie reprend l’état enregistré.';
@@ -42,7 +42,7 @@ export function copyOutcome(result: CopyResult, opts: { placementWanted: boolean
   const labels = result.failures.find((x) => x.stage === 'labels');
   if (labels) parts.push(`Les étiquettes n’ont pas pu être posées : ${labelsMissing(result.labelsDone, result.labelsTotal, reasonOf(labels))}`);
   const entries = result.failures.find((x) => x.stage === 'entries');
-  if (entries) parts.push(`La liste à cocher n’est pas complète : ${entriesMissing(result.entriesDone, result.entriesTotal, reasonOf(entries))}`);
+  if (entries) parts.push(`Les listes à cocher ne sont pas complètes : ${entriesMissing(result.entriesDone, result.entriesTotal, reasonOf(entries))}`);
   if (opts.hidden) parts.push(addedButHiddenCopy(ref));
   return { ok: result.failures.length === 0 || (result.failures.every((x) => x.stage === 'place') && !opts.placementWanted), text: parts.join(' ') };
 }
