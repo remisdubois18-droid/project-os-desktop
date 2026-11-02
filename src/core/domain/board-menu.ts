@@ -8,7 +8,7 @@
 
 export type ProjectState = 'active' | 'closed' | 'archived';
 
-export type ColumnMenuKey = 'rename' | 'addTop' | 'fromTemplate' | 'limit' | 'selectAll' | 'moveAll' | 'archiveCards' | 'intake' | 'archive';
+export type ColumnMenuKey = 'rename' | 'addTop' | 'fromTemplate' | 'insertLeft' | 'insertRight' | 'moveLeft' | 'moveRight' | 'fold' | 'limit' | 'selectAll' | 'moveAll' | 'archiveCards' | 'intake' | 'archive';
 
 export interface ColumnMenuState {
   /** Colonne provisoire d'un tableau sans colonne (identifiant vide, jamais modifiable). */
@@ -33,15 +33,28 @@ export interface ColumnMenuState {
   canSelectAll?: boolean;
   /** T5b : « Ajouter une carte depuis un modèle… » : droit de créer et de ranger, lecture des modèles acquise, au moins un modèle utilisable dans ce tableau, projet actif. */
   canFromTemplate?: boolean;
+  /** T6a : « Ajouter une colonne à gauche / à droite » : droit de ranger les colonnes, projet actif, moins de 30 colonnes (archivées comprises). */
+  canInsert?: boolean;
+  /** T6a : « Déplacer à gauche » : droit de ranger, projet actif, la colonne n'est pas la première colonne visible. */
+  canMoveLeft?: boolean;
+  /** T6a : « Déplacer à droite » : droit de ranger, projet actif, la colonne n'est pas la dernière colonne visible. */
+  canMoveRight?: boolean;
+  /** T6a : « Replier la colonne » : un état d'écran, offert même en lecture seule ; jamais pour la dernière colonne visible non repliée. */
+  canFold?: boolean;
 }
 
-/** Entrées du menu d'une colonne, dans l'ordre d'affichage. */
+/** Entrées du menu d'une colonne, dans l'ordre d'affichage. Lecture seule : le repli seul (il n'écrit rien). */
 export function columnMenuEntries(s: ColumnMenuState): ColumnMenuKey[] {
-  if (s.provisional || s.locked) return [];
+  if (s.provisional) return [];
+  if (s.locked) return s.canFold === true ? ['fold'] : [];
   const keys: ColumnMenuKey[] = [];
   if (s.canRename) keys.push('rename');
   if (s.canAddTop) keys.push('addTop');
   if (s.canFromTemplate === true) keys.push('fromTemplate');
+  if (s.canInsert === true) keys.push('insertLeft', 'insertRight');
+  if (s.canMoveLeft === true) keys.push('moveLeft');
+  if (s.canMoveRight === true) keys.push('moveRight');
+  if (s.canFold === true) keys.push('fold');
   if (s.canLimit) keys.push('limit');
   if (s.canSelectAll === true) keys.push('selectAll');
   if (s.canMoveAll === true) keys.push('moveAll');
@@ -51,7 +64,7 @@ export function columnMenuEntries(s: ColumnMenuState): ColumnMenuKey[] {
   return keys;
 }
 
-export type BoardMenuKey = 'columns' | 'labels' | 'select' | 'templates' | 'archive' | 'history' | 'close' | 'reopen';
+export type BoardMenuKey = 'columns' | 'foldAll' | 'unfoldAll' | 'labels' | 'select' | 'templates' | 'archive' | 'history' | 'close' | 'reopen';
 
 export interface BoardMenuState {
   status: ProjectState;
@@ -67,6 +80,10 @@ export interface BoardMenuState {
   canSelect?: boolean;
   /** T5b : « Modèles de carte… » : le compte lit les modèles (droit lu sans trace, lecture entière du projet), projet actif, hors copie reçue. */
   canTemplates?: boolean;
+  /** T6a : « Tout replier » : au moins deux colonnes visibles dont une autre que la première est dépliée ; un état d'écran, offert même en lecture seule. */
+  canFoldAll?: boolean;
+  /** T6a : « Tout déplier » : au moins une colonne est repliée. */
+  canUnfoldAll?: boolean;
   /** Droits de clôture lus sans trace (`projects.close`, `projects.reopen`). */
   canClose: boolean;
   canReopen: boolean;
@@ -76,6 +93,8 @@ export interface BoardMenuState {
 export function boardMenuEntries(s: BoardMenuState): BoardMenuKey[] {
   const keys: BoardMenuKey[] = [];
   if (s.status === 'active' && !s.copy && s.canColumns) keys.push('columns');
+  if (s.canFoldAll === true) keys.push('foldAll');
+  if (s.canUnfoldAll === true) keys.push('unfoldAll');
   if (s.status === 'active' && !s.copy && s.canLabels) keys.push('labels');
   if (s.status === 'active' && !s.copy && s.canSelect === true) keys.push('select');
   if (s.status === 'active' && !s.copy && s.canTemplates === true) keys.push('templates');

@@ -204,14 +204,15 @@ test('mode libre : colonnes construites, départ rapide sans doublon, cartes ran
   await expect(page.getByRole('alert')).toHaveCount(0);
   await shot(page, 'd1b-libre-fenetre-colonnes');
   await closePanel(page);
-  // Les cartes sans placement sont dans la première colonne : « Idées ».
+  // T6a (point 4) : « Idées » est devenue première, mais l'ancienne première (« À faire ») reste la colonne des cartes nouvelles : les cartes sans placement n'ont pas bougé.
   const ideasId = await idOf(page, projectId, 'Idées');
-  await expect.poll(() => freeCards(page, ideasId)).toEqual(['A-1', 'A-2', 'A-3']);
+  await expect.poll(() => freeCards(page, todoId)).toEqual(['A-1', 'A-2', 'A-3']);
+  expect(await freeCards(page, ideasId)).toEqual([]);
 
   // 4. Relance complète : même disposition.
   ({ app, page } = await reopen(app, s, 'Projet libre'));
   await expect.poll(() => freeHeaders(page)).toEqual(['Idées', 'À faire', 'Je m’en occupe', 'Fait']);
-  await expect.poll(() => freeCards(page, ideasId)).toEqual(['A-1', 'A-2', 'A-3']);
+  await expect.poll(() => freeCards(page, todoId)).toEqual(['A-1', 'A-2', 'A-3']);
 
   // 5. Glisser une carte dans « Je m’en occupe », à une position précise ; aucune étape n'est écrite.
   const doingId = await idOf(page, projectId, 'Je m’en occupe');
@@ -231,7 +232,7 @@ test('mode libre : colonnes construites, départ rapide sans doublon, cartes ran
   // Relance : même place.
   ({ app, page } = await reopen(app, s, 'Projet libre'));
   await expect.poll(() => freeCards(page, doingId)).toEqual(['A-1', 'A-2']);
-  await expect.poll(() => freeCards(page, ideasId)).toEqual(['A-3']);
+  await expect.poll(() => freeCards(page, todoId)).toEqual(['A-3']);
 
   // 6. Clavier : Alt + → passe la carte à la colonne voisine, en bas ; le focus reste dessus, la zone d'état annonce.
   const doneId = await idOf(page, projectId, 'Fait');
@@ -251,18 +252,18 @@ test('mode libre : colonnes construites, départ rapide sans doublon, cartes ran
   expect(quick.state).toBeNull();
   await page.getByLabel('Titre de la carte').press('Escape');
 
-  // 8. T4b (D-87) : « Retirer » n'existe plus ; la première colonne (celle des cartes nouvelles) ne s'archive pas, la raison est dite ;
+  // 8. T4b (D-87) : « Retirer » n'existe plus ; la colonne des cartes nouvelles (« À faire » : T6a la garde quand « Idées » devient première) ne s'archive pas, la raison est dite ;
   // une colonne non vide s'archive avec ses cartes (elles reviennent à sa restauration).
   await openPanel(page);
-  await expect(rowOf(page, 'Idées').getByRole('button', { name: /^Retirer/ })).toHaveCount(0);
-  await expect(rowOf(page, 'Idées').getByRole('button', { name: /^Archiver la colonne/ })).toBeDisabled();
-  await expect(rowOf(page, 'Idées').getByRole('button', { name: /^Archiver la colonne/ })).toHaveAccessibleDescription('Cette colonne reçoit les cartes nouvelles : choisissez d’abord une autre colonne pour cela.');
+  await expect(rowOf(page, 'À faire').getByRole('button', { name: /^Retirer/ })).toHaveCount(0);
+  await expect(rowOf(page, 'À faire').getByRole('button', { name: /^Archiver la colonne/ })).toBeDisabled();
+  await expect(rowOf(page, 'À faire').getByRole('button', { name: /^Archiver la colonne/ })).toHaveAccessibleDescription('Cette colonne reçoit les cartes nouvelles : choisissez d’abord une autre colonne pour cela.');
   await rowOf(page, 'Fait').getByRole('button', { name: /^Archiver la colonne/ }).click();
   await shot(page, 'd1b-libre-archive-colonne-non-vide');
   await expect.poll(() => freeHeaders(page)).toEqual(['Idées', 'À faire', 'Je m’en occupe']);
   await closePanel(page);
   const todoNow = await idOf(page, projectId, 'À faire');
-  expect(await freeCards(page, todoNow)).toEqual([]); // les deux cartes de « Fait » sont archivées avec leur colonne (elles reviennent à sa restauration)
+  expect(await freeCards(page, todoNow)).toEqual(['A-3']); // les deux cartes de « Fait » sont archivées avec leur colonne (elles reviennent à sa restauration)
 
   // 9. Historique du projet : « Carte placée… » lisible.
   await page.getByRole('tab', { name: 'Historique' }).click();
