@@ -1,0 +1,251 @@
+/**
+ * Logique de la fenêtre « Rechercher » (T10), sans écran : une recherche part **après une pause de saisie (300 ms) ou à Entrée** ;
+ * **un compteur de requêtes écarte toute réponse plus ancienne que la dernière demande** (jamais d'écrasement par une réponse en
+ * retard) ; le droit est demandé **sans trace** (`callIfAllowed`) avant le premier appel : un compte non choisi voit une phrase,
+ * la méthode n'est pas appelée (aucun refus n'est inscrit). **Rien n'est gardé** : ni stockage du navigateur, ni liste de
+ * recherches récentes ; l'état meurt avec la fenêtre.
+ */
+import { useEffect, useRef, useState } from 'react';
+import type { SearchHit, SearchResult } from '../../../core/contracts/api/search';
+import type { SearchSort } from '../../../core/domain/search-rank';
+import { parseQuery } from '../../../core/domain/search-text';
+import { call } from '../../api/client';
+import { dirtyGuards } from '../../components/leave-guard';
+import { callIfAllowed } from '../../components/permissions';
+import type { Route } from '../../shell/navigation';
+import { KIND_ORDER, SEARCH_DENIED, SEARCH_ERROR, SEARCH_NO_ACCOUNT, SEARCH_TOO_SHORT_MESSAGE } from './search-messages';
+
+export const SEARCH_PAUSE_MS = 300;
+
+export type SearchStatus = 'idle' | 'short' | 'loading' | 'ready' | 'error' | 'denied' | 'no-account';
+
+export interface SearchState {
+  query: string;
+  includeArchived: boolean;
+  includeTrash: boolean;
+  sort: SearchSort;
+  status: SearchStatus;
+  hits: SearchHit[];
+  total: number;
+  more: boolean;
+  capped: boolean;
+  /** Requête dont viennent les résultats montrés (celle de la dernière réponse retenue). */
+  answered: string;
+  message: string;
+}
+
+export interface SearchDeps {
+  /** Appelle `search.run` si le droit est acquis ; `null` : droit absent, aucun appel n'a été fait. */
+  search(params: { query: string; includeArchived: boolean; includeTrash: boolean; sort: SearchSort; offset: number; limit: number }): Promise<SearchResult | null>;
+  /** Un compte est-il choisi sur ce poste (espace d'équipe) ? Faux seulement en équipe sans compte choisi. */
+  accountChosen(): Promise<boolean>;
+  setTimer(fn: () => void, ms: number): unknown;
+  clearTimer(handle: unknown): void;
+}
+
+export const initialSearchState = (): SearchState => ({
+  query: '',
+  includeArchived: false,
+  includeTrash: false,
+  sort: 'relevance',
+  status: 'idle',
+  hits: [],
+  total: 0,
+  more: false,
+  capped: false,
+  answered: '',
+  message: '',
+});
+
+export const SEARCH_PAGE = 50;
+
+export class SearchController {
+  private s: SearchState = initialSearchState();
+  private seq = 0;
+  private timer: unknown = null;
+  private disposed = false;
+
+  constructor(
+    private readonly deps: SearchDeps,
+    private readonly onChange: (s: SearchState) => void,
+  ) {}
+
+  get state(): SearchState {
+    return this.s;
+  }
+
+  private set(patch: Partial<SearchState>): void {
+    if (this.disposed) return;
+    this.s = { ...this.s, ...patch };
+    this.onChange(this.s);
+  }
+
+  setQuery(query: string): void {
+    this.set({ query });
+    this.cancelTimer();
+    this.timer = this.deps.setTimer(() => void this.run(0), SEARCH_PAUSE_MS);
+  }
+
+  /** Entrée : cherche tout de suite. */
+  submit(): void {
+    this.cancelTimer();
+    void this.run(0);
+  }
+
+  setIncludeArchived(v: boolean): void {
+    this.set({ includeArchived: v });
+    this.rerun();
+  }
+
+  setIncludeTrash(v: boolean): void {
+    this.set({ includeTrash: v });
+    this.rerun();
+  }
+
+  setSort(sort: SearchSort): void {
+    this.set({ sort });
+    this.rerun();
+  }
+
+  loadMore(): void {
+    if (this.s.status === 'ready' && this.s.more) void this.run(this.s.hits.length);
+  }
+
+  dispose(): void {
+    this.disposed = true;
+    this.seq += 1; // toute réponse encore en route est écartée
+    this.cancelTimer();
+  }
+
+  private rerun(): void {
+    this.cancelTimer();
+    if (parseQuery(this.s.query).problem === 'empty') return;
+    void this.run(0);
+  }
+
+  private cancelTimer(): void {
+    if (this.timer !== null) this.deps.clearTimer(this.timer);
+    this.timer = null;
+  }
+
+  private async run(offset: number): Promise<void> {
+    this.cancelTimer();
+    const mine = ++this.seq;
+    const asked = this.s.query;
+    const parsed = parseQuery(asked);
+    if (parsed.problem === 'empty') {
+      this.set({ status: 'idle', hits: [], total: 0, more: false, capped: false, answered: '', message: '' });
+      return;
+    }
+    if (parsed.problem === 'short') {
+      this.set({ status: 'short', hits: [], total: 0, more: false, capped: false, answered: '', message: SEARCH_TOO_SHORT_MESSAGE });
+      return;
+    }
+    if (offset === 0) this.set({ status: 'loading', message: '' });
+    const { includeArchived, includeTrash, sort } = this.s;
+    try {
+      const result = await this.deps.search({ query: asked, includeArchived, includeTrash, sort, offset, limit: SEARCH_PAGE });
+      if (mine !== this.seq) return; // une demande plus récente a été faite : cette réponse est écartée
+      if (result === null) {
+        const chosen = await this.deps.accountChosen();
+        if (mine !== this.seq) return;
+        this.set({ status: chosen ? 'denied' : 'no-account', hits: [], total: 0, more: false, capped: false, answered: '', message: chosen ? SEARCH_DENIED : SEARCH_NO_ACCOUNT });
+        return;
+      }
+      this.set({
+        status: 'ready',
+        hits: offset === 0 ? result.hits : [...this.s.hits, ...result.hits],
+        total: result.total,
+        more: result.more,
+        capped: result.capped,
+        answered: asked,
+        message: '',
+      });
+    } catch {
+      if (mine !== this.seq) return;
+      // Jamais la requête ni un détail technique dans le message.
+      this.set({ status: 'error', hits: [], total: 0, more: false, capped: false, answered: '', message: SEARCH_ERROR });
+    }
+  }
+}
+
+/** Dépendances réelles : le droit sans trace, puis l'appel. */
+export function realDeps(): SearchDeps {
+  return {
+    search: (p) => callIfAllowed('search.run', p),
+    accountChosen: async () => {
+      const status = await call('access.status');
+      return !status.team || status.currentAccount !== null;
+    },
+    setTimer: (fn, ms) => setTimeout(fn, ms),
+    clearTimer: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
+  };
+}
+
+/** Contrôleur lié à l'écran ; démonté avec lui (état oublié, réponse en route écartée). */
+export function useSearch(deps: SearchDeps = realDeps()): { state: SearchState; controller: SearchController } {
+  const [state, setState] = useState<SearchState>(initialSearchState);
+  const ref = useRef<SearchController | null>(null);
+  ref.current ??= new SearchController(deps, setState);
+  useEffect(() => {
+    const c = ref.current!;
+    return () => c.dispose();
+  }, []);
+  return { state, controller: ref.current };
+}
+
+/* ------------------------------------------------------------------------------------------------- Clavier */
+
+export interface ShortcutEvent {
+  key: string;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  altKey: boolean;
+  shiftKey: boolean;
+  isComposing?: boolean;
+  target: unknown;
+}
+
+/** Champ de texte riche ou commentaire en cours de saisie : Ctrl + K n'y est pas pris. */
+function inRichText(target: unknown): boolean {
+  const el = target as { closest?: (s: string) => unknown } | null;
+  return !!el?.closest?.('textarea, [contenteditable=""], [contenteditable="true"], [role="textbox"], .ProseMirror');
+}
+
+/**
+ * Ctrl + K (Cmd + K sur Mac) ouvre la fenêtre. Désactivé : pendant la composition d'un texte, dans un champ de texte riche ou un
+ * commentaire, quand une autre fenêtre de dialogue est ouverte (pas d'empilement), ou quand la fenêtre est déjà ouverte. Le bouton
+ * « Rechercher » reste le chemin sûr.
+ */
+export function shortcutOpensSearch(e: ShortcutEvent, state: { searchOpen: boolean; otherDialogOpen: boolean }): boolean {
+  if (e.key.toLowerCase() !== 'k' || !(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return false;
+  if (e.isComposing) return false;
+  if (state.searchOpen || state.otherDialogOpen) return false;
+  return !inRichText(e.target);
+}
+
+/** Vrai s'il existe, dans l'écran, un texte écrit et pas encore enregistré (formulaire « sali » ou commentaire en cours). */
+export function hasUnsavedDraft(): boolean {
+  if (dirtyGuards().length > 0) return true;
+  if (typeof document === 'undefined') return false;
+  return [...document.querySelectorAll<HTMLTextAreaElement>('textarea[id^="comment-new-"]')].some((t) => t.value.trim() !== '');
+}
+
+/** Une fenêtre de dialogue est-elle ouverte ? */
+export function otherDialogOpen(): boolean {
+  return typeof document !== 'undefined' && document.querySelector('[role="dialog"][aria-modal="true"]') !== null;
+}
+
+/* ------------------------------------------------------------------------------------------------- Ouvrir un résultat */
+
+/** Écran à ouvrir pour un résultat (routes réelles de l'espace : fiche d'une carte, onglet « Réunions », projet). */
+export function routeOfHit(hit: Pick<SearchHit, 'kind' | 'projectId' | 'itemId'>): { route: Route; meetingId: string | null } {
+  if (hit.kind === 'project') return { route: { kind: 'project', projectId: hit.projectId }, meetingId: null };
+  if (hit.kind === 'meeting' && hit.itemId) return { route: { kind: 'project', projectId: hit.projectId, tab: 'tab:meetings' }, meetingId: hit.itemId };
+  return { route: { kind: 'project', projectId: hit.projectId, ...(hit.itemId ? { itemId: hit.itemId } : {}) }, meetingId: null };
+}
+
+/** Résultats rangés par famille (Projets, Cartes, Réunions, Commentaires), l'ordre du classement gardé dans chaque famille. */
+export function groupedHits(hits: readonly SearchHit[]): SearchHit[] {
+  return KIND_ORDER.flatMap((k) => hits.filter((h) => h.kind === k));
+}

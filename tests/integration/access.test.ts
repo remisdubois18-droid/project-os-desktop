@@ -155,9 +155,9 @@ describe('espace d’équipe', () => {
     await app.call('app.info');
     await app.call('access.status');
     const mine = await app.call('access.myPermissions');
-    // Seules les quatre méthodes `anyAccount` (RC-16) sont accordées sans attribution : créer et lister les projets
-    // (résultat filtré), lister et lire les méthodes. Rien d'autre.
-    expect(mine.capabilities.filter((c) => c.decision === 'granted').map((c) => c.method).sort()).toEqual(['methods.get', 'methods.list', 'projects.create', 'projects.list']);
+    // Seules les cinq méthodes `anyAccount` (RC-16, T10) sont accordées sans attribution : créer et lister les projets
+    // (résultat filtré), lister et lire les méthodes, chercher (résultat filtré). Rien d'autre.
+    expect(mine.capabilities.filter((c) => c.decision === 'granted').map((c) => c.method).sort()).toEqual(['methods.get', 'methods.list', 'projects.create', 'projects.list', 'search.run']);
     expect(mine.counts.always).toBeGreaterThan(0);
     // Aucun compte choisi : refus avec la marche à suivre.
     await app.call('access.leaveAccount');

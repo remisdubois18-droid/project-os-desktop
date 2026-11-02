@@ -49,8 +49,8 @@ test('N3 droits retirés puis rendus pendant la session : FORBIDDEN sur B après
     // Seules restent accordées les méthodes `anyAccount` (RC-16, accordées à tout compte actif sans attribution).
     const accordees = effB.capabilities.filter((c) => c.decision === 'granted').map((c) => c.method).sort();
     console.log('Capacités encore accordées à Lou sur B :', JSON.stringify(accordees));
-    expect(accordees).toEqual(['methods.get', 'methods.list', 'projects.create', 'projects.list']);
-    expect(effB.counts.granted).toBe(4);
+    expect(accordees).toEqual(['methods.get', 'methods.list', 'projects.create', 'projects.list', 'search.run']);
+    expect(effB.counts.granted).toBe(5);
 
     // 2. B ne peut plus écrire : refus FORBIDDEN à l'appel (rien de créé ni d'envoyé — la file reste vide) ; la
     //    lecture elle-même est refusée (lister les attributions est une capacité d'administration ; Lou n'en a plus).
