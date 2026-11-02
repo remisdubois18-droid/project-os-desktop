@@ -149,7 +149,35 @@ Chaque étape : **essais d'abord, constatés rouges** (commande et résultat au 
 
 **Pas touchés, et à ne pas toucher** (le non-effet de D-66 et D-69 tient parce qu'aucun de ces fichiers ne change) : `src/backend/modules/core/**` (`items.ts`, `history.ts`, `projects.ts` : `items.create` est **appelé**, jamais modifié), `src/core/contracts/entities.ts` (`Item`), `src/core/contracts/api/core.ts`, `src/core/methods/**` (aucune méthode fournie ne change), `src/core/domain/cockpit.ts`, `dashboard.ts`, `board-done.ts`, `board-archive.ts`, `board-limits.ts`, `view-table.ts`, `src/core/portfolio/**`, `src/backend/modules/boards/**`, `src/core/contracts/api/boards.ts`, `src/renderer/features/projects/views/KanbanView.tsx`, `src/core/domain/board-menu.ts`, `src/backend/modules/comments/**`, `cardfiles/**`, `labels/**`, `src/backend/modules/projectfile/**` (la table neuve y voyage sans modifier ce module ; un défaut trouvé s'écrit en Demande), `src/renderer/features/projects/ClosurePanel.tsx`, `src/core/access/partial-write.ts`, `src/renderer/components/FieldInput.tsx`, `src/core/imports/**`, `V15`, `STATUS.md`. Pas de règle Exempleville dans le noyau.
 
+## Section de guide à intégrer par ORCH — « Description d'une carte » (lot T7c)
+
+*Écrite ici parce que T6b et T6c ne sont pas dans la tête de `claude/scr-integration` (`8ecc96c`) : `docs/guide/04-projets-vues.md` n'a donc pas été touché. À copier dans le guide 04 à l'intégration (région disjointe de celles de T7a et de T6).*
+
+### Description d'une carte
+
+Dans la fiche d'une carte, la description se met en forme avec des marques simples écrites dans le texte :
+
+| Pour obtenir | Écrire | Bouton de la barre |
+|---|---|---|
+| du **gras** | `**gras**` | Gras |
+| de l'*italique* | `*italique*` | Italique |
+| un titre | `## Titre` (en début de ligne) | Titre |
+| une liste à puces | `- une puce` (une par ligne) | Liste à puces |
+| une liste numérotée | `1. un numéro` (un par ligne) | Liste numérotée |
+
+La barre pose ces marques autour du texte choisi, ou en début de ligne. Le bouton **Voir la mise en forme** affiche le résultat ; le texte saisi n'est pas modifié. Une ligne vide sépare deux paragraphes.
+
+- **Rien d'exécutable.** Ni image, ni lien cliquable (une adresse reste du texte), ni HTML : une balise écrite (`<b>x</b>`) s'affiche telle quelle.
+- **Une marque non fermée reste du texte** (`**ouvert`). Les marques ne s'imbriquent pas.
+- **Les marques ne sont pas retirées** : elles restent visibles dans le fichier du projet, dans les exports de la Liste et dans les documents produits. Un texte reçu d'un autre poste ou importé s'affiche avec la même mise en forme.
+- **Export.** Une description qui commence par `- ` reçoit une apostrophe en CSV (protection contre les formules des tableurs). En classeur et en PDF, une cellule est coupée à 32 767 signes alors que la description peut en compter 100 000.
+- **Tous les types de carte** qui ont un champ « description » (méthodes fournies : tableau libre, hybride, flux, finance…) reçoivent la barre. Un texte déjà écrit avec `- `, `*` ou `#` s'y affichera mis en forme.
+- La carte du tableau affiche « Description » quand le champ n'est pas vide.
+- Dans la recherche du tableau, le texte est lu avec ses marques.
+
 ## Journal
+
+2026-11-02 — **T7c construit et poussé (R7 et R8), lot T7c seul** sur `claude/t7-listes-a-cocher`, depuis la tête de `claude/scr-integration` = `8ecc96ca2d4995c4567786e1dff47ef3315086b7` (`git rev-parse HEAD` à l'étape 0 ; D-109 présente ; aucune branche non intégrée ne contient `rich-text` ; T6b et T6c **absents** de `git log`, donc le guide 04 n'est pas touché et sa section est écrite plus haut dans cette fiche). **Fichiers** : `src/core/domain/rich-text.ts`, `src/renderer/features/projects/RichText.tsx`, `DescriptionField.tsx`, `rich-text-text.ts`, `rich-text.css`, `ItemEditor.tsx` (branchement), `views/KanbanCardBadges.tsx`, `views/KanbanCard.tsx` (pastille), essais `t7-texte-riche`, `t7-texte-riche-balayage`, `t7-description-ecrans`, `t7-texte-riche-voyage`, `t7-description.spec.ts`. **Aucune table, aucune migration, aucune méthode, aucun contrat, aucun catalogue.** **Preuves** : `npm run typecheck` propre ; `npm run lint:boundaries` conforme ; `check-overlaps --statique --chantier T7-LISTES-A-COCHER` « aucun chevauchement trouvé » (deux avertissements d'attribution conditionnelle partagée avec T12 : `f3b-garde-inventaire.test.ts`, guide 04, non touchés ici) ; `npx vitest run` sur `t7-`, `checklists`, `d2b-`, `t5-`, `a4-corbeille`, `a5-projet-corbeille-api`, `migrations-frozen`, `f1a-classement-tables`, `f1a-identifiants-forges`, `f3b-garde-inventaire`, `recovery-fields-inventory`, `recovery-fields-ecrans`, `d1b`, `d2a` (écrans) : 49 fichiers, 646 réussis, 1 ignoré, 0 échec ; e2e à 1280×813 en **deux passes vertes** : `t7-description` (2), `checklist` (1), `d2b-kanban-commentaires-pieces` (4), `t5-copier-carte` (2), `t5-modeles` (3), `tl1b-rappels-cartes` (12). Largeur de la ligne des repères relevée : **154 px**, sans débordement avec « Description » et « 1 commentaire ». **Écarts avec la fiche, dits** : (1) les essais de l'étape 12 ont été écrits **avec** le code dans un même geste, sans constat « rouge » séparé (seul le balayage `t7-texte-riche-balayage` a échoué tant que les fichiers d'écran n'existaient pas, non consigné) ; (2) la bascule « Voir la mise en forme » garde un **libellé fixe** avec `aria-pressed` (la fiche citait aussi « Revenir à la saisie » : un libellé qui change plus un état pressé se contredisent pour un lecteur d'écran) ; (3) le balayage HTML a été étendu aux balises `<a ` et `<img ` écrites en dur ; (4) une carte supprimée (lecture seule) affiche la description rendue, sans barre ; (5) bornes de `rich-text.ts` : 2 000 blocs, au-delà le reste est gardé tel quel en un dernier paragraphe ; contrôles C0/C1 et marques de direction du texte retirés ; numéros de liste renumérotés à l'affichage. **Lecteurs de la description (étape 15, `grep`)** : `ItemEditor.tsx` (saisie, `DescriptionField`), `KanbanCard.tsx` (pastille seulement, ne lit que « non vide »), `kanban-filter.ts:106` (recherche : texte brut avec ses marques), `src/core/studio/guided.ts:430` (écrit le champ, n'interprète rien) ; documents : lecture générique `doc.fields.<clé>` comme tout champ (prouvé par `t7-texte-riche-voyage`, marques gardées, balise échappée) ; aucun lecteur n'exécute ni n'interprète le texte. **Limite de preuve** : postes simulés, Linux, rien vu par une personne, rien sous Windows ; statut visé « intégré (Linux) », pas « vérifié ». La suite complète n'a pas été lancée (non demandée).
 
 2026-11-02 — **Accord d'ORCH avant lancement** (D-63, D-109) : lot T7c seul (description de carte mise en forme). T7a et T7b attendent l'intégration de T6 et de T7a ; ne les commence pas. Annonces P-6 écrites aux journaux de U, K, IDENTITE, SD, AP, SEC, S, STU et à `docs/coordination/LIVRAISONS.md` ; pour les titulaires clos cette entrée tient lieu d'annonce. Les points « au propriétaire » de la fiche sont des **recommandations d'ORCH, réversibles** : construis-les telles quelles. Enchaîne SANS demander de validation et arrête-toi à la fin prouvée et poussée de ton périmètre, ou si une décision manque réellement. Leçons : jamais d'essai dépendant du jour ; colonnes de 154 px, fenêtre 813 px de hauteur ; tableau de bord lu deux fois de suite dans un e2e ; la machine peut redémarrer : pousse souvent.
 
@@ -163,6 +191,8 @@ Chaque étape : **essais d'abord, constatés rouges** (commande et résultat au 
 2. **Points P1 à P8** à soumettre au propriétaire ; **P4 en particulier** (rappels des cases) conditionne l'étape 11 bis.
 3. **Ligne de registre et lignes de fonction** : inscrire `T7-LISTES-A-COCHER` (état `prévu` puis `actif`) avec les chemins complets de la section ci-dessus ; vérifier qu'aucun motif `t7-*` n'est attribué ; **inscrire les lignes de fonction à l'état prévu** (un seul responsable, `T7-LISTES-A-COCHER`) : `T7.plusieurs-listes` (T7a), `T7.progression-carte` (T7a ; étend `UC16.compteurs-carte` sans la reprendre), `T7.copie-listes` (T7a ; étend `T5.copier-choisir-cartes`), `T7.case-responsable-echeance` (T7b), `T7.case-en-carte` (T7b), `T7.description-mise-en-forme` (T7c), et le transfert de titularité du module `checklists` depuis P3b ; relancer `lint:overlaps` après.
 4. **Rattachement à un cas d'usage.** Les listes à cocher n'ont pas d'UC au catalogue (l'étiquette UC-31 de P3b est erronée) : rattacher à UC-16 ou créer un UC. **Lecteurs de `roles.description`** relevés à l'étape 15 qui interpréteraient le texte : y inscrire fichier et ligne.
+
+5. **Guide 04 (T7c).** Quand T6b et T6c sont dans la tête, copier la section « Description d'une carte » de cette fiche dans `docs/guide/04-projets-vues.md` (T7c ne l'a pas fait : T6b et T6c sont absents de `8ecc96c`). Aucun lecteur de `roles.description` n'interprète le texte (voir le Journal) : rien à corriger hors périmètre.
 
 ## Limites
 
