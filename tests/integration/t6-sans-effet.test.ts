@@ -12,6 +12,7 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { compareFreeColumns } from '../../src/core/domain/board';
 import { planArrangement, runArrangement, type ArrangeAction } from '../../src/core/domain/board-arrange';
+import { planSort } from '../../src/core/domain/board-sort';
 import { computeCockpit } from '../../src/core/domain/cockpit';
 import { computeReminders } from '../../src/core/reminders/compute';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -51,7 +52,7 @@ async function world() {
 }
 
 /** Tout ce que le projet calcule, hors Journal. */
-async function survey(app: BackendApp, ids: string[]) {
+async function survey(app: BackendApp, ids: string[], stripRank = false) {
   const out: Record<string, unknown> = {};
   out.projects = withoutActivity(await app.call('projects.list', {}));
   out.overview = withoutActivity(await app.call('portfolio.overview', { today: TODAY }));
@@ -60,7 +61,9 @@ async function survey(app: BackendApp, ids: string[]) {
   const reminderProjects = [];
   for (const id of ids) {
     const detail = await app.call('projects.get', { id });
-    const items = await app.call('items.list', { projectId: id, includeDeleted: true });
+    const listed = await app.call('items.list', { projectId: id, includeDeleted: true });
+    // Un tri écrit les rangs des cartes (et eux seuls) : pour lui, le relevé compare tout le reste.
+    const items = stripRank ? listed.map(({ rank: _rank, ...rest }) => rest as typeof listed[number]) : listed;
     const definition = detail.method.definition;
     out[`project:${id}`] = detail.project;
     out[`items:${id}`] = items;
@@ -142,5 +145,42 @@ describe('insérer et déplacer une colonne ne change aucun nombre du projet (D-
     await arrange(app, libre.id, { kind: 'move', id: cols[1]!.id, anchorId: cols[0]!.id, side: 'before' });
     const lines = (await app.call('history.list', { projectId: libre.id, limit: 100 })).filter((e) => /^board\.(columnMoved|intakeSet)$/.test(e.action));
     for (const l of lines) expect(JSON.stringify(l)).not.toMatch(/\d+ cartes?|En retard|À venir|Sans date/);
+  }, 120_000);
+});
+
+describe('trier une colonne ne change aucun nombre du projet (D-66, D-69)', () => {
+  it('relevé avant et après un tri (puis son annulation) : identique à l’octet près hors rangs ; l’export de la vue contient toutes les cartes', async () => {
+    const { app, libre, fixe } = await world();
+    const ids = [libre.id, fixe.id];
+    for (const projectId of ids) await app.call('board.createColumns', { projectId, viewKey: VIEW, columns: [{ label: 'A', rank: '00000001V' }, { label: 'B', rank: '00000002V' }] });
+    const before = await survey(app, ids, true);
+    const exportRows = async (projectId: string, name: string) => (await app.call('documents.exportView', { projectId, viewKey: VIEW, format: 'csv', targetPath: join(env.root, `${name}.csv`) })).rows;
+    const rowsBefore = [await exportRows(libre.id, 'avant-libre'), await exportRows(fixe.id, 'avant-fixe')];
+    for (const projectId of ids) {
+      const first = (await app.call('board.get', { projectId, viewKey: VIEW })).columns.sort(compareFreeColumns)[0]!;
+      const items = await app.call('items.list', { projectId });
+      const cards = items.map((i) => ({ id: i.id, ref: i.ref, typeKey: i.typeKey, title: i.title, rank: i.rank, createdAt: i.createdAt, due: typeof i.fields.echeance === 'string' ? i.fields.echeance : null }));
+      const plan = planSort(cards, 'title');
+      if (!plan.ok || plan.same) throw new Error('un tri attendu');
+      await app.call('board.sortColumn', { projectId, viewKey: VIEW, columnId: first.id, criterion: 'title', cards: plan.cards });
+      expect(await survey(app, ids, true)).toBe(before);
+      await app.call('board.sortColumn', { projectId, viewKey: VIEW, columnId: first.id, criterion: 'restore', cards: plan.before.map((b, i) => ({ itemId: b.itemId, rank: plan.cards.map((c) => c.rank)[i]! })) });
+      expect(await survey(app, ids, true)).toBe(before);
+    }
+    expect([await exportRows(libre.id, 'apres-libre'), await exportRows(fixe.id, 'apres-fixe')]).toEqual(rowsBefore);
+  }, 120_000);
+
+  it('les lignes du Journal d’un tri ne citent ni titre, ni nombre de cartes, ni échéance (ce que lirait un compte à lecture limitée)', async () => {
+    const { app, libre } = await world();
+    await app.call('board.createColumns', { projectId: libre.id, viewKey: VIEW, columns: [{ label: 'A', rank: '00000001V' }, { label: 'B', rank: '00000002V' }] });
+    const first = (await app.call('board.get', { projectId: libre.id, viewKey: VIEW })).columns.sort(compareFreeColumns)[0]!;
+    const items = await app.call('items.list', { projectId: libre.id });
+    const plan = planSort(items.map((i) => ({ id: i.id, ref: i.ref, typeKey: i.typeKey, title: i.title, rank: i.rank, createdAt: i.createdAt, due: typeof i.fields.echeance === 'string' ? i.fields.echeance : null })), 'title');
+    if (!plan.ok || plan.same) throw new Error('un tri attendu');
+    await app.call('board.sortColumn', { projectId: libre.id, viewKey: VIEW, columnId: first.id, criterion: 'title', cards: plan.cards });
+    const lines = (await app.call('history.list', { projectId: libre.id, limit: 100 })).filter((e) => e.action === 'board.columnSorted');
+    expect(lines).toHaveLength(1);
+    expect(JSON.stringify(lines[0]!.data)).not.toMatch(/\d+ cartes?|En retard|À venir|Sans date|2026-/);
+    expect(JSON.stringify(lines[0]!.data)).toContain('« A »');
   }, 120_000);
 });
