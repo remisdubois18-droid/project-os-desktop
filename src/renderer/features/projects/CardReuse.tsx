@@ -5,7 +5,7 @@
  * connaît pas le tableau d'où elle a été ouverte) ; sans tableau lisible elle n'est pas rangée et la phrase le dit.
  * Absente : carte supprimée, copie reçue, projet en lecture seule (clos, archivé), compte sans droit de créer. Carte archivée : la
  * phrase dit de la restaurer d'abord. Le focus revient au bouton « Copier la carte » après la copie.
- * T5b : « Enregistrer comme modèle » (un modèle de carte garde le titre, les champs saisis, les noms d'étiquettes et les cases ; il appartient
+ * T5b : « Garder comme modèle de carte » (un modèle de carte garde le titre, les champs saisis, les noms d'étiquettes et les cases ; il appartient
  * au projet) ; absent sans le droit d'en enregistrer ; le focus revient au bouton après l'enregistrement.
  */
 import { useRef, useState, type RefObject } from 'react';
@@ -140,7 +140,7 @@ export interface CardReuseViewProps {
   onCopy: () => void;
   onOpenCopy?: (() => void) | undefined;
   onClose: () => void;
-  /** T5b : « Enregistrer comme modèle » proposé (droit acquis) et sa phrase de résultat. */
+  /** T5b : « Garder comme modèle de carte » proposé (droit acquis) et sa phrase de résultat. */
   canSave?: boolean | undefined;
   onSave?: (() => void) | undefined;
   saveMessage?: string | undefined;
@@ -166,14 +166,19 @@ export function CardReuseView({ archived, hasSteps, dirty, busy, outcome, action
               {busy ? COPY_BUSY : COPY_BUTTON}
             </Button>
             {canSave === true && (
-              <Button onClick={onSave} disabled={dirty || busy} aria-describedby={dirty ? 'card-reuse-why' : 'card-reuse-help'} data-testid="card-reuse-save">
+              <Button onClick={onSave} disabled={dirty || busy} aria-describedby={dirty ? 'card-reuse-save-why' : 'card-reuse-help'} data-testid="card-reuse-save">
                 {SAVE_BUTTON}
               </Button>
             )}
           </div>
+          {dirty && canSave === true && (
+            <p className="small" id="card-reuse-save-why" data-testid="card-reuse-save-why">
+              {SAVE_SAVE_FIRST}
+            </p>
+          )}
           {dirty && (
             <p className="small" id="card-reuse-why" data-testid="card-reuse-why">
-              {canSave === true ? `${COPY_SAVE_FIRST} ${SAVE_SAVE_FIRST}` : COPY_SAVE_FIRST}
+              {COPY_SAVE_FIRST}
             </p>
           )}
         </>
@@ -202,7 +207,7 @@ export function CardReuseView({ archived, hasSteps, dirty, busy, outcome, action
   );
 }
 
-/** Petite fenêtre « Enregistrer comme modèle de carte » : un seul champ, le nom (titre de la future carte), prérempli avec le titre de la carte. */
+/** Petite fenêtre « Garder comme modèle de carte » : un seul champ, le nom (titre de la future carte), prérempli avec le titre de la carte. */
 export function SaveTemplateDialog({ initialName, save, onDone, onCancel }: { initialName: string; save: (name: string) => Promise<string>; onDone: (message: string) => void; onCancel: () => void }) {
   const [name, setName] = useState(initialName);
   const [error, setError] = useState('');
