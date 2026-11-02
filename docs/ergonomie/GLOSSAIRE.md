@@ -133,3 +133,29 @@ partagé », « seulement sur un autre poste », « enregistré avec une autre v
 | ne plus faire confiance à une personne | Ne plus reconnaître | bouton, confirmation qui nomme la personne | proposé |
 | (mots interdits à l'écran) | clé, empreinte, jeton, hash, certificat, Ed25519, SHA, signature numérique, identifiant | — | proposé |
 
+
+## Colonnes, listes à cocher, vues, favoris et recherche (AIDE-T6-T10, proposé : à relire par le propriétaire)
+
+Mots que l'écran emploie déjà (relevés dans les fichiers `*-messages.ts` des chantiers T6 à T10) ; aucun mot de l'écran n'est changé.
+Statut **proposé** : aucun n'est appliqué par un contrôle.
+
+| Notion | Mot affiché | Mots à ne pas employer | Remarque |
+|---|---|---|---|
+| Ranger les cartes d'une colonne | **Trier…** (« Ranger les cartes » ; « Colonne triée ») | classer, ordonner | le tri range vraiment les cartes ; « Annuler » rétablit l'ordre d'avant ; une carte glissée après le tri garde sa place (T6) |
+| Rendre une colonne étroite | **Replier la colonne**, **Tout replier sauf la première**, **Tout déplier** | réduire, masquer, cacher | replier ne masque rien et ne change aucun nombre ; ce n'est pas le « filtre » du tableau (T6) |
+| Dupliquer une colonne | **Copier la colonne…** (« Seulement la colonne », « La colonne avec ses cartes ») | dupliquer, cloner | distinct de « Copier la carte » (T6) |
+| Ajouter une colonne entre deux autres | **Ajouter une colonne à gauche…**, **Ajouter une colonne à droite…** | insérer | « Insérer » reste le mot du fichier de suivi, pas de l'écran (T6) |
+| Changer la place d'une colonne | **Déplacer à gauche**, **Déplacer à droite**, glisser l'en-tête, Alt + Maj + flèche | — | les cartes ne bougent pas (T6) |
+| Suite de cases d'une carte | **Liste à cocher** (« Nouvelle liste », « Créer la liste ») | checklist, to-do | une carte porte plusieurs listes ; « liste à cocher » n'est pas une « liste » de projets ou d'éléments (T7) |
+| Une ligne d'une liste à cocher | **case** (« Nouvelle case… », repère « Cases 2/5 ») | tâche, sous-tâche, point | une case cochée n'est jamais « en retard » ; une case ne termine pas la carte (T7) |
+| Texte d'une carte avec gras, titres, puces | **Description** (barre « Mise en forme de la description », « Voir la mise en forme ») | texte riche, éditeur, markdown | le texte saisi est gardé tel quel ; ni image, ni lien cliquable (T7) |
+| Vue Calendrier par jours | **Semaine** (à côté de **Mois**) | hebdo | « Aujourd'hui » ramène au jour de repère (T8) |
+| Réglage du Planning : taille des graduations | **Échelle du temps** (« Automatique », « Par jour », « Par semaine », « Par mois ») | zoom, granularité | (T8) |
+| Réglage du Planning : lignes par groupe | **Regrouper par** (« Aucun regroupement », « Responsable », « Étiquette », « Colonne ») | couloir, swimlane | le mot « couloir » n'est jamais écrit à l'écran (T8) |
+| Colonne de la vue Liste | **Étiquettes** | tags, mots-clés | suit les étiquettes du tableau ; ne change ni tri ni filtre (T8) |
+| Nombres de cartes sur le tableau de bord | **Répartition des cartes du tableau** (« Par colonne », « Par responsable », « Par étiquette ») | statistiques, graphique | nombres propres au tableau : ils ne changent ni l'avancement ni les rappels (T8) |
+| Raccourci personnel vers un projet | **Favori** (« Favoris », « Mettre en favori », « Retirer des favoris ») | épingle, marque-page | vu par la personne seule ; ne change rien au projet ; ce n'est pas un état du projet (T9) |
+| Derniers projets ouverts | **Récents** (« Vider les récents ») | historique | « historique » reste la trace des actions d'un projet (T9) |
+| Trouver un projet dans la page Projets | **Chercher un projet** | filtrer | cherche le nom et le code du projet ; distinct de « Rechercher » (T9) |
+| Recherche dans tout l'espace | **Rechercher** (bouton de la barre de gauche ; Ctrl + K) | recherche globale, requête | cherche projets, cartes, réunions et commentaires ; distinct de « Chercher un projet » et du filtre d'une vue ; « recherche globale » reste un nom de chantier (T10) |
+| Limiter ce qu'un tableau montre | **filtre** | recherche | le filtre d'une vue ne cherche pas dans les autres projets (TL3) |
