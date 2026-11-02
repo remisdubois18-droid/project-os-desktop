@@ -14,9 +14,9 @@ import type { Item } from '../../../../core/contracts/entities';
 import type { StateCategory, WorkflowDef } from '../../../../core/contracts/method';
 import { visibleColumns } from '../../../../core/domain/board-archive';
 import { cutColumnName, fixedBoardColumns, freeBoardColumns, validateColumnLabel, type BoardMode } from '../../../../core/domain/board';
-import { call } from '../../../api/client';
+import { callFor } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
-import { permissionFor, type Permission } from '../../../components/permissions';
+import { decisionFor, permissionFor, type Permission } from '../../../components/permissions';
 import type { ProjectContext } from '../../types';
 import { isCopy } from '../copy-text';
 import { orderColumn } from './kanban-order';
@@ -147,11 +147,12 @@ export function useBoardState(ctx: ProjectContext, viewKey: string, mode: BoardM
   const q = useQuery(
     async () => {
       if (skip) return { read: 'yes' as Permission, arrange: 'no' as Permission, limit: 'no' as Permission, board: null as BoardState | null };
-      const read = await permissionFor('board.get', projectId);
+      const decided = await decisionFor('board.get', projectId);
+      const read = decided.permission;
       if (read !== 'yes') return { read, arrange: 'no' as Permission, limit: 'no' as Permission, board: null as BoardState | null };
       const arrange = await permissionFor('board.createColumn', projectId);
       const limit = await permissionFor('board.setLimit', projectId);
-      return { read, arrange, limit, board: await call('board.get', { projectId, viewKey }) };
+      return { read, arrange, limit, board: await callFor(decided.account, 'board.get', { projectId, viewKey }) };
     },
     [projectId, viewKey, mode, skip],
     (notices) => notices.some((n) => (n.entityKind === 'board' && n.projectId === projectId) || n.entityKind.startsWith('access')),

@@ -7,9 +7,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { LabelState } from '../../../../core/contracts/api/labels';
 import { labelsOfItem, type LabelRecord } from '../../../../core/domain/labels';
-import { call } from '../../../api/client';
+import { callFor } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
-import { permissionFor, type Permission } from '../../../components/permissions';
+import { decisionFor, permissionFor, type Permission } from '../../../components/permissions';
 import type { ProjectContext } from '../../types';
 import { isCopy } from '../copy-text';
 
@@ -49,10 +49,11 @@ export function useLabelsState(ctx: ProjectContext, readOnly: boolean): LabelsUi
   const q = useQuery(
     async () => {
       if (copy) return { read: 'yes' as Permission, create: 'no' as Permission, attach: 'no' as Permission, manage: 'no' as Permission, state: null as LabelState | null };
-      const read = await permissionFor('label.get', projectId);
+      const decided = await decisionFor('label.get', projectId);
+      const read = decided.permission;
       if (read !== 'yes') return { read, create: 'no' as Permission, attach: 'no' as Permission, manage: 'no' as Permission, state: null as LabelState | null };
       const [create, attach, manage] = await Promise.all([permissionFor('label.create', projectId), permissionFor('label.attach', projectId), permissionFor('label.update', projectId)]);
-      return { read, create, attach, manage, state: await call('label.get', { projectId }) };
+      return { read, create, attach, manage, state: await callFor(decided.account, 'label.get', { projectId }) };
     },
     [projectId, copy],
     (notices) => notices.some((n) => (n.entityKind === 'label' && n.projectId === projectId) || n.entityKind.startsWith('access')),
