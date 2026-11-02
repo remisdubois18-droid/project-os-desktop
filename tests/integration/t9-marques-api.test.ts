@@ -162,11 +162,11 @@ describe('poste synchronisé avec un autre compte : table propre au poste, vidé
   });
 });
 
-describe('état servi : relevé (caractérisation, pas une garantie)', () => {
-  it('`ui_preferences` n’a aucune portée déclarée : ses lignes (tous les comptes) sont servies entières à l’état initial', async () => {
+describe('état servi : garantie (CORR-UI-PORTEE, D-114)', () => {
+  it('`ui_preferences` a une portée `account` sur `account_key` (`local` ne désigne aucun compte) : essais dans corr-ui-portee.test.ts', async () => {
     const { BACKEND_MODULES } = await import('../../src/backend/modules/registry');
     const { scopedTables } = await import('../../src/backend/modules/sync/scopes');
-    expect([...scopedTables(BACKEND_MODULES).keys()]).not.toContain('ui_preferences');
+    expect(scopedTables(BACKEND_MODULES).get('ui_preferences')?.scope).toEqual({ kind: 'account', column: 'account_key', noAccountValues: ['local'] });
   });
 });
 
