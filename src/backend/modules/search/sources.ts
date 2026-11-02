@@ -25,6 +25,8 @@ export const SEARCH_SOURCES: readonly SearchSource[] = [
   { table: 'meeting_details', owner: 'meetings', columns: ['meeting_id', 'project_id', 'meeting_type', 'general_notes'] },
   { table: 'meeting_agenda', owner: 'meetings', columns: ['meeting_id', 'title', 'notes'] },
   { table: 'card_comments', owner: 'comments', columns: ['id', 'item_id', 'project_id', 'text', 'created_at', 'edited_at', 'deleted_at'] },
+  { table: 'checklist_items', owner: 'checklists', columns: ['id', 'item_id', 'project_id', 'list_id', 'text', 'updated_at'] },
+  { table: 'checklist_lists', owner: 'checklists', columns: ['id', 'item_id', 'project_id', 'title'] },
   { table: 'board_archived_cards', owner: 'boards', columns: ['item_id', 'project_id'] },
   { table: 'board_archived_columns', owner: 'boards', columns: ['column_id', 'project_id', 'view_key'] },
   { table: 'board_columns', owner: 'boards', columns: ['id', 'project_id', 'view_key'] },
@@ -55,4 +57,15 @@ export const SQL = {
     'i.type_key AS type_key, i.ref AS ref, i.title AS title, i.deleted_at AS item_deleted_at ' +
     'FROM card_comments c JOIN items i ON i.id = c.item_id AND i.project_id = c.project_id ' +
     "WHERE c.project_id = ? AND c.deleted_at IS NULL AND c.text <> '' AND c.id > ? ORDER BY c.id LIMIT ?",
+  /**
+   * Cases des listes à cocher d'un projet (T10c, après `checklists.0002_lists`), avec leur carte (jointure sur le même projet : une
+   * case forgée d'un autre projet est ignorée) et le titre de leur liste (liste jointe sur la même carte et le même projet ; absente,
+   * le titre est vide). Seul le texte de la case et le titre de sa liste sont lus : ni l'état coché, ni le responsable, ni l'échéance.
+   */
+  casesPage:
+    'SELECT c.id AS id, c.item_id AS item_id, c.text AS text, c.updated_at AS updated_at, l.title AS list_title, ' +
+    'i.type_key AS type_key, i.ref AS ref, i.title AS title, i.deleted_at AS item_deleted_at ' +
+    'FROM checklist_items c JOIN items i ON i.id = c.item_id AND i.project_id = c.project_id ' +
+    'LEFT JOIN checklist_lists l ON l.id = c.list_id AND l.item_id = c.item_id AND l.project_id = c.project_id ' +
+    "WHERE c.project_id = ? AND c.text <> '' AND c.id > ? ORDER BY c.id LIMIT ?",
 } as const;
