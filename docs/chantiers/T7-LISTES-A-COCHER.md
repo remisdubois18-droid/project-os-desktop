@@ -151,6 +151,8 @@ Chaque étape : **essais d'abord, constatés rouges** (commande et résultat au 
 
 ## Journal
 
+2026-11-02 — **Accord d'ORCH avant lancement** (D-63, D-109) : lot T7c seul (description de carte mise en forme). T7a et T7b attendent l'intégration de T6 et de T7a ; ne les commence pas. Annonces P-6 écrites aux journaux de U, K, IDENTITE, SD, AP, SEC, S, STU et à `docs/coordination/LIVRAISONS.md` ; pour les titulaires clos cette entrée tient lieu d'annonce. Les points « au propriétaire » de la fiche sont des **recommandations d'ORCH, réversibles** : construis-les telles quelles. Enchaîne SANS demander de validation et arrête-toi à la fin prouvée et poussée de ton périmètre, ou si une décision manque réellement. Leçons : jamais d'essai dépendant du jour ; colonnes de 154 px, fenêtre 813 px de hauteur ; tableau de bord lu deux fois de suite dans un e2e ; la machine peut redémarrer : pousse souvent.
+
 2026-11-02 — Fiche corrigée d'après trois relectures indépendantes (chemins complets, D-108 déjà pris, listes déterministes, confidentialité de la conversion et de `counts`, versions mixtes, clavier, fiches voisines T9 à T11).
 
 2026-11-02 — Fiche écrite par le rédacteur de fiches du workflow d'ORCH, d'après D-59, D-61, D-62, D-64, D-66, D-69, D-100 à D-107, le document d'écart `docs/conception/KANBAN_TRELLO_ECART_2026-10-29.md` (tranche T7), les fiches P3b, D2B, T4, T5, T6, TL1b et le code de `3fab723c`. Rien exécuté. Non lancée. Part après l'intégration de T6 (a, b, c) pour T7a et T7b ; T7c peut partir avant.
