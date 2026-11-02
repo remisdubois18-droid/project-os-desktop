@@ -10,7 +10,7 @@
  * lit ni n'écrit la disposition d'un autre compte.
  */
 import { z } from 'zod';
-import { type DashboardOverlay, type HomeLayout, type MenuLayout, UiDocumentSchema, uiLabel, uiScopeSchema } from '../../ui/layout';
+import { type DashboardOverlay, type HomeLayout, type MenuLayout, type ProjectsMarks, UiDocumentSchema, uiLabel, uiScopeSchema } from '../../ui/layout';
 import { idSchema, noParams, revSchema, type ModuleApi } from './common';
 
 const teamTemplateRef = z.string().regex(/^team:[A-Za-z0-9-]{1,64}$/, 'Modèle d’équipe inconnu.');
@@ -44,6 +44,7 @@ export const uiParams = {
 export type UiPreferenceEntry =
   | { scope: 'menu'; data: MenuLayout; rev: number; updatedAt: string; savedOn: 'workspace' | 'station' }
   | { scope: 'home'; data: HomeLayout; rev: number; updatedAt: string; savedOn: 'workspace' | 'station' }
+  | { scope: 'projects'; data: ProjectsMarks; rev: number; updatedAt: string; savedOn: 'workspace' | 'station' }
   | { scope: `dashboard:${string}`; data: DashboardOverlay; rev: number; updatedAt: string; savedOn: 'workspace' | 'station' };
 
 export interface UiTemplate {

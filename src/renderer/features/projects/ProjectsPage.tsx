@@ -1,7 +1,9 @@
 /** Liste des projets de l'espace et création (UC-04, UC-05). */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ProjectReach } from '../../../core/contracts/api/access';
+import type { ProjectSummary } from '../../../core/contracts/entities';
 import { toIsoDate } from '../../../core/domain/dates';
+import { matchesProjectSearch, searchFieldShown } from '../../../core/domain/project-marks';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, Spinner } from '../../components/ui';
@@ -16,6 +18,10 @@ import { TrashedProjects, ProjectsNoticeRegion, takeProjectsNotice } from './Tra
 import { trashedChipLabel, trashedProjects, TRASHED_LIST_TITLE } from './project-trash-model';
 import { NewBoardField } from './NewBoardField';
 import { NEW_BOARD } from './new-board-messages';
+import { FavoriteStar, FAVORITES_TITLE_ID, MarksReason, ProjectMarksBlocks } from './ProjectMarks';
+import { ProjectSearchField } from './ProjectSearchField';
+import { FAVORITE_FAILED, FAVORITES_FULL, LIST_TITLE, RECENT_CLEARED, cutName, favoriteAnnounced } from './project-marks-messages';
+import { useProjectMarks } from './use-project-marks';
 
 const STATUS_LABEL = { active: 'Actif', closed: 'Clôturé', archived: 'Archivé' } as const;
 
@@ -45,6 +51,12 @@ export function ProjectsPage() {
   const { navigate } = useNavigation();
   const [filter, setFilter] = useState<'active' | 'closed' | 'archived' | 'all' | 'trashed'>('active');
   const projects = useQuery(() => (filter === 'trashed' ? Promise.resolve([]) : call('projects.list', filter === 'all' ? {} : { status: [filter] })), [filter]);
+  // Favoris, récents et recherche (T9a) : raccourcis de la personne, rien n'est écrit dans un projet. Les blocs lisent la
+  // liste sans filtre d'état (un favori clôturé ou archivé s'y montre avec son statut même quand le filtre vaut « Actifs »).
+  const [query, setQuery] = useState('');
+  const [markAnnounce, setMarkAnnounce] = useState('');
+  const [markProblem, setMarkProblem] = useState('');
+  const pendingFocus = useRef<{ kind: 'favorite'; id: string } | { kind: 'title' } | null>(null);
   const [creating, setCreating] = useState(false);
   const [newBoard, setNewBoard] = useState(false);
   const boardTrigger = useRef<HTMLElement | null>(null);
@@ -73,6 +85,10 @@ export function ProjectsPage() {
   const trashedList = useMemo(() => trashedProjects(Array.isArray(trashed.data) ? trashed.data : []), [trashed.data]);
   const [notice, setNotice] = useState('');
   const title = useRef<HTMLHeadingElement>(null);
+  // Vue « supprimés » : pas de recherche, le texte est vidé en y entrant (T9a).
+  useEffect(() => {
+    if (filter === 'trashed') setQuery('');
+  }, [filter]);
   // Message laissé par une suppression depuis la fiche : annoncé une fois, le titre prend le focus.
   useEffect(() => {
     const m = takeProjectsNotice();
@@ -95,6 +111,43 @@ export function ProjectsPage() {
     },
     [trashedList.map((p) => p.id).join(',')],
   );
+  // Lectures de T9a placées après les lectures existantes (l'ordre des lectures de la page ne change pas).
+  const marks = useProjectMarks();
+  const everyone = useQuery(() => call('projects.list', {}).catch(() => [] as ProjectSummary[]), []);
+
+  const listed = filter === 'trashed' ? [] : (projects.data ?? []);
+  const fieldShown = filter !== 'trashed' && searchFieldShown(listed.length);
+  const searchText = fieldShown ? query : '';
+  const searching = searchText.trim() !== '';
+  const shown = searching ? listed.filter((p) => matchesProjectSearch(searchText, p)) : listed;
+  const byId = useMemo(() => new Map((everyone.data ?? []).map((p) => [p.id, p] as const)), [everyone.data]);
+  const knownIds = useMemo(() => new Set(byId.keys()), [byId]);
+  // Un identifiant qu'aucune liste ne montre (projet supprimé, projet que le compte ne lit plus) est ignoré, sans le dire.
+  const favoriteProjects = marks.favorites.map((id) => byId.get(id)).filter((p): p is ProjectSummary => !!p);
+  const recentProjects = marks.recent.map((id) => byId.get(id)).filter((p): p is ProjectSummary => !!p);
+  const showBlocks = filter !== 'trashed' && !searching;
+  const toggleFavorite = async (p: ProjectSummary) => {
+    setMarkProblem('');
+    const r = await marks.toggleFavorite(p.id, knownIds);
+    if (r === 'full') setMarkProblem(FAVORITES_FULL);
+    else if (r === 'impossible') setMarkProblem(FAVORITE_FAILED);
+    else setMarkAnnounce(favoriteAnnounced(cutName(p.name), r === 'added'));
+    return r;
+  };
+  // Le focus ne se perd pas quand un bloc disparaît (leçon 5) : après un retrait, l'étoile du même projet dans la liste,
+  // sinon le titre du bloc, sinon le titre de la page.
+  useEffect(() => {
+    const target = pendingFocus.current;
+    if (!target) return;
+    if (target.kind === 'favorite' && marks.favorites.includes(target.id)) return; // pas encore relu
+    pendingFocus.current = null;
+    const el =
+      target.kind === 'favorite'
+        ? (document.querySelector(`.project-grid:not(.mark-grid) [data-mark-star="${target.id}"]`) as HTMLElement | null) ??
+          document.getElementById(FAVORITES_TITLE_ID)
+        : null;
+    (el ?? title.current)?.focus();
+  }, [marks.favorites, marks.recent]);
 
   return (
     <div className="page">
@@ -136,6 +189,15 @@ export function ProjectsPage() {
         ))}
         <TrashedChip count={trashedList.length} pressed={filter === 'trashed'} onClick={() => setFilter('trashed')} />
       </div>
+      {fieldShown && <ProjectSearchField value={searchText} found={shown.length} onChange={setQuery} />}
+      <p className="sr-only" role="status" data-testid="project-marks-announce">
+        {markAnnounce}
+      </p>
+      {markProblem && (
+        <p className="muted small" role="alert">
+          {markProblem}
+        </p>
+      )}
       <ProjectsNoticeRegion message={notice} />
       {/* Liste refusée : message expliqué avec « Détails » (fiche `uc08-visibilite`, T0) ; autre erreur : bandeau habituel. */}
       <ListErrorNotice error={projects.error} />
@@ -173,8 +235,28 @@ export function ProjectsPage() {
           les champs obligatoires de la méthode retenue. La méthode simple fonctionne sans serveur ni service externe.
         </EmptyState>
       )}
+      {showBlocks && (
+        <ProjectMarksBlocks
+          favorites={favoriteProjects}
+          recent={recentProjects}
+          lateOf={(id) => overdueByProject.get(id) ?? 0}
+          canSave={marks.canSave}
+          onOpen={(id) => navigate({ kind: 'project', projectId: id })}
+          onRemoveFavorite={(p) => {
+            pendingFocus.current = { kind: 'favorite', id: p.id };
+            void toggleFavorite(p);
+          }}
+          onClearRecent={() => {
+            pendingFocus.current = { kind: 'title' };
+            setMarkAnnounce(RECENT_CLEARED);
+            void marks.clearRecent();
+          }}
+        />
+      )}
+      {showBlocks && (favoriteProjects.length > 0 || recentProjects.length > 0) && <h2 className="mark-heading">{LIST_TITLE}</h2>}
+      {filter !== 'trashed' && !marks.canSave && shown.length > 0 && <MarksReason reason={marks.cannotSaveReason} />}
       <ul className="project-grid">
-        {(filter === 'trashed' ? [] : projects.data)?.map((p) => {
+        {shown.map((p) => {
           // Copie partielle (L5-3b) : compteurs et dates du périmètre seulement — jamais de totaux implicites
           // (les éléments d'une copie ne portent pas d'état) ni de date invalide ; badge de réception conservé.
           const copy = isCopy(p);
@@ -183,7 +265,7 @@ export function ProjectsPage() {
           const reach = reachByProject.get(p.id);
           const modified = neutralDateTime(p.updatedAt);
           return (
-            <li key={p.id}>
+            <li key={p.id} className="project-item">
               <button type="button" className="project-card" onClick={() => navigate({ kind: 'project', projectId: p.id })}>
                 <span className="project-card-title">
                   {p.name}
@@ -222,6 +304,7 @@ export function ProjectsPage() {
                 </span>
                 {modified && <span className="muted small">Modifié le {modified}</span>}
               </button>
+              <FavoriteStar project={p} pressed={marks.isFavorite(p.id)} enabled={marks.canSave} onToggle={() => void toggleFavorite(p)} />
             </li>
           );
         })}
