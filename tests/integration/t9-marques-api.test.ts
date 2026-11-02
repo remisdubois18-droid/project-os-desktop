@@ -10,8 +10,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { SqliteDb } from '../../src/backend/db/sqlite';
 import { DB_FILE } from '../../src/backend/workspace/layout';
-import { EMPTY_MARKS, type ProjectMarks } from '../../src/core/domain/project-marks';
-import { createMarksQueue, type MarksIO, type MarksSnapshot } from '../../src/renderer/features/projects/use-project-marks';
+import { createMarksQueue, EMPTY_MARKS, type MarksIO, type MarksSnapshot, type ProjectMarks } from '../../src/core/domain/project-marks';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;

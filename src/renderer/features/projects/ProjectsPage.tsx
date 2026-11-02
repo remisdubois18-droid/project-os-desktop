@@ -117,7 +117,7 @@ export function ProjectsPage() {
   );
   // Lectures de T9a placées après les lectures existantes (l'ordre des lectures de la page ne change pas).
   const marks = useProjectMarks();
-  const everyone = useQuery(() => call('projects.list', {}).catch(() => [] as ProjectSummary[]), []);
+  const everyone = useQuery(() => callIfAllowed('projects.list', {}).then((r) => r ?? ([] as ProjectSummary[])).catch(() => [] as ProjectSummary[]), []);
 
   const listed = filter === 'trashed' ? [] : (projects.data ?? []);
   const fieldShown = filter !== 'trashed' && searchFieldShown(listed.length);
