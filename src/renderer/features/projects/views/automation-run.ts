@@ -254,7 +254,7 @@ async function applyStep(call: RunCall, ctx: ButtonContext, item: Item, step: St
 export async function runButton(
   call: RunCall,
   ctx: ButtonContext,
-  a: { buttonId: string; scope: 'card' | 'board'; spec: ButtonSpec; pressedId: string | null; today: string; station: string; pressId: string; rights: RunRights },
+  a: { buttonId: string; scope: 'card' | 'board'; spec: ButtonSpec; pressedId: string | null; today: string; station: string; pressId: string; rights: RunRights; /** Reprise d'une ligne « interrompue » de la même personne et du même poste : pas de nouvelle réclamation. */ resume?: RunRecord | undefined },
 ): Promise<ButtonRunResult> {
   const result: ButtonRunResult = { started: false, run: null, status: null, effects: { cards: [] }, failures: [], refusal: null, touched: 0, created: 0 };
   const plan = previewOf(ctx, a.spec, a.pressedId, a.rights, a.today);
@@ -270,19 +270,23 @@ export async function runButton(
     result.refusal = plan.notTouched[0] ? `Rien à faire : ${plan.notTouched[0].why}.` : 'Rien à faire : aucune carte n’est visée.';
     return result;
   }
-  try {
-    result.run = (await call('automation.beginRun', {
-      projectId: ctx.projectId,
-      sourceKind: 'button',
-      sourceId: a.buttonId,
-      ...(a.scope === 'card' && a.pressedId ? { cardId: a.pressedId } : {}),
-      occurrenceOn: a.pressId,
-      today: a.today,
-      station: a.station,
-    })) as RunRecord;
-  } catch (e) {
-    result.refusal = errOf(e).message;
-    return result;
+  if (a.resume) {
+    result.run = a.resume;
+  } else {
+    try {
+      result.run = (await call('automation.beginRun', {
+        projectId: ctx.projectId,
+        sourceKind: 'button',
+        sourceId: a.buttonId,
+        ...(a.scope === 'card' && a.pressedId ? { cardId: a.pressedId } : {}),
+        occurrenceOn: a.pressId,
+        today: a.today,
+        station: a.station,
+      })) as RunRecord;
+    } catch (e) {
+      result.refusal = errOf(e).message;
+      return result;
+    }
   }
   result.started = true;
   let stopped = false;
