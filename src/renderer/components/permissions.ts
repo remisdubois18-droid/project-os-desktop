@@ -16,20 +16,36 @@
  * `readProjectRights`. Une garde dans le noyau (refus sans inscription par compte attendu) est proposée à K.
  */
 import type { ApiMethod, ApiParams, ApiResult } from '../../core/contracts/api';
-import { call } from '../api/client';
+import { accountOfStatus, call, callFor, type AccountPin } from '../api/client';
 
 /** `yes` : permise ; `no` : refusée ; `partial` : selon l'élément visé (permission à règle, type, objet). */
 export type Permission = 'yes' | 'no' | 'partial';
 
-/** Droit du compte courant pour `method` (pour le projet donné, sinon pour l'espace). */
-export async function permissionFor(method: string, projectId?: string | null): Promise<Permission> {
+/** Droit décidé et compte pour lequel il l'a été (D-116) : l'appel qui en découle passe par `callFor(account, …)`. */
+export interface Decision {
+  permission: Permission;
+  account: AccountPin;
+}
+
+/**
+ * Droit du compte courant pour `method` (pour le projet donné, sinon pour l'espace), avec le compte que `access.status` a
+ * rendu dans cette même lecture (D-116). Un appel préparé sous ce compte, qui arrive après un changement de compte, est
+ * refusé par le noyau sans rien lire ni écrire et sans inscription au Journal.
+ */
+export async function decisionFor(method: string, projectId?: string | null): Promise<Decision> {
   const status = await call('access.status');
-  if (!status.team) return 'yes';
+  const account = accountOfStatus(status);
+  if (!status.team) return { permission: 'yes', account };
   const mine = await call('access.myPermissions', projectId ? { projectId } : {});
   const decision = mine.capabilities.find((c) => c.method === method)?.decision;
-  if (decision === 'always' || decision === 'granted') return 'yes';
-  if (decision === 'partial') return 'partial';
-  return 'no';
+  if (decision === 'always' || decision === 'granted') return { permission: 'yes', account };
+  if (decision === 'partial') return { permission: 'partial', account };
+  return { permission: 'no', account };
+}
+
+/** Droit du compte courant pour `method` (pour le projet donné, sinon pour l'espace). */
+export async function permissionFor(method: string, projectId?: string | null): Promise<Permission> {
+  return (await decisionFor(method, projectId)).permission;
 }
 
 /** Vrai si le compte courant peut appeler `method` sans condition sur l'élément visé. */
@@ -39,8 +55,9 @@ export async function isAllowed(method: string, projectId?: string | null): Prom
 
 /** Appelle `method` seulement si le droit est acquis ; sinon rend `null` sans appel (donc sans refus inscrit). */
 export async function callIfAllowed<M extends ApiMethod>(method: M, params: ApiParams<M>, projectId?: string | null): Promise<ApiResult<M> | null> {
-  if (!(await isAllowed(method, projectId))) return null;
-  return (call as (m: M, p: ApiParams<M>) => Promise<ApiResult<M>>)(method, params);
+  const decision = await decisionFor(method, projectId);
+  if (decision.permission !== 'yes') return null;
+  return (callFor as (a: AccountPin, m: M, p: ApiParams<M>) => Promise<ApiResult<M>>)(decision.account, method, params);
 }
 
 /**
@@ -89,6 +106,8 @@ export function loadGenerations(): { start(): () => boolean; cancel(): void } {
 export interface ProjectRights {
   /** `copy` : lire les droits de la copie elle-même, sans hériter des permissions globales. */
   forProject(projectId: string, copy?: boolean): Promise<(method: string) => boolean>;
+  /** Compte de la lecture de l'espace (D-116) : les appels décidés par ces droits passent par `callFor(account, …)`. */
+  account: AccountPin;
   /** Juste avant chaque appel : lève `SupersededLoadError` si le chargement est dépassé ou l'écran quitté. */
   ensureCurrent(): void;
 }
@@ -106,6 +125,7 @@ export async function readProjectRights(methods: readonly string[], isLatest: ()
     if (!isLatest()) throw new SupersededLoadError();
   };
   const status = await call('access.status');
+  const account = accountOfStatus(status);
   const granted = (mine: ApiResult<'access.myPermissions'>) =>
     new Set(mine.capabilities.filter((c) => methods.includes(c.method) && (c.decision === 'always' || c.decision === 'granted')).map((c) => c.method));
   const workspace = status.team ? granted(await call('access.myPermissions', {})) : new Set(methods);
@@ -117,6 +137,7 @@ export async function readProjectRights(methods: readonly string[], isLatest: ()
       const own = granted(await call('access.myPermissions', { projectId }));
       return (m) => (!copy && workspace.has(m)) || own.has(m);
     },
+    account,
     ensureCurrent,
   };
 }
