@@ -2,11 +2,19 @@
  * T10a étape 5, leçon 8 : chaque phrase de la fenêtre est comparée au comportement. Pluriels par `plural`, jamais « (s) » ; aucun
  * jargon ; la phrase sur les archivées et la corbeille ne porte aucun nombre ; chaque phrase est employée par l'écran.
  */
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as messages from '../../src/renderer/features/search/search-messages';
+import dialogSource from '../../src/renderer/features/search/SearchDialog.tsx?raw';
+import resultsSource from '../../src/renderer/features/search/SearchResults.tsx?raw';
+import hookSource from '../../src/renderer/features/search/use-search.ts?raw';
+import messagesSource from '../../src/renderer/features/search/search-messages.ts?raw';
+import droitsSource from '../integration/t10-recherche-droits.test.ts?raw';
+import archivesSource from '../integration/t10-recherche-archives.test.ts?raw';
+import effetSource from '../integration/t10-sans-effet.test.ts?raw';
 
-const strings = Object.entries(messages).flatMap(([k, v]) => (typeof v === 'string' ? [[k, v] as const] : typeof v === 'object' && v ? Object.entries(v as Record<string, string>).map(([kk, vv]) => [`${k}.${kk}`, vv] as const) : []));
+const strings: [string, string][] = Object.entries(messages as Record<string, unknown>).flatMap(([k, v]): [string, string][] =>
+  typeof v === 'string' ? [[k, v]] : typeof v === 'object' && v ? Object.entries(v as Record<string, string>).map(([kk, vv]): [string, string] => [`${k}.${kk}`, vv]) : [],
+);
 
 describe('t10 — phrases', () => {
   it('les phrases du choix 9, mot pour mot', () => {
@@ -41,13 +49,13 @@ describe('t10 — phrases', () => {
     for (const [k, v] of strings) expect(v, k).not.toMatch(/synchronisation|\bindex\b|requête|\bFTS\b|\bSQL\b|jeton|identifiant/i);
   });
   it('chaque phrase affichée est employée par l’écran ; aucun stockage du navigateur dans les sources de l’écran', () => {
-    const dialog = readFileSync('src/renderer/features/search/SearchDialog.tsx', 'utf8') + readFileSync('src/renderer/features/search/SearchResults.tsx', 'utf8');
+    const dialog = dialogSource + resultsSource;
     for (const name of ['SEARCH_ARCHIVED_LABEL', 'SEARCH_TRASH_LABEL', 'SEARCH_NOT_KEPT', 'SEARCH_TEAM_NOTE', 'SEARCH_COPY_NOTE', 'SEARCH_CAPPED', 'SEARCH_DRAFT_REFUSAL', 'SEARCH_BUTTON', 'SEARCH_TITLE', 'STATE_LABEL', 'noResultText', 'resultCountText']) expect(dialog, name).toContain(name);
-    for (const f of ['SearchDialog.tsx', 'SearchResults.tsx', 'use-search.ts', 'search-messages.ts']) {
-      expect(readFileSync(`src/renderer/features/search/${f}`, 'utf8').replace(/\/\*[\s\S]*?\*\//g, ''), f).not.toMatch(/localStorage|sessionStorage|indexedDB/);
+    for (const [f, text] of [['SearchDialog.tsx', dialogSource], ['SearchResults.tsx', resultsSource], ['use-search.ts', hookSource], ['search-messages.ts', messagesSource]] as const) {
+      expect(text.replace(/\/\*[\s\S]*?\*\//g, ''), f).not.toMatch(/localStorage|sessionStorage|indexedDB/);
     }
   });
   it('les promesses de l’écran sont prouvées ailleurs : essais d’octets, de droits et de corbeille', () => {
-    for (const f of ['tests/integration/t10-sans-effet.test.ts', 'tests/integration/t10-recherche-droits.test.ts', 'tests/integration/t10-recherche-archives.test.ts']) expect(readFileSync(f, 'utf8').length).toBeGreaterThan(1000);
+    for (const text of [effetSource, droitsSource, archivesSource]) expect(text.length).toBeGreaterThan(1000);
   });
 });
