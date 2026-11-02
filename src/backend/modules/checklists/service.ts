@@ -17,6 +17,7 @@ import {
   type ChecklistEntry,
   type ChecklistList,
 } from '../../../core/contracts/api/checklists';
+import { normalizeAssignee, normalizeDueOn } from '../../../core/domain/checklist-cases';
 import {
   CHECKLIST_MAX_LISTS,
   DEFAULT_LIST_ACTOR,
@@ -56,6 +57,9 @@ interface Row {
   done: number;
   done_at: string | null;
   done_by: string | null;
+  assignee: string | null;
+  due_on: string | null;
+  converted_item_id: string | null;
   updated_at: string;
   updated_by: string;
 }
@@ -69,12 +73,16 @@ interface ListRow {
   updated_at: string;
 }
 
-const toEntry = (r: Row, position: number, listId: string): ChecklistEntry => ({
+const toEntry = (r: Row, position: number, listId: string, convertedItemId: string | null): ChecklistEntry => ({
   id: r.id,
   itemId: r.item_id,
   listId,
   position,
   text: r.text,
+  assignee: r.assignee ?? null,
+  dueOn: r.due_on ?? null,
+  converted: (r.converted_item_id ?? null) !== null,
+  convertedItemId,
   done: Number(r.done) === 1,
   doneAt: r.done_at,
   doneBy: r.done_by,
@@ -113,7 +121,7 @@ export class ChecklistService {
     const listRows = this.listRows(itemId);
     const all = this.rows(itemId);
     const lists: ChecklistList[] = listRows.map((l, i) => {
-      const entries = all.filter((r) => r.list_id === l.id).map((r, k) => toEntry(r, k + 1, l.id));
+      const entries = all.filter((r) => r.list_id === l.id).map((r, k) => toEntry(r, k + 1, l.id, this.visibleConverted(r.converted_item_id)));
       return { id: l.id, itemId, position: i + 1, title: l.title, entries, done: entries.filter((e) => e.done).length, total: entries.length };
     });
     const entries = groupEntriesByList(lists, lists.flatMap((l) => l.entries)).flatMap((g) => g.entries);
@@ -176,6 +184,40 @@ export class ChecklistService {
     return r.title;
   }
 
+  /**
+   * L'appelant lit-il cette carte ? Décision de lecture d'`items.get` **à blanc** (sans trace au Journal, comme le filtre de
+   * `checklist.counts`) ; carte absente ou décision qui échoue : non. Jamais d'exception ni de message transmis.
+   */
+  private canRead(itemId: string, projectId: string): boolean {
+    const card = this.s.db.get<{ type_key: string; title: string; state: string | null; fields: string | null }>('SELECT type_key, title, state, fields FROM items WHERE id = ?', itemId);
+    if (!card) return false;
+    try {
+      let fields: unknown = {};
+      try {
+        fields = card.fields === null ? {} : JSON.parse(card.fields);
+      } catch {
+        fields = {};
+      }
+      const operation = { kind: 'checklist' as never, operationId: this.s.callInfo().operationId ?? newId(), accountId: this.s.actor.id, accountName: this.s.actor.name };
+      return this.s.checkServiceWrite({
+        operation,
+        action: 'update',
+        method: 'items.get',
+        target: { projectId, typeKey: card.type_key, objectId: itemId, subject: { title: card.title, state: card.state, fields: fields as never } },
+      }).allowed;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Identifiant de la carte créée depuis une case, **seulement** si elle existe, n'est pas supprimée et que l'appelant la lit. */
+  private visibleConverted(itemId: string | null): string | null {
+    if (itemId === null || itemId === undefined) return null;
+    const card = this.s.db.get<{ project_id: string; deleted_at: string | null }>('SELECT project_id, deleted_at FROM items WHERE id = ?', itemId);
+    if (!card || card.deleted_at) return null;
+    return this.canRead(itemId, card.project_id) ? itemId : null;
+  }
+
   list(itemId: string): Checklist {
     this.action(itemId);
     return this.build(itemId);
@@ -183,7 +225,7 @@ export class ChecklistService {
 
   /**
    * Progression des cartes d'un projet qui ont au moins une case, **limitée aux cartes que l'appelant peut lire** (décision de
-   * lecture d'`items.get` à blanc, sans trace) : ni identifiant ni nombre d'une carte non lisible. Aucune échéance en T7a.
+   * lecture d'`items.get` à blanc, sans trace) : ni identifiant ni nombre ni échéance d'une carte non lisible.
    */
   counts(projectId: string): ChecklistCounts {
     this.s.projects.get(projectId);
@@ -191,29 +233,13 @@ export class ChecklistService {
       'SELECT item_id, SUM(done) AS done, COUNT(*) AS total FROM checklist_items WHERE project_id = ? GROUP BY item_id',
       projectId,
     );
-    const operation = { kind: 'checklist' as never, operationId: this.s.callInfo().operationId ?? newId(), accountId: this.s.actor.id, accountName: this.s.actor.name };
     const counts: ChecklistCounts['counts'] = {};
     for (const r of rows) {
-      const card = this.s.db.get<{ type_key: string; title: string; state: string | null; fields: string | null }>('SELECT type_key, title, state, fields FROM items WHERE id = ?', r.item_id);
-      if (!card) continue;
-      let readable = false;
-      try {
-        let fields: unknown = {};
-        try {
-          fields = card.fields === null ? {} : JSON.parse(card.fields);
-        } catch {
-          fields = {};
-        }
-        readable = this.s.checkServiceWrite({
-          operation,
-          action: 'update',
-          method: 'items.get',
-          target: { projectId, typeKey: card.type_key, objectId: r.item_id, subject: { title: card.title, state: card.state, fields: fields as never } },
-        }).allowed;
-      } catch {
-        readable = false;
-      }
-      if (readable) counts[r.item_id] = { done: Number(r.done), total: Number(r.total), nextDue: null };
+      if (!this.canRead(r.item_id, projectId)) continue;
+      const dues = this.s.db
+        .all<{ due_on: string }>('SELECT due_on FROM checklist_items WHERE item_id = ? AND done = 0 AND due_on IS NOT NULL ORDER BY due_on LIMIT ?', r.item_id, CHECKLIST_MAX_ENTRIES)
+        .map((d) => d.due_on);
+      counts[r.item_id] = { done: Number(r.done), total: Number(r.total), nextDue: dues[0] ?? null, dues };
     }
     return { projectId, counts };
   }
@@ -366,6 +392,53 @@ export class ChecklistService {
       order.forEach((rowId, k) => this.s.db.run('UPDATE checklist_lists SET position = ? WHERE id = ? AND position <> ?', k + 1, rowId, k + 1));
       this.record(a, 'listMoved', `Liste déplacée vers le ${direction === 'up' ? 'haut' : 'bas'} sur ${a.item.ref}`, id, { 'Liste': list.title });
       return this.build(list.item_id);
+    });
+  }
+
+  /** Responsable et échéance d'une case : **valeurs absolues** (jamais « basculer »), `null` pour effacer. */
+  setDetails(id: string, rawAssignee: string | null, rawDue: string | null): Checklist {
+    return this.s.tx(() => {
+      const row = this.row(id);
+      const a = this.writable(row.item_id);
+      const who = normalizeAssignee(rawAssignee);
+      if (!who.ok) throw new PosError('VALIDATION', who.message, [{ path: 'assignee', message: who.message }]);
+      const due = normalizeDueOn(rawDue);
+      if (!due.ok) throw new PosError('VALIDATION', due.message, [{ path: 'dueOn', message: due.message }]);
+      const assigneeChanged = who.value !== (row.assignee ?? null);
+      const dueChanged = due.value !== (row.due_on ?? null);
+      if ((!assigneeChanged && !dueChanged) || this.olderThanHere(row.updated_at)) return this.build(row.item_id);
+      this.s.db.run('UPDATE checklist_items SET assignee = ?, due_on = ?, updated_at = ?, updated_by = ? WHERE id = ?', who.value, due.value, this.s.now(), this.s.actor.name, id);
+      const summary =
+        assigneeChanged && dueChanged
+          ? `Responsable et échéance de case changés sur ${a.item.ref}`
+          : assigneeChanged
+            ? `Responsable de case changé sur ${a.item.ref}`
+            : `Échéance de case changée sur ${a.item.ref}`;
+      this.record(a, 'detailsSet', summary, id, {
+        ...(assigneeChanged ? { 'Responsable avant': row.assignee ?? '', 'Responsable après': who.value ?? '' } : {}),
+        ...(dueChanged ? { 'Échéance avant': row.due_on ?? '', 'Échéance après': due.value ?? '' } : {}),
+      });
+      return this.build(row.item_id);
+    });
+  }
+
+  /**
+   * Note la carte créée depuis une case. La création elle-même passe par `items.create` (un seul chemin de création). Gardes :
+   * la case n'est pas déjà convertie ; la carte désignée est **lue par l'appelant**, du même projet, non supprimée — **un seul refus
+   * neutre** pour « absente », « non lisible », « d'un autre projet » et « supprimée » (aucun oracle d'existence).
+   */
+  markConverted(id: string, itemId: string): Checklist {
+    return this.s.tx(() => {
+      const row = this.row(id);
+      const a = this.writable(row.item_id);
+      if ((row.converted_item_id ?? null) !== null) throw new PosError('CONFLICT', 'Cette case a déjà une carte.');
+      const target = this.s.db.get<{ project_id: string; deleted_at: string | null }>('SELECT project_id, deleted_at FROM items WHERE id = ?', itemId);
+      if (!target || target.project_id !== row.project_id || target.deleted_at || !this.canRead(itemId, target.project_id)) {
+        throw new PosError('VALIDATION', 'Cette carte ne peut pas être liée à la case.');
+      }
+      this.s.db.run('UPDATE checklist_items SET converted_item_id = ?, updated_at = ?, updated_by = ? WHERE id = ?', itemId, this.s.now(), this.s.actor.name, id);
+      this.record(a, 'converted', `Carte créée depuis une case de ${a.item.ref}`, id, { 'Case': row.text });
+      return this.build(row.item_id);
     });
   }
 }

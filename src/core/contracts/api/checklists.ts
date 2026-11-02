@@ -17,6 +17,7 @@
 import { z } from 'zod';
 import type { Timestamp } from '../entities';
 import { CHECKLIST_LIST_TITLE_MAX, CHECKLIST_MAX_LISTS } from '../../domain/checklist-lists';
+import { CASE_ASSIGNEE_MAX } from '../../domain/checklist-cases';
 import { idSchema, type ModuleApi } from './common';
 
 export { CHECKLIST_LIST_TITLE_MAX, CHECKLIST_MAX_LISTS };
@@ -34,6 +35,14 @@ export interface ChecklistEntry {
   position: number;
   text: string;
   done: boolean;
+  /** Responsable de la case (T7b), `null` : aucun. */
+  assignee: string | null;
+  /** Échéance de la case, AAAA-MM-JJ sans heure (T7b), `null` : aucune. */
+  dueOn: string | null;
+  /** `true` : une carte a été créée depuis cette case (T7b). La case n'est ni retirée ni cochée. */
+  converted: boolean;
+  /** Identifiant de la carte créée, **seulement si l'appelant la lit** et qu'elle n'est pas supprimée ; sinon `null` (la case dit alors « Carte créée » sans référence). */
+  convertedItemId: string | null;
   /** Date et auteur du dernier cochage ; `null` tant que la case n'est pas cochée. */
   doneAt: Timestamp | null;
   doneBy: string | null;
@@ -61,11 +70,16 @@ export interface Checklist {
   total: number;
 }
 
-/** Progression d'une carte ; `nextDue` : plus proche échéance d'une case non cochée (T7b), `null` en T7a. */
+/**
+ * Progression d'une carte ; `nextDue` : plus proche échéance d'une case non cochée (T7b) ; `dues` : les échéances des cases non cochées,
+ * triées (200 au plus) — l'écran compte celles qui sont passées avec la date du jour qu'il connaît, jamais le serveur (aucun calcul qui
+ * dépende du jour). Jamais de texte de case.
+ */
 export interface ChecklistCardCount {
   done: number;
   total: number;
   nextDue: string | null;
+  dues: string[];
 }
 
 export interface ChecklistCounts {
@@ -86,6 +100,9 @@ export const checklistParams = {
   'checklist.removeList': z.strictObject({ id: idSchema }),
   'checklist.moveList': z.strictObject({ id: idSchema, direction: z.enum(['up', 'down']) }),
   'checklist.counts': z.strictObject({ projectId: idSchema }),
+  // T7b : valeurs absolues (jamais « basculer »). Le service juge le contenu (phrase en français) ; ici une borne contre une entrée démesurée.
+  'checklist.setDetails': z.strictObject({ id: idSchema, assignee: z.string().max(CASE_ASSIGNEE_MAX * 4).nullable(), dueOn: z.string().max(40).nullable() }),
+  'checklist.markConverted': z.strictObject({ id: idSchema, itemId: idSchema }),
   'checklist.toggle': z.strictObject({ id: idSchema, done: z.boolean() }),
   'checklist.rename': z.strictObject({ id: idSchema, text }),
   'checklist.remove': z.strictObject({ id: idSchema }),
@@ -104,6 +121,8 @@ export interface ChecklistResults {
   'checklist.removeList': Checklist;
   'checklist.moveList': Checklist;
   'checklist.counts': ChecklistCounts;
+  'checklist.setDetails': Checklist;
+  'checklist.markConverted': Checklist;
 }
 
 export type ChecklistApi = ModuleApi<typeof checklistParams, ChecklistResults>;

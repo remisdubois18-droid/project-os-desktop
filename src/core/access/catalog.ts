@@ -728,6 +728,9 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'checklist.renameList': w('Renommer une liste à cocher', 'checklist', entity()),
   'checklist.removeList': w('Retirer une liste à cocher et ses cases', 'checklist', entity()),
   'checklist.moveList': w('Déplacer une liste à cocher', 'checklist', entity()),
+  // T7b : responsable et échéance d'une case (valeurs absolues) ; la carte créée depuis une case est notée sans que la méthode crée rien.
+  'checklist.setDetails': w('Changer le responsable ou l’échéance d’une case', 'checklist', entity()),
+  'checklist.markConverted': w('Noter la carte créée depuis une case', 'checklist', entity()),
   'checklist.counts': r('Compter les cases cochées des cartes d’un projet', 'checklist', project()),
 
   /* ---------------------------------------------------------------- Colonnes du tableau Kanban (module `boards`, D1B) */

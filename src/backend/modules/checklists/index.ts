@@ -22,6 +22,8 @@ function createChecklistHandlers(ctx: ModuleContext): Handlers<keyof ChecklistAp
     'checklist.removeList': (p) => c().removeList(p.id),
     'checklist.moveList': (p) => c().moveList(p.id, p.direction),
     'checklist.counts': (p) => c().counts(p.projectId),
+    'checklist.setDetails': (p) => c().setDetails(p.id, p.assignee, p.dueOn),
+    'checklist.markConverted': (p) => c().markConverted(p.id, p.itemId),
   };
 }
 
