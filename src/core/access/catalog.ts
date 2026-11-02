@@ -755,6 +755,14 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'board.moveAllCards': w('Déplacer toutes les cartes d’une colonne', 'items', project()),
   // T5a : déplacer des cartes choisies = écrire des cartes (groupe « Objets », cible projet) ; le service contrôle le droit sur chaque carte (tout ou rien).
   'board.moveCards': w('Déplacer des cartes choisies', 'items', project()),
+  // T5b : modèles de carte. Lire vise le projet entier, comme `board.get` (un compte à lecture limitée n'en voit ni le nom ni le nombre).
+  // Enregistrer, archiver, restaurer = droit de créer une carte de ce type (cible `newItem`, comme `items.create`). Pour archiver et
+  // restaurer, `typeKey` est le type du modèle : le service refuse un type qui n'est pas celui du modèle (`templates.ts`), donc le droit
+  // est bien celui du type du modèle, évalué modèle par modèle.
+  'board.getTemplates': r('Lire les modèles de carte du projet', 'items', project()),
+  'board.saveTemplate': w('Enregistrer un modèle de carte', 'items', { kind: 'newItem', project: 'projectId', type: 'typeKey', title: 'title', fields: 'fields' }),
+  'board.archiveTemplate': w('Archiver un modèle de carte', 'items', { kind: 'newItem', project: 'projectId', type: 'typeKey' }),
+  'board.restoreTemplate': w('Restaurer un modèle de carte archivé', 'items', { kind: 'newItem', project: 'projectId', type: 'typeKey' }),
   // Colonne des cartes nouvelles : un réglage du tableau, comme archiver une colonne (groupe « Projets ») ; la liste des cartes sans rangement est rangée par l'opération.
   'board.setIntakeColumn': w('Choisir la colonne qui reçoit les cartes nouvelles', 'projects', project()),
 
