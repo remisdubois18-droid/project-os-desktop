@@ -68,6 +68,9 @@ describe('T7a : lecture partielle (L1)', () => {
     await expect(app.call('checklist.addList', { itemId: ids.secret!, title: 'X' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
     await expect(app.call('checklist.add', { itemId: ids.secret!, text: 'X' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
     await expect(app.call('checklist.counts', { projectId })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    // L'écran lit ce droit sans trace avant de lire les repères : il le voit refusé, n'appelle donc pas `counts` et n'inscrit aucun refus.
+    const mine = await app.call('access.myPermissions', { projectId });
+    expect(mine.capabilities.find((c) => c.method === 'checklist.counts')?.decision).not.toMatch(/^(always|granted)$/);
   });
 
   it('compte qui lit les cartes sans droit sur le groupe des listes : counts refusé (aucun repère)', async () => {

@@ -60,6 +60,8 @@ interface Row {
   assignee: string | null;
   due_on: string | null;
   converted_item_id: string | null;
+  /** Heure de la dernière écriture du responsable et de l'échéance (garde « le dernier écrit l'emporte »). */
+  details_at: string | null;
   updated_at: string;
   updated_by: string;
 }
@@ -170,12 +172,14 @@ export class ChecklistService {
 
   /**
    * « Le dernier qui écrit l'emporte » : un rejeu (au point ou chez un autre poste) d'une écriture **absolue** plus ancienne que
-   * celle déjà en place ne l'écrase pas. Sans cette garde, deux postes qui posent deux valeurs sur la même ligne en même temps
-   * les appliqueraient dans des ordres différents (le poste applique les opérations reçues après les siennes) et divergeraient.
-   * L'heure comparée est celle de l'opération d'origine ; à égalité exacte l'ordre d'arrivée décide (limite écrite).
+   * celle déjà en place **pour le même champ** ne l'écrase pas. Sans cette garde, deux postes qui posent deux valeurs sur le même champ
+   * en même temps les appliqueraient dans des ordres différents (le poste applique les opérations reçues après les siennes) et
+   * divergeraient. L'heure comparée est celle de la dernière écriture **de ce champ** (`updated_at` d'une liste, `details_at` d'une case :
+   * jamais l'heure d'une autre écriture de la ligne, qui ferait sauter à tort un rejeu sur un autre champ) ; à égalité exacte l'ordre
+   * d'arrivée décide (limite écrite). Ne vaut que pour `renameList` et `setDetails` ; cocher et renommer une case gardent leur comportement.
    */
-  private olderThanHere(updatedAt: string): boolean {
-    return this.s.callInfo().replayed && updatedAt > this.s.now();
+  private olderThanHere(writtenAt: string | null): boolean {
+    return writtenAt !== null && this.s.callInfo().replayed && writtenAt > this.s.now();
   }
 
   private checkedTitle(raw: string): string {
@@ -278,7 +282,7 @@ export class ChecklistService {
     return this.s.tx(() => {
       const row = this.row(id);
       const a = this.writable(row.item_id);
-      if ((Number(row.done) === 1) === done || this.olderThanHere(row.updated_at)) return this.build(row.item_id);
+      if ((Number(row.done) === 1) === done) return this.build(row.item_id);
       const now = this.s.now();
       const who = this.s.actor.name;
       this.s.db.run(
@@ -296,7 +300,7 @@ export class ChecklistService {
       const a = this.writable(row.item_id);
       const label = text.trim();
       if (!label) throw new PosError('VALIDATION', 'Le texte de la case est obligatoire.', [{ path: 'text', message: 'Le texte de la case est obligatoire.' }]);
-      if (label === row.text || this.olderThanHere(row.updated_at)) return this.build(row.item_id);
+      if (label === row.text) return this.build(row.item_id);
       this.s.db.run('UPDATE checklist_items SET text = ?, updated_at = ?, updated_by = ? WHERE id = ?', label, this.s.now(), this.s.actor.name, id);
       this.record(a, 'renamed', `Case renommée sur ${a.item.ref}`, id, { [TEXT_BEFORE]: row.text, [TEXT_AFTER]: label });
       return this.build(row.item_id);
@@ -406,8 +410,9 @@ export class ChecklistService {
       if (!due.ok) throw new PosError('VALIDATION', due.message, [{ path: 'dueOn', message: due.message }]);
       const assigneeChanged = who.value !== (row.assignee ?? null);
       const dueChanged = due.value !== (row.due_on ?? null);
-      if ((!assigneeChanged && !dueChanged) || this.olderThanHere(row.updated_at)) return this.build(row.item_id);
-      this.s.db.run('UPDATE checklist_items SET assignee = ?, due_on = ?, updated_at = ?, updated_by = ? WHERE id = ?', who.value, due.value, this.s.now(), this.s.actor.name, id);
+      if ((!assigneeChanged && !dueChanged) || this.olderThanHere(row.details_at ?? null)) return this.build(row.item_id);
+      const at = this.s.now();
+      this.s.db.run('UPDATE checklist_items SET assignee = ?, due_on = ?, details_at = ?, updated_at = ?, updated_by = ? WHERE id = ?', who.value, due.value, at, at, this.s.actor.name, id);
       const summary =
         assigneeChanged && dueChanged
           ? `Responsable et échéance de case changés sur ${a.item.ref}`
