@@ -1,0 +1,74 @@
+/**
+ * Fenêtre « +N autres » du Calendrier (T8, UC-16) : tous les éléments d'un jour que le filtre commun retient, chacun un bouton qui
+ * ouvre la fiche. `Modal` garde le focus dedans, ferme à Échap et le rend au déclencheur ; quand le déclencheur a disparu (filtre
+ * changé, élément déplacé), `Modal` rend le focus à la page : le repli sur un contrôle visible (le bouton du mode courant) est codé ici.
+ */
+import { useEffect, useRef, type RefObject } from 'react';
+import type { Item } from '../../../../core/contracts/entities';
+import type { MethodDefinition } from '../../../../core/contracts/method';
+import { dayLongName } from '../../../../core/domain/calendar-weeks';
+import { stateCategory } from '../../../../core/domain/method-model';
+import { Modal } from '../../../components/ui';
+import { typeColor } from './common';
+import { LATE_WORD, dialogTitle } from './calendar-messages';
+import './calendar-week.css';
+
+export interface CalendarDayDialogProps {
+  iso: string;
+  items: readonly Item[];
+  def: MethodDefinition;
+  late: ReadonlySet<string>;
+  onClose: () => void;
+  /** Ouvre la fiche : la fenêtre est déjà fermée (pas de pile de fenêtres). */
+  onOpenItem: (itemId: string) => void;
+}
+
+export function CalendarDayDialog({ iso, items, def, late, onClose, onOpenItem }: CalendarDayDialogProps) {
+  // Plus aucun élément à lister (le filtre a changé pendant que la fenêtre était ouverte) : elle se ferme.
+  useEffect(() => {
+    if (items.length === 0) onClose();
+  }, [items.length, onClose]);
+  return (
+    <Modal title={dialogTitle(dayLongName(iso), items.length)} onClose={onClose}>
+      <ul className="calendar-day-list" data-testid="calendar-day-list">
+        {items.map((i) => {
+          const cat = stateCategory(def, i.typeKey, i.state);
+          const isLate = late.has(i.id);
+          return (
+            <li key={i.id} data-item-ref={i.ref}>
+              <button
+                type="button"
+                className={cat === 'done' || cat === 'cancelled' ? 'closed' : undefined}
+                style={{ borderLeftColor: typeColor(def, i.typeKey) }}
+                onClick={() => onOpenItem(i.id)}
+              >
+                {isLate && <span className="overdue-word" data-overdue="true">{LATE_WORD} </span>}
+                <span className="ref">{i.ref}</span> {i.title}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </Modal>
+  );
+}
+
+/**
+ * Focus après la fermeture de la fenêtre : au bouton « +N autres » du même jour s'il existe encore (`Modal` le fait déjà), sinon au
+ * contrôle de repli (bouton du mode courant). Appelé après chaque rendu où `openDay` passe à `null`.
+ */
+export function useDayDialogFocus(openDay: string | null, fallback: RefObject<HTMLElement | null>, moreSelector: (iso: string) => string): void {
+  const last = useRef<string | null>(null);
+  useEffect(() => {
+    const closed = last.current;
+    last.current = openDay;
+    if (openDay !== null || closed === null) return;
+    const active = document.activeElement;
+    const trigger = document.querySelector<HTMLElement>(moreSelector(closed));
+    if (trigger) {
+      if (active !== trigger) trigger.focus();
+      return;
+    }
+    if (!active || active === document.body || !active.isConnected) fallback.current?.focus();
+  }, [openDay, fallback, moreSelector]);
+}

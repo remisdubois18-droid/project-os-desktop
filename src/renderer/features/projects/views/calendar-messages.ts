@@ -1,0 +1,34 @@
+/** Textes du Calendrier (T8, UC-16) : semaine, mode, « +N autres » et fenêtre du jour. Mots simples, accord au nombre. */
+import { plural } from '../../../components/text';
+
+export const MODE_GROUP = 'Affichage du calendrier';
+export const MODE_MONTH = 'Mois';
+export const MODE_WEEK = 'Semaine';
+export const PREVIOUS_MONTH = 'Mois précédent';
+export const NEXT_MONTH = 'Mois suivant';
+export const PREVIOUS_WEEK = 'Semaine précédente';
+export const NEXT_WEEK = 'Semaine suivante';
+export const TODAY_BUTTON = 'Aujourd’hui';
+export const DAY_NAMES = ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'];
+
+/** Texte visible du bouton : « +3 autres ». */
+export function moreText(hidden: number): string {
+  return `+${plural(hidden, 'autre', 'autres')}`;
+}
+
+/** Nom accessible du bouton (contient le texte visible) : « +3 autres, jeudi 5 novembre ». */
+export function moreName(hidden: number, dayName: string): string {
+  return `${moreText(hidden)}, ${dayName}`;
+}
+
+/** Titre de la fenêtre : « Jeudi 5 novembre : 7 éléments ». */
+export function dialogTitle(dayName: string, count: number): string {
+  return `${dayName.charAt(0).toUpperCase()}${dayName.slice(1)} : ${plural(count, 'élément', 'éléments', 'Aucun élément')}`;
+}
+
+/** En-tête d'une colonne de la semaine : « lun. 2 ». */
+export function weekHeader(shortName: string, dayOfMonth: number): string {
+  return `${shortName} ${dayOfMonth}`;
+}
+
+export const LATE_WORD = 'En retard';
