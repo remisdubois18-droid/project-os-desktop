@@ -23,7 +23,7 @@ import { KEYS_NOTHING, keysCleared, type FilterNoun } from './kanban-filter-mess
 import type { KanbanFilterBarProps } from './KanbanFilterBar';
 import { useCurrentPerson } from './use-current-person';
 import { useDoneState } from './use-done-state';
-import { useLabelsState } from './use-labels-state';
+import { useLabelsState, type LabelsUiState } from './use-labels-state';
 import { useArchiveState } from './use-archive-state';
 import { withoutArchived } from '../../../../core/domain/board-archive';
 
@@ -200,6 +200,8 @@ export interface ViewFilter {
   barProps: KanbanFilterBarProps;
   /** À poser sur le cadre de la vue : `<div {...frameProps}>` (focalisable, reçoit les touches `f` et `x`). */
   frameProps: ReturnType<typeof useFilterKeys>['frameProps'];
+  /** Étiquettes que le filtre lit déjà (T8) : la Liste les montre sans relire les étiquettes. Lecture seule, aucune lecture de plus. */
+  labels: LabelsUiState;
 }
 
 /**
@@ -241,6 +243,7 @@ export function useViewFilter(ctx: ProjectContext, typeKeys: readonly string[], 
     archived: archive.hidden.size === 0 ? 0 : ctx.items.filter((i) => typeKeys.includes(i.typeKey) && archive.hidden.has(i.id)).length,
     active: shared.active,
     frameProps,
+    labels,
     barProps: {
       keys,
       shared: true,

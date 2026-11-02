@@ -1,8 +1,16 @@
-/** Vue Planning (frise) : période de chaque objet selon les rôles start/due/date de la méthode. */
-import { useMemo } from 'react';
+/**
+ * Vue Planning (frise) : période de chaque objet selon les rôles start/due/date de la méthode. T8 : échelle du temps au choix
+ * (« Automatique » = la règle d'avant) et regroupement par responsable, étiquette ou colonne ; réglages gardés en session par
+ * `view-display-memory.ts`, jamais écrits. Un élément à plusieurs étiquettes est dans chacun de ses groupes ; l'export et le
+ * compte « N éléments » le comptent une fois (`shownIds` = ce que le filtre retient).
+ */
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ViewDef } from '../../../../core/contracts/method';
-import { addDays, dayNumber, formatDateFr, fromDayNumber, toIsoDate } from '../../../../core/domain/dates';
-import { stateCategory } from '../../../../core/domain/method-model';
+import { dayNumber, formatDateFr, toIsoDate } from '../../../../core/domain/dates';
+import { stateCategory, findType } from '../../../../core/domain/method-model';
+import { groupCards, type CardGroup, type CardGroupBy } from '../../../../core/domain/card-groups';
+import { sortLabels } from '../../../../core/domain/labels';
+import { graduations, monthSegments, planScale, rescaleScroll, scaleAvailable, TIMELINE_SCALES, type TimelineScale } from '../../../../core/domain/timeline-scale';
 import { OverdueTag, overdueIds } from '../../../components/overdue';
 import type { ProjectContext, ViewExportScope } from '../../types';
 import { isCopy } from '../copy-text';
@@ -11,9 +19,14 @@ import { ArchiveMention } from './KanbanArchivePanel';
 import { ExportScopePublisher } from './export-scope-publisher';
 import { KanbanFilterBar } from './KanbanFilterBar';
 import { FILTER_EMPTY_PLANNING } from './kanban-filter-messages';
+import { makeFilterEnv, peopleIn } from './kanban-filter';
+import { columnsSource, useBoardColumnsView } from './board-columns-view';
+import { TimelineControls } from './TimelineControls';
+import { COLUMNS_UNREAD, LABELS_UNREAD, MANY_LABELS_NOTE, NO_ASSIGNEE, SCALE_TOO_FINE, announceGroup, announceScale, columnsReason, groupTitle, notDrawn } from './timeline-messages';
 import { useViewFilter } from './use-shared-filter';
+import { TIMELINE_DEFAULT, useDisplay, type TimelineDisplay } from './view-display-memory';
 
-const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+type Row = { item: ProjectContext['items'][number]; start: string; end: string };
 
 export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) {
   const def = ctx.method.definition;
@@ -26,7 +39,7 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
   const filter = useViewFilter(ctx, view.typeKeys, viewItems);
   const items = [...filter.kept].sort((a, b) => refNumber(a.ref) - refNumber(b.ref));
 
-  // Ce que l'export peut offrir (TL3C) : tout ce que le filtre retient est affiché (lignes datées et « Non planifiés »).
+  // Ce que l'export peut offrir (TL3C) : tout ce que le filtre retient est affiché (lignes datées et « Non planifiés »), chaque élément une fois.
   const exportScope = useMemo<ViewExportScope>(
     () => ({ total: viewItems.length, shownIds: filter.kept.map((i) => i.id), filterActive: filter.active, archived: filter.archived }),
     [viewItems.length, filter.kept, filter.active, filter.archived],
@@ -42,31 +55,126 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
       }),
     [items, def],
   );
-  const planned = rows.filter((r): r is { item: (typeof items)[number]; start: string; end: string } => !!r.start && !!r.end);
+  const planned = rows.filter((r): r is Row => !!r.start && !!r.end);
   const unplanned = rows.filter((r) => !r.start);
 
+  // Réglages gardés pour la session et pour ce projet (jamais écrits).
+  const [display, setDisplay] = useDisplay<TimelineDisplay>('timeline', ctx.project.id, view.key, TIMELINE_DEFAULT);
+  const [announcement, setAnnouncement] = useState('');
+
+  // Période montrée : la règle d'avant T8 (numéros de jour, sans repasser par une date : sûr même pour une date lointaine).
   const first = planned.reduce((m, r) => (r.start < m ? r.start : m), today);
   const last = planned.reduce((m, r) => (r.end > m ? r.end : m), today);
-  const from = dayNumber(addDays(first, -3));
-  const to = Math.max(dayNumber(addDays(last, 7)), from + 34);
+  const from = dayNumber(first) - 3;
+  const to = Math.max(dayNumber(last) + 7, from + 34);
   const days = to - from + 1;
-  const dayWidth = days <= 120 ? 26 : days <= 365 ? 10 : 4;
-  const width = days * dayWidth;
+  const scale: TimelineScale = scaleAvailable(display.scale, days) ? display.scale : 'auto';
+  const plan = planScale(scale, days);
+  const { dayWidth, width } = plan;
+  const lastDrawn = from + plan.drawnDays - 1;
+  // Dates trop éloignées (même « Par mois » dépasse le plafond) : non dessinées, mais comptées et exportées.
+  const drawn = plan.truncated ? planned.filter((r) => dayNumber(r.end) >= from && dayNumber(r.start) <= lastDrawn) : planned;
+  const months = monthSegments(from, plan.drawnDays, dayWidth);
+  const ticks = graduations(from, plan);
 
-  const months: { label: string; left: number; width: number }[] = [];
-  for (let d = from; d <= to; d++) {
-    const iso = fromDayNumber(d);
-    const label = `${MONTHS[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
-    const lastMonth = months[months.length - 1];
-    if (lastMonth && lastMonth.label === label) lastMonth.width += dayWidth;
-    else months.push({ label, left: (d - from) * dayWidth, width: dayWidth });
-  }
+  // La date au bord gauche reste au bord gauche quand l'échelle change.
+  const scroller = useRef<HTMLDivElement>(null);
+  const previousWidth = useRef(dayWidth);
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    if (el && previousWidth.current !== dayWidth) el.scrollLeft = rescaleScroll(el.scrollLeft, previousWidth.current, dayWidth);
+    previousWidth.current = dayWidth;
+  }, [dayWidth]);
+
+  // Regrouper par : ce que le compte lit (étiquettes, colonnes), jamais d'appel direct (lectures des crochets existants).
+  const source = useMemo(() => columnsSource(def, view), [def, view]);
+  const board = useBoardColumnsView(ctx, source.ok ? source.view : null);
+  const labels = filter.labels;
+  const labelsRead = !copy && !labels.limited;
+  const hasAssignee = view.typeKeys.some((k) => findType(def, k)?.roles?.assignee !== undefined);
+  const columnsReadable = source.ok && board.available && (board.columnsRead || board.mode === 'fixed');
+  const groupReasons: Partial<Record<CardGroupBy, string>> = {};
+  if (!hasAssignee) groupReasons.assignee = NO_ASSIGNEE;
+  if (!labelsRead) groupReasons.label = LABELS_UNREAD;
+  if (!source.ok) groupReasons.column = columnsReason(source.reason);
+  else if (!columnsReadable) groupReasons.column = COLUMNS_UNREAD;
+  const scaleReasons: Partial<Record<TimelineScale, string>> = {};
+  for (const s of TIMELINE_SCALES) if (!scaleAvailable(s, days)) scaleReasons[s] = SCALE_TOO_FINE;
+  const groupBy: CardGroupBy = display.groupBy !== 'none' && groupReasons[display.groupBy] === undefined ? display.groupBy : 'none';
+
+  const lanes = useMemo<{ by: Exclude<CardGroupBy, 'none'>; groups: CardGroup[] } | null>(() => {
+    if (groupBy === 'none' || (groupBy === 'column' && !board.ready) || (groupBy === 'label' && !labels.ready)) return null;
+    const cards = drawn.map((r) => r.item);
+    if (groupBy === 'assignee') {
+      const personOf = makeFilterEnv({ def, items: ctx.items, assignments: [], late: new Set(), today }).personOf;
+      return { by: 'assignee', groups: groupCards({ cards, by: 'assignee', personOf: (id) => personOf({ id } as never), people: peopleIn(cards, personOf) }) };
+    }
+    if (groupBy === 'label') return { by: 'label', groups: groupCards({ cards, by: 'label', labelsOf: labels.labelsOf, labels: sortLabels(labels.state?.labels ?? []) }) };
+    return { by: 'column', groups: groupCards({ cards, by: 'column', columns: board.columns }) };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [groupBy, drawn.map((r) => r.item.id).join(','), board.ready, board.columns, labels.state, ctx.items, def]);
+
+  const todayLeft = (dayNumber(today) - from) * dayWidth + dayWidth / 2;
+  const renderRow = ({ item, start, end }: Row) => {
+    const left = (dayNumber(start) - from) * dayWidth;
+    const w = (dayNumber(end) - dayNumber(start) + 1) * dayWidth;
+    const cat = stateCategory(def, item.typeKey, item.state) ?? 'todo';
+    return (
+      <div key={item.id} className="timeline-row" data-item-ref={item.ref}>
+        <div className="timeline-label-col">
+          {/* Marque avant le titre : jamais coupée par l'ellipse (MC69-U-3). */}
+          {late.has(item.id) && <OverdueTag compact />}
+          <button type="button" className="link-button" onClick={() => ctx.openItem(item.id)}>
+            <span className="ref">{item.ref}</span> {item.title}
+          </button>
+        </div>
+        <div className="timeline-track" style={{ width }}>
+          <button
+            type="button"
+            className={`timeline-bar cat-${cat}${late.has(item.id) ? ' is-overdue' : ''}`}
+            style={{ left, width: Math.max(w, 8) }}
+            title={`${item.ref} — ${item.title} : ${formatDateFr(start)} → ${formatDateFr(end)}`}
+            aria-label={`${item.ref} ${item.title}, du ${formatDateFr(start)} au ${formatDateFr(end)}${late.has(item.id) ? ', en retard' : ''}`}
+            onClick={() => ctx.openItem(item.id)}
+          >
+            {w > 60 ? item.title : ''}
+          </button>
+        </div>
+      </div>
+    );
+  };
+  const rowById = new Map(drawn.map((r) => [r.item.id, r]));
 
   return (
     <div className="view timeline" data-view={view.key} data-filter-frame="" {...filter.frameProps}>
       <ExportScopePublisher projectId={ctx.project.id} viewKey={view.key} scope={exportScope} />
       <KanbanFilterBar {...filter.barProps} />
       <ArchiveMention count={filter.archived} withExport={true} exportRule="choice" />
+      <TimelineControls
+        scale={scale}
+        groupBy={groupBy}
+        scaleReasons={scaleReasons}
+        groupReasons={groupReasons}
+        announcement={announcement}
+        onScale={(next) => {
+          setDisplay({ ...display, scale: next });
+          setAnnouncement(announceScale(next));
+        }}
+        onGroup={(next) => {
+          setDisplay({ ...display, groupBy: next });
+          setAnnouncement(announceGroup(next));
+        }}
+      />
+      {groupBy === 'label' && (
+        <p className="muted small" data-testid="timeline-many-labels">
+          {MANY_LABELS_NOTE}
+        </p>
+      )}
+      {plan.truncated && planned.length > drawn.length && (
+        <p className="muted small" role="status" data-testid="timeline-not-drawn">
+          {notDrawn(planned.length - drawn.length)}
+        </p>
+      )}
       {planned.length === 0 &&
         (filter.active && viewItems.length > 0 && unplanned.length === 0 ? (
           <p className="muted" role="status" data-testid="view-filter-empty">
@@ -77,7 +185,7 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
         ) : (
           <p className="muted">Aucun élément daté. Renseignez un début ou une échéance pour l’afficher au planning.</p>
         ))}
-      <div className="timeline-scroll" role="region" aria-label="Planning" tabIndex={0}>
+      <div className="timeline-scroll" role="region" aria-label="Planning" tabIndex={0} ref={scroller}>
         <div className="timeline-grid" style={{ width: width + 260 }}>
           <div className="timeline-header">
             <div className="timeline-label-col" />
@@ -87,48 +195,28 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
                   {m.label}
                 </div>
               ))}
-              {dayWidth >= 20 &&
-                Array.from({ length: days }, (_, k) => {
-                  const iso = fromDayNumber(from + k);
-                  const dow = new Date(`${iso}T12:00:00`).getDay();
-                  return (
-                    <div key={iso} className={`timeline-day ${dow === 0 || dow === 6 ? 'weekend' : ''}`} style={{ left: k * dayWidth, width: dayWidth }}>
-                      {Number(iso.slice(8, 10))}
-                    </div>
-                  );
-                })}
+              {ticks.map((t) => (
+                <div key={t.key} className={`timeline-day ${t.weekend ? 'weekend' : ''}`} style={{ left: t.left, width: t.width }}>
+                  {t.label}
+                </div>
+              ))}
             </div>
           </div>
           <div className="timeline-body">
-            <div className="timeline-today" style={{ left: 260 + (dayNumber(today) - from) * dayWidth + dayWidth / 2 }} aria-hidden="true" />
-            {planned.map(({ item, start, end }) => {
-              const left = (dayNumber(start) - from) * dayWidth;
-              const w = (dayNumber(end) - dayNumber(start) + 1) * dayWidth;
-              const cat = stateCategory(def, item.typeKey, item.state) ?? 'todo';
-              return (
-                <div key={item.id} className="timeline-row" data-item-ref={item.ref}>
-                  <div className="timeline-label-col">
-                    {/* Marque avant le titre : jamais coupée par l'ellipse (MC69-U-3). */}
-                    {late.has(item.id) && <OverdueTag compact />}
-                    <button type="button" className="link-button" onClick={() => ctx.openItem(item.id)}>
-                      <span className="ref">{item.ref}</span> {item.title}
-                    </button>
-                  </div>
-                  <div className="timeline-track" style={{ width }}>
-                    <button
-                      type="button"
-                      className={`timeline-bar cat-${cat}${late.has(item.id) ? ' is-overdue' : ''}`}
-                      style={{ left, width: Math.max(w, 8) }}
-                      title={`${item.ref} — ${item.title} : ${formatDateFr(start)} → ${formatDateFr(end)}`}
-                      aria-label={`${item.ref} ${item.title}, du ${formatDateFr(start)} au ${formatDateFr(end)}${late.has(item.id) ? ', en retard' : ''}`}
-                      onClick={() => ctx.openItem(item.id)}
-                    >
-                      {w > 60 ? item.title : ''}
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
+            {todayLeft >= 0 && dayNumber(today) <= lastDrawn && <div className="timeline-today" style={{ left: 260 + todayLeft }} aria-hidden="true" />}
+            {lanes
+              ? lanes.groups.map((g) => {
+                  const titleId = `lane-${view.key}-${g.key.replace(/\W/g, '_')}`;
+                  return (
+                    <div key={g.key} role="group" aria-labelledby={titleId} className="timeline-lane" data-lane={g.none ? 'none' : g.key}>
+                      <div id={titleId} className="timeline-lane-title">
+                        {groupTitle(lanes.by, g.none ? null : g.label, g.ids.length)}
+                      </div>
+                      {g.ids.map((id) => rowById.get(id)).filter((r): r is Row => !!r).map(renderRow)}
+                    </div>
+                  );
+                })
+              : drawn.map(renderRow)}
           </div>
         </div>
       </div>
