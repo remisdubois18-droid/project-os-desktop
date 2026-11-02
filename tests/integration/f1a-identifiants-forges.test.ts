@@ -77,7 +77,7 @@ describe('F1A — identifiants, références et chemins forgés', () => {
   });
   it('lignes qui désignent un élément absent du fichier ou d’un autre projet', async () => {
     const stray = '01a00000-0000-7000-8000-00000000dead';
-    for (const [name, col] of [['label_assignments', 'item_id'], ['card_files', 'item_id'], ['card_comments', 'item_id'], ['checklist_items', 'item_id'], ['checklist_lists', 'item_id'], ['checklist_items', 'list_id'], ['meeting_agenda', 'meeting_id'], ['meeting_participants', 'meeting_id'], ['document_versions', 'document_id']] as const) {
+    for (const [name, col] of [['label_assignments', 'item_id'], ['card_files', 'item_id'], ['card_comments', 'item_id'], ['checklist_items', 'item_id'], ['checklist_lists', 'item_id'], ['checklist_items', 'list_id'], ['checklist_items', 'converted_item_id'], ['meeting_agenda', 'meeting_id'], ['meeting_participants', 'meeting_id'], ['document_versions', 'document_id']] as const) {
       await refused(put(forge(good, (body) => setCell(table(body, name), 0, col, stray))), 'hostile');
       await refused(put(forge(good, (body) => setCell(table(body, name), 0, col, bOther.itemId))), 'hostile');
     }

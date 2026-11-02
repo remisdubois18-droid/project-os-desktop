@@ -431,11 +431,16 @@ export class ChecklistService {
     return this.s.tx(() => {
       const row = this.row(id);
       const a = this.writable(row.item_id);
-      if ((row.converted_item_id ?? null) !== null) throw new PosError('CONFLICT', 'Cette case a déjà une carte.');
+      const existing = row.converted_item_id ?? null;
+      // À l'origine : une seule carte par case, refus clair. Au rejeu (deux postes qui convertissent la même case en même temps, chacun
+      // ayant écrit sa référence avant de recevoir l'autre) : fusion **déterministe**, la plus petite référence est gardée partout, sans quoi
+      // les postes garderaient chacun la leur (une opération refusée par le point ne défait pas l'écriture de son poste d'origine).
+      if (existing !== null && !this.s.callInfo().replayed) throw new PosError('CONFLICT', 'Cette case a déjà une carte.');
       const target = this.s.db.get<{ project_id: string; deleted_at: string | null }>('SELECT project_id, deleted_at FROM items WHERE id = ?', itemId);
       if (!target || target.project_id !== row.project_id || target.deleted_at || !this.canRead(itemId, target.project_id)) {
         throw new PosError('VALIDATION', 'Cette carte ne peut pas être liée à la case.');
       }
+      if (existing !== null && itemId >= existing) return this.build(row.item_id);
       this.s.db.run('UPDATE checklist_items SET converted_item_id = ?, updated_at = ?, updated_by = ? WHERE id = ?', itemId, this.s.now(), this.s.actor.name, id);
       this.record(a, 'converted', `Carte créée depuis une case de ${a.item.ref}`, id, { 'Case': row.text });
       return this.build(row.item_id);

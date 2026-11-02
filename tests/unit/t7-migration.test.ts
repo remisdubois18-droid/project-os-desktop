@@ -92,3 +92,31 @@ describe('T7a : migration checklists.0002_lists', () => {
     }
   }, 120_000);
 });
+
+describe('T7b : migration checklists.0003_case_details', () => {
+  const ID3 = 'checklists.0003_case_details';
+  it('le module ajoute la troisième migration, additive : trois colonnes vides sur les cases existantes, rien d’autre ne bouge', async () => {
+    expect(checklistsMigrations.map((m) => m.id).slice(0, 3)).toEqual(['checklists.0001_init', ID, ID3]);
+    env = testEnv();
+    const upTo2: BackendModule = { ...BACKEND_MODULES.find((m) => m.id === 'checklists')!, migrations: checklistsMigrations.filter((m) => m.id !== ID3) };
+    const before = env.makeApp({ modules: BACKEND_MODULES.map((m) => (m.id === 'checklists' ? upTo2 : m)) });
+    const dir = join(env.workspacesDir, 'ws3');
+    await before.call('workspace.create', { directory: dir, name: 'Avant' });
+    const p = await before.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' });
+    const card = await before.call('items.create', { projectId: p.id, typeKey: 'action', title: 'Carte' });
+    await before.call('checklist.add', { itemId: card.id, text: 'Une case' });
+    const db0 = before.requireSession().db as unknown as SqliteDb;
+    const cols0 = db0.all<{ name: string }>(`SELECT name FROM pragma_table_info('checklist_items')`).map((c) => c.name);
+    expect(cols0).not.toContain('due_on');
+    const rows0 = db0.all<Record<string, unknown>>('SELECT * FROM checklist_items');
+    const lists0 = db0.all<Record<string, unknown>>('SELECT * FROM checklist_lists');
+    before.dispose();
+    const after = env.makeApp();
+    await after.call('workspace.open', { directory: dir });
+    const db1 = after.requireSession().db as unknown as SqliteDb;
+    const rows1 = db1.all<Record<string, unknown>>('SELECT * FROM checklist_items');
+    expect(rows1.map(({ assignee, due_on, converted_item_id, ...rest }) => ({ assignee, due_on, converted_item_id, rest }))).toEqual(rows0.map((r) => ({ assignee: null, due_on: null, converted_item_id: null, rest: r })));
+    expect(db1.all('SELECT * FROM checklist_lists')).toEqual(lists0);
+    expect(await after.call('checklist.list', { itemId: card.id })).toMatchObject({ total: 1, entries: [{ assignee: null, dueOn: null, converted: false, convertedItemId: null }] });
+  }, 60_000);
+});
