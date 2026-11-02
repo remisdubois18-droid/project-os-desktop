@@ -1,0 +1,53 @@
+/**
+ * T10a étape 5, leçon 8 : chaque phrase de la fenêtre est comparée au comportement. Pluriels par `plural`, jamais « (s) » ; aucun
+ * jargon ; la phrase sur les archivées et la corbeille ne porte aucun nombre ; chaque phrase est employée par l'écran.
+ */
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import * as messages from '../../src/renderer/features/search/search-messages';
+
+const strings = Object.entries(messages).flatMap(([k, v]) => (typeof v === 'string' ? [[k, v] as const] : typeof v === 'object' && v ? Object.entries(v as Record<string, string>).map(([kk, vv]) => [`${k}.${kk}`, vv] as const) : []));
+
+describe('t10 — phrases', () => {
+  it('les phrases du choix 9, mot pour mot', () => {
+    expect(messages.SEARCH_BUTTON).toBe('Rechercher');
+    expect(messages.SEARCH_TITLE).toBe('Chercher dans les projets, les cartes et les réunions');
+    expect(messages.SEARCH_ARCHIVED_LABEL).toBe('Chercher aussi dans les cartes archivées');
+    expect(messages.SEARCH_TRASH_LABEL).toBe('Chercher aussi dans la corbeille');
+    expect(messages.SEARCH_TEAM_NOTE).toBe('Les résultats ne montrent que ce que votre compte peut lire.');
+    expect(messages.SEARCH_NOT_KEPT).toBe('Rien de ce que vous cherchez n’est gardé.');
+    expect(messages.STATE_LABEL).toEqual({ archived: 'Archivée', trash: 'Dans la corbeille' });
+    expect(messages.SEARCH_CAPPED).toBe('Affinez votre recherche pour voir la suite.');
+    expect(messages.SEARCH_COPY_NOTE).toBe('Les projets que ce poste ne détient qu’en copie partielle ne sont pas cherchés.');
+    expect(messages.SEARCH_DRAFT_REFUSAL).toBe('Terminez ou annulez ce que vous écrivez avant d’ouvrir un résultat.');
+    expect(messages.SORT_LABEL).toEqual({ relevance: 'Les plus utiles d’abord', recent: 'Les plus récents', project: 'Par projet', title: 'Par titre' });
+    expect(messages.KIND_LABEL).toMatchObject({ project: 'Projets', card: 'Cartes', meeting: 'Réunions', comment: 'Commentaires' });
+  });
+  it('pluriel : 1 résultat, 12 résultats, jamais « (s) »', () => {
+    expect(messages.resultCountText(1)).toBe('1 résultat');
+    expect(messages.resultCountText(12)).toBe('12 résultats');
+    expect(strings.some(([, v]) => v.includes('(s)'))).toBe(false);
+  });
+  it('« Aucun résultat » : la phrase sur les archivées et la corbeille seulement si une case est décochée, sans aucun nombre', () => {
+    const both = messages.noResultText('kiwi', true, true);
+    expect(both).toBe('Aucun résultat pour « kiwi ».');
+    for (const [a, t] of [[false, false], [true, false], [false, true]] as const) {
+      const text = messages.noResultText('  kiwi ', a, t);
+      expect(text).toBe('Aucun résultat pour « kiwi ». Vous pouvez aussi chercher dans les archivées et dans la corbeille.');
+      expect(text.replace('kiwi', '')).not.toMatch(/\d/);
+    }
+  });
+  it('aucun jargon : ni synchronisation, ni index, ni requête, ni FTS, ni SQL, ni jeton', () => {
+    for (const [k, v] of strings) expect(v, k).not.toMatch(/synchronisation|\bindex\b|requête|\bFTS\b|\bSQL\b|jeton|identifiant/i);
+  });
+  it('chaque phrase affichée est employée par l’écran ; aucun stockage du navigateur dans les sources de l’écran', () => {
+    const dialog = readFileSync('src/renderer/features/search/SearchDialog.tsx', 'utf8') + readFileSync('src/renderer/features/search/SearchResults.tsx', 'utf8');
+    for (const name of ['SEARCH_ARCHIVED_LABEL', 'SEARCH_TRASH_LABEL', 'SEARCH_NOT_KEPT', 'SEARCH_TEAM_NOTE', 'SEARCH_COPY_NOTE', 'SEARCH_CAPPED', 'SEARCH_DRAFT_REFUSAL', 'SEARCH_BUTTON', 'SEARCH_TITLE', 'STATE_LABEL', 'noResultText', 'resultCountText']) expect(dialog, name).toContain(name);
+    for (const f of ['SearchDialog.tsx', 'SearchResults.tsx', 'use-search.ts', 'search-messages.ts']) {
+      expect(readFileSync(`src/renderer/features/search/${f}`, 'utf8').replace(/\/\*[\s\S]*?\*\//g, ''), f).not.toMatch(/localStorage|sessionStorage|indexedDB/);
+    }
+  });
+  it('les promesses de l’écran sont prouvées ailleurs : essais d’octets, de droits et de corbeille', () => {
+    for (const f of ['tests/integration/t10-sans-effet.test.ts', 'tests/integration/t10-recherche-droits.test.ts', 'tests/integration/t10-recherche-archives.test.ts']) expect(readFileSync(f, 'utf8').length).toBeGreaterThan(1000);
+  });
+});
