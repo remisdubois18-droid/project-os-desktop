@@ -22,7 +22,7 @@ let realItemId: string;
 let restrictedId: string;
 let corruptAfterList = false;
 const seen: Array<{ method: string; params: unknown }> = [];
-vi.mock('../../src/renderer/api/client', () => ({
+vi.mock('../../src/renderer/api/client', async () => (await import('../helpers/client-pin-mock')).withPinned({
   call: async (method: string, params?: unknown) => {
     seen.push({ method, params });
     const result = await (app.call as (method: string, params?: unknown) => Promise<unknown>)(method, params);
