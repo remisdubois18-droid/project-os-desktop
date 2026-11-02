@@ -47,6 +47,15 @@
 
 ## Limites
 
+Preuve exécutée le 2026-11-02 (tête `deb4a81` + ce journal) :
+- `npm run typecheck` : sans erreur. `npm run lint:boundaries` : conformes. `npm run lint:overlaps` : sortie 0 (les doubles attributions annoncées de `help/**` et `docs/ergonomie/**` y figurent, passage accordé par ORCH).
+- `vitest run tests/unit-web/a1-* m1-* klibre-ecrans` : 8 fichiers, 144 essais, tous verts.
+- `vitest run` complet : 1097 fichiers verts, **6 fichiers rouges (19 essais)** : `documents-one`, `formats-pieces` (×2), `formats-matrix`, `one-wasm-component`, `one-wasm-parity`. Cause lue dans la sortie : « Le lecteur OneNote facultatif est absent » (composant non préparé dans ce conteneur, installation `npm ci --ignore-scripts`). Aucun lien avec l'aide ; non relancé sur la tête de départ [H : même résultat attendu].
+- e2e `a1-menu-simple.spec.ts` (seul essai e2e qui ouvre l'onglet « Les fonctions principales ») : **1 rouge**, `toHaveCount(6)` reçoit 8 (voir Demande 1) ; l'autre essai du fichier passe. Les autres essais e2e qui citent « Aide » ne portent pas sur ces sujets et n'ont pas été relancés.
+- `verifier-guide.mjs` non lancé : le guide n'est pas touché.
+- Aucune promesse sur les cases des listes à cocher dans la recherche (T10c non intégrée).
+- Les phrases sont comparées au code et à des essais existants, pas à un nouvel essai : aucun essai neuf n'a été écrit.
+
 ## Règles de travail
 
 Applique `CLAUDE.md`. Ne modifie que les « Fichiers attribués ». Aucune promesse que le produit ne tient pas. Exécute réellement les vérifications. Pousse souvent : la machine peut redémarrer.
