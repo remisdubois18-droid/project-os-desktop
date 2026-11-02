@@ -159,6 +159,16 @@ export class ChecklistService {
     return { id, item_id: a.item.id, project_id: a.project.id, position: DEFAULT_LIST_POSITION, title: DEFAULT_LIST_TITLE };
   }
 
+  /**
+   * « Le dernier qui écrit l'emporte » : un rejeu (au point ou chez un autre poste) d'une écriture **absolue** plus ancienne que
+   * celle déjà en place ne l'écrase pas. Sans cette garde, deux postes qui posent deux valeurs sur la même ligne en même temps
+   * les appliqueraient dans des ordres différents (le poste applique les opérations reçues après les siennes) et divergeraient.
+   * L'heure comparée est celle de l'opération d'origine ; à égalité exacte l'ordre d'arrivée décide (limite écrite).
+   */
+  private olderThanHere(updatedAt: string): boolean {
+    return this.s.callInfo().replayed && updatedAt > this.s.now();
+  }
+
   private checkedTitle(raw: string): string {
     const r = normalizeListTitle(raw);
     if (!r.ok) throw new PosError('VALIDATION', r.message, [{ path: 'title', message: r.message }]);
@@ -241,7 +251,7 @@ export class ChecklistService {
     return this.s.tx(() => {
       const row = this.row(id);
       const a = this.writable(row.item_id);
-      if ((Number(row.done) === 1) === done) return this.build(row.item_id);
+      if ((Number(row.done) === 1) === done || this.olderThanHere(row.updated_at)) return this.build(row.item_id);
       const now = this.s.now();
       const who = this.s.actor.name;
       this.s.db.run(
@@ -259,7 +269,7 @@ export class ChecklistService {
       const a = this.writable(row.item_id);
       const label = text.trim();
       if (!label) throw new PosError('VALIDATION', 'Le texte de la case est obligatoire.', [{ path: 'text', message: 'Le texte de la case est obligatoire.' }]);
-      if (label === row.text) return this.build(row.item_id);
+      if (label === row.text || this.olderThanHere(row.updated_at)) return this.build(row.item_id);
       this.s.db.run('UPDATE checklist_items SET text = ?, updated_at = ?, updated_by = ? WHERE id = ?', label, this.s.now(), this.s.actor.name, id);
       this.record(a, 'renamed', `Case renommée sur ${a.item.ref}`, id, { [TEXT_BEFORE]: row.text, [TEXT_AFTER]: label });
       return this.build(row.item_id);
@@ -321,7 +331,7 @@ export class ChecklistService {
       const list = this.listRow(id);
       const a = this.writable(list.item_id);
       const title = this.checkedTitle(rawTitle);
-      if (title === list.title) return this.build(list.item_id);
+      if (title === list.title || this.olderThanHere(list.updated_at)) return this.build(list.item_id);
       this.s.db.run('UPDATE checklist_lists SET title = ?, updated_at = ?, updated_by = ? WHERE id = ?', title, this.s.now(), this.s.actor.name, id);
       this.record(a, 'listRenamed', `Liste renommée sur ${a.item.ref}`, id, { [TITLE_BEFORE]: list.title, [TITLE_AFTER]: title });
       return this.build(list.item_id);
