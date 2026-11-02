@@ -7,9 +7,9 @@
 import { useMemo } from 'react';
 import type { Item } from '../../../../core/contracts/entities';
 import type { MethodDefinition, ObjectTypeDef } from '../../../../core/contracts/method';
-import { call } from '../../../api/client';
+import { call, callFor } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
-import { permissionFor } from '../../../components/permissions';
+import { decisionFor, permissionFor } from '../../../components/permissions';
 import { runCardCopy, type CopyCall, type CopyResult, type CopyRights, type PlacementInput, type PlacementPlan } from './card-copy-run';
 import { useArchiveState } from './use-archive-state';
 import { useDoneState } from './use-done-state';
@@ -62,8 +62,10 @@ export function useCopyBoard(projectId: string, def: MethodDefinition, typeKey: 
   const board = useQuery(
     async () => {
       if (!enabled || viewKey === null) return null;
-      if ((await permissionFor('board.get', projectId)) !== 'yes') return null;
-      return call('board.get', { projectId, viewKey });
+      // Compte épinglé (D-116, CORR-COURSE-COMPTE) : une lecture préparée sous un compte n'aboutit jamais sous un autre.
+      const decided = await decisionFor('board.get', projectId);
+      if (decided.permission !== 'yes') return null;
+      return callFor(decided.account, 'board.get', { projectId, viewKey });
     },
     [projectId, viewKey, enabled],
     (notices) => notices.some((n) => n.projectId === projectId),
