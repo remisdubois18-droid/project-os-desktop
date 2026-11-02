@@ -209,13 +209,26 @@ test('repère du tableau, rien d’autre : le tableau de bord, la page des proje
   await shot(page, 'd3-cartes-en-retard');
   // Cartes en retard, sans étapes : la case existe, le retard aussi.
   await expect(page.locator('.kanban-card.is-overdue')).toHaveCount(3);
-  const dashboard = async () => {
+  const dashboardOnce = async () => {
     await page.getByRole('tab', { name: 'Tableau de bord' }).click();
     await expect(page.getByText('Dernières modifications')).toBeVisible();
     return page.evaluate(() => {
       const d = globalThis as unknown as { document: { querySelectorAll(s: string): ArrayLike<{ innerText: string }> } };
       return Array.from(d.document.querySelectorAll('.cockpit-card, .card, section')).map((e) => e.innerText).filter((t) => !t.includes('Dernières modifications')).join('\n--\n');
     });
+  };
+  // Le tableau de bord charge ses cartes l'une après l'autre : lire jusqu'à deux lectures identiques de suite (instabilité rare constatée à l'intégration de T5b).
+  const dashboard = async () => {
+    let last = await dashboardOnce();
+    await expect
+      .poll(async () => {
+        const now = await dashboardOnce();
+        const same = now === last;
+        last = now;
+        return same;
+      }, { timeout: 10_000 })
+      .toBe(true);
+    return last;
   };
   const projectsPage = async () => {
     await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
