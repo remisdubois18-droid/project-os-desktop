@@ -67,11 +67,11 @@ calendrier ; le mot est toujours écrit, la couleur ne suffit pas.
 
 ![Kanban](images/04-kanban.webp)
 
-- **Planning** : barres de début à échéance ;
+- **Planning** : barres de début à échéance, avec une échelle du temps (automatique, par jour, par semaine, par mois) et un regroupement par responsable, étiquette ou colonne (voir « Calendrier, Planning, Liste et tableau de bord ») ;
 
 ![Planning](images/05-planning.webp)
 
-- **Calendrier** : éléments à leur date.
+- **Calendrier** : éléments à leur date, par mois ou par semaine ; « +N autres » ouvre la liste complète du jour. La **Liste** montre aussi les étiquettes.
 
 ![Calendrier](images/06-calendrier.webp)
 
@@ -423,6 +423,28 @@ même commentaire en même temps ne se mettent pas d’accord tout de suite** : 
 rouvre pas avec une version plus ancienne, et en équipe **tous les postes doivent être à jour** avant d’y écrire des commentaires
 ou d’y joindre des fichiers.
 
+### Description d'une carte
+
+Dans la fiche d'une carte, la description se met en forme avec des marques simples écrites dans le texte :
+
+| Pour obtenir | Écrire | Bouton de la barre |
+|---|---|---|
+| du **gras** | `**gras**` | Gras |
+| de l'*italique* | `*italique*` | Italique |
+| un titre | `## Titre` (en début de ligne) | Titre |
+| une liste à puces | `- une puce` (une par ligne) | Liste à puces |
+| une liste numérotée | `1. un numéro` (un par ligne) | Liste numérotée |
+
+La barre pose ces marques autour du texte choisi, ou en début de ligne. Le bouton **Voir la mise en forme** affiche le résultat ; le texte saisi n'est pas modifié. Une ligne vide sépare deux paragraphes.
+
+- **Rien d'exécutable.** Ni image, ni lien cliquable (une adresse reste du texte), ni HTML : une balise écrite (`<b>x</b>`) s'affiche telle quelle.
+- **Une marque non fermée reste du texte** (`**ouvert`). Les marques ne s'imbriquent pas.
+- **Les marques ne sont pas retirées** : elles restent visibles dans le fichier du projet, dans les exports de la Liste et dans les documents produits. Un texte reçu d'un autre poste ou importé s'affiche avec la même mise en forme.
+- **Export.** Une description qui commence par `- ` reçoit une apostrophe en CSV (protection contre les formules des tableurs). En classeur et en PDF, une cellule est coupée à 32 767 signes alors que la description peut en compter 100 000.
+- **Tous les types de carte** qui ont un champ « description » (méthodes fournies : tableau libre, hybride, flux, finance…) reçoivent la barre. Un texte déjà écrit avec `- `, `*` ou `#` s'y affichera mis en forme.
+- La carte du tableau affiche « Description » quand le champ n'est pas vide.
+- Dans la recherche du tableau, le texte est lu avec ses marques.
+
 ### La case « Terminé » d’une carte
 
 Sur le **tableau Kanban**, une carte qui ne suit pas d’étapes (par exemple celles de la méthode « Tableau libre ») porte une case
@@ -773,6 +795,20 @@ qu’une synchronisation éventuelle ait tiré les changements des autres postes
 jour-là. **Pas essayé** : Windows et macOS, l’affichage par un vrai système (seul l’appel est prouvé par un double d’essai), une vraie
 personne devant l’écran, un lecteur d’écran, deux PC réels, le projet supprimé (corbeille des projets) pour ce groupe.
 
+### Calendrier, Planning, Liste et tableau de bord : semaine, échelle du temps, regrouper, étiquettes, répartitions
+
+Ces nouveautés ne changent que ce que vous voyez : rien n'est écrit dans le projet, l'avancement, les rappels, le fichier exporté et les nombres du projet restent exactement ce qu'ils étaient.
+
+**Calendrier : mois ou semaine.** Deux boutons, « Mois » et « Semaine », choisissent l'affichage. La semaine va du lundi au dimanche. Les boutons ‹ et › avancent ou reculent d'un mois ou d'une semaine selon l'affichage ; « Aujourd'hui » revient au jour courant. Quand vous passez du mois à la semaine et retour, le jour que vous regardiez est gardé. Quand un jour compte plus d'éléments que la grille n'en montre, « +N autres » est un bouton : il ouvre une petite fenêtre « Jeudi 5 novembre : 7 éléments » qui liste tous les éléments de ce jour que le filtre retient ; un clic sur l'un d'eux ouvre sa fiche, Échap ferme la fenêtre et vous revenez où vous étiez. Le filtre commun agit en mois, en semaine et dans la fenêtre. Changer de mois, de semaine ou ouvrir la fenêtre ne change pas ce que l'export « seulement ce qui est affiché » contient.
+
+**Planning : échelle du temps et regroupement.** Deux séries de boutons radio sous le filtre. « Échelle du temps » : « Automatique » (le choix de départ, identique à ce que le Planning faisait déjà), « Par jour », « Par semaine », « Par mois ». Quand la durée à montrer est très longue, les échelles trop fines sont inactives et le disent. La date qui se trouve au bord gauche y reste quand vous changez d'échelle. « Regrouper par » : « Aucun regroupement », « Responsable », « Étiquette », « Colonne ». Chaque groupe porte un titre avec son nombre d'éléments (« Responsable : Marie · 4 éléments ») ; « Sans responsable », « Sans étiquette » ou « Dans aucune colonne » viennent en dernier ; un groupe sans élément n'existe pas. Un élément qui porte plusieurs étiquettes apparaît dans chacun de ses groupes ; l'export et le nombre d'éléments de la vue le comptent une seule fois. « Colonne » n'est proposé que si le projet a un seul tableau pour ces éléments ; sinon l'entrée est inactive et dit pourquoi. « Non planifiés » reste une liste unique en bas.
+
+**Liste : étiquettes.** Une colonne « Étiquettes » s'ajoute après les colonnes de la méthode, à l'écran seulement : on ne peut pas trier dessus et le fichier exporté de la Liste n'a pas cette colonne. Elle n'apparaît que si un élément affiché porte une étiquette. Un compte qui ne lit pas les étiquettes voit une phrase à la place.
+
+**Tableau de bord : répartition des cartes du tableau.** Sous les encarts, une section (un bloc par tableau Kanban de la méthode ; rien si la méthode n'en a pas) compte les cartes du tableau par colonne, par responsable et par étiquette. Ces nombres sont propres au tableau : ils ne changent ni l'avancement, ni les rappels, ni les nombres du projet, et aucun nombre des encarts n'est modifié. Pour un compte qui lit l'archive, les cartes archivées ne sont pas comptées ; un compte qui ne la lit pas les voit comptées et une phrase le dit. Le filtre commun des vues ne restreint pas cette section. Une carte à plusieurs étiquettes compte dans chacune. Un compte qui ne lit pas les colonnes ou les étiquettes voit une phrase à leur place, sans aucun nom. Un bouton replie et déplie la section.
+
+**Ce qui est gardé.** Le mode et le jour du Calendrier, l'échelle et le regroupement du Planning, le repli de la section sont gardés tant que l'application reste ouverte et que vous restez dans ce projet (changer de vue puis revenir les retrouve). Changer de projet ou de compte les remet à zéro ; ils ne sont jamais écrits sur le disque ni partagés.
+
 ## Exporter une vue
 
 Le bouton d’export d’une vue (**Exporter…**) enregistre la vue (voir plus bas le paragraphe sur l’ordre du fichier)
@@ -803,6 +839,8 @@ attente, activité récente. Chaque élément cité s’ouvre d’un clic.
 ![Tableau de bord](images/09-cockpit.webp)
 
 La méthode peut composer ce tableau de bord (encarts choisis, listes filtrées : voir le [chapitre 3](03-methodes-studio.md)).
+
+Sous les encarts, la section **Répartition des cartes du tableau** compte les cartes de chaque tableau Kanban par colonne, par responsable et par étiquette ; elle ne change aucun nombre du projet (voir « Calendrier, Planning, Liste et tableau de bord »).
 
 Vous pouvez aussi l’adapter pour vous : **Personnaliser le tableau de bord** permet de retirer un encart (case à
 cocher) ou de le réordonner (**↑** / **↓**) ; **Enregistrer le tableau de bord** applique votre choix à tous vos
@@ -904,6 +942,20 @@ l’Historique, l’onglet « Éléments supprimés » ou un lien direct, comme 
 **Ce qui n’est pas essayé.** Windows, une vraie personne devant l’écran, un lecteur d’écran, deux postes réels (les
 essais simulent deux postes et un point dans un seul processus) et la migration de la base d’un espace réel : seuls des
 espaces construits par les essais ont été migrés.
+
+## Favoris, récents et recherche d'un projet
+
+La page « Projets » garde pour vous trois raccourcis. Ils ne changent rien aux projets.
+
+**Favoris.** Sous chaque projet, le bouton « Mettre en favori » (devenu « Retirer des favoris » une fois le projet gardé) l'ajoute au bloc « Favoris », tout en haut de la page. Vous pouvez garder 30 projets au plus. Un projet clôturé ou archivé reste dans vos favoris et s'y montre avec son statut, même quand le choix « Actifs » est pris.
+
+**Récents.** Le bloc « Récents » montre les 8 derniers projets que vous avez ouverts, le dernier en tête. Un projet compte quand vous entrez dans sa page ; le rouvrir quand il est déjà en tête ne change rien. Le bouton « Vider les récents » vide la liste.
+
+**Chercher un projet.** Dès que la liste compte 6 projets, un champ « Chercher un projet » apparaît. Il cherche dans le nom et dans le code du projet, sans tenir compte des majuscules ni des accents ; tous les mots tapés doivent s'y trouver, dans l'ordre que vous voulez. Il s'ajoute au choix « Actifs / Clôturés / Archivés / Tous ». Pendant la recherche, les blocs « Favoris » et « Récents » sont cachés ; la touche Échap vide le champ. Il ne cherche pas dans les cartes, les réunions ni les commentaires.
+
+**Ce qui ne change pas.** Ni le projet, ni son avancement, ni le tableau de bord, ni les rappels, ni les nombres, ni le Journal : un favori ou un récent n'écrit rien dans un projet.
+
+**À qui sont-ils ?** À vous seul : une autre personne qui se sert du même espace a ses propres favoris. Ils ne partent pas avec le fichier d'un projet. Un projet supprimé disparaît de vos blocs et y revient quand vous le restaurez ; un projet que votre compte ne peut pas voir n'y apparaît jamais.
 
 ## Rappels et notifications
 
