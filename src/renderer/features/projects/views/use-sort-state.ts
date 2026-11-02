@@ -1,0 +1,103 @@
+/**
+ * État d'écran du tri d'une colonne (T6b, UC-16, UC-37) : fenêtre ouverte, message « Annuler » et lecture fraîche de la colonne avant
+ * d'envoyer. Tout est rangé avec le tableau où il est né : un état du tableau précédent n'est jamais lu (leçon 6 : une instance d'écran
+ * est réutilisée d'un tableau à l'autre). Le droit de trier est lu **sans trace** (`permissionFor`, jamais un appel pour voir).
+ */
+import { useState } from 'react';
+import type { MethodDefinition } from '../../../../core/contracts/method';
+import { compareFreeColumns } from '../../../../core/domain/board';
+import { intakeColumnId } from '../../../../core/domain/board-archive';
+import { findType, roleDate } from '../../../../core/domain/method-model';
+import type { SortCard, SortCriterion } from '../../../../core/domain/board-sort';
+import { call } from '../../../api/client';
+import { useQuery } from '../../../api/hooks';
+import { permissionFor } from '../../../components/permissions';
+
+/** Droits de trier (`board.sortColumn`) et de copier une colonne (`board.copyColumn`), lus sans trace ; relus quand les comptes ou les droits changent. */
+export function useSortRights(projectId: string, skip: boolean): { sort: boolean; copy: boolean } {
+  const q = useQuery(
+    async (): Promise<{ sort: boolean; copy: boolean }> => {
+      if (skip) return { sort: false, copy: false };
+      const [sort, copy] = await Promise.all(['board.sortColumn', 'board.copyColumn'].map((m) => permissionFor(m, projectId)));
+      return { sort: sort === 'yes', copy: copy === 'yes' };
+    },
+    [projectId, skip],
+    (notices) => notices.some((n) => n.entityKind.startsWith('access')),
+  );
+  return q.data ?? { sort: false, copy: false };
+}
+
+export interface SortUndo {
+  columnId: string;
+  label: string;
+  criterion: SortCriterion;
+  /** Ordre d'avant et rangs d'avant (`''` : sans rang), dans l'ordre d'affichage d'avant. */
+  before: { itemId: string; rank: string }[];
+}
+
+interface Raw {
+  viewKey: string;
+  columnId: string | null;
+  /** Colonne dont la fenêtre « Copier la colonne » est ouverte. */
+  copyId: string | null;
+  undo: SortUndo | null;
+}
+
+export interface SortState {
+  /** Colonne dont la fenêtre « Trier » est ouverte. */
+  columnId: string | null;
+  copyId: string | null;
+  undo: SortUndo | null;
+  openFor(columnId: string): void;
+  close(): void;
+  openCopy(columnId: string): void;
+  closeCopy(): void;
+  setUndo(undo: SortUndo | null): void;
+  reset(): void;
+}
+
+export function useSortState(viewKey: string): SortState {
+  const [state, setState] = useState<Raw>({ viewKey, columnId: null, copyId: null, undo: null });
+  const current: Raw = state.viewKey === viewKey ? state : { viewKey, columnId: null, copyId: null, undo: null };
+  // Mises à jour fonctionnelles : deux changements dans le même geste (message « Annuler » puis fermeture de la fenêtre) ne s'écrasent pas.
+  const patch = (change: Partial<Pick<Raw, 'columnId' | 'copyId' | 'undo'>>) =>
+    setState((prev) => ({ ...(prev.viewKey === viewKey ? prev : { viewKey, columnId: null, copyId: null, undo: null }), viewKey, ...change }));
+  return {
+    columnId: current.columnId,
+    copyId: current.copyId,
+    undo: current.undo,
+    openFor: (columnId) => patch({ columnId }),
+    close: () => patch({ columnId: null }),
+    openCopy: (columnId) => patch({ copyId: columnId }),
+    closeCopy: () => patch({ copyId: null }),
+    setUndo: (undo) => patch({ undo }),
+    reset: () => setState({ viewKey, columnId: null, copyId: null, undo: null }),
+  };
+}
+
+/**
+ * Cartes que le tableau affiche dans la colonne, lues de nouveau (tableau, archive, cartes) : types de la vue, ni supprimées ni archivées,
+ * rangées ici ou — sans rangement — dans la colonne des cartes nouvelles. Le filtre n'y est pour rien (toutes les cartes de la colonne).
+ */
+export interface ArchiveView {
+  archivedColumns: ReadonlySet<string>;
+  archivedCards: ReadonlySet<string>;
+  intakeId: string | null;
+}
+
+export async function readColumn(projectId: string, viewKey: string, columnId: string, def: MethodDefinition, typeKeys: readonly string[], archive: ArchiveView): Promise<SortCard[]> {
+  const [board, items] = await Promise.all([call('board.get', { projectId, viewKey }), call('items.list', { projectId })]);
+  const archivedColumns = archive.archivedColumns;
+  const archivedCards = archive.archivedCards;
+  const columns = [...board.columns].sort(compareFreeColumns);
+  const known = new Set(columns.map((c) => c.id));
+  const intake = intakeColumnId(columns, archivedColumns, archive.intakeId);
+  const placed = new Map(board.placements.map((p) => [p.itemId, p.columnId]));
+  return items
+    .filter((i) => typeKeys.includes(i.typeKey) && !i.deletedAt && !archivedCards.has(i.id))
+    .filter((i) => {
+      const at = placed.get(i.id);
+      return (at !== undefined && known.has(at) ? at : intake) === columnId;
+    })
+    .map((i) => ({ id: i.id, ref: i.ref, typeKey: i.typeKey, title: i.title, rank: i.rank, createdAt: i.createdAt, due: roleDate(findType(def, i.typeKey), i.fields, 'due', 'date') }));
+}

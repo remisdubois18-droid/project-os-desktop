@@ -47,6 +47,7 @@ import type { BoardDoneRecord } from '../../domain/board-done';
 import { ARCHIVE_MAX_CARDS } from '../../domain/board-archive';
 import { TEMPLATE_ENTRIES_MAX, TEMPLATE_ENTRY_MAX, TEMPLATE_LABEL_NAME_MAX, TEMPLATE_LABELS_MAX, TEMPLATE_TITLE_MAX } from '../../domain/board-templates';
 import { fieldValuesSchema, idSchema, replayIdSchema, type ModuleApi } from './common';
+import { SORT_CRITERIA } from '../../domain/board-sort';
 
 export type { BoardDoneRecord };
 
@@ -235,6 +236,24 @@ export const boardParams = {
     viewKey,
     cards: z.array(z.strictObject({ itemId: cardId, columnId: cardId, rank })).min(1, 'Aucune carte à déplacer.').max(MOVE_CARDS_MAX, `On ne déplace pas plus de ${MOVE_CARDS_MAX} cartes à la fois : procédez en deux fois.`),
   }),
+  /**
+   * T6b : trier une colonne. L'écran calcule l'ordre (`board-sort.ts`) et envoie les rangs **absolus** de 1 à 500 cartes de la colonne ; le
+   * service ne trie jamais. `restore` : « Annuler » (l'ordre d'avant, mêmes rangs absolus). Tout ou rien : une carte qui n'est pas dans la
+   * colonne, d'un autre projet ou interdite refuse la liste entière, à l'origine comme au rejeu.
+   */
+  'board.sortColumn': z.strictObject({
+    projectId: idSchema,
+    viewKey,
+    columnId: cardId,
+    criterion: z.enum([...SORT_CRITERIA, 'restore']),
+    cards: z.array(z.strictObject({ itemId: cardId, rank })).min(1, 'Aucune carte à trier.').max(MOVE_CARDS_MAX, `On ne trie pas plus de ${MOVE_CARDS_MAX} cartes à la fois : archivez ou déplacez-en d’abord une partie.`),
+  }),
+  /**
+   * T6c : copier une colonne (**la colonne seule** : nom, rang, limite de cartes). L'identifiant de la colonne neuve est créé à l'origine par
+   * `newEntityId()` (imposé au rejeu) ; le nom et le rang sont des valeurs absolues décidées par l'écran. Les cartes d'une copie « avec ses
+   * cartes » sont copiées ensuite, une à une, par le moteur de copie d'une carte (T5), jamais par cette méthode.
+   */
+  'board.copyColumn': z.strictObject({ projectId: idSchema, viewKey, sourceId: cardId, label, rank }),
   /** T5b : lire les modèles de carte du projet (lecture entière du projet exigée). */
   'board.getTemplates': z.strictObject({ projectId: idSchema }),
   /** T5b : enregistrer un modèle de carte (recette d'une carte : titre, champs saisis, noms d'étiquettes, textes de cases). Texte déjà propre exigé. */
@@ -298,6 +317,8 @@ export interface BoardResults {
   'board.moveAllCards': BoardArchiveState;
   'board.setIntakeColumn': BoardArchiveState;
   'board.moveCards': ChangedIds;
+  'board.sortColumn': ChangedIds;
+  'board.copyColumn': { id: string };
   'board.getTemplates': BoardTemplatesState;
   'board.saveTemplate': { id: string };
   'board.archiveTemplate': { changed: boolean };

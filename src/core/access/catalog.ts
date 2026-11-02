@@ -755,6 +755,11 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'board.moveAllCards': w('Déplacer toutes les cartes d’une colonne', 'items', project()),
   // T5a : déplacer des cartes choisies = écrire des cartes (groupe « Objets », cible projet) ; le service contrôle le droit sur chaque carte (tout ou rien).
   'board.moveCards': w('Déplacer des cartes choisies', 'items', project()),
+  // T6b : trier une colonne = ranger ses cartes (groupe « Objets », comme `board.placeCard` et `board.moveAllCards`). Cible projet ; le droit
+  // d'écrire chaque carte (type et objet) est contrôlé carte par carte au service, comme `items.reorder` : une carte refusée refuse tout le tri.
+  'board.sortColumn': w('Trier les cartes d’une colonne du tableau', 'items', project()),
+  // T6c : copier une colonne = créer une colonne (groupe « Projets », comme `board.createColumns`) ; les cartes d'une copie « avec ses cartes » sont créées par `items.create`.
+  'board.copyColumn': w('Copier une colonne du tableau', 'projects', project()),
   // T5b : modèles de carte. Lire vise le projet entier, comme `board.get` (un compte à lecture limitée n'en voit ni le nom ni le nombre).
   // Enregistrer, archiver, restaurer = droit de créer une carte de ce type (cible `newItem`, comme `items.create`). Pour archiver et
   // restaurer, `typeKey` est le type du modèle : le service refuse un type qui n'est pas celui du modèle (`templates.ts`), donc le droit
