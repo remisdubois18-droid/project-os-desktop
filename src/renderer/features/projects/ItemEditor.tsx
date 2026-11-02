@@ -22,6 +22,7 @@ import { callIfAllowed, permissionFor, type Permission } from '../../components/
 import { plural } from '../../components/text';
 import { FIELDS_HELP_TITLE, FieldsHelpModal, fieldsHelpApplies } from './fields-help';
 import { ChecklistPanel } from './ChecklistPanel';
+import { CardAutomations } from './CardAutomations';
 import { CardComments } from './CardComments';
 import { CardFiles } from './CardFiles';
 import { ItemDoneSection } from './views/KanbanDoneBox';
@@ -486,6 +487,7 @@ export function ItemEditor({
             {type.traits.includes('meeting') && <HeldParticipants meetingId={item.id} projectId={projectId} />}
             {type.traits.includes('action') && <ChecklistPanel key={item.id} itemId={item.id} projectId={projectId} deleted={!!item.deletedAt} convert={{ item, def: method.definition, items, onOpenItem }} />}
             <CardReuse item={item} def={method.definition} projectId={projectId} items={items} dirty={dirty} onOpenItem={onOpenItem} />
+            <CardAutomations key={`${projectId}:${item.id}`} item={item} def={method.definition} projectId={projectId} />
             <CardComments itemId={item.id} projectId={projectId} deleted={!!item.deletedAt} />
             {!type.traits.includes('meeting') && !type.traits.includes('document') && <CardFiles itemId={item.id} projectId={projectId} deleted={!!item.deletedAt} />}
             <section>
