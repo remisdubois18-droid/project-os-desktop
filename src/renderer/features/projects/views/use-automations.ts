@@ -12,7 +12,6 @@ import { newId } from '../../../../core/domain/ids';
 import { blockedSentence, needsPreview, STEP_RIGHT, type ButtonScope, type ButtonSpec, type Plan } from '../../../../core/domain/automation-steps';
 import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
-import { permissionFor } from '../../../components/permissions';
 import { readScreenScope } from './use-current-person';
 import { previewOf, readButtonContext, runButton, type ButtonContext, type ButtonRunResult, type RunCall, type RunRights } from './automation-run';
 import { undoRun, type UndoResult } from './automation-undo';
@@ -31,13 +30,17 @@ interface Loaded {
   state: AutomationState | null;
 }
 
-const yes = async (m: string, projectId: string): Promise<boolean> => (await permissionFor(m, projectId)) === 'yes';
-
 /** Droits lus sans trace. Droit partiel = non : un bouton n'est jamais appliqué à moitié (le bouton est grisé avec sa phrase). */
 export async function readRights(projectId: string): Promise<{ list: boolean; manage: boolean; rights: RunRights; readTemplates: boolean }> {
   const methods = ['automation.list', 'automation.saveButton', 'board.placeCard', 'board.setDone', 'label.attach', 'label.detach', 'items.update', 'board.archiveCards', 'comment.add', 'items.create', 'automation.beginRun', 'automation.finishRun', 'automation.markUndone', 'board.restoreCards', 'label.get', 'board.getDone', 'board.getTemplates'];
-  const answers = await Promise.all(methods.map((m) => yes(m, projectId)));
-  const ok = (m: string): boolean => answers[methods.indexOf(m)] === true;
+  // Deux lectures sans trace pour toute la liste (même règle que `permissionFor` : hors équipe tout est permis ; « selon l'élément » compte pour « non »).
+  const status = await call('access.status');
+  const decisions = status.team ? (await call('access.myPermissions', { projectId })).capabilities : [];
+  const ok = (m: string): boolean => {
+    if (!status.team) return true;
+    const d = decisions.find((c) => c.method === m)?.decision;
+    return d === 'always' || d === 'granted';
+  };
   return {
     list: ok('automation.list'),
     manage: ok('automation.saveButton'),
