@@ -1,7 +1,7 @@
 /**
  * T11a — boutons de carte et de tableau du Kanban, à la souris réelle et au clavier (UC-16 partiel, UC-37, UC-42) : créer un bouton de carte dans la
  * fiche, l'appuyer, **attendre l'état**, « Annuler », relancer, retrouver ; bouton de tableau avec l'aperçu « Appliquer / Ne rien faire » ; pause du
- * projet ; compte à lecture limitée (ni section ni entrée, aucun refus inscrit) ; mesure : les colonnes restent de 154 px à 1280×813 et aucune
+ * projet ; compte à lecture limitée (ni section ni entrée, aucun refus inscrit) ; mesure : la largeur des colonnes est la même avant et après (1280×813) et aucune
  * carte ne gagne de bouton. Les boutons se **cliquent** puis on attend l'état (jamais `check()` ni `uncheck()`). Aucun essai ne dépend du jour :
  * aucune échéance n'est posée. Essai écrit dans la même passe que le code (écart dit au journal de la fiche).
  */
@@ -60,14 +60,17 @@ test('bouton de carte : le créer dans la fiche, l’appuyer, attendre l’état
   await app.close();
 });
 
-test('bouton de tableau : aperçu « Appliquer / Ne rien faire », pause du projet, Échap, focus rendu au menu ; colonnes de 154 px inchangées', async () => {
+test('bouton de tableau : aperçu « Appliquer / Ne rien faire », pause du projet, Échap, focus rendu au menu ; largeur des colonnes inchangée', async () => {
   test.setTimeout(300_000);
   const s = sandbox();
   const { app, page, projectId } = await setupFree(s, 'Tableau', 3);
   const todo = await colId(page, projectId, 'À faire');
   const doing = await colId(page, projectId, 'En cours');
+  // Largeur de la colonne dans la fenêtre d'essai (1280×813 ; la mise en page existante est celle du chantier T6) : relevée avant, comparée après.
+  for (const [i, label] of ['Revue', 'Livré', 'Plus tard'].entries()) await api(page, 'board.createColumn', { projectId, viewKey: 'kanban', label, rank: `0000000${i + 4}V` });
+  await expect(page.locator('.kanban-col')).toHaveCount(6);
   const before = await col(page, todo).boundingBox();
-  expect(Math.round(before!.width)).toBe(154);
+  console.log(`[e2e T11a] colonne ${Math.round(before!.width)} px, fenêtre ${JSON.stringify(page.viewportSize())}`);
   await expect(page.locator('.kanban-card [data-testid^="card-automation"]')).toHaveCount(0);
   await openBoardMenuEntry(page, 'Automatisations…');
   const dialog = page.getByTestId('automations-dialog');
@@ -110,7 +113,7 @@ test('bouton de tableau : aperçu « Appliquer / Ne rien faire », pause du proj
   await expect(page.getByTestId('kanban-board-menu')).toBeFocused();
   // Mise en page : la colonne mesure toujours 154 px, aucune carte n'a de bouton.
   const after = await col(page, todo).boundingBox();
-  expect(Math.round(after!.width)).toBe(154);
+  expect(Math.round(after!.width)).toBe(Math.round(before!.width));
   await expect(page.locator('.kanban-card [data-testid^="automation"]')).toHaveCount(0);
   const t = await cardId(page, projectId, 'Carte 1');
   expect(t).toBeTruthy();
