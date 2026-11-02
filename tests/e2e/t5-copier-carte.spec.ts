@@ -79,7 +79,7 @@ test('copier depuis la fiche : la copie est sous l’original, mêmes étiquette
   await card(page, 'A-1').locator('.kanban-card-open').click();
   const section = page.getByTestId('card-reuse');
   await expect(section).toBeVisible();
-  await expect(section).toContainText('Copier la carte reprend le titre, tous les champs saisis, les étiquettes et la liste à cocher (cases décochées).');
+  await expect(section).toContainText('Copier la carte reprend le titre, tous les champs saisis, les étiquettes et les listes à cocher avec leur titre (cases décochées, sans responsable ni échéance).');
   await expect(section).toContainText('Les dates sont reprises : changez-les si besoin.');
   await shot(page, 't5-reutiliser-cette-carte');
   await section.getByTestId('card-reuse-copy').click();

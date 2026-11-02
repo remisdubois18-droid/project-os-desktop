@@ -25,7 +25,7 @@ const fromT = (props: Partial<KanbanFromTemplateDialogProps> = {}) =>
 
 describe('phrases des modèles de carte (exactes)', () => {
   it('ce que garde un modèle, ce qu’on ne fait pas, les entrées de menu', () => {
-    expect(M.TEMPLATE_HELP).toBe('Un modèle de carte garde le titre, les champs saisis, les étiquettes (par leur nom) et la liste à cocher d’une carte. Il appartient à ce projet et suit le fichier du projet. Une étiquette renommée ou retirée n’est pas posée.');
+    expect(M.TEMPLATE_HELP).toBe('Un modèle de carte garde le titre, les champs saisis, les étiquettes (par leur nom) et les cases de la liste à cocher d’une carte, à la suite dans une seule liste « Liste à cocher » (les titres des listes ne sont pas gardés). Il appartient à ce projet et suit le fichier du projet. Une étiquette renommée ou retirée n’est pas posée.');
     expect(M.TEMPLATE_NO_EDIT).toBe('Un modèle de carte ne se modifie pas : enregistrez-en un nouveau, puis archivez l’ancien.');
     expect(BOARD_ENTRY.templates).toBe('Modèles de carte…');
     expect(COLUMN_ENTRY.fromTemplate).toBe('Ajouter une carte depuis un modèle…');

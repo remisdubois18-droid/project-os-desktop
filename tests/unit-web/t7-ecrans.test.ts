@@ -2,14 +2,14 @@
  * T7a — écrans : repère « Cases 2/5 » de la carte du tableau (rendu statique), panneau des listes (lecture du source : un composant
  * à crochets et appels ne se rend pas statiquement). Aucune date du jour.
  */
-import { readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { KanbanCardBadges } from '../../src/renderer/features/projects/views/KanbanCardBadges';
+import panelSource from '../../src/renderer/features/projects/ChecklistPanel.tsx?raw';
+import editorSource from '../../src/renderer/features/projects/ItemEditor.tsx?raw';
 
 const render = (counts: Parameters<typeof KanbanCardBadges>[0]['counts']) => renderToStaticMarkup(createElement(KanbanCardBadges, { itemRef: 'C-4', counts }));
-const read = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8');
 
 describe('T7a : repère de la carte du tableau', () => {
   it('« Cases 2/5 » en mots, avec la référence de la carte pour les lecteurs d’écran, sans icône', () => {
@@ -32,8 +32,8 @@ describe('T7a : repère de la carte du tableau', () => {
 });
 
 describe('T7a : panneau des listes', () => {
-  const panel = read('src/renderer/features/projects/ChecklistPanel.tsx');
-  const editor = read('src/renderer/features/projects/ItemEditor.tsx');
+  const panel = panelSource;
+  const editor = editorSource;
   it('la fiche ne garde qu’une ligne d’appel, avec une clé par carte (aucun état d’une carte à l’autre, L6)', () => {
     expect(editor).toMatch(/<ChecklistPanel key=\{item\.id\} itemId=\{item\.id\}/);
     expect(editor).not.toContain('function ChecklistBlock');
