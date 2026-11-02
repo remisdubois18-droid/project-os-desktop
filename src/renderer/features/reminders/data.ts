@@ -7,7 +7,7 @@
 import type { PhaseOverview, ProjectSummary } from '../../../core/contracts/entities';
 import { toIsoDate } from '../../../core/domain/dates';
 import { computeReminders, type ReminderPhases, type ReminderProject, type Reminders } from '../../../core/reminders/compute';
-import { call } from '../../api/client';
+import { call, callFor } from '../../api/client';
 import { callIfAllowed, loadGenerations, readProjectRights, SupersededLoadError } from '../../components/permissions';
 import type { Skipped } from './reminders-model';
 import { boardCardItems, type BoardCardProject } from '../../../core/reminders/board-cards';
@@ -56,16 +56,16 @@ export async function loadReminders(): Promise<RemindersLoad> {
         continue;
       }
       rights.ensureCurrent();
-      const detail = await call('projects.get', { id: summary.id });
+      const detail = await callFor(rights.account, 'projects.get', { id: summary.id });
       rights.ensureCurrent();
-      const items = await call('items.list', { projectId: summary.id });
+      const items = await callFor(rights.account, 'items.list', { projectId: summary.id });
       let phases: ReminderPhases | null = null;
       if (detail.method.definition.phases.length > 0) {
         if (!can('phases.overview')) skipped.phases++;
         else {
           rights.ensureCurrent();
           try {
-            const overview: PhaseOverview = await call('phases.overview', { projectId: summary.id });
+            const overview: PhaseOverview = await callFor(rights.account, 'phases.overview', { projectId: summary.id });
             phases = { current: overview.current, phases: overview.phases };
           } catch (e) {
             if (e instanceof SupersededLoadError) throw e;
@@ -82,7 +82,7 @@ export async function loadReminders(): Promise<RemindersLoad> {
       if (cards.length > 0 && can('board.getArchive')) {
         rights.ensureCurrent();
         try {
-          const state = await call('board.getArchive', { projectId: summary.id });
+          const state = await callFor(rights.account, 'board.getArchive', { projectId: summary.id });
           const archived = hiddenIds(state.cards, state.columns);
           cards = cards.filter((c) => !archived.has(c.id));
         } catch (e) {
@@ -94,7 +94,7 @@ export async function loadReminders(): Promise<RemindersLoad> {
         if (can('board.getDone')) {
           rights.ensureCurrent();
           try {
-            doneIds = new Set((await call('board.getDone', { projectId: summary.id })).done.map((r) => r.itemId));
+            doneIds = new Set((await callFor(rights.account, 'board.getDone', { projectId: summary.id })).done.map((r) => r.itemId));
           } catch (e) {
             if (e instanceof SupersededLoadError) throw e;
           }

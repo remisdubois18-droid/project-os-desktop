@@ -12,9 +12,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { BoardDoneState } from '../../../../core/contracts/api/boards';
 import type { BoardDoneRecord } from '../../../../core/domain/board-done';
-import { call, toApiError } from '../../../api/client';
+import { call, callFor, toApiError } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
-import { permissionFor, type Permission } from '../../../components/permissions';
+import { decisionFor, permissionFor, type Permission } from '../../../components/permissions';
 import { doneFailed } from './kanban-done-messages';
 
 export interface DoneAccess {
@@ -56,10 +56,11 @@ export function useDoneState(a: { projectId: string; readOnly: boolean; copy: bo
   const q = useQuery(
     async () => {
       if (copy) return { read: 'yes' as Permission, write: 'no' as Permission, state: null as BoardDoneState | null };
-      const read = await permissionFor('board.getDone', projectId);
+      const decided = await decisionFor('board.getDone', projectId);
+      const read = decided.permission;
       if (read !== 'yes') return { read, write: 'no' as Permission, state: null as BoardDoneState | null };
       const write = await permissionFor('board.setDone', projectId);
-      return { read, write, state: await call('board.getDone', { projectId }) };
+      return { read, write, state: await callFor(decided.account, 'board.getDone', { projectId }) };
     },
     [projectId, copy],
     (notices) => notices.some((n) => (n.entityKind === 'board' && n.projectId === projectId) || n.entityKind.startsWith('access') || (n.entityKind === 'project' && n.entityId === projectId)),

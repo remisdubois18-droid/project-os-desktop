@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Item, Project } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { findType } from '../../../core/domain/method-model';
-import { call } from '../../api/client';
+import { call, callFor } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { callIfAllowed, readProjectRights, loadGenerations } from '../../components/permissions';
 import { Button, EmptyState, ErrorBanner, Spinner, formatDateTime } from '../../components/ui';
@@ -149,9 +149,9 @@ async function loadTrash(scope: TrashScope, ctx: ProjectContext): Promise<Loaded
       return;
     }
     rights.ensureCurrent();
-    const resolved = def ?? (await call('projects.get', { id: project.id })).method.definition;
+    const resolved = def ?? (await callFor(rights.account, 'projects.get', { id: project.id })).method.definition;
     rights.ensureCurrent();
-    const items = await call('items.list', { projectId: project.id, includeDeleted: true });
+    const items = await callFor(rights.account, 'items.list', { projectId: project.id, includeDeleted: true });
     defs[project.id] = resolved;
     restorable[project.id] = can('items.restore');
     entries.push({ project, items });

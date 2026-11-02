@@ -184,29 +184,50 @@ export async function call<M extends ApiMethod>(method: M, ...args: Args<M>): Pr
   return callOnce(method, args, true);
 }
 
-async function callOnce<M extends ApiMethod>(method: M, args: Args<M>, mayAskLent: boolean): Promise<ApiResult<M>> {
+/**
+ * Compte sous lequel un droit a été décidé (D-116) : celui que `access.status` a rendu dans la lecture du droit
+ * (`accountOfStatus`). `undefined` : mode individuel ou statut non lu — l'appel suit alors le compte appris du client.
+ */
+export type AccountPin = string | null | undefined;
+
+/** Compte d'une réponse de `access.status` : `undefined` hors équipe, `null` sans compte choisi. */
+export function accountOfStatus(status: { team?: unknown; currentAccount?: { id?: unknown } | null }): AccountPin {
+  return status.team === true ? (typeof status.currentAccount?.id === 'string' ? status.currentAccount.id : null) : undefined;
+}
+
+/**
+ * Appel **épinglé** au compte de la décision de droit (D-116) : `account` est envoyé comme compte attendu, pas la valeur
+ * globale du moment (qu'un autre écran peut avoir apprise sous un nouveau compte). Si le compte du poste a changé depuis,
+ * la garde du noyau refuse l'appel sans rien lire ni écrire et sans inscription au Journal (`account_changed`).
+ */
+export async function callFor<M extends ApiMethod>(account: AccountPin, method: M, ...args: Args<M>): Promise<ApiResult<M>> {
+  return callOnce(method, args, true, account);
+}
+
+async function callOnce<M extends ApiMethod>(method: M, args: Args<M>, mayAskLent: boolean, pin?: AccountPin): Promise<ApiResult<M>> {
   const generation = accountGeneration;
+  const expected = pin !== undefined ? pin : expectedAccountId;
   const trigger = typeof document !== 'undefined' && document.activeElement instanceof HTMLElement ? document.activeElement : null;
-  const r = await bridge().invoke(method, args[0], expectedAccountId === undefined ? undefined : { expectedAccountId });
+  const r = await bridge().invoke(method, args[0], expected === undefined ? undefined : { expectedAccountId: expected });
   if (r.ok && (method === 'access.status' || method === 'access.selectAccount' || method === 'access.leaveAccount' || method === 'access.claimAccount' || method === 'access.recoverAdministrator')) {
     // Le choix, l'abandon, la prise et la reprise (clé de récupération) d'un compte rendent le statut d'après le geste : appris comme une lecture du statut.
     if (method !== 'access.status') accountGeneration++;
     else if (generation !== accountGeneration) return r.data as ApiResult<M>; // statut d'avant un changement connu
     const status = r.data as { team?: unknown; currentAccount?: { id?: unknown } | null };
-    expectedAccountId = status.team === true ? (typeof status.currentAccount?.id === 'string' ? status.currentAccount.id : null) : undefined;
+    expectedAccountId = accountOfStatus(status);
   }
   if (!r.ok) {
     if (isAccountChanged(new ApiError(r.error.code, r.error.message, r.error.details))) onAccountChanged();
     // Jamais pour les méthodes du coffre elles-mêmes (vault.unlock échouant ne doit pas se relancer).
     if (isVaultLocked(r.error.code, r.error.details) && vaultUnlockHandler && !method.startsWith('vault.')) {
-      if (await vaultUnlockHandler()) return call(method, ...args);
+      if (await vaultUnlockHandler()) return callOnce(method, args, true, pin);
     }
     // Projet donné (F3B) : jamais pour une méthode du relais, jamais en rejeu (pas de boucle), jamais sans fenêtre installée.
     const lent = mayAskLent && lentConfirmHandler && !method.startsWith('projectfile.') ? lentRefusalOf(r.error.code, r.error.details) : null;
     if (lent) {
       if (await askLent(lent, trigger)) {
-        const confirmed = await bridge().invoke('projectfile.confirmLentWrite', { projectId: lent.projectId, token: lent.token }, expectedAccountId === undefined ? undefined : { expectedAccountId });
-        if (confirmed.ok) return callOnce(method, args, false);
+        const confirmed = await bridge().invoke('projectfile.confirmLentWrite', { projectId: lent.projectId, token: lent.token }, expected === undefined ? undefined : { expectedAccountId: expected });
+        if (confirmed.ok) return callOnce(method, args, false, pin);
         throw new ApiError(confirmed.error.code, confirmed.error.message, confirmed.error.details);
       }
       throw new ApiError('FORBIDDEN', LENT_DECLINED_MESSAGE, { reason: 'lent_declined' });
