@@ -294,6 +294,8 @@ const INTEGRATED: Record<string, string> = {
   'projectfile.0002_project_signers': '779c4b185c6fcd15696bef2dd1d975bc7daab5f04b2b30f6cc5a467412e4d781',
   // T7a (2026-11-02) : plusieurs listes par carte (table répliquée `checklist_lists`, colonne `list_id`) ; figée dès l'intégration (règle 11).
   'checklists.0002_lists': '09d8185f33ffdabc939d2d92ce13601852e7bad77c401a31c5df12c58d4dd420',
+  // T7b (2026-11-02) : responsable, échéance et carte créée d'une case (trois colonnes additives, vides) ; figée dès l'intégration (règle 11).
+  'checklists.0003_case_details': '1102efa2f8494c4e54de166c6e8d5da2a88eab8e1567a3461b00d872da4cdd26',
 };
 
 /**
