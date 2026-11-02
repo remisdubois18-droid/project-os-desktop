@@ -337,6 +337,14 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   'checklist.toggle': none(),
   'checklist.remove': none(),
   'checklist.move': none(),
+  // T7a : `addList` écrit le titre (`trim`) ; `renameList` le remplace en entier (rien si égal) ; les autres ne portent aucun champ.
+  'checklist.addList': create('title'),
+  'checklist.renameList': whole(['title'], trim('title')),
+  'checklist.removeList': none(),
+  'checklist.moveList': none(),
+  // T7b : `setDetails` écrit toujours les deux valeurs (responsable et échéance, absolues) : aucun champ n'est versé seul (`none`, limite écrite) ; `markConverted` ne saisit rien.
+  'checklist.setDetails': none(),
+  'checklist.markConverted': none(),
   /* ------------------------------------------------------------ Colonnes du tableau Kanban (D1B, tables répliquées `board_*`) */
   // `boards/service.ts` : `label` écrit `trim` ; ces événements n'ont pas de `changes` (résumé seul) : `create`, `whole` ou
   // `none`, jamais `update`. `board.updateColumn` et `board.setDisplay` porteraient un libellé saisi (`whole`), mais l'essai

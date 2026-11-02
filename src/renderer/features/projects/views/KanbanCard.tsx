@@ -109,7 +109,7 @@ export function KanbanCard({ item: i, def, stateLabels, dragging, overdue, dateP
         {computedKeys.map((key) => (
           <ModuleCellView key={key} cell={computed?.[key]?.[i.id]} column={key} />
         ))}
-        <KanbanCardBadges itemRef={i.ref} counts={counts} hasDescription={hasDescription} />
+        <KanbanCardBadges itemRef={i.ref} counts={counts} hasDescription={hasDescription} hideLate={done?.isDone === true} />
       </div>
       {(labels.length > 0 || onLabels || archive) && (
         <div className="kanban-card-labels">
