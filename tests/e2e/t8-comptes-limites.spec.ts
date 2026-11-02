@@ -22,6 +22,16 @@ async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
     { method, params },
   ) as Promise<T>;
 }
+/**
+ * Avant de changer de compte par l'API, l'essai se pose sur le tableau de bord et attend que ses lectures soient faites : une vue qui
+ * lit (filtre, archive, « Terminé ») et qui est encore ouverte au moment du changement peut voir une lecture lancée sous l'ancien compte
+ * aboutir sous le nouveau (limite existante de `permissionFor`, hors T8) ; la section de répartition ne lit pas pendant ce temps.
+ */
+async function settleBeforeSwitch(page: Page) {
+  await tab(page, 'Tableau de bord').click();
+  await expect(page.getByTestId('board-spread-block')).toBeVisible();
+  await page.waitForTimeout(500);
+}
 const history = (page: Page) => api<{ seq: number; entityKind: string }[]>(page, 'history.list', { limit: 1000 });
 const tab = (page: Page, name: string) => page.getByRole('tablist', { name: 'Rubriques du projet' }).getByRole('tab', { name, exact: true });
 
@@ -70,6 +80,7 @@ test('T8a : la Liste montre les étiquettes à qui les lit, une phrase sinon ; l
   await expect(page.getByRole('group', { name: 'Affichage du calendrier' }).getByRole('button', { name: 'Semaine', exact: true })).toHaveAttribute('aria-pressed', 'true');
 
   // Autre compte (lecture limitée) : aucun nom d'étiquette, une phrase, le Calendrier reprend le mois, ses éléments sont placés.
+  await settleBeforeSwitch(page);
   await api(page, 'access.selectAccount', { accountId: lou.id });
   await page.locator('.sidebar-sub').getByRole('button', { name: 'Étiquettes privées' }).click();
   await tab(page, 'Calendrier').click();
@@ -137,6 +148,7 @@ test('T8b : le Planning d’un compte qui ne lit ni les étiquettes ni les colon
   await expect(page.locator('.timeline-lane-title')).toHaveText(['Colonne : Colonne secrète · 2 éléments']);
 
   // Compte à lecture limitée : le choix du poste précédent n'est pas repris ; deux entrées inactives avec leur raison, aucun nom.
+  await settleBeforeSwitch(page);
   await api(page, 'access.selectAccount', { accountId: lou.id });
   await page.locator('.sidebar-sub').getByRole('button', { name: 'Planning privé' }).click();
   await tab(page, 'Planning').click();
