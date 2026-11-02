@@ -83,7 +83,7 @@ describe('T11a : opérations forgées reçues (leçon L2)', () => {
     const after = snapshot(w.p);
     expect(after[1]).toEqual(before[1]);
     expect(after[2]).toEqual(before[2]);
-    expect(after[0].filter((r) => r.title !== 'Légitime après')).toEqual(before[0]);
+    expect(after[0]!.filter((r) => r.title !== 'Légitime après')).toEqual(before[0]);
     const traced = [...failedHere(w.a), ...failedHere(w.n), ...failedHere(w.p), ...refusedHere(w.a), ...refusedHere(w.n), ...refusedHere(w.p)];
     expect(traced.length).toBeGreaterThan(0);
     for (const t of traced) expect(t.method.startsWith('automation.')).toBe(true);
