@@ -129,11 +129,11 @@ test('projet à étapes : colonnes de départ, ajouter, renommer, déplacer, ret
   await expect.poll(() => headers(page)).toEqual(['Revue', 'À faire', 'Je m’en occupe', 'Terminée', 'Annulée']);
   await closePanel(page);
   await expect(boardMenuButton(page)).toBeFocused(); // la fenêtre rend le focus au bouton du menu du tableau, d'où elle s'ouvre
-  // Relance complète : même disposition ; les cartes sans rangement sont dans la première colonne (« Revue »).
+  // Relance complète : même disposition ; T6a (point 4) : « Revue » est devenue première, mais « À faire » (l'ancienne première) reste la colonne des cartes nouvelles : les cartes sans rangement n'ont pas bougé.
   ({ app, page } = await reopen(app, s, 'Projet colonnes libres'));
   await expect.poll(() => headers(page)).toEqual(['Revue', 'À faire', 'Je m’en occupe', 'Terminée', 'Annulée']);
-  await expect.poll(() => cardsIn(page, 'Revue')).toEqual(['A-1', 'A-3']);
-  await expect.poll(() => cardsIn(page, 'À faire')).toEqual([]);
+  await expect.poll(() => cardsIn(page, 'À faire')).toEqual(['A-1', 'A-3']);
+  await expect.poll(() => cardsIn(page, 'Revue')).toEqual([]);
   expect(await readout(page)).toEqual(t0);
 
   // 2. Glisser A-1 vers « Je m’en occupe » à une position précise : l'étape et la révision de la carte, son historique, le tableau de
