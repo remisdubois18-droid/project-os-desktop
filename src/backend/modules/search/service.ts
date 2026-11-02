@@ -5,7 +5,7 @@
  *
  * Ce que l'on cherche : projet (nom, code, description) ; carte (titre, référence, description et responsable, **par les rôles
  * de la méthode** — jamais en parcourant toutes les valeurs) ; réunion (titre, référence, type, notes générales et points de
- * l'ordre du jour) ; commentaire (texte non supprimé). Un élément est carte ou réunion, jamais les deux. Cède la main entre deux pages et deux projets (`setImmediate`) : `node:sqlite` est synchrone.
+ * l'ordre du jour) ; commentaire (texte non supprimé) ; case d'une liste à cocher (texte de la case, aidé du titre de sa liste). Un élément est carte ou réunion, jamais les deux. Cède la main entre deux pages et deux projets (`setImmediate`) : `node:sqlite` est synchrone.
  */
 import { PosError } from '../../../core/contracts/errors';
 import type { SearchKind, SearchRawResult, SearchRawRow, SearchRawField, SearchState } from '../../../core/contracts/api/search';
@@ -58,6 +58,18 @@ interface CommentRow {
   item_deleted_at: string | null;
 }
 
+interface CaseRow {
+  id: string;
+  item_id: string;
+  text: string;
+  updated_at: string;
+  list_title: string | null;
+  type_key: string;
+  ref: string;
+  title: string;
+  item_deleted_at: string | null;
+}
+
 const yieldTurn = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
 
 /** Texte d'un champ de rôle : une chaîne, ou une liste de chaînes jointes ; tout le reste n'est pas un texte à chercher. */
@@ -95,7 +107,7 @@ export class SearchService {
       // Un projet supprimé n'est cherché qu'avec la case « corbeille » ; ses éléments suivent.
       if (projectDeleted && !p.includeTrash) continue;
       if (wants('project')) this.projectRow(row, projectDeleted, words, add);
-      if (wants('card') || wants('meeting') || wants('comment')) {
+      if (wants('card') || wants('meeting') || wants('comment') || wants('case')) {
         let def: MethodDefinition | null = null;
         try {
           def = this.s.methods.definition(row.method_key, row.method_version);
@@ -106,6 +118,7 @@ export class SearchService {
           const archived = this.archivedIds(row.id, def);
           if (wants('card') || wants('meeting')) await this.itemRows(row, def, projectDeleted, words, p, wants, add, () => capped, archived);
           if (wants('comment') && !capped) await this.commentRows(row, def, projectDeleted, words, p, add, () => capped, archived);
+          if (wants('case') && !capped) await this.caseRows(row, def, projectDeleted, words, p, add, () => capped, archived);
         }
       }
       await yieldTurn();
@@ -259,6 +272,60 @@ export class SearchService {
           projectDeleted,
           updatedAt: c.edited_at ?? c.created_at,
           fields: [{ field: 'comment', hits: m.hits, snippet: m.snippet }],
+        })) return;
+      }
+      if (isCapped()) return;
+      await yieldTurn();
+    }
+  }
+
+  /**
+   * Cases des listes à cocher (T10c) : une ligne par case dont le texte contient au moins un mot de la requête ; le titre de la liste
+   * de la case aide à couvrir les autres mots mais ne fait jamais trouver une case seul (sinon une liste « Courses » de 50 cases
+   * rendrait 50 lignes). L'état coché n'est ni cherché ni rendu. L'état de la ligne suit celui de sa carte (supprimée, archivée).
+   * Une case dont la carte est un type inconnu ou une réunion est ignorée (une réunion n'a pas de liste à cocher).
+   */
+  private async caseRows(
+    project: ProjectRow,
+    def: MethodDefinition,
+    projectDeleted: boolean,
+    words: readonly string[],
+    p: SearchRunParams,
+    add: (r: SearchRawRow) => boolean,
+    isCapped: () => boolean,
+    archived: Set<string>,
+  ): Promise<void> {
+    let after = '';
+    for (;;) {
+      const page = this.s.db.all<CaseRow>(SQL.casesPage, project.id, after, PAGE_SIZE);
+      if (page.length === 0) return;
+      after = page[page.length - 1]!.id;
+      for (const c of page) {
+        const trashed = projectDeleted || c.item_deleted_at !== null;
+        if (trashed && !p.includeTrash) continue;
+        const type = findType(def, c.type_key);
+        if (!type || type.traits.includes('meeting')) continue;
+        const m = matchText(c.text, words);
+        if (m.hits.length === 0) continue;
+        const fields: SearchRawField[] = [{ field: 'case', hits: m.hits, snippet: m.snippet }];
+        const list = c.list_title ? matchText(c.list_title, words) : null;
+        // Le titre de la liste complète les mots ; l'extrait reste celui de la case.
+        if (list && list.hits.length > 0) fields.push({ field: 'case', hits: list.hits, snippet: m.snippet });
+        if (!covers(fields, words.length)) continue;
+        const state: SearchState = trashed ? 'trash' : archived.has(c.item_id) ? 'archived' : null;
+        if (!add({
+          kind: 'case',
+          id: c.id,
+          projectId: project.id,
+          itemId: c.item_id,
+          projectName: project.name,
+          title: c.title,
+          ref: c.ref,
+          typeLabel: type.label,
+          state,
+          projectDeleted,
+          updatedAt: c.updated_at,
+          fields,
         })) return;
       }
       if (isCapped()) return;

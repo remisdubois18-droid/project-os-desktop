@@ -179,14 +179,14 @@ compte ; sinon le dialogue le dit.
 
 Le bouton **Rechercher**, en haut de la barre latérale (sur la ligne « Espace »), ouvre une petite fenêtre ; la combinaison
 **Ctrl + K** (**Cmd + K** sur Mac) fait de même. Tapez : les résultats apparaissent en dessous, rangés par famille —
-**Projets**, **Cartes**, **Réunions**, **Commentaires**. Une carte est tout élément qui a une fiche (action, décision, risque…) ; son type est
+**Projets**, **Cartes**, **Réunions**, **Commentaires**, **Cases à cocher**. Une carte est tout élément qui a une fiche (action, décision, risque…) ; son type est
 écrit sur la ligne.
 
 - **Ce qui est cherché.** Un projet : son nom, son code, sa description. Une carte : son titre, sa référence, sa description
   et son responsable. Une réunion : son titre, sa référence, son type, ses notes générales et les points de son ordre du jour (titre et
   notes) — les comptes rendus ne sont pas cherchés. Un commentaire : son texte (jamais le nom de son auteur) ; la ligne
   dit « sur la carte « … » » et un clic ouvre la carte ; un commentaire supprimé ne se trouve plus, un commentaire modifié se
-  trouve par son nouveau texte. Les documents gardent leur propre recherche
+  trouve par son nouveau texte. Une case d’une liste à cocher : son texte, avec le titre de sa liste pour aider (le titre d’une liste ne fait pas trouver une case à lui seul) ; la ligne dit « sur la carte « … » », un clic ouvre la carte, et que la case soit cochée ou non ne change rien. Les documents gardent leur propre recherche
   (onglet **Documents** d’un projet) ; les enregistrements et leurs transcriptions, les pièces jointes, les noms de colonnes,
   les étiquettes et les modèles de carte ne sont pas cherchés. Les projets que ce poste ne détient qu’en copie partielle ne
   sont pas cherchés non plus.
@@ -208,7 +208,7 @@ Le bouton **Rechercher**, en haut de la barre latérale (sur la ligne « Espace 
   perdre. **Ctrl + K** n’est pas pris dans un commentaire ou un champ de texte long, ni quand une autre fenêtre est
   ouverte : le bouton **Rechercher** reste le chemin sûr.
 - **Dans une équipe**, les résultats ne montrent que ce que votre compte peut lire : ni titre, ni extrait, ni nom de projet,
-  ni nombre d’un élément que vous ne lisez pas. Les commentaires d’une carte se cherchent seulement si vous pouvez les lire, et les notes d’une réunion seulement si vous
+  ni nombre d’un élément que vous ne lisez pas. Les commentaires et les cases d’une carte se cherchent seulement si vous pouvez les lire, et les notes d’une réunion seulement si vous
   pouvez la lire (un invité d’une réunion la retrouve par son titre, pas par ses notes). Un projet que vous ne lisez qu’en
   partie apparaît par son nom seulement ; un
   mot qui ne se trouve que dans sa description ne le fait pas apparaître. « Archivée » ne se dit qu’à qui lit le tableau

@@ -2786,6 +2786,8 @@ export class AccessService {
       } else {
         if (!row.itemId || !itemRead(row.itemId)) continue;
         if (row.kind === 'comment' && !readItemMethod('comment.list', 'itemId', row.itemId)) continue;
+        // Case d'une liste à cocher (T10c) : avec le droit de lire la liste à cocher de sa carte, en plus de la carte.
+        if (row.kind === 'case' && !readItemMethod('checklist.list', 'itemId', row.itemId)) continue;
         if (state === 'trash') {
           // Corbeille : seulement pour qui peut restaurer (le projet supprimé, ou l'élément).
           const may = row.projectDeleted ? decide('projects.get', row.projectId) && decide('projects.restore', row.projectId) : readItemMethod('items.restore', 'id', row.itemId);
@@ -2796,7 +2798,7 @@ export class AccessService {
             if (!includeArchived) continue;
           } else state = null;
         }
-        const fieldsOf: SearchField[] = row.kind === 'comment' ? ['comment'] : row.kind === 'meeting' ? ['title', 'ref', 'type'] : ['title', 'ref', 'description', 'assignee'];
+        const fieldsOf: SearchField[] = row.kind === 'comment' ? ['comment'] : row.kind === 'case' ? ['case'] : row.kind === 'meeting' ? ['title', 'ref', 'type'] : ['title', 'ref', 'description', 'assignee'];
         // Notes et ordre du jour d'une réunion : avec le droit **ordinaire** « Lire une réunion » sur elle (celui de `meetings.get`,
         // dont le détail rend ces textes tels quels) ; jamais par la seule permission dérivée d'invité, qui ne reçoit que sa copie.
         if (row.kind === 'meeting' && (!team || this.decideFor('meetings.get', resolveTarget(ACCESS_RULES.get('meetings.get')!.target, { meetingId: row.itemId }, lookup), account).allowed)) fieldsOf.push('note');
