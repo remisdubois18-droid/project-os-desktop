@@ -9,6 +9,10 @@ import {
   columnDropIndex,
   dragCarriesColumn,
   firstColumnChange,
+  intakeAfterSteps,
+  planArrangement,
+  runArrangement,
+  CREATED,
   neighbourPlacement,
   placeAmongVisible,
   rankBeside,
@@ -172,5 +176,56 @@ describe('T6a : ordre obtenu', () => {
     const cols = [col('a', rankFromIndex(1)), col('b', rankFromIndex(2))];
     const r = rankBeside(cols, 'a', 'after', null);
     expect(r.ok).toBe(true);
+  });
+});
+
+describe('T6a : plan d’écritures d’un déplacement ou d’une insertion', () => {
+  const all = [col('a', 'b'), col('b', 'n'), col('c', 'y')];
+  const plan = (action: Parameters<typeof planArrangement>[0]['action'], over: Partial<Parameters<typeof planArrangement>[0]> = {}) => planArrangement({ all, visible: all, chosen: null, unplaced: ['x2', 'x1'], action, ...over });
+  it('la première ne change pas : une seule écriture', () => {
+    const p = plan({ kind: 'move', id: 'c', anchorId: 'a', side: 'after' });
+    expect(p.ok && p.steps.map((s) => s.kind)).toEqual(['rank']);
+  });
+  it('la première change : réglage par une autre colonne, retour sur l’ancienne première, puis le geste', () => {
+    const p = plan({ kind: 'move', id: 'c', anchorId: 'a', side: 'before' });
+    if (!p.ok) throw new Error(p.message);
+    expect(p.keep).toBe('a');
+    expect(p.steps[0]).toEqual({ kind: 'intake', columnId: 'b', previousId: 'a', cardIds: ['x2', 'x1'] });
+    expect(p.steps[1]).toEqual({ kind: 'intake', columnId: 'a', previousId: 'b', cardIds: [] });
+    expect(p.steps[2]).toMatchObject({ kind: 'rank', id: 'c' });
+    expect(p.after).toEqual(['c', 'a', 'b']);
+  });
+  it('une seule colonne visible : la colonne créée sert de relais puis passe à gauche', () => {
+    const one = [col('a', 'b')];
+    const p = planArrangement({ all: one, visible: one, chosen: null, unplaced: ['x1'], action: { kind: 'insert', label: 'Avant', anchorId: 'a', side: 'before' } });
+    if (!p.ok) throw new Error(p.message);
+    expect(p.steps.map((s) => s.kind)).toEqual(['create', 'intake', 'intake', 'rank']);
+    expect(p.steps[1]).toMatchObject({ columnId: CREATED, previousId: 'a' });
+    expect(p.steps[3]).toMatchObject({ id: CREATED });
+  });
+  it('refus dits : plus de 500 cartes sans colonne, ancre inconnue, 30 colonnes, nom invalide ; rien n’est à écrire', () => {
+    expect(plan({ kind: 'move', id: 'c', anchorId: 'a', side: 'before' }, { unplaced: Array.from({ length: 501 }, (_, i) => `u${i}`) }).ok).toBe(false);
+    expect(plan({ kind: 'move', id: 'c', anchorId: 'inconnue', side: 'before' }).ok).toBe(false);
+    expect(plan({ kind: 'insert', label: '', anchorId: 'a', side: 'after' }).ok).toBe(false);
+    const many = Array.from({ length: BOARD_MAX_COLUMNS }, (_, i) => col(`k${i}`, `m${String(i).padStart(2, '0')}`));
+    expect(planArrangement({ all: many, visible: many, chosen: 'k0', unplaced: [], action: { kind: 'insert', label: 'N', anchorId: 'k0', side: 'after' } }).ok).toBe(false);
+  });
+  it('un échec au milieu : l’exécution s’arrête, la phrase sait quelle colonne reçoit les cartes nouvelles', async () => {
+    const p = plan({ kind: 'move', id: 'c', anchorId: 'a', side: 'before' });
+    if (!p.ok) throw new Error('plan');
+    const seen: string[] = [];
+    const api = {
+      intake: async (c: string) => void seen.push(`intake:${c}`),
+      rank: async () => {
+        throw new Error('refusé');
+      },
+      create: async () => 'neuf',
+    };
+    const ran = await runArrangement(api, p.steps);
+    expect(ran).toMatchObject({ ok: false, done: 2 });
+    expect(seen).toEqual(['intake:b', 'intake:a']);
+    expect(intakeAfterSteps(p.steps, 0, null)).toBeNull();
+    expect(intakeAfterSteps(p.steps, 1, null)).toBe('b');
+    expect(intakeAfterSteps(p.steps, 2, null)).toBe('a');
   });
 });

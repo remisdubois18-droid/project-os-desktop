@@ -29,3 +29,8 @@ export const NO_EDGE_RIGHT = 'Cette colonne est déjà la dernière.';
 /** Un réglage a été fait, puis le geste a échoué : l'état visible est celui d'avant, la colonne des cartes nouvelles est devenue un choix. */
 export const arrangeFailedAfterIntake = (column: string, reason: string): string => `La colonne n’a pas été placée : ${reason} « ${cutColumnName(column)} » reste la colonne des cartes nouvelles ; les cartes n’ont pas bougé.`;
 export const arrangeFailed = (reason: string): string => `La colonne n’a pas été placée : ${reason}`;
+/** Le geste a échoué après le premier réglage : une autre colonne reçoit maintenant les cartes nouvelles, à rétablir par son menu. */
+export const arrangeFailedIntakeMoved = (received: string, wanted: string, reason: string): string =>
+  `La colonne n’a pas été placée : ${reason} Les cartes n’ont pas bougé, mais « ${cutColumnName(received)} » reçoit maintenant les cartes nouvelles : choisissez « ${cutColumnName(wanted)} » dans son menu pour la rétablir.`;
+/** La colonne insérée a été créée, mais elle n'a pas pu être placée : elle est restée à la fin du tableau. */
+export const insertedAtEnd = (column: string): string => `La colonne « ${cutColumnName(column)} » a été ajoutée, mais elle est à la fin du tableau.`;

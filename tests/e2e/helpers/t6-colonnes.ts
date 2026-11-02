@@ -75,7 +75,7 @@ type Box = { x: number; y: number; width: number; height: number };
  * Glisse la colonne `fromId` par son en-tête et la lâche sur le côté `side` de la colonne `toId` (moitié gauche ou droite). Les deux points
  * sont calculés avant d'appuyer ; la souris parcourt le trajet en plusieurs pas. La prise est le bord gauche de l'en-tête (jamais « Menu »).
  */
-export async function dragColumn(page: Page, fromId: string, toId: string, side: 'left' | 'right'): Promise<void> {
+export async function dragColumn(page: Page, fromId: string, toId: string, side: 'left' | 'right', onHold?: () => Promise<void>): Promise<void> {
   const grip = (await (col(page, fromId).locator('.kanban-col-header, [data-testid="kanban-fold-open"]').first().boundingBox())) as Box;
   const target = (await col(page, toId).boundingBox()) as Box;
   const from = { x: grip.x + 10, y: grip.y + grip.height / 2 };
@@ -85,5 +85,6 @@ export async function dragColumn(page: Page, fromId: string, toId: string, side:
   await page.mouse.move(from.x + 6, from.y + 4, { steps: 3 });
   await page.mouse.move((from.x + to.x) / 2, to.y, { steps: 8 });
   await page.mouse.move(to.x, to.y, { steps: 8 });
+  if (onHold) await onHold();
   await page.mouse.up();
 }

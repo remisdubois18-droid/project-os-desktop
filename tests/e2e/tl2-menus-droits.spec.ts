@@ -63,9 +63,13 @@ test('comptes limités : entrées de menu absentes sans le droit, gestes complet
   // Lise : lecture seule, aucun menu de colonne, aucun titre cliquable ; le menu du tableau ne porte que l'historique du projet.
   await openBoard('Lise');
   await boardMenuButton(page).click();
-  await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Modèles de carte…', 'Éléments archivés (0)…', 'Historique du projet']);
+  await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Tout replier sauf la première', 'Modèles de carte…', 'Éléments archivés (0)…', 'Historique du projet']);
   await page.keyboard.press('Escape');
-  await expect(page.getByTestId('kanban-col-menu')).toHaveCount(0);
+  // T6a : en lecture seule, le menu de chaque colonne ne propose que « Replier la colonne » (un état d'écran, il n'écrit rien).
+  await expect(page.getByTestId('kanban-col-menu')).toHaveCount(5);
+  await page.getByTestId('kanban-col-menu').first().click();
+  await expect(page.getByRole('menuitem')).toHaveText(['Replier la colonne']);
+  await page.keyboard.press('Escape');
   await expect(page.getByTestId('kanban-col-title')).toHaveCount(0);
   expect(await headers(page)).toEqual(['À faire', 'En cours', 'Bloquée', 'Terminée', 'Annulée']);
 

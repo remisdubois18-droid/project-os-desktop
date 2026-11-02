@@ -65,12 +65,12 @@ import { KanbanTemplateLayer, type TemplateLayerOpen } from './KanbanTemplatesDi
 import { fromTemplateLimit } from './kanban-template-messages';
 import { useTemplatesState } from './use-templates-state';
 import './kanban-select.css';
-import { CREATED, dragCarriesColumn, effectiveFolded, foldRules, neighbourPlacement, planArrangement, runArrangement, type ArrangeAction } from '../../../../core/domain/board-arrange';
+import { CREATED, dragCarriesColumn, effectiveFolded, foldRules, intakeAfterSteps, neighbourPlacement, planArrangement, runArrangement, type ArrangeAction } from '../../../../core/domain/board-arrange';
 import { columnArrowKey, useColumnDrag } from './use-column-drag';
 import { useFoldState } from './use-fold-state';
 import { InsertColumnDialog, KanbanFoldedColumn } from './KanbanFoldedColumn';
 import { ALL_FOLDED, ALL_UNFOLDED, FOLD_HELP, FOLD_SKIPPED, columnFolded, columnUnfolded } from './kanban-fold-messages';
-import { HEADER_HINT, NO_EDGE_LEFT, NO_EDGE_RIGHT, arrangeFailed, arrangeFailedAfterIntake, columnInserted, columnPlace, headerName, keptAsIntake } from './kanban-arrange-messages';
+import { HEADER_HINT, NO_EDGE_LEFT, NO_EDGE_RIGHT, arrangeFailed, arrangeFailedAfterIntake, arrangeFailedIntakeMoved, columnInserted, insertedAtEnd, columnPlace, headerName, keptAsIntake } from './kanban-arrange-messages';
 
 /** Pistes de la grille posées en ligne seulement quand une colonne est repliée : la règle de `styles.css` pour les autres, une bande étroite pour les repliées. */
 const OPEN_TRACK = 'minmax(min(200px, 100%), 1fr)';
@@ -579,7 +579,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
    * Insère ou déplace une colonne (T6a) : le rang est calculé sur tous les rangs (`board-arrange.ts`), les écritures sont jouées dans l'ordre
    * (réglage de la colonne des cartes nouvelles, puis le geste). Rend la phrase d'un refus, ou `null` quand c'est écrit.
    */
-  const arrangeColumns = async (action: ArrangeAction): Promise<string | null> => {
+  const arrangeColumns = async (action: ArrangeAction, opts: { focus?: boolean } = {}): Promise<string | null> => {
     if (arrangeBusy) return null;
     const all = board.board?.columns ?? [];
     const labelOf = (id: string) => all.find((c) => c.id === id)?.label ?? '';
@@ -608,7 +608,11 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     setArrangeBusy(false);
     if (!result.ok) {
       const reason = result.error instanceof Error && result.error.message === COLUMN_RANK_OVERFLOW_MESSAGE ? result.error.message : toApiError(result.error).message;
-      const message = plan.keep && result.done > 0 ? arrangeFailedAfterIntake(labelOf(plan.keep), reason) : arrangeFailed(reason);
+      // La phrase dit l'état réel : quelle colonne reçoit maintenant les cartes nouvelles, et si la colonne créée est restée à la fin.
+      const received = plan.keep ? intakeAfterSteps(plan.steps, result.done, createdId) : null;
+      const labelNow = (id: string) => labelOf(id) || (action.kind === 'insert' && id === createdId ? action.label.trim() : '');
+      let message = !plan.keep || received === null ? arrangeFailed(reason) : received === plan.keep ? arrangeFailedAfterIntake(labelOf(plan.keep), reason) : arrangeFailedIntakeMoved(labelNow(received), labelOf(plan.keep), reason);
+      if (action.kind === 'insert' && createdId) message = `${message} ${insertedAtEnd(action.label.trim())}`;
       setLive(message);
       toast.error(message);
       return message;
@@ -619,7 +623,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     const name = action.kind === 'move' ? labelOf(action.id) : action.label.trim();
     const first = action.kind === 'insert' ? columnInserted(name, action.side, labelOf(action.anchorId)) : columnPlace(name, place, where.length);
     setLive([first, plan.keep ? keptAsIntake(labelOf(plan.keep)) : null].filter(Boolean).join(' '));
-    if (movedId) focusUi(headerSelector(movedId));
+    if (movedId && opts.focus !== false) focusUi(headerSelector(movedId));
     return null;
   };
   /** Déplace la colonne d'une place (menu ou clavier) ; au bord, une phrase le dit. */
@@ -1029,6 +1033,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
             projectId={ctx.project.id}
             viewKey={view.key}
             columns={visibleBoard?.columns ?? []}
+            allColumns={board.board?.columns ?? []}
             provisional={columns[0]?.provisional === true}
             stepNames={stepColumnNames(workflow)}
             onStarted={() => (startFocus.current = true)}
@@ -1040,6 +1045,12 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
             viewKey={view.key}
             columns={visibleBoard?.columns ?? []}
             placements={visibleBoard?.placements ?? []}
+            allColumns={board.board?.columns ?? []}
+            onMove={async (id, delta) => {
+              const target = neighbourPlacement(visibleIds, id, delta);
+              if (!target) return false;
+              return (await arrangeColumns({ kind: 'move', id, anchorId: target.anchorId, side: target.side }, { focus: false })) === null;
+            }}
             items={items}
             intakeId={intakeKey}
             {...(archive.canColumns ? { onArchive: archive.archiveColumn } : {})}
