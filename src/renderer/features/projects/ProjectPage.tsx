@@ -42,6 +42,7 @@ import { callIfAllowed, callOrIfAllowed } from '../../components/permissions';
 import { PartialReadNotice } from './partial-read-notice';
 import { TrashedProjectNotice } from './TrashedProjectNotice';
 import { createDeletedItemsLoader } from './deleted-items';
+import { useRecordRecent } from './use-record-recent';
 
 /** Onglets propres à l'écran du projet (hors modules et vues), accessibles par `ProjectContext.showTab` —
  *  chaque clé produite par `projectNavAdapter` sans préfixe `tab:`/`view:` y figure. */
@@ -99,6 +100,7 @@ export function ProjectPage({
   };
   const detail = useQuery(() => baseRead('projects.get', { id: projectId }), [projectId], concerns);
   const items = useQuery(() => baseRead('items.list', { projectId }), [projectId], concerns);
+  useRecordRecent(projectId, !!detail.data?.project && !detail.data.project.deletedAt); // T9a : un projet ouvert remonte dans les récents
   // Copie partielle : ni phases ni propositions ne sont rendues — aucun appel (les données ne sont pas rendues en copie).
   const phases = useQuery(
     () =>
