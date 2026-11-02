@@ -1,6 +1,10 @@
 /**
- * CONTRAT DE MODULE « checklists » — responsable : chantier P3b (liste à cocher libre sur une action, UC-31, RC-15).
+ * CONTRAT DE MODULE « checklists » — responsable : chantier T7-LISTES-A-COCHER (titulaire du module depuis P3b ; UC-16 partiel).
  * Les méthodes de ce module sont préfixées par `checklist.`. Seul le responsable du module modifie ce fichier.
+ *
+ * T7a : une carte porte plusieurs listes (`checklist_lists`, jusqu'à 20, titre de 100 signes au plus) ; chaque case désigne sa
+ * liste (`listId`). `Checklist.entries` garde toutes les cases dans l'ordre des listes. `checklist.counts` rend, par carte,
+ * la progression (jamais de texte de case) pour les cartes que l'appelant peut lire.
  *
  * Principes :
  * - la liste est portée par une table propre répliquée (`checklist_items`, portée projet) : `Item.fields` et le contrat
@@ -12,7 +16,10 @@
  */
 import { z } from 'zod';
 import type { Timestamp } from '../entities';
+import { CHECKLIST_LIST_TITLE_MAX, CHECKLIST_MAX_LISTS, normalizeListTitle } from '../../domain/checklist-lists';
 import { idSchema, type ModuleApi } from './common';
+
+export { CHECKLIST_LIST_TITLE_MAX, CHECKLIST_MAX_LISTS };
 
 /** Nombre maximal de cases d'une action : très au-delà de l'usage réel, borne contre une entrée fabriquée. */
 export const CHECKLIST_MAX_ENTRIES = 200;
@@ -22,6 +29,8 @@ export const CHECKLIST_TEXT_MAX = 500;
 export interface ChecklistEntry {
   id: string;
   itemId: string;
+  /** Liste qui porte la case. */
+  listId: string;
   position: number;
   text: string;
   done: boolean;
@@ -32,18 +41,56 @@ export interface ChecklistEntry {
   updatedBy: string;
 }
 
-export interface Checklist {
+export interface ChecklistList {
+  id: string;
   itemId: string;
+  /** Rang d'affichage (1..n). */
+  position: number;
+  title: string;
   entries: ChecklistEntry[];
   done: number;
   total: number;
 }
 
+export interface Checklist {
+  itemId: string;
+  lists: ChecklistList[];
+  /** Toutes les cases de la carte, dans l'ordre des listes. */
+  entries: ChecklistEntry[];
+  done: number;
+  total: number;
+}
+
+/** Progression d'une carte ; `nextDue` : plus proche échéance d'une case non cochée (T7b), `null` en T7a. */
+export interface ChecklistCardCount {
+  done: number;
+  total: number;
+  nextDue: string | null;
+}
+
+export interface ChecklistCounts {
+  projectId: string;
+  counts: Record<string, ChecklistCardCount>;
+}
+
 const text = z.string().trim().min(1, 'Le texte de la case est obligatoire.').max(CHECKLIST_TEXT_MAX);
+
+const listTitle = z
+  .string()
+  .max(CHECKLIST_LIST_TITLE_MAX + 50)
+  .superRefine((raw, ctx) => {
+    const r = normalizeListTitle(raw);
+    if (!r.ok) ctx.addIssue({ code: 'custom', message: r.message });
+  });
 
 export const checklistParams = {
   'checklist.list': z.strictObject({ itemId: idSchema }),
-  'checklist.add': z.strictObject({ itemId: idSchema, text }),
+  'checklist.add': z.strictObject({ itemId: idSchema, text, listId: idSchema.optional() }),
+  'checklist.addList': z.strictObject({ itemId: idSchema, title: listTitle }),
+  'checklist.renameList': z.strictObject({ id: idSchema, title: listTitle }),
+  'checklist.removeList': z.strictObject({ id: idSchema }),
+  'checklist.moveList': z.strictObject({ id: idSchema, direction: z.enum(['up', 'down']) }),
+  'checklist.counts': z.strictObject({ projectId: idSchema }),
   'checklist.toggle': z.strictObject({ id: idSchema, done: z.boolean() }),
   'checklist.rename': z.strictObject({ id: idSchema, text }),
   'checklist.remove': z.strictObject({ id: idSchema }),
@@ -57,6 +104,11 @@ export interface ChecklistResults {
   'checklist.rename': Checklist;
   'checklist.remove': Checklist;
   'checklist.move': Checklist;
+  'checklist.addList': Checklist;
+  'checklist.renameList': Checklist;
+  'checklist.removeList': Checklist;
+  'checklist.moveList': Checklist;
+  'checklist.counts': ChecklistCounts;
 }
 
 export type ChecklistApi = ModuleApi<typeof checklistParams, ChecklistResults>;
