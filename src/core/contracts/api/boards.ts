@@ -33,13 +33,20 @@
  *   d'un autre projet, de forme hostile ou interdite refuse la liste entière, à l'origine comme au rejeu. Aucune étape ne change (D-66).
  *   Elle rend `{ changedIds }` (les identifiants **envoyés** qui ont réellement changé), jamais un état du projet : un compte à lecture
  *   partielle peut écrire sans lire.
+ * - T5b (modèles de carte) : trois tables répliquées de portée projet, `board_card_templates`, `board_card_template_labels` (étiquettes gardées
+ *   par leur **nom**) et `board_card_template_entries` (cases) ; elles voyagent dans le fichier du projet. `board.saveTemplate` (identifiants
+ *   du modèle et de ses cases créés par `newEntityId()`, imposés au rejeu), `board.archiveTemplate` / `board.restoreTemplate` (idempotentes ;
+ *   un modèle ne se supprime pas et ne se modifie pas), `board.getTemplates` (lecture entière du projet exigée ; lecture défensive).
+ *   Aucune de ces méthodes ne change une carte, une étape ou un nombre du projet (D-66). L'enregistrement rend `{ id }`, l'archivage et la
+ *   restauration `{ changed }` : jamais un état du projet (un compte à écriture limitée n'apprend rien des autres modèles).
  */
 import { z } from 'zod';
 import { BOARD_CREATE_MAX, BOARD_LABEL_CONTROL, BOARD_LABEL_CONTROL_MESSAGE, BOARD_LABEL_MAX, BOARD_REMOVE_MAX_CARDS } from '../../domain/board';
 import { BOARD_LIMIT_MAX, BOARD_LIMIT_MIN, LIMIT_PROBLEM } from '../../domain/board-limits';
 import type { BoardDoneRecord } from '../../domain/board-done';
 import { ARCHIVE_MAX_CARDS } from '../../domain/board-archive';
-import { idSchema, replayIdSchema, type ModuleApi } from './common';
+import { TEMPLATE_ENTRIES_MAX, TEMPLATE_ENTRY_MAX, TEMPLATE_LABEL_NAME_MAX, TEMPLATE_LABELS_MAX, TEMPLATE_TITLE_MAX } from '../../domain/board-templates';
+import { fieldValuesSchema, idSchema, replayIdSchema, type ModuleApi } from './common';
 
 export type { BoardDoneRecord };
 
@@ -228,7 +235,42 @@ export const boardParams = {
     viewKey,
     cards: z.array(z.strictObject({ itemId: cardId, columnId: cardId, rank })).min(1, 'Aucune carte à déplacer.').max(MOVE_CARDS_MAX, `On ne déplace pas plus de ${MOVE_CARDS_MAX} cartes à la fois : procédez en deux fois.`),
   }),
+  /** T5b : lire les modèles de carte du projet (lecture entière du projet exigée). */
+  'board.getTemplates': z.strictObject({ projectId: idSchema }),
+  /** T5b : enregistrer un modèle de carte (recette d'une carte : titre, champs saisis, noms d'étiquettes, textes de cases). Texte déjà propre exigé. */
+  'board.saveTemplate': z.strictObject({
+    projectId: idSchema,
+    typeKey: z.string().min(1).max(100),
+    title: z.string().min(1).max(TEMPLATE_TITLE_MAX),
+    fields: fieldValuesSchema,
+    labelNames: z.array(z.string().min(1).max(TEMPLATE_LABEL_NAME_MAX)).max(TEMPLATE_LABELS_MAX),
+    entries: z.array(z.string().min(1).max(TEMPLATE_ENTRY_MAX)).max(TEMPLATE_ENTRIES_MAX),
+  }),
+  /** T5b : archiver ou restaurer un modèle de carte (idempotent ; jamais supprimé). `typeKey` : le type du modèle (celui que l'écran a lu) — le droit se décide sur ce type ; il doit être celui du modèle, sinon l'opération est refusée. */
+  'board.archiveTemplate': z.strictObject({ projectId: idSchema, id: replayIdSchema, typeKey: z.string().min(1).max(100) }),
+  'board.restoreTemplate': z.strictObject({ projectId: idSchema, id: replayIdSchema, typeKey: z.string().min(1).max(100) }),
 };
+
+/** Un modèle de carte tel que l'écran le lit (T5b) : texte nettoyé et borné ; `usable: false` : illisible (champs forgés ou hors bornes), seul le titre est montré. */
+export interface BoardTemplateRecord {
+  id: string;
+  typeKey: string;
+  title: string;
+  usable: boolean;
+  fields: Record<string, string | number | boolean | string[] | null>;
+  labelNames: string[];
+  entries: string[];
+  createdAt: string;
+  createdBy: string;
+  archivedAt: string | null;
+  archivedBy: string | null;
+}
+
+/** Modèles de carte d'un projet (actifs et archivés), dans l'ordre de leur création. */
+export interface BoardTemplatesState {
+  projectId: string;
+  templates: BoardTemplateRecord[];
+}
 
 /** Résultat d'une action groupée (T5a) : les identifiants envoyés par l'appelant qui ont réellement changé, ni nom ni état de projet. */
 export interface ChangedIds {
@@ -256,6 +298,10 @@ export interface BoardResults {
   'board.moveAllCards': BoardArchiveState;
   'board.setIntakeColumn': BoardArchiveState;
   'board.moveCards': ChangedIds;
+  'board.getTemplates': BoardTemplatesState;
+  'board.saveTemplate': { id: string };
+  'board.archiveTemplate': { changed: boolean };
+  'board.restoreTemplate': { changed: boolean };
 }
 
 export type BoardApi = ModuleApi<typeof boardParams, BoardResults>;

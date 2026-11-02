@@ -208,6 +208,47 @@ export const boardsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'boards.0008_card_templates',
+    description: 'Modèles de carte du projet (T5b) : trois tables neuves et vides, un repère du tableau sans effet sur le projet',
+    up(db) {
+      db.exec(`
+        -- Un modèle de carte appartient au projet (portée projet) et suit son fichier. Trois niveaux plutôt qu'un champ JSON : les cases
+        -- et les étiquettes d'un modèle sont des lignes que la vérification du fichier du projet voit. Les étiquettes sont gardées par leur
+        -- NOM (un identifiant d'étiquette pendrait après un retrait d'étiquette). Toute référence à une ligne s'appelle card_template_id
+        -- (jamais template_id : nom réservé de la vérification du fichier du projet, qui ne le contrôlerait pas). Ni clé étrangère vers
+        -- un modèle (un rejeu applique ce qu'il reçoit). Repère du tableau (D-66) : rien du projet ne lit ces tables.
+        CREATE TABLE board_card_templates (
+          id TEXT PRIMARY KEY,
+          project_id TEXT NOT NULL REFERENCES projects (id),
+          type_key TEXT NOT NULL,
+          title TEXT NOT NULL,
+          fields TEXT NOT NULL,
+          created_at TEXT NOT NULL,
+          created_by TEXT NOT NULL,
+          archived_at TEXT,
+          archived_by TEXT
+        );
+        CREATE INDEX board_card_templates_project ON board_card_templates (project_id);
+        CREATE TABLE board_card_template_labels (
+          card_template_id TEXT NOT NULL,
+          project_id TEXT NOT NULL REFERENCES projects (id),
+          label_name TEXT NOT NULL,
+          PRIMARY KEY (card_template_id, label_name)
+        );
+        CREATE INDEX board_card_template_labels_project ON board_card_template_labels (project_id);
+        CREATE TABLE board_card_template_entries (
+          id TEXT PRIMARY KEY,
+          card_template_id TEXT NOT NULL,
+          project_id TEXT NOT NULL REFERENCES projects (id),
+          position INTEGER NOT NULL,
+          text TEXT NOT NULL
+        );
+        CREATE INDEX board_card_template_entries_template ON board_card_template_entries (card_template_id);
+        CREATE INDEX board_card_template_entries_project ON board_card_template_entries (project_id);
+      `);
+    },
+  },
 ];
 
 /* ------------------------------------------------------------------------------------------------- boards.0004 */

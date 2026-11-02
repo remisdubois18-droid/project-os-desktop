@@ -7,6 +7,7 @@ import { plural } from '../../../components/text';
 import { ARCHIVE_ALL_ENTRY, ARCHIVE_COLUMN_ENTRY, ARCHIVE_ENTRY, INTAKE_ENTRY, MOVE_ALL_ENTRY } from './kanban-archive-messages';
 import { LIMIT_BUTTON } from './kanban-limit-messages';
 import { SELECT_BOARD_ENTRY, SELECT_COLUMN_ENTRY } from './kanban-select-messages';
+import { FROM_TEMPLATE_ENTRY, TEMPLATES_ENTRY } from './kanban-template-messages';
 import type { BoardMenuKey, ColumnMenuKey } from '../../../../core/domain/board-menu';
 
 // ---- Menu du tableau
@@ -17,6 +18,7 @@ export const BOARD_ENTRY: Record<BoardMenuKey, string> = {
   columns: 'Colonnes…',
   labels: 'Étiquettes…',
   select: SELECT_BOARD_ENTRY,
+  templates: TEMPLATES_ENTRY,
   archive: ARCHIVE_ENTRY,
   history: 'Historique du projet',
   close: 'Clôturer le projet…',
@@ -33,6 +35,7 @@ export const columnMenuName = (column: string): string => `Menu de la colonne «
 export const COLUMN_ENTRY: Record<ColumnMenuKey, string> = {
   rename: 'Renommer la colonne',
   addTop: 'Ajouter une carte en haut',
+  fromTemplate: FROM_TEMPLATE_ENTRY,
   limit: LIMIT_BUTTON,
   selectAll: SELECT_COLUMN_ENTRY,
   moveAll: MOVE_ALL_ENTRY,

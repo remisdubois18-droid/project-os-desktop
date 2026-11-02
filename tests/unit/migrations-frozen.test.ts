@@ -281,6 +281,8 @@ const INTEGRATED: Record<string, string> = {
   'boards.0005_archived_cards': 'fe9f2134491d753b3612712f4024b3c91e32327ec388720249536c86c952c7c4',
   'boards.0006_archived_columns': '4c233192af7c9a35eb0d2f633e968848ddd0d9e5410ea7a99754d6cf0f91f212',
   'boards.0007_intake_column': 'c5ee0f99b78e71e4c343d91157e152f46881ed7fcb5567acefd7552ba048f494',
+  // T5b (2026-11-02) : modèles de carte du projet, trois tables répliquées créées vides (DDL seul) ; figée dès l'intégration (règle 11).
+  'boards.0008_card_templates': '095f96e469f6487d5a8472ae185dcd8363c6595eccbcfe24ba44baa07110c2d5',
   // D2B (2026-10-28) : commentaires libres d'une carte, une table répliquée créée vide (DDL seul) ; figée dès l'intégration (règle 11).
   'comments.0001_init': 'f16d89328a5aeed1862ac8b4ee3d2b5d10423b7de014da6e27a3deb87bd49af0',
   // D2B (2026-10-28) : pièces jointes d'une carte, une table répliquée créée vide (DDL seul) ; figée dès l'intégration (règle 11).

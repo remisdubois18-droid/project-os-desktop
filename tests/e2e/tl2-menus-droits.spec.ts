@@ -63,7 +63,7 @@ test('comptes limités : entrées de menu absentes sans le droit, gestes complet
   // Lise : lecture seule, aucun menu de colonne, aucun titre cliquable ; le menu du tableau ne porte que l'historique du projet.
   await openBoard('Lise');
   await boardMenuButton(page).click();
-  await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Éléments archivés (0)…', 'Historique du projet']);
+  await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Modèles de carte…', 'Éléments archivés (0)…', 'Historique du projet']);
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('kanban-col-menu')).toHaveCount(0);
   await expect(page.getByTestId('kanban-col-title')).toHaveCount(0);
@@ -92,13 +92,13 @@ test('comptes limités : entrées de menu absentes sans le droit, gestes complet
 
   // Dana : ni étiquettes ni clôture (aucun droit), l'historique reste.
   await boardMenuButton(page).click();
-  await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Choisir des cartes', 'Éléments archivés (0)…', 'Historique du projet']);
+  await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Choisir des cartes', 'Modèles de carte…', 'Éléments archivés (0)…', 'Historique du projet']);
   await page.keyboard.press('Escape');
 
   // Bob : le menu complet, la fenêtre d'étiquettes sans carte, l'historique, la fenêtre de clôture ouverte puis annulée.
   await openBoard('Bob');
   await boardMenuButton(page).click();
-  await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Colonnes…', 'Étiquettes…', 'Choisir des cartes', 'Éléments archivés (0)…', 'Historique du projet', 'Clôturer le projet…']);
+  await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Colonnes…', 'Étiquettes…', 'Choisir des cartes', 'Modèles de carte…', 'Éléments archivés (0)…', 'Historique du projet', 'Clôturer le projet…']);
   await page.getByRole('menuitem', { name: 'Étiquettes…' }).click();
   await expect(page.getByRole('dialog', { name: 'Étiquettes du projet' })).toBeVisible();
   await page.getByRole('dialog').getByRole('button', { name: 'Fermer' }).first().click();

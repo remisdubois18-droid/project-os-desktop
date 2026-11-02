@@ -192,6 +192,7 @@ barre du tableau et celle de la vue.
   (même formulaire que l’ajout en bas : titre, type, fiche complète si un champ est obligatoire, confirmation si la colonne est
   à sa limite ; la carte est d’abord créée, puis mise en tête de la colonne — si la seconde étape échoue, elle reste en bas et
   l’écran le dit), **Limite de cartes…**, **Choisir toutes les cartes de cette colonne** (seulement quand le mode « Choisir des cartes » est ouvert),
+  **Ajouter une carte depuis un modèle…** (voir « Coller des lignes, modèles de carte » ; seulement s'il existe un modèle de carte utilisable dans ce tableau),
   **Déplacer toutes les cartes…**, **Archiver toutes les cartes de cette colonne**, **Faire de
   cette colonne celle des cartes nouvelles** et **Archiver la colonne** (voir « Archiver une colonne, tout archiver, tout déplacer, la
   colonne des cartes nouvelles »). Une entrée n’est offerte que si elle a un sens : pas de « tout déplacer » ni de « tout archiver » dans
@@ -200,7 +201,8 @@ barre du tableau et celle de la vue.
 - **Menu du tableau** (ligne « Vos colonnes : à votre idée. ») : **Colonnes…**, **Étiquettes…** (créer, renommer, recolorer et
   retirer les étiquettes du projet sans passer par une carte ; pour en poser une, ouvrez les étiquettes depuis une carte),
   **Choisir des cartes** (voir « Copier une carte, choisir plusieurs cartes » ; absent d’un projet clôturé ou archivé, d’une copie reçue et d’un
-  compte qui ne peut rien faire sur plusieurs cartes), **Éléments archivés (N)…** (le panneau des cartes archivées, voir « Archiver une carte » ; absent d’un projet clôturé ou archivé, d’une
+  compte qui ne peut rien faire sur plusieurs cartes), **Modèles de carte…** (voir « Coller des lignes, modèles de carte » ; absente d’un projet clôturé ou archivé,
+  d’une copie reçue et d’un compte qui ne lit pas tout le projet), **Éléments archivés (N)…** (le panneau des cartes archivées, voir « Archiver une carte » ; absent d’un projet clôturé ou archivé, d’une
   copie reçue et d’un compte qui ne lit pas l’archive), **Historique du projet** (ouvre l’onglet Historique), **Clôturer le projet…** ou **Rouvrir le projet…**.
 
 **Clôturer et rouvrir depuis le tableau.** Ces deux entrées ouvrent **les mêmes fenêtres que la fiche du projet**, avec les
@@ -550,12 +552,61 @@ du menu de la colonne (dans le mode seulement) coche les cartes **affichées** d
   choisit que les cartes qu’il lit ; un compte qui ne lit pas les étiquettes n’a pas « Étiqueter… » ; une copie reçue, un projet clôturé, archivé ou supprimé n’ont pas le mode.
   Les lignes du Journal (« A-12 déplacée dans « Fini » », « A-12 posée… ») sont rattachées à la carte et ne citent jamais un titre : un compte qui ne lit pas la carte ne les voit pas.
 - **En équipe.** Déplacer et étiqueter plusieurs cartes sont des opérations rejouées sur les autres postes ; **tous les postes doivent être à jour avant de les employer** (un poste pas à jour refuse
-  l’opération et ne la rejoue pas ensuite). Une opération reçue qui désigne une carte ou une colonne d’un autre projet est refusée en entier. Aucune migration de l’espace n’est nécessaire pour cette tranche.
+  l’opération et ne la rejoue pas ensuite). Une opération reçue qui désigne une carte ou une colonne d’un autre projet est refusée en entier. Ces actions ne demandent aucune migration de l’espace (les modèles de carte, eux, en demandent une : voir la section suivante).
 
 **Limites.** La copie ne reprend pas les commentaires ni les pièces jointes et ne garde aucun lien avec l’original ; elle n’offre ni destination, ni titre modifiable, ni choix de ce qui est repris
 (écarts avec les outils de tableau habituels, à trancher par le propriétaire). Une seule étiquette à la fois. Pas de choix par plage ni de « Supprimer », « Terminé » ou changement d’étape groupés.
 Un compte à écriture limitée à une carte précise ne peut pas déplacer ni étiqueter plusieurs cartes (le droit est celui du projet, puis contrôlé carte par carte). **Pas essayé** : Windows, une vraie
-personne devant l’écran, un lecteur d’écran, deux PC réels, de grands tableaux ; les modèles de carte et le collage de plusieurs lignes ne sont pas livrés.
+personne devant l’écran, un lecteur d’écran, deux PC réels, de grands tableaux.
+
+### Coller des lignes, modèles de carte
+
+**Coller plusieurs lignes en plusieurs cartes.** Dans **+ Ajouter une carte** (au bas d’une colonne), collez un texte de plusieurs lignes : un **aperçu** s’ouvre,
+« Créer 12 cartes dans « À faire » ? », avec les dix premiers titres puis « et 2 autres », et deux boutons, **Créer** et **Annuler** (Échap annule et le focus
+revient au champ). La phrase de l’écran : « Collez plusieurs lignes : chaque ligne devient une carte. Les lignes vides sont ignorées et la puce du début de ligne
+n’est pas gardée. Jusqu’à 50 cartes à la fois. »
+
+- **Les bornes, exactes.** 50 cartes au plus, 500 signes au plus par ligne, 20 000 signes au plus pour le texte collé. Au-delà, **rien n’est créé et rien n’est coupé** :
+  une phrase dit le nombre de lignes ou le numéro de la ligne trop longue, et vous raccourcissez le texte vous-même.
+- **Ce que devient une ligne.** Les lignes vides sont ignorées ; **une seule** puce de début de ligne (`-`, `*`, `•` ou `–` suivie d’un espace) est retirée (« - - a » donne « - a ») ;
+  la tabulation devient une espace ; les caractères de contrôle, de sens d’écriture inversé et de largeur nulle sont supprimés (un titre ne s’affiche pas à l’envers) ; les blancs
+  des deux bouts sont retirés. **Rien n’est interprété** : « =2+2 » ou « <img… > » est un texte, affiché tel quel. Un collage d’une **seule** ligne garde le comportement
+  habituel du champ.
+- **La création.** Les cartes sont créées **une à une, dans l’ordre**, à l’étape de départ de leur type, en bas de la colonne (comme l’ajout rapide). Un bouton **Arrêter** s’affiche :
+  la carte en cours se termine, les suivantes ne sont pas créées, **les cartes déjà créées restent**. Si une ligne est refusée (par exemple parce que le projet vient d’être clôturé), les
+  suivantes ne sont pas faites et la phrase dit laquelle. À la fin ou à l’arrêt, le focus va au message de résultat (« 12 cartes créées sur 40. »), puis, avec **Fermer**, revient au champ.
+- **La limite de la colonne** est dite dans l’aperçu (jamais un refus) ; les cartes créées que le **filtre** actif masque sont dites dans le résultat.
+- **Pas d’Annuler après coup.** Pour retirer des cartes collées, choisissez-les (« Choisir des cartes ») puis **Archiver**.
+- **Ce qui n’est pas proposé.** Le formulaire d’ajout **en haut** de la colonne ne prend pas en charge le collage de plusieurs lignes : une phrase renvoie au formulaire du bas. Un type de carte qui
+  a des champs obligatoires n’a pas de collage : la phrase renvoie à « Fiche complète… ».
+- **Les nombres du projet.** Chaque carte collée compte comme toute carte neuve (+1 carte) ; elle n’a aucune date, donc aucun retard. Aucune étape ne change.
+
+**Modèles de carte.** Un modèle de carte garde le titre, les champs saisis, les étiquettes (par leur **nom**) et la liste à cocher d’une carte. « Un modèle de carte garde le titre, les champs saisis, les
+étiquettes (par leur nom) et la liste à cocher d’une carte. Il appartient à ce projet et suit le fichier du projet. Une étiquette renommée ou retirée n’est pas posée. »
+
+- **Enregistrer.** Dans la fiche d’une carte, section **Réutiliser cette carte**, **Garder comme modèle de carte** : une petite fenêtre demande **le nom du modèle** (le titre de la future carte, prérempli avec le titre de la carte).
+  Le modèle reprend l’état **enregistré** de la carte (le bouton est inactif tant que la fiche a des modifications non enregistrées). Les champs calculés ne sont pas repris ; les commentaires, pièces jointes et la marque « Terminé » non plus.
+  Si votre compte ne peut pas lire les étiquettes ou la liste à cocher, le modèle est enregistré sans elles et la phrase le dit.
+- **Créer une carte depuis un modèle.** Menu de la colonne, **Ajouter une carte depuis un modèle…** (offerte seulement s’il existe un modèle utilisable dont le type est dans ce tableau, et à qui peut créer et ranger une carte) :
+  un choix du modèle (type, nombre de cases, étiquettes) et un **titre prérempli et modifiable**. La carte arrive **en bas de la colonne**, à l’étape de départ de son type ; **les champs du modèle sont repris, dates comprises**
+  (une carte créée avec une échéance passée compte donc comme en retard, comme pour une copie : changez la date dans la fiche si besoin). Les cases arrivent dans l’ordre, décochées. Chaque étiquette est retrouvée par son **nom exact** :
+  une étiquette renommée ou retirée depuis n’est **pas posée** et la phrase la nomme (« Cette étiquette n’existe plus et n’a pas été posée : « Urgent ». »). La limite de la colonne est dite dans la fenêtre, jamais un refus.
+- **La liste.** Menu du tableau, **Modèles de carte…** : les modèles du projet, **Archiver**, puis la section **Modèles archivés** avec **Restaurer**. Un modèle **ne se modifie pas** : « Un modèle de carte ne se modifie pas : enregistrez-en un nouveau,
+  puis archivez l’ancien. » Il n’existe **aucune suppression définitive**. Un modèle archivé n’est plus proposé pour créer une carte. Un modèle illisible est signalé et ne peut pas servir.
+- **Les bornes.** 50 modèles actifs par projet, un titre de 500 signes, 200 cases de 500 signes, 10 étiquettes de 40 signes ; un dépassement refuse l’enregistrement en entier et le dit.
+- **Qui peut quoi.** Enregistrer, archiver et restaurer demandent le droit de **créer une carte de ce type** (administrateur, Responsable de projet et Contributeur : oui ; Valideur et Observateur : non). Lire les modèles demande de **lire tout le projet** :
+  un compte à lecture partielle ne voit ni le nom ni le nombre des modèles, n’a aucune des entrées de menu et son poste ne reçoit même pas leurs lignes. L’écran ne propose les commandes qu’à un compte dont le droit est acquis pour tous les types
+  (un compte limité à un type peut appeler l’opération pour son type, mais l’écran ne la propose pas).
+- **Le Journal.** Une ligne par modèle enregistré, archivé ou restauré (« Modèle de carte enregistré »), **sans nom, sans titre, sans nombre**.
+- **Le fichier du projet, la sauvegarde.** Les modèles font partie des informations du projet : ils sont dans le **fichier du projet** (signé) donné ou rendu, dans la sauvegarde et dans le projet supprimé puis restauré. Un fichier fabriqué
+  **avant** cette fonction n’est plus applicable (l’application le refuse avec la phrase habituelle) ; un fichier dont une ligne de modèle désigne un modèle absent ou un autre projet est refusé **en entier**. Les textes d’un fichier
+  fabriqué à la main ne sont pas tous contrôlés à l’entrée : l’application les nettoie et les borne à la lecture (un modèle dont les champs sont illisibles ou trop gros est marqué « illisible » et ne sert pas).
+- **En équipe.** Les modèles ajoutent trois tables à l’espace : **tous les postes doivent être à jour avant de les employer**, et un espace ainsi migré ne se rouvre plus avec une version plus ancienne de l’application.
+  Deux postes qui archivent le même modèle en même temps ne se refusent rien : la date et l’auteur enregistrés sont ceux du geste le plus récent (l’écran ne les montre pas).
+- **Ce qui ne change pas.** Ni l’étape, ni l’avancement, ni le tableau de bord, ni les rappels, ni la clôture : enregistrer, archiver et restaurer un modèle ne change **aucun nombre** du projet ; créer une carte depuis un modèle ajoute **une carte**, comme l’ajout rapide.
+
+**Limites.** Un modèle n’est pas partagé entre projets ni modifiable sur place ; la création d’une carte depuis un modèle n’est pas atomique (la carte existe même si une étiquette ou une case échoue, et la phrase le dit) ;
+le collage n’a pas été essayé avec le vrai presse-papiers du système (l’essai le simule) ; **pas essayé** : Windows, une vraie personne devant l’écran, un lecteur d’écran, deux PC réels, de grands tableaux, une migration sur un espace réel.
 
 ### Un tableau avec dates et responsable
 
