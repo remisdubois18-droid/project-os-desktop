@@ -9,11 +9,13 @@ import { BoardArchiveService } from './archive';
 import { boardsMigrations } from './migrations';
 import { BoardService } from './service';
 import { BoardTemplateService } from './templates';
+import { BoardSortCopyService } from './sort-copy';
 
 function createBoardHandlers(ctx: ModuleContext): Handlers<keyof BoardApi & string> {
   const b = () => ctx.requireSession().service('boards', (s) => new BoardService(s));
   const a = () => ctx.requireSession().service('boards.archive', (s) => new BoardArchiveService(s));
   const t = () => ctx.requireSession().service('boards.templates', (s) => new BoardTemplateService(s));
+  const sc = () => ctx.requireSession().service('boards.sortcopy', (s) => new BoardSortCopyService(s));
   return {
     'board.get': (p) => b().get(p.projectId, p.viewKey),
     'board.createColumn': (p) => b().createColumn(p),
@@ -35,6 +37,7 @@ function createBoardHandlers(ctx: ModuleContext): Handlers<keyof BoardApi & stri
     'board.moveAllCards': (p) => a().moveAllCards(p),
     'board.setIntakeColumn': (p) => a().setIntakeColumn(p),
     'board.moveCards': (p) => a().moveCards(p),
+    'board.sortColumn': (p) => sc().sortColumn(p),
     'board.getTemplates': (p) => t().getTemplates(p.projectId),
     'board.saveTemplate': (p) => t().saveTemplate(p),
     'board.archiveTemplate': (p) => t().archiveTemplate(p),
