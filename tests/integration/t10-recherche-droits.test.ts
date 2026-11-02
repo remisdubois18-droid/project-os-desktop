@@ -222,3 +222,28 @@ describe('t10 — champ illisible en plus, deux mots, extrait (formes 2, 3 et 4)
     expect(JSON.stringify(out[1])).not.toContain('ZORGLUB');
   }, 120_000);
 });
+
+describe('t10 — copies partielles (choix 11) : hors recherche, dit', () => {
+  it('un objet servi par recouvrement de copie (`sync_copy_documents`) qui correspond au mot cherché n’est jamais rendu : réponse identique à un espace sans lui', async () => {
+    const answers: ReturnType<typeof seen>[][] = [];
+    for (const withCopy of [false, true]) {
+      const w = await world({ actions: true, decisionsMeetings: false, gamma: false });
+      if (withCopy) {
+        const db = w.app.requireSession().db;
+        for (const kind of ['item', 'project', 'meeting']) {
+          db.run('INSERT INTO sync_copy_documents (kind, id, seq, document, received_at) VALUES (?, ?, 1, ?, ?)', kind, `copie-${kind}`, JSON.stringify({ title: 'Titre cocotier pomme', name: 'cocotier pomme', description: 'cocotier' }), at(1));
+        }
+      }
+      const owner = await enableTeam(w.app);
+      const dana = await member(w.app, owner.id, 'Dana', [{ grant: READ, scope: { kind: 'type', typeKey: 'action', projectId: w.alpha.id } }]);
+      const rows: ReturnType<typeof seen>[] = [];
+      for (const who of [owner.id, dana.id]) {
+        await w.app.call('access.selectAccount', { accountId: who });
+        for (const q of ['cocotier', 'pomme', 'titre']) for (const sort of SEARCH_SORTS) rows.push(seen(await run(w.app, q, { sort, includeTrash: true })));
+      }
+      answers.push(rows);
+    }
+    expect(answers[1]).toEqual(answers[0]);
+    expect(JSON.stringify(answers[1])).not.toContain('cocotier');
+  });
+});
