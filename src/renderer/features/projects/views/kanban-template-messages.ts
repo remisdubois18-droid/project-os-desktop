@@ -16,8 +16,8 @@ export const TEMPLATE_HELP =
 export const TEMPLATE_NO_EDIT = 'Un modèle de carte ne se modifie pas : enregistrez-en un nouveau, puis archivez l’ancien.';
 
 // ---- Enregistrer depuis la fiche
-export const SAVE_BUTTON = 'Enregistrer comme modèle';
-export const SAVE_TITLE = 'Enregistrer comme modèle de carte';
+export const SAVE_BUTTON = 'Garder comme modèle de carte';
+export const SAVE_TITLE = 'Garder comme modèle de carte';
 export const SAVE_FIELD = 'Nom du modèle (titre de la future carte)';
 export const SAVE_CONFIRM = 'Enregistrer';
 export const SAVE_CANCEL = 'Annuler';
@@ -34,7 +34,7 @@ export const SAVE_ENTRIES_UNREAD = 'La liste à cocher de la carte n’a pas ét
 export const TEMPLATES_TITLE = 'Modèles de carte';
 export const TEMPLATES_ACTIVE = 'Modèles';
 export const TEMPLATES_ARCHIVED = 'Modèles archivés';
-export const TEMPLATES_NONE = 'Aucun modèle de carte. Ouvrez une carte, puis « Enregistrer comme modèle » dans la section « Réutiliser cette carte ».';
+export const TEMPLATES_NONE = 'Aucun modèle de carte. Ouvrez une carte, puis « Garder comme modèle de carte » dans la section « Réutiliser cette carte ».';
 export const TEMPLATES_ARCHIVED_NONE = 'Aucun modèle archivé.';
 export const TEMPLATES_LOADING = 'Chargement des modèles…';
 export const TEMPLATES_FAILED = 'Les modèles de carte n’ont pas pu être chargés. Fermez la fenêtre et recommencez.';

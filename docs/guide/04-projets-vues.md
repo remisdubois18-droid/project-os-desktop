@@ -584,7 +584,7 @@ n’est pas gardée. Jusqu’à 50 cartes à la fois. »
 **Modèles de carte.** Un modèle de carte garde le titre, les champs saisis, les étiquettes (par leur **nom**) et la liste à cocher d’une carte. « Un modèle de carte garde le titre, les champs saisis, les
 étiquettes (par leur nom) et la liste à cocher d’une carte. Il appartient à ce projet et suit le fichier du projet. Une étiquette renommée ou retirée n’est pas posée. »
 
-- **Enregistrer.** Dans la fiche d’une carte, section **Réutiliser cette carte**, **Enregistrer comme modèle** : une petite fenêtre demande **le nom du modèle** (le titre de la future carte, prérempli avec le titre de la carte).
+- **Enregistrer.** Dans la fiche d’une carte, section **Réutiliser cette carte**, **Garder comme modèle de carte** : une petite fenêtre demande **le nom du modèle** (le titre de la future carte, prérempli avec le titre de la carte).
   Le modèle reprend l’état **enregistré** de la carte (le bouton est inactif tant que la fiche a des modifications non enregistrées). Les champs calculés ne sont pas repris ; les commentaires, pièces jointes et la marque « Terminé » non plus.
   Si votre compte ne peut pas lire les étiquettes ou la liste à cocher, le modèle est enregistré sans elles et la phrase le dit.
 - **Créer une carte depuis un modèle.** Menu de la colonne, **Ajouter une carte depuis un modèle…** (offerte seulement s’il existe un modèle utilisable dont le type est dans ce tableau, et à qui peut créer et ranger une carte) :

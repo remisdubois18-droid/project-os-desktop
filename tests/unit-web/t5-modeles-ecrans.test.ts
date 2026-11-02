@@ -1,5 +1,5 @@
 /**
- * T5b, étape 7 (UC-16, UC-37) — fenêtres des modèles de carte, bouton « Enregistrer comme modèle » de la fiche et entrées de menu, rendu
+ * T5b, étape 7 (UC-16, UC-37) — fenêtres des modèles de carte, bouton « Garder comme modèle de carte » de la fiche et entrées de menu, rendu
  * statique, et phrases exactes. Le comportement (clics, focus, archivage, création) est prouvé par `tests/e2e/t5-modeles.spec.ts` et
  * `t5-modeles-creation`. Essai écrit dans la même passe que le code (écart dit au journal de la fiche).
  */
@@ -29,7 +29,7 @@ describe('phrases des modèles de carte (exactes)', () => {
     expect(M.TEMPLATE_NO_EDIT).toBe('Un modèle de carte ne se modifie pas : enregistrez-en un nouveau, puis archivez l’ancien.');
     expect(BOARD_ENTRY.templates).toBe('Modèles de carte…');
     expect(COLUMN_ENTRY.fromTemplate).toBe('Ajouter une carte depuis un modèle…');
-    expect(M.SAVE_BUTTON).toBe('Enregistrer comme modèle');
+    expect(M.SAVE_BUTTON).toBe('Garder comme modèle de carte');
   });
   it('résultats : étiquettes non retrouvées nommées entières, limite, rangement, filtre', () => {
     expect(M.fromTemplateMissingLabels(['Client'])).toBe('Cette étiquette n’existe plus et n’a pas été posée : « Client ».');
@@ -46,7 +46,7 @@ describe('phrases des modèles de carte (exactes)', () => {
     const texts = [M.TEMPLATE_HELP, M.TEMPLATE_NO_EDIT, M.TEMPLATES_NONE, M.TEMPLATE_UNUSABLE, M.FROM_TEMPLATE_BOTTOM, M.FROM_TEMPLATE_STEPS, M.FROM_TEMPLATE_NONE, M.SAVE_SAVE_FIRST, M.SAVE_LABELS_UNREAD, M.SAVE_ENTRIES_UNREAD, M.TEMPLATES_READ_ONLY].join(' ');
     expect(texts).not.toMatch(/\bcopie\b/i);
     expect(texts).not.toMatch(/workflow|objet|trait\b|Studio|dérogation|supprim/i);
-    for (const sentence of [M.TEMPLATES_NONE, M.TEMPLATES_ARCHIVED, M.FROM_TEMPLATE_NONE]) expect(sentence.replace(/modèle de carte|modèles de carte|Modèles de carte|Modèles archivés|Enregistrer comme modèle/g, '')).not.toMatch(/modèle/i);
+    for (const sentence of [M.TEMPLATES_NONE, M.TEMPLATES_ARCHIVED, M.FROM_TEMPLATE_NONE]) expect(sentence.replace(/modèle de carte|modèles de carte|Modèles de carte|Modèles archivés|Garder comme modèle de carte/g, '')).not.toMatch(/modèle/i);
   });
 });
 
@@ -108,22 +108,25 @@ describe('fenêtre « Ajouter une carte depuis un modèle… »', () => {
   });
 });
 
-describe('fiche : « Enregistrer comme modèle »', () => {
+describe('fiche : « Garder comme modèle de carte »', () => {
   const base: CardReuseViewProps = { archived: false, hasSteps: false, dirty: false, busy: false, outcome: null, onCopy: () => undefined, onClose: () => undefined };
   const view = (over: Partial<CardReuseViewProps> = {}) => renderToStaticMarkup(createElement(CardReuseView, { ...base, ...over }));
   it('proposé avec le droit seulement ; inactif tant que la carte a des modifications non enregistrées, avec la raison', () => {
     expect(view()).not.toContain('card-reuse-save');
     const out = view({ canSave: true, onSave: () => undefined });
     expect(out).toContain('data-testid="card-reuse-save"');
-    expect(out).toContain('>Enregistrer comme modèle<');
+    expect(out).toContain('>Garder comme modèle de carte<');
     const dirty = view({ canSave: true, onSave: () => undefined, dirty: true });
-    expect(dirty).toContain('Enregistrez d’abord la carte : la copie reprend l’état enregistré. Le modèle de carte reprend lui aussi l’état enregistré.');
+    expect(dirty).toContain('Enregistrez d’abord la carte : la copie reprend l’état enregistré.');
+    expect(dirty).toContain('id="card-reuse-save-why"');
+    expect(dirty).toContain('Le modèle de carte reprend lui aussi l’état enregistré.');
+    expect(view({ dirty: true })).not.toContain('card-reuse-save-why');
     expect(view({ archived: true, canSave: true })).not.toContain('card-reuse-save');
     expect(view({ canSave: true, saveMessage: 'Modèle de carte enregistré.' })).toContain('data-testid="card-reuse-save-status"');
   });
   it('petite fenêtre : un seul champ, le nom du modèle (titre de la future carte), prérempli', () => {
     const out = renderToStaticMarkup(createElement(SaveTemplateDialog, { initialName: 'Titre de la carte', save: async () => '', onDone: () => undefined, onCancel: () => undefined }));
-    expect(out).toContain('Enregistrer comme modèle de carte');
+    expect(out).toContain('Garder comme modèle de carte');
     expect(out).toContain('value="Titre de la carte"');
     expect(out.match(/<input /g)).toHaveLength(1);
     expect(out).toContain('>Enregistrer<');
