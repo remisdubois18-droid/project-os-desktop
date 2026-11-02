@@ -479,6 +479,8 @@ describe('balayage complet : comptes qui lisent un seul type (et chaque groupe d
       'meetings.checkProposal': () => app.call('meetings.checkProposal', { meetingId: byKey.meetA!.id, targetTypeKey: 'decision', title: 'Décision SECRET-DEC-A' }),
       'documents.list': () => app.call('documents.list', { projectId: gamma.id }),
       'documents.search': () => app.call('documents.search', { projectId: gamma.id, query: 'Note' }),
+      // T10 : recherche globale ; les objets illisibles portent « SECRET » dans leur titre, aucun ne doit ressortir (ligne, extrait, nom).
+      'search.run': () => app.call('search.run', { query: 'SECRET', includeArchived: true, includeTrash: true, limit: 100 }),
       'documents.previewTemplate': () => app.call('documents.previewTemplate', { versionId: t.versions[0]!.id }),
       'documents.exportView': async () => {
         const targetPath = join(out, 'vue.csv');

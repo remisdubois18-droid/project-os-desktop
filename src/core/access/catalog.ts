@@ -22,8 +22,9 @@ export interface CapabilityPrecision {
   /**
    * Accordée à tout compte actif de l'équipe (P1a, RC-16 : tout compte crée ses projets), même sans aucune attribution
    * (un compte neuf n'a aucune permission « de n'importe quelle portée » : `anyScope` ne suffit pas). Réservé aux
-   * méthodes qui n'ouvrent aucune donnée de projet : créer un projet, lister les projets (résultat filtré), lister et
-   * lire les méthodes. Aucune méthode « toujours permise » en plus.
+   * méthodes qui n'ouvrent aucune donnée de projet **par elles-mêmes** : créer un projet, lister les projets (résultat
+   * filtré), lister et lire les méthodes, chercher (`search.run` : résultat filtré objet par objet et champ par champ, T10).
+   * Aucune méthode « toujours permise » en plus.
    */
   anyAccount?: boolean;
   /** Motif d'une méthode **toujours permise** (liste courte et justifiée). */
@@ -891,6 +892,14 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'communications.archive': w('Archiver une communication du projet', 'communications', project()),
   // La copie ne modifie rien dans l'espace : même droit que la lecture du projet dont le texte est tiré.
   'communications.copy': r('Copier une communication du projet dans le presse-papiers', 'communications', project()),
+
+  /* ---------------------------------------------------------------- Recherche globale (module `search`, T10) */
+  // Lecture seule, accordée à tout compte actif (comme `projects.list`) : sans cela, chaque rôle déjà créé devrait être réédité
+  // pour que la recherche existe en équipe. Elle n'ouvre rien par elle-même : le résultat est **filtré objet par objet et champ par
+  // champ** par `filterResult` (module `access`), avec les mêmes décisions que les listes (`items.get`, `projects.list`,
+  // `comment.list`, `meetings.get`) ; un compte à lecture partielle ne voit ni titre, ni extrait, ni nom de projet, ni nombre
+  // d'un objet qu'il ne lit pas. Aucune écriture.
+  'search.run': r('Chercher dans les projets, les cartes et les réunions', 'items', WS, { anyScope: true, anyAccount: true }),
 };
 
 /** Capacité qui gère les droits : au moins un compte actif doit la garder sur l'espace (anti-blocage). */

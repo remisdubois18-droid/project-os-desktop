@@ -28,6 +28,7 @@ import { labelsModule } from './labels';
 import { commentsModule } from './comments';
 import { cardfilesModule } from './cardfiles';
 import { projectfileModule } from './projectfile';
+import { searchModule } from './search';
 import type { BackendModule } from './types';
 
 export const BACKEND_MODULES: BackendModule[] = [
@@ -57,4 +58,5 @@ export const BACKEND_MODULES: BackendModule[] = [
   commentsModule,
   cardfilesModule,
   projectfileModule,
+  searchModule,
 ];
