@@ -147,6 +147,9 @@ const READERS = [
   'src/renderer/features/projects/views/KanbanView.tsx',
   'src/renderer/features/projects/views/use-shared-filter.ts',
   'src/renderer/features/reminders/data.ts',
+  // T10 (recherche globale, D-111) : lit l'archive pour marquer « Archivée » ; l'état n'est montré qu'à qui lit le tableau
+  // (`board.get`) et seulement avec la case « les cartes archivées » (filtre de `access/service.ts`) ; déclaré à l'intégration par ORCH.
+  'src/backend/modules/search/sources.ts',
 ];
 const PATTERN = /board\.getArchive|board\.archiveCards|board\.restoreCards|board\.archiveColumn|board\.restoreColumn|board\.archiveColumnCards|board\.moveAllCards|board\.setIntakeColumn|board_archived_cards|board_archived_columns|board_intake/;
 
