@@ -6,3 +6,6 @@
 .checklist-entry { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .checklist-tools { display: inline-flex; flex-wrap: wrap; gap: 0.25rem; margin-left: auto; }
 .checklist-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0.5rem 0; }
+
+.checklist-details { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; width: 100%; padding-left: 1.75rem; }
+.checklist-details input[type='text'], .checklist-details input[type='date'] { min-width: 0; max-width: 12rem; }
