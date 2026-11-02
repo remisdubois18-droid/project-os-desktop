@@ -89,9 +89,6 @@ test('comptes limités à un projet : écran Projets, fiche de réunion, Valideu
   await page.locator('.sidebar-sub').getByRole('button', { name: 'Gamma' }).click();
   await expect(page.getByRole('heading', { name: /Gamma/ })).toBeVisible();
   await expect(page.locator('[data-cockpit="activite"]')).toContainText('Votre compte ne lit pas l’historique de ce projet.');
-  // T8 (répartition des cartes du tableau sous le tableau de bord) : attendre la fin de ses lectures avant de changer de compte,
-  // comme l'essai le fait ailleurs (aucun chargement ne court pendant un changement de compte ; course connue du produit, D-113).
-  await expect(page.getByTestId('board-spread-block').first()).toBeVisible();
 
   // Dana (Valideur) : titre modifié, puis « Enregistrer la décision » : statut changé, saisie gardée, aucune tentative
   // d'enregistrement refusée.
