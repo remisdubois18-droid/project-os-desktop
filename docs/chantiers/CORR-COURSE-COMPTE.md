@@ -47,6 +47,8 @@
 
 2026-11-02 — **Étape 2** : `client.ts` (`callFor`, `accountOfStatus`, compte épinglé aussi au rejeu coffre et projet donné) ; `permissions.ts` (`decisionFor`, `ProjectRights.account`, `callIfAllowed` épinglé) ; écrans ci-dessus. Simulations du client de 18 essais d'écran adaptées (`tests/helpers/client-pin-mock.ts`). `--repeat-each=5` sur ux-droits-sans-trace, a5b-fiche-supprimee, uc08-lecture-limitee, t8-comptes-limites, tl3-comptes-limites : 35/35 verts.
 
+2026-11-02 — **Étape 3** : typecheck, `lint:boundaries`, `lint:overlaps` verts ; vitest unit-web 189 fichiers / 1874 essais verts ; e2e complet : 409 verts, 7 ignorés, 2 rouges — `documents-one` (composant ONE absent de ce poste, hors périmètre) et `f1b-signature-fichier` (rouge une fois sous charge, 6/6 vert rejoué seul ; fichier sans lien avec les comptes courus).
+
 ## Demandes au coordinateur
 
 - À l'intégration : `use-card-copy.ts` (`permissionFor` puis appels) et `ItemEditor.tsx` (`permissionFor`, `callIfAllowed`), fichiers de T7a+T7b, ne sont pas épinglés. `callIfAllowed` l'est déjà pour ses appels ; seuls les appels manuels après `permissionFor` restent sur le compte appris.
