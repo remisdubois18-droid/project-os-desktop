@@ -29,9 +29,32 @@
 
 2026-11-02 — **Accord d'ORCH avant lancement** (D-120) : annonces P-6 écrites aux journaux de U et de S. T11a et T10c tournent en parallèle sur d'autres fichiers ; T10c (cases) n'est pas encore intégrée : ne promets pas que la recherche trouve les cases. Enchaîne SANS demander de validation ; arrête-toi à la fin prouvée et poussée.
 
+2026-11-02 — **Étape 0** : tête de départ `claude/scr-integration` = `29e7da5cb2fab1ff459e977687c1cc0c1fca3b78` (la branche part de là). Relevé :
+  - **Devenu faux** : « Six fonctions pour s'y retrouver » (huit sujets maintenant) ; sujet Kanban sans tri, repli, copie, ajout à gauche ou à droite, glisser, listes à cocher.
+  - **Mots de l'écran absents du glossaire** : Trier…, Replier la colonne, Copier la colonne…, Ajouter une colonne à gauche/à droite…, Liste à cocher, case, Description (mise en forme), Semaine, Échelle du temps, Regrouper par, Étiquettes (Liste), Répartition des cartes du tableau, Favori, Récents, Chercher un projet, Rechercher (Ctrl + K).
+2026-11-02 — **Étape 1** : `GLOSSAIRE.md`, une section de lignes neuves (19 lignes) ; mots relevés dans `kanban-sort/fold/copy/arrange-messages.ts`, `checklist-text.ts`, `rich-text-text.ts`, `calendar-messages.ts`, `timeline-messages.ts`, `list-labels-messages.ts`, `board-spread-messages.ts`, `project-marks-messages.ts`, `search-messages.ts`. Aucun mot de l'écran changé.
+2026-11-02 — **Étape 2** : `functions-help.tsx` : sujet Kanban (4e phrase), deux sujets neufs « Retrouver un projet » et « Chercher partout », introduction « Quelques fonctions… » (« Six » devenait faux). Phrase → vérité (code ; essai) :
+  - tri qui range vraiment, « Annuler » : `kanban-sort-messages.ts` (`SORT_UNDO`) ; `tests/e2e/t6-trier-colonne.spec.ts`, `t6-tri-textes.test.ts`.
+  - repli : `FOLD_ENTRY` ; `t6-repli-colonnes.spec.ts`. Copie : `COPY_ENTRY` ; `t6-copier-colonne.spec.ts`. Ajout à gauche/droite et glisser l'en-tête : `kanban-arrange-messages.ts`, `use-column-drag.ts` ; `t6-inserer-colonne.spec.ts`, `t6-glisser-colonnes.spec.ts`. Listes à cocher : `checklist-text.ts` ; `t7-listes.spec.ts`.
+  - favoris, « Récents », « Chercher un projet » (nom ou code), vus par soi seul : `project-marks-messages.ts` (`MARKS_NOTE`, `SEARCH_HINT`) ; `t9-favoris-recents.spec.ts`, `t9-recherche-projet.spec.ts`.
+  - « Rechercher » (barre de gauche), Ctrl + K, projets/cartes/réunions/commentaires, cases archivées et corbeille décochées au départ (`use-search.ts` : `includeArchived: false`, `includeTrash: false`), ce que le compte peut lire (`SEARCH_TEAM_NOTE`) : `search-messages.ts` ; `t10-recherche-globale.spec.ts`, `t10-commentaires.spec.ts`, `t10-comptes-limites.spec.ts`. **Rien n'est promis sur les cases des listes à cocher dans la recherche (T10c).**
+2026-11-02 — **Étape 2 bis** : `a1-aide-fonctions.test.ts` : 6 → 8 sujets (assertions qui comptent les sujets) ; la borne « trois phrases » passe à quatre pour le seul sujet Kanban, car `klibre-ecrans.test.ts` (hors fichiers attribués) fige deux de ses trois phrases mot pour mot.
+2026-11-02 — **Étape 3** : voir « Limites » pour les commandes et résultats.
+
 ## Demandes au coordinateur
 
+1. `tests/e2e/a1-menu-simple.spec.ts` ligne 111 attend `toHaveCount(6)` boutons « Y aller » dans l'Aide ; il y en a huit maintenant. Fichier hors « Fichiers attribués » : non modifié. Changement à faire par son responsable : `6` → `8`.
+
 ## Limites
+
+Preuve exécutée le 2026-11-02 (tête `deb4a81` + ce journal) :
+- `npm run typecheck` : sans erreur. `npm run lint:boundaries` : conformes. `npm run lint:overlaps` : sortie 0 (les doubles attributions annoncées de `help/**` et `docs/ergonomie/**` y figurent, passage accordé par ORCH).
+- `vitest run tests/unit-web/a1-* m1-* klibre-ecrans` : 8 fichiers, 144 essais, tous verts.
+- `vitest run` complet : 1097 fichiers verts, **6 fichiers rouges (19 essais)** : `documents-one`, `formats-pieces` (×2), `formats-matrix`, `one-wasm-component`, `one-wasm-parity`. Cause lue dans la sortie : « Le lecteur OneNote facultatif est absent » (composant non préparé dans ce conteneur, installation `npm ci --ignore-scripts`). Aucun lien avec l'aide ; non relancé sur la tête de départ [H : même résultat attendu].
+- e2e `a1-menu-simple.spec.ts` (seul essai e2e qui ouvre l'onglet « Les fonctions principales ») : **1 rouge**, `toHaveCount(6)` reçoit 8 (voir Demande 1) ; l'autre essai du fichier passe. Les autres essais e2e qui citent « Aide » ne portent pas sur ces sujets et n'ont pas été relancés.
+- `verifier-guide.mjs` non lancé : le guide n'est pas touché.
+- Aucune promesse sur les cases des listes à cocher dans la recherche (T10c non intégrée).
+- Les phrases sont comparées au code et à des essais existants, pas à un nouvel essai : aucun essai neuf n'a été écrit.
 
 ## Règles de travail
 

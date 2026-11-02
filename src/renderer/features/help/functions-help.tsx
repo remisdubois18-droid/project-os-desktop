@@ -23,7 +23,19 @@ export const FUNCTION_TOPICS: readonly FunctionTopic[] = [
     id: 'kanban',
     title: 'Le tableau Kanban d’un projet',
     entry: 'shell:projects',
-    text: 'Le tableau Kanban range les cartes d’un projet en colonnes que vous créez, nommez, déplacez et archivez comme vous voulez. C’est un outil facultatif : déplacer une carte ne change ni son étape ni l’avancement du projet. Pour changer l’étape d’une carte, ouvrez-la.',
+    text: 'Le tableau Kanban range les cartes d’un projet en colonnes que vous créez, nommez, déplacez et archivez comme vous voulez. C’est un outil facultatif : déplacer une carte ne change ni son étape ni l’avancement du projet. Pour changer l’étape d’une carte, ouvrez-la. Dans le menu d’une colonne, vous pouvez la trier (les cartes sont vraiment rangées, et « Annuler » remet l’ordre d’avant), la replier, la copier ou ajouter une colonne à sa gauche ou à sa droite ; glissez son en-tête pour la déplacer, et une carte peut porter des listes à cocher.',
+  },
+  {
+    id: 'retrouver-projet',
+    title: 'Retrouver un projet',
+    entry: 'shell:projects',
+    text: 'Dans « {rubrique} », mettez un projet en favori avec l’étoile : il est rangé dans le bloc « Favoris ». Les projets ouverts en dernier sont dans « Récents », et « Chercher un projet » trouve un projet par son nom ou son code. Favoris et récents ne sont vus que par vous.',
+  },
+  {
+    id: 'chercher-partout',
+    title: 'Chercher partout',
+    entry: 'shell:projects',
+    text: 'Le bouton « Rechercher » de la barre de gauche, ou Ctrl + K, ouvre une fenêtre qui cherche dans les projets, les cartes, les réunions et les commentaires. Les cartes archivées et la corbeille se cherchent en cochant leur case. Vous ne voyez que ce que votre compte peut lire.',
   },
   {
     id: 'documents-projet',
@@ -71,7 +83,7 @@ export function FunctionsHelp() {
   const nav = useNavigation();
   return (
     <section className="help-fonctions" data-testid="help-fonctions">
-      <p className="muted small">Six fonctions pour s’y retrouver. Chacune a un bouton qui mène à son écran.</p>
+      <p className="muted small">Quelques fonctions pour s’y retrouver. Chacune a un bouton qui mène à son écran.</p>
       <ul className="plain-list">
         {FUNCTION_TOPICS.map((t) => {
           const label = labelOfEntry(t.entry) ?? t.title;
