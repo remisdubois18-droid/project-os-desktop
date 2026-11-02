@@ -97,7 +97,7 @@ test('phases, jalons (refus, réserves, dérogation), clôture en lecture seule 
   ({ app, page } = await launch(s));
   await page.getByRole('button', { name: 'Projets', exact: true }).click();
   await page.getByRole('button', { name: 'Clôturés' }).click();
-  await page.getByRole('button', { name: /Déploiement messagerie/ }).click();
+  await page.locator('.project-card', { hasText: 'Déploiement messagerie' }).click();
   await expect(page.getByRole('list', { name: 'Phases du projet' }).locator('.phase-passed')).toHaveCount(3);
   await page.getByRole('tab', { name: 'Fiche projet' }).click();
   await expect(page.locator('.closure-panel .decision-history')).toContainText('Messagerie migrée');

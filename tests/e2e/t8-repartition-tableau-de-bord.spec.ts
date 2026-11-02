@@ -63,6 +63,15 @@ const lines = (page: Page, caption: string, block = 0) =>
     rows.map((r) => `${r.querySelector('th')!.textContent}→${(r.querySelectorAll('td')[0]!.textContent ?? '').replace(/\D+/g, '')}`),
   );
 
+
+/** La section de répartition est repliée à l'ouverture du tableau de bord et ne lit rien tant qu'elle l'est (D-113) : la déplier. */
+async function openSpread(page: Page) {
+  const toggle = page.getByTestId('board-spread-toggle');
+  await expect(toggle).toBeVisible();
+  if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+}
+
 test('la section dit les bons nombres, suit archiver, restaurer, déplacer, supprimer ; aucun nombre existant ne bouge ; elle se replie', async () => {
   test.setTimeout(300_000);
   const { app, page } = await start('Repartition');
@@ -86,6 +95,7 @@ test('la section dit les bons nombres, suit archiver, restaurer, déplacer, supp
   await api(page, 'items.delete', { id: c6, rev: six.rev });
 
   await tab(page, 'Tableau de bord').click();
+  await openSpread(page);
   const block = page.getByTestId('board-spread-block');
   await expect(block).toHaveCount(1);
   await expect(block.getByRole('heading', { name: 'Répartition des cartes du tableau « Kanban »' })).toBeVisible();
@@ -141,6 +151,8 @@ test('la section dit les bons nombres, suit archiver, restaurer, déplacer, supp
   await card(page, other.id, 'Seule', {});
   await page.locator('.sidebar-sub').getByRole('button', { name: 'Autre projet' }).click();
   await tab(page, 'Tableau de bord').click();
+  await expect(page.getByTestId('board-spread-toggle')).toHaveAttribute('aria-expanded', 'false');
+  await page.getByTestId('board-spread-toggle').click();
   await expect(page.getByTestId('board-spread-toggle')).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByTestId('board-spread-block')).toContainText('Par colonne');
   await app.close();
@@ -164,6 +176,7 @@ test('méthode sans tableau : aucune section ; méthode à deux tableaux : deux 
   await expect(page.getByText('Répartition des cartes du tableau')).toHaveCount(0);
   await page.locator('.sidebar-sub').getByRole('button', { name: 'Deux tableaux' }).click();
   await tab(page, 'Tableau de bord').click();
+  await openSpread(page);
   await expect(page.getByTestId('board-spread-block')).toHaveCount(2);
   await expect(page.getByRole('heading', { name: 'Répartition des cartes du tableau « Kanban »' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Répartition des cartes du tableau « Second tableau »' })).toBeVisible();
@@ -197,10 +210,12 @@ test('compte qui lit les cartes mais ni les colonnes, ni les étiquettes, ni l�
 
   await page.locator('.sidebar-sub').getByRole('button', { name: 'Droits' }).click();
   await tab(page, 'Tableau de bord').click();
+  await openSpread(page);
   await expect.poll(() => lines(page, 'Par colonne')).toEqual(['Colonne secrète→2']);
   await api(page, 'access.selectAccount', { accountId: lou.id });
   await page.locator('.sidebar-sub').getByRole('button', { name: 'Droits' }).click();
   await tab(page, 'Tableau de bord').click();
+  await openSpread(page);
   const block = page.getByTestId('board-spread-block');
   await expect(block).toContainText('Votre compte ne lit pas les colonnes du tableau.');
   await expect(block).toContainText('Votre compte ne lit pas les étiquettes de ce projet.');

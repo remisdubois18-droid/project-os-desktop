@@ -27,7 +27,9 @@ export interface SpreadDisplay {
 
 export const CALENDAR_DEFAULT: CalendarDisplay = { mode: 'month', anchor: null };
 export const TIMELINE_DEFAULT: TimelineDisplay = { scale: 'auto', groupBy: 'none' };
-export const SPREAD_DEFAULT: SpreadDisplay = { folded: false };
+// Repliée au départ (D-113, choix d'ORCH réversible) : la section ne lit rien (tableau, étiquettes, archive) tant qu'on ne l'ouvre pas ;
+// le tableau de bord garde ainsi exactement les lectures qu'il avait avant T8.
+export const SPREAD_DEFAULT: SpreadDisplay = { folded: true };
 
 type Kind = 'calendar' | 'timeline' | 'spread';
 

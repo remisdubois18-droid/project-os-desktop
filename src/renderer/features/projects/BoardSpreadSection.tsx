@@ -192,9 +192,11 @@ export function BoardSpreadSection({ ctx }: { ctx: ProjectContext }) {
         </button>
       </div>
       <div id="board-spread-blocks" hidden={display.folded}>
-        {boards.map((v) => (
-          <SpreadBlock key={v.key} ctx={ctx} view={v} />
-        ))}
+        {/* Aucune lecture tant que la section est repliée (D-113). */}
+        {!display.folded &&
+          boards.map((v) => (
+            <SpreadBlock key={v.key} ctx={ctx} view={v} />
+          ))}
       </div>
     </div>
   );

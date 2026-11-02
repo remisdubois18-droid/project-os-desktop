@@ -54,7 +54,7 @@ test('formulaire en sections : ordre, section repliée ouverte sur erreur, autre
   await expect(pilotage.getByLabel('Échéance')).toBeVisible();
   const details = dialog.locator('details[data-section="details"]');
   await expect(details).not.toHaveAttribute('open', '');
-  await expect(dialog.getByLabel('Description')).toBeHidden();
+  await expect(dialog.locator('textarea[name="description"]')).toBeHidden();
   const others = dialog.getByRole('group', { name: 'Autres informations' });
   await expect(others.getByLabel('Début')).toBeVisible();
 
@@ -63,9 +63,9 @@ test('formulaire en sections : ordre, section repliée ouverte sur erreur, autre
   await pilotage.getByLabel('Responsable', { exact: true }).fill('Alex');
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(details).toHaveAttribute('open', '');
-  await expect(dialog.getByLabel('Description')).toBeVisible();
+  await expect(dialog.locator('textarea[name="description"]')).toBeVisible();
   await shot(page, '16-formulaire-sections');
-  await dialog.getByLabel('Description').fill('Ordre du jour et participants.');
+  await dialog.locator('textarea[name="description"]').fill('Ordre du jour et participants.');
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
   await page.getByRole('tab', { name: 'Actions' }).click();
