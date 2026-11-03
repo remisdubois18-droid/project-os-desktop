@@ -76,7 +76,8 @@ export function boardPrintDocument(input: BoardPrintInput): PrintDocument {
   const tables: PrintTable[] = [];
   for (let start = 0; start < input.columns.length; start += PRINT_COLUMNS_PER_TABLE) {
     const group = input.columns.slice(start, start + PRINT_COLUMNS_PER_TABLE);
-    const height = Math.max(0, ...group.map((c) => c.cards.length));
+    // Un groupe sans aucune carte garde une ligne de cellules vides : l'en-tête (les noms des colonnes) est imprimé, jamais « Aucune ligne ».
+    const height = Math.max(1, ...group.map((c) => c.cards.length));
     const rows: string[][] = [];
     for (let r = 0; r < height; r++) rows.push(group.map((c) => (c.cards[r] ? cardCellText(c.cards[r]!) : '')));
     tables.push({ heading: groupHeading(start + 1, start + group.length), columns: group.map((c) => printColumnLabel(c.label)), rows });

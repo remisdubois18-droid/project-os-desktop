@@ -38,8 +38,9 @@ describe('lignes et cellules', () => {
     expect(rows[1]).toEqual(['A-2 · Carte 2', '']);
     expect(rows[2]).toEqual(['A-3 · Carte 3', '']);
   });
-  it('colonne sans carte : en-tête et cellules vides ; aucune colonne : aucun tableau', () => {
+  it('colonne sans carte : en-tête et cellules vides ; un groupe entièrement vide garde une ligne vide (l’en-tête est imprimé) ; aucune colonne : aucun tableau', () => {
     expect(doc([column('Vide', 0), column('Pleine', 2)]).tables[0]!.rows.map((r) => r[0])).toEqual(['', '']);
+    expect(doc([column('Vide', 0)]).tables[0]!.rows).toEqual([['']]);
     expect(doc([]).tables).toEqual([]);
   });
   it('échéance en date lisible, ni « aujourd’hui » ni « demain » ni « en retard » ; sans échéance, rien', () => {

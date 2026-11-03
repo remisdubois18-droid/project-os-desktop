@@ -576,7 +576,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     canAutomations: !copy && automations.ready && !automations.hidden,
     canCopyBoard: canCopyBoard,
     canSaveModel: canSaveModel,
-    canPrint: !copy && !board.fallback && shownColumns.some((c) => !c.provisional),
+    canPrint: !copy && shownColumns.some((c) => !c.provisional),
     canExportProject,
     canClose: pilot?.('projects.close') === true,
     canReopen: pilot?.('projects.reopen') === true,
