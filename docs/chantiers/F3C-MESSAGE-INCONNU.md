@@ -36,18 +36,38 @@
 
 2026-11-03 — Étape 0 : base `bf0d9d5` (= tête de `origin/claude/scr-integration` ; la branche locale du même nom était en retard, ignorée). Étape 1 : essais rouges `tests/integration/f3c-message-inconnu.test.ts` (6 échecs sur 7 constatés). Étape 2 : `unknownFile?: { id }` au résultat de `projectfile.endNotices` (contrat) ; `end-notices.ts` lit le dossier même sans prêt ouvert (UC-02 : sans dossier choisi la liste rend `none` sans lire de fichier) ; état `unknown` seul ; `id` opaque `unknown:<16 hex>` = condensat à sens unique des signataires inconnus, jamais affiché ; `dismissEndNotice` accepte cette forme (réglages du poste, aucun prêt à vérifier) ; écran : bandeau neutre dans `RelayEndNotices`. Preuves : voir Limites.
 
-## Demandes au coordinateur
+2026-11-03 — **Étape 3** (preuve, aucune fonction neuve) : fichiers modifiés par la branche tous dans « Fichiers attribués » (`git diff --stat origin/claude/scr-integration...HEAD` : 10 fichiers, voir Limites). Résultats exacts dans Limites.
 
-2026-11-03 — Étape 3 (preuves, Linux, postes simulés) : typecheck, lint:boundaries, lint:overlaps conformes ; vitest complet 12315 réussis, 19 échecs tous dus à `build/one/win32-x64/project-os-one.wasm` absent du bac à sable (ONE, sans rapport) ; après la dernière correction, vitest ciblé f3*, f1b*, unit-web verts ; e2e du partage (f1b, f2, f3, f3b, f3c) 11 réussis ; e2e COMPLET : 435 réussis, 7 ignorés, 1 échec (`documents-one`, même binaire ONE absent). Trouvaille de l'e2e F3B : coffre verrouillé au lancement, les fichiers du poste paraissaient « inconnus » → corrigé (voir Limites).
+2026-11-03 — Étape 3, autre passe (preuves, Linux, postes simulés) : typecheck, lint:boundaries, lint:overlaps conformes ; vitest complet 12315 réussis, 19 échecs tous dus à `build/one/win32-x64/project-os-one.wasm` absent du bac à sable (ONE, sans rapport) ; après la dernière correction, vitest ciblé f3*, f1b*, unit-web verts ; e2e du partage (f1b, f2, f3, f3b, f3c) 11 réussis ; e2e COMPLET : 435 réussis, 7 ignorés, 1 échec (`documents-one`, même binaire ONE absent). Trouvaille de l'e2e F3B : coffre verrouillé au lancement, les fichiers du poste paraissaient « inconnus » → corrigé (voir Limites).
+
+## Demandes au coordinateur
 
 ## Limites
 
-## Règles de travail
+**Vérifié (conteneur Linux, commandes exécutées le 2026-11-03, tête 8a9beb0 avant ce commit)**
 
-Applique `CLAUDE.md`. Ne modifie que les « Fichiers attribués ». Aucun nom, aucun titre, aucun nombre d'un fichier d'une personne non reconnue n'atteint l'écran. Exécute réellement les vérifications. Pousse souvent : la machine peut redémarrer.
+- `npm ci --ignore-scripts` ; `npm run typecheck` : sortie 0 ; `npm run lint:boundaries` : « conformes » ; `npm run lint:overlaps` : « aucun chevauchement trouvé ».
+- `git diff --stat origin/claude/scr-integration...HEAD` : 10 fichiers, tous dans « Fichiers attribués » (aucune demande au coordinateur).
+- Vitest ciblé (`f3c-message-inconnu` intégration + unit-web, et tous les `f3b-*`, `f1b-*`, `f3-*` de `tests/integration` et `tests/unit-web`) : 59 fichiers, 540 essais passés.
+- Vitest complet : 12316 passés, 19 échoués, 147 ignorés, 1 échec attendu (6 fichiers en échec sur 1156). Les 19 échecs sont tous ONE/formats, sans lien avec F3C : `documents-one.test.ts` (4), `formats-pieces.test.ts` (1 intégration + 1 unit), `formats-matrix.test.ts` (1), `one-wasm-component.test.ts` (9), `one-wasm-parity.test.ts` (2) ; connus, dus au lecteur OneNote facultatif absent de ce conteneur ; non corrigés, non comparés à la base ici.
+- `npm run build` : réussi. E2E ciblé (`node scripts/run-e2e.mjs` f3c, f1b, f2, f3, f3b-*) : 11 passés sur 11.
+- E2E complet (`node scripts/run-e2e.mjs`, 35,7 min) : 435 passés, 7 ignorés, 1 échoué : `documents-one.spec.ts:18` (« Le lecteur OneNote facultatif est absent », attente `documents.oneStatus.available`), même cause d'environnement que les échecs vitest ONE ; aucun e2e de partage rouge.
+
+**Comportement retenu (autre passe, reprise ici)**
 
 - **Coffre verrouillé au lancement : aucun message neutre.** Le poste ne peut pas reconnaître ses propres fichiers sans le coffre ; plutôt qu'une fausse alerte, le message n'est pas calculé (échec sûr). Il apparaît à la prochaine lecture (relance de l'écran) coffre déverrouillé.
 - Le dossier partagé est maintenant lu au lancement même sans prêt ouvert (si un dossier est choisi) ; sans dossier choisi, rien n'est lu.
 - Le message est lu une fois au lancement de l'écran, pas en temps réel.
 - L'identifiant de fermeture est un condensat à sens unique (16 hexadécimaux) des signataires inconnus : jamais affiché ni écrit dans la page.
 - Jamais vu par une personne ; rien sous Windows ni sur deux PC réels.
+
+**Non fait / non prouvé**
+
+- L'échec e2e ONE n'a pas été rejoué sur la base `origin/claude/scr-integration` : la cause (composant absent) est lue dans le message, pas comparée.
+- Aucune personne n'a vu le message à l'écran ; aucun essai sous Windows (Linux seulement) ; pas de test avec un vrai dossier réseau partagé.
+- Pas de lancement de l'e2e en plusieurs passes ni de mesure d'instabilité.
+
+## Règles de travail
+
+Applique `CLAUDE.md`. Ne modifie que les « Fichiers attribués ». Aucun nom, aucun titre, aucun nombre d'un fichier d'une personne non reconnue n'atteint l'écran. Exécute réellement les vérifications. Pousse souvent : la machine peut redémarrer.
+
