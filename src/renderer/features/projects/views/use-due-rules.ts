@@ -13,13 +13,14 @@ import { toIsoDate } from '../../../../core/domain/dates';
 import { callFor } from '../../../api/client';
 import { readProjectRights } from '../../../components/permissions';
 import { isLentFromHere } from './automation-open';
-import { createDueTourGate, DUE_METHODS, runDueTour } from './rules-due';
+import { createDueTourGate, DUE_METHODS, onDueWake, runDueTour, wakeAfterPause } from './rules-due';
 import type { RunCall } from './rules-run';
 import { STATION } from './use-automations';
 
 /** Un tour par projet et par jour pour toute la session d'écran. Essais : `resetDueToursForTests`. */
 const gate = createDueTourGate();
 export const resetDueToursForTests = (): void => gate.reset();
+export { wakeAfterPause };
 
 /** Jour du poste. */
 export const localDay = (): string => toIsoDate(new Date());
@@ -44,10 +45,15 @@ export async function dueTourFor(o: DueRulesOptions, day: string): Promise<void>
   try {
     const rights = await readProjectRights(DUE_METHODS);
     if (rights.account === null) return; // équipe sans compte choisi
-    if (!gate.once(o.projectId, String(rights.account ?? 'poste'), day)) return; // ce compte a déjà eu son tour ce jour-là
+    const who = String(rights.account ?? 'poste');
+    if (!gate.once(o.projectId, who, day)) return; // ce compte a déjà eu son tour ce jour-là
     const ok = await rights.forProject(o.projectId);
     const call: RunCall = (m, p) => (callFor as (a: unknown, m: string, p: unknown) => Promise<unknown>)(rights.account, m, p);
+    let blocked = false;
     const result = await runDueTour({
+      onBlocked: () => {
+        blocked = true;
+      },
       call,
       ok,
       solo: rights.account === undefined,
@@ -59,6 +65,11 @@ export async function dueTourFor(o: DueRulesOptions, day: string): Promise<void>
       today: day,
       station: STATION,
     });
+    // Un tour bloqué (pause, lecture seule, prêt) n'a rien écrit : le jour n'est pas consommé, et sa phrase n'est dite qu'une fois par jour.
+    if (blocked) {
+      gate.release(o.projectId, who, day);
+      if (!gate.saidOnce(o.projectId, who, day)) return;
+    }
     for (const line of result.lines) o.onSay?.(line);
   } catch {
     /* un échec des règles d'échéance n'empêche jamais d'ouvrir le projet */
@@ -72,21 +83,38 @@ const everyMinute = (fn: () => void, ms: number): (() => void) => {
   return () => clearInterval(id);
 };
 
+/**
+ * Pilote hors React (essais) : un tour à l'ouverture, un autre quand le jour change application ouverte. Renvoie l'arrêt.
+ * `get` rend les options courantes de l'écran.
+ */
+export function startDueRules(get: () => DueRulesOptions, env: { every?: (fn: () => void, ms: number) => () => void } = {}): () => void {
+  const today = get().today ?? localDay;
+  let lastDay = today();
+  void dueTourFor(get(), lastDay);
+  // La pause du projet est levée depuis un écran : le tour se fait tout de suite (D-132 (5)), avec le jour du poste.
+  const unwake = onDueWake(get().projectId, () => {
+    const cur = get();
+    void dueTourFor(cur, (cur.today ?? localDay)());
+  });
+  // Le jour change application ouverte : un nouveau tour (un par jour). Le minuteur ne fait que lire l'horloge ; rien n'est appelé tant que le jour est le même.
+  const stopTimer = (env.every ?? everyMinute)(() => {
+    const cur = get();
+    const day = (cur.today ?? localDay)();
+    if (day === lastDay) return;
+    lastDay = day;
+    void dueTourFor(cur, day);
+  }, 60_000);
+  return () => {
+    unwake();
+    stopTimer();
+  };
+}
+
 export function useDueRules(o: DueRulesOptions): void {
   const latest = useRef(o);
   latest.current = o;
   useEffect(() => {
     if (!o.active) return undefined;
-    const today = o.today ?? localDay;
-    let lastDay = today();
-    void dueTourFor(latest.current, lastDay);
-    // Le jour change application ouverte : un nouveau tour (un par jour). Le minuteur ne fait que lire l'horloge ; rien n'est appelé tant que le jour est le même.
-    return (o.every ?? everyMinute)(() => {
-      const cur = latest.current;
-      const day = (cur.today ?? localDay)();
-      if (day === lastDay) return;
-      lastDay = day;
-      void dueTourFor(cur, day);
-    }, 60_000);
+    return startDueRules(() => latest.current, { every: o.every });
   }, [o.active, o.projectId, o.viewKey]);
 }
