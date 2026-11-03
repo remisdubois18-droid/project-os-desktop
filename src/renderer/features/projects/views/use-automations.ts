@@ -25,6 +25,8 @@ const NO_RIGHTS: RunRights = { place: false, setDone: false, labels: false, edit
 interface Loaded {
   list: boolean;
   manage: boolean;
+  /** T11b : `automation.setDueRepeat` (régler l'échéance qui se répète d'une carte). */
+  dueSet: boolean;
   rights: RunRights;
   readTemplates: boolean;
   me: string;
@@ -32,8 +34,8 @@ interface Loaded {
 }
 
 /** Droits lus sans trace. Droit partiel = non : un bouton n'est jamais appliqué à moitié (le bouton est grisé avec sa phrase). */
-export async function readRights(projectId: string): Promise<{ list: boolean; manage: boolean; rights: RunRights; readTemplates: boolean }> {
-  const methods = ['automation.list', 'automation.saveButton', 'board.placeCard', 'board.setDone', 'label.attach', 'label.detach', 'items.update', 'board.archiveCards', 'comment.add', 'items.create', 'automation.beginRun', 'automation.finishRun', 'automation.markUndone', 'board.restoreCards', 'label.get', 'board.getDone', 'board.getTemplates'];
+export async function readRights(projectId: string): Promise<{ list: boolean; manage: boolean; dueSet: boolean; rights: RunRights; readTemplates: boolean }> {
+  const methods = ['automation.list', 'automation.saveButton', 'board.placeCard', 'board.setDone', 'label.attach', 'label.detach', 'items.update', 'board.archiveCards', 'comment.add', 'items.create', 'automation.beginRun', 'automation.finishRun', 'automation.markUndone', 'board.restoreCards', 'label.get', 'board.getDone', 'board.getTemplates', 'automation.setDueRepeat'];
   // Deux lectures sans trace pour toute la liste (même règle que `permissionFor` : hors équipe tout est permis ; « selon l'élément » compte pour « non »).
   const status = await call('access.status');
   const decisions = status.team ? (await call('access.myPermissions', { projectId })).capabilities : [];
@@ -45,6 +47,7 @@ export async function readRights(projectId: string): Promise<{ list: boolean; ma
   return {
     list: ok('automation.list'),
     manage: ok('automation.saveButton'),
+    dueSet: ok('automation.setDueRepeat'),
     readTemplates: ok('board.getTemplates'),
     rights: {
       place: ok('board.placeCard'),
@@ -88,6 +91,8 @@ export interface AutomationsUi {
   state: AutomationState | null;
   rights: RunRights;
   manage: boolean;
+  /** Le compte peut régler l'échéance qui se répète d'une carte (T11b). */
+  dueSet: boolean;
   /** Projet modifiable (actif, pas une copie) : sinon les boutons se lisent seulement. */
   writable: boolean;
   me: string;
@@ -104,6 +109,8 @@ export interface AutomationsUi {
   save: (a: { id?: string; scope: ButtonScope; title: string; spec: ButtonSpec }) => Promise<void>;
   setAside: (id: string, aside: boolean) => Promise<void>;
   setPaused: (buttonId: string | null, paused: boolean) => Promise<void>;
+  /** T11b : règle de l'échéance qui se répète d'une carte (valeur absolue ; `null` : la mettre de côté). */
+  setDueRepeat: (itemId: string, rule: { unit: 'day' | 'week' | 'month'; every: number; anchorDay: number } | null, paused?: boolean) => Promise<void>;
   /** Colonnes et modèles du tableau, pour l'éditeur. */
   board: () => Promise<ButtonContext>;
 }
@@ -114,7 +121,7 @@ export function useAutomations(a: { projectId: string; viewKey: string; def: Met
   const { projectId, viewKey, def, skip, writable } = a;
   const q = useQuery<Loaded>(
     async () => {
-      const empty: Loaded = { list: false, manage: false, rights: NO_RIGHTS, readTemplates: false, me: '', state: null };
+      const empty: Loaded = { list: false, manage: false, dueSet: false, rights: NO_RIGHTS, readTemplates: false, me: '', state: null };
       if (skip) return empty;
       const r = await readRights(projectId);
       if (!r.list) return { ...empty, ...r, state: null };
@@ -201,12 +208,20 @@ export function useAutomations(a: { projectId: string; viewKey: string; def: Met
     },
     [projectId, q],
   );
+  const setDueRepeat = useCallback(
+    async (itemId: string, rule: { unit: 'day' | 'week' | 'month'; every: number; anchorDay: number } | null, paused?: boolean) => {
+      await call('automation.setDueRepeat', { projectId, itemId, rule, ...(paused === undefined ? {} : { paused }) });
+      q.reload();
+    },
+    [projectId, q],
+  );
   return {
     ready: d !== undefined && !dead,
     hidden: skip || (d !== undefined && !d.list),
     state: d?.state ?? null,
     rights: effective,
     manage: writable && (d?.manage ?? false),
+    dueSet: writable && (d?.dueSet ?? false),
     writable,
     me,
     station: STATION,
@@ -220,6 +235,7 @@ export function useAutomations(a: { projectId: string; viewKey: string; def: Met
     save,
     setAside,
     setPaused,
+    setDueRepeat,
     board,
   };
 }
