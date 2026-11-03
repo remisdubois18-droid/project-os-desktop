@@ -294,6 +294,8 @@ const INTEGRATED: Record<string, string> = {
   'automations.0002_due_repeats': '8301594d3e6ffcd55efd77dfde253ed5bdc1f3dcad99259f347306f97a777efa',
   // T11c (2026-11-03) : cartes qui se répètent à l'ouverture du tableau ; une table répliquée créée vide (DDL seul) ; figée dès l'intégration (règle 11).
   'automations.0003_card_repeats': 'd957d93174492edee2ca9445fdf3c63fd9b8f3b38ac002c3208d6ca8f3ea3dfd',
+  // T12a (2026-11-03) : règles automatiques du Kanban et leurs exécutions ; deux tables répliquées créées vides (DDL seul) ; figée dès l'intégration (règle 11).
+  'rules.0001_init': '002f3de1fd31d4fc1264cdab1d441f7ab995c627dfeaa121ed7c9b335c5b745a',
   // F3 (2026-10-30) : relais d'un projet, une table propre au poste créée vide (DDL seul) ; figée dès l'intégration (règle 11).
   'projectfile.0001_project_relays': 'f4a485fa19cdeb4d3ccd4de6fe533afcfd68e150824cfca687817998e886ea8d',
   // F1B (2026-11-01) : personnes reconnues par ce poste, une table propre au poste créée vide (DDL seul) ; figée dès l'intégration (règle 11).

@@ -836,6 +836,20 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'automation.restoreRepeat': w('Remettre une carte qui se répète en service', 'projects', project()),
   'automation.setDueRepeat': w('Régler l’échéance qui se répète d’une carte', 'items', item('itemId')),
 
+  /* ---------------------------------------------------------------- Règles automatiques du Kanban (module `rules`, T12a) */
+  // Lire : comme les boutons (groupe « Objets », cible projet) ; un compte à lecture limitée ne lit pas les règles (l'écran n'appelle pas). Écrire, changer,
+  // désactiver, mettre de côté, remettre une règle : le droit de régler les colonnes (groupe « Projets », comme `board.createColumn`). Faire agir une règle
+  // (`begin`, `finish`, `skip`) : droit de modifier une carte (cible projet, comme `automation.beginRun`) ; chaque geste de la règle garde son propre droit,
+  // lu par l'écran avant d'agir. La pause est `automation.setPaused` (T11) : une seule pause pour les boutons et les règles.
+  'rule.list': r('Lire les règles automatiques d’un tableau', 'items', project()),
+  'rule.create': w('Créer une règle automatique', 'projects', project()),
+  'rule.update': w('Modifier, activer ou désactiver une règle automatique', 'projects', project()),
+  'rule.archive': w('Mettre une règle automatique de côté', 'projects', project()),
+  'rule.restore': w('Remettre une règle automatique en service', 'projects', project()),
+  'rule.begin': w('Commencer l’exécution d’une règle automatique', 'items', project()),
+  'rule.finish': w('Terminer l’exécution d’une règle automatique', 'items', project()),
+  'rule.skip': w('Noter qu’une règle automatique n’a pas pu agir', 'items', project()),
+
   /* ---------------------------------------------------------------- Modèles de tableau (T9b) : propres au poste et au compte */
   // Droit ordinaire à cible espace, `anyAccount` comme `projects.create` : un modèle sert à créer un projet et n'ouvre aucune donnée de projet
   // (le service ne lit aucun projet ; le contenu est celui que l'écran a lu avec les droits de la personne). Pas `always` : plafond de 83 atteint.
