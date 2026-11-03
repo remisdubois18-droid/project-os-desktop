@@ -11,10 +11,10 @@ import type { AutomationState } from '../../../../core/contracts/api/automations
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import { toIsoDate } from '../../../../core/domain/dates';
 import { accountOfStatus, call, callFor, toApiError, type AccountPin } from '../../../api/client';
-import { createMissed, planOpenings, runOpening, type OpenCall, type OpenCreated, type OpenMissed, type OpenResult, type OpenRights } from './automation-open';
+import { createMissed, isLentFromHere, LENT_PHRASE, openBlocker, planOpenings, runOpening, type OpenCall, type OpenCreated, type OpenMissed, type OpenResult, type OpenRights } from './automation-open';
 import { readButtonContext, type RunRights } from './automation-run';
 import { undoRun } from './automation-undo';
-import { BLOCK_LENT, BLOCK_PAUSED, BLOCK_READ_ONLY, BLOCK_RIGHT, blockedAtOpening, createdAtOpening, incomplete, missedCreated, missedDates, notApplicable, overCap, undoKept, undoneOpening } from './automation-repeat-messages';
+import { blockedAtOpening, createdAtOpening, incomplete, missedCreated, missedDates, notApplicable, overCap, undoKept, undoneOpening } from './automation-repeat-messages';
 import { STATION } from './use-automations';
 import { readScreenScope } from './use-current-person';
 
@@ -113,13 +113,12 @@ export function useOpenRepeats(a: { projectId: string; viewKey: string; def: Met
       const due = planned.filter((p) => p.notApplicable === null).length;
       // Rien n'est écrit, aucune fenêtre n'est montrée, et le bandeau dit pourquoi.
       const blocked = async (): Promise<string | null> => {
-        if (state.paused) return BLOCK_PAUSED;
-        if (!cur.writable) return BLOCK_READ_ONLY;
-        if (!r.open.create || !r.open.press) return BLOCK_RIGHT;
+        const first = openBlocker({ projectPaused: state.paused, writable: cur.writable, canCreate: r.open.create, canPress: r.open.press });
+        if (first !== null) return first;
         // Projet donné ou prêté depuis ce poste : l'écriture demanderait une confirmation que personne n'a demandée. Jamais appelée en espace d'équipe.
         if (!r.team) {
           const relays = (await callFor(r.account, 'projectfile.relays', {})) as { projectId: string; role: string; state: string }[];
-          if (relays.some((x) => x.projectId === cur.projectId && x.role === 'gave' && x.state === 'open')) return BLOCK_LENT;
+          if (isLentFromHere(relays, cur.projectId)) return LENT_PHRASE;
         }
         return null;
       };

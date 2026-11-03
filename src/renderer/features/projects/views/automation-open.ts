@@ -19,7 +19,7 @@ import { serializeEffects, type EffectCard } from '../../../../core/domain/autom
 import { findType } from '../../../../core/domain/method-model';
 import { LENT_REASON, type ButtonContext } from './automation-run';
 import { runTemplateCard, type CopyCall } from './card-copy-run';
-import { REPEAT_NA_COLUMN, REPEAT_NA_MODEL } from './automation-repeat-messages';
+import { BLOCK_LENT, BLOCK_PAUSED, BLOCK_READ_ONLY, BLOCK_RIGHT, REPEAT_NA_COLUMN, REPEAT_NA_MODEL } from './automation-repeat-messages';
 
 export type OpenCall = CopyCall;
 
@@ -173,6 +173,25 @@ async function createOccurrence(
   }
   return { repeatId: p.repeat.id, date, item, run: finished, due, incomplete: problems.length > 0 ? problems.join(' ; ') : null };
 }
+
+/**
+ * Ce qui empêche d'écrire à l'ouverture, avant tout appel (sans trace, sans fenêtre) : la phrase à dire, ou `null`. Ordre : pause du projet, projet qui ne se
+ * modifie pas (clos, archivé), droit de créer et de réclamer. Le prêt se juge ensuite (`isLentFromHere`), seulement hors espace d'équipe.
+ */
+export function openBlocker(a: { projectPaused: boolean; writable: boolean; canCreate: boolean; canPress: boolean }): string | null {
+  if (a.projectPaused) return BLOCK_PAUSED;
+  if (!a.writable) return BLOCK_READ_ONLY;
+  if (!a.canCreate || !a.canPress) return BLOCK_RIGHT;
+  return null;
+}
+
+/** Le projet est-il donné ou prêté **depuis ce poste** (relais ouvert, ce poste a donné) ? Écrire demanderait une confirmation que personne n'a demandée. */
+export function isLentFromHere(relays: readonly { projectId: string; role: string; state: string }[], projectId: string): boolean {
+  return relays.some((r) => r.projectId === projectId && r.role === 'gave' && r.state === 'open');
+}
+
+/** Phrase d'un projet prêté (le bandeau la dit avec le nombre de cartes qui devaient être créées). */
+export const LENT_PHRASE = BLOCK_LENT;
 
 export interface OpenArgs {
   ctx: ButtonContext;

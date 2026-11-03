@@ -76,7 +76,11 @@ describe('T11b : opérations forgées reçues (leçon L2)', () => {
       ['f-rule-cle-en-trop', 'automation.setDueRepeat', { ...set, rule: { unit: 'day', every: 1, anchorDay: 1, script: 'x' } }],
       ['f-rule-identifiant', 'automation.setDueRepeat', { ...set, itemId: 'pas-un-identifiant' }],
     ];
-    for (const [id, method, params] of forgeries) forge(w.n, tpl(method), id, params);
+    for (const [id, method, params] of forgeries) {
+      forge(w.n, tpl(method), id, params);
+      // Une création forgée porte un identifiant imposé NEUF (sinon elle serait refusée pour cause de clé déjà prise, et l'essai ne prouverait pas la garde).
+      if (method === 'automation.setDueRepeat') w.n.requireSession().db.run('UPDATE sync_ops SET created_ids = ? WHERE id = ?', JSON.stringify([newId()]), id);
+    }
     // La file continue : un geste légitime après les forgeries arrive partout.
     await w.n.call('automation.setDueRepeat', { projectId: pid, itemId: cards[1]!.id, rule: legit });
     await settle(w);
