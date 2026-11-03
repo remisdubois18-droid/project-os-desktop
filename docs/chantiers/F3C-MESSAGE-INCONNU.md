@@ -1,0 +1,43 @@
+# F3C-MESSAGE-INCONNU — Un message neutre quand un fichier d'une personne non reconnue est dans le dossier partagé
+
+- **Branche** : `claude/f3c-message-inconnu` (depuis la tête de `claude/scr-integration` ; cite le SHA exact à l'étape 0).
+- **Identifiant de chantier** : `F3C-MESSAGE-INCONNU`.
+- **UC** : UC-42 (partage de projet par le dossier partagé : partiel), UC-36 (reconnaître une personne). Suite de F1B (D-99, point ouvert) et de F3B (messages de fin de prêt).
+- **Décision** : **D-129, confirmée par le propriétaire le 2026-11-03** (« Oui, un message neutre ») : quand le dossier partagé contient un fichier du projet signé par une personne **que ce poste ne reconnaît pas encore**, un message **neutre** s'affiche : « Un fichier d'une personne non reconnue est dans le dossier partagé », avec un bouton qui mène à la page Partage pour la reconnaître (« C'est bien cette personne », D-88). **Ni nom de projet, ni nom de personne, ni contenu, ni nombre** tant qu'elle n'est pas reconnue.
+- **Estimation** : 4 à 8 $ [H]. Un seul lot.
+
+## Constats (relus le 2026-11-03 ; rouvre-les avant de coder)
+
+1. `src/backend/modules/projectfile/end-notices.ts` (F3B, corrigé à l'intégration de F1B, D-99) calcule les messages de fin de prêt depuis les **en-têtes** du dossier partagé (aucun corps lu) et **ne garde que les entrées signées `mine` ou `recognized`** : un fichier d'une personne inconnue ne produit aucun message (échec sûr voulu par D-99).
+2. Écran : `src/renderer/features/sharing/use-end-notices.ts`, `RelayEndNotices.tsx`, `end-notice-messages.ts`, branchés dans `src/renderer/shell/WorkspaceLayout.tsx` ; fermeture d'un clic écrite aux réglages du poste (`projectfile.dismissEndNotice`, `END_NOTICES_CLOSED_MAX`).
+3. États de signature (F1B) : `mine`, `recognized`, `unknown`, `retired`, `unsigned`, `invalid`. **Seul `unknown`** donne le message neutre (un fichier `invalid` ou `unsigned` est déjà refusé ailleurs avec sa phrase ; ne pas les mélanger).
+
+## Mission
+
+**Étape 0** (aucun code) : SHA ; relis F1B (`docs/chantiers/F1B-SIGNATURE-FICHIER.md`, Limites), F3B (`F3B-PRET-CONFIRMATION.md`), D-88, D-94, D-99 ; relève comment la page Partage liste les fichiers et propose « C'est bien cette personne ».
+
+**Étape 1 — essais rouges d'abord** : intégration : un dossier partagé avec un fichier signé par une personne inconnue → l'API rend **un seul** indicateur neutre (un booléen ou un compte **non exposé** à l'écran : l'écran ne dit jamais combien), sans nom de projet, sans nom ni empreinte de personne ; après « C'est bien cette personne », l'indicateur disparaît et les messages ordinaires de F3B reprennent ; un fichier `invalid` ou `unsigned` ne déclenche pas ce message ; espace d'équipe : aucun message (comme F3B) ; un dossier qui ne répond pas : rien, aucune erreur au lancement. Écran (unit-web) et e2e : le message s'affiche au lancement, en mots simples, se ferme d'un clic (fermeture gardée aux réglages du poste, comme F3B), le bouton mène à la page Partage, le focus est rendu à un contrôle visible.
+
+**Étape 2 — correction** ; **étape 3 — preuve** : typecheck, lint:boundaries, lint:overlaps, vitest ciblé puis complet, e2e du partage (f1b, f2, f3, f3b) et e2e complet ; guide `docs/guide/16-partage-de-projet.md` : la phrase de D-99 (« tant qu'une personne n'est pas reconnue, aucun message ») devient vraie avec le nouveau comportement ; journal, limites.
+
+## Fichiers attribués (seuls modifiables)
+
+- `src/backend/modules/projectfile/end-notices.ts` (uniquement l'indicateur neutre ; fichier de F3B et F1B, clos ; passage accordé le 2026-11-03 par ORCH) et le contrat `src/core/contracts/api/projectfile.ts` (uniquement le champ neutre du résultat ; COORD ; passage accordé le 2026-11-03 par ORCH).
+- `src/renderer/features/sharing/use-end-notices.ts`, `src/renderer/features/sharing/RelayEndNotices.tsx`, `src/renderer/features/sharing/end-notice-messages.ts` (uniquement le message neutre et son bouton ; fichiers de F3B, clos ; passage accordé le 2026-11-03 par ORCH).
+- `docs/guide/16-partage-de-projet.md` (uniquement la phrase de D-99 et une phrase neuve ; fichier de S ; passage accordé le 2026-11-03 par ORCH).
+- Nouveaux : `tests/integration/f3c-message-inconnu.test.ts`, `tests/unit-web/f3c-message-inconnu.test.ts`, `tests/e2e/f3c-message-inconnu.spec.ts`.
+- `docs/chantiers/F3C-MESSAGE-INCONNU.md` (cette fiche).
+
+## Journal
+
+(Une ligne par étape.)
+
+2026-11-03 — **Accord d'ORCH avant lancement** (D-129) : annonces P-6 écrites au journal de S (guide 16) et à `docs/coordination/LIVRAISONS.md` (contrat) ; F1B, F3B clos : cette entrée tient lieu d'annonce. Enchaîne SANS demander de validation ; arrête-toi à la fin prouvée et poussée, ou si une décision manque réellement. Leçons : e2e COMPLET avant de livrer ; droit lu puis appel : `decisionFor`/`callFor` (D-121) ; la reprise du focus du partage (`focusId`) attend maintenant en temps réel (D-128) ; pousse souvent, la machine peut redémarrer.
+
+## Demandes au coordinateur
+
+## Limites
+
+## Règles de travail
+
+Applique `CLAUDE.md`. Ne modifie que les « Fichiers attribués ». Aucun nom, aucun titre, aucun nombre d'un fichier d'une personne non reconnue n'atteint l'écran. Exécute réellement les vérifications. Pousse souvent : la machine peut redémarrer.
