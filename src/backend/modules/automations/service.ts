@@ -520,7 +520,7 @@ export class AutomationService {
       const project = this.project(p.projectId, true);
       const row = this.run(project.id, p.runId);
       // Rejeu du bilan d'une avance déjà terminée chez ce poste (l'autre poste l'a terminée avant de nous recevoir) : fusion déterministe, jamais un refus.
-      const rival = this.replayed && row.source_kind === 'due' && p.nextCard !== undefined && (row.status === 'done' || row.status === 'partial');
+      const rival = this.replayed && ((row.source_kind === 'due' && p.nextCard !== undefined) || row.source_kind === 'repeat') && (row.status === 'done' || row.status === 'partial');
       if (!rival && !canTransitionRun(row.status, p.status)) throw new PosError('IMMUTABLE', 'Cette exécution est déjà terminée.');
       const effects = parseEffects(p.effects);
       if (!effects) throw new PosError('VALIDATION', 'Le bilan de cette exécution est invalide ou trop long (16 Ko au plus) : rien n’a été enregistré.');
@@ -545,6 +545,12 @@ export class AutomationService {
         project.id, project.id, RUNS_WITH_EFFECTS_MAX,
       );
       if (row.source_kind === 'repeat') {
+        // Deux postes ont créé la carte de la même date avant de se recevoir : chacun a terminé SA ligne. À la réception, le bilan le plus petit (texte du
+        // bilan, puis état) l'emporte partout, quel que soit l'ordre d'arrivée : les tables convergent. La carte de l'autre poste reste une carte ordinaire.
+        if (rival) {
+          if (`${row.effects}\u0000${row.status}` > `${JSON.stringify(effects)}\u0000${p.status}`) this.s.db.run('UPDATE automation_runs SET status = ?, effects = ?, finished_at = ? WHERE id = ?', p.status, JSON.stringify(effects), now, row.id);
+          return this.toRun(this.run(project.id, row.id), new Map(), true);
+        }
         const created = effects.cards.find((c) => c.created);
         const ref = created ? (this.s.db.get<{ ref: string }>('SELECT ref FROM items WHERE id = ?', created.id)?.ref ?? null) : null;
         this.record(project.id, created?.id ?? project.id, 'automation.repeat_finished', ref ? `Carte créée par une répétition : ${ref}` : 'Carte qui se répète : aucune carte créée', {
