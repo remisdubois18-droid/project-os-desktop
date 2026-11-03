@@ -67,6 +67,11 @@ import { KanbanTemplateLayer, type TemplateLayerOpen } from './KanbanTemplatesDi
 import { fromTemplateLimit } from './kanban-template-messages';
 import { useTemplatesState } from './use-templates-state';
 import { AutomationsDialog } from './AutomationsDialog';
+import { KanbanCopyBoardDialog } from './KanbanCopyBoardDialog';
+import { KanbanModelDialog } from './KanbanModelDialog';
+import { useBoardCopyRights } from './use-board-copy';
+import { isFreeBoardProject } from '../../../../core/domain/board-copy';
+import { useNavigation } from '../../../shell/navigation';
 import { useAutomations } from './use-automations';
 import './kanban-select.css';
 import { CREATED, copyCardRanks, dragCarriesColumn, effectiveFolded, foldRules, intakeAfterSteps, neighbourPlacement, planArrangement, rankAfterSource, runArrangement, type ArrangeAction } from '../../../../core/domain/board-arrange';
@@ -126,9 +131,13 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   // T5b : fenêtre des modèles de carte (liste, ou création dans une colonne) ; droits et modèles lus sans trace pour un compte limité.
   const [tplOpen, setTplOpen] = useState<TemplateLayerOpen>(null);
   const [automationsOpen, setAutomationsOpen] = useState(false);
+  // T9b : fenêtre « Copier le tableau » ou « Garder comme modèle de tableau » ; remise à zéro quand le projet, le tableau ou le droit change (leçon 6).
+  const [boardDialog, setBoardDialog] = useState<'copy' | 'model' | null>(null);
+  const { navigate } = useNavigation();
   // L6 : la vue est réutilisée d'un projet à l'autre ; la fenêtre ne reste pas ouverte sur le projet suivant.
   useEffect(() => setAutomationsOpen(false), [ctx.project.id]);
   const templates = useTemplatesState(ctx.project.id, copy);
+  const boardCopyRights = useBoardCopyRights(copy);
   const [archiveBusy, setArchiveBusy] = useState<string | null>(null);
   // Carte dont la case a le focus : si la carte disparaît du tableau (retirée par un autre poste), le focus va au bouton « Filtrer ».
   const doneFocus = useRef<{ id: string; ref: string } | null>(null);
@@ -301,6 +310,24 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     setLive(doneCardGone(f.ref));
   });
 
+  // T9b : « Copier le tableau » et « Garder comme modèle » : tableau libre, lu en entier (droit lu sans trace, comme les modèles de carte), jamais une copie reçue.
+  const freeBoard = isFreeBoardProject({ methodKey: ctx.project.methodKey, phases: def.phases.length, types: def.objectTypes });
+  const readsAll = !copy && !board.fallback && !labels.limited && !archive.limited && templates.rights.read && templates.templates !== null;
+  const canCopyBoard = freeBoard && readsAll && boardCopyRights.create;
+  const canSaveModel = freeBoard && readsAll && boardCopyRights.model;
+  useEffect(() => {
+    setBoardDialog(null);
+  }, [ctx.project.id, view.key]);
+  useEffect(() => {
+    if ((boardDialog === 'copy' && !canCopyBoard) || (boardDialog === 'model' && !canSaveModel)) setBoardDialog(null);
+  }, [boardDialog, canCopyBoard, canSaveModel]);
+  // Un changement de compte ferme la fenêtre : le nom saisi et la copie en cours n'appartiennent pas au nouveau compte (leçon 6).
+  const dialogAccount = useRef(boardCopyRights.account);
+  useEffect(() => {
+    if (!boardCopyRights.ready) return;
+    if (dialogAccount.current !== boardCopyRights.account) setBoardDialog(null);
+    dialogAccount.current = boardCopyRights.account;
+  }, [boardCopyRights.ready, boardCopyRights.account]);
   if (info.mode === 'mixed') return <p className="muted">{MODE_MIXED}</p>;
   if (!board.ready) return null;
   // Une carte archivée n'est plus sur le tableau (ni « 2 sur 5 », ni limite, ni glisser, ni ajout) : la règle est celle du noyau.
@@ -538,6 +565,8 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     canSelect: select.allowed && !select.active,
     canTemplates: !copy && templates.rights.read && templates.templates !== null,
     canAutomations: !copy && automations.ready && !automations.hidden,
+    canCopyBoard: canCopyBoard,
+    canSaveModel: canSaveModel,
     canClose: pilot?.('projects.close') === true,
     canReopen: pilot?.('projects.reopen') === true,
   });
@@ -585,6 +614,8 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     else if (key === 'select') select.enter();
     else if (key === 'templates') setTplOpen({ kind: 'list' });
     else if (key === 'automations') setAutomationsOpen(true);
+    else if (key === 'copyBoard') setBoardDialog('copy');
+    else if (key === 'saveModel') setBoardDialog('model');
     else if (key === 'history') ctx.showTab('history');
     else closure.start(key);
   };
@@ -1307,6 +1338,11 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
           />
         )}
         <ClosureEntryDialogs ctx={ctx} entry={closure} />
+        {boardDialog !== null && (
+          boardDialog === 'copy'
+            ? <KanbanCopyBoardDialog project={ctx.project} view={view} types={def.objectTypes} cardCount={columns.reduce((n, c) => n + c.cards.length, 0)} onClose={() => { setBoardDialog(null); focusUi('[data-testid="kanban-board-menu"]'); }} onOpen={(id) => navigate({ kind: 'project', projectId: id, tab: 'view:kanban' })} />
+            : <KanbanModelDialog project={ctx.project} view={view} types={def.objectTypes} cardCount={columns.reduce((n, c) => n + c.cards.length, 0)} onClose={() => { setBoardDialog(null); focusUi('[data-testid="kanban-board-menu"]'); }} />
+        )}
         {automationsOpen && <AutomationsDialog ui={automations} onClose={() => setAutomationsOpen(false)} editorBoard={automations.board} />}
         <KanbanTemplateLayer
           open={tplOpen}
