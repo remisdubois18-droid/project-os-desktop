@@ -72,21 +72,29 @@ const everyMinute = (fn: () => void, ms: number): (() => void) => {
   return () => clearInterval(id);
 };
 
+/**
+ * Pilote hors React (essais) : un tour à l'ouverture, un autre quand le jour change application ouverte. Renvoie l'arrêt.
+ * `get` rend les options courantes de l'écran.
+ */
+export function startDueRules(get: () => DueRulesOptions, env: { every?: (fn: () => void, ms: number) => () => void } = {}): () => void {
+  const today = get().today ?? localDay;
+  let lastDay = today();
+  void dueTourFor(get(), lastDay);
+  // Le jour change application ouverte : un nouveau tour (un par jour). Le minuteur ne fait que lire l'horloge ; rien n'est appelé tant que le jour est le même.
+  return (env.every ?? everyMinute)(() => {
+    const cur = get();
+    const day = (cur.today ?? localDay)();
+    if (day === lastDay) return;
+    lastDay = day;
+    void dueTourFor(cur, day);
+  }, 60_000);
+}
+
 export function useDueRules(o: DueRulesOptions): void {
   const latest = useRef(o);
   latest.current = o;
   useEffect(() => {
     if (!o.active) return undefined;
-    const today = o.today ?? localDay;
-    let lastDay = today();
-    void dueTourFor(latest.current, lastDay);
-    // Le jour change application ouverte : un nouveau tour (un par jour). Le minuteur ne fait que lire l'horloge ; rien n'est appelé tant que le jour est le même.
-    return (o.every ?? everyMinute)(() => {
-      const cur = latest.current;
-      const day = (cur.today ?? localDay)();
-      if (day === lastDay) return;
-      lastDay = day;
-      void dueTourFor(cur, day);
-    }, 60_000);
+    return startDueRules(() => latest.current, { every: o.every });
   }, [o.active, o.projectId, o.viewKey]);
 }

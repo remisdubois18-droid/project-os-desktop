@@ -314,3 +314,8 @@ export function createDueTourGate(): { enter: (projectId: string) => boolean; le
     },
   };
 }
+
+/** Levée de la pause du projet (pas d'un seul bouton) : réveille le pilote d'échéance du projet. */
+export function wakeAfterPause(_a: { projectId: string; buttonId?: string | null; paused: boolean }): void {
+  /* à écrire */
+}
