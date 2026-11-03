@@ -106,4 +106,38 @@ describe('T11a : les boutons ne font pas avancer le projet', () => {
     const now = await survey(w.app, [w.projectId]);
     expect(now).toEqual(was);
   }, 300_000);
+
+  it('T11b : cocher « Terminé » sur une carte dont l’échéance se répète : +1 carte (la propre qui remplace la terminée), ni étape, ni fiche du projet, ni portefeuille, ni charge, ni clôture ne bougent', async () => {
+    const w = await setup(3);
+    env = w.env;
+    const [card] = w.items as [(typeof w.items)[number]];
+    await w.app.call('items.update', { id: card.id, rev: card.rev, fields: { echeance: '2026-03-10' } });
+    await w.app.call('automation.setDueRepeat', { projectId: w.projectId, itemId: card.id, rule: { unit: 'month', every: 1, anchorDay: 10 } });
+    const was = await survey(w.app, [w.projectId]);
+    const before = await w.app.call('items.list', { projectId: w.projectId });
+    await w.app.call('board.setDone', { itemId: card.id, done: true });
+    const state = await w.app.call('automation.list', { projectId: w.projectId });
+    const { runDueRepeat } = await import('../../src/renderer/features/projects/views/automation-due');
+    const { context, callOf } = await import('./t11-exec-montage');
+    const r = await runDueRepeat(callOf(w.app), {
+      ctx: await context(w.app, w.projectId),
+      item: await w.app.call('items.get', { id: card.id }),
+      series: state.dueRepeats[0]!.series,
+      rule: { unit: 'month', every: 1, anchorDay: 10 },
+      today: TODAY,
+      station: 'poste-essai',
+      rights: { readLabels: true, readChecklist: true, attachLabels: true, addEntries: true, addLists: true, placeCard: true, reorder: true, create: true, archive: true, press: true },
+    });
+    expect(r).toMatchObject({ status: 'done', archived: true, nextDue: '2026-04-10' });
+    const after = await w.app.call('items.list', { projectId: w.projectId });
+    expect(after).toHaveLength(before.length + 1); // la carte propre : un de plus, jamais deux
+    for (const b of before) {
+      const a = after.find((x) => x.id === b.id)!;
+      expect([a.state, a.phase, a.typeKey, a.title, a.ref, a.deletedAt, a.origin]).toEqual([b.state, b.phase, b.typeKey, b.title, b.ref, b.deletedAt, b.origin]);
+    }
+    const created = after.find((i) => !before.some((b) => b.id === i.id))!;
+    expect([created.state, created.phase, created.typeKey, created.title]).toEqual([card.state, card.phase, card.typeKey, card.title]);
+    expect(await survey(w.app, [w.projectId])).toEqual(was);
+  }, 300_000);
 });
+
