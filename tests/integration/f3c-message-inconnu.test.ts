@@ -97,6 +97,20 @@ describe('F3C — un message neutre pour une personne non reconnue', () => {
     }
   });
 
+  it('coffre verrouillé : les fichiers de ce poste ne passent jamais pour ceux d’un inconnu (aucune fausse alerte)', async () => {
+    const kit5 = await signKit();
+    try {
+      await call(kit5.paul.app, 'projectfile.deposit', { projectId: kit5.seed.projectId, plain: true });
+      expect((await out(kit5.paul)).unknownFile).toBeUndefined();
+      kit5.paul.vault.locked = true;
+      const r = await out(kit5.paul);
+      expect(r.unknownFile).toBeUndefined();
+      expect(r.notices).toEqual([]);
+    } finally {
+      kit5.env.cleanup();
+    }
+  });
+
   it('dossier qui ne répond pas ou absent : rien, aucune erreur ; espace d’équipe : refus comme F3B', async () => {
     const kit4 = await signKit();
     try {

@@ -16,6 +16,7 @@ import type { SecretStore } from '../../app/secrets';
 import type { AppSettingsStore } from '../../app/settings';
 import { END_NOTICES_CLOSED_MAX } from '../../app/settings';
 import type { WorkspaceSession } from '../../workspace/session';
+import { readOwnSigner } from './signature';
 import { listProjectFiles, type ListInternals } from './list';
 import { RELAY_TABLE, type RelayRow } from './relay';
 import { isTeamSpace, refusal } from './service';
@@ -64,7 +65,10 @@ export async function endNotices(input: Input, internals: ListInternals = {}): P
     // F1B (D-88) : un message « rendu » ou « repris » ne s'appuie que sur un fichier signé par ce poste ou par une personne reconnue ;
     // un en-tête forgé, non signé ou signé par un inconnu ne fabrique jamais de message.
     // F3C (D-129) : un fichier d'une personne non reconnue (état `unknown` seul, ni `invalid` ni `unsigned`) ne produit qu'un indicateur neutre.
-    unknownIds = list.entries.flatMap((e) => (e.signature?.state === 'unknown' ? [e.signature.fingerprint ?? e.fileName] : []));
+    // Coffre verrouillé ou inutilisable : ce poste ne peut pas reconnaître ses propres fichiers, ils paraîtraient « inconnus » à tort.
+    // Dans ce cas (ou sans coffre à consulter) aucun message neutre : échec sûr, jamais une fausse alerte.
+    const own = input.secrets ? readOwnSigner(input.secrets).state : 'unavailable';
+    if (own === 'ready' || own === 'none') unknownIds = list.entries.flatMap((e) => (e.signature?.state === 'unknown' ? [e.signature.fingerprint ?? e.fileName] : []));
     entries = list.entries.filter((e) => e.signature?.state === 'mine' || e.signature?.state === 'recognized');
   } catch {
     return { notices: [] }; // jamais une erreur au lancement
