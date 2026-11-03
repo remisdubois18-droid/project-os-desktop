@@ -77,6 +77,12 @@ test('un fichier d’une personne non reconnue : message neutre au lancement, Vo
     m = marie.page;
     await expect(m.locator('.sidebar-ws-name')).toHaveText('Espace de Marie');
     const notice = m.locator('[data-end-notice="unknown-file"]');
+    /* Coffre verrouillé au lancement : ce poste ne sait pas reconnaître ses propres fichiers, donc aucune fausse alerte (échec sûr). */
+    await expect.poll(async () => (await invoke(m, 'projectfile.endNotices', {})).unknownFile).toBeUndefined();
+    await expect(notice).toHaveCount(0);
+    await ensureTestVault(m); // déverrouille le coffre, puis le message se lit de nouveau au lancement de l'écran
+    await m.reload();
+    await expect(m.locator('.sidebar-ws-name')).toHaveText('Espace de Marie');
     await expect(notice).toHaveCount(1);
     await expect(notice).toHaveAttribute('role', 'status');
     await expect(notice).toHaveText(new RegExp(`^${NEUTRAL}`));
@@ -98,7 +104,10 @@ test('un fichier d’une personne non reconnue : message neutre au lancement, Vo
     marie = await launch(marieBox);
     m = marie.page;
     await expect(m.locator('.sidebar-ws-name')).toHaveText('Espace de Marie');
+    await ensureTestVault(m);
     await expect.poll(async () => (await invoke(m, 'projectfile.endNotices', {})).unknownFile).toBeUndefined();
+    await m.reload();
+    await expect(m.locator('.sidebar-ws-name')).toHaveText('Espace de Marie');
     await expect(m.locator('[data-end-notice="unknown-file"]')).toHaveCount(0);
 
     /* Une autre personne inconnue ferait revenir le message : ici, après « C'est bien cette personne », plus rien (même sans fermeture). */
