@@ -109,6 +109,7 @@ const EXCEPTIONS: Record<string, string> = {
   ...Object.fromEntries(['connectors.mailCreate', 'connectors.mailArchive', 'connectors.mailTest', 'connectors.mailMessages', 'connectors.mailPreviewSend'].map((m) => [m, 'connexion de messagerie du poste, aucune ligne de projet'])),
   ...Object.fromEntries(['access.enableTeam', 'access.disableTeam', 'access.createAccount', 'access.updateAccount', 'access.createRole', 'access.updateRole', 'access.deleteRole', 'access.assign', 'access.unassign', 'access.shareProject', 'access.transferProjectOwner'].map((m) => [m, 'comptes et droits : n’existent qu’en équipe, où le garde est inactif (F3 : l’équipe ne donne ni ne reprend ni ne rend)'])),
   ...Object.fromEntries(['recordingShares.setAuthorization', 'recordingShares.requestGrant', 'recordingShares.decideGrant', 'recordingShares.publish', 'recordingShares.stop', 'recordingShares.stopAsManager', 'recordingShares.purge', 'recordingShares.purgeAsManager', 'recordingShares.setAutoRetention', 'recordingShares.publishProposals'].map((m) => [m, 'partage d’enregistrements : fonction d’équipe, où le garde est inactif'])),
+  ...Object.fromEntries(['boardmodel.save', 'boardmodel.archive', 'boardmodel.restore'].map((m) => [m, 'modèles de tableau du poste et du compte (table propre au poste), aucune ligne de projet'])),
   ...Object.fromEntries(['ui.setPreferences', 'ui.resetPreferences', 'ui.adoptTemplate', 'ui.publishTeamTemplate', 'ui.retireTeamTemplate'].map((m) => [m, 'préférences d’affichage, aucune ligne de projet'])),
 };
 
