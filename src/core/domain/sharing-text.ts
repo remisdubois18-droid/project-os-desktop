@@ -87,6 +87,9 @@ const REFUSALS: Record<ProjectFileReason, SharingText> = {
   not_given: { finding: 'Ce projet n’a pas de don en cours sur ce poste.', advice: `Il n’y a rien à reprendre ni à prolonger. ${NOTHING_WRITTEN}` },
   date_invalid: { finding: 'La date de fin n’est pas valable : elle doit être un jour réel du calendrier, pas avant aujourd’hui et dans les trois ans.', advice: `Choisissez une autre date, ou laissez vide pour donner définitivement. ${NOTHING_WRITTEN}` },
   already_taken: { finding: 'Vous avez déjà repris ce don sur ce poste.', advice: `Il n’est pas repris une seconde fois. ${NOTHING_CHANGED}` },
+  handed_back_update: { finding: 'Ce projet a été rendu depuis ce poste : seul un nouveau prêt ou don de ce projet peut être repris ici.', advice: `Gardez votre copie en lecture. ${NOTHING_CHANGED}` },
+  handed_back_give: { finding: 'Ce projet a été rendu depuis ce poste.', advice: `Le donner ou le prêter revient à la personne qui le tient maintenant. ${NOTHING_WRITTEN}` },
+  handed_back_redo: { finding: 'Ce projet a changé depuis son rendu.', advice: `Le fichier de retour n’est pas refait. ${NOTHING_WRITTEN}` },
   in_trash: { finding: 'Ce projet est dans la corbeille de ce poste.', advice: `Restaurez-le d’abord, puis recommencez. ${NOTHING_WRITTEN}` },
   // Signature des fichiers (F1B). Aucune phrase ne reprend un nom ni un repère du fichier.
   unsigned: {

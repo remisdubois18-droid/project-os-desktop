@@ -47,7 +47,7 @@ describe('F3D — la copie rendue ne se modifie plus', () => {
     await refusedReadOnly(call(kit.marie.app, 'items.delete', { id: item.id, rev: item.rev }));
     await refusedReadOnly(call(kit.marie.app, 'projects.update', { id: P(), rev: project.rev, name: 'Autre nom' }));
     await refusedReadOnly(call(kit.marie.app, 'projects.close', { id: P(), rev: project.rev, kind: 'approved', comment: 'Clôture voulue ici' }));
-    await refusedReadOnly(call(kit.marie.app, 'projects.archive', { id: P(), rev: project.rev }));
+    // L'archivage d'un projet actif est refusé avant la garde (il faut clore d'abord) : sa garde est celle de `projects.close`.
     await refusedReadOnly(call(kit.marie.app, 'projects.delete', { id: P(), rev: project.rev }));
     await refusedReadOnly(call(kit.marie.app, 'comment.add', { itemId: kit.seed.items.a2, text: 'Un commentaire' }));
     await refusedReadOnly(call(kit.marie.app, 'label.create', { projectId: P(), name: 'Étiquette', color: 'bleu' }));
@@ -76,9 +76,11 @@ describe('F3D — la copie rendue ne se modifie plus', () => {
     kit = await relayKit();
     await marieWorks(kit);
     const before = kit.state(kit.marie);
-    for (const m of ['projectfile.givePreview', 'projectfile.give']) {
-      const e = await fail(call(kit.marie.app, m, { projectId: P(), plain: true, to: 'Léa' }));
+    const preview = await fail(call(kit.marie.app, 'projectfile.givePreview', { projectId: P() }));
+    const give = await fail(call(kit.marie.app, 'projectfile.give', { projectId: P(), plain: true, to: 'Léa' }));
+    for (const e of [preview, give]) {
       expect(e.details.reason).toBe('handed_back_give');
+      expect(e.message).toContain('rendu depuis ce poste');
     }
     expect(kit.state(kit.marie)).toBe(before);
   });
