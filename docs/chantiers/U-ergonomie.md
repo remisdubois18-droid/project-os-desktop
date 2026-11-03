@@ -1023,3 +1023,5 @@ La coordination reprend de façon bornée les adaptations dans ses fichiers part
 2026-11-02 — **Annonce d'ORCH (P-6) : passages accordés à T11-AUTOMATISATION-1, lot T11a** (D-119) pour `KanbanView.tsx`, `ItemEditor.tsx` (boutons de carte), le menu du tableau et les fichiers de vues que la fiche liste, et à **T10-RECHERCHE-GLOBALE, lot T10c** pour la fenêtre de recherche, « uniquement » ce que les fiches écrivent. Aucune session ne tourne pour U.
 
 2026-11-02 — **Annonce d'ORCH (P-6) : passages accordés à AIDE-T6-T10** (D-120) pour `docs/ergonomie/GLOSSAIRE.md` (lignes neuves seulement) et `src/renderer/features/help/functions-help.tsx` (sujet Kanban et au plus deux sujets neufs), « uniquement » ce que `docs/chantiers/AIDE-T6-T10.md` écrit.
+
+2026-11-03 — **Annonce d'ORCH (P-6) : passages accordés à T11-AUTOMATISATION-1 (lots T11b, T11c)** et **T9-PROJETS-FAVORIS-COPIE (lot T9b)** (D-123) pour `KanbanView.tsx`, `ItemEditor.tsx`, le menu du tableau, la page des projets et les fichiers de vues que les fiches listent pour ces lots, « uniquement » ce qu'elles écrivent. Aucune session ne tourne pour U.
