@@ -18,6 +18,10 @@ function createAutomationHandlers(ctx: ModuleContext): Handlers<keyof Automation
     'automation.beginRun': (p) => c().beginRun(p),
     'automation.finishRun': (p) => c().finishRun(p),
     'automation.markUndone': (p) => c().markUndone(p),
+    'automation.setDueRepeat': (p) => c().setDueRepeat(p),
+    'automation.saveRepeat': (p) => c().saveRepeat(p),
+    'automation.archiveRepeat': (p) => c().setRepeatArchived(p.projectId, p.id, true),
+    'automation.restoreRepeat': (p) => c().setRepeatArchived(p.projectId, p.id, false),
   };
 }
 
@@ -26,14 +30,17 @@ export const automationsModule: BackendModule = {
   migrations: automationsMigrations,
   createHandlers: createAutomationHandlers,
   /**
-   * Réplication : les trois tables sont répliquées, de portée projet (colonne `project_id`). Les écritures sont captées et rejouées ;
+   * Réplication : les six tables sont répliquées, de portée projet (colonne `project_id`). Les écritures sont captées et rejouées ;
    * les identifiants d'un bouton sont créés par `session.newEntityId()` (imposés au rejeu), celui d'une exécution est dérivé de sa clé
    * (déterministe). **Aucune méthode du module ne déclenche de geste** : le rejeu transporte des lignes et des écritures ordinaires.
    */
-  replication: { replicatedTables: ['automation_buttons', 'automation_settings', 'automation_runs'] },
+  replication: { replicatedTables: ['automation_buttons', 'automation_settings', 'automation_runs', 'automation_due_repeats', 'automation_due_occurrences', 'automation_card_repeats'] },
   tableScopes: {
     automation_buttons: { kind: 'project', project: { column: 'project_id' } },
     automation_settings: { kind: 'project', project: { column: 'project_id' } },
     automation_runs: { kind: 'project', project: { column: 'project_id' } },
+    automation_due_repeats: { kind: 'project', project: { column: 'project_id' } },
+    automation_due_occurrences: { kind: 'project', project: { column: 'project_id' } },
+    automation_card_repeats: { kind: 'project', project: { column: 'project_id' } },
   },
 };

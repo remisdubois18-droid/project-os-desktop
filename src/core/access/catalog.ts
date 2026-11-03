@@ -828,6 +828,13 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'automation.beginRun': w('Commencer l’exécution d’un bouton', 'items', project()),
   'automation.finishRun': w('Terminer l’exécution d’un bouton', 'items', project()),
   'automation.markUndone': w('Noter l’annulation d’une exécution de bouton', 'items', project()),
+  // T11b : l'échéance qui se répète est un réglage de la carte (droit de modifier cette carte) ; l'avance elle-même passe par `beginRun`/`finishRun`.
+  // T11c : créer, modifier, mettre de côté une carte qui se répète : le droit de régler les colonnes du tableau, comme les boutons ; la création à l'ouverture
+  // passe par `beginRun`/`finishRun` (droit de modifier une carte) et par les méthodes de création de carte, que l'écran lit avant d'écrire.
+  'automation.saveRepeat': w('Créer ou modifier une carte qui se répète', 'projects', project()),
+  'automation.archiveRepeat': w('Mettre une carte qui se répète de côté', 'projects', project()),
+  'automation.restoreRepeat': w('Remettre une carte qui se répète en service', 'projects', project()),
+  'automation.setDueRepeat': w('Régler l’échéance qui se répète d’une carte', 'items', item('itemId')),
 
   /* ---------------------------------------------------------------- Modèles de tableau (T9b) : propres au poste et au compte */
   // Droit ordinaire à cible espace, `anyAccount` comme `projects.create` : un modèle sert à créer un projet et n'ouvre aucune donnée de projet

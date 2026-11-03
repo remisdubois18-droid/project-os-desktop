@@ -72,7 +72,7 @@ test('carte datée : fiche, « Échéance dépassée », case « Terminé », fi
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Responsable').fill('Camille');
   await dialog.getByLabel('Début').fill(addDays(today, -20));
-  await dialog.getByLabel('Échéance').fill(addDays(today, -5));
+  await dialog.getByLabel('Échéance', { exact: true }).fill(addDays(today, -5));
   await dialog.getByRole('button', { name: 'Enregistrer' }).first().click();
   await expect(dialog).toBeHidden();
   await expect(card(page, 'C-1')).toContainText('Camille');

@@ -60,4 +60,80 @@ export const automationsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'automations.0002_due_repeats',
+    description: 'Échéance qui se répète : séries et occurrences rangées',
+    up(db) {
+      db.exec(`
+        -- Une série : l'échéance d'une carte revient (tous les N jours, semaines ou mois). Elle est portée par la carte propre du moment
+        -- (target_card, sans suffixe _id : la carte peut disparaître) ; une règle retirée est mise de côté (archived_at), jamais supprimée.
+        CREATE TABLE automation_due_repeats (
+          series TEXT PRIMARY KEY,
+          project_id TEXT NOT NULL REFERENCES projects (id),
+          view_key TEXT NOT NULL,
+          target_card TEXT NOT NULL,
+          -- Cadence : validée par le noyau à l'écriture et relue de façon tolérante (aucune contrainte ici : un fichier du projet valide qui porte
+          -- une cadence discordante doit se tirer, la répétition est alors simplement « illisible » et ne s'exécute pas).
+          unit TEXT NOT NULL,
+          every INTEGER NOT NULL,
+          anchor_day INTEGER NOT NULL,
+          paused INTEGER NOT NULL DEFAULT 0,
+          archived_at TEXT,
+          archived_by TEXT,
+          created_at TEXT NOT NULL,
+          created_by TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          updated_by TEXT NOT NULL
+        );
+        CREATE INDEX automation_due_repeats_project ON automation_due_repeats (project_id, target_card);
+
+        -- Une occurrence rangée : la carte terminée, archivée telle quelle (commentaires, cases, informations), et la carte propre qui la
+        -- remplace. Identifiant déterministe (celui de l'exécution) : deux postes convergent sur UNE ligne. Rien n'est jamais supprimé.
+        CREATE TABLE automation_due_occurrences (
+          id TEXT PRIMARY KEY,
+          project_id TEXT NOT NULL REFERENCES projects (id),
+          series TEXT NOT NULL,
+          card TEXT NOT NULL,
+          next_card TEXT NOT NULL,
+          due_on TEXT NOT NULL,
+          undone INTEGER NOT NULL DEFAULT 0,
+          created_at TEXT NOT NULL,
+          created_by TEXT NOT NULL,
+          account TEXT NOT NULL
+        );
+        CREATE INDEX automation_due_occurrences_series ON automation_due_occurrences (project_id, series);
+      `);
+    },
+  },
+  {
+    id: 'automations.0003_card_repeats',
+    description: 'Cartes qui se répètent à l’ouverture du tableau',
+    up(db) {
+      db.exec(`
+        -- Une répétition : une carte faite d'un modèle de carte (T5b), créée à l'ouverture du tableau quand sa date est venue. Mise de côté
+        -- (archived_at), jamais supprimée. template_id : un modèle est mis de côté, jamais supprimé (colonne de la liste d'exception du fichier du
+        -- projet). La colonne visée peut disparaître : target_column, sans suffixe _id, relue de façon tolérante ('' : la colonne des cartes nouvelles).
+        -- Cadence sans contrainte : validée par le noyau à l'écriture, relue de façon tolérante (une cadence discordante reçue se lit « illisible »).
+        CREATE TABLE automation_card_repeats (
+          id TEXT PRIMARY KEY,
+          project_id TEXT NOT NULL REFERENCES projects (id),
+          view_key TEXT NOT NULL,
+          template_id TEXT NOT NULL,
+          target_column TEXT NOT NULL DEFAULT '',
+          unit TEXT NOT NULL,
+          every INTEGER NOT NULL,
+          first_on TEXT NOT NULL,
+          due_offset INTEGER,
+          paused INTEGER NOT NULL DEFAULT 0,
+          archived_at TEXT,
+          archived_by TEXT,
+          created_at TEXT NOT NULL,
+          created_by TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          updated_by TEXT NOT NULL
+        );
+        CREATE INDEX automation_card_repeats_project ON automation_card_repeats (project_id, view_key);
+      `);
+    },
+  },
 ];
