@@ -17,7 +17,7 @@ afterEach(() => {
   kit = undefined;
 });
 const call = (a: BackendApp, m: string, p?: unknown): Promise<any> => (a.call as (m: string, p?: unknown) => Promise<any>).call(a, m, p);
-const TABLES = ['automation_rules', 'rule_runs'];
+const TABLES = ['automation_rules', 'rule_runs', 'rule_settings'];
 const ROWS = (a: BackendApp) => JSON.stringify(TABLES.map((t) => sql(a, `SELECT * FROM "${t}" ORDER BY 1`)));
 
 async function populate(a: BackendApp) {
@@ -33,6 +33,7 @@ async function populate(a: BackendApp) {
   await call(a, 'rule.skip', { projectId: board.projectId, ruleId: r2, cardId: doomed.id, reason: 'steps', station: 'p' });
   await call(a, 'items.delete', { id: doomed.id, rev: (await call(a, 'items.get', { id: doomed.id })).rev });
   await call(a, 'rule.archive', { projectId: board.projectId, id: r2 });
+  await call(a, 'rule.setCap', { projectId: board.projectId, maxPerHour: 25 });
   return { ...board, r1, r2, label, runId: run.id as string, doomedId: doomed.id as string };
 }
 const open = async (k: Kit, a: BackendApp, projectId: string, name = 'tableau.posprojet') => {
@@ -55,11 +56,13 @@ describe('T12a : fichier du projet signé', () => {
     expect(JSON.parse(good.subarray(0, good.indexOf(10)).toString('utf8')).formatVersion).toBe(2);
     expect(table(body, 'automation_rules').rows).toHaveLength(2);
     expect(table(body, 'rule_runs').rows).toHaveLength(2);
+    expect(table(body, 'rule_settings').rows).toHaveLength(1);
     await applyFile(kit, b, out);
     expect(ROWS(b)).toBe(ROWS(a));
     const read = await call(b, 'rule.list', { projectId: p.projectId });
     expect(read.rules.map((r: { name: string; problem: unknown; archivedAt: unknown }) => [r.name, r.problem, r.archivedAt !== null])).toEqual([['Clore', null, false], ['Étiquette', null, true]]);
     expect(read.runs.map((r: { status: string }) => r.status).sort()).toEqual(['done', 'skipped']);
+    expect(read.capPerHour).toBe(25); // le plafond voyage avec le projet
   }, 240_000);
 
   it('fichier dont l’en-tête n’annonce pas `rules.0001` : refusé comme tout schéma différent, rien n’est rangé', async () => {

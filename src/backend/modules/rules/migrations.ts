@@ -45,4 +45,20 @@ export const rulesMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'rules.0002_cap',
+    description: 'Plafond d’actions de règles par heure et par projet, réglable (10 à 500)',
+    up(db) {
+      db.exec(`
+        -- Une ligne par projet, créée au premier réglage (sans ligne : 100 par heure). Valeur absolue : régler deux fois la même valeur donne le même état.
+        -- Les bornes (10 à 500) sont jugées par le noyau à l'écriture ; la lecture est tolérante (une valeur discordante reçue d'un fichier se lit « 100 »).
+        CREATE TABLE rule_settings (
+          project_id TEXT PRIMARY KEY REFERENCES projects (id),
+          max_runs_per_hour INTEGER NOT NULL,
+          updated_at TEXT NOT NULL,
+          updated_by TEXT NOT NULL
+        );
+      `);
+    },
+  },
 ];

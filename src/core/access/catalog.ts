@@ -849,6 +849,8 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'rule.begin': w('Commencer l’exécution d’une règle automatique', 'items', project()),
   'rule.finish': w('Terminer l’exécution d’une règle automatique', 'items', project()),
   'rule.skip': w('Noter qu’une règle automatique n’a pas pu agir', 'items', project()),
+  // T12b : régler le plafond par heure = régler le tableau (groupe « Projets », comme écrire une règle).
+  'rule.setCap': w('Régler le plafond d’actions de règles par heure', 'projects', project()),
 
   /* ---------------------------------------------------------------- Modèles de tableau (T9b) : propres au poste et au compte */
   // Droit ordinaire à cible espace, `anyAccount` comme `projects.create` : un modèle sert à créer un projet et n'ouvre aucune donnée de projet

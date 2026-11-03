@@ -11,7 +11,7 @@ import { readButtonContext } from '../../src/renderer/features/projects/views/au
 import { runRulesForEvent } from '../../src/renderer/features/projects/views/rules-run';
 import { boards, failedHere, noConflict, rowsOf, settle, stripped, VIEW, world, type World } from './t11-montage';
 
-const T = ['automation_rules', 'rule_runs'] as const;
+const T = ['automation_rules', 'rule_runs', 'rule_settings'] as const;
 const GESTURES = ['board.setDone', 'board.placeCard', 'board.moveCards', 'label.attach', 'label.detach', 'board.archiveCards', 'comment.add', 'items.create', 'rule.begin', 'rule.finish', 'rule.skip'];
 
 async function fireOn(x: World['a'], projectId: string, itemId: string, kind: 'card.moved' | 'card.done') {
@@ -30,8 +30,10 @@ describe('T12a : règles sur deux postes et un point (UC-42)', () => {
     const pid = one.p.id;
     await w.a.call('rule.create', { projectId: pid, viewKey: VIEW, name: 'Clore', spec: spec(one.b.id, [{ kind: 'done', done: true }]) as never });
     await w.a.call('automation.setPaused', { projectId: pid, paused: true });
+    await w.a.call('rule.setCap', { projectId: pid, maxPerHour: 40 });
     await settle(w);
     await noConflict(w);
+    expect((await w.n.call('rule.list', { projectId: pid })).capPerHour).toBe(40); // le plafond voyage
     for (const x of [w.a, w.n, w.p]) expect(failedHere(x)).toEqual([]);
     for (const t of T) {
       expect(stripped(rowsOf(w.n, t)), t).toEqual(stripped(rowsOf(w.a, t)));
