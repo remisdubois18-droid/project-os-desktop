@@ -167,6 +167,11 @@ export const ACTION_LABELS: Record<string, string> = {
   'automation.run_started': 'Bouton utilisé',
   'automation.run_finished': 'Bilan du bouton',
   'automation.run_undone': 'Exécution annulée',
+  'automation.due_set': 'Échéance qui se répète réglée',
+  'automation.due_removed': 'Échéance qui se répète mise de côté',
+  'automation.due_started': 'Échéance qui se répète : avance commencée',
+  'automation.due_finished': 'Échéance avancée',
+  'automation.due_undone': 'Avance de l’échéance annulée',
   // Listes à cocher d'une carte (T7a, T7b) : le texte de la case et le titre de la liste sont dans le détail de l'événement, le résumé n'en porte aucun.
   'checklist.added': 'Case ajoutée',
   'checklist.checked': 'Case cochée',

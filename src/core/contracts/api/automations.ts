@@ -17,6 +17,7 @@ import { z } from 'zod';
 import type { Timestamp } from '../entities';
 import { RUN_EFFECTS_MAX_BYTES } from '../../domain/automation-limits';
 import type { ButtonScope, ButtonSpec, RunEffects, RunKind, RunStatus } from '../../domain/automation-steps';
+import type { RepeatUnit } from '../../domain/automation-dates';
 import { idSchema, replayIdSchema, type ModuleApi } from './common';
 
 export interface ButtonRecord {
@@ -53,6 +54,36 @@ export interface RunRecord {
   undoneBy: string | null;
 }
 
+/** Échéance qui se répète (T11b) : une série, portée par la carte vivante du moment. Une règle retirée est mise de côté (`archivedAt`). */
+export interface DueRepeatRecord {
+  /** Identifiant de la série (stable : il suit la répétition de carte en carte). */
+  series: string;
+  /** La carte qui porte la répétition en ce moment (la dernière occurrence, propre). */
+  cardId: string;
+  viewKey: string;
+  unit: RepeatUnit;
+  every: number;
+  anchorDay: number;
+  paused: boolean;
+  archivedAt: Timestamp | null;
+}
+
+/** Une occurrence rangée d'une série (« Mois précédents ») : la carte telle qu'elle était, archivée, restaurable, jamais supprimée. */
+export interface DueOccurrenceRecord {
+  /** Identifiant de l'exécution qui l'a rangée (dérivé de la série et de l'échéance). */
+  id: string;
+  series: string;
+  /** La carte rangée (archivée). */
+  cardId: string;
+  /** La carte propre qui l'a remplacée. */
+  nextCardId: string;
+  /** Échéance de cette occurrence (AAAA-MM-JJ). */
+  dueOn: string;
+  /** `true` : l'avance a été annulée (la carte est revenue sur le tableau). */
+  undone: boolean;
+  doneAt: Timestamp;
+}
+
 export interface AutomationState {
   projectId: string;
   /** Interrupteur « Mettre en pause » du projet (arrête les exécutions automatiques des lots suivants ; un bouton reste utilisable). */
@@ -60,6 +91,10 @@ export interface AutomationState {
   buttons: ButtonRecord[];
   /** Au plus 50 exécutions récentes, les plus récentes d'abord. */
   runs: RunRecord[];
+  /** Échéances qui se répètent (T11b), mises de côté comprises. */
+  dueRepeats: DueRepeatRecord[];
+  /** Occurrences rangées des séries, les plus récentes d'abord (200 au plus). */
+  dueOccurrences: DueOccurrenceRecord[];
 }
 
 const viewKey = z.string().min(1).max(100);
@@ -89,13 +124,13 @@ export const automationParams = {
   'automation.setPaused': z.strictObject({ projectId: idSchema, buttonId: replayIdSchema.optional(), paused: z.boolean() }),
   'automation.beginRun': z.strictObject({
     projectId: idSchema,
-    /** Seuls les boutons existent dans ce lot ; les répétitions viennent aux lots suivants. */
-    sourceKind: z.enum(['button']),
+    /** Un bouton, ou (T11b) la série d'une échéance qui se répète ; les cartes qui se répètent viennent au lot suivant. */
+    sourceKind: z.enum(['button', 'due']),
     sourceId: replayIdSchema,
-    /** Bouton de carte : la carte où il est pressé. Bouton de tableau : absent. */
+    /** Bouton de carte : la carte où il est pressé. Bouton de tableau : absent. Échéance : la carte cochée « Terminé ». */
     cardId: replayIdSchema.optional(),
-    /** Identifiant de cet appui (forme d'un identifiant de l'application) : chaque appui est une exécution neuve. */
-    occurrenceOn: replayIdSchema,
+    /** Bouton : identifiant de cet appui (chaque appui est une exécution neuve). Échéance : l'échéance de la carte cochée (AAAA-MM-JJ). */
+    occurrenceOn: z.string().min(1).max(40),
     today,
     station,
   }),
@@ -105,6 +140,18 @@ export const automationParams = {
     status: z.enum(['done', 'partial']),
     /** Bilan (JSON, 16 Ko au plus) : validé en forme par le noyau. */
     effects: z.string().max(RUN_EFFECTS_MAX_BYTES * 2),
+    /** Échéance qui se répète : la carte propre qui remplace l'occurrence rangée (absente : rien n'a avancé). */
+    nextCard: replayIdSchema.optional(),
+  }),
+  /**
+   * T11b : régler l'échéance qui se répète d'une carte (valeur absolue). `rule = null` : la mettre de côté. La carte est sans étapes, dans un
+   * tableau Kanban du projet, et a une échéance. `paused` absent : inchangé (nouvelle règle : en marche).
+   */
+  'automation.setDueRepeat': z.strictObject({
+    projectId: idSchema,
+    itemId: replayIdSchema,
+    rule: z.strictObject({ unit: z.enum(['day', 'week', 'month']), every: z.number().int().min(1).max(365), anchorDay: z.number().int().min(1).max(31) }).nullable(),
+    paused: z.boolean().optional(),
   }),
   'automation.markUndone': z.strictObject({
     projectId: idSchema,
@@ -124,6 +171,7 @@ export interface AutomationResults {
   'automation.beginRun': RunRecord;
   'automation.finishRun': RunRecord;
   'automation.markUndone': RunRecord;
+  'automation.setDueRepeat': AutomationState;
 }
 
 export type AutomationApi = ModuleApi<typeof automationParams, AutomationResults>;

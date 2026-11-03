@@ -828,6 +828,8 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'automation.beginRun': w('Commencer l’exécution d’un bouton', 'items', project()),
   'automation.finishRun': w('Terminer l’exécution d’un bouton', 'items', project()),
   'automation.markUndone': w('Noter l’annulation d’une exécution de bouton', 'items', project()),
+  // T11b : l'échéance qui se répète est un réglage de la carte (droit de modifier cette carte) ; l'avance elle-même passe par `beginRun`/`finishRun`.
+  'automation.setDueRepeat': w('Régler l’échéance qui se répète d’une carte', 'items', item('itemId')),
 
   /* ---------------------------------------------------------------- Fichier du projet (module `projectfile`, F1A) */
   // Groupe « Sauvegardes » : aucun préréglage ne reçoit ces capacités. Le fichier est en clair et contient tout le projet :
