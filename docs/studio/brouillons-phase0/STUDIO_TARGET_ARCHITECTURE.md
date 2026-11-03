@@ -1,4 +1,4 @@
-> **BROUILLON v0 de la Phase 0 (2026-11-03), NON VALIDÉ.** Contrôle final de cohérence : **non atteinte** (3 incohérences bloquantes, une vingtaine d'importantes, maquette non produite). Document conservé pour la passe de mise en cohérence ; ne pas s'en servir pour construire. Version de référence à venir dans .
+> **BROUILLON v0 de la Phase 0 (2026-11-03), NON VALIDÉ.** Contrôle final de cohérence : **non atteinte** (3 incohérences bloquantes, une vingtaine d'importantes, maquette non produite). Document conservé pour la passe de mise en cohérence ; ne pas s'en servir pour construire. Version de référence à venir dans `docs/studio/`.
 
 # Architecture cible du Studio de méthodes (Phase 0, étape C)
 
