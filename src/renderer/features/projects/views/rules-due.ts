@@ -282,25 +282,31 @@ export async function runDueTour(d: DueTourDeps): Promise<DueTourResult> {
   }
 }
 
-/* ------------------------------------------------------------------------------------------------ Un tour par projet et par jour */
+/* ------------------------------------------------------------------------------------------------ Un tour par projet, par personne et par jour */
 
 /**
- * Registre des tours : **un seul tour par projet et par jour**, jamais doublé (deux ouvertures rapprochées, deux fenêtres du même poste). Le jour est celui
- * que l'écran passe ; rien n'est lu sur une horloge ici. Un tour qui lève est compté comme fait pour le jour (il ne se répète pas en boucle) ; la marque
- * d'échéance, elle, empêche de toute façon d'agir deux fois.
+ * Registre des tours : **un seul tour par projet, par compte et par jour**, jamais doublé (deux ouvertures rapprochées, deux fenêtres du même poste). Le jour est
+ * celui que l'écran passe ; rien n'est lu sur une horloge ici. `enter` protège un tour en cours ; `once` consomme le tour du jour pour ce compte (un autre compte,
+ * dans la même session d'écran, a le sien : ses droits ne sont pas ceux du précédent). Un tour qui échoue compte comme fait pour le jour (il ne se répète pas en
+ * boucle) ; la marque d'échéance, elle, empêche de toute façon d'agir deux fois.
  */
-export function createDueTourGate(): { begin: (projectId: string, day: string) => boolean; end: (projectId: string) => void; reset: () => void } {
+export function createDueTourGate(): { enter: (projectId: string) => boolean; leave: (projectId: string) => void; once: (projectId: string, who: string, day: string) => boolean; reset: () => void } {
   const doneOn = new Map<string, string>();
   const running = new Set<string>();
   return {
-    begin(projectId, day) {
-      if (running.has(projectId) || doneOn.get(projectId) === day) return false;
+    enter(projectId) {
+      if (running.has(projectId)) return false;
       running.add(projectId);
-      doneOn.set(projectId, day);
       return true;
     },
-    end(projectId) {
+    leave(projectId) {
       running.delete(projectId);
+    },
+    once(projectId, who, day) {
+      const key = `${projectId}|${who}`;
+      if (doneOn.get(key) === day) return false;
+      doneOn.set(key, day);
+      return true;
     },
     reset() {
       doneOn.clear();

@@ -40,10 +40,11 @@ export interface DueRulesOptions {
 
 /** Un tour pour le jour donné, si ce projet n'a pas déjà eu le sien ce jour-là. Exporté pour les essais d'écran. */
 export async function dueTourFor(o: DueRulesOptions, day: string): Promise<void> {
-  if (!gate.begin(o.projectId, day)) return;
+  if (!gate.enter(o.projectId)) return; // un tour est déjà en cours pour ce projet
   try {
     const rights = await readProjectRights(DUE_METHODS);
     if (rights.account === null) return; // équipe sans compte choisi
+    if (!gate.once(o.projectId, String(rights.account ?? 'poste'), day)) return; // ce compte a déjà eu son tour ce jour-là
     const ok = await rights.forProject(o.projectId);
     const call: RunCall = (m, p) => (callFor as (a: unknown, m: string, p: unknown) => Promise<unknown>)(rights.account, m, p);
     const result = await runDueTour({
@@ -62,7 +63,7 @@ export async function dueTourFor(o: DueRulesOptions, day: string): Promise<void>
   } catch {
     /* un échec des règles d'échéance n'empêche jamais d'ouvrir le projet */
   } finally {
-    gate.end(o.projectId);
+    gate.leave(o.projectId);
   }
 }
 
@@ -77,11 +78,15 @@ export function useDueRules(o: DueRulesOptions): void {
   useEffect(() => {
     if (!o.active) return undefined;
     const today = o.today ?? localDay;
-    void dueTourFor(latest.current, today());
-    // Le jour change application ouverte : un nouveau tour (un par jour). Le minuteur ne fait que lire l'horloge ; l'écriture reste celle d'un tour complet.
+    let lastDay = today();
+    void dueTourFor(latest.current, lastDay);
+    // Le jour change application ouverte : un nouveau tour (un par jour). Le minuteur ne fait que lire l'horloge ; rien n'est appelé tant que le jour est le même.
     return (o.every ?? everyMinute)(() => {
       const cur = latest.current;
-      void dueTourFor(cur, (cur.today ?? localDay)());
+      const day = (cur.today ?? localDay)();
+      if (day === lastDay) return;
+      lastDay = day;
+      void dueTourFor(cur, day);
     }, 60_000);
   }, [o.active, o.projectId, o.viewKey]);
 }
