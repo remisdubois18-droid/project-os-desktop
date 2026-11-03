@@ -137,7 +137,7 @@ test('choisir la colonne des cartes nouvelles : rien ne bouge, la carte nouvelle
 
   // La fenêtre « Colonnes » nomme la colonne qui reçoit ; la colonne choisie ne s'archive pas, l'ancienne le peut.
   await page.getByTestId('kanban-board-menu').click();
-  await page.getByRole('menuitem', { name: 'Colonnes…' }).click();
+  await page.getByRole('menuitem', { name: 'Colonnes…', exact: true }).click();
   const win = page.getByRole('dialog', { name: 'Colonnes du tableau' });
   await expect(win.locator('[data-col-row]', { hasText: 'En cours' })).toContainText('reçoit les cartes nouvelles');
   await expect(win.locator('[data-col-row]', { hasText: 'À faire' })).not.toContainText('reçoit les cartes nouvelles');

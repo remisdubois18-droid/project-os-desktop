@@ -60,7 +60,7 @@ export async function chooseColumnEntry(page: Page, name: string, entry: string)
 }
 export async function chooseBoardEntry(page: Page, entry: string): Promise<void> {
   await boardMenuButton(page).click();
-  await page.getByRole('menuitem', { name: entry }).click();
+  await page.getByRole('menuitem', { name: entry, exact: true }).click();
 }
 
 /** « Colonnes… » du menu du tableau (la fenêtre « Colonnes du tableau »). */
