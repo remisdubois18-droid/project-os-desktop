@@ -3,6 +3,7 @@
  * Postes simulés (Paul, Marie, Léa), horloges injectées : aucun essai ne dépend du jour. Constat rouge avant le code (cités au journal).
  */
 import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { call, relayKit, spaceFingerprint, type RelayKit, type Station } from './f3-montage';
 import { marieWorks, pathIn, setDay, sql, takeAt, inspectAt } from './f3-retour-montage';
@@ -121,6 +122,8 @@ describe('F3D — la copie rendue ne se modifie plus', () => {
     const { back } = await marieWorks(kit);
     const saved = await call(kit.marie.app, 'projectfile.deposit', { projectId: P(), plain: true });
     expect(saved.fileName).toMatch(/\.posprojet$/);
+    const exported = await call(kit.marie.app, 'projectfile.build', { projectId: P(), filePath: join(kit.env.root, 'sources', 'export-marie.posprojet'), plain: true });
+    expect(exported.size).toBeGreaterThan(0);
     await takeAt(pathIn(kit, back), kit.paul); // Paul reprend le retour
     setDay(kit, '2026-11-05');
     const again = await call(kit.paul.app, 'projectfile.give', { projectId: P(), plain: true, to: 'Marie', until: '2026-11-20' });
