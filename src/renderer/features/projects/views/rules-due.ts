@@ -235,6 +235,8 @@ export interface DueTourDeps {
   /** AAAA-MM-JJ du poste, passé par l'écran. */
   today: string;
   station: string;
+  /** Appelée quand le tour n'a pas pu agir à cause de la pause, de la lecture seule ou du prêt (aucune écriture). */
+  onBlocked?: () => void;
 }
 
 export interface DueTourResult {
@@ -242,8 +244,6 @@ export interface DueTourResult {
   lines: string[];
   /** `true` : au moins une écriture a été tentée. */
   wrote: boolean;
-  /** Présent (`true`) seulement quand la pause, la lecture seule ou le prêt a empêché d'agir : le tour du jour n'est alors pas consommé (CORR-T12-REPRISE). */
-  blocked?: true;
 }
 
 /** Méthodes dont les droits sont lus avant le tour. */
@@ -276,7 +276,10 @@ export async function runDueTour(d: DueTourDeps): Promise<DueTourResult> {
     if (!rights.claim || !rights.trace) return quiet; // pas le droit d'écrire : rien n'est tenté, rien n'est dit
     const lent = d.solo && state.paused === false && d.writable ? await d.isLent() : false;
     const why = dueBlocker({ paused: state.paused, writable: d.writable, lent });
-    if (why !== null) return { lines: [dueBlocked(pairs.length, why)], wrote: false, blocked: true };
+    if (why !== null) {
+      d.onBlocked?.(); // la pause, la lecture seule ou le prêt a empêché d'agir : l'écran ne compte pas ce tour pour le jour (CORR-T12-REPRISE)
+      return { lines: [dueBlocked(pairs.length, why)], wrote: false };
+    }
     const run = await runDueRules(d.call, ctx, { state, pairs, today: d.today, rights, station: d.station });
     return { lines: dueLines(run), wrote: true };
   } catch {
