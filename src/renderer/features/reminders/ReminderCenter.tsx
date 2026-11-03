@@ -6,7 +6,7 @@
  */
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { BoardLeadDays, ReminderFrequency, ReminderSettings } from '../../../core/contracts/api/shell';
-import { computeBoardCardReminders, type BoardCardReminders } from '../../../core/reminders/board-cards';
+import { computeBoardCardReminders, computeCaseReminders, type BoardCardReminders, type CaseReminders } from '../../../core/reminders/board-cards';
 import type { Reminders } from '../../../core/reminders/compute';
 import { call, onAppEvent, toApiError, type ApiError } from '../../api/client';
 import { Button, ErrorBanner } from '../../components/ui';
@@ -49,6 +49,7 @@ export function ReminderPanel({
   settingsError,
   onClose,
   board,
+  cases,
   boardLead,
   onBoardLead,
   boardEnabled,
@@ -64,6 +65,8 @@ export function ReminderPanel({
   onClose?: () => void;
   /** Cartes du tableau (TL1B, D-69) : facultatives, le panneau se rend sans elles comme avant. */
   board?: BoardCardReminders;
+  /** Cases en retard (T7, étape 11 bis) : lignes du groupe « Cartes du tableau », hors de ses nombres. */
+  cases?: CaseReminders;
   boardLead?: BoardLeadDays;
   onBoardLead?: (lead: BoardLeadDays) => void;
   /** Notification des cartes du tableau (TL1B, étape 3) : la case n'existe que si le panneau sait l'écrire. */
@@ -71,7 +74,7 @@ export function ReminderPanel({
   onBoardEnabled?: (enabled: boolean) => void;
 }) {
   const groups = centerGroups(reminders);
-  const boardTotal = board?.total ?? 0;
+  const boardTotal = (board?.total ?? 0) + (cases?.total ?? 0);
   const leadId = useId();
   const root = useRef<HTMLDivElement>(null);
   const boardTitle = useRef<HTMLHeadingElement>(null);
@@ -137,7 +140,7 @@ export function ReminderPanel({
           </ul>
         </section>
       ))}
-      {board && board.total > 0 && <BoardCardsSection ref={boardTitle} board={board} onOpen={onOpen} />}
+      {board && boardTotal > 0 && <BoardCardsSection ref={boardTitle} board={board} cases={cases} onOpen={onOpen} />}
       <fieldset className="reminders-settings" data-testid="reminders-settings">
         <legend>Réglages des rappels</legend>
         <label className="reminders-choice">
@@ -193,6 +196,7 @@ const EMPTY_LOAD: RemindersLoad = {
   reminders: { groups: [], counts: { overdue: 0, milestones: 0, meetings: 0, soon: 0, decisions: 0 }, total: 0 },
   skipped: NO_SKIPPED,
   boardProjects: [],
+  caseProjects: [],
 };
 const DEFAULT_LEAD: BoardLeadDays = 3;
 
@@ -310,6 +314,8 @@ export function ReminderCenter() {
   const view = data ?? EMPTY_LOAD;
   const total = view.reminders.total;
   const board = useMemo(() => computeBoardCardReminders(view.boardProjects, view.today, lead), [view.boardProjects, view.today, lead]);
+  const cases = useMemo(() => computeCaseReminders(view.caseProjects, view.today), [view.caseProjects, view.today]);
+  const boardAll = board.total + cases.total;
   return (
     <div
       className="reminders"
@@ -327,7 +333,7 @@ export function ReminderCenter() {
         className="btn btn-secondary btn-sm reminders-button"
         aria-expanded={open}
         aria-controls={panelId}
-        aria-label={boardBadgeName(total, board.total)}
+        aria-label={boardBadgeName(total, boardAll)}
         data-testid="reminders-button"
         onClick={() => setOpen((v) => !v)}
       >
@@ -335,9 +341,9 @@ export function ReminderCenter() {
         <span className="reminders-count" aria-hidden="true">
           {total}
         </span>
-        {board.total > 0 && (
+        {boardAll > 0 && (
           <span className="reminders-cards-count" aria-hidden="true">
-            Cartes {board.total}
+            Cartes {boardAll}
           </span>
         )}
       </button>
@@ -351,6 +357,7 @@ export function ReminderCenter() {
               settings={settings}
               skipped={data.skipped}
               board={board}
+              cases={cases}
               boardLead={lead}
               onBoardLead={changeLead}
               boardEnabled={boardEnabled}
