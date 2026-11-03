@@ -72,9 +72,11 @@ export const automationsMigrations: Migration[] = [
           project_id TEXT NOT NULL REFERENCES projects (id),
           view_key TEXT NOT NULL,
           target_card TEXT NOT NULL,
-          unit TEXT NOT NULL CHECK (unit IN ('day', 'week', 'month')),
-          every INTEGER NOT NULL CHECK (every BETWEEN 1 AND 365),
-          anchor_day INTEGER NOT NULL CHECK (anchor_day BETWEEN 1 AND 31),
+          -- Cadence : validée par le noyau à l'écriture et relue de façon tolérante (aucune contrainte ici : un fichier du projet valide qui porte
+          -- une cadence discordante doit se tirer, la répétition est alors simplement « illisible » et ne s'exécute pas).
+          unit TEXT NOT NULL,
+          every INTEGER NOT NULL,
+          anchor_day INTEGER NOT NULL,
           paused INTEGER NOT NULL DEFAULT 0,
           archived_at TEXT,
           archived_by TEXT,
