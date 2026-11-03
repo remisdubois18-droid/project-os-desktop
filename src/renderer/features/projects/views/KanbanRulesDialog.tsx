@@ -1,0 +1,137 @@
+/**
+ * Fenêtre « Règles automatiques » du tableau (T12a, UC-37) : les règles en phrases (« Quand… alors… »), leur état (Active, Désactivée, À corriger, Mise de
+ * côté), l'interrupteur « Mettre en pause les automatisations » d'un clic (la pause de T11), « Ajouter une règle », les dernières exécutions. Lecture seule sans
+ * droit : la fenêtre se lit, rien ne s'écrit. Affichage seul : l'écran décide (`useRulesState`) et appelle l'API. Focus : à l'ouverture dans la fenêtre, à la fermeture
+ * sur l'entrée de menu (par `Modal`) ; après qu'une règle disparaît de la liste (mise de côté), sur la liste.
+ */
+import { useRef, useState } from 'react';
+import type { RuleRecord } from '../../../../core/contracts/api/rules';
+import { ruleSentence } from '../../../../core/domain/automation-rule-text';
+import { RULE_CAP_DEFAULT } from '../../../../core/domain/automation-rules';
+import { Button, formatDateTime, Modal } from '../../../components/ui';
+import { KanbanRuleEditor } from './KanbanRuleEditor';
+import {
+  PAUSE_NOTE, PAUSE_OFF, PAUSE_ON, PAUSED_NOW, PAUSE_FAILED, RESUMED_NOW, RULE_ADD, RULE_DISABLE, RULE_EDIT, RULE_ENABLE, RULE_FIX_HELP, RULE_RESTORE, RULE_SET_ASIDE, RULE_STATE,
+  RULE_UNNAMED, RULES_ASIDE_TITLE, RULES_CLOSE, RULES_FAILED, RULES_HELP, RULES_LOADING, RULES_NONE, RULES_READ_ONLY, RULES_TITLE, RUNS_NONE, RUNS_TITLE, capHelp, runLine,
+} from './kanban-rules-messages';
+import type { RulesUi } from './use-rules-state';
+import './kanban-rules.css';
+
+const stateOf = (r: RuleRecord): keyof typeof RULE_STATE => (r.archivedAt !== null ? 'aside' : r.problem !== null ? 'fix' : r.enabled ? 'active' : 'disabled');
+
+export function KanbanRulesDialog({ ui, onClose }: { ui: RulesUi; onClose: () => void }) {
+  const [editing, setEditing] = useState<RuleRecord | 'new' | null>(null);
+  const [note, setNote] = useState('');
+  const listRef = useRef<HTMLUListElement>(null);
+  const state = ui.state;
+  const rules = state?.rules ?? [];
+  const live = rules.filter((r) => r.archivedAt === null);
+  const aside = rules.filter((r) => r.archivedAt !== null);
+  const toListAfter = () => requestAnimationFrame(() => listRef.current?.focus());
+  const act = async (fn: () => Promise<string | null>, done?: string, focusList = false) => {
+    const failure = await fn();
+    setNote(failure ?? done ?? '');
+    if (focusList) toListAfter();
+  };
+  return (
+    <>
+      <Modal title={RULES_TITLE} onClose={onClose} wide footer={<Button onClick={onClose} data-testid="rules-close">{RULES_CLOSE}</Button>}>
+        {!ui.ready && <p data-testid="rules-loading">{RULES_LOADING}</p>}
+        {ui.ready && ui.error !== null && <p role="alert" className="error" data-testid="rules-error">{RULES_FAILED}</p>}
+        {ui.ready && ui.error === null && state && (
+          <div data-testid="rules-dialog">
+            <ul className="rules-help small muted">
+              {RULES_HELP.map((h) => (
+                <li key={h}>{h}</li>
+              ))}
+              <li data-testid="rules-cap-help">{capHelp(state.capPerHour ?? RULE_CAP_DEFAULT)}</li>
+            </ul>
+            {!ui.canWrite && <p className="small" data-testid="rules-read-only">{RULES_READ_ONLY}</p>}
+            <div className="rules-pause">
+              <Button disabled={!ui.canPause || ui.busy} onClick={() => void act(async () => (await ui.setPaused(!state.paused)) ?? null, state.paused ? RESUMED_NOW : PAUSED_NOW)} data-testid="rules-pause">
+                {state.paused ? PAUSE_OFF : PAUSE_ON}
+              </Button>
+              <span className="small muted">{PAUSE_NOTE}</span>
+            </div>
+            <div className="rules-message" role="status" aria-live="polite" data-testid="rules-message">
+              {note !== '' ? note : state.paused ? PAUSED_NOW : ''}
+            </div>
+            {live.length === 0 && <p data-testid="rules-none">{RULES_NONE}</p>}
+            <ul className="rules-list" ref={listRef} tabIndex={-1} aria-label={RULES_TITLE} data-testid="rules-list">
+              {live.map((r) => (
+                <RuleRow key={r.id} rule={r} ui={ui} onEdit={() => setEditing(r)} onAct={act} />
+              ))}
+            </ul>
+            {ui.canWrite && (
+              <p>
+                <Button variant="primary" onClick={() => setEditing('new')} data-testid="rules-add">{RULE_ADD}</Button>
+              </p>
+            )}
+            {aside.length > 0 && (
+              <>
+                <h3>{RULES_ASIDE_TITLE}</h3>
+                <ul className="rules-list" data-testid="rules-aside">
+                  {aside.map((r) => (
+                    <RuleRow key={r.id} rule={r} ui={ui} onEdit={() => setEditing(r)} onAct={act} />
+                  ))}
+                </ul>
+              </>
+            )}
+            <h3>{RUNS_TITLE}</h3>
+            {state.runs.length === 0 ? (
+              <p className="muted" data-testid="rules-runs-none">{RUNS_NONE}</p>
+            ) : (
+              <ul className="rules-runs" data-testid="rules-runs">
+                {state.runs.slice(0, 10).map((r) => (
+                  <li key={r.id} className="small">
+                    {runLine(r)} <span className="muted">· {formatDateTime(r.startedAt)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+      </Modal>
+      {editing !== null && (
+        <KanbanRuleEditor
+          rule={editing === 'new' ? null : editing}
+          columns={ui.columns}
+          labels={ui.labels}
+          busy={ui.busy}
+          onSave={(name, spec) => ui.save({ ...(editing !== 'new' ? { id: editing.id } : {}), name, spec })}
+          onClose={() => setEditing(null)}
+        />
+      )}
+    </>
+  );
+}
+
+function RuleRow({ rule, ui, onEdit, onAct }: { rule: RuleRecord; ui: RulesUi; onEdit: () => void; onAct: (fn: () => Promise<string | null>, done?: string, focusList?: boolean) => Promise<void> }) {
+  const st = stateOf(rule);
+  const sentence = rule.spec ? ruleSentence(rule.spec, ui.names) : RULE_UNNAMED;
+  return (
+    <li className="rules-row" data-testid="rules-row" data-state={st}>
+      <span className="rules-sentence">
+        {rule.name !== '' && <strong>{rule.name} : </strong>}
+        {sentence}
+        {st === 'fix' && <span className="small muted" id={`rule-fix-${rule.id}`}> — {RULE_FIX_HELP}</span>}
+      </span>
+      <span className="rules-state" data-testid="rules-state">{RULE_STATE[st]}</span>
+      {ui.canWrite && (
+        <span className="rules-actions">
+          {st !== 'aside' && <Button size="sm" onClick={onEdit} aria-describedby={st === 'fix' ? `rule-fix-${rule.id}` : undefined} data-testid="rules-edit">{RULE_EDIT}</Button>}
+          {st !== 'aside' && (
+            <Button size="sm" disabled={ui.busy || st === 'fix'} onClick={() => void onAct(() => ui.setEnabled(rule.id, !rule.enabled))} data-testid="rules-toggle">
+              {rule.enabled ? RULE_DISABLE : RULE_ENABLE}
+            </Button>
+          )}
+          {st !== 'aside' ? (
+            <Button size="sm" disabled={ui.busy} onClick={() => void onAct(() => ui.setAside(rule.id, true), undefined, true)} data-testid="rules-aside-btn">{RULE_SET_ASIDE}</Button>
+          ) : (
+            <Button size="sm" disabled={ui.busy} onClick={() => void onAct(() => ui.setAside(rule.id, false), undefined, true)} data-testid="rules-restore">{RULE_RESTORE}</Button>
+          )}
+        </span>
+      )}
+    </li>
+  );
+}
