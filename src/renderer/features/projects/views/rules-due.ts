@@ -242,6 +242,8 @@ export interface DueTourResult {
   lines: string[];
   /** `true` : au moins une écriture a été tentée. */
   wrote: boolean;
+  /** Présent (`true`) seulement quand la pause, la lecture seule ou le prêt a empêché d'agir : le tour du jour n'est alors pas consommé (CORR-T12-REPRISE). */
+  blocked?: true;
 }
 
 /** Méthodes dont les droits sont lus avant le tour. */
@@ -274,7 +276,7 @@ export async function runDueTour(d: DueTourDeps): Promise<DueTourResult> {
     if (!rights.claim || !rights.trace) return quiet; // pas le droit d'écrire : rien n'est tenté, rien n'est dit
     const lent = d.solo && state.paused === false && d.writable ? await d.isLent() : false;
     const why = dueBlocker({ paused: state.paused, writable: d.writable, lent });
-    if (why !== null) return { lines: [dueBlocked(pairs.length, why)], wrote: false };
+    if (why !== null) return { lines: [dueBlocked(pairs.length, why)], wrote: false, blocked: true };
     const run = await runDueRules(d.call, ctx, { state, pairs, today: d.today, rights, station: d.station });
     return { lines: dueLines(run), wrote: true };
   } catch {
@@ -285,13 +287,22 @@ export async function runDueTour(d: DueTourDeps): Promise<DueTourResult> {
 /* ------------------------------------------------------------------------------------------------ Un tour par projet, par personne et par jour */
 
 /**
- * Registre des tours : **un seul tour par projet, par compte et par jour**, jamais doublé (deux ouvertures rapprochées, deux fenêtres du même poste). Le jour est
- * celui que l'écran passe ; rien n'est lu sur une horloge ici. `enter` protège un tour en cours ; `once` consomme le tour du jour pour ce compte (un autre compte,
- * dans la même session d'écran, a le sien : ses droits ne sont pas ceux du précédent). Un tour qui échoue compte comme fait pour le jour (il ne se répète pas en
- * boucle) ; la marque d'échéance, elle, empêche de toute façon d'agir deux fois.
+ * Registre des tours : **un seul tour utile par projet, par compte et par jour**, jamais doublé (deux ouvertures rapprochées, deux fenêtres du même poste). Le jour
+ * est celui que l'écran passe ; rien n'est lu sur une horloge ici. `enter` protège un tour en cours ; `once` réclame le tour du jour pour ce compte (un autre compte,
+ * dans la même session d'écran, a le sien : ses droits ne sont pas ceux du précédent). Un tour qui échoue, qui a agi, qui n'avait rien à faire ou que le plafond a
+ * coupé reste compté pour le jour ; la marque d'échéance empêche de toute façon d'agir deux fois. **Un tour bloqué** (pause, lecture seule, prêt : aucune écriture)
+ * est rendu par `release` : le tour suivant du même jour peut agir. `saidOnce` : la phrase de blocage n'est dite qu'une fois par projet, par compte et par jour.
  */
-export function createDueTourGate(): { enter: (projectId: string) => boolean; leave: (projectId: string) => void; once: (projectId: string, who: string, day: string) => boolean; reset: () => void } {
+export function createDueTourGate(): {
+  enter: (projectId: string) => boolean;
+  leave: (projectId: string) => void;
+  once: (projectId: string, who: string, day: string) => boolean;
+  release: (projectId: string, who: string, day: string) => void;
+  saidOnce: (projectId: string, who: string, day: string) => boolean;
+  reset: () => void;
+} {
   const doneOn = new Map<string, string>();
+  const saidOn = new Map<string, string>();
   const running = new Set<string>();
   return {
     enter(projectId) {
@@ -308,14 +319,41 @@ export function createDueTourGate(): { enter: (projectId: string) => boolean; le
       doneOn.set(key, day);
       return true;
     },
+    release(projectId, who, day) {
+      const key = `${projectId}|${who}`;
+      if (doneOn.get(key) === day) doneOn.delete(key);
+    },
+    saidOnce(projectId, who, day) {
+      const key = `${projectId}|${who}`;
+      if (saidOn.get(key) === day) return false;
+      saidOn.set(key, day);
+      return true;
+    },
     reset() {
       doneOn.clear();
+      saidOn.clear();
       running.clear();
     },
   };
 }
 
-/** Levée de la pause du projet (pas d'un seul bouton) : réveille le pilote d'échéance du projet. */
-export function wakeAfterPause(_a: { projectId: string; buttonId?: string | null; paused: boolean }): void {
-  /* à écrire */
+/* ------------------------------------------------------------------------------------------------ Réveil à la levée de la pause */
+
+const wakers = new Map<string, Set<() => void>>();
+
+/** Le pilote d'échéance d'un projet affiché s'inscrit ici ; renvoie le désabonnement. Signal d'écran en mémoire : aucun appel du noyau. */
+export function onDueWake(projectId: string, fn: () => void): () => void {
+  const set = wakers.get(projectId) ?? new Set<() => void>();
+  set.add(fn);
+  wakers.set(projectId, set);
+  return () => {
+    set.delete(fn);
+    if (set.size === 0 && wakers.get(projectId) === set) wakers.delete(projectId);
+  };
+}
+
+/** Levée de la pause **du projet** (jamais d'un seul bouton, jamais une pose) réussie : réveille le pilote d'échéance du même projet, qui fait son tour aussitôt. */
+export function wakeAfterPause(a: { projectId: string; buttonId?: string | null; paused: boolean }): void {
+  if (a.paused || a.buttonId) return;
+  for (const fn of [...(wakers.get(a.projectId) ?? [])]) fn();
 }

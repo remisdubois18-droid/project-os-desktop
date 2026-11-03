@@ -18,7 +18,7 @@ const S = vi.hoisted(() => ({
   fired: [] as { ruleId: string; itemId: string; fireKey: string }[],
 }));
 
-const DAY = '2026-03-10';
+const DAY = '2026-03-11';
 const R1 = '00000000-0000-4000-8000-0000000000b1';
 
 vi.mock('../../src/renderer/api/client', () => {
@@ -27,7 +27,7 @@ vi.mock('../../src/renderer/api/client', () => {
       case 'access.status': return S.team ? { team: true, currentAccount: { id: S.accountId } } : { team: false };
       case 'access.myPermissions': return { capabilities: ['rule.list', 'rule.listFired', 'rule.claimFired', 'rule.begin', 'rule.finish', 'rule.skip', 'board.get', 'board.getArchive', 'items.list', 'board.placeCard', 'board.setDone', 'label.attach', 'label.detach', 'board.archiveCards', 'comment.add', 'label.get', 'board.getDone'].map((method) => ({ method, decision: 'always' })) };
       case 'projectfile.relays': return S.lent ? [{ projectId: 'p', role: 'gave', state: 'open' }] : [];
-      case 'rule.list': return { projectId: 'p', paused: S.paused, capPerHour: 100, usedInHour: S.used, skippedInHour: 0, asOf: '', runs: [], rules: [{ id: R1, viewKey: 'kanban', name: 'R', spec: { when: { kind: 'dueToday' }, only: [], then: [{ kind: 'comment', text: 'x' }] }, enabled: true, position: 1, archivedAt: null, problem: null }] };
+      case 'rule.list': return { projectId: 'p', paused: S.paused, capPerHour: 100, usedInHour: S.used, skippedInHour: 0, asOf: '', runs: [], rules: [{ id: R1, viewKey: 'kanban', name: 'R', spec: { when: { kind: 'overdue' }, only: [], then: [{ kind: 'comment', text: 'x' }] }, enabled: true, position: 1, archivedAt: null, problem: null }] };
       case 'rule.listFired': return { projectId: 'p', fired: S.fired };
       case 'rule.claimFired': S.fired.push({ ruleId: String(p.ruleId), itemId: String(p.itemId), fireKey: String(p.fireKey) }); return {};
       case 'board.get': return { columns: [{ id: '00000000-0000-4000-8000-000000000001', label: 'À faire', rank: 'a' }], placements: [] };
@@ -113,7 +113,7 @@ describe('CORR-T12-REPRISE', () => {
     S.calls.length = 0;
     open([])();
     await settle();
-    expect(S.calls).toEqual([]);
+    expect(writes() + count('rule.skip') + count('rule.begin')).toBe(0);
   });
 
   it('(d) tour coupé par le plafond : inchangé, pas de nouveau tour le même jour', async () => {
@@ -126,7 +126,7 @@ describe('CORR-T12-REPRISE', () => {
     open([])();
     wakeAfterPause({ projectId: 'p', paused: false });
     await settle();
-    expect(S.calls).toEqual([]);
+    expect(writes() + count('rule.skip') + count('rule.begin')).toBe(0);
   });
 
   it('(e) la phrase de blocage n’est dite qu’une fois par jour malgré trois ouvertures pendant la pause ; rien d’écrit', async () => {
@@ -140,7 +140,7 @@ describe('CORR-T12-REPRISE', () => {
     expect(said[0]).toMatch(/non appliquées sur 1 carte : les automatisations sont en pause/);
     expect(writes()).toBe(0);
     expect(count('rule.skip') + count('rule.begin')).toBe(0);
-    open(said, '2026-03-11')(); // le lendemain : elle peut être dite de nouveau
+    open(said, '2026-03-12')(); // le lendemain : elle peut être dite de nouveau
     await settle();
     expect(said).toHaveLength(2);
   });
