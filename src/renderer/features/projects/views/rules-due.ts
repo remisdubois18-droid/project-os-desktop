@@ -225,7 +225,7 @@ export interface DueTourDeps {
   ok: (method: string) => boolean;
   /** `true` : hors équipe. Le prêt (relais) ne se juge que là, jamais en espace d'équipe. */
   solo: boolean;
-  /** Projets prêtés ou donnés depuis ce poste (`projectfile.relays`) : appelée seulement hors équipe, et seulement si une règle devait agir. */
+  /** Le projet est-il prêté ou donné depuis ce poste (relais du poste) ? Appelée seulement hors équipe, et seulement si une règle devait agir. */
   isLent: () => Promise<boolean>;
   projectId: string;
   viewKey: string;
