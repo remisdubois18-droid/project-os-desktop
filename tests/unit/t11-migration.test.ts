@@ -18,7 +18,10 @@ let env: TestEnv;
 afterEach(() => env?.cleanup());
 
 const ID = 'automations.0001_buttons';
-const TABLES = ['automation_buttons', 'automation_runs', 'automation_settings'];
+const ID2 = 'automations.0002_due_repeats';
+const ID3 = 'automations.0003_card_repeats';
+// T11a (trois tables), T11b (deux de plus : séries et occurrences rangées), T11c (une de plus : cartes qui se répètent), par ordre de nom.
+const TABLES = ['automation_buttons', 'automation_card_repeats', 'automation_due_occurrences', 'automation_due_repeats', 'automation_runs', 'automation_settings'];
 const migrationsOf = (modules: readonly BackendModule[] = BACKEND_MODULES): ModuleMigrations[] => modules.map((m) => ({ module: m.id, migrations: m.migrations }));
 const tableNames = (db: SqliteDb) => db.all<{ name: string }>(`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name`).map((r) => r.name);
 const dump = (db: SqliteDb, tables: string[]) => Object.fromEntries(tables.map((t) => [t, db.all<Record<string, unknown>>(`SELECT * FROM "${t}" ORDER BY rowid`)]));
@@ -26,10 +29,10 @@ const withoutModule = BACKEND_MODULES.filter((m) => m.id !== 'automations');
 
 describe('T11a : migration automations.0001_buttons', () => {
   it('le module n’a qu’une migration, additive', () => {
-    expect(automationsMigrations.map((m) => m.id)).toEqual([ID]);
+    expect(automationsMigrations.map((m) => m.id)).toEqual([ID, ID2, ID3]);
   });
 
-  it('espace monté sans le module : trois tables neuves et vides, rien d’autre n’est touché, lectures identiques', async () => {
+  it('espace monté sans le module : six tables neuves et vides (T11a : trois ; T11b : deux ; T11c : une), rien d’autre n’est touché, lectures identiques', async () => {
     env = testEnv();
     const before = env.makeApp({ modules: withoutModule });
     const dir = join(env.workspacesDir, 'ws');
@@ -63,11 +66,11 @@ describe('T11a : migration automations.0001_buttons', () => {
     const now = dump(db1, otherTables);
     const stripSeen = (rows: unknown[]) => (rows as Record<string, unknown>[]).map(({ last_seen_at: _seen, ...rest }) => rest);
     for (const t of otherTables) expect(t === 'actors' ? stripSeen(now[t]!) : now[t], `table ${t}`).toEqual(t === 'actors' ? stripSeen(snapshot[t]!) : snapshot[t]);
-    expect(appliedMigrations(db1).map((m) => m.id)).toEqual([...appliedBefore, ID]);
+    expect(appliedMigrations(db1).map((m) => m.id)).toEqual([...appliedBefore, ID, ID2, ID3]);
     expect(await after.call('items.list', { projectId: libre.id })).toEqual(itemsBefore);
     expect(await after.call('board.get', { projectId: libre.id, viewKey: 'kanban' })).toEqual(boardBefore);
     const state = await after.call('automation.list', { projectId: libre.id });
-    expect(state).toEqual({ projectId: libre.id, paused: false, buttons: [], runs: [] });
+    expect(state).toEqual({ projectId: libre.id, paused: false, buttons: [], runs: [], dueRepeats: [], dueOccurrences: [], cardRepeats: [] });
   });
 
   it('colonnes : exactement celles du contrat ; clé unique de l’exécution ; seul le projet est référencé', () => {
@@ -79,7 +82,7 @@ describe('T11a : migration automations.0001_buttons', () => {
       expect(cols('automation_settings')).toEqual(['project_id', 'paused', 'updated_at', 'updated_by']);
       expect(cols('automation_runs')).toEqual(['id', 'project_id', 'source_kind', 'source_id', 'target_card', 'occurrence_on', 'status', 'effects', 'started_at', 'started_by', 'started_account', 'started_station', 'finished_at', 'undone_at', 'undone_by']);
       // Aucune colonne `*_id` hors `id`, `project_id` et `source_id` (liste d'exception du fichier du projet) : `target_card`, pas `card_id`.
-      for (const t of TABLES) for (const c of cols(t)) if (c.endsWith('_id')) expect(['project_id', 'source_id'], `${t}.${c}`).toContain(c);
+      for (const t of TABLES) for (const c of cols(t)) if (c.endsWith('_id')) expect(['project_id', 'source_id', 'template_id'], `${t}.${c}`).toContain(c);
       for (const t of TABLES) expect(db.all<{ table: string }>(`PRAGMA foreign_key_list("${t}")`).map((f) => f.table)).toEqual(['projects']);
       // `occurrence_on` ne vaut jamais NULL (SQLite n'applique pas UNIQUE aux NULL).
       const info = db.all<{ name: string; notnull: number; dflt_value: string | null }>(`PRAGMA table_info("automation_runs")`).find((c) => c.name === 'occurrence_on')!;
@@ -87,6 +90,10 @@ describe('T11a : migration automations.0001_buttons', () => {
       expect(info.dflt_value).toBe("''");
       const uniques = db.all<{ name: string; unique: number }>(`PRAGMA index_list("automation_runs")`).filter((i) => i.unique === 1).map((i) => db.all<{ name: string }>(`PRAGMA index_info("${i.name}")`).map((c) => c.name).join(','));
       expect(uniques).toContain('source_kind,source_id,occurrence_on');
+      // T11b : colonnes exactes des deux tables neuves (la cadence n'a aucune contrainte : une cadence discordante reçue se relit sans bloquer le tirage).
+      expect(cols('automation_due_repeats')).toEqual(['series', 'project_id', 'view_key', 'target_card', 'unit', 'every', 'anchor_day', 'paused', 'archived_at', 'archived_by', 'created_at', 'created_by', 'updated_at', 'updated_by']);
+      expect(cols('automation_card_repeats')).toEqual(['id', 'project_id', 'view_key', 'template_id', 'target_column', 'unit', 'every', 'first_on', 'due_offset', 'paused', 'archived_at', 'archived_by', 'created_at', 'created_by', 'updated_at', 'updated_by']);
+      expect(cols('automation_due_occurrences')).toEqual(['id', 'project_id', 'series', 'card', 'next_card', 'due_on', 'undone', 'created_at', 'created_by', 'account']);
     } finally {
       db.close();
     }

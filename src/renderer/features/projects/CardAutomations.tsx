@@ -16,6 +16,7 @@ import { callIfAllowed } from '../../components/permissions';
 import { Button } from '../../components/ui';
 import { isCopy } from './copy-text';
 import { ButtonEditorDialog } from './views/ButtonEditorDialog';
+import { DueRepeatSection } from './DueRepeatSection';
 import { PreviewDialog, RunMessage, type RunNote } from './views/AutomationsDialog';
 import { blockedOf, useAutomations, type PreviewState } from './views/use-automations';
 import type { ButtonContext } from './views/automation-run';
@@ -134,6 +135,7 @@ export function CardAutomations({ item, def, projectId }: { item: Item; def: Met
           }}
         />
       )}
+      <DueRepeatSection item={item} def={def} projectId={projectId} ui={ui} writable={writable} />
     </section>
   );
 }

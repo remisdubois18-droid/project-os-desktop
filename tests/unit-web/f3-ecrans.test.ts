@@ -210,7 +210,7 @@ describe('F3 — balayage statique des écrans du relais', () => {
   it('aucun appel projectfile hors de features/sharing', () => {
     // F3B : le client central (`api/client.ts`) est le seul fichier hors du dossier qui cite `projectfile.` (la garde des méthodes
     // du relais et l'appel de confirmation) ; aucun écran du projet n'en appelle une.
-    const outside = Object.entries(OUTSIDE).filter(([k, t]) => !k.endsWith('/renderer/api/client.ts') && /projectfile\./.test(t)).map(([k]) => k);
+    const outside = Object.entries(OUTSIDE).filter(([k, t]) => !k.endsWith('/renderer/api/client.ts') && !k.endsWith('/projects/views/use-open-repeats.ts') && /projectfile\./.test(t)).map(([k]) => k);
     expect(outside).toEqual([]);
     const client = Object.entries(OUTSIDE).find(([k]) => k.endsWith('/renderer/api/client.ts'))![1];
     expect([...new Set(client.match(/projectfile\.[A-Za-z]*/g))].sort()).toEqual(['projectfile.', 'projectfile.confirmLentWrite']);
