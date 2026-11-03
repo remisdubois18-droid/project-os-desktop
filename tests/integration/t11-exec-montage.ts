@@ -30,9 +30,10 @@ export async function publishWithOwner(app: BackendApp, key: string): Promise<vo
   await app.call('methods.publish', { key, version: draft.version });
 }
 
-export async function setup(cards = 7): Promise<{ env: TestEnv; app: BackendApp; projectId: string; todo: string; doing: string; fait: string; items: Item[]; me: string }> {
+export async function setup(cards = 7, clock?: () => Date): Promise<{ env: TestEnv; app: BackendApp; projectId: string; todo: string; doing: string; fait: string; items: Item[]; me: string }> {
   const env = testEnv();
-  const app = env.makeApp();
+  // `clock` : horloge du poste injectée (T11c) ; sans elle, l'horloge réelle (les essais n'en dépendent pas).
+  const app = env.makeApp(clock ? { clock } : {});
   await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Équipe' });
   await publishWithOwner(app, 'essai.libre');
   const project = await app.call('projects.create', { name: 'Libre', methodKey: 'essai.libre' });
