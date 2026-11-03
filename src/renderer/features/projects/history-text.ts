@@ -104,7 +104,13 @@ export function actionLabel(ev: HistoryEvent): string {
 /** Résumé en français fourni par un module dans `data.summary`, s'il existe. */
 export function moduleSummary(ev: HistoryEvent): string | null {
   const summary = (ev.data as { summary?: unknown } | null)?.summary;
-  return typeof summary === 'string' && summary.trim() ? summary : null;
+  if (!(typeof summary === 'string' && summary.trim())) return null;
+  // T12 : la ligne de la règle (lue par qui lit le projet entier) dit « par la règle … » ; la ligne de la carte, « par une règle » (aucun nom : leçon 1).
+  if (ev.action === 'rules.applied') {
+    const name = (ev.data as { Règle?: unknown } | null)?.Règle;
+    return typeof name === 'string' && name.trim() ? `${summary} : par la règle « ${name} »` : `${summary} : par une règle`;
+  }
+  return summary;
 }
 
 export function isDerogation(ev: HistoryEvent): boolean {

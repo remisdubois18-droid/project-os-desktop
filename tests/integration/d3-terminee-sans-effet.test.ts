@@ -116,6 +116,9 @@ const READERS = [
   // T11a : les boutons lisent la marque (aperçu, exécution) pour la poser ou la défaire par `board.setDone`, jamais pour un calcul du projet.
   'src/renderer/features/projects/views/automation-run.ts',
   'src/renderer/features/projects/views/use-automations.ts',
+  // T12a : une règle automatique range, coche « Terminé » ou archive la carte du geste (méthodes existantes, droits lus avant) ; jamais un calcul du projet.
+  'src/renderer/features/projects/views/rules-run.ts',
+  'src/renderer/features/projects/views/use-rules-engine.ts',
   // T11b/T11c : l'avance d'une échéance exige la carte cochée (le service lit la marque pour refuser sinon) ; l'ouverture lit la marque pour ranger la copie (limites) — jamais un calcul du projet.
   'src/backend/modules/automations/service.ts',
   'src/renderer/features/projects/views/use-due-repeat.ts',

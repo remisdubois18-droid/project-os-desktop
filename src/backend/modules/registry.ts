@@ -31,6 +31,7 @@ import { automationsModule } from './automations';
 import { projectfileModule } from './projectfile';
 import { searchModule } from './search';
 import { boardModelsModule } from './boardmodels';
+import { rulesModule } from './rules';
 import type { BackendModule } from './types';
 
 export const BACKEND_MODULES: BackendModule[] = [
@@ -63,4 +64,5 @@ export const BACKEND_MODULES: BackendModule[] = [
   projectfileModule,
   searchModule,
   boardModelsModule,
+  rulesModule,
 ];

@@ -75,6 +75,10 @@ import { useNavigation } from '../../../shell/navigation';
 import { DueRepeatLayer } from './DueRepeatLayer';
 import { AutomationOpenBanner } from './AutomationOpenBanner';
 import { useAutomations } from './use-automations';
+import { publishCardMoved } from './rules-events';
+import { useRulesEngine } from './use-rules-engine';
+import { useRulesState } from './use-rules-state';
+import { KanbanRulesDialog } from './KanbanRulesDialog';
 import './kanban-select.css';
 import { CREATED, copyCardRanks, dragCarriesColumn, effectiveFolded, foldRules, intakeAfterSteps, neighbourPlacement, planArrangement, rankAfterSource, runArrangement, type ArrangeAction } from '../../../../core/domain/board-arrange';
 import { columnArrowKey, useColumnDrag } from './use-column-drag';
@@ -133,11 +137,13 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   // T5b : fenêtre des modèles de carte (liste, ou création dans une colonne) ; droits et modèles lus sans trace pour un compte limité.
   const [tplOpen, setTplOpen] = useState<TemplateLayerOpen>(null);
   const [automationsOpen, setAutomationsOpen] = useState(false);
+  const [rulesOpen, setRulesOpen] = useState(false);
   // T9b : fenêtre « Copier le tableau » ou « Garder comme modèle de tableau » ; remise à zéro quand le projet, le tableau ou le droit change (leçon 6).
   const [boardDialog, setBoardDialog] = useState<'copy' | 'model' | null>(null);
   const { navigate } = useNavigation();
   // L6 : la vue est réutilisée d'un projet à l'autre ; la fenêtre ne reste pas ouverte sur le projet suivant.
   useEffect(() => setAutomationsOpen(false), [ctx.project.id]);
+  useEffect(() => setRulesOpen(false), [ctx.project.id, view.key]);
   const templates = useTemplatesState(ctx.project.id, copy);
   const boardCopyRights = useBoardCopyRights(copy);
   const [archiveBusy, setArchiveBusy] = useState<string | null>(null);
@@ -165,6 +171,9 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   // Repli en lecture seule (lecture limitée, copie partielle) : aucune carte ne se déplace, rien ne se range.
   const moveLocked = readOnly || board.fallback;
   const automations = useAutomations({ projectId: ctx.project.id, viewKey: view.key, def, skip: copy, writable: !moveLocked && !copy });
+  // T12a : les règles automatiques agissent à l'occasion d'un geste de la personne, sur ce poste (rien n'est publié pour ce qu'un autre poste envoie).
+  const rulesUi = useRulesState({ projectId: ctx.project.id, viewKey: view.key, skip: copy, writable: !moveLocked && !copy });
+  useRulesEngine({ projectId: ctx.project.id, viewKey: view.key, def, active: !moveLocked && !copy, onSay: (text) => toast.info(text) });
   // « Commencer avec les étapes de la méthode » vient de créer les colonnes : le focus passe à la première, quand elle apparaît.
   const startFocus = useRef(false);
   useEffect(() => {
@@ -453,6 +462,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
       const limitAsk = limitAskFor(to, item);
       if (limitAsk && !(await guard.ask(limitAsk))) return false;
       await call('board.placeCard', { itemId: item.id, viewKey: view.key, columnId: to.key, ...(rank ? { rank } : {}) });
+      publishCardMoved(ctx.project.id, item.id); // T12a : réveille les règles de la personne (jamais celles d'un geste groupé, d'une copie ni d'un tri)
       toast.success(`${item.ref} → ${to.label}`);
       say(announce, limitNote(to, item.id));
       if (byKeyboard.current) pendingFocus.current = { id: item.id, until: Date.now() + 2500 };
@@ -567,6 +577,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     canSelect: select.allowed && !select.active,
     canTemplates: !copy && templates.rights.read && templates.templates !== null,
     canAutomations: !copy && automations.ready && !automations.hidden,
+    canRules: !copy && rulesUi.ready && !rulesUi.hidden,
     canCopyBoard: canCopyBoard,
     canSaveModel: canSaveModel,
     canClose: pilot?.('projects.close') === true,
@@ -616,6 +627,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     else if (key === 'select') select.enter();
     else if (key === 'templates') setTplOpen({ kind: 'list' });
     else if (key === 'automations') setAutomationsOpen(true);
+    else if (key === 'rules') setRulesOpen(true); // T12a : jamais la clôture du projet (la clé sans branche l'ouvrirait)
     else if (key === 'copyBoard') setBoardDialog('copy');
     else if (key === 'saveModel') setBoardDialog('model');
     else if (key === 'history') ctx.showTab('history');
@@ -993,7 +1005,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
       }}
     >
       <ExportScopePublisher projectId={ctx.project.id} viewKey={view.key} scope={exportScope} />
-      <KanbanModeNote steps={workflow !== null} methodName={ctx.method.definition.name} limited={board.fallback} menu={<KanbanBoardMenu keys={boardKeys} status={ctx.project.status} copy={copy} onSelect={onBoardEntry} archivedCount={archive.cards.length + archive.columns.length} />} />
+      <KanbanModeNote steps={workflow !== null} methodName={ctx.method.definition.name} limited={board.fallback} menu={<KanbanBoardMenu keys={boardKeys} status={ctx.project.status} copy={copy} onSelect={onBoardEntry} archivedCount={archive.cards.length + archive.columns.length} rulesPaused={rulesUi.state?.paused === true} />} />
       <KanbanFilterBar shared what="cartes" me={me} keys={filterKeys.keys} filter={filter} onChange={setFilter} labels={labels.limited ? null : (labels.state?.labels ?? null)} people={peopleIn(items, filterEnv.personOf)} hidden={hiddenCards} doneInfo={boxCards > 0 && !done.limited ? { done: doneIds.size, total: boxCards } : null} />
       {dueRangesOf(filter).includes('late') && info.mode === 'free' ? (
         <p className="muted small" data-testid="kanban-date-passed-note">
@@ -1345,6 +1357,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
             ? <KanbanCopyBoardDialog project={ctx.project} view={view} types={def.objectTypes} cardCount={columns.reduce((n, c) => n + c.cards.length, 0)} onClose={() => { setBoardDialog(null); focusUi('[data-testid="kanban-board-menu"]'); }} onOpen={(id) => navigate({ kind: 'project', projectId: id, tab: 'view:kanban' })} />
             : <KanbanModelDialog project={ctx.project} view={view} types={def.objectTypes} cardCount={columns.reduce((n, c) => n + c.cards.length, 0)} onClose={() => { setBoardDialog(null); focusUi('[data-testid="kanban-board-menu"]'); }} />
         )}
+        {rulesOpen && <KanbanRulesDialog ui={rulesUi} onClose={() => { setRulesOpen(false); focusUi('[data-testid="kanban-board-menu"]'); }} />}
         {automationsOpen && <AutomationsDialog ui={automations} onClose={() => setAutomationsOpen(false)} editorBoard={automations.board} />}
         <KanbanTemplateLayer
           open={tplOpen}

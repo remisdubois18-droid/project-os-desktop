@@ -11,6 +11,7 @@ import { call, toApiError } from '../../../api/client';
 import { Button, FormField, Modal } from '../../../components/ui';
 import './kanban-labels.css';
 import { KanbanLabelChip } from './KanbanLabelChips';
+import { publishLabelPosed } from './rules-events';
 import {
   COLOR_GROUP,
   CREATE_ONLY,
@@ -98,6 +99,7 @@ export function KanbanLabelsDialog({ item, projectId, state, access, onClose, on
   const toggle = async (label: LabelRecord, on: boolean) => {
     if (!item) return;
     const next = await run(() => call(on ? 'label.attach' : 'label.detach', { itemId: item.id, labelId: label.id }));
+    if (next && on) publishLabelPosed(projectId, item.id, label.id); // T12a : les règles « l'étiquette est posée » se réveillent (geste de la personne)
     if (next) onAnnounce?.((on ? attachedAnnounce : detachedAnnounce)(item.ref, label.name));
   };
 
@@ -114,6 +116,7 @@ export function KanbanLabelsDialog({ item, projectId, state, access, onClose, on
     const made = next.labels.find((l) => l.name === check.name && !state.labels.some((o) => o.id === l.id));
     if (item && access.canAttach && made) {
       const attached = await run(() => call('label.attach', { itemId: item.id, labelId: made.id }));
+      if (attached) publishLabelPosed(projectId, item.id, made.id);
       if (attached) onAnnounce?.(attachedAnnounce(item.ref, made.name));
     }
   };

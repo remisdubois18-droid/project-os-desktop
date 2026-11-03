@@ -419,6 +419,17 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   'automation.saveRepeat': none(),
   'automation.archiveRepeat': none(),
   'automation.restoreRepeat': none(),
+
+  /* ------------------------------------------------------------ Règles automatiques du Kanban (T12a, tables répliquées `automation_rules`, `rule_runs`) */
+  // Le nom tapé d'une règle est versé au dossier de récupération s'il est refusé au rejeu ; le reste est un choix de menu ou un identifiant.
+  'rule.create': create('name'),
+  'rule.update': create('name'),
+  'rule.archive': none(),
+  'rule.restore': none(),
+  'rule.begin': none(),
+  'rule.finish': none(),
+  'rule.skip': none(),
+  'rule.setCap': none(),
   // Fichier du projet (F1A) : n'écrit qu'un fichier hors de l'espace ; ne s'exécute jamais en équipe (aucun réalignement à alimenter).
   'projectfile.apply': station('refuse un espace d’équipe : n’écrit que dans un espace individuel, jamais répliqué ni réaligné'),
   'projectfile.inspect': station('lecture seule d’un fichier de ce poste : aucune écriture'),
