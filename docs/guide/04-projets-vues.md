@@ -737,6 +737,39 @@ n’est pas gardée. Jusqu’à 50 cartes à la fois. »
 **Limites.** Un modèle n’est pas partagé entre projets ni modifiable sur place ; la création d’une carte depuis un modèle n’est pas atomique (la carte existe même si une étiquette ou une case échoue, et la phrase le dit) ;
 le collage n’a pas été essayé avec le vrai presse-papiers du système (l’essai le simule) ; **pas essayé** : Windows, une vraie personne devant l’écran, un lecteur d’écran, deux PC réels, de grands tableaux, une migration sur un espace réel.
 
+### Copier un tableau et garder des modèles de tableau
+
+Le menu du tableau (« Menu du tableau ▾ ») offre, pour un **tableau libre** (un projet de la méthode « Tableau libre »), deux entrées :
+« Copier le tableau… » et « Garder comme modèle de tableau… ». Elles ne sont offertes qu’à une personne qui lit tout le projet et qui peut
+créer un projet ; un projet clos ou archivé se copie aussi (c’est une lecture : le projet d’origine n’est pas modifié). Un projet qui suit
+une méthode (avec des étapes, des risques, un budget…) ne se copie pas de cette façon.
+
+**Copier le tableau.** La fenêtre propose un nom (« Copie de … », 200 signes au plus) et deux choix, « Seulement la structure » (proposé
+d’abord : les colonnes dans leur ordre, les limites de cartes, les étiquettes et les modèles de carte) ou « Le tableau avec ses cartes »
+(jusqu’à 200 cartes ; au-delà, rien n’est créé et la fenêtre le dit). Une carte copiée garde son titre, ses champs saisis, ses étiquettes
+et ses listes à cocher (cases décochées) ; elle ne garde ni commentaires, ni pièces jointes, ni marque « Terminé », ni historique.
+**Les dates sont reprises** : copier des cartes dont l’échéance est passée ajoute des retards au nouveau projet, comme toute carte neuve.
+Les cartes et les colonnes archivées, les cartes supprimées, les boutons et les répétitions ne sont pas copiés. Aucun droit, aucun
+membre, aucun document, aucune réunion et aucun code de projet n’est copié : la copie est un projet nouveau, **à vous seul**. Le tableau
+d’origine n’est pas modifié et le Journal du projet d’origine n’a aucune ligne de plus ; le seul texte de l’origine que la copie garde
+est le nom que vous avez saisi. La copie compte comme un projet de plus (portefeuille) ; les nombres des projets existants ne changent pas.
+
+Une barre d’avancement (« Copie en cours : 37 cartes sur 120 ») et un bouton « Arrêter » suivent la copie. **La copie n’est pas atomique** :
+si elle est arrêtée ou si une étape échoue, le projet « Copie de … » existe, partiel ; la fenêtre dit combien de cartes sont faites, et vous
+pouvez ouvrir ce projet pour le compléter ou le supprimer (corbeille des projets). La copie ne passe pas par le fichier du projet.
+
+**Garder comme modèle de tableau.** Le modèle garde les colonnes et leurs limites, les étiquettes, les modèles de carte et, si vous le
+demandez, jusqu’à 50 cartes d’exemple. Il est à vous (à votre compte, sur cet ordinateur), jamais au projet : il ne part pas avec le fichier
+du projet ni vers un autre ordinateur. Il est dans la sauvegarde de l’espace et revient avec sa restauration ; **il disparaît si cet
+ordinateur rejoint une équipe**, et les modèles gardés en espace individuel ne suivent pas le premier compte d’équipe. Un autre compte ne
+voit pas vos modèles. Garder un modèle n’écrit rien dans le projet ni dans son Journal.
+
+**Créer à partir d’un modèle ou d’un tableau.** Sur la page « Projets », « Créer à partir d’un modèle ou d’un tableau… » ouvre une
+fenêtre : « Mes modèles » (les vôtres, avec « Archiver » ; « Archivés » replié, avec « Restaurer » — un modèle ne se supprime jamais),
+trois **modèles fournis** volontairement neutres (« Suivi simple » : À faire, En cours, Fait ; « Idées à trier » : Idées, À étudier,
+Retenues ; « Cinq jours » : Lundi à Vendredi), qu’on ne modifie pas et qu’on peut garder comme les siens, et le choix d’un tableau
+existant à copier. Le tableau créé suit la même suite que la copie : mêmes limites, même arrêt possible.
+
 ### Boutons de carte et de tableau
 
 *Lot T11a (« intégré (Linux) » au mieux, jamais « vérifié » : rien vu par une personne, rien sous Windows). Les points « liste fermée de gestes », « 20 cartes au plus », « aperçu et Appliquer », « pause par projet », « rien ne tourne application fermée » sont des réponses du propriétaire (D-112) ; le reste (droit de créer un bouton, annulation, archivage par l’aperçu) est une recommandation d’ORCH, réversible, non confirmée.*

@@ -829,6 +829,14 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'automation.finishRun': w('Terminer l’exécution d’un bouton', 'items', project()),
   'automation.markUndone': w('Noter l’annulation d’une exécution de bouton', 'items', project()),
 
+  /* ---------------------------------------------------------------- Modèles de tableau (T9b) : propres au poste et au compte */
+  // Droit ordinaire à cible espace, `anyAccount` comme `projects.create` : un modèle sert à créer un projet et n'ouvre aucune donnée de projet
+  // (le service ne lit aucun projet ; le contenu est celui que l'écran a lu avec les droits de la personne). Pas `always` : plafond de 83 atteint.
+  'boardmodel.list': r('Lire ses modèles de tableau', 'projects', WS, { anyScope: true, anyAccount: true }),
+  'boardmodel.save': w('Garder un modèle de tableau', 'projects', WS, { anyAccount: true }),
+  'boardmodel.archive': w('Archiver un modèle de tableau', 'projects', WS, { anyAccount: true }),
+  'boardmodel.restore': w('Restaurer un modèle de tableau', 'projects', WS, { anyAccount: true }),
+
   /* ---------------------------------------------------------------- Fichier du projet (module `projectfile`, F1A) */
   // Groupe « Sauvegardes » : aucun préréglage ne reçoit ces capacités. Le fichier est en clair et contient tout le projet :
   // il se fabrique sur le droit de tout lire (`admin`), comme l'export de toutes les données.

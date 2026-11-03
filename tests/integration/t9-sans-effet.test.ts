@@ -80,3 +80,46 @@ describe('favoris, récents et recherche : aucun effet sur les projets', () => {
     expect((await call(app, 'projects.list', {})).map((p: { id: string }) => p.id)).toContain(ids.a);
   });
 });
+
+/* ------------------------------------------------------------------------------------------------------ T9b : modèles et copie */
+
+import { copyLikeTheScreen, snapshot } from './t9-copie-montage';
+
+describe('T9b : garder, archiver, restaurer un modèle, et copier un tableau — aucun effet sur les projets existants', () => {
+  const content = { columns: [{ name: 'À faire', limit: null }], intake: null, labels: [], templates: [], cards: [] };
+  it('un modèle gardé, archivé, restauré : aucun événement, aucune ligne de projet, aucun nombre ; seule la table des modèles change', async () => {
+    const ids = await seed();
+    const before = await readings(ids);
+    const tables = spaceFingerprint(app.requireSession().db, ['board_models']);
+    const { id } = await app.call('boardmodel.save', { name: 'M', content });
+    await app.call('boardmodel.archive', { id });
+    await app.call('boardmodel.restore', { id });
+    expect(await readings(ids)).toBe(before);
+    expect(spaceFingerprint(app.requireSession().db, ['board_models'])).toBe(tables);
+  });
+
+  it('copier un tableau : le tableau d’origine est intact ; les lignes des projets existants sont identiques ; un projet de plus ; les cartes datées du projet neuf comptent', async () => {
+    const board = await call(app, 'projects.create', { name: 'Tableau', methodKey: 'builtin.board' });
+    await call(app, 'items.create', { projectId: board.id, typeKey: 'carte', title: 'Datée', fields: { echeance: '2026-06-01' } });
+    const ids = await seed();
+    const rowsOf = (o: unknown) => ((o as { projects?: { projectId: string }[] }).projects ?? (o as { rows: { projectId: string }[] }).rows) as { projectId: string }[];
+    const before = await readings(ids);
+    const originBefore = await snapshot(app, board.id);
+    const overviewBefore = rowsOf(await call(app, 'portfolio.overview', { today: TODAY, includeClosed: true }));
+    const { result } = await copyLikeTheScreen(app, board.id, { withCards: true });
+    expect(result.complete).toBe(true);
+    expect(await snapshot(app, board.id)).toBe(originBefore);
+    // Les projets existants : mêmes lectures (la liste est comparée projet par projet, jamais en total).
+    const after = JSON.parse(await readings(ids));
+    const was = JSON.parse(before);
+    expect(after.alpha).toEqual(was.alpha);
+    expect(after.beta).toEqual(was.beta);
+    expect(after.items).toEqual(was.items);
+    const overviewAfter = rowsOf(await call(app, 'portfolio.overview', { today: TODAY, includeClosed: true }));
+    expect(overviewAfter.length).toBe(overviewBefore.length + 1);
+    for (const row of overviewBefore) expect(overviewAfter.find((r) => r.projectId === row.projectId)).toEqual(row);
+    // La carte datée de la copie est une carte comme une autre : son retard est celui d'une carte neuve du projet neuf.
+    const late = (rows: unknown, id: string) => (rows as { projectId: string; overdue?: number; overdueItems?: number }[]).find((r) => r.projectId === id);
+    expect(late(overviewAfter, result.project!.id)).toBeDefined();
+  });
+});

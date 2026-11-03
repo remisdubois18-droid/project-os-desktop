@@ -400,6 +400,11 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   // Comme `meetings.addAttachment` : le fichier est gardé par son contenu (`fileRef`), jamais un texte saisi.
   'cardfile.add': create('fileRef'),
   'cardfile.remove': none(),
+  /* ------------------------------------------------------------ Modèles de tableau (T9b, table propre au poste `board_models`) */
+  'boardmodel.save': station('modèle de tableau du poste et du compte (`board_models`), propre au poste : ni réplication ni fichier du projet'),
+  'boardmodel.archive': station('modèle de tableau du poste et du compte (`board_models`), propre au poste : ni réplication ni fichier du projet'),
+  'boardmodel.restore': station('modèle de tableau du poste et du compte (`board_models`), propre au poste : ni réplication ni fichier du projet'),
+
   /* ------------------------------------------------------------ Boutons du Kanban (T11a, tables répliquées `automation_*`) */
   // `saveButton` : le nom tapé est versé au dossier de récupération s'il est refusé au rejeu ; les gestes sont des choix de menu (aucun texte
   // libre hors le commentaire fixe, gardé dans la définition du bouton). Les autres méthodes ne portent que des identifiants et des valeurs absolues.

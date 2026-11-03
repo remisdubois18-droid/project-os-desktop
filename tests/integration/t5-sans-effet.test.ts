@@ -231,6 +231,8 @@ describe('copier une carte : les deltas exacts (P2, choix 9)', () => {
 /** Fichiers où une mention d'une méthode de T5 n'est pas une lecture (registres, libellés). */
 const MENTION_ONLY = new Set(['src/core/access/catalog.ts', 'src/backend/modules/sync/recovery-fields.ts', 'src/core/journal/action-labels.ts']);
 const WRITERS = [
+  // T9b : copie d'un tableau vers un projet neuf et modèles de tableau (lectures du tableau d'origine, écritures sur le projet neuf).
+  'src/core/domain/board-copy.ts',
   'src/backend/modules/boards/',
   'src/backend/modules/labels/',
   'src/core/contracts/api/boards.ts',

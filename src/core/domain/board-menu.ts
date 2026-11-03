@@ -70,7 +70,7 @@ export function columnMenuEntries(s: ColumnMenuState): ColumnMenuKey[] {
   return keys;
 }
 
-export type BoardMenuKey = 'columns' | 'foldAll' | 'unfoldAll' | 'labels' | 'select' | 'templates' | 'automations' | 'archive' | 'history' | 'close' | 'reopen';
+export type BoardMenuKey = 'columns' | 'foldAll' | 'unfoldAll' | 'labels' | 'select' | 'templates' | 'automations' | 'archive' | 'copyBoard' | 'saveModel' | 'history' | 'close' | 'reopen';
 
 export interface BoardMenuState {
   status: ProjectState;
@@ -88,6 +88,10 @@ export interface BoardMenuState {
   canTemplates?: boolean;
   /** T11a : « Automatisations… » : le compte lit les boutons (droit lu sans trace), hors copie reçue ; la fenêtre se lit même projet clos. */
   canAutomations?: boolean;
+  /** T9b : « Copier le tableau… » : tableau libre lu en entier, droit de créer un projet ; offert aussi sur un projet clos ou archivé (c'est une lecture) ; jamais sur une copie reçue. */
+  canCopyBoard?: boolean;
+  /** T9b : « Garder comme modèle de tableau… » : mêmes conditions, avec un compte choisi (équipe) et le droit de garder un modèle. */
+  canSaveModel?: boolean;
   /** T6a : « Tout replier » : au moins deux colonnes visibles dont une autre que la première est dépliée ; un état d'écran, offert même en lecture seule. */
   canFoldAll?: boolean;
   /** T6a : « Tout déplier » : au moins une colonne est repliée. */
@@ -108,6 +112,8 @@ export function boardMenuEntries(s: BoardMenuState): BoardMenuKey[] {
   if (s.status === 'active' && !s.copy && s.canTemplates === true) keys.push('templates');
   if (!s.copy && s.canAutomations === true) keys.push('automations');
   if (s.status === 'active' && !s.copy && s.canArchive === true) keys.push('archive');
+  if (!s.copy && s.canCopyBoard === true) keys.push('copyBoard');
+  if (!s.copy && s.canSaveModel === true) keys.push('saveModel');
   keys.push('history');
   if (!s.copy) {
     if (s.status === 'active' && s.canClose) keys.push('close');
