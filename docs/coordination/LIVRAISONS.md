@@ -2185,3 +2185,5 @@ contrôles ciblés STU, SAV, PIL, SEC sans bloquant (vérification incomplète :
 2026-11-03 — **Annonce d'ORCH (P-6) à COORD : passages accordés à T11 (lots T11b, T11c) et à T9 (lot T9b)** (D-123) pour `src/backend/modules/registry.ts`, `src/core/contracts/api/index.ts`, `docs/CONTRACTS.md` (module neuf des modèles de tableau pour T9b ; un seul responsable de contrat à la fois par fichier de contrat), `tests/integration/f3b-garde-inventaire.test.ts`, uniquement ce que les fiches écrivent.
 
 2026-11-03 — **Annonces d'ORCH (P-6) à COORD** (D-127) : T12 (lots T12a, T12b), T9c, rappels des cases de T7 pour `src/backend/modules/registry.ts`, `src/core/contracts/api/index.ts`, `docs/CONTRACTS.md` (un seul responsable par fichier de contrat), `tests/integration/f3b-garde-inventaire.test.ts` ; CORR-PROJETFILE-LISTES pour `src/backend/modules/projectfile/verify.ts` seulement (F1A, F1B clos). Uniquement ce que les fiches écrivent.
+
+2026-11-03 — **Annonce d'ORCH (P-6) à COORD : passage accordé à F3C-MESSAGE-INCONNU** (D-129) pour `src/core/contracts/api/projectfile.ts` (uniquement le champ neutre du résultat des messages de fin de prêt).
