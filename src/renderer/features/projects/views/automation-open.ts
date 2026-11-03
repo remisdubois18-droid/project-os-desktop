@@ -190,6 +190,8 @@ export interface OpenArgs {
  */
 export async function runOpening(call: OpenCall, a: OpenArgs): Promise<OpenResult> {
   const out = emptyResult();
+  // Sans le droit de créer et de réclamer, rien n'est écrit (l'écran le dit avant : il lit les droits sans trace).
+  if (!a.rights.create || !a.rights.press) return out;
   const planned = planOpenings(a.ctx, a.repeats, a.today);
   for (const p of planned) {
     if (p.notApplicable) {
@@ -215,6 +217,7 @@ export async function runOpening(call: OpenCall, a: OpenArgs): Promise<OpenResul
 /** « Créer aussi les cartes manquées » : une carte par date manquée proposée (10 au plus par répétition, 10 au plus en tout). Une date déjà faite n'est pas refaite. */
 export async function createMissed(call: OpenCall, a: OpenArgs & { missed: readonly OpenMissed[] }): Promise<OpenResult> {
   const out = emptyResult();
+  if (!a.rights.create || !a.rights.press) return out;
   const byId = new Map(planOpenings(a.ctx, a.repeats, a.today).map((p) => [p.repeat.id, p]));
   for (const m of a.missed) {
     const base = byId.get(m.repeatId);
