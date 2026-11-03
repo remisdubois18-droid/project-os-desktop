@@ -40,6 +40,8 @@
 
 2026-11-03 — Étape 3, autre passe (preuves, Linux, postes simulés) : typecheck, lint:boundaries, lint:overlaps conformes ; vitest complet 12315 réussis, 19 échecs tous dus à `build/one/win32-x64/project-os-one.wasm` absent du bac à sable (ONE, sans rapport) ; après la dernière correction, vitest ciblé f3*, f1b*, unit-web verts ; e2e du partage (f1b, f2, f3, f3b, f3c) 11 réussis ; e2e COMPLET : 435 réussis, 7 ignorés, 1 échec (`documents-one`, même binaire ONE absent). Trouvaille de l'e2e F3B : coffre verrouillé au lancement, les fichiers du poste paraissaient « inconnus » → corrigé (voir Limites).
 
+2026-11-03 — **Intégration et clôture par ORCH (D-134)** : fusion avec T12c sur `claude/scr-integration` sans conflit ; sur le produit assemblé : typecheck, frontières, chevauchements verts ; vitest complet en dix tranches : seul échec permanent `formats-matrix` (composant ODB absent), et 8 essais arrêtés à leur délai sous charge (`d1a-ordre-api`, `t5-api`, `f2-depot`, `sync-etat-reduit-fichiers-objets`) rejoués seuls : 4 fichiers, 60 réussis ; construction verte ; e2e complet : **455 réussis, 6 ignorés, 0 échec** (dont `f3c-message-inconnu`, `f1b-*`, `f2-*`, `f3-*`, `f3b-*`, et `documents-one` avec les composants préparés). Chantier clos.
+
 ## Demandes au coordinateur
 
 ## Limites
