@@ -50,6 +50,8 @@
 2026-11-03 — **Étape 2** : correction dans `rules-due.ts`, `use-due-rules.ts`, `use-rules-state.ts`, `use-automations.ts` ; essais verts. Un premier essai de forme (champ `blocked` dans le résultat) cassait 2 essais de `t12-echeances-api` : remplacé par le rappel `onBlocked`.
 2026-11-03 — **Étape 3** : preuve (voir Limites) ; guide `04-projets-vues.md` : la phrase de reprise et la phrase neuve, rien d'autre.
 
+2026-11-03 — **Intégration et clôture par ORCH (D-138)** : fusion sans conflit ; à l'intégration, typecheck rouge sur `tests/e2e/corr-t12-reprise.spec.ts` l. 45 (`window` inconnu dans le projet des essais : l'essai avait changé après le dernier typecheck de la session) → corrigé par ORCH comme les autres essais (`globalThis`) ; puis typecheck, frontières, chevauchements verts ; vitest complet : seul échec permanent `formats-matrix` (composant ODB absent) ; e2e complet **456 réussis, 6 ignorés, 0 échec** (dont `corr-t12-reprise`, `t12-*`, `t11-*`). Chantier clos.
+
 ## Demandes au coordinateur
 
 ## Limites

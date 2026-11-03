@@ -42,7 +42,7 @@ test('pause posée : rien n’agit ; pause levée dans la fenêtre : l’effet e
   expect(await comments(page, c1.id)).toEqual([]);
   const col = page.locator('.kanban-col').first();
   const before = (await col.boundingBox())!;
-  expect(await page.evaluate(() => [window.innerWidth, window.innerHeight])).toEqual([1280, 813]);
+  expect(await page.evaluate(() => { const w = globalThis as unknown as { innerWidth: number; innerHeight: number }; return [w.innerWidth, w.innerHeight]; })).toEqual([1280, 813]);
 
   // Lever la pause dans « Règles automatiques… » : l'effet est là sans rouvrir l'application.
   await page.getByTestId('kanban-board-menu').click();
