@@ -44,4 +44,4 @@ export async function tour(
   });
 }
 
-export const firedOf = (app: BackendApp) => app.requireSession().db.all<{ rule: string; card: string; fire_key: string }>('SELECT rule, card, fire_key FROM rule_fired ORDER BY fired_at, rowid');
+export const firedOf = (app: BackendApp) => app.requireSession().db.all<{ rule: string; card: string; fire_key: string }>('SELECT rule, card, fire_key FROM rule_fired ORDER BY rowid');
