@@ -43,6 +43,7 @@ import { PartialReadNotice } from './partial-read-notice';
 import { TrashedProjectNotice } from './TrashedProjectNotice';
 import { createDeletedItemsLoader } from './deleted-items';
 import { useRecordRecent } from './use-record-recent';
+import { projectWritable } from '../../../core/domain/project-writable';
 
 /** Onglets propres à l'écran du projet (hors modules et vues), accessibles par `ProjectContext.showTab` —
  *  chaque clé produite par `projectNavAdapter` sans préfixe `tab:`/`view:` y figure. */
@@ -283,7 +284,7 @@ export function ProjectPage({
             <span className="muted small">{copy ? copyScopeCount(ctx.items.length) : plural(ctx.items.length, 'élément', 'éléments', 'Aucun élément')}</span>
           </div>
         </div>
-        {!copy && project.status === 'active' && primaryType && (
+        {!copy && projectWritable(project) && primaryType && (
           <div className="create-group">
             <Button variant="primary" onClick={() => ctx.createItem(primaryType.key)}>
               + {primaryType.label}

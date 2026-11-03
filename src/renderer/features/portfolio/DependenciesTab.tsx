@@ -13,6 +13,7 @@ import type { ProjectContext } from '../types';
 import { ExportDependenciesAction } from './ExportDependenciesAction';
 import { DependencyTable, Rules, todayIso } from './shared';
 import { plural } from '../../components/text';
+import { projectWritable, readOnlyNote } from '../../../core/domain/project-writable';
 
 function AddDependency({ ctx }: { ctx: ProjectContext }) {
   const toast = useToast();
@@ -98,7 +99,7 @@ export function DependenciesTab({ ctx }: { ctx: ProjectContext }) {
   const today = todayIso();
   const q = useQuery<DependencyOverview>(() => call('portfolio.dependencies', { today, projectId: ctx.project.id }), [ctx.project.id, today]);
   const [error, setError] = useState<ApiError | null>(null);
-  const writable = ctx.project.status === 'active';
+  const writable = projectWritable(ctx.project);
   const pid = ctx.project.id;
 
   const remove = async (linkId: string, label: string) => {
@@ -165,7 +166,7 @@ export function DependenciesTab({ ctx }: { ctx: ProjectContext }) {
           </>
         )}
       </section>
-      {writable ? <AddDependency ctx={ctx} /> : <p className="muted">Projet clôturé ou archivé : ses dépendances sont consultables mais plus modifiables.</p>}
+      {writable ? <AddDependency ctx={ctx} /> : <p className="muted">{readOnlyNote(ctx.project) ?? 'Projet clôturé ou archivé : ses dépendances sont consultables mais plus modifiables.'}</p>}
       <Rules rules={q.data.rules} />
     </div>
   );

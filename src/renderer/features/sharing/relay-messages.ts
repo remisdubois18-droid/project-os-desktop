@@ -1,11 +1,13 @@
 /**
  * Textes et décisions des écrans du relais d'un projet (F3, UC-42 partiel) : fonctions pures, sans React ni appel d'API, donc
  * essayées sans écran (`tests/unit-web/f3-ecrans.test.ts`). Les phrases du bandeau viennent du noyau (`core/domain/relay-text.ts`) et
- * **ne promettent jamais un verrou** : le prêt est souple. Tout texte venu d'un fichier arrive déjà nettoyé par le backend
+ * **ne promettent jamais un verrou** : le prêt est souple (chez celui qui a donné ; F3D : chez celui qui a rendu, la copie se lit mais ne se modifie plus, et le bandeau le dit). Tout texte venu d'un fichier arrive déjà nettoyé par le backend
  * (`displayText`) ; l'écran n'insère jamais de HTML et ne construit jamais de chemin. Mots à relire par le propriétaire (P-9).
  */
 import type { ProjectFileAbsence, ProjectFileGivePreview, ProjectFileInspection, ProjectFileTaken, ProjectRelayView } from '../../../core/contracts/api/projectfile';
-import { bannerText, formatRelayDay } from '../../../core/domain/relay-text';
+import { handedBackVerdict } from '../../../core/domain/relay-guard';
+import { canRedoReturn } from '../../../core/domain/project-relay';
+import { RETURN_NOT_WRITTEN_TEXT, bannerText, formatRelayDay, handedBackBannerText } from '../../../core/domain/relay-text';
 import { plural } from '../../components/text';
 import { FOCUS_IDS, countsLine } from './sharing-messages';
 
@@ -20,9 +22,17 @@ export const NO_RELAYS = 'Aucun prêt ni don en cours sur ce poste.';
 
 export type RelayAction = 'handBack' | 'extend' | 'reclaim';
 
-/** Les gestes possibles sur une ligne ; une ligne fermée n'en a aucun. */
-export function relayActions(r: ProjectRelayView): RelayAction[] {
-  if (r.state !== 'open') return [];
+/** La ligne rendue dont le fichier de retour n'a pas été écrit (F3D, C7) : seule ligne fermée qui garde un geste. */
+const redoable = (r: ProjectRelayView): boolean => canRedoReturn({ role: r.role, kind: r.kind, state: r.state, closedReason: r.closedReason, fileWritten: r.fileWritten });
+
+/** Note du fichier de retour non écrit (C7) ; `null` pour toute autre ligne. */
+export function relayRedoNote(r: ProjectRelayView, latest: boolean): string | null {
+  return latest && redoable(r) ? RETURN_NOT_WRITTEN_TEXT : null;
+}
+
+/** Les gestes possibles sur une ligne ; une ligne fermée n'en a aucun, sauf (F3D, C7) la plus récente d'un projet rendu sans fichier : `latest` le dit. */
+export function relayActions(r: ProjectRelayView, latest = false): RelayAction[] {
+  if (r.state !== 'open') return latest && redoable(r) ? ['handBack'] : [];
   const out: RelayAction[] = [];
   if (r.role === 'holds' && r.kind === 'lend') out.push('handBack');
   if (r.kind === 'lend' && r.until !== null) out.push('extend');
@@ -75,7 +85,12 @@ export const ACTION_LABEL: Record<RelayAction, string> = { handBack: 'Rendre le 
 /** Phrase du bandeau de la fiche du projet ; `null` : aucun relais ouvert, rien à montrer (une personne seule ne voit rien). */
 export function relayBannerText(relays: readonly ProjectRelayView[], projectId: string): string | null {
   const open = relays.find((r) => r.projectId === projectId && r.state === 'open');
-  if (!open) return null;
+  if (!open) {
+    // F3D : la ligne la plus récente du projet (la liste met les lignes ouvertes d'abord, puis les plus récentes) est un prêt rendu : copie en lecture seule.
+    const latest = relays.find((r) => r.projectId === projectId);
+    const back = latest ? handedBackVerdict({ role: latest.role, kind: latest.kind, state: latest.state, closedReason: latest.closedReason, counterpartName: latest.counterpartName, closedAt: latest.closedAt, fileWritten: latest.fileWritten }) : null;
+    return back && back.kind === 'readOnly' ? handedBackBannerText(back) : null;
+  }
   const text = bannerText({ role: open.role, kind: open.kind, open: true, counterpartName: open.counterpartName, until: open.until, openedAt: open.openedAt, closedReason: open.closedReason });
   const due = open.due.text;
   return due && (open.due.state === 'today' || open.due.state === 'overdue') ? `${text}. ${due}` : text;
