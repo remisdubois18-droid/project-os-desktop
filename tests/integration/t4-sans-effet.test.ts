@@ -162,6 +162,9 @@ const READERS = [
   'src/renderer/features/projects/views/rules-run.ts',
   'src/renderer/features/projects/views/use-rules-engine.ts',
   'src/renderer/features/projects/views/use-rules-state.ts',
+  // T12c : une règle d'échéance range, coche « Terminé » ou archive la carte à l'ouverture (mêmes méthodes, droits lus avant) ; jamais un calcul du projet.
+  'src/renderer/features/projects/views/rules-due.ts',
+  'src/renderer/features/projects/views/use-due-rules.ts',
   // T12a : le service relit les colonnes archivées pour dire qu'une règle est « à corriger » (colonne disparue) ; aucune carte archivée n'est lue.
   'src/backend/modules/rules/service.ts',
   // T10 (recherche globale, D-111) : lit l'archive pour marquer « Archivée » ; l'état n'est montré qu'à qui lit le tableau
