@@ -139,5 +139,34 @@ describe('T11a : les boutons ne font pas avancer le projet', () => {
     expect([created.state, created.phase, created.typeKey, created.title]).toEqual([card.state, card.phase, card.typeKey, card.title]);
     expect(await survey(w.app, [w.projectId])).toEqual(was);
   }, 300_000);
+
+  it('T11c : une carte qui se répète crée +1 carte (dit à l’écran avant) et rien d’autre : ni étape, ni fiche du projet, ni portefeuille, ni charge, ni clôture ne bougent ; rien n’est archivé', async () => {
+    const w = await setup(3, () => new Date('2026-11-18T10:00:00.000Z'));
+    env = w.env;
+    const tpl = await w.app.call('board.saveTemplate', { projectId: w.projectId, typeKey: 'action', title: 'Point hebdo', fields: {}, labelNames: [], entries: ['Préparer'] });
+    const st = await w.app.call('automation.saveRepeat', { projectId: w.projectId, viewKey: 'kanban', templateId: tpl.id, column: w.doing, unit: 'week', every: 1, firstOn: '2026-11-02', dueOffset: 3 });
+    const was = await survey(w.app, [w.projectId]);
+    const before = await w.app.call('items.list', { projectId: w.projectId });
+    const { runOpening } = await import('../../src/renderer/features/projects/views/automation-open');
+    const { context, callOf } = await import('./t11-exec-montage');
+    const r = await runOpening(callOf(w.app), {
+      ctx: await context(w.app, w.projectId),
+      repeats: st.cardRepeats,
+      today: '2026-11-18',
+      station: 'poste-essai',
+      rights: { create: true, placeCard: true, readLabels: true, attachLabels: true, addEntries: true, edit: true, press: true },
+    });
+    expect(r.created).toHaveLength(1);
+    const after = await w.app.call('items.list', { projectId: w.projectId });
+    expect(after).toHaveLength(before.length + 1); // +1 carte, dit à l'écran avant (« 1 carte a été créée à l'ouverture »)
+    for (const b of before) {
+      const a = after.find((x) => x.id === b.id)!;
+      expect([a.state, a.phase, a.typeKey, a.title, a.ref, a.deletedAt, a.origin, a.rev]).toEqual([b.state, b.phase, b.typeKey, b.title, b.ref, b.deletedAt, b.origin, b.rev]);
+    }
+    const made = after.find((i) => !before.some((b) => b.id === i.id))!;
+    expect([made.typeKey, made.title, made.deletedAt]).toEqual(['action', 'Point hebdo', null]);
+    expect(await survey(w.app, [w.projectId])).toEqual(was);
+    expect((await w.app.call('board.getArchive', { projectId: w.projectId, viewKey: 'kanban' })).cards).toEqual([]);
+  }, 300_000);
 });
 

@@ -26,6 +26,12 @@ const SCANNED = [
   'src/core/domain/automation-dates.ts',
   'src/renderer/features/projects/views/automation-due.ts',
   'src/renderer/features/projects/views/automation-due-messages.ts',
+  // T11c
+  'src/core/domain/automation-repeat.ts',
+  'src/renderer/features/projects/views/automation-open.ts',
+  'src/renderer/features/projects/views/automation-repeat-messages.ts',
+  'src/renderer/features/projects/views/use-open-repeats.ts',
+  'src/renderer/features/projects/views/use-due-repeat.ts',
 ];
 /** Sans les commentaires : le balayage juge le code, pas les phrases qui disent ce que le code ne fait pas. */
 const code = (rel: string): string => read(rel).replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
