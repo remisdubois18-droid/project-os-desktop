@@ -244,9 +244,9 @@ describe('CAL-a — aucune lecture de l’horloge', () => {
     try {
       const cal = createWorkCalendar({ weekdays: MON_FRI, closed: [{ from: '2026-08-06', to: '2026-08-09' }], worked: ['2026-08-08'] });
       expect(isWorkday(cal, '2026-08-07')).toBe(false);
-      expect(countWorkdays(cal, '2026-08-03', '2026-08-10')).toBe(4);
+      expect(countWorkdays(cal, '2026-08-03', '2026-08-10')).toBe(5); // 3, 4, 5, 8 (travaillé), 10
       expect(workdaysLeft(cal, '2026-08-04', '2026-08-10')).toBe(4);
-      expect(addWorkdays(cal, '2026-08-05', 2)).toBe('2026-08-08');
+      expect(addWorkdays(cal, '2026-08-05', 2)).toBe('2026-08-10'); // 8 puis 10
     } finally {
       vi.unstubAllGlobals();
       spyNow.mockRestore();
