@@ -212,6 +212,7 @@ export class AutomationService {
       paused: r.paused === 1,
       archivedAt: r.archived_at,
       readable: rule !== null,
+      lastOn: this.s.db.get<{ last: string | null }>(`SELECT MAX(occurrence_on) AS last FROM automation_runs WHERE source_kind = 'repeat' AND source_id = ?`, r.id)?.last ?? null,
     };
   }
 
