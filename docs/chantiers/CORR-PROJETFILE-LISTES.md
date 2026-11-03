@@ -34,11 +34,15 @@
 - `label_assignments` (`item_id`, `label_id`) : le libellé est du projet, non d'une carte. `meeting_agenda` (`meeting_id`, `item_id`) : deux cartes sans lien d'appartenance. `meeting_spoken_marks`, `meeting_proposals` : tables propres au poste ou sans `item_id`, hors fichier ou hors périmètre.
 2026-11-03 — **Étape 1** : `tests/integration/corr-projetfile-listes.test.ts`, essai rouge constaté (le fichier croisé était accepté : « expected null not to be null ») ; poussé seul (commit rouge).
 2026-11-03 — **Étape 2** : `verify.ts`, constante `SAME_CARD_PAIRS` + contrôle en fin de `judgeRows` (SQL sur la base de contrôle : jointure case/liste, `item_id` différent → `hostile()`). Une case sans liste (`list_id` vide) reste acceptée. Essai vert.
-2026-11-03 — **Étape 3** : typecheck, lint:boundaries, lint:overlaps (aucun chevauchement) verts ; vitest `f1a-*`, `f1b-*`, `f3*`, `t7-*`, `t11-*`, `corr-projetfile-listes` : 83 fichiers, 636 réussis, 1 ignoré (déjà ignoré avant). Vitest complet et e2e : voir plus bas.
+2026-11-03 — **Étape 3** : typecheck, lint:boundaries, lint:overlaps (aucun chevauchement) verts ; vitest `f1a-*`, `f1b-*`, `f3*`, `t7-*`, `t11-*`, `corr-projetfile-listes` : 83 fichiers, 636 réussis, 1 ignoré (déjà ignoré avant). Vitest complet : 1140 fichiers réussis, 8 en échec (19 essais) — tous étrangers au chantier : binaire Electron/composant wasm ONE/formats de pièces absents de cette machine ; rejoués avec `verify.ts` de la base `f1ec261` : mêmes 19 essais en échec (à vérifier par ORCH sur une machine équipée). e2e : f1b-signature-fichier, f2-partage-dossier, f3-relais-projet, f3b-fin-de-pret, f3b-pret-confirmation : 10/10 verts (aucune spec e2e `f1a` n'existe).
 
 ## Demandes au coordinateur
 
 ## Limites
+
+- Seule paire carte/carte existante aujourd'hui : case → liste. Toute future paire enfant/parent portant une carte des deux côtés s'ajoute à `SAME_CARD_PAIRS`.
+- Le contrôle ne couvre pas la cohérence des projets (`project_id`), déjà jugée par la portée de chaque ligne.
+- Les 19 échecs du vitest complet viennent de l'environnement de cette session (voir journal), pas du chantier.
 
 ## Règles de travail
 
