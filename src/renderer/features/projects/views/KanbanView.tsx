@@ -310,6 +310,17 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     setLive(doneCardGone(f.ref));
   });
 
+  // T9b : « Copier le tableau » et « Garder comme modèle » : tableau libre, lu en entier (droit lu sans trace, comme les modèles de carte), jamais une copie reçue.
+  const freeBoard = isFreeBoardProject({ methodKey: ctx.project.methodKey, phases: def.phases.length, types: def.objectTypes });
+  const readsAll = !copy && !board.fallback && !labels.limited && !archive.limited && templates.rights.read && templates.templates !== null;
+  const canCopyBoard = freeBoard && readsAll && boardCopyRights.create;
+  const canSaveModel = freeBoard && readsAll && boardCopyRights.model;
+  useEffect(() => {
+    setBoardDialog(null);
+  }, [ctx.project.id, view.key]);
+  useEffect(() => {
+    if ((boardDialog === 'copy' && !canCopyBoard) || (boardDialog === 'model' && !canSaveModel)) setBoardDialog(null);
+  }, [boardDialog, canCopyBoard, canSaveModel]);
   if (info.mode === 'mixed') return <p className="muted">{MODE_MIXED}</p>;
   if (!board.ready) return null;
   // Une carte archivée n'est plus sur le tableau (ni « 2 sur 5 », ni limite, ni glisser, ni ajout) : la règle est celle du noyau.
@@ -536,17 +547,6 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   };
 
   // Menu du tableau (modèle pur) : droits de clôture lus sans trace ; l'historique y est toujours, comme l'onglet « Historique ».
-  // T9b : « Copier le tableau » et « Garder comme modèle » : tableau libre, lu en entier (droit lu sans trace, comme les modèles de carte), jamais une copie reçue.
-  const freeBoard = isFreeBoardProject({ methodKey: ctx.project.methodKey, phases: def.phases.length, types: def.objectTypes });
-  const readsAll = !copy && !board.fallback && !labels.limited && !archive.limited && templates.rights.read && templates.templates !== null;
-  const canCopyBoard = freeBoard && readsAll && boardCopyRights.create;
-  const canSaveModel = freeBoard && readsAll && boardCopyRights.model;
-  useEffect(() => {
-    setBoardDialog(null);
-  }, [ctx.project.id, view.key]);
-  useEffect(() => {
-    if ((boardDialog === 'copy' && !canCopyBoard) || (boardDialog === 'model' && !canSaveModel)) setBoardDialog(null);
-  }, [boardDialog, canCopyBoard, canSaveModel]);
   const boardKeys = boardMenuEntries({
     status: ctx.project.status,
     canColumns: arrangeable,
