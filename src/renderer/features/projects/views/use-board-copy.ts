@@ -8,7 +8,7 @@ import { useRef, useState } from 'react';
 import type { ObjectTypeDef } from '../../../../core/contracts/method';
 import { boardContentFromSource, planBoardCopy } from '../../../../core/domain/board-copy';
 import type { BoardContent } from '../../../../core/domain/board-model';
-import { callFor } from '../../../api/client';
+import { callFor, type AccountPin } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { decisionFor } from '../../../components/permissions';
 import { readBoardSource, runBoardCopy, type BoardCopyProgress, type BoardCopyResult } from './board-copy-run';
@@ -25,16 +25,18 @@ export interface BoardCopyRightsState {
   model: boolean;
   /** Équipe sans compte choisi : les modèles sont inactifs avec leur raison, jamais un refus au Journal. */
   noAccount: boolean;
+  /** Compte de la lecture des droits (D-116) : un changement de compte ferme les fenêtres (leçon 6). */
+  account: AccountPin;
 }
 
-const NONE: BoardCopyRightsState = { ready: false, create: false, model: false, noAccount: false };
+const NONE: BoardCopyRightsState = { ready: false, create: false, model: false, noAccount: false, account: undefined };
 
 export function useBoardCopyRights(skip: boolean): BoardCopyRightsState {
   const q = useQuery(
     async (): Promise<BoardCopyRightsState> => {
       if (skip) return { ...NONE, ready: true };
       const [create, model] = await Promise.all([decisionFor('projects.create'), decisionFor('boardmodel.save')]);
-      return { ready: true, create: create.permission === 'yes', model: model.permission === 'yes' && model.account !== null, noAccount: model.account === null };
+      return { ready: true, create: create.permission === 'yes', model: model.permission === 'yes' && model.account !== null, noAccount: model.account === null, account: create.account };
     },
     [skip],
     (notices) => notices.some((n) => n.entityKind.startsWith('access')),
