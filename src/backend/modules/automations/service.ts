@@ -64,6 +64,8 @@ interface DueOccurrenceRow {
   due_on: string;
   undone: number;
   created_at: string;
+  created_by: string;
+  account: string;
 }
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 interface RunRow {
@@ -397,7 +399,9 @@ export class AutomationService {
     return this.s.tx(() => {
       const project = this.project(p.projectId, true);
       const row = this.run(project.id, p.runId);
-      if (!canTransitionRun(row.status, p.status)) throw new PosError('IMMUTABLE', 'Cette exécution est déjà terminée.');
+      // Rejeu du bilan d'une avance déjà terminée chez ce poste (l'autre poste l'a terminée avant de nous recevoir) : fusion déterministe, jamais un refus.
+      const rival = this.replayed && row.source_kind === 'due' && p.nextCard !== undefined && (row.status === 'done' || row.status === 'partial');
+      if (!rival && !canTransitionRun(row.status, p.status)) throw new PosError('IMMUTABLE', 'Cette exécution est déjà terminée.');
       const effects = parseEffects(p.effects);
       if (!effects) throw new PosError('VALIDATION', 'Le bilan de cette exécution est invalide ou trop long (16 Ko au plus) : rien n’a été enregistré.');
       if (!effectsFit(effects)) throw new PosError('VALIDATION', 'Le bilan de cette exécution est trop long (16 Ko au plus).');
@@ -408,9 +412,10 @@ export class AutomationService {
       }
       if (p.nextCard !== undefined && row.source_kind !== 'due') throw new PosError('VALIDATION', 'Une carte suivante ne se donne que pour une échéance qui se répète.');
       const now = this.s.now();
-      this.s.db.run('UPDATE automation_runs SET status = ?, effects = ?, finished_at = ? WHERE id = ?', p.status, JSON.stringify(effects), now, row.id);
+      if (!rival) this.s.db.run('UPDATE automation_runs SET status = ?, effects = ?, finished_at = ? WHERE id = ?', p.status, JSON.stringify(effects), now, row.id);
       if (row.source_kind === 'due') {
-        if (p.nextCard !== undefined) this.advanceSeries(project, row, p.nextCard);
+        if (rival) this.mergeRivalFinish(project, row, p.status, JSON.stringify(effects), p.nextCard!);
+        else if (p.nextCard !== undefined) this.advanceSeries(project, row, p.nextCard);
         this.recordFinish(project.id, row, 'automation.due_finished', 'Échéance avancée', { 'Cartes touchées': effects.cards.length, ...(p.status === 'partial' ? { Terminé: 'en partie' } : {}) }, true);
         return this.toRun(this.run(project.id, row.id), new Map(), true);
       }
@@ -468,11 +473,33 @@ export class AutomationService {
     const now = this.s.now();
     const who = this.s.actor.name;
     this.s.db.run(
-      `INSERT INTO automation_due_occurrences (id, project_id, series, card, next_card, due_on, undone, created_at, created_by) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)
+      `INSERT INTO automation_due_occurrences (id, project_id, series, card, next_card, due_on, undone, created_at, created_by, account) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?)
        ON CONFLICT (id) DO NOTHING`,
-      row.id, project.id, repeat.series, row.target_card, next.id, row.occurrence_on, now, who,
+      row.id, project.id, repeat.series, row.target_card, next.id, row.occurrence_on, now, who, this.s.actor.id,
     );
     this.s.db.run('UPDATE automation_due_repeats SET target_card = ?, updated_at = ?, updated_by = ? WHERE series = ?', next.id, now, who, repeat.series);
+  }
+
+  /**
+   * Deux postes ont avancé la même échéance avant de se recevoir : chacun a terminé SA ligne. À la réception, le bilan du plus petit (auteur, compte)
+   * l'emporte partout (même règle que la réclamation), quel que soit l'ordre d'arrivée : les tables convergent. La carte propre du perdant reste une
+   * carte ordinaire du tableau (rien n'est supprimé) ; c'est dit en Limites.
+   */
+  private mergeRivalFinish(project: Project, row: RunRow, status: 'done' | 'partial', effectsJson: string, nextCardId: string): void {
+    const next = this.card(project.id, nextCardId);
+    const occ = this.s.db.get<DueOccurrenceRow>('SELECT * FROM automation_due_occurrences WHERE id = ?', row.id);
+    const who = this.s.actor.name;
+    const account = this.s.actor.id;
+    if (occ && `${occ.created_by}\u0000${occ.account}` <= `${who}\u0000${account}`) return; // le bilan déjà en place est celui du plus petit : rien ne change
+    const now = this.s.now();
+    this.s.db.run('UPDATE automation_runs SET status = ?, effects = ?, finished_at = ? WHERE id = ?', status, effectsJson, now, row.id);
+    if (!occ) {
+      this.advanceSeries(project, row, next.id);
+      return;
+    }
+    const repeat = this.s.db.get<DueRepeatRow>('SELECT * FROM automation_due_repeats WHERE series = ? AND project_id = ?', occ.series, project.id);
+    this.s.db.run('UPDATE automation_due_occurrences SET next_card = ?, created_at = ?, created_by = ?, account = ? WHERE id = ?', next.id, now, who, account, occ.id);
+    if (repeat && repeat.target_card === occ.next_card) this.s.db.run('UPDATE automation_due_repeats SET target_card = ?, updated_at = ?, updated_by = ? WHERE series = ?', next.id, now, who, repeat.series);
   }
 
   private recordFinish(projectId: string, row: RunRow, action: string, summary: string, extra: Record<string, unknown>, withRef: boolean): void {
