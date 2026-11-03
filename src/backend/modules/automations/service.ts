@@ -16,11 +16,10 @@
 import { PosError } from '../../../core/contracts/errors';
 import type { AutomationState, ButtonRecord, DueOccurrenceRecord, DueRepeatRecord, RunRecord } from '../../../core/contracts/api/automations';
 import type { Item, Project } from '../../../core/contracts/entities';
-import { BUTTONS_PER_BOARD_MAX, DUE_OCCURRENCES_LISTED_MAX, RUNS_LISTED_MAX, RUNS_WITH_EFFECTS_MAX, TODAY_SKEW_DAYS } from '../../../core/domain/automation-limits';
+import { BUTTONS_PER_BOARD_MAX, DUE_OCCURRENCES_LISTED_MAX, RUNS_LISTED_MAX, RUNS_WITH_EFFECTS_MAX } from '../../../core/domain/automation-limits';
 import {
   canTransitionRun,
   effectsFit,
-  isNearDay,
   parseEffects,
   readSpec,
   runIdFor,
@@ -377,7 +376,7 @@ export class AutomationService {
     const id = runIdFor('due', repeat.series, p.occurrenceOn);
     const existing = this.s.db.get<RunRow>('SELECT * FROM automation_runs WHERE id = ?', id);
     if (!this.replayed) {
-      if (!isIsoDate(p.today) || !isNearDay(p.today, this.s.now().slice(0, 10), TODAY_SKEW_DAYS)) throw new PosError('VALIDATION', 'La date du poste est invalide ou trop éloignée de l’horloge : vérifiez la date de l’ordinateur.');
+      if (!isIsoDate(p.today)) throw new PosError('VALIDATION', 'La date du poste est invalide.');
       if (this.s.db.get<{ paused: number }>('SELECT paused FROM automation_settings WHERE project_id = ?', project.id)?.paused === 1) throw new PosError('IMMUTABLE', 'Les automatisations du projet sont en pause : l’échéance n’avance pas.');
       if (repeat.archived_at !== null) throw new PosError('IMMUTABLE', 'Cette répétition est mise de côté : l’échéance n’avance pas.');
       if (repeat.paused === 1) throw new PosError('IMMUTABLE', 'Cette répétition est en pause : l’échéance n’avance pas.');
