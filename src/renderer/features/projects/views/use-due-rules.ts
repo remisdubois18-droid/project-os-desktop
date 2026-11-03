@@ -49,7 +49,11 @@ export async function dueTourFor(o: DueRulesOptions, day: string): Promise<void>
     if (!gate.once(o.projectId, who, day)) return; // ce compte a déjà eu son tour ce jour-là
     const ok = await rights.forProject(o.projectId);
     const call: RunCall = (m, p) => (callFor as (a: unknown, m: string, p: unknown) => Promise<unknown>)(rights.account, m, p);
+    let blocked = false;
     const result = await runDueTour({
+      onBlocked: () => {
+        blocked = true;
+      },
       call,
       ok,
       solo: rights.account === undefined,
@@ -62,7 +66,7 @@ export async function dueTourFor(o: DueRulesOptions, day: string): Promise<void>
       station: STATION,
     });
     // Un tour bloqué (pause, lecture seule, prêt) n'a rien écrit : le jour n'est pas consommé, et sa phrase n'est dite qu'une fois par jour.
-    if (result.blocked) {
+    if (blocked) {
       gate.release(o.projectId, who, day);
       if (!gate.saidOnce(o.projectId, who, day)) return;
     }
