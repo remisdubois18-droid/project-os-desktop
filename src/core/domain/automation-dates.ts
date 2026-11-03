@@ -136,3 +136,37 @@ export function dueKeyOf(type: { roles?: { due?: string | undefined; date?: stri
   return type?.roles?.due ?? type?.roles?.date ?? null;
 }
 export const startKeyOf = (type: { roles?: { start?: string | undefined } | undefined } | undefined): string | null => type?.roles?.start ?? null;
+
+/* ------------------------------------------------------------------------------------------------ Suite de dates indexée (T11c) */
+
+/** La date de rang `k` (k ≥ 0) d'une suite qui commence à `from` : le rang 0 est `from` lui-même. */
+export function occurrenceAt(rule: RepeatRule, from: string, k: number): string {
+  return k <= 0 ? from : periodsLater(rule, from, k);
+}
+
+/**
+ * Plus grand rang `k ≥ 0` tel que la date de rang `k` est `day` ou avant ; `-1` si `from` est après `day`, ou si `from`/`day` est invalide, ou si
+ * la suite est trop longue (garde-fou de calcul : 30 ans de jours).
+ */
+export function lastIndexOnOrBefore(rule: RepeatRule, from: string, day: string): number {
+  if (!isIsoDate(from) || !isIsoDate(day) || from > day) return -1;
+  let lo = 0;
+  let hi = 1;
+  while (periodsLater(rule, from, hi) <= day) {
+    lo = hi;
+    hi *= 2;
+    if (hi > STEPS_MAX) return -1;
+  }
+  while (hi - lo > 1) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (periodsLater(rule, from, mid) <= day) lo = mid;
+    else hi = mid;
+  }
+  return lo;
+}
+
+/** La date `day` est-elle une date de la suite qui commence à `from` ? */
+export function isOnSequence(rule: RepeatRule, from: string, day: string): boolean {
+  const k = lastIndexOnOrBefore(rule, from, day);
+  return k >= 0 && occurrenceAt(rule, from, k) === day;
+}

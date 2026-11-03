@@ -14,12 +14,13 @@
  * (le nom et les nombres vont dans des clés lisibles de `data`).
  */
 import { PosError } from '../../../core/contracts/errors';
-import type { AutomationState, ButtonRecord, DueOccurrenceRecord, DueRepeatRecord, RunRecord } from '../../../core/contracts/api/automations';
+import type { AutomationState, ButtonRecord, CardRepeatRecord, DueOccurrenceRecord, DueRepeatRecord, RunRecord } from '../../../core/contracts/api/automations';
 import type { Item, Project } from '../../../core/contracts/entities';
-import { BUTTONS_PER_BOARD_MAX, DUE_OCCURRENCES_LISTED_MAX, RUNS_LISTED_MAX, RUNS_WITH_EFFECTS_MAX } from '../../../core/domain/automation-limits';
+import { BUTTONS_PER_BOARD_MAX, CARD_REPEATS_PER_BOARD_MAX, DUE_OCCURRENCES_LISTED_MAX, RUNS_LISTED_MAX, RUNS_WITH_EFFECTS_MAX, TODAY_SKEW_DAYS } from '../../../core/domain/automation-limits';
 import {
   canTransitionRun,
   effectsFit,
+  isNearDay,
   parseEffects,
   readSpec,
   runIdFor,
@@ -31,6 +32,7 @@ import {
   type RunStatus,
 } from '../../../core/domain/automation-steps';
 import { dueKeyOf, readRule, validateRule, type RepeatRule } from '../../../core/domain/automation-dates';
+import { isOccurrenceOf, readRepeat, validateRepeat } from '../../../core/domain/automation-repeat';
 import { isIsoDate } from '../../../core/domain/dates';
 import { findType } from '../../../core/domain/method-model';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -53,6 +55,19 @@ interface DueRepeatRow {
   unit: string;
   every: number;
   anchor_day: number;
+  paused: number;
+  archived_at: string | null;
+}
+interface CardRepeatRow {
+  id: string;
+  project_id: string;
+  view_key: string;
+  template_id: string;
+  target_column: string;
+  unit: string;
+  every: number;
+  first_on: string;
+  due_offset: number | null;
   paused: number;
   archived_at: string | null;
 }
@@ -88,6 +103,7 @@ interface RunRow {
 
 const UNKNOWN_BUTTON = 'Ce bouton n’existe pas dans ce projet : rouvrez la fenêtre et recommencez.';
 const UNKNOWN_REPEAT = 'Cette répétition n’existe pas dans ce projet : rouvrez la carte et recommencez.';
+const UNKNOWN_CARD_REPEAT = 'Cette répétition n’existe pas dans ce projet : rouvrez la fenêtre et recommencez.';
 const UNKNOWN_RUN = 'Cette exécution n’existe pas dans ce projet : rouvrez la fenêtre et recommencez.';
 const SUMMARY = {
   added: (scope: ButtonScope) => (scope === 'card' ? 'Bouton de carte ajouté' : 'Bouton de tableau ajouté'),
@@ -100,6 +116,10 @@ const SUMMARY = {
   buttonResumed: 'Bouton remis en marche',
   dueSet: 'Échéance qui se répète réglée',
   dueRemoved: 'Échéance qui se répète mise de côté',
+  repeatAdded: 'Carte qui se répète ajoutée',
+  repeatSaved: 'Carte qui se répète modifiée',
+  repeatArchived: 'Carte qui se répète mise de côté',
+  repeatRestored: 'Carte qui se répète remise en service',
 } as const;
 
 export class AutomationService {
@@ -173,7 +193,25 @@ export class AutomationService {
       buttons: buttons.map((b) => this.toButton(b)),
       runs: runs.map((r) => this.toRun(r, titles, keep.has(r.id))),
       dueRepeats: repeats.flatMap((r) => this.toRepeat(r)),
+      cardRepeats: this.s.db.all<CardRepeatRow>('SELECT * FROM automation_card_repeats WHERE project_id = ? ORDER BY id', projectId).map((r) => this.toCardRepeat(r)),
       dueOccurrences: occurrences.map((o): DueOccurrenceRecord => ({ id: o.id, series: o.series, cardId: o.card, nextCardId: o.next_card, dueOn: o.due_on, undone: o.undone === 1, doneAt: o.created_at })),
+    };
+  }
+
+  private toCardRepeat(r: CardRepeatRow): CardRepeatRecord {
+    const rule = readRepeat(r.unit, r.every, r.first_on, r.due_offset);
+    return {
+      id: r.id,
+      viewKey: r.view_key,
+      templateId: r.template_id,
+      column: r.target_column,
+      unit: rule?.unit ?? 'month',
+      every: rule?.every ?? 1,
+      firstOn: rule?.firstOn ?? '',
+      dueOffset: rule?.dueOffset ?? null,
+      paused: r.paused === 1,
+      archivedAt: r.archived_at,
+      readable: rule !== null,
     };
   }
 
@@ -274,10 +312,11 @@ export class AutomationService {
     });
   }
 
-  beginRun(p: { projectId: string; sourceKind: 'button' | 'due'; sourceId: string; cardId?: string | undefined; occurrenceOn: string; today: string; station: string }): RunRecord {
+  beginRun(p: { projectId: string; sourceKind: 'button' | 'due' | 'repeat'; sourceId: string; cardId?: string | undefined; occurrenceOn: string; today: string; station: string }): RunRecord {
     return this.s.tx(() => {
       const project = this.project(p.projectId, true);
       if (p.sourceKind === 'due') return this.beginDueRun(project, p);
+      if (p.sourceKind === 'repeat') return this.beginRepeatRun(project, p);
       if (!UUID.test(p.occurrenceOn)) throw new PosError('VALIDATION', 'Identifiant invalide (forme d’un identifiant créé par l’application attendue) : rien n’a été appliqué.');
       const button = this.button(project.id, p.sourceId);
       // Un bouton de carte est pressé sur une carte du projet ; un bouton de tableau, sur aucune carte précise (toujours, même au rejeu).
@@ -345,6 +384,86 @@ export class AutomationService {
         );
       }
       this.record(project.id, item.id, 'automation.due_set', `${SUMMARY.dueSet} sur ${item.ref}`, { ref: item.ref });
+      return this.state(project.id);
+    });
+  }
+
+  /** T11c : une carte qui se répète est créée à l'ouverture du tableau. La clé est la répétition + la date de l'occurrence : une date ne donne jamais deux cartes. */
+  private beginRepeatRun(project: Project, p: { sourceId: string; cardId?: string | undefined; occurrenceOn: string; today: string; station: string }): RunRecord {
+    const repeat = this.s.db.get<CardRepeatRow>('SELECT * FROM automation_card_repeats WHERE id = ? AND project_id = ?', p.sourceId, project.id);
+    if (!repeat) throw new PosError('NOT_FOUND', UNKNOWN_CARD_REPEAT, { id: p.sourceId });
+    if (p.cardId !== undefined) throw new PosError('VALIDATION', 'Une carte qui se répète ne se réclame sur aucune carte : la carte n’existe pas encore.');
+    if (!isIsoDate(p.occurrenceOn)) throw new PosError('VALIDATION', 'La date de la carte à créer est invalide : rien n’a été créé.');
+    const id = runIdFor('repeat', repeat.id, p.occurrenceOn);
+    const existing = this.s.db.get<RunRow>('SELECT * FROM automation_runs WHERE id = ?', id);
+    if (!this.replayed) {
+      if (!isIsoDate(p.today) || !isNearDay(p.today, this.s.now().slice(0, 10), TODAY_SKEW_DAYS)) throw new PosError('VALIDATION', 'La date du poste est invalide ou trop éloignée de l’horloge : vérifiez la date de l’ordinateur.');
+      if (this.s.db.get<{ paused: number }>('SELECT paused FROM automation_settings WHERE project_id = ?', project.id)?.paused === 1) throw new PosError('IMMUTABLE', 'Les automatisations du projet sont en pause : aucune carte n’est créée.');
+      if (repeat.archived_at !== null) throw new PosError('IMMUTABLE', 'Cette répétition est mise de côté : aucune carte n’est créée.');
+      if (repeat.paused === 1) throw new PosError('IMMUTABLE', 'Cette répétition est en pause : aucune carte n’est créée.');
+      const rule = readRepeat(repeat.unit, repeat.every, repeat.first_on, repeat.due_offset);
+      if (!rule) throw new PosError('VALIDATION', 'Cette répétition est illisible : mettez-la de côté et recréez-la.');
+      // Une date future ou hors de la cadence ne se réclame pas : sinon un compte limité réclamerait d'avance les dates à venir et bloquerait la répétition pour tous.
+      if (p.occurrenceOn > p.today) throw new PosError('VALIDATION', 'Cette date n’est pas encore venue : aucune carte n’est créée.');
+      if (!isOccurrenceOf(rule, p.occurrenceOn)) throw new PosError('VALIDATION', 'Cette date n’est pas une date de la répétition : aucune carte n’est créée.');
+      if (!this.s.db.get('SELECT id FROM board_card_templates WHERE id = ? AND project_id = ? AND archived_at IS NULL', repeat.template_id, project.id)) throw new PosError('IMMUTABLE', 'Le modèle de carte de cette répétition n’existe plus ou est mis de côté : aucune carte n’est créée.');
+      if (existing) throw new PosError('CONFLICT', 'Cette répétition a déjà été faite pour cette date.');
+    }
+    this.claim(project.id, id, existing, { kind: 'repeat', sourceId: repeat.id, card: '', occurrenceOn: p.occurrenceOn, station: p.station });
+    this.record(project.id, project.id, 'automation.repeat_started', 'Carte qui se répète : création commencée', {});
+    return this.toRun(this.run(project.id, id), new Map(), true);
+  }
+
+  /** T11c : créer ou modifier une carte qui se répète (valeurs absolues) ; le modèle et la colonne sont ceux de ce projet. */
+  saveRepeat(p: { projectId: string; id?: string | undefined; viewKey: string; templateId: string; column: string; unit: string; every: number; firstOn: string; dueOffset: number | null; paused?: boolean | undefined }): AutomationState {
+    return this.s.tx(() => {
+      const project = this.project(p.projectId, true);
+      const v = validateRepeat({ unit: p.unit, every: p.every, firstOn: p.firstOn, dueOffset: p.dueOffset });
+      if (!v.ok) throw new PosError('VALIDATION', v.message, [{ path: 'repeat', message: v.message }]);
+      const def = this.s.projects.methodOf(project);
+      if (!def.views.some((x) => x.key === p.viewKey && x.kind === 'kanban')) throw new PosError('NOT_FOUND', 'Ce tableau n’existe pas dans la méthode du projet.', { viewKey: p.viewKey });
+      const tpl = this.s.db.get<{ id: string; archived_at: string | null }>('SELECT id, archived_at FROM board_card_templates WHERE id = ? AND project_id = ?', p.templateId, project.id);
+      if (!tpl) throw new PosError('NOT_FOUND', 'Le modèle de carte choisi n’existe pas dans ce projet.', { id: p.templateId });
+      if (p.column !== '' && !this.s.db.get('SELECT id FROM board_columns WHERE id = ? AND project_id = ? AND view_key = ?', p.column, project.id, p.viewKey)) throw new PosError('NOT_FOUND', 'La colonne choisie n’existe pas dans ce tableau.', { id: p.column });
+      if (!this.replayed && tpl.archived_at !== null) throw new PosError('IMMUTABLE', 'Ce modèle de carte est mis de côté : choisissez-en un autre.');
+      const now = this.s.now();
+      const who = this.s.actor.name;
+      if (p.id !== undefined) {
+        const row = this.s.db.get<CardRepeatRow>('SELECT * FROM automation_card_repeats WHERE id = ? AND project_id = ?', p.id, project.id);
+        if (!row) throw new PosError('NOT_FOUND', UNKNOWN_CARD_REPEAT, { id: p.id });
+        if (row.view_key !== p.viewKey) throw new PosError('VALIDATION', 'Une répétition garde son tableau : créez-en une autre.');
+        this.s.db.run(
+          'UPDATE automation_card_repeats SET template_id = ?, target_column = ?, unit = ?, every = ?, first_on = ?, due_offset = ?, paused = ?, updated_at = ?, updated_by = ? WHERE id = ?',
+          p.templateId, p.column, v.value.unit, v.value.every, v.value.firstOn, v.value.dueOffset, (p.paused ?? row.paused === 1) ? 1 : 0, now, who, row.id,
+        );
+        this.record(project.id, project.id, 'automation.repeat_saved', SUMMARY.repeatSaved, {});
+        return this.state(project.id);
+      }
+      if (!this.replayed) {
+        const active = Number(this.s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM automation_card_repeats WHERE project_id = ? AND view_key = ? AND archived_at IS NULL', project.id, p.viewKey)?.n ?? 0);
+        if (active >= CARD_REPEATS_PER_BOARD_MAX) throw new PosError('VALIDATION', `Un tableau porte ${CARD_REPEATS_PER_BOARD_MAX} cartes qui se répètent au plus : mettez-en une de côté avant d’en ajouter une autre.`);
+      }
+      this.s.db.run(
+        `INSERT INTO automation_card_repeats (id, project_id, view_key, template_id, target_column, unit, every, first_on, due_offset, paused, archived_at, archived_by, created_at, created_by, updated_at, updated_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?, ?, ?)`,
+        this.s.newEntityId(), project.id, p.viewKey, p.templateId, p.column, v.value.unit, v.value.every, v.value.firstOn, v.value.dueOffset, p.paused ? 1 : 0, now, who, now, who,
+      );
+      this.record(project.id, project.id, 'automation.repeat_added', SUMMARY.repeatAdded, {});
+      return this.state(project.id);
+    });
+  }
+
+  setRepeatArchived(projectId: string, id: string, archived: boolean): AutomationState {
+    return this.s.tx(() => {
+      const project = this.project(projectId, true);
+      const row = this.s.db.get<CardRepeatRow>('SELECT * FROM automation_card_repeats WHERE id = ? AND project_id = ?', id, project.id);
+      if (!row) throw new PosError('NOT_FOUND', UNKNOWN_CARD_REPEAT, { id });
+      const now = this.s.now();
+      const who = this.s.actor.name;
+      // Valeurs absolues : mettre de côté deux fois, ou remettre deux fois, donne le même état.
+      if (archived) this.s.db.run('UPDATE automation_card_repeats SET archived_at = ?, archived_by = ?, updated_at = ?, updated_by = ? WHERE id = ?', now, who, now, who, row.id);
+      else this.s.db.run('UPDATE automation_card_repeats SET archived_at = NULL, archived_by = NULL, updated_at = ?, updated_by = ? WHERE id = ?', now, who, row.id);
+      this.record(project.id, project.id, archived ? 'automation.repeat_archived' : 'automation.repeat_restored', archived ? SUMMARY.repeatArchived : SUMMARY.repeatRestored, {});
       return this.state(project.id);
     });
   }
@@ -424,6 +543,16 @@ export class AutomationService {
         `UPDATE automation_runs SET effects = '' WHERE project_id = ? AND effects <> '' AND id NOT IN (SELECT id FROM automation_runs WHERE project_id = ? ORDER BY started_at DESC, id DESC LIMIT ?)`,
         project.id, project.id, RUNS_WITH_EFFECTS_MAX,
       );
+      if (row.source_kind === 'repeat') {
+        const created = effects.cards.find((c) => c.created);
+        const ref = created ? (this.s.db.get<{ ref: string }>('SELECT ref FROM items WHERE id = ?', created.id)?.ref ?? null) : null;
+        this.record(project.id, created?.id ?? project.id, 'automation.repeat_finished', ref ? `Carte créée par une répétition : ${ref}` : 'Carte qui se répète : aucune carte créée', {
+          ...(ref ? { ref } : {}),
+          'Cartes créées': effects.cards.filter((c) => c.created).length,
+          ...(p.status === 'partial' ? { Terminé: 'en partie' } : {}),
+        });
+        return this.toRun(this.run(project.id, row.id), new Map(), true);
+      }
       const title = this.s.db.get<{ title: string }>('SELECT title FROM automation_buttons WHERE id = ?', row.source_id)?.title ?? '';
       this.record(project.id, row.target_card === '' ? project.id : row.target_card, 'automation.run_finished', 'Bilan du bouton', { Bouton: title, 'Cartes touchées': effects.cards.length, ...(p.status === 'partial' ? { Terminé: 'en partie' } : {}) });
       return this.toRun(this.run(project.id, row.id), new Map([[row.source_id, title]]), true);
@@ -450,6 +579,16 @@ export class AutomationService {
       this.s.db.run('UPDATE automation_runs SET status = ?, undone_at = ?, undone_by = ? WHERE id = ?', p.status, now, who, row.id);
       if (row.source_kind === 'due') {
         this.recordFinish(project.id, row, 'automation.due_undone', 'Avance de l’échéance annulée', { 'Cartes revenues': p.restored, ...(p.status === 'partly_undone' ? { Annulation: 'en partie' } : {}) }, true);
+        return this.toRun(this.run(project.id, row.id), new Map(), true);
+      }
+      if (row.source_kind === 'repeat') {
+        const made = parseEffects(row.effects)?.cards.find((c) => c.created);
+        const madeRef = made ? (this.s.db.get<{ ref: string }>('SELECT ref FROM items WHERE id = ?', made.id)?.ref ?? null) : null;
+        this.record(project.id, made?.id ?? project.id, 'automation.repeat_undone', madeRef ? `Création annulée : ${madeRef}` : 'Création annulée', {
+          ...(madeRef ? { ref: madeRef } : {}),
+          'Cartes revenues': p.restored,
+          ...(p.status === 'partly_undone' ? { Annulation: 'en partie' } : {}),
+        });
         return this.toRun(this.run(project.id, row.id), new Map(), true);
       }
       const title = this.s.db.get<{ title: string }>('SELECT title FROM automation_buttons WHERE id = ?', row.source_id)?.title ?? '';

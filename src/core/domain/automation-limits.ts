@@ -33,3 +33,10 @@ export const TODAY_SKEW_DAYS = 2;
 
 /** Occurrences rangées rendues par `automation.list` (les plus récentes d'abord ; les autres restent archivées et restaurables). */
 export const DUE_OCCURRENCES_LISTED_MAX = 200;
+
+/** Cartes créées au plus à une ouverture du tableau, toutes répétitions confondues (T11c). Le reste attend l'ouverture suivante. */
+export const OPEN_MAX_CARDS_CREATED = 10;
+/** Dates manquées proposées au plus par répétition (« Créer aussi les cartes manquées ») ; les plus anciennes sont comptées, pas listées. */
+export const MISSED_MAX = 10;
+/** Cartes qui se répètent actives au plus par tableau. */
+export const CARD_REPEATS_PER_BOARD_MAX = 30;
