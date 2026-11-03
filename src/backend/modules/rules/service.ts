@@ -85,7 +85,7 @@ export class RuleService {
 
   private card(projectId: string, id: string): Item {
     const item = this.s.items.get(id);
-    if (item.projectId !== projectId) throw new PosError('NOT_FOUND', 'Cette carte n’existe pas dans ce projet.', { id });
+    if (item.projectId !== projectId) throw new PosError('NOT_FOUND', 'Élément introuvable.', { id }); // même réponse qu'une carte inexistante
     return item;
   }
 
