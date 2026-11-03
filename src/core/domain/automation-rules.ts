@@ -13,6 +13,7 @@
  * Ce fichier n'importe que le noyau.
  */
 import { cutColumnName } from './board';
+import { dayNumber, isIsoDate } from './dates';
 import { triggersAutomation, type CardEventKind, type EventOrigin } from './automation-events';
 
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -36,6 +37,16 @@ export const RULE_SPEC_MAX_BYTES = 8 * 1024;
 export const RULE_RUNS_LISTED_MAX = 50;
 /** Une heure glissante, en millisecondes. */
 export const RULE_HOUR_MS = 60 * 60 * 1000;
+/** Règle d'échéance « dans N jours ou moins » : N de 1 à 30 (T12c). */
+export const RULE_DUE_DAYS_MIN = 1;
+export const RULE_DUE_DAYS_MAX = 30;
+/** Marques d'échéance : au plus rendues par `rule.listFired` (la clé d'unicité protège au-delà). */
+export const RULE_FIRED_LISTED_MAX = 5000;
+/** Écart toléré entre le jour envoyé par l'écran et l'horloge du poste qui écrit : un jour civil (T12c). */
+export const RULE_TODAY_SKEW_DAYS = 1;
+/** Jours acceptés comme « aujourd'hui » : une date réelle entre ces bornes (refuse `9999-12-31` dès la forme). */
+export const RULE_DAY_MIN = '2000-01-01';
+export const RULE_DAY_MAX = '2999-12-31';
 
 /* ------------------------------------------------------------------------------------------------ Modèle */
 
@@ -48,7 +59,13 @@ export type RuleTrigger =
   /** L'étiquette est posée sur une carte. */
   | { kind: 'labelAdded'; label: string }
   /** Une carte est cochée « Terminé ». */
-  | { kind: 'done' };
+  | { kind: 'done' }
+  /** T12c — l'échéance de la carte tombe dans les N jours qui viennent (de demain à dans N jours) : à l'ouverture de l'application, une fois par carte et par échéance. */
+  | { kind: 'dueIn'; days: number }
+  /** T12c — l'échéance de la carte est aujourd'hui. */
+  | { kind: 'dueToday' }
+  /** T12c — l'échéance de la carte est dépassée (avant aujourd'hui). */
+  | { kind: 'overdue' };
 
 export type RuleCondition =
   | { kind: 'column'; column: string; is: boolean }
@@ -88,6 +105,7 @@ const isId = (v: unknown): v is string => typeof v === 'string' && ID.test(v);
 export const SPEC_ILLEGIBLE = 'Cette règle est illisible : mettez-la de côté et recréez-la.';
 export const NO_ACTION_MESSAGE = 'Choisissez au moins une action.';
 export const tooManyActionsMessage = (): string => `Une règle fait ${RULE_ACTIONS_MAX} actions au plus.`;
+export const dueDaysMessage = (): string => `Le nombre de jours va de ${RULE_DUE_DAYS_MIN} à ${RULE_DUE_DAYS_MAX}.`;
 export const tooManyConditionsMessage = (): string => `Une règle pose ${RULE_CONDITIONS_MAX} conditions au plus.`;
 
 /* ------------------------------------------------------------------------------------------------ Nom */
@@ -113,6 +131,12 @@ function parseTrigger(v: unknown): Check<RuleTrigger> {
   if (o.kind === 'arrives') return onlyKeys(o, ['kind', 'column']) && isId(o.column) ? { ok: true, value: { kind: 'arrives', column: o.column } } : bad('Choisissez la colonne.');
   if (o.kind === 'labelAdded') return onlyKeys(o, ['kind', 'label']) && isId(o.label) ? { ok: true, value: { kind: 'labelAdded', label: o.label } } : bad('Choisissez l’étiquette.');
   if (o.kind === 'done') return onlyKeys(o, ['kind']) ? { ok: true, value: { kind: 'done' } } : bad(SPEC_ILLEGIBLE);
+  if (o.kind === 'dueIn') {
+    if (!onlyKeys(o, ['kind', 'days'])) return bad(SPEC_ILLEGIBLE);
+    return typeof o.days === 'number' && Number.isInteger(o.days) && o.days >= RULE_DUE_DAYS_MIN && o.days <= RULE_DUE_DAYS_MAX ? { ok: true, value: { kind: 'dueIn', days: o.days } } : bad(dueDaysMessage());
+  }
+  if (o.kind === 'dueToday') return onlyKeys(o, ['kind']) ? { ok: true, value: { kind: 'dueToday' } } : bad(SPEC_ILLEGIBLE);
+  if (o.kind === 'overdue') return onlyKeys(o, ['kind']) ? { ok: true, value: { kind: 'overdue' } } : bad(SPEC_ILLEGIBLE);
   return bad(SPEC_ILLEGIBLE);
 }
 
@@ -236,6 +260,10 @@ export function triggerMatches(trigger: RuleTrigger, event: RuleEventView, card:
       return event.kind === 'card.labelAdded' && event.labelId === trigger.label;
     case 'done':
       return event.kind === 'card.done';
+    case 'dueIn':
+    case 'dueToday':
+    case 'overdue':
+      return false; // une règle d'échéance ne se réveille jamais sur un geste : elle agit à l'ouverture de l'application (`dueMatches`)
   }
 }
 
@@ -310,4 +338,83 @@ export function validateCap(v: unknown): Check<number> {
 /** Ordre d'exécution : rang, puis identifiant — déterministe. */
 export function byRuleOrder<T extends { position: number; id: string }>(rules: readonly T[]): T[] {
   return [...rules].sort((a, b) => a.position - b.position || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+}
+
+/* ------------------------------------------------------------------------------------------------ Échéances (T12c) */
+
+export type DueTrigger = Extract<RuleTrigger, { kind: 'dueIn' | 'dueToday' | 'overdue' }>;
+
+/** Règle d'échéance (agit à l'ouverture de l'application) ou règle d'événement (agit à l'occasion d'un geste) : deux familles qui ne se mêlent jamais. */
+export function isDueTrigger(t: RuleTrigger): t is DueTrigger {
+  return t.kind === 'dueIn' || t.kind === 'dueToday' || t.kind === 'overdue';
+}
+
+/** Jours de `today` à `due` (positif : l'échéance est à venir). `null` : une des deux dates n'est pas une date réelle. */
+export function daysUntil(due: unknown, today: unknown): number | null {
+  if (!isIsoDate(due) || !isIsoDate(today)) return null;
+  return dayNumber(due) - dayNumber(today);
+}
+
+/** L'échéance de la carte correspond-elle au déclencheur ce jour-là ? Une carte sans échéance (ou à échéance illisible) ne correspond jamais. */
+export function dueMatches(t: DueTrigger, due: unknown, today: unknown): boolean {
+  const d = daysUntil(due, today);
+  if (d === null) return false;
+  switch (t.kind) {
+    case 'dueIn':
+      return d >= 1 && d <= t.days;
+    case 'dueToday':
+      return d === 0;
+    case 'overdue':
+      return d < 0;
+  }
+}
+
+/** Clé de la marque « cette règle a agi sur cette carte pour cette échéance » : l'échéance de la carte + le seuil. Échéance changée (ou seuil changé) = clé neuve. */
+export function dueFireKey(t: DueTrigger, due: string): string | null {
+  if (!isIsoDate(due)) return null;
+  return `${due}:${t.kind === 'dueIn' ? `in${t.days}` : t.kind === 'dueToday' ? 'today' : 'overdue'}`;
+}
+
+const FIRE_KEY = /^(\d{4}-\d{2}-\d{2}):(?:in([1-9]|[12][0-9]|30)|today|overdue)$/;
+
+/** Clé reçue : forme stricte et **date réelle** (`2026-02-30` refusée). */
+export function validateFireKey(v: unknown): Check<string> {
+  if (typeof v !== 'string' || v.length > 24) return bad('Cette marque d’échéance est mal formée.');
+  const m = FIRE_KEY.exec(v);
+  if (!m || !isIsoDate(m[1])) return bad('Cette marque d’échéance est mal formée.');
+  return { ok: true, value: v };
+}
+
+/** Jour reçu de l'écran : `AAAA-MM-JJ`, date réelle, entre 2000 et 2999. Jamais lu sur une horloge ici. */
+export function validateDay(v: unknown): Check<string> {
+  if (!isIsoDate(v) || v < RULE_DAY_MIN || v > RULE_DAY_MAX) return bad('Le jour du poste est invalide : vérifiez la date de l’ordinateur.');
+  return { ok: true, value: v };
+}
+
+/** Le jour envoyé est-il à moins de `skew` jours civils du jour de référence (celui de l'horloge qui écrit) ? */
+export function isNearDay(day: string, reference: string, skew: number = RULE_TODAY_SKEW_DAYS): boolean {
+  const d = daysUntil(day, reference);
+  return d !== null && Math.abs(d) <= skew;
+}
+
+export type DueGuardWhy = 'paused' | 'disabled' | 'archived' | 'unreadable' | 'steps' | 'cap';
+export interface DueGuardInput {
+  paused: boolean;
+  enabled: boolean;
+  archived: boolean;
+  readable: boolean;
+  cardOnSteps: boolean;
+  usedInHour: number;
+  cap: number;
+}
+
+/** Garde-fous d'une règle d'échéance (mêmes que `guard`, sans « origine » : la règle n'est pas réveillée par un geste). */
+export function dueGuard(g: DueGuardInput): { run: true } | { run: false; why: DueGuardWhy } {
+  if (g.paused) return { run: false, why: 'paused' };
+  if (g.archived) return { run: false, why: 'archived' };
+  if (!g.enabled) return { run: false, why: 'disabled' };
+  if (!g.readable) return { run: false, why: 'unreadable' };
+  if (g.cardOnSteps) return { run: false, why: 'steps' };
+  if (g.usedInHour >= g.cap) return { run: false, why: 'cap' };
+  return { run: true };
 }

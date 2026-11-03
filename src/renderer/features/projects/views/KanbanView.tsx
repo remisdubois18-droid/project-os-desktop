@@ -77,6 +77,7 @@ import { AutomationOpenBanner } from './AutomationOpenBanner';
 import { useAutomations } from './use-automations';
 import { publishCardMoved } from './rules-events';
 import { useRulesEngine } from './use-rules-engine';
+import { useDueRules } from './use-due-rules';
 import { useRulesState } from './use-rules-state';
 import { KanbanRulesDialog } from './KanbanRulesDialog';
 import './kanban-select.css';
@@ -180,6 +181,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   // T12a : les règles automatiques agissent à l'occasion d'un geste de la personne, sur ce poste (rien n'est publié pour ce qu'un autre poste envoie).
   const rulesUi = useRulesState({ projectId: ctx.project.id, viewKey: view.key, skip: copy, writable: !moveLocked && !copy });
   useRulesEngine({ projectId: ctx.project.id, viewKey: view.key, def, active: !moveLocked && !copy, onSay: (text) => toast.info(text) });
+  useDueRules({ projectId: ctx.project.id, viewKey: view.key, def, active: !copy, writable: !moveLocked && !copy, onSay: (text) => toast.info(text) });
   // « Commencer avec les étapes de la méthode » vient de créer les colonnes : le focus passe à la première, quand elle apparaît.
   const startFocus = useRef(false);
   useEffect(() => {

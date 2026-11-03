@@ -430,6 +430,7 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   'rule.finish': none(),
   'rule.skip': none(),
   'rule.setCap': none(),
+  'rule.claimFired': none(),
   // Fichier du projet (F1A) : n'écrit qu'un fichier hors de l'espace ; ne s'exécute jamais en équipe (aucun réalignement à alimenter).
   'projectfile.apply': station('refuse un espace d’équipe : n’écrit que dans un espace individuel, jamais répliqué ni réaligné'),
   'projectfile.inspect': station('lecture seule d’un fichier de ce poste : aucune écriture'),
