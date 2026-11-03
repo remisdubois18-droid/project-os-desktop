@@ -94,7 +94,8 @@ test('partage simple : création sans rôle, propriétaire, Lecture puis Modific
   await useAccount(page, 'Camille Test');
   await nav(page, 'Membres et rôles');
   await page.getByRole('tab', { name: 'Comptes' }).click();
-  await page.getByLabel('Max lit tout l’espace').check();
+  // Leçon 4 (D-60 (14)) : la case suit une écriture au serveur : cliquer, puis attendre l'état (jamais check()).
+  await page.getByLabel('Max lit tout l’espace').click();
   await expect(page.getByLabel('Max lit tout l’espace')).toBeChecked();
   await openProject(page, 'Projet de Nina');
   await page.getByRole('tab', { name: 'Partage' }).click();
