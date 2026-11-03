@@ -39,25 +39,24 @@ describe('T12c : brouillon ↔ règle d’échéance', () => {
   });
 });
 
-describe('T12c : un tour par projet et par jour', () => {
-  it('le premier tour passe, le second du même jour non ; le lendemain oui ; un tour en cours n’est jamais doublé ; chaque projet a le sien', () => {
+describe('T12c : un tour par projet, par compte et par jour', () => {
+  it('le premier tour passe, le second du même jour non ; le lendemain oui ; chaque projet et chaque compte a le sien', () => {
     const gate = createDueTourGate();
-    expect(gate.begin('p1', DAY)).toBe(true);
-    expect(gate.begin('p1', DAY)).toBe(false); // en cours
-    gate.end('p1');
-    expect(gate.begin('p1', DAY)).toBe(false); // déjà fait ce jour-là
-    expect(gate.begin('p2', DAY)).toBe(true);
-    gate.end('p2');
-    expect(gate.begin('p1', '2026-03-11')).toBe(true); // le jour a changé application ouverte
-    gate.end('p1');
-    expect(gate.begin('p1', '2026-03-11')).toBe(false);
+    expect(gate.once('p1', 'camille', DAY)).toBe(true);
+    expect(gate.once('p1', 'camille', DAY)).toBe(false); // déjà fait ce jour-là
+    expect(gate.once('p2', 'camille', DAY)).toBe(true); // autre projet
+    expect(gate.once('p1', 'nina', DAY)).toBe(true); // autre compte : ses droits ne sont pas ceux du précédent
+    expect(gate.once('p1', 'camille', '2026-03-11')).toBe(true); // le jour a changé application ouverte
+    expect(gate.once('p1', 'camille', '2026-03-11')).toBe(false);
     gate.reset();
-    expect(gate.begin('p1', '2026-03-11')).toBe(true); // session neuve : les marques du serveur protègent, pas la mémoire
+    expect(gate.once('p1', 'camille', '2026-03-11')).toBe(true); // session neuve : les marques du serveur protègent, pas la mémoire
   });
-  it('deux ouvertures rapprochées avant la fin du premier tour : un seul tour', () => {
+  it('un tour en cours n’est jamais doublé (deux ouvertures rapprochées), puis le projet est libre', () => {
     const gate = createDueTourGate();
-    const started = [gate.begin('p', DAY), gate.begin('p', DAY), gate.begin('p', DAY)];
-    expect(started).toEqual([true, false, false]);
+    expect([gate.enter('p'), gate.enter('p'), gate.enter('p')]).toEqual([true, false, false]);
+    expect(gate.enter('autre')).toBe(true);
+    gate.leave('p');
+    expect(gate.enter('p')).toBe(true);
   });
 });
 
