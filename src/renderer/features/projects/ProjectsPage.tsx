@@ -17,6 +17,8 @@ import { ListErrorNotice } from './partial-read-notice';
 import { TrashedProjects, ProjectsNoticeRegion, takeProjectsNotice } from './TrashedProjects';
 import { trashedChipLabel, trashedProjects, TRASHED_LIST_TITLE } from './project-trash-model';
 import { NewBoardField } from './NewBoardField';
+import { NewFromModelDialog } from './NewFromModelDialog';
+import { FROM_MODEL_ENTRY } from './new-from-model-messages';
 import { NEW_BOARD } from './new-board-messages';
 import { FavoriteStar, FAVORITES_TITLE_ID, MarksReason, ProjectMarksBlocks } from './ProjectMarks';
 import { ProjectSearchField } from './ProjectSearchField';
@@ -59,6 +61,8 @@ export function ProjectsPage() {
   const pendingFocus = useRef<{ kind: 'favorite'; id: string } | { kind: 'title' } | null>(null);
   const [creating, setCreating] = useState(false);
   const [newBoard, setNewBoard] = useState(false);
+  // T9b : « Créer à partir d'un modèle ou d'un tableau… » (le focus revient au bouton qui l'a ouvert).
+  const [fromModel, setFromModel] = useState(false);
   const boardTrigger = useRef<HTMLElement | null>(null);
   const openNewBoard = (e: { currentTarget: HTMLElement }) => {
     boardTrigger.current = e.currentTarget;
@@ -167,6 +171,9 @@ export function ProjectsPage() {
             Nouveau projet
           </Button>
           <Button onClick={openNewBoard}>{NEW_BOARD}</Button>
+          <Button onClick={() => setFromModel(true)} data-testid="from-model-open">
+            {FROM_MODEL_ENTRY}
+          </Button>
         </div>
       </header>
       {newBoard && (
@@ -178,6 +185,7 @@ export function ProjectsPage() {
           }}
         />
       )}
+      {fromModel && <NewFromModelDialog projects={everyone.data ?? []} onClose={() => setFromModel(false)} onOpen={(id) => { setFromModel(false); navigate({ kind: 'project', projectId: id, tab: 'view:kanban' }); }} />}
       <div className="view-toolbar" role="group" aria-label="Filtrer les projets">
         {(
           [
