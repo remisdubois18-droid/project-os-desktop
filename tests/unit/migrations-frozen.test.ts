@@ -298,6 +298,8 @@ const INTEGRATED: Record<string, string> = {
   'checklists.0002_lists': '09d8185f33ffdabc939d2d92ce13601852e7bad77c401a31c5df12c58d4dd420',
   // T7b (2026-11-02) : responsable, échéance et carte créée d'une case (quatre colonnes additives, vides) ; figée dès l'intégration (règle 11).
   'checklists.0003_case_details': 'e342aefc9d4df0c4a44e20699e8a787a3a81af4e7c802437563aebbafe6a0ecc',
+  // T9b (2026-11-03) : modèles de tableau du poste et du compte, une table propre au poste créée vide (DDL seul) ; figée dès l'intégration (règle 11).
+  'boardmodels.0001_board_models': 'fdf3b38c2851957ca5ec95b3c3b93648b65ec825e0b6eff6802841b920280046',
 };
 
 /**
