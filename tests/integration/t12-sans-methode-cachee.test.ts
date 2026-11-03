@@ -23,12 +23,14 @@ const SCANNED = [
   'src/renderer/features/projects/views/rules-run.ts',
   'src/renderer/features/projects/views/rules-events.ts',
   'src/renderer/features/projects/views/use-rules-engine.ts',
+  'src/renderer/features/projects/views/rules-due.ts',
+  'src/renderer/features/projects/views/rules-due-messages.ts',
 ];
 const METHODS = Object.keys(API_MODULE_PARAMS.rule!).sort();
 
 describe('T12 : aucune méthode cachée', () => {
   it('le module expose exactement ses méthodes, chacune avec une règle de droit au catalogue', () => {
-    expect(METHODS).toEqual(['rule.archive', 'rule.begin', 'rule.create', 'rule.finish', 'rule.list', 'rule.restore', 'rule.setCap', 'rule.skip', 'rule.update']);
+    expect(METHODS).toEqual(['rule.archive', 'rule.begin', 'rule.claimFired', 'rule.create', 'rule.finish', 'rule.list', 'rule.listFired', 'rule.restore', 'rule.setCap', 'rule.skip', 'rule.update']);
     const rules = buildRules(API_MODULE_PARAMS);
     for (const m of METHODS) expect(rules.get(m)?.status, m).toBe('precise');
   });

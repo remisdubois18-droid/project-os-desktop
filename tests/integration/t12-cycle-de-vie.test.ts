@@ -42,7 +42,7 @@ describe('T12a : cycle de vie', () => {
   }, 300_000);
 
   it('les tables sont déclarées répliquées et de portée projet : la sauvegarde et le fichier du projet les reprennent ensemble', () => {
-    expect([...rulesModule.replication!.replicatedTables!].sort()).toEqual(['automation_rules', 'rule_runs', 'rule_settings']);
-    for (const t of ['automation_rules', 'rule_runs', 'rule_settings']) expect(rulesModule.tableScopes![t]).toEqual({ kind: 'project', project: { column: 'project_id' } });
+    expect([...rulesModule.replication!.replicatedTables!].sort()).toEqual(['automation_rules', 'rule_fired', 'rule_runs', 'rule_settings']);
+    for (const t of ['automation_rules', 'rule_fired', 'rule_runs', 'rule_settings']) expect(rulesModule.tableScopes![t]).toEqual({ kind: 'project', project: { column: 'project_id' } });
   });
 });
