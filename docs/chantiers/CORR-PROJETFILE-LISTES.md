@@ -26,11 +26,23 @@
 
 2026-11-03 — **Accord d'ORCH avant lancement** (D-127) : étapes 0 à 3 de la fiche. T12a+T12b, T9c, les rappels des cases de T7 et CORR-PROJETFILE-LISTES tournent en parallèle : tes ajouts aux fichiers communs restent additifs ; ne touche jamais `src/backend/modules/projectfile/verify.ts` (CORR-PROJETFILE-LISTES) sauf si c'est ta fiche. Annonces P-6 écrites aux journaux de U, K, IDENTITE, SD, AP, SEC, S, STU et à `docs/coordination/LIVRAISONS.md`. Enchaîne SANS demander de validation ; arrête-toi à la fin prouvée et poussée, ou si une décision manque réellement. Leçons : e2e COMPLET avant de livrer ; aucune lecture ajoutée au tableau de bord ; droit lu puis appel : `decisionFor`/`callFor` (D-121) ; jamais d'essai dépendant du jour ni qui fige des totaux de tout le produit ; pousse souvent, la machine peut redémarrer.
 
-(Une ligne par étape.)
+2026-11-03 — **Étape 0** [vérifié]. Base : tête de `claude/scr-integration` = `f1ec261ef215ef0ca5a2fce7d61005ff2686cc1a`. `verify.ts` (`judgeRows`) vérifie que toute colonne `*_id` d'une ligne désigne une ligne du fichier, pas que deux colonnes d'une même ligne désignent la même carte. Paires relevées sur le schéma migré (tables portant `item_id` ou une carte, avec une autre référence) :
+- `checklist_items.list_id` → `checklist_lists` (les deux portent `item_id`) : incohérence **possible** (confirmée par l'essai rouge) → corrigée.
+- Automatisations T11b (`automation_due_occurrences`, `automation_due_repeats`), T11a (`automation_buttons`) et T11c (`automation_card_repeats`) : **impossible** de la même façon : aucune colonne `item_id` ni `*_id` vers un parent (`series`, `card`, `next_card`, `target_card`, `template_id` sans suffixe, voulu par les migrations : texte libre, relu de façon tolérante, jamais compté par une jauge de carte). `template_id` est dans la liste d'exception des références.
+- Modèles de carte T5b (`board_card_template_entries`, `board_card_template_labels`) : l'enfant porte `card_template_id` et `project_id`, aucun `item_id` ; le parent n'est pas une carte. Pas de paire carte/carte.
+- `board_placements` (`item_id` + `column_id`) : la colonne appartient à une vue, pas à une carte ; la lecture joint `board_columns` et écarte une ligne forgée (déjà dit par la migration) ; sans effet sur un comptage.
+- `label_assignments` (`item_id`, `label_id`) : le libellé est du projet, non d'une carte. `meeting_agenda` (`meeting_id`, `item_id`) : deux cartes sans lien d'appartenance. `meeting_spoken_marks`, `meeting_proposals` : tables propres au poste ou sans `item_id`, hors fichier ou hors périmètre.
+2026-11-03 — **Étape 1** : `tests/integration/corr-projetfile-listes.test.ts`, essai rouge constaté (le fichier croisé était accepté : « expected null not to be null ») ; poussé seul (commit rouge).
+2026-11-03 — **Étape 2** : `verify.ts`, constante `SAME_CARD_PAIRS` + contrôle en fin de `judgeRows` (SQL sur la base de contrôle : jointure case/liste, `item_id` différent → `hostile()`). Une case sans liste (`list_id` vide) reste acceptée. Essai vert.
+2026-11-03 — **Étape 3** : typecheck, lint:boundaries, lint:overlaps (aucun chevauchement) verts ; vitest `f1a-*`, `f1b-*`, `f3*`, `t7-*`, `t11-*`, `corr-projetfile-listes` : 83 fichiers, 636 réussis, 1 ignoré (déjà ignoré avant). Vitest complet : 1140 fichiers réussis, 8 en échec (19 essais) — tous étrangers au chantier : binaire Electron/composant wasm ONE/formats de pièces absents de cette machine ; rejoués avec `verify.ts` de la base `f1ec261` : mêmes 19 essais en échec (à vérifier par ORCH sur une machine équipée). e2e : f1b-signature-fichier, f2-partage-dossier, f3-relais-projet, f3b-fin-de-pret, f3b-pret-confirmation : 10/10 verts (aucune spec e2e `f1a` n'existe).
 
 ## Demandes au coordinateur
 
 ## Limites
+
+- Seule paire carte/carte existante aujourd'hui : case → liste. Toute future paire enfant/parent portant une carte des deux côtés s'ajoute à `SAME_CARD_PAIRS`.
+- Le contrôle ne couvre pas la cohérence des projets (`project_id`), déjà jugée par la portée de chaque ligne.
+- Les 19 échecs du vitest complet viennent de l'environnement de cette session (voir journal), pas du chantier.
 
 ## Règles de travail
 
