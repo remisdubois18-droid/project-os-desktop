@@ -13,6 +13,7 @@ import { SORT_ENTRY } from './kanban-sort-messages';
 import { SELECT_BOARD_ENTRY, SELECT_COLUMN_ENTRY } from './kanban-select-messages';
 import { FROM_TEMPLATE_ENTRY, TEMPLATES_ENTRY } from './kanban-template-messages';
 import { AUTOMATIONS_ENTRY } from './automation-messages';
+import { RULES_ENTRY } from './kanban-rules-messages';
 import { BOARD_COPY_ENTRY } from './kanban-board-copy-messages';
 import { MODEL_ENTRY } from './board-models-messages';
 import type { BoardMenuKey, ColumnMenuKey } from '../../../../core/domain/board-menu';
@@ -29,6 +30,7 @@ export const BOARD_ENTRY: Record<BoardMenuKey, string> = {
   select: SELECT_BOARD_ENTRY,
   templates: TEMPLATES_ENTRY,
   automations: AUTOMATIONS_ENTRY,
+  rules: RULES_ENTRY,
   archive: ARCHIVE_ENTRY,
   copyBoard: BOARD_COPY_ENTRY,
   saveModel: MODEL_ENTRY,
