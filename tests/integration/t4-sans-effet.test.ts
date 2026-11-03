@@ -138,6 +138,9 @@ describe('archiver ne change aucun nombre du projet (D-66, D-69)', () => {
 const MENTION_ONLY = new Set(['src/core/access/catalog.ts', 'src/backend/modules/sync/recovery-fields.ts', 'src/core/journal/action-labels.ts']);
 /** Où la lecture de l'archive est permise : le module `boards`, son contrat, la règle pure, l'écran du tableau et le chargeur des rappels. */
 const READERS = [
+  // T9b : copie d'un tableau vers un projet neuf et modèles de tableau (lectures du tableau d'origine, écritures sur le projet neuf).
+  'src/renderer/features/projects/views/board-copy-run.ts',
+  'src/renderer/features/projects/views/use-board-copy.ts',
   'src/backend/modules/boards/',
   'src/core/contracts/api/boards.ts',
   'src/core/domain/board-archive.ts',

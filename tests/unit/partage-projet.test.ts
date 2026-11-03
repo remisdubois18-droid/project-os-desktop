@@ -95,7 +95,8 @@ describe('rôles système du partage', () => {
 describe('anyAccount : tout compte actif crée ses projets (RC-16)', () => {
   it('seulement projects.create, projects.list, methods.list, methods.get, search.run (T10)', () => {
     const flagged = [...RULES.values()].filter((r) => r.anyAccount).map((r) => r.method).sort();
-    expect(flagged).toEqual(['methods.get', 'methods.list', 'projects.create', 'projects.list', 'search.run']);
+    // T9b : les quatre méthodes `boardmodel.*` (modèles du compte, aucune donnée de projet) sont aussi ouvertes à tout compte actif.
+    expect(flagged).toEqual(['boardmodel.archive', 'boardmodel.list', 'boardmodel.restore', 'boardmodel.save', 'methods.get', 'methods.list', 'projects.create', 'projects.list', 'search.run']);
     // Aucune méthode « toujours permise » ajoutée : les cinq sont précisées, pas « always ».
     for (const m of flagged) expect(RULES.get(m)!.status).toBe('precise');
   });

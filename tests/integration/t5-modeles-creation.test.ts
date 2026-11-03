@@ -169,6 +169,10 @@ describe('non-effet (D-66, D-69) : un modèle ne change aucun nombre du projet a
 const MENTION_ONLY = new Set(['src/core/access/catalog.ts', 'src/backend/modules/sync/recovery-fields.ts', 'src/core/journal/action-labels.ts']);
 /** Où un modèle de carte se lit : le module `boards`, son contrat, la règle pure, le hook et les écrans des modèles. */
 const READERS = [
+  // T9b : copie d'un tableau vers un projet neuf et modèles de tableau (lectures du tableau d'origine, écritures sur le projet neuf).
+  'src/renderer/features/projects/views/board-copy-run.ts',
+  'src/renderer/features/projects/views/use-board-copy.ts',
+  'src/renderer/features/projects/NewFromModelDialog.tsx',
   'src/backend/modules/boards/',
   'src/core/contracts/api/boards.ts',
   'src/core/domain/board-templates.ts',
