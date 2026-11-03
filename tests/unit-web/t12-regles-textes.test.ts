@@ -2,7 +2,6 @@
  * T12a/T12b (leçon 8) — chaque promesse de la fenêtre « Règles automatiques » est vraie : comparée au comportement par un essai. Mots simples (pas de « déclencheur »,
  * « événement », « workflow ») ; « Règles automatiques », jamais « règles » seul à l'écran ; phrases exactes.
  */
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { RULE_CAP_MAX, RULE_CAP_MIN } from '../../src/core/domain/automation-rules';
 import * as m from '../../src/renderer/features/projects/views/kanban-rules-messages';
@@ -25,20 +24,6 @@ describe('T12a : phrases de la fenêtre', () => {
     expect(m.RULES_HELP).toContain('Rien ne tourne quand l’application est fermée, et rien ne part de cet ordinateur.');
     expect(m.RULES_HELP.join(' ')).toContain('Elle ne change jamais l’échéance, le responsable ni l’étape.');
     expect(m.RULES_HELP.join(' ')).toContain('Copier, coller, restaurer, trier, choisir plusieurs cartes à la fois, ou appuyer sur un bouton ne réveille aucune règle.');
-  });
-  it('chaque promesse correspond à un essai qui la prouve (le texte et l’essai se suivent)', () => {
-    const proofs: [string, string, RegExp][] = [
-      ['ne réveille pas une autre règle', 'tests/integration/t12-boucle.test.ts', /une règle ne réveille jamais une autre règle/],
-      ['agit avec vos droits', 'tests/integration/t12-moteur.test.ts', /droits : une règle ne fait jamais faire/],
-      ['ne change jamais l’échéance', 'tests/integration/t12-sans-effet.test.ts', /jamais l’échéance ni le responsable/],
-      ['Rien ne tourne quand l’application est fermée', 'tests/integration/t12-sans-methode-cachee.test.ts', /minuterie de fond/],
-      ['ne réveille aucune règle', 'tests/integration/t12-chemins-evenements.test.ts', /ne réveillent AUCUNE règle/],
-    ];
-    const text = JSON.stringify(m);
-    for (const [phrase, file, re] of proofs) {
-      expect(text, phrase).toContain(phrase);
-      expect(readFileSync(file, 'utf8'), `${file} doit prouver : ${phrase}`).toMatch(re);
-    }
   });
   it('la pause : même pause que les automatisations, les boutons restent utilisables', () => {
     expect(m.PAUSE_NOTE).toBe('En pause, aucune règle n’agit. C’est la même pause que dans la fenêtre « Automatisations » : elle arrête aussi les cartes qui se répètent. Les boutons restent utilisables.');

@@ -24,7 +24,8 @@ interface Loaded {
   columns: { id: string; label: string }[];
   allColumns: { id: string; label: string }[];
   labels: { id: string; name: string }[];
-  account: Awaited<ReturnType<typeof readProjectRights>>['account'] | null;
+  /** Compte pour lequel les droits ont été lus (`undefined` hors équipe ; `null` : équipe sans compte choisi). */
+  account: Awaited<ReturnType<typeof readProjectRights>>['account'];
 }
 const EMPTY: Loaded = { hidden: true, state: null, write: false, pause: false, cap: false, columns: [], allColumns: [], labels: [], account: null };
 
@@ -79,7 +80,7 @@ export function useRulesState(a: { projectId: string; viewKey: string; skip: boo
   );
   const run = useCallback(
     async (method: string, params: unknown): Promise<string | null> => {
-      if (!data.account) return 'Choisissez un compte.';
+      if (data.hidden || data.account === null) return 'Choisissez un compte.';
       setBusy(true);
       try {
         await (callFor as (acc: unknown, m: string, p: unknown) => Promise<unknown>)(data.account, method, params);
