@@ -59,6 +59,12 @@ export function triggerText(t: RuleTrigger, n: NameLookup): string {
       return `l’étiquette ${lab(n, t.label)} est posée sur une carte`;
     case 'done':
       return 'une carte est cochée « Terminé »';
+    case 'dueIn':
+      return `l’échéance d’une carte est dans ${t.days} jour${t.days > 1 ? 's' : ''} ou moins`;
+    case 'dueToday':
+      return 'l’échéance d’une carte est aujourd’hui';
+    case 'overdue':
+      return 'l’échéance d’une carte est dépassée';
   }
 }
 
@@ -96,11 +102,14 @@ export function ruleSentence(spec: RuleSpec, n: NameLookup): string {
   return `Quand ${triggerText(spec.when, n)}${only}, alors ${join(spec.then.map((a) => actionText(a, n)))}`;
 }
 
-/** Les trois choix de l'éditeur, en mots simples. */
+/** Les choix de l'éditeur, en mots simples. */
 export const WHEN_CHOICES = [
   { kind: 'arrives', label: 'Une carte arrive dans une colonne' },
   { kind: 'labelAdded', label: 'Une étiquette est posée sur une carte' },
   { kind: 'done', label: 'Une carte est cochée « Terminé »' },
+  { kind: 'dueIn', label: 'L’échéance d’une carte est dans N jours ou moins' },
+  { kind: 'dueToday', label: 'L’échéance d’une carte est aujourd’hui' },
+  { kind: 'overdue', label: 'L’échéance d’une carte est dépassée' },
 ] as const;
 export const ONLY_CHOICES = [
   { kind: 'column-is', label: 'La carte est dans la colonne' },
