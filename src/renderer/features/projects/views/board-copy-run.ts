@@ -29,6 +29,7 @@ export interface BoardCopyTarget {
   name: string;
   description: string;
   methodKey: string;
+  /** Vide : la dernière version publiée de la méthode (comme « Nouveau tableau »). */
   methodVersion: string;
   /** Champs de la fiche du projet qui se copient (déjà filtrés par l'écran). */
   fields?: FieldValues | undefined;
@@ -129,7 +130,7 @@ export async function runBoardCopy(call: BoardCopyCall, target: BoardCopyTarget,
       name: target.name,
       description: target.description,
       methodKey: target.methodKey,
-      methodVersion: target.methodVersion,
+      ...(target.methodVersion !== '' ? { methodVersion: target.methodVersion } : {}),
       ...(target.fields && Object.keys(target.fields).length > 0 ? { fields: target.fields } : {}),
     })) as Project;
     result.project = project;
@@ -198,7 +199,7 @@ export async function runBoardCopy(call: BoardCopyCall, target: BoardCopyTarget,
         await call('label.attach', { itemId: item.id, labelId });
       }
       for (const list of card.lists) {
-        if (options.addLists === false) {
+        if (denied.has('checklist.addList') || options.addLists === false) {
           for (const text of list.entries) {
             check('checklist.add');
             await call('checklist.add', { itemId: item.id, text });
