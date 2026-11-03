@@ -4,17 +4,17 @@
  * `data-board-ref`) : ni `data-group` ni `data-reminder-ref`, réservés aux groupes du projet. Aucune troncature : la liste défile.
  */
 import { forwardRef } from 'react';
-import type { BoardCardReminders } from '../../../core/reminders/board-cards';
+import type { BoardCardReminders, CaseReminders } from '../../../core/reminders/board-cards';
 import type { Route } from '../../shell/navigation';
-import { boardGroups, boardSectionTitle } from './board-cards-model';
+import { boardGroups, boardSectionTitle, CASE_GROUP_LABEL, caseLineMeta } from './board-cards-model';
 import { lineMeta, lineRoute } from './reminders-model';
 import './board-cards.css';
 
-export const BoardCardsSection = forwardRef<HTMLHeadingElement, { board: BoardCardReminders; onOpen: (route: Route) => void }>(function BoardCardsSection({ board, onOpen }, titleRef) {
+export const BoardCardsSection = forwardRef<HTMLHeadingElement, { board: BoardCardReminders; cases?: CaseReminders; onOpen: (route: Route) => void }>(function BoardCardsSection({ board, cases, onOpen }, titleRef) {
   return (
     <section className="reminders-group board-cards" aria-label="Cartes du tableau" data-testid="board-cards-section">
       <h3 ref={titleRef} tabIndex={-1}>
-        {boardSectionTitle(board.total)}
+        {boardSectionTitle(board.total + (cases?.total ?? 0))}
       </h3>
       {boardGroups(board).map((g) => (
         <div key={g.key} className="board-cards-group">
@@ -34,6 +34,24 @@ export const BoardCardsSection = forwardRef<HTMLHeadingElement, { board: BoardCa
           </ul>
         </div>
       ))}
+      {cases && cases.total > 0 && (
+        <div className="board-cards-group">
+          <h4>
+            {CASE_GROUP_LABEL} ({cases.total})
+          </h4>
+          <ul className="reminders-list" data-board-group="cases">
+            {cases.lines.map((c) => (
+              <li key={`board:cases:${c.line.itemId}`}>
+                <button type="button" className="reminders-line" data-board-ref={c.line.ref ?? undefined} onClick={() => onOpen(lineRoute(c.line))}>
+                  {c.line.ref && <span className="ref">{c.line.ref}</span>}
+                  {c.line.title}
+                  <span className="reminders-meta">{caseLineMeta(c)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </section>
   );
 });

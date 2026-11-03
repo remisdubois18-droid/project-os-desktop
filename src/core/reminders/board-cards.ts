@@ -11,8 +11,10 @@ import type { Item } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { cardHasDoneBox } from '../domain/board-done';
 import { cardDatePassedIds } from '../domain/card-dates';
+import { lateCount } from '../domain/checklist-cases';
 import { dayNumber, isIsoDate } from '../domain/dates';
 import { findType, roleDate } from '../domain/method-model';
+import { plural } from '../domain/text';
 import type { ReminderLine } from './compute';
 
 /** Avances proposées pour « Me prévenir » : la liste fermée du contrat `shell.*`. */
@@ -118,4 +120,62 @@ export function computeBoardCardReminders(projects: readonly BoardCardProject[],
     total: counts.overdue + counts.soon,
     skippedDone,
   };
+}
+
+/* ------------------------------------------------------------------------------------------------ Cases en retard (T7, étape 11 bis) */
+
+/** Une carte lue avec les échéances de ses cases non cochées (`checklist.counts` → `dues`) ; jamais le texte d'une case. */
+export interface CaseCard {
+  id: string;
+  ref: string | null;
+  title: string;
+  dues: readonly string[];
+}
+
+export interface CaseCardProject {
+  id: string;
+  name: string;
+  /** Cartes ni terminées, ni archivées, ni supprimées (le chargeur les a déjà écartées). */
+  cards: readonly CaseCard[];
+}
+
+export interface CaseLine {
+  /** Ligne réutilisable par `lineRoute` (ouvre la carte). `date` : la plus ancienne échéance de case passée. */
+  line: ReminderLine;
+  /** Nombre de cases en retard sur la carte. */
+  late: number;
+}
+
+export interface CaseReminders {
+  lines: CaseLine[];
+  /** Nombre de cartes ayant au moins une case en retard (une ligne par carte). */
+  total: number;
+}
+
+/** « 1 case en retard », « 3 cases en retard ». */
+export const caseLateLabel = (n: number): string => `${plural(n, 'case', 'cases')} en retard`;
+
+/**
+ * Lignes « case » du groupe « Cartes du tableau » : une ligne par carte ayant une case non cochée dont l'échéance est passée.
+ * Pure, sans horloge (`today` injecté). Séparée de `computeBoardCardReminders`, dont les nombres (et donc la notification de
+ * bureau) ne changent pas : ces lignes n'entrent dans aucun nombre du projet.
+ */
+export function computeCaseReminders(projects: readonly CaseCardProject[], today: string): CaseReminders {
+  const lines: CaseLine[] = [];
+  if (isIsoDate(today)) {
+    const base = dayNumber(today);
+    for (const p of projects) {
+      for (const c of p.cards) {
+        const late = lateCount(c.dues, today);
+        if (late === 0) continue;
+        const oldest = [...c.dues].filter((d) => isIsoDate(d) && d < today).sort()[0] ?? null;
+        lines.push({
+          late,
+          line: { group: 'overdue', projectId: p.id, projectName: p.name, itemId: c.id, ref: c.ref, title: c.title, date: oldest, days: oldest === null ? null : dayNumber(oldest) - base, phaseKey: null },
+        });
+      }
+    }
+  }
+  lines.sort((a, b) => byDateThenRef(a.line, b.line));
+  return { lines, total: lines.length };
 }
