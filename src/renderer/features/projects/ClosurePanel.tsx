@@ -12,6 +12,7 @@ import { useToast } from '../../components/toast';
 import type { ProjectContext } from '../types';
 import { CheckList, DECISION_LABELS, DecisionDialog, DecisionHistory } from './PhasesTab';
 import { NoRightNote, usePilotRights } from '../../components/pilot-rights';
+import { readOnlyNote } from '../../../core/domain/project-writable';
 
 /** Genres de décision possibles pour clôturer : approuvé (avec ou sans réserves), sinon dérogation si elle est possible, sinon aucun. */
 export function closureKinds(o: { canClose: boolean; derogable: boolean }): MilestoneDecisionKind[] {
@@ -111,7 +112,8 @@ export function ClosurePanel({ ctx, project }: { ctx: ProjectContext; project: P
         {project.status !== 'active' && <Badge tone="warning">{project.status === 'closed' ? 'Clôturé' : 'Archivé'}</Badge>}
       </h2>
       <ErrorBanner error={error} />
-      {project.status === 'active' && (
+      {project.status === 'active' && project.handedBack !== undefined && <p className="small muted">{readOnlyNote(project)}</p>}
+      {project.status === 'active' && project.handedBack === undefined && (
         <>
           {!o.phasesComplete && <p className="small">{PHASES_FIRST_NOTE}</p>}
           <CheckList checks={o.checks} ctx={ctx} />

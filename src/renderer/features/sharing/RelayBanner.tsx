@@ -1,7 +1,8 @@
 /**
  * Bandeau de la fiche d'un projet (F3) : « Chez Marie jusqu'au … » ou « Prêté par Paul jusqu'au … ». Posé par `modulePanels` (emplacement
- * « project ») : `ProjectPage.tsx` n'est pas touché. **Aucune phrase ne promet un verrou** : le prêt est souple. Sans relais ouvert pour ce
- * projet — une personne seule qui ne partage rien — rien n'est affiché.
+ * « project »). **Aucune phrase ne promet un verrou** : le prêt est souple. F3D : après « Rendre le projet », le bandeau dit à qui et quand
+ * la copie a été rendue (elle se lit, elle ne se modifie plus). Sans relais ouvert ni copie rendue — une personne seule qui ne partage
+ * rien — rien n'est affiché.
  */
 import { Button } from '../../components/ui';
 import { useNavigation } from '../../shell/navigation';

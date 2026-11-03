@@ -17,6 +17,7 @@ import { useToast } from '../../components/toast';
 import type { ProjectContext } from '../types';
 import { NotConfigured } from './BudgetTab';
 import { NoRightNote, usePilotRights } from '../../components/pilot-rights';
+import { projectWritable } from '../../../core/domain/project-writable';
 
 function useSaveCapacity(projectId: string) {
   const toast = useToast();
@@ -292,7 +293,7 @@ export function WorkloadTab({ ctx }: { ctx: ProjectContext }) {
   if (!w) return <Spinner />;
   if (!w.configured) return <NotConfigured what="Charge" text={w.explanations[0] ?? ''} issues={w.issues} testId="charge-non-configure" />;
   const allowed = !!can?.('finance.setCapacity');
-  const writable = ctx.project.status === 'active' && allowed;
+  const writable = projectWritable(ctx.project) && allowed;
   return (
     <div className="finance">
       <section className={`finance-block ${w.alerts.length ? 'finance-block-danger' : ''}`} aria-labelledby="finance-overload-title" data-finance="surcharges">
@@ -309,7 +310,7 @@ export function WorkloadTab({ ctx }: { ctx: ProjectContext }) {
           </ul>
         )}
       </section>
-      {ctx.project.status === 'active' && can && !allowed && <NoRightNote>Vous pouvez consulter la charge ; vous n’avez pas le droit de saisir les capacités du projet.</NoRightNote>}
+      {projectWritable(ctx.project) && can && !allowed && <NoRightNote>Vous pouvez consulter la charge ; vous n’avez pas le droit de saisir les capacités du projet.</NoRightNote>}
       <Grid w={w} ctx={ctx} writable={writable} canEdit={allowed} />
       {w.unscheduled.length > 0 && (
         <section className="finance-block" aria-labelledby="finance-unscheduled-title" data-finance="non-planifiee">

@@ -85,7 +85,7 @@ function DraftEditor({ detail, draft }: { detail: MeetingDetail; draft: MinutesD
       <p className="small muted">
         Généré le {formatDateTime(draft.generatedAt)} ; dernière modification par {draft.updatedBy} le {formatDateTime(draft.updatedAt)}. {' '}
         {!editable
-          ? `Brouillon en lecture seule : ${detail.category === 'cancelled' ? 'la réunion est annulée' : 'le projet est clôturé ou archivé'}.`
+          ? `Brouillon en lecture seule : ${detail.category === 'cancelled' ? 'la réunion est annulée' : 'le projet est clôturé, archivé ou rendu depuis ce poste'}.`
           : last
             ? 'Corriger le brouillon ne modifie aucune version publiée.'
             : 'Le brouillon reste corrigeable jusqu’à sa publication.'}

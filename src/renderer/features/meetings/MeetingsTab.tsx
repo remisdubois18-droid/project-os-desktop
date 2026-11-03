@@ -12,6 +12,7 @@ import { concernsProject, useRunner } from './common';
 import { MeetingView } from './MeetingView';
 import { takeRequestedMeeting } from '../../shell/menu/meeting-request';
 import { plural } from '../../components/text';
+import { projectWritable } from '../../../core/domain/project-writable';
 
 function ScheduleDialog({ ctx, onClose, onScheduled }: { ctx: ProjectContext; onClose: () => void; onScheduled: (id: string) => void }) {
   const def = ctx.method.definition;
@@ -122,7 +123,7 @@ export function MeetingsTab({ ctx }: { ctx: ProjectContext }) {
   const upcoming = meetings.filter((m) => !m.date || m.date >= today);
   const past = meetings.filter((m) => m.date && m.date < today).reverse();
   const current = meetings.find((m) => m.item.id === selected) ? selected : null;
-  const writable = ctx.project.status === 'active';
+  const writable = projectWritable(ctx.project);
 
   return (
     <div className="meetings">
