@@ -29,7 +29,7 @@ export type RulesWorld = Awaited<ReturnType<typeof setup>>;
 
 export async function addRule(app: BackendApp, projectId: string, name: string, spec: RuleSpec, enabled = true): Promise<string> {
   const st = await app.call('rule.create', { projectId, viewKey: VIEW, name, spec: spec as never, enabled });
-  return st.rules.find((r) => r.name === name && r.spec !== null)!.id;
+  return [...st.rules].sort((a, b) => b.position - a.position)[0]!.id; // la règle qui vient d'être créée : le plus grand rang
 }
 
 export async function fire(

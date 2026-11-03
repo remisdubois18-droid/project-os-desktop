@@ -271,9 +271,11 @@ export class RuleService {
       if (row.status !== 'started') throw new PosError('IMMUTABLE', 'Cette exécution est déjà terminée.');
       const rule = this.s.db.get<RuleRow>('SELECT * FROM automation_rules WHERE id = ? AND project_id = ?', row.rule, project.id);
       this.s.db.run('UPDATE rule_runs SET status = ?, reason = ?, finished_at = ? WHERE id = ?', p.status, p.status === 'partial' ? (p.reason ?? '') : '', this.s.now(), row.id);
-      const ref = this.s.db.get<{ ref: string }>('SELECT ref FROM items WHERE id = ?', row.card)?.ref;
       const summary = p.status === 'partial' && p.reason ? skippedSummary(p.reason) : RULE_SUMMARY.fired;
-      this.record(project.id, row.card, 'rules.fired', summary, { ...(ref ? { ref } : {}), ...(rule ? { Règle: rule.name } : {}), ...(p.status === 'partial' ? { Terminé: 'en partie' } : {}) });
+      // Deux lignes : celle de la carte ne dit **ni le nom ni l'identifiant de la règle** (lue par qui lit la carte : « par une règle ») ; celle de la règle
+      // porte son nom (lue seulement par qui lit le projet entier : « par la règle … »).
+      this.record(project.id, row.card, 'rules.fired', summary, p.status === 'partial' ? { Terminé: 'en partie' } : {});
+      if (rule) this.record(project.id, rule.id, 'rules.applied', RULE_SUMMARY.applied, { Règle: rule.name });
       return this.toRun(this.run(project.id, row.id), new Map(rule ? [[rule.id, rule.name]] : []));
     });
   }
@@ -298,8 +300,8 @@ export class RuleService {
       if (p.reason === 'cap') {
         if (!capLineWritten) this.record(project.id, project.id, 'rules.cap', RULE_SUMMARY.cap, {});
       } else {
-        const ref = card.ref;
-        this.record(project.id, card.id, 'rules.skipped', skippedSummary(p.reason), { ref, Règle: rule.name });
+        this.record(project.id, card.id, 'rules.skipped', skippedSummary(p.reason), {});
+        this.record(project.id, rule.id, 'rules.applied', RULE_SUMMARY.skippedRule, { Règle: rule.name });
       }
       return this.toRun(this.run(project.id, id), new Map([[rule.id, rule.name]]));
     });
