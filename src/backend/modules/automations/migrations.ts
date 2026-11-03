@@ -105,4 +105,35 @@ export const automationsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'automations.0003_card_repeats',
+    description: 'Cartes qui se répètent à l’ouverture du tableau',
+    up(db) {
+      db.exec(`
+        -- Une répétition : une carte faite d'un modèle de carte (T5b), créée à l'ouverture du tableau quand sa date est venue. Mise de côté
+        -- (archived_at), jamais supprimée. template_id : un modèle est mis de côté, jamais supprimé (colonne de la liste d'exception du fichier du
+        -- projet). La colonne visée peut disparaître : target_column, sans suffixe _id, relue de façon tolérante ('' : la colonne des cartes nouvelles).
+        -- Cadence sans contrainte : validée par le noyau à l'écriture, relue de façon tolérante (une cadence discordante reçue se lit « illisible »).
+        CREATE TABLE automation_card_repeats (
+          id TEXT PRIMARY KEY,
+          project_id TEXT NOT NULL REFERENCES projects (id),
+          view_key TEXT NOT NULL,
+          template_id TEXT NOT NULL,
+          target_column TEXT NOT NULL DEFAULT '',
+          unit TEXT NOT NULL,
+          every INTEGER NOT NULL,
+          first_on TEXT NOT NULL,
+          due_offset INTEGER,
+          paused INTEGER NOT NULL DEFAULT 0,
+          archived_at TEXT,
+          archived_by TEXT,
+          created_at TEXT NOT NULL,
+          created_by TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          updated_by TEXT NOT NULL
+        );
+        CREATE INDEX automation_card_repeats_project ON automation_card_repeats (project_id, view_key);
+      `);
+    },
+  },
 ];

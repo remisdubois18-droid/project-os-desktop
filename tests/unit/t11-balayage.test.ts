@@ -49,7 +49,7 @@ describe('T11a : ce que les boutons ne font jamais', () => {
   it('les extensions n’ont aucun accès à automation.* : aucune méthode du module n’est dans les permissions d’extension', () => {
     const rules = buildRules(API_MODULE_PARAMS);
     const methods = [...rules.keys()].filter((m) => m.startsWith('automation.'));
-    expect(methods).toHaveLength(9); // T11a : huit ; T11b : `automation.setDueRepeat`
+    expect(methods).toHaveLength(12); // T11a : huit ; T11b : `automation.setDueRepeat` ; T11c : `saveRepeat`, `archiveRepeat`, `restoreRepeat`
     const extensionSrc = filesIn('src/backend/modules/extensions').map((f) => read(f)).join('\n') + filesIn('src/core/extensions').map((f) => read(f)).join('\n');
     expect(extensionSrc).not.toMatch(/automation\./);
   });
