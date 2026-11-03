@@ -1,0 +1,48 @@
+/** Schéma du module Règles automatiques (T12). Ne jamais modifier une migration livrée : en ajouter une nouvelle. */
+import type { Migration } from '../../db/migrations';
+
+export const rulesMigrations: Migration[] = [
+  {
+    id: 'rules.0001_init',
+    description: 'Règles automatiques « Quand… alors… » du Kanban et leurs exécutions',
+    up(db) {
+      db.exec(`
+        -- Une règle : liste fermée (déclencheur, conditions, actions) en texte JSON validé par le noyau, jamais exécuté comme du code. Mise de côté
+        -- (archived_at), jamais supprimée. Les colonnes et étiquettes que la règle désigne sont DANS le texte : aucune colonne *_id qui désignerait
+        -- une ligne pouvant disparaître (le fichier du projet signé en ferait une référence à vérifier) ; elles sont revérifiées à chaque lecture.
+        CREATE TABLE automation_rules (
+          id TEXT PRIMARY KEY,
+          project_id TEXT NOT NULL REFERENCES projects (id),
+          view_key TEXT NOT NULL,
+          name TEXT NOT NULL DEFAULT '',
+          spec TEXT NOT NULL,
+          position INTEGER NOT NULL,
+          enabled INTEGER NOT NULL DEFAULT 1,
+          archived_at TEXT,
+          archived_by TEXT,
+          created_at TEXT NOT NULL,
+          created_by TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          updated_by TEXT NOT NULL
+        );
+        CREATE INDEX automation_rules_project ON automation_rules (project_id, view_key, position);
+
+        -- Une exécution d'une règle sur une carte (démarrée, faite, partielle, ou sautée avec sa raison de la liste fermée). C'est ce qui sert à compter
+        -- l'heure écoulée (plafond). rule et card : sans suffixe _id (la règle est mise de côté, la carte peut disparaître). Aucune ligne n'est supprimée.
+        CREATE TABLE rule_runs (
+          id TEXT PRIMARY KEY,
+          project_id TEXT NOT NULL REFERENCES projects (id),
+          rule TEXT NOT NULL,
+          card TEXT NOT NULL,
+          status TEXT NOT NULL CHECK (status IN ('started', 'done', 'partial', 'skipped')),
+          reason TEXT NOT NULL DEFAULT '',
+          started_at TEXT NOT NULL,
+          started_by TEXT NOT NULL,
+          started_station TEXT NOT NULL,
+          finished_at TEXT
+        );
+        CREATE INDEX rule_runs_project ON rule_runs (project_id, started_at);
+      `);
+    },
+  },
+];

@@ -1,0 +1,307 @@
+/**
+ * Service des règles automatiques du Kanban (T12a, UC-37, UC-42). Toute écriture : transaction, une ligne au Journal par geste, identifiants
+ * créés par `session.newEntityId()` (imposés au rejeu).
+ *
+ * **Aucune méthode ne déclenche de geste** : une règle agit à l'écran, à l'occasion d'un geste de la personne ; le poste B reçoit les
+ * écritures ordinaires et les lignes d'exécution, et n'exécute rien. La pause est celle de T11 (`automation_settings`, lue ici sans l'écrire).
+ *
+ * Règles de rejeu. **Toujours** (origine, point, rejeu) : le projet existe et n'est pas une copie partielle ; la colonne, l'étiquette, la règle,
+ * l'exécution et la carte désignées sont **de ce projet** (une opération forgée, acceptée au point, ne touche jamais un autre projet, et la
+ * réponse est la même qu'un identifiant inexistant) ; la forme de la règle. **À l'origine seulement** : projet modifiable (clos, archivé, prêté
+ * sans accord → refus), pause, plafond, bornes de nombre, règle active. Résumés du Journal : liste fermée (`RULE_SUMMARY`, `skippedSummary`),
+ * jamais de titre, de nom ni de nombre ; le nom de la règle va dans la clé lisible `Règle` de `data`.
+ */
+import { PosError } from '../../../core/contracts/errors';
+import type { RuleProblem, RuleRecord, RuleRunRecord, RuleRunStatus, RulesState } from '../../../core/contracts/api/rules';
+import type { Item, Project } from '../../../core/contracts/entities';
+import {
+  RULES_PER_BOARD_MAX,
+  RULE_CAP_DEFAULT,
+  RULE_RUNS_LISTED_MAX,
+  cleanRuleName,
+  inLastHour,
+  readRuleSpec,
+  referencesOf,
+  serializeRuleSpec,
+  validateRuleSpec,
+  type SkipReason,
+} from '../../../core/domain/automation-rules';
+import { RULE_SUMMARY, skippedSummary } from '../../../core/domain/automation-rule-text';
+import type { WorkspaceSession } from '../../workspace/session';
+
+interface RuleRow {
+  id: string;
+  project_id: string;
+  view_key: string;
+  name: string;
+  spec: string;
+  position: number;
+  enabled: number;
+  archived_at: string | null;
+}
+interface RunRow {
+  id: string;
+  project_id: string;
+  rule: string;
+  card: string;
+  status: RuleRunStatus;
+  reason: string;
+  started_at: string;
+  started_by: string;
+  started_station: string;
+  finished_at: string | null;
+}
+
+const UNKNOWN_RULE = 'Cette règle n’existe pas dans ce projet : rouvrez la fenêtre et recommencez.';
+const UNKNOWN_RUN = 'Cette exécution n’existe pas dans ce projet : rouvrez la fenêtre et recommencez.';
+const UNKNOWN_REF = 'Une colonne ou une étiquette choisie n’existe pas dans ce projet : rouvrez la fenêtre et recommencez.';
+
+export class RuleService {
+  constructor(private readonly s: WorkspaceSession) {}
+
+  private get replayed(): boolean {
+    return this.s.callInfo().replayed;
+  }
+
+  /** Projet de l'appel ; copie partielle refusée toujours ; modifiable seulement à l'origine (clos, archivé, prêté sans accord). */
+  private project(projectId: string, write: boolean): Project {
+    const project = this.s.projects.get(projectId);
+    if (project.copy) throw new PosError('FORBIDDEN', 'Une copie partielle se consulte seulement : ses règles ne se règlent pas.');
+    if (write && !this.replayed) this.s.projects.assertWritable(project);
+    return project;
+  }
+
+  private rule(projectId: string, id: string): RuleRow {
+    const row = this.s.db.get<RuleRow>('SELECT * FROM automation_rules WHERE id = ? AND project_id = ?', id, projectId);
+    if (!row) throw new PosError('NOT_FOUND', UNKNOWN_RULE, { id });
+    return row;
+  }
+
+  private run(projectId: string, id: string): RunRow {
+    const row = this.s.db.get<RunRow>('SELECT * FROM rule_runs WHERE id = ? AND project_id = ?', id, projectId);
+    if (!row) throw new PosError('NOT_FOUND', UNKNOWN_RUN, { id });
+    return row;
+  }
+
+  private card(projectId: string, id: string): Item {
+    const item = this.s.items.get(id);
+    if (item.projectId !== projectId) throw new PosError('NOT_FOUND', 'Cette carte n’existe pas dans ce projet.', { id });
+    return item;
+  }
+
+  private columnExists(projectId: string, viewKey: string, id: string): boolean {
+    return !!this.s.db.get('SELECT id FROM board_columns WHERE id = ? AND project_id = ? AND view_key = ?', id, projectId, viewKey);
+  }
+  private columnArchived(projectId: string, id: string): boolean {
+    return !!this.s.db.get('SELECT 1 AS x FROM board_archived_columns WHERE column_id = ? AND project_id = ?', id, projectId);
+  }
+  private labelExists(projectId: string, id: string): boolean {
+    return !!this.s.db.get('SELECT id FROM labels WHERE id = ? AND project_id = ?', id, projectId);
+  }
+
+  /** Pourquoi une règle est « à corriger », sinon `null`. Relu à chaque lecture : un fichier reçu peut citer ce qui n'existe pas ici. */
+  private problemOf(row: RuleRow): RuleProblem | null {
+    const spec = readRuleSpec(row.spec);
+    if (!spec) return 'illegible';
+    const refs = referencesOf(spec);
+    if (refs.columns.some((c) => !this.columnExists(row.project_id, row.view_key, c) || this.columnArchived(row.project_id, c))) return 'column';
+    if (refs.labels.some((l) => !this.labelExists(row.project_id, l))) return 'label';
+    return null;
+  }
+
+  private toRule(r: RuleRow): RuleRecord {
+    const problem = this.problemOf(r);
+    return { id: r.id, viewKey: r.view_key, name: r.name, spec: readRuleSpec(r.spec), enabled: r.enabled === 1, position: r.position, archivedAt: r.archived_at, problem };
+  }
+
+  private paused(projectId: string): boolean {
+    return this.s.db.get<{ paused: number }>('SELECT paused FROM automation_settings WHERE project_id = ?', projectId)?.paused === 1;
+  }
+
+  /** Plafond du projet (lot T12b : réglable ; ici la valeur par défaut). */
+  private cap(_projectId: string): number {
+    return RULE_CAP_DEFAULT;
+  }
+
+  /** Exécutions de l'heure glissante : celles qui ont commencé (démarrées, faites, partielles) comptent pour le plafond. */
+  private hourRows(projectId: string, now: string): RunRow[] {
+    return this.s.db.all<RunRow>('SELECT * FROM rule_runs WHERE project_id = ? ORDER BY started_at DESC, id DESC LIMIT 2000', projectId).filter((r) => inLastHour(r.started_at, now));
+  }
+
+  private state(projectId: string): RulesState {
+    const now = this.s.now();
+    const rows = this.s.db.all<RuleRow>('SELECT * FROM automation_rules WHERE project_id = ? ORDER BY position, id', projectId);
+    const names = new Map(rows.map((r) => [r.id, r.name]));
+    const recent = this.s.db.all<RunRow>('SELECT * FROM rule_runs WHERE project_id = ? ORDER BY started_at DESC, id DESC LIMIT ?', projectId, RULE_RUNS_LISTED_MAX);
+    const hour = this.hourRows(projectId, now);
+    return {
+      projectId,
+      paused: this.paused(projectId),
+      capPerHour: this.cap(projectId),
+      usedInHour: hour.filter((r) => r.status !== 'skipped').length,
+      skippedInHour: hour.filter((r) => r.status === 'skipped').length,
+      asOf: now,
+      rules: rows.map((r) => this.toRule(r)),
+      runs: recent.map((r) => this.toRun(r, names)),
+    };
+  }
+
+  private toRun(r: RunRow, names: Map<string, string>): RuleRunRecord {
+    return { id: r.id, ruleId: r.rule, ruleName: names.get(r.rule) ?? '', cardId: r.card, status: r.status, reason: (r.reason === '' ? null : r.reason) as SkipReason | null, startedAt: r.started_at, startedBy: r.started_by };
+  }
+
+  list(projectId: string): RulesState {
+    this.s.projects.get(projectId);
+    return this.state(projectId);
+  }
+
+  /** Tableau Kanban du projet, colonnes et étiquettes citées : **de ce projet** (refus en entier sinon, même réponse qu'un identifiant inexistant). */
+  private checkReferences(project: Project, viewKey: string, spec: NonNullable<ReturnType<typeof readRuleSpec>>): void {
+    const def = this.s.projects.methodOf(project);
+    if (!def.views.some((v) => v.key === viewKey && v.kind === 'kanban')) throw new PosError('NOT_FOUND', 'Ce tableau n’existe pas dans la méthode du projet.', { viewKey });
+    const refs = referencesOf(spec);
+    for (const c of refs.columns) if (!this.columnExists(project.id, viewKey, c)) throw new PosError('NOT_FOUND', UNKNOWN_REF);
+    for (const l of refs.labels) if (!this.labelExists(project.id, l)) throw new PosError('NOT_FOUND', UNKNOWN_REF);
+  }
+
+  private record(projectId: string, entityId: string, action: string, summary: string, extra: Record<string, unknown>): void {
+    this.s.record({ projectId, entityKind: 'board', entityId, action, data: { summary, ...extra } });
+  }
+
+  create(p: { projectId: string; viewKey: string; name?: string | undefined; spec: unknown; enabled?: boolean | undefined }): RulesState {
+    return this.s.tx(() => {
+      const project = this.project(p.projectId, true);
+      const name = cleanRuleName(p.name);
+      if (!name.ok) throw new PosError('VALIDATION', name.message, [{ path: 'name', message: name.message }]);
+      const spec = validateRuleSpec(p.spec);
+      if (!spec.ok) throw new PosError('VALIDATION', spec.message, [{ path: 'spec', message: spec.message }]);
+      this.checkReferences(project, p.viewKey, spec.value);
+      if (!this.replayed) {
+        const active = Number(this.s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM automation_rules WHERE project_id = ? AND view_key = ? AND archived_at IS NULL', project.id, p.viewKey)?.n ?? 0);
+        if (active >= RULES_PER_BOARD_MAX) throw new PosError('VALIDATION', `Un tableau porte ${RULES_PER_BOARD_MAX} règles au plus : mettez-en une de côté avant d’en ajouter une autre.`);
+      }
+      const now = this.s.now();
+      const who = this.s.actor.name;
+      const position = Number(this.s.db.get<{ m: number | null }>('SELECT MAX(position) AS m FROM automation_rules WHERE project_id = ?', project.id)?.m ?? 0) + 1;
+      const id = this.s.newEntityId();
+      this.s.db.run(
+        `INSERT INTO automation_rules (id, project_id, view_key, name, spec, position, enabled, archived_at, archived_by, created_at, created_by, updated_at, updated_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?, ?, ?)`,
+        id, project.id, p.viewKey, name.value, serializeRuleSpec(spec.value), position, p.enabled === false ? 0 : 1, now, who, now, who,
+      );
+      this.record(project.id, id, 'rules.created', RULE_SUMMARY.created, { Règle: name.value });
+      return this.state(project.id);
+    });
+  }
+
+  update(p: { projectId: string; id: string; name?: string | undefined; spec?: unknown; enabled?: boolean | undefined }): RulesState {
+    return this.s.tx(() => {
+      const project = this.project(p.projectId, true);
+      const row = this.rule(project.id, p.id);
+      const now = this.s.now();
+      const who = this.s.actor.name;
+      let name = row.name;
+      let text = row.spec;
+      if (p.name !== undefined) {
+        const n = cleanRuleName(p.name);
+        if (!n.ok) throw new PosError('VALIDATION', n.message, [{ path: 'name', message: n.message }]);
+        name = n.value;
+      }
+      if (p.spec !== undefined) {
+        const spec = validateRuleSpec(p.spec);
+        if (!spec.ok) throw new PosError('VALIDATION', spec.message, [{ path: 'spec', message: spec.message }]);
+        this.checkReferences(project, row.view_key, spec.value);
+        text = serializeRuleSpec(spec.value);
+      }
+      const enabled = p.enabled === undefined ? row.enabled : p.enabled ? 1 : 0;
+      this.s.db.run('UPDATE automation_rules SET name = ?, spec = ?, enabled = ?, updated_at = ?, updated_by = ? WHERE id = ?', name, text, enabled, now, who, row.id);
+      const onlySwitch = p.name === undefined && p.spec === undefined && p.enabled !== undefined;
+      const summary = onlySwitch ? (enabled === 1 ? RULE_SUMMARY.enabled : RULE_SUMMARY.disabled) : RULE_SUMMARY.changed;
+      this.record(project.id, row.id, onlySwitch ? (enabled === 1 ? 'rules.enabled' : 'rules.disabled') : 'rules.changed', summary, { Règle: name });
+      return this.state(project.id);
+    });
+  }
+
+  setArchived(projectId: string, id: string, archived: boolean): RulesState {
+    return this.s.tx(() => {
+      const project = this.project(projectId, true);
+      const row = this.rule(project.id, id);
+      const now = this.s.now();
+      const who = this.s.actor.name;
+      // Valeurs absolues : mettre de côté deux fois, ou remettre deux fois, donne le même état.
+      if (archived) this.s.db.run('UPDATE automation_rules SET archived_at = ?, archived_by = ?, updated_at = ?, updated_by = ? WHERE id = ?', now, who, now, who, row.id);
+      else this.s.db.run('UPDATE automation_rules SET archived_at = NULL, archived_by = NULL, updated_at = ?, updated_by = ? WHERE id = ?', now, who, row.id);
+      this.record(project.id, row.id, archived ? 'rules.archived' : 'rules.restored', archived ? RULE_SUMMARY.archived : RULE_SUMMARY.restored, { Règle: row.name });
+      return this.state(project.id);
+    });
+  }
+
+  /**
+   * Une règle commence d'agir sur une carte : ligne « démarrée » qui compte pour le plafond de l'heure. Refusée (rien d'écrit) si la pause est
+   * posée, si la règle est mise de côté, désactivée ou à corriger, si la carte est supprimée ou si le plafond est atteint. Au rejeu : la ligne
+   * est posée telle qu'elle a été faite à l'origine, rien d'autre (aucun geste n'est rejoué).
+   */
+  begin(p: { projectId: string; ruleId: string; cardId: string; station: string }): RuleRunRecord {
+    return this.s.tx(() => {
+      const project = this.project(p.projectId, true);
+      const row = this.rule(project.id, p.ruleId);
+      const card = this.card(project.id, p.cardId);
+      const now = this.s.now();
+      if (!this.replayed) {
+        if (this.paused(project.id)) throw new PosError('IMMUTABLE', 'Les automatisations du projet sont en pause : aucune règle n’agit.', { why: 'paused' });
+        if (row.archived_at !== null || row.enabled !== 1 || this.problemOf(row) !== null) throw new PosError('IMMUTABLE', 'Cette règle est désactivée, mise de côté ou à corriger : elle n’agit pas.', { why: 'rule' });
+        if (card.deletedAt) throw new PosError('IMMUTABLE', 'Cette carte est supprimée : aucune règle n’agit.', { why: 'card' });
+        const used = this.hourRows(project.id, now).filter((r) => r.status !== 'skipped').length;
+        if (used >= this.cap(project.id)) throw new PosError('CONFLICT', 'Le plafond de règles de l’heure est atteint.', { why: 'cap' });
+      }
+      const id = this.s.newEntityId();
+      this.s.db.run(
+        `INSERT INTO rule_runs (id, project_id, rule, card, status, reason, started_at, started_by, started_station, finished_at) VALUES (?, ?, ?, ?, 'started', '', ?, ?, ?, NULL)`,
+        id, project.id, row.id, card.id, now, this.s.actor.name, p.station,
+      );
+      return this.toRun(this.run(project.id, id), new Map([[row.id, row.name]]));
+    });
+  }
+
+  /** Bilan d'une exécution : « faite » ou « partielle » (une raison de la liste fermée si une action a été sautée). Une ligne au Journal sur la carte. */
+  finish(p: { projectId: string; runId: string; status: 'done' | 'partial'; reason?: SkipReason | undefined }): RuleRunRecord {
+    return this.s.tx(() => {
+      const project = this.project(p.projectId, true);
+      const row = this.run(project.id, p.runId);
+      if (row.status !== 'started') throw new PosError('IMMUTABLE', 'Cette exécution est déjà terminée.');
+      const rule = this.s.db.get<RuleRow>('SELECT * FROM automation_rules WHERE id = ? AND project_id = ?', row.rule, project.id);
+      this.s.db.run('UPDATE rule_runs SET status = ?, reason = ?, finished_at = ? WHERE id = ?', p.status, p.status === 'partial' ? (p.reason ?? '') : '', this.s.now(), row.id);
+      const ref = this.s.db.get<{ ref: string }>('SELECT ref FROM items WHERE id = ?', row.card)?.ref;
+      const summary = p.status === 'partial' && p.reason ? skippedSummary(p.reason) : RULE_SUMMARY.fired;
+      this.record(project.id, row.card, 'rules.fired', summary, { ...(ref ? { ref } : {}), ...(rule ? { Règle: rule.name } : {}), ...(p.status === 'partial' ? { Terminé: 'en partie' } : {}) });
+      return this.toRun(this.run(project.id, row.id), new Map(rule ? [[rule.id, rule.name]] : []));
+    });
+  }
+
+  /**
+   * Une règle n'a pas pu agir sur une carte : ligne « sautée » avec sa raison de la liste fermée et une ligne au Journal. Le plafond atteint n'écrit qu'**une**
+   * ligne de Journal par heure (« Plafond de règles atteint »), les autres sauts du plafond n'écrivent que leur ligne d'exécution. Ne compte pas pour le plafond.
+   */
+  skip(p: { projectId: string; ruleId: string; cardId: string; reason: SkipReason; station: string }): RuleRunRecord {
+    return this.s.tx(() => {
+      const project = this.project(p.projectId, true);
+      const rule = this.rule(project.id, p.ruleId);
+      const card = this.card(project.id, p.cardId);
+      const now = this.s.now();
+      // Décidé AVANT d'écrire la ligne : le rejeu retrouve l'état d'origine (même ordre, même heure) et décide de même.
+      const capLineWritten = p.reason === 'cap' ? this.hourRows(project.id, now).some((r) => r.status === 'skipped' && r.reason === 'cap') : false;
+      const id = this.s.newEntityId();
+      this.s.db.run(
+        `INSERT INTO rule_runs (id, project_id, rule, card, status, reason, started_at, started_by, started_station, finished_at) VALUES (?, ?, ?, ?, 'skipped', ?, ?, ?, ?, ?)`,
+        id, project.id, rule.id, card.id, p.reason, now, this.s.actor.name, p.station, now,
+      );
+      if (p.reason === 'cap') {
+        if (!capLineWritten) this.record(project.id, project.id, 'rules.cap', RULE_SUMMARY.cap, {});
+      } else {
+        const ref = card.ref;
+        this.record(project.id, card.id, 'rules.skipped', skippedSummary(p.reason), { ref, Règle: rule.name });
+      }
+      return this.toRun(this.run(project.id, id), new Map([[rule.id, rule.name]]));
+    });
+  }
+}

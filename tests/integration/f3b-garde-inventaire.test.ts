@@ -44,6 +44,7 @@ const PROBES: Record<string, Probe> = {
   'comment.add': (k) => call(k.paul.app, 'comment.add', { itemId: k.seed.items.a1, text: 'Sonde' }),
   'label.create': (k) => call(k.paul.app, 'label.create', { projectId: P(k), name: 'Sonde', color: 'bleu' }),
   'board.createColumn': (k) => call(k.paul.app, 'board.createColumn', { projectId: P(k), viewKey: 'kanban', label: 'Sonde', rank: 'zz' }),
+  'rule.create': (k) => call(k.paul.app, 'rule.create', { projectId: P(k), viewKey: 'kanban', spec: { when: { kind: 'done' }, only: [], then: [{ kind: 'archive' }] } }),
   'automation.saveButton': (k) => call(k.paul.app, 'automation.saveButton', { projectId: P(k), viewKey: 'kanban', scope: 'card', title: 'Sonde', spec: { target: { kind: 'card' }, steps: [{ kind: 'done', done: true }] } }),
   'communications.create': (k) => call(k.paul.app, 'communications.create', { projectId: P(k), title: 'Sonde', subject: 'Sonde', body: 'Sonde' }),
   'finance.setCapacity': (k) => call(k.paul.app, 'finance.setCapacity', { projectId: P(k), resource: 'Claire', capacity: 3 }),
@@ -63,7 +64,7 @@ const MODULE_DIR: Record<string, string> = {
   core: 'src/backend/modules/core', meetings: 'src/backend/modules/meetings', documents: 'src/backend/modules/documents', finance: 'src/backend/modules/finance',
   imports: 'src/backend/modules/imports', connectors: 'src/backend/modules/connectors', providers: 'src/backend/modules/providers', recordings: 'src/backend/modules/recordings',
   communications: 'src/backend/modules/communications', checklist: 'src/backend/modules/checklists', board: 'src/backend/modules/boards', label: 'src/backend/modules/labels',
-  comment: 'src/backend/modules/comments', cardfile: 'src/backend/modules/cardfiles', automation: 'src/backend/modules/automations',
+  comment: 'src/backend/modules/comments', cardfile: 'src/backend/modules/cardfiles', automation: 'src/backend/modules/automations', rule: 'src/backend/modules/rules',
 };
 const BY_SERVICE: Record<string, string[]> = {
   core: ['projects.archive', 'projects.unarchive', 'baselines.capture', 'baselines.apply', 'phases.decide', 'phases.plan', 'phases.assignRole', 'items.transition', 'items.reorder', 'links.delete', 'proposals.accept', 'proposals.reject'],
@@ -79,6 +80,7 @@ const BY_SERVICE: Record<string, string[]> = {
   label: ['label.update', 'label.remove', 'label.attach', 'label.detach', 'label.setOnCards'],
   comment: ['comment.edit', 'comment.remove'],
   cardfile: ['cardfile.add', 'cardfile.remove'],
+  rule: ['rule.update', 'rule.archive', 'rule.restore', 'rule.begin', 'rule.finish', 'rule.skip'],
   automation: ['automation.archiveButton', 'automation.restoreButton', 'automation.setPaused', 'automation.beginRun', 'automation.finishRun', 'automation.markUndone', 'automation.setDueRepeat', 'automation.saveRepeat', 'automation.archiveRepeat', 'automation.restoreRepeat'],
 };
 
