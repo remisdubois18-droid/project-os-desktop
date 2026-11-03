@@ -2,6 +2,7 @@
  * F3D (UC-42 partiel ; D-132 (4), D-136) — après « Rendre le projet », la copie de Marie se lit mais ne se modifie plus.
  * Postes simulés (Paul, Marie, Léa), horloges injectées : aucun essai ne dépend du jour. Constat rouge avant le code (cités au journal).
  */
+import { readFileSync, writeFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { call, relayKit, spaceFingerprint, type RelayKit, type Station } from './f3-montage';
 import { marieWorks, pathIn, setDay, sql, takeAt, inspectAt } from './f3-retour-montage';
@@ -33,6 +34,26 @@ const refusedReadOnly = async (p: Promise<unknown>, s: Station = kit.marie): Pro
   expect(fp(s)).toBe(before);
 };
 const marieRow = async (): Promise<any> => (await call(kit.marie.app, 'projects.get', { id: P() })).project;
+
+describe('F3D — trous hors garde', () => {
+  it('migrate et revertMigration refusent ; syncExternal ne crée aucune version ; pathToOpen rend la lecture seule', async () => {
+    kit = await relayKit();
+    await marieWorks(kit);
+    const project = await marieRow();
+    await refusedReadOnly(call(kit.marie.app, 'projects.migrate', { id: P(), rev: project.rev, toVersion: '9.9.9' }));
+    await refusedReadOnly(call(kit.marie.app, 'projects.revertMigration', { id: P(), rev: project.rev, migrationId: kit.seed.ids.newId }));
+    const plan = await call(kit.marie.app, 'projects.migrationPlan', { id: P(), toVersion: '9.9.9' }).catch(() => null);
+    if (plan) expect(JSON.stringify(plan.blocking ?? [])).toContain('rendu depuis ce poste');
+    const doc = sql(kit.marie, "SELECT d.document_id AS id, d.working_path AS path FROM document_details d JOIN items i ON i.id = d.document_id WHERE i.title = 'Document de Marie'")[0];
+    const versions = (): number => sql(kit.marie, 'SELECT COUNT(*) AS n FROM document_versions WHERE document_id = ?', doc.id)[0].n;
+    const before = versions();
+    const abs = (await call(kit.marie.app, 'documents.pathToOpen', { documentId: doc.id })) as { path: string; readOnly: boolean };
+    expect(abs.readOnly).toBe(true);
+    writeFileSync(abs.path, `${readFileSync(abs.path, 'utf8')}modifié hors application\n`);
+    await call(kit.marie.app, 'documents.syncExternal', { projectId: P() });
+    expect(versions()).toBe(before);
+  });
+});
 
 describe('F3D — la copie rendue ne se modifie plus', () => {
   it('Marie écrit pendant le prêt (permis), rend, puis toute écriture est refusée en entier, sans jeton ni ligne au Journal', async () => {
