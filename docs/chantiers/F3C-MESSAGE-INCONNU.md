@@ -34,6 +34,8 @@
 
 2026-11-03 — **Accord d'ORCH avant lancement** (D-129) : annonces P-6 écrites au journal de S (guide 16) et à `docs/coordination/LIVRAISONS.md` (contrat) ; F1B, F3B clos : cette entrée tient lieu d'annonce. Enchaîne SANS demander de validation ; arrête-toi à la fin prouvée et poussée, ou si une décision manque réellement. Leçons : e2e COMPLET avant de livrer ; droit lu puis appel : `decisionFor`/`callFor` (D-121) ; la reprise du focus du partage (`focusId`) attend maintenant en temps réel (D-128) ; pousse souvent, la machine peut redémarrer.
 
+2026-11-03 — Étape 0 : base `bf0d9d5` (= tête de `origin/claude/scr-integration` ; la branche locale du même nom était en retard, ignorée). Étape 1 : essais rouges `tests/integration/f3c-message-inconnu.test.ts` (6 échecs sur 7 constatés). Étape 2 : `unknownFile?: { id }` au résultat de `projectfile.endNotices` (contrat) ; `end-notices.ts` lit le dossier même sans prêt ouvert (UC-02 : sans dossier choisi la liste rend `none` sans lire de fichier) ; état `unknown` seul ; `id` opaque `unknown:<16 hex>` = condensat à sens unique des signataires inconnus, jamais affiché ; `dismissEndNotice` accepte cette forme (réglages du poste, aucun prêt à vérifier) ; écran : bandeau neutre dans `RelayEndNotices`. Preuves : voir Limites.
+
 ## Demandes au coordinateur
 
 ## Limites
