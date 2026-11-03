@@ -15,6 +15,7 @@ import { useQuery } from '../../../api/hooks';
 import { readScreenScope } from './use-current-person';
 import { previewOf, readButtonContext, runButton, type ButtonContext, type ButtonRunResult, type RunCall, type RunRights } from './automation-run';
 import { undoRun, type UndoResult } from './automation-undo';
+import { undoDueRun } from './automation-due';
 
 /** Identifiant opaque de ce poste pour la durée de la session d'écran : sert à n'offrir « Reprendre » qu'à celui qui a démarré l'exécution. */
 export const STATION = newId();
@@ -170,11 +171,14 @@ export function useAutomations(a: { projectId: string; viewKey: string; def: Met
   const undo = useCallback(
     async (run: RunRecord) => {
       const ctx = await board();
-      const out = await undoRun(callAny, { ctx, runId: run.id, effects: run.effects ?? { cards: [] }, rights: effective, read });
+      // T11b : l'avance d'une échéance qui se répète s'annule par sa propre suite (refusée sans rien écrire si une occurrence plus récente existe).
+      const out = run.sourceKind === 'due'
+        ? await undoDueRun(callAny, { ctx, run, state: await call('automation.list', { projectId }), rights: effective, read })
+        : await undoRun(callAny, { ctx, runId: run.id, effects: run.effects ?? { cards: [] }, rights: effective, read });
       q.reload();
       return out;
     },
-    [board, effective, read, q],
+    [board, effective, read, q, projectId],
   );
   const save = useCallback(
     async (x: { id?: string; scope: ButtonScope; title: string; spec: ButtonSpec }) => {

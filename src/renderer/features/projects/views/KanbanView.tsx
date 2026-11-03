@@ -67,6 +67,7 @@ import { KanbanTemplateLayer, type TemplateLayerOpen } from './KanbanTemplatesDi
 import { fromTemplateLimit } from './kanban-template-messages';
 import { useTemplatesState } from './use-templates-state';
 import { AutomationsDialog } from './AutomationsDialog';
+import { DueRepeatLayer } from './DueRepeatLayer';
 import { useAutomations } from './use-automations';
 import './kanban-select.css';
 import { CREATED, copyCardRanks, dragCarriesColumn, effectiveFolded, foldRules, intakeAfterSteps, neighbourPlacement, planArrangement, rankAfterSource, runArrangement, type ArrangeAction } from '../../../../core/domain/board-arrange';
@@ -1326,6 +1327,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
         />
         {guard.pending !== null && <KanbanLimitConfirm sentence={guard.pending} onConfirm={() => guard.answer(true)} onCancel={() => guard.answer(false)} />}
       </div>
+      <DueRepeatLayer projectId={ctx.project.id} viewKey={view.key} def={def} skip={copy} writable={!moveLocked && !copy} />
       {!moveLocked && <p className="kanban-hint small muted">{KEYBOARD_HINT}</p>}
       {foldedNow.size > 0 && (
         <p className="kanban-fold-help small muted" data-testid="kanban-fold-help">
