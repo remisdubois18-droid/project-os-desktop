@@ -80,7 +80,7 @@ describe('T12 : migrations rules.0001 et rules.0002', () => {
       expect(cols('automation_rules')).toEqual(['id', 'project_id', 'view_key', 'name', 'spec', 'position', 'enabled', 'archived_at', 'archived_by', 'created_at', 'created_by', 'updated_at', 'updated_by']);
       expect(cols('rule_runs')).toEqual(['id', 'project_id', 'rule', 'card', 'status', 'reason', 'started_at', 'started_by', 'started_station', 'finished_at']);
       expect(cols('rule_settings')).toEqual(['project_id', 'max_runs_per_hour', 'updated_at', 'updated_by']);
-      expect(cols('rule_fired')).toEqual(['project_id', 'rule', 'card', 'fire_key', 'fired_at', 'fired_by']);
+      expect(cols('rule_fired')).toEqual(['project_id', 'rule', 'card', 'fire_key']);
       for (const t of TABLES) for (const c of cols(t)) if (c.endsWith('_id')) expect(c, `${t}.${c}`).toBe('project_id');
       for (const t of TABLES) expect(db.all<{ table: string }>(`PRAGMA foreign_key_list("${t}")`).map((f) => f.table)).toEqual(['projects']);
     } finally {

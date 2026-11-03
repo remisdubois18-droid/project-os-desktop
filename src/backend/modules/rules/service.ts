@@ -342,7 +342,7 @@ export class RuleService {
   /** T12c — marques déjà posées (les plus récentes d'abord) : sert à ne pas réclamer deux fois ce qui l'est déjà. Lecture seule. */
   listFired(projectId: string): RulesFired {
     this.s.projects.get(projectId);
-    const rows = this.s.db.all<{ rule: string; card: string; fire_key: string }>('SELECT rule, card, fire_key FROM rule_fired WHERE project_id = ? ORDER BY fired_at DESC, rowid DESC LIMIT ?', projectId, RULE_FIRED_LISTED_MAX);
+    const rows = this.s.db.all<{ rule: string; card: string; fire_key: string }>('SELECT rule, card, fire_key FROM rule_fired WHERE project_id = ? ORDER BY rowid DESC LIMIT ?', projectId, RULE_FIRED_LISTED_MAX);
     return { projectId, fired: rows.map((r) => ({ ruleId: r.rule, itemId: r.card, fireKey: r.fire_key })) };
   }
 
@@ -384,7 +384,7 @@ export class RuleService {
         if (this.replayed) return { ruleId: row.id, itemId: card.id, fireKey: key.value }; // rejeu : la marque est déjà là, même état
         throw new PosError('CONFLICT', 'Cette règle a déjà agi sur cette carte pour cette échéance.', { why: 'fired' });
       }
-      this.s.db.run('INSERT INTO rule_fired (project_id, rule, card, fire_key, fired_at, fired_by) VALUES (?, ?, ?, ?, ?, ?)', project.id, row.id, card.id, key.value, now, this.s.actor.name);
+      this.s.db.run('INSERT INTO rule_fired (project_id, rule, card, fire_key) VALUES (?, ?, ?, ?)', project.id, row.id, card.id, key.value);
       return { ruleId: row.id, itemId: card.id, fireKey: key.value };
     });
   }

@@ -74,7 +74,7 @@ describe('T12c : migration rules.0003_due_markers', () => {
     try {
       migrate(db, migrationsOf(), '0.0.0-test', '2026-11-03T00:00:00.000Z');
       const info = db.all<{ name: string; pk: number }>(`PRAGMA table_info("rule_fired")`);
-      expect(info.map((c) => c.name)).toEqual(['project_id', 'rule', 'card', 'fire_key', 'fired_at', 'fired_by']);
+      expect(info.map((c) => c.name)).toEqual(['project_id', 'rule', 'card', 'fire_key']);
       expect(info.filter((c) => c.pk > 0).sort((a, b) => a.pk - b.pk).map((c) => c.name)).toEqual(['rule', 'card', 'fire_key']);
       for (const c of info) if (c.name.endsWith('_id')) expect(c.name).toBe('project_id');
       expect(db.all<{ table: string }>(`PRAGMA foreign_key_list("rule_fired")`).map((f) => f.table)).toEqual(['projects']);
