@@ -61,4 +61,24 @@ export const rulesMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'rules.0003_due_markers',
+    description: 'Marques des règles d’échéance : une règle n’agit qu’une fois par carte et par échéance',
+    up(db) {
+      db.exec(`
+        -- Une marque = « la règle a agi sur la carte pour cette échéance » (clé = échéance de la carte + seuil). Clé primaire sur les trois : la réclamer deux fois
+        -- est refusé, ici comme chez un autre poste. Ni auteur ni heure : deux postes qui réclament la même marque avant de se recevoir gardent la même ligne
+        -- (concordance à l'octet) ; qui a agi et quand se lit dans rule_runs. rule et card : sans suffixe _id (la règle est mise de côté, la carte peut disparaître ;
+        -- le fichier du projet signé n'en ferait pas une référence à vérifier). Aucune ligne n'est supprimée.
+        CREATE TABLE rule_fired (
+          project_id TEXT NOT NULL REFERENCES projects (id),
+          rule TEXT NOT NULL,
+          card TEXT NOT NULL,
+          fire_key TEXT NOT NULL,
+          PRIMARY KEY (rule, card, fire_key)
+        );
+        CREATE INDEX rule_fired_project ON rule_fired (project_id);
+      `);
+    },
+  },
 ];

@@ -12,14 +12,22 @@
  * jamais de titre, de nom ni de nombre ; le nom de la règle va dans la clé lisible `Règle` de `data`.
  */
 import { PosError } from '../../../core/contracts/errors';
-import type { RuleProblem, RuleRecord, RuleRunRecord, RuleRunStatus, RulesState } from '../../../core/contracts/api/rules';
+import type { RuleFiredRecord, RuleProblem, RuleRecord, RuleRunRecord, RuleRunStatus, RulesFired, RulesState } from '../../../core/contracts/api/rules';
 import type { Item, Project } from '../../../core/contracts/entities';
 import {
   RULES_PER_BOARD_MAX,
   RULE_CAP_DEFAULT,
+  RULE_FIRED_LISTED_MAX,
   RULE_RUNS_LISTED_MAX,
+  RULE_TODAY_SKEW_DAYS,
   cleanRuleName,
+  dueFireKey,
+  dueMatches,
   inLastHour,
+  isDueTrigger,
+  isNearDay,
+  validateDay,
+  validateFireKey,
   readRuleSpec,
   referencesOf,
   serializeRuleSpec,
@@ -28,6 +36,8 @@ import {
   type SkipReason,
 } from '../../../core/domain/automation-rules';
 import { RULE_SUMMARY, skippedSummary } from '../../../core/domain/automation-rule-text';
+import { dueKeyOf } from '../../../core/domain/automation-dates';
+import { findType } from '../../../core/domain/method-model';
 import type { WorkspaceSession } from '../../workspace/session';
 
 interface RuleRow {
@@ -326,6 +336,56 @@ export class RuleService {
         this.record(project.id, rule.id, 'rules.applied', RULE_SUMMARY.skippedRule, { Règle: rule.name });
       }
       return this.toRun(this.run(project.id, id), new Map([[rule.id, rule.name]]));
+    });
+  }
+
+  /** T12c — marques déjà posées (les plus récentes d'abord) : sert à ne pas réclamer deux fois ce qui l'est déjà. Lecture seule. */
+  listFired(projectId: string): RulesFired {
+    this.s.projects.get(projectId);
+    const rows = this.s.db.all<{ rule: string; card: string; fire_key: string }>('SELECT rule, card, fire_key FROM rule_fired WHERE project_id = ? ORDER BY rowid DESC LIMIT ?', projectId, RULE_FIRED_LISTED_MAX);
+    return { projectId, fired: rows.map((r) => ({ ruleId: r.rule, itemId: r.card, fireKey: r.fire_key })) };
+  }
+
+  /**
+   * T12c — la règle d'échéance va agir sur la carte pour cette échéance : réclame la marque, **refusée si elle existe déjà** (`CONFLICT`, ici comme chez un
+   * autre poste : la clé primaire est la règle, la carte et la clé). Il n'y a **ni moteur serveur ni exécution** ici : l'écran enchaîne ensuite `rule.begin`,
+   * les gestes et `rule.finish`.
+   *
+   * **Toujours** (origine et rejeu) : le projet existe et n'est pas une copie partielle ; la règle et la carte sont **de ce projet** (même réponse qu'un
+   * identifiant inexistant) ; la clé est de forme `AAAA-MM-JJ:in3|today|overdue` et le jour envoyé est une date réelle. **À l'origine seulement** : projet
+   * modifiable (clos, archivé, prêté sans accord → refus), pause, règle d'échéance active et lisible, carte non supprimée, jour à moins d'un jour civil de
+   * l'horloge qui écrit, clé conforme au déclencheur de la règle, à l'échéance de la carte et au jour. **Au rejeu, tout est pris tel quel** (valeur absolue,
+   * `now` d'origine) : jamais l'horloge du poste qui rejoue.
+   */
+  claimFired(p: { projectId: string; ruleId: string; itemId: string; fireKey: string; today: string }): RuleFiredRecord {
+    return this.s.tx(() => {
+      const project = this.project(p.projectId, true);
+      const day = validateDay(p.today);
+      if (!day.ok) throw new PosError('VALIDATION', day.message, [{ path: 'today', message: day.message }]);
+      const key = validateFireKey(p.fireKey);
+      if (!key.ok) throw new PosError('VALIDATION', key.message, [{ path: 'fireKey', message: key.message }]);
+      const row = this.rule(project.id, p.ruleId);
+      const card = this.card(project.id, p.itemId);
+      const now = this.s.now();
+      if (!this.replayed) {
+        if (!isNearDay(day.value, now.slice(0, 10), RULE_TODAY_SKEW_DAYS)) throw new PosError('VALIDATION', 'Le jour du poste est trop éloigné de l’horloge : vérifiez la date de l’ordinateur.', [{ path: 'today', message: 'trop éloigné' }]);
+        if (this.paused(project.id)) throw new PosError('IMMUTABLE', 'Les automatisations du projet sont en pause : aucune règle n’agit.', { why: 'paused' });
+        const spec = readRuleSpec(row.spec);
+        if (row.archived_at !== null || row.enabled !== 1 || !spec || !isDueTrigger(spec.when) || this.problemOf(row) !== null) throw new PosError('IMMUTABLE', 'Cette règle n’est pas une règle d’échéance active : elle n’agit pas.', { why: 'rule' });
+        if (card.deletedAt) throw new PosError('IMMUTABLE', 'Cette carte est supprimée : aucune règle n’agit.', { why: 'card' });
+        const type = findType(this.s.projects.methodOf(project), card.typeKey);
+        const dueKey = dueKeyOf(type);
+        const due = dueKey ? card.fields[dueKey] : null;
+        // La marque dit la vérité : l'échéance de la carte, le seuil de la règle et le jour envoyé s'accordent, sinon rien n'est marqué.
+        if (type?.workflow || typeof due !== 'string' || !dueMatches(spec.when, due, day.value) || dueFireKey(spec.when, due) !== key.value) throw new PosError('IMMUTABLE', 'Cette carte n’est pas concernée par cette règle ce jour-là.', { why: 'card' });
+      }
+      const exists = this.s.db.get('SELECT 1 AS x FROM rule_fired WHERE rule = ? AND card = ? AND fire_key = ?', row.id, card.id, key.value);
+      if (exists) {
+        if (this.replayed) return { ruleId: row.id, itemId: card.id, fireKey: key.value }; // rejeu : la marque est déjà là, même état
+        throw new PosError('CONFLICT', 'Cette règle a déjà agi sur cette carte pour cette échéance.', { why: 'fired' });
+      }
+      this.s.db.run('INSERT INTO rule_fired (project_id, rule, card, fire_key) VALUES (?, ?, ?, ?)', project.id, row.id, card.id, key.value);
+      return { ruleId: row.id, itemId: card.id, fireKey: key.value };
     });
   }
 }

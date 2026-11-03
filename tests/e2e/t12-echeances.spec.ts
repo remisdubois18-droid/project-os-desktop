@@ -1,0 +1,136 @@
+/**
+ * T12c — règles d'échéance à l'ouverture de l'application, au vrai produit assemblé (UC-37, UC-42 partiels). Cartes à échéance explicite, calculée **à partir du
+ * jour de l'application** (jamais une date ni un jour de la semaine écrits en dur) : ouvrir l'application sur le projet → l'effet est là, **une fois** ; la
+ * rouvrir → rien de plus ; changer l'échéance → la règle peut agir de nouveau ; le jour change application ouverte (horloge de l'application avancée, comme
+ * `tl1b-*`) → la carte du lendemain reçoit sa règle ; pause → une phrase, rien d'écrit ; l'éditeur propose les trois échéances et le nombre de jours, au clavier.
+ * 1280×813 : la disposition ne bouge pas. Les contrôles dont l'état suit l'écriture au serveur se cliquent puis on attend l'état (jamais `check()`).
+ */
+import { expect, test, type Page } from '@playwright/test';
+import { launch, sandbox, type Sandbox } from './app';
+import { api, setupFree } from './helpers/t6-colonnes';
+
+/** Jour de l'application (AAAA-MM-JJ, local) décalé de `n` jours : l'horloge du navigateur, jamais une date écrite en dur. */
+const dayOf = (page: Page, n = 0): Promise<string> =>
+  page.evaluate((k) => {
+    const d = new Date();
+    d.setDate(d.getDate() + k);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }, n);
+const itemOf = async (page: Page, projectId: string, title: string) => (await api<{ id: string; title: string; rev: number }[]>(page, 'items.list', { projectId })).find((i) => i.title === title)!;
+const setDue = async (page: Page, projectId: string, title: string, due: string) => {
+  const it = await itemOf(page, projectId, title);
+  await api(page, 'items.update', { id: it.id, rev: it.rev, fields: { echeance: due } });
+};
+const comments = async (page: Page, itemId: string) => (await api<{ comments: { text: string }[] }>(page, 'comment.list', { itemId })).comments.map((c) => c.text);
+const firstCol = (page: Page) => page.locator('.kanban-col').first();
+
+/** Relance l'application (nouvelle session d'écran, donc nouvelle ouverture du projet) ; l'horloge de l'application est installée avant d'ouvrir le tableau. */
+async function reopen(s: Sandbox, name: string, old: { close: () => Promise<void> }, cards: number) {
+  await old.close();
+  const next = await launch(s);
+  await next.page.clock.install();
+  await next.page.locator('.sidebar-sub').getByRole('button', { name }).click();
+  await next.page.getByRole('tablist', { name: 'Rubriques du projet' }).getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await expect(next.page.locator('.kanban-card')).toHaveCount(cards, { timeout: 30_000 });
+  return next;
+}
+
+test('à l’ouverture : l’effet est là une fois ; rouvrir ne refait rien ; échéance changée, la règle agit de nouveau ; le jour change application ouverte ; disposition inchangée', async () => {
+  test.setTimeout(480_000);
+  const s = sandbox();
+  const first = await setupFree(s, 'Échéances', 3);
+  const projectId = first.projectId;
+  const today = await dayOf(first.page, 0);
+  const c1 = await itemOf(first.page, projectId, 'Carte 1');
+  const c2 = await itemOf(first.page, projectId, 'Carte 2');
+  const c3 = await itemOf(first.page, projectId, 'Carte 3');
+  await setDue(first.page, projectId, 'Carte 1', today);
+  await setDue(first.page, projectId, 'Carte 2', await dayOf(first.page, 2));
+  await setDue(first.page, projectId, 'Carte 3', await dayOf(first.page, 1)); // demain : « aujourd'hui » après minuit
+  await api(first.page, 'rule.create', { projectId, viewKey: 'kanban', name: 'Du jour', spec: { when: { kind: 'dueToday' }, only: [], then: [{ kind: 'comment', text: 'Pour aujourd’hui' }] } });
+  await api(first.page, 'rule.create', { projectId, viewKey: 'kanban', name: 'Bientôt', spec: { when: { kind: 'dueIn', days: 3 }, only: [], then: [{ kind: 'comment', text: 'Bientôt dû' }] } });
+
+  // Ouvrir l'application sur le projet → l'effet est là, une fois par carte et par règle.
+  let run = await reopen(s, 'Échéances', first.app, 3);
+  const page = () => run.page;
+  // Disposition mesurée dès que les cartes sont là, avant l'effet des règles (même fenêtre, même session).
+  const widthBefore = (await firstCol(page()).boundingBox())!.width;
+  const heightBefore = (await firstCol(page()).boundingBox())!.height;
+  await expect.poll(() => comments(page(), c1.id), { timeout: 30_000 }).toEqual(['Pour aujourd’hui']);
+  await expect.poll(() => comments(page(), c2.id)).toEqual(['Bientôt dû']);
+  await expect.poll(() => comments(page(), c3.id)).toEqual(['Bientôt dû']); // demain est dans 3 jours ou moins
+  const done = () => api<{ runs: { status: string }[] }>(page(), 'rule.list', { projectId }).then((r) => r.runs.filter((x) => x.status === 'done').length);
+  const fired = () => api<{ fired: unknown[] }>(page(), 'rule.listFired', { projectId }).then((r) => r.fired.length);
+  await expect.poll(done).toBe(3);
+  expect(await fired()).toBe(3);
+  // La mise en page n'a pas bougé d'un pixel.
+  expect((await firstCol(page()).boundingBox())!.width).toBe(widthBefore);
+  expect((await firstCol(page()).boundingBox())!.height).toBe(heightBefore);
+
+  // Rouvrir l'application : rien de plus.
+  run = await reopen(s, 'Échéances', run.app, 3);
+  await page().waitForTimeout(2500);
+  expect(await comments(page(), c1.id)).toEqual(['Pour aujourd’hui']);
+  expect(await comments(page(), c2.id)).toEqual(['Bientôt dû']);
+  expect(await fired()).toBe(3);
+  expect(await done()).toBe(3);
+
+  // Changer l'échéance de la carte 2 : la règle « Bientôt » peut agir de nouveau (nouvelle échéance, nouvelle marque).
+  await setDue(page(), projectId, 'Carte 2', await dayOf(page(), 3));
+  run = await reopen(s, 'Échéances', run.app, 3);
+  await expect.poll(() => comments(page(), c2.id), { timeout: 30_000 }).toEqual(['Bientôt dû', 'Bientôt dû']);
+  expect(await comments(page(), c1.id)).toEqual(['Pour aujourd’hui']);
+  expect(await fired()).toBe(4);
+
+  // Le jour change application ouverte : la carte 3 (échéance de demain) devient « aujourd'hui » → la règle du jour agit, sans rouvrir.
+  await page().clock.fastForward(24 * 60 * 60 * 1000 + 60_000);
+  await expect.poll(() => comments(page(), c3.id), { timeout: 30_000 }).toEqual(['Bientôt dû', 'Pour aujourd’hui']);
+  expect(await comments(page(), c1.id)).toEqual(['Pour aujourd’hui']); // la carte 1 est maintenant « dépassée » : aucune règle de ce nom, rien de plus
+  await run.app.close();
+});
+
+test('en pause : une phrase, rien d’écrit ; l’éditeur propose les trois échéances et le nombre de jours, au clavier', async () => {
+  test.setTimeout(360_000);
+  const s = sandbox();
+  const first = await setupFree(s, 'Pause', 2);
+  const projectId = first.projectId;
+  const c1 = await itemOf(first.page, projectId, 'Carte 1');
+  await setDue(first.page, projectId, 'Carte 1', await dayOf(first.page, 1)); // demain : dans 4 jours ou moins
+  // Écrire la règle par l'éditeur, avec le nombre de jours.
+  const page0 = first.page;
+  await page0.getByTestId('kanban-board-menu').click();
+  await page0.getByRole('menuitem', { name: /^Règles automatiques/ }).click();
+  await expect(page0.getByTestId('rules-dialog')).toBeVisible();
+  await page0.getByTestId('rules-add').click();
+  const when = page0.getByTestId('rule-editor-when');
+  await expect(when.locator('option')).toHaveText([
+    'Une carte arrive dans une colonne',
+    'Une étiquette est posée sur une carte',
+    'Une carte est cochée « Terminé »',
+    'L’échéance d’une carte est dans N jours ou moins',
+    'L’échéance d’une carte est aujourd’hui',
+    'L’échéance d’une carte est dépassée',
+  ]);
+  await when.selectOption('dueIn');
+  await page0.getByTestId('rule-editor-days').fill('4');
+  await expect(page0.getByTestId('rule-editor-due-note')).toContainText('Cette règle agit quand vous ouvrez l’application, une fois par carte et par échéance.');
+  await page0.getByRole('combobox', { name: 'Alors… 1' }).selectOption('comment');
+  await page0.getByRole('textbox', { name: 'Texte du commentaire' }).fill('Relance');
+  await page0.getByTestId('rule-editor-save').click();
+  await expect(page0.getByTestId('rule-editor')).toBeHidden();
+  await expect(page0.getByTestId('rules-row')).toContainText('Quand l’échéance d’une carte est dans 4 jours ou moins, alors ajouter un commentaire');
+  await expect(page0.getByTestId('rules-dialog')).toContainText('Une règle d’échéance agit, elle, quand vous ouvrez l’application.');
+  await page0.keyboard.press('Escape');
+  await expect(page0.getByTestId('kanban-board-menu')).toBeFocused();
+  // Pause (celle de T11) puis ouverture de l'application : phrase, rien d'écrit.
+  await api(page0, 'automation.setPaused', { projectId, paused: true });
+  let run = await reopen(s, 'Pause', first.app, 2);
+  await expect(run.page.getByText('Règles d’échéance non appliquées sur 1 carte : les automatisations sont en pause.')).toBeVisible({ timeout: 30_000 });
+  expect(await comments(run.page, c1.id)).toEqual([]);
+  expect((await api<{ fired: unknown[] }>(run.page, 'rule.listFired', { projectId })).fired).toEqual([]);
+  // Reprise puis ouverture de l'application : la règle agit.
+  await api(run.page, 'automation.setPaused', { projectId, paused: false });
+  run = await reopen(s, 'Pause', run.app, 2);
+  await expect.poll(() => comments(run.page, c1.id), { timeout: 30_000 }).toEqual(['Relance']);
+  await run.app.close();
+});
