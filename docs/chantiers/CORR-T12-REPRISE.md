@@ -45,9 +45,23 @@
 
 2026-11-03 — **Accord d'ORCH avant lancement** (D-132 (3) et (5), D-135) : annonce P-6 écrite au journal de S (guide 04) ; T11 et T12 clos : cette entrée tient lieu d'annonce pour leurs fichiers. Aucun autre chantier ne touche ces fichiers en ce moment (CAL-JOURS-DE-TRAVAIL, qui changera plus tard le compte des jours de `automation-rules.ts`, attend cette correction). Enchaîne SANS demander de validation ; arrête-toi à la fin prouvée et poussée, ou si une décision manque réellement. Leçons : e2e COMPLET avant de livrer ; droit lu puis appel : `decisionFor`/`callFor` (D-121) ; aucune lecture ajoutée au tableau de bord ; jour injecté dans les essais, jamais d'essai dépendant du jour ; jamais d'essai qui fige des totaux de tout le produit ; pousse souvent, la machine peut redémarrer.
 
+2026-11-03 — **Étape 0** : départ `eecede932903b2d17b8ed904b48db49c10baa817` (tête de `claude/scr-integration`). Constats 1 à 4 rouverts et confirmés dans le code. Forme retenue : `createDueTourGate` gagne `release` (rend le jour) et `saidOnce` (phrase de blocage une fois par jour) ; `runDueTour` appelle un rappel facultatif `onBlocked` (son résultat ne change pas) ; registre de réveil (`onDueWake`, `wakeAfterPause`) placé dans `rules-due.ts` plutôt que dans `use-due-rules.ts` pour éviter un import circulaire avec `use-automations.ts` ; `use-due-rules.ts` le ré-exporte. Le pilote est sorti de React (`startDueRules`) pour être essayé sans `.tsx`.
+2026-11-03 — **Étape 1** : `tests/unit-web/corr-t12-reprise.test.ts` (7 cas) : rouges constatés sur (a), (b), (g) (commit `2ccfa2d`, coquille sans comportement) ; (c) à (f) verts d'emblée (comportement conservé). `tests/e2e/corr-t12-reprise.spec.ts` : rouge constaté sur le code d'avant (build à `2ccfa2d`) : le commentaire n'apparaît pas après la levée de la pause.
+2026-11-03 — **Étape 2** : correction dans `rules-due.ts`, `use-due-rules.ts`, `use-rules-state.ts`, `use-automations.ts` ; essais verts. Un premier essai de forme (champ `blocked` dans le résultat) cassait 2 essais de `t12-echeances-api` : remplacé par le rappel `onBlocked`.
+2026-11-03 — **Étape 3** : preuve (voir Limites) ; guide `04-projets-vues.md` : la phrase de reprise et la phrase neuve, rien d'autre.
+
 ## Demandes au coordinateur
 
 ## Limites
+
+**Commandes et résultats exacts** (conteneur Linux, Electron installé au 2e essai de `ensure-electron.mjs`) :
+- `npm run typecheck` : sans erreur ; `npm run lint:boundaries` : « conformes » ; `npm run lint:overlaps` : « aucun chevauchement trouvé ».
+- `npx vitest run tests/unit-web/corr-t12-reprise.test.ts tests/integration/t12-echeances-api.test.ts tests/unit-web/t12-echeances-ecrans.test.ts` : 43 passés ; `t12-*` et `t11-*` d'écran : 82 passés (avant l'ajustement `onBlocked`, non rejoués en bloc ensuite, mais les trois fichiers ci-dessus l'ont été).
+- `npx vitest run` (complet, code final hors guide) : seuls échecs = lecteur OneNote facultatif absent : `documents-one`, `formats-pieces` (×2), `formats-matrix`, `one-wasm-component`. Aucun autre.
+- `node scripts/run-e2e.mjs tests/e2e/corr-t12-reprise.spec.ts tests/e2e/t12-*.spec.ts tests/e2e/t11-*.spec.ts tests/e2e/tl2-*.spec.ts` : 29 tests, 28 passés au premier passage ; l'échec était mon essai neuf (hauteur de colonne comparée alors qu'un commentaire s'ajoute : comparaison limitée à la largeur), puis 1 passé.
+- `node scripts/run-e2e.mjs` (COMPLET, après tous les changements de code) : **454 passés, 7 ignorés, 1 échec : `documents-one.spec.ts` (lecteur OneNote facultatif absent, connu, non corrigé)**.
+
+**Limites.** (1) Rien vu par une personne, rien sous Windows. (2) Le plafond de 100 actions/heure est inchangé : un tour coupé par le plafond reste compté pour le jour. (3) Le réveil est un signal d'écran en mémoire : il n'agit que si le Kanban du projet est monté sur ce poste ; une pause levée depuis un autre poste ne réveille rien ici (la règle agit à la prochaine ouverture). (4) Un réveil reçu pendant qu'un tour du même projet est en cours est ignoré (garde `enter`). (5) Retour d'un projet prêté : aucun câblage dans les écrans du partage ; la règle agit à la prochaine ouverture du Kanban, comme la fiche le prévoit (non essayé en e2e : l'essai (b) le prouve au niveau du pilote avec un relais simulé). (6) L'essai e2e ne compare que la largeur de colonne (la hauteur suit le contenu des cartes). (7) La fenêtre « Automatisations… » (pause du projet, `use-automations.ts`) est câblée mais prouvée seulement par le chemin de « Règles automatiques… » en e2e ; le signal est le même fonction.
 
 ## Règles de travail
 
