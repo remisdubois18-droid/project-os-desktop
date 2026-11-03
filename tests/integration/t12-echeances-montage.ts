@@ -3,6 +3,7 @@
  * tour que fait l'écran (`runDueTour`). Le jour passé au tour est **toujours explicite** (jamais « aujourd'hui », jamais le jour de la semaine).
  */
 import type { BackendApp } from '../../src/backend/app/backend-app';
+import type { MethodDefinition } from '../../src/core/contracts/method';
 import type { RuleSpec } from '../../src/core/domain/automation-rules';
 import { runDueTour, type DueTourResult } from '../../src/renderer/features/projects/views/rules-due';
 import type { RunCall } from '../../src/renderer/features/projects/views/rules-run';
@@ -27,7 +28,7 @@ export const dueRule = (when: RuleSpec['when'], then: RuleSpec['then'], only: Ru
 
 export async function tour(
   w: { app: BackendApp; projectId: string },
-  o: { today?: string; call?: RunCall; ok?: (m: string) => boolean; writable?: boolean; lent?: boolean; solo?: boolean } = {},
+  o: { today?: string; def?: MethodDefinition; call?: RunCall; ok?: (m: string) => boolean; writable?: boolean; lent?: boolean; solo?: boolean } = {},
 ): Promise<DueTourResult> {
   const call = o.call ?? callOf(w.app);
   return runDueTour({
@@ -37,7 +38,7 @@ export async function tour(
     isLent: async () => o.lent ?? false,
     projectId: w.projectId,
     viewKey: VIEW,
-    def: await defOf(w.app, w.projectId),
+    def: o.def ?? (await defOf(w.app, w.projectId)),
     writable: o.writable ?? true,
     today: o.today ?? TODAY,
     station: 'poste-essai',
