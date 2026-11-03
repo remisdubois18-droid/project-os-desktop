@@ -9,7 +9,7 @@ import { PROJECT_FILE_PHRASES, type ProjectFileHeader } from '../../../core/cont
 import type { RelayClosedReason, RelayKind, RelayRole, RelayState } from '../../../core/contracts/project-relay';
 import { newId } from '../../../core/domain/ids';
 import { displayText } from '../../../core/domain/project-file';
-import { canExtend, canGive, canHandBack, canReclaim, isAddressedTo, judgeMotive, judgeRecipient, judgeUntil, motiveRequired, parseRelayOffer, relayDue } from '../../../core/domain/project-relay';
+import { canExtend, canGive, canHandBack, canRedoReturn, canReclaim, isAddressedTo, judgeMotive, judgeRecipient, judgeUntil, motiveRequired, parseRelayOffer, relayDue } from '../../../core/domain/project-relay';
 import type { RelayOffer } from '../../../core/contracts/project-relay';
 import { dueText } from '../../../core/domain/relay-text';
 import { documentsFolderOf } from '../../workspace/integrity';
@@ -115,6 +115,8 @@ function checkGiftable(session: WorkspaceSession, projectId: string): { open: Re
   // La phrase de l'écran est celle de la table, jamais celle de la fabrication.
   if (project.deleted_at) throw refusal('VALIDATION', 'in_trash', PROJECT_FILE_PHRASES.in_trash);
   const open = openRelayOf(session, projectId);
+  // F3D (C8) : une copie rendue ne se donne pas depuis ce poste (Marie redeviendrait « celle qui a donné » et pourrait modifier).
+  if (open === null && session.handedBack(projectId)) throw refusal('VALIDATION', 'handed_back_give', PROJECT_FILE_PHRASES.handed_back_give);
   const verdict = canGive(open === null ? null : { role: open.role, kind: open.kind, state: open.state });
   if (!verdict.ok) throw refusal('VALIDATION', verdict.reason, PROJECT_FILE_PHRASES[verdict.reason]);
   return { open, closesHolding: verdict.closesHolding };
@@ -293,7 +295,8 @@ export interface HandBackInput {
 /**
  * Rend un projet prêté : écrit un fichier `return` (à l'offre vérifiée : `to` = la personne qui a prêté, `inReplyTo` = l'offre
  * du prêt), ferme la ligne `handed_back` et y met l'état commun, qui permettra de recevoir plus tard une mise à jour de l'autre.
- * Même ordre que le don : ligne, fichier, trace. Un projet déjà rendu tel quel n'écrit rien (« déjà rendu »).
+ * Même ordre que le don : ligne, fichier, trace. Un projet déjà rendu (fichier écrit) donne `not_lent` et n'écrit rien. F3D (C7) : une
+ * ligne rendue dont le fichier n'a pas été écrit peut être refaite : même état (la copie ne peut pas avoir changé), nouveau fichier de retour.
  */
 export async function handBackProject(input: HandBackInput, internals: DepositInternals = {}): Promise<ProjectFileHandedBack> {
   const { session } = input;
@@ -302,8 +305,17 @@ export async function handBackProject(input: HandBackInput, internals: DepositIn
   const project = session.db.get<{ deleted_at: string | null }>('SELECT deleted_at FROM projects WHERE id = ?', input.projectId);
   if (!project) throw refusal('NOT_FOUND', null, 'Ce projet n’existe pas dans cet espace.');
   if (project.deleted_at) throw refusal('VALIDATION', 'in_trash', PROJECT_FILE_PHRASES.in_trash);
-  const open = openRelayOf(session, input.projectId);
-  const verdict = canHandBack(open === null ? null : { role: open.role, kind: open.kind, state: open.state });
+  let open = openRelayOf(session, input.projectId);
+  // C7 : sans ligne ouverte, la ligne la plus récente rendue sans fichier peut être refaite.
+  let redo = false;
+  if (open === null) {
+    const latest = session.db.get<RelayRow>(`SELECT * FROM ${RELAY_TABLE} WHERE project_id = ? ORDER BY (state = 'open') DESC, opened_at DESC, rowid DESC LIMIT 1`, input.projectId) ?? null;
+    if (latest && canRedoReturn({ role: latest.role, kind: latest.kind, state: latest.state, closedReason: latest.closed_reason, fileWritten: latest.file_name !== null })) {
+      open = latest;
+      redo = true;
+    }
+  }
+  const verdict = redo ? { ok: true as const } : canHandBack(open === null ? null : { role: open.role, kind: open.kind, state: open.state });
   if (!verdict.ok || open === null) throw refusal('VALIDATION', 'not_lent', PROJECT_FILE_PHRASES.not_lent);
   const db = session.db;
   const relayId = newId();
@@ -322,6 +334,13 @@ export async function handBackProject(input: HandBackInput, internals: DepositIn
       takeover: false,
     },
     open: (f) => {
+      if (redo) {
+        // L'état gardé par la ligne est celui du rendu : si l'état fabriqué est autre, rien n'est écrit.
+        if (f.common!.headEventId !== open.state_head_event_id || f.common!.events !== open.state_events || f.common!.rowsSha256 !== open.state_rows_sha256) {
+          throw refusal('VALIDATION', 'handed_back_redo', PROJECT_FILE_PHRASES.handed_back_redo);
+        }
+        return;
+      }
       session.tx(() =>
         db.run(
           `UPDATE ${RELAY_TABLE} SET state = 'closed', closed_reason = 'handed_back', closed_at = ?, state_head_event_id = ?, state_events = ?, state_rows_sha256 = ? WHERE id = ? AND state = 'open'`,
@@ -334,6 +353,7 @@ export async function handBackProject(input: HandBackInput, internals: DepositIn
       );
     },
     abort: () => {
+      if (redo) return; // la ligne n'a pas été touchée par `open`
       try {
         session.tx(() =>
           db.run(`UPDATE ${RELAY_TABLE} SET state = 'open', closed_reason = NULL, closed_at = NULL, state_head_event_id = ?, state_events = ?, state_rows_sha256 = ? WHERE id = ?`, open.state_head_event_id, open.state_events, open.state_rows_sha256, open.id),
