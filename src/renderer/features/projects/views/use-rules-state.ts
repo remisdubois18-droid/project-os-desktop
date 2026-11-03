@@ -12,6 +12,7 @@ import type { NameLookup } from '../../../../core/domain/automation-rule-text';
 import { callFor, toApiError } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { readProjectRights } from '../../../components/permissions';
+import { wakeAfterPause } from './rules-due';
 
 const METHODS = ['rule.list', 'rule.create', 'rule.setCap', 'automation.setPaused', 'board.get', 'board.getArchive', 'label.get'] as const;
 
@@ -85,6 +86,7 @@ export function useRulesState(a: { projectId: string; viewKey: string; skip: boo
       try {
         await (callFor as (acc: unknown, m: string, p: unknown) => Promise<unknown>)(data.account, method, params);
         q.reload();
+        if (method === 'automation.setPaused') wakeAfterPause({ projectId, paused: (params as { paused: boolean }).paused });
         return null;
       } catch (e) {
         return toApiError(e).message;
@@ -92,7 +94,7 @@ export function useRulesState(a: { projectId: string; viewKey: string; skip: boo
         setBusy(false);
       }
     },
-    [data.account, q.reload],
+    [data.account, q.reload, projectId],
   );
   return {
     ready: skip || q.data !== undefined || q.error !== null,
