@@ -20,6 +20,7 @@ import { KanbanPasteDialog } from './KanbanPasteDialog';
 import { addedGone, addedNotOnTop } from './kanban-menu-messages';
 import { PASTE_TOP_FORM, pasteLimit, pasteNeedsSheet, pasteRefusal } from './kanban-paste-messages';
 import { usePasteCards, type PasteCall } from './use-paste-cards';
+import { publishCardCreated } from './rules-events';
 import { needsFullSheet, QUICK_ADD_CANCEL, QUICK_ADD_FIELD, QUICK_ADD_FULL, QUICK_ADD_OPEN, QUICK_ADD_SUBMIT, QUICK_ADD_TYPE, titleTooLong } from './kanban-messages';
 
 /** Même borne que `items.create` (contrat). */
@@ -178,6 +179,7 @@ export function KanbanQuickAdd({ ctx, view, state, stateLabel, place, readOnly, 
           toast.error(addedNotPlaced(created.ref, stateLabel), err.reasons ?? [err.message]);
         }
       }
+      publishCardCreated(ctx.project.id, created.id); // T12a : la carte est créée et rangée — les règles de la personne se réveillent
       onCreated?.(created, placed);
       titleNow.current = '';
       setTitle('');
