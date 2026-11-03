@@ -4,13 +4,12 @@
  * statique prouve que le panneau n'appelle `projectfile.build` qu'après le choix de l'emplacement, avec `plain: true`, et qu'il n'ouvre aucun programme.
  * Le droit (`projectfile.build`) et le prêt sont lus sans trace : essayés sur l'API (`t9-export-api`) et dans l'e2e.
  */
-import { readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { ExportProjectSection } from '../../src/renderer/components/ExportProjectPanel';
 
-const PANEL = readFileSync('src/renderer/components/ExportProjectPanel.tsx', 'utf8');
+const PANEL = Object.values(import.meta.glob('../../src/renderer/components/ExportProjectPanel.tsx', { query: '?raw', import: 'default', eager: true }) as Record<string, string>)[0]!;
 
 describe('la section « Exporter un projet dans un fichier »', () => {
   it('espace d’équipe : une phrase, jamais le bouton', () => {
