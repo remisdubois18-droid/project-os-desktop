@@ -4,7 +4,7 @@
  */
 export const DUE_PAUSED = 'les automatisations sont en pause';
 export const DUE_READ_ONLY = 'ce projet ne se modifie pas (clos, archivé ou reçu en lecture seule)';
-export const DUE_LENT = 'le projet est prêté : confirmez d’abord un geste, puis rouvrez le projet demain ou après un redémarrage';
+export const DUE_LENT = 'le projet est prêté depuis ce poste, les règles d’échéance reprendront quand il sera rendu';
 export const DUE_RIGHTS = 'vos droits ne le permettent pas';
 
 const cards = (n: number): string => (n === 1 ? '1 carte' : `${n} cartes`);
@@ -15,4 +15,4 @@ export const dueActed = (n: number): string => (n === 1 ? 'Une règle d’éché
 export const duePartial = (n: number): string => (n === 1 ? '1 règle d’échéance n’a agi qu’en partie.' : `${n} règles d’échéance n’ont agi qu’en partie.`);
 export const DUE_CAP = 'Plafond de règles atteint : les cartes restantes seront traitées demain, à l’ouverture.';
 export const dueDenied = (n: number): string => `Règles d’échéance sans effet sur ${cards(n)} : ${DUE_RIGHTS}.`;
-export const DUE_STOPPED = 'Les règles d’échéance se sont arrêtées : le projet est prêté, confirmez d’abord.';
+export const DUE_STOPPED = 'Les règles d’échéance se sont arrêtées : le projet est prêté depuis ce poste.';
