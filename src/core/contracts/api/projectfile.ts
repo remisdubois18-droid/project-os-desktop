@@ -273,7 +273,7 @@ export interface ProjectFileTaken extends ProjectFileApplied {
   update: { counts: Record<string, { inserted: number; modified: number; retired: number }>; absence: ProjectFileAbsence } | null;
 }
 
-/** Résultat d'un retour : le dépôt de F2 plus ce que le relais ajoute. `alreadyHandedBack` : le projet avait déjà été rendu tel quel, rien n'est écrit. */
+/** Résultat d'un retour : le dépôt de F2 plus ce que le relais ajoute. `alreadyHandedBack` vaut toujours `false` : un second « Rendre » d'un projet déjà rendu (fichier écrit) est refusé `not_lent` ; seul un retour dont le fichier n'a pas été écrit se refait (F3D, C7). */
 export interface ProjectFileHandedBack extends ProjectFileDeposited {
   relayId: string;
   returnedTo: string | null;

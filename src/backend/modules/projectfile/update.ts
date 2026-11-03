@@ -65,7 +65,7 @@ export interface PlanInput {
 
 const hostile = (): PosError => fileError('hostile');
 const keyText = (values: readonly Value[]): string => JSON.stringify(values);
-const blocker = (reason: 'update_unknown' | 'changed_here' | 'already_current' | 'history_older' | 'history_diverged' | 'in_trash'): Planned => ({ blockers: [{ reason, message: PROJECT_FILE_PHRASES[reason] }], plan: null });
+const blocker = (reason: 'handed_back_update' | 'update_unknown' | 'changed_here' | 'already_current' | 'history_older' | 'history_diverged' | 'in_trash'): Planned => ({ blockers: [{ reason, message: PROJECT_FILE_PHRASES[reason] }], plan: null });
 
 /** Colonnes propres au poste d'une table : jamais comparées ni écrites sur une ligne existante. */
 function ignoredColumns(modules: readonly BackendModule[], table: string): Set<string> {
@@ -106,8 +106,11 @@ export function planUpdate(input: PlanInput): Planned {
   if (!present) throw new PosError('INTERNAL', 'Le projet à mettre à jour est absent.');
   if (present.deleted_at) return blocker('in_trash');
 
-  // U3 : la ligne qui porte l'état commun (celle à laquelle le fichier répond si ce relais est de ce poste, sinon la plus récente).
+  // F3D (Q2) : sur une copie rendue depuis ce poste, seul un nouveau prêt ou don se reprend ; tout autre fichier est refusé dès l'aperçu.
   const offer = offerOf(header);
+  if (offer?.kind !== 'give' && session.handedBack(P)) return blocker('handed_back_update');
+
+  // U3 : la ligne qui porte l'état commun (celle à laquelle le fichier répond si ce relais est de ce poste, sinon la plus récente).
   const replies = offer?.kind === 'return' && offer.inReplyTo !== null && ownOfferIds(session).has(offer.inReplyTo) ? offer.inReplyTo : null;
   const line = commonStateRelay(session, P, replies);
   if (!line || line.state_rows_sha256 === null) return blocker('update_unknown');

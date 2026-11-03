@@ -20,7 +20,7 @@ import { takeProject } from './take';
 import { resolve } from 'node:path';
 import { PROJECT_FILE_PHRASES } from '../../../core/contracts/project-file';
 import { displayText } from '../../../core/domain/project-file';
-import { confirmLentWrite, lentWriteGate } from './lent-guard';
+import { confirmLentWrite, handedBackOf, lentWriteGate } from './lent-guard';
 import { dismissEndNotice, endNotices } from './end-notices';
 import { createSelf, listForApi, readSelf, recognizeFromFile, retireForApi } from './signers';
 
@@ -30,6 +30,7 @@ export const projectfileModule: BackendModule = {
   // `project_file_out` : trace du dépôt, propre au poste (F2) ; ni le fichier du projet, ni la tête d'historique, ni la relation ne la portent.
   replication: { uncapturedMethods: ['projectfile.*'], stationTables: ['project_relays', 'project_signers'], stationEventKinds: ['project_file_out', 'project_relay_out', 'project_signer_out'] },
   lentWriteGate,
+  handedBackOf,
   createHandlers: (ctx): Handlers<keyof ProjectFileApi & string> => ({
     'projectfile.build': (p) =>
       buildProjectFile({ session: ctx.requireSession(), modules: ctx.app.modules, profile: ctx.app.profile(), projectId: p.projectId, filePath: p.filePath, plain: p.plain, secrets: ctx.secrets }),
