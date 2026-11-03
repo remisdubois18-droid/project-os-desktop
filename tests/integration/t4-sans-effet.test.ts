@@ -158,6 +158,12 @@ const READERS = [
   'src/renderer/features/projects/views/use-due-repeat.ts',
   'src/renderer/features/projects/views/use-open-repeats.ts',
   'src/renderer/features/projects/views/use-automations.ts',
+  // T12a : une règle automatique range, coche « Terminé » ou archive la carte du geste (méthodes existantes, droits lus avant) ; jamais un calcul du projet.
+  'src/renderer/features/projects/views/rules-run.ts',
+  'src/renderer/features/projects/views/use-rules-engine.ts',
+  'src/renderer/features/projects/views/use-rules-state.ts',
+  // T12a : le service relit les colonnes archivées pour dire qu'une règle est « à corriger » (colonne disparue) ; aucune carte archivée n'est lue.
+  'src/backend/modules/rules/service.ts',
   // T10 (recherche globale, D-111) : lit l'archive pour marquer « Archivée » ; l'état n'est montré qu'à qui lit le tableau
   // (`board.get`) et seulement avec la case « les cartes archivées » (filtre de `access/service.ts`) ; déclaré à l'intégration par ORCH.
   'src/backend/modules/search/sources.ts',
