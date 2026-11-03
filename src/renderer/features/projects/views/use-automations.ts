@@ -16,6 +16,7 @@ import { readScreenScope } from './use-current-person';
 import { previewOf, readButtonContext, runButton, type ButtonContext, type ButtonRunResult, type RunCall, type RunRights } from './automation-run';
 import { undoRun, type UndoResult } from './automation-undo';
 import { undoDueRun } from './automation-due';
+import { wakeAfterPause } from './rules-due';
 
 /** Identifiant opaque de ce poste pour la durée de la session d'écran : sert à n'offrir « Reprendre » qu'à celui qui a démarré l'exécution. */
 export const STATION = newId();
@@ -211,6 +212,7 @@ export function useAutomations(a: { projectId: string; viewKey: string; def: Met
     async (buttonId: string | null, paused: boolean) => {
       await call('automation.setPaused', { projectId, ...(buttonId ? { buttonId } : {}), paused });
       q.reload();
+      wakeAfterPause({ projectId, buttonId, paused });
     },
     [projectId, q],
   );
