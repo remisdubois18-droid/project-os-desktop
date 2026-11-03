@@ -28,7 +28,7 @@ const METHODS = Object.keys(API_MODULE_PARAMS.rule!).sort();
 
 describe('T12 : aucune méthode cachée', () => {
   it('le module expose exactement ses méthodes, chacune avec une règle de droit au catalogue', () => {
-    expect(METHODS).toEqual(['rule.archive', 'rule.begin', 'rule.create', 'rule.finish', 'rule.list', 'rule.restore', 'rule.skip', 'rule.update']);
+    expect(METHODS).toEqual(['rule.archive', 'rule.begin', 'rule.create', 'rule.finish', 'rule.list', 'rule.restore', 'rule.setCap', 'rule.skip', 'rule.update']);
     const rules = buildRules(API_MODULE_PARAMS);
     for (const m of METHODS) expect(rules.get(m)?.status, m).toBe('precise');
   });

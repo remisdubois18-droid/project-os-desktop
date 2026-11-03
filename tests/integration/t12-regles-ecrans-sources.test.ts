@@ -43,3 +43,19 @@ describe('T12a : écran « Règles automatiques » (sources)', () => {
     expect(src('use-rules-state.ts')).toContain("if (!ok('rule.list') || !ok('board.get')) return EMPTY");
   });
 });
+
+describe('T12b : plafond (sources de l’écran)', () => {
+  const dialog = src('KanbanRulesDialog.tsx');
+  it('le champ du plafond a ses bornes, son aide et son erreur reliées (aria-describedby), et sa valeur est relue à chaque changement du plafond', () => {
+    expect(dialog).toContain('min={10} max={500}');
+    expect(dialog).toContain('aria-describedby={`${id}-h ${id}-e`}');
+    expect(dialog).toContain('<CapBlock key={state.capPerHour}');
+  });
+  it('le champ n’est offert qu’à qui peut régler (aucun bouton qui échoue) ; les nombres de l’heure sont un texte d’information', () => {
+    expect(dialog).toContain('{ui.canSetCap && (');
+    expect(dialog).toContain('data-testid="rules-used"');
+  });
+  it('les règles sautées sont listées avec leur raison de la liste fermée, jamais de titre', () => {
+    expect(dialog).toContain("state.runs.filter((r) => r.status === 'skipped')");
+  });
+});
