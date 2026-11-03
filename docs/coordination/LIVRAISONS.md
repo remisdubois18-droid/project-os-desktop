@@ -2181,3 +2181,5 @@ contrôles ciblés STU, SAV, PIL, SEC sans bloquant (vérification incomplète :
 2026-11-02 — **Annonce d'ORCH (P-6) à COORD : passage accordé à CORR-COURSE-COMPTE** (D-116) pour `src/renderer/api/client.ts` (appel avec compte épinglé), uniquement ce que la fiche écrit.
 
 2026-11-02 — **Annonce d'ORCH (P-6) à COORD : passages accordés à T11-AUTOMATISATION-1, lot T11a** (D-119) pour `src/backend/modules/registry.ts`, `src/core/contracts/api/index.ts`, `docs/CONTRACTS.md` (module neuf, un seul responsable de contrat à la fois), `tests/integration/f3b-garde-inventaire.test.ts` et le module du fichier du projet que la fiche liste ; **T10c** n'ajoute aucune méthode. Uniquement ce que les fiches écrivent.
+
+2026-11-03 — **Annonce d'ORCH (P-6) à COORD : passages accordés à T11 (lots T11b, T11c) et à T9 (lot T9b)** (D-123) pour `src/backend/modules/registry.ts`, `src/core/contracts/api/index.ts`, `docs/CONTRACTS.md` (module neuf des modèles de tableau pour T9b ; un seul responsable de contrat à la fois par fichier de contrat), `tests/integration/f3b-garde-inventaire.test.ts`, uniquement ce que les fiches écrivent.
