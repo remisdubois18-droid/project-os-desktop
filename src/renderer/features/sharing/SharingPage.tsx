@@ -21,6 +21,7 @@ import { callIfAllowed } from '../../components/permissions';
 import { FOCUS_IDS, SHARING_TITLE, TEAM_GESTURES, refusalMessage } from './sharing-messages';
 import { useRelays } from './use-relays';
 import { useSharing } from './use-sharing';
+import { ExportProjectSection } from '../../components/ExportProjectPanel';
 
 export function SharingPage() {
   const data = useSharing();
@@ -147,6 +148,7 @@ export function SharingPage() {
           {showSigners(people.signers.data, data.list.data?.entries, people.self.data) && <SignersPanel signers={people.signers.data} self={people.self.data} reload={people.reload} />}
         </>
       )}
+      <ExportProjectSection projects={data.projects.data} team={team} />
       <NameBlock status={name} team={team} onChange={openChange} />
       {dialog && <NameDialog mode={dialog} busy={dialogBusy} error={dialogError} onCancel={() => close(false)} onConfirm={(n) => void onDialogConfirm(n)} />}
     </div>

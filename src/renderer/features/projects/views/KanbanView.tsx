@@ -89,6 +89,10 @@ import { planRestore, planSort, type SortKind } from '../../../../core/domain/bo
 import { findType, roleDate } from '../../../../core/domain/method-model';
 import { ALL_FOLDED, ALL_UNFOLDED, FOLD_HELP, FOLD_SKIPPED, columnFolded, columnUnfolded } from './kanban-fold-messages';
 import { HEADER_HINT, NO_EDGE_LEFT, NO_EDGE_RIGHT, arrangeFailed, arrangeFailedAfterIntake, arrangeFailedIntakeMoved, columnInserted, insertedAtEnd, columnPlace, headerName, keptAsIntake } from './kanban-arrange-messages';
+import { KanbanPrintDialog } from './KanbanPrintDialog';
+import { Button, Modal } from '../../../components/ui';
+import { ExportProjectPanel, useExportOffer } from '../../../components/ExportProjectPanel';
+import { EXPORT_CLOSE, EXPORT_TITLE } from '../../../components/export-project-messages';
 
 /** Pistes de la grille posées en ligne seulement quand une colonne est repliée : la règle de `styles.css` pour les autres, une bande étroite pour les repliées. */
 const OPEN_TRACK = 'minmax(min(200px, 100%), 1fr)';
@@ -134,12 +138,14 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const [tplOpen, setTplOpen] = useState<TemplateLayerOpen>(null);
   const [automationsOpen, setAutomationsOpen] = useState(false);
   // T9b : fenêtre « Copier le tableau » ou « Garder comme modèle de tableau » ; remise à zéro quand le projet, le tableau ou le droit change (leçon 6).
-  const [boardDialog, setBoardDialog] = useState<'copy' | 'model' | null>(null);
+  const [boardDialog, setBoardDialog] = useState<'copy' | 'model' | 'print' | 'export' | null>(null);
   const { navigate } = useNavigation();
   // L6 : la vue est réutilisée d'un projet à l'autre ; la fenêtre ne reste pas ouverte sur le projet suivant.
   useEffect(() => setAutomationsOpen(false), [ctx.project.id]);
   const templates = useTemplatesState(ctx.project.id, copy);
   const boardCopyRights = useBoardCopyRights(copy);
+  // T9c : « Exporter le projet… » : droit d'administration de sauvegarde lu sans trace, jamais en équipe, ni prêté ou donné (aucun refus au Journal).
+  const exportOffer = useExportOffer(ctx.project.id, copy);
   const [archiveBusy, setArchiveBusy] = useState<string | null>(null);
   // Carte dont la case a le focus : si la carte disparaît du tableau (retirée par un autre poste), le focus va au bouton « Filtrer ».
   const doneFocus = useRef<{ id: string; ref: string } | null>(null);
@@ -317,12 +323,13 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const readsAll = !copy && !board.fallback && !labels.limited && !archive.limited && templates.rights.read && templates.templates !== null;
   const canCopyBoard = freeBoard && readsAll && boardCopyRights.create;
   const canSaveModel = freeBoard && readsAll && boardCopyRights.model;
+  const canExportProject = !copy && exportOffer.allowed && !exportOffer.lent;
   useEffect(() => {
     setBoardDialog(null);
   }, [ctx.project.id, view.key]);
   useEffect(() => {
-    if ((boardDialog === 'copy' && !canCopyBoard) || (boardDialog === 'model' && !canSaveModel)) setBoardDialog(null);
-  }, [boardDialog, canCopyBoard, canSaveModel]);
+    if ((boardDialog === 'copy' && !canCopyBoard) || (boardDialog === 'model' && !canSaveModel) || (boardDialog === 'export' && !canExportProject)) setBoardDialog(null);
+  }, [boardDialog, canCopyBoard, canSaveModel, canExportProject]);
   // Un changement de compte ferme la fenêtre : le nom saisi et la copie en cours n'appartiennent pas au nouveau compte (leçon 6).
   const dialogAccount = useRef(boardCopyRights.account);
   useEffect(() => {
@@ -569,6 +576,8 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     canAutomations: !copy && automations.ready && !automations.hidden,
     canCopyBoard: canCopyBoard,
     canSaveModel: canSaveModel,
+    canPrint: !copy && !board.fallback && shownColumns.some((c) => !c.provisional),
+    canExportProject,
     canClose: pilot?.('projects.close') === true,
     canReopen: pilot?.('projects.reopen') === true,
   });
@@ -618,6 +627,8 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     else if (key === 'automations') setAutomationsOpen(true);
     else if (key === 'copyBoard') setBoardDialog('copy');
     else if (key === 'saveModel') setBoardDialog('model');
+    else if (key === 'print') setBoardDialog('print');
+    else if (key === 'exportProject') setBoardDialog('export');
     else if (key === 'history') ctx.showTab('history');
     else closure.start(key);
   };
@@ -1340,10 +1351,21 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
           />
         )}
         <ClosureEntryDialogs ctx={ctx} entry={closure} />
-        {boardDialog !== null && (
-          boardDialog === 'copy'
-            ? <KanbanCopyBoardDialog project={ctx.project} view={view} types={def.objectTypes} cardCount={columns.reduce((n, c) => n + c.cards.length, 0)} onClose={() => { setBoardDialog(null); focusUi('[data-testid="kanban-board-menu"]'); }} onOpen={(id) => navigate({ kind: 'project', projectId: id, tab: 'view:kanban' })} />
-            : <KanbanModelDialog project={ctx.project} view={view} types={def.objectTypes} cardCount={columns.reduce((n, c) => n + c.cards.length, 0)} onClose={() => { setBoardDialog(null); focusUi('[data-testid="kanban-board-menu"]'); }} />
+        {boardDialog === 'copy' && <KanbanCopyBoardDialog project={ctx.project} view={view} types={def.objectTypes} cardCount={columns.reduce((n, c) => n + c.cards.length, 0)} onClose={() => { setBoardDialog(null); focusUi('[data-testid="kanban-board-menu"]'); }} onOpen={(id) => navigate({ kind: 'project', projectId: id, tab: 'view:kanban' })} />}
+        {boardDialog === 'model' && <KanbanModelDialog project={ctx.project} view={view} types={def.objectTypes} cardCount={columns.reduce((n, c) => n + c.cards.length, 0)} onClose={() => { setBoardDialog(null); focusUi('[data-testid="kanban-board-menu"]'); }} />}
+        {boardDialog === 'print' && (
+          <KanbanPrintDialog
+            project={ctx.project}
+            view={view}
+            columns={shownColumns.filter((c) => !c.provisional).map((c) => ({ label: c.label, ids: c.shown.map((i) => i.id) }))}
+            hiddenCount={hiddenCards}
+            onClose={() => { setBoardDialog(null); focusUi('[data-testid="kanban-board-menu"]'); }}
+          />
+        )}
+        {boardDialog === 'export' && (
+          <Modal title={EXPORT_TITLE} onClose={() => { setBoardDialog(null); focusUi('[data-testid="kanban-board-menu"]'); }} footer={<Button onClick={() => { setBoardDialog(null); focusUi('[data-testid="kanban-board-menu"]'); }}>{EXPORT_CLOSE}</Button>}>
+            <ExportProjectPanel projectId={ctx.project.id} projectName={ctx.project.name} />
+          </Modal>
         )}
         {automationsOpen && <AutomationsDialog ui={automations} onClose={() => setAutomationsOpen(false)} editorBoard={automations.board} />}
         <KanbanTemplateLayer

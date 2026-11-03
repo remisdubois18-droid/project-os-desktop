@@ -15,6 +15,8 @@ import { FROM_TEMPLATE_ENTRY, TEMPLATES_ENTRY } from './kanban-template-messages
 import { AUTOMATIONS_ENTRY } from './automation-messages';
 import { BOARD_COPY_ENTRY } from './kanban-board-copy-messages';
 import { MODEL_ENTRY } from './board-models-messages';
+import { PRINT_ENTRY } from './kanban-print-messages';
+import { EXPORT_ENTRY } from '../../../components/export-project-messages';
 import type { BoardMenuKey, ColumnMenuKey } from '../../../../core/domain/board-menu';
 
 // ---- Menu du tableau
@@ -32,6 +34,8 @@ export const BOARD_ENTRY: Record<BoardMenuKey, string> = {
   archive: ARCHIVE_ENTRY,
   copyBoard: BOARD_COPY_ENTRY,
   saveModel: MODEL_ENTRY,
+  print: PRINT_ENTRY,
+  exportProject: EXPORT_ENTRY,
   history: 'Historique du projet',
   close: 'Clôturer le projet…',
   reopen: 'Rouvrir le projet…',
