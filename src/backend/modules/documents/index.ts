@@ -26,6 +26,7 @@ import { join } from 'node:path';
 import type { FileRef } from '../../../core/contracts/capture';
 import { viewVersion } from './view';
 import { isProgramFile, PROGRAM_IMPORT_REFUSAL } from '../../../core/documents/program-files';
+import { exportBoard } from './export-board';
 
 // Un refus peut contenir des pertes dérivées de la source : le contrôle s'applique aussi avant cette restitution.
 const readOneOutcome = (source: OneSourceSnapshot) => readOne(source).then(
@@ -166,6 +167,7 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
     'documents.copyTemplate': (p) => d().copyTemplate(p),
     'documents.exportTemplateFile': (p) => d().exportTemplateFile(p),
     'documents.exportView': (p) => exportView(ctx, p),
+    'documents.exportBoardPdf': (p) => exportBoard(ctx, p),
     'documents.converterStatus': (p) => converterStatus(p?.refresh ?? false),
     'documents.oneStatus': (p) => oneStatus(p?.refresh ?? false),
     'documents.exportOfficeFile': (p) => exportOfficeFile(ctx, d(), p),
@@ -393,6 +395,7 @@ export const documentsModule: BackendModule = {
       'documents.exportPdf',
       'documents.exportOfficeFile',
       'documents.exportView',
+      'documents.exportBoardPdf',
       'documents.exportProjectXml',
       'documents.exportPlanningPdf',
       'documents.exportTemplateFile',
