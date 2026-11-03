@@ -879,3 +879,5 @@
 2026-11-03 — **Annonce d'ORCH (P-6) : passages accordés à T12-AUTOMATISATION-2, lot T12c** (D-131 ; commandes sur échéance, migration `rules.0003_due_markers`) pour `src/core/access/catalog.ts`, `src/backend/modules/sync/recovery-fields.ts`, `tests/unit/access.test.ts`, `tests/unit/migrations-frozen.test.ts`, `src/core/journal/action-labels.ts` et `docs/guide/04-projets-vues.md` et les fichiers d'écran que la fiche liste pour ce lot, « uniquement » ce que `docs/chantiers/T12-AUTOMATISATION-2.md` écrit ; ajouts seulement. Aucune session ne tourne pour ce titulaire.
 
 2026-11-03 — **Annonce d'ORCH (P-6) : passage accordé à CORR-T12-REPRISE** (D-135) pour `docs/guide/04-projets-vues.md` (section « Règles automatiques » : la phrase « elle reprend quand le projet est rendu » et une phrase neuve sur la levée de la pause), « uniquement » ce que la fiche écrit.
+
+2026-11-03 — **Annonce d'ORCH (P-6) : passage accordé à F3D-RETOUR-LECTURE-SEULE** (D-137 ; copie rendue en lecture seule, D-132 (4), D-136) pour `docs/guide/16-partage-de-projet.md` (lignes citées à l'étape 3 de la fiche), « uniquement » ce que la fiche écrit.
