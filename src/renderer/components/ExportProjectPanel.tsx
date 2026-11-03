@@ -5,7 +5,7 @@
  * que `features/projects` n'importe pas `features/sharing` : le menu du tableau (fenêtre) et la page Partage (section) le montent tous deux.
  * L'export est réservé à qui a le droit `projectfile.build` (lu sans trace) et refusé pendant un prêt ou après un don : ni entrée, ni refus au Journal.
  */
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { ProjectSummary } from '../../core/contracts/entities';
 import { portableFileName } from '../../core/domain/archive-paths';
 import { call, callFor, toApiError } from '../api/client';
@@ -53,8 +53,14 @@ export function useExportOffer(projectId: string | null, skip = false): ExportOf
   return q.data ?? NONE;
 }
 
-export function ExportProjectPanel({ projectId, projectName, onExported }: { projectId: string; projectName: string; onExported?: () => void }) {
+export function ExportProjectPanel({ projectId, projectName, onExported, focusSubmit }: { projectId: string; projectName: string; onExported?: () => void; focusSubmit?: boolean }) {
   const offer = useExportOffer(projectId);
+  const submit = useRef<HTMLParagraphElement>(null);
+  // Dans une fenêtre, les droits se lisent après son ouverture : le bouton prend le focus dès qu'il existe (une fois).
+  const shown = offer.ready && offer.allowed && !offer.lent;
+  useEffect(() => {
+    if (focusSubmit && shown) submit.current?.querySelector('button')?.focus();
+  }, [focusSubmit, shown]);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<ExportedView | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -91,8 +97,8 @@ export function ExportProjectPanel({ projectId, projectName, onExported }: { pro
           {EXPORT_LENT}
         </p>
       ) : (
-        <p>
-          <Button variant="primary" onClick={() => void exportNow()} disabled={busy} aria-busy={busy} data-testid="export-project-submit" data-autofocus="">
+        <p ref={submit}>
+          <Button variant="primary" onClick={() => void exportNow()} disabled={busy} aria-busy={busy} data-testid="export-project-submit">
             {EXPORT_SUBMIT}
           </Button>
         </p>
