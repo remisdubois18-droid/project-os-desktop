@@ -5,6 +5,7 @@
  * ligne de l'espace). Rien ne ferme le prêt, rien ne change un nombre ni un rappel (D-66, D-69). Un dossier qui ne répond pas, un
  * espace d'équipe ou une personne sans prêt ouvert : aucun message, aucune lecture inutile, aucune erreur au lancement.
  */
+import { createHash } from 'node:crypto';
 import { PosError } from '../../../core/contracts/errors';
 import type { ProjectEndNotices } from '../../../core/contracts/api/projectfile';
 import type { Actor } from '../../../core/contracts/entities';
@@ -38,11 +39,15 @@ function openGaveRelays(session: WorkspaceSession): Array<RelayRow & { project_n
   }
 }
 
+/** Identifiant (opaque) du message neutre : forme fixe, dérivé à sens unique des signataires inconnus actuels, jamais montré. */
+const UNKNOWN_NOTICE_ID = /^unknown:[0-9a-f]{16}$/;
+const unknownNoticeId = (fingerprints: readonly string[]): string =>
+  `unknown:${createHash('sha256').update([...new Set(fingerprints)].sort().join('\n')).digest('hex').slice(0, 16)}`;
+
 export async function endNotices(input: Input, internals: ListInternals = {}): Promise<ProjectEndNotices> {
   const { session, settings, profile } = input;
   if (isTeamSpace(session)) throw refusal('UNSUPPORTED', 'team_space', PROJECT_FILE_PHRASES.team_space);
   const rows = openGaveRelays(session);
-  if (rows.length === 0) return { notices: [] }; // aucun prêt ouvert : le dossier n'est pas lu
   const relays: EndRelay[] = rows.map((r) => ({
     id: r.id,
     projectId: r.project_id,
@@ -52,11 +57,14 @@ export async function endNotices(input: Input, internals: ListInternals = {}): P
     stateEvents: r.state_events,
   }));
   let entries: EndEntry[];
+  let unknownIds: string[] = [];
   try {
     const list = await listProjectFiles(session, { ...internals, profile, ...(input.secrets ? { secrets: input.secrets } : {}) });
     if (list.folder.state !== 'ready') return { notices: [] };
     // F1B (D-88) : un message « rendu » ou « repris » ne s'appuie que sur un fichier signé par ce poste ou par une personne reconnue ;
     // un en-tête forgé, non signé ou signé par un inconnu ne fabrique jamais de message.
+    // F3C (D-129) : un fichier d'une personne non reconnue (état `unknown` seul, ni `invalid` ni `unsigned`) ne produit qu'un indicateur neutre.
+    unknownIds = list.entries.flatMap((e) => (e.signature?.state === 'unknown' ? [e.signature.fingerprint ?? e.fileName] : []));
     entries = list.entries.filter((e) => e.signature?.state === 'mine' || e.signature?.state === 'recognized');
   } catch {
     return { notices: [] }; // jamais une erreur au lancement
@@ -64,8 +72,10 @@ export async function endNotices(input: Input, internals: ListInternals = {}): P
   const data = settings.get();
   const names = [profile.name, ...data.nameHistory.map((h) => h.name)];
   const closed = new Set(data.endNoticesClosed[session.info.id] ?? []);
-  const notices = endNoticesOf(relays, entries, { id: profile.id, names }, closed);
-  return { notices: notices.map((n) => ({ id: n.id, kind: n.kind, projectId: n.projectId, projectName: n.projectName, fromName: n.fromName, text: n.text })) };
+  const notices = rows.length === 0 ? [] : endNoticesOf(relays, entries, { id: profile.id, names }, closed);
+  const unknownId = unknownIds.length > 0 ? unknownNoticeId(unknownIds) : null;
+  const unknownFile = unknownId !== null && !closed.has(unknownId) ? { unknownFile: { id: unknownId } } : {};
+  return { ...unknownFile, notices: notices.map((n) => ({ id: n.id, kind: n.kind, projectId: n.projectId, projectName: n.projectName, fromName: n.fromName, text: n.text })) };
 }
 
 /**
@@ -77,6 +87,7 @@ export function dismissEndNotice(input: Input & { id: string }): { id: string } 
   const { session, settings, id } = input;
   if (isTeamSpace(session)) throw refusal('UNSUPPORTED', 'team_space', PROJECT_FILE_PHRASES.team_space);
   const stale = new PosError('VALIDATION', 'Ce message n’existe pas ou n’est plus à fermer.');
+  if (UNKNOWN_NOTICE_ID.test(id)) return closeNotice(settings, session.info.id, id); // F3C : message neutre, aucun prêt à vérifier
   if (id.length > 120 || !END_NOTICE_ID.test(id)) throw stale;
   const relayId = id.slice(0, 36);
   if (!UUID_PATTERN.test(relayId)) throw stale;
@@ -87,7 +98,10 @@ export function dismissEndNotice(input: Input & { id: string }): { id: string } 
     known = false;
   }
   if (!known) throw stale;
-  const space = session.info.id;
+  return closeNotice(settings, session.info.id, id);
+}
+
+function closeNotice(settings: AppSettingsStore, space: string, id: string): { id: string } {
   settings.update((draft) => {
     const list = draft.endNoticesClosed[space] ?? [];
     if (!list.includes(id)) draft.endNoticesClosed[space] = [...list, id].slice(-END_NOTICES_CLOSED_MAX);
