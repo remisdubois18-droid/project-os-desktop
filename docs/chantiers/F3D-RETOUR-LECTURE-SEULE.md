@@ -495,10 +495,18 @@ Leçons à appliquer :
 - **(h) Ligne rendue sans `file_name`** : posée en essai par SQL sur `project_relays` (`UPDATE … SET file_name = NULL`), comme `f3-mise-a-jour.test.ts:131-133`.
 - **(i) Raisons neuves** : trois `ProjectFileReason` : `handed_back_update` (obstacle de `planUpdate`), `handed_back_give` (Donner refusé), `handed_back_redo` (refaire un retour dont l'état n'est plus celui de la ligne). La garde d'écriture utilise `details.reason = 'handed_back_read_only'`, **hors liste**, pour que l'écran montre la phrase du service (à qui, quand).
 
-2026-11-03 — **Étape 1 (essais rouges constatés)**. Unitaire `f3d-noyau-lecture-seule` : fichier en échec à l'import (modules absents). Intégration `f3d-retour-lecture-seule` : **7 rouges sur 10** avant le code (le champ servi, l'écriture refusée, Donner, Q1/Q2, reprise de la main, C7) ; les 3 verts d'alors étaient les comportements inchangés (confirmLentWrite plus valable, second « Rendre » → `not_lent`, retour de l'écriture après un nouveau prêt). Le essai « trous » (documents, migration) a été constaté rouge en remettant `documents/service.ts` à l'état d'avant.
+2026-11-03 — **Étape 1 (essais rouges constatés)**. Unitaire `f3d-noyau-lecture-seule` : fichier en échec à l'import (modules absents). Intégration `f3d-retour-lecture-seule` : **7 rouges sur 10** avant le code (le champ servi, l'écriture refusée, Donner, Q1/Q2, reprise de la main, C7) ; les 3 verts d'alors étaient les comportements inchangés (confirmLentWrite plus valable, second « Rendre » → `not_lent`, retour de l'écriture après un nouveau prêt). L’essai « trous » (documents, migration) a été constaté rouge en remettant `documents/service.ts` à l'état d'avant.
 2026-11-03 — **Étape 2 (correction)**, dans l'ordre de la fiche : noyau pur (`relay-guard`, `project-relay` `canRedoReturn`, `relay-text`, `project-writable` neuf, champ `Project.handedBack`) ; garde du service et fonction de C4 (`lent-guard.ts` : `handedBackOf`, `handedBackGate` ; branchement `types.ts` → `session.handedBack()` → `manager.ts` → `index.ts`) ; trous (`syncOne`, `oneExternalSnapshot`, `pathToOpen`, divergence, `migrate`/`revertMigration` + plan, réunions `editable`) ; gestes (Donner refusé `handed_back_give`, C7 dans `handBackProject`, obstacle de Q2 `handed_back_update` dans `planUpdate`) ; signal (`core/handlers.ts`, une seule requête par `projects.list`) ; écran (Kanban, fiche, onglets, bandeau, liste, note de C7) ; rappels et « Mon travail » ; phrases.
 2026-11-03 — **Choix écrits** : (f) C5 retenu (signal servi). Raisons : `handed_back_update`, `handed_back_give`, `handed_back_redo` dans la liste ; `handed_back_read_only` hors liste (phrase du service montrée). Rejeu : la garde ne fait rien (comme F3B). Les écrans non attribués (`use-shared-filter.ts`, `board-columns-view.ts`, listes de choix) gardent leur test de statut : le service refuse sans rien écrire.
-2026-11-03 — **Étape 3 (preuve)** : voir « Résultats vérifiés » ci-dessous.
+2026-11-03 — **Étape 3 (preuve)** :
+
+2026-11-03 — **Résultats vérifiés (Linux, postes simulés et deux applications Electron ; rien vu par une personne, rien sous Windows, jamais deux PC réels)** :
+
+- `npm run typecheck` : vert. `npm run lint:boundaries` : « conformes ». `node scripts/controle/check-overlaps.mjs --statique --chantier F3D-RETOUR-LECTURE-SEULE` et `npm run lint:overlaps` : « aucun chevauchement trouvé » (0 bloquant).
+- vitest ciblé `f3d-*` : `tests/unit/f3d-noyau-lecture-seule.test.ts` 8 réussis ; `tests/integration/f3d-retour-lecture-seule.test.ts` 11 réussis ; `tests/unit-web/f3d-ecrans.test.ts` réussi (rouges constatés avant le code : voir l'étape 1).
+- **vitest complet** (`npx vitest run`) : 1192 fichiers réussis, 6 en échec, 3 ignorés ; 12 683 tests réussis, 19 en échec. Les 6 fichiers en échec sont exactement la famille connue du lecteur OneNote facultatif absent : `formats-matrix`, `formats-pieces` (unitaire et intégration), `one-wasm-component`, `one-wasm-parity`, `documents-one`. Aucun échec dans `f3*`, `f1*`, `t11-*`, `t12-*`, `a5-*`. Ces échecs ne sont pas corrigés (consigne).
+- e2e : `node scripts/ensure-electron.mjs`, `node scripts/build.mjs`, puis `node scripts/run-e2e.mjs tests/e2e/f3d-retour-lecture-seule.spec.ts` en **deux passes** : 1 réussi chaque fois (≈ 10 s). e2e du partage (f1b, f2, f3, f3b ×2, f3c, f3d) : **12 réussis**. **e2e COMPLET** (`node scripts/run-e2e.mjs`, 39,0 min) : **454 réussis, 7 ignorés, 1 échec** : `documents-one.spec.ts:18` (« Le lecteur OneNote facultatif est absent », connu de ce conteneur, non lié).
+- Première exécution de l'e2e de F3D : un échec de mon essai (le bandeau n'est posé que sur la fiche, pas sur l'onglet Kanban) : corrigé dans l'essai, pas dans le produit.
 
 ## Demandes au coordinateur
 
@@ -528,6 +536,13 @@ Leçons à appliquer :
 - Sans le passage de la Demande 1, les documents de la copie rendue restent ouvrables pour modification, et le relevé n'est pas gardé.
 - Les indicateurs du serveur et les listes de choix non attribués proposent encore des gestes, que le service refuse sans rien écrire.
 - Espace d'équipe : aucun effet.
+- **F3D (écrit à la fin)** :
+  - Rien vu par une personne, rien sous Windows, jamais deux PC réels ; l'e2e tourne sur l'horloge réelle (la date attendue est lue le jour de l'essai) ; la phrase de refus d'une écriture est lue par l'appel, non cliquée dans l'éditeur d'un élément ; « disposition inchangée en 1280×813 » non mesurée par une capture comparée.
+  - `use-shared-filter.ts` et `board-columns-view.ts` (étiquettes et filtres du Kanban, non attribués) gardent le test de statut : leurs écritures d'étiquette sont refusées par le service sans rien écrire. Les listes de choix (import, messagerie, connexions, enregistrements) et les écrans non attribués (indicateurs de `imports` et `connectors` côté serveur) proposent encore des gestes que le service refuse.
+  - L'archivage d'un projet actif est refusé avant la garde (il faut clore d'abord) : l'essai ne prouve que la clôture ; la garde d'archivage est celle de `phases.ts`, inchangée.
+  - La garde ne fait rien au rejeu (comme F3B) ; en espace d'équipe, le signal est vide.
+  - `documents/service.ts`, `features/documents/**` : seul le service est traité (Demande 1 annoncée par ORCH au lancement) ; `DocumentView.tsx` et `DocumentsTab.tsx` ne sont pas modifiés (le document est figé par `pathToOpen` et `syncOne`, pas grisé à l'écran).
+  - `git fetch origin` fait ; aucune branche non intégrée relevée sur les fichiers touchés (dépôt superficiel : la comparaison à trois points de la branche SD peut ne pas voir de base commune).
 
 ## Règles de travail
 
