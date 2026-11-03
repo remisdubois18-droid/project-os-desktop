@@ -156,6 +156,13 @@ function pathIsSafe(p: string): boolean {
   return isSafeArchivePath(p, 1024) && windowsReservedSegment(p) === null && !p.split('/').includes('.contents');
 }
 
+/**
+ * Paires enfant → parent dont les deux lignes portent chacune `card` et doivent désigner la MÊME carte. Un fichier signé falsifié
+ * ne peut pas ranger les cases d'une carte dans la liste d'une autre. Les autres paires relevées (modèles de carte, boutons, séries et
+ * occurrences d'automatisation) n'ont pas de colonne carte des deux côtés : voir le journal de CORR-PROJETFILE-LISTES.
+ */
+const SAME_CARD_PAIRS: readonly { child: string; ref: string; parent: string; card: string }[] = [{ child: 'checklist_items', ref: 'list_id', parent: 'checklist_lists', card: 'item_id' }];
+
 function judgeRows(control: SqliteDb, modules: readonly BackendModule[], header: ProjectFileHeader, body: ProjectFileBody, now: number, classes: ReadonlyMap<string, TableClass>): { uuids: Set<string>; owned: Set<string>; authors: Map<string, { name: string; events: number }> } {
   const P = header.project.id;
   const scoped = scopedTables(modules);
@@ -195,6 +202,11 @@ function judgeRows(control: SqliteDb, modules: readonly BackendModule[], header:
   }
   // Toute référence d'une ligne désigne une ligne du fichier (ou le projet) : jamais un objet absent ou d'un autre projet.
   for (const ref of refs) if (!owned.has(ref)) throw hostile();
+  // Cohérence parent-enfant : un enfant porte la même carte que le parent qu'il désigne (CORR-PROJETFILE-LISTES).
+  for (const pair of SAME_CARD_PAIRS) {
+    if (!classes.has(pair.child) || !classes.has(pair.parent)) continue;
+    if (control.get(`SELECT 1 AS x FROM "${pair.child}" c JOIN "${pair.parent}" p ON p.id = c."${pair.ref}" WHERE c."${pair.card}" IS NOT p."${pair.card}" LIMIT 1`)) throw hostile();
+  }
   return { uuids, owned, authors };
 }
 
