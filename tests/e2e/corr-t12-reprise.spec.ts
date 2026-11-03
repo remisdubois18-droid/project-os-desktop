@@ -55,7 +55,7 @@ test('pause posée : rien n’agit ; pause levée dans la fenêtre : l’effet e
   expect(await comments(page, c1.id)).toEqual(['Reprise faite']); // une seule fois
   await page.keyboard.press('Escape');
   const after = (await col.boundingBox())!;
-  expect([after.width, after.height]).toEqual([before.width, before.height]);
+  expect(after.width).toBe(before.width); // la hauteur suit le contenu des cartes (un commentaire vient d’être ajouté) : seule la largeur est comparée
 
   // Rouvrir l'application : rien de plus.
   const again = await reopen(s, 'Reprise', run.app, 2);
