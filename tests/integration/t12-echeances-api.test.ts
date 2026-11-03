@@ -172,7 +172,7 @@ describe('T12c : garde-fous du tour', () => {
     await addRule(w.app, w.projectId, 'Deux', dueRule({ kind: 'dueToday' }, [{ kind: 'comment', text: 'b' }]));
     await addRule(w.app, w.projectId, 'Trois', dueRule({ kind: 'dueToday' }, [{ kind: 'comment', text: 'c' }]));
     const r = await tour(w);
-    expect(r.lines).toEqual(['Des règles d’échéance ont agi sur 10 cartes.', 'Plafond de règles atteint : les cartes restantes seront traitées demain, à l’ouverture.']);
+    expect(r.lines).toEqual(['Des règles d’échéance ont agi sur 10 cartes.', 'Plafond de règles atteint : les cartes restantes seront traitées à une prochaine ouverture de l’application.']);
     expect(runsOf(w.app).filter((x) => x.status === 'done')).toHaveLength(10);
     expect(firedOf(w.app)).toHaveLength(10);
     expect(eventsOf(w.app, 'rules.cap')).toHaveLength(1);
