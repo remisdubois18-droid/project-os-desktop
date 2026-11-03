@@ -18,6 +18,9 @@ export const RULE_SUMMARY = {
   archived: 'Règle automatique mise de côté',
   restored: 'Règle automatique remise en service',
   fired: 'Une règle automatique a agi sur cette carte',
+  /** Ligne de la règle (lue par qui lit le projet entier) : le nom de la règle est dans la clé lisible `Règle` de `data`. */
+  applied: 'Une règle automatique a été appliquée',
+  skippedRule: 'Une règle automatique n’a pas pu être appliquée',
   cap: 'Plafond de règles atteint',
   capSet: 'Plafond des règles réglé',
 } as const;

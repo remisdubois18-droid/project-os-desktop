@@ -23,12 +23,13 @@ describe('T12a : déclencheurs', () => {
     const r = await fire(w, { kind: 'card.moved', itemId: w.items[0]!.id });
     expect(r.outcomes).toEqual([{ ruleId: id, status: 'done', reason: null }]);
     expect(await doneIds(w)).toEqual([w.items[0]!.id]);
-    expect((await w.app.call('label.get', { projectId: w.projectId })).assignments.filter((a) => a.labelId === w.semaine && a.itemId === w.items[0]!.id)).toHaveLength(1);
+    expect((await w!.app.call('label.get', { projectId: w.projectId })).assignments.filter((a) => a.labelId === w!.semaine && a.itemId === w!.items[0]!.id)).toHaveLength(1);
     expect(runsOf(w.app)).toMatchObject([{ rule: id, card: w.items[0]!.id, status: 'done', reason: '' }]);
     const lines = eventsOf(w.app, 'rules.fired');
     expect(lines).toHaveLength(1);
     expect(lines[0]!.entity_id).toBe(w.items[0]!.id);
-    expect(JSON.parse(lines[0]!.data)).toMatchObject({ summary: 'Une règle automatique a agi sur cette carte', Règle: 'Clore' });
+    expect(JSON.parse(lines[0]!.data)).toEqual({ summary: 'Une règle automatique a agi sur cette carte' }); // la ligne de la carte ne dit pas la règle
+    expect(eventsOf(w.app, 'rules.applied').map((e) => JSON.parse(e.data).Règle)).toEqual(['Clore']);
     // l'autre carte n'a pas bougé
     expect(await doneIds(w)).not.toContain(w.items[1]!.id);
   }, 300_000);
