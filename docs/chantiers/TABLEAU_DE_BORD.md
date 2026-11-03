@@ -529,3 +529,5 @@ Lancés : **CONN-S1a** (profils des cinq leaders, mécanisme et synonymes, zone 
 **Mise à jour 2 novembre, 21:10Z** — **Intégrés** : CORR-UI-PORTEE (D-117, e2e 412 verts), T7a et T7b (D-118, e2e 415 verts). **En cours** : CORR-COURSE-COMPTE (D-116, faux refus au changement de compte), T11a (boutons) et T10c (chercher dans les cases) (D-119). **En attente** : T9b (après T11a), T11b-c (après T11a), T9c, T12, CORR-PROJETFILE-LISTES (après T11a), rappels des cases (P4). Restent : glossaire et aide, V15 et `docs/STATUS.md` avant l'essai Windows.
 
 **Mise à jour 3 novembre, 00:45Z** — **Intégrés** : CORR-COURSE-COMPTE (D-121, e2e 416), AIDE-T6-T10, T10c et T11a (D-122, e2e 420). **Clos** : T10, AIDE-T6-T10. **En cours** : T11b+T11c, T9b (D-123). **En attente** : T9c, T12, CORR-PROJETFILE-LISTES, rappels des cases (P4). Restent V15 et `docs/STATUS.md` avant l'essai Windows.
+
+**Mise à jour 3 novembre, 00:20Z** — **V15 vert** (D-124) : 44 parcours de qualité sur 44 avec un trousseau réel. `docs/STATUS.md` sera mis à jour une seule fois après T9c et T12. En cours : T11b+T11c, T9b.
