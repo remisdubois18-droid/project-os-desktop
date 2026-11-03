@@ -19,6 +19,7 @@ import { KEY_PATTERN, type StateCategory } from '../method';
 import { fileRefSchema, isSafeFileRefName } from '../capture';
 import { fieldValuesSchema, idSchema, replayIdSchema, type ModuleApi } from './common';
 import type { OnePreviewMetadata, OneReaderStatus } from '../../documents/one';
+import { CONTROL_CHARS, PRINT_MAX_COLUMNS, PRINT_MAX_IDS, PRINT_MAX_IDS_PER_COLUMN } from '../../domain/board-print';
 
 /* ------------------------------------------------------------------ Sources de données et correspondances */
 
@@ -725,6 +726,38 @@ export const documentsParams = {
       .optional(),
   }),
   /**
+   * Imprime un tableau en colonnes (T9c, UC-16 partiel) : PDF paysage, une colonne du tableau par colonne de la page, cinq colonnes au plus par
+   * tableau imprimé, numéro, titre et échéance de chaque carte. Lecture seule (aucune écriture dans une table, aucun événement). L'écran envoie
+   * **ce qu'il montre** (colonnes dans l'ordre de l'écran, cartes dans l'ordre de la colonne, filtre appliqué, cartes archivées exclues,
+   * colonnes repliées comprises) ; le serveur croise chaque identifiant avec ce que le compte lit (`items.list`, comme `documents.exportView`) :
+   * un identifiant bien formé mais inconnu, d'un autre projet, supprimé ou illisible est ignoré sans le dire. **Le serveur ne filtre pas
+   * l'archive** (seul l'écran exclut les cartes archivées). 30 colonnes, 500 identifiants par colonne et 2 000 au total au plus : au-delà, un
+   * nom de colonne à saut de ligne ou trop long, ou un identifiant mal formé, l'appel est refusé en entier avant toute écriture. Aucune carte
+   * restante : refus « Aucune carte à imprimer. ». Destination : mêmes refus que `projectfile.build` (extension `.pdf`, noms réservés de
+   * Windows, « : », noms de programmes, dossier de l'espace) ; un fichier existant n'est remplacé que s'il l'a été confirmé (`overwrite`, venu
+   * de `shell.chooseSaveTarget`). Non rejouée, non captée.
+   */
+  'documents.exportBoardPdf': z
+    .strictObject({
+      projectId: idSchema,
+      viewKey: z.string().min(1).max(120),
+      columns: z
+        .array(
+          z.strictObject({
+            label: z.string().max(200).refine((v) => !CONTROL_CHARS.test(v), 'Le nom d’une colonne ne peut pas contenir de saut de ligne ni de caractère de contrôle.'),
+            itemIds: z.array(idSchema).max(PRINT_MAX_IDS_PER_COLUMN, `On n’imprime pas plus de ${PRINT_MAX_IDS_PER_COLUMN} cartes dans une colonne.`),
+          }),
+        )
+        .min(1, 'Aucune colonne à imprimer.')
+        .max(PRINT_MAX_COLUMNS, `On n’imprime pas plus de ${PRINT_MAX_COLUMNS} colonnes à la fois.`),
+      targetPath: pathParam,
+      overwrite: z.boolean().optional(),
+    })
+    .superRefine((v, ctx) => {
+      const total = v.columns.reduce((n, c) => n + c.itemIds.length, 0);
+      if (total > PRINT_MAX_IDS) ctx.addIssue({ code: 'custom', message: `On n’imprime pas plus de ${PRINT_MAX_IDS.toLocaleString('fr-FR')} cartes à la fois : filtrez davantage.`, path: ['columns'] });
+    }),
+  /**
    * État du convertisseur facultatif du poste (mission 4 de L, FMT-4 et FMT-5) : détection, version et conversion
    * témoin par famille ; `refresh` refait la détection (sinon résultat mémorisé). Lecture seule.
    */
@@ -1010,6 +1043,8 @@ export interface DocumentsResults {
    * raccourcies à 32 767 caractères, limite d'une cellule de classeur (`.xlsx`, `.ods` ; 0 pour le CSV, écrit en entier).
    */
   'documents.exportView': { path: string; format: ViewExportFormat; columns: number; rows: number; truncated: number; sha256: string; replaced: boolean };
+  /** Fichier écrit, colonnes et cartes imprimées, tableaux imprimés (groupes de cinq colonnes au plus), empreinte ; `replaced` : un fichier existant confirmé a été remplacé. */
+  'documents.exportBoardPdf': { path: string; columns: number; cards: number; tables: number; sha256: string; replaced: boolean };
   'documents.converterStatus': ConverterStatus;
   /** Fichier écrit, empreinte, taille ; `version` : numéro de la version exportée ; `converter` : « LibreOffice x.y ». */
   'documents.exportPdf': { path: string; sha256: string; size: number; version: number; converter: string; replaced: boolean };
