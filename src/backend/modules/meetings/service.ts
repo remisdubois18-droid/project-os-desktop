@@ -432,8 +432,8 @@ export class MeetingService {
       category: c.category,
       generalNotes: details?.general_notes ?? '',
       editable: {
-        agenda: c.project.status === 'active' && c.category !== 'done' && c.category !== 'cancelled',
-        content: c.project.status === 'active' && c.category !== 'cancelled',
+        agenda: c.project.status === 'active' && !this.s.handedBack(c.project.id) && c.category !== 'done' && c.category !== 'cancelled',
+        content: c.project.status === 'active' && !this.s.handedBack(c.project.id) && c.category !== 'cancelled',
       },
       agenda: this.agenda(meetingId),
       participants: this.participants(meetingId),
