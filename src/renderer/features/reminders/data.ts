@@ -56,7 +56,7 @@ export async function loadReminders(): Promise<RemindersLoad> {
   const boardProjects: BoardCardProject[] = [];
   const caseProjects: CaseCardProject[] = [];
   for (const summary of list) {
-    if (summary.copy) continue;
+    if (summary.copy || summary.handedBack) continue; // F3D : une copie rendue sort des rappels (D-136, Q3)
     try {
       const can = await rights.forProject(summary.id, false);
       if (!can('projects.get') || !can('items.list')) {

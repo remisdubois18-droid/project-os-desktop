@@ -68,7 +68,7 @@ export interface CommentsModel {
 /** Le projet accepte les écritures (actif) ; droit de le lire inconnu ou refusé : actif (le serveur reste l'autorité). */
 export function useProjectActive(projectId: string): boolean {
   const project = useQuery(() => callIfAllowed('projects.get', { id: projectId }, projectId), [projectId], (n) => n.some((x) => x.entityKind === 'project' && x.entityId === projectId));
-  return project.data === null || project.data === undefined ? true : project.data.project.status === 'active';
+  return project.data === null || project.data === undefined ? true : project.data.project.status === 'active' && project.data.project.handedBack === undefined;
 }
 
 /** Chargement, droits et gestes d'un fil. `null` : le compte ne lit pas les commentaires de cette carte (le bloc est absent). */

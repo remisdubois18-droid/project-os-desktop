@@ -18,6 +18,7 @@ import { Badge, Button, ErrorBanner, Spinner, formatDateTime } from '../../compo
 import { useToast } from '../../components/toast';
 import type { ProjectContext } from '../types';
 import { PROPOSAL_SOURCE_LABELS } from './history-text';
+import { projectWritable } from '../../../core/domain/project-writable';
 
 /** Sources dont les propositions de **création** se valident dans un écran dédié (alertes de doublon, contexte). */
 const OWN_SCREEN: Record<string, string> = {
@@ -138,7 +139,7 @@ function ProposalRow({ p, ctx, onDone }: { p: Proposal; ctx: ProjectContext; onD
   const target = p.targetItemId ? ctx.items.find((i) => i.id === p.targetItemId) : undefined;
   const heading = p.kind === 'create' ? p.payload.title : itemLabel(target, p.payload.title);
   const own = p.kind === 'create' ? OWN_SCREEN[p.sourceKind] : undefined;
-  const editable = ctx.project.status === 'active';
+  const editable = projectWritable(ctx.project);
   const noteRequired = !!check?.commentRequired;
   const blocked = check && !check.allowed ? check.reasons : [];
   return (

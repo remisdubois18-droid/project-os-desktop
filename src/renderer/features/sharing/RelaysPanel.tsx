@@ -10,7 +10,7 @@ import type { ProjectRelayView } from '../../../core/contracts/api/projectfile';
 import { call, toApiError } from '../../api/client';
 import { Badge, Button, Spinner } from '../../components/ui';
 import { MotiveDialog, type MotiveDialogMode } from './MotiveDialog';
-import { ACTION_LABEL, NO_RELAYS, RELAYS_TITLE, RELAY_FOCUS_IDS, actionButtonName, actionResultView, relayActions, relayDetailLine, relayFocusTarget, relayRowView, type RelayAction } from './relay-messages';
+import { ACTION_LABEL, NO_RELAYS, RELAYS_TITLE, RELAY_FOCUS_IDS, actionButtonName, actionResultView, relayActions, relayDetailLine, relayFocusTarget, relayRedoNote, relayRowView, type RelayAction } from './relay-messages';
 import { refusalMessage } from './sharing-messages';
 import { focusId } from './use-sharing';
 
@@ -82,6 +82,11 @@ export function RelaysPanel({ relays, loading, name, confirmName, reload }: { re
   };
 
   const mode: MotiveDialogMode | null = pending ? (pending.action === 'reclaim' ? { kind: 'motive', projectName: pending.relay.projectName } : { kind: 'date', projectName: pending.relay.projectName, current: pending.relay.until }) : null;
+  // La liste met les lignes ouvertes d'abord, puis les plus récentes : la première ligne d'un projet est sa ligne la plus récente (F3D).
+  const latestIds = new Set<string>();
+  const seenProjects = new Set<string>();
+  for (const r of relays ?? []) if (!seenProjects.has(r.projectId)) { seenProjects.add(r.projectId); latestIds.add(r.id); }
+  const isLatest = (r: { id: string }): boolean => latestIds.has(r.id);
   return (
     <section aria-labelledby={RELAY_FOCUS_IDS.relaysTitle} className="sharing-block">
       <h2 id={RELAY_FOCUS_IDS.relaysTitle} tabIndex={-1}>
@@ -98,9 +103,10 @@ export function RelaysPanel({ relays, loading, name, confirmName, reload }: { re
                   <strong>{v.title}</strong> <Badge tone={v.needsAttention ? 'warning' : undefined}>{v.word}</Badge>
                 </div>
                 {relayDetailLine(v) !== '' && <div className="muted">{relayDetailLine(v)}</div>}
+                {relayRedoNote(r, isLatest(r)) !== null && <div className="muted">{relayRedoNote(r, isLatest(r))}</div>}
                 {r.role === 'gave' && r.state === 'open' && !r.fileWritten && <div className="muted">Le fichier de ce don n’a pas été écrit : choisissez « Reprendre la main » pour le refaire.</div>}
                 <div className="sharing-actions">
-                  {relayActions(r).map((a) => (
+                  {relayActions(r, isLatest(r)).map((a) => (
                     <Button
                       key={a}
                       size="sm"
