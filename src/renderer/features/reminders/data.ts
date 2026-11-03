@@ -10,7 +10,8 @@ import { computeReminders, type ReminderPhases, type ReminderProject, type Remin
 import { call, callFor } from '../../api/client';
 import { callIfAllowed, loadGenerations, readProjectRights, SupersededLoadError } from '../../components/permissions';
 import type { Skipped } from './reminders-model';
-import { boardCardItems, type BoardCardProject } from '../../../core/reminders/board-cards';
+import { boardCardItems, type BoardCardProject, type CaseCard, type CaseCardProject } from '../../../core/reminders/board-cards';
+import { lateCount } from '../../../core/domain/checklist-cases';
 import { hiddenIds } from '../../../core/domain/board-archive';
 
 export interface RemindersLoad {
@@ -23,9 +24,15 @@ export interface RemindersLoad {
    * Indépendant de `reminders`, qui est identique avec ou sans ces données.
    */
   boardProjects: BoardCardProject[];
+  /**
+   * Cases en retard (T7, étape 11 bis) : par projet, les cartes (référence, titre, échéances des cases non cochées) qui ont au moins
+   * une case passée, ni terminées ni archivées. Jamais le texte d'une case. Indépendant de `reminders` et de `boardProjects`, donc de la
+   * notification de bureau : ces lignes n'entrent dans aucun nombre.
+   */
+  caseProjects: CaseCardProject[];
 }
 
-const RIGHTS = ['projects.get', 'items.list', 'phases.overview', 'board.getDone', 'board.getArchive'] as const;
+const RIGHTS = ['projects.get', 'items.list', 'phases.overview', 'board.getDone', 'board.getArchive', 'checklist.counts'] as const;
 
 /** Jour local du poste (date civile), utilisé pour tout calcul de l'interface. */
 export const localToday = (): string => toIsoDate(new Date());
@@ -43,10 +50,11 @@ export async function loadReminders(): Promise<RemindersLoad> {
   rights.ensureCurrent();
   const list: ProjectSummary[] | null = await callIfAllowed('projects.list', { status: ['active'] });
   rights.ensureCurrent();
-  if (list === null) return { today, reminders: computeReminders([], today), skipped: { ...skipped, list: true }, boardProjects: [] };
+  if (list === null) return { today, reminders: computeReminders([], today), skipped: { ...skipped, list: true }, boardProjects: [], caseProjects: [] };
 
   const inputs: ReminderProject[] = [];
   const boardProjects: BoardCardProject[] = [];
+  const caseProjects: CaseCardProject[] = [];
   for (const summary of list) {
     if (summary.copy) continue;
     try {
@@ -77,19 +85,34 @@ export async function loadReminders(): Promise<RemindersLoad> {
       // Cartes du tableau : la marque « Terminé » n'est lue que s'il y a une carte candidate datée et si le droit est acquis
       // (aucun appel refusé). Droit absent ou lecture en échec : la marque est « non lue » (jamais « aucune cochée »).
       let cards = boardCardItems(detail.method.definition, items);
+      // Cases en retard (T7, étape 11 bis) : `checklist.counts` ne rend que les cartes que le compte lit (jamais de refus, jamais de texte).
+      // Les échéances sont comptées ici avec la date du jour du chargeur ; aucune lecture si le droit manque.
+      let lateCards: CaseCard[] = [];
+      if (can('checklist.counts')) {
+        rights.ensureCurrent();
+        try {
+          const { counts } = await callFor(rights.account, 'checklist.counts', { projectId: summary.id });
+          lateCards = items
+            .filter((i) => !i.deletedAt && !i.copy && lateCount(counts[i.id]?.dues ?? [], today) > 0)
+            .map((i) => ({ id: i.id, ref: i.ref, title: i.title, dues: counts[i.id]!.dues }));
+        } catch (e) {
+          if (e instanceof SupersededLoadError) throw e;
+        }
+      }
       // Archive (T4a, T4b, D-69) : une carte archivée, ou rangée dans une colonne archivée, ne rappelle plus. L'archive n'est lue que s'il y a une carte candidate et si le droit
       // est acquis (aucun appel refusé) ; lecture impossible ou droit absent : les cartes restent telles que le compte les lit.
-      if (cards.length > 0 && can('board.getArchive')) {
+      if ((cards.length > 0 || lateCards.length > 0) && can('board.getArchive')) {
         rights.ensureCurrent();
         try {
           const state = await callFor(rights.account, 'board.getArchive', { projectId: summary.id });
           const archived = hiddenIds(state.cards, state.columns);
           cards = cards.filter((c) => !archived.has(c.id));
+          lateCards = lateCards.filter((c) => !archived.has(c.id));
         } catch (e) {
           if (e instanceof SupersededLoadError) throw e;
         }
       }
-      if (cards.length > 0) {
+      if (cards.length > 0 || lateCards.length > 0) {
         let doneIds: Set<string> | null = null;
         if (can('board.getDone')) {
           rights.ensureCurrent();
@@ -99,8 +122,13 @@ export async function loadReminders(): Promise<RemindersLoad> {
             if (e instanceof SupersededLoadError) throw e;
           }
         }
-        if (doneIds === null) skipped.doneUnread = (skipped.doneUnread ?? 0) + 1;
-        boardProjects.push({ id: summary.id, name: summary.name, definition: detail.method.definition, items: cards, doneIds });
+        // Marque « Terminé » non lue : les cartes du tableau ne sont pas rappelées (dit), les cases non plus (jamais « aucune cochée »).
+        if (doneIds === null && cards.length > 0) skipped.doneUnread = (skipped.doneUnread ?? 0) + 1;
+        if (cards.length > 0) boardProjects.push({ id: summary.id, name: summary.name, definition: detail.method.definition, items: cards, doneIds });
+        if (doneIds !== null) {
+          const open = lateCards.filter((c) => !doneIds!.has(c.id));
+          if (open.length > 0) caseProjects.push({ id: summary.id, name: summary.name, cards: open });
+        }
       }
     } catch (e) {
       if (e instanceof SupersededLoadError) throw e;
@@ -108,7 +136,7 @@ export async function loadReminders(): Promise<RemindersLoad> {
     }
   }
   rights.ensureCurrent();
-  return { today, reminders: computeReminders(inputs, today), skipped, boardProjects };
+  return { today, reminders: computeReminders(inputs, today), skipped, boardProjects, caseProjects };
 }
 
 let inflight: Promise<RemindersLoad> | null = null;
