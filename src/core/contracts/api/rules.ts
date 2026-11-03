@@ -16,7 +16,7 @@
 import { z } from 'zod';
 import type { Timestamp } from '../entities';
 import type { RuleSpec, SkipReason } from '../../domain/automation-rules';
-import { SKIP_REASONS } from '../../domain/automation-rules';
+import { RULE_CAP_MAX, RULE_CAP_MIN, SKIP_REASONS } from '../../domain/automation-rules';
 import { idSchema, replayIdSchema, type ModuleApi } from './common';
 
 export type RuleProblem = 'illegible' | 'column' | 'label';
@@ -87,6 +87,8 @@ export const ruleParams = {
   'rule.begin': z.strictObject({ projectId: idSchema, ruleId: replayIdSchema, cardId: replayIdSchema, station: z.string().min(1).max(64) }),
   'rule.finish': z.strictObject({ projectId: idSchema, runId: replayIdSchema, status: z.enum(['done', 'partial']), reason: reason.optional() }),
   'rule.skip': z.strictObject({ projectId: idSchema, ruleId: replayIdSchema, cardId: replayIdSchema, reason, station: z.string().min(1).max(64) }),
+  /** T12b : plafond d'actions de règles par heure et par projet (valeur absolue, de 10 à 500). */
+  'rule.setCap': z.strictObject({ projectId: idSchema, maxPerHour: z.number().int().min(RULE_CAP_MIN).max(RULE_CAP_MAX) }),
 };
 
 export interface RuleResults {
@@ -98,6 +100,7 @@ export interface RuleResults {
   'rule.begin': RuleRunRecord;
   'rule.finish': RuleRunRecord;
   'rule.skip': RuleRunRecord;
+  'rule.setCap': RulesState;
 }
 
 export type RulesApi = ModuleApi<typeof ruleParams, RuleResults>;

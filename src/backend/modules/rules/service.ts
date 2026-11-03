@@ -23,6 +23,7 @@ import {
   readRuleSpec,
   referencesOf,
   serializeRuleSpec,
+  validateCap,
   validateRuleSpec,
   type SkipReason,
 } from '../../../core/domain/automation-rules';
@@ -118,9 +119,12 @@ export class RuleService {
     return this.s.db.get<{ paused: number }>('SELECT paused FROM automation_settings WHERE project_id = ?', projectId)?.paused === 1;
   }
 
-  /** Plafond du projet (lot T12b : réglable ; ici la valeur par défaut). */
-  private cap(_projectId: string): number {
-    return RULE_CAP_DEFAULT;
+  /** Plafond du projet : celui qui a été réglé, sinon 100. Lecture tolérante : une valeur hors bornes reçue d'un fichier se lit comme la valeur par défaut. */
+  private cap(projectId: string): number {
+    const row = this.s.db.get<{ max_runs_per_hour: number }>('SELECT max_runs_per_hour FROM rule_settings WHERE project_id = ?', projectId);
+    if (!row) return RULE_CAP_DEFAULT;
+    const checked = validateCap(row.max_runs_per_hour);
+    return checked.ok ? checked.value : RULE_CAP_DEFAULT;
   }
 
   /** Exécutions de l'heure glissante : celles qui ont commencé (démarrées, faites, partielles) comptent pour le plafond. */
@@ -232,6 +236,24 @@ export class RuleService {
       if (archived) this.s.db.run('UPDATE automation_rules SET archived_at = ?, archived_by = ?, updated_at = ?, updated_by = ? WHERE id = ?', now, who, now, who, row.id);
       else this.s.db.run('UPDATE automation_rules SET archived_at = NULL, archived_by = NULL, updated_at = ?, updated_by = ? WHERE id = ?', now, who, row.id);
       this.record(project.id, row.id, archived ? 'rules.archived' : 'rules.restored', archived ? RULE_SUMMARY.archived : RULE_SUMMARY.restored, { Règle: row.name });
+      return this.state(project.id);
+    });
+  }
+
+  /** T12b : régler le plafond d'actions de règles par heure (valeur absolue, 10 à 500). Une ligne au Journal (sans nombre). */
+  setCap(projectId: string, maxPerHour: number): RulesState {
+    return this.s.tx(() => {
+      const project = this.project(projectId, true);
+      const checked = validateCap(maxPerHour);
+      if (!checked.ok) throw new PosError('VALIDATION', checked.message, [{ path: 'maxPerHour', message: checked.message }]);
+      const now = this.s.now();
+      const who = this.s.actor.name;
+      this.s.db.run(
+        `INSERT INTO rule_settings (project_id, max_runs_per_hour, updated_at, updated_by) VALUES (?, ?, ?, ?)
+         ON CONFLICT (project_id) DO UPDATE SET max_runs_per_hour = excluded.max_runs_per_hour, updated_at = excluded.updated_at, updated_by = excluded.updated_by`,
+        project.id, checked.value, now, who,
+      );
+      this.record(project.id, project.id, 'rules.cap_set', RULE_SUMMARY.capSet, {});
       return this.state(project.id);
     });
   }
