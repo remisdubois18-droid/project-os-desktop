@@ -20,6 +20,8 @@ import {
   PREVIEW_COMMENT_NOTE, PREVIEW_EMPTY, PREVIEW_NOTHING, PROJECT_PAUSE, PROJECT_PAUSED_NOTE, PROJECT_RESUME, RUN_CLOSE, RUN_ELSEWHERE, RUN_INTERRUPTED, RUN_LEAVE, RUN_RESUME, RUN_UNDO,
   RUN_UNDO_NOW, RUNS_NONE, RUNS_TITLE, previewCreates, previewNot, previewOverflow, previewTitle, previewWill, runDone, runLine, runRefused, undoSentence, STEP_NAMES,
 } from './automation-messages';
+import { DUE_RUN_LABEL } from './automation-due-messages';
+import { AutomationRepeatsPanel } from './AutomationRepeatsPanel';
 import './automation.css';
 
 /* ------------------------------------------------------------------------------------------------ Message de résultat */
@@ -294,11 +296,12 @@ export function AutomationsDialog({ ui, onClose, editorBoard }: AutomationsDialo
                 </ul>
               </>
             )}
+            <AutomationRepeatsPanel ui={ui} editorBoard={editorBoard} />
             <h3>{RUNS_TITLE}</h3>
             {st.runs.length === 0 ? <p className="muted">{RUNS_NONE}</p> : null}
             <ul className="automation-list" data-testid="automation-runs">
               {st.runs.map((r) => {
-                const name = titleOf(r.sourceId);
+                const name = r.sourceKind === 'due' ? DUE_RUN_LABEL : titleOf(r.sourceId);
                 const button = st.buttons.find((b) => b.id === r.sourceId);
                 const mine = r.mine && r.startedStation !== '' && r.startedStation === ui.station;
                 return (
@@ -329,6 +332,11 @@ export function AutomationsDialog({ ui, onClose, editorBoard }: AutomationsDialo
                         </>
                       )}
                     </span>
+                    {r.status === 'started' && mine && r.sourceKind === 'due' && ui.writable && (
+                      <Button size="sm" variant="ghost" disabled={busy} onClick={() => void ui.leave(r)} data-testid="automation-run-leave">
+                        {RUN_LEAVE}
+                      </Button>
+                    )}
                     {r.status === 'started' && !mine && <span className="small muted automation-steps-line">{RUN_ELSEWHERE}</span>}
                     {r.status === 'started' && mine && <span className="small automation-steps-line">{RUN_INTERRUPTED}</span>}
                   </li>

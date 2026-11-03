@@ -182,6 +182,8 @@ const READERS = [
   'src/backend/modules/automations/service.ts',
   'src/renderer/features/projects/views/automation-run.ts',
   'src/renderer/features/projects/views/use-automations.ts',
+  // T11c : l'ouverture lit les modèles de carte (`board.getTemplates`) pour créer la carte d'une répétition (`runTemplateCard`).
+  'src/renderer/features/projects/views/use-open-repeats.ts',
 ];
 const PATTERN = /board\.getTemplates|board\.saveTemplate|board\.archiveTemplate|board\.restoreTemplate|board_card_template/;
 

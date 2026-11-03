@@ -15,6 +15,7 @@ import { useQuery } from '../../../api/hooks';
 import { readScreenScope } from './use-current-person';
 import { previewOf, readButtonContext, runButton, type ButtonContext, type ButtonRunResult, type RunCall, type RunRights } from './automation-run';
 import { undoRun, type UndoResult } from './automation-undo';
+import { undoDueRun } from './automation-due';
 
 /** Identifiant opaque de ce poste pour la durée de la session d'écran : sert à n'offrir « Reprendre » qu'à celui qui a démarré l'exécution. */
 export const STATION = newId();
@@ -24,6 +25,8 @@ const NO_RIGHTS: RunRights = { place: false, setDone: false, labels: false, edit
 interface Loaded {
   list: boolean;
   manage: boolean;
+  /** T11b : `automation.setDueRepeat` (régler l'échéance qui se répète d'une carte). */
+  dueSet: boolean;
   rights: RunRights;
   readTemplates: boolean;
   me: string;
@@ -31,8 +34,8 @@ interface Loaded {
 }
 
 /** Droits lus sans trace. Droit partiel = non : un bouton n'est jamais appliqué à moitié (le bouton est grisé avec sa phrase). */
-export async function readRights(projectId: string): Promise<{ list: boolean; manage: boolean; rights: RunRights; readTemplates: boolean }> {
-  const methods = ['automation.list', 'automation.saveButton', 'board.placeCard', 'board.setDone', 'label.attach', 'label.detach', 'items.update', 'board.archiveCards', 'comment.add', 'items.create', 'automation.beginRun', 'automation.finishRun', 'automation.markUndone', 'board.restoreCards', 'label.get', 'board.getDone', 'board.getTemplates'];
+export async function readRights(projectId: string): Promise<{ list: boolean; manage: boolean; dueSet: boolean; rights: RunRights; readTemplates: boolean }> {
+  const methods = ['automation.list', 'automation.saveButton', 'board.placeCard', 'board.setDone', 'label.attach', 'label.detach', 'items.update', 'board.archiveCards', 'comment.add', 'items.create', 'automation.beginRun', 'automation.finishRun', 'automation.markUndone', 'board.restoreCards', 'label.get', 'board.getDone', 'board.getTemplates', 'automation.setDueRepeat'];
   // Deux lectures sans trace pour toute la liste (même règle que `permissionFor` : hors équipe tout est permis ; « selon l'élément » compte pour « non »).
   const status = await call('access.status');
   const decisions = status.team ? (await call('access.myPermissions', { projectId })).capabilities : [];
@@ -44,6 +47,7 @@ export async function readRights(projectId: string): Promise<{ list: boolean; ma
   return {
     list: ok('automation.list'),
     manage: ok('automation.saveButton'),
+    dueSet: ok('automation.setDueRepeat'),
     readTemplates: ok('board.getTemplates'),
     rights: {
       place: ok('board.placeCard'),
@@ -87,6 +91,8 @@ export interface AutomationsUi {
   state: AutomationState | null;
   rights: RunRights;
   manage: boolean;
+  /** Le compte peut régler l'échéance qui se répète d'une carte (T11b). */
+  dueSet: boolean;
   /** Projet modifiable (actif, pas une copie) : sinon les boutons se lisent seulement. */
   writable: boolean;
   me: string;
@@ -103,6 +109,14 @@ export interface AutomationsUi {
   save: (a: { id?: string; scope: ButtonScope; title: string; spec: ButtonSpec }) => Promise<void>;
   setAside: (id: string, aside: boolean) => Promise<void>;
   setPaused: (buttonId: string | null, paused: boolean) => Promise<void>;
+  /** T11b : règle de l'échéance qui se répète d'une carte (valeur absolue ; `null` : la mettre de côté). */
+  /** T11c : créer ou modifier une carte qui se répète (valeurs absolues) ; mettre de côté ou remettre en service. */
+  saveRepeat: (r: { id?: string; templateId: string; column: string; unit: 'day' | 'week' | 'month'; every: number; firstOn: string; dueOffset: number | null; paused?: boolean }) => Promise<void>;
+  setRepeatAside: (id: string, aside: boolean) => Promise<void>;
+  /** Titre du modèle de carte d'une répétition (vide si le modèle n'est pas lisible) et nom d'une colonne (pour dire la répétition). */
+  templateTitle: (id: string) => string;
+  columnLabel: (id: string) => string | null;
+  setDueRepeat: (itemId: string, rule: { unit: 'day' | 'week' | 'month'; every: number; anchorDay: number } | null, paused?: boolean) => Promise<void>;
   /** Colonnes et modèles du tableau, pour l'éditeur. */
   board: () => Promise<ButtonContext>;
 }
@@ -113,7 +127,7 @@ export function useAutomations(a: { projectId: string; viewKey: string; def: Met
   const { projectId, viewKey, def, skip, writable } = a;
   const q = useQuery<Loaded>(
     async () => {
-      const empty: Loaded = { list: false, manage: false, rights: NO_RIGHTS, readTemplates: false, me: '', state: null };
+      const empty: Loaded = { list: false, manage: false, dueSet: false, rights: NO_RIGHTS, readTemplates: false, me: '', state: null };
       if (skip) return empty;
       const r = await readRights(projectId);
       if (!r.list) return { ...empty, ...r, state: null };
@@ -170,11 +184,14 @@ export function useAutomations(a: { projectId: string; viewKey: string; def: Met
   const undo = useCallback(
     async (run: RunRecord) => {
       const ctx = await board();
-      const out = await undoRun(callAny, { ctx, runId: run.id, effects: run.effects ?? { cards: [] }, rights: effective, read });
+      // T11b : l'avance d'une échéance qui se répète s'annule par sa propre suite (refusée sans rien écrire si une occurrence plus récente existe).
+      const out = run.sourceKind === 'due'
+        ? await undoDueRun(callAny, { ctx, run, state: await call('automation.list', { projectId }), rights: effective, read })
+        : await undoRun(callAny, { ctx, runId: run.id, effects: run.effects ?? { cards: [] }, rights: effective, read });
       q.reload();
       return out;
     },
-    [board, effective, read, q],
+    [board, effective, read, q, projectId],
   );
   const save = useCallback(
     async (x: { id?: string; scope: ButtonScope; title: string; spec: ButtonSpec }) => {
@@ -197,12 +214,43 @@ export function useAutomations(a: { projectId: string; viewKey: string; def: Met
     },
     [projectId, q],
   );
+  const setDueRepeat = useCallback(
+    async (itemId: string, rule: { unit: 'day' | 'week' | 'month'; every: number; anchorDay: number } | null, paused?: boolean) => {
+      await call('automation.setDueRepeat', { projectId, itemId, rule, ...(paused === undefined ? {} : { paused }) });
+      q.reload();
+    },
+    [projectId, q],
+  );
+  const saveRepeat = useCallback(
+    async (x: { id?: string; templateId: string; column: string; unit: 'day' | 'week' | 'month'; every: number; firstOn: string; dueOffset: number | null; paused?: boolean }) => {
+      await call('automation.saveRepeat', { projectId, viewKey, ...x });
+      q.reload();
+    },
+    [projectId, viewKey, q],
+  );
+  const setRepeatAside = useCallback(
+    async (id: string, aside: boolean) => {
+      await call(aside ? 'automation.archiveRepeat' : 'automation.restoreRepeat', { projectId, id });
+      q.reload();
+    },
+    [projectId, q],
+  );
+  // Noms des modèles et des colonnes pour dire une répétition : relus avec la fenêtre (le tableau est lu une fois à son ouverture).
+  const [names, setNames] = useState<{ templates: Map<string, string>; columns: Map<string, string> }>({ templates: new Map(), columns: new Map() });
+  const hasRepeats = (d?.state?.cardRepeats.length ?? 0) > 0;
+  useEffect(() => {
+    if (skip || !hasRepeats) return;
+    let live = true;
+    void board().then((ctx) => live && setNames({ templates: new Map(ctx.templates.map((t) => [t.id, t.title])), columns: new Map(ctx.columns.map((c) => [c.id, c.label])) })).catch(() => undefined);
+    return () => void (live = false);
+  }, [skip, hasRepeats, board, d?.state]);
   return {
     ready: d !== undefined && !dead,
     hidden: skip || (d !== undefined && !d.list),
     state: d?.state ?? null,
     rights: effective,
     manage: writable && (d?.manage ?? false),
+    dueSet: writable && (d?.dueSet ?? false),
     writable,
     me,
     station: STATION,
@@ -216,6 +264,11 @@ export function useAutomations(a: { projectId: string; viewKey: string; def: Met
     save,
     setAside,
     setPaused,
+    saveRepeat,
+    setRepeatAside,
+    templateTitle: (id) => names.templates.get(id) ?? '',
+    columnLabel: (id) => names.columns.get(id) ?? null,
+    setDueRepeat,
     board,
   };
 }

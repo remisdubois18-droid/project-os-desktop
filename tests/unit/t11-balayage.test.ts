@@ -22,6 +22,16 @@ const SCANNED = [
   'src/renderer/features/projects/views/automation-undo.ts',
   'src/renderer/features/projects/views/automation-events.ts',
   'src/renderer/features/projects/views/use-automations.ts',
+  // T11b
+  'src/core/domain/automation-dates.ts',
+  'src/renderer/features/projects/views/automation-due.ts',
+  'src/renderer/features/projects/views/automation-due-messages.ts',
+  // T11c
+  'src/core/domain/automation-repeat.ts',
+  'src/renderer/features/projects/views/automation-open.ts',
+  'src/renderer/features/projects/views/automation-repeat-messages.ts',
+  'src/renderer/features/projects/views/use-open-repeats.ts',
+  'src/renderer/features/projects/views/use-due-repeat.ts',
 ];
 /** Sans les commentaires : le balayage juge le code, pas les phrases qui disent ce que le code ne fait pas. */
 const code = (rel: string): string => read(rel).replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
@@ -45,7 +55,7 @@ describe('T11a : ce que les boutons ne font jamais', () => {
   it('les extensions n’ont aucun accès à automation.* : aucune méthode du module n’est dans les permissions d’extension', () => {
     const rules = buildRules(API_MODULE_PARAMS);
     const methods = [...rules.keys()].filter((m) => m.startsWith('automation.'));
-    expect(methods).toHaveLength(8);
+    expect(methods).toHaveLength(12); // T11a : huit ; T11b : `automation.setDueRepeat` ; T11c : `saveRepeat`, `archiveRepeat`, `restoreRepeat`
     const extensionSrc = filesIn('src/backend/modules/extensions').map((f) => read(f)).join('\n') + filesIn('src/core/extensions').map((f) => read(f)).join('\n');
     expect(extensionSrc).not.toMatch(/automation\./);
   });

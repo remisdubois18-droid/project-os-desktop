@@ -31,7 +31,7 @@ afterEach(async () => {
   env?.cleanup();
 });
 
-function app(name: string, modules: readonly BackendModule[] = BACKEND_MODULES): BackendApp {
+function app(name: string, modules: readonly BackendModule[] = BACKEND_MODULES, clock?: () => Date): BackendApp {
   const wrapped: BackendModule[] = modules.map((m) => (m.createHandlers ? { ...m, createHandlers: (ctx: ModuleContext) => m.createHandlers!(ctx) } : m));
   return env.makeApp({
     settingsDir: join(env.root, `reglages-${name}`),
@@ -39,6 +39,7 @@ function app(name: string, modules: readonly BackendModule[] = BACKEND_MODULES):
     defaultUserName: name,
     secrets: new MemorySecretStore(),
     modules: wrapped,
+    ...(clock ? { clock } : {}),
   });
 }
 
@@ -57,10 +58,11 @@ async function publishFree(a: BackendApp, key: string, withKanban: boolean): Pro
   await a.call('methods.publish', { key, version: draft.version });
 }
 
-export async function world(modulesN: readonly BackendModule[] = BACKEND_MODULES) {
+export async function world(modulesN: readonly BackendModule[] = BACKEND_MODULES, clock?: () => Date) {
   env = testEnv();
   const root = env.root;
-  const a = app('A');
+  // `clock` : horloge injectée des trois applications (T11c : la date du poste doit être proche de l'horloge) ; sans elle, l'horloge réelle.
+  const a = app('A', BACKEND_MODULES, clock);
   await a.call('workspace.create', { directory: join(root, 'espaces', 'A'), name: 'Équipe' });
   await publishFree(a, 'essai.libre', true);
   await publishFree(a, 'essai.sansvue', false);
@@ -68,7 +70,7 @@ export async function world(modulesN: readonly BackendModule[] = BACKEND_MODULES
   const nina = await a.call('access.createAccount', { name: 'Nina' });
   const archive = join(root, 'etat-initial.zip');
   await a.call('backup.create', { destination: archive });
-  const p = app('Point');
+  const p = app('Point', BACKEND_MODULES, clock);
   const pointDir = join(root, 'point');
   await openPointWorkspace(p, pointDir, archive);
   authority = new PointAuthority(p, pointDir);
@@ -79,7 +81,7 @@ export async function world(modulesN: readonly BackendModule[] = BACKEND_MODULES
   await a.call('sync.setToken', { token: (await a.call('sync.issueAccountToken', { accountId: camille.id, bootstrapToken: BOOT })).token });
   await a.call('sync.register');
   const token = (await a.call('sync.issueAccountToken', { accountId: nina.id, bootstrapToken: BOOT })).token;
-  const n = app('N', modulesN);
+  const n = app('N', modulesN, clock);
   await n.call('sync.join', { url, profile: 'poste', token, directory: join(root, 'espaces', 'N') });
   await n.call('access.selectAccount', { accountId: nina.id });
   return { a, p, n, nina };
