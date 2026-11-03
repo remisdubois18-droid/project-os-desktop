@@ -32,25 +32,35 @@ export function useSharing(): SharingData {
 
 /**
  * Donne le focus à l'élément d'identifiant `id` (jamais perdu sur `body`). L'élément peut n'exister qu'après le rendu qui suit l'appel :
- * quelques images sont attendues (une demi-seconde au plus) avant de renoncer.
+ * il est attendu une seconde au plus (temps réel) avant de renoncer.
  */
+/** Génération de la dernière demande de focus : une demande plus récente annule la surveillance des précédentes. */
+let focusGeneration = 0;
+
 export function focusId(id: string | null): void {
   if (id === null) return;
-  let frames = 0;
+  // Attente en temps réel, pas en images (instabilité constatée sous charge, `f3-relais-projet`) : l'élément est cherché pendant
+  // une seconde au plus ; une fois focalisé, le focus est repris pendant 600 ms s'il retombe sur le corps du document (une
+  // fenêtre qui se ferme peut le rendre tard à son déclencheur déjà retiré) ; jamais volé à un élément que la personne a choisi,
+  // et seulement pour la demande la plus récente (une demande plus récente annule celle-ci).
+  const generation = ++focusGeneration;
+  const started = Date.now();
+  const guard = (el: HTMLElement): void => {
+    for (const delay of [0, 50, 150, 300, 600]) {
+      setTimeout(() => {
+        if (generation !== focusGeneration) return;
+        const now = document.activeElement;
+        if ((now === null || now === document.body) && el.isConnected) el.focus();
+      }, delay);
+    }
+  };
   const go = (): void => {
+    if (generation !== focusGeneration) return;
     const el = document.getElementById(id);
     if (el) {
       el.focus();
-      // Une fenêtre qui se ferme rend parfois le focus à son déclencheur (déjà retiré de la page) juste après : le focus tombe
-      // alors sur le corps du document. On le reprend une fois, deux images plus tard, seulement s'il est perdu (jamais volé
-      // à un autre élément que la personne a choisi).
-      requestAnimationFrame(() =>
-        requestAnimationFrame(() => {
-          const now = document.activeElement;
-          if ((now === null || now === document.body) && el.isConnected) el.focus();
-        }),
-      );
-    } else if (++frames < 30) requestAnimationFrame(go);
+      guard(el);
+    } else if (Date.now() - started < 1000) setTimeout(go, 16);
   };
   go();
 }
