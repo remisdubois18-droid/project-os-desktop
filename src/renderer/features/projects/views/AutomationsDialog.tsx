@@ -21,6 +21,7 @@ import {
   RUN_UNDO_NOW, RUNS_NONE, RUNS_TITLE, previewCreates, previewNot, previewOverflow, previewTitle, previewWill, runDone, runLine, runRefused, undoSentence, STEP_NAMES,
 } from './automation-messages';
 import { DUE_RUN_LABEL } from './automation-due-messages';
+import { AutomationRepeatsPanel } from './AutomationRepeatsPanel';
 import './automation.css';
 
 /* ------------------------------------------------------------------------------------------------ Message de résultat */
@@ -295,6 +296,7 @@ export function AutomationsDialog({ ui, onClose, editorBoard }: AutomationsDialo
                 </ul>
               </>
             )}
+            <AutomationRepeatsPanel ui={ui} editorBoard={editorBoard} />
             <h3>{RUNS_TITLE}</h3>
             {st.runs.length === 0 ? <p className="muted">{RUNS_NONE}</p> : null}
             <ul className="automation-list" data-testid="automation-runs">

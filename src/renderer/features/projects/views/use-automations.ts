@@ -110,6 +110,12 @@ export interface AutomationsUi {
   setAside: (id: string, aside: boolean) => Promise<void>;
   setPaused: (buttonId: string | null, paused: boolean) => Promise<void>;
   /** T11b : règle de l'échéance qui se répète d'une carte (valeur absolue ; `null` : la mettre de côté). */
+  /** T11c : créer ou modifier une carte qui se répète (valeurs absolues) ; mettre de côté ou remettre en service. */
+  saveRepeat: (r: { id?: string; templateId: string; column: string; unit: 'day' | 'week' | 'month'; every: number; firstOn: string; dueOffset: number | null; paused?: boolean }) => Promise<void>;
+  setRepeatAside: (id: string, aside: boolean) => Promise<void>;
+  /** Titre du modèle de carte d'une répétition (vide si le modèle n'est pas lisible) et nom d'une colonne (pour dire la répétition). */
+  templateTitle: (id: string) => string;
+  columnLabel: (id: string) => string | null;
   setDueRepeat: (itemId: string, rule: { unit: 'day' | 'week' | 'month'; every: number; anchorDay: number } | null, paused?: boolean) => Promise<void>;
   /** Colonnes et modèles du tableau, pour l'éditeur. */
   board: () => Promise<ButtonContext>;
@@ -215,6 +221,29 @@ export function useAutomations(a: { projectId: string; viewKey: string; def: Met
     },
     [projectId, q],
   );
+  const saveRepeat = useCallback(
+    async (x: { id?: string; templateId: string; column: string; unit: 'day' | 'week' | 'month'; every: number; firstOn: string; dueOffset: number | null; paused?: boolean }) => {
+      await call('automation.saveRepeat', { projectId, viewKey, ...x });
+      q.reload();
+    },
+    [projectId, viewKey, q],
+  );
+  const setRepeatAside = useCallback(
+    async (id: string, aside: boolean) => {
+      await call(aside ? 'automation.archiveRepeat' : 'automation.restoreRepeat', { projectId, id });
+      q.reload();
+    },
+    [projectId, q],
+  );
+  // Noms des modèles et des colonnes pour dire une répétition : relus avec la fenêtre (le tableau est lu une fois à son ouverture).
+  const [names, setNames] = useState<{ templates: Map<string, string>; columns: Map<string, string> }>({ templates: new Map(), columns: new Map() });
+  const hasRepeats = (d?.state?.cardRepeats.length ?? 0) > 0;
+  useEffect(() => {
+    if (skip || !hasRepeats) return;
+    let live = true;
+    void board().then((ctx) => live && setNames({ templates: new Map(ctx.templates.map((t) => [t.id, t.title])), columns: new Map(ctx.columns.map((c) => [c.id, c.label])) })).catch(() => undefined);
+    return () => void (live = false);
+  }, [skip, hasRepeats, board, d?.state]);
   return {
     ready: d !== undefined && !dead,
     hidden: skip || (d !== undefined && !d.list),
@@ -235,6 +264,10 @@ export function useAutomations(a: { projectId: string; viewKey: string; def: Met
     save,
     setAside,
     setPaused,
+    saveRepeat,
+    setRepeatAside,
+    templateTitle: (id) => names.templates.get(id) ?? '',
+    columnLabel: (id) => names.columns.get(id) ?? null,
     setDueRepeat,
     board,
   };

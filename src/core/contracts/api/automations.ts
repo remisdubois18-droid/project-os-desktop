@@ -100,8 +100,10 @@ export interface CardRepeatRecord {
   dueOffset: number | null;
   paused: boolean;
   archivedAt: Timestamp | null;
-  /** `null` : cadence illisible (contenu discordant reçu) ; la répétition ne s'exécute pas. */
+  /** `false` : cadence illisible (contenu discordant reçu) ; la répétition ne s'exécute pas. */
   readable: boolean;
+  /** La plus récente date pour laquelle une exécution existe (faite, annulée ou interrompue : une date n'est jamais refaite), `null` : aucune. */
+  lastOn: string | null;
 }
 
 export interface AutomationState {
