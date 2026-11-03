@@ -1364,7 +1364,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
         )}
         {boardDialog === 'export' && (
           <Modal title={EXPORT_TITLE} onClose={() => { setBoardDialog(null); focusUi('[data-testid="kanban-board-menu"]'); }} footer={<Button onClick={() => { setBoardDialog(null); focusUi('[data-testid="kanban-board-menu"]'); }}>{EXPORT_CLOSE}</Button>}>
-            <ExportProjectPanel projectId={ctx.project.id} projectName={ctx.project.name} />
+            <ExportProjectPanel projectId={ctx.project.id} projectName={ctx.project.name} focusSubmit />
           </Modal>
         )}
         {automationsOpen && <AutomationsDialog ui={automations} onClose={() => setAutomationsOpen(false)} editorBoard={automations.board} />}
