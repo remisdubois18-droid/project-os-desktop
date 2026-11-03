@@ -298,8 +298,12 @@ Un message est ce qu’**un fichier dit**, pas un fait : voir les limites ci-des
   don n’a pas de ligne de prêt, donc pas de confirmation après sa restauration.
 - **Le message de fin de prêt est ce qu’un fichier dit, et seulement d’une personne que vous avez reconnue** : un fichier de retour ou de
   reprise n’en fait apparaître un que s’il est signé par cet ordinateur ou par une personne que vous avez reconnue (bouton « C’est bien
-  cette personne », dans « Partage de projets »). **Tant que vous n’avez pas reconnu la personne, vous ne voyez aucun message** (le fichier,
-  lui, est dans la liste, avec le bouton pour la reconnaître) ; un faux fichier déposé par un inconnu ne fabrique donc plus de message.
+  cette personne », dans « Partage de projets »). **Tant que vous n’avez pas reconnu la personne, vous ne voyez aucun message de fin de prêt** (le fichier,
+  lui, est dans la liste, avec le bouton pour la reconnaître) ; un faux fichier déposé par un inconnu ne fabrique donc pas de message de prêt.
+  À la place, un message **neutre** s’affiche au lancement : « Un fichier d’une personne non reconnue est dans le dossier partagé. » Il ne dit ni le
+  projet, ni le nom de la personne, ni le contenu, ni combien de fichiers ; son bouton ouvre « Partage de projets » pour la reconnaître. Un
+  fichier non signé ou à la signature fausse ne l’affiche pas ; « Fermer » le range dans les réglages du poste, et il ne revient que si une
+  autre personne non reconnue apparaît.
   Un fichier retiré du dossier fait cesser le message, un dossier
   qui ne répond pas n’en donne **aucun** (et aucune erreur) ; « Paul a repris la main » n’écrit aucun fichier, personne n’en est
   averti ; une date dépassée ne termine rien ; « remplacé » n’est pas annoncé. Le message fermé est dans les réglages du poste :
