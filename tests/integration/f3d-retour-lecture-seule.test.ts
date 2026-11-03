@@ -1,0 +1,160 @@
+/**
+ * F3D (UC-42 partiel ; D-132 (4), D-136) — après « Rendre le projet », la copie de Marie se lit mais ne se modifie plus.
+ * Postes simulés (Paul, Marie, Léa), horloges injectées : aucun essai ne dépend du jour. Constat rouge avant le code (cités au journal).
+ */
+import { afterEach, describe, expect, it } from 'vitest';
+import { call, relayKit, spaceFingerprint, type RelayKit, type Station } from './f3-montage';
+import { marieWorks, pathIn, setDay, sql, takeAt, inspectAt } from './f3-retour-montage';
+
+let kit: RelayKit;
+afterEach(() => kit?.env.cleanup());
+const P = (): string => kit.seed.projectId;
+const fail = async (p: Promise<unknown>): Promise<any> => {
+  try {
+    await p;
+  } catch (e) {
+    return e;
+  }
+  throw new Error('un refus était attendu');
+};
+const fp = (s: Station): string => spaceFingerprint(s.app.requireSession().db, ['events', 'project_relays']);
+const READ_ONLY = 'handed_back_read_only';
+const edit = async (s: Station, title: string, id = kit.seed.items.a1) => {
+  const item = await call(s.app, 'items.get', { id });
+  return call(s.app, 'items.update', { id, rev: item.rev, title });
+};
+const refusedReadOnly = async (p: Promise<unknown>, s: Station = kit.marie): Promise<void> => {
+  const before = fp(s);
+  const e = await fail(p);
+  expect(e.code).toBe('FORBIDDEN');
+  expect(e.details).toMatchObject({ reason: READ_ONLY, projectId: P(), counterpartName: 'Paul' });
+  expect(e.details.token).toBeUndefined();
+  expect(e.message).toContain('Rendu à Paul le 04/11/2026');
+  expect(fp(s)).toBe(before);
+};
+const marieRow = async (): Promise<any> => (await call(kit.marie.app, 'projects.get', { id: P() })).project;
+
+describe('F3D — la copie rendue ne se modifie plus', () => {
+  it('Marie écrit pendant le prêt (permis), rend, puis toute écriture est refusée en entier, sans jeton ni ligne au Journal', async () => {
+    kit = await relayKit();
+    await marieWorks(kit); // Paul prête, Marie reprend, écrit beaucoup de choses, rend (le 2026-11-04)
+    const before = fp(kit.marie);
+    const journal = sql(kit.marie, 'SELECT COUNT(*) AS n FROM events')[0].n;
+    const item = await call(kit.marie.app, 'items.get', { id: kit.seed.items.a1 });
+    const project = await marieRow();
+    await refusedReadOnly(call(kit.marie.app, 'items.update', { id: item.id, rev: item.rev, title: 'Après le rendu' }));
+    await refusedReadOnly(call(kit.marie.app, 'items.create', { projectId: P(), typeKey: 'decision', title: 'Nouvelle' }));
+    await refusedReadOnly(call(kit.marie.app, 'items.delete', { id: item.id, rev: item.rev }));
+    await refusedReadOnly(call(kit.marie.app, 'projects.update', { id: P(), rev: project.rev, name: 'Autre nom' }));
+    await refusedReadOnly(call(kit.marie.app, 'projects.close', { id: P(), rev: project.rev, kind: 'approved', comment: 'Clôture voulue ici' }));
+    await refusedReadOnly(call(kit.marie.app, 'projects.archive', { id: P(), rev: project.rev }));
+    await refusedReadOnly(call(kit.marie.app, 'projects.delete', { id: P(), rev: project.rev }));
+    await refusedReadOnly(call(kit.marie.app, 'comment.add', { itemId: kit.seed.items.a2, text: 'Un commentaire' }));
+    await refusedReadOnly(call(kit.marie.app, 'label.create', { projectId: P(), name: 'Étiquette', color: 'bleu' }));
+    expect(fp(kit.marie)).toBe(before);
+    expect(sql(kit.marie, 'SELECT COUNT(*) AS n FROM events')[0].n).toBe(journal);
+    expect(sql(kit.marie, "SELECT COUNT(*) AS n FROM events WHERE action LIKE '%denied%' OR action LIKE '%refus%'")[0].n).toBe(0);
+  });
+
+  it('confirmLentWrite est « plus valable » ; les lectures passent', async () => {
+    kit = await relayKit();
+    await marieWorks(kit);
+    const e = await fail(call(kit.marie.app, 'projectfile.confirmLentWrite', { projectId: P(), token: 'x'.repeat(36) }));
+    expect(e.message).toContain('plus valable');
+    expect((await call(kit.marie.app, 'items.get', { id: kit.seed.items.a1 })).title).toContain('(Marie)');
+    expect((await call(kit.marie.app, 'projects.list', {})).length).toBeGreaterThan(0);
+  });
+
+  it('un second « Rendre » donne not_lent quand le fichier est écrit', async () => {
+    kit = await relayKit();
+    await marieWorks(kit);
+    const e = await fail(call(kit.marie.app, 'projectfile.handBack', { projectId: P(), plain: true }));
+    expect(e.details.reason).toBe('not_lent');
+  });
+
+  it('Donner est refusé (aperçu et don), sans rien écrire', async () => {
+    kit = await relayKit();
+    await marieWorks(kit);
+    const before = kit.state(kit.marie);
+    for (const m of ['projectfile.givePreview', 'projectfile.give']) {
+      const e = await fail(call(kit.marie.app, m, { projectId: P(), plain: true, to: 'Léa' }));
+      expect(e.details.reason).toBe('handed_back_give');
+    }
+    expect(kit.state(kit.marie)).toBe(before);
+  });
+
+  it('le champ servi est présent chez Marie seulement, absent chez Paul', async () => {
+    kit = await relayKit();
+    await marieWorks(kit);
+    expect(await marieRow()).toMatchObject({ handedBack: { to: 'Paul', at: '2026-11-04T10:00:00.000Z' } });
+    const listed = (await call(kit.marie.app, 'projects.list', {})).find((p: any) => p.id === P());
+    expect(listed.handedBack).toMatchObject({ to: 'Paul' });
+    expect((await call(kit.paul.app, 'projects.get', { id: P() })).project.handedBack).toBeUndefined();
+    expect((await call(kit.paul.app, 'projects.list', {})).find((p: any) => p.id === P()).handedBack).toBeUndefined();
+  });
+
+  it('Q1 : Enregistrer et Exporter le projet passent depuis la copie rendue, puis un nouveau prêt de Paul met encore la copie à jour', async () => {
+    kit = await relayKit();
+    const { back } = await marieWorks(kit);
+    const saved = await call(kit.marie.app, 'projectfile.deposit', { projectId: P(), plain: true });
+    expect(saved.fileName).toMatch(/\.posprojet$/);
+    await takeAt(pathIn(kit, back), kit.paul); // Paul reprend le retour
+    setDay(kit, '2026-11-05');
+    const again = await call(kit.paul.app, 'projectfile.give', { projectId: P(), plain: true, to: 'Marie', until: '2026-11-20' });
+    expect((await takeAt(pathIn(kit, again), kit.marie)).mode).toBe('updated');
+    expect(sql(kit.marie, "SELECT state, role FROM project_relays WHERE state = 'open'")).toEqual([{ state: 'open', role: 'holds' }]);
+    expect((await marieRow()).handedBack).toBeUndefined();
+    await edit(kit.marie, 'Marie réécrit');
+    // …et peut rendre de nouveau.
+    setDay(kit, '2026-11-06');
+    const back2 = await call(kit.marie.app, 'projectfile.handBack', { projectId: P(), plain: true });
+    expect(back2.fileName).toMatch(/retour/);
+    expect((await marieRow()).handedBack).toBeDefined();
+  });
+
+  it('Q2 : un simple « Enregistrer » de Paul se reprend refusé (aperçu et reprise) ; un don à Léa repris avec motif rend l’écriture', async () => {
+    kit = await relayKit({ lea: true });
+    await marieWorks(kit);
+    const plain = await call(kit.paul.app, 'projectfile.deposit', { projectId: P(), plain: true });
+    const before = kit.state(kit.marie);
+    const insp = await inspectAt(pathIn(kit, plain), kit.marie);
+    expect(insp.blockers.map((b: any) => b.reason)).toContain('handed_back_update');
+    const e = await fail(takeAt(pathIn(kit, plain), kit.marie, 'Je veux ce fichier'));
+    expect(e.details.reason).toBe('handed_back_update');
+    expect(kit.state(kit.marie)).toBe(before);
+  });
+
+  it('Paul reprend le retour, redonne à Marie : une seule ligne ouverte, l’écriture revient', async () => {
+    kit = await relayKit();
+    const { back } = await marieWorks(kit);
+    await takeAt(pathIn(kit, back), kit.paul);
+    setDay(kit, '2026-11-05');
+    const again = await call(kit.paul.app, 'projectfile.give', { projectId: P(), plain: true, to: 'Marie', until: '2026-11-20' });
+    await takeAt(pathIn(kit, again), kit.marie);
+    expect(sql(kit.marie, "SELECT COUNT(*) AS n FROM project_relays WHERE state = 'open'")[0].n).toBe(1);
+    expect((await edit(kit.marie, 'Écrit de nouveau')).title).toBe('Écrit de nouveau');
+  });
+
+  it('Paul « reprend la main » puis reprête : history_older (rien écrit) ou history_diverged (écrit) ; lecture seule maintenue', async () => {
+    kit = await relayKit();
+    await marieWorks(kit);
+    await call(kit.paul.app, 'projectfile.reclaim', { projectId: P(), motive: 'Je reprends la main' });
+    const again = await call(kit.paul.app, 'projectfile.give', { projectId: P(), plain: true, to: 'Marie', until: '2026-11-20' });
+    const e1 = await fail(takeAt(pathIn(kit, again), kit.marie));
+    expect(['history_older', 'history_diverged', 'handed_back_update']).toContain(e1.details.reason);
+    await refusedReadOnly(edit(kit.marie, 'Toujours refusé'));
+  });
+
+  it('C7 : un rendu sans fichier reste en lecture seule ; « Rendre » refait le retour, que Paul reprend sans motif ; ensuite not_lent', async () => {
+    kit = await relayKit();
+    await marieWorks(kit);
+    kit.marie.app.requireSession().db.run('UPDATE project_relays SET file_name = NULL, file_body_sha256 = NULL WHERE closed_reason = ?', 'handed_back');
+    await refusedReadOnly(edit(kit.marie, 'Refusé sans fichier'));
+    expect((await call(kit.marie.app, 'projectfile.relays', {})).find((r: any) => r.closedReason === 'handed_back').fileWritten).toBe(false);
+    const redo = await call(kit.marie.app, 'projectfile.handBack', { projectId: P(), plain: true });
+    expect(redo.fileName).toMatch(/retour/);
+    expect(sql(kit.marie, "SELECT file_name FROM project_relays WHERE closed_reason = 'handed_back'")[0].file_name).toBe(redo.fileName);
+    expect((await takeAt(pathIn(kit, redo), kit.paul)).mode).toBe('updated');
+    expect((await fail(call(kit.marie.app, 'projectfile.handBack', { projectId: P(), plain: true }))).details.reason).toBe('not_lent');
+  });
+});

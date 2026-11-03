@@ -144,6 +144,12 @@ export interface Project {
    * `true` seulement quand l'entité vient de `sync_copy_documents` ; absent ou indéfini pour toute donnée réelle.
    */
   copy?: true;
+  /**
+   * Copie **rendue** (F3D, D-132 (4)) : ce poste a emprunté ce projet puis l'a rendu ; il se lit, il ne se modifie plus. Rempli par
+   * le service dans `projects.list` et `projects.get` seulement, **présent seulement quand la copie est rendue** (comme `copy`) ;
+   * jamais écrit, ne voyage pas. `to` : à qui (nettoyé), `at` : quand.
+   */
+  handedBack?: { to: string | null; at: Timestamp };
 }
 
 export interface ProjectSummary extends Project {
