@@ -123,6 +123,14 @@ describe('T9b : copier le tableau avec ses cartes', () => {
     const { result } = await copyLikeTheScreen(app, project.id, { withCards: true });
     expect((await app.call('items.list', { projectId: result.project!.id })).map((i) => i.title).sort()).toEqual(['Alice', 'Bob']);
   });
+  it('les boutons et les répétitions du tableau d’origine (T11) ne sont pas copiés ; ils restent sur l’origine', async () => {
+    const { app, project } = await make();
+    await app.call('automation.saveButton', { projectId: project.id, viewKey: VIEW, scope: 'card', title: 'Marquer fait', spec: { target: { kind: 'card' }, steps: [{ kind: 'done', done: true }] } });
+    expect((await app.call('automation.list', { projectId: project.id })).buttons).toHaveLength(1);
+    const { result } = await copyLikeTheScreen(app, project.id, { withCards: true });
+    expect((await app.call('automation.list', { projectId: result.project!.id })).buttons).toEqual([]);
+    expect((await app.call('automation.list', { projectId: project.id })).buttons).toHaveLength(1);
+  });
   it('un tableau sans colonne : les cartes se copient sans rangement', async () => {
     const { app } = await make();
     const empty = await app.call('projects.create', { name: 'Vide', methodKey: 'builtin.board' });
