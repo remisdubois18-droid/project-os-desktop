@@ -8,6 +8,7 @@
  * titre d'une carte non lue n'atteint le document**. Le serveur ne filtre pas l'archive : seul l'écran exclut les cartes archivées.
  * Destination : mêmes refus que `projectfile.build` (`checkDestination`), que `prepareExportTarget` ne fait pas à lui seul.
  */
+import { existsSync, statSync } from 'node:fs';
 import { basename, extname } from 'node:path';
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
 import { PosError } from '../../../core/contracts/errors';
@@ -33,6 +34,8 @@ export async function exportBoard(ctx: ModuleContext, p: ApiParams<'documents.ex
   const session = ctx.requireSession();
   // Destination d'abord : rien n'est lu ni imprimé si elle est refusée.
   checkFileName(p.targetPath);
+  // Un dossier n'est jamais complété en « dossier.pdf » à côté de lui : l'extension imposée ne vaut que pour un nom de fichier.
+  if (existsSync(p.targetPath) && statSync(p.targetPath).isDirectory()) throw new PosError('VALIDATION', 'Le chemin indiqué est un dossier : ajoutez un nom de fichier.', { path: p.targetPath });
   const target = prepareExportTarget(p.targetPath, { workspaceDir: session.info.directory, overwrite: p.overwrite, what: 'Le PDF du tableau', example: 'C:\\Users\\vous\\Documents\\tableau.pdf', extension: PDF_EXTENSION });
   checkFileName(target.path);
 

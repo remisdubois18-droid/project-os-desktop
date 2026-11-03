@@ -36,7 +36,7 @@ export interface PrintColumn {
 const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 
 /** Caractères de contrôle (sauts de ligne compris) : jamais dans un nom de colonne imprimé. */
-export const CONTROL_CHARS = /[\u0000-\u001f\u007f-\u009f  ]/;
+export const CONTROL_CHARS = new RegExp('[\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]');
 
 /** Nom de colonne imprimé : sans caractère de contrôle, 60 signes au plus (`cutColumnName`), jamais vide. Idempotent. */
 export function printColumnLabel(label: string): string {
