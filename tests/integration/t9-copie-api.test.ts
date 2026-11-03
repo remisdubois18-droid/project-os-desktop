@@ -182,6 +182,19 @@ describe('T9b : arrêt, échec, droits', () => {
     expect(result.columnsDone).toBe(3);
     expect(await snapshot(app, project.id)).toBe(before);
   });
+  it('version de méthode dépréciée : la phrase du service est dite, rien n’est créé, la source est intacte', async () => {
+    const { app, project } = await make();
+    const before = await snapshot(app, project.id);
+    const projectsBefore = (await app.call('projects.list', {})).length;
+    await app.call('methods.deprecate', { key: 'builtin.board', version: '1.2.0', reason: 'Essai' });
+    const { result } = await copyLikeTheScreen(app, project.id, { withCards: false });
+    expect(result.project).toBeNull();
+    expect(result.failure).toMatchObject({ stage: 'project', code: 'VALIDATION' });
+    expect(result.failure!.message).toMatch(/dépréciée/);
+    expect((await app.call('projects.list', {})).length).toBe(projectsBefore);
+    await app.call('methods.reinstate', { key: 'builtin.board', version: '1.2.0' });
+    expect(await snapshot(app, project.id)).toBe(before);
+  });
   it('création refusée : rien n’est écrit', async () => {
     const { app, project } = await make();
     const { result } = await copyLikeTheScreen(app, project.id, { withCards: false, name: '   ' }).catch((e) => ({ result: { failure: e as PosError } }));
