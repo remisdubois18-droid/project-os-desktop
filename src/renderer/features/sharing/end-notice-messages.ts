@@ -34,3 +34,18 @@ export function nextFocusAfterClose(all: readonly ProjectEndNotice[], closedId: 
   const rest = shownNotices(withoutNotice(all, closedId)).shown;
   return rest[0]?.id ?? null;
 }
+
+/**
+ * F3C (D-129) : le message neutre d'un fichier d'une personne non reconnue. Mots simples ; ni nom de projet, ni nom ou empreinte
+ * de personne, ni contenu, ni nombre (même avec plusieurs fichiers, le texte ne change pas). Le bouton mène à la page Partage,
+ * où l'on reconnaît la personne (« C'est bien cette personne », D-88).
+ */
+export const UNKNOWN_FILE_TEXT = 'Un fichier d’une personne non reconnue est dans le dossier partagé.';
+export const UNKNOWN_FILE_SEE = 'Voir dans Partage de projets';
+export const UNKNOWN_FILE_SEE_LABEL = 'Voir le fichier d’une personne non reconnue dans Partage de projets, pour la reconnaître';
+export const UNKNOWN_FILE_CLOSE_LABEL = 'Fermer le message sur la personne non reconnue';
+/** Identifiant de repère du message neutre pour le focus (`data-end-notice-close`) : l'identifiant opaque n'est jamais écrit dans la page. */
+export const UNKNOWN_FILE_DOM_ID = 'unknown-file';
+
+/** Où va le focus quand le message neutre disparaît : le « Fermer » d'un message de prêt s'il en reste, sinon aucun (la page choisit). */
+export const focusAfterUnknownClose = (all: readonly ProjectEndNotice[]): string | null => shownNotices(all).shown[0]?.id ?? null;

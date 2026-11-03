@@ -422,6 +422,12 @@ export interface ProjectFileRefreshed {
 
 export interface ProjectEndNotices {
   notices: ProjectEndNotice[];
+  /**
+   * F3C (D-129) : présent quand le dossier partagé contient un fichier signé par une personne que ce poste ne reconnaît pas encore
+   * (état `unknown` seul) et que le message n'a pas été fermé. **Neutre** : un seul indicateur, jamais un nom, un titre, une empreinte
+   * ni un nombre. `id` est opaque (il ne sert qu'à fermer le message aux réglages du poste) et change quand une autre personne inconnue apparaît.
+   */
+  unknownFile?: { id: string };
 }
 
 /** Réponse de `projectfile.confirmLentWrite` (F3B). */
