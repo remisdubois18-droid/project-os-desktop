@@ -3,7 +3,7 @@
  * ce module sont préfixées par `rule.`. Seul le responsable du module modifie ce fichier.
  *
  * Principes :
- * - tables propres répliquées, de portée projet (`automation_rules`, `rule_runs`, puis `rule_settings` au lot T12b) ; **aucune méthode ne
+ * - tables propres répliquées, de portée projet (`automation_rules`, `rule_runs`, puis `rule_settings` au lot T12b, `rule_fired` au lot T12c) ; **aucune méthode ne
  *   déclenche de geste** : une règle agit à l'écran, à l'occasion d'un geste de la personne, par les méthodes existantes (`board.*`,
  *   `label.*`, `comment.add`) ; le rejeu transporte des lignes et des écritures ordinaires, il n'exécute rien (D-112) ;
  * - une règle est une liste fermée (`domain/automation-rules.ts`), jamais un texte qui s'exécute ; elle ne change jamais l'échéance, le
@@ -11,6 +11,9 @@
  * - la **pause** est celle de T11 (`automation.setPaused`) : une seule pause pour les boutons et les règles ;
  * - une exécution commence par `rule.begin` (ligne « démarrée », compte pour le plafond de l'heure), puis les gestes, puis `rule.finish` ;
  *   `rule.skip` écrit une exécution sautée (raison de la liste fermée) ;
+ * - T12c : une règle d'échéance (`dueIn`, `dueToday`, `overdue`) agit à l'ouverture de l'application ; `rule.claimFired` réclame la marque « cette règle a agi
+ *   sur cette carte pour cette échéance » (refusée si elle existe déjà), puis l'écran enchaîne `rule.begin`, les gestes et `rule.finish` ; il n'y a ni
+ *   `rule.runDue` ni moteur serveur ;
  * - tous les schémas sont stricts.
  */
 import { z } from 'zod';
@@ -48,6 +51,19 @@ export interface RuleRunRecord {
   reason: SkipReason | null;
   startedAt: Timestamp;
   startedBy: string;
+}
+
+/** Marque d'une règle d'échéance : « la règle a agi sur cette carte pour cette échéance » (T12c). */
+export interface RuleFiredRecord {
+  ruleId: string;
+  itemId: string;
+  /** Échéance de la carte + seuil (`2026-03-10:in3`, `:today`, `:overdue`). */
+  fireKey: string;
+}
+
+export interface RulesFired {
+  projectId: string;
+  fired: RuleFiredRecord[];
 }
 
 export interface RulesState {
@@ -89,6 +105,12 @@ export const ruleParams = {
   'rule.skip': z.strictObject({ projectId: idSchema, ruleId: replayIdSchema, cardId: replayIdSchema, reason, station: z.string().min(1).max(64) }),
   /** T12b : plafond d'actions de règles par heure et par projet (valeur absolue, de 10 à 500). */
   'rule.setCap': z.strictObject({ projectId: idSchema, maxPerHour: z.number().int().min(RULE_CAP_MIN).max(RULE_CAP_MAX) }),
+  /**
+   * T12c : marques des règles d'échéance déjà appliquées (lecture, pour ne pas réclamer deux fois ce qui l'est déjà). `fireKey` et `today` ne sont
+   * pas jugés par le transport : le noyau (`validateFireKey`, `validateDay`) refuse en entier une forme hostile ou une date impossible, avec sa phrase.
+   */
+  'rule.listFired': z.strictObject({ projectId: idSchema }),
+  'rule.claimFired': z.strictObject({ projectId: idSchema, ruleId: replayIdSchema, itemId: replayIdSchema, fireKey: z.string().max(64), today: z.string().max(64) }),
 };
 
 export interface RuleResults {
@@ -101,6 +123,8 @@ export interface RuleResults {
   'rule.finish': RuleRunRecord;
   'rule.skip': RuleRunRecord;
   'rule.setCap': RulesState;
+  'rule.listFired': RulesFired;
+  'rule.claimFired': RuleFiredRecord;
 }
 
 export type RulesApi = ModuleApi<typeof ruleParams, RuleResults>;

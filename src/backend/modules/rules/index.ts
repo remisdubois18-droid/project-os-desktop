@@ -19,6 +19,8 @@ function createRuleHandlers(ctx: ModuleContext): Handlers<keyof RulesApi & strin
     'rule.finish': (p) => c().finish(p),
     'rule.skip': (p) => c().skip(p),
     'rule.setCap': (p) => c().setCap(p.projectId, p.maxPerHour),
+    'rule.listFired': (p) => c().listFired(p.projectId),
+    'rule.claimFired': (p) => c().claimFired(p),
   };
 }
 
@@ -31,10 +33,11 @@ export const rulesModule: BackendModule = {
    * par `session.newEntityId()` (imposés au rejeu). **Aucune méthode du module ne déclenche de geste** : le rejeu transporte des lignes et des
    * écritures ordinaires, il n'exécute jamais une règle.
    */
-  replication: { replicatedTables: ['automation_rules', 'rule_runs', 'rule_settings'] },
+  replication: { replicatedTables: ['automation_rules', 'rule_runs', 'rule_settings', 'rule_fired'] },
   tableScopes: {
     automation_rules: { kind: 'project', project: { column: 'project_id' } },
     rule_runs: { kind: 'project', project: { column: 'project_id' } },
     rule_settings: { kind: 'project', project: { column: 'project_id' } },
+    rule_fired: { kind: 'project', project: { column: 'project_id' } },
   },
 };

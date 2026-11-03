@@ -6,12 +6,12 @@
 import { useId, useState } from 'react';
 import type { RuleRecord } from '../../../../core/contracts/api/rules';
 import { ONLY_CHOICES, THEN_CHOICES, WHEN_CHOICES } from '../../../../core/domain/automation-rule-text';
-import { RULE_ACTIONS_MAX, RULE_CONDITIONS_MAX, validateRuleSpec, type RuleSpec } from '../../../../core/domain/automation-rules';
-import { needsColumn, needsLabel, toDraft, toSpec, type Draft, type OnlyKind, type ThenKind, type WhenKind } from './rules-draft';
+import { RULE_ACTIONS_MAX, RULE_CONDITIONS_MAX, RULE_DUE_DAYS_MAX, RULE_DUE_DAYS_MIN, validateRuleSpec, type RuleSpec } from '../../../../core/domain/automation-rules';
+import { isDueKind, needsColumn, needsLabel, toDraft, toSpec, type Draft, type OnlyKind, type ThenKind, type WhenKind } from './rules-draft';
 import { Button, Modal } from '../../../components/ui';
 import {
   EDITOR_ADD_ONLY, EDITOR_ADD_THEN, EDITOR_CANCEL, EDITOR_COLUMN, EDITOR_COMMENT, EDITOR_EDIT, EDITOR_LABEL, EDITOR_LIMITS, EDITOR_NAME, EDITOR_NEEDS, EDITOR_NEW,
-  EDITOR_ONLY, EDITOR_PICK, EDITOR_REMOVE, EDITOR_SAVE, EDITOR_THEN, EDITOR_WHEN,
+  DUE_EDITOR_NOTE, EDITOR_DAYS, EDITOR_ONLY, EDITOR_PICK, EDITOR_REMOVE, EDITOR_SAVE, EDITOR_THEN, EDITOR_WHEN,
 } from './kanban-rules-messages';
 
 interface Props {
@@ -28,7 +28,7 @@ export function KanbanRuleEditor({ rule, columns, labels, busy, onSave, onClose 
   const [draft, setDraft] = useState<Draft>(() => toDraft(rule));
   const [error, setError] = useState('');
   const complete = (): boolean =>
-    (!needsColumn(draft.when.kind) && !needsLabel(draft.when.kind) ? true : draft.when.ref !== '') &&
+    (draft.when.kind === 'dueIn' ? draft.when.ref !== '' : !needsColumn(draft.when.kind) && !needsLabel(draft.when.kind) ? true : draft.when.ref !== '') &&
     draft.only.every((c) => (needsColumn(c.kind) || needsLabel(c.kind) ? c.ref !== '' : true)) &&
     draft.then.every((a) => (needsColumn(a.kind) || needsLabel(a.kind) ? a.ref !== '' : a.kind === 'comment' ? a.text.trim() !== '' : true));
   const submit = async () => {
@@ -81,6 +81,20 @@ export function KanbanRuleEditor({ rule, columns, labels, busy, onSave, onClose 
             ))}
           </select>
           {pick(draft.when.kind, draft.when.ref, (v) => setDraft({ ...draft, when: { ...draft.when, ref: v } }))}
+          {draft.when.kind === 'dueIn' && (
+            <input
+              type="number"
+              inputMode="numeric"
+              min={RULE_DUE_DAYS_MIN}
+              max={RULE_DUE_DAYS_MAX}
+              step={1}
+              aria-label={EDITOR_DAYS}
+              value={draft.when.ref}
+              onChange={(e) => setDraft({ ...draft, when: { ...draft.when, ref: e.target.value } })}
+              data-testid="rule-editor-days"
+            />
+          )}
+          {isDueKind(draft.when.kind) && <p className="small muted" data-testid="rule-editor-due-note">{DUE_EDITOR_NOTE}</p>}
         </fieldset>
         <fieldset className="rules-choice">
           <legend>{EDITOR_ONLY}</legend>
