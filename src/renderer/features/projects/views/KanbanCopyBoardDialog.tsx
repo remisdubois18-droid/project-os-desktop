@@ -91,7 +91,7 @@ export function KanbanCopyBoardDialog({ project, view, types, cardCount, onClose
           </Button>
         ) : (
           <>
-            <Button onClick={onClose}>{BOARD_COPY_CLOSE}</Button>
+            <Button onClick={onClose} data-testid="board-copy-close">{BOARD_COPY_CLOSE}</Button>
             {run.result?.project && (
               <Button variant="primary" onClick={() => onOpen(run.result!.project!.id)} data-testid="board-copy-open">
                 {BOARD_COPY_OPEN}
