@@ -70,7 +70,7 @@ export function columnMenuEntries(s: ColumnMenuState): ColumnMenuKey[] {
   return keys;
 }
 
-export type BoardMenuKey = 'columns' | 'foldAll' | 'unfoldAll' | 'labels' | 'select' | 'templates' | 'automations' | 'rules' | 'archive' | 'copyBoard' | 'saveModel' | 'history' | 'close' | 'reopen';
+export type BoardMenuKey = 'columns' | 'foldAll' | 'unfoldAll' | 'labels' | 'select' | 'templates' | 'automations' | 'rules' | 'archive' | 'copyBoard' | 'saveModel' | 'print' | 'exportProject' | 'history' | 'close' | 'reopen';
 
 export interface BoardMenuState {
   status: ProjectState;
@@ -94,6 +94,10 @@ export interface BoardMenuState {
   canCopyBoard?: boolean;
   /** T9b : « Garder comme modèle de tableau… » : mêmes conditions, avec un compte choisi (équipe) et le droit de garder un modèle. */
   canSaveModel?: boolean;
+  /** T9c : « Imprimer en colonnes… » : tout compte qui lit le projet (lecture même partielle), tableau avec au moins une colonne, hors copie reçue ; offerte aussi sur un projet clos ou archivé (c'est une lecture). */
+  canPrint?: boolean;
+  /** T9c : « Exporter le projet… » : espace individuel, droit d'administration de sauvegarde lu sans trace, projet ni prêté ni donné, hors copie reçue ; offerte aussi sur un projet clos ou archivé. */
+  canExportProject?: boolean;
   /** T6a : « Tout replier » : au moins deux colonnes visibles dont une autre que la première est dépliée ; un état d'écran, offert même en lecture seule. */
   canFoldAll?: boolean;
   /** T6a : « Tout déplier » : au moins une colonne est repliée. */
@@ -117,6 +121,8 @@ export function boardMenuEntries(s: BoardMenuState): BoardMenuKey[] {
   if (s.status === 'active' && !s.copy && s.canArchive === true) keys.push('archive');
   if (!s.copy && s.canCopyBoard === true) keys.push('copyBoard');
   if (!s.copy && s.canSaveModel === true) keys.push('saveModel');
+  if (!s.copy && s.canPrint === true) keys.push('print');
+  if (!s.copy && s.canExportProject === true) keys.push('exportProject');
   keys.push('history');
   if (!s.copy) {
     if (s.status === 'active' && s.canClose) keys.push('close');

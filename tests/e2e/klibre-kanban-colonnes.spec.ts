@@ -212,7 +212,7 @@ test('clavier seul : les commandes de colonne ont une voie sans glisser, avec le
   const openButton = boardMenuButton(page);
   await tabUntilFocused(page, openButton);
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('menuitem', { name: 'Colonnes…' })).toBeFocused();
+  await expect(page.getByRole('menuitem', { name: 'Colonnes…', exact: true })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(panel(page)).toBeVisible();
   await page.keyboard.press('Escape');
