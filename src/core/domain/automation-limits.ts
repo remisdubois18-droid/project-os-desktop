@@ -30,3 +30,6 @@ export const RUNS_WITH_EFFECTS_MAX = 200;
 export const BUTTON_SPEC_MAX_BYTES = 32 * 1024;
 /** Écart toléré entre l'horloge d'un poste et le `today` qu'il envoie (jours). */
 export const TODAY_SKEW_DAYS = 2;
+
+/** Occurrences rangées rendues par `automation.list` (les plus récentes d'abord ; les autres restent archivées et restaurables). */
+export const DUE_OCCURRENCES_LISTED_MAX = 200;

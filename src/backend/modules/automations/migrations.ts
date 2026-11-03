@@ -60,4 +60,46 @@ export const automationsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'automations.0002_due_repeats',
+    description: 'Échéance qui se répète : séries et occurrences rangées',
+    up(db) {
+      db.exec(`
+        -- Une série : l'échéance d'une carte revient (tous les N jours, semaines ou mois). Elle est portée par la carte propre du moment
+        -- (target_card, sans suffixe _id : la carte peut disparaître) ; une règle retirée est mise de côté (archived_at), jamais supprimée.
+        CREATE TABLE automation_due_repeats (
+          series TEXT PRIMARY KEY,
+          project_id TEXT NOT NULL REFERENCES projects (id),
+          view_key TEXT NOT NULL,
+          target_card TEXT NOT NULL,
+          unit TEXT NOT NULL CHECK (unit IN ('day', 'week', 'month')),
+          every INTEGER NOT NULL CHECK (every BETWEEN 1 AND 365),
+          anchor_day INTEGER NOT NULL CHECK (anchor_day BETWEEN 1 AND 31),
+          paused INTEGER NOT NULL DEFAULT 0,
+          archived_at TEXT,
+          archived_by TEXT,
+          created_at TEXT NOT NULL,
+          created_by TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          updated_by TEXT NOT NULL
+        );
+        CREATE INDEX automation_due_repeats_project ON automation_due_repeats (project_id, target_card);
+
+        -- Une occurrence rangée : la carte terminée, archivée telle quelle (commentaires, cases, informations), et la carte propre qui la
+        -- remplace. Identifiant déterministe (celui de l'exécution) : deux postes convergent sur UNE ligne. Rien n'est jamais supprimé.
+        CREATE TABLE automation_due_occurrences (
+          id TEXT PRIMARY KEY,
+          project_id TEXT NOT NULL REFERENCES projects (id),
+          series TEXT NOT NULL,
+          card TEXT NOT NULL,
+          next_card TEXT NOT NULL,
+          due_on TEXT NOT NULL,
+          undone INTEGER NOT NULL DEFAULT 0,
+          created_at TEXT NOT NULL,
+          created_by TEXT NOT NULL
+        );
+        CREATE INDEX automation_due_occurrences_series ON automation_due_occurrences (project_id, series);
+      `);
+    },
+  },
 ];
