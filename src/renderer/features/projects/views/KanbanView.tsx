@@ -75,6 +75,8 @@ import { useNavigation } from '../../../shell/navigation';
 import { DueRepeatLayer } from './DueRepeatLayer';
 import { AutomationOpenBanner } from './AutomationOpenBanner';
 import { useAutomations } from './use-automations';
+import { publishCardMoved } from './rules-events';
+import { useRulesEngine } from './use-rules-engine';
 import './kanban-select.css';
 import { CREATED, copyCardRanks, dragCarriesColumn, effectiveFolded, foldRules, intakeAfterSteps, neighbourPlacement, planArrangement, rankAfterSource, runArrangement, type ArrangeAction } from '../../../../core/domain/board-arrange';
 import { columnArrowKey, useColumnDrag } from './use-column-drag';
@@ -165,6 +167,8 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   // Repli en lecture seule (lecture limitée, copie partielle) : aucune carte ne se déplace, rien ne se range.
   const moveLocked = readOnly || board.fallback;
   const automations = useAutomations({ projectId: ctx.project.id, viewKey: view.key, def, skip: copy, writable: !moveLocked && !copy });
+  // T12a : les règles automatiques agissent à l'occasion d'un geste de la personne, sur ce poste (rien n'est publié pour ce qu'un autre poste envoie).
+  useRulesEngine({ projectId: ctx.project.id, viewKey: view.key, def, active: !moveLocked && !copy, onSay: (text) => toast.info(text) });
   // « Commencer avec les étapes de la méthode » vient de créer les colonnes : le focus passe à la première, quand elle apparaît.
   const startFocus = useRef(false);
   useEffect(() => {
@@ -453,6 +457,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
       const limitAsk = limitAskFor(to, item);
       if (limitAsk && !(await guard.ask(limitAsk))) return false;
       await call('board.placeCard', { itemId: item.id, viewKey: view.key, columnId: to.key, ...(rank ? { rank } : {}) });
+      publishCardMoved(ctx.project.id, item.id); // T12a : réveille les règles de la personne (jamais celles d'un geste groupé, d'une copie ni d'un tri)
       toast.success(`${item.ref} → ${to.label}`);
       say(announce, limitNote(to, item.id));
       if (byKeyboard.current) pendingFocus.current = { id: item.id, until: Date.now() + 2500 };
