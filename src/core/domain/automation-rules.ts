@@ -1,0 +1,313 @@
+/**
+ * Règles automatiques « Quand… alors… » du Kanban (T12a, UC-37, UC-42) : modèle, validation, correspondance et garde-fous, en fonctions
+ * pures. Le mot « règle » est déjà pris (`domain/rules.ts` : contrôles de cohérence ; règles de passage d'une méthode) : ce fichier ne
+ * les touche pas. À l'écran : « Règles automatiques ».
+ *
+ * Décisions du propriétaire (D-112), toutes essayées :
+ * - une règle ne déclenche **jamais** une autre règle (seul le geste de la personne réveille les règles : `triggersAutomation`) ;
+ * - une règle déplace, pose ou retire une étiquette, coche « Terminé », ajoute un commentaire fixe, archive — **jamais** l'échéance,
+ *   le responsable ni l'étape ; jamais sur une carte à étapes ;
+ * - 100 actions par heure et par projet au plus (réglable au lot T12b, de 10 à 500).
+ *
+ * Les colonnes et les étiquettes sont citées par leur identifiant ; leur existence dans le projet est jugée par l'appelant (jamais ici).
+ * Ce fichier n'importe que le noyau.
+ */
+import { cutColumnName } from './board';
+import { triggersAutomation, type CardEventKind, type EventOrigin } from './automation-events';
+
+const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const FORBIDDEN_IN_NAME = /[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁠-⁤⁦-⁩﻿]/u;
+
+/* ------------------------------------------------------------------------------------------------ Bornes */
+
+export const RULE_NAME_MAX = 60;
+export const RULE_CONDITIONS_MAX = 2;
+export const RULE_ACTIONS_MAX = 3;
+export const RULE_COMMENT_MAX = 2000;
+/** Règles actives ou non au plus par tableau (les mises de côté ne comptent pas). */
+export const RULES_PER_BOARD_MAX = 30;
+/** Actions de règles au plus par heure et par projet, tant que le projet n'a rien réglé (D-112). */
+export const RULE_CAP_DEFAULT = 100;
+export const RULE_CAP_MIN = 10;
+export const RULE_CAP_MAX = 500;
+/** Taille du texte d'une règle (octets). */
+export const RULE_SPEC_MAX_BYTES = 8 * 1024;
+/** Exécutions rendues par `rule.list`. */
+export const RULE_RUNS_LISTED_MAX = 50;
+/** Une heure glissante, en millisecondes. */
+export const RULE_HOUR_MS = 60 * 60 * 1000;
+
+/* ------------------------------------------------------------------------------------------------ Modèle */
+
+/** Événements qui réveillent une règle (parmi ceux du socle de T11). */
+export const RULE_EVENT_KINDS: readonly CardEventKind[] = ['card.created', 'card.moved', 'card.labelAdded', 'card.done'];
+
+export type RuleTrigger =
+  /** Une carte arrive dans la colonne (créée dans X ou rangée dans X). */
+  | { kind: 'arrives'; column: string }
+  /** L'étiquette est posée sur une carte. */
+  | { kind: 'labelAdded'; label: string }
+  /** Une carte est cochée « Terminé ». */
+  | { kind: 'done' };
+
+export type RuleCondition =
+  | { kind: 'column'; column: string; is: boolean }
+  | { kind: 'label'; label: string; has: boolean }
+  | { kind: 'notDone' };
+
+export type RuleAction =
+  | { kind: 'move'; column: string }
+  | { kind: 'label'; mode: 'add' | 'remove'; label: string }
+  | { kind: 'done'; done: boolean }
+  | { kind: 'comment'; text: string }
+  | { kind: 'archive' };
+
+export interface RuleSpec {
+  when: RuleTrigger;
+  only: RuleCondition[];
+  then: RuleAction[];
+}
+
+export const ACTION_KINDS = ['move', 'label', 'done', 'comment', 'archive'] as const;
+export type RuleActionKind = (typeof ACTION_KINDS)[number];
+
+/** Droit nécessaire à chaque geste (mêmes verbes que les boutons de T11). */
+export const ACTION_RIGHT: Record<RuleActionKind, 'place' | 'setDone' | 'labels' | 'archive' | 'comment'> = {
+  move: 'place',
+  done: 'setDone',
+  label: 'labels',
+  archive: 'archive',
+  comment: 'comment',
+};
+
+export type Check<T> = { ok: true; value: T } | { ok: false; message: string };
+const bad = (message: string): { ok: false; message: string } => ({ ok: false, message });
+const onlyKeys = (o: Record<string, unknown>, keys: readonly string[]): boolean => Object.keys(o).every((k) => keys.includes(k));
+const isId = (v: unknown): v is string => typeof v === 'string' && ID.test(v);
+
+export const SPEC_ILLEGIBLE = 'Cette règle est illisible : mettez-la de côté et recréez-la.';
+export const NO_ACTION_MESSAGE = 'Choisissez au moins une action.';
+export const tooManyActionsMessage = (): string => `Une règle fait ${RULE_ACTIONS_MAX} actions au plus.`;
+export const tooManyConditionsMessage = (): string => `Une règle pose ${RULE_CONDITIONS_MAX} conditions au plus.`;
+
+/* ------------------------------------------------------------------------------------------------ Nom */
+
+/**
+ * Nom d'une règle (facultatif) : blancs réduits, **coupé** à 60 signes par la seule coupe du noyau (`cutColumnName`, idempotente, jamais au
+ * milieu d'une paire de substitution ni d'un accent décomposé). Un nom forgé est **refusé** (caractère de commande, marque de direction,
+ * signe de largeur nulle). Rend `''` pour « sans nom ».
+ */
+export function cleanRuleName(raw: unknown): Check<string> {
+  if (raw === undefined || raw === null) return { ok: true, value: '' };
+  if (typeof raw !== 'string') return bad('Le nom d’une règle est un texte.');
+  if (FORBIDDEN_IN_NAME.test(raw)) return bad('Le nom d’une règle ne peut pas contenir de caractère de commande, de marque de direction ou de signe invisible.');
+  const cut = cutColumnName(raw.replace(/\s+/g, ' ').trim());
+  return { ok: true, value: cut };
+}
+
+/* ------------------------------------------------------------------------------------------------ Lecture / validation */
+
+function parseTrigger(v: unknown): Check<RuleTrigger> {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return bad(SPEC_ILLEGIBLE);
+  const o = v as Record<string, unknown>;
+  if (o.kind === 'arrives') return onlyKeys(o, ['kind', 'column']) && isId(o.column) ? { ok: true, value: { kind: 'arrives', column: o.column } } : bad('Choisissez la colonne.');
+  if (o.kind === 'labelAdded') return onlyKeys(o, ['kind', 'label']) && isId(o.label) ? { ok: true, value: { kind: 'labelAdded', label: o.label } } : bad('Choisissez l’étiquette.');
+  if (o.kind === 'done') return onlyKeys(o, ['kind']) ? { ok: true, value: { kind: 'done' } } : bad(SPEC_ILLEGIBLE);
+  return bad(SPEC_ILLEGIBLE);
+}
+
+function parseCondition(v: unknown): Check<RuleCondition> {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return bad(SPEC_ILLEGIBLE);
+  const o = v as Record<string, unknown>;
+  if (o.kind === 'column') return onlyKeys(o, ['kind', 'column', 'is']) && isId(o.column) && typeof o.is === 'boolean' ? { ok: true, value: { kind: 'column', column: o.column, is: o.is } } : bad('Choisissez la colonne.');
+  if (o.kind === 'label') return onlyKeys(o, ['kind', 'label', 'has']) && isId(o.label) && typeof o.has === 'boolean' ? { ok: true, value: { kind: 'label', label: o.label, has: o.has } } : bad('Choisissez l’étiquette.');
+  if (o.kind === 'notDone') return onlyKeys(o, ['kind']) ? { ok: true, value: { kind: 'notDone' } } : bad(SPEC_ILLEGIBLE);
+  return bad(SPEC_ILLEGIBLE);
+}
+
+function parseAction(v: unknown): Check<RuleAction> {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return bad(SPEC_ILLEGIBLE);
+  const o = v as Record<string, unknown>;
+  switch (o.kind) {
+    case 'move':
+      return onlyKeys(o, ['kind', 'column']) && isId(o.column) ? { ok: true, value: { kind: 'move', column: o.column } } : bad('Choisissez la colonne où ranger la carte.');
+    case 'label':
+      return onlyKeys(o, ['kind', 'mode', 'label']) && (o.mode === 'add' || o.mode === 'remove') && isId(o.label) ? { ok: true, value: { kind: 'label', mode: o.mode, label: o.label } } : bad('Choisissez l’étiquette.');
+    case 'done':
+      return onlyKeys(o, ['kind', 'done']) && typeof o.done === 'boolean' ? { ok: true, value: { kind: 'done', done: o.done } } : bad(SPEC_ILLEGIBLE);
+    case 'archive':
+      return onlyKeys(o, ['kind']) ? { ok: true, value: { kind: 'archive' } } : bad(SPEC_ILLEGIBLE);
+    case 'comment': {
+      if (!onlyKeys(o, ['kind', 'text']) || typeof o.text !== 'string') return bad(SPEC_ILLEGIBLE);
+      const text = o.text.replace(/\r\n?/g, '\n').trim();
+      if (text === '') return bad('Écrivez le texte du commentaire.');
+      if (Array.from(text).length > RULE_COMMENT_MAX) return bad(`Le commentaire est trop long : ${RULE_COMMENT_MAX.toLocaleString('fr-FR')} signes au plus.`);
+      return { ok: true, value: { kind: 'comment', text } };
+    }
+    default:
+      // « échéance », « responsable », « étape » et toute action inconnue : refusés (D-66, D-69, D-112).
+      return bad('Cette action n’existe pas : une règle ne change jamais l’échéance, le responsable ni l’étape.');
+  }
+}
+
+/** Règle reçue (objet) : forme exacte (clé inconnue refusée), bornes tenues. Idempotente. */
+export function validateRuleSpec(value: unknown): Check<RuleSpec> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return bad(SPEC_ILLEGIBLE);
+  const o = value as Record<string, unknown>;
+  if (!onlyKeys(o, ['when', 'only', 'then']) || !Array.isArray(o.only) || !Array.isArray(o.then)) return bad(SPEC_ILLEGIBLE);
+  const when = parseTrigger(o.when);
+  if (!when.ok) return when;
+  if (o.only.length > RULE_CONDITIONS_MAX) return bad(tooManyConditionsMessage());
+  if (o.then.length > RULE_ACTIONS_MAX) return bad(tooManyActionsMessage());
+  if (o.then.length === 0) return bad(NO_ACTION_MESSAGE);
+  const only: RuleCondition[] = [];
+  for (const raw of o.only) {
+    const c = parseCondition(raw);
+    if (!c.ok) return c;
+    only.push(c.value);
+  }
+  const then: RuleAction[] = [];
+  for (const raw of o.then) {
+    const a = parseAction(raw);
+    if (!a.ok) return a;
+    then.push(a.value);
+  }
+  if (then.filter((a) => a.kind === 'move').length > 1) return bad('Une règle range la carte une seule fois.');
+  return { ok: true, value: { when: when.value, only, then } };
+}
+
+/** Texte stocké → règle ; contenu invalide ou trop long = `null` (règle « illisible », jamais d'exception à la lecture). */
+export function readRuleSpec(text: unknown): RuleSpec | null {
+  if (typeof text !== 'string' || text.length > RULE_SPEC_MAX_BYTES) return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  const r = validateRuleSpec(parsed);
+  return r.ok ? r.value : null;
+}
+
+/** Texte à stocker : forme canonique (même règle = même texte). */
+export function serializeRuleSpec(spec: RuleSpec): string {
+  return JSON.stringify({ when: spec.when, only: spec.only, then: spec.then });
+}
+
+/** Colonnes et étiquettes citées par une règle (pour les vérifier dans le projet). */
+export function referencesOf(spec: RuleSpec): { columns: string[]; labels: string[] } {
+  const columns = new Set<string>();
+  const labels = new Set<string>();
+  if (spec.when.kind === 'arrives') columns.add(spec.when.column);
+  if (spec.when.kind === 'labelAdded') labels.add(spec.when.label);
+  for (const c of spec.only) {
+    if (c.kind === 'column') columns.add(c.column);
+    if (c.kind === 'label') labels.add(c.label);
+  }
+  for (const a of spec.then) {
+    if (a.kind === 'move') columns.add(a.column);
+    if (a.kind === 'label') labels.add(a.label);
+  }
+  return { columns: [...columns], labels: [...labels] };
+}
+
+/* ------------------------------------------------------------------------------------------------ Correspondance */
+
+/** Ce que la règle sait de la carte au moment du geste (lu par l'écran, jamais ici). */
+export interface RuleCardView {
+  /** Colonne où la carte s'affiche, `null` si inconnue. */
+  columnId: string | null;
+  done: boolean;
+  labelIds: ReadonlySet<string>;
+}
+
+/** Ce que la règle sait de l'événement : genre, et l'étiquette posée si c'est une pose d'étiquette. */
+export interface RuleEventView {
+  kind: CardEventKind;
+  labelId?: string | undefined;
+}
+
+/** Le déclencheur correspond-il à l'événement (et à la carte, pour une arrivée dans une colonne) ? */
+export function triggerMatches(trigger: RuleTrigger, event: RuleEventView, card: RuleCardView): boolean {
+  switch (trigger.kind) {
+    case 'arrives':
+      return (event.kind === 'card.created' || event.kind === 'card.moved') && card.columnId === trigger.column;
+    case 'labelAdded':
+      return event.kind === 'card.labelAdded' && event.labelId === trigger.label;
+    case 'done':
+      return event.kind === 'card.done';
+  }
+}
+
+export function conditionHolds(c: RuleCondition, card: RuleCardView): boolean {
+  switch (c.kind) {
+    case 'column':
+      return (card.columnId === c.column) === c.is;
+    case 'label':
+      return card.labelIds.has(c.label) === c.has;
+    case 'notDone':
+      return !card.done;
+  }
+}
+
+/** Vrai si l'événement réveille la règle sur cette carte : déclencheur ET toutes les conditions. */
+export function matches(spec: RuleSpec, event: RuleEventView, card: RuleCardView): boolean {
+  return triggerMatches(spec.when, event, card) && spec.only.every((c) => conditionHolds(c, card));
+}
+
+/* ------------------------------------------------------------------------------------------------ Garde-fous */
+
+/** Raisons fermées d'une règle qui n'a pas agi (aucune ne cite un titre, un nom ni un nombre). */
+export const SKIP_REASONS = ['rights', 'cardGone', 'columnGone', 'labelGone', 'steps', 'cap', 'lent'] as const;
+export type SkipReason = (typeof SKIP_REASONS)[number];
+
+export type GuardVerdict = { run: true } | { run: false; why: 'origin' | 'paused' | 'disabled' | 'archived' | 'unreadable' | 'steps' | 'cap' };
+
+export interface GuardInput {
+  origin: EventOrigin | string;
+  paused: boolean;
+  enabled: boolean;
+  archived: boolean;
+  /** `false` : la règle cite une colonne ou une étiquette absente du projet, ou son contenu est illisible. */
+  readable: boolean;
+  /** `true` : la carte suit les étapes de la méthode (jamais touchée : D-66, D-69). */
+  cardOnSteps: boolean;
+  /** Actions déjà comptées dans l'heure écoulée. */
+  usedInHour: number;
+  cap: number;
+}
+
+/**
+ * Décision de garde-fous, fonction pure. L'ordre est celui de la phrase de l'écran : seule la personne réveille une règle (une origine
+ * autre — bouton, répétition, ou une règle — ne déclenche rien : boucle impossible), la pause arrête tout, une règle désactivée, mise
+ * de côté ou à corriger ne tourne pas, une carte à étapes est sautée, le plafond de l'heure coupe.
+ */
+export function guard(g: GuardInput): GuardVerdict {
+  if (!triggersAutomation({ origin: g.origin as EventOrigin })) return { run: false, why: 'origin' };
+  if (g.paused) return { run: false, why: 'paused' };
+  if (g.archived) return { run: false, why: 'archived' };
+  if (!g.enabled) return { run: false, why: 'disabled' };
+  if (!g.readable) return { run: false, why: 'unreadable' };
+  if (g.cardOnSteps) return { run: false, why: 'steps' };
+  if (g.usedInHour >= g.cap) return { run: false, why: 'cap' };
+  return { run: true };
+}
+
+/** Exécutions comptées pour le plafond : celles qui ont commencé dans l'heure glissante (`now` toujours passé, jamais l'horloge ici). */
+export function inLastHour(startedAtIso: string, nowIso: string): boolean {
+  const t = Date.parse(startedAtIso);
+  const n = Date.parse(nowIso);
+  if (!Number.isFinite(t) || !Number.isFinite(n)) return false;
+  return t > n - RULE_HOUR_MS && t <= n;
+}
+
+/** Plafond reçu : entier de 10 à 500. */
+export function validateCap(v: unknown): Check<number> {
+  if (typeof v !== 'number' || !Number.isInteger(v) || v < RULE_CAP_MIN || v > RULE_CAP_MAX) return bad(`Le plafond va de ${RULE_CAP_MIN} à ${RULE_CAP_MAX} actions par heure.`);
+  return { ok: true, value: v };
+}
+
+/** Ordre d'exécution : rang, puis identifiant — déterministe. */
+export function byRuleOrder<T extends { position: number; id: string }>(rules: readonly T[]): T[] {
+  return [...rules].sort((a, b) => a.position - b.position || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+}
