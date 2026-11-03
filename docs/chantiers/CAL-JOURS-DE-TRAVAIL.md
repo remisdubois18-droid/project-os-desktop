@@ -1,0 +1,727 @@
+# CAL-JOURS-DE-TRAVAIL : compter partout en jours de travail (jours de l'équipe, jours et absences de chaque personne, jours fériés et fermetures) ; règle « dans N jours ou moins » en jours de travail
+
+- **Branche** : un lot par branche, chacun lançable et intégrable seul :
+  - `claude/cal-a-domaine`, `claude/cal-b-contrat`, `claude/cal-c-personnes`, `claude/cal-d-echeances`, `claude/cal-e-rappels` ;
+  - `claude/cal-f-gestes`, `claude/cal-g-charge`, `claude/cal-h-planning`, `claude/cal-i-pret-jours`, `claude/cal-j-pret-echeance`.
+  - Départ : la tête réelle de `claude/scr-integration`. **Cite le SHA exact à l'étape 0** (`git rev-parse HEAD`).
+  - Tête relevée à la rédaction et à la correction : `81a2546e`. La consigne citait `a3896d90`, mais les deux commits suivants ne touchent que `docs/DECISIONS.md` (D-133) et `docs/studio/MISSION_STUDIO.md`, aucun fichier `src/`.
+- **Identifiant de chantier** : `CAL-JOURS-DE-TRAVAIL`. `ownerId()` (`scripts/controle/overlaps-lib.mjs:89-96`, [LU]) ne prend pour lettre de chantier qu'une lettre seule, éventuellement suivie d'un tiret : « CAL-… » n'est donc pas rapproché du chantier C. À relire à l'étape 0.
+- **UC** : aucun UC de `docs/USE_CASES.md` ne parle aujourd'hui de calendrier de travail, d'absences ou de jours ouvrés (relevé documentaire, fichier lu en entier) : c'est la Demande 2. UC touchés, à ne dire « couverts » que quand l'essai passe :
+  - **directement** : UC-15 (retards, rappels), UC-16 (planning, Kanban, règles d'échéance), UC-18 (charge, capacité), UC-21 (charge partagée) ;
+  - **par un compte de jours** : UC-19 (écarts des références) ;
+  - **par le stockage et les droits** : UC-36 (qui écrit, qui voit), UC-37 (trace), UC-42 (synchronisation, fichier du projet), UC-03 (sauvegarde).
+  - **Non touchés par ce chantier** : UC-09 et UC-20 (la durée indicative d'une phase reste en jours calendaires, R-11 et D-133), UC-11 (formules déjà écrites inchangées ; des formules en jours de travail relèvent du Studio, voir « Points ouverts hors du chantier »), UC-29 (la préparation de réunion à 14 jours est une fenêtre d'écran ; proposition incluse dans Q3).
+- **Décision** : **D-132 (1) et (2), confirmées par le propriétaire le 2026-11-03** (`docs/DECISIONS.md:140`). Voir « Décisions confirmées ».
+- **Estimation** : **170 à 300 $ [H] au total, probablement basse**. C'est une hypothèse non calibrée.
+  - Repères : D1A environ 13,9 $ ; D2A environ 17,3 $ ; T12c, 12 à 22 $ [H] pour 42 fichiers et +2 500 lignes (`git diff --stat HEAD...origin/claude/t12c-echeances`).
+  - Chaque part comprend la preuve exécutée.
+  - Réponse 4 à Q2 : il faut ajouter un lot du chantier K, d'environ 40 à 80 $ [H]. Réponse 3 à Q3 : 30 à 50 $ [H] de moins tant que l'accord manque.
+- **État** :
+  - fiche écrite le 2026-11-03 (conception en lecture seule, workflow d'ORCH), puis corrigée le même jour d'après trois relectures adversariales : vérité du code ; règles métier et droits ; découpage et chevauchements ;
+  - **non lancée, absente du registre** : aucune ligne, aucune branche. `git log --all --grep` ne trouve que `a3896d90`, le commit qui inscrit D-132 ;
+  - **Q1 à Q3 sont posées au propriétaire le 2026-11-03** ;
+  - Q6, Q7 et Q8 sont à poser juste après, parce qu'elles bloquent CAL-b. Q4 et Q5 seront posées avant les lots qu'elles bloquent.
+
+## Réponses du propriétaire (2026-11-03, D-136) — elles priment sur tout le reste de la fiche
+
+Toutes les réponses suivent la recommandation de la fiche ; là où la fiche écrit « en attente de la question Qn », lire la réponse ci-dessous.
+
+- **Q1, jours de qui** : « La personne, sinon l'équipe » — les jours de la personne écrite comme responsable ; sinon (personne non nommée ou jours non renseignés) ceux de l'équipe ; la charge avec les jours de la personne chargée ; les fermetures de l'équipe valent pour tous sauf jour noté travaillé ; l'écran dit quels jours ont servi.
+- **Q2, absences** : « Claire + l'admin, copie à l'équipe » — la personne et l'administrateur écrivent ; Journal « qui a changé les jours de qui », sans les dates ; dates copiées sur tous les postes de l'équipe ; **exception à D-60 (14) et D-114 accordée par le propriétaire** pour ces seules dates ; jamais de motif.
+- **Q3, départ** : « Lundi à vendredi d'office » — chaque nombre passe en jours de travail lot par lot, avec une phrase à l'écran pendant la transition ; restent en jours du calendrier : les dates, les filtres de période, la préparation de réunion, les durées de phase et formules des méthodes publiées, les durées de sécurité ; le passé et le Journal ne sont jamais recalculés.
+- **Q4, retards et boutons** : réponse (a) — « en retard » commence le lendemain de l'échéance comme aujourd'hui ; « en retard de N jours » en jours de travail (sans nombre avant le premier jour travaillé) ; un bouton « dans N jours » ajoute N jours de travail après aujourd'hui ; une date n'est jamais déplacée, l'écran dit « tombe un jour non travaillé ».
+- **Q5, projet prêté** : réponse (a) — les jours de l'équipe et les absences des personnes nommées voyagent dans le fichier, dates seules, en lecture seule chez l'emprunteur, montrés dans « Voir ce qui voyage » avant le prêt.
+- **Q6, ce qu'on note** : réponse (a) — matin et après-midi, rythme d'une ou deux semaines ancré sur un lundi, « ne travaille pas » sans motif ; une demi-journée compte 1 pour une alerte et 0,5 pour la charge ; la capacité est réduite des jours non travaillés, et l'écran le dit.
+- **Q7, jours fériés** : réponse (a) — fériés légaux de métropole calculés sans internet et proposés d'office (liste revérifiée à la source avant livraison), retirables pour une année, case « Alsace-Moselle » ; outre-mer et jours propres à la main.
+- **Q8, jours de l'équipe** : réponse (a) — l'administrateur seul les change ; tout le monde les voit ; chaque changement au Journal avec les dates.
+
+## Décisions confirmées (elles priment sur tout le reste de la fiche)
+
+- **D-132 (1)**, règle « dans N jours » : elle se déclenche à N jours **ou moins**, comptés **en jours de travail**.
+  - Compte confirmé : les jours de travail qui restent, **le jour même et le jour d'échéance compris**. Exemple : lundi à vendredi, échéance le lundi 10, « 3 jours » → jeudi 6.
+  - « N jours ou moins » : une règle n'est jamais manquée un jour où l'application est fermée.
+- **D-132 (2)**, mot pour mot : « Partout dans le produit on compte que les jours de travails et chaque membre du projet n'a pas forcément les même jours de travail, vacance etc... tout doit pouvoir être renseigné afin d'avoir un suivi le plus réel possible ». Avant : « il faut avoir un espace pour définir nos jour de travail du coup afin d'avoir les vrai dates ».
+- **D-132 (3), (4) et (5)** :
+  - (3) sur un projet prêté, une règle d'échéance attend le retour du projet, puis « elle agit quand le projet revient » ;
+  - (4) la copie de l'emprunteur passe en lecture seule après « Rendre le projet » (chantier F3D, fiche à écrire par ORCH) ;
+  - (5) la pause des règles est levée (correction de T12c, fiche à écrire par ORCH).
+- **Ce qui encadre ce chantier** :
+  - D-131 : une seule fois par carte et par échéance, à l'ouverture de l'application, rien quand elle est fermée.
+  - D-112 (7) : une règle ne change jamais l'échéance ni le responsable. Aucun lot ne **déplace** une date.
+  - D-66 et D-69 : le Kanban est facultatif ; ses nombres ne changent jamais les nombres du projet. Un changement de `compute.ts`, `cockpit.ts` ou `workload.ts` se justifie par D-132, jamais par le Kanban.
+  - D-64 : « Archiver » est restaurable ; aucune suppression définitive.
+  - D-60 (14) et D-114 : un compte à lecture partielle n'apprend rien d'un objet qu'il ne lit pas. D-114 traite comme une fuite une donnée copiée sur un poste qui ne la lit pas.
+  - D-61 (1) : un relais à la fois, pas de fusion. D-61 (3) : toute modification est identifiable par la personne qui l'a faite, et l'historique est conservé.
+  - D-60 (1), énoncé pour le Kanban : « sur deux postes, le dernier écrit au point l'emporte jusqu'à F1 ». C'est la règle actuelle de convergence de l'espace.
+  - D-62 : essai Windows à la toute fin.
+  - D-121 : le droit est lu, puis l'appel est fait par `decisionFor` et `callFor`.
+  - D-133, `docs/ARCHITECTURE_GUARDRAILS.md:17` (« Une publication ne modifie pas silencieusement les projets existants ») et `docs/USE_CASES.md:24` (UC-11 : « Les mêmes données produisent un résultat reproductible ») : les versions publiées d'une méthode sont immuables.
+  - D-18 et R-11 : les dates de jalons sont facultatives et seulement suggérées ; la durée indicative d'une phase est « en jours calendaires » (`src/core/contracts/method.ts:403-407`). D-18 et UC-18 : aucun seuil de charge imposé.
+  - CLAUDE.md : aucune dépendance obligatoire au réseau ; licences évaluées avant adoption.
+
+## Questions au propriétaire
+
+Les réponses s'inscrivent dans `docs/DECISIONS.md` au prochain numéro libre (D-134 à cette tête, à relever par ORCH). **Tant qu'une question n'a pas de réponse, la fiche écrit « en attente de la question Qn » et le lot qu'elle bloque ne part pas.** Huit questions au total : trois posées maintenant, cinq de second rang.
+
+| Q | En une phrase | Recommandation (proposition, non décidée) | Bloque |
+|---|---|---|---|
+| Q1 | On compte avec les jours de travail de qui ? | La personne nommée, sinon l'équipe ; les fermetures de l'équipe valent aussi pour elle | CAL-b (forme), CAL-c, CAL-d, CAL-e, CAL-g, CAL-h |
+| Q2 | Qui écrit les jours d'une personne, qui les reçoit ? | La personne et l'administrateur, copie à toute l'équipe (exception à D-60 (14) et D-114 à accorder) | CAL-b (portée), CAL-c, CAL-g, CAL-h (grisé par personne), CAL-i |
+| Q3 | De quels jours part-on, et qu'est-ce qui reste en jours du calendrier ? | Lundi à vendredi d'office ; les nombres changent lot par lot, avec une phrase à l'écran | CAL-b (départ), CAL-d à CAL-j |
+| Q4 | Retards et boutons : comment compter ? | « En retard » inchangé (oui ou non) ; nombre en jours de travail ; bouton = N jours de travail après aujourd'hui | CAL-e, CAL-f, CAL-j |
+| Q5 | Projet prêté : les jours voyagent-ils ? | Oui, dates seules, en lecture seule, montrés avant le prêt | CAL-i, CAL-j |
+| Q6 | Que note-t-on des jours d'une personne ? | Matin et après-midi, rythme d'une ou deux semaines, aucun motif, capacité réduite | CAL-b (forme), CAL-c, CAL-g |
+| Q7 | Jours fériés proposés d'office ? | Ceux de la loi (métropole), après vérification, retirables ; case « Alsace-Moselle » | CAL-b |
+| Q8 | Qui change les jours de toute l'équipe, qui les voit ? | L'administrateur seul ; tout le monde les voit | CAL-b, CAL-d (écran) |
+
+### Q1 : pour compter les jours qui restent avant une échéance, on prend les jours de travail de qui ? (posée le 2026-11-03)
+
+Cela vaut pour les cartes du tableau et pour les éléments du projet (livrables, actions). Exemple : la carte « Commander les licences » a pour responsable Claire, une échéance le lundi 10 août 2026 et une règle « 3 jours ». Claire ne travaille pas le vendredi.
+
+1. **La personne nommée, sinon l'équipe (recommandé)**.
+   - Règles et rappels : on prend les jours de la personne écrite dans « Responsable ». L'alerte de Claire part le mercredi 5.
+   - Charge : on prend les jours de la personne chargée.
+   - Sans personne, ou pour un nom dont les jours ne sont pas renseignés (un prestataire) : les jours de l'équipe, soit le jeudi 6 en lundi-vendredi.
+   - Ce qui ne nomme personne (un prêt, les références) compte avec les jours de l'équipe.
+   - Les jours fermés de toute l'équipe valent aussi pour Claire, sauf si elle note qu'elle travaille ce jour-là. Avec une équipe fermée le jeudi 6, l'alerte de Claire part le mardi 4 (mardi, mercredi et lundi comptent).
+   - Le nom doit être écrit comme dans ses jours, et l'écran dit quels jours ont servi. Le tableau et le projet suivent la même règle, chacun avec ses propres nombres (D-69).
+   - Coût : moyen, environ 6 à 10 $ [H], compris dans CAL-b et CAL-c.
+2. **Toujours les jours de l'équipe**. La carte de Claire alerte le jeudi 6. Les jours de chacun ne servent qu'à sa charge. Coût : faible, environ 6 à 10 $ [H] de moins ; moins « réel ».
+3. **Les jours propres à chaque projet**. Chaque projet a son propre réglage ; les jours des personnes ne changent que la charge ; ces jours voyagent avec un projet prêté. Coût : moyen, mais **le découpage change** : CAL-b passe en portée projet avec un réglage dans le projet, CAL-i est absorbé, CAL-c se réduit à la charge et Q8 devient « qui change les jours d'un projet ». Fiche à réécrire par ORCH.
+
+Pourquoi c'est bloquant (relevé, gardé hors du texte montré au propriétaire) :
+- le responsable est un **nom libre**, pas forcément un compte (`src/core/contracts/method.ts:49`, `src/renderer/components/people-context.tsx:4-5`) ;
+- une carte n'a **qu'un** responsable (`method.ts:288`, `src/core/domain/card-groups.ts:72-88`) ;
+- la charge ne compte pas par le responsable, mais par le champ « ressource » de chaque type (`src/core/finance/workload.ts:2-3`, [LU]) ; un élément peut porter plusieurs champs personne (`src/core/access/designation.ts:1-3`, [LU]) ;
+- le prêt ne désigne aucune personne : son échéance est calculée « d'après le jour du poste qui lit » (`src/core/domain/project-relay.ts:168`, [LU]) ;
+- **jamais les jours de la personne qui ouvre l'application pour une règle qui écrit** : le tour des règles se fait sur le poste qui ouvre en premier (`rules-due.ts`, branche T12c), si bien que le résultat changerait selon qui ouvre.
+- [HYPOTHÈSE, non proposée] pour les seuls rappels affichés à l'écran (`project-relay.ts:168`, D-60 (2) « réglage par poste »), compter avec les jours de la personne qui regarde serait possible. Mais deux personnes verraient alors deux nombres pour la même carte. Le propriétaire peut le demander en réponse libre.
+
+### Q2 : qui écrit les jours de travail et les absences d'une personne, et qui les reçoit sur son ordinateur ? (posée le 2026-11-03)
+
+Exemple : Claire note qu'elle ne travaille pas du 10 au 14 août ; Paul dirige un projet où Claire a des cartes ; Sophie ne lit qu'un autre projet.
+
+1. **Claire et l'administrateur, copie à toute l'équipe (recommandé)**.
+   - Qui écrit : Claire écrit les siens. L'administrateur peut écrire ceux de tout le monde, avec ou sans compte (par exemple un arrêt maladie que Claire ne peut pas noter). Personne d'autre.
+   - Journal : il dit qui a changé les jours de qui, sans les dates.
+   - Les dates sont copiées sur les postes de toute l'équipe : les alertes partent partout le même jour.
+   - **Ce qui se verra** :
+     - jours grisés sur la ligne de Claire au planning, pour ceux qui lisent ce planning (CAL-h) ;
+     - capacité de la semaine réduite sur la charge, selon Q6 (CAL-g) ;
+     - Paul devinera l'absence de Claire ;
+     - Sophie aura ces dates sur son disque sans les voir à l'écran. C'est **une exception à D-60 (14) et D-114, accordée par ce choix**.
+   - Une date retirée reste gardée, marquée retirée, sur tous les postes (D-64).
+   - Ce qui part avec un projet prêté se décide à Q5.
+   - Coût : moyen, CAL-c 25 à 45 $ [H].
+2. **Comme 1, et aussi son responsable N+1**.
+   - Le N+1 inscrit dans les comptes (`managerId`, `src/core/access/sharing.ts:77-100`, [LU]) peut aussi écrire ses jours, avec une trace au Journal.
+   - C'est une règle de sécurité neuve. Une personne sans compte n'a pas de N+1.
+   - Coût : 4 à 8 $ [H] de plus.
+3. **Chacun les siens, rien ne sort**.
+   - Les dates restent sur les postes du compte de Claire, et l'administrateur écrit pour un nom sans compte. Rien ne fuit.
+   - Mais le poste de Paul compte sans le congé de Claire : l'alerte d'une même carte part un jour différent selon le poste. L'échéance, elle, ne change pas.
+   - Coût : comparable à 1.
+4. **Diffusion nouvelle, équipe proche**.
+   - Les dates ne vont qu'à Claire, à l'administrateur, à son N+1 et aux lecteurs d'un projet où elle a une carte.
+   - Il faut changer le cœur de la synchronisation (`types.ts`, `scopes.ts`, `authority.ts`, `reduced.ts`, `realign.ts`) : c'est un **lot neuf de K** (moment B, fiche d'ORCH).
+   - CAL-c, CAL-g et CAL-i sont suspendus jusqu'à son intégration, puis redécoupés ; CAL-b ne crée que la table de l'équipe.
+   - C'est fragile, parce que les cartes portent des noms.
+   - Coût : élevé, 40 à 80 $ [H] de plus.
+
+Pourquoi c'est bloquant :
+- une absence est une donnée personnelle ;
+- une copie au seul compte concerné existe (portée `account`, `src/backend/modules/types.ts:402-404`, [LU]), mais alors chaque poste compte autrement ;
+- **aucun historique à portée de compte n'existe** : les événements ont une portée projet (`src/backend/modules/core/index.ts:56`, [LU]) et un événement sans projet est remis à tous [VÉRIFIÉ]. D'où « sans les dates » au Journal ;
+- le motif d'une absence (congé, formation…) est demandé à Q6 ; en attendant, on ne note que « ne travaille pas ce jour-là » ;
+- en espace individuel, une seule personne écrit tout.
+
+### Q3 : de quels jours part-on, et qu'est-ce qui reste compté en jours du calendrier ? (posée le 2026-11-03)
+
+D-132 (2) dit déjà « partout » : il reste à fixer le point de départ et la frontière. Relevé (sonde exécutée) : une charge de 10 du vendredi 7 au lundi 10 août est aujourd'hui répartie 7,5 et 2,5, week-end compté ; la règle « 3 jours » d'une carte due le lundi 10 part le vendredi 7.
+
+1. **Lundi à vendredi d'office (recommandé)**.
+   - Dès la mise à jour, l'équipe part du lundi au vendredi, modifiable.
+   - **Chaque nombre passe en jours de travail quand son lot arrive** : d'abord la règle (jeudi 6), puis les rappels, les boutons et les références ; la charge et le prêt en dernier (5 et 5 au lieu de 7,5 et 2,5).
+   - Pendant ce temps, une phrase à l'écran dit quels nombres sont encore en jours du calendrier.
+   - **Restent en jours du calendrier** :
+     - les dates elles-mêmes ;
+     - les filtres « dans les 7 jours », « cette semaine », « ce mois », les réunions de la semaine, et la préparation de réunion (14 jours) ;
+     - les durées de phase et les formules déjà écrites dans une méthode publiée (D-133 ; des versions en jours de travail pourront venir avec le Studio) ;
+     - les durées de sécurité.
+   - Un changement de jours ne vaut que pour la suite : le passé et le Journal ne sont jamais recalculés.
+   - Jours fériés : question à part (Q7), après vérification de la liste officielle.
+   - Coût : élevé, 170 à 300 $ [H] en plusieurs lots.
+2. **Sept jours sur sept tant que rien n'est réglé**. Même frontière. Presque rien ne change avant un réglage, **sauf la règle « dans N jours »**, qui compte désormais le jour même : elle part aujourd'hui le vendredi 7, ensuite le samedi 8, et le jeudi 6 une fois lundi-vendredi réglé. Coût : le même.
+3. **Lundi à vendredi, la charge plus tard**. Comme 1 pour les règles, les rappels et les boutons. La charge et les écarts des références ne seront construits en jours de travail qu'après un nouvel accord du propriétaire. Coût : 30 à 50 $ [H] de moins tant que l'accord manque.
+
+Pourquoi c'est bloquant : sont en jeu les jours de départ (CAL-b) et tous les lots qui changent un nombre. Les nombres du projet concernés sont :
+- la charge (`src/core/finance/workload.ts:55-70`) ;
+- les références (`src/core/domain/baselines.ts:41,75`) ;
+- les messages (`src/core/communications/context.ts:59-65`).
+
+« En retard, oui ou non » (`cockpit.ts:128-132`) et le compte du retard sont posés à Q4. La date suggérée des jalons (`phases.ts:118-122`) ne change pas : la durée est une donnée de méthode en jours calendaires (`method.ts:403-407`).
+
+### Q4 à Q8 (second rang, à poser par ORCH avant le lot qu'elles bloquent ; Q6 à Q8 dès les réponses à Q1 à Q3)
+
+- **Q4. Retards et boutons** (en-tête « Retards »). Exemple : carte due le samedi 8 août, équipe du lundi au vendredi ; prêt à rendre le vendredi 7, vu le lundi 10 ; bouton « échéance dans 3 jours » appuyé le mercredi 5.
+  - (a) **Recommandé** :
+    - « en retard » commence le lendemain de l'échéance, comme aujourd'hui (dimanche 9). Le nombre de retards du tableau de bord ne change pas, et le tableau de bord ne lit pas le calendrier ;
+    - « en retard de N jours » compte les jours de travail passés depuis l'échéance, aujourd'hui compris : le lundi 10, « en retard de 1 jour ». Avant le premier jour travaillé (dimanche 9), on affiche « en retard » sans nombre ;
+    - un bouton « dans 3 jours » ajoute 3 jours de travail après aujourd'hui : mercredi 5 → lundi 10 ;
+    - la date n'est jamais déplacée, et l'écran dit « tombe un jour non travaillé ».
+  - (b) Comme (a), mais « en retard » seulement après le premier jour travaillé qui suit (mardi 11). Le nombre de retards du tableau de bord et du portefeuille change, et ils doivent lire le calendrier : +6 à 10 $ [H].
+  - (c) Comme (a), mais le bouton suit le compte de la règle, jour même compris : mercredi 5 → vendredi 7.
+  - (d) Comme (a), plus un avertissement à la saisie d'une échéance un jour non travaillé, qui ne bloque rien : +2 à 4 $ [H].
+  - Proposition valable pour toutes les réponses : une répétition déjà créée garde son rythme, sinon une carte pourrait être créée deux fois ou manquer (identifiant d'exécution tiré de la date : `automations/service.ts:398`). Les nouvelles répétitions peuvent compter en jours de travail ; « toutes les semaines » et « tous les mois » gardent le même jour.
+- **Q5. Projet prêté** (en-tête « Projet prêté »). Exemple : Paul prête « Déménagement » à Marie ; le 26 décembre est fermé chez Paul et ouvert chez Marie ; Claire, nommée sur des cartes, ne travaille pas du 10 au 14 août.
+  - (a) **Recommandé** : les jours qui servent au projet voyagent dans le fichier :
+    - jours de l'équipe de Paul, et jours non travaillés des personnes nommées sur ses cartes ;
+    - dates seules, en lecture seule chez Marie, montrées dans « Voir ce qui voyage » avant le prêt ;
+    - Marie compte alors comme Paul, y compris pour l'échéance du prêt ;
+    - conséquence à dire : le fichier est rangé dans le dossier partagé, signé mais pas chiffré (`projectfile/signature.ts:4-5`, [LU]). Toute personne qui a accès au dossier peut lire ces dates, et elles restent dans la copie de Marie après le retour (D-132 (4)).
+  - (b) Seuls les jours de l'équipe voyagent, jamais les absences : Marie compte comme Paul, sauf pour les cartes de Claire.
+  - (c) Rien ne voyage : Marie compte avec ses propres jours. CAL-i disparaît : 15 à 28 $ [H] de moins.
+  - Avec Q2 (3) ou (4), seules (b) et (c) restent possibles.
+- **Q6. Ce qu'on note des jours d'une personne** (en-tête « Personnes »). Exemple : Marie ne travaille pas le mercredi après-midi ; Paul est à 80 %, un mercredi sur deux ; Claire a une capacité de 5 jours par semaine et ne travaille pas 2 jours cette semaine.
+  - (a) **Recommandé** :
+    - on note le matin et l'après-midi, et un rythme d'une ou de deux semaines, ancré sur un lundi (jamais sur la parité des semaines ISO : 2026 et 2032 ont 53 semaines) ;
+    - on note seulement « ne travaille pas », sans motif ;
+    - une demi-journée travaillée compte 1 pour une alerte, 0,5 pour la charge ;
+    - la capacité saisie reste celle d'une période pleine, et le produit la réduit des jours non travaillés (Claire : 3 cette semaine), en le disant à l'écran.
+  - (b) Comme (a), en journées entières seulement : 2 à 4 $ [H] de moins.
+  - (c) Comme (a), avec en plus un motif au choix (congé, formation, temps partiel), copié comme les dates (Q2). C'est une donnée personnelle de plus : +3 à 5 $ [H].
+  - (d) Comme (a), mais la capacité saisie ne change pas : les jours non travaillés ne changent que les dates.
+- **Q7. Jours fériés** (en-tête « Fériés »). Exemple : avec l'Ascension du jeudi 6 mai 2027, une échéance le lundi 10 et « 3 jours », l'alerte part le mercredi 5 ; sans le férié, le jeudi 6 (vérifié par sonde).
+  - (a) **Recommandé**, après relecture de la liste à la source (Demande 7) :
+    - les fériés de la loi (métropole) sont calculés sur l'ordinateur, sans internet, et proposés d'office ;
+    - on peut en retirer un pour une année (lundi de Pentecôte travaillé) ;
+    - une case « Alsace-Moselle » ajoute le 26 décembre et le Vendredi saint ;
+    - l'outre-mer et les jours propres se saisissent à la main.
+  - (b) Aucun férié d'office, tout se saisit à la main : 3 à 6 $ [H] de moins.
+  - (c) Comme (a), sans la case Alsace-Moselle.
+- **Q8. Jours de toute l'équipe : qui les change, qui les voit** (en-tête « Jours équipe »). Exemple : l'équipe ferme le vendredi 24 décembre ; ce réglage change les alertes et la charge de tous les projets.
+  - (a) **Recommandé** : l'administrateur seul les change. Tout le monde les voit, même un compte limité à un projet, puisqu'ils ne disent rien de personnel. Chaque changement est inscrit au Journal avec les dates.
+  - (b) Comme les capacités partagées aujourd'hui : tout Responsable de projet de l'espace peut aussi les changer (`catalog.ts:427`, `presets.ts:34-38`, [LU]).
+  - (c) L'administrateur les change, mais un compte limité à un projet ne les voit pas. Son poste compte alors en lundi-vendredi et le dit ; ses alertes peuvent partir un autre jour.
+
+### Propositions dérivées de D-132, à ratifier par ORCH (Demande 11)
+
+Ce ne sont pas des questions. ORCH les dit au propriétaire, et les pose s'il y voit un choix.
+
+- **PD-1 (CAL-d)**. Pour une échéance posée un jour non travaillé, ce jour ne compte pas (compte de D-132 (1)) : mercredi 3, jeudi 2, vendredi 1, samedi 0 [VÉRIFIÉ par sonde].
+- **PD-2 (CAL-d)**. La règle « dans N jours » agit dès que le compte vaut N **ou moins** : y compris 0 (échéance un jour non travaillé), et après l'échéance tant qu'elle n'a jamais agi pour cette échéance (marque `dueFireKey`).
+  - Base : D-132 (1) « une règle n'est jamais manquée un jour où l'application est fermée » et D-132 (3) « elle agit quand le projet revient ».
+  - Borne proposée : la règle existait déjà avant l'échéance (`created_at`, `rules/migrations.ts:23`, branche T12c). Une règle créée aujourd'hui n'agit donc pas sur les cartes déjà en retard.
+  - Conséquence à dire : elle peut agir au même tour que « dépassée ».
+- **PD-3**. Avec ce compte, « dans 1 jour » n'agit que le jour d'échéance s'il est travaillé, comme « aujourd'hui », et « dans N jours » agit aussi le jour d'échéance. Faut-il garder N = 1 (`RULE_DUE_DAYS_MIN`, `automation-rules.ts:41`, branche) ou commencer à 2 ? Question au propriétaire si ORCH ne tranche pas.
+- **PD-4**. Un poste qui ne peut pas lire les jours de travail n'agit pas et le dit (précédent T12c : « la règle n'agit pas, au lieu de deviner », `rules-due.ts:74`, branche).
+- **PD-5**. Une seule règle de comparaison des noms pour tout le chantier, décidée par ORCH avec Q1. Proposition : retirer les espaces de bord (règle de `finance/workload.ts:2-3`).
+
+### Points ouverts hors de ce chantier
+
+- **Studio (phase 0, D-133)** : durées de phase et formules en jours de travail. Question à poser avec les documents du Studio : « une formule en jours de travail est recalculée quand, et avec le calendrier de qui ? ».
+  - Les formules sont calculées puis enregistrées à l'écriture (`src/backend/modules/core/items.ts:286`, [LU]).
+  - Autres appelants : `core/projects.ts:7`, `core/proposals.ts:22`, `domain/migration.ts:8`, `domain/item-decisions.ts:14`, `connectors/spreadsheet.ts:44` [RELEVÉ].
+  - Fichiers du Studio : `src/core/studio/expression-editing.ts`, `condition-builder.ts` [RELEVÉ].
+
+## Constats relus (fichier:ligne ; rouvre-les avant de coder, ces fichiers bougent)
+
+Légende :
+- **[LU]** : relu par le rédacteur ou le correcteur sur `81a2546e` ou sur la branche citée ;
+- **[RELEVÉ]** : lu par un relevé ou une relecture du workflow, non relu ici ;
+- **[VÉRIFIÉ]** : sonde exécutée (esbuild puis node) sur les sources réelles, hors du dépôt, `git status` vide après ;
+- **[SUPPOSÉ]** : déduction.
+
+1. **Rien n'existe** pour les jours de travail, les absences, les jours fériés ou les fermetures :
+   - [RELEVÉ] `git grep` dans `src/` sur la tête et sur les 129 branches non intégrées ;
+   - homonyme à éviter : « Pendant votre absence » du prêt (`src/renderer/features/sharing/AbsenceSummary.tsx`, `ProjectFileAbsence`). Pas de « absence » dans les noms neufs ; à l'écran, « jours non travaillés ».
+2. **Tous les comptes sont des écarts de jours civils** [LU] :
+   - `src/core/domain/dates.ts:21-34` (`dayNumber`, `addDays`, en UTC) ; `toIsoDate` (`:13-18`) est la seule fonction qui lit l'heure locale ;
+   - aucune fonction commune de différence de jours : il en existe des copies, dont `communications/context.ts:48-51` [LU] et `project-relay.ts:139-143` [RELEVÉ].
+3. **T12c (`origin/claude/t12c-echeances`, non intégrée)** [LU] :
+   - `automation-rules.ts:353-355` `daysUntil` civil ; `:359-366` `dueMatches`, avec `dueIn` = `d >= 1 && d <= t.days` ; `:41-42` N de 1 à 30 ; `:45-46` `RULE_TODAY_SKEW_DAYS = 1` ; `:373-375` `dueFireKey` = échéance + seuil ;
+   - **le serveur refait le contrôle** : `src/backend/modules/rules/service.ts:380` appelle `dueMatches(spec.when, due, day.value)` sans calendrier, et refuse sinon (« Cette carte n'est pas concernée par cette règle ce jour-là ») ;
+   - `:371` refuse un jour à plus d'un jour de l'horloge réelle (`isNearDay`) ;
+   - `rules-due.ts:65-79` `planDue` reçoit `today` ; `:74` « la règle n'agit pas, au lieu de deviner » ; `:248` `DUE_METHODS` ;
+   - `use-due-rules.ts:25` `localDay` = `toIsoDate(new Date())`, horloge injectable (`:37`) ;
+   - [VÉRIFIÉ] pour une échéance le lundi 10, « 3 jours » agit d'abord le vendredi 7 et n'agit pas le lundi 10 ;
+   - **essais qui contredisent D-132 (1)** [LU] :
+     - `tests/unit/t12-echeances-domaine.test.ts:28-34` (« de demain à dans N jours »), `:35-40` (« N = 1 : seulement demain »), `:54-56` (« le jour de la semaine et le fuseau n'y changent rien ») ;
+     - `tests/integration/t12-echeances-api.test.ts:36` : la règle « Bientôt » (N = 3) agirait aussi sur la carte due aujourd'hui ;
+     - `t12-echeances-api.test.ts:267` : la marque `${TODAY}:in3`, attendue refusée, deviendrait juste.
+   - fichiers communs écrits par T12c [LU, `git diff --stat`] : `catalog.ts`, `recovery-fields.ts`, `f3b-garde-inventaire.test.ts`, `migrations-frozen.test.ts`, `t4-sans-effet.test.ts`, `docs/CONTRACTS.md`, `docs/guide/04-projets-vues.md`.
+4. **Personnes** :
+   - le responsable est un nom libre d'au plus 500 caractères ([LU] `method.ts:49` ; [RELEVÉ] `fields.ts:27-40`) ;
+   - **trois règles de comparaison des noms** [LU] : égalité stricte (`access/designation.ts:9-11`) ; espaces de bord retirés (`finance/workload.ts:2-3`) ; sans accents ni casse (`portfolio/workload.ts:47-52`, « pour signaler, jamais pour additionner ») ;
+   - il n'y a pas d'annuaire, et le mode individuel n'a pas de comptes ([RELEVÉ] `MembersPage.tsx:291`) ;
+   - les comptes sont copiés sur tous les postes (`access/index.ts:147`) ;
+   - le N+1 est le `managerId` d'un compte (`access/sharing.ts:77-100`, [LU]).
+5. **Réplication et confidentialité** :
+   - portées `workspace | project | link | account` ([LU] `backend/modules/types.ts:398-411`) ; le point garde toutes les lignes ;
+   - une table sans portée est servie à tous ([RELEVÉ] `checkTableScopes(...).unscoped` n'est lu nulle part) ;
+   - une opération dont aucune ligne n'est retrouvée par `id` part à tous ([RELEVÉ] `sync-server/authority.ts:1767`, `sync/scopes.ts:136`) ;
+   - les événements d'historique ont une portée projet ([LU] `core/index.ts:56`) ; un événement sans projet est remis à un lecteur partiel [VÉRIFIÉ] ;
+   - aucun historique à portée de compte n'existe [LU, même fichier].
+6. **Fichier du projet** :
+   - défaut latent F1A [LU] : `projectfile/select.ts:56`, puis le test « reprise » (`:65`) passe avant « espace » (`:66`). Une table `account` absente de `PRINCIPLE_EXCLUSIONS` est donc classée `carried` sans être écrite (`:158-159`, `:308`, [VÉRIFIÉ] par sonde) ;
+   - [LU] `verify.ts:88-100` : toute différence des listes de migrations donne `schema_differs`. Chaque migration neuve rend un prêt impossible entre un poste à jour et un poste en retard ;
+   - [LU] `signature.ts:4-5` : la signature « n'autorise rien et ne chiffre rien ».
+7. **Droits** :
+   - une méthode sans précision au catalogue n'est accordée qu'à l'Administrateur ([RELEVÉ] `catalog.ts:1-8`, `presets.ts:28-32`) ;
+   - [LU] `catalog.ts:416` (`finance.setCapacity`, projet), `:426` (`portfolio.capacities`, lecture précisée), `:427` (`portfolio.setCapacity`, espace) ; `presets.ts:34-38` : le Responsable de projet a l'écriture de nature sur tout l'espace ;
+   - [LU] `contracts/api/access.ts:29-33` : `AccessScope` n'a aucune portée « personne ». « Chacun écrit les siens » demande donc un mécanisme neuf, dans la zone de K ;
+   - [LU] `tests/unit/access.test.ts:174` : au plus 83 méthodes « toujours permises ».
+8. **Frontières des modules** [LU] :
+   - `scripts/check-boundaries.mjs:107-112` : un module serveur n'importe que `core` et `types` ;
+   - `:24-38` `MODULE_IMPORT_EXCEPTIONS` : exceptions nominatives fichier → fichier, avec les seuls noms permis (fichier de COORD) ;
+   - `:94-99` : `features/<a>` n'importe pas `features/<b>`, sauf `projects`. Un crochet rangé dans `features/workdays/` ne serait importable par aucun autre écran.
+9. **Calculs refaits ou appelés par le serveur** [LU] :
+   - `rules/service.ts:380` (branche) ;
+   - `automations/service.ts:398` (`runIdFor` tiré de la date) et `:409` (`isOccurrenceOf` revérifié) ; `automation-limits.ts:32` (`TODAY_SKEW_DAYS = 2`) ;
+   - `finance/service.ts:56` (`computeWorkload`) et `portfolio/service.ts:715` (`computeSharedWorkload`) ;
+   - `projectfile/relay.ts:72` (`relayDue` dans `listRelays`), `:60` `todayOf`, `:143` et `:396` (`judgeUntil`) ; `core/domain/relay-guard.ts:33` (`relayDue`) ;
+   - `core/baselines.ts:8` (`compareBaseline`) ;
+   - `meetings/service.ts:450` (`buildPreparation`, inchangé ici).
+   - **Les communications ne passent pas par le serveur** : le contexte est construit à l'écran (`src/renderer/features/communications/data.ts:96`, [LU]).
+10. **« Aujourd'hui »** :
+    - à l'écran, c'est le jour local, à une vingtaine d'endroits [RELEVÉ] ; le domaine reçoit `today` ;
+    - **défaut sans lien avec ce chantier** : `todayOf` rend le jour **UTC** alors que son commentaire dit « jour du poste » ([LU] `projectfile/relay.ts:59-62`) ; [VÉRIFIÉ] à Paris, à 00:30 le 2 juillet 2026, il rend le 1er juillet. Voir la Demande 5.
+11. **Nombres du projet qui comptent des jours** [LU] :
+    - charge au prorata des jours calendaires (`finance/workload.ts:1-6`, `distributeLoad` `:55-70`, texte `:224`), figée par `tests/unit/finance.test.ts:186-191` ;
+    - références (`baselines.ts:41,75`) ;
+    - messages (`communications/context.ts:59-65`) ;
+    - formules (`expressions.ts:59-70`, Studio) ;
+    - jalons (`phases.ts:118-122`), dont la durée est « en jours calendaires (décision R-11) » (`method.ts:403-407`).
+12. **Repères d'écran et Kanban** :
+    - [LU] rappels `core/reminders/compute.ts:15-18` ; prêt `project-relay.ts:169-175` ; bouton `automation-steps.ts:279-283` ; week-end en dur `timeline-scale.ts:123` ; préparation `core/meetings/preparation.ts:13` (`DUE_SOON_DAYS = 14`) et `:106` (« Actions à échéance dans les 14 jours », fenêtre d'écran) ;
+    - [LU] `src/renderer/shell/launch-reminder.ts:58` additionne des totaux déjà calculés : il ne compte aucun jour, il est donc retiré de l'inventaire ;
+    - [RELEVÉ] `reminders-model.ts:23-28`, `board-cards.ts:86-108`, `automation-dates.ts:63-66`, `automation-repeat.ts:94-96`, `kanban-filter.ts:150-173` ;
+    - [LU] 19 fichiers importent `automation-dates`, `automation-repeat` ou `automation-steps`, dont `automation-run.ts:222` (`dueFromToday`) et `automation-open.ts:147` (`dueOfOccurrence`) ;
+    - [LU] le calendrier des rappels est lu par `features/reminders/data.ts:139` et `shell/board-reminder.ts:10-12`.
+13. **Comparaisons sans compte de jours** [RELEVÉ] : `cockpit.ts:128-132`, `portfolio/indicators.ts:227,397`, `dependencies.ts:81`. Le nombre de retards ne change pas, sauf réponse (b) à Q4.
+14. **Jours fériés sans composant** :
+    - [VÉRIFIÉ] Pâques (Meeus/Jones/Butcher) contrôlé sur 17 dates connues ;
+    - l'Ascension tombe le 1er mai en 2008, et le 8 mai en 2059, 2070, 2081 et 2092 : il faut ranger par date, sans doublon ;
+    - [LU] `scripts/licences-lib.mjs:6` : CC-BY-3.0 est absent de `PERMISSIVE`, donc `date-holidays` est écarté. Aucun composant neuf ;
+    - liste légale [CONNU, non relue à la source].
+15. **Essais et horloge** :
+    - [LU] l'horloge du processus principal n'est pas injectable : `src/main/*.ts` ne lit que `PROJECT_OS_DEV_URL`, `PROJECT_OS_USER_DATA`, `PROJECT_OS_FAKE_NOTIFICATION`, `PROJECT_OS_SIMULATE_ACL_FAILURE`, `PROJECT_OS_WORKSPACES_DIR`, `PROJECT_OS_NO_KEYRING` et `POS_APP_VERSION` ;
+    - le serveur refuse un jour trop éloigné de sa vraie horloge (`rules/service.ts:371`, `automations/service.ts:401`). **Un e2e à horloge figée sur une date choisie est donc impossible**. `t12-echeances.spec.ts:12-17` part du jour réel pour cette raison (`:31` `page.clock.install()`, `:86` avance d'un jour) : ce n'est pas un défaut ;
+    - les essais unitaires passent `today` ; ceux d'intégration injectent `clock: () => new Date(AT)` ;
+    - [LU] 33 fichiers e2e appellent `isoToday()` (`tests/e2e/app.ts:143`), par exemple `a4-rappels.spec.ts:41-42` (J-3, J+2), vérifiés à `:79` (« en retard de 3 jours ») et `:81` (« dans 2 jours ») ;
+    - [RELEVÉ] `tl1b-rappels-cartes.spec.ts:59-60,95`, `communications.spec.ts:25,53,65`, `f3-relais-projet.spec.ts:103`, `f3b-fin-de-pret.spec.ts:79` ;
+    - avec lundi-vendredi d'office, ils deviendraient dépendants du jour de la semaine (précédent D-93) ;
+    - [LU] `faketime` est absent du conteneur de rédaction.
+16. **Listes que les essais énumèrent à la main** : `access.test.ts:174` (plafond 83) [LU] ; `t8-sans-effet.test.ts:146-157` [LU] (`core/reminders/**` et `core/portfolio/**` n'importent rien de T8, la logique des jours grisés ne vit donc pas dans `timeline-scale.ts`) ; `DUE_METHODS` (`rules-due.ts:248`) ; `f1a-sans-migration.test.ts` et `t12-echeances-ecrans-sources.test.ts` [RELEVÉ].
+17. **Chantiers croisés** [LU] :
+    - le registre n'a ni F3D ni CAL (`grep`) ;
+    - F3C (`origin/claude/f3c-message-inconnu`) ne touche aucun fichier commun de CAL-b (`git diff --stat` : `end-notices.ts`, `contracts/api/projectfile.ts`, écrans `sharing/`, guide 16, essais) ;
+    - titulaires actifs :
+      - R (CH-40, registre `:1221`) : `core/domain/baselines.ts`, `backend/modules/core/{baselines,phases}.ts`, `finance/service.ts`, `portfolio/service.ts`, `core/portfolio/workload.ts`, `BaselinesTab.tsx` ;
+      - K (CH-49, `:1219`) : `backend/modules/meetings/**`, `core/meetings/preparation.ts` ;
+      - U (CH-48, `:1220`) : `styles.css`, `components/**`, `navigation.tsx`, `WorkspaceLayout.tsx` ;
+      - PIL (`:94`) : passages sur `BaselinesTab`, `WorkloadTab`, `WorkloadPanel` et `access/service.ts` ;
+      - SAV (`:93`) : `backend/modules/backup/**` sauf `audit.ts`.
+
+## Inventaire : ce qui compte des jours, et le lot qui s'en charge
+
+| Calcul (fichier:ligne) | Nature | Lot | Change ? |
+|---|---|---|---|
+| Règle « dans N jours » T12c (`automation-rules.ts:359-366`, `rules/service.ts:380`, branche) | Kanban, écrit une étiquette ou une case | CAL-d | **Oui, exigé par D-132 (1)** |
+| Rappels du projet (`compute.ts:16-18`, `reminders-model.ts:23-28`, `reminders/data.ts:139`) | Écran | CAL-e | En attente de Q1, Q3, Q4 |
+| Rappels Kanban et cases (`board-cards.ts:86-108`, `board-cards-model.ts`, `board-reminder.ts`) | Kanban | CAL-e | En attente de Q3, Q4 |
+| « N jours de retard » des communications (`context.ts:59-65`, construit par `features/communications/data.ts:96`) | **Nombre du projet** (texte sortant) | CAL-e | En attente de Q3, Q4 |
+| Boutons, répétitions (`automation-steps.ts:279-283`, `automation-dates.ts:63-66`, `automation-repeat.ts:94-96`, `automations/service.ts:398,409`) | Kanban, **écrit une date** | CAL-f | En attente de Q3, Q4 |
+| Charge, prorata, capacité (`finance/workload.ts:55-70`, `portfolio/workload.ts:102`, `finance/service.ts:56`, `portfolio/service.ts:715`, `access/service.ts:1748-1890`) | **Nombre du projet** | CAL-g | En attente de Q1, Q2, Q3, Q6 |
+| Week-end grisé (`timeline-scale.ts:123`, `styles.css:300`) | Écran | CAL-h | En attente de Q3 ; Q1 et Q2 pour la ligne d'une personne |
+| Écarts des références (`baselines.ts:41,75`, `core/baselines.ts:8`) | **Nombre du projet** | CAL-h | En attente de Q3 (réponse 3 : nouvel accord) |
+| Échéance du prêt, « En retard de N jours » (`project-relay.ts:169-175`, `relay-text.ts:27`, `relay-guard.ts:33`, `projectfile/relay.ts:72`) | Écran | CAL-j | En attente de Q3, Q4, Q5 ; après F3D et la Demande 5 |
+| Date suggérée des jalons (`phases.ts:118-122`, `method.ts:403-407`) | Donnée de méthode (R-11) | aucun | **Non** : jours calendaires des versions publiées (D-133) ; une durée en jours de travail viendrait du Studio |
+| Formules `days_between`, `add_days` (`expressions.ts:59-70`) | **Nombre du projet** | aucun | **Non** (D-133, UC-11) ; nouvelles fonctions : Studio, phase 0 |
+| Retards oui ou non (`cockpit.ts:128-132`, `indicators.ts:227,397`, `dependencies.ts:81`) | **Nombre du projet** | aucun | Non, sauf Q4 (b) |
+| Fenêtres d'écran : filtre 7 j, semaine, mois, réunions de la semaine, préparation de réunion 14 j (`kanban-filter.ts:150-173`, `preparation.ts:13,106`) | Écran | aucun | Non (proposition incluse dans Q3) |
+| Durées techniques et de sécurité (invitations, horloge, conservation, sauvegardes, formats ICS, XLSX, MSPDI) | Technique | aucun | Non (proposition incluse dans Q3) |
+
+## Forme proposée (propositions réversibles, à ratifier par ORCH ; aucune ne tranche une question)
+
+- **Domaine pur, calendrier toujours passé en paramètre.**
+  - Ni horloge, ni `Date` local, ni lecture d'un réglage.
+  - Primitives : `isWorkday(day, cal)` ; `countWorkdays(from, to, cal)`, bornes comprises ; `workdaysRemaining(today, due, cal)`, le compte de D-132 (1), seul compte décidé ; `addWorkdays(day, n, cal)`.
+  - Le choix de la primitive qui sert à chaque nombre se fait dans le lot de ce nombre, après Q4.
+- **Contrat partagé, stabilisé dans CAL-b avant tout consommateur** (un seul responsable : ce chantier, lot CAL-b) :
+  1. le type complet du résultat de `workcal.get` : jours de l'équipe, liste des personnes (éventuellement vide), calendrier porté par un projet (vide jusqu'à CAL-i), et l'**origine** de chaque jour (personne, équipe, projet, départ) ;
+  2. **une seule** fonction pure de résolution, `calendarFor(nom, calendriers)` (`src/core/domain/workcal-resolve.ts`) : personne → projet porté → équipe → jours de départ (Q3). Elle applique une seule règle de comparaison des noms (PD-5) et applique les fermetures de l'équipe à la personne selon Q1. Elle accepte dès CAL-b le calendrier porté par un projet, pour que CAL-i ne retouche pas CAL-d à CAL-h ;
+  3. le droit de lecture et d'écriture, selon Q8 (équipe) et Q2 (personnes).
+- **Lecture côté serveur : un seul chemin**. Proposition (b) : un lecteur exporté `src/backend/modules/workcal/read.ts`, avec une exception nominative par module consommateur dans `MODULE_IMPORT_EXCEPTIONS` (`check-boundaries.mjs:24-38`, COORD). Chaque lot consommateur ajoute sa ligne, avec passage. Autre voie (a) : ranger les tables dans `backend/modules/core` (zone R ou COORD). Choix d'ORCH (Demande 9).
+  - **Le serveur résout lui-même le calendrier d'une carte** et ne fait jamais confiance à un calendrier envoyé par l'écran.
+- **Lecture côté écran : un seul crochet**, hors de `features/workdays/`, à l'emplacement fixé par ORCH : `src/renderer/api/` (titulaire à relever) ou `src/renderer/components/` (U, CH-48). Droit lu, puis appel par `decisionFor` et `callFor` (D-121).
+- **Forme du calendrier** : rythme de semaine daté, jours fermés de l'équipe, jours non travaillés d'une personne, jours « travaillé quand même », fériés retenus (clés stables : `lundi-pentecote`…). Demi-journées, rythme de deux semaines et motif : **selon Q6**. Liste des fériés : **selon Q7**, après la Demande 7.
+- **Bornes.**
+  - Un rythme sans aucun jour travaillé est refusé.
+  - Le compte se fait par calcul (semaines entières, puis le reste, moins les exceptions), et non jour par jour.
+  - Les étapes sont bornées sur le modèle de `STEPS_MAX` (`automation-dates.ts:15`).
+  - Années 2000 à 2999 (`RULE_DAY_MIN` et `RULE_DAY_MAX` de T12c) ; hors bornes, aucun férié, et l'écran le dit.
+- **Stockage**, module neuf `workcal` :
+  - **une seule migration** `workcal.0001_init` dans CAL-b, avec les tables de l'équipe et des personnes (la seconde reste vide jusqu'à CAL-c) ;
+  - la table de CAL-i viendra par une seconde migration, avec une limite écrite au guide (prêt refusé entre postes de versions différentes, `verify.ts:88-100`) ;
+  - jours de l'équipe en portée `workspace`, captés comme `portfolio_capacities` ; jours des personnes : portée **selon Q2** ;
+  - chaque table a un `id` d'une seule colonne ; la portée est déclarée, puisque rien ne refuse un oubli ;
+  - retirer un jour = le marquer retiré, restaurable (D-64) ;
+  - motif : seulement si Q6 (c).
+  - **Journal** : jours de l'équipe avec les dates (rien de personnel) ; jours d'une personne : qui a changé, pour qui, sans les dates (aucun historique à portée de compte, constat 5). Jamais un résumé du type de `portfolio.setCapacity`.
+- **Droits** : écriture précisée au catalogue, jamais la règle par défaut. Jours de l'équipe : selon Q8. Jours d'une personne : selon Q2, par un mécanisme « soi-même » décidé par ORCH avec K (Demande 10).
+- **Passage lot par lot** (Q3 (1)) : chaque écran dont le nombre n'est pas encore passé dit « compté en jours du calendrier pour l'instant », jusqu'à son lot.
+
+## Mission
+
+### Étape 0, commune à chaque lot (aucun code, une ligne de journal par point)
+
+1. `git fetch --all --prune`, `git rev-parse HEAD` (cite le SHA), `git log --oneline -30`.
+2. Le registre a la ligne du chantier et celles des fonctions du lot. **Sinon STOP** : Demande 1.
+3. Relis D-132 et les réponses aux questions qui bloquent le lot. **Une réponse manque : STOP.**
+4. `node scripts/controle/check-overlaps.mjs --statique --chantier CAL-JOURS-DE-TRAVAIL` à 0 bloquant.
+5. Cherche dans les branches non intégrées (P-8) un calendrier, des jours ouvrés, des jours fériés ou des absences avant d'affirmer qu'ils manquent.
+6. Relis les fichiers du lot, et **ferme la liste des fichiers attribués par chemin complet**. Une liste ouverte (« les écrans de ces fonctions ») est un STOP.
+7. Lis l'**annonce P-6 réelle** au journal de chaque titulaire. **Sans annonce lue, n'écris pas ce fichier** : c'est une condition d'arrêt.
+8. Relève par `grep` les listes que les essais énumèrent à la main, avec leur valeur d'avant, et écris-les au journal :
+   - catalogue et plafond des méthodes toujours permises (`access.test.ts:174`) ;
+   - `RECOVERY_FIELDS` ; `EXCEPTIONS` et `BY_SERVICE` de `f3b-garde-inventaire` ; `migrations-frozen` ;
+   - écrans `projectfile.*` de `f1a-sans-migration` ; `DUE_METHODS` ; `t12-echeances-ecrans-sources` ;
+   - balayages `*-sans-effet`.
+   Inscris aux fichiers attribués ceux que le lot change.
+9. Relève par `grep` les e2e qui partent du jour réel (`isoToday()`, `Date.now()`, `new Date()`) et vérifient un nombre de jours ou de rappels touché par le lot. Inscris-les aux fichiers attribués (passage à annoncer) et écris la liste au journal.
+10. Fichiers communs (`contracts/api/index.ts`, `modules/registry.ts`, `catalog.ts`, `recovery-fields.ts`, `action-labels.ts`, `migrations-frozen`, `f3b-garde-inventaire`, `check-boundaries.mjs`, `docs/CONTRACTS.md`, guide) : n'écris qu'**après l'intégration de tout chantier actif qui les écrit**, au moins T12c et sa correction D-132 (5) (règle de `T12-AUTOMATISATION-2.md:14`). **Sinon STOP.**
+
+### Règle des essais, commune
+
+- **Horloge figée seulement en unitaire et en intégration** (`today` passé, `clock: () => new Date(AT)`), sur des dates écrites en dur.
+- **E2e au jour réel de l'application**, avec un calendrier explicite construit autour de ce jour par l'essai. Exemple : sept jours sur sept, jours fermés posés à J+1 et J+2, fériés proposés retirés.
+  - Le résultat ne dépend alors jamais du jour de la semaine ni d'un férié (précédent D-93).
+  - L'attendu est écrit d'après le calendrier posé, jamais recalculé par la fonction essayée.
+  - La fonction de l'essai qui construit ce calendrier est essayée en unitaire pour les sept jours de la semaine.
+- Rejouer l'e2e complet à une autre date système seulement si l'environnement le permet (relevé à l'étape 0) ; sinon, écrire la limite.
+- Une horloge du processus principal injectable est une Demande (13), jamais un choix de session.
+
+### Lot CAL-a : domaine pur, la partie certaine (6 à 10 $ [H])
+
+- **Dépend de** : rien. **Bloqué par** : aucune question. **Peut partir tout de suite.**
+- **Champ** : journées entières, rythme d'une semaine, jours fermés, jours « travaillé quand même », compte de D-132 (1), Pâques (calcul seul).
+  - Demi-journées et rythme de deux semaines : CAL-b, selon Q6.
+  - Liste des fériés et zones : CAL-b, selon Q7 et la Demande 7.
+- **Étape 1, essais rouges d'abord** (`tests/unit/cal-jours-domaine.test.ts`, `tests/unit/cal-paques.test.ts`), dates écrites en dur :
+  - **table de D-132 (1), semaine sans férié** : lundi à vendredi, échéance le lundi 10 août 2026 ; jeudi 6 → 3, mercredi 5 → 4, vendredi 7 → 2 ; samedi 8, dimanche 9 et lundi 10 → 1 ;
+  - échéance le samedi 8 août 2026 : mercredi 5 → 3, jeudi 6 → 2, vendredi 7 → 1, samedi 8 → 0 ;
+  - équipe fermée du jeudi 6 au dimanche 9, échéance le lundi 10 : mardi 4 → 3 ;
+  - un samedi « travaillé quand même » ;
+  - `countWorkdays` et `addWorkdays` (n = 0, bornes comprises) ;
+  - bornes 2000 à 2999 ; rythme vide refusé ; étapes bornées, **sans mesure de temps** ;
+  - aucune lecture de l'horloge (essai qui fige `Date`) ;
+  - `easterSunday` sur les 17 dates connues.
+- **Étape 2** : `src/core/domain/workdays.ts` ; `src/core/domain/public-holidays.ts` (`easterSunday` seul).
+- **Étape 3, preuve** : typecheck, `lint:boundaries`, `lint:overlaps`, vitest ciblé `cal-*` puis complet, `node scripts/build.mjs` puis e2e complet (non-régression). Journal, limites.
+
+### Lot CAL-b : contrat partagé, stockage, droits et lecteurs uniques (25 à 40 $ [H])
+
+- **Dépend de** :
+  - CAL-a ;
+  - T12c **et** sa correction D-132 (5) intégrées (fichiers communs, étape 0 point 10) ;
+  - le choix d'ORCH du chemin de lecture (Demande 9) ;
+  - la Demande 6 si Q2 retient une portée `account` ;
+  - la Demande 7 si Q7 (a) ou (c).
+- **Bloqué par** : Q1, Q2, Q3, Q6, Q7 et Q8.
+  - Si Q1 (3) : nouveau découpage, fiche à réécrire par ORCH.
+  - Si Q2 (4) : CAL-b ne crée que la table de l'équipe ; celle des personnes attend le lot de K.
+- **Aucun écran, aucun nombre changé, aucun UC déclaré couvert** : l'écran arrive avec CAL-d, première lecture réelle.
+- **Étape 1, essais rouges** :
+  - domaine : extensions de `workdays.ts` selon Q6 (rythme d'un mercredi sur deux franchissant 2026-2027 si deux semaines ; demi-journées si (a) ou (c)) ;
+  - fériés selon Q7, après la Demande 7 : Ascension 2027 (mercredi 5 → 3), coïncidences de 2008, 2059, 2070, 2081 et 2092 rangées par date sans doublon, Pentecôte retirée une année ;
+  - `tests/unit/cal-resolution.test.ts` (`calendarFor`) : repli dans l'ordre, une seule règle des noms, fermetures de l'équipe appliquées à la personne selon Q1, calendrier porté par un projet, origine rendue ;
+  - intégration `tests/integration/cal-workcal-api.test.ts` : lire et écrire, bornes, rythme vide refusé, D-64 ;
+  - `tests/integration/cal-workcal-portees.test.ts` :
+    - portée déclarée ; opération retrouvée par `id` ;
+    - deux postes qui convergent (règle actuelle, D-60 (1)) ;
+    - **un poste sans `workcal.0001` qui reçoit une opération `workcal.*` : refus propre, rien de perdu** ;
+    - `f1a-classement-tables` : aucune table classée `carried` par erreur ;
+  - `tests/integration/cal-workcal-droits.test.ts` : lecture et écriture selon Q8, refus sans trace inutile, vrai refus inscrit ;
+  - lecteur serveur : un module consommateur d'essai ne lit que par `workcal/read.ts`.
+- **Étape 2** :
+  - migration `workcal.0001_init`, additive et figée (équipe et personnes) ;
+  - contrat `src/core/contracts/api/workcal.ts` (`workcal.get` au type complet, `workcal.setTeam`, `z.strictObject`, bornes) ;
+  - module `src/backend/modules/workcal/{index,migrations,service,read}.ts` ;
+  - `src/core/domain/workcal-resolve.ts` ; le crochet d'écran unique ;
+  - liste des fériés selon Q7 ;
+  - catalogue, `RECOVERY_FIELDS`, `EXCEPTIONS` de F3B, actions de Journal (équipe avec dates) ; `docs/CONTRACTS.md`.
+- **Étape 3, preuve** : comme CAL-a, plus `migrations-frozen`, `f3b-garde-inventaire`, `recovery-fields-inventory`, `capture-declarations`, `f1a-classement-tables`, `access.test.ts`, puis e2e complet.
+
+### Lot CAL-c : jours de chaque personne (25 à 45 $ [H])
+
+- **Dépend de** : CAL-b ; le mécanisme « soi-même » décidé par ORCH avec K (Demande 10) ; la Demande 6 si portée `account`. **Bloqué par** : Q1, Q2, Q6. Q2 (4) : suspendu.
+- **Étape 1, essais rouges** :
+  - Claire écrit ses jours ; l'administrateur écrit pour tout le monde (Q2) ; le N+1 aussi si Q2 (2) ; un tiers est refusé ;
+  - **essais de fuite, un chemin par essai** :
+    - écran d'un lecteur partiel ;
+    - historique sans projet (aucune date dans l'événement) ;
+    - état servi et réalignement selon Q2 ;
+    - export anonymisé (nom retiré, `backup/anonymize.ts:55-99`) ;
+    - dossier de récupération (`RECOVERY_FIELDS` en `none()`) ;
+    - portefeuille ;
+  - motif seulement si Q6 (c) ; rythme daté (le passé garde l'ancien) ; jour retiré gardé « retiré » (D-64) ;
+  - e2e `tests/e2e/cal-jours-personne.spec.ts` (individuel) et `tests/e2e/cal-jours-comptes.spec.ts` (équipe), selon la règle des essais.
+- **Étape 2** : écran « Mes jours de travail » et vue de l'administrateur, lien par le nom (règle unique de CAL-b), liste d'anonymisation, Journal (qui, pour qui, sans dates).
+- **Étape 3, preuve** : comme CAL-b, e2e complet.
+
+### Lot CAL-d : règles d'échéance en jours de travail, et écran des jours de l'équipe (22 à 38 $ [H])
+
+- **Dépend de** : CAL-b ; T12c intégrée puis sa correction D-132 (5) intégrée ; décision d'ORCH sur qui fait ce lot (Demande 4).
+- **Bloqué par** : Q1, Q3, Q8 ; PD-1 à PD-4 ratifiées par ORCH (Demande 11). Q4 ne bloque pas ce lot : le samedi est réglé par PD-1.
+- **Première livraison visible de D-132 (1)** : avec les seuls jours de l'équipe, l'alerte du jeudi 6 pour le lundi 10 marche. Les jours des personnes s'y ajoutent sans retouche dès CAL-c, parce que `calendarFor` les prend déjà.
+- **Étape 1, essais rouges** :
+  - `tests/unit/cal-echeances-jours.test.ts` :
+    - la table de D-132 (1) ; le jour d'échéance compte 1, la règle agit ;
+    - échéance un samedi (PD-1) ;
+    - **application fermée du jeudi au dimanche → agit le lundi 10** (compte 1), et **équipe fermée du jeudi 6 au dimanche 9 → agit le mardi 4** : deux essais distincts ;
+    - après l'échéance (PD-2) ;
+    - `dueFireKey` inchangée : changer le calendrier ne fait jamais agir deux fois ;
+  - **intégration rouge `tests/integration/cal-echeances-serveur.test.ts`**, horloge injectée :
+    - `rule.claimFired` le jeudi 6 pour le lundi 10, N = 3 → accepté ; le mercredi 5 → refusé ;
+    - un calendrier envoyé par l'écran est ignoré ;
+    - au rejeu, la marque est prise telle quelle ;
+  - assertions rendues fausses, relevées et écrites au journal **avant** modification : `t12-echeances-domaine.test.ts:28-34`, `:35-40` et `:54-56` ; `t12-echeances-api.test.ts:36` et `:267` ; celles que l'étape 0 relève par `grep` ;
+  - écran `tests/unit-web/cal-jours-equipe-ecran.test.ts` ;
+  - e2e `tests/e2e/cal-echeances-jours.spec.ts` et `tests/e2e/cal-jours-equipe.spec.ts`, avec `t12-echeances.spec.ts` adapté de même, selon la règle des essais. Écran de 1280×813, clavier seul, focus rendu.
+- **Étape 2** :
+  - `dueIn` compte par `workdaysRemaining` ; « aujourd'hui » et « dépassée » restent des comparaisons de dates ;
+  - `planDue` reçoit le calendrier résolu par carte ; `use-due-rules.ts` lit le crochet unique par `decisionFor` et `callFor` ;
+  - `rules/service.ts` : `claimFired` (`:380`) lit par `workcal/read.ts`, avec une exception nominative dans `check-boundaries.mjs` ;
+  - écran « Jours de travail » : jours de la semaine, fermetures, fériés gardés ou retirés selon Q7. Phrase : « les règles d'échéance comptent ces jours ; les autres nombres suivront » ;
+  - phrase de la règle « dans 3 jours de travail ou moins » ; entrée de menu ; guide 04 (section « Règles d'échéance ») et page neuve.
+- **Étape 3, preuve** : comme CAL-b ; e2e T12 (a, b, c) en deux passes, puis e2e complet.
+
+### Lot CAL-e : rappels et messages (18 à 32 $ [H])
+
+- **Dépend de** : CAL-b. **Bloqué par** : Q1, Q3, Q4.
+- **Champ** :
+  - rappels du projet (`compute.ts` ; libellé « demain », `reminders-model.ts:27` ; lecture du calendrier dans `reminders/data.ts`) ;
+  - rappels Kanban et cases (`board-cards.ts`, `board-cards-model.ts`, `shell/board-reminder.ts`) ;
+  - communications (`core/communications/context.ts`, `features/communications/data.ts:96`).
+  - Ni `launch-reminder.ts` (il additionne des totaux), ni la préparation de réunion (fenêtre d'écran), ni le prêt (CAL-j).
+  - **Aucune lecture ajoutée au tableau de bord.**
+- **Parallèle avec CAL-f** seulement après fermeture des deux listes par chemin complet, et à 0 recouvrement au contrôle statique.
+- **Étape 1, essais rouges** :
+  - chaque nombre, sur des dates injectées ;
+  - assertions rendues fausses relevées par `grep` et écrites au journal (pistes [RELEVÉ] : `a4-rappels-calcul.test.ts:68,72-74,109`, `communications.test.ts:38-46,97`, `tl1b-calcul.test.ts:128-148`) ;
+  - e2e au jour réel réécrits avec un calendrier explicite : `a4-rappels.spec.ts:41-42,79,81` [LU], `tl1b-rappels-cartes.spec.ts:59-60,95`, `communications.spec.ts:25,53,65` [RELEVÉ] ;
+  - **aucun essai ne fige des totaux de tout le produit**.
+- **Étape 3, preuve** : comme CAL-b ; e2e A4, TL1B, T7 et communications, puis e2e complet.
+
+### Lot CAL-f : gestes du Kanban qui écrivent une date (15 à 28 $ [H])
+
+- **Dépend de** : CAL-b. **Bloqué par** : Q3, Q4 (bouton ; répétitions déjà créées).
+- **Champ** :
+  - `automation-steps.ts:279-283`, `automation-dates.ts:63-66`, `automation-repeat.ts:94-96` ;
+  - **`src/backend/modules/automations/service.ts`**, puisque le serveur refait le contrôle (`:409`) et tire l'identifiant d'exécution de la date (`:398`) ;
+  - les écrans parmi les 19 consommateurs relevés (dont `automation-run.ts:222`, `automation-open.ts:147`, `automation-due.ts`, `use-open-repeats.ts`) ; libellés.
+  - Les répétitions déjà créées gardent leur rythme (proposition de Q4). Aucun nombre du projet n'est touché (D-66, D-69).
+- **Essais** :
+  - `t11-gestes.test.ts:102,110`, `t11-dates.test.ts`, `t11-repetition.test.ts:100-101`, adaptés un à un ;
+  - `tests/unit/cal-gestes-jours.test.ts` ;
+  - intégration : **aucune carte créée deux fois ni manquée quand le calendrier change** ; contrôle serveur avec calendrier résolu par le serveur ;
+  - e2e T11 puis e2e complet.
+
+### Lot CAL-g : charge et capacité (25 à 42 $ [H])
+
+- **Dépend de** : CAL-b, CAL-c. **Bloqué par** : Q1, Q2, Q3 (réponse 3 : nouvel accord), Q6.
+- **Champ** :
+  - `distributeLoad` au prorata des jours de travail de la ressource ; capacité selon Q6 ;
+  - `finance/service.ts:56`, `portfolio/service.ts:715`, `portfolio/workload.ts:102` ;
+  - recalcul en lecture partielle (`access/service.ts:1748-1890` : un lecteur partiel n'apprend rien d'un objet qu'il ne lit pas, ni des jours d'une personne que Q2 ne lui donne pas) ;
+  - texte « jours calendaires » remplacé (`workload.ts:224`) ; `WorkloadTab.tsx`, `WorkloadPanel.tsx`.
+- **Essais** :
+  - `finance.test.ts:186-191`, adapté nommément et justifié par D-132 ;
+  - `tests/unit/cal-charge-jours.test.ts` : 10 du vendredi 7 au lundi 10 août → 5 et 5 en lundi-vendredi ;
+  - fuite en lecture partielle ;
+  - e2e de la charge et du portefeuille, puis e2e complet ; jamais de totaux de tout le produit.
+
+### Lot CAL-h : planning et références (12 à 22 $ [H])
+
+- **Dépend de** : CAL-b ; CAL-c pour la ligne d'une personne. **Bloqué par** : Q3 (réponse 3 : les références attendent l'accord) ; Q1 et Q2 pour griser les jours d'une personne.
+- **Champ** :
+  - jours non travaillés grisés d'après le calendrier, et non plus samedi et dimanche en dur (`timeline-scale.ts:123`, `styles.css:300`, `TimelineView.tsx`) ; la logique vit dans `workdays.ts` (`t8-sans-effet.test.ts:146-157`) ;
+  - écarts « +N jours » des références (`baselines.ts:41,75`, `core/baselines.ts`, `BaselinesTab.tsx`).
+  - **Ni la date suggérée des jalons ni les formules** : R-11 et D-133, voir l'inventaire.
+- **Essais** : `t8-planning-domaine.test.ts:49`, `baselines.test.ts:40,64`, adaptés un à un ; e2e complet.
+
+### Lot CAL-i : les jours de travail voyagent avec un projet prêté (15 à 28 $ [H])
+
+- **Dépend de** : CAL-b, CAL-c, F3D intégré, Demande 6. **Bloqué par** : Q2, Q5. Q5 (c) : le lot disparaît.
+- **Champ** :
+  - **écrivain de la copie désigné à l'étape 0 avec ORCH**. Proposition : `projectfile`, au moment de « Donner le projet » (F3, F3D, passage), en copie en lecture seule ;
+  - **portée qui ne parvient pas aux lecteurs partiels**, ou table exclue des copies réduites ;
+  - colonnes sans suffixe `_id` hors `ID_NOT_A_ROW` (`verify.ts:55,192-204`), comme T12c (`rules/migrations.ts:71-72`, branche) ;
+  - ligne dans « Voir ce qui voyage » ; seconde migration et limite écrite au guide.
+- **Essais** :
+  - fichier complet vérifié (`schema_differs` impossible entre postes à jour) ; fichier forgé refusé ;
+  - l'emprunteur compte comme le prêteur ; **fuite vers un lecteur partiel, un chemin par essai** ; lecture seule après le retour ;
+  - e2e du partage (f1b, f2, f3, f3b, f3d), puis e2e complet.
+
+### Lot CAL-j : échéance du prêt en jours de travail (8 à 15 $ [H])
+
+- **Dépend de** : CAL-b ; F3D intégré ; la Demande 5 (`todayOf`) corrigée et intégrée. **Bloqué par** : Q3, Q4, Q5.
+- **Champ** : `project-relay.ts:169-175`, `relay-text.ts:27`, `relay-guard.ts:33`, `projectfile/relay.ts:72` (`listRelays`), exception de lecture dans `check-boundaries.mjs`.
+- **Essais** : `f3-noyau-etats.test.ts:50-55` [RELEVÉ] adapté ; e2e `f3-relais-projet.spec.ts:103` et `f3b-fin-de-pret.spec.ts:79` réécrits avec un calendrier explicite ; e2e complet.
+
+## Ordre recommandé, et ce qui part avant les réponses
+
+1. **Tout de suite, sans réponse** : CAL-a. Demandes indépendantes à ORCH : 1, 2, 4, 5, 6, 7, 9, 10, 11.
+2. **Après Q1 à Q3, puis Q6 à Q8**, une fois T12c et sa correction intégrées : CAL-b.
+3. CAL-d : **première livraison visible de D-132 (1)**.
+4. CAL-c.
+5. CAL-e et CAL-f, en parallèle seulement à 0 recouvrement ; puis CAL-h.
+6. CAL-g après CAL-c.
+7. CAL-j après F3D et la Demande 5 ; CAL-i après Q5, CAL-c et F3D.
+8. Essai Windows de l'ensemble à la toute fin (D-62).
+
+Cas particuliers : si Q3 reçoit la réponse 3, CAL-g et la partie « références » de CAL-h attendent un nouvel accord. Si Q2 reçoit la réponse 4, CAL-c, CAL-g et CAL-i attendent le lot de K. Si Q1 reçoit la réponse 3, la fiche est à réécrire.
+
+## Fichiers attribués (seuls modifiables)
+
+**Aucun passage n'est accordé à la rédaction.** Chaque fichier d'un autre chantier porte « passage à annoncer par ORCH (P-6), non encore annoncé ». Les titulaires marqués « à relever » se lisent au registre à l'étape 0, et chaque liste se ferme par chemin complet (étape 0, point 6).
+
+- **Commun** : `docs/chantiers/CAL-JOURS-DE-TRAVAIL.md` (cette fiche).
+- **CAL-a** : nouveaux `src/core/domain/workdays.ts`, `src/core/domain/public-holidays.ts`, `tests/unit/cal-jours-domaine.test.ts`, `tests/unit/cal-paques.test.ts`. Aucun autre fichier.
+## Fichiers prévus des lots CAL-b à CAL-j (non attribués : ORCH les attribue au lancement de chaque lot, avec ses annonces P-6)
+
+- **CAL-b**, fichiers nouveaux :
+  - `src/core/contracts/api/workcal.ts` ; `src/core/domain/workcal-resolve.ts` ;
+  - `src/backend/modules/workcal/{index,migrations,service,read}.ts` ;
+  - le crochet d'écran unique (emplacement fixé par ORCH) ;
+  - essais `tests/unit/cal-resolution.test.ts`, `tests/unit/cal-feries.test.ts`, `tests/integration/cal-workcal-*.test.ts`.
+- **CAL-b**, fichiers d'autres chantiers, passage à annoncer (P-6), non encore annoncé :
+  - `src/core/contracts/api/index.ts` et `src/backend/modules/registry.ts` (une entrée chacun ; COORD) ;
+  - `src/core/access/catalog.ts` (lignes `workcal.*` ; COORD, K ; après T12c) ;
+  - `src/backend/modules/sync/recovery-fields.ts`, `src/core/journal/action-labels.ts` (titulaires à relever) ;
+  - `tests/unit/migrations-frozen.test.ts` (COORD) ; `tests/integration/f3b-garde-inventaire.test.ts` (`EXCEPTIONS`) ; `tests/unit/access.test.ts:174`, seulement si Q8 (a) rend `workcal.get` toujours permise ;
+  - `scripts/check-boundaries.mjs` (COORD), si la voie (b) est retenue ; `docs/CONTRACTS.md` (COORD) ;
+  - `src/renderer/api/` (titulaire à relever) ou `src/renderer/components/` (U, CH-48), pour le crochet.
+- **CAL-c** :
+  - le module `workcal` (à ce chantier) ; nouveaux écrans `src/renderer/features/workdays/{MyWorkDaysPage.tsx,people-workdays-messages.ts}` ;
+  - avec passage à annoncer, non encore annoncé :
+    - `src/backend/modules/backup/anonymize.ts` (SAV) ;
+    - les fichiers d'accès que fixe la Demande 10 (K) ;
+    - `src/renderer/shell/navigation.tsx` (U) ;
+    - le guide (S) ;
+  - les fichiers communs de CAL-b, mêmes limites ;
+  - essais `tests/integration/cal-personnes-*.test.ts`, `tests/e2e/cal-jours-personne.spec.ts`, `tests/e2e/cal-jours-comptes.spec.ts`.
+- **CAL-d** :
+  - nouveaux : `src/renderer/features/workdays/{WorkDaysPage.tsx,workdays-messages.ts,workdays.css}`, `tests/unit/cal-echeances-jours.test.ts`, `tests/integration/cal-echeances-serveur.test.ts`, `tests/unit-web/cal-jours-equipe-ecran.test.ts`, `tests/e2e/cal-echeances-jours.spec.ts`, `tests/e2e/cal-jours-equipe.spec.ts` ;
+  - fichiers de T12-AUTOMATISATION-2 (actif), passage à annoncer, non encore annoncé :
+    - `src/core/domain/automation-rules.ts` (uniquement `daysUntil`, `dueMatches` et le paramètre de calendrier) ;
+    - `src/backend/modules/rules/service.ts` (uniquement `claimFired`) ;
+    - `src/core/domain/automation-rule-text.ts` et `src/renderer/features/projects/views/kanban-rules-messages.ts` (phrases) ;
+    - `src/renderer/features/projects/views/rules-due.ts` et `use-due-rules.ts` ;
+    - `tests/unit/t12-echeances-domaine.test.ts`, `tests/integration/t12-echeances-api.test.ts`, `tests/e2e/t12-echeances.spec.ts` (assertions rendues fausses seulement) ;
+  - autres passages, à annoncer : `scripts/check-boundaries.mjs` (une ligne ; COORD), `src/renderer/shell/navigation.tsx` (U), `docs/guide/04-projets-vues.md` et une page neuve du guide (S) ;
+  - **variante** : ORCH confie ce lot à T12 (lot T12d). Voir la Demande 4.
+- **CAL-e**, passage à annoncer, non encore annoncé :
+  - `src/core/reminders/compute.ts` et `src/renderer/features/reminders/reminders-model.ts` (A4, clos ; titulaire à relever) ;
+  - `src/renderer/features/reminders/data.ts` et `src/renderer/shell/board-reminder.ts` (titulaires à relever : U, R ou IDENTITE ; passages de PIL possibles, registre `:945`) ;
+  - `src/core/reminders/board-cards.ts` et `src/renderer/features/reminders/board-cards-model.ts` (TL1B, clos ; T7) ;
+  - `src/core/communications/context.ts` et `src/renderer/features/communications/data.ts` (titulaires à relever) ;
+  - les essais et e2e relevés à l'étape 0 (points 8 et 9), écrits au journal.
+- **CAL-f**, passage à annoncer, non encore annoncé :
+  - `src/core/domain/automation-steps.ts`, `automation-dates.ts`, `automation-repeat.ts` et `src/backend/modules/automations/service.ts` (T11, intégré) ;
+  - les écrans consommateurs, fermés par chemin à l'étape 0 parmi les 19 relevés ;
+  - `src/renderer/features/projects/views/automation-messages.ts` ; `scripts/check-boundaries.mjs` (une ligne ; COORD) ;
+  - les essais `t11-*` rendus faux ;
+  - nouveau : `tests/unit/cal-gestes-jours.test.ts`.
+- **CAL-g**, passage à annoncer, non encore annoncé :
+  - `src/core/finance/workload.ts` (E clos ; titulaire à relever) ;
+  - `src/core/portfolio/workload.ts`, `src/backend/modules/finance/service.ts`, `src/backend/modules/portfolio/service.ts` (**R**, CH-40) ;
+  - `src/backend/modules/access/service.ts` (uniquement le recalcul de la charge ; K, IDENTITE, passage de PIL) ;
+  - `src/renderer/features/finance/WorkloadTab.tsx` et `src/renderer/features/portfolio/WorkloadPanel.tsx` (titulaires à relever ; passages de PIL) ;
+  - `scripts/check-boundaries.mjs` (COORD) ; `tests/unit/finance.test.ts:186-191`.
+- **CAL-h**, passage à annoncer, non encore annoncé :
+  - `src/core/domain/timeline-scale.ts` et `src/renderer/features/projects/views/TimelineView.tsx` (T8, clos ; titulaires à relever) ;
+  - `src/renderer/styles.css` (une règle ; U) ;
+  - `src/core/domain/baselines.ts`, `src/backend/modules/core/baselines.ts` et `src/renderer/features/projects/BaselinesTab.tsx` (**R**, CH-40 ; passage de PIL) ;
+  - `scripts/check-boundaries.mjs` (COORD).
+- **CAL-i**, passage à annoncer, non encore annoncé : `src/backend/modules/projectfile/select.ts` et `verify.ts` (F1A) ; l'écrivain de la copie (F3, F3D) ; l'écran « Voir ce qui voyage » (F3, F3D) ; essais `cal-pret-*`.
+- **CAL-j**, passage à annoncer, non encore annoncé : `src/core/domain/project-relay.ts`, `relay-text.ts` et `relay-guard.ts` (F3, F3B ; F3D) ; `src/backend/modules/projectfile/relay.ts` (titulaire du prêt) ; `scripts/check-boundaries.mjs` ; les essais et e2e relevés.
+
+## Journal
+
+(Une ligne par étape.)
+
+- 2026-11-03 : fiche écrite (conception en lecture seule, workflow d'ORCH) sur la tête `81a2546e`.
+  - Cinq relevés : comptes de jours, personnes, documents, fériés et dates, réplication et confidentialité.
+  - Sondes exécutées hors du dépôt ; `git status` vide.
+- 2026-11-03 : fiche corrigée d'après trois relectures adversariales, sur `81a2546e` et `origin/claude/t12c-echeances`, en lecture seule (`git status` vide). Ajouts :
+  - contrôle serveur de T12c et de T11 ;
+  - appelants serveur ;
+  - frontières des modules ;
+  - e2e au jour réel ;
+  - titulaires R, K, U, PIL et SAV ;
+  - contrat partagé dans CAL-b, migration unique ;
+  - exposition réelle des absences dans Q2 ;
+  - Q3 sans fériés, sans jalons et sans « d'un coup » ;
+  - Q8 retirée au profit de PD-2 ; lots CAL-j ajouté et CAL-b sans écran.
+  - Q1 à Q3 posées au propriétaire. Non lancée. Absente du registre.
+
+## Demandes au coordinateur
+
+1. Inscrire `CAL-JOURS-DE-TRAVAIL` au registre :
+   - une ligne de chantier ;
+   - les fonctions `CAL.domaine-jours`, `CAL.contrat-jours`, `CAL.jours-personnes`, `CAL.echeances-jours`, `CAL.rappels-jours`, `CAL.gestes-jours`, `CAL.charge-jours`, `CAL.planning-jours`, `CAL.pret-jours`, `CAL.pret-echeance` ;
+   - un moment A par lot.
+2. Inscrire le besoin de D-132 (2) dans `docs/USE_CASES.md`, au minimum pour UC-15, UC-16, UC-18, UC-19 et UC-21.
+3. Inscrire les réponses à Q1 à Q3 (D-134 à cette tête, à relever). Poser **aussitôt** Q6, Q7 et Q8 (elles bloquent CAL-b), puis Q4 avant CAL-e, CAL-f et CAL-j, et Q5 avant CAL-i et CAL-j.
+4. T12c :
+   - l'intégrer, puis lancer sa correction de D-132 (5) ;
+   - à l'intégration, écrire au guide la limite « compté en jours civils pour l'instant » ;
+   - décider qui fait CAL-d (T12 en lot T12d, ou ce chantier avec passage ; P-1 : un seul responsable). CAL-d touche aussi `rules/service.ts`.
+5. Défaut sans lien avec ce chantier : `todayOf` rend le jour UTC (`projectfile/relay.ts:59-62`). Il sert à `listRelays` (`:66-72`) et à `judgeUntil` (`:143`, `:396`). Correction technique à confier au titulaire du prêt, avec un essai rouge à 00:30 heure de Paris, horloge injectée, **avant CAL-j**.
+6. Défaut latent F1A : une table de portée `account` est classée `carried` (`select.ts:56,65-66`). Le corriger avec un essai rouge avant toute table `account`, et compléter `f1a-classement-tables.test.ts`.
+7. Faire relire à la source la liste légale des jours fériés (Code du travail L3133-1 et L3134-13) : autoriser `www.legifrance.gouv.fr` pour la session de CAL-b, ou faire confirmer la liste par le propriétaire.
+8. F3D d'abord : CAL-i et CAL-j partent après son intégration.
+9. Fixer un seul chemin de lecture du calendrier :
+   - serveur : voie (b) `workcal/read.ts` et exceptions nominatives dans `check-boundaries.mjs` (COORD), ou voie (a) tables dans `core` ;
+   - écran : un crochet hors de `features/workdays/` ;
+   - un seul responsable, CAL-b.
+10. Avant CAL-c, décider avec K le mécanisme « chacun écrit les siens » (par exemple : méthode toujours permise, dont le service refuse tout autre compte que l'appelant, sauf l'Administrateur ou le N+1 selon Q2). Inscrire les fichiers d'accès touchés. Le poser au propriétaire si c'est une règle neuve.
+11. Ratifier PD-1 à PD-5 ; dire PD-2 et PD-3 au propriétaire ; les poser en question si ORCH y voit un choix.
+12. Studio, phase 0 (D-133) : durées de phase et formules en jours de travail, hors de ce chantier. Question à poser avec les documents du Studio.
+13. Facultatif : une horloge du processus principal injectable pour les e2e, réservée aux versions non empaquetées (`main`, COORD). C'est un point de sécurité à décider, pas à prendre en session. Sans elle, les e2e partent du jour réel.
+14. Si Q2 reçoit la réponse 4 : un lot neuf dans la zone de K (moment B, fiche d'ORCH) ; CAL-c, CAL-g et CAL-i suspendus, puis redécoupés. Si Q1 reçoit la réponse 3 : fiche à réécrire.
+
+## Limites
+
+- **Conception seulement** : aucune suite vitest ni e2e n'a tourné pour cette fiche. Les résultats [VÉRIFIÉ] viennent des sondes des relevés.
+- Recherche dans les branches non intégrées par expressions régulières : un concept nommé autrement a pu échapper. L'étape 0 la refait.
+- Liste des jours fériés : connaissance juridique non relue à la source. Les dates d'outre-mer sont incertaines : rien n'est codé par défaut.
+- [SUPPOSÉ] seules les tables de portée projet entrent dans le fichier d'un projet (`select.ts:56,66`).
+- [SUPPOSÉ] `rules-due.ts` traite un refus du serveur comme une règle sautée.
+- Les e2e ne peuvent pas figer la date du serveur (constat 15) : l'indépendance au jour de la semaine se prouve par construction du calendrier, pas par deux dates réelles.
+- Estimations non calibrées, probablement basses.
+- Rien sous Windows (D-62).
+
+## Règles de travail
+
+- Applique `CLAUDE.md`. Ne modifie que les « Fichiers attribués » du lot lancé.
+- **Aucune réponse manquante n'est remplacée par un choix de la session** : écris « en attente de la question Qn » et arrête-toi.
+- N'invente aucune règle métier :
+  - aucune liste nationale codée sans relecture ;
+  - aucun motif d'absence tant que Q6 n'a pas de réponse ;
+  - aucun déplacement de date ;
+  - aucune règle de droit neuve sans le propriétaire.
+- Aucun composant neuf ; aucune dépendance au réseau.
+- Leçons :
+  - **e2e COMPLET avant de livrer** ;
+  - droit lu, puis appel par `decisionFor` et `callFor` (D-121) ;
+  - **aucune lecture ajoutée au tableau de bord** ;
+  - **dates et horloge injectées dans les essais unitaires et d'intégration ; e2e au jour réel avec un calendrier explicite, jamais un essai qui dépend du jour de la semaine** (précédent D-93) ;
+  - jamais un essai qui fige des totaux de tout le produit ;
+  - de nouveaux libellés peuvent rendre ambigus d'anciens `getByLabel` : e2e complet ;
+  - **un calcul refait par le serveur se change avec l'écran**, et le serveur résout lui-même le calendrier ;
+  - une table neuve a un `id`, une portée déclarée et un classement F1A ; aucune date personnelle dans un événement sans projet ;
+  - pousse souvent : la machine peut redémarrer.
+- Restitution : UC, fichiers, commandes et résultats, limites, décisions ouvertes. Jamais « terminé » sans preuve sur le produit assemblé.

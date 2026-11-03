@@ -117,3 +117,5 @@ Preuve : essais rouges puis verts, sorties citées ; `npm run typecheck` des deu
 - Si tu dépasses 1,5 fois l'estimation de coût ou si une décision manque : arrête, commit, pousse, écris l'état en tête de la fiche. Ne devine pas une règle métier.
 - Pas de pull request. Pousse sur ta branche. Rends : UC couverts, fichiers modifiés, commandes exécutées et résultats, limites, points ouverts (CLAUDE.md « Restitution »). Ne dis jamais « terminé » sans preuve exécutée sur l'application assemblée.
 - Le journal de cette fiche reçoit une ligne par étape.
+
+2026-11-03 — **Annonce d'ORCH (P-6) : passage accordé à F3D-RETOUR-LECTURE-SEULE** (D-137 ; copie rendue en lecture seule, D-132 (4), D-136) pour `src/renderer/features/reminders/data.ts` (exclusion de la copie rendue des rappels, D-136 Q3), « uniquement » ce que la fiche écrit.
