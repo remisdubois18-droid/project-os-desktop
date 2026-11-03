@@ -18,7 +18,7 @@ afterEach(() => {
 });
 const call = (a: BackendApp, m: string, p?: unknown): Promise<any> => (a.call as (m: string, p?: unknown) => Promise<any>).call(a, m, p);
 const structure = (a: BackendApp, projectId: string) => ({
-  columns: sql<{ label: string; rank: string }>(a, 'SELECT label, rank FROM board_columns WHERE project_id = ?', projectId).sort(compareFreeColumns).map((c) => `${c.label}:${c.rank}`),
+  columns: sql<{ id: string; label: string; rank: string }>(a, 'SELECT id, label, rank FROM board_columns WHERE project_id = ?', projectId).sort(compareFreeColumns).map((c) => `${c.label}:${c.rank}`),
   items: sql<{ title: string }>(a, 'SELECT title FROM items WHERE project_id = ? ORDER BY title', projectId).map((i) => i.title),
   limits: sql<{ max_cards: number }>(a, 'SELECT max_cards FROM board_limits WHERE project_id = ?', projectId).map((l) => l.max_cards),
   labels: sql<{ name: string }>(a, 'SELECT name FROM labels WHERE project_id = ? ORDER BY name', projectId).map((l) => l.name),
