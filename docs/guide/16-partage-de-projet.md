@@ -203,6 +203,21 @@ sain, que le fichier est récent, ni que le contenu est sûr : un fichier signé
 validation** habituelle. Elle ne **chiffre** rien : le fichier reste en clair. Elle ne remplace pas le droit d’accès au dossier
 partagé.
 
+## Exporter un projet dans un fichier
+
+Deux entrées font la même chose : **« Exporter le projet… »** dans le menu d'un tableau (Kanban), et la rubrique **« Exporter un projet dans un fichier »** de cette page, qui s'applique à **tout** projet (pas seulement à un tableau). Vous choisissez l'emplacement du fichier sur votre ordinateur ; le nom proposé est celui du projet, avec l'extension « .posprojet ».
+
+C'est **le même fichier du projet** que celui du dossier partagé, rien d'autre : pas de second format. Il est **signé par votre poste**. **Il est en clair** : la fenêtre le dit avant le clic, « toute personne qui ouvre ce fichier peut lire tout le projet », y compris les éléments supprimés et les anciens textes. **Les documents et les pièces jointes ne sont pas dans ce fichier** ; le résultat le redit et indique, en mots, ce qui n'est pas repris (liens vers d'autres projets, messagerie…).
+
+- **Jamais d'écrasement** : si un fichier existe déjà à l'emplacement choisi, rien n'est remplacé et le résultat dit de choisir un autre nom.
+- **Hors de l'espace** : le fichier ne s'écrit jamais dans le dossier de l'espace.
+- **Pas d'espace d'équipe** : dans un espace d'équipe, un projet ne s'exporte pas dans un fichier (les projets se partagent par les droits) ; cette page le dit et ne propose aucun bouton.
+- **Pas pendant un prêt** : un projet que vous avez prêté ou donné ne s'exporte pas tant que le prêt dure ou que vous ne l'avez pas repris ; l'entrée du menu n'est pas offerte et cette page dit pourquoi. Un fichier signé fabriqué depuis un projet donné pourrait être repris par une autre personne : ce serait un deuxième écrivain.
+- **Droit** : l'export est réservé à qui a le droit d'administration de sauvegarde (une personne seule l'a toujours). Sans lui, ni l'entrée ni la rubrique ne sont offertes, et rien n'est refusé au Journal.
+- **Rien n'est écrit dans le projet** : ni ligne, ni événement. L'export n'ouvre aucun programme.
+
+**Le reprendre sur un autre poste.** Rangez le fichier dans le dossier « projets-partages » du dossier partagé de cet autre poste : il apparaît alors dans la liste de la rubrique « Ouvrir un projet du dossier partagé », où l'autre personne le reconnaît (« C'est bien cette personne ») puis le reprend, comme tout fichier du dossier partagé. Un fichier exporté n'est pas une sauvegarde de l'espace.
+
 ## Mon nom
 
 Les actions que vous faites sur un projet partagé portent votre nom dans l’historique. Ce nom est **proposé** par votre poste

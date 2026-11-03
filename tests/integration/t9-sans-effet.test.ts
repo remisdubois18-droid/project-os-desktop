@@ -123,3 +123,43 @@ describe('T9b : garder, archiver, restaurer un modèle, et copier un tableau —
     expect(late(overviewAfter, result.project!.id)).toBeDefined();
   });
 });
+
+/* ------------------------------------------------------------------------------------------------------ T9c : exporter et imprimer */
+
+import { existsSync, mkdirSync } from 'node:fs';
+import { VIEW } from './t9-copie-montage';
+import { fakePrinter } from '../helpers/print';
+
+describe('T9c : exporter un projet et imprimer un tableau — projet identique, aucun événement, aucun nombre', () => {
+  it('exporter dans un fichier puis imprimer en colonnes : lectures, portefeuille, Journal et lignes de toutes les tables identiques ; seul le sceau du poste est créé (coffre)', async () => {
+    const printer = fakePrinter();
+    const printApp = env.makeApp({ printer });
+    await printApp.call('workspace.create', { directory: join(env.workspacesDir, 'ws-print'), name: 'WS-print' });
+    const call2 = (m: string, p?: unknown): Promise<any> => (printApp.call as (m: string, p?: unknown) => Promise<any>).call(printApp, m, p);
+    const board = await call2('projects.create', { name: 'Tableau', methodKey: 'builtin.board' });
+    for (const [title, due] of [['Une', '2026-06-01'], ['Deux', '2026-06-30']] as const) await call2('items.create', { projectId: board.id, typeKey: 'carte', title, fields: { echeance: due } });
+    const readAll = async () =>
+      JSON.stringify({
+        list: await call2('projects.list', {}),
+        overview: await call2('portfolio.overview', { today: TODAY, includeClosed: true }),
+        project: await call2('projects.get', { id: board.id }),
+        items: await call2('items.list', { projectId: board.id }),
+        board: await call2('board.get', { projectId: board.id, viewKey: VIEW }),
+        archive: await call2('board.getArchive', { projectId: board.id, viewKey: VIEW }),
+        journal: await call2('history.list', { projectId: board.id }),
+      });
+    const before = await readAll();
+    const tables = spaceFingerprint(printApp.requireSession().db);
+
+    const out = join(env.root, 'sorties');
+    mkdirSync(out);
+    const exported = await call2('projectfile.build', { projectId: board.id, filePath: join(out, 'tableau.posprojet'), plain: true });
+    expect(existsSync(exported.path)).toBe(true);
+    const ids = (await call2('items.list', { projectId: board.id })).map((i: { id: string }) => i.id);
+    const printed = await call2('documents.exportBoardPdf', { projectId: board.id, viewKey: VIEW, columns: [{ label: 'À faire', itemIds: ids }], targetPath: join(out, 'tableau.pdf') });
+    expect(printed.cards).toBe(2);
+
+    expect(await readAll()).toBe(before);
+    expect(spaceFingerprint(printApp.requireSession().db)).toBe(tables);
+  });
+});

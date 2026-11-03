@@ -1097,6 +1097,23 @@ La page « Projets » garde pour vous trois raccourcis. Ils ne changent rien aux
 
 **À qui sont-ils ?** À vous seul : une autre personne qui se sert du même espace a ses propres favoris. Ils ne partent pas avec le fichier d'un projet. Un projet supprimé disparaît de vos blocs et y revient quand vous le restaurez ; un projet que votre compte ne peut pas voir n'y apparaît jamais.
 
+## Imprimer un tableau en colonnes
+
+Dans le menu du tableau, **« Imprimer en colonnes… »** écrit un fichier PDF en paysage où chaque colonne du tableau est une colonne de la page. Les colonnes sont imprimées **cinq par cinq** : un tableau titré « Colonnes 1 à 5 », puis, dessous, « Colonnes 6 à 10 », et ainsi de suite (« Colonne 6 » quand il ne reste qu'une colonne). Chaque carte porte son **numéro**, son **titre** et son **échéance** écrite en date lisible (« 15 octobre 2031 ») ; une colonne plus courte laisse des cases vides. Aucun saut de page n'est forcé entre deux tableaux : ils s'enchaînent tant que cela tient sur la page.
+
+**Ce que le PDF contient : ce que l'écran montre.** La fenêtre le dit avant le clic : « Seront imprimées : 12 cartes dans 4 colonnes. »
+- les cartes **masquées par le filtre** ne sont pas imprimées (la fenêtre donne leur nombre quand un filtre est actif) ;
+- les cartes **archivées** ne sont pas imprimées ;
+- les colonnes **repliées** sont imprimées (replier n'est pas filtrer).
+
+On imprime 30 colonnes, 500 cartes par colonne et 2 000 cartes au plus à la fois ; au-delà, la fenêtre le dit et propose de filtrer. S'il n'y a aucune carte à imprimer, elle le dit aussi.
+
+**Où est le fichier.** Vous choisissez l'emplacement dans la fenêtre d'enregistrement du système. L'impression ne remplace un fichier existant que si vous l'avez confirmé dans cette fenêtre ; elle n'écrit jamais dans le dossier de l'espace.
+
+**Ce qui ne change pas.** L'impression est une lecture : aucune carte, aucun nombre, aucun événement du Journal ne change. Elle est offerte aussi sur un projet clos ou archivé, pas sur une copie reçue en lecture seule. Un compte qui ne peut pas lire le tableau lui-même (l'écran est alors en repli, sans colonne) n'a pas l'entrée ; une carte que le compte ne lit pas n'est jamais imprimée.
+
+**Ce qui n'est pas essayé.** Windows, une imprimante réelle, un tableau de plusieurs milliers de cartes.
+
 ## Rappels et notifications
 
 Le bouton **Rappels**, en haut de l’écran de l’espace, affiche le nombre de rappels du jour. Il ouvre le panneau

@@ -164,7 +164,7 @@ test('la dernière colonne visible et la colonne des cartes nouvelles ne s’arc
 
   // Fenêtre « Colonnes » : un bouton « Archiver la colonne » par ligne, la première inactive avec sa raison ; aucun « Retirer ».
   await page.getByTestId('kanban-board-menu').click();
-  await page.getByRole('menuitem', { name: 'Colonnes…' }).click();
+  await page.getByRole('menuitem', { name: 'Colonnes…', exact: true }).click();
   const win = page.getByRole('dialog', { name: 'Colonnes du tableau' });
   await expect(win.getByRole('button', { name: /^Retirer/ })).toHaveCount(0);
   await expect(win.getByRole('button', { name: 'Archiver la colonne « À faire »' })).toBeDisabled();
