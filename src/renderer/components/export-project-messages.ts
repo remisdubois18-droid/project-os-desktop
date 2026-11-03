@@ -25,7 +25,7 @@ export const EXPORT_CANCEL = 'Annuler';
 export const EXPORT_BUSY = 'Export en cours…';
 export const EXPORT_DIALOG_TITLE = 'Exporter le projet';
 export const EXPORT_FILE_TYPE = 'Fichier du projet (.posprojet)';
-/** Un fichier existe déjà : `projectfile.build` ne remplace jamais. */
+/** Un fichier existe déjà : la fabrication du fichier ne remplace jamais un fichier. */
 export const EXPORT_EXISTS = 'Un fichier existe déjà à cet emplacement : rien n’a été remplacé. Choisissez un autre nom.';
 export const EXPORT_FAILED = 'Le projet n’a pas pu être exporté.';
 
@@ -37,7 +37,7 @@ export interface ExportedView {
   lines: string[];
 }
 
-/** Le résultat de `projectfile.build`, en mots : où est le fichier, ce qu’il contient, ce qui n’y est pas. */
+/** Le résultat de la fabrication du fichier, en mots : où est le fichier, ce qu’il contient, ce qui n’y est pas. */
 export function exportResultView(r: { path: string; counts: Record<string, number>; events: number; warnings: string[]; notCarried: Record<string, number> }, projectName: string): ExportedView {
   const rows = Object.values(r.counts).reduce((n, c) => n + c, 0);
   return {
