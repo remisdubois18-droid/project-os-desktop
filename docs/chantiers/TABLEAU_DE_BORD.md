@@ -533,3 +533,5 @@ Lancés : **CONN-S1a** (profils des cinq leaders, mécanisme et synonymes, zone 
 **Mise à jour 3 novembre, 00:20Z** — **V15 vert** (D-124) : 44 parcours de qualité sur 44 avec un trousseau réel. `docs/STATUS.md` sera mis à jour une seule fois après T9c et T12. En cours : T11b+T11c, T9b.
 
 **Mise à jour 3 novembre, 04:30Z** — **Intégrés** : T9b (D-125, e2e 428), T11b et T11c (D-126, e2e 435). **Clos** : T11. **Lancés** (D-127) : T12a+T12b, T9c, rappels des cases (T7), CORR-PROJETFILE-LISTES. **Restent ensuite** : T12c, puis `docs/STATUS.md` et l'essai Windows.
+
+**Mise à jour 3 novembre, 08:45Z** — **Intégrés** : CORR-PROJETFILE-LISTES et rappels des cases (D-128, T7 close), T12a+T12b et T9c (D-130, e2e 450, T9 close). Réponses du propriétaire : D-129. **En cours** : T12c (dernière tranche du Kanban, D-131), F3C-MESSAGE-INCONNU (D-129). **Ensuite** : `docs/STATUS.md` (une fois, relu), préparation de l'essai Windows.
