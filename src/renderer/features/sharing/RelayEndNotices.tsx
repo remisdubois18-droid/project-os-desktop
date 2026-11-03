@@ -7,7 +7,20 @@
 import { useRef } from 'react';
 import { Button } from '../../components/ui';
 import { useNavigation } from '../../shell/navigation';
-import { END_NOTICE_CLOSE, END_NOTICE_SEE, closeLabelOf, nextFocusAfterClose, seeLabelOf, shownNotices } from './end-notice-messages';
+import {
+  END_NOTICE_CLOSE,
+  END_NOTICE_SEE,
+  UNKNOWN_FILE_CLOSE_LABEL,
+  UNKNOWN_FILE_DOM_ID,
+  UNKNOWN_FILE_SEE,
+  UNKNOWN_FILE_SEE_LABEL,
+  UNKNOWN_FILE_TEXT,
+  closeLabelOf,
+  focusAfterUnknownClose,
+  nextFocusAfterClose,
+  seeLabelOf,
+  shownNotices,
+} from './end-notice-messages';
 import { FOCUS_IDS } from './sharing-messages';
 import { focusId } from './use-sharing';
 import { useEndNotices } from './use-end-notices';
@@ -25,14 +38,45 @@ function focusAfterClose(nextId: string | null): void {
 }
 
 export function RelayEndNotices() {
-  const { notices, dismiss } = useEndNotices();
+  const { notices, dismiss, unknownFile, dismissUnknownFile } = useEndNotices();
   const nav = useNavigation();
   const listRef = useRef(notices);
   listRef.current = notices;
-  if (notices.length === 0) return null;
+  if (notices.length === 0 && !unknownFile) return null;
   const { shown, more } = shownNotices(notices);
   return (
     <div className="relay-end-notices" data-end-notices="true">
+      {unknownFile && (
+        <div className="banner banner-info relay-end-notice" role="status" data-end-notice={UNKNOWN_FILE_DOM_ID}>
+          <p>{UNKNOWN_FILE_TEXT}</p>
+          <div className="relay-end-actions">
+            <Button
+              size="sm"
+              variant="secondary"
+              aria-label={UNKNOWN_FILE_SEE_LABEL}
+              onClick={() => {
+                nav.navigate({ kind: 'section', key: 'sharing' });
+                focusId(FOCUS_IDS.title);
+              }}
+            >
+              {UNKNOWN_FILE_SEE}
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              data-end-notice-close={UNKNOWN_FILE_DOM_ID}
+              aria-label={UNKNOWN_FILE_CLOSE_LABEL}
+              onClick={() => {
+                const next = focusAfterUnknownClose(listRef.current);
+                dismissUnknownFile();
+                focusAfterClose(next);
+              }}
+            >
+              {END_NOTICE_CLOSE}
+            </Button>
+          </div>
+        </div>
+      )}
       {shown.map((n) => (
         <div key={n.id} className="banner banner-info relay-end-notice" role="status" data-end-notice={n.id}>
           <p>{n.text}</p>

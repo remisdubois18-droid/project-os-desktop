@@ -12,10 +12,14 @@ import { withoutNotice } from './end-notice-messages';
 export interface EndNoticesState {
   notices: ProjectEndNotice[];
   dismiss(id: string): void;
+  /** F3C (D-129) : le message neutre d'un fichier d'une personne non reconnue est à l'écran (jamais un nom, un titre ni un nombre). */
+  unknownFile: boolean;
+  dismissUnknownFile(): void;
 }
 
 export function useEndNotices(): EndNoticesState {
   const [notices, setNotices] = useState<ProjectEndNotice[]>([]);
+  const [unknownId, setUnknownId] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -24,7 +28,10 @@ export function useEndNotices(): EndNoticesState {
       void (async () => {
         try {
           const r = await callIfAllowed('projectfile.endNotices', {});
-          if (!cancelled && r) setNotices(r.notices);
+          if (!cancelled && r) {
+            setNotices(r.notices);
+            setUnknownId(r.unknownFile?.id ?? null);
+          }
         } catch {
           /* aucune erreur au lancement */
         }
@@ -47,5 +54,18 @@ export function useEndNotices(): EndNoticesState {
     })();
   }, []);
 
-  return { notices, dismiss };
+  const dismissUnknownFile = useCallback(() => {
+    const id = unknownId;
+    setUnknownId(null);
+    if (id === null) return;
+    void (async () => {
+      try {
+        await callIfAllowed('projectfile.dismissEndNotice', { id });
+      } catch {
+        /* le message reviendra une fois au prochain lancement */
+      }
+    })();
+  }, [unknownId]);
+
+  return { notices, dismiss, unknownFile: unknownId !== null, dismissUnknownFile };
 }
