@@ -853,6 +853,10 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'rule.skip': w('Noter qu’une règle automatique n’a pas pu agir', 'items', project()),
   // T12b : régler le plafond par heure = régler le tableau (groupe « Projets », comme écrire une règle).
   'rule.setCap': w('Régler le plafond d’actions de règles par heure', 'projects', project()),
+  // T12c : les règles d'échéance. Lire les marques = lire les règles (groupe « Objets », cible projet). Réclamer la marque d'une carte = pouvoir écrire cette
+  // carte (cible : la carte, décidée carte par carte ; un compte à droits d'objet seulement est refusé par défaut, l'écran n'appelle pas).
+  'rule.listFired': r('Lire les marques des règles d’échéance déjà appliquées', 'items', project()),
+  'rule.claimFired': w('Réclamer la marque d’une règle d’échéance pour une carte', 'items', item('itemId')),
 
   /* ---------------------------------------------------------------- Modèles de tableau (T9b) : propres au poste et au compte */
   // Droit ordinaire à cible espace, `anyAccount` comme `projects.create` : un modèle sert à créer un projet et n'ouvre aucune donnée de projet

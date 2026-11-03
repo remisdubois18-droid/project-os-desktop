@@ -58,13 +58,13 @@ export interface RulesRunResult {
   started: number;
 }
 
-const errOf = (e: unknown): { code: string | null; reason: string | null } => {
+export const errOf = (e: unknown): { code: string | null; reason: string | null } => {
   const err = e as { code?: unknown; details?: { reason?: unknown; why?: unknown } | null };
   return { code: typeof err?.code === 'string' ? err.code : null, reason: typeof err?.details?.reason === 'string' ? err.details.reason : typeof err?.details?.why === 'string' ? err.details.why : null };
 };
 
 /** Raison de la liste fermée d'après un échec d'écriture. */
-function reasonOf(e: unknown): SkipReason {
+export function reasonOf(e: unknown): SkipReason {
   const x = errOf(e);
   if (x.reason === LENT_REASON) return 'lent';
   if (x.code === 'FORBIDDEN') return 'rights';
@@ -72,7 +72,7 @@ function reasonOf(e: unknown): SkipReason {
 }
 
 /** Droit que demande une action. */
-const needs = (a: RuleAction, r: RuleRights): boolean => {
+export const needs = (a: RuleAction, r: RuleRights): boolean => {
   switch (a.kind) {
     case 'move':
       return r.place;
@@ -87,10 +87,10 @@ const needs = (a: RuleAction, r: RuleRights): boolean => {
   }
 };
 
-type Applied = 'changed' | 'unchanged' | { skip: SkipReason };
+export type Applied = 'changed' | 'unchanged' | { skip: SkipReason };
 
 /** Applique une action sur la carte ; lève en cas d'échec d'écriture. `unchanged` : l'état demandé est déjà là (rien n'est écrit). */
-async function applyAction(call: RunCall, ctx: ButtonContext, itemId: string, a: RuleAction): Promise<Applied> {
+export async function applyAction(call: RunCall, ctx: ButtonContext, itemId: string, a: RuleAction): Promise<Applied> {
   switch (a.kind) {
     case 'move': {
       const col = ctx.columns.find((c) => c.id === a.column);
@@ -127,6 +127,16 @@ async function applyAction(call: RunCall, ctx: ButtonContext, itemId: string, a:
       return 'changed';
     }
   }
+}
+
+/** Actions qui changeraient vraiment quelque chose : celles dont l'état demandé n'est pas déjà là (un commentaire et un archivage changent toujours). */
+export function pendingActions(ctx: ButtonContext, itemId: string, actions: readonly RuleAction[]): RuleAction[] {
+  return actions.filter((x) => {
+    if (x.kind === 'move') return columnOf(ctx, itemId) !== x.column || !ctx.columns.some((c) => c.id === x.column && !c.archived);
+    if (x.kind === 'done') return ctx.doneIds.has(itemId) !== x.done;
+    if (x.kind === 'label') return !ctx.labels.some((l) => l.id === x.label) || ctx.assignments.some((y) => y.itemId === itemId && y.labelId === x.label) !== (x.mode === 'add');
+    return true;
+  });
 }
 
 /** Ce que la règle sait de la carte, d'après l'état lu (jamais l'horloge). */
@@ -199,12 +209,7 @@ export async function runRulesForEvent(
       continue;
     }
     // Rien à faire (tout est déjà dans l'état demandé) : ni exécution ni ligne — cela ne consomme pas le plafond.
-    const todo = allowed.filter((x) => {
-      if (x.kind === 'move') return columnOf(ctx, item.id) !== x.column || !ctx.columns.some((c) => c.id === x.column && !c.archived);
-      if (x.kind === 'done') return ctx.doneIds.has(item.id) !== x.done;
-      if (x.kind === 'label') return !ctx.labels.some((l) => l.id === x.label) || ctx.assignments.some((y) => y.itemId === item.id && y.labelId === x.label) !== (x.mode === 'add');
-      return true;
-    });
+    const todo = pendingActions(ctx, item.id, allowed);
     if (todo.length === 0 && allowed.length === actions.length) {
       result.outcomes.push({ ruleId: rule.id, status: 'nothing', reason: null });
       continue;
