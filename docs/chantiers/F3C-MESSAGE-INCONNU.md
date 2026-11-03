@@ -38,8 +38,16 @@
 
 ## Demandes au coordinateur
 
+2026-11-03 — Étape 3 (preuves, Linux, postes simulés) : typecheck, lint:boundaries, lint:overlaps conformes ; vitest complet 12315 réussis, 19 échecs tous dus à `build/one/win32-x64/project-os-one.wasm` absent du bac à sable (ONE, sans rapport) ; après la dernière correction, vitest ciblé f3*, f1b*, unit-web verts ; e2e du partage (f1b, f2, f3, f3b, f3c) 11 réussis ; e2e COMPLET : 435 réussis, 7 ignorés, 1 échec (`documents-one`, même binaire ONE absent). Trouvaille de l'e2e F3B : coffre verrouillé au lancement, les fichiers du poste paraissaient « inconnus » → corrigé (voir Limites).
+
 ## Limites
 
 ## Règles de travail
 
 Applique `CLAUDE.md`. Ne modifie que les « Fichiers attribués ». Aucun nom, aucun titre, aucun nombre d'un fichier d'une personne non reconnue n'atteint l'écran. Exécute réellement les vérifications. Pousse souvent : la machine peut redémarrer.
+
+- **Coffre verrouillé au lancement : aucun message neutre.** Le poste ne peut pas reconnaître ses propres fichiers sans le coffre ; plutôt qu'une fausse alerte, le message n'est pas calculé (échec sûr). Il apparaît à la prochaine lecture (relance de l'écran) coffre déverrouillé.
+- Le dossier partagé est maintenant lu au lancement même sans prêt ouvert (si un dossier est choisi) ; sans dossier choisi, rien n'est lu.
+- Le message est lu une fois au lancement de l'écran, pas en temps réel.
+- L'identifiant de fermeture est un condensat à sens unique (16 hexadécimaux) des signataires inconnus : jamais affiché ni écrit dans la page.
+- Jamais vu par une personne ; rien sous Windows ni sur deux PC réels.
