@@ -4,9 +4,9 @@
  * additionné à celui des rappels du projet. Aucun « (s) » : accords par `plural`.
  */
 import { BOARD_LEAD_DAYS, type BoardLeadDays } from '../../../core/contracts/api/shell';
-import type { BoardCardGroupKey, BoardCardReminders } from '../../../core/reminders/board-cards';
+import { caseLateLabel, type BoardCardGroupKey, type BoardCardReminders, type CaseLine } from '../../../core/reminders/board-cards';
 import type { ReminderLine } from '../../../core/reminders/compute';
-import { badgeName } from './reminders-model';
+import { badgeName, dateInWords } from './reminders-model';
 
 export const BOARD_SECTION_LABEL = 'Cartes du tableau';
 export const LEAD_LABEL = 'Me prévenir';
@@ -51,4 +51,12 @@ export interface BoardGroup {
 /** Listes non vides, « En retard » puis « Échéance proche ». */
 export function boardGroups(b: BoardCardReminders): BoardGroup[] {
   return b.groups.filter((g) => g.lines.length > 0).map((g) => ({ key: g.key, label: BOARD_GROUP_LABELS[g.key], lines: g.lines }));
+}
+
+/** Groupe des cases en retard, dans « Cartes du tableau » (T7, étape 11 bis). */
+export const CASE_GROUP_LABEL = 'Cases en retard';
+
+/** « Projet · 2 cases en retard (la plus ancienne : 25 octobre 2026) » : jamais le texte d'une case. */
+export function caseLineMeta(c: CaseLine): string {
+  return [c.line.projectName, c.line.date ? `${caseLateLabel(c.late)} (la plus ancienne : ${dateInWords(c.line.date)})` : caseLateLabel(c.late)].join(' · ');
 }
