@@ -300,6 +300,8 @@ const INTEGRATED: Record<string, string> = {
   'rules.0002_cap': '3bb291b2ce6a71f8cbd185cd2ce78dc8bd4c4caa7be4675ac910bb7f442cda3d',
   // T12c (2026-11-03) : marques des règles d'échéance (une fois par carte et par échéance) ; une table répliquée créée vide (DDL seul) ; figée dès l'intégration (règle 11).
   'rules.0003_due_markers': '6f79cb0ec680e83b9aae319b41fa1a4bbc9c42d6651fc9c0eca6d6ac5eabbb0a',
+  // CAL-b (2026-11-04) : jours de travail (équipe et personnes), quatre tables répliquées de portée espace créées vides (DDL seul) ; figée dès l'intégration (règle 11).
+  'workcal.0001_init': '714037cdbecf3187af922f3e44527972c87d86fff6660656acfd8163635c4c35',
   // F3 (2026-10-30) : relais d'un projet, une table propre au poste créée vide (DDL seul) ; figée dès l'intégration (règle 11).
   'projectfile.0001_project_relays': 'f4a485fa19cdeb4d3ccd4de6fe533afcfd68e150824cfca687817998e886ea8d',
   // F1B (2026-11-01) : personnes reconnues par ce poste, une table propre au poste créée vide (DDL seul) ; figée dès l'intégration (règle 11).
