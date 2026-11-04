@@ -383,6 +383,12 @@ Légende :
 - **Demande 10** (mécanisme « chacun écrit les siens ») : avant CAL-c ; CAL-b ne crée que le contrat, le stockage et le droit de l'équipe (Q8 : l'administrateur seul écrit, tout le monde lit) et la table des personnes, vide.
 - **Demandes 2, 5, 12, 13** : plus tard (USE_CASES, `todayOf` avant CAL-j, Studio, horloge e2e non retenue).
 
+## Décisions d'ORCH avant CAL-c (2026-11-04, D-150 ; réversibles)
+
+- **Demande 10, « chacun écrit les siens »** (D-136 Q2 : la personne et l'administrateur) : les jours d'une personne **qui a un compte** sont rattachés à **son compte** (identifiant de compte), jamais à son seul nom ; seuls ce compte et l'Administrateur les écrivent (le service refuse tout autre compte, le catalogue déclare la méthode d'écriture permise à tous et le service applique la règle, sans trace de refus pour une lecture). Les jours d'une personne **sans compte** (prestataire) sont rattachés à un nom ; seul l'Administrateur les écrit. Ainsi un compte qui changerait son nom affiché n'écrit jamais les jours d'un autre. Espace individuel : la seule personne écrit tout. La résolution d'une carte par le nom du responsable reste la règle unique de CAL-b (PD-5).
+- **Demande 17** : CAL-c ajoute le genre `workcal_team` (et celui des personnes) à `HISTORY_KINDS` (`src/core/contracts/api/core.ts`) et aux libellés de `backup/audit.ts`, et remplace le genre provisoire de CAL-b ; passages accordés.
+- **Demande 6** : sans objet (portée espace, D-142).
+
 ## Mission
 
 ### Étape 0, commune à chaque lot (aucun code, une ligne de journal par point)
@@ -608,17 +614,15 @@ Cas particuliers : si Q3 reçoit la réponse 3, CAL-g et la partie « référenc
   - `src/backend/modules/sync/recovery-fields.ts` et `src/core/journal/action-labels.ts` (uniquement les entrées `workcal` ; titulaires relevés à l'étape 0) ;
   - `tests/unit/migrations-frozen.test.ts` (uniquement l'entrée `workcal.0001_init` ; COORD ; CORR-MIGRATIONS-FIGEES est clos) ; `tests/integration/f3b-garde-inventaire.test.ts` (uniquement `EXCEPTIONS` ; F3B clos) ; `tests/unit/access.test.ts` (uniquement si `workcal.get` est toujours permise, Q8) ;
   - `scripts/check-boundaries.mjs` (uniquement une exception nominative pour `workcal/read.ts` si un consommateur d'essai l'exige ; COORD) ; `docs/CONTRACTS.md` (uniquement une ligne ; COORD).
-## Fichiers prévus des lots CAL-c à CAL-j (non attribués : ORCH les attribue au lancement de chaque lot, avec ses annonces P-6)
+- **CAL-c** (lancé le 2026-11-04, D-150 ; passages accordés le 2026-11-04 par ORCH, annonces P-6 écrites) :
+  - le module `src/backend/modules/workcal/**` (ce chantier) ; `src/core/contracts/api/workcal.ts`, `src/core/domain/workcal-resolve.ts`, `src/renderer/api/workcal.ts` (ce chantier) ;
+  - nouveaux : `src/renderer/features/workdays/MyWorkDaysPage.tsx`, `src/renderer/features/workdays/people-workdays-messages.ts` (et les composants de cette page sous `src/renderer/features/workdays/`), `tests/integration/cal-personnes-api.test.ts`, `tests/integration/cal-personnes-fuites.test.ts`, `tests/unit-web/cal-personnes-ecrans.test.ts`, `tests/e2e/cal-jours-personne.spec.ts`, `tests/e2e/cal-jours-comptes.spec.ts` ;
+  - `src/core/access/catalog.ts` (uniquement les lignes `workcal.*` ; COORD, K) ; `src/core/contracts/api/core.ts` (uniquement `HISTORY_KINDS` ; COORD) ; `src/backend/modules/backup/audit.ts` (uniquement `ENTITY_KIND_LABELS` ; SAV) ; `src/backend/modules/backup/anonymize.ts` (uniquement la liste d'anonymisation des noms des jours de personnes ; SAV) ; `src/backend/modules/sync/recovery-fields.ts` et `src/core/journal/action-labels.ts` (uniquement les entrées `workcal` ; titulaires de CAL-b) ;
+  - `src/renderer/shell/navigation.tsx` (uniquement l'entrée « Mes jours de travail » ; U) ; `src/renderer/features/help/functions-help.tsx` (uniquement si une phrase de l'aide en dépend ; U) ;
+  - `docs/guide/` : un seul fichier, celui des réglages ou de l'équipe, relevé à l'étape 0 (uniquement une section « Jours de travail » ; S) ;
+  - `tests/integration/f3b-garde-inventaire.test.ts` (uniquement `EXCEPTIONS`), `tests/integration/tl2-historique-api.test.ts` (uniquement le genre neuf), `tests/unit/migrations-frozen.test.ts` (uniquement une migration neuve si elle existe).
+## Fichiers prévus des lots CAL-d à CAL-j (non attribués : ORCH les attribue au lancement de chaque lot, avec ses annonces P-6)
 
-- **CAL-c** :
-  - le module `workcal` (à ce chantier) ; nouveaux écrans `src/renderer/features/workdays/{MyWorkDaysPage.tsx,people-workdays-messages.ts}` ;
-  - avec passage à annoncer, non encore annoncé :
-    - `src/backend/modules/backup/anonymize.ts` (SAV) ;
-    - les fichiers d'accès que fixe la Demande 10 (K) ;
-    - `src/renderer/shell/navigation.tsx` (U) ;
-    - le guide (S) ;
-  - les fichiers communs de CAL-b, mêmes limites ;
-  - essais `tests/integration/cal-personnes-*.test.ts`, `tests/e2e/cal-jours-personne.spec.ts`, `tests/e2e/cal-jours-comptes.spec.ts`.
 - **CAL-d** :
   - nouveaux : `src/renderer/features/workdays/{WorkDaysPage.tsx,workdays-messages.ts,workdays.css}`, `tests/unit/cal-echeances-jours.test.ts`, `tests/integration/cal-echeances-serveur.test.ts`, `tests/unit-web/cal-jours-equipe-ecran.test.ts`, `tests/e2e/cal-echeances-jours.spec.ts`, `tests/e2e/cal-jours-equipe.spec.ts` ;
   - fichiers de T12-AUTOMATISATION-2 (actif), passage à annoncer, non encore annoncé :
@@ -709,6 +713,10 @@ Cas particuliers : si Q3 reçoit la réponse 3, CAL-g et la partie « référenc
   - contrat `workcal.get` et `workcal.setTeam` ; module `workcal` (migration `workcal.0001_init`, quatre tables de portée espace, lecteur `read.ts`, service, index) ; catalogue (`workcal.get` toujours permise, `workcal.setTeam` administration) ; `RECOVERY_FIELDS` ; `EXCEPTIONS` de F3B ; Journal (`workcal.team_set`, dates comprises) ; crochet d'écran `src/renderer/api/workcal.ts` ; `docs/CONTRACTS.md` (une ligne).
   - choix de la session (réversibles) : identifiants de ligne **déterministes** tirés de la date (pas d'`newEntityId()`), pour que le rejeu d'un état absolu sur un poste dont l'état diffère ne diverge pas ; pas de date de création (qui et quand : Journal) ; événement de genre `workspace` (Demande 17) ; état de départ = ligne d'équipe absente (`source: 'default'`) ; rythme non daté (pas de `starts_on` : « rythme daté » relève de CAL-c, seconde migration additive possible).
 - 2026-11-04, CAL-b, étape 3, preuve : voir « Limites du lot CAL-b » (commandes et résultats exacts).
+
+2026-11-04 — **Lot CAL-b intégré par ORCH (D-149)** : fusion sans conflit ; à l'intégration, liste des fériés confirmée par le propriétaire (D-143) : `HOLIDAYS_ARE_HYPOTHESIS = false`, `holidaysConfirmed: true`, essais `cal-feries` et `cal-workcal-api` ajustés (91 essais `cal-*` verts) ; produit assemblé : typecheck, frontières, chevauchements verts ; vitest complet (seul échec permanent `formats-matrix` ; une erreur `ECONNRESET` non rattrapée dans `sync-flux`, sans lien, absente au rejeu seul : 8/8) ; **e2e complet 457 réussis, 0 échec**. Demande 17 (genre `workcal_team`) confiée à CAL-c ; Demande 19 : mécanisme « chacun écrit les siens » décidé (D-150, section ci-dessous).
+
+2026-11-04 — **Accord d'ORCH avant lancement du lot CAL-c** (D-150) : décisions d'ORCH ci-dessus ; annonces P-6 écrites (COORD, K, SAV, U, S). SM-04 tient la file `core/**` (méthodes) ; SM-05 et SM-03B intégrés ou en intégration ; MAJ-DEPENDANCES-SECURITE change `package.json` : ne touche pas ces fichiers. Enchaîne SANS demander de validation ; arrête-toi à la fin prouvée et poussée du lot CAL-c, ou si une décision manque réellement. Leçons : e2e COMPLET ; `decisionFor`/`callFor` (D-121) ; aucune lecture ajoutée au tableau de bord ; aucune date personnelle dans un événement sans projet ; essais de fuite un chemin par essai ; pousse souvent.
 
 ## Demandes au coordinateur
 

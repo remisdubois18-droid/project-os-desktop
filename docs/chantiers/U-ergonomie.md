@@ -1033,3 +1033,5 @@ La coordination reprend de façon bornée les adaptations dans ses fichiers part
 2026-11-03 — **Annonce d'ORCH (P-6) : passage accordé à F3D-RETOUR-LECTURE-SEULE** (D-137 ; copie rendue en lecture seule, D-132 (4), D-136) pour `src/renderer/features/projects/ProjectPage.tsx` (test de `:286`), `src/renderer/features/projects/views/KanbanView.tsx` (ligne `readOnly`), et les écrans qui grisent un geste d'écriture d'après le statut (remplacement du test par l'aide unique `src/core/domain/project-writable.ts`), « uniquement » ce que la fiche écrit.
 
 2026-11-04 — **Annonce d'ORCH (P-6) : passage accordé à SM-05-STUDIO-JOURNAL-TECHNIQUE** (D-144) pour `src/renderer/features/help/HelpPage.tsx` (uniquement le bouton « Exporter le journal technique »).
+
+2026-11-04 — **Annonce d'ORCH (P-6) : passage accordé à CAL-JOURS-DE-TRAVAIL, lot CAL-c** (D-150 ; jours de chaque personne) pour `src/renderer/shell/navigation.tsx` (entrée « Mes jours de travail ») et, si nécessaire, `src/renderer/features/help/functions-help.tsx` (une phrase).

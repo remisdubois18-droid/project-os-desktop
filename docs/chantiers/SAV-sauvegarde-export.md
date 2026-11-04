@@ -861,3 +861,5 @@ suivant) :
 - 2026-10-25 : contre-relecture puis vérification de SAV-5 : approuvées sous réserve, reprises ; SAV-5 (partie libre) livrée ;
   assemblage `08b92ae4` fusionné ; D-28 (archive pour `sd-HEBERGE`) inscrite comme SAV-10.
 - 2026-10-25 : décisions du propriétaire sur la rotation (O-8, O-9, O-11) ; demande D-29 (report dans DECISIONS.md).
+
+2026-11-04 — **Annonce d'ORCH (P-6) : passage accordé à CAL-JOURS-DE-TRAVAIL, lot CAL-c** (D-150 ; jours de chaque personne) pour `src/backend/modules/backup/audit.ts` (`ENTITY_KIND_LABELS`) et `src/backend/modules/backup/anonymize.ts` (liste d'anonymisation des noms des jours de personnes).

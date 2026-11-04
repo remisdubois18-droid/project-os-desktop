@@ -883,3 +883,5 @@
 2026-11-03 — **Annonce d'ORCH (P-6) : passage accordé à F3D-RETOUR-LECTURE-SEULE** (D-137 ; copie rendue en lecture seule, D-132 (4), D-136) pour `docs/guide/16-partage-de-projet.md` (lignes citées à l'étape 3 de la fiche), « uniquement » ce que la fiche écrit.
 
 2026-11-04 — **Information d'ORCH** : CAL-b n'écrit pas le guide (aucun écran) ; la liste des jours fériés codée par CAL-b est marquée [H] jusqu'à confirmation du propriétaire.
+
+2026-11-04 — **Annonce d'ORCH (P-6) : passage accordé à CAL-JOURS-DE-TRAVAIL, lot CAL-c** (D-150 ; jours de chaque personne) pour un fichier du guide relevé à l'étape 0 (section « Jours de travail »).
