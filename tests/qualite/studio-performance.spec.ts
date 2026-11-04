@@ -169,114 +169,128 @@ test('studio-performance : mesures du Studio sur le jeu volumineux ×1 et ×3', 
 
 type EcranReleve = { nom: string; ouvrir: () => Promise<void> };
 
+/*
+ * Les fonctions de relevé tournent DANS la page : écrites en texte (comme `DEPLIER_LES_REPLIABLES` de `tests/e2e/app.ts`), car le
+ * typage de ce dossier est celui de Node, sans les types du navigateur.
+ */
+
 /** Contraste (WCAG 2.x) de tous les textes visibles de l'écran courant : pires cas et nombre sous le seuil AA. */
-async function releveContraste(page: Page) {
-  return page.evaluate(() => {
-    const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
-    const rgba = (css: string): [number, number, number, number] => {
-      ctx.clearRect(0, 0, 1, 1);
-      ctx.fillStyle = '#000';
-      ctx.fillStyle = css;
-      ctx.fillRect(0, 0, 1, 1);
-      const d = ctx.getImageData(0, 0, 1, 1).data;
-      return [d[0]!, d[1]!, d[2]!, d[3]! / 255];
-    };
-    const lum = ([r, g, b]: number[]) => {
-      const f = (v: number) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
-      return 0.2126 * f(r!) + 0.7152 * f(g!) + 0.0722 * f(b!);
-    };
-    const blend = (top: number[], under: number[]): number[] => [0, 1, 2].map((i) => top[i]! * top[3]! + under[i]! * (1 - top[3]!)).concat(1);
-    const fond = (el: Element): number[] => {
-      const pile: number[][] = [];
-      for (let e: Element | null = el; e; e = e.parentElement) {
-        const c = rgba(getComputedStyle(e).backgroundColor);
-        if (c[3] > 0) pile.push(c);
-        if (c[3] >= 1) break;
-      }
-      let out: number[] = [255, 255, 255, 1];
-      for (const c of pile.reverse()) out = blend(c, out);
-      return out;
-    };
-    const pires: { texte: string; ratio: number; taille: number; couleur: string }[] = [];
-    let total = 0;
-    let sous = 0;
-    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-    const vus = new Set<Element>();
-    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-      const el = n.parentElement;
-      if (!el || vus.has(el) || !(n.textContent ?? '').trim()) continue;
-      vus.add(el);
-      const st = getComputedStyle(el);
-      const r = el.getBoundingClientRect();
-      if (st.visibility === 'hidden' || st.display === 'none' || r.width === 0 || r.height === 0 || Number(st.opacity) === 0) continue;
-      const fg = blend(rgba(st.color), fond(el));
-      const [L1, L2] = [lum(fg), lum(fond(el))];
-      const ratio = (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05);
-      const px = parseFloat(st.fontSize);
-      const gras = parseInt(st.fontWeight, 10) >= 700;
-      const grand = px >= 24 || (px >= 18.66 && gras);
-      const seuil = grand ? 3 : 4.5;
-      total++;
-      if (ratio < seuil) {
-        sous++;
-        pires.push({ texte: (n.textContent ?? '').trim().slice(0, 40), ratio: Math.round(ratio * 100) / 100, taille: px, couleur: st.color });
-      }
+const CODE_CONTRASTE = `(() => {
+  const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  const rgba = (css) => {
+    ctx.clearRect(0, 0, 1, 1);
+    ctx.fillStyle = '#000';
+    ctx.fillStyle = css;
+    ctx.fillRect(0, 0, 1, 1);
+    const d = ctx.getImageData(0, 0, 1, 1).data;
+    return [d[0], d[1], d[2], d[3] / 255];
+  };
+  const lum = (c) => {
+    const f = (v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]);
+  };
+  const blend = (top, under) => [0, 1, 2].map((i) => top[i] * top[3] + under[i] * (1 - top[3])).concat(1);
+  const fond = (el) => {
+    const pile = [];
+    for (let e = el; e; e = e.parentElement) {
+      const c = rgba(getComputedStyle(e).backgroundColor);
+      if (c[3] > 0) pile.push(c);
+      if (c[3] >= 1) break;
     }
-    pires.sort((a, b) => a.ratio - b.ratio);
-    return { total, sous, pires: pires.slice(0, 5) };
-  });
+    let out = [255, 255, 255, 1];
+    for (const c of pile.reverse()) out = blend(c, out);
+    return out;
+  };
+  const pires = [];
+  let total = 0;
+  let sous = 0;
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const vus = new Set();
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    const el = n.parentElement;
+    if (!el || vus.has(el) || !(n.textContent || '').trim()) continue;
+    vus.add(el);
+    const st = getComputedStyle(el);
+    const r = el.getBoundingClientRect();
+    if (st.visibility === 'hidden' || st.display === 'none' || r.width === 0 || r.height === 0 || Number(st.opacity) === 0) continue;
+    const arriere = fond(el);
+    const fg = blend(rgba(st.color), arriere);
+    const L1 = lum(fg);
+    const L2 = lum(arriere);
+    const ratio = (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05);
+    const px = parseFloat(st.fontSize);
+    const gras = parseInt(st.fontWeight, 10) >= 700;
+    const grand = px >= 24 || (px >= 18.66 && gras);
+    total++;
+    if (ratio < (grand ? 3 : 4.5)) {
+      sous++;
+      pires.push({ texte: (n.textContent || '').trim().slice(0, 40), ratio: Math.round(ratio * 100) / 100, taille: px });
+    }
+  }
+  pires.sort((a, b) => a.ratio - b.ratio);
+  return { total, sous, pires: pires.slice(0, 5) };
+})()`;
+
+async function releveContraste(page: Page): Promise<{ total: number; sous: number; pires: { texte: string; ratio: number; taille: number }[] }> {
+  return page.evaluate(CODE_CONTRASTE);
 }
 
-/** Focus : chaque contrôle tabulable montre-t-il un indicateur (contour ou ombre) quand il a le focus ? */
+/**
+ * Focus du contrôle courant : indicateur visible = au moins un trait de style change entre « avec le focus » et « sans le focus »
+ * (la même ombre décorative présente dans les deux états n'est pas un indicateur de focus). Rend null si le focus est sur la page.
+ */
+const CODE_FOCUS = (confinerA: string | null) => `(() => {
+  const a = document.activeElement;
+  if (!a || a === document.body) return null;
+  const trace = () => {
+    const st = getComputedStyle(a);
+    return [st.outlineStyle, st.outlineWidth, st.outlineColor, st.boxShadow, st.borderColor, st.backgroundColor, st.textDecorationLine].join('|');
+  };
+  const avec = trace();
+  a.blur();
+  const sans = trace();
+  a.focus();
+  const nom = (a.getAttribute('aria-label') || a.textContent || a.getAttribute('title') || a.tagName).trim().replace(/\\s+/g, ' ').slice(0, 50);
+  const role = a.getAttribute('role');
+  return { nom: a.tagName.toLowerCase() + (role ? '[' + role + ']' : '') + ' « ' + nom + ' »', indicateur: avec !== sans, dedans: ${confinerA === null ? 'true' : `!!a.closest(${JSON.stringify(confinerA)})`} };
+})()`;
+
+/** Focus : chaque contrôle tabulable montre-t-il un indicateur ? Le focus reste-t-il dans la fenêtre ouverte (`confinerA`) ? */
 async function releveFocus(page: Page, maxTab: number, confinerA?: string) {
   const parcours: { nom: string; indicateur: boolean }[] = [];
   let perdu = 0;
   let dehors = 0;
-  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-  // Départ : début de la page ; dans une fenêtre ouverte, le focus qu'elle a reçu à l'ouverture (un clic ailleurs la fermerait).
+  await page.evaluate('document.activeElement && document.activeElement.blur()');
+  // Départ : début de la page ; dans une fenêtre ouverte, la fenêtre elle-même (un clic ailleurs la fermerait).
   if (confinerA === undefined) await page.locator('body').click({ position: { x: 1, y: 1 } }).catch(() => undefined);
   else await page.locator(confinerA).first().focus();
   for (let i = 0; i < maxTab; i++) {
     await page.keyboard.press('Tab');
-    const r = await page.evaluate(() => {
-      const a = document.activeElement as HTMLElement | null;
-      if (!a || a === document.body) return null;
-      const trace = () => {
-        const st = getComputedStyle(a);
-        return [st.outlineStyle, st.outlineWidth, st.outlineColor, st.boxShadow, st.borderColor, st.backgroundColor, st.textDecorationLine].join('|');
-      };
-      // Indicateur visible = au moins un trait de style change entre « avec le focus » et « sans le focus » (la même ombre
-      // décorative présente dans les deux états n'est pas un indicateur de focus).
-      const avec = trace();
-      a.blur();
-      const sans = trace();
-      a.focus();
-      const nom = (a.getAttribute('aria-label') || a.textContent || a.getAttribute('title') || a.tagName).trim().replace(/\s+/g, ' ').slice(0, 50);
-      return { nom: `${a.tagName.toLowerCase()}${a.getAttribute('role') ? `[${a.getAttribute('role')}]` : ''} « ${nom} »`, indicateur: avec !== sans };
-    });
+    const r = (await page.evaluate(CODE_FOCUS(confinerA ?? null))) as { nom: string; indicateur: boolean; dedans: boolean } | null;
     if (r === null) perdu++;
     else {
       parcours.push(r);
-      if (confinerA && !(await page.evaluate((sel) => !!document.activeElement?.closest(sel), confinerA))) dehors++;
+      if (!r.dedans) dehors++;
     }
   }
   const uniques = new Set(parcours.map((p) => p.nom));
   return { atteints: uniques.size, sansIndicateur: [...new Set(parcours.filter((p) => !p.indicateur).map((p) => p.nom))], perdu, dehors, debut: parcours.slice(0, 6).map((p) => p.nom) };
 }
 
-/** Débordement : défilement horizontal de la page, éléments qui dépassent à droite de la fenêtre. */
-async function releveDebordement(page: Page) {
-  return page.evaluate(() => {
-    const largeur = document.documentElement.clientWidth;
-    const hors: string[] = [];
-    for (const el of Array.from(document.body.querySelectorAll('button, a, input, select, textarea, [role="tab"], h1, h2'))) {
-      const r = el.getBoundingClientRect();
-      const st = getComputedStyle(el);
-      if (r.width === 0 || st.visibility === 'hidden') continue;
-      if (r.right > largeur + 1 || r.left < -1) hors.push(`${el.tagName.toLowerCase()} « ${(el.getAttribute('aria-label') || el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 30)} »`);
-    }
-    return { defilementHorizontal: document.documentElement.scrollWidth > largeur + 1, largeur, hauteur: document.documentElement.clientHeight, horsFenetre: hors.length, exemples: hors.slice(0, 4) };
-  });
+/** Débordement : défilement horizontal de la page, contrôles dont le bord dépasse la fenêtre (à droite ou à gauche). */
+const CODE_DEBORDEMENT = `(() => {
+  const largeur = document.documentElement.clientWidth;
+  const hors = [];
+  for (const el of Array.from(document.body.querySelectorAll('button, a, input, select, textarea, [role="tab"], h1, h2'))) {
+    const r = el.getBoundingClientRect();
+    if (r.width === 0 || getComputedStyle(el).visibility === 'hidden') continue;
+    if (r.right > largeur + 1 || r.left < -1) hors.push(el.tagName.toLowerCase() + ' « ' + (el.getAttribute('aria-label') || el.textContent || '').trim().replace(/\\s+/g, ' ').slice(0, 30) + ' »');
+  }
+  return { defilementHorizontal: document.documentElement.scrollWidth > largeur + 1, largeur, hauteur: document.documentElement.clientHeight, horsFenetre: hors.length, exemples: hors.slice(0, 4) };
+})()`;
+
+async function releveDebordement(page: Page): Promise<{ defilementHorizontal: boolean; largeur: number; hauteur: number; horsFenetre: number; exemples: string[] }> {
+  return page.evaluate(CODE_DEBORDEMENT);
 }
 
 async function fenetre(app: ElectronApplication, largeur: number, hauteur: number, zoom: number) {
@@ -335,17 +349,17 @@ test('studio-accessibilite : relevé clavier, focus, contraste, zoom 200 % et pe
   ];
 
   // Vérification de l'instrument : un texte pâle et un bouton sans indicateur de focus, posés exprès, doivent être détectés.
-  await page.evaluate(() => {
+  await page.evaluate(`(() => {
     const d = document.createElement('div');
     d.id = 'sonde-instrument';
     d.innerHTML = '<p style="color:#bbbbbb;background:#ffffff;font-size:14px;margin:0">Texte pâle de contrôle</p><button style="outline:none;box-shadow:none;border:1px solid #888">Sans focus visible</button>';
     document.body.prepend(d);
-  });
+  })()`);
   const sonde = await releveContraste(page);
   expect(sonde.sous, 'l’instrument de contraste doit voir le texte pâle').toBeGreaterThanOrEqual(1);
   const sondeFocus = await releveFocus(page, 3);
   expect(sondeFocus.sansIndicateur.join(' '), 'l’instrument de focus doit voir le bouton sans indicateur').toContain('Sans focus visible');
-  await page.evaluate(() => document.getElementById('sonde-instrument')?.remove());
+  await page.evaluate("document.getElementById('sonde-instrument').remove()");
   console.log('RELEVE | instrument | texte pâle et bouton sans indicateur posés exprès : détectés (contraste et focus)');
 
   for (const ecran of ecrans) {
@@ -368,7 +382,7 @@ test('studio-accessibilite : relevé clavier, focus, contraste, zoom 200 % et pe
     if (ecran.nom.includes('Essayer')) {
       // Échap ferme la fenêtre et rend le focus au bouton qui l'a ouverte.
       await page.keyboard.press('Escape');
-      const rendu = await page.evaluate(() => (document.activeElement?.textContent ?? '').trim().slice(0, 40));
+      const rendu = (await page.evaluate("(document.activeElement && document.activeElement.textContent || '').trim().slice(0, 40)")) as string;
       console.log(`RELEVE | ${ecran.nom} | Échap ferme la fenêtre : ${await page.getByRole('dialog', { name: 'Essayer ma méthode' }).count() === 0 ? 'oui' : 'NON'} ; focus rendu à « ${rendu} »`);
     }
   }
