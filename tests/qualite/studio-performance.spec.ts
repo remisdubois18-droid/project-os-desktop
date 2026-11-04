@@ -19,7 +19,7 @@
  *  4. fonctions du noyau en mémoire (validation, simulation), pour séparer le moteur de l'écran ;
  *  5. ouverture d'un projet qui utilise la grosse méthode (200 éléments).
  */
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { performance } from 'node:perf_hooks';
 import { validateMethodDefinition } from '../../src/core/domain/method-validation';
 import { simulateMethod } from '../../src/core/studio/simulation';
@@ -158,4 +158,218 @@ test('studio-performance : mesures du Studio sur le jeu volumineux ×1 et ×3', 
     ecrire(`Projet : ouverture d’un projet de 200 éléments sur la grosse méthode, jeu ${nom}`, t);
   }
   expect(mesures.length).toBeGreaterThan(10);
+});
+
+/* ------------------------------------------------------------------------------------------------------------------------
+ * Relevé d'accessibilité et de petit écran du Studio, ÉTAT ACTUEL (étape 5 de SM-02 ; ARB-E-09). Constate, ne corrige rien :
+ * clavier, focus visible, contraste, zoom 200 %, 1024×640 et 1366×768. Les lots d'écran du Studio (SM-09, 12, 29) le reprennent
+ * comme point de départ. Aucune assertion sur le résultat (c'est un relevé) ; seul un blocage fait échouer. Les lignes
+ * `RELEVE | …` sont reportées dans la section « Mesures et relevés » de `docs/studio/STUDIO_DEVELOPMENT_STATUS.md`.
+ * ---------------------------------------------------------------------------------------------------------------------- */
+
+type EcranReleve = { nom: string; ouvrir: () => Promise<void> };
+
+/** Contraste (WCAG 2.x) de tous les textes visibles de l'écran courant : pires cas et nombre sous le seuil AA. */
+async function releveContraste(page: Page) {
+  return page.evaluate(() => {
+    const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+    const rgba = (css: string): [number, number, number, number] => {
+      ctx.clearRect(0, 0, 1, 1);
+      ctx.fillStyle = '#000';
+      ctx.fillStyle = css;
+      ctx.fillRect(0, 0, 1, 1);
+      const d = ctx.getImageData(0, 0, 1, 1).data;
+      return [d[0]!, d[1]!, d[2]!, d[3]! / 255];
+    };
+    const lum = ([r, g, b]: number[]) => {
+      const f = (v: number) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+      return 0.2126 * f(r!) + 0.7152 * f(g!) + 0.0722 * f(b!);
+    };
+    const blend = (top: number[], under: number[]): number[] => [0, 1, 2].map((i) => top[i]! * top[3]! + under[i]! * (1 - top[3]!)).concat(1);
+    const fond = (el: Element): number[] => {
+      const pile: number[][] = [];
+      for (let e: Element | null = el; e; e = e.parentElement) {
+        const c = rgba(getComputedStyle(e).backgroundColor);
+        if (c[3] > 0) pile.push(c);
+        if (c[3] >= 1) break;
+      }
+      let out: number[] = [255, 255, 255, 1];
+      for (const c of pile.reverse()) out = blend(c, out);
+      return out;
+    };
+    const pires: { texte: string; ratio: number; taille: number; couleur: string }[] = [];
+    let total = 0;
+    let sous = 0;
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const vus = new Set<Element>();
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const el = n.parentElement;
+      if (!el || vus.has(el) || !(n.textContent ?? '').trim()) continue;
+      vus.add(el);
+      const st = getComputedStyle(el);
+      const r = el.getBoundingClientRect();
+      if (st.visibility === 'hidden' || st.display === 'none' || r.width === 0 || r.height === 0 || Number(st.opacity) === 0) continue;
+      const fg = blend(rgba(st.color), fond(el));
+      const [L1, L2] = [lum(fg), lum(fond(el))];
+      const ratio = (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05);
+      const px = parseFloat(st.fontSize);
+      const gras = parseInt(st.fontWeight, 10) >= 700;
+      const grand = px >= 24 || (px >= 18.66 && gras);
+      const seuil = grand ? 3 : 4.5;
+      total++;
+      if (ratio < seuil) {
+        sous++;
+        pires.push({ texte: (n.textContent ?? '').trim().slice(0, 40), ratio: Math.round(ratio * 100) / 100, taille: px, couleur: st.color });
+      }
+    }
+    pires.sort((a, b) => a.ratio - b.ratio);
+    return { total, sous, pires: pires.slice(0, 5) };
+  });
+}
+
+/** Focus : chaque contrôle tabulable montre-t-il un indicateur (contour ou ombre) quand il a le focus ? */
+async function releveFocus(page: Page, maxTab: number, confinerA?: string) {
+  const parcours: { nom: string; indicateur: boolean }[] = [];
+  let perdu = 0;
+  let dehors = 0;
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  // Départ : début de la page ; dans une fenêtre ouverte, le focus qu'elle a reçu à l'ouverture (un clic ailleurs la fermerait).
+  if (confinerA === undefined) await page.locator('body').click({ position: { x: 1, y: 1 } }).catch(() => undefined);
+  else await page.locator(confinerA).first().focus();
+  for (let i = 0; i < maxTab; i++) {
+    await page.keyboard.press('Tab');
+    const r = await page.evaluate(() => {
+      const a = document.activeElement as HTMLElement | null;
+      if (!a || a === document.body) return null;
+      const trace = () => {
+        const st = getComputedStyle(a);
+        return [st.outlineStyle, st.outlineWidth, st.outlineColor, st.boxShadow, st.borderColor, st.backgroundColor, st.textDecorationLine].join('|');
+      };
+      // Indicateur visible = au moins un trait de style change entre « avec le focus » et « sans le focus » (la même ombre
+      // décorative présente dans les deux états n'est pas un indicateur de focus).
+      const avec = trace();
+      a.blur();
+      const sans = trace();
+      a.focus();
+      const nom = (a.getAttribute('aria-label') || a.textContent || a.getAttribute('title') || a.tagName).trim().replace(/\s+/g, ' ').slice(0, 50);
+      return { nom: `${a.tagName.toLowerCase()}${a.getAttribute('role') ? `[${a.getAttribute('role')}]` : ''} « ${nom} »`, indicateur: avec !== sans };
+    });
+    if (r === null) perdu++;
+    else {
+      parcours.push(r);
+      if (confinerA && !(await page.evaluate((sel) => !!document.activeElement?.closest(sel), confinerA))) dehors++;
+    }
+  }
+  const uniques = new Set(parcours.map((p) => p.nom));
+  return { atteints: uniques.size, sansIndicateur: [...new Set(parcours.filter((p) => !p.indicateur).map((p) => p.nom))], perdu, dehors, debut: parcours.slice(0, 6).map((p) => p.nom) };
+}
+
+/** Débordement : défilement horizontal de la page, éléments qui dépassent à droite de la fenêtre. */
+async function releveDebordement(page: Page) {
+  return page.evaluate(() => {
+    const largeur = document.documentElement.clientWidth;
+    const hors: string[] = [];
+    for (const el of Array.from(document.body.querySelectorAll('button, a, input, select, textarea, [role="tab"], h1, h2'))) {
+      const r = el.getBoundingClientRect();
+      const st = getComputedStyle(el);
+      if (r.width === 0 || st.visibility === 'hidden') continue;
+      if (r.right > largeur + 1 || r.left < -1) hors.push(`${el.tagName.toLowerCase()} « ${(el.getAttribute('aria-label') || el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 30)} »`);
+    }
+    return { defilementHorizontal: document.documentElement.scrollWidth > largeur + 1, largeur, hauteur: document.documentElement.clientHeight, horsFenetre: hors.length, exemples: hors.slice(0, 4) };
+  });
+}
+
+async function fenetre(app: ElectronApplication, largeur: number, hauteur: number, zoom: number) {
+  await app.evaluate(({ BrowserWindow }, [l, h, z]) => {
+    const w = BrowserWindow.getAllWindows()[0]!;
+    if (w.isMaximized()) w.unmaximize();
+    w.setContentSize(l!, h!);
+    w.webContents.setZoomFactor(z!);
+  }, [largeur, hauteur, zoom] as const);
+  await new Promise((r) => setTimeout(r, 400));
+}
+
+test('studio-accessibilite : relevé clavier, focus, contraste, zoom 200 % et petits écrans (état actuel)', async () => {
+  test.setTimeout(600_000);
+  const s = sandbox();
+  // Sans le dépliage automatique des zones repliables des essais : l'écran est celui d'une personne.
+  const { app, page } = await launch(s, { depliages: false });
+  await createWorkspace(page, s, 'Relevé accessibilité', 'Camille Relevé');
+  await fenetre(app, 1280, 800, 1);
+
+  const ecrans: EcranReleve[] = [
+    {
+      nom: 'Studio — page « Méthodes »',
+      ouvrir: async () => {
+        await ouvrirMethodes(page);
+      },
+    },
+    {
+      nom: 'Studio — éditeur d’un brouillon (onglet « Général »)',
+      ouvrir: async () => {
+        await ouvrirMethodes(page);
+        const existe = await page.getByRole('heading', { name: /Méthode simple \(copie\)/ }).count();
+        if (!existe) {
+          await page.getByRole('button', { name: /^Copier « Méthode simple » v/ }).first().click();
+          await page.getByRole('dialog').getByRole('button', { name: 'Créer le brouillon' }).click();
+        } else {
+          await page.getByRole('button', { name: /^Modifier « Méthode simple \(copie\) »/ }).first().click();
+        }
+        await expect(page.getByRole('heading', { name: /Méthode simple \(copie\)/ })).toBeVisible();
+        await expect(page.getByText(/Validation : aucune erreur bloquante/)).toBeVisible();
+      },
+    },
+    {
+      nom: 'Studio — éditeur, onglet « Phases » (étapes et jalons)',
+      ouvrir: async () => {
+        await page.getByRole('tab', { name: 'Phases' }).click();
+      },
+    },
+    {
+      nom: 'Studio — « Essayer ma méthode »',
+      ouvrir: async () => {
+        await page.getByRole('button', { name: 'Essayer ma méthode' }).click();
+        await expect(page.getByRole('dialog', { name: 'Essayer ma méthode' })).toBeVisible();
+      },
+    },
+  ];
+
+  // Vérification de l'instrument : un texte pâle et un bouton sans indicateur de focus, posés exprès, doivent être détectés.
+  await page.evaluate(() => {
+    const d = document.createElement('div');
+    d.id = 'sonde-instrument';
+    d.innerHTML = '<p style="color:#bbbbbb;background:#ffffff;font-size:14px;margin:0">Texte pâle de contrôle</p><button style="outline:none;box-shadow:none;border:1px solid #888">Sans focus visible</button>';
+    document.body.prepend(d);
+  });
+  const sonde = await releveContraste(page);
+  expect(sonde.sous, 'l’instrument de contraste doit voir le texte pâle').toBeGreaterThanOrEqual(1);
+  const sondeFocus = await releveFocus(page, 3);
+  expect(sondeFocus.sansIndicateur.join(' '), 'l’instrument de focus doit voir le bouton sans indicateur').toContain('Sans focus visible');
+  await page.evaluate(() => document.getElementById('sonde-instrument')?.remove());
+  console.log('RELEVE | instrument | texte pâle et bouton sans indicateur posés exprès : détectés (contraste et focus)');
+
+  for (const ecran of ecrans) {
+    await ecran.ouvrir();
+    // Clavier et focus : 60 appuis sur Tab depuis le début de la page.
+    const f = await releveFocus(page, 60, ecran.nom.includes('Essayer') ? '[role="dialog"]' : undefined);
+    console.log(`RELEVE | ${ecran.nom} | clavier : ${f.atteints} contrôles distincts atteints en 60 Tab, focus perdu ${f.perdu} fois${ecran.nom.includes('Essayer') ? `, focus hors de la fenêtre ouverte ${f.dehors} fois sur 60` : ''}, sans indicateur visible : ${f.sansIndicateur.length}${f.sansIndicateur.length ? ` (${f.sansIndicateur.slice(0, 3).join(' ; ')})` : ''}`);
+    const c = await releveContraste(page);
+    console.log(`RELEVE | ${ecran.nom} | contraste (WCAG AA) : ${c.sous} texte(s) sous le seuil sur ${c.total}${c.pires.length ? ` ; pires : ${c.pires.map((p) => `${p.ratio}:1 « ${p.texte} » ${p.taille}px`).join(' ; ')}` : ''}`);
+    for (const [l, h, z, nom] of [
+      [1366, 768, 1, '1366×768'],
+      [1024, 640, 1, '1024×640'],
+      [1280, 800, 2, 'zoom 200 % (fenêtre 1280×800)'],
+    ] as const) {
+      await fenetre(app, l, h, z);
+      const d = await releveDebordement(page);
+      console.log(`RELEVE | ${ecran.nom} | ${nom} : fenêtre utile ${d.largeur}×${d.hauteur} px, défilement horizontal ${d.defilementHorizontal ? 'OUI' : 'non'}, contrôles hors fenêtre ${d.horsFenetre}${d.exemples.length ? ` (${d.exemples.join(' ; ')})` : ''}`);
+    }
+    await fenetre(app, 1280, 800, 1);
+    if (ecran.nom.includes('Essayer')) {
+      // Échap ferme la fenêtre et rend le focus au bouton qui l'a ouverte.
+      await page.keyboard.press('Escape');
+      const rendu = await page.evaluate(() => (document.activeElement?.textContent ?? '').trim().slice(0, 40));
+      console.log(`RELEVE | ${ecran.nom} | Échap ferme la fenêtre : ${await page.getByRole('dialog', { name: 'Essayer ma méthode' }).count() === 0 ? 'oui' : 'NON'} ; focus rendu à « ${rendu} »`);
+    }
+  }
 });
