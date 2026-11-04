@@ -35,6 +35,8 @@ Sépare : relevé vérifié, hypothèse, proposition, point ouvert. N'invente au
 2026-11-04 — **Étape 1** : étude écrite (`docs/studio/references/ETUDE_PROGRAMME_PORTEFEUILLE.md`), poussée `00c730aa`. Éditions vérifiées sur le web : MSP 5e éd. 2020 ; MoP : non confirmée.
 2026-11-04 — **Étape 2** : `git diff --stat origin/claude/scr-integration -- src tests` vide ; `npm run -s lint:overlaps` : « aucun chevauchement trouvé » ; relecture indépendante par sous-agent : 6 écarts de citation prouvés (`method.ts:49`→`:50`, `:386`/`:501`→`:383-391`/`:509`, `access/service.ts:242-243`→`:1863`, précision `dependencies.ts:15`, champs « Enveloppe budgétaire » et « Bénéfices attendus » omis) et doutes sur la source des règles et le jargon du §3 : tous corrigés dans l'étude.
 
+2026-11-05 — **Intégration et clôture par ORCH (D-157)** : étude intégrée sans changement (relecture adverse : un numéro de ligne cité, `access/service.ts:1863`, a bougé dans l'assemblage — sans effet sur les conclusions). Les quatre questions du §3 sont posées au propriétaire par ORCH ; SM-38 attend ses réponses. Chantier clos.
+
 ## Demandes au coordinateur
 
 - **À ORCH (décision du propriétaire, §3 de l'étude)** : (1) programme = projet ordinaire (recommandé d'abord) ou nouvel objet ; (2) version réduite acceptée pour le portefeuille ; (3) droits : un programme donne-t-il accès à ses projets (impose le nouvel objet) ; (4) guides MSP et MoP disponibles ?
