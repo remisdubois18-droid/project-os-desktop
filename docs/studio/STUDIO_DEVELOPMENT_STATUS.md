@@ -166,3 +166,40 @@ Une ligne par paragraphe (sous-lignes .a, .b). « smNN » : essai du lot SM-NN.
 ## 12. Journal des mises à jour
 - 2026-11-03 : création, relectures.
 - 2026-11-04 : D-139, lots SM-31, 32, 36, 37, 38, matrice refaite, B3 (SM-01).
+
+## 13. Mesures et relevés de départ (SM-02, avant tout changement du moteur)
+**Poste, date, tête** [V exécuté] : conteneur Linux 6.18 x86_64, 4 cœurs Xeon 2,1 GHz, 16 Go, Node 22.23.4, Electron 44.7.0 sous xvfb ; 2026-11-04 ; tête `9b17250` (`scr-integration`) plus les essais SM-02, `src/` inchangé. Deux passages, valeurs en ms « passage 1 / 2 ». Rien sous Windows, rien vu par une personne. Banc : `tests/qualite/studio-performance.spec.ts`, jeu `tests/fixtures/studio-volumineuse.ts` (§33 : 30 étapes, 200 livrables, 100 règles, 50 réunions ; ×3 : 90, 600, 300, 150).
+
+| Médiane | ×1 | ×3 (modules à 50) | ×3 complet |
+|---|---|---|---|
+| Noyau : validation / simulation | 23 / 30 · 3 / 4 | 56 / 60 · 9 / 9 | 57 / 60 · 9 / 10 |
+| API « valider » (aller-retour) | 208 / 213 | 457 / 528 | 564 / 518 |
+| API « importer » (1 essai) | 744 / 490 | 1 424 / 1 037 | 1 430 / 1 037 |
+| Éditeur : copie ouverte, validée, simulée (1 essai) | 531 / 404 | 512 / 537 | 513 / 531 |
+| Onglet « Simulation » (1 essai) | 68 / 53 | 55 / 57 | 64 / 65 |
+| Projet de 200 éléments ouvert | 113 / 131 | 103 / 111 | 102 / 96 |
+
+Page « Méthodes » : 61 / 59 avec les 11 versions fournies seules, 66 / 69 avec les trois jeux en plus (14). « Essayer ma méthode » ×1 : 83 / 52. **Seuils [H]** : le plan n'en fixe pas ; proposés à ORCH, environ 5 fois la mesure : page « Méthodes » ≤ 0,5 s ; grosse méthode ouverte ≤ 2 s (×1) et ≤ 3 s (×3) ; validation par l'API ≤ 1 s (×1) et ≤ 2,5 s (×3) ; projet ouvert ≤ 0,7 s. La galerie de 30 méthodes (SM-12, ≤ 1 s) n'existe pas encore : non mesurée.
+**Constat [V]** : le ×3 complet dépasse deux plafonds actuels des blocs de modules, 50 types de réunion et 50 éléments de départ : l'import l'accepte, la validation du noyau aussi, mais son brouillon affiche 2 erreurs bloquantes (« Cinquante éléments de départ au plus. », « Too big: expected array to have <=50 items »). SM-04 pose les bornes ×3 (ARB-I-19) ; le jeu « modules à 50 » sert de mesure sans cette limite.
+
+**Essai → lot [P]** (lots tirés du plan et de l'en-tête de chaque essai ; à confirmer par ORCH) :
+
+| Essai | Lot(s) qui le changent ou le relancent |
+|---|---|
+| `sm02-reference` + `ECARTS.md` | SM-04 (7), SM-13 (parité), SM-31, 32, 36 (lignes d'ajout) |
+| `sm02-impasses` (P1, R1, R2) | SM-06 les inverse ; SM-26 définitif |
+| `sm02-espace-reference` | SM-11 (`core.0014`), SM-21 |
+| `builtin-frozen`, `stu-bibliotheque`, `migrations-frozen` | SM-11, SM-13, SM-31, 32, 36 |
+| `e-methode-publication` (`?raw`), `studio`, `studio-2`, `studio-garde-sortie` (e2e) | SM-10, SM-11 |
+| `e-methode-assistant` (`?raw`) et son e2e | SM-11, SM-25 |
+| `e-methode-essai-ecran` (`?raw`), `e-methode-essai-parite`, `e-methode-essai` (e2e) | SM-23 |
+| `e-methode-mots` (`?raw`, tout `features/studio` et `core/studio`) | tout lot d'écran neuf ; SM-27 |
+| `phases`, `stu-jalons`, `phase-roles`, `m1-mots-refus`, `milestone-suggestion` (e2e) | SM-06, 09, 14, 17, 20, 22, 26 ; SM-33 (dernier) |
+| `stu-migration-copie`, `method-deprecation`, `stu-brouillon-conflit` (e2e) | SM-26 ; SM-11 ; SM-11 |
+| `packs`, `stu-partage-import` (e2e), `packs.test` | SM-18 |
+| `stu-depart` (e2e) | SM-24 |
+| `dashboard`, `project-form`, `transition-scope`, `view-columns`, `workflow-models` (e2e) | SM-13 (lecteur unique), SM-09 |
+| `ux-gains-rapides`, `ux-garde-sortie`, `ux-personnalisation`, `pil-champ-personne` (e2e) | SM-27, SM-29 |
+| `f1a-classement-tables`, `recovery-fields.ts`, `catalog.ts`, plafond d'`access.test.ts` | SM-11, 14, 17, 26 ; SM-04 |
+
+**Accessibilité et petit écran, état actuel [V exécuté]** (test « studio-accessibilite » du même fichier ; Electron réel ; 4 écrans : page « Méthodes », éditeur « Général », éditeur « Phases », « Essayer ma méthode » ; l'instrument détecte un texte pâle et un bouton sans focus posés exprès) : clavier, 60 appuis sur Tab : 58, 29, 31 et 5 contrôles distincts atteints, focus jamais perdu, **aucun contrôle sans indicateur de focus** ; la fenêtre « Essayer ma méthode » garde le focus, Échap la ferme et rend le focus à son bouton. Contraste AA : **0 texte sous le seuil** sur 191, 114, 127 et 173. 1366×768 et 1024×640 : aucun défilement horizontal ; seule la fenêtre « Essayer ma méthode » a, à 1024×640, 3 contrôles dont le bord dépasse (liste « Type », liste « Priorité », « Ajouter la carte »). Zoom 200 % (632×400 utiles) : aucun défilement horizontal, 6 contrôles de cette fenêtre dépassent. **Non couvert** : lecteur d'écran, flèches de la liste d'onglets, contraste des icônes et bordures, défilement vertical, lecture par une personne.
