@@ -2,8 +2,6 @@
  * F3D (UC-42 partiel) — écrans de la copie rendue : fonctions pures et lecture du source (vitest n'inclut que `tests/unit-web/**`).
  * Le comportement réel (bandeau, tableau, éditeur) est prouvé par l'e2e `f3d-retour-lecture-seule`.
  */
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { ProjectRelayView } from '../../src/core/contracts/api/projectfile';
 import { projectWritable } from '../../src/core/domain/project-writable';
@@ -25,7 +23,24 @@ const closed = (o: Partial<ProjectRelayView> = {}): ProjectRelayView => ({
   fileWritten: true,
   ...o,
 });
-const read = (p: string): string => readFileSync(p, 'utf8');
+/** Sources lues en texte par Vite (`?raw`) : le projet TypeScript de l'interface n'a pas les types de Node. */
+const SOURCES = import.meta.glob(
+  [
+    '../../src/renderer/features/projects/views/KanbanView.tsx',
+    '../../src/renderer/features/projects/ProjectPage.tsx',
+    '../../src/renderer/features/reminders/data.ts',
+    '../../src/renderer/features/my-work/data.ts',
+    '../../src/renderer/features/projects/ClosurePanel.tsx',
+    '../../src/renderer/features/imports/ImportsTab.tsx',
+    '../../src/renderer/features/portfolio/DependenciesTab.tsx',
+  ],
+  { query: '?raw', import: 'default', eager: true },
+) as Record<string, string>;
+const read = (p: string): string => {
+  const source = SOURCES[`../../${p}`];
+  if (source === undefined) throw new Error(`Source absente : ${p}`);
+  return source;
+};
 
 describe('F3D — bandeau', () => {
   it('« Rendu à Paul le 04/11/2026 » pour la ligne rendue la plus récente, sans pronom', () => {
@@ -73,6 +88,6 @@ describe('F3D — signal unique', () => {
   });
   it('aucun appel projectfile. neuf hors de features/sharing parmi les fichiers de F3D', () => {
     const files = ['projects/views/KanbanView.tsx', 'projects/ProjectPage.tsx', 'reminders/data.ts', 'my-work/data.ts', 'projects/ClosurePanel.tsx', 'imports/ImportsTab.tsx', 'portfolio/DependenciesTab.tsx'];
-    for (const f of files) expect(read(join('src/renderer/features', f)), f).not.toMatch(/projectfile\./);
+    for (const f of files) expect(read(`src/renderer/features/${f}`), f).not.toMatch(/projectfile\./);
   });
 });
