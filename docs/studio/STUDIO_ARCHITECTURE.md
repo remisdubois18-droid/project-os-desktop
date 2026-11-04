@@ -9,7 +9,7 @@
 
 ## 1. Objet et règle de mise à jour
 
-- Le code tel qu'il est, avec fichier:ligne : rien de projeté. Cible : `STUDIO_TARGET_ARCHITECTURE.md` ; avancement : `STUDIO_DEVELOPMENT_STATUS.md` (STATUS). Les constats et leurs lots : `STUDIO_CURRENT_STATE.md`.
+- Le code tel qu'il est, avec fichier:ligne : rien de projeté. Cible : `STUDIO_TARGET_ARCHITECTURE.md` ; avancement : `STUDIO_DEVELOPMENT_STATUS.md` (STATUS).
 - [P] Chaque lot SM-xx réécrit pendant le lot la section qu'il change et ajoute une ligne au §9 ; ORCH tient STATUS à l'intégration. Une phrase qui ne correspond plus au code est un défaut du lot.
 - Mots : « étape (phase) », « point de validation (jalon) ». L'écran dit « Phase », « Jalon », et « Étapes » pour les états d'une carte ; [D] D-139 (Q-MOT) : « Statut » pour la carte, « État » pour la colonne des versions, pas encore appliqué.
 
@@ -19,9 +19,9 @@
 |---|---|---|
 | Processus | `src/main/main.ts:343` (le dorsal tourne dans le processus principal), `:426` (IPC `pos:invoke`) ; `src/preload/preload.ts:26` | L'interface n'appelle que `window.projectOs`. |
 | API | `src/backend/api/dispatcher.ts` ; contrats `src/core/contracts/api/core.ts:210-243`, `api/studio.ts` | Paramètres validés par zod, droits (`src/core/access/catalog.ts:183-192`, `:273-275`), puis gestionnaires (`backend/modules/core/handlers.ts:195-210`). |
-| Contrat | `src/core/contracts/method.ts` (576 lignes) | Forme de la définition (§3). |
+| Contrat | `src/core/contracts/method.ts` | Forme de la définition (§3). |
 | Moteur pur | `src/core/domain/` : `method-validation`, `method-model`, `conditions`, `workflow`, `item-decisions`, `rules`, `expressions`, `phases`, `migration`, `canonical` | Interprète la définition, sans écrire. |
-| Noyau du Studio | `src/core/studio/` (16 fichiers, 3 981 lignes) : `editing`, `guided`, `simulation`, `sandbox`, `trial`, `pack`, `library`, `module-blocks`, `milestone-editing`, `condition-builder`… | Fonctions pures de l'éditeur. |
+| Noyau du Studio | `src/core/studio/` (16 fichiers, 3 981 lignes) : `editing`, `guided`, `simulation`, `sandbox`, `trial`, `pack`, `library`, `module-blocks`, `milestone-editing`, `condition-builder`… | Fonctions pures. |
 | Données fournies | `src/core/methods/builtin/` (11 versions de 4 clés) et `library/` (8 versions `pret.*`) : 24 fichiers, 6 798 lignes | Les 19 méthodes fournies, en littéraux TypeScript. |
 | Service | `src/backend/modules/core/` : `methods`, `projects`, `phases`, `project-migration`, `migrations` ; `modules/studio/` (packs ; aucune migration, `index.ts:12`) | Écrit en base. |
 | Interface | `src/renderer/features/studio/` : 29 fichiers, dont 27 TS/TSX (7 796 lignes) et 2 CSS [V exécuté, `git ls-files`] ; rubrique « Méthodes » (`index.tsx:10`) | §6. |
@@ -37,7 +37,7 @@ Flux d'une méthode, du Studio au projet :
 
 ## 3. Contrat de méthode v1 [V]
 
-- Format `project-os/method`, `METHOD_FORMAT_VERSION = 1` (`method.ts:17-18`), exigé comme littéral (`:488`). La règle d'évolution n'est qu'un commentaire (`:9-11`) : aucune migration de définition n'existe.
+- Format `project-os/method`, `METHOD_FORMAT_VERSION = 1` (`method.ts:17-18`), littéral exigé (`:488`) ; la règle d'évolution n'est qu'un commentaire (`:9-11`), aucune migration de définition n'existe.
 - `MethodDefinitionSchema` (`:486-515`), strict : `format`, `formatVersion`, `key`, `version` (MAJEUR.MINEUR.CORRECTIF), `name`, `description`, `projectFields`, `projectForm`, `objectTypes`, `workflows`, `phases`, `projectRoles`, `views`, `dashboard`, `closure`, `modules`. Auteur, dates, état, origine et filiation sont des colonnes (§4).
 - Étape (`PhaseSchema`, `:394-410`) : clé, libellé, description, `deliverableTypes` (affichage, `:399`), `exit`, `suggestedDurationDays` en jours du calendrier (`:403-407`), `ownerRole`. Point de validation (`MilestoneSchema`, `:383-390`) : `label`, `checks`, `derogable` (tout le point), `deciderRole` (information) ; un par étape, plus `closure`, et un seul niveau (tout prérequis bloque) : [D] D-139 (Q-VALIDATIONS) en veut deux, pas encore construits.
 - Prérequis (`:350-367`) : `all_items`, `min_items` ou `project`, avec un message, sans gravité. Conditions (`:94-104`, schéma `:146`) : `all`, `any`, `not`, `filled`, comparaisons, `in`, `linked`.
@@ -72,20 +72,20 @@ Flux d'une méthode, du Studio au projet :
 - Retour arrière : `revert` (`:260-339`), permis si aucun événement n'a suivi (`:231-235`). L'instantané des étapes omet `planned_end` (`:33-39`, `:135-138`), et les lignes sont refaites par DELETE puis INSERT (`:308-320`) : c'est M1.
 - Aucune règle propre à une organisation ; les seuls marqueurs sont des commentaires (`builtin/phases-1.0.0.ts:4`, `phases-1.3.0.ts:7`) [V exécuté, grep].
 - Portefeuille (UC-21), seul niveau au-dessus du projet : tous les projets de l'espace, sans regroupement (`modules/portfolio/index.ts:1-25`) ; `Project` sans parent, groupe ni programme (`contracts/entities.ts:121-147`) ; `portfolio.overview(today, includeClosed)` (`contracts/api/portfolio.ts:315`) ; une table (`portfolio/migrations.ts:6-19`) ; dépendances entre objets (`core/portfolio/dependencies.ts:15`, `:123`) ; une méthode décrit un projet (détail : `STUDIO_CURRENT_STATE.md` §3).
-- Essais : `tests/integration/phases.test.ts`, `project-migration.test.ts`, `methods.test.ts` ; `tests/unit/conditions-linked.test.ts`.
+- Essais : `tests/integration/{phases,project-migration,methods}.test.ts` ; `tests/unit/conditions-linked.test.ts`.
 
 ## 6. Studio [V]
 
-- Catalogue (`StudioPage.tsx`, 361 lignes) : tableau (`:280-355`) à colonnes Méthode, Version, Statut, Origine, Projets (`:284-288`) ; boutons de création et d'ajout (`:265-272`). Page d'une version (`VersionPage`, `:30-79`, et `MethodViewer.tsx`) : « Retour au catalogue », Copier, Nouvelle version (méthodes de l'espace seulement, `:65`), Exporter…, Déprécier…, Remettre en service (`:61-68`). Création : clé `user.<nom>` (`CreateDialogs.tsx:17-22`), mineure suivante proposée (`:45`).
-- Éditeur (`DraftEditor.tsx`, 715 lignes), 9 onglets (`:40-50`) : Général, Champs du projet, Types d’éléments, Étapes (états des cartes, `mots-methodes.ts:54`), Vues, Tableau de bord, Phases, Modules, Simulation.
+- Catalogue (`StudioPage.tsx`) : tableau (`:280-355`) à colonnes Méthode, Version, Statut, Origine, Projets (`:284-288`) ; boutons de création et d'ajout (`:265-272`). Page d'une version (`VersionPage`, `:30-79`, et `MethodViewer.tsx`) : « Retour au catalogue », Copier, Nouvelle version (méthodes de l'espace, `:65`), Exporter…, Déprécier…, Remettre en service (`:61-68`). Création : clé `user.<nom>` (`CreateDialogs.tsx:17-22`), mineure suivante proposée (`:45`).
+- Éditeur (`DraftEditor.tsx`), 9 onglets (`:40-50`) : Général, Champs du projet, Types d’éléments, Étapes (états des cartes, `mots-methodes.ts:54`), Vues, Tableau de bord, Phases, Modules, Simulation.
   - Phases : `ViewsPhasesEditor.tsx`, liste `<ol>` (`:281`), clé tirée du libellé (`:270`, `core/studio/editing.ts:24-31`), « Monter », « Descendre » (`:367`), « Retirer » sans confirmation (`:373`). Points : `MilestoneEditor.tsx` ; conditions : `ConditionsEditor.tsx` ; blocs de modules : `ModulesEditor.tsx`, `core/studio/module-blocks.ts` ; départ : `StarterItemsEditor.tsx`.
-  - Enregistrement avec `baseChecksum` (`:353`) ; en conflit, copie dans un nouveau brouillon (`:402-416`). Brouillon modifié : la navigation interne demande confirmation (`:259-269`) ; fermer la fenêtre, non (`main.ts:280` n'écoute que `closed` ; ni `close` ni `beforeunload` [V exécuté, grep]).
+  - Enregistrement avec `baseChecksum` (`:353`) ; en conflit, copie dans un nouveau brouillon (`:402-416`). Brouillon modifié : la navigation interne demande confirmation (`:259-269`), pas la fermeture de la fenêtre (`main.ts:280` n'écoute que `closed` ; ni `close` ni `beforeunload` [V exécuté, grep]).
   - Publication : `PublishDialog` (`:123-217`), bouton « Publier définitivement la version ‹v› » (`:166`), case « J’ai pris connaissance… » s'il y a des alertes (`:203`).
 - Problèmes : validation (`:285`) et simulation (`:54`), liées à l'élément (`paths.ts`). Les 13 contrôles de simulation (`core/studio/simulation.ts:39-53`) sont `warning` ou `info` (`:57`) : ils ne bloquent jamais.
 - Assistant (`CreateMethodWizard.tsx`, `guided-flow.ts:36`, 7 pages) : `phases: []` (`core/studio/guided.ts:644`) ; crée puis remplit le brouillon, l'efface si l'écriture échoue (`guided-flow.ts:224-240`) ; ne publie jamais.
 - Essai (`TrialPanel.tsx`, `core/studio/trial.ts`) : en mémoire ; ni étapes, ni points, ni modules, ni droits (`trial.ts:11-13`) ; parité : `e-methode-essai-parite.test.ts`.
-- Droits : le noyau applique le catalogue. Six emplacements lisent le droit [V exécuté, grep `isAllowed(`] : `StudioPage.tsx:137`, `:138`, `:143`, `DraftEditor.tsx:255`, `PackDialogs.tsx:171`, `LibraryDialog.tsx:112`. Les autres boutons, dont Publier, Déprécier et Exporter… (`StudioPage.tsx:66`), sont montrés à tous ; le noyau refuse (l'export est une lecture, `catalog.ts:273`).
-- Essais : 15 e2e (`studio`, `studio-2`, `studio-garde-sortie`, `e-methode-assistant`, `e-methode-essai`, `method-deprecation`, `migration`, `packs`, 7 `stu-*`) [V exécuté, ls] ; 9 autres ouvrent l'éditeur (relevé de la Phase 0) ; `studio-simulation.test.ts`, `tests/integration/studio.test.ts`. Quatre essais unit-web lisent le source des écrans (`?raw`) : `e-methode-publication.test.ts` (bouton `:97`, appels à `deleteDraft` `:91-92`), `e-methode-assistant.test.ts`, `e-methode-essai-ecran.test.ts`, `e-methode-mots.test.ts` (`:17-25` : tous les fichiers de `features/studio` et `core/studio`) [V exécuté, grep].
+- Droits : le noyau applique le catalogue. Six emplacements lisent le droit [V exécuté, grep `isAllowed(`] : `StudioPage.tsx:137`, `:138`, `:143`, `DraftEditor.tsx:255`, `PackDialogs.tsx:171`, `LibraryDialog.tsx:112`. Publier, Déprécier et Exporter… (`StudioPage.tsx:66`) sont montrés à tous ; le noyau refuse (l'export est une lecture, `catalog.ts:273`).
+- Essais : 15 e2e (`studio`, `studio-2`, `studio-garde-sortie`, `e-methode-assistant`, `e-methode-essai`, `method-deprecation`, `migration`, `packs`, 7 `stu-*`) [V exécuté, ls] ; 9 autres ouvrent l'éditeur (Phase 0) ; `studio-simulation.test.ts`, `tests/integration/studio.test.ts`. Quatre essais unit-web lisent le source des écrans (`?raw`) : `e-methode-publication.test.ts` (bouton `:97`, appels à `deleteDraft` `:91-92`), `e-methode-assistant.test.ts`, `e-methode-essai-ecran.test.ts`, `e-methode-mots.test.ts` (`:17-25` : tous les fichiers de `features/studio` et `core/studio`) [V exécuté, grep].
 
 ## 7. Import et export, fichier du projet, réplication [V]
 
