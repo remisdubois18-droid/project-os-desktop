@@ -21,6 +21,7 @@ import { vaultFeature } from './vault';
 import { communicationsFeature } from './communications';
 import { trashFeature } from './trash';
 import { sharingFeature } from './sharing';
+import { workdaysFeature } from './workdays';
 import type { CockpitCard, FeatureModule, MeetingPanel, ModulePanel, ModulePanelPlacement, ProjectTab, StudioInsert, StudioInsertTarget, ViewAction, WelcomeAction, WorkspaceSection } from './types';
 
 export const FEATURES: FeatureModule[] = [
@@ -46,6 +47,7 @@ export const FEATURES: FeatureModule[] = [
   communicationsFeature,
   trashFeature,
   sharingFeature,
+  workdaysFeature,
 ];
 
 export function workspaceSections(): WorkspaceSection[] {
