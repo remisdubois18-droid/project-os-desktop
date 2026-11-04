@@ -53,6 +53,22 @@ Le propriétaire a répondu aux 8 questions (D-139, fin de `COHERENCE_V1.md`). T
 
 ## Demandes au coordinateur
 
+Questions et demandes d'ORCH (aucune n'est tranchée par la session ; chacune est écrite dans les documents comme [O] ou [P]) :
+
+**A. À inscrire dans `docs/DECISIONS.md` / le registre (ORCH)**
+1. Amender l'engagement de D-133 (« les lots ne partent qu'après ces documents et les réponses… ») : les 8 questions sont répondues (D-139) ; reste à autoriser le départ de SM-02 à SM-08 avant la fin de SM-01 si ORCH le veut.
+2. Inscrire au registre les lots SM-31, SM-32, SM-36, SM-37, SM-38 (SM-31/SM-32 changent de sens), réattribuer `library/**` (le chantier STU la tient : transfert avant SM-31, SM-32, SM-36, SM-38), ordonner les files 934, 937, 942, 943, 944, 948, 949 (voir plan §3.5), et statuer sur STU, G, UC08, uc08-LST et le patch G0.
+3. Faire confirmer par le propriétaire : « Agile itératif » et « Hybride » restent (lecture d'ORCH de D-139) ; le livrable 21 du §58 devient « méthodes de référence » ; ARB-R-21 (relais) est inscrit [D] D-139.
+4. Choix d'ORCH [P] à annoncer au propriétaire : versions écrites à trois nombres ; budget de STATUS relevé de 12 000 à 16 000 signes (matrice §1–§63 ligne par ligne) ; export gardé en lecture seule ; nom `durationUnit` ; réunions obligatoires non tenues comptées dans le refus d'un point « obligatoire » ; pluriel « bloquants ».
+
+**B. Questions de règle métier (non décidées)**
+5. Q-MIGRATION : (a) quel droit ou rôle est « le chef de projet » qui valide « non applicable » ? (b) une étape « à compléter » placée avant l'étape en cours : le projet y revient-il ou la rattrape-t-il sans revenir ? (c) un « non applicable » peut-il être repris en « à compléter » ? (d) comment la clôture traite-t-elle une étape « non applicable » validée (aujourd'hui `canClose` reste faux) ? (e) stockage (colonne ou table) : laissé à SM-26.
+6. Forme de livraison des méthodes de référence : D-139 dit « de base dans l'outil » ; les six existantes sont `pret.*` (« sur demande », Q-STU-6). Les passer ou les créer en « fournies » (builtin) ?
+7. Marqueur d'unité des durées (jours de travail, SM-13/SM-33) : une copie de v1 passe-t-elle en v2 d'office ? (touche le critère 5 de SM-13 et ARB-R-01.)
+8. Étude des solutions existantes (§8 de la mission) : lot dédié ou report (écrit « reporté, raison : aucun composant adopté »).
+9. Scrum : reprendre du texte du Guide (CC BY-SA 4.0, attribution) ou n'en reprendre aucun ; avis juridique sur les mentions de marque ; ouvrir les domaines des éditeurs pour vérifier les éditions (aucune page d'éditeur n'a pu être lue).
+10. Ligne de fait ARB-E-05 à poser au propriétaire : « Quelle version de Project OS est installée sur votre PC (menu Aide, À propos), ou aucune ? »
+
 ## Limites
 
 ## Règles de travail
