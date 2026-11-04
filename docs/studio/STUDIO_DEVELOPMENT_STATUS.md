@@ -1,120 +1,168 @@
-> **Version 1 (2026-11-03), après la passe de mise en cohérence de la Phase 0.** Contrôle final : **cohérence partielle** — 3 points bloquants restaient (questions différentes d'un document à l'autre, règle du relais non posée, nombres de l'exemple E09) ; les deux premiers sont réglés par la liste FINALE des 8 questions de `docs/studio/phase0/COHERENCE_V1.md`, qui prime sur les questions citées ici ; le troisième et 21 points non bloquants sont à corriger par le lot SM-01 avant tout lot de code qui en dépend. Repères : I-xx, E-xx, AR-xx et ARB-I-xx, ARB-E-xx, ARB-R-xx désignent les mêmes repères de l'arbitrage (`docs/studio/phase0/ARBITRAGE.md`) ; « R-xx » seul : réponse du propriétaire du registre.
+> **Version 2 (2026-11-04), après les réponses du propriétaire (D-139, qui priment sur tout) et la passe SM-01.** Verdict de cohérence : `docs/studio/phase0/COHERENCE_V2.md`. Légende et repères : voir ci-dessous.
+> **[D]** décision du propriétaire, citée · **[V]** vérifié (lu ou exécuté) · **[H]** hypothèse réversible (§50), dont tous les montants · **[P]** proposition ou choix/lecture d'ORCH, annoncé, réversible, jamais une décision du propriétaire · **[O]** point ouvert.
+> Repères de l'arbitrage (`docs/studio/phase0/ARBITRAGE.md`) : `ARB-I-xx` (décisions), `ARB-E-xx` (éléments, preuves), `ARB-R-xx` (réponses, règles d'ORCH) ; « R-xx » seul : réponse du propriétaire du registre. « E09 », « E01b » : écrans du parcours.
 
 # Studio de méthodes — journal de développement
 
-Base `ab4c4d64`, relu à `e70d7d68` (seul ajout : CORR-T12-REPRISE, aucun fichier du Studio). Au 2026-11-03 ; canonique, nouveau ; tenu par ORCH à chaque intégration (§51).
-Légende : [D] décision du propriétaire · [V] vérifié · [H] hypothèse · [P] proposition ou choix d'ORCH, jamais une décision du propriétaire · [O] point ouvert. ARB-I-xx, ARB-E-xx, ARB-R-xx : repères de l'arbitrage (`docs/studio/phase0/ARBITRAGE.md`) ; « R-xx » seul : réponse du propriétaire.
+Base `ab4c4d64`, relue à `ec73877` (code à `e70d7d68`, `src/` inchangé depuis). Au 2026-11-04 ; tenu par ORCH à chaque intégration (§51).
 
-En mots simples : rien n'a encore changé dans le logiciel. Des défauts sont prouvés : un projet en « Étude » qui passe à une version ajoutant « Cadrage » avant ne peut plus être clôturé normalement. Les questions vous seront posées une seule fois, après correction des documents.
+En mots simples : le logiciel n'a pas changé. Vos huit réponses sont inscrites ; reste une ligne de fait à poser (§5).
 
 ## 1. Terminé
-- Phase 0, étape A : inventaire, sondes P1 à P5, M1 à M4, R1, R2, mesures, 15 licences, audit des paquets [V], hors dépôt ; SM-01 les range.
-- Étapes B à D : brouillons v0 et contrôle de cohérence (`docs/studio/brouillons-phase0/`) [V].
-- Arbitrage et six documents [P]. Quatre relectures du 2026-11-03 : non conformes en l'état, 6 bloquants (§9 b).
-- Aucun lot SM ; aucun fichier de `src/` du Studio modifié [V].
+- Phase 0 : inventaire, sondes, 15 licences, audit des paquets [V] ; six documents, arbitrage ; relectures du 2026-11-03.
+- Aucun lot SM livré ; `src/` du Studio inchangé [V].
 
 ## 2. En cours
-- Correction du canon et des six documents (§9 b) ; verdict de cohérence à écrire ici par SM-01 avant le moment A de SM-09 et de SM-13.
-- SM-03 : maquette construite hors dépôt (`studio-maquette.html`, dossier de session), non validée par sa relecture : à corriger, ranger en `docs/studio/maquette/index.html` avec doctype et charset, faire relire par une personne. Étape E du §59 : **PARTIELLE**.
-- Hors Studio : F3D actif (registre:248) ; SM-04, 06, 11, 13, 17, 19, 20 et 26 passent après lui. CAL-a actif, sans fichier commun. CORR-T12-REPRISE clos (D-138) : CAL-b ne l'attend plus.
+- SM-01 (cette passe) : D-139 intégré, B3 réglé, légende et repères uniques, matrice §11. Verdict : `COHERENCE_V2.md`.
+- Étape E du §59 (SM-03) : **PARTIELLE** tant que `docs/studio/maquette/studio-maquette.html` n'est pas relue par une personne.
+- Hors Studio : F3D actif (:248) ; SM-04, 06, 11, 13, 17, 19, 20, 26 passent après lui. CAL-a actif, sans fichier commun ; CAL-b libre (D-138). STU (:92), UC08 (:89), G (:64) « actifs » à l'arrêt : SM-01.
 
-## 3. À faire (rang dans les files)
-- Prêts [P] : SM-01, SM-02, SM-03 (Phase 0) ; hors Studio, CORR-MIGRATIONS-FIGEES (« CORR ») et MAJ-DEPENDANCES-SECURITE (« MAJ »). SM-05, puis SM-04, SM-06, SM-07 (après F3D) et SM-08 : après le sort de l'engagement de D-133 (§5). Ensemble : 99 à 183 $ [H].
-- Files : `core/**` (registre:942) F3D → SM-04 → 06 → 07 → 11 → 13 → 14 → 17 → 26, SM-28 et SM-33 au moment A ; `DraftEditor.tsx` (944) SM-09 → 10 → 11 → 23 → 27 → 29 ; `PublishDialog.tsx` SM-10 → 11 → 16 ; `documents/service.ts` (937) F3D → SM-19 ; `PhasesTab`, `ClosurePanel` (948) SM-14 → 17 → 20 → 22 ; `NewProjectWizard`, `MigrationPanel` (949) SM-12 → 22 → 26 ; `simulation.ts`, `method-validation.ts` (943) SM-04 → 13 → 24.
-- `access/service.ts` (934) : SM-08 vient après neuf tranches inscrites (uc08-FIP-a à pil-PIL-V2), ou après leur reclassement par SM-01 (annonces P-6).
+## 3. À faire
+- Peut partir [P] : SM-01, SM-02 ; SM-03 après SM-01 (dépend de lui pour E09) ; SM-05 ; SM-37 (étude, vague 0) ; CORR-MIGRATIONS-FIGEES et MAJ-DEPENDANCES-SECURITE. SM-04, 06, 07 après F3D ; SM-08 après uc08-LST. Sans réponse à attendre : SM-01 à SM-08 + 2 hors Studio, 99 à 183 $ [H].
+- Vagues : SM-31, 32, 36 en 6 avec SM-27 ; SM-38 en 7, après SM-37 ; SM-33 inchangé.
+- Files du registre [P] :
+  - `core/**` (942) : F3D → SM-04 → 06 → 07 → 11 → 13 → 14 → 17 → 26 ; SM-28, SM-33 au moment A. Écrans et `studio/packs.ts` (943) : SM-04 → 09 → 11 → 12 → 13 → 16 → 18 → 19 → 24 → 27 → 29.
+  - `DraftEditor.tsx` (944) : SM-09 → 10 → 11 → 23 → 27 → 29 ; `PublishDialog.tsx` : SM-10 → 11 → 16. `documents/service.ts` (937) : F3D → SM-19.
+  - `PhasesTab`, `ClosurePanel` (948) : SM-14 → 17 → 20 → 22. `NewProjectWizard`, `MigrationPanel` (949) : SM-12 → 22 → 26.
+  - `access/service.ts` (934) : attente : uc08-LST, FIP-a, RO-2, T1a, T1c, T1g-n, FIP-b (si elle le touche), T2a, sd-T4 ; LIRE, HIST, PIL-V2 intégrés. SM-08 après leur sort.
 
 ## 4. Décisions prises
-Du propriétaire [D] :
-- D-133 : « une méthode est une donnée » ; méthode DSI « de référence fournie » ; ne rien supprimer ; arbitrage avant toute décision difficilement réversible (§50).
-- D-132 (2) : jours de travail partout. D-136 (3) : versions déjà publiées en jours du calendrier.
-- D-64 (1) (Kanban) : « Archiver », restaurable. D-66, D-69 : le Kanban ne fait jamais avancer le projet.
-- D-60 (14), confirmée par D-114 : un compte à lecture partielle n'apprend rien de ce qu'il ne lit pas.
-- D-61 : relais par paquet, un seul écrivain à la fois. D-63 : ORCH lance tout chantier prêt sans chevauchement bloquant, dépendances respectées ; jamais une décision métier, une validation officielle ni une règle de sécurité.
-- D-31 (RC-16) : tout compte actif crée un projet ; droit en lecture ou en modification par projet.
-- REV-ST-1 : passage à une copie de sa méthode. REV-ST-2 : « Réglable, par défaut selon les recommandations ». REV-ST-3 (b) : boutons absents sans droit. Q-STU-6 : huit méthodes prêtes à l'emploi « Sur demande ».
-- CLAUDE.md : DSI (Exempleville) en pack facultatif, hors du noyau ; pas d'« Expression_Besoin » ; rien d'obligatoire en réseau, cloud ou IA.
+**[D] du propriétaire**
+- D-139 (2026-11-04), réponses aux 8 questions, une ligne chacune :
+  - Q-FORMAT : nouvelle forme acceptée ; sans nouvelle fonction, l'ancienne reste ; copie automatique avant la mise à jour de la base (`backup/index.ts`).
+  - Q-VALIDATIONS : « obligatoire » = « bloquant » ; deux niveaux (« pour information », « obligatoire ») ; exception justifiée = réglage du point.
+  - Q-FOURNI : seul un document réussi compte ; réunion attendue = tenue.
+  - Q-RETROACTIF : garder le passé ; rappel au prochain point.
+  - Q-MIGRATION : prévenir ; par élément nouveau, le chef de projet choisit « À compléter » ou « Non applicable : projet géré sous la version ‹x.y.z› », validé, tracé ; jamais de « sans objet » automatique.
+  - Méthodes : aucune méthode interne ni mention d'organisation livrée ; méthodes de référence, dans l'ordre PRINCE2 7, PMBOK 8, Scrum, Kanban, Cycle en V, AgilePM, ITIL, SAFe, MSP, MoP.
+  - Q-MOT : « Statut » (carte) ; « État » (colonne des versions).
+  - Q-RELAIS : reprendre le projet avec avertissement ; ARB-R-21 devient [D] ; critère (6) de SM-04 libéré.
+- D-133 : « une méthode est une donnée » ; ne rien supprimer ; arbitrage avant toute décision difficilement réversible (§50). D-132 (2) : jours de travail ; D-136 (3) : versions publiées en jours du calendrier.
+- D-64 (1) : Kanban « Archiver » ; D-66, D-69 : le Kanban n'avance jamais le projet. D-60 (14), D-114 : lecture partielle. D-61 : relais par paquet. D-63 : ORCH lance tout chantier prêt sans chevauchement, jamais décision métier ni de sécurité. D-31 : tout compte actif crée un projet. REV-ST-1, REV-ST-2 (« Réglable, par défaut selon les recommandations »), REV-ST-3 (b), Q-STU-1, Q-STU-6. CLAUDE.md : rien d'obligatoire en réseau, cloud ou IA.
 
-Choix d'ORCH réversibles [P], annoncés par SM-01 : brouillon archivé (ARB-I-06) ; « Archiver / Restaurer » ; méthode sans sorte ni étape bloquante (ARB-R-29) ; bouton de publication (ARB-I-11) ; garde provisoire (ARB-I-05) ; étape validée jamais rouverte (ARB-I-04) ; corbeille et objets non lus hors des comptes ; bornes ×3 (ARB-I-19) ; pas d'enregistrement automatique (ARB-R-17) ; projet créé en deux temps (ARB-R-05) ; décideur de clôture lu ; présences en option (ARB-R-30) ; mots changés en une fois ; « règle de la méthode », « documents » et « Bilan » au lieu des mots de la mission (§4, §16, §25).
+**[P] choix d'ORCH, réversibles, annoncés** : brouillon archivé (ARB-I-06) ; « Archiver / Restaurer » ; méthode vide bloquante (ARB-R-29) ; bouton de publication (ARB-I-11) ; garde provisoire de SM-06 jusqu'à SM-26 (ARB-I-05) ; étape validée jamais rouverte (ARB-I-04) ; corbeille hors des comptes ; bornes ×3 (ARB-I-19) ; pas d'enregistrement automatique (ARB-R-17) ; projet en deux temps (ARB-R-05) ; présences en option (ARB-R-30) ; trois règles jointes à Q-VALIDATIONS (document d'une étape sans point rappelé sans bloquer ; question rendue obligatoire demandée au point suivant ; « obligatoire » l'emporte) ; versions à trois nombres (« 1.0.0 ») ; « règle de la méthode », « documents », « Bilan », « exception justifiée » ; « Exporter » gardé en lecture seule (`studio.exportPack`), « Importer » avec `studio.importPack` seulement ; fichier du projet au format 2 ; « Agile itératif » et « Hybride » gardés (§49, à confirmer) ; livrable 21 remplacé par « méthodes de référence » (à confirmer).
 
-Reportés [P] : « Rétablir l'étape » (ARB-I-12, non demandé) ; conditions d'entrée (ARB-R-15, prérequis de la sortie précédente) ; mode graphique (ARB-R-24, §20) ; méthode par défaut réglable (ARB-R-19, après Q-DSI) ; import « depuis un document » (§14 : aucun format, extraction approximative ou par IA). Écart gardé au §7 : 0 étape avec des sortes (ARB-R-29).
+**Reportés [P]** : « Rétablir l'étape » (ARB-I-12) ; conditions d'entrée (ARB-R-15) ; mode graphique (§20) ; méthode par défaut réglable (ARB-R-19, `builtin.simple` reste) ; import depuis un document (§14).
+
+**Écarts au §22 [P], écrits** : « document sans modèle associé » non compté (une première version n'a jamais de modèle, `documents/service.ts:1006-1008`) ; « aucune validation » compté étape par étape. Même texte dans TARGET §5.6 et SM-24.
 
 ## 5. Hypothèses et points ouverts
-- [H] Estimations ; un point ≈ 24 ms (extrapolé) ; version installée candidate 0.8.0 (ARB-E-05).
-- [O] Blocages : Q-FORMAT, Q-VALIDATIONS → SM-13 et suite ; Q-FOURNI → SM-17, SM-20 ; Q-RETROACTIF → SM-22 ; Q-MIGRATION → SM-26 ; Q-DSI → SM-31, SM-32 ; Q-DUREES → SM-33 ; Q-MOT → SM-27.
-- [O] À réécrire avant d'être posées : Q-FORMAT (fichier du projet déjà refusé entre versions, §9 a) ; Q-VALIDATIONS (l'option 3 retire « exception permise » ; trois règles imposées à toutes les options) ; Q-DUREES (mardi 1er décembre, comme `workdays.ts` ; options contraires à D-132 (2)) ; Q-DSI (« de référence fournie », livrable 21, niveaux de criticité, source non lue) ; Q-FOURNI, Q-RETROACTIF, Q-MOT (formulation).
-- [O] Au propriétaire avant d'agir : `core.0014` et suivantes, à sens unique (un espace mis à jour ne s'ouvre plus avec la version précédente), avant le moment A de SM-11 ; ARB-R-21, règle de sécurité (D-63) ; d'ici là, le relais garde son comportement actuel.
-- [O] D-133, partie « [Lancé par ORCH] » : « les lots ne partent qu'après ces documents et les réponses du propriétaire… », donc tous. Avant SM-04 à SM-08 : amendement écrit d'ORCH dans DECISIONS, ou changements de comportement retenus.
-- [O] Droits du Studio : REV-ST-2 « Réglable » face à D-31 et RC-16 ; [Utiliser] reste pour tout compte (`catalog.ts:198`).
-- [O] Sans lot : import local sans droit d'import (`PackDialogs.tsx:265-269`, à SM-18) ; « corruption de modèle » (§22) ; champ lu par une règle retiré (§40) ; « 1.0 » affiché « 1.0.0 » ; versions entre 1,75 et 10 Mio ; copie de sécurité avant un changement de version.
+- [H] **37 lots**, 783 à 1 329 $ (SM-28, SM-38 conditionnels) ; SM-35 facultatif 12 à 20 $ ; hors Studio 4–8 et 6–15 $. Chemin critique SM-01 → 03 → 09 → 10 → 11 → 13 → 14 → 17 → 20 → 22 → 26 → 27 → 29 → 34 : 402 à 644 $ ; SM-31, 32, 36, 37, 38 parallèles. Version installée candidate 0.8.0.
+- [O] À poser une seule fois : « Quelle version de Project OS est installée sur votre PC (menu Aide, À propos), ou aucune ? » (ARB-E-05).
+- [O] Demandes au coordinateur (fiche SM-01) : amendement de l'engagement de D-133 si des lots partent avant SM-01 terminé ; livraison des méthodes de référence (`pret.*` ou « fournies ») ; « chef de projet » (Q-MIGRATION) ; élément « à compléter » avant l'étape en cours ; reprise d'un « non applicable » ; stockage (SM-26) ; étude du §8 : lot ou report.
+- [O] Sources des méthodes de référence : aucune page d'éditeur ouverte (ARBITRAGE).
 
 ## 6. Risques
-- Contrat v2 révisable jusqu'à SM-34 (ARB-R-11).
+- Contrat v2 révisable jusqu'à SM-34 (ARB-R-11), avec le marqueur d'unité des durées (SM-33).
 - « Étape » : 158 fichiers de `src`, 411 d'essais (ARB-R-07).
-- uc08-LST (`abc36fbd` : +113 / −10 sur `access/service.ts`, +519 / −73 en tout ; branche à `d705ade1` avec un patch G0) non relue : SM-01 tranche [V exécuté].
-- `sortKeys` corrigé (SM-04) changerait l'empreinte d'une version publiée portant une clé `__proto__`, alors illisible (`canonical.ts:6-16`, `methods.ts:124-129`) : ne pas toucher `canonicalJson`.
-- Moment A : CAL-g contre SM-07, SM-08 ; CAL-i contre SM-11, SM-13 ; SM-33 après CAL-b, CAL-c.
-- Sans DSI : ni preuve du §38 ni livrable 21 du §58. Rien sous Windows.
+- uc08-LST (`abc36fbd`, +113/−10 sur `access/service.ts`, +519/−73 sur 6 fichiers ; tête `d705ade1`) non relue.
+- Ne pas toucher `canonicalJson` (`canonical.ts:6-16`) : l'empreinte d'une version portant `__proto__` changerait.
+- Moment A : CAL-g contre SM-07, 08 ; CAL-i contre SM-11, 13 ; SM-33 après CAL-b, CAL-c.
+- Méthodes de référence : marques, licences ; SM-38 attend l'étude SM-37. Rien sous Windows.
 
 ## 7. Dette technique
-- `deleteDraft` efface (`core/methods.ts:332-339`) ; `record()` lit sans schéma (`:114-133`).
-- Schéma v1 hors d'un lecteur unique : 12 fichiers, 19 appels (ARB-I-14).
-- `valueOf` lit les clés héritées (`conditions.ts:124-129`).
-- « Étapes » = états d'une carte (`mots-methodes.ts:54`). « dérogation » affiché une fois (`remote-history.tsx:139`).
-- Seule borne d'une définition : 10 Mio (`api/common.ts:48`).
-- STU (:92) et UC08 (:89) « actifs » à l'arrêt, G (:64) : SM-01.
+- `deleteDraft` efface (`methods.ts:332-339`) ; `record()` sans schéma (`:114-133`) ; schéma v1 : 12 fichiers, 19 appels (ARB-I-14) ; `valueOf` lit les clés héritées (`conditions.ts:124-129`).
+- « Étapes » = états d'une carte (`mots-methodes.ts:54`) ; « dérogation » une fois (`remote-history.tsx:139`) ; seule borne : 10 Mio (`api/common.ts:48`).
 
 ## 8. Tests
-- `npm run verify` s'arrête sur ce poste à `formats-matrix` (D-134) : e2e lancé à part. Dernier e2e complet : 456 réussis, 0 échec (D-138) [V lu].
-- Studio : 15 specs e2e ; 9 autres ouvrent l'éditeur. Bouton « Publier définitivement… » : 15 specs e2e et 1 essai unit-web. Trois unit-web lisent les écrans (`?raw`) : `e-methode-publication` (SM-10, SM-11), `e-methode-assistant` (SM-11, SM-25), `e-methode-essai-ecran` (SM-23).
-- Sondes de la Phase 0 : compilées par `npm run typecheck` ; SM-01 les rend compilables ou les exclut. Mesures : STUDIO_CURRENT_STATE §9.
-- SM-02 remplit : référence des 19 méthodes, un seul point, 2 seuils du §33, « essai → lot », clavier, contraste, zoom, 1024×640, 1366×768.
+- `npm run verify` s'arrête ici à `formats-matrix` (D-134) : e2e à part. Dernier e2e complet : 456 réussis (D-138) [V lu].
+- Studio : 15 specs e2e, 9 autres ouvrent l'éditeur ; « Publier définitivement… » : 15 e2e, 1 unit-web. QUATRE unit-web lisent les sources (`?raw`) : `e-methode-publication` (SM-10, 11), `-assistant` (SM-11, 25), `-essai-ecran` (SM-23), `-mots` (tous les fichiers de `features/studio`, `core/studio`, `:17-25`).
+- Sondes compilées par `typecheck`. SM-02 remplit : référence des 19 méthodes (§38), un seul point, 2 seuils du §33, « essai → lot », relevé d'accessibilité.
 
 ## 9. Problèmes connus
 **a) Produit [V]**
-- P1, R1, R2 (`canClose` faux, `blocking` vide ; `core/phases.ts:358-361`) ; étape validée rouverte ; M1 : SM-06, puis SM-26.
-- P3 publiable ; plantage à 2 000 niveaux ; `filled('constructor')` ; blocs invalides importés : SM-04.
-- Lectures qui écrivent : `phases.overview`, `closureOverview` et le portefeuille (`portfolio/service.ts:493`) ; corbeille comptée : SM-07.
-- Textes `all_items`, `min_items` comptant des éléments non lus (`domain/phases.ts:48`, `:60`) : écart à D-60 (14). « Utilisée par N projets » : limite écrite (`access/service.ts:155`). SM-08 lève les deux : nombres recomptés sur les éléments lus, plus la phrase « Vérification incomplète… », sans nombre ni nom.
-- `verify.ts:315` : SM-11. STU-5 b : SM-19.
-- Fichier du projet refusé entre versions de structure (`verify.ts:88-100`, avant la méthode).
-- `npm audit` : 27 failles (arbitrage), 29 au rejeu (basses 3 → 5) ; 0 critique, 4 hautes (electron, zod, vite, undici) ; tout en devDependencies sauf `pdfjs-dist`. 3 migrations non figées : CORR.
+- P1, R1, R2 (`canClose` faux ; `core/phases.ts:358-361`) ; étape validée rouverte ; M1 : SM-06, puis SM-26.
+- P3 publiable ; plantage à 2 000 niveaux ; `filled('constructor')` ; blocs invalides importés : SM-04. Lectures qui écrivent (`phases.overview`, `closureOverview`, `portfolio/service.ts:493`), corbeille comptée : SM-07.
+- `all_items`, `min_items` comptent des éléments non lus (`domain/phases.ts:48`, `:60`), « Utilisée par N projets » (`access/service.ts:155`) : écart à D-60 (14), SM-08.
+- `verify.ts:315` : SM-11. STU-5 b : SM-19. Fichier du projet refusé entre versions (`verify.ts:343-344`) : reste au format 2.
+- `npm audit` : 29 failles au rejeu, 0 critique, 4 hautes (electron, zod, vite, undici) ; devDependencies sauf `pdfjs-dist`. 3 migrations non figées : CORR.
 
-**b) Documents (relectures)**
-- Canon corrigé ici : ARB-I-04 (la première étape non passée située après l'étape décidée ; une étape placée avant relève d'ARB-I-05, puis de Q-MIGRATION) ; repères R-xx renommés ARB- ; ARB-R-21 et `core.0014` hors des choix réversibles.
-- E09 (« 3 problèmes ») impossible avec les données et les contrôles de SM-24 ; E16 promet une copie de sécurité qui n'existe pas : SM-01.
-- Maquette : Test A compté à 10, point « pour information » bloquant, méthode vide publiable, champs grisés, motif d'archivage facultatif, fonctions gardées absentes, pas de doctype, « aménagement de locaux » (absent de la mission).
+**b) Documents et maquette** : déjà corrigés avant SM-01 [V] : Test A compté 7, « aménagement » absent, méthode vide bloquante. Réglés par SM-01 (`COHERENCE_V2.md`) : B3, doctype, charset, export en lecture seule, import sans droit, versions à trois nombres, E16 sans copie promise.
 
 ## 10. Prochain chantier
-SM-01 (ORCH) : corriger puis ranger canon, documents, preuves (étude du marché, fiches §9) et maquette ; registre, uc08-LST ; accords du §5 ; questions corrigées, posées une fois. En parallèle : SM-02, SM-03, CORR, MAJ.
+SM-01 (ORCH) : `COHERENCE_V2.md`, registre, uc08-LST, demandes au coordinateur, ligne ARB-E-05. En parallèle : SM-02, SM-05, SM-37, CORR, MAJ ; SM-03 après SM-01.
 
 ## 11. Matrice de traçabilité (§53)
-Une ligne par paragraphe ou groupe ; SM-01 détaille en `B-§NN.n` [P].
+Une ligne par paragraphe (sous-lignes .a, .b). « smNN » : essai du lot SM-NN.
 
-| § | Lots | Preuve | État |
-|---|---|---|---|
-| 1-3, 60 | SM-03, SM-12, SM-29, SM-30 | maquette, sm30 | maquette non validée |
-| 4 | SM-27, SM-29 | e-methode-mots | Q-MOT |
-| 5, 6, 59 | Phase 0, SM-01 | contrôle de cohérence | à refaire |
-| 7 | SM-13 à SM-17, SM-20 | parité SM-02 | entrée d'étape reportée |
-| 8 | SM-01 | étude du marché | synthèse v0 seule [O] |
-| 9 | SM-01 | 15 licences, fiches | hors dépôt |
-| 10-12 | SM-11, SM-13 | sm11, sm13 | Q-FORMAT |
-| 13, 15-17 | SM-09, SM-12, SM-25 | e2e SM-02 | à faire |
-| 14 | SM-12, SM-18 | stu-partage-import | document reporté ; import local [O] |
-| 18, 19, 21 | SM-22, SM-23 | sm22, e-methode-essai | Q-RETROACTIF |
-| 20 | SM-13 | — | reporté |
-| 22 | SM-04, SM-10, SM-24 | sm04, sm24 | corruption de modèle [O] |
-| 23-26 | SM-06, SM-11, SM-16, SM-26 | sm02-impasses | Q-MIGRATION |
-| 27-30 | SM-04, SM-08, SM-18, SM-19, SM-21 | sm08, sm18, sm21 | à faire |
-| 31-33 | SM-02, SM-29 | studio-performance | 2 seuils à fixer |
-| 34-37, 39, 48 | SM-02, SM-30 | référence, sm30, Test A | à faire |
-| 38, 41 | SM-31, SM-32 | sm32 | Q-DSI |
-| 40 | SM-04, SM-24 | sm04, sm24 | champ lu [O] |
-| 42-46, 57 | SM-21, SM-34, CORR, MAJ | guide, notes, migration forcée à échouer, checklist, audit | à faire |
-| 47 | SM-05 et lots qui journalisent | injection rejouée | à faire |
-| 58 | SM-34 | PLAN §7.1 | livrable 21 : Q-DSI |
-| 49-56, 61-63 | chaque lot | revue §56 | en vigueur |
+| Id | Exigence | Lot(s) | Essai | État |
+|---|---|---|---|---|
+| B-§01 | Méthode = donnée, rien en dur | SM-04, 13 | sm02-reference | à faire |
+| B-§02 | Non informaticien, sans jargon | SM-27, 29, 34 | e-methode-mots, SM-34 | à faire |
+| B-§03 | Simple par défaut, progressif | SM-09, 29 | Test A (SM-30) | à faire |
+| B-§04 | Vocabulaire français simple | SM-27 | e-methode-mots | à faire |
+| B-§05 | Comprendre avant de coder | Phase 0, SM-01 | COHERENCE_V2 | en vigueur |
+| B-§06 | Inventaire, cartographie, dette | Phase 0, SM-02 | CURRENT_STATE | partiel (SM-02) |
+| B-§07.a | Méthode : id, état, version | SM-11, 13 | sm11, sm13 | à faire |
+| B-§07.b | Étapes, couleur ; conditions d'entrée | SM-09, 14 | e2e frise ; entrée reportée (ARB-R-15) | partiel |
+| B-§07.c | Points : informatif / obligatoire (2 niveaux [D]) | SM-14 | sm14 | à faire |
+| B-§07.d | Documents, catégorie, modèle | SM-17, 19 | sm17, sm19 | à faire |
+| B-§07.e | Réunions, rôles, obligation | SM-20 | sm20 | à faire |
+| B-§07.f | Criticité facultative | SM-15 | sm15 | à faire |
+| B-§07.g | Règles conditionnelles | SM-22 | sm22 | à faire |
+| B-§07.h | Champs de projet | SM-22, 15 | sm22 | à faire |
+| B-§07.i | Version publiée immuable | SM-11, 13 | sm11 | partiel |
+| B-§08 | Étude des solutions existantes | aucun | tableau [H] v0 | partiel ; reporté, raison : aucun composant adopté ; demande au coordinateur |
+| B-§09 | Licences des composants adoptés | SM-01, MAJ, SM-31 à 38 | `check-licenses.mjs` | en vigueur |
+| B-§10 | Couches Studio → définition → moteur | SM-13, 26 | TARGET | partiel |
+| B-§11 | Modèle générique, `schemaVersion` ≠ `methodVersion` | SM-13, 28 | sm13 | à faire |
+| B-§12 | Identifiants stables | SM-13, 09 | sm13 (renommage) | à faire |
+| B-§13 | Galerie et ses actions | SM-12, 11 | e2e galerie | à faire |
+| B-§14.a | Quatre chemins | SM-12, 25, 18 | e2e SM-12 | à faire |
+| B-§14.b | Import depuis un document | aucun | — | reporté (aucun format ; extraction approximative ou par IA) |
+| B-§15 | Assistant, jamais publié seul | SM-25 | e-methode-assistant | à faire |
+| B-§16 | Frise de l'éditeur | SM-09 | e2e SM-09 | à faire |
+| B-§17 | Panneau d'étape, « Plus d'options » | SM-09, 14, 17, 20 | e2e SM-09 | à faire |
+| B-§18 | Règles en phrases, ET / OU | SM-22 | sm22 | à faire |
+| B-§19 | Bibliothèque de règles | SM-22 | sm22 | à faire |
+| B-§20 | Mode graphique | aucun | — | reporté (après les parcours simples, ARB-R-24) |
+| B-§21 | Essayer ma méthode, comparer | SM-23 | e-methode-essai | à faire |
+| B-§22.a | Contrôles bloquants (liste SM-24) | SM-24, 19, 22 | sm24 | à faire |
+| B-§22.b | Avertissements ; écarts écrits (§4) | SM-24 | sm24 | partiel (écrit) |
+| B-§22.c | Problèmes cliquables, « b bloquant, v à vérifier » | SM-10 | sm10 | à faire |
+| B-§23 | États Brouillon, Publiée, Archivée | SM-11 | sm11 | à faire |
+| B-§24 | Projet garde sa version | SM-13, 26 | A reste 1.0.0 après 1.1.0 (SM-30) | à faire |
+| B-§25 | Migration volontaire | SM-16, 26 | sm26 | à faire |
+| B-§26 | Retour à une ancienne version | SM-11, 12 | sm11 | à faire |
+| B-§27 | Import / export portable | SM-18 | sm18 | à faire |
+| B-§28 | Sécurité, moteur contrôlé | SM-04, 18, 22, 34 | sm04, audit | à faire |
+| B-§29 | Intégrité côté métier | SM-04, 24 | sm04 | à faire |
+| B-§30 | Sauvegarde, restauration | SM-21 | sm21-restauration-studio | à faire |
+| B-§31 | Accessibilité | SM-29, 02 | relevé SM-02, e2e SM-29 | à faire |
+| B-§32 | Petit écran, grande résolution | SM-29, 02 | 1024×640, 1366×768 | à faire |
+| B-§33 | Performance, gros jeu | SM-02, 29 | studio-performance | à faire |
+| B-§34 | Plan en lots | SM-01 | PLAN §2 | en vigueur |
+| B-§35 | Déroulé d'un lot | chaque lot | PLAN §3.1 | en vigueur |
+| B-§36 | Tests unitaires de la logique | chaque lot | essai par critère | à faire |
+| B-§37 | Intégration Studio → projet | SM-30 | sm30-chaine-studio-projet | à faire |
+| B-§38 | Non-régression : 19 méthodes fournies | SM-02, 31, 32, 36 | sm02-reference | à faire |
+| B-§39 | Recette en 20 étapes | SM-30 | sm30-recette-principale | à faire |
+| B-§40 | Robustesse | SM-04, 13, 18, 21, 22 | sm04, sm21 | à faire |
+| B-§41 | Méthodes de référence (D-139) | SM-31, 32, 36, 37, 38 | sm02-reference | à faire |
+| B-§42 | Documentation | SM-34 | critère (5) | à faire |
+| B-§43 | Préparation de la release | SM-34, CORR, MAJ | critère (2) | à faire |
+| B-§44 | Retour arrière | SM-21, 34 | migration forcée à échouer | à faire |
+| B-§45 | Checklist de recette | SM-34 | critère (6) | à faire |
+| B-§46 | Mise en production | SM-34, CORR, MAJ | critère (1), audit | à faire |
+| B-§47 | Journal technique | SM-05 et lots (J) | injection rejouée | à faire |
+| B-§48 | Tests A à F | SM-09 (B), 22 (C), 23 (D), 10 et 24 (E), 11 et 30 (F, A) | sm30 | à faire |
+| B-§49 | Interdits | chaque lot | revue §56 | en vigueur |
+| B-§50 | Hypothèses, arbitrage | tous | ARBITRAGE ; [H] | en vigueur |
+| B-§51 | Journal STATUS | ORCH | ce fichier | en vigueur |
+| B-§52 | ARCHITECTURE à jour | chaque lot | réécriture | en vigueur |
+| B-§53 | Traçabilité | SM-01 | ce tableau | en vigueur |
+| B-§54 | Git : lots limités | chaque lot | `check-overlaps` (CTRL-5) | en vigueur |
+| B-§55 | Qualité du code | chaque lot | typecheck, lint | en vigueur |
+| B-§56 | Revue après chaque lot | chaque lot | fiche du lot | en vigueur |
+| B-§57 | Audit final indépendant | SM-34 | critère (7) | à faire |
+| B-§58 | 30 livrables (21 : méthodes de référence [P]) | tous, SM-34 | cette matrice | à faire |
+| B-§59 | Étapes A à E cohérentes | Phase 0, SM-01, 03 | COHERENCE_V2 ; maquette | partiel (E) |
+| B-§60 | Parcours final | SM-30 | sm30-recette-principale | à faire |
+| B-§61 | Rien de simulé | chaque lot | exécution réelle | en vigueur |
+| B-§62 | Priorité : données d'abord | chaque lot | revue §56 | en vigueur |
+| B-§63 | État des lieux réel | Phase 0 | CURRENT_STATE | en vigueur |
+| B-RC | Droits du Studio face à RC-16 / RC-2 | aucun | — | reporté (révision générale hors Studio) |
 
 ## 12. Journal des mises à jour
-- 2026-11-03 : création par la passe d'arbitrage.
-- 2026-11-03 : corrigé d'après les quatre relectures.
+- 2026-11-03 : création, relectures.
+- 2026-11-04 : D-139, lots SM-31, 32, 36, 37, 38, matrice refaite, B3 (SM-01).
