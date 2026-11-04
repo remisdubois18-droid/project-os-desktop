@@ -78,7 +78,7 @@ describe('CAL-b : workcal.setTeam', () => {
     await a.call('workcal.setTeam', set);
     const [e] = events(a);
     expect(events(a)).toHaveLength(1);
-    expect(e).toMatchObject({ action: 'workcal.team_set', project_id: null, entity_kind: 'workcal_team' });
+    expect(e).toMatchObject({ action: 'workcal.team_set', project_id: null, entity_kind: 'workspace' });
     expect(JSON.parse(e!.data).summary).toMatch(/2026-12-24.*2026-12-31/);
     expect(e!.changes).toMatch(/2026-12-24/);
     await a.call('workcal.setTeam', set);
