@@ -178,8 +178,11 @@ ramène à l’étape de la frise.
   rappelle que les projets qui suivent une version publiée ne changent pas. Juste après, **Annuler le retrait** remet l’étape à sa
   place.
 
-Une étape neuve ou dupliquée ne reprend **jamais** la clé interne d’une étape d’une version antérieure de la méthode, même retirée
-depuis : un projet qui suit une ancienne version garde ainsi le sens de ses étapes. « Rétablir l’étape … de la version 1.0.0 » n’existe pas encore.
+Une étape neuve ou dupliquée (ajoutée par la frise ou par l’onglet « Phases ») ne reprend **jamais** la clé interne d’une étape d’une
+version antérieure de la méthode ni de la méthode dont elle est la copie, ni celle d’une étape retirée pendant votre session, ni une
+clé que le brouillon cite encore : un projet qui suit une ancienne version garde ainsi le sens de ses étapes. Si la clé d’une étape
+retirée a été reprise entre-temps, **Annuler le retrait** la remet quand même, sous une clé neuve, et le dit (ce qui la citait avant
+ne lui est plus rattaché). La clé de la méthode et les messages techniques de validation ne se montrent que dans les réglages détaillés. « Rétablir l’étape … de la version 1.0.0 » n’existe pas encore.
 
 Sans le droit d’écrire un brouillon, la frise et le panneau se lisent seulement : aucun bouton d’édition. Les neuf onglets d’avant
 (Général, Champs du projet, Types d’éléments, Étapes, Vues, Tableau de bord, Phases, Modules, Simulation) sont rangés sous
