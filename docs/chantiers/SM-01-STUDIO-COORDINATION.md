@@ -1,0 +1,53 @@
+# SM-01-STUDIO-COORDINATION — Documents du Studio cohérents et à jour des réponses du propriétaire
+
+- **Branche** : `claude/sm-01-studio-coordination` (depuis la tête de `claude/scr-integration` ; cite le SHA exact à l'étape 0).
+- **Identifiant de chantier** : `SM-01-STUDIO-COORDINATION` (lot SM-01 de `docs/studio/STUDIO_IMPLEMENTATION_PLAN.md`, partie documents ; la partie registre reste à ORCH).
+- **UC** : aucun UC construit ; documents de conception du Studio de méthodes (UC-04, UC-07 à UC-14 par la suite).
+- **Décisions** : D-133 (mission, `docs/studio/MISSION_STUDIO.md`), **D-139 (réponses du propriétaire du 2026-11-04 aux 8 questions, elles priment sur tout)**, D-136 (3), D-132, D-64, D-66/D-69, D-60 (14), D-61, REV-ST-1 à 3, Q-STU-*.
+- **Estimation** : 10 à 20 $ [H]. Documents seulement, aucun code.
+
+## Contexte
+
+La Phase 0 a produit six documents (`docs/studio/STUDIO_*.md`), l'arbitrage (`docs/studio/phase0/ARBITRAGE.md`), le contrôle de cohérence (`docs/studio/phase0/COHERENCE_V1.md` : verdict « cohérence partielle », 24 incohérences dont B3 bloquante, 9 exigences non couvertes) et une maquette (`docs/studio/maquette/studio-maquette.html`, publiée en page privée par ORCH). Les preuves sont dans `docs/studio/phase0/sondes/`. Les brouillons v0 (`docs/studio/brouillons-phase0/`) sont remplacés.
+
+Le propriétaire a répondu aux 8 questions (D-139, fin de `COHERENCE_V1.md`). Trois réponses changent le plan :
+
+1. **Q-VALIDATIONS** : « obligatoire » = « bloquant ». Deux niveaux : « pour information » et « obligatoire » ; l'exception justifiée reste un réglage de chaque point.
+2. **Q-MIGRATION** : pas de mention automatique « sans objet ». Avant le changement de version, la liste des éléments nouveaux restés derrière le projet est montrée ; **pour chacun, le chef de projet choisit** « à compléter » (l'élément devient attendu) ou « non applicable : projet géré sous la version x.x », **validé par lui** (nom, date, trace).
+3. **Q-DSI** : **aucune méthode DSI ni mention de la mairie dans l'outil** ; la compétence « methodo-projet » n'est pas une source. Méthodes de référence livrées, dans cet ordre : **PRINCE2 7, PMBOK 8, Scrum, Kanban, Cycle en V, AgilePM, ITIL, SAFe, MSP, MoP**. Six existent déjà en partie (`src/core/methods/library/` : « Étapes contrôlées (inspirée de PRINCE2®) », « Management de projet (inspirée du PMBOK® Guide) », « Scrum : itérations courtes », « Kanban : flux continu », « Cycle en V », « Services et changements (inspirée d'ITIL®) ») ; AgilePM, SAFe, MSP et MoP sont à construire ; « Agile itératif » et « Hybride » restent (aucune suppression, §49, D-64 ; lecture d'ORCH à confirmer).
+
+## Mission
+
+**Étape 0** (aucune modification) : SHA ; lis la mission, D-139, `COHERENCE_V1.md` en entier, `ARBITRAGE.md`, les six documents ; écris au journal la liste de ce que tu vas changer.
+
+**Étape 1 — réponses du propriétaire** : intègre D-139 dans les six documents, `ARBITRAGE.md` et la maquette (le mot « Statut » seul pour les états d'une carte ; « État » pour la colonne des versions de méthode) : modèle de données, règles du moteur, lots, critères d'acceptation, parcours, textes d'écran, questions (retirer les questions répondues, garder la trace des réponses).
+
+**Étape 2 — méthodes de référence** : remplace les lots SM-31 et SM-32 (méthode DSI) par des lots « méthodes de référence » : (a) mise à niveau des six existantes vers les éditions demandées (PRINCE2 7, PMBOK 8) et au nouveau format quand il sert ; (b) AgilePM et SAFe neufs ; (c) MSP et MoP, qui demandent un niveau **programme** et **portefeuille** : relève dans le code ce qui existe (portefeuille, `portfolio/**`, dépendances entre projets) et écris un lot d'étude avant tout lot de construction. Règles de propriété intellectuelle (§9, CLAUDE.md) : contenu rédigé par nous, jamais copié d'un manuel ; marques citées selon Q-STU-1 (« Mention tout de suite », « inspirée de … ® ») ; licence de chaque source consultée écrite (par exemple le Scrum Guide sous CC BY-SA 4.0 : attribution) ; aucune source payante reproduite. La **non-régression** (§38) porte sur les 19 méthodes fournies (lot SM-02), plus sur une méthode DSI.
+
+**Étape 3 — cohérence** : corrige B3 (une seule situation d'exemple E09, un seul comptage, une seule forme de texte, identiques dans le plan, le parcours et la maquette), les incohérences non bloquantes et les exigences non couvertes de `COHERENCE_V1.md` (ou écris « reporté, raison ») ; une seule légende ; une seule écriture des repères ; tailles des documents tenues (budgets de `ARBITRAGE.md`) ; la matrice §1 à §63 dans `STUDIO_DEVELOPMENT_STATUS.md` (exigence → lot → essai ou « reporté, raison »). La maquette : doctype et charset dans la copie du dépôt, export laissé au compte en lecture seule (D-133), import retiré au compte qui ne l'a pas, contrat de page conservé (la version publiée n'a pas de doctype).
+
+**Étape 4 — contrôle** : refais le contrôle de cohérence des quatre éléments (§59) avec une relecture indépendante (un agent qui cherche à réfuter), et écris `docs/studio/phase0/COHERENCE_V2.md` (verdict, incohérences restantes, ce qui part). Un verdict « cohérence atteinte » seulement s'il ne reste aucune incohérence bloquante.
+
+## Fichiers attribués (seuls modifiables)
+
+- `docs/studio/STUDIO_CURRENT_STATE.md`, `docs/studio/STUDIO_TARGET_ARCHITECTURE.md`, `docs/studio/STUDIO_IMPLEMENTATION_PLAN.md`, `docs/studio/STUDIO_PARCOURS.md`, `docs/studio/STUDIO_DEVELOPMENT_STATUS.md`, `docs/studio/STUDIO_ARCHITECTURE.md`.
+- `docs/studio/phase0/ARBITRAGE.md` ; nouveau `docs/studio/phase0/COHERENCE_V2.md`.
+- `docs/studio/maquette/studio-maquette.html`.
+- `docs/studio/brouillons-phase0/*.md` (uniquement le bandeau « remplacé »).
+- `docs/chantiers/SM-01-STUDIO-COORDINATION.md` (cette fiche).
+
+**Jamais** : `src/**`, `tests/**`, le registre, `docs/DECISIONS.md` (ORCH les tient : écris les changements voulus en « Demandes au coordinateur »).
+
+## Journal
+
+(Une ligne par étape.)
+
+2026-11-04 — **Accord d'ORCH avant lancement** (D-140). Enchaîne SANS demander de validation ; arrête-toi à la fin prouvée et poussée, ou si une décision manque réellement (une règle métier non décidée devient une question écrite en « Demandes au coordinateur », jamais une décision). D'autres chantiers tournent en parallèle sur d'autres fichiers (CORR-MIGRATIONS-FIGEES, intégration de F3D et CAL-a) : n'y touche pas. Pousse souvent : la machine peut redémarrer.
+
+## Demandes au coordinateur
+
+## Limites
+
+## Règles de travail
+
+Applique `CLAUDE.md`. Ne modifie que les « Fichiers attribués ». Une proposition d'ORCH n'est jamais écrite comme une décision du propriétaire. Aucune méthode DSI, aucune mention de la mairie, aucune « Expression_Besoin ». Restitution : fichiers modifiés, contrôles faits, verdict de cohérence, limites, décisions ouvertes.
