@@ -226,6 +226,16 @@ export function buildExportAnonymizer(
   for (const l of data.links) orphan(l.createdBy);
   for (const e of data.events) orphan(e.actorName);
   for (const m of data.methods) orphan(m.deprecation?.by);
+  // Personnes sans compte des jours de travail (intégration de CAL-c, D-157) : rapprochées d'une identité par leur forme
+  // EXACTE seulement. Une variante de casse (« jean dupont » à côté du compte « Jean Dupont ») est une autre personne :
+  // elle reçoit son propre pseudonyme, jamais celui du compte (sinon son nom en clair désignerait ce compte, et deux
+  // personnes seraient fusionnées).
+  const exactKnown = new Set([...identities.values()].flatMap((names) => [...names]));
+  if (tableExists(s, 'workcal_people')) {
+    for (const r of s.db.all<{ name: string }>("SELECT name FROM workcal_people WHERE account IS NULL AND id LIKE 'n:%'")) {
+      if (typeof r.name === 'string' && r.name.trim() !== '' && norm(r.name) !== exporterName && !exactKnown.has(r.name)) orphans.add(r.name);
+    }
+  }
 
   // 4. Pseudonymes : comptes d'abord (identifiants triés — UUID v7 ≈ chronologique), puis orphelins (nom trié).
   const pseudoByIdentity = new Map<string, string>();
@@ -252,8 +262,8 @@ export function buildExportAnonymizer(
   // le pseudonyme de ce nom, donc le même dans `workcal_people`, `workcal_person_days`/`_rhythms` (`person`, `id`) et `events.entity_id`.
   if (tableExists(s, 'workcal_people')) {
     for (const r of s.db.all<{ id: string; name: string }>("SELECT id, name FROM workcal_people WHERE account IS NULL AND id LIKE 'n:%'")) {
-      const identity = canonicalByName.get(norm(r.name));
-      const pseudo = pseudoByOrphan.get(r.name) ?? (identity ? pseudoByIdentity.get(identity) : undefined);
+      // Le pseudonyme réellement appliqué au nom exact (jamais une correspondance en minuscules, intégration de CAL-c, D-157).
+      const pseudo = replacements.get(r.name);
       if (pseudo) put(r.id, pseudo);
     }
   }
