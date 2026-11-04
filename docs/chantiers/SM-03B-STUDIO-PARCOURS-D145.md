@@ -36,6 +36,8 @@ Applique les demandes A et B de la fiche `docs/chantiers/SM-01B-STUDIO-DOCS-D145
 
 2026-11-04 — **STATUS** : seule la ligne de tête (ligne 9) est changée (demande C.4 de SM-01B).
 
+2026-11-04 — **Intégration et clôture par ORCH (D-151)** : documents seulement ; produit assemblé : typecheck, frontières, chevauchements verts ; vitest complet (seul échec permanent `formats-matrix`) ; **e2e complet 458 réussis, 0 échec**. Maquette republiée par ORCH (même adresse). Relecture par une personne toujours à faire. Chantier clos.
+
 ## Demandes au coordinateur
 
 - Publier la maquette (ORCH) ; relecture par une personne toujours à faire (étape E du §59).
