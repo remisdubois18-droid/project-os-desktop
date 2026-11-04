@@ -1,0 +1,276 @@
+{
+  "espace": "Espace de référence avant Studio",
+  "migrations": [
+    "core.0001_init",
+    "core.0002_project_migrations",
+    "core.0003_phases",
+    "core.0004_baselines",
+    "core.0005_method_deprecation",
+    "core.0006_phase_planning",
+    "core.0007_proposal_kinds",
+    "core.0008_proposal_decision",
+    "core.0009_project_roles",
+    "core.0010_link_ends",
+    "core.0011_method_derivation",
+    "core.0012_item_rank",
+    "core.0013_project_trash",
+    "meetings.0001_init",
+    "meetings.0002_participant_account",
+    "meetings.0003_attachment_project",
+    "meetings.0004_minutes_source_fingerprint",
+    "meetings.0005_minutes_choice",
+    "documents.0001_init",
+    "documents.0002_bibliotheque",
+    "documents.0003_portee",
+    "documents.0004_replication",
+    "finance.0001_capacities",
+    "finance.0002_capacity_unit",
+    "portfolio.0001_capacities",
+    "imports.0001_batches",
+    "imports.0002_saved_mappings",
+    "extensions.0001_registry",
+    "extensions.0002_code",
+    "extensions.0003_x3",
+    "extensions.0004_schedule",
+    "extensions.0005_station_grants",
+    "extensions.0006_station_data",
+    "extensions.0007_station_runs",
+    "extensions.0008_station_no_delete",
+    "connectors.0001_init",
+    "connectors.0002_transport_politique",
+    "connectors.0003_messagerie",
+    "connectors.0004_station_syncs",
+    "connectors.0005_syncs_no_delete",
+    "connectors.0006_barriere_familles",
+    "access.0001_initial",
+    "access.0002_station_settings",
+    "access.0003_sharing_roles",
+    "access.0004_manager",
+    "providers.0001_init",
+    "providers.0002_run_drafted",
+    "providers.0003_runs_scope",
+    "providers.0004_answers",
+    "sync.0001_point",
+    "sync.0002_journal",
+    "sync.0003_references",
+    "sync.0004_origin_at",
+    "sync.0005_conflicts",
+    "sync.0006_conflict_memory",
+    "sync.0007_received_entities",
+    "sync.0008_station_event_ranges",
+    "sync.0009_point_certificate",
+    "sync.0010_shared_contents",
+    "sync.0011_scope_ranges",
+    "sync.0012_entity_scope",
+    "sync.0013_realign_ranges",
+    "sync.0014_copy_documents",
+    "sync.0015_received_account",
+    "sync.0016_recovery",
+    "recordings.0001_init",
+    "recordings.0002_captures",
+    "recordings.0003_author_account",
+    "recordings.0004_excerpts",
+    "recordings.0005_old_excerpts",
+    "recordings.0006_shares",
+    "recordings.0007_share_auto_retention",
+    "recordings.0008_extraction_drafts",
+    "recordings.0009_audio_purge",
+    "recordings.0010_transcript_correction",
+    "packs.0001_versions",
+    "packs.0002_source",
+    "hosting.0001_point_du_poste",
+    "hosting.0002_sauvegarde_planifiee",
+    "ui.0001_preferences",
+    "communications.0001_init",
+    "checklists.0001_init",
+    "checklists.0002_lists",
+    "checklists.0003_case_details",
+    "boards.0001_init",
+    "boards.0002_board_limits",
+    "boards.0003_board_done",
+    "boards.0004_free_columns",
+    "boards.0005_archived_cards",
+    "boards.0006_archived_columns",
+    "boards.0007_intake_column",
+    "boards.0008_card_templates",
+    "labels.0001_init",
+    "comments.0001_init",
+    "cardfiles.0001_init",
+    "automations.0001_buttons",
+    "automations.0002_due_repeats",
+    "automations.0003_card_repeats",
+    "projectfile.0001_project_relays",
+    "projectfile.0002_project_signers",
+    "boardmodels.0001_board_models",
+    "rules.0001_init",
+    "rules.0002_cap",
+    "rules.0003_due_markers"
+  ],
+  "resume": {
+    "projects": 4,
+    "items": 4,
+    "links": 0,
+    "proposals": 0,
+    "methods": 14,
+    "events": 27,
+    "lastEventSeq": 27,
+    "files": 0
+  },
+  "projets": [
+    {
+      "nom": "Projet étapes contrôlées",
+      "methode": "pret.etapes",
+      "version": "1.0.0",
+      "elements": 0,
+      "etapes": [
+        [
+          "lancement",
+          "active"
+        ],
+        [
+          "preparation",
+          "pending"
+        ],
+        [
+          "etape_1",
+          "pending"
+        ],
+        [
+          "etape_2",
+          "pending"
+        ],
+        [
+          "cloture",
+          "pending"
+        ]
+      ]
+    },
+    {
+      "nom": "Projet par étapes",
+      "methode": "builtin.phases",
+      "version": "1.3.0",
+      "elements": 1,
+      "etapes": [
+        [
+          "cadrage",
+          "passed"
+        ],
+        [
+          "realisation",
+          "active"
+        ],
+        [
+          "cloture",
+          "pending"
+        ]
+      ]
+    },
+    {
+      "nom": "Projet simple",
+      "methode": "builtin.simple",
+      "version": "1.6.0",
+      "elements": 3,
+      "etapes": []
+    },
+    {
+      "nom": "Projet vierge",
+      "methode": "builtin.blank",
+      "version": "1.1.0",
+      "elements": 0,
+      "etapes": []
+    }
+  ],
+  "methodes": [
+    {
+      "cle": "builtin.blank",
+      "version": "1.0.0",
+      "statut": "published",
+      "origine": "builtin",
+      "empreinte": "266b9e025006d32fc30ba5a03b56c9ad7171a74f204f85269c6166da0b309023"
+    },
+    {
+      "cle": "builtin.blank",
+      "version": "1.1.0",
+      "statut": "published",
+      "origine": "builtin",
+      "empreinte": "a5b8e7a648eab9df11b7c77c5f5b208f4c239c37c61ccb11a3b10002723d9126"
+    },
+    {
+      "cle": "builtin.board",
+      "version": "1.0.0",
+      "statut": "published",
+      "origine": "builtin",
+      "empreinte": "3b356150ba189c5c5cc2ac3b921a2028f3359006377a2fc25ff26c79c2ea6d20"
+    },
+    {
+      "cle": "builtin.board",
+      "version": "1.2.0",
+      "statut": "published",
+      "origine": "builtin",
+      "empreinte": "da59472c59cc6bee0903c7ba2960e3d64563b7ca009de3a60fa5b999fa4b7eda"
+    },
+    {
+      "cle": "builtin.phases",
+      "version": "1.0.0",
+      "statut": "published",
+      "origine": "builtin",
+      "empreinte": "22a5bce0acc729e2ac64252f50261f50fabc195c42f798c32f08cdb622889e72"
+    },
+    {
+      "cle": "builtin.phases",
+      "version": "1.3.0",
+      "statut": "published",
+      "origine": "builtin",
+      "empreinte": "dc820aa5d818b2bdbcb9298cc185b23f4347221a517ed643b0e8aa44e9c3c251"
+    },
+    {
+      "cle": "builtin.simple",
+      "version": "1.0.0",
+      "statut": "published",
+      "origine": "builtin",
+      "empreinte": "2c24eeeb63af8aa2891374a4bb721ab79610986a16799174cf4c1c0c1df0cfc7"
+    },
+    {
+      "cle": "builtin.simple",
+      "version": "1.1.0",
+      "statut": "published",
+      "origine": "builtin",
+      "empreinte": "060c3c3e6d9af7934fd85b2b22a337bd240ab73e0e06c0e07b9e6dbfba117506"
+    },
+    {
+      "cle": "builtin.simple",
+      "version": "1.2.0",
+      "statut": "published",
+      "origine": "builtin",
+      "empreinte": "3071d59028d89d3a605133020989176a53691339362c2d8e5a9542711282b4fc"
+    },
+    {
+      "cle": "builtin.simple",
+      "version": "1.3.0",
+      "statut": "published",
+      "origine": "builtin",
+      "empreinte": "bf95f8736bef0c60f3b81fe857a4d49577ee3cfc56f7a370b832ef2ac1e5b171"
+    },
+    {
+      "cle": "builtin.simple",
+      "version": "1.6.0",
+      "statut": "published",
+      "origine": "builtin",
+      "empreinte": "ccdcc7dcdf711cccaead6185afdefc54c2ba3c182fb03191a3bbe0a8335e16ec"
+    },
+    {
+      "cle": "pret.etapes",
+      "version": "1.0.0",
+      "statut": "published",
+      "origine": "imported",
+      "empreinte": "4bdbcbc4f3bd579457aa0d63c66702ecfb12036b39d2617d3dcef8fd629aca09"
+    },
+    {
+      "cle": "user.methode_par_phases_copie",
+      "version": "1.0.0",
+      "statut": "published",
+      "origine": "user",
+      "empreinte": "b7198558a697c069f9fd67676430248d889ad3dfe0c10091a949ab1cdd57ebf0"
+    }
+  ]
+}
