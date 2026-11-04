@@ -310,6 +310,10 @@ const INTEGRATED: Record<string, string> = {
   'checklists.0003_case_details': 'e342aefc9d4df0c4a44e20699e8a787a3a81af4e7c802437563aebbafe6a0ecc',
   // T9b (2026-11-03) : modèles de tableau du poste et du compte, une table propre au poste créée vide (DDL seul) ; figée dès l'intégration (règle 11).
   'boardmodels.0001_board_models': 'fdf3b38c2851957ca5ec95b3c3b93648b65ec825e0b6eff6802841b920280046',
+  // CORR-MIGRATIONS-FIGEES (2026-11-04) : migrations intégrées mais absentes de toute liste (relevé Phase 0 du Studio) ; DDL seul, figées telles quelles (règle 11).
+  'meetings.0004_minutes_source_fingerprint': '033e7c85973bf40157358fd33ba1f68da770b794ea7d2e7928840de3a161a1ee',
+  'meetings.0005_minutes_choice': '3347f727724589e18f8c503cbd22899923493b918738b1e6ff9c7c95885584c7',
+  'recordings.0010_transcript_correction': 'd5edfcbe8c67fe6a1f0097484ceec0b5acf8b5b2865b62d82f835fe68684f47b',
 };
 
 /**
@@ -404,6 +408,20 @@ describe('migrations livrées figées', () => {
   it.each(Object.entries({ ...FROZEN, ...RELEASED_0_4_0, ...INTEGRATED }))('%s n’est ni modifiée ni retirée', (id, hash) => {
     expect(current[id], `Migration livrée retirée ou renommée : ${id}. Une migration diffusée reste dans le catalogue.`).toBeDefined();
     expect(current[id], `Migration livrée modifiée : ${id}. Ajoutez une nouvelle migration au lieu de modifier celle-ci.`).toBe(hash);
+  });
+  it('toute migration de tous les modules figure dans une des listes figées (complétude)', () => {
+    const listed = new Set([
+      ...Object.keys(FROZEN),
+      ...Object.keys(RELEASED_0_4_0),
+      ...Object.keys(INTEGRATED),
+      ...Object.keys(INTEGRATED_READS),
+      ...Object.keys(INTEGRATED_SOURCES),
+    ]);
+    const missing = Object.keys(current).filter((id) => !listed.has(id));
+    expect(
+      missing,
+      `Migrations absentes de toute liste figée : ${missing.join(', ')}. Ajoutez-les à INTEGRATED avec leur empreinte (règle 11) ; jamais en modifiant la migration.`,
+    ).toEqual([]);
   });
   it.skipIf(!process.env.MIGRATIONS_FINGERPRINTS_OUT)('écrit les empreintes actuelles (préparation d’une diffusion)', () => {
     writeFileSync(process.env.MIGRATIONS_FINGERPRINTS_OUT!, JSON.stringify(current, null, 2));
