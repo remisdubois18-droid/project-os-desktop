@@ -94,6 +94,7 @@ const EXCEPTIONS: Record<string, string> = {
   'packs.record': 'paquet de méthode : aucun projet n’est écrit',
   'portfolio.setCapacity': 'capacité du portefeuille (ressource de l’espace), pas d’une ligne de projet',
   'workcal.setTeam': 'jours de travail de l’équipe (espace), pas d’une ligne de projet',
+  'workcal.setPerson': 'jours de travail d’une personne (espace), pas d’une ligne de projet',
   'documents.importTemplate': 'modèles de documents de l’espace (bibliothèque), pas d’un projet',
   'documents.updateTemplate': 'modèles de documents de l’espace (bibliothèque), pas d’un projet',
   'documents.setBindings': 'modèles de documents de l’espace (bibliothèque), pas d’un projet',
