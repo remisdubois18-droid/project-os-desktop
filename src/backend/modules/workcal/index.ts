@@ -2,6 +2,7 @@
  * Module backend « workcal » — responsable : chantier CAL-JOURS-DE-TRAVAIL, lot CAL-b (D-132, D-136, UC-15, UC-16, UC-18, UC-36 visés ; aucun
  * UC couvert par ce lot). Migrations : identifiants `workcal.NNNN_nom`. Méthodes d'API : `workcal.*` (contrat : src/core/contracts/api/workcal.ts).
  */
+import { PosError } from '../../../core/contracts/errors';
 import type { WorkcalApi } from '../../../core/contracts/api';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
 import { workcalMigrations } from './migrations';
@@ -9,11 +10,31 @@ import { WorkcalService } from './service';
 
 function createWorkcalHandlers(ctx: ModuleContext): Handlers<keyof WorkcalApi & string> {
   const svc = () => ctx.requireSession().service('workcal', (s) => new WorkcalService(s));
+  /**
+   * `workcal.get` et `workcal.setPerson` sont toujours permises au catalogue : le dispatcher sort avant `callerAccount`. En équipe, ce garde en
+   * refait ce que toute méthode ordinaire subit (D-156) : sans compte choisi sur ce poste, aucun droit ; compte mémorisé dont le code a perdu
+   * son vérificateur (coffre vide ou verrouillé), même refus que `access.createAccount`. Lu par l'API publique `access.status` ; le rejeu
+   * garde l'auteur de l'opération (`callInfo().replayed`, décidé par le service pour `session.actor`).
+   */
+  const guard = async (): Promise<WorkcalService> => {
+    const session = ctx.requireSession();
+    const service = svc();
+    if (!session.callInfo().replayed) {
+      const status = await ctx.app.call('access.status');
+      if (status.team) {
+        if (!status.currentAccount) throw new PosError('FORBIDDEN', 'Aucun compte n’est choisi sur ce poste : choisissez votre compte pour lire ou écrire les jours de travail.');
+        // Qui lit tout l'espace passe le contrôle ordinaire de `workcal.people` (sans refus inscrit : la décision à blanc a dit oui d'abord) ;
+        // le refus d'un coffre sans vérificateur s'y lit. Compte limité : Demande 24.
+        if (service.readsEverything()) await ctx.app.checkAccess('workcal.people');
+      }
+    }
+    return service;
+  };
   return {
-    'workcal.get': () => svc().get(),
+    'workcal.get': async () => (await guard()).get(),
     'workcal.people': () => svc().people(),
     'workcal.setTeam': (p) => svc().setTeam(p),
-    'workcal.setPerson': (p) => svc().setPerson(p),
+    'workcal.setPerson': async (p) => (await guard()).setPerson(p),
   };
 }
 

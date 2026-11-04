@@ -22,7 +22,7 @@ import { createWorkCalendar, type ClosedRange, type RhythmDay, type WorkCalendar
 export const DEFAULT_WEEKDAYS: readonly number[] = [1, 2, 3, 4, 5];
 
 export type TeamCalendarData = Pick<WorkcalTeam, 'rhythm' | 'closed' | 'worked' | 'alsaceMoselle' | 'holidaysOff'>;
-export type PersonCalendarData = Pick<WorkcalPerson, 'name' | 'rhythm' | 'off' | 'worked'> & { readonly rhythms?: readonly WorkcalRhythmPeriod[] };
+export type PersonCalendarData = Pick<WorkcalPerson, 'name' | 'rhythm' | 'off' | 'worked'> & { readonly rhythms?: readonly WorkcalRhythmPeriod[]; readonly account?: string | null };
 
 /** Ce que `calendarFor` lit : les jours de l'équipe (`null` : rien de réglé), des personnes, le calendrier porté par un projet. */
 export interface WorkcalCalendars {
@@ -112,6 +112,12 @@ export function personRhythmAt(person: PersonCalendarData | null, asOf?: string)
   return inForce ? inForce.rhythm : undefined;
 }
 
+/** Entre homonymes, la personne **à compte** l'emporte sur la personne sans compte (D-156 (c)) : jamais l'ordre des lignes. */
+function personNamed(people: readonly PersonCalendarData[], name: string | null | undefined): PersonCalendarData | undefined {
+  const named = people.filter((p) => sameName(p.name, name));
+  return named.find((p) => p.account != null) ?? named[0];
+}
+
 /**
  * Calendrier de `name` : personne → projet porté → équipe → départ. `name` absent, vide ou inconnu : les jours du calendrier de base.
  * Entrée invalide (rythme vide, date hors 2000 à 2999…) : `RangeError`, jamais un calendrier deviné.
@@ -123,8 +129,8 @@ export function calendarFor(name: string | null | undefined, calendars: WorkcalC
   const project = calendars.project;
   const base = project ? project.team : calendars.team;
   const baseOrigin: WorkcalOrigin = project ? 'project' : calendars.team ? 'team' : 'default';
-  const local = calendars.people.find((p) => sameName(p.name, name));
-  const carried = !local && project ? project.people.find((p) => sameName(p.name, name)) : undefined;
+  const local = personNamed(calendars.people, name);
+  const carried = !local && project ? personNamed(project.people, name) : undefined;
   const person = local ?? carried ?? null;
   const origin: WorkcalOrigin = local ? 'person' : carried ? 'project' : baseOrigin;
   const own = personRhythmAt(person, options.asOf);

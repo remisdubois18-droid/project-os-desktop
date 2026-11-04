@@ -75,8 +75,18 @@ export class WorkcalService {
     const team = this.isTeam();
     const actor = this.s.actor;
     const accountId = team && this.s.db.get('SELECT 1 AS x FROM access_accounts WHERE id = ?', actor.id) ? actor.id : null;
-    const self: WorkcalSelf = { accountId, name: actor.name, team, admin: this.may('workcal.setTeam') };
+    const self: WorkcalSelf = { accountId, name: actor.name, team, admin: this.writesForOthers() };
     return { seeAll: this.may('workcal.people'), self };
+  }
+
+  /** Écrire les jours d'une autre personne exige de tous les lire (D-156 (d)) : `workcal.setTeam` **et** `workcal.people`. */
+  private writesForOthers(): boolean {
+    return this.may('workcal.setTeam') && this.may('workcal.people');
+  }
+
+  /** Ce compte lit-il les jours de toutes les personnes ? (décision à blanc, sans trace). */
+  readsEverything(): boolean {
+    return this.may('workcal.people');
   }
 
   get(): WorkcalState {
@@ -171,22 +181,24 @@ export class WorkcalService {
     let shown: string;
     let accountId: string | null = null;
     if (input.account !== null) {
-      if (!team) return refuse('Cet espace n’a pas de comptes : indiquez le nom de la personne.', 'account');
       const account = db.get<{ id: string; name: string }>('SELECT id, name FROM access_accounts WHERE id = ?', input.account);
+      // D-156 (a) : en espace individuel, la seule personne écrit tout, y compris les jours d'un compte encore présent (jamais un compte inconnu).
+      if (!team && !account) return refuse('Cet espace n’a pas de comptes : indiquez le nom de la personne.', 'account');
       // Le droit se décide avant l'existence : un compte qui n'est ni la personne ni l'Administrateur n'apprend rien (ni nom, ni existence).
-      if (this.s.actor.id !== input.account && !this.may('workcal.setTeam')) this.deny(account?.name ?? 'un compte inconnu');
+      if (team && this.s.actor.id !== input.account && !this.writesForOthers()) this.deny(account?.name ?? 'un compte inconnu');
       if (!account) throw new PosError('NOT_FOUND', 'Ce compte n’existe pas.');
       accountId = account.id;
       personId = `a:${account.id}`;
       shown = account.name;
     } else {
       shown = name!;
-      if (team) {
-        if (!this.may('workcal.setTeam')) this.deny(shown);
-        const taken = db.all<{ name: string }>('SELECT name FROM access_accounts').find((a) => sameName(a.name, shown));
-        if (taken) return refuse(`« ${shown} » est le nom d’un compte : saisissez les jours de ce compte.`, 'name');
-      }
       personId = nameKey(shown);
+      if (team) {
+        if (!this.writesForOthers()) this.deny(shown);
+        // D-156 (b) : seule la **création** d'une ligne par un nom de compte est refusée ; une ligne déjà là reste modifiable et retirable.
+        const taken = db.all<{ name: string }>('SELECT name FROM access_accounts').find((a) => sameName(a.name, shown));
+        if (taken && !db.get('SELECT 1 AS x FROM workcal_people WHERE id = ?', personId)) return refuse(`« ${shown} » est le nom d’un compte : saisissez les jours de ce compte.`, 'name');
+      }
     }
     const periods = this.validatePeriods(input).map((r) => ({ ...r, id: `${personId}|r:${r.from}` }));
     const wantedDays = [
