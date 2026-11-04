@@ -194,3 +194,14 @@ Après la mise à jour, le Studio refusera de publier ou d'importer une méthode
 - **Le reprendre comme aujourd'hui, avec un avertissement (Recommandé)** — Le projet est repris comme aujourd'hui. Sa méthode est marquée « à vérifier », et une ligne est écrite dans le journal technique du poste. Pour corriger, on publie une nouvelle version, puis on y fait passer le projet. Les nouveaux contrôles s'appliquent toujours à la publication et à l'import d'un fichier de méthode. Coût : compris dans le lot de garde d'entrée [H].
 - **Refuser le projet** — Le fichier est refusé tant que sa méthode ne passe pas les nouveaux contrôles. C'est plus strict, mais comme une version publiée ne change jamais, ce projet ne pourrait plus être donné ni repris tant que son propriétaire ne l'a pas fait passer à une version corrigée. Coût : environ 5 $ [H].
 
+## Réponses du propriétaire (2026-11-04, D-139) — elles priment sur tout le reste de `docs/studio/`
+
+- **Q-FORMAT** : accepter la nouvelle forme.
+- **Q-VALIDATIONS** : « obligatoire » = « bloquant » ; deux niveaux, « pour information » et « obligatoire » ; l'exception justifiée reste un réglage de chaque point.
+- **Q-FOURNI** : seul un document réussi compte.
+- **Q-RETROACTIF** : garder le passé, rappeler au prochain point de validation.
+- **Q-MIGRATION** : prévenir ; pour chaque élément nouveau resté derrière le projet, le chef de projet choisit « à compléter » ou « non applicable : projet géré sous la version x.x », avec sa validation tracée ; aucune mention automatique « sans objet ».
+- **Q-DSI** : aucune méthode DSI ni mention de la mairie dans l'outil ; la compétence « methodo-projet » n'est pas une source ; méthodes de référence livrées : PRINCE2 7, PMBOK 8, Scrum, Kanban, Cycle en V, AgilePM, ITIL, SAFe, MSP, MoP (dans cet ordre de priorité). Les lots de la méthode DSI du plan (SM-31, SM-32) sont remplacés par des lots « méthodes de référence » (à réécrire par SM-01).
+- **Q-MOT** : « Statut ».
+- **Q-RELAIS** : reprendre avec un avertissement.
+
