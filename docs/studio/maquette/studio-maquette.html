@@ -400,7 +400,7 @@ function chantiersDef(v) {
 }
 function baseMethods() {
   const F = (id, name, v, def, desc) => ({ id, name, origin: 'fournie', desc, ext: 0, versions: [{ v, status: 'publiée', def, date: 'livrée avec Project OS', by: 'Project OS', note: '' }], drafts: [], archivedDrafts: [] });
-  const R = (id, name, steps) => ({ id, name, origin: 'pret', ext: 0, versions: [{ v: '1.0.0', status: 'publiée', def: plainDef(steps), date: 'livrée avec Project OS', by: 'Project OS', note: '' }], drafts: [], archivedDrafts: [] });
+  const R = (id, name, steps, desc) => ({ id, name, origin: 'pret', desc, ext: 0, versions: [{ v: '1.0.0', status: 'publiée', def: plainDef(steps), date: 'livrée avec Project OS', by: 'Project OS', note: '' }], drafts: [], archivedDrafts: [] });
   return [
     F('simple', 'Méthode simple', '1.6.0', plainDef([]), 'Sans étapes : un tableau de cartes pour suivre actions, décisions et réunions.'),
     F('phases', 'Méthode par phases', '1.3.0', plainDef(['Cadrage', 'Réalisation', 'Clôture'], ['Validation du cadrage', 'Fin de réalisation', 'Validation de la clôture'])),
@@ -423,7 +423,11 @@ function baseMethods() {
     R('lib-flux', 'Kanban : flux continu', ['Mise en place', 'Fonctionnement']),
     R('lib-hybride', 'Hybride : jalons et itérations', ['Cadrage', 'Conception générale', 'Réalisation itérative', 'Recette et mise en service', 'Clôture']),
     R('lib-scrum', 'Scrum : itérations courtes', ['Lancement', 'Sprints', 'Clôture']),
-    R('lib-itil', 'Services et changements (inspirée d’ITIL®)', ['Préparation du service', 'Mise en œuvre', 'Démarrage et amélioration'])
+    R('lib-itil', 'Services et changements (inspirée d’ITIL®)', ['Préparation du service', 'Mise en œuvre', 'Démarrage et amélioration']),
+    R('lib-agilepm', 'Gestion de projet agile (inspirée d’AgilePM®)', [], 'Méthode de référence, sur demande : son contenu reste à rédiger.'),
+    R('lib-safe', 'Agilité à grande échelle (inspirée de SAFe®)', [], 'Méthode de référence, sur demande : son contenu reste à rédiger.'),
+    R('lib-msp', 'Programmes (inspirée de MSP®)', [], 'Méthode de référence, sur demande : son contenu reste à rédiger, après l’étude du niveau programme.'),
+    R('lib-mop', 'Portefeuilles (inspirée de MoP®)', [], 'Méthode de référence, sur demande : son contenu reste à rédiger, après l’étude du niveau portefeuille.')
   ];
 }
 function defaultScen() {
@@ -452,17 +456,18 @@ function applyExampleChanges(def) {
   const pv = def.points.find(p => p.name === 'Validation de l’étude');
   if (pv) pv.exc = true;
 }
-/* Situation annoncée pour « Corriger les problèmes » (§39 étape 8) : le point « Recette prononcée » a été retiré du brouillon,
-   exactement comme le ferait le bouton « Retirer » ; rien d'autre n'est changé. */
+/* Situation annoncée pour « Corriger les problèmes » (§39 étape 8) : le point « Recette prononcée » a été retiré puis recréé ; le point recréé a un identifiant neuf,
+   et le « Procès-verbal de recette » cite encore l'ancien. Rien d'autre n'est changé. */
 function seedNamedError(def) {
   const p = def.points.find(x => x.name === 'Recette prononcée');
   if (!p) return false;
-  def.points = def.points.filter(x => x !== p);
-  def.docs.forEach(d => { if (d.point === p.id) { d.pointName = p.name; d.pointExit = !!p.exit; } });
+  const old = p.id;
+  p.id = nid('p');
+  def.docs.forEach(d => { if (d.point === old) { d.point = old; d.pointName = p.name; d.pointExit = !!p.exit; } });
   return true;
 }
 
-/* ---------- Moteur de la maquette : règles, problèmes, différences ---------- */
+/* ---------- Moteur de la maquette : règles de la méthode, problèmes, différences ---------- */
 function tget(def, t) {
   if (!t) return null;
   const [k, id] = t.split(':');
@@ -675,9 +680,9 @@ function dropAtelier() {
   if (S.edit && S.edit.mid === 'atelier') S.edit = null;
 }
 function projA() {
-  /* La fin prévue de l'Étude n'est pas affichée : elle dépend de la question « Durées » (note de revue en E14). */
+  /* La fin prévue de l'Étude n'est pas affichée (note de revue en E14). */
   return { id: 'A', name: 'Projet A', owner: 'admin', mid: 'atelier', v: '1.0.0', ans: { crit: 'Élevée', dp: 'Oui', fourn: 'Non' }, cur: 's2',
-    passed: { s1: 'le 4 novembre' }, planned: {}, docs: { d1: { st: 'Validé' }, d2: { st: 'Validé' } }, meets: {}, dec: {},
+    passed: { s1: 'le 4 novembre' }, planned: {}, docs: { d1: { st: 'Validé' }, d2: { st: 'Validé' } }, meets: {}, dec: {}, todo: [], na: [],
     hist: [
       { d: 'le 3 novembre', t: 'Projet créé avec « Méthode Atelier », version 1.0' },
       { d: 'le 4 novembre', t: 'Document « Fiche de demande » : Validé' },
@@ -685,7 +690,7 @@ function projA() {
       { d: 'le 10 novembre', t: 'Document « Dossier d’étude » : Validé' }], prev: null };
 }
 function projB() {
-  return { id: 'B', name: 'Projet B', owner: 'admin', mid: 'atelier', v: '1.1.0', ans: { crit: 'Standard', dp: 'Non', fourn: 'Oui' }, cur: 's1', passed: {}, planned: {}, docs: {}, meets: {}, dec: {},
+  return { id: 'B', name: 'Projet B', owner: 'admin', mid: 'atelier', v: '1.1.0', ans: { crit: 'Standard', dp: 'Non', fourn: 'Oui' }, cur: 's1', passed: {}, planned: {}, docs: {}, meets: {}, dec: {}, todo: [], na: [],
     hist: [{ d: 'le 12 novembre', t: 'Projet créé avec « Méthode Atelier », version 1.1' }], prev: null };
 }
 function stageDraft10() { dropAtelier(); const m = makeAtelier(); m.drafts.push({ v: '1.0.0', def: atelierDef(), saved: atelierDef(), scen: defaultScen() }); S.methods.push(m); S.edit = { mid: 'atelier', v: '1.0.0' }; }
@@ -698,6 +703,11 @@ function stagePub11() {
   stagePub10(true); const m = getM('atelier'); const def = dc(m.versions[0].def); applyExampleChanges(def);
   m.versions.push({ v: '1.1.0', status: 'publiée', def, date: 'le 12 novembre', by: 'Vous', note: 'Fiche de risques et guide utilisateur ajoutés ; la réunion de bilan est retirée.' });
   S.projects.push(projB());
+}
+function stagePub12() {
+  stagePub11(); const m = getM('atelier'), def = dc(lastPub(m).def);
+  def.steps.unshift({ id: 's0', name: 'Cadrage' }); def.docs.push({ id: 'd91', name: 'Note de cadrage', step: 's0', req: true, point: null, f: true });
+  m.versions.push({ v: '1.2.0', status: 'publiée', def, date: 'le 20 novembre', by: 'Vous', note: 'Étape « Cadrage » ajoutée avant « Étude ».' });
 }
 const EX = 'Situation d’exemple chargée : ';
 function ensureDraft() { if (curD()) return null; stageDraft10(); return EX + 'le brouillon 1.0.0 de « Méthode Atelier ».'; }
@@ -788,12 +798,12 @@ const SCREENS = [
   ['galerie', 'E01 — Galerie de méthodes'], ['chemins', 'E01 (partie b) — Créer une méthode : quatre chemins'], ['adapter', 'E02 — Adapter une méthode existante'],
   ['assistant', 'E03 — Assistant, 7 pages'], ['vide', 'E04 — Créer une méthode vide'], ['frise', 'E05 — Frise des étapes'],
   ['etape', 'E06 — Panneau de l’étape « Étude »'], ['retirer', 'E07 — Retirer une étape'], ['regle', 'E08 — Règle de la méthode en phrase'],
-  ['problemes', 'E09 — Vérifier la méthode (situation : un point retiré)'], ['essayer', 'E10 — Essayer ma méthode'], ['publier', 'E11 — Publier'],
+  ['problemes', 'E09 — Vérifier la méthode (situation : un point recréé)'], ['essayer', 'E10 — Essayer ma méthode'], ['publier', 'E11 — Publier'],
   ['methode-chantiers', 'E12 — Page d’une méthode (Méthode Chantiers)'], ['nouveau-projet', 'E13 — Créer un projet avec la méthode'],
   ['projet-avance', 'E14 — Le projet avance'], ['projet-version-1-0', 'E15 — Projet resté en version 1.0'],
   ['changer-version', 'E16 — Changer de version, avec les impacts'], ['importer', 'E17 — Importer un fichier, avec aperçu'], ['comparer', 'E18 — Comparer deux projets']];
 const FIL = ['Studio', 'Nouvelle méthode', 'Ajouter mes étapes', 'Ajouter mes validations', 'Ajouter mes documents', 'Ajouter mes réunions',
-  'Ajouter éventuellement mes règles', 'Essayer ma méthode', 'Corriger les problèmes', 'Publier', 'Créer un projet avec cette méthode',
+  'Ajouter éventuellement mes règles de la méthode', 'Essayer ma méthode', 'Corriger les problèmes', 'Publier', 'Créer un projet avec cette méthode',
   'Faire évoluer la méthode', 'Publier une nouvelle version', 'Conserver les anciens projets sans changement', 'Migrer volontairement un projet si nécessaire'];
 function renderReview() {
   const t = S.testA, n = t.n;
@@ -846,14 +856,14 @@ function card(m) {
   if (cur && m.origin !== 'pret') a += btn('Utiliser', 'use', { 'data-m': m.id, 'data-v': cur.v, 'data-k': 'use-' + m.id, 'aria-label': 'Utiliser la version ' + cur.v + ' de ' + nm }, 'btn btn-sm btn-primary');
   a += btn('Ouvrir', 'open-m', { 'data-m': m.id, 'data-k': 'open-' + m.id, 'aria-label': 'Ouvrir ' + nm }, 'btn btn-sm');
   if (admin && cur) a += btn('Copier', 'copy', { 'data-m': m.id, 'data-v': cur.v, 'data-k': 'copy-' + m.id, 'aria-label': 'Copier la version ' + cur.v + ' de ' + nm }, 'btn btn-sm');
-  if (admin && cur) a += btn('Plus ▾', 'menu', { 'data-m': m.id, 'data-k': 'menu-' + m.id, 'aria-expanded': S.menu === m.id ? 'true' : 'false', 'aria-label': 'Plus d’actions pour ' + nm }, 'btn btn-sm');
+  if (cur) a += btn('Plus ▾', 'menu', { 'data-m': m.id, 'data-k': 'menu-' + m.id, 'aria-expanded': S.menu === m.id ? 'true' : 'false', 'aria-label': 'Plus d’actions pour ' + nm }, 'btn btn-sm');
   if (admin && !cur && m.versions.length && m.origin !== 'pret') { const lv = m.versions.slice().sort((x, y) => vcmp(x.v, y.v)).pop(); a += btn('Restaurer', 'restore-v', { 'data-m': m.id, 'data-v': lv.v, 'data-k': 'rest-' + m.id, 'aria-label': 'Restaurer la version ' + lv.v + ' de ' + nm }, 'btn btn-sm'); }
   let menu = '';
   if (S.menu === m.id && cur) {
     menu = '<div class="menu" role="group" aria-label="Plus d’actions pour ' + esc(nm) + '">' +
-      (m.origin !== 'fournie' ? btn('Nouvelle version', 'new-version', { 'data-m': m.id, 'data-v': cur.v, 'data-k': 'mn-first-' + m.id, 'aria-label': 'Nouvelle version depuis la version ' + cur.v + ' de ' + nm }, 'btn btn-sm btn-ghost') : '') +
-      btn('Exporter', 'open-export', { 'data-m': m.id, 'data-v': cur.v, 'data-k': (m.origin === 'fournie' ? 'mn-first-' : 'mn-exp-') + m.id, 'aria-label': 'Exporter la version ' + cur.v + ' de ' + nm }, 'btn btn-sm btn-ghost') +
-      (m.origin !== 'fournie' ? btn('Archiver…', 'open-archive-v', { 'data-m': m.id, 'data-v': cur.v, 'data-k': 'mn-arch-' + m.id, 'aria-label': 'Archiver la version ' + cur.v + ' de ' + nm }, 'btn btn-sm btn-ghost') : '') + '</div>';
+      (admin && m.origin !== 'fournie' ? btn('Nouvelle version', 'new-version', { 'data-m': m.id, 'data-v': cur.v, 'data-k': 'mn-first-' + m.id, 'aria-label': 'Nouvelle version depuis la version ' + cur.v + ' de ' + nm }, 'btn btn-sm btn-ghost') : '') +
+      btn('Exporter', 'open-export', { 'data-m': m.id, 'data-v': cur.v, 'data-k': (m.origin === 'fournie' || !admin ? 'mn-first-' : 'mn-exp-') + m.id, 'aria-label': 'Exporter la version ' + cur.v + ' de ' + nm }, 'btn btn-sm btn-ghost') +
+      (admin && m.origin !== 'fournie' ? btn('Archiver…', 'open-archive-v', { 'data-m': m.id, 'data-v': cur.v, 'data-k': 'mn-arch-' + m.id, 'aria-label': 'Archiver la version ' + cur.v + ' de ' + nm }, 'btn btn-sm btn-ghost') : '') + '</div>';
   }
   return '<li class="mcard"><h3>' + esc(m.name) + '</h3>' + cardLines(m).map(l => '<p class="line">' + esc(l) + '</p>').join('') +
     '<div class="actions">' + a + '</div>' + menu + '</li>';
@@ -869,10 +879,7 @@ function vGalerie() {
       P('path-import', 'path-import', 'Importer un fichier', 'Une méthode exportée depuis Project OS.') +
       P('path-empty', 'path-empty', 'Créer une méthode vide', 'Pour les personnes habituées.') + '</div></section>';
   } else {
-    /* Fonction existante gardée (D-133, §49) : un compte sans le droit d'importer importe « sur ce poste seulement » (PackDialogs.tsx:265-269). */
-    h += '<section class="create-band" aria-labelledby="h-create" data-k="band" tabindex="-1"><h2 id="h-create">Importer une méthode</h2><div class="paths">' +
-      P('path-import', 'path-import', 'Importer un fichier', 'Une méthode exportée depuis Project OS. Avec votre compte, elle sera importée sur ce poste seulement.') + '</div></section>' +
-      '<div class="review-note"><strong>Note de revue</strong>Lecture seule : les chemins de création sont absents. L’import « sur ce poste seulement » existe aujourd’hui et reste ; son sort est fixé par SM-18 (point ouvert).</div>';
+    h += '<div class="review-note"><strong>Note de revue</strong>Lecture seule : les chemins de création et l’import sont absents, sans bouton grisé. « Exporter la version… » reste : c’est une lecture. Chaque carte garde « Ouvrir » et « Utiliser » (tout compte actif crée un projet).</div>';
   }
   const active = m => lastPub(m) || m.drafts.length;
   const sec = (title, list, k) => list.length ? '<section class="gal-sec" aria-labelledby="' + k + '"><h2 id="' + k + '">' + title + '</h2><ul class="cards">' + list.map(card).join('') + '</ul></section>' : '';
@@ -896,7 +903,7 @@ function vGalerie() {
     rows.map(([m, v, st]) => '<tr><td>' + esc(m.name) + '</td><td class="num">' + esc(v) + '</td><td>' + st + '</td><td class="num">' + (st === 'Brouillon' ? '—' : pl(S.projects.filter(p => p.mid === m.id && p.v === v).length + (m.ext && lastPub(m) && lastPub(m).v === v ? m.ext : 0), 'projet', 'projets')) + '</td><td>' +
       btn('Ouvrir', 'open-m', { 'data-m': m.id, 'data-k': 'tv-' + m.id + '-' + v, 'aria-label': 'Ouvrir la version ' + v + ' de ' + gq(m.name) }, 'btn btn-sm') + '</td></tr>').join('') +
     '</tbody></table></div><p class="note">Tableau existant, gardé tel quel.</p></details>';
-  h += '<div class="review-note" style="margin-top:12px"><strong>Note de revue</strong>La maquette écrit les versions « 1.0 », comme la mission (§23). Le logiciel affiche aujourd’hui « 1.0.0 » ; aucun lot ne change cet affichage (point ouvert, cahier des parcours §1).</div>';
+  h += '<div class="review-note" style="margin-top:12px"><strong>Note de revue</strong>Les versions s’écrivent à trois nombres partout (« 1.0.0 »), comme le logiciel. Choix d’ORCH, annoncé et réversible. Les entrées « prêtes à l’emploi » dont le contenu est à rédiger (AgilePM, SAFe, MSP, MoP) sont des emplacements : aucun contenu de manuel n’est reproduit. La forme de livraison (sur demande, ou fournies) reste une question à ORCH.</div>';
   return h;
 }
 
@@ -947,7 +954,7 @@ function fillWiz(w, kind) {
   if (kind === 'testa') Object.assign(w, {
     name: uniqueMethodName('Méthode Test A'), applies: '', stepsText: 'Demande\nÉtude\nRéalisation\nRecette\nBilan',
     pts: { 'Étude': { on: true, name: 'Validation de l’étude' }, 'Recette': { on: true, name: 'Recette prononcée' } },
-    docs: [{ name: 'Fiche de demande', step: 'Demande', req: true }, { name: 'Dossier d’étude', step: 'Étude', req: true }, { name: 'Procès-verbal de recette', step: 'Recette', req: true }],
+    docs: [{ name: 'Dossier d’étude', step: 'Étude', req: true }, { name: 'Procès-verbal de recette', step: 'Recette', req: true }, { name: 'Bilan du projet', step: 'Bilan', req: true }],
     meets: [], levelsOn: false, tpl: { dp: false, crit: false, fourn: false } });
   else Object.assign(w, {
     name: uniqueMethodName('Méthode Atelier'), applies: 'Projets internes menés par une petite équipe, de la demande au bilan.',
@@ -1054,7 +1061,7 @@ function buildFromWiz(w) {
   const def = { questions: [], qopts: null, kinds: true, appliesTo: (w.applies || '').trim(), closureDerogable: false, steps, points: [], docs: [], meets: [], rules: [] };
   const fem = n => /^(Fiche|Analyse|Note|Liste|Réunion)/.test(n);
   if (V[3]) steps.forEach(s => { const p = w.pts[s.name]; if (p && p.on) def.points.push({ id: nid('p'), name: (p.name || '').trim() || 'Validation de l’étape ' + gq(s.name), step: s.id, level: 'obligatoire', exc: false, f: true, exit: true }); });
-  if (V[4]) w.docs.filter(d => (d.name || '').trim()).forEach(d => { const sid = byName[d.step] || steps[0].id; const p = def.points.find(x => x.step === sid); def.docs.push({ id: nid('d'), name: d.name.trim(), step: sid, req: !!d.req, point: p ? p.id : null, f: fem(d.name) }); });
+  if (V[4]) w.docs.filter(d => (d.name || '').trim()).forEach(d => { const sid = byName[d.step] || steps[0].id; const p = def.points.find(x => x.step === sid); def.docs.push({ id: nid('d'), name: d.name.trim(), step: sid, req: !!d.req, point: (p && d.req) ? p.id : null, f: fem(d.name) }); });
   if (V[5]) w.meets.filter(d => (d.name || '').trim()).forEach(d => def.meets.push({ id: nid('m'), name: d.name.trim(), step: byName[d.step] || steps[0].id, req: !!d.req, goal: d.goal || '', f: true }));
   if (V[6] && w.levelsOn) { const lv = w.levels.split(',').map(s => s.trim()).filter(Boolean); if (lv.length >= 2) { def.questions.push('crit'); def.qopts = { crit: lv }; } }
   if (V[7]) {
@@ -1095,7 +1102,7 @@ function vEditor() {
   if (m.id === 'atelier' && d.from && !d.exApplied && admin)
     h += '<div class="review-note"><strong>Aide de la maquette</strong>Pour suivre l’exemple de la version 1.1.0, vous pouvez faire les changements vous-même ou ' +
       btn('appliquer les changements d’exemple', 'apply-example', { 'data-k': 'ex-apply' }, 'link-button') + ' : 2 documents ajoutés, 1 réunion retirée, 3 règles de la méthode modifiées, 1 point de validation modifié.</div>';
-  const tab = (s, l) => btn(l + (sub === s ? '<span class="sr-only"> (partie affichée)</span>' : ''), 'sub', { 'data-sub': s, 'data-k': 'tab-' + s, 'data-ta': '1', 'aria-current': sub === s ? 'page' : null }, 'btn btn-sm');
+  const tab = (s, l) => btn(l + (sub === s ? '<span class="sr-only"> (partie affichée)</span>' : ''), 'sub', { 'data-sub': s, 'data-k': 'tab-' + s, 'aria-current': sub === s ? 'page' : null }, 'btn btn-sm');
   h += '<nav class="editor-bar" aria-label="Parties de la méthode">' + tab('frise', 'Frise des étapes') + tab('regles', 'Règles de la méthode') +
     tab('problemes', 'Vérifier la méthode (' + (ps.n ? pl(ps.n, 'problème', 'problèmes') : 'aucun problème') + ')') + tab('essayer', 'Essayer ma méthode') +
     (admin ? btn('Publier…', 'open-publish', { 'data-k': 'ed-publish', 'data-ta': '1' }, 'btn btn-sm btn-primary') : '') + '</nav>';
@@ -1185,7 +1192,7 @@ function vPanel(def, s) {
       main += '<p class="note"><span class="sev sev-b">⛔ Bloquant</span> : demandé pour ' + esc(gq(d.pointName || 'un point')) + ', un point qui n’existe plus.</p>';
       if (admin) {
         const others = pts.map(x => '<option value="' + x.id + '">' + esc(x.name) + '</option>').join('');
-        main += '<div class="actions" style="margin-top:4px">' + (d.pointName ? btn('Recréer le point ' + esc(gq(d.pointName)), 'fix-recreate', { 'data-id': d.id, 'data-k': 'fix-rc-' + d.id }, 'btn btn-sm btn-primary') : '') +
+        main += '<div class="actions" style="margin-top:4px">' + (d.pointName && !pts.some(x => x.name === d.pointName) ? btn('Recréer le point ' + esc(gq(d.pointName)), 'fix-recreate', { 'data-id': d.id, 'data-k': 'fix-rc-' + d.id }, 'btn btn-sm btn-primary') : '') +
           (pts.length ? '<label class="sr-only" for="fix-sel-' + d.id + '">Rattacher à un point de l’étape</label><select id="fix-sel-' + d.id + '" data-k="fix-sel-' + d.id + '">' + others + '</select>' + btn('Rattacher à ce point', 'fix-attach', { 'data-id': d.id, 'data-k': 'fix-at-' + d.id }, 'btn btn-sm') : '') + '</div>';
       }
     }
@@ -1234,7 +1241,7 @@ function vPanel(def, s) {
   else h += '<p>Responsable : ' + esc(s.owner || 'aucun') + ' · Durée : ' + (s.duration ? esc(s.duration) + ' jours' : 'non précisée') + ' · Couleur : ' + esc(colorName) + '</p>';
   h += '<div class="field"><span class="label">Prérequis de sortie</span><p class="hint">Les prérequis de sortie actuels restent réglables ici. Dans le logiciel : inchangés ; ils ne sont pas reproduits dans la maquette.</p></div>' +
     '<div class="field"><span class="label">Conditions d’entrée</span><p class="hint">Reportées : elles ne sont pas prévues dans cette version du Studio.</p></div>' +
-    '<div class="review-note"><strong>Note de revue</strong>La durée compte en jours du calendrier dans les versions déjà publiées (D-136 (3)). Pour les nouvelles versions, l’unité dépend de la question « Durées » (SM-33).</div></details>';
+    '<div class="review-note"><strong>Note de revue</strong>La durée compte en jours du calendrier dans les versions déjà publiées (D-136 (3)). Une version 1 reste en jours du calendrier ; les versions publiées après SM-33 portent un marqueur d’unité des durées.</div></details>';
   return h + '</section>';
 }
 function docForm(def, s, d0) {
@@ -1257,8 +1264,8 @@ function pointForm(def, s, p0) {
     '<p><label class="check"><input type="checkbox" id="fp-exit" data-k="fp-exit"' + (isExit ? ' checked' : '') + '> Sortie de l’étape : sa décision fait passer l’étape</label></p>' +
     '<p class="hint">Sans cette case, le point est décidé pendant l’étape, à tout moment. Une étape n’a qu’une sortie.</p>' +
     '<fieldset><legend>Niveau</legend>' + Object.entries(LV).map(([k, l]) => '<label class="check" style="margin-right:12px"><input type="radio" name="fp-level" id="fp-lv-' + k + '" data-k="fp-lv-' + k + '" value="' + k + '"' + (lv === k ? ' checked' : '') + '> ' + cap(l) + '</label>').join('') +
-    '<p class="hint">La sortie est « bloquante » par défaut ; elle ne peut pas être « pour information ».</p></fieldset>' +
-    '<div class="review-note"><strong>Note de revue</strong>Le sens exact des trois niveaux dépend de la question « Validations ». La maquette suit l’option recommandée, qui n’est pas décidée.</div>' +
+    '<p class="hint">« Pour information » n’arrête rien. « Obligatoire » : le passage est refusé tant que ce qui est demandé (décision, documents, réunions) manque. La sortie d’une étape est « obligatoire » par défaut ; elle ne peut pas être « pour information ».</p></fieldset>' +
+    '<div class="review-note"><strong>Note de revue</strong>Deux niveaux seulement. Les points de validation existants deviennent « obligatoires » : rien ne change pour les projets. « Exception justifiée permise » se règle point par point.</div>' +
     '<p><label class="check"><input type="checkbox" id="fp-exc" data-k="fp-exc"' + (p && p.exc ? ' checked' : '') + '> Exception justifiée permise</label></p>' +
     '<p class="field-error" role="alert">' + esc(e) + '</p><div class="actions">' + btn('Enregistrer', 'save-point', { 'data-id': p0 ? p0.id : '', 'data-k': 'fp-ok' }, 'btn btn-primary btn-sm') + btn('Annuler', 'edit-cancel', { 'data-k': 'fp-cancel', 'data-back': p0 ? 'ed-pt-' + p0.id : 'add-pt' }, 'btn btn-sm') + '</div></div>';
 }
@@ -1361,7 +1368,7 @@ function ruleEditor(def) {
 }
 function vRegles(def) {
   const v = S.view, admin = W();
-  let h = '<section aria-labelledby="h-regles"><h2 id="h-regles" tabindex="-1" data-k="h-regles">Règles de la méthode</h2><p class="lead">Une règle de la méthode change ce qu’un projet doit fournir selon ses réponses. Elle ne change jamais l’étape d’un projet ni une décision. Une règle de la méthode n’en déclenche jamais une autre.</p>';
+  let h = '<section aria-labelledby="h-regles"><h2 id="h-regles" tabindex="-1" data-k="h-regles">Règles de la méthode</h2><p class="lead">Une règle de la méthode change ce qu’un projet doit fournir selon ses réponses. Elle ne change jamais l’étape d’un projet ni une décision. Une règle de la méthode n’en déclenche jamais une autre. Si deux règles de la méthode se contredisent, « obligatoire » l’emporte.</p>';
   if (admin && !v.ruleEdit) h += '<div class="actions" style="margin-bottom:12px">' + btn('Ajouter une règle de la méthode', 'rule-new', { 'data-k': 'rule-new' }, 'btn btn-primary') + btn('Choisir un modèle de règle', 'rule-tpl', { 'data-k': 'rule-tpl', 'aria-expanded': v.tpl ? 'true' : 'false' }) + '</div>';
   if (admin && v.tpl && !v.ruleEdit) h += '<ul class="tpl" aria-label="Modèles de règle de la méthode">' + TEMPLATES.map(([k, t, d], i) => '<li><button type="button" class="path" data-a="rule-from-tpl" data-t="' + k + '" data-k="tpl-' + i + '"><strong>' + t + '</strong><span>' + d + '</span></button></li>').join('') + '</ul>';
   if (admin && v.ruleEdit) h += ruleEditor(def);
@@ -1442,7 +1449,7 @@ function vMethode() {
   if (admin && cur && m.origin !== 'fournie' && m.origin !== 'pret') act += btn('Nouvelle version', 'new-version', { 'data-m': m.id, 'data-v': cur.v, 'data-k': 'mp-new', 'aria-label': 'Nouvelle version depuis la version ' + cur.v + ' de ' + nm });
   if (admin && cur && m.origin !== 'pret') act += btn('Copier', 'copy', { 'data-m': m.id, 'data-v': cur.v, 'data-k': 'mp-copy', 'aria-label': 'Copier la version ' + cur.v + ' de ' + nm });
   if (admin && m.origin === 'pret') act += btn('Ajouter à l’espace', 'add-ready', { 'data-m': m.id, 'data-k': 'mp-ready' }, 'btn btn-primary');
-  if (admin && cur && m.origin !== 'pret') act += btn('Exporter la version ' + cur.v + '…', 'open-export', { 'data-m': m.id, 'data-v': cur.v, 'data-k': 'mp-exp' });
+  if (cur && m.origin !== 'pret') act += btn('Exporter la version ' + cur.v + '…', 'open-export', { 'data-m': m.id, 'data-v': cur.v, 'data-k': 'mp-exp' });
   if (admin && cur && m.origin !== 'fournie' && m.origin !== 'pret') act += btn('Archiver la version ' + cur.v + '…', 'open-archive-v', { 'data-m': m.id, 'data-v': cur.v, 'data-k': 'mp-arch', 'aria-label': 'Archiver la version ' + cur.v + ' de ' + nm }, 'btn btn-danger');
   let h = head(esc(m.name), { crumbs: crumbM(), lead: esc(origin) });
   h += '<p><strong>' + esc(line) + '</strong></p><div class="actions" style="margin-bottom:14px">' + act + '</div>';
@@ -1488,7 +1495,13 @@ function vMethode() {
 
 /* ---------- Projets ---------- */
 function pDef(P) { const m = getM(P.mid); return m ? verDef(m, P.v) : null; }
-function stepState(P, s) { return P.passed[s.id] ? 'passée ' + P.passed[s.id] : P.cur === s.id ? 'en cours' : 'à venir'; }
+function stepState(P, s) {
+  if (P.passed[s.id]) return 'passée ' + P.passed[s.id];
+  if (P.cur === s.id) return 'en cours';
+  if ((P.todo || []).some(x => x.key === 'step:' + s.id)) return 'à compléter';
+  const na = (P.na || []).find(x => x.key === 'step:' + s.id);
+  return na ? 'non applicable : projet géré sous la version ' + na.from + ' (validé par ' + na.by + ', ' + na.d + ')' : 'à venir';
+}
 function vProjets() {
   const admin = W();
   let h = head('Projets', { lead: 'Chaque projet suit une version précise de sa méthode.' });
@@ -1557,7 +1570,7 @@ function vProjet() {
   }).join('') + '</ol>';
   const cs = def.steps.find(s => s.id === P.cur);
   if (cs && cs.duration && P.id === 'A' && cs.name === 'Étude')
-    h += '<div class="review-note"><strong>Note de revue</strong>La fin prévue de l’Étude (20 jours à partir du mercredi 4 novembre 2026) n’est pas affichée : elle dépend de la question « Durées ». En jours du calendrier : mardi 24 novembre. En jours de travail (11 novembre férié, premier jour non compté, comme workdays.ts) : jeudi 3 décembre.</div>';
+    h += '<div class="review-note"><strong>Note de revue</strong>La fin prévue de l’Étude n’est pas affichée. Une version 1 compte en jours du calendrier ; les versions publiées après SM-33 portent un marqueur d’unité des durées (jours de travail ou jours du calendrier).</div>';
   if (!cs) h += '<p class="card">' + (def.steps.length ? 'Toutes les étapes sont passées : le projet peut être clôturé (écran existant, inchangé).' : 'Cette méthode n’a pas d’étapes : le projet se suit sur son tableau de cartes.') + '</p>';
   else {
     h += '<section class="card" aria-labelledby="h-cur"><h2 id="h-cur">Étape en cours : ' + esc(cs.name) + '</h2>';
@@ -1584,7 +1597,7 @@ function vProjet() {
       h += '<li class="row"><div class="row-main">' + s + '</div>' + (w && open ? '<div class="row-actions">' + btn('Décider : ' + esc(p.name), 'open-decide', { 'data-p': P.id, 'data-id': p.id, 'data-k': 'dec-' + p.id }, 'btn btn-sm' + (p.exit ? ' btn-primary' : '')) + '</div>' : '') + '</li>';
     });
     h += '</ul>';
-    if (pts.length > 1 || (pts.length && !ex)) h += '<div class="review-note"><strong>Note de revue</strong>Seule la décision de la sortie fait passer l’étape. Un point « pour information » n’arrête jamais rien ; un point « obligatoire » ou « bloquant » pendant l’étape doit être décidé avant la sortie. C’est l’option recommandée de la question « Validations », qui n’est pas décidée.</div>';
+    if (pts.length > 1 || (pts.length && !ex)) h += '<div class="review-note"><strong>Note de revue</strong>Seule la décision de la sortie fait passer l’étape. Un point « pour information » n’arrête jamais rien ; un point « obligatoire » pendant l’étape doit être décidé avant la sortie, et refuse le passage tant que ce qui est demandé manque (décision, documents, réunions tenues). Une exception justifiée, si le point la permet, garde son motif dans l’historique.</div>';
     const ms = def.meets.filter(x => x.step === cs.id && res.st['m:' + x.id].present);
     h += '<h3>Réunions attendues</h3><ul class="rows">' + (ms.map(x => {
       const st = res.st['m:' + x.id], rec = P.meets[x.id];
@@ -1601,7 +1614,7 @@ function vProjet() {
         const miss = def.docs.filter(d => d.step === cs.id && res.st['d:' + d.id].present && res.st['d:' + d.id].req && !fourni(P, d));
         h += '<div class="banner banner-warning" role="alert"><p>Rappel : ' + esc(listAnd(miss.map(d => gq(d.name)))) + (miss.length > 1 ? ' ne sont pas fournis.' : ' n’est pas fourni.') + ' Le passage reste possible.</p><div class="actions">' +
           btn(esc(label), 'p-pass', { 'data-p': P.id, 'data-force': '1', 'data-k': 'pp-force' }, 'btn btn-sm') + btn('Annuler', 'p-pass-cancel', { 'data-k': 'pp-cancel' }, 'btn btn-sm') + '</div></div>' +
-          '<div class="review-note"><strong>Note de revue</strong>Rappel sans blocage : la question « Validations » l’écrit dans ses trois options. La relecture propose d’en faire un choix d’ORCH annoncé ; SM-01 tranche.</div>';
+          '<div class="review-note"><strong>Note de revue</strong>Un document d’une étape sans point est rappelé au passage, sans bloquer (choix d’ORCH annoncé).</div>';
       } else h += '<p>' + btn(esc(label), 'p-pass', { 'data-p': P.id, 'data-k': 'pp' }, 'btn btn-primary') + '</p>';
     }
     h += '</section>';
@@ -1612,6 +1625,8 @@ function vProjet() {
     const ms = def.meets.filter(x => x.step === s.id && res.st['m:' + x.id].present && res.st['m:' + x.id].req).map(x => x.name);
     return '<li><strong>' + esc(s.name) + '</strong> : ' + esc(ds.concat(ms).join(', ') || 'rien d’obligatoire') + '</li>';
   }).join('') + '</ul></details>';
+  if ((P.todo || []).length) h += '<section class="card" aria-labelledby="h-todo"><h2 id="h-todo" style="margin-top:0">À compléter après le changement de version</h2><ul>' + P.todo.map(x => '<li>' + esc(x.label) + '</li>').join('') + '</ul></section>';
+  if ((P.na || []).length) h += '<section class="card" aria-labelledby="h-na"><h2 id="h-na" style="margin-top:0">Décisions « non applicable »</h2><ul>' + P.na.map(x => '<li>' + esc(x.label) + ' : non applicable, projet géré sous la version ' + esc(x.from) + '. Validé par ' + esc(x.by) + ', ' + esc(x.d) + '. Cette décision ne s’efface pas.</li>').join('') + '</ul></section>';
   h += '<h2>Historique</h2><ul class="hist">' + P.hist.map(x => '<li>' + esc(x.d) + ' — ' + esc(x.t) + '</li>').join('') + '</ul>';
   h += '<p class="hint">Sur le tableau des cartes, la case « Terminé » ne rend jamais un document fourni, et déplacer une carte ne change jamais son statut.</p>';
   return h;
@@ -1629,21 +1644,32 @@ function impasses(P, a, b) {
   return out;
 }
 const SAFE_TXT = 'Rien n’est perdu : documents validés, décisions, historique et preuves restent.';
-const SAFE_NOTE = '<div class="review-note"><strong>Note de revue</strong>Point ouvert : une copie de sécurité avant le changement de version n’existe pas aujourd’hui (seul un instantané du projet est gardé) ; SM-26 décidera. La maquette ne l’annonce donc pas.</div>';
+const SAFE_BACK = vv => ' L’état d’avant est gardé : tant que rien d’autre n’est fait dans le projet, vous pourrez revenir à la version ' + vv + '.';
+const SAFE_NOTE = '<div class="review-note"><strong>Note de revue</strong>Seul un instantané du projet est gardé au changement de version, et le retour n’est possible que si rien d’autre n’a été fait dans le projet. Aucune autre sauvegarde n’est promise ici.</div>';
+/* Éléments NOUVEAUX restés derrière le projet (Q-MIGRATION) : étapes ajoutées avant l'étape en cours, et documents, réunions ou points attendus dans une étape déjà passée ou rattrapable. */
+function behindItems(P, a, b, r1) {
+  const old = new Set(a.steps.map(s => s.id)), items = [];
+  const imp = impasses(P, a, b), nImp = imp.filter(s => !old.has(s.id)), oImp = imp.filter(s => old.has(s.id));
+  nImp.forEach(s => items.push({ key: 'step:' + s.id, kind: 'step', name: s.name, label: 'Étape ' + gq(s.name) }));
+  const behind = id => !!P.passed[id] || nImp.some(s => s.id === id);
+  const sname = id => (b.steps.find(s => s.id === id) || {}).name || '';
+  const ids = l => new Set(l.map(x => x.id));
+  const od = ids(a.docs), om = ids(a.meets), op = ids(a.points);
+  b.docs.forEach(d => { const st = r1.st['d:' + d.id]; if (!od.has(d.id) && behind(d.step) && st && st.present && st.req) items.push({ key: 'doc:' + d.id, kind: 'doc', name: d.name, label: 'Document attendu ' + gq(d.name) + ', étape ' + gq(sname(d.step)) }); });
+  b.meets.forEach(m => { const st = r1.st['m:' + m.id]; if (!om.has(m.id) && behind(m.step) && st && st.present && st.req) items.push({ key: 'meet:' + m.id, kind: 'meet', name: m.name, label: 'Réunion attendue ' + gq(m.name) + ', étape ' + gq(sname(m.step)) }); });
+  b.points.forEach(p => { if (!op.has(p.id) && behind(p.step)) items.push({ key: 'point:' + p.id, kind: 'point', name: p.name, label: 'Point de validation ' + gq(p.name) + ', étape ' + gq(sname(p.step)) }); });
+  return { items, nImp, oImp };
+}
+const resDone = (v, k) => v.res && (v.res[k] === 'todo' || v.res[k] === 'na-ok');
 function vChanger() {
   const P = getP(S.view.pid); if (!P) return vMissing();
   const m = getM(P.mid), lp = lastPub(m), w = canP(P);
-  /* Variante de revue (question « Migration ») : la ligne bloquante est le texte du logiciel ; le reste est une note de revue. */
-  const variant = '<div class="review-note" style="margin-top:16px"><strong>Note de revue</strong>Variante « étape ajoutée derrière le projet » (question « Migration »). Exemple : une version 1.2 ajouterait l’étape « Cadrage » avant « Étude ». En attendant la réponse, la protection provisoire refuse le changement si la clôture n’admet pas d’exception ; sinon, elle le permet avec une ligne « à vérifier ».' +
-    '<div class="card" style="margin-top:8px"><p><strong>1 étape ajoutée avant l’étape en cours : Cadrage</strong></p>' +
-    '<p><span class="sev sev-b">⛔ Bloquant</span> : Après ce changement, l’étape « Cadrage » ne pourrait plus être validée et le projet ne pourrait plus être clôturé.</p></div>' +
-    '<details class="plain" data-k="ch-o1"' + openAttr('ch-o1', false) + '><summary>Aperçu, option 1 : noter l’étape « sans objet pour ce projet »</summary><p>« Cadrage — sans objet pour ce projet (' + today + ', Vous) ». Aucune fausse validation ; le projet continue et se clôture normalement.</p></details>' +
-    '<details class="plain" data-k="ch-o2"' + openAttr('ch-o2', false) + '><summary>Aperçu, option 2 : le projet doit faire l’étape</summary><p>Le projet revient dans « Cadrage » et doit la valider avant de reprendre « Étude ». Tout ce qui a été fait reste.</p></details>' +
-    '<details class="plain" data-k="ch-o3"' + openAttr('ch-o3', false) + '><summary>Aperçu, option 3 : refuser le changement de version</summary><p>Le projet reste sur sa version tant que la nouvelle version change son chemin de cette façon.</p></details></div>';
+  const stage = '<div class="review-note" style="margin-top:16px"><strong>Note de revue</strong>Exemple pour l’étape ajoutée derrière le projet : une version 1.2.0 ajouterait l’étape « Cadrage » avant « Étude », avec le document « Note de cadrage ». ' +
+    (lp && lp.v === '1.2.0' ? 'Cet exemple est chargé.' : btn('Charger cet exemple', 'stage-12', { 'data-k': 'stage-12' }, 'link-button')) + '</div>';
   if (!lp || vcmp(lp.v, P.v) <= 0) {
     let h = head(esc(P.name) + ' suit la version ' + esc(P.v), { crumbs: crumbP() });
     if (P.prev && P.cmp) h += '<div class="banner banner-success"><p>Rien n’est perdu. Avant : ' + esc(countsTxt(P.cmp.before)) + '. Après : ' + esc(countsTxt(P.cmp.after)) + ' (le changement de version y est ajouté).</p></div>';
-    h += '<div class="actions">' + (w && P.prev ? btn('Revenir à la version ' + esc(P.prev.v), 'p-revert', { 'data-p': P.id, 'data-k': 'ch-revert' }) : '') + btn('Ouvrir ' + esc(P.name), 'open-p', { 'data-p': P.id, 'data-k': 'ch-open' }) + '</div>' + variant;
+    h += '<div class="actions">' + (w && P.prev ? btn('Revenir à la version ' + esc(P.prev.v), 'p-revert', { 'data-p': P.id, 'data-k': 'ch-revert' }) : '') + btn('Ouvrir ' + esc(P.name), 'open-p', { 'data-p': P.id, 'data-k': 'ch-open' }) + '</div>' + stage;
     return h;
   }
   const a = verDef(m, P.v), b = lp.def, r0 = resolve(a, P.ans, P.dec), r1 = resolve(b, P.ans, P.dec);
@@ -1655,13 +1681,33 @@ function vChanger() {
   a.meets.forEach(x => { if (!b.meets.some(y => y.id === x.id)) lines.push(theName(x, true) + ' n’est plus demandée pour ce projet.'); });
   const cs = b.steps.find(s => s.id === P.cur);
   lines.push(cs ? 'L’étape en cours ne change pas : ' + gq(cs.name) + '.' : 'Les étapes passées restent passées.');
-  const imp = impasses(P, a, b), blocked = imp.length && !b.closureDerogable;
+  const bh = behindItems(P, a, b, r1), blocked = bh.oImp.length && !b.closureDerogable;
+  const open = bh.items.filter(x => !resDone(S.view, x.key));
   let h = head('Passer ' + esc(P.name.replace(/^Projet/, 'le projet')) + ' de la version ' + esc(P.v) + ' à la version ' + esc(lp.v), { crumbs: crumbP(), lead: 'Le changement est volontaire : rien ne change tant que vous ne le confirmez pas.' });
   h += '<h2>Ce qui change entre les versions</h2>' + diffHtml(a, b, 'ch-diff');
   h += '<h2>Impact sur ce projet</h2><ul>' + lines.map(l => '<li>' + esc(l) + '</li>').join('') + '</ul>';
-  imp.forEach(s => { h += '<p><span class="sev ' + (blocked ? 'sev-b">⛔ Bloquant' : 'sev-w">⚠ À vérifier') + '</span> : ' + (blocked ? 'Après ce changement, l’étape ' + esc(gq(s.name)) + ' ne pourrait plus être validée et le projet ne pourrait plus être clôturé.' : 'Après ce changement, l’étape ' + esc(gq(s.name)) + ' ne pourra plus être validée : la clôture demandera une exception justifiée.') + '</p>'; });
-  h += '<h2>Garanties</h2><p>' + SAFE_TXT + ' L’état d’avant est gardé : vous pourrez revenir à la version ' + esc(P.v) + '.</p>' + SAFE_NOTE;
-  h += '<div class="actions">' + (w && !blocked ? btn('Passer à la version ' + esc(lp.v), 'open-migrate', { 'data-p': P.id, 'data-v': lp.v, 'data-k': 'ch-go' }, 'btn btn-primary') : '') + btn('Retour au projet', 'open-p', { 'data-p': P.id, 'data-k': 'ch-back' }) + '</div>' + variant;
+  bh.oImp.forEach(s => { h += '<p>' + (blocked ? sevTag({ sev: 'b' }) : sevTag({ sev: 'w' })) + ' : ' + (blocked ? 'Après ce changement, l’étape ' + esc(gq(s.name)) + ' ne pourrait plus être validée et le projet ne pourrait plus être clôturé.' : 'Après ce changement, l’étape ' + esc(gq(s.name)) + ' ne pourra plus être validée : la clôture demandera une exception justifiée.') + '</p>'; });
+  if (bh.items.length) {
+    h += '<section class="card" aria-labelledby="h-behind"><h2 id="h-behind" style="margin-top:0">Éléments nouveaux restés derrière le projet</h2>';
+    if (bh.nImp.length) h += '<p><strong>' + esc(pl(bh.nImp.length, 'étape ajoutée', 'étapes ajoutées') + ' avant l’étape en cours : ' + bh.nImp.map(s => s.name).join(', ')) + '</strong></p>';
+    h += '<p class="hint">Pour chaque élément, le chef de projet choisit. « À compléter » : l’élément devient attendu ; une étape à compléter placée avant l’étape en cours est rattrapée, et aucune étape validée n’est rouverte. « Non applicable » : le projet a été géré sous la version ' + esc(P.v) + ', donc cet élément n’existait pas ; le choix doit être validé par le chef de projet, il est daté et gardé dans l’historique du projet, et il ne s’efface pas.</p>';
+    bh.items.forEach(x => {
+      const cur = S.view.res ? S.view.res[x.key] : null, nm = 'res-' + x.key, vb = S.view.resBy && S.view.resBy[x.key];
+      if (!w) { h += '<p><strong>' + esc(x.label) + '</strong> : à trancher par le chef de projet.</p>'; return; }
+      h += '<fieldset><legend>' + esc(x.label) + '</legend>' +
+        '<p><label class="check"><input type="radio" name="' + esc(nm) + '" value="todo" data-ch="res" data-key="' + esc(x.key) + '" data-k="res-todo-' + esc(x.key) + '"' + (cur === 'todo' ? ' checked' : '') + '> À compléter</label></p>' +
+        '<p><label class="check"><input type="radio" name="' + esc(nm) + '" value="na" data-ch="res" data-key="' + esc(x.key) + '" data-k="res-na-' + esc(x.key) + '"' + (cur === 'na' || cur === 'na-ok' ? ' checked' : '') + '> Non applicable : projet géré sous la version ' + esc(P.v) + '</label></p>';
+      if (cur === 'na') h += '<p class="note">Ce choix attend la validation du chef de projet.</p><p>' + btn('Valider comme chef de projet', 'res-valid', { 'data-key': x.key, 'data-k': 'res-valid-' + x.key }, 'btn btn-sm') + '</p>';
+      if (cur === 'na-ok') h += '<p class="note">Validé par ' + esc(vb ? vb.by : 'Vous') + ', ' + today + '. Gardé dans l’historique du projet.</p>';
+      h += '</fieldset>';
+    });
+    h += '</section>';
+  }
+  h += '<h2>Garanties</h2><p>' + SAFE_TXT + SAFE_BACK(P.v) + '</p>' + SAFE_NOTE;
+  let goBtn = '', wait = '';
+  if (w && !blocked) { if (open.length) wait = '<p class="muted" data-k="ch-wait">Le changement n’est pas proposé tant que ' + (open.length > 1 ? 'chaque élément ci-dessus n’est pas tranché' : 'l’élément ci-dessus n’est pas tranché') + ' (et, pour « Non applicable », validé par le chef de projet).</p>'; else goBtn = btn('Passer à la version ' + esc(lp.v), 'open-migrate', { 'data-p': P.id, 'data-v': lp.v, 'data-k': 'ch-go' }, 'btn btn-primary'); }
+  h += '<div class="actions">' + goBtn + btn('Retour au projet', 'open-p', { 'data-p': P.id, 'data-k': 'ch-back' }) + '</div>' + wait;
+  h += '<div class="review-note"><strong>Note de revue</strong>Jusqu’à SM-26, la garde provisoire de SM-06 reste : un changement qui laisse une étape derrière le projet est refusé (clôture sans exception possible) ou signalé « à vérifier ». Questions pour ORCH : quel droit désigne le chef de projet ; une étape à compléter placée avant l’étape en cours, le projet y revient-il ou la complète-t-il sans revenir ; un élément « non applicable » peut-il être repris ensuite en « à compléter » ; où garder la décision (SM-26).</div>' + stage;
   return h;
 }
 function vComparer() {
@@ -1706,8 +1752,10 @@ function importFiles() {
     { id: 'f5', label: 'Méthode Accueil, fichier modifié après l’export', kind: 'broken' }];
 }
 function vImporter() {
-  const v = S.view, admin = W();
+  if (!W()) return vMissing('Votre compte peut consulter les méthodes, mais pas en importer.');
+  const v = S.view;
   let h = head('Importer un fichier de méthode', { crumbs: crumbM(), lead: 'Avant d’importer, Project OS vérifie le fichier et vous montre ce qu’il contient. Rien n’est écrit avant votre accord.' });
+  h += '<div class="review-note"><strong>Note de revue</strong>Import partagé avec l’équipe : réservé à l’administrateur. Un compte qui n’a que le droit d’import local importerait « sur ce poste seulement, sans être partagée avec l’équipe » (fonction gardée) ; la maquette n’a pas ce compte.</div>';
   h += '<p>' + btn('Choisir un fichier…', 'imp-choose', { 'data-k': 'imp-choose', 'aria-expanded': v.choose ? 'true' : 'false' }) + '</p>';
   if (v.choose) h += '<fieldset><legend>Fichiers d’exemple (la maquette n’ouvre aucun fichier réel)</legend>' + importFiles().map(f => '<p><label class="check"><input type="radio" name="imp-f" value="' + f.id + '" data-ch="imp-file" data-k="imp-' + f.id + '"' + (v.file === f.id ? ' checked' : '') + '> ' + esc(f.label) + '</label></p>').join('') + '</fieldset>';
   const f = importFiles().find(x => x.id === v.file);
@@ -1730,7 +1778,6 @@ function vImporter() {
     if (!vis) label = 'Importer la version ' + f.v;
   }
   h += '<p>Fichier lisible ✓ · Version ✓ · Dépendances ✓ · ' + esc(coll) + '</p>';
-  if (!admin && label) h += '<p class="banner banner-warning" role="note">Votre compte n’a pas le droit « Importer une définition de méthode » : la méthode sera importée sur ce poste seulement, sans être partagée avec l’équipe.</p>';
   if (f.kind === 'other' && label === 'Importer comme nouvelle méthode') h += '<div class="field"><label for="imp-name">Nom proposé pour la méthode importée</label><input type="text" id="imp-name" data-k="imp-name" maxlength="80" value="' + esc(uniqueMethodName('Méthode Atelier (autre équipe)')) + '"></div>';
   h += prev ? '<h3>Ce qui change par rapport à ' + esc(prev.v) + '</h3>' + diffHtml(prev.def, f.def, 'imp-diff') : '<h3>Aperçu</h3><p>' + esc(pl(f.def.steps.length, 'étape', 'étapes') + ' : ' + f.def.steps.map(s => s.name).join(' → ')) + '</p>';
   h += '<div class="actions">' + (label ? btn(esc(label), 'imp-do', { 'data-k': 'imp-do' }, 'btn btn-primary') : '') + btn('Annuler', 'nav-gallery', { 'data-k': 'imp-cancel' }) + '</div></section>';
@@ -1757,11 +1804,11 @@ function modalHtml() {
     body = '<p>La publication est <strong>irréversible</strong>. Une fois publiée, cette version ne peut plus être modifiée ; pour la faire évoluer, vous créerez une nouvelle version. Vos projets actuels ne changent pas.</p>';
     if (prev) body += '<h3>Ce qui change</h3><p class="muted">Par rapport à la version ' + esc(prev.v) + ' :</p>' + diffHtml(prev.def, d.def, 'pub-diff');
     if (d.triedSig !== sig(d.def)) body += '<div class="banner banner-info" role="status"><p>Vous n’avez pas encore essayé cette méthode telle qu’elle est maintenant.</p><div class="actions">' + btn('Essayer d’abord', 'pub-try', { 'data-k': 'pub-try' }, 'btn btn-sm') + '</div></div>';
-    if (ps.w && !ps.b) body += '<p><span class="sev sev-w">⚠ ' + pl(ps.w, 'point à vérifier', 'points à vérifier') + '</span> : ' + (ps.w > 1 ? 'ils ne bloquent' : 'il ne bloque') + ' pas la publication. ' + btn(ps.w > 1 ? 'Voir les points' : 'Voir le point', 'pub-see', { 'data-k': 'pub-see', 'data-ta': '1' }, 'link-button') + '</p>';
+    if (ps.w && !ps.b) body += '<p><span class="sev sev-w">⚠ ' + pl(ps.w, 'point à vérifier', 'points à vérifier') + '</span> : ' + (ps.w > 1 ? 'ils ne bloquent' : 'il ne bloque') + ' pas la publication. ' + btn(ps.w > 1 ? 'Voir les points' : 'Voir le point', 'pub-see', { 'data-k': 'pub-see' }, 'link-button') + '</p>';
     if (dirty(d)) body += '<div class="review-note"><strong>Note de revue</strong>Le brouillon a des modifications non enregistrées : la maquette les publie avec lui. Le comportement exact relève de SM-10.</div>';
     body += '<div class="review-note"><strong>Note de revue</strong>Gardé, inchangé : quand la publication touche des modèles de documents, la case « Je confirme la publication malgré l’impact sur les modèles de documents » reste demandée. La maquette n’a pas ce cas.</div>';
     body += '<div class="field"><label for="f-note">Note de version (facultatif)</label><textarea id="f-note" data-k="f-note" rows="2" maxlength="500" data-autofocus="1"></textarea></div>';
-    if (ps.b) body += '<div class="banner banner-error" role="alert"><p>' + (ps.b > 1 ? 'Corrigez les problèmes bloquants avant de publier.' : 'Corrigez le problème bloquant avant de publier.') + ' ' + btn(ps.b > 1 ? 'Voir les problèmes' : 'Voir le problème', 'pub-see', { 'data-k': 'pub-see-b', 'data-ta': '1' }, 'link-button') + '</p></div>';
+    if (ps.b) body += '<div class="banner banner-error" role="alert"><p>' + (ps.b > 1 ? 'Corrigez les problèmes bloquants avant de publier.' : 'Corrigez le problème bloquant avant de publier.') + ' ' + btn(ps.b > 1 ? 'Voir les problèmes' : 'Voir le problème', 'pub-see', { 'data-k': 'pub-see-b' }, 'link-button') + '</p></div>';
     foot = cancel + btn(esc(publishLabel(d.v, ps.w)), 'publish-ok', { 'data-k': 'pub-ok', 'data-ta': '1', disabled: ps.b ? 'disabled' : null }, 'btn btn-primary');
   } else if (M.type === 'retire') {
     const def = curD().def, s = def.steps.find(x => x.id === M.sid); if (!s) return '';
@@ -1788,10 +1835,9 @@ function modalHtml() {
     const m = getM(M.mid);
     title = 'Exporter la version ' + esc(M.v) + ' de ' + esc(gq(m.name));
     const v2 = isV2(verDef(m, M.v));
-    body = (v2 ? '<p>Le fichier de méthode contiendra cette version, son identité, sa filiation, le texte « À quels projets s’applique-t-elle ? », sa note de version et le nom de la personne qui exporte, sauf si vous cochez « Exporter sans mon nom ». Il ne contient aucun projet.</p>'
-      : '<p>Ce fichier ne contient que la méthode, son auteur (sauf si vous cochez « Exporter sans mon nom ») et sa date : sa filiation et sa note ne sont pas transportées. Il ne contient aucun projet.</p>') +
-      '<p><label class="check"><input type="checkbox" id="f-anon" data-k="f-anon"> Exporter sans mon nom</label></p><p class="hint">Coché, le champ « auteur » du fichier reste vide. Un nom écrit dans la méthode elle-même (description, textes) y reste.</p>' +
-      '<div class="review-note"><strong>Note de revue</strong>' + (v2 ? 'Cette version emploie des objets neufs : nouveau format du fichier de méthode (R-01, I-24).' : 'Cette version n’emploie aucun objet neuf : elle garde l’ancien format, sans identité ni filiation (R-01, I-24).') + ' Maquette : aucun fichier n’est créé. Dans le logiciel, vous choisiriez où l’enregistrer.</div>';
+    body = '<p>Le fichier contient la définition de cette version, le nom de la personne qui exporte (sauf avec « Exporter sans mon nom »), la date et un code de contrôle. ' + (v2 ? 'Il contient aussi sa filiation, sa note et son texte « À quels projets ».' : 'Sa filiation, sa note et son texte « À quels projets » n’y sont pas.') + ' Il ne contient aucun projet.</p>' +
+      '<p><label class="check"><input type="checkbox" id="f-anon" data-k="f-anon"> Exporter sans mon nom</label></p><p class="hint">Coché, le champ du nom de la personne qui exporte reste vide. Un nom écrit dans la méthode elle-même (description, textes) y reste.</p>' +
+      '<div class="review-note"><strong>Note de revue</strong>' + (v2 ? 'Cette version emploie des objets neufs : nouveau format du fichier de méthode, accepté par le propriétaire (D-139).' : 'Cette version n’emploie aucun objet neuf : elle garde l’ancien format, sans identité ni filiation (D-139).') + ' Maquette : aucun fichier n’est créé. Dans le logiciel, vous choisiriez où l’enregistrer.</div>';
     foot = cancel + btn('Exporter la version ' + esc(M.v), 'export-ok', { 'data-k': 'exp-ok', 'data-autofocus': '1' }, 'btn btn-primary');
   } else if (M.type === 'decide') {
     const P = getP(M.pid), def = pDef(P), p = def.points.find(x => x.id === M.id), res = resolve(def, P.ans, P.dec), dm = demanded(def, res, p);
@@ -1802,12 +1848,12 @@ function modalHtml() {
       '<div class="field"><label for="f-dmotif">Motif (obligatoire pour une exception justifiée)</label><textarea id="f-dmotif" data-k="f-dmotif" rows="2" maxlength="500">' + esc(M.motif || '') + '</textarea></div>' +
       '<p class="field-error" role="alert">' + esc(M.err || '') + '</p>' +
       '<p class="note">' + (p.exit ? 'Sortie de l’étape : une décision accordée fait passer l’étape.' : 'Pendant l’étape : cette décision ne fait pas passer l’étape.') + ' Niveau : ' + LV[p.level] + '.</p>' +
-      '<div class="review-note"><strong>Note de revue</strong>Le sens des niveaux suit l’option recommandée de la question « Validations », qui n’est pas décidée.</div>';
+      '';
     foot = cancel + btn('Enregistrer la décision', 'decide-ok', { 'data-k': 'dec-ok' }, 'btn btn-primary');
   } else if (M.type === 'migrate') {
     const P = getP(M.pid);
     title = 'Passer ' + esc(P.name.replace(/^Projet/, 'le projet')) + ' à la version ' + esc(M.v) + ' ?';
-    body = '<p>' + SAFE_TXT + ' L’état d’avant est gardé : vous pourrez revenir à la version ' + esc(P.v) + '.</p>' + SAFE_NOTE;
+    body = '<p>' + SAFE_TXT + SAFE_BACK(esc(P.v)) + '</p>' + SAFE_NOTE;
     foot = btn('Annuler', 'modal-close', { 'data-k': 'mo-cancel', 'data-autofocus': '1' }) + btn('Passer à la version ' + esc(M.v), 'migrate-ok', { 'data-k': 'mig-ok' }, 'btn btn-primary');
   } else if (M.type === 'leave') {
     const m = curM(), d = curD();
@@ -2066,15 +2112,15 @@ const ACT = {
     const [mid, v] = (val('np-m') || '').split('|'), m = getM(mid), def = verDef(m, v), name = (val('np-name') || '').trim() || 'Projet';
     const id = ['A', 'B', 'C', 'D', 'E', 'F'].find(l => !getP(l)) || nid('P');
     const ans = {}; def.questions.forEach(q => { ans[q] = val('np-q-' + q); });
-    const P = { id, name, owner: S.account, mid, v, ans, cur: def.steps[0] ? def.steps[0].id : null, passed: {}, planned: {}, docs: {}, meets: {}, dec: {}, hist: [{ d: today, t: 'Projet créé avec « ' + m.name + ' », version ' + v }], prev: null };
+    const P = { id, name, owner: S.account, mid, v, ans, cur: def.steps[0] ? def.steps[0].id : null, passed: {}, planned: {}, docs: {}, meets: {}, dec: {}, todo: [], na: [], hist: [{ d: today, t: 'Projet créé avec « ' + m.name + ' », version ' + v }], prev: null };
     S.projects.push(P); go({ name: 'depart', pid: P.id });
   },
   'p-doc': b => { const P = getP(b.dataset.p), def = pDef(P), d = def.docs.find(x => x.id === b.dataset.id), to = b.dataset.to;
-    P.docs[d.id] = { st: to }; P.hist.push({ d: today, t: to === 'À faire' ? 'Document « ' + d.name + ' » créé' : 'Document « ' + d.name + ' » : ' + to });
+    P.prev = null; P.cmp = null; P.docs[d.id] = { st: to }; P.hist.push({ d: today, t: to === 'À faire' ? 'Document « ' + d.name + ' » créé' : 'Document « ' + d.name + ' » : ' + to });
     const ex = exitOf(def, d.step);
     announce('Document « ' + d.name + ' » : ' + to); rerender({ focus: to === 'Validé' ? 'dec-' + (d.point || (ex ? ex.id : '')) : 'pd-' + d.id }); },
   'p-meet': b => { const P = getP(b.dataset.p), def = pDef(P), x = def.meets.find(y => y.id === b.dataset.id), to = b.dataset.to;
-    P.meets[x.id] = { st: to }; P.hist.push({ d: today, t: 'Réunion « ' + x.name + ' » : ' + to }); rerender({ focus: 'pm-' + x.id }); },
+    P.prev = null; P.cmp = null; P.meets[x.id] = { st: to }; P.hist.push({ d: today, t: 'Réunion « ' + x.name + ' » : ' + to }); rerender({ focus: 'pm-' + x.id }); },
   'open-decide': b => openModal({ type: 'decide', pid: b.dataset.p, id: b.dataset.id }),
   'decide-ok': () => {
     const M = S.modal, P = getP(M.pid), def = pDef(P), p = def.points.find(x => x.id === M.id), res = resolve(def, P.ans, P.dec);
@@ -2082,19 +2128,18 @@ const ACT = {
     M.choice = choice; M.motif = motif;
     if (!choice) { M.err = 'Choisissez une décision.'; return render(); }
     if (choice === 'exception justifiée' && !motif) { M.err = 'Donnez le motif de l’exception justifiée.'; S.focus = 'f-dmotif'; return render(); }
-    /* Option recommandée de la question « Validations » (non décidée) : « bloquant » refuse tant qu'un document demandé manque ;
-       « obligatoire » demande une décision, sans bloquer pour un document ; « pour information » n'arrête jamais rien.
-       Seule la sortie fait passer l'étape ; elle attend la décision des points « obligatoire » ou « bloquant » de l'étape. */
+    /* « Obligatoire » refuse le passage tant que ce qui est demandé manque (décision, documents, réunions tenues) ; « pour information » n'arrête rien. */
     const accorde = choice === 'validé' || choice === 'validé avec réserves';
-    const miss = demanded(def, res, p).filter(d => !fourni(P, d));
-    if (accorde && miss.length && p.level === 'bloquant') { M.err = 'Le passage est refusé tant que manque : ' + listAnd(miss.map(d => gq(d.name))) + '.' + (p.exc ? ' Vous pouvez choisir « exception justifiée » en donnant un motif.' : ''); return render(); }
+    const miss = demanded(def, res, p).filter(d => !fourni(P, d)).map(d => gq(d.name));
+    if (p.exit) def.meets.filter(x => x.step === p.step && res.st['m:' + x.id].present && res.st['m:' + x.id].req && !(P.meets[x.id] && P.meets[x.id].st === 'Tenue')).forEach(x => miss.push(gq(x.name) + ' (réunion à tenir)'));
+    if (accorde && miss.length && p.level === 'obligatoire') { M.err = 'Le passage est refusé tant que manque : ' + listAnd(miss) + '.' + (p.exc ? ' Vous pouvez choisir « exception justifiée » en donnant un motif.' : ''); return render(); }
     if (p.exit && choice !== 'refusé') {
       const pend = def.points.filter(x => x.step === p.step && !x.exit && x.level !== 'info' && res.st['p:' + x.id].present && !P.dec[x.id]);
       if (pend.length) { M.err = 'Avant la sortie de l’étape, il faut décider : ' + listAnd(pend.map(x => gq(x.name))) + '.'; return render(); }
     }
-    P.dec[p.id] = choice; P.hist.push({ d: today, t: 'Décision « ' + p.name + ' » : ' + choice + (motif ? ' (motif : ' + motif + ')' : '') });
+    P.prev = null; P.cmp = null; P.dec[p.id] = choice; P.hist.push({ d: today, t: 'Décision « ' + p.name + ' » : ' + choice + (motif ? ' (motif : ' + motif + ')' : '') });
     let msg = 'Décision enregistrée : ' + choice + '.';
-    if (accorde && miss.length && p.level !== 'bloquant') msg += ' Rappel : ' + listAnd(miss.map(d => gq(d.name))) + (miss.length > 1 ? ' ne sont pas fournis.' : ' n’est pas fourni.');
+    if (accorde && miss.length && p.level === 'info') msg += ' Rappel : ' + listAnd(miss) + (miss.length > 1 ? ' ne sont pas fournis.' : ' n’est pas fourni.');
     if (p.exit && choice !== 'refusé') { const nm = (def.steps.find(s => s.id === P.cur) || {}).name; if (P.cur === p.step) { passStep(P, def); if (nm) msg += ' L’étape ' + gq(nm) + ' est passée.'; } }
     S.modal = null; rerender({ flash: { html: esc(msg) }, focus: 'h1' });
   },
@@ -2102,22 +2147,29 @@ const ACT = {
     const P = getP(b.dataset.p), def = pDef(P), res = resolve(def, P.ans, P.dec);
     const miss = def.docs.filter(d => d.step === P.cur && res.st['d:' + d.id].present && res.st['d:' + d.id].req && !(P.docs[d.id] && P.docs[d.id].st === 'Validé'));
     if (miss.length && !b.dataset.force) { S.view.passWarn = true; return rerender({ focus: 'pp-force' }); }
-    const nm = (def.steps.find(s => s.id === P.cur) || {}).name; passStep(P, def); S.view.passWarn = false;
+    const nm = (def.steps.find(s => s.id === P.cur) || {}).name; P.prev = null; P.cmp = null; passStep(P, def); S.view.passWarn = false;
     rerender({ flash: { html: esc('L’étape ' + gq(nm) + ' est passée.') }, focus: 'h1' });
   },
   'p-pass-cancel': () => { S.view.passWarn = false; rerender({ focus: 'pp' }); },
   'open-migrate': b => openModal({ type: 'migrate', pid: b.dataset.p, v: b.dataset.v }),
   'migrate-ok': () => {
-    const M = S.modal, P = getP(M.pid), before = pCounts(P);
+    const M = S.modal, P = getP(M.pid), before = pCounts(P), m = getM(P.mid), a = verDef(m, P.v), b = verDef(m, M.v), R1 = S.view.res || {}, who = S.view.resBy || {};
+    const items = behindItems(P, a, b, resolve(b, P.ans, P.dec)).items;
     P.prev = { v: P.v, cur: P.cur, passed: dc(P.passed), planned: dc(P.planned) };
     P.hist.push({ d: today, t: 'Passé de la version ' + P.v + ' à la version ' + M.v });
-    P.v = M.v; P.cmp = { before, after: pCounts(P) }; S.modal = null;
+    items.forEach(x => {
+      if (R1[x.key] === 'todo') { P.todo.push({ key: x.key, kind: x.kind, name: x.name, label: x.label }); P.hist.push({ d: today, t: x.label + ' : à compléter' }); }
+      if (R1[x.key] === 'na-ok') { const by = (who[x.key] || {}).by || 'Vous'; P.na.push({ key: x.key, kind: x.kind, name: x.name, label: x.label, from: P.v, by, d: today }); P.hist.push({ d: today, t: x.label + ' : non applicable, projet géré sous la version ' + P.v + '. Validé par ' + by + '.' }); }
+    });
+    P.v = M.v; P.cmp = { before, after: pCounts(P) }; S.modal = null; S.view.res = {}; S.view.resBy = {};
     go({ name: 'projet', pid: P.id }, { flash: { html: esc(P.name + ' suit maintenant la version ' + M.v + '. Rien n’est perdu. Avant : ' + countsTxt(P.cmp.before) + '. Après : ' + countsTxt(P.cmp.after) + ' (le changement de version y est ajouté).'),
       actions: [{ label: 'Revenir à la version ' + P.prev.v, a: 'p-revert', attrs: { 'data-p': P.id } }] } });
   },
-  'p-revert': b => { const P = getP(b.dataset.p), pv = P.prev; if (!pv) return;
-    P.v = pv.v; P.cur = pv.cur; P.passed = pv.passed; P.planned = pv.planned; P.prev = null; P.cmp = null;
-    P.hist.push({ d: today, t: 'Revenu à la version ' + pv.v + ' : état d’avant rétabli, dates prévues comprises' });
+  'res-valid': b => { S.view.res = S.view.res || {}; S.view.resBy = S.view.resBy || {}; S.view.res[b.dataset.key] = 'na-ok'; S.view.resBy[b.dataset.key] = { by: 'Vous', d: today }; rerender({ focus: 'res-na-' + b.dataset.key }); },
+  'stage-12': () => { stagePub12(); go({ name: 'changer', pid: 'A' }, { flash: fl(EX + '« Méthode Atelier » 1.2.0 publiée : elle ajoute l’étape « Cadrage » avant « Étude ».'), focus: 'h-behind' }); },
+    'p-revert': b => { const P = getP(b.dataset.p), pv = P.prev; if (!pv) return;
+    P.v = pv.v; P.cur = pv.cur; P.passed = pv.passed; P.planned = pv.planned; P.prev = null; P.cmp = null; P.todo = [];
+    P.hist.push({ d: today, t: 'Revenu à la version ' + pv.v + ' : état d’avant rétabli, dates prévues comprises. Les décisions « non applicable » déjà validées restent dans l’historique.' });
     go({ name: 'projet', pid: P.id }, { flash: { html: esc(P.name + ' suit de nouveau la version ' + pv.v + '. L’état d’avant est rétabli, dates prévues comprises ; l’historique garde les deux changements.') } }); },
   /* Importer */
   'imp-choose': () => { S.view.choose = true; S.view.file = null; rerender({ focus: 'imp-f1' }); },
@@ -2157,6 +2209,7 @@ const CH = {
   re: () => { readRule(); normRule(curD().def, S.view.ruleEdit); S.view.err = ''; render(); },
   applies: t => { const d = curD(); if (d) d.def.appliesTo = t.value.slice(0, 500); },
   'imp-file': t => { S.view.file = t.value; render(); },
+  res: t => { S.view.res = S.view.res || {}; S.view.res[t.dataset.key] = t.value; if (t.value === 'todo' && S.view.resBy) delete S.view.resBy[t.dataset.key]; render(); },
   cmp: t => { S.view[t.dataset.w === 'cmp-a' ? 'a' : 'b'] = t.value; render(); }
 };
 
@@ -2180,7 +2233,7 @@ function jumpTo(h, explicit) {
         const pre = [];
         if (!curD() || S.edit.mid !== 'atelier') { stageDraft10(); pre.push(EX + 'le brouillon 1.0.0 de « Méthode Atelier ».'); }
         const d = curD();
-        if (!problems(d.def, d.scen).some(p => p.sev === 'b') && seedNamedError(d.def)) { d.saved = dc(d.def); pre.push('Situation d’exemple, annoncée : dans ce brouillon, le point « Recette prononcée » a été retiré ; le document « Procès-verbal de recette » le demande encore. Rien d’autre n’est changé.'); }
+        if (!problems(d.def, d.scen).some(p => p.sev === 'b') && seedNamedError(d.def)) { d.saved = dc(d.def); pre.push('Situation d’exemple, annoncée : dans ce brouillon, le point « Recette prononcée » a été retiré puis recréé ; le document « Procès-verbal de recette » cite encore l’ancien point. Rien d’autre n’est changé.'); }
         msg = pre.join(' ') || null;
       } else msg = ensureDraft();
       return go({ name: 'editor', sub: 'problemes' }, { flash: fl(msg), focus: 'tab-problemes' });
