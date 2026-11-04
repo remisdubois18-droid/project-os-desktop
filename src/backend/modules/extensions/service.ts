@@ -111,6 +111,8 @@ import {
   type TemplateFacts,
 } from '../../../core/extensions';
 import { METHOD_PACK_FORMAT, METHOD_PACK_FORMAT_VERSION, METHOD_PACK_MAX_BYTES, buildPack, serializePack } from '../../../core/studio/pack';
+import { METHOD_WRITE_LIMITS } from '../../../core/domain/method-validation';
+import { jsonByteLength } from '../../../core/contracts/api/common';
 import type { BackendApp } from '../../app/backend-app';
 import { copyExportFile, prepareExportTarget, type ExportWritten } from '../../util/export-target';
 import { writeFileAtomic } from '../../util/files';
@@ -2252,6 +2254,14 @@ export class ExtensionService {
         );
         if (packBytes > METHOD_PACK_MAX_BYTES) {
           packLimits.push(`La méthode « ${record.name} » ${record.version} dépasse la taille maximale d’un pack de méthode (${METHOD_PACK_MAX_BYTES / 1024 / 1024} Mo).`);
+        }
+        // Borne d'export de la définition (SM-04, ARB-I-19), contrôlée ici comme dans `studio.exportPack` : refus avant tout export,
+        // rien d'inscrit (NOUVEAU-R4-1), au lieu d'un échec tracé en cours d'export.
+        const definitionBytes = jsonByteLength(record.definition);
+        if (definitionBytes !== null && definitionBytes > METHOD_WRITE_LIMITS.definitionBytes) {
+          packLimits.push(
+            `La méthode « ${record.name} » ${record.version} pèse ${(definitionBytes / 1024 / 1024).toFixed(2).replace('.', ',')} Mio : elle est trop volumineuse pour être exportée (1,75 Mio au plus).`,
+          );
         }
         planned.push({ label: `La méthode « ${record.name} » ${record.version}`, size: packBytes });
       }

@@ -16,23 +16,28 @@ import {
   type WorkflowDef,
 } from '../contracts/method';
 import { COMPUTABLE_TYPES } from '../domain/expressions';
+import { GUARD_FORBIDDEN_KEYS } from '../domain/input-guard';
+import { DRAFT_RESERVED_FIELD_KEYS } from '../domain/method-validation';
 import { slugify, stripAccents } from '../domain/text';
 import { isModuleColumn } from '../domain/view-columns';
 import { MODULE_DASHBOARD_CARDS, moduleCardsFor } from '../domain/dashboard';
 
-/** Clé technique unique dérivée d'un libellé (`Charge (j)` → `charge_j`). */
+/**
+ * Clé technique unique dérivée d'un libellé (`Charge (j)` → `charge_j`). Jamais une clé que la garde d'entrée refuse
+ * (`constructor`, `prototype`, SM-04, ARB-R-20) : « Prototype » donne `prototype_2`.
+ */
 export function uniqueKey(label: string, existing: readonly string[], reserved: readonly string[] = []): string {
   let base = slugify(label, 40);
   if (!KEY_PATTERN.test(base)) base = `k_${base}`.replace(/[^a-z0-9_]/g, '_');
-  const taken = new Set([...existing, ...reserved]);
+  const taken = new Set([...existing, ...reserved, ...GUARD_FORBIDDEN_KEYS]);
   let key = base;
   for (let i = 2; taken.has(key); i++) key = `${base}_${i}`;
   return key;
 }
 
-/** Clé de champ unique, hors clés réservées par le noyau. */
+/** Clé de champ unique, hors clés réservées par le noyau et hors clés refusées à l'écriture d'un brouillon (SM-04, ARB-R-20). */
 export function uniqueFieldKey(label: string, fields: readonly FieldDef[]): string {
-  return uniqueKey(label, fields.map((f) => f.key), RESERVED_FIELD_KEYS);
+  return uniqueKey(label, fields.map((f) => f.key), [...RESERVED_FIELD_KEYS, ...DRAFT_RESERVED_FIELD_KEYS]);
 }
 
 /** Préfixe de référence unique (`Risque` → `R`, puis `RI`, `RIS`…, sinon `R2`…). */

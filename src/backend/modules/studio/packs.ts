@@ -4,13 +4,14 @@
  * Seuls les fichiers explicitement choisis par l'utilisateur sont lus ou écrits.
  */
 import { existsSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { basename, dirname, resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import type { PackInstallState, PackPreview } from '../../../core/contracts/api/studio';
 import type { MethodVersionRecord } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import { METHOD_KEY_PATTERN, type MethodDefinition } from '../../../core/contracts/method';
 import { newId } from '../../../core/domain/ids';
-import { validateMethodDefinition } from '../../../core/domain/method-validation';
+import { METHOD_WRITE_LIMITS, methodBoundIssues, validateMethodDefinition } from '../../../core/domain/method-validation';
+import { jsonByteLength } from '../../../core/contracts/api/common';
 import { METHOD_PACK_MAX_BYTES, buildPack, parsePack, serializePack, type ParsedPack } from '../../../core/studio/pack';
 import { simulateMethod } from '../../../core/studio/simulation';
 import { isLibraryKey, matchesLibrary } from '../../../core/studio/library';
@@ -30,6 +31,14 @@ export function exportPack(
   if (record.status === 'draft') {
     throw new PosError('VALIDATION', 'Seule une version publiée peut être exportée : publiez d’abord ce brouillon.');
   }
+  // Export borné (SM-04, ARB-I-19) : de 1,75 à 10 Mio, une version reste lisible mais ne s'exporte pas.
+  const definitionBytes = jsonByteLength(record.definition);
+  if (definitionBytes !== null && definitionBytes > METHOD_WRITE_LIMITS.definitionBytes) {
+    throw new PosError(
+      'VALIDATION',
+      `Cette version pèse ${(definitionBytes / 1024 / 1024).toFixed(2).replace('.', ',')} Mio : elle reste lisible dans l’espace, mais elle est trop volumineuse pour être exportée (1,75 Mio au plus).`,
+    );
+  }
   const path = requireAbsolute(params.path, PACK_PATH_EXAMPLE);
   // Jamais dans l'espace : un paquet exporté ne remplace ni la base ni un fichier d'un projet (R3-K-2).
   refuseInsideDirectory(s.info.directory, path, 'Le paquet de méthode exporté');
@@ -47,6 +56,9 @@ export function exportPack(
     checksumOf,
   );
   const text = serializePack(pack);
+  if (Buffer.byteLength(text, 'utf8') > METHOD_PACK_MAX_BYTES) {
+    throw new PosError('VALIDATION', `Le fichier exporté dépasserait la taille maximale d’un pack (${METHOD_PACK_MAX_BYTES / 1024 / 1024} Mio) : cette version ne peut pas être exportée.`);
+  }
   // Écriture atomique : fichier temporaire dans le même dossier, puis renommage.
   const tmp = `${path}.${newId()}.tmp`;
   try {
@@ -62,9 +74,8 @@ export function exportPack(
       entityKind: 'method',
       entityId: `${record.key}@${record.version}`,
       action: 'exported',
-      data: forArchive
-        ? { path, checksum: pack.checksum, forArchive, summary: `Version ${record.version} exportée pour l’archive ${basename(forArchive)} (${forArchive})` }
-        : { path, checksum: pack.checksum },
+      // ARB-R-18 : le Journal d'un export ne garde ni chemin ni nom de fichier (ni celui du pack, ni celui de l'archive).
+      data: forArchive ? { checksum: pack.checksum, forArchive: true, summary: `Version ${record.version} exportée pour une archive` } : { checksum: pack.checksum },
     }),
   );
   return { path, checksum: pack.checksum, bytes: Buffer.byteLength(text, 'utf8') };
@@ -133,6 +144,9 @@ export function readPack(s: WorkspaceSession, path: string): PackPreview {
   const { pack, issues } = readPackFile(path);
   const def = pack.method;
   const { install, message } = installState(s, def);
+  // Mêmes bornes et même barre que l'import (SM-04) : l'aperçu dit ce que l'import refuserait. Une méthode déjà en place à l'identique
+  // n'est pas jugée (elle ne s'importe pas).
+  const previewIssues = issues.length > 0 || install === 'identical' ? issues : [...methodBoundIssues(def), ...s.methods.barIssues(def)];
   const installedVersions = s.methods
     .list({ includeDrafts: true })
     .filter((m) => m.key === def.key)
@@ -153,13 +167,13 @@ export function readPack(s: WorkspaceSession, path: string): PackPreview {
       views: def.views.map((v) => v.label),
       phases: def.phases.map((p) => p.label),
     },
-    issues,
-    findings: issues.length === 0 ? simulateMethod(def).findings : [],
+    issues: previewIssues,
+    findings: previewIssues.length === 0 ? simulateMethod(def).findings : [],
     install,
     installMessage: message,
     installedVersions,
     suggestedKey: install === 'conflict' || install === 'reserved' ? suggestKey(s, def.key) : null,
-    ...(issues.length === 0 ? { definition: def } : {}),
+    ...(previewIssues.length === 0 ? { definition: def } : {}),
   };
 }
 
