@@ -401,6 +401,7 @@ function chantiersDef(v) {
 function baseMethods() {
   const F = (id, name, v, def, desc) => ({ id, name, origin: 'fournie', desc, ext: 0, versions: [{ v, status: 'publiée', def, date: 'livrée avec Project OS', by: 'Project OS', note: '' }], drafts: [], archivedDrafts: [] });
   const R = (id, name, steps, desc) => ({ id, name, origin: 'pret', desc, ext: 0, versions: [{ v: '1.0.0', status: 'publiée', def: plainDef(steps), date: 'livrée avec Project OS', by: 'Project OS', note: '' }], drafts: [], archivedDrafts: [] });
+  const REF = (id, name, steps, desc) => Object.assign(R(id, name, steps, desc), { origin: 'fournie', ref: true });
   return [
     F('simple', 'Méthode simple', '1.6.0', plainDef([]), 'Sans étapes : un tableau de cartes pour suivre actions, décisions et réunions.'),
     F('phases', 'Méthode par phases', '1.3.0', plainDef(['Cadrage', 'Réalisation', 'Clôture'], ['Validation du cadrage', 'Fin de réalisation', 'Validation de la clôture'])),
@@ -417,17 +418,17 @@ function baseMethods() {
       versions: [{ v: '1.0.0', status: 'archivée', def: plainDef(['Préparation', 'Travaux', 'Vérification']), date: 'le 4 mai 2024', by: 'Paul', note: '', arch: { date: 'le 12 janvier', by: 'Paul', reason: 'remplacée par « Méthode Chantiers »' } }],
       drafts: [], archivedDrafts: [] },
     R('lib-agile', 'Agile itératif', ['Vision', 'Itérations et versions', 'Clôture']),
-    R('lib-pmbok', 'Management de projet (inspirée du PMBOK® Guide)', ['Initialisation', 'Planification', 'Exécution et maîtrise', 'Clôture']),
-    R('lib-v', 'Cycle en V', ['Exigences', 'Conception générale', 'Conception détaillée', 'Réalisation et tests unitaires', 'Intégration', 'Validation (recette)', 'Mise en service']),
-    R('lib-prince', 'Étapes contrôlées (inspirée de PRINCE2®)', ['Lancement', 'Préparation', 'Étape de livraison 1', 'Étape de livraison 2', 'Clôture']),
-    R('lib-flux', 'Kanban : flux continu', ['Mise en place', 'Fonctionnement']),
     R('lib-hybride', 'Hybride : jalons et itérations', ['Cadrage', 'Conception générale', 'Réalisation itérative', 'Recette et mise en service', 'Clôture']),
-    R('lib-scrum', 'Scrum : itérations courtes', ['Lancement', 'Sprints', 'Clôture']),
-    R('lib-itil', 'Services et changements (inspirée d’ITIL®)', ['Préparation du service', 'Mise en œuvre', 'Démarrage et amélioration']),
-    R('lib-agilepm', 'Gestion de projet agile (inspirée d’AgilePM®)', [], 'Méthode de référence, sur demande : son contenu reste à rédiger.'),
-    R('lib-safe', 'Agilité à grande échelle (inspirée de SAFe®)', [], 'Méthode de référence, sur demande : son contenu reste à rédiger.'),
-    R('lib-msp', 'Programmes (inspirée de MSP®)', [], 'Méthode de référence, sur demande : son contenu reste à rédiger, après l’étude du niveau programme.'),
-    R('lib-mop', 'Portefeuilles (inspirée de MoP®)', [], 'Méthode de référence, sur demande : son contenu reste à rédiger, après l’étude du niveau portefeuille.')
+    REF('lib-prince', 'Étapes contrôlées (inspirée de PRINCE2®)', ['Lancement', 'Préparation', 'Étape de livraison 1', 'Étape de livraison 2', 'Clôture']),
+    REF('lib-pmbok', 'Management de projet (inspirée du PMBOK® Guide)', ['Initialisation', 'Planification', 'Exécution et maîtrise', 'Clôture']),
+    REF('lib-scrum', 'Scrum : itérations courtes', ['Lancement', 'Sprints', 'Clôture']),
+    REF('lib-flux', 'Kanban : flux continu', ['Mise en place', 'Fonctionnement']),
+    REF('lib-v', 'Cycle en V', ['Exigences', 'Conception générale', 'Conception détaillée', 'Réalisation et tests unitaires', 'Intégration', 'Validation (recette)', 'Mise en service']),
+    REF('lib-agilepm', 'Gestion de projet agile (inspirée d’AgilePM®)', [], 'Méthode de référence, fournie d’office : ses étapes sont à rédiger avec nos mots, source citée.'),
+    REF('lib-itil', 'Services et changements (inspirée d’ITIL®)', ['Préparation du service', 'Mise en œuvre', 'Démarrage et amélioration']),
+    REF('lib-safe', 'Agilité à grande échelle (inspirée de SAFe®)', [], 'Méthode de référence, fournie d’office : ses étapes sont à rédiger avec nos mots, source citée.'),
+    REF('lib-msp', 'Programmes (inspirée de MSP®)', [], 'Méthode de référence, fournie d’office : ses étapes sont à rédiger avec nos mots, source citée, après l’étude du niveau programme.'),
+    REF('lib-mop', 'Portefeuilles (inspirée de MoP®)', [], 'Méthode de référence, fournie d’office : ses étapes sont à rédiger avec nos mots, source citée, après l’étude du niveau portefeuille.')
   ];
 }
 function defaultScen() {
@@ -832,6 +833,8 @@ function renderSide() {
 }
 
 /* ---------- Galerie (E01, E01b) ---------- */
+function unitOf(def) { return def && def.durationUnit === 'work' ? 'work' : 'calendar'; }
+function unitTxt(def) { return unitOf(def) === 'work' ? 'jours de travail' : 'jours du calendrier'; }
 function defOf(m) { const cur = lastPub(m); const d = m.drafts.slice().sort((a, b) => vcmp(a.v, b.v)).pop(); return (cur || d || m.versions[m.versions.length - 1] || { def: plainDef([]) }).def; }
 function cardLines(m) {
   const cur = lastPub(m), dr = m.drafts.slice().sort((a, b) => vcmp(a.v, b.v)).pop(), def = defOf(m), L = [];
@@ -883,6 +886,7 @@ function vGalerie() {
   }
   const active = m => lastPub(m) || m.drafts.length;
   const sec = (title, list, k) => list.length ? '<section class="gal-sec" aria-labelledby="' + k + '"><h2 id="' + k + '">' + title + '</h2><ul class="cards">' + list.map(card).join('') + '</ul></section>' : '';
+  h += '<p class="hint" data-k="gal-ref-note">Les dix méthodes de référence sont fournies d’office, dans cet ordre de priorité. Aucune n’est imposée : la « Méthode simple » reste proposée par défaut à chaque nouveau projet.</p>';
   h += sec('Fournies avec Project OS', S.methods.filter(m => m.origin === 'fournie'), 'h-fournies');
   h += sec('Méthodes de l’espace', S.methods.filter(m => m.origin === 'espace' && active(m)), 'h-espace');
   h += sec('Importées', S.methods.filter(m => m.origin === 'importee' && active(m)), 'h-importees');
@@ -903,7 +907,7 @@ function vGalerie() {
     rows.map(([m, v, st]) => '<tr><td>' + esc(m.name) + '</td><td class="num">' + esc(v) + '</td><td>' + st + '</td><td class="num">' + (st === 'Brouillon' ? '—' : pl(S.projects.filter(p => p.mid === m.id && p.v === v).length + (m.ext && lastPub(m) && lastPub(m).v === v ? m.ext : 0), 'projet', 'projets')) + '</td><td>' +
       btn('Ouvrir', 'open-m', { 'data-m': m.id, 'data-k': 'tv-' + m.id + '-' + v, 'aria-label': 'Ouvrir la version ' + v + ' de ' + gq(m.name) }, 'btn btn-sm') + '</td></tr>').join('') +
     '</tbody></table></div><p class="note">Tableau existant, gardé tel quel.</p></details>';
-  h += '<div class="review-note" style="margin-top:12px"><strong>Note de revue</strong>Les versions s’écrivent à trois nombres partout (« 1.0.0 »), comme le logiciel. Choix d’ORCH, annoncé et réversible. Les entrées « prêtes à l’emploi » dont le contenu est à rédiger (AgilePM, SAFe, MSP, MoP) sont des emplacements : aucun contenu de manuel n’est reproduit. La forme de livraison (sur demande, ou fournies) reste une question à ORCH.</div>';
+  h += '<div class="review-note" style="margin-top:12px"><strong>Note de revue</strong>Les versions s’écrivent à trois nombres partout (« 1.0.0 »), comme le logiciel. Choix d’ORCH, annoncé et réversible. Les dix méthodes de référence sont visibles d’office (réponse du propriétaire, D-145). Celles dont le contenu est encore à rédiger (AgilePM, SAFe, MSP, MoP) sont des emplacements : aucun contenu de manuel n’est reproduit ; les textes sont écrits avec nos mots, sources citées. « Agile itératif » et « Hybride : jalons et itérations » sont gardées, à ajouter si vous le souhaitez.</div>';
   return h;
 }
 
@@ -1121,6 +1125,9 @@ function vMore(def, m, d) {
   h += '<div class="field" style="margin-top:10px"><label for="ed-applies">À quels projets s’applique-t-elle ? (facultatif)</label>' +
     (admin ? '<textarea id="ed-applies" data-k="ed-applies" data-ch="applies" rows="2" maxlength="500">' + esc(def.appliesTo) + '</textarea>' : '<p>' + esc(def.appliesTo || 'Non renseigné.') + '</p>') +
     '<p class="hint">Ce texte aide à choisir la bonne méthode ; il ne change rien au fonctionnement des projets.</p></div>';
+  h += '<div class="field"><label for="ed-unit">Durées des étapes</label>' +
+    (admin ? '<select id="ed-unit" data-k="ed-unit" data-ch="unit"><option value="calendar"' + (unitOf(def) === 'calendar' ? ' selected' : '') + '>Jours du calendrier</option><option value="work"' + (unitOf(def) === 'work' ? ' selected' : '') + '>Jours de travail</option></select>' : '<p>' + (unitOf(def) === 'work' ? 'Jours de travail' : 'Jours du calendrier') + '</p>') +
+    '<p class="hint">Réglage de cette méthode : « 20 jours » compte soit tous les jours, soit les jours de travail. Une nouvelle méthode ou une copie garde « jours du calendrier » tant que vous ne changez rien. Les versions déjà publiées restent en jours du calendrier.</p></div>';
   h += '<details class="plain" data-k="ed-reg"' + openAttr('ed-reg', false) + '><summary>Réglages détaillés</summary><div class="actions">' +
     tabs.map((t, i) => btn(esc(t), 'reg-tab', { 'data-i': i, 'data-k': 'reg-' + i, 'aria-pressed': cur === i ? 'true' : 'false' }, 'btn btn-sm')).join('') + '</div>' +
     (cur !== undefined && cur !== null ? '<p class="note" role="status">Onglet ' + gq(esc(tabs[cur])) + ' : dans le logiciel, inchangé. Il n’est pas reproduit dans la maquette.</p>' : '') +
@@ -1236,12 +1243,12 @@ function vPanel(def, s) {
   h += '<details class="plain" data-k="st-more"' + openAttr('st-more', false) + '><summary>Plus d’options</summary>';
   if (admin) h += '<div class="grid-2">' +
     '<div class="field"><label for="so-owner">Responsable de l’étape</label><select id="so-owner" data-k="so-owner" data-ch="step-opt" data-f="owner">' + OWNERS.map(o => '<option value="' + esc(o) + '"' + ((s.owner || '') === o ? ' selected' : '') + '>' + (o ? esc(o) : 'Aucun') + '</option>').join('') + '</select></div>' +
-    '<div class="field"><label for="so-dur">Durée prévue (en jours)</label><input type="text" inputmode="numeric" id="so-dur" data-k="so-dur" data-ch="step-opt" data-f="duration" value="' + esc(s.duration || '') + '"></div>' +
+    '<div class="field"><label for="so-dur">Durée prévue (en ' + unitTxt(curD().def) + ')</label><input type="text" inputmode="numeric" id="so-dur" data-k="so-dur" data-ch="step-opt" data-f="duration" value="' + esc(s.duration || '') + '"></div>' +
     '<div class="field"><label for="so-color">Couleur (son nom est toujours écrit)</label><select id="so-color" data-k="so-color" data-ch="step-opt" data-f="color">' + COLORS.map(([c, l]) => '<option value="' + c + '"' + ((s.color || '') === c ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></div></div>';
-  else h += '<p>Responsable : ' + esc(s.owner || 'aucun') + ' · Durée : ' + (s.duration ? esc(s.duration) + ' jours' : 'non précisée') + ' · Couleur : ' + esc(colorName) + '</p>';
+  else h += '<p>Responsable : ' + esc(s.owner || 'aucun') + ' · Durée : ' + (s.duration ? esc(s.duration) + ' ' + unitTxt(def) + '' : 'non précisée') + ' · Couleur : ' + esc(colorName) + '</p>';
   h += '<div class="field"><span class="label">Prérequis de sortie</span><p class="hint">Les prérequis de sortie actuels restent réglables ici. Dans le logiciel : inchangés ; ils ne sont pas reproduits dans la maquette.</p></div>' +
     '<div class="field"><span class="label">Conditions d’entrée</span><p class="hint">Reportées : elles ne sont pas prévues dans cette version du Studio.</p></div>' +
-    '<div class="review-note"><strong>Note de revue</strong>La durée compte en jours du calendrier dans les versions déjà publiées (D-136 (3)). Une version 1 reste en jours du calendrier ; les versions publiées après SM-33 portent un marqueur d’unité des durées.</div></details>';
+    '<div class="review-note"><strong>Note de revue</strong>L’unité des durées se règle par méthode (« Durées des étapes », dans les options de la méthode) : jours de travail ou jours du calendrier (D-145). Les versions déjà publiées restent en jours du calendrier (D-136 (3)) ; une nouvelle méthode ou une copie garde le calendrier (proposition d’ORCH).</div></details>';
   return h + '</section>';
 }
 function docForm(def, s, d0) {
@@ -1570,7 +1577,7 @@ function vProjet() {
   }).join('') + '</ol>';
   const cs = def.steps.find(s => s.id === P.cur);
   if (cs && cs.duration && P.id === 'A' && cs.name === 'Étude')
-    h += '<div class="review-note"><strong>Note de revue</strong>La fin prévue de l’Étude n’est pas affichée. Une version 1 compte en jours du calendrier ; les versions publiées après SM-33 portent un marqueur d’unité des durées (jours de travail ou jours du calendrier).</div>';
+    h += '<div class="review-note"><strong>Note de revue</strong>La fin prévue de l’Étude n’est pas affichée. L’unité vient du réglage de la méthode (jours de travail ou jours du calendrier) ; une version déjà publiée compte en jours du calendrier.</div>';
   if (!cs) h += '<p class="card">' + (def.steps.length ? 'Toutes les étapes sont passées : le projet peut être clôturé (écran existant, inchangé).' : 'Cette méthode n’a pas d’étapes : le projet se suit sur son tableau de cartes.') + '</p>';
   else {
     h += '<section class="card" aria-labelledby="h-cur"><h2 id="h-cur">Étape en cours : ' + esc(cs.name) + '</h2>';
@@ -1626,7 +1633,7 @@ function vProjet() {
     return '<li><strong>' + esc(s.name) + '</strong> : ' + esc(ds.concat(ms).join(', ') || 'rien d’obligatoire') + '</li>';
   }).join('') + '</ul></details>';
   if ((P.todo || []).length) h += '<section class="card" aria-labelledby="h-todo"><h2 id="h-todo" style="margin-top:0">À compléter après le changement de version</h2><ul>' + P.todo.map(x => '<li>' + esc(x.label) + '</li>').join('') + '</ul></section>';
-  if ((P.na || []).length) h += '<section class="card" aria-labelledby="h-na"><h2 id="h-na" style="margin-top:0">Décisions « non applicable »</h2><ul>' + P.na.map(x => '<li>' + esc(x.label) + ' : non applicable, projet géré sous la version ' + esc(x.from) + '. Validé par ' + esc(x.by) + ', ' + esc(x.d) + '. Cette décision ne s’efface pas.</li>').join('') + '</ul></section>';
+  if ((P.na || []).length) h += '<section class="card" aria-labelledby="h-na"><h2 id="h-na" style="margin-top:0">Décisions « non applicable »</h2><ul>' + P.na.map(x => '<li>' + esc(x.label) + ' : non applicable, projet géré sous la version ' + esc(x.from) + '. Validé par ' + esc(x.by) + ', ' + esc(x.d) + '. ' + (w ? btn('Repasser en « À compléter »', 'na-reopen', { 'data-p': P.id, 'data-key': x.key, 'data-k': 'na-reopen-' + x.key, 'aria-label': 'Repasser ' + gq(x.label) + ' en À compléter' }, 'btn btn-sm') : '') + '</li>').join('') + '</ul><p class="hint">À la clôture, un « non applicable » validé compte comme fait : le bilan le montre avec la mention de la version. Si la décision est reprise, l’historique garde les deux décisions.</p></section>';
   h += '<h2>Historique</h2><ul class="hist">' + P.hist.map(x => '<li>' + esc(x.d) + ' — ' + esc(x.t) + '</li>').join('') + '</ul>';
   h += '<p class="hint">Sur le tableau des cartes, la case « Terminé » ne rend jamais un document fourni, et déplacer une carte ne change jamais son statut.</p>';
   return h;
@@ -1690,14 +1697,14 @@ function vChanger() {
   if (bh.items.length) {
     h += '<section class="card" aria-labelledby="h-behind"><h2 id="h-behind" style="margin-top:0">Éléments nouveaux restés derrière le projet</h2>';
     if (bh.nImp.length) h += '<p><strong>' + esc(pl(bh.nImp.length, 'étape ajoutée', 'étapes ajoutées') + ' avant l’étape en cours : ' + bh.nImp.map(s => s.name).join(', ')) + '</strong></p>';
-    h += '<p class="hint">Pour chaque élément, le chef de projet choisit. « À compléter » : l’élément devient attendu ; une étape à compléter placée avant l’étape en cours est rattrapée, et aucune étape validée n’est rouverte. « Non applicable » : le projet a été géré sous la version ' + esc(P.v) + ', donc cet élément n’existait pas ; le choix doit être validé par le chef de projet, il est daté et gardé dans l’historique du projet, et il ne s’efface pas.</p>';
+    h += '<p class="hint">Pour chaque élément, le Responsable de projet choisit. « À compléter » : l’élément devient attendu ; une étape à compléter placée avant l’étape en cours est rattrapée sans revenir en arrière : ses documents deviennent attendus au prochain point de validation, et rien de validé n’est rouvert. « Non applicable » : le projet a été géré sous la version ' + esc(P.v) + ', donc cet élément n’existait pas ; le choix doit être validé par le Responsable de projet (l’Administrateur s’il n’y en a pas ; seul sur son poste, la personne elle-même), avec son nom et la date, à l’historique du projet. La même personne peut le repasser en « À compléter » : l’historique garde les deux décisions.</p>';
     bh.items.forEach(x => {
       const cur = S.view.res ? S.view.res[x.key] : null, nm = 'res-' + x.key, vb = S.view.resBy && S.view.resBy[x.key];
-      if (!w) { h += '<p><strong>' + esc(x.label) + '</strong> : à trancher par le chef de projet.</p>'; return; }
+      if (!w) { h += '<p><strong>' + esc(x.label) + '</strong> : à trancher par le Responsable de projet.</p>'; return; }
       h += '<fieldset><legend>' + esc(x.label) + '</legend>' +
         '<p><label class="check"><input type="radio" name="' + esc(nm) + '" value="todo" data-ch="res" data-key="' + esc(x.key) + '" data-k="res-todo-' + esc(x.key) + '"' + (cur === 'todo' ? ' checked' : '') + '> À compléter</label></p>' +
         '<p><label class="check"><input type="radio" name="' + esc(nm) + '" value="na" data-ch="res" data-key="' + esc(x.key) + '" data-k="res-na-' + esc(x.key) + '"' + (cur === 'na' || cur === 'na-ok' ? ' checked' : '') + '> Non applicable : projet géré sous la version ' + esc(P.v) + '</label></p>';
-      if (cur === 'na') h += '<p class="note">Ce choix attend la validation du chef de projet.</p><p>' + btn('Valider comme chef de projet', 'res-valid', { 'data-key': x.key, 'data-k': 'res-valid-' + x.key }, 'btn btn-sm') + '</p>';
+      if (cur === 'na') h += '<p class="note">Ce choix attend la validation du Responsable de projet (l’Administrateur à défaut ; seul sur son poste, vous).</p><p>' + btn('Valider comme Responsable de projet', 'res-valid', { 'data-key': x.key, 'data-k': 'res-valid-' + x.key }, 'btn btn-sm') + '</p>';
       if (cur === 'na-ok') h += '<p class="note">Validé par ' + esc(vb ? vb.by : 'Vous') + ', ' + today + '. Gardé dans l’historique du projet.</p>';
       h += '</fieldset>';
     });
@@ -1705,9 +1712,9 @@ function vChanger() {
   }
   h += '<h2>Ce qui est gardé</h2><p>' + SAFE_TXT + SAFE_BACK(P.v) + '</p>' + SAFE_NOTE;
   let goBtn = '', wait = '';
-  if (w && !blocked) { if (open.length) wait = '<p class="muted" data-k="ch-wait">Le changement n’est pas proposé tant que ' + (open.length > 1 ? 'chaque élément ci-dessus n’est pas tranché' : 'l’élément ci-dessus n’est pas tranché') + ' (et, pour « Non applicable », validé par le chef de projet).</p>'; else goBtn = btn('Passer à la version ' + esc(lp.v), 'open-migrate', { 'data-p': P.id, 'data-v': lp.v, 'data-k': 'ch-go' }, 'btn btn-primary'); }
+  if (w && !blocked) { if (open.length) wait = '<p class="muted" data-k="ch-wait">Le changement n’est pas proposé tant que ' + (open.length > 1 ? 'chaque élément ci-dessus n’est pas tranché' : 'l’élément ci-dessus n’est pas tranché') + ' (et, pour « Non applicable », validé par le Responsable de projet).</p>'; else goBtn = btn('Passer à la version ' + esc(lp.v), 'open-migrate', { 'data-p': P.id, 'data-v': lp.v, 'data-k': 'ch-go' }, 'btn btn-primary'); }
   h += '<div class="actions">' + goBtn + btn('Retour au projet', 'open-p', { 'data-p': P.id, 'data-k': 'ch-back' }) + '</div>' + wait;
-  h += '<div class="review-note"><strong>Note de revue</strong>Jusqu’à SM-26, la garde provisoire de SM-06 reste : un changement qui laisse une étape derrière le projet est refusé (clôture sans exception possible) ou signalé « à vérifier ». Questions pour ORCH : quel droit désigne le chef de projet ; une étape à compléter placée avant l’étape en cours, le projet y revient-il ou la complète-t-il sans revenir ; un élément « non applicable » peut-il être repris ensuite en « à compléter » ; où garder la décision (SM-26).</div>' + stage;
+  h += '<div class="review-note"><strong>Note de revue</strong>Jusqu’à SM-26, la garde provisoire de SM-06 reste : un changement qui laisse une étape derrière le projet est refusé (clôture sans exception possible) ou signalé « à vérifier ». Réponses du propriétaire (D-145) : le Responsable de projet valide (l’Administrateur à défaut ; seul sur son poste, la personne elle-même) ; une étape ajoutée avant l’étape en cours est rattrapée sans retour ; un « non applicable » peut redevenir « à compléter » ; à la clôture, il compte comme fait. Reste au lot SM-26 : où garder la décision.</div>' + stage;
   return h;
 }
 function vComparer() {
@@ -2165,6 +2172,10 @@ const ACT = {
     go({ name: 'projet', pid: P.id }, { flash: { html: esc(P.name + ' suit maintenant la version ' + M.v + '. Rien n’est perdu. Avant : ' + countsTxt(P.cmp.before) + '. Après : ' + countsTxt(P.cmp.after) + ' (le changement de version y est ajouté).'),
       actions: [{ label: 'Revenir à la version ' + P.prev.v, a: 'p-revert', attrs: { 'data-p': P.id } }] } });
   },
+  'na-reopen': b => { const P = getP(b.dataset.p), x = (P.na || []).find(y => y.key === b.dataset.key); if (!x) return;
+    P.na = P.na.filter(y => y !== x); P.todo = P.todo || []; P.todo.push({ key: x.key, kind: x.kind, name: x.name, label: x.label });
+    P.hist.push({ d: today, t: x.label + ' : repassé de « non applicable » (validé par ' + x.by + ', ' + x.d + ') à « à compléter ». Les deux décisions restent à l’historique.' });
+    go({ name: 'projet', pid: P.id }, { flash: fl(x.label + ' est de nouveau à compléter. L’historique garde les deux décisions.') }); },
   'res-valid': b => { S.view.res = S.view.res || {}; S.view.resBy = S.view.resBy || {}; S.view.res[b.dataset.key] = 'na-ok'; S.view.resBy[b.dataset.key] = { by: 'Vous', d: today }; rerender({ focus: 'res-na-' + b.dataset.key }); },
   'stage-12': () => { stagePub12(); go({ name: 'changer', pid: 'A' }, { flash: fl(EX + '« Méthode Atelier » 1.2.0 publiée : elle ajoute l’étape « Cadrage » avant « Étude ».'), focus: 'h-behind' }); },
     'p-revert': b => { const P = getP(b.dataset.p), pv = P.prev; if (!pv) return;
@@ -2207,6 +2218,7 @@ const CH = {
   'step-opt': t => { const s = curD().def.steps.find(x => x.id === S.view.sel); if (!s) return; s[t.dataset.f] = t.value; if (t.tagName === 'SELECT') render(); },
   'np-method': t => { const [mid, v] = t.value.split('|'); S.view.mid = mid; S.view.v = v; S.view.typed = val('np-name'); render(); },
   re: () => { readRule(); normRule(curD().def, S.view.ruleEdit); S.view.err = ''; render(); },
+  unit: t => { const d = curD(); if (d) { d.def.durationUnit = t.value === 'work' ? 'work' : 'calendar'; render(); } },
   applies: t => { const d = curD(); if (d) d.def.appliesTo = t.value.slice(0, 500); },
   'imp-file': t => { S.view.file = t.value; render(); },
   res: t => { S.view.res = S.view.res || {}; S.view.res[t.dataset.key] = t.value; if (t.value === 'todo' && S.view.resBy) delete S.view.resBy[t.dataset.key]; render(); },
