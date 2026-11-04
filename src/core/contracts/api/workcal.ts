@@ -100,6 +100,12 @@ export interface WorkcalWithdrawn {
   scope: 'team' | 'person';
   /** Nom de la personne (portée `person`), sinon `null`. */
   person: string | null;
+  /**
+   * Compte auquel la ligne de la personne est rattachée (portée `person`), `null` pour l'équipe et pour une personne sans compte. Les dates
+   * retirées se reconnaissent par **l'identité de la ligne** (ce champ, sinon le nom d'une personne sans compte), jamais par le nom affiché
+   * (D-156 (e)) : deux lignes de même nom (une à compte, une sans compte) ne se mélangent pas.
+   */
+  account: string | null;
   kind: 'closed' | 'worked' | 'holiday' | 'off' | 'rhythm';
   from: string;
   to: string;
