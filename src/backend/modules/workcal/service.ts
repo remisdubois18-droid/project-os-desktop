@@ -173,8 +173,9 @@ export class WorkcalService {
     if (input.account !== null) {
       if (!team) return refuse('Cet espace n’a pas de comptes : indiquez le nom de la personne.', 'account');
       const account = db.get<{ id: string; name: string }>('SELECT id, name FROM access_accounts WHERE id = ?', input.account);
+      // Le droit se décide avant l'existence : un compte qui n'est ni la personne ni l'Administrateur n'apprend rien (ni nom, ni existence).
+      if (this.s.actor.id !== input.account && !this.may('workcal.setTeam')) this.deny(account?.name ?? 'un compte inconnu');
       if (!account) throw new PosError('NOT_FOUND', 'Ce compte n’existe pas.');
-      if (this.s.actor.id !== account.id && !this.may('workcal.setTeam')) this.deny(account.name);
       accountId = account.id;
       personId = `a:${account.id}`;
       shown = account.name;
@@ -233,7 +234,8 @@ export class WorkcalService {
 
   /** Refus d'un compte qui n'est ni la personne ni l'Administrateur ; le vrai refus est inscrit au Journal (poste seul, sans date). */
   private deny(person: string): never {
-    const message = `Seule la personne elle-même ou l’Administrateur écrit les jours de ${person}.`;
+    // Le message ne nomme pas la personne visée : un refus n'apprend rien à qui n'a pas le droit (le Journal du poste, lui, la nomme).
+    const message = 'Seule la personne elle-même ou l’Administrateur écrit ces jours de travail.';
     try {
       this.s.outsideOperation(() => this.s.tx(() => this.s.record({ projectId: null, entityKind: 'workcal_person', entityId: 'workcal.setPerson', action: 'workcal.person_refused', changes: [], data: { summary: `Refus : ${this.s.actor.name} a voulu changer les jours de travail de ${person}`, person } })));
     } catch {

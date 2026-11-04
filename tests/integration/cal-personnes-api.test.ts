@@ -91,6 +91,12 @@ describe('CAL-c : écriture en équipe (D-150)', () => {
     await expect(w.a.call('workcal.setPerson', { account: w.sophie.id, name: null, ...empty, off: [day('2031-04-01')] })).rejects.toMatchObject({ code: 'FORBIDDEN' });
     await expect(w.a.call('workcal.setPerson', { account: null, name: 'Prestataire', ...empty, off: [day('2031-04-01')] })).rejects.toMatchObject({ code: 'FORBIDDEN' });
     expect(w.a.requireSession().db.get<{ n: number }>('SELECT COUNT(*) AS n FROM workcal_person_days')!.n).toBe(1);
+    // Le vrai refus est inscrit au Journal (qui, pour qui), sans aucune date ; une lecture permise ne laisse aucune trace de refus.
+    const refused = events(w.a).filter((e) => e.action === 'workcal.person_refused');
+    expect(refused).toHaveLength(2);
+    expect(refused[0]).toMatchObject({ actor_name: 'Paul', project_id: null, entity_kind: 'workcal_person' });
+    expect(JSON.parse(refused[0]!.data).summary).toContain('Sophie');
+    expect(JSON.stringify(refused)).not.toMatch(/20[3-9]\d-\d\d/);
     // Sophie ne peut pas écrire ceux de Paul non plus.
     await as(w.a, w.sophie.id);
     await expect(w.a.call('workcal.setPerson', { account: w.paul.id, name: null, ...empty })).rejects.toMatchObject({ code: 'FORBIDDEN' });
