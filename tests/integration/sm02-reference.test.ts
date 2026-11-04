@@ -10,6 +10,12 @@
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { canonicalJson } from '../../src/core/domain/canonical';
+import { validateMethodDefinition } from '../../src/core/domain/method-validation';
+import { validateMeetingsConfig } from '../../src/core/meetings/config';
+import { starterPublicationIssues } from '../../src/core/studio/starter-items';
+import { simulateMethod } from '../../src/core/studio/simulation';
+import { methodeVolumineuse } from '../fixtures/studio-volumineuse';
 import { calculerReference, methodesFournies, nomFichier, serialiser } from '../fixtures/studio-reference/calculer-reference';
 
 const DOSSIER = join(__dirname, '..', 'fixtures', 'studio-reference');
@@ -54,5 +60,33 @@ describe('SM-02 — référence des 19 méthodes fournies', () => {
   it('une méthode fournie est valide et le nom de fichier de chaque version est distinct', () => {
     const noms = methodesFournies().map((m) => nomFichier(m.definition));
     expect(new Set(noms).size).toBe(noms.length);
+  });
+
+  it('le jeu volumineux du §33 (×1 et ×3, deux formes) a les comptes annoncés et est déterministe ; limites actuelles des blocs de modules constatées', () => {
+    for (const facteur of [1, 3] as const) {
+      for (const types of ['options', 'types'] as const) {
+        const def = methodeVolumineuse({ types, facteur });
+        expect(canonicalJson(methodeVolumineuse({ types, facteur })), `${types} ×${facteur} déterministe`).toBe(canonicalJson(def));
+        expect(def.phases).toHaveLength(30 * facteur);
+        expect(def.objectTypes.reduce((n, t) => n + (t.rules?.length ?? 0), 0)).toBe(100 * facteur);
+        expect((def.modules!.meetings as { meetingTypes: unknown[] }).meetingTypes).toHaveLength(50 * facteur);
+        const livrables = types === 'options' ? def.objectTypes.find((t) => t.key === 'livrable')!.fields.find((f) => f.key === 'sorte')!.options!.length : def.objectTypes.filter((t) => t.key.startsWith('livrable_')).length;
+        expect(livrables).toBe(200 * facteur);
+        // Validation structurelle d'aujourd'hui : acceptée aux deux facteurs (les blocs de modules ont leur propre contrôle).
+        const v = validateMethodDefinition(def);
+        expect(v.ok, `${types} ×${facteur} : ${v.ok ? '' : JSON.stringify(v.issues.slice(0, 2))}`).toBe(true);
+        expect(simulateMethod(def).findings).toEqual([]);
+        // Blocs de modules : le ×1 passe ; le ×3 dépasse les 50 types de réunion et 50 éléments de départ que le moteur accepte
+        // aujourd'hui (constaté, non corrigé : SM-04 pose les bornes ×3, ARB-I-19).
+        const problemes = starterPublicationIssues(def).length + validateMeetingsConfig(def.modules!.meetings).issues.length;
+        if (facteur === 1) expect(problemes).toBe(0);
+        else expect(problemes).toBeGreaterThan(0);
+      }
+    }
+    // Le ×3 aux modules plafonnés à 50 : sans aucun problème de bloc, pour mesurer la taille sans cette limite.
+    const plafonne = methodeVolumineuse({ types: 'options', facteur: 3, modulesPlafonnes: true });
+    expect(plafonne.phases).toHaveLength(90);
+    expect(validateMethodDefinition(plafonne).ok).toBe(true);
+    expect(starterPublicationIssues(plafonne).length + validateMeetingsConfig(plafonne.modules!.meetings).issues.length).toBe(0);
   });
 });
