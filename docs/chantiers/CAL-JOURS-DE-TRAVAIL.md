@@ -372,6 +372,17 @@ Légende :
 - **Droits** : écriture précisée au catalogue, jamais la règle par défaut. Jours de l'équipe : selon Q8. Jours d'une personne : selon Q2, par un mécanisme « soi-même » décidé par ORCH avec K (Demande 10).
 - **Passage lot par lot** (Q3 (1)) : chaque écran dont le nombre n'est pas encore passé dit « compté en jours du calendrier pour l'instant », jusqu'à son lot.
 
+## Décisions d'ORCH avant CAL-b (2026-11-04, D-142 ; réversibles)
+
+- **Demande 9, chemin de lecture** : voie (b). Module neuf `workcal` ; un seul lecteur serveur `src/backend/modules/workcal/read.ts` (chaque lot consommateur ajoutera son exception nominative dans `scripts/check-boundaries.mjs`, avec passage) ; un seul crochet d'écran `src/renderer/api/workcal.ts` (droit lu puis appel par `decisionFor`/`callFor`, D-121). Le serveur résout lui-même le calendrier, sans jamais faire confiance à un calendrier envoyé par l'écran.
+- **Demande 6** : sans objet pour CAL-b : D-136 Q2 copie les dates des personnes à toute l'équipe ; les deux tables (équipe, personnes) sont de portée **espace** (comme `portfolio_capacities`), aucune portée `account`.
+- **Demande 7, liste des fériés** : `www.legifrance.gouv.fr` n'est pas joignable depuis les sessions (essai d'ORCH le 2026-11-04 : aucune réponse). CAL-b code la liste légale connue — Code du travail L3133-1 : 1er janvier, lundi de Pâques, 1er mai, 8 mai, Ascension, lundi de Pentecôte, 14 juillet, 15 août, 1er novembre, 11 novembre, 25 décembre ; L3134-13 (Alsace-Moselle, case à cocher) : Vendredi saint et 26 décembre — marquée [H] dans le code et le guide ; **le propriétaire la confirme avant toute livraison** ; aucune liste d'outre-mer par défaut.
+- **Demande 11** : PD-1, PD-4 et PD-5 (retirer les espaces de bord des noms, règle de `finance/workload.ts`) ratifiés ; PD-2 et PD-3 seront tranchés avec CAL-d (règles d'échéance), et dits au propriétaire.
+- **Demande 16** : choix de forme de CAL-a (a) à (e) ratifiés.
+- **Demande 15 et 1** : fonctions `CAL.domaine-jours` (CAL-a, intégré) et `CAL.contrat-jours` (CAL-b) inscrites au registre ; les autres à leur lancement.
+- **Demande 10** (mécanisme « chacun écrit les siens ») : avant CAL-c ; CAL-b ne crée que le contrat, le stockage et le droit de l'équipe (Q8 : l'administrateur seul écrit, tout le monde lit) et la table des personnes, vide.
+- **Demandes 2, 5, 12, 13** : plus tard (USE_CASES, `todayOf` avant CAL-j, Studio, horloge e2e non retenue).
+
 ## Mission
 
 ### Étape 0, commune à chaque lot (aucun code, une ligne de journal par point)
@@ -588,21 +599,17 @@ Cas particuliers : si Q3 reçoit la réponse 3, CAL-g et la partie « référenc
 **Aucun passage n'est accordé à la rédaction.** Chaque fichier d'un autre chantier porte « passage à annoncer par ORCH (P-6), non encore annoncé ». Les titulaires marqués « à relever » se lisent au registre à l'étape 0, et chaque liste se ferme par chemin complet (étape 0, point 6).
 
 - **Commun** : `docs/chantiers/CAL-JOURS-DE-TRAVAIL.md` (cette fiche).
-- **CAL-a** : nouveaux `src/core/domain/workdays.ts`, `src/core/domain/public-holidays.ts`, `tests/unit/cal-jours-domaine.test.ts`, `tests/unit/cal-paques.test.ts`. Aucun autre fichier.
-## Fichiers prévus des lots CAL-b à CAL-j (non attribués : ORCH les attribue au lancement de chaque lot, avec ses annonces P-6)
+- **CAL-a** (intégré, D-141) : `src/core/domain/workdays.ts`, `src/core/domain/public-holidays.ts`, `tests/unit/cal-jours-domaine.test.ts`, `tests/unit/cal-paques.test.ts`.
+- **CAL-b** (lancé le 2026-11-04, D-142 ; passages accordés le 2026-11-04 par ORCH, annonces P-6 écrites) :
+  - nouveaux : `src/core/contracts/api/workcal.ts`, `src/core/domain/workcal-resolve.ts`, `src/backend/modules/workcal/index.ts`, `src/backend/modules/workcal/migrations.ts`, `src/backend/modules/workcal/service.ts`, `src/backend/modules/workcal/read.ts`, `src/renderer/api/workcal.ts` (crochet d'écran unique, D-142), `tests/unit/cal-resolution.test.ts`, `tests/unit/cal-feries.test.ts`, `tests/integration/cal-workcal-api.test.ts`, `tests/integration/cal-workcal-portees.test.ts`, `tests/integration/cal-workcal-droits.test.ts` ;
+  - `src/core/domain/workdays.ts` et `src/core/domain/public-holidays.ts` (fichiers de CAL-a, ce chantier : demi-journées, rythme de deux semaines, liste des fériés) ;
+  - `src/core/contracts/api/index.ts` et `src/backend/modules/registry.ts` (uniquement une entrée chacun ; COORD) ;
+  - `src/core/access/catalog.ts` (uniquement les lignes `workcal.*` ; COORD, K) ;
+  - `src/backend/modules/sync/recovery-fields.ts` et `src/core/journal/action-labels.ts` (uniquement les entrées `workcal` ; titulaires relevés à l'étape 0) ;
+  - `tests/unit/migrations-frozen.test.ts` (uniquement l'entrée `workcal.0001_init` ; COORD ; CORR-MIGRATIONS-FIGEES est clos) ; `tests/integration/f3b-garde-inventaire.test.ts` (uniquement `EXCEPTIONS` ; F3B clos) ; `tests/unit/access.test.ts` (uniquement si `workcal.get` est toujours permise, Q8) ;
+  - `scripts/check-boundaries.mjs` (uniquement une exception nominative pour `workcal/read.ts` si un consommateur d'essai l'exige ; COORD) ; `docs/CONTRACTS.md` (uniquement une ligne ; COORD).
+## Fichiers prévus des lots CAL-c à CAL-j (non attribués : ORCH les attribue au lancement de chaque lot, avec ses annonces P-6)
 
-- **CAL-b**, fichiers nouveaux :
-  - `src/core/contracts/api/workcal.ts` ; `src/core/domain/workcal-resolve.ts` ;
-  - `src/backend/modules/workcal/{index,migrations,service,read}.ts` ;
-  - le crochet d'écran unique (emplacement fixé par ORCH) ;
-  - essais `tests/unit/cal-resolution.test.ts`, `tests/unit/cal-feries.test.ts`, `tests/integration/cal-workcal-*.test.ts`.
-- **CAL-b**, fichiers d'autres chantiers, passage à annoncer (P-6), non encore annoncé :
-  - `src/core/contracts/api/index.ts` et `src/backend/modules/registry.ts` (une entrée chacun ; COORD) ;
-  - `src/core/access/catalog.ts` (lignes `workcal.*` ; COORD, K ; après T12c) ;
-  - `src/backend/modules/sync/recovery-fields.ts`, `src/core/journal/action-labels.ts` (titulaires à relever) ;
-  - `tests/unit/migrations-frozen.test.ts` (COORD) ; `tests/integration/f3b-garde-inventaire.test.ts` (`EXCEPTIONS`) ; `tests/unit/access.test.ts:174`, seulement si Q8 (a) rend `workcal.get` toujours permise ;
-  - `scripts/check-boundaries.mjs` (COORD), si la voie (b) est retenue ; `docs/CONTRACTS.md` (COORD) ;
-  - `src/renderer/api/` (titulaire à relever) ou `src/renderer/components/` (U, CH-48), pour le crochet.
 - **CAL-c** :
   - le module `workcal` (à ce chantier) ; nouveaux écrans `src/renderer/features/workdays/{MyWorkDaysPage.tsx,people-workdays-messages.ts}` ;
   - avec passage à annoncer, non encore annoncé :
@@ -682,6 +689,8 @@ Cas particuliers : si Q3 reçoit la réponse 3, CAL-g et la partie « référenc
 - 2026-11-03, CAL-a, étape 3, preuve : voir « Limites du lot CAL-a » (commandes et résultats exacts).
 
 2026-11-04 — **Lot CAL-a intégré par ORCH (D-141)** : fusion avec F3D sans conflit ; vitest complet (seul échec permanent `formats-matrix`) ; e2e complet **457 réussis, 0 échec**. CAL-b suit (Demandes de la fiche à examiner par ORCH).
+
+2026-11-04 — **Accord d'ORCH avant lancement du lot CAL-b** (D-142) : décisions d'ORCH ci-dessus ; annonces P-6 écrites (COORD, K, SD, S) ; SM-02 tourne en parallèle sur des fichiers neufs d'essai seulement. Enchaîne SANS demander de validation ; arrête-toi à la fin prouvée et poussée du lot CAL-b, ou si une décision manque réellement. Aucun écran ni nombre changé dans ce lot. Leçons : e2e COMPLET avant de livrer ; `decisionFor`/`callFor` (D-121) ; aucune lecture ajoutée au tableau de bord ; dates injectées ; jamais d'essai qui fige des totaux de tout le produit ; pousse souvent.
 
 ## Demandes au coordinateur
 
