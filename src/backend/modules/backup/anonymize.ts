@@ -73,6 +73,7 @@ const PERSON_NAME_COLUMNS = new Set([
   'set_by',
   'enabled_by',
   'requested_by',
+  'removed_by',
 ]);
 
 /**
@@ -83,6 +84,8 @@ const PERSON_NAME_COLUMNS = new Set([
 const PERSON_NAME_TABLE_COLUMNS: Record<string, ReadonlySet<string>> = {
   meeting_participants: new Set(['name']),
   connector_mail_accounts: new Set(['name']),
+  // CAL-c : personne sans compte des jours de travail (nom libre ; les personnes à compte n'ont pas de nom propre, vu par le compte).
+  workcal_people: new Set(['name']),
 };
 
 /** Colonnes « identifiant d'un compte » : la valeur est un identifiant, pas un nom. */
@@ -244,6 +247,16 @@ export function buildExportAnonymizer(
     for (const n of [...identities.get(id)!].sort()) put(n, pseudo);
   }
   for (const [name, pseudo] of [...pseudoByOrphan.entries()].sort(([a], [b]) => a.localeCompare(b))) put(name, pseudo);
+
+  // CAL-c, relance 1 (D-156) : l'identifiant `n:<empreinte>` d'une personne sans compte (jours de travail) se calcule depuis son nom ; il reçoit
+  // le pseudonyme de ce nom, donc le même dans `workcal_people`, `workcal_person_days`/`_rhythms` (`person`, `id`) et `events.entity_id`.
+  if (tableExists(s, 'workcal_people')) {
+    for (const r of s.db.all<{ id: string; name: string }>("SELECT id, name FROM workcal_people WHERE account IS NULL AND id LIKE 'n:%'")) {
+      const identity = canonicalByName.get(norm(r.name));
+      const pseudo = pseudoByOrphan.get(r.name) ?? (identity ? pseudoByIdentity.get(identity) : undefined);
+      if (pseudo) put(r.id, pseudo);
+    }
+  }
 
   const pattern =
     replacements.size === 0

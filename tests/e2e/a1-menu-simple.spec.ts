@@ -19,6 +19,7 @@ const SOUS_PLUS = [
   'Formats pris en charge',
   'Dossier des documents',
   'Partage de projets', // F2 : rubrique rangée sous « Plus », juste après « Dossier des documents »
+  'Mes jours de travail', // CAL-c : rubrique rangée sous « Plus », juste après « Partage de projets »
   'Mise en place de l’équipe',
   'Membres et rôles',
   'Point de synchronisation',

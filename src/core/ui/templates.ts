@@ -37,7 +37,7 @@ const COMPLET: GroupDef[] = [
   { key: 'principal', label: 'Travail', entries: [SHELL_KEYS.myWork, SHELL_KEYS.projects, 'portfolio'] },
   { key: 'reunions', label: 'Réunions', entries: [SHELL_KEYS.meetings, 'recordings'] },
   { key: 'documents', label: 'Documents', entries: ['documents', 'documents-formats'] },
-  { key: 'equipe', label: 'Équipe', entries: ['team-setup', 'access', 'sync', 'hosting'] },
+  { key: 'equipe', label: 'Équipe', entries: ['team-setup', 'access', 'workdays', 'sync', 'hosting'] },
   { key: 'reglages', label: 'Réglages', entries: ['studio', 'packs', 'extensions', 'connectors', 'providers', 'imports', 'backup', 'journal'] },
 ];
 
@@ -59,6 +59,7 @@ const PERSONNE_SEULE: GroupDef[] = [
       'documents-formats',
       'documents-folder',
       'sharing',
+      'workdays',
       'team-setup',
       'access',
       'sync',

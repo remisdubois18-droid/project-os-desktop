@@ -234,6 +234,31 @@ responsable **lit, en lecture seule**, les projets de son équipe :
 - L’échange entre deux postes physiques n’est pas prouvé ; les essais utilisent un point et deux postes en processus sur une
   même machine.
 
+## Jours de travail de chaque personne (rubrique « Mes jours de travail »)
+
+La rubrique **Mes jours de travail** (rangée sous « Plus » dans le menu « Personne seule ») sert à noter, pour chaque personne : son
+**rythme de semaine** (une ou deux semaines, la seconde ancrée sur un lundi ; matin ou après-midi seulement), les **jours où elle ne
+travaille pas**, et les **jours travaillés quand même**. Aucun motif d’absence n’est demandé ni gardé.
+
+- **Qui écrit.** Chaque personne écrit les siens, rattachés à **son compte** (un compte qui change son nom affiché ne touche jamais les
+  jours d’un autre). L’**Administrateur** écrit ceux de tout le monde, avec ou sans compte ; une personne **sans compte** (un
+  prestataire) est rattachée à son nom, et l’Administrateur seul écrit ses jours. Tout autre compte est refusé par l’application,
+  et ce refus est inscrit au Journal. En espace individuel, la seule personne écrit tous les jours.
+- **Qui lit.** Chaque personne lit les siens ; l’Administrateur et les comptes qui lisent tout l’espace lisent ceux de tous. Un
+  compte limité à un projet ne voit à l’écran que ses propres jours.
+- **Rythme daté.** Un rythme vaut **à partir de sa date** : le passé garde l’ancien. Un rythme « comme l’équipe » remet les jours de
+  l’équipe à partir de cette date.
+- **Jour retiré.** Retirer un jour ne le supprime jamais : il est gardé, marqué « retiré », et se rétablit d’un geste.
+- **Journal.** Il dit **qui** a changé les jours de **qui**, sans aucune date.
+- **Exception accordée par le propriétaire (D-136, Q2).** Les dates de chaque personne sont **copiées sur les ordinateurs de toute
+  l’équipe**, y compris ceux dont le compte ne lit pas tout l’espace : elles y sont sur le disque, jamais à l’écran. L’export
+  anonymisé retire les noms ; le dossier de récupération n’en garde rien.
+
+**Limite actuelle.** Pour l’instant, ces jours sont **seulement enregistrés** : aucun nombre, aucune alerte, aucune charge ne les
+utilise encore ; les prochaines livraisons de ce chantier les prendront en compte, lot par lot. Un poste d’une version sans
+cette fonction ne peut pas rejoindre l’équipe tant qu’il n’est pas mis à jour. Un rythme qui change au milieu d’une période
+comptée n’applique, pour l’instant, qu’un seul des deux rythmes à toute la période.
+
 ## Refus et aperçu des permissions
 
 Tout ce qui n’est pas accordé est refusé. Le refus est expliqué et tracé au journal :

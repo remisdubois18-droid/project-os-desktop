@@ -66,4 +66,33 @@ export const workcalMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'workcal.0002_person_accounts_rhythms',
+    description: 'Jours de travail des personnes (CAL-c) : jours rattachés à un compte ou à un nom ; rythmes datés (retrait marqué et restaurable)',
+    up(db) {
+      db.exec(`
+        -- Personne rattachée à un compte (D-150) : account = identifiant du compte, name reste vide (le nom affiché vient du compte, qui peut le
+        -- changer sans jamais écrire les jours d'un autre). NULL = personne sans compte, rattachée à son nom (espaces de bord retirés), unique
+        -- parmi les personnes sans compte. Identifiants de ligne déterministes (compte ou empreinte du nom) : mêmes lignes sur tous les postes.
+        ALTER TABLE workcal_people ADD COLUMN account TEXT;
+        DROP INDEX workcal_people_name;
+        CREATE UNIQUE INDEX workcal_people_name ON workcal_people (name) WHERE account IS NULL;
+        CREATE UNIQUE INDEX workcal_people_account ON workcal_people (account) WHERE account IS NOT NULL;
+
+        -- Rythme d'une personne à partir d'une date : le passé garde l'ancien (rhythm NULL = celui de l'équipe à partir de cette date).
+        -- person = identifiant de la ligne de workcal_people. Retirer = marquer retiré (D-64) ; ressaisir la même date rétablit la ligne.
+        CREATE TABLE workcal_person_rhythms (
+          id TEXT PRIMARY KEY,
+          person TEXT NOT NULL,
+          from_day TEXT NOT NULL,
+          rhythm TEXT,
+          removed_at TEXT,
+          removed_by TEXT,
+          updated_at TEXT NOT NULL,
+          updated_by TEXT NOT NULL
+        );
+        CREATE INDEX workcal_person_rhythms_person ON workcal_person_rhythms (person, from_day);
+      `);
+    },
+  },
 ];
