@@ -130,7 +130,7 @@ I = important ; A = amélioration ; L = légitime, à garder.
 - **I** `RESERVED_FIELD_KEYS` sans `category` ni `constructor` (`method.ts:34`).
 - **I** L'assistant produit toujours `phases: []` (`guided.ts:644`) ; 9 onglets fixes (`DraftEditor.tsx:40-50`).
 - **I** Noms PRINCE2®, ITIL® et PMBOK® dans des versions immuables (Q-STU-1 [D] : « Mention tout de suite ») : PRINCE2 7 et PMBOK 8 ne peuvent venir que d'une nouvelle version.
-- **A** Durée d'étape en jours du calendrier (`method.ts:403-404`) : un choix de mise en œuvre (EC-38), pas une exigence de R-11 (D-18). Elle le reste pour les versions publiées [D-136 (3)] ; pour la suite, Q-DUREES est retirée (D-132 (2)) et SM-33 est un choix d'ORCH [P] (ARB-R-23). Le jour de départ n'est compté ni par `addDays` (`domain/phases.ts:121`) ni par `addWorkdays` de CAL-a (`workdays.ts:107-121`, branche non intégrée) : dès le lundi 2 novembre 2026, 20 jours donnent le dimanche 22 novembre ; 20 jours de travail, 11 novembre férié, le mardi 1er décembre [V exécuté].
+- **A** Durée d'étape en jours du calendrier (`method.ts:403-404`) : un choix de mise en œuvre (EC-38), pas une exigence de R-11 (D-18) ; elle le reste pour les versions publiées [D-136 (3)] ; pour la suite, Q-DUREES est retirée (D-132 (2)) et SM-33 est un choix d'ORCH [P] (ARB-R-23). Le jour de départ n'est compté ni par `addDays` (`domain/phases.ts:121`) ni par `addWorkdays` de CAL-a (`workdays.ts:107-121`, branche non intégrée) : dès le lundi 2 novembre 2026, 20 jours donnent le dimanche 22 novembre, 20 jours de travail (11 novembre férié) le mardi 1er décembre [V exécuté].
 - **A** Préfixes réservés recopiés dans au moins 6 fichiers (duplication).
 - **L** Catégories d'état, traits, vues, types de champ ; rôles d'accès (`access/presets.ts:28-71`) : les rôles d'une méthode ne donnent aucun droit.
 
@@ -188,19 +188,11 @@ I = important ; A = amélioration ; L = légitime, à garder.
 - [V lu] Contrôles levés au rejeu d'un autre poste (`core/methods.ts:237`, `:312`, `:426-427`). Voulu par le code (rejeu d'un autre poste ; STU-5 c) : une surface si un pair est hostile.
 - [V exécuté, grep `isAllowed(` : 6 emplacements] « Publier » et « Déprécier… » sont montrés sans droit ; le noyau refuse ensuite. REV-ST-3 (b) [D] veut des boutons absents (ARB-I-16). Lots SM-10 et SM-12 (ex SM-09).
 
-Moteurs de règles du marché écartés [V, licences lues] : json-logic-js (MIT), json-logic-engine (MIT, compile par `eval`), json-rules-engine (ISC, asynchrone), Node-RED (Apache-2.0, serveur). [P] Garder le moteur existant.
+Moteurs de règles du marché écartés [V, licences lues] : json-logic-js (MIT), json-logic-engine (MIT, `eval`), json-rules-engine (ISC, asynchrone), Node-RED (Apache-2.0, serveur). [P] Garder le moteur existant.
 
 ## 9. Performance (§33)
 
-[V, `perf-resultats.txt`, Phase 0, non relancé] Node 22, 4 cœurs, fonctions réelles du noyau. Jeu : 30 étapes, 200 livrables, 100 règles, 50 types de réunion, 50 éléments de départ ; A : 165 Kio, 11 types, 260 prérequis ; B : 282 Kio, 210 types, 30 prérequis.
-
-| Opération (médiane) | A | B |
-|---|---|---|
-| Validation | 24,6 ms | 21,1 ms |
-| Simulation | 2,6 ms | 4,0 ms |
-| Publication métier | 28,5 ms | 36,7 ms |
-| `parsePack` | 28,6 ms | 32,3 ms |
-| 30 jalons + clôture, 4 000 éléments | 756 ms | 5,7 ms |
+[V, `docs/studio/phase0/sondes/perf-resultats.txt`, Phase 0, non relancé] Node 22, 4 cœurs, fonctions réelles du noyau ; jeu de 30 étapes, 200 livrables, 100 règles, 50 types de réunion, 50 éléments de départ ; A : 165 Kio, 11 types, 260 prérequis ; B : 282 Kio, 210 types, 30 prérequis. Médianes A / B : validation 24,6 / 21,1 ms, simulation 2,6 / 4,0, publication métier 28,5 / 36,7, `parsePack` 28,6 / 32,3, 30 jalons + clôture sur 4 000 éléments 756 / 5,7.
 
 Le coût suit prérequis × éléments. Un seul point vaut environ 24 ms dans le pire cas [H : 756 / 31, extrapolé ; SM-02 le mesure]. `evaluateMilestone` n'a qu'un appelant (`core/phases.ts:126`). 20 000 évaluations de conditions prennent 38,5 ms. **Non mesuré** : ouverture du Studio, déplacement d'une étape à l'écran, ouverture d'un projet complexe.
 
@@ -212,7 +204,7 @@ Le coût suit prérequis × éléments. Un seul point vaut environ 24 ms dans le
 
 **unit-web qui lisent le texte des écrans** [V exécuté, grep `?raw`]. 4 essais importent des sources du Studio comme texte : `e-methode-publication`, `e-methode-assistant`, `e-methode-essai-ecran`, `e-methode-mots` (détail : `STUDIO_ARCHITECTURE.md` §6). Un changement de texte ou l'extraction d'une fenêtre les casse ; SM-02 dresse la liste « essai → lot ».
 
-**Sondes rejouées à `ab4c4d64`** (hors dépôt) : P1 à P5, M1 à M4, R1, R2 ; M1 à M4, P5, R1 et R2 n'ont pas d'assertion, seules les valeurs écrites comptent. P2 : `all_items` sans élément donne `ok: true`. P4 : « utilise un champ inconnu : criticite_projet ». M3 : le brouillon abandonné n'est plus listé. M4 : `updateDraft` sur une version publiée donne `IMMUTABLE`.
+**Sondes rejouées à `ab4c4d64`** (`docs/studio/phase0/sondes/`) : P1 à P5, M1 à M4, R1, R2 ; M1 à M4, P5, R1, R2 sans assertion, seules les valeurs écrites comptent. P2 : `all_items` sans élément donne `ok: true`. P4 : « utilise un champ inconnu : criticite_projet ». M3 : le brouillon abandonné n'est plus listé. M4 : `updateDraft` sur une version publiée donne `IMMUTABLE`.
 
 **Ce que les essais figent.** Première étape active, refus = on reste dans l'étape, empreintes des méthodes fournies, parité de l'essai avec le moteur, immuabilité, projet resté en 1.0.0 après 1.1.0 (`studio.test.ts:189-220`). Garde : l'ancien livrable retiré (absorbé par la note de cadrage) ne revient pas (`stu-bibliotheque.test.ts:116-118`).
 
