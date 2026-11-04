@@ -94,6 +94,8 @@ export const ENTITY_KIND_LABELS: Record<string, string> = {
   project_signer_out: 'Personne reconnue',
   project_relay: 'Reprise de projet',
   profile: 'Nom de session',
+  workcal_team: 'Jours de travail de l’équipe',
+  workcal_person: 'Jours de travail d’une personne',
 };
 
 interface Row {

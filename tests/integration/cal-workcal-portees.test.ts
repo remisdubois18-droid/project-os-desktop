@@ -19,7 +19,7 @@ import { createSyncServer } from '../../src/backend/sync-server/server';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 const BOOT = 'jeton-d-amorcage-du-point-0123456789-abcdef';
-const TABLES = ['workcal_team', 'workcal_team_days', 'workcal_people', 'workcal_person_days'];
+const TABLES = ['workcal_team', 'workcal_team_days', 'workcal_people', 'workcal_person_days', 'workcal_person_rhythms'];
 const day = (d: string) => ({ from: d, to: d, part: 'day' as const });
 const base = { rhythm: null, closed: [], worked: [], alsaceMoselle: false, holidaysOff: [] };
 
@@ -140,7 +140,7 @@ describe('CAL-b : réplication entre postes', () => {
     // Valeur du point appliquée sur B ; la saisie refusée de B reste gardée « retirée » (D-64), restaurable.
     const active = (x: BackendApp) => x.requireSession().db.all<{ from_day: string }>('SELECT from_day FROM workcal_team_days WHERE removed_at IS NULL ORDER BY from_day').map((r) => r.from_day);
     expect([active(s.a), active(b), active(s.p)]).toEqual([['2026-09-01'], ['2026-09-01'], ['2026-09-01']]);
-    expect(await b.call('sync.conflicts')).toEqual([expect.objectContaining({ kind: 'same-field', entityKind: 'workspace', state: 'open' })]);
+    expect(await b.call('sync.conflicts')).toEqual([expect.objectContaining({ kind: 'same-field', entityKind: 'workcal_team', state: 'open' })]);
     expect((await b.call('workcal.get')).withdrawn.map((w) => w.from)).toContain('2026-10-01');
     // Ressaisie (arbitrage) : acceptée, partout la même chose.
     await b.call('workcal.setTeam', { ...base, closed: [day('2026-09-01'), day('2026-10-01')] });
