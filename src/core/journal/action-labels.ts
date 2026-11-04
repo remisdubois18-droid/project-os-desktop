@@ -244,6 +244,8 @@ export const KIND_ACTION_LABELS: Record<string, Record<string, string>> = {
   project_signer_out: { signer_recognized: 'Personne reconnue', signer_retired: 'Personne qui n’est plus reconnue' },
   project_relay_out: { relay_given: 'Projet donné', relay_handed_back: 'Projet rendu', relay_reclaimed: 'Projet repris en main', relay_extended: 'Date de fin du prêt changée', relay_write_confirmed: 'Modification confirmée sur un projet donné' },
   project_relay: { relay_taken_over: 'Projet repris sans l’accord de la personne qui le tenait' },
+  // Jours de travail de l'équipe (CAL-b) : le résumé porte les dates.
+  workcal_team: { 'workcal.team_set': 'Jours de travail de l’équipe changés' },
   profile: { 'profile.name_confirmed': 'Nom de session confirmé', 'profile.name_changed': 'Nom de session changé' },
 };
 
@@ -257,6 +259,7 @@ export const MODULE_ACTION_LABELS: Record<string, string> = {
   risks: 'Risques',
   finance: 'Budget et charge',
   portfolio: 'Portefeuille',
+  workcal: 'Jours de travail',
   imports: 'Import',
   extensions: 'Extension',
   access: 'Comptes et droits',

@@ -129,3 +129,31 @@ export function calendarFor(name: string | null | undefined, calendars: WorkcalC
     },
   };
 }
+
+/**
+ * Forme canonique d'un rythme : jours rangés, parties fusionnées (matin + après-midi = journée), ancre `null` pour une semaine.
+ * Rythme invalide (vide, ancre absente ou pas un lundi, plus de deux semaines, jour hors 1 à 7) : `RangeError`.
+ */
+export function normalizeRhythm(rhythm: WorkcalRhythm | null): WorkcalRhythm | null {
+  if (rhythm === null) return null;
+  createWorkCalendar(rhythmInput(rhythm));
+  const weeks = rhythm.weeks.map((week) => {
+    const bits = new Map<number, number>();
+    for (const d of week) bits.set(d.day, (bits.get(d.day) ?? 0) | (d.part === 'am' ? 1 : d.part === 'pm' ? 2 : 3));
+    return [...bits.entries()].sort((a, b) => a[0] - b[0]).map(([day, b]) => ({ day, part: b === 3 ? ('day' as const) : b === 1 ? ('am' as const) : ('pm' as const) }));
+  });
+  return { weeks, anchor: weeks.length === 2 ? rhythm.anchor : null };
+}
+
+/** Intervalles rangés (début, fin, partie), sans doublon exact. */
+export function canonicalSpans(spans: readonly WorkcalSpan[]): WorkcalSpan[] {
+  const seen = new Set<string>();
+  const out: WorkcalSpan[] = [];
+  for (const s of spans) {
+    const key = `${s.from}|${s.to}|${s.part}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ from: s.from, to: s.to, part: s.part });
+  }
+  return out.sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : a.to < b.to ? -1 : a.to > b.to ? 1 : a.part < b.part ? -1 : a.part > b.part ? 1 : 0));
+}
