@@ -53,6 +53,8 @@ Le propriétaire a répondu aux 8 questions (D-139, fin de `COHERENCE_V1.md`). T
 
 2026-11-04 — **Étapes 1 à 4 faites** (documents seulement ; `src/**`, `tests/**`, registre et `DECISIONS.md` non touchés). Étape 1 : D-139 intégré dans les six `STUDIO_*.md`, `ARBITRAGE.md`, la maquette. Étape 2 : lots SM-31/32 (DSI) remplacés par SM-31, SM-32, SM-36 (méthodes de référence), SM-37 (étude programme et portefeuille, avant tout code), SM-38 (MSP et MoP, conditionnel) ; sources et licences dans `ARBITRAGE.md` (aucune page d'éditeur lisible : limites écrites). Étape 3 : B3 réglée, légende et repères uniques, matrice §1–§63 dans STATUS, budgets tenus (CURRENT_STATE 44 981 ; TARGET 54 958 ; PLAN 59 980 ; PARCOURS 39 979 ; STATUS 15 992, budget relevé à 16 000 [P] ; ARCHITECTURE 19 980), maquette corrigée (doctype, charset, script analysé, console propre, pas de défilement à 400 px). Étape 4 : relecture indépendante (2 bloquants trouvés et corrigés), `docs/studio/phase0/COHERENCE_V2.md` : aucun bloquant connu, 10 non bloquants, réserves écrites. Commande de contrôle des tailles : `LC_ALL=C.UTF-8 wc -m docs/studio/STUDIO_*.md`.
 
+2026-11-04 — **Intégration par ORCH (D-141)** : documents seulement ; chevauchements verts. Partie documents close ; la partie registre de SM-01 (STU, G, files) reste à ORCH.
+
 ## Demandes au coordinateur
 
 Questions et demandes d'ORCH (aucune n'est tranchée par la session ; chacune est écrite dans les documents comme [O] ou [P]) :

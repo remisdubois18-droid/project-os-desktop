@@ -681,6 +681,8 @@ Cas particuliers : si Q3 reçoit la réponse 3, CAL-g et la partie « référenc
 - 2026-11-03, CAL-a, étape 2 : `workdays.ts` (`createWorkCalendar`, `isWorkday`, `countWorkdays`, `workdaysLeft`, `addWorkdays`, bornes 2000-01-01 à 2999-12-31) et `public-holidays.ts` (`easterSunday` seul). Aucune dépendance neuve, aucune lecture de l'horloge. Deux attendus de l'essai « horloge figée » étaient faux (mon calcul à la main : 5 et non 4 jours ; 10 août et non 8) : corrigés dans l'essai, code inchangé, rejoués.
 - 2026-11-03, CAL-a, étape 3, preuve : voir « Limites du lot CAL-a » (commandes et résultats exacts).
 
+2026-11-04 — **Lot CAL-a intégré par ORCH (D-141)** : fusion avec F3D sans conflit ; vitest complet (seul échec permanent `formats-matrix`) ; e2e complet **457 réussis, 0 échec**. CAL-b suit (Demandes de la fiche à examiner par ORCH).
+
 ## Demandes au coordinateur
 
 1. Inscrire `CAL-JOURS-DE-TRAVAIL` au registre :
