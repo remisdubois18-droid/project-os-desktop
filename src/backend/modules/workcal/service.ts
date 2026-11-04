@@ -6,13 +6,16 @@
  *
  * Droit : l'administrateur seul écrit (catalogue, nature « administration ») ; tout le monde lit. Rien d'écrit si une valeur est refusée.
  */
+import { createHash } from 'node:crypto';
 import { PosError } from '../../../core/contracts/errors';
-import type { WorkcalPart, WorkcalRhythm, WorkcalSpan, WorkcalState } from '../../../core/contracts/api/workcal';
+import type { WorkcalPart, WorkcalRhythm, WorkcalRhythmPeriod, WorkcalSelf, WorkcalSpan, WorkcalState } from '../../../core/contracts/api/workcal';
 import { frenchHolidays } from '../../../core/domain/public-holidays';
-import { canonicalSpans, normalizeRhythm } from '../../../core/domain/workcal-resolve';
+import { canonicalSpans, normalizeName, normalizeRhythm, sameName } from '../../../core/domain/workcal-resolve';
 import { createWorkCalendar } from '../../../core/domain/workdays';
+import { newId } from '../../../core/domain/ids';
+import type { ServiceOperationKind } from '../../workspace/call-context';
 import type { WorkspaceSession } from '../../workspace/session';
-import { readTeamRows, readWorkcal, TEAM_ID, type TeamDayRow } from './read';
+import { readPeople, readPersonRows, readTeamRows, readWorkcal, TEAM_ID, type PeopleView, type TeamDayRow } from './read';
 
 export interface SetTeamInput {
   rhythm: WorkcalRhythm | null;
@@ -37,11 +40,52 @@ const rowText = (r: Wanted | TeamDayRow, from = 'from' in r ? r.from : (r as Tea
 const idOf = (kind: string, from: string, to: string, part: string, key: string): string => `${kind}:${from}:${to}:${part}:${key}`;
 const SUMMARY_MAX_ITEMS = 20;
 
+/** Entrée de `workcal.setPerson` (déjà jugée par le contrat : formes et bornes de liste). */
+export interface SetPersonInput {
+  account: string | null;
+  name: string | null;
+  rhythms: WorkcalRhythmPeriod[];
+  off: WorkcalSpan[];
+  worked: WorkcalSpan[];
+}
+
+/** Nature de l'opération déclarée à la décision d'accès (décision à blanc, sans trace). */
+const WORKCAL_DECISION = 'workcal' as string as ServiceOperationKind;
+const nameKey = (name: string): string => `n:${createHash('sha256').update(name).digest('hex').slice(0, 16)}`;
+
 export class WorkcalService {
   constructor(private readonly s: WorkspaceSession) {}
 
+  private isTeam(): boolean {
+    return this.s.db.get<{ value: string }>(`SELECT value FROM access_settings WHERE key = 'team'`)?.value === '1';
+  }
+
+  /**
+   * Ce compte a-t-il ce droit du catalogue ? Décision à blanc, **sans trace** (jamais un appel pour voir) et pour l'auteur réel, y compris
+   * au rejeu (`session.actor`). Espace individuel : toujours oui (la seule personne).
+   */
+  private may(method: string): boolean {
+    const actor = this.s.actor;
+    const operation = { kind: WORKCAL_DECISION, operationId: this.s.callInfo().operationId ?? newId(), accountId: actor.id, accountName: actor.name };
+    return this.s.checkServiceWrite({ operation, action: 'update', method, target: { projectId: null } }).allowed;
+  }
+
+  /** Qui appelle, et ce qu'il lit des jours des personnes (D-136 Q2). */
+  private view(): PeopleView {
+    const team = this.isTeam();
+    const actor = this.s.actor;
+    const accountId = team && this.s.db.get('SELECT 1 AS x FROM access_accounts WHERE id = ?', actor.id) ? actor.id : null;
+    const self: WorkcalSelf = { accountId, name: actor.name, team, admin: this.may('workcal.setTeam') };
+    return { seeAll: this.may('workcal.people'), self };
+  }
+
   get(): WorkcalState {
-    return readWorkcal(this.s.db);
+    return readWorkcal(this.s.db, this.view());
+  }
+
+  /** Jours de toutes les personnes et dates retirées : le catalogue réserve cette lecture à qui lit tout l'espace. */
+  people(): Pick<WorkcalState, 'people' | 'withdrawn'> {
+    return readPeople(this.s.db);
   }
 
   /** Jours de l'équipe : l'état complet voulu (valeurs absolues). Administrateur seul (Q8). */
@@ -68,7 +112,7 @@ export class WorkcalService {
       const beforeRhythm = team?.rhythm ?? null;
       const beforeAlsace = team?.alsace_moselle === 1;
       const settingsChanged = !team || beforeRhythm !== rhythmText || beforeAlsace !== input.alsaceMoselle;
-      if (!settingsChanged && added.length === 0 && restored.length === 0 && removed.length === 0) return readWorkcal(db);
+      if (!settingsChanged && added.length === 0 && restored.length === 0 && removed.length === 0) return this.get();
 
       if (!team) {
         db.run('INSERT INTO workcal_team (id, rhythm, alsace_moselle, updated_at, updated_by) VALUES (?, ?, ?, ?, ?)', TEAM_ID, rhythmText, input.alsaceMoselle ? 1 : 0, now, who);
@@ -103,9 +147,122 @@ export class WorkcalService {
       const shown = lines.slice(0, SUMMARY_MAX_ITEMS);
       const more = lines.length - shown.length;
       const summary = `Jours de l’équipe : ${shown.join(' ; ')}${more > 0 ? ` ; et ${more} autre${more > 1 ? 's' : ''} changement${more > 1 ? 's' : ''}` : ''}`;
-      this.s.record({ projectId: null, entityKind: 'workspace', entityId: 'workcal_team', action: 'workcal.team_set', changes, data: { summary } });
-      return readWorkcal(db);
+      this.s.record({ projectId: null, entityKind: 'workcal_team', entityId: 'workcal_team', action: 'workcal.team_set', changes, data: { summary } });
+      return this.get();
     });
+  }
+
+  /**
+   * Jours d'une personne : l'état complet voulu (valeurs absolues). D-150 : une personne **à compte** (`account`) est écrite par son compte
+   * ou par l'Administrateur, tout autre compte est refusé ; une personne **sans compte** (`name`) par l'Administrateur seul ; espace
+   * individuel : la seule personne écrit tout (un nom, jamais un compte). Rien d'écrit si une valeur est refusée. Journal : qui, pour
+   * qui, **sans aucune date** (l'événement n'a pas de projet : un lecteur partiel le reçoit).
+   */
+  setPerson(input: SetPersonInput): WorkcalState {
+    const refuse = (message: string, path?: string): never => {
+      throw new PosError('VALIDATION', message, path ? [{ path, message }] : undefined);
+    };
+    const name = input.name === null ? null : normalizeName(input.name);
+    if (input.account !== null && input.name !== null) return refuse('Les jours d’une personne sont rattachés à un compte ou à un nom, pas aux deux.');
+    if (input.account === null && !name) return refuse('Indiquez le compte ou le nom de la personne.', 'name');
+    const team = this.isTeam();
+    const db = this.s.db;
+    let personId: string;
+    let shown: string;
+    let accountId: string | null = null;
+    if (input.account !== null) {
+      if (!team) return refuse('Cet espace n’a pas de comptes : indiquez le nom de la personne.', 'account');
+      const account = db.get<{ id: string; name: string }>('SELECT id, name FROM access_accounts WHERE id = ?', input.account);
+      if (!account) throw new PosError('NOT_FOUND', 'Ce compte n’existe pas.');
+      if (this.s.actor.id !== account.id && !this.may('workcal.setTeam')) this.deny(account.name);
+      accountId = account.id;
+      personId = `a:${account.id}`;
+      shown = account.name;
+    } else {
+      shown = name!;
+      if (team) {
+        if (!this.may('workcal.setTeam')) this.deny(shown);
+        const taken = db.all<{ name: string }>('SELECT name FROM access_accounts').find((a) => sameName(a.name, shown));
+        if (taken) return refuse(`« ${shown} » est le nom d’un compte : saisissez les jours de ce compte.`, 'name');
+      }
+      personId = nameKey(shown);
+    }
+    const periods = this.validatePeriods(input).map((r) => ({ ...r, id: `${personId}|r:${r.from}` }));
+    const wantedDays = [
+      ...canonicalSpans(input.off).map((c) => ({ id: `${personId}|off:${c.from}:${c.to}:${c.part}`, kind: 'off' as const, ...c })),
+      ...canonicalSpans(input.worked).map((c) => ({ id: `${personId}|worked:${c.from}:${c.to}:${c.part}`, kind: 'worked' as const, ...c })),
+    ];
+    return this.s.tx(() => {
+      const now = this.s.now();
+      const who = this.s.actor.name;
+      const rows = readPersonRows(db);
+      const person = rows.people.find((p) => p.id === personId);
+      const dayById = new Map(rows.days.filter((d) => d.person === personId).map((d) => [d.id, d]));
+      const rhythmById = new Map(rows.rhythms.filter((r) => r.person === personId).map((r) => [r.id, r]));
+      const wantedDayIds = new Set(wantedDays.map((d) => d.id));
+      const wantedRhythmIds = new Set(periods.map((r) => r.id));
+      const dayAdded = wantedDays.filter((d) => !dayById.has(d.id));
+      const dayRestored = wantedDays.filter((d) => dayById.get(d.id)?.removed_at != null);
+      const dayRemoved = [...dayById.values()].filter((d) => d.removed_at === null && !wantedDayIds.has(d.id));
+      const rhAdded = periods.filter((r) => !rhythmById.has(r.id));
+      const rhRestored = periods.filter((r) => rhythmById.get(r.id)?.removed_at != null);
+      const rhChanged = periods.filter((r) => rhythmById.get(r.id)?.removed_at === null && rhythmById.get(r.id)!.rhythm !== r.text);
+      const rhRemoved = [...rhythmById.values()].filter((r) => r.removed_at === null && !wantedRhythmIds.has(r.id));
+      const created = !person;
+      if (!created && !person.removed_at && dayAdded.length + dayRestored.length + dayRemoved.length + rhAdded.length + rhRestored.length + rhChanged.length + rhRemoved.length === 0) return this.get();
+
+      if (created) db.run('INSERT INTO workcal_people (id, name, account, rhythm, removed_at, removed_by, updated_at, updated_by) VALUES (?, ?, ?, NULL, NULL, NULL, ?, ?)', personId, accountId !== null ? '' : shown, accountId, now, who);
+      else db.run('UPDATE workcal_people SET removed_at = NULL, removed_by = NULL, updated_at = ?, updated_by = ? WHERE id = ?', now, who, personId);
+      for (const d of dayAdded) db.run('INSERT INTO workcal_person_days (id, person, kind, from_day, to_day, part, removed_at, removed_by, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?)', d.id, personId, d.kind, d.from, d.to, d.part, now, who);
+      for (const d of dayRestored) db.run('UPDATE workcal_person_days SET removed_at = NULL, removed_by = NULL, updated_at = ?, updated_by = ? WHERE id = ?', now, who, d.id);
+      for (const d of dayRemoved) db.run('UPDATE workcal_person_days SET removed_at = ?, removed_by = ?, updated_at = ?, updated_by = ? WHERE id = ?', now, who, now, who, d.id);
+      for (const r of rhAdded) db.run('INSERT INTO workcal_person_rhythms (id, person, from_day, rhythm, removed_at, removed_by, updated_at, updated_by) VALUES (?, ?, ?, ?, NULL, NULL, ?, ?)', r.id, personId, r.from, r.text, now, who);
+      for (const r of [...rhRestored, ...rhChanged]) db.run('UPDATE workcal_person_rhythms SET rhythm = ?, removed_at = NULL, removed_by = NULL, updated_at = ?, updated_by = ? WHERE id = ?', r.text, now, who, r.id);
+      for (const r of rhRemoved) db.run('UPDATE workcal_person_rhythms SET removed_at = ?, removed_by = ?, updated_at = ?, updated_by = ? WHERE id = ?', now, who, now, who, r.id);
+
+      const parts: string[] = [];
+      if (rhAdded.length + rhRestored.length + rhChanged.length + rhRemoved.length > 0) parts.push('rythme');
+      if ([...dayAdded, ...dayRestored].some((d) => d.kind === 'off') || dayRemoved.some((d) => d.kind === 'off')) parts.push('jours non travaillés');
+      if ([...dayAdded, ...dayRestored].some((d) => d.kind === 'worked') || dayRemoved.some((d) => d.kind === 'worked')) parts.push('jours travaillés');
+      const summary = `Jours de travail de ${shown} modifiés${parts.length > 0 ? ` (${parts.join(', ')})` : ''}`;
+      // Aucun champ `changes` ni valeur de date : l'événement n'a pas de projet, tout lecteur le reçoit (D-60 (14), D-114).
+      this.s.record({ projectId: null, entityKind: 'workcal_person', entityId: personId, action: 'workcal.person_set', changes: [], data: { summary, person: shown } });
+      return this.get();
+    });
+  }
+
+  /** Refus d'un compte qui n'est ni la personne ni l'Administrateur ; le vrai refus est inscrit au Journal (poste seul, sans date). */
+  private deny(person: string): never {
+    const message = `Seule la personne elle-même ou l’Administrateur écrit les jours de ${person}.`;
+    try {
+      this.s.outsideOperation(() => this.s.tx(() => this.s.record({ projectId: null, entityKind: 'workcal_person', entityId: 'workcal.setPerson', action: 'workcal.person_refused', changes: [], data: { summary: `Refus : ${this.s.actor.name} a voulu changer les jours de travail de ${person}`, person } })));
+    } catch {
+      // La trace d'un refus ne doit jamais masquer le refus.
+    }
+    throw new PosError('FORBIDDEN', message);
+  }
+
+  /** Rythmes datés voulus, rangés, chacun sous sa forme canonique ; refuse en entier une date hors bornes, une date répétée, un rythme impossible. */
+  private validatePeriods(input: SetPersonInput): { from: string; text: string | null }[] {
+    const refuse = (message: string): never => {
+      throw new PosError('VALIDATION', message, [{ path: 'rhythms', message }]);
+    };
+    const out: { from: string; text: string | null }[] = [];
+    const seen = new Set<string>();
+    try {
+      createWorkCalendar({ weekdays: [1], closed: input.off, workedRanges: input.worked });
+      for (const p of [...input.rhythms].sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0))) {
+        if (seen.has(p.from)) return refuse(`Deux rythmes commencent le même jour (${p.from}).`);
+        seen.add(p.from);
+        createWorkCalendar({ weekdays: [1], workedRanges: [{ from: p.from, to: p.from }] });
+        const rhythm = normalizeRhythm(p.rhythm);
+        out.push({ from: p.from, text: rhythm === null ? null : JSON.stringify(rhythm) });
+      }
+    } catch (e) {
+      if (e instanceof RangeError) return refuse(`${e.message}.`.replace(/\.\.$/, '.'));
+      throw e;
+    }
+    return out;
   }
 
   /** Refuse en entier une valeur impossible ; rend les lignes voulues, rangées, sans doublon. */

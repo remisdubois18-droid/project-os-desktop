@@ -73,6 +73,7 @@ const PERSON_NAME_COLUMNS = new Set([
   'set_by',
   'enabled_by',
   'requested_by',
+  'removed_by',
 ]);
 
 /**
@@ -83,6 +84,8 @@ const PERSON_NAME_COLUMNS = new Set([
 const PERSON_NAME_TABLE_COLUMNS: Record<string, ReadonlySet<string>> = {
   meeting_participants: new Set(['name']),
   connector_mail_accounts: new Set(['name']),
+  // CAL-c : personne sans compte des jours de travail (nom libre ; les personnes à compte n'ont pas de nom propre, vu par le compte).
+  workcal_people: new Set(['name']),
 };
 
 /** Colonnes « identifiant d'un compte » : la valeur est un identifiant, pas un nom. */

@@ -432,6 +432,15 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   // les alertes et la charge chez tous les postes. Lecture seule, jamais une donnée d'un projet. Seul l'administrateur les écrit.
   'workcal.get': always('Lire les jours de travail', 'workcal', 'Jours de l’équipe (rythme, fermetures, fériés) : aucun contenu de projet, aucune donnée personnelle ; nécessaires au calcul des alertes de tout compte.'),
   'workcal.setTeam': a('Modifier les jours de travail de l’équipe', 'workcal'),
+  // CAL-c (D-136 Q2, D-150) : les jours d'une personne ne sont lisibles en entier que par qui lit tout l'espace ; un compte limité à un projet
+  // ne lit que les siens (le service rend `workcal.get` réduit). Écriture : « chacun écrit les siens ».
+  'workcal.people': r('Lire les jours de travail de toutes les personnes', 'workcal'),
+  'workcal.setPerson': always(
+    'Écrire ses propres jours de travail (l’Administrateur, ceux de tout le monde)',
+    'workcal',
+    'Chacun écrit les siens : le service refuse tout autre compte que la personne elle-même (jours rattachés à son compte) et l’Administrateur ; une personne sans compte (un nom) : l’Administrateur seul.',
+    'write',
+  ),
 
   /* ---------------------------------------------------------------- Imports */
   'imports.preview': r('Prévisualiser un import', 'imports', optProject('target.projectId'), { sources: ['sourcePath'] }),

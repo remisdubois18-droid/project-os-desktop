@@ -156,9 +156,13 @@ describe('CAL-c : rythme daté, retrait gardé (D-64), Journal sans dates', () =
     expect(back.withdrawn).toEqual([]);
     expect(db.all<{ id: string }>('SELECT id FROM workcal_person_days ORDER BY from_day').map((r) => r.id)).toEqual(ids);
     // Rythme retiré : gardé de même.
-    await a.call('workcal.setPerson', { account: null, name: 'Claire', ...empty, rhythms: [{ from: '2031-09-01', rhythm: monToWed }] });
-    const noRhythm = await a.call('workcal.setPerson', { account: null, name: 'Claire', ...empty });
+    const off = [day('2031-03-10'), day('2031-03-11')];
+    await a.call('workcal.setPerson', { account: null, name: 'Claire', ...empty, off, rhythms: [{ from: '2031-09-01', rhythm: monToWed }] });
+    const noRhythm = await a.call('workcal.setPerson', { account: null, name: 'Claire', ...empty, off });
     expect(noRhythm.withdrawn).toEqual([expect.objectContaining({ kind: 'rhythm', from: '2031-09-01' })]);
+    const again = await a.call('workcal.setPerson', { account: null, name: 'Claire', ...empty, off, rhythms: [{ from: '2031-09-01', rhythm: monToWed }] });
+    expect(again.withdrawn).toEqual([]);
+    expect(again.people[0]!.rhythms).toEqual([{ from: '2031-09-01', rhythm: monToWed }]);
   });
 
   it('Journal : qui a changé les jours de qui, sans projet et sans aucune date ; rien d’écrit si rien ne change', async () => {

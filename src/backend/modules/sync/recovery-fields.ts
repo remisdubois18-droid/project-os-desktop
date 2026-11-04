@@ -190,6 +190,8 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   'portfolio.setCapacity': update('capacity'),
   // CAL-b : jours de l'équipe, valeurs absolues d'une liste de dates (rythme, fermetures) : rien de simple à verser, comme une définition entière.
   'workcal.setTeam': none(),
+  // CAL-c : jours d'une personne, valeurs absolues d'une liste de dates et de rythmes datés : rien de simple à verser, jamais un nom ni une date.
+  'workcal.setPerson': none(),
   /* ------------------------------------------------------------ Imports (REP-IMP : `execute` journalisée sous `apply`) */
   'imports.execute': create('sourcePath'),
   'imports.apply': none(['rows']),

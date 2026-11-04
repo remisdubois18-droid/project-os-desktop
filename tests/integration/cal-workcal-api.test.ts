@@ -36,6 +36,7 @@ describe('CAL-b : workcal.get', () => {
     expect(s).toEqual({
       team: { source: 'default', rhythm: null, closed: [], worked: [], alsaceMoselle: false, holidaysOff: [], updatedAt: null, updatedBy: null },
       people: [],
+      self: { accountId: null, name: expect.any(String), team: false, admin: true },
       project: null,
       withdrawn: [],
       holidaysConfirmed: true,
@@ -45,7 +46,7 @@ describe('CAL-b : workcal.get', () => {
   it('les tables existent ; celle des personnes reste vide (jusqu’à CAL-c)', async () => {
     const a = await world();
     const db = a.requireSession().db;
-    for (const t of ['workcal_team', 'workcal_team_days', 'workcal_people', 'workcal_person_days']) expect(db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM ${t}`)!.n, t).toBe(0);
+    for (const t of ['workcal_team', 'workcal_team_days', 'workcal_people', 'workcal_person_days', 'workcal_person_rhythms']) expect(db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM ${t}`)!.n, t).toBe(0);
     expect(db.get<{ id: string }>(`SELECT id FROM _migrations WHERE id = 'workcal.0001_init'`)).toBeDefined();
   });
 });
@@ -70,7 +71,7 @@ describe('CAL-b : workcal.setTeam', () => {
     expect(isWorkday(cal, '2026-08-15')).toBe(true);
     expect(isWorkday(cal, '2026-05-25')).toBe(true);
     expect(isWorkday(cal, '2026-12-26')).toBe(false);
-    expect(readWorkcal(a.requireSession().db)).toEqual(r);
+    expect({ ...readWorkcal(a.requireSession().db), self: r.self }).toEqual(r);
   });
   it('Journal : une ligne avec les dates, sans projet ; une ressaisie identique n’écrit ni ne journalise rien', async () => {
     const a = await world();
@@ -78,7 +79,7 @@ describe('CAL-b : workcal.setTeam', () => {
     await a.call('workcal.setTeam', set);
     const [e] = events(a);
     expect(events(a)).toHaveLength(1);
-    expect(e).toMatchObject({ action: 'workcal.team_set', project_id: null, entity_kind: 'workspace' });
+    expect(e).toMatchObject({ action: 'workcal.team_set', project_id: null, entity_kind: 'workcal_team' });
     expect(JSON.parse(e!.data).summary).toMatch(/2026-12-24.*2026-12-31/);
     expect(e!.changes).toMatch(/2026-12-24/);
     await a.call('workcal.setTeam', set);
@@ -139,7 +140,10 @@ describe('CAL-b : workcal.setTeam', () => {
 describe('CAL-b : lecteur serveur unique', () => {
   const files = (dir: string): string[] => readdirSync(dir).flatMap((f) => (statSync(join(dir, f)).isDirectory() ? files(join(dir, f)) : /\.ts$/.test(f) ? [join(dir, f)] : []));
   it('aucune autre source du serveur ne lit une table workcal_* : tout passe par workcal/read.ts', () => {
-    const offenders = files('src/backend').filter((f) => !f.includes(join('modules', 'workcal')) && /\bworkcal_(team|team_days|people|person_days)\b/.test(readFileSync(f, 'utf8')));
+    // Exceptions nominatives (CAL-c) : `backup/audit.ts` (libellés des genres d'événement) et `backup/anonymize.ts` (liste des colonnes de noms) nomment
+    // une table ou un genre sans jamais la lire.
+    const naming = [join('backup', 'audit.ts'), join('backup', 'anonymize.ts')];
+    const offenders = files('src/backend').filter((f) => !f.includes(join('modules', 'workcal')) && !naming.some((n) => f.endsWith(n)) && /\bworkcal_(team|team_days|people|person_days|person_rhythms)\b/.test(readFileSync(f, 'utf8')));
     expect(offenders).toEqual([]);
   });
   it('le service ne lit que par read.ts', () => {
