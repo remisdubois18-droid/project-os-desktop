@@ -17,6 +17,7 @@ import { normalizeFieldValue } from './fields';
 import { isModuleColumn, moduleColumns } from './view-columns';
 import { checkDashboard } from './dashboard';
 import type { Condition, Expression, LinkedCondition } from '../contracts/method';
+import { jsonByteLength } from '../contracts/api/common';
 
 export type MethodValidation =
   | { ok: true; definition: MethodDefinition; issues: [] }
@@ -29,6 +30,79 @@ export interface ValidationOptions {
    * Les citations sont vérifiées à l'insertion dans un brouillon réel (validation complète, sans cette option).
    */
   skipLinkedCitations?: boolean;
+  /**
+   * N'applique pas les clés de champ réservées ajoutées par SM-04 (`category`, `constructor`, `prototype`, `__proto__`, ARB-R-20) :
+   * rejeu d'une publication faite ailleurs (le rejeu ne se refuse que sur la garde et la structure).
+   */
+  skipNewReservedKeys?: boolean;
+}
+
+/** Clés de champ refusées en plus de `RESERVED_FIELD_KEYS` (qui ne change pas), à l'écriture d'un brouillon (ARB-R-20). */
+export const DRAFT_RESERVED_FIELD_KEYS = ['category', 'constructor', 'prototype', '__proto__'] as const;
+
+/** Bornes ×3 du jeu du §33, à l'ÉCRITURE seulement (ARB-I-19) : une version déjà enregistrée reste toujours lisible. */
+export const METHOD_WRITE_LIMITS = {
+  phases: 100,
+  /** Prérequis de jalon d'une étape (le « point » de sortie de la v1). */
+  checksPerPhase: 20,
+  /** Documents attendus : prérequis de jalon de toute la méthode (étapes et clôture). */
+  documents: 1000,
+  rules: 500,
+  /** Sortes d'élément : types d'objet, et options d'un même champ. */
+  kinds: 1000,
+  /** Définition canonique : 1,75 Mio (le fichier exporté pèse 2,4 à 2,8 fois plus : il reste sous les 5 Mio du pack). */
+  definitionBytes: 1.75 * 1024 * 1024,
+} as const;
+
+const mio = (bytes: number): string => (bytes / 1024 / 1024).toFixed(2).replace('.', ',');
+
+/** Bornes d'écriture d'une définition déjà lue par zod : une phrase par genre en trop, le genre nommé. */
+export function methodBoundIssues(def: MethodDefinition): Issue[] {
+  const L = METHOD_WRITE_LIMITS;
+  const issues: Issue[] = [];
+  const plural = (n: number, one: string, many: string) => `${n.toLocaleString('fr-FR')} ${n > 1 ? many : one}`;
+  const bytes = jsonByteLength(def);
+  if (bytes !== null && bytes > L.definitionBytes) {
+    issues.push({ path: '', message: `La définition de la méthode pèse ${mio(bytes)} Mio : ${mio(L.definitionBytes)} Mio au plus.` });
+  }
+  if (def.phases.length > L.phases) issues.push({ path: 'phases', message: `La méthode compte ${plural(def.phases.length, 'étape', 'étapes')} : ${L.phases} étapes au plus.` });
+  let documents = def.closure?.checks?.length ?? 0;
+  def.phases.forEach((ph, i) => {
+    const n = ph.exit?.checks?.length ?? 0;
+    documents += n;
+    if (n > L.checksPerPhase) {
+      issues.push({ path: `phases[${i}].exit.checks`, message: `L’étape « ${ph.label} » compte ${plural(n, 'prérequis', 'prérequis')} de jalon : ${L.checksPerPhase} prérequis au plus par étape.` });
+    }
+  });
+  if (documents > L.documents) {
+    issues.push({ path: 'phases', message: `La méthode compte ${plural(documents, 'document attendu', 'documents attendus')} (prérequis de jalon) : ${L.documents.toLocaleString('fr-FR')} documents au plus.` });
+  }
+  const rules = def.objectTypes.reduce((n, t) => n + (t.rules?.length ?? 0), 0);
+  if (rules > L.rules) issues.push({ path: 'objectTypes', message: `La méthode compte ${plural(rules, 'règle', 'règles')} : ${L.rules} règles au plus.` });
+  if (def.objectTypes.length > L.kinds) {
+    issues.push({ path: 'objectTypes', message: `La méthode compte ${plural(def.objectTypes.length, 'sorte d’élément', 'sortes d’éléments')} : ${L.kinds.toLocaleString('fr-FR')} sortes au plus.` });
+  }
+  const fieldsOf = [...def.projectFields.map((f, j) => ({ f, path: `projectFields[${j}]` })), ...def.objectTypes.flatMap((t, i) => t.fields.map((f, j) => ({ f, path: `objectTypes[${i}].fields[${j}]` })))];
+  for (const { f, path } of fieldsOf) {
+    if ((f.options?.length ?? 0) > L.kinds) {
+      issues.push({ path: `${path}.options`, message: `Le champ « ${f.label} » propose ${plural(f.options!.length, 'sorte', 'sortes')} : ${L.kinds.toLocaleString('fr-FR')} sortes au plus.` });
+    }
+  }
+  return issues;
+}
+
+/** Champs dont la clé est réservée à l'écriture d'un brouillon (ARB-R-20) : `category`, `constructor`, `prototype`, `__proto__`. */
+export function draftReservedKeyIssues(def: MethodDefinition): Issue[] {
+  const issues: Issue[] = [];
+  const check = (fields: FieldDef[], path: string) =>
+    fields.forEach((f, i) => {
+      if ((DRAFT_RESERVED_FIELD_KEYS as readonly string[]).includes(f.key)) {
+        issues.push({ path: `${path}[${i}].key`, message: `La clé « ${f.key} » est réservée par le noyau : choisissez une autre clé de champ.` });
+      }
+    });
+  check(def.projectFields, 'projectFields');
+  def.objectTypes.forEach((t, i) => check(t.fields, `objectTypes[${i}].fields`));
+  return issues;
 }
 
 export function validateMethodDefinition(input: unknown, options: ValidationOptions = {}): MethodValidation {
@@ -40,7 +114,7 @@ export function validateMethodDefinition(input: unknown, options: ValidationOpti
       issues: parsed.error.issues.map((i) => ({ path: i.path.map(String).join('.'), message: i.message })),
     };
   }
-  const issues = crossCheck(parsed.data, options);
+  const issues = [...crossCheck(parsed.data, options), ...(options.skipNewReservedKeys ? [] : draftReservedKeyIssues(parsed.data))];
   return issues.length === 0
     ? { ok: true, definition: parsed.data, issues: [] }
     : { ok: false, definition: parsed.data, issues };
