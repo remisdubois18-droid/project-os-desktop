@@ -8,9 +8,9 @@
  */
 import { useState } from 'react';
 import etats from '../../../../docs/guide/etats.md?raw';
-import { call, toApiError, type ApiError } from '../../api/client';
+import { ApiError, call, callFor, toApiError } from '../../api/client';
+import { decisionFor } from '../../components/permissions';
 import { Button, ErrorBanner, Tabs } from '../../components/ui';
-import { useToast } from '../../components/toast';
 import { plural } from '../../components/text';
 import { Markdown } from './markdown';
 import { FieldsHelp } from '../projects/fields-help';
@@ -22,19 +22,26 @@ type Panel = 'start' | 'fonctions' | 'champs' | 'etats';
 export function HelpPage({ initialPanel, from }: { initialPanel?: Panel; from?: string | null }) {
   const [panel, setPanel] = useState<Panel>(initialPanel ?? panelFor(from));
   const [exportError, setExportError] = useState<ApiError | null>(null);
-  const toast = useToast();
+  const [exportDone, setExportDone] = useState<string | null>(null);
   // SM-05 : journal technique du poste (codes, méthodes, nombres ; aucune donnée de l'espace), écrit là où la personne le choisit.
   const exportTechLog = async () => {
     setExportError(null);
+    setExportDone(null);
     try {
+      // Droit lu, puis appel sous le compte pour lequel il a été décidé (D-121).
+      const decision = await decisionFor('techlog.export');
+      if (decision.permission !== 'yes') {
+        setExportError(new ApiError('FORBIDDEN', 'Ce compte n’a pas le droit d’exporter le journal technique.'));
+        return;
+      }
       const target = await call('shell.chooseSaveTarget', {
         title: 'Exporter le journal technique',
         defaultPath: 'journal-technique.jsonl',
         filters: [{ name: 'Journal technique (lignes JSON)', extensions: ['jsonl'] }],
       });
       if (!target) return;
-      const r = await call('techlog.export', { path: target.path, overwrite: target.replaceConfirmed });
-      toast.success(`Journal technique exporté : ${plural(r.lines, 'ligne', 'lignes')}${r.replaced ? ' ; fichier existant remplacé' : ''}`);
+      const r = await callFor(decision.account, 'techlog.export', { path: target.path, overwrite: target.replaceConfirmed });
+      setExportDone(`Journal technique exporté : ${plural(r.lines, 'ligne', 'lignes')}${r.replaced ? ' ; fichier existant remplacé' : ''}.`);
     } catch (e) {
       setExportError(toApiError(e));
     }
@@ -49,6 +56,11 @@ export function HelpPage({ initialPanel, from }: { initialPanel?: Panel; from?: 
         <Button onClick={() => void exportTechLog()}>Exporter le journal technique</Button>
       </header>
       <ErrorBanner error={exportError} />
+      {exportDone && (
+        <p role="status" className="muted">
+          {exportDone}
+        </p>
+      )}
       <Tabs<Panel>
         label="Rubriques de l’aide"
         active={panel}
