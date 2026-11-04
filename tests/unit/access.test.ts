@@ -171,7 +171,9 @@ describe('catalogue des capacités déduit des méthodes (RC-03)', () => {
     // `shell.notifyDesktop` : deux nombres bornés, jamais les données de l'espace.
     // 81 + 2 = 83 (TL3, touches f et x du filtre) : `shell.getShortcutSettings` et `shell.setShortcutSettings` — lecture et écriture de
     // l'interrupteur des touches de ce poste (settings.json), comme `shell.getBoardReminderSettings` : jamais les données de l'espace.
-    expect(always.length).toBeLessThanOrEqual(83);
+    // 83 + 1 = 84 (CAL-b, D-136 Q8) : `workcal.get` — jours de l'équipe (rythme, fermetures, fériés), lisibles par tout compte actif, même limité à un
+    // projet : aucun contenu de projet, aucune donnée personnelle ; ils servent au calcul des alertes de tout poste.
+    expect(always.length).toBeLessThanOrEqual(84);
     expect(always.map((r) => r.method).filter((m) => m.startsWith('access.') && /Share|Owner/.test(m))).toEqual([]);
     expect(always.map((r) => r.method)).toContain('shell.notifyDesktop');
     const recovery = always.filter((r) => r.method.startsWith('sync.recovery'));
@@ -504,7 +506,7 @@ describe('T17 (UC-41, D7) : groupe « providers » affiché « Utilisation de l�
     // L'ensemble des clés de groupe ne change pas (ordre compris : l'éditeur de rôles et l'aperçu trient sur cet ordre).
     expect(ACCESS_GROUPS.map((g) => g.key)).toEqual([
       'workspace', 'methods', 'projects', 'items', 'links', 'proposals', 'milestones', 'history', 'backup', 'studio', 'packs', 'meetings', 'documents',
-      'templates', 'risks', 'finance', 'portfolio', 'imports', 'extensions', 'connectors', 'providers', 'recordings', 'files', 'access', 'sync', 'interface',
+      'templates', 'risks', 'finance', 'portfolio', 'workcal', 'imports', 'extensions', 'connectors', 'providers', 'recordings', 'files', 'access', 'sync', 'interface',
       'communications', 'checklist', 'default',
     ]);
   });
