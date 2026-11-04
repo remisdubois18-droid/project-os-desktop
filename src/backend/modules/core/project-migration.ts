@@ -9,7 +9,7 @@ import { PosError } from '../../../core/contracts/errors';
 import type { FieldValues, Item, MigrationPlan, MigrationRecord, Project } from '../../../core/contracts/entities';
 import { diffRecords } from '../../../core/domain/diff';
 import { findType } from '../../../core/domain/method-model';
-import { migrateFieldValues, migrateState, planMethodMigration, type StateMappings } from '../../../core/domain/migration';
+import { migrateFieldValues, migrateState, planMethodMigration, type CheckedMigrationPlan, type StateMappings } from '../../../core/domain/migration';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import { notFound, requireRev } from './errors';
@@ -37,6 +37,8 @@ interface PhaseRowSnapshot {
   status: string;
   entered_at: string | null;
   exited_at: string | null;
+  /** M1 : date de fin prévue, gardée avec l'instantané (absente d'un instantané d'avant SM-06 : nulle). */
+  planned_end?: string | null;
 }
 
 interface Snapshot {
@@ -71,7 +73,7 @@ export class ProjectMigrationService {
     return toKey;
   }
 
-  plan(projectId: string, toVersion: string, mappings: StateMappings = {}, toKey?: string): MigrationPlan {
+  plan(projectId: string, toVersion: string, mappings: StateMappings = {}, toKey?: string): CheckedMigrationPlan {
     const project = this.s.projects.get(projectId);
     const key = this.targetKey(project, toKey, toVersion);
     if (key === project.methodKey && toVersion === project.methodVersion) throw new PosError('VALIDATION', 'Le projet utilise déjà cette version de la méthode.');
@@ -91,6 +93,7 @@ export class ProjectMigrationService {
       items: this.allItems(projectId),
       mappings,
       currentPhase: project.currentPhase,
+      phaseStates: this.s.db.all<{ phase_key: string; status: string }>('SELECT phase_key, status FROM project_phases WHERE project_id = ? ORDER BY position', projectId).map((r) => ({ key: r.phase_key, status: r.status })),
     });
     if (isProjectTrashed(project)) plan.blocking.push('Ce projet est supprimé : restaurez-le avant de changer sa version de méthode.');
     else if (project.status !== 'active') plan.blocking.push('Le projet est clôturé ou archivé : il ne peut pas changer de version de méthode.');
@@ -145,7 +148,7 @@ export class ProjectMigrationService {
         project: { method_key: project.methodKey, method_version: project.methodVersion, fields: project.fields, rev: project.rev, current_phase: project.currentPhase },
         items: items.map((i) => ({ id: i.id, fields: i.fields, state: i.state, rev: i.rev, phase: i.phase })),
         phases: this.s.db.all<PhaseRowSnapshot>(
-          'SELECT phase_key, position, status, entered_at, exited_at FROM project_phases WHERE project_id = ? ORDER BY position',
+          'SELECT phase_key, position, status, entered_at, exited_at, planned_end FROM project_phases WHERE project_id = ? ORDER BY position',
           project.id,
         ),
       };
@@ -322,13 +325,14 @@ export class ProjectMigrationService {
         this.s.db.run('DELETE FROM project_phases WHERE project_id = ?', project.id);
         for (const ph of snap.phases) {
           this.s.db.run(
-            'INSERT INTO project_phases (project_id, phase_key, position, status, entered_at, exited_at) VALUES (?, ?, ?, ?, ?, ?)',
+            'INSERT INTO project_phases (project_id, phase_key, position, status, entered_at, exited_at, planned_end) VALUES (?, ?, ?, ?, ?, ?, ?)',
             project.id,
             ph.phase_key,
             ph.position,
             ph.status,
             ph.entered_at,
             ph.exited_at,
+            ph.planned_end ?? null,
           );
         }
       } else {
