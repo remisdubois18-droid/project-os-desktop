@@ -169,3 +169,154 @@ test('les 9 onglets restent atteignables sous « Plus d’options ▸ Réglages 
   expect(url).toBe(page.url());
   await app.close();
 });
+
+/* ------------------------------------------------------------------ Relance 1 (D-158) : essais rouges d'abord */
+
+const cles = (page: Page) => page.locator('#studio-phases code.studio-key').allTextContents();
+const actif = (page: Page) =>
+  page.evaluate(() => {
+    const d = (globalThis as unknown as { document: { activeElement: { tagName: string; textContent: string | null; closest(s: string): unknown } | null } }).document;
+    const a = d.activeElement;
+    return { tag: a?.tagName ?? '', texte: (a?.textContent ?? '').replace(/\s+/g, ' ').trim(), dansFrise: !!a?.closest('section.studio-frise') };
+  });
+
+test('point 1 — l’onglet « Phases » ne reprend pas la clé d’une étape retirée dans la frise (ARB-I-12)', async () => {
+  const { app, page } = await ouvrirBrouillon(/^Copier « Méthode par phases » v/, 'Atelier clés onglet');
+  await tabUntilFocused(page, frise(page).getByRole('button', { name: /^3\. Clôture/ }), 120);
+  await page.keyboard.press('Enter');
+  await activer(page, 'Retirer l’étape…');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => ordre(page)).toHaveLength(2);
+  await ouvrirReglagesDetailles(page);
+  await page.getByRole('tab', { name: 'Phases', exact: true }).click();
+  await page.getByLabel('Libellé de la nouvelle phase').fill('Clôture');
+  await page.getByRole('button', { name: 'Ajouter la phase' }).click();
+  const k = await cles(page);
+  expect(k).toHaveLength(3);
+  expect(k[2], 'la clé de la phase 1.0.0 « cloture » ne doit pas être reprise').not.toBe('cloture');
+  await app.close();
+});
+
+test('point 4 — une étape neuve ne reprend pas la clé d’une étape retirée pendant la session', async () => {
+  const { app, page } = await ouvrirBrouillon(/^Copier « Méthode par phases » v/, 'Atelier clés retirées');
+  await activer(page, 'Ajouter une étape');
+  await expect(page.getByLabel('Nom de l’étape', { exact: true })).toHaveValue('Étape 4');
+  await activer(page, 'Retirer l’étape…');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => ordre(page)).toHaveLength(3);
+  await activer(page, 'Ajouter une étape');
+  await expect(page.getByLabel('Nom de l’étape', { exact: true })).toHaveValue('Étape 4');
+  await ouvrirReglagesDetailles(page);
+  await page.getByRole('tab', { name: 'Phases', exact: true }).click();
+  const k = await cles(page);
+  expect(k).toHaveLength(4);
+  expect(k[3]).not.toBe('etape_4');
+  await app.close();
+});
+
+test('point 2 — « Annuler le retrait » ne ment jamais : clé reprise entre-temps, l’étape revient quand même', async () => {
+  const { app, page } = await ouvrirBrouillon(/^Copier « Méthode par phases » v/, 'Atelier annulation');
+  await tabUntilFocused(page, frise(page).getByRole('button', { name: /^2\. Réalisation/ }), 120);
+  await page.keyboard.press('Enter');
+  await activer(page, 'Retirer l’étape…');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => ordre(page)).toHaveLength(2);
+  // Une autre étape reprend la clé « realisation » par l'onglet « Phases » (cas que ARB-I-12 écarte aujourd'hui ; ici on force la clé par le nom).
+  await ouvrirReglagesDetailles(page);
+  await page.getByRole('tab', { name: 'Phases', exact: true }).click();
+  await page.getByLabel('Libellé de la nouvelle phase').fill('Réalisation');
+  await page.getByRole('button', { name: 'Ajouter la phase' }).click();
+  await page.locator('summary', { hasText: /^Réglages détaillés$/ }).click();
+  await expect.poll(() => ordre(page)).toHaveLength(3);
+  const avant = await ordre(page);
+  await activer(page, 'Annuler le retrait');
+  // Soit l'étape est revenue, soit le bandeau reste et dit pourquoi : jamais d'annonce fausse ni de bandeau effacé sans effet.
+  const apres = await ordre(page);
+  const revenue = apres.length === avant.length + 1;
+  const bandeau = await page.locator('.studio-undo').count();
+  expect(revenue || bandeau > 0, 'ni étape remise ni bandeau conservé : le retrait est perdu sans avertissement').toBe(true);
+  if (revenue) await expect(annonce(page)).toContainText('Retrait annulé');
+  await app.close();
+});
+
+test('point 5 — vue simple : ni clé de méthode, ni message de validation avec chemin technique', async () => {
+  const { app, page } = await ouvrirBrouillon(/^Copier « Méthode par phases » v/, 'Atelier vue simple', { depliages: false });
+  await expect(page.locator('details.studio-more')).toHaveJSProperty('open', false);
+  await expect(page.locator('code')).toHaveCount(0);
+  // Une erreur de validation : nom vide (dans les réglages), puis retour à la vue simple.
+  await ouvrirReglagesDetailles(page);
+  await page.getByRole('tab', { name: 'Général', exact: true }).click();
+  await page.getByLabel('Nom de la méthode').fill('');
+  await expect(page.locator('.studio-validation.has-errors')).toBeVisible();
+  await page.locator('summary', { hasText: /^Plus d’options$/ }).click();
+  await expect(page.locator('details.studio-more')).toHaveJSProperty('open', false);
+  const zone = page.getByRole('region', { name: 'Validation de la méthode' });
+  await expect(zone).toContainText('à corriger');
+  expect(await zone.innerText()).not.toMatch(/\([a-zA-Z][\w.[\]]*\)/);
+  await expect(page.locator('code')).toHaveCount(0);
+  await app.close();
+});
+
+test('point 6a — Alt + flèche sans effet en première position ne vole pas le focus au rendu suivant', async () => {
+  const { app, page } = await ouvrirBrouillon(/^Copier « Méthode par phases » v/, 'Atelier focus a');
+  await tabUntilFocused(page, frise(page).getByRole('button', { name: /^1\. Cadrage/ }), 120);
+  await page.keyboard.press('Alt+ArrowLeft');
+  const champ = page.getByLabel('Nom de l’étape', { exact: true });
+  await tabUntilFocused(page, champ, 40);
+  await page.keyboard.type('x');
+  await expect(champ).toHaveValue('Cadragex');
+  await expect(champ).toBeFocused();
+  await app.close();
+});
+
+test('point 6b — « Déplacer plus tard » devenu inutile rend le focus à un contrôle présent', async () => {
+  const { app, page } = await ouvrirBrouillon(/^Copier « Méthode par phases » v/, 'Atelier focus b');
+  await tabUntilFocused(page, frise(page).getByRole('button', { name: /^2\. Réalisation/ }), 120);
+  await page.keyboard.press('Enter');
+  await activer(page, 'Déplacer l’étape plus tard');
+  await expect.poll(() => ordre(page)).toEqual(['1. Cadrage', '2. Clôture', '3. Réalisation']);
+  const a = await actif(page);
+  expect(a.tag, 'le focus est tombé sur la page').not.toBe('BODY');
+  expect(a.dansFrise).toBe(true);
+  await app.close();
+});
+
+test('point 6c — retrait de la seule étape : focus à un contrôle présent ; annuler le retrait rend le focus à l’étape', async () => {
+  const { app, page } = await ouvrirBrouillon('Copier « Méthode simple » v1.3.0', 'Atelier focus c');
+  await activer(page, 'Ajouter une étape');
+  await page.keyboard.type('Seule');
+  await activer(page, 'Retirer l’étape…');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect.poll(() => ordre(page)).toEqual([]);
+  expect((await actif(page)).tag, 'le focus est tombé sur la page').not.toBe('BODY');
+  await activer(page, 'Annuler le retrait');
+  await expect(frise(page).getByRole('button', { name: '1. Seule', exact: true })).toBeFocused();
+  await app.close();
+});
+
+test('point 7 — deux annonces identiques de suite sont chacune relues (région live modifiée à chaque geste)', async () => {
+  const { app, page } = await ouvrirBrouillon('Copier « Méthode simple » v1.3.0', 'Atelier annonces');
+  for (const nom of ['A', 'B']) {
+    await activer(page, 'Ajouter une étape');
+    await page.keyboard.type(nom);
+  }
+  await page.evaluate(() => {
+    const g = globalThis as unknown as { document: { querySelector(s: string): { textContent: string | null } | null }; MutationObserver: new (f: () => void) => { observe(n: unknown, o: unknown): void }; __annonces: string[] };
+    const el = g.document.querySelector('section.studio-frise [role="status"]')!;
+    g.__annonces = [];
+    new g.MutationObserver(() => g.__annonces.push(el.textContent ?? '')).observe(el, { childList: true, characterData: true, subtree: true });
+  });
+  const lire = () => page.evaluate(() => (globalThis as unknown as { __annonces: string[] }).__annonces.filter((t) => t === 'Étape déplacée en position 2 sur 2').length);
+  await tabUntilFocused(page, frise(page).getByRole('button', { name: '1. A', exact: true }), 120);
+  await page.keyboard.press('Alt+ArrowRight');
+  await expect.poll(lire).toBe(1);
+  await tabUntilFocused(page, frise(page).getByRole('button', { name: '1. B', exact: true }), 120);
+  await page.keyboard.press('Alt+ArrowRight');
+  await expect.poll(lire, 'la seconde annonce identique n’a pas été relue').toBe(2);
+  await app.close();
+});
