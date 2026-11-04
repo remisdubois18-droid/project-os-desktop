@@ -24,7 +24,7 @@ export const workcalModule: BackendModule = {
   /**
    * Réplication (D-136 Q2 et Q8) : les jours de l'équipe et ceux des personnes sont du contenu de l'espace, copiés sur tous les postes (exception
    * à D-60 (14) et D-114 accordée par le propriétaire pour ces seules dates). `workcal.setTeam` est captée telle quelle, en valeurs absolues,
-   * sans identifiant créé (lignes déterministes tirées de la date) ; événement `workcal.team_set` avec ses changements (dates comprises).
+   * sans identifiant créé (lignes déterministes tirées de la date) ; événement `workcal.team_set` avec ses changements (dates comprises), de genre `workspace` (le genre `workcal_team` n'est pas encore dans `HISTORY_KINDS` : Demande de la fiche).
    * Aucune portée `account` : les deux tables sont de portée **espace**, comme `portfolio_capacities`.
    */
   replication: { replicatedTables: [...TABLES] },
