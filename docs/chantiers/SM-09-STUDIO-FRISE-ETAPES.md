@@ -47,6 +47,9 @@
 
 ## Demandes au coordinateur
 
+**D-1 (à ORCH, bloquante pour l'e2e complet — une ligne).** `tests/e2e/app.ts` (hors de mes fichiers) : étendre le sélecteur du script `DEPLIER_LES_REPLIABLES` de `'details.sidebar-more, details.welcome-more'` à `'details.sidebar-more, details.welcome-more, details.studio-more, details.studio-reglages'` (même précédent qu'A1-MENU-SIMPLE : le produit n'en sait rien, `depliages: false` prouve le repliement réel, ce que fait `sm09-frise-etapes.spec.ts`). Sans cette ligne, **13 e2e hors de mes fichiers échouent** parce que leurs onglets de l'éditeur sont désormais sous les réglages repliés : `dashboard`, `milestone-suggestion`, `packs`, `phase-roles`, `pil-champ-personne`, `project-form`, `stu-brouillon-conflit`, `stu-depart`, `stu-jalons`, `transition-scope`, `ux-gains-rapides`, `view-columns`, `workflow-models` (`*.spec.ts`). Preuve : ces 13 essais passent (13/13) avec la ligne appliquée dans mon arbre de travail (non commitée, retirée ensuite). Solution de rechange sans toucher au harnais : y appeler `ouvrirReglagesDetailles(page)` (aide commune, idempotente) avant le premier onglet. Je n'ai modifié aucun de ces fichiers.
+**D-2 (à ORCH, information).** Mots : la frise dit « étape » (texte exact des critères et d'E05, E07) alors que l'onglet des réglages garde « Phases » et que l'onglet « Étapes » désigne les états des workflows ; `mots-methodes.ts` ne tranche pas. Unification : SM-27. « Retirer la phase » de l'onglet « Phases » reste sans confirmation (hors lot : l'onglet garde son contenu).
+
 ## Limites
 
 ## Règles de travail
