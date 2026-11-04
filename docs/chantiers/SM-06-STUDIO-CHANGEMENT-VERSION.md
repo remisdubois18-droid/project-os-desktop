@@ -45,11 +45,19 @@ Tout autre fichier (écran de migration, contrats) : écris une Demande et conti
 
 2026-11-04 — **Étape 2 (correction)** : `core/domain/migration.ts` (`strandedPhases`, `phaseStates`, `toVerify`, type `CheckedMigrationPlan`), `project-migration.ts` (instantané + restauration avec `planned_end`, état des étapes passé au plan), `phases.ts` (étape suivante). Les essais SM-06 et `sm02-impasses` passent au vert ; typecheck, lint:boundaries, lint:overlaps verts.
 
+2026-11-04 — **Étape 3 (preuve)** : `npm run typecheck` vert ; `lint:boundaries` conforme ; `lint:overlaps` « aucun chevauchement trouvé » (avis : `ECARTS.md` partagé avec SM-04, non modifié par SM-06 ; `core/providers/catalog.ts` CH-104, hors SM-06) ; vitest ciblé `sm06-*` (12/12) et `sm02-*` verts, `project-migration`, `stu-migration-copie` verts (pas d'essai `sm04-*` sur cette base) ; vitest COMPLET : 12 803 passés, 19 échecs, tous hors SM-06 : lecteur OneNote absent du conteneur (`documents-one`, `one-wasm-component`, `one-wasm-parity`, `formats-pieces`, `formats-matrix` : connus, non corrigés) et `tl1b-notification` (échec de fichier sous charge, 20/20 repassés seul) ; `npm run build` vert ; e2e ciblé (migration, migration-copie, studio, studio-2, studio-garde-sortie) 11/11 ; e2e COMPLET : 456 passés, 7 ignorés, 1 échec = `documents-one.spec.ts:18` (lecteur OneNote, connu). Référence SM-02 inchangée : aucune ligne d'`ECARTS.md` ajoutée.
+
 ## Demandes au coordinateur
 
 - **Contrat `MigrationPlan`** (`src/core/contracts/entities.ts`, hors fichiers attribués) : ajouter `toVerify: string[]` (lignes « à vérifier », ARB-I-05). Aujourd'hui le champ est renvoyé par le service mais n'est pas typé dans le contrat, et l'écran de migration ne l'affiche pas : à confirmer avec SM-26/SM-11 (écran `ProjectsCompare`/migration) pour que la ligne soit visible.
 
 ## Limites
+
+- La ligne « à vérifier » (`toVerify`) est calculée et renvoyée, mais non typée au contrat et non affichée par l'écran de migration (Demande ci-dessus) ; aucun essai d'écran, donc pas de `decisionFor`/`callFor`.
+- L'essai (6) montre que le plan des 19 méthodes est inchangé pour un projet neuf (même plan avec et sans état d'étapes) ; la référence SM-02 ne contient pas de plan de migration, elle reste byte à byte identique (`sm02-reference` vert).
+- Garde provisoire seulement (ARB-I-05) : « à compléter » / « non applicable » et rattrapage sans retour sont SM-26. Un instantané d'avant SM-06 se restaure avec `planned_end` nulle.
+- Les essais (5) P1/R2 étaient déjà verts avant la correction : le code ne rouvrait une étape que dans le cas (4), seul corrigé en comportement.
+- Fusion avec SM-04 non faite (D-153).
 
 ## Règles de travail
 
