@@ -307,7 +307,8 @@ const DEC = ['validé', 'validé avec réserves', 'refusé'];
 const PV = [['accordé', 'est accordé'], ['refusé', 'est refusé'], ['exception', 'est passé par exception'], ['indécis', 'n’est pas encore décidé']];
 const pvPhrase = v => (PV.find(x => x[0] === v) || ['', 'est ' + v])[1];
 const pointState = d => !d ? 'indécis' : d === 'refusé' ? 'refusé' : d === 'exception justifiée' ? 'exception' : 'accordé';
-const LV = { info: 'pour information', obligatoire: 'obligatoire', bloquant: 'bloquant' };
+/* Deux niveaux de point seulement (D-139) : « pour information » n'arrête rien ; « obligatoire » refuse le passage tant que ce qui est demandé manque. */
+const LV = { info: 'pour information', obligatoire: 'obligatoire' };
 const CATS = [['', 'Aucune'], ['etude', 'Étude'], ['recette', 'Recette'], ['pilotage', 'Pilotage']];
 const MODELS = [['', 'Aucun modèle'], ['m-demande', 'Modèle « Fiche de demande »'], ['m-pv', 'Modèle « Procès-verbal »'], ['m-cr', 'Modèle « Compte rendu »']];
 const COLORS = [['', 'Aucune'], ['bleu', 'Bleu'], ['vert', 'Vert'], ['orange', 'Orange'], ['violet', 'Violet']];
@@ -325,7 +326,7 @@ const listAnd = a => a.length <= 1 ? String(a[0] == null ? '' : a[0]) : a.slice(
 const cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
 const vparse = v => String(v).split('.').map(Number);
 const vcmp = (a, b) => { const x = vparse(a), y = vparse(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d; } return 0; };
-const nextMinor = v => { const x = vparse(v); return x[0] + '.' + ((x[1] || 0) + 1); };
+const nextMinor = v => { const x = vparse(v); return x[0] + '.' + ((x[1] || 0) + 1) + '.0'; };
 const opts = (def, id) => (def.qopts && def.qopts[id]) || Q[id].opts;
 const W = () => S.account === 'admin';
 /* Droits par projet (D-31, RC-16) : tout compte actif crée un projet et le modifie ; les projets A et B sont à l'administrateur. */
@@ -333,7 +334,7 @@ const canP = P => W() || (P && P.owner === S.account);
 const theName = (x, fem) => (/^[AEÉÈIOUH]/.test(x.name) ? 'L’' : (fem || x.f) ? 'La ' : 'Le ') + x.name;
 const exitOf = (def, sid) => def.points.find(p => p.step === sid && p.exit) || null;
 const isV2 = def => !!(def.docs.length || def.meets.length || def.rules.length || def.questions.includes('crit') || def.steps.some(s => s.color) ||
-  def.points.some(p => p.level !== 'bloquant' || !p.exit) || def.steps.some(s => def.points.filter(p => p.step === s.id).length > 1));
+  def.points.some(p => p.level !== 'obligatoire' || !p.exit) || def.steps.some(s => def.points.filter(p => p.step === s.id).length > 1));
 const dirty = d => !!d && !!d.saved && sig(d.def) !== sig(d.saved);
 const btn = (label, a, attrs, cls) => {
   let s = '<button type="button" class="' + (cls || 'btn') + '" data-a="' + a + '"';
@@ -353,8 +354,8 @@ function atelierDef() {
       { id: 's3', name: 'Réalisation' },
       { id: 's4', name: 'Bilan' }],
     points: [
-      { id: 'p1', name: 'Validation de l’étude', step: 's2', level: 'bloquant', exc: false, f: true, exit: true },
-      { id: 'p2', name: 'Recette prononcée', step: 's3', level: 'bloquant', exc: false, f: true, exit: true }],
+      { id: 'p1', name: 'Validation de l’étude', step: 's2', level: 'obligatoire', exc: false, f: true, exit: true },
+      { id: 'p2', name: 'Recette prononcée', step: 's3', level: 'obligatoire', exc: false, f: true, exit: true }],
     docs: [
       { id: 'd1', name: 'Fiche de demande', step: 's1', req: true, point: null, f: true },
       { id: 'd2', name: 'Dossier d’étude', step: 's2', req: true, point: 'p1' },
@@ -374,7 +375,7 @@ function atelierDef() {
 /* kinds : la méthode a des sortes d'élément (cartes). La maquette ne les montre pas ; une méthode créée vide n'en a pas (R-29). */
 function plainDef(stepNames, pointNames, kinds) {
   const steps = stepNames.map((n, i) => ({ id: 'x' + (i + 1), name: n }));
-  const points = (pointNames || []).map((n, i) => n ? { id: 'y' + (i + 1), name: n, step: 'x' + (i + 1), level: 'bloquant', exc: false, f: true, exit: true } : null).filter(Boolean);
+  const points = (pointNames || []).map((n, i) => n ? { id: 'y' + (i + 1), name: n, step: 'x' + (i + 1), level: 'obligatoire', exc: false, f: true, exit: true } : null).filter(Boolean);
   return { questions: [], qopts: null, kinds: kinds !== false, appliesTo: '', closureDerogable: false, steps, points, docs: [], meets: [], rules: [] };
 }
 function chantiersDef(v) {
@@ -382,9 +383,9 @@ function chantiersDef(v) {
     questions: ['crit'], qopts: null, kinds: true, appliesTo: 'Travaux confiés à une entreprise extérieure.', closureDerogable: false,
     steps: [{ id: 'c1', name: 'Programme' }, { id: 'c2', name: 'Consultation' }, { id: 'c3', name: 'Travaux' }, { id: 'c4', name: 'Bilan' }],
     points: [
-      { id: 'cp1', name: 'Programme validé', step: 'c1', level: 'bloquant', exc: false, exit: true },
-      { id: 'cp2', name: 'Choix de l’entreprise', step: 'c2', level: 'bloquant', exc: v !== '2.0', f: false, exit: true },
-      { id: 'cp3', name: 'Fin des travaux', step: 'c3', level: 'bloquant', exc: false, f: true, exit: true }],
+      { id: 'cp1', name: 'Programme validé', step: 'c1', level: 'obligatoire', exc: false, exit: true },
+      { id: 'cp2', name: 'Choix de l’entreprise', step: 'c2', level: 'obligatoire', exc: v !== '2.0.0', f: false, exit: true },
+      { id: 'cp3', name: 'Fin des travaux', step: 'c3', level: 'obligatoire', exc: false, f: true, exit: true }],
     docs: [
       { id: 'cd1', name: 'Programme de l’opération', step: 'c1', req: true, point: 'cp1' },
       { id: 'cd2', name: 'Dossier de consultation', step: 'c2', req: true, point: 'cp2' },
@@ -393,27 +394,27 @@ function chantiersDef(v) {
     meets: [{ id: 'cm1', name: 'Réunion de chantier', step: 'c3', req: true, goal: 'Suivre l’avancée des travaux avec l’entreprise.', f: true }],
     rules: []
   };
-  if (v === '2.0') d.docs = d.docs.filter(x => x.id !== 'cd3');
-  if (v === '1.0') { d.docs = d.docs.filter(x => x.id !== 'cd3'); d.steps = d.steps.filter(s => s.id !== 'c4'); }
+  if (v === '2.0.0') d.docs = d.docs.filter(x => x.id !== 'cd3');
+  if (v === '1.0.0') { d.docs = d.docs.filter(x => x.id !== 'cd3'); d.steps = d.steps.filter(s => s.id !== 'c4'); }
   return d;
 }
 function baseMethods() {
   const F = (id, name, v, def, desc) => ({ id, name, origin: 'fournie', desc, ext: 0, versions: [{ v, status: 'publiée', def, date: 'livrée avec Project OS', by: 'Project OS', note: '' }], drafts: [], archivedDrafts: [] });
-  const R = (id, name, steps) => ({ id, name, origin: 'pret', ext: 0, versions: [{ v: '1.0', status: 'publiée', def: plainDef(steps), date: 'livrée avec Project OS', by: 'Project OS', note: '' }], drafts: [], archivedDrafts: [] });
+  const R = (id, name, steps) => ({ id, name, origin: 'pret', ext: 0, versions: [{ v: '1.0.0', status: 'publiée', def: plainDef(steps), date: 'livrée avec Project OS', by: 'Project OS', note: '' }], drafts: [], archivedDrafts: [] });
   return [
-    F('simple', 'Méthode simple', '1.6', plainDef([]), 'Sans étapes : un tableau de cartes pour suivre actions, décisions et réunions.'),
-    F('phases', 'Méthode par phases', '1.3', plainDef(['Cadrage', 'Réalisation', 'Clôture'], ['Validation du cadrage', 'Fin de réalisation', 'Validation de la clôture'])),
-    F('vierge', 'Méthode vierge', '1.1', plainDef([]), 'Sans étapes : à compléter vous-même.'),
-    F('tableau', 'Tableau libre', '1.2', plainDef([]), 'Sans étapes : un tableau libre.'),
+    F('simple', 'Méthode simple', '1.6.0', plainDef([]), 'Sans étapes : un tableau de cartes pour suivre actions, décisions et réunions.'),
+    F('phases', 'Méthode par phases', '1.3.0', plainDef(['Cadrage', 'Réalisation', 'Clôture'], ['Validation du cadrage', 'Fin de réalisation', 'Validation de la clôture'])),
+    F('vierge', 'Méthode vierge', '1.1.0', plainDef([]), 'Sans étapes : à compléter vous-même.'),
+    F('tableau', 'Tableau libre', '1.2.0', plainDef([]), 'Sans étapes : un tableau libre.'),
     { id: 'chantiers', name: 'Méthode Chantiers', origin: 'espace', ext: 3,
       versions: [
-        { v: '1.0', status: 'archivée', def: chantiersDef('1.0'), date: 'le 9 janvier 2025', by: 'Paul', note: '', arch: { date: 'le 3 mars', by: 'Paul', reason: 'remplacée par 2.0' } },
-        { v: '2.0', status: 'publiée', def: chantiersDef('2.0'), date: 'le 3 mars', by: 'Paul', note: 'Ajout de l’étape « Bilan ».' },
-        { v: '2.1', status: 'publiée', def: chantiersDef('2.1'), date: 'le 14 septembre', by: 'Paul', note: 'Ajout du rapport d’analyse des offres.' }],
-      drafts: [{ v: '2.2', def: chantiersDef('2.1'), scen: defaultScen(), from: '2.1', saved: chantiersDef('2.1') }],
-      archivedDrafts: [{ v: '2.3', def: chantiersDef('2.1'), from: '2.1', arch: { date: 'le 2 octobre', by: 'Paul', reason: 'essai abandonné' } }] },
+        { v: '1.0.0', status: 'archivée', def: chantiersDef('1.0.0'), date: 'le 9 janvier 2025', by: 'Paul', note: '', arch: { date: 'le 3 mars', by: 'Paul', reason: 'remplacée par 2.0.0' } },
+        { v: '2.0.0', status: 'publiée', def: chantiersDef('2.0.0'), date: 'le 3 mars', by: 'Paul', note: 'Ajout de l’étape « Bilan ».' },
+        { v: '2.1.0', status: 'publiée', def: chantiersDef('2.1.0'), date: 'le 14 septembre', by: 'Paul', note: 'Ajout du rapport d’analyse des offres.' }],
+      drafts: [{ v: '2.2.0', def: chantiersDef('2.1.0'), scen: defaultScen(), from: '2.1.0', saved: chantiersDef('2.1.0') }],
+      archivedDrafts: [{ v: '2.3.0', def: chantiersDef('2.1.0'), from: '2.1.0', arch: { date: 'le 2 octobre', by: 'Paul', reason: 'essai abandonné' } }] },
     { id: 'petits-travaux', name: 'Méthode Petits travaux', origin: 'espace', ext: 0,
-      versions: [{ v: '1.0', status: 'archivée', def: plainDef(['Préparation', 'Travaux', 'Vérification']), date: 'le 4 mai 2024', by: 'Paul', note: '', arch: { date: 'le 12 janvier', by: 'Paul', reason: 'remplacée par « Méthode Chantiers »' } }],
+      versions: [{ v: '1.0.0', status: 'archivée', def: plainDef(['Préparation', 'Travaux', 'Vérification']), date: 'le 4 mai 2024', by: 'Paul', note: '', arch: { date: 'le 12 janvier', by: 'Paul', reason: 'remplacée par « Méthode Chantiers »' } }],
       drafts: [], archivedDrafts: [] },
     R('lib-agile', 'Agile itératif', ['Vision', 'Itérations et versions', 'Clôture']),
     R('lib-pmbok', 'Management de projet (inspirée du PMBOK® Guide)', ['Initialisation', 'Planification', 'Exécution et maîtrise', 'Clôture']),
@@ -530,55 +531,49 @@ function resolve(def, ans, dec) {
 function demanded(def, res, p) {
   return def.docs.filter(d => { const s = res.st['d:' + d.id]; return s && s.present && s.req && (d.point === p.id || (p.exit && !d.point && d.step === p.step)); });
 }
-/* Contrôles de SM-24 que la maquette sait représenter. S.checks : 'a' = liste actuelle de SM-24 ; 'b' = variante (b) de la relecture
-   (« aucun point » compté pour toute la méthode, « document sans modèle » montré sans être compté). Aucun défaut n'est injecté. */
+/* Contrôles de SM-24 tels qu'écrits (liste unique) : aucun défaut n'est injecté. Chaque étape sans point est comptée, la première comprise.
+   « Document sans modèle associé » n'est pas compté : une première version n'a jamais de modèle (écart au §22 écrit). */
 function problems(def, scen) {
-  const out = [];
+  const bad = [], steps = [], reqNoPoint = [], unused = [], rest = [];
   const pid = new Set(def.points.map(p => p.id));
   const ruleOblig = d => def.rules.some(r => r.t === 'd:' + d.id && r.e === 'oblig');
   const goDoc = d => ({ go: { kind: 'doc', id: d.id, step: d.step }, label: 'Aller au document', aria: 'Aller au document ' + gq(d.name) });
   const goRule = r => ({ go: { kind: 'rule', id: r.id }, label: 'Aller à la règle de la méthode', aria: 'Aller à la règle de la méthode ' + gq(r.name) });
   const goStep = s => ({ go: { kind: 'step', step: s.id }, label: 'Aller à l’étape', aria: 'Aller à l’étape ' + gq(s.name) });
   if (!def.steps.length && !def.docs.length && !def.meets.length && !def.points.length && !def.kinds)
-    out.push({ sev: 'b', empty: true, text: 'la méthode est vide : ni étape ni élément à suivre, aucun parcours n’est possible.', go: { kind: 'frise' }, label: 'Aller à la frise', aria: 'Aller à la frise des étapes' });
+    bad.push({ sev: 'b', empty: true, text: 'la méthode n’a ni étape ni sorte d’élément : aucun projet ne pourrait la suivre.', go: { kind: 'frise' }, label: 'Aller à la frise', aria: 'Aller à la frise des étapes' });
   def.docs.forEach(d => {
-    if (d.point && !pid.has(d.point)) out.push(Object.assign({ sev: 'b', text: 'le document ' + gq(d.name) + ' est demandé pour un point qui n’existe plus.' }, goDoc(d)));
+    if (d.point && !pid.has(d.point)) bad.push(Object.assign({ sev: 'b', text: 'le document ' + gq(d.name) + ' est demandé pour un point qui n’existe plus.' }, goDoc(d)));
     const p = def.points.find(x => x.id === d.point);
-    if (p && p.level === 'info' && (d.req || ruleOblig(d))) out.push(Object.assign({ sev: 'b', text: 'le document obligatoire ' + gq(d.name) + ' dépend d’un point « pour information ».' }, goDoc(d)));
+    if (p && p.level === 'info' && (d.req || ruleOblig(d))) bad.push(Object.assign({ sev: 'b', text: 'le document obligatoire ' + gq(d.name) + ' dépend d’un point « pour information ».' }, goDoc(d)));
   });
   def.rules.forEach(r => {
-    if (!tget(def, r.t) || r.conds.some(c => !subjExists(def, c.s))) out.push(Object.assign({ sev: 'b', text: 'la règle de la méthode ' + gq(r.name) + ' vise ou lit un élément qui n’existe plus.' }, goRule(r)));
+    if (!tget(def, r.t) || r.conds.some(c => !subjExists(def, c.s))) bad.push(Object.assign({ sev: 'b', text: 'la règle de la méthode ' + gq(r.name) + ' vise ou lit un élément qui n’existe plus.' }, goRule(r)));
   });
-  const perMethod = S.checks === 'b';
   def.steps.forEach(s => {
     const pts = def.points.filter(p => p.step === s.id), nD = def.docs.filter(d => d.step === s.id).length, nM = def.meets.filter(m => m.step === s.id).length;
-    if (!pts.length && !nD && !nM) out.push(Object.assign({ sev: 'w', text: 'l’étape ' + gq(s.name) + ' est vide.' }, goStep(s)));
-    else if (!pts.length && !perMethod) out.push(Object.assign({ sev: 'w', text: 'l’étape ' + gq(s.name) + ' n’a aucun point de validation.' }, goStep(s)));
-    else if (pts.length && !pts.some(p => p.exit)) out.push(Object.assign({ sev: 'w', text: 'l’étape ' + gq(s.name) + ' n’a pas de point de sortie : elle se passera sans décision.' }, goStep(s)));
+    if (!pts.length && !nD && !nM) steps.push(Object.assign({ sev: 'w', text: 'l’étape ' + gq(s.name) + ' est vide.' }, goStep(s)));
+    else if (!pts.length) steps.push(Object.assign({ sev: 'w', text: 'l’étape ' + gq(s.name) + ' n’a aucun point de validation.' }, goStep(s)));
   });
-  if (perMethod && def.steps.length && !def.points.length) out.push({ sev: 'w', text: 'la méthode n’a aucun point de validation.', go: { kind: 'frise' }, label: 'Aller à la frise', aria: 'Aller à la frise des étapes' });
   def.docs.forEach(d => {
     const inStep = def.steps.some(s => s.id === d.step);
-    if (inStep && !d.point && (d.req || ruleOblig(d)) && !exitOf(def, d.step)) out.push(Object.assign({ sev: 'w', text: 'le document obligatoire ' + gq(d.name) + ' est dans une étape sans point de validation.' }, goDoc(d)));
-    if (!d.req && !d.point && !def.rules.some(r => r.t === 'd:' + d.id)) out.push(Object.assign({ sev: 'w', text: 'le document ' + gq(d.name) + ' n’est demandé par aucun point ni aucune règle de la méthode.' }, goDoc(d)));
-    if (!perMethod && !d.model) out.push(Object.assign({ sev: 'w', text: 'le document ' + gq(d.name) + ' n’a pas de modèle de document associé.' }, goDoc(d)));
+    if (inStep && !d.point && (d.req || ruleOblig(d)) && !exitOf(def, d.step)) reqNoPoint.push(Object.assign({ sev: 'w', text: 'le document obligatoire ' + gq(d.name) + ' est dans une étape sans point de validation.' }, goDoc(d)));
+    if (!d.req && !d.point && !def.rules.some(r => r.t === 'd:' + d.id)) unused.push(Object.assign({ sev: 'w', text: 'le document ' + gq(d.name) + ' n’est demandé par aucun point ni aucune règle de la méthode.' }, goDoc(d)));
   });
   if (scen && scen.length) def.rules.forEach(r => {
     if (!tget(def, r.t) || r.conds.some(c => !subjExists(def, c.s))) return;
-    if (!scen.some(a => ruleOn(def, r, a, {}))) out.push(Object.assign({ sev: 'w', text: 'la règle de la méthode ' + gq(r.name) + ' ne s’applique dans aucun scénario essayé.' }, goRule(r)));
+    if (!scen.some(a => ruleOn(def, r, a, {}))) rest.push(Object.assign({ sev: 'w', text: 'la règle de la méthode ' + gq(r.name) + ' ne s’applique dans aucun scénario essayé.' }, goRule(r)));
   });
   const opp = { oblig: 'facult', facult: 'oblig', ajout: 'retrait', retrait: 'ajout' };
   def.rules.forEach((r, i) => def.rules.slice(i + 1).forEach(q => {
     const t = tget(def, r.t);
-    if (t && r.t === q.t && opp[r.e] === q.e) out.push(Object.assign({ sev: 'w', text: 'les règles de la méthode ' + gq(r.name) + ' et ' + gq(q.name) + ' peuvent se contredire sur ' + gq(t.name) + '.' }, goRule(r)));
+    if (t && r.t === q.t && opp[r.e] === q.e) rest.push(Object.assign({ sev: 'w', text: 'les règles de la méthode ' + gq(r.name) + ' et ' + gq(q.name) + ' peuvent se contredire sur ' + gq(t.name) + '.' }, goRule(r)));
   }));
-  return out.filter(p => p.sev === 'b').concat(out.filter(p => p.sev === 'w'));
+  return bad.concat(steps, reqNoPoint, unused, rest);
 }
-/* Variante (b) : les documents sans modèle sont montrés pour information, sans être comptés. */
-function probInfo(def) { return S.checks === 'b' ? def.docs.filter(d => !d.model) : []; }
 function probSummary(list) {
   const b = list.filter(p => p.sev === 'b').length, w = list.length - b;
-  const text = list.length ? pl(list.length, 'problème détecté', 'problèmes détectés') + ' — ⛔ ' + b + ' bloquant' + (b > 1 ? 's' : '') + ' — ⚠ ' + w + ' à vérifier' : 'Aucun problème détecté';
+  const text = list.length ? pl(list.length, 'problème détecté', 'problèmes détectés') + ' : ' + b + ' bloquant' + (b > 1 ? 's' : '') + ', ' + w + ' à vérifier' : 'Aucun problème détecté';
   return { b, w, n: list.length, text };
 }
 function publishLabel(v, w) { return 'Publier définitivement la version ' + v + (w ? ' malgré ' + pl(w, 'point à vérifier', 'points à vérifier') : ''); }
@@ -636,7 +631,7 @@ const S = {};
 function initState() {
   Object.keys(S).forEach(k => delete S[k]);
   Object.assign(S, {
-    account: 'admin', word: 'Statut', checks: 'a',
+    account: 'admin',
     testA: { n: 0, on: false, done: false },
     methods: baseMethods(), projects: [],
     edit: null, view: { name: 'galerie' }, modal: null, flash: null, undo: null,
@@ -651,7 +646,7 @@ function curD() { const m = curM(); return m ? (m.drafts.find(x => x.v === S.edi
 function verDef(m, v) { const x = m.versions.find(y => y.v === v); return x ? x.def : null; }
 function lastPub(m) { return m.versions.filter(x => x.status === 'publiée').sort((a, b) => vcmp(a.v, b.v)).pop() || null; }
 function allNums(m) { return m.versions.map(x => x.v).concat(m.drafts.map(x => x.v)); }
-function maxNum(m) { return allNums(m).sort(vcmp).pop() || '0.9'; }
+function maxNum(m) { return allNums(m).sort(vcmp).pop() || '0.9.0'; }
 function isFree(m, v) { return !allNums(m).some(x => vcmp(x, v) === 0); }
 function restoreTarget(m, v) {
   const lp = m.versions.map(x => x.v).sort(vcmp).pop();
@@ -681,7 +676,7 @@ function dropAtelier() {
 }
 function projA() {
   /* La fin prévue de l'Étude n'est pas affichée : elle dépend de la question « Durées » (note de revue en E14). */
-  return { id: 'A', name: 'Projet A', owner: 'admin', mid: 'atelier', v: '1.0', ans: { crit: 'Élevée', dp: 'Oui', fourn: 'Non' }, cur: 's2',
+  return { id: 'A', name: 'Projet A', owner: 'admin', mid: 'atelier', v: '1.0.0', ans: { crit: 'Élevée', dp: 'Oui', fourn: 'Non' }, cur: 's2',
     passed: { s1: 'le 4 novembre' }, planned: {}, docs: { d1: { st: 'Validé' }, d2: { st: 'Validé' } }, meets: {}, dec: {},
     hist: [
       { d: 'le 3 novembre', t: 'Projet créé avec « Méthode Atelier », version 1.0' },
@@ -690,28 +685,28 @@ function projA() {
       { d: 'le 10 novembre', t: 'Document « Dossier d’étude » : Validé' }], prev: null };
 }
 function projB() {
-  return { id: 'B', name: 'Projet B', owner: 'admin', mid: 'atelier', v: '1.1', ans: { crit: 'Standard', dp: 'Non', fourn: 'Oui' }, cur: 's1', passed: {}, planned: {}, docs: {}, meets: {}, dec: {},
+  return { id: 'B', name: 'Projet B', owner: 'admin', mid: 'atelier', v: '1.1.0', ans: { crit: 'Standard', dp: 'Non', fourn: 'Oui' }, cur: 's1', passed: {}, planned: {}, docs: {}, meets: {}, dec: {},
     hist: [{ d: 'le 12 novembre', t: 'Projet créé avec « Méthode Atelier », version 1.1' }], prev: null };
 }
-function stageDraft10() { dropAtelier(); const m = makeAtelier(); m.drafts.push({ v: '1.0', def: atelierDef(), saved: atelierDef(), scen: defaultScen() }); S.methods.push(m); S.edit = { mid: 'atelier', v: '1.0' }; }
+function stageDraft10() { dropAtelier(); const m = makeAtelier(); m.drafts.push({ v: '1.0.0', def: atelierDef(), saved: atelierDef(), scen: defaultScen() }); S.methods.push(m); S.edit = { mid: 'atelier', v: '1.0.0' }; }
 function stagePub10(withA) {
   dropAtelier(); const m = makeAtelier();
-  m.versions.push({ v: '1.0', status: 'publiée', def: atelierDef(), date: 'le 2 novembre', by: 'Vous', note: 'Première version.' });
+  m.versions.push({ v: '1.0.0', status: 'publiée', def: atelierDef(), date: 'le 2 novembre', by: 'Vous', note: 'Première version.' });
   S.methods.push(m); if (withA) S.projects.push(projA());
 }
 function stagePub11() {
   stagePub10(true); const m = getM('atelier'); const def = dc(m.versions[0].def); applyExampleChanges(def);
-  m.versions.push({ v: '1.1', status: 'publiée', def, date: 'le 12 novembre', by: 'Vous', note: 'Fiche de risques et guide utilisateur ajoutés ; la réunion de bilan est retirée.' });
+  m.versions.push({ v: '1.1.0', status: 'publiée', def, date: 'le 12 novembre', by: 'Vous', note: 'Fiche de risques et guide utilisateur ajoutés ; la réunion de bilan est retirée.' });
   S.projects.push(projB());
 }
 const EX = 'Situation d’exemple chargée : ';
-function ensureDraft() { if (curD()) return null; stageDraft10(); return EX + 'le brouillon 1.0 de « Méthode Atelier ».'; }
-function ensurePub10() { const m = getM('atelier'); if (m && lastPub(m)) return null; stagePub10(false); return EX + '« Méthode Atelier » version 1.0 publiée, aucun projet.'; }
-function ensureA() { if (getP('A') && getM('atelier')) return null; stagePub10(true); return EX + '« Méthode Atelier » 1.0 publiée ; le projet A est à l’étape « Étude ».'; }
+function ensureDraft() { if (curD()) return null; stageDraft10(); return EX + 'le brouillon 1.0.0 de « Méthode Atelier ».'; }
+function ensurePub10() { const m = getM('atelier'); if (m && lastPub(m)) return null; stagePub10(false); return EX + '« Méthode Atelier » version 1.0.0 publiée, aucun projet.'; }
+function ensureA() { if (getP('A') && getM('atelier')) return null; stagePub10(true); return EX + '« Méthode Atelier » 1.0.0 publiée ; le projet A est à l’étape « Étude ».'; }
 function ensurePub11() {
   const m = getM('atelier'), A = getP('A'), lp = m && lastPub(m);
   if (m && A && lp && (vcmp(lp.v, A.v) > 0 || A.prev) && m.versions.filter(x => x.status === 'publiée').length >= 2) return null;
-  stagePub11(); return EX + '« Méthode Atelier » 1.0 et 1.1 publiées ; le projet A suit 1.0, le projet B suit 1.1.';
+  stagePub11(); return EX + '« Méthode Atelier » 1.0.0 et 1.1.0 publiées ; le projet A suit 1.0.0, le projet B suit 1.1.0.';
 }
 
 /* ---------- Rendu général ---------- */
@@ -803,13 +798,11 @@ const FIL = ['Studio', 'Nouvelle méthode', 'Ajouter mes étapes', 'Ajouter mes 
 function renderReview() {
   const t = S.testA, n = t.n;
   const lab = 'Test A : ' + n + ' ' + (n > 1 ? 'actions principales' : 'action principale') + ' (seuil : moins de 10)';
-  const st = t.done ? (n < 10 ? ' — réussi : la version 1.0 est publiée' : ' — seuil dépassé') : t.on ? ' — en cours' : (n ? ' — interrompu' : ' — il commence par « Créer avec un assistant »');
+  const st = t.done ? (n < 10 ? ' — réussi : la version 1.0.0 est publiée' : ' — seuil dépassé') : t.on ? ' — en cours' : (n ? ' — interrompu' : ' — il commence par « Créer avec un assistant »');
   const sel = (id, ch, cur, list) => '<select id="' + id + '" data-ch="' + ch + '" data-k="' + id + '">' + list.map(([v, l]) => '<option value="' + v + '"' + (v === cur ? ' selected' : '') + '>' + l + '</option>').join('') + '</select>';
   $review.innerHTML =
     '<p class="review-title">Outils de revue : ils ne font pas partie du logiciel</p>' +
     '<div class="review-row"><label for="rv-compte">Compte</label>' + sel('rv-compte', 'account', S.account, [['admin', 'Administrateur'], ['lecture', 'Lecture seule']]) +
-    '<label for="rv-mot">Mot des cartes</label>' + sel('rv-mot', 'word', S.word, [['Statut', 'Statut'], ['État', 'État']]) +
-    '<label for="rv-checks">Vérification</label>' + sel('rv-checks', 'checks', S.checks, [['a', 'liste actuelle de SM-24'], ['b', 'variante (b) de la relecture']]) +
     '<span class="testa' + (t.done && n < 10 ? ' ok' : '') + '">' + lab + st + '</span>' +
     btn('Recommencer la maquette', 'open-reset', { 'data-k': 'rv-reset' }, 'btn btn-sm') + '</div>' +
     '<details class="sommaire" data-k="rv-som"' + openAttr('rv-som', false) + '><summary>Aller à l’écran (18 écrans)</summary><ol>' +
@@ -894,7 +887,7 @@ function vGalerie() {
       (admin ? btn('Ajouter à l’espace', 'add-ready', { 'data-m': m.id, 'data-k': 'ready-' + m.id, 'aria-label': 'Ajouter ' + gq(m.name) + ' à l’espace' }, 'btn btn-sm') : '') + '</div></li>').join('') +
     '</ul></details>';
   /* Plus d'options : le tableau actuel de toutes les versions, gardé (D-133). */
-  const colName = S.word === 'Statut' ? 'État' : 'Statut';
+  const colName = 'État';
   const rows = []; S.methods.filter(m => m.origin !== 'pret').forEach(m => {
     m.versions.slice().sort((a, b) => vcmp(b.v, a.v)).forEach(x => rows.push([m, x.v, x.status === 'archivée' ? 'Archivée' : 'Publiée']));
     m.drafts.forEach(d => rows.push([m, d.v, 'Brouillon']));
@@ -924,7 +917,7 @@ function vAdapter() {
 function moreCreate(k) {
   return '<details class="plain" data-k="' + k + '-more"' + openAttr(k + '-more', false) + '><summary>Plus d’options</summary>' +
     '<div class="field"><label for="' + k + '-key">Nom court de la méthode</label><input type="text" id="' + k + '-key" data-k="' + k + '-key" maxlength="120" placeholder="proposé à partir du nom"><p class="hint">Sert à reconnaître la méthode quand vous l’échangez.</p></div>' +
-    '<div class="field"><label for="' + k + '-ver">Numéro de version</label><input type="text" id="' + k + '-ver" data-k="' + k + '-ver" maxlength="32" value="1.0"><p class="hint">Par exemple 1.0.</p></div>' +
+    '<div class="field"><label for="' + k + '-ver">Numéro de version</label><input type="text" id="' + k + '-ver" data-k="' + k + '-ver" maxlength="32" value="1.0.0"><p class="hint">Par exemple 1.0.0.</p></div>' +
     '<p class="note">Dans le logiciel : inchangés. La maquette ne tient pas compte de ces deux champs.</p></details>';
 }
 function vVide() {
@@ -938,8 +931,8 @@ function vVide() {
 }
 function createDraftMethod(name, def, origin, idWanted) {
   const id = idWanted && !getM(idWanted) ? idWanted : nid('m');
-  const m = { id, name, origin: origin || 'espace', ext: 0, versions: [], drafts: [{ v: '1.0', def, saved: dc(def), scen: defaultScen() }], archivedDrafts: [] };
-  S.methods.push(m); S.edit = { mid: id, v: '1.0' };
+  const m = { id, name, origin: origin || 'espace', ext: 0, versions: [], drafts: [{ v: '1.0.0', def, saved: dc(def), scen: defaultScen() }], archivedDrafts: [] };
+  S.methods.push(m); S.edit = { mid: id, v: '1.0.0' };
   return m;
 }
 
@@ -1060,7 +1053,7 @@ function buildFromWiz(w) {
   const byName = Object.fromEntries(steps.map(s => [s.name, s.id]));
   const def = { questions: [], qopts: null, kinds: true, appliesTo: (w.applies || '').trim(), closureDerogable: false, steps, points: [], docs: [], meets: [], rules: [] };
   const fem = n => /^(Fiche|Analyse|Note|Liste|Réunion)/.test(n);
-  if (V[3]) steps.forEach(s => { const p = w.pts[s.name]; if (p && p.on) def.points.push({ id: nid('p'), name: (p.name || '').trim() || 'Validation de l’étape ' + gq(s.name), step: s.id, level: 'bloquant', exc: false, f: true, exit: true }); });
+  if (V[3]) steps.forEach(s => { const p = w.pts[s.name]; if (p && p.on) def.points.push({ id: nid('p'), name: (p.name || '').trim() || 'Validation de l’étape ' + gq(s.name), step: s.id, level: 'obligatoire', exc: false, f: true, exit: true }); });
   if (V[4]) w.docs.filter(d => (d.name || '').trim()).forEach(d => { const sid = byName[d.step] || steps[0].id; const p = def.points.find(x => x.step === sid); def.docs.push({ id: nid('d'), name: d.name.trim(), step: sid, req: !!d.req, point: p ? p.id : null, f: fem(d.name) }); });
   if (V[5]) w.meets.filter(d => (d.name || '').trim()).forEach(d => def.meets.push({ id: nid('m'), name: d.name.trim(), step: byName[d.step] || steps[0].id, req: !!d.req, goal: d.goal || '', f: true }));
   if (V[6] && w.levelsOn) { const lv = w.levels.split(',').map(s => s.trim()).filter(Boolean); if (lv.length >= 2) { def.questions.push('crit'); def.qopts = { crit: lv }; } }
@@ -1100,7 +1093,7 @@ function vEditor() {
       (admin ? ' <span class="save-state">' + (dt ? '● Modifications non enregistrées.' : '✓ Brouillon enregistré.') + '</span>' : ''),
     actions: (admin ? btn('Enregistrer le brouillon', 'save-draft', { 'data-k': 'ed-save' }, dt ? 'btn btn-primary' : 'btn') : '') + btn('Retour aux méthodes', 'leave-editor', { 'data-k': 'ed-back' }) });
   if (m.id === 'atelier' && d.from && !d.exApplied && admin)
-    h += '<div class="review-note"><strong>Aide de la maquette</strong>Pour suivre l’exemple de la version 1.1, vous pouvez faire les changements vous-même ou ' +
+    h += '<div class="review-note"><strong>Aide de la maquette</strong>Pour suivre l’exemple de la version 1.1.0, vous pouvez faire les changements vous-même ou ' +
       btn('appliquer les changements d’exemple', 'apply-example', { 'data-k': 'ex-apply' }, 'link-button') + ' : 2 documents ajoutés, 1 réunion retirée, 3 règles de la méthode modifiées, 1 point de validation modifié.</div>';
   const tab = (s, l) => btn(l + (sub === s ? '<span class="sr-only"> (partie affichée)</span>' : ''), 'sub', { 'data-sub': s, 'data-k': 'tab-' + s, 'data-ta': '1', 'aria-current': sub === s ? 'page' : null }, 'btn btn-sm');
   h += '<nav class="editor-bar" aria-label="Parties de la méthode">' + tab('frise', 'Frise des étapes') + tab('regles', 'Règles de la méthode') +
@@ -1124,7 +1117,7 @@ function vMore(def, m, d) {
   h += '<details class="plain" data-k="ed-reg"' + openAttr('ed-reg', false) + '><summary>Réglages détaillés</summary><div class="actions">' +
     tabs.map((t, i) => btn(esc(t), 'reg-tab', { 'data-i': i, 'data-k': 'reg-' + i, 'aria-pressed': cur === i ? 'true' : 'false' }, 'btn btn-sm')).join('') + '</div>' +
     (cur !== undefined && cur !== null ? '<p class="note" role="status">Onglet ' + gq(esc(tabs[cur])) + ' : dans le logiciel, inchangé. Il n’est pas reproduit dans la maquette.</p>' : '') +
-    '<div class="review-note" style="margin-top:8px"><strong>Note de revue</strong>Ce sont les noms actuels des 9 onglets, qui restent accessibles. Après la réponse à la question « Mot carte » (SM-27), l’onglet « Étapes » deviendrait ' + gq(S.word === 'Statut' ? 'Statuts' : 'États') + ' et l’onglet « Phases » deviendrait « Étapes ».</div></details>';
+    '<div class="review-note" style="margin-top:8px"><strong>Note de revue</strong>Ce sont les noms actuels des 9 onglets, qui restent accessibles. Avec SM-27, l’onglet « Étapes » deviendrait « Statuts » (les statuts d’une carte) et l’onglet « Phases » deviendrait « Étapes ».</div></details>';
   if (admin) h += '<p style="margin-top:10px">' + btn('Archiver ce brouillon…', 'open-archive-d', { 'data-m': m.id, 'data-v': d.v, 'data-k': 'ed-arch', 'aria-label': 'Archiver le brouillon ' + d.v + ' de ' + gq(m.name) }, 'btn btn-sm btn-danger') + '</p>';
   return h + '</details>';
 }
@@ -1258,7 +1251,7 @@ function docForm(def, s, d0) {
 }
 function pointForm(def, s, p0) {
   const p = S.view.form ? Object.assign({}, p0 || {}, S.view.form) : p0;
-  const lv = p ? p.level : 'bloquant', e = S.view.err || '';
+  const lv = p ? p.level : 'obligatoire', e = S.view.err || '';
   const isExit = p ? !!p.exit : !exitOf(def, s.id);
   return '<div class="inline-form" data-k="ptform"><div class="field"><label for="fp-name">Nom du point de validation</label><input type="text" id="fp-name" data-k="fp-name" maxlength="80" value="' + esc(p ? p.name : '') + '"></div>' +
     '<p><label class="check"><input type="checkbox" id="fp-exit" data-k="fp-exit"' + (isExit ? ' checked' : '') + '> Sortie de l’étape : sa décision fait passer l’étape</label></p>' +
@@ -1384,17 +1377,17 @@ function vRegles(def) {
 }
 
 /* E09 Vérifier la méthode */
+function sevTag(p) { return p.sev === 'b' ? '<span class="sev sev-b"><span aria-hidden="true">⛔</span> Bloquant</span>' : '<span class="sev sev-w"><span aria-hidden="true">⚠</span> À vérifier</span>'; }
 function vProblemes(def, d) {
-  const list = problems(def, d.scen), ps = probSummary(list), info = probInfo(def);
+  const list = problems(def, d.scen), ps = probSummary(list);
   let h = '<section aria-labelledby="h-prob"><h2 id="h-prob">Vérifier la méthode</h2>';
   h += '<p role="status"><strong>' + esc(ps.text) + '</strong></p>';
-  h += '<ul class="rows">' + list.map((p, i) => '<li class="row"><div class="row-main"><span class="sev ' + (p.sev === 'b' ? 'sev-b">⛔ Bloquant' : 'sev-w">⚠ À vérifier') + '</span> : ' + esc(p.text) + '</div><div class="row-actions">' +
-    btn(p.label, 'go-prob', { 'data-i': i, 'data-k': 'gp-' + i, 'aria-label': p.aria, 'data-ta': '1' }, 'btn btn-sm') + '</div></li>').join('') + '</ul>';
-  if (info.length) h += '<div class="info-block"><p><strong>Pour information (non compté)</strong> : ' + esc(pl(info.length, 'document n’a', 'documents n’ont')) + ' pas de modèle de document associé : ' + esc(listAnd(info.map(x => gq(x.name)))) + '.</p></div>';
+  h += '<ul class="rows">' + list.map((p, i) => '<li class="row"><div class="row-main">' + sevTag(p) + ' : ' + esc(p.text) + '</div><div class="row-actions">' +
+    btn(p.label, 'go-prob', { 'data-i': i, 'data-k': 'gp-' + i, 'aria-label': p.aria }, 'btn btn-sm') + '</div></li>').join('') + '</ul>';
   h += ps.b ? '<p class="muted">Un problème bloquant empêche de publier. Chaque lien mène à l’élément à corriger.</p>' : '<p class="muted">Aucun problème bloquant : vous pouvez publier. Les points « à vérifier » ne bloquent pas, mais le bouton de publication les rappellera.</p>';
   if (list.some(p => p.empty)) h += '<div class="review-note"><strong>Note de revue</strong>La maquette ne montre pas les sortes d’élément : elle tient pour vide une méthode sans étape, document, réunion ni point de validation, créée par « Créer une méthode vide ». Une méthode sans étape mais avec des sortes reste publiable : c’est l’écart au §7 gardé (Méthode simple, Méthode vierge, Tableau libre).</div>';
-  h += '<div class="review-note"><strong>Note de revue</strong>Rien n’est truqué : la maquette applique ' + (S.checks === 'b' ? 'la variante (b) proposée par la relecture : « aucun point » ne compte que pour une méthode qui n’en a aucun, et « document sans modèle » est montré sans être compté' : 'la liste actuelle des contrôles de SM-24') +
-    ' (sélecteur « Vérification » des outils de revue). Avec les données d’exemple, aucune des deux ne donne les nombres du cahier (« 3 problèmes détectés — 1 bloquant — 2 à vérifier ») : SM-01 réécrit l’exemple d’E09 et les nombres de SM-10. Ne sont pas représentés : cycle impossible, point inaccessible, identifiant incohérent, étape très complexe, corruption de modèle.</div>';
+  h += '<div class="review-note"><strong>Note de revue</strong>Une seule liste de contrôles, celle de SM-24 telle qu’écrite : aucune situation cachée, aucune règle inventée. Chaque étape sans point est comptée, la première comprise. Un document sans modèle associé n’est pas compté, car une première version n’a jamais de modèle (écart au §22, écrit). Non représentés ici : cycle, point inaccessible, identifiant incohérent, étape très complexe, corruption de modèle, champ lu par une règle de la méthode puis retiré.</div>';
+  h += '<div class="review-note"><strong>Note de revue</strong>Glossaire : « bloquant » est ici la gravité d’un problème de la vérification. Ce n’est pas un niveau de point : un point de validation est « pour information » ou « obligatoire ».</div>';
   return h + '</section>';
 }
 
@@ -1425,7 +1418,7 @@ function vEssayer(def, d) {
     const qs = def.questions.filter(q => st('q:' + q).req);
     if (qs.length) h += '<h4>Questions rendues obligatoires</h4><ul class="res">' + qs.map(q => '<li>' + esc(Q[q].name) + mark(i, 'q:' + q) + '</li>').join('') + '</ul>';
     h += '<h4>Obligations</h4><p>' + pl(nReq, 'document obligatoire', 'documents obligatoires') + ' et ' + pl(mReq, 'réunion obligatoire', 'réunions obligatoires') + '.</p>';
-    const bl = pts.filter(p => p.level === 'bloquant').map(p => ({ p, d: demanded(def, r, p) })).filter(x => x.d.length);
+    const bl = pts.filter(p => p.level === 'obligatoire').map(p => ({ p, d: demanded(def, r, p) })).filter(x => x.d.length);
     h += '<h4>Blocages possibles</h4><ul class="res">' + (bl.map(x => '<li>' + esc(gq(x.p.name)) + ' attendra : ' + esc(listAnd(x.d.map(y => y.name))) + '.</li>').join('') || '<li class="muted">Aucun.</li>') + '</ul>';
     if (i >= 2) h += btn('Retirer ce scénario', 'scen-del', { 'data-i': i, 'data-k': 'sd-' + i }, 'btn btn-sm btn-ghost');
     h += '</section>';
@@ -1459,7 +1452,7 @@ function vMethode() {
     h += '<h2>Contenu de la version ' + esc(cur.v) + '</h2>';
     h += cur.def.steps.length ? '<ol class="frise">' + cur.def.steps.map((s, i) => '<li><div class="step-wrap"><div class="step-btn" style="cursor:default"><span class="step-num">Étape ' + (i + 1) + '</span><span class="step-name">' + esc(s.name) + '</span><span class="step-meta">' + countTxt(cur.def, s) + '</span></div></div>' + (i < cur.def.steps.length - 1 ? '<span class="step-sep" aria-hidden="true">→</span>' : '') + '</li>').join('') + '</ol>' : '<p class="muted">' + esc(m.desc || 'Sans étapes.') + '</p>';
   }
-  const colName = S.word === 'Statut' ? 'État' : 'Statut';
+  const colName = 'État';
   h += '<h2>Versions</h2><div class="table-wrap"><table class="table"><thead><tr><th scope="col">Version</th><th scope="col">' + colName + '</th><th scope="col">Publiée</th><th scope="col">Note de version</th><th scope="col">Actions</th></tr></thead><tbody>';
   drafts.forEach(d => {
     h += '<tr><td class="num">' + esc(d.v) + '</td><td>Brouillon</td><td>—</td><td>' + (d.from ? 'Créé depuis la version ' + esc(d.from) : '—') + '</td><td><div class="actions">' +
@@ -1538,7 +1531,7 @@ function docLine(P, def, res, d) {
   let a = '';
   if (!rec) { s += 'à fournir'; if (w) a = btn('Créer ce document', 'p-doc', { 'data-p': P.id, 'data-id': d.id, 'data-to': 'À faire', 'data-k': 'pd-' + d.id, 'aria-label': 'Créer le document ' + gq(d.name) }, 'btn btn-sm'); }
   else {
-    s += esc(S.word) + ' : ' + esc(rec.st) + (rec.st === 'Validé' ? ' — <span class="badge badge-success">✓ fourni</span>' : ' — à fournir');
+    s += 'Statut : ' + esc(rec.st) + (rec.st === 'Validé' ? ' — <span class="badge badge-success">✓ fourni</span>' : ' — à fournir');
     if (w && rec.st === 'À faire') a = btn('Passer à « En cours »', 'p-doc', { 'data-p': P.id, 'data-id': d.id, 'data-to': 'En cours', 'data-k': 'pd-' + d.id }, 'btn btn-sm');
     if (w && rec.st === 'En cours') a = btn('Passer à « Validé »', 'p-doc', { 'data-p': P.id, 'data-id': d.id, 'data-to': 'Validé', 'data-k': 'pd-' + d.id }, 'btn btn-sm');
   }
@@ -1599,7 +1592,7 @@ function vProjet() {
       let a = '';
       if (w && !rec) a = btn('Créer cette réunion', 'p-meet', { 'data-p': P.id, 'data-id': x.id, 'data-to': 'Prévue', 'data-k': 'pm-' + x.id }, 'btn btn-sm');
       if (w && rec && rec.st === 'Prévue') a = btn('Passer à « Tenue »', 'p-meet', { 'data-p': P.id, 'data-id': x.id, 'data-to': 'Tenue', 'data-k': 'pm-' + x.id }, 'btn btn-sm');
-      return '<li class="row"><div class="row-main"><strong>' + esc(x.name) + '</strong> — ' + (st.req ? 'obligatoire' : 'facultative') + why + ' — ' + (rec ? esc(S.word) + ' : ' + esc(rec.st) + (rec.st === 'Tenue' ? ' — tenue' : '') : 'à tenir') + '</div>' + (a ? '<div class="row-actions">' + a + '</div>' : '') + '</li>';
+      return '<li class="row"><div class="row-main"><strong>' + esc(x.name) + '</strong> — ' + (st.req ? 'obligatoire' : 'facultative') + why + ' — ' + (rec ? 'Statut : ' + esc(rec.st) + (rec.st === 'Tenue' ? ' — tenue' : '') : 'à tenir') + '</div>' + (a ? '<div class="row-actions">' + a + '</div>' : '') + '</li>';
     }).join('') || '<li class="empty">Aucune réunion attendue.</li>') + '</ul>';
     if (!ex && w) {
       const idx = def.steps.indexOf(cs), nx = def.steps.slice(idx + 1).find(s => !P.passed[s.id]);
@@ -1620,7 +1613,7 @@ function vProjet() {
     return '<li><strong>' + esc(s.name) + '</strong> : ' + esc(ds.concat(ms).join(', ') || 'rien d’obligatoire') + '</li>';
   }).join('') + '</ul></details>';
   h += '<h2>Historique</h2><ul class="hist">' + P.hist.map(x => '<li>' + esc(x.d) + ' — ' + esc(x.t) + '</li>').join('') + '</ul>';
-  h += '<p class="hint">Sur le tableau des cartes, la case « Terminé » ne rend jamais un document fourni, et déplacer une carte ne change jamais son ' + (S.word === 'Statut' ? 'statut' : 'état') + '.</p>';
+  h += '<p class="hint">Sur le tableau des cartes, la case « Terminé » ne rend jamais un document fourni, et déplacer une carte ne change jamais son statut.</p>';
   return h;
 }
 function pCounts(P) { return { docs: Object.values(P.docs).filter(x => x.st === 'Validé').length, dec: Object.keys(P.dec).length, hist: P.hist.length }; }
@@ -1706,10 +1699,10 @@ function importFiles() {
   const d12 = dc(base); d12.docs.push({ id: 'd90', name: 'Plan de prévention', step: 's3', req: false, point: null });
   const other = atelierDef(); other.appliesTo = 'Projets d’une autre équipe.';
   return [
-    { id: 'f1', label: 'Méthode Atelier, version 1.2 (reçue de Marie)', name: 'Méthode Atelier', v: '1.2', def: d12, kind: 'same' },
-    { id: 'f2', label: 'Méthode Atelier, version 1.0, d’une autre équipe', name: 'Méthode Atelier', v: '1.0', def: other, kind: 'other' },
-    { id: 'f3', label: 'Méthode Visites, version 1.0, créée avant le Studio', name: 'Méthode Visites', v: '1.0', def: plainDef(['Préparation', 'Visite', 'Compte rendu']), kind: 'old' },
-    { id: 'f4', label: 'Méthode Atelier, version 3.0, créée par une version plus récente', kind: 'future' },
+    { id: 'f1', label: 'Méthode Atelier, version 1.2.0 (reçue de Marie)', name: 'Méthode Atelier', v: '1.2.0', def: d12, kind: 'same' },
+    { id: 'f2', label: 'Méthode Atelier, version 1.0.0, d’une autre équipe', name: 'Méthode Atelier', v: '1.0.0', def: other, kind: 'other' },
+    { id: 'f3', label: 'Méthode Visites, version 1.0.0, créée avant le Studio', name: 'Méthode Visites', v: '1.0.0', def: plainDef(['Préparation', 'Visite', 'Compte rendu']), kind: 'old' },
+    { id: 'f4', label: 'Méthode Atelier, version 3.0.0, créée par une version plus récente', kind: 'future' },
     { id: 'f5', label: 'Méthode Accueil, fichier modifié après l’export', kind: 'broken' }];
 }
 function vImporter() {
@@ -1907,14 +1900,14 @@ const ACT = {
     if (S.methods.some(m => m.name === name)) { S.view.err = 'Une méthode porte déjà ce nom : choisissez-en un autre.'; return rerender({ focus: 'ad-name' }); }
     const src = getM(mid), def = dc(verDef(src, v)); def.appliesTo = '';
     createDraftMethod(name, def, 'espace');
-    go({ name: 'editor', sub: 'frise' }, { flash: { html: 'Copie créée : ' + esc(gq(src.name)) + ' ne change pas. Brouillon 1.0 : rien n’est publié.' } });
+    go({ name: 'editor', sub: 'frise' }, { flash: { html: 'Copie créée : ' + esc(gq(src.name)) + ' ne change pas. Brouillon 1.0.0 : rien n’est publié.' } });
   },
   'empty-ok': () => {
     const name = (val('vd-name') || '').trim(); S.view.typed = name;
     if (!name) { S.view.err = 'Donnez un nom à votre méthode.'; return rerender({ focus: 'vd-name' }); }
     if (S.methods.some(m => m.name === name)) { S.view.err = 'Une méthode porte déjà ce nom : choisissez-en un autre.'; return rerender({ focus: 'vd-name' }); }
     createDraftMethod(name, plainDef([], null, false), 'espace');
-    go({ name: 'editor', sub: 'frise' }, { flash: { html: 'Brouillon 1.0 créé : rien n’est publié.' }, focus: 'add-step' });
+    go({ name: 'editor', sub: 'frise' }, { flash: { html: 'Brouillon 1.0.0 créé : rien n’est publié.' }, focus: 'add-step' });
   },
   /* Assistant */
   'wiz-next': () => { const w = S.wiz; saveWiz(); w.err = wizValidate(w); if (w.err) return rerender({ focus: w.page === 1 ? 'w-name' : 'w-steps' }); w.page++; w.visited[w.page] = true; rerender({ focus: 'h1' }); },
@@ -1984,7 +1977,7 @@ const ACT = {
     S.view.edit = null; rerender({ focus: 'doc-' + d.id });
   },
   'save-point': b => {
-    const def = curD().def, id = b.dataset.id, name = (val('fp-name') || '').trim(), r = document.querySelector('input[name="fp-level"]:checked'), level = r ? r.value : 'bloquant', exc = chk('fp-exc'), exit = !!chk('fp-exit');
+    const def = curD().def, id = b.dataset.id, name = (val('fp-name') || '').trim(), r = document.querySelector('input[name="fp-level"]:checked'), level = r ? r.value : 'obligatoire', exc = chk('fp-exc'), exit = !!chk('fp-exit');
     const needs = id && def.docs.some(x => x.point === id && (x.req || def.rules.some(y => y.t === 'd:' + x.id && y.e === 'oblig')));
     S.view.err = !name ? 'Donnez un nom au point de validation.' : (level === 'info' && exit) ? 'La sortie d’une étape ne peut pas être « pour information ».' :
       (level === 'info' && needs) ? 'Un document obligatoire ne peut pas dépendre d’un point « pour information ».' : '';
@@ -2014,7 +2007,7 @@ const ACT = {
     rerender({ flash: { html: esc(txt), kind: 'info', actions: [{ label: 'Annuler le retrait', a: 'undo' }] }, focus: 'fl-undo' });
   },
   'fix-recreate': b => { const def = curD().def, d = def.docs.find(x => x.id === b.dataset.id);
-    def.points.push({ id: d.point, name: d.pointName, step: d.step, level: 'bloquant', exc: false, f: true, exit: d.pointExit !== false && !exitOf(def, d.step) });
+    def.points.push({ id: d.point, name: d.pointName, step: d.step, level: 'obligatoire', exc: false, f: true, exit: d.pointExit !== false && !exitOf(def, d.step) });
     def.docs.forEach(y => { if (y.point === d.point) { delete y.pointName; delete y.pointExit; } });
     S.flash = afterFix(); rerender({ focus: 'doc-' + d.id }); },
   'fix-attach': b => { const def = curD().def, d = def.docs.find(x => x.id === b.dataset.id), p = val('fix-sel-' + d.id); if (!p) return;
@@ -2158,8 +2151,6 @@ const ACT = {
 };
 const CH = {
   account: t => { S.account = t.value; S.modal = null; S.menu = null; Object.assign(S.view, { edit: null, ruleEdit: null, tpl: false, addStep: false, passWarn: false }); render(); },
-  word: t => { S.word = t.value; render(); },
-  checks: t => { S.checks = t.value; render(); },
   scen: t => { const d = curD(); d.scen[+t.dataset.i][t.dataset.q] = t.value; render(); },
   'step-opt': t => { const s = curD().def.steps.find(x => x.id === S.view.sel); if (!s) return; s[t.dataset.f] = t.value; if (t.tagName === 'SELECT') render(); },
   'np-method': t => { const [mid, v] = t.value.split('|'); S.view.mid = mid; S.view.v = v; S.view.typed = val('np-name'); render(); },
@@ -2187,7 +2178,7 @@ function jumpTo(h, explicit) {
     case 'problemes': {
       if (explicit) {
         const pre = [];
-        if (!curD() || S.edit.mid !== 'atelier') { stageDraft10(); pre.push(EX + 'le brouillon 1.0 de « Méthode Atelier ».'); }
+        if (!curD() || S.edit.mid !== 'atelier') { stageDraft10(); pre.push(EX + 'le brouillon 1.0.0 de « Méthode Atelier ».'); }
         const d = curD();
         if (!problems(d.def, d.scen).some(p => p.sev === 'b') && seedNamedError(d.def)) { d.saved = dc(d.def); pre.push('Situation d’exemple, annoncée : dans ce brouillon, le point « Recette prononcée » a été retiré ; le document « Procès-verbal de recette » le demande encore. Rien d’autre n’est changé.'); }
         msg = pre.join(' ') || null;
@@ -2199,7 +2190,7 @@ function jumpTo(h, explicit) {
     case 'nouveau-projet': msg = ensurePub10(); return go({ name: 'nouveau-projet', mid: 'atelier', v: lastPub(getM('atelier')).v }, { flash: fl(msg) });
     case 'projet-avance': msg = ensureA(); return go({ name: 'projet', pid: 'A' }, { flash: fl(msg) });
     case 'projet-version-1-0': { const m = getM('atelier'), A = getP('A'), lp = m && lastPub(m);
-      if (!(m && A && lp && vcmp(lp.v, A.v) > 0)) { stagePub11(); msg = EX + '« Méthode Atelier » 1.0 et 1.1 publiées ; le projet A suit 1.0, le projet B suit 1.1.'; }
+      if (!(m && A && lp && vcmp(lp.v, A.v) > 0)) { stagePub11(); msg = EX + '« Méthode Atelier » 1.0.0 et 1.1.0 publiées ; le projet A suit 1.0.0, le projet B suit 1.1.0.'; }
       return go({ name: 'projet', pid: 'A' }, { flash: fl(msg) }); }
     case 'changer-version': msg = ensurePub11(); return go({ name: 'changer', pid: 'A' }, { flash: fl(msg) });
     case 'importer': if (explicit) msg = ensurePub11(); return go({ name: 'importer' }, { flash: fl(msg) });
