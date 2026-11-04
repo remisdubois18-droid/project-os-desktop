@@ -12851,3 +12851,5 @@ générale détecte l'ancien transport par le cas 99 Mio (mémoire vivante ≥ t
 2026-11-04 — **Annonce d'ORCH (P-6) : passage accordé à CAL-JOURS-DE-TRAVAIL, lot CAL-c** (D-150 ; jours de chaque personne) pour `src/core/access/catalog.ts` (lignes `workcal.*`). Mécanisme décidé par ORCH (D-150, réversible) : jours d'une personne à compte rattachés au compte, écrits par ce compte ou l'Administrateur ; personne sans compte : Administrateur seul ; méthode d'écriture permise au catalogue, règle appliquée par le service, sans trace de refus pour une lecture.
 
 2026-11-04 — **Annonce d'ORCH (P-6) : passage accordé à SM-08-STUDIO-CONFIDENTIALITE** (D-152) pour `src/backend/modules/access/service.ts` (filtres de résultat seulement, aucune règle de droit changée).
+
+2026-11-05 — **Annonce d'ORCH (P-6) à K** (D-158) : `src/core/access/catalog.ts` reçoit un drapeau `callerChecked` sur `workcal.get` et `workcal.setPerson` (Demande 24 de CAL-c, faite par ORCH) ; `access/service.ts` : `check()` (ORCH) et `readableProjectCount` (SM-07).
