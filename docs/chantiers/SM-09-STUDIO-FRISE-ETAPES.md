@@ -38,6 +38,8 @@
 
 2026-11-04 — **Lancement par ORCH en autonomie** (D-147, D-154). SM-06 (cœur), SM-08 (droits), CAL-c et SM-04 (en intégration) tournent : n'y touche pas. Enchaîne SANS demander de validation ; arrête-toi à la fin prouvée et poussée, ou si une décision manque réellement. Leçons : e2e COMPLET avant de livrer ; essais rouges constatés d'abord ; droit lu puis `decisionFor`/`callFor` (D-121) ; aucun essai qui fige des totaux de tout le produit ; `getByRole`/`getByLabel` jamais ambigus ; pousse souvent.
 
+2026-11-04 — **Note d'ORCH (D-156)** : à l'intégration de SM-04, `uniqueKey` et `uniqueFieldKey` (`src/core/studio/editing.ts`) ont reçu l'exclusion des clés refusées par la garde d'entrée (`constructor`, `prototype`, `__proto__`) et à l'écriture du brouillon (`category`) ; essai `tests/unit/sm04-cles-studio.test.ts`. Garde ce comportement en fusionnant la base ; ta « clé neuve jamais reprise » s'ajoute à ces exclusions.
+
 ## Demandes au coordinateur
 
 ## Limites

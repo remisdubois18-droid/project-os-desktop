@@ -231,14 +231,14 @@ describe('blocs de modules contrôlés hors du Studio (écart EC-15, réponse G-
     expect((await app.call('methods.publish', { key: draft.key, version: draft.version })).status).toBe('published');
   });
 
-  it('import d’une définition au bloc invalide : accepté avec avertissements, tracé ; bloc valide sans avertissement', async () => {
+  it('import d’une définition au bloc invalide : refusé, rien d’écrit (SM-04, ARB-R-21 ; le relais du fichier du projet garde l’avertissement : sm04-relais) ; bloc valide sans avertissement', async () => {
     const base = (await app.call('methods.get', { key: 'builtin.simple', version: '1.3.0' })).definition;
-    const imported = await app.call('methods.importDefinition', { definition: { ...base, key: 'venue.ailleurs', name: 'Venue d’ailleurs', modules: { risks: invalidRisks } } });
-    expect(imported.created).toBe(true);
-    expect(imported.warnings?.length).toBeGreaterThan(0);
-    expect(imported.warnings?.every((i) => i.path?.startsWith('modules.risks'))).toBe(true);
-    const event = (await app.call('history.list', { limit: 5 })).find((e) => e.entityKind === 'method' && e.action === 'imported');
-    expect(event?.data).toMatchObject({ moduleWarnings: imported.warnings!.length });
+    const before = (await app.call('history.list', { limit: 1000 })).length;
+    const refused = app.call('methods.importDefinition', { definition: { ...base, key: 'venue.ailleurs', name: 'Venue d’ailleurs', modules: { risks: invalidRisks } } });
+    await expect(refused).rejects.toMatchObject({ code: 'VALIDATION', message: 'Cette méthode contient des erreurs : elle ne peut pas être importée.' });
+    await expect(refused).rejects.toMatchObject({ details: expect.arrayContaining([expect.objectContaining({ path: expect.stringMatching(/^modules\.risks/) })]) });
+    expect((await app.call('methods.list', { includeDrafts: true })).some((m) => m.key === 'venue.ailleurs')).toBe(false);
+    expect((await app.call('history.list', { limit: 1000 })).length).toBe(before);
 
     const clean = await app.call('methods.importDefinition', { definition: { ...base, key: 'venue.propre', name: 'Propre' } });
     expect(clean.created).toBe(true);
