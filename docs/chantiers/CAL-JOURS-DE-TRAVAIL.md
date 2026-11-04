@@ -659,6 +659,29 @@ Cas particuliers : si Q3 reçoit la réponse 3, CAL-g et la partie « référenc
 - **CAL-i**, passage à annoncer, non encore annoncé : `src/backend/modules/projectfile/select.ts` et `verify.ts` (F1A) ; l'écrivain de la copie (F3, F3D) ; l'écran « Voir ce qui voyage » (F3, F3D) ; essais `cal-pret-*`.
 - **CAL-j**, passage à annoncer, non encore annoncé : `src/core/domain/project-relay.ts`, `relay-text.ts` et `relay-guard.ts` (F3, F3B ; F3D) ; `src/backend/modules/projectfile/relay.ts` (titulaire du prêt) ; `scripts/check-boundaries.mjs` ; les essais et e2e relevés.
 
+## Relance 1 de CAL-c (D-156, 2026-11-04)
+
+À l'intégration, une relecture adverse indépendante (8 relecteurs, chaque constat contre-vérifié par deux sceptiques) a confirmé ces défauts sur le code de CAL-c. Pour chacun : essai rouge constaté et commité d'abord, correctif minimal, vert.
+
+1. **[grave]** Sans compte choisi en mode équipe, `workcal.setPerson` et `workcal.get` décident pour le profil du poste (identifiant de l'Administrateur). Attendu : aucun droit, comme toute méthode ordinaire.
+2. Choix mémorisé d'un Administrateur protégé par code, coffre vide ou verrouillé : `callerAccount` refuse (`missing-verifier`), `workcal.*` contournent ce refus. Contrainte : ne pas toucher `access/service.ts` (SM-08) ; sinon Demande avec diff et essai `it.fails`.
+3. Retour au mode individuel : la seule personne ne peut plus écrire les jours rattachés à un compte ; l'écran crée une seconde ligne masquée.
+4. Export anonymisé : l'identifiant `n:<empreinte>` d'une personne sans compte est un SHA-256 tronqué du nom, sans sel, gardé en clair (`workcal_people.id`, `workcal_person_days.person`/`.id`, `workcal_person_rhythms.person`/`.id`, `events.entity_id`).
+5. Personne sans compte dont le nom devient celui d'un compte : ligne figée, `calendarFor` bascule selon l'ordre des lignes.
+6. Écran : personne repérée par son nom alors que ses jours sont rattachés à un compte, ou l'inverse (jours vides, « Jours retirés » mélangés, « Enregistrer » refusé).
+7. Un compte qui écrit pour tous sans tout lire voit un éditeur vide pour une autre personne et l'écrase.
+8. Rythme sans date « À partir du » : jeté sans phrase, « Jours enregistrés. » ; vider la date d'un rythme existant le retire sans geste « Retirer ».
+9. Appel « pour voir » de `access.accounts` : refus inscrit au Journal à chaque ouverture.
+10. Saisie perdue sans avertissement (UI-02 : `useDirtyGuard`, `confirmLeaveGuards`).
+11. Demande 23 (a) : essai d'une opération `workcal.setPerson` forgée pour le compte d'un autre, poussée au point.
+
+**Décisions d'ORCH (D-156, réversibles)** : (a) espace individuel : la seule personne écrit tout, y compris les jours rattachés à un compte encore présent ; l'écran propose ces personnes par leur compte, jamais par un nom ; (b) espace en équipe : une ligne « par nom » devenue celle d'un compte reste modifiable et retirable par l'Administrateur ; seule la création d'une ligne par ce nom est refusée, aucune ligne n'est rattachée en silence ; (c) `calendarFor` : la personne à compte l'emporte sur la sans-compte de même nom, jamais l'ordre des lignes ; l'écran le dit (« jours d'avant le compte, non comptés ») ; (d) écrire pour autrui exige de lire toutes les personnes : `admin` = `workcal.setTeam` et `workcal.people`, sinon le service refuse sans nom ni existence ; (e) les jours retirés sont reconnus par l'identité de la ligne (`WorkcalWithdrawn` porte `account`/identifiant), jamais par le nom affiché.
+
+Journal de la relance (une ligne par point) :
+
+- 2026-11-04, étape 0 : `origin/claude/scr-integration` fusionné (merge), `npm ci --ignore-scripts` et `ensure-electron` faits ; Electron 44.10.2, zod 4.6.7 (D-155).
+- 2026-11-04, essais rouges `tests/integration/cal-personnes-relance1.test.ts` constatés : 7 en échec (points 1, 2 administrateur, 3, 4, 5 (b) et (c), 7) ; point 11 : déjà refusé (essai vert, preuve ajoutée) ; point 2 compte limité : `it.fails` (Demande 24).
+
 ## Journal
 
 (Une ligne par étape.)
