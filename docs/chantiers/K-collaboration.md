@@ -12849,3 +12849,5 @@ générale détecte l'ancien transport par le cas 99 Mio (mémoire vivante ≥ t
 2026-11-04 — **Annonce d'ORCH (P-6) : passage accordé à SM-05-STUDIO-JOURNAL-TECHNIQUE** (D-144) pour `src/core/access/catalog.ts` (uniquement la ligne de la méthode d'export du journal technique, si elle existe).
 
 2026-11-04 — **Annonce d'ORCH (P-6) : passage accordé à CAL-JOURS-DE-TRAVAIL, lot CAL-c** (D-150 ; jours de chaque personne) pour `src/core/access/catalog.ts` (lignes `workcal.*`). Mécanisme décidé par ORCH (D-150, réversible) : jours d'une personne à compte rattachés au compte, écrits par ce compte ou l'Administrateur ; personne sans compte : Administrateur seul ; méthode d'écriture permise au catalogue, règle appliquée par le service, sans trace de refus pour une lecture.
+
+2026-11-04 — **Annonce d'ORCH (P-6) : passage accordé à SM-08-STUDIO-CONFIDENTIALITE** (D-152) pour `src/backend/modules/access/service.ts` (filtres de résultat seulement, aucune règle de droit changée).

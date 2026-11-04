@@ -34,6 +34,8 @@ Tout autre fichier (écran de migration, contrats) : écris une Demande et conti
 
 2026-11-04 — **Lancement par ORCH en autonomie** (D-147) après l'intégration de SM-04. Enchaîne SANS demander de validation ; arrête-toi à la fin prouvée et poussée, ou si une décision manque réellement. Leçons : e2e COMPLET avant de livrer ; essais rouges constatés d'abord ; `decisionFor`/`callFor` (D-121) ; pousse souvent.
 
+2026-11-04 — **Précision d'ORCH (D-153)** : lancé alors que SM-04 (livré) est en vérification d'intégration avec CAL-c, hors de la tête de base. Ne touche ni `core/methods.ts`, ni `projectfile/verify.ts`, ni les essais `sm04-*` ; la fusion avec SM-04 se fera à ton intégration.
+
 ## Demandes au coordinateur
 
 ## Limites
