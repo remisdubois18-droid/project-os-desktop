@@ -771,3 +771,5 @@ cas UTF-16 distinctes du verify9 rouge conservé.
 13 octobre 2026 — COORD : QA-03 UTF-16 vise désormais le bloc de limites CSV par son résumé ; la phrase commune seule correspond à deux blocs de formats. Assertions de cardinalité, visibilité et absence de « UTF-16 refusé » conservées. Aucun code produit modifié.
 
 13 octobre 2026 — COORD : le doublon CSV/Imports de l’inventaire est supprimé par FORMATS ; l’écran conserve 31 formats distincts, 40 lignes couvertes et 15 lignes Tableur. Les deux attentes de formats.spec sont réalignées, aucun parcours ni contrôle de fidélité supprimé. QA-03 conserve son assertion d’un seul détail CSV.
+
+2026-11-04 — **Annonce d'ORCH (P-6) : passage accordé à SM-02-STUDIO-REFERENCES** (D-142) pour le fichier neuf `tests/qualite/studio-performance.spec.ts` (banc de mesure du Studio, mission §33), « uniquement » ce fichier.
