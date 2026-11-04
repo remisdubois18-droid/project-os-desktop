@@ -16,11 +16,13 @@ import {
   type MethodOrigin,
   type MethodStatus,
 } from '../../../core/contracts/method';
-import { validateMethodDefinition } from '../../../core/domain/method-validation';
+import { assertGuardedJson } from '../../../core/domain/input-guard';
+import { draftReservedKeyIssues, methodBoundIssues, validateMethodDefinition } from '../../../core/domain/method-validation';
 import { bumpMinor, compareSemver, maxSemver } from '../../../core/domain/semver';
 import { slugify } from '../../../core/domain/text';
 import { BUILTIN_METHODS } from '../../../core/methods/builtin';
 import { copyName, isLibraryKey, libraryEntry, matchesLibrary } from '../../../core/studio/library';
+import { simulateMethod } from '../../../core/studio/simulation';
 import { starterPublicationIssues } from '../../../core/studio/starter-items';
 import { checksumOf } from '../../util/hash';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -192,6 +194,7 @@ export class MethodService {
   }
 
   validate(definition: unknown): Issue[] {
+    assertGuardedJson(definition);
     const v = validateMethodDefinition(definition);
     return v.ok && v.definition ? this.moduleBlockIssues(v.definition) : v.issues;
   }
@@ -215,6 +218,35 @@ export class MethodService {
       }
     }
     return issues;
+  }
+
+  /**
+   * Barre unique « zéro bloquant » (SM-04, UC-13) de la publication et de l'import d'un fichier de méthode ou de la bibliothèque :
+   * blocs de modules invalides (y compris les éléments de départ), prérequis de jalon jamais remplissable (P3), contrôle « erreur »
+   * jamais satisfait. La structure (`validateMethodDefinition`) est contrôlée avant. Réservée à l'écriture : une version déjà
+   * enregistrée reste lisible, et le relais du fichier du projet ne s'y heurte jamais (D-139 Q-RELAIS : `relayIssues`).
+   */
+  barIssues(def: MethodDefinition): Issue[] {
+    const issues: Issue[] = [...this.moduleBlockIssues(def)];
+    for (const f of simulateMethod(def).findings) {
+      const isMilestone = f.rule === 'impossible_condition' && /^(phases\[\d+\]\.exit|closure)\.checks\[\d+\]/.test(f.path ?? '');
+      const rule = f.rule === 'impossible_rule' ? /^objectTypes\[(\d+)\]\.rules\[(\d+)\]$/.exec(f.path ?? '') : null;
+      const isErrorRule = !!rule && def.objectTypes[Number(rule[1])]?.rules?.[Number(rule[2])]?.severity === 'error';
+      if (isMilestone || isErrorRule) issues.push({ path: f.path ?? '', message: f.message });
+    }
+    return issues;
+  }
+
+  /** Problèmes bloquants qu'une méthode reçue dans un fichier du projet porte et qui y sont tolérés (relais, D-139 Q-RELAIS). */
+  relayIssues(def: MethodDefinition): Issue[] {
+    return [...methodBoundIssues(def), ...this.barIssues(def)];
+  }
+
+  /** Refus d'écriture : garde déjà passée ; bornes et clés réservées (jamais au rejeu), puis barre quand elle est demandée. */
+  private assertWritable(def: MethodDefinition, opts: { bar: boolean; draft?: boolean }): void {
+    if (this.s.callInfo().replayed) return;
+    const issues = [...(opts.draft ? draftReservedKeyIssues(def) : []), ...methodBoundIssues(def), ...(opts.bar ? this.barIssues(def) : [])];
+    if (issues.length) throw new PosError('VALIDATION', issues[0]!.message, issues);
   }
 
   private uniqueKey(base: string): string {
@@ -296,6 +328,7 @@ export class MethodService {
     return this.s.tx(() => {
       const row = this.row(key, version);
       if (row.status !== 'draft') throw new PosError('IMMUTABLE', 'Une version publiée ne peut plus être modifiée : créez une nouvelle version.');
+      assertGuardedJson(input);
       const parsed = MethodDefinitionSchema.safeParse(input);
       if (!parsed.success) {
         throw new PosError(
@@ -305,6 +338,7 @@ export class MethodService {
         );
       }
       const definition: MethodDefinition = { ...parsed.data, key, version };
+      this.assertWritable(definition, { bar: false, draft: true });
       const checksum = checksumOf(definition);
       if (checksum === row.checksum) return this.record(row);
       // stu-T5a : brouillon modifié depuis sa lecture (autre fenêtre, autre personne sur ce poste, réception) : jamais écrasé
@@ -347,6 +381,7 @@ export class MethodService {
    */
   importDefinition(input: unknown): { record: MethodVersionRecord; created: boolean; warnings?: Issue[] } {
     return this.s.tx(() => {
+      assertGuardedJson(input);
       const v = validateMethodDefinition(input);
       if (!v.ok || !v.definition) throw new PosError('VALIDATION', 'La méthode importée contient des erreurs.', v.issues);
       const def = v.definition;
@@ -367,6 +402,14 @@ export class MethodService {
           { key: def.key, version: def.version, existingChecksum: existing.checksum, importedChecksum: checksum },
         );
       }
+      // Barre unique (SM-04) : bornes et zéro bloquant à l'import d'un fichier de méthode ou de la bibliothèque. Ni le rejeu, ni la
+      // méthode reçue dans un fichier du projet (relais, D-139 Q-RELAIS : reprise avec avertissement, `verify.ts`) n'y sont soumis.
+      // Relais du fichier du projet (D-139 Q-RELAIS) et rejeu : seules la garde et la structure s'appliquent.
+      const lenient = (this.s.callInfo().method ?? '').startsWith('projectfile.') || this.s.callInfo().replayed;
+      if (!lenient) {
+        const issues = [...methodBoundIssues(def), ...this.barIssues(def)];
+        if (issues.length) throw new PosError('VALIDATION', 'Cette méthode contient des erreurs : elle ne peut pas être importée.', issues);
+      }
       const now = this.s.now();
       this.s.db.run(
         `INSERT INTO method_versions (method_key, version, status, origin, name, description, definition, checksum, created_at, created_by, published_at, published_by)
@@ -382,7 +425,7 @@ export class MethodService {
         now,
         this.s.actor.name,
       );
-      // Blocs de modules invalides : signalés, jamais refusés (le pack vient d'ailleurs ; l'onglet du module les signale aussi).
+      // Blocs de modules invalides : refusés ci-dessus ; seul le relais (ou le rejeu) les laisse entrer, avec avertissement.
       const warnings = this.moduleBlockIssues(def);
       this.s.record({
         projectId: null,
@@ -419,11 +462,18 @@ export class MethodService {
     return this.s.tx(() => {
       const row = this.row(key, version);
       if (row.status !== 'draft') throw new PosError('IMMUTABLE', 'Cette version est déjà publiée.');
-      const v = validateMethodDefinition(JSON.parse(row.definition));
+      const stored: unknown = JSON.parse(row.definition);
+      assertGuardedJson(stored);
+      const replayed = this.s.callInfo().replayed;
+      const v = validateMethodDefinition(stored);
       if (!v.ok) throw new PosError('VALIDATION', 'La méthode contient des erreurs à corriger avant publication.', v.issues);
+      if (v.definition && !replayed) {
+        // Bornes d'écriture et barre unique (P3, contrôle « erreur » impossible) : les blocs de modules suivent, avec leurs phrases.
+        const barred = [...methodBoundIssues(v.definition), ...this.barIssues(v.definition).filter((i) => !i.path?.startsWith('modules.'))];
+        if (barred.length) throw new PosError('VALIDATION', 'La méthode contient des erreurs à corriger avant publication.', barred);
+      }
       // Blocs de modules : une version publiée est immuable, un bloc invalide y serait figé (EC-15).
       // Éléments de départ : jamais refusés au rejeu (publication faite sur un autre poste, plus ancien ou plus récent : appliquée).
-      const replayed = this.s.callInfo().replayed;
       const moduleIssues = (v.definition ? this.moduleBlockIssues(v.definition) : []).filter((i) => !(replayed && i.path?.startsWith(`modules.${STARTER_MODULE_ID}`)));
       if (moduleIssues.length) {
         const starterOnly = moduleIssues.every((i) => i.path?.startsWith(`modules.${STARTER_MODULE_ID}`));
