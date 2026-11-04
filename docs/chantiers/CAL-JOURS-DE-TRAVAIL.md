@@ -389,6 +389,18 @@ Légende :
 - **Demande 17** : CAL-c ajoute le genre `workcal_team` (et celui des personnes) à `HISTORY_KINDS` (`src/core/contracts/api/core.ts`) et aux libellés de `backup/audit.ts`, et remplace le genre provisoire de CAL-b ; passages accordés.
 - **Demande 6** : sans objet (portée espace, D-142).
 
+## Décisions d'ORCH avant CAL-d (2026-11-05, D-158 ; réversibles)
+
+- **Demande 4, qui fait CAL-d** : ce chantier (T12-AUTOMATISATION-2 est clos) ; passages accordés par ORCH sur les fichiers de T12 listés ci-dessous (« uniquement » ce qui est écrit), annonces P-6 écrites.
+- **PD-2 ratifiée** : la règle « dans N jours » agit dès que le compte de jours de travail vaut N **ou moins**, 0 compris (échéance un jour non travaillé), et après l'échéance tant qu'elle n'a jamais agi pour cette échéance (marque `dueFireKey`), à la condition que la règle existait déjà avant l'échéance (`created_at`) : une règle créée aujourd'hui n'agit pas sur les cartes déjà en retard. Conséquence dite à l'écran et au guide : elle peut agir au même tour que « dépassée ».
+- **PD-3 tranchée : N = 1 est gardé** (`RULE_DUE_DAYS_MIN` inchangé) : aucune règle déjà enregistrée ne devient invalide. « Dans 1 jour » agit le jour d'échéance s'il est travaillé (comme « aujourd'hui ») ; la phrase de la règle le dit. Dit au propriétaire avec la livraison.
+- **Compte** (D-132 (1), PD-1, D-136 Q1) : nombre de jours de travail du jour de la carte au jour d'échéance, les deux compris, selon le calendrier résolu de la personne nommée responsable de la carte, sinon celui de l'équipe (`calendarFor`, personne à compte prioritaire entre homonymes, D-156 (c)) ; table de D-132 (1) : échéance un lundi, semaine du lundi au vendredi → la règle « dans 3 jours » agit le jeudi. « Aujourd'hui » et « dépassée » restent des comparaisons de dates.
+- **Serveur, jamais l'écran** : `rule.claimFired` résout lui-même le calendrier par `workcal/read.ts` (exception nominative dans `scripts/check-boundaries.mjs`, Demande 19) ; un calendrier envoyé par l'écran est ignoré ; au rejeu, la marque est prise telle quelle.
+- **Poste qui ne lit pas les jours de travail** (PD-4) : la règle n'agit pas et le dit (« la règle n'agit pas, au lieu de deviner »).
+- **Écran « Jours de travail » de l'équipe** (Q8 : l'administrateur seul écrit, tout le monde lit) : jours de la semaine, fermetures, fériés gardés ou retirés (Q7) ; phrase : « Les règles d'échéance du tableau comptent ces jours ; les autres nombres suivront. »
+- **Rythme daté** (Demande 21) : CAL-d compte sur quelques jours ; il prend le rythme en vigueur le jour du compte (`asOf` = aujourd'hui) et écrit la limite ; le calendrier à périodes de rythme reste à faire avant CAL-g.
+- **Demande 24 de CAL-c** : faite par ORCH à l'intégration suivante (`access/service.ts`, `check()`, et `catalog.ts`, drapeau `callerChecked`) ; CAL-d ne touche pas `access/service.ts`. CAL-d retire seulement, à son étape 2, le `checkAccess('workcal.people')` du garde de `workcal/index.ts` si ORCH l'a déjà remplacé (sinon il le laisse).
+
 ## Mission
 
 ### Étape 0, commune à chaque lot (aucun code, une ligne de journal par point)
@@ -614,6 +626,14 @@ Cas particuliers : si Q3 reçoit la réponse 3, CAL-g et la partie « référenc
   - `src/backend/modules/sync/recovery-fields.ts` et `src/core/journal/action-labels.ts` (uniquement les entrées `workcal` ; titulaires relevés à l'étape 0) ;
   - `tests/unit/migrations-frozen.test.ts` (uniquement l'entrée `workcal.0001_init` ; COORD ; CORR-MIGRATIONS-FIGEES est clos) ; `tests/integration/f3b-garde-inventaire.test.ts` (uniquement `EXCEPTIONS` ; F3B clos) ; `tests/unit/access.test.ts` (uniquement si `workcal.get` est toujours permise, Q8) ;
   - `scripts/check-boundaries.mjs` (uniquement une exception nominative pour `workcal/read.ts` si un consommateur d'essai l'exige ; COORD) ; `docs/CONTRACTS.md` (uniquement une ligne ; COORD).
+- **CAL-d** (lancé le 2026-11-05, D-158 ; passages accordés le 2026-11-05 par ORCH, annonces P-6 écrites) :
+  - le module `src/backend/modules/workcal/**`, `src/core/contracts/api/workcal.ts`, `src/core/domain/workcal-resolve.ts`, `src/core/domain/workdays.ts`, `src/renderer/api/workcal.ts`, `src/renderer/features/workdays/**` (ce chantier) ;
+  - nouveaux : `src/renderer/features/workdays/WorkDaysPage.tsx`, `src/renderer/features/workdays/workdays-messages.ts`, `tests/unit/cal-echeances-jours.test.ts`, `tests/integration/cal-echeances-serveur.test.ts`, `tests/unit-web/cal-jours-equipe-ecran.test.ts`, `tests/e2e/cal-echeances-jours.spec.ts`, `tests/e2e/cal-jours-equipe.spec.ts` ;
+  - fichiers de T12-AUTOMATISATION-2 (clos ; passage accordé par ORCH) : `src/core/domain/automation-rules.ts` (uniquement `daysUntil`, `dueMatches` et le paramètre de calendrier), `src/backend/modules/rules/service.ts` (uniquement `claimFired`), `src/core/domain/automation-rule-text.ts` et `src/renderer/features/projects/views/kanban-rules-messages.ts` (uniquement les phrases des règles d'échéance), `src/renderer/features/projects/views/rules-due.ts`, `src/renderer/features/projects/views/rules-due-messages.ts` et `src/renderer/features/projects/views/use-due-rules.ts` ;
+  - essais de T12 : `tests/unit/t12-echeances-domaine.test.ts`, `tests/integration/t12-echeances-api.test.ts`, `tests/integration/t12-echeances-sans-effet.test.ts`, `tests/e2e/t12-echeances.spec.ts`, `tests/e2e/t12-echeances-comptes.spec.ts` (uniquement les assertions rendues fausses, relevées au journal avant modification) ;
+  - `scripts/check-boundaries.mjs` (uniquement l'exception nominative `rules/service.ts` → `workcal/read.ts` ; COORD) ;
+  - `src/renderer/features/registry.ts` et `src/core/ui/templates.ts` (uniquement si une rubrique neuve est nécessaire pour l'écran de l'équipe ; COORD, U) et alors les essais exacts de menu (`tests/unit/a1-menu-personne-seule.test.ts`, `tests/unit-web/a1-menu-defaut.test.ts`, `tests/e2e/a1-menu-simple.spec.ts`, uniquement le décompte des rubriques) ;
+  - `docs/guide/04-projets-vues.md` (uniquement la section « Règles d'échéance ») et `docs/guide/13-comptes-equipe.md` (uniquement la section des jours de travail) ; S.
 - **CAL-c** (lancé le 2026-11-04, D-150 ; passages accordés le 2026-11-04 par ORCH, annonces P-6 écrites) :
   - le module `src/backend/modules/workcal/**` (ce chantier) ; `src/core/contracts/api/workcal.ts`, `src/core/domain/workcal-resolve.ts`, `src/renderer/api/workcal.ts` (ce chantier) ;
   - nouveaux : `src/renderer/features/workdays/MyWorkDaysPage.tsx`, `src/renderer/features/workdays/people-workdays-messages.ts` (et les composants de cette page sous `src/renderer/features/workdays/`), `tests/integration/cal-personnes-api.test.ts`, `tests/integration/cal-personnes-fuites.test.ts`, `tests/unit-web/cal-personnes-ecrans.test.ts`, `tests/e2e/cal-jours-personne.spec.ts`, `tests/e2e/cal-jours-comptes.spec.ts` ;
@@ -623,7 +643,7 @@ Cas particuliers : si Q3 reçoit la réponse 3, CAL-g et la partie « référenc
   - `tests/integration/f3b-garde-inventaire.test.ts` (uniquement `EXCEPTIONS`), `tests/integration/tl2-historique-api.test.ts` (uniquement le genre neuf), `tests/unit/migrations-frozen.test.ts` (uniquement une migration neuve si elle existe).
 ## Fichiers prévus des lots CAL-d à CAL-j (non attribués : ORCH les attribue au lancement de chaque lot, avec ses annonces P-6)
 
-- **CAL-d** :
+- **CAL-d** : attribué au lancement (D-158), voir « Fichiers attribués » ; liste prévue d’origine :
   - nouveaux : `src/renderer/features/workdays/{WorkDaysPage.tsx,workdays-messages.ts,workdays.css}`, `tests/unit/cal-echeances-jours.test.ts`, `tests/integration/cal-echeances-serveur.test.ts`, `tests/unit-web/cal-jours-equipe-ecran.test.ts`, `tests/e2e/cal-echeances-jours.spec.ts`, `tests/e2e/cal-jours-equipe.spec.ts` ;
   - fichiers de T12-AUTOMATISATION-2 (actif), passage à annoncer, non encore annoncé :
     - `src/core/domain/automation-rules.ts` (uniquement `daysUntil`, `dueMatches` et le paramètre de calendrier) ;
