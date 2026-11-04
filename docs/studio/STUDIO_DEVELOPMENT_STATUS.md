@@ -18,7 +18,7 @@ En mots simples : le logiciel n'a pas changé. Vos huit réponses sont inscrites
 - Hors Studio : F3D actif (:248) ; SM-04, 06, 11, 13, 17, 19, 20, 26 passent après lui. CAL-a actif, sans fichier commun ; CAL-b libre (D-138). STU (:92), UC08 (:89), G (:64) « actifs » à l'arrêt : SM-01.
 
 ## 3. À faire
-- Peut partir [P] : SM-01, SM-02 ; SM-03 après SM-01 (dépend de lui pour E09) ; SM-05 ; SM-37 (étude, vague 0) ; CORR-MIGRATIONS-FIGEES et MAJ-DEPENDANCES-SECURITE. SM-04, 06, 07 après F3D ; SM-08 après uc08-LST. Sans réponse à attendre : SM-01 à SM-08 + 2 hors Studio, 99 à 183 $ [H].
+- Peut partir [P] : SM-01, SM-02 ; SM-03 après SM-01 (dépend de lui pour E09) ; SM-05 ; SM-37 (étude, vague 0) ; CORR-MIGRATIONS-FIGEES et MAJ-DEPENDANCES-SECURITE. SM-04, 06, 07 après F3D ; SM-08 après uc08-LST.
 - Vagues : SM-31, 32, 36 en 6 avec SM-27 ; SM-38 en 7, après SM-37 ; SM-33 inchangé.
 - Files du registre [P] :
   - `core/**` (942) : F3D → SM-04 → 06 → 07 → 11 → 13 → 14 → 17 → 26 ; SM-28, SM-33 au moment A. Écrans et `studio/packs.ts` (943) : SM-04 → 09 → 11 → 12 → 13 → 16 → 18 → 19 → 24 → 27 → 29.
@@ -33,23 +33,23 @@ En mots simples : le logiciel n'a pas changé. Vos huit réponses sont inscrites
   - Q-VALIDATIONS : « obligatoire » = « bloquant » ; deux niveaux (« pour information », « obligatoire ») ; exception justifiée = réglage du point.
   - Q-FOURNI : seul un document réussi compte ; réunion attendue = tenue.
   - Q-RETROACTIF : garder le passé ; rappel au prochain point.
-  - Q-MIGRATION : prévenir ; par élément nouveau, le chef de projet choisit « À compléter » ou « Non applicable : projet géré sous la version ‹x.y.z› », validé, tracé ; jamais de « sans objet » automatique.
+  - Q-MIGRATION : prévenir ; par élément nouveau, « À compléter » ou « Non applicable : projet géré sous la version ‹x.y.z› », validé ; jamais de « sans objet » automatique (suite : D-145).
   - Méthodes : aucune méthode interne ni mention d'organisation livrée ; méthodes de référence, dans l'ordre PRINCE2 7, PMBOK 8, Scrum, Kanban, Cycle en V, AgilePM, ITIL, SAFe, MSP, MoP.
   - Q-MOT : « Statut » (carte) ; « État » (colonne des versions).
   - Q-RELAIS : reprendre le projet avec avertissement ; ARB-R-21 devient [D] ; critère (6) de SM-04 libéré.
+- D-145 (2026-11-04) : « non applicable » validé par le Responsable de projet (Administrateur à défaut), réversible, compté fait à la clôture ; étape « à compléter » avant l'étape en cours rattrapée sans retour ; dix méthodes visibles d'office, « Agile itératif » et « Hybride » gardées, textes avec nos mots, sources citées ; durées au choix de chaque méthode ; aucune version installée.
 - D-133 : « une méthode est une donnée » ; ne rien supprimer ; arbitrage avant toute décision difficilement réversible (§50). D-132 (2) : jours de travail ; D-136 (3) : versions publiées en jours du calendrier.
 - D-64 (1) : Kanban « Archiver » ; D-66, D-69 : le Kanban n'avance jamais le projet. D-60 (14), D-114 : lecture partielle. D-61 : relais par paquet. D-63 : ORCH lance tout chantier prêt sans chevauchement, jamais décision métier ni de sécurité. D-31 : tout compte actif crée un projet. REV-ST-1, REV-ST-2 (« Réglable, par défaut selon les recommandations »), REV-ST-3 (b), Q-STU-1, Q-STU-6. CLAUDE.md : rien d'obligatoire en réseau, cloud ou IA.
 
-**[P] choix d'ORCH, réversibles, annoncés** : brouillon archivé (ARB-I-06) ; « Archiver / Restaurer » ; méthode vide bloquante (ARB-R-29) ; bouton de publication (ARB-I-11) ; garde provisoire de SM-06 jusqu'à SM-26 (ARB-I-05) ; étape validée jamais rouverte (ARB-I-04) ; corbeille hors des comptes ; bornes ×3 (ARB-I-19) ; pas d'enregistrement automatique (ARB-R-17) ; projet en deux temps (ARB-R-05) ; présences en option (ARB-R-30) ; trois règles jointes à Q-VALIDATIONS (document d'une étape sans point rappelé sans bloquer ; question rendue obligatoire demandée au point suivant ; « obligatoire » l'emporte) ; versions à trois nombres (« 1.0.0 ») ; « règle de la méthode », « documents », « Bilan », « exception justifiée » ; « Exporter » gardé en lecture seule (`studio.exportPack`), « Importer » avec `studio.importPack` seulement ; fichier du projet au format 2 ; « Agile itératif » et « Hybride » gardés (§49, à confirmer) ; livrable 21 remplacé par « méthodes de référence » (à confirmer).
+**[P] choix d'ORCH, réversibles, annoncés** : brouillon archivé (ARB-I-06) ; « Archiver / Restaurer » ; méthode vide bloquante (ARB-R-29) ; bouton de publication (ARB-I-11) ; garde provisoire de SM-06 jusqu'à SM-26 (ARB-I-05) ; étape validée jamais rouverte (ARB-I-04) ; corbeille hors des comptes ; bornes ×3 (ARB-I-19) ; pas d'enregistrement automatique (ARB-R-17) ; projet en deux temps (ARB-R-05) ; présences en option (ARB-R-30) ; trois règles jointes à Q-VALIDATIONS (document d'une étape sans point rappelé sans bloquer ; question rendue obligatoire demandée au point suivant ; « obligatoire » l'emporte) ; versions à trois nombres (« 1.0.0 ») ; « règle de la méthode », « documents », « Bilan », « exception justifiée » ; « Exporter » gardé en lecture seule (`studio.exportPack`), « Importer » avec `studio.importPack` seulement ; fichier du projet au format 2 ; livrable 21 remplacé par « méthodes de référence » (à confirmer).
 
 **Reportés [P]** : « Rétablir l'étape » (ARB-I-12) ; conditions d'entrée (ARB-R-15) ; mode graphique (§20) ; méthode par défaut réglable (ARB-R-19, `builtin.simple` reste) ; import depuis un document (§14).
 
 **Écarts au §22 [P], écrits** : « document sans modèle associé » non compté (une première version n'a jamais de modèle, `documents/service.ts:1006-1008`) ; « aucune validation » compté étape par étape. Même texte dans TARGET §5.6 et SM-24.
 
 ## 5. Hypothèses et points ouverts
-- [H] **37 lots**, 783 à 1 329 $ (SM-28, SM-38 conditionnels) ; SM-35 facultatif 12 à 20 $ ; hors Studio 4–8 et 6–15 $. Chemin critique SM-01 → 03 → 09 → 10 → 11 → 13 → 14 → 17 → 20 → 22 → 26 → 27 → 29 → 34 : 402 à 644 $ ; SM-31, 32, 36, 37, 38 parallèles. Version installée candidate 0.8.0.
-- [O] À poser une seule fois : « Quelle version de Project OS est installée sur votre PC (menu Aide, À propos), ou aucune ? » (ARB-E-05).
-- [O] Demandes au coordinateur (fiche SM-01) : amendement de l'engagement de D-133 si des lots partent avant SM-01 terminé ; livraison des méthodes de référence (`pret.*` ou « fournies ») ; « chef de projet » (Q-MIGRATION) ; élément « à compléter » avant l'étape en cours ; reprise d'un « non applicable » ; stockage (SM-26) ; étude du §8 : lot ou report.
+- [H] **37 lots**, 783 à 1 329 $ (SM-28, SM-38 conditionnels) ; SM-35 facultatif 12 à 20 $ ; hors Studio 4–8 et 6–15 $. Chemin critique SM-01 → 03 → 09 → 10 → 11 → 13 → 14 → 17 → 20 → 22 → 26 → 27 → 29 → 34 : 402 à 644 $ ; SM-31, 32, 36, 37, 38 parallèles.
+- [O] Demandes au coordinateur (fiche SM-01) : amendement de l'engagement de D-133 si des lots partent avant SM-01 terminé ; stockage de Q-MIGRATION (SM-26) ; unité par défaut d'une copie de v1 [P] « jours du calendrier » ; étude du §8 : lot ou report.
 - [O] Sources des méthodes de référence : aucune page d'éditeur ouverte (ARBITRAGE).
 
 ## 6. Risques
@@ -122,7 +122,7 @@ Une ligne par paragraphe (sous-lignes .a, .b). « smNN » : essai du lot SM-NN.
 | B-§22.c | Problèmes cliquables, « b bloquant, v à vérifier » | SM-10 | sm10 | à faire |
 | B-§23 | États Brouillon, Publiée, Archivée | SM-11 | sm11 | à faire |
 | B-§24 | Projet garde sa version | SM-13, 26 | A reste 1.0.0 après 1.1.0 (SM-30) | à faire |
-| B-§25 | Migration volontaire | SM-16, 26 | sm26 | à faire |
+| B-§25 | Migration volontaire (D-145) | SM-16, 26 | sm26 | à faire |
 | B-§26 | Retour à une ancienne version | SM-11, 12 | sm11 | à faire |
 | B-§27 | Import / export portable | SM-18 | sm18 | à faire |
 | B-§28 | Sécurité, moteur contrôlé | SM-04, 18, 22, 34 | sm04, audit | à faire |
@@ -138,7 +138,7 @@ Une ligne par paragraphe (sous-lignes .a, .b). « smNN » : essai du lot SM-NN.
 | B-§38 | Non-régression : 19 méthodes fournies | SM-02, 31, 32, 36 | sm02-reference | à faire |
 | B-§39 | Recette en 20 étapes | SM-30 | sm30-recette-principale | à faire |
 | B-§40 | Robustesse | SM-04, 13, 18, 21, 22 | sm04, sm21 | à faire |
-| B-§41 | Méthodes de référence (D-139) | SM-31, 32, 36, 37, 38 | sm02-reference | à faire |
+| B-§41 | Méthodes de référence (D-139, D-145) | SM-31, 32, 36, 37, 38 | sm02-reference | à faire |
 | B-§42 | Documentation | SM-34 | critère (5) | à faire |
 | B-§43 | Préparation de la release | SM-34, CORR, MAJ | critère (2) | à faire |
 | B-§44 | Retour arrière | SM-21, 34 | migration forcée à échouer | à faire |
