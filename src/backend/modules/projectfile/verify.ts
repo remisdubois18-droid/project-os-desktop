@@ -341,7 +341,7 @@ async function verifyUnguarded(input: VerifyInput): Promise<Verified> {
   const schema = readSchema(session.db);
   const { classes } = classifyTables(modules, schema);
   checkCompatibility(session, header, body, schema, classes);
-  const checked = validateMethodDefinition(body.method, { skipNewReservedKeys: true });
+  const checked = validateMethodDefinition(body.method);
   if (!checked.ok || !checked.definition) throw hostile();
   const definition = body.method;
   const checksum = checksumOf(checked.definition);

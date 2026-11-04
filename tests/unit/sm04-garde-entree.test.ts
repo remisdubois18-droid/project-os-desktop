@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { evaluateCondition } from '../../src/core/domain/conditions';
-import { validateMethodDefinition } from '../../src/core/domain/method-validation';
+import { draftReservedKeyIssues, validateMethodDefinition } from '../../src/core/domain/method-validation';
 import { guardJson } from '../../src/core/domain/input-guard';
 import { BUILTIN_METHODS } from '../../src/core/methods/builtin';
 
@@ -22,18 +22,21 @@ describe('SM-04 — valueOf ne lit que les clés propres', () => {
   });
 });
 
-describe('SM-04 — clés de champ réservées (ARB-R-20)', () => {
+describe('SM-04 — clés de champ réservées à l’écriture d’un brouillon (ARB-R-20)', () => {
   const base = (): MethodDefinition => structuredClone(BUILTIN_METHODS.find((m) => m.key === 'builtin.simple')!);
-  it.each(['category', 'constructor', 'prototype', '__proto__'])('un champ de clé « %s » est refusé par la validation', (key) => {
+  it.each(['category', 'constructor', 'prototype'])('un champ de clé « %s » est signalé à l’écriture', (key) => {
     const def = base();
     def.objectTypes[0]!.fields.push({ key, label: 'X', type: 'text' } as never);
-    const v = validateMethodDefinition(def);
-    expect(v.ok, key).toBe(false);
-    // `__proto__` est déjà refusée par le motif des clés (la phrase ne la cite pas) ; les trois autres le sont par la liste réservée.
-    if (key !== '__proto__') expect(v.issues.some((i) => i.message.includes(key))).toBe(true);
+    expect(draftReservedKeyIssues(def).some((i) => i.message.includes(key))).toBe(true);
   });
   it('un état qui porte la propriété « category » est accepté (les 19 méthodes en portent)', () => {
+    expect(draftReservedKeyIssues(base())).toEqual([]);
     expect(validateMethodDefinition(base()).ok).toBe(true);
+  });
+  it('la validation seule ne refuse pas un vrai champ « category » déjà présent (R1-G-3 : lecture, pack, relais)', () => {
+    const def = base();
+    def.objectTypes[0]!.fields.push({ key: 'category', label: 'Catégorie', type: 'text' } as never);
+    expect(validateMethodDefinition(def).ok).toBe(true);
   });
 });
 

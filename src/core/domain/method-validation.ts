@@ -30,14 +30,12 @@ export interface ValidationOptions {
    * Les citations sont vérifiées à l'insertion dans un brouillon réel (validation complète, sans cette option).
    */
   skipLinkedCitations?: boolean;
-  /**
-   * N'applique pas les clés de champ réservées ajoutées par SM-04 (`category`, `constructor`, `prototype`, `__proto__`, ARB-R-20) :
-   * rejeu d'une publication faite ailleurs (le rejeu ne se refuse que sur la garde et la structure).
-   */
-  skipNewReservedKeys?: boolean;
 }
 
-/** Clés de champ refusées en plus de `RESERVED_FIELD_KEYS` (qui ne change pas), à l'écriture d'un brouillon (ARB-R-20). */
+/**
+ * Clés de champ refusées en plus de `RESERVED_FIELD_KEYS` (qui ne change pas), à l'ÉCRITURE d'un brouillon seulement (ARB-R-20) :
+ * `validateMethodDefinition` ne les refuse pas (un pack ou une version existante peut porter un vrai champ « category », R1-G-3).
+ */
 export const DRAFT_RESERVED_FIELD_KEYS = ['category', 'constructor', 'prototype', '__proto__'] as const;
 
 /** Bornes ×3 du jeu du §33, à l'ÉCRITURE seulement (ARB-I-19) : une version déjà enregistrée reste toujours lisible. */
@@ -114,7 +112,7 @@ export function validateMethodDefinition(input: unknown, options: ValidationOpti
       issues: parsed.error.issues.map((i) => ({ path: i.path.map(String).join('.'), message: i.message })),
     };
   }
-  const issues = [...crossCheck(parsed.data, options), ...(options.skipNewReservedKeys ? [] : draftReservedKeyIssues(parsed.data))];
+  const issues = crossCheck(parsed.data, options);
   return issues.length === 0
     ? { ok: true, definition: parsed.data, issues: [] }
     : { ok: false, definition: parsed.data, issues };
