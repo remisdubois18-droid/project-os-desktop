@@ -242,6 +242,9 @@ const METHOD_COUNT_VIEWS = new Set([
   'methods.deprecate',
   'methods.reinstate',
   'methods.importDefinition',
+  // Intégration de SM-08 (D-157) : même contrat `{ record }` que l'import d'une définition ; détail d'un projet (`method`).
+  'studio.importPack',
+  'projects.get',
   'extensions.install',
   'extensions.get',
   'extensions.disable',
@@ -1448,7 +1451,20 @@ export class AccessService {
           return !live && isItemCheckDetail(c.detail) ? INCOMPLETE_CHECK : c.detail;
         };
         const checks = (list: CheckResult[], live: boolean) => list.map((c) => ({ ...c, detail: detail(c, live), failing: keep(c.failing, (f) => f.id, reads) }));
-        return { ...view, checks: checks(view.checks, true), decisions: view.decisions.map((d): MilestoneDecision => ({ ...d, checks: checks(d.checks, false) })) };
+        // Un compte qui lit tout le projet de la décision (propriété de ses permissions, jamais des données) garde le texte
+        // enregistré (critère (4) de SM-08 ; intégration, D-157) ; seuls les éléments en échec non lus sont retirés.
+        const whole = new Map<string, boolean>();
+        const readsWhole = (projectId: string) => {
+          if (!whole.has(projectId)) whole.set(projectId, this.readsEveryItem(account, projectId) || this.readsAllItems(account, projectId, true));
+          return whole.get(projectId)!;
+        };
+        return {
+          ...view,
+          checks: checks(view.checks, true),
+          decisions: view.decisions.map(
+            (d): MilestoneDecision => ({ ...d, checks: readsWhole(d.projectId) ? d.checks.map((c) => ({ ...c, failing: keep(c.failing, (f) => f.id, reads) })) : checks(d.checks, false) }),
+          ),
+        };
       }
       case 'baselines.compare': {
         const cmp = result as BaselineComparison;
@@ -2205,7 +2221,9 @@ export class AccessService {
   private readableProjectCount(key: string, version: string, count: number, account: AccessAccount | null): number {
     const ids = this.s.db.all<{ id: string }>('SELECT id FROM projects WHERE method_key = ? AND method_version = ?', key, version);
     const unread = ids.filter((p) => !this.decideFor('projects.get', { projectId: p.id }, account).allowed).length;
-    return Math.max(0, Math.min(count, ids.length) - unread);
+    // Idempotent (intégration de SM-08, D-157) : un nombre déjà recompté par un appel imbriqué (`extensions.get` lit
+    // `methods.list`) n'est jamais réduit une seconde fois.
+    return Math.max(0, Math.min(count, ids.length - unread));
   }
 
   /** Réponse de méthode(s) ou d'extension : chaque `projectCount` recompté sur les projets lus (parcours borné aux contrats). */

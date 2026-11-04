@@ -193,12 +193,12 @@ export class WorkcalService {
     } else {
       shown = name!;
       personId = nameKey(shown);
-      if (team) {
-        if (!this.writesForOthers()) this.deny(shown);
-        // D-156 (b) : seule la **création** d'une ligne par un nom de compte est refusée ; une ligne déjà là reste modifiable et retirable.
-        const taken = db.all<{ name: string }>('SELECT name FROM access_accounts').find((a) => sameName(a.name, shown));
-        if (taken && !db.get('SELECT 1 AS x FROM workcal_people WHERE id = ?', personId)) return refuse(`« ${shown} » est le nom d’un compte : saisissez les jours de ce compte.`, 'name');
-      }
+      if (team && !this.writesForOthers()) this.deny(shown);
+      // D-156 (b) : seule la **création** d'une ligne par un nom de compte est refusée ; une ligne déjà là reste modifiable et retirable.
+      // Aussi en espace individuel (comptes gardés après le retour, D-156 (a)) : la personne d'un compte s'écrit par son compte,
+      // jamais par une seconde ligne à son nom, masquée ensuite par la ligne du compte (intégration de CAL-c, D-157).
+      const taken = db.all<{ name: string }>('SELECT name FROM access_accounts').find((a) => sameName(a.name, shown));
+      if (taken && !db.get('SELECT 1 AS x FROM workcal_people WHERE id = ?', personId)) return refuse(`« ${shown} » est le nom d’un compte : saisissez les jours de ce compte.`, 'name');
     }
     const periods = this.validatePeriods(input).map((r) => ({ ...r, id: `${personId}|r:${r.from}` }));
     const wantedDays = [

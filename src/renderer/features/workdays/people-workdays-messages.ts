@@ -144,3 +144,4 @@ export const personOptionText = (p: { name: string; account: string | null }): s
 export const BEFORE_ACCOUNT_NOTE = 'Ce nom est aussi celui d’un compte : ces jours sont des jours d’avant le compte, non comptés.';
 /** « Une autre personne » dont le nom est déjà une ligne : l'enregistrer écraserait ses jours (valeurs absolues). */
 export const ALREADY_THERE_PROBLEM = 'Cette personne existe déjà : choisissez-la dans la liste pour modifier ses jours.';
+export const ACCOUNT_NAME_PROBLEM = 'Ce nom est celui d’un compte : choisissez ce compte dans la liste pour saisir ses jours.';
