@@ -42,3 +42,11 @@ Base `ec73877` (tête de `origin/claude/scr-integration`), lot SM-01. Contrôle 
 - **Peut partir** (sans réponse, selon le plan) : SM-01 (cette passe), SM-02, SM-03 (E09 réglé), SM-05, CORR-MIGRATIONS-FIGEES, MAJ-DEPENDANCES-SECURITE, SM-37 (étude seule). SM-04, SM-06 à SM-08 attendent F3D et l'amendement de l'engagement de D-133 si ORCH veut les lancer avant la fin de SM-01.
 - **Attend ORCH** : les questions de « Demandes au coordinateur » de la fiche (chef de projet qui valide, étape « à compléter », forme de livraison des méthodes de référence, §8, marqueur d'unité des durées, amendement de D-133, registre) et la ligne de fait ARB-E-05.
 - **Attend une personne** : relecture de la maquette ; confirmation par le propriétaire de la lecture d'ORCH (« Agile itératif » et « Hybride » conservés ; livrable 21 devenu « méthodes de référence »).
+
+## Réponses du propriétaire du 2026-11-04 aux questions restantes (D-145) — elles priment
+
+- Changement de version : « non applicable » validé par le Responsable de projet (Administrateur à défaut) ; étape ajoutée avant l'étape en cours « à compléter » : rattrapée sans revenir en arrière ; « non applicable » réversible vers « à compléter » par la même personne ; à la clôture, « non applicable » compte comme fait.
+- Méthodes de référence visibles d'office dans la galerie et au choix de méthode, aucune imposée ; « Agile itératif » et « Hybride » gardées ; textes avec nos mots, sources citées (Scrum Guide compris).
+- Durées d'étape des nouvelles versions : au choix dans chaque méthode (jours de travail ou jours du calendrier).
+- Aucune version installée sur le PC du propriétaire : premier essai Windows en installation neuve.
+
