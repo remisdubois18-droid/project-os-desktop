@@ -435,6 +435,15 @@ async function verifyUnguarded(input: VerifyInput): Promise<Verified> {
   const items = body.tables.find((t) => t.name === 'items');
   const deletedItems = items ? items.rows.filter((r) => r[items.columns.indexOf('deleted_at')] !== null).length : 0;
   const warnings: string[] = [];
+  // Relais (D-139 Q-RELAIS, ARB-R-21) : une méthode reçue avec une empreinte valide échappe aux contrôles de publication et d'import
+  // (bornes, blocs de modules, prérequis impossible, contrôle « erreur » impossible). Le projet est repris ; la méthode est signalée
+  // « à vérifier ». La ligne au journal technique du poste attend l'intégration de SM-05 (aucun journal technique avant elle).
+  const methodProblems = session.methods.relayIssues(checked.definition);
+  if (methodProblems.length > 0) {
+    warnings.push(
+      `La méthode de ce projet est à vérifier : elle a été publiée avant les contrôles actuels et ${plural(methodProblems.length, 'point doit', 'points doivent')} être corrigé${methodProblems.length > 1 ? 's' : ''} (par exemple : ${displayText(methodProblems[0]!.message)}). Le projet est repris tel quel ; pour corriger, publiez une nouvelle version de la méthode, puis faites-y passer le projet.`,
+    );
+  }
   if (deletedItems > 0) warnings.push(`${plural(deletedItems, 'élément supprimé voyage', 'éléments supprimés voyagent')} avec le projet, avec leur contenu.`);
   const missing = files.filter((f) => f.state === 'missing' || f.state === 'size-differs' || f.state === 'unreachable').length;
   if (missing > 0) warnings.push(`${plural(missing, 'fichier', 'fichiers')} du projet ${missing > 1 ? 'ne sont pas retrouvés' : 'n’est pas retrouvé'} sur ce poste : ${missing > 1 ? 'ils apparaîtront' : 'il apparaîtra'} comme manquant${missing > 1 ? 's' : ''} jusqu’à ce que ${missing > 1 ? 'les fichiers soient rangés' : 'le fichier soit rangé'} dans le Dossier des documents.`);
