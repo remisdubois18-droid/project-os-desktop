@@ -31,9 +31,20 @@ Sépare : relevé vérifié, hypothèse, proposition, point ouvert. N'invente au
 
 2026-11-04 — **Lancement par ORCH en autonomie** (D-147, D-154). Étude seule : aucun fichier de `src/` ni de `tests/`. Enchaîne SANS demander de validation ; arrête-toi à la fin prouvée et poussée. Pousse souvent.
 
+2026-11-04 — **Étape 0** : tête `6ee4723413fe3dc64b03aa66295e412a5af88a1b` ; plan SM-37, D-139, D-145, §12 de l'architecture cible, UC-21 lus ; relevés du plan revérifiés à la tête (deux lignes ont bougé : `entities.ts:121-153`, `dependencies.ts:15`) ; 388 branches distantes parcourues : aucun objet programme ou portefeuille.
+2026-11-04 — **Étape 1** : étude écrite (`docs/studio/references/ETUDE_PROGRAMME_PORTEFEUILLE.md`), poussée `00c730aa`. Éditions vérifiées sur le web : MSP 5e éd. 2020 ; MoP : non confirmée.
+2026-11-04 — **Étape 2** : `git diff --stat origin/claude/scr-integration -- src tests` vide ; `npm run -s lint:overlaps` : « aucun chevauchement trouvé » ; relecture indépendante par sous-agent : 6 écarts de citation prouvés (`method.ts:49`→`:50`, `:386`/`:501`→`:383-391`/`:509`, `access/service.ts:242-243`→`:1863`, précision `dependencies.ts:15`, champs « Enveloppe budgétaire » et « Bénéfices attendus » omis) et doutes sur la source des règles et le jargon du §3 : tous corrigés dans l'étude.
+
 ## Demandes au coordinateur
 
+- **À ORCH (décision du propriétaire, §3 de l'étude)** : (1) programme = projet ordinaire (recommandé d'abord) ou nouvel objet ; (2) version réduite acceptée pour le portefeuille ; (3) droits : un programme donne-t-il accès à ses projets (impose le nouvel objet) ; (4) guides MSP et MoP disponibles ?
+- **SM-38** : reste conditionnel ; à lancer sur la forme « niveau projet » (temps 1) seulement après réponse ; un nouvel objet est un lot dédié (ORCH, procédure de contrôle des chevauchements, `core/**` en file).
+
 ## Limites
+
+- Aucun guide MSP ni MoP lu ; année et éditeur de MoP 4 non confirmés ; contenu des types d'objets du temps 1 et coûts du temps 2 = hypothèses [H].
+- Étude seule : rien exécuté dans le produit ; la vérification a porté sur le code lu et les recherches `git grep`.
+- Relecture faite par un sous-agent du même outil, pas par une personne.
 
 ## Règles de travail
 
