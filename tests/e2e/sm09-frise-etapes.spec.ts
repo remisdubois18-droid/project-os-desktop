@@ -145,9 +145,9 @@ test('les 9 onglets restent atteignables sous « Plus d’options ▸ Réglages 
       const win = BrowserWindow.getAllWindows()[0]!;
       win.setContentSize(cw, ch);
     }, [w, h] as const);
-    await expect.poll(() => page.evaluate(() => window.innerWidth)).toBeLessThanOrEqual(w);
+    await expect.poll(() => page.evaluate('window.innerWidth') as Promise<number>).toBeLessThanOrEqual(w);
     // Aucun défilement horizontal de la page ; la frise et ses boutons sont atteignables.
-    const defile = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    const defile = (await page.evaluate('document.documentElement.scrollWidth - document.documentElement.clientWidth')) as number;
     expect(defile, `${w}×${h} : la page défile horizontalement`).toBeLessThanOrEqual(1);
     for (const name of ['Ajouter une étape', 'Dupliquer l’étape', 'Retirer l’étape…', 'Déplacer l’étape plus tôt', 'Déplacer l’étape plus tard']) {
       const b = page.getByRole('button', { name, exact: true });

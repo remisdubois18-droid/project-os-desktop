@@ -162,6 +162,31 @@ La **fiche projet** s’organise de la même façon (onglet **Champs du projet**
 
 ![Sections de la fiche projet](images/ec10-01-studio.webp)
 
+## Frise des étapes
+
+Un brouillon de méthode s’ouvre sur sa **frise des étapes** : la suite des étapes d’un projet, de gauche à droite (de haut en bas
+dans une fenêtre étroite). Cliquez une étape, ou placez-vous dessus et appuyez sur **Entrée** : son panneau s’affiche dessous
+(documents à fournir, points de validation, réunions de départ, activités) et le curseur se place sur son titre. **Échap** vous
+ramène à l’étape de la frise.
+
+- **Ajouter une étape** : une étape neuve est ajoutée à la fin ; son nom est sélectionné, tapez le vôtre.
+- **Renommer** : champ « Nom de l’étape » du panneau.
+- **Déplacer** : boutons « Déplacer l’étape plus tôt » et « Déplacer l’étape plus tard », ou **Alt + flèches** sur l’étape, ou
+  glisser-déposer. Le logiciel annonce « Étape déplacée en position 3 sur 4 ».
+- **Dupliquer l’étape** : la copie suit l’étape d’origine, avec son contenu et sa propre clé interne.
+- **Retirer l’étape…** : une confirmation liste ce qui cite l’étape (point de validation, éléments attendus, éléments de départ) et
+  rappelle que les projets qui suivent une version publiée ne changent pas. Juste après, **Annuler le retrait** remet l’étape à sa
+  place.
+
+Une étape neuve ou dupliquée ne reprend **jamais** la clé interne d’une étape d’une version antérieure de la méthode, même retirée
+depuis : un projet qui suit une ancienne version garde ainsi le sens de ses étapes. « Rétablir l’étape … de la version 1.0.0 » n’existe pas encore.
+
+Sans le droit d’écrire un brouillon, la frise et le panneau se lisent seulement : aucun bouton d’édition. Les neuf onglets d’avant
+(Général, Champs du projet, Types d’éléments, Étapes, Vues, Tableau de bord, Phases, Modules, Simulation) sont rangés sous
+**Plus d’options**, puis **Réglages détaillés**, avec les mêmes noms et le même contenu. L’onglet « Phases » y règle toujours
+les prérequis des jalons ; le bouton « Ouvrir les réglages de l’étape » y mène directement. Les mots « étape » (frise) et « phase »
+(onglet) désignent la même chose ; leur unification est prévue plus tard. Aucune capture nouvelle n’accompagne cette section.
+
 ## États et transitions (étapes)
 
 Onglet **Étapes** : ajoutez des états (avec leur catégorie : à faire, en cours, terminé…), réordonnez-les, ajoutez
