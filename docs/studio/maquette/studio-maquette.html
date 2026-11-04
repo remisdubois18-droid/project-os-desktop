@@ -1393,7 +1393,7 @@ function vProblemes(def, d) {
     btn(p.label, 'go-prob', { 'data-i': i, 'data-k': 'gp-' + i, 'aria-label': p.aria }, 'btn btn-sm') + '</div></li>').join('') + '</ul>';
   h += ps.b ? '<p class="muted">Un problème bloquant empêche de publier. Chaque lien mène à l’élément à corriger.</p>' : '<p class="muted">Aucun problème bloquant : vous pouvez publier. Les points « à vérifier » ne bloquent pas, mais le bouton de publication les rappellera.</p>';
   if (list.some(p => p.empty)) h += '<div class="review-note"><strong>Note de revue</strong>La maquette ne montre pas les sortes d’élément : elle tient pour vide une méthode sans étape, document, réunion ni point de validation, créée par « Créer une méthode vide ». Une méthode sans étape mais avec des sortes reste publiable : c’est l’écart au §7 gardé (Méthode simple, Méthode vierge, Tableau libre).</div>';
-  h += '<div class="review-note"><strong>Note de revue</strong>Une seule liste de contrôles, celle de SM-24 telle qu’écrite : aucune situation cachée, aucune règle inventée. Chaque étape sans point est comptée, la première comprise. Un document sans modèle associé n’est pas compté, car une première version n’a jamais de modèle (écart au §22, écrit). Non représentés ici : cycle, point inaccessible, identifiant incohérent, étape très complexe, corruption de modèle, champ lu par une règle de la méthode puis retiré.</div>';
+  h += '<div class="review-note"><strong>Note de revue</strong>Une seule liste de contrôles, celle de SM-24 telle qu’écrite : aucune situation cachée, aucun exemple inventé. Chaque étape sans point est comptée, la première comprise. Un document sans modèle associé n’est pas compté, car une première version n’a jamais de modèle (écart au §22, écrit). Non représentés ici : cycle, point inaccessible, identifiant incohérent, étape très complexe, corruption de modèle, champ lu par une règle de la méthode puis retiré.</div>';
   h += '<div class="review-note"><strong>Note de revue</strong>Glossaire : « bloquant » est ici la gravité d’un problème de la vérification. Ce n’est pas un niveau de point : un point de validation est « pour information » ou « obligatoire ».</div>';
   return h + '</section>';
 }
@@ -1703,7 +1703,7 @@ function vChanger() {
     });
     h += '</section>';
   }
-  h += '<h2>Garanties</h2><p>' + SAFE_TXT + SAFE_BACK(P.v) + '</p>' + SAFE_NOTE;
+  h += '<h2>Ce qui est gardé</h2><p>' + SAFE_TXT + SAFE_BACK(P.v) + '</p>' + SAFE_NOTE;
   let goBtn = '', wait = '';
   if (w && !blocked) { if (open.length) wait = '<p class="muted" data-k="ch-wait">Le changement n’est pas proposé tant que ' + (open.length > 1 ? 'chaque élément ci-dessus n’est pas tranché' : 'l’élément ci-dessus n’est pas tranché') + ' (et, pour « Non applicable », validé par le chef de projet).</p>'; else goBtn = btn('Passer à la version ' + esc(lp.v), 'open-migrate', { 'data-p': P.id, 'data-v': lp.v, 'data-k': 'ch-go' }, 'btn btn-primary'); }
   h += '<div class="actions">' + goBtn + btn('Retour au projet', 'open-p', { 'data-p': P.id, 'data-k': 'ch-back' }) + '</div>' + wait;
@@ -2290,8 +2290,11 @@ document.addEventListener('click', e => {
   const bd = e.target.closest('[data-backdrop]');
   if (bd && e.target === bd) { closeModal(); return; }
   const b = e.target.closest('[data-a]'); if (!b) return;
-  if (S.testA.on && b.dataset.ta && !b.disabled) S.testA.n++;
+  const compte = S.testA.on && b.dataset.ta && !b.disabled;
+  if (compte) S.testA.n++;
   const f = ACT[b.dataset.a]; if (f) { e.preventDefault(); f(b, e); }
+  /* Un clic refusé (nom vide, étape en double) ne fait pas avancer le parcours : il ne compte pas. */
+  if (compte && S.wiz && S.wiz.err && /^wiz-/.test(b.dataset.a)) { S.testA.n--; renderReview(); }
 });
 document.addEventListener('change', e => { const t = e.target; const f = t.dataset && CH[t.dataset.ch]; if (f) f(t); });
 document.addEventListener('input', e => {
