@@ -13,6 +13,7 @@ import { Button, EmptyState, ErrorBanner, FormField, Spinner } from '../../compo
 import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
 import { plural } from '../../components/text';
+import { projectWritable } from '../../../core/domain/project-writable';
 
 const MAX_REFS_IN_CELL = 4;
 
@@ -225,7 +226,7 @@ export function RisksTab({ ctx }: { ctx: ProjectContext }) {
     );
   }
   const type = ctx.method.definition.objectTypes.find((t) => t.key === reg.typeKey);
-  const writable = ctx.project.status === 'active';
+  const writable = projectWritable(ctx.project);
 
   return (
     <div className="risks">

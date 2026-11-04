@@ -15,6 +15,7 @@ import type { ProjectContext } from '../types';
 import { AlertList } from '../projects/AlertList';
 import { useRunner } from './common';
 import { plural } from '../../components/text';
+import { projectWritable } from '../../../core/domain/project-writable';
 
 function AcceptDialog({ mp, ctx, onClose }: { mp: MeetingProposal; ctx: ProjectContext; onClose: () => void }) {
   const p = mp.proposal;
@@ -105,7 +106,7 @@ function PendingCard({ mp, detail, ctx }: { mp: MeetingProposal; detail: Meeting
   const [confirming, setConfirming] = useState(false);
   const [reason, setReason] = useState('');
   const { run, error, busy } = useRunner();
-  const writable = ctx.project.status === 'active';
+  const writable = projectWritable(ctx.project);
   const fields = (type?.fields ?? []).filter((f) => p.payload.fields[f.key] !== undefined && p.payload.fields[f.key] !== null);
 
   const reject = async (e: FormEvent) => {

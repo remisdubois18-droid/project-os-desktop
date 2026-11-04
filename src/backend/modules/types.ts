@@ -777,6 +777,12 @@ export interface BackendModule {
    */
   lentWriteGate?(session: WorkspaceSession, projectId: string): void;
   /**
+   * Copies **rendues** de ce poste (F3D, D-132 (4) ; C4, C5) : pour un projet (ou, sans identifiant, pour tous), celles dont la
+   * ligne de relais la plus récente est un prêt tenu puis rendu. Fonction de rappel facultative fournie par un module : le noyau,
+   * `documents`, les réunions et la migration ne peuvent pas importer `projectfile` (frontières). Vide en espace d'équipe.
+   */
+  handedBackOf?(session: WorkspaceSession, projectId?: string): Map<string, HandedBackInfo>;
+  /**
    * Contrôle d'accès fourni par le module (pré-câblage du 2026-09-28 pour le chantier K, décision R-21) : appelé pour
    * chaque appel d'API de tous les modules. Sans module qui en fournit, tout est permis (état actuel : usage
    * individuel, aucun compte).
@@ -828,6 +834,13 @@ export type ItemTransitionHooks = ReadonlyMap<string, (session: WorkspaceSession
 /** Calcul des colonnes de vue par module, par identifiant de module (EC-09, EC-16). */
 /** Garde d'un projet donné (F3B) : lève `FORBIDDEN` quand la personne doit confirmer. */
 export type LentWriteGate = (session: WorkspaceSession, projectId: string) => void;
+/** Une copie rendue (F3D) : à qui (nom nettoyé), quand, et si le fichier de retour est écrit. */
+export interface HandedBackInfo {
+  to: string | null;
+  at: string;
+  fileWritten: boolean;
+}
+export type HandedBackOf = (session: WorkspaceSession, projectId?: string) => Map<string, HandedBackInfo>;
 
 export type ViewColumnProviders = ReadonlyMap<
   string,

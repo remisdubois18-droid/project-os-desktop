@@ -122,6 +122,10 @@ export class WorkspaceManager {
         const provider = this.opts.modules.find((m) => m.lentWriteGate);
         return provider ? provider.lentWriteGate!.bind(provider) : null;
       })(),
+      handedBackOf: (() => {
+        const provider = this.opts.modules.find((m) => m.handedBackOf);
+        return provider ? provider.handedBackOf!.bind(provider) : null;
+      })(),
       itemTransitionHooks: new Map(this.opts.modules.flatMap((m) => (m.afterItemTransition ? [[m.id, m.afterItemTransition.bind(m)] as const] : []))),
       projectCreateHooks: new Map(this.opts.modules.flatMap((m) => (m.afterProjectCreate ? [[m.id, m.afterProjectCreate.bind(m)] as const] : []))),
       ...(this.opts.clock ? { clock: this.opts.clock } : {}),

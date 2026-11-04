@@ -8,6 +8,7 @@ import type { ProjectContext } from '../types';
 import { BatchEntry } from './BatchReport';
 import { DocumentsImport, folderImportAllowed } from './DocumentsImport';
 import { ImportWizard } from './ImportWizard';
+import { projectWritable, readOnlyNote } from '../../../core/domain/project-writable';
 
 export function ImportsTab({ ctx }: { ctx: ProjectContext }) {
   const [mode, setMode] = useState<'list' | 'file' | 'documents'>('list');
@@ -16,7 +17,7 @@ export function ImportsTab({ ctx }: { ctx: ProjectContext }) {
     [ctx.project.id],
     (notices) => notices.some((n) => n.projectId === ctx.project.id),
   );
-  const writable = ctx.project.status === 'active';
+  const writable = projectWritable(ctx.project);
   const hasDocuments = typesWithTrait(ctx.method.definition, 'document').length > 0;
   // Import d'un dossier (SEC-2b, REV-DO-3 e « boutons absents ») : proposé seulement si le compte peut enregistrer le lot
   // et créer des documents ; droits lus sans trace, relus à chaque changement de compte ou d'espace.
@@ -42,7 +43,7 @@ export function ImportsTab({ ctx }: { ctx: ProjectContext }) {
           </div>
         )}
       </div>
-      {!writable && <p className="muted">Projet clôturé ou archivé : l’import n’est plus possible ; les lots restent consultables.</p>}
+      {!writable && <p className="muted">{readOnlyNote(ctx.project) ?? 'Projet clôturé ou archivé : l’import n’est plus possible ; les lots restent consultables.'}</p>}
       {batches.error && <ErrorBanner error={batches.error} />}
       {!batches.data ? (
         <Spinner />

@@ -3,7 +3,7 @@
  * **rien n'est écrit au Journal quand une règle d'échéance ne peut pas agir** (projet prêté sans accord, pause, lecture seule). Aucun titre de carte.
  */
 export const DUE_PAUSED = 'les automatisations sont en pause';
-export const DUE_READ_ONLY = 'ce projet ne se modifie pas (clos, archivé ou reçu en lecture seule)';
+export const DUE_READ_ONLY = 'ce projet ne se modifie pas (clos, archivé, reçu en lecture seule ou rendu depuis ce poste)';
 export const DUE_LENT = 'le projet est prêté depuis ce poste, les règles d’échéance reprendront quand il sera rendu';
 export const DUE_RIGHTS = 'vos droits ne le permettent pas';
 

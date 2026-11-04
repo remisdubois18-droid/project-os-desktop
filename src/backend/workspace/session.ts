@@ -35,6 +35,8 @@ import type {
   ServiceWriteInput,
   ServiceWriteTarget,
   LentWriteGate,
+  HandedBackOf,
+  HandedBackInfo,
   ViewColumnProviders,
   WriteAuthorizer,
 } from '../modules/types';
@@ -108,6 +110,8 @@ export class WorkspaceSession {
   readonly viewColumnProviders: ViewColumnProviders;
   /** Garde d'un projet donné (F3B), fournie par le module `projectfile` ; `null` : aucun garde. */
   readonly lentWriteGate: LentWriteGate | null;
+  /** Copies rendues (F3D), fournies par le module `projectfile` ; `null` : aucune. */
+  readonly handedBackProvider: HandedBackOf | null;
   /** Crochets après transition d'un objet, fournis par les modules installés (SCR-A2b). */
   readonly itemTransitionHooks: ItemTransitionHooks;
   /** Crochets après création d'un projet, fournis par les modules installés (P1a). */
@@ -128,6 +132,7 @@ export class WorkspaceSession {
     projectDataProbes?: ProjectDataProbes;
     viewColumnProviders?: ViewColumnProviders;
     lentWriteGate?: LentWriteGate | null;
+    handedBackOf?: HandedBackOf | null;
     itemTransitionHooks?: ItemTransitionHooks;
     projectCreateHooks?: ProjectCreateHooks;
   }) {
@@ -141,6 +146,7 @@ export class WorkspaceSession {
     this.projectDataProbes = opts.projectDataProbes ?? new Map();
     this.viewColumnProviders = opts.viewColumnProviders ?? new Map();
     this.lentWriteGate = opts.lentWriteGate ?? null;
+    this.handedBackProvider = opts.handedBackOf ?? null;
     this.itemTransitionHooks = opts.itemTransitionHooks ?? new Map();
     this.projectCreateHooks = opts.projectCreateHooks ?? new Map();
   }
@@ -222,6 +228,11 @@ export class WorkspaceSession {
    * `capture-declarations`), la session leur donne ce qu'il faut. `handle` : l'opération de premier niveau (clé d'un accord
    * consommé), `null` hors appel d'API, pendant les contrôles ou après la fin de l'appel (écriture de fond).
    */
+  /** Ce projet est-il une copie rendue sur ce poste (F3D, C4) ? `null` sinon. Une seule requête ; lecture seule. */
+  handedBack(projectId: string): HandedBackInfo | null {
+    return this.handedBackProvider?.(this, projectId).get(projectId) ?? null;
+  }
+
   lentCallInfo(): LentCallInfo {
     const frame = currentCall();
     const op = currentOperation(frame);

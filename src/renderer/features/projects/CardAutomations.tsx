@@ -22,13 +22,14 @@ import { blockedOf, useAutomations, type PreviewState } from './views/use-automa
 import type { ButtonContext } from './views/automation-run';
 import { BUTTON_NEW_CARD, BUTTON_PRESS, CARD_NONE, CARD_SECTION, runDone, runRefused, undoSentence } from './views/automation-messages';
 import './views/automation.css';
+import { projectWritable } from '../../../core/domain/project-writable';
 
 export function CardAutomations({ item, def, projectId }: { item: Item; def: MethodDefinition; projectId: string }) {
   const type = def.objectTypes.find((t) => t.key === item.typeKey);
   const view = def.views.find((v) => v.kind === 'kanban' && v.typeKeys.includes(item.typeKey));
   const project = useQuery(() => callIfAllowed('projects.get', { id: projectId }, projectId).then((d) => d?.project ?? null), [projectId]);
   const applicable = !!type && !type.workflow && !!view && project.data != null && !isCopy(project.data);
-  const writable = applicable && !item.deletedAt && project.data!.status === 'active';
+  const writable = applicable && !item.deletedAt && projectWritable(project.data!);
   const ui = useAutomations({ projectId, viewKey: view?.key ?? '', def, skip: !applicable, writable });
   const [note, setNote] = useState<RunNote | null>(null);
   const [busy, setBusy] = useState(false);

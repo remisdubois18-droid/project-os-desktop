@@ -160,7 +160,7 @@ describe('T12c : garde-fous du tour', () => {
     await setDue(w.app, w.items[0]!.id, TODAY);
     await addRule(w.app, w.projectId, 'Une', dueRule({ kind: 'dueToday' }, [{ kind: 'archive' }]));
     const s = spy(w.app);
-    expect(await tour(w, { call: s.call, writable: false })).toEqual({ lines: ['Règles d’échéance non appliquées sur 1 carte : ce projet ne se modifie pas (clos, archivé ou reçu en lecture seule).'], wrote: false });
+    expect(await tour(w, { call: s.call, writable: false })).toEqual({ lines: ['Règles d’échéance non appliquées sur 1 carte : ce projet ne se modifie pas (clos, archivé, reçu en lecture seule ou rendu depuis ce poste).'], wrote: false });
     expect(s.count('rule.claimFired')).toBe(0);
   }, 300_000);
 

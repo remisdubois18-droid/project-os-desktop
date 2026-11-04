@@ -227,7 +227,8 @@ export async function loadMyWork(resolveMe?: () => Promise<Me | null>): Promise<
   rights.ensureCurrent();
   const me = resolveMe ? await resolveMe() : null;
   rights.ensureCurrent();
-  const projects = await callFor(rights.account, 'projects.list', { status: ['active'] });
+  // F3D (D-136, Q3) : une copie rendue sort de « Mon travail » ; elle reste dans la liste des projets.
+  const projects = (await callFor(rights.account, 'projects.list', { status: ['active'] })).filter((p) => p.handedBack === undefined);
   // Projets lus en parallèle (chargement court : moins de temps exposé à un changement de compte, mesuré,
   // LIV-20261006-0735-U) ; aucun appel d'un chargement dépassé.
   const rows = await Promise.all(projects.map((project) => loadProject(project, rights, today, weekEnd, me)));

@@ -74,6 +74,10 @@ export const PROJECT_FILE_REASONS = [
   'date_invalid',
   'in_trash',
   'already_taken',
+  /** Familles propres à la copie rendue (F3D). */
+  'handed_back_update',
+  'handed_back_give',
+  'handed_back_redo',
   /** Familles propres à la signature du fichier (F1B). */
   ...SIGNATURE_REASONS,
 ] as const;
@@ -115,6 +119,9 @@ export const PROJECT_FILE_PHRASES: Record<ProjectFileReason, string> = {
   date_invalid: 'La date de fin doit être un jour réel du calendrier, pas avant aujourd’hui et dans les trois ans. Rien n’a été écrit.',
   in_trash: 'Ce projet est dans la corbeille de ce poste : restaurez-le d’abord. Rien n’a été écrit.',
   already_taken: 'Ce don a déjà été repris sur ce poste : il n’est pas repris une seconde fois. Rien n’a été modifié.',
+  handed_back_update: 'Ce projet a été rendu depuis ce poste : seul un nouveau prêt ou don de ce projet peut être repris ici. Rien n’a été modifié.',
+  handed_back_give: 'Ce projet a été rendu depuis ce poste : le donner ou le prêter revient à la personne qui le tient maintenant. Rien n’a été écrit.',
+  handed_back_redo: 'Ce projet a changé depuis son rendu : le fichier de retour n’est pas refait. Rien n’a été écrit.',
   ...SIGNATURE_PHRASES,
 };
 
