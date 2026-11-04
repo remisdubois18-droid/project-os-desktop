@@ -93,5 +93,25 @@ test('espace individuel : mes jours de travail — rythme, demi-journée, retrai
   const after = await bridgeCall<{ people: { name: string }[] }>(page, 'workcal.get');
   expect(after.people.map((p) => p.name).sort()).toHaveLength(2);
   expect(after.people.map((p) => p.name)).toContain('Claire');
+
+  // Relance 1 (points 3 et 10) : corriger une lettre du nom n’efface pas la saisie ; changer de personne avec une saisie en cours demande
+  // confirmation (refusée ici : rien ne change) ; la personne enregistrée devient la personne choisie.
+  await page.getByLabel('Personne', { exact: true }).selectOption({ label: 'Une autre personne sans compte…' });
+  await page.getByLabel('Nom de la personne sans compte').fill('Dan');
+  await off.getByRole('button', { name: 'Ajouter une ligne' }).click();
+  await off.getByLabel('Jours non travaillés : début 1').fill(addDays(today, 40));
+  await page.getByLabel('Nom de la personne sans compte').fill('Daniel');
+  await expect(off.getByLabel('Jours non travaillés : début 1')).toHaveValue(addDays(today, 40));
+  const dialogs: string[] = [];
+  page.once('dialog', (d) => {
+    dialogs.push(d.message());
+    void d.dismiss();
+  });
+  await page.getByLabel('Personne', { exact: true }).selectOption({ index: 0 });
+  expect(dialogs).toHaveLength(1);
+  await expect(page.getByLabel('Nom de la personne sans compte')).toHaveValue('Daniel');
+  await page.getByRole('button', { name: 'Enregistrer les jours' }).click();
+  await expect(page.getByTestId('workdays-saved')).toBeVisible();
+  await expect(page.getByLabel('Personne', { exact: true }).locator('option:checked')).toHaveText('Daniel');
   await app.close();
 });
