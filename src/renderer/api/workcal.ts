@@ -38,5 +38,5 @@ export async function saveTeamDays(view: Pick<WorkcalView, 'decision'>, params: 
 
 /** Chargement avec rafraîchissement après un changement des jours de travail ou des droits. */
 export function useWorkcal(): QueryState<WorkcalView> {
-  return useQuery(loadWorkcal, [], (notices) => notices.some((n) => n.entityKind === 'workcal_team' || n.entityKind.startsWith('access')));
+  return useQuery(loadWorkcal, [], (notices) => notices.some((n) => n.action.startsWith('workcal.') || n.entityKind.startsWith('access')));
 }

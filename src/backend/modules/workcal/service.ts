@@ -103,7 +103,7 @@ export class WorkcalService {
       const shown = lines.slice(0, SUMMARY_MAX_ITEMS);
       const more = lines.length - shown.length;
       const summary = `Jours de l’équipe : ${shown.join(' ; ')}${more > 0 ? ` ; et ${more} autre${more > 1 ? 's' : ''} changement${more > 1 ? 's' : ''}` : ''}`;
-      this.s.record({ projectId: null, entityKind: 'workcal_team', entityId: TEAM_ID, action: 'workcal.team_set', changes, data: { summary } });
+      this.s.record({ projectId: null, entityKind: 'workspace', entityId: 'workcal_team', action: 'workcal.team_set', changes, data: { summary } });
       return readWorkcal(db);
     });
   }
