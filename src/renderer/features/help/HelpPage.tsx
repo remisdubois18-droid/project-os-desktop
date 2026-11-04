@@ -8,7 +8,9 @@
  */
 import { useState } from 'react';
 import etats from '../../../../docs/guide/etats.md?raw';
-import { Tabs } from '../../components/ui';
+import { call, toApiError, type ApiError } from '../../api/client';
+import { Button, ErrorBanner, Tabs } from '../../components/ui';
+import { useToast } from '../../components/toast';
 import { Markdown } from './markdown';
 import { FieldsHelp } from '../projects/fields-help';
 import { FunctionsHelp, panelFor } from './functions-help';
@@ -18,6 +20,24 @@ type Panel = 'start' | 'fonctions' | 'champs' | 'etats';
 /** `from` : clé de l'entrée du menu d'où l'on vient ; une rubrique qui correspond à une fonction principale ouvre cet onglet. */
 export function HelpPage({ initialPanel, from }: { initialPanel?: Panel; from?: string | null }) {
   const [panel, setPanel] = useState<Panel>(initialPanel ?? panelFor(from));
+  const [exportError, setExportError] = useState<ApiError | null>(null);
+  const toast = useToast();
+  // SM-05 : journal technique du poste (codes, méthodes, nombres ; aucune donnée de l'espace), écrit là où la personne le choisit.
+  const exportTechLog = async () => {
+    setExportError(null);
+    try {
+      const target = await call('shell.chooseSaveTarget', {
+        title: 'Exporter le journal technique',
+        defaultPath: 'journal-technique.jsonl',
+        filters: [{ name: 'Journal technique (lignes JSON)', extensions: ['jsonl'] }],
+      });
+      if (!target) return;
+      const r = await call('techlog.export', { path: target.path, overwrite: target.replaceConfirmed });
+      toast.success(`Journal technique exporté : ${r.lines} ligne${r.lines > 1 ? 's' : ''}${r.replaced ? ' ; fichier existant remplacé' : ''}`);
+    } catch (e) {
+      setExportError(toApiError(e));
+    }
+  };
   return (
     <div className="page help">
       <header className="page-header">
@@ -25,7 +45,9 @@ export function HelpPage({ initialPanel, from }: { initialPanel?: Panel; from?: 
           <h1>Aide</h1>
           <p className="muted">Repères pour commencer, aide sur les fonctions principales et sur les champs, et état de vérification des fonctions, repris du guide d’utilisation.</p>
         </div>
+        <Button onClick={() => void exportTechLog()}>Exporter le journal technique</Button>
       </header>
+      <ErrorBanner error={exportError} />
       <Tabs<Panel>
         label="Rubriques de l’aide"
         active={panel}
