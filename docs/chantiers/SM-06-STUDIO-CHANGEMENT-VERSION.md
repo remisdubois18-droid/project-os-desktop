@@ -36,7 +36,18 @@ Tout autre fichier (écran de migration, contrats) : écris une Demande et conti
 
 2026-11-04 — **Précision d'ORCH (D-153)** : lancé alors que SM-04 (livré) est en vérification d'intégration avec CAL-c, hors de la tête de base. Ne touche ni `core/methods.ts`, ni `projectfile/verify.ts`, ni les essais `sm04-*` ; la fusion avec SM-04 se fera à ton intégration.
 
+2026-11-04 — **Étape 0** : base `6db39b6e7061a82e79099f35b4035396c0471578` (tête de `claude/scr-integration`). Lu : section SM-06 du plan, ARB-I-04/05, `sm02-impasses`, `project-migration.ts` (instantané sans `planned_end` : M1), `phases.ts` (`def.phases[index + 1]`). Forme retenue : fonction pure `strandedPhases` + entrée facultative `phaseStates` dans `planMethodMigration` (`core/domain/migration.ts`) ; ligne bloquante si la clôture cible n'est pas `derogable === true` (sans bloc `closure` : jamais dérogeable), sinon ligne « à vérifier » dans `toVerify` ; instantané `project_phases` complet (`planned_end` comprise) ; étape suivante = première non passée après l'étape décidée. Aucun état neuf, aucune migration de base.
+
+2026-11-04 — **Étape 1 (rouge, commit `SM-06 : essais rouges…`)** : `sm06-changement-version.test.ts` (12 essais) : 9 rouges constatés (M1, P1/R1/R2 refusés ×3, « à vérifier » ×3, étape validée après l'étape en cours, retour arrière) ; les 3 verts d'emblée sont des garde-fous : (5) P1 et R2 (le code d'alors ne rendait déjà pas « active » une étape placée avant, la réouverture n'arrivait que si l'étape suivante dans l'ordre était déjà passée, cas (4)) et (6) (plan des 19 méthodes inchangé). `sm02-impasses.test.ts` : 3 essais inversés (rouges avant correction) :
+  - **P1** : `plan.blocking` `[]` → ligne bloquante « Étude » ; changement accepté → refusé (VALIDATION) ; état « étude à venir pour toujours / `canClose` faux / `derogable` faux / `projects.close` refusé » → le projet garde ses étapes, finit toutes passées, `canClose` vrai, clôture acceptée. Pourquoi : la garde ARB-I-05 interdit de créer l'impasse quand la clôture n'est pas dérogeable.
+  - **R1** : `blocking` `[]` → ligne bloquante « Bilan » ; état « bilan à venir, plus d'étape courante, `phasesComplete`/`canClose` faux » → trois étapes passées, `phasesComplete` et `canClose` vrais (le changement n'a pas lieu).
+  - **R2** : `blocking` `[]` → ligne bloquante « Clôture » ; ordre « clôture à venir en tête, `phasesComplete` faux » → ordre d'origine conservé, `canClose` vrai après les deux décisions.
+
+2026-11-04 — **Étape 2 (correction)** : `core/domain/migration.ts` (`strandedPhases`, `phaseStates`, `toVerify`, type `CheckedMigrationPlan`), `project-migration.ts` (instantané + restauration avec `planned_end`, état des étapes passé au plan), `phases.ts` (étape suivante). Les essais SM-06 et `sm02-impasses` passent au vert ; typecheck, lint:boundaries, lint:overlaps verts.
+
 ## Demandes au coordinateur
+
+- **Contrat `MigrationPlan`** (`src/core/contracts/entities.ts`, hors fichiers attribués) : ajouter `toVerify: string[]` (lignes « à vérifier », ARB-I-05). Aujourd'hui le champ est renvoyé par le service mais n'est pas typé dans le contrat, et l'écran de migration ne l'affiche pas : à confirmer avec SM-26/SM-11 (écran `ProjectsCompare`/migration) pour que la ligne soit visible.
 
 ## Limites
 
