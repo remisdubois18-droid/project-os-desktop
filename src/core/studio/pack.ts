@@ -17,6 +17,7 @@
 import { z } from 'zod';
 import { PosError, type Issue } from '../contracts/errors';
 import type { MethodDefinition } from '../contracts/method';
+import { assertGuardedJson } from '../domain/input-guard';
 import { validateMethodDefinition } from '../domain/method-validation';
 
 export const METHOD_PACK_FORMAT = 'project-os/method-pack' as const;
@@ -80,6 +81,8 @@ export function parsePack(text: string, checksumOf: ChecksumFn): ParsedPack {
   } catch {
     throw new PosError('VALIDATION', 'Le fichier n’est pas un pack de méthode lisible (JSON invalide).');
   }
+  // Garde d'entrée (SM-04) avant zod : profondeur, clés `__proto__`, `constructor`, `prototype` (phrase française, jamais INTERNAL).
+  assertGuardedJson(raw);
   const head = raw as { format?: unknown; formatVersion?: unknown } | null;
   if (typeof head !== 'object' || head === null || head.format !== METHOD_PACK_FORMAT) {
     throw new PosError('VALIDATION', 'Ce fichier n’est pas un pack de méthode Project OS.');

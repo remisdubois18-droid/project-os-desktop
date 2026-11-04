@@ -50,11 +50,15 @@ describe('packs de méthode (UC-13)', () => {
     expect(anonymous.checksum).toBe(published.checksum);
     expect(JSON.parse(readFileSync(anonymousFile, 'utf8')).author).toBe('');
     expect(readFileSync(anonymousFile, 'utf8')).not.toContain('Testeur');
-    // Fichier intermédiaire destiné à une archive (création d'une extension, NOUVEAU-R-10) : l'historique cite l'archive.
+    // Fichier intermédiaire destiné à une archive (création d'une extension, NOUVEAU-R-10) : l'historique dit « pour une archive »,
+    // sans chemin ni nom de fichier (SM-04, ARB-R-18).
     const archive = join(env.root, 'partage.posext');
     await app.call('studio.exportPack', { key: published.key, version: published.version, path: join(env.root, 'intermediaire.json'), anonymous: true, forArchive: archive });
-    const last = (await app.call('history.list', { entityId: `${published.key}@${published.version}` })).find((e) => (e.data as { forArchive?: string } | null)?.forArchive);
-    expect(last?.data).toMatchObject({ forArchive: archive, summary: `Version 1.0.0 exportée pour l’archive partage.posext (${archive})` });
+    const exports = (await app.call('history.list', { entityId: `${published.key}@${published.version}` })).filter((e) => e.action === 'exported');
+    const last = exports.find((e) => (e.data as { forArchive?: boolean } | null)?.forArchive);
+    expect(last?.data).toMatchObject({ forArchive: true, summary: 'Version 1.0.0 exportée pour une archive' });
+    expect(JSON.stringify(exports)).not.toContain('partage.posext');
+    expect(JSON.stringify(exports)).not.toContain(env.root);
     await expect(app.call('studio.exportPack', { key: published.key, version: published.version, path: join(env.root, 'x.json'), forArchive: 'relatif.posext' })).rejects.toMatchObject({ code: 'VALIDATION' });
     // Jamais dans l'espace, même avec remplacement demandé : la base n'est pas remplacée (R3-K-2).
     const base = join(env.workspacesDir, 'source', 'workspace.sqlite');

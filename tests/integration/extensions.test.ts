@@ -9,7 +9,9 @@ import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import { ZipReader, ZipWriter } from '../../src/backend/util/zip';
 import { TEMP_SUFFIX } from '../../src/backend/util/files';
 import { writeDocx } from '../fixtures/documents/docx-builder';
-import { sha256 } from '../../src/backend/util/hash';
+import { checksumOf, sha256 } from '../../src/backend/util/hash';
+import type { MethodDefinition } from '../../src/core/contracts/method';
+import { buildPack, serializePack } from '../../src/core/studio/pack';
 import { boundedContributionId } from '../../src/core/extensions';
 import { EXT_ID, EXT_METHOD_KEY, buildExtension, neutralDocx, neutralMethod } from '../fixtures/extensions/builder';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -449,12 +451,15 @@ describe('relance 2 du moment C', () => {
     expect(recorded.map((f) => f.code)).toContain('template_notice');
   });
 
-  it('NOUVEAU-R-10 : l’historique de la méthode cite l’archive créée', async () => {
+  it('NOUVEAU-R-10 : l’historique de la méthode dit « exportée pour une archive », sans chemin ni nom (SM-04, ARB-R-18) ; l’extension cite son archive', async () => {
     await app.call('methods.importDefinition', { definition: neutralMethod('2.0.0', 'partage.suivi', 'Suivi partagé') });
     const target = file('cite.posext');
     await app.call('extensions.create', { targetPath: target, id: 'partage.suivi', name: 'Suivi partagé', version: '1.0.0', methods: [{ key: 'partage.suivi', version: '2.0.0' }], templates: [] });
     const exported = (await app.call('history.list', { entityId: 'partage.suivi@2.0.0' })).find((e) => e.action === 'exported')!;
-    expect((exported.data as { forArchive: string }).forArchive).toBe(target);
+    expect(exported.data).toMatchObject({ forArchive: true, summary: 'Version 2.0.0 exportée pour une archive' });
+    expect(JSON.stringify(exported)).not.toContain('cite.posext');
+    const created = (await app.call('history.list', { entityId: 'partage.suivi' })).find((e) => e.action === 'extensions.created')!;
+    expect((created.data as { path: string }).path).toBe(target);
   });
 
   it('NOUVEAU-R-8 : création refusée sans rien écrire si un modèle choisi porte du contenu actif', async () => {
@@ -611,11 +616,22 @@ describe('relance 4 du moment C', () => {
 
 describe('relance 5 du moment C', () => {
   const share = async () => app.call('methods.importDefinition', { definition: neutralMethod('2.0.0', 'partage.suivi', 'Suivi partagé') });
+  /**
+   * Version publiée inscrite directement en base, comme une version d'avant SM-04 : au-delà de 1,75 Mio de définition, l'import
+   * est refusé (ARB-I-19) mais une version déjà enregistrée reste lisible ; c'est ce qu'éprouvent les limites d'une extension.
+   */
+  const insertPublished = (def: MethodDefinition) => {
+    app.requireSession().db.run(
+      `INSERT INTO method_versions (method_key, version, status, origin, name, description, definition, checksum, created_at, created_by, published_at, published_by)
+       VALUES (?, ?, 'published', 'imported', ?, ?, ?, ?, '2026-11-01T00:00:00.000Z', 'test', '2026-11-01T00:00:00.000Z', 'test')`,
+      def.key, def.version, def.name, def.description ?? '', JSON.stringify(def), checksumOf(def),
+    );
+  };
   /** Méthode dont le pack dépasse `sizeMb` Mo (champs décrits). */
   const bigMethod = async (key: string, fields: number) => {
     const def = neutralMethod('1.0.0', key, 'Grosse méthode');
     for (let i = 0; i < fields; i++) def.objectTypes[0]!.fields.push({ key: `champ_${i}`, label: `Champ ${i}`, type: 'text', description: 'd'.repeat(1990) } as never);
-    await app.call('methods.importDefinition', { definition: def });
+    insertPublished(def as MethodDefinition);
   };
   /** Modèle contenant `mb` Mo d'octets ASCII aléatoires (peu compressibles : fichier DOCX d'environ 0,88 × `mb` Mo). */
   const bigTemplate = async (name: string, mb: number) => {
@@ -691,33 +707,53 @@ describe('relance 5 du moment C', () => {
     expect(err.details as unknown[]).toHaveLength(2);
   });
 
-  it('NOUVEAU-R5-2 : pack de 5 Mo pile accepté, un octet de plus refusé avant tout export (taille exacte, pas une estimation)', async () => {
+  it('NOUVEAU-R5-2 : pack de 5 Mo pile non refusé par la limite du pack, un octet de plus refusé avant tout export (taille exacte, pas une estimation)', async () => {
     const LIMIT = 5 * 1024 * 1024;
     const FIELDS = 2500;
     // Même structure pour chaque méthode (clés de même longueur) : la taille du pack ne dépend que du nombre total de
     // caractères des descriptions, réparti sur les champs (2 000 au plus chacun).
-    const sized = async (key: string, total: number) => {
+    const shaped = (key: string, total: number) => {
       const def = neutralMethod('1.0.0', key, 'Méthode au bord');
       for (let i = 0; i < FIELDS; i++) {
         const length = Math.floor(total / FIELDS) + (i < total % FIELDS ? 1 : 0);
         def.objectTypes[0]!.fields.push({ key: `champ_${i}`, label: `Champ ${i}`, type: 'text', description: 'd'.repeat(length) } as never);
       }
-      await app.call('methods.importDefinition', { definition: def });
-      return (await app.call('studio.exportPack', { key, version: '1.0.0', path: file(`${key}.json`), anonymous: true })).bytes;
+      return def as MethodDefinition;
     };
-    const probeTotal = FIELDS * 1900;
-    const probe = await sized('partage.bord_a', probeTotal);
-    expect(probe).toBeLessThan(LIMIT);
-    expect(await sized('partage.bord_b', probeTotal + LIMIT - probe)).toBe(LIMIT);
-    expect(await sized('partage.bord_c', probeTotal + LIMIT - probe + 1)).toBe(LIMIT + 1);
-    const created = await app.call('extensions.create', { targetPath: file('bord.posext'), id: 'partage.bord', name: 'Bord', version: '1.0.0', methods: [{ key: 'partage.bord_b', version: '1.0.0' }], templates: [] });
-    expect(existsSync(created.path)).toBe(true);
+    // Taille du pack par les fonctions pures du format, avec les métadonnées de `extensions.create` (auteur non indiqué).
+    const session = app.requireSession();
+    const packBytes = (def: MethodDefinition) =>
+      Buffer.byteLength(serializePack(buildPack(def, { author: '', exportedAt: session.now(), software: { name: app.info().name, version: session.appVersion } }, checksumOf)), 'utf8');
+    // Témoin : ce calcul donne exactement la taille d'un export réel (méthode sous la borne d'export de 1,75 Mio, SM-04).
+    const probeTotal = FIELDS * 400;
+    const probe = shaped('partage.bord_a', probeTotal);
+    await app.call('methods.importDefinition', { definition: probe });
+    const exportedBytes = (await app.call('studio.exportPack', { key: 'partage.bord_a', version: '1.0.0', path: file('partage.bord_a.json'), anonymous: true })).bytes;
+    expect(packBytes(probe)).toBe(exportedBytes);
+    // Au-delà de 1,75 Mio de définition, ni import ni export (ARB-I-19) : versions d'avant SM-04 inscrites en base.
+    const atLimit = shaped('partage.bord_b', probeTotal + LIMIT - exportedBytes);
+    const over = shaped('partage.bord_c', probeTotal + LIMIT - exportedBytes + 1);
+    expect(packBytes(atLimit)).toBe(LIMIT);
+    expect(packBytes(over)).toBe(LIMIT + 1);
+    insertPublished(atLimit);
+    insertPublished(over);
+    // Un octet de trop : refusé par la limite du pack, avant tout export, rien d'inscrit.
     const before = await events();
     await expect(
       app.call('extensions.create', { targetPath: file('hors.posext'), id: 'partage.hors', name: 'Hors', version: '1.0.0', methods: [{ key: 'partage.bord_c', version: '1.0.0' }], templates: [] }),
     ).rejects.toThrow(/« Méthode au bord » 1\.0\.0 dépasse la taille maximale d’un pack de méthode \(5 Mo\)/);
     expect(await events()).toBe(before);
     expect(existsSync(file('hors.posext'))).toBe(false);
+    // 5 Mo pile : la limite du pack ne la refuse pas ; c'est la borne d'export de la définition (1,75 Mio, SM-04) qui l'arrête,
+    // elle aussi avant tout export : rien d'inscrit, rien à la destination.
+    const err = (await app
+      .call('extensions.create', { targetPath: file('bord.posext'), id: 'partage.bord', name: 'Bord', version: '1.0.0', methods: [{ key: 'partage.bord_b', version: '1.0.0' }], templates: [] })
+      .catch((e: unknown) => e)) as PosError;
+    expect(err.code).toBe('VALIDATION');
+    expect(err.message).toMatch(/« Méthode au bord » 1\.0\.0 pèse [\d,]+ Mio : elle est trop volumineuse pour être exportée \(1,75 Mio au plus\)/);
+    expect(err.message).not.toMatch(/taille maximale d’un pack de méthode/);
+    expect(await events()).toBe(before);
+    expect(existsSync(file('bord.posext'))).toBe(false);
   }, 120000);
 
   it('NOUVEAU-R5-2 : collision réelle de l’empreinte courte entre deux clés → identifiants distincts, extension installable', async () => {
