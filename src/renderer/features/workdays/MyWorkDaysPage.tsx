@@ -34,7 +34,7 @@ import {
   withdrawnText,
   type PersonDraft,
 } from './people-workdays-messages';
-import { OTHER_VALUE, namedLikeAnAccount, personOf, targetKey, targetOptions, withdrawnOf, type AccountChoice, type Target } from './people-targets';
+import { OTHER_VALUE, namedLikeAnAccount, personOf, targetKey, targetOptions, targetValue, withdrawnOf, type AccountChoice, type Target } from './people-targets';
 import { loadAccountChoices } from './people-targets-load';
 import { sameName } from '../../../core/domain/workcal-resolve';
 
@@ -171,7 +171,9 @@ export function MyWorkDaysPage() {
 
   const options = useMemo(() => (view ? targetOptions(view.state.self, view.state.people, accounts) : []), [view, accounts]);
   const current = picked ?? options[0]?.value ?? null;
-  const target: Target | null = view && current === OTHER_VALUE ? (otherName.trim() ? { account: null, name: otherName.trim() } : null) : (options.find((o) => o.value === current)?.target ?? null);
+  // Une personne qui vient d'être enregistrée (« une autre personne ») n'est dans la liste qu'après la relecture : sa clé suffit à la retrouver.
+  const justSaved: Target | null = current?.startsWith('n:') ? { account: null, name: current.slice(2) } : null;
+  const target: Target | null = view && current === OTHER_VALUE ? (otherName.trim() ? { account: null, name: otherName.trim() } : null) : (options.find((o) => o.value === current)?.target ?? justSaved);
   const other = current === OTHER_VALUE;
   // « Une autre personne » : le brouillon part vide et garde sa clé pendant la frappe du nom (rien n'est effacé à chaque lettre).
   const person = view && target && !other ? personOf(view.state.people, target) : null;
@@ -208,6 +210,11 @@ export function MyWorkDaysPage() {
     try {
       await savePersonDays(view, { account: target.account, name: target.account === null ? target.name : null, ...paramsOfDraft(draft) });
       setSaved(true);
+      // La personne qui vient d'être créée devient la personne choisie : l'écran repart d'un état propre, sans brouillon en attente.
+      if (other) {
+        setPicked(targetValue(target));
+        setOtherName('');
+      }
       q.reload();
     } catch (e) {
       setError(toApiError(e));
