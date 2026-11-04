@@ -13,7 +13,7 @@
  * Règle des noms (PD-5, ratifiée par ORCH) : espaces de bord retirés, rien d'autre (ni casse, ni accents) — celle de
  * `finance/workload.ts:2-3`. Le serveur résout lui-même le calendrier d'une carte ; un calendrier envoyé par l'écran n'est jamais lu.
  */
-import type { WorkcalOrigin, WorkcalPerson, WorkcalRhythm, WorkcalSpan, WorkcalState, WorkcalTeam } from '../contracts/api/workcal';
+import type { WorkcalOrigin, WorkcalPerson, WorkcalRhythm, WorkcalRhythmPeriod, WorkcalSpan, WorkcalState, WorkcalTeam } from '../contracts/api/workcal';
 import { dayNumber } from './dates';
 import { HOLIDAY_KEYS, holidayDates } from './public-holidays';
 import { createWorkCalendar, type ClosedRange, type RhythmDay, type WorkCalendar } from './workdays';
@@ -22,7 +22,7 @@ import { createWorkCalendar, type ClosedRange, type RhythmDay, type WorkCalendar
 export const DEFAULT_WEEKDAYS: readonly number[] = [1, 2, 3, 4, 5];
 
 export type TeamCalendarData = Pick<WorkcalTeam, 'rhythm' | 'closed' | 'worked' | 'alsaceMoselle' | 'holidaysOff'>;
-export type PersonCalendarData = Pick<WorkcalPerson, 'name' | 'rhythm' | 'off' | 'worked'>;
+export type PersonCalendarData = Pick<WorkcalPerson, 'name' | 'rhythm' | 'off' | 'worked'> & { readonly rhythms?: readonly WorkcalRhythmPeriod[]; readonly account?: string | null };
 
 /** Ce que `calendarFor` lit : les jours de l'équipe (`null` : rien de réglé), des personnes, le calendrier porté par un projet. */
 export interface WorkcalCalendars {
@@ -94,19 +94,47 @@ function holidaysOf(team: TeamCalendarData | null): (year: number) => string[] {
 
 const covers = (spans: readonly { from: string; to: string }[], iso: string): boolean => spans.some((s) => s.from <= iso && iso <= s.to);
 
+/** Options de `calendarFor` : `asOf` = le jour auquel on compte (rythme en vigueur ce jour-là) ; absent : le plus récent. */
+export interface CalendarOptions {
+  readonly asOf?: string;
+}
+
+/**
+ * Rythme **propre** de la personne en vigueur le jour `asOf` (CAL-c : « le passé garde l'ancien ») : la dernière période commencée ce jour-là
+ * (`rhythm` `null` : celui du calendrier de base), `undefined` si aucune période n'a commencé (le rythme de base). Sans `asOf` : la plus récente.
+ * Sans périodes, le rythme unique `rhythm` de la personne (compatibilité CAL-b).
+ */
+export function personRhythmAt(person: PersonCalendarData | null, asOf?: string): WorkcalRhythm | null | undefined {
+  if (!person) return undefined;
+  const periods = [...(person.rhythms ?? [])].sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0));
+  if (periods.length === 0) return person.rhythm ?? undefined;
+  const inForce = asOf === undefined ? periods[periods.length - 1] : [...periods].reverse().find((p) => p.from <= asOf);
+  return inForce ? inForce.rhythm : undefined;
+}
+
+/** Entre homonymes, la personne **à compte** l'emporte sur la personne sans compte (D-156 (c)) : jamais l'ordre des lignes. */
+function personNamed(people: readonly PersonCalendarData[], name: string | null | undefined): PersonCalendarData | undefined {
+  const named = people.filter((p) => sameName(p.name, name));
+  return named.find((p) => p.account != null) ?? named[0];
+}
+
 /**
  * Calendrier de `name` : personne → projet porté → équipe → départ. `name` absent, vide ou inconnu : les jours du calendrier de base.
  * Entrée invalide (rythme vide, date hors 2000 à 2999…) : `RangeError`, jamais un calendrier deviné.
+ *
+ * Limite écrite (CAL-c) : le rythme est celui **en vigueur le jour `asOf`** pour tout le calendrier retourné ; un compte qui franchit la date
+ * de changement d'un rythme utilise donc un seul des deux rythmes (le calendrier de `workdays.ts` n'en connaît qu'un : Demande 20).
  */
-export function calendarFor(name: string | null | undefined, calendars: WorkcalCalendars): ResolvedCalendar {
+export function calendarFor(name: string | null | undefined, calendars: WorkcalCalendars, options: CalendarOptions = {}): ResolvedCalendar {
   const project = calendars.project;
   const base = project ? project.team : calendars.team;
   const baseOrigin: WorkcalOrigin = project ? 'project' : calendars.team ? 'team' : 'default';
-  const local = calendars.people.find((p) => sameName(p.name, name));
-  const carried = !local && project ? project.people.find((p) => sameName(p.name, name)) : undefined;
+  const local = personNamed(calendars.people, name);
+  const carried = !local && project ? personNamed(project.people, name) : undefined;
   const person = local ?? carried ?? null;
   const origin: WorkcalOrigin = local ? 'person' : carried ? 'project' : baseOrigin;
-  const rhythm = person?.rhythm ?? base?.rhythm ?? null;
+  const own = personRhythmAt(person, options.asOf);
+  const rhythm = own ?? base?.rhythm ?? null;
   const input = rhythm ? rhythmInput(rhythm) : { weekdays: DEFAULT_WEEKDAYS };
   const teamWorked = base?.worked ?? [];
   const calendar = createWorkCalendar({
@@ -124,7 +152,7 @@ export function calendarFor(name: string | null | undefined, calendars: WorkcalC
     originOf(iso: string): WorkcalOrigin {
       if (person && (covers(person.worked, iso) || covers(person.off, iso))) return local ? 'person' : 'project';
       if (baseDecides(iso)) return baseOrigin === 'default' ? 'team' : baseOrigin; // fermeture ou férié : jour de l'équipe, même proposé d'office
-      if (person?.rhythm) return local ? 'person' : 'project';
+      if (own) return local ? 'person' : 'project';
       return baseOrigin;
     },
   };
