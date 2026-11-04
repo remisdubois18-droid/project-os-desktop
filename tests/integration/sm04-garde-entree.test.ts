@@ -136,8 +136,7 @@ describe('SM-04 (3) — bornes ×3 à l’écriture', () => {
     def.objectTypes[0]!.rules = Array.from({ length: 501 }, (_, i) => regle(i)) as never;
     const e = await erreur(ecrire(b, def));
     expect(e.message + JSON.stringify((e as { details?: unknown }).details ?? '')).toMatch(/règles/);
-    const def2 = x3();
-    def2.key = b.key; def2.version = b.version;
+    const def2 = structuredClone(b.def);
     def2.objectTypes = Array.from({ length: 1001 }, (_, i) => ({ ...def2.objectTypes[0]!, key: `t_${i}`, refPrefix: `T${i}` }));
     const e2 = await erreur(ecrire(b, def2));
     expect(e2.message + JSON.stringify((e2 as { details?: unknown }).details ?? '')).toMatch(/sortes/);
