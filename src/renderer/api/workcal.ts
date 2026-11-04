@@ -14,11 +14,14 @@ import { call, callFor } from './client';
 import { useQuery, type QueryState } from './hooks';
 
 export interface WorkcalView {
+  /** Jours de l'équipe, et des personnes que ce compte lit (toutes pour qui lit tout l'espace, la sienne seulement sinon : D-136 Q2). */
   state: WorkcalState;
   /** Le compte courant peut-il écrire les jours de l'équipe ? (administrateur seul en équipe ; la personne seule en mode individuel.) */
   canEditTeam: boolean;
   /** Droit décidé et compte pour lequel il l'a été : l'écriture qui en découle passe par `callFor`. */
   decision: Decision;
+  /** Décision de `workcal.setPerson` (permise à tout compte au catalogue ; le **service** applique « chacun écrit les siens », D-150). */
+  personDecision: Decision;
   /** Calendrier résolu pour un nom (personne → projet porté → équipe → départ), l'origine rendue. */
   calendarOf(name: string | null | undefined): ResolvedCalendar;
 }
@@ -27,8 +30,17 @@ export interface WorkcalView {
 export async function loadWorkcal(): Promise<WorkcalView> {
   const state = await call('workcal.get');
   const decision = await decisionFor('workcal.setTeam');
+  const personDecision = await decisionFor('workcal.setPerson');
   const calendars = calendarsOf(state);
-  return { state, canEditTeam: decision.permission === 'yes', decision, calendarOf: (name) => calendarFor(name, calendars) };
+  return { state, canEditTeam: decision.permission === 'yes', decision, personDecision, calendarOf: (name) => calendarFor(name, calendars) };
+}
+
+/**
+ * Écrit les jours d'**une** personne (valeurs absolues), sous le compte de la décision : `account` (jours rattachés à ce compte) **ou** `name`
+ * (personne sans compte). `FORBIDDEN` si le compte n'est ni la personne ni l'Administrateur (le serveur décide, jamais l'écran).
+ */
+export async function savePersonDays(view: Pick<WorkcalView, 'personDecision'>, params: ApiParams<'workcal.setPerson'>): Promise<WorkcalState> {
+  return callFor(view.personDecision.account, 'workcal.setPerson', params);
 }
 
 /** Écrit les jours de l'équipe (valeurs absolues) sous le compte de la décision. `FORBIDDEN` si le droit a changé depuis la lecture. */
