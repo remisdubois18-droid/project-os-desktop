@@ -3,7 +3,7 @@
  * jours retirés reconnus par l'identité de la ligne, brouillon gardé tant qu'il n'est pas enregistré, rythme sans date refusé en phrase,
  * liste des comptes lue par `callIfAllowed`. Essais écrits ROUGES avant le correctif. Dates écrites en dur.
  */
-import { readFileSync } from 'node:fs';
+import pageSource from '../../src/renderer/features/workdays/MyWorkDaysPage.tsx?raw';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -104,7 +104,7 @@ describe('point 10 : saisie gardée', () => {
     expect(targetKey('n:Clara', { account: null, name: 'Clara' })).not.toBe(targetKey(OTHER_VALUE, null));
   });
   it('l’écran déclare la garde de sortie (UI-02) et demande confirmation avant de changer de personne', () => {
-    const src = readFileSync('src/renderer/features/workdays/MyWorkDaysPage.tsx', 'utf8');
+    const src = pageSource;
     expect(src).toMatch(/useDirtyGuard\(/);
     expect(src).toMatch(/confirmLeaveGuards\(\)/);
   });
