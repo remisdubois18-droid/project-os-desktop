@@ -239,7 +239,7 @@ export class MethodService {
 
   /** Problèmes bloquants qu'une méthode reçue dans un fichier du projet porte et qui y sont tolérés (relais, D-139 Q-RELAIS). */
   relayIssues(def: MethodDefinition): Issue[] {
-    return [...draftReservedKeyIssues(def), ...methodBoundIssues(def), ...this.barIssues(def)];
+    return [...methodBoundIssues(def), ...this.barIssues(def)];
   }
 
   /** Refus d'écriture : garde déjà passée ; bornes et clés réservées (jamais au rejeu), puis barre quand elle est demandée. */
@@ -382,9 +382,7 @@ export class MethodService {
   importDefinition(input: unknown): { record: MethodVersionRecord; created: boolean; warnings?: Issue[] } {
     return this.s.tx(() => {
       assertGuardedJson(input);
-      // Relais du fichier du projet (D-139 Q-RELAIS) et rejeu : seules la garde et la structure s'appliquent.
-      const lenient = (this.s.callInfo().method ?? '').startsWith('projectfile.') || this.s.callInfo().replayed;
-      const v = validateMethodDefinition(input, { skipNewReservedKeys: lenient });
+      const v = validateMethodDefinition(input);
       if (!v.ok || !v.definition) throw new PosError('VALIDATION', 'La méthode importée contient des erreurs.', v.issues);
       const def = v.definition;
       if (def.key.startsWith('builtin.')) {
@@ -406,6 +404,8 @@ export class MethodService {
       }
       // Barre unique (SM-04) : bornes et zéro bloquant à l'import d'un fichier de méthode ou de la bibliothèque. Ni le rejeu, ni la
       // méthode reçue dans un fichier du projet (relais, D-139 Q-RELAIS : reprise avec avertissement, `verify.ts`) n'y sont soumis.
+      // Relais du fichier du projet (D-139 Q-RELAIS) et rejeu : seules la garde et la structure s'appliquent.
+      const lenient = (this.s.callInfo().method ?? '').startsWith('projectfile.') || this.s.callInfo().replayed;
       if (!lenient) {
         const issues = [...methodBoundIssues(def), ...this.barIssues(def)];
         if (issues.length) throw new PosError('VALIDATION', 'Cette méthode contient des erreurs : elle ne peut pas être importée.', issues);
@@ -465,7 +465,7 @@ export class MethodService {
       const stored: unknown = JSON.parse(row.definition);
       assertGuardedJson(stored);
       const replayed = this.s.callInfo().replayed;
-      const v = validateMethodDefinition(stored, { skipNewReservedKeys: replayed });
+      const v = validateMethodDefinition(stored);
       if (!v.ok) throw new PosError('VALIDATION', 'La méthode contient des erreurs à corriger avant publication.', v.issues);
       if (v.definition && !replayed) {
         // Bornes d'écriture et barre unique (P3, contrôle « erreur » impossible) : les blocs de modules suivent, avec leurs phrases.
