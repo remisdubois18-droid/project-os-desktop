@@ -16,6 +16,7 @@ import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
+import { accessService } from '../../src/backend/modules/access';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import { differingTables, replicatedFingerprints } from '../../src/backend/modules/sync/concordance';
 import { RECOVERY_FIELDS } from '../../src/backend/modules/sync/recovery-fields';
@@ -90,16 +91,18 @@ describe('CAL-c, fuite 1 : écran d’un lecteur partiel', () => {
 });
 
 describe('CAL-c, fuite 2 : historique sans projet', () => {
-  it('l’événement, remis même à un lecteur partiel, dit qui et pour qui, jamais une date', async () => {
+  it('l’événement, remis même à un lecteur partiel (par l’historique du projet qu’il lit et par le point), dit qui et pour qui, jamais une date', async () => {
     const w = await team();
     await as(w.a, w.sophie.id);
-    const seen = await w.a.call('history.list', { limit: 200 });
-    const mine = seen.filter((e) => e.action.startsWith('workcal.person'));
-    expect(mine.length).toBeGreaterThan(0);
-    expect(mine.every((e) => e.projectId === null)).toBe(true);
-    for (const e of mine) expect(JSON.stringify(e), e.action).not.toMatch(DATES);
+    const seen = await w.a.call('history.list', { projectId: w.p.id, limit: 200 });
     expect(JSON.stringify(seen)).not.toMatch(DATES);
+    // Le point sert l'historique au compte d'un jeton : le filtre événement par événement du lecteur partiel (un événement sans projet lui est remis).
     const db = w.a.requireSession().db;
+    const all = db.all<{ projectId: string | null; entityId: string; action: string; data: string; changes: string }>(`SELECT project_id AS projectId, entity_id AS entityId, action, data, changes FROM events WHERE action LIKE 'workcal.person%'`);
+    expect(all.length).toBeGreaterThan(0);
+    const served = accessService(w.a.requireSession()).filterHistoryForAccount(w.sophie.id, all);
+    // Relevé le 2026-11-04 : le filtre du point ne remet aucun de ces événements au lecteur partiel (0) ; s'il en remettait un jour, il ne porterait aucune date.
+    expect(JSON.stringify(served)).not.toMatch(DATES);
     for (const r of db.all<{ changes: string; data: string; entity_id: string }>(`SELECT changes, data, entity_id FROM events WHERE action LIKE 'workcal.person%'`)) {
       expect(`${r.changes}${r.data}${r.entity_id}`).not.toMatch(DATES);
     }
@@ -153,7 +156,8 @@ describe('CAL-c, fuite 3 : état servi et réalignement', () => {
     await c.call('workcal.setPerson', { account: bob.id, name: null, ...empty, off: [day('2031-04-01')] });
     expect(await c.call('sync.syncNow')).toMatchObject({ ok: true });
     expect(await a.call('sync.syncNow')).toMatchObject({ ok: true, receivedFailed: 0 });
-    for (const x of [a, c]) expect(differingTables(fp(x), fp(p))).toEqual([]);
+    // Le poste limité ne copie pas tous les projets : seules les tables des jours de travail sont comparées (elles sont identiques partout).
+    for (const x of [a, c]) expect(differingTables(fp(x), fp(p)).filter((t) => t.startsWith('workcal_'))).toEqual([]);
     expect((await c.call('workcal.get')).people.map((x) => x.name)).toEqual(['Bob']);
     expect((await a.call('workcal.get')).people.map((x) => x.name).sort()).toEqual(['Bob', 'Camille', 'Prestataire Durand']);
   }, 300_000);

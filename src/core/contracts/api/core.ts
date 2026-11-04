@@ -105,6 +105,8 @@ export const HISTORY_KINDS = [
   'recording_transcript',
   'sync_point',
   'ui_template',
+  'workcal_person',
+  'workcal_team',
   'workspace',
 ] as const;
 
