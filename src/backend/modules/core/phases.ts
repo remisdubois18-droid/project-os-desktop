@@ -355,7 +355,9 @@ export class PhaseService {
       const expectedDecider =
         deciderKey && expected && expected.person !== this.s.actor.name ? { roleKey: deciderKey, label: expected.label, person: expected.person } : null;
       const now = this.s.now();
-      const next = def.phases[index + 1] ?? null;
+      // ARB-I-04 : une étape validée n'est jamais rouverte ; la suivante est la première non passée située APRÈS l'étape décidée.
+      const passed = new Set(this.rows(project.id).filter((r) => r.status === 'passed').map((r) => r.phase_key));
+      const next = def.phases.slice(index + 1).find((p) => !passed.has(p.key)) ?? null;
       if (params.kind !== 'rejected') {
         this.s.db.run(`UPDATE project_phases SET status = 'passed', exited_at = ? WHERE project_id = ? AND phase_key = ?`, now, project.id, phase.key);
         if (next) {
