@@ -95,6 +95,28 @@ function targetLabel(from: MethodDefinition, to: MethodDefinition): string {
   return to.key === from.key ? `la version ${to.version}` : `la méthode « ${to.name} » v${to.version}`;
 }
 
+/** Plan de migration enrichi des lignes « à vérifier » (SM-06) ; `toVerify` n'est pas (encore) dans le contrat : voir la fiche. */
+export type CheckedMigrationPlan = MigrationPlan & { toVerify: string[] };
+
+/** État d'une étape du projet avant la migration (ligne de `project_phases`). */
+export interface PhaseStateInput {
+  key: string;
+  status: string;
+}
+
+/**
+ * Impasses P1, R1, R2 (ARB-I-05) : étapes de la version cible non passées mais situées AVANT l'étape en cours (P1 : insérée ;
+ * R2 : déplacée), ou, quand plus aucune étape n'est en cours, étapes non passées (R1 : ajoutée à la fin). L'étape décidée ne
+ * rejoint jamais une étape située avant (ARB-I-04) : elles ne pourront plus être validées. Fonction pure, sans lecture ni écriture.
+ */
+export function strandedPhases(to: MethodDefinition, states: PhaseStateInput[] | undefined, currentPhase: string | null | undefined): { key: string; label: string }[] {
+  if (!states || states.length === 0 || to.phases.length === 0) return [];
+  const statusOf = (key: string) => states.find((s) => s.key === key)?.status ?? 'pending';
+  const index = currentPhase ? to.phases.findIndex((p) => p.key === currentPhase) : -1;
+  const before = currentPhase && index >= 0 ? to.phases.slice(0, index) : currentPhase ? [] : to.phases;
+  return before.filter((p) => statusOf(p.key) !== 'passed').map((p) => ({ key: p.key, label: p.label }));
+}
+
 export function planMethodMigration(input: {
   projectId: string;
   from: MethodDefinition;
@@ -105,7 +127,9 @@ export function planMethodMigration(input: {
   mappings?: StateMappings;
   /** Phase courante du projet (méthodes à phases). */
   currentPhase?: string | null;
-}): MigrationPlan {
+  /** État des étapes du projet (lignes de `project_phases`) ; absent ou vide : aucune détection d'impasse. */
+  phaseStates?: PhaseStateInput[];
+}): CheckedMigrationPlan {
   const { from, to, items } = input;
   const mappings = input.mappings ?? {};
   const live = items.filter((i) => !i.deletedAt);
@@ -134,6 +158,12 @@ export function planMethodMigration(input: {
   if (input.currentPhase && to.phases.length > 0 && !to.phases.some((p) => p.key === input.currentPhase)) {
     const label = from.phases.find((p) => p.key === input.currentPhase)?.label ?? input.currentPhase;
     blocking.push(`La phase courante « ${label} » n’existe plus dans ${targetLabel(from, to)}.`);
+  }
+  // Garde provisoire (ARB-I-05, SM-06 ; remplacée par la conception de SM-26) : une méthode sans bloc `closure` n'est jamais dérogeable.
+  const toVerify: string[] = [];
+  for (const stranded of strandedPhases(to, input.phaseStates, input.currentPhase)) {
+    if (to.closure?.derogable === true) toVerify.push(`Après ce changement, l’étape « ${stranded.label} » ne pourra plus être validée : la clôture demandera une exception justifiée.`);
+    else blocking.push(`Après ce changement, l’étape « ${stranded.label} » ne pourrait plus être validée et le projet ne pourrait plus être clôturé.`);
   }
   for (const item of items) {
     if (item.phase && !to.phases.some((p) => p.key === item.phase)) dataLoss.push({ itemId: item.id, ref: item.ref, field: 'phase', value: item.phase });
@@ -197,5 +227,6 @@ export function planMethodMigration(input: {
     ruleViolations,
     dataLoss,
     blocking,
+    toVerify,
   };
 }

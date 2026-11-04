@@ -180,8 +180,7 @@ describe('SM-06 (6) — méthodes fournies : le plan ne change pas', () => {
       expect(avec.blocking, nom).toEqual(sans.blocking);
       expect(sans.blocking, nom).toEqual([]);
       expect(aVerifier(avec), nom).toEqual([]);
-      const { toVerify: _ignore, ...reste } = avec as typeof avec & { toVerify?: string[] };
-      expect(reste, nom).toEqual(sans);
+      expect(avec, nom).toEqual(sans);
     }
   });
 });
