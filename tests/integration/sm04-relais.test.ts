@@ -1,10 +1,13 @@
 /**
  * SM-04, étape 1 — relais du fichier du projet (UC-42, D-139 Q-RELAIS, ARB-R-21) : une méthode reçue dans un fichier du projet
- * échappe aux nouveaux bloquants. Le projet est repris comme aujourd'hui, avec un avertissement « à vérifier » ; la ligne au
- * journal technique du poste attend l'intégration de SM-05 (aucun journal technique dans la base de ce lot : voir la fiche).
+ * échappe aux nouveaux bloquants. Le projet est repris comme aujourd'hui, avec un avertissement « à vérifier » et une ligne au
+ * journal technique du poste (SM-05, écrite à l'intégration de SM-04 : code, méthode d'API, clé et version, nombre ; aucun texte).
  * (9) une version à clé `__proto__` d'avant SM-04 : son fichier du projet est repris.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { configureTechLog, readTechLog } from '../../src/backend/app/tech-log';
 import { checksumOf } from '../../src/backend/util/hash';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { demenagementMethod } from './f1a-montage';
@@ -15,7 +18,10 @@ let kit: SignKit;
 beforeAll(async () => {
   kit = await signKit();
 }, 240_000);
-afterAll(() => kit?.env.cleanup());
+afterAll(() => {
+  configureTechLog(null);
+  kit?.env.cleanup();
+});
 
 /** Insère une version publiée directement (comme une version d'avant SM-04) et crée un projet qui l'utilise. */
 async function projetAvecMethode(s: SignStation, texte: string, key: string, version: string): Promise<string> {
@@ -48,7 +54,16 @@ describe('SM-04 (6) — fichier du projet à bloc invalide : repris avec avertis
     def.version = '1.0.0';
     def.modules = { ...(def.modules ?? {}), starter: { items: [{ key: 'x', typeKey: 'type_inexistant', title: 'Départ' }] } } as never;
     const id = await projetAvecMethode(kit.paul, JSON.stringify(def), 'user.relais_bloc', '1.0.0');
+    configureTechLog(mkdtempSync(join(tmpdir(), 'sm04-journal-')));
     const { insp, taken } = await donnerEtReprendre(id);
+    // Journal technique du poste : code, méthode d'API, clé et version, nombre ; ni phrase, ni nom, ni chemin.
+    const lignes = readTechLog().trim().split('\n').filter(Boolean).map((l) => JSON.parse(l) as Record<string, unknown>);
+    const aVerifier = lignes.filter((l) => l.code === 'METHOD_TO_VERIFY');
+    expect(aVerifier.length).toBeGreaterThan(0);
+    for (const l of aVerifier) {
+      expect(l).toMatchObject({ ref: 'user.relais_bloc@1.0.0', method: expect.stringMatching(/^projectfile\./) });
+      expect(Object.keys(l).sort()).toEqual(['at', 'code', 'count', 'method', 'ref']);
+    }
     expect(insp.blockers ?? []).toEqual([]);
     expect(JSON.stringify(insp.warnings)).toMatch(/à vérifier/);
     expect(taken.projectId).toBe(id);
