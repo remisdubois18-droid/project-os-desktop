@@ -1,0 +1,39 @@
+# SM-05-STUDIO-JOURNAL-TECHNIQUE — Journal technique local du poste
+
+- **Branche** : `claude/sm-05-journal-technique` (depuis la tête de `claude/scr-integration` ; cite le SHA exact à l'étape 0).
+- **Identifiant de chantier** : `SM-05-STUDIO-JOURNAL-TECHNIQUE` (lot SM-05 de `docs/studio/STUDIO_IMPLEMENTATION_PLAN.md`, section « SM-05 »).
+- **UC** : aucun UC fonctionnel ; mission du Studio §47 (observabilité : diagnostiquer les erreurs de chargement, validation, migration, import, sauvegarde, exécution d'une règle, sans données sensibles). Les lots suivants (SM-04 : méthode « à vérifier » au relais, D-139 Q-RELAIS) y écrivent.
+- **Décisions** : D-133, D-139 (Q-RELAIS : « une ligne est écrite dans le journal technique du poste »).
+- **Estimation** : 8 à 15 $ [H].
+
+## Mission
+
+**Étape 0** (aucun code) : SHA ; lis la section SM-05 du plan, `src/backend/api/dispatcher.ts` (traduction en INTERNAL, sortie d'erreur actuelle vers la ligne 377), l'emplacement des fichiers du poste hors de l'espace (dossier de l'application, comme les réglages du poste), la page Aide (`src/renderer/features/help/HelpPage.tsx`) et la façon dont un fichier est déjà exporté par l'utilisateur ailleurs dans le produit (boîte d'enregistrement du processus principal) ; écris au journal le chemin le plus court et la **liste exacte des fichiers** que tu vas toucher, choisie dans les fichiers attribués.
+
+**Étape 1 — essais rouges d'abord** : (1) essai d'injection réutilisable : un événement qui porte des valeurs, des titres, des noms de personnes et des chemins n'en écrit **aucun** (liste fermée de champs : horodatage, code, clé@version de méthode, identifiants techniques, nombres, durées) ; (2) au plus 5 fichiers de 1 Mio, rotation ; (3) un INTERNAL du répartiteur donne une ligne, sans les paramètres de l'appel ; (4) aucun appel réseau ; (5) un e2e : « Exporter le journal technique » dans l'Aide rend un fichier ; essais d'inventaire verts.
+
+**Étape 2 — correction** ; **étape 3 — preuve** : typecheck, lint:boundaries, lint:overlaps, vitest ciblé puis complet, build puis e2e COMPLET. Journal, limites.
+
+## Fichiers attribués (seuls modifiables)
+
+- Nouveaux : `src/backend/app/tech-log.ts`, `tests/unit/sm05-journal-technique.test.ts`, `tests/integration/sm05-journal-technique.test.ts`, `tests/e2e/sm05-journal-technique.spec.ts`.
+- `src/backend/api/dispatcher.ts` (uniquement l'écriture d'une ligne à la traduction en INTERNAL ; COORD ; passage accordé le 2026-11-04 par ORCH).
+- `src/main/main.ts`, `src/main/shell-handlers.ts` et `src/preload/preload.ts` (uniquement l'export du fichier par la boîte d'enregistrement, si l'étape 0 montre qu'il faut un canal ; COORD ; passage accordé le 2026-11-04 par ORCH).
+- `src/core/contracts/api/index.ts` et `src/backend/modules/registry.ts` (uniquement une entrée chacun, si l'étape 0 montre qu'il faut une méthode d'API ; COORD ; CAL-b y ajoute aussi une entrée : ajout seul) et le fichier de contrat neuf qui va avec, s'il en faut un.
+- `src/core/access/catalog.ts` (uniquement la ligne de la méthode d'export, si elle existe ; COORD, K).
+- `src/renderer/features/help/HelpPage.tsx` (uniquement le bouton « Exporter le journal technique » ; U ; passage accordé le 2026-11-04 par ORCH).
+- `docs/chantiers/SM-05-STUDIO-JOURNAL-TECHNIQUE.md` (cette fiche).
+
+## Journal
+
+(Une ligne par étape.)
+
+2026-11-04 — **Accord d'ORCH avant lancement** (D-144, demande du propriétaire « lance aussi les lots du Studio qui sont prêts »). CAL-b tourne en parallèle sur `index.ts`, `registry.ts`, `catalog.ts` (ajouts seuls des deux côtés) ; SM-02, SM-03 et MAJ-DEPENDANCES-SECURITE sur d'autres fichiers. Enchaîne SANS demander de validation ; arrête-toi à la fin prouvée et poussée. Leçons : e2e COMPLET avant de livrer ; droit lu puis appel `decisionFor`/`callFor` (D-121) ; aucune lecture ajoutée au tableau de bord ; pousse souvent.
+
+## Demandes au coordinateur
+
+## Limites
+
+## Règles de travail
+
+Applique `CLAUDE.md`. Ne modifie que les « Fichiers attribués ». Aucune donnée sensible au journal technique. Exécute réellement les vérifications. Restitution : fichiers, commandes et résultats, limites.
