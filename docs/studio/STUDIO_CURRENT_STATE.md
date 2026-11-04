@@ -226,7 +226,7 @@ Dernier résultat consigné : e2e 456 réussis, 0 échec ; vitest, seul échec p
 
 **Pas des décisions du propriétaire [P].** D-60, sauf les points confirmés ensuite. Pour REV-ST-2, la répartition « tout le monde voit, le responsable modifie, l'administrateur publie » (lecture de la coordination). La phrase « les étapes de la méthode… » de D-64 (3). Les glossaires (`GLOSSAIRE_METHODES.md:4`). A7 « reporté » (R-15, `REGISTRE_DECISIONS.md:1056`). Les lots de méthodes de référence (numéros, estimations, ordre) et leur livraison (sur demande ou fournies). Droits du Studio face à RC-16 et D-31 : relecture reportée (révision générale hors Studio, RC-2).
 
-**Preuves et maquette** [V exécuté]. Preuves de la Phase 0 (sondes, mesures, 15 licences, audit) : `docs/studio/phase0/sondes/`. Maquette : `docs/studio/maquette/studio-maquette.html` (223 570 octets), relue par personne avant SM-01. Étude des solutions existantes (§8) : absente ; tableau de leçons [H] sans source seulement (`brouillons-phase0/STUDIO_TARGET_ARCHITECTURE.md`, §20) (ARB-E-02).
+**Preuves et maquette** [V exécuté]. Preuves de la Phase 0 (sondes, mesures, 15 licences, audit) : `docs/studio/phase0/sondes/`. Maquette : `docs/studio/maquette/studio-maquette.html` (229 368 octets), relue par personne avant SM-01. Étude des solutions existantes (§8) : absente ; tableau de leçons [H] sans source seulement (`brouillons-phase0/STUDIO_TARGET_ARCHITECTURE.md`, §20) (ARB-E-02).
 
 ## 12. Contraintes et risques
 

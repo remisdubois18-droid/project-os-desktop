@@ -684,14 +684,14 @@ function projA() {
   return { id: 'A', name: 'Projet A', owner: 'admin', mid: 'atelier', v: '1.0.0', ans: { crit: 'Élevée', dp: 'Oui', fourn: 'Non' }, cur: 's2',
     passed: { s1: 'le 4 novembre' }, planned: {}, docs: { d1: { st: 'Validé' }, d2: { st: 'Validé' } }, meets: {}, dec: {}, todo: [], na: [],
     hist: [
-      { d: 'le 3 novembre', t: 'Projet créé avec « Méthode Atelier », version 1.0' },
+      { d: 'le 3 novembre', t: 'Projet créé avec « Méthode Atelier », version 1.0.0' },
       { d: 'le 4 novembre', t: 'Document « Fiche de demande » : Validé' },
       { d: 'le 4 novembre', t: 'Étape « Demande » passée' },
       { d: 'le 10 novembre', t: 'Document « Dossier d’étude » : Validé' }], prev: null };
 }
 function projB() {
   return { id: 'B', name: 'Projet B', owner: 'admin', mid: 'atelier', v: '1.1.0', ans: { crit: 'Standard', dp: 'Non', fourn: 'Oui' }, cur: 's1', passed: {}, planned: {}, docs: {}, meets: {}, dec: {}, todo: [], na: [],
-    hist: [{ d: 'le 12 novembre', t: 'Projet créé avec « Méthode Atelier », version 1.1' }], prev: null };
+    hist: [{ d: 'le 12 novembre', t: 'Projet créé avec « Méthode Atelier », version 1.1.0' }], prev: null };
 }
 function stageDraft10() { dropAtelier(); const m = makeAtelier(); m.drafts.push({ v: '1.0.0', def: atelierDef(), saved: atelierDef(), scen: defaultScen() }); S.methods.push(m); S.edit = { mid: 'atelier', v: '1.0.0' }; }
 function stagePub10(withA) {
@@ -800,7 +800,7 @@ const SCREENS = [
   ['etape', 'E06 — Panneau de l’étape « Étude »'], ['retirer', 'E07 — Retirer une étape'], ['regle', 'E08 — Règle de la méthode en phrase'],
   ['problemes', 'E09 — Vérifier la méthode (situation : un point recréé)'], ['essayer', 'E10 — Essayer ma méthode'], ['publier', 'E11 — Publier'],
   ['methode-chantiers', 'E12 — Page d’une méthode (Méthode Chantiers)'], ['nouveau-projet', 'E13 — Créer un projet avec la méthode'],
-  ['projet-avance', 'E14 — Le projet avance'], ['projet-version-1-0', 'E15 — Projet resté en version 1.0'],
+  ['projet-avance', 'E14 — Le projet avance'], ['projet-version-1-0', 'E15 — Projet resté en version 1.0.0'],
   ['changer-version', 'E16 — Changer de version, avec les impacts'], ['importer', 'E17 — Importer un fichier, avec aperçu'], ['comparer', 'E18 — Comparer deux projets']];
 const FIL = ['Studio', 'Nouvelle méthode', 'Ajouter mes étapes', 'Ajouter mes validations', 'Ajouter mes documents', 'Ajouter mes réunions',
   'Ajouter éventuellement mes règles de la méthode', 'Essayer ma méthode', 'Corriger les problèmes', 'Publier', 'Créer un projet avec cette méthode',

@@ -95,7 +95,7 @@ Une ligne par paragraphe (sous-lignes .a, .b). « smNN » : essai du lot SM-NN.
 | B-§06 | Inventaire, cartographie, dette | Phase 0, SM-02 | CURRENT_STATE | partiel (SM-02) |
 | B-§07.a | Méthode : id, état, version | SM-11, 13 | sm11, sm13 | à faire |
 | B-§07.b | Étapes, couleur ; conditions d'entrée | SM-09, 14 | e2e frise ; entrée reportée (ARB-R-15) | partiel |
-| B-§07.c | Points : informatif / obligatoire (2 niveaux [D]) | SM-14 | sm14 | à faire |
+| B-§07.c | Points : « pour information » / « obligatoire » ([D]) | SM-14 | sm14 | à faire |
 | B-§07.d | Documents, catégorie, modèle | SM-17, 19 | sm17, sm19 | à faire |
 | B-§07.e | Réunions, rôles, obligation | SM-20 | sm20 | à faire |
 | B-§07.f | Criticité facultative | SM-15 | sm15 | à faire |
@@ -145,7 +145,7 @@ Une ligne par paragraphe (sous-lignes .a, .b). « smNN » : essai du lot SM-NN.
 | B-§45 | Checklist de recette | SM-34 | critère (6) | à faire |
 | B-§46 | Mise en production | SM-34, CORR, MAJ | critère (1), audit | à faire |
 | B-§47 | Journal technique | SM-05 et lots (J) | injection rejouée | à faire |
-| B-§48 | Tests A à F | SM-09 (B), 22 (C), 23 (D), 10 et 24 (E), 11 et 30 (F, A) | sm30 | à faire |
+| B-§48 | Tests A à F | SM-09 (B), 22 (C), 23 (D), 10 et 24 (E), 30 (F, A), 11 (F) | sm30 | à faire |
 | B-§49 | Interdits | chaque lot | revue §56 | en vigueur |
 | B-§50 | Hypothèses, arbitrage | tous | ARBITRAGE ; [H] | en vigueur |
 | B-§51 | Journal STATUS | ORCH | ce fichier | en vigueur |

@@ -51,6 +51,8 @@ Le propriétaire a répondu aux 8 questions (D-139, fin de `COHERENCE_V1.md`). T
 - *Étape 4* : relecture indépendante par un agent qui cherche à réfuter la cohérence des quatre éléments (§59), corrections, puis `docs/studio/phase0/COHERENCE_V2.md`.
 - Les brouillons v0 ne reçoivent que le bandeau « remplacé ».
 
+2026-11-04 — **Étapes 1 à 4 faites** (documents seulement ; `src/**`, `tests/**`, registre et `DECISIONS.md` non touchés). Étape 1 : D-139 intégré dans les six `STUDIO_*.md`, `ARBITRAGE.md`, la maquette. Étape 2 : lots SM-31/32 (DSI) remplacés par SM-31, SM-32, SM-36 (méthodes de référence), SM-37 (étude programme et portefeuille, avant tout code), SM-38 (MSP et MoP, conditionnel) ; sources et licences dans `ARBITRAGE.md` (aucune page d'éditeur lisible : limites écrites). Étape 3 : B3 réglée, légende et repères uniques, matrice §1–§63 dans STATUS, budgets tenus (CURRENT_STATE 44 981 ; TARGET 54 958 ; PLAN 59 980 ; PARCOURS 39 979 ; STATUS 15 992, budget relevé à 16 000 [P] ; ARCHITECTURE 19 980), maquette corrigée (doctype, charset, script analysé, console propre, pas de défilement à 400 px). Étape 4 : relecture indépendante (2 bloquants trouvés et corrigés), `docs/studio/phase0/COHERENCE_V2.md` : aucun bloquant connu, 10 non bloquants, réserves écrites. Commande de contrôle des tailles : `LC_ALL=C.UTF-8 wc -m docs/studio/STUDIO_*.md`.
+
 ## Demandes au coordinateur
 
 Questions et demandes d'ORCH (aucune n'est tranchée par la session ; chacune est écrite dans les documents comme [O] ou [P]) :
@@ -70,6 +72,10 @@ Questions et demandes d'ORCH (aucune n'est tranchée par la session ; chacune es
 10. Ligne de fait ARB-E-05 à poser au propriétaire : « Quelle version de Project OS est installée sur votre PC (menu Aide, À propos), ou aucune ? »
 
 ## Limites
+
+- Aucune page d'éditeur de méthode n'a pu être lue (réseau) : éditions MoP 4, AgilePM, licence SAFe, ITIL 5 non vérifiées ; Kanban et Cycle en V non étudiés.
+- Branches non intégrées (CAL-a, F3D, uc08-LST) absentes du clone : chiffres repris de COHERENCE_V1, non rejoués.
+- La maquette n'a été relue par aucune personne ; les corrections de la relecture n'ont pas eu de seconde relecture indépendante.
 
 ## Règles de travail
 
