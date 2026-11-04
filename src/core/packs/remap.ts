@@ -12,6 +12,7 @@ import { RESERVED_FIELD_KEYS, type Condition, type Expression, type FieldDef, ty
 import { conditionFields } from '../domain/conditions';
 import { expressionFields } from '../domain/expressions';
 import { formulaInputs } from '../studio/expression-editing';
+import { GUARD_FORBIDDEN_KEYS } from '../domain/input-guard';
 
 /** Pseudo-champs des conditions, jamais remappés : titre et statut. */
 const PSEUDO_FIELDS = new Set(['title', 'state']);
@@ -143,7 +144,8 @@ export interface FieldPlan {
 function freeKey(key: string, taken: ReadonlySet<string>, avoidCategory: boolean): string {
   // `category` n'est pas une clé réservée du noyau, mais un vrai champ de cette clé change le sens des conditions qui
   // testent la catégorie de l'état (règle du noyau) : on ne l'apporte pas à un type qui n'en a pas (revue R2-G-3).
-  const reserved = new Set<string>([...RESERVED_FIELD_KEYS, ...(avoidCategory ? ['category'] : [])]);
+  // Jamais une clé que la garde d'entrée refuse à l'écriture du brouillon (SM-04, ARB-R-20).
+  const reserved = new Set<string>([...RESERVED_FIELD_KEYS, ...GUARD_FORBIDDEN_KEYS, ...(avoidCategory ? ['category'] : [])]);
   if (!taken.has(key) && !reserved.has(key)) return key;
   for (let i = 2; ; i++) {
     const candidate = `${key}_${i}`;
