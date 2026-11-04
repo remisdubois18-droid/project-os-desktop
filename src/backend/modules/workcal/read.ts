@@ -128,13 +128,14 @@ function peopleOf(db: Db, view: PeopleView | null): { people: WorkcalPerson[]; w
     })
     .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
   const keep = new Set(mine.map((p) => p.id));
+  const accountOf = new Map(rows.people.map((p) => [p.id, p.account]));
   const withdrawn: WorkcalWithdrawn[] = [
     ...rows.days
       .filter((d) => d.removed_at !== null && keep.has(d.person))
-      .map((d) => ({ scope: 'person' as const, person: rows.names.get(d.person)!, kind: d.kind, from: d.from_day, to: d.to_day, part: d.part, key: '', removedAt: d.removed_at!, removedBy: d.removed_by ?? '' })),
+      .map((d) => ({ scope: 'person' as const, person: rows.names.get(d.person)!, account: accountOf.get(d.person) ?? null, kind: d.kind, from: d.from_day, to: d.to_day, part: d.part, key: '', removedAt: d.removed_at!, removedBy: d.removed_by ?? '' })),
     ...rows.rhythms
       .filter((r) => r.removed_at !== null && keep.has(r.person))
-      .map((r) => ({ scope: 'person' as const, person: rows.names.get(r.person)!, kind: 'rhythm' as const, from: r.from_day, to: r.from_day, part: 'day' as const, key: '', removedAt: r.removed_at!, removedBy: r.removed_by ?? '' })),
+      .map((r) => ({ scope: 'person' as const, person: rows.names.get(r.person)!, account: accountOf.get(r.person) ?? null, kind: 'rhythm' as const, from: r.from_day, to: r.from_day, part: 'day' as const, key: '', removedAt: r.removed_at!, removedBy: r.removed_by ?? '' })),
   ];
   return { people, withdrawn };
 }
@@ -154,7 +155,7 @@ export function readWorkcal(db: Db, view: PeopleView | null = null): WorkcalStat
   const withdrawn: WorkcalWithdrawn[] = [
     ...days
       .filter((d) => d.removed_at !== null)
-      .map((d) => ({ scope: 'team' as const, person: null, kind: d.kind === 'holiday_off' ? ('holiday' as const) : d.kind, from: d.from_day, to: d.to_day, part: d.part, key: d.key, removedAt: d.removed_at!, removedBy: d.removed_by ?? '' })),
+      .map((d) => ({ scope: 'team' as const, person: null, account: null, kind: d.kind === 'holiday_off' ? ('holiday' as const) : d.kind, from: d.from_day, to: d.to_day, part: d.part, key: d.key, removedAt: d.removed_at!, removedBy: d.removed_by ?? '' })),
     ...personWithdrawn,
   ];
   const self: WorkcalSelf = view?.self ?? { accountId: null, name: '', team: false, admin: false };
