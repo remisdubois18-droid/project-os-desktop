@@ -5,8 +5,9 @@
  * (`api/workcal.ts`), jamais d'appel pour voir ; le serveur applique la règle « chacun écrit les siens ».
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { call, toApiError, type ApiError } from '../../api/client';
+import { toApiError, type ApiError } from '../../api/client';
 import { savePersonDays, useWorkcal, type WorkcalView } from '../../api/workcal';
+import { confirmLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
 import { Button, ErrorBanner, Spinner } from '../../components/ui';
 import { PersonDaysEditor } from './PersonDaysEditor';
 import {
@@ -15,6 +16,8 @@ import {
   MY_DAYS_TITLE,
   NOTHING_WITHDRAWN,
   NO_ACCOUNT_NOTE,
+  ALREADY_THERE_PROBLEM,
+  BEFORE_ACCOUNT_NOTE,
   ONLY_RECORDED_NOTE,
   OTHER_NAME_LABEL,
   OTHER_PERSON,
@@ -22,6 +25,7 @@ import {
   SAVED_MESSAGE,
   WITHDRAWN_NOTE,
   WITHDRAWN_TITLE,
+  draftDirty,
   draftOf,
   draftProblem,
   emptyDraft,
@@ -30,7 +34,9 @@ import {
   withdrawnText,
   type PersonDraft,
 } from './people-workdays-messages';
-import { OTHER_VALUE, personOf, targetOptions, targetValue, type AccountChoice, type Target } from './people-targets';
+import { OTHER_VALUE, namedLikeAnAccount, personOf, targetKey, targetOptions, withdrawnOf, type AccountChoice, type Target } from './people-targets';
+import { loadAccountChoices } from './people-targets-load';
+import { sameName } from '../../../core/domain/workcal-resolve';
 
 export interface MyWorkDaysViewProps {
   view: WorkcalView;
@@ -59,8 +65,7 @@ export function MyWorkDaysView(p: MyWorkDaysViewProps) {
   const other = p.picked === OTHER_VALUE;
   const target: Target | null = other ? (p.otherName.trim() ? { account: null, name: p.otherName.trim() } : null) : (options.find((o) => o.value === p.picked)?.target ?? null);
   const person = target ? personOf(view.state.people, target) : null;
-  const shownName = other ? p.otherName.trim() : (options.find((o) => o.value === p.picked)?.label.replace(/ \((moi|sans compte)\)$/, '') ?? self.name);
-  const withdrawn = view.state.withdrawn.filter((w) => w.scope === 'person' && shownName !== '' && w.person === shownName);
+  const withdrawn = target ? withdrawnOf(view.state.withdrawn, target) : [];
   const writable = target !== null;
   return (
     <div className="workdays-page" data-testid="workdays-page">
@@ -95,6 +100,7 @@ export function MyWorkDaysView(p: MyWorkDaysViewProps) {
         </div>
       )}
       {target !== null && target.account === null && self.team && <p className="muted" data-testid="workdays-no-account">{NO_ACCOUNT_NOTE}</p>}
+      {target !== null && namedLikeAnAccount(target, view.state.people, p.accounts) && <p className="muted" data-testid="workdays-before-account">{BEFORE_ACCOUNT_NOTE}</p>}
       <PersonDaysEditor draft={p.draft} disabled={p.busy || !writable} onChange={p.onDraft} />
       <ErrorBanner error={p.error} />
       {p.problem !== null && (
@@ -154,8 +160,8 @@ export function MyWorkDaysPage() {
   useEffect(() => {
     if (!isAdminTeam) return;
     let active = true;
-    call('access.accounts').then(
-      (list) => active && setAccounts(list.map((a) => ({ id: a.id, name: a.name, active: a.active }))),
+    loadAccountChoices().then(
+      (list) => active && setAccounts(list),
       () => undefined,
     );
     return () => {
@@ -166,9 +172,14 @@ export function MyWorkDaysPage() {
   const options = useMemo(() => (view ? targetOptions(view.state.self, view.state.people, accounts) : []), [view, accounts]);
   const current = picked ?? options[0]?.value ?? null;
   const target: Target | null = view && current === OTHER_VALUE ? (otherName.trim() ? { account: null, name: otherName.trim() } : null) : (options.find((o) => o.value === current)?.target ?? null);
-  const person = view && target ? personOf(view.state.people, target) : null;
-  const key = target ? targetValue(target) : null;
+  const other = current === OTHER_VALUE;
+  // « Une autre personne » : le brouillon part vide et garde sa clé pendant la frappe du nom (rien n'est effacé à chaque lettre).
+  const person = view && target && !other ? personOf(view.state.people, target) : null;
+  const key = targetKey(current ?? '', target);
   const dataStamp = view ? JSON.stringify(person) : '';
+  // Garde de sortie (UI-02) : un brouillon modifié n'est jamais perdu sans avertissement (changer de personne, quitter la rubrique).
+  const dirty = view ? draftDirty(draft, person) : false;
+  useDirtyGuard(dirty);
 
   // Le brouillon repart de l'état lu quand la personne change ou quand l'état change sous elle (chargement, enregistrement).
   useEffect(() => {
@@ -183,6 +194,11 @@ export function MyWorkDaysPage() {
 
   const save = async () => {
     if (!target) return;
+    if (other && personOf(view.state.people, target)) {
+      setProblem(ALREADY_THERE_PROBLEM);
+      setSaved(false);
+      return;
+    }
     const bad = draftProblem(draft);
     setProblem(bad);
     setSaved(false);
@@ -212,6 +228,7 @@ export function MyWorkDaysPage() {
       problem={problem}
       saved={saved}
       onPick={(v) => {
+        if (v !== current && dirty && !confirmLeaveGuards()) return;
         setPicked(v);
         setSaved(false);
         setError(null);

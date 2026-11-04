@@ -100,6 +100,11 @@ export function paramsOfDraft(d: PersonDraft): { rhythms: WorkcalRhythmPeriod[];
   return { rhythms: d.rhythms.filter((r) => r.from !== '').map(rhythmOf), off: spans(d.off), worked: spans(d.worked) };
 }
 
+/** Le brouillon diffère-t-il de ce que le serveur rend de la personne ? (garde de sortie UI-02 : rien à perdre si faux.) */
+export function draftDirty(draft: PersonDraft, person: WorkcalPerson | null | undefined): boolean {
+  return JSON.stringify(draft) !== JSON.stringify(draftOf(person));
+}
+
 /** Phrase de refus avant tout appel (le serveur juge de nouveau) ; `null` : rien à dire. */
 export function draftProblem(d: PersonDraft): string | null {
   for (const [what, list] of [['non travaillés', d.off], ['travaillés', d.worked]] as const) {
@@ -112,8 +117,8 @@ export function draftProblem(d: PersonDraft): string | null {
     }
   }
   const seen = new Set<string>();
-  for (const r of d.rhythms) {
-    if (r.from === '') continue;
+  for (const [i, r] of d.rhythms.entries()) {
+    if (r.from === '') return `Le rythme ${i + 1} n’a pas de date « À partir du » : indiquez-la, ou retirez ce rythme.`;
     if (!isIsoDate(r.from)) return 'Un rythme a une date de début impossible.';
     if (seen.has(r.from)) return `Deux rythmes commencent le même jour (${frDate(r.from)}).`;
     seen.add(r.from);
@@ -134,3 +139,8 @@ export const withdrawnText = (w: { kind: string; from: string; to: string; part:
 
 /** Résumé d'une personne pour la liste : « Paul — compte », « Prestataire — sans compte ». */
 export const personOptionText = (p: { name: string; account: string | null }): string => (p.account === null ? `${p.name} (sans compte)` : p.name);
+
+/** Ligne « par nom » dont le nom est celui d'un compte (D-156 (c)) : le compte l'emporte dans le calcul. */
+export const BEFORE_ACCOUNT_NOTE = 'Ce nom est aussi celui d’un compte : ces jours sont des jours d’avant le compte, non comptés.';
+/** « Une autre personne » dont le nom est déjà une ligne : l'enregistrer écraserait ses jours (valeurs absolues). */
+export const ALREADY_THERE_PROBLEM = 'Cette personne existe déjà : choisissez-la dans la liste pour modifier ses jours.';
