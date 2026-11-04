@@ -719,17 +719,11 @@ export function DraftEditor({
         />
       )}
 
-      <div className="studio-more">
-        <Button aria-expanded={showMore} aria-controls="studio-more-panel" onClick={() => setShowMore(!showMore)}>
-          {FRISE.moreOptions}
-          <span aria-hidden="true"> {showMore ? '▾' : '▸'}</span>
-        </Button>
+      <details className="studio-more" open={showMore} onToggle={(e) => setShowMore(e.currentTarget.open)}>
+        <summary>{FRISE.moreOptions}</summary>
         {showMore && (
-          <div id="studio-more-panel" className="studio-more-panel">
-            <Button aria-expanded={showSettings} aria-controls="studio-settings" onClick={() => setShowSettings(!showSettings)}>
-              {FRISE.detailedSettings}
-              <span aria-hidden="true"> {showSettings ? '▾' : '▸'}</span>
-            </Button>
+          <details className="studio-reglages" open={showSettings} onToggle={(e) => setShowSettings(e.currentTarget.open)}>
+            <summary>{FRISE.detailedSettings}</summary>
             {showSettings && (
               <div id="studio-settings">
       <section className="banner banner-info" aria-label="Réglages détaillés (mode expert)">
@@ -797,9 +791,9 @@ export function DraftEditor({
       </div>
               </div>
             )}
-          </div>
+          </details>
         )}
-      </div>
+      </details>
 
       {removing && removingStep && removingCitations && (
         <Modal
