@@ -1,0 +1,131 @@
+/**
+ * Résolution unique du calendrier de travail (CAL-b, D-136 Q1, D-142 ; PD-5) : **une seule fonction pure**, `calendarFor`, que tous
+ * les lots consommateurs appellent (règles d'échéance, rappels, charge, planning, prêt). Ni horloge, ni réseau, ni lecture d'un
+ * réglage : les calendriers lus sont passés en paramètre.
+ *
+ * Ordre : personne (de l'espace) → projet porté → équipe → départ lundi-vendredi (fériés de métropole proposés d'office).
+ *   - la personne garde son rythme (sinon celui du calendrier de base) ;
+ *   - **les fermetures et fériés du calendrier de base valent aussi pour elle, sauf jour noté travaillé** (Q1) ; ses absences s'y
+ *     ajoutent ; un jour « travaillé quand même » de l'équipe vaut pour elle, sauf une absence qu'elle a notée ce jour-là ;
+ *   - calendrier de base : celui du projet porté s'il y en a un (CAL-i), sinon celui de l'équipe, sinon le départ ;
+ *   - un nom sans jours renseignés (prestataire) ou absent : les jours de base.
+ *
+ * Règle des noms (PD-5, ratifiée par ORCH) : espaces de bord retirés, rien d'autre (ni casse, ni accents) — celle de
+ * `finance/workload.ts:2-3`. Le serveur résout lui-même le calendrier d'une carte ; un calendrier envoyé par l'écran n'est jamais lu.
+ */
+import type { WorkcalOrigin, WorkcalPerson, WorkcalRhythm, WorkcalSpan, WorkcalState, WorkcalTeam } from '../contracts/api/workcal';
+import { dayNumber } from './dates';
+import { HOLIDAY_KEYS, holidayDates } from './public-holidays';
+import { createWorkCalendar, type ClosedRange, type RhythmDay, type WorkCalendar } from './workdays';
+
+/** Jours de départ (Q3) : lundi à vendredi. */
+export const DEFAULT_WEEKDAYS: readonly number[] = [1, 2, 3, 4, 5];
+
+export type TeamCalendarData = Pick<WorkcalTeam, 'rhythm' | 'closed' | 'worked' | 'alsaceMoselle' | 'holidaysOff'>;
+export type PersonCalendarData = Pick<WorkcalPerson, 'name' | 'rhythm' | 'off' | 'worked'>;
+
+/** Ce que `calendarFor` lit : les jours de l'équipe (`null` : rien de réglé), des personnes, le calendrier porté par un projet. */
+export interface WorkcalCalendars {
+  readonly team: TeamCalendarData | null;
+  readonly people: readonly PersonCalendarData[];
+  readonly project: { readonly team: TeamCalendarData; readonly people: readonly PersonCalendarData[] } | null;
+}
+
+export interface ResolvedCalendar {
+  readonly calendar: WorkCalendar;
+  /** D'où viennent les jours comptés (l'écran le dit). */
+  readonly origin: WorkcalOrigin;
+  /** Nom de la personne dont les jours ont servi, sinon `null`. */
+  readonly person: string | null;
+  /** Qui décide de ce jour : sa personne, le projet porté, l'équipe (fermeture, férié, jour travaillé) ou le départ. */
+  originOf(iso: string): WorkcalOrigin;
+}
+
+/** Règle unique de comparaison des noms (PD-5) : espaces de bord retirés. */
+export function normalizeName(name: string | null | undefined): string {
+  return typeof name === 'string' ? name.trim() : '';
+}
+
+export function sameName(a: string | null | undefined, b: string | null | undefined): boolean {
+  const x = normalizeName(a);
+  return x !== '' && x === normalizeName(b);
+}
+
+/** Les calendriers lus d'un état `workcal.get` (équipe jamais réglée : `null`, donc départ). */
+export function calendarsOf(state: Pick<WorkcalState, 'team' | 'people' | 'project'>): WorkcalCalendars {
+  return { team: state.team.source === 'default' ? null : state.team, people: state.people, project: state.project };
+}
+
+const rhythmInput = (r: WorkcalRhythm): { weeks: RhythmDay[][]; anchor?: string } => {
+  const weeks = r.weeks.map((w) => w.map((d) => ({ day: d.day, part: d.part })));
+  return r.anchor === null ? { weeks } : { weeks, anchor: r.anchor };
+};
+const ranges = (spans: readonly WorkcalSpan[]): ClosedRange[] => spans.map((s) => ({ from: s.from, to: s.to, part: s.part }));
+
+/** Les jours du `base` (journées entières) privés des journées entières d'absence de la personne : intervalle par intervalle. */
+function subtractOff(base: readonly WorkcalSpan[], off: readonly WorkcalSpan[]): ClosedRange[] {
+  let current = base.map((s) => ({ from: dayNumber(s.from), to: dayNumber(s.to), part: s.part }));
+  for (const o of off) {
+    if (o.part !== 'day') continue;
+    const [of, ot] = [dayNumber(o.from), dayNumber(o.to)];
+    current = current.flatMap((c) => {
+      if (ot < c.from || of > c.to) return [c];
+      const out = [];
+      if (of > c.from) out.push({ ...c, to: of - 1 });
+      if (ot < c.to) out.push({ ...c, from: ot + 1 });
+      return out;
+    });
+  }
+  return current.map((c) => ({ from: isoOf(c.from), to: isoOf(c.to), part: c.part }));
+}
+const isoOf = (n: number): string => {
+  const d = new Date(n * 86_400_000);
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+};
+
+function holidaysOf(team: TeamCalendarData | null): (year: number) => string[] {
+  const alsaceMoselle = team?.alsaceMoselle === true;
+  return (year) =>
+    holidayDates(year, {
+      alsaceMoselle,
+      removed: (team?.holidaysOff ?? []).filter((h) => h.year === year && HOLIDAY_KEYS.includes(h.key)).map((h) => h.key),
+    });
+}
+
+const covers = (spans: readonly { from: string; to: string }[], iso: string): boolean => spans.some((s) => s.from <= iso && iso <= s.to);
+
+/**
+ * Calendrier de `name` : personne → projet porté → équipe → départ. `name` absent, vide ou inconnu : les jours du calendrier de base.
+ * Entrée invalide (rythme vide, date hors 2000 à 2999…) : `RangeError`, jamais un calendrier deviné.
+ */
+export function calendarFor(name: string | null | undefined, calendars: WorkcalCalendars): ResolvedCalendar {
+  const project = calendars.project;
+  const base = project ? project.team : calendars.team;
+  const baseOrigin: WorkcalOrigin = project ? 'project' : calendars.team ? 'team' : 'default';
+  const local = calendars.people.find((p) => sameName(p.name, name));
+  const carried = !local && project ? project.people.find((p) => sameName(p.name, name)) : undefined;
+  const person = local ?? carried ?? null;
+  const origin: WorkcalOrigin = local ? 'person' : carried ? 'project' : baseOrigin;
+  const rhythm = person?.rhythm ?? base?.rhythm ?? null;
+  const input = rhythm ? rhythmInput(rhythm) : { weekdays: DEFAULT_WEEKDAYS };
+  const teamWorked = base?.worked ?? [];
+  const calendar = createWorkCalendar({
+    ...input,
+    closed: [...ranges(base?.closed ?? []), ...ranges(person?.off ?? [])],
+    workedRanges: [...(person ? subtractOff(teamWorked, person.off) : ranges(teamWorked)), ...ranges(person?.worked ?? [])],
+    holidays: holidaysOf(base),
+  });
+  const holidays = holidaysOf(base);
+  const baseDecides = (iso: string): boolean => covers(base?.closed ?? [], iso) || covers(teamWorked, iso) || holidays(Number(iso.slice(0, 4))).includes(iso);
+  return {
+    calendar,
+    origin,
+    person: person ? normalizeName(person.name) : null,
+    originOf(iso: string): WorkcalOrigin {
+      if (person && (covers(person.worked, iso) || covers(person.off, iso))) return local ? 'person' : 'project';
+      if (baseDecides(iso)) return baseOrigin === 'default' ? 'team' : baseOrigin; // fermeture ou férié : jour de l'équipe, même proposé d'office
+      if (person?.rhythm) return local ? 'person' : 'project';
+      return baseOrigin;
+    },
+  };
+}
