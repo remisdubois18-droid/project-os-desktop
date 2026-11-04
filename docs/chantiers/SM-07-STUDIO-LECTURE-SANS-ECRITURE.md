@@ -1,0 +1,50 @@
+# SM-07-STUDIO-LECTURE-SANS-ECRITURE — Aucune lecture n'écrit ; la corbeille hors de « Utilisée par »
+
+- **Branche** : `claude/sm-07-studio-lecture-sans-ecriture` (depuis la tête de `claude/scr-integration` ; cite le SHA exact à l'étape 0).
+- **Identifiant de chantier** : `SM-07-STUDIO-LECTURE-SANS-ECRITURE` (lot SM-07 de `docs/studio/STUDIO_IMPLEMENTATION_PLAN.md`, section « SM-07 », critères (1) à (3) ; ligne « SM-07 » de `docs/studio/phase0/ARBITRAGE.md` ; ARB-R-22 : aucune lecture n'écrit).
+- **UC** : UC-09 (étapes et jalons), UC-21 (portefeuille), UC-13 (« Utilisée par » d'une méthode). Correction ; aucune fonction neuve.
+- **Décisions** : D-133 ; D-158 (lancement) ; D-157 (SM-08 intégré : « Utilisée par » recompté sur les projets lus par `access/service.ts`).
+- **Dépendances** : SM-06 intégré (file `core/**`, D-157) ; SM-02 intégré (références). CAL-g (charge et capacité, `portfolio/service.ts`) non lancé : aucun ordre à fixer pour l'instant.
+- **Estimation** : 8 à 14 $ [H].
+
+## Constats (relus le 2026-11-05 ; rouvre-les avant de coder, les lignes bougent)
+
+1. `src/backend/modules/core/phases.ts` (vers les lignes 99 à 115) : `sync()` écrit les lignes manquantes de `project_phases` pendant `overview` et `closureOverview`, donc pendant une lecture ; le portefeuille les appelle (`src/backend/modules/portfolio/service.ts` vers 464-467 et 493).
+2. `src/backend/modules/core/methods.ts` (vers la ligne 49) : `project_count` compte tous les projets, y compris ceux de la corbeille (`projects.deleted_at` non nul).
+3. `src/backend/modules/access/service.ts`, `readableProjectCount` (SM-08, D-157) : recompte sur les projets lus par la même requête que le noyau (corbeille comprise) avec `min(nombre reçu, projets lus)` ; si le noyau exclut la corbeille, ce recompte doit l'exclure de la même façon, sinon un projet à la corbeille lisible ferait compter un projet non lu.
+
+## Mission
+
+**Étape 0** (aucun code) : SHA ; lis la section SM-07 du plan, la ligne d'ARBITRAGE, ARB-R-22, les constats ; relève tout appelant de `sync()` et tout chemin de lecture qui écrit encore (grep `sync(` dans `core/phases.ts`, appels de `phases.overview`/`projects.closureOverview` par d'autres modules) ; écris au journal la forme retenue (fonction pure partagée `src/core/domain/phase-rows.ts` qui calcule en mémoire les lignes d'étapes manquantes ; on n'écrit qu'à la création, à la décision, au plan, au rôle, à la migration et à la réception d'un fichier du projet).
+
+**Étape 1 — essais rouges d'abord** (`tests/integration/sm07-lecture-sans-ecriture.test.ts`, constatés et commités avant le code) : (1) projet sans lignes d'étapes : `total_changes()` inchangé et aucune opération répliquée émise pour `phases.overview`, `projects.closureOverview` et les indicateurs du portefeuille ; (2) sur les projets de référence de SM-02 (dont un sans lignes d'étapes) : onglet des étapes, clôture, indicateurs du portefeuille et cockpit identiques avant et après ; (3) un projet à la corbeille n'est plus compté dans « Utilisée par », ni pour un compte qui lit tout, ni pour un compte à lecture partielle (avec SM-08 : aucun projet non lu déduit). Essai unitaire `tests/unit/sm07-phase-rows.test.ts` de la fonction pure.
+
+**Étape 2 — correction** : `phase-rows.ts` (pure), `core/phases.ts` (`overview`/`closureOverview` sans écriture ; les écritures restent aux gestes cités), `portfolio/service.ts` (même fonction pure), `core/methods.ts` (`project_count` hors corbeille), `access/service.ts` (uniquement la requête de `readableProjectCount`, même exclusion). Aucune migration, aucun contrat changé.
+
+**Étape 3 — preuve** : typecheck, lint:boundaries, lint:overlaps ; vitest `sm07-*`, `sm02-*`, `sm06-*`, `sm08-*`, `t12-*-sans-effet`, essais du portefeuille et des étapes, puis vitest complet ; build ; e2e des étapes, de la clôture, du portefeuille et du Studio, puis e2e COMPLET. Journal, limites.
+
+## Fichiers attribués (seuls modifiables)
+
+- `src/backend/modules/core/phases.ts` et `src/backend/modules/core/methods.ts` (file `core/**` tenue par SM-07 pendant le lot, après SM-06 ; COORD ; passage accordé le 2026-11-05 par ORCH).
+- Nouveau : `src/core/domain/phase-rows.ts`.
+- `src/backend/modules/portfolio/service.ts` (uniquement l'appel des lignes d'étapes ; R ; passage accordé le 2026-11-05 par ORCH).
+- `src/backend/modules/access/service.ts` (uniquement la requête de `readableProjectCount` ; COORD, K ; passage accordé le 2026-11-05 par ORCH ; **ORCH y change en parallèle `check()` pour la Demande 24 de CAL-c (D-158)** : fusionne la base avant de livrer).
+- Nouveaux : `tests/integration/sm07-lecture-sans-ecriture.test.ts`, `tests/unit/sm07-phase-rows.test.ts`.
+- Essais existants qui figeraient une écriture pendant une lecture ou un compte corbeille comprise (uniquement l'assertion rendue fausse, relevée au journal avant modification).
+- `docs/chantiers/SM-07-STUDIO-LECTURE-SANS-ECRITURE.md` (cette fiche).
+
+**Jamais** : `src/core/contracts/**`, `src/backend/modules/core/project-migration.ts` (SM-06 clos : n'y touche pas sans Demande), `src/renderer/**`. Tout autre fichier : écris une Demande et continue sans.
+
+## Journal
+
+(Une ligne par étape.)
+
+2026-11-05 — **Lancement par ORCH en autonomie** (D-147, D-158). CAL-d (règles d'échéance, `rules/**`, `workcal/**`) et la relance 1 de SM-09 (Studio, écran) tournent : n'y touche pas. Enchaîne SANS demander de validation ; arrête-toi à la fin prouvée et poussée, ou si une décision manque réellement. Leçons : e2e COMPLET avant de livrer ; essais rouges constatés d'abord ; aucun essai qui fige des totaux de tout le produit ; pousse souvent.
+
+## Demandes au coordinateur
+
+## Limites
+
+## Règles de travail
+
+Applique `CLAUDE.md`. Ne modifie que les « Fichiers attribués ». Aucune décision, aucun historique, aucune preuve perdus (§25). Restitution : critères vérifiés, fichiers, commandes et résultats, limites.
