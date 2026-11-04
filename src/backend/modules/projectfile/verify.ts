@@ -31,6 +31,7 @@ import { planUpdate, type UpdatePlan } from './update';
 import { probe } from './service';
 import { signatureView } from './judge';
 import { join } from 'node:path';
+import { logTech } from '../../app/tech-log';
 
 export interface VerifyInput {
   session: WorkspaceSession;
@@ -437,9 +438,10 @@ async function verifyUnguarded(input: VerifyInput): Promise<Verified> {
   const warnings: string[] = [];
   // Relais (D-139 Q-RELAIS, ARB-R-21) : une méthode reçue avec une empreinte valide échappe aux contrôles de publication et d'import
   // (bornes, blocs de modules, prérequis impossible, contrôle « erreur » impossible). Le projet est repris ; la méthode est signalée
-  // « à vérifier ». La ligne au journal technique du poste attend l'intégration de SM-05 (aucun journal technique avant elle).
+  // « à vérifier », et une ligne au journal technique du poste (SM-05 : code, méthode d'API, clé et version, nombre ; aucun texte).
   const methodProblems = session.methods.relayIssues(checked.definition);
   if (methodProblems.length > 0) {
+    logTech({ code: 'METHOD_TO_VERIFY', method: session.callInfo().method ?? undefined, ref: `${checked.definition.key}@${checked.definition.version}`, count: methodProblems.length });
     warnings.push(
       `La méthode de ce projet est à vérifier : elle a été publiée avant les contrôles actuels et ${plural(methodProblems.length, 'point doit', 'points doivent')} être corrigé${methodProblems.length > 1 ? 's' : ''} (par exemple : ${displayText(methodProblems[0]!.message)}). Le projet est repris tel quel ; pour corriger, publiez une nouvelle version de la méthode, puis faites-y passer le projet.`,
     );
