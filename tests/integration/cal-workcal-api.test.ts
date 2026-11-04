@@ -38,7 +38,7 @@ describe('CAL-b : workcal.get', () => {
       people: [],
       project: null,
       withdrawn: [],
-      holidaysConfirmed: false,
+      holidaysConfirmed: true,
     });
     expect(events(a)).toEqual([]);
   });
