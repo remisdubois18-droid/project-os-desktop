@@ -26,10 +26,19 @@
 (Une ligne par étape.)
 
 2026-11-04 — **Accord d'ORCH avant lancement** (D-140). Enchaîne SANS demander de validation ; arrête-toi à la fin prouvée et poussée. Aucune migration n'est modifiée : seules les listes de l'essai le sont. Pousse souvent : la machine peut redémarrer.
+- 2026-11-04 — **Étape 0** : branche déjà créée à la tête de `claude/scr-integration`, SHA `ec73877e7dd66f48c1837d5fb9ea69041920f3ac` ; `npm ci --ignore-scripts` fait. Les listes de l'essai sont `FROZEN`, `RELEASED_0_4_0`, `INTEGRATED`, `INTEGRATED_READS`, `INTEGRATED_SOURCES` (+ `INTEGRATED_HELPERS`) ; migrations lues sur `BACKEND_MODULES`. Absentes de toutes les listes : exactement `meetings.0004_minutes_source_fingerprint`, `meetings.0005_minutes_choice`, `recordings.0010_transcript_correction` (les trois, aucune autre).
+- 2026-11-04 — **Étape 1** : essai « complétude » ajouté ; **rouge constaté** (1 échec, message listant exactement ces trois migrations ; 136 autres verts).
+- 2026-11-04 — **Étape 2** : les trois ajoutées à `INTEGRATED` (DDL seul : une colonne, deux tables, une colonne ; pas de lecture ni de boucle, donc ni `READS` ni `SOURCES`), empreintes calculées par la sortie de l'essai (`MIGRATIONS_FINGERPRINTS_OUT`) ; aucune migration modifiée ; essai **vert** (140 passés, 1 ignoré).
+- 2026-11-04 — **Étape 3** : typecheck, lint:boundaries, lint:overlaps verts ; vitest du fichier vert ; vitest complet : 19 échecs / 12668 passés, tous dans les familles connues du conteneur (lecteur OneNote facultatif absent) : `documents-one` (4), `formats-pieces` (3 fichiers : integration, matrix, unit), `one-wasm-component` (10), `one-wasm-parity` (2) — non corrigés, hors périmètre. Aucun e2e (seul un fichier d'essai change).
 
 ## Demandes au coordinateur
 
 ## Limites
+
+- Une future migration oubliée dans une liste fera désormais **échouer** l'essai de complétude (voulu) : l'auteur doit l'ajouter à `INTEGRATED` avec son empreinte au même moment que son intégration.
+- La complétude vérifie la présence dans l'une des cinq listes, pas que la migration soit dans la liste « adaptée » (une migration de données qui lit avant d'écrire doit aussi figurer dans `INTEGRATED_READS`/`INTEGRATED_SOURCES` : jugement de l'auteur).
+- Les trois empreintes sont celles du SQL tel qu'intégré à `ec73877` ; elles ne prouvent pas ce qu'un poste a déjà appliqué.
+- 19 échecs du vitest complet liés au lecteur OneNote absent de ce conteneur, non traités.
 
 ## Règles de travail
 
