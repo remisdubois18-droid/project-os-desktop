@@ -7,18 +7,18 @@
 # Parcours utilisateur du Studio de méthodes
 
 - **Statut** : canonique ; remplace le brouillon v0 (`docs/studio/brouillons-phase0/STUDIO_PARCOURS.md`). Constats de code à `e70d7d68`, inchangés à `ec73877` (le diff ne touche que `docs/`) [V]. Écran : EXISTE, ÉTENDU, NEUF.
-- **Étape E du §59** = ce cahier + la maquette `docs/studio/maquette/studio-maquette.html` (SM-03 ; remplace le nom `index.html` du plan), 223 570 octets environ [V]. Restent : la corriger, la ranger, la faire relire par une personne, le contrôle de SM-01. Étape E : **PARTIELLE**. Une maquette ne clôt aucun cas d'usage (§61) ; rien ici n'est construit.
-- **Lots** (ancienne numérotation) : SM-02, 03 (ex 00b, 00c), 04 (ex 01), 06 (ex 02), 07, 08 (ex 03 a, b), 09 (ex 05), 10 (ex 07), 11 (ex 06), 12 (ex 09), 13 (ex 08), 14 à 18 (ex 10 à 14), 19 (ex 13b), 20 (ex 15), 22 à 26 (ex 17 à 21), 27, 29, 30 (ex 22, 23), 33 (ex 26) ; références : SM-31, 32, 36, 37 (étude), 38 (conditionnel). 37 lots, 783 à 1 329 $ [H] ; chemin critique 402 à 644 $ [H, calculé]. Aucun lot n'attend une question.
+- **Étape E du §59** = ce cahier + la maquette `docs/studio/maquette/studio-maquette.html` (SM-03 ; remplace le nom `index.html` du plan), 223 570 octets environ [V]. Restent : la corriger, la ranger, la faire relire, le contrôle de SM-01 : étape E **PARTIELLE**. Une maquette ne clôt aucun cas d'usage (§61) ; rien ici n'est construit.
+- **Lots** (ancienne numérotation) : SM-02, 03 (ex 00b, 00c), 04 (ex 01), 06 (ex 02), 07, 08 (ex 03 a, b), 09 (ex 05), 10 (ex 07), 11 (ex 06), 12 (ex 09), 13 (ex 08), 14 à 18 (ex 10 à 14), 19 (ex 13b), 20 (ex 15), 22 à 26 (ex 17 à 21), 27, 29, 30 (ex 22, 23), 33 (ex 26) ; références : SM-31, 32, 36, 37 (étude), 38 (conditionnel). 37 lots, 783 à 1 329 $ [H] ; chemin critique 402 à 644 $ [H, calculé]. Aucun lot n'attend de réponse.
 
 ## 1. Conventions
 
 - **Textes exacts.** Le texte entre « » est celui de l'écran, au signe près ; les e2e le comparent. Apostrophe `’` ; `‹…›` : valeur remplie ; jamais « (s) » (« 1 point à vérifier », « 2 points à vérifier ») ; « Project OS ». Un renvoi à une décision : « Note de revue » de la maquette, jamais le logiciel.
-- **Versions** [P, réversible]. Version entière à trois nombres partout (« 1.0.0 », « 1.1.0 », « 2.1.0 », « 2.4.0 »), comme le logiciel (`DraftEditor.tsx:166`, `StudioPage.tsx:57`) [V] ; plus de « 1.0 » ni « 2.4 » dans un texte exact, maquette comprise.
-- **Mots.** Ceux du glossaire ; jusqu'à SM-27, le logiciel dit « Phase » (grande étape) et « Étapes » (états d'une carte) (ARB-R-07). Interdits (§2, §4) : node, edge, trigger, workflow, state machine, rollback, schema, payload, hook, expression, handler, JSON, API, identifiant technique, syntaxe. [P] « règle de la méthode », jamais « règle » seul ; « documents », pas « livrables » ; étape d'exemple « Bilan » (§16) ; « fourni », jamais « terminé » ; « Avancement » réservé au tableau de bord ; « exception justifiée », pas « dérogation » ; « Modèle de règle » admis.
-- **Droits.** [D] REV-ST-2 : « Réglable, par défaut selon les recommandations » (`DECISIONS.md:446`) ; par défaut, lecture de la coordination [P] : tout le monde voit, le responsable modifie, l'administrateur publie, archive et importe. [D] REV-ST-3 (b) : sans droit, bouton absent, jamais grisé ; réglage affiché en texte. [D] D-31 : tout compte actif crée un projet (`catalog.ts:198`) [V]. **Export en lecture seule** [P, D-133, §49] : « Exporter la version… » reste pour le compte « Lecture seule » (`studio.exportPack` est une lecture, `catalog.ts:273` ; l'Observateur a les lectures, `presets.ts:70-73`) [V] ; l'import n'est visible qu'avec `studio.importPack` (`catalog.ts:275`, administrateur). Un bouton désactivé dit sa raison.
+- **Versions** [P, réversible]. Version entière à trois nombres partout (« 1.0.0 », « 1.1.0 », « 2.1.0 », « 2.4.0 »), comme le logiciel (`DraftEditor.tsx:166`, `StudioPage.tsx:57`) [V] ; plus de « 1.0 » ni « 2.4 » dans un texte exact.
+- **Mots.** Jusqu'à SM-27, le logiciel dit « Phase » (grande étape) et « Étapes » (états d'une carte) (ARB-R-07). Interdits (§2, §4) : node, edge, trigger, workflow, state machine, rollback, schema, payload, hook, expression, handler, JSON, API, identifiant technique, syntaxe. [P] « règle de la méthode », jamais « règle » seul ; « documents », pas « livrables » ; étape d'exemple « Bilan » (§16) ; « fourni », jamais « terminé » ; « Avancement » réservé au tableau de bord ; « exception justifiée », pas « dérogation » ; « Modèle de règle » admis.
+- **Droits.** [D] REV-ST-2 : « Réglable, par défaut selon les recommandations » (`DECISIONS.md:446`) ; par défaut [P] : tout le monde voit, le responsable modifie, l'administrateur publie, archive et importe. [D] REV-ST-3 (b) : sans droit, bouton absent, jamais grisé ; réglage affiché en texte. [D] D-31 : tout compte actif crée un projet (`catalog.ts:198`) [V]. **Export en lecture seule** [P, D-133, §49] : « Exporter la version… » reste pour le compte « Lecture seule » (`studio.exportPack` est une lecture, `catalog.ts:273` ; l'Observateur a les lectures, `presets.ts:70-73`) [V] ; l'import n'est visible qu'avec `studio.importPack` (`catalog.ts:275`, administrateur).
 - **Clavier et écran** (§31, §32). [V] `Modal` (`ui.tsx:138-185`) garde Tab, Échap rend le focus ; `useTabNav` (`ui.tsx:294`) ; annonces en `role="status"`. Erreur : focus sur le champ ; aucune touche ne supprime. Icône + mot, jamais la couleur seule. À 1024×640 [P] : frise verticale, panneau dessous, une colonne, sans défilement horizontal ; critère de chaque lot d'écran : « clavier seul et 1024×640 » ; SM-29 : aussi 1366×768 et 1920×1080 (ARB-E-09).
-- **Maquette** [P] : fichier statique sans réseau, ni construit ni livré, `docs/studio/maquette/studio-maquette.html`, avec `<!doctype html>` et `<meta charset="utf-8">` (la copie publiée par ORCH n'en a pas). 18 écrans (E01b dans E01). Partout : « Aller au contenu » ; bandeau « Maquette : rien n’est enregistré. Ce n’est pas le logiciel. » ; « Compte : Administrateur | Lecture seule » ; compteur du Test A (§5) ; fil « Parcours §60 », replié ; aucun sélecteur « Mot des cartes ». Fonction gardée (D-133) : entrée « Dans le logiciel : inchangé ». Contrôles de SM-24 tels qu'écrits.
-- **Glossaire, extrait (ARB-I-20).** Étape : grande étape. **Statut** : état d'une carte, jamais « Avancement » ; **État** : colonne des versions de méthode (Brouillon, Publiée, Archivée) [D] D-139. Point de validation, jamais « Jalon » : « pour information » ou « obligatoire ». **Bloquant** : GRAVITÉ d'un problème de contrôle (« ‹n› problèmes détectés : ‹b› bloquant, ‹v› à vérifier »), jamais un niveau de point. Fourni (ARB-I-09). Archiver, Restaurer, jamais « Déprécier » ni « Remettre en service ». Modèle, Fichier de méthode, Criticité du projet : toujours qualifiés.
+- **Maquette** [P] : fichier statique sans réseau, ni construit ni livré, `docs/studio/maquette/studio-maquette.html`, avec `<!doctype html>` et `<meta charset="utf-8">` (la copie publiée par ORCH n'en a pas). 18 écrans (E01b dans E01). Partout : « Aller au contenu » ; bandeau « Maquette : rien n’est enregistré. Ce n’est pas le logiciel. » ; « Compte : Administrateur | Lecture seule » ; compteur du Test A (§5) ; fil « Parcours §60 », replié ; aucun sélecteur « Mot des cartes ». Fonction gardée (D-133) : « Dans le logiciel : inchangé ». Contrôles de SM-24 tels qu'écrits.
+- **Glossaire (ARB-I-20).** Étape : grande étape. **Statut** : état d'une carte ; **État** : colonne des versions de méthode (Brouillon, Publiée, Archivée) [D] D-139. Point de validation, jamais « Jalon » : « pour information » ou « obligatoire ». **Bloquant** : GRAVITÉ d'un problème de contrôle (« ‹n› problèmes détectés : ‹b› bloquant, ‹v› à vérifier »), jamais un niveau de point. Fourni (ARB-I-09). Archiver, Restaurer, jamais « Déprécier » ni « Remettre en service ». Modèle, Fichier de méthode, Criticité du projet : toujours qualifiés.
 
 ## 2. Données d'exemple
 
@@ -35,7 +35,7 @@
 
 ## 3. Carte du parcours
 
-**§60** (15 points, 14 flèches, suivis par le fil de la maquette) : Studio (E01) → Nouvelle méthode (E01b, puis E02, E03, E04 ou E17) → étapes (E03 p. 2, E05) → validations, documents, réunions (E03 p. 3 à 5, E06) → règles, éventuellement (p. 7, E08) → Essayer (E10) → Corriger (E09) → Publier (E11) → Créer un projet (E13) → Faire évoluer (E12, E05) → Nouvelle version (E11) → Anciens projets conservés (E15) → Migrer volontairement (E16).
+**§60** (15 points, 14 flèches, suivis par le fil de la maquette) : Studio (E01) → Nouvelle méthode (E01b, puis E02, E03, E04 ou E17) → étapes (E03 p. 2, E05) → validations, documents, réunions (E03 p. 3 à 5, E06) → règles (p. 7, E08) → Essayer (E10) → Corriger (E09) → Publier (E11) → Créer un projet (E13) → Faire évoluer (E12, E05) → Nouvelle version (E11) → Anciens projets (E15) → Migrer (E16).
 
 **§39** (rejoué en entier par `tests/e2e/sm30-recette-principale.spec.ts`, SM-30 ) :
 
@@ -54,7 +54,7 @@
 | 11 | Utiliser le projet | E14 | SM-14, SM-17, SM-20 | phases |
 | 12 | Modifier la méthode | E12 → E05 | SM-11 | studio, method-deprecation |
 | 13 | Publier la version 2 | E11 | SM-16 | sm16-* |
-| 14 | Le projet A reste en 1.0.0 | E15 | existant [V] `studio.test.ts:220` | sm30-chaine-studio-projet |
+| 14 | Le projet A reste en 1.0.0 | E15 | existant [V] | sm30-chaine-studio-projet |
 | 15 | Projet B en 1.1.0 | E13 | existant | idem |
 | 16 | Comparer les deux projets (ARB-R-14) | E18 | SM-26, SM-16 | sm26-* |
 | 17 | Proposer une migration | E15 | SM-26 | migration |
@@ -77,12 +77,12 @@ Méthodes de l’espace (1)  [Méthode Atelier]
 Méthodes prêtes à l’emploi : à ajouter si vous le souhaitez
 ▸ Plus d’options
 ```
-- **Textes.** Titre « Méthodes ». « Une méthode décrit les étapes, les points de validation, les documents et les réunions de vos projets. Une version publiée ne change plus : chaque projet garde la sienne. » Section « Importées », masquée si vide. Carte : « Publiée · version 1.0.0 · Brouillon 1.1.0 en cours · 4 étapes : Demande → Étude → Réalisation → Bilan · 2 points de validation · 6 documents · 2 réunions · Utilisée par 1 projet » (nombre sans corbeille, SM-07, ni projets non lus, SM-08, ARB-I-17).
-- **Méthodes de référence** [D] D-139 : PRINCE2 7, PMBOK 8, Scrum, Kanban, Cycle en V, AgilePM, ITIL, SAFe, MSP, MoP, dans cet ordre (SM-31, 32, 36 ; SM-38 après l'étude SM-37). Nom « … (inspirée de … ®) », contenu rédigé par nous (Q-STU-1). Les 19 méthodes fournies restent (§38). Forme de livraison (« prêtes à l’emploi » ou « fournies ») : [O], question à ORCH.
-- **Actions.** [Utiliser] → E13 ; [Ouvrir] → E12 ; [Copier] → E02 ; [Plus ▾] : « Nouvelle version », « Exporter » (E17), « Archiver… » (E12). Nom accessible avec la version : « Archiver la version 1.0.0 de « Méthode Atelier » » (SM-12, SM-11). Lecture seule : [Ouvrir], [Utiliser] (D-31), « Exporter la version… » (§1), sans « Nouvelle version » ni « Archiver… ».
+- **Textes.** Titre « Méthodes ». « Une méthode décrit les étapes, les points de validation, les documents et les réunions de vos projets. Une version publiée ne change plus : chaque projet garde la sienne. » Section « Importées », masquée si vide. Carte : « Publiée · version 1.0.0 · Brouillon 1.1.0 en cours · 4 étapes : Demande → Étude → Réalisation → Bilan · 2 points de validation · 6 documents · 2 réunions · Utilisée par 1 projet » (sans corbeille, SM-07, ni projets non lus, SM-08, ARB-I-17).
+- **Méthodes de référence** [D] D-139 : PRINCE2 7, PMBOK 8, Scrum, Kanban, Cycle en V, AgilePM, ITIL, SAFe, MSP, MoP, dans cet ordre (SM-31, 32, 36 ; SM-38 après l'étude SM-37). Nom « … (inspirée de … ®) », contenu rédigé par nous (Q-STU-1). Les 19 méthodes fournies restent (§38). Livraison « prêtes à l’emploi » ou « fournies » : [O], question à ORCH.
+- **Actions.** [Utiliser] → E13 ; [Ouvrir] → E12 ; [Copier] → E02 ; [Plus ▾] : « Nouvelle version », « Exporter » (E17), « Archiver… » (E12). Nom accessible : « Archiver la version 1.0.0 de « Méthode Atelier » » (SM-12, SM-11). Lecture seule : [Ouvrir], [Utiliser] (D-31), « Exporter la version… » (§1), sans « Nouvelle version » ni « Archiver… ».
 - **Plus d'options.** Le tableau actuel de toutes les versions, gardé (D-133) ; sa colonne « Statut » devient « État » [D] D-139 (Q-MOT).
 
-**E01b — Quatre chemins (§14).** Bandeau « Créer une méthode », quatre cartes dans cet ordre : « Adapter une méthode existante (recommandé) — Partez d’une méthode proche de la vôtre ; l’originale ne change pas. » → E02 ; « Créer avec un assistant — Quelques questions simples, puis un brouillon à essayer. » → E03 (1 action du Test A) ; « Importer un fichier — Une méthode exportée depuis Project OS. » → E17 ; « Créer une méthode vide — Pour les personnes habituées. » → E04. Sans droit de créer un brouillon, seule « Importer un fichier » peut rester, et seulement avec `studio.importPack` (`catalog.ts:275`) ; « Lecture seule » : bandeau absent. Existe [V] : « Trois façons de commencer », quatre boutons (`StudioPage.tsx:260-272`).
+**E01b — Quatre chemins (§14).** Bandeau « Créer une méthode », quatre cartes dans cet ordre : « Adapter une méthode existante (recommandé) — Partez d’une méthode proche de la vôtre ; l’originale ne change pas. » → E02 ; « Créer avec un assistant — Quelques questions simples, puis un brouillon à essayer. » → E03 (1 action du Test A) ; « Importer un fichier — Une méthode exportée depuis Project OS. » → E17 ; « Créer une méthode vide — Pour les personnes habituées. » → E04. Sans droit de créer un brouillon, seule « Importer un fichier » peut rester, et seulement avec `studio.importPack` (`catalog.ts:275`) ; « Lecture seule » : bandeau absent.
 
 ### E02 — Adapter une méthode existante · §14 · SM-12 · ÉTENDU
 
@@ -105,14 +105,13 @@ Aperçu : Demande → Étude → Réalisation → Bilan (4 étapes)
 [Annuler] [Retour] [Créer et essayer ma méthode] [[Suivant]]
 ```
 - **Pages.** 1 : « Comment s’appelle votre méthode ? », puis « À quels projets s’applique-t-elle ? (facultatif) — Ce texte aide à choisir la bonne méthode ; il ne change rien au fonctionnement des projets. » 2 : les étapes ; refus « Deux étapes portent le même nom : « Étude ». » et « 100 étapes au plus. » (ARB-I-19). 3 : « Certaines étapes doivent-elles être validées ? », cases et « Nom du point : Validation de l’étude ». 4 : documents ; 5 : réunions ; 6 : niveaux (SM-15) ; 7 : « Certaines règles de la méthode changent-elles selon le projet ? », puis des modèles (SM-22).
-- **Actions.** [Retour] garde les réponses. Dès la page 2, [Créer et essayer ma méthode] mène à E10 avec « Brouillon créé : rien n’est publié. » Chaque [Suivant] et [Créer et essayer ma méthode] compte 1 action du Test A ; écrire, ajouter ou retirer dans une page, aucune.
+- **Actions.** [Retour] garde les réponses. Dès la page 2, [Créer et essayer ma méthode] mène à E10 avec « Brouillon créé : rien n’est publié. » Chaque [Suivant] et [Créer et essayer ma méthode] compte 1 action du Test A.
 - **Règles.** Jamais de publication automatique (§15) ; une seule transaction, une erreur ne laisse ni brouillon ni archive (ARB-I-06 (4)) ; sans objet neuf, la méthode reste en v1 ; « À quels projets » va dans `applies_to` (ARB-I-03). « Préciser davantage » garde les pages actuelles.
-- **Existe** [V] : `guided-flow.ts:28-46` (7 pages ; « Les étapes » = états des cartes, :41), :100 (« Étape ‹n› sur ‹m› », futur « Page ‹n› sur 7 »), :238 (effacement après échec) ; `guided.ts:644` (aucune grande étape créée). **Essais** : e-methode-assistant.spec ; `unit-web/e-methode-assistant.test.ts` attend l'appel à `deleteDraft` (SM-11, SM-25).
+- **Existe** [V] : `guided-flow.ts:28-46` (« Les étapes » = états des cartes, :41), :100 (« Étape ‹n› sur ‹m› », futur « Page ‹n› sur 7 »), :238 ; `guided.ts:644`. **Essais** : e-methode-assistant.spec ; `unit-web/e-methode-assistant.test.ts` attend l'appel à `deleteDraft` (SM-11, SM-25).
 
 ### E04 — Créer une méthode vide · §14 · SM-12 · ÉTENDU
 
-- **Écran.** Nom, puis [Créer] ; une frise vide s'ouvre : « Ajoutez votre première étape. [Ajouter une étape] ».
-- **Règle** (ARB-R-29). Sans étape ni sorte d'élément, « Vérifier la méthode » montre « Bloquant : la méthode n’a ni étape ni sorte d’élément : aucun projet ne pourrait la suivre. » [P], et la publication est refusée. Avec des sortes et sans étape, elle reste publiable (écart gardé au §7). La maquette, sans sortes, tient pour vide une méthode sans étape, document, réunion ni point.
+- Nom, puis [Créer] ; une frise vide s'ouvre : « Ajoutez votre première étape. [Ajouter une étape] ». **Règle** (ARB-R-29) : sans étape ni sorte d'élément, « Vérifier la méthode » montre « Bloquant : la méthode n’a ni étape ni sorte d’élément : aucun projet ne pourrait la suivre. » [P], publication refusée. Avec des sortes et sans étape, elle reste publiable (§7). Maquette, sans sortes : vide = sans étape, document, réunion ni point.
 
 ### E05 — Frise des étapes · §16 · SM-09 · NEUF
 
@@ -122,11 +121,9 @@ Méthode Atelier · version 1.0.0 · Brouillon   [Vérifier la méthode (6 probl
 Étude : [◀] [▶] [Dupliquer] [Retirer…]
 [Règles de la méthode]   ▸ Plus d’options   [Retour aux méthodes]
 ```
-- **Actions.** [◀] [▶] ou Alt + flèches, glisser natif, [Dupliquer], [Retirer…] (E07) ; annonce « Étape déplacée en position 3 sur 4 » ; un clic ou Entrée ouvre E06. Barre : E09, E10, E11, E08. « Retour aux méthodes » remplace « Retour au catalogue » (`DraftEditor.tsx:324`, `:507` ; `StudioPage.tsx:61`) : SM-12 (ARB-I-23) ; SM-10 dans `DraftEditor.tsx`, dont il tient la file [P].
-- **Réglages détaillés** (« Plus d'options ») : les 9 onglets actuels, Général, Champs du projet, Types d’éléments, Étapes, Vues, Tableau de bord, Phases, Modules, Simulation (`DraftEditor.tsx:40-50`) [V] ; maquette : non fonctionnels. Le nom court y passe ; la vue simple n'a ni clé ni JSON.
-- **Fermeture** (ARB-R-17) : pas d'enregistrement automatique ; avec des modifications, [Retour aux méthodes] ou la fermeture propose « Enregistrer », « Quitter sans enregistrer », « Annuler » (SM-10).
-- **Règles.** Lecture seule : ni [Publier…] ni bouton d'édition. Une clé neuve n'est jamais celle d'une version antérieure (ARB-I-12).
-- **Existe** [V] : `ViewsPhasesEditor.tsx:281`, :367-388 ; `DraftEditor.tsx:500` (clé affichée).
+- **Actions.** [◀] [▶] ou Alt + flèches, glisser natif, [Dupliquer], [Retirer…] (E07) ; annonce « Étape déplacée en position 3 sur 4 » ; un clic ou Entrée ouvre E06. Barre : E09, E10, E11, E08. « Retour aux méthodes » remplace « Retour au catalogue » (`DraftEditor.tsx:324`, `:507` ; `StudioPage.tsx:61`) : SM-12 (ARB-I-23) ; SM-10 pour `DraftEditor.tsx`, dont il tient la file [P].
+- **Réglages détaillés** (« Plus d'options ») : les 9 onglets actuels (`DraftEditor.tsx:40-50`) [V] ; maquette : non fonctionnels. Le nom court y passe ; la vue simple n'a ni clé ni JSON.
+- **Fermeture** (ARB-R-17) : pas d'enregistrement automatique ; avec des modifications, [Retour aux méthodes] ou la fermeture propose « Enregistrer », « Quitter sans enregistrer », « Annuler » (SM-10). Lecture seule : ni [Publier…] ni bouton d'édition. Une clé neuve n'est jamais celle d'une version antérieure (ARB-I-12).
 
 ### E06 — Panneau de l'étape « Étude » · §17 · SM-09, SM-14, SM-17, SM-20 · NEUF
 
@@ -162,7 +159,7 @@ ALORS [Analyse des données personnelles ▾] [devient obligatoire ▾]
 En clair : ‹résumé›   [Annuler] [Dupliquer] [[Enregistrer]]
 ```
 - **Choix.** « est » ou « au moins » sur une liste ordonnée (« au moins Élevée », ARB-I-13). Sur un point : « est accordé » (validé, ou validé avec réserves), « est refusé », « est passé par exception », « n’est pas encore décidé » [P] (contrat esquissé, SM-13). Effets : « devient obligatoire », « devient facultatif », « est ajouté », « est retiré » ; un point n'est visé que par les deux derniers (ARB-I-07). « ET » ou « OU » après [+ Ajouter une condition].
-- **Questions.** Le « Si » ne propose que celles de la méthode, plus « Ajouter une question… », qui ouvre « Champs du projet » [P] : jamais de question créée en silence.
+- **Questions.** Le « Si » ne propose que celles de la méthode, plus « Ajouter une question… » (ouvre « Champs du projet ») [P] : jamais de question créée en silence.
 - **Refus.** « Ce point est déjà lu par une règle de la méthode : il ne peut pas être ajouté ou retiré par une autre. » Aucune cascade. Retirer une question lue (§40) : « Cette question est lue par la règle de la méthode « Données personnelles » : modifiez-la d’abord. » [P], bloquant à la vérification (SM-22).
 - **Rétroactif** [D] D-139 (Q-RETROACTIF). Le passé est gardé : l'étape validée reste validée, rien n'est rouvert. L'élément devenu obligatoire (« manquant, devenu obligatoire le ‹date› ») s'ajoute au PROCHAIN point de validation, qui ne passe qu'avec lui ou par exception justifiée si permise. [P] Une question rendue obligatoire est demandée au point suivant, sans empêcher d'enregistrer la fiche.
 - **Modèles.** Criticité, type de projet, budget, fournisseur, données personnelles, décision d'un point (« si un point est refusé »).
@@ -182,7 +179,7 @@ En clair : ‹résumé›   [Annuler] [Dupliquer] [[Enregistrer]]
 - **Situation.** Atelier 1.0.0 (§2) avec son erreur ; les deux scénarios d'E10 appliquent les 3 règles de la méthode ; ni situation cachée ni règle inventée. Comptage [P] : « étape sans point » étape par étape, la première comprise (Demande, Bilan) ; « document inutilisé » = FACULTATIF et demandé par rien (Planning) ; 1 + 2 + 2 + 1 = 6. **Écarts au §22, écrits** : « document sans modèle associé » non compté (une première version n'a jamais de modèle, `documents/service.ts:1006-1008`) [V] ; « aucune validation » compté par étape.
 - **Liste unique des contrôles** (SM-24). **Bloquants** : aucun parcours, référence inexistante, règle cassée, document obligatoire sans étape, document obligatoire dépendant d’un point « pour information » (ARB-I-08), cycle, point inaccessible, identifiant incohérent, corruption de modèle (empreinte ou fichier d’un modèle associé, avec SM-19), méthode vide (ARB-R-29), champ lu par une règle puis retiré (§40, avec SM-22). **À vérifier** : étape vide, étape sans point (chaque étape), règle jamais appliquée, document inutilisé, étape très complexe, règles contradictoires possibles, document obligatoire dans une étape sans point, règle de la méthode sans effet, document que rien n’ajoute, question non obligatoire lue par une règle. **Non compté** : document sans modèle associé.
 - **Correction.** [Aller au document] ouvre sa fiche (E06, « Réalisation »), focus sur « Demandé pour » ; on choisit « Recette prononcée ». Ensuite : « 5 problèmes détectés : 0 bloquant, 5 à vérifier » (E11 : « malgré 5 points à vérifier »).
-- **Textes.** Sans chemin technique ni « (s) » ; « 1 problème détecté » au singulier ; « ⛔ » et « ⚠ » précèdent le mot, masqués aux lecteurs d'écran, jamais dans le texte comparé par les e2e [P] ; [Aller à la règle de la méthode]. Chaque problème est un bouton ; le total est annoncé.
+- **Textes.** Sans chemin technique ni « (s) » ; « 1 problème détecté » au singulier ; « ⛔ » et « ⚠ » précèdent le mot, masqués aux lecteurs d'écran, hors du texte comparé par les e2e [P] ; [Aller à la règle de la méthode]. Chaque problème est un bouton ; le total est annoncé.
 - **Existe** [V] : `DraftEditor.tsx:108-118` (erreurs cliquables), :538-543 (« Validation : aucune erreur bloquante. Simulation : ‹n› alerte(s) ») ; `SimulationPanel.tsx:30-43`. **Essais** : un par contrôle ; 0 bloquant sur les 19 méthodes fournies (Test E).
 
 ### E10 — Essayer ma méthode · §21 · SM-23 · ÉTENDU
@@ -197,7 +194,7 @@ Aucun projet n’est créé.
 [Changer une réponse] [Ajouter un scénario] [Revenir à la méthode] [Publier…]
 ```
 - **Règles.** Une réponse changée recalcule en 300 ms au plus ; rien n'est écrit (`total_changes` inchangé). « obligatoire » écrit, jamais la couleur seule. [Publier…] → E11 (1 action du Test A), absent sans droit. Chaque colonne est une région nommée [P]. L'essai avec des cartes et l'onglet « Simulation » restent.
-- **Existe** [V] : `TrialPanel.tsx` (:357), `trial.ts`, `sandbox.ts`. **Essais** : e-methode-essai.spec ; `unit-web/e-methode-essai-ecran.test.ts` lit `TrialPanel.tsx` et `trial-view.ts` (SM-23).
+- **Existe** [V] : `TrialPanel.tsx` (:357), `trial.ts`. **Essais** : e-methode-essai.spec ; `unit-web/e-methode-essai-ecran.test.ts` lit `TrialPanel.tsx` et `trial-view.ts` (SM-23).
 
 ### E11 — Publier · §23 · SM-10, SM-11, SM-16 · ÉTENDU
 
@@ -207,10 +204,10 @@ La publication est irréversible. Une fois publiée, cette version ne peut plus 
 Note de version (facultatif) ‹ ›
 [Annuler] [[Publier définitivement la version 1.0.0 malgré 5 points à vérifier]]
 ```
-- **Bouton** (ARB-I-11). « Publier définitivement la version ‹v› », suivi de « malgré ‹n› points à vérifier » s'il y en a (« malgré 1 point à vérifier ») ; remplace la case « J’ai pris connaissance… ». L'Atelier 1.0.0 corrigé en a 5 (E09). Bloquant : bouton désactivé et « Corrigez le problème bloquant avant de publier. [Voir le problème] ». Sans droit : pas de [Publier…].
+- **Bouton** (ARB-I-11). « Publier définitivement la version ‹v› », suivi de « malgré ‹n› points à vérifier » s'il y en a (« malgré 1 point à vérifier ») ; remplace la case « J’ai pris connaissance… ». Corrigé, l'Atelier 1.0.0 en a 5 (E09). Bloquant : bouton désactivé et « Corrigez le problème bloquant avant de publier. [Voir le problème] ». Sans droit : pas de [Publier…].
 - **Version 1.1.0** : « Ce qui change » (SM-16) ; auteur affiché (SM-11). **Gardés** [V] : [Essayer d’abord] (`DraftEditor.tsx:177-184`) ; « Je confirme la publication malgré l’impact sur les modèles de documents » (:209-213). Focus sur la note [P].
-- **Existe** [V] : `DraftEditor.tsx:157-216`, :187, :199 ; [Publier…] montré sans droit, refusé après coup (`mots-methodes.ts:23`).
-- **Essais** : 15 specs e2e et 1 essai unit-web, `e-methode-publication.test.ts` (:12-14, :88-101), qui lit le source des écrans (nom du bouton, « erreur(s) de validation », `deleteDraft`) : SM-10, SM-11. packs.spec et transition-scope.spec ne cochent plus la case. QUATRE essais lisent les sources par `?raw` : e-methode-publication, -assistant, -essai-ecran, -mots (ce dernier, tout features/studio et core/studio, `e-methode-mots.test.ts:17-25`).
+- **Existe** [V] : `DraftEditor.tsx:157-216`, :187, :199 ; [Publier…] montré sans droit (`mots-methodes.ts:23`).
+- **Essais** : 15 specs e2e ; `e-methode-publication.test.ts` (:12-14, :88-101) lit le source des écrans (bouton, « erreur(s) de validation », `deleteDraft`) : SM-10, SM-11. packs.spec et transition-scope.spec ne cochent plus la case. QUATRE essais lisent les sources par `?raw` : e-methode-publication, -assistant, -essai-ecran, -mots (tout features/studio et core/studio, `e-methode-mots.test.ts:17-25`).
 
 ### E12 — Page d'une méthode : Méthode Chantiers · §23, §26 · SM-11, SM-12, SM-16 · ÉTENDU
 
@@ -222,9 +219,9 @@ Versions : 2.1.0 publiée · 2.0.0 publiée · 1.0.0 Archivée le 3 mars par Pau
 Ce qui change entre 2.0.0 et 2.1.0
 ```
 - **Restaurer une version** : « La version redevient proposée pour les nouveaux projets ; son contenu ne change pas. » (ARB-R-08). Archiver : administrateur par défaut (REV-ST-2) ; Restaurer : droit inscrit par SM-11 ; sinon, boutons absents.
-- **Brouillon archivé** (ARB-I-06). Avant : « Il sera restauré en version 2.3.0. » Après [Nouvelle version], qui crée 2.3.0 : « Il sera restauré en version 2.4.0 : la version 2.3.0 existe déjà. » (numérotation sur `method_versions`, brouillons compris, `methods.ts:247-248` [V], hors le brouillon archivé).
+- **Brouillon archivé** (ARB-I-06). Avant : « Il sera restauré en version 2.3.0. » Après [Nouvelle version], qui crée 2.3.0 : « Il sera restauré en version 2.4.0 : la version 2.3.0 existe déjà. » (numérotation sur `method_versions`, brouillons compris, `methods.ts:247-248` [V]).
 - **Archiver.** Version : « Motif » obligatoire, bouton désactivé tant qu'il est vide (`StudioPage.tsx:106`, `:118`) [V]. Brouillon : « Motif (facultatif) » (ARB-I-06). L'archivée n'est plus proposée ; ses projets continuent. Le Journal ancien garde « dépréciée », « remise en service » (ARB-R-18).
-- **Existe** [V] : `StudioPage.tsx:30-123`, :41-43, :67-68 ; `methods.ts:453-474`, :332-339. **Essais** : method-deprecation, `e-methode-publication.test.ts`.
+- **Existe** [V] : `StudioPage.tsx:30-123`, `methods.ts:453-474`. **Essais** : method-deprecation, `e-methode-publication.test.ts`.
 
 ### E13 — Nouveau projet · §24 · SM-12, SM-17 · ÉTENDU
 
@@ -236,7 +233,7 @@ Le projet contient des données personnelles ‹Oui›   Fournisseur externe ‹
 [[Créer le projet]]
 ```
 - **Suite.** [Créer le projet] ouvre les éléments de départ (existant), puis la fiche : « Étape en cours : Demande — Documents à fournir : Fiche de demande (obligatoire) [Créer ce document] ».
-- **Règles** (ARB-R-05). Deux temps, chaque échec montré à part ; documents et réunions attendus « à fournir », jamais créés d'office. Le projet B est créé en 1.1.0 de la même façon.
+- **Règles** (ARB-R-05). Deux temps, chaque échec montré à part ; documents et réunions attendus « à fournir », jamais créés d'office. Le projet B est créé de même en 1.1.0.
 
 ### E14 — Le projet avance · §39 étape 11 · SM-14, SM-17, SM-20, SM-22 · ÉTENDU
 
@@ -245,11 +242,10 @@ Demande — passée le 4 novembre   Étude — en cours
 Validation de l’étude (sortie de l’étape) : 1 sur 2 fournis — Dossier d’étude : fourni ; Analyse des données personnelles : à fournir (obligatoire parce que le projet contient des données personnelles, règle de la méthode « Données personnelles »)
 [Décider : Validation de l’étude]
 ```
-- **Décision.** « validé », « validé avec réserves », « refusé », « exception justifiée » si permise. L'étape passe sur la seule décision de sa sortie ; « pour information » n'arrête rien ; « obligatoire » refuse le passage tant qu'un élément demandé manque.
-- **Carte.** « Statut : En cours » [D] D-139 (Q-MOT).
+- **Décision.** « validé », « validé avec réserves », « refusé », « exception justifiée » si permise. Carte : « Statut : En cours » [D] D-139 (Q-MOT). L'étape passe sur la seule décision de sa sortie ; « pour information » n'arrête rien ; « obligatoire » refuse le passage tant qu'un élément demandé manque.
 - **Fourni** [D] D-139 (Q-FOURNI). Seul un document réussi compte (« Abandonné », « Annulé » non) ; une réunion attendue doit avoir été tenue. « Terminé », l'archivage d'une carte ou une Règle automatique du Kanban ne changent rien (D-66). Les versions déjà publiées gardent leur règle (« Méthode par phases » fournie : « validés ou abandonnés »). Sinon : exception justifiée si permise, motif dans l'historique.
-- **Lecture partielle** (ARB-I-17). Les nombres recomptés sur les éléments lus restent ; « Vérification incomplète : votre compte ne lit pas tous les éléments concernés. » s'y ajoute, sans nombre ni nom. Ce qui dépend d'un élément non lu n'est pas montré ; le passage reste calculé sur tout.
-- **Dates** [P]. Nouvelles versions : jours de travail ; v1 : jours du calendrier ; aucune question (E06). Exemple : 20 jours dès le lundi 2 novembre 2026 : dimanche 22 novembre (calendrier), mardi 1er décembre (travail ; 11 novembre férié, premier jour non compté comme `addWorkdays`) [V calculé].
+- **Lecture partielle** (ARB-I-17). Les nombres recomptés sur les éléments lus restent ; « Vérification incomplète : votre compte ne lit pas tous les éléments concernés. » s'y ajoute, sans nombre ni nom. Un élément non lu n'est pas montré ; le passage est calculé sur tout.
+- **Dates** [P]. Nouvelles versions : jours de travail ; v1 : jours du calendrier ; aucune question (E06). Exemple : 20 jours dès le lundi 2 novembre 2026 : dimanche 22 novembre (calendrier), mardi 1er décembre (travail) [V calculé].
 
 ### E15 — Projet resté en version 1.0.0 · §24 · SM-26 · ÉTENDU
 
@@ -273,7 +269,7 @@ Rien n’est perdu : documents validés, décisions, historique et preuves reste
 - **Q-MIGRATION** [D] D-139 (`DECISIONS.md:147`) : prévenir ; noter « géré sous la version x.x » plutôt que « sans objet » ; validation du chef de projet ; action pour accepter ou non. **Conception** [P] : avant « Passer à la version », la liste des éléments NOUVEAUX restés derrière le projet (étape, document, réunion, point) est montrée ; POUR CHACUN le chef de projet choisit « À compléter » (l'élément devient attendu ; une étape à compléter avant l'étape en cours est rattrapée, aucune étape validée n'est rouverte) ou « Non applicable : projet géré sous la version ‹x.y.z› », VALIDÉ par lui (nom, date, trace dans l'historique). Jamais de « sans objet » automatique ni de nouvel état d'étape. Un élément non tranché empêche de proposer le changement. Une décision « Non applicable » ne s'efface pas.
 - **Garde provisoire de SM-06** (ARB-I-05), jusqu'à SM-26 : clôture sans exception possible, ligne bloquante « Après ce changement, l’étape « Cadrage » ne pourrait plus être validée et le projet ne pourrait plus être clôturé. » ; sinon, à vérifier : « Après ce changement, l’étape « Cadrage » ne pourra plus être validée : la clôture demandera une exception justifiée. » Idem pour R1 et R2.
 - **Règle** (ARB-I-04, lecture précisée [P]). Une étape validée n'est jamais rouverte : l'étape suivante est la première non passée située après l'étape décidée. Une étape non passée placée avant (P1, R2) relève de la garde, puis du choix ci-dessus, et n'est jamais rendue « active ».
-- **Retour.** [Revenir à la version 1.0.0] rend un état identique, dates prévues comprises, si aucun événement n'a suivi (`project-migration.ts:231-235`) [V] ; l'instantané omet la date prévue (:33-39) : M1, corrigé par SM-06.
+- **Retour.** [Revenir à la version 1.0.0] rend un état identique, dates prévues comprises, si rien n'a suivi (`project-migration.ts:231-235`) [V] ; l'instantané omet la date prévue (:33-39) : M1, corrigé par SM-06.
 - **Aucune copie de sécurité promise** [V] : un changement de version garde un instantané du projet (`project-migration.ts:132-139`) ; la sauvegarde automatique (`backup/index.ts:278`) ne sert qu'aux mises à jour de la base. Détail actuel : `MigrationPanel.tsx:182-259`, :270-282. Fichier du projet : format 2, refusé entre postes de versions différentes (`verify.ts:343`, puis `:344`).
 
 ### E17 — Importer avec aperçu, exporter · §27 · SM-18 · ÉTENDU
@@ -287,44 +283,35 @@ Ce qui change par rapport à 1.1.0   [Annuler] [[Importer la version 1.2.0]]
 - **Erreurs.** « Cette méthode a été créée par une version plus récente de Project OS : mettez Project OS à jour pour l’importer. Rien n’a été modifié. » (ARB-I-24). « Le fichier est abîmé ou a été modifié : il n’est pas importé. Rien n’a été modifié. »
 - **Export** (lecture : aussi en lecture seule, §1). [Exporter la version 1.1.0…] ; « Exporter sans mon nom » reste (REV-ST-3, `PackDialogs.tsx:79-84`) [V]. Texte exact [P] en v1, méthodes fournies comprises : « Le fichier contient la définition de cette version, le nom de la personne qui exporte (sauf avec « Exporter sans mon nom »), la date et un code de contrôle. Sa filiation, sa note et son texte « À quels projets » n’y sont pas. » Le fichier v1 porte DÉJÀ le nom de la personne qui exporte (`pack.ts:52`, `packs.ts:46`) [V] : jamais « v1 : la méthode seule », jamais « aucun nom ». En v2, la fin devient : « Il contient aussi sa filiation, sa note et son texte « À quels projets ». » Le Journal ne garde ni chemin ni nom de fichier (ARB-R-18, SM-04).
 - **Droits.** Import visible avec `studio.importPack` seulement (§1) ; partagé : `methods.importDefinition`. Qui a `studio.importPack` sans elle importe « sur ce poste seulement, sans être partagée avec l’équipe » (`PackDialogs.tsx:265-269`) [V] : gardé (D-133), critère de SM-18 [P].
-- **Existe** [V] : `PackDialogs.tsx:227` ; `core/studio/pack.ts:90` (version future refusée). **Essais** : stu-partage-import, stu-export-anonyme.
+- **Existe** [V] : `PackDialogs.tsx:227`, `core/studio/pack.ts:90`. **Essais** : stu-partage-import, stu-export-anonyme.
 
 ### E18 — Comparer deux projets · §39 étape 16 · SM-26, SM-16 · NEUF
 
 ```
-                       | Projet A (version 1.0.0)                     | Projet B (version 1.1.0)
-Étapes                 | Demande → Étude → Réalisation → Bilan        | les mêmes
-Points                 | 2                                            | 2 (exception justifiée permise à l’Étude)
-Documents obligatoires | 5, dont Analyse des données personnelles     | 4
-Réunions               | Lancement (facultative), Bilan (obligatoire) | Lancement (facultative)
+ | Projet A (version 1.0.0) | Projet B (version 1.1.0)
+Étapes | Demande → Étude → Réalisation → Bilan | les mêmes
+Points | 2 | 2 (exception justifiée permise à l’Étude)
+Documents obligatoires | 5, dont Analyse des données personnelles | 4
+Réunions | Lancement (facultative), Bilan (obligatoire) | Lancement (facultative)
 Ce qui change entre leurs versions (repris de E12)
 ```
-- **Lecture** (ARB-R-14). On compare les projets ; la partie basse compare leurs versions ; rien n'est écrit. Lecture partielle : comme E14.
-- **Écran.** En-têtes de ligne et de colonne ; chaque différence en mots ; sous 640 px, deux blocs empilés [P].
+- **Lecture** (ARB-R-14). On compare les projets ; la partie basse, leurs versions ; rien n'est écrit. Lecture partielle : comme E14. En-têtes de ligne et de colonne ; chaque différence en mots ; sous 640 px, deux blocs empilés [P].
 
 ## 5. Test A et Tests B à F (§48)
 
-**Règle de compte** [P] (ARB-R-13). Une action principale est un clic qui fait avancer le parcours ; écrire, ajouter, retirer ou cocher n'en est pas une. Seuil : moins de 10. Test A (SM-25) : 5 étapes (Demande, Étude, Réalisation, Recette, Bilan), 2 points (« Validation de l’étude » sur Étude, « Recette prononcée » sur Recette), 3 documents obligatoires (« Dossier d’étude » demandé pour « Validation de l’étude » ; « Procès-verbal de recette » demandé pour « Recette prononcée » ; « Bilan du projet » en Bilan).
+**Règle de compte** [P] (ARB-R-13). Une action principale est un clic qui fait avancer le parcours (écrire, ajouter, retirer, cocher : non). Seuil : moins de 10. Test A (SM-25) : 5 étapes (Demande, Étude, Réalisation, Recette, Bilan), 2 points (« Validation de l’étude » sur Étude, « Recette prononcée » sur Recette), 3 documents obligatoires (« Dossier d’étude » demandé pour « Validation de l’étude » ; « Procès-verbal de recette » demandé pour « Recette prononcée » ; « Bilan du projet » en Bilan).
 
-| # | Clic | Écran |
-|---|---|---|
-| 1 | [Créer avec un assistant] | E01b |
-| 2 | [Suivant] (nom) | E03 p. 1 |
-| 3 | [Suivant] (5 étapes) | E03 p. 2 |
-| 4 | [Suivant] (2 étapes validées) | E03 p. 3 |
-| 5 | [Créer et essayer ma méthode] (3 documents) | E03 p. 4 |
-| 6 | [Publier…] | E10 |
-| 7 | [Publier définitivement la version 1.0.0 malgré 4 points à vérifier] | E11 |
+Chemin (7 clics) : 1 [Créer avec un assistant] (E01b) · 2 [Suivant], nom (E03 p. 1) · 3 [Suivant], 5 étapes (p. 2) · 4 [Suivant], 2 étapes validées (p. 3) · 5 [Créer et essayer ma méthode], 3 documents (p. 4) · 6 [Publier…] (E10) · 7 [Publier définitivement la version 1.0.0 malgré 4 points à vérifier] (E11).
 
-**Total : 7.** Avec SM-24 tel qu'écrit, cette méthode a 4 points à vérifier : 3 étapes sans point (Demande, Réalisation, Bilan) et 1 document obligatoire dans une étape sans point (« Bilan du projet »). Le clic 7 les nomme et reste un seul clic (ARB-I-11). Aujourd'hui : une case en plus (`DraftEditor.tsx:200-203`), aucune étape créée (`guided.ts:644`) [V]. Le compte qui tranche est fait sur le produit (SM-30), confirmé par une personne.
+**Total : 7.** Avec SM-24 tel qu'écrit, cette méthode a 4 points à vérifier : 3 étapes sans point (Demande, Réalisation, Bilan) et 1 document obligatoire dans une étape sans point (« Bilan du projet »). Le clic 7 les nomme et reste un seul clic (ARB-I-11). Aujourd'hui : une case en plus (`DraftEditor.tsx:200-203`) [V]. Le compte qui tranche est fait sur le produit (SM-30), confirmé par une personne.
 
-**Compteur de la maquette** [P] : seuls les 7 boutons du chemin comptent ; « interrompu » si l'on quitte l'assistant, l'essai ou la publication par le menu, le sommaire ou le fil ; « Test A » remplit les 5 étapes, 2 points et 3 documents ci-dessus. Un signal seulement.
+**Compteur de la maquette** [P] : seuls les 7 boutons du chemin comptent ; « interrompu » si l'on quitte l'assistant, l'essai ou la publication par le menu, le sommaire ou le fil ; « Test A » remplit les 5 étapes, 2 points et 3 documents ci-dessus.
 
 **Tests B à F** (écrans ; preuve) : B comprendre la structure (E05, E06 ; sans ouvrir un onglet des Réglages ; SM-09, SM-30) · C règle sans syntaxe (E08 ; SM-22 critère 1) · D essayer sans vrai projet (E10 ; `total_changes` inchangé ; SM-23) · E comprendre un refus (E09, E11 ; bloquant cliquable, bouton désactivé avec sa phrase ; SM-10, SM-24) · F nouvelle version, projets intacts (E11, E15, E18 ; le projet A reste en 1.0.0 ; SM-30 critère 2).
 
 ## 6. Réponses du propriétaire (D-139) et points ouverts
 
-Les 8 questions de la Phase 0 sont répondues [D] D-139 (2026-11-04, `DECISIONS.md:147`) ; plus aucune n'est posée :
+Les 8 questions de la Phase 0 sont répondues [D] D-139 (`DECISIONS.md:147`) ; plus aucune n'est posée :
 - **Q-FORMAT** : nouvelle forme ; méthode sans nouvelle fonction : ancienne forme ; copie de sécurité automatique avant la mise à jour de la base (`backup/index.ts`). **Q-VALIDATIONS** : E06. **Q-FOURNI** : E14. **Q-RETROACTIF** : E08. **Q-MIGRATION** : E16. **Q-DSI** : E01. **Q-MOT** : E01, E14. **Q-RELAIS** : reprendre avec un avertissement, méthode « à vérifier », ligne au journal technique du poste ; contrôles appliqués à la publication et à l'import (ARB-R-21, SM-04 critère 6). Q-DUREES reste retirée (D-132 (2)).
 
 Points ouverts restants :
