@@ -37,20 +37,20 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.1.1",
-    "electron": "44.7.0",
+    "electron": "44.10.2",
     "electron-builder": "^26.15.3",
     "esbuild": "^0.28.2",
     "imapflow": "2.2.6",
     "lucide-react": "1.52.0",
     "node-diff3": "3.2.1",
-    "nodemailer": "10.0.15",
+    "nodemailer": "10.3.1",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "sherpa-onnx-node": "1.13.8",
     "typescript": "^7.0.2",
     "vite": "^8.3.1",
     "vitest": "^5.0.2",
-    "zod": "^4.6.5"
+    "zod": "^4.6.7"
   },
   "overrides": {
     "http-cache-semantics": "4.3.0",
