@@ -766,6 +766,21 @@ Cas particuliers : si Q3 reçoit la réponse 3, CAL-g et la partie « référenc
 - Le compte parcourt jour par jour (au plus 365 243 jours, plage 2000 à 2999) : borné par construction ; aucune mesure de temps. Les essais ne prouvent pas de performance.
 - Hors champ, non faits : demi-journées, rythme de deux semaines, liste des fériés, zones, absences par personne (CAL-b et suivants). Essai Windows : non fait (D-62).
 
+### Limites du lot CAL-b (session du 2026-11-04, tête de départ `9b17250e`)
+
+- **Aucun UC n'est déclaré couvert** : aucun écran, aucun nombre changé, aucun appelant du calendrier hors le module et ses essais. UC-15, 16, 18, 19, 21 restent à CAL-d à CAL-h.
+- `npm run typecheck` : sans erreur. `npm run lint:boundaries` : conformes. `npm run lint:overlaps` : « aucun chevauchement trouvé ».
+- Essais rouges d'abord, constatés (8 échecs unitaires, puis « Opération inconnue : workcal.* »), puis verts : `npx vitest run tests/unit/cal- tests/integration/cal-workcal` + `migrations-frozen`, `f3b-garde-inventaire`, `recovery-fields-inventory`, `capture-declarations`, `f1a-classement-tables`, `access` : 13 fichiers, 305 essais passés, 1 ignoré.
+- `npx vitest run --maxWorkers=2` (complet, sur le commit final de code `1c62711e`) : **6 fichiers en échec, 19 essais en échec, 12 786 passés, 147 ignorés** ; tous dans la famille connue (lecteur OneNote facultatif absent) : `documents-one` (4), `one-wasm-component` (10), `one-wasm-parity` (2), `formats-matrix`, `formats-pieces` ×2. **Non corrigés, non liés à CAL-b.** Aucun échec hors de cette famille. `tl2-historique-api` avait échoué (genre `workcal_team` absent de `HISTORY_KINDS`) : corrigé en changeant le genre d'événement (Demande 17), vert.
+- `node scripts/ensure-electron.mjs` puis `node scripts/build.mjs`, puis `node scripts/run-e2e.mjs` complet (42,9 min, sur ce même code) : **455 passés, 7 ignorés, 1 en échec** : `documents-one.spec.ts:18` (lecteur OneNote), même famille connue, non corrigé.
+- L'e2e prouve que le produit assemblé n'a pas changé (non-régression) ; il n'exerce pas `workcal` (aucun écran).
+- **Liste des fériés [H]** : écrite de mémoire (L3133-1, L3134-13), non relue à la source ; `HOLIDAYS_ARE_HYPOTHESIS = true`, `holidaysConfirmed: false` ; le propriétaire la confirme avant toute livraison (Demande 18). Dates de Pâques/Ascension contrôlées sur des dates écrites en dur par l'auteur.
+- **Concurrence** : deux postes qui écrivent en même temps les jours de l'équipe donnent un conflit « même champ » (valeur du point gardée) ; la saisie refusée reste, chez son auteur seul, une ligne « retirée » (D-64) dont « retiré par » peut différer du point ; les dates actives sont identiques partout, et la ressaisie rend les trois espaces identiques (essayé). Seule la table `workcal_team_days` peut alors différer par ces lignes.
+- Poste sans `workcal.0001_init` : essayé avec un point et un poste d'origine mis à jour face à un point sans le module (opération refusée, rien perdu chez l'auteur). Un poste sans le module ne peut pas rejoindre un point qui l'a (« sauvegarde d'une version plus récente »). Pas d'essai d'un poste en retard qui reçoit l'opération par tirage.
+- Rythme non daté ; demi-journée d'absence partielle sur un jour « travaillé » de l'équipe : le jour de l'équipe l'emporte (approximation écrite dans `workcal-resolve.ts`) ; fériés calculés au plus une fois par année et par calendrier (mémorisé).
+- Le compte parcourt jour par jour (au plus 365 243 jours) ; aucune mesure de temps.
+- Rien vu par une personne, rien sous Windows (D-62). Estimation non recalée.
+
 ## Règles de travail
 
 - Applique `CLAUDE.md`. Ne modifie que les « Fichiers attribués » du lot lancé.
