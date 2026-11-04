@@ -82,7 +82,7 @@ describe('CAL-c : écran « Mes jours de travail »', () => {
     expect(personOf([paul, durand], { account: null, name: 'Paul' })).toBeNull();
   });
   it('jours retirés : dits « retirés », rétablissables d’un geste (jamais supprimés, D-64)', () => {
-    const v = view(state({ self: { accountId: null, name: 'Rémi', team: false, admin: true }, people: [durand], withdrawn: [{ scope: 'person', person: 'Rémi', kind: 'off', from: '2031-03-10', to: '2031-03-12', part: 'am', key: '', removedAt: '2031-01-01T00:00:00Z', removedBy: 'Rémi' }, { scope: 'person', person: 'Autre', kind: 'off', from: '2031-04-01', to: '2031-04-01', part: 'day', key: '', removedAt: 'x', removedBy: 'x' }] }));
+    const v = view(state({ self: { accountId: null, name: 'Rémi', team: false, admin: true }, people: [durand], withdrawn: [{ scope: 'person', person: 'Rémi', kind: 'off', from: '2031-03-10', to: '2031-03-12', part: 'am', key: '', removedAt: '2031-01-01T00:00:00Z', removedBy: 'Rémi', account: null }, { scope: 'person', person: 'Autre', kind: 'off', from: '2031-04-01', to: '2031-04-01', part: 'day', key: '', removedAt: 'x', removedBy: 'x', account: null }] }));
     const out = html(props(v));
     expect(out).toContain('Jour non travaillé du 10 mars 2031 au 12 mars 2031 (matin) — retiré');
     expect(out).toContain('Rétablir');
