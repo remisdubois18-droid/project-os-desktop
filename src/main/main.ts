@@ -6,6 +6,7 @@ import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, Notification, saf
 import { userInfo } from 'node:os';
 import { join } from 'node:path';
 import { BackendApp } from '../backend/app/backend-app';
+import { configureTechLog, logTech } from '../backend/app/tech-log';
 import { FileSecretStore, safeStorageCipher } from '../backend/app/secrets';
 import { aclStatusMessage, hardenStationStorage, stationAclNotices } from '../backend/util/acl';
 import { refusedSecrets, VaultManager } from '../backend/app/vault';
@@ -331,6 +332,9 @@ if (!app.requestSingleInstanceLock()) {
     // Jamais bloquant (le lancement ne casse pas), jamais silencieux : toute anomalie est affichée sur la
     // console et rendue par `vault.status` (bannière de l'interface, revue du 2026-10-14 zone 1 M-3) ; un accès
     // retiré par la pose, ou une DACL qui n'a pas pu être relue, est dit sur la console (le poste n'a pas de journal).
+    // Journal technique du poste (SM-05, §47) : dossier de l'application, hors espace ; lignes en liste fermée de champs, aucune donnée sensible.
+    configureTechLog(join(app.getPath('userData'), 'logs'));
+    logTech({ code: 'STATION_START' });
     const aclNotices = stationAclNotices(hardenStationStorage(app.getPath('userData')));
     for (const line of aclNotices.console) console.warn(line);
     const storageWarnings: string[] = [...aclNotices.warnings];
