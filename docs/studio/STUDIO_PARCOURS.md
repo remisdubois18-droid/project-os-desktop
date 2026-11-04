@@ -1,4 +1,4 @@
-> **Version 2 (2026-11-04), après les réponses du propriétaire (D-139, qui priment sur tout) et la passe SM-01.** Verdict de cohérence : `docs/studio/phase0/COHERENCE_V2.md`. Légende et repères : voir ci-dessous.
+> **Version 3 (2026-11-04), à jour des réponses du propriétaire du 2026-11-04 (D-145, qui prime sur tout), après les réponses D-139 et la passe SM-01.** Verdict de cohérence : `docs/studio/phase0/COHERENCE_V2.md`. Légende et repères : voir ci-dessous.
 >
 > **Légende** : **[D]** décision du propriétaire, citée · **[V]** vérifié (lu ou exécuté) · **[H]** hypothèse réversible (§50), dont tous les montants · **[P]** proposition ou choix/lecture d'ORCH, annoncé, réversible, jamais une décision du propriétaire · **[O]** point ouvert.
 >
@@ -7,7 +7,7 @@
 # Parcours utilisateur du Studio de méthodes
 
 - **Statut** : canonique ; remplace le brouillon v0 (`docs/studio/brouillons-phase0/STUDIO_PARCOURS.md`). Constats de code à `e70d7d68`, inchangés à `ec73877` (le diff ne touche que `docs/`) [V].
-- **Étape E du §59** = ce cahier + la maquette `docs/studio/maquette/studio-maquette.html` (SM-03 ; remplace le nom `index.html` du plan), 229 368 octets environ [V]. Restent : la corriger, la ranger, la faire relire, le contrôle de SM-01 : étape E **PARTIELLE**. Une maquette ne clôt aucun cas d'usage (§61) ; rien ici n'est construit.
+- **Étape E du §59** = ce cahier + la maquette `docs/studio/maquette/studio-maquette.html` (SM-03 ; remplace le nom `index.html` du plan), 232 855 octets environ [V]. Restent : la corriger, la ranger, la faire relire, le contrôle de SM-01 : étape E **PARTIELLE**. Une maquette ne clôt aucun cas d'usage (§61) ; rien ici n'est construit.
 - **Lots** (ancienne numérotation) : SM-02, 03 (ex 00b, 00c), 04 (ex 01), 06 (ex 02), 07, 08 (ex 03 a, b), 09 (ex 05), 10 (ex 07), 11 (ex 06), 12 (ex 09), 13 (ex 08), 14 à 18 (ex 10 à 14), 19 (ex 13b), 20 (ex 15), 22 à 26 (ex 17 à 21), 27, 29, 30 (ex 22, 23), 33 (ex 26) ; références : SM-31, 32, 36, 37 (étude), 38 (conditionnel). 37 lots, 783 à 1 329 $ [H] ; chemin critique 402 à 644 $ [H, calculé].
 
 ## 1. Conventions
@@ -71,14 +71,14 @@ Lots corrigés (D-139), hors des 20 étapes : SM-31 (PRINCE2 7, PMBOK 8), SM-32 
 ```
 Méthodes
 [bandeau « Créer une méthode » : E01b]
-Fournies avec Project OS (4)  [carte] [carte] [carte] [carte]
+Fournies avec Project OS (14)  [Méthode simple] [Méthode par phases] [Méthode vierge] [Tableau libre] [PRINCE2 7] … [MoP]
 Méthodes de l’espace (1)  [Méthode Atelier]
 ▸ Archivées (1)
 Méthodes prêtes à l’emploi : à ajouter si vous le souhaitez
 ▸ Plus d’options
 ```
 - **Textes.** Titre « Méthodes ». « Une méthode décrit les étapes, les points de validation, les documents et les réunions de vos projets. Une version publiée ne change plus : chaque projet garde la sienne. » Section « Importées », masquée si vide. Carte : « Publiée · version 1.0.0 · Brouillon 1.1.0 en cours · 4 étapes : Demande → Étude → Réalisation → Bilan · 2 points de validation · 6 documents · 2 réunions · Utilisée par 1 projet » (sans corbeille, SM-07, ni projets non lus, SM-08, ARB-I-17).
-- **Méthodes de référence** [D] D-139 : PRINCE2 7, PMBOK 8, Scrum, Kanban, Cycle en V, AgilePM, ITIL, SAFe, MSP, MoP, dans cet ordre (SM-31, 32, 36 ; SM-38 après l'étude SM-37). Nom « … (inspirée de … ®) », contenu rédigé par nous (Q-STU-1). Les 19 méthodes fournies restent (§38). Livraison « prêtes à l’emploi » ou « fournies » : [O], question à ORCH.
+- **Méthodes de référence** [D] D-139, D-145. Les dix sont **visibles d'office** dans la rubrique « Fournies avec Project OS », après les quatre méthodes fournies, dans l'ordre de D-139 : PRINCE2 7, PMBOK 8, Scrum, Kanban, Cycle en V, AgilePM, ITIL, SAFe, MSP, MoP (SM-31, 32, 36 ; SM-38 après l'étude SM-37). Aucune n'est mise de côté : celles dont le contenu n'est pas encore rédigé le disent sur leur carte. Aucune n'est imposée. Texte sous le titre de la rubrique : « Les dix méthodes de référence sont fournies d'office, dans cet ordre de priorité. Aucune n'est imposée : la « Méthode simple » reste proposée par défaut à chaque nouveau projet. » [P]. Nom « … (inspirée de … ®) », contenu écrit avec nos mots, sources citées, aucun texte repris, le Scrum Guide compris (Q-STU-1, D-145). « Agile itératif » et « Hybride : jalons et itérations » sont **gardées** [D] D-145, sous « Méthodes prêtes à l'emploi : à ajouter si vous le souhaitez ». Un seul responsable de l'affichage d'office : le lot SM-31 [P].
 - **Actions.** [Utiliser] → E13 ; [Ouvrir] → E12 ; [Copier] → E02 ; [Plus ▾] : « Nouvelle version », « Exporter » (E17), « Archiver… » (E12). Nom accessible : « Archiver la version 1.0.0 de « Méthode Atelier » » (SM-12, SM-11). Lecture seule : [Ouvrir], [Utiliser] (D-31), « Exporter la version… » (§1), sans « Nouvelle version » ni « Archiver… ».
 - **Plus d'options.** Le tableau actuel de toutes les versions, gardé (D-133) ; sa colonne « Statut » devient « État » [D] D-139 (Q-MOT).
 
@@ -122,6 +122,7 @@ Méthode Atelier · version 1.0.0 · Brouillon   [Vérifier la méthode (6 probl
 [Règles de la méthode]   ▸ Plus d’options   [Retour aux méthodes]
 ```
 - **Actions.** [◀] [▶] ou Alt + flèches, glisser natif, [Dupliquer], [Retirer…] (E07) ; annonce « Étape déplacée en position 3 sur 4 » ; un clic ou Entrée ouvre E06. « Retour aux méthodes » remplace « Retour au catalogue » (`DraftEditor.tsx:324`, `:507` ; `StudioPage.tsx:61`) : SM-12 (ARB-I-23) ; SM-10 pour `DraftEditor.tsx`, dont il tient la file [P].
+- **Durées des étapes** [D] D-145 (« Plus d'options ») : liste « Jours du calendrier » / « Jours de travail », **par méthode** (marqueur `durationUnit`, `'calendar'` | `'work'`). Défaut [P, proposition d'ORCH] : « Jours du calendrier », pour une nouvelle méthode comme pour une copie, tant que la personne qui écrit ne choisit pas « Jours de travail » : rien ne change en silence. Une méthode déjà publiée garde le calendrier ; en lecture seule, le réglage est du texte. Le libellé « Durée prévue (en jours du calendrier) » (E06) suit le réglage.
 - **Réglages détaillés** (« Plus d'options ») : les 9 onglets actuels (`DraftEditor.tsx:40-50`) [V]. Le nom court y passe ; la vue simple n'a ni clé ni JSON.
 - **Fermeture** (ARB-R-17) : pas d'enregistrement automatique ; avec des modifications, [Retour aux méthodes] ou la fermeture propose « Enregistrer », « Quitter sans enregistrer », « Annuler » (SM-10). Lecture seule : ni [Publier…] ni bouton d'édition. Une clé neuve n'est jamais celle d'une version antérieure (ARB-I-12).
 
@@ -143,7 +144,7 @@ Réunions   [Ajouter une réunion]
 - **Deux niveaux de point** [D] D-139 (Q-VALIDATIONS). « Pour information » n'arrête rien. « Obligatoire » : le passage est refusé tant que ce qui est demandé (décision, documents, réunions) manque ; les jalons actuels deviennent « obligatoires », rien ne change pour les projets. Pas de niveau « bloquant » (§1). **Exception justifiée** : réglage de chaque point (§7 « dérogeable », D-133) ; si permise, elle ouvre le passage, motif dans l'historique.
 - **Points.** La sortie fait passer à l'étape suivante ; « obligatoire » par défaut (SM-13) : « La sortie d’une étape ne peut pas être « pour information ». » [P]. Refus : « Un document obligatoire ne peut pas dépendre d’un point « pour information ». » (ARB-I-08 (c)). [P] Entre deux règles de la méthode contraires, « obligatoire » l'emporte et l'écran le dit.
 - **Documents.** Obligatoire dans une étape sans point (« Fiche de demande ») : « à vérifier » (ARB-I-08), rappelé au passage sans bloquer [P]. « À la fin du projet » : vérifié à la clôture (ARB-I-08).
-- **Plus d'options.** Responsable ; durée (« 20 jours » : jours du calendrier dans les versions publiées [D] D-136 (3), jours de travail dans les nouvelles [P], SM-33 ; marqueur d'unité dans le contrat v2 de SM-13, une v1 reste en jours du calendrier) ; couleur (« Bleu », nom écrit, SM-14) ; prérequis de sortie actuels (conditions d'entrée reportées, ARB-R-15). Lecture seule, en texte : « Responsable : Responsable du projet · Durée : 20 jours · Couleur : Bleu ». Catégorie (SM-17), modèle (SM-19) : dans la fiche d'un document.
+- **Plus d'options.** Responsable ; durée (« 20 jours » ; l'unité est le **réglage de la méthode** [D] D-145, voir E05 : jours du calendrier dans les versions déjà publiées [D] D-136 (3) ; SM-33, SM-13) ; couleur (« Bleu », nom écrit, SM-14) ; prérequis de sortie actuels (conditions d'entrée reportées, ARB-R-15). Lecture seule, en texte : « Responsable : Responsable du projet · Durée : 20 jours · Couleur : Bleu ». Catégorie (SM-17), modèle (SM-19) : dans la fiche d'un document.
 
 ### E07 — Retirer une étape · §16 · SM-09 · NEUF
 
@@ -232,6 +233,7 @@ Nom ‹Projet A›   Criticité du projet ‹Élevée ▾›
 Le projet contient des données personnelles ‹Oui›   Fournisseur externe ‹Non›
 [[Créer le projet]]
 ```
+- **Choix de méthode** [D] D-145. La liste « Méthode » montre les dix méthodes de référence (ordre de D-139) avec les méthodes fournies et celles de l'espace ; aucune imposée ; « Méthode simple » est proposée par défaut quand on arrive sans méthode choisie.
 - **Suite.** [Créer le projet] ouvre les éléments de départ, puis la fiche : « Étape en cours : Demande — Documents à fournir : Fiche de demande (obligatoire) [Créer ce document] ».
 - **Règles** (ARB-R-05). Deux temps, chaque échec montré à part ; documents et réunions attendus « à fournir », jamais créés d'office. Le projet B est créé de même en 1.1.0.
 
@@ -245,7 +247,7 @@ Validation de l’étude (sortie de l’étape) : 1 sur 2 fournis — Dossier d�
 - **Décision.** « validé », « validé avec réserves », « refusé », « exception justifiée » si permise. Carte : « Statut : En cours » [D] D-139 (Q-MOT). L'étape passe sur la seule décision de sa sortie ; « pour information » n'arrête rien ; « obligatoire » refuse le passage tant qu'un élément demandé manque.
 - **Fourni** [D] D-139 (Q-FOURNI). Seul un document réussi compte (« Abandonné », « Annulé » non) ; une réunion attendue doit avoir été tenue. « Terminé », l'archivage d'une carte ou une Règle automatique du Kanban ne changent rien (D-66). Les versions déjà publiées gardent leur règle (« Méthode par phases » fournie : « validés ou abandonnés »). Sinon : exception justifiée si permise, motif dans l'historique.
 - **Lecture partielle** (ARB-I-17). Les nombres recomptés sur les éléments lus restent ; « Vérification incomplète : votre compte ne lit pas tous les éléments concernés. » s'y ajoute, sans nombre ni nom. Un élément non lu n'est pas montré ; le passage est calculé sur tout.
-- **Dates** [P]. Nouvelles versions : jours de travail ; v1 : jours du calendrier ; aucune question (E06). Exemple : 20 jours dès le lundi 2 novembre 2026 : dimanche 22 novembre (calendrier), mardi 1er décembre (travail) [V calculé].
+- **Dates** [P]. L'unité est celle du réglage de la méthode (E05) ; une version déjà publiée : jours du calendrier ; aucune question (E06). Exemple : 20 jours dès le lundi 2 novembre 2026 : dimanche 22 novembre (calendrier), mardi 1er décembre (travail) [V calculé].
 
 ### E15 — Projet resté en version 1.0.0 · §24 · SM-26 · ÉTENDU
 
@@ -262,11 +264,15 @@ Passer le projet A de la version 1.0.0 à la version 1.1.0
 Impact sur ce projet : La Fiche de risques devient obligatoire pour ce projet (criticité Élevée). La Réunion de bilan n’est plus demandée pour ce projet.
 Éléments nouveaux restés derrière le projet (à trancher un par un) :
   1 étape ajoutée avant l’étape en cours : Cadrage   ( ) À compléter   ( ) Non applicable : projet géré sous la version 1.0.0
+  (« Non applicable » demande la validation du Responsable de projet : nom et date ; [Repasser en « À compléter »] ensuite, sur la fiche du projet)
 Rien n’est perdu : documents validés, décisions, historique et preuves restent. L’état d’avant est gardé : tant que rien d’autre n’est fait dans le projet, vous pourrez revenir à la version 1.0.0.
 [Annuler] [[Passer à la version 1.1.0]]
 ```
 (Croquis à refaire : « Cadrage » illustre un cas ; l'Atelier 1.1.0 n'ajoute aucune étape.)
-- **Q-MIGRATION** [D] D-139 (`DECISIONS.md:147`) : prévenir ; noter « géré sous la version x.x » plutôt que « sans objet » ; validation du chef de projet ; action pour accepter ou non. **Conception** [P] : avant « Passer à la version », la liste des éléments NOUVEAUX restés derrière le projet (étape, document, réunion, point) est montrée ; POUR CHACUN le chef de projet choisit « À compléter » (l'élément devient attendu ; une étape à compléter avant l'étape en cours est rattrapée, aucune étape validée n'est rouverte) ou « Non applicable : projet géré sous la version ‹x.y.z› », VALIDÉ par lui (nom, date, trace dans l'historique). Jamais de « sans objet » automatique ni de nouvel état d'étape. Un élément non tranché empêche de proposer le changement. Une décision « Non applicable » ne s'efface pas.
+- **Q-MIGRATION** [D] D-139, D-145. Prévenir ; noter « géré sous la version x.x » plutôt que « sans objet ». **Qui valide** [D] D-145 : le **Responsable de projet** du projet ; l'Administrateur s'il n'y en a pas ; seul sur son poste, la personne elle-même ; nom et date à l'historique. **Conception** [P] : avant « Passer à la version », la liste des éléments NOUVEAUX restés derrière le projet (étape, document, réunion, point) est montrée ; POUR CHACUN, « À compléter » ou « Non applicable : projet géré sous la version ‹x.y.z› » (validé : nom, date). Jamais de « sans objet » automatique ni de nouvel état d'étape. Un élément non tranché empêche de proposer le changement.
+- **Étape ajoutée avant l'étape en cours** [D] D-145, choisie « À compléter » : le projet la **rattrape sans revenir en arrière** ; ses documents deviennent attendus au prochain point de validation ; rien n'est rouvert (une étape validée n'est jamais rouverte).
+- **Repasser en « À compléter »** [D] D-145 : la même personne peut changer un « Non applicable » validé en « À compléter » (bouton [Repasser en « À compléter »] sur la fiche du projet) ; l'historique garde **les deux décisions** (la première n'est pas effacée).
+- **Clôture et bilan** [D] D-145 : un « Non applicable » validé **compte comme fait** ; la décision en est la preuve, visible au bilan avec la mention de la version (« projet géré sous la version ‹x.y.z› »). Où garder la décision (colonne ou table dédiée) : SM-26.
 - **Garde provisoire de SM-06** (ARB-I-05), jusqu'à SM-26 : clôture sans exception possible, ligne bloquante « Après ce changement, l’étape « Cadrage » ne pourrait plus être validée et le projet ne pourrait plus être clôturé. » ; sinon, à vérifier : « Après ce changement, l’étape « Cadrage » ne pourra plus être validée : la clôture demandera une exception justifiée. » Idem pour R1 et R2.
 - **Règle** (ARB-I-04, lecture précisée [P]). Une étape validée n'est jamais rouverte : l'étape suivante est la première non passée située après l'étape décidée. Une étape non passée placée avant (P1, R2) relève de la garde, puis du choix ci-dessus, et n'est jamais rendue « active ».
 - **Retour.** [Revenir à la version 1.0.0] rend un état identique, dates prévues comprises, si rien n'a suivi (`project-migration.ts:231-235`) [V] ; l'instantané omet la date prévue (:33-39) : M1, corrigé par SM-06.
@@ -309,13 +315,15 @@ Chemin (7 clics) : 1 [Créer avec un assistant] (E01b) · 2 [Suivant], nom (E03 
 
 **Tests B à F** (écrans ; preuve) : B comprendre la structure (E05, E06 ; sans ouvrir un onglet des Réglages ; SM-09, SM-30) · C règle sans syntaxe (E08 ; SM-22 critère 1) · D essayer sans vrai projet (E10 ; `total_changes` inchangé ; SM-23) · E comprendre un refus (E09, E11 ; bloquant cliquable, bouton désactivé avec sa phrase ; SM-10, SM-24) · F nouvelle version, projets intacts (E11, E15, E18 ; le projet A reste en 1.0.0 ; SM-30 critère 2).
 
-## 6. Réponses du propriétaire (D-139) et points ouverts
+## 6. Réponses du propriétaire (D-139, D-145) et points ouverts
 
 Les 8 questions de la Phase 0 sont répondues [D] D-139 (`DECISIONS.md:147`) ; plus aucune n'est posée :
-- **Q-FORMAT** : nouvelle forme ; méthode sans nouvelle fonction : ancienne forme ; copie de sécurité automatique avant la mise à jour de la base (`backup/index.ts`). **Q-VALIDATIONS** : « obligatoire » = « bloquant », deux niveaux (E06). **Q-FOURNI** : seul un document réussi compte (E14). **Q-RETROACTIF** : garder le passé, rappeler au prochain point (E08). **Q-MIGRATION** : « À compléter » ou « Non applicable », validé par le chef de projet (E16). **Q-DSI** : dix méthodes de référence (E01). **Q-MOT** : « Statut » (carte), « État » (versions) (E01, E14). **Q-RELAIS** : reprendre avec un avertissement, méthode « à vérifier », ligne au journal technique du poste ; contrôles appliqués à la publication et à l'import (ARB-R-21, SM-04 critère 6). Q-DUREES reste retirée (D-132 (2)).
+- **Q-FORMAT** : nouvelle forme ; méthode sans nouvelle fonction : ancienne forme ; copie de sécurité automatique avant la mise à jour de la base (`backup/index.ts`). **Q-VALIDATIONS** : « obligatoire » = « bloquant », deux niveaux (E06). **Q-FOURNI** : seul un document réussi compte (E14). **Q-RETROACTIF** : garder le passé, rappeler au prochain point (E08). **Q-MIGRATION** : « À compléter » ou « Non applicable » (E16 ; précisée par D-145). **Q-DSI** : dix méthodes de référence (E01 ; précisée par D-145). **Q-MOT** : « Statut » (carte), « État » (versions) (E01, E14). **Q-RELAIS** : reprendre avec un avertissement, méthode « à vérifier », ligne au journal technique du poste ; contrôles appliqués à la publication et à l'import (ARB-R-21, SM-04 critère 6). Q-DUREES reste retirée (D-132 (2)).
+
+**D-145 (2026-11-04), réponses du propriétaire** [D] : changement de version (validation par le Responsable de projet ; étape ajoutée avant l'étape en cours rattrapée sans retour ; « Non applicable » repassé en « À compléter », deux décisions gardées ; « Non applicable » validé compté comme fait à la clôture, mention de la version au bilan : E16) ; dix méthodes de référence visibles d'office, aucune imposée, « Méthode simple » par défaut, « Agile itératif » et « Hybride : jalons et itérations » gardées, textes avec nos mots, sources citées (E01, E13) ; durées d'étape au choix dans chaque méthode, jours de travail ou jours du calendrier (E05, E06, E14) ; aucune version installée chez le propriétaire : le premier essai sous Windows est une installation neuve (ARB-E-05 réglé ; la mise à jour depuis une version précédente, §43, se vérifie sur une version interne).
 
 Points ouverts restants :
-- [O] Q-MIGRATION, pour ORCH : (a) quel droit ou rôle est « le chef de projet » qui valide ; (b) une étape « À compléter » avant l'étape en cours : le projet y revient-il, ou la complète-t-il sans revenir ; (c) un élément « Non applicable » peut-il repasser en « À compléter » ; (d) stockage (colonne `resolution` ou table dédiée), à SM-26.
-- [O] Forme de livraison des méthodes de référence (E01). [P, à confirmer] « Agile itératif » et « Hybride : jalons et itérations » restent (§49, D-64) ; le livrable 21 du §58 devient « méthodes de référence ».
-- [O] Fait à demander (ARB-E-05), espace « avant Studio » (ARB-R-09) : « Quelle version de Project OS est installée sur votre PC (menu Aide, À propos), ou aucune ? »
+- [P, proposition d'ORCH, à dire au propriétaire, D-146] Défaut « jours du calendrier » pour une nouvelle méthode ou une copie (E05) ; un seul responsable de l'affichage d'office des dix : SM-31.
+- [O] Où garder la décision « non applicable » (colonne `resolution` ou table dédiée) : SM-26.
+- [O] Relecture des méthodes neuves (Q-STU-7), livrable 21 « à confirmer », avis juridique des marques.
 - Reporté, raison : droits du Studio face à RC-16 et RC-2 (révision générale hors Studio) ; import « depuis un document » (§14).
