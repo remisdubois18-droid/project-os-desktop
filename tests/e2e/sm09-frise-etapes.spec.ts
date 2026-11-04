@@ -10,9 +10,9 @@ import { launch, sandbox } from './app';
 import { tabUntilFocused } from './helpers/keyboard';
 import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
 
-async function ouvrirBrouillon(copie: string | RegExp, nom: string) {
+async function ouvrirBrouillon(copie: string | RegExp, nom: string, options: { depliages?: boolean } = {}) {
   const s = sandbox();
-  const { app, page } = await launch(s);
+  const { app, page } = await launch(s, options);
   await page.getByLabel('Nom de l’espace').fill('Frise');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Frise'));
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
@@ -124,10 +124,12 @@ test('retrait confirmé avec la liste des citations, focus rendu, annulation du 
 });
 
 test('les 9 onglets restent atteignables sous « Plus d’options ▸ Réglages détaillés », écrans 1024×640 et 1366×768', async () => {
-  const { app, page } = await ouvrirBrouillon(/^Copier « Méthode par phases » v/, 'Atelier réglages');
+  // `depliages: false` : le harnais n'ouvre rien seul, le repliement est celui du produit.
+  const { app, page } = await ouvrirBrouillon(/^Copier « Méthode par phases » v/, 'Atelier réglages', { depliages: false });
   // Fermés à l'ouverture : la vue simple n'a aucun onglet.
   await expect(page.getByRole('tab')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Plus d’options', exact: true })).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.locator('details.studio-more')).toHaveJSProperty('open', false);
+  await expect(page.getByRole('region', { name: 'Validation de la méthode' })).toBeVisible();
   await ouvrirReglagesDetailles(page);
   const noms = ['Général', 'Champs du projet', 'Types d’éléments', 'Étapes', 'Vues', 'Tableau de bord', 'Phases', 'Modules', 'Simulation'];
   const tablist = page.getByRole('tablist', { name: 'Parties de la méthode' });
@@ -136,7 +138,13 @@ test('les 9 onglets restent atteignables sous « Plus d’options ▸ Réglages 
     await tablist.getByRole('tab', { name: n, exact: true }).click();
     await expect(tablist.getByRole('tab', { name: n, exact: true })).toHaveAttribute('aria-selected', 'true');
   }
-  await page.getByRole('button', { name: 'Réglages détaillés', exact: true }).click();
+  await page.locator('summary', { hasText: /^Réglages détaillés$/ }).click();
+  await expect(page.getByRole('tab')).toHaveCount(0);
+  // Au clavier : Entrée sur le résumé rouvre les réglages.
+  await page.locator('summary', { hasText: /^Réglages détaillés$/ }).focus();
+  await page.keyboard.press('Enter');
+  await expect(tablist.getByRole('tab')).toHaveCount(9);
+  await page.keyboard.press('Enter');
   await expect(page.getByRole('tab')).toHaveCount(0);
 
   const url = page.url();
