@@ -105,7 +105,7 @@ test('retrait confirmé avec la liste des citations, focus rendu, annulation du 
   await activer(page, 'Retirer l’étape…');
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('Retirer l’étape « Cadrage » ?');
-  await expect(dialog).toContainText(/Elle est citée par 1 point de validation, \d+ types? d’éléments attendus/);
+  await expect(dialog).toContainText('Elle est citée par 1 point de validation et 2 types d’éléments attendus.');
   // Annuler : l'étape reste, le focus revient au bouton qui a ouvert la confirmation.
   await page.keyboard.press('Enter');
   await expect(dialog).toHaveCount(0);
