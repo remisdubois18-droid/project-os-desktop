@@ -32,6 +32,8 @@
 2026-11-04 — **Étape 1 faite** : `docs/STATUS.md` : entrée « Mis à jour le 2026-11-04 » en tête de l'en-tête ; sous-section « Intégrations du 2026-10-28 au 2026-11-04 » (22 lignes + 1 ligne « lancés, non intégrés ») et liste « Reste » ; aucune ligne UC modifiée ; aucun « vérifié sous Windows ».
 2026-11-04 — **Étape 2 faite** : `node docs/guide/verifier-guide.mjs` : exit 0, « 120 images citées, 2.76 Mio ; 42 états identiques à STATUS.md ; 46 citations retrouvées ; 25 extraits du produit retrouvés ; référence dfb816a9 ». Premier essai en échec (« commit inconnu de git ») uniquement parce que le clone de la session était tronqué ; réglé par `git fetch --unshallow`, guide non modifié, aucune Demande à écrire. `npm run -s lint:overlaps` : « aucun chevauchement trouvé ».
 
+2026-11-04 — **Étape 3 faite** : relecture indépendante (sous-agent, lecture seule, contre `DECISIONS.md` D-60 à D-152 et `tests/e2e/`) : 29 fichiers e2e cités existent, nombres et limites conformes, aucune promesse Windows, aucun UC « couvert », aucune intégration inventée, aucune omission. **3 défauts mineurs, corrigés** : (1) CORR-VERSION-PROJET séparée de M1 et passée « intégré (Linux) » (aucun e2e propre, D-82) ; (2) limite « aucune annulation d'une règle » déplacée de T9 vers T12, limite propre de T9c ajoutée (D-130) ; (3) réserves ajoutées sur D-102 (1 échec non reproduit), D-99 et D-104 (échec rare de `d3-kanban-terminee`). Le tableau compte désormais 23 lignes de tranches plus la ligne « lancés ».
+
 ## Demandes au coordinateur
 
 ## Limites
