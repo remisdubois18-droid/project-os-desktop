@@ -25,6 +25,7 @@ import { newId } from '../../core/domain/ids';
 import { rowScopeSchema } from '../../core/sync';
 import { REPLAY_SOURCES, type ApiGuard, type ApiResultFilter, type HandlerFn, type HandlerTable, type ReplayRequest } from '../modules/types';
 import { currentCall, runInCall, type CallFrame, type OperationState } from '../workspace/call-context';
+import { logTech } from '../app/tech-log';
 import { internalErrorData, toErrorData } from '../util/errors';
 
 /**
@@ -40,6 +41,15 @@ export { toErrorData };
 const JOURNAL_ADDABLE_KEYS: Readonly<Record<string, readonly string[]>> = { 'projects.create': ['methodVersion'] };
 
 /** Égalité profonde de valeurs JSON (objets simples, tableaux, scalaires). */
+/**
+ * Journal technique du poste (SM-05, mission §47) : une ligne à chaque traduction en INTERNAL. Seuls la méthode (nom d'API) et
+ * le code système éventuel passent : jamais les paramètres de l'appel ni le message de l'erreur d'origine.
+ */
+function logInternal(method: string, error: PosErrorData): void {
+  const systemCode = (error.details as { systemCode?: unknown } | undefined)?.systemCode;
+  logTech({ code: 'INTERNAL', method, ...(typeof systemCode === 'string' ? { systemCode } : {}) });
+}
+
 function sameJson(a: unknown, b: unknown): boolean {
   if (a === b) return true;
   if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
@@ -366,6 +376,7 @@ export class ApiDispatcher {
         // Refus explicite (PosError) rendu tel quel ; toute autre erreur d'un contrôle est une panne : INTERNAL, refus.
         if (PosError.is(e)) return { ok: false, error: e.toData() };
         console.error(`[api] contrôle d'accès ${method}`, e);
+        logInternal(method, internalErrorData(e, ''));
         return { ok: false, error: internalErrorData(e, 'Le contrôle des droits a échoué : l’opération est refusée.') };
       }
     }
@@ -374,7 +385,10 @@ export class ApiDispatcher {
       data = await (handler as (p: unknown) => unknown)(params);
     } catch (e) {
       const error = toErrorData(e);
-      if (error.code === 'INTERNAL') console.error(`[api] ${method}`, e);
+      if (error.code === 'INTERNAL') {
+        console.error(`[api] ${method}`, e);
+        logInternal(method, error);
+      }
       return { ok: false, error };
     }
     for (const filter of this.resultFilters) {
@@ -384,6 +398,7 @@ export class ApiDispatcher {
       } catch (e) {
         if (PosError.is(e)) return { ok: false, error: e.toData() };
         console.error(`[api] filtrage des droits ${method}`, e);
+        logInternal(method, internalErrorData(e, ''));
         return { ok: false, error: internalErrorData(e, 'Le contrôle des droits a échoué : l’opération est refusée.') };
       }
     }
