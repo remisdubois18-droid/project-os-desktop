@@ -34,6 +34,8 @@
 
 2026-11-04 — **Étape 3 faite** : relecture indépendante (sous-agent, lecture seule, contre `DECISIONS.md` D-60 à D-152 et `tests/e2e/`) : 29 fichiers e2e cités existent, nombres et limites conformes, aucune promesse Windows, aucun UC « couvert », aucune intégration inventée, aucune omission. **3 défauts mineurs, corrigés** : (1) CORR-VERSION-PROJET séparée de M1 et passée « intégré (Linux) » (aucun e2e propre, D-82) ; (2) limite « aucune annulation d'une règle » déplacée de T9 vers T12, limite propre de T9c ajoutée (D-130) ; (3) réserves ajoutées sur D-102 (1 échec non reproduit), D-99 et D-104 (échec rare de `d3-kanban-terminee`). Le tableau compte désormais 23 lignes de tranches plus la ligne « lancés ».
 
+2026-11-05 — **Intégration et clôture par ORCH (D-157)** : la relecture adverse du groupe a relevé que `docs/STATUS.md`, écrit depuis `9fe85932`, disait encore MAJ-DEPENDANCES-SECURITE non intégré (D-155) ; ORCH a complété le tableau à l'intégration (MAJ-DEPENDANCES, SM-04, SM-06, SM-08, CAL-c, SM-37 ; « Reste » au 2026-11-05). Chantier clos.
+
 ## Demandes au coordinateur
 
 ## Limites
