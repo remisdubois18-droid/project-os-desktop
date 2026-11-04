@@ -30,6 +30,11 @@
 
 ## Limites
 
+- Rien essayé sous Windows ; l'installateur Windows n'est pas reconstruit (`dist:win` non lancé).
+- Échecs OneNote (19 vitest, 1 e2e) : composant facultatif absent de ce conteneur ; **non comparés par une exécution sur la base** (leur message d'erreur est « composant absent », indépendant des versions).
+- 20 failles moyennes/basses restent : toutes sous electron-builder 26 (construction) ; seul correctif npm = retour à electron-builder 20 (majeure inférieure), refusé. À revoir quand electron-builder publiera des versions avec minimatch ≥ 11.0.1.
+- `@electron/get` 3 et global-agent 3 conservés (décision SEC-004).
+
 ## Règles de travail
 
 Applique `CLAUDE.md`. Ne modifie que les « Fichiers attribués ». Aucune dépendance nouvelle. Exécute réellement les vérifications. Restitution : tableau des failles avant/après, commandes et résultats, limites.
