@@ -173,7 +173,9 @@ describe('catalogue des capacités déduit des méthodes (RC-03)', () => {
     // l'interrupteur des touches de ce poste (settings.json), comme `shell.getBoardReminderSettings` : jamais les données de l'espace.
     // 83 + 1 = 84 (CAL-b, D-136 Q8) : `workcal.get` — jours de l'équipe (rythme, fermetures, fériés), lisibles par tout compte actif, même limité à un
     // projet : aucun contenu de projet, aucune donnée personnelle ; ils servent au calcul des alertes de tout poste.
-    expect(always.length).toBeLessThanOrEqual(84);
+    // 84 + 1 = 85 (CAL-c, D-136 Q2, D-150) : `workcal.setPerson` — « chacun écrit les siens » : permise à tout compte au catalogue, le **service** refuse tout
+    // autre compte que la personne elle-même et l'Administrateur (personne sans compte : l'Administrateur seul) ; jamais un contenu de projet.
+    expect(always.length).toBeLessThanOrEqual(85);
     expect(always.map((r) => r.method).filter((m) => m.startsWith('access.') && /Share|Owner/.test(m))).toEqual([]);
     expect(always.map((r) => r.method)).toContain('shell.notifyDesktop');
     const recovery = always.filter((r) => r.method.startsWith('sync.recovery'));
