@@ -257,6 +257,7 @@ export const MODULE_ACTION_LABELS: Record<string, string> = {
   risks: 'Risques',
   finance: 'Budget et charge',
   portfolio: 'Portefeuille',
+  workcal: 'Jours de travail',
   imports: 'Import',
   extensions: 'Extension',
   access: 'Comptes et droits',

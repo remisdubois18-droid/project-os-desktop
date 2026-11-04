@@ -188,6 +188,8 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   /* ------------------------------------------------------------ Finance et portefeuille */
   'finance.setCapacity': update('capacity'),
   'portfolio.setCapacity': update('capacity'),
+  // CAL-b : jours de l'équipe, valeurs absolues d'une liste de dates (rythme, fermetures) : rien de simple à verser, comme une définition entière.
+  'workcal.setTeam': none(),
   /* ------------------------------------------------------------ Imports (REP-IMP : `execute` journalisée sous `apply`) */
   'imports.execute': create('sourcePath'),
   'imports.apply': none(['rows']),

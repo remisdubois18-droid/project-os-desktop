@@ -74,6 +74,7 @@ export const ACCESS_GROUPS: AccessGroup[] = [
   { key: 'risks', label: 'Risques' },
   { key: 'finance', label: 'Budget et charge' },
   { key: 'portfolio', label: 'Portefeuille' },
+  { key: 'workcal', label: 'Jours de travail' },
   { key: 'imports', label: 'Imports' },
   { key: 'extensions', label: 'Extensions' },
   { key: 'connectors', label: 'Connecteurs' },
@@ -425,6 +426,12 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'portfolio.workload': r('Lire la charge partagée', 'portfolio'),
   'portfolio.capacities': r('Lire les capacités partagées', 'portfolio'),
   'portfolio.setCapacity': w('Modifier une capacité partagée', 'portfolio'),
+
+  /* ---------------------------------------------------------------- Jours de travail (CAL-b, D-136 Q8) */
+  // Les jours de l'équipe ne disent rien de personnel : tout compte actif les lit, même limité à un projet. Ils servent à calculer
+  // les alertes et la charge chez tous les postes. Lecture seule, jamais une donnée d'un projet. Seul l'administrateur les écrit.
+  'workcal.get': always('Lire les jours de travail', 'workcal', 'Jours de l’équipe (rythme, fermetures, fériés) : aucun contenu de projet, aucune donnée personnelle ; nécessaires au calcul des alertes de tout compte.'),
+  'workcal.setTeam': a('Modifier les jours de travail de l’équipe', 'workcal'),
 
   /* ---------------------------------------------------------------- Imports */
   'imports.preview': r('Prévisualiser un import', 'imports', optProject('target.projectId'), { sources: ['sourcePath'] }),
