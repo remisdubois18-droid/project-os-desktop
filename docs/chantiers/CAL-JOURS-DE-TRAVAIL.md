@@ -666,6 +666,20 @@ Cas particuliers : si Q3 reçoit la réponse 3, CAL-g et la partie « référenc
   - Q3 sans fériés, sans jalons et sans « d'un coup » ;
   - Q8 retirée au profit de PD-2 ; lots CAL-j ajouté et CAL-b sans écran.
   - Q1 à Q3 posées au propriétaire. Non lancée. Absente du registre.
+- 2026-11-03, **CAL-a** (session `claude/cal-a-domaine`), départ sur la tête `1198309fa90faa4f4a3c7904ba0ce46adf22a052` de `claude/scr-integration` (la branche `claude/cal-a-domaine` existait déjà sur ce SHA, arbre propre). Étape 0, un point par ligne :
+  - 1. `git fetch --all --prune` fait ; `git rev-parse HEAD` = `1198309f`, ancêtre de la branche ; `git log --oneline` : D-137 (lancement) au sommet.
+  - 2. Registre : la ligne du chantier `CAL-JOURS-DE-TRAVAIL` existe (actif, lot CAL-a lancé, D-137). **Aucune ligne de fonction `CAL.*` n'y figure** (`grep 'CAL\.'` vide) : constat, signalé en Demande 15 ; non bloquant ici car D-137 attribue explicitement les quatre fichiers neufs à CAL-a.
+  - 3. D-132 (1), D-136 (Q1 et Q3 en particulier) relus ; CAL-a n'est bloqué par aucune question.
+  - 4. `check-overlaps.mjs --statique --chantier CAL-JOURS-DE-TRAVAIL` : « aucun chevauchement trouvé ».
+  - 5. Branches non intégrées : aucune branche au nom de calendrier ou d'absences ; `git grep -i 'easter|paques|workday|holiday'` sur `origin/claude/scr-integration` (`src`) ne trouve que des faux positifs (« opaques ») ; aucun calcul de Pâques ni de jours ouvrés n'existe, rien n'est dupliqué.
+  - 6. Liste fermée des fichiers : `src/core/domain/workdays.ts`, `src/core/domain/public-holidays.ts`, `tests/unit/cal-jours-domaine.test.ts`, `tests/unit/cal-paques.test.ts`, cette fiche. Rien d'autre modifié.
+  - 7. Annonce P-6 : sans objet, quatre fichiers neufs, aucun fichier d'un autre chantier.
+  - 8. Listes énumérées à la main (catalogue des méthodes toujours permises, `RECOVERY_FIELDS`, `f3b-garde-inventaire`, `migrations-frozen`, écrans `projectfile.*`, `DUE_METHODS`, balayages `*-sans-effet`) : **aucune touchée** (pas de contrat, de module, de table ni d'écran).
+  - 9. E2e partant du jour réel : aucun n'est touché (aucun appelant du domaine) ; le jour réel n'est lu nulle part par CAL-a.
+  - 10. Fichiers communs : aucun écrit.
+- 2026-11-03, CAL-a, étape 1 : essais rouges `tests/unit/cal-jours-domaine.test.ts` et `cal-paques.test.ts` écrits d'abord ; `npx vitest run tests/unit/cal-` : **2 fichiers en échec** (import impossible, modules absents), constaté puis commité (`d226077a`).
+- 2026-11-03, CAL-a, étape 2 : `workdays.ts` (`createWorkCalendar`, `isWorkday`, `countWorkdays`, `workdaysLeft`, `addWorkdays`, bornes 2000-01-01 à 2999-12-31) et `public-holidays.ts` (`easterSunday` seul). Aucune dépendance neuve, aucune lecture de l'horloge. Deux attendus de l'essai « horloge figée » étaient faux (mon calcul à la main : 5 et non 4 jours ; 10 août et non 8) : corrigés dans l'essai, code inchangé, rejoués.
+- 2026-11-03, CAL-a, étape 3, preuve : voir « Limites du lot CAL-a » (commandes et résultats exacts).
 
 ## Demandes au coordinateur
 
@@ -693,6 +707,9 @@ Cas particuliers : si Q3 reçoit la réponse 3, CAL-g et la partie « référenc
 13. Facultatif : une horloge du processus principal injectable pour les e2e, réservée aux versions non empaquetées (`main`, COORD). C'est un point de sécurité à décider, pas à prendre en session. Sans elle, les e2e partent du jour réel.
 14. Si Q2 reçoit la réponse 4 : un lot neuf dans la zone de K (moment B, fiche d'ORCH) ; CAL-c, CAL-g et CAL-i suspendus, puis redécoupés. Si Q1 reçoit la réponse 3 : fiche à réécrire.
 
+15. (CAL-a) Le registre n'a que la ligne du chantier : inscrire les fonctions `CAL.domaine-jours` (et `CAL.pâques` ou une entrée équivalente) avec leurs fichiers, pour que CAL-b à CAL-j les citent par fonction.
+16. (CAL-a, choix de forme réversibles, à ratifier avant CAL-b) : (a) rythme d'une semaine donné en jours ISO 1 à 7 (1 = lundi) ; (b) priorité « travaillé quand même » > fermé > rythme (Q1) ; (c) `workdaysLeft` rend 0 une fois l'échéance passée (le « en retard de N jours » de Q4 reste à CAL-d) ; (d) `addWorkdays(from, 0)` rend `from` sans le corriger, `n ≥ 1` rend le n-ième jour de travail après `from`, départ exclu (bouton « dans N jours » de Q4) ; (e) erreurs en `RangeError`. CAL-b y ajoutera demi-journées et rythme de deux semaines.
+
 ## Limites
 
 - **Conception seulement** : aucune suite vitest ni e2e n'a tourné pour cette fiche. Les résultats [VÉRIFIÉ] viennent des sondes des relevés.
@@ -703,6 +720,18 @@ Cas particuliers : si Q3 reçoit la réponse 3, CAL-g et la partie « référenc
 - Les e2e ne peuvent pas figer la date du serveur (constat 15) : l'indépendance au jour de la semaine se prouve par construction du calendrier, pas par deux dates réelles.
 - Estimations non calibrées, probablement basses.
 - Rien sous Windows (D-62).
+
+### Limites du lot CAL-a (session du 2026-11-03, tête de départ `1198309f`)
+
+- `npm run typecheck` : sans erreur. `npm run lint:boundaries` : « Frontières d'architecture : conformes ». `npm run lint:overlaps` : « aucun chevauchement trouvé » (rejoué après l'écriture du journal) ; `controle-chevauchements*` rejoués : verts.
+- `npx vitest run tests/unit/cal-` : 2 fichiers, **45 essais passés** (rouge d'abord : 2 fichiers en échec à l'import).
+- `npx vitest run --maxWorkers=2` (complet) : **6 fichiers en échec, 19 essais en échec, 12 702 passés, 147 ignorés** (1 200 fichiers). Tous les échecs sont dans la famille connue de ce conteneur (lecteur OneNote facultatif absent) : `tests/unit/one-wasm-component.test.ts` (10), `tests/integration/documents-one.test.ts` (4), `tests/unit/one-wasm-parity.test.ts` (2), `tests/unit/formats-matrix.test.ts` (1), `tests/unit/formats-pieces.test.ts` (1), `tests/integration/formats-pieces.test.ts` (1). **Non corrigés, non liés à CAL-a.** Aucun échec hors de cette famille.
+- `node scripts/ensure-electron.mjs` puis `node scripts/build.mjs` : build terminé. `node scripts/run-e2e.mjs` (complet, 42,9 min, lancé en parallèle du vitest complet) : **453 passés, 7 ignorés, 1 en échec** : `tests/e2e/documents-one.spec.ts:18` (« ONE réel », lecteur OneNote facultatif absent), même famille connue, non corrigé.
+- Non-régression seulement : CAL-a ne touche aucun écran ni appelant ; l'e2e prouve que le produit assemblé n'a pas changé, **pas** que les jours de travail y sont comptés (aucun UC n'est couvert ; UC-15, 16, 18, 19 et 21 restent à CAL-b à CAL-h).
+- Le domaine n'est appelé par aucun module : il n'y a pas encore de preuve d'intégration sur le produit assemblé.
+- Pâques : contrôlé sur 17 dates écrites en dur (2000 à 2005, 2011, 2018 à 2026, 2038) et, sur 2000 à 2999, seulement « dimanche entre le 22 mars et le 25 avril » ; ces 17 dates viennent de la connaissance de l'auteur, pas d'une source relue.
+- Le compte parcourt jour par jour (au plus 365 243 jours, plage 2000 à 2999) : borné par construction ; aucune mesure de temps. Les essais ne prouvent pas de performance.
+- Hors champ, non faits : demi-journées, rythme de deux semaines, liste des fériés, zones, absences par personne (CAL-b et suivants). Essai Windows : non fait (D-62).
 
 ## Règles de travail
 
