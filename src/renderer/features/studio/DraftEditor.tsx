@@ -22,7 +22,7 @@ import { NavigationContext } from '../../shell/navigation';
 import { projectLayoutType, withProjectFields, withProjectForm } from '../../../core/studio/form-layout';
 import { FieldsEditor } from './FieldsEditor';
 import { decisionFor, isAllowed } from '../../components/permissions';
-import { addStep, duplicateStep, moveStep, moveStepTo, removeStep, renameStep, restoreStep, stepCitations, type RemovedStep } from '../../../core/studio/editing';
+import { addStep, citedStepKeys, collectOtherStepKeys, duplicateStep, moveStep, moveStepTo, removeStep, renameStep, restoreStepKeyed, stepCitations, type RemovedStep } from '../../../core/studio/editing';
 import { ABANDON_LABEL, abandonConfirm, FRISE, MOTS, needsTrialReminder, NO_TRIAL_REMINDER, PUBLISH_PARTS, publishErrorMessage, TRY_FIRST_LABEL, TRY_LABEL, triedMark } from './mots-methodes';
 import { SIMULATION_TRIAL_LINK } from './trial-view';
 import { TrialPanel } from './TrialPanel';
@@ -32,9 +32,9 @@ import { FindingsList, Sandbox } from './SimulationPanel';
 import { TypesEditor } from './TypesEditor';
 import { DashboardEditor } from './DashboardEditor';
 import { PhasesEditor, ViewsEditor } from './ViewsPhasesEditor';
-import { PhaseTimeline } from './PhaseTimeline';
+import { ADD_STEP_FOCUS, PhaseTimeline } from './PhaseTimeline';
 import { StepPanel, type PanelFocusRequest } from './StepPanel';
-import { citationsSentence, defaultStepName, REMOVE_REASSURANCE, removeStepTitle, stepAddedMessage, stepDuplicatedMessage, stepMovedMessage, stepRemovedMessage, stepRestoredMessage } from './step-messages';
+import { citationsSentence, defaultStepName, REMOVE_REASSURANCE, removeStepTitle, stepAddedMessage, stepDuplicatedMessage, stepMovedMessage, stepRemovedMessage, stepRestoredMessage, stepRestoredRenamedMessage, simpleIssuesSentence } from './step-messages';
 import { WorkflowsEditor } from './WorkflowsEditor';
 import { studioInserts } from '../registry';
 import type { StudioInsertTarget } from '../types';
@@ -272,7 +272,15 @@ export function DraftEditor({
   // Frise des étapes (SM-09) : étape choisie, annonce, mises au point demandées, retrait annulable, clés des autres versions.
   const canEdit = useQuery(async () => (await decisionFor('methods.updateDraft')).permission === 'yes', [], (n) => n.some((x) => x.entityKind.startsWith('access'))).data === true;
   const [selectedStep, setSelectedStep] = useState<string | null>(null);
-  const [announcement, setAnnouncement] = useState('');
+  const [announcement, setAnnouncementText] = useState('');
+  const [announcementId, setAnnouncementId] = useState(0);
+  // Chaque geste est annoncé, même avec un texte identique au précédent (la frise vide puis remplit sa région).
+  const setAnnouncement = (text: string) => {
+    setAnnouncementText(text);
+    setAnnouncementId((n) => n + 1);
+  };
+  // Toutes les clés d'étape vues pendant la session (y compris les étapes retirées) : jamais reprises par une étape neuve.
+  const sessionStepKeys = useRef(new Set<string>());
   const [timelineFocus, setTimelineFocus] = useState<string | null>(null);
   const [panelFocus, setPanelFocus] = useState<PanelFocusRequest | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
@@ -304,15 +312,18 @@ export function DraftEditor({
   }, [record.data, def]);
 
   // ARB-I-12 : une étape neuve ou dupliquée ne reprend jamais la clé d'une version antérieure. Clés d'étape de toutes les
-  // autres versions de la méthode (publiées, mises de côté, autres brouillons), lues une fois à l'ouverture.
+  // autres versions de la méthode et de celles de ses ancêtres (copies), lues une fois à l'ouverture.
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
-        const all = await call('methods.list', { includeDrafts: true });
-        const others = all.filter((m) => m.key === methodKey && m.version !== version);
-        const records = await Promise.all(others.map((m) => call('methods.get', { key: m.key, version: m.version })));
-        if (!cancelled) setOtherKeys(records.flatMap((r) => r.definition.phases.map((p) => p.key)));
+        const keys = await collectOtherStepKeys(
+          methodKey,
+          version,
+          () => call('methods.list', { includeDrafts: true }),
+          (key, v) => call('methods.get', { key, version: v }),
+        );
+        if (!cancelled) setOtherKeys(keys);
       } catch {
         if (!cancelled) setOtherKeysError(true);
       }
@@ -445,6 +456,7 @@ export function DraftEditor({
     setBaseChecksum(conflict.checksum);
     setConflict(null);
     setConflictError(null);
+    setUndo(null);
     toast.success(message);
   };
   /**
@@ -541,6 +553,9 @@ export function DraftEditor({
   const warnings = report?.warnings ?? 0;
 
   // Frise des étapes (SM-09). Chaque geste modifie le brouillon local comme toute autre saisie ; rien n'est enregistré seul.
+  for (const p of def.phases) sessionStepKeys.current.add(p.key);
+  /** Clés qu'une étape ou une phase neuve ne reprend jamais : autres versions, ancêtres, étapes vues pendant la session, clés encore citées. */
+  const avoidKeys = [...new Set([...otherKeys, ...sessionStepKeys.current, ...citedStepKeys(def)])];
   const stepKey = def.phases.some((p) => p.key === selectedStep) ? selectedStep : (def.phases[0]?.key ?? null);
   const positionOf = (next: MethodDefinition, key: string) => next.phases.findIndex((p) => p.key === key) + 1;
   const askPanelFocus = (kind: PanelFocusRequest['kind']) => setPanelFocus((n) => ({ kind, n: (n?.n ?? 0) + 1 }));
@@ -551,7 +566,7 @@ export function DraftEditor({
   const onAddStep = () => {
     let n = def.phases.length + 1;
     while (def.phases.some((p) => p.label === defaultStepName(n - 1))) n++;
-    const next = addStep(def, defaultStepName(n - 1), otherKeys);
+    const next = addStep(def, defaultStepName(n - 1), avoidKeys);
     const added = next.phases[next.phases.length - 1];
     if (!added) return;
     setDef(next);
@@ -574,7 +589,7 @@ export function DraftEditor({
     setAnnouncement(stepMovedMessage(positionOf(next, key), next.phases.length));
   };
   const onDuplicateStep = (key: string) => {
-    const next = duplicateStep(def, key, otherKeys);
+    const next = duplicateStep(def, key, avoidKeys);
     const at = def.phases.findIndex((p) => p.key === key);
     const copy = next.phases[at + 1];
     if (!copy || next === def) return;
@@ -593,16 +608,19 @@ export function DraftEditor({
     const neighbour = def.phases[at + 1]?.key ?? def.phases[at - 1]?.key ?? null;
     setDef(next);
     setSelectedStep(neighbour);
-    setTimelineFocus(neighbour);
+    setTimelineFocus(neighbour ?? ADD_STEP_FOCUS);
     setUndo({ removed, label: removed.step.label });
     setAnnouncement(stepRemovedMessage(removed.step.label));
   };
   const undoRemove = () => {
     if (!undo) return;
-    setDef(restoreStep(def, undo.removed));
-    setSelectedStep(undo.removed.step.key);
-    setTimelineFocus(undo.removed.step.key);
-    setAnnouncement(stepRestoredMessage(undo.label));
+    // Clé reprise entre-temps : l'étape revient sous une clé neuve, et l'annonce le dit ; jamais d'annonce qui ne correspond pas à l'écran.
+    const r = restoreStepKeyed(def, undo.removed, avoidKeys);
+    if (!r.key) return;
+    setDef(r.def);
+    setSelectedStep(r.key);
+    setTimelineFocus(r.key);
+    setAnnouncement(r.renamed ? stepRestoredRenamedMessage(undo.label) : stepRestoredMessage(undo.label));
     setUndo(null);
   };
   const openSettingsFor = (key: string) => {
@@ -626,7 +644,6 @@ export function DraftEditor({
           </h1>
           <div className="project-meta">
             <Badge tone="warning">Brouillon</Badge>
-            <code className="studio-key">{methodKey}</code>
             <span className="small" role="status" aria-live="polite">
               {dirty ? 'Modifications non enregistrées' : 'Toutes les modifications sont enregistrées'}
             </span>
@@ -678,8 +695,19 @@ export function DraftEditor({
           </span>
         ) : (
           <>
-            <strong>{issues.length} erreur(s) de validation bloquent la publication :</strong>
-            <IssuesList issues={issues} onNavigate={navigate} />
+            {showMore && showSettings ? (
+              <>
+                <strong>{issues.length} erreur(s) de validation bloquent la publication :</strong>
+                <IssuesList issues={issues} onNavigate={navigate} />
+              </>
+            ) : (
+              <>
+                <strong>{simpleIssuesSentence(issues.length)}</strong>{' '}
+                <button type="button" className="link-button" onClick={() => navigate(issues[0]?.path)}>
+                  Voir le détail dans les réglages détaillés
+                </button>
+              </>
+            )}
           </>
         )}
       </section>
@@ -689,6 +717,7 @@ export function DraftEditor({
         selectedKey={stepKey}
         canEdit={canEdit}
         announcement={announcement}
+        announcementId={announcementId}
         onSelect={selectStep}
         onAdd={onAddStep}
         onMove={onMoveStep}
@@ -716,6 +745,7 @@ export function DraftEditor({
           onOpenSettings={() => openSettingsFor(stepKey)}
           onEscape={() => setTimelineFocus(stepKey)}
           focusRequest={panelFocus}
+          onFocusHandled={() => setPanelFocus(null)}
         />
       )}
 
@@ -775,7 +805,7 @@ export function DraftEditor({
         {tab === 'workflows' && <StudioInserts target="workflows" def={def} setDef={setDef} />}
         {tab === 'views' && <ViewsEditor def={def} onChange={setDef} />}
         {tab === 'dashboard' && <DashboardEditor def={def} onChange={setDef} />}
-        {tab === 'phases' && <PhasesEditor def={def} onChange={setDef} />}
+        {tab === 'phases' && <PhasesEditor def={def} onChange={setDef} avoidKeys={avoidKeys} />}
         {tab === 'modules' && <ModulesEditor def={def} issues={moduleIssues} onChange={setDef} onNavigate={navigate} />}
         {tab === 'simulation' && (
           <div className="studio-panel">
