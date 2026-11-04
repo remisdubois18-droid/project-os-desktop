@@ -7,6 +7,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
+import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -100,6 +101,7 @@ test('assistant : actions et documents, étapes avec blocage, calendrier → bro
   // L'éditeur actuel s'ouvre sur le brouillon : zéro erreur, bandeau « mode expert », types, étapes et vues attendus.
   await expect(page.getByRole('heading', { name: /Suivi des travaux v1\.0\.0/ })).toBeVisible();
   await expect(page.getByText('Votre méthode « Suivi des travaux » est prête, en brouillon : essayez-la, puis publiez-la quand elle vous convient.')).toBeVisible();
+  await ouvrirReglagesDetailles(page);
   await expect(page.getByRole('region', { name: 'Réglages détaillés (mode expert)' })).toContainText('Réglages détaillés (mode expert)');
   await expect(page.getByText('Validation : aucune erreur bloquante. Simulation : aucune alerte')).toBeVisible();
   await shot(page, 'e-methode-09-mode-expert');
@@ -115,6 +117,7 @@ test('assistant : actions et documents, étapes avec blocage, calendrier → bro
   await expect(page.getByRole('button', { name: 'Enregistrer le brouillon' })).toBeDisabled();
   await expect(page.getByText('Toutes les modifications sont enregistrées')).toBeVisible();
   // Mode expert : ajouter un champ à la main, enregistrer.
+  await ouvrirReglagesDetailles(page);
   await page.getByRole('tab', { name: 'Types d’éléments' }).click();
   await expect(page.getByRole('button', { name: /^Action/ })).toHaveAttribute('aria-current', 'true');
   await page.getByLabel('Libellé du nouveau champ').fill('Charge (j)');
@@ -132,6 +135,7 @@ test('assistant : actions et documents, étapes avec blocage, calendrier → bro
   await openMethods(page);
   await expect(page.locator('tr[data-method="user.suivi_des_travaux@1.0.0"]')).toContainText('Brouillon');
   await page.getByRole('button', { name: 'Modifier « Suivi des travaux » v1.0.0' }).click();
+  await ouvrirReglagesDetailles(page);
   await page.getByRole('tab', { name: 'Types d’éléments' }).click();
   await expect(page.getByRole('group', { name: 'Champ Charge (j)' })).toBeVisible();
   const after = await api<{ checksum: string; definition: { objectTypes: { key: string; fields: { key: string }[] }[] } }>(page, 'methods.get', { key: 'user.suivi_des_travaux', version: '1.0.0' });
@@ -199,11 +203,13 @@ test('assistant : tableau libre (ni échéance ni début, calendrier et planning
   expect(draft.definition.views.map((v) => v.kind)).toEqual(['list', 'kanban']);
   // La même remarque dans l'onglet des vues et dans la simulation (information, jamais une alerte).
   const remark = 'Tableau libre : les colonnes ne sont pas fixées par la méthode, chaque projet crée les siennes ; déplacer une carte ne la termine pas.';
+  await ouvrirReglagesDetailles(page);
   await page.getByRole('tab', { name: 'Vues' }).click();
   const note = page.getByRole('note').filter({ hasText: remark });
   await expect(note).toBeVisible();
   await note.scrollIntoViewIfNeeded();
   await shot(page, 'e-methode-17-remarque-tableau-libre');
+  await ouvrirReglagesDetailles(page);
   await page.getByRole('tab', { name: 'Simulation' }).click();
   await expect(page.locator('.studio-finding-info').filter({ hasText: remark })).toBeVisible();
   await expect(page.locator('.studio-finding-warning')).toHaveCount(0);

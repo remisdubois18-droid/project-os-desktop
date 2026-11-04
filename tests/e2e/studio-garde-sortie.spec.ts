@@ -9,6 +9,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import { launch, sandbox } from './app';
+import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
 
 const LEAVE = 'Des modifications ne sont pas enregistrées. Quitter l’éditeur sans les enregistrer ?';
 const DRAFT_ROW = 'tr[data-method="user.methode_simple_copie@1.0.0"]';
@@ -48,6 +49,7 @@ test('Studio : garde de sortie d’un brouillon modifié (autre rubrique, nouvea
   const name = page.getByLabel('Nom de la méthode');
   await entry(page, 'Méthodes').click();
   await page.getByRole('button', { name: 'Modifier « Méthode simple (copie) » v1.0.0' }).click();
+  await ouvrirReglagesDetailles(page);
   await name.fill('Méthode de démonstration');
   await expect(page.getByText('Modifications non enregistrées')).toBeVisible();
   answers.push(false);
@@ -77,6 +79,7 @@ test('Studio : garde de sortie d’un brouillon modifié (autre rubrique, nouvea
   // Brouillon modifié, autre rubrique, accord : on part ; la saisie n'est pas enregistrée.
   await entry(page, 'Méthodes').click();
   await page.getByRole('button', { name: 'Modifier « Méthode simple (copie) » v1.0.0' }).click();
+  await ouvrirReglagesDetailles(page);
   await name.fill('Méthode de démonstration');
   await expect(page.getByText('Modifications non enregistrées')).toBeVisible();
   answers.push(true);
@@ -89,6 +92,7 @@ test('Studio : garde de sortie d’un brouillon modifié (autre rubrique, nouvea
 
   // « Retour au catalogue » accepté (même confirmation) : la garde est retirée, la sortie du catalogue est directe.
   await page.getByRole('button', { name: 'Modifier « Méthode simple (copie) » v1.0.0' }).click();
+  await ouvrirReglagesDetailles(page);
   await name.fill('Méthode de démonstration');
   answers.push(true);
   await page.getByRole('button', { name: 'Retour au catalogue' }).click();
@@ -102,6 +106,7 @@ test('Studio : garde de sortie d’un brouillon modifié (autre rubrique, nouvea
   // « Méthodes » ramène au catalogue sans dialogue.
   await entry(page, 'Méthodes').click();
   await page.getByRole('button', { name: 'Modifier « Méthode simple (copie) » v1.0.0' }).click();
+  await ouvrirReglagesDetailles(page);
   await name.fill('Méthode enregistrée');
   await page.getByRole('button', { name: 'Enregistrer le brouillon' }).click();
   await expect(page.getByText('Toutes les modifications sont enregistrées')).toBeVisible();

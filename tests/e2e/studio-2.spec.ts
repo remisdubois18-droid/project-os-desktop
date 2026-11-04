@@ -14,6 +14,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { p, writeDocx } from '../fixtures/documents/docx-builder';
 import { documentsSimpleMethod } from '../fixtures/example-methods';
 import { launch, sandbox, shot } from './app';
+import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
 
 async function stubOpenDialog(app: ElectronApplication, path: string): Promise<void> {
   await app.evaluate(({ dialog }, file) => {
@@ -77,6 +78,7 @@ test('Studio 2 : sections, bloc Risques, impact documentaire, projet et relance'
   await expect(dialog.getByLabel('Version')).toHaveValue('1.1.0');
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
   await expect(page.getByRole('heading', { name: /v1\.1\.0/ })).toBeVisible();
+  await ouvrirReglagesDetailles(page);
   await page.getByRole('tab', { name: 'Types d’éléments' }).click();
   await expect(page.getByRole('button', { name: /^Action/ })).toHaveAttribute('aria-current', 'true');
 
@@ -105,6 +107,7 @@ test('Studio 2 : sections, bloc Risques, impact documentaire, projet et relance'
   await expect(page.getByRole('group', { name: 'Champ Rédacteur' })).toHaveCount(0);
 
   // 7. E-3 : bloc Risques repris de l'exemple recommandé, puis personnalisé ; erreur de seuil cliquable.
+  await ouvrirReglagesDetailles(page);
   await page.getByRole('tab', { name: 'Modules' }).click();
   const risks = page.getByRole('region', { name: 'Module Risques' });
   await expect(risks).toContainText('Non configuré');
@@ -121,6 +124,7 @@ test('Studio 2 : sections, bloc Risques, impact documentaire, projet et relance'
   await risks.getByLabel('Seuil du niveau Moyen').fill('0');
   const validation = page.getByRole('region', { name: 'Validation de la méthode' });
   await expect(validation).toContainText('Les seuils doivent être strictement croissants');
+  await ouvrirReglagesDetailles(page);
   await page.getByRole('tab', { name: 'Général' }).click();
   await validation.getByRole('button', { name: /Les seuils doivent être strictement croissants/ }).click();
   await expect(page.getByLabel('Seuil du niveau Moyen')).toBeFocused();
@@ -199,6 +203,7 @@ test('Studio 2 : blocs Budget et charge et Réunions saisis sans JSON, conservé
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Nom de la méthode').fill('Méthode modules');
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
+  await ouvrirReglagesDetailles(page);
   await page.getByRole('tab', { name: 'Modules' }).click();
 
   // Budget et charge : l'exemple ajoute ses éléments (annoncés) ; seuil d'alerte modifié en pourcentage.
@@ -240,6 +245,7 @@ test('Studio 2 : blocs Budget et charge et Réunions saisis sans JSON, conservé
   ({ app, page } = await launch(s));
   await openMethods(page);
   await page.getByRole('button', { name: /^Modifier .*Méthode modules/ }).click();
+  await ouvrirReglagesDetailles(page);
   await page.getByRole('tab', { name: 'Modules' }).click();
   await expect(page.getByRole('region', { name: 'Module Budget et charge' }).getByLabel('Seuil d’alerte (% de l’enveloppe ou du prévu)')).toHaveValue('80');
   const again = page.getByRole('region', { name: 'Module Réunions' }).getByRole('group', { name: 'Type de réunion Comité de pilotage' });
