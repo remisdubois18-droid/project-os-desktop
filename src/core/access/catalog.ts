@@ -163,6 +163,8 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'shell.getShortcutSettings': always('Lire le réglage des touches f et x du filtre de ce poste', 'workspace', POSTE),
   'shell.setShortcutSettings': always('Régler les touches f et x du filtre de ce poste (activées ou non)', 'workspace', POSTE, 'write'),
   // TL1B : notification des cartes du tableau ; deux nombres bornés reçus, texte composé par le processus principal, aucune donnée de l'espace lue.
+  // SM-05 : journal technique du poste (lignes sans donnée de l'espace) ; destination choisie par la personne, jamais dans l'espace.
+  'techlog.export': always('Exporter le journal technique de ce poste', 'workspace', 'Concerne le journal technique local du poste (codes, méthodes, nombres ; aucune donnée de l’espace), pas les données de l’espace.'),
   'shell.notifyBoardCards': always('Afficher la notification des cartes du tableau (nombres seulement)', 'workspace', POSTE),
   // Coffre des secrets du poste (CH-87, SEC-01) : réglage du poste lui-même, jamais les données de l'espace.
   'vault.status': always('Lire l’état du coffre des secrets', 'workspace', POSTE),

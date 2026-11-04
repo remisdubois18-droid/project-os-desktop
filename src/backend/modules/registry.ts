@@ -32,6 +32,7 @@ import { projectfileModule } from './projectfile';
 import { searchModule } from './search';
 import { boardModelsModule } from './boardmodels';
 import { rulesModule } from './rules';
+import { techLogModule } from '../app/tech-log';
 import type { BackendModule } from './types';
 
 export const BACKEND_MODULES: BackendModule[] = [
@@ -65,4 +66,5 @@ export const BACKEND_MODULES: BackendModule[] = [
   searchModule,
   boardModelsModule,
   rulesModule,
+  techLogModule,
 ];
