@@ -86,7 +86,7 @@ dossier partagé** ou **seulement sur un autre poste**, **pièces qui restent su
 avertissements. **Reprendre** crée le projet (ou le met à jour, voir plus bas) ; **Ouvrir le projet** y mène. L’application ne lance aucun
 programme et n’ouvre aucun fichier avec un autre logiciel.
 
-- **Un projet déjà présent n’est remplacé que par le retour de la personne à qui vous l’avez donné ou prêté** (voir « Pendant votre absence ») : tout autre fichier du même projet est refusé, et rien n’est modifié.
+- **Un projet déjà présent n’est mis à jour que par un fichier plus récent qui passe les contrôles** (voir « Pendant votre absence »), repris avec un motif s’il ne vous est pas adressé. **Sur une copie rendue depuis ce poste** (voir « Rendre le projet »), seul un **nouveau prêt ou don** de ce projet se reprend ; tout autre fichier — un simple « Enregistrer », le retour d’une autre personne — est refusé dès l’aperçu, et rien n’est modifié.
 - **Versions différentes.** Un fichier n’est ouvert que si les deux postes ont les **mêmes versions de structure**. La liste dit
   avant d’ouvrir lequel est en retard : mettez Project OS à jour de ce côté, puis — si c’est le fichier qui est en retard —
   **enregistrez de nouveau** le projet (un nouveau fichier, l’ancien reste). C’est aussi le cas d’un fichier enregistré avant
@@ -107,12 +107,11 @@ fichier est rangé dans le dossier partagé, et la liste **Prêts en cours** not
 - **Un prêt n’interdit pas d’ouvrir le projet, mais la modification demande une confirmation, valable 2 minutes pour ce projet** (voir « Quand vous avez donné un
   projet »). Si vous le modifiez, le retour de l’autre personne peut ne plus pouvoir s’appliquer (« Le projet a changé sur ce poste
   depuis qu’il a été donné »), sans rien écraser : gardez votre version.
-- La fiche du projet porte un bandeau : « Chez Marie jusqu’au 14/11/2026 ». Il n’y a **pas de verrou** ; chez celui qui a
-  donné, le bandeau rappelle qu’une confirmation est demandée avant de modifier ce projet (elle vaut 2 minutes). Le rappel de fin de prêt est dit dans ce bandeau et dans la liste, avec des mots (« À rendre aujourd’hui »,
+- La fiche du projet porte un bandeau : « Chez Marie jusqu’au 14/11/2026 ». Il n’y a **pas de verrou** chez celui qui a prêté ; chez lui, le bandeau rappelle qu’une confirmation est demandée avant de modifier ce projet (elle vaut 2 minutes). Chez celui qui a **rendu** le projet, la copie se lit mais ne se modifie plus (voir « Rendre le projet »). Le rappel de fin de prêt est dit dans ce bandeau et dans la liste, avec des mots (« À rendre aujourd’hui »,
   « En retard de 3 jours ») ; il n’y a pas de notification.
-- Un projet que l’on vous a **prêté** ne se redonne pas : rendez-le d’abord. Un projet donné **définitivement** (ou repris) peut se donner à son tour.
+- Un projet que l’on vous a **prêté** ne se redonne pas : rendez-le d’abord. Un projet donné **définitivement** (ou repris) peut se donner à son tour. Une fois le projet **rendu**, c’est la personne qui le tient maintenant qui le donne : depuis la copie rendue, « Donner » est refusé (l’aperçu le dit avant le clic).
 - Donner deux fois le même projet est refusé tant que le premier don est ouvert. Si l’écriture du fichier a échoué après la note du
-  don (arrêt de l’ordinateur), la liste dit « Fichier non écrit » : **Reprendre la main** permet de recommencer.
+  don (arrêt de l’ordinateur), la liste dit « Fichier non écrit » : **Reprendre la main** permet de recommencer. Pour un **retour** dont le fichier n’a pas été écrit, la liste dit : « Le fichier de retour n’a pas été écrit : choisissez « Rendre le projet » pour le refaire » ; le geste écrit un nouveau fichier de retour, du même état (si le projet n’est plus dans l’état du rendu, rien n’est écrit).
 
 ## Reprendre
 
@@ -127,7 +126,9 @@ reprend pas deux fois.
 ## Rendre le projet
 
 Un projet **prêté** se rend par **Rendre le projet** (dans « Prêts en cours ») : un fichier de retour est rangé dans le dossier
-partagé, à l’adresse de la personne qui a prêté. Le projet reste ouvert sur ce poste ; la liste dit « Rendu ». **Prolonger** change la
+partagé, à l’adresse de la personne qui a prêté. La liste dit « Rendu ».
+
+**Après le rendu, la copie de ce poste se lit mais ne se modifie plus.** Le bandeau de la fiche dit « Rendu à Paul le 04/11/2026 : ce projet se consulte ici mais ne se modifie plus. » Toute modification (élément, projet, clôture, archivage, suppression, document, changement de méthode, règle, automatisation, import, connecteur) est refusée en entier, sans fenêtre de confirmation et sans ligne au Journal ; le tableau n’offre plus de glisser-déposer ni d’ajout, et la copie sort des rappels, de leurs notifications et de « Mon travail » (elle reste dans la liste des projets). **Restent permis** : lire, chercher, imprimer, exporter la Liste ou le Journal, « Enregistrer dans le dossier partagé » et « Exporter le projet ». **Ce qui rend l’écriture** : un nouveau prêt ou don de ce projet (de la personne qui avait prêté, ou de celle qui le tient maintenant), repris ici — adressé à vous ou avec un motif. Si la personne qui avait prêté a « repris la main » puis reprête, la mise à jour est refusée (« historique plus ancien » ou « chacun a des modifications ») et la copie reste en lecture seule : son travail reste dans le fichier de retour. **Prolonger** change la
 date de fin **de ce poste seulement** : l’autre personne garde la date qu’elle a lue.
 
 ## Pendant votre absence
@@ -212,7 +213,7 @@ C'est **le même fichier du projet** que celui du dossier partagé, rien d'autre
 - **Jamais d'écrasement** : si un fichier existe déjà à l'emplacement choisi, rien n'est remplacé et le résultat dit de choisir un autre nom.
 - **Hors de l'espace** : le fichier ne s'écrit jamais dans le dossier de l'espace.
 - **Pas d'espace d'équipe** : dans un espace d'équipe, un projet ne s'exporte pas dans un fichier (les projets se partagent par les droits) ; cette page le dit et ne propose aucun bouton.
-- **Pas pendant un prêt** : un projet que vous avez prêté ou donné ne s'exporte pas tant que le prêt dure ou que vous ne l'avez pas repris ; l'entrée du menu n'est pas offerte et cette page dit pourquoi. Un fichier signé fabriqué depuis un projet donné pourrait être repris par une autre personne : ce serait un deuxième écrivain.
+- **Pas pendant un prêt** : un projet que vous avez prêté ou donné ne s'exporte pas tant que le prêt dure ou que vous ne l'avez pas repris (une **copie rendue** s'exporte : D-136) ; l'entrée du menu n'est pas offerte et cette page dit pourquoi. Un fichier signé fabriqué depuis un projet donné pourrait être repris par une autre personne : ce serait un deuxième écrivain.
 - **Droit** : l'export est réservé à qui a le droit d'administration de sauvegarde (une personne seule l'a toujours). Sans lui, ni l'entrée ni la rubrique ne sont offertes, et rien n'est refusé au Journal.
 - **Rien n'est écrit dans le projet** : ni ligne, ni événement. L'export n'ouvre aucun programme.
 
@@ -287,15 +288,16 @@ Un message est ce qu’**un fichier dit**, pas un fait : voir les limites ci-des
   pas de fusion, vous gardez votre version. **Un collègue reconnu peut rendre un projet qui ne lui a pas été prêté** : la signature
   lie le fichier à son auteur, pas à la personne à qui le projet a été prêté, et le nom écrit dans le fichier reste déclaratif
   (décision D-94, limite écrite ; essai `f1b-rejeu`). L’aperçu montre la synthèse avant « Reprendre ».
-- **Pas de verrou.** Rien n’est envoyé à l’autre poste, aucune notification de bureau ni aucun son. Chez celui qui a donné, l’écran
+- **Pas de verrou chez celui qui a prêté.** Rien n’est envoyé à l’autre poste, aucune notification de bureau ni aucun son. Chez celui qui a donné, l’écran
   montre le bandeau de la fiche, la liste, la confirmation avant modification (2 minutes par projet) et, au lancement, le message de
   fin de prêt ; ce n’est **pas une frontière de sécurité** : un code qui tient déjà l’interface ou le fichier de l’espace peut la
   contourner, elle protège contre la modification par mégarde et par un appel automatique.
 - **Les 2 minutes sont pour un geste, pas pour une session** : au-delà, la fenêtre revient. Quelques écritures qui ne passent pas
   par la règle commune d’écriture d’un projet (enregistrement des versions de documents, changement de version de la méthode) ne
-  sont pas gardées pendant un prêt ; elles sont notées comme point ouvert.
+  sont pas gardées pendant un prêt chez celui qui a prêté ; elles sont notées comme point ouvert. **Elles sont gardées pour une copie rendue** (F3D), mais pas pour la confirmation de celui qui a prêté.
 - **Un seul poste est averti.** La même personne sur deux PC n’est avertie que sur celui qui a donné ; une sauvegarde faite avant le
   don n’a pas de ligne de prêt, donc pas de confirmation après sa restauration.
+- **Copie rendue (F3D).** Seule la copie du poste qui a rendu passe en lecture seule ; ce n’est pas une frontière de sécurité. Restaurer une sauvegarde de l’espace faite **avant** le rendu rouvre le prêt : la copie redevient modifiable. Si la personne qui avait prêté reprend la main sans reprendre le retour, ce poste n’en sait rien et reste en lecture seule après un nouveau prêt (son travail reste dans le fichier de retour). Refaire un retour dont le fichier existait déjà en dépose un second, de même contenu : l’un est repris, l’autre est dit « déjà appliqué ». Les listes de choix d’un projet cible (import, messagerie, connexions, enregistrements) et quelques écrans proposent encore des gestes que le service refuse sans rien écrire.
 - **Le message de fin de prêt est ce qu’un fichier dit, et seulement d’une personne que vous avez reconnue** : un fichier de retour ou de
   reprise n’en fait apparaître un que s’il est signé par cet ordinateur ou par une personne que vous avez reconnue (bouton « C’est bien
   cette personne », dans « Partage de projets »). **Tant que vous n’avez pas reconnu la personne, vous ne voyez aucun message de fin de prêt** (le fichier,

@@ -98,6 +98,7 @@ import { KanbanPrintDialog } from './KanbanPrintDialog';
 import { Button, Modal } from '../../../components/ui';
 import { ExportProjectPanel, useExportOffer } from '../../../components/ExportProjectPanel';
 import { EXPORT_CLOSE, EXPORT_TITLE } from '../../../components/export-project-messages';
+import { projectWritable } from '../../../../core/domain/project-writable';
 
 /** Pistes de la grille posées en ligne seulement quand une colonne est repliée : la règle de `styles.css` pour les autres, une bande étroite pour les repliées. */
 const OPEN_TRACK = 'minmax(min(200px, 100%), 1fr)';
@@ -111,7 +112,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   // Copie partielle (L5-3b), projet clôturé ou archivé : lecture seule — ni glisser-déposer, ni clavier, ni ajout, pas d'appel
   // aux règles des modules.
   const copy = isCopy(ctx.project);
-  const readOnly = copy || ctx.project.status !== 'active';
+  const readOnly = !projectWritable(ctx.project); // F3D : une copie rendue se lit seulement (statut, copie partielle, copie rendue)
   const toast = useToast();
   const info = boardMode(def, view);
   const workflow = info.workflow;

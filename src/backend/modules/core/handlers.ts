@@ -26,10 +26,20 @@ export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi &
     return typeof id === 'string' ? id : undefined;
   };
 
+  /** F3D (C5) : le signal « copie rendue », rempli par **une seule requête** pour tous les projets ; absent sinon. */
+  const withHandedBack = <T extends { id: string }>(session: ReturnType<typeof s>, rows: T[]): T[] => {
+    const back = session.handedBackProvider?.(session);
+    if (!back || back.size === 0) return rows;
+    return rows.map((r) => {
+      const b = back.get(r.id);
+      return b ? { ...r, handedBack: { to: b.to, at: b.at } } : r;
+    });
+  };
+
   /** `projects.list` : projets réels, puis les projets détenus en copie partielle (ordre : nom puis identifiant). */
   const projectsList = (p: ApiParsedParams<'projects.list'>): ProjectSummary[] => {
     const session = s();
-    const rows = session.projects.list(p ?? {});
+    const rows = withHandedBack(session, session.projects.list(p ?? {}));
     // Aucune copie quand on ne demande que les projets supprimés (A5) : une copie n'est jamais « supprimée ».
     if (!copies || p?.deleted === 'only') return rows;
     // `present` couvre tous les projets réels, supprimés compris : une copie du même identifiant n'est jamais servie pour un projet supprimé.
@@ -47,7 +57,9 @@ export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi &
   const projectDetail = (id: string): ProjectDetail => {
     const session = s();
     try {
-      return session.projects.detail(id);
+      const detail = session.projects.detail(id);
+      const back = session.handedBack(id);
+      return back ? { ...detail, project: { ...detail.project, handedBack: { to: back.to, at: back.at } } } : detail;
     } catch (e) {
       if (missingId(e) === id) {
         const doc = copies?.projectCopy(session, id);

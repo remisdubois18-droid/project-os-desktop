@@ -15,6 +15,7 @@ import { Button, EmptyState, ErrorBanner, FormField, Modal, Spinner, formatDateT
 import { useToast } from '../../components/toast';
 import type { ProjectContext } from '../types';
 import { NoRightNote, usePilotRights } from '../../components/pilot-rights';
+import { projectWritable } from '../../../core/domain/project-writable';
 
 /** Vrai si la méthode du projet porte des demandes de changement (onglet affiché). */
 export function hasChangeType(ctx: ProjectContext): boolean {
@@ -301,16 +302,16 @@ export function BaselinesTab({ ctx }: { ctx: ProjectContext }) {
       <section className="card" aria-labelledby="baselines-title">
         <div className="section-header">
           <h2 id="baselines-title">Références du projet</h2>
-          {ctx.project.status === 'active' && can?.('baselines.capture') && (
+          {projectWritable(ctx.project) && can?.('baselines.capture') && (
             <Button variant="primary" onClick={() => setCapturing(true)}>
               Créer une référence…
             </Button>
           )}
         </div>
-        {ctx.project.status === 'active' && can && !can('baselines.capture') && <NoRightNote>Vous pouvez consulter et comparer les références ; vous n’avez pas le droit d’en créer.</NoRightNote>}
+        {projectWritable(ctx.project) && can && !can('baselines.capture') && <NoRightNote>Vous pouvez consulter et comparer les références ; vous n’avez pas le droit d’en créer.</NoRightNote>}
         <p className="small muted">
           Une référence fige le périmètre et le planning à un instant donné. Une demande de changement approuvée fonde une nouvelle référence
-          {ctx.project.status === 'active' ? ' ; une référence de simple constat, sans demande de changement, est aussi possible à tout moment' : ''}.
+          {projectWritable(ctx.project) ? ' ; une référence de simple constat, sans demande de changement, est aussi possible à tout moment' : ''}.
           Les précédentes restent consultables et comparables.
         </p>
         {pending.length > 0 && (

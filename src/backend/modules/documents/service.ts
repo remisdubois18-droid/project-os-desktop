@@ -2661,7 +2661,7 @@ export class DocumentService {
       return this.inOneInstant(() => {
         const c = this.docContext(documentId);
         // Un document archivé, supprimé ou d'un projet clôturé n'accepte pas de nouvelle version : signalé tel quel.
-        if (c.item.deletedAt || !c.details || c.details.archived_at || projectWriteRefusal(c.project) !== null) return null;
+        if (c.item.deletedAt || !c.details || c.details.archived_at || projectWriteRefusal(c.project) !== null || this.s.handedBack(c.project.id)) return null; // F3D : une copie rendue se traite comme un projet clos
         const plan = this.planFileVersion(c.item, c.details, prep.staged, 'external', prep.text, prep.note, this.nextVersion(documentId));
         this.declareVersions(c.project.id, c.item.id, [plan]);
         this.writeVersion(plan, c.details, written);
@@ -2792,7 +2792,7 @@ export class DocumentService {
   oneExternalSnapshot(documentId: string, p: ExternalSyncParams = { documentId }): OneExternalSnapshot | null {
     const c = this.docContext(documentId);
     if (!c.details || extname(c.details.working_path).toLowerCase() !== '.one') return null;
-    if (c.item.deletedAt || c.details.archived_at || projectWriteRefusal(c.project) !== null) return null;
+    if (c.item.deletedAt || c.details.archived_at || projectWriteRefusal(c.project) !== null || this.s.handedBack(c.project.id)) return null; // F3D : se tait, ne lève pas
     const rows = this.versionRows(documentId), latest = rows[rows.length - 1];
     // Relevé qui décide de créer une version : octets relus (hors relevé automatique, sur une identité qui n'a pas bougé) ;
     // les octets capturés sont comparés à la dernière version ci-dessous, puis dans la transaction.
@@ -2867,8 +2867,8 @@ export class DocumentService {
     }
     if (!c.details || rows.length === 0) throw new PosError('VALIDATION', 'Ce document n’a pas encore de fichier : générez-le ou importez-le d’abord.');
     const path = this.abs(c.details.working_path);
-    if (c.details.archived_at || c.item.deletedAt || c.project.status !== 'active') {
-      // Document figé : consultation de la dernière version, en lecture seule.
+    if (c.details.archived_at || c.item.deletedAt || c.project.status !== 'active' || this.s.handedBack(c.project.id)) {
+      // Document figé (F3D : copie rendue comprise) : consultation de la dernière version, en lecture seule.
       return this.pathToOpen(documentId, rows[rows.length - 1]!.id);
     }
     const latest = rows[rows.length - 1]!;
@@ -3698,6 +3698,7 @@ export class DocumentService {
     d: Omit<Divergence, 'applicable' | 'notApplicableReason'>,
   ): { applicable: boolean; notApplicableReason: string | null } {
     if (c.project.status !== 'active') return { applicable: false, notApplicableReason: 'Le projet est clôturé ou archivé : ses données ne se modifient plus.' };
+    if (this.s.handedBack(c.project.id)) return { applicable: false, notApplicableReason: 'Le projet a été rendu depuis ce poste : ses données ne s’y modifient plus.' };
     const t = this.writeTarget(c, bindings, d);
     if ('reason' in t) return { applicable: false, notApplicableReason: t.reason };
     if (t.field) {

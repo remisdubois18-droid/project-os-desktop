@@ -4,6 +4,7 @@
  * garde sa méthode tant que la migration n'est pas acceptée ; un instantané permet le retour arrière (clé, version et phase)
  * tant que rien n'a été modifié depuis. Chaque objet transformé reçoit un événement d'historique (valeurs perdues comprises).
  */
+import { handedBackRefusalText } from '../../../core/domain/relay-text';
 import { PosError } from '../../../core/contracts/errors';
 import type { FieldValues, Item, MigrationPlan, MigrationRecord, Project } from '../../../core/contracts/entities';
 import { diffRecords } from '../../../core/domain/diff';
@@ -93,8 +94,18 @@ export class ProjectMigrationService {
     });
     if (isProjectTrashed(project)) plan.blocking.push('Ce projet est supprimé : restaurez-le avant de changer sa version de méthode.');
     else if (project.status !== 'active') plan.blocking.push('Le projet est clôturé ou archivé : il ne peut pas changer de version de méthode.');
+    else if (this.s.handedBack(project.id)) plan.blocking.push('Le projet a été rendu depuis ce poste : il ne peut pas y changer de version de méthode.');
     // Limite (STU-5 b, SD) : les modèles de documents de l'ancienne méthode ne servent plus à ce projet après un changement de clé.
     return plan;
+  }
+
+  /** Copie rendue (F3D, C4) : refus en entier, sans jeton ni ligne au Journal ; rien au rejeu. */
+  private refuseHandedBack(projectId: string): void {
+    if (this.s.lentCallInfo().replayed) return;
+    const back = this.s.handedBack(projectId);
+    if (!back) return;
+    const name = back.to ?? 'une autre personne';
+    throw new PosError('FORBIDDEN', handedBackRefusalText({ counterpartName: name, handedBackAt: back.at }), { reason: 'handed_back_read_only', projectId, counterpartName: name, handedBackAt: back.at });
   }
 
   migrate(params: { id: string; rev: number; toVersion: string; toKey?: string | undefined; stateMappings?: StateMappings | undefined; acceptDataLoss?: boolean | undefined }): {
@@ -105,6 +116,7 @@ export class ProjectMigrationService {
       const project = this.s.projects.get(params.id);
       requireRev(project.rev, params.rev);
       if (isProjectTrashed(project)) throw new PosError('FORBIDDEN', PROJECT_TRASHED_PHRASE);
+      this.refuseHandedBack(project.id);
       this.s.authorizeServiceWrite('migrate', 'projects.migrate', { projectId: project.id });
       const mappings = params.stateMappings ?? {};
       const toKey = this.targetKey(project, params.toKey, params.toVersion);
@@ -262,6 +274,7 @@ export class ProjectMigrationService {
       const project = this.s.projects.get(params.id);
       requireRev(project.rev, params.rev);
       if (isProjectTrashed(project)) throw new PosError('FORBIDDEN', PROJECT_TRASHED_PHRASE);
+      this.refuseHandedBack(project.id);
       this.s.authorizeServiceWrite('migrate', 'projects.revertMigration', { projectId: project.id });
       const row = this.row(params.migrationId);
       if (row.project_id !== project.id) throw notFound('Migration', params.migrationId);
