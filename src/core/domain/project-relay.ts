@@ -74,6 +74,14 @@ export function canHandBack(open: RelayLine | null): RelayVerdict {
   return open !== null && open.state === 'open' && open.role === 'holds' && open.kind === 'lend' ? { ok: true, closesHolding: false } : { ok: false, reason: 'not_lent' };
 }
 
+/**
+ * Refaire le retour (F3D, C7) : une ligne rendue (`holds` + `lend`, fermée `handed_back`) dont le fichier n'a pas été écrit.
+ * Fonction à part : `canHandBack` ne change pas (une ligne fermée y reste `not_lent`).
+ */
+export function canRedoReturn(line: { role: RelayLine['role']; kind: RelayLine['kind']; state: RelayLine['state']; closedReason: string | null; fileWritten: boolean } | null): boolean {
+  return line !== null && line.state === 'closed' && line.role === 'holds' && line.kind === 'lend' && line.closedReason === 'handed_back' && !line.fileWritten;
+}
+
 /** Reprendre la main : seulement une ligne `gave` ouverte. */
 export function canReclaim(open: RelayLine | null): RelayVerdict {
   return open !== null && open.state === 'open' && open.role === 'gave' ? { ok: true, closesHolding: false } : { ok: false, reason: 'not_given' };

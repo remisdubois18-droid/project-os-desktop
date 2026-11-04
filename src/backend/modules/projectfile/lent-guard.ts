@@ -19,11 +19,12 @@
 import { PosError } from '../../../core/contracts/errors';
 import { canonicalJson } from '../../../core/domain/canonical';
 import { newId } from '../../../core/domain/ids';
-import { LENT_WINDOW_MINUTES, lentVerdict, type LentVerdict } from '../../../core/domain/relay-guard';
-import { lentFallbackText } from '../../../core/domain/relay-text';
+import { LENT_WINDOW_MINUTES, handedBackVerdict, lentVerdict, type LentVerdict } from '../../../core/domain/relay-guard';
+import { handedBackRefusalText, lentFallbackText } from '../../../core/domain/relay-text';
 import { PROJECT_FILE_PHRASES } from '../../../core/contracts/project-file';
 import { sha256 } from '../../util/hash';
 import type { WorkspaceSession } from '../../workspace/session';
+import type { HandedBackInfo } from '../types';
 import { RELAY_TABLE, todayOf, type RelayRow } from './relay';
 import { isTeamSpace, refusal } from './service';
 
@@ -34,6 +35,8 @@ export const LENT_CONFIRM_TTL_MS = 60_000;
 /** Refus en attente gardés par projet (les plus récents). */
 const MAX_PENDING_PER_PROJECT = 20;
 export const LENT_CONFIRMATION_REQUIRED = 'lent_confirmation_required';
+/** Raison du refus d'une écriture sur une copie rendue (F3D) : volontairement **hors** de `PROJECT_FILE_REASONS`, pour que l'écran montre la phrase du service (à qui, quand). */
+export const HANDED_BACK_READ_ONLY = 'handed_back_read_only';
 
 const CONFIRMED_SUMMARY_LEND = 'Modification confirmée sur un projet prêté';
 const CONFIRMED_SUMMARY_GIVEN = 'Modification confirmée sur un projet donné';
@@ -95,6 +98,40 @@ function openGaveRelay(session: WorkspaceSession, st: GuardState, projectId: str
   }
 }
 
+/** Ligne la plus récente d'un projet sur ce poste : ouverte d'abord, puis `opened_at DESC, rowid DESC` (comme `relay.ts`). */
+const LATEST_SQL = `SELECT * FROM ${RELAY_TABLE} WHERE project_id = ? ORDER BY (state = 'open') DESC, opened_at DESC, rowid DESC LIMIT 1`;
+
+function toHandedBack(row: RelayRow): HandedBackInfo | null {
+  const v = handedBackVerdict({ role: row.role, kind: row.kind, state: row.state, closedReason: row.closed_reason, counterpartName: row.counterpart_name, closedAt: row.closed_at, fileWritten: row.file_name !== null });
+  return v.kind === 'readOnly' ? { to: row.counterpart_name === null ? null : v.counterpartName, at: v.handedBackAt, fileWritten: v.fileWritten } : null;
+}
+
+/**
+ * Copies rendues de ce poste (F3D, C4) : fonction fournie au noyau (`BackendModule.handedBackOf`) et à la session. Avec
+ * `projectId`, au plus une entrée ; sans, **une seule requête** pour tous les projets. Vide en espace d'équipe (C6) ou sans table.
+ */
+export function handedBackOf(session: WorkspaceSession, projectId?: string): Map<string, HandedBackInfo> {
+  const out = new Map<string, HandedBackInfo>();
+  const st = stateOf(session);
+  if (!hasRelayTable(session, st) || isTeamSpace(session)) return out;
+  try {
+    const rows =
+      projectId === undefined
+        ? session.db.all<RelayRow>(
+            `SELECT r.* FROM ${RELAY_TABLE} r WHERE r.state = 'closed' AND r.role = 'holds' AND r.kind = 'lend' AND r.closed_reason = 'handed_back'
+             AND r.rowid = (SELECT r2.rowid FROM ${RELAY_TABLE} r2 WHERE r2.project_id = r.project_id ORDER BY (r2.state = 'open') DESC, r2.opened_at DESC, r2.rowid DESC LIMIT 1)`,
+          )
+        : [session.db.get<RelayRow>(LATEST_SQL, projectId)].filter((r): r is RelayRow => !!r);
+    for (const r of rows) {
+      const info = toHandedBack(r);
+      if (info) out.set(r.project_id, info);
+    }
+  } catch {
+    st.tableKnown = false;
+  }
+  return out;
+}
+
 function verdictOf(session: WorkspaceSession, row: RelayRow): LentVerdict {
   return lentVerdict(
     { role: row.role, kind: row.kind, state: row.state, counterpartName: row.counterpart_name, until: row.until_date, openedAt: row.opened_at },
@@ -125,7 +162,10 @@ function purge(session: WorkspaceSession, st: GuardState): void {
 export function lentWriteGate(session: WorkspaceSession, projectId: string): void {
   const st = stateOf(session);
   const row = openGaveRelay(session, st, projectId);
-  if (!row) return;
+  if (!row) {
+    handedBackGate(session, projectId);
+    return;
+  }
   if (isTeamSpace(session)) return;
   const verdict = verdictOf(session, row);
   if (verdict.kind !== 'ask') return;
@@ -159,6 +199,18 @@ export function lentWriteGate(session: WorkspaceSession, projectId: string): voi
     until: verdict.until,
     overdueDays: verdict.overdueDays,
   });
+}
+
+/**
+ * Copie rendue (F3D, C3) : refus **en entier** pour tout appelant, sans jeton ni fenêtre, sans ligne au Journal (C2). Rien au rejeu
+ * ni en espace d'équipe (comme F3B).
+ */
+function handedBackGate(session: WorkspaceSession, projectId: string): void {
+  if (isTeamSpace(session) || session.lentCallInfo().replayed) return;
+  const info = handedBackOf(session, projectId).get(projectId);
+  if (!info) return;
+  const name = info.to ?? 'une autre personne';
+  throw new PosError('FORBIDDEN', handedBackRefusalText({ counterpartName: name, handedBackAt: info.at }), { reason: HANDED_BACK_READ_ONLY, projectId, counterpartName: name, handedBackAt: info.at });
 }
 
 export interface LentConfirmed {

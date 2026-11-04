@@ -12,6 +12,7 @@ import { useQuery } from '../../api/hooks';
 import { Button, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
 import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
+import { projectWritable } from '../../../core/domain/project-writable';
 
 export function NotConfigured({ what, text, issues, testId }: { what: string; text: string; issues: Issue[]; testId: string }) {
   return (
@@ -93,7 +94,7 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
   if (!s.configured) return <NotConfigured what="Budget" text={s.explanations[0]?.text ?? ''} issues={s.issues} testId="budget-non-configure" />;
 
   const def = ctx.method.definition;
-  const writable = ctx.project.status === 'active';
+  const writable = projectWritable(ctx.project);
   const explanation = (key: string) => s.explanations.find((e) => e.key === key);
   const kpis = [
     ...s.measures.filter((m) => m.available).map((m) => ({ key: m.key, label: `Total ${m.label.toLowerCase()}`, value: s.totals[m.key] })),

@@ -2,7 +2,8 @@
  * Phrases du relais d'un projet (F3, UC-42 partiel) : état d'un prêt, échéance, bandeau de la fiche du projet. Noyau pur.
  * Mots du glossaire : « Chez Marie », « Prêté par Paul », « Rendre le projet » ; jamais « paquet », « relais », « empreinte »,
  * « synchroniser ». **Aucune phrase ne promet un verrou** : le prêt n'interdit rien, mais (F3B, D-87) une confirmation est
- * demandée avant de modifier chez celui qui a donné (valable 2 minutes pour ce projet) ; un retour est refusé si le projet a changé. Un nom venu d'un fichier passe par `displayText` avant d'arriver ici (l'appelant). Proposé, à relire
+ * demandée avant de modifier chez celui qui a donné (valable 2 minutes pour ce projet) ; un retour est refusé si le projet a changé.
+ * F3D (D-132 (4)) : chez celui qui a **rendu** le projet, la copie se lit mais ne se modifie plus ; les phrases le disent, sans pronom. Un nom venu d'un fichier passe par `displayText` avant d'arriver ici (l'appelant). Proposé, à relire
  * par le propriétaire (P-9).
  */
 import type { RelayClosedReason, RelayKind, RelayRole } from '../contracts/project-relay';
@@ -50,6 +51,34 @@ export function bannerText(line: RelayLineView): string {
   if (line.kind === 'lend') return `Prêté par ${who(line.counterpartName)}${line.until ? ` jusqu’au ${formatRelayDay(line.until)}` : ''}`;
   return line.kind === 'takeover' ? `Repris sans l’accord de ${who(line.counterpartName)} le ${day}` : `Donné par ${who(line.counterpartName)} le ${day}`;
 }
+
+/* ------------------------------------------------------------------ Copie rendue (F3D) ------------------------------- */
+
+/** Ce que les phrases de la copie rendue disent : à qui et quand (nom déjà nettoyé par `displayText`). Aucun pronom de personne (D-95 (c)). */
+export interface HandedBackText {
+  counterpartName: string;
+  handedBackAt: string;
+}
+
+const handedBackWhen = (v: HandedBackText): string => `Rendu à ${v.counterpartName}${v.handedBackAt ? ` le ${formatRelayDay(v.handedBackAt.slice(0, 10))}` : ''}`;
+
+/** Bandeau de la fiche d'une copie rendue : dit ce qui est et ce qui rend l'écriture. */
+export function handedBackBannerText(v: HandedBackText): string {
+  return `${handedBackWhen(v)} : ce projet se consulte ici mais ne se modifie plus. Un nouveau prêt ou don de ce projet, repris ici, permettra de le modifier.`;
+}
+
+/** Refus d'une écriture sur une copie rendue (service). */
+export function handedBackRefusalText(v: HandedBackText): string {
+  return `${handedBackWhen(v)} : ce projet se consulte sur ce poste mais ne s’y modifie plus. Rien n’a été modifié.`;
+}
+
+/** Donner refusé sur une copie rendue (C8). */
+export function handedBackGiveText(): string {
+  return 'Ce projet a été rendu depuis ce poste : le donner ou le prêter revient à la personne qui le tient maintenant. Rien n’a été écrit.';
+}
+
+/** Note du fichier de retour qui n'a pas pu être écrit (C7). */
+export const RETURN_NOT_WRITTEN_TEXT = 'Le fichier de retour n’a pas été écrit : choisissez « Rendre le projet » pour le refaire.';
 
 /* ------------------------------------------------------------------ Confirmation avant modification (F3B) -------- */
 

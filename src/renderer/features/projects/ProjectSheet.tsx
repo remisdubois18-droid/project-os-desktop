@@ -27,7 +27,7 @@ export function ProjectSheet({ project, method, ctx }: { project: Project; metho
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
-  const readOnly = project.status !== 'active';
+  const readOnly = project.status !== 'active' || project.handedBack !== undefined;
   const issues = new Map((error?.issues ?? []).map((i) => [i.path, i.message]));
 
   // Saisie non enregistrée (UI-02) : diff effectif avec la fiche chargée — revenir aux valeurs enregistrées
