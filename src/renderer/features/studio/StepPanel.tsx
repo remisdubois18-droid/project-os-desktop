@@ -38,6 +38,7 @@ export function StepPanel({
   onOpenSettings,
   onEscape,
   focusRequest,
+  onFocusHandled,
 }: {
   def: MethodDefinition;
   stepKey: string;
@@ -47,6 +48,8 @@ export function StepPanel({
   /** Échap dans le panneau : le focus retourne à l'étape de la frise. */
   onEscape?: () => void;
   focusRequest?: PanelFocusRequest | null;
+  /** La demande de mise au point a été traitée : l'appelant l'efface (jamais rejouée à un montage ultérieur). */
+  onFocusHandled?: () => void;
 }) {
   const step = def.phases.find((p) => p.key === stepKey);
   const title = useRef<HTMLHeadingElement>(null);
@@ -58,6 +61,7 @@ export function StepPanel({
       name.current.focus();
       name.current.select();
     } else title.current?.focus();
+    onFocusHandled?.();
   }, [focusRequest]);
   if (!step) return null;
 

@@ -147,6 +147,10 @@ test('les 9 onglets restent atteignables sous « Plus d’options ▸ Réglages 
   await page.keyboard.press('Enter');
   await expect(page.getByRole('tab')).toHaveCount(0);
 
+  // Frise chargée : huit étapes de plus, dont une au libellé très long, pour que la frise doive réellement se replier.
+  for (let i = 0; i < 8; i++) await page.getByRole('button', { name: 'Ajouter une étape', exact: true }).click();
+  await page.getByLabel('Nom de l’étape', { exact: true }).fill('Une étape au libellé volontairement très long pour éprouver le repli de la frise sur un écran étroit');
+  await expect.poll(async () => (await ordre(page)).length).toBe(11);
   const url = page.url();
   for (const [w, h] of [[1024, 640], [1366, 768]] as const) {
     await app.evaluate(({ BrowserWindow }, [cw, ch]) => {
@@ -154,16 +158,21 @@ test('les 9 onglets restent atteignables sous « Plus d’options ▸ Réglages 
       win.setContentSize(cw, ch);
     }, [w, h] as const);
     await expect.poll(() => page.evaluate('window.innerWidth') as Promise<number>).toBeLessThanOrEqual(w);
-    // Aucun défilement horizontal de la page ; la frise et ses boutons sont atteignables.
-    const defile = (await page.evaluate('document.documentElement.scrollWidth - document.documentElement.clientWidth')) as number;
-    expect(defile, `${w}×${h} : la page défile horizontalement`).toBeLessThanOrEqual(1);
-    for (const name of ['Ajouter une étape', 'Dupliquer l’étape', 'Retirer l’étape…', 'Déplacer l’étape plus tôt', 'Déplacer l’étape plus tard']) {
-      const b = page.getByRole('button', { name, exact: true });
-      await b.scrollIntoViewIfNeeded();
-      const box = await b.boundingBox();
-      expect(box, `${name} à ${w}×${h}`).not.toBeNull();
-      expect(box!.x).toBeGreaterThanOrEqual(0);
-      expect(box!.x + box!.width).toBeLessThanOrEqual(w + 1);
+    // C'est `.content` qui défile, pas le document : on mesure ses dimensions et celles de la frise, sans rien faire défiler
+    // (un défilement mettrait n'importe quel bouton « en vue » et masquerait le débordement).
+    const mesure = (await page.evaluate(`(() => {
+      const c = document.querySelector('.content');
+      const f = document.querySelector('section.studio-frise');
+      const boutons = Array.from(f.querySelectorAll('.studio-frise-button, .studio-frise-actions button')).map((b) => { const r = b.getBoundingClientRect(); return { nom: b.textContent.trim().slice(0, 30), gauche: r.left, droite: r.right }; });
+      return { contenu: c.scrollWidth - c.clientWidth, document: document.documentElement.scrollWidth - document.documentElement.clientWidth, frise: f.scrollWidth - f.clientWidth, largeur: window.innerWidth, boutons };
+    })()`)) as { contenu: number; document: number; frise: number; largeur: number; boutons: { nom: string; gauche: number; droite: number }[] };
+    expect(mesure.contenu, `${w}×${h} : .content défile horizontalement`).toBeLessThanOrEqual(1);
+    expect(mesure.document, `${w}×${h} : le document défile horizontalement`).toBeLessThanOrEqual(1);
+    expect(mesure.frise, `${w}×${h} : la frise déborde de son cadre`).toBeLessThanOrEqual(1);
+    expect(mesure.boutons.length).toBeGreaterThanOrEqual(11 + 4);
+    for (const b of mesure.boutons) {
+      expect(b.gauche, `« ${b.nom} » à ${w}×${h} : coupé à gauche`).toBeGreaterThanOrEqual(0);
+      expect(b.droite, `« ${b.nom} » à ${w}×${h} : coupé à droite`).toBeLessThanOrEqual(mesure.largeur + 1);
     }
   }
   expect(url).toBe(page.url());
@@ -266,6 +275,7 @@ test('point 6a — Alt + flèche sans effet en première position ne vole pas le
   await page.keyboard.press('Alt+ArrowLeft');
   const champ = page.getByLabel('Nom de l’étape', { exact: true });
   await tabUntilFocused(page, champ, 40);
+  await page.keyboard.press('End'); // Tab sélectionne le texte du champ : la frappe le remplacerait
   await page.keyboard.type('x');
   await expect(champ).toHaveValue('Cadragex');
   await expect(champ).toBeFocused();

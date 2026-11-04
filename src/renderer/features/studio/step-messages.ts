@@ -9,6 +9,10 @@ export const stepAddedMessage = (position: number, total: number): string => `É
 export const stepDuplicatedMessage = (position: number, total: number): string => `Étape dupliquée en position ${position} sur ${total}`;
 export const stepRemovedMessage = (label: string): string => `Étape « ${label} » retirée`;
 export const stepRestoredMessage = (label: string): string => `Retrait annulé : étape « ${label} » remise à sa place`;
+export const stepRestoredRenamedMessage = (label: string): string => `Retrait annulé : étape « ${label} » remise à sa place ; ce qui la citait avant n’y est plus rattaché`;
+
+/** Vue simple : le nombre de points à corriger, sans message technique (le détail est dans les réglages détaillés). */
+export const simpleIssuesSentence = (n: number): string => (n > 1 ? `${n} points sont à corriger avant de pouvoir publier.` : '1 point est à corriger avant de pouvoir publier.');
 export const defaultStepName = (count: number): string => `Étape ${count + 1}`;
 
 export const removeStepTitle = (label: string): string => `Retirer l’étape « ${label} » ?`;
