@@ -885,3 +885,5 @@
 2026-11-04 — **Information d'ORCH** : CAL-b n'écrit pas le guide (aucun écran) ; la liste des jours fériés codée par CAL-b est marquée [H] jusqu'à confirmation du propriétaire.
 
 2026-11-04 — **Annonce d'ORCH (P-6) : passage accordé à CAL-JOURS-DE-TRAVAIL, lot CAL-c** (D-150 ; jours de chaque personne) pour un fichier du guide relevé à l'étape 0 (section « Jours de travail »).
+
+2026-11-04 — **Annonce d'ORCH (P-6) : passage accordé à SM-09-STUDIO-FRISE-ETAPES** (D-154 ; frise des étapes) pour `docs/guide/03-methodes-studio.md` (uniquement une section « Frise des étapes »).
