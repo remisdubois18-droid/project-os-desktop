@@ -508,6 +508,8 @@ Leçons à appliquer :
 - e2e : `node scripts/ensure-electron.mjs`, `node scripts/build.mjs`, puis `node scripts/run-e2e.mjs tests/e2e/f3d-retour-lecture-seule.spec.ts` en **deux passes** : 1 réussi chaque fois (≈ 10 s). e2e du partage (f1b, f2, f3, f3b ×2, f3c, f3d) : **12 réussis**. **e2e COMPLET** (`node scripts/run-e2e.mjs`, 39,0 min) : **454 réussis, 7 ignorés, 1 échec** : `documents-one.spec.ts:18` (« Le lecteur OneNote facultatif est absent », connu de ce conteneur, non lié).
 - Première exécution de l'e2e de F3D : un échec de mon essai (le bandeau n'est posé que sur la fiche, pas sur l'onglet Kanban) : corrigé dans l'essai, pas dans le produit.
 
+2026-11-04 — **Intégration et clôture par ORCH (D-141)** : fusion avec CAL-a sans conflit ; typecheck rouge à l'intégration (`tests/unit-web/f3d-ecrans.test.ts` employait `node:fs`, absent du projet de l'interface) → corrigé par ORCH en `?raw` (`import.meta.glob`), 7/7 ; puis vitest complet (seul échec permanent `formats-matrix`) ; e2e complet **457 réussis, 0 échec**. Limite ajoutée : `rules-due.ts` ne reconnaît pas la raison `handed_back_read_only` (sans effet : le tableau d'une copie rendue est en lecture seule, aucun tour n'écrit). Chantier clos.
+
 ## Demandes au coordinateur
 
 1. **Avant le lancement** :

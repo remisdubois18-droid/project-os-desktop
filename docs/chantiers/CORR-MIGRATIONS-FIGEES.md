@@ -31,6 +31,8 @@
 - 2026-11-04 — **Étape 2** : les trois ajoutées à `INTEGRATED` (DDL seul : une colonne, deux tables, une colonne ; pas de lecture ni de boucle, donc ni `READS` ni `SOURCES`), empreintes calculées par la sortie de l'essai (`MIGRATIONS_FINGERPRINTS_OUT`) ; aucune migration modifiée ; essai **vert** (140 passés, 1 ignoré).
 - 2026-11-04 — **Étape 3** : typecheck, lint:boundaries, lint:overlaps verts ; vitest du fichier vert ; vitest complet : 19 échecs / 12668 passés, tous dans les familles connues du conteneur (lecteur OneNote facultatif absent) : `documents-one` (4), `formats-pieces` (3 fichiers : integration, matrix, unit), `one-wasm-component` (10), `one-wasm-parity` (2) — non corrigés, hors périmètre. Aucun e2e (seul un fichier d'essai change).
 
+2026-11-04 — **Intégration et clôture par ORCH (D-141)** : fusionné avec F3D, CAL-a et SM-01 ; `migrations-frozen` 140 réussis ; typecheck et chevauchements verts ; vitest et e2e complets du lot F3D + CAL-a verts (457, 0 échec). Chantier clos.
+
 ## Demandes au coordinateur
 
 ## Limites
