@@ -6,7 +6,7 @@
 
 Base `ab4c4d64`, relue à `ec73877` (code à `e70d7d68`, `src/` inchangé depuis). Au 2026-11-04 ; tenu par ORCH à chaque intégration (§51).
 
-En mots simples : le logiciel n'a pas changé. Vos huit réponses sont inscrites ; reste une ligne de fait à poser (§5).
+En mots simples : le logiciel n'a pas changé. Vos réponses sont inscrites (D-139, D-145) ; aucune version n'est installée chez vous : le premier essai sous Windows est une installation neuve, plus aucune ligne de fait à poser.
 
 ## 1. Terminé
 - Phase 0 : inventaire, sondes, 15 licences, audit des paquets [V] ; six documents, arbitrage ; relectures du 2026-11-03.
