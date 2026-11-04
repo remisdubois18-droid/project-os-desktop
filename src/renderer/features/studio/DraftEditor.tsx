@@ -13,15 +13,17 @@ import type { BindingIssue } from '../../../core/contracts/api/documents';
 import { canonicalJson } from '../../../core/domain/canonical';
 import { isLibraryKey } from '../../../core/studio/library';
 import { simulateMethod, type SimulationReport } from '../../../core/studio/simulation';
-import { call, toApiError, type ApiError } from '../../api/client';
+import type { ApiParams } from '../../../core/contracts/api';
+import { call, callFor, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, Modal, Spinner, Tabs } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import { NavigationContext } from '../../shell/navigation';
 import { projectLayoutType, withProjectFields, withProjectForm } from '../../../core/studio/form-layout';
 import { FieldsEditor } from './FieldsEditor';
-import { isAllowed } from '../../components/permissions';
-import { ABANDON_LABEL, abandonConfirm, MOTS, needsTrialReminder, NO_TRIAL_REMINDER, PUBLISH_PARTS, publishErrorMessage, TRY_FIRST_LABEL, TRY_LABEL, triedMark } from './mots-methodes';
+import { decisionFor, isAllowed } from '../../components/permissions';
+import { addStep, duplicateStep, moveStep, moveStepTo, removeStep, renameStep, restoreStep, stepCitations, type RemovedStep } from '../../../core/studio/editing';
+import { ABANDON_LABEL, abandonConfirm, FRISE, MOTS, needsTrialReminder, NO_TRIAL_REMINDER, PUBLISH_PARTS, publishErrorMessage, TRY_FIRST_LABEL, TRY_LABEL, triedMark } from './mots-methodes';
 import { SIMULATION_TRIAL_LINK } from './trial-view';
 import { TrialPanel } from './TrialPanel';
 import { FormLayoutEditor } from './FormLayoutEditor';
@@ -30,6 +32,9 @@ import { FindingsList, Sandbox } from './SimulationPanel';
 import { TypesEditor } from './TypesEditor';
 import { DashboardEditor } from './DashboardEditor';
 import { PhasesEditor, ViewsEditor } from './ViewsPhasesEditor';
+import { PhaseTimeline } from './PhaseTimeline';
+import { StepPanel, type PanelFocusRequest } from './StepPanel';
+import { citationsSentence, defaultStepName, REMOVE_REASSURANCE, removeStepTitle, stepAddedMessage, stepDuplicatedMessage, stepMovedMessage, stepRemovedMessage, stepRestoredMessage } from './step-messages';
 import { WorkflowsEditor } from './WorkflowsEditor';
 import { studioInserts } from '../registry';
 import type { StudioInsertTarget } from '../types';
@@ -55,6 +60,16 @@ function safeSimulate(def: MethodDefinition): SimulationReport | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * Écrit le brouillon : droit lu (`decisionFor`) puis appel sous le compte qui l'a décidé (`callFor`, D-121, D-116). Sans droit :
+ * `null`, rien n'est appelé et aucun refus n'est inscrit.
+ */
+export async function writeDraft(params: ApiParams<'methods.updateDraft'>): Promise<MethodVersionRecord | null> {
+  const decision = await decisionFor('methods.updateDraft');
+  if (decision.permission !== 'yes') return null;
+  return callFor(decision.account, 'methods.updateDraft', params);
 }
 
 type TemplateImpact = { templateId: string; templateName: string; version: number; issues: BindingIssue[] };
@@ -254,6 +269,18 @@ export function DraftEditor({
   // « Abandonner ce brouillon » écrit : offert à qui a le droit d'écrire un brouillon (lecture sans trace) ; « Essayer » ne demande que la lecture.
   const canAbandon = useQuery(() => isAllowed('methods.deleteDraft'), [], (n) => n.some((x) => x.entityKind.startsWith('access'))).data === true;
   const pendingFocus = useRef<string[] | null>(null);
+  // Frise des étapes (SM-09) : étape choisie, annonce, mises au point demandées, retrait annulable, clés des autres versions.
+  const canEdit = useQuery(async () => (await decisionFor('methods.updateDraft')).permission === 'yes', [], (n) => n.some((x) => x.entityKind.startsWith('access'))).data === true;
+  const [selectedStep, setSelectedStep] = useState<string | null>(null);
+  const [announcement, setAnnouncement] = useState('');
+  const [timelineFocus, setTimelineFocus] = useState<string | null>(null);
+  const [panelFocus, setPanelFocus] = useState<PanelFocusRequest | null>(null);
+  const [removing, setRemoving] = useState<string | null>(null);
+  const [undo, setUndo] = useState<{ removed: RemovedStep; label: string } | null>(null);
+  const [otherKeys, setOtherKeys] = useState<string[]>([]);
+  const [otherKeysError, setOtherKeysError] = useState(false);
+  const [showMore, setShowMore] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
   // Brouillon modifié : définition affichée différente de la dernière enregistrée. Seul critère de la confirmation de
   // sortie, pour « Retour au catalogue » comme pour la garde de sortie.
   const dirty = def !== null && canonicalJson(def) !== saved;
@@ -275,6 +302,25 @@ export function DraftEditor({
       setBaseChecksum(record.data.checksum);
     }
   }, [record.data, def]);
+
+  // ARB-I-12 : une étape neuve ou dupliquée ne reprend jamais la clé d'une version antérieure. Clés d'étape de toutes les
+  // autres versions de la méthode (publiées, mises de côté, autres brouillons), lues une fois à l'ouverture.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const all = await call('methods.list', { includeDrafts: true });
+        const others = all.filter((m) => m.key === methodKey && m.version !== version);
+        const records = await Promise.all(others.map((m) => call('methods.get', { key: m.key, version: m.version })));
+        if (!cancelled) setOtherKeys(records.flatMap((r) => r.definition.phases.map((p) => p.key)));
+      } catch {
+        if (!cancelled) setOtherKeysError(true);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [methodKey, version]);
 
   // Validation en continu par le noyau (source de vérité), avec un léger délai de saisie.
   useEffect(() => {
@@ -329,6 +375,8 @@ export function DraftEditor({
 
   const navigate = (path: string | undefined) => {
     const t = targetOf(path);
+    setShowMore(true);
+    setShowSettings(true);
     setTab(t.tab);
     if (t.typeIndex !== undefined) setTypeIndex(t.typeIndex);
     if (t.workflowIndex !== undefined) setWorkflowIndex(t.workflowIndex);
@@ -350,7 +398,11 @@ export function DraftEditor({
     setError(null);
     setConflictError(null);
     try {
-      const r = await call('methods.updateDraft', { key: methodKey, version, definition: def, ...(base ? { baseChecksum: base } : {}) });
+      const r = await writeDraft({ key: methodKey, version, definition: def, ...(base ? { baseChecksum: base } : {}) });
+      if (!r) {
+        setError(Object.assign(new Error('Enregistrer ce brouillon n’est pas permis à ce compte.'), { code: 'FORBIDDEN' }) as ApiError);
+        return false;
+      }
       setSaved(canonicalJson(r.definition));
       setBaseChecksum(r.checksum);
       setConflict(null);
@@ -488,6 +540,83 @@ export function DraftEditor({
 
   const warnings = report?.warnings ?? 0;
 
+  // Frise des étapes (SM-09). Chaque geste modifie le brouillon local comme toute autre saisie ; rien n'est enregistré seul.
+  const stepKey = def.phases.some((p) => p.key === selectedStep) ? selectedStep : (def.phases[0]?.key ?? null);
+  const positionOf = (next: MethodDefinition, key: string) => next.phases.findIndex((p) => p.key === key) + 1;
+  const askPanelFocus = (kind: PanelFocusRequest['kind']) => setPanelFocus((n) => ({ kind, n: (n?.n ?? 0) + 1 }));
+  const selectStep = (key: string) => {
+    setSelectedStep(key);
+    askPanelFocus('title');
+  };
+  const onAddStep = () => {
+    let n = def.phases.length + 1;
+    while (def.phases.some((p) => p.label === defaultStepName(n - 1))) n++;
+    const next = addStep(def, defaultStepName(n - 1), otherKeys);
+    const added = next.phases[next.phases.length - 1];
+    if (!added) return;
+    setDef(next);
+    setSelectedStep(added.key);
+    setUndo(null);
+    setAnnouncement(stepAddedMessage(next.phases.length, next.phases.length));
+    askPanelFocus('name');
+  };
+  const onMoveStep = (key: string, delta: number) => {
+    const next = moveStep(def, key, delta);
+    if (next === def || positionOf(next, key) === positionOf(def, key)) return;
+    setDef(next);
+    setSelectedStep(key);
+    setAnnouncement(stepMovedMessage(positionOf(next, key), next.phases.length));
+  };
+  const onMoveStepTo = (key: string, index: number) => {
+    const next = moveStepTo(def, key, index);
+    setDef(next);
+    setSelectedStep(key);
+    setAnnouncement(stepMovedMessage(positionOf(next, key), next.phases.length));
+  };
+  const onDuplicateStep = (key: string) => {
+    const next = duplicateStep(def, key, otherKeys);
+    const at = def.phases.findIndex((p) => p.key === key);
+    const copy = next.phases[at + 1];
+    if (!copy || next === def) return;
+    setDef(next);
+    setSelectedStep(copy.key);
+    setUndo(null);
+    setAnnouncement(stepDuplicatedMessage(at + 2, next.phases.length));
+  };
+  const confirmRemove = () => {
+    const key = removing;
+    setRemoving(null);
+    if (!key) return;
+    const at = def.phases.findIndex((p) => p.key === key);
+    const { def: next, removed } = removeStep(def, key);
+    if (!removed) return;
+    const neighbour = def.phases[at + 1]?.key ?? def.phases[at - 1]?.key ?? null;
+    setDef(next);
+    setSelectedStep(neighbour);
+    setTimelineFocus(neighbour);
+    setUndo({ removed, label: removed.step.label });
+    setAnnouncement(stepRemovedMessage(removed.step.label));
+  };
+  const undoRemove = () => {
+    if (!undo) return;
+    setDef(restoreStep(def, undo.removed));
+    setSelectedStep(undo.removed.step.key);
+    setTimelineFocus(undo.removed.step.key);
+    setAnnouncement(stepRestoredMessage(undo.label));
+    setUndo(null);
+  };
+  const openSettingsFor = (key: string) => {
+    const i = def.phases.findIndex((p) => p.key === key);
+    navigate(`phases[${i}].label`);
+  };
+  const removingStep = def.phases.find((p) => p.key === removing);
+  const removingCitations = removing ? stepCitations(def, removing) : null;
+  const goToTab = (t: EditorTab) => {
+    setShowMore(true);
+    setShowSettings(true);
+    setTab(t);
+  };
+
   return (
     <div className="page studio-editor">
       <header className="page-header">
@@ -530,11 +659,6 @@ export function DraftEditor({
 
       <ErrorBanner error={error} title={error ? 'Enregistrement impossible' : undefined} />
 
-      <section className="banner banner-info" aria-label="Réglages détaillés (mode expert)">
-        <strong>Réglages détaillés (mode expert).</strong> Tout ce que l’assistant a préparé se modifie ici, onglet par onglet. « {TRY_LABEL} » (en haut à
-        droite) vous laisse l’essayer avec quelques cartes ; quand elle vous convient, « Publier… » la rend disponible pour de nouveaux projets.
-      </section>
-
       <section className={`studio-validation ${issues.length ? 'has-errors' : ''}`} aria-label="Validation de la méthode" aria-live="polite">
         {validating && issues.length === 0 ? (
           <span className="muted">Validation en cours…</span>
@@ -545,7 +669,7 @@ export function DraftEditor({
               <>
                 {' '}
                 —{' '}
-                <button type="button" className="link-button" onClick={() => setTab('simulation')}>
+                <button type="button" className="link-button" onClick={() => goToTab('simulation')}>
                   voir la simulation
                 </button>
               </>
@@ -558,6 +682,59 @@ export function DraftEditor({
             <IssuesList issues={issues} onNavigate={navigate} />
           </>
         )}
+      </section>
+
+      <PhaseTimeline
+        phases={def.phases}
+        selectedKey={stepKey}
+        canEdit={canEdit}
+        announcement={announcement}
+        onSelect={selectStep}
+        onAdd={onAddStep}
+        onMove={onMoveStep}
+        onMoveTo={onMoveStepTo}
+        onDuplicate={onDuplicateStep}
+        onRemove={setRemoving}
+        focusKey={timelineFocus}
+        onFocused={() => setTimelineFocus(null)}
+      />
+      {otherKeysError && <p className="muted small">Les clés des autres versions de la méthode n’ont pas pu être relues : une étape neuve ne peut pas être garantie différente de celles-ci.</p>}
+      {canEdit && undo && (
+        <div className="banner banner-info studio-undo">
+          Étape « {undo.label} » retirée.{' '}
+          <Button size="sm" onClick={undoRemove}>
+            {FRISE.undoRemove}
+          </Button>
+        </div>
+      )}
+      {stepKey && (
+        <StepPanel
+          def={def}
+          stepKey={stepKey}
+          canEdit={canEdit}
+          onRename={(label) => setDef(renameStep(def, stepKey, label))}
+          onOpenSettings={() => openSettingsFor(stepKey)}
+          onEscape={() => setTimelineFocus(stepKey)}
+          focusRequest={panelFocus}
+        />
+      )}
+
+      <div className="studio-more">
+        <Button aria-expanded={showMore} aria-controls="studio-more-panel" onClick={() => setShowMore(!showMore)}>
+          {FRISE.moreOptions}
+          <span aria-hidden="true"> {showMore ? '▾' : '▸'}</span>
+        </Button>
+        {showMore && (
+          <div id="studio-more-panel" className="studio-more-panel">
+            <Button aria-expanded={showSettings} aria-controls="studio-settings" onClick={() => setShowSettings(!showSettings)}>
+              {FRISE.detailedSettings}
+              <span aria-hidden="true"> {showSettings ? '▾' : '▸'}</span>
+            </Button>
+            {showSettings && (
+              <div id="studio-settings">
+      <section className="banner banner-info" aria-label="Réglages détaillés (mode expert)">
+        <strong>Réglages détaillés (mode expert).</strong> Tout ce que l’assistant a préparé se modifie ici, onglet par onglet. « {TRY_LABEL} » (en haut à
+        droite) vous laisse l’essayer avec quelques cartes ; quand elle vous convient, « Publier… » la rend disponible pour de nouveaux projets.
       </section>
 
       <Tabs label="Parties de la méthode" tabs={TABS} active={tab} onChange={setTab} />
@@ -618,7 +795,44 @@ export function DraftEditor({
           </div>
         )}
       </div>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
 
+      {removing && removingStep && removingCitations && (
+        <Modal
+          title={removeStepTitle(removingStep.label)}
+          onClose={() => setRemoving(null)}
+          footer={
+            <>
+              <Button data-autofocus onClick={() => setRemoving(null)}>
+                {FRISE.cancel}
+              </Button>
+              <Button variant="danger" onClick={confirmRemove}>
+                {FRISE.confirmRemove}
+              </Button>
+            </>
+          }
+        >
+          <p>{citationsSentence(removingCitations)}</p>
+          {removingCitations.exitPoints.length + removingCitations.expectedTypes.length + removingCitations.starterItems.length > 0 && (
+            <ul>
+              {removingCitations.exitPoints.map((x, i) => (
+                <li key={`p${i}`}>Point de validation : {x}</li>
+              ))}
+              {removingCitations.expectedTypes.map((t) => (
+                <li key={`t${t.key}`}>Éléments attendus : {t.label}</li>
+              ))}
+              {removingCitations.starterItems.map((x, i) => (
+                <li key={`d${i}`}>Élément de départ : {x}</li>
+              ))}
+            </ul>
+          )}
+          <p>{REMOVE_REASSURANCE}</p>
+        </Modal>
+      )}
       {conflict && (
         <Modal
           title="Brouillon modifié ailleurs"
