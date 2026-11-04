@@ -692,6 +692,24 @@ Cas particuliers : si Q3 reçoit la réponse 3, CAL-g et la partie « référenc
 
 2026-11-04 — **Accord d'ORCH avant lancement du lot CAL-b** (D-142) : décisions d'ORCH ci-dessus ; annonces P-6 écrites (COORD, K, SD, S) ; SM-02 tourne en parallèle sur des fichiers neufs d'essai seulement. Enchaîne SANS demander de validation ; arrête-toi à la fin prouvée et poussée du lot CAL-b, ou si une décision manque réellement. Aucun écran ni nombre changé dans ce lot. Leçons : e2e COMPLET avant de livrer ; `decisionFor`/`callFor` (D-121) ; aucune lecture ajoutée au tableau de bord ; dates injectées ; jamais d'essai qui fige des totaux de tout le produit ; pousse souvent.
 
+- 2026-11-04, **CAL-b** (session `claude/cal-b-contrat`), départ sur la tête `9b17250eb7e11b86e199929602de7ae78a78c03b` de `claude/scr-integration` (la branche existait déjà sur ce SHA, arbre propre). Étape 0, un point par ligne :
+  - 1. `git fetch --all --prune` fait ; `git rev-parse HEAD` = `9b17250e` (D-142 au sommet, CAL-a intégré D-141).
+  - 2. Registre : ligne du chantier (actif, lot CAL-b lancé D-142) et fonction `CAL.contrat-jours` (`:648`, prévu) présentes.
+  - 3. D-132 (1) et (2), D-136 (Q1, Q2, Q3, Q6, Q7, Q8), « Décisions d'ORCH avant CAL-b » (D-142) relus : aucune réponse ne manque.
+  - 4. `node scripts/controle/check-overlaps.mjs --statique --chantier CAL-JOURS-DE-TRAVAIL` : « aucun chevauchement trouvé ».
+  - 5. Branches non intégrées (P-8) : `git grep -i 'workcal|workdays|frenchHolidays'` sur les 129 branches distantes : seules `cal-a-domaine`, `cal-b-contrat` et `orchestration-base` (= CAL-a intégré) ; aucun calendrier, jour férié ni absence dupliqué.
+  - 6. Liste fermée des fichiers : celle de « Fichiers attribués » (CAL-b). Rien d'autre modifié (`git diff --stat` en fin de lot).
+  - 7. Annonces P-6 : écrites par ORCH le 2026-11-04 (COORD, K, SD, S) ; passages accordés pour les fichiers communs listés ; aucun autre fichier d'un autre chantier touché.
+  - 8. Listes énumérées à la main, valeurs d'avant : plafond des méthodes toujours permises `access.test.ts` 83 (`workcal.get` en ajoute une : **84**, attribué) ; liste des groupes du catalogue (`access.test.ts:507`, + `workcal`) ; `RECOVERY_FIELDS` (+ `workcal.setTeam: none()`) ; `EXCEPTIONS` de `f3b-garde-inventaire` (+ `workcal.setTeam`) ; `migrations-frozen` (+ `workcal.0001_init`) ; `DUE_METHODS`, écrans `projectfile.*` de `f1a-sans-migration`, `t12-echeances-ecrans-sources`, balayages `*-sans-effet` : non touchés (aucun écran, aucun nombre). `HISTORY_KINDS` (`core.ts:59`, hors attribution) : voir Demande 17.
+  - 9. E2e partant du jour réel : aucun n'est touché (aucun appelant du domaine ni écran ; le calendrier n'est lu par aucun nombre).
+  - 10. Fichiers communs : T12c et sa correction D-132 (5) sont intégrés (D-134, D-141) ; passages accordés par ORCH le 2026-11-04.
+- 2026-11-04, CAL-b, étape 1 : essais rouges d'abord, constatés : `cal-feries` + `cal-resolution` (8 essais en échec, modules absents) puis intégration `cal-workcal-{api,droits,portees}` (« Opération inconnue : workcal.* », module absent). Quelques attendus écrits à la main étaient faux (mon compte de jours : 4 et non 3 pour mar-mer-ven-lun, et mer-jeu-ven-lun) : corrigés dans l'essai, code inchangé.
+- 2026-11-04, CAL-b, étape 2 :
+  - domaine : `workdays.ts` (demi-journées `DayPart`, rythme de deux semaines ancré sur un lundi, intervalles « travaillés quand même », fériés fournis par rappel `holidays(year)`, `workParts`, `workWeight`, `workWeightBetween`) ; `public-holidays.ts` (`frenchHolidays`, `holidayDates`, `HOLIDAY_KEYS`, **`HOLIDAYS_ARE_HYPOTHESIS = true`**, liste [H]) ; `workcal-resolve.ts` (`calendarFor`, règle des noms PD-5, `originOf`, `normalizeRhythm`) ;
+  - contrat `workcal.get` et `workcal.setTeam` ; module `workcal` (migration `workcal.0001_init`, quatre tables de portée espace, lecteur `read.ts`, service, index) ; catalogue (`workcal.get` toujours permise, `workcal.setTeam` administration) ; `RECOVERY_FIELDS` ; `EXCEPTIONS` de F3B ; Journal (`workcal.team_set`, dates comprises) ; crochet d'écran `src/renderer/api/workcal.ts` ; `docs/CONTRACTS.md` (une ligne).
+  - choix de la session (réversibles) : identifiants de ligne **déterministes** tirés de la date (pas d'`newEntityId()`), pour que le rejeu d'un état absolu sur un poste dont l'état diffère ne diverge pas ; pas de date de création (qui et quand : Journal) ; événement de genre `workspace` (Demande 17) ; état de départ = ligne d'équipe absente (`source: 'default'`) ; rythme non daté (pas de `starts_on` : « rythme daté » relève de CAL-c, seconde migration additive possible).
+- 2026-11-04, CAL-b, étape 3, preuve : voir « Limites du lot CAL-b » (commandes et résultats exacts).
+
 ## Demandes au coordinateur
 
 1. Inscrire `CAL-JOURS-DE-TRAVAIL` au registre :
@@ -720,6 +738,10 @@ Cas particuliers : si Q3 reçoit la réponse 3, CAL-g et la partie « référenc
 
 15. (CAL-a) Le registre n'a que la ligne du chantier : inscrire les fonctions `CAL.domaine-jours` (et `CAL.pâques` ou une entrée équivalente) avec leurs fichiers, pour que CAL-b à CAL-j les citent par fonction.
 16. (CAL-a, choix de forme réversibles, à ratifier avant CAL-b) : (a) rythme d'une semaine donné en jours ISO 1 à 7 (1 = lundi) ; (b) priorité « travaillé quand même » > fermé > rythme (Q1) ; (c) `workdaysLeft` rend 0 une fois l'échéance passée (le « en retard de N jours » de Q4 reste à CAL-d) ; (d) `addWorkdays(from, 0)` rend `from` sans le corriger, `n ≥ 1` rend le n-ième jour de travail après `from`, départ exclu (bouton « dans N jours » de Q4) ; (e) erreurs en `RangeError`. CAL-b y ajoutera demi-journées et rythme de deux semaines.
+
+17. (CAL-b) Genre d'événement `workcal_team` : l'énumération `HISTORY_KINDS` (`src/core/contracts/api/core.ts:59`, relevée par `tests/integration/tl2-historique-api.test.ts`) et les libellés de `backup/audit.ts:ENTITY_KIND_LABELS` ne sont pas attribués à CAL-b. En attendant, l'événement `workcal.team_set` est écrit avec `entityKind: 'workspace'`, `entityId: 'workcal_team'` (libellé du Journal : « Jours de travail », par le module). Si ORCH ajoute `workcal_team` aux deux listes, CAL-c remplace le genre (une ligne dans `workcal/service.ts`, deux dans les essais).
+18. (CAL-b) Liste des fériés **[H]** : à faire confirmer par le propriétaire (Code du travail L3133-1 et L3134-13) avant toute livraison ; `HOLIDAYS_ARE_HYPOTHESIS` (`public-holidays.ts`) et `holidaysConfirmed` (contrat) passent à vrai à cette confirmation, avec l'essai `cal-feries.test.ts` (« marquée hypothèse »).
+19. (CAL-b) Pour CAL-c : le mécanisme « chacun écrit les siens » (Demande 10) reste à décider ; les tables des personnes existent, vides, sans méthode d'écriture. Pour CAL-d : l'exception nominative de `check-boundaries.mjs` pour `rules/service.ts` → `workcal/read.ts` (`readCalendarOf`) est à ajouter avec CAL-d ; aucune exception n'a été nécessaire ici (le seul consommateur est le module lui-même et les essais).
 
 ## Limites
 
