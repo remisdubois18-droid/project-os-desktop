@@ -1,12 +1,13 @@
 /**
- * Jours de travail (CAL-a, D-132 (1) et (2), D-136) : domaine pur, sans horloge, sans réseau, sans dépendance.
- * Journées entières, rythme d'une semaine, jours fermés, jours « travaillé quand même ». Les demi-journées, le rythme de
- * deux semaines et la liste des jours fériés relèvent de CAL-b.
+ * Jours de travail (CAL-a, D-132 (1) et (2), D-136 ; CAL-b : demi-journées, rythme de deux semaines, fériés) : domaine pur, sans
+ * horloge, sans réseau, sans dépendance. Journées entières ou demi-journées, rythme d'une ou de deux semaines (la seconde ancrée sur
+ * un lundi, jamais sur la parité des semaines ISO), jours fermés, jours « travaillés quand même », jours fériés fournis par l'appelant.
  *
  * Compte de D-132 (1) : les jours de travail qui restent, le jour même et le jour d'échéance compris. Lundi à vendredi,
- * échéance le lundi 10 août 2026 : le jeudi 6 → 3, le samedi 8 → 1, le lundi 10 → 1.
+ * échéance le lundi 10 août 2026 : le jeudi 6 → 3, le samedi 8 → 1, le lundi 10 → 1. Une demi-journée travaillée compte 1 pour une
+ * alerte (`countWorkdays`, `workdaysLeft`) et 0,5 pour la charge (`workWeight`, `workWeightBetween`, D-136 Q6).
  *
- * Priorité d'un jour : « travaillé quand même » > fermé > rythme de la semaine (Q1 : les fermetures valent pour tous
+ * Priorité d'un jour, par demi-journée : « travaillé quand même » > fermé ou férié > rythme (Q1 : les fermetures valent pour tous
  * sauf jour noté travaillé). Aucune fonction ne déplace une date (D-112 (7)).
  *
  * Étapes bornées par construction : toute date est entre 2000-01-01 et 2999-12-31 (au plus 365 243 jours parcourus).
@@ -21,27 +22,67 @@ export const MAX_DATE = '2999-12-31';
 const MIN_DAY = dayNumber(MIN_DATE);
 const MAX_DAY = dayNumber(MAX_DATE);
 
+/** Partie de journée : toute la journée, le matin seulement, l'après-midi seulement. */
+export type DayPart = 'day' | 'am' | 'pm';
+const BITS: Readonly<Record<DayPart, number>> = { am: 1, pm: 2, day: 3 };
+
+function bitsOf(part: unknown): number {
+  if (part === undefined) return 3;
+  if (part === 'day' || part === 'am' || part === 'pm') return BITS[part];
+  throw new RangeError(`Partie de journée inconnue : ${String(part)}`);
+}
+
 export interface ClosedRange {
   /** Premier jour fermé (AAAA-MM-JJ), compris. */
   readonly from: string;
   /** Dernier jour fermé, compris. */
   readonly to: string;
+  /** Partie fermée de chaque jour de l'intervalle ; défaut : la journée entière. */
+  readonly part?: DayPart;
 }
 
+/** Jour « travaillé quand même » (journée entière par défaut). */
+export interface WorkedDay {
+  readonly day: string;
+  readonly part?: DayPart;
+}
+
+/** Jour du rythme : numéro 1 à 7 (journée entière) ou numéro et partie. */
+export type RhythmDay = number | { readonly day: number; readonly part?: DayPart };
+
+/** Jours fériés d'une année (AAAA-MM-JJ), fournis par l'appelant (le domaine n'en connaît aucun). */
+export type HolidaysOfYear = (year: number) => readonly string[];
+
 export interface WorkCalendarInput {
-  /** Jours travaillés chaque semaine : 1 = lundi … 7 = dimanche. Au moins un. */
-  readonly weekdays: readonly number[];
+  /** Rythme d'une semaine en journées entières : 1 = lundi … 7 = dimanche. Raccourci de `weeks: [weekdays]`. */
+  readonly weekdays?: readonly number[];
+  /**
+   * Rythme d'une ou de deux semaines (une des deux peut être vide, pas toutes). Deux semaines : `anchor` donne un lundi, début de la
+   * première semaine ; le rythme se poursuit vers le passé et vers l'avenir. Jamais la parité des semaines ISO.
+   */
+  readonly weeks?: readonly (readonly RhythmDay[])[];
+  /** Lundi d'ancrage (2000 à 2999) : obligatoire pour deux semaines, interdit pour une. */
+  readonly anchor?: string;
   /** Fermetures (fermeture de l'équipe, absences) : intervalles, bornes comprises. */
   readonly closed?: readonly ClosedRange[];
-  /** Jours « travaillés quand même » : l'emportent sur le rythme et sur les fermetures. */
-  readonly worked?: readonly string[];
+  /** Jours « travaillés quand même » : l'emportent sur le rythme, les fermetures et les fériés. */
+  readonly worked?: readonly (string | WorkedDay)[];
+  /** Intervalles « travaillés quand même » (même priorité que `worked`, sans les développer jour par jour). */
+  readonly workedRanges?: readonly ClosedRange[];
+  /** Jours fériés : comptent comme des fermetures de la journée entière. Appelée au plus une fois par année (mémorisée). */
+  readonly holidays?: HolidaysOfYear;
 }
 
 export interface WorkCalendar {
-  /** `weekdays[0]` = lundi … `weekdays[6]` = dimanche. */
-  readonly weekdays: readonly boolean[];
-  readonly closed: readonly { readonly from: number; readonly to: number }[];
-  readonly worked: ReadonlySet<number>;
+  /** Une ou deux semaines ; chaque semaine : 7 masques (0 = lundi … 6 = dimanche), matin = 1, après-midi = 2. */
+  readonly weeks: readonly (readonly number[])[];
+  /** Numéro de jour du lundi d'ancrage (deux semaines), sinon `null`. */
+  readonly anchor: number | null;
+  readonly closed: readonly { readonly from: number; readonly to: number; readonly bits: number }[];
+  readonly worked: ReadonlyMap<number, number>;
+  readonly workedRanges: readonly { readonly from: number; readonly to: number; readonly bits: number }[];
+  /** Jours fériés d'une année, en numéros de jour (mémorisés), ou `null`. */
+  readonly holidays: ((year: number) => ReadonlySet<number>) | null;
 }
 
 /** Date civile en numéro de jour, ou `RangeError` (forme, existence, 2000 à 2999). */
@@ -57,33 +98,119 @@ function weekdayIndex(day: number): number {
   return (((day + 3) % 7) + 7) % 7;
 }
 
-/** Valide et fige un calendrier. Rythme vide, jour hors 1 à 7, intervalle à l'envers ou date impossible : `RangeError`. */
-export function createWorkCalendar(input: WorkCalendarInput): WorkCalendar {
-  const weekdays: boolean[] = [false, false, false, false, false, false, false];
-  for (const d of input.weekdays) {
-    if (!Number.isInteger(d) || d < 1 || d > 7) throw new RangeError(`Jour de semaine hors 1 à 7 : ${String(d)}`);
-    weekdays[d - 1] = true;
+function weekMask(week: readonly RhythmDay[]): number[] {
+  if (!Array.isArray(week)) throw new RangeError('Semaine de rythme invalide');
+  const masks = [0, 0, 0, 0, 0, 0, 0];
+  for (const entry of week) {
+    const day = typeof entry === 'number' ? entry : entry?.day;
+    if (!Number.isInteger(day) || (day as number) < 1 || (day as number) > 7) throw new RangeError(`Jour de semaine hors 1 à 7 : ${String(day)}`);
+    const bits = typeof entry === 'number' ? 3 : bitsOf(entry.part);
+    masks[(day as number) - 1]! |= bits;
   }
-  if (!weekdays.some(Boolean)) throw new RangeError('Rythme vide : au moins un jour de travail par semaine');
+  return masks;
+}
+
+/**
+ * Valide et fige un calendrier. Rythme vide, jour hors 1 à 7, partie inconnue, ancre absente (deux semaines), ancre qui n'est pas un
+ * lundi, plus de deux semaines, intervalle à l'envers ou date impossible : `RangeError`.
+ */
+export function createWorkCalendar(input: WorkCalendarInput): WorkCalendar {
+  if (input.weekdays !== undefined && input.weeks !== undefined) throw new RangeError('Rythme donné deux fois : weekdays ou weeks, pas les deux');
+  const source = input.weeks ?? (input.weekdays !== undefined ? [input.weekdays] : undefined);
+  if (!source) throw new RangeError('Rythme absent : au moins un jour de travail par semaine');
+  if (source.length < 1 || source.length > 2) throw new RangeError('Rythme d’une ou de deux semaines seulement');
+  const weeks = source.map((w) => Object.freeze(weekMask(w)));
+  if (!weeks.some((w) => w.some((m) => m !== 0))) throw new RangeError('Rythme vide : au moins un jour de travail par semaine');
+  let anchor: number | null = null;
+  if (weeks.length === 2) {
+    if (input.anchor === undefined) throw new RangeError('Rythme de deux semaines : l’ancre (un lundi) est obligatoire');
+    anchor = toDay(input.anchor, 'Ancre du rythme');
+    if (weekdayIndex(anchor) !== 0) throw new RangeError(`L’ancre du rythme doit être un lundi : ${input.anchor}`);
+  } else if (input.anchor !== undefined) {
+    throw new RangeError('Rythme d’une semaine : pas d’ancre');
+  }
   const closed = (input.closed ?? []).map((r) => {
     const from = toDay(r.from, 'Début de fermeture');
     const to = toDay(r.to, 'Fin de fermeture');
     if (to < from) throw new RangeError(`Fermeture à l'envers : ${r.from} > ${r.to}`);
-    return Object.freeze({ from, to });
+    return Object.freeze({ from, to, bits: bitsOf(r.part) });
   });
-  const worked = new Set((input.worked ?? []).map((w) => toDay(w, 'Jour travaillé')));
-  return Object.freeze({ weekdays: Object.freeze(weekdays), closed: Object.freeze(closed), worked });
+  const worked = new Map<number, number>();
+  for (const w of input.worked ?? []) {
+    const day = typeof w === 'string' ? toDay(w, 'Jour travaillé') : toDay(w.day, 'Jour travaillé');
+    worked.set(day, (worked.get(day) ?? 0) | (typeof w === 'string' ? 3 : bitsOf(w.part)));
+  }
+  const workedRanges = (input.workedRanges ?? []).map((r) => {
+    const from = toDay(r.from, 'Début de période travaillée');
+    const to = toDay(r.to, 'Fin de période travaillée');
+    if (to < from) throw new RangeError(`Période travaillée à l'envers : ${r.from} > ${r.to}`);
+    return Object.freeze({ from, to, bits: bitsOf(r.part) });
+  });
+  let holidays: WorkCalendar['holidays'] = null;
+  if (input.holidays) {
+    const provider = input.holidays;
+    const memo = new Map<number, ReadonlySet<number>>();
+    holidays = (year) => {
+      let set = memo.get(year);
+      if (!set) {
+        set = new Set(provider(year).map((d) => toDay(d, 'Jour férié')));
+        memo.set(year, set);
+      }
+      return set;
+    };
+  }
+  return Object.freeze({ weeks: Object.freeze(weeks), anchor, closed: Object.freeze(closed), worked, workedRanges: Object.freeze(workedRanges), holidays });
+}
+
+/** Masque des demi-journées travaillées (matin = 1, après-midi = 2). */
+function maskAt(cal: WorkCalendar, day: number): number {
+  let week = cal.weeks[0]!;
+  if (cal.anchor !== null) {
+    const monday = day - weekdayIndex(day);
+    const n = Math.floor((monday - cal.anchor) / 7);
+    week = cal.weeks[((n % 2) + 2) % 2]!;
+  }
+  let mask = week[weekdayIndex(day)]!;
+  let closedBits = 0;
+  for (const r of cal.closed) if (day >= r.from && day <= r.to) closedBits |= r.bits;
+  if (cal.holidays && cal.holidays(new Date(day * 86_400_000).getUTCFullYear()).has(day)) closedBits = 3;
+  mask &= ~closedBits;
+  let workedBits = cal.worked.get(day) ?? 0;
+  for (const r of cal.workedRanges) if (day >= r.from && day <= r.to) workedBits |= r.bits;
+  return mask | workedBits;
 }
 
 function workdayAt(cal: WorkCalendar, day: number): boolean {
-  if (cal.worked.has(day)) return true;
-  if (cal.closed.some((r) => day >= r.from && day <= r.to)) return false;
-  return cal.weekdays[weekdayIndex(day)] === true;
+  return maskAt(cal, day) !== 0;
 }
 
-/** Le jour `iso` est-il un jour de travail ? */
+/** Le jour `iso` est-il un jour de travail (au moins une demi-journée) ? */
 export function isWorkday(cal: WorkCalendar, iso: string): boolean {
   return workdayAt(cal, toDay(iso));
+}
+
+/** Demi-journées travaillées du jour `iso`. */
+export function workParts(cal: WorkCalendar, iso: string): { am: boolean; pm: boolean } {
+  const mask = maskAt(cal, toDay(iso));
+  return { am: (mask & 1) !== 0, pm: (mask & 2) !== 0 };
+}
+
+/** Poids du jour pour la charge : 1 (journée), 0,5 (une demi-journée) ou 0. Une alerte compte 1 dès qu'il y a une demi-journée. */
+export function workWeight(cal: WorkCalendar, iso: string): 0 | 0.5 | 1 {
+  const mask = maskAt(cal, toDay(iso));
+  return mask === 3 ? 1 : mask === 0 ? 0 : 0.5;
+}
+
+/** Somme des poids de `from` à `to`, bornes comprises (charge, D-136 Q6) ; 0 si `to` précède `from`. */
+export function workWeightBetween(cal: WorkCalendar, from: string, to: string): number {
+  const a = toDay(from);
+  const b = toDay(to);
+  let n = 0;
+  for (let day = a; day <= b; day += 1) {
+    const mask = maskAt(cal, day);
+    n += mask === 3 ? 1 : mask === 0 ? 0 : 0.5;
+  }
+  return n;
 }
 
 /** Nombre de jours de travail de `from` à `to`, bornes comprises ; 0 si `to` précède `from`. */
