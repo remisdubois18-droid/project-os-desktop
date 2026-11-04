@@ -1,0 +1,99 @@
+{
+  "cle": "builtin.simple",
+  "version": "1.3.0",
+  "nom": "Méthode simple",
+  "origine": "builtin",
+  "pur": {
+    "empreinte": "bf95f8736bef0c60f3b81fe857a4d49577ee3cfc56f7a370b832ef2ac1e5b171",
+    "validation": {
+      "ok": true,
+      "problemes": []
+    },
+    "simulation": [],
+    "comptes": {
+      "typesObjet": 3,
+      "workflows": 3,
+      "etapes": 0,
+      "vues": 6,
+      "champsProjet": 4,
+      "reglesDeType": 2,
+      "rolesProjet": 0,
+      "prerequisEtapes": 0,
+      "prerequisCloture": 0
+    },
+    "etapes": [],
+    "cloture": {
+      "jalon": null,
+      "evaluationProjetVide": []
+    },
+    "livrables": [],
+    "documents": [],
+    "reunions": {
+      "types": [
+        "reunion"
+      ],
+      "configuration": {
+        "config": {
+          "meetingTypes": [
+            {
+              "key": "generique",
+              "label": "Réunion",
+              "description": "Type de réunion par défaut (aucune configuration dans la méthode).",
+              "sections": [
+                {
+                  "key": "participants",
+                  "kind": "participants",
+                  "title": "Participants"
+                },
+                {
+                  "key": "faits",
+                  "kind": "facts",
+                  "title": "Faits et échanges"
+                },
+                {
+                  "key": "valide",
+                  "kind": "validated",
+                  "title": "Décisions et actions validées"
+                },
+                {
+                  "key": "en_attente",
+                  "kind": "pending",
+                  "title": "Propositions en attente"
+                },
+                {
+                  "key": "incertain",
+                  "kind": "uncertain",
+                  "title": "Points incertains"
+                }
+              ]
+            }
+          ]
+        },
+        "source": "default",
+        "issues": []
+      }
+    },
+    "elementsDeDepart": {
+      "nombre": 0,
+      "elements": [],
+      "problemesPublication": []
+    },
+    "champsCriticite": []
+  },
+  "projet": {
+    "etapes": [],
+    "courante": null,
+    "jalonCourant": null,
+    "verificationsCourantes": [],
+    "peutValider": false,
+    "derogable": false,
+    "roles": [],
+    "cloture": {
+      "statut": "active",
+      "etapesToutesPassees": true,
+      "verifications": [],
+      "peutCloturer": true,
+      "derogable": false
+    }
+  }
+}
