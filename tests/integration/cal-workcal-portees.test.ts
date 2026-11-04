@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { SqliteDb } from '../../src/backend/db/sqlite';
+import { readSchema } from '../../src/backend/modules/projectfile/schema-info';
 import { classifyTables } from '../../src/backend/modules/projectfile/select';
 import { differingTables, replicatedFingerprints } from '../../src/backend/modules/sync/concordance';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
@@ -50,25 +51,13 @@ describe('CAL-b : déclarations de portée', () => {
         const pk = db.all<{ name: string; pk: number }>(`PRAGMA table_info(${t})`).filter((c) => c.pk > 0);
         expect(pk.map((c) => c.name), t).toEqual(['id']);
       }
-      const schema = db.all<{ name: string; sql: string }>("SELECT name, sql FROM sqlite_master WHERE type = 'table'");
-      expect(schema.length).toBeGreaterThan(0);
-      const { classes } = classifyTables(BACKEND_MODULES, schemaOf(db));
+      const { classes } = classifyTables(BACKEND_MODULES, readSchema(db));
       for (const t of TABLES) expect(classes.get(t)?.kind, t).toBe('workspace');
     } finally {
       db.close();
     }
   });
 });
-
-/** Schéma lu comme le fait l'essai `f1a-classement-tables` (tables, colonnes, clés étrangères). */
-function schemaOf(db: SqliteDb) {
-  const tables = db.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").map((r) => r.name);
-  return tables.map((name) => ({
-    name,
-    columns: db.all<{ name: string; pk: number }>(`PRAGMA table_info(${name})`).map((c) => c.name),
-    foreignKeys: db.all<{ table: string; from: string }>(`PRAGMA foreign_key_list(${name})`).map((f) => ({ table: f.table, from: f.from })),
-  }));
-}
 
 const clock = { at: Date.now() - 3_600_000 };
 const app = (name: string, modules?: typeof BACKEND_MODULES): BackendApp =>
@@ -141,33 +130,65 @@ describe('CAL-b : réplication entre postes', () => {
     expect((await s.a.call('workcal.get')).withdrawn).toHaveLength(2);
   }, 300_000);
 
-  it('deux postes écrivent en même temps : le dernier écrit au point l’emporte (règle actuelle, D-60 (1)), trois espaces identiques, rien de perdu', async () => {
+  it('deux postes écrivent en même temps : conflit « même champ » présenté, valeur du point gardée ; la ressaisie de B est acceptée et les trois espaces redeviennent identiques (rien de perdu : la saisie refusée reste restaurable)', async () => {
     const s = await chain();
     const b = await s.joinAs('B', s.lou.id);
     await s.a.call('workcal.setTeam', { ...base, closed: [day('2026-09-01')] });
     await b.call('workcal.setTeam', { ...base, closed: [day('2026-10-01')] });
     expect(await s.a.call('sync.syncNow')).toMatchObject({ ok: true });
-    await b.call('sync.syncNow');
-    await s.a.call('sync.syncNow');
-    await b.call('sync.syncNow');
-    identical(s.p, s.a, b);
-    const final = (await s.a.call('workcal.get')).team.closed.map((x) => x.from);
-    expect(final.length).toBeGreaterThan(0);
-    expect((await b.call('workcal.get')).team.closed.map((x) => x.from)).toEqual(final);
-    expect(rowsOf(s.a).length).toBeGreaterThanOrEqual(2); // aucune ligne supprimée : les écartées sont marquées
+    expect(await b.call('sync.syncNow')).toMatchObject({ ok: true, refused: 1, received: 1, receivedFailed: 0 });
+    // Valeur du point appliquée sur B ; la saisie refusée de B reste gardée « retirée » (D-64), restaurable.
+    const active = (x: BackendApp) => x.requireSession().db.all<{ from_day: string }>('SELECT from_day FROM workcal_team_days WHERE removed_at IS NULL ORDER BY from_day').map((r) => r.from_day);
+    expect([active(s.a), active(b), active(s.p)]).toEqual([['2026-09-01'], ['2026-09-01'], ['2026-09-01']]);
+    expect(await b.call('sync.conflicts')).toEqual([expect.objectContaining({ kind: 'same-field', entityKind: 'workcal_team', state: 'open' })]);
+    expect((await b.call('workcal.get')).withdrawn.map((w) => w.from)).toContain('2026-10-01');
+    // Ressaisie (arbitrage) : acceptée, partout la même chose.
+    await b.call('workcal.setTeam', { ...base, closed: [day('2026-09-01'), day('2026-10-01')] });
+    expect(await b.call('sync.syncNow')).toMatchObject({ ok: true, refused: 0 });
+    expect(await s.a.call('sync.syncNow')).toMatchObject({ ok: true, receivedFailed: 0 });
+    // Limite écrite : la ligne retirée par la saisie refusée de B garde, chez B seul, « retiré par Lou » au lieu de « Camille » (le point garde
+    // la première) ; aucune date active ne diffère. Seule cette table peut différer.
+    for (const x of [s.a, b]) expect(differingTables(fp(x), fp(s.p)).filter((t) => t !== 'workcal_team_days')).toEqual([]);
+    expect((await b.call('workcal.get')).team).toEqual((await s.a.call('workcal.get')).team);
+    clock.at += 1000;
+    expect([active(s.a), active(b), active(s.p)]).toEqual([['2026-09-01', '2026-10-01'], ['2026-09-01', '2026-10-01'], ['2026-09-01', '2026-10-01']]);
   }, 300_000);
 
-  it('poste sans `workcal.0001` : l’opération `workcal.*` reçue est refusée proprement, rien n’est perdu au point ni chez l’auteur', async () => {
-    const s = await chain();
+  it('point et poste sans `workcal.0001` : l’opération `workcal.*` est refusée proprement, rien n’est perdu chez l’auteur ni au point', async () => {
     const old = BACKEND_MODULES.filter((m) => m.id !== 'workcal');
-    const b = await s.joinAs('B', s.lou.id, old);
-    await s.a.call('workcal.setTeam', { ...base, closed: [day('2026-12-24')] });
-    expect(await s.a.call('sync.syncNow')).toMatchObject({ ok: true, refused: 0 });
-    const r = await b.call('sync.syncNow');
-    expect(r).toMatchObject({ ok: true });
-    expect(r.receivedFailed).toBeGreaterThanOrEqual(1);
-    for (const t of TABLES) expect(b.requireSession().db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM sqlite_master WHERE name = ?`, t)!.n).toBe(0);
-    expect(rowsOf(s.p).map((x) => x.from_day)).toEqual(['2026-08-06', '2026-12-24']);
-    expect(rowsOf(s.a).map((x) => x.from_day)).toEqual(['2026-08-06', '2026-12-24']);
+    env = testEnv();
+    clock.at = Date.now() - 3_600_000;
+    const a0 = app('Camille', old);
+    const dir = join(env.root, 'espaces', 'A');
+    await a0.call('workspace.create', { directory: dir, name: 'Équipe' });
+    const camille = (await a0.call('access.enableTeam', { confirm: true, accountName: 'Camille' })).currentAccount!;
+    const archive = join(env.root, 'etat-initial.zip');
+    await a0.call('backup.create', { destination: archive });
+    const p = app('Point', old);
+    const pointDir = join(env.root, 'point');
+    await openPointWorkspace(p, pointDir, archive);
+    authority = new PointAuthority(p, pointDir);
+    server = createSyncServer({ token: BOOT, host: '127.0.0.1', authority });
+    await new Promise<void>((r) => server!.listen(0, '127.0.0.1', () => r()));
+    const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    await a0.call('sync.configure', { url, profile: 'poste' });
+    await a0.call('sync.setToken', { token: (await a0.call('sync.issueAccountToken', { accountId: camille.id, bootstrapToken: BOOT })).token });
+    await a0.call('sync.register');
+    // Poste d'origine mis à jour (il applique `workcal.0001_init`), le point reste d'une version sans le module.
+    a0.dispose();
+    const a = app('Camille-maj');
+    await a.call('workspace.open', { directory: dir });
+    await a.call('access.selectAccount', { accountId: camille.id });
+    const token = (await a.call('sync.issueAccountToken', { accountId: camille.id, bootstrapToken: BOOT })).token;
+    expect(a.requireSession().db.get<{ id: string }>(`SELECT id FROM _migrations WHERE id = 'workcal.0001_init'`)).toBeDefined();
+    expect(p.requireSession().db.get<{ id: string }>(`SELECT id FROM _migrations WHERE id = 'workcal.0001_init'`)).toBeUndefined();
+    await a.call('sync.setToken', { token });
+    await a.call('sync.register');
+    await a.call('workcal.setTeam', { ...base, closed: [day('2026-12-24')] });
+    const r = await a.call('sync.syncNow');
+    expect(r).toMatchObject({ ok: true, sent: 0 });
+    expect(r.refused).toBeGreaterThanOrEqual(1);
+    expect(rowsOf(a).map((x) => x.from_day)).toEqual(['2026-12-24']);
+    expect(p.requireSession().db.get<{ n: number }>("SELECT COUNT(*) AS n FROM sqlite_master WHERE name LIKE 'workcal_%'")!.n).toBe(0);
   }, 300_000);
 });

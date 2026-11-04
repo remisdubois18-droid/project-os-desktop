@@ -61,7 +61,7 @@ describe('CAL-b : workcal.setTeam', () => {
       holidaysOff: [{ year: 2026, key: 'lundi-de-pentecote' }],
     };
     const r = await a.call('workcal.setTeam', set);
-    expect(r.team).toMatchObject({ source: 'team', rhythm: MON_FRI, ...set, updatedBy: 'Testeur' });
+    expect(r.team).toMatchObject({ ...set, source: 'team', updatedBy: 'Testeur' });
     expect(r.team.updatedAt).toEqual(expect.any(String));
     expect(await a.call('workcal.get')).toEqual(r);
     // Lecteur serveur unique : le calendrier de personne se résout depuis la base (jeudi 6 au dimanche 9 fermés → mardi 4 compte 3 ; lundi 10).
