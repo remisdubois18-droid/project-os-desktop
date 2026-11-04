@@ -35,8 +35,8 @@ export function easterSunday(year: number): string {
   return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 
-/** Tant que la liste ci-dessous n'est pas relue à la source et confirmée par le propriétaire, elle reste une hypothèse [H]. */
-export const HOLIDAYS_ARE_HYPOTHESIS = true;
+/** Liste confirmée par le propriétaire le 2026-11-04 (D-143) : ce n'est plus une hypothèse. Le drapeau reste pour qu'une liste future non confirmée puisse l'être. */
+export const HOLIDAYS_ARE_HYPOTHESIS = false;
 
 export interface PublicHoliday {
   /** Clé stable (retrait pour une année). */

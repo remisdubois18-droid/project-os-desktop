@@ -11,8 +11,8 @@ const MON_FRI = [1, 2, 3, 4, 5];
 const dateOf = (year: number, key: string, alsace = false) => frenchHolidays(year, { alsaceMoselle: alsace }).find((h) => h.key === key)?.date;
 
 describe('CAL-b : fériés de métropole (L3133-1) [H]', () => {
-  it('la liste est marquée hypothèse, jusqu’à la confirmation du propriétaire', () => {
-    expect(HOLIDAYS_ARE_HYPOTHESIS).toBe(true);
+  it('la liste est confirmée par le propriétaire (D-143) : elle n’est plus marquée hypothèse', () => {
+    expect(HOLIDAYS_ARE_HYPOTHESIS).toBe(false);
   });
   it('2026 : onze fériés, rangés par date, avec leur clé stable', () => {
     const list = frenchHolidays(2026);
