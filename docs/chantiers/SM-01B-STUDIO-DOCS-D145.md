@@ -41,6 +41,8 @@
 
 2026-11-04 — **Étape 2 faite** : relecture indépendante (4 bloquants, 7 non bloquants ; bloquants corrigés), section « Report de D-145 » dans `COHERENCE_V2.md`, demandes ci-dessous.
 
+2026-11-04 — **Intégration et clôture par ORCH (D-148)** : vérification sur le produit assemblé : typecheck, frontières, chevauchements verts ; vitest complet (seul échec permanent `formats-matrix`) ; aucun fichier de `src/` modifié, e2e complet non rejoué (produit inchangé). Demandes A et B confiées à SM-03B ; C.1 : questions de SM-01 fermées par D-145 ; C.2 : dit au propriétaire (D-146) ; C.3 : un seul responsable de l'affichage d'office des dix méthodes, le lot SM-31 ; C.5 : restent ouverts. Chantier clos.
+
 ## Demandes au coordinateur
 
 **A. Parcours (`docs/studio/STUDIO_PARCOURS.md`, après SM-03)**
