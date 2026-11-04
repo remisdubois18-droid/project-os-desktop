@@ -1,3 +1,5 @@
+> **REMPLACÉ (2026-11-04).** Ce brouillon v0 est remplacé par la version 2 du contrôle : `docs/studio/phase0/COHERENCE_V2.md` (SM-01, réponses du propriétaire D-139). Conservé pour mémoire seulement ; ne pas s'en servir pour construire.
+
 # Contrôle de cohérence de la Phase 0 (brouillon v0, 2026-11-03)
 
 ## Verdict
