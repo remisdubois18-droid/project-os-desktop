@@ -16,6 +16,7 @@ import {
   MY_DAYS_TITLE,
   NOTHING_WITHDRAWN,
   NO_ACCOUNT_NOTE,
+  ACCOUNT_NAME_PROBLEM,
   ALREADY_THERE_PROBLEM,
   BEFORE_ACCOUNT_NOTE,
   ONLY_RECORDED_NOTE,
@@ -201,6 +202,13 @@ export function MyWorkDaysPage() {
       setSaved(false);
       return;
     }
+    // Le nom d'un compte ne crée jamais une seconde ligne « par nom » (masquée ensuite par celle du compte) : la personne
+    // s'écrit par son compte (D-156 (a), (b) ; intégration de CAL-c, D-157). Le serveur refuse de même.
+    if (other && namedLikeAnAccount(target, view.state.people, accounts)) {
+      setProblem(ACCOUNT_NAME_PROBLEM);
+      setSaved(false);
+      return;
+    }
     const bad = draftProblem(draft);
     setProblem(bad);
     setSaved(false);
@@ -208,8 +216,10 @@ export function MyWorkDaysPage() {
     setBusy(true);
     setError(null);
     try {
-      await savePersonDays(view, { account: target.account, name: target.account === null ? target.name : null, ...paramsOfDraft(draft) });
+      const after = await savePersonDays(view, { account: target.account, name: target.account === null ? target.name : null, ...paramsOfDraft(draft) });
       setSaved(true);
+      // Le brouillon repart de l'état enregistré, même quand le serveur n'a rien changé (aucune fausse alerte de la garde de sortie).
+      if (!other) setDraft(draftOf(personOf(after.people, target)));
       // La personne qui vient d'être créée devient la personne choisie : l'écran repart d'un état propre, sans brouillon en attente.
       if (other) {
         setPicked(targetValue(target));
