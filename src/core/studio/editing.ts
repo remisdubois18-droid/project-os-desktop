@@ -277,14 +277,72 @@ export function removeStep(def: MethodDefinition, key: string): { def: MethodDef
   return { def: { ...def, phases: def.phases.filter((_, i) => i !== index) }, removed: { step: structuredClone(step), index } };
 }
 
-/** Remet une étape retirée à sa place (bornée à la longueur actuelle) ; sans effet si sa clé existe déjà. Garde les modifications faites depuis. */
-export function restoreStep(def: MethodDefinition, removed: RemovedStep | null): MethodDefinition {
-  if (!removed || def.phases.some((p) => p.key === removed.step.key)) return def;
+/**
+ * Remet une étape retirée à sa place (bornée à la longueur actuelle). Si sa clé a été reprise entre-temps (onglet « Phases »,
+ * étape neuve), elle revient sous une clé neuve : son contenu n'est jamais perdu, et `renamed` le dit à l'appelant, qui ne
+ * doit annoncer que ce qui s'est passé. Garde les modifications faites depuis.
+ */
+export function restoreStepKeyed(def: MethodDefinition, removed: RemovedStep | null, usedKeys: readonly string[] = []): { def: MethodDefinition; key: string | null; renamed: boolean } {
+  if (!removed) return { def, key: null, renamed: false };
+  const taken = def.phases.some((p) => p.key === removed.step.key);
+  const step: PhaseDef = taken ? { ...structuredClone(removed.step), key: uniqueStepKey(removed.step.label || removed.step.key, def.phases, usedKeys) } : structuredClone(removed.step);
   const at = Math.min(removed.index, def.phases.length);
-  return { ...def, phases: [...def.phases.slice(0, at), structuredClone(removed.step), ...def.phases.slice(at)] };
+  return { def: { ...def, phases: [...def.phases.slice(0, at), step, ...def.phases.slice(at)] }, key: step.key, renamed: taken };
+}
+
+export function restoreStep(def: MethodDefinition, removed: RemovedStep | null, usedKeys: readonly string[] = []): MethodDefinition {
+  return restoreStepKeyed(def, removed, usedKeys).def;
+}
+
+/** Clés d'étape encore citées dans la définition (éléments de départ, autres blocs de modules), même si aucune étape ne les porte. */
+export function citedStepKeys(def: MethodDefinition): string[] {
+  const found = new Set<string>();
+  const walk = (node: unknown): void => {
+    if (Array.isArray(node)) return node.forEach(walk);
+    if (node === null || typeof node !== 'object') return;
+    for (const [name, value] of Object.entries(node)) {
+      if ((name === 'phase' || name === 'phaseKey') && typeof value === 'string') found.add(value);
+      else if (name === 'phases' && Array.isArray(value)) value.forEach((v) => typeof v === 'string' && found.add(v));
+      else walk(value);
+    }
+  };
+  walk(def.modules ?? {});
+  return [...found];
+}
+
+/** Clés des méthodes dont celle-ci est une copie, de proche en proche (filiation `derivedFromKey`), sans elle-même ; garde contre les cycles. */
+export function relatedMethodKeys(methodKey: string, summaries: readonly { key: string; derivedFromKey?: string | undefined }[]): string[] {
+  const parent = new Map<string, string>();
+  for (const m of summaries) if (m.derivedFromKey && m.derivedFromKey !== m.key) parent.set(m.key, m.derivedFromKey);
+  const out: string[] = [];
+  const seen = new Set<string>([methodKey]);
+  for (let k = parent.get(methodKey); k !== undefined && !seen.has(k); k = parent.get(k)) {
+    seen.add(k);
+    out.push(k);
+  }
+  return out;
+}
+
+/**
+ * Clés d'étape de toutes les autres versions de la méthode et de toutes les versions de ses ancêtres (ARB-I-12 : un projet de
+ * l'origine peut migrer vers la copie). Les lectures sont injectées ; un échec de lecture remonte à l'appelant.
+ */
+export async function collectOtherStepKeys(
+  methodKey: string,
+  version: string,
+  listAll: () => Promise<readonly { key: string; version: string; derivedFromKey?: string | undefined }[]>,
+  getRecord: (key: string, version: string) => Promise<{ definition: { phases: readonly { key: string }[] } }>,
+): Promise<string[]> {
+  const all = await listAll();
+  const family = new Set([methodKey, ...relatedMethodKeys(methodKey, all)]);
+  const records = await Promise.all(all.filter((m) => family.has(m.key) && !(m.key === methodKey && m.version === version)).map((m) => getRecord(m.key, m.version)));
+  return [...new Set(records.flatMap((r) => r.definition.phases.map((p) => p.key)))];
 }
 
 /** Ce qui cite une étape (liste de la confirmation de retrait, E07). */
+/** Nom d'un type d'éléments attendu que la méthode ne déclare plus : jamais sa clé. */
+export const UNKNOWN_TYPE_LABEL = 'Type d’éléments inconnu';
+
 export interface StepCitations {
   /** Libellés des points de validation de l'étape (aujourd'hui : son jalon de sortie). */
   exitPoints: string[];
@@ -315,7 +373,7 @@ export function stepCitations(def: MethodDefinition, key: string): StepCitations
   const others = Object.fromEntries(Object.entries(def.modules ?? {}).filter(([id]) => id !== STARTER_MODULE_ID));
   return {
     exitPoints: step?.exit ? [step.exit.label ?? 'Passage à l’étape suivante'] : [],
-    expectedTypes: (step?.deliverableTypes ?? []).map((k) => ({ key: k, label: def.objectTypes.find((t) => t.key === k)?.label ?? k })),
+    expectedTypes: (step?.deliverableTypes ?? []).map((k) => ({ key: k, label: def.objectTypes.find((t) => t.key === k)?.label ?? UNKNOWN_TYPE_LABEL })),
     starterItems: items.flatMap((i) => (i && typeof i === 'object' && (i as { phase?: unknown }).phase === key && typeof (i as { title?: unknown }).title === 'string' ? [(i as { title: string }).title] : [])),
     moduleRefs: countKeyRefs(others, key),
   };
