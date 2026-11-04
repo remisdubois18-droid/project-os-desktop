@@ -39,9 +39,18 @@
 2026-11-04 — **Étape 1, essais rouges** : `tests/integration/sm08-confidentialite.test.ts` (4 essais), joué sur le code d'origine : 3 rouges (« Utilisée par » 3 au lieu de ≤ 1 ; « 0 sur 1 conforme(s). » au lieu de la phrase ; texte de décision gardé avec le nombre), le 4ᵉ (lit tout, textes inchangés) vert comme témoin. `decisionFor`/`callFor` (D-121) : aides du client d'écran (essais unit-web) ; ces essais d'intégration appellent le service par `app.call` + `access.selectAccount`, sans client : non applicables.
 2026-11-04 — **Étape 2, correction** : `src/core/domain/phases.ts` (couverture, `partialCheckDetail`, `isItemCheckDetail`), `src/backend/modules/access/service.ts` (filtre `phases.*`/`closureOverview`, `METHOD_COUNT_VIEWS`, `readableProjectCount`, note `ACCESS_NOTICES` : limite levée). Les 4 essais verts ; rouge constaté sans la correction (stash de `src`).
 
+2026-11-04 — **Étape 3, preuve exécutée** : typecheck, `lint:boundaries`, `lint:overlaps` verts ; vitest `sm08-*` 4/4 ; essais de fuite (73 fichiers) verts après mise à jour d'`acces-fuites-listes.test.ts` ; vitest complet : 12 815 réussis, 19 échecs, tous connus du conteneur (lecteur OneNote absent : `documents-one` ×4, `formats-pieces` ×2, `formats-matrix`, `one-wasm-component` ×10, `one-wasm-parity` ×2), non corrigés ; `npm run build` à 0 ; e2e ciblé comptes limités (`access`, `access-consequences-reach`, `copie-partielle`) 4/4 ; e2e COMPLET : 456 réussis, 7 ignorés, 1 échec connu (`documents-one.spec.ts`, lecteur OneNote). Rien sous Windows.
+
 ## Demandes au coordinateur
 
+- **Essai hors attribution modifié** : `tests/integration/acces-fuites-listes.test.ts` figeait la limite des textes chiffrés (« n sur m conformes » sur tout le projet) que SM-08 lève (ARB-I-17, annoncé). Modifié au minimum (compare message et état, plus le texte chiffré ; commentaire de renvoi). À ratifier par COORD.
+
 ## Limites
+
+- Un projet lu seulement par une lecture limitée à un type ou à un objet figure dans la liste du compte (résumé réduit) mais n'est pas compté dans « Utilisée par » : sous-comptage voulu.
+- Le texte enregistré avec une décision de jalon n'a pas de liste couverte : pour un compte à lecture partielle, la phrase seule le remplace, même si tous les éléments étaient lus.
+- La corbeille dans « Utilisée par » reste à SM-07 (`core/methods.ts`).
+- Le service d'accès recompte `projectCount` d'après la table `projects` ; aucun affichage d'écran (`StudioPage`, `MethodViewer`, `ExtensionsPage`) n'a été modifié ni vérifié visuellement.
 
 ## Règles de travail
 
