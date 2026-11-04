@@ -27,6 +27,8 @@
 
 2026-11-04 — **Lancement par ORCH en autonomie** (D-147, D-152). Enchaîne SANS demander de validation ; arrête-toi à la fin prouvée et poussée. Pousse souvent.
 
+2026-11-04 — **Étape 0 faite** (tête de départ `9fe859322ba413296bd9f8d9f1108f2aa36f082f`, `claude/scr-integration`). Constat : `docs/STATUS.md` n'a plus été touché depuis le 2026-10-27 (dernier paragraphe de l'en-tête) ; il ne cite aucune décision au-delà de D-37 et aucune tranche Kanban. **Lignes à changer** : (1) en-tête : entrée « Mis à jour le 2026-11-04 » ; (2) nouvelle sous-section sous « Tranches » : une ligne par tranche intégrée de D-104 à D-152 (T5b, T6a-c, T7a-c et rappels des cases, T8, T9a-c, T10a-c, T11a-c, T12a-c, F3C, F3D, CORR-UI-PORTEE, CORR-COURSE-COMPTE, CORR-PROJETFILE-LISTES, CORR-T12-REPRISE, CORR-MIGRATIONS-FIGEES, AIDE-T6-T10, CAL-a, CAL-b, SM-01, SM-01B, SM-02, SM-03, SM-03B, SM-05, V15) et un renvoi compact pour D-60 à D-103 (Kanban T1-T5a, F1 à F3B, TL1 à TL3C, M1, A5) ; (3) lots lancés non intégrés sur cette tête : MAJ-DEPENDANCES-SECURITE (D-144), SM-04 (D-148), CAL-c (D-150), SM-08 (D-152) — aucune décision ne les dit intégrés ; (4) liste « Reste » ; (5) aucune ligne UC-xx n'est modifiée : les décisions D-104 à D-152 ne rattachent aucun résultat à un UC précis (rattachement proposé écrit comme hypothèse). Hors périmètre de la fiche, signalé en Demande : D-38 à D-59 (connecteurs, collaboration, code par défaut, Windows) non relus ligne à ligne.
+
 ## Demandes au coordinateur
 
 ## Limites
