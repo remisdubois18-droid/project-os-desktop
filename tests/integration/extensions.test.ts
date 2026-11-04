@@ -744,13 +744,15 @@ describe('relance 5 du moment C', () => {
     ).rejects.toThrow(/« Méthode au bord » 1\.0\.0 dépasse la taille maximale d’un pack de méthode \(5 Mo\)/);
     expect(await events()).toBe(before);
     expect(existsSync(file('hors.posext'))).toBe(false);
-    // 5 Mo pile : la limite du pack ne la refuse pas ; c'est la borne d'export de la définition (1,75 Mio, SM-04) qui l'arrête, rien à la destination.
+    // 5 Mo pile : la limite du pack ne la refuse pas ; c'est la borne d'export de la définition (1,75 Mio, SM-04) qui l'arrête,
+    // elle aussi avant tout export : rien d'inscrit, rien à la destination.
     const err = (await app
       .call('extensions.create', { targetPath: file('bord.posext'), id: 'partage.bord', name: 'Bord', version: '1.0.0', methods: [{ key: 'partage.bord_b', version: '1.0.0' }], templates: [] })
       .catch((e: unknown) => e)) as PosError;
     expect(err.code).toBe('VALIDATION');
-    expect(err.message).toMatch(/1,75 Mio/);
-    expect(err.message).not.toMatch(/5 Mo/);
+    expect(err.message).toMatch(/« Méthode au bord » 1\.0\.0 pèse [\d,]+ Mio : elle est trop volumineuse pour être exportée \(1,75 Mio au plus\)/);
+    expect(err.message).not.toMatch(/taille maximale d’un pack de méthode/);
+    expect(await events()).toBe(before);
     expect(existsSync(file('bord.posext'))).toBe(false);
   }, 120000);
 
