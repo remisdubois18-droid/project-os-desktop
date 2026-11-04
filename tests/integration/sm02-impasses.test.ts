@@ -1,11 +1,9 @@
 /**
- * SM-02, étape 2 — impasses de clôture P1, R1 et R2 (ARB-R-02, ARB-I-01) : essais qui CONSTATENT l'impasse d'aujourd'hui.
- *
- * Une version publiée change les étapes d'un projet en cours (insertion avant l'étape en cours, ajout à la fin quand tout
- * est passé, déplacement avant) : le plan de migration ne dit rien (`blocking` vide), le changement est accepté, puis la
- * clôture ne peut plus être demandée (`canClose` faux) et, quand la clôture n'est pas dérogeable, aucune décision ne la
- * débloque. Les essais figent ce défaut tel quel ; le lot SM-06 corrige le moteur (garde provisoire, ARB-I-05) et
- * INVERSERA ces assertions, SM-26 posera la conception définitive. Aucune correction ici : `src/` ne change pas.
+ * SM-02, étape 2 — impasses de clôture P1, R1 et R2 (ARB-R-02, ARB-I-01). Écrit d'abord pour CONSTATER l'impasse ; **inversé
+ * par SM-06** (garde provisoire ARB-I-05, 2026-11-04) : avec une clôture non dérogeable, le plan de migration porte maintenant
+ * la ligne bloquante « Après ce changement, l’étape « … » ne pourrait plus être validée et le projet ne pourrait plus être
+ * clôturé. », le changement est refusé et rien n'est écrit : l'impasse ne peut plus être créée. Les cas où la clôture est
+ * dérogeable sont couverts par `sm06-changement-version.test.ts`. SM-26 posera la conception définitive.
  *
  * Sondes d'origine : `docs/studio/phase0/sondes/probe/interpretation.test.ts` (P1) et
  * `docs/studio/phase0/sondes/relecture/impasses.relecture.test.ts` (R1, R2). Aucune date lue : seuls des états sont comparés.
@@ -53,61 +51,68 @@ async function projetMigre(decisions: number, mutate: (d: MethodDefinition) => v
   await app.call('methods.updateDraft', { key: v2.key, version: v2.version, definition: def });
   await app.call('methods.publish', { key: v2.key, version: v2.version });
   const plan = await app.call('projects.migrationPlan', { id: p.id, toVersion: v2.version });
-  await app.call('projects.migrate', { id: p.id, rev: await rev(), toVersion: v2.version });
+  // SM-06 : le changement est tenté, non supposé réussi ; la garde provisoire le refuse quand la clôture n'est pas dérogeable.
+  const migration = await issue(app.call('projects.migrate', { id: p.id, rev: await rev(), toVersion: v2.version }));
 
   const etat = async () => {
     const o = await app.call('phases.overview', { projectId: p.id });
     const c = await app.call('projects.closureOverview', { id: p.id });
     return { phases: o.phases.map((x) => [x.key, x.status]), courante: o.current, phasesComplete: c.phasesComplete, canClose: c.canClose, derogable: c.derogable };
   };
-  return { p, plan, etat, decider, rev };
+  return { p, plan, migration, etat, decider, rev, v2 };
 }
 
-describe('SM-02 — impasses de clôture constatées (défauts d’aujourd’hui, à inverser par SM-06)', () => {
-  it('P1 — étape insérée AVANT l’étape en cours : elle reste « à venir », la clôture est impossible', async () => {
+const bloquante = (etape: string) => `Après ce changement, l’étape « ${etape} » ne pourrait plus être validée et le projet ne pourrait plus être clôturé.`;
+
+describe('SM-02 — impasses de clôture : refusées par la garde provisoire de SM-06 (assertions inversées)', () => {
+  it('P1 — étape insérée AVANT l’étape en cours : le plan bloque, le changement est refusé, le projet reste clôturable', async () => {
     const r = await projetMigre(1, (d) => d.phases.splice(1, 0, { key: 'etude', label: 'Étude' }));
-    // Le plan ne prévient pas : aucune ligne bloquante.
-    expect(r.plan.blocking).toEqual([]);
-    // Après le changement : « étude » (avant l'étape en cours) reste à venir pour toujours.
+    // Inversé : avant, `blocking` était vide et le changement était accepté (étude restait « à venir » pour toujours).
+    expect(r.plan.blocking).toEqual([bloquante('Étude')]);
+    expect(r.migration).toMatch(/^VALIDATION : Après ce changement/);
+    // Inversé : l'état après changement (étude « à venir », courante inchangée) n'existe plus ; le projet garde sa version.
     const apres = await r.etat();
-    expect(apres.phases).toEqual([['cadrage', 'passed'], ['etude', 'pending'], ['realisation', 'active'], ['cloture', 'pending']]);
+    expect(apres.phases).toEqual([['cadrage', 'passed'], ['realisation', 'active'], ['cloture', 'pending']]);
     expect(apres.courante).toBe('realisation');
-    // On passe toutes les étapes qui peuvent l'être : il reste toujours « étude » non passée.
+    // Inversé : en passant les étapes, toutes sont passées, la clôture n'est plus une impasse.
     await r.decider();
     await r.decider();
     const fin = await r.etat();
-    expect(fin.phases.find(([k]) => k === 'etude')).toEqual(['etude', 'pending']);
-    // L'impasse : toutes les étapes ne sont pas passées, la clôture est refusée, non dérogeable.
-    expect(fin.phasesComplete).toBe(false);
-    expect(fin.canClose).toBe(false);
-    expect(fin.derogable).toBe(false);
-    expect(await issue(app.call('projects.close', { id: r.p.id, rev: await r.rev(), kind: 'approved', comment: 'bilan' }))).toMatch(/^[A-Z_]+ : /);
-    expect(await issue(app.call('projects.close', { id: r.p.id, rev: await r.rev(), kind: 'derogation', comment: 'bilan' }))).toMatch(/^[A-Z_]+ : /);
+    expect(fin.phases.every(([, st]) => st === 'passed')).toBe(true);
+    expect(fin.phasesComplete).toBe(true);
+    expect(fin.canClose).toBe(true);
+    expect(await issue(app.call('projects.close', { id: r.p.id, rev: await r.rev(), kind: 'approved', comment: 'bilan' }))).toBe('accepté');
   });
 
-  it('R1 — toutes les étapes passées, puis une version ajoute une étape À LA FIN : plus d’étape courante, clôture impossible', async () => {
+  it('R1 — toutes les étapes passées, puis une version ajoute une étape À LA FIN : le plan bloque, le changement est refusé', async () => {
     const r = await projetMigre(3, (d) => d.phases.push({ key: 'bilan', label: 'Bilan' }));
-    expect(r.plan.blocking).toEqual([]);
+    // Inversé : `blocking` portait [] et le changement passait (plus d'étape courante, clôture impossible).
+    expect(r.plan.blocking).toEqual([bloquante('Bilan')]);
+    expect(r.migration).toMatch(/^VALIDATION : Après ce changement/);
+    // Inversé : le projet garde ses trois étapes passées et reste clôturable (avant : `phasesComplete` et `canClose` faux).
     const apres = await r.etat();
-    expect(apres.phases).toEqual([['cadrage', 'passed'], ['realisation', 'passed'], ['cloture', 'passed'], ['bilan', 'pending']]);
+    expect(apres.phases).toEqual([['cadrage', 'passed'], ['realisation', 'passed'], ['cloture', 'passed']]);
     expect(apres.courante).toBeNull();
-    expect(apres.phasesComplete).toBe(false);
-    expect(apres.canClose).toBe(false);
-    expect(apres.derogable).toBe(false);
+    expect(apres.phasesComplete).toBe(true);
+    expect(apres.canClose).toBe(true);
   });
 
-  it('R2 — une étape « à venir » est placée AVANT l’étape en cours (déplacement) : clôture impossible', async () => {
+  it('R2 — une étape « à venir » est placée AVANT l’étape en cours (déplacement) : le plan bloque, le changement est refusé', async () => {
     const r = await projetMigre(1, (d) => {
       const i = d.phases.findIndex((x) => x.key === 'cloture');
       const [ph] = d.phases.splice(i, 1);
       d.phases.splice(0, 0, ph!);
     });
-    expect(r.plan.blocking).toEqual([]);
+    // Inversé : `blocking` portait [] et le changement passait (clôture « à venir » avant l'étape en cours, jamais passée).
+    expect(r.plan.blocking).toEqual([bloquante('Clôture')]);
+    expect(r.migration).toMatch(/^VALIDATION : Après ce changement/);
+    // Inversé : l'ordre d'origine est conservé ; `phasesComplete` reste atteignable.
     const apres = await r.etat();
-    expect(apres.phases).toEqual([['cloture', 'pending'], ['cadrage', 'passed'], ['realisation', 'active']]);
+    expect(apres.phases).toEqual([['cadrage', 'passed'], ['realisation', 'active'], ['cloture', 'pending']]);
     expect(apres.courante).toBe('realisation');
-    expect(apres.phasesComplete).toBe(false);
     expect(apres.canClose).toBe(false);
-    expect(apres.derogable).toBe(false);
+    await r.decider();
+    await r.decider();
+    expect((await r.etat()).canClose).toBe(true);
   });
 });
