@@ -124,8 +124,9 @@ function evaluateLinked(cond: LinkedCondition, ctx: ConditionContext): Condition
 function valueOf(subject: ConditionSubject, field: string): FieldValue | undefined {
   if (field === 'title') return subject.title;
   if (field === 'state') return subject.state;
-  if (field === 'category' && !(field in subject.fields)) return subject.category ?? null;
-  return subject.fields[field];
+  // Clés propres seulement (SM-04, ARB-R-20) : `filled('constructor')` ne lit pas l'héritage d'un objet.
+  if (field === 'category' && !Object.hasOwn(subject.fields, field)) return subject.category ?? null;
+  return Object.hasOwn(subject.fields, field) ? subject.fields[field] : undefined;
 }
 
 /** Libellés des catégories d'état (pseudo-champ `category` des conditions) ; règle unique, réutilisée par le Studio (demande 9 de G). */
