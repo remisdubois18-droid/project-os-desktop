@@ -11,6 +11,7 @@ import etats from '../../../../docs/guide/etats.md?raw';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { Button, ErrorBanner, Tabs } from '../../components/ui';
 import { useToast } from '../../components/toast';
+import { plural } from '../../components/text';
 import { Markdown } from './markdown';
 import { FieldsHelp } from '../projects/fields-help';
 import { FunctionsHelp, panelFor } from './functions-help';
@@ -33,7 +34,7 @@ export function HelpPage({ initialPanel, from }: { initialPanel?: Panel; from?: 
       });
       if (!target) return;
       const r = await call('techlog.export', { path: target.path, overwrite: target.replaceConfirmed });
-      toast.success(`Journal technique exporté : ${r.lines} ligne${r.lines > 1 ? 's' : ''}${r.replaced ? ' ; fichier existant remplacé' : ''}`);
+      toast.success(`Journal technique exporté : ${plural(r.lines, 'ligne', 'lignes')}${r.replaced ? ' ; fichier existant remplacé' : ''}`);
     } catch (e) {
       setExportError(toApiError(e));
     }
