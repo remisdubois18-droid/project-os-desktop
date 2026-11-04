@@ -65,6 +65,7 @@ import { computeSharedWorkload } from '../../../core/portfolio';
 import { normalizeLabel } from '../../../core/domain/text';
 import { countStatuses } from '../../../core/imports/plan';
 import { findType, stateCategory, typesWithTrait } from '../../../core/domain/method-model';
+import { checkCoverage, INCOMPLETE_CHECK, isItemCheckDetail, partialCheckDetail } from '../../../core/domain/phases';
 import { PosError, type Issue } from '../../../core/contracts/errors';
 import {
   ACCESS_GROUPS,
@@ -152,7 +153,7 @@ export const ACCESS_NOTICES: string[] = [
   'Pas d’élévation de privilèges : un compte n’accorde, ne modifie ou ne retire (rôles, attributions, activation d’un compte) que des permissions qu’il détient lui-même, sur la même portée ou une portée plus étroite ; « toutes les capacités », donc un rôle administrateur, ne s’accorde que par un compte qui les détient sur tout l’espace ; le retour au mode individuel aussi, ainsi que le renommage d’un compte qui détient une règle « @moi » ou vers un nom déjà utilisé comme valeur d’un objet. Au moins un compte actif garde toujours « toutes les capacités » sur tout l’espace.',
   'Limites de la délégation : une règle « @moi » accordée à un autre compte s’applique aux objets de ce compte ; un groupe ou une nature est contrôlé sur le catalogue du jour (une méthode précisée plus tard dans ce groupe sera accordée par le rôle).',
   'Écritures indirectes : pour un connecteur, un import, une extension ou un assistant, la permission de l’opération globale est exigée, puis chaque objet écrit par le noyau est contrôlé pour le compte qui a configuré ou lancé l’opération (écart EC-44, mission 3). Limite : un module qui écrit sans passer par ce contrôle y échappe (mécanisme coopératif) ; les définitions de l’espace (méthodes) n’y passent pas. Reporter un écart d’un document dans la fiche du projet ou dans un objet exige de pouvoir les lire et les modifier ; reprendre un objet dans l’ordre du jour d’une réunion exige de pouvoir le lire.',
-  'Listes filtrées : projets (lisibles ; ou, avec une lecture limitée à un type ou à un objet, s’ils contiennent au moins un élément lisible — le compte n’en reçoit alors qu’un résumé réduit : nom, méthode, statut et nombre des seuls éléments qu’il lit, sans description, fiche, code, auteurs ni dates), historique (événements des projets lisibles ; hors projet, lecture de tout l’espace), cibles de dépendance (projets lisibles), préparation, détail et alertes de doublons d’une réunion (objets lus seulement ; comptes rendus, notes et ordre du jour restent le contenu de la réunion), écarts d’un document (un emplacement de la fiche ou d’un objet non lu n’est ni comparé ni présenté, ce que le rapport dit), données des événements de l’historique, registre des risques, contrôles des phases, charge et capacités, colonnes de modules des vues et des exports, aperçus d’import, cibles du portefeuille, traces des assistants et enregistrements (objets lus seulement ; un objet non lu n’est ni nommé ni compté). Limites écrites : liens et graphe des dépendances, fichiers écrits par un module (rapport d’import, export VSDX, document généré), totaux d’un module calculés sur tout le projet. Dépendances (onglet et graphe exporté) : un objet n’y est nommé que si le compte peut lire cet objet, ou son projet, ou a « Lire les dépendances » attribué sans condition sur ce projet précisément ; sinon il est présenté comme « élément d’un projet non accessible », dans l’onglet d’un projet comme dans le portefeuille entier (une permission sur tout l’espace ou sous condition ne suffit pas). Non filtrées : les définitions de l’espace (méthodes, modèles de documents, exemples de configuration des réunions, origine des contributions d’extension), visibles avec une lecture sur n’importe quelle portée.',
+  'Listes filtrées : projets (lisibles ; ou, avec une lecture limitée à un type ou à un objet, s’ils contiennent au moins un élément lisible — le compte n’en reçoit alors qu’un résumé réduit : nom, méthode, statut et nombre des seuls éléments qu’il lit, sans description, fiche, code, auteurs ni dates), historique (événements des projets lisibles ; hors projet, lecture de tout l’espace), cibles de dépendance (projets lisibles), préparation, détail et alertes de doublons d’une réunion (objets lus seulement ; comptes rendus, notes et ordre du jour restent le contenu de la réunion), écarts d’un document (un emplacement de la fiche ou d’un objet non lu n’est ni comparé ni présenté, ce que le rapport dit), données des événements de l’historique, registre des risques, contrôles des phases (objets cités, nombres des contrôles d’éléments recomptés sur les seuls éléments lus, avec la phrase « Vérification incomplète : votre compte ne lit pas tous les éléments concernés. » quand des éléments couverts ne le sont pas ; « Utilisée par » d’une méthode compté sur les seuls projets lus), charge et capacités, colonnes de modules des vues et des exports, aperçus d’import, cibles du portefeuille, traces des assistants et enregistrements (objets lus seulement ; un objet non lu n’est ni nommé ni compté). Limites écrites : liens et graphe des dépendances, fichiers écrits par un module (rapport d’import, export VSDX, document généré), totaux d’un module calculés sur tout le projet. Dépendances (onglet et graphe exporté) : un objet n’y est nommé que si le compte peut lire cet objet, ou son projet, ou a « Lire les dépendances » attribué sans condition sur ce projet précisément ; sinon il est présenté comme « élément d’un projet non accessible », dans l’onglet d’un projet comme dans le portefeuille entier (une permission sur tout l’espace ou sous condition ne suffit pas). Non filtrées : les définitions de l’espace (méthodes, modèles de documents, exemples de configuration des réunions, origine des contributions d’extension), visibles avec une lecture sur n’importe quelle portée.',
   'Fichiers (ouvrir, montrer dans le dossier, examiner, fichier source copié par une pièce jointe, un import, une nouvelle version ou un connecteur) : chemin réel dans le dossier de l’espace (règle commune) ; portée du projet de l’élément dont l’identifiant figure dans le chemin ; un modèle de document connu de l’historique est accordé par une lecture sur n’importe quelle portée ; un autre fichier de l’espace sans élément connu (base…) exige une lecture sur tout l’espace ; un fichier source copié doit être couvert par une lecture de l’élément dont il dépend ; un fichier hors de l’espace ne s’ouvre pas, mais peut être examiné ou copié. Un refus ne nomme pas un projet absent de la liste des projets du compte. Limite : un chemin réseau vers le poste lui-même (\\\\localhost\\C$\\…) ou un lecteur substitué est vu hors de l’espace ; sous macOS, la casse n’est pas ignorée.',
   'Liste des projets et refus : un compte voit un projet dans sa liste s’il peut « Lire un projet », ou lire au moins un élément de ce projet par une lecture limitée à un type ou à un objet (résumé réduit) ; un refus ne nomme que les projets de cette liste. Un compte en écriture seule, ou qui lit un projet sous une règle « @moi », peut donc lire ou écrire dans un projet absent de sa liste : ses refus y disent « (projet non visible) ». Les conséquences pour le compte affiché sont indiquées au-dessus de l’aperçu.',
   'Enregistrements et extraction des actions : une permission limitée à une réunion (objet) ou au type « réunion » couvre ses enregistrements et transcriptions, et donc leur transcription ; préparer ou lancer l’extraction des actions par un assistant demande « Préparer » ou « Envoyer une demande à un assistant » sur le projet, parce qu’elle crée des propositions dans le projet.',
@@ -227,6 +228,28 @@ const partialComparison = (readsProject: boolean): string =>
  *   Limite écrite : un texte qui cite un autre objet sans son identifiant n'y est pas reconnu.
  * Mode individuel, lecteur de l'historique du projet et lecteur de tout le projet : événements inchangés.
  */
+
+/**
+ * Résultats qui portent le nombre de projets d'une version de méthode (`projectCount`), recomptés sur les projets lus :
+ * les méthodes, et les extensions qui rendent leurs méthodes (`InstalledContribution.method`).
+ */
+const METHOD_COUNT_VIEWS = new Set([
+  'methods.list',
+  'methods.get',
+  'methods.createDraft',
+  'methods.updateDraft',
+  'methods.publish',
+  'methods.deprecate',
+  'methods.reinstate',
+  'methods.importDefinition',
+  'extensions.install',
+  'extensions.get',
+  'extensions.disable',
+  'extensions.enable',
+  'extensions.uninstall',
+  'extensions.grant',
+  'extensions.revoke',
+]);
 
 /** Vues de modules qui désignent des objets du projet ou de l'espace, filtrées par `filterModuleView`. */
 const MODULE_VIEWS = new Set([
@@ -1163,6 +1186,8 @@ export class AccessService {
     if (!this.isTeam()) return result;
     // Graphe des dépendances (MC19-K-8) : extrémités d'un projet illisible masquées.
     if (method === 'portfolio.dependencies' && result && typeof result === 'object') return this.maskDependencies(result as DependencyOverview, profile);
+    // « Utilisée par » d'une méthode (SM-08, D-60 (14), ARB-I-17) : seuls les projets que le compte lit sont comptés.
+    if (METHOD_COUNT_VIEWS.has(method) && result && typeof result === 'object') return this.withReadableProjectCounts(result, this.callerAccount(profile.id));
     if (result && typeof result === 'object' && !Array.isArray(result)) {
       switch (method) {
         case 'meetings.preparation':
@@ -1406,9 +1431,24 @@ export class AccessService {
       case 'phases.assignRole':
       case 'projects.closureOverview': {
         const view = result as PhaseOverview | ClosureOverview;
-        const reads = this.itemReader(account, [...view.checks, ...view.decisions.flatMap((d) => d.checks)].flatMap((c) => c.failing.map((f) => f.id)));
-        const checks = (list: CheckResult[]) => list.map((c) => ({ ...c, failing: keep(c.failing, (f) => f.id, reads) }));
-        return { ...view, checks: checks(view.checks), decisions: view.decisions.map((d): MilestoneDecision => ({ ...d, checks: checks(d.checks) })) };
+        const reads = this.itemReader(
+          account,
+          [...view.checks, ...view.decisions.flatMap((d) => d.checks)].flatMap((c) => [...c.failing.map((f) => f.id), ...(checkCoverage(c)?.ids ?? [])]),
+        );
+        // Texte d'un contrôle d'éléments (SM-08, D-60 (14), ARB-I-17) : recompté sur les seuls éléments lus, avec la phrase
+        // « Vérification incomplète… » quand des éléments couverts ne le sont pas ; aucun nombre ni nom d'un élément non
+        // lu. Le drapeau `ok` reste calculé sur tout. Texte gardé avec une décision de jalon (sans liste couverte) : aucun
+        // nombre n'est sûr, la phrase seule remplace un texte d'éléments.
+        const detail = (c: CheckResult, live: boolean): string => {
+          const cov = live ? checkCoverage(c) : undefined;
+          if (cov) {
+            if (cov.ids.every((id) => reads.item(id))) return c.detail;
+            return partialCheckDetail(cov, new Set(cov.ids.filter((id) => reads.item(id))));
+          }
+          return !live && isItemCheckDetail(c.detail) ? INCOMPLETE_CHECK : c.detail;
+        };
+        const checks = (list: CheckResult[], live: boolean) => list.map((c) => ({ ...c, detail: detail(c, live), failing: keep(c.failing, (f) => f.id, reads) }));
+        return { ...view, checks: checks(view.checks, true), decisions: view.decisions.map((d): MilestoneDecision => ({ ...d, checks: checks(d.checks, false) })) };
       }
       case 'baselines.compare': {
         const cmp = result as BaselineComparison;
@@ -2155,6 +2195,30 @@ export class AccessService {
   /** Alertes de similarité (doublon, décision déjà prise) dont la cible — objet ou proposition — est lisible. */
   private filterAlerts(alerts: ProposalAlert[], reads: ItemReader): ProposalAlert[] {
     return alerts.filter((a) => reads.either(a.targetId));
+  }
+
+  /**
+   * Nombre de projets d'une version de méthode que le compte lit (« Utilisée par », SM-08) : le nombre du noyau moins les
+   * projets qu'il ne lit pas (décision `projects.get`) ; la corbeille reste celle du noyau (SM-07). Jamais un nom ni un
+   * identifiant de projet non lu dans la réponse.
+   */
+  private readableProjectCount(key: string, version: string, count: number, account: AccessAccount | null): number {
+    const ids = this.s.db.all<{ id: string }>('SELECT id FROM projects WHERE method_key = ? AND method_version = ?', key, version);
+    const unread = ids.filter((p) => !this.decideFor('projects.get', { projectId: p.id }, account).allowed).length;
+    return Math.max(0, Math.min(count, ids.length) - unread);
+  }
+
+  /** Réponse de méthode(s) ou d'extension : chaque `projectCount` recompté sur les projets lus (parcours borné aux contrats). */
+  private withReadableProjectCounts(value: unknown, account: AccessAccount | null): unknown {
+    if (Array.isArray(value)) return value.map((v) => this.withReadableProjectCounts(v, account));
+    if (!value || typeof value !== 'object') return value;
+    const o = value as Record<string, unknown>;
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(o)) out[k] = this.withReadableProjectCounts(v, account);
+    if (typeof o.key === 'string' && typeof o.version === 'string' && typeof o.projectCount === 'number') {
+      out.projectCount = this.readableProjectCount(o.key, o.version, o.projectCount, account);
+    }
+    return out;
   }
 
   /**

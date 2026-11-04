@@ -32,6 +32,36 @@ function candidates(check: Extract<PhaseCheck, { typeKeys: string[] }>, ctx: Che
   );
 }
 
+/**
+ * Éléments couverts par un contrôle `all_items` ou `min_items` (SM-08, D-60 (14), ARB-I-17) : sert au seul service
+ * d'accès, qui recompte le texte sur les éléments qu'un compte à lecture partielle lit. Rangé à part du résultat
+ * (jamais sérialisé, jamais gardé avec une décision, absent des contrats) : la clé est le résultat lui-même.
+ */
+export interface CheckCoverage {
+  kind: 'all_items' | 'min_items';
+  /** Tous les éléments concernés, et ceux qui satisfont la condition. */
+  ids: string[];
+  matchingIds: string[];
+  min: number;
+}
+const coverage = new WeakMap<object, CheckCoverage>();
+export const checkCoverage = (result: object): CheckCoverage | undefined => coverage.get(result);
+
+export const INCOMPLETE_CHECK = 'Vérification incomplète : votre compte ne lit pas tous les éléments concernés.';
+
+/** Texte d'un contrôle d'éléments quand le compte n'en lit qu'une partie : recompté sur les seuls éléments lus. */
+export function partialCheckDetail(cov: CheckCoverage, readable: ReadonlySet<string>): string {
+  const total = cov.ids.filter((id) => readable.has(id)).length;
+  if (total === 0) return INCOMPLETE_CHECK;
+  const matching = cov.matchingIds.filter((id) => readable.has(id)).length;
+  const text = cov.kind === 'all_items' ? `${matching} sur ${total} conforme(s).` : `${matching} élément(s) pour ${cov.min} attendu(s).`;
+  return `${text} ${INCOMPLETE_CHECK}`;
+}
+
+/** Texte enregistré d'un contrôle d'éléments (décision de jalon) : sans la liste couverte, aucun nombre n'est sûr. */
+const ITEM_CHECK_TEXT = /^(Aucun élément concerné\.|\d+ sur \d+ conforme\(s\)\.|\d+ élément\(s\) pour \d+ attendu\(s\)\.)$/u;
+export const isItemCheckDetail = (detail: string): boolean => ITEM_CHECK_TEXT.test(detail);
+
 const brief = (i: Item) => ({ id: i.id, ref: i.ref, title: i.title });
 
 export function evaluatePhaseCheck(check: PhaseCheck, ctx: CheckContext): CheckResult {
@@ -42,24 +72,29 @@ export function evaluatePhaseCheck(check: PhaseCheck, ctx: CheckContext): CheckR
         const type = findType(ctx.def, i.typeKey);
         return !evaluateCondition(check.condition, itemSubject(ctx.def, i), { fields: type?.fields ?? [] }).ok;
       });
-      return {
+      const result: CheckResult = {
         message: check.message,
         ok: failing.length === 0,
         detail: list.length === 0 ? 'Aucun élément concerné.' : `${list.length - failing.length} sur ${list.length} conforme(s).`,
         failing: failing.map(brief),
       };
+      const failingIds = new Set(failing.map((i) => i.id));
+      coverage.set(result, { kind: 'all_items', ids: list.map((i) => i.id), matchingIds: list.filter((i) => !failingIds.has(i.id)).map((i) => i.id), min: 0 });
+      return result;
     }
     case 'min_items': {
       const list = candidates(check, ctx);
       const matching = check.condition
         ? list.filter((i) => evaluateCondition(check.condition!, itemSubject(ctx.def, i), { fields: findType(ctx.def, i.typeKey)?.fields ?? [] }).ok)
         : list;
-      return {
+      const result: CheckResult = {
         message: check.message,
         ok: matching.length >= check.min,
         detail: `${matching.length} élément(s) pour ${check.min} attendu(s).`,
         failing: [],
       };
+      coverage.set(result, { kind: 'min_items', ids: list.map((i) => i.id), matchingIds: matching.map((i) => i.id), min: check.min });
+      return result;
     }
     case 'project': {
       const r = evaluateCondition(check.condition, { title: ctx.projectName, state: null, fields: ctx.projectFields }, { fields: ctx.def.projectFields });

@@ -7,7 +7,7 @@
  *
  * Seules les désignations d'objets (ligne, entrée, contribution, identifiant de case, alerte d'une ligne, anomalie
  * d'une ligne) sont retirées ; la charge (projet et partagée) est recalculée sur les seuls objets lus (troisième tour,
- * `acces-fuites-charge-colonnes.test.ts`). Les agrégats du module (totaux, comptes, « n sur m conformes ») restent ceux du projet
+ * `acces-fuites-charge-colonnes.test.ts`). Les agrégats du module (totaux, comptes ; « n sur m conformes » : limite levée par SM-08) restent ceux du projet
  * entier : c'est une **limite écrite** (en attente de D9), relevée à part dans « Limites écrites » en fin de fichier
  * comme un constat — pas une exigence : une décision D9 qui les réduit doit faire changer ces essais-là, et eux seuls.
  *
@@ -131,9 +131,11 @@ describe('phases et clôture : objets qui empêchent un prérequis, lisibles seu
     const closure = seen.closure as ClosureOverview;
     const fullOverview = individual.overview as typeof overview;
     const fullClosure = individual.closure as typeof closure;
-    // Prérequis gardés (message, « n sur m conformes », état), seuls les objets illisibles retirés.
-    expect(overview.checks.map(({ failing: _f, ...c }) => c)).toEqual(fullOverview.checks.map(({ failing: _f, ...c }) => c));
-    expect(overview.decisions[0]!.checks.map(({ failing: _f, ...c }) => c)).toEqual(fullOverview.decisions[0]!.checks.map(({ failing: _f, ...c }) => c));
+    // Prérequis gardés (message, état) ; seuls les objets illisibles retirés. Textes chiffrés : limite levée par SM-08
+    // (D-60 (14), ARB-I-17), recomptés sur les seuls éléments lus — voir `sm08-confidentialite.test.ts`.
+    const shape = ({ failing: _f, detail: _d, ...c }: { failing: unknown; detail: string; message: string; ok: boolean }) => c;
+    expect(overview.checks.map(shape)).toEqual(fullOverview.checks.map(shape));
+    expect(overview.decisions[0]!.checks.map(shape)).toEqual(fullOverview.decisions[0]!.checks.map(shape));
     expect(closure.checks.map((c) => c.failing.map((f) => f.title))).toEqual(fullClosure.checks.map((c) => c.failing.filter((f) => f.title === 'Action lisible ouverte').map((f) => f.title)));
     expect(closure.checks.flatMap((c) => c.failing.map((f) => f.title))).toEqual(['Action lisible ouverte']);
     // Écriture qui rend la même vue (planification d'un jalon) : même réduction.
